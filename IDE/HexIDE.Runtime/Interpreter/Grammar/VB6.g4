@@ -1095,8 +1095,9 @@ ambiguousIdentifier
    : (IDENTIFIER | ambiguousKeyword) +
    | L_SQUARE_BRACKET (IDENTIFIER | ambiguousKeyword) + R_SQUARE_BRACKET
    | L_SQUARE_BRACKET
-     // #5831 (docs/vb6-fidelity-oracle/five-constructs-vb6-builds-that-hexides-grammars-refused.md).
-     // Bare reads in B1/B2 reach ICS_S_VariableOrProcedureCallContext through VsICSContext.
+     // #5831: an Enum member may have such a name, and a read may name it bare (B1, B2) or qualified (B3), as
+     // docs/vb6-fidelity-oracle/a-bracketed-name-that-starts-with-an-underscore.md measured. A bare read reaches
+     // ICS_S_VariableOrProcedureCallContext through VsICSContext. Its D rows, every other declaration, stay refused.
      // The token before the bracket must be a member separator, not a type or designer qualifier.
      {TokenStream.LT(1).Text.Equals("_NewEnum", StringComparison.OrdinalIgnoreCase)
       || $ctx.Parent is EnumerationStmt_ConstantContext
