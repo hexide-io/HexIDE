@@ -109,7 +109,9 @@ public partial class UserControlKeyTests
     [InlineData("Name")]
     public void UserControl_bag_excludes_extender_names(string name)
     {
-        using var run = BagRun(name + " = 0", $"On Error Resume Next\nDebug.Print PropBag.ReadProperty(\"{name}\")\nDebug.Print Err.Number");
+        // A saved Tag needs quotes (#4988, more-texts-a-frm-line-can-hold.md).
+        var text = name == "Tag" ? "\"q\"" : "0";
+        using var run = BagRun($"{name} = {text}", $"On Error Resume Next\nDebug.Print PropBag.ReadProperty(\"{name}\")\nDebug.Print Err.Number");
         run.Faults.Should().BeEmpty();
         run.Lib.Printed.Should().Equal(new Vb6Value(327L));
     }
