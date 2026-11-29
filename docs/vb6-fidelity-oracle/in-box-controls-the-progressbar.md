@@ -262,6 +262,20 @@ So opening and saving that form in VB6 raises its Max by 22.
 **Not measured:**
 - values from 0.0001 to 0.001 other than 0.0005 and 0.00015, and from 100,000 to 1,000,000;
 - a value whose rounding to six digits carries into a new digit, such as 999999.7;
-- negative values, and Min;
+- negative values, and Min. Min was measured on 2026-11-29, below; negative values are still unmeasured;
 - what HexIDE writes for the rows other than #5838's;
 - whether other Single properties, an intrinsic control's or a form's, are written by the same rule.
+
+### Min is written by the same rule (2026-11-29, #5838, IDE, SP6)
+
+**The rig** was the one above: #5838's `Form3`, its ProgressBar given a `Min` line before `Max`, and a save in a fresh
+vb6.exe after a code-window edit. VB6 wrote each file 9.3 to 9.6 s after it was copied in.
+
+| Min, Max as read | Min, Max as VB6 wrote them |
+|---|---|
+| `0.0005`, `1` | `5e-4`, `1` |
+| `1000000`, `12345678` | `1e6`, `1.23457e7` |
+| `1.5e-4`, `2.5e-7` | unchanged |
+
+**So `Min` follows `Max`'s rule:** six significant digits, and exponent form below 0.001 or from 1,000,000 up. The third
+row also shows VB6 keeps a `Min` above its `Max` through a save.
