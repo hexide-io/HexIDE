@@ -69,16 +69,27 @@ public class LineLabelTests
     [InlineData("Sub S()\r\n    For i = 1 To 3\r\n        If i = 2 Then GoTo Skip\r\n        x = i\r\nSkip: Next\r\nEnd Sub\r\n")]
     [InlineData("Sub S()\r\n    If x = 0 Then\r\n        GoTo Skip\r\nSkip: Else\r\n        x = 1\r\n    End If\r\nEnd Sub\r\n")]
     [InlineData("Sub S()\r\n    For i = 1 To 3\r\n30 Skip: Next\r\nEnd Sub\r\n")]
+    // #5835, measured in vb6.exe SP6, native and p-code (oracle PR #5857).
+    [InlineData("Attribute VB_Name = \"Module7\"\r\nOption Explicit\r\n\r\nSub Main()\r\n10  On Error GoTo Handler\r\n20  Debug.Print 1\r\n30  Exit Sub\r\nHandler:\r\n40\r\nEnd Sub\r\n")]
+    [InlineData("Function F()\r\n10  F = 1\r\n20\r\nEnd Function\r\n")]
+    [InlineData("Property Get P()\r\n10  P = 1\r\n20\r\nEnd Property\r\n")]
+    [InlineData("Sub Main()\r\nDim i As Long\r\nIf i = 0 Then\r\ni = 1\r\n20\r\nEnd If\r\nEnd Sub\r\n")]
+    [InlineData("Sub Main()\r\nDim i As Long\r\nDo While i = 0\r\ni = 1\r\n20\r\nLoop\r\nEnd Sub\r\n")]
+    [InlineData("Sub Main()\r\nDim i As Long\r\nFor i = 1 To 2\r\n20\r\nNext\r\nEnd Sub\r\n")]
+    [InlineData("Sub Main()\r\nDim i As Long\r\nSelect Case i\r\nCase 0\r\ni = 1\r\n20\r\nEnd Select\r\nEnd Sub\r\n")]
+    [InlineData("Sub S()\r\n10\r\nEnd Sub\r\n")]
     public void AHeadOnAClosingOrMiddleLineProducesNoDiagnostics(string code)
     {
         VbDiagnosticsProvider.GetDiagnostics(code).Should().BeEmpty();
     }
 
-    [Fact]
-    public void ALineNumberBeforeTheFirstCaseIsStillAnError()
+    [Theory]
+    [InlineData("20 Case 0")]
+    [InlineData("20\r\nCase 0")]
+    public void ALineNumberBeforeTheFirstCaseIsStillAnError(string firstCase)
     {
         // vb6.exe refuses it: "Statements and labels invalid between Select Case and first Case" (measured, #2529).
-        VbDiagnosticsProvider.GetDiagnostics("Sub S()\r\n10 Select Case x\r\n20 Case 0\r\n30 x = 1\r\n40 End Select\r\nEnd Sub\r\n")
+        VbDiagnosticsProvider.GetDiagnostics($"Sub S()\r\n10 Select Case x\r\n{firstCase}\r\n30 x = 1\r\n40 End Select\r\nEnd Sub\r\n")
             .Should().NotBeEmpty();
     }
 

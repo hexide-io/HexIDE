@@ -275,8 +275,9 @@ cp_ControlIdentifier
 
 // block ----------------------------------
 
+// A module block has no closing line for a trailing number to stand before (#5835).
 moduleBlock
-    : block
+    : block {$block.ctx.trailingLineNumbers() is null}?
     ;
 
 attributeStmt
@@ -284,11 +285,18 @@ attributeStmt
     ;
 
 block
-    : colonSep? emptyLineNumber* lineHead? blockStmt
+    : colonSep? (emptyLineNumber blockSep)* lineHead? blockStmt
       ( colonSep blockStmt
-      | lineSep emptyLineNumber* lineHead? blockStmt
+      | lineSep (emptyLineNumber blockSep)* lineHead? blockStmt
       )*
+      (lineSep trailingLineNumbers)?
       blockSep?
+    | trailingLineNumbers blockSep?
+    ;
+
+// A number can be the last line of a body, or its only line (#5835). Leave the final separator for the closer.
+trailingLineNumbers
+    : emptyLineNumber (lineSep emptyLineNumber)*
     ;
 
 // What may stand at the head of a LINE, before the first statement on it. Reachable only after a
@@ -317,7 +325,7 @@ lineSep
 // Without this the number is an "extraneous input" and the whole procedure fails to parse. It labels the
 // NEXT executable statement. Mirrored from the interpreter's grammar.
 emptyLineNumber
-    : lineNumber WS? COLON? WS? blockSep
+    : lineNumber WS? COLON? WS?
     ;
 
 // A statement separator: a newline, a colon, or a run of them. Mirrored from the interpreter's

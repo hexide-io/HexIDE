@@ -6480,6 +6480,9 @@ public partial class StatementExecutor : VB6Visitor<Task<ControlFlow>>, Debuggin
             while (pending.Count > 0)
             {
                 var node = pending.Pop();
+                // #5835 measured parsing only. Do not let a number with no statement in its block change Erl.
+                if (node is VB6Parser.TrailingLineNumbersContext)
+                    continue;
                 if (node is VB6Parser.LineNumberContext number)
                 {
                     if (long.TryParse(number.GetText(), out var n))
