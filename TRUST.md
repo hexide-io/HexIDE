@@ -83,11 +83,12 @@ request-publisher --publisher-id <id> --display-name <name> --github <handle> --
   from whoever controls that site.
 - **Check a request** with `verify-request --request <dir>`. It needs no private key, and it is the same check the
   maintainer runs.
-- **Submit** `request.json` and `request.sig` through the HexIDE repository's issue tracker, from the GitHub account the
-  request names. A request form in `hexide-io/HexIDE.Publishers` will replace this (#5323). Everything you submit is
-  public. Never send your private key.
+- **Submit** them with the **Request a publisher record** form in
+  [hexide-io/HexIDE.Publishers](https://github.com/hexide-io/HexIDE.Publishers/issues/new/choose), from the GitHub
+  account the request names. A check runs `verify-request` on it and comments with what it found and the request's
+  SHA-256; it never signs anything. Everything you submit is public. Never send your private key.
 - **To replace your key** under an id you already hold, add `--previous-key <file>` with the key it replaces. The request
-  is then signed with both keys. If the old key was stolen and has been revoked, its signature proves nothing, so the
+  is then signed with both keys, and the form takes `request.prev.sig` as well. If the old key was stolen and has been revoked, its signature proves nothing, so the
   maintainer checks the replacement by hand against your GitHub account and the fingerprint on your site.
 
 **The rules each field must meet:**
