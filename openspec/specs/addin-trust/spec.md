@@ -137,12 +137,15 @@ reserved whatever a record says.
 ### Requirement: The IDE SHALL be able to revoke a build, a publisher, or an intermediate signer
 The IDE SHALL consult a signed revocation list before the consent decision, and SHALL refuse to load
 anything it revokes. Revocation SHALL be expressible against a specific build, a publisher, or an
-intermediate signer.
+intermediate signer, and against a signing key by its SHA-256 fingerprint. A revoked publisher key SHALL refuse every
+package it signed, first-party included. A revoked intermediate key SHALL refuse the packages chained through it except
+key-pinned first-party ones, as a revoked intermediate id does.
 
 A signature says a package is authentic, not that it is safe — a publisher can turn out to be malicious, or
 have their key stolen. Checking before consent matters because a revoked add-in must never be presented to
 the user as a decision they can get wrong. The three granularities correspond to the three things that
-actually go wrong: a bad release, a bad publisher, and a compromised signer.
+actually go wrong: a bad release, a bad publisher, and a compromised signer. A key is finer than an id: revoking a
+publisher's stolen key leaves the record re-issued for their new key standing.
 
 #### Scenario: A revoked build
 - **WHEN** an add-in's build is revoked
@@ -159,6 +162,18 @@ actually go wrong: a bad release, a bad publisher, and a compromised signer.
 #### Scenario: A compromised signer that also signed first-party add-ins
 - **WHEN** a signer is revoked at the identity level and first-party add-ins chain through it
 - **THEN** the key-pinned first-party add-ins still load, so the IDE's own features survive the revocation
+
+#### Scenario: A stolen publisher key
+- **WHEN** the list names a publisher's key by its fingerprint
+- **THEN** packages signed with that key refuse to load, and packages signed with the publisher's re-issued key still load
+
+#### Scenario: A leaked first-party key
+- **WHEN** the list names the first-party key by its fingerprint
+- **THEN** first-party add-ins signed with it refuse to load
+
+#### Scenario: A stolen intermediate key that also signed first-party add-ins
+- **WHEN** the list names an intermediate's key and first-party add-ins chain through it
+- **THEN** the key-pinned first-party add-ins still load
 
 ### Requirement: Revocation SHALL fail open on retrieval and closed on a known revocation
 Retrieving an updated revocation list SHALL be optional and time-bounded, and failure to retrieve one SHALL
@@ -391,3 +406,187 @@ retain their separate roles as chrome text and signed package metadata respectiv
 #### Scenario: A package supplies a translated chrome title
 - **WHEN** an add-in registers a translated menu, tool window or command label and the language changes
 - **THEN** the consent prompt and Options → Add-Ins retain its signed manifest title
+
+### Requirement: A refusal SHALL name a root the chain verifies under that this build doesn't carry
+A package MAY carry its root's public key as `root.pub`. When the intermediate's signature fails under the embedded
+root, the verifier SHALL check the chain under that key, and SHALL name the key's SHA-256 fingerprint only when the
+whole chain verifies under it. Such a package SHALL be refused like any other unverified package.
+
+#### Scenario: A package signed under a newer root
+- **WHEN** a package's whole chain verifies under the root it carries, and that root isn't this build's
+- **THEN** the package is refused, and Options → Add-Ins names that root's fingerprint and asks the user to compare it
+  with a newer release's TRUST.md
+
+#### Scenario: A real root's key copied into a forged package
+- **WHEN** a package carries a genuine root's public key, but its chain wasn't signed under it
+- **THEN** the package is refused as an invalid signature, and no fingerprint is named
+
+#### Scenario: A broken package under its own root
+- **WHEN** a package's chain leads to the root it carries, but a file's hash doesn't match
+- **THEN** the refusal names the hash mismatch, not the root
+
+### Requirement: A root key a package carries SHALL never be trusted
+The verifier SHALL NOT trust, remember or decide anything by a root key a package carries. Nothing SHALL offer to trust
+it, and no message SHALL say such an add-in is genuine, because a newer HexIDE's root and a forger's look alike.
+
+#### Scenario: A package signed under a root this build doesn't carry
+- **WHEN** such a package is installed
+- **THEN** it is never shown as verified, and no control offers to trust its root
+
+### Requirement: The packer SHALL write the chain's root into each package
+`pack` SHALL write the trust folder's `hexide-root.pub` into each package as `root.pub`. It SHALL refuse, before
+writing anything, a trust folder without `hexide-root.pub` or one whose root didn't sign its intermediate.
+
+#### Scenario: A trust folder whose root is from another chain
+- **WHEN** the trust folder's `hexide-root.pub` didn't sign its `intermediate.json`
+- **THEN** `pack` refuses and writes nothing
+
+### Requirement: A publisher request SHALL be signed by the key it asks to certify
+The packer's `request-publisher` command SHALL write `request.json` in one canonical ASCII form and sign it with the
+publisher's key, and a rotation also with the key it replaces. Every signature SHALL cover a fixed domain prefix
+followed by the request's bytes, so that it can't pass for any other signature HexIDE checks.
+
+#### Scenario: Making a request
+- **WHEN** a publisher runs `request-publisher` with a new key
+- **THEN** the key is written on its own, never into the request folder, and the request verifies
+
+#### Scenario: A signature over the bare bytes
+- **WHEN** a request's signature covers its bytes without the prefix
+- **THEN** `verify-request` refuses it
+
+### Requirement: verify-request SHALL treat a request as hostile input
+`verify-request` SHALL refuse a request that is oversized, a link, not in canonical form, has an unknown or invalid
+field, or whose signatures don't verify. With a ledger it SHALL refuse an id, key or overlapping namespace another
+publisher holds. It SHALL exit 0 only when every check passed, and 3 for a rotation it couldn't check against a ledger.
+
+#### Scenario: A request for a held id
+- **WHEN** the ledger already holds the request's id, key or an overlapping namespace
+- **THEN** the request is refused
+
+#### Scenario: A rotation checked without a ledger
+- **WHEN** a rotation is checked with no ledger
+- **THEN** it exits 3 and says its previous key was not checked
+
+### Requirement: Revocation SHALL be re-checked hourly while add-ins are installed
+While an add-in package is installed and a revocation source is configured, the IDE SHALL fetch the list again about
+every hour, in the background, after startup's fetch. The interval SHALL NOT be configurable. The list SHALL be requested
+conditionally with the validator of the last list that verified, kept in memory only.
+
+#### Scenario: A session left open for days
+- **WHEN** a newer list is published while the IDE runs
+- **THEN** the IDE fetches it within about an hour, or at once after waking from sleep
+
+#### Scenario: Checking turned off
+- **WHEN** the revocation source is set empty while the IDE runs
+- **THEN** the next hourly check fetches nothing
+
+### Requirement: A loaded add-in revoked mid-session SHALL be withdrawn
+When a newer list revokes a loaded add-in, by the identity verified when it loaded, the IDE SHALL mark it Revoked, take
+out what it contributed, whenever it registered it, run none of its commands, menu items or event handlers, and refuse
+what it registers afterwards. Its code SHALL stay loaded until restart.
+
+#### Scenario: A build revoked while it is loaded
+- **WHEN** a newer list names a loaded add-in's build
+- **THEN** its menus, commands and tool windows are taken out, and it hears no more events
+
+#### Scenario: A publisher revocation and a first-party add-in
+- **WHEN** a newer list revokes a publisher id while a first-party add-in is loaded
+- **THEN** the first-party add-in stays loaded
+
+#### Scenario: A tool window registered after the add-in started
+- **WHEN** a revoked add-in had registered a tool window or Options page after its initialisation
+- **THEN** that tool window or Options page is taken out too
+
+### Requirement: issue-publisher SHALL sign only the approved request
+The packer's `issue-publisher` command SHALL sign a publisher record only from a request whose SHA-256 equals the approved
+one and whose `verify-request` check, against the ledger, the root and, for a rotation, the revocation list, passes with
+nothing refused or left unchecked. It SHALL ask for the publisher id to be typed back at a terminal, and refuse input that
+isn't one. It SHALL write nothing when it refuses.
+
+#### Scenario: A request edited after approval
+- **WHEN** the request's SHA-256 is not the approved one
+- **THEN** nothing is signed or written
+
+#### Scenario: A rotation from another account
+- **WHEN** a rotation's github handle or fingerprintUrl differs from the request its id was issued from
+- **THEN** it is left to a person, and nothing is signed
+
+### Requirement: The ledger SHALL hold every id and key ever issued
+Each issued record SHALL be added to the ledger with the request it was issued from. A rotation SHALL move the old record
+to `retired/<n>/`, numbered without gaps. No id or key in the ledger, live or retired, SHALL be issued again, and with a
+root every record and stored request SHALL be verified before the ledger is trusted. `issue-publisher` SHALL write the
+ledger entry before the publisher's `--out` folder, and SHALL refuse an `--out` inside the ledger, so that every record it
+signs is one the ledger holds.
+
+#### Scenario: A retired key requested under a new id
+- **WHEN** a request names a key the ledger holds in a retired record
+- **THEN** it is refused
+
+#### Scenario: A tampered ledger
+- **WHEN** a ledger record or its stored request doesn't verify under the root
+- **THEN** the check refuses rather than trusting the ledger
+
+#### Scenario: The publisher's folder can't be written
+- **WHEN** `issue-publisher` signs a record and then can't write `--out`
+- **THEN** the ledger already holds the record, and the error says where to copy it from
+
+#### Scenario: The publisher's folder inside the ledger
+- **WHEN** `--out` is the ledger or a folder inside it
+- **THEN** it is refused, and nothing is signed or written
+
+### Requirement: A mid-session revocation SHALL be announced
+When a newer list revokes add-ins whose code is loaded, the IDE SHALL show a notice naming them, with a button that closes
+the IDE through its normal close and its prompts to save. One notice SHALL show at a time, and add-ins revoked while it is
+open SHALL be named in the next. An add-in whose code never loaded SHALL be revoked without a notice.
+
+#### Scenario: A loaded add-in is revoked
+- **WHEN** the hourly check revokes a loaded add-in
+- **THEN** a notice names it, and its close button asks to save before HexIDE closes
+
+#### Scenario: A second revocation while the notice is open
+- **WHEN** another add-in is revoked while the notice is open
+- **THEN** a second notice names it once the first is answered
+
+### Requirement: Options SHALL show the revocation check's state
+While an add-in package is installed, Options → Add-Ins SHALL say when the revocation list was last checked and which list
+is in use, that the last check failed and when one last worked, or that checking is off. It SHALL NOT say a list was
+checked when no check has worked. A revoked add-in's page SHALL offer no Activate or Deactivate button.
+
+#### Scenario: Checking that has stopped working
+- **WHEN** the last check failed
+- **THEN** Options says so, with the time of the last check that worked
+
+#### Scenario: A page open during a revocation
+- **WHEN** an add-in is revoked while its Options page is open
+- **THEN** the page shows it as Revoked, with no Activate or Deactivate button
+
+### Requirement: A revocation list SHALL stay readable by older builds
+The IDE SHALL skip a revocation list's unknown fields and SHALL NOT refuse a list for its `schema` number, so a list that
+adds a field still updates every older install. A build from before key revocation applies the rest of such a list and
+ignores its key fingerprints, so a malicious publisher's id SHALL be revoked as well as its key.
+
+#### Scenario: A list with a field this build doesn't know
+- **WHEN** a validly signed list carries a field this build doesn't know
+- **THEN** the list becomes active and its known revocations apply
+
+### Requirement: A revoked key SHALL never be issued
+`verify-request` and `issue-publisher` SHALL refuse a request whose key the revocation list names. A rotation away from
+a key the list names SHALL be left to a person (exit 3), because that key's signature on the request proves nothing once
+it is stolen. `issue-publisher` SHALL issue nothing under an intermediate whose key the list names.
+
+#### Scenario: A request for a revoked key
+- **WHEN** the list names the request's key
+- **THEN** it is refused, and nothing is signed
+
+#### Scenario: A rotation away from a stolen key
+- **WHEN** the list names the key a rotation replaces
+- **THEN** it exits 3, and a person checks the account and the published fingerprint
+
+### Requirement: sign-revocations SHALL refuse a list HexIDE would ignore
+`sign-revocations` SHALL refuse, before reading the root key, a list that doesn't parse, has a null set, has an issue
+time HexIDE can't read, or names a key fingerprint that isn't 64 hex digits. `verify-revocations` SHALL fail such a list
+even when its signature verifies.
+
+#### Scenario: A mistyped fingerprint
+- **WHEN** a list's key fingerprint is a digit short
+- **THEN** `sign-revocations` refuses it, and nothing is signed

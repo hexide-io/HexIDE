@@ -5,12 +5,14 @@ using System.Runtime.CompilerServices;
 using System.Threading.Tasks;
 using Avalonia.Controls;
 using Avalonia.Input;
+using AwesomeAssertions.Execution;
 using HexIDE.Forms.ViewModels;
 using HexIDE.Menus;
 using HexIDE.IDE;
 using HexIDE.Keymaps;
 using HexIDE.Localization;
 using HexIDE.Projects;
+using HexIDE.Runtime.Components;
 using HexIDE.Runtime.ProjectElements;
 using HexIDE.Lsp;
 using HexIDE.Tools.LanguageServers;
@@ -47,8 +49,45 @@ public class MainViewViewModelTests
         _projectManager.LoadedProjects.Returns(new List<ProjectDefinition>());
         _settingsService.IsStandardToolbarVisible.Returns(true);
         _settingsService.ActiveLanguage.Returns("en");
+        // The Basic provider registers a maker for VB6's projects (#5621); a test of what happens with none says so.
+        _projectService.CanMake(Arg.Any<ProjectDefinition?>()).Returns(true);
 
         _sut = Build(_runnerService);
+    }
+
+    [AvaloniaFact]
+    public void Edit_menu_relocalizes_both_designer_steps_after_a_language_switch()
+    {
+        var dock = Substitute.For<IDocumentDockService>();
+        var shell = Build(_runnerService, dock);
+        var pack = new LocalizationService();
+        var language = "en";
+        _localization.GetString(Arg.Any<string>()).Returns(call => pack.GetStringFrom(language, call.Arg<string>()));
+        var form = new FormDefinition(TestHelpers.CreateProject(),
+            [new ComponentInstance(FormComponentClass.Instance, "Form1"),
+                new ComponentInstance(CommandButtonComponentClass.Instance, "Command1")], "");
+        using var designer = new FormEditViewModel(null!, _eventBus, _projectService, Substitute.For<IEditorService>(),
+            _windowManager, _settingsService, _localization).Initialize(form);
+        dock.ActiveDocument.Returns(designer);
+        dock.PropertyChanged += Raise.Event<PropertyChangedEventHandler>(dock,
+            new PropertyChangedEventArgs(nameof(dock.ActiveDocument)));
+        var button = designer.Components.Single();
+        designer.BeginDrag([button]);
+        button.Left += 3;
+        designer.EndDrag();
+        designer.ToggleLockControls();
+        designer.UndoStack.Undo();
+        shell.UndoHeader.Should().Be("_Undo Move: Command1");
+        shell.RedoHeader.Should().Be("_Redo Lock Controls");
+
+        language = "de";
+        _localization.LanguageChanged += Raise.Event<Action>();
+
+        var move = string.Format(pack.GetStringFrom("de", "Str.Designer.Undo.MoveControl"), "Command1");
+        var lockControls = pack.GetStringFrom("de", "Str.Designer.Undo.LockControls");
+        using var assertions = new AssertionScope();
+        shell.UndoHeader.Should().Be(string.Format(pack.GetStringFrom("de", "Str.Menu.Edit.UndoFormat"), move));
+        shell.RedoHeader.Should().Be(string.Format(pack.GetStringFrom("de", "Str.Menu.Edit.RedoFormat"), lockControls));
     }
 
     [Avalonia.Headless.XUnit.AvaloniaFact]
@@ -238,7 +277,7 @@ public class MainViewViewModelTests
         return new ProjectService(() => throw new System.InvalidOperationException(), _windowManager,
             _eventBus, _projectManager, _recentProjects, Substitute.For<IReferenceLibraryService>(),
             Substitute.For<HexIDE.Sidecar.IUserSidecarService>(), new FileBaselineStore(), _localization,
-            Substitute.For<IHeaderRefresher>(), new ComponentRegistry());
+            Substitute.For<IHeaderRefresher>(), InBoxRegistry.Create());
     }
 
     [AvaloniaFact]
@@ -296,7 +335,7 @@ public class MainViewViewModelTests
                 _settingsService, profile, _localization),
             _windowManager, _eventBus, _projectManager, _recentProjects,
             Substitute.For<IReferenceLibraryService>(), Substitute.For<HexIDE.Sidecar.IUserSidecarService>(),
-            new FileBaselineStore(), _localization, Substitute.For<IHeaderRefresher>(), new ComponentRegistry());
+            new FileBaselineStore(), _localization, Substitute.For<IHeaderRefresher>(), InBoxRegistry.Create());
         var shell = Build(_runnerService, projects: service);
 
         Func<Task> create = shell.NewProject;
@@ -311,12 +350,14 @@ public class MainViewViewModelTests
             loaded.Should().ContainSingle().Which.Should().BeSameAs(project);
             module.Should().BeSameAs(project.Modules.Single());
             module.Code.Should().Contain("Edited");
-            _projectManager.DidNotReceive().NewProject(Arg.Any<HexIDE.Addins.IAddinProjectTemplate>(), Arg.Any<string>(), Arg.Any<Action<ProjectDefinition>>());
+            _projectManager.DidNotReceive().NewProject(Arg.Any<HexIDE.Addins.IAddinProjectTemplate>(), Arg.Any<string>(), Arg.Any<Action<ProjectDefinition>>(),
+                Arg.Any<IProjectFileFormat?>());
         }
         else
         {
             loaded.Should().BeEmpty();
-            _projectManager.Received(1).NewProject(Vb6ProjectType.StandardExe, "Project1", Arg.Any<Action<ProjectDefinition>>());
+            _projectManager.Received(1).NewProject(Vb6ProjectType.StandardExe, "Project1", Arg.Any<Action<ProjectDefinition>>(),
+                Arg.Is<IProjectFileFormat?>(format => format is Vb6ProjectFileFormat));
         }
     }
 
@@ -959,7 +1000,7 @@ public class MainViewViewModelTests
     public void Add_File_offers_the_focused_projects_extensions(bool custom)
     {
         var format = custom
-            ? (IProjectFileFormat)new HexIDE.Tests.Projects.ProjectFileFormatSeamTests.StandInFormat
+            ? (IProjectFileFormat)new HexIDE.Tests.Projects.StandInFormat
                 { FormExtension = "xfrm", ClassExtension = "xcls" }
             : new Vb6ProjectFileFormat();
         var project = new ProjectDefinition(VBProjectType.EXE, "Ledger") { Format = format };
@@ -1000,7 +1041,7 @@ public class MainViewViewModelTests
     public void Add_File_classifies_with_the_focused_projects_format(bool custom, string fileName, ProjectFileKind expected)
     {
         var format = custom
-            ? (IProjectFileFormat)new HexIDE.Tests.Projects.ProjectFileFormatSeamTests.StandInFormat
+            ? (IProjectFileFormat)new HexIDE.Tests.Projects.StandInFormat
                 { FormExtension = "xfrm", ClassExtension = "xcls" }
             : new Vb6ProjectFileFormat();
         var project = new ProjectDefinition(VBProjectType.EXE, "Ledger") { Format = format };
@@ -1448,7 +1489,7 @@ public class MainViewViewModelTests
     [InlineData(true)]
     public void What_a_project_is_offered_follows_its_type_whoever_opened_it(bool offersEverything)
     {
-        _vb6Toolchain.IsAvailable.Returns(true);
+        _vb6Toolchain.IsAvailableFor(Arg.Any<ProjectDefinition?>()).Returns(true);
         _focusedProjectUtil.FocusedOrStartupProject.Returns(new ProjectDefinition(VBProjectType.EXE, "Ledger")
         {
             ContributedBy = offersEverything ? "RDCore projects" : null,
@@ -1466,7 +1507,7 @@ public class MainViewViewModelTests
     [InlineData(nameof(ProjectOffers.SetsComponents))]
     public void A_project_short_of_one_thing_loses_only_what_needs_it(string denied)
     {
-        _vb6Toolchain.IsAvailable.Returns(true);
+        _vb6Toolchain.IsAvailableFor(Arg.Any<ProjectDefinition?>()).Returns(true);
         _focusedProjectUtil.FocusedOrStartupProject.Returns(new ProjectDefinition(VBProjectType.EXE, "Ledger")
         {
             Offers = HexIDE.Tests.Projects.ProjectOffersTests.Without(denied),
@@ -1690,6 +1731,37 @@ public class MainViewViewModelTests
         _sut.MakeProjectCommand.CanExecute(null).Should().BeFalse();
     }
 
+    // Decision 2 on #3411 (11-22): File > Make, Make Project Group, Make with VB6 and Start with VB6 come from the project
+    // type's maker, which its provider registers (#5621). With none, all four are greyed, as F5 is with no run engine.
+    [AvaloniaFact]
+    public void Nothing_that_makes_a_program_is_offered_for_a_project_whose_type_has_no_maker()
+    {
+        var project = TestHelpers.CreateProject();
+        _focusedProjectUtil.FocusedOrStartupProject.Returns(project);
+        _projectManager.LoadedProjects.Returns([project, TestHelpers.CreateProject()]);
+        _projectService.CanMake(Arg.Any<ProjectDefinition?>()).Returns(false);
+        _vb6Toolchain.IsAvailableFor(Arg.Any<ProjectDefinition?>()).Returns(false);
+
+        _sut.MakeProjectCommand.CanExecute(null).Should().BeFalse();
+        _sut.MakeProjectGroupCommand.CanExecute(null).Should().BeFalse();
+        _sut.MakeWithVb6Command.CanExecute(null).Should().BeFalse();
+        _sut.RunWithVb6Command.CanExecute(null).Should().BeFalse();
+    }
+
+    [AvaloniaFact]
+    public void Every_command_that_makes_a_program_is_asked_again_when_a_maker_comes_or_goes()
+    {
+        var asked = new List<string>();
+        _sut.MakeProjectCommand.CanExecuteChanged += (_, _) => asked.Add("Make");
+        _sut.MakeProjectGroupCommand.CanExecuteChanged += (_, _) => asked.Add("Make Project Group");
+        _sut.MakeWithVb6Command.CanExecuteChanged += (_, _) => asked.Add("Make with VB6");
+        _sut.RunWithVb6Command.CanExecuteChanged += (_, _) => asked.Add("Start with VB6");
+
+        _projectService.MakersChanged += Raise.Event<System.Action>();
+
+        asked.Should().BeEquivalentTo(["Make", "Make Project Group", "Make with VB6", "Start with VB6"]);
+    }
+
     // --- RemoveProjectCommand ---
 
     [AvaloniaFact]
@@ -1714,7 +1786,7 @@ public class MainViewViewModelTests
     public void RunWithVb6Command_CanExecute_WhenProjectAndToolchainAvailable()
     {
         _focusedProjectUtil.FocusedOrStartupProject.Returns(TestHelpers.CreateProject());
-        _vb6Toolchain.IsAvailable.Returns(true);
+        _vb6Toolchain.IsAvailableFor(Arg.Any<ProjectDefinition?>()).Returns(true);
 
         _sut.RunWithVb6Command.CanExecute(null).Should().BeTrue();
     }
@@ -1723,7 +1795,7 @@ public class MainViewViewModelTests
     public void RunWithVb6Command_CannotExecute_WhenToolchainUnavailable()
     {
         _focusedProjectUtil.FocusedOrStartupProject.Returns(TestHelpers.CreateProject());
-        _vb6Toolchain.IsAvailable.Returns(false);
+        _vb6Toolchain.IsAvailableFor(Arg.Any<ProjectDefinition?>()).Returns(false);
 
         _sut.RunWithVb6Command.CanExecute(null).Should().BeFalse();
     }
@@ -1732,7 +1804,7 @@ public class MainViewViewModelTests
     public void RunWithVb6Command_CannotExecute_WhenNoProject()
     {
         _focusedProjectUtil.FocusedOrStartupProject.Returns((ProjectDefinition?)null);
-        _vb6Toolchain.IsAvailable.Returns(true);
+        _vb6Toolchain.IsAvailableFor(Arg.Any<ProjectDefinition?>()).Returns(true);
 
         _sut.RunWithVb6Command.CanExecute(null).Should().BeFalse();
     }
@@ -1743,7 +1815,7 @@ public class MainViewViewModelTests
     public void MakeWithVb6Command_CanExecute_WhenProjectAndToolchainAvailable()
     {
         _focusedProjectUtil.FocusedOrStartupProject.Returns(TestHelpers.CreateProject());
-        _vb6Toolchain.IsAvailable.Returns(true);
+        _vb6Toolchain.IsAvailableFor(Arg.Any<ProjectDefinition?>()).Returns(true);
 
         _sut.MakeWithVb6Command.CanExecute(null).Should().BeTrue();
     }
@@ -1752,7 +1824,7 @@ public class MainViewViewModelTests
     public void MakeWithVb6Command_CannotExecute_WhenToolchainUnavailable()
     {
         _focusedProjectUtil.FocusedOrStartupProject.Returns(TestHelpers.CreateProject());
-        _vb6Toolchain.IsAvailable.Returns(false);
+        _vb6Toolchain.IsAvailableFor(Arg.Any<ProjectDefinition?>()).Returns(false);
 
         _sut.MakeWithVb6Command.CanExecute(null).Should().BeFalse();
     }

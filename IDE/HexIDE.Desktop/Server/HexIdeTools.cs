@@ -1,4 +1,5 @@
 using NativeMenuBar = HexIDE.Automation.NativeMenuBar;
+using DesignerClassCalls = HexIDE.VisualDesigner.DesignerClassCalls;
 using System.ComponentModel;
 using Avalonia;
 using Avalonia.Controls;
@@ -12,9 +13,7 @@ using HexIDE.Redaction;
 using HexIDE.Forms.ViewModels;
 using HexIDE.Forms.ViewModels.Options;
 using HexIDE.IDE;
-using HexIDE.Runtime.AvaloniaInterop;
 using HexIDE.Runtime.Components;
-using HexIDE.Runtime.Components.InBox;
 using HexIDE.Runtime.Debugging;
 using HexIDE.Runtime.ProjectElements;
 using HexIDE.TwinBasic;
@@ -539,10 +538,10 @@ internal sealed class HexIdeTools(IdeContext ctx, IHttpContextAccessor? httpCont
             ControlInfo Info(ComponentInstance c)
             {
                 var name    = c.GetPropertyOrDefault(VBProperties.NameProperty) ?? "";
-                var left    = c.GetPropertyOrDefault(VBProperties.LeftProperty);
-                var top     = c.GetPropertyOrDefault(VBProperties.TopProperty);
-                var width   = c.GetPropertyOrDefault(VBProperties.WidthProperty);
-                var height  = c.GetPropertyOrDefault(VBProperties.HeightProperty);
+                var isLine = c.BaseClass.Role == ComponentRole.Line;
+                var (left, top, width, height) = isLine ? (0d, 0d, 0d, 0d) : (
+                    c.GetPropertyOrDefault(VBProperties.LeftProperty), c.GetPropertyOrDefault(VBProperties.TopProperty),
+                    c.GetPropertyOrDefault(VBProperties.WidthProperty), c.GetPropertyOrDefault(VBProperties.HeightProperty));
                 bool? visible = c.BaseClass.PropertiesByName.ContainsKey("Visible")
                     ? c.GetPropertyOrDefault(VBProperties.VisibleProperty) : null;
                 bool? enabled = c.BaseClass.PropertiesByName.ContainsKey("Enabled")
@@ -553,11 +552,11 @@ internal sealed class HexIdeTools(IdeContext ctx, IHttpContextAccessor? httpCont
                 string? text = c.BaseClass.PropertiesByName.ContainsKey("Text")
                     ? c.GetPropertyOrDefault(VBProperties.TextProperty) : null;
 
-                var typeName = c.BaseClass is FormComponentClass
+                var typeName = c.BaseClass.Role == ComponentRole.Form
                     ? form.RootVBTypeName
                     : c.BaseClass.VBTypeName;
 
-                var container = c.Container is { } parent && parent.BaseClass is not FormComponentClass
+                var container = c.Container is { } parent && parent.BaseClass.Role != ComponentRole.Form
                     ? parent.GetPropertyOrDefault(VBProperties.NameProperty)
                     : null;
 
@@ -569,11 +568,12 @@ internal sealed class HexIdeTools(IdeContext ctx, IHttpContextAccessor? httpCont
                     caption, text,
                     container,
                     PropertyText.ArrayIndexOf(c),
-                    Tab: c.Container?.BaseClass is SSTabComponentClass tabs
-                        ? tabs.DesignerTabOf(c.Container, name) : null);
+                    Note: isLine ? "A Line has no Left, Top, Width or Height, so these read 0. "
+                        + "Its position is X1, Y1, X2 and Y2. Pass controlName to get_form_controls to read them." : null,
+                    Tab: c.Container is { } paged ? DesignerClassCalls.PageOf(paged, name) : null);
             }
 
-            var root = components.Single(c => c.BaseClass is FormComponentClass);
+            var root = components.Single(c => c.BaseClass.Role == ComponentRole.Form);
             ComponentInstance Parent(ComponentInstance c) => c.Container ?? root;
             var summaries = components.ToDictionary(c => c, Info);
             var rows = new List<ControlInfo> { summaries[root] };
@@ -581,7 +581,7 @@ internal sealed class HexIdeTools(IdeContext ctx, IHttpContextAccessor? httpCont
             var visited = new HashSet<ComponentInstance> { root };
             void ListChildren(ComponentInstance parent)
             {
-                var children = components.Where(c => c != root && c.BaseClass is not MenuComponentClass
+                var children = components.Where(c => c != root && c.BaseClass.Role != ComponentRole.Menu
                     && ReferenceEquals(Parent(c), parent)).ToList();
                 var blocks = parent.PreservedChildSubtrees;
                 var written = (parent == root
@@ -599,7 +599,10 @@ internal sealed class HexIdeTools(IdeContext ctx, IHttpContextAccessor? httpCont
                         : drawn?.DrawIndex ?? int.MaxValue;
                     var row = summaries[child];
                     if (designerVm is not null && drawn is null)
-                        row = row with { Note = "The designer does not draw this component." };
+                    {
+                        const string undrawnNote = "The designer does not draw this component.";
+                        row = row with { Note = row.Note is null ? undrawnNote : row.Note + " " + undrawnNote };
+                    }
                     siblings.Add((child, row, order));
                 }
                 var boxes = designerVm?.UnmodelledControls
@@ -616,8 +619,7 @@ internal sealed class HexIdeTools(IdeContext ctx, IHttpContextAccessor? httpCont
                         null, null, null, null,
                         parent == root ? null : parent.GetPropertyOrDefault(VBProperties.NameProperty),
                         Carried: true, Note: carriedNote,
-                        Tab: parent.BaseClass is SSTabComponentClass tabs
-                            ? tabs.DesignerTabOf(parent, control.Name) : null);
+                        Tab: DesignerClassCalls.PageOf(parent, control.Name));
                     var order = boxes is null ? -(before[i] + i) : boxes[boxIndex++].DrawIndex;
                     siblings.Add((null, row, order));
                 }
@@ -644,7 +646,7 @@ internal sealed class HexIdeTools(IdeContext ctx, IHttpContextAccessor? httpCont
                     return;
                 if (summaries.TryGetValue(menu, out var row))
                     rows.Add(row);
-                if (menu.GetPropertyOrDefault(MenuComponentClass.SubItemsProperty) is { } items)
+                if (menu.GetPropertyOrDefault(HexIDE.VisualDesigner.MenuPropertyNames.SubItemsProperty) is { } items)
                     foreach (var item in items)
                         ListMenu(item);
             }
@@ -678,15 +680,18 @@ internal sealed class HexIdeTools(IdeContext ctx, IHttpContextAccessor? httpCont
                     : $"'{controlName}' names a control array of {matches.Count}; this is its first, Index "
                       + $"{PropertyText.ArrayIndexOf(control)?.ToString(System.Globalization.CultureInfo.InvariantCulture) ?? "unknown"}. "
                       + $"Name one as {controlName}(n) for another.";
-                var properties = PropertyText.Rows(control, (property, pixels) => DesignPositions.IsPosition(property)
-                    ? (DesignPositions.Shown(form, control, property, pixels), DesignPositions.Unit(form, control, property))
+                // A position's row is in the unit the Properties window shows, from the positions service (#5758), or the
+                // model's pixels with no unit where it can't say.
+                var properties = PropertyText.Rows(control, (property, pixels) => DesignerClassCalls.IsPosition(property)
+                    ? DesignerClassCalls.ShownPosition(form, control, property, pixels)
                     : null);
-                if (control.BaseClass is SSTabComponentClass tabs)
+                // A container with pages shows the page the designer shows, and how many there are (#5742).
+                if (DesignerClassCalls.ShownPage(control) is { } shownPage && DesignerClassCalls.PageCount(control) is { } pageCount)
                 {
                     properties = [.. properties.Where(p => p.Name is not ("Tab" or "Tabs")),
-                        new("Tab", PropertyText.Display(tabs.DesignerTab(control)), true,
+                        new("Tab", PropertyText.Display(shownPage), true,
                             "Selected designer page; set_control_property switches it without an undo entry."),
-                        new("Tabs", PropertyText.Display(tabs.DesignerTabs(control)), false, "Saved page count.")];
+                        new("Tabs", PropertyText.Display(pageCount), false, "Saved page count.")];
                     properties = [.. properties.OrderBy(p => p.Name)];
                 }
                 return new FormControlsResult(null, [summaries.TryGetValue(control, out var summary) ? summary : Info(control)], document.Project.Name, document.Name,
@@ -760,15 +765,22 @@ internal sealed class HexIdeTools(IdeContext ctx, IHttpContextAccessor? httpCont
             if (control is null)
                 return (null, null, $"No control named '{controlName}' on {document.Display}");
 
-            if (control.BaseClass is SSTabComponentClass pageTabs
-                && property.Equals("Tab", StringComparison.OrdinalIgnoreCase)
-                && pageTabs.DesignerPageSwitchRefusal(control) is { } pageRefusal)
-                return (null, null, pageRefusal);
-
-            if (control.BaseClass is SSTabComponentClass tabs
+            // A container with pages switches the page the designer shows (#5742). Its class is asked first whether it
+            // can, and a class that can't answer is refused rather than switched without its check.
+            if (DesignerClassCalls.HasPages(control.BaseClass)
                 && property.Equals("Tab", StringComparison.OrdinalIgnoreCase))
             {
-                var last = tabs.DesignerTabs(control) - 1;
+                if (!DesignerClassCalls.PageSwitchRefusal(control, out var pageRefusal))
+                    return (null, null, $"{PropertyText.AddressedName(control)}'s class failed checking whether its page "
+                        + "can be switched, so it isn't switched here. Nothing was changed.");
+                // The class's own words, quoted and attributed, so a reply never passes them off as the IDE's (#5747 review).
+                if (pageRefusal is not null)
+                    return (null, null, $"{PropertyText.AddressedName(control)}'s class refuses to switch its page. "
+                        + $"Nothing was changed. It says: \"{pageRefusal}\"");
+                if (DesignerClassCalls.PageCount(control) is not { } pageCount)
+                    return (null, null, $"{PropertyText.AddressedName(control)}'s class failed giving its page count, so "
+                        + "its page isn't switched here. Nothing was changed.");
+                var last = pageCount - 1;
                 if (!int.TryParse(value, System.Globalization.NumberStyles.Integer,
                         System.Globalization.CultureInfo.InvariantCulture, out var page) || page < 0 || page > last)
                     return (null, null, $"Tab takes a whole-number page index from 0 to {last}. Nothing was changed.");
@@ -776,8 +788,10 @@ internal sealed class HexIdeTools(IdeContext ctx, IHttpContextAccessor? httpCont
                     return (null, null, $"{document.Display} {ProjectWriteSafety.PickerRefusal(document)}");
                 if (ProjectWriteSafety.Prepare(document, out recoveryNote, writeAttempt) is { } tabSafetyRefusal)
                     return (null, null, tabSafetyRefusal);
-                tabs.SelectDesignerPage(control, page,
-                    components.Where(c => ReferenceEquals(c.Container, control)).ToList());
+                if (!DesignerClassCalls.ShowPage(control, page,
+                        components.Where(c => ReferenceEquals(c.Container, control)).ToList()))
+                    return (null, null, $"{PropertyText.AddressedName(control)}'s class failed switching its page, so "
+                        + "the form wasn't saved. The IDE's log has the reason.");
                 if (designerVm is not null)
                     designerVm.CommitLayout();
                 else
@@ -807,7 +821,7 @@ internal sealed class HexIdeTools(IdeContext ctx, IHttpContextAccessor? httpCont
             // With the value it holds, so a font given in part keeps the rest (#952).
             // A face named here is a face, whatever its name ends in: Wingdings 2 read as Wingdings at size 2 (#1311).
             if (!PropertyText.TryParse(propClass, value, out var parsed, out var why, control.GetBoxedPropertyOrDefault(propClass),
-                    HexIDE.Runtime.BuiltinTypes.VBFontExtensions.IsNameable))
+                    RunningProgram.Current.CanNameFont))
                 return (null, null, $"Cannot set '{propClass.Name}' to '{value}': {(why is null ? "it" : why + ". It")} "
                                     + $"takes {PropertyText.Accepted(propClass)}");
 
@@ -815,9 +829,17 @@ internal sealed class HexIdeTools(IdeContext ctx, IHttpContextAccessor? httpCont
                 return (null, null, NegativeDesignerSizeRefusal(control));
 
             // A position is in the units its row shows: its container's ScaleMode, and a form's own size with its frame, in
-            // twips (#1636). The model holds pixels.
-            if (DesignPositions.IsPosition(propClass) && parsed is double shownPosition)
-                parsed = DesignPositions.ToPixels(form, control, propClass, shownPosition);
+            // twips (#1636). The model holds pixels, and the positions service converts (#5758).
+            if (DesignerClassCalls.IsPosition(propClass) && parsed is double shownPosition)
+            {
+                if (DesignerClassCalls.PositionPixels(form, control, propClass, shownPosition, out var conversionFailed)
+                    is not { } positionPixels)
+                    return (null, null, conversionFailed
+                        ? $"Cannot set '{propClass.Name}' to '{value}': its units couldn't be worked out, so nothing was "
+                          + "changed. If the designer's scale rules failed, the IDE's log has the reason."
+                        : $"Cannot set '{propClass.Name}' to '{value}': no position can hold it. Nothing was changed.");
+                parsed = positionPixels;
+            }
 
             // Refused BEFORE the property is set, for the same reason as set_file_content. (#538)
             if (HexIDE.IDE.ScriptedFileDialogs.WouldShowPicker(ownerModule is not null ? ownerModule.AbsolutePath : form.AbsolutePath))
@@ -839,7 +861,7 @@ internal sealed class HexIdeTools(IdeContext ctx, IHttpContextAccessor? httpCont
             // enforces them as the value is set, and throws; without it nothing would, so they are asked here.
             if (propClass == VBProperties.NameProperty && designerVm is null
                 && HexIDE.VisualDesigner.ComponentNaming.RefusalFor(control, before as string, parsed as string,
-                       form.Components, form, control.BaseClass is FormComponentClass, ctx.Localization) is { } refusal)
+                       form.Components, form, control.BaseClass.Role == ComponentRole.Form, ctx.Localization) is { } refusal)
                 return (null, null, $"'{controlName}' was not renamed: {refusal}");
             if (ProjectWriteSafety.Prepare(document, out recoveryNote, writeAttempt) is { } safetyRefusal)
                 return (null, null, safetyRefusal);
@@ -879,9 +901,9 @@ internal sealed class HexIdeTools(IdeContext ctx, IHttpContextAccessor? httpCont
             // as it stood a notification ago -- a rename in particular is only visible once the model has
             // raised it.
             stored = $"{PropertyText.AddressedName(control)}.{propClass.Name.Trim('(', ')')} is now "
-                     + (DesignPositions.IsPosition(propClass) && control.GetBoxedPropertyOrDefault(propClass) is double now
-                         ? PropertyText.Display(DesignPositions.Shown(form, control, propClass, now)) + " "
-                           + DesignPositions.Unit(form, control, propClass)
+                     + (DesignerClassCalls.IsPosition(propClass) && control.GetBoxedPropertyOrDefault(propClass) is double now
+                        && DesignerClassCalls.ShownPosition(form, control, propClass, now) is { } shownNow
+                         ? PropertyText.Display(shownNow.Value) + " " + shownNow.Unit
                          : PropertyText.Display(control.GetBoxedPropertyOrDefault(propClass)))
                      + ".";
             if (propClass == VBProperties.DesignIndexProperty)
@@ -1149,6 +1171,8 @@ internal sealed class HexIdeTools(IdeContext ctx, IHttpContextAccessor? httpCont
             if (named.Form is not { } form)
                 return new MutateResult(false, named.Error);
             ctx.EditorService.EditForm(form);
+            if (form.RootVBTypeName == "VB.MDIForm")
+                return Naming(new MutateResult(false, "The MDI form designer is not implemented (#5313)."), named.Document);
             return Naming(new MutateResult(true, null, TabStateNote(), Area: ctx.DocumentDockService.ActiveTab is { } tab ? ctx.DocumentDockService.AreaOf(tab) : null), named.Document);
         }));
     }
@@ -1678,7 +1702,7 @@ internal sealed class HexIdeTools(IdeContext ctx, IHttpContextAccessor? httpCont
     }
 
     [McpServerTool(Name = "get_undo_state")]
-    [Description("The reply identifies an active source editor or designer by project and document. Returns the current undo/redo state of the active document: what kind it is, whether Undo and Redo are available, and, for a form designer, the step each would act on as the Edit menu names it. 'activeEditorKind' is FormDesigner, CodeEditor, Other (a document with no undo of its own, such as the Object Browser; canUndo and canRedo are then false) or None (no document is open). A code editor's steps have no names, so its descriptions are null; invoke_menu_item(\"Edit/Undo\") undoes there, and invoke_designer_undo is for a designer only.")]
+    [Description("The reply identifies an active source editor or designer by project and document. Returns the current undo/redo state of the active document: what kind it is, whether Undo and Redo are available, and, for a form designer, the step each would act on as the Edit menu names it in English. 'activeEditorKind' is FormDesigner, CodeEditor, Other (a document with no undo of its own, such as the Object Browser; canUndo and canRedo are then false) or None (no document is open). A code editor's steps have no names, so its descriptions are null; invoke_menu_item(\"Edit/Undo\") undoes there, and invoke_designer_undo is for a designer only.")]
     public async Task<UndoStateResult> GetUndoStateAsync(CancellationToken ct)
     {
         return await Dispatcher.UIThread.InvokeAsync(() =>
@@ -1707,7 +1731,7 @@ internal sealed class HexIdeTools(IdeContext ctx, IHttpContextAccessor? httpCont
     }
 
     /// <summary>
-    /// What Undo and Redo would now do, as the Edit menu names them. The undo tools replied {"success":true} and
+    /// What Undo and Redo would now do, as the Edit menu names them in English. The undo tools replied {"success":true} and
     /// nothing else, so a caller had to call get_undo_state to learn which step had gone and which was next (#655).
     /// </summary>
     private static string UndoStackNote(HexIDE.VisualDesigner.FormEditViewModel designer) =>
@@ -1764,6 +1788,7 @@ internal sealed class HexIdeTools(IdeContext ctx, IHttpContextAccessor? httpCont
         "then calls EndDrag — so the operation lands as a single undo step on the designer undo stack. " +
         "The form must already be open in the visual designer (call view_designer first). " +
         "Use the form's own name as controlName to resize the form itself. " +
+        "A Line is refused, and callers can use set_control_property to set its endpoints. " +
         "Each of `left`, `top`, `width` and `height` is optional; if all are omitted, EndDrag is still called (tests the no-change path). " +
         "All four are in PIXELS, as the designer draws: a .frm and VB6's Properties window use twips, 15 to a pixel, so a VB6 value in twips must be divided by 15 here. " +
         "left/top are CONTAINER-RELATIVE, as get_form_controls and the .frm have them: for a control inside a " +
@@ -1806,6 +1831,17 @@ internal sealed class HexIdeTools(IdeContext ctx, IHttpContextAccessor? httpCont
             if (target is null)
                 return Naming(new MutateResult(false,
                     $"No control named '{controlName}' on {document.Display}"), document);
+
+            if (target.Instance.BaseClass.Role == ComponentRole.Line)
+            {
+                var properties = PropertyText.Rows(target.Instance);
+                var endpoints = string.Join(", ", new[] { "X1", "Y1", "X2", "Y2" }.Select(name =>
+                    $"{name} = {properties.FirstOrDefault(p => p.Name == name)?.Value ?? "(unavailable)"}"));
+                return Naming(new MutateResult(false,
+                    "Nothing was moved. A Line has no Left, Top, Width or Height and is placed by its endpoints. "
+                    + $"{PropertyText.AddressedName(target.Instance)} has {endpoints} in its container's scale, "
+                    + "as get_form_controls with controlName gives them. Use set_control_property to set the endpoints."), document);
+            }
 
             if (DesignerSizeValidation.Refuses(width, height))
                 return Naming(new MutateResult(false, NegativeDesignerSizeRefusal(target.Instance)), document);
@@ -1919,7 +1955,7 @@ internal sealed class HexIdeTools(IdeContext ctx, IHttpContextAccessor? httpCont
                 ? null
                 : $"{placed.Name} is at Left {PropertyText.Display(placed.RelativeLeft)}, Top {PropertyText.Display(placed.RelativeTop)}, "
                   + $"Width {PropertyText.Display(placed.Width)}, Height {PropertyText.Display(placed.Height)}, in pixels"
-                  + (placed.Instance.Container is null or { BaseClass: FormComponentClass }
+                  + (placed.Instance.Container is null or { BaseClass.Role: ComponentRole.Form }
                       ? "."
                       : $". It is inside {placed.ContainerName}, as a control drawn there is, so Left and Top are measured from {placed.ContainerName}.")
                   + OutsideContainerNote(placed);
@@ -4702,8 +4738,8 @@ internal sealed class HexIdeTools(IdeContext ctx, IHttpContextAccessor? httpCont
     }
 
     [McpServerTool(Name = "set_lock_key")]
-    [DescribesEnum(typeof(HexIDE.Runtime.BuiltinControls.LockKey))]
-    [DescribesEnum(typeof(HexIDE.Runtime.BuiltinControls.LockKeySource))]
+    [DescribesEnum(typeof(LockKey))]
+    [DescribesEnum(typeof(LockKeySource))]
     [Description("Sets a lock key's toggle as programs running in HexIDE read it, so a StatusBar's key panels (Style 1 to 4) can be checked on and off. The machine's keyboard is untouched: press_key raises key events but can't change the toggle Windows keeps, which is what a StatusBar reads there. 'key' is CapsLock, NumLock, Insert or ScrollLock. 'state' is On, Off, or Keyboard, which returns the key to the keyboard's own toggle. Both are matched without regard to case. A state set here lasts until it is set to Keyboard or the IDE exits, and a StatusBar on screen repaints at once. Called with neither argument, nothing changes. Every reply lists all four keys, each with 'on' as a running program reads it and a 'source': Set (by this tool), Keyboard (the keyboard's toggle, on Windows), or Window (on another host, where each window follows the presses it has seen, so 'on' is null). Code that calls GetKeyState through a Declare reads the real keyboard, not this.")]
     public Task<LockKeysResult> SetLockKeyAsync(
         [Description("CapsLock, NumLock, Insert or ScrollLock.")] string? key = null,
@@ -4711,13 +4747,10 @@ internal sealed class HexIdeTools(IdeContext ctx, IHttpContextAccessor? httpCont
         CancellationToken ct = default)
     {
         static LockKeysResult Reply(bool success, string? error, string note) => new(success, error,
-            Enum.GetValues<HexIDE.Runtime.BuiltinControls.LockKey>().Select(k =>
+            Enum.GetValues<LockKey>().Select(k =>
             {
-                if (HexIDE.Runtime.BuiltinControls.LockKeys.Override(k) is { } set)
-                    return new LockKeyRow(k, set, HexIDE.Runtime.BuiltinControls.LockKeySource.Set);
-                return HexIDE.Runtime.BuiltinControls.LockKeys.Keyboard(k) is { } keyboard
-                    ? new LockKeyRow(k, keyboard, HexIDE.Runtime.BuiltinControls.LockKeySource.Keyboard)
-                    : new LockKeyRow(k, null, HexIDE.Runtime.BuiltinControls.LockKeySource.Window);
+                var reading = RunningProgram.Current.ReadLockKey(k);
+                return new LockKeyRow(k, reading.On, reading.Source);
             }).ToArray(), note);
 
         const string Vocabulary = "'key' is CapsLock, NumLock, Insert or ScrollLock, and 'state' is On, Off or Keyboard";
@@ -4729,7 +4762,7 @@ internal sealed class HexIdeTools(IdeContext ctx, IHttpContextAccessor? httpCont
                 + $"Pass both, or neither to read the keys; {Vocabulary}.", "The keys are as before."));
         // By name only: TryParse would also take "1" as NumLock.
         if (!key.Trim().All(char.IsLetter)
-            || !Enum.TryParse<HexIDE.Runtime.BuiltinControls.LockKey>(key.Trim(), ignoreCase: true, out var lockKey))
+            || !Enum.TryParse<LockKey>(key.Trim(), ignoreCase: true, out var lockKey))
             return Task.FromResult(Reply(false, $"Nothing was changed: '{key}' is not a lock key; {Vocabulary}.", "The keys are as before."));
         bool? on;
         switch (state.Trim().ToLowerInvariant())
@@ -4741,7 +4774,7 @@ internal sealed class HexIdeTools(IdeContext ctx, IHttpContextAccessor? httpCont
                 return Task.FromResult(Reply(false, $"Nothing was changed: '{state}' is not a state; {Vocabulary}.", "The keys are as before."));
         }
 
-        HexIDE.Runtime.BuiltinControls.LockKeys.SetOverride(lockKey, on);
+        RunningProgram.Current.SetLockKey(lockKey, on);
         return Task.FromResult(Reply(true, null, on is { } set
             ? $"{lockKey} now reads {(set ? "on" : "off")} to a running program, whatever the keyboard says, until it is set to Keyboard or the IDE exits. The machine's own keyboard is unchanged."
             : $"{lockKey} now follows the keyboard again."));
@@ -5153,7 +5186,7 @@ internal record FileDialogAnsweredResult(bool Success, string? Path, int Pending
 internal record LockKeysResult(bool Success, string? Error, LockKeyRow[] Keys, string Note);
 
 /// <param name="On">The key's toggle as a running program reads it; null where each window follows its own presses.</param>
-internal record LockKeyRow(HexIDE.Runtime.BuiltinControls.LockKey Key, bool? On, HexIDE.Runtime.BuiltinControls.LockKeySource Source);
+internal record LockKeyRow(LockKey Key, bool? On, LockKeySource Source);
 
 // The note is written first: a client that cuts or previews a long reply keeps its start, and the note says how to
 // narrow it (#1982 review).

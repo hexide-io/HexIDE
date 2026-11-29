@@ -40,9 +40,30 @@ public sealed class ArchiveProjectStructureTests : IDisposable
             call.Arg<BaseEditorWindowViewModel>().Dispose();
         });
         archives = new(dock, Substitute.For<IRecentProjectsService>(), localization, windows,
-            new HexIDE.Runtime.Interpreter.ConditionalCompilation.InterpreterConditionalCode());
+            InBoxRegistry.LanguageEditing());
         model = new(Substitute.For<IProjectManager>(), Substitute.For<IEventBus>(), Substitute.For<IProjectService>(),
             Substitute.For<IEditorService>(), localization, archives);
+    }
+
+    [AvaloniaFact]
+    public async Task Twinbasic_project_root_shows_the_project_caption()
+    {
+        var english = new LocalizationService();
+        localization.GetString(Arg.Any<string>()).Returns(call => english.GetString(call.Arg<string>()));
+        await archives.Open(Write());
+        var view = new ProjectToolView { DataContext = model };
+        view.Resources.MergedDictionaries.Add(new ResourceInclude(new Uri("avares://HexIDE/"))
+        { Source = new Uri("avares://HexIDE/Themes/IconGeometry.axaml") });
+        var window = new Window { Content = view, Width = 600, Height = 400 };
+        window.Show();
+        try
+        {
+            Dispatcher.UIThread.RunJobs();
+            var tree = view.GetLogicalDescendants().OfType<TreeView>().Single();
+            tree.GetLogicalDescendants().OfType<TextBlock>().Select(block => block.Text)
+                .Should().Contain("Project (twinBASIC project)");
+        }
+        finally { window.Close(); }
     }
 
     [AvaloniaFact]
@@ -74,7 +95,7 @@ public sealed class ArchiveProjectStructureTests : IDisposable
             model.OpenSelected();
             var tab = tabs.OfType<ArchiveDocumentViewModel>().Single();
             tab.CaretOffset = 3;
-            windows.InputBox(Arg.Any<string>(), Arg.Any<string?>(), "Main", false).Returns("Helpers");
+            windows.InputBox(Arg.Any<string>(), Arg.Any<string?>(), "Main").Returns("Helpers");
             menu.ShowAt(tree);
             Dispatcher.UIThread.RunJobs();
             Item(menu, "Rename").Command!.Execute(null);
@@ -158,7 +179,7 @@ public sealed class ArchiveProjectStructureTests : IDisposable
         var before = File.ReadAllBytes(path);
         var name = new TaskCompletionSource<string?>();
         var answer = new TaskCompletionSource<MessageBoxResult>();
-        windows.InputBox(Arg.Any<string>(), Arg.Any<string?>(), Arg.Any<string>(), false).Returns(name.Task);
+        windows.InputBox(Arg.Any<string>(), Arg.Any<string?>(), Arg.Any<string>()).Returns(name.Task);
         windows.MessageBox(Arg.Any<string>(), "Str.Archive.Delete", MessageBoxButtons.YesNo, MessageBoxIcon.Warning).Returns(answer.Task);
         if (operation == "folder") model.SelectedItem = Node("Sources");
         var pending = Command(operation);
@@ -180,12 +201,12 @@ public sealed class ArchiveProjectStructureTests : IDisposable
         var path = Write();
         await archives.Open(path);
         model.SelectedItem = Node("Sources");
-        windows.InputBox(Arg.Any<string>(), "Str.Archive.NewFolder", "", false).Returns("Fresh");
+        windows.InputBox(Arg.Any<string>(), "Str.Archive.NewFolder", "").Returns("Fresh");
         await model.NewArchiveFolder();
         Node("Fresh").Entry.Archive!.Source.Category.Should().Be(0);
         model.SelectedItem.Should().BeOfType<ArchiveTreeNode>().Which.Name.Should().Be("Fresh");
         Node("Sources").IsExpanded.Should().BeTrue();
-        windows.InputBox(Arg.Any<string>(), "Str.Archive.NewFolder", "", false).Returns("Child");
+        windows.InputBox(Arg.Any<string>(), "Str.Archive.NewFolder", "").Returns("Child");
         await model.NewArchiveFolder();
         using var input = File.OpenRead(path);
         var sources = TwinBasicContainerReader.Read(input).Root.Children.OfType<TwinBasicDirectory>().Single();
@@ -196,9 +217,7 @@ public sealed class ArchiveProjectStructureTests : IDisposable
     [AvaloniaFact]
     public async Task Office_module_has_no_structural_commands()
     {
-        var root = new DirectoryInfo(AppContext.BaseDirectory);
-        while (root.Parent != null && !Directory.Exists(Path.Combine(root.FullName, "corpus"))) root = root.Parent;
-        await archives.Open(Path.Combine(root.FullName, "corpus", "office", "m365-x64", "basic.xlsm"));
+        await archives.Open(Path.Combine(RepoTree.Root(), "corpus", "office", "m365-x64", "basic.xlsm"));
         foreach (var node in model.RootItems.OfType<ArchiveTreeNode>().SelectMany(Walk))
         {
             model.SelectedItem = node;
@@ -225,7 +244,7 @@ public sealed class ArchiveProjectStructureTests : IDisposable
         var startup = c.ProjectManager.StartupProject;
         var title = c.Root.ProjectExplorer.Title;
         var service = new ArchiveProjectService(c.DocumentDockService, Substitute.For<IRecentProjectsService>(), localization,
-            windows, new HexIDE.Runtime.Interpreter.ConditionalCompilation.InterpreterConditionalCode());
+            windows, InBoxRegistry.LanguageEditing());
         var explorer = new ProjectToolViewModel(c.ProjectManager, Substitute.For<IEventBus>(), c.ProjectService,
             Substitute.For<IEditorService>(), localization, service);
         try
@@ -233,13 +252,13 @@ public sealed class ArchiveProjectStructureTests : IDisposable
             await service.Open(Write());
             ArchiveTreeNode Find(string name) => explorer.RootItems.OfType<ArchiveTreeNode>().SelectMany(Walk).Single(n => n.Name == name);
             explorer.SelectedItem = Find("Sources");
-            windows.InputBox(Arg.Any<string>(), "Str.Archive.NewFolder", "", false).Returns("Fresh");
+            windows.InputBox(Arg.Any<string>(), "Str.Archive.NewFolder", "").Returns("Fresh");
             await explorer.NewArchiveFolder();
             Find("Fresh").Should().NotBeNull();
             explorer.SelectedItem = Find("Main.twin");
             explorer.OpenSelected();
             var tab = c.DocumentDockService.OpenDocuments.OfType<ArchiveDocumentViewModel>().Single();
-            windows.InputBox(Arg.Any<string>(), "Str.Archive.Rename", "Main", false).Returns("Helpers");
+            windows.InputBox(Arg.Any<string>(), "Str.Archive.Rename", "Main").Returns("Helpers");
             await explorer.RenameArchive();
             tab.Title.Should().Be("Helpers.twin");
             explorer.SelectedItem = Find("Helpers.twin");

@@ -18,14 +18,16 @@ namespace HexIDE.Forms.ViewModels.Options;
 /// <summary>
 /// Add-Ins &#8594; {add-in}: a fixed details header (title / description / version / author / status)
 /// plus an Activate/Deactivate toggle. Unlike the first-party settings pages, enable/disable is
-/// persisted immediately via <see cref="IAddinRegistry"/> (independent of the dialog's OK/Cancel)
-/// and takes effect on the next IDE restart.
+/// persisted immediately via <see cref="IAddinRegistry"/> (independent of the dialog's OK/Cancel).
+/// Disabling a running add-in takes out what it registered at once (#5661); its code, and enabling, wait for the next
+/// start.
 /// </summary>
 public partial class AddinOptionsPageViewModel : ObservableObject, IDisposable
 {
     private readonly ILocalizationService _localization;
     private readonly AddinInfo _info;
-    private readonly AddinStatus _trustStatus;
+    private AddinStatus _trustStatus;
+    private readonly AddinRegistry? _revocations;
     private readonly AddinFailureReport? _reportedFailure;
 
     private readonly IAddinRegistry _registry;
@@ -59,6 +61,21 @@ public partial class AddinOptionsPageViewModel : ObservableObject, IDisposable
         Servers = settings is null ? [] : (servers ?? []).Select(server =>
             new AddinServerSettingsViewModel(server.Name, server.Connection, settings)).ToList();
         _localization.LanguageChanged += OnLanguageChanged;
+        // A page open when the hourly check revokes its add-in shows that at once, rather than Loaded until reopened (#5577).
+        _revocations = registry as AddinRegistry;
+        if (_revocations is not null)
+            _revocations.RevocationsApplied += OnRevocationsApplied;
+    }
+
+    private void OnRevocationsApplied()
+    {
+        var status = _registry.GetStatus(_assemblyPath);
+        if (status != AddinStatus.Revoked)
+            return;
+        _trustStatus = status;
+        Status = status;
+        OnPropertyChanged(nameof(TrustChain));
+        OnPropertyChanged(nameof(CanRevokeConsent));
     }
 
     public IReadOnlyList<AddinServerSettingsViewModel> Servers { get; }
@@ -66,6 +83,8 @@ public partial class AddinOptionsPageViewModel : ObservableObject, IDisposable
     public void Dispose()
     {
         _localization.LanguageChanged -= OnLanguageChanged;
+        if (_revocations is not null)
+            _revocations.RevocationsApplied -= OnRevocationsApplied;
         foreach (var server in Servers) server.Dispose();
     }
 
@@ -108,10 +127,17 @@ public partial class AddinOptionsPageViewModel : ObservableObject, IDisposable
 
     [ObservableProperty] private AddinStatus _status;
     [ObservableProperty] private bool _restartNoteVisible;
+    /// <summary>After disabling a running add-in or revoking its consent: what it registered is gone at once, and only its code
+    /// waits for HexIDE to close (#5661). Enabling, or either change to an add-in that never ran, still waits for the next
+    /// start, as <see cref="RestartNoteVisible"/> says.</summary>
+    [ObservableProperty] private bool _takenOutNoteVisible;
     [ObservableProperty] private bool _consentRevoked;
 
     /// <summary>An add-in is "enabled" unless it has been explicitly disabled.</summary>
     public bool IsAddinEnabled => Status != AddinStatus.Disabled;
+
+    /// <summary>A revoked add-in never loads again, so there is nothing to turn on or off (#5577).</summary>
+    public bool CanToggle => Status != AddinStatus.Revoked;
     public string StatusText => Status switch
     {
         AddinStatus.Incompatible => _info.CompatibilityMessage is { } message ? Format(message) : _info.CompatibilityError ?? Text("Status.Incompatible"),
@@ -145,6 +171,7 @@ public partial class AddinOptionsPageViewModel : ObservableObject, IDisposable
     partial void OnStatusChanged(AddinStatus value)
     {
         OnPropertyChanged(nameof(IsAddinEnabled));
+        OnPropertyChanged(nameof(CanToggle));
         OnPropertyChanged(nameof(StatusText));
         OnPropertyChanged(nameof(ToggleLabel));
         OnPropertyChanged(nameof(ConsentText));
@@ -156,10 +183,16 @@ public partial class AddinOptionsPageViewModel : ObservableObject, IDisposable
     {
         if (IsAddinEnabled && !await MayWithdraw())
             return;
+        var takenOut = IsAddinEnabled && IsRunning;
         _registry.SetEnabled(_assemblyPath, !IsAddinEnabled);
         Status = _registry.GetStatus(_assemblyPath);
-        RestartNoteVisible = true;
+        TakenOutNoteVisible = takenOut;
+        RestartNoteVisible = !takenOut;
     }
+
+    // Only an add-in whose code ran registered anything to take out. Disabling one that failed, was refused or was never
+    // allowed changes the next start and nothing now, so it keeps the restart note.
+    private bool IsRunning => Status is AddinStatus.Loaded or AddinStatus.DeveloperUnsigned;
 
     /// <summary>Drops the recorded consent so the add-in is re-prompted next launch.</summary>
     [RelayCommand]
@@ -167,9 +200,11 @@ public partial class AddinOptionsPageViewModel : ObservableObject, IDisposable
     {
         if (!await MayWithdraw())
             return;
+        var takenOut = IsRunning;
         _registry.RevokeConsent(_manifestHash);
         ConsentRevoked = true;   // hide the button; in-process add-in code unloads on restart
-        RestartNoteVisible = true;
+        TakenOutNoteVisible = takenOut;
+        RestartNoteVisible = !takenOut;
     }
 
     // Asked before the add-in is taken out, so what it writes can be saved while it still can.
@@ -179,9 +214,13 @@ public partial class AddinOptionsPageViewModel : ObservableObject, IDisposable
     // one carries none, so we show why; a revoked one keeps its (still-valid) chain plus a revoked banner.
     private TrustChainViewModel BuildTrustChain(AddinInfo info, AddinStatus status)
     {
+        // A chain that verifies only under the root the package carries says which root, whatever developer mode did
+        // with it: the package is still unverified (#5316).
         var unavailable = info.Chain is null
             ? status switch
             {
+                AddinStatus.DeveloperUnsigned or AddinStatus.Untrusted when info.UnrecognisedRootFingerprint is { } root =>
+                    string.Format(Text("TrustUnrecognisedRoot"), root),
                 AddinStatus.DeveloperUnsigned => Text("TrustUnsigned"),
                 AddinStatus.Untrusted => Text("TrustUnverified"),
                 _ => null,
