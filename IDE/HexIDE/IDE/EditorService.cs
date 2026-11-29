@@ -14,6 +14,7 @@ namespace HexIDE.IDE;
 
 public partial class EditorService : IEditorService
 {
+    private readonly IWindowManager windowManager;
     private readonly HexIDE.Debugging.IRunScope runScope;
     private readonly IDocumentDockService documentDockService;
     private readonly Func<CodeEditorViewModel> codeEditorViewModelFactory;
@@ -31,7 +32,7 @@ public partial class EditorService : IEditorService
     /// Pure.DI resolves at compile time and cannot break. The <c>Func</c> is the back edge — the same
     /// device, and the same reason, as the note on <c>ILspWorkspace</c> in <c>DISetup</c>.
     /// </param>
-    public EditorService(HexIDE.Debugging.IRunScope runScope, IDocumentDockService documentDockService,
+    public EditorService(IWindowManager windowManager, HexIDE.Debugging.IRunScope runScope, IDocumentDockService documentDockService,
         Func<CodeEditorViewModel> codeEditorViewModelFactory,
         Func<RelatedDocumentEditorViewModel> relatedDocumentEditorViewModelFactory,
         Func<ProjectDocumentViewModel> projectDocumentViewModelFactory,
@@ -39,6 +40,7 @@ public partial class EditorService : IEditorService
         Func<IProjectManager> projectManager, ILocalizationService localization, IEventBus? events = null,
         Func<IProjectService>? projects = null)
     {
+        this.windowManager = windowManager;
         this.runScope = runScope;
         this.documentDockService = documentDockService;
         this.codeEditorViewModelFactory = codeEditorViewModelFactory;
@@ -358,6 +360,11 @@ public partial class EditorService : IEditorService
     public void EditForm(FormDefinition? form)
     {
         if (form == null || runScope.RunningProject is not null) return;
+        if (form.RootVBTypeName == "VB.MDIForm")
+        {
+            _ = windowManager.MessageBox(localization.GetString("Str.MDIForm.DesignerNotImplemented"));
+            return;
+        }
         Log.Debug("EditorService: EditForm({FormName})", form.Name);
         if (documentDockService.TryActivate<FormEditViewModel>(vm => vm.FormDefinition == form))
         {
