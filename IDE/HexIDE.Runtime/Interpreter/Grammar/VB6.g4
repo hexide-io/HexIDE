@@ -1095,8 +1095,12 @@ ambiguousIdentifier
    : (IDENTIFIER | ambiguousKeyword) +
    | L_SQUARE_BRACKET (IDENTIFIER | ambiguousKeyword) + R_SQUARE_BRACKET
    | L_SQUARE_BRACKET
+     // #5831 (docs/vb6-fidelity-oracle/five-constructs-vb6-builds-that-hexides-grammars-refused.md).
+     // Bare reads in B1/B2 reach ICS_S_VariableOrProcedureCallContext through VsICSContext.
      // The token before the bracket must be a member separator, not a type or designer qualifier.
      {TokenStream.LT(1).Text.Equals("_NewEnum", StringComparison.OrdinalIgnoreCase)
+      || $ctx.Parent is EnumerationStmt_ConstantContext
+      || $ctx.Parent is ICS_S_VariableOrProcedureCallContext { Parent: ImplicitCallStmt_InStmtContext { Parent: VsICSContext } }
       || (TokenStream.LT(-2)?.Type is DOT or EXCLAMATIONMARK
           && $ctx.Parent is not (ComplexTypeContext or Cp_PropertyNameContext))}? DESIGNER_KEY R_SQUARE_BRACKET
    ;
