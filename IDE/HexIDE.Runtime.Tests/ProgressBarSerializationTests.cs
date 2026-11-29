@@ -1,6 +1,9 @@
 using System;
+using System.Globalization;
 using System.IO;
 using System.Linq;
+using System.Threading;
+using System.Threading.Tasks;
 using HexIDE.IDE;
 using HexIDE.Runtime.BuiltinTypes;
 using HexIDE.Runtime.Components;
@@ -93,6 +96,137 @@ public class ProgressBarSerializationTests
             Line("BorderStyle", "0"), Line("MousePointer", "0"), Line("Min", "0"), Line("Max", "100"), Line("Orientation", "0")));
 
         Save(form).Should().Contain(Line("_Version", "393216") + Line("Appearance", "1") + "   End\r\n");
+    }
+
+    // Max: docs/vb6-fidelity-oracle/in-box-controls-the-progressbar.md (#5838, IDE, SP6).
+    // Min: https://github.com/hexide-io/HexIDE/issues/5838 (oracle PR #5862).
+    [Theory]
+    [InlineData("Max", "5e-3", "0.005")]
+    [InlineData("Max", "5E-03", "0.005")]
+    [InlineData("Max", "0.005", "0.005")]
+    [InlineData("Max", "0.05", "0.05")]
+    [InlineData("Max", "0.5", "0.5")]
+    [InlineData("Max", "0.001", "0.001")]
+    [InlineData("Max", "123.456", "123.456")]
+    [InlineData("Max", "0.0005", "5e-4")]
+    [InlineData("Max", "0.00015", "1.5e-4")]
+    [InlineData("Max", "0.0001", "1e-4")]
+    [InlineData("Max", "1e-4", "1e-4")]
+    [InlineData("Max", "2.5e-7", "2.5e-7")]
+    [InlineData("Max", "1000000", "1e6")]
+    [InlineData("Max", "10000000", "1e7")]
+    [InlineData("Max", "1e8", "1e8")]
+    [InlineData("Max", "12345678", "1.23457e7")]
+    [InlineData("Min", "0.0005", "5e-4")]
+    [InlineData("Min", "1000000", "1e6")]
+    [InlineData("Min", "1.5e-4", "1.5e-4")]
+    public void Saved_bounds_use_VB6s_number_text(string property, string input, string expected)
+    {
+        var (form, _) = Read(Head6, Block("MSComctlLib", Line(property, input)));
+
+        Save(form).Should().Contain(Line(property, expected));
+    }
+
+    [Fact]
+    public void The_issue_5838_form_only_changes_its_Max_spelling()
+    {
+        var input = (Head6 + $"""
+            Begin VB.Form Form3{" "}
+               Caption         =   "Form3"
+               ClientHeight    =   1500
+               ClientLeft      =   60
+               ClientTop       =   345
+               ClientWidth     =   3000
+               LinkTopic       =   "Form3"
+               ScaleHeight     =   1500
+               ScaleWidth      =   3000
+               StartUpPosition =   3  'Windows Default
+               Begin MSComctlLib.ProgressBar Gauge1{" "}
+                  Height          =   255
+                  Left            =   120
+                  TabIndex        =   0
+                  Top             =   120
+                  Width           =   2655
+                  _ExtentX        =   4683
+                  _ExtentY        =   450
+                  _Version        =   393216
+                  Appearance      =   1
+                  Max             =   5e-3
+               End
+            End
+            Attribute VB_Name = "Form3"
+            Attribute VB_GlobalNameSpace = False
+            Attribute VB_Creatable = False
+            Attribute VB_PredeclaredId = True
+            Attribute VB_Exposed = False
+            Option Explicit
+            """ + "\r\n").ReplaceLineEndings("\r\n");
+        var form = new FormDeserializer().Deserialize(new ProjectDefinition(VBProjectType.EXE, "P"), input, new NullSink())!;
+
+        new FormSerializer().Serialize(form, "Form3.frm").frmText.Should().Be(input.Replace(Line("Max", "5e-3"), Line("Max", "0.005")));
+    }
+
+    [Fact]
+    public async Task A_fractional_Max_is_written_with_a_dot_under_de_DE()
+    {
+        var (form, _) = Read(Head6, Block("MSComctlLib", Line("Max", "0.005")));
+
+        var saved = await Task.Run(() =>
+        {
+            var thread = Thread.CurrentThread;
+            var previous = thread.CurrentCulture;
+            try
+            {
+                thread.CurrentCulture = CultureInfo.GetCultureInfo("de-DE");
+                return Save(form);
+            }
+            finally
+            {
+                thread.CurrentCulture = previous;
+            }
+        }, TestContext.Current.CancellationToken);
+
+        saved.Should().Contain(Line("Max", "0.005"));
+    }
+
+    // The notation at a rounding carry is the policy in #5838. VB6's choice there is unmeasured.
+    [Theory]
+    [InlineData("999999.7", "1e6")]
+    [InlineData("0.0009999997", "0.001")]
+    public void A_rounding_carry_chooses_notation_from_the_rounded_bound(string input, string expected)
+    {
+        var (form, _) = Read(Head6, Block("MSComctlLib", Line("Max", input)));
+
+        Save(form).Should().Contain(Line("Max", expected));
+    }
+
+    [Fact]
+    public void A_negative_Min_keeps_its_number_text()
+    {
+        var (form, _) = Read(Head6, Block("MSComctlLib", Line("Min", "-0.0005")));
+
+        Save(form).Should().Contain(Line("Min", "-0.0005"));
+    }
+
+    // A default Min is omitted on a form save. Exercise the writer itself for both signs of zero (#1222).
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void A_zero_Single_is_written_without_a_sign(bool negative)
+    {
+        var writer = new VbFrmFormatSerializer(includeVersionHeader: false);
+
+        writer.WriteProperty("Min", typeof(float), negative ? -0f : 0f);
+
+        writer.GetOutput().Should().Be("Min             =   0\r\n");
+    }
+
+    [Fact]
+    public void A_Double_property_keeps_its_number_text()
+    {
+        var (form, _) = Read(Head6, Block("MSComctlLib", Line("Left", "0.0005")));
+
+        Save(form).Should().Contain(Line("Left", "0.0005"));
     }
 
     // Measured: VB6 set _ExtentX to 3493 for 132 px, 4128 for 156 px and _ExtentY to 4763 for 180 px.
