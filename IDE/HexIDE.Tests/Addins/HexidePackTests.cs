@@ -8,6 +8,9 @@ namespace HexIDE.Tests.Addins;
 /// packer the same argument list it shows.</summary>
 public sealed class HexidePackTests : IDisposable
 {
+    // Leave room for long temporary paths in the prompt output (#5769).
+    private const int TestConsoleWidth = 100_000;
+
     private readonly string _root = Directory.CreateTempSubdirectory("hexide-pack-").FullName;
     private readonly List<string[]> _runs = [];
     private readonly StringWriter _output = new();
@@ -19,11 +22,15 @@ public sealed class HexidePackTests : IDisposable
     private string Trust => Path.Combine(_root, "trust");
     private string Out => Path.Combine(_root, "out");
 
+    private static TestConsole CreateConsole() => new TestConsole().Width(TestConsoleWidth);
+
     private HexidePack Pack(TestConsole? console, string? blocker = null, int exitCode = 0) =>
-        new(console ?? new TestConsole(), _output, _error, args => { _runs.Add(args); return exitCode; }, blocker,
+        new(console ?? CreateConsole(), _output, _error, args => { _runs.Add(args); return exitCode; }, blocker,
             windows: false);
 
-    private void MakeAddinFolders(params string[] dlls)
+    private void MakeAddinFolders(params string[] dlls) => MakeAddinFolders(keyInTrust: true, dlls);
+
+    private void MakeAddinFolders(bool keyInTrust, params string[] dlls)
     {
         Directory.CreateDirectory(Src);
         foreach (var dll in dlls)
@@ -31,6 +38,16 @@ public sealed class HexidePackTests : IDisposable
         Directory.CreateDirectory(Trust);
         foreach (var name in PackerCommands.TrustFiles)
             File.WriteAllText(Path.Combine(Trust, name), "");
+        if (keyInTrust)
+            File.WriteAllText(Path.Combine(Trust, "firstparty.key"), "");
+    }
+
+    private string KeyElsewhere()
+    {
+        var key = Path.Combine(_root, "private", "acme.key");
+        Directory.CreateDirectory(Path.GetDirectoryName(key)!);
+        File.WriteAllText(key, "");
+        return key;
     }
 
     private string[] Complete => ["pack", "--src", Src, "--entry", "A.dll", "--id", "com.acme.a", "--title", "A",
@@ -40,7 +57,7 @@ public sealed class HexidePackTests : IDisposable
     public void A_complete_command_runs_at_once_without_asking()
     {
         MakeAddinFolders("A.dll");
-        var console = new TestConsole().Interactive();
+        var console = CreateConsole().Interactive();
 
         Pack(console, exitCode: 2).Run(Complete).Should().Be(2, "the packer's exit code comes back unchanged");
 
@@ -56,7 +73,7 @@ public sealed class HexidePackTests : IDisposable
         MakeAddinFolders("A.dll");
         string[] args = noInput ? ["pack", "--src", Src, "--no-input"] : ["pack", "--src", Src];
 
-        Pack(new TestConsole().Interactive(), blocker).Run(args).Should().Be(1);
+        Pack(CreateConsole().Interactive(), blocker).Run(args).Should().Be(1);
 
         _runs.Should().BeEmpty();
         _error.ToString().Should().Contain("missing --entry, --id, --title, --version, --trust, --out")
@@ -77,13 +94,14 @@ public sealed class HexidePackTests : IDisposable
     public void On_a_terminal_it_asks_for_each_missing_option_then_shows_the_command_and_asks_to_go_ahead()
     {
         MakeAddinFolders("A.dll");
-        var console = new TestConsole().Interactive();
+        var console = CreateConsole().Interactive();
         console.Input.PushTextWithEnter(Src);
         console.Input.PushKey(ConsoleKey.Enter);          // --entry: the only .dll, offered as the default
         console.Input.PushTextWithEnter("com.acme.a");
         console.Input.PushTextWithEnter("A");
         console.Input.PushTextWithEnter("1.0.0");
         console.Input.PushTextWithEnter(Trust);
+        console.Input.PushKey(ConsoleKey.Enter);          // --key: skipped, as the trust folder holds firstparty.key
         console.Input.PushTextWithEnter(Out);
         console.Input.PushKey(ConsoleKey.Enter);          // --description: skipped
         console.Input.PushKey(ConsoleKey.Enter);          // --author: skipped
@@ -104,7 +122,7 @@ public sealed class HexidePackTests : IDisposable
     [Fact]
     public void A_typed_option_that_fails_its_check_is_asked_for_again()
     {
-        var console = new TestConsole().Interactive();
+        var console = CreateConsole().Interactive();
         console.Input.PushTextWithEnter("BAD");           // the typed id fails again here, and is asked for once more
         console.Input.PushTextWithEnter("hexide-x");
         console.Input.PushKey(ConsoleKey.Enter);
@@ -148,10 +166,10 @@ public sealed class HexidePackTests : IDisposable
     public void With_two_dlls_it_suggests_no_entry()
     {
         MakeAddinFolders("A.dll", "B.dll");
-        var console = new TestConsole().Interactive();
+        var console = CreateConsole().Interactive();
         console.Input.PushKey(ConsoleKey.Enter);          // no default, so an empty --entry is refused
         console.Input.PushTextWithEnter("B.dll");
-        for (var skipped = 0; skipped < 5; skipped++)     // the optional ones not typed: --author to --min-hexide-version
+        for (var skipped = 0; skipped < 6; skipped++)     // the optional ones not typed: --key, then --author to --min-hexide-version
             console.Input.PushKey(ConsoleKey.Enter);
         console.Input.PushKey(ConsoleKey.Enter);          // Go ahead?
 
@@ -165,7 +183,7 @@ public sealed class HexidePackTests : IDisposable
     [Fact]
     public void Declining_to_go_ahead_runs_nothing()
     {
-        var console = new TestConsole().Interactive();
+        var console = CreateConsole().Interactive();
         console.Input.PushTextWithEnter(Path.Combine(_root, "keys"));
         console.Input.PushTextWithEnter("n");
 
@@ -178,7 +196,7 @@ public sealed class HexidePackTests : IDisposable
     [Fact]
     public void With_no_command_on_a_terminal_it_offers_the_commands()
     {
-        var console = new TestConsole().Interactive();
+        var console = CreateConsole().Interactive();
         for (var i = 0; i < PackerCommands.All.Count - 1; i++)
             console.Input.PushKey(ConsoleKey.DownArrow);
         console.Input.PushKey(ConsoleKey.Enter);          // the last command, genkeys
@@ -222,5 +240,49 @@ public sealed class HexidePackTests : IDisposable
         process.WaitForExit();
 
         echoed.Split('\n', StringSplitOptions.RemoveEmptyEntries).Should().Equal(arguments);
+    }
+
+    // #5318: the private key can live outside the trust folder, so a trust folder of public files is enough with --key.
+    [Fact]
+    public void Off_a_terminal_a_trust_folder_without_a_key_needs_key_and_says_why()
+    {
+        MakeAddinFolders(keyInTrust: false, "A.dll");
+
+        Pack(null, "input or output isn't a terminal").Run(Complete).Should().Be(1);
+
+        _runs.Should().BeEmpty();
+        _error.ToString().Should().Contain("missing --key").And.Contain($"'{Trust}' has no firstparty.key, so give your key's file");
+    }
+
+    [Fact]
+    public void With_key_given_a_trust_folder_of_public_files_runs_at_once()
+    {
+        MakeAddinFolders(keyInTrust: false, "A.dll");
+        var key = KeyElsewhere();
+        var console = CreateConsole().Interactive();
+
+        Pack(console).Run([.. Complete, "--key", key]).Should().Be(0);
+
+        _runs.Should().ContainSingle().Which.Should().ContainInConsecutiveOrder("--trust", Trust, "--key", key);
+        console.Output.Should().BeEmpty();
+    }
+
+    [Fact]
+    public void On_a_terminal_key_cannot_be_skipped_without_firstparty_key_in_the_trust_folder()
+    {
+        MakeAddinFolders(keyInTrust: false, "A.dll");
+        var key = KeyElsewhere();
+        var console = CreateConsole().Interactive();
+        console.Input.PushKey(ConsoleKey.Enter);          // --key: refused, the trust folder holds no key
+        console.Input.PushTextWithEnter(Path.Combine(_root, "private", "missing.key"));   // refused: no such file
+        console.Input.PushTextWithEnter(key);
+        for (var skipped = 0; skipped < 6; skipped++)     // --description to --min-hexide-version
+            console.Input.PushKey(ConsoleKey.Enter);
+        console.Input.PushKey(ConsoleKey.Enter);          // Go ahead?
+
+        Pack(console).Run(Complete).Should().Be(0);
+
+        console.Output.Should().Contain("firstparty.key, so give your key's file").And.Contain("there's no file at");
+        _runs.Should().ContainSingle().Which.Should().ContainInConsecutiveOrder("--key", key);
     }
 }

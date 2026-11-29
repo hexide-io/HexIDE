@@ -28,8 +28,44 @@ public interface IHexIdeHost
 
     IDisposable RegisterCommand(string id, string label, Action onInvoke, string? gesture = null, Func<bool>? canExecute = null);
     IDisposable RegisterCommand(string id, AddinTitle label, Action onInvoke, string? gesture = null, Func<bool>? canExecute = null);
-    /// <summary>Contributes a toolbox control until the returned handle is disposed.</summary>
+    /// <summary>
+    /// Contributes a control class until the returned handle is disposed: forms that name its type name load it, and the
+    /// designer places it. The toolbox offers it once its owner registers a toolbox item for it, with
+    /// <see cref="RegisterToolboxItem"/>.
+    /// </summary>
+    /// <remarks>
+    /// Owned (#5594): only the host an add-in is given takes it, under the add-in's identity. A class whose role isn't
+    /// <see cref="ComponentRole.Control"/>, or that's a container, is refused unless HexIDE grants its owner that.
+    /// </remarks>
+    /// <exception cref="InvalidOperationException">
+    /// The owner may not register such a class, or another registration, its own or another owner's, holds the class's
+    /// <see cref="IComponentClass.VBTypeName"/>. The message names both owners.
+    /// </exception>
     IDisposable RegisterComponent(IComponentClass component);
+
+    /// <summary>
+    /// Offers <paramref name="component"/> in the toolbox until the returned handle is disposed, after the items already
+    /// there, with the icon resource <paramref name="iconKey"/> names, or the toolbox's generic control icon when it's null
+    /// (#5594).
+    /// </summary>
+    /// <exception cref="InvalidOperationException">
+    /// The class isn't registered, or this add-in didn't register it, or the toolbox offers it already.
+    /// </exception>
+    IDisposable RegisterToolboxItem(IComponentClass component, string? iconKey = null);
+
+    /// <summary>
+    /// Registers a control library a project can reference until the returned handle is disposed (#5599): the Components
+    /// dialog lists it, and while a project references it the toolbox offers <paramref name="controls"/>.
+    /// </summary>
+    /// <remarks>
+    /// <paramref name="controls"/> is asked only when something first needs to know what the library offers, so its classes
+    /// load only then. A library writes <c>Object=</c> lines into the projects that reference it, so it registers only under
+    /// a namespace HexIDE's grant for its owner keeps: first-party only, for now.
+    /// </remarks>
+    /// <exception cref="InvalidOperationException">
+    /// The owner may not register this library, or a registered library holds its name or GUID. The message names both owners.
+    /// </exception>
+    IDisposable RegisterControlLibrary(IControlLibrary library, Func<IReadOnlyList<IComponentClass>> controls);
     /// <summary>Contributes a template to subsequently opened New Project dialogs until the returned handle is disposed.</summary>
     IDisposable RegisterProjectTemplate(IAddinProjectTemplate template);
 
@@ -180,4 +216,62 @@ public interface IHexIdeHost
     /// a host that isn't an add-in's own: language packs are registered only through the host an add-in is given.
     /// </exception>
     IDisposable RegisterLanguagePacks(Uri folder);
+
+    /// <summary>
+    /// Makes the add-in what draws the form designer's controls (#5591). For each control the designer draws, it calls
+    /// <paramref name="pictures"/> with the place it lends the control while it's drawn, and asks what it gets back for
+    /// the control's picture.
+    /// </summary>
+    /// <remarks>
+    /// <para>
+    /// <b>Only the owners HexIDE grants it may call it.</b> The grants are in HexIDE's own source, keyed by owner. Any other
+    /// add-in is refused, whatever its signature, because whatever draws is given a place in the designer's tree. Today the
+    /// only grant is the Basic provider's, which HexIDE composes itself.
+    /// </para>
+    /// <para>
+    /// <b>One at a time.</b> While one registration holds, another is refused, so nothing can replace the drawer silently.
+    /// </para>
+    /// <para>
+    /// The capability design will need a name for this member; none is checked today, as that design's host checks are not
+    /// built.
+    /// </para>
+    /// </remarks>
+    /// <returns>
+    /// What takes the drawer out again: until another registers, the designer draws no controls. Turning the add-in off or
+    /// revoking its consent takes it out too.
+    /// </returns>
+    /// <exception cref="InvalidOperationException">
+    /// The add-in holds no grant, or another owner's drawer is registered; the message names both owners. Also thrown by a
+    /// host that isn't an add-in's own: the drawer is registered only through the host an add-in is given.
+    /// </exception>
+    IDisposable RegisterDesignerPictures(Func<IDesignerDrawingSurface, IDesignerPictures> pictures);
+
+    /// <summary>
+    /// Makes <paramref name="positions"/> what gives VB6's scale rules at design time (#5758): the units the Properties
+    /// window, the toolbar's readout and automation show a control's Left, Top, Width and Height in, and the units the
+    /// designer moves a Line's endpoints in.
+    /// </summary>
+    /// <remarks>
+    /// <para>
+    /// <b>Only the owners HexIDE grants it may call it.</b> The grants are in HexIDE's own source, keyed by owner. Any other
+    /// add-in is refused, whatever its signature, because its answers decide the positions written into the user's forms.
+    /// Today the only grant is the Basic provider's, which HexIDE composes itself.
+    /// </para>
+    /// <para>
+    /// <b>One at a time.</b> While one registration holds, another is refused, so nothing can replace the rules silently.
+    /// </para>
+    /// <para>
+    /// The capability design will need a name for this member; none is checked today, as that design's host checks are not
+    /// built.
+    /// </para>
+    /// </remarks>
+    /// <returns>
+    /// What takes the rules out again: until another registers, positions are shown as the model holds them, in pixels, and
+    /// none can be typed in. Turning the add-in off or revoking its consent takes it out too.
+    /// </returns>
+    /// <exception cref="InvalidOperationException">
+    /// The add-in holds no grant, or another owner's rules are registered; the message names both owners. Also thrown by a
+    /// host that isn't an add-in's own: the rules are registered only through the host an add-in is given.
+    /// </exception>
+    IDisposable RegisterDesignPositions(IDesignPositions positions);
 }

@@ -1,4 +1,5 @@
 using HexIDE.AddinPacker;
+using HexIDE.Tests.Infrastructure;
 
 namespace HexIDE.Tests.Addins;
 
@@ -41,7 +42,8 @@ public sealed class PackerFileSafetyTests : IDisposable
         var trust = Path.Combine(_root, "trust");
         PackageSigner.GenerateDevTrust(trust);
         var input = Path.Combine(_root, "input.json");
-        File.WriteAllText(input, "{}");
+        // A list HexIDE would apply: sign-revocations refuses one it would ignore before it reaches the output (#5315).
+        File.WriteAllText(input, "{\"schema\":1,\"issuedUtc\":\"2026-02-01T00:00:00Z\",\"revoked\":{\"manifestHashes\":[],\"publisherIds\":[],\"intermediateIds\":[]}}");
         var output = Path.Combine(_root, "output");
         Directory.CreateDirectory(output);
         var existing = Path.Combine(output, name);
@@ -154,9 +156,9 @@ public sealed class PackerFileSafetyTests : IDisposable
         File.ReadAllText(Path.Combine(request.OutDir, request.Entry)).Should().Be("first package");
     }
 
-    public static bool CanCreateSymbolicLinks => !OperatingSystem.IsWindows();
+    public static bool CanCreateSymbolicLinks => SymbolicLinks.RunTests;
 
-    [Theory(Skip = "Creating symbolic links on Windows requires developer mode or elevation", SkipUnless = nameof(CanCreateSymbolicLinks))]
+    [Theory(Skip = SymbolicLinks.SkipReason, SkipUnless = nameof(CanCreateSymbolicLinks))]
     [InlineData(false)]
     [InlineData(true)]
     public void Packing_refuses_linked_output_but_accepts_linked_ancestor(bool ancestor)
@@ -203,7 +205,7 @@ public sealed class PackerFileSafetyTests : IDisposable
         Directory.Exists(request.OutDir).Should().BeFalse();
     }
 
-    [Theory(Skip = "Creating symbolic links on Windows requires developer mode or elevation", SkipUnless = nameof(CanCreateSymbolicLinks))]
+    [Theory(Skip = SymbolicLinks.SkipReason, SkipUnless = nameof(CanCreateSymbolicLinks))]
     [InlineData("file")]
     [InlineData("directory")]
     [InlineData("dangling")]

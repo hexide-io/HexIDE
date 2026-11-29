@@ -293,8 +293,8 @@ a settings change SHALL apply to the next run. The legacy project key SHALL be i
 - **AND** unmeasured 32-bit VBA7 on macOS and VBA7 on Linux retain their Windows tables
 - **AND** VB6 retains its existing table on every host
 
-#### Scenario: A project opened by its external backend type
-- **WHEN** a project is opened through the `.rdproj` project type
+#### Scenario: A contributed RDCore project opens
+- **WHEN** a contributed project is opened from a path ending in `.rdproj` (#5404)
 - **THEN** the code window defaults to the external backend constants target
 - **AND** the project's run offers are unchanged
 
@@ -2128,6 +2128,33 @@ The output rules are measured in [#5385](https://github.com/hexide-io/HexIDE/iss
 - **THEN** it writes the CheckBox value as a quoted String
 - **AND** `Write #` of the explicit Value property writes a bare number
 
+### Requirement: Intrinsic control defaults as operands
+
+`+ - * / \ Mod ^ = <> < > <= >= And Or Xor Eqv Imp Like Not` and unary `-`
+SHALL read modeled intrinsic control defaults, typed early-bound and Variant late-bound.
+Unmodeled defaults SHALL refuse with #790. `Is` SHALL compare references.
+Integer/Boolean `Mod` SHALL follow p-code. These rules are measured in
+[#5504](https://github.com/hexide-io/HexIDE/issues/5504).
+Conditions, loop bounds, Select Case and conversion functions are outside this change.
+
+#### Scenario: Numeric and String defaults participate in addition
+- **WHEN** a CheckBox at 1 is added to 2, or a TextBox containing "12" is added to "1"
+- **THEN** the results are Integer 3 and String "121", respectively, with no error
+
+#### Scenario: A nonnumeric TextBox compared through an Object
+- **WHEN** a TextBox containing "T1" is compared with 2
+- **THEN** an early-bound read raises 13
+- **AND** the same comparison through an Object reference returns Boolean False with no error
+
+#### Scenario: A PictureBox with no picture supplies Long zero
+- **WHEN** Let, an operator, or output reads an empty PictureBox's default
+- **THEN** the default SHALL supply Long 0, wrapped as a Variant for a late-bound reference ([#5549 measurements](https://github.com/hexide-io/HexIDE/issues/5549))
+- **AND** `Picture1 + 2` yields Long 2, `2 / Picture1` raises 11, and `Write #` of the control writes `"0"`
+
+#### Scenario: A PictureBox holding a picture refuses the unmodeled handle
+- **WHEN** a PictureBox holding a picture is added to 2 under On Error Resume Next
+- **THEN** execution refuses with NotImplementedException naming #790
+
 ### Requirement: New on a form creates a separate instance
 
 Explicit `New Form2` SHALL create an instance distinct from the form's default instance, from any executing
@@ -3204,10 +3231,12 @@ Form and PictureBox mouse coordinates SHALL use the object’s
 own mapping; other controls retain their existing mouse units. A form resize SHALL retain the size
 of a user unit. A placed UserControl SHALL own the same coordinate properties, Scale statement and conversions,
 initialized from its saved scale over its child canvas. Its saved child positions SHALL remain twips even when
-its .ctl declares pixels. A form or PictureBox saved in User mode with no extents or origins SHALL use one twip
-per unit and zero origins. Origins and extents of a saved UserControl User scale without extents SHALL remain refused as unmeasured.
-Me-qualified coordinate access and Object aliases to the own root SHALL retain their prior refusals pending measurement.
-PictureBox resize and UserControl drawing remain unmeasured (#4693).
+its .ctl declares pixels. A form, PictureBox or UserControl saved in User mode with no extents or origins
+SHALL use one twip per unit and zero origins. Scale members through an Object holding a UserControl’s Me
+or its placed extender SHALL raise 438 without changing the scale. Set of the bare UserControl base-class name SHALL raise
+"Invalid use of base class name" as the statement runs; other uses of that name as a value retain their behaviour.
+A PictureBox resize SHALL retain origins and units per twip on each axis; an unchanged dimension SHALL retain
+its extent (oracle PR #5212). UserControl drawing remains unmeasured (#5515).
 
 The interpreter and bundled LSP grammars SHALL parse the bare and qualified Scale statement with either
 two points or no arguments. ScaleX and ScaleY SHALL default from HiMetric to the current scale, returning
@@ -3218,12 +3247,16 @@ The measured metric factor and its accepted last-place precision difference are 
 
 Late-bound Scale, ScaleX and ScaleY SHALL use a form's or PictureBox's mapping; TextBox and UserControl
 extenders SHALL raise 438. Other objects SHALL retain their existing behaviour. Zero conversion arguments
-SHALL raise "Argument not optional"; four on either axis and five on ScaleX SHALL raise "Wrong number of
-arguments or invalid property assignment" as execution reaches the statement. ScaleY with five and counts
-above five SHALL remain refused as unmeasured. Centimetre PictureBox Line endpoints SHALL load as whole twips
-using the approved factor, with the one-Single-step X1/Y1 difference the maintainer accepted with #990's factor.
-These rows are measured in the coordinate oracle's #4693 sections.
-User-scale PictureBox Lines and other unmeasured Line modes SHALL remain refused naming #4693.
+SHALL raise "Argument not optional" early-bound; four or more on either axis SHALL raise "Wrong number of
+arguments or invalid property assignment" as execution reaches the statement. Late-bound invalid counts
+SHALL raise 450, "Wrong number of arguments or invalid property assignment". Centimetre PictureBox Line
+endpoints SHALL load as whole twips using the approved factor, with the one-Single-step X1/Y1 difference the maintainer accepted with #990's factor.
+The centimetre precision and binding rows are measured in [#4693](https://github.com/hexide-io/HexIDE/issues/4693)
+(oracle PR #5514). A Line on a form or in a PictureBox SHALL read its ends as Singles in the container's current
+ScaleMode, User included, adding the container's ScaleLeft and ScaleTop. A write SHALL take the origin off and
+store whole twips. The saved scale SHALL be used to convert the saved ends to twips at load. These rows are
+measured in [#5530](https://github.com/hexide-io/HexIDE/issues/5530).
+Loading Lines saved in User-scale PictureBoxes and other unmeasured Line modes SHALL remain refused naming #4693.
 
 #### Scenario: A pixel-saved UserControl
 - **WHEN** a 2400 by 1800 twip UserControl is saved in pixel mode with a Label at 10, 20, 40 by 17
@@ -3363,7 +3396,8 @@ The conflicting AutoRedraw-toggle Paint sequences and Cls's effect on each layer
 
 The interpreter SHALL evaluate `Date`, `Date$`, `Time` and `Time$` assignment operands before
 raising the measured conversion error or error 70. It SHALL never change the host clock, even
-elevated (deliberate divergence from VB6). Measurements: #4681 and
+elevated (deliberate divergence from VB6, the maintainer's decision of 2026-11-24 on #4681: no opt-in without a
+serious use case). Measurements: #4681 and
 [#4733](https://github.com/hexide-io/HexIDE/issues/4733), SP6 native and p-code, measurement PR #4777.
 
 #### Scenario: Scalar conversion precedes permission

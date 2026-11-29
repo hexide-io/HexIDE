@@ -1,3 +1,5 @@
+using HexIDE.Runtime.Serialization;
+using HexIDE.Tests.Infrastructure;
 using System.IO;
 using Avalonia.Headless.XUnit;
 using Avalonia.Threading;
@@ -34,7 +36,7 @@ public sealed class ContributedProjectTests : IDisposable
     {
         _types = new ContributedProjects { ReadFile = _reads.Read };
         // VB6's files are read by VB6's type, which the composition registers first (#3411 slice 10b).
-        Vb6ProjectType.Register(_types, new Vb6ProjectFileFormat());
+        Vb6Types.Register(_types, new Vb6ProjectFileFormat());
         Directory.CreateDirectory(Path.Join(_dir, "src", "Classes"));
         Directory.CreateDirectory(Path.Join(_dir, "docs"));
         File.WriteAllText(ProjectFile, """{ "ProjectInfo": { "Name": "Ledger" } }""");
@@ -65,7 +67,7 @@ public sealed class ContributedProjectTests : IDisposable
         _service = new ProjectService(() => throw new InvalidOperationException("no new-project dialog"), _windows,
             _events, projects, _recent,
             Substitute.For<IReferenceLibraryService>(), sidecar, _baselines, strings,
-            new HeaderRefresher(new EventBus(), dock, new BreakpointService(), new BookmarkService()), new ComponentRegistry(),
+            new HeaderRefresher(new EventBus(), dock, new BreakpointService(), new BookmarkService()), InBoxRegistry.Create(),
             contributed: _types);
     }
 
@@ -108,19 +110,22 @@ public sealed class ContributedProjectTests : IDisposable
         return _loaded.Should().ContainSingle().Subject;
     }
 
+    // Main's rule was recorded here as:
     // #4821: select the table from the type which read the project, not the add-in's display title.
+    // #5404 uses the contributed project's opened path, including when its type lists several names.
     [AvaloniaTheory]
-    [InlineData(".rdproj", nameof(ProjectTarget.RDCore))]
-    [InlineData("*.RDPROJ", nameof(ProjectTarget.RDCore))]
-    [InlineData("*.other", nameof(ProjectTarget.None))]
-    public async Task Project_type_selects_the_predefined_constants_target(string pattern, string expectedName)
+    [InlineData(".rdproj", "P.rdproj", true)]
+    [InlineData("*.RDPROJ", "P.RDPROJ", true)]
+    [InlineData("*.other", "P.other", false)]
+    [InlineData("Ledger.rdproj", "Ledger.rdproj", true)]
+    [InlineData(".rdproj;*.other", "Ledger.other", false)]
+    public async Task Opened_file_selects_the_predefined_constants_target(string patterns, string fileName, bool rdcore)
     {
-        var expected = Enum.Parse<ProjectTarget>(expectedName);
-        var type = new ContributedProjectType(new AddinProjectType("Projects") { FileNames = [pattern] }, "backend", "Backend");
-        var (project, problems) = await _types.BuildAsync(ProjectFile, Content(), type, Vb6TextEncoding.Ansi,
+        var type = new ContributedProjectType(new AddinProjectType("Projects") { FileNames = patterns.Split(';') }, "backend", "Backend");
+        var (project, problems) = await _types.BuildAsync(Path.Join(_dir, fileName), Content(), type, Vb6TextEncoding.Ansi,
             null, Substitute.For<ILocalizationService>());
         problems.Should().BeEmpty();
-        project.Target.Should().Be(expected);
+        ProjectTargets.Of(project).Should().Be(rdcore ? ProjectTarget.RDCore : ProjectTarget.None);
         project.Offers.Runs.Should().BeFalse();
     }
 
@@ -266,7 +271,7 @@ public sealed class ContributedProjectTests : IDisposable
         Directory.GetFiles(_dir, "*.vbg").Should().BeEmpty();
         _loaded.Any(p => p.Offers.MovesProjectFile).Should().BeFalse("Save Project As is unavailable for an OpenAsync-only type");
         await _windows.DidNotReceive().MessageBox(Arg.Is<string>(message => message.Contains("as code modules")),
-            Arg.Any<string?>(), Arg.Any<MessageBoxButtons>(), Arg.Any<MessageBoxIcon>(), Arg.Any<Avalonia.Controls.Window?>(), Arg.Any<bool>());
+            Arg.Any<string?>(), Arg.Any<MessageBoxButtons>(), Arg.Any<MessageBoxIcon>(), Arg.Any<Avalonia.Controls.Window?>());
     }
 
     [AvaloniaFact]
@@ -350,7 +355,7 @@ public sealed class ContributedProjectTests : IDisposable
         await _windows.DidNotReceive().ShowDialog(Arg.Any<IDialog>());
         foreach (var dialog in new[] { "Properties", "References", "Components" })
             await _windows.Received(1).MessageBox(Arg.Is<string>(text => text == $"Str.ContributedProject.{dialog}ReadOnly Ledger RDCore for HexIDE"),
-                Arg.Any<string?>(), Arg.Any<MessageBoxButtons>(), Arg.Any<MessageBoxIcon>(), Arg.Any<Avalonia.Controls.Window?>(), Arg.Any<bool>());
+                Arg.Any<string?>(), Arg.Any<MessageBoxButtons>(), Arg.Any<MessageBoxIcon>(), Arg.Any<Avalonia.Controls.Window?>());
     }
 
     [AvaloniaFact]
@@ -386,7 +391,7 @@ public sealed class ContributedProjectTests : IDisposable
         project.Modules.Select(module => module.Name).Should().Equal("Startup", "Account", "Sheet1");
         project.RelatedDocuments.Should().ContainSingle();
         await _windows.Received(interactive.Length).MessageBox(reason,
-            Arg.Any<string?>(), Arg.Any<MessageBoxButtons>(), Arg.Any<MessageBoxIcon>(), Arg.Any<Avalonia.Controls.Window?>(), Arg.Any<bool>());
+            Arg.Any<string?>(), Arg.Any<MessageBoxButtons>(), Arg.Any<MessageBoxIcon>(), Arg.Any<Avalonia.Controls.Window?>());
     }
 
     [AvaloniaFact]
@@ -399,7 +404,7 @@ public sealed class ContributedProjectTests : IDisposable
 
         project.Modules.Should().HaveCount(3, "its membership is the add-in's program's to change");
         await _windows.Received(1).MessageBox(Arg.Is<string>(text => text.Contains("Str.ContributedProject.MembershipReadOnly")),
-            Arg.Any<string?>(), Arg.Any<MessageBoxButtons>(), Arg.Any<MessageBoxIcon>(), Arg.Any<Avalonia.Controls.Window?>(), Arg.Any<bool>());
+            Arg.Any<string?>(), Arg.Any<MessageBoxButtons>(), Arg.Any<MessageBoxIcon>(), Arg.Any<Avalonia.Controls.Window?>());
     }
 
     [AvaloniaFact]
@@ -462,9 +467,9 @@ public sealed class ContributedProjectTests : IDisposable
         project.Modules.Select(module => module.Name).Should().Equal("Startup", "Account", "Sheet1", "Helpers", "Last");
         // The one name taken is Account's: a file reported twice is the same member, not one that takes its own name.
         await _windows.Received(1).MessageBox(Arg.Any<string>(),
-            Arg.Any<string?>(), Arg.Any<MessageBoxButtons>(), Arg.Any<MessageBoxIcon>(), Arg.Any<Avalonia.Controls.Window?>(), Arg.Any<bool>());
+            Arg.Any<string?>(), Arg.Any<MessageBoxButtons>(), Arg.Any<MessageBoxIcon>(), Arg.Any<Avalonia.Controls.Window?>());
         await _windows.Received(1).MessageBox(Arg.Is<string>(text => text == "Str.ContributedProject.NameTaken AccountCopy.bas Account"),
-            Arg.Any<string?>(), Arg.Any<MessageBoxButtons>(), Arg.Any<MessageBoxIcon>(), Arg.Any<Avalonia.Controls.Window?>(), Arg.Any<bool>());
+            Arg.Any<string?>(), Arg.Any<MessageBoxButtons>(), Arg.Any<MessageBoxIcon>(), Arg.Any<Avalonia.Controls.Window?>());
     }
 
     [AvaloniaFact]
@@ -476,7 +481,7 @@ public sealed class ContributedProjectTests : IDisposable
         var account = project.Modules[1];
         startup.UpdateCode("Sub Main()\r\n    Debug.Print 3\r\nEnd Sub\r\n");
         _windows.MessageBox(Arg.Is<string>(text => text.StartsWith("Str.ContributedProject.RemovedWithChanges")),
-                Arg.Any<string?>(), Arg.Any<MessageBoxButtons>(), Arg.Any<MessageBoxIcon>(), Arg.Any<Avalonia.Controls.Window?>(), Arg.Any<bool>())
+                Arg.Any<string?>(), Arg.Any<MessageBoxButtons>(), Arg.Any<MessageBoxIcon>(), Arg.Any<Avalonia.Controls.Window?>())
             .Returns(MessageBoxResult.Yes);
 
         _changes!.MemberRemoved(Path.Join(_dir, "src", "Main.bas"));
@@ -486,9 +491,9 @@ public sealed class ContributedProjectTests : IDisposable
         project.Modules.Should().ContainSingle();
 
         await _windows.Received(1).MessageBox(Arg.Is<string>(text => text.StartsWith("Str.ContributedProject.RemovedWithChanges")),
-            Arg.Any<string?>(), Arg.Any<MessageBoxButtons>(), Arg.Any<MessageBoxIcon>(), Arg.Any<Avalonia.Controls.Window?>(), Arg.Any<bool>());
+            Arg.Any<string?>(), Arg.Any<MessageBoxButtons>(), Arg.Any<MessageBoxIcon>(), Arg.Any<Avalonia.Controls.Window?>());
         await _windows.Received(1).MessageBox("Str.ContributedProject.RemovedWithChanges Startup Ledger",
-            Arg.Any<string?>(), MessageBoxButtons.YesNo, Arg.Any<MessageBoxIcon>(), Arg.Any<Avalonia.Controls.Window?>(), Arg.Any<bool>());
+            Arg.Any<string?>(), MessageBoxButtons.YesNo, Arg.Any<MessageBoxIcon>(), Arg.Any<Avalonia.Controls.Window?>());
         File.ReadAllText(Path.Join(_dir, "src", "Main.bas")).Should().Contain("Debug.Print 3");
         _events.Received(1).Publish(Arg.Is<ModuleUnloadedEvent>(e => e.Module == startup));
         _events.Received(1).Publish(Arg.Is<ModuleUnloadedEvent>(e => e.Module == account));
@@ -534,7 +539,7 @@ public sealed class ContributedProjectTests : IDisposable
         project.Modules.Should().ContainSingle(module => module.Name == "Startup")
             .Which.AbsolutePath.Should().Be(Path.Join(_dir, "src", "Main.bas"));
         await _windows.Received(1).MessageBox(Arg.Is<string>(text => text.Contains("Str.ContributedProject.NameTaken Startup.bas Startup")),
-            Arg.Any<string?>(), Arg.Any<MessageBoxButtons>(), Arg.Any<MessageBoxIcon>(), Arg.Any<Avalonia.Controls.Window?>(), Arg.Any<bool>());
+            Arg.Any<string?>(), Arg.Any<MessageBoxButtons>(), Arg.Any<MessageBoxIcon>(), Arg.Any<Avalonia.Controls.Window?>());
     }
 
     [AvaloniaFact]
@@ -590,7 +595,7 @@ public sealed class ContributedProjectTests : IDisposable
 
         _loaded.Should().BeEmpty();
         await _windows.Received(1).MessageBox(Arg.Is<string>(text => text.Contains("not a project file")),
-            Arg.Any<string?>(), Arg.Any<MessageBoxButtons>(), Arg.Any<MessageBoxIcon>(), Arg.Any<Avalonia.Controls.Window?>(), Arg.Any<bool>());
+            Arg.Any<string?>(), Arg.Any<MessageBoxButtons>(), Arg.Any<MessageBoxIcon>(), Arg.Any<Avalonia.Controls.Window?>());
         type.Dispose();
         _types.Find(ProjectFile).Should().BeNull();
     }
@@ -603,7 +608,7 @@ public sealed class ContributedProjectTests : IDisposable
 
         _loaded.Should().BeEmpty();
         await _windows.Received(1).MessageBox(Arg.Is<string>(text => text.StartsWith("Str.ContributedProject.NoLoadedReader")),
-            Arg.Any<string?>(), Arg.Any<MessageBoxButtons>(), Arg.Any<MessageBoxIcon>(), Arg.Any<Avalonia.Controls.Window?>(), Arg.Any<bool>());
+            Arg.Any<string?>(), Arg.Any<MessageBoxButtons>(), Arg.Any<MessageBoxIcon>(), Arg.Any<Avalonia.Controls.Window?>());
     }
 
     [AvaloniaFact]
@@ -617,7 +622,7 @@ public sealed class ContributedProjectTests : IDisposable
         await reopen.Should().ThrowAsync<OperationCanceledException>();
         _loaded.Should().ContainSingle();
         await _windows.Received(1).MessageBox("Projet .rdproj déjà ouvert.",
-            Arg.Any<string?>(), Arg.Any<MessageBoxButtons>(), Arg.Any<MessageBoxIcon>(), Arg.Any<Avalonia.Controls.Window?>(), Arg.Any<bool>());
+            Arg.Any<string?>(), Arg.Any<MessageBoxButtons>(), Arg.Any<MessageBoxIcon>(), Arg.Any<Avalonia.Controls.Window?>());
     }
 
     [WindowsOnlyFact]
@@ -635,7 +640,7 @@ public sealed class ContributedProjectTests : IDisposable
         await reopen.Should().ThrowAsync<OperationCanceledException>();
         _loaded.Should().ContainSingle();
         await _windows.Received(1).MessageBox("Projet .rdproj déjà ouvert.",
-            Arg.Any<string?>(), Arg.Any<MessageBoxButtons>(), Arg.Any<MessageBoxIcon>(), Arg.Any<Avalonia.Controls.Window?>(), Arg.Any<bool>());
+            Arg.Any<string?>(), Arg.Any<MessageBoxButtons>(), Arg.Any<MessageBoxIcon>(), Arg.Any<Avalonia.Controls.Window?>());
     }
 
     [AvaloniaFact]
@@ -651,7 +656,7 @@ public sealed class ContributedProjectTests : IDisposable
         _loaded.Should().ContainSingle().Which.ContributedBy.Should().Be("rdcore",
             "a group names a project file as Open Project does, and is read the same way");
         await _windows.Received(1).MessageBox(Arg.Is<string>(text => text == "Str.ContributedProject.NoLoadedReader Other.xproj"),
-            Arg.Any<string?>(), Arg.Any<MessageBoxButtons>(), Arg.Any<MessageBoxIcon>(), Arg.Any<Avalonia.Controls.Window?>(), Arg.Any<bool>());
+            Arg.Any<string?>(), Arg.Any<MessageBoxButtons>(), Arg.Any<MessageBoxIcon>(), Arg.Any<Avalonia.Controls.Window?>());
     }
 
     [AvaloniaFact]
@@ -667,7 +672,7 @@ public sealed class ContributedProjectTests : IDisposable
 
         await _windows.DidNotReceive().SaveFilePickerAsync(Arg.Any<Avalonia.Platform.Storage.FilePickerSaveOptions>(), Arg.Any<string?>());
         await _windows.Received(1).MessageBox(Arg.Is<string>(text => text.StartsWith("Str.ContributedProject.NotMade Ledger RDCore for HexIDE")),
-            Arg.Any<string?>(), Arg.Any<MessageBoxButtons>(), Arg.Any<MessageBoxIcon>(), Arg.Any<Avalonia.Controls.Window?>(), Arg.Any<bool>());
+            Arg.Any<string?>(), Arg.Any<MessageBoxButtons>(), Arg.Any<MessageBoxIcon>(), Arg.Any<Avalonia.Controls.Window?>());
         File.ReadAllText(ProjectFile).Should().Be(before);
     }
 

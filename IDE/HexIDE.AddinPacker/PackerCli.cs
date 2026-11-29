@@ -12,10 +12,15 @@ public static class PackerCli
     {
         if (args.Length == 0)
         {
-            Console.Error.WriteLine("usage: genkeys <outDir> | sign-publisher --root-public-key .. --intermediate-key .. --intermediate .. --publisher-id .. --display-name .. --public-key .. --out .. [--namespaces rdcore.,..] | pack --src .. --out .. --id .. --title .. --version .. --entry .. --trust ..");
+            Console.Error.WriteLine("usage: genkeys <outDir> | sign-publisher --root-public-key .. --intermediate-key .. --intermediate .. --publisher-id .. --display-name .. --public-key .. --out .. [--namespaces rdcore.,..] | pack --src .. --out .. --id .. --title .. --version .. --entry .. --trust .. [--key ..]");
             Console.Error.WriteLine("       genkeys-release --root-out .. --intermediate-out .. --firstparty-out .. --public-out ..");
             Console.Error.WriteLine("         --intermediate-id .. --intermediate-name .. --firstparty-id .. --firstparty-name ..");
             Console.Error.WriteLine("       sign-revocations --in .. --root-key .. --out .. | verify-revocations --json .. --sig .. --root ..");
+            Console.Error.WriteLine("       request-publisher --publisher-id .. --display-name .. --github .. --fingerprint-url .. (--new-key .. | --key ..)");
+            Console.Error.WriteLine("         --out .. [--namespaces acme.,..] [--previous-key ..]");
+            Console.Error.WriteLine("       verify-request --request .. [--ledger ..] [--github ..] [--root ..] [--revocations .. --revocations-sig ..]");
+            Console.Error.WriteLine("       issue-publisher --request .. --approved-sha256 .. --root-public-key .. --intermediate-key ..");
+            Console.Error.WriteLine("         --intermediate .. --ledger .. --out .. [--revocations .. --revocations-sig ..]");
             return 1;
         }
 
@@ -74,6 +79,51 @@ public static class PackerCli
                         throw new ArgumentException("verify-revocations requires each of --json, --sig and --root exactly once");
                     return PackageSigner.VerifyRevocations(Required(vo, "json"), Required(vo, "sig"), Required(vo, "root")) ? 0 : 2;
 
+                case "request-publisher":
+                    var rq = Options(args, ["publisher-id", "display-name", "github", "fingerprint-url", "out"],
+                        ["namespaces", "new-key", "key", "previous-key"]);
+                    var made = PublisherRequests.Create(Required(rq, "publisher-id"), Required(rq, "display-name"),
+                        rq.TryGetValue("namespaces", out var requested)
+                            ? requested[0].Split(',', StringSplitOptions.TrimEntries | StringSplitOptions.RemoveEmptyEntries) : null,
+                        Required(rq, "github"), Required(rq, "fingerprint-url"), Optional(rq, "new-key"), Optional(rq, "key"),
+                        Optional(rq, "previous-key"), Required(rq, "out"));
+                    PublisherRequests.ReportCreated(made, Required(rq, "out"), Optional(rq, "new-key"));
+                    return 0;
+
+                case "verify-request":
+                    // Keyless, and hostile input: #5323's Action runs it on a request pasted into an issue, and #5322 runs it
+                    // again where the intermediate key is. 2 means refused; 3 means a rotation nobody checked against the ledger.
+                    var vq = Options(args, ["request"], ["ledger", "github", "root", "revocations", "revocations-sig"]);
+                    return PublisherRequests.VerifyCommand(Required(vq, "request"), Optional(vq, "ledger"), Optional(vq, "github"),
+                        Optional(vq, "root"), Optional(vq, "revocations"), Optional(vq, "revocations-sig"));
+
+                case "issue-publisher":
+                    // Offline, where the intermediate key is. It asks for the publisher id to be typed back, so piped input
+                    // is refused: nothing may answer for the maintainer (#5322).
+                    var iq = Options(args, ["request", "approved-sha256", "root-public-key", "intermediate-key", "intermediate",
+                        "ledger", "out"], ["revocations", "revocations-sig"]);
+                    if (Console.IsInputRedirected)
+                    {
+                        Console.Error.WriteLine("Refused: issue-publisher asks for the publisher id to be typed back, and its "
+                            + "input isn't a terminal");
+                        return 2;
+                    }
+                    var issued = PublisherIssuer.Issue(new IssueRequest
+                    {
+                        RequestDir = Required(iq, "request"),
+                        ApprovedSha256 = Required(iq, "approved-sha256"),
+                        RootPublicKeyPath = Required(iq, "root-public-key"),
+                        IntermediateKeyPath = Required(iq, "intermediate-key"),
+                        IntermediateDir = Required(iq, "intermediate"),
+                        LedgerDir = Required(iq, "ledger"),
+                        OutDir = Required(iq, "out"),
+                        RevocationsJson = Optional(iq, "revocations"),
+                        RevocationsSig = Optional(iq, "revocations-sig"),
+                    }, Console.ReadLine, Console.Out);
+                    foreach (var reason in issued.Reasons)
+                        Console.Error.WriteLine((issued.ExitCode == 3 ? "Check by hand: " : "Refused: ") + reason);
+                    return issued.ExitCode;
+
                 case "pack":
                     var o = ParseOptions(args.AsSpan(1));
                     PackageSigner.Pack(new PackRequest
@@ -87,6 +137,7 @@ public static class PackerCli
                         Author = o.GetValueOrDefault("author", [""])[0],
                         Entry = Required(o, "entry"),
                         TrustDir = Required(o, "trust"),
+                        KeyFile = o.TryGetValue("key", out var keyFile) && keyFile.Count > 0 ? keyFile[0] : null,
                         Include = o.GetValueOrDefault("include", []),
                         Capabilities = o.GetValueOrDefault("capability", []),
                         MinHexideVersion = o.TryGetValue("min-hexide-version", out var minimum) && minimum.Count > 0 ? minimum[0] : null,
@@ -105,6 +156,23 @@ public static class PackerCli
             return 1;
         }
     }
+
+    // Each required option exactly once and each optional one at most once, with nothing else: a repeated or unknown
+    // option is refused rather than silently ignored, as sign-publisher's are.
+    private static Dictionary<string, List<string>> Options(string[] args, string[] required, string[] optional)
+    {
+        var options = ParseOptions(args.AsSpan(1));
+        var known = required.Concat(optional).ToArray();
+        if (options.Count * 2 != args.Length - 1
+            || options.Any(pair => !known.Contains(pair.Key, StringComparer.OrdinalIgnoreCase) || pair.Value.Count != 1)
+            || required.Any(name => !options.ContainsKey(name)))
+            throw new ArgumentException($"{args[0]} requires {string.Join(", ", required.Select(name => "--" + name))} exactly "
+                + $"once, and takes {string.Join(", ", optional.Select(name => "--" + name))} at most once");
+        return options;
+    }
+
+    private static string? Optional(Dictionary<string, List<string>> o, string key) =>
+        o.TryGetValue(key, out var v) && v.Count > 0 ? v[0] : null;
 
     // Collects --key value pairs; repeated keys accumulate (e.g. --include a --include b).
     private static Dictionary<string, List<string>> ParseOptions(ReadOnlySpan<string> a)
