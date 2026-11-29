@@ -7,9 +7,9 @@ terminal, it asks for any required option you leave out, and then the optional o
 each answer as you give it, shows the whole command, and asks before running it. With no command it offers the list.
 It hands the finished command line to this packer's own dispatch, `PackerCli.Run`, so there is one signing path.
 
-Each release after 2026-11-30 has it as a download, `hexide-pack-<platform>.zip` for Windows and `.tar.gz` elsewhere, for Windows,
-Linux and macOS on x64 and Arm64 (#5317). It's a single program with .NET inside it, beside HexIDE's licence and the
-notices for what it bundles. From source:
+From the 2026-11-30 release on, each release has it as a download, `hexide-pack-<platform>.zip` for Windows and
+`.tar.gz` elsewhere, for Windows, Linux and macOS on x64 and Arm64 (#5317). It's a single program with .NET inside it,
+beside HexIDE's licence and the notices for what it bundles. From source:
 
 ```sh
 dotnet run --project IDE/HexIDE.AddinPacker.Interactive/ -- pack
