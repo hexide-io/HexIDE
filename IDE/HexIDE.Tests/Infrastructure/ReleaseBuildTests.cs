@@ -219,6 +219,16 @@ public class ReleaseBuildTests
             "the draft may have been published while the run built");
     }
 
+    // The release job handles every download's bytes last, with a token that can write to the repository, so a tag moved
+    // upstream mustn't change what runs there (#5852's review).
+    [Fact]
+    public void The_release_job_pins_its_actions_by_commit()
+    {
+        var uses = Regex.Matches(PublishJob("release"), @"(?m)^\s+(?:- )?uses: (\S+)").Select(m => m.Groups[1].Value).ToArray();
+
+        uses.Should().HaveCount(3).And.OnlyContain(action => Regex.IsMatch(action, @"@[0-9a-f]{40}$"));
+    }
+
     [Fact(Skip = "The CI shell guard runs on Linux", SkipUnless = nameof(IsLinux))]
     public void UnpublishedGuardRefusesAPublishedReleaseAndAllowsADraft()
     {

@@ -609,7 +609,8 @@ jobs:
           if-no-files-found: error
 
   # A single release job. Seven matrix legs each calling action-gh-release would race to create the same
-  # release, and the loser can drop its assets.
+  # release, and the loser can drop its assets. It handles every download's bytes last and can write to the repository,
+  # so its actions are pinned by commit, as the signing job's and hexide-pack's are.
   release:
     name: Publish release
     needs: [build, revocations, hexide-pack]
@@ -617,7 +618,7 @@ jobs:
     steps:
       # Only the guard script, for the last step before the upload. It comes first because a checkout empties the
       # workspace, which would take the downloaded artifacts with it.
-      - uses: actions/checkout@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           sparse-checkout: scripts/check-release-unpublished.sh
           sparse-checkout-cone-mode: false
@@ -625,7 +626,7 @@ jobs:
       # Only the release's own artifacts, which are all named hexide-*: the IDE's builds and hexide-pack's. Without a
       # pattern this fetches every artifact of the run, and the signing job's packer and the unsigned add-in would become
       # release assets.
-      - uses: actions/download-artifact@v8
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
           pattern: hexide-*
           path: artifacts
