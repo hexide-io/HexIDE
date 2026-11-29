@@ -96,6 +96,13 @@ between a designer that is incomplete and one that is destructive.
 - **WHEN** a form hosting a UserControl is opened and saved without being edited
 - **THEN** every property of the hosted control is written back unchanged, including those the designer does not model
 
+#### Scenario: A project UserControl has saved properties after its extents
+- **WHEN** a project save writes a hosted project UserControl with raw properties following its `_ExtentY` line
+- **THEN** the writer SHALL emit the sorted extender properties and the extents first
+- **AND** the writer SHALL emit the carried own properties afterward in their file order
+
+Both orders of the control's own properties were measured in [VB6 SP6](../../../docs/vb6-fidelity-oracle/a-usercontrols-own-propertybag.md#the-order-a-forms-save-writes-a-project-usercontrols-instance-in-2026-11-28-5844-ide-sp6).
+
 
 ### Requirement: A placed UserControl SHALL expose its configured extender members
 At run time a placed UserControl SHALL refuse TabIndex, TabStop, SetFocus, CausesValidation and

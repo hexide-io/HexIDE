@@ -158,6 +158,9 @@ public class FormSerializer
                 RichTextBoxPersistence.Write(vb, component, citations);
             else if (inBox is not null)
                 WriteOwnProperties(vb, component, inBox, citations);
+            // A project UserControl's own properties follow its extents, in the order the file had them (#5844).
+            foreach (var raw in UserControlOwnRun(component))
+                WriteCarriedProperty(vb, raw, citations);
             if (component.BaseClass is TreeViewComponentClass)
                 TreeViewPersistence.Write(vb, component, citations);
             WriteChildren(component, ChildrenOf(component));
@@ -453,8 +456,11 @@ public class FormSerializer
         // One of them may be a known property whose value HexIDE could not read (an invalid system colour). It is kept
         // only while nothing replaced it: once the designer sets that property, the modelled value is written and the
         // raw line is not, or the file would carry the property twice.
+        var ownRun = UserControlOwnRun(instance);
         foreach (var raw in instance.UnknownRawProperties)
         {
+            if (ownRun.Contains(raw))
+                continue;
             if (instance.BaseClass is TreeViewComponentClass && TreeViewPersistence.IsOwn(raw.Name))
                 continue;
             if (instance.BaseClass is RichTextBoxComponentClass && RichTextBoxPersistence.IsOwnProperty(raw.Name))
@@ -469,9 +475,32 @@ public class FormSerializer
             if (raw.EditedValue is { } editedValue)
                 vb.WriteRawProperty(raw.Name, editedValue);
             else
-                vb.WriteVerbatimProperty(raw.Name, raw.Lines.Select(line => citations.Cite(line, raw.Records)).ToList());
+                WriteCarriedProperty(vb, raw, citations);
         }
     }
+
+    // A project UserControl's own run: the unedited lines after _ExtentY, as VB6 writes them after the extender's sorted
+    // run and its extents (#5844). Until the control's bag can run WriteProperties (#4741), the order is the file's.
+    // An edited line, a line for a property HexIDE models, TabIndex, which the sorted run may omit, and a control that is
+    // invisible at run time, whose instance keeps only Left, Top and its extents, stay as the sorted run treats them.
+    private static List<ComponentInstance.UnknownRawProperty> UserControlOwnRun(ComponentInstance instance)
+    {
+        if (instance.BaseClass is not UserControlComponentClass userControl || userControl.Setting("InvisibleAtRuntime"))
+            return [];
+        var extentY = instance.UnknownRawProperties.FindIndex(
+            raw => raw.Name.Equals("_ExtentY", StringComparison.OrdinalIgnoreCase));
+        if (extentY < 0)
+            return [];
+        return instance.UnknownRawProperties.Skip(extentY + 1)
+            .Where(raw => raw.EditedValue is null && !raw.Name.Equals("TabIndex", StringComparison.OrdinalIgnoreCase)
+                && !instance.BaseClass.Properties.Any(p =>
+                string.Equals(p.Name, raw.Name, StringComparison.OrdinalIgnoreCase) && instance.TryGetBoxedProperty(p, out _)))
+            .ToList();
+    }
+
+    private static void WriteCarriedProperty(VbFrmFormatSerializer vb, ComponentInstance.UnknownRawProperty raw,
+        CompanionCitations citations) =>
+        vb.WriteVerbatimProperty(raw.Name, raw.Lines.Select(line => citations.Cite(line, raw.Records)).ToList());
 
     private static readonly string[] SSTabOwnOrder =
         ["TabOrientation", "Style", "MousePointer", "Tabs", "Tab", "TabsPerRow", "TabHeight", "TabMaxWidth",
