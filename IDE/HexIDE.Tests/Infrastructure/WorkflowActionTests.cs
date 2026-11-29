@@ -149,11 +149,13 @@ public class WorkflowActionTests
     }
 
     // The job that holds the release signing key pins its actions by commit, so a tag moved upstream can't reach the
-    // key (#4740). Each commit is the release named beside it, of the reviewed major version, checked against the tag
-    // through GitHub's API on 2026-11-23. Bumping one means checking the new commit the same way.
+    // key (#4740), and so does the job building hexide-pack, which publishers run with theirs (#5317). Each commit is the
+    // release named beside it, of the reviewed major version, checked against the tag through GitHub's API: on 2026-11-23,
+    // and setup-dotnet's on 2026-11-29. Bumping one means checking the new commit the same way.
     private static readonly Dictionary<string, string> ReviewedCommits = new()
     {
         ["actions/checkout"] = "3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1",
+        ["actions/setup-dotnet"] = "0f4a354dd5547a28c70b7853dbd95d5b67886e73 # v6.1.0",
         ["actions/upload-artifact"] = "cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2",
         ["actions/download-artifact"] = "9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2",
     };

@@ -119,8 +119,10 @@ issue-publisher --request <dir> --approved-sha256 <hash> --root-public-key <file
 root they chain to. Issuance requires maintainer review, and no marketplace service is implied. The root supplied
 during issuance must be the root trusted by the intended HexIDE build.
 
-`hexide-pack`, built from `IDE/HexIDE.AddinPacker.Interactive`, runs every packer command and asks for any option
-you leave out, so `hexide-pack pack` walks you through signing an add-in.
+`hexide-pack` runs every packer command and asks for any option you leave out, so `hexide-pack pack` walks you
+through signing an add-in. Download it from a [release](https://github.com/hexide-io/HexIDE/releases) after 2026-11-30, as
+`hexide-pack-<platform>`: a single program with .NET inside it, so you need no SDK. You can also build it from
+`IDE/HexIDE.AddinPacker.Interactive`, as the [packer README](IDE/HexIDE.AddinPacker/README.md) says.
 
 Put those five public files in your `pack --trust <dir>` directory, and give your private signing key with
 `pack --key <file>`, wherever you keep it. Keep the key out of any folder you publish or commit. `pack` refuses a key

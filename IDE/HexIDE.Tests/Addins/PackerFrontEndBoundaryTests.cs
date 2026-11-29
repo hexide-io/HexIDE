@@ -26,13 +26,43 @@ public sealed class PackerFrontEndBoundaryTests : IDisposable
             "every package the packer builds with is code trusted with the first-party key in the release's signing job");
     }
 
+    private static string PublishYml => Read(".github", "workflows", "publish.yml").ReplaceLineEndings("\n");
+
+    // A job runs to the next job, or to the comment introducing it.
+    private static string PublishJob(string name) =>
+        Regex.Match(PublishYml, $@"(?ms)^  {Regex.Escape(name)}:\n.*?(?=^  [a-z][\w-]*:|^  #|\z)").Value;
+
+    // hexide-pack is a download of its own (#5317), built in a job of its own. Spectre.Console's build-time code runs
+    // there, so that job must never be the one with the key, nor feed anything to it.
     [Fact]
-    public void Neither_the_Desktop_build_nor_any_workflow_builds_or_runs_hexide_pack()
+    public void Only_the_release_s_hexide_pack_job_builds_hexide_pack()
     {
         Read("IDE", "HexIDE.Desktop", "HexIDE.Desktop.csproj").Should().NotContain("AddinPacker.Interactive");
         foreach (var workflow in Directory.GetFiles(Path.Combine(RepoTree.Root(), ".github", "workflows"), "*.y*ml"))
+        {
+            if (Path.GetFileName(workflow) == "publish.yml") continue;
             File.ReadAllText(workflow).Should().NotContain("AddinPacker.Interactive", workflow)
                 .And.NotContain("hexide-pack", workflow);
+        }
+
+        var job = PublishJob("hexide-pack");
+        job.Should().Contain("dotnet publish IDE/HexIDE.AddinPacker.Interactive");
+        PublishYml.Replace(job, "").Should().NotContain("AddinPacker.Interactive", "no other job builds or runs it");
+        PublishJob("sign-addins").Should().NotContain("hexide-pack");
+    }
+
+    [Fact]
+    public void The_hexide_pack_job_holds_no_key_and_its_actions_are_pinned()
+    {
+        var job = PublishJob("hexide-pack");
+
+        job.Should().Contain("\n    permissions:\n      contents: read\n")
+            .And.NotContain("secrets.").And.NotContain("environment:").And.NotContain("firstparty")
+            .And.NotContain("download-artifact", "it takes nothing from another job");
+        var uses = Regex.Matches(job, @"(?m)^\s+(?:- )?uses: (\S+)").Select(m => m.Groups[1].Value).ToArray();
+        uses.Should().NotBeEmpty().And.OnlyContain(action => Regex.IsMatch(action, @"@[0-9a-f]{40}$"),
+            "publishers run this program with their private keys, so a moved tag must not change what it's built with");
+        PublishJob("sign-addins").Should().NotContain("needs.hexide-pack");
     }
 
     [Fact]
