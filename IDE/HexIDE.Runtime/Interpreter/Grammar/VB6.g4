@@ -91,6 +91,33 @@ grammar VB6;
         return TokenStream.LA(after) is not (DOT or LPAREN);
     }
 
+    // In a With block, keep the space in `M.F .A(i).B, ...` as the argument boundary (#5832).
+    // Without this preference, the receiver consumes `.F .A(i)` and the call takes `B` as its name.
+    private bool MemberCallWithIndexedArgumentAhead(ParserRuleContext context)
+    {
+        if (context.Parent is not ICS_B_MemberProcedureCallContext
+            || TokenStream.LA(2) != DOT || TokenStream.LA(3) == PRINT
+            || TokenStream.LA(4) != WS || TokenStream.LA(5) != DOT
+            || TokenStream.LA(7) != LPAREN) return false;
+        if (TokenStream.LA(TokenStream.LA(8) == WS ? 9 : 8) == RPAREN) return false;
+        var i = 7;
+        var depth = 0;
+        do
+        {
+            var token = TokenStream.LA(i++);
+            if (token is TokenConstants.EOF or NEWLINE) return false;
+            if (token == LPAREN) depth++;
+            if (token == RPAREN) depth--;
+        } while (depth > 0);
+        if (TokenStream.LA(i) != DOT) return false;
+        i += 2;
+        if (TokenStream.LA(i) == WS) i++;
+        if (TokenStream.LA(i) != COMMA) return false;
+        for (var parent = context.Parent as ParserRuleContext; parent != null; parent = parent.Parent as ParserRuleContext)
+            if (parent is WithStmtContext) return true;
+        return false;
+    }
+
     // Prefer a complete simple call in SLL, but leave a following member/dictionary selector attached.
     private bool StandaloneCallAhead()
     {
@@ -1019,7 +1046,7 @@ iCS_B_MemberProcedureCall
 
 // Prefer bare names in SLL, without splitting calls or member chains (#3248).
 implicitCallStmt_InStmt
-   : {MemberPrintReceiverAhead($ctx) || OutputBareNameAhead(true)}? iCS_S_VariableOrProcedureCall
+   : {MemberPrintReceiverAhead($ctx) || MemberCallWithIndexedArgumentAhead($ctx) || OutputBareNameAhead(true)}? iCS_S_VariableOrProcedureCall
    | {StandaloneCallAhead()}? iCS_S_ProcedureOrArrayCall
    | iCS_S_MembersCall
    | iCS_S_VariableOrProcedureCall
