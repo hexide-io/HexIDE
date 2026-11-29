@@ -51,6 +51,37 @@ public class ClassMethodTests : BaseVBTestFixture
         AssertDebugLog([2]);
     }
 
+    // #5834: VB6 builds the class's bare Append calls in native and p-code; the getter checks HexIDE's dispatch.
+    // See docs/vb6-fidelity-oracle/five-constructs-vb6-builds-that-hexides-grammars-refused.md.
+    [Fact]
+    public async Task BareAppendCall_RunsOnSameInstance()
+    {
+        await RunClasses("""
+            Dim o As New Class2
+            o.Twice "x"
+            Debug.Print o.Text
+            """,
+            ("Class2", """
+                Option Explicit
+
+                Private mText As String
+
+                Public Sub Append(ByRef s As String)
+                    mText = mText & s
+                End Sub
+
+                Public Sub Twice(ByRef s As String)
+                    Append s
+                    Append s
+                End Sub
+
+                Public Function Text() As String
+                    Text = mText
+                End Function
+                """));
+        AssertDebugLog(["xx"]);
+    }
+
     [Fact]
     public async Task ExplicitMe_MethodAndField()
     {

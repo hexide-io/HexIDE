@@ -1125,6 +1125,9 @@ certainIdentifier
    | ambiguousKeyword (ambiguousKeyword | IDENTIFIER) +
    | LINE
    | PTRSAFE
+   // APPEND is a mode of Open and starts no statement. VB6 builds Append s (#5834).
+   // See docs/vb6-fidelity-oracle/five-constructs-vb6-builds-that-hexides-grammars-refused.md.
+   | APPEND
    ;
 
 comparisonOperator
