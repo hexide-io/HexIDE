@@ -20,8 +20,9 @@ public class ReleaseBuildTests
     private static string Publish => File.ReadAllText(
         Path.Combine(RepoTree.Root(), ".github", "workflows", "publish.yml")).ReplaceLineEndings("\n");
 
+    // A job runs to the next job, or to the comment introducing it.
     private static string PublishJob(string name) => Regex.Match(
-        Publish, $@"(?ms)^  {Regex.Escape(name)}:\n.*?(?=^  [a-z][\w-]*:|\z)").Value;
+        Publish, $@"(?ms)^  {Regex.Escape(name)}:\n.*?(?=^  [a-z][\w-]*:|^  #|\z)").Value;
 
     [Fact]
     public void Only_the_signing_job_names_the_first_party_key()
@@ -69,7 +70,7 @@ public class ReleaseBuildTests
         .Select(m => m.Groups[1].Value).ToArray();
 
     [Fact]
-    public void The_release_takes_only_the_build_legs_artifacts()
+    public void The_release_takes_only_the_artifacts_meant_as_downloads()
     {
         PublishJob("release").Should().Contain("\n          pattern: hexide-*\n",
             "with no pattern, download-artifact fetches every artifact of the run, the packer's included");
@@ -78,6 +79,43 @@ public class ReleaseBuildTests
         foreach (var job in new[] { "packer", "addins", "sign-addins" })
             UploadedArtifacts(job).Should().ContainSingle()
                 .Which.Should().NotStartWith("hexide-", $"{job}'s artifact isn't a release asset");
+    }
+
+    // The packer builds so the Desktop build can pack with it, but its files stayed in every IDE download until #5571: as
+    // an executable, it adds its apphost, deps.json and runtimeconfig to whatever references it. check-release-output.sh
+    // refuses them in the Release output; this keeps the reason they're gone in place.
+    [Fact]
+    public void The_Desktop_build_references_the_packer_without_copying_it()
+    {
+        var desktop = File.ReadAllText(Path.Combine(RepoTree.Root(), "IDE", "HexIDE.Desktop", "HexIDE.Desktop.csproj"))
+            .ReplaceLineEndings("\n");
+        var reference = Regex.Match(desktop,
+            @"(?s)<ProjectReference Include=""\.\.\\HexIDE\.AddinPacker\\HexIDE\.AddinPacker\.csproj"">.*?</ProjectReference>").Value;
+
+        reference.Should().Contain("<ReferenceOutputAssembly>false</ReferenceOutputAssembly>")
+            .And.Contain("<Private>false</Private>");
+    }
+
+    // hexide-pack is a release download of its own, for publishers (#5317).
+    [Fact]
+    public void The_release_waits_for_hexide_pack_and_takes_its_downloads()
+    {
+        var release = PublishJob("release");
+        Regex.Match(release, @"(?m)^    needs: \[([^\]\n]*)\]$").Groups[1].Value
+            .Split(',', StringSplitOptions.TrimEntries).Should().Contain("hexide-pack");
+        UploadedArtifacts("hexide-pack").Should().ContainSingle()
+            .Which.Should().StartWith("hexide-pack-", "the release takes artifacts named hexide-*");
+        foreach (var rid in new[] { "win-x64", "linux-x64", "osx-arm64", "osx-x64" })
+            PublishJob("hexide-pack").Should().Contain($"rid: {rid} }}");
+        release.Should().Contain("`hexide-pack-<platform>.*` is the add-in packer");
+
+        // The archive lands at the artifact's root, the artifacts are merged into one folder, and every file in it is
+        // attached: so the download the notes name is there.
+        PublishJob("hexide-pack").Should().Contain("\"$RUNNER_TEMP/out/$NAME.zip\"")
+            .And.Contain("\"$RUNNER_TEMP/out/$NAME.tar.gz\"")
+            .And.Contain("\n          path: ${{ runner.temp }}/out/\n");
+        release.Should().Contain("\n          path: artifacts\n          merge-multiple: true\n")
+            .And.Contain("\n          fail_on_unmatched_files: true\n          files: artifacts/*\n");
     }
 
     [Fact]
@@ -179,6 +217,16 @@ public class ReleaseBuildTests
         var upload = steps.FindIndex(step => step.StartsWith("softprops/action-gh-release@", StringComparison.Ordinal));
         steps[upload - 1].Should().Be("Refuse a release published while this run built",
             "the draft may have been published while the run built");
+    }
+
+    // The release job handles every download's bytes last, with a token that can write to the repository, so a tag moved
+    // upstream mustn't change what runs there (#5852's review).
+    [Fact]
+    public void The_release_job_pins_its_actions_by_commit()
+    {
+        var uses = Regex.Matches(PublishJob("release"), @"(?m)^\s+(?:- )?uses: (\S+)").Select(m => m.Groups[1].Value).ToArray();
+
+        uses.Should().HaveCount(3).And.OnlyContain(action => Regex.IsMatch(action, @"@[0-9a-f]{40}$"));
     }
 
     [Fact(Skip = "The CI shell guard runs on Linux", SkipUnless = nameof(IsLinux))]
