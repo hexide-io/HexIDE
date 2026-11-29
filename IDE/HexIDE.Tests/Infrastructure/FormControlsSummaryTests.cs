@@ -11,6 +11,98 @@ namespace HexIDE.Tests.Infrastructure;
 public class FormControlsSummaryTests
 {
     [AvaloniaTheory]
+    [InlineData("add")]
+    [InlineData("lookup")]
+    [InlineData("delete")]
+    [InlineData("submenu")]
+    [InlineData("reorder")]
+    [InlineData("undrawn")]
+    public async Task Summary_reads_the_live_menu_editor_state(string check)
+    {
+        var project = new ProjectDefinition(VBProjectType.EXE, "Project1");
+        var root = new ComponentInstance(FormComponentClass.Instance, "Form1");
+        var file = new ComponentInstance(MenuComponentClass.Instance, "mnuFile");
+        var form = new FormDefinition(project, [root, file], "");
+        project.AddForm(form);
+        var projects = Substitute.For<IProjectManager>();
+        projects.LoadedProjects.Returns([project]);
+        var dock = Substitute.For<IDocumentDockService>();
+        var windows = Substitute.For<IWindowManager>();
+        using var designer = new HexIDE.VisualDesigner.FormEditViewModel(
+            null!, Substitute.For<IEventBus>(), null!, null!, windows, Substitute.For<ISettingsService>(),
+            Substitute.For<HexIDE.Localization.ILocalizationService>()).Initialize(form);
+        dock.OpenDocuments.Returns([designer]);
+        windows.ShowDialog(Arg.Any<IDialog>()).Returns(call =>
+        {
+            var editor = (HexIDE.VisualDesigner.MenuEditorViewModel)call[0];
+            if (check == "delete")
+            {
+                editor.SelectedMenu = editor.FlatMenu[0];
+                editor.Delete();
+            }
+            else
+            {
+                var help = editor.SelectedMenu!;
+                help.Caption = "Help";
+                help.Name = "mnuHelp";
+                if (check == "submenu")
+                {
+                    editor.SelectedMenu = editor.FlatMenu[0];
+                    editor.Insert();
+                    editor.SelectedMenu!.Caption = "Open";
+                    editor.SelectedMenu.Name = "mnuOpen";
+                    editor.MoveRight();
+                }
+                if (check == "reorder")
+                {
+                    editor.SelectedMenu = help;
+                    editor.MoveUp();
+                }
+            }
+            return Task.FromResult(true);
+        });
+        await designer.EditMenu();
+        if (check == "undrawn")
+        {
+            var drawn = new ComponentInstance(CommandButtonComponentClass.Instance, "Command1");
+            var undrawn = new ComponentInstance(CommandButtonComponentClass.Instance, "Command2");
+            designer.AllComponents.Add(new HexIDE.VisualDesigner.ComponentInstanceViewModel(designer, drawn));
+            designer.AllComponents.Add(new HexIDE.VisualDesigner.ComponentInstanceViewModel(designer, undrawn));
+            designer.Components.Add(designer.AllComponents.Single(c => c.Instance == drawn));
+        }
+        using var context = new IdeContext(projects, dock, Substitute.For<ILspClient>(),
+            null!, null!, null!, null!, null!, null!, null!, null!, null!, null!, null!, null!, null!, null!, null!, null!);
+        var result = await new HexIdeTools(context).GetFormControlsAsync("Form1",
+            controlName: check == "lookup" ? "mnuHelp" : null);
+        result.Error.Should().BeNull();
+        if (check == "lookup")
+        {
+            result.Controls.Should().ContainSingle().Which.Name.Should().Be("mnuHelp");
+            result.Properties.Should().Contain(p => p.Name == "Caption" && p.Value == "Help");
+        }
+        else if (check == "undrawn")
+        {
+            var buttons = result.Controls.Where(c => c.Name.StartsWith("Command")).ToArray();
+            buttons.Select(c => c.Name).Should().Equal("Command1", "Command2");
+            buttons.Select(c => c.ZOrder).Should().Equal(0, 1);
+            buttons[1].Note.Should().Contain("designer does not draw");
+        }
+        else
+        {
+            var expected = check switch
+            {
+                "delete" => Array.Empty<string>(),
+                "submenu" => ["mnuFile", "mnuOpen", "mnuHelp"],
+                "reorder" => ["mnuHelp", "mnuFile"],
+                _ => ["mnuFile", "mnuHelp"]
+            };
+            result.Controls.Where(c => c.Type == "VB.Menu").Select(c => c.Name).Should().Equal(expected);
+        }
+        foreach (var menu in result.Controls.Where(c => c.Type == "VB.Menu"))
+            JsonSerializer.SerializeToElement(menu, ReplyJson.Options).TryGetProperty("zOrder", out _).Should().BeFalse();
+    }
+
+    [AvaloniaTheory]
     [InlineData(false, "carried")]
     [InlineData(false, "array")]
     [InlineData(false, "indexedarray")]
@@ -329,5 +421,55 @@ public class FormControlsSummaryTests
                 // The SDK omits nulls, as it already does for absent Caption/Text.
                 json.TryGetProperty("enabled", out _).Should().BeFalse();
         }
+    }
+
+    [AvaloniaTheory]
+    [InlineData("closed")]
+    [InlineData("open")]
+    [InlineData("undrawn")]
+    public async Task Line_summary_explains_its_zero_bounds(string state)
+    {
+        var project = new ProjectDefinition(VBProjectType.EXE, "Project1");
+        var line = new ComponentInstance(LineComponentClass.Instance, "Line1");
+        line.SetProperty(VBProperties.X1Property, 600d);
+        line.SetProperty(VBProperties.Y1Property, 600d);
+        line.SetProperty(VBProperties.X2Property, 2400d);
+        line.SetProperty(VBProperties.Y2Property, 1200d);
+        var form = new FormDefinition(project,
+            [new ComponentInstance(FormComponentClass.Instance, "Form1"), line], "");
+        project.AddForm(form);
+        var projects = Substitute.For<IProjectManager>();
+        projects.LoadedProjects.Returns([project]);
+        var dock = Substitute.For<IDocumentDockService>();
+        using var designer = state == "closed" ? null : new HexIDE.VisualDesigner.FormEditViewModel(
+            null!, Substitute.For<IEventBus>(), null!, null!, null!, Substitute.For<ISettingsService>(),
+            Substitute.For<HexIDE.Localization.ILocalizationService>()).Initialize(form);
+        if (state == "undrawn")
+            designer!.Components.Remove(designer.AllComponents.Single(c => c.Instance == line));
+        dock.OpenDocuments.Returns(designer is null ? [] : [designer]);
+        using var context = new IdeContext(projects, dock, Substitute.For<ILspClient>(),
+            null!, null!, null!, null!, null!, null!, null!, null!, null!, null!, null!, null!, null!, null!, null!, null!);
+        var tools = new HexIdeTools(context);
+
+        var list = await tools.GetFormControlsAsync("Form1");
+        var detail = await tools.GetFormControlsAsync("Form1", controlName: "Line1");
+
+        list.Error.Should().BeNull();
+        detail.Error.Should().BeNull();
+        var summary = list.Controls.Single(c => c.Name == "Line1");
+        detail.Controls.Should().ContainSingle().Which.Should().Be(summary);
+        var json = JsonSerializer.SerializeToElement(summary, ReplyJson.Options);
+        foreach (var bound in new[] { "left", "top", "width", "height" })
+            json.GetProperty(bound).GetDouble().Should().Be(0);
+        json.TryGetProperty("note", out var noteElement).Should().BeTrue();
+        var note = noteElement.GetString();
+        note.Should().Contain("A Line has no Left, Top, Width or Height, so these read 0.")
+            .And.Contain("X1, Y1, X2 and Y2").And.Contain("controlName");
+        if (state == "undrawn")
+            note.Should().Contain("The designer does not draw this component.");
+        detail.Properties.Should().Contain(p => p.Name == "X1" && p.Value == "600" && p.Settable)
+            .And.Contain(p => p.Name == "Y1" && p.Value == "600" && p.Settable)
+            .And.Contain(p => p.Name == "X2" && p.Value == "2400" && p.Settable)
+            .And.Contain(p => p.Name == "Y2" && p.Value == "1200" && p.Settable);
     }
 }

@@ -1,5 +1,7 @@
 using HexIDE.Runtime.Serialization;
 using System.Collections.Generic;
+using System.Threading.Tasks;
+using System.Linq;
 using AvaloniaEdit.Document;
 using HexIDE.Bookmarks;
 using HexIDE.Forms.ViewModels;
@@ -33,10 +35,16 @@ public partial class FindReplaceViewModelTests
         localization.GetString("Str.FindReplace.Msg.ScopeCurrentModule").Returns("Current Module");
         localization.GetString("Str.FindReplace.Msg.ScopeAllOpenDocuments").Returns("All Open Documents");
         localization.GetString("Str.FindReplace.Msg.NotFound").Returns("The search text '{0}' was not found.");
+        localization.GetString("Str.FindReplace.Msg.WrapDown")
+            .Returns("End of search scope has been reached; do you want to continue from the beginning?");
+        localization.GetString("Str.FindReplace.Msg.WrapUp")
+            .Returns("Beginning of search scope has been reached; do you want to continue from the end?");
+        localization.GetString("Str.FindReplace.Msg.RegionSearched").Returns("The specified region has been searched.");
         localization.GetString("Str.FindReplace.Msg.ReplacementsMade").Returns("{0} replacement(s) made.");
         localization.GetString("Str.FindReplace.Msg.ReadOnlyTextOnly").Returns("Protected only: {0}");
         localization.GetString("Str.FindReplace.Msg.ReplacementsSkippingReadOnlyText").Returns("{0} replaced; {1} skipped.");
-        localization.GetString("Str.FindReplace.Msg.InvalidRegex").Returns("Invalid regular expression pattern.");
+        localization.GetString("Str.FindReplace.Msg.InvalidPattern").Returns("Invalid pattern string");
+        localization.GetString("Str.FindReplace.Msg.UnmatchedBrackets").Returns("Unmatched brackets in search string");
         localization.GetString("Str.FindReplace.Msg.NothingToSearch")
             .Returns("There is nothing here for Find to search.");
         _windowManager.MessageBox(Arg.Any<string>(), Arg.Any<string>(), MessageBoxButtons.YesNo,
@@ -162,14 +170,14 @@ public partial class FindReplaceViewModelTests
     // Measured in VB6 IDE SP6: #704 and docs/vb6-fidelity-oracle/find-next-where-the-next-search-starts.md.
     // The "aaa"/"aa" row is not VB6's second answer: no match starts at or past offset 2, so VB6 asks before
     // wrapping a module search and stops a project search where it began (#5307). HexIDE wraps back to offset 0
-    // without either, and the row pins only that the second search never finds the overlapping match at offset 1. VB6's pattern rows used its own syntax, "a?"; HexIDE's
-    // pattern matching is a regular expression (#5312), so "a." stands in for it.
+    // without either, and the row pins only that the second search never finds the overlapping match at offset 1.
+    // Pattern matching uses VB6's wildcard syntax (#5312).
     [AvaloniaTheory]
     [InlineData("abab", "ab", false, 2)]
     [InlineData("aaaa", "aa", false, 2)]
     [InlineData("aaa", "aa", false, 0)]
     [InlineData("aaa", "a", true, 1)]
-    [InlineData("aaaa", "a.", true, 2)]
+    [InlineData("aaaa", "a?", true, 2)]
     public void FindNext_DownResumesAtSelectedMatchEnd(string text, string search, bool pattern, int expected)
     {
         var editor = CreateMockEditor(text);
@@ -284,6 +292,39 @@ public partial class FindReplaceViewModelTests
 
         editor.SelectionStart.Should().Be(12);
         editor.SelectionLength.Should().Be(5);
+    }
+
+    // Measured in docs/vb6-fidelity-oracle/find-next-where-the-next-search-starts.md,
+    // Direction Up (#5308). Wrapping is tracked separately by #5307.
+    [AvaloniaTheory]
+    [InlineData("abab", "ab", 2, 0)]
+    [InlineData("aaaa", "aa", 2, 0)]
+    [InlineData("aaa", "aa", 1, null)]
+    public void FindNext_DirectionUp_ResumesBeforeSelectedMatch(string text, string searchText,
+        int firstOffset, int? nextOffset)
+    {
+        var editor = CreateMockEditor(text);
+        SetActiveEditor(editor);
+        editor.CaretOffset = text.Length;
+        var sut = CreateSut();
+        sut.SearchText = searchText;
+        sut.Direction = FindDirection.Up;
+        sut.Scope = FindScope.CurrentModule;
+
+        sut.FindNextCommand.Execute(null);
+
+        editor.SelectionStart.Should().Be(firstOffset);
+        editor.SelectionLength.Should().Be(searchText.Length);
+
+        sut.FindNextCommand.Execute(null);
+
+        if (nextOffset is { } offset)
+        {
+            editor.SelectionStart.Should().Be(offset);
+            editor.SelectionLength.Should().Be(searchText.Length);
+        }
+        else
+            editor.SelectionStart.Should().NotBe(0);
     }
 
     // --- Replace ---
@@ -419,7 +460,7 @@ public partial class FindReplaceViewModelTests
     [AvaloniaTheory]
     [InlineData(false)]
     [InlineData(true)]
-    public void ReplaceAll_SkippedCountHonoursCaseAndWholeWord(bool pattern)
+    public void ReplaceAll_SkippedCountHonoursWholeWordAndIgnoresCaseForWildcards(bool pattern)
     {
         var editor = CreateMockEditor("Attribute VB_Name = \"needle Needle needles\"\r\n" +
             "Private Sub Total()\r\nEnd Sub\r\n");
@@ -432,7 +473,7 @@ public partial class FindReplaceViewModelTests
 
         sut.ReplaceAllCommand.Execute(null);
 
-        _windowManager.Received(1).MessageBox("0 replaced; 1 skipped.", "Replace",
+        _windowManager.Received(1).MessageBox(pattern ? "0 replaced; 2 skipped." : "0 replaced; 1 skipped.", "Replace",
             MessageBoxButtons.Ok, MessageBoxIcon.Information);
     }
 
@@ -711,11 +752,10 @@ public partial class FindReplaceViewModelTests
     [AvaloniaTheory]
     [InlineData(FindDirection.Down, 0)]
     [InlineData(FindDirection.Up, -1)]
-    public void APatternMatchStraddlingTheHeadersEnd_DoesNotHideTheMatchInsideTheCode(FindDirection direction, int caret)
+    public void APatternMatchStaysOnTheCodeLineAfterTheHeader(FindDirection direction, int caret)
     {
-        // \s* first matches from the header's last line break, which overlaps the header and is refused.
-        // Resuming after that match, as NextMatch and Matches do, would skip "Private Sub" inside it.
-        var sut = SearchingTheFormFor(@"\s*Private Sub", caret < 0 ? FormWithCommand1.Length : caret, direction,
+        // Wildcards cannot cross the header's last line break (#5312).
+        var sut = SearchingTheFormFor("*Private Sub", caret < 0 ? FormWithCommand1.Length : caret, direction,
             pattern: true);
 
         sut.FindNextCommand.Execute(null);
@@ -738,7 +778,7 @@ public partial class FindReplaceViewModelTests
     }
 
     [AvaloniaFact]
-    public void ReplaceAll_WithAPatternStraddlingAnAttributeRunsEnd_ReplacesTheMatchAfterIt()
+    public void ReplaceAll_WithAPatternAfterAnAttributeRun_StaysOnTheCodeLine()
     {
         const string cls =
             "Attribute VB_Name = \"Order\"\r\n" +
@@ -749,15 +789,14 @@ public partial class FindReplaceViewModelTests
         var editor = CreateMockEditor(cls);
         SetActiveEditor(editor);
         var sut = CreateSut();
-        sut.SearchText = @"\s+Total = 0";
+        sut.SearchText = "*Total = 0";
         sut.ReplaceText = "    Total = 1";
         sut.UsePatternMatching = true;
 
         sut.ReplaceAllCommand.Execute(null);
 
         editor.Document.Text.Should().Be(cls.Replace("    Total = 0", "    Total = 1"),
-            "the first match begins on the attribute line's terminator and is refused; the one a character "
-            + "later begins on the code line");
+            "a VB6 wildcard cannot cross the attribute line's terminator, so the match stays on the code line");
     }
 
     /// <summary>A procedure with a description: the attribute run hangs from the declaration's line break.</summary>
@@ -831,24 +870,24 @@ public partial class FindReplaceViewModelTests
         var editor = CreateMockEditor(DescribedFunction);
         SetActiveEditor(editor);
         var sut = CreateSut();
-        sut.SearchText = @"Currency\s+";
-        sut.ReplaceText = "Long ";
+        sut.SearchText = "Currency*";
+        sut.ReplaceText = "Long";
         sut.UsePatternMatching = true;
 
         sut.ReplaceAllCommand.Execute(null);
 
-        editor.Document.Text.Should().Be(DescribedFunction);
+        editor.Document.Text.Should().Be(DescribedFunction.Replace("As Currency", "As Long"));
     }
 
     [AvaloniaFact]
     public void FindNext_WithPatternMatchingAndWholeWord_FindsAWholeWordInsideARefusedMatch()
     {
-        // "Total.*" first matches "total = Total + 1" inside "Subtotal", which is not a whole word. The
+        // "Total*" first matches "total = Total + 1" inside "Subtotal", which is not a whole word. The
         // whole-word match overlaps it and starts later.
         var editor = CreateMockEditor("Subtotal = Total + 1");
         SetActiveEditor(editor);
         var sut = CreateSut();
-        sut.SearchText = "Total.*";
+        sut.SearchText = "Total*";
         sut.UsePatternMatching = true;
         sut.WholeWordOnly = true;
 
@@ -876,21 +915,160 @@ public partial class FindReplaceViewModelTests
         editor.SelectionStart.Should().Be("Dim Totals\r\n".Length);
     }
 
-    // --- Pattern matching (regex) ---
+    // --- Pattern matching (VB6 wildcards) ---
 
     [AvaloniaFact]
-    public void FindNext_WithPatternMatching_UsesRegex()
+    public void FindNext_WithPatternMatching_UsesVb6Wildcards()
     {
         var editor = CreateMockEditor("Dim x As Integer");
         SetActiveEditor(editor);
         var sut = CreateSut();
-        sut.SearchText = @"Dim \w+";
+        sut.SearchText = "Dim ?";
         sut.UsePatternMatching = true;
 
         sut.FindNextCommand.Execute(null);
 
         editor.SelectionStart.Should().Be(0);
         editor.SelectionLength.Should().Be(5); // "Dim x"
+    }
+
+    // VB6 SP6 IDE measurements: https://github.com/hexide-io/HexIDE/issues/5312 (2026-11-23).
+    [AvaloniaTheory]
+    [InlineData("zq?", "s = \"zqxzq1\"", "zqx")]
+    [InlineData("zt#", "s = \"ztxzt5\"", "zt5")]
+    [InlineData("zu[abc]", "s = \"zudzub\"", "zub")]
+    [InlineData("zu[B]", "s = \"zudzub\"", "zub")]
+    [InlineData("zv[a-c]", "s = \"zvdzvb\"", "zvb")]
+    [InlineData("zw[!a]", "s = \"zwazwb\"", "zwb")]
+    [InlineData("zf[0-9]", "s = \"zfzzf9\"", "zf9")]
+    [InlineData("za[?]", "s = \"za1za?\"", "za?")]
+    [InlineData("zj[[]", "s = \"zj[1\"", "zj[")]
+    [InlineData("zq]", "s = \"zqxzq]x\"", "zq]")]
+    [InlineData("zp[-q]", "s = \"zpxzp-\"", "zp-")]
+    [InlineData("zp[x-]", "s = \"zpxzp-\"", "zpx")]
+    [InlineData("zp[q-]", "s = \"zpxzp-\"", "zp-")]
+    [InlineData("zh[a-c-]", "s = \"zhbzh-\"", "zhb")]
+    [InlineData("zh[!a-c]", "s = \"zhbzh-\"", "zh-")]
+    [InlineData("zg[]x", "s = \"zgxzgy\"", "zgx")]
+    [InlineData("zg[!x]", "s = \"zgxzgy\"", "zgy")]
+    [InlineData("zg[!]", "s = \"zgxzg!\"", "zgx")]
+    [InlineData("zx.y", "s = \"zxqyzx.y\"", "zx.y")]
+    [InlineData("zy(1)", "s = \"zy1zy(1)\"", "zy(1)")]
+    [InlineData("zd+e", "s = \"zdezddezd+e\"", "zd+e")]
+    [InlineData("ZZCASE", "s = \"zzcase\"", "zzcase")]
+    [InlineData("zh*1", "s = \"zh1zh21\"", "zh1")]
+    [InlineData("zr*s", "s = \"zr1s22s\"", "zr1s")]
+    [InlineData("zq*x", "s = \"zqxzq1\"", "zqx")]
+    [InlineData("zg*", "s = \"zgab\"", "zgab\"")]
+    [InlineData("zc*", "s = \"zcab\": s = \"x\"", "zcab\": s = \"x\"")]
+    [InlineData("zn?*", "s = \"zn1zn2zn3\"", "zn1zn2zn3\"")]
+    [InlineData("*zqx", "    s = \"zqxzq1\"", "    s = \"zqx")]
+    [InlineData("?zqx", "s = \"zqxzq1\"", "\"zqx")]
+    [InlineData("*", "Option Explicit", "Option Explicit")]
+    [InlineData("zk?", "' zkxzk1", "zkx")]
+    [InlineData("zm?", "Dim zmxzm1 As Long", "zmx")]
+    [InlineData("zbend*zbstart", "s = \"zbend\"\r\ns = \"zbstart\"", null)]
+    [InlineData("zbend\"?", "s = \"zbend\"\r\n", null)]
+    [InlineData("zbend\"[!a]", "s = \"zbend\"\r\n", null)]
+    [InlineData("zbend\"[!]", "s = \"zbend\"\r\n", null)]
+    [InlineData("zbend\"", "s = \"zbend\"\r\n", "zbend\"")]
+    public void FindNext_MeasuredWildcardRow(string pattern, string text, string? expected)
+    {
+        var editor = CreateMockEditor(text);
+        SetActiveEditor(editor);
+        var sut = CreateSut();
+        sut.SearchText = pattern;
+        sut.UsePatternMatching = true;
+        sut.MatchCase = true;
+
+        sut.FindNextCommand.Execute(null);
+
+        editor.SelectionStart.Should().Be(expected is null ? 0 : text.IndexOf(expected, StringComparison.Ordinal));
+        editor.SelectionLength.Should().Be(expected?.Length ?? 0);
+        if (expected is null)
+            _windowManager.Received().MessageBox("The search text '" + pattern + "' was not found.", "Find",
+                MessageBoxButtons.Ok, MessageBoxIcon.Information);
+    }
+
+    [AvaloniaTheory]
+    [InlineData("zv[c-a]", "Invalid pattern string")]
+    [InlineData("zq[", "Unmatched brackets in search string")]
+    public void FindNext_MeasuredMalformedWildcard(string pattern, string message)
+    {
+        var editor = CreateMockEditor("s = \"zvqzqx\"");
+        SetActiveEditor(editor);
+        var sut = CreateSut();
+        sut.SearchText = pattern;
+        sut.UsePatternMatching = true;
+
+        sut.FindNextCommand.Execute(null);
+
+        editor.SelectionLength.Should().Be(0);
+        // One box and nothing else: the search never ran, so there is no not-found message after it.
+        _windowManager.Received(1).MessageBox(message, "Find", MessageBoxButtons.Ok, MessageBoxIcon.Warning);
+        _windowManager.ReceivedWithAnyArgs(1).MessageBox(default!, default, default, default);
+    }
+
+    // Current Project searches the active document a second time, wrapping, after the others. Checked per search, the
+    // malformed pattern was reported once for each pass and then as not found: three boxes for one press.
+    [AvaloniaFact]
+    public void FindNext_MalformedWildcard_InCurrentProject_GivesOneBox()
+    {
+        var editor = CreateMockEditor("s = \"zvqzqx\"");
+        SetActiveEditor(editor);
+        var sut = CreateSut();
+        sut.Scope = FindScope.CurrentProject;
+        sut.SearchText = "zq[";
+        sut.UsePatternMatching = true;
+
+        sut.FindNextCommand.Execute(null);
+
+        _windowManager.Received(1).MessageBox("Unmatched brackets in search string", "Find", MessageBoxButtons.Ok,
+            MessageBoxIcon.Warning);
+        _windowManager.ReceivedWithAnyArgs(1).MessageBox(default!, default, default, default);
+    }
+
+    [AvaloniaTheory]
+    [InlineData("zq?", "R", "zqxzq1", "RR")]
+    [InlineData("zh*1", "R", "zh1zh21", "RR")]
+    [InlineData("zc*", "R", "s = \"zcab\": s = \"x\"", "s = \"R")]
+    [InlineData("zr[0-9]", "$0", "zr1zr2", "$0$0")]
+    [InlineData("zs?", "a?b", "zsx", "a?b")]
+    [InlineData("ZT?", "r", "ztx", "r")]
+    public void ReplaceAll_MeasuredWildcardRow(string pattern, string replacement, string before, string after)
+    {
+        var editor = CreateMockEditor(before);
+        SetActiveEditor(editor);
+        var sut = CreateSut();
+        sut.SearchText = pattern;
+        sut.ReplaceText = replacement;
+        sut.UsePatternMatching = true;
+        sut.MatchCase = true;
+
+        sut.ReplaceAllCommand.Execute(null);
+
+        editor.Document.Text.Should().Be(after);
+    }
+
+    [AvaloniaTheory]
+    [InlineData("zq?", "zqx")]
+    [InlineData("zx.y", "zx.y")]
+    [InlineData("ZZCASE", "zzcase")]
+    public void ReplaceOne_MeasuredWildcardSelection(string pattern, string selected)
+    {
+        var editor = CreateMockEditor(selected);
+        SetActiveEditor(editor);
+        editor.SelectionStart = 0;
+        editor.SelectionLength = selected.Length;
+        var sut = CreateSut();
+        sut.SearchText = pattern;
+        sut.ReplaceText = "R";
+        sut.UsePatternMatching = true;
+        sut.MatchCase = true;
+
+        sut.ReplaceOneCommand.Execute(null);
+
+        editor.Document.Text.Should().Be("R");
     }
 
     // --- Scope items ---
@@ -1333,5 +1511,295 @@ public partial class FindReplaceViewModelTests
             Substitute.For<HexIDE.Runtime.Debugging.IDebugController>(),
             new RecentEditsToolViewModel(new RecentEditHistory(eventBus), () => editorService, loc), findReferences: null, callHierarchy: null, typeHierarchy: null,
             externalDebugger: null, recoveryOffers: null, runWith: null, logFolderOpener: null, projectTemplates: new AddinProjectTemplateService());
+    }
+
+    // VB6 IDE SP6 measurements: https://github.com/hexide-io/HexIDE/issues/5307 (rows 1-35).
+    // Selected Text (row 17) belongs to the later scope work on that issue.
+    [AvaloniaTheory]
+    [InlineData(1)]
+    [InlineData(2)]
+    [InlineData(3)]
+    [InlineData(4)]
+    [InlineData(5)]
+    [InlineData(6)]
+    [InlineData(7)]
+    [InlineData(8)]
+    [InlineData(9)]
+    [InlineData(10)]
+    [InlineData(11)]
+    [InlineData(12)]
+    [InlineData(13)]
+    [InlineData(14)]
+    [InlineData(15)]
+    [InlineData(16)]
+    [InlineData(18)]
+    [InlineData(19)]
+    [InlineData(20)]
+    [InlineData(21)]
+    [InlineData(22)]
+    [InlineData(23)]
+    [InlineData(24)]
+    [InlineData(25)]
+    [InlineData(26)]
+    [InlineData(27)]
+    [InlineData(28)]
+    [InlineData(29)]
+    [InlineData(30)]
+    [InlineData(31)]
+    [InlineData(32)]
+    [InlineData(33)]
+    [InlineData(34)]
+    [InlineData(35)]
+    public async Task FindNext_MeasuredWrapRow(int row)
+    {
+        const string down = "End of search scope has been reached; do you want to continue from the beginning?";
+        const string up = "Beginning of search scope has been reached; do you want to continue from the end?";
+        const string searched = "The specified region has been searched.";
+        var localization = Substitute.For<ILocalizationService>();
+        localization.GetString("Str.FindReplace.Msg.WrapDown").Returns(down);
+        localization.GetString("Str.FindReplace.Msg.WrapUp").Returns(up);
+        localization.GetString("Str.FindReplace.Msg.RegionSearched").Returns(searched);
+        localization.GetString("Str.FindReplace.Msg.TitleFind").Returns("Find");
+        localization.GetString("Str.FindReplace.Msg.NotFound").Returns("The search text '{0}' was not found.");
+        var explorer = new ProjectToolViewModel(_findProjects, Substitute.For<IEventBus>(),
+            Substitute.For<IProjectService>(), _findEditors, localization);
+        FindReplaceViewModel? shown = null;
+        _windowManager.ShowWindow(Arg.Any<IDialog>()).Returns(call =>
+        {
+            var dialog = (FindReplaceViewModel)call.Arg<IDialog>();
+            shown = dialog;
+            var closed = new TaskCompletionSource();
+            dialog.CloseRequested += _ => closed.TrySetResult();
+            return closed.Task;
+        });
+        var service = new FindReplaceService(_windowManager, _documentDockService, localization,
+            _findProjects, _findEditors, () => explorer);
+        service.ShowFind();
+        var sut = shown!;
+        sut.Scope = FindScope.CurrentModule;
+        sut.SearchText = "ab";
+        sut.ReplaceText = "X";
+        var document = new SearchRangeDocument("Sub Main\n s = \"abab\"\nEnd Sub\nSub Other\n t = \"ab\"\nEnd Sub");
+        var first = document.Document.Text.IndexOf("abab", StringComparison.Ordinal);
+        var range = new HexIDE.Lsp.Messages.Range(new(0, 0), new(2, 7));
+        document.Symbols = [new("Main", HexIDE.Lsp.Messages.SymbolKind.Method, range, range)];
+        SetActiveEditor(document);
+        document.CaretOffset = first + (row is 1 or 2 or 33 ? 1 : 2);
+        if (row is 3 or 4 or 5 or 34 or 35) sut.Direction = FindDirection.Up;
+        if (row is 16 or 34 or 35) sut.Scope = FindScope.CurrentProcedure;
+        if (row == 14) sut.UsePatternMatching = true;
+        if (row is 15 or 29) service.ShowReplace();
+        // Module rows contain only Main; procedure rows must exclude Other through the wrap.
+        if (row is not (16 or 34 or 35)) document.Document.Text = "Sub Main\n s = \"abab\"\nEnd Sub";
+        var answer = MessageBoxResult.Yes;
+        _windowManager.MessageBox(Arg.Any<string>(), Arg.Any<string?>(), MessageBoxButtons.YesNo,
+            MessageBoxIcon.Question).Returns(_ => answer);
+
+        async Task Press(int offset, string? box = null, bool f3 = true)
+        {
+            _windowManager.ClearReceivedCalls();
+            if (f3) service.FindNext();
+            else sut.FindNextCommand.Execute(null);
+            // The test document supplies completed symbol requests, so command work completes inline.
+            await Task.CompletedTask;
+            document.SelectionStart.Should().Be(first + offset, $"row {row}");
+            document.SelectionLength.Should().Be(sut.SearchText == "b" ? 1 : 2);
+            var calls = _windowManager.ReceivedCalls().Where(c => c.GetMethodInfo().Name == "MessageBox").ToArray();
+            calls.Length.Should().Be(box is null ? 0 : 1, $"row {row}");
+            if (box is not null)
+            {
+                var args = calls[0].GetArguments();
+                args[0].Should().Be(box);
+                args[1].Should().BeNull();
+                args[2].Should().Be(box == searched ? MessageBoxButtons.Ok : MessageBoxButtons.YesNo);
+                args[3].Should().Be(box == searched ? MessageBoxIcon.Warning : MessageBoxIcon.Question);
+            }
+        }
+
+        if (row is >= 18 and <= 24)
+        {
+            document.CaretOffset = first + 5;
+            document.SelectionStart = document.CaretOffset;
+            document.SelectionLength = 0;
+            if (row >= 22) sut.SearchText = "zz";
+            _windowManager.ClearReceivedCalls();
+            answer = MessageBoxResult.No;
+            await sut.FindNextAsync();
+            document.SelectionStart.Should().Be(first + 5);
+            document.SelectionLength.Should().Be(0);
+            await _windowManager.Received(1).MessageBox(down, null, MessageBoxButtons.YesNo, MessageBoxIcon.Question);
+            _windowManager.ReceivedCalls().Count(c => c.GetMethodInfo().Name == "MessageBox").Should().Be(1);
+            if (row is 18 or 22 or 24) return;
+            answer = MessageBoxResult.Yes;
+            if (row == 23)
+            {
+                _windowManager.ClearReceivedCalls();
+                await sut.FindNextAsync();
+                document.SelectionStart.Should().Be(first + 5);
+                document.SelectionLength.Should().Be(0);
+                await _windowManager.Received(1).MessageBox(down, null, MessageBoxButtons.YesNo, MessageBoxIcon.Question);
+                await _windowManager.Received(1).MessageBox("The search text 'zz' was not found.", "Find", MessageBoxButtons.Ok, MessageBoxIcon.Information);
+                _windowManager.ReceivedCalls().Count(c => c.GetMethodInfo().Name == "MessageBox").Should().Be(2);
+                return;
+            }
+            await Press(0, down);
+            if (row >= 20) await Press(2);
+            if (row == 21) await Press(2, searched);
+            return;
+        }
+
+        await Press(row is 3 or 4 or 5 or 34 or 35 ? 0 : 2, f3: false);
+        if (row is >= 1 and <= 8 or 10 or 11 or 12 or 14 or 16 or 28 or 30 or 33 or 34 or 35)
+            sut.CancelCommand.Execute(null); // Esc closes the window, retaining the search for F3.
+        if (row is 6 or 7 or 8)
+        {
+            document.CaretOffset = 0;
+            document.SelectionLength = 0;
+            await Press(0);
+            if (row >= 7) await Press(2);
+            if (row == 8) await Press(0, down);
+            return;
+        }
+        if (row == 29)
+        {
+            answer = MessageBoxResult.No;
+            _windowManager.ClearReceivedCalls();
+            await sut.ReplaceOneAsync();
+            document.Document.Text.Should().Contain("abX");
+            document.SelectionStart.Should().Be(first + 2);
+            document.SelectionLength.Should().Be(0);
+            await _windowManager.Received(1).MessageBox(down, null, MessageBoxButtons.YesNo, MessageBoxIcon.Question);
+            _windowManager.ReceivedCalls().Count(c => c.GetMethodInfo().Name == "MessageBox").Should().Be(1);
+            return;
+        }
+        if (row is 5 or 33) answer = MessageBoxResult.No;
+        var prompt = sut.Direction == FindDirection.Up ? up : down;
+        await Press(row == 5 ? 0 : row == 33 ? 2 : sut.Direction == FindDirection.Up ? 2 : 0, prompt, f3: row is not (9 or 15));
+        if (row is 1 or 3 or 5 or 14 or 15 or 34) return;
+        if (row == 33)
+        {
+            answer = MessageBoxResult.Yes;
+            await Press(0, down);
+            await Press(0, searched);
+            return;
+        }
+        if (row is 2 or 4 or 9 or 16 or 35)
+        {
+            await Press(sut.Direction == FindDirection.Up ? 2 : 0, searched, f3: row != 9);
+            return;
+        }
+        switch (row)
+        {
+            case 10: service.ShowFind(); break;
+            case 11: await Press(0, searched); break;
+            case 12: service.ShowFind(); sut.SearchText = "b"; break;
+            case 13: sut.SearchText = "b"; break;
+            case 25:
+                sut.Direction = FindDirection.Up;
+                answer = MessageBoxResult.No;
+                await Press(0, up);
+                return;
+            case 26: sut.Scope = FindScope.CurrentProcedure; break;
+            case 27: sut.MatchCase = true; break;
+            case 28: service.ShowReplace(); break;
+            case 30:
+                var other = new SearchRangeDocument(document.Document.Text);
+                SetActiveEditor(other);
+                document = other;
+                await Press(0);
+                await Press(2);
+                answer = MessageBoxResult.No;
+                await Press(2, down);
+                return;
+            case 31:
+                sut.WholeWordOnly = true;
+                answer = MessageBoxResult.No;
+                await Press(0, down);
+                return;
+            case 32: sut.UsePatternMatching = true; break;
+        }
+        await Press(row is 12 or 13 ? 3 : 2);
+    }
+
+    // Measured in docs/vb6-fidelity-oracle/find-next-where-the-next-search-starts.md:
+    // the aaa/aa rows for Down and Up both give the prompt, then "searched" after Yes.
+    [AvaloniaTheory]
+    [InlineData(FindDirection.Down, 0, 0)]
+    [InlineData(FindDirection.Up, 3, 1)]
+    public async Task FindNext_OneMatchReportsCompletionAfterConsent(FindDirection direction, int caret, int match)
+    {
+        var editor = CreateMockEditor("aaa");
+        SetActiveEditor(editor);
+        editor.CaretOffset = caret;
+        var sut = CreateSut();
+        sut.Scope = FindScope.CurrentModule;
+        sut.Direction = direction;
+        sut.SearchText = "aa";
+
+        await sut.FindNextAsync();
+
+        editor.SelectionStart.Should().Be(match);
+        editor.SelectionLength.Should().Be(2);
+        _windowManager.ReceivedCalls().Count(c => c.GetMethodInfo().Name == "MessageBox").Should().Be(0);
+        _windowManager.ClearReceivedCalls();
+
+        await sut.FindNextAsync();
+
+        editor.SelectionStart.Should().Be(match);
+        editor.SelectionLength.Should().Be(2);
+        await _windowManager.Received(1).MessageBox(direction == FindDirection.Down
+                ? "End of search scope has been reached; do you want to continue from the beginning?"
+                : "Beginning of search scope has been reached; do you want to continue from the end?",
+            null, MessageBoxButtons.YesNo, MessageBoxIcon.Question);
+        await _windowManager.Received(1).MessageBox("The specified region has been searched.",
+            null, MessageBoxButtons.Ok, MessageBoxIcon.Warning);
+        _windowManager.ReceivedCalls().Count(c => c.GetMethodInfo().Name == "MessageBox").Should().Be(2);
+    }
+
+    // A malformed pattern is refused once, before a region scope can ask about wrapping (#5312, #5307).
+    [AvaloniaTheory]
+    [InlineData(FindScope.CurrentModule)]
+    [InlineData(FindScope.CurrentProcedure)]
+    public async Task FindNext_LoneBracketInARegionScope_GivesOneBox(FindScope scope)
+    {
+        var editor = CreateMockEditor("s = \"[x\"");
+        SetActiveEditor(editor);
+        var sut = CreateSut();
+        sut.Scope = scope;
+        sut.SearchText = "[";
+        sut.UsePatternMatching = true;
+
+        await sut.FindNextAsync();
+
+        editor.SelectionLength.Should().Be(0);
+        await _windowManager.Received(1).MessageBox("Unmatched brackets in search string", "Find",
+            MessageBoxButtons.Ok, MessageBoxIcon.Warning);
+        _windowManager.ReceivedCalls().Count(c => c.GetMethodInfo().Name == "MessageBox").Should().Be(1);
+    }
+
+    // The region scopes once checked the pattern as a .NET regex, which refuses the measured `*zqx` (oracle,
+    // find-next-where-the-next-search-starts.md), so that search skipped the wrap question. The pattern is now
+    // checked once, as a wildcard, before any scope runs.
+    [AvaloniaFact]
+    public async Task FindNext_WildcardThatIsNoRegex_InCurrentModule_AsksBeforeWrapping()
+    {
+        const string text = "    s = \"zqxzq1\"";
+        var editor = CreateMockEditor(text);
+        SetActiveEditor(editor);
+        editor.CaretOffset = text.Length;
+        var sut = CreateSut();
+        sut.Scope = FindScope.CurrentModule;
+        sut.SearchText = "*zqx";
+        sut.UsePatternMatching = true;
+        _windowManager.MessageBox(Arg.Any<string>(), Arg.Any<string?>(), MessageBoxButtons.YesNo,
+            MessageBoxIcon.Question).Returns(_ => MessageBoxResult.No);
+
+        await sut.FindNextAsync();
+
+        await _windowManager.Received(1).MessageBox(
+            "End of search scope has been reached; do you want to continue from the beginning?",
+            null, MessageBoxButtons.YesNo, MessageBoxIcon.Question);
+        _windowManager.ReceivedCalls().Count(c => c.GetMethodInfo().Name == "MessageBox").Should().Be(1);
+        editor.SelectionLength.Should().Be(0);
     }
 }

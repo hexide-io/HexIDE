@@ -6,6 +6,7 @@ using HexIDE.Runtime;
 using HexIDE.Runtime.Debugging;
 using HexIDE.Runtime.Interpreter;
 using HexIDE.Runtime.ProjectElements;
+using HexIDE.Runtime.Running;
 
 namespace HexIDE.Tests.DebugAdapter;
 
@@ -34,6 +35,13 @@ public class RunEngineSeamTests
         _runner.RunStarting += () => _runStarts++;
     }
 
+    [Fact]
+    public void A_new_runner_uses_the_IDE_error_trapping_default()
+    {
+        _runner.ErrorTrapping.Should().Be(ErrorTrapping.BreakInClassModule);
+        _runner.ErrorTrapping.Should().Be(SettingsDefaults.ErrorTrapping);
+    }
+
     // #5036: capture installation scope at Prepare; table recorded in #4890.
     [AvaloniaTheory]
     [InlineData(false)]
@@ -42,9 +50,9 @@ public class RunEngineSeamTests
     {
         var settings = Substitute.For<ISettingsService>();
         settings.RDCoreWin64OnlySetOnWindows.Returns(enabled);
-        var engine = new InterpreterRunEngine(Substitute.For<IProgramHost>(), new DebugController(), settings)
+        var engine = new InterpreterRunEngine(TestRunners.Services(Substitute.For<IProgramHost>(), settings), new DebugController())
         { Host = System.Runtime.InteropServices.OSPlatform.OSX };
-        var project = new ProjectDefinition(VBProjectType.EXE, "P") { StartsAtSubMain = true, Target = ProjectTarget.RDCore };
+        var project = new ProjectDefinition(VBProjectType.EXE, "P") { StartsAtSubMain = true, ExtensionTail = "[HexIDE]\r\nTargets=RDCore\r\n" };
         var module = new ModuleDefinition(project, "Module1", ModuleKind.StandardModule);
         module.UpdateCode("Sub Main()\n#If Win64 Then\nError 5\n#Else\nError 6\n#End If\nEnd Sub\n");
         project.AddModule(module);
@@ -64,10 +72,10 @@ public class RunEngineSeamTests
     {
         var settings = Substitute.For<ISettingsService>();
         settings.RDCoreWin64OnlySetOnWindows.Returns(enabled);
-        var engine = new InterpreterRunEngine(Substitute.For<IProgramHost>(), new DebugController(), settings)
+        var engine = new InterpreterRunEngine(TestRunners.Services(Substitute.For<IProgramHost>(), settings), new DebugController())
         { Host = System.Runtime.InteropServices.OSPlatform.OSX };
         var project = TestHelpers.CreateProjectWithForm();
-        project.Target = ProjectTarget.RDCore;
+        project.ExtensionTail = "[HexIDE]\r\nTargets=RDCore\r\n";
         project.VbaBitness = VbaBitness.Bit64;
         project.StartupForm = project.Forms.Single();
         // HexIDE's existing PtrSafe refusal tests the selected branch during real form construction (#4245).
@@ -233,7 +241,7 @@ public class RunEngineSeamTests
     [AvaloniaFact]
     public void The_interpreter_runs_what_the_type_offers_to_run_whoever_opened_it()
     {
-        var engine = new InterpreterRunEngine(Substitute.For<IProgramHost>(), _debugger, Substitute.For<ISettingsService>());
+        var engine = new InterpreterRunEngine(TestRunners.Services(Substitute.For<IProgramHost>()), _debugger);
 
         engine.Runs(_project).Should().BeTrue();
         engine.Runs(new ProjectDefinition(VBProjectType.EXE, "Theirs") { ContributedBy = "com.example.addin" }).Should().BeTrue();
@@ -244,7 +252,7 @@ public class RunEngineSeamTests
     [AvaloniaFact]
     public void The_interpreter_refuses_a_project_with_no_startup_object_before_it_is_claimed()
     {
-        var engine = new InterpreterRunEngine(Substitute.For<IProgramHost>(), _debugger, Substitute.For<ISettingsService>());
+        var engine = new InterpreterRunEngine(TestRunners.Services(Substitute.For<IProgramHost>()), _debugger);
 
         engine.RefusesToStart(_project).Should().NotBeNullOrEmpty("the test project has no startup form");
     }
@@ -278,7 +286,7 @@ public class RunEngineSeamTests
     public void The_interpreter_halts_only_while_it_has_a_host_to_ask()
     {
         var controller = new DebugController();
-        var engine = new InterpreterRunEngine(Substitute.For<IProgramHost>(), controller, Substitute.For<ISettingsService>());
+        var engine = new InterpreterRunEngine(TestRunners.Services(Substitute.For<IProgramHost>()), controller);
 
         controller.CanHalt.Should().BeFalse("with nobody to ask, the error unwinds to be reported");
         engine.HaltHost = _ => Task.FromResult(true);
@@ -291,7 +299,7 @@ public class RunEngineSeamTests
     public async Task The_interpreter_asks_its_host_in_the_words_of_the_dialog_and_passes_on_the_answer()
     {
         var controller = new DebugController();
-        var engine = new InterpreterRunEngine(Substitute.For<IProgramHost>(), controller, Substitute.For<ISettingsService>());
+        var engine = new InterpreterRunEngine(TestRunners.Services(Substitute.For<IProgramHost>()), controller);
         var asked = new List<RunFailure>();
         engine.HaltHost = failure =>
         {
@@ -328,7 +336,7 @@ public class RunEngineSeamTests
 
     private static List<RunFailure> ErrorsMetRunning(string body)
     {
-        var engine = new InterpreterRunEngine(Substitute.For<IProgramHost>(), new DebugController(), Substitute.For<ISettingsService>());
+        var engine = new InterpreterRunEngine(TestRunners.Services(Substitute.For<IProgramHost>()), new DebugController());
         var met = new List<RunFailure>();
         engine.ErrorMet += met.Add;
         var form = new VBWindowContext(Substitute.For<IBasicStandardLibrary>());

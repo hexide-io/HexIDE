@@ -15,6 +15,7 @@ using AvaloniaEdit;
 using AvaloniaEdit.Document;
 using AvaloniaEdit.Folding;
 using AvaloniaEdit.Rendering;
+using HexIDE.Addins;
 using HexIDE.Bookmarks;
 using HexIDE.Controls;
 using HexIDE.Debugging;
@@ -196,7 +197,7 @@ public class ReadOnlyGreyingTests : IDisposable
         public void Dispose() => undo();
     }
 
-    private CodeEditorViewModel MakeViewModel()
+    private CodeEditorViewModel MakeViewModel(ILanguageEditing? editing = null, bool colourBrackets = false)
     {
         var eventBus = Substitute.For<IEventBus>();
         eventBus.Subscribe<CreateOrNavigateToSubEvent>(Arg.Any<Action<CreateOrNavigateToSubEvent>>()).Returns(Substitute.For<IDisposable>());
@@ -206,12 +207,13 @@ public class ReadOnlyGreyingTests : IDisposable
 
         var settings = Substitute.For<ISettingsService>();
         settings.TabWidth.Returns(4);
+        settings.ColorBracketsByDepth.Returns(colourBrackets);
 
         var vm = new CodeEditorViewModel(
             Substitute.For<IWindowManager>(), Substitute.For<IEditorService>(), Substitute.For<IProjectService>(),
             eventBus, lsp, settings, Substitute.For<IStatusBarService>(), new BookmarkService(), new BreakpointService(),
             Substitute.For<IDebugController>(), new RunScope(), Substitute.For<ILocalizationService>(),
-            conditionalCode: new InterpreterConditionalCode());
+            languageEditing: editing ?? InBoxRegistry.LanguageEditing());
         made.Add(vm);
         return vm;
     }
@@ -222,12 +224,12 @@ public class ReadOnlyGreyingTests : IDisposable
         return MakeViewModel().Initialize(new FormDeserializer().Deserialize(project, Frm, NullSink.Instance)!);
     }
 
-    private CodeEditorViewModel OpenModule(ModuleKind kind, string name, string code)
+    private CodeEditorViewModel OpenModule(ModuleKind kind, string name, string code, ILanguageEditing? editing = null)
     {
         var project = new ProjectDefinition(VBProjectType.EXE, "P");
         var module = new ModuleDefinition(project, name, kind);
         module.UpdateCode(code);
-        return MakeViewModel().Initialize(module);
+        return MakeViewModel(editing, colourBrackets: editing is not null).Initialize(module);
     }
 
     private TextEditor Show(CodeEditorViewModel vm)
@@ -309,13 +311,88 @@ public class ReadOnlyGreyingTests : IDisposable
         }
     }
 
+    // #5403: a code window asks for the helpers registered for vb6 whichever VB-family project its module is in. VBA's and
+    // RDCore's members carry no language id of their own, and shared one set of helpers with VB6's before they were registered.
+    [AvaloniaTheory]
+    [InlineData(VbaBitness.None, false)]
+    [InlineData(VbaBitness.Bit32, false)]
+    [InlineData(VbaBitness.Bit64, false)]
+    [InlineData(VbaBitness.None, true)]
+    public async Task Every_VB_family_project_s_members_are_greyed_and_coloured_by_the_helpers_registered_for_vb6(
+        VbaBitness bitness, bool rdcore)
+    {
+        var themes = new ThemeService();
+        using var scope = TheIdesThemes(themes);
+        var conditional = Substitute.For<IConditionalCodeReader>();
+        // The line it greys is the one the window has "x = (1)" on, below the module's header.
+        conditional.InactiveLines(default!, default!).ReturnsForAnyArgs(call =>
+        {
+            var source = call.Arg<string>();
+            var line = source[..source.IndexOf("x = (1)", StringComparison.Ordinal)].Count(c => c == '\n') + 1;
+            return new[] { new LineRange(line, line) };
+        });
+        var brackets = Substitute.For<IBracketReader>();
+        brackets.Brackets(default!).ReturnsForAnyArgs([]);
+        var probe = new AddinOrigin("tests.vb6", "VB6 probe") { IsComposed = true };
+        var editing = new AddinLanguageEditingService { Grants = [new(probe.Id, Composed: true) { LanguageEditing = true }] };
+        editing.Register(new LanguageEditing([DocumentLanguage.Vb6]) { ConditionalCode = conditional, Brackets = brackets }, probe);
+        var project = new ProjectDefinition(VBProjectType.EXE, "P")
+        {
+            VbaBitness = bitness,
+            ExtensionTail = rdcore ? "[HexIDE]\r\nTargets=RDCore\r\n" : null,
+        };
+        var module = new ModuleDefinition(project, "Module1", ModuleKind.StandardModule);
+        module.UpdateCode("#If Probe Then\nx = (1)\n#End If\n");
+        var vm = MakeViewModel(editing, colourBrackets: true).Initialize(module);
+        var editor = Show(vm);
+        var view = (CodeEditorView)windows.Last().Content!;
+        await WaitForConditionalEvaluation(view);
+
+        conditional.ReceivedWithAnyArgs().InactiveLines(default!, default!);
+        brackets.ReceivedWithAnyArgs().Brackets(default!);
+        var grey = ((ISolidColorBrush)view.FindResource("InactiveCodeTextBrush")!).Color;
+        ColoursOn(editor, LineOf(editor, "x = (1)")).Should().OnlyContain(c => c == grey);
+    }
+
+    // #5403: the add-in registry withdraws a disabled owner's helpers under its lock, on whichever thread disabled the owner.
+    // So the withdrawal returns without waiting on the UI thread, and the window reads its brackets and greying again in the
+    // job the withdrawal posts.
+    [AvaloniaFact]
+    public async Task Helpers_withdrawn_off_the_UI_thread_leave_at_once_and_the_posted_refresh_clears_brackets_and_greying()
+    {
+        var themes = new ThemeService();
+        using var scope = TheIdesThemes(themes);
+        var editing = new AddinLanguageEditingService();
+        var registration = editing.Register(HexIDE.Runtime.BasicProvider.LanguageEditing, HexIDE.Desktop.BasicProviderComposition.Origin);
+        var vm = OpenModule(ModuleKind.StandardModule, "Withdrawn", "#If False Then\nDebug.Print 1\n#End If\nx = (y)\n", editing);
+        var editor = Show(vm);
+        var view = (CodeEditorView)windows.Last().Content!;
+        await WaitForConditionalEvaluation(view);
+        var grey = ((ISolidColorBrush)view.FindResource("InactiveCodeTextBrush")!).Color;
+        var depth = ((ISolidColorBrush)view.FindResource("BracketDepth1Brush")!).Color;
+        var greyed = LineOf(editor, "Debug.Print 1");
+        var paired = LineOf(editor, "x = (y)");
+        ColoursOn(editor, greyed).Should().OnlyContain(c => c == grey);
+        ColoursOn(editor, paired).Should().Contain(depth);
+
+        // Blocking is the point: this thread is the UI thread, so a withdrawal that waited on it would never return.
+#pragma warning disable xUnit1031
+        Task.Run(registration.Dispose).Wait(TimeSpan.FromSeconds(10), TestContext.Current.CancellationToken)
+            .Should().BeTrue("the withdrawal mustn't wait on the UI thread");
+#pragma warning restore xUnit1031
+        RunJobsKeepingContext();
+
+        ColoursOn(editor, greyed).Should().Contain(c => c != grey);
+        ColoursOn(editor, paired).Should().NotContain(depth);
+    }
+
     // #5036: a live settings notification must reach the real dispatcher debounce.
     [AvaloniaFact]
     public async Task RDCore_setting_change_re_evaluates_open_code_windows()
     {
         var themes = new ThemeService();
         using var scope = TheIdesThemes(themes);
-        var module = new ModuleDefinition(new ProjectDefinition(VBProjectType.EXE, "P") { Target = ProjectTarget.RDCore },
+        var module = new ModuleDefinition(new ProjectDefinition(VBProjectType.EXE, "P") { ExtensionTail = "[HexIDE]\r\nTargets=RDCore\r\n" },
             "Module1", ModuleKind.StandardModule);
         module.UpdateCode("#If Win64 Then\nDebug.Print 1\n#Else\nDebug.Print 0\n#End If\n");
         var vm = MakeViewModel().Initialize(module);
@@ -336,16 +413,19 @@ public class ReadOnlyGreyingTests : IDisposable
 
     // #4821/#4890: use the real selector, debounce and rendered line transformer on this host.
     [AvaloniaTheory]
-    [InlineData(nameof(ProjectTarget.RDCore), false)]
-    [InlineData(nameof(ProjectTarget.RDCore), true)]
-    [InlineData(nameof(ProjectTarget.None), false)]
-    [InlineData(nameof(ProjectTarget.None), true)]
-    public async Task Project_target_greys_the_same_NavalBattle_branch_as_the_run(string targetName, bool windowsOnly)
+    [InlineData(true, false)]
+    [InlineData(true, true)]
+    [InlineData(false, false)]
+    [InlineData(false, true)]
+    public async Task Project_target_greys_the_same_NavalBattle_branch_as_the_run(bool rdcore, bool windowsOnly)
     {
-        var target = Enum.Parse<ProjectTarget>(targetName);
         var themes = new ThemeService();
         using var scope = TheIdesThemes(themes);
-        var project = new ProjectDefinition(VBProjectType.EXE, "NavalBattle") { Target = target, VbaBitness = VbaBitness.Bit64 };
+        var project = new ProjectDefinition(VBProjectType.EXE, "NavalBattle")
+        {
+            ExtensionTail = rdcore ? "[HexIDE]\r\nTargets=RDCore\r\n" : null,
+            VbaBitness = VbaBitness.Bit64,
+        };
         var module = new ModuleDefinition(project, "Pause", ModuleKind.StandardModule);
         module.UpdateCode("#If Win32 Or Win64 Then\nDebug.Print \"Declare\"\n#Else\nDebug.Print \"Timer\"\n#End If\n");
         var vm = MakeViewModel().Initialize(module);
@@ -353,13 +433,13 @@ public class ReadOnlyGreyingTests : IDisposable
         var editor = Show(vm);
         var view = (CodeEditorView)windows.Last().Content!;
         var selector = view.FindControl<ComboBox>("ConditionalTargetCombo")!;
-        if (target == ProjectTarget.RDCore) selector.ItemCount.Should().Be(6);
-        selector.SelectedIndex.Should().Be(target == ProjectTarget.RDCore ? 5 : 2);
+        if (rdcore) selector.ItemCount.Should().Be(6);
+        selector.SelectedIndex.Should().Be(rdcore ? 5 : 2);
         // Changing away and back exercises SelectionChanged and the actual dispatcher timer.
         selector.SelectedIndex = 0;
-        selector.SelectedIndex = target == ProjectTarget.RDCore ? 5 : 2;
+        selector.SelectedIndex = rdcore ? 5 : 2;
         await WaitForConditionalEvaluation(view);
-        var windowsBranch = target != ProjectTarget.RDCore || OperatingSystem.IsWindows() ||
+        var windowsBranch = !rdcore || OperatingSystem.IsWindows() ||
             (OperatingSystem.IsMacOS() && !windowsOnly);
         var grey = ((ISolidColorBrush)view.FindResource("InactiveCodeTextBrush")!).Color;
         ColoursOn(editor, LineOf(editor, windowsBranch ? "Debug.Print \"Timer\"" : "Debug.Print \"Declare\""))
@@ -891,8 +971,10 @@ public class ReadOnlyGreyingTests : IDisposable
     [AvaloniaFact]
     public void AnEditFarFromARunThatTurnsItIntoAnOrphanRedrawsIt()
     {
-        // The renamed kind reads every name the module declares, so a run under a line declaring one variable becomes an
-        // orphan when the name it carries is declared anywhere, here in a procedure four lines below it.
+        // The renamed kind reads the procedure names the module declares, wherever they are, so a run under a line declaring
+        // one variable becomes an orphan when a procedure takes the name it carries, here four lines below it. A local of
+        // that name changes nothing, in a class module too: VB6 never matches a VB_Var line against a procedure's locals
+        // (oracle, "A local of the stale name changes nothing", and #1013's class-module rows of 2026-11-23).
         var themes = new ThemeService();
         using var _ = TheIdesThemes(themes);
         var vm = OpenModule(ModuleKind.ClassModule, "Order",
@@ -909,6 +991,12 @@ public class ReadOnlyGreyingTests : IDisposable
         ColoursOn(editor, run).Should().NotBeEmpty().And.AllBeEquivalentTo(ClassicGrey, "the premise: the run is Tally's, renamed");
 
         editor.Document.Insert(editor.Document.GetLineByNumber(LineOf(editor, "Debug.Print")).Offset, "    Dim Count As Long\r\n");
+        RunJobsKeepingContext();
+        ColoursOn(editor, run).Should().NotBeEmpty().And.AllBeEquivalentTo(ClassicGrey, "a local of the stale name is no declaration a run is matched against");
+        editor.Document.UndoStack.Undo();
+        RunJobsKeepingContext();
+
+        editor.Document.Insert(editor.Document.TextLength, "\r\nPublic Sub Count()\r\nEnd Sub\r\n");
         RunJobsKeepingContext();
         ColoursOn(editor, run).Should().NotBeEmpty().And.NotContain(ClassicGrey, "Count is declared now, so the run is no rename's");
 

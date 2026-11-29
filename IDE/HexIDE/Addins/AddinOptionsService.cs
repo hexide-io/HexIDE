@@ -15,27 +15,33 @@ namespace HexIDE.Addins;
 public sealed class AddinOptionsService : IOptionsPageContributor
 {
     private readonly List<Registration> _pages = [];
-    private readonly List<(string Owner, string Name, HexIDE.Lsp.AddinServerConnection Connection)> _servers = [];
+    private readonly List<(string Owner, bool Composed, string Name, HexIDE.Lsp.AddinServerConnection Connection)> _servers = [];
 
-    internal void TrackServer(string owner, string name, HexIDE.Lsp.AddinServerConnection connection)
+    // A composed owner's servers, the Basic provider's, are listed on no package's page, whatever id the package names (#5597).
+    internal void TrackServer(string owner, string name, HexIDE.Lsp.AddinServerConnection connection, bool composed = false)
     {
         // A server taken out (its add-in disabled or its consent revoked) leaves the list, so its page shows only live servers.
         _servers.RemoveAll(server => server.Connection.IsTakenOut);
-        _servers.Add((owner, name, connection));
+        _servers.Add((owner, composed, name, connection));
     }
 
     internal IReadOnlyList<(string Name, HexIDE.Lsp.AddinServerConnection Connection)> ServersFor(string owner) =>
-        _servers.Where(server => !server.Connection.IsTakenOut && string.Equals(server.Owner, owner, StringComparison.OrdinalIgnoreCase))
+        _servers.Where(server => !server.Connection.IsTakenOut && !server.Composed
+            && string.Equals(server.Owner, owner, StringComparison.OrdinalIgnoreCase))
             .Select(server => (server.Name, server.Connection)).ToList();
 
 
     // NoInlining keeps RegisterOptionsPage a real stack frame so GetCallingAssembly resolves to
     // the add-in that called it (not this assembly).
     [MethodImpl(MethodImplOptions.NoInlining)]
-    public IOptionsPageHandle RegisterOptionsPage(Func<object> factory)
+    public IOptionsPageHandle RegisterOptionsPage(Func<object> factory) =>
+        RegisterOptionsPage(factory, Assembly.GetCallingAssembly());
+
+    /// <summary>For the host an add-in is given, which registers on the add-in's behalf and passes its assembly on (#5661).</summary>
+    internal IOptionsPageHandle RegisterOptionsPage(Func<object> factory, Assembly caller)
     {
         ArgumentNullException.ThrowIfNull(factory);
-        var path = Normalize(Assembly.GetCallingAssembly().Location);
+        var path = Normalize(caller.Location);
         var registration = new Registration(path, factory);
         _pages.Add(registration);
         var handle = new Handle(() => _pages.Remove(registration));

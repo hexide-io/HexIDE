@@ -53,6 +53,7 @@ public partial class MainViewViewModel : ObservableObject
     private readonly IProjectService projectService;
     private readonly IDocumentDockService documentDockService;
     public DelegateCommand ReopenClosedDocumentCommand { get; }
+    public DelegateCommand LastPositionCommand { get; }
     public ObservableCollection<RecentProjectItemViewModel> ClosedDocumentMenuItems { get; } = new();
 
     /// <summary>The Run menu's F5 Runs and Start Once With, for the launches add-ins contribute; null when none can be.</summary>
@@ -788,8 +789,51 @@ public partial class MainViewViewModel : ObservableObject
             if (await file.ConfirmCloseAsync()) CloseDockable(file);
         }
 
+        private async Task CloseArchive(ArchiveDocumentViewModel archive)
+        {
+            if (await archive.ConfirmCloseAsync()) CloseDockable(archive);
+        }
+
+        internal Func<CodeEditorViewModel, Task>? SharedCodeClosing { get; set; }
+        private readonly HashSet<CodeEditorViewModel> closingCode = [];
+        private bool skipSharedQuestion;
+
+        // Service-driven teardown has already resolved unsaved changes. Dock's close command is the
+        // person-facing route used by the tab's close box and close_document_tab.
+        internal void CloseWithoutSharedQuestion(IDockable dockable)
+        {
+            var previous = skipSharedQuestion;
+            skipSharedQuestion = true;
+            try { CloseDockable(dockable); }
+            finally { skipSharedQuestion = previous; }
+        }
+
+        private async Task CloseCode(CodeEditorViewModel editor)
+        {
+            if (!closingCode.Add(editor)) return;
+            try
+            {
+                await SharedCodeClosing!(editor);
+            }
+            finally
+            {
+                closingCode.Remove(editor);
+                if (editor.IsOpen) CloseWithoutSharedQuestion(editor);
+            }
+        }
+
         public override void CloseDockable(IDockable dockable)
         {
+            if (!skipSharedQuestion && dockable is CodeEditorViewModel code && SharedCodeClosing is not null)
+            {
+                CloseCode(code).ListenErrors();
+                return;
+            }
+            if (dockable is ArchiveDocumentViewModel archive && (archive.IsModified || archive.Saving))
+            {
+                CloseArchive(archive).ListenErrors();
+                return;
+            }
             if (dockable is ProjectFileDocumentViewModel file && (file.IsModified || file.Applying))
             {
                 CloseProjectFile(file).ListenErrors();
@@ -1813,6 +1857,27 @@ public partial class MainViewViewModel : ObservableObject
         dockFactory.InitLayout(Layout);
         foreach (var tool in addinToolWindowService.Tools)
             RegisterAddinTool(tool);
+        var lastPositions = new LastPositionHistory(eventBus);
+        LastPositionCommand = new DelegateCommand(
+            () => lastPositions.GoBack(editorService, ActiveCodeDocument),
+            () => lastPositions.Entries.Count > 0);
+        lastPositions.Changed += () =>
+        {
+            LastPositionCommand.RaiseCanExecutedChanged();
+            Avalonia.Labs.Input.CommandManager.InvalidateRequerySuggested();
+        };
+        CodeEditorViewModel? previousCode = ActiveCodeDocument;
+        documentDockService.PropertyChanged += (_, e) =>
+        {
+            if (e.PropertyName != nameof(IDocumentDockService.ActiveDocument)) return;
+            if (!ReferenceEquals(previousCode, ActiveCodeDocument)) previousCode?.LeaveLastPositionLine();
+            previousCode = ActiveCodeDocument;
+        };
+        projectRunnerService.RunStarting += () =>
+        {
+            ActiveCodeDocument?.LeaveLastPositionLine();
+            ActiveCodeDocument?.RecordLastPosition();
+        };
         documentDockService.TrackTabs();
         ReopenClosedDocumentCommand = new DelegateCommand(
             () => documentDockService.ReopenClosedDocument(editorService),
@@ -1875,9 +1940,10 @@ public partial class MainViewViewModel : ObservableObject
 
         // A run-time error nothing handles halts the program at the statement that raised it, as VB6's IDE does (#1011).
         // The dialog offers End and Debug, and nothing runs behind it. Debug breaks there with the procedure still live,
-        // and Continue runs the statement again. Recorded before the dialog, as every run-time error is. A dialog closed
-        // without an answer, as stop_project and shutdown_ide close it, takes Debug, which loses nothing: what VB6 does
-        // then is not measured.
+        // and Continue runs the statement again. Recorded before the dialog, as every run-time error is. A person cannot
+        // close it without an answer (docs/vb6-fidelity-oracle/closing-the-run-time-error-dialog.md). A close from code,
+        // as shutdown_ide makes, still answers false and takes Debug. stop_project ends the run past the dialog and leaves it
+        // open, as its reply says; End or Debug then dismisses it.
         projectRunnerService.ErrorTrapping = settingsService.ErrorTrapping;
         projectRunnerService.HaltHost = async failure =>
         {
@@ -1937,7 +2003,8 @@ public partial class MainViewViewModel : ObservableObject
 
         SaveFormCommand = new DelegateCommand(() => SaveActiveForm(false),
             () => FocusedProjectUtil.FocusedForm != null
-                || documentDockService.ActiveDocument is ProjectFileDocumentViewModel { IsReadOnlyDocument: false });
+                || documentDockService.ActiveDocument is ProjectFileDocumentViewModel { IsReadOnlyDocument: false }
+                || documentDockService.ActiveDocument is ArchiveDocumentViewModel { IsReadOnlyDocument: false });
         SaveFormAsCommand = new DelegateCommand(() => SaveActiveForm(true),
             () => FocusedProjectUtil.FocusedForm != null);
 
@@ -1960,9 +2027,9 @@ public partial class MainViewViewModel : ObservableObject
         RestartProjectCommand = new DelegateCommand(projectRunnerService.RestartProject,
             () => projectRunnerService.CanRestartProject);
         // What a project's type doesn't offer isn't offered here.
-        ProjectReferencesCommand = new DelegateCommand(() => projectService.EditProjectReferences(FocusedProjectUtil.FocusedOrStartupProject!),
+        ProjectReferencesCommand = new DelegateCommand(() => { _ = projectService.EditProjectReferences(FocusedProjectUtil.FocusedOrStartupProject!); },
             () => FocusedProjectUtil.FocusedOrStartupProject is { Offers.SetsReferences: true });
-        ProjectComponentsCommand = new DelegateCommand(() => projectService.EditProjectComponents(FocusedProjectUtil.FocusedOrStartupProject!),
+        ProjectComponentsCommand = new DelegateCommand(() => { _ = projectService.EditProjectComponents(FocusedProjectUtil.FocusedOrStartupProject!); },
             () => FocusedProjectUtil.FocusedOrStartupProject is { Offers.SetsComponents: true });
         ProjectPropertiesCommand = new DelegateCommand(() =>
             {
@@ -1975,22 +2042,32 @@ public partial class MainViewViewModel : ObservableObject
                 if (FocusedProjectUtil.FocusedOrStartupProject is { } project)
                     projectService.MakeProject(project).ListenErrors();
             },
-            () => FocusedProjectUtil.FocusedOrStartupProject is { Offers.Makes: true });
+            // Offered only while the project's type has a maker, which its provider registers (#5621).
+            () => FocusedProjectUtil.FocusedOrStartupProject is { Offers.Makes: true } project && projectService.CanMake(project));
         RemoveProjectCommand = new DelegateCommand(() => projectService.UnloadProject(FocusedProjectUtil.FocusedOrStartupProject!).ListenErrors(),
             () => FocusedProjectUtil.FocusedOrStartupProject != null);
         // Offered only with a group open, as VB6 offers it (measured, #746). Two projects loaded are a group, even before
         // HexIDE has made its Group1.
         MakeProjectGroupCommand = new DelegateCommand(MakeProjectGroup,
-            () => projectManager.CurrentGroup != null || projectManager.LoadedProjects.Count > 1);
+            () => (projectManager.CurrentGroup != null || projectManager.LoadedProjects.Count > 1)
+                  && projectManager.LoadedProjects.Any(projectService.CanMake));
         projectManager.ProjectLoaded += _ => MakeProjectGroupCommand.RaiseCanExecutedChanged();
         projectManager.ProjectUnloaded += _ => MakeProjectGroupCommand.RaiseCanExecutedChanged();
-        // Both hand vb6.exe the project's file, so they ask what Make asks.
+        // Both hand the type's toolchain the project's file, so they ask what Make asks, and that the toolchain is installed.
         RunWithVb6Command = new DelegateCommand(
             () => vb6Toolchain.RunWithVb6Async(FocusedProjectUtil.FocusedOrStartupProject!).ListenErrors(),
-            () => FocusedProjectUtil.FocusedOrStartupProject is { Offers.Makes: true } && vb6Toolchain.IsAvailable);
+            () => FocusedProjectUtil.FocusedOrStartupProject is { Offers.Makes: true } project && vb6Toolchain.IsAvailableFor(project));
         MakeWithVb6Command = new DelegateCommand(
             () => vb6Toolchain.MakeWithVb6Async(FocusedProjectUtil.FocusedOrStartupProject!).ListenErrors(),
-            () => FocusedProjectUtil.FocusedOrStartupProject is { Offers.Makes: true } && vb6Toolchain.IsAvailable);
+            () => FocusedProjectUtil.FocusedOrStartupProject is { Offers.Makes: true } project && vb6Toolchain.IsAvailableFor(project));
+        // A maker comes and goes with its provider (#5621), so what Make offers is asked again when one does.
+        projectService.MakersChanged += () =>
+        {
+            MakeProjectCommand.RaiseCanExecutedChanged();
+            MakeProjectGroupCommand.RaiseCanExecutedChanged();
+            RunWithVb6Command.RaiseCanExecutedChanged();
+            MakeWithVb6Command.RaiseCanExecutedChanged();
+        };
 
         AddFormCommand = new DelegateCommand(
             () => AddFormAsync().ListenErrors(),
@@ -2195,10 +2272,10 @@ public partial class MainViewViewModel : ObservableObject
     private void UpdateUndoHeaders()
     {
         UndoHeader = _activeDesigner is { CanUndo: true } d
-            ? string.Format(localization.GetString("Str.Menu.Edit.UndoFormat"), d.UndoStack.UndoDescription)
+            ? string.Format(localization.GetString("Str.Menu.Edit.UndoFormat"), d.UndoStack.GetUndoDisplayName(localization))
             : localization.GetString("Str.Menu.Edit.Undo");
         RedoHeader = _activeDesigner is { CanRedo: true } d2
-            ? string.Format(localization.GetString("Str.Menu.Edit.RedoFormat"), d2.UndoStack.RedoDescription)
+            ? string.Format(localization.GetString("Str.Menu.Edit.RedoFormat"), d2.UndoStack.GetRedoDisplayName(localization))
             : localization.GetString("Str.Menu.Edit.Redo");
     }
 
@@ -2234,6 +2311,11 @@ public partial class MainViewViewModel : ObservableObject
 
     private void SaveActiveForm(bool saveAs)
     {
+        if (!saveAs && documentDockService.ActiveDocument is ArchiveDocumentViewModel archive)
+        {
+            archive.SaveAsync().ListenErrors();
+            return;
+        }
         if (!saveAs && documentDockService.ActiveDocument is ProjectFileDocumentViewModel file)
         {
             file.SaveAsync().ListenErrors();

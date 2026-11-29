@@ -69,6 +69,13 @@ public class ToolDescriptionTextTests
     }
 
     [Fact]
+    public void Move_control_describes_the_Line_refusal_and_how_to_set_its_endpoints()
+    {
+        ToolSource.Tools.Single(t => t.Name == "move_control").Description.Should()
+            .Contain("A Line is refused").And.Contain("set_control_property to set its endpoints");
+    }
+
+    [Fact]
     public void A_description_is_read_past_a_constant_it_appends()
     {
         // interact, type_text and press_key end with + ProgramWaitNote, which was neither measured nor checked.
@@ -119,10 +126,10 @@ public class ToolDescriptionTextTests
     }
 
     [Fact]
-    public void Close_says_which_message_boxes_refuse_it()
+    public void Close_says_which_dialogs_refuse_it()
     {
         // An OK-only box has no Cancel, yet its close box answers vbOK; only Yes/No and Abort/Retry/Ignore refuse.
         ToolSource.Tools.Single(t => t.Name == "interact").Parameters.Single(p => p.Name == "action").Description
-            .Should().Contain("a Yes/No or Abort/Retry/Ignore MsgBox refuses").And.NotContain("MsgBox with no Cancel");
+            .Should().Contain("a Yes/No or Abort/Retry/Ignore MsgBox or the run-time error dialog refuses").And.NotContain("MsgBox with no Cancel");
     }
 }

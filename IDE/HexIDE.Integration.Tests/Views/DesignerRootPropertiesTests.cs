@@ -1,3 +1,12 @@
+using System;
+using System.IO;
+using System.Threading.Tasks;
+using Avalonia;
+using Avalonia.Media.Imaging;
+using Avalonia.Platform;
+using Avalonia.Platform.Storage;
+using Avalonia.VisualTree;
+using Avalonia.Controls;
 using System.Linq;
 using Avalonia.Headless.XUnit;
 using HexIDE.IDE;
@@ -46,10 +55,10 @@ public class DesignerRootPropertiesTests
         $"VERSION 5.00\r\nBegin VB.{kind} {name} \r\n   ClientHeight    =   3600\r\n   ClientLeft      =   0\r\n"
       + $"   ClientTop       =   0\r\n   ClientWidth     =   4800\r\nEnd\r\nAttribute VB_Name = \"{name}\"\r\n";
 
-    private static (FormDefinition File, FormEditViewModel Designer) Open(string kind, string name, ProjectDefinition? project = null)
+    private static (FormDefinition File, FormEditViewModel Designer) Open(string kind, string name, ProjectDefinition? project = null, string? text = null)
     {
         project ??= new ProjectDefinition(VBProjectType.EXE, "P");
-        var file = new FormDeserializer().Deserialize(project, File(kind, name), new NullSink())!;
+        var file = new FormDeserializer().Deserialize(project, text ?? File(kind, name), new NullSink())!;
         var localization = Substitute.For<ILocalizationService>();
         localization.GetString(Arg.Any<string>()).Returns(call => call.Arg<string>());
         return (file, new FormEditViewModel(null!, Substitute.For<IEventBus>(), Substitute.For<HexIDE.Projects.IProjectService>(),
@@ -117,5 +126,327 @@ public class DesignerRootPropertiesTests
 
         rename.Should().Throw<Avalonia.Data.DataValidationException>();
         designer.Form.Name.Should().Be("UserControl1");
+    }
+
+    // Designer measurements: docs/vb6-fidelity-oracle/
+    // a-picture-in-the-properties-window-and-the-save-and-the-designers-caption-icon.md (#2716).
+    private static byte[] IconBytes(string asset)
+    {
+        using var stream = AssetLoader.Open(new Uri(asset));
+        using var bytes = new MemoryStream();
+        stream.CopyTo(bytes);
+        return bytes.ToArray();
+    }
+
+    private static byte[] Png(Bitmap bitmap)
+    {
+        using var stream = new MemoryStream();
+        bitmap.Save(stream, PngBitmapEncoderOptions.Default);
+        return stream.ToArray();
+    }
+
+    private static void Caption(FormEditViewModel designer, Action<Panel> check)
+    {
+        var view = new FormEditView { DataContext = designer };
+        var window = new Window { Content = view, Width = 800, Height = 600 };
+        try
+        {
+            window.Show();
+            window.UpdateLayout();
+            var panel = (Panel)view.FindControl<Border>("PART_FormTitleBar")!.Parent!;
+            check(panel);
+        }
+        finally { window.Close(); }
+    }
+
+    private static Image[] CaptionImages(Panel caption) =>
+        caption.GetVisualDescendants().OfType<Image>()
+            .Where(i => i.IsEffectivelyVisible).ToArray();
+
+    private static Avalonia.Controls.Shapes.Path[] CaptionGlyphs(Panel caption) =>
+        caption.GetVisualDescendants().OfType<Avalonia.Controls.Shapes.Path>()
+            .Where(p => p.IsEffectivelyVisible && ReferenceEquals(p.Data, caption.FindResource("Geo.Form")))
+            .ToArray();
+
+    [AvaloniaTheory]
+    [InlineData(1)]
+    [InlineData(2)]
+    [InlineData(3)]
+    public void The_caption_draws_the_forms_own_icon(int border)
+    {
+        var (_, designer) = Open("Form", "Form1");
+        using (designer)
+        {
+            designer.Form.Instance.UnknownRawProperties.Add(new ComponentInstance.UnknownRawProperty("BorderStyle", [$"BorderStyle = {border}"]));
+            var bytes = IconBytes("avares://HexIDE/Icons/AppIcon/hexide.ico");
+            designer.Form.Instance.SetProperty(VBProperties.IconProperty, bytes);
+            Caption(designer, caption =>
+            {
+                var images = CaptionImages(caption);
+                images.Should().ContainSingle();
+                images[0].Width.Should().Be(16);
+                images[0].Height.Should().Be(16);
+                using var expected = new Bitmap(new MemoryStream(bytes));
+                Png((Bitmap)images[0].Source!).Should().Equal(Png(expected));
+                CaptionGlyphs(caption).Should().BeEmpty();
+            });
+        }
+    }
+
+    [AvaloniaFact]
+    public void No_Icon_line_draws_the_shared_neutral_form_icon()
+    {
+        var (_, designer) = Open("Form", "Form1");
+        using (designer)
+        Caption(designer, caption =>
+        {
+            var images = CaptionImages(caption);
+            images.Should().ContainSingle();
+            using var expected = new Bitmap(new MemoryStream(IconBytes("avares://HexIDE.Runtime/form.ico")));
+            Png((Bitmap)images[0].Source!).Should().Equal(Png(expected));
+            CaptionGlyphs(caption).Should().BeEmpty();
+        });
+    }
+
+    [AvaloniaTheory]
+    [InlineData(4, -1)]
+    [InlineData(5, -1)]
+    [InlineData(2, 0)]
+    public void Tool_windows_and_ControlBox_False_draw_no_caption_icon(int border, int controlBox)
+    {
+        var (_, designer) = Open("Form", "Form1");
+        using (designer)
+        {
+            designer.Form.Instance.UnknownRawProperties.Add(new ComponentInstance.UnknownRawProperty("BorderStyle", [$"BorderStyle = {border}"]));
+            designer.Form.Instance.UnknownRawProperties.Add(new ComponentInstance.UnknownRawProperty("ControlBox", [$"ControlBox = {controlBox}"]));
+            designer.Form.Instance.SetProperty(VBProperties.IconProperty, IconBytes("avares://HexIDE/Icons/AppIcon/hexide.ico"));
+            Caption(designer, caption =>
+            {
+                CaptionImages(caption).Should().BeEmpty();
+                CaptionGlyphs(caption).Should().BeEmpty();
+            });
+        }
+    }
+
+    [AvaloniaTheory]
+    [InlineData(2)]
+    [InlineData(3)]
+    public void None_keeps_the_form_glyph_as_the_generic_window_standin(int border)
+    {
+        var (_, designer) = Open("Form", "Form1");
+        using (designer)
+        {
+            designer.Form.Instance.UnknownRawProperties.Add(new ComponentInstance.UnknownRawProperty("BorderStyle", [$"BorderStyle = {border}"]));
+            designer.Form.Instance.SetProperty(VBProperties.IconProperty, new byte[] { 0x6c, 0x74, 0, 0, 0, 0, 0, 0 });
+            Caption(designer, caption =>
+            {
+                CaptionImages(caption).Should().BeEmpty();
+                CaptionGlyphs(caption).Should().ContainSingle();
+            });
+        }
+    }
+
+    [AvaloniaFact]
+    public void A_loaded_tool_window_draws_no_caption_icon()
+    {
+        var text = File("Form", "Form1").Replace("End\r\n", "   BorderStyle = 4 'Fixed ToolWindow\r\nEnd\r\n");
+        var (_, designer) = Open("Form", "Form1", text: text);
+        using (designer)
+        {
+            designer.Form.Instance.UnknownRawProperties.Should().NotContain(p => p.Name == "BorderStyle");
+            Caption(designer, caption =>
+            {
+                CaptionImages(caption).Should().BeEmpty();
+                CaptionGlyphs(caption).Should().BeEmpty();
+            });
+        }
+    }
+
+    [AvaloniaFact]
+    public void BorderStyle_row_updates_the_caption_through_undo_and_redo()
+    {
+        var bus = new EventBus();
+        var loc = Substitute.For<ILocalizationService>();
+        var form = new FormDefinition(new ProjectDefinition(VBProjectType.EXE, "P"), FormComponentClass.Instance, "Form1");
+        using var designer = new FormEditViewModel(null!, bus, null!, null!, null!, Substitute.For<ISettingsService>(), loc).Initialize(form);
+        var dock = Substitute.For<IDocumentDockService>();
+        dock.ActiveDocument.Returns(designer);
+        var grid = new PropertiesToolViewModel(dock, bus, Substitute.For<IWindowManager>(), loc);
+        designer.SelectedComponent = designer.Form;
+        var row = grid.Properties.OfType<PropertyViewModel>().Single(p => p.PropertyClass == VBProperties.FormBorderStyleProperty);
+        Caption(designer, caption =>
+        {
+            CaptionImages(caption).Should().ContainSingle();
+            var original = Png((Bitmap)CaptionImages(caption).Single().Source!);
+            row.Value = Enum.ToObject(row.PropertyClass.PropertyType, 4);
+            CaptionImages(caption).Should().BeEmpty();
+            CaptionGlyphs(caption).Should().BeEmpty();
+            designer.UndoStack.Undo();
+            Png((Bitmap)CaptionImages(caption).Single().Source!).Should().Equal(original);
+            designer.UndoStack.Redo();
+            CaptionImages(caption).Should().BeEmpty();
+            CaptionGlyphs(caption).Should().BeEmpty();
+        });
+    }
+
+    [AvaloniaFact]
+    public async Task Loading_the_Icon_row_updates_the_caption_and_undo_restores_it()
+    {
+        var path = System.IO.Path.Combine(System.IO.Path.GetTempPath(), Guid.NewGuid() + ".ico");
+        System.IO.File.WriteAllBytes(path, IconBytes("avares://HexIDE/Icons/AppIcon/hexide.ico"));
+        try
+        {
+            var bus = new EventBus();
+            var loc = Substitute.For<ILocalizationService>();
+            var form = new FormDefinition(new ProjectDefinition(VBProjectType.EXE, "P"), FormComponentClass.Instance, "Form1");
+            using var designer = new FormEditViewModel(null!, bus, null!, null!, null!, Substitute.For<ISettingsService>(), loc).Initialize(form);
+            var dock = Substitute.For<IDocumentDockService>();
+            dock.ActiveDocument.Returns(designer);
+            var windows = Substitute.For<IWindowManager>();
+            windows.OpenFilePickerAsync(Arg.Any<FilePickerOpenOptions>()).Returns(new[] { path });
+            var grid = new PropertiesToolViewModel(dock, bus, windows, loc);
+            designer.SelectedComponent = designer.Form;
+            var row = grid.Properties.OfType<PropertyViewModel>().Single(p => p.PropertyClass == VBProperties.IconProperty);
+            var view = new FormEditView { DataContext = designer };
+            var window = new Window { Content = view, Width = 800, Height = 600 };
+            try
+            {
+                window.Show();
+                window.UpdateLayout();
+                var caption = (Panel)view.FindControl<Border>("PART_FormTitleBar")!.Parent!;
+                var before = CaptionImages(caption);
+                before.Should().ContainSingle();
+                var original = Png((Bitmap)before[0].Source!);
+                await row.LoadPictureCommand.ExecuteAsync(null);
+                window.UpdateLayout();
+                using var expected = new Bitmap(path);
+                Png((Bitmap)CaptionImages(caption).Single().Source!).Should().Equal(Png(expected)).And.NotEqual(original);
+                designer.UndoStack.Undo();
+                window.UpdateLayout();
+                Png((Bitmap)CaptionImages(caption).Single().Source!).Should().Equal(original);
+                designer.UndoStack.Redo();
+                window.UpdateLayout();
+                Png((Bitmap)CaptionImages(caption).Single().Source!).Should().Equal(Png(expected));
+            }
+            finally { window.Close(); }
+        }
+        finally { System.IO.File.Delete(path); }
+    }
+
+    // ── The root's class gives the caption (#5633) ──────────────────────────────────────────────────
+
+    // A Form whose class answers the caption contract its own way, for the containment tests: the rest is the Form's.
+    private sealed class OwnCaptionForm(Func<ComponentInstance, DesignerCaption?> caption) : FormComponentClass, IDesignerCaption
+    {
+        public int Asked { get; private set; }
+        DesignerCaption IDesignerCaption.CaptionOf(ComponentInstance instance)
+        {
+            Asked++;
+            return caption(instance)!;
+        }
+    }
+
+    // A plain control that also answers the caption contract: only a designer's root is ever asked.
+    private sealed class CaptionedControl : IComponentClass, IDesignerCaption
+    {
+        public int Asked { get; private set; }
+        public string Name => "Gauge";
+        public string VBTypeName => "Acme.Gauge";
+        public string ClassName => "Gauge";
+        public bool IsVisual => true;
+        public IReadOnlyList<PropertyClass> Properties => [VBProperties.NameProperty];
+        public IReadOnlyDictionary<string, PropertyClass> PropertiesByName => new Dictionary<string, PropertyClass>();
+        public IReadOnlyList<EventClass> Events => [];
+        public IReadOnlyList<PropertyChange> ApplyDesignerConsequences(ComponentInstance instance, PropertyClass property) => [];
+        public DesignerCaption CaptionOf(ComponentInstance instance)
+        {
+            Asked++;
+            return new DesignerCaption(null, UseFormGlyph: false, Visible: false);
+        }
+    }
+
+    private sealed class Captured : Serilog.Core.ILogEventSink, IDisposable
+    {
+        private readonly Serilog.ILogger previous = Serilog.Log.Logger;
+        public List<Serilog.Events.LogEvent> Events { get; } = [];
+        public Captured() => Serilog.Log.Logger = new Serilog.LoggerConfiguration().MinimumLevel.Verbose().WriteTo.Sink(this).CreateLogger();
+        public void Emit(Serilog.Events.LogEvent logEvent) { lock (Events) Events.Add(logEvent); }
+        public void Dispose() => Serilog.Log.Logger = previous;
+    }
+
+    private static FormEditViewModel Designer(FormDefinition form)
+    {
+        var localization = Substitute.For<ILocalizationService>();
+        localization.GetString(Arg.Any<string>()).Returns(call => call.Arg<string>());
+        return new FormEditViewModel(null!, Substitute.For<IEventBus>(), Substitute.For<HexIDE.Projects.IProjectService>(),
+            null!, null!, Substitute.For<ISettingsService>(), localization).Initialize(form);
+    }
+
+    [AvaloniaTheory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public void A_root_class_that_throws_or_answers_null_shows_the_form_glyph_and_is_logged_once(bool throws)
+    {
+        DesignerClassCalls.ForgetReported();
+        using var log = new Captured();
+        var root = new OwnCaptionForm(_ => throws ? throw new InvalidOperationException("caption broke") : null);
+        var form = new FormDefinition(new ProjectDefinition(VBProjectType.EXE, "P"), root, "Form1");
+        var designer = Designer(form);
+        using (designer)
+        {
+            designer.RefreshCaptionIcon();
+            root.Asked.Should().Be(2, "the designer asked as it opened, and again here");
+            Caption(designer, caption =>
+            {
+                CaptionImages(caption).Should().BeEmpty();
+                CaptionGlyphs(caption).Should().ContainSingle();
+            });
+        }
+        var reports = log.Events.Where(e => e.RenderMessage().Contains("IDesignerCaption", StringComparison.Ordinal)).ToList();
+        reports.Select(e => e.Level).Should().StartWith(Serilog.Events.LogEventLevel.Warning)
+            .And.HaveCountGreaterThanOrEqualTo(2);
+        reports.Skip(1).Should().OnlyContain(e => e.Level == Serilog.Events.LogEventLevel.Debug);
+        if (throws) reports[0].Exception!.Message.Should().Be("caption broke");
+    }
+
+    [AvaloniaFact]
+    public void A_control_on_the_form_is_never_asked_for_a_caption_whatever_its_class_implements()
+    {
+        var root = new OwnCaptionForm(_ => new DesignerCaption(null, UseFormGlyph: true, Visible: true));
+        var project = new ProjectDefinition(VBProjectType.EXE, "P");
+        var shell = new FormDefinition(project, root, "Form1");
+        var control = new CaptionedControl();
+        var gauge = new ComponentInstance(control, "Gauge1")
+            .SetProperty(VBProperties.WidthProperty, 100d).SetProperty(VBProperties.HeightProperty, 50d);
+        gauge.SetContainer(shell.Components[0]);
+        var form = new FormDefinition(project, [shell.Components[0], gauge], "");
+        var designer = Designer(form);
+        using (designer)
+        {
+            designer.RefreshCaptionIcon();
+
+            designer.AllComponents.Select(c => c.Instance).Should().Contain(gauge);
+            root.Asked.Should().Be(2);
+            control.Asked.Should().Be(0);
+        }
+    }
+
+    [AvaloniaFact]
+    public void A_class_whose_drawn_defaults_throw_is_logged_and_the_control_keeps_its_name()
+    {
+        DesignerClassCalls.ForgetReported();
+        using var log = new Captured();
+        var throwing = Substitute.For<IComponentClass, IDesignerDrawnDefaults>();
+        ((IDesignerDrawnDefaults)throwing).When(d => d.Drawn(Arg.Any<ComponentInstance>(), Arg.Any<string>()))
+            .Do(_ => throw new InvalidOperationException("drawn broke"));
+        throwing.VBTypeName.Returns("Acme.Dial");
+        var dial = new ComponentInstance(throwing, "Dial1");
+
+        DesignerClassCalls.Drawn(dial, "Dial1");
+        DesignerClassCalls.Drawn(dial, "Dial1");
+
+        dial.GetPropertyOrDefault(VBProperties.NameProperty).Should().Be("Dial1");
+        log.Events.Where(e => e.Exception?.Message == "drawn broke").Select(e => e.Level)
+            .Should().Equal(Serilog.Events.LogEventLevel.Warning, Serilog.Events.LogEventLevel.Debug);
     }
 }

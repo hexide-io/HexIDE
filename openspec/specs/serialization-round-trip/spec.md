@@ -52,6 +52,30 @@ The module-name collection and save order follows [measurement #3777](../../../d
 
 ## Requirements
 
+### Requirement: Loaded MDI forms retain their source
+
+A `VB.MDIForm` root SHALL load as a project form. At its current path, an unchanged file SHALL save
+byte for byte. Code edits SHALL preserve its original designer header; Save As SHALL retarget companion
+citations. Its designer and runtime SHALL refuse with #5313 until implemented.
+
+#### Scenario: Load a measured MDI form
+- **WHEN** a project lists the VB6 SP6 MDI form recorded in [#5313](https://github.com/hexide-io/HexIDE/issues/5313)
+- **THEN** it appears beside ordinary forms listed by `Form=` lines
+- **AND** its root offers no events in this slice, because its Procedure-box event list is unmeasured
+
+#### Scenario: Save an MDI form after editing its code
+- **WHEN** a project loads VB6 SP6's saved MDI form and its code is edited
+- **THEN** the saved file contains the original designer header followed by the edited code
+- **AND** opening its designer refuses without creating a designer document
+
+#### Scenario: Run a project that contains an MDI form
+- **WHEN** an MDI form is the startup form
+- **THEN** the run refuses before any VB code runs, naming #5313
+- **WHEN** a running program reaches Load or Show of an MDI form
+- **THEN** that statement refuses as not implemented before any of the MDI form's own code runs
+- **AND** earlier statements have already run
+- **AND** a project that never loads its MDI form can run as before
+
 ### Requirement: Known designer type names ignore case
 
 The form reader SHALL match known control and visual-root type names without regard to case and
@@ -1244,6 +1268,26 @@ file without a question. An unchanged disk file SHALL save without a conflict qu
 - **WHEN** the user saves the project
 - **THEN** the external project bytes survive without a conflict question
 
+### Requirement: A TabIndex in hex or octal is read, and an unquoted Tag is refused
+
+The .frm reader SHALL read a `TabIndex` written as a short `&H` or `&O` literal as it reads one on an
+enum property, use that value when it normalises tab order, and save it in decimal. It SHALL refuse a
+`Tag` whose value isn't quoted, logging it as invalid. A refused `Tag` with no readable `Tag` line
+before it SHALL keep its default and be saved as written. VB6 measurements:
+[more-texts-a-frm-line-can-hold](../../../docs/vb6-fidelity-oracle/more-texts-a-frm-line-can-hold.md) (#4988).
+
+#### Scenario: Hexadecimal TabIndex in a sequence
+
+- **GIVEN** five controls with saved TabIndexes 0, 1, 2, `&H3` and 4
+- **WHEN** the form is loaded and saved
+- **THEN** the controls retain TabIndexes 0 through 4 and the save writes each in decimal
+
+#### Scenario: An unquoted Tag is refused
+
+- **GIVEN** a control with a single `Tag = abc` line
+- **WHEN** the form is loaded and saved
+- **THEN** the Tag keeps its default, the reader reports an invalid value, and the save preserves the raw line
+
 ### Requirement: Damaged modelled property lines SHALL protect the original
 
 The reader SHALL apply repeated modelled designer properties in file order, comparing names without
@@ -1351,6 +1395,24 @@ Its localized refusal SHALL name the file and the project or add-in that declare
 #### Scenario: An ordinary class module
 - **WHEN** the first non-blank line is `VERSION 1.0 CLASS`
 - **THEN** the existing module header split and writable save path remain available
+
+### Requirement: A Control project saves a PropertyPage as exposed
+
+When saving a PropertyPage in a project whose type is Control, the IDE SHALL replace an existing
+`Attribute VB_Exposed = False` in its leading attribute run with `Attribute VB_Exposed = True` in
+its module code, any open code buffer and saved file. Every other line in that leading run SHALL remain unchanged. This applies to
+an unedited page and a new page’s first save; creating a page SHALL retain the existing code defaults
+until saving (#1661, [measurement](../../../docs/vb6-fidelity-oracle/a-usercontrols-and-a-propertypages-own-events.md)).
+Other project types, a missing exposure attribute and UserControl exposure SHALL retain existing behaviour.
+
+#### Scenario: Save an unedited PropertyPage in a Control project
+- **WHEN** a PropertyPage loaded with `Attribute VB_Exposed = False` is saved without editing
+- **THEN** the file and module code contain `Attribute VB_Exposed = True`
+- **AND** the other attribute lines are unchanged
+
+#### Scenario: A UserControl keeps its exposure
+- **WHEN** a UserControl in a Control project is saved with `Attribute VB_Exposed = False`
+- **THEN** that attribute remains False
 
 ## Out of Scope
 - **Interpreting preserved binary content.** Binary resources the IDE has no model for stay opaque; they are

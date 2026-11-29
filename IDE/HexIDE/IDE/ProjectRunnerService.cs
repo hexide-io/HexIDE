@@ -16,7 +16,6 @@ using HexIDE.Events;
 using HexIDE.Localization;
 using HexIDE.Runtime;
 using HexIDE.Runtime.Debugging;
-using HexIDE.Runtime.BuiltinControls;
 using HexIDE.Runtime.Components;
 using HexIDE.Runtime.ProjectElements;
 using HexIDE.Runtime.Serialization;
@@ -97,7 +96,7 @@ public partial class ProjectRunnerService : IProjectRunnerService
     /// <inheritdoc />
     public ErrorLocation? FailureLocation { get; private set; }
 
-    private ErrorTrapping errorTrapping = ErrorTrapping.BreakOnUnhandledErrors;
+    private ErrorTrapping errorTrapping = SettingsDefaults.ErrorTrapping;
     public ErrorTrapping ErrorTrapping
     {
         get => errorTrapping;
@@ -108,11 +107,8 @@ public partial class ProjectRunnerService : IProjectRunnerService
         }
     }
 
-    private void ApplyErrorTrapping()
-    {
-        if (debugController is IDebugGate gate)
-            gate.ErrorTrapping = errorTrapping;
-    }
+    // The engine sets its own debugger's trapping (#5616): the IDE's controller is a forwarder.
+    private void ApplyErrorTrapping() => runEngine.ErrorTrapping = errorTrapping;
 
     // Raises a failure event, with where its error was raised readable while the handlers run (#955).
     private void Report(Action<string>? failed, RunFailure failure)

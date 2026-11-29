@@ -229,11 +229,29 @@ public partial class CodeEditorViewModel : BaseEditorWindowViewModel, ISearchabl
     /// <summary>Whether this editor's text has diagnostics yet; see <see cref="LspDocumentSession.AwaitingDiagnostics"/>.</summary>
     public bool AwaitingDiagnostics => session?.AwaitingDiagnostics ?? false;
 
-    /// <summary>What says which lines an <c>#If</c> leaves out, or null where nothing does, and then nothing is greyed.</summary>
+    /// <summary>
+    /// The language this code window asks for its editing helpers (#5403): <c>vb6</c>, for every VB-family project's members,
+    /// VBA's and RDCore's included, which carry no id of their own and shared one set of helpers before they were registered.
+    /// </summary>
+    internal const string EditingLanguage = DocumentLanguage.Vb6;
+
+    /// <summary>
+    /// What says which lines an <c>#If</c> leaves out: the helper registered for <see cref="EditingLanguage"/>, asked afresh on
+    /// every call. Null where the window was made without the registry, and then nothing is greyed.
+    /// </summary>
     public HexIDE.Language.IConditionalCodeReader? ConditionalCode { get; }
 
-    /// <summary>What says where this module's parentheses are, or null where nothing does, and then none is coloured.</summary>
+    /// <summary>
+    /// What says where this module's parentheses are: the helper registered for <see cref="EditingLanguage"/>, asked afresh on
+    /// every call. Null where the window was made without the registry, and then none is coloured.
+    /// </summary>
     public HexIDE.Language.IBracketReader? Brackets { get; }
+
+    /// <summary>
+    /// Raised on the UI thread, in a job posted when a language's helpers are registered or withdrawn, so the view reads its
+    /// brackets and greying again (#5403).
+    /// </summary>
+    public event EventHandler? EditingChanged;
 
     // The project this code belongs to, whose format reads and guards it (#4053, #3411 slice 10b). Code no project owns has
     // no format, and nothing guards it.
@@ -263,11 +281,19 @@ public partial class CodeEditorViewModel : BaseEditorWindowViewModel, ISearchabl
         HexIDE.Debugging.ExternalDebugService? externalDebugger = null,
         HexIDE.Tools.CallStackToolViewModel? callStack = null,
         HexIDE.Tools.RecentEditHistory? recentEditHistory = null,
-        HexIDE.Language.IConditionalCodeReader? conditionalCode = null,
-        HexIDE.Language.IBracketReader? brackets = null)
+        HexIDE.Language.ILanguageEditing? languageEditing = null)
     {
-        ConditionalCode = conditionalCode;
-        Brackets = brackets;
+        ConditionalCode = languageEditing?.ConditionalCodeFor(EditingLanguage);
+        Brackets = languageEditing?.BracketsFor(EditingLanguage);
+        if (languageEditing is not null)
+        {
+            // Raised where a registration arrives or goes, which can be under the add-in registry's lock on any thread: so
+            // this only posts, and the view reads the helpers again inside the posted job.
+            var uiThread = Avalonia.Threading.Dispatcher.UIThread;
+            Action onEditingChanged = () => uiThread.Post(() => EditingChanged?.Invoke(this, EventArgs.Empty));
+            languageEditing.Changed += onEditingChanged;
+            AutoDispose(new ActionDisposable(() => languageEditing.Changed -= onEditingChanged));
+        }
         this.recentEditHistory = recentEditHistory;
         CanFloat = false;
         this.windowManager = windowManager;
@@ -284,8 +310,8 @@ public partial class CodeEditorViewModel : BaseEditorWindowViewModel, ISearchabl
         this.runScope = runScope;
         this.statusBarService = statusBarService;
         this.localization = localization;
-        Document.Changing += FollowBreakpoints;
-        AutoDispose(new ActionDisposable(() => Document.Changing -= FollowBreakpoints));
+        Document.Changing += FollowMarks;
+        AutoDispose(new ActionDisposable(() => Document.Changing -= FollowMarks));
         Document.TextChanged += (_, _) =>
         {
             RefreshBufferModified();
@@ -436,6 +462,7 @@ public partial class CodeEditorViewModel : BaseEditorWindowViewModel, ISearchabl
         }));
         AutoDispose(new ActionDisposable(() =>
         {
+            LeaveLastPositionLine();
             var body = BufferBody;   // the same split as the flush above, for the same reason
             formDefinition?.UpdateCode(body);
             if (moduleDefinition is not null)
@@ -449,16 +476,19 @@ public partial class CodeEditorViewModel : BaseEditorWindowViewModel, ISearchabl
         }));
     }
 
-    private void FollowBreakpoints(object? sender, DocumentChangeEventArgs change)
+    private void FollowMarks(object? sender, DocumentChangeEventArgs change)
     {
-        if (identity is not { } current || ExternalDebugger?.IsActive == true ||
+        if (identity is not { } current ||
             (change.Offset == 0 && change.RemovalLength == Document.TextLength))
             return;
 
-        var removed = FormCodeText.LineBreaks(change.RemovedText.Text);
-        var inserted = FormCodeText.LineBreaks(change.InsertedText.Text);
-        breakpointService.Remap(current, line => line < 1 || line > Document.LineCount ? line :
-            HexIDE.Debugging.MarkLines.Remap(line, change.Offset, change.RemovalLength, removed, inserted, ReadLine));
+        var removed = CodeBufferText.LineBreaks(change.RemovedText.Text);
+        var inserted = CodeBufferText.LineBreaks(change.InsertedText.Text);
+        if (ExternalDebugger?.IsActive != true)
+            breakpointService.Remap(current, line => line < 1 || line > Document.LineCount ? line :
+                HexIDE.Debugging.MarkLines.Remap(line, change.Offset, change.RemovalLength, removed, inserted, ReadLine));
+        bookmarkService.Remap(current, line => line < 0 || line >= Document.LineCount ? line :
+            HexIDE.Debugging.MarkLines.RemapBookmark(line + 1, change.Offset, change.RemovalLength, removed, inserted, ReadLine) - 1);
 
         (int Begin, int Statement, int End, int Next) ReadLine(int line)
         {
@@ -592,9 +622,8 @@ public partial class CodeEditorViewModel : BaseEditorWindowViewModel, ISearchabl
     private bool qualifierWriteWasUndone;
 
     /// <summary>
-    /// Makes this buffer's attribute qualifiers the ones a save just wrote into the document's code,
-    /// <paramref name="written"/> (#273 task 4.4), as one of the IDE's own writes. Does nothing when the buffer's
-    /// runs already name their members, or when the save did not rewrite them.
+    /// Makes this buffer's leading attributes and member qualifiers the ones a save just wrote into the document's
+    /// code, <paramref name="written"/> (#273 task 4.4, #1661), as one of the IDE's own writes.
     /// </summary>
     /// <remarks>
     /// <para>
@@ -609,7 +638,7 @@ public partial class CodeEditorViewModel : BaseEditorWindowViewModel, ISearchabl
     /// <para>
     /// <b>Replaced span by span, rather than by assigning the body</b>, for <see cref="RefreshPrefix"/>'s reason:
     /// the caret, the selection and the folds over the rest of the buffer stay where they were. Each span is in a
-    /// member's read-only run, which the developer can neither type into nor have the caret inside, and which a
+    /// read-only Attribute run, which the developer can neither type into nor have the caret inside, and which a
     /// fold usually hides. The view model's own <see cref="CaretOffset"/> is moved with the text, as there.
     /// </para>
     /// </remarks>
@@ -617,9 +646,13 @@ public partial class CodeEditorViewModel : BaseEditorWindowViewModel, ISearchabl
     {
         var text = Document.Text;
         var rewrites = RegionWriter?.SaveRewrites(text, bufferPrefix.Length) ?? [];
+        var attributes = Format.AttributeBlock(CodeBufferText.BodyOf(text, bufferPrefix));
+        var savedAttributes = Format.AttributeBlock(written);
+        if (!string.Equals(attributes, savedAttributes, StringComparison.Ordinal))
+            rewrites = [new TextChange(bufferPrefix.Length, attributes.Length, savedAttributes), .. rewrites];
         if (rewrites.Count == 0)
             return;
-        if (!string.Equals(FormCodeText.BodyOf(TextChanges.Apply(text, rewrites), bufferPrefix), written,
+        if (!string.Equals(CodeBufferText.BodyOf(TextChanges.Apply(text, rewrites), bufferPrefix), written,
                 StringComparison.Ordinal))
         {
             Log.Debug("{Document}: the save did not rewrite the attribute qualifiers this window holds, so they stand",
@@ -665,7 +698,7 @@ public partial class CodeEditorViewModel : BaseEditorWindowViewModel, ISearchabl
     /// destroy the header — the next flush splits at the prefix's length and would take the first lines of
     /// the body with it.
     /// </remarks>
-    public string BufferBody => FormCodeText.BodyOf(Document.Text, bufferPrefix);
+    public string BufferBody => CodeBufferText.BodyOf(Document.Text, bufferPrefix);
 
     /// <summary>Replaces the code, leaving the header the buffer shows in front of it untouched.</summary>
     public void ReplaceBody(string body) => Document.Text = bufferPrefix + body;
@@ -1021,8 +1054,14 @@ public partial class CodeEditorViewModel : BaseEditorWindowViewModel, ISearchabl
 
     internal bool ConditionalWin64OnlySetOnWindows => Settings.RDCoreWin64OnlySetOnWindows;
 
-    private static int ConditionalTargetFor(ProjectDefinition project) => project.Target == ProjectTarget.RDCore ? 5 :
-        project.VbaBitness switch { VbaBitness.Bit32 => 1, VbaBitness.Bit64 => 2, _ => 0 };
+    // The provider's ids, in the order the code window shows them. The twinBASIC entries supply their own constants.
+    private static readonly string?[] ConditionalTargetIds = [null, "vba32", "vba64", null, null, "rdcore"];
+
+    internal string? ConditionalTargetId => ConditionalTargetIndex >= 0 && ConditionalTargetIndex < ConditionalTargetIds.Length
+        ? ConditionalTargetIds[ConditionalTargetIndex] : null;
+
+    private int ConditionalTargetFor(ProjectDefinition project) =>
+        Math.Max(0, Array.IndexOf(ConditionalTargetIds, ConditionalCode?.DefaultTarget(project)));
 
     public CodeEditorViewModel Initialize(FormDefinition formElement)
     {
@@ -1367,7 +1406,36 @@ public partial class CodeEditorViewModel : BaseEditorWindowViewModel, ISearchabl
         FocusWindowRequest?.Invoke();
     }
 
-    private void OnCaretOffsetChanged() => SyncCombosToCaret();
+    private int? lastPositionEditedLine;
+
+    internal void LastPositionTextEntered(string text)
+    {
+        if (text.Length > 0 && !text.Contains('\r') && !text.Contains('\n'))
+            lastPositionEditedLine = Document.GetLineByOffset(Math.Clamp(CaretOffset, 0, Document.TextLength)).LineNumber;
+    }
+
+    internal void RecordLastPosition()
+    {
+        if (identity is { } document && !unloading)
+            eventBus.Publish(new LastPositionRecordedEvent(document,
+                Document.GetLineByOffset(Math.Clamp(CaretOffset, 0, Document.TextLength)).LineNumber));
+    }
+
+    internal void LeaveLastPositionLine()
+    {
+        if (lastPositionEditedLine is not { } line) return;
+        lastPositionEditedLine = null;
+        if (identity is { } document && !unloading)
+            eventBus.Publish(new LastPositionRecordedEvent(document, line));
+    }
+
+    private void OnCaretOffsetChanged()
+    {
+        if (lastPositionEditedLine is { } line &&
+            Document.GetLineByOffset(Math.Clamp(CaretOffset, 0, Document.TextLength)).LineNumber != line)
+            LeaveLastPositionLine();
+        SyncCombosToCaret();
+    }
 
     private bool syncingFromCaret;
 
@@ -2412,6 +2480,9 @@ public partial class CodeEditorViewModel : BaseEditorWindowViewModel, ISearchabl
     public Task<CompletionItem[]> RequestCompletionAsync(Position position, CancellationToken ct = default)
         => LiveDocumentUri is { } uri ? lspClient.RequestCompletionAsync(uri, position, ct) : Task.FromResult<CompletionItem[]>([]);
 
+    Task<CompletionItem?> HexIDE.Forms.Views.IEditorDocumentQueries.ResolveCompletionItemAsync(
+        CompletionItem item, CancellationToken ct) => lspClient.ResolveCompletionItemAsync(item, ct);
+
     public Task<SignatureHelp?> RequestSignatureHelpAsync(Position position, CancellationToken ct = default, string? triggerCharacter = null)
         => LiveDocumentUri is { } uri ? lspClient.RequestSignatureHelpAsync(uri, position, ct, triggerCharacter) : Task.FromResult<SignatureHelp?>(null);
 
@@ -2762,6 +2833,13 @@ public partial class CodeEditorViewModel : BaseEditorWindowViewModel, ISearchabl
         // protocol's zero-based Position.
         if (!editorService.NavigateTo(uri, line, col))
             Log.Debug("[definition] Nothing loaded answers to {Uri}", uri);
+    }
+
+    internal void NavigateToDefinitionUri(string uri, int line, int column)
+    {
+        var origin = Document.GetLineByOffset(Math.Clamp(CaretOffset, 0, Document.TextLength)).LineNumber;
+        if (editorService.NavigateTo(uri, line, column) && identity is { } document && !unloading)
+            eventBus.Publish(new LastPositionRecordedEvent(document, origin));
     }
 
     // A hover's file link opens a document the project already holds, and nothing else: a server's link is not the
