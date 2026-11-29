@@ -1334,6 +1334,12 @@ Each running form and PictureBox owns a bitmap behind all its controls. Drawing 
 | Saved FillColor outside representable OLE colours | Dies | Explicitly refused with #988 instead of silently substituting black. Palette colours now retain their OLE Long and paint their low RGB bytes, including saved colours (#786; [measurement](vb6-fidelity-oracle/assigning-to-a-control-property.md#what-a-palette-colour-paints-as-2026-11-21-786-sp6)). Unrepresentable saved colours still refuse. |
 | Cls used as a value; Cls/Point argument counts outside 0/2 | Dies | Unmeasured; explicitly refuse with #988. |
 
+## Saved TextBox text (outside the named inventory)
+
+| Surface | Status | Detail |
+|---|---|---|
+| `TextBox.Text` companion records | Partial | ASCII text loads from the short, extended and dollar-prefixed records. Saves cite non-empty multi-line text and single-line text from 131 characters through the supported 65,535-byte limit ([#5843](https://github.com/hexide-io/HexIDE/issues/5843)). Non-ASCII record encoding is unmeasured and unimplemented. A reference to such a record keeps the form unsaveable. Non-ASCII text and text of 65,536 bytes or more keep the existing quoted save path. |
+
 ## Not yet enumerated
 
 **TreeView (#1086):** Rows draw and accept pointer hits at the measured 16-pixel height;

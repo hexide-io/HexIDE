@@ -4,6 +4,7 @@ An ActiveX control project with a `.ctl` **and** a `.pag`, and an MDI-form fixtu
 project. `WholeFileGrammarTests`, in both halves, parses every corpus file whole — header and designer
 block included. Without the ActiveX pair, the `.ctl` case rested on a VB6 install that only some machines
 have, and the `.pag` case on nothing at all. The MDI fixture covers the root that #5313 originally dropped.
+The TextBox fixture covers the companion record that #5843 originally dropped.
 
 They are here rather than in `demo/` because they are not a demo: nothing about them is worth showing, and
 `demo/README.md` describes each project there as something to open and look at. They are here rather than
@@ -52,6 +53,7 @@ That is the 2026-09-20 compile result, not a new compile of the IDE-saved files.
 | `mdi/MDIForm1.frm` | A new MDI form saved by VB6 SP6 on 2026-11-23; the exact 478 bytes and SHA-256 are recorded in [#5313](https://github.com/hexide-io/HexIDE/issues/5313) |
 | `mdi/Form1.frm` | Hand-authored child-form input with `MDIChild = -1`; no claim of VB6-saved bytes |
 | `mdi/MDIProbe.vbp` | Hand-authored project input listing both forms with ordinary `Form=` lines, starting at MDIForm1 |
+| `textbox/Form4.frm` and `textbox/Form4.frx` | The [#5843 fixture](https://github.com/hexide-io/HexIDE/issues/5843). VB6 SP6 loaded and saved the form on 2026-11-28 without changing either file. |
 
 The MDI fixture is separate from the ActiveX project described above. Only `MDIForm1.frm` is the measured
 VB6 output; its companion project and child are authored harness inputs. `SerializationCorpusTests` always

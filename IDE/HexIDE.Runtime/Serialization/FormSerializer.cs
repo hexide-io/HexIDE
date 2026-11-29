@@ -437,6 +437,18 @@ public class FormSerializer
                         continue;
                     }
 
+                    // A TextBox's Text goes to the .frx by the rule VB6's saves follow (#5843).
+                    if (prop == VBProperties.TextProperty && instance.BaseClass is TextBoxComponentClass
+                        && boxedValue is string text)
+                    {
+                        var multiLine = VBLoader.RawDouble(instance, "MultiLine") is { } mode && mode != 0;
+                        if (TextBoxTextPersistence.Encode(text, multiLine) is { } record)
+                        {
+                            vb.WriteRawProperty(prop.Name, (multiLine ? "" : "$") + citations.Cite(record));
+                            continue;
+                        }
+                    }
+
                     // Enums carry VB6's own name for the value as a trailing comment. Vb6EnumNames returns
                     // null for anything it cannot name — an unattributed member, or a number outside the
                     // enum, which a designer file may perfectly well contain — and the writer then emits a

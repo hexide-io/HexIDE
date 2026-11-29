@@ -295,6 +295,24 @@ not look for and one it cannot read, so the resources are lost even though they 
 - **WHEN** a designer type with its own companion convention is saved with binary resources
 - **THEN** the companion is written under that type's extension, not a form's
 
+### Requirement: TextBox text in a form companion
+
+A `VB.TextBox` SHALL load ASCII `Text` from a companion record whose declared length accounts for all of
+it: a one-byte length, `FF` and a two-byte length, or, after `$`, a four-byte length, little-endian. Any
+other record SHALL keep the form unsaveable. Saves of ASCII text up to 65,535 bytes SHALL follow the forms
+measured in [#5843](https://github.com/hexide-io/HexIDE/issues/5843).
+
+#### Scenario: Saving multi-line text
+- **WHEN** a multi-line TextBox holds non-empty ASCII text within the supported range
+- **THEN** the form writes a plain citation, with a one-byte length through 254 bytes and `FF` followed by a two-byte length from 255 bytes
+- **AND** multiple records are laid out in control order
+
+#### Scenario: Saving single-line or empty text
+- **WHEN** a single-line TextBox holds 131 or more ASCII characters within the supported range
+- **THEN** the form writes a dollar-prefixed citation with a four-byte length
+- **WHEN** a single-line TextBox holds 130 or fewer ASCII characters, or a multi-line TextBox is empty
+- **THEN** the text is quoted in the form and produces no companion record
+
 ### Requirement: A save SHALL NOT be able to destroy the previous version
 Writing a file SHALL be arranged so that the previous content survives intact until the new content is
 complete. Where a designer file has a binary companion, the two SHALL be treated as one artifact: a save

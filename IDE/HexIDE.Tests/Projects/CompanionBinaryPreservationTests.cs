@@ -5,9 +5,11 @@ using System.Threading.Tasks;
 using HexIDE.Forms.ViewModels;
 using HexIDE.IDE;
 using HexIDE.Projects;
+using HexIDE.Runtime.Components;
 using HexIDE.Runtime.ProjectElements;
 using HexIDE.Runtime.Serialization;
 using HexIDE.Sidecar;
+using HexIDE.Tests.Infrastructure;
 using HexIDE.TestSupport;
 
 namespace HexIDE.Tests.Projects;
@@ -325,5 +327,55 @@ public class CompanionBinaryPreservationTests : IDisposable
 
         File.Exists(orphan).Should().BeTrue("a companion this form never cited is not the save's to delete");
         File.ReadAllBytes(orphan).Should().Equal(orphanBytes);
+    }
+
+    // VB6 SP6 loaded and saved the issue's pair unchanged: https://github.com/hexide-io/HexIDE/issues/5843.
+    private async Task<(ProjectService Service, FormDefinition Form, string Path)> OpenTextBoxForm(bool quoted)
+    {
+        var fixture = Path.Join(RepoTree.Root(), "corpus", "designer", "textbox", "Form4.frm");
+        var path = Path.Join(dir, "Form4.frm");
+        if (quoted)
+            File.WriteAllText(path, File.ReadAllText(fixture).Replace("\"Form4.frx\":0000", "\"Hello\""));
+        else
+        {
+            File.Copy(fixture, path);
+            File.Copy(Path.ChangeExtension(fixture, ".frx"), Path.ChangeExtension(path, ".frx"));
+        }
+
+        var projectPath = Path.Join(dir, "Test.vbp");
+        File.WriteAllText(projectPath, "Type=Exe\r\nForm=Form4.frm\r\nStartup=\"Form4\"\r\nName=\"Test\"\r\n");
+        var service = MakeService();
+        await service.OpenProject(projectPath);
+        return (service, loaded.Single().Forms.Single(), path);
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task Saving_TextBox_text_writes_the_measured_form_and_companion(bool quoted)
+    {
+        var (service, form, path) = await OpenTextBoxForm(quoted);
+        var fixture = Path.Join(RepoTree.Root(), "corpus", "designer", "textbox", "Form4.frm");
+        var companion = Path.ChangeExtension(path, ".frx");
+        File.Exists(companion).Should().Be(!quoted);
+
+        service.SerializeFormToFile(form, path).Should().BeTrue(form.UnfaithfulSaveReason);
+
+        File.ReadAllBytes(path).Should().Equal(File.ReadAllBytes(fixture));
+        File.ReadAllBytes(companion).Should().Equal(File.ReadAllBytes(Path.ChangeExtension(fixture, ".frx")));
+    }
+
+    [Fact]
+    public async Task Clearing_the_last_TextBox_record_removes_the_companion_on_save()
+    {
+        var (service, form, path) = await OpenTextBoxForm(quoted: false);
+        var textBox = form.Components.Single(c => c.BaseClass is TextBoxComponentClass);
+        textBox.SetProperty(VBProperties.TextProperty, "");
+
+        service.SerializeFormToFile(form, path).Should().BeTrue(form.UnfaithfulSaveReason);
+
+        File.ReadAllText(path).Should().Contain("      Text            =   \"\"\r\n").And.NotContain(".frx");
+        File.Exists(Path.ChangeExtension(path, ".frx")).Should().BeFalse();
+        form.CitedCompanionBlobCount.Should().Be(0);
     }
 }
