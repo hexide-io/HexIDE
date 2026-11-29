@@ -12,6 +12,9 @@ namespace HexIDE.Runtime.Serialization;
 
 public class FormDeserializer
 {
+    internal static readonly PropertyClass<VBFont?> InheritedFontProperty =
+        new("(InheritedFont)", "The font copied from the form at load.", PropertyCategory.Internal);
+
     private static ComponentBaseClass[] AllSupportedComponents =
     [
         CheckBoxComponentClass.Instance,
@@ -831,7 +834,11 @@ public class FormDeserializer
                 componentClass.Properties.Contains(VBProperties.FontProperty) &&
                 !serializedComponent.Properties.Keys.Any(k => k.Equals("Font", StringComparison.OrdinalIgnoreCase)) &&
                 components[0].TryGetProperty(VBProperties.FontProperty, out var formFont))
+            {
                 instance.SetProperty(VBProperties.FontProperty, formFont);
+                if (componentClass is not (Components.InBox.InBoxComponentClass or UserControlComponentClass))
+                    instance.SetProperty(InheritedFontProperty, formFont);
+            }
 
             // The designer and runtime load the control's whole rows, and the next save writes that Height (#1655).
             if (componentClass is ComboBoxComponentClass
