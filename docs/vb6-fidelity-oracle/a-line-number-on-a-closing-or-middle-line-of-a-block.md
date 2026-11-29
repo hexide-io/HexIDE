@@ -68,3 +68,47 @@ In every accepted case the program logged the same result it gives unnumbered (t
 | e-next | `10 For b = 32766 To 32767` / `20 s = s & "x"` / `30 Next` | err 6 erl 30 [xx] i 0 | same |
 | e-next-step | `10 For b = 1 To 3 Step 1 / i` / `20 s = s & "x"` / `30 Next` | err 11 erl 10 [] i 0 | same |
 | e-wend | `10 While 1 / (2 - i) > -5` / `20 i = i + 1` / `30 Wend` | err 11 erl 10 [] i 2 | same |
+
+## A line number alone on the line before a closing line (2026-11-28, #5835, SP6)
+
+**Measured on vb6.exe 6.00.9782 (SP6)** in the oracle VM on 2026-11-28. Each row is a module of its own in a Standard EXE
+with `Startup="Sub Main"`. It was written to the VM with CRLF line endings, and built with `/make` twice: as native code
+(`CompilationType=0`) and as p-code (`CompilationType=-1`). The probes were built, not run. In each, the number stands
+alone on its line, directly before the closing line named. The section above numbered the closing line itself
+(`90 End Sub`).
+
+| Row | The lone number comes before | Native | P-code |
+|---|---|---|---|
+| #5835 | `End Sub`, after `Handler:` (the issue's example) | builds | builds |
+| L1 | `End Function` | builds | builds |
+| L2 | `End Property`, in a `Property Get` | builds | builds |
+| L3 | `End If`, after the `If` body | builds | builds |
+| L4 | `Loop`, closing `Do While` | builds | builds |
+| L5 | `Next`, as the loop's only body line | builds | builds |
+| L6 | `End Select`, after a `Case` body | builds | builds |
+| L7 | the first `Case`, directly after `Select Case i` | **refused**: "Line 5 : Statements and labels invalid between Select Case and first Case" | **refused**, the same |
+| L8 | `End Sub`, as the procedure's only body line | builds | builds |
+
+L7 matches the `20 Case 0` row above: a number before the first `Case` is refused, whether it numbers the `Case` line or stands alone on the line before it.
+`Line 5` is the 0-based code-view count described in
+[What `/make` writes to `/out`](what-make-writes-to-out-and-what-line-n-counts.md#what-make-writes-to-out-and-what-line-n-counts-2026-09-19).
+
+L3, for example:
+
+```vb
+Attribute VB_Name = "Module1"
+Option Explicit
+
+Sub Main()
+    Dim i As Long
+    If i = 0 Then
+        i = 1
+20
+    End If
+End Sub
+```
+
+The others follow the same pattern, with the number at `20` (`10` for L8). L1 and L2 put the number after `10  F = 1`
+and `10  P = 1`.
+
+**Not measured:** where a `GoTo` to such a number lands, and what `Erl` reports for it. These probes were built, not run.
