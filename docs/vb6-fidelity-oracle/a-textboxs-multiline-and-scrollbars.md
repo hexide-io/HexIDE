@@ -87,8 +87,29 @@ citation, and the record is a four-byte little-endian length, then the text. 100
 and 254 went to the `.frx`.
 
 **Not measured:**
-- the length at which a single-line text moves to the `.frx`, which is somewhere from 101 to 254;
+- the length at which a single-line text moves to the `.frx`, which is somewhere from 101 to 254. Measured on
+  2026-11-29, below: from 131 characters.
 - a multi-line text of 65,536 bytes or more, past what the two-byte length can hold;
 - text outside ASCII, so whether a length counts bytes or characters;
-- where VB6 puts a second text record in the same `.frx`, after a picture or a list, for example;
+- where VB6 puts a second text record in the same `.frx`, after a picture or a list, for example. Two text records
+  were measured on 2026-11-29, below; a text record beside a picture or a list is still unmeasured.
 - other controls whose text can go to the `.frx`, and a TextBox's text typed in the Properties window.
+
+### Where a single-line text moves, and two text records in one `.frx` (2026-11-29, #5843, IDE, SP6)
+
+**The rig** was the one above: `Form4` with one TextBox, a designer save in a fresh vb6.exe each time. VB6 wrote every
+`.frm` 12.5 to 13.4 s after it was copied in.
+
+**A single-line text moves to the `.frx` from 131 characters.**
+
+| Characters, quoted in the `.frm` | `Text` line VB6 wrote | `.frx` VB6 wrote |
+|---|---|---|
+| 127, 128, 130 | unchanged | none |
+| 131, 132, 135, 140, 145, 150, 200, 253 | `$"Form4.frx":0000` | a four-byte length, then the text: 135 bytes for 131, up to 257 for 253 |
+
+All the text was ASCII, and `Text4` sat directly on the form, so each line began with six spaces of indent. Whether the
+limit counts the text, or the whole line with its indent, isn't measured.
+
+**Two multi-line TextBoxes' records sit end to end, in the order of their controls.** `Text4` held `Hello` and `Text5`
+held `World!`, both quoted in the input. VB6 wrote `Text = "Form4.frx":0000` for `Text4` and `"Form4.frx":0006` for
+`Text5`. The `.frx` was 13 bytes, `05 48 65 6C 6C 6F 06 57 6F 72 6C 64 21`, with no padding between the records.

@@ -32,6 +32,13 @@ for dependency in Microsoft.AspNetCore.Hosting.dll ModelContextProtocol.Core.dll
     touch "$fixture/nested/$dependency"
     reject "$dependency"
 done
+for packer in HexIDE.AddinPacker.exe HexIDE.AddinPacker.deps.json HexIDE.AddinPacker.runtimeconfig.json \
+              nested/HexIDE.AddinPacker.dll hexide-pack.exe; do
+    clean
+    mkdir -p "$fixture/nested"
+    printf '{}' > "$fixture/$packer"
+    reject "$packer"
+done
 clean
 rm "$fixture/HexIDE.Desktop.dll"
 reject 'missing assembly'
@@ -40,4 +47,4 @@ for notice in LICENSE THIRD-PARTY-NOTICES.md; do
     rm "$fixture/$notice"
     reject "missing $notice"
 done
-echo 'Release guard self-test passed (eight rejected fixtures)'
+echo 'Release guard self-test passed (thirteen rejected fixtures)'
