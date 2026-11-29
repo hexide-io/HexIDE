@@ -1439,7 +1439,7 @@ public partial class FindReplaceViewModelTests
         var callStack = new CallStackToolViewModel(loc, Substitute.For<HexIDE.Runtime.Debugging.IDebugController>());
         var editorService = Substitute.For<IEditorService>();
         var projectService = Substitute.For<IProjectService>();
-        var projectExplorer = new ProjectToolViewModel(projectManager, eventBus, projectService, editorService, loc);
+        var projectExplorer = new ProjectToolViewModel(new HexIDE.Debugging.RunScope(), projectManager, eventBus, projectService, editorService, loc);
         var colorPalette = new ColorPaletteToolViewModel(mockDocDock, loc);
         var objectBrowser = new ObjectBrowserToolViewModel(projectManager, Substitute.For<ILspClient>(), editorService, Substitute.For<IComponentRegistry>(), Substitute.For<ITypeLibraryService>(), Substitute.For<IFocusedProjectUtil>(), loc,
             Substitute.For<ILanguageConnectionRegistry>());
@@ -1561,7 +1561,7 @@ public partial class FindReplaceViewModelTests
         localization.GetString("Str.FindReplace.Msg.RegionSearched").Returns(searched);
         localization.GetString("Str.FindReplace.Msg.TitleFind").Returns("Find");
         localization.GetString("Str.FindReplace.Msg.NotFound").Returns("The search text '{0}' was not found.");
-        var explorer = new ProjectToolViewModel(_findProjects, Substitute.For<IEventBus>(),
+        var explorer = new ProjectToolViewModel(new HexIDE.Debugging.RunScope(), _findProjects, Substitute.For<IEventBus>(),
             Substitute.For<IProjectService>(), _findEditors, localization);
         FindReplaceViewModel? shown = null;
         _windowManager.ShowWindow(Arg.Any<IDialog>()).Returns(call =>
