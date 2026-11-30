@@ -97,6 +97,7 @@ A test that reaches the provider only at run time, through the application's com
 | `Views/ControlNameClashTests.cs` | split |
 | `Views/DarkThemeRenderTests.cs` | split |
 | `Views/DebuggerLinesAreFileLinesTests.cs` | split |
+| `Views/DesignerClickInsideTheBoxTests.cs` | split |
 | `Views/DesignerClientSizeTests.cs` | split |
 | `Views/DesignerCommitTests.cs` | split |
 | `Views/DesignerContainerSelectionTests.cs` | split |
