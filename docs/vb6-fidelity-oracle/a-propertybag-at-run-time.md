@@ -303,3 +303,141 @@ written, and `"True"` with a default of `True` is.
 - **A value with a lone low surrogate,** `"x" & ChrW(&HDC00)`, is stored as `0800 0100 61000000 00000000 6100 02000000 7800 00DC 0000`. Copied into a new bag and read back, it has `Len` 2 and last `AscW` -9216.
 
 **Not measured:** the UserControl's own bag.
+
+### Names, defaults and values the November rows left (2026-11-30, #4741)
+
+**The probe.** vb6.exe 6.00.9782 (SP6), `/make` as native code (`CompilationType=0`) and p-code (`-1`), on the en-GB
+guest. Every row gave the same answer both ways.
+- **The run-time rows:** each ran under `On Error Resume Next` in a Standard EXE with `Sub Main`, on a `New PropertyBag`
+  declared `As PropertyBag`.
+- **Reading back:** a read tried `Set v = pb.ReadProperty(name, Nothing)` first and a Let when that raised 424. So "not
+  written" below means the read returned the `Nothing` default.
+- **The dumps:** each is `pb.Contents` as hex, grouped in fours.
+- **The compile-time rows:** five, each built as a project of its own: two names, a UDT value, and the two `Contents(n)` reads.
+- **The font:** `f` is a `New StdFont` with `f.Name = "Arial"`. `b` is a dynamic Byte array set by `b = "ab"`, so it holds
+  `61 00 62 00`.
+
+**1. More names that aren't Strings.** Section 4 found a name converts as `CStr` does. An Error value is the exception,
+and an object gives its default member:
+
+| Name | vb6.exe |
+|---|---|
+| `CVErr(5)` | **13** on `WriteProperty` and on `ReadProperty`, although `CStr(CVErr(5))` is "Error 5" |
+| `b`, a Byte array of "ab" | stored as "ab" (`0200 0200 62200C00 00000000 6100 6200 0100 0000`), and `ReadProperty(b)` finds an entry named "ab" |
+| `f`, declared `As New StdFont` | stored as "arial", the font's `Name` lower-cased (`0200 0500 6D191CA2 00000000 6100 7200 6900 6100 6C00 0100`) |
+| a Variant holding `f` | the same entry |
+| `ReadProperty(f)`, with an entry named "Arial" | finds it |
+| a Variant holding `Nothing` | **91** on `WriteProperty` and on `ReadProperty` |
+| `la`, declared `la(1) As Long` | **compile error "Type mismatch"**, at the `WriteProperty` line |
+| `c`, declared `As New Collection` | **compile error "Argument not optional"**, since `Collection`'s default member, `Item`, takes one |
+
+**2. `Contents(n)`, early-bound, indexes the returned array.** With `pb` declared `As New PropertyBag` and one entry
+written, `v = pb.Contents(0)` builds and gives Byte **147** (`&H93`, the first byte of the header). `v = pb.Contents(4)`
+gives Byte **24**, the low byte of the bag's length. Through `As Object` the same read is 451 (section 3).
+
+**3. A String value against a Boolean default.** Section 2's rule, "the default converted to the value's type", reasoned
+that OLE turns `True` into "-1". These rows measure it:
+
+| Value | Default | Written? |
+|---|---|---|
+| `"-1"` | `True` | **no** |
+| `"0"` | `False` | **no** |
+| `"True"` | `True` | yes (section 2's row, again) |
+| `"False"` | `False` | yes |
+| `"true"` | `True` | yes |
+| `"Yes"` | `True` | yes |
+| `"x"` | `False` | yes |
+| `""` | `False` | yes |
+| `True` | `"True"` | no |
+| `False` | `"False"` | no |
+| `True` | `"-1"` | no |
+
+So a Boolean default becomes "-1" or "0" against a String value. A String default becomes a Boolean against a Boolean
+value: "True", "False" and "-1" all convert.
+
+**4. The pairings the code had left unmeasured:**
+
+| Value | Default | Written? | Stored as |
+|---|---|---|---|
+| `b` | `b` | no | |
+| `b` | `"ab"` | **yes** | the array, type `2011` |
+| `"ab"` | `b` | **no** | |
+| `Null` | `b` | **yes** | Null, though `Null` against `0` or `"x"` isn't written (section 2) |
+| `CVErr(5)` | `CVErr(5)` | no | |
+| `CVErr(5)` | `5` | yes | the Error value |
+| `5` | `CVErr(5)` | yes | Integer 5 |
+| `f` | `f` | no | |
+| `f` | `5` | yes | the font |
+| `5` | `f` | yes | Integer 5 |
+| `"Arial"` | `f` | **yes** | String "Arial" |
+| `f` | `"Arial"` | yes | the font |
+
+Most rows fit section 2's rule, with an array treated as a value that converts only to a String. `"ab"` against `b`
+converts the array to "ab" and matches. `b` against `"ab"` can't convert the String to an array, so it writes. `Null`
+against `b` writes for the same reason.
+
+The object rows don't fit. `"Arial"` against a font named Arial writes, although `CStr(f)` is "Arial". So the
+comparison never reaches the font's default member. That's measured, not explained.
+
+**5. Values.**
+- **An empty `StdPicture`, from `LoadPicture()`,** is written and reads back as an object, `TypeName` `Picture`. Its
+  entry is `0900 0100 70000000 00000000 7000` and then the value:
+  - the class id `0452E30B 918FCE11 9DE300AA 004BB851`, `{0BE35204-8F91-11CE-9DE3-00AA004BB851}`;
+  - `6C74`, two bytes "lt", then eight zero bytes to the end of the entry. The next section reads these as a 32-bit tag, a
+    length of 0, and padding.
+  The font in section 4's rows has class id `{0BE35203-…}`, one less, then the stream that "A StdFont in a bag" decodes.
+- **A Private UDT,** `pb.WriteProperty "u", u`, is the compile error "Only user-defined types defined in public object
+  modules can be coerced to or from a variant or passed to late-bound functions".
+- **A `Collection`** raises 330, "Can't write object because it does not support persistence" (the control).
+
+**What resisted explanation.** After the `Collection`'s failed write, the bag's `Contents` is eight bytes, `93B20080
+08000000`, where a bag never written to is no bytes at all (`0 To -1`, the first table). The header's fourth byte is
+`80`, where a written bag's is `00`. A failed name conversion, as with `CVErr(5)`, leaves no bytes. No rule we'd defend
+says why. Not tried: whether that eight-byte `Contents` can be assigned to another bag.
+**Since measured, in the next section:** it can, and a bag in that state loses its next write.
+
+**Not measured:** another persistable object, and a name that is an object without a default member, held in a
+Variant. A picture with pixels and `Contents(n)` past the end are in the next section.
+
+### A picture with pixels, `Contents(n)` out of range, and a bag after a failed write (2026-11-30, #4741)
+
+**The probe.** As above: vb6.exe 6.00.9782 (SP6), native code and p-code, the en-GB guest, every row the same both ways.
+The program wrote a 70-byte, 2 × 2, 24-bit BMP file itself and loaded it with `LoadPicture`. That gave `Type` 1
+(bitmap), `Width` and `Height` 53 (HiMetric: 2 pixels at 96 dpi). The bags were declared `As New PropertyBag`.
+
+**1. A picture is stored as its file.** `pb.WriteProperty "p", p` gives a 116-byte bag:
+- the entry `0900 0100 70000000 00000000 7000`: an object, named "p";
+- StdPicture's class id, `0452E30B 918FCE11 9DE300AA 004BB851`;
+- `6C740000`, "lt" as a 32-bit tag;
+- `46000000`, 70, the file's length;
+- the 70 bytes of the BMP, verbatim, from `424D4600` on.
+
+That also reads the empty picture's entry above: the tag, a length of 0, and two bytes of padding.
+- **It reads back** as a `Picture` of the same `Type`, `Width` and `Height`, with a handle.
+- **Written again** from what was read, the bag's 116 bytes are identical.
+- **Its `Contents`, assigned to a new bag,** reads back as the same picture.
+
+**2. `Contents(n)` out of range** is error **9**, "Subscript out of range", for `Contents(UBound + 1)` and for
+`Contents(-1)`. `Contents(UBound)` is the last byte.
+
+**3. A failed write spoils the next one.** This explains the eight bytes recorded above, as far as these rows go. A bag
+whose `WriteProperty` of a `Collection` raised 330 has `Contents` `93B20080 08000000`.
+- **The next write raises no error but is lost.** `WriteProperty "a", 1` on that bag gives
+  `93B20000 18000000 08000000 61000000 00000000 6100 0100`. A fresh bag's is the same but for the third group, which is
+  `02000100`: type 2 (Integer) and a name of one character.
+  - So the entry's type and name length read 8 and 0, where they should be 2 and 1.
+  - **`ReadProperty("a", "<none>")` then gives "<none>",** with no error, both on that bag and after its `Contents` is
+    copied to another.
+- **The same with a String:** `WriteProperty "a", "x"` writes the value correctly, `0100 0000 7800`, but the same
+  `08000000` in place of `08000100`.
+- **The eight bytes travel.** Assigned to a new bag's `Contents`, they're accepted with no error. That bag then loses
+  its next write the same way.
+
+**This is a VB6 defect, by the Fidelity Principle.** A write that reports success and then can't be read back is data
+loss, not intended behaviour, so HexIDE shouldn't reproduce it. Main already doesn't: a failed write throws before
+anything is stored (`VbPropertyBag.cs:28-35`), so the bag is as it was. Main also refuses the eight bytes when they're
+assigned to `Contents` (`:288`), where VB6 accepts them. Only VB6's defect produces them.
+
+The "8" is reasoned to be the old header's length, left in the field the next entry's type should overwrite. It's read
+off two rows, not measured. Not tried: a second write after the lost one, and a failed write of something other than a
+`Collection`.

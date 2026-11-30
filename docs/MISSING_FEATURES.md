@@ -320,7 +320,7 @@ The former Add-In Manager dialog has been replaced by Options → Add-Ins, which
 | Draw control from toolbox | Done | Click-drag on canvas spawns control. Drawn inside a Frame or PictureBox, it goes into the innermost one under the press, held to it, as VB6 does ([#2039](https://github.com/hexide-io/HexIDE/issues/2039)). Its corners go to the nearest grid line and it ends one pixel past them, as VB6's do ([#2058](https://github.com/hexide-io/HexIDE/issues/2058)). The drag preview uses the same rectangle and container as placement (#2092) |
 | Grid display | Done | Visual dot grid; configurable size |
 | Snap to grid | Done | Controlled by Options |
-| Select single control | Done | |
+| Select single control | Done | A control takes a click from its first rendered frame, before its preview image draws (#5603). |
 | Move control | Done | Drag via title grip; preserves the declared size at display scaling above 100% (#2180) |
 | Resize control (all 8 handles) | Done | Full ResizeAdorner |
 | Delete selected control | Done | |

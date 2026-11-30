@@ -14,7 +14,9 @@ A test that reaches the provider only at run time, through the application's com
 
 | File | Label |
 |---|---|
+| `Addins/BasicProviderCompositionTests.cs` | split |
 | `Addins/LanguageEditingCompositionTests.cs` | split |
+| `Addins/RegisterDesignPositionsTests.cs` | split |
 | `Addins/RegisterDesignerPicturesTests.cs` | split |
 | `Addins/RegisterResourcesTests.cs` | split |
 | `Addins/RunEngineWithdrawalTests.cs` | split |
@@ -97,6 +99,7 @@ A test that reaches the provider only at run time, through the application's com
 | `Views/ControlNameClashTests.cs` | split |
 | `Views/DarkThemeRenderTests.cs` | split |
 | `Views/DebuggerLinesAreFileLinesTests.cs` | split |
+| `Views/DesignerClickInsideTheBoxTests.cs` | split |
 | `Views/DesignerClientSizeTests.cs` | split |
 | `Views/DesignerCommitTests.cs` | split |
 | `Views/DesignerContainerSelectionTests.cs` | split |

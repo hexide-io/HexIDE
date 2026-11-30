@@ -17,7 +17,6 @@ removals; Release checks additions only because Desktop's automation server is D
 | internals | HexIDE.Core | HexIDE.Runtime.Tests |
 | internals | HexIDE.Runtime | HexIDE.Integration.Tests |
 | internals | HexIDE.Runtime | HexIDE.Tests |
-| project | HexIDE | HexIDE.Runtime |
 | project | HexIDE.Desktop | HexIDE.Runtime |
 | project | HexIDE.Desktop | HexIDE.VbLspServer |
 | project | HexIDE.Integration.Tests | HexIDE.Runtime |
