@@ -138,8 +138,8 @@ dependency from the guard.
 | `ProjectElements/` (18 files) | `HexIDE.Runtime.ProjectElements` | `HexIDE.Projects`, the IDE's 22-file namespace | **Yes:** 11 files are under the public API guard (`IDE/HexIDE.Core/.editorconfig`, #4609). `IAddinProjectTemplate.Create` returns a `ProjectDefinition` |
 | `Debugging/` (2) | `HexIDE.Runtime.Debugging` | `HexIDE.Debugging`, the IDE's 13-file namespace | No |
 | `Serialization/` (2) | `HexIDE.Runtime.Serialization` | `HexIDE.Serialization`, which already holds `ReadableJsonEncoder` | **Yes:** `IDeserializeErrorSink` and `SerializedProjectGroup` |
-| `Components/` (10) | `HexIDE.Runtime.Components` | Settled by slice 2.4, which decides what stays as the component contract. The candidate is `HexIDE.Components` | **Yes:** `ComponentInstance`, `EventClass`, `IComponentClass` and `PropertyClass`. `IHexIdeHost.RegisterComponent` takes an `IComponentClass` |
-| `BuiltinTypes/` (22) | `HexIDE.Runtime.BuiltinTypes` | Settled by slice 2.7, since VB6's value types may go with the provider | No |
+| `Components/` (10; 25 at `fe1cbe1a9`) | `HexIDE.Runtime.Components` | `HexIDE.Components`, all of them (decided 2026-11-30, below) | **Yes:** `ComponentInstance`, `EventClass`, `IComponentClass` and `PropertyClass`. `IHexIdeHost.RegisterComponent` takes an `IComponentClass` |
+| `BuiltinTypes/` (22; 26 at `fe1cbe1a9`) | `HexIDE.Runtime.BuiltinTypes` | `HexIDE.Components` too, staying in Core (decided 2026-11-30, below) | No |
 
 **Three of these are on the add-in contract,** so renaming them breaks the build of every add-in that names them. That makes the rename an API change:
 - the RDCore team hears about it through rdcore's desk before the release that carries it;
@@ -254,3 +254,13 @@ Agreed while slicing phase 2. Each is confirmed by the supervisor unless it says
   contributed project's path or the `.vbp`'s `[HexIDE] Targets=` line. The code window asks the registered
   conditional-code reader for the default preview target and passes the selected preview id back to it.
   RDCore's server reporting inactive branches belongs to 2.12b.
+- **Core's `Components/` and `BuiltinTypes/` both become `HexIDE.Components`, in phase 4's rename (supervisor,
+  2026-11-30, on #3411).** This settles the two rename-table rows left to slices 2.4 and 2.7.
+  - **`Components/`:** all 25 files are the component contract. 2.4 moved what the designer needed into it rather than out.
+  - **`BuiltinTypes/`:** its 26 files stay in Core, which uses them itself (`VBProperties`, `PropertyClass`, `PropertyText`,
+    `LineControlBounds`, `FormDefinition` and `IRunningProgram`). None is on Core's API guard or in its baselines.
+  - **One namespace, not two.** The two folders share no type name (29 against 37, measured at `fe1cbe1a9`), and the `VB`
+    prefix already marks VB6's value types. A sub-namespace would have to be explained to every add-in author, and would
+    only earn its keep in a phase that hasn't come yet.
+  - **2.7's code was already done:** #5396 moved the provider's resources to a registration, and no product file outside
+    the provider names the three extension classes 2.7 listed. So 2.7 ticks with this decision.

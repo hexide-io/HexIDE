@@ -12,7 +12,7 @@ Each slice removes its rows from the guard's list. Sizes and owners are in the p
 - [ ] 2.4 A provider-fed designer: the component registry and Toolbox, "is this a form" checks, the designer's preview, and the Object Browser's in-box members.
 - [x] 2.5 The VB6 file formats and code-window text: the text policy, path helpers, the project file format, and the designer's `.frx` helpers.
 - [x] 2.6 Language helpers through the language registration.
-- [ ] 2.7 VB6 value types and the provider's resources in the IDE.
+- [x] 2.7 VB6 value types and the provider's resources in the IDE.
 - [x] 2.8 Make and Make with VB6 as the VB6 project type's offer: the provider registers VB6's maker, with Start with VB6 (#5621).
 - [x] 2.9 The provider's strings into a pack area of its own, under the parity guard.
 - [x] 2.10 A neutral default profile.
@@ -21,7 +21,7 @@ Each slice removes its rows from the guard's list. Sizes and owners are in the p
   The project's target and predefined constants move to the Basic provider in 2.12a (#5404). Core's grant to
   `HexIDE.Runtime` cannot go before 3.1: the provider reaches about 20 Core internals (#5810), including three registrations
   that 3.1 moves.
-- [ ] 2.13 The composition point: one provider entry type, started from one `HexIDE.Desktop` file, registering through the host interface, with tests that a colliding registration is refused and that a provider can't reach a consent dialog's strings. Built with 2.7, whose resources are the first registration; security work, reviewed by the supervisor before merge.
+- [x] 2.13 The composition point: one provider entry type, started from one `HexIDE.Desktop` file, registering through the host interface, with tests that a colliding registration is refused and that a provider can't reach a consent dialog's strings. Built with 2.7, whose resources are the first registration; security work, reviewed by the supervisor before merge.
 - [ ] 2.14 The guard's list holds only the composition point's rows, which phase 3 removes.
 
 ## 3. Later phases (the supervisor sequences them)
