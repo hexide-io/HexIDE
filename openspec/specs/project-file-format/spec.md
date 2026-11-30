@@ -287,6 +287,11 @@ not opened, and a `.vbg` SHALL keep each refused project's line, so that saving 
 - **WHEN** a project path resolves through a link to another computer
 - **THEN** it is refused, unless it is on the network share the group itself was opened from
 
+#### Scenario: A path rooted anywhere but a drive
+- **WHEN** a project path resolves to a root other than a drive's (`X:\`) on Windows, or a single `/` elsewhere, as
+  `\??\UNC\host\share\x.vbp` does (#5932)
+- **THEN** it is refused before anything touches it, unless it is on the group's own share
+
 #### Scenario: A group names a local project
 - **WHEN** a `.vbg` names a project by a relative path or an absolute local one
 - **THEN** it opens as before, and nothing is said

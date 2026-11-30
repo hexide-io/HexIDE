@@ -118,6 +118,33 @@ public sealed class GroupProjectReachTests : IDisposable
         messages.Should().ContainSingle().Which.Should().Contain(written);
     }
 
+    // .NET takes \??\UNC\host\share\x as fully qualified, with that whole prefix as its root, so the text check passes it and
+    // where it resolves must refuse it (#5932). Windows only: elsewhere the same text is an ordinary local path.
+    [WindowsOnlyFact]
+    public async Task A_project_behind_the_nt_namespace_prefix_is_refused()
+    {
+        WriteProject("First");
+        const string written = @"\??\UNC\192.0.2.1\hexide\Remote.vbp";
+        var group = WriteGroup($"Project=First.vbp\r\nProject={written}\r\n");
+        // An unreachable host's attributes throw, which also ends in a refusal, so only this record shows the contact.
+        var touched = new List<string>();
+        var original = HexIDE.TypeLibrary.TypeLibReader.Attributes;
+        HexIDE.TypeLibrary.TypeLibReader.Attributes = p =>
+        {
+            touched.Add(p);
+            return p.Contains("192.0.2.1") ? throw new FileNotFoundException(p) : original(p);
+        };
+        try
+        {
+            await service.OpenProject(group);
+        }
+        finally { HexIDE.TypeLibrary.TypeLibReader.Attributes = original; }
+
+        opened.Should().Equal(Path.Join(directory, "First.vbp"));
+        messages.Should().ContainSingle().Which.Should().Contain(written);
+        touched.Should().NotContain(p => p.Contains("192.0.2.1"));
+    }
+
     // A group opened from a share has already reached that host, so a project it names relatively, on the same share, opens.
     // Judged on text: IsLocalPath refuses a network path before touching it, so nothing here reaches 192.0.2.x.
     [WindowsOnlyFact]

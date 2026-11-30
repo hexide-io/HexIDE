@@ -26,6 +26,9 @@ public sealed class TypeLibraryServicePathTests
     [InlineData("//host.invalid/share/remote.tlb")]
     [InlineData(@"\\?\C:\remote.tlb")]
     [InlineData(@"\\.\pipe\remote")]
+    // The Object Browser's Reference= path. .NET takes these as fully qualified, with the whole prefix as the root (#5932).
+    [InlineData(@"\??\UNC\host.invalid\share\remote.tlb")]
+    [InlineData(@"\??\C:\remote.tlb")]
     public void UnsafePathIsMissingWithoutTouchingTheFileOrReader(string path)
     {
         using var log = new HexIDE.Tests.Sidecar.CapturedLog();
