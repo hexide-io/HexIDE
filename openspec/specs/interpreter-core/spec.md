@@ -522,9 +522,12 @@ raise "Variable not defined" during execution. These behaviours are
 
 The interpreter SHALL collect a Function or Property Get marked `VB_UserMemId = -4` and call it
 when For Each walks a user class held through its own type, Object or Variant. A returned Collection
-enumerator SHALL use the existing live Collection cursor. A missing member, Nothing or non-enumerator
-result SHALL raise 92 "For loop not initialized"; under Resume Next the body SHALL run once with Empty.
-These behaviours are measured in [#4679](https://github.com/hexide-io/HexIDE/issues/4679).
+enumerator SHALL use the existing live Collection cursor.
+The successful walks were measured in [#4679](https://github.com/hexide-io/HexIDE/issues/4679).
+When the class has no -4 member, the loop header SHALL raise 438. When the -4 member returns
+Nothing or the Collection itself, the loop header SHALL raise 451. Under Resume Next the body SHALL
+run once and `Next` SHALL raise 92. These errors were measured in
+[oracle PR #5976](https://github.com/hexide-io/HexIDE/pull/5976).
 
 #### Scenario: Appending during class enumeration
 
@@ -535,8 +538,10 @@ These behaviours are measured in [#4679](https://github.com/hexide-io/HexIDE/iss
 
 `Collection.[_NewEnum]` SHALL return a fresh opaque value with TypeName "Unknown", VarType 13 and
 IsObject False. Set into IUnknown or Variant SHALL succeed; Set into Object and Let into Variant
-SHALL raise 13, following the measured p-code row in #4679. A late call SHALL raise 424 and direct
-For Each over the enumerator SHALL raise 92.
+SHALL raise 13, following the measured p-code row in #4679. A late call SHALL raise 424.
+For Each over an enumerator held as IUnknown SHALL raise 13 at the loop header. Under Resume Next
+the body SHALL run once and `Next` SHALL raise 92, as measured in
+[oracle PR #5976](https://github.com/hexide-io/HexIDE/pull/5976).
 
 #### Scenario: Independent reads
 
