@@ -49,4 +49,30 @@ even to a Long, as a Double operand does, and the result is a Long.
 **HexIDE, at `d711d787f`,** with these operators unchanged on later main: every row in the first table raises error 13 except `" 4 " And 7`, which is
 already 4. That was run in HexIDE's interpreter.
 
-**Not measured:** a Date or text operand of `Eqv` or `Imp`, and text holding a Currency or Date literal.
+**`Eqv`, `Imp`, and the edges of the conversion** (the same day, build and method, one later probe):
+
+| Expression | Value | `VarType` |
+|---|---|---|
+| `CDate(2.5) Eqv 3` | -2: 2.5 rounds to 2 | 3 (Long) |
+| `CDate(2) Imp 1` | -3 | 3 |
+| `CDate(3.5) Imp 0` | -5: 3.5 rounds to 4 | 3 |
+| `"2.5" Eqv 3` | -2 | 3 |
+| `"1e1" Imp 0` | -11 | 3 |
+| `"&H10" Eqv 16` | -1 | 3 |
+| `CDate(2.5) Imp Null` | -3 | 3 |
+| `Null Imp "2.5"` | 2 | 3 |
+| `"2147483647.4" And 1` | 1 | 3 |
+| `"-2.5" And -1` | -2 | 3 |
+| `"1,5" And 7` | 7: the comma is read as a thousands separator, so the text is 15, under the VM's regional settings, which weren't recorded | 3 |
+| `CDate("12/31/9999 23:59:59") And 1` | 0: the serial rounds up to 2958466 | 3 |
+| `CByte(3) And CDate(2)` | 2 | 3 |
+| `CInt(3) Or "4"` | 7 | 3 |
+| `"3000000000" And 1` | **error 6**, Overflow, not 13 | |
+| `"$3" And 7` | error 13 | |
+| `"True" And 7` | error 13 | |
+| `"12/31/1999" And 7` | error 13 | |
+
+So `Eqv` and `Imp` convert as the other three do. Text that names a number outside Long's range overflows rather than
+mismatching. Text holding a currency sign, `True` or a date isn't converted.
+
+**Not measured:** text holding a Currency or Date literal in other forms; a Double operand outside Long's range.

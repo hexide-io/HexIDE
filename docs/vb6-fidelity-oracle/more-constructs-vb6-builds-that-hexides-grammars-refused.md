@@ -73,6 +73,15 @@ and `Dim s As Shape1` in `Sub Main`.
 | `Dim Scale As Single`, a variable | **"Syntax error"** |
 | `Line As Long` as a member, `s.Line = 8`, then reading it (the control) | builds; 8 |
 
+**Inside `With`, all three names and `Let`** (the same day and builds, one later probe of four projects, each run):
+
+| Inside `Sub Main` | vb6.exe |
+|---|---|
+| `With s` / `.Circle = 5` / `End With`, then read `s.Circle` | builds; 5 |
+| `With s` / `.PSet = 7` / `End With`, then read `s.PSet` | builds; 7 |
+| `With s` / `Let .Scale = 2.5` / `End With`, then read `s.Scale` | builds; 2.5 |
+| `With s` / `.Scale = 1.5` / `.Scale = .Scale + 1` / `.Circle = .Scale * 2` / `End With`, then read both | builds; 2.5 and 5 |
+
 So the qualified assignment is the one use refused. With a leading dot inside `With`, the same assignment builds, since
 there's no receiver to read as the graphics method's. A member named `Line` doesn't share the restriction, though `Line`
 is a graphics method too.
