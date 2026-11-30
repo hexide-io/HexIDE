@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Globalization;
 using System.IO;
 using System.Linq;
 using System.Text;
@@ -157,6 +158,28 @@ public class VbFrmFormatSerializer
         }
     }
 
+    private static string FormatSingle(float value)
+    {
+        if (value == 0)
+            return "0";
+
+        var culture = CultureInfo.InvariantCulture;
+        // Negative and non-finite values keep their previous formatting in invariant culture. VB6's is unmeasured.
+        if (value < 0 || !float.IsFinite(value))
+            return value.ToString(culture);
+
+        // #5838: round to six significant digits. Use the rounded exponent for the notation choice,
+        // including when a carry crosses either threshold. VB6's choice on a carry is unmeasured.
+        var scientific = value.ToString("e5", culture);
+        var separator = scientific.IndexOf('e');
+        var exponent = int.Parse(scientific.AsSpan(separator + 1), culture);
+        if (exponent is >= -3 and < 6)
+            return value.ToString("G6", culture);
+
+        var mantissa = scientific[..separator].TrimEnd('0').TrimEnd('.');
+        return $"{mantissa}e{exponent.ToString(culture)}";
+    }
+
     private void WriteSimpleType(string property, Type type, object value, string? comment = null)
     {
         // A Variant-typed property (Tag) carries whatever the file had. Re-dispatch on the value's runtime
@@ -190,10 +213,12 @@ public class VbFrmFormatSerializer
                         Sink.WriteLine($"{field}=   {value}");
                     break;
                 case TypeCode.Double:
-                case TypeCode.Single:
                     // Never -0. A stray minus, as in `ClientHeight = 0-`, read as negative zero, and the -0 written
                     // for it read back as 0, so the next save changed the file again (#1222).
                     Sink.WriteLine($"{field}=   {(Convert.ToDouble(value) == 0 ? 0 : value)}");
+                    break;
+                case TypeCode.Single:
+                    Sink.WriteLine($"{field}=   {FormatSingle((float)value)}");
                     break;
                 case TypeCode.Boolean:
                     var boolVal = (bool)value ? -1 : 0;
