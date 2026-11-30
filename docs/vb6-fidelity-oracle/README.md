@@ -542,6 +542,7 @@ added afterwards.
 - [`IsMissing`, and the shape of an omitted argument (2026-09-01)](ismissing-and-the-shape-of-an-omitted-argument.md#ismissing-and-the-shape-of-an-omitted-argument-2026-09-01)
 - [A control VB6 cannot load renders as an empty box (2026-09-01, design-time)](a-control-vb6-cannot-load-renders-as-an-empty-box.md#a-control-vb6-cannot-load-renders-as-an-empty-box-2026-09-01-design-time)
 - [Bitwise And / Or / Xor / Not — the result-type ladder (2026-09-02, #166)](bitwise-and--or--xor--not--the-result-type-ladder.md#bitwise-and--or--xor--not--the-result-type-ladder-2026-09-02-166)
+- [A Date, or numeric text, as an operand of `And`, `Or`, `Xor` or `Not` (2026-11-30, #5914, SP6)](a-date-or-numeric-text-in-a-bitwise-operator.md#a-date-or-numeric-text-as-an-operand-of-and-or-xor-or-not-2026-11-30-5914-sp6)
 - [DefType — default typing by first letter (2026-09-02, #169)](deftype--default-typing-by-first-letter.md#deftype--default-typing-by-first-letter-2026-09-02-169)
 - [Variant arithmetic promotes; a declared type is a ceiling (2026-09-02, #122)](variant-arithmetic-promotes-a-declared-type-is-a-ceiling.md#variant-arithmetic-promotes-a-declared-type-is-a-ceiling-2026-09-02-122)
 - [Member chains, including module-qualified ones (2026-09-02, #173)](member-chains-including-module-qualified-ones.md#member-chains-including-module-qualified-ones-2026-09-02-173)
@@ -1117,3 +1118,5 @@ added afterwards.
 - [Clipboard: another application's data, by GetFormat, GetText and GetData (2026-11-21, #5075, SP6)](text-clipboard.md#another-applications-data-getformat-gettext-and-getdata-2026-11-21-5075-sp6)
 - [Five constructs VB6 builds that HexIDE's grammars refused (2026-11-28, #5831 to #5835, SP6)](five-constructs-vb6-builds-that-hexides-grammars-refused.md#five-constructs-vb6-builds-that-hexides-grammars-refused-2026-11-28-5831-to-5835-sp6)
 - [More constructs VB6 builds that HexIDE's grammars refused (2026-11-29, #5871 to #5875, SP6)](more-constructs-vb6-builds-that-hexides-grammars-refused.md#more-constructs-vb6-builds-that-hexides-grammars-refused-2026-11-29-5871-to-5875-sp6)
+- [A `Type` member named `Scale`, `Circle` or `PSet`, and its uses (2026-11-30, #5873, SP6)](more-constructs-vb6-builds-that-hexides-grammars-refused.md#a-type-member-named-scale-circle-or-pset-and-its-uses-2026-11-30-5873-sp6)
+- [What the single-line `If` forms of #5872 do when run (2026-11-30, #5872, SP6)](more-constructs-vb6-builds-that-hexides-grammars-refused.md#what-the-single-line-if-forms-of-5872-do-when-run-2026-11-30-5872-sp6)
