@@ -3304,8 +3304,13 @@ ByRef aliasing for those members. See the native and p-code measurements in
 #### Scenario: A Type field named after a graphics statement
 - **WHEN** a Type declares `Scale As Single`, `Circle As Integer` and `PSet As Byte`
 - **THEN** `s.Scale`, `Debug.Print s.Circle` and `.PSet` in a With expression SHALL parse
-- **AND** `.Scale = 1.5` in With SHALL store 1.5 in the field
 - **AND** a ByRef write to `s.Circle` SHALL update the field
+
+#### Scenario: Leading-dot assignments in With
+- **WHEN** a With block targets a record with these fields
+- **THEN** both grammars SHALL accept leading-dot assignments to those fields with or without `Let`
+- **AND** `.Circle = 5`, `.PSet = 7` and `Let .Scale = 2.5` SHALL store 5, 7 and 2.5 in their fields
+- **AND** `.Scale = 1.5`, `.Scale = .Scale + 1` and `.Circle = .Scale * 2` in sequence SHALL leave Scale at 2.5 and Circle at 5
 
 #### Scenario: Graphics keywords in unsupported positions
 - **WHEN** either grammar sees `s.Scale = 2.5`, `s.Circle = 5`, `Let s.Scale = 2.5`,

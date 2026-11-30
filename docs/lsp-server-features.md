@@ -142,9 +142,9 @@ variable, Sub and label names. Line and Cls remain identifiers, and Cls: is a la
 rules, without object/member binding or standard-module suitability diagnostics, as
 [measured in VB6](vb6-fidelity-oracle/the-drawing-methods-line-pset-circle-cls-and-point.md#at-compile-time).
 
-Both grammars accept scalar `Type` fields named `Scale`, `Circle` or `PSet`, dotted reads, and
-`.Scale = 1.5` inside `With`. Qualified assignments such as `s.Scale = 2.5` and
-`Let s.Scale = 2.5` are syntax errors, as is a field declared `PSet(2) As Byte`.
+Both grammars accept scalar `Type` fields named `Scale`, `Circle` or `PSet`, dotted reads and
+leading-dot assignments to those fields inside `With`, with or without `Let`. Qualified assignments
+such as `s.Scale = 2.5` and `Let s.Scale = 2.5` are syntax errors, as is a field declared `PSet(2) As Byte`.
 See the [native and p-code measurements in #5873](https://github.com/hexide-io/HexIDE/issues/5873).
 
 **VB6 source-limit warnings (#3203).** The bundled server warns on a logical line's 25th continuation,

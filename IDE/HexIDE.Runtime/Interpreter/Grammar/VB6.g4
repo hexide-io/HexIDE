@@ -69,7 +69,7 @@ grammar VB6;
         return true;
     }
 
-    // Besides reads, only the measured leading-dot Scale assignment in With admits these names (#5873).
+    // Besides reads, these names are allowed in leading-dot assignments inside With, with or without Let (#5873).
     private bool GraphicsKeywordMemberAhead(ICS_S_MemberCallContext member)
     {
         if (member.Parent is not ICS_S_MembersCallContext chain
@@ -82,8 +82,7 @@ grammar VB6;
             if (following is LPAREN or EXCLAMATIONMARK or DOT) return false;
             if (chain.Start.Type is not (DOT or WS)) return true;
         }
-        else if (call.Parent is not LetStmtContext statement || statement.LET() != null || member.Start != chain.Start
-                 || TokenStream.LA(1) != SCALE || following != EQ) return false;
+        else if (call.Parent is not LetStmtContext || member.Start != chain.Start || following != EQ) return false;
         for (var parent = call.Parent as ParserRuleContext; parent != null; parent = parent.Parent as ParserRuleContext)
             if (parent is WithStmtContext) return true;
         return false;

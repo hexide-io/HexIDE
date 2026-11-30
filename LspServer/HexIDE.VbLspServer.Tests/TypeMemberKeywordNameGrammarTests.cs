@@ -22,6 +22,10 @@ public class TypeMemberKeywordNameGrammarTests
     [InlineData("Debug.Print s.Circle")]
     [InlineData("With s\nx = .PSet\nEnd With")]
     [InlineData("With s\n.Scale = 1.5\nEnd With\nx = s.Scale")]
+    [InlineData("With s\n.Circle = 5\nEnd With\nx = s.Circle")]
+    [InlineData("With s\n.PSet = 7\nEnd With\nx = s.PSet")]
+    [InlineData("With s\nLet .Scale = 2.5\nEnd With\nx = s.Scale")]
+    [InlineData("With s\n.Scale = 1.5\n.Scale = .Scale + 1\n.Circle = .Scale * 2\nEnd With\nx = s.Scale\nx = s.Circle")]
     [InlineData("SetIt s.Circle\nDebug.Print s.Circle")]
     [InlineData("t = s")]
     public void GraphicsKeyword_CanBeUsedAsATypeMember(string statement)

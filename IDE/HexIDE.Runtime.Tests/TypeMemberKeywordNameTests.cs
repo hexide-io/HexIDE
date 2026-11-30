@@ -47,6 +47,35 @@ public class TypeMemberKeywordNameTests : BaseVBTestFixture
     }
 
     [Fact]
+    public async Task LeadingDotCircle_CanBeWrittenInWith()
+    {
+        await RunMain(Shape + "Sub Main()\nDim s As Shape1\nWith s\n.Circle = 5\nEnd With\nDebug.Print s.Circle\nEnd Sub\n");
+        AssertDebugLog([5]);
+    }
+
+    [Fact]
+    public async Task LeadingDotPSet_CanBeWrittenInWith()
+    {
+        await RunMain(Shape + "Sub Main()\nDim s As Shape1\nWith s\n.PSet = 7\nEnd With\nDebug.Print s.PSet\nEnd Sub\n");
+        AssertDebugLog([new Vb6Value((byte)7)]);
+    }
+
+    [Fact]
+    public async Task LeadingDotScale_CanBeWrittenWithLetInWith()
+    {
+        await RunMain(Shape + "Sub Main()\nDim s As Shape1\nWith s\nLet .Scale = 2.5\nEnd With\nDebug.Print s.Scale\nEnd Sub\n");
+        AssertDebugLog([new Vb6Value(2.5f)]);
+    }
+
+    [Fact]
+    public async Task LeadingDotGraphicsKeyword_CanBeReadAndWrittenInWith()
+    {
+        await RunMain(Shape + "Sub Main()\nDim s As Shape1\nWith s\n.Scale = 1.5\n.Scale = .Scale + 1\n" +
+                     ".Circle = .Scale * 2\nEnd With\nDebug.Print s.Scale\nDebug.Print s.Circle\nEnd Sub\n");
+        AssertDebugLog([new Vb6Value(2.5f), 5]);
+    }
+
+    [Fact]
     public async Task QualifiedCircle_CanBePassedByRef()
     {
         await RunMain(Shape + "Sub Main()\nDim s As Shape1\nSetIt s.Circle\nDebug.Print s.Circle\nEnd Sub\n" +
