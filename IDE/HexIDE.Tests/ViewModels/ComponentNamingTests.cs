@@ -23,7 +23,7 @@ public class ComponentNamingTests
     private static (ProjectDefinition Project, FormDefinition Form, ComponentInstance Root,
         ComponentInstance Command1, ComponentInstance Command2) Form()
     {
-        var project = TestHelpers.CreateProjectWithForm("P", "Form1");
+        var project = StandInForms.CreateProjectWithForm("P", "Form1");
         project.AddModule(new ModuleDefinition(project, "Module1", ModuleKind.StandardModule));
         var form = project.Forms[0];
         var root = form.Components[0];

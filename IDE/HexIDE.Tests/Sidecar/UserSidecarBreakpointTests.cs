@@ -29,7 +29,7 @@ public sealed class UserSidecarBreakpointTests : IDisposable
     private ProjectDefinition MakeSavedProject()
     {
         Directory.CreateDirectory(_dir);
-        var project = TestHelpers.CreateProjectWithForm("P", "Form1");
+        var project = StandInForms.CreateProjectWithForm("P", "Form1");
         project.AddModule(new ModuleDefinition(project, "Module1", ModuleKind.StandardModule));
         project.Forms[0].UpdateCode(TwelveLines);
         project.Modules[0].UpdateCode(TwelveLines);

@@ -65,7 +65,7 @@ public class AppExitTests
             desktop.MainWindow!.Show();
             await setup!.LspClient.OpenDocumentAsync("file:///exit.exitprobe", "probe", TestContext.Current.CancellationToken);
             ExitStopTests.ReadMethods(file).Should().Contain("initialize");
-            setup.ProjectManager.AddProject(TestHelpers.CreateProjectWithForm("Unsaved"));
+            setup.ProjectManager.AddProject(StandInForms.CreateProjectWithForm("Unsaved"));
 
             var retry = new TaskCompletionSource<string[]>(TaskCreationOptions.RunContinuationsAsynchronously);
             var cancelledRequests = 0;

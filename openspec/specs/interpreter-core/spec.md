@@ -203,6 +203,15 @@ The interpreter SHALL refuse Let into a variable declared As Collection, or as a
 - **THEN** Let raises 424
 - **AND** a Variant getter returning an object remains unmeasured and refused as not implemented (#4675)
 
+### Requirement: Set through an undeclared member receiver
+
+Without Option Explicit, Set through an undeclared receiver that defaults to Empty SHALL raise 424,
+following [#5977's SP6 native and p-code measurements](https://github.com/hexide-io/HexIDE/issues/5977).
+
+#### Scenario: Set assigns a member of an undeclared receiver
+- **WHEN** `Set zz.O = New Collection` runs under On Error Resume Next and `zz` is undeclared
+- **THEN** Err.Number is 424 and execution continues
+
 ### Requirement: Type fields hold measured object types and accept indexed Set targets
 
 Type fields declared as Object, Collection, project classes, StdFont, TextBox, Control, Form or StdPicture SHALL start as Nothing and hold references. Set SHALL check the declared object type before replacing the slot; record copies SHALL share references in independent slots. These outcomes follow [#3924's SP6 native/p-code measurements](https://github.com/hexide-io/HexIDE/issues/3924).
@@ -1730,6 +1739,11 @@ Native ActiveX DLL activation remains outside the implemented runtime surface.
 
 - **WHEN** Err.Source is Set and Err.Raise 7 supplies no source
 - **THEN** Err.Source remains Set
+
+#### Scenario: A facility 0x0A Raise maps to zero
+
+- **WHEN** Err.Number is zero, Err.Description and Err.Source are both `old`, and `Err.Raise &H800A0000` executes
+- **THEN** execution continues with Number and HelpContext zero and Description and Source still `old`, as measured in [#5977](https://github.com/hexide-io/HexIDE/issues/5977)
 
 ### Requirement: Assignment targets with type characters
 
@@ -3551,6 +3565,10 @@ SHALL install descriptor bounds before reading its elements, including when a sh
 - **THEN** they report "Expected array"
 - **AND** Variant fields holding arrays support successive index groups
 - **AND** indexed Lets on the measured Variant/Object fields report 13, 91, 438, 451 or 344 as applicable
+
+#### Scenario: An indexed Let through an Object field holding a Collection
+- **WHEN** `u.o(1) = 9` executes and the Type's As Object field `o` holds a Collection
+- **THEN** the interpreter SHALL read Item first, raising 5 for an empty Collection or 451 when item 1 exists, as measured in [#5977](https://github.com/hexide-io/HexIDE/issues/5977)
 
 ### Requirement: Desktop form menus use the macOS menu bar
 

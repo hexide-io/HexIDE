@@ -108,12 +108,16 @@ must identify the specific fixture and explain why it is safe, without broad pat
 - **AXAML uses compiled bindings.** Set `x:DataType` on every view root and use `{CompiledBinding}`.
 - **No literal colours in IDE chrome** — reference theme resource keys. (`Transparent` is the only
   exception.)
-- **Any new user-facing string is a localization key**, never a hardcoded literal — add it to the English
-  pack (`IDE/HexIDE/Localization/Packs/en.json`). **You do not need to translate it.** The maintainer adds
+- **Any new user-facing string is a localization key**, never a hardcoded literal — add it to its owner's
+  English pack: `IDE/HexIDE/Localization/Packs/en.json` for the IDE, and
+  `IDE/HexIDE.Runtime/Localization/Packs/en.json` for the Basic provider. **You do not need to translate it.** The maintainer adds
   the other languages when merging. On your PR, CI reports the missing translations as a warning that
   names the packs, and the warning does not fail the build. Ticking *Allow edits by maintainers* on
   the PR lets the translations go straight onto your branch. If you do speak one of the languages, a
   translation from you is welcome.
+  When a merge, cherry-pick or rebase stops on conflicts in the language packs, run
+  `python3 scripts/resolve-pack-conflicts.py` to resolve and stage clean unions of added keys; it says
+  why it left any other pack conflicted.
 - **Tests** assert with **AwesomeAssertions** (`value.Should().Be(...)`) and mock with **NSubstitute** —
   not xUnit `Assert.*` and not Moq.
 

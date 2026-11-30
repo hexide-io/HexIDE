@@ -160,8 +160,9 @@ public class SetMemberLeadTests : BaseVBTestFixture
                 yield return child;
     }
 
+    // vb6.exe SP6 native and p-code: docs/vb6-fidelity-oracle/rows-the-1368-rerun-overturned.md (#5977).
     [Fact]
-    public async Task An_undeclared_receiver_still_raises_91()
+    public async Task An_undeclared_receiver_raises_424()
     {
         await RunClasses("""
             On Error Resume Next
@@ -169,7 +170,7 @@ public class SetMemberLeadTests : BaseVBTestFixture
             Debug.Print Err.Number
 
             """, ("Box", Box));
-        AssertDebugLog([new Vb6Value(91L)]);
+        AssertDebugLog([new Vb6Value(424L)]);
     }
 
     [Fact]

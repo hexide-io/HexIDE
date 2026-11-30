@@ -12,6 +12,27 @@ public static class PreservedControlText
 {
     private static readonly Regex TabIndexLine = new(@"^TabIndex\s*=\s*(\d+)", RegexOptions.IgnoreCase);
 
+    /// <summary>The deepest control in a carried block, counting the block's own control as level 1.</summary>
+    internal static int NestingDepth(string text)
+    {
+        var depth = 0;
+        var maxDepth = 0;
+        for (var start = 0; start < text.Length;)
+        {
+            var (end, next) = SourceLines.LineAt(text, start);
+            var line = text.AsSpan(start, end - start).Trim();
+            if (line.StartsWith("Begin ", StringComparison.OrdinalIgnoreCase))
+            {
+                depth++;
+                maxDepth = Math.Max(maxDepth, depth);
+            }
+            else if (line.Equals("End", StringComparison.OrdinalIgnoreCase))
+                depth--;
+            start = next;
+        }
+        return maxDepth;
+    }
+
     /// <summary>
     /// The TabIndex of each control in a preserved block, its own and those nested in it. Such a control keeps its
     /// place in the tab order, so a new control must not take its number (#925). A line inside a

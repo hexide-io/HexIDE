@@ -47,7 +47,7 @@ public sealed class Vb6ToolchainReplacementTests : IDisposable
 
     private ProjectDefinition Project()
     {
-        var result = TestHelpers.CreateProjectWithForm();
+        var result = StandInForms.CreateProjectWithForm();
         result.AbsolutePath = Path.Combine(directory, "Test.vbp");
         result.UnknownPreSectionLines.Add((0, "ExeName32=\"Output.exe\""));
         File.WriteAllText(result.AbsolutePath, "Type=Exe\r\nExeName32=\"Output.exe\"\r\n");

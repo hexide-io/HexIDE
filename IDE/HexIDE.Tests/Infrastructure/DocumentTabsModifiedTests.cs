@@ -21,7 +21,7 @@ namespace HexIDE.Tests.Infrastructure;
 /// </summary>
 public sealed class DocumentTabsModifiedTests : IDisposable
 {
-    private readonly ProjectDefinition project = TestHelpers.CreateProjectWithForm("Project1");
+    private readonly ProjectDefinition project = StandInForms.CreateProjectWithForm("Project1");
     private readonly IProjectService service = Substitute.For<IProjectService>();
     private readonly EventBus bus = new();
     private readonly IDocumentDockService dock = Substitute.For<IDocumentDockService>();

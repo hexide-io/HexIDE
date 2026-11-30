@@ -460,6 +460,7 @@
     "Str.Tool.ObjectBrowser.Search.Failed": "Pretragu nije moguće završiti. Pogledajte dnevnik za detalje.",
     "Str.Dialog.UnfaithfulSave.Body.One": "Ovaj obrazac nije sačuvan jer HexIDE još ne može verno da ga reprodukuje:\n\n{0}\n\nNjegova datoteka na disku nije izmenjena. Čuvanje bi neprimetno promenilo obrazac — Visual Basic 6 otvara rezultat bez prigovora, pa se oštećenje lako previdi — zato ga HexIDE ostavlja netaknutog da ga ne bi oštetio.",
     "Str.Dialog.UnfaithfulSave.Body.Many": "Ovi obrasci nisu sačuvani jer HexIDE još ne može verno da ih reprodukuje:\n\n{0}\n\nNjihove datoteke na disku nisu izmenjene. Čuvanje bi neprimetno promenilo obrasce — Visual Basic 6 otvara rezultate bez prigovora, pa se oštećenje lako previdi — zato ih HexIDE ostavlja netaknute da ih ne bi oštetio.",
+    "Str.Designer.NestingLimit": "{0} ne može da se postavi ovde: VB6 dozvoljava najviše 24 nivoa ugnežđivanja kontrola ispod obrasca.",
     "Str.Designer.ReadOnly.Banner": "Samo za čitanje — HexIDE još ne može verno da reprodukuje ovaj obrazac, pa bi ga čuvanje promenilo. Možete ga pregledati i pokrenuti, ali izmene neće biti sačuvane.",
     "Str.ContributedProject.FormReadOnly": "Samo za čitanje — dodatak koji je ovo pročitao ne može to da upiše nazad, pa izmene neće biti sačuvane.",
     "Str.ContributedProject.DesignerModuleReadOnly": "Samo za čitanje — {1} je naveo '{0}' kao modul koda, ali to je datoteka dizajnera i ne može se bezbedno sačuvati.",

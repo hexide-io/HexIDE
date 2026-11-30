@@ -79,7 +79,11 @@ public class VbErr(Func<string>? projectName = null) : ICSharpProxy, ICSharpProp
         number = number is 0 or 65536 or int.MaxValue ? 5 : MapNumber(number);
         if (number == 0)
         {
-            Clear();
+            // &H800A0000 retains Description and Source (#5977). A prior nonzero Number is unmeasured.
+            // Keep clearing Number, HelpFile and HelpContext as before.
+            Number = 0;
+            HelpFile = "";
+            HelpContext = 0;
             return;
         }
         Number = number;

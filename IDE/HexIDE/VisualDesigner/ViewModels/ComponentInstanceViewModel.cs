@@ -210,9 +210,11 @@ public partial class ComponentInstanceViewModel : ObservableObject
                 return new Rect(0, 0, parentViewModel.Form.Width, parentViewModel.Form.Height);
 
             var inset = container.ClientInset;
+            // Read both coordinates in one walk. Asking for Left and Top separately doubles the work at each level.
+            var parentBounds = container.ContainerBounds;
             return new Rect(
-                container.Left + inset.Left,
-                container.Top + inset.Top,
+                parentBounds.X + container.RelativeLeft + inset.Left,
+                parentBounds.Y + container.RelativeTop + inset.Top,
                 Math.Max(0, container.Width - inset.Left - inset.Right),
                 Math.Max(0, container.Height - inset.Top - inset.Bottom));
         }

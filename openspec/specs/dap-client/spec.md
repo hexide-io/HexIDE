@@ -285,8 +285,9 @@ or does not claim the project, the status bar SHALL report it once per project i
 usual default. The usual default SHALL be the interpreter for projects it runs or, for a project whose type
 came from an add-in, that same add-in's first registered launch when it runs the project. Applying a profile default
 SHALL leave the user sidecar and project files untouched. The status bar SHALL name the default launch and direct
-the user to Run > F5 Runs once per project in a session. Run > F5 Runs SHALL list the interpreter and every
-contributed launch that runs the startup project, with the effective choice checked. The choice SHALL be remembered
+the user to Run > F5 Runs once per project in a session. Run > F5 Runs SHALL list every contributed launch
+that runs the startup project, with the effective choice checked. It SHALL list In the IDE only if the IDE's
+own run engine can start the project or In the IDE is the project's stored choice. The choice SHALL be remembered
 per project, for that user, in the user sidecar, by the contributing add-in's id and the launch's title. A
 chosen launch that is gone or no longer runs the project SHALL leave F5 to the interpreter, with a status
 message that says so, and SHALL stay chosen, shown under F5 Runs as not available so the user can set it
@@ -324,6 +325,12 @@ whether or not the add-in heeds its cancellation.
 - **WHEN** that add-in has registered a launch that runs the project
 - **THEN** F5 runs the first launch that add-in registered, and F5 Runs checks it
 - **AND** the status bar names it and points to F5 Runs once per project in the session
+
+#### Scenario: The IDE's run engine cannot start an add-in project
+- **GIVEN** the IDE's own run engine cannot start the startup project and an add-in offers a launch for it
+- **WHEN** the user opens the Run menu
+- **THEN** F5 Runs lists the launch and checks it if it is the effective choice
+- **AND** In the IDE appears only for a stored In the IDE choice, which is shown checked
 
 #### Scenario: The user chooses the launch for F5
 - **WHEN** the user chooses the launch under F5 Runs, and presses F5

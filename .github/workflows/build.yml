@@ -827,6 +827,9 @@ jobs:
       - name: Self-test the hygiene guard
         run: bash scripts/check-tree-hygiene.selftest.sh
 
+      - name: Self-test the pack conflict resolver
+        run: bash scripts/resolve-pack-conflicts.selftest.sh
+
       - name: Self-test the published-release guard
         run: bash scripts/check-release-unpublished.selftest.sh
 

@@ -56,6 +56,8 @@ internal static class VbIntrinsicNames
         "Clipboard", "Printer", "Printers"
     };
 
+    internal static bool IsBuiltInObject(string name) => ObjectNames.Contains(name);
+
     /// <summary>
     /// Called only after normal name resolution fails. These VB6 globals are objects, never implicitly
     /// declared Empty variables (#871). A declared name, a program global seeded as App is, and Screen and Forms, reached
@@ -63,7 +65,7 @@ internal static class VbIntrinsicNames
     /// </summary>
     internal static void RefuseMissingObject(string name)
     {
-        if (ObjectNames.Contains(name))
+        if (IsBuiltInObject(name))
             throw new NotImplementedException(name + " is a VB6 built-in object that HexIDE does not implement yet (#871)");
     }
 }

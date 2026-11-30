@@ -1,4 +1,6 @@
+using System.Globalization;
 using System.Threading.Tasks;
+using HexIDE.Runtime.Interpreter;
 
 namespace HexIDE.Runtime.Tests;
 
@@ -209,6 +211,86 @@ public class BitwiseOperatorTests : BaseVBTestFixture
             Debug.Print CStr(VarType(result))
             """);
         AssertDebugLog([expected, varType.ToString(System.Globalization.CultureInfo.InvariantCulture)]);
+    }
+
+    // #5914: vb6.exe SP6, native and p-code, with each result assigned to a Variant.
+    [Theory]
+    [InlineData("CDate(2) And 3", "2", 3)]
+    [InlineData("CDate(2) Or 1", "3", 3)]
+    [InlineData("CDate(2) Xor 1", "3", 3)]
+    [InlineData("Not CDate(2)", "-3", 3)]
+    [InlineData("CDate(2.5) And 3", "2", 3)]
+    [InlineData("CDate(3.5) Or 0", "4", 3)]
+    [InlineData("CDate(0.75) And 1", "1", 3)]
+    [InlineData("#1/1/1900# And 1", "0", 3)]
+    [InlineData("CDate(-1) And 1", "1", 3)]
+    [InlineData("""CDate("12/31/9999 23:59:59") And 1""", "0", 3)]
+    [InlineData("CByte(3) And CDate(2)", "2", 3)]
+    [InlineData("\"2.5\" And 3", "2", 3)]
+    [InlineData("\"3.5\" Or 0", "4", 3)]
+    [InlineData("Not \"2.5\"", "-3", 3)]
+    [InlineData("\"1e1\" And 15", "10", 3)]
+    [InlineData("\" 4 \" And 7", "4", 3)]
+    [InlineData("\"&H10\" Or 1", "17", 3)]
+    [InlineData("\"-2.5\" And -1", "-2", 3)]
+    [InlineData("\"2147483647.4\" And 1", "1", 3)]
+    [InlineData("CInt(3) Or \"4\"", "7", 3)]
+    [InlineData("CDate(2.5) Eqv 3", "-2", 3)]
+    [InlineData("CDate(2) Imp 1", "-3", 3)]
+    [InlineData("CDate(3.5) Imp 0", "-5", 3)]
+    [InlineData("\"2.5\" Eqv 3", "-2", 3)]
+    [InlineData("\"1e1\" Imp 0", "-11", 3)]
+    [InlineData("\"&H10\" Eqv 16", "-1", 3)]
+    [InlineData("\"1,5\" And 7", "7", 3)]
+    [InlineData("CDate(0.75) And Null", "Null", 1)]
+    [InlineData("CDate(0.4) And Null", "0", 3)]
+    [InlineData("CDate(1.5) Or Null", "2", 3)]
+    [InlineData("CDate(0.25) Or Null", "Null", 1)]
+    [InlineData("\"2.5\" And Null", "Null", 1)]
+    [InlineData("\"0.4\" And Null", "0", 3)]
+    [InlineData("\"1.5\" Or Null", "2", 3)]
+    [InlineData("\"1e1\" Or Null", "10", 3)]
+    [InlineData("\"0.4\" Or Null", "Null", 1)]
+    [InlineData("\"2.5\" Xor Null", "Null", 1)]
+    [InlineData("CDate(2.5) Imp Null", "-3", 3)]
+    [InlineData("Null Imp \"2.5\"", "2", 3)]
+    public async Task DateAndNumericStringOperandsRoundToLong(string expression, string expected, int varType)
+    {
+        // The measurements use point decimals, comma grouping and month-first date text.
+        using var locale = VbLocale.Use(new CultureInfo("en-US", false));
+        await Run($"""
+            Dim result As Variant
+            On Error Resume Next
+            result = {expression}
+            If Err.Number <> 0 Then
+                Debug.Print "Err " & CStr(Err.Number)
+            ElseIf IsNull(result) Then
+                Debug.Print "Null"
+            Else
+                Debug.Print CStr(result)
+            End If
+            Debug.Print CStr(VarType(result))
+            """);
+        AssertDebugLog([expected, varType.ToString(CultureInfo.InvariantCulture)]);
+    }
+
+    // #5914: overflow is reported separately from text that cannot be parsed as a number.
+    [Theory]
+    [InlineData("\"3000000000\" And 1", "6")]
+    [InlineData("\"$3\" And 7", "13")]
+    [InlineData("\"True\" And 7", "13")]
+    [InlineData("\"12/31/1999\" And 7", "13")]
+    [InlineData("\"\" And Null", "13")]
+    public async Task InvalidNumericTextReportsTheMeasuredError(string expression, string expected)
+    {
+        using var locale = VbLocale.Use(new CultureInfo("en-US", false));
+        await Run($"""
+            Dim result As Variant
+            On Error Resume Next
+            result = {expression}
+            Debug.Print CStr(Err.Number)
+            """);
+        AssertDebugLog([expected]);
     }
 
     [Theory]

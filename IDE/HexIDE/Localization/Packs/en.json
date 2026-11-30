@@ -497,6 +497,7 @@
     "Str.Tool.ObjectBrowser.Search.Failed": "The search could not be completed. See the log for details.",
     "Str.Dialog.UnfaithfulSave.Body.One": "This form was not saved, because HexIDE cannot yet reproduce it faithfully:\n\n{0}\n\nIts file on disk is unchanged. Saving it would change the form silently — Visual Basic 6 opens the result without complaining, which is what makes the damage easy to miss — so HexIDE leaves it alone rather than damage it.",
     "Str.Dialog.UnfaithfulSave.Body.Many": "These forms were not saved, because HexIDE cannot yet reproduce them faithfully:\n\n{0}\n\nTheir files on disk are unchanged. Saving them would change the forms silently — Visual Basic 6 opens the results without complaining, which is what makes the damage easy to miss — so HexIDE leaves them alone rather than damage them.",
+    "Str.Designer.NestingLimit": "{0} can't go here: VB6 nests controls at most 24 levels below the form.",
     "Str.Designer.ReadOnly.Banner": "Read-only — HexIDE cannot yet reproduce this form faithfully, so saving it would change it. You can view and run it, but changes will not be saved.",
     "Str.ContributedProject.FormReadOnly": "Read-only — the add-in that read this can't write it back, so changes to it won't be saved.",
     "Str.ContributedProject.DesignerModuleReadOnly": "Read-only — {1} listed '{0}' as a code module, but it is a designer file and cannot be saved safely.",

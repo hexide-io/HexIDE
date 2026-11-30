@@ -499,6 +499,7 @@
     "Str.Tool.ObjectBrowser.Search.Failed": "Meklēšanu nevarēja pabeigt. Plašāku informāciju skatiet žurnālā.",
     "Str.Dialog.UnfaithfulSave.Body.One": "Šī forma netika saglabāta, jo HexIDE vēl nevar to precīzi atveidot:\n\n{0}\n\nTās fails diskā nav mainīts. Saglabāšana nemanāmi mainītu formu — Visual Basic 6 atver rezultātu bez iebildumiem, tāpēc bojājumu viegli nepamanīt. Tādēļ HexIDE atstāj to neskartu.",
     "Str.Dialog.UnfaithfulSave.Body.Many": "Šīs formas netika saglabātas, jo HexIDE vēl nevar tās precīzi atveidot:\n\n{0}\n\nTo faili diskā nav mainīti. Saglabāšana nemanāmi mainītu formas — Visual Basic 6 atver rezultātus bez iebildumiem, tāpēc bojājumus viegli nepamanīt. Tādēļ HexIDE atstāj tās neskartas.",
+    "Str.Designer.NestingLimit": "Šeit nevar novietot {0}: VB6 zem formas atļauj ne vairāk kā 24 vadīklu ligzdošanas līmeņus.",
     "Str.Designer.ReadOnly.Banner": "Tikai lasāma — HexIDE vēl nevar precīzi atveidot šo formu, tāpēc saglabāšana to mainītu. Varat to skatīt un palaist, bet izmaiņas netiks saglabātas.",
     "Str.ContributedProject.FormReadOnly": "Tikai lasāms — papildinājums, kas to nolasīja, nevar to ierakstīt atpakaļ, tāpēc izmaiņas netiks saglabātas.",
     "Str.ContributedProject.DesignerModuleReadOnly": "Tikai lasāms — {1} norādīja '{0}' kā koda moduli, taču tas ir noformētāja fails, kuru nevar droši saglabāt.",
