@@ -124,5 +124,20 @@ its own, called with each value shown, and `L` appends a line to a log. Both bui
 - **A statement after `Else:`** belongs to the `Else` branch: it runs only when the condition is false. The colon
   doesn't end the `If`.
 
+**`Else:` after a `Then` part, and `Then:` before `Else`** (the same day and builds, a later probe of six projects). In
+each, `Sub P(ByVal x As Boolean)` holds the line shown and then `L "n"`, and `Sub Main` calls `P True` then `P False`:
+
+| `P`'s `If` line | `P True` ran | `P False` ran |
+|---|---|---|
+| `If x Then L "t" Else: L "e"` | `t`, `n` | `e`, `n` |
+| `If x Then 100 Else: L "e"`, then `L "n"`, `Exit Sub`, `100 L "a"` | `a` | `e`, `n` |
+| `If x Then: L "t" Else L "e"` | **"Syntax error"**: it doesn't build | |
+| `If x Then: Else L "e"` | `n` | `e`, `n` |
+| `If x Then: Else: L "e"` | `n` | `e`, `n` |
+| `If x Then L "t1": L "t2" Else: L "e1": L "e2"` | `t1`, `t2`, `n` | `e1`, `e2`, `n` |
+
+So whatever precedes `Else`, the statements after `Else:` are the `Else` branch. A `Then:` may be followed by `Else`,
+but not by a statement and then `Else`.
+
 **Not measured:** a line number after `Then` that names a line in another procedure, which VB6 should refuse at compile
 time; and a label rather than a number after `Then`.
