@@ -136,6 +136,7 @@ with `defaults.json` in the same folder:
 | `menuVisibility` | No | `project.references` and `tools.references`, each `true` or `false`: which menu offers References. |
 | `toolbarVisibility` | No | `standard`, `edit`, `debug` and `form-editor`, each `true` or `false`. |
 | `settingsDefaults` | No | A file of starting settings, described below. |
+| `defaultRunner` | No | An F5 launch key such as `rdcore/RDCore` in the form `<add-in id>/<title>`. A stored choice under Run > F5 Runs takes precedence. If the launch is unavailable for the project, F5 uses the usual default and shows a status notice once per project in the session. |
 | `theme` | No | A theme file, in the format of the built-in packs in `IDE/HexIDE/Themes/Packs`. |
 | `keymap` | No | A keymap file, in the format of the built-in packs in `IDE/HexIDE/Keymaps/Packs`. |
 | `languageOverrides` | No | An object from a language id, such as `fr`, to a file of strings in the format of the language packs in `IDE/HexIDE/Localization/Packs`. It changes the wording of a language the IDE ships, and can't add one. |
@@ -179,7 +180,8 @@ names the profile and the file. The rules are in
   inspector's root, trust-anchor and first-party rows. A profile, including your `defaultProfile`, and a user's
   translation override of them are ignored and logged, as for the credits (#4060). Nor can your profile change
   what tells a person whether to trust an add-in: the consent dialog's verdicts, warnings and buttons, the
-  revocation and signing lines, and the add-in page's trust and consent status (#4121). Only a user's own
+  revocation and signing lines, and the add-in page's trust and consent status (#4121), nor the workspace file consent's
+  prompt and Allow, Deny and Allow Always, where a language server asks to write a file (#5890). Only a user's own
   translation of those applies. A translation file copied into the user's own translations folder counts as the
   user's; a pack you distribute goes through the package tier, which refuses a third party's text for these (#4181).
 - **Engine statements keep HexIDE's name.** Messages about what the interpreter or serializer implements,

@@ -295,6 +295,24 @@ not look for and one it cannot read, so the resources are lost even though they 
 - **WHEN** a designer type with its own companion convention is saved with binary resources
 - **THEN** the companion is written under that type's extension, not a form's
 
+### Requirement: TextBox text in a form companion
+
+A `VB.TextBox` SHALL load ASCII `Text` from a companion record whose declared length accounts for all of
+it: a one-byte length, `FF` and a two-byte length, or, after `$`, a four-byte length, little-endian. Any
+other record SHALL keep the form unsaveable. Saves of ASCII text up to 65,535 bytes SHALL follow the forms
+measured in [#5843](https://github.com/hexide-io/HexIDE/issues/5843).
+
+#### Scenario: Saving multi-line text
+- **WHEN** a multi-line TextBox holds non-empty ASCII text within the supported range
+- **THEN** the form writes a plain citation, with a one-byte length through 254 bytes and `FF` followed by a two-byte length from 255 bytes
+- **AND** multiple records are laid out in control order
+
+#### Scenario: Saving single-line or empty text
+- **WHEN** a single-line TextBox holds 131 or more ASCII characters within the supported range
+- **THEN** the form writes a dollar-prefixed citation with a four-byte length
+- **WHEN** a single-line TextBox holds 130 or fewer ASCII characters, or a multi-line TextBox is empty
+- **THEN** the text is quoted in the form and produces no companion record
+
 ### Requirement: A save SHALL NOT be able to destroy the previous version
 Writing a file SHALL be arranged so that the previous content survives intact until the new content is
 complete. Where a designer file has a binary companion, the two SHALL be treated as one artifact: a save
@@ -1301,6 +1319,35 @@ before it SHALL keep its default and be saved as written. VB6 measurements:
 - **GIVEN** a control with a single `Tag = abc` line
 - **WHEN** the form is loaded and saved
 - **THEN** the Tag keeps its default, the reader reports an invalid value, and the save preserves the raw line
+
+### Requirement: Fractional control positions keep their source text until edited
+
+The `.frm` reader SHALL apply the immediate form or PictureBox's scale to fractional `Left`, `Top`,
+`Width` and `Height`. In twips it SHALL convert to Single and round half to even. In pixels and user
+scale it SHALL truncate toward zero. For a position loaded by these rules, the writer SHALL preserve
+the source line while its value and container are unchanged. Otherwise it SHALL write whole twips.
+
+#### Scenario: A fractional position in a twips form
+
+- **GIVEN** a CommandButton with `Left = 3.4999999` and `Width = 1215.5` in a twips form
+- **WHEN** the form is loaded and saved without moving or resizing the button
+- **THEN** the model holds 4 and 1216 twips and the save preserves both source lines
+- **AND** after Left is set to 120 twips, the save writes `Left = 120` and preserves `Width = 1215.5`
+
+The examples follow the [VB6 load measurements](../../../docs/vb6-fidelity-oracle/a-property-named-twice-and-a-measurement-vb6-cant-set-in-a-frm.md#a-fractional-position-in-twips-and-in-a-container-that-isnt-twips-2026-11-21-4988-make-sp6)
+and [VB6 IDE save measurements](https://github.com/hexide-io/HexIDE/pull/5916) for #4988.
+
+#### Scenario: A pixel PictureBox on a twips form
+
+- **GIVEN** a CommandButton with `Left = 9.5` in a pixel PictureBox on a twips form
+- **WHEN** the form is loaded
+- **THEN** the button's Left holds 9 twips
+
+#### Scenario: The saved position is outside the measured rules
+
+- **GIVEN** a control in a Frame or another unmeasured container, a container in scale mode 2 or 4 through 7, or a pixel or user-scale position whose truncation depends on Single precision
+- **WHEN** the form is loaded and saved
+- **THEN** the position retains its existing handling
 
 ### Requirement: Damaged modelled property lines SHALL protect the original
 

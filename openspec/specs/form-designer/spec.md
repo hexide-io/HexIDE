@@ -292,6 +292,11 @@ both are deferred together rather than half-built.
 - **WHEN** the developer clicks the canvas away from any control
 - **THEN** the form itself becomes selected and no control remains selected
 
+#### Scenario: Clicking a control before its preview draws
+- **GIVEN** a control's item is in the first rendered frame but its preview image has not drawn yet
+- **WHEN** the developer clicks inside the item
+- **THEN** that control becomes selected, without waiting for the preview image (#5603)
+
 #### Scenario: Dragging a region across a container
 - **WHEN** a dragged region crosses a container and the controls it holds
 - **THEN** both the container and those controls are selected

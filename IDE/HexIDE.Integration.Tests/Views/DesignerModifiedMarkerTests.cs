@@ -27,7 +27,16 @@ namespace HexIDE.Integration.Tests.Views;
 public class DesignerModifiedMarkerTests
 {
     [AvaloniaFact]
-    public async Task Delete_from_a_focused_child_shows_the_docks_modified_marker()
+    public Task Delete_from_a_focused_child_shows_the_docks_modified_marker() =>
+        DeleteFromFocusedChild(() => Dispatcher.UIThread.RunJobs());
+
+    [AvaloniaFact]
+    public Task Delete_from_a_focused_child_before_its_preview_draws_shows_the_docks_modified_marker() =>
+        // #5603: commit the first layout and render it below, with neither a render-timer tick (UiThreadRender) nor
+        // the button's preview image (ControlRenderer.DrawContent, Loaded) in between.
+        DeleteFromFocusedChild(() => Dispatcher.UIThread.RunJobs(DispatcherPriority.Render));
+
+    private static async Task DeleteFromFocusedChild(Action runJobs)
     {
         var dir = Path.Join(Path.GetTempPath(), "hexide-marker-" + Guid.NewGuid().ToString("N"));
         Directory.CreateDirectory(dir);
@@ -63,7 +72,7 @@ public class DesignerModifiedMarkerTests
         {
             (await service.SaveForm(form, saveAs: false, interactive: false)).Should().BeTrue();
             window.Show();
-            Dispatcher.UIThread.RunJobs();
+            runJobs();
             var marker = tabs.GetVisualDescendants().OfType<TextBlock>().Single(t => t.Text == "*");
             marker.IsEffectivelyVisible.Should().BeFalse();
             window.UpdateLayout();

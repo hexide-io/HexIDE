@@ -16,13 +16,15 @@ internal sealed class ProfileSnapshot
     public ImmutableArray<string>? ProjectTypes { get; }
     public ImmutableDictionary<string, bool> MenuVisibility { get; }
     public ImmutableDictionary<string, bool> ToolbarVisibility { get; }
+    public string? DefaultRunner { get; }
 
     public ProfileSnapshot(int schemaVersion, string id, string source,
         string? keymap = null, string? theme = null, string? settingsDefaults = null,
         IEnumerable<KeyValuePair<string, string>>? languageOverrides = null,
         IEnumerable<string>? projectTypes = null,
         IEnumerable<KeyValuePair<string, bool>>? menuVisibility = null,
-        IEnumerable<KeyValuePair<string, bool>>? toolbarVisibility = null)
+        IEnumerable<KeyValuePair<string, bool>>? toolbarVisibility = null,
+        string? defaultRunner = null)
     {
         SchemaVersion = schemaVersion;
         Id = id;
@@ -37,5 +39,6 @@ internal sealed class ProfileSnapshot
             ?? ImmutableDictionary<string, bool>.Empty;
         ToolbarVisibility = toolbarVisibility?.ToImmutableDictionary(StringComparer.Ordinal)
             ?? ImmutableDictionary<string, bool>.Empty;
+        DefaultRunner = defaultRunner;
     }
 }

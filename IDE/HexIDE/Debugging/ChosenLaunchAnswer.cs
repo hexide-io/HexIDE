@@ -32,7 +32,8 @@ internal sealed class ChosenLaunchAnswer
     private readonly IRunChoiceStore _choices;
     private readonly object _gate = new();
     private readonly List<INotifyPropertyChanged> _members = [];
-    private (ProjectDefinition Project, string Key, ContributedDebugLaunch Launch, bool Claims)? _kept;
+    // The profile's launch may decline the project, leaving a second launch to ask about as the project's default.
+    private readonly Dictionary<ContributedDebugLaunch, bool> _answers = new(ReferenceEqualityComparer.Instance);
     private ProjectDefinition? _watched;
     private int _version;
 
@@ -41,6 +42,7 @@ internal sealed class ChosenLaunchAnswer
         _launches = launches;
         _choices = choices;
         launches.LaunchesChanged += LaunchesChanged;
+        choices.ChoiceChanged += ChoiceChanged;
         projects.ProjectUnloaded += ProjectUnloaded;
     }
 
@@ -52,7 +54,8 @@ internal sealed class ChosenLaunchAnswer
     {
         get
         {
-            lock (_gate) return _kept is { } kept ? (kept.Project, kept.Launch) : null;
+            lock (_gate)
+                return _watched is { } project && _answers.Keys.FirstOrDefault() is { } launch ? (project, launch) : null;
         }
     }
 
@@ -66,52 +69,64 @@ internal sealed class ChosenLaunchAnswer
     }
 
     /// <summary>The chosen launch, while it is registered and its kept answer is that it runs the project; null otherwise.</summary>
-    public ContributedDebugLaunch? Kept(ProjectDefinition project)
-    {
-        if (Chosen(project) is not var (key, launch))
-        {
-            Release();
-            return null;
-        }
-        lock (_gate)
-            // The registration itself, not its value: a launch contributed again is another, which may answer otherwise.
-            if (_kept is { } kept && kept.Project == project && kept.Key == key && ReferenceEquals(kept.Launch, launch))
-                return kept.Claims ? launch : null;
-        return Answer(project, key, launch);
-    }
+    public ContributedDebugLaunch? Kept(ProjectDefinition project) =>
+        Resolve(project, fresh: false, out _, out _);
 
     /// <summary>The chosen launch, while it is registered and says, asked now, that it runs the project; null otherwise.</summary>
-    public ContributedDebugLaunch? Ask(ProjectDefinition project)
+    public ContributedDebugLaunch? Ask(ProjectDefinition project, out string? key, out string? unavailableProfileRunner) =>
+        Resolve(project, fresh: true, out key, out unavailableProfileRunner);
+
+    private ContributedDebugLaunch? Resolve(ProjectDefinition project, bool fresh, out string? key,
+        out string? unavailableProfileRunner)
     {
-        if (Chosen(project) is var (key, launch)) return Answer(project, key, launch);
-        Release();
+        ContributedDebugLaunch? profile = null;
+        bool profileClaims = false;
+        key = _launches.ChoiceFor(project, _choices, CheckProfile, out unavailableProfileRunner);
+        if (key is not null && _launches.Find(key) is { } launch)
+        {
+            var claims = ReferenceEquals(launch, profile) ? profileClaims : Answer(project, launch, fresh);
+            return claims ? launch : null;
+        }
+        if (profile is null) Release();
         return null;
+
+        bool CheckProfile(ContributedDebugLaunch candidate)
+        {
+            profile = candidate;
+            return profileClaims = Answer(project, candidate, fresh);
+        }
     }
 
-    private (string Key, ContributedDebugLaunch Launch)? Chosen(ProjectDefinition project) =>
-        _launches.ChoiceFor(project, _choices) is { } key && _launches.Find(key) is { } launch ? (key, launch) : null;
-
-    private ContributedDebugLaunch? Answer(ProjectDefinition project, string key, ContributedDebugLaunch launch)
+    private bool Answer(ProjectDefinition project, ContributedDebugLaunch launch, bool fresh)
     {
         int version;
         lock (_gate)
         {
             Watch(project);
+            // The registration itself, not its value: a launch contributed again is another, which may answer otherwise.
+            if (!fresh && _answers.TryGetValue(launch, out var kept)) return kept;
             version = _version;
         }
         // The launch is asked outside the lock, as it is the add-in's code; what changed meanwhile wins over its answer.
         var claims = _launches.Claims(launch, project);
         lock (_gate)
-            if (_version == version) _kept = (project, key, launch, claims);
-        return claims ? launch : null;
+        {
+            if (_version == version)
+            {
+                if (ReferenceEquals(_launches.Find(launch.Key), launch)) _answers[launch] = claims;
+                else Release();
+            }
+        }
+        return claims;
     }
 
     private void LaunchesChanged()
     {
         lock (_gate)
-            if (_kept is not { } kept || ReferenceEquals(_launches.Find(kept.Key), kept.Launch)) return;
-        Release();
+            if (_answers.Keys.Any(launch => !ReferenceEquals(_launches.Find(launch.Key), launch))) Release();
     }
+
+    private void ChoiceChanged(ProjectDefinition project) => ProjectUnloaded(project);
 
     private void ProjectUnloaded(ProjectDefinition project)
     {
@@ -125,7 +140,7 @@ internal sealed class ChosenLaunchAnswer
         lock (_gate)
         {
             _version++;
-            _kept = null;
+            _answers.Clear();
             Unwatch();
         }
     }
@@ -133,7 +148,7 @@ internal sealed class ChosenLaunchAnswer
     private void Watch(ProjectDefinition project)
     {
         if (_watched == project) return;
-        Unwatch();
+        Release();
         _watched = project;
         project.PropertyChanged += ProjectChanged;
         project.ObjectReferencesChanged += ReferencesChanged;
@@ -195,8 +210,8 @@ internal sealed class ChosenLaunchAnswer
         lock (_gate)
         {
             _version++;
-            if (_kept is null) return;
-            _kept = null;
+            if (_answers.Count == 0) return;
+            _answers.Clear();
         }
         Forgotten?.Invoke();
     }

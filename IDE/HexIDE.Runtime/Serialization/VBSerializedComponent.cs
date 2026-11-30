@@ -11,7 +11,7 @@ public class VBSerializedComponent
     // Assignments in source order, including duplicates (#4096). Properties remains the final-value bag.
     public List<KeyValuePair<string, object>> PropertyAssignments { get; } = new();
     // Scalar text before ParseValue, aligned with PropertyAssignments; null for property blocks (#4317).
-    internal List<string?> PropertyValueTexts { get; } = new();
+    internal List<(string? Value, string? Line)> PropertyValueTexts { get; } = new();
     public List<VBSerializedComponent> SubComponents { get; } = new List<VBSerializedComponent>();
 
     // Raw lines for each property entry, in file order.

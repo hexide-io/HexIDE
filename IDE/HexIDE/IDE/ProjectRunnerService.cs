@@ -56,6 +56,7 @@ public partial class ProjectRunnerService : IProjectRunnerService
     private readonly IStatusBarService? statusBar;
     private readonly CodeTrust? trust;
     private readonly System.Runtime.CompilerServices.ConditionalWeakTable<ProjectDefinition, object> defaultNotices = new();
+    private readonly System.Runtime.CompilerServices.ConditionalWeakTable<ProjectDefinition, object> profileRunnerNotices = new();
 
     // A Run-To-Cursor target requested while IDLE — applied AFTER the run-start Reset (which clears the controller's
     // target), so the fresh run breaks at it. Consumed once in RunProject.
@@ -436,12 +437,15 @@ public partial class ProjectRunnerService : IProjectRunnerService
     {
         if (archives?.IsActive == true) return;
         if (projectManager.StartupProject is not { } startupProject) return;
-        if (LaunchChosenFor(startupProject) is { } launch)
-        {
+        if (LaunchChosenFor(startupProject, out var unavailableProfileRunner) is { } launch)
             StartContributedLaunch(launch, startupProject);
-            return;
-        }
-        RunProject(startupProject);
+        else
+            RunProject(startupProject);
+
+        // Entering Run mode updates the status bar. Show the profile's fallback notice after that update.
+        if (unavailableProfileRunner is { } key && profileRunnerNotices.TryAdd(startupProject, new object()))
+            statusBar?.SetTemporaryMessage(
+                string.Format(localization.GetString("Str.Debug.RunWith.ProfileRunnerUnavailable"), key), TimeSpan.FromSeconds(10));
     }
 
     /// <inheritdoc />
@@ -458,17 +462,19 @@ public partial class ProjectRunnerService : IProjectRunnerService
     // The effective F5 launch, from the user's choice or the project's add-in default. A choice whose launch is gone,
     // or no longer runs this project, falls back to the interpreter and says so; it stays chosen, for when the add-in
     // is back. The launch is asked now, whatever F5's state kept of its last answer.
-    private ContributedDebugLaunch? LaunchChosenFor(ProjectDefinition project)
+    private ContributedDebugLaunch? LaunchChosenFor(ProjectDefinition project, out string? unavailableProfileRunner)
     {
-        if (chosenLaunch is null || runChoices is null || debugLaunches?.ChoiceFor(project, runChoices) is not { } key) return null;
-        if (chosenLaunch.Ask(project) is { } launch)
+        unavailableProfileRunner = null;
+        if (chosenLaunch is null) return null;
+        if (chosenLaunch.Ask(project, out var key, out unavailableProfileRunner) is { } launch)
         {
             NoticeDefault(project, launch);
             return launch;
         }
-        statusBar?.SetTemporaryMessage(
-            string.Format(localization.GetString("Str.Debug.RunWith.Unavailable"), ContributedDebugLaunch.TitleOf(key)),
-            TimeSpan.FromSeconds(10));
+        if (key is not null)
+            statusBar?.SetTemporaryMessage(
+                string.Format(localization.GetString("Str.Debug.RunWith.Unavailable"), ContributedDebugLaunch.TitleOf(key)),
+                TimeSpan.FromSeconds(10));
         return null;
     }
 

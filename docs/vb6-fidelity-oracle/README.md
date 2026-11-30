@@ -495,6 +495,29 @@ build the VB6 IDE runs; a native-only row remains provisional until p-code has a
 and [native compiler switches](the-native-builds-hidden-switches-and-where-vb6exe-finds-c2-and-link.md).
 Add new findings to the subject file, and add a subject to the index when needed.
 
+### A rule names the row that tells it apart
+
+A sentence that states a rule beyond its rows, with words such as "always", "never", "every", "any", "whatever"
+or "for the same reason", names the row where that rule parts from its nearest rival, and the rival it rules out:
+
+`(discriminating: <row>; rules out <rival rule>)`
+
+- **`<row>`** is the row's first cell exactly as its table writes it: an ID such as `R2`, or the probe in
+  backticks. Separate several with commas.
+- **The rival rule** is the reading a careful reader could otherwise take from the same rows. Naming it is what
+  the marker is for: a row can exist and still fit both readings, as #4241's only nested row did.
+
+Two other answers need no row:
+
+- **`(scope: the rows above)`:** the sentence describes only the measured rows and generalises nothing.
+  Rewording it so it plainly says that is often better.
+- **`(no rule fits)`:** measured, with no rule we would defend, as above. A sentence may say "never" about what
+  was seen without being pushed into inventing a rule.
+
+#5652's check reads prose, not table lines. It confirms that each named row is the first cell of a row on the
+same page, and lists a generalising sentence with no marker in its paragraph. Whether the row really tells the
+two rules apart is the reviewer's call. Existing pages aren't swept; the marker applies to new and edited text.
+
 This in-tree split prepares the move decided in #1216: `hexide-io/vb6-behaviour`, with measurements
 under CC BY 4.0 and probe code under MIT. The neutral repository will be created after this split lands.
 
@@ -542,6 +565,8 @@ added afterwards.
 - [`IsMissing`, and the shape of an omitted argument (2026-09-01)](ismissing-and-the-shape-of-an-omitted-argument.md#ismissing-and-the-shape-of-an-omitted-argument-2026-09-01)
 - [A control VB6 cannot load renders as an empty box (2026-09-01, design-time)](a-control-vb6-cannot-load-renders-as-an-empty-box.md#a-control-vb6-cannot-load-renders-as-an-empty-box-2026-09-01-design-time)
 - [Bitwise And / Or / Xor / Not — the result-type ladder (2026-09-02, #166)](bitwise-and--or--xor--not--the-result-type-ladder.md#bitwise-and--or--xor--not--the-result-type-ladder-2026-09-02-166)
+- [Null with And, Or and Xor: a rule that fits every row (2026-11-30, #5876, SP6)](bitwise-and--or--xor--not--the-result-type-ladder.md#null-with-and-or-and-xor-a-rule-that-fits-every-row-2026-11-30-5876-sp6)
+- [A Date, or numeric text, as an operand of `And`, `Or`, `Xor` or `Not` (2026-11-30, #5914, SP6)](a-date-or-numeric-text-in-a-bitwise-operator.md#a-date-or-numeric-text-as-an-operand-of-and-or-xor-or-not-2026-11-30-5914-sp6)
 - [DefType — default typing by first letter (2026-09-02, #169)](deftype--default-typing-by-first-letter.md#deftype--default-typing-by-first-letter-2026-09-02-169)
 - [Variant arithmetic promotes; a declared type is a ceiling (2026-09-02, #122)](variant-arithmetic-promotes-a-declared-type-is-a-ceiling.md#variant-arithmetic-promotes-a-declared-type-is-a-ceiling-2026-09-02-122)
 - [Member chains, including module-qualified ones (2026-09-02, #173)](member-chains-including-module-qualified-ones.md#member-chains-including-module-qualified-ones-2026-09-02-173)
@@ -555,6 +580,7 @@ added afterwards.
 - [Line continuations and statement separators (2026-09-02)](line-continuations-and-statement-separators.md#line-continuations-and-statement-separators-2026-09-02)
 - [Enums (2026-09-03)](enums.md#enums-2026-09-03)
 - [An Enum member whose bracketed name holds a dot (2026-11-28, #5833, SP6)](enums.md#an-enum-member-whose-bracketed-name-holds-a-dot-2026-11-28-5833-sp6)
+- [What a bracketed Enum member holds, and what reading it gives (2026-11-30, #5833, SP6)](enums.md#what-a-bracketed-enum-member-holds-and-what-reading-it-gives-2026-11-30-5833-sp6)
 - [Module scope for Types and Enums (2026-09-03)](module-scope-for-types-and-enums.md#module-scope-for-types-and-enums-2026-09-03)
 - [What the corpus PRINTS, not just whether it parses (2026-09-03)](what-the-corpus-prints-not-just-whether-it-parses.md#what-the-corpus-prints-not-just-whether-it-parses-2026-09-03)
 - [`Select Case` layout — colons, blank lines, and continuations (2026-09-03)](select-case-layout--colons-blank-lines-and-continuations.md#select-case-layout--colons-blank-lines-and-continuations-2026-09-03)
@@ -681,6 +707,7 @@ added afterwards.
 - [What VB6's designer saves for a Line (2026-11-21, #163, SP6)](the-line-control.md#what-vb6s-designer-saves-for-a-line-2026-11-21-163-sp6)
 - [A Line's ends follow its container's current scale, whatever unit it was loaded in (2026-11-23, #5530, SP6)](the-line-control.md#a-lines-ends-follow-its-containers-current-scale-whatever-unit-it-was-loaded-in-2026-11-23-5530-sp6)
 - [A Line's ends add its container's origin (2026-11-23, #5530, SP6)](the-line-control.md#a-lines-ends-add-its-containers-origin-2026-11-23-5530-sp6)
+- [Which click in VB6's designer selects a Line (2026-11-30, #163, design-time, IDE, SP6)](the-line-control.md#which-click-in-vb6s-designer-selects-a-line-2026-11-30-163-design-time-ide-sp6)
 - [Sequential files (2026-10-17, #1145)](sequential-files.md#sequential-files-2026-10-17-1145)
 - [The CommonDialog control (2026-10-17, #1084)](the-commondialog-control.md#the-commondialog-control-2026-10-17-1084)
 - [A font's size, and the default font (2026-10-22, #910)](a-fonts-size-and-the-default-font.md#a-fonts-size-and-the-default-font-2026-10-22-910)
@@ -692,6 +719,7 @@ added afterwards.
 - [File-number hashes and date literals (2026-10-17, #1146)](file-number-hashes-and-date-literals.md#file-number-hashes-and-date-literals-2026-10-17-1146)
 - [Which number of a date literal is the month, an invalid day, and a year below 100 (2026-11-30, #5877, SP6)](file-number-hashes-and-date-literals.md#which-number-of-a-date-literal-is-the-month-an-invalid-day-and-a-year-below-100-2026-11-30-5877-sp6)
 - [An invalid date literal in `#If` and `#ElseIf` (2026-11-30, #5877, SP6)](an-invalid-date-literal-in-if-and-elseif.md#an-invalid-date-literal-in-if-and-elseif-2026-11-30-5877-sp6)
+- [Explained: a directive whose expression doesn't parse is an ordinary line (2026-11-30, #5884, SP6)](an-invalid-date-literal-in-if-and-elseif.md#explained-a-directive-whose-expression-doesnt-parse-is-an-ordinary-line-2026-11-30-5884-sp6)
 - [Missing built-in objects and shadowing (#871, 2026-10-17)](missing-built-in-objects-and-shadowing.md#missing-built-in-objects-and-shadowing-871-2026-10-17)
 - [Text Clipboard (#1156, 2026-10-17)](text-clipboard.md#text-clipboard-1156-2026-10-17)
 - [A TextBox's MultiLine and ScrollBars (2026-10-22, #1340)](a-textboxs-multiline-and-scrollbars.md#a-textboxs-multiline-and-scrollbars-2026-10-22-1340)
@@ -707,6 +735,8 @@ added afterwards.
 - [Which values a .frm line can hold, by the property's type (2026-11-19, #4317, `/make`, SP6)](a-property-named-twice-and-a-measurement-vb6-cant-set-in-a-frm.md#which-values-a-frm-line-can-hold-by-the-propertys-type-2026-11-19-4317-make-sp6)
 - [What an accepted text reads as, and more texts by type (2026-11-20, #4988, `/make`, SP6)](a-property-named-twice-and-a-measurement-vb6-cant-set-in-a-frm.md#what-an-accepted-text-reads-as-and-more-texts-by-type-2026-11-20-4988-make-sp6)
 - [A fractional position in twips, and in a container that isn't twips (2026-11-21, #4988, `/make`, SP6)](a-property-named-twice-and-a-measurement-vb6-cant-set-in-a-frm.md#a-fractional-position-in-twips-and-in-a-container-that-isnt-twips-2026-11-21-4988-make-sp6)
+- [What VB6's IDE saves for a fractional position (2026-11-30, #4988, IDE, SP6)](a-property-named-twice-and-a-measurement-vb6-cant-set-in-a-frm.md#what-vb6s-ide-saves-for-a-fractional-position-2026-11-30-4988-ide-sp6)
+- [How deep VB6 lets controls nest in a form (2026-11-30, #5942, `/make` and IDE, SP6)](how-deep-controls-nest-in-a-form.md#how-deep-vb6-lets-controls-nest-in-a-form-2026-11-30-5942-make-and-ide-sp6)
 - [ToolTipText: which controls have it (2026-10-23, #1403)](tooltiptext-which-controls-have-it.md#tooltiptext-which-controls-have-it-2026-10-23-1403)
 - [What Save Project As does to the paths in a project file (2026-10-22, #1406)](what-save-project-as-does-to-the-paths-in-a-project-file.md#what-save-project-as-does-to-the-paths-in-a-project-file-2026-10-22-1406)
 - [Where and how VB6 writes a project's description (2026-10-22, #42)](where-and-how-vb6-writes-a-projects-description.md#where-and-how-vb6-writes-a-projects-description-2026-10-22-42)
@@ -768,6 +798,7 @@ added afterwards.
 - [What the Properties window's object box lists, and in what order (2026-11-18, #1520, design-time, IDE, SP6)](what-the-properties-windows-object-box-lists.md#what-the-properties-windows-object-box-lists-and-in-what-order-2026-11-18-1520-design-time-ide-sp6)
 - [A UserControl's and a PropertyPage's own events (2026-10-24, #1632, design-time, IDE, release build and SP6)](a-usercontrols-and-a-propertypages-own-events.md#a-usercontrols-and-a-propertypages-own-events-2026-10-24-1632-design-time-ide-release-build-and-sp6)
 - [A PropertyPage's VB_Exposed, saved without an edit (2026-11-21, #1661, design-time, IDE, SP6)](a-usercontrols-and-a-propertypages-own-events.md#a-propertypages-vb_exposed-saved-without-an-edit-2026-11-21-1661-design-time-ide-sp6)
+- [An MDIForm's root in the code window, and its Properties window (2026-11-30, #5887, design-time, IDE, SP6)](a-usercontrols-and-a-propertypages-own-events.md#an-mdiforms-root-in-the-code-window-and-its-properties-window-2026-11-30-5887-design-time-ide-sp6)
 - [The procedure a designer double-click writes for each control (2026-11-17, #4411, design-time, IDE, SP6)](the-procedure-a-designer-double-click-writes-for-each-control.md#the-procedure-a-designer-double-click-writes-for-each-control-2026-11-17-4411-design-time-ide-sp6)
 - [The Procedure box's entries for a property's accessors (2026-11-18, #4783, design-time, IDE, SP6)](the-procedure-boxs-entries-for-a-propertys-accessors.md#the-procedure-boxs-entries-for-a-propertys-accessors-2026-11-18-4783-design-time-ide-sp6)
 - [The code window's Object and Procedure boxes follow the caret (2026-11-21, #936, design-time, IDE, SP6)](the-object-and-procedure-boxes-follow-the-caret.md#the-code-windows-object-and-procedure-boxes-follow-the-caret-2026-11-21-936-design-time-ide-sp6)
@@ -1105,6 +1136,8 @@ added afterwards.
 - [A StdFont in a PropertyBag (2026-11-18, #4741)](a-propertybag-at-run-time.md#a-stdfont-in-a-bag-2026-11-18-4741)
 - [When a StdFont takes its realized values (2026-11-20, #4741)](a-propertybag-at-run-time.md#when-a-stdfont-takes-its-realized-values-2026-11-20-4741)
 - [Errors, defaults, argument counts, names, `Contents` and unpaired UTF-16 in a PropertyBag (2026-11-20, #4741)](a-propertybag-at-run-time.md#errors-defaults-argument-counts-names-contents-and-unpaired-utf-16-2026-11-20-4741)
+- [Names, defaults and values the November rows left (2026-11-30, #4741)](a-propertybag-at-run-time.md#names-defaults-and-values-the-november-rows-left-2026-11-30-4741)
+- [A picture with pixels, `Contents(n)` out of range, and a bag after a failed write (2026-11-30, #4741)](a-propertybag-at-run-time.md#a-picture-with-pixels-contentsn-out-of-range-and-a-bag-after-a-failed-write-2026-11-30-4741)
 - [`Set` of a control into a variable of another class (2026-11-18, #1563)](a-forms-controls-collection-and-typeof-on-a-control.md#set-of-a-control-into-a-variable-of-another-class-2026-11-18-1563)
 - [A free-standing StdFont's assignments (2026-11-18)](a-controls-font-object.md#a-free-standing-stdfonts-assignments-2026-11-18)
 - [Complete Word, a bare word, and the selected item (2026-11-19, #3613, design-time, IDE, SP6)](complete-word-a-bare-word-and-the-selected-item.md#complete-word-a-bare-word-and-the-selected-item-2026-11-19-3613-design-time-ide-sp6)
@@ -1115,4 +1148,8 @@ added afterwards.
 - [Format presence and RTF text (2026-11-20, #4955, SP6)](text-clipboard.md#format-presence-and-rtf-text-2026-11-20-4955-sp6)
 - [Clipboard: another application's data, by GetFormat, GetText and GetData (2026-11-21, #5075, SP6)](text-clipboard.md#another-applications-data-getformat-gettext-and-getdata-2026-11-21-5075-sp6)
 - [Five constructs VB6 builds that HexIDE's grammars refused (2026-11-28, #5831 to #5835, SP6)](five-constructs-vb6-builds-that-hexides-grammars-refused.md#five-constructs-vb6-builds-that-hexides-grammars-refused-2026-11-28-5831-to-5835-sp6)
+- [What #5871's and #5875's constructs give when run (2026-11-30, SP6)](more-constructs-vb6-builds-that-hexides-grammars-refused.md#what-5871s-and-5875s-constructs-give-when-run-2026-11-30-sp6)
 - [More constructs VB6 builds that HexIDE's grammars refused (2026-11-29, #5871 to #5875, SP6)](more-constructs-vb6-builds-that-hexides-grammars-refused.md#more-constructs-vb6-builds-that-hexides-grammars-refused-2026-11-29-5871-to-5875-sp6)
+- [The single-argument and longer forms of #5832's call (2026-11-30, #5866, SP6)](five-constructs-vb6-builds-that-hexides-grammars-refused.md#the-single-argument-and-longer-forms-of-5832s-call-2026-11-30-5866-sp6)
+- [A `Type` member named `Scale`, `Circle` or `PSet`, and its uses (2026-11-30, #5873, SP6)](more-constructs-vb6-builds-that-hexides-grammars-refused.md#a-type-member-named-scale-circle-or-pset-and-its-uses-2026-11-30-5873-sp6)
+- [What the single-line `If` forms of #5872 do when run (2026-11-30, #5872, SP6)](more-constructs-vb6-builds-that-hexides-grammars-refused.md#what-the-single-line-if-forms-of-5872-do-when-run-2026-11-30-5872-sp6)

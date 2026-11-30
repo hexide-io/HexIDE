@@ -54,7 +54,7 @@ public sealed class PackerCliRefusalTests : IDisposable
             + "--intermediate .. --publisher-id .. --display-name .. --public-key .. --out .. [--namespaces rdcore.,..] | "
             + "pack --src .. --out .. --id .. --title .. --version .. --entry .. --trust .. [--key ..]\n"
             + "       genkeys-release --root-out .. --intermediate-out .. --firstparty-out .. --public-out ..\n"
-            + "         --intermediate-id .. --intermediate-name .. --firstparty-id .. --firstparty-name ..\n"
+            + "         --intermediate-id .. --intermediate-name .. --firstparty-id .. --firstparty-name .. [--firstparty-namespaces vb.,..]\n"
             + "       sign-revocations --in .. --root-key .. --out .. | verify-revocations --json .. --sig .. --root ..\n"
             + "       request-publisher --publisher-id .. --display-name .. --github .. --fingerprint-url .. (--new-key .. | --key ..)\n"
             + "         --out .. [--namespaces acme.,..] [--previous-key ..]\n"
@@ -69,6 +69,10 @@ public sealed class PackerCliRefusalTests : IDisposable
         { "genkeys-release with a bad id", ["genkeys-release", "--root-out", "r", "--intermediate-out", "i",
             "--firstparty-out", "f", "--public-out", "p", "--intermediate-id", "BAD", "--intermediate-name", "X",
             "--firstparty-id", "com.x", "--firstparty-name", "Y"], "error: invalid publisher or intermediate id\n", true },
+        { "genkeys-release with sign-publisher's --namespaces", ["genkeys-release", "--root-out", "r", "--intermediate-out", "i",
+            "--firstparty-out", "f", "--public-out", "p", "--intermediate-id", "hexide-x", "--intermediate-name", "X",
+            "--firstparty-id", "com.x", "--firstparty-name", "Y", "--namespaces", "vb."],
+            "error: genkeys-release doesn't take --namespaces\n", true },
         { "genkeys-release with a bad name", ["genkeys-release", "--root-out", "r", "--intermediate-out", "i",
             "--firstparty-out", "f", "--public-out", "p", "--intermediate-id", "hexide-x", "--intermediate-name", " X",
             "--firstparty-id", "com.x", "--firstparty-name", "Y"], "error: invalid display name (expected 1", false },

@@ -4,6 +4,7 @@ using System.IO;
 using System.Linq;
 using System.Text;
 using HexIDE.Runtime.Interpreter;
+using HexIDE.Runtime.Interpreter.ConditionalCompilation;
 using HexIDE.Runtime.ProjectElements;
 using HexIDE.Runtime.Serialization;
 
@@ -134,6 +135,37 @@ public class WholeFileGrammarTests
                     .OrderBy(f => f, StringComparer.OrdinalIgnoreCase).ToList();
     }
 
+    // The interpreter parses each module with its conditional compilation applied (BasicInterpreter.BuildModule, #1112),
+    // so the lane parses that text too. Both shapes compile in vb6.exe and pass the language server's lane, and failed
+    // here only as raw text (#5837). The Type's Win64 branch also shows that an inactive branch is never parsed: VB6 has
+    // no LongPtr, and Win64 is 0 under VB6's constants.
+    [Theory]
+    [InlineData("a directive inside a Type",
+        "Attribute VB_Name = \"Handles\"\r\nOption Explicit\r\n\r\nPrivate Type Handle\r\n#If Win64 Then\r\n    Value As LongPtr\r\n"
+        + "#Else\r\n    Value As Long\r\n#End If\r\nEnd Type\r\n")]
+    [InlineData("a #Const among the declarations",
+        "Attribute VB_Name = \"Tracing\"\r\nOption Explicit\r\n#Const TRACE_ON = 1\r\nPrivate mCount As Long\r\n\r\n"
+        + "Public Sub Note()\r\n#If TRACE_ON Then\r\n    mCount = mCount + 1\r\n#End If\r\nEnd Sub\r\n")]
+    public void The_lane_parses_a_module_with_its_conditional_compilation_applied(string shape, string source)
+    {
+        var error = Parse(source);
+
+        error.Should().BeNull(shape + " compiles once its directives are applied, as the interpreter applies them: "
+                              + error?.Message);
+    }
+
+    // Applying the directives blanks their lines rather than removing them, so an error keeps the line it has in the file.
+    [Fact]
+    public void A_syntax_error_in_the_active_branch_still_fails_at_its_own_line()
+    {
+        const string source = "Attribute VB_Name = \"Broken\"\r\nPublic Sub Go()\r\n#If 1 Then\r\n    x = = 1\r\n#End If\r\nEnd Sub\r\n";
+
+        var error = Parse(source);
+
+        error.Should().NotBeNull("the active branch is parsed");
+        error!.Value.Line.Should().Be(4, error.Value.Message);
+    }
+
     [Fact]
     public void WholeFilesParseThroughTheInterpreterGrammar()
     {
@@ -235,13 +267,17 @@ public class WholeFileGrammarTests
 
     /// <summary>
     /// The interpreter's own syntax check — the production path, error listeners and depth guard included,
-    /// rather than a parser built here with different settings.
+    /// rather than a parser built here with different settings — over the text the interpreter parses: the module
+    /// with its conditional compilation applied, as <c>BasicInterpreter.BuildModule</c> applies it (#1112). Raw text
+    /// refused directives the interpreter never sees (#5837). No project's arguments are known here, so only the file's
+    /// own <c>#Const</c> lines count, as for a project that defines none. A directive's own error is a compile error at
+    /// its line, as when the module loads.
     /// </summary>
     private static (int Line, string Message)? Parse(string source)
     {
         try
         {
-            new SyntaxChecker().Run(source);
+            new SyntaxChecker().Run(ConditionalCompiler.Preprocess(source, CompilationConstants.Vb6).Text);
             return null;
         }
         catch (VBCompileErrorException e)

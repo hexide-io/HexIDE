@@ -92,3 +92,39 @@ Sub Main()
     o.Twice "x"
 End Sub
 ```
+
+## The single-argument and longer forms of #5832's call (2026-11-30, #5866, SP6)
+
+**The question.** The table above measured `Module2.Foo .Objs(0).Value, 1`, with a comma after the chain. #5866 asks
+whether VB6 also builds the call when the chain is the **only** argument, and when it's longer than one member. HexIDE's
+interpreter refuses the single-argument form, and its language server reads the argument as part of the callee.
+
+**Measured on vb6.exe 6.00.9782 (SP6)** in the oracle VM on 2026-11-30, as native code (`CompilationType=0`) and as
+p-code (`CompilationType=-1`). Each row is a project of its own, and each build that succeeded was run. The called `Sub`
+wrote the value it was passed. Every row gave the same answer both ways.
+
+The setup, inside `Sub Bar4` in module `ModD`:
+- `x` is a `T1`, a `Type` in `Module2` with `Items(1) As Long` and `Objs(1) As Class1`;
+- `x.Items(0)` is 5;
+- `x.Objs(0).Value` is 7, where `Value` is a `Public Long` on `Class1`;
+- `x.Objs(0).Child.X` is 11, where `Child` is a `Public Class2` on `Class1` and `X` a `Public Long` on `Class2`.
+
+`Module2.Bar` takes `ByVal a As Long`, and `Module2.Foo` takes `ByVal a As Long, ByVal b As Long`. The row's call is the
+only statement inside `With x`.
+
+| Inside `With x` | vb6.exe, native and p-code | It passed |
+|---|---|---|
+| `Module2.Bar .Objs(0).Value` (#5866's example) | builds | `Bar 7` |
+| `Module2.Bar .Objs(0).Child.X` | builds | `Bar 11` |
+| `Module2.Foo .Objs(0).Child.X, 1` | builds | `Foo 11, 1` |
+| `Module2.Bar .Objs(0).Value ' a comment` | builds | `Bar 7` |
+| `Module2.Bar .Objs(0).Value: Module2.Bar 9` | builds | `Bar 7`, then `Bar 9` |
+| `Bar .Objs(0).Child.X` (unqualified) | builds | `Bar 11` |
+| `Module2.Foo .Objs(0).Value, 1` (the row above, again) | builds | `Foo 7, 1` |
+| `Module2.Bar .Items(0)` | builds | `Bar 5` |
+
+So VB6 reads the whole With-relative chain as the argument, however it ends: a comma, the end of the line, a comment
+or a colon. The callee is always `Module2.Bar` or `Module2.Foo`. Nothing in the chain becomes part of the call's name.
+
+**Not measured:** a chain with a second index (`.Objs(0).Child.Items(1)`), a call to a method rather than a `Sub` in a
+module, and `Call Module2.Bar(.Objs(0).Value)`.

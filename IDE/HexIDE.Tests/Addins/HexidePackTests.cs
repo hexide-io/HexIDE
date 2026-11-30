@@ -125,6 +125,7 @@ public sealed class HexidePackTests : IDisposable
         var console = CreateConsole().Interactive();
         console.Input.PushTextWithEnter("BAD");           // the typed id fails again here, and is asked for once more
         console.Input.PushTextWithEnter("hexide-x");
+        console.Input.PushKey(ConsoleKey.Enter);          // skips the optional --firstparty-namespaces (#5891)
         console.Input.PushKey(ConsoleKey.Enter);
 
         var outside = Path.Combine(_root, "keys");

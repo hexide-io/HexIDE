@@ -619,11 +619,11 @@ public class InteractClickTests
             var item = view.GetVisualDescendants().OfType<ControlItem>().Single();
             // The Line's picture is drawn in a Loaded-priority job after layout (ControlRenderer.DrawContent), as a new Image
             // each time the item's bounds change, and a press hits only what has been rendered: Avalonia hit-tests the
-            // composition visuals (CompositingRenderer.HitTest), which a render tick updates. Until the picture has been
-            // through one, the item is transparent there, and a press falls through to the grid under it, as a person's
-            // would. #5796's Windows CI runs pressed 'Border[GridPatternBorder]' three times, once with the picture laid out
-            // but not yet rendered. So settle until the same picture outlasts a whole pass, render tick included, and press
-            // its middle rather than a fixed point.
+            // composition visuals (CompositingRenderer.HitTest), which a render tick updates. Before #5603 gave the item a
+            // transparent background, a press before the picture rendered fell through to the grid. #5796's Windows CI runs
+            // pressed 'Border[GridPatternBorder]' three times, once with the picture laid out but not yet rendered. The item
+            // now takes clicks from its first frame; this loop waits for the picture only, since the test presses its middle.
+            // Settle until the same picture outlasts a whole pass, render tick included, rather than pressing a fixed point.
             Image? Picture() => item.GetVisualDescendants().OfType<Image>()
                 .FirstOrDefault(i => i.Source is not null && i.Bounds.Width >= 1 && i.Bounds.Height >= 1);
             Image? picture = null;

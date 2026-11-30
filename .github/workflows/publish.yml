@@ -76,17 +76,14 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v7
-      - shell: bash
-        run: |
-          set -euo pipefail
-          version=$(grep -oP '(?<=<Version>)[^<]+' IDE/Directory.Build.props | head -1)
-          tag='${{ inputs.tag }}'
-          echo "Directory.Build.props <Version> = $version"
-          echo "requested tag              = $tag"
-          if [ "$tag" != "v$version" ]; then
-            echo "::error::Tag '$tag' does not match <Version> '$version'. Bump Directory.Build.props, or tag v$version."
-            exit 1
-          fi
+      # The tag's shape is checked before anything else reads it (#5924). Every script takes the tag through env:. Pasted
+      # into a script's source as an expression, a quote in it would end the string and run the rest as shell, and
+      # WorkflowInputTests fails on a script that does that.
+      - name: Check the tag's shape and version
+        shell: bash
+        env:
+          TAG: ${{ inputs.tag }}
+        run: bash scripts/check-release-tag.sh "$TAG"
 
       # Running again for a published release would replace its downloads with a build of this commit under the old tag
       # (#5424). A draft can be re-run as often as needed until it is published. Every other job needs this one, so a
@@ -364,12 +361,11 @@ jobs:
           - { name: windows-amd64, runner: windows-latest,  rid: win-x64,    os: win }
           - { name: windows-arm64, runner: windows-11-arm,  rid: win-arm64,  os: win }
           - { name: linux-amd64,   runner: ubuntu-latest,   rid: linux-x64,  os: linux }
-          - { name: linux-arm,     runner: ubuntu-latest,   rid: linux-arm,  os: linux }
           - { name: linux-arm64,   runner: ubuntu-24.04-arm, rid: linux-arm64, os: linux }
           - { name: macos-arm64,   runner: macos-latest,    rid: osx-arm64,  os: mac }
-          # Last x86_64 macOS image on GitHub Actions, retiring Fall 2027 alongside Rosetta 2.
+          # GitHub's current x86_64 macOS image (actions/runner-images#13637).
           # Intel Macs cannot run the arm64 build — Rosetta never translates arm64 to x64.
-          - { name: macos-amd64,   runner: macos-15-intel,  rid: osx-x64,    os: mac }
+          - { name: macos-amd64,   runner: macos-26-intel,  rid: osx-x64,    os: mac }
     steps:
       - uses: actions/checkout@v7
       - uses: actions/setup-dotnet@v6
@@ -461,9 +457,10 @@ jobs:
       - name: Build macOS .app bundles
         if: matrix.os == 'mac'
         shell: bash
+        env:
+          TAG: ${{ inputs.tag }}
         run: |
           set -euo pipefail
-          TAG='${{ inputs.tag }}'
           VERSION="${TAG#v}"
           for flavour in fdd sc; do
             # Sign and check apphosts before bundle assembly: codesign resolves the main

@@ -50,6 +50,35 @@ public class RootDoubleClickTests
     public void A_double_click_on_the_background_writes_the_roots_own_event(string kind, string name, string procedure) =>
         Open(kind, name).RootDoubleClickProcedure.Should().Be(procedure);
 
+    // Measured in VB6 SP6: https://github.com/hexide-io/HexIDE/issues/5887#issuecomment-7268948373
+    [AvaloniaTheory]
+    [InlineData("Form", "Form1", "Form")]
+    [InlineData("UserControl", "UserControl1", "UserControl")]
+    [InlineData("PropertyPage", "PropertyPage1", "PropertyPage")]
+    [InlineData("MDIForm", "MDIForm1", "MDIForm")]
+    public void The_object_box_lists_a_root_by_its_kind(string kind, string name, string listed)
+    {
+        using var designer = Open(kind, name);
+        using var editor = Editor(designer, new EventBus());
+        editor.ObjectNames[1].Should().Be(listed);
+        editor.ObjectNames.Should().NotContain(name);
+    }
+
+    // No MDIForm row: its Procedure box lists no events yet, and VB6's list for it isn't measured (#5313).
+    [AvaloniaTheory]
+    [InlineData("Form", "Form1", "Load", "Form_Load")]
+    [InlineData("UserControl", "UserControl1", "Initialize", "UserControl_Initialize")]
+    [InlineData("PropertyPage", "PropertyPage1", "SelectionChanged", "PropertyPage_SelectionChanged")]
+    public void Choosing_a_roots_event_writes_its_kinds_procedure(string kind, string name, string eventName, string procedure)
+    {
+        using var designer = Open(kind, name);
+        using var editor = Editor(designer, new EventBus());
+        editor.SelectedObject = editor.ObjectNames[1];
+        editor.ProcedureNames.Should().Contain(eventName);
+        editor.SelectedProcedure = eventName;
+        editor.Document.Text.Should().Contain($"Private Sub {procedure}(");
+    }
+
     // Measured with the real pointer on VB6 SP6, oracle PR #4460 (#4411).
     [AvaloniaTheory]
     [InlineData("TextBox", "Text1", "Text1_Change")]

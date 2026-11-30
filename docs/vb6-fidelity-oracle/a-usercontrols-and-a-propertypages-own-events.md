@@ -98,3 +98,61 @@ The other four `Attribute` lines (`VB_Name`, `VB_GlobalNameSpace = False`, `VB_C
 
 - **A PropertyPage in another project type,** such as an ActiveX DLL.
 - **A page that was never opened in its designer,** saved through File > Save Project.
+
+## An MDIForm's root in the code window, and its Properties window (2026-11-30, #5887, design-time, IDE, SP6)
+
+**The question.** Two things about an MDIForm's root were unknown:
+- **The code window.** HexIDE listed a root by its kind only for a Form and a UserControl, and listed any other root
+  under its Name. What does VB6's Object box list for an MDIForm's root?
+- **The Properties window.** HexIDE gave an MDIForm an Index row, which it gives no other root. Does VB6?
+
+**The probe.** SP6 (VB6.EXE 6.00.9782), in the guest's console session through the agent. Four projects, each
+opened from its `.vbp`, and in each the code window of the Project window's last item (Ctrl+R, End, F7):
+- an MDIForm: `MDIForm1.frm` alone in a Standard EXE, with `Startup="MDIForm1"`;
+- a PropertyPage: `GaugeGeneral.pag`, listed after a UserControl in an ActiveX Control project;
+- two controls: `Form1.frm` holding one CommandButton, and a UserControl alone.
+
+The steps:
+1. The real pointer clicked the Object box's arrow. Before the click, `CB_GETCOUNT` read one item, `(General)`. The
+   box is filled when it drops.
+2. Its items were read with `CB_GETLBTEXT`, and End and Enter chose the last one.
+3. Both boxes were read again, and the code was copied with Ctrl+A and Ctrl+C.
+4. **For the MDIForm:** Shift+F7, F4 and Home, then Down 9 and Down 8, with a screenshot after each. A separate run
+   took screenshots of the list's top and of its end. The selected row is named in the description pane. The
+   property list is owner-drawn, so `LB_GETCOUNT` reads its rows but `LB_GETTEXT` doesn't read their names.
+5. **The control for step 4:** the CommandButton, selected with Tab from its form, then F4, Home and Down 15.
+
+**The Object box.**
+
+| Root | The Object box, dropped | Chosen with End and Enter | The code gained |
+|---|---|---|---|
+| MDIForm | `(General)`, `MDIForm` | `MDIForm`, `Load` | `Private Sub MDIForm_Load()`, a blank line, `End Sub` |
+| PropertyPage | `(General)`, `PropertyPage` | `PropertyPage`, `SelectionChanged` | `Private Sub PropertyPage_SelectionChanged()`, a blank line, `End Sub` |
+| Form, with one CommandButton (control) | `(General)`, `Command1`, `Form` | `Form`, `Load` | `Private Sub Form_Load()`, a blank line, `End Sub` |
+| UserControl (control) | `(General)`, `UserControl` | `UserControl`, `Initialize` | `Private Sub UserControl_Initialize()`, a blank line, `End Sub` |
+
+The PropertyPage and UserControl rows agree with the double-click table at the top of this page, reached here through
+the Object box instead. Every root is listed by its kind, never by its Name.
+
+**The Properties window.**
+- **An MDIForm lists 27 rows and no Index.** Read in screenshots, they are:
+  - `(Name)`, `Appearance`, `AutoShowChildren`, `BackColor`, `Caption`, `Enabled`, `Height`, `HelpContextID`, `Icon`;
+  - `Left`, `LinkMode`, `LinkTopic`, `MouseIcon`, `MousePointer`, `Moveable`, `NegotiateToolbars`, `OLEDropMode`, `Picture`;
+  - `RightToLeft`, `ScrollBars`, `StartUpPosition`, `Tag`, `Top`, `Visible`, `WhatsThisHelp`, `Width`, `WindowState`.
+
+  The name column cuts off the last letter of `AutoShowChildren` and of `NegotiateToolbars`. `Icon` is followed
+  directly by `Left`.
+- **The control: the CommandButton lists 33 rows,** with `Index` at row 16, after `HelpContextID`. Its description
+  reads "Returns/sets the number identifying a control in a control array."
+
+**HexIDE at the time** (main at `2cdb6ae68`):
+- Its code window listed a PropertyPage's or an MDIForm's root under its Name, and an event chosen there would be
+  written under that Name (#5895).
+- Its Properties window gave an MDIForm an Index row (#5887).
+
+**Not measured:**
+- the release build;
+- a double-click on an MDIForm's background, which is still on
+  [the double-click page's](the-procedure-a-designer-double-click-writes-for-each-control.md) list;
+- whether a Form's root lists an Index row. For a UserControl's and a PropertyPage's rows, see
+  [What VB6's Properties window lists for a UserControl and a PropertyPage](what-vb6s-properties-window-lists-for-a-usercontrol-and-a-propertypage.md).

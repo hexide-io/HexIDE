@@ -148,7 +148,205 @@ told apart.
   F3 switched to Module1 and found its one, and the next F3 gave **"The specified region has been searched."**, with no
   prompt before it. So a project search goes on through the other modules without asking, and stops where it began.
 
-**Still not measured:** Selected Text, and a project search that started with matches before the caret.
+**Still not measured:** Selected Text, and a project search that started with matches before the caret. Both were
+measured later, in the next section.
+
+### The wrap, continued (2026-11-23 and 2026-11-30, #5307, SP6)
+
+Measured in the IDE as above, in clones of the oracle guest. Rows 1 to 35 are from 2026-11-23, and the lettered
+rows from 2026-11-30. Each subsection keeps the "not measured" list it ended with; a later one answers it.
+
+#### What goes on with a search, and what starts a new one (2026-11-23)
+
+These rows settle what the table above left open, except Current Project with Direction Up.
+
+**The probe.**
+- **Setup:** VB6.EXE 6.00.9782, in a clone of the oracle guest, driven on its console as above.
+- **The text:** the module line was `s = "abab"`, unless a row says otherwise. Find What was `ab`, with the scope Current Module and Direction Down, unless a row says otherwise.
+- **How results were read:**
+  - typing `Q` over the selection and reading the line back;
+  - copying a message box's text;
+  - a screenshot, where a row says so.
+
+**"Then" below means: Find Next selected offset 2; Esc; F3 gave the "End of search scope" prompt; Yes selected offset 0.**
+
+| # | Start, and keys | Result |
+|---|---|---|
+| 1 | Caret **inside the first match**, at string offset 1. Find Next, Esc, F3, Yes | F3 asked at once, and Yes selected **offset 0**: the match the caret was inside |
+| 2 | Row 1, then F3 | "The specified region has been searched." |
+| 3 | Caret at offset 2, **Direction Up**. Find Next (offset 0, as row 5 reads), Esc, F3, Yes | "Beginning of search scope" prompt, then Yes selected **offset 2** |
+| 4 | Row 3, then F3 | "The specified region has been searched." |
+| 5 | Row 3's keys, with **No** in place of Yes | no message; offset 0 stayed selected |
+| 6 | Caret at 2. Find Next (2), Esc, **Home** (the caret to the line's start), F3 | offset 0 |
+| 7 | Row 6, then F3 | offset 2, with no message |
+| 8 | Row 7, then F3, Yes | the "End of search scope" prompt, then **offset 0** |
+| 9 | Find Next (2), **the dialog's Find Next** again, Yes, the dialog's Find Next again | the prompt; offset 0; then "searched". The dialog's own button acts as F3 does |
+| 10 | Then **Ctrl+F**, Find Next, with Find What unchanged | offset 2, with no message |
+| 11 | Then F3 ("searched"), OK, F3 | offset 2, with no message |
+| 12 | Then Ctrl+F, Find What **`b`**, Find Next | offset 3, with no message |
+| 13 | As row 9 up to Yes, then, with Find still open, Find What **`b`** and Find Next | offset 3, with no message |
+| 14 | **Use Pattern Matching** ticked: Find Next (2), Esc, F3 | the same "End of search scope" prompt |
+| 15 | **The Replace dialog** (Ctrl+H): Find Next (2), Find Next | the same prompt |
+| 16 | **Current Procedure**, in a module with `Sub Main` holding `s = "abab"` and `Sub Other` holding `t = "ab"`: Find Next (2), Esc, F3, Yes, F3 | the prompt; Yes selected offset 0 in `Main` (screenshot); then "searched". `Other`'s match was never selected |
+| 17 | **Selected Text:** two lines, `s = "abab"` and `s = "ab"`, selected top to bottom, so the caret was at the selection's end. Ctrl+F chose Selected Text itself (screenshot). Find Next, then F3 three times | no message for Find Next or the first two F3s, the second of which selected the second line's `ab` (screenshot). The third F3 gave "searched", **with no prompt** |
+
+**Icons, from screenshots:**
+- **Both prompts** show the question icon, with Yes the default.
+- **"The specified region has been searched."** shows the exclamation icon.
+
+**Readings:**
+- **After Yes:**
+  - **Down** goes on from the scope's start, and takes each match that **starts before** where the search began (rows 1, 16, and the table above).
+  - **Up** goes on from the scope's end, and takes each match that **ends after** it (row 3).
+  - The press after the last of those gives "searched" (rows 2, 4).
+- **Where the search began is the caret at the search's first Find Next.** No row tells that apart from "the first match found". They can't differ: with Down, the first match is the first starting at or after the caret, so no match starts between the two. Up is the mirror case.
+  - Moving the caret doesn't change it (row 8).
+  - Before Yes, a press passes it without stopping (row 7).
+- **What goes on with a search:** F3, and the dialog's Find Next pressed again (rows 7, 9).
+- **What starts a new search:**
+  - opening Find again (rows 10, 12);
+  - the "searched" message (row 11);
+  - changing Find What (row 13).
+- **Selected Text doesn't ask.** It searched from the selection's start, with the caret at its end, and stopped with "searched" (row 17, Down).
+- **Current Procedure** keeps to its procedure through the wrap (row 16).
+- **Pattern matching and the Replace dialog** ask as plain Find does (rows 14, 15).
+
+**Still not measured:**
+- Selected Text with Up;
+- Current Project with Up;
+- a change to the scope, the direction or an option while Find is open;
+- what the Replace button and Replace All do at the scope's end.
+
+The case files and screenshots are kept outside the repository.
+
+#### The edges a build has to decide (2026-11-23)
+
+The setup is the same as rows 1 to 17. Each result was read by typing `Q` over the selection, by copying a message box's text, or from a screenshot.
+
+**"Then" means:** Find Next selected offset 2, Find Next again gave the "End of search scope" prompt, and Yes selected offset 0. The Find dialog stayed open throughout.
+
+| # | Start, and keys | Result |
+|---|---|---|
+| 18 | Caret **after the last match**, at the end of the `s = "abab"` line. The first Find Next | the "End of search scope" prompt at once (screenshot) |
+| 19 | Row 18, then Yes | offset 0 |
+| 20 | Row 19, then F3 | offset 2 |
+| 21 | Row 20, then F3 | "The specified region has been searched." |
+| 22 | Find What `zz`, **in the module nowhere**. The first Find Next | the "End of search scope" prompt |
+| 23 | Row 22, then Yes | **"Search text is not found"**, with OK and Help and the exclamation icon (screenshot) |
+| 24 | Row 22, then No | no message |
+| 25 | Then, with Find open, **Direction changed to Up**, then Find Next | "Beginning of search scope has been reached; do you want to continue from the end?" |
+| 26 | Then, with Find open, **the scope changed to Current Procedure**, then Find Next | offset 2, with no message (screenshot) |
+| 27 | Then, with Find open, **Match Case ticked**, then Find Next | offset 2, with no message (screenshot) |
+| 28 | Find Next (2), Esc, F3, Yes (0); then **Ctrl+H**, then Find Next | offset 2, with no message (screenshot) |
+| 29 | The Replace dialog, Replace With `X`: Find Next (2), then **the Replace button** | the "End of search scope" prompt |
+| 30 | Two modules, each holding `s = "abab"`, starting in Module2. Find Next (2), Esc, F3, Yes (0). Then **Module1's code window** opened through the Project Explorer, its caret on line 1, and F3 three times | offset 0, offset 2 (screenshots), then the "End of search scope" prompt |
+
+**Readings:**
+- **The prompt comes whenever nothing lies between where a press resumes and the scope's end,** the first Find Next included (rows 18, 22, 29).
+- **After Yes with nothing to take, the message is "Search text is not found"** when nothing matches anywhere (row 23), and "The specified region has been searched." otherwise (the table above).
+- **A new search also begins** when:
+  - the direction changes (row 25);
+  - the scope changes (row 26);
+  - an option changes (row 27);
+  - Replace is opened (row 28);
+  - F3 is pressed in another code window (row 30). That search starts at that window's caret.
+- **The Replace button** finds its next match as Find Next does, and asks at the scope's end (row 29).
+
+**Not measured:** what Replace All does at the scope's end, and Current Project or Selected Text with Up.
+
+A note on reading these runs: the driver's `tops` step lists the windows open after its wait. It sometimes runs before a message box has been drawn. So every result here comes from the line read back, a box's copied text, or a screenshot, not from `tops` alone.
+
+#### Three more (2026-11-23)
+
+The setup and "Then" are as in rows 18 to 30: Find Next (2), Find Next again (the prompt), and Yes (0), with Find open.
+
+| # | Start, and keys | Result |
+|---|---|---|
+| 31 | Then **Find Whole Word Only** ticked, and Find Next | the "End of search scope" prompt. `ab` is no whole word in `abab`, so a new search found nothing. A search going on would have said "searched" |
+| 32 | Then **Use Pattern Matching** ticked, and Find Next | offset 2, with no message (screenshot) |
+| 33 | Caret inside the first match, at offset 1. Find Next, Esc, F3 (the prompt), **No**, F3 (the prompt again), Yes, F3 | Yes selected offset 0 (screenshot), and the last F3 gave "The specified region has been searched." |
+
+**Readings:**
+- **Changing any of the three check boxes starts a new search** (rows 27, 31, 32).
+- **No keeps the search's start point.** Had No started a new search at the caret, which was then at offset 4, the last F3 would have selected offset 2.
+
+#### Current Procedure with Direction Up (2026-11-23)
+
+The module is row 16's: `Sub Main` holds `s = "abab"`, and `Sub Other` holds `t = "ab"`. The caret was at offset 2 in `Main`'s string, and Direction Up.
+
+| # | Keys | Result |
+|---|---|---|
+| 34 | Find Next (offset 0), Esc, F3, Yes | the "Beginning of search scope" prompt (screenshot), then Yes selected **offset 2 in `Main`**: `s = "abQ"`. `Other`'s match wasn't selected |
+| 35 | Row 34, then F3 | "The specified region has been searched." |
+
+**Reading:** Up keeps to the procedure through the wrap, as Down does (row 16).
+
+#### Replace All at the scope's end, Selected Text with Up, and Current Project in both directions (2026-11-30)
+
+**The probe.**
+- **Setup:** VB6.EXE 6.00.9782, in a clone of the oracle guest (Win10-B), driven on its console as before, with a fresh vb6.exe for each case.
+- **Confirmed by screenshot:** the dialog's scope and direction in each case.
+- **Read back:** each message box's text was copied from the box. The code line was read after every box and the dialog had closed, because **the code window doesn't repaint while a message box is up**: the screenshots taken under a box still show `"abab"`.
+
+##### Replace
+
+The Replace dialog: Find What `ab`, Replace With `X`, scope Current Module (its default), and the line `s = "abab"`. "At 2" means the caret before the second `ab`, at string offset 2.
+
+| # | Start, and keys | The prompt | Then | The line after |
+|---|---|---|---|---|
+| R1 | At 2, Down, **Replace All** | "End of search scope has been reached; do you want to continue from the beginning?" | Yes: "The specified region has been searched. 2 replacements were made." | `s = "XX"` |
+| R2 | R1, with **No** | the same | "The specified region has been searched. **1 replacement was made.**" | `s = "abX"` |
+| R3 | The caret at the line's start, Down, Replace All | the same | Yes: "… 2 replacements were made." | not read |
+| R4 | The caret at the **module's start** (Ctrl+Home), Down, Replace All | the same | Yes: "… 2 replacements were made." | `s = "XX"` |
+| R5 | R4, with **No** | the same | "… **2** replacements were made." | `s = "XX"` |
+| R6 | At 2, **Up**, Replace All | "Beginning of search scope has been reached; do you want to continue from the end?" | Yes: "… 2 replacements were made." | not read |
+| R7 | At 2, Down, Find Next (offset 2), the **Replace** button | the "End of search scope" prompt, as on 11-23 | Yes: no message, and offset 0 selected | `s = "abX"` |
+| R8 | R7, with **No** | the same | no message | `s = "abX"` |
+
+**Readings:**
+- **Replace All works from the caret to the scope's end, then asks.** In R2, No left the match before the caret unreplaced, and the count says 1. Yes goes on from the scope's start and replaces what lies before the caret (R1).
+  - With Up it works towards the start, and asks to continue from the end (R6).
+  - **It always ends with "The specified region has been searched. N replacements were made."**, singular for one ("1 replacement was made.").
+- **It asks even when it began at the module's start** (R4, R5), where nothing lies before the caret. By then both were replaced, so No made no difference.
+- **The Replace button replaces the selected match before it searches on,** so the prompt comes after the replacement, and No keeps it (R8).
+  - After Yes, the button has selected the match before the start, and hasn't replaced it yet (R7).
+  - Neither answer gives a message.
+
+##### Selected Text with Up
+
+The lines `s = "abab"` and `s = "ab"`, both selected. Ctrl+F chose Selected Text itself, as in row 17. Direction Up.
+
+| # | The selection | Find Next | F3 | F3 | F3 |
+|---|---|---|---|---|---|
+| U1 | Made top to bottom: the caret at its **end** (Ln 6, Col 13) | line 6's `ab` | line 5, offset 2 | line 5, offset 0 | "The specified region has been searched." |
+| U2 | Made bottom to top: the caret at its **start** (Ln 5, Col 5) | line 6's `ab` | line 5, offset 2 | line 5, offset 0 | the same |
+
+**Reading:** Selected Text with Up searches from the **selection's end**, wherever the caret is, and doesn't ask. It's the mirror of row 17, where Down searched from the selection's start. (discriminating: U2; rules out "Up searches from the caret", which would have found nothing above Ln 5, Col 5 inside the selection.)
+
+##### Current Project
+
+Three modules, listed in the `.vbp` as Module1, Module2, Module3, and in that order in Project Explorer. The search starts in Module3, which holds `s = "abab"`, at 2. Module1 holds `t = "ab"` and Module2 holds `u = "ab"`.
+
+| # | Direction | Find Next | F3 | F3 | F3 | F3 |
+|---|---|---|---|---|---|---|
+| P1 | Down | Module3, offset 2 | **Module1** | Module2 | Module3, offset 0 | "The specified region has been searched." |
+| P2 | Up | Module3, offset 0 | **Module2** | Module1 | Module3, offset 2 | the same |
+
+Two-module runs agreed, in both directions: Module2's first match in that direction, then Module1's, then Module2's other match, then "searched".
+
+**Readings:**
+- **Current Project never asks,** in either direction.
+- **Down goes on to the next module, wrapping from the last to the first. Up goes to the previous one.** (discriminating: P1 and P2's first F3; rules out a fixed module order for both directions, which the two-module runs couldn't tell apart.)
+- **After the other modules,** it takes the start module's matches on the far side of where the search began, then "searched".
+
+**Not told apart:** whether "next" follows the `.vbp`'s order or Project Explorer's, since they were the same here.
+
+**Still not measured:**
+- Replace All with Up and No;
+- Replace All under Selected Text or Current Project;
+- the "0 replacements" wording.
+
+The case files and screenshots are kept outside the repository.
 
 ### Use Pattern Matching: the syntax, and what a match covers (2026-11-23, #5312, SP6)
 
