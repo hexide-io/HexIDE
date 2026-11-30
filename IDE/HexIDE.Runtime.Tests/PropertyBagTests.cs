@@ -462,26 +462,217 @@ public class PropertyBagTests : BaseVBTestFixture
     }
 
     [Theory]
-    [InlineData("p.WriteProperty f, 1")]
     [InlineData("p.WriteProperty Array(1), 1")]
-    [InlineData("p.WriteProperty CVErr(5), 1")]
-    [InlineData("p.WriteProperty \"a\", CVErr(5), 0")]
-    [InlineData("p.WriteProperty \"a\", b, b")]
-    [InlineData("p.WriteProperty \"a\", f, f")]
-    [InlineData("p.WriteProperty \"a\", Nothing, c")]
-    [InlineData("p.WriteProperty \"a\", \"0\", False")]
     [InlineData("p.WriteProperty \"a\", CLng(5), CVErr(5)")]
-    [InlineData("p.WriteProperty \"a\", \"x\", b")]
-    [InlineData("Dim v As Variant: v = p.Contents(0)")]
-    public async Task Unmeasured_names_and_default_pairings_remain_refused(string statement)
+    public async Task Unmeasured_name_and_default_cases_remain_refused(string statement)
     {
         // Refusal-policy guards, not additional VB6 measurements (#4741).
         var act = async () => await Run($"""
-            Dim p As New PropertyBag, f As Object, b(0 To 2) As Byte, c As New Collection
-            Set f = New StdFont
+            Dim p As New PropertyBag
             {statement}
             """);
         await act.Should().ThrowAsync<NotImplementedException>().WithMessage("*#4741*");
+    }
+
+    // vb6.exe SP6, native and p-code, #4741's 2026-11-30 comment (oracle PR #5892).
+    [Theory]
+    [InlineData(0, 147)]
+    [InlineData(4, 24)]
+    public async Task Early_bound_Contents_indexes_the_Byte_array(int index, int expected)
+    {
+        await Run($"""
+            Dim p As New PropertyBag, v As Variant
+            p.WriteProperty "a", 1
+            v = p.Contents({index})
+            Debug.Print v
+            """);
+        AssertDebugLog([new Vb6Value((byte)expected)]);
+    }
+
+    [Theory]
+    [InlineData("p.Contents(UBound(p.Contents) + 1)", 9)]
+    [InlineData("p.Contents(-1)", 9)]
+    [InlineData("o.Contents(0)", 451)]
+    public async Task Indexed_Contents_errors_depend_on_the_receiver(string expression, int number)
+    {
+        await Run($"""
+            Dim p As New PropertyBag, o As Object, v As Variant
+            p.WriteProperty "a", 1
+            Set o = p
+            On Error Resume Next
+            v = {expression}
+            Debug.Print Err.Number
+            """);
+        AssertDebugLog([new Vb6Value((long)number)]);
+    }
+
+    [Theory]
+    [InlineData("b", "ab", "ab")]
+    [InlineData("f", "Arial", "arial")]
+    [InlineData("v", "Arial", "arial")]
+    public async Task Byte_array_and_font_names_write_and_read_as_text(string name, string text, string stored)
+    {
+        await Run($"""
+            {HexHelper}
+            Dim p As New PropertyBag, q As New PropertyBag, b() As Byte, f As New StdFont, v As Variant
+            b = "ab"
+            f.Name = "Arial"
+            Set v = f
+            p.WriteProperty {name}, 1
+            q.WriteProperty "{text}", 1
+            Debug.Print HexBytes(p.Contents) = HexBytes(q.Contents)
+            Debug.Print p.ReadProperty("{stored}")
+            Debug.Print q.ReadProperty({name})
+            """);
+        AssertDebugLog([new Vb6Value(true), new Vb6Value(1), new Vb6Value(1)]);
+    }
+
+    [Theory]
+    [InlineData("p.WriteProperty CVErr(5), 1", 13)]
+    [InlineData("v = p.ReadProperty(CVErr(5))", 13)]
+    [InlineData("p.WriteProperty n, 1", 91)]
+    [InlineData("v = p.ReadProperty(n)", 91)]
+    public async Task Error_and_Nothing_names_raise_the_measured_errors(string statement, int number)
+    {
+        await Run($"""
+            Dim p As New PropertyBag, n As Variant, v As Variant
+            Set n = Nothing
+            On Error Resume Next
+            {statement}
+            Debug.Print Err.Number
+            """);
+        AssertDebugLog([new Vb6Value((long)number)]);
+    }
+
+    [Theory]
+    [InlineData("la", "Type mismatch")]
+    [InlineData("c", "Argument not optional")]
+    public async Task Typed_Long_array_and_Collection_names_raise_compile_errors(string name, string error)
+    {
+        var act = () => Run($"""
+            Dim p As New PropertyBag, la(1) As Long, c As New Collection
+            On Error Resume Next
+            p.WriteProperty {name}, 1
+            """);
+        await act.Should().ThrowAsync<VBCompileErrorException>().WithMessage("*" + error);
+    }
+
+    [Theory]
+    [InlineData("\"-1\"", "True", "")]
+    [InlineData("\"0\"", "False", "")]
+    [InlineData("\"True\"", "True", "String")]
+    [InlineData("\"true\"", "True", "String")]
+    [InlineData("\"Yes\"", "True", "String")]
+    [InlineData("\"False\"", "False", "String")]
+    [InlineData("\"x\"", "False", "String")]
+    [InlineData("\"\"", "False", "String")]
+    [InlineData("b", "b", "")]
+    [InlineData("b", "\"ab\"", "Byte()")]
+    [InlineData("\"ab\"", "b", "")]
+    [InlineData("Null", "b", "Null")]
+    [InlineData("CVErr(5)", "CVErr(5)", "")]
+    [InlineData("CVErr(5)", "5", "Error")]
+    [InlineData("5", "CVErr(5)", "Integer")]
+    [InlineData("f", "f", "")]
+    [InlineData("f", "5", "Font")]
+    [InlineData("5", "f", "Integer")]
+    [InlineData("\"Arial\"", "f", "String")]
+    [InlineData("f", "\"Arial\"", "Font")]
+    public async Task Automation_defaults_omit_equal_values(string value, string fallback, string storedType)
+    {
+        await Run($"""
+            Dim p As New PropertyBag, b() As Byte, f As New StdFont
+            b = "ab"
+            f.Name = "Arial"
+            p.WriteProperty "a", {value}, {fallback}
+            On Error Resume Next
+            Debug.Print TypeName(p.ReadProperty("a"))
+            Debug.Print Err.Number
+            """);
+        if (storedType.Length == 0)
+            AssertDebugLog([new Vb6Value(327L)]);
+        else
+            AssertDebugLog([new Vb6Value(storedType), new Vb6Value(0L)]);
+    }
+
+    [Fact]
+    public async Task A_Private_UDT_value_raises_the_Variant_coercion_compile_error()
+    {
+        var act = () => Run("""
+            Private Type T
+                N As Long
+            End Type
+            Sub Main()
+                Dim p As New PropertyBag, u As T
+                On Error Resume Next
+                p.WriteProperty "u", u
+            End Sub
+            Main
+            """);
+        await act.Should().ThrowAsync<VBCompileErrorException>().WithMessage(
+            "*Only user-defined types defined in public object modules can be coerced to or from a variant or passed to late-bound functions");
+    }
+
+    // A 2 x 2, 24-bit BMP like the probe's. The entry payload includes the entire file, including its row padding.
+    private const string PictureBmp = "424D46000000000000003600000028000000020000000200000001001800"
+        + "0000000010000000130B0000130B000000000000000000000000FF00FF000000FF0000FFFFFF0000";
+    private const string PictureEntry = "09000100700000000000000070000452E30B918FCE119DE300AA004BB8516C740000";
+    private static string PictureBag(bool hasPixels) => hasPixels
+        ? "93B2000074000000" + PictureEntry + "46000000" + PictureBmp
+        : "93B2000030000000" + PictureEntry + "000000000000";
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task A_picture_writes_its_measured_Contents(bool hasPixels)
+    {
+        var path = Path.Combine(Directory.GetCurrentDirectory(), "artifacts", Guid.NewGuid() + ".bmp");
+        try
+        {
+            if (hasPixels)
+            {
+                Avalonia.Skia.SkiaPlatform.Initialize();
+                Directory.CreateDirectory(Path.GetDirectoryName(path)!);
+                File.WriteAllBytes(path, Convert.FromHexString(PictureBmp));
+            }
+            await Run($"""
+                {HexHelper}
+                Dim p As New PropertyBag, f As StdPicture
+                Set f = LoadPicture({(hasPixels ? $"\"{path}\"" : "")})
+                p.WriteProperty "p", f
+                Debug.Print HexBytes(p.Contents)
+                """);
+            AssertDebugLog([new Vb6Value(PictureBag(hasPixels))]);
+        }
+        finally
+        {
+            if (hasPixels) File.Delete(path);
+        }
+    }
+
+    [Theory]
+    [InlineData(false, 0L)]
+    [InlineData(true, 53L)]
+    public async Task A_picture_reads_from_Contents_and_writes_the_same_bytes(bool hasPixels, long extent)
+    {
+        // The empty picture's Long zero extents are measured in loadpicture-file-kinds-and-file-errors.md (#992).
+        if (hasPixels) Avalonia.Skia.SkiaPlatform.Initialize();
+        var hex = PictureBag(hasPixels);
+        await Run($"""
+            {HexHelper}
+            Dim p As New PropertyBag, q As New PropertyBag, f As StdPicture
+            {InputBytes(Convert.FromHexString(hex))}
+            p.Contents = b
+            Set f = p.ReadProperty("p")
+            Debug.Print TypeName(f)
+            Debug.Print f.Type
+            Debug.Print f.Width
+            Debug.Print f.Height
+            q.WriteProperty "p", f
+            Debug.Print HexBytes(q.Contents)
+            """);
+        AssertDebugLog([new Vb6Value("Picture"), new Vb6Value(hasPixels ? 1 : 0),
+            new Vb6Value(extent), new Vb6Value(extent), new Vb6Value(hex)]);
     }
 
     // vb6.exe SP6, native and p-code: #4741's final 2026-11-20 comment, sections 1–6.

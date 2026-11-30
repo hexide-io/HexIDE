@@ -614,6 +614,8 @@ Missing files in existing folders SHALL raise 53, missing folders 76 and directo
 The description SHALL preserve the passed path; relative-path spelling remains unmeasured.
 Metafiles and file cursors SHALL refuse as unmeasured, and recognised but undecodable images and other I/O
 failures SHALL retain their not-implemented refusals. No-argument clearing and other argument refusals remain unchanged.
+An empty Picture SHALL report Integer Type 0 and Long Width and Height 0, as measured in
+[#992](../../../docs/vb6-fidelity-oracle/loadpicture-file-kinds-and-file-errors.md#an-empty-picture-and-what-savepicture-writes-2026-11-21-992-sp6).
 
 For ICO files, `LoadPicture` SHALL take the first 32×32 directory entry when several images exist,
 following [#4623](https://github.com/hexide-io/HexIDE/issues/4623) and [the order measurements](https://github.com/hexide-io/HexIDE/pull/4692).
