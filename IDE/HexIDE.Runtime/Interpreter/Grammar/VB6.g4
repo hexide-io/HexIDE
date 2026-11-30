@@ -671,7 +671,7 @@ inlineIfBody
    : (WS? COLON WS?)* blockStmt (WS? COLON (WS? blockStmt)?)*
    ;
 
-// The else body is OPTIONAL; an empty Then body requires a colon (#223). That asymmetry is measured, not an oversight:
+// The else body is OPTIONAL; an empty Then body requires a colon or an Else (#223, #5872). That asymmetry is measured, not an oversight:
 // `If c Then x = 1 Else Rem nothing` is legal and `If c Then Rem nothing` is a syntax error. A comment is
 // invisible to the parser either way, so the only way to accept the first is to allow an empty else — and
 // a bare trailing `Else` with nothing at all after it turns out to be legal too, which is what makes this
@@ -682,7 +682,9 @@ inlineIfBody
 // adjacency argument used for the multi-word keywords: `ThenX` lexes as one IDENTIFIER, so THEN can only
 // be adjacent to the next token if something separated them.
 ifThenElseStmt
-   : IF WS ifConditionStmt WS THEN WS? inlineIfBody (WS? ELSE (WS inlineIfBody)?)? # inlineIfThenElse
+   : IF WS ifConditionStmt WS THEN WS?
+     ((thenBody=inlineIfBody | thenTarget=lineNumber) (WS? ELSE (WS? elseBody=inlineIfBody | WS elseTarget=lineNumber)?)?
+     | (COLON WS?)? ELSE (WS? elseBody=inlineIfBody | WS elseTarget=lineNumber)?) # inlineIfThenElse
    | IF WS ifConditionStmt WS THEN WS? COLON WS? # inlineIfThenElse
    | ifBlockStmt ifElseIfBlockStmt* ifElseBlockStmt? END_IF # blockIfThenElse
    ;
@@ -703,7 +705,7 @@ ifConditionStmt
    ;
 
 ifElseIfBlockStmt
-   : ELSEIF WS ifConditionStmt WS THEN (lineSep lineHead | blockSep ifBlockBody?)
+   : ELSEIF WS ifConditionStmt WS THEN (lineSep lineHead | blockSep ifBlockBody? | WS ifBlockBody)
    ;
 
 ifElseBlockStmt
