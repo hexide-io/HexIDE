@@ -38,6 +38,9 @@ the default additional roots: the optional VB98 template tree (`VB6_TEMPLATES`, 
 `Template` folder) and the required repository `demo/`. Missing required roots fail the lane (#1016).
 The two whole-file grammar lanes, the header check and the IDE/server region-parity check always require
 both `demo/` and `corpus/designer`, even with an explicit corpus.
+The interpreter's whole-file grammar lane parses what the interpreter parses: each file with its conditional
+compilation applied, under VB6's constants and no project arguments, so only the file's own `#Const` lines count
+(#5837). An inactive branch is never parsed there, as in the interpreter (#1112).
 
 Tests that read named Template files instead go through `Vb6Template` (#1440): `VB6_TEMPLATES` may name
 the `Template` folder or the one above it. A set variable under which a test's file is not found fails the
@@ -83,9 +86,10 @@ The harness uses the file's path, as HexIDE does today; it does not resolve regi
 substitute library identities. An ActiveX EXE with no `Retained=` line is expected to gain `Retained=0` between
 `Unattended=0` and `ThreadPerObject=0`, as VB6's save adds it (#2459). Every other byte must match.
 File paths compare case-insensitively on Windows and macOS, ordinally on Linux. A reported save refusal is allowed, but never
-excuses changed bytes. The original corpus is untouched. Members outside the copied project's own
-directory are refused before saving; symbolic links are rejected. This conservative safety restriction
-can refuse projects with shared parent-directory modules that the IDE itself would save.
+excuses changed bytes. The original corpus is untouched. A member outside the scratch copy of the corpus root,
+by an absolute path or one that climbs out of it, is refused before saving, since saving it would write a file that
+isn't a copy; symbolic links are rejected. A member elsewhere in the copy, as a shared `..\Shared\Util.bas`
+beside the project's folder, is saved there as the IDE would save it (#5845).
 
 The JSON report is `TestResults/hexide-project-smoke-report.json` beside the IDE test assembly, with
 one result per project: opened, identical/different/refused save, differing relative file paths, expected reference-path `Normalisations`, and

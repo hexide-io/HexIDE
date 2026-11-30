@@ -23,9 +23,9 @@ dotnet run --project IDE/HexIDE.AddinPacker.Interactive/ -- pack
   itself a git work tree, as some dotfiles setups are, counts as a clone. Choose a folder on another drive, such as
   removable media, or one outside the work tree.
 - **It refuses some command lines this packer accepts:**
-  - an option it doesn't know, which `pack`, `genkeys-release` and `sign-revocations` ignore;
-  - a single-valued option given twice, where those three take the first value. `sign-publisher` and
-    `verify-revocations` refuse both, as hexide-pack does;
+  - an option it doesn't know, which `pack` and `sign-revocations` ignore;
+  - a single-valued option given twice, where those two take the first value. `sign-publisher`, `verify-revocations`
+    and `genkeys-release` refuse both, as hexide-pack does;
   - a blank value, which `pack` takes for `--description` and `--author`.
 
 Spectre.Console, which draws the prompts, is a package of `hexide-pack` only. This project takes no packages, because
@@ -111,12 +111,18 @@ dotnet run --project IDE/HexIDE.AddinPacker/ -- genkeys-release \
   --root-out signing/root --intermediate-out signing/intermediate \
   --firstparty-out signing/firstparty --public-out signing/public \
   --intermediate-id hexide-marketplace --intermediate-name "HexIDE Marketplace" \
-  --firstparty-id com.hexide.firstparty --firstparty-name "HexIDE (First-Party)"
+  --firstparty-id com.hexide.firstparty --firstparty-name "HexIDE (First-Party)" \n  --firstparty-namespaces vb.
 ```
 
 ```text
-HexIDE.AddinPacker.exe genkeys-release --root-out signing/root --intermediate-out signing/intermediate --firstparty-out signing/firstparty --public-out signing/public --intermediate-id hexide-marketplace --intermediate-name "HexIDE Marketplace" --firstparty-id com.hexide.firstparty --firstparty-name "HexIDE (First-Party)"
+HexIDE.AddinPacker.exe genkeys-release --root-out signing/root --intermediate-out signing/intermediate --firstparty-out signing/firstparty --public-out signing/public --intermediate-id hexide-marketplace --intermediate-name "HexIDE Marketplace" --firstparty-id com.hexide.firstparty --firstparty-name "HexIDE (First-Party)" --firstparty-namespaces vb.
 ```
+
+`--firstparty-namespaces` is optional. It lists the namespaces the first-party record issues, comma-separated, which bind a
+first-party add-in's language-server message and command prefixes, as `sign-publisher --namespaces` does for a publisher's.
+`vb.` is for the Basic provider's language server once it's an add-in (#4109). They're settled when the record is made:
+changing them later means re-signing it with the intermediate key, offline. `genkeys-release` refuses an option it doesn't
+know, or one given twice, before writing anything (#5891).
 
 The three private directories contain only `root.key`, `intermediate.key` and `firstparty.key`,
 respectively. `--public-out` contains `hexide-root.pub`, `hexide-firstparty.pub`,

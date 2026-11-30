@@ -14,7 +14,7 @@ public static class PackerCli
         {
             Console.Error.WriteLine("usage: genkeys <outDir> | sign-publisher --root-public-key .. --intermediate-key .. --intermediate .. --publisher-id .. --display-name .. --public-key .. --out .. [--namespaces rdcore.,..] | pack --src .. --out .. --id .. --title .. --version .. --entry .. --trust .. [--key ..]");
             Console.Error.WriteLine("       genkeys-release --root-out .. --intermediate-out .. --firstparty-out .. --public-out ..");
-            Console.Error.WriteLine("         --intermediate-id .. --intermediate-name .. --firstparty-id .. --firstparty-name ..");
+            Console.Error.WriteLine("         --intermediate-id .. --intermediate-name .. --firstparty-id .. --firstparty-name .. [--firstparty-namespaces vb.,..]");
             Console.Error.WriteLine("       sign-revocations --in .. --root-key .. --out .. | verify-revocations --json .. --sig .. --root ..");
             Console.Error.WriteLine("       request-publisher --publisher-id .. --display-name .. --github .. --fingerprint-url .. (--new-key .. | --key ..)");
             Console.Error.WriteLine("         --out .. [--namespaces acme.,..] [--previous-key ..]");
@@ -35,6 +35,17 @@ public static class PackerCli
 
                 case "genkeys-release":
                     var release = ParseOptions(args.AsSpan(1));
+                    // Each option once, and nothing else. The ceremony runs this once, offline, so a mistyped or unknown
+                    // option has to stop it, not be dropped as --namespaces once would have been (#5891). A missing one is
+                    // named by Required below.
+                    string[] releaseOptions = ["root-out", "intermediate-out", "firstparty-out", "public-out",
+                        "intermediate-id", "intermediate-name", "firstparty-id", "firstparty-name", "firstparty-namespaces"];
+                    if (release.Keys.FirstOrDefault(key => !releaseOptions.Contains(key, StringComparer.OrdinalIgnoreCase)) is { } unknown)
+                        throw new ArgumentException($"genkeys-release doesn't take --{unknown}");
+                    if (release.FirstOrDefault(pair => pair.Value.Count != 1) is { Key: { } repeated })
+                        throw new ArgumentException($"genkeys-release takes --{repeated} once");
+                    if (args.Length != 1 + release.Count * 2)
+                        throw new ArgumentException("genkeys-release takes only --option value pairs");
                     PackageSigner.GenerateReleaseTrust(new ReleaseTrustRequest
                     {
                         RootOut = Required(release, "root-out"),
@@ -45,6 +56,9 @@ public static class PackerCli
                         IntermediateName = Required(release, "intermediate-name"),
                         FirstPartyId = Required(release, "firstparty-id"),
                         FirstPartyName = Required(release, "firstparty-name"),
+                        FirstPartyNamespaces = release.ContainsKey("firstparty-namespaces")
+                            ? Required(release, "firstparty-namespaces").Split(',', StringSplitOptions.TrimEntries | StringSplitOptions.RemoveEmptyEntries)
+                            : null,
                     });
                     return 0;
 
