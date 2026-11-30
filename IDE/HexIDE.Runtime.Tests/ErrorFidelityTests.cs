@@ -143,11 +143,12 @@ public class ErrorFidelityTests : BaseVBTestFixture
         AssertDebugLog([new Vb6Value(expected)]);
     }
 
+    // vb6.exe SP6 native and p-code: docs/vb6-fidelity-oracle/rows-the-1368-rerun-overturned.md (#5977).
     [Fact]
-    public async Task RaiseFacilityZero_ClearsAndContinues()
+    public async Task RaiseFacilityZero_KeepsDescriptionAndSource()
     {
         await Run("Err.Description = \"old\"\nErr.Source = \"old\"\nErr.Raise &H800A0000\nDebug.Print Err.Number\nDebug.Print Err.Description\nDebug.Print Err.HelpContext\nDebug.Print Err.Source");
-        AssertDebugLog([new Vb6Value(0L), new Vb6Value(""), new Vb6Value(0L), new Vb6Value("")]);
+        AssertDebugLog([new Vb6Value(0L), new Vb6Value("old"), new Vb6Value(0L), new Vb6Value("old")]);
     }
 
     [Theory]
