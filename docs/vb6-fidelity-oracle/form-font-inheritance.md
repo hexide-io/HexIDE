@@ -68,4 +68,20 @@ inherited font on the control after #2062, is about HexIDE's model and wasn't me
 - a change to the form's Font in the designer: whether a control without a block follows it, and what a save then
   writes;
 - a form with no Font block of its own;
-- controls other than a TextBox, and controls inside a container.
+- controls other than a TextBox, and controls inside a container. Measured on 2026-11-29 for four intrinsic controls,
+  below; in-box and other controls are still unmeasured.
+
+### Other controls, and controls inside a container (2026-11-29, #5836, IDE, SP6)
+
+**The rig** was the one above, in a fresh vb6.exe, with a designer save: Shift+F7, Tab, Ctrl+Right, Ctrl+Left and Ctrl+S.
+VB6 wrote the file 12.7 s after it was copied in. The form's own Font block was the same Arial 8.25, Weight 700, and it
+held six controls, none with a Font block:
+- `Command1`, a CommandButton, and `Label1`, a Label, on the form;
+- `Frame1`, holding `Command2`, a CommandButton;
+- `Picture1`, a PictureBox, holding `Label2`, a Label.
+
+**Result: the save was byte-identical to the input.** None of the six gained a Font block, whether on the form, in a
+Frame or in a PictureBox. So the TextBox row above holds for these controls and these containers too.
+
+**Still not measured:** in-box and other ActiveX controls, whose Font is written through their own property bag, and a
+UserControl.

@@ -958,6 +958,20 @@ SHALL leave those control copies unchanged (measured for #2062; see
 - **WHEN** Form1's font name becomes Tahoma
 - **THEN** both controls still read Arial
 
+### Requirement: Unchanged inherited control fonts stay implicit on save
+
+When saving a `VB.Form`, HexIDE SHALL omit an intrinsic control's copied Font block while both
+the control and the form still have the font copied at load. It SHALL preserve an explicit control
+Font block and write the control's current font if either font differs from the copy. The omitted
+blocks were measured in [#5836](https://github.com/hexide-io/HexIDE/issues/5836) and
+[oracle PR #5856](https://github.com/hexide-io/HexIDE/pull/5856).
+
+#### Scenario: A form is saved with unchanged inherited fonts
+
+- **GIVEN** a form declaring Arial 8.25 bold and intrinsic controls without Font blocks, including inside a Frame or PictureBox
+- **WHEN** the form is saved with its original font and the controls still have their copied font
+- **THEN** the form keeps its Font block and the controls' blocks still omit Font
+
 ### Requirement: Interpreter archive replacement consent
 
 Interpreter Make SHALL ask before replacing an existing derived `.dll` project archive, naming that

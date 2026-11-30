@@ -2,7 +2,7 @@ using System.Text.RegularExpressions;
 
 namespace HexIDE.Tests.Infrastructure;
 
-public class ReleaseBuildTests
+public partial class ReleaseBuildTests
 {
     [Fact]
     public void PublishIncludes32BitLinuxArm()
@@ -20,8 +20,9 @@ public class ReleaseBuildTests
     private static string Publish => File.ReadAllText(
         Path.Combine(RepoTree.Root(), ".github", "workflows", "publish.yml")).ReplaceLineEndings("\n");
 
+    // A job runs to the next job, or to the comment introducing it.
     private static string PublishJob(string name) => Regex.Match(
-        Publish, $@"(?ms)^  {Regex.Escape(name)}:\n.*?(?=^  [a-z][\w-]*:|\z)").Value;
+        Publish, $@"(?ms)^  {Regex.Escape(name)}:\n.*?(?=^  [a-z][\w-]*:|^  #|\z)").Value;
 
     [Fact]
     public void Only_the_signing_job_names_the_first_party_key()
@@ -69,7 +70,7 @@ public class ReleaseBuildTests
         .Select(m => m.Groups[1].Value).ToArray();
 
     [Fact]
-    public void The_release_takes_only_the_build_legs_artifacts()
+    public void The_release_takes_only_the_artifacts_meant_as_downloads()
     {
         PublishJob("release").Should().Contain("\n          pattern: hexide-*\n",
             "with no pattern, download-artifact fetches every artifact of the run, the packer's included");
@@ -78,6 +79,103 @@ public class ReleaseBuildTests
         foreach (var job in new[] { "packer", "addins", "sign-addins" })
             UploadedArtifacts(job).Should().ContainSingle()
                 .Which.Should().NotStartWith("hexide-", $"{job}'s artifact isn't a release asset");
+    }
+
+    // The packer builds so the Desktop build can pack with it, but its files stayed in every IDE download until #5571: as
+    // an executable, it adds its apphost, deps.json and runtimeconfig to whatever references it. check-release-output.sh
+    // refuses them in the Release output; this keeps the reason they're gone in place.
+    [Fact]
+    public void The_Desktop_build_references_the_packer_without_copying_it()
+    {
+        var desktop = File.ReadAllText(Path.Combine(RepoTree.Root(), "IDE", "HexIDE.Desktop", "HexIDE.Desktop.csproj"))
+            .ReplaceLineEndings("\n");
+        var reference = Regex.Match(desktop,
+            @"(?s)<ProjectReference Include=""\.\.\\HexIDE\.AddinPacker\\HexIDE\.AddinPacker\.csproj"">.*?</ProjectReference>").Value;
+
+        reference.Should().Contain("<ReferenceOutputAssembly>false</ReferenceOutputAssembly>")
+            .And.Contain("<Private>false</Private>");
+    }
+
+    // hexide-pack is a release download of its own, for publishers (#5317).
+    [Fact]
+    public void The_release_waits_for_hexide_pack_and_takes_its_downloads()
+    {
+        var release = PublishJob("release");
+        Regex.Match(release, @"(?m)^    needs: \[([^\]\n]*)\]$").Groups[1].Value
+            .Split(',', StringSplitOptions.TrimEntries).Should().Contain("hexide-pack");
+        UploadedArtifacts("hexide-pack").Should().ContainSingle()
+            .Which.Should().StartWith("hexide-pack-", "the release takes artifacts named hexide-*");
+        foreach (var rid in new[] { "win-x64", "linux-x64", "osx-arm64", "osx-x64" })
+            PublishJob("hexide-pack").Should().Contain($"rid: {rid} }}");
+        release.Should().Contain("`hexide-pack-<platform>.*` is the add-in packer");
+
+        // The archive lands at the artifact's root, the artifacts are merged into one folder, and every file in it is
+        // attached: so the download the notes name is there.
+        PublishJob("hexide-pack").Should().Contain("\"$RUNNER_TEMP/out/$NAME.zip\"")
+            .And.Contain("\"$RUNNER_TEMP/out/$NAME.tar.gz\"")
+            .And.Contain("\n          path: ${{ runner.temp }}/out/\n");
+        release.Should().Contain("\n          path: artifacts\n          merge-multiple: true\n")
+            .And.Contain("\n          fail_on_unmatched_files: true\n          files: artifacts/*\n");
+    }
+
+    // The signing step builds its trust folder by copying named files, while the Desktop build packs from the whole
+    // firstparty/ folder. So a file pack newly reads from the trust folder reaches every local and CI build, and only the
+    // release finds it missing: #5316's hexide-root.pub failed v0.8.0's publish that way (#5893). This lays a throwaway
+    // chain out exactly as the step's copy does, and packs with it.
+    [GeneratedRegex(@"(?m)^\s*cp ((?:\S+ )+)""\$trust/""\s*$")]
+    private static partial Regex TrustCopy();
+
+    // Bash's brace expansion, for the step's own patterns: a{b,c}d is abd acd.
+    private static IEnumerable<string> ExpandBraces(string word)
+    {
+        var open = word.IndexOf('{');
+        if (open < 0)
+            return [word];
+        var close = word.IndexOf('}', open);
+        return word[(open + 1)..close].Split(',')
+            .SelectMany(choice => ExpandBraces(word[..open] + choice + word[(close + 1)..]));
+    }
+
+    private static IReadOnlyList<string> FilesTheSigningStepCopiesIntoItsTrustFolder()
+    {
+        var copies = TrustCopy().Matches(PublishJob("sign-addins"));
+        copies.Should().ContainSingle("the signing step builds its trust folder with one cp into \"$trust/\"");
+        return copies[0].Groups[1].Value.Split(' ', StringSplitOptions.RemoveEmptyEntries).SelectMany(ExpandBraces).ToList();
+    }
+
+    [Fact]
+    public void The_signing_steps_trust_folder_holds_everything_pack_reads()
+    {
+        var copied = FilesTheSigningStepCopiesIntoItsTrustFolder();
+        foreach (var file in copied)
+            File.Exists(Path.Combine(RepoTree.Root(), file)).Should().BeTrue($"the signing step copies {file}, which must be in the tree");
+        PublishJob("sign-addins").Should().Contain("> \"$trust/firstparty.key\"")
+            .And.Contain("--trust \"$trust\"", "pack reads the folder the step built");
+
+        var work = ResolvedTemp.CreateDirectory("hexide-signing-step-");
+        try
+        {
+            var chain = Path.Combine(work, "chain");
+            HexIDE.AddinPacker.PackageSigner.GenerateDevTrust(chain);
+            var trust = Directory.CreateDirectory(Path.Combine(work, "trust")).FullName;
+            foreach (var name in copied.Select(Path.GetFileName))
+                File.Copy(Path.Combine(chain, name!), Path.Combine(trust, name!));
+            File.Copy(Path.Combine(chain, "firstparty.key"), Path.Combine(trust, "firstparty.key"));
+            var src = Directory.CreateDirectory(Path.Combine(work, "src")).FullName;
+            File.WriteAllBytes(Path.Combine(src, "test.dll"), [1]);
+            var output = Path.Combine(work, "out");
+
+            FluentActions.Invoking(() => HexIDE.AddinPacker.PackageSigner.Pack(new HexIDE.AddinPacker.PackRequest
+            {
+                SrcDir = src, OutDir = output, Id = "test", Title = "Test", Version = "1.0", Entry = "test.dll", TrustDir = trust,
+            })).Should().NotThrow("pack must find everything it reads in the trust folder the signing step builds");
+            HexIDE.Addins.PackageVerification.Verify(output, File.ReadAllText(Path.Combine(chain, "hexide-root.pub")))
+                .IsVerified.Should().BeTrue();
+        }
+        finally
+        {
+            Directory.Delete(work, recursive: true);
+        }
     }
 
     [Fact]
@@ -179,6 +277,16 @@ public class ReleaseBuildTests
         var upload = steps.FindIndex(step => step.StartsWith("softprops/action-gh-release@", StringComparison.Ordinal));
         steps[upload - 1].Should().Be("Refuse a release published while this run built",
             "the draft may have been published while the run built");
+    }
+
+    // The release job handles every download's bytes last, with a token that can write to the repository, so a tag moved
+    // upstream mustn't change what runs there (#5852's review).
+    [Fact]
+    public void The_release_job_pins_its_actions_by_commit()
+    {
+        var uses = Regex.Matches(PublishJob("release"), @"(?m)^\s+(?:- )?uses: (\S+)").Select(m => m.Groups[1].Value).ToArray();
+
+        uses.Should().HaveCount(3).And.OnlyContain(action => Regex.IsMatch(action, @"@[0-9a-f]{40}$"));
     }
 
     [Fact(Skip = "The CI shell guard runs on Linux", SkipUnless = nameof(IsLinux))]

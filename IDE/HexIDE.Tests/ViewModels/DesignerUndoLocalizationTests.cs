@@ -225,7 +225,7 @@ public class DesignerUndoLocalizationTests
         dock.ActiveTab.Returns(designer);
         dock.ActiveDocument.Returns(designer);
         using var context = new IdeContext(Substitute.For<IProjectManager>(), dock, Substitute.For<ILspClient>(),
-            null!, null!, null!, null!, null!, null!, null!, null!, null!, null!, null!, null!, null!, null!,
+            null!, Substitute.For<IProjectRunnerService>(), null!, null!, null!, null!, null!, null!, null!, null!, null!, null!, null!, null!,
             localization: german, settings: null!);
         var tools = new HexIdeTools(context);
         var ct = TestContext.Current.CancellationToken;

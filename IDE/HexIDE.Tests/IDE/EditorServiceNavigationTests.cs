@@ -36,6 +36,7 @@ public class EditorServiceNavigationTests
 
     private EditorService Sut() => new(
         Substitute.For<IWindowManager>(),
+        new HexIDE.Debugging.RunScope(),
         _dock,
         () => throw new InvalidOperationException("no editor should be constructed in these tests"),
         () => throw new InvalidOperationException("no editor should be constructed in these tests"),
@@ -146,7 +147,7 @@ public class EditorServiceNavigationTests
             var carried = new RelatedDocumentDefinition(project, "notes.md", path);
             project.AddRelatedDocument(carried);
             using var editor = new RelatedDocumentEditorViewModel(Substitute.For<HexIDE.Lsp.ILspClient>(),
-                Substitute.For<IWindowManager>(), Substitute.For<HexIDE.Localization.ILocalizationService>(), Substitute.For<HexIDE.IDE.ISettingsService>());
+                Substitute.For<IWindowManager>(), Substitute.For<HexIDE.Localization.ILocalizationService>(), Substitute.For<HexIDE.IDE.ISettingsService>(), editors: null);
             editor.Initialize(carried);
             _dock.TryActivate(Arg.Any<Func<RelatedDocumentEditorViewModel, bool>>()).Returns(true);
             _dock.OpenDocuments.Returns([editor]);

@@ -73,6 +73,8 @@ public class FormSerializer
         VbFrmFormatSerializer vb = new VbFrmFormatSerializer();
 
         var form = element.Components.Single(x => x.BaseClass is FormComponentClass);
+        var isForm = element.RootVBTypeName == "VB.Form";
+        VBFont? formFont = isForm ? form.GetPropertyOrDefault(VBProperties.FontProperty) : null;
 
         // OCX declarations sit between VERSION and the root Begin. Re-emitted verbatim so a project
         // depending on a control HexIDE cannot host is not corrupted by a save.
@@ -85,7 +87,7 @@ public class FormSerializer
         // written in the order they appear here, which is the order of three unrelated lists rather than
         // any order VB6 has ever produced.
         vb.BeginSortedProperties();
-        WriteAllProperties(vb, form, citations, isFormRoot: element.RootVBTypeName == "VB.Form");
+        WriteAllProperties(vb, form, citations, isFormRoot: isForm);
         if (element.LockControls)
             vb.WriteProperty("LockControls", typeof(bool), true);
         WriteFormMeasurements(vb, form, element.OuterRect, element.Scale);
@@ -152,7 +154,7 @@ public class FormSerializer
             var inBox = component.BaseClass as InBoxComponentClass;
             vb.Begin(inBox?.TypeNameOf(component) ?? component.BaseClass.VBTypeName, component.GetPropertyOrDefault(VBProperties.NameProperty)!);
             vb.BeginSortedProperties();
-            WriteAllProperties(vb, component, citations, isSubMenu);
+            WriteAllProperties(vb, component, citations, isSubMenu, formFont: formFont);
             vb.EndSortedProperties();
             if (component.BaseClass is RichTextBoxComponentClass)
                 RichTextBoxPersistence.Write(vb, component, citations);
@@ -319,7 +321,8 @@ public class FormSerializer
         "Copy Pen", "Merge Pen Not", "Merge Pen"
     ];
 
-    private void WriteAllProperties(VbFrmFormatSerializer vb, ComponentInstance instance, CompanionCitations citations, bool isSubMenu = false, bool isFormRoot = false)
+    private void WriteAllProperties(VbFrmFormatSerializer vb, ComponentInstance instance, CompanionCitations citations,
+        bool isSubMenu = false, bool isFormRoot = false, VBFont? formFont = null)
     {
         var inBox = instance.BaseClass as InBoxComponentClass;
         var userControl = instance.BaseClass as UserControlComponentClass;
@@ -431,6 +434,12 @@ public class FormSerializer
             {
                 if (instance.TryGetBoxedProperty(prop, out var boxedValue))
                 {
+                    // Keep the inherited font implicit only while both values match the load-time copy (#5836).
+                    if (prop == VBProperties.FontProperty && boxedValue is VBFont controlFont
+                        && controlFont == formFont
+                        && controlFont == instance.GetPropertyOrDefault(FormDeserializer.InheritedFontProperty))
+                        continue;
+
                     if (prop == VBProperties.DrawModeProperty && boxedValue is int drawMode)
                     {
                         if (drawMode != 13)

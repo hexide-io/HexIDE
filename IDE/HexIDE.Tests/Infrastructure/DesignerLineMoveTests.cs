@@ -89,7 +89,7 @@ public class DesignerLineMoveTests
             var settings = Substitute.For<ISettingsService>();
             Designer = new FormEditViewModel(null!, events, writer, null!, null!, settings, localization).Initialize(Form);
             dock.OpenDocuments.Returns([Designer]);
-            context = new IdeContext(projects, dock, Substitute.For<ILspClient>(), null!, null!, writer, events,
+            context = new IdeContext(projects, dock, Substitute.For<ILspClient>(), null!, Substitute.For<IProjectRunnerService>(), writer, events,
                 null!, null!, null!, null!, null!, null!, null!, null!, null!, null!, localization, settings);
             Tools = new HexIdeTools(context);
         }

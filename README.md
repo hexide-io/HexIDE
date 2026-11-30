@@ -142,7 +142,8 @@ Download from [Releases](https://github.com/hexide-io/HexIDE/releases). On **Win
 Portable archives remain available for every platform and processor.
 Start with `hexide-<platform>-selfcontained.*`, which includes .NET. The smaller
 `hexide-<platform>.*` build needs the plain [.NET 11 Runtime](https://dotnet.microsoft.com/download/dotnet/11.0)
-(`Microsoft.NETCore.App`) installed on every platform.
+(`Microsoft.NETCore.App`) installed on every platform. `hexide-pack-<platform>.*` isn't the IDE: it's the add-in
+packer, for people who publish add-ins ([TRUST.md](TRUST.md#for-third-party-publishers)).
 
 **Linux:** choose `amd64` if `uname -m` prints `x86_64`, `arm64` if it prints `aarch64`,
 or `arm` for 32-bit Arm (`armv7l`), whose self-contained archive is `hexide-linux-arm-selfcontained.tar.gz`.

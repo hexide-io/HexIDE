@@ -79,6 +79,33 @@ options {
         return TokenStream.LA(after) is not (DOT or LPAREN);
     }
 
+    // In a With block, keep the space in `M.F .A(i).B, ...` as the argument boundary (#5832).
+    // Without this preference, the receiver consumes `.F .A(i)` and the call takes `B` as its name.
+    private bool MemberCallWithIndexedArgumentAhead(ParserRuleContext context)
+    {
+        if (context.Parent is not ICS_B_MemberProcedureCallContext
+            || TokenStream.LA(2) != DOT || TokenStream.LA(3) == PRINT
+            || TokenStream.LA(4) != WS || TokenStream.LA(5) != DOT
+            || TokenStream.LA(7) != LPAREN) return false;
+        if (TokenStream.LA(TokenStream.LA(8) == WS ? 9 : 8) == RPAREN) return false;
+        var i = 7;
+        var depth = 0;
+        do
+        {
+            var token = TokenStream.LA(i++);
+            if (token is TokenConstants.EOF or NEWLINE) return false;
+            if (token == LPAREN) depth++;
+            if (token == RPAREN) depth--;
+        } while (depth > 0);
+        if (TokenStream.LA(i) != DOT) return false;
+        i += 2;
+        if (TokenStream.LA(i) == WS) i++;
+        if (TokenStream.LA(i) != COMMA) return false;
+        for (var parent = context.Parent as ParserRuleContext; parent != null; parent = parent.Parent as ParserRuleContext)
+            if (parent is WithStmtContext) return true;
+        return false;
+    }
+
     // Prefer a complete simple call in SLL, but leave a following member/dictionary selector attached.
     private bool StandaloneCallAhead()
     {
@@ -275,8 +302,9 @@ cp_ControlIdentifier
 
 // block ----------------------------------
 
+// A module block has no closing line for a trailing number to stand before (#5835).
 moduleBlock
-    : block
+    : block {$block.ctx.trailingLineNumbers() is null}?
     ;
 
 attributeStmt
@@ -284,11 +312,18 @@ attributeStmt
     ;
 
 block
-    : colonSep? emptyLineNumber* lineHead? blockStmt
+    : colonSep? (emptyLineNumber blockSep)* lineHead? blockStmt
       ( colonSep blockStmt
-      | lineSep emptyLineNumber* lineHead? blockStmt
+      | lineSep (emptyLineNumber blockSep)* lineHead? blockStmt
       )*
+      (lineSep trailingLineNumbers)?
       blockSep?
+    | trailingLineNumbers blockSep?
+    ;
+
+// A number can be the last line of a body, or its only line (#5835). Leave the final separator for the closer.
+trailingLineNumbers
+    : emptyLineNumber (lineSep emptyLineNumber)*
     ;
 
 // What may stand at the head of a LINE, before the first statement on it. Reachable only after a
@@ -317,7 +352,7 @@ lineSep
 // Without this the number is an "extraneous input" and the whole procedure fails to parse. It labels the
 // NEXT executable statement. Mirrored from the interpreter's grammar.
 emptyLineNumber
-    : lineNumber WS? COLON? WS? blockSep
+    : lineNumber WS? COLON? WS?
     ;
 
 // A statement separator: a newline, a colon, or a run of them. Mirrored from the interpreter's
@@ -966,7 +1001,7 @@ iCS_B_MemberProcedureCall
 
 // Prefer bare names in SLL, without splitting calls or member chains (#3248).
 implicitCallStmt_InStmt
-    : {MemberPrintReceiverAhead($ctx) || OutputBareNameAhead(true)}? iCS_S_VariableOrProcedureCall
+    : {MemberPrintReceiverAhead($ctx) || MemberCallWithIndexedArgumentAhead($ctx) || OutputBareNameAhead(true)}? iCS_S_VariableOrProcedureCall
     | {StandaloneCallAhead()}? iCS_S_ProcedureOrArrayCall
     | iCS_S_MembersCall
     | iCS_S_VariableOrProcedureCall
@@ -1045,8 +1080,13 @@ ambiguousIdentifier
     : (IDENTIFIER | ambiguousKeyword)+
     | L_SQUARE_BRACKET (IDENTIFIER | ambiguousKeyword)+ R_SQUARE_BRACKET
     | L_SQUARE_BRACKET
+      // #5831: an Enum member may have such a name, and a read may name it bare (B1, B2) or qualified (B3), as
+      // docs/vb6-fidelity-oracle/a-bracketed-name-that-starts-with-an-underscore.md measured. A bare read reaches
+      // ICS_S_VariableOrProcedureCallContext through VsICSContext. Its D rows, every other declaration, stay refused.
       // The token before the bracket must be a member separator, not a type or designer qualifier.
       {TokenStream.LT(1).Text.Equals("_NewEnum", StringComparison.OrdinalIgnoreCase)
+       || $ctx.Parent is EnumerationStmt_ConstantContext
+       || $ctx.Parent is ICS_S_VariableOrProcedureCallContext { Parent: ImplicitCallStmt_InStmtContext { Parent: VsICSContext } }
        || (TokenStream.LT(-2)?.Type is DOT or EXCLAMATIONMARK
            && $ctx.Parent is not (ComplexTypeContext or Cp_PropertyNameContext))}? DESIGNER_KEY R_SQUARE_BRACKET
     ;
@@ -1074,6 +1114,9 @@ certainIdentifier
     | ambiguousKeyword (ambiguousKeyword | IDENTIFIER)+
     | LINE
     | PTRSAFE
+    // APPEND is a mode of Open and starts no statement. VB6 builds Append s (#5834).
+    // See docs/vb6-fidelity-oracle/five-constructs-vb6-builds-that-hexides-grammars-refused.md.
+    | APPEND
     ;
 
 comparisonOperator

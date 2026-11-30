@@ -5,6 +5,7 @@
 // diagnostics. Converts the packaging / ordering / cadence risks from silent to loud.
 
 using System.Diagnostics;
+using System.IO.Pipelines;
 using System.Text.Json;
 using System.Threading.Channels;
 using StreamJsonRpc;
@@ -99,6 +100,12 @@ public class SpawnRealServerTest
         await AssertExitAsync(clean: true, closeInput);
     }
 
+    [Fact]
+    public async Task Clean_exit_can_flush_input_after_rpc_disconnects()
+    {
+        await AssertExitAsync(clean: true, closeInput: false, flushAfterDisconnect: true);
+    }
+
     [Theory]
     [InlineData(false)]
     [InlineData(true)]
@@ -135,7 +142,8 @@ public class SpawnRealServerTest
         }
     }
 
-    private static async Task AssertExitAsync(bool clean, bool closeInput, bool sendExit = false, string? logRoot = null)
+    private static async Task AssertExitAsync(bool clean, bool closeInput, bool sendExit = false, string? logRoot = null,
+        bool flushAfterDisconnect = false)
     {
         var (fileName, arguments) = ResolveServer();
         using var process = new Process
@@ -156,8 +164,11 @@ public class SpawnRealServerTest
         }
         process.Start();
         var stderr = process.StandardError.ReadToEndAsync(TestContext.Current.CancellationToken);
+        // The test owns stdin so JSON-RPC teardown cannot close it during the final wire write.
+        using var input = process.StandardInput.BaseStream;
         using var rpc = new JsonRpc(new HeaderDelimitedMessageHandler(
-            process.StandardInput.BaseStream, process.StandardOutput.BaseStream,
+            PipeWriter.Create(input, new StreamPipeWriterOptions(leaveOpen: true)),
+            PipeReader.Create(process.StandardOutput.BaseStream),
             new SystemTextJsonFormatter()));
         rpc.StartListening();
         try
@@ -176,12 +187,19 @@ public class SpawnRealServerTest
                 // Flush the final wire frame before closing the byte stream.
                 var exit = "{\"jsonrpc\":\"2.0\",\"method\":\"exit\"}"u8.ToArray();
                 var header = System.Text.Encoding.ASCII.GetBytes($"Content-Length: {exit.Length}\r\n\r\n");
-                await process.StandardInput.BaseStream.WriteAsync(header, TestContext.Current.CancellationToken);
-                await process.StandardInput.BaseStream.WriteAsync(exit, TestContext.Current.CancellationToken);
-                await process.StandardInput.BaseStream.FlushAsync(TestContext.Current.CancellationToken);
+                await input.WriteAsync(header, TestContext.Current.CancellationToken);
+                await input.WriteAsync(exit, TestContext.Current.CancellationToken);
+                if (flushAfterDisconnect)
+                {
+                    // Force the server exit and JSON-RPC teardown to finish before the flush (#5829).
+                    await process.WaitForExitAsync(TestContext.Current.CancellationToken)
+                        .WaitAsync(Timeout, TestContext.Current.CancellationToken);
+                    await rpc.Completion.WaitAsync(Timeout, TestContext.Current.CancellationToken);
+                }
+                await input.FlushAsync(TestContext.Current.CancellationToken);
             }
             if (closeInput)
-                process.StandardInput.BaseStream.Close();
+                input.Close();
 
             await process.WaitForExitAsync(TestContext.Current.CancellationToken)
                 .WaitAsync(Timeout, TestContext.Current.CancellationToken);
