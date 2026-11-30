@@ -1562,12 +1562,10 @@ public partial class CodeEditorViewModel : BaseEditorWindowViewModel, ISearchabl
         return (symbol.Name, symbol.Name, 0);
     }
 
-    private string? RootEventPrefix => formDefinition?.RootVBTypeName switch
-    {
-        "VB.Form" => "Form",
-        "VB.UserControl" => "UserControl",
-        _ => null,
-    };
+    private string? RootEventPrefix =>
+        formDefinition?.Components.FirstOrDefault()?.BaseClass is { Role: ComponentRole.Form } rootClass
+            ? rootClass.Name
+            : null;
 
     private ComponentInstance? FindComponent(string name)
     {
