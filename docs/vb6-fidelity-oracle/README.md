@@ -542,6 +542,7 @@ added afterwards.
 - [`IsMissing`, and the shape of an omitted argument (2026-09-01)](ismissing-and-the-shape-of-an-omitted-argument.md#ismissing-and-the-shape-of-an-omitted-argument-2026-09-01)
 - [A control VB6 cannot load renders as an empty box (2026-09-01, design-time)](a-control-vb6-cannot-load-renders-as-an-empty-box.md#a-control-vb6-cannot-load-renders-as-an-empty-box-2026-09-01-design-time)
 - [Bitwise And / Or / Xor / Not — the result-type ladder (2026-09-02, #166)](bitwise-and--or--xor--not--the-result-type-ladder.md#bitwise-and--or--xor--not--the-result-type-ladder-2026-09-02-166)
+- [Null with And, Or and Xor: a rule that fits every row (2026-11-30, #5876, SP6)](bitwise-and--or--xor--not--the-result-type-ladder.md#null-with-and-or-and-xor-a-rule-that-fits-every-row-2026-11-30-5876-sp6)
 - [DefType — default typing by first letter (2026-09-02, #169)](deftype--default-typing-by-first-letter.md#deftype--default-typing-by-first-letter-2026-09-02-169)
 - [Variant arithmetic promotes; a declared type is a ceiling (2026-09-02, #122)](variant-arithmetic-promotes-a-declared-type-is-a-ceiling.md#variant-arithmetic-promotes-a-declared-type-is-a-ceiling-2026-09-02-122)
 - [Member chains, including module-qualified ones (2026-09-02, #173)](member-chains-including-module-qualified-ones.md#member-chains-including-module-qualified-ones-2026-09-02-173)
