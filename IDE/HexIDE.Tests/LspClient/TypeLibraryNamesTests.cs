@@ -36,6 +36,9 @@ public sealed class TypeLibraryNamesTests
         @"\\?\UNC\host.invalid\share\remote.tlb",
         @"\\?\C:\remote.tlb",
         @"\\.\pipe\remote",
+        // .NET takes these as fully qualified, the whole prefix as the root, and they once got through (#5932).
+        @"\??\UNC\host.invalid\share\remote.tlb",
+        @"\??\C:\remote.tlb",
         "remote.tlb",
         "C:remote.tlb",
     };
@@ -46,11 +49,21 @@ public sealed class TypeLibraryNamesTests
     {
         // Loading from a UNC path contacts its host and hands it the user's credentials, and even asking whether such a
         // file exists does. So the reader is asked by GUID alone (#2071's security review).
-        var reads = new List<string?>();
-        var sut = new TypeLibraryNames { Read = (_, _, p) => { reads.Add(p); return null; } };
-        sut.NameOf(new("Remote", Guid.NewGuid(), 1, 0, 0, path));
-        reads.Should().Equal([null]);
-        TypeLibReader.IsLocalPath(path).Should().BeFalse();
+        // Reading the attributes of a path on a host that doesn't answer throws, which also ends in "not local", so only a
+        // record of what was asked shows whether the host was contacted (#5932).
+        var touched = new List<string>();
+        var original = TypeLibReader.Attributes;
+        TypeLibReader.Attributes = p => { touched.Add(p); throw new FileNotFoundException(p); };
+        try
+        {
+            var reads = new List<string?>();
+            var sut = new TypeLibraryNames { Read = (_, _, p) => { reads.Add(p); return null; } };
+            sut.NameOf(new("Remote", Guid.NewGuid(), 1, 0, 0, path));
+            reads.Should().Equal([null]);
+            TypeLibReader.IsLocalPath(path).Should().BeFalse();
+            touched.Should().BeEmpty();
+        }
+        finally { TypeLibReader.Attributes = original; }
     }
 
     [Fact]

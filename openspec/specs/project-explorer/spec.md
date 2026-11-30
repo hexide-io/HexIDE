@@ -351,6 +351,11 @@ SHALL remain visible, and showing or activating it SHALL NOT load, edit or disca
 - **WHEN** a project is saved in a different directory
 - **THEN** the preserved node still resolves against its original directory and is placed relative to the new project anchor
 
+#### Scenario: A preserved line names a place the project may not reach
+- **WHEN** a preserved line names another computer (`\\host\share\x.bas`), a device or a file stream, or resolves
+  through a link to another computer (#5920)
+- **THEN** its entry appears with the missing-file marker, and nothing asks the file system about that path
+
 ### Requirement: Selecting a module SHALL offer its name in the Properties window
 Selecting a standard module, class module, UserControl or PropertyPage SHALL show a single `(Name)` row.
 A rename SHALL apply the existing VB6 identifier and per-project document-name checks, excluding the document

@@ -215,6 +215,7 @@
     "Str.AIChat.ServerToolCallFailed": "O servidor de linguagem “{0}” não concluiu a chamada: {1}",
     "Str.Tool.LanguageServers.Problem.SharedProjectFolder": "Os projetos {0} compartilham a pasta {1}; apenas {2} é gravado ou importado.",
     "Str.Dialog.ProjectGroup.OtherKindRefused": "Não é possível salvar {0} como grupo de projetos: o VB6 abriria {1} como módulos de código, não como projetos. Remova-os do grupo ou salve cada projeto separadamente. Nada foi gravado.",
+    "Str.Dialog.ProjectGroup.ProjectsRefused": "Estes projetos não foram abertos, porque cada um indica outro computador, um dispositivo ou um fluxo de arquivo, que um grupo de projetos não pode acessar. Cada um continua listado no arquivo do grupo.\n\n{0}",
     "Str.AIChat.EditContentMissing": "Nenhum conteúdo foi enviado, então nada foi alterado.",
     "Str.AIChat.ProjectNotRunning": "Nenhum projeto está em execução no momento",
     "Str.FilePicker.ReplaceExisting": "{0} já existe. Deseja substituí-lo?",

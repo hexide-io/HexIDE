@@ -1404,6 +1404,7 @@
     "Str.Tool.LanguageServers.Problem.SharedProjectFolder": "Die Projekte {0} teilen den Ordner {1}; nur {2} wird geschrieben oder importiert.",
     "Str.MemberOrigin.HexIde": "HexIDE-Erweiterung; in VB6 nicht verfügbar.",
     "Str.Dialog.ProjectGroup.OtherKindRefused": "{0} kann nicht als Projektgruppe gespeichert werden: VB6 würde {1} als Codemodule statt als Projekte öffnen. Entfernen Sie diese aus der Gruppe oder speichern Sie jedes Projekt einzeln. Es wurde nichts geschrieben.",
+    "Str.Dialog.ProjectGroup.ProjectsRefused": "Diese Projekte wurden nicht geöffnet, weil jedes einen anderen Computer, ein Gerät oder einen Dateistream angibt, auf den eine Projektgruppe nicht zugreifen darf. Jedes bleibt in der Gruppendatei aufgeführt.\n\n{0}",
     "Str.ControlArray.InvalidIndex": "Index muss eine ganze Zahl von 0 bis 32767 oder leer sein.",
     "Str.ControlArray.DuplicateIndex": "„{0}“ hat bereits Index {1}. Wählen Sie einen anderen Index.",
     "Str.ControlArray.ClearRefused": "Index kann nicht geleert werden, solange „{0}“ denselben Namen hat.",

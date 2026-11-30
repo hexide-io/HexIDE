@@ -1399,6 +1399,7 @@
     "Str.AIChat.NewTip": "Conversație nouă (istoricul este păstrat)",
     "Str.Tool.LanguageServers.Problem.SharedProjectFolder": "Proiectele {0} partajează dosarul {1}; doar {2} este scris sau importat.",
     "Str.Dialog.ProjectGroup.OtherKindRefused": "{0} nu poate fi salvat ca grup de proiecte: VB6 ar deschide {1} ca module de cod, nu ca proiecte. Eliminați-le din grup sau salvați fiecare proiect separat. Nu s-a scris nimic.",
+    "Str.Dialog.ProjectGroup.ProjectsRefused": "Aceste proiecte nu au fost deschise, deoarece fiecare indică un alt computer, un dispozitiv sau un flux de fișier, pe care un grup de proiecte nu îl poate accesa. Fiecare rămâne listat în fișierul grupului.\n\n{0}",
     "Str.ControlArray.InvalidIndex": "Index trebuie să fie un număr întreg de la 0 la 32767 sau gol.",
     "Str.ControlArray.DuplicateIndex": "'{0}' are deja Index {1}. Alegeți alt Index.",
     "Str.ControlArray.ClearRefused": "Index nu poate fi golit cât timp '{0}' are același nume.",
