@@ -499,6 +499,7 @@
     "Str.Tool.ObjectBrowser.Search.Failed": "Nepavyko užbaigti paieškos. Daugiau informacijos žurnale.",
     "Str.Dialog.UnfaithfulSave.Body.One": "Ši forma neįrašyta, nes HexIDE dar negali jos tiksliai atkurti:\n\n{0}\n\nJos failas diske nepakeistas. Įrašymas nepastebimai pakeistų formą — Visual Basic 6 atveria rezultatą be įspėjimo, todėl žalą lengva pražiūrėti. HexIDE palieka ją nepakeistą, kad nesugadintų.",
     "Str.Dialog.UnfaithfulSave.Body.Many": "Šios formos neįrašytos, nes HexIDE dar negali jų tiksliai atkurti:\n\n{0}\n\nJų failai diske nepakeisti. Įrašymas nepastebimai pakeistų formas — Visual Basic 6 atveria rezultatus be įspėjimo, todėl žalą lengva pražiūrėti. HexIDE palieka jas nepakeistas, kad nesugadintų.",
+    "Str.Designer.NestingLimit": "{0} čia įdėti negalima: VB6 po forma leidžia ne daugiau kaip 24 įdėtų valdiklių lygius.",
     "Str.Designer.ReadOnly.Banner": "Tik skaityti — HexIDE dar negali tiksliai atkurti šios formos, todėl įrašymas ją pakeistų. Galite ją peržiūrėti ir vykdyti, bet pakeitimai nebus įrašyti.",
     "Str.ContributedProject.FormReadOnly": "Tik skaityti — papildinys, kuris tai perskaitė, negali to įrašyti atgal, todėl pakeitimai nebus išsaugoti.",
     "Str.ContributedProject.DesignerModuleReadOnly": "Tik skaityti — {1} nurodė „{0}“ kaip kodo modulį, bet tai yra projektavimo failas, kurio negalima saugiai įrašyti.",

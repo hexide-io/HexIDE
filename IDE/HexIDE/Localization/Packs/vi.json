@@ -502,6 +502,7 @@
     "Str.Tool.ObjectBrowser.Search.Failed": "Không thể hoàn tất tìm kiếm. Xem nhật ký để biết chi tiết.",
     "Str.Dialog.UnfaithfulSave.Body.One": "Biểu mẫu này không được lưu, vì HexIDE chưa thể tái tạo nó một cách trung thực:\n\n{0}\n\nTệp của nó trên đĩa vẫn không thay đổi. Việc lưu sẽ âm thầm thay đổi biểu mẫu — Visual Basic 6 vẫn mở tệp kết quả mà không báo lỗi, và chính điều đó khiến hư hại dễ bị bỏ sót — nên HexIDE để nguyên nó thay vì làm hỏng nó.",
     "Str.Dialog.UnfaithfulSave.Body.Many": "Các biểu mẫu này không được lưu, vì HexIDE chưa thể tái tạo chúng một cách trung thực:\n\n{0}\n\nCác tệp của chúng trên đĩa vẫn không thay đổi. Việc lưu sẽ âm thầm thay đổi các biểu mẫu — Visual Basic 6 vẫn mở các tệp kết quả mà không báo lỗi, và chính điều đó khiến hư hại dễ bị bỏ sót — nên HexIDE để nguyên chúng thay vì làm hỏng chúng.",
+    "Str.Designer.NestingLimit": "Không thể đặt {0} ở đây: VB6 cho phép lồng các điều khiển tối đa 24 cấp bên dưới biểu mẫu.",
     "Str.Designer.ReadOnly.Banner": "Chỉ đọc — HexIDE chưa thể tái tạo biểu mẫu này một cách trung thực, nên việc lưu sẽ làm thay đổi nó. Bạn có thể xem và chạy nó, nhưng các thay đổi sẽ không được lưu.",
     "Str.ContributedProject.FormReadOnly": "Chỉ đọc — phần bổ trợ đã đọc mục này không thể ghi lại nó, nên các thay đổi sẽ không được lưu.",
     "Str.ContributedProject.DesignerModuleReadOnly": "Chỉ đọc — {1} liệt kê '{0}' là mô-đun mã, nhưng đây là tệp trình thiết kế và không thể lưu an toàn.",

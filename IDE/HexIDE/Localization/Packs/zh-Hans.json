@@ -535,6 +535,7 @@
     "Str.Tool.ObjectBrowser.Search.Failed": "无法完成搜索。有关详细信息，请参阅日志。",
     "Str.Dialog.UnfaithfulSave.Body.One": "此窗体未保存，因为 HexIDE 目前还无法忠实地重现它：\n\n{0}\n\n它在磁盘上的文件未发生更改。保存会悄无声息地改变该窗体，而 Visual Basic 6 打开改动后的文件时不会有任何提示，这正是损坏容易被忽视的原因，因此 HexIDE 选择保持原样，而不是破坏它。",
     "Str.Dialog.UnfaithfulSave.Body.Many": "这些窗体未保存，因为 HexIDE 目前还无法忠实地重现它们：\n\n{0}\n\n它们在磁盘上的文件未发生更改。保存会悄无声息地改变这些窗体，而 Visual Basic 6 打开改动后的文件时不会有任何提示，这正是损坏容易被忽视的原因，因此 HexIDE 选择保持原样，而不是破坏它们。",
+    "Str.Designer.NestingLimit": "无法在此放置 {0}：VB6 允许控件在窗体下最多嵌套 24 层。",
     "Str.Designer.ReadOnly.Banner": "只读 — HexIDE 目前还无法忠实地重现此窗体，保存会改变它。可以查看和运行它，但更改不会被保存。",
     "Str.ContributedProject.FormReadOnly": "只读 — 读取此项的加载项无法将其写回，因此对它的更改不会被保存。",
     "Str.ContributedProject.DesignerModuleReadOnly": "只读 — {1} 将“{0}”列为代码模块，但它是设计器文件，无法安全保存。",

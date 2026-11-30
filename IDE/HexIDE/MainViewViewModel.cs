@@ -1848,6 +1848,8 @@ public partial class MainViewViewModel : ObservableObject
             if (info.HasStatement) RevealBreak(info.Module);
         };
         StatusBar = statusBarService;
+        eventBus.Subscribe<DesignerPlacementRefusedEvent>(e =>
+            StatusBar.SetTemporaryMessage(e.Message, TimeSpan.FromSeconds(6)));
         debugController.Stopped += _ => Dispatcher.UIThread.Post(UpdateRunState);
         debugController.Continued += () => Dispatcher.UIThread.Post(UpdateRunState);
         ToolBox = toolBox;

@@ -460,6 +460,7 @@
     "Str.Tool.ObjectBrowser.Search.Failed": "Iskanja ni bilo mogoče dokončati. Podrobnosti so v dnevniku.",
     "Str.Dialog.UnfaithfulSave.Body.One": "Ta obrazec ni bil shranjen, ker ga HexIDE še ne more zvesto poustvariti:\n\n{0}\n\nNjegova datoteka na disku je nespremenjena. Shranjevanje bi obrazec tiho spremenilo — Visual Basic 6 odpre rezultat brez opozorila, zato škodo zlahka spregledamo — zato ga HexIDE pusti nedotaknjenega.",
     "Str.Dialog.UnfaithfulSave.Body.Many": "Ti obrazci niso bili shranjeni, ker jih HexIDE še ne more zvesto poustvariti:\n\n{0}\n\nNjihove datoteke na disku so nespremenjene. Shranjevanje bi obrazce tiho spremenilo — Visual Basic 6 odpre rezultate brez opozorila, zato škodo zlahka spregledamo — zato jih HexIDE pusti nedotaknjene.",
+    "Str.Designer.NestingLimit": "{0} ni mogoče postaviti sem: VB6 dovoljuje največ 24 ravni gnezdenja kontrolnikov pod obrazcem.",
     "Str.Designer.ReadOnly.Banner": "Samo za branje — HexIDE tega obrazca še ne more zvesto poustvariti, zato bi ga shranjevanje spremenilo. Lahko si ga ogledate in zaženete, vendar spremembe ne bodo shranjene.",
     "Str.ContributedProject.FormReadOnly": "Samo za branje — dodatek, ki je to prebral, tega ne more zapisati nazaj, zato spremembe ne bodo shranjene.",
     "Str.ContributedProject.DesignerModuleReadOnly": "Samo za branje — {1} je navedel '{0}' kot modul kode, vendar je to datoteka oblikovalnika in je ni mogoče varno shraniti.",

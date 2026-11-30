@@ -499,6 +499,7 @@
     "Str.Tool.ObjectBrowser.Search.Failed": "A keresés nem fejezhető be. Részletek a naplóban.",
     "Str.Dialog.UnfaithfulSave.Body.One": "Ez az űrlap nem lett mentve, mert a HexIDE még nem tudja hűen visszaadni:\n\n{0}\n\nA lemezen lévő fájl változatlan. A mentés észrevétlenül módosítaná az űrlapot — a Visual Basic 6 figyelmeztetés nélkül nyitja meg az eredményt, ezért a sérülés könnyen észrevétlen marad —, így a HexIDE változatlanul hagyja, hogy ne károsítsa.",
     "Str.Dialog.UnfaithfulSave.Body.Many": "Ezek az űrlapok nem lettek mentve, mert a HexIDE még nem tudja őket hűen visszaadni:\n\n{0}\n\nA lemezen lévő fájlok változatlanok. A mentés észrevétlenül módosítaná az űrlapokat — a Visual Basic 6 figyelmeztetés nélkül nyitja meg az eredményeket, ezért a sérülés könnyen észrevétlen marad —, így a HexIDE változatlanul hagyja őket, hogy ne károsítsa.",
+    "Str.Designer.NestingLimit": "A(z) {0} nem helyezhető el itt: a VB6 legfeljebb 24 szint mélységig engedi a vezérlők egymásba ágyazását az űrlap alatt.",
     "Str.Designer.ReadOnly.Banner": "Írásvédett — a HexIDE még nem tudja hűen visszaadni ezt az űrlapot, ezért a mentés módosítaná. Megtekintheti és futtathatja, de a változtatások nem lesznek mentve.",
     "Str.ContributedProject.FormReadOnly": "Csak olvasható — a bővítmény, amely ezt beolvasta, nem tudja visszaírni, ezért a módosítások nem lesznek mentve.",
     "Str.ContributedProject.DesignerModuleReadOnly": "Csak olvasható — {1} kódmodulként sorolta fel a(z) '{0}' fájlt, de ez egy tervezőfájl, amely nem menthető biztonságosan.",
