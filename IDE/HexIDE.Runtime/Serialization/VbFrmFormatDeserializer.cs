@@ -120,7 +120,7 @@ public class VbFrmFormatDeserializer
                     {
                         componentStack.Peek().Properties[property] = block.Fields;
                         componentStack.Peek().PropertyAssignments.Add(new(property, block.Fields));
-                        componentStack.Peek().PropertyValueTexts.Add(null);
+                        componentStack.Peek().PropertyValueTexts.Add(default);
                     }
 
                     _openBlocks.Push(block);
@@ -185,7 +185,7 @@ public class VbFrmFormatDeserializer
                         if (!string.IsNullOrEmpty(propName))
                             componentStack.Peek().OrderedRawProperties.Add((propName, new List<string> { rawLine }));
                     }
-                    ParseProperty(line, componentStack.Peek());
+                    ParseProperty(line, rawLine, componentStack.Peek());
                 }
             }
 
@@ -231,7 +231,7 @@ public class VbFrmFormatDeserializer
         };
     }
 
-    private void ParseProperty(string line, VBSerializedComponent serializedComponent)
+    private void ParseProperty(string line, string rawLine, VBSerializedComponent serializedComponent)
     {
         var parts = line.Split(['='], 2);
         if (parts.Length != 2)
@@ -245,7 +245,7 @@ public class VbFrmFormatDeserializer
         var value = ParseValue(valueText);
         serializedComponent.Properties[propertyName] = value;
         serializedComponent.PropertyAssignments.Add(new(propertyName, value));
-        serializedComponent.PropertyValueTexts.Add(valueText);
+        serializedComponent.PropertyValueTexts.Add((valueText, rawLine));
     }
 
     private object ParseValue(string valueText)
