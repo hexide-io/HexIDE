@@ -274,7 +274,10 @@
                                                 <Setter Property="ClipToBounds" Value="False" />
                                                 <Setter Property="Template">
                                                     <ControlTemplate TargetType="controls:ControlItem">
+                                                        <!-- #5603, #5796: the item takes a click from its first frame,
+                                                             rather than only once its preview image has rendered. -->
                                                         <ContentPresenter Name="PART_ContentPresenter"
+                                                                          Background="Transparent"
                                                                           Content="{TemplateBinding Content}"
                                                                           ClipToBounds="True"
                                                                           ContentTemplate="{TemplateBinding ContentTemplate}" />
