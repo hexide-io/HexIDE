@@ -129,9 +129,53 @@ and `3 And Null`, `True Xor Null` and `False Or Null` are Null, so "Invalid use 
 
 **HexIDE.** At `d711d787f`, run with #5881's date change, which leaves these operators alone, `And`, `Or` and `Xor` raise
 error 13 for every row above with a Null operand, as the section
-above decided they should until the rule was known. `Not`, `Imp` and `Eqv` already match. That was run in HexIDE's
+above decided they should until the rule was known. `Not` and `Eqv` already match, and `Imp` does with Boolean operands (see the next section). That was run in HexIDE's
 interpreter for `True And Null`, `0 And Null`, `3 And Null`, `True Or Null`, `3 Or Null`, `0 Or Null`, `True Xor Null`,
 `Not Null`, `Null Imp True` and `True Eqv Null`.
 
-**Not measured:** a non-Null operand that isn't a whole number or a Boolean, such as a Double, a String, a Date, Empty or
-Currency, beside Null; and `Eqv` beside a False operand.
+### Other operand types, and `Eqv` and `Imp`, beside Null (2026-11-30, #5876, SP6)
+
+**Measured the same way,** 44 rows more, in the same session's second build: native and p-code, every row the same both
+ways.
+
+**Other operand types go through the ladder first.** A Double, Single, Currency, Date, Decimal or numeric String
+operand is rounded to a Long, half to even, as [Floating operands round to Long, banker's-style](#floating-operands-round-to-long-bankers-style)
+says. Then the rule above applies to that Long, and a deciding operand comes back as Long.
+
+| Expression | Value | `VarType` |
+|---|---|---|
+| `0.4 And Null`, `Null And 0.4` | **0** | 3 (Long) |
+| `0.6 And Null` | Null (0.6 rounds to 1) | 1 |
+| `2.5 And Null` | Null (2.5 rounds to 2) | 1 |
+| `CDbl(0) And Null`, `CSng(0) And Null`, `CCur(0) And Null`, `CDate(0) And Null`, `CDec(0) And Null` | 0 | 3 (Long) |
+| `CCur(3) And Null`, `CDate(2) And Null`, `CDec(5) And Null` | Null | 1 |
+| `"0" And Null` | 0 | 3 (Long) |
+| `"3" And Null` | Null | 1 |
+| `Empty And Null` | 0 | **2 (Integer)**: Empty is an Integer zero, as above |
+| `0.4 Or Null` | Null (0.4 rounds to 0) | 1 |
+| `2.5 Or Null` | **2** | 3 (Long) |
+| `"3" Or Null`, `CCur(3) Or Null` | 3 | 3 (Long) |
+| `CDate(2) Or Null` | 2 | 3 (Long) |
+| `CDec(5) Or Null` | 5 | 3 (Long) |
+| `"0" Or Null`, `Empty Or Null`, `CByte(0) Or Null` | Null | 1 |
+| `2.5 Xor Null`, `"3" Xor Null`, `Empty Xor Null` | Null | 1 |
+| `"abc" And Null`, `"abc" Or Null`, `"abc" Xor Null` | **error 13** | |
+
+**`Eqv` beside Null is always Null:** `False Eqv Null`, `0 Eqv Null`, `3 Eqv Null`, `Null Eqv Null` and `Null Eqv False`.
+
+**`Imp` beside Null is `(Not a) Or b`,** under the `Or` rule above. These rows were chosen to tell that apart from
+"`Imp` with Null is Null":
+
+| Expression | Value | `VarType` | `(Not a) Or b` |
+|---|---|---|---|
+| `Null Imp 3` | **3** | 2 (Integer) | `Null Or 3` |
+| `Null Imp 0`, `Null Imp False`, `Null Imp Null` | Null | 1 | `Null Or 0` |
+| `0 Imp Null` | **-1** | 2 (Integer) | `-1 Or Null` |
+| `3 Imp Null` | **-4** | 2 (Integer) | `-4 Or Null` |
+| `-1 Imp Null` | Null | 1 | `0 Or Null` |
+
+With the September rows, `Null Imp True` and `False Imp Null` are True, and `True Imp Null` is Null. And
+`Null And 0 Or 3` is 3, Integer: `(Null And 0) Or 3` is `0 Or 3`.
+
+**HexIDE, at the same build:** `Eqv` matches every row. `Imp` matches only with Boolean operands. `Null Imp 0`,
+`Null Imp 3`, `0 Imp Null`, `3 Imp Null` and `-1 Imp Null` raise error 13.
