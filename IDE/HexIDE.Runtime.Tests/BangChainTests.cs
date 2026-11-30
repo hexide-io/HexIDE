@@ -1,0 +1,58 @@
+using Antlr4.Runtime;
+using Antlr4.Runtime.Tree;
+
+namespace HexIDE.Runtime.Tests;
+
+public class BangChainTests : BaseVBTestFixture
+{
+    // VB6 SP6, native and p-code, measured in https://github.com/hexide-io/HexIDE/issues/5875.
+    [Theory]
+    [InlineData("r = c!x!y!z\nL r", "9")]
+    [InlineData("L c!x!y!z", "9")]
+    [InlineData("Set o = c!x!y\nL o.Count", "1")]
+    [InlineData("r = c!x!y(\"z\")\nL r", "9")]
+    [InlineData("r = c(\"x\")!y!z\nL r", "9")]
+    public async Task Reads_collection_items_in_order(string statement, string expected)
+    {
+        await Run($"""
+            Option Explicit
+
+            Private Sub L(ByVal value As Variant)
+                Debug.Print value
+            End Sub
+
+            Sub Main()
+                Dim c As New Collection, d As New Collection, e As New Collection
+                Dim r As Variant, o As Object
+                e.Add 9, "z"
+                d.Add e, "y"
+                c.Add d, "x"
+                {statement}
+            End Sub
+
+            Main
+            """);
+
+        written.ToString().Trim().Should().Be(expected);
+    }
+
+    [Theory]
+    [InlineData("c!x", 1, 0)]
+    [InlineData("k.Items!x", 1, 0)]
+    [InlineData("c!", 0, 1)]
+    [InlineData("c!x!y", 2, 0)]
+    public void Debug_Print_keeps_the_expression_in_one_item(string expression, int bangs, int typeHints)
+    {
+        var parser = new VB6Parser(new CommonTokenStream(new VB6Lexer(new AntlrInputStream(
+            $"Sub Main()\nDebug.Print {expression}\nEnd Sub\n"))));
+        parser.RemoveErrorListeners();
+        var tree = parser.startRule();
+        parser.NumberOfSyntaxErrors.Should().Be(0);
+        var list = Trees.FindAllRuleNodes(tree, VB6Parser.RULE_outputList)
+            .Cast<VB6Parser.OutputListContext>().Single();
+        var item = list.outputList_Expression().Should().ContainSingle().Subject;
+        item.valueStmt().GetText().Should().Be(expression);
+        Trees.FindAllRuleNodes(item, VB6Parser.RULE_dictionaryCallStmt).Should().HaveCount(bangs);
+        Trees.FindAllRuleNodes(item, VB6Parser.RULE_typeHint).Should().HaveCount(typeHints);
+    }
+}
