@@ -913,6 +913,7 @@ added afterwards.
 - [InputB on an Append file, and a file changed while it is open (2026-11-19, #4927, SP6)](a-file-changed-while-it-is-open.md#inputb-on-an-append-file-and-a-file-changed-while-it-is-open-2026-11-19-4927-sp6)
 - [A form's Move (2026-10-26, #1569)](a-forms-move.md#a-forms-move-2026-10-26-1569)
 - [A date's fraction of a second (2026-10-26, #783)](a-dates-fraction-of-a-second.md#a-dates-fraction-of-a-second-2026-10-26-783)
+- [A Date outside the Date range, and Date arithmetic across its edges (2026-11-30, #5951, SP6)](a-date-outside-the-date-range.md#a-date-outside-the-date-range-and-date-arithmetic-across-its-edges-2026-11-30-5951-sp6)
 - [Where a floating-point intermediate is narrowed: comparisons, conversions and calls (2026-11-21, #1214, SP6)](where-a-floating-point-intermediate-is-narrowed.md#where-a-floating-point-intermediate-is-narrowed-comparisons-conversions-and-calls-2026-11-21-1214-sp6)
 - [The rest of the narrowing points: `\`, Mod, a For limit, a subscript, a Single, Sgn, Log, Exp and Sin (2026-11-21, #1214, SP6)](where-a-floating-point-intermediate-is-narrowed.md#the-rest--mod-a-for-limit-a-subscript-a-single-sgn-log-exp-and-sin-2026-11-21-1214-sp6)
 - [Floating-point intermediates keep the x87's precision until stored (2026-11-21, #1214, SP6)](floating-point-intermediates-keep-the-x87s-precision-until-stored.md#floating-point-intermediates-keep-the-x87s-precision-until-stored-2026-11-21-1214-sp6)
