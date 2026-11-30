@@ -101,12 +101,15 @@ public partial class ProjectService
 
         var projects = asking.Select(entry => entry.ProjectFile).Distinct(HostFilePath.Comparer).ToList();
         const int listed = 10;
-        var shown = string.Join("\n", files.Take(listed).Select(file => "  • " + file));
+        // Each name as it reads on one line: a newline or a right-to-left override in a file name could fake a line or
+        // reverse what follows it (hexide-sign's review).
+        var shown = string.Join("\n", files.Take(listed).Select(file => "  • " + Shown(file)));
         if (files.Count > listed)
             shown += "\n  " + string.Format(localization.GetString("Str.Dialog.SaveOutside.More"), files.Count - listed);
         var answer = await windowManager.MessageBox(
             string.Format(localization.GetString("Str.Dialog.SaveOutside.Prompt"),
-                string.Join(", ", projects.Select(Path.GetFileName)), string.Join(", ", projects.Select(Path.GetDirectoryName)), shown),
+                string.Join(", ", projects.Select(project => Shown(Path.GetFileName(project)))),
+                string.Join(", ", projects.Select(project => Shown(Path.GetDirectoryName(project) ?? ""))), shown),
             HexIDE.IDE.Distribution.DisplayName, MessageBoxButtons.YesNo, MessageBoxIcon.Warning,
             layout: MessageBoxLayout.SecondButtonDefault);
         if (answer == MessageBoxResult.Yes)
@@ -119,10 +122,12 @@ public partial class ProjectService
 
         foreach (var entry in asking)
             declinedOutside.Add(entry.Destination.Document);
-        var names = string.Join(", ", asking.Select(entry => Path.GetFileName(entry.Destination.Path)));
+        var names = string.Join(", ", asking.Select(entry => Shown(Path.GetFileName(entry.Destination.Path))));
         Log.Information("ProjectService: not writing {Files} outside the project's folder, as the developer declined", names);
         eventBus.Publish(new StatusMessageEvent(string.Format(localization.GetString("Str.StatusBar.SaveOutside.NotSaved"), names)));
     }
+
+    private static string Shown(string name) => HexIDE.IDE.CodeTrust.Shown(name, most: 260);
 
     /// <summary>
     /// Drops every member that would write outside its project's folder with no consent, asked about or not (#5920). Run

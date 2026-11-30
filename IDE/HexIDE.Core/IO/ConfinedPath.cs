@@ -56,10 +56,11 @@ internal static class ConfinedPath
     }
 
     /// <summary>
-    /// A full path with each link on the way replaced by what it leads to, so the path names where a write would land; null
-    /// when the links run more than 40 deep, as a loop does. Only each component's own attributes and a link's target are
-    /// read, so nothing past a link is touched before its target is known. A component that doesn't exist, or can't be
-    /// read, ends the walk, and the rest is kept as written.
+    /// A full path with each link on the way replaced by what it leads to, so the path names where a write would land. Only
+    /// each component's own attributes and a link's target are read, so nothing past a link is touched before its target is
+    /// known. A component that doesn't exist ends the walk, and the rest is kept as written. Null, which a caller judging
+    /// containment takes as outside, when a component's attributes or a link's target can't be read, or when the links run
+    /// more than 40 deep, as a loop does: a gate that can't see where a path leads mustn't guess (#5920).
     /// </summary>
     internal static string? Resolve(string full, int depth = 0)
     {
@@ -72,13 +73,17 @@ internal static class ConfinedPath
             current = Path.Combine(current, parts[i]);
             FileAttributes attributes;
             try { attributes = File.GetAttributes(current); }
-            catch (Exception) { return Path.Combine([current, .. parts[(i + 1)..]]); }
+            catch (Exception e) when (e is FileNotFoundException or DirectoryNotFoundException)
+            {
+                return Path.Combine([current, .. parts[(i + 1)..]]);
+            }
+            catch (Exception) { return null; }
             if ((attributes & FileAttributes.ReparsePoint) == 0)
                 continue;
             FileSystemInfo link = (attributes & FileAttributes.Directory) != 0 ? new DirectoryInfo(current) : new FileInfo(current);
             string? target;
             try { target = link.LinkTarget; }
-            catch (Exception) { target = null; }
+            catch (Exception) { return null; }
             // A reparse point that isn't a link, as a deduplicated or cloud file is, stays where it is.
             if (target is null)
                 continue;

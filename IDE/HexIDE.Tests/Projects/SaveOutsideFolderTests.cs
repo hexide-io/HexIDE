@@ -237,6 +237,42 @@ public sealed class SaveOutsideFolderTests : IDisposable
             File.ReadAllText(beside).Should().NotContain(key).And.NotContain("save-outside", "{0} isn't where consent is kept", beside);
     }
 
+    [Fact]
+    public void A_file_not_written_yet_inside_the_folder_is_inside()
+    {
+        HexIDE.IO.ConfinedPath.IsWithin(Folder, Path.Join(Folder, "New.bas")).Should().BeTrue();
+        HexIDE.IO.ConfinedPath.IsWithin(Folder, Path.Join(Folder, "Sub", "New.bas")).Should().BeTrue("a folder a save would make is inside too");
+        HexIDE.IO.ConfinedPath.IsWithin(Folder, Outside).Should().BeFalse();
+    }
+
+    // The gate fails closed: a path whose components can't be read is outside, so the save asks rather than guess. Windows
+    // refuses a name holding '|', which is the portable way to make a component that can't be read.
+    [WindowsOnlyFact]
+    public void A_path_whose_attributes_cant_be_read_counts_as_outside()
+    {
+        var unreadable = Path.Join(Folder, "a|b", "Util.bas");
+
+        HexIDE.IO.ConfinedPath.Resolve(unreadable).Should().BeNull();
+        HexIDE.IO.ConfinedPath.IsWithin(Folder, unreadable).Should().BeFalse();
+    }
+
+    // A file name is the project's to choose, and a right-to-left override or a line break in it could fake a line of the
+    // question or reverse what follows it.
+    [Fact]
+    public async Task The_question_shows_each_name_on_one_line_without_formatting_characters()
+    {
+        var (service, project) = await Opened();
+        var util = Module(project, "Util");
+        util.AbsolutePath = Path.Join(Common, "Ut‮il.bas");
+        util.UpdateCode("'util, edited\r\n");
+
+        // The module alone: the project file is kept in a code page that can't hold the override.
+        await service.SaveModule(util, saveAs: false);
+
+        asked.Should().ContainSingle().Which.Should().NotContain("‮").And.Contain(Path.Join(Common, "Util.bas"));
+        status.Should().ContainSingle().Which.Should().NotContain("‮");
+    }
+
     // A link inside the project's folder that leads outside it is outside: the write goes where the link leads.
     [WindowsOnlyFact]
     public async Task A_member_reached_through_a_link_inside_the_folder_counts_as_outside()
