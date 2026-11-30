@@ -80,4 +80,17 @@ in `#If 0`'s inactive branch. And `#Const S = #31/2/1999#` is "Expected: express
 [Which number of a date literal is the month](file-number-hashes-and-date-literals.md) only because that probe put it at
 module level.
 
+**A stray directive, for comparison** (the same session and builds). The second table row above, an orphaned `#Else`,
+gives a message of its own. So does a plain stray `#Else`, and a stray `#ElseIf` has a third:
+
+| Module body | vb6.exe |
+|---|---|
+| `Sub Main()` / `#Else` / `Debug.Print 1` / `End Sub` | "An # Else clause must be preceded by an # If", line 3 |
+| `#Else` at module level, then `Sub Main()` / `End Sub` | "An # Else clause must be preceded by an # If", line 2 |
+| `Sub Main()` / `#ElseIf 1 Then` / `Debug.Print 1` / `End Sub` | "An # ElseIf must be preceded by an # If or # ElseIf and followed by an # Else or # EndIf", line 3 |
+| `Sub Main()` / `#End If` / `End Sub` | "An # ElseIf, # Else, or # EndIf must be preceded by an # If clause", line 3 |
+
+These are VB6's messages for a `#Else` after a `#Else`, and for an `#ElseIf` after a `#Else`. It uses them for the stray
+case too.
+
 **Not measured:** a project's conditional arguments (`CondComp=`) holding an unparsable expression.
