@@ -69,7 +69,7 @@ public class OutlineToolViewModelTests
     [InlineData("Option1", true)]
     public async Task Control_OpensDesignerWithResolvedComponentAndKeepsCaret(string name, bool array)
     {
-        var form = TestHelpers.CreateForm();
+        var form = StandInForms.CreateForm();
         var control = new ComponentInstance(array ? OptionButtonComponentClass.Instance : CommandButtonComponentClass.Instance,
             array ? "Option1" : "Command1");
         if (array)
@@ -128,7 +128,7 @@ public class OutlineToolViewModelTests
     {
         var service = Substitute.For<IEditorService>();
         var lsp = Substitute.For<ILspClient>();
-        using var editor = CreateEditor(lsp, service, moduleKind is null ? TestHelpers.CreateForm() : null, moduleKind);
+        using var editor = CreateEditor(lsp, service, moduleKind is null ? StandInForms.CreateForm() : null, moduleKind);
         editor.Document.Text = "' heading\nPublic Property Get Value() As Long\nEnd Property\n";
         editor.CaretOffset = 3;
         var symbol = Symbol("Value", kind, 1, 3) with
@@ -225,7 +225,7 @@ public class OutlineToolViewModelTests
             Substitute.For<HexIDE.Runtime.Debugging.IDebugController>(), Substitute.For<HexIDE.Debugging.IRunScope>(),
             Substitute.For<ILocalizationService>());
         return moduleKind is { } kind ? editor.Initialize(TestHelpers.CreateModule(kind: kind))
-            : editor.Initialize(form ?? TestHelpers.CreateForm());
+            : editor.Initialize(form ?? StandInForms.CreateForm());
     }
 
     [AvaloniaFact]
@@ -238,7 +238,7 @@ public class OutlineToolViewModelTests
             Substitute.For<ISettingsService>(), Substitute.For<IStatusBarService>(),
             Substitute.For<HexIDE.Bookmarks.IBookmarkService>(), Substitute.For<HexIDE.Debugging.IBreakpointService>(),
             Substitute.For<HexIDE.Runtime.Debugging.IDebugController>(), Substitute.For<HexIDE.Debugging.IRunScope>(),
-            Substitute.For<ILocalizationService>()).Initialize(TestHelpers.CreateForm());
+            Substitute.For<ILocalizationService>()).Initialize(StandInForms.CreateForm());
         var documents = Substitute.For<IDocumentDockService>();
         documents.ActiveDocument.Returns(editor);
         using var sut = new OutlineToolViewModel(Substitute.For<ILocalizationService>(), documents);

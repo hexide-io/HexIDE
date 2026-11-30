@@ -224,7 +224,7 @@ public sealed class UserSidecarSaveTests : IDisposable
     {
         var dir = Path.Combine(_root, folder ?? name);
         Directory.CreateDirectory(dir);
-        var project = TestHelpers.CreateProjectWithForm(name, "Form1");
+        var project = StandInForms.CreateProjectWithForm(name, "Form1");
         project.AddModule(new ModuleDefinition(project, "Module1", ModuleKind.StandardModule));
         project.Forms[0].UpdateCode(TwelveLines);
         project.Modules[0].UpdateCode(TwelveLines);

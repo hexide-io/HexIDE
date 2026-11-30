@@ -60,7 +60,7 @@ public class ShutdownIdeTests
     {
         var previousForce = Static.ForceCloseWithoutPrompt;
         var project = member == "module" ? TestHelpers.CreateProjectWithModule("Project1")
-            : TestHelpers.CreateProjectWithForm("Project1");
+            : StandInForms.CreateProjectWithForm("Project1");
         var name = member == "project" ? "Project1" : member == "module" ? "Project1/Module1" : "Project1/Form1";
         var projects = Substitute.For<IProjectManager>();
         projects.LoadedProjects.Returns([project]);

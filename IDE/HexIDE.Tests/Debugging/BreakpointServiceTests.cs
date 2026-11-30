@@ -15,7 +15,7 @@ public sealed class BreakpointServiceTests
 
     public BreakpointServiceTests()
     {
-        var form = TestHelpers.CreateForm(_project, "Form1");
+        var form = StandInForms.CreateForm(_project, "Form1");
         _project.AddForm(form);
         var module = TestHelpers.CreateModule(_project, "Module1");
         _project.AddModule(module);

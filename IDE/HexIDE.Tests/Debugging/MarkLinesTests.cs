@@ -1,5 +1,6 @@
 using AvaloniaEdit.Document;
 using HexIDE.Debugging;
+using HexIDE.Language;
 using HexIDE.Tests.ViewModels;
 
 namespace HexIDE.Tests.Debugging;
@@ -121,8 +122,8 @@ public class MarkLinesTests
     {
         if (mark is not { } line)
             return null;
-        var removed = HexIDE.Runtime.Serialization.FormCodeText.LineBreaks(change.RemovedText.Text);
-        var inserted = HexIDE.Runtime.Serialization.FormCodeText.LineBreaks(change.InsertedText.Text);
+        var removed = CodeBufferText.LineBreaks(change.RemovedText.Text);
+        var inserted = CodeBufferText.LineBreaks(change.InsertedText.Text);
         return bookmark
             ? MarkLines.RemapBookmark(line, change.Offset, change.RemovalLength, removed, inserted, ReadLine)
             : MarkLines.Remap(line, change.Offset, change.RemovalLength, removed, inserted, ReadLine);

@@ -46,7 +46,7 @@ public class PictureExportTests
     [AvaloniaFact]
     public void Clearing_a_picture_is_one_undoable_edit()
     {
-        var form = TestHelpers.CreateProjectWithForm("Project1").Forms[0];
+        var form = StandInForms.CreateProjectWithForm("Project1").Forms[0];
         var picture = new ComponentInstance(PictureBoxComponentClass.Instance, "Picture1");
         form.UpdateComponents([..form.Components, picture]);
         var property = VBProperties.PictureProperty;

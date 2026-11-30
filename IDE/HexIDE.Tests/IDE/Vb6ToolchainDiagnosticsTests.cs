@@ -167,7 +167,7 @@ public class Vb6ToolchainDiagnosticsTests
 
     private static ProjectDefinition ProjectWithTwoForms()
     {
-        var project = TestHelpers.CreateProjectWithForm(formName: "Form1");
+        var project = StandInForms.CreateProjectWithForm(formName: "Form1");
         project.Forms[0].AbsolutePath = Form1Path;
         project.AddForm(new FormDefinition(project, FormComponentClass.Instance, "Form2")
         {

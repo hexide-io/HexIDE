@@ -16,7 +16,7 @@ public class ProjectTreeAccessibleNameTests
     [Fact]
     public void A_form_node_is_named_as_the_tree_shows_it_and_follows_a_first_save()
     {
-        var project = TestHelpers.CreateProjectWithForm("P", "Form1");
+        var project = StandInForms.CreateProjectWithForm("P", "Form1");
         var form = project.Forms[0];
         var node = new FormViewModel(null!, form);
         var raised = new List<string?>();
@@ -33,7 +33,7 @@ public class ProjectTreeAccessibleNameTests
     [Fact]
     public void A_project_node_follows_a_rename()
     {
-        var definition = TestHelpers.CreateProjectWithForm("Project1");
+        var definition = StandInForms.CreateProjectWithForm("Project1");
         // Saved, so the rename leaves the file name alone: an unsaved project shows its name in both places.
         definition.AbsolutePath = Path.Combine(Path.GetTempPath(), "Project1.vbp");
         var tool = new ProjectToolViewModel(new HexIDE.Debugging.RunScope(), Substitute.For<IProjectManager>(), Substitute.For<IEventBus>(),
