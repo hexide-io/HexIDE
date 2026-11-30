@@ -52,7 +52,9 @@ public class UdtFieldArgumentTests : BaseVBTestFixture
     [Theory]
     [InlineData("", "u.o(1) = 9", 91)]
     [InlineData("", "Debug.Print u.o(1)", 91)]
-    [InlineData("Set u.o = New Collection", "u.o(1) = 9", 451)]
+    // vb6.exe SP6 native and p-code: docs/vb6-fidelity-oracle/rows-the-1368-rerun-overturned.md (#5977).
+    [InlineData("Set u.o = New Collection", "u.o(1) = 9", 5)]
+    [InlineData("Set u.o = New Collection\nu.o.Add 5", "u.o(1) = 9", 451)]
     [InlineData("Set u.o = New StdFont", "u.o(1) = 9", 451)]
     public async Task Object_field_arguments_raise_measured_error(string setup, string statement, int error)
     {

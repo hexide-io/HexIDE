@@ -338,6 +338,8 @@ For retained negative numbers, Raise uses HelpContext 1000440 and `Automation er
 On Windows, FormatMessage supplies the measured LF and system-message suffix, including its trailing space.
 Other hosts return `Automation error` alone because Windows system messages are unavailable.
 HRESULTs originating in real COM calls remain outside these measurements and retain existing behavior.
+With Number initially zero, `Err.Raise &H800A0000` preserves Description and Source and leaves Number and
+HelpContext zero ([#5977](https://github.com/hexide-io/HexIDE/issues/5977)). A prior nonzero Number remains unmeasured.
 For nonnegative Raise inputs, only the measured 0, 65536 and 2147483647 now raise 5; other
 unmeasured positive inputs retain existing behavior.
 
@@ -383,7 +385,9 @@ Now **Deferred**, with the real work named. None needs a bound AST; each is unim
   Collection array fields As New instantiate on first read and recreate after Nothing; copies share only created instances.
   Object array fields start Nothing, check incoming types and share references on copy. Variant fields support successive
   array index groups; Integer/String fields with arguments report "Expected array" and the measured indexed Object/Variant
-  cases raise 13, 91, 438, 451 or 344. Lets with arguments on other scalar Type fields or unmeasured Variant-held kinds, scalar-alias array fields, Get/Put with an array already held
+  cases raise 13, 91, 438, 451 or 344. An indexed Let through an As Object field holding a Collection
+  reads Item first, so index 1 on an empty Collection raises 5 ([#5977](https://github.com/hexide-io/HexIDE/issues/5977)).
+  Lets with arguments on other scalar Type fields or unmeasured Variant-held kinds, scalar-alias array fields, Get/Put with an array already held
   in a Variant Type field, and Get into locked dynamic Type arrays or array fields remain unmeasured and
   explicitly refused (#4925). ByVal UDT parameters are refused when a call
   binds them ([#4673’s measurements](https://github.com/hexide-io/HexIDE/issues/4673)); VB6 refuses the build, so one in a

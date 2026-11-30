@@ -4553,14 +4553,32 @@ public partial class StatementExecutor : VB6Visitor<Task<ControlFlow>>, Debuggin
             {
                 if (await TryStoreModuleMember(membersCall, value, true, context))
                     return default;
-                if (!interpreter.TryReadNow(currentEnv, leadPart.GetText(), out setLead, out target, out var setLeadNeed))
-                    (setLead, target) = await interpreter.ReadVariableAfter(currentEnv, leadPart.GetText(), setLeadNeed!);
-                if (!setLead && interpreter.TryResolveProcedure(leadPart.GetText(), currentModule, out _, out var procedure)
-                    && procedure.IsFunction)
+                var identifier = leadPart.GetText();
+                if (!interpreter.TryReadNow(currentEnv, identifier, out setLead, out target, out var setLeadNeed))
+                    (setLead, target) = await interpreter.ReadVariableAfter(currentEnv, identifier, setLeadNeed!);
+                if (!setLead)
                 {
-                    target = (Vb6Value)(await expressionExecutor.EvaluateValueFast(leadPart))!;
-                    setLead = true;
+                    if (interpreter.TryResolveProcedure(identifier, currentModule, out _, out var procedure))
+                    {
+                        if (procedure.IsFunction)
+                        {
+                            target = (Vb6Value)(await expressionExecutor.EvaluateValueFast(leadPart))!;
+                            setLead = true;
+                        }
+                    }
+                    else if (leadPart.typeHint() is null && leadPart.dictionaryCallStmt() is null
+                        && !currentModule.PrePass.RequireVariableDefinitions && !interpreter.SuppressImplicitDeclaration
+                        && currentModule.PrePass.DefaultTypeOf(identifier) is null
+                        && !interpreter.TryResolveQualifier(identifier, out _)
+                        && !VbIntrinsicNames.IsIntrinsic(identifier) && !VbIntrinsicNames.IsBuiltInObject(identifier)
+                        && interpreter.UnclaimedLibraryObject(identifier) is null)
+                    {
+                        target = Vb6Value.Variant;
+                    }
                 }
+                // An Empty receiver raises 424 (#5977, native and p-code).
+                if (target.Type == Vb6Value.ValueType.EmptyVariant)
+                    throw new VBRunTimeException(context, VBStandardError.ObjectRequired);
             }
             else if (membersCall.iCS_S_ProcedureOrArrayCall() is { } indexedReceiver)
             {
@@ -5801,6 +5819,9 @@ public partial class StatementExecutor : VB6Visitor<Task<ControlFlow>>, Debuggin
                         var callArgs = await expressionExecutor.ResolveCallArgs(groups[group]);
                         if (string.Equals(target.DeclaredAs, "Object", StringComparison.OrdinalIgnoreCase))
                         {
+                            // The measured single-argument Let reads Item first (#5977).
+                            if (target.Value is VbCollection items && callArgs is [{ Name: null, Omitted: false } index])
+                                items.Default([index.Value]);
                             if (target.Value is VbCollection or ControlFont)
                                 throw new VBRunTimeException(ctx, VBStandardError.ObjectNotACollection);
                             if (target.Value is Control)
