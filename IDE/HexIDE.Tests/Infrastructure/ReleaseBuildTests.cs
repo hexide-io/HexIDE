@@ -2,7 +2,7 @@ using System.Text.RegularExpressions;
 
 namespace HexIDE.Tests.Infrastructure;
 
-public class ReleaseBuildTests
+public partial class ReleaseBuildTests
 {
     [Fact]
     public void PublishIncludes32BitLinuxArm()
@@ -116,6 +116,66 @@ public class ReleaseBuildTests
             .And.Contain("\n          path: ${{ runner.temp }}/out/\n");
         release.Should().Contain("\n          path: artifacts\n          merge-multiple: true\n")
             .And.Contain("\n          fail_on_unmatched_files: true\n          files: artifacts/*\n");
+    }
+
+    // The signing step builds its trust folder by copying named files, while the Desktop build packs from the whole
+    // firstparty/ folder. So a file pack newly reads from the trust folder reaches every local and CI build, and only the
+    // release finds it missing: #5316's hexide-root.pub failed v0.8.0's publish that way (#5893). This lays a throwaway
+    // chain out exactly as the step's copy does, and packs with it.
+    [GeneratedRegex(@"(?m)^\s*cp ((?:\S+ )+)""\$trust/""\s*$")]
+    private static partial Regex TrustCopy();
+
+    // Bash's brace expansion, for the step's own patterns: a{b,c}d is abd acd.
+    private static IEnumerable<string> ExpandBraces(string word)
+    {
+        var open = word.IndexOf('{');
+        if (open < 0)
+            return [word];
+        var close = word.IndexOf('}', open);
+        return word[(open + 1)..close].Split(',')
+            .SelectMany(choice => ExpandBraces(word[..open] + choice + word[(close + 1)..]));
+    }
+
+    private static IReadOnlyList<string> FilesTheSigningStepCopiesIntoItsTrustFolder()
+    {
+        var copies = TrustCopy().Matches(PublishJob("sign-addins"));
+        copies.Should().ContainSingle("the signing step builds its trust folder with one cp into \"$trust/\"");
+        return copies[0].Groups[1].Value.Split(' ', StringSplitOptions.RemoveEmptyEntries).SelectMany(ExpandBraces).ToList();
+    }
+
+    [Fact]
+    public void The_signing_steps_trust_folder_holds_everything_pack_reads()
+    {
+        var copied = FilesTheSigningStepCopiesIntoItsTrustFolder();
+        foreach (var file in copied)
+            File.Exists(Path.Combine(RepoTree.Root(), file)).Should().BeTrue($"the signing step copies {file}, which must be in the tree");
+        PublishJob("sign-addins").Should().Contain("> \"$trust/firstparty.key\"")
+            .And.Contain("--trust \"$trust\"", "pack reads the folder the step built");
+
+        var work = ResolvedTemp.CreateDirectory("hexide-signing-step-");
+        try
+        {
+            var chain = Path.Combine(work, "chain");
+            HexIDE.AddinPacker.PackageSigner.GenerateDevTrust(chain);
+            var trust = Directory.CreateDirectory(Path.Combine(work, "trust")).FullName;
+            foreach (var name in copied.Select(Path.GetFileName))
+                File.Copy(Path.Combine(chain, name!), Path.Combine(trust, name!));
+            File.Copy(Path.Combine(chain, "firstparty.key"), Path.Combine(trust, "firstparty.key"));
+            var src = Directory.CreateDirectory(Path.Combine(work, "src")).FullName;
+            File.WriteAllBytes(Path.Combine(src, "test.dll"), [1]);
+            var output = Path.Combine(work, "out");
+
+            FluentActions.Invoking(() => HexIDE.AddinPacker.PackageSigner.Pack(new HexIDE.AddinPacker.PackRequest
+            {
+                SrcDir = src, OutDir = output, Id = "test", Title = "Test", Version = "1.0", Entry = "test.dll", TrustDir = trust,
+            })).Should().NotThrow("pack must find everything it reads in the trust folder the signing step builds");
+            HexIDE.Addins.PackageVerification.Verify(output, File.ReadAllText(Path.Combine(chain, "hexide-root.pub")))
+                .IsVerified.Should().BeTrue();
+        }
+        finally
+        {
+            Directory.Delete(work, recursive: true);
+        }
     }
 
     [Fact]
