@@ -304,4 +304,38 @@ public partial class ReleaseBuildTests
         process.WaitForExit();
         process.ExitCode.Should().Be(0, output + error);
     }
+
+    // ── The tag is checked before anything reads it (#5924) ───────────────────────────────────────────────────────
+    // The tag names the release, its links and the macOS bundle's version. Its shape is checked first, in the preflight
+    // every other job waits for, and WorkflowInputTests keeps every script taking it through env:.
+
+    [Fact]
+    public void The_preflight_checks_the_tags_shape_before_any_step_reads_it()
+    {
+        var job = Regex.Replace(PublishJob("preflight"), @"(?m)^ *#.*\n", "");
+        var steps = Regex.Matches(job, @"(?ms)^      - .*?(?=^      - |\z)").Select(m => m.Value).ToList();
+        var first = steps.FindIndex(step => step.Contains("inputs.tag", StringComparison.Ordinal));
+
+        first.Should().BeGreaterThan(0);
+        steps.Take(first).Should().OnlyContain(step => step.StartsWith("      - uses: actions/checkout@", StringComparison.Ordinal),
+            "only the checkout comes before the check");
+        steps[first].Should().Contain("run: bash scripts/check-release-tag.sh \"$TAG\"").And.Contain("TAG: ${{ inputs.tag }}")
+            .And.NotContain("if:", "nothing may switch the check off");
+    }
+
+    [Fact(Skip = "The CI shell guard runs on Linux", SkipUnless = nameof(IsLinux))]
+    public void TagCheckRefusesAnythingButAReleaseVersion()
+    {
+        using var process = System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo
+        {
+            FileName = "bash",
+            ArgumentList = { Path.Combine(RepoTree.Root(), "scripts", "check-release-tag.selftest.sh") },
+            RedirectStandardOutput = true,
+            RedirectStandardError = true,
+        })!;
+        var output = process.StandardOutput.ReadToEnd();
+        var error = process.StandardError.ReadToEnd();
+        process.WaitForExit();
+        process.ExitCode.Should().Be(0, output + error);
+    }
 }

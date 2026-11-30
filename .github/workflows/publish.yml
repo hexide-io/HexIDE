@@ -76,17 +76,14 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v7
-      - shell: bash
-        run: |
-          set -euo pipefail
-          version=$(grep -oP '(?<=<Version>)[^<]+' IDE/Directory.Build.props | head -1)
-          tag='${{ inputs.tag }}'
-          echo "Directory.Build.props <Version> = $version"
-          echo "requested tag              = $tag"
-          if [ "$tag" != "v$version" ]; then
-            echo "::error::Tag '$tag' does not match <Version> '$version'. Bump Directory.Build.props, or tag v$version."
-            exit 1
-          fi
+      # The tag's shape is checked before anything else reads it (#5924). Every script takes the tag through env:. Pasted
+      # into a script's source as an expression, a quote in it would end the string and run the rest as shell, and
+      # WorkflowInputTests fails on a script that does that.
+      - name: Check the tag's shape and version
+        shell: bash
+        env:
+          TAG: ${{ inputs.tag }}
+        run: bash scripts/check-release-tag.sh "$TAG"
 
       # Running again for a published release would replace its downloads with a build of this commit under the old tag
       # (#5424). A draft can be re-run as often as needed until it is published. Every other job needs this one, so a
@@ -461,9 +458,10 @@ jobs:
       - name: Build macOS .app bundles
         if: matrix.os == 'mac'
         shell: bash
+        env:
+          TAG: ${{ inputs.tag }}
         run: |
           set -euo pipefail
-          TAG='${{ inputs.tag }}'
           VERSION="${TAG#v}"
           for flavour in fdd sc; do
             # Sign and check apphosts before bundle assembly: codesign resolves the main
