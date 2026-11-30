@@ -2613,6 +2613,8 @@ public partial class ExpressionExecutor : VB6Visitor<Task<object?>>
 
     internal static Vb6Value And(Vb6Value leftValue, Vb6Value rightValue, Antlr4.Runtime.ParserRuleContext context)
     {
+        if (UsesNullBitwiseRule(leftValue, rightValue))
+            return BitwiseWithNull(leftValue, rightValue, static bits => bits == 0, context);
         if (TryBitwise(leftValue, rightValue, static (a, b) => a & b, out var and)) return and;
         throw new VBRunTimeException(context, VBStandardError.TypeMismatch);
     }
@@ -2630,6 +2632,8 @@ public partial class ExpressionExecutor : VB6Visitor<Task<object?>>
 
     internal static Vb6Value Or(Vb6Value leftValue, Vb6Value rightValue, Antlr4.Runtime.ParserRuleContext context)
     {
+        if (UsesNullBitwiseRule(leftValue, rightValue))
+            return BitwiseWithNull(leftValue, rightValue, static bits => bits != 0, context);
         if (TryBitwise(leftValue, rightValue, static (a, b) => a | b, out var or)) return or;
         throw new VBRunTimeException(context, VBStandardError.TypeMismatch);
     }
@@ -2647,6 +2651,8 @@ public partial class ExpressionExecutor : VB6Visitor<Task<object?>>
 
     internal static Vb6Value Xor(Vb6Value leftValue, Vb6Value rightValue, Antlr4.Runtime.ParserRuleContext context)
     {
+        if (UsesNullBitwiseRule(leftValue, rightValue))
+            return BitwiseWithNull(leftValue, rightValue, static _ => false, context);
         if (TryBitwise(leftValue, rightValue, static (a, b) => a ^ b, out var xor)) return xor;
         throw new VBRunTimeException(context, VBStandardError.TypeMismatch);
     }
@@ -2705,13 +2711,15 @@ public partial class ExpressionExecutor : VB6Visitor<Task<object?>>
 
     internal static Vb6Value Imp(Vb6Value leftValue, Vb6Value rightValue, Antlr4.Runtime.ParserRuleContext context)
     {
-        if (leftValue.Type == Vb6Value.ValueType.Null &&
-            rightValue.Type == Vb6Value.ValueType.Null)
-            return Vb6Value.Null;
-        if (leftValue.Type == Vb6Value.ValueType.Null && rightValue.Value is bool rbool)
-            return rbool ? (Vb6Value)true : Vb6Value.Null;
-        if (rightValue.Type == Vb6Value.ValueType.Null && leftValue.Value is bool lbool)
-            return lbool ? Vb6Value.Null : (Vb6Value)true;
+        if (UsesNullBitwiseRule(leftValue, rightValue))
+        {
+            if (!leftValue.IsNull)
+            {
+                var (bits, width) = UnpackNullBitwiseOperand(leftValue, context);
+                leftValue = VbBitwise.Not(bits, width);
+            }
+            return Or(leftValue, rightValue, context);
+        }
         if (TryBitwise(leftValue, rightValue, static (a, b) => ~a | b, out var imp)) return imp;
         throw new VBRunTimeException(context, VBStandardError.TypeMismatch);
     }
@@ -2839,6 +2847,34 @@ public partial class ExpressionExecutor : VB6Visitor<Task<object?>>
     {
         var args = await EvaluateCallArgs(context.midStmt().argsCall());
         return await interpreter.BuiltIns.EvaluateBuiltInFunction("Mid", args);
+    }
+
+    // #5876 measures VB6 widths. A VBA7 LongLong beside Null stays on its existing path.
+    private static bool UsesNullBitwiseRule(Vb6Value left, Vb6Value right) =>
+        (left.IsNull || right.IsNull)
+        && left.Type != Vb6Value.ValueType.LongLong && right.Type != Vb6Value.ValueType.LongLong;
+
+    private static Vb6Value BitwiseWithNull(Vb6Value left, Vb6Value right, Func<long, bool> decidesResult,
+        Antlr4.Runtime.ParserRuleContext context)
+    {
+        var operand = left.IsNull ? right : left;
+        if (operand.IsNull)
+            return Vb6Value.Null;
+        var (bits, width) = UnpackNullBitwiseOperand(operand, context);
+        return decidesResult(bits) ? VbBitwise.Pack(bits, width) : Vb6Value.Null;
+    }
+
+    private static (long Bits, VbBitwise.Width Width) UnpackNullBitwiseOperand(Vb6Value value,
+        Antlr4.Runtime.ParserRuleContext context)
+    {
+        value.RefuseOddBytes("Bitwise operation");
+        if (VbBitwise.TryUnpack(value, out var bits, out var width))
+            return (bits, width);
+        // #5876 measures whole Date serials beside Null. Fractional serials still raise 13.
+        if (value.Type == Vb6Value.ValueType.Date && value.Value is VbDate date
+            && VbDate.InRange(date.Serial) && date.Serial == Math.Truncate(date.Serial))
+            return ((long)date.Serial, VbBitwise.Width.Long);
+        throw new VBRunTimeException(context, VBStandardError.TypeMismatch);
     }
 
     /// <summary>
