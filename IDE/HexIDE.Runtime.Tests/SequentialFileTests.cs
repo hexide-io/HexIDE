@@ -207,6 +207,20 @@ public class SequentialFileTests : BaseVBTestFixture, IDisposable
     }
 
     [Fact]
+    public async Task Open_For_Append_still_appends_to_an_existing_file()
+    {
+        // #5834: Append can also name a procedure, but the file-mode keyword still works here.
+        File.WriteAllText(PathOf("log.txt"), "one");
+        await Run($$"""
+            Open "{{PathOf("log.txt")}}" For Append As #1
+            Print #1, "two";
+            Close #1
+            """);
+
+        File.ReadAllText(PathOf("log.txt")).Should().Be("onetwo");
+    }
+
+    [Fact]
     public async Task FreeFile_EOF_and_Close_answer_as_vb6_exe_did()
     {
         File.WriteAllText(PathOf("ab.txt"), "a\r\nb");
