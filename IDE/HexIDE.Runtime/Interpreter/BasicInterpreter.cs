@@ -367,6 +367,8 @@ public partial class BasicInterpreter : IAntlrErrorListener<IToken>, IAntlrError
         if (proxy is VbErr && name.Equals("Raise", StringComparison.OrdinalIgnoreCase))
             for (var i = 0; i < Math.Min(3, args.Count); i++)
                 args[i] = await ResolveDefaultMember(args[i]);
+        if (proxy is VbPropertyBag && VbPropertyBag.HasNameArgument(name, args.Count))
+            args[0] = await ResolveDefaultMember(args[0]);
         if (proxy is not ICSharpAsyncProxy asyncProxy)
         {
             proxy.Call(name, args);
@@ -741,6 +743,7 @@ public partial class BasicInterpreter : IAntlrErrorListener<IToken>, IAntlrError
         return new VbUdt(typeName, fields, typedFields, variantFields, autoNewFields, objectFields, fixedStringWidths)
         {
             BuiltinObjectFields = builtinObjectFields,
+            IsPrivate = def.IsPrivate,
         };
     }
 

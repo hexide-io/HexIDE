@@ -660,7 +660,17 @@ public partial class ExpressionExecutor : VB6Visitor<Task<object?>>
         var control = ControlMethodParameters.IsTarget(target);
         var source = target as INamedParameterSource ?? (control ? new ControlMethodParameters(target!) : null);
         if (source is null || await NamedCallArgs(context) is not { } args)
-            return await EvaluateCallArgs(context);
+        {
+            var positional = await EvaluateCallArgs(context);
+            // #4741: a Long array declared as such is a compile error as the name in WriteProperty.
+            if (target is VbPropertyBag && VbPropertyBag.IsEarlyBound(reference)
+                && member.Equals("WriteProperty", StringComparison.OrdinalIgnoreCase) && positional.Count is 2 or 3
+                && positional[0].Value is VBArray { ElementType: var element } && element == Vb6Value.ValueType.Long
+                && !positional[0].HeldAsVariant && ArgSlots(context)[0]?.valueStmt() is { } operand
+                && TryGetArgLocation(operand) is { } location && interpreter.ExecutionContext.State.IsDeclaredArray(location))
+                throw new VBCompileErrorException("Type mismatch");
+            return positional;
+        }
         // A control or form held as Object/Variant takes no names, even correct or repeated ones (#1474), while one
         // declared as its own class (`As ListBox`, `As TextBox`, `As Form`, `As Form1`) binds them (measured).
         // `As Control` takes no names either (#4737, SP6 native/p-code).
@@ -1996,6 +2006,15 @@ public partial class ExpressionExecutor : VB6Visitor<Task<object?>>
         if (variable.Value is VBMonthView && MemberName(member).Equals("VisibleDays", StringComparison.OrdinalIgnoreCase)
             && MemberArgs(member) is not null)
             return MonthViewVisibleDay(variable, await EvaluateCallArgs(MemberArgs(member)));
+        // #4741, 2026-11-30: early-bound Contents(n) subscripts the returned Byte array.
+        if (variable.Value is VbPropertyBag bag && VbPropertyBag.IsEarlyBound(variable)
+            && MemberName(member).Equals("Contents", StringComparison.OrdinalIgnoreCase)
+            && MemberArgs(member) is { } contentsArgs && ArgSlots(contentsArgs).Count == 1)
+        {
+            var indices = await EvaluateCallArgs(contentsArgs);
+            bag.TryGetProperty("Contents", out var contents);
+            return await IndexResult(contents, indices, ctx);
+        }
         if (variable.Value is VBImageList && MemberName(member).ToLowerInvariant() is "name" or "tag" or "parent" or "object")
         {
             // These four are the invisible control's extender, answered by the shared control bindings.
