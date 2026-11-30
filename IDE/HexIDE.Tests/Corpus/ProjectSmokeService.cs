@@ -17,6 +17,13 @@ internal static class ProjectSmokeService
 {
     public static Task<Func<Task<string?>>> Open(string path) => Open(path, false);
 
+    /// <summary>
+    /// <see cref="Open(string)"/> for a project inside <paramref name="copy"/>, the harness's scratch copy of its corpus root.
+    /// Its save refuses only a member outside that copy, so a member in a sibling folder, as <c>..\Shared\Util.bas</c>, is
+    /// saved there as VB6 would save it, and nothing outside the copy is written (#5845).
+    /// </summary>
+    public static Task<Func<Task<string?>>> OpenInCopy(string path, string copy) => Open(path, false, boundary: copy);
+
     public static async Task<SmokeStage> Make(string path, string? runtimeDirectory = null)
     {
         try
@@ -31,7 +38,7 @@ internal static class ProjectSmokeService
         }
     }
 
-    private static async Task<Func<Task<string?>>> Open(string path, bool making, string? runtimeDirectory = null)
+    private static async Task<Func<Task<string?>>> Open(string path, bool making, string? runtimeDirectory = null, string? boundary = null)
     {
         var loaded = new List<ProjectDefinition>();
         var manager = Substitute.For<IProjectManager>();
@@ -71,14 +78,17 @@ internal static class ProjectSmokeService
                     throw new IOException("Make returned without its runner and project archive.");
                 return null;
             }
-            // An absolute member reference can still name the original after copying a corpus root.
-            var directory = Path.GetDirectoryName(path)!;
+            // A member that resolves outside the copy, by climbing past it or by an absolute path, isn't a copy, and saving
+            // would then write someone's file. Within the copy, a member anywhere is a copy (#5845); without one, only the
+            // project's own directory is known to be safe.
+            var directory = boundary ?? Path.GetDirectoryName(path)!;
+            var place = boundary is null ? "the project directory" : "the copied corpus root";
             foreach (var member in project.Forms.Select(form => form.AbsolutePath).Concat(project.Modules.Select(module => module.AbsolutePath)))
             {
                 if (member is null) return "refused: member has no disk path";
                 var relative = Path.GetRelativePath(directory, member);
                 if (Path.IsPathRooted(relative) || relative == ".." || relative.StartsWith(".." + Path.DirectorySeparatorChar, StringComparison.Ordinal))
-                    return "refused: member is outside the project directory: " + member;
+                    return $"refused: member is outside {place}: " + member;
             }
             var reasons = project.Forms.Concat(project.Modules.Where(module => module.FormPart is not null)
                 .Select(module => module.FormPart!)).Where(form => !form.CanSaveFaithfully)

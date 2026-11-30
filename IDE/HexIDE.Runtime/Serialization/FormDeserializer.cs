@@ -538,6 +538,20 @@ public class FormDeserializer
                         InvalidValue();
                         continue;
                     }
+                    if (componentClass is TextBoxComponentClass && propertyClass == VBProperties.TextProperty
+                        && rawText is not null && FrxDeserializer.Citation(rawText) is { } citation
+                        && citation.Start == (rawText.StartsWith('$') ? 1 : 0)
+                        && citation.Start + citation.Length == rawText.Length)
+                    {
+                        if (frxBlobs is not null && frxBlobs.TryGetValue(citation.Offset, out var record)
+                            && TextBoxTextPersistence.Decode(record, citation.Start == 1) is { } decoded)
+                        {
+                            val = decoded;
+                            capturedBlobs.Add(record);
+                        }
+                        else
+                            form.MarkUnmodelledBinaryProperty();
+                    }
                     instance.SetUntypedProperty(propertyClass, propertyClass == MenuComponentClass.ShortcutProperty
                         ? VBMenuShortcut.Canonicalize((string)val) : val);
                 }

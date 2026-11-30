@@ -495,6 +495,29 @@ build the VB6 IDE runs; a native-only row remains provisional until p-code has a
 and [native compiler switches](the-native-builds-hidden-switches-and-where-vb6exe-finds-c2-and-link.md).
 Add new findings to the subject file, and add a subject to the index when needed.
 
+### A rule names the row that tells it apart
+
+A sentence that states a rule beyond its rows, with words such as "always", "never", "every", "any", "whatever"
+or "for the same reason", names the row where that rule parts from its nearest rival, and the rival it rules out:
+
+`(discriminating: <row>; rules out <rival rule>)`
+
+- **`<row>`** is the row's first cell exactly as its table writes it: an ID such as `R2`, or the probe in
+  backticks. Separate several with commas.
+- **The rival rule** is the reading a careful reader could otherwise take from the same rows. Naming it is what
+  the marker is for: a row can exist and still fit both readings, as #4241's only nested row did.
+
+Two other answers need no row:
+
+- **`(scope: the rows above)`:** the sentence describes only the measured rows and generalises nothing.
+  Rewording it so it plainly says that is often better.
+- **`(no rule fits)`:** measured, with no rule we would defend, as above. A sentence may say "never" about what
+  was seen without being pushed into inventing a rule.
+
+#5652's check reads prose, not table lines. It confirms that each named row is the first cell of a row on the
+same page, and lists a generalising sentence with no marker in its paragraph. Whether the row really tells the
+two rules apart is the reviewer's call. Existing pages aren't swept; the marker applies to new and edited text.
+
 This in-tree split prepares the move decided in #1216: `hexide-io/vb6-behaviour`, with measurements
 under CC BY 4.0 and probe code under MIT. The neutral repository will be created after this split lands.
 
@@ -681,6 +704,7 @@ added afterwards.
 - [What VB6's designer saves for a Line (2026-11-21, #163, SP6)](the-line-control.md#what-vb6s-designer-saves-for-a-line-2026-11-21-163-sp6)
 - [A Line's ends follow its container's current scale, whatever unit it was loaded in (2026-11-23, #5530, SP6)](the-line-control.md#a-lines-ends-follow-its-containers-current-scale-whatever-unit-it-was-loaded-in-2026-11-23-5530-sp6)
 - [A Line's ends add its container's origin (2026-11-23, #5530, SP6)](the-line-control.md#a-lines-ends-add-its-containers-origin-2026-11-23-5530-sp6)
+- [Which click in VB6's designer selects a Line (2026-11-30, #163, design-time, IDE, SP6)](the-line-control.md#which-click-in-vb6s-designer-selects-a-line-2026-11-30-163-design-time-ide-sp6)
 - [Sequential files (2026-10-17, #1145)](sequential-files.md#sequential-files-2026-10-17-1145)
 - [The CommonDialog control (2026-10-17, #1084)](the-commondialog-control.md#the-commondialog-control-2026-10-17-1084)
 - [A font's size, and the default font (2026-10-22, #910)](a-fonts-size-and-the-default-font.md#a-fonts-size-and-the-default-font-2026-10-22-910)
@@ -768,6 +792,7 @@ added afterwards.
 - [What the Properties window's object box lists, and in what order (2026-11-18, #1520, design-time, IDE, SP6)](what-the-properties-windows-object-box-lists.md#what-the-properties-windows-object-box-lists-and-in-what-order-2026-11-18-1520-design-time-ide-sp6)
 - [A UserControl's and a PropertyPage's own events (2026-10-24, #1632, design-time, IDE, release build and SP6)](a-usercontrols-and-a-propertypages-own-events.md#a-usercontrols-and-a-propertypages-own-events-2026-10-24-1632-design-time-ide-release-build-and-sp6)
 - [A PropertyPage's VB_Exposed, saved without an edit (2026-11-21, #1661, design-time, IDE, SP6)](a-usercontrols-and-a-propertypages-own-events.md#a-propertypages-vb_exposed-saved-without-an-edit-2026-11-21-1661-design-time-ide-sp6)
+- [An MDIForm's root in the code window, and its Properties window (2026-11-30, #5887, design-time, IDE, SP6)](a-usercontrols-and-a-propertypages-own-events.md#an-mdiforms-root-in-the-code-window-and-its-properties-window-2026-11-30-5887-design-time-ide-sp6)
 - [The procedure a designer double-click writes for each control (2026-11-17, #4411, design-time, IDE, SP6)](the-procedure-a-designer-double-click-writes-for-each-control.md#the-procedure-a-designer-double-click-writes-for-each-control-2026-11-17-4411-design-time-ide-sp6)
 - [The Procedure box's entries for a property's accessors (2026-11-18, #4783, design-time, IDE, SP6)](the-procedure-boxs-entries-for-a-propertys-accessors.md#the-procedure-boxs-entries-for-a-propertys-accessors-2026-11-18-4783-design-time-ide-sp6)
 - [The code window's Object and Procedure boxes follow the caret (2026-11-21, #936, design-time, IDE, SP6)](the-object-and-procedure-boxes-follow-the-caret.md#the-code-windows-object-and-procedure-boxes-follow-the-caret-2026-11-21-936-design-time-ide-sp6)
