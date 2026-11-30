@@ -317,3 +317,55 @@ version's table wasn't read, so what `rdc` takes today isn't recorded here.
   - a `#` line that is not a directive fails in HexIDE's parser, with its own message, where vb6.exe's is "Syntax error" or
     "Expected: =".
 
+## A `#Const` with a Null operand, and a day-first date (2026-11-29, #5876, #5877, SP6)
+
+**The obvious guess, overturned:** #5876 guessed that `#If` on a `Null` constant takes the false branch. It doesn't: it's
+"Invalid use of Null", as a literal `Null` condition is in [The condition](#the-condition). A `#Const` whose expression
+has a `Null` operand builds, so the error comes at the `#If`, not the `#Const`. HexIDE stopped the load with "Type
+mismatch" at the `#Const` (#5876), and crashed on a day-first date there with an unhandled `FormatException` (#5877). Both
+are the corpus pilot's measurements, recorded on the issues, and not repeated here.
+
+**Measured on vb6.exe 6.00.9782 (SP6)** in the oracle VM on 2026-11-29 and 2026-11-30. Each row is a module of its own in
+a Standard EXE with `Startup="Sub Main"`. It was written to the VM with CRLF line endings, and built with `/make` twice:
+as native code (`CompilationType=0`) and as p-code (`CompilationType=-1`). Every row gave the same answer both ways.
+Where a row tests `#If F`, the branch it shouldn't take holds `This Is Not Code ((`. A build that succeeds shows which
+branch was taken, since an inactive branch is never parsed ([Inactive code is never parsed](#inactive-code-is-never-parsed)).
+Under `#If 1` the same line is "Syntax error", which is the control.
+
+| `#Const F =` | Used as | vb6.exe | So `F` is |
+|---|---|---|---|
+| `True Xor Null` (#5876's example) | not tested | builds | – |
+| `3 And Null` | not tested | builds | – |
+| `Null` | `#If F` | **"Invalid use of Null"**, at the `#If` line | Null |
+| `True Xor Null` | `#If F` | **"Invalid use of Null"** | Null |
+| `3 And Null` | `#If F` | **"Invalid use of Null"** | Null |
+| `Not Null` | `#If F` | **"Invalid use of Null"** | Null |
+| `False Or Null` | `#If F` | **"Invalid use of Null"** | Null |
+| `0 And Null` | `#If F`, the true branch unparsable | builds | false, so 0 |
+| `True Or Null` | `#If F`, the false branch unparsable | builds | true |
+| `Null Imp True` | `#If F`, the false branch unparsable | builds | true |
+| `#31-12-1999#` (#5877's example) | not tested | builds | – |
+| `#31-12-1999#` | `#If F = #12/31/1999#`, the false branch unparsable | builds | 31 December 1999 |
+
+Each of these agrees with what the same operators give a running program: `Null` propagates, except where the other
+operand decides the result alone (`0 And`, `True Or`, `Imp True`). The table measures only these rows.
+
+The `Null` probe, for the shape of the others:
+
+```vb
+Attribute VB_Name = "Module1"
+Option Explicit
+
+#Const N = Null
+
+Sub Main()
+#If N Then
+    This Is Not Code ((
+#Else
+    Debug.Print 1
+#End If
+End Sub
+```
+
+**Not measured:** `Null` in a project argument (`CondComp=`), and the other operators with `Null` (`Eqv`, `+`, `&`, the
+comparisons). The guest's locale wasn't recorded, so the date row rests on 31 not being a month.

@@ -63,6 +63,8 @@ public class VBCompileErrorException : Exception
     }
 }
 
+internal sealed class VBInvalidDateLiteralException() : VBCompileErrorException("Syntax error");
+
 public class VBSubOrFunctionNotDefinedException : VBCompileErrorException
 {
     public VBSubOrFunctionNotDefinedException(string ident) : base("Sub or Function not defined (" + ident + ")") {}

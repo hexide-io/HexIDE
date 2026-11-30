@@ -588,7 +588,7 @@ deleteSettingStmt
 doLoopStmt
    : DO (lineSep lineHead | blockSep (block lineSep lineHead | block blockSep)?) LOOP # doBlockLoop
    | DO WS (WHILE | UNTIL) WS valueStmt (lineSep lineHead | blockSep (block lineSep lineHead | block blockSep)?) LOOP # doWhileBlockLoop
-   | DO blockSep (block lineSep lineHead | block blockSep) LOOP WS (WHILE | UNTIL) WS valueStmt # doBlockWhileLoop
+   | DO (lineSep lineHead | blockSep (block lineSep lineHead | block blockSep)?) LOOP WS (WHILE | UNTIL) WS valueStmt # doBlockWhileLoop
    ;
 
 endStmt
