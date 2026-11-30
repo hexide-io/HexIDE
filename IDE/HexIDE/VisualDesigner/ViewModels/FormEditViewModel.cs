@@ -42,6 +42,10 @@ public partial class FormEditViewModel : BaseEditorWindowViewModel
     private readonly IWindowManager windowManager;
     private readonly ISettingsService settingsService;
     private readonly ILocalizationService localization;
+
+    // VB6 SP6 allows 24 control levels below the form, measured in #5942 and #5948.
+    private const int MaxControlLevel = 24;
+
     public ToolBoxToolViewModel ToolsBoxToolViewModel { get; }
     public ISettingsService Settings => settingsService;
     protected override string ComputeTitle()
@@ -978,6 +982,21 @@ public partial class FormEditViewModel : BaseEditorWindowViewModel
         return null;
     }
 
+    private int ControlLevel(ComponentInstance? control)
+    {
+        var level = 0;
+        for (; control is not null && !ReferenceEquals(control, Form.Instance); control = control.Container)
+            level++;
+        return level;
+    }
+
+    private string RefusePlacement(IComponentClass controlClass)
+    {
+        var message = string.Format(localization.GetString("Str.Designer.NestingLimit"), controlClass.ClassName);
+        eventBus.Publish(new DesignerPlacementRefusedEvent(message));
+        return message;
+    }
+
     /// <summary>
     /// The TabIndex a control added or pasted takes: the next after the highest on the form, as VB6's designer gives it
     /// on a densely numbered form (measured, #925). A form's gaps are closed when it loads, as VB6 closes them (#4843).
@@ -1025,17 +1044,24 @@ public partial class FormEditViewModel : BaseEditorWindowViewModel
     /// class's newest: a ProgressBar from COMCTL32.OCX is <c>ComctlLib.ProgressBar</c> (#1103).
     /// </param>
     public void SpawnControlAt(IDesignerComponent baseClass, Rect rect, Point? pressedAt = null,
-        IControlLibrary? library = null)
+        IControlLibrary? library = null) => TrySpawnControlAt(baseClass, rect, pressedAt, library);
+
+    internal (ComponentInstanceViewModel? Placed, string? Refusal) TrySpawnControlAt(
+        IDesignerComponent baseClass, Rect rect, Point? pressedAt,
+        IControlLibrary? library)
     {
         var container = pressedAt is { } press ? ContainerAt(press) : null;
         if (container is not null)
             rect = HeldTo(rect, container);
-        SpawnControl(baseClass, rect, container, library);
+        return SpawnControl(baseClass, rect, container, library);
     }
 
-    private void SpawnControl(IDesignerComponent baseClass, Rect rect, ComponentInstanceViewModel? container,
-        IControlLibrary? library)
+    private (ComponentInstanceViewModel? Placed, string? Refusal) SpawnControl(
+        IDesignerComponent baseClass, Rect rect, ComponentInstanceViewModel? container, IControlLibrary? library)
     {
+        if (ControlLevel(container?.Instance) >= MaxControlLevel)
+            return (null, RefusePlacement(baseClass));
+
         var newName = FreeName(baseClass);
         Log.Debug("FormEditViewModel: Spawning {ControlType} as {ControlName} at ({Left},{Top} {Width}x{Height})",
             baseClass.Name, newName, rect.Left, rect.Top, rect.Width, rect.Height);
@@ -1073,6 +1099,7 @@ public partial class FormEditViewModel : BaseEditorWindowViewModel
 
         ToolsBoxToolViewModel.SelectedComponent = ToolsBoxToolViewModel.Arrow;
         SelectedComponent = newComponent;
+        return (newComponent, null);
     }
 
     /// <summary>
@@ -1599,13 +1626,6 @@ public partial class FormEditViewModel : BaseEditorWindowViewModel
     public void PasteControls()
     {
         if (DesignerClipboard.Contents is not { Count: > 0 } entries) return;
-        _pasteOffset++;
-        double offsetX = _pasteOffset * settingsService.GridWidth;
-        double offsetY = _pasteOffset * settingsService.GridHeight;
-
-        var pasted = new List<ComponentInstanceViewModel>();
-        var contentsOf = new Dictionary<ComponentInstanceViewModel, List<ComponentInstanceViewModel>>();
-        ComponentInstanceViewModel? lastAdded = null;
 
         // A control HexIDE does not model is carried by its class name alone, so it goes only into a form declaring
         // every library the form it came from did; anywhere else VB6 could not load it. A pasted one is numbered after
@@ -1613,13 +1633,73 @@ public partial class FormEditViewModel : BaseEditorWindowViewModel
         var declared = new HashSet<string>(
             DesignerClipboard.Declarations(formDefinition?.HeaderLines ?? []), StringComparer.OrdinalIgnoreCase);
         var carriesControls = DesignerClipboard.SourceDeclarations.All(declared.Contains);
+
+        // Plan the whole paste before editing the form. Names determine which carried blocks will actually be copied.
+        var namesInUse = ComponentNaming.NamesInUse(AllComponents.Select(c => c.Instance));
+        var planned = new Dictionary<DesignerClipboard.ClipboardEntry, (string Name, List<ComponentInstance.PreservedSubtree> Carried)>(
+            ReferenceEqualityComparer.Instance);
+        var targets = entries.Select(entry => (Entry: entry, Target: TargetOf(entry))).ToList();
+        foreach (var (entry, target) in targets)
+        {
+            if (!Plan(entry, ControlLevel(target) + 1))
+            {
+                RefusePlacement(entry.BaseClass);
+                return;
+            }
+        }
+
+        _pasteOffset++;
+        double offsetX = _pasteOffset * settingsService.GridWidth;
+        double offsetY = _pasteOffset * settingsService.GridHeight;
+
+        var pasted = new List<ComponentInstanceViewModel>();
+        var contentsOf = new Dictionary<ComponentInstanceViewModel, List<ComponentInstanceViewModel>>();
+        ComponentInstanceViewModel? lastAdded = null;
         var documentOrder = AllComponents.SelectMany(c => c.Instance.PreservedChildSubtrees)
             .Select(block => block.DocumentOrder).DefaultIfEmpty(-1).Max() + 1;
+
+        ComponentInstance? TargetOf(DesignerClipboard.ClipboardEntry entry)
+        {
+            return entry.SourceContainer is { } source && AllComponents.Any(c => ReferenceEquals(c.Instance, source))
+                ? source
+                : null;
+        }
+
+        bool Plan(DesignerClipboard.ClipboardEntry entry, int level)
+        {
+            if (level > MaxControlLevel)
+                return false;
+
+            var newName = FreeName(entry.BaseClass, namesInUse);
+            namesInUse.Add(newName);
+            var carried = new List<ComponentInstance.PreservedSubtree>();
+            if (carriesControls)
+            {
+                foreach (var block in entry.PreservedChildren)
+                {
+                    var text = block.Text;
+                    var names = ComponentNaming.NamesDeclaredBy(text).ToList();
+                    if (names.Any(namesInUse.Contains))
+                    {
+                        if (ComponentNaming.RenameSingleCarriedControl(text, namesInUse) is not { } renamed)
+                            continue;
+                        text = renamed;
+                        names = ComponentNaming.NamesDeclaredBy(text).ToList();
+                    }
+                    if (level + PreservedControlText.NestingDepth(text) > MaxControlLevel)
+                        return false;
+                    carried.Add(block with { Text = text });
+                    namesInUse.UnionWith(names);
+                }
+            }
+            planned.Add(entry, (newName, carried));
+            return entry.Children.All(child => Plan(child, level + 1));
+        }
 
         ComponentInstanceViewModel Build(DesignerClipboard.ClipboardEntry entry, ComponentInstance? container, double shiftX,
             double shiftY)
         {
-            var newName = FreeName(entry.BaseClass);
+            var (newName, carried) = planned[entry];
             var newInstance = new ComponentInstance(entry.BaseClass, newName);
             foreach (var kvp in entry.Properties)
             {
@@ -1642,25 +1722,8 @@ public partial class FormEditViewModel : BaseEditorWindowViewModel
             // carried control whose name is taken gets the next default name (#1458's measured No answer for ImageList).
             // Blocks declaring several controls still go only where every name is free.
             newInstance.UnknownRawProperties.AddRange(entry.UnknownProperties);
-            if (carriesControls)
-            {
-                var inUse = ComponentNaming.NamesInUse(AllComponents.Select(c => c.Instance));
-                inUse.Add(newName);
-                foreach (var block in entry.PreservedChildren)
-                {
-                    var text = block.Text;
-                    var names = ComponentNaming.NamesDeclaredBy(text).ToList();
-                    if (names.Any(inUse.Contains))
-                    {
-                        if (ComponentNaming.RenameSingleCarriedControl(text, inUse) is not { } renamed)
-                            continue;
-                        text = renamed;
-                        names = ComponentNaming.NamesDeclaredBy(text).ToList();
-                    }
-                    newInstance.AddPreservedChildSubtree(block.Ordinal, documentOrder++, text, block.Records);
-                    inUse.UnionWith(names);
-                }
-            }
+            foreach (var block in carried)
+                newInstance.AddPreservedChildSubtree(block.Ordinal, documentOrder++, block.Text, block.Records);
 
             var newVm = new ComponentInstanceViewModel(this, newInstance);
             Components.Add(newVm);
@@ -1702,16 +1765,13 @@ public partial class FormEditViewModel : BaseEditorWindowViewModel
             top.CarriedBelow = CarriedBelowInPlane(container, IsWindowless(top.Instance.BaseClass), top: true, except: top);
         }
 
-        foreach (var entry in entries)
+        foreach (var (entry, target) in targets)
         {
             // Paste back into the container it came from where that container is still on this form. Where it
             // is not — a different form, or the container has since been deleted — the copy lands at form
             // level, and the recorded Left/Top were relative to a container that is not here, so they are
             // rebased to form coordinates. Without that the copy appears wherever the old container's offset
             // happened to put it.
-            var target = entry.SourceContainer is { } source && AllComponents.Any(c => ReferenceEquals(c.Instance, source))
-                ? source
-                : null;
             var rebase = target is null ? entry.SourceContainerOrigin : default;
             Restack(Build(entry, target, offsetX + rebase.X, offsetY + rebase.Y), target ?? Form.Instance);
         }
@@ -1796,9 +1856,11 @@ public partial class FormEditViewModel : BaseEditorWindowViewModel
     /// filling a gap a file left or a delete made (measured, #540): beside Command1 and Command3 the next is Command2, and
     /// beside Text5 it is Text1.
     /// </summary>
-    private string FreeName(IComponentClass baseClass)
+    private string FreeName(IComponentClass baseClass) =>
+        FreeName(baseClass, ComponentNaming.NamesInUse(AllComponents.Select(c => c.Instance)));
+
+    private static string FreeName(IComponentClass baseClass, HashSet<string> used)
     {
-        var used = ComponentNaming.NamesInUse(AllComponents.Select(c => c.Instance));
         var index = 1;
         while (used.Contains(baseClass.Name + index)) index++;
         return baseClass.Name + index;

@@ -574,6 +574,7 @@
     "Str.Tool.ObjectBrowser.Search.Failed": "検索を完了できませんでした。詳細はログを参照してください。",
     "Str.Dialog.UnfaithfulSave.Body.One": "このフォームは、HexIDE がまだ忠実に再現できないため、保存されませんでした:\n\n{0}\n\nディスク上のファイルは変更されていません。保存すると、フォームは警告なく書き換えられます。Visual Basic 6 はその結果を問題なく開いてしまうため、破損に気づきにくいのです。そのため HexIDE は、破損させるのではなくそのままにしています。",
     "Str.Dialog.UnfaithfulSave.Body.Many": "これらのフォームは、HexIDE がまだ忠実に再現できないため、保存されませんでした:\n\n{0}\n\nディスク上のファイルはいずれも変更されていません。保存すると、フォームは警告なく書き換えられます。Visual Basic 6 はその結果を問題なく開いてしまうため、破損に気づきにくいのです。そのため HexIDE は、破損させるのではなくそのままにしています。",
+    "Str.Designer.NestingLimit": "{0} はここに配置できません。VB6 では、フォームの下にコントロールを最大 24 階層まで入れ子にできます。",
     "Str.Designer.ReadOnly.Banner": "読み取り専用 — HexIDE はまだこのフォームを忠実に再現できないため、保存するとフォームが変化してしまいます。表示と実行はできますが、変更は保存されません。",
     "Str.ContributedProject.FormReadOnly": "読み取り専用 — これを読み込んだアドインはこれを書き戻せないため、変更は保存されません。",
     "Str.ContributedProject.DesignerModuleReadOnly": "読み取り専用 — {1} は '{0}' をコードモジュールとして登録しましたが、これはデザイナーファイルであり、安全に保存できません。",
