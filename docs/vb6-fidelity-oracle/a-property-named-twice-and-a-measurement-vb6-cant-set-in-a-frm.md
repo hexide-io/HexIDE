@@ -305,7 +305,7 @@ to the same control rounds. I have no rule for it, only the rows.
 **Not measured:**
 - a value within a Single's precision of a whole twip in a container that isn't twips, such as `10.99999999`;
 - scale modes 2 and 4 to 7;
-- what the VB6 IDE shows in the Properties window for such a form, and what it saves.
+- what the VB6 IDE shows in the Properties window for such a form. What it saves was measured on 2026-11-30, below.
 
 **Where main differs.** Main `084ab0365` ran the same `.frm` files on Windows through a Debug `HexIDE.Standalone`.
 Probes A, C and D were run, and B wasn't.
@@ -329,3 +329,34 @@ these rows don't say where the 5 twips come from.
 **Also seen in passing.** In probe C, `For Each c In Me.Controls` listed the CommandButton W00 before the Label B00 on
 VB6, though the .frm has B00 first. Main listed them in the file's order. B00 had no `TabIndex` line. One pair isn't
 enough for a rule about the collection's order.
+
+### What VB6's IDE saves for a fractional position (2026-11-30, #4988, IDE, SP6)
+
+**The question.** The section above measured what a program reads at run time, built with `/make`. It left open what
+VB6's IDE does with such a form: whether its designer holds the file's fraction, and what it writes on save. That decides
+where HexIDE should apply the whole twips, on #4988.
+
+**The rig.** VB6 SP6 6.00.9782 in the Win10 oracle guest. Each form, a CommandButton and a Label on a 4800 × 3600-twip
+client, was opened in a fresh vb6.exe. A character was typed and deleted in its code window to make the form dirty, and
+`Ctrl+S` saved it.
+
+| Form | Control and property | .frm text, then what the IDE saved |
+|---|---|---|
+| twips | CommandButton `Left`, `Top`, `Width`, `Height` | `3.4999999` 4, `0.50000001` 0, `1215.5` 1216, `300.5` 300 |
+| twips | Label `Left`, `Top`, `Width`, `Height` | `2.5` 2, `601.5` 602, `1200.4` 1200, `300.6` 301 |
+| `ScaleMode = 3` (pixels) | CommandButton `Left`, `Top`, `Width`, `Height` | `10.9` 10, `2010.6` 2010, `1215.9` 1215, `375.5` 375 |
+| `ScaleMode = 3` (pixels) | Label `Left`, `Top`, `Width`, `Height` | `3.9` 3, `-1.6` −1, `1200.9` 1200, `300.5` 300 |
+
+**What it says:**
+- **The IDE saves whole twips, by the same two rules a running program reads.** In twips, the value becomes a Single,
+  then rounds half to even: `3.4999999` to 4, `1215.5` to 1216, `2.5` to 2. In pixels, it truncates toward zero:
+  `10.9` to 10, `1215.9` to 1215, `-1.6` to −1.
+- **Each row fits the rule `/make` found at load** in the section above, which also measured `3.4999999` and
+  `0.50000001` on `Left`. This rig doesn't tell whether the designer holds whole twips from the load or rounds as it
+  writes. The Properties window would tell, and it isn't measured.
+- **The pixel form's positions are still written in twips:** the saved `Width = 1215` is 81 pixels. That agrees with the
+  section above, which found a .frm position is twips whatever the container's scale.
+
+**Not measured:**
+- what the Properties window shows for such a control before the save;
+- whether the IDE also marks a form dirty on load because of a fraction, without the code edit.
