@@ -419,6 +419,7 @@ item opens to its fields. That is HexIDE's choice: VB6's Locals window was not m
   - A class without the attribute raises 92.
   - So does a -4 member that returns Nothing or the Collection object.
   - So does an `IUnknown` that holds an enumerator, which `For Each` will not take directly.
+- **Read again on 2026-11-30 (#5973):** the 92 these rows log is what `Next` raises after the one pass. The loop itself raises 438 for `CPlain` and a class with no `NewEnum`, 451 for `CNull` and `CWrong`, and 13 for the held `IUnknown`, which is what an outer handler sees. See [rows #1368's rerun overturned](rows-the-1368-rerun-overturned.md). The rows above stand as what this probe logged.
 - **92, not 438.** Under Resume Next, each of these 92s **ran the loop's body once**, with the variable Empty, and then
   left the loop. That is the same shape as a For Each over Nothing (#1486).
 - **The Let row is the one place native code and p-code differ.** HexIDE follows p-code there: 13.
