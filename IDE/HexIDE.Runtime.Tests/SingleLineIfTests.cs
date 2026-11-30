@@ -40,6 +40,16 @@ public class SingleLineIfTests : BaseVBTestFixture
     [InlineData("If x Then L \"t\" Else 200\nL \"n\"\nExit Sub\n200 L \"b\"", "False", "b")]
     [InlineData("If x Then Else: L \"e\"\nL \"n\"", "True", "n")]
     [InlineData("If x Then Else: L \"e\"\nL \"n\"", "False", "e", "n")]
+    [InlineData("If x Then L \"t\" Else: L \"e\"\nL \"n\"", "True", "t", "n")]
+    [InlineData("If x Then L \"t\" Else: L \"e\"\nL \"n\"", "False", "e", "n")]
+    [InlineData("If x Then 100 Else: L \"e\"\nL \"n\"\nExit Sub\n100 L \"a\"", "True", "a")]
+    [InlineData("If x Then 100 Else: L \"e\"\nL \"n\"\nExit Sub\n100 L \"a\"", "False", "e", "n")]
+    [InlineData("If x Then: Else L \"e\"\nL \"n\"", "True", "n")]
+    [InlineData("If x Then: Else L \"e\"\nL \"n\"", "False", "e", "n")]
+    [InlineData("If x Then: Else: L \"e\"\nL \"n\"", "True", "n")]
+    [InlineData("If x Then: Else: L \"e\"\nL \"n\"", "False", "e", "n")]
+    [InlineData("If x Then L \"t1\": L \"t2\" Else: L \"e1\": L \"e2\"\nL \"n\"", "True", "t1", "t2", "n")]
+    [InlineData("If x Then L \"t1\": L \"t2\" Else: L \"e1\": L \"e2\"\nL \"n\"", "False", "e1", "e2", "n")]
     public async Task MeasuredIssue5872Cases(string body, string arguments, params string[] expected)
     {
         await Run($"""

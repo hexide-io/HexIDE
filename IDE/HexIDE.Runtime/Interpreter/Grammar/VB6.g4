@@ -664,9 +664,9 @@ inlineIfBody
 // be adjacent to the next token if something separated them.
 ifThenElseStmt
    : IF WS ifConditionStmt WS THEN WS?
-     ((thenBody=inlineIfBody | thenTarget=lineNumber) (WS? ELSE (WS (elseBody=inlineIfBody | elseTarget=lineNumber))?)?
-     | ELSE (WS? elseBody=inlineIfBody | WS elseTarget=lineNumber)?) # inlineIfThenElse
-   | IF WS ifConditionStmt WS THEN WS? COLON WS? ELSE? # inlineIfThenElse
+     ((thenBody=inlineIfBody | thenTarget=lineNumber) (WS? ELSE (WS? elseBody=inlineIfBody | WS elseTarget=lineNumber)?)?
+     | (COLON WS?)? ELSE (WS? elseBody=inlineIfBody | WS elseTarget=lineNumber)?) # inlineIfThenElse
+   | IF WS ifConditionStmt WS THEN WS? COLON WS? # inlineIfThenElse
    | ifBlockStmt ifElseIfBlockStmt* ifElseBlockStmt? END_IF # blockIfThenElse
    ;
 

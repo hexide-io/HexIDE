@@ -14,6 +14,12 @@ public class SingleLineIfGrammarTests
     [InlineData("If x Then 100\nL \"f\"\n100 L \"a\"")]
     [InlineData("If x Then L \"t\" Else 200\nL \"n\"\nExit Sub\n200 L \"b\"")]
     [InlineData("If x Then Else: L \"e\"\nL \"n\"")]
+    [InlineData("If x Then L \"t\" Else: L \"e\"\nL \"n\"")]
+    [InlineData("If x Then 100 Else: L \"e\"\nL \"n\"\nExit Sub\n100 L \"a\"")]
+    [InlineData("If x Then: Else L \"e\"\nL \"n\"")]
+    [InlineData("If x Then: Else: L \"e\"\nL \"n\"")]
+    [InlineData("If x Then L \"t1\": L \"t2\" Else: L \"e1\": L \"e2\"\nL \"n\"")]
+    [InlineData("If x Then L \"t\" Else")]
     [InlineData("If x Then x = 1 Else Rem nothing")]
     public void MeasuredFormsParse(string body)
     {

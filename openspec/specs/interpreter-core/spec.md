@@ -1220,15 +1220,22 @@ without calling the label as a procedure.
 ### Requirement: Measured same-line If branches SHALL run
 
 The interpreter SHALL accept the measured empty branches, same-line ElseIf statements, and implicit
-line-number jumps. [#5872](https://github.com/hexide-io/HexIDE/issues/5872)
+line-number jumps. In a single-line If, it SHALL execute the statements after `Else:` as the Else branch,
+including when Then is empty, contains statements, or specifies a line-number target.
+[#5872](https://github.com/hexide-io/HexIDE/issues/5872)
 
 #### Scenario: Empty Then and Else
 - **WHEN** `If x Then Else` or `If x Then: Else` executes
 - **THEN** execution continues after the If for either value of `x`
 
 #### Scenario: Else after an empty Then
-- **WHEN** `If x Then Else Debug.Print "e"` or `If x Then Else: Debug.Print "e"` executes
+- **WHEN** `If x Then Else …`, `If x Then Else: …`, `If x Then: Else …`, or `If x Then: Else: …`
+  executes with `Debug.Print "e"` in the Else branch
 - **THEN** it prints `e` only when `x` is False
+
+#### Scenario: Colon-joined statements after Else
+- **WHEN** `If x Then Debug.Print "t1": Debug.Print "t2" Else: Debug.Print "e1": Debug.Print "e2"` executes
+- **THEN** it prints `t1` and `t2` when `x` is True, or `e1` and `e2` when `x` is False
 
 #### Scenario: A statement on the ElseIf line
 - **WHEN** an `ElseIf y Then Debug.Print "ei"` branch is selected
