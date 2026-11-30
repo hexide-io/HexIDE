@@ -278,6 +278,12 @@ not opened, and a `.vbg` SHALL keep each refused project's line, so that saving 
 - **THEN** HexIDE opens the group's other projects, never touches that path, and says it was not opened
 - **AND** saving the group writes the line back unchanged
 
+#### Scenario: A refused startup project beside a loaded one
+- **WHEN** a group's `StartupProject=` line was refused, and a loaded project is the startup project when the group is
+  saved
+- **THEN** the kept line is written as `Project=`, so the group has one startup line and reopening it still loads the
+  startup project
+
 #### Scenario: A group names a device, a stream or the device namespace
 - **WHEN** a project path begins `\\?\` or `\\.\`, names a device such as `NUL` or `COM1` in any component, or holds a
   `:` anywhere but a drive letter's

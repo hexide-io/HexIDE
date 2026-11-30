@@ -38,8 +38,15 @@ public sealed class TypeLibraryServicePathTests
             FileExists = p => { touches.Add(p); return true; },
             Read = p => { touches.Add(p); return new("Remote", null, []); }
         };
+        // An unreachable host's attributes throw, which also ends in a refusal, so only this record shows a contact (#5932).
+        var original = TypeLibReader.Attributes;
+        TypeLibReader.Attributes = p => { touches.Add(p); throw new FileNotFoundException(p); };
+        try
+        {
+            sut.LoadByPath(("", "1.0"), path, "Remote reference").Should().BeNull();
+        }
+        finally { TypeLibReader.Attributes = original; }
 
-        sut.LoadByPath(("", "1.0"), path, "Remote reference").Should().BeNull();
         touches.Should().BeEmpty();
         log.Messages.Should().Contain(m => m.Contains("Remote reference") && m.Contains("refused"));
     }

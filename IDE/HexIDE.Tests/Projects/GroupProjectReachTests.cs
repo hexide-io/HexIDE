@@ -101,6 +101,28 @@ public sealed class GroupProjectReachTests : IDisposable
         File.ReadAllText(group).Split("\r\n").Should().Contain("StartupProject=" + Remote);
     }
 
+    // A group file has one startup line, and the reader keeps only the last: a kept startup line written beside a loaded
+    // project's would make the reopened group lose that project. So once a loaded project is the startup, the kept line
+    // is written as an ordinary project line.
+    [Fact]
+    public async Task A_kept_startup_line_gives_way_to_a_loaded_startup_project()
+    {
+        WriteProject("First");
+        var group = WriteGroup($"Project=First.vbp\r\nStartupProject={Remote}\r\n");
+        await service.OpenProject(group);
+        manager.StartupProject = manager.LoadedProjects.Single();
+
+        await service.SaveAllProjects(saveAs: false);
+
+        var lines = File.ReadAllText(group).Split("\r\n");
+        lines.Where(line => line.StartsWith("StartupProject=", StringComparison.OrdinalIgnoreCase))
+            .Should().Equal("StartupProject=First.vbp");
+        lines.Should().Contain("Project=" + Remote);
+        var reread = new GroupDeserializer().Deserialize(File.ReadAllText(group));
+        reread.ProjectRelativePaths.Should().Equal("First.vbp", Remote);
+        reread.StartupProjectRelativePath.Should().Be("First.vbp");
+    }
+
     [Theory]
     [InlineData(@"NUL.vbp")]
     [InlineData(@"Sub\COM1.vbp")]
