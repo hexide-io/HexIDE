@@ -690,6 +690,7 @@ added afterwards.
 - [A TextBox's selection (2026-10-17, #1150)](a-textboxs-selection.md#a-textboxs-selection-2026-10-17-1150)
 - [A form's WindowState (2026-10-17, #1152)](a-forms-windowstate.md#a-forms-windowstate-2026-10-17-1152)
 - [File-number hashes and date literals (2026-10-17, #1146)](file-number-hashes-and-date-literals.md#file-number-hashes-and-date-literals-2026-10-17-1146)
+- [An invalid date literal in `#If` and `#ElseIf` (2026-11-30, #5877, SP6)](an-invalid-date-literal-in-if-and-elseif.md#an-invalid-date-literal-in-if-and-elseif-2026-11-30-5877-sp6)
 - [Missing built-in objects and shadowing (#871, 2026-10-17)](missing-built-in-objects-and-shadowing.md#missing-built-in-objects-and-shadowing-871-2026-10-17)
 - [Text Clipboard (#1156, 2026-10-17)](text-clipboard.md#text-clipboard-1156-2026-10-17)
 - [A TextBox's MultiLine and ScrollBars (2026-10-22, #1340)](a-textboxs-multiline-and-scrollbars.md#a-textboxs-multiline-and-scrollbars-2026-10-22-1340)
