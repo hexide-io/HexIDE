@@ -224,6 +224,9 @@ branch, keeping the line breaks, so every position in every answer is still the 
 - **A directive's error is the one diagnostic.** `vb6.exe` refuses the module at a directive out of place
   (`#End If` with no `#If`, an `#Else` after `#Else`, an `#If` never closed) or at a second `#Const` for one
   name, so the server reports that, on that line, in `vb6.exe`'s words, and nothing else in the module.
+  A stray `#Else` reports "An # Else clause must be preceded by an # If", and a stray `#ElseIf` reports
+  "An # ElseIf must be preceded by an # If or # ElseIf and followed by an # Else or # EndIf"
+  ([#5884](https://github.com/hexide-io/HexIDE/issues/5884), measured); a stray `#End If` keeps its existing message.
 
 - ◐ **The evaluator is reduced, and says so rather than guessing.** The interpreter values a directive with its
   own runtime, which the server does not have. The server's values whole-number literals, `True` and `False`,

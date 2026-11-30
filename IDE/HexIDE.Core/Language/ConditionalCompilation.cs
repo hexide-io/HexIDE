@@ -64,8 +64,6 @@ public interface IConstantEvaluator<TExpression, TValue> where TExpression : cla
     /// <summary>The expression's value. An error is a <see cref="DirectiveEvaluationException"/>.</summary>
     TValue Evaluate(TExpression expression, Func<string, TValue> lookup);
 
-    internal TValue EvaluateConstant(TExpression expression, Func<string, TValue> lookup) => Evaluate(expression, lookup);
-
     /// <summary>Whether a condition holds, or null where the evaluator cannot tell.</summary>
     bool? Holds(TValue condition);
 
@@ -128,11 +126,11 @@ public static partial class ConditionalCompilation
 
         TValue Lookup(string name) => defined.TryGetValue(name, out var value) ? value : evaluator.Name(name);
 
-        TValue Evaluate(TExpression expression, int line, bool isConstant = false)
+        TValue Evaluate(TExpression expression, int line)
         {
             try
             {
-                return isConstant ? evaluator.EvaluateConstant(expression, Lookup) : evaluator.Evaluate(expression, Lookup);
+                return evaluator.Evaluate(expression, Lookup);
             }
             catch (DirectiveEvaluationException e)
             {
@@ -196,7 +194,7 @@ public static partial class ConditionalCompilation
                 case { Kind: DirectiveKind.ElseIf } d:
                 {
                     if (open.Count == 0)
-                        throw new ConditionalCompilationException(NoIf, line);
+                        throw new ConditionalCompilationException(ElseIfAfterElse, line);
                     var branch = open.Peek();
                     if (branch.SeenElse)
                         throw new ConditionalCompilationException(ElseIfAfterElse, line);
@@ -208,7 +206,7 @@ public static partial class ConditionalCompilation
                 case { Kind: DirectiveKind.Else }:
                 {
                     if (open.Count == 0)
-                        throw new ConditionalCompilationException(NoIf, line);
+                        throw new ConditionalCompilationException(ElseAfterElse, line);
                     var branch = open.Peek();
                     if (branch.SeenElse)
                         throw new ConditionalCompilationException(ElseAfterElse, line);
@@ -240,7 +238,7 @@ public static partial class ConditionalCompilation
                 }
                 case { Kind: DirectiveKind.Const } d:
                 {
-                    var value = evaluator.Constant(Evaluate(d.Expression!, line, isConstant: true));
+                    var value = evaluator.Constant(Evaluate(d.Expression!, line));
                     if (!defined.TryAdd(d.Name!, value))
                         throw new ConditionalCompilationException(DuplicateDefinition, line);
                     break;
