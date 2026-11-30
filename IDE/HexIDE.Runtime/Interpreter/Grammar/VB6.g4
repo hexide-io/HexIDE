@@ -50,6 +50,18 @@ grammar VB6;
 
 @parser::members {
     public bool IsVba64 { get; set; }
+
+    // #5833: keep extended bracket text in Enum declarations and expression reads. Only declarations admit [].
+    private bool BracketedEnumTextAhead(ParserRuleContext context)
+    {
+        if (context.Parent is EnumerationStmt_ConstantContext) return true;
+        if (TokenStream.LA(1) == R_SQUARE_BRACKET || context.Parent is not ICS_S_VariableOrProcedureCallContext call)
+            return false;
+        ParserRuleContext read = call.Parent is ICS_S_MemberCallContext { Parent: ICS_S_MembersCallContext members }
+            ? members : call;
+        return read.Parent is ImplicitCallStmt_InStmtContext { Parent: VsICSContext };
+    }
+
     // Line is not reserved: an ordinary call still works, but a coordinate pair belongs to graphics syntax (#988).
     private bool OrdinaryLineCallAhead()
     {
@@ -1181,6 +1193,7 @@ ambiguousIdentifier
       || $ctx.Parent is ICS_S_VariableOrProcedureCallContext { Parent: ImplicitCallStmt_InStmtContext { Parent: VsICSContext } }
       || (TokenStream.LT(-2)?.Type is DOT or EXCLAMATIONMARK
           && $ctx.Parent is not (ComplexTypeContext or Cp_PropertyNameContext))}? DESIGNER_KEY R_SQUARE_BRACKET
+   | L_SQUARE_BRACKET {BracketedEnumTextAhead($ctx)}? ~(R_SQUARE_BRACKET | NEWLINE)* R_SQUARE_BRACKET
    ;
 
 asTypeClause
@@ -2712,6 +2725,10 @@ OCTALLITERAL
 // or as `[_NewEnum]`. A lone `_` does not match this token, because the key needs a name after it.
 DESIGNER_KEY
    : '_' LETTERORDIGIT +
+   ;
+
+BRACKETED_UNDERSCORE
+   : '_' {InputStream.LA(-2) == '[' && InputStream.LA(1) == ']'}?
    ;
 
 
