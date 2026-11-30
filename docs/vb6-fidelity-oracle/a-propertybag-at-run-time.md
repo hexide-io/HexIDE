@@ -383,7 +383,8 @@ comparison never reaches the font's default member. That's measured, not explain
 - **An empty `StdPicture`, from `LoadPicture()`,** is written and reads back as an object, `TypeName` `Picture`. Its
   entry is `0900 0100 70000000 00000000 7000` and then the value:
   - the class id `0452E30B 918FCE11 9DE300AA 004BB851`, `{0BE35204-8F91-11CE-9DE3-00AA004BB851}`;
-  - `6C74`, two bytes "lt", then eight zero bytes to the end of the entry.
+  - `6C74`, two bytes "lt", then eight zero bytes to the end of the entry. The next section reads these as a 32-bit tag, a
+    length of 0, and padding.
   The font in section 4's rows has class id `{0BE35203-…}`, one less, then the stream that "A StdFont in a bag" decodes.
 - **A Private UDT,** `pb.WriteProperty "u", u`, is the compile error "Only user-defined types defined in public object
   modules can be coerced to or from a variant or passed to late-bound functions".
@@ -393,6 +394,50 @@ comparison never reaches the font's default member. That's measured, not explain
 08000000`, where a bag never written to is no bytes at all (`0 To -1`, the first table). The header's fourth byte is
 `80`, where a written bag's is `00`. A failed name conversion, as with `CVErr(5)`, leaves no bytes. No rule we'd defend
 says why. Not tried: whether that eight-byte `Contents` can be assigned to another bag.
+**Since measured, in the next section:** it can, and a bag in that state loses its next write.
 
-**Not measured:** a picture that isn't empty; another persistable object; a name that is an object without a default
-member, held in a Variant; and `Contents(n)` with `n` past the end.
+**Not measured:** another persistable object, and a name that is an object without a default member, held in a
+Variant. A picture with pixels and `Contents(n)` past the end are in the next section.
+
+### A picture with pixels, `Contents(n)` out of range, and a bag after a failed write (2026-11-30, #4741)
+
+**The probe.** As above: vb6.exe 6.00.9782 (SP6), native code and p-code, the en-GB guest, every row the same both ways.
+The program wrote a 70-byte, 2 × 2, 24-bit BMP file itself and loaded it with `LoadPicture`. That gave `Type` 1
+(bitmap), `Width` and `Height` 53 (HiMetric: 2 pixels at 96 dpi). The bags were declared `As New PropertyBag`.
+
+**1. A picture is stored as its file.** `pb.WriteProperty "p", p` gives a 116-byte bag:
+- the entry `0900 0100 70000000 00000000 7000`: an object, named "p";
+- StdPicture's class id, `0452E30B 918FCE11 9DE300AA 004BB851`;
+- `6C740000`, "lt" as a 32-bit tag;
+- `46000000`, 70, the file's length;
+- the 70 bytes of the BMP, verbatim, from `424D4600` on.
+
+That also reads the empty picture's entry above: the tag, a length of 0, and two bytes of padding.
+- **It reads back** as a `Picture` of the same `Type`, `Width` and `Height`, with a handle.
+- **Written again** from what was read, the bag's 116 bytes are identical.
+- **Its `Contents`, assigned to a new bag,** reads back as the same picture.
+
+**2. `Contents(n)` out of range** is error **9**, "Subscript out of range", for `Contents(UBound + 1)` and for
+`Contents(-1)`. `Contents(UBound)` is the last byte.
+
+**3. A failed write spoils the next one.** This explains the eight bytes recorded above, as far as these rows go. A bag
+whose `WriteProperty` of a `Collection` raised 330 has `Contents` `93B20080 08000000`.
+- **The next write raises no error but is lost.** `WriteProperty "a", 1` on that bag gives
+  `93B20000 18000000 08000000 61000000 00000000 6100 0100`. A fresh bag's is the same but for the third group, which is
+  `02000100`: type 2 (Integer) and a name of one character.
+  - So the entry's type and name length read 8 and 0, where they should be 2 and 1.
+  - **`ReadProperty("a", "<none>")` then gives "<none>",** with no error, both on that bag and after its `Contents` is
+    copied to another.
+- **The same with a String:** `WriteProperty "a", "x"` writes the value correctly, `0100 0000 7800`, but the same
+  `08000000` in place of `08000100`.
+- **The eight bytes travel.** Assigned to a new bag's `Contents`, they're accepted with no error. That bag then loses
+  its next write the same way.
+
+**This is a VB6 defect, by the Fidelity Principle.** A write that reports success and then can't be read back is data
+loss, not intended behaviour, so HexIDE shouldn't reproduce it. Main already doesn't: a failed write throws before
+anything is stored (`VbPropertyBag.cs:28-35`), so the bag is as it was. Main also refuses the eight bytes when they're
+assigned to `Contents` (`:288`), where VB6 accepts them. Only VB6's defect produces them.
+
+The "8" is reasoned to be the old header's length, left in the field the next entry's type should overwrite. It's read
+off two rows, not measured. Not tried: a second write after the lost one, and a failed write of something other than a
+`Collection`.
