@@ -1983,7 +1983,9 @@ public partial class MainViewViewModel : ObservableObject
 
         // Route `Debug.Print` output from the running program into the Immediate pane (VB6's Immediate window), as it is
         // written, so a line a statement left open shows at once and the next Debug.Print continues it (#1380).
-        RunningProgram.Current.Written += text =>
+        // Through RunningProgram.Written, which follows each run engine that registers or leaves: Current.Written would stay
+        // with whichever observer was installed as the IDE started (#5945).
+        RunningProgram.Written += text =>
         {
             Dispatcher.UIThread.Post(() =>
                 Immediate.Document.Insert(Immediate.Document.TextLength, text.Replace("\r\n", "\n")));
