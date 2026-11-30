@@ -64,6 +64,8 @@ public interface IConstantEvaluator<TExpression, TValue> where TExpression : cla
     /// <summary>The expression's value. An error is a <see cref="DirectiveEvaluationException"/>.</summary>
     TValue Evaluate(TExpression expression, Func<string, TValue> lookup);
 
+    internal TValue EvaluateConstant(TExpression expression, Func<string, TValue> lookup) => Evaluate(expression, lookup);
+
     /// <summary>Whether a condition holds, or null where the evaluator cannot tell.</summary>
     bool? Holds(TValue condition);
 
@@ -126,11 +128,11 @@ public static partial class ConditionalCompilation
 
         TValue Lookup(string name) => defined.TryGetValue(name, out var value) ? value : evaluator.Name(name);
 
-        TValue Evaluate(TExpression expression, int line)
+        TValue Evaluate(TExpression expression, int line, bool isConstant = false)
         {
             try
             {
-                return evaluator.Evaluate(expression, Lookup);
+                return isConstant ? evaluator.EvaluateConstant(expression, Lookup) : evaluator.Evaluate(expression, Lookup);
             }
             catch (DirectiveEvaluationException e)
             {
@@ -238,7 +240,7 @@ public static partial class ConditionalCompilation
                 }
                 case { Kind: DirectiveKind.Const } d:
                 {
-                    var value = evaluator.Constant(Evaluate(d.Expression!, line));
+                    var value = evaluator.Constant(Evaluate(d.Expression!, line, isConstant: true));
                     if (!defined.TryAdd(d.Name!, value))
                         throw new ConditionalCompilationException(DuplicateDefinition, line);
                     break;
