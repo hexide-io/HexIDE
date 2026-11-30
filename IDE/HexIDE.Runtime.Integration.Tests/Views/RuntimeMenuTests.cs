@@ -33,6 +33,8 @@ public class RuntimeMenuTests : WindowTestFixture
     private sealed class RecordingRoot : Window, IModuleExecutionRoot
     {
         public List<string> Executed { get; } = new();
+        // The menu fixture has Click procedures only.
+        public bool Handles(string name) => name.EndsWith("_Click", System.StringComparison.Ordinal);
         public void ExecuteSub(string name, IReadOnlyList<Vb6Value>? args = null) => Executed.Add(name);
     }
 

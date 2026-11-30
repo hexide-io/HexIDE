@@ -1,4 +1,5 @@
 using Antlr4.Runtime;
+using Antlr4.Runtime.Tree;
 using HexIDE.VbLspServer;
 
 namespace HexIDE.VbLspServer.Tests;
@@ -60,4 +61,44 @@ public class DrawingStatementTests
         VbDiagnosticsProvider.GetDiagnostics("Sub Main()\n" + statement + "\nEnd Sub\n").Should().BeEmpty();
     }
 
+    // #5834: docs/vb6-fidelity-oracle/five-constructs-vb6-builds-that-hexides-grammars-refused.md.
+    [Fact]
+    public void BareAppendCall_in_a_class_has_no_diagnostics()
+    {
+        const string source = """
+            VERSION 1.0 CLASS
+            BEGIN
+              MultiUse = -1  'True
+            END
+            Attribute VB_Name = "Class2"
+            Attribute VB_GlobalNameSpace = False
+            Attribute VB_Creatable = True
+            Attribute VB_PredeclaredId = False
+            Attribute VB_Exposed = False
+            Option Explicit
+
+            Private mText As String
+
+            Public Sub Append(ByRef s As String)
+                mText = mText & s
+            End Sub
+
+            Public Sub Twice(ByRef s As String)
+                Append s
+                Append s
+            End Sub
+            """;
+
+        VbDiagnosticsProvider.GetDiagnostics(source.ReplaceLineEndings("\r\n") + "\r\n").Should().BeEmpty();
+    }
+
+    [Fact]
+    public void Open_For_Append_still_uses_the_open_statement_rule()
+    {
+        var (diagnostics, tree) = VbDiagnosticsProvider.GetDiagnosticsAndTree("Sub Main()\nOpen \"x\" For Append As #1\nEnd Sub\n");
+        diagnostics.Should().BeEmpty();
+        var open = Trees.FindAllRuleNodes(tree!, VisualBasic6Parser.RULE_openStmt)
+            .Cast<VisualBasic6Parser.OpenStmtContext>().Should().ContainSingle().Subject;
+        open.APPEND().Should().NotBeNull();
+    }
 }

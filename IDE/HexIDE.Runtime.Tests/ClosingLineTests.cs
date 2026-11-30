@@ -941,20 +941,137 @@ public class ClosingLineTests : BaseVBTestFixture
         (await act.Should().ThrowAsync<NotImplementedException>()).Which.Message.Should().Contain("Next");
     }
 
+    // #5835 and oracle PR #5857 measured compilation in vb6.exe SP6, native and p-code.
+    // The output is from the same programs without the lone number line.
     [Fact]
-    public async Task A_line_number_before_the_first_Case_is_refused()
+    public async Task A_lone_number_after_a_handler_label_parses_and_runs()
+    {
+        var vb = new BasicInterpreter(new MockStdLib(debug), context, rootEnv, """
+            Attribute VB_Name = "Module7"
+            Option Explicit
+
+            Sub Main()
+            10  On Error GoTo Handler
+            20  Debug.Print 1
+            30  Exit Sub
+            Handler:
+            40
+            End Sub
+            """.ReplaceLineEndings("\r\n"));
+        await vb.RunStartupSubMain();
+        AssertDebugLog([1]);
+    }
+
+    [Theory]
+    [InlineData("""
+        Function F()
+        10  F = 1
+        20
+        End Function
+        Debug.Print CStr(F())
+        """, "1")]
+    [InlineData("""
+        Sub Main()
+            Dim i As Long
+            If i = 0 Then
+                i = 1
+        20
+            End If
+            Debug.Print CStr(i)
+        End Sub
+        Main
+        """, "1")]
+    [InlineData("""
+        Sub Main()
+            Dim i As Long
+            Do While i = 0
+                i = 1
+        20
+            Loop
+            Debug.Print CStr(i)
+        End Sub
+        Main
+        """, "1")]
+    [InlineData("""
+        Sub Main()
+            Dim i As Long
+            For i = 1 To 2
+        20
+            Next
+            Debug.Print CStr(i)
+        End Sub
+        Main
+        """, "3")]
+    [InlineData("""
+        Sub Main()
+            Dim i As Long
+            Select Case i
+            Case 0
+                i = 1
+        20
+            End Select
+            Debug.Print CStr(i)
+        End Sub
+        Main
+        """, "1")]
+    public async Task A_lone_number_before_a_closing_line_parses_and_runs(string code, string expected)
+    {
+        await Run(code.ReplaceLineEndings("\r\n"));
+        AssertDebugLog([expected]);
+    }
+
+    [Fact]
+    public async Task A_lone_number_before_End_Property_parses_and_runs()
+    {
+        await RunClasses("Dim o As New CItem\r\nDebug.Print o.P\r\n", ("CItem", """
+            Public Property Get P()
+            10  P = 1
+            20
+            End Property
+            """.ReplaceLineEndings("\r\n")));
+        AssertDebugLog([1]);
+    }
+
+    [Fact]
+    public async Task A_lone_number_can_be_the_only_line_in_a_Sub()
+    {
+        await Run("Sub S()\r\n10\r\nEnd Sub\r\nS\r\n");
+        AssertDebugLog([]);
+    }
+
+    [Fact]
+    public async Task A_lone_number_before_a_statement_still_labels_it()
+    {
+        // A number on a Rem-only line labels the next executable statement, as measured in
+        // line-continuations-and-statement-separators.md.
+        await Run("""
+            Sub Main()
+                GoTo 10
+                Debug.Print "skipped"
+            10 Rem arrived here
+                Debug.Print 1
+            End Sub
+            Main
+            """);
+        AssertDebugLog([1]);
+    }
+
+    [Theory]
+    [InlineData("20 Case 0")]
+    [InlineData("20\r\nCase 0")]
+    public async Task A_line_number_before_the_first_Case_is_refused(string firstCase)
     {
         // vb6.exe refuses it to compile: "Statements and labels invalid between Select Case and first Case" (ln-case).
-        var act = async () => await Run("""
+        var act = async () => await Run($"""
             Sub Main()
                 Dim i As Integer
             10 Select Case i
-            20 Case 0
+            {firstCase}
             30 i = 1
             40 End Select
             End Sub
             Main
-            """);
+            """.ReplaceLineEndings("\r\n"));
         await act.Should().ThrowAsync<VBCompileErrorException>();
     }
 }
