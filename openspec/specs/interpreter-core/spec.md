@@ -889,6 +889,10 @@ by value will run such a program to completion while producing the wrong answer.
 - **WHEN** a member call statement puts its parenthesised argument directly after the member name
 - **THEN** it runs as the spaced form does, with the parenthesised expression passed by value
 
+#### Scenario: A module-qualified statement call passes an indexed With member
+- **WHEN** `Module2.Foo .Objs(0).Value, 1` appears inside `With x`, as built in the [#5832 probes](../../../docs/vb6-fidelity-oracle/five-constructs-vb6-builds-that-hexides-grammars-refused.md#the-probes)
+- **THEN** the interpreter calls `Module2.Foo` with the `Value` of `x.Objs(0)` and `1` as its two arguments
+
 ### Requirement: Measured intrinsic named arguments
 
 The interpreter SHALL accept the intrinsic parameter names and required omissions measured in
