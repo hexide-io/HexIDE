@@ -124,10 +124,16 @@ public sealed class GroupProjectReachTests : IDisposable
         reread.StartupProjectRelativePath.Should().Be("First.vbp");
     }
 
-    [Theory]
+    public static bool OnWindows => OperatingSystem.IsWindows();
+
+    // A device or a stream is one only on Windows (#5959): elsewhere the same names are ordinary files.
+    [Theory(Skip = "A device or a stream is Windows'.", SkipUnless = nameof(OnWindows))]
     [InlineData(@"NUL.vbp")]
     [InlineData(@"Sub\COM1.vbp")]
     [InlineData(@"First.vbp:hidden")]
+    public Task On_Windows_a_device_or_stream_path_is_refused(string written) => A_device_stream_or_namespace_path_is_refused(written);
+
+    [Theory]
     [InlineData(@"//192.0.2.1/hexide/Remote.vbp")]
     [InlineData(@"\\?\UNC\192.0.2.1\hexide\Remote.vbp")]
     public async Task A_device_stream_or_namespace_path_is_refused(string written)

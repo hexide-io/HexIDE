@@ -531,18 +531,19 @@ public sealed class ContributedProjectFileTests : IDisposable
     // ── What an add-in's project may reach (#5959) ─────────────────────────────────────────────
 
     // Paths an add-in may build from a project file that came with a download, each judged as a .vbp's member line is (#5943):
-    // another computer, a device or a file stream. A relative row is in the project's folder. The backslash shapes are
-    // Windows': elsewhere a backslash is part of a file's name.
+    // another computer, or on Windows a device or a file stream (#5959). A relative row is in the project's folder. The
+    // backslash shapes are Windows': elsewhere a backslash is part of a file's name.
     public static TheoryData<string, AddinMemberKind> Unreachable()
     {
         var rows = new TheoryData<string, AddinMemberKind>
         {
             { "//192.0.2.1/hexide/Remote.bas", AddinMemberKind.StandardModule },
-            { "Sub/COM1.bas", AddinMemberKind.StandardModule },
-            { "Remote.cls:secret", AddinMemberKind.ClassModule },
         };
         if (OperatingSystem.IsWindows())
         {
+            rows.Add("Sub/COM1.bas", AddinMemberKind.StandardModule);
+            rows.Add("AUX.bas", AddinMemberKind.StandardModule);
+            rows.Add("Remote.cls:secret", AddinMemberKind.ClassModule);
             rows.Add(@"\\192.0.2.1\hexide\Remote.bas", AddinMemberKind.StandardModule);
             rows.Add(@"\\192.0.2.1\hexide\Remote.frm", AddinMemberKind.Form);
             rows.Add(@"\\192.0.2.1\hexide\Readme.txt", AddinMemberKind.Other);
@@ -612,6 +613,26 @@ public sealed class ContributedProjectFileTests : IDisposable
         project.Offers.WritesProjectFile.Should().BeFalse();
         await _service.SaveProject(project, saveAs: false);
         File.ReadAllBytes(ProjectFile).Should().Equal(before);
+    }
+
+    public static bool NotOnWindows => !OperatingSystem.IsWindows();
+
+    // Elsewhere than Windows a device's name or a colon is ordinary in a file's name, and refusing it protected nothing
+    // while it broke real projects, such as a C project's aux.c (#5959).
+    [AvaloniaFact(Skip = "Elsewhere than Windows only.", SkipUnless = nameof(NotOnWindows))]
+    public async Task Elsewhere_a_member_named_like_a_device_or_with_a_colon_opens()
+    {
+        File.WriteAllText(Path.Join(_dir, "aux.c"), "int main(void) { return 0; }\n");
+        File.WriteAllText(Path.Join(_dir, "AUX.bas"), "Attribute VB_Name = \"Aux\"\r\n");
+        File.WriteAllText(Path.Join(_dir, "Notes:1.txt"), "notes");
+        File.WriteAllText(ProjectFile, "ledger\r\nCode.bas\r\naux.c\r\nAUX.bas\r\nNotes:1.txt\r\n");
+        using var type = Contribute();
+
+        var project = await Opened();
+
+        project.Modules.Select(module => module.Name).Should().Equal("Code", "Aux");
+        project.RelatedDocuments.Select(document => document.Name).Should().Equal("aux.c", "Notes:1.txt");
+        project.Offers.WritesProjectFile.Should().BeTrue("nothing was left out");
     }
 
     [AvaloniaFact]

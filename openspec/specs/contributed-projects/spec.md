@@ -102,15 +102,15 @@ manifest id, and show its title.
 
 The add-in builds its members' paths from a project file that may have come with a download, so each SHALL be judged by
 the rule a `.vbp`'s member lines follow (`project-file-format`) before anything touches it (#5959). A member that names
-another computer, a device or a file stream SHALL be left out and named, and one on the share the project file was opened
-from SHALL open. A form's companion that is a link leading to another computer SHALL be read as absent, and named.
+another computer, or on Windows a device or a file stream, SHALL be left out and named, and one on the share the project
+file was opened from SHALL open. A form's companion that is a link leading to another computer SHALL be read as absent, and named.
 
 #### Scenario: An .rdproj opens
 - **WHEN** the user opens an `.rdproj` an add-in reads
 - **THEN** its modules, references and folders are in the Project Explorer, and its code opens in code windows
 
 #### Scenario: A member on another computer
-- **WHEN** an add-in lists a member at `\\host\share\Remote.bas`, or one naming a device or a file stream
+- **WHEN** an add-in lists a member at `\\host\share\Remote.bas`, or on Windows one naming a device or a file stream
 - **THEN** nothing touches it, and it is left out and named, as an unreadable member is
 
 #### Scenario: A contributed project on a network share

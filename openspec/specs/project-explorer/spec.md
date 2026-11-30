@@ -352,7 +352,7 @@ SHALL remain visible, and showing or activating it SHALL NOT load, edit or disca
 - **THEN** the preserved node still resolves against its original directory and is placed relative to the new project anchor
 
 #### Scenario: A preserved line names a place the project may not reach
-- **WHEN** a preserved line names another computer (`\\host\share\x.bas`), a device or a file stream, or resolves
+- **WHEN** a preserved line names another computer (`\\host\share\x.bas`), on Windows a device or a file stream, or resolves
   through a link to another computer (#5920)
 - **THEN** its entry appears with the missing-file marker, and nothing asks the file system about that path
 
