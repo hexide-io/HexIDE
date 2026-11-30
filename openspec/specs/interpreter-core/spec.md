@@ -867,8 +867,8 @@ checks first. This does not extend to reproducing VB6's *defects*, which is a se
 
 ### Requirement: The value model SHALL implement VB6's scalar types with their real ranges
 The runtime SHALL provide VB6's distinct numeric types with their documented ranges and a working date type,
-SHALL type literals as VB6 types them, and SHALL raise a trappable overflow when a result or a store falls
-outside the target type's range rather than widening silently.
+and SHALL type literals as VB6 types them. It SHALL raise a trappable error when a result or store falls
+outside the target type's range, with arithmetic widening where VB6 widens.
 
 Collapsing the numeric types onto one wide type makes most programs appear to work and a few produce
 silently different answers — the worst possible failure distribution. Overflow in particular is load-bearing:
@@ -876,12 +876,22 @@ a VB6 program can depend on it being raised, and an engine that quietly promotes
 different result rather than reporting a problem.
 
 #### Scenario: Arithmetic exceeding the result type
-- **WHEN** an arithmetic result falls outside the range of its result type
+- **WHEN** an arithmetic result falls outside the range of its fixed result type
 - **THEN** an overflow error is raised and can be trapped, rather than the value widening
 
 #### Scenario: Storing a value too large for its declared type
-- **WHEN** a value outside the declared type's range is assigned
+- **WHEN** a value outside a declared numeric type's range is assigned to a variable of that type
 - **THEN** an overflow error is raised
+
+#### Scenario: Arithmetic at the edge of the Date range
+- **WHEN** addition involving a Date held in a Variant, or subtraction of a number from such a Date, produces a finite serial outside the Date range
+- **THEN** the interpreter returns the serial as a Double
+- **AND** the corresponding typed arithmetic raises error 6. HexIDE also raises error 6 for the typed number-first addition that produces an out-of-range Date in VB6 ([oracle PR #5970](https://github.com/hexide-io/HexIDE/pull/5970)).
+
+#### Scenario: A Variant Double outside the Date range is assigned to a Date
+- **WHEN** a Variant holds a finite Double outside the Date range and is assigned to a Date variable
+- **THEN** the interpreter raises error 13 ([oracle PR #5970](https://github.com/hexide-io/HexIDE/pull/5970))
+- **AND** numeric `CDate` on an out-of-range serial raises error 6 ([CDate measurements](../../../docs/vb6-fidelity-oracle/verified-findings.md#date))
 
 #### Scenario: Typing an unsuffixed literal
 - **WHEN** a whole-number literal is written without a type suffix

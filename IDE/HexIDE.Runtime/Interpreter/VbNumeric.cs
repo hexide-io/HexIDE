@@ -120,7 +120,10 @@ public static class VbNumeric
         l = ReadString(l, ctx);
         r = ReadString(r, ctx);
         if (l.Type == VT.Date || r.Type == VT.Date)
-            return FromSerial(SerialOf(l) + SerialOf(r), ctx);   // Date + anything -> Date (adds serial days)
+        {
+            bool widen = (l.Type == VT.Date && l.HeldAsVariant) || (r.Type == VT.Date && r.HeldAsVariant);
+            return FromSerial(SerialOf(l) + SerialOf(r), ctx, widen);   // Date + anything -> Date (adds serial days)
+        }
         return Arith(l, r, ctx, '+');
     }
 
@@ -132,7 +135,7 @@ public static class VbNumeric
         if (ld && rd)
             return new Vb6Value(SerialOf(l) - SerialOf(r));      // Date - Date -> Double (day difference)
         if (ld || rd)
-            return FromSerial(SerialOf(l) - SerialOf(r), ctx);   // Date - n (or n - Date) -> Date
+            return FromSerial(SerialOf(l) - SerialOf(r), ctx, ld && l.HeldAsVariant);   // Date - n (or n - Date) -> Date
         return Arith(l, r, ctx, '-');
     }
 
@@ -404,6 +407,13 @@ public static class VbNumeric
         // serial alone, so `d = "1/2/2003"` was 13, and `d = "1,5"` the 15th day rather than 1 May.
         if (target == VT.Date && v.Type == VT.String)
             return VB6BuiltIns.StringToDate((string)v.Value!, ctx);
+        // #5969 / oracle PR #5970 measured the store from a Variant Double. CDate of the same serial raises 6.
+        if (target == VT.Date && v.Type == VT.Double && v.HeldAsVariant)
+        {
+            var serial = (double)v.Value!;
+            if (double.IsFinite(serial) && !VbDate.InRange(serial))
+                throw new VBRunTimeException(ctx, VBStandardError.TypeMismatch);
+        }
         // Narrow's ToDouble answers 0.0 for a String rather than parsing it, so `Dim i As Integer : i = "12"`
         // would silently store 0 and `i = "abc"` would too. ToNum is the interpreter's own already-pinned
         // string→number rule, Err 13 and all. Routed only for Strings, so the Currency/Decimal paths below
@@ -549,11 +559,15 @@ public static class VbNumeric
         return TryToDouble(v, out serial);
     }
 
-    private static Vb6Value FromSerial(double serial, ParserRuleContext? ctx)
+    // #5969 / oracle PR #5970: out-of-range sums and Date-minus-number widen for a Variant's Date.
+    // A typed Date with a Variant number, and number minus a Variant's Date, keep Overflow pending measurement.
+    private static Vb6Value FromSerial(double serial, ParserRuleContext? ctx, bool widen = false)
     {
-        return VbDate.InRange(serial)
-            ? new Vb6Value(new VbDate(serial))
-            : throw new VBRunTimeException(ctx, VBStandardError.Overflow);
+        if (VbDate.InRange(serial))
+            return new Vb6Value(new VbDate(serial));
+        if (widen && double.IsFinite(serial))
+            return new Vb6Value(serial);
+        throw new VBRunTimeException(ctx, VBStandardError.Overflow);
     }
 
     private static decimal HostDecimal(float f, ParserRuleContext? ctx)
