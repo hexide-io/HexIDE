@@ -1,3 +1,4 @@
+using System.Globalization;
 using HexIDE.Runtime.Interpreter;
 using HexIDE.Runtime.Interpreter.ConditionalCompilation;
 
@@ -53,14 +54,34 @@ public class ConditionalCompilationTests : BaseVBTestFixture
         AssertDebugLog([new Vb6Value("true branch")]);
     }
 
-    // #5877: HexIDE's diagnostic for an invalid literal. VB6's wording is unmeasured.
+    // #5877, oracle PR #5882: vb6.exe compares the constant equal to the serial for 1 January 1999.
     [Fact]
-    public async Task An_invalid_date_in_a_conditional_constant_reports_a_compile_error()
+    public async Task A_date_year_below_100_in_a_conditional_constant_uses_the_two_digit_window()
     {
-        var run = () => RunProgram(null, "#Const Stamp1 = #31-2-1999#\n");
+        using var locale = VbLocale.Use(CultureInfo.GetCultureInfo("en-GB"));
+        await RunProgram(null, """
+            #Const S = #1/1/0099#
+            #If S = 36161 Then
+                Debug.Print "true branch"
+            #Else
+                Debug.Print (
+            #End If
+            """);
+
+        AssertDebugLog([new Vb6Value("true branch")]);
+    }
+
+    // #5877, oracle PR #5882: vb6.exe reports "Expected: expression" for the two slash forms.
+    [Theory]
+    [InlineData("#31-2-1999#")]
+    [InlineData("#31/2/1999#")]
+    [InlineData("#2/31/1999#")]
+    public async Task An_invalid_date_in_a_conditional_constant_reports_a_compile_error(string literal)
+    {
+        var run = () => RunProgram(null, $"#Const Stamp1 = {literal}\n");
 
         var error = (await run.Should().ThrowAsync<VBCompileErrorException>()).Which;
-        error.Message.Should().Contain("Syntax error");
+        error.Message.Should().Contain("Expected: expression");
         error.Line.Should().Be(1);
     }
 

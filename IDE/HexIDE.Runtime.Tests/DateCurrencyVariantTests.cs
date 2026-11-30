@@ -1,4 +1,5 @@
 using System;
+using System.Globalization;
 using System.Threading.Tasks;
 using HexIDE.Runtime.Interpreter;
 
@@ -32,21 +33,39 @@ public class DateCurrencyVariantTests : BaseVBTestFixture
         AssertDebugLog([12, 31]);
     }
 
-    // #5877 keeps HexIDE's existing reading of an ambiguous date. VB6's reading is unmeasured.
+    // #5877 keeps HexIDE's existing reading of the 1/2 and 1-2 forms. VB6's reading of those forms is unmeasured.
+    // Oracle PR #5882 measured both 05/06 and 05-06 as 6 May under en-GB.
     [Theory]
-    [InlineData("#1/2/1999#")]
-    [InlineData("#1-2-1999#")]
-    public async Task DateLiteral_KeepsMonthFirstWhenBothOrdersArePossible(string literal)
+    [InlineData("#1/2/1999#", 1, 2)]
+    [InlineData("#1-2-1999#", 1, 2)]
+    [InlineData("#05-06-1999#", 5, 6)]
+    [InlineData("#05/06/1999#", 5, 6)]
+    public async Task DateLiteral_KeepsMonthFirstWhenBothOrdersArePossible(string literal, int month, int day)
     {
+        using var locale = VbLocale.Use(CultureInfo.GetCultureInfo("en-GB"));
         await Run($"Debug.Print {literal}\n");
 
-        AssertDebugLog([new Vb6Value(VbDate.FromDateTime(new DateTime(1999, 1, 2)))]);
+        AssertDebugLog([new Vb6Value(VbDate.FromDateTime(new DateTime(1999, month, day)))]);
     }
 
-    // #5877: HexIDE's diagnostic for an invalid literal. VB6's wording is unmeasured.
+    // #5877, oracle PR #5882: vb6.exe reads 0099 as 1999 in a date assignment.
+    [Fact]
+    public async Task DateLiteral_YearBelow100UsesTheTwoDigitWindow()
+    {
+        using var locale = VbLocale.Use(CultureInfo.GetCultureInfo("en-GB"));
+        await Run("""
+            Dim d As Date
+            d = #1/1/0099#
+            Debug.Print d
+            """);
+
+        AssertDebugLog([new Vb6Value(VbDate.FromDateTime(new DateTime(1999, 1, 1)))]);
+    }
+
+    // #5877, oracle PR #5882: vb6.exe reports "Syntax error" for #31/2/1999# in code.
     [Theory]
     [InlineData("#31-2-1999#")]
-    [InlineData("#12/31/0099#")]
+    [InlineData("#31/2/1999#")]
     public async Task DateLiteral_InvalidDateReportsACompileError(string literal)
     {
         var run = () => Run($"Debug.Print {literal}\n");

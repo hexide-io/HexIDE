@@ -984,10 +984,24 @@ public partial class ExpressionExecutor : VB6Visitor<Task<object?>>
             var inner = dateliteral.GetText().Trim('#');
             if (!DateTime.TryParse(inner, CultureInfo.InvariantCulture, DateTimeStyles.NoCurrentDateDefault, out var date)
                 && !TryReadDayFirstDateLiteral(inner, out date))
-                throw new VBCompileErrorException("Syntax error");
-            date = VB6BuiltIns.OnZeroDateIfTimeOnly(date);
+                throw new VBInvalidDateLiteralException();
             if (date.Year < 100)
-                throw new VBCompileErrorException("Syntax error");
+            {
+                // The parser's time-only sentinel can also be an explicit date in year 1.
+                if (date.Date == DateTime.MinValue
+                    && DateTime.TryParse(inner, CultureInfo.InvariantCulture, DateTimeStyles.None, out var withDefaultDate)
+                    && withDefaultDate.Date != DateTime.MinValue)
+                    date = VB6BuiltIns.OnZeroDateIfTimeOnly(date);
+                else
+                {
+                    // #5877, oracle PR #5882: 0099 reads as 1999. Using DateSerial's regional window (#777)
+                    // for other years below 100 is reasoned from that result.
+                    var year = VbLocale.Current.DateTimeFormat.Calendar.ToFourDigitYear(date.Year);
+                    if (year < 100)
+                        throw new VBInvalidDateLiteralException();
+                    date = date.AddYears(year - date.Year);
+                }
+            }
             return new Vb6Value(VbDate.FromDateTime(date));
         }
         if (literal.HEXLITERAL() is { } hexliteral)
