@@ -22,6 +22,9 @@ public sealed class SharedFileSaveTests : IDisposable
     private readonly List<string> questions = [];
     private readonly Queue<MessageBoxResult> answers = new();
     private string path = "";
+    // The shared file sits outside both projects' folders, which a save asks about first (#5920). These tests are about
+    // sharing, so the developer has already agreed to it.
+    private readonly OutsideSaveConsent outsideSaves = new();
     private object[] copies = [];
 
     public SharedFileSaveTests()
@@ -41,7 +44,7 @@ public sealed class SharedFileSaveTests : IDisposable
         service = new ProjectService(() => throw new InvalidOperationException(), windows, events, manager,
             Substitute.For<IRecentProjectsService>(), Substitute.For<IReferenceLibraryService>(),
             Substitute.For<IUserSidecarService>(), new FileBaselineStore(), strings,
-            Substitute.For<IHeaderRefresher>(), InBoxRegistry.Create(), documents: documents);
+            Substitute.For<IHeaderRefresher>(), InBoxRegistry.Create(), documents: documents, outsideSaves: outsideSaves);
     }
 
     public void Dispose() => Directory.Delete(root, true);
@@ -67,6 +70,8 @@ public sealed class SharedFileSaveTests : IDisposable
         File.WriteAllText(Path.Join(root, "Together.vbg"),
             "VBGROUP 5.0\r\nProject=P1\\P1.vbp\r\nStartupProject=P2\\P2.vbp\r\n");
         await service.OpenProject(Path.Join(root, "Together.vbg"));
+        foreach (var project in manager.LoadedProjects)
+            outsideSaves.Grant(project.AbsolutePath!, path);
         copies = manager.LoadedProjects.Select(p => extension == "frm" ? (object)p.Forms.Single() : p.Modules.Single()).ToArray();
         copies.Should().HaveCount(2);
         copies[0].Should().NotBeSameAs(copies[1]);

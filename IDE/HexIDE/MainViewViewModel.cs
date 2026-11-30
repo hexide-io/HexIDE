@@ -2293,6 +2293,8 @@ public partial class MainViewViewModel : ObservableObject
         // the Translation Editor tab opens on the now-unblocked dock. MainViewViewModel is an app-lifetime
         // singleton, so the subscription never needs disposing.
         eventBus.Subscribe<OpenTranslationEditorEvent>(_ => OpenTranslationEditor());
+        // A message from somewhere that doesn't hold the status bar, such as a save that left files unwritten (#5920).
+        eventBus.Subscribe<StatusMessageEvent>(e => StatusBar.SetTemporaryMessage(e.Message, TimeSpan.FromSeconds(10)));
         eventBus.Subscribe<OpenProtocolInspectorEvent>(e => OpenProtocolInspector(e.ConnectionId));
     }
 

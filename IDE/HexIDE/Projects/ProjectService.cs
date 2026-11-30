@@ -60,10 +60,13 @@ public partial class ProjectService : IProjectService
         ContributedProjects? contributed = null,
         IDocumentDockService? documents = null,
         HexIDE.Addins.AddinProjectTemplateService? templates = null,
-        CodeTrust? trust = null)
+        CodeTrust? trust = null,
+        OutsideSaveConsent? outsideSaves = null)
     {
         this.templates = templates;
         this.trust = trust;
+        // Made without one only by a test, which then keeps consent for its own run and never touches a real profile.
+        this.outsideSaves = outsideSaves ?? new OutsideSaveConsent();
         this.documents = documents;
         if (documents is DocumentDockService dock) dock.SharedCodeClosing = SaveSharedCodeOnClose;
         // A ProjectService made without the IDE's project types, which only a test makes, has what DefaultTypes makes.
@@ -91,6 +94,7 @@ public partial class ProjectService : IProjectService
     internal Vb6TextEncoding HostAnsi { get; set; } = Vb6TextEncoding.Ansi;
 
     private readonly CodeTrust? trust;
+    private readonly OutsideSaveConsent outsideSaves;
 
     // A file saved under a new name holds the code that came with the old one's mark, for this session (#1121).
     private void Saved(string? from, string to)
@@ -1049,6 +1053,12 @@ public partial class ProjectService : IProjectService
             refusing?.Invoke(refusal.Message, interactive);
             throw;
         }
+        catch (OutsideSaveRefusal refusal)
+        {
+            Log.Warning("Not saving: {Reason}", refusal.Message);
+            refusing?.Invoke(refusal.Message, interactive);
+            throw;
+        }
         catch (ProjectGroupKindRefusal refusal)
         {
             Log.Warning("Cannot save group {Group}: VB6 would open {Members} as code modules", refusal.Group, refusal.Members);
@@ -1174,6 +1184,7 @@ public partial class ProjectService : IProjectService
         }
 
         eventBus.Publish(new ApplyAllUnsavedChangesEvent());
+        declinedOutside.Clear();
 
         var destinations = new List<Destination>();
         string? previousDirectory = null;
@@ -1187,11 +1198,22 @@ public partial class ProjectService : IProjectService
 
         // A question, as a picker is, so before the decision below that nothing awaits after.
         await ResolveOutsideChanges(destinations);
+        // Before the shared-file questions, so a member declined here isn't asked about again there (#5920). A save that
+        // isn't announced is Make's copy of the sources into a folder of its own choosing (MakeProjectInternal), never the
+        // developer's file, so it is neither asked about nor held back.
+        if (announceSave)
+        {
+            await AskOutsideFolderSaves(destinations, interactive);
+            destinations.RemoveAll(destination => DeclinedOutside(destination.Document));
+        }
         await ResolveSharedSaves(destinations, interactive);
 
         // The gate in DestinationOf keeps a picker from asking about a file that will not be written; this one
         // keeps a reload during a later picker from slipping a file past it (see the remarks).
         destinations.RemoveAll(destination => RefusesUnfaithful(destination.Document));
+        // And no member is written outside its project's folder without consent, whether or not it was asked about.
+        if (announceSave)
+            DropUnapprovedOutside(destinations);
 
         foreach (var destination in destinations)
             if (destination.Document is FormDefinition form)
@@ -2730,12 +2752,15 @@ public partial class ProjectService : IProjectService
                 .. changedFilesVm.SelectedFiles.Where(f => f.Module != null).Select(f => ((object)f.Module!, false)),
                 .. changedFilesVm.SelectedFiles.Where(f => f.Project != null).Select(f => ((object)f.Project!, false))
             ]));
-            // A close or reload follows this save. A declined shared save must not become an implicit discard.
+            // A close or reload follows this save. A declined shared save must not become an implicit discard, and nor
+            // must a member the developer declined to write outside its project's folder (#5920).
             foreach (var file in changedFilesVm.SelectedFiles)
             {
                 var member = (object?)file.Form ?? file.Module;
                 if (member is not null && MemberPath(member) is { } path
                     && SharedCopies(path).Count > 1 && MemberDirty(member))
+                    throw new OperationCanceledException();
+                if (member is not null && DeclinedOutside(member))
                     throw new OperationCanceledException();
             }
         }

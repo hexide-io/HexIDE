@@ -301,3 +301,43 @@ not opened, and a `.vbg` SHALL keep each refused project's line, so that saving 
 #### Scenario: A group names a local project
 - **WHEN** a `.vbg` names a project by a relative path or an absolute local one
 - **THEN** it opens as before, and nothing is said
+
+### Requirement: A save SHALL ask before it writes a member outside its project's folder
+A save SHALL NOT write a member's file outside its project file's folder without the developer's consent, judged where each
+path leads once its links are followed (#5920). It SHALL ask, naming the files. A Yes SHALL be kept in the user's profile,
+never in the sidecar or the project file, which can come with a download. A No SHALL NOT be kept.
+
+#### Scenario: Every member is inside the folder
+- **WHEN** a project whose members all lie in its folder is saved
+- **THEN** nothing is asked
+
+#### Scenario: An edited member outside the folder
+- **WHEN** a project names `..\Common\Util.bas` and that member has been edited
+- **THEN** the save asks, naming the file where it would land
+- **AND** a Yes writes it, and no later save of that project file asks about that file again, in this session or the next
+
+#### Scenario: A member reached through a link
+- **WHEN** a member lies under a link inside the project's folder that leads outside it
+- **THEN** it counts as outside, and the question names where the write would land
+
+#### Scenario: A member outside the folder that hasn't changed
+- **WHEN** the project is saved and a member outside its folder, with no consent kept, hasn't changed
+- **THEN** it isn't asked about and isn't written
+
+#### Scenario: The developer says No
+- **WHEN** the developer declines
+- **THEN** the file outside, and its folder, are left exactly as they were, and the rest of the project is saved
+- **AND** the status bar names the members not saved, they stay unsaved, and the next save asks again
+- **AND** a close or unload that the save was for is cancelled, so the edit isn't lost
+
+#### Scenario: A sidecar shipped beside the project
+- **WHEN** a user sidecar beside the project file claims consent, in any shape
+- **THEN** the save still asks, and a Yes is written to the profile only
+
+#### Scenario: An automation caller
+- **WHEN** a save from automation would write a member outside its folder with no consent kept
+- **THEN** it is refused before anything is written, naming the files, and nothing is asked or kept
+
+#### Scenario: Paths HexIDE or the developer chose
+- **WHEN** a path is picked in the save's own picker, or Make copies the sources into a folder of its own
+- **THEN** nothing is asked
