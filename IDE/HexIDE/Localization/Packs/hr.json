@@ -1404,6 +1404,7 @@
     "Str.Tool.LanguageServers.Problem.SharedProjectFolder": "Projekti {0} dijele mapu {1}; zapisuje se ili uvozi samo {2}.",
     "Str.MemberOrigin.HexIde": "Proširenje HexIDE-a; nije dostupno u VB6.",
     "Str.Dialog.ProjectGroup.OtherKindRefused": "{0} nije moguće spremiti kao grupu projekata: VB6 bi otvorio {1} kao module koda, a ne kao projekte. Uklonite ih iz grupe ili spremite svaki projekt zasebno. Ništa nije zapisano.",
+    "Str.Dialog.ProjectGroup.ProjectsRefused": "Ovi projekti nisu otvoreni jer svaki navodi drugo računalo, uređaj ili tok datoteke kojem grupa projekata ne smije pristupiti. Svaki ostaje naveden u datoteci grupe.\n\n{0}",
     "Str.ControlArray.InvalidIndex": "Index mora biti cijeli broj od 0 do 32767 ili prazan.",
     "Str.ControlArray.DuplicateIndex": "'{0}' već ima Index {1}. Odaberite drugi Index.",
     "Str.ControlArray.ClearRefused": "Index se ne može izbrisati dok '{0}' ima isti naziv.",

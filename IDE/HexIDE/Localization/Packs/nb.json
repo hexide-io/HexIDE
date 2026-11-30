@@ -1404,6 +1404,7 @@
     "Str.AIChat.NewTip": "Ny samtale (historikken beholdes)",
     "Str.Tool.LanguageServers.Problem.SharedProjectFolder": "Prosjektene {0} deler mappen {1}; bare {2} skrives eller importeres.",
     "Str.Dialog.ProjectGroup.OtherKindRefused": "{0} kan ikke lagres som en prosjektgruppe: VB6 ville åpnet {1} som kodemoduler, ikke som prosjekter. Fjern dem fra gruppen, eller lagre hvert prosjekt for seg. Ingenting ble skrevet.",
+    "Str.Dialog.ProjectGroup.ProjectsRefused": "Disse prosjektene ble ikke åpnet, fordi hvert av dem angir en annen datamaskin, en enhet eller en filstrøm som en prosjektgruppe ikke får nå. Hvert av dem står fortsatt i gruppefilen.\n\n{0}",
     "Str.ControlArray.InvalidIndex": "Index må være et heltall fra 0 til 32767, eller tom.",
     "Str.ControlArray.DuplicateIndex": "'{0}' har allerede Index {1}. Velg en annen Index.",
     "Str.ControlArray.ClearRefused": "Index kan ikke tømmes mens '{0}' har samme navn.",

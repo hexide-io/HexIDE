@@ -1404,6 +1404,7 @@
     "Str.AIChat.AllowServerTool": "Allow the AI to run “{0}” from the language server {1}, with {2}?",
     "Str.Tool.LanguageServers.Problem.SharedProjectFolder": "Projects {0} share folder {1}; only {2} is written or imported.",
     "Str.Dialog.ProjectGroup.OtherKindRefused": "{0} can't be saved as a project group: VB6 would open {1} as code modules, not as projects. Remove them from the group, or save each project on its own. Nothing was written.",
+    "Str.Dialog.ProjectGroup.ProjectsRefused": "These projects weren't opened, because each names another computer, a device or a file stream, which a project group may not reach. Each stays listed in the group's file.\n\n{0}",
     "Str.ControlArray.InvalidIndex": "Index must be a whole number from 0 to 32767, or empty.",
     "Str.ControlArray.DuplicateIndex": "'{0}' already has Index {1}. Choose another Index.",
     "Str.ControlArray.UnindexedSibling": "'{0}' has the same name and no Index. Set its Index first.",

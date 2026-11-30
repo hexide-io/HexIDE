@@ -1399,6 +1399,7 @@
     "Str.Tool.LanguageServers.Problem.SharedProjectFolder": "项目 {0} 共用文件夹 {1}；仅写入或导入 {2}。",
     "Str.MemberOrigin.HexIde": "HexIDE 扩展；VB6 中不可用。",
     "Str.Dialog.ProjectGroup.OtherKindRefused": "无法将 {0} 保存为项目组：VB6 会将 {1} 作为代码模块而非项目打开。请将它们从组中移除，或分别保存每个项目。未写入任何内容。",
+    "Str.Dialog.ProjectGroup.ProjectsRefused": "这些项目未打开，因为每个项目都指向项目组不得访问的另一台计算机、设备或文件流。它们仍列在组文件中。\n\n{0}",
     "Str.ControlArray.InvalidIndex": "Index 必须是 0 到 32767 的整数，或留空。",
     "Str.ControlArray.DuplicateIndex": "“{0}”已有 Index {1}。请选择其他 Index。",
     "Str.ControlArray.ClearRefused": "“{0}”具有相同名称时，无法清空 Index。",

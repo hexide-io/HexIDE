@@ -1,0 +1,6 @@
+### Fixed
+
+- **A project group no longer opens a project on another computer** (#5920). A `.vbg` line such as
+  `Project=\\host\share\x.vbp` made Windows connect to that host as the group opened, offering the user's credentials
+  to it. A group now refuses network and device-namespace paths, device names and file streams before touching them,
+  says which projects it didn't open, and keeps their lines in the group's file.

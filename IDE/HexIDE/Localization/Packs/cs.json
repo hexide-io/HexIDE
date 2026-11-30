@@ -1404,6 +1404,7 @@
     "Str.Tool.LanguageServers.Problem.SharedProjectFolder": "Projekty {0} sdílejí složku {1}; zapisuje nebo importuje se pouze {2}.",
     "Str.MemberOrigin.HexIde": "Rozšíření HexIDE; ve VB6 není dostupné.",
     "Str.Dialog.ProjectGroup.OtherKindRefused": "{0} nelze uložit jako skupinu projektů: VB6 by otevřel {1} jako moduly kódu, nikoli jako projekty. Odeberte je ze skupiny nebo uložte každý projekt zvlášť. Nic nebylo zapsáno.",
+    "Str.Dialog.ProjectGroup.ProjectsRefused": "Tyto projekty nebyly otevřeny, protože každý odkazuje na jiný počítač, zařízení nebo datový proud souboru, ke kterému skupina projektů nesmí přistupovat. Každý zůstává uveden v souboru skupiny.\n\n{0}",
     "Str.ControlArray.InvalidIndex": "Index musí být celé číslo od 0 do 32767 nebo prázdný.",
     "Str.ControlArray.DuplicateIndex": "'{0}' už má Index {1}. Zvolte jiný Index.",
     "Str.ControlArray.ClearRefused": "Index nelze vymazat, dokud má '{0}' stejný název.",

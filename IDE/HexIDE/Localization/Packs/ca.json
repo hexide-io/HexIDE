@@ -1404,6 +1404,7 @@
     "Str.Tool.LanguageServers.Problem.SharedProjectFolder": "Els projectes {0} comparteixen la carpeta {1}; només s’escriu o s’importa {2}.",
     "Str.MemberOrigin.HexIde": "Extensió de HexIDE; no disponible al VB6.",
     "Str.Dialog.ProjectGroup.OtherKindRefused": "No es pot desar {0} com a grup de projectes: VB6 obriria {1} com a mòduls de codi, no com a projectes. Traieu-los del grup o deseu cada projecte per separat. No s’ha escrit res.",
+    "Str.Dialog.ProjectGroup.ProjectsRefused": "Aquests projectes no s’han obert perquè cadascun indica un altre ordinador, un dispositiu o un flux de fitxer, al qual un grup de projectes no pot accedir. Cadascun continua llistat al fitxer del grup.\n\n{0}",
     "Str.ControlArray.InvalidIndex": "Index ha de ser un nombre enter de 0 a 32767, o buit.",
     "Str.ControlArray.DuplicateIndex": "'{0}' ja té Index {1}. Trieu un altre Index.",
     "Str.ControlArray.ClearRefused": "No es pot buidar Index mentre '{0}' tingui el mateix nom.",

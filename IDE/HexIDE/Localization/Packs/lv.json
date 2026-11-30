@@ -1404,6 +1404,7 @@
     "Str.AIChat.NewTip": "Jauna saruna (vēsture tiek saglabāta)",
     "Str.Tool.LanguageServers.Problem.SharedProjectFolder": "Projekti {0} koplieto mapi {1}; tiek ierakstīts vai importēts tikai {2}.",
     "Str.Dialog.ProjectGroup.OtherKindRefused": "{0} nevar saglabāt kā projektu grupu: VB6 atvērtu {1} kā koda moduļus, nevis projektus. Noņemiet tos no grupas vai saglabājiet katru projektu atsevišķi. Nekas netika ierakstīts.",
+    "Str.Dialog.ProjectGroup.ProjectsRefused": "Šie projekti netika atvērti, jo katrs no tiem norāda citu datoru, ierīci vai faila straumi, kurai projektu grupa nedrīkst piekļūt. Katrs paliek norādīts grupas failā.\n\n{0}",
     "Str.ControlArray.InvalidIndex": "Index jābūt veselam skaitlim no 0 līdz 32767 vai tukšam.",
     "Str.ControlArray.DuplicateIndex": "'{0}' jau ir Index {1}. Izvēlieties citu Index.",
     "Str.ControlArray.ClearRefused": "Index nevar notīrīt, kamēr '{0}' ir tāds pats nosaukums.",

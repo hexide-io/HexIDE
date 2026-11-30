@@ -1404,6 +1404,7 @@
     "Str.AIChat.NewTip": "Nieuwe chat (de geschiedenis blijft bewaard)",
     "Str.Tool.LanguageServers.Problem.SharedProjectFolder": "Projecten {0} delen map {1}; alleen {2} wordt geschreven of geïmporteerd.",
     "Str.Dialog.ProjectGroup.OtherKindRefused": "{0} kan niet als projectgroep worden opgeslagen: VB6 zou {1} als codemodules openen, niet als projecten. Verwijder ze uit de groep of sla elk project afzonderlijk op. Er is niets geschreven.",
+    "Str.Dialog.ProjectGroup.ProjectsRefused": "Deze projecten zijn niet geopend, omdat elk een andere computer, een apparaat of een bestandsstroom aanduidt, waartoe een projectgroep geen toegang mag hebben. Elk blijft vermeld in het groepsbestand.\n\n{0}",
     "Str.ControlArray.InvalidIndex": "Index moet een geheel getal van 0 tot 32767 of leeg zijn.",
     "Str.ControlArray.DuplicateIndex": "'{0}' heeft al Index {1}. Kies een andere Index.",
     "Str.ControlArray.ClearRefused": "Index kan niet worden gewist zolang '{0}' dezelfde naam heeft.",

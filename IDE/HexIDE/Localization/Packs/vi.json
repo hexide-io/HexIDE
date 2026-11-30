@@ -1399,6 +1399,7 @@
     "Str.AIChat.NewTip": "Cuộc trò chuyện mới (lịch sử được giữ lại)",
     "Str.Tool.LanguageServers.Problem.SharedProjectFolder": "Các dự án {0} dùng chung thư mục {1}; chỉ {2} được ghi hoặc nhập.",
     "Str.Dialog.ProjectGroup.OtherKindRefused": "Không thể lưu {0} dưới dạng nhóm dự án: VB6 sẽ mở {1} dưới dạng mô-đun mã, không phải dự án. Hãy xóa chúng khỏi nhóm hoặc lưu riêng từng dự án. Không có gì được ghi.",
+    "Str.Dialog.ProjectGroup.ProjectsRefused": "Các dự án này chưa được mở vì mỗi dự án chỉ đến một máy tính khác, một thiết bị hoặc một luồng tệp mà nhóm dự án không được phép truy cập. Mỗi dự án vẫn được liệt kê trong tệp nhóm.\n\n{0}",
     "Str.ControlArray.InvalidIndex": "Index phải là số nguyên từ 0 đến 32767, hoặc để trống.",
     "Str.ControlArray.DuplicateIndex": "'{0}' đã có Index {1}. Hãy chọn Index khác.",
     "Str.ControlArray.ClearRefused": "Không thể xóa Index khi '{0}' có cùng tên.",
