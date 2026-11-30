@@ -108,7 +108,7 @@ public sealed class ProjectLoader
                 module.AbsolutePath = moduleAbsolutePath;
                 var (moduleSource, _, moduleEncoding, moduleByteForByte) = await ReadSourceAsync(moduleAbsolutePath, ProjectEncodingRecords.Read(serializedProject.ExtensionTail, modulePath));
                 module.TextEncoding = moduleEncoding;
-                var ctxBlobs = await LoadCompanionBlobs(moduleAbsolutePath, errorSink, moduleSource);
+                var ctxBlobs = await LoadCompanionBlobs(moduleAbsolutePath, projectDir, errorSink, moduleSource);
                 var formPart = formDeserializer.Deserialize(project, moduleSource, errorSink, ctxBlobs);
                 if (formPart != null)
                 {
@@ -172,7 +172,7 @@ public sealed class ProjectLoader
                 // Form text before companion: the .frm's cited offsets partition the .frx.
                 var (formSource, _, formEncoding, formByteForByte) = await ReadSourceAsync(formAbsolutePath, ProjectEncodingRecords.Read(serializedProject.ExtensionTail, formPath));
 
-                var frxBlobs = await LoadCompanionBlobs(formAbsolutePath, errorSink, formSource);
+                var frxBlobs = await LoadCompanionBlobs(formAbsolutePath, projectDir, errorSink, formSource);
                 var form = formDeserializer.Deserialize(project, formSource, errorSink, frxBlobs, userControlRegistry);
                 if (form != null)
                 {
@@ -273,7 +273,7 @@ public sealed class ProjectLoader
                 module.UpdateCode(moduleBody);
                 if (moduleKind == ModuleKind.PropertyPage)
                 {
-                    var pgxBlobs = await LoadCompanionBlobs(moduleAbsolutePath, errorSink, moduleSource);
+                    var pgxBlobs = await LoadCompanionBlobs(moduleAbsolutePath, projectDir, errorSink, moduleSource);
                     var formPart = formDeserializer.Deserialize(project, moduleSource, errorSink, pgxBlobs);
                     if (formPart != null)
                     {
@@ -378,15 +378,15 @@ public sealed class ProjectLoader
     /// </summary>
     /// <remarks>
     /// The companion's name follows its member's, but the file can be a link, and one to a share has Windows connect to the
-    /// host as it's read, offering the signed-in account's credentials (#5946). So a companion that doesn't resolve
-    /// somewhere local is not read: the load says so, and a form citing records in it can't be saved, as with any missing
-    /// companion.
+    /// host as it's read, offering the signed-in account's credentials (#5946). So a companion that resolves neither
+    /// somewhere local nor on the share the project was opened from is not read: the load says so, and a form citing records
+    /// in it can't be saved, as with any missing companion.
     /// </remarks>
-    private async Task<IReadOnlyDictionary<int, byte[]>?> LoadCompanionBlobs(string sourceFilePath, IDeserializeErrorSink errorSink,
-        string? citingSource = null)
+    private async Task<IReadOnlyDictionary<int, byte[]>?> LoadCompanionBlobs(string sourceFilePath, string projectDir,
+        IDeserializeErrorSink errorSink, string? citingSource = null)
     {
         var companionPath = Path.ChangeExtension(sourceFilePath, CompanionBinaryExtension(sourceFilePath));
-        if (!HexIDE.IO.LocalPath.IsLocal(Path.GetFullPath(companionPath)))
+        if (!HexIDE.IO.ProjectPathReach.MayRead(Path.GetFullPath(companionPath), projectDir))
         {
             errorSink.LogError("Str.ProjectLoad.CompanionRefused",
                 "Not read, because it leads to another computer: {0}", Path.GetFileName(companionPath));

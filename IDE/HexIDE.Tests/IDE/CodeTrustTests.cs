@@ -384,6 +384,67 @@ public class CodeTrustTests : IDisposable
         observed.Should().Contain("Form2.frx", "reloading the form reads its companion again");
     }
 
+    public static bool OnWindows => OperatingSystem.IsWindows();
+
+    public static bool AdminShareAnswers => HexIDE.Tests.Projects.CompanionReachableTests.AdminShareAnswers;
+
+    // A companion can be a link, and reading one to a share has Windows connect to the host (#5946). Adding the form and
+    // reloading it each leave it unread, and the form is still added and reloaded, as with any missing companion.
+    [AvaloniaFact(Skip = "A link to a share is a Windows path.", SkipUnless = nameof(OnWindows))]
+    public async Task A_forms_companion_linked_to_a_share_is_read_neither_when_added_nor_when_reloaded()
+    {
+        var (vbp, frm) = WriteProjectAndForm(directory);
+        System.IO.File.CreateSymbolicLink(Path.Combine(directory, "Form2.frx"), @"\\192.0.2.1\hexide\Form2.frx");
+        var observed = new List<string>();
+        var (service, opened) = Service(Observing(observed));
+        await service.OpenProject(vbp);
+
+        var form = (await service.AddExistingForm(opened()!, frm)).Document;
+        form.Should().NotBeNull();
+        (await service.ReloadFormFromDisk(form!)).Should().BeTrue();
+
+        observed.Should().Contain("Form2.frm").And.NotContain("Form2.frx");
+    }
+
+    // A project opened from a share has reached that host already, so adding a form there and reloading it read the
+    // ordinary companion beside it, as with a local project. The first version of #5946 refused it.
+    [AvaloniaFact(Skip = @"Needs this machine's administrative share, \\localhost\<drive>$.", SkipUnless = nameof(AdminShareAnswers))]
+    public async Task A_forms_companion_on_the_projects_share_is_read_when_added_and_when_reloaded()
+    {
+        var share = HexIDE.Tests.Projects.CompanionReachableTests.OnShare(directory);
+        var (vbp, frm) = WriteProjectAndForm(share);
+        System.IO.File.WriteAllBytes(Path.Combine(share, "Form2.frx"), [1, 2, 3, 4]);
+        var observed = new List<string>();
+        var (service, opened) = Service(Observing(observed));
+        await service.OpenProject(vbp);
+
+        var form = (await service.AddExistingForm(opened()!, frm)).Document;
+        observed.Should().Contain("Form2.frx", "adding the form reads its companion");
+        observed.Clear();
+        (await service.ReloadFormFromDisk(form!)).Should().BeTrue();
+
+        observed.Should().Contain("Form2.frx", "reloading the form reads its companion again");
+    }
+
+    private (string Vbp, string Frm) WriteProjectAndForm(string folder)
+    {
+        var vbp = Path.Combine(folder, "Opened.vbp");
+        System.IO.File.WriteAllText(vbp, Lines("Type=Exe", "Module=Module1; Module1.bas", "Name=`Opened`"));
+        System.IO.File.WriteAllText(Path.Combine(folder, "Module1.bas"), Lines("Attribute VB_Name = `Module1`"));
+        var frm = Path.Combine(folder, "Form2.frm");
+        System.IO.File.WriteAllText(frm, Lines(
+            "VERSION 5.00", "Begin VB.Form Form2 ", "   Caption         =   `Form2`", "   ClientHeight    =   3000",
+            "   ClientWidth     =   4000", "End", "Attribute VB_Name = `Form2`"));
+        return (vbp, frm);
+    }
+
+    private CodeTrust Observing(List<string> observed) => new(windows, localization, path =>
+    {
+        lock (observed)
+            observed.Add(Path.GetFileName(path));
+        return false;
+    });
+
     private (ProjectService Service, Func<ProjectDefinition?> Opened) Service(CodeTrust trust)
     {
         var projects = Substitute.For<IProjectManager>();

@@ -61,6 +61,46 @@ public sealed class CompanionReachTests : IDisposable
         project.Forms.Select(f => f.Name).Should().Equal("Form1");
     }
 
+    /// <summary>A local path as the machine's own administrative share shows it, as hexide-sign measured through it.</summary>
+    private static string OnShare(string path) => @"\\localhost\" + path[0] + "$" + path[2..];
+
+    public static bool AdminShareAnswers => OperatingSystem.IsWindows() && Directory.Exists(OnShare(Path.GetTempPath()));
+
+    // A project opened from a share has reached that host already, so the ordinary companion beside its form is read: the
+    // first version refused it, as it refuses any path on a share, and lost every companion such a project had.
+    [Fact(Skip = @"Needs this machine's administrative share, \\localhost\<drive>$.", SkipUnless = nameof(AdminShareAnswers))]
+    public async Task A_companion_beside_a_project_opened_from_a_share_is_read()
+    {
+        File.WriteAllBytes(Path.Combine(dir, "Form1.frx"), []);
+        var project = OnShare(WriteProject());
+        var read = new List<string>();
+        var sink = new Sink();
+
+        var loaded = (await new ProjectLoader { FileRead = (path, _) => read.Add(path) }.LoadAsync(project, sink)).Project;
+
+        sink.Keyed.Should().NotContain(e => e.Key == "Str.ProjectLoad.CompanionRefused");
+        read.Should().Contain(Path.Combine(OnShare(dir), "Form1.frx"));
+        loaded.Forms.Select(f => f.Name).Should().Equal("Form1");
+    }
+
+    // A companion on that share can itself be a link, and Windows followed one read through \\localhost\C$ to another host,
+    // spending 21 s on it. A link whose target leaves the project's share is not read.
+    [Fact(Skip = @"Needs this machine's administrative share, \\localhost\<drive>$.", SkipUnless = nameof(AdminShareAnswers))]
+    public async Task A_companion_on_a_projects_share_that_links_to_another_host_is_not_read()
+    {
+        File.CreateSymbolicLink(Path.Combine(dir, "Form1.frx"), @"\\192.0.2.80\hexide\Form1.frx");
+        var project = OnShare(WriteProject());
+        var read = new List<string>();
+        var sink = new Sink();
+
+        var loaded = (await new ProjectLoader { FileRead = (path, _) => read.Add(path) }.LoadAsync(project, sink)).Project;
+
+        sink.Keyed.Should().ContainSingle(e => e.Key == "Str.ProjectLoad.CompanionRefused")
+            .Which.Arguments.Should().Equal("Form1.frx");
+        read.Should().NotContain(path => path.EndsWith(".frx", StringComparison.OrdinalIgnoreCase));
+        loaded.Forms.Select(f => f.Name).Should().Equal("Form1");
+    }
+
     // As before: a companion that is an ordinary local file is read.
     [Fact]
     public async Task A_local_companion_is_read()

@@ -1838,7 +1838,8 @@ public partial class ProjectService : IProjectService
         RecordRead(path, sourceBytes);
 
         byte[]? companion = null;
-        if (reader.CompanionPath(path) is { } companionPath && CompanionReachable(companionPath) && File.Exists(companionPath))
+        if (reader.CompanionPath(path) is { } companionPath && CompanionReachable(companionPath, ChosenFilesDirectory(project))
+            && File.Exists(companionPath))
         {
             companion = await File.ReadAllBytesAsync(companionPath);
             RecordRead(companionPath, companion);
@@ -1882,7 +1883,7 @@ public partial class ProjectService : IProjectService
         {
             var errorSink = new DeserializeErrorSink(localization);
             var reader = FormFormatOf(module.Owner);
-            var companion = await ReadCompanion(path, reader);
+            var companion = await ReadCompanion(path, reader, ChosenFilesDirectory(module.Owner));
             if (companion is { } readCompanion)
                 RecordRead(readCompanion.Path, readCompanion.Bytes);
             var fresh = reader.ReadDesignerPart(module.Owner, source, companion?.Bytes, errorSink);
@@ -2578,7 +2579,7 @@ public partial class ProjectService : IProjectService
 
         // Form text before companion: the .frm's cited offsets partition the .frx.
         var reader = FormFormatOf(project);
-        var companion = await ReadCompanion(absolutePath, reader);
+        var companion = await ReadCompanion(absolutePath, reader, ChosenFilesDirectory(project));
         var form = reader.ReadForm(project, source, companion?.Bytes, new DeserializeErrorSink(localization));
         if (form == null)
             return Adopted<FormDefinition>.Unreadable();
@@ -2631,7 +2632,7 @@ public partial class ProjectService : IProjectService
         if (kind is ModuleKind.UserControl or ModuleKind.PropertyPage)
         {
             var reader = FormFormatOf(project);
-            var companion = await ReadCompanion(absolutePath, reader);
+            var companion = await ReadCompanion(absolutePath, reader, ChosenFilesDirectory(project));
             if (companion is { } readCompanion)
                 RecordRead(readCompanion.Path, readCompanion.Bytes);
             var formPart = reader.ReadDesignerPart(project, source, companion?.Bytes, new DeserializeErrorSink(localization));
@@ -3052,28 +3053,29 @@ public partial class ProjectService : IProjectService
     }
 
     /// <summary>
-    /// Reads the companion binary beside a designer file, if it has one. Always route companion
-    /// reads through here — hardcoding ".frx" silently drops UserControl and PropertyPage resources, and the save
-    /// path then deletes the companion it never read. It records nothing: each caller records the companion with
-    /// <see cref="RecordRead"/> once the file it belongs to has been accepted, so a refused file leaves no baseline (#4476).
-    /// </summary>
-    /// <summary>
     /// Whether a designer file's companion may be read (#5946). Its name follows its member's, but the file can be a link,
     /// and reading one to a share has Windows connect to the host, offering the signed-in account's credentials. Asking
-    /// whether it exists reads only the link, which stays local. One that leads elsewhere is read as absent, so a form
-    /// citing records in it can't be saved, as with any missing companion.
+    /// whether it exists reads only the link, which stays local. One that leads neither somewhere local nor to the share
+    /// its project was opened from, <paramref name="ownerFolder"/>, is read as absent, so a form citing records in it can't
+    /// be saved, as with any missing companion.
     /// </summary>
-    internal static bool CompanionReachable(string companionPath)
+    internal static bool CompanionReachable(string companionPath, string? ownerFolder)
     {
-        if (HexIDE.IO.LocalPath.IsLocal(Path.GetFullPath(companionPath)))
+        if (ProjectPathReach.MayRead(Path.GetFullPath(companionPath), ownerFolder))
             return true;
         Log.Warning("ProjectService: not reading {Path}, which leads to another computer", companionPath);
         return false;
     }
 
-    private async Task<(string Path, byte[] Bytes)?> ReadCompanion(string sourceFilePath, IFormFileReader reader)
+    /// <summary>
+    /// Reads the companion binary beside a designer file, if it has one. Always route companion
+    /// reads through here — hardcoding ".frx" silently drops UserControl and PropertyPage resources, and the save
+    /// path then deletes the companion it never read. It records nothing: each caller records the companion with
+    /// <see cref="RecordRead"/> once the file it belongs to has been accepted, so a refused file leaves no baseline (#4476).
+    /// </summary>
+    private async Task<(string Path, byte[] Bytes)?> ReadCompanion(string sourceFilePath, IFormFileReader reader, string? ownerFolder)
     {
-        if (reader.CompanionPath(sourceFilePath) is not { } companionPath || !CompanionReachable(companionPath)
+        if (reader.CompanionPath(sourceFilePath) is not { } companionPath || !CompanionReachable(companionPath, ownerFolder)
             || !File.Exists(companionPath))
             return null;
 

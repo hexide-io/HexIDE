@@ -292,12 +292,15 @@ which members were not opened, and SHALL keep each one's line, as it keeps a mis
 
 #### Scenario: A companion binary linked to another computer
 - **WHEN** a form's `.frx`, a UserControl's `.ctx` or a property page's `.pgx` is a link that leads to another computer
+  than the one the project was opened from
 - **THEN** it is not read, when the project loads or when the IDE reloads, adds or compares the file (#5946)
 - **AND** the load says so, and a form citing records in it can't be saved, as with any missing companion
 
 #### Scenario: A project on a network share
 - **WHEN** the project file itself was opened from a network share
-- **THEN** its members on that same share load as before
+- **THEN** its members and their companions on that same share load as before
+- **AND** a member or companion there that is a link leading off that share is refused, as one on a local disk is
+  (#5946)
 
 ### Requirement: A project group SHALL open only projects it may reach
 Opening a project group SHALL judge each project path the group file names before anything touches it, and SHALL NOT

@@ -529,7 +529,10 @@ public sealed class FileWatcherService : IFileWatcherService
     {
         // A changed file in a project's folder can be a link, a companion's included, and reading one to a share has
         // Windows connect to the host (#5946). One that leads elsewhere is left unread, as a file that couldn't be read.
-        if (!HexIDE.IO.LocalPath.IsLocal(Path.GetFullPath(path)))
+        // The watcher reports only paths inside folders it watches, so a path's own folder names the share being watched,
+        // and a file on that share, which watching has already reached, is read as before.
+        var full = Path.GetFullPath(path);
+        if (!HexIDE.IO.ProjectPathReach.MayRead(full, Path.GetDirectoryName(full)))
         {
             bytes = [];
             return false;
