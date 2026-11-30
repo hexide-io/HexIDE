@@ -2932,10 +2932,6 @@ public partial class ExpressionExecutor : VB6Visitor<Task<object?>>
         value.RefuseOddBytes("Bitwise operation");
         if (VbBitwise.TryUnpack(value, out var bits, out var width))
             return (bits, width);
-        // #5876 measures whole Date serials beside Null. Fractional serials still raise 13.
-        if (value.Type == Vb6Value.ValueType.Date && value.Value is VbDate date
-            && VbDate.InRange(date.Serial) && date.Serial == Math.Truncate(date.Serial))
-            return ((long)date.Serial, VbBitwise.Width.Long);
         throw new VBRunTimeException(context, VBStandardError.TypeMismatch);
     }
 
