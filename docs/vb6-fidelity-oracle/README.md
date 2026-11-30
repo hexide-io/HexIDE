@@ -1117,6 +1117,7 @@ added afterwards.
 - [Image, and Picture = Image (2026-11-21, #991, SP6)](the-drawing-methods-line-pset-circle-cls-and-point.md#image-and-picture--image-2026-11-21-991-sp6)
 - [An auto-made object is in its slot while its Class_Initialize runs (2026-11-18, #4605, SP6)](an-auto-made-object-is-in-its-slot-during-class-initialize.md#an-auto-made-object-is-in-its-slot-while-its-class_initialize-runs-2026-11-18-4605-sp6)
 - [A PropertyBag at run time (2026-11-18, #4680, SP6)](a-propertybag-at-run-time.md#a-propertybag-at-run-time-2026-11-18-4680-sp6)
+- [Rows #1368's rerun overturned: For Each's own error, a PropertyBag's read cursor, and Resume inside a block (2026-11-30, #5973, #5972, SP6)](rows-the-1368-rerun-overturned.md#rows-1368s-rerun-overturned-for-eachs-own-error-a-propertybags-read-cursor-and-resume-inside-a-block-2026-11-30-5973-5972-sp6)
 - [A UserControl's own PropertyBag (2026-11-23, #4741, SP6)](a-usercontrols-own-propertybag.md#a-usercontrols-own-propertybag-2026-11-23-4741-sp6)
 - [The order a form's save writes a project UserControl's instance in (2026-11-28, #5844, IDE, SP6)](a-usercontrols-own-propertybag.md#the-order-a-forms-save-writes-a-project-usercontrols-instance-in-2026-11-28-5844-ide-sp6)
 - [The `Date` and `Time` statements (2026-11-18, #4681, SP6)](the-date-and-time-statements.md#the-date-and-time-statements-2026-11-18-4681-sp6)
