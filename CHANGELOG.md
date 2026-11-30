@@ -11,6 +11,640 @@ there isn't one yet. Anything may change between 0.x releases.
 New entries are written one file per change in [`changelog.d/`](changelog.d/README.md), and gathered here at
 each release by `scripts/changelog-gather.sh` (#1375).
 
+## [0.8.0] — 2026-11-30
+
+### Added
+
+- **The form designer takes VB6's scale rules from the provider that registered them** (#5758). `IHexIdeHost.RegisterDesignPositions` registers what gives a control's Left, Top, Width and Height in the units the Properties window shows them in, a typed position's pixels, and the units a Line's endpoints are held in. Only the Basic provider may register it, one at a time, because its answers decide the positions written into a form. The Properties window, the toolbar's readout, the form designer and automation ask it, so none of them names the provider's types any more, and positions show and convert as before. A throw, or an answer the IDE can't use, is logged. A position is then shown as the model holds it, a value typed in is refused with nothing changed, and a Line isn't moved.
+
+- **A control's class can tell the form designer which library the control is in** (#5749). `IDesignerLibraryControl` gives the library a control is in, and records the library whose toolbox entry it was placed from. The Basic provider's in-box controls answer through it, so the form designer no longer names their class, and each form still declares the library VB6's designer writes for it. The designer declares only a library the IDE has registered as offering the control's class, since the line goes into the user's form. A class that throws is logged, and its control is placed as before.
+
+- **A container's class can give the form designer its pages** (#5742). `IDesignerPages` loads and records which page each child is on, shows the page under a click or the one asked for, and says how many there are and whether they can be switched. The Basic provider's SSTab answers through it, so the form designer and automation no longer name SSTab's class, and its pages work as before. Only a container's class is asked. A class that throws is logged, and that call answers as a container without pages would. Automation refuses a page switch the class can't check, and doesn't save one it fails.
+
+- **A project's format gives the class of a new form, designer root or menu item, and a template is told the format its project is made for** (#5723). `IProjectFileFormat.NewRootClass` and `NewMenuClass` answer for Add Form, Add User Control, Add Property Page and the Menu Editor, and `IAddinProjectTemplate.Create(name, format)` for a new project's own forms. VB6's format answers as before, so nothing a VB6 user sees changes, and the form designer no longer names the Basic provider's form and menu classes. A format that gives no class, or a class in another role, refuses the add with a message and changes nothing. Both format members default to null, and the template member to `Create(name)`, so an existing add-in still builds.
+
+- **A component class can say where its control goes when its tool is double-clicked** (#5681). `IDesignerAddedPlacement` gives the bounds a double-clicked control takes, and whether Align to Grid moves it. The Basic provider's StatusBar, FlatScrollBar and ImageList answer through it, so the form designer no longer names those classes, and each still lands where VB6 puts it. A class that throws, or gives bounds the designer can't place and save, is logged, and its control is centred as any other.
+
+- **A component class can give the form designer its title-bar icon and a drawn control's starting values** (#5633). `IDesignerCaption` answers for a class whose instances are a designer's root window, and `IDesignerDrawnDefaults` sets what a control starts with when it's drawn. The Basic provider's Form and RichTextBox answer through them, so the designer no longer reaches into the provider for either. A class that throws, or gives no caption, is logged, and the designer carries on as though it hadn't asked.
+
+- **`hexide-pack` asks for whatever a packer command leaves out** (#5555). Run `hexide-pack pack`, or just
+  `hexide-pack` to pick a command, and it asks for each missing option, checking each answer as you give it. It then
+  shows the whole command and asks before it runs. It asks only on a terminal outside CI, and `--no-input` turns
+  that off; anywhere else a missing option fails at once and the message says why. It won't write private keys
+  inside a git clone. It runs the packer's own commands, so nothing signs differently.
+
+- **Completion lists load documentation for the selected item** (#5445). When its language server
+  supports completion resolution, the tooltip can show the detail and documentation returned on
+  selection. Accepting a completion remains immediate.
+
+- **`IHexIdeHost.RegisterResources` lets an add-in HexIDE grants it to add a resource dictionary** (#5396). It's from the add-in's own
+  assembly and deny by default: only keys in the families the owner's grant names, and never a `Str.*` key, a key the IDE or another
+  add-in holds, or a type the add-in doesn't declare. Every key is checked before anything merges, and one refused key refuses the
+  dictionary. The Basic provider's control themes now arrive this way, through the entry point phase 3 of the HexIDE.Basic move will
+  load as a bundled add-in.
+
+- **`IHexIdeHost.RegisterLanguagePacks` lets an add-in HexIDE grants it to add language packs for text it owns** (#5394).
+  - **Where:** they come from the add-in's own assembly, in the IDE's pack format, and the IDE reads them in every layer it reads its own.
+  - **Who:** it's deny by default, admitting only `Str.*` keys in the families the owner's grant names.
+  - **Refused:** a key the IDE or another add-in holds, and a translation whose placeholders differ. Every key is checked before anything
+    merges, and one refused key refuses the whole folder.
+  - **Coverage:** the Translation Editor, Pseudo and the user's own translations cover the packs too. They're the home the Basic
+    provider's strings move into (#5395).
+
+- **Guard the product/provider boundary before the engine moves** (Closes #5388; Part of #3411).
+  Tests pin product metadata references, project references and cross-boundary friend-assembly grants to
+  a committed list that can only shrink, and require every project to be classified.
+
+- **The maintainer issues a publisher record from the approved request, with one command** (#5322). The packer's
+  `issue-publisher` signs only a request whose SHA-256 is the one approved. Before signing, it runs every
+  `verify-request` check again against the list of issued records, HexIDE's root and the revocation list, and the
+  publisher id must be typed back. It writes the publisher's trust folder and a receipt, and adds the record to the
+  public list. An id or key is never issued twice, and a replaced key stays recorded. A key replacement from a different
+  GitHub account or address, or checked against an old revocation list, is left to a person.
+
+- **A publisher asks for a record with one command, and anyone can check the request** (#5321). The packer's
+  `request-publisher` makes the publisher's key and a request signed with it, which proves the sender holds that key.
+  `verify-request` checks a request's form, fields and signatures. Given the list of issued records, it also refuses an
+  id, key or namespace another publisher already holds. A new key under an id you hold is a rotation, signed with the old
+  key too. Both commands are in `hexide-pack`.
+
+- **`pack --key <file>` names the publisher key wherever it is kept** (#5318). The trust folder then needs only the four
+  public chain files, so a third-party publisher no longer stores their key as `firstparty.key`. `pack` checks a key
+  given this way against the publisher record, as it does the trust folder's, and refuses a key named among the files
+  to bundle. `hexide-pack pack` asks for it after the trust folder, and Enter keeps using `firstparty.key` there.
+
+- **`hexide-pack`, the add-in packer, is a download on every release** (#5317), for Windows, Linux and macOS on x64
+  and Arm64: a single program with .NET inside it, so a publisher no longer needs the .NET SDK and a clone to sign
+  their add-ins.
+
+- **LSP line-separator regression coverage** (#5287): pin CR, LF and CRLF line counting through U+2028, U+2029 and U+0085, including unchanged document text on the wire and a server rename range reaching the editor prompt.
+
+- **Rename and delete twinBASIC modules, and add source folders** in a `.twinproj` project's tree (#5144).
+  Each command saves immediately through the verified, recoverable container writer; Delete asks first.
+  Unsaved source edits and external disk changes refuse the operation. Open tabs follow a rename or close
+  after deletion. Names must be unique ASCII identifiers, excluding reserved device names. Forms, folder
+  rename/delete, module addition and Settings edits remain refused until measured against the twinBASIC IDE.
+
+- **Edit and save `.twin` sources inside a `.twinproj`** (#5143). Save verifies the container in memory,
+  refuses external disk changes and keeps the previous bytes in a recovery sibling before atomic replacement.
+  Modified tabs and project close ask about unsaved changes. Designer entries and Office modules stay read-only.
+
+- **UserControls read their saved properties at run time** (part of #4741). Placed controls and loaded
+  array elements receive a read-only PropertyBag from their saved `.frm` lines, preserving the measured
+  numeric types, quoted strings, first duplicate and defaults. Extender properties stay out of the bag.
+  Writes raise 425 and Contents raises 70; unmeasured conversions and persistence shapes explicitly
+  refuse, including a saved Font the existing realization table cannot read (#5533). Both hosts follow VB6's
+  F5 behaviour; the made-EXE build-time pass is #5508.
+
+- **Regression coverage for UpDown buddy Change order** (#2458). When code assigns `Value` with
+  `SyncBuddy` on, the TextBox or Label buddy’s `Change` comes before the UpDown’s, including in
+  `Form_Load`, as [measured on VB6 SP6](https://github.com/hexide-io/HexIDE/issues/2458).
+
+- **Renaming a control can create a control array** (#1397). The Properties window asks before giving the
+  original Index 0 and the renamed control Index 1; No leaves both unchanged, and one Undo restores both.
+  An unindexed control joins an existing array of its type without a question, taking one more than its highest Index.
+  `set_control_property` explains how to create the array by setting the original’s Index to 0 first.
+
+- **Test a language-server connection from its definition row** (#1209). Unseen commands require
+  confirmation; isolated trials show startup details, identity, capabilities and stop results, with
+  their own protocol messages. Trials cannot act on the editor or write declared workspace files.
+
+- **Error Trapping in Tools > Options > Environment > General** (#1070): choose Break on All Errors, Break in Class Module or Break on Unhandled Errors. The default remains Break on Unhandled Errors; the measured handled-error cases halt at the faulting statement and Continue retries it.
+
+### Changed
+
+- **Automation says when a container's class refuses a page switch** (#5758). `set_control_property` used to give the class's own reason as its reply. It now says the class refused and that nothing was changed, and quotes the class's words.
+
+- **A Line's bounds are shared through Core** (#5680, part of #3411). The running control and the form
+  designer use the same arithmetic without the designer naming the provider's running Line. This changes
+  nothing a user sees.
+
+- **The form designer and the automation tools tell a form or a menu by its component role** (#5679), not by naming the Basic provider's Form and Menu classes. Nothing a user sees changes: on main only those two classes take those roles. Part of the move to HexIDE.Basic (#3411).
+
+- **Code-window text policy lives in Core and the project format** (#5637, part of #3411). The IDE asks the format for VB headers, names and designer-file recognition, keeping text and line numbering unchanged. Without a registered VB6 member format, contributed modules retain their whole text.
+
+- **The form designer previews a form, and labels the controls it only carries, by asking the run engine** (#5633). Preview Form is shown by the registered engine, the Basic provider's interpreter, and a carried control's box says it's view-only when that engine runs it. With no engine, Preview Form shows nothing and every carried control's box says it's unsupported. An engine's previews close when the engine is withdrawn, and the boxes say again what the engine runs once one comes or goes.
+
+- **VB6's project files are read and written by the Basic provider** (#5625, part of #3411). The provider registers VB6's project type through the same host call any add-in uses, and HexIDE's grant gives that type VB6's identity, so `.vbp` and `.vbg` projects open, save, run and make as before, and `--no-vb6` still leaves them out. No other add-in can claim `.vbp`, `.vbg` or that identity, whatever order things load in.
+
+- **File > Make, Make Project Group, Make with VB6 and Start with VB6 come from the Basic provider** (#5621).
+  The provider registers what makes VB6's programs, and the four commands are unavailable for a project whose
+  type has nothing registered to make it. A Make with VB6 whose compiler run fails to start is now reported as a
+  failed build, where it used to end the command with only a log line. Where VB6 is found is unchanged: `VB6_EXE`, then its
+  install folders.
+
+- **The interpreter, its debugger and a program's MsgBox and InputBox now come from the Basic provider** (#5616, part of #3411). The provider registers its run engine through the host the IDE gives it, and the IDE reaches the engine only through that registration. Run, the debugger and the Immediate window behave as before.
+
+- **The big-stack UI thread the IDE starts on now lives in Core** (#5615, part of #3411). HexIDE.Desktop's start-up no longer reaches the Basic provider for it; nothing a user sees changes.
+
+- **A component class can describe its members to the Object Browser through Core's `IComponentMemberTable`** (#5610). It's optional, and it names the members a control has in a given library, as Common Controls 5.0 and 6.0 differ. A class without one is still described by its properties and events. What the Object Browser lists for HexIDE's own controls doesn't change.
+- **The Object Browser lists a control library from the libraries registered with the IDE** (#5610). `IControlLibrary` gains `Version`, and a library can list the classes it declares beyond its controls through the optional `IControlLibraryContents`. A library without it is listed by the controls it registered.
+
+- **Control libraries register through `IHexIdeHost.RegisterControlLibrary`** (#5599). The Basic provider registers its eight, and a library is asked what controls it offers only when something first needs to know. HexIDE's grant table now names the type-name namespaces each owner keeps: `VB` and the provider's libraries' names. A class in one of those namespaces is refused to any other owner, whether or not the provider has registered yet, and a library registers only under a namespace its owner's grant keeps.
+
+- **Add-ins put a control in the toolbox with `IHexIdeHost.RegisterToolboxItem`** (#5594). `RegisterComponent` registers the class, and no longer adds it to the toolbox by itself. Both are owned: only the host an add-in is given takes them, and a class whose type name another registration holds is refused, naming both owners. A form, menu or line class, a container, or a type name in VB6's own `VB.` namespace needs a grant from HexIDE, which today only the Basic provider holds. The provider registers its own Form, controls and toolbox items this way, and the toolbox looks as it did.
+
+- **The Basic provider draws the form designer's controls** (#5591), through a new add-in host registration, `IHexIdeHost.RegisterDesignerPictures`. Only an owner HexIDE grants it may register, which today is the provider alone. One drawer is held at a time, and the place the designer lends it takes only the control being drawn. Nothing the designer shows changes.
+
+- **VB6 project-file keys and path helpers now live in Core** (#5521, part of #3411). The IDE no longer names the provider’s `SerializedProject` type; nothing a user sees changes.
+
+- **A `tcp` listener must be on this machine** (#5465): `localhost`, `127.0.0.1` or `[::1]`, as a WebSocket
+  listener already had to be. Whatever dials a listener first is taken as the language server, so a bind such as
+  `tcp://0.0.0.0:6005` let any host on that network take the role. Such an entry is now refused with a
+  configuration problem; a server on another machine is reached with `connect`.
+
+- **Semantic tokens use deltas when the language server offers them** (#5447). Subsequent requests
+  reuse the document's result ID and apply token edits, with a full request after an invalid delta or
+  error. Closing the document or reconnecting clears the saved result.
+
+- **VB-family read-only region text handling now lives in Core** (#5440, part of #3411).
+  `ReadOnlyRegions`, its record types and the `SourceLines` helper sit beside the region contracts, so
+  the IDE and provider share them without the IDE depending on the provider for this text handling.
+  This changes nothing a user sees.
+
+- **VB keyword casing and block auto-close helpers now belong to the IDE** (#5405, part of #3411).
+  Their tests move with them, and Core's `Vb6TextEncoding.GetEncoding()` is public for provider callers.
+  This move changes nothing a user sees.
+
+- **The Basic provider owns a project's conditional compilation target** (#5404). The IDE asks the provider's
+  conditional-code reader for the code window's default and passes it the selected preview.
+
+- **A language's editing helpers register per language, through the host an add-in is given** (#5403). The code window's `#If` greying and bracket colouring, and the declarations the Object Browser and the Watch dialog list without a language server, come from the helpers the Basic provider registers for `vb6` and `twinbasic`. Nothing you see changes. A language with none registered gets none of the three, as a plain-text file has. A helper that throws is logged and answers nothing for that call, so it can't take the code window down.
+
+- **The Basic provider owns its language packs** (#5395). Its 112 existing keys move out of the IDE's packs
+  without changing translations; Standalone embeds the provider's English text. Parity, coverage and ownership
+  guards cover both areas.
+
+- **The default profile is now `neutral`** (#5393), offering every registered template and host References defaults. With VB6 installed it offers what `vb6` did; `--profile vb6` still selects `vb6`.
+
+- **Automation asks the running-program contract about controls, pointers, lock keys and font names** (#5390), gathering interpreter references behind its adapter for the provider split. Internal refactor; no user-visible change.
+
+- **A configured VB6 language server takes its claimed extensions from the bundled server** (#5384)
+  when it ranks above that entry. Other extensions stay bundled; equal or lower priorities keep both
+  servers, and add-in project ownership and carried `.cls` content checks still apply.
+
+- **The macOS app menu now groups About, Settings… and Quit** (#5383). Command+Comma opens Settings,
+  Command+Q follows the IDE's save-on-close flow, and Option+Command+H hides other apps. On a Mac,
+  File, Tools and Help no longer repeat Exit, Options and About.
+- **Complete Word uses Control+Space on macOS**, in place of Command+Space, which is Spotlight's
+  (#5383). macOS also keeps Control+Space for "Select the previous input source", and that shortcut
+  is on by default. To use the key, turn it off in System Settings > Keyboard > Keyboard Shortcuts >
+  Input Sources; Edit > Complete Word works either way.
+
+- **VB6 and 32-bit VBA7 trigonometry evaluates faster with the same x87 model bits**
+  (#5337). `Sin`, `Cos`, `Tan` and `Atn` use guarded double-double
+  evaluation, retaining the full model near rounding boundaries.
+
+- **A publisher record is now requested with a form in hexide-io/HexIDE.Publishers** (#5323), not through HexIDE's own
+  issue tracker. A check runs the packer's `verify-request` on each request and comments with what it found, and every
+  record issued is listed there, in `publishers/`. TRUST.md says how to make and submit a request.
+
+- **An add-in signed under a root this HexIDE doesn't carry now says so** (#5316). It used to look exactly like an
+  unsigned or broken one. Packages now carry the public key of their root, and when the whole chain verifies under that
+  key, Options → Add-Ins names its fingerprint and asks you to compare it with a newer release's TRUST.md. The add-in is
+  still refused: HexIDE never trusts a root key a package brings. `pack` writes the key from the trust folder's
+  `hexide-root.pub` and refuses one that didn't sign the intermediate. HexIDE builds from before this change refuse
+  packages that carry the key.
+
+- **Error Trapping defaults to Break in Class Module in the IDE** (#5303). A class's error that its direct standard-module or form caller handles now stops in the class by default, as in VB6. Break on Unhandled Errors in Tools > Options > Environment > General restores the old behaviour; a made program is unchanged.
+
+- **Source-folder synchronization is shared by compound project formats** (#5148), with twinBASIC as
+  its first format. Trees now sit directly inside the discovered project-local state folder, alongside
+  tracked `.manifests` and ignored `.sync` state. Existing verified projections move across on their next
+  synchronization; conflicting trees or manifests are retained and reported.
+
+- **Foreign debug-adapter tests explain why Python was unavailable** (#4893). The harness now lists each rejected interpreter candidate and its timeout, exit code, unexpected output or start exception, and distinguishes an empty search from rejected candidates.
+
+- **Shared code windows follow VB6's open and close prompts** (#2756). Opening another project's copy
+  warns and activates the existing code window. Closing a shared copy with unsaved changes asks whether
+  to save it, then offers the usual shared-file update after a save. IDE-driven closes keep their own
+  unsaved-changes flow.
+
+- **Make Project Group builds the selected projects** (#1515). The dialog lists the group’s projects in order,
+  all selected, with Use Default Build Options ticked. Default options use each project’s output path;
+  unticked asks where each program goes, starting in its project folder. Cancel or failure stops the build,
+  and unsaved source edits are included without saving the developer’s files.
+
+- **A compile error met while running now halts the IDE's interpreter** (#833). Debug breaks at the
+  statement that raised it, Continue meets the error again, and End ends the run. Compile errors bypass
+  On Error handlers; standalone runs and syntax errors found before starting keep their existing reporting.
+
+- **Indent now defaults to Tab in the code window** (#709), matching VB6. Ctrl+Tab switches documents.
+
+### Fixed
+
+- **ProgressBar `Min` and `Max` save with VB6's number formatting** ([#5838](https://github.com/hexide-io/HexIDE/issues/5838)).
+  Positive bounds round to six significant digits and use lowercase exponent notation below `0.001` and from `1e6` up.
+  The decimal point is independent of the host culture.
+
+- **Saving a VB6 form leaves inherited fonts out of intrinsic control blocks** (#5836). An unchanged
+  inherited font stays visible in the designer and at run time, and saving the form no longer adds a
+  `BeginProperty Font` block to each control that inherited it.
+
+- **A line number can stand alone before a VB6 block's closing line.** The interpreter and bundled language
+  server accept it even when it is the only line in the body. A number before the first `Case` remains a syntax
+  error. Closes #5835.
+
+- **A class can call its own `Append` procedure without parentheses** (#5834). The interpreter and bundled VB6
+  language server now accept `Append s`. `Open ... For Append` still selects the file mode.
+
+- **Module-qualified calls inside `With` can pass an indexed member chain** (#5832). Both VB6 parsers
+  accept `Module2.Foo .Objs(0).Value, 1`, and the interpreter reads `.Objs(0).Value` from the `With` target.
+
+- **VB6 Enum sentinels such as `[_First]` and `[_Last]` now parse and run** (#5831). Both grammars accept
+  their declarations and bare or Enum-qualified reads. The interpreter reads the declared constant values,
+  including in `For` loop bounds.
+
+- **LSP hints tagged Unnecessary now fade without a squiggle** (#5808). Other diagnostics keep their severity squiggles.
+
+- **The Standard toolbar keeps showing the selected control's position and size when Undo or Redo
+  changes another control** (#5806).
+
+- **The Edit menu names form designer undo and redo steps in the IDE's language** (#5799). A step such as
+  moving, aligning or pasting controls was named in English inside the translated "Undo" pattern. Control
+  names and VB property names stay as they are.
+
+- **Undoing a Line's drag in the form designer puts its endpoints back exactly** (#5797). After a drag by a fraction
+  of a pixel, as with Align to Grid off, Undo left X1, Y1, X2 and Y2 a few twips from where they were, and a save
+  kept them. A move too small to shift the Line's box can now be undone too, and the step is named "Move" rather
+  than "Move/Resize".
+
+- **Dragging a Line with `interact` leaves an undo step** (#5789). When a press removes its target
+  in a window that stays open, the release reaches the pointer capturer or the control under the
+  release point, and the reply names the removed target and the release recipient.
+
+- **`move_control` refuses a Line and reports its current endpoints** (#5784). The reply points to
+  `set_control_property` for endpoint edits. `get_form_controls` explains why a Line's summary bounds
+  read zero and how to inspect its endpoints.
+
+- **Dragging a Line in the form designer no longer writes a wrong position when HexIDE can't run its container's scale**
+  (#5759). The drag added a distance worked out in twips to X1, Y1, X2 and Y2, which are held in the container's own
+  scale, such as a PictureBox whose ScaleMode is User, and a save kept the wrong values. The Line now stays where it
+  is, as it already did when the scale rules failed. A Line in a scale HexIDE runs moves as before.
+
+- **A running program’s box with no title no longer shows the IDE’s name when no project stands behind it** (#5646). MsgBox and InputBox use an empty fallback caption; project-backed runs keep their existing App.Title substitution.
+
+- **Source-folder synchronization bounds its recovery copies** (#5580). After a changing sync succeeds, verified transactions older than seven days are pruned only outside the newest ten; active recovery journals, links and external edits remain protected.
+
+- **Project Explorer labels a `.twinproj` as a twinBASIC project** (#5579). The caption is translated
+  in every shipped language.
+
+- **The IDE's downloads no longer carry the add-in packer's files** (#5571). v0.7.0's held three of them, among them a
+  `HexIDE.AddinPacker.exe` with nothing beside it for it to run. The packer still builds alongside the IDE, which packs
+  the first-party add-ins with it.
+
+- **An empty VB6 PictureBox supplies Long zero when read as a value** (#5549). Operators, Let and output
+  use that default. A PictureBox holding a picture still reports its native handle as unimplemented.
+
+- **An async Find invoke reports the message box it opens** (#5532). IDE button and menu invokes wait
+  up to two seconds for an exposed command task or a new modal dialog, and say when work is still
+  running at the limit.
+
+- **Line endpoints follow the current scale and origin of their form or PictureBox** (#5530).
+  VB6 code reads and writes `X1`, `Y1`, `X2` and `Y2` in the container's current units after changing its scale.
+
+- **A control used as an operand reads its default member** (#5504). Arithmetic, comparisons, bitwise operators, `Like`, `Not` and unary negation now use the modeled intrinsic default, preserving late-bound comparison behaviour. Unmodeled defaults, including a PictureBox’s picture handle, remain refused under #790.
+
+- **On-type formatting tests allow time for their own answer continuations** (#5497). The fixture
+  gives each client a longer budget so scheduling delays do not trigger the product's timeout fallback
+  before a scripted answer arrives; the IDE's budget remains 250 ms. The typing-before-timeout test
+  uses a 2-second budget as a mitigation: its typing continuation still races the timeout under load.
+
+- **Linked-editing headless tests wait for their expected state** (#5496), avoiding a fixed delay that could expire before the debounced request completed on a loaded runner. Negative request checks retain a wait beyond the debounce; product behaviour is unchanged.
+
+- **The Properties window's colour picker translates its Palette and System tabs** (#5487).
+
+- **A running ListBox draws its selection in the program's Highlight colours** (#5473),
+  including when focus moves away. The focused list marks its ListIndex row with an inverse dotted
+  rectangle; checkbox lists keep their checkbox column outside the highlight and focus mark.
+
+- **Completion descriptions wrap within 400 DIPs** in the code window and carried-file editor (#5471), preserving line breaks and keeping short descriptions at their natural width.
+
+- **Menu Editor deletes apply when OK is pressed** (#5457). Deleting a selected menu no longer loses the edit, and Up and Down keep the moved item selected for repeated presses.
+
+- **Menus save in the Menu Editor's order** (#5431). Adding or moving a menu beside loaded menus now
+  preserves the designer's menu bar order when the form is saved and reopened. Deleted menus also leave
+  the designer's component list.
+
+- **`get_form_controls` follows the open designer's Menu Editor state** (#5430). Added menus appear immediately, deleted menus disappear, and menus follow their tree order without `zOrder`. Looking up a newly added menu by name returns its properties instead of throwing; a component the designer does not draw is listed after drawn siblings with an explanatory note.
+
+- **Menu Editor refuses split menu arrays** (#5428). OK keeps the editor open and selects the faulty row when array elements cross submenus or have another sibling between them. An element’s own submenu is accepted between consecutive elements.
+
+- **A translation of a key the IDE doesn't hold at the time is no longer lost when the language's translations are saved** (#5394).
+  - **Before:** the user's translations dropped such a key when they loaded, and the next save of that language wrote the file without it.
+  - **Now:** it's kept and saved with the rest, and applies once something that holds the key is registered. Clearing a language's last
+    translation, or resetting it, leaves a file that still holds kept ones.
+
+- **System colour names follow the IDE's language** in the Properties window's colour picker (#5392).
+
+- **Output and concatenation read intrinsic controls' default values** (#5385). `Debug.Print`,
+  `Print #` and `&` use the value of the default member. `Write #` quotes numeric control defaults
+  and writes Boolean defaults as Booleans.
+
+- **On macOS, reading a running form's menus through accessibility or searching Help no longer raises their Click events** (#5379). A real open raises Click from a posted dispatcher job, and changes it makes appear during that open.
+
+- **Menu shortcuts raise KeyDown before their Clicks** (#5371), with the form first when KeyPreview is on. A disabled Ctrl+letter item reached through enabled, visible menus then raises KeyPress without typing into the focused TextBox.
+
+- **Bookmarks follow their statements through edits in an open code window** (#5334). A bookmark disappears
+  when its line is deleted and follows its statement onto the joined line when the join preserves that statement.
+
+- **Projects containing an MDI form retain it on load** (part of #5313). Existing `VB.MDIForm` files appear
+  beside other forms, open for code editing and save with their original designer headers. Opening their
+  designer or running one explicitly refuses with #5313; the MDI designer and runtime remain unimplemented.
+
+- **Find and Replace's Use Pattern Matching uses VB6 wildcards** (#5312). Searches ignore case,
+  stay within a line and report malformed brackets or ranges. Replacement text remains literal,
+  and Match Case is disabled while pattern matching is selected, preserving its value.
+
+- **Find Next with Direction Up skips overlapping matches** (#5308). Plain-text searches resume at the selected match's start, so searching `aa` in `aaaa` selects offset 2 and then 0, as measured in VB6.
+
+- **Find Next asks before wrapping in Current Module and Current Procedure** (part of #5307). Down and Up searches continue only when confirmed, then stop where the search began. Reopening Find or Replace, changing search options or switching documents starts a new search.
+
+- **A running TextBox honours MaxLength and Locked** (#5300). Both properties load from the form and can be read and
+  changed from code. MaxLength limits typing, paste, and assignments to Text and SelText. Saved text stays intact when
+  it exceeds the limit, as does existing text when the limit is lowered. Locked blocks user edits, and Cut copies the
+  selection without removing it.
+
+- **Step Into a called standard-module Sub stops at its declaration first**, before its first statement, as measured in VB6 (#5295).
+
+- **The Object Browser lists Form’s methods in the VB library** (#5293), alongside all its measured properties and events. UserControl and PropertyPage retain their existing member lists.
+
+- **Saving a `VERSION 4.00` form preserves its palette mode** (#5274). A `VB.Form` without
+  `PaletteMode` now gains `PaletteMode = 1 'UseZOrder` when saved as `VERSION 5.00`, matching
+  [VB6's measured upgrade](docs/vb6-fidelity-oracle/serialization--file-format-fidelity.md).
+  Existing palette lines and the verbatim designer text shown before saving are preserved.
+
+- **A Line's `DrawMode` saves with VB6's trailing comment** (#5263), preserving the measured spelling
+  and spacing in `.frm` files. The default value is omitted.
+
+- **Math intrinsics follow the project's VB6 or VBA7 target** (#5259). In VB6 and 32-bit VBA7 projects,
+  `Sin`, `Cos`, `Tan`, `Atn` and `Sqr` use the x87 rounding model. In 64-bit VBA7 projects,
+  `Tan` divides the Double results of `Sin` and `Cos`.
+
+- **Text comparison folds the measured full-width digits and letters and kana forms** (#5253).
+  StrComp, Option Compare Text and Collection keys now share the measured kana order,
+  including small and voiced kana and the prolonged and iteration marks. Text searching is unchanged.
+
+- **Deep procedure walks release nested continuations after event-pump suspensions** (Closes #5166). DoEvents, window built-ins such as MsgBox and InputBox, and awaited proxy calls now count toward the existing normal-return unwind yield.
+
+- **PictureBox ScaleWidth and ScaleHeight round the inside to whole pixels** (#5162). Sizes round to
+  whole twips first, half to even, then whole pixels before subtracting the border. Saved and assigned
+  Width and Height keep their existing storage and readback; user scales share the corrected inside.
+
+- **Forms recover saved list items from a cut-short `.frx` record** (#5147). HexIDE logs the load
+  error at the control's declaration. ListBoxes and dropdown-list ComboBoxes can run with the
+  complete items and their data, and Save As writes the recovered records.
+
+- **Late-bound ListBox and ComboBox members report the measured VB6 errors** (#5135), including
+  Collection items, Object/Control function results and CallByName. Missing indexes raise 385,
+  read-only writes raise 383, and List(-2)/List(-3) writes raise 7 while preserving the measured
+  selection movement and item state.
+
+- **ListBox check boxes and columns draw in the designer** (#5133). Saved Style 1 lists show
+  unchecked boxes, and Columns lists flow down then across at the measured 120-pixel pitch.
+  Running lists use VB6’s measured whole-pixel column pitch instead of dividing the inner width evenly.
+
+- **A form whose TabIndex is written in hex, such as `TabIndex = &H3`, keeps its tab order** (part of #4988). The
+  reader refused the value, so the control's siblings were renumbered and a save wrote a different TabIndex into one of
+  them. It now reads the value as VB6 does, and a save writes it in decimal.
+- **An unquoted Tag in a .frm, such as `Tag = abc`, is refused, as VB6 refuses it** (part of #4988). It was read as
+  text and saved back quoted. Now it's logged as an invalid value, the Tag keeps its default, and a save writes the
+  line back as it was, as an unquoted Caption already is.
+
+- **SSTab dimensions accept assignments in every ScaleMode** (#4970). TabHeight and TabMaxWidth
+  convert with the horizontal scale and keep whole HIMETRIC, with exact halves rounded down and
+  positive values that round to zero retained. Millimetre, centimetre and user-scale reads still
+  refuse explicitly, now naming #5439. Closes #4970.
+
+- **The remaining measured coordinate cases run** (#4693). A UserControl saved in User mode without extents
+  uses twips. Its scale members through an Object holding Me or the extender raise 438, and Set of the UserControl base-class
+  name reports the measured compile error. Invalid ScaleX/ScaleY argument counts report compile errors
+  early-bound and error 450 late-bound. A centimetre-loaded PictureBox Line reads and writes its whole-twip
+  endpoints in the container’s current scale, its origin included.
+
+- **Toolbar image bindings and missing alternate images follow the measured VB6 cases** (part of #4407).
+  Rebinding the same list preserves button images, list references bind through Let, invalid objects raise
+  35610 without clearing the previous list, and mismatched populated alternate sizes raise 380. False and
+  Date image selectors are accepted. Saved list names ignore case; unresolved references load and read as
+  error 430. Disabled images without an alternate are embossed, and hot flat buttons use their normal image.
+
+- **The design-time Font dialog offers scripts and sizes for the selected font** (#4338). Script choices write their measured Charsets, open on the saved script and keep it across font changes when supported. MS Sans Serif offers Western alone and its measured bitmap sizes.
+
+- **Stepping passes over `Dim`, `Static` and `Const` declarations** (#4326), matching VB6’s measured F8 stops. `ReDim` remains a step position, and existing declaration breakpoints and Run To Cursor targets still pause.
+
+- **A running report ListView uses its Font for labels, sub-items, headers and label editing** (#2895). Saved bold, italic, underline and strikethrough styles are honoured; runtime font changes redraw the control and update an open editor. Rows and headers grow with the font while retaining the default geometry.
+
+- **Picture properties show their picture kind in the Properties window** (#2715, #2872). Click
+  the value cell and press Delete to clear the picture as one undoable edit.
+
+- **Saving a shared module, class or form preserves each project's edit** (#2756, round 1). Group saves write one changed copy per file and let you choose when several copies changed. After saving, the IDE offers to update the other projects' copies, asking separately before discarding unsaved changes. A per-copy disk check asks before a stale copy overwrites a newer file; unattended saves refuse when consent is needed. Closing or reloading a project stops if a selected shared copy remains unsaved. Dialogs are translated into every shipped language.
+
+- **The form designer’s caption draws the form’s Icon** (#2716), updating when an icon is loaded or
+  undone, and when BorderStyle changes through the Properties window, undo or redo. Forms without an
+  Icon line use the shared neutral form icon; `(None)` keeps the form glyph as a generic window stand-in. Tool-window styles and ControlBox False show no caption icon.
+
+- **SSTab designer saves now match VB6’s measured page records** (#2696). Every tab writes its
+  ControlEnabled flag, and each tab shown in the designer retains an empty TabPicture record in the
+  form’s companion file.
+
+- **Project forms in the Object Browser include their controls and Form properties** beside code declarations in one alphabetical list (#1968). Control arrays appear once, menus include every level, and intrinsic events are omitted. UserControls and PropertyPages use their own designer root properties; root methods remain pending #5293.
+
+- **Saving a PropertyPage in an ActiveX Control project writes `VB_Exposed = True`** (#1661),
+  even without an edit and on its first save. The module and open code window take the same change; the other
+  header lines stay as read, and UserControls keep their existing exposure.
+
+- **Simple Combo Height snaps to whole list rows** (#1655) on load in the designer and at run time,
+  and on measured assignments from code, for the seven measured plain fonts. The edit box uses its
+  measured font height, the list fits whole measured rows, and the next designer save writes the snapped
+  Height. Other fonts and the unmeasured assignment interval retain their previous behaviour.
+
+- **The Standard toolbar shows selection positions and sizes in the Properties window's units** (#1641), rather than pixels: controls use their container's ScaleMode, forms include their frame in twips, and size reads `W x H`. Fractional values keep the Properties window's precision.
+
+- **A form's Properties window now always offers BorderStyle** (#1596). Choosing a different style
+  resets MinButton, MaxButton and ShowInTaskbar as VB6's designer does, with the style and its
+  consequences undone together.
+
+- **References shows each library's measured language** (#1468, part (b)): Standard for LCID 0,
+  English/Standard for 9 and English/United States for 0x409, with localized labels. Other LCIDs retain
+  the previous English/Standard text pending measurement.
+
+- **Copying a container keeps a carried control when its name is already taken** (#1458). A block
+  declaring one control takes its class's next free default name, with its properties and companion
+  records intact. Repeated pastes take successive free names, and undo removes the copy.
+
+- **Missing intrinsic-control members raise trappable error 438 when reached late-bound** (#1433).
+  Reads, writes and calls through Object, Control or Variant reaching the shared missing-member fallback
+  consult VB6's measured member inventory;
+  members VB6 has but HexIDE does not implement still stop the run with a named refusal.
+
+- **Multi-select ListBoxes follow VB6's measured keys, selection and focus rules** (#1424). Home, End, page and letter keys move the focus, with Extended lists selecting from the anchor with Shift. Shift drags use the anchor, Ctrl+Shift clicks keep outside selections, and code selection and item edits maintain the measured focus and anchor.
+
+- **twinBASIC archive sources reach only twinBASIC language servers** (#1122). Source previews require
+  a server claiming their extension and declaring `twinbasic`, so imported VB6 source names cannot
+  produce misleading VB6 diagnostics. Other archive entries and Office modules retain their routing.
+
+- **FlatScrollBar accepts VB6's measured property conversions** (#1097). Its Integer properties and
+  Enabled convert before validation, MousePointer updates the cursor, hidden `[_Value]` reads and
+  writes Value, and Refresh redraws without an error.
+
+- **Slider stores take VB6's measured conversions** (#1091): numeric, Boolean and Text properties coerce before validation, Null preserves the previous value with error 94 (13 through Object), and MousePointer accepts 0–15 and 99 and updates the visible cursor.
+
+- **Continue retries a faulting `Case` expression alone** after Debug, preserving the selector and earlier
+  Case tests instead of running the whole `Select Case` again (#1079). Comma-separated Case lists retain
+  their existing retry behavior pending measurement.
+
+- **Breakpoints follow their statements in an open code window** (#1053). Inserts, pastes, deletes,
+  undo and redo move their conditions with them; deleting a marked line or joining it onto the line
+  above removes its breakpoint. Header refreshes move breakpoints once, including on the first body
+  line. Bookmarks retain their existing behaviour pending #5334.
+
+- **A procedure's locals no longer unlock a renamed variable's Attribute lines** (#1013). The IDE and
+  bundled server count module-level declarations consistently, so adding or deleting a local keeps
+  the run protected, whole-file replacements accepted and its qualifier updated at save.
+
+- **SavePicture writes the measured picture formats instead of stopping the run** (part of #992).
+  It preserves BMP pixels and indexed palettes, saves the measured GIF subset as an indexed BMP,
+  JPEG as a 24-bit BMP, and a single 32×32 icon as an icon, regardless of the destination extension.
+  Empty pictures and missing folders raise the measured VB6 errors; existing destinations and unmeasured layouts still refuse.
+
+- **Forms and PictureBoxes raise Paint and support Refresh** (#991). Paint follows showing, growth,
+  restoring and visibility changes, after Activate on first Show. Refresh raises Paint before returning
+  and restores drawing kept by AutoRedraw; drawing made with AutoRedraw False is discarded by Refresh.
+  AutoRedraw True suppresses Paint, and PictureBoxes raise Resize when their size changes while shown.
+
+- **Typed intrinsic results retain their VB6 type** (#985). The remaining measured conversions, numeric,
+  predicate, colour and formatting functions now use typed Case conversion and arithmetic overflow;
+  `Join` also returns a typed String with a Variant array argument. Unmeasured argument forms keep
+  their existing behaviour. Closes #985.
+
+- **String and Boolean For counters raise VB6’s compile error "Type mismatch" when reached** (#984), before evaluating the header, including under On Error Resume Next. Closes #984.
+
+- **The code window's Object and Procedure boxes follow the caret** (#936), including blank lines and
+  comments before a procedure. Moving away from a handler lets selecting it again navigate back, without
+  caret-driven updates moving focus or generating event stubs.
+
+- **Fixed-size Labels wrap their captions even with WordWrap off** (#921), at runtime and in the designer. Centred captions align each wrapped line independently; AutoSize Labels retain their existing WordWrap behaviour.
+
+- **VB6 control captions show their access-key underlines without Alt** (#919). The form designer and
+  running forms now underline the marked letter in CommandButton, Label, CheckBox, OptionButton and
+  Frame captions.
+
+- **VB6 control edges draw their 3D and Flat bands** (#918). CheckBox and OptionButton wells use the sunken system-colour pair, or two WindowFrame pixels at Flat. TextBox models and saves Appearance, drawing a sunken pair or one WindowFrame pixel; BorderStyle 0 keeps its previous drawing. CommandButton's raised edge uses whole pixels, retaining its pressed sunken style and caption placement.
+
+- **Rounded Rectangle and Rounded Square now have visibly rounded, circular corners** (#916),
+  using VB6’s measured quarter-side corner ellipse instead of a radius of 1% of each side.
+  The designer and running forms share the correction; Rounded Square remains centred.
+
+- **CommandButton Style controls whether BackColor is painted** (#913). Standard buttons paint the
+  button face in the designer and at run time; Graphical buttons paint their stored BackColor. Style
+  appears in Properties, saves in VB6’s position, reads as an Integer and refuses runtime assignments
+  with error 382.
+
+- **An in-box run shuts out the form designer while running or paused** (#870), so designer changes cannot
+  move breakpoints away from the running program's line numbers. Designer tabs keep their undo history,
+  selection and position for End; Toolbox, Properties and Form Layout return only if previously showing.
+  Designer commands and automation refuse changes until the run ends; other View commands and their keys
+  keep working when the focused designer leaves the dock. External debug sessions are unchanged.
+
+- **Break When Value Is True watches break once when their value becomes true** (#869), including Strings that
+  CBool reads as True or cannot convert, as measured in VB6. Conditional breakpoints keep their existing rule.
+  The String `"0"` keeps not breaking while VB6's repeated breaks remain unexplained.
+
+- **Image is available in the toolbox and through designer automation** (#860). An empty Image shows
+  VB6’s grey dashed outline in the designer, so it remains visible when deselected; a running form still
+  draws nothing there.
+
+- **The Menu Editor checks names when OK is pressed** (#853). Invalid names, captioned items without names,
+  control-name collisions and missing or out-of-order menu-array indexes show the measured refusal and keep the
+  editor open with the faulty row selected. Next still allows unfinished names.
+
+- **A program's message box holds every loaded form until it is answered** (#834). Other forms take no
+  clicks while it waits, and hiding and showing its own form no longer lets clicks through. Overlapping
+  boxes keep the forms held until the last answer; each form keeps the program's own Enabled setting
+  and its controls keep their appearance.
+  Timer scheduling is unchanged.
+
+- **A program’s MsgBox honours its default-button bits and Enter/Escape** (#827). The default takes
+  focus, Enter answers the focused button, and Escape answers as closing does. Both keys require
+  a complete press and release, in the IDE and the Standalone runner. Closes #827.
+
+- **`Load` copies a control-array template’s current properties** (#807), including Label colours,
+  caption, position, size, Tag, Enabled, FontBold and Alignment, and TextBox Text. Changes made before
+  loading an element now carry over instead of reverting to the `.frm` values; new elements still start hidden.
+
+- **Intrinsic controls read and write their default properties in Let assignments** (part of #790): TextBox, ListBox and ComboBox use Text; Label and Frame use Caption; buttons and scroll bars use Value; Shape uses Shape, with writes through As Object. Remaining control defaults retain their explicit refusal.
+
+- **Palette colours retain their OLE value** when assigned at run time or loaded from a `.frm`, and paint as the RGB of their low three bytes, matching the measured VB6 behaviour. Saving a form preserves the palette colour's high byte. Closes #786.
+
+- **Find Next finds adjacent matches when searching down** (#704). Plain-text and pattern searches resume at the end of the selection, including when the caret is at its start, without finding overlapping matches.
+
+- **The run-time error dialog refuses a close without an answer** (#607). Its close box and Alt+F4 leave it open, as Escape already does. End and Debug still answer it, and closing it from code or closing its owner still works.
+
+- **Signed exponents on whole numbers parse in the bundled VB6 server** (#482). Valid literals such as
+  `1E+30` no longer receive a syntax diagnostic, including in constants and conditional directives.
+
+- **View > Last Position now returns to the lines VB6 remembers** (#69): edited lines, Definition and
+  Find origins, and the caret at run start. Its eight entries cycle, cross code windows and reopen closed
+  ones.
+- **Ctrl+Shift+F2 now goes to Last Position, as in VB6** (#69), and Cmd+Shift+F2 on macOS. Clear All
+  Bookmarks no longer has a key. If you used it, remap it in Tools > Options > Environment > Keymap. It's
+  still on the Edit > Bookmarks menu and the toolbar.
+
+### Security
+
+- **Disabling an add-in, revoking its consent, or a revocation list naming it, takes out everything it registered at
+  once** (#5661). Its
+  menus, commands, tool windows, Options pages and project templates now go immediately, as its language servers
+  already did, including ones it registered after it started. Before, a revoked add-in's later tool windows and
+  Options pages stayed until HexIDE restarted. Its code still unloads at the next restart, and Options says so.
+
+- **A project's names can no longer put Make's files outside their folder** (#5622). A form's or module's name, the
+  project's `Name` and `ExeName32` were each joined onto a folder unchecked, so a project from elsewhere could make File >
+  Make write a member's file above its staging folder, or Make Project Group, Make with VB6 and Start with VB6 write and
+  start a program beside the project's folder. Each is now refused before anything is written, naming the field. A
+  path in `ExeName32` is refused, though VB6 accepts one when building in place; `Path32` still names the folder.
+
+- **Disabling an add-in, or revoking its consent, now takes out the controls it registered** (#5601). The toolbox drops their items and the designer stops offering their classes, as the add-in's other contributions already went. The Basic provider's controls stay.
+
+- **A package can no longer take HexIDE's own add-in ids** (#5597). A package whose manifest id is `hexide.` or under it, in any case, loads only if HexIDE's first-party key signed it; otherwise it's listed with an error naming the reserved id. What an add-in contributed is now kept by owner, so disabling or revoking a package that names the Basic provider's id no longer takes out the provider's themes, text or designer drawer.
+
+- **HexIDE checks the add-in revocation list every hour, not only at startup** (#5577). A session left open for days
+  used to keep running an add-in revoked after it started. The check runs in the background while any add-in is
+  installed, asks for the list only if it has changed, and stops when `revocationListUrl` is empty. When a newer list
+  revokes a loaded add-in, HexIDE marks it Revoked and takes out its menus, commands, tool windows and language
+  servers. It also stops sending it events. Its code stays loaded until HexIDE closes, so a notice names the add-in
+  and offers to close HexIDE, with the usual prompts to save; the next start refuses it. Options → Add-Ins now says
+  when the list was last checked, that the last check failed, or that checking is off.
+
+- **A revoked first-party add-in build is now refused on a default install** (#5572). HexIDE fetched the published
+  revocation list at startup only when a third-party add-in was installed, so with only the bundled add-ins it never
+  saw a revocation of one of them until HexIDE itself was updated. It now fetches whenever any add-in is installed,
+  with the same three-second limit, and starts normally if hexide.io can't be reached.
+
+- **A language server entry that only connects is announced, as a new command is** (#5465). Before, an entry in
+  `lsp-servers.json` with no `command` and a `tcp` or `websocket` `connect` endpoint was never announced. Anything
+  able to write that file could make HexIDE dial any host, another machine included, and send it the project's
+  folder (a path under the user's profile) in `initialize`, then the open documents, unannounced. The address an
+  entry dials is now part of what the seen store records, so a new or changed address is announced at startup and
+  confirmed before a test launch. Entries that only connect, and `tcp` entries with both a command and a `connect`
+  endpoint, are announced once after upgrading.
+
+- **Running the release workflow again for a published release is refused before anything is built** (#5424). It used
+  to replace that release's downloads, the signed add-ins and the installer among them, with a build of whatever commit
+  the new run was on, under the old tag. A draft release can still be re-run until it is published. The release job
+  checks again just before uploading, in case the draft was published while the run built.
+
+- **The add-in revocation list can name a signing key** (#5315). A stolen publisher key can now be revoked on its own,
+  leaving the record issued for the publisher's new key standing. A revoked first-party key stops the add-ins signed
+  with it. A revoked marketplace intermediate key stops the add-ins under it, except first-party ones. Earlier
+  versions ignore key revocations and still apply the rest of the list. The add-in packer won't issue a revoked key,
+  leaves a key replacement away from one to the maintainer, and won't sign a revocation list HexIDE would ignore.
+
+- **A release signs its first-party add-ins in a job that builds nothing** (#4740). The signing key used to sit on every
+  release build runner while each package's build-time code ran. Now only a separate signing job receives it, scoped to
+  a GitHub environment. That job runs the add-in packer, built elsewhere without the key, and the build runners copy in
+  the signed packages. The release downloads are unchanged.
+
 ## [0.7.0] — 2026-11-23
 
 ### Added
@@ -7487,7 +8121,8 @@ binary could not be identified.
   native payloads for every platform SkiaSharp ships, so the Windows archive carried Linux binaries and
   the download was six times larger than it needed to be.
 
-[Unreleased]: https://github.com/hexide-io/HexIDE/compare/v0.7.0...HEAD
+[Unreleased]: https://github.com/hexide-io/HexIDE/compare/v0.8.0...HEAD
+[0.8.0]: https://github.com/hexide-io/HexIDE/compare/v0.7.0...v0.8.0
 [0.7.0]: https://github.com/hexide-io/HexIDE/compare/v0.6.2...v0.7.0
 [0.6.2]: https://github.com/hexide-io/HexIDE/compare/v0.6.1...v0.6.2
 [0.6.1]: https://github.com/hexide-io/HexIDE/compare/v0.6.0...v0.6.1
