@@ -199,6 +199,7 @@ server can't tell which a file is.
 An empty `If True Then:` line is accepted without requiring `End If` (#223); the following line is
 an independent statement. Both grammars also accept leading empty colon statements and labels before
 `End If`, using the measured label-name list.
+The server also accepts `If x Then: Else` with both branches empty. [#5872](https://github.com/hexide-io/HexIDE/issues/5872)
 
 Whitespace-only offending tokens are named `end of line` in unexpected-input and syntax-error-near
 messages, rather than shown as empty quotes (#665). Null, empty and EOF tokens still read `end of file`.

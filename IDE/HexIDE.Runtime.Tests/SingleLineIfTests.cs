@@ -20,6 +20,57 @@ namespace HexIDE.Runtime.Tests;
 /// </summary>
 public class SingleLineIfTests : BaseVBTestFixture
 {
+    // VB6 SP6 native and p-code runs agree for each call:
+    // https://github.com/hexide-io/HexIDE/issues/5872
+    [Theory]
+    [InlineData("If x Then Else", "True")]
+    [InlineData("If x Then Else", "False")]
+    [InlineData("If x Then: Else", "True")]
+    [InlineData("If x Then: Else", "False")]
+    [InlineData("If x Then Else L \"e\"", "True")]
+    [InlineData("If x Then Else L \"e\"", "False", "e")]
+    [InlineData("If x Then\nL \"t\"\nElseIf y Then L \"ei\"\nEnd If", "True, True", "t")]
+    [InlineData("If x Then\nL \"t\"\nElseIf y Then L \"ei\"\nEnd If", "False, True", "ei")]
+    [InlineData("If x Then\nL \"t\"\nElseIf y Then L \"ei\"\nEnd If", "False, False")]
+    [InlineData("If x Then 100 Else 200\n100 L \"a\"\n200 L \"b\"", "True", "a", "b")]
+    [InlineData("If x Then 100 Else 200\n100 L \"a\"\n200 L \"b\"", "False", "b")]
+    [InlineData("If x Then 100\nL \"f\"\n100 L \"a\"", "True", "a")]
+    [InlineData("If x Then 100\nL \"f\"\n100 L \"a\"", "False", "f", "a")]
+    [InlineData("If x Then L \"t\" Else 200\nL \"n\"\nExit Sub\n200 L \"b\"", "True", "t", "n")]
+    [InlineData("If x Then L \"t\" Else 200\nL \"n\"\nExit Sub\n200 L \"b\"", "False", "b")]
+    [InlineData("If x Then Else: L \"e\"\nL \"n\"", "True", "n")]
+    [InlineData("If x Then Else: L \"e\"\nL \"n\"", "False", "e", "n")]
+    public async Task MeasuredIssue5872Cases(string body, string arguments, params string[] expected)
+    {
+        await Run($"""
+            Check {arguments}
+
+            Sub Check(ByVal x As Boolean, Optional ByVal y As Boolean)
+                {body}
+            End Sub
+
+            Sub L(ByVal entry As String)
+                Debug.Print entry
+            End Sub
+            """);
+
+        AssertDebugLog(expected.Select(s => new Vb6Value(s)).ToList());
+    }
+
+    [Fact]
+    public async Task AnEmptyThenWithoutAColonOrElseIsStillRefused()
+    {
+        Func<Task> run = () => Run("Dim c As Boolean\nIf c Then Rem nothing\n");
+        await run.Should().ThrowAsync<VBCompileErrorException>();
+    }
+
+    [Fact]
+    public async Task RemStillLeavesAnEmptyElse()
+    {
+        await Run("Dim c As Boolean, x As Integer\nc = True\nIf c Then x = 1 Else Rem nothing\nDebug.Print x\n");
+        AssertDebugLog([new Vb6Value(1)]);
+    }
+
     [Fact]
     public async Task AColonJoinedTail_BelongsToTheThenBranch()
     {

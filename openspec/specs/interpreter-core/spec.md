@@ -1217,6 +1217,27 @@ without calling the label as a procedure.
 - **WHEN** a true If prints `T` and closes with `Fin: End If`, followed by a print of `AFTER`
 - **THEN** it prints both `T` and `AFTER` without attempting to call `Fin`
 
+### Requirement: Measured same-line If branches SHALL run
+
+The interpreter SHALL accept the measured empty branches, same-line ElseIf statements, and implicit
+line-number jumps. [#5872](https://github.com/hexide-io/HexIDE/issues/5872)
+
+#### Scenario: Empty Then and Else
+- **WHEN** `If x Then Else` or `If x Then: Else` executes
+- **THEN** execution continues after the If for either value of `x`
+
+#### Scenario: Else after an empty Then
+- **WHEN** `If x Then Else Debug.Print "e"` or `If x Then Else: Debug.Print "e"` executes
+- **THEN** it prints `e` only when `x` is False
+
+#### Scenario: A statement on the ElseIf line
+- **WHEN** an `ElseIf y Then Debug.Print "ei"` branch is selected
+- **THEN** its first statement prints `ei`
+
+#### Scenario: A line number as a branch target
+- **WHEN** the selected branch is a bare line number after Then or Else
+- **THEN** execution jumps to that line using the rules for `GoTo`
+
 ### Requirement: A jump to a closing line SHALL end the block it is in
 A line number or label MAY stand on the line that closes a block or opens its next part, a procedure's End included. A
 jump to one from inside its construct SHALL end the block it is in as if that block had run to its end, so a loop goes

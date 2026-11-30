@@ -596,7 +596,7 @@ ifThenElseStmt
     // whitespace had nothing to match - inlineIfBody's own leading `(WS? COLON WS?)*` already admits the
     // colon. Safe by adjacency: `ThenX` lexes as one IDENTIFIER. Mirrored from the interpreter's grammar.
     : IF WS ifConditionStmt WS THEN WS? ((inlineIfBody | lineNumber) (WS? ELSE (WS (inlineIfBody | lineNumber))?)? | ELSE (WS (inlineIfBody | lineNumber))?) # inlineIfThenElse
-    | IF WS ifConditionStmt WS THEN WS? COLON WS? # inlineIfThenElse
+    | IF WS ifConditionStmt WS THEN WS? COLON WS? ELSE? # inlineIfThenElse
     | ifBlockStmt ifElseIfBlockStmt* ifElseBlockStmt? END_IF             # blockIfThenElse
     ;
 
