@@ -788,21 +788,9 @@ public partial class ProjectService : IProjectService
     /// <summary>Called with each project a group opens, just before it is opened; for tests (#5920).</summary>
     internal Action<string>? OpeningGroupProject { get; set; }
 
-    /// <summary>
-    /// Whether a project a group names may be opened (#5920): not refused on its text (<see cref="ProjectPathReach"/>), and
-    /// resolved somewhere local, a link on the way included, or else on the group's own network share, which opening the
-    /// group already reached. <see cref="TypeLibrary.TypeLibReader.IsLocalPath"/> answers a network path without touching it.
-    /// </summary>
-    internal static bool MayOpenFromGroup(string written, string resolved, string groupDir)
-    {
-        if (ProjectPathReach.Of(written) != ProjectPathReach.Refusal.None)
-            return false;
-        if (TypeLibrary.TypeLibReader.IsLocalPath(resolved))
-            return true;
-        var share = Path.GetPathRoot(groupDir);
-        return share is { Length: > 2 } && share[0] is '\\' or '/' && share[1] is '\\' or '/'
-            && string.Equals(Path.GetPathRoot(resolved), share, StringComparison.OrdinalIgnoreCase);
-    }
+    /// <summary>Whether a project a group names may be opened: <see cref="ProjectPathReach.MayOpen"/> (#5920).</summary>
+    internal static bool MayOpenFromGroup(string written, string resolved, string groupDir) =>
+        ProjectPathReach.MayOpen(written, resolved, groupDir);
 
     private async Task OpenGroupFromPath(string groupPath, IProjectFileFormat groupFormat)
     {
