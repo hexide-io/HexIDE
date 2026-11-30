@@ -208,6 +208,21 @@ updating; they just don't apply it.
 
 `verify-revocations` fails such a list, with exit 2, even when its signature verifies.
 
+## The package format number
+
+`pack` writes `schema` into `addin.json`: the package format number, `AddinManifest.CurrentSchema`. Every release from
+v0.3.0 checks it before any trust check, so a HexIDE given a package whose number is newer than it knows refuses it as
+incompatible, naming the schema it requires and the one the build supports, rather than as untrusted.
+
+**Raise it whenever an older HexIDE would refuse or misread a package from the new packer:** a new file beside the
+payload, a record field an older verifier must act on, or a change to how a field is read. A field an older verifier can
+skip doesn't need it, since verifiers ignore manifest fields they don't know. Don't predict a product version for this:
+`--min-hexide-version` is a publisher's own floor, for an API their add-in needs.
+
+`PackageFormatTests` pins the files `pack` writes beside the payload and each record's fields against the number, so a
+change to the format fails there until someone decides (#5897). #5316 added `root.pub` without raising the number, and
+v0.7.0 refused the new packages as untrusted.
+
 ## Replacing package output
 
 `pack --out` accepts a new or empty directory, or an unchanged package signed with the supplied trust directory's

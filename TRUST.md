@@ -136,6 +136,12 @@ signed under a root it doesn't carry, and shows that root's fingerprint, so a us
 [canonical fingerprints](#canonical-fingerprints) a newer release publishes. HexIDE shows the fingerprint only when the
 add-in's chain really verifies under that key, and never trusts it.
 
+A package also records its format, as `schema` in `addin.json`. A HexIDE older than that format refuses the add-in as
+needing a newer HexIDE, not as untrusted. So when you repack with a newer packer, check whether the number rose
+(`AddinManifest.CurrentSchema`, and the packer's changelog), and if it did, raise the minimum HexIDE your release notes
+give. The packer README's [package format number](IDE/HexIDE.AddinPacker/README.md#the-package-format-number) section
+says when it rises.
+
 Publish your add-in signing key's fingerprint somewhere users already trust you (your website, repo, or
 release notes). A user can then compare it against the **Publisher** row in HexIDE's trust inspector.
 The fingerprint identifies the key independently of the issued display name.
