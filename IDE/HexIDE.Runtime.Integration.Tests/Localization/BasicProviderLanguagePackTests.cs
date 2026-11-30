@@ -10,7 +10,7 @@ public class BasicProviderLanguagePackTests
         stream.Should().NotBeNull();
         using var pack = System.Text.Json.JsonDocument.Parse(stream!);
         var strings = pack.RootElement.GetProperty("strings");
-        strings.EnumerateObject().Should().HaveCount(113);
+        strings.EnumerateObject().Should().HaveCount(114);
         foreach (var key in new[] { "Str.Standalone.WaylandUnavailableEnvironment", "Str.ProjectRunner.NotImplementedYet" })
             strings.GetProperty(key).GetString().Should().NotBeNullOrWhiteSpace();
     }

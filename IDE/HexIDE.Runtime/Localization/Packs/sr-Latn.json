@@ -105,6 +105,7 @@
     "Str.ProjectLoad.FormFailedWithReason": "Nije moguće učitati obrazac {0}: {1}",
     "Str.ProjectLoad.ParseFailed": "Nije moguće raščlaniti datoteku obrasca: {0}",
     "Str.ProjectLoad.InvalidForm": "Ovo nije važeća datoteka obrasca",
+    "Str.ProjectLoad.NestingTooDeep": "Kontrola {0} je ugnežđena na dubini od {1} nivoa. HexIDE učitava obrasce ugnežđene najviše {2} nivoa duboko.",
     "Str.ProjectLoad.UnknownControl": "Klasa {0} kontrole {1} nije podržana klasa kontrole — sačuvana je kao nepoznata.",
     "Str.ProjectLoad.InvalidValue": "Svojstvo {0} u {1} imalo je nevažeću vrednost.",
     "Str.ProjectLoad.MissingOffset": "Svojstvo {0} u {1}: pomeraj u .frx datoteci nije pronađen.",

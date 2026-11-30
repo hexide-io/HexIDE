@@ -15,6 +15,14 @@ public class BracketedMemberTests : BaseVBTestFixture
             .ambiguousIdentifier().GetText().Should().Be(expression.Split('!')[1]);
     }
 
+    [Fact]
+    public void OrdinaryBracketedNameKeepsFollowingOperatorOutsideName()
+    {
+        var interpreter = new BasicInterpreter(new MockStdLib(debug, written, dialogs), context, rootEnv, "");
+        var sum = interpreter.ParseValueStmt("[Print] + 1").Should().BeOfType<VB6Parser.VsAddContext>().Subject;
+        sum.valueStmt(0).GetText().Should().Be("[Print]");
+    }
+
     [Theory]
     [InlineData("Foo", 1L)]
     [InlineData("[_Sentinel]", 2L)]
@@ -84,6 +92,62 @@ public class BracketedMemberTests : BaseVBTestFixture
             """);
 
         AssertDebugLog([new Vb6Value(7L), new Vb6Value(7L)]);
+    }
+
+    [Theory]
+    [InlineData("Bar = 1\n    [_] = 5", "[_]", 5L, "E.[_]", 5L)]
+    [InlineData("[_]\n    Baz", "[_]", 0L, "Baz", 1L)]
+    [InlineData("[Ver1.5] = 15\n    Ver2 = 20", "[Ver1.5]", 15L, "E.[Ver1.5]", 15L)]
+    [InlineData("[Ver1.5] = 15", "[Ver1.5] + 1", 16L)]
+    [InlineData("[a!b] = 4", "[a!b]", 4L, "E.[a!b]", 4L)]
+    [InlineData("[a b] = 3", "[a b]", 3L)]
+    [InlineData("[] = 7")]
+    public async Task EnumMemberWithBracketedTextCanBeDeclaredAndRead(
+        string members, string? read = null, long expected = 0, string? otherRead = null, long otherExpected = 0)
+    {
+        // Native and p-code builds and reads measured in https://github.com/hexide-io/HexIDE/issues/5833.
+        var reads = read is null ? "" : $"v = {read}\n    Debug.Print v";
+        if (otherRead is not null)
+            reads += $"\n    v = {otherRead}\n    Debug.Print v";
+
+        await Run($"""
+            Option Explicit
+
+            Private Enum E
+                {members}
+            End Enum
+
+            Sub Main()
+                Dim v As E
+                {reads}
+            End Sub
+            Main
+            """);
+
+        List<Vb6Value> expectedLog = read is null ? [] :
+            otherRead is null ? [new Vb6Value(expected)] : [new Vb6Value(expected), new Vb6Value(otherExpected)];
+        AssertDebugLog(expectedLog);
+    }
+
+    [Theory]
+    [InlineData("Dim [Ver1.5] As Long")]
+    // #5833 leaves reads of an empty bracketed name refused pending measurement.
+    [InlineData("v = []")]
+    [InlineData("v = E.[]")]
+    public async Task UnsupportedBracketedNameStillFailsToParse(string statement)
+    {
+        Func<Task> run = () => Run($"""
+            Private Enum E
+                X = 1
+            End Enum
+
+            Sub Main()
+                Dim v As E
+                {statement}
+            End Sub
+            Main
+            """);
+        await run.Should().ThrowAsync<VBCompileErrorException>();
     }
 
     [Theory]

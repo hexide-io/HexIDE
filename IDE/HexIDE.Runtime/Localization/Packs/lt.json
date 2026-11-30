@@ -105,6 +105,7 @@
     "Str.ProjectLoad.FormFailedWithReason": "Nepavyko įkelti formos {0}: {1}",
     "Str.ProjectLoad.ParseFailed": "Nepavyko išanalizuoti formos failo: {0}",
     "Str.ProjectLoad.InvalidForm": "Tai netinkamas formos failas",
+    "Str.ProjectLoad.NestingTooDeep": "Valdiklis {0} įdėtas {1} lygių gylyje. HexIDE įkelia formas, kurių įdėjimo gylis neviršija {2} lygių.",
     "Str.ProjectLoad.UnknownControl": "Valdiklio {1} klasė {0} nepalaikoma — išsaugota kaip nežinoma.",
     "Str.ProjectLoad.InvalidValue": "Savybės {0} objekte {1} reikšmė buvo netinkama.",
     "Str.ProjectLoad.MissingOffset": "Savybė {0} objekte {1}: .frx poslinkis nerastas.",

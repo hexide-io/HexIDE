@@ -1,3 +1,4 @@
+using System.Buffers.Binary;
 using System.IO;
 using System.Numerics;
 using System.Text;
@@ -53,14 +54,24 @@ internal sealed class VbPropertyBag : ICSharpAsyncProxy, ICSharpPropertyBag
         if (args.Count > max) throw new VBCompileErrorException("Wrong number of arguments or invalid property assignment");
     }
 
+    internal static bool HasNameArgument(string member, int count) =>
+        count is 2 or 3 && member.Equals("WriteProperty", StringComparison.OrdinalIgnoreCase)
+        || count is 1 or 2 && member.Equals("ReadProperty", StringComparison.OrdinalIgnoreCase);
+
+    internal static bool IsEarlyBound(Vb6Value reference) =>
+        reference.DeclaredAs?.Equals("PropertyBag", StringComparison.OrdinalIgnoreCase) == true;
+
     // SP6 native/p-code: #4741, remaining standalone-bag measurements (2026-11-20).
     internal static Exception? LateBound(Vb6Value reference, VBCompileErrorException error, string member)
     {
-        if (reference.DeclaredAs?.Equals("PropertyBag", StringComparison.OrdinalIgnoreCase) == true)
+        if (IsEarlyBound(reference))
+        {
             // Early-bound Contents(0) may index the returned array, as a Variant-returning property can; unmeasured.
+            // 2026-11-30: the single subscript was measured and is handled before dispatch. Other counts stay refused.
             return member.Equals("Contents", StringComparison.OrdinalIgnoreCase)
                 ? new NotImplementedException("Early-bound PropertyBag.Contents with arguments is unmeasured (#4741)")
                 : null;
+        }
         if (error.Message.Contains("Method or data member not found"))
             return new VBRunTimeException(VBStandardError.ObjectDoesntSupportThisPropertyOrMethod);
         if (error.Message.Contains("Argument not optional") || error.Message.Contains("Wrong number of arguments"))
@@ -73,7 +84,13 @@ internal sealed class VbPropertyBag : ICSharpAsyncProxy, ICSharpPropertyBag
     {
         if (value.IsNull)
             throw new VBRunTimeException(reading ? VBStandardError.TypeMismatch : VBStandardError.InvalidUseOfNull);
-        if (IsObject(value) || value.Value is VBArray || value.Type == Vb6Value.ValueType.Error)
+        if (IsObject(value) && value.Value is null)
+            throw new VBRunTimeException(VBStandardError.ObjectVariableOrWithBlockVariableNotSet);
+        if (!reading && value.Value is VbCollection && VbCollection.IsEarlyBound(value))
+            throw new VBCompileErrorException("Argument not optional");
+        if (value.Value is VBArray array && IsByteArray(array))
+            value = Vb6Value.FromStringBytes(ArrayBytes(array));
+        if (value.Value is VBArray or VbCollection || value.IsOddByteString)
             throw new NotImplementedException("PropertyBag name conversion is unmeasured (#4741)");
         var name = VbDisplay.ToText(value);
         if (name.Length == 0) throw Invalid();
@@ -84,25 +101,42 @@ internal sealed class VbPropertyBag : ICSharpAsyncProxy, ICSharpPropertyBag
         || value.Type == Vb6Value.ValueType.CSharpProxyObject || value.Type == Vb6Value.ValueType.Control
         || value.Type == Vb6Value.ValueType.Nothing;
 
+    private static bool IsByteArray(VBArray array) => array.ElementType == Vb6Value.ValueType.Byte && array.Rank == 1;
+
     private static bool EqualsDefault(Vb6Value value, Vb6Value fallback)
     {
+        // #4741, 2026-11-30: comparing objects does not read a default member.
         if (IsObject(value) || IsObject(fallback))
+            return IsObject(value) && IsObject(fallback) && ReferenceEquals(value.Value, fallback.Value);
+        // An Error default was never measured, and assignment's rule for it (#2520) need not be OLE's conversion.
+        // 2026-11-30: equal Error values omit the entry, and neither direction of Error/Integer compares equal.
+        if (value.Type == Vb6Value.ValueType.Error || fallback.Type == Vb6Value.ValueType.Error)
         {
-            if (IsObject(value) && IsObject(fallback) && fallback.Value is null or ControlFont
-                && (value.Value is null || fallback.Value is null))
-                return value.Value is null && fallback.Value is null;
+            if (value.Type == fallback.Type) return value.Equals(fallback);
+            if (value.Type == Vb6Value.ValueType.Integer || fallback.Type == Vb6Value.ValueType.Integer) return false;
             throw UnmeasuredComparison();
         }
-        if (value.Value is VBArray || value.Type == Vb6Value.ValueType.Error) throw UnmeasuredComparison();
-        // An Error default was never measured, and assignment's rule for it (#2520) need not be OLE's conversion.
-        if (fallback.Type == Vb6Value.ValueType.Error) throw UnmeasuredComparison();
-        // OLE converts a Byte array to a String, so a String against an array default may compare equal. Unmeasured.
-        if (fallback.Value is VBArray && value.Type == Vb6Value.ValueType.String) throw UnmeasuredComparison();
-        if (value.IsNull)
+        if (value.Value is VBArray storedArray)
         {
-            if (fallback.Value is VBArray) throw UnmeasuredComparison();
-            return true;
+            if (ReferenceEquals(storedArray, fallback.Value)) return true;
+            if (fallback.Type == Vb6Value.ValueType.String) return false;
+            throw UnmeasuredComparison();
         }
+        // OLE converts a Byte array to a String, so a String against an array default may compare equal. Unmeasured.
+        // 2026-11-30: the "ab" and Null pairings with a Byte array were measured.
+        if (fallback.Value is VBArray defaultArray)
+        {
+            if (value.Type == Vb6Value.ValueType.String)
+            {
+                if (!IsByteArray(defaultArray)) throw UnmeasuredComparison();
+                var converted = Vb6Value.FromStringBytes(ArrayBytes(defaultArray));
+                if (converted.IsOddByteString) throw UnmeasuredComparison();
+                return value.Equals(converted);
+            }
+            if (value.IsNull && !IsByteArray(defaultArray)) throw UnmeasuredComparison();
+            return false;
+        }
+        if (value.IsNull) return true;
         if (fallback.IsNull) return false;
         if (value.Type == Vb6Value.ValueType.EmptyVariant)
         {
@@ -115,12 +149,9 @@ internal sealed class VbPropertyBag : ICSharpAsyncProxy, ICSharpPropertyBag
         {
             // Automation's Boolean-to-String is not VB's "True"/"False". Only this comparison
             // is measured; do not expose an inferred conversion value (#4741, section 2).
+            // 2026-11-30: "-1"/True and "0"/False both compare equal.
             if (value.Type == Vb6Value.ValueType.String && fallback.Type == Vb6Value.ValueType.Boolean)
-            {
-                if ((string)value.Value! == "True" && (bool)fallback.Value!) return false;
-                throw new NotImplementedException("PropertyBag Boolean-to-String default comparison is unmeasured (#4741)");
-            }
-            if (fallback.Value is VBArray) return false;
+                return (string)value.Value! == ((bool)fallback.Value! ? "-1" : "0");
             var converted = VbNumeric.CoerceOnStore(fallback, value.Type, null);
             var comparison = value.TryCompareTo(converted) ?? throw UnmeasuredComparison();
             return comparison == 0;
@@ -156,13 +187,18 @@ internal sealed class VbPropertyBag : ICSharpAsyncProxy, ICSharpPropertyBag
     public bool TrySetProperty(string name, Vb6Value value)
     {
         if (!name.Equals("Contents", StringComparison.OrdinalIgnoreCase)) return false;
-        if (value.Value is not VBArray array || array.ElementType != Vb6Value.ValueType.Byte || array.Rank != 1)
+        if (value.Value is not VBArray array || !IsByteArray(array))
             throw new VBRunTimeException(VBStandardError.TypeMismatch);
-        var bytes = new byte[array.Length()];
-        for (var i = 0; i < bytes.Length; i++) bytes[i] = (byte)array.GetValue([array.LowerBound() + i]).Value!;
-        var parsed = Decode(bytes);
+        var parsed = Decode(ArrayBytes(array));
         entries = parsed;
         return true;
+    }
+
+    private static byte[] ArrayBytes(VBArray array)
+    {
+        var bytes = new byte[array.Length()];
+        for (var i = 0; i < bytes.Length; i++) bytes[i] = (byte)array.GetValue([array.LowerBound() + i]).Value!;
+        return bytes;
     }
 
     internal static Vb6Value Bytes(byte[] bytes, int lower = 0)
@@ -213,7 +249,7 @@ internal sealed class VbPropertyBag : ICSharpAsyncProxy, ICSharpPropertyBag
         var type = value.Type;
         if (value.Value is VBArray array)
         {
-            if (array.ElementType != Vb6Value.ValueType.Byte || array.Rank != 1)
+            if (!IsByteArray(array))
                 throw new VBRunTimeException(new VBStandardError(328, "Illegal parameter.  Can't write arrays"));
             return 0x2011;
         }
@@ -230,13 +266,15 @@ internal sealed class VbPropertyBag : ICSharpAsyncProxy, ICSharpPropertyBag
             throw new VBRunTimeException(new VBStandardError(330, "Illegal parameter.  Can't write object because it does not support persistence."));
         if (type == Vb6Value.ValueType.Object || type == Vb6Value.ValueType.Nothing || type == Vb6Value.ValueType.CSharpProxyObject || type == Vb6Value.ValueType.Control)
         {
-            if (value.Value is null or ControlFont) return 9;
+            if (value.Value is null or ControlFont or PanelPicture) return 9;
             throw Objects();
         }
         if (type == Vb6Value.ValueType.Error) return 10;
         if (type == Vb6Value.ValueType.Boolean) return 11;
         if (type == Vb6Value.ValueType.Decimal) return 14;
         if (type == Vb6Value.ValueType.Byte) return 17;
+        if (value.Value is VbUdt { IsPrivate: true })
+            throw new VBCompileErrorException("Only user-defined types defined in public object modules can be coerced to or from a variant or passed to late-bound functions");
         throw new NotImplementedException("PropertyBag value type is not implemented (#4741)");
     }
 
@@ -258,6 +296,7 @@ internal sealed class VbPropertyBag : ICSharpAsyncProxy, ICSharpPropertyBag
                 return;
             case 9:
                 if (value.Value is ControlFont font) font.Persistence.Write(writer);
+                else if (value.Value is PanelPicture picture) WritePicture(writer, picture);
                 else writer.Write(new byte[16]);
                 return;
             case 10: writer.Write(0x800A0000u | (ushort)value.Value!); return;
@@ -344,6 +383,8 @@ internal sealed class VbPropertyBag : ICSharpAsyncProxy, ICSharpPropertyBag
                 if (clsid.Length != 16) throw Invalid();
                 if (clsid.AsSpan().SequenceEqual(PropertyBagFont.Clsid))
                     return new Vb6Value(ControlFont.FromPersistence(PropertyBagFont.Read(reader)));
+                if (clsid.AsSpan().SequenceEqual(PanelPicture.PersistenceClsid))
+                    return new Vb6Value(ReadPicture(reader));
                 foreach (var b in clsid) if (b != 0) throw Objects();
                 return Vb6Value.Nothing;
             case 10:
@@ -367,6 +408,46 @@ internal sealed class VbPropertyBag : ICSharpAsyncProxy, ICSharpPropertyBag
                 return Bytes(reader.ReadBytes(count), lower);
             default: throw Invalid();
         }
+    }
+
+    // #4741, 2026-11-30 (oracle PR #5892): empty pictures and loaded 24-bit BMPs share the "lt" header.
+    private static void WritePicture(BinaryWriter writer, PanelPicture picture)
+    {
+        var file = picture.FileBytes;
+        RequireMeasuredPicture(file);
+        writer.Write(PanelPicture.PersistenceClsid);
+        writer.Write(PanelPicture.PersistenceTag);
+        writer.Write(file.Length);
+        writer.Write(file);
+    }
+
+    private static PanelPicture ReadPicture(BinaryReader reader)
+    {
+        if (reader.ReadUInt32() != PanelPicture.PersistenceTag) throw Objects();
+        var length = reader.ReadInt32();
+        if (length < 0 || length > reader.BaseStream.Length - reader.BaseStream.Position) throw Invalid();
+        var file = reader.ReadBytes(length);
+        RequireMeasuredPicture(file);
+        return new PanelPicture(file);
+    }
+
+    private static void RequireMeasuredPicture(ReadOnlySpan<byte> file)
+    {
+        if (file.IsEmpty) return;
+        if (file.Length < 54 || !file.StartsWith("BM"u8) || BinaryPrimitives.ReadUInt32LittleEndian(file[14..]) != 40
+            || BinaryPrimitives.ReadUInt16LittleEndian(file[26..]) != 1
+            || BinaryPrimitives.ReadUInt16LittleEndian(file[28..]) != 24
+            || BinaryPrimitives.ReadUInt32LittleEndian(file[30..]) != 0)
+            throw Objects();
+
+        // Check that the payload actually contains the declared pixel rows before handing it to the bitmap decoder.
+        var offset = BinaryPrimitives.ReadUInt32LittleEndian(file[10..]);
+        var width = BinaryPrimitives.ReadInt32LittleEndian(file[18..]);
+        var height = BinaryPrimitives.ReadInt32LittleEndian(file[22..]);
+        var stride = (3L * width + 3) & ~3L;
+        if (offset < 54 || offset > file.Length || width <= 0 || height <= 0
+            || (file.Length - offset) / stride < height)
+            throw Objects();
     }
 
     private static VBRunTimeException Invalid() => new(VBStandardError.InvalidProcedureCall);

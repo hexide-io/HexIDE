@@ -100,6 +100,7 @@
     "Str.ProjectLoad.FormFailedWithReason": "טעינת הטופס {0} נכשלה: {1}",
     "Str.ProjectLoad.ParseFailed": "פענוח קובץ הטופס נכשל: {0}",
     "Str.ProjectLoad.InvalidForm": "זה אינו קובץ טופס תקין",
+    "Str.ProjectLoad.NestingTooDeep": "הפקד {0} מקונן בעומק של {1} רמות. HexIDE טוען טפסים המקוננים בעומק של {2} רמות לכל היותר.",
     "Str.ProjectLoad.UnknownControl": "המחלקה {0} של הפקד {1} אינה מחלקת פקדים נתמכת — נשמרה כלא מוכרת.",
     "Str.ProjectLoad.InvalidValue": "למאפיין {0} בתוך {1} היה ערך לא תקין.",
     "Str.ProjectLoad.MissingOffset": "מאפיין {0} בתוך {1}: ההיסט בקובץ .frx לא נמצא.",

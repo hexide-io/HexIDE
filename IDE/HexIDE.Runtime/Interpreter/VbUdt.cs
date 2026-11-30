@@ -66,6 +66,7 @@ public sealed class VbUdt
     private readonly IReadOnlyDictionary<string, string> objectFields;
 
     internal IReadOnlySet<string>? BuiltinObjectFields { get; init; }
+    internal bool IsPrivate { get; init; }
 
     public VbUdt(string typeName, Dictionary<string, Vb6Value> fields)
         : this(typeName, fields, new Dictionary<string, Vb6Value.ValueType>(), new HashSet<string>())
@@ -210,6 +211,7 @@ public sealed class VbUdt
         {
             LsetBytes = LsetBytes is null ? null : (byte[])LsetBytes.Clone(),
             BuiltinObjectFields = BuiltinObjectFields,
+            IsPrivate = IsPrivate,
         };
     }
 }

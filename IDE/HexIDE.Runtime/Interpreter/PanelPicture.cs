@@ -8,6 +8,10 @@ namespace HexIDE.Runtime.Interpreter;
 // #1087, issuecomment-6428228813: saved panel pictures contain the original BMP/ICO file.
 internal sealed class PanelPicture : ICSharpProxy, ICSharpPropertyBag
 {
+    internal static ReadOnlySpan<byte> PersistenceClsid => [0x04, 0x52, 0xe3, 0x0b, 0x91, 0x8f, 0xce, 0x11,
+        0x9d, 0xe3, 0x00, 0xaa, 0x00, 0x4b, 0xb8, 0x51];
+    internal const uint PersistenceTag = 0x746c;
+
     private readonly Lazy<Bitmap?> bitmap;
 
     internal byte[] FileBytes { get; }
@@ -39,10 +43,9 @@ internal sealed class PanelPicture : ICSharpProxy, ICSharpPropertyBag
 
     internal static PanelPicture FromRecord(byte[] record)
     {
-        var clsid = new Guid("0BE35204-8F91-11CE-9DE3-00AA004BB851").ToByteArray();
         if (record.Length < 28 || BitConverter.ToInt32(record, 0) != record.Length - 4
-            || !record.AsSpan(4, 16).SequenceEqual(clsid)
-            || BitConverter.ToInt32(record, 20) != 0x746c
+            || !record.AsSpan(4, 16).SequenceEqual(PersistenceClsid)
+            || BitConverter.ToUInt32(record, 20) != PersistenceTag
             || BitConverter.ToInt32(record, 24) != record.Length - 28)
             throw new NotImplementedException("This Panel.Picture record is not implemented (#4882)");
         return FromFile(record[28..]);
@@ -218,6 +221,13 @@ internal sealed class PanelPicture : ICSharpProxy, ICSharpPropertyBag
         if (FileBytes.Length == 0 && name.Equals("Type", StringComparison.OrdinalIgnoreCase))
         {
             value = new Vb6Value((short)0);
+            return true;
+        }
+        // The empty picture's extents are Long zero (#992, loadpicture-file-kinds-and-file-errors.md).
+        if (FileBytes.Length == 0 && (name.Equals("Width", StringComparison.OrdinalIgnoreCase)
+            || name.Equals("Height", StringComparison.OrdinalIgnoreCase)))
+        {
+            value = new Vb6Value(0L);
             return true;
         }
         if (PixelSize is { } size)

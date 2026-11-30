@@ -66,7 +66,36 @@ public interface IProgramActivity
 /// <summary>The host's installed program observer. An absent provider has no forms, activity or output.</summary>
 public static class RunningProgram
 {
-    public static IRunningProgram Current { get; set; } = new EmptyRunningProgram();
+    private static readonly Lock Gate = new();
+    private static IRunningProgram current = new EmptyRunningProgram();
+
+    /// <summary>
+    /// The installed observer. A run engine replaces it when it registers and when it leaves, so read it when it's needed
+    /// rather than keeping it. For its output, subscribe to <see cref="Written"/>, which follows each replacement.
+    /// </summary>
+    public static IRunningProgram Current
+    {
+        get => current;
+        set
+        {
+            ArgumentNullException.ThrowIfNull(value);
+            lock (Gate)
+            {
+                current.Written -= Relay;
+                current = value;
+                current.Written += Relay;
+            }
+        }
+    }
+
+    /// <summary>
+    /// Text as the running program prints it, from whichever observer is <see cref="Current"/>. A handler added to
+    /// <c>Current.Written</c> stays with that observer, and the Immediate window's, added as the IDE started, was left on
+    /// the empty one once the Basic run engine registered, so <c>Debug.Print</c> never reached it (#5945).
+    /// </summary>
+    public static event Action<string>? Written;
+
+    private static void Relay(string text) => Written?.Invoke(text);
 }
 
 /// <summary>An absent engine answers without discovering windows, waiting or emitting output.</summary>

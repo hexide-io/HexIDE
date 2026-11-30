@@ -100,6 +100,7 @@
     "Str.ProjectLoad.FormFailedWithReason": "フォーム {0} を読み込めませんでした: {1}",
     "Str.ProjectLoad.ParseFailed": "フォームファイルを解析できませんでした: {0}",
     "Str.ProjectLoad.InvalidForm": "これは有効なフォームファイルではありません",
+    "Str.ProjectLoad.NestingTooDeep": "コントロール {0} は {1} 階層の深さに入れ子になっています。HexIDE が読み込めるフォームの入れ子の深さは最大 {2} 階層です。",
     "Str.ProjectLoad.UnknownControl": "コントロール {1} のクラス {0} はサポートされていないコントロールクラスです — 不明なクラスとして保持されました。",
     "Str.ProjectLoad.InvalidValue": "{1} のプロパティ {0} に無効な値がありました。",
     "Str.ProjectLoad.MissingOffset": "{1} のプロパティ {0}: .frx オフセットが見つかりません。",

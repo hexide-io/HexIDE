@@ -262,6 +262,12 @@ public sealed class ConditionalCompilationTests : IDisposable
     }
 
     [Theory]
+    // vb6.exe SP6 native and p-code: https://github.com/hexide-io/HexIDE/issues/5884 (2026-11-30).
+    [InlineData("Sub Main()\n#Else\nDebug.Print 1\nEnd Sub\n", "An # Else clause must be preceded by an # If", 1)]
+    [InlineData("#Else\n", "An # Else clause must be preceded by an # If", 0)]
+    [InlineData("Sub Main()\n#ElseIf 1 Then\nDebug.Print 1\nEnd Sub\n",
+        "An # ElseIf must be preceded by an # If or # ElseIf and followed by an # Else or # EndIf", 1)]
+    [InlineData("Sub Main()\n#End If\nEnd Sub\n", "An # ElseIf, # Else, or # EndIf must be preceded by an # If clause", 1)]
     [InlineData("Sub Main()\n    x = 1\n#End If\nEnd Sub\n", ConditionalCompilation.NoIf, 2)]
     [InlineData("Sub Main()\n#If 1 Then\n    x = 1\nEnd Sub\n", ConditionalCompilation.Unterminated, 1)]
     [InlineData("Sub Main()\n#If 0 Then\n#Else\n#Else\n#End If\nEnd Sub\n", ConditionalCompilation.ElseAfterElse, 3)]

@@ -558,6 +558,7 @@ OCTALLITERAL: '&O' [0-7]+ ( AMPERSAND | PERCENT | POW {InputStream.LA(1) < '0' |
 // halves of a .frm, so they need a token of their own. Outside designer property lines, the parser takes
 // this token only in bracketed member names or as `[_NewEnum]`. Mirrored from the interpreter's grammar.
 DESIGNER_KEY: '_' LETTERORDIGIT+;
+BRACKETED_UNDERSCORE: '_' {InputStream.LA(-2) == '[' && InputStream.LA(1) == ']'}?;
 
 // misc
 // A companion-binary offset in a DESIGNER file (`"Form1.frx":0000`). Narrowed from `COLON [0-9A-F]+`,

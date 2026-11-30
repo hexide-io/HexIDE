@@ -105,6 +105,7 @@
     "Str.ProjectLoad.FormFailedWithReason": "Vormi {0} laadimine nurjus: {1}",
     "Str.ProjectLoad.ParseFailed": "Vormifaili parsimine nurjus: {0}",
     "Str.ProjectLoad.InvalidForm": "See pole kehtiv vormifail",
+    "Str.ProjectLoad.NestingTooDeep": "Juhtelement {0} on pesastatud {1} taseme sügavusele. HexIDE laadib vorme, mille pesastussügavus on kuni {2} taset.",
     "Str.ProjectLoad.UnknownControl": "Juhtelemendi {1} klass {0} pole toetatud juhtelemendiklass — säilitatakse tundmatuna.",
     "Str.ProjectLoad.InvalidValue": "Omadusel {0} failis {1} oli vigane väärtus.",
     "Str.ProjectLoad.MissingOffset": "Omadus {0} failis {1}: .frx nihet ei leitud.",

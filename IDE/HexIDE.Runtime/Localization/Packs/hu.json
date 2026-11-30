@@ -105,6 +105,7 @@
     "Str.ProjectLoad.FormFailedWithReason": "A(z) {0} űrlap betöltése sikertelen: {1}",
     "Str.ProjectLoad.ParseFailed": "Az űrlapfájl elemzése sikertelen: {0}",
     "Str.ProjectLoad.InvalidForm": "Ez nem érvényes űrlapfájl",
+    "Str.ProjectLoad.NestingTooDeep": "A(z) {0} vezérlő {1} szint mélyen van beágyazva. A HexIDE legfeljebb {2} szint mélyen beágyazott űrlapokat tölt be.",
     "Str.ProjectLoad.UnknownControl": "A(z) {1} vezérlő {0} osztálya nem támogatott vezérlőosztály — ismeretlenként megőrizve.",
     "Str.ProjectLoad.InvalidValue": "A(z) {1} elem {0} tulajdonságának értéke érvénytelen volt.",
     "Str.ProjectLoad.MissingOffset": "A(z) {1} elem {0} tulajdonsága: az .frx eltolás nem található.",

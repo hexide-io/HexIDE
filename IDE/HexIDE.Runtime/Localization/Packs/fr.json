@@ -100,6 +100,7 @@
     "Str.ProjectLoad.FormFailedWithReason": "Impossible de charger la feuille {0} : {1}",
     "Str.ProjectLoad.ParseFailed": "Impossible d'analyser le fichier de feuille : {0}",
     "Str.ProjectLoad.InvalidForm": "Ce fichier n'est pas un fichier de feuille valide",
+    "Str.ProjectLoad.NestingTooDeep": "Le contrôle {0} est imbriqué sur {1} niveaux. HexIDE charge les feuilles imbriquées sur {2} niveaux au maximum.",
     "Str.ProjectLoad.UnknownControl": "La classe {0} du contrôle {1} n'est pas une classe de contrôle prise en charge — conservée comme inconnue.",
     "Str.ProjectLoad.InvalidValue": "La propriété {0} dans {1} avait une valeur non valide.",
     "Str.ProjectLoad.MissingOffset": "Propriété {0} dans {1} : décalage dans le fichier .frx introuvable.",
