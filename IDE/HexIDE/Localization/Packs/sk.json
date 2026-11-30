@@ -85,6 +85,7 @@
     "Str.Debug.External.BreakpointOptionNotText": "Položka bodu prerušenia {2} v '{1}': '{0}' musí byť reťazec.",
     "Str.Debug.RunWith.Unavailable": "F5 je nastavené spúšťať tento projekt pomocou {0}, ktoré teraz nie je k dispozícii, takže sa spustí v IDE. Ak ho chcete odteraz spúšťať v IDE, vyberte V IDE v ponuke Spustiť > F5 spúšťa.",
     "Str.Debug.RunWith.Default": "F5 spustí {0}. Zmeňte to v ponuke Spustiť > F5 spúšťa.",
+    "Str.Debug.RunWith.ProfileRunnerUnavailable": "Spúšťač {0} určený v profile nie je pre tento projekt k dispozícii.",
     "Str.MainWindow.DeveloperModeNotice": "REŽIM VÝVOJÁRA",
     "Str.MainWindow.UnsignedAddinsNotice": "REŽIM VÝVOJÁRA, možno načítať nepodpísané doplnky",
     "Str.MainWindow.RecoveryNotice": "Relácia obnovenia — zmeny nastavení sa neuložia",

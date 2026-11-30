@@ -35,6 +35,11 @@ public class ProfileManifestTests
     [InlineData("\"keymap\":null", "keymap", "InvalidType")]
     [InlineData("\"theme\":4", "theme", "InvalidType")]
     [InlineData("\"settingsDefaults\":\"\"", "settingsDefaults", "InvalidValue")]
+    [InlineData("\"defaultRunner\":42", "defaultRunner", "InvalidType")]
+    [InlineData("\"defaultRunner\":\"\"", "defaultRunner", "InvalidValue")]
+    [InlineData("\"defaultRunner\":\"rdcore\"", "defaultRunner", "InvalidValue")]
+    [InlineData("\"defaultRunner\":\"/RDCore\"", "defaultRunner", "InvalidValue")]
+    [InlineData("\"defaultRunner\":\"rdcore/ \"", "defaultRunner", "InvalidValue")]
     [InlineData("\"languageOverrides\":[]", "languageOverrides", "InvalidType")]
     [InlineData("\"languageOverrides\":{\"zz\":\"zz.json\"}", "languageOverrides.zz", "UnknownId")]
     [InlineData("\"languageOverrides\":{\"en\":false}", "languageOverrides.en", "InvalidType")]
@@ -71,6 +76,14 @@ public class ProfileManifestTests
         profile.ProjectTypes!.Value.Should().Equal("activex-dll", "standard-exe");
         profile.MenuVisibility["tools.references"].Should().BeFalse();
         profile.ToolbarVisibility.Should().HaveCount(4);
+    }
+
+    [Fact]
+    public void DefaultRunnerIsCopiedAsALaunchKey()
+    {
+        using var document = JsonDocument.Parse("""{"schemaVersion":1,"id":"example","defaultRunner":"rdcore/RDCore"}""");
+        var profile = ProfileCatalog.ParseManifest(document.RootElement, "bundle/profile.json", "example");
+        profile.DefaultRunner.Should().Be("rdcore/RDCore");
     }
 
     [Fact]

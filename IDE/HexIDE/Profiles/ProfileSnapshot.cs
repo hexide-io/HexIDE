@@ -19,7 +19,8 @@ internal sealed record ProfileSnapshot(
     ProfilePayload? Keymap,
     ProfilePayload? Theme,
     FrozenDictionary<string, ProfilePayload> LanguageOverrides,
-    ProfilePayload? SettingsDefaults);
+    ProfilePayload? SettingsDefaults,
+    string? DefaultRunner);
 
 internal enum ProfileError
 {

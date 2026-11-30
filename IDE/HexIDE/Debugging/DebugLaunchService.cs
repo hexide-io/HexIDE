@@ -35,8 +35,12 @@ public sealed record ContributedDebugLaunch(string Key, string Origin, AddinDebu
 /// </remarks>
 public sealed class DebugLaunchService(ExternalDebugService debugger, ILogger<DebugLaunchService>? logger = null)
 {
+    private readonly string? _defaultRunner;
     private readonly object _gate = new();
     private readonly List<ContributedDebugLaunch> _launches = [];
+
+    internal DebugLaunchService(ExternalDebugService debugger, string? defaultRunner, ILogger<DebugLaunchService>? logger)
+        : this(debugger, logger) => _defaultRunner = defaultRunner;
 
     /// <summary>Raised when a launch is contributed or taken out.</summary>
     public event Action? LaunchesChanged;
@@ -98,7 +102,20 @@ public sealed class DebugLaunchService(ExternalDebugService debugger, ILogger<De
 
     /// <summary>The effective F5 choice, without persisting a default as the user's choice.</summary>
     public string? ChoiceFor(ProjectDefinition project, IRunChoiceStore choices) =>
-        choices.HasChoice(project) ? choices.Get(project) : DefaultFor(project)?.Key;
+        ChoiceFor(project, choices, launch => Claims(launch, project), out _);
+
+    internal string? ChoiceFor(ProjectDefinition project, IRunChoiceStore choices, Predicate<ContributedDebugLaunch> claims,
+        out string? unavailableProfileRunner)
+    {
+        unavailableProfileRunner = null;
+        if (choices.HasChoice(project)) return choices.Get(project);
+        if (_defaultRunner is { } key)
+        {
+            if (Find(key) is { } launch && claims(launch)) return key;
+            unavailableProfileRunner = key;
+        }
+        return DefaultFor(project)?.Key;
+    }
 
     private ContributedDebugLaunch? DefaultFor(ProjectDefinition project)
     {

@@ -122,6 +122,7 @@
     "Str.Debug.External.BreakpointOptionNotText": "Onderbrekingspuntvermelding {2} in '{1}': '{0}' moet een tekenreeks zijn.",
     "Str.Debug.RunWith.Unavailable": "F5 is ingesteld om dit project uit te voeren met {0}, dat nu niet beschikbaar is, dus het wordt in de IDE uitgevoerd. Kies In de IDE onder Uitvoeren > F5 voert uit om het voortaan in de IDE uit te voeren.",
     "Str.Debug.RunWith.Default": "F5 start {0}. Wijzig dit onder Uitvoeren > F5 voert uit.",
+    "Str.Debug.RunWith.ProfileRunnerUnavailable": "Het startprogramma {0} dat in het profiel is opgegeven, is niet beschikbaar voor dit project.",
     "Str.MainWindow.DeveloperModeNotice": "ONTWIKKELAARSMODUS",
     "Str.MainWindow.UnsignedAddinsNotice": "ONTWIKKELAARSMODUS, niet-ondertekende invoegtoepassingen kunnen worden geladen",
     "Str.MainWindow.RecoveryNotice": "Herstelsessie — wijzigingen in instellingen worden niet opgeslagen",

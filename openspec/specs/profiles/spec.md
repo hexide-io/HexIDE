@@ -51,6 +51,20 @@ deep merging or persisting unedited defaults.
 - **THEN** that server resolves the profile's whole default object
 - **AND** overrides for other server ids and the profile's files remain untouched
 
+### Requirement: Profiles can name a default F5 runner
+A manifest MAY specify `defaultRunner` as an add-in launch key in the form `<add-in id>/<title>`.
+The loader SHALL refuse a non-string value with `InvalidType` and a key without non-blank text on
+both sides of the first slash with `InvalidValue`. A valid key SHALL be retained in the session's profile
+snapshot even when the launch is unavailable. Built-in profiles SHALL omit this member.
+
+#### Scenario: A bundle names a launch that is not installed
+- **WHEN** the manifest names a well-formed launch key for an unavailable launch
+- **THEN** the profile loads with the key available for F5 selection
+
+#### Scenario: A bundle contains an invalid runner key
+- **WHEN** `defaultRunner` has the wrong type or does not have the launch key form
+- **THEN** startup is refused with the profile and manifest file identified
+
 ### Requirement: Every setting has an explicit profile-default policy
 The profile loader SHALL accept only the approved `settingsDefaults` members with their validated
 types and editor limits. It SHALL refuse excluded or unknown settings with `DisallowedSetting` and

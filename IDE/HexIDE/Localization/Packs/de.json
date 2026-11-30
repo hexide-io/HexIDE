@@ -121,6 +121,7 @@
     "Str.Debug.External.BreakpointOptionNotText": "Haltepunkteintrag {2} in '{1}': '{0}' muss eine Zeichenfolge sein.",
     "Str.Debug.RunWith.Unavailable": "F5 ist so eingestellt, dass dieses Projekt mit {0} ausgeführt wird, das gerade nicht verfügbar ist; daher läuft es in der IDE. Um es künftig in der IDE auszuführen, wählen Sie In der IDE unter Ausführen > F5 führt aus.",
     "Str.Debug.RunWith.Default": "F5 startet {0}. Ändern Sie dies unter Ausführen > F5 führt aus.",
+    "Str.Debug.RunWith.ProfileRunnerUnavailable": "Der im Profil angegebene Starter {0} ist für dieses Projekt nicht verfügbar.",
     "Str.MainWindow.DeveloperModeNotice": "ENTWICKLERMODUS",
     "Str.MainWindow.UnsignedAddinsNotice": "ENTWICKLERMODUS, nicht signierte Add-Ins können geladen werden",
     "Str.MainWindow.RecoveryNotice": "Wiederherstellungssitzung — Einstellungsänderungen werden nicht gespeichert",

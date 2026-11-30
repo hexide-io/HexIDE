@@ -121,6 +121,7 @@
     "Str.Debug.External.BreakpointOptionNotText": "إدخال نقطة التوقف {2} في '{1}': يجب أن تكون '{0}' سلسلة نصية.",
     "Str.Debug.RunWith.Unavailable": "تم ضبط F5 لتشغيل هذا المشروع باستخدام {0}، وهو غير متاح الآن، لذا يعمل المشروع في بيئة التطوير. لتشغيله في بيئة التطوير من الآن فصاعدًا، اختر في بيئة التطوير ضمن تشغيل > F5 يشغّل.",
     "Str.Debug.RunWith.Default": "يشغّل F5 ‏{0}. يمكنك تغييره من تشغيل > F5 يشغّل.",
+    "Str.Debug.RunWith.ProfileRunnerUnavailable": "مشغّل ملف التعريف {0} غير متاح لهذا المشروع.",
     "Str.MainWindow.DeveloperModeNotice": "وضع المطور",
     "Str.MainWindow.UnsignedAddinsNotice": "وضع المطور، يمكن تحميل وظائف إضافية غير موقعة",
     "Str.MainWindow.RecoveryNotice": "جلسة استرداد — لن تُحفظ تغييرات الإعدادات",

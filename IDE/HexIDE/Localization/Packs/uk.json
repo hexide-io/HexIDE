@@ -85,6 +85,7 @@
     "Str.Debug.External.BreakpointOptionNotText": "Запис точки зупину {2} у '{1}': значення '{0}' має бути рядком.",
     "Str.Debug.RunWith.Unavailable": "F5 налаштовано запускати цей проєкт за допомогою {0}, який зараз недоступний, тому проєкт запускається в IDE. Щоб і далі запускати його в IDE, виберіть Запуск > F5 запускає > В IDE.",
     "Str.Debug.RunWith.Default": "F5 запускає {0}. Змініть вибір у меню Запуск > F5 запускає.",
+    "Str.Debug.RunWith.ProfileRunnerUnavailable": "Засіб запуску {0}, указаний у профілі, недоступний для цього проєкту.",
     "Str.MainWindow.DeveloperModeNotice": "РЕЖИМ РОЗРОБНИКА",
     "Str.MainWindow.UnsignedAddinsNotice": "РЕЖИМ РОЗРОБНИКА, можна завантажувати непідписані надбудови",
     "Str.MainWindow.RecoveryNotice": "Сеанс відновлення — зміни налаштувань не буде збережено",

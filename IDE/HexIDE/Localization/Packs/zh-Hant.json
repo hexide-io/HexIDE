@@ -118,6 +118,7 @@
     "Str.Debug.External.BreakpointOptionNotText": "'{1}' 中的中斷點項目 {2}：'{0}' 必須是字串。",
     "Str.Debug.RunWith.Unavailable": "F5 設定為使用 {0} 執行此專案，但它現在無法使用，因此在 IDE 中執行。若之後要在 IDE 中執行，請選擇「執行」>「F5 執行方式」>「在 IDE 中」。",
     "Str.Debug.RunWith.Default": "F5 執行 {0}。可在「執行 > F5 執行方式」中變更。",
+    "Str.Debug.RunWith.ProfileRunnerUnavailable": "此專案無法使用設定檔中指定的執行器 {0}。",
     "Str.MainWindow.DeveloperModeNotice": "開發人員模式",
     "Str.MainWindow.UnsignedAddinsNotice": "開發人員模式，可載入未簽署的增益集",
     "Str.MainWindow.RecoveryNotice": "復原工作階段 — 設定變更不會儲存",

@@ -85,6 +85,7 @@
     "Str.Debug.External.BreakpointOptionNotText": "Brytpunktspost {2} i '{1}': '{0}' måste vara en sträng.",
     "Str.Debug.RunWith.Unavailable": "F5 är inställd på att köra projektet med {0}, som inte är tillgänglig nu, så det körs i IDE:n. Välj I IDE:n under Kör > F5 kör för att köra det i IDE:n från och med nu.",
     "Str.Debug.RunWith.Default": "F5 kör {0}. Ändra detta under Kör > F5 kör.",
+    "Str.Debug.RunWith.ProfileRunnerUnavailable": "Startprogrammet {0} som anges i profilen är inte tillgängligt för det här projektet.",
     "Str.MainWindow.DeveloperModeNotice": "UTVECKLARLÄGE",
     "Str.MainWindow.UnsignedAddinsNotice": "UTVECKLARLÄGE, osignerade tillägg kan läsas in",
     "Str.MainWindow.RecoveryNotice": "Återställningssession — inställningsändringar sparas inte",

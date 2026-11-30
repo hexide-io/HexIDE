@@ -122,6 +122,7 @@
     "Str.Debug.External.BreakpointOptionNotText": "A(z) '{1}' fájl {2}. töréspont-bejegyzése: a(z) '{0}' értéke csak karakterlánc lehet.",
     "Str.Debug.RunWith.Unavailable": "Az F5 úgy van beállítva, hogy ezt a projektet ezzel futtassa: {0}, ez azonban most nem érhető el, ezért az IDE-ben fut. Ha mostantól az IDE-ben szeretné futtatni, válassza a Futtatás > F5 futtatja > Az IDE-ben elemet.",
     "Str.Debug.RunWith.Default": "Az F5 ezt futtatja: {0}. Módosítsa a Futtatás > F5 futtatja menüben.",
+    "Str.Debug.RunWith.ProfileRunnerUnavailable": "A profilban megadott {0} futtató nem érhető el ehhez a projekthez.",
     "Str.MainWindow.DeveloperModeNotice": "FEJLESZTŐI MÓD",
     "Str.MainWindow.UnsignedAddinsNotice": "FEJLESZTŐI MÓD, aláíratlan bővítmények tölthetők be",
     "Str.MainWindow.RecoveryNotice": "Helyreállítási munkamenet — a beállítások módosításai nem lesznek mentve",

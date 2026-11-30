@@ -12,7 +12,7 @@ internal sealed class ProfileManifest(string source)
 {
     private static readonly ImmutableHashSet<string> Fields = ImmutableHashSet.Create(StringComparer.Ordinal,
         "schemaVersion", "id", "keymap", "theme", "languageOverrides", "projectTypes", "menuVisibility",
-        "toolbarVisibility", "settingsDefaults");
+        "toolbarVisibility", "settingsDefaults", "defaultRunner");
     private static readonly ImmutableHashSet<string> ProjectIds = ImmutableHashSet.Create(StringComparer.Ordinal,
         "standard-exe", "activex-exe", "activex-dll", "activex-control", "application-wizard",
         "wizard-manager", "data-project", "enterprise-controls");
@@ -46,7 +46,8 @@ internal sealed class ProfileManifest(string source)
             settingsDefaults: OptionalFile(manifest, "settingsDefaults"),
             languageOverrides: Languages(manifest), projectTypes: Projects(manifest),
             menuVisibility: Visibility(manifest, "menuVisibility", MenuIds),
-            toolbarVisibility: Visibility(manifest, "toolbarVisibility", ToolbarIds));
+            toolbarVisibility: Visibility(manifest, "toolbarVisibility", ToolbarIds),
+            defaultRunner: DefaultRunner(manifest));
     }
 
     private JsonElement Required(JsonElement manifest, string field) =>
@@ -85,6 +86,18 @@ internal sealed class ProfileManifest(string source)
 
     private string? OptionalFile(JsonElement manifest, string field) =>
         manifest.TryGetProperty(field, out var value) ? FileReference(value, field) : null;
+
+    private string? DefaultRunner(JsonElement manifest)
+    {
+        const string field = "defaultRunner";
+        if (!manifest.TryGetProperty(field, out var value))
+            return null;
+        var key = Text(value, field);
+        var separator = key.IndexOf('/');
+        if (separator < 0 || key.AsSpan(0, separator).IsWhiteSpace() || key.AsSpan(separator + 1).IsWhiteSpace())
+            throw Error(field, "InvalidValue");
+        return key;
+    }
 
     private IEnumerable<KeyValuePair<string, string>> Languages(JsonElement manifest)
     {

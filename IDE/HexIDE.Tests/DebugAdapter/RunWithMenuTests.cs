@@ -50,9 +50,9 @@ public class RunWithMenuTests : CompositionTestBase
         public readonly ProjectDefinition Project = TestHelpers.CreateProject("Invoices");
         public readonly RunWithMenuViewModel Menu;
 
-        public Fixture()
+        public Fixture(string? defaultRunner = null)
         {
-            Launches = new DebugLaunchService(new ExternalDebugService(Log));
+            Launches = new DebugLaunchService(new ExternalDebugService(Log), defaultRunner, null);
             Projects.StartupProject.Returns(Project);
             var strings = Substitute.For<ILocalizationService>();
             strings.GetString("Str.Menu.Run.RunWith.Interpreter").Returns("In the IDE");
@@ -62,6 +62,21 @@ public class RunWithMenuTests : CompositionTestBase
         }
 
         public ValueTask DisposeAsync() => Log.DisposeAsync();
+    }
+
+    [AvaloniaFact]
+    public async Task F5_Runs_checks_the_profile_s_launch_until_the_user_chooses_the_IDE()
+    {
+        await using var fixture = new Fixture("rdcore/RDCore");
+        fixture.Launches.Register(Launch("RDCore"), "rdcore", "RDCore");
+
+        fixture.Menu.Refresh();
+
+        fixture.Menu.Choices.Select(item => item.IsChecked).Should().Equal(false, true);
+        fixture.Choices.HasChoice(fixture.Project).Should().BeFalse();
+        fixture.Menu.Choices[0].Command.Execute(null);
+        fixture.Menu.Refresh();
+        fixture.Menu.Choices.Select(item => item.IsChecked).Should().Equal(true, false);
     }
 
     [AvaloniaFact]

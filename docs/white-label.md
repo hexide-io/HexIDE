@@ -136,6 +136,7 @@ with `defaults.json` in the same folder:
 | `menuVisibility` | No | `project.references` and `tools.references`, each `true` or `false`: which menu offers References. |
 | `toolbarVisibility` | No | `standard`, `edit`, `debug` and `form-editor`, each `true` or `false`. |
 | `settingsDefaults` | No | A file of starting settings, described below. |
+| `defaultRunner` | No | An F5 launch key such as `rdcore/RDCore` in the form `<add-in id>/<title>`. A stored choice under Run > F5 Runs takes precedence. If the launch is unavailable for the project, F5 uses the usual default and shows a status notice once per project in the session. |
 | `theme` | No | A theme file, in the format of the built-in packs in `IDE/HexIDE/Themes/Packs`. |
 | `keymap` | No | A keymap file, in the format of the built-in packs in `IDE/HexIDE/Keymaps/Packs`. |
 | `languageOverrides` | No | An object from a language id, such as `fr`, to a file of strings in the format of the language packs in `IDE/HexIDE/Localization/Packs`. It changes the wording of a language the IDE ships, and can't add one. |

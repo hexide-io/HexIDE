@@ -155,6 +155,7 @@
     "Str.Debug.External.BreakpointOptionNotText": "Unos točke prekida {2} u '{1}': '{0}' mora biti niz znakova.",
     "Str.Debug.RunWith.Unavailable": "F5 je postavljen da ovaj projekt pokreće s {0}, koji sada nije dostupan, pa se pokreće u IDE-u. Da biste ga odsad pokretali u IDE-u, odaberite U IDE-u pod Pokretanje > F5 pokreće.",
     "Str.Debug.RunWith.Default": "F5 pokreće {0}. Promijenite to pod Pokretanje > F5 pokreće.",
+    "Str.Debug.RunWith.ProfileRunnerUnavailable": "Pokretač {0} naveden u profilu nije dostupan za ovaj projekt.",
     "Str.MainWindow.DeveloperModeNotice": "NAČIN RADA ZA RAZVOJNE INŽENJERE",
     "Str.MainWindow.UnsignedAddinsNotice": "NAČIN RADA ZA RAZVOJNE INŽENJERE, mogu se učitati nepotpisani dodaci",
     "Str.MainWindow.RecoveryNotice": "Sesija oporavka — promjene postavki neće se spremiti",

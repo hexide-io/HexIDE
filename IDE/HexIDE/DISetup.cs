@@ -339,7 +339,8 @@ public partial class DISetup
             {
                 ctx.Inject<HexIDE.Debugging.ExternalDebugService>(out var debugger);
                 ctx.Inject<ILoggerFactory>(out var loggerFactory);
-                return new HexIDE.Debugging.DebugLaunchService(debugger, loggerFactory.CreateLogger<HexIDE.Debugging.DebugLaunchService>());
+                return new HexIDE.Debugging.DebugLaunchService(debugger, Static.Profile?.DefaultRunner,
+                    loggerFactory.CreateLogger<HexIDE.Debugging.DebugLaunchService>());
             })
             .Bind<ILanguageConnectionRegistry>().As(Singleton).To<HexIDE.Debugging.ExternalDebugConnectionRegistry>()
             .Bind<IUserSidecarService>().As(Singleton).To(ctx =>

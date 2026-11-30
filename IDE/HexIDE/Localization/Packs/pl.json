@@ -122,6 +122,7 @@
     "Str.Debug.External.BreakpointOptionNotText": "Wpis punktu przerwania {2} w '{1}': '{0}' musi być ciągiem znaków.",
     "Str.Debug.RunWith.Unavailable": "F5 jest ustawione na uruchamianie tego projektu za pomocą {0}, które jest teraz niedostępne, więc projekt uruchamia się w IDE. Aby od teraz uruchamiać go w IDE, wybierz W IDE w menu Uruchom > F5 uruchamia.",
     "Str.Debug.RunWith.Default": "F5 uruchamia {0}. Zmień to w menu Uruchom > F5 uruchamia.",
+    "Str.Debug.RunWith.ProfileRunnerUnavailable": "Program uruchamiający {0} wskazany w profilu jest niedostępny dla tego projektu.",
     "Str.MainWindow.DeveloperModeNotice": "TRYB DEWELOPERA",
     "Str.MainWindow.UnsignedAddinsNotice": "TRYB DEWELOPERA, można ładować niepodpisane dodatki",
     "Str.MainWindow.RecoveryNotice": "Sesja odzyskiwania — zmiany ustawień nie zostaną zapisane",
