@@ -339,3 +339,43 @@ The form's Line, after `Me.Scale (10, 20)-(110, 70)`, read 13.26264\|53.33333\|2
   Y read and leaves X alone.
 - **The unit a Line was loaded in plays no part.** The twips and pixels columns agree in every row, as above. The
   inches column differs only because that Line's saved ends were different twips.
+
+## Which click in VB6's designer selects a Line (2026-11-30, #163, design-time, IDE, SP6)
+
+**The question.** HexIDE's designer selects a Line from anywhere in its bounding box, as it does every other control,
+because the Line's preview image fills the box (measured on #5603). Does VB6's? A diagonal Line's box is mostly empty.
+
+**The rig.** Each case is a 4800 × 3600-twip form holding one Line, opened in a fresh vb6.exe at 96 dpi, 15 twips to the
+pixel. The steps: `Shift+F7` to view the designer, one left click at a screen point, `Delete`, then `Ctrl+S`.
+- **How the selection is read:** a saved `.frm` without the Line's block means the click had selected the Line. Every
+  other case kept it, because `Delete` did nothing with the form selected.
+- **Two cases were also read on screen:**
+  - **+4 below:** Line1 selected, with two endpoint handles, and the Properties window read "Line1 Line".
+  - **+5 below:** the form selected, and the Properties window read "Form1 Form".
+- **Offsets** are in screen pixels from the line's drawn pixels, which were read from a screenshot.
+
+| Line | Drawn at the clicked row or column | Offsets that selected the Line | Offsets that didn't |
+|---|---|---|---|
+| Diagonal, `X1, Y1 = 300` to `X2, Y2 = 3300`, `BorderWidth` 1 | column 263 on row 316 | −5, −4, −3, 0, +1, +2, +3, +4 (along the row) | −6, +5, +6, +8, +10, +14, +20, +40, +80 |
+| Horizontal, `Y1 = Y2 = 1500`, `BorderWidth` 1 | row 297 at column 264 | −3 to +3 (down the column) | −4, +4 |
+| The same diagonal, `BorderWidth` 5 | columns 260 to 266 on row 316 | −8, −7, +4, +5, +6, +7 | −10, −9, +8, +10, +12 |
+
+- **The obvious guess, and the answer.** The obvious guess was that a Line takes a click from its whole box, as HexIDE's
+  designer does. It doesn't. A click at +80, about 57 px from the stroke and well inside the box, selected the form.
+- **Distance from the stroke:** on the 45° line, a step of h along the row is h/√2 perpendicular. The thin diagonal took
+  clicks out to 2.8 px on the right (+4) and 3.5 px on the left (−5), and refused 3.5 px on the right (+5). The
+  horizontal line took 3 px each side and refused 4.
+- **The rule the rows fit:** a Line takes a click within about `BorderWidth`/2 + 3 px of its centre line, measured
+  perpendicular. That's 3.5 px for a 1-px pen and 5.5 px for a 5-px pen, and it accounts for every row above to within
+  one pixel. It's fitted to these rows, not measured as a constant.
+- **What resisted explanation:** both diagonals reach one pixel further left than right: −5 against +4, and −8 against
+  +7. A rounding in VB6's twips-to-pixels step would do it, but that isn't measured.
+
+### Not measured
+
+- other angles;
+- `BorderWidth` 2 to 4;
+- clicks past a segment's ends;
+- a Line over another control;
+- a scale other than twips;
+- a DPI other than 96.
