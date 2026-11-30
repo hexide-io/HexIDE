@@ -11,8 +11,8 @@ namespace HexIDE.Tests.DebugAdapter;
 
 /// <summary>
 /// The Run menu's F5 Runs and Start Once With: hidden until an add-in offers a launch for the startup project, or, for F5
-/// Runs, until the project has a choice; then the interpreter and each launch, with what F5 runs checked. Built only as
-/// the Run menu opens.
+/// Runs, until the project has a choice. The menu lists each launch and the interpreter when offered, with what F5 runs
+/// checked. Built only as the Run menu opens.
 /// </summary>
 public class RunWithMenuTests : CompositionTestBase
 {
@@ -100,18 +100,51 @@ public class RunWithMenuTests : CompositionTestBase
     }
 
     [AvaloniaFact]
-    public async Task The_default_is_checked_and_choosing_the_IDE_overrides_it()
+    public async Task A_project_the_IDE_cannot_run_lists_only_its_add_in_s_launch_checked()
     {
         await using var fixture = new Fixture();
         var project = new ProjectDefinition(VBProjectType.EXE, "Ledger")
             { ContributedBy = "com.rdcore.hexide", Offers = ProjectOffers.Nothing };
         fixture.Projects.StartupProject.Returns(project);
         fixture.Launches.Register(Launch("RDCore"), "com.rdcore.hexide", "RDCore for HexIDE");
+
         fixture.Menu.Refresh();
-        fixture.Menu.Choices.Select(item => item.IsChecked).Should().Equal(false, true);
-        fixture.Menu.Choices[0].Command.Execute(null);
+
+        fixture.Menu.Choices.Select(item => (item.Header, item.IsChecked)).Should().Equal(
+            ("RDCore (from RDCore for HexIDE)", true));
+    }
+
+    [AvaloniaFact]
+    public async Task A_stored_IDE_choice_is_checked_even_when_the_IDE_cannot_run_the_project()
+    {
+        await using var fixture = new Fixture();
+        var project = new ProjectDefinition(VBProjectType.EXE, "Ledger")
+            { ContributedBy = "com.rdcore.hexide", Offers = ProjectOffers.Nothing };
+        fixture.Projects.StartupProject.Returns(project);
+        fixture.Launches.Register(Launch("RDCore"), "com.rdcore.hexide", "RDCore for HexIDE");
+        fixture.Choices.Set(project, null);
+
         fixture.Menu.Refresh();
-        fixture.Menu.Choices.Select(item => item.IsChecked).Should().Equal(true, false);
+
+        fixture.Menu.Choices.Select(item => (item.Header, item.IsChecked)).Should().Equal(
+            ("In the IDE", true), ("RDCore (from RDCore for HexIDE)", false));
+        fixture.Menu.Choices[1].Command.Execute(null);
+        fixture.Choices.Get(project).Should().Be("com.rdcore.hexide/RDCore");
+    }
+
+    [AvaloniaFact]
+    public async Task Another_add_in_s_launch_does_not_offer_the_IDE_for_a_project_it_cannot_run()
+    {
+        await using var fixture = new Fixture();
+        var project = new ProjectDefinition(VBProjectType.EXE, "Ledger")
+            { ContributedBy = "com.rdcore.hexide", Offers = ProjectOffers.Nothing };
+        fixture.Projects.StartupProject.Returns(project);
+        fixture.Launches.Register(Launch("External"), "com.example.another", "Another add-in");
+
+        fixture.Menu.Refresh();
+
+        fixture.Menu.Choices.Select(item => (item.Header, item.IsChecked)).Should().Equal(
+            ("External (from Another add-in)", false));
     }
 
     [AvaloniaFact]

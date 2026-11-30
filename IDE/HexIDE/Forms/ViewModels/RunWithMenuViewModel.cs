@@ -31,7 +31,7 @@ public sealed class RunWithMenuViewModel(DebugLaunchService launches, IRunChoice
 {
     public event PropertyChangedEventHandler? PropertyChanged;
 
-    /// <summary>What F5 can run for the startup project: the IDE first, then each launch that runs it.</summary>
+    /// <summary>The F5 choices for the startup project, with the IDE first when offered.</summary>
     public ObservableCollection<RunMenuItemViewModel> Choices { get; } = [];
 
     /// <summary>Each launch that runs the startup project, to start once.</summary>
@@ -54,8 +54,9 @@ public sealed class RunWithMenuViewModel(DebugLaunchService launches, IRunChoice
             var chosen = launches.ChoiceFor(project, choices, offered.Contains, out _);
             if (offered.Count > 0 || chosen is not null)
             {
-                Choices.Add(new RunMenuItemViewModel(localization.GetString("Str.Menu.Run.RunWith.Interpreter"),
-                    new DelegateCommand(() => choices.Set(project, null)), chosen is null));
+                if (project.Offers.Runs || (choices.HasChoice(project) && chosen is null))
+                    Choices.Add(new RunMenuItemViewModel(localization.GetString("Str.Menu.Run.RunWith.Interpreter"),
+                        new DelegateCommand(() => choices.Set(project, null)), chosen is null));
                 foreach (var launch in offered)
                 {
                     var header = string.Format(localization.GetString("Str.Menu.Run.RunWith.Launch"), launch.Title, launch.Origin);
@@ -65,7 +66,7 @@ public sealed class RunWithMenuViewModel(DebugLaunchService launches, IRunChoice
                         new DelegateCommand(() => Start(launch, project), () => !runner.IsRunning)));
                 }
 
-                // A choice whose launch is gone, or no longer runs the project: shown, checked and disabled, beside the IDE.
+                // A choice whose launch is gone, or no longer runs the project: shown, checked and disabled.
                 if (chosen is not null && offered.All(launch => launch.Key != chosen))
                     Choices.Add(new RunMenuItemViewModel(
                         string.Format(localization.GetString("Str.Menu.Run.RunWith.Unavailable"), ContributedDebugLaunch.TitleOf(chosen)),
