@@ -95,6 +95,7 @@
     "Str.ProjectRunner.NotImplementedYet": "O HexIDE ainda não implementa isto:\n\n{0}",
     "Str.ProjectLoad.ModuleFailed": "Não foi possível carregar o módulo {0}: {1}",
     "Str.ProjectLoad.MemberNotFound": "Arquivo do projeto não encontrado: {0}",
+    "Str.ProjectLoad.MemberRefused": "Não foi aberto, porque indica outro computador, um dispositivo ou um fluxo de ficheiro: {0}",
     "Str.ProjectLoad.FormNotFound": "Ficheiro de formulário não encontrado: {0}",
     "Str.ProjectLoad.FormFailed": "Não foi possível carregar o formulário {0}",
     "Str.ProjectLoad.FormFailedWithReason": "Não foi possível carregar o formulário {0}: {1}",

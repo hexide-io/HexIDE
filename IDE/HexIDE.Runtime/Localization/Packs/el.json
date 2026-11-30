@@ -95,6 +95,7 @@
     "Str.ProjectRunner.NotImplementedYet": "Το HexIDE δεν υλοποιεί ακόμη το εξής:\n\n{0}",
     "Str.ProjectLoad.ModuleFailed": "Αποτυχία φόρτωσης της λειτουργικής μονάδας {0}: {1}",
     "Str.ProjectLoad.MemberNotFound": "Το αρχείο έργου δεν βρέθηκε: {0}",
+    "Str.ProjectLoad.MemberRefused": "Δεν άνοιξε, επειδή ορίζει άλλον υπολογιστή, συσκευή ή ροή αρχείου: {0}",
     "Str.ProjectLoad.FormNotFound": "Το αρχείο φόρμας δεν βρέθηκε: {0}",
     "Str.ProjectLoad.FormFailed": "Αποτυχία φόρτωσης της φόρμας {0}",
     "Str.ProjectLoad.FormFailedWithReason": "Αποτυχία φόρτωσης της φόρμας {0}: {1}",

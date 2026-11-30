@@ -95,6 +95,7 @@
     "Str.ProjectRunner.NotImplementedYet": "HexIDE implementerer ikke dette ennå:\n\n{0}",
     "Str.ProjectLoad.ModuleFailed": "Kunne ikke laste modulen {0}: {1}",
     "Str.ProjectLoad.MemberNotFound": "Prosjektfilen ble ikke funnet: {0}",
+    "Str.ProjectLoad.MemberRefused": "Ikke åpnet, fordi den angir en annen datamaskin, en enhet eller en filstrøm: {0}",
     "Str.ProjectLoad.FormNotFound": "Fant ikke skjemafilen: {0}",
     "Str.ProjectLoad.FormFailed": "Kunne ikke laste skjemaet {0}",
     "Str.ProjectLoad.FormFailedWithReason": "Kunne ikke laste skjemaet {0}: {1}",

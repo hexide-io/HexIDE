@@ -95,6 +95,7 @@
     "Str.ProjectRunner.NotImplementedYet": "HexIDE belum mengimplementasikan hal ini:\n\n{0}",
     "Str.ProjectLoad.ModuleFailed": "Gagal memuat modul {0}: {1}",
     "Str.ProjectLoad.MemberNotFound": "Berkas proyek tidak ditemukan: {0}",
+    "Str.ProjectLoad.MemberRefused": "Tidak dibuka, karena menunjuk ke komputer lain, perangkat, atau aliran file: {0}",
     "Str.ProjectLoad.FormNotFound": "Berkas formulir tidak ditemukan: {0}",
     "Str.ProjectLoad.FormFailed": "Gagal memuat formulir {0}",
     "Str.ProjectLoad.FormFailedWithReason": "Gagal memuat formulir {0}: {1}",

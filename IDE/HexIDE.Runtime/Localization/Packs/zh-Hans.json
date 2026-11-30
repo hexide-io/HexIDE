@@ -95,6 +95,7 @@
     "Str.ProjectRunner.NotImplementedYet": "HexIDE 尚未实现此功能：\n\n{0}",
     "Str.ProjectLoad.ModuleFailed": "无法加载模块 {0}：{1}",
     "Str.ProjectLoad.MemberNotFound": "找不到项目文件：{0}",
+    "Str.ProjectLoad.MemberRefused": "未打开，因为它指向另一台计算机、设备或文件流: {0}",
     "Str.ProjectLoad.FormNotFound": "找不到窗体文件：{0}",
     "Str.ProjectLoad.FormFailed": "无法加载窗体 {0}",
     "Str.ProjectLoad.FormFailedWithReason": "无法加载窗体 {0}：{1}",

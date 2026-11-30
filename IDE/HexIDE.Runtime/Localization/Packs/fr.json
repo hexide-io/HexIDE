@@ -95,6 +95,7 @@
     "Str.ProjectRunner.NotImplementedYet": "HexIDE ne prend pas encore en charge ceci :\n\n{0}",
     "Str.ProjectLoad.ModuleFailed": "Impossible de charger le module {0} : {1}",
     "Str.ProjectLoad.MemberNotFound": "Fichier du projet introuvable : {0}",
+    "Str.ProjectLoad.MemberRefused": "Non ouvert, car il désigne un autre ordinateur, un périphérique ou un flux de fichier: {0}",
     "Str.ProjectLoad.FormNotFound": "Fichier de feuille introuvable : {0}",
     "Str.ProjectLoad.FormFailed": "Impossible de charger la feuille {0}",
     "Str.ProjectLoad.FormFailedWithReason": "Impossible de charger la feuille {0} : {1}",

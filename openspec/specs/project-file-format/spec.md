@@ -268,6 +268,24 @@ leave it when its registration is disposed.
 - **THEN** the toolbox lists it after the in-box controls, and it leaves the toolbox when the add-in's registration is
   disposed
 
+### Requirement: A project SHALL open only members it may reach
+Loading a project SHALL judge each member path the project file names, a related document's included, before anything
+touches it, and SHALL NOT open one that reaches another computer, a device or a file stream (#5920). The load SHALL say
+which members were not opened, and SHALL keep each one's line, as it keeps a missing member's.
+
+#### Scenario: A project names a member on another computer
+- **WHEN** a downloaded `.vbp` holds `Module=Remote; \\host\share\Remote.bas`
+- **THEN** the project loads without it, nothing asks the file system about that path, and the load says it was not opened
+- **AND** saving the project writes the line back unchanged
+
+#### Scenario: A member in a file stream
+- **WHEN** a member path holds a `:` anywhere but a drive letter's, such as `Module=Hidden; Hidden.bas:secret`
+- **THEN** it is not loaded, even where that stream exists
+
+#### Scenario: A project on a network share
+- **WHEN** the project file itself was opened from a network share
+- **THEN** its members on that same share load as before
+
 ### Requirement: A project group SHALL open only projects it may reach
 Opening a project group SHALL judge each project path the group file names before anything touches it, and SHALL NOT
 open one that reaches another computer, a device or a file stream (#5920). The person SHALL be told which projects were

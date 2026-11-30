@@ -95,6 +95,7 @@
     "Str.ProjectRunner.NotImplementedYet": "次の機能は HexIDE にまだ実装されていません:\n\n{0}",
     "Str.ProjectLoad.ModuleFailed": "モジュール {0} を読み込めませんでした: {1}",
     "Str.ProjectLoad.MemberNotFound": "プロジェクトのファイルが見つかりません: {0}",
+    "Str.ProjectLoad.MemberRefused": "別のコンピューター、デバイス、またはファイル ストリームを指しているため、開かれませんでした: {0}",
     "Str.ProjectLoad.FormNotFound": "フォームファイルが見つかりません: {0}",
     "Str.ProjectLoad.FormFailed": "フォーム {0} を読み込めませんでした",
     "Str.ProjectLoad.FormFailedWithReason": "フォーム {0} を読み込めませんでした: {1}",

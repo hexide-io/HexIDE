@@ -95,6 +95,7 @@
     "Str.ProjectRunner.NotImplementedYet": "HexIDE ei vielä toteuta tätä:\n\n{0}",
     "Str.ProjectLoad.ModuleFailed": "Moduulin {0} lataaminen epäonnistui: {1}",
     "Str.ProjectLoad.MemberNotFound": "Projektitiedostoa ei löytynyt: {0}",
+    "Str.ProjectLoad.MemberRefused": "Ei avattu, koska se viittaa toiseen tietokoneeseen, laitteeseen tai tiedostovirtaan: {0}",
     "Str.ProjectLoad.FormNotFound": "Lomaketiedostoa ei löytynyt: {0}",
     "Str.ProjectLoad.FormFailed": "Lomakkeen {0} lataaminen epäonnistui",
     "Str.ProjectLoad.FormFailedWithReason": "Lomakkeen {0} lataaminen epäonnistui: {1}",

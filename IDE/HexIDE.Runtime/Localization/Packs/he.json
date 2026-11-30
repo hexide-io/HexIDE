@@ -95,6 +95,7 @@
     "Str.ProjectRunner.NotImplementedYet": "הדבר הבא עדיין אינו ממומש ב-HexIDE:\n\n{0}",
     "Str.ProjectLoad.ModuleFailed": "טעינת המודול {0} נכשלה: {1}",
     "Str.ProjectLoad.MemberNotFound": "קובץ הפרויקט לא נמצא: {0}",
+    "Str.ProjectLoad.MemberRefused": "לא נפתח, כי הוא מציין מחשב אחר, התקן או זרם קובץ: {0}",
     "Str.ProjectLoad.FormNotFound": "קובץ הטופס לא נמצא: {0}",
     "Str.ProjectLoad.FormFailed": "טעינת הטופס {0} נכשלה",
     "Str.ProjectLoad.FormFailedWithReason": "טעינת הטופס {0} נכשלה: {1}",

@@ -95,6 +95,7 @@
     "Str.ProjectRunner.NotImplementedYet": "HexIDE implementiert dies noch nicht:\n\n{0}",
     "Str.ProjectLoad.ModuleFailed": "Modul {0} konnte nicht geladen werden: {1}",
     "Str.ProjectLoad.MemberNotFound": "Projektdatei nicht gefunden: {0}",
+    "Str.ProjectLoad.MemberRefused": "Nicht geöffnet, weil ein anderer Computer, ein Gerät oder ein Dateistream angegeben ist: {0}",
     "Str.ProjectLoad.FormNotFound": "Formulardatei nicht gefunden: {0}",
     "Str.ProjectLoad.FormFailed": "Formular {0} konnte nicht geladen werden",
     "Str.ProjectLoad.FormFailedWithReason": "Formular {0} konnte nicht geladen werden: {1}",
