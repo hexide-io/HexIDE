@@ -692,6 +692,7 @@ added afterwards.
 - [File-number hashes and date literals (2026-10-17, #1146)](file-number-hashes-and-date-literals.md#file-number-hashes-and-date-literals-2026-10-17-1146)
 - [Which number of a date literal is the month, an invalid day, and a year below 100 (2026-11-30, #5877, SP6)](file-number-hashes-and-date-literals.md#which-number-of-a-date-literal-is-the-month-an-invalid-day-and-a-year-below-100-2026-11-30-5877-sp6)
 - [An invalid date literal in `#If` and `#ElseIf` (2026-11-30, #5877, SP6)](an-invalid-date-literal-in-if-and-elseif.md#an-invalid-date-literal-in-if-and-elseif-2026-11-30-5877-sp6)
+- [Explained: a directive whose expression doesn't parse is an ordinary line (2026-11-30, #5884, SP6)](an-invalid-date-literal-in-if-and-elseif.md#explained-a-directive-whose-expression-doesnt-parse-is-an-ordinary-line-2026-11-30-5884-sp6)
 - [Missing built-in objects and shadowing (#871, 2026-10-17)](missing-built-in-objects-and-shadowing.md#missing-built-in-objects-and-shadowing-871-2026-10-17)
 - [Text Clipboard (#1156, 2026-10-17)](text-clipboard.md#text-clipboard-1156-2026-10-17)
 - [A TextBox's MultiLine and ScrollBars (2026-10-22, #1340)](a-textboxs-multiline-and-scrollbars.md#a-textboxs-multiline-and-scrollbars-2026-10-22-1340)
