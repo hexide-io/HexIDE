@@ -10,4 +10,11 @@ public sealed class ReleaseTrustRequest
     public required string IntermediateName { get; init; }
     public required string FirstPartyId { get; init; }
     public required string FirstPartyName { get; init; }
+
+    /// <summary>
+    /// The namespaces the first-party record issues, or null for none (#5891). They bind a first-party add-in's
+    /// language-server message and command prefixes, so they're settled when the record is made: changing them later means
+    /// re-signing the record with the intermediate key, offline.
+    /// </summary>
+    public IReadOnlyList<string>? FirstPartyNamespaces { get; init; }
 }

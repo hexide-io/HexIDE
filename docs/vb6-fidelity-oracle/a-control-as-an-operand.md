@@ -78,6 +78,63 @@ The obvious guess was that the two paths agree, since both read the same Text. T
 
 No other control's four late-bound rows differed from its early-bound ones.
 
+### Where the control is held, and `Xor`, `Eqv`, `Imp` and `Like` (2026-11-23, #5504, SP6)
+
+Two more programs, with the same setup and form, each built with `/make` as native code and as p-code and run in
+session 0. Measured on 2026-11-23, written down here on 2026-11-30.
+
+**Where the control is held.** Four controls, `Text2`, `Text1`, `Check1` and `Picture1`, were each held in a variable
+`As Control`, in a Variant (`Set w = Text2`), `As Object`, and in a variable of the control's own class (`As TextBox`,
+`As CheckBox`, `As PictureBox`). Each holder ran `= 2`, `+ 2`, `< 2` and `Not`, and the first three also `& ""`. Three
+early-bound rows used the controls themselves: `Picture1 = 0`, `Picture1 & ""` and `Text2 < 2`. 79 rows, the same in
+native code and in p-code.
+
+| Expression, Text2 holding `"T1"` | `As Control`, Variant, `As Object` | `As TextBox`, and `Text2` itself |
+|---|---|---|
+| `= 2` | Boolean False | raises **13** |
+| `< 2` | Boolean False | raises **13** |
+| `+ 2`, `Not` | raises 13 | raises 13 |
+
+- **The split is binding, not the holder's name.** A variable of the control's own class is early-bound, as the
+  control is, so the default arrives as a typed String and a comparison converts it. `As Control`, a Variant and
+  `As Object` are late-bound: the default arrives as a Variant String, unequal to a number with no conversion, as the
+  table above found for `As Object`.
+  (discriminating: `= 2` and `< 2`; rules out "only `As Object` is late-bound", which would have given 13 for
+  `As Control` and the Variant.)
+- **Every other row agreed across all four holders:**
+  - Text1 `+ 2` is Double 14;
+  - Check1 `+ 2` is Integer 3;
+  - Picture1 `+ 2` is Long 2;
+  - `Not` Text1 is Long -13.
+- `Picture1 = 0` is True, and `Picture1 & ""` is `"0"`.
+
+**`Xor`, `Eqv`, `Imp` and `Like`.** For each of the 13 controls `C`:
+- `C op 2` and `2 op C` for `Xor`, `Eqv` and `Imp`;
+- `C Like "1*"` and `"12" Like C`.
+
+That is 104 rows. A second program wrote the member out, as before.
+- **All 104 rows match the second program's,** in native code and in p-code, and the two builds agree with each other.
+- **The logical operators read the member as its own type,** as `And` and `Or` do above.
+- **`Like` reads it as a String:** Check1's Value 1 matches `"1*"`. Which String a Boolean member becomes isn't told
+  apart. Option1's True and Command1's False fail `"1*"` as either `"True"` or `"-1"` and `"False"` or `"0"`.
+- **Text2's `"T1"` raises nothing with `Like`,** though it raises 13 with every arithmetic and logical operator.
+
+| Expression | Result |
+|---|---|
+| `Text1 Xor 2`, `2 Xor Text1` | Long 14 |
+| `Text1 Eqv 2` | Long -15 |
+| `Text1 Imp 2`, `2 Imp Text1` | Long -13, Long -3 |
+| `Check1 Xor 2`, `Check1 Eqv 2`, `Check1 Imp 2` | Integer 3, Integer -4, Integer -2 |
+| `Command1 Xor 2` (False) | Integer 2 |
+| `Option1 Xor 2` (True) | Integer -3 |
+| `HScroll1 Xor 2` (-5) | Integer -7 |
+| `Picture1 Xor 2` | Long 2 |
+| `Text2 Xor 2`, `Eqv`, `Imp`, either side | raises 13 |
+| `Text1 Like "1*"`, `"12" Like Text1` | True, True |
+| `Check1 Like "1*"`, `"12" Like Check1` | True, False |
+| `Option1 Like "1*"`, `Command1 Like "1*"` | False, False |
+| `Text2 Like "1*"`, `"12" Like Text2` | False, False, no error |
+
 ### Native code's `Integer Mod 2` of a negative (2026-11-23, #5504, SP6)
 
 **Found by the probe above:** native code and p-code disagreed on exactly two of the 497 rows.
@@ -111,7 +168,8 @@ The second program, with the members written out, gave the same split. It added 
 `VbNumeric.Arith`. The other operators weren't run there. HexIDE's `Integer Mod 2` of a negative wasn't checked.
 
 **Not measured:**
-- `Like`, `Is`, `Imp`, `Eqv` and `Xor`;
+- `Is`. (`Like`, `Imp`, `Eqv` and `Xor` were listed here too. They are measured in the section above, from the same
+  day's probes.)
 - a control on both sides of a comparison;
 - a ListBox with no selection;
 - a TextBox holding text that is only partly a number;
