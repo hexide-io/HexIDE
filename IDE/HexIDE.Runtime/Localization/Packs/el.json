@@ -94,6 +94,7 @@
     "Str.Vb6Toolchain.RunFailedTitle": "Η εκτέλεση απέτυχε",
     "Str.ProjectRunner.NotImplementedYet": "Το HexIDE δεν υλοποιεί ακόμη το εξής:\n\n{0}",
     "Str.ProjectLoad.ModuleFailed": "Αποτυχία φόρτωσης της λειτουργικής μονάδας {0}: {1}",
+    "Str.ProjectLoad.NotARegularFile": "Το {0} δεν άνοιξε, επειδή δεν είναι συνηθισμένο αρχείο: είναι συσκευή, σωλήνωση ή κάτι παρόμοιο.",
     "Str.ProjectLoad.MemberNotFound": "Το αρχείο έργου δεν βρέθηκε: {0}",
     "Str.ProjectLoad.FormNotFound": "Το αρχείο φόρμας δεν βρέθηκε: {0}",
     "Str.ProjectLoad.FormFailed": "Αποτυχία φόρτωσης της φόρμας {0}",

@@ -99,6 +99,7 @@
     "Str.MakeProject.RuntimeNotFound": "Programmi ehitamiseks ehita esmalt eraldiseisev käituskeskkond. HexIDE otsis asukohast {0}, kuid ei leidnud faili {1}. README jaotis „Making a program” selgitab, kuidas seda teha.",
     "Str.MakeProject.Failed": "Programmi ei ehitatud. Ilmnes tõrge:\n{0}",
     "Str.ProjectLoad.ModuleFailed": "Mooduli {0} laadimine nurjus: {1}",
+    "Str.ProjectLoad.NotARegularFile": "{0} jäi avamata, sest see pole tavaline fail: see on seade, toru või muu sarnane objekt.",
     "Str.ProjectLoad.FormNotFound": "Vormifaili ei leitud: {0}",
     "Str.ProjectLoad.MemberNotFound": "Projektifaili ei leitud: {0}",
     "Str.ProjectLoad.FormFailed": "Vormi {0} laadimine nurjus",

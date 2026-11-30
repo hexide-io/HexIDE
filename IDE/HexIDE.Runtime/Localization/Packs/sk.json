@@ -99,6 +99,7 @@
     "Str.MakeProject.RuntimeNotFound": "Ak chcete zostaviť program, najprv zostavte samostatné behové prostredie. HexIDE hľadalo v {0} a nenašlo {1}. Postup opisuje časť „Making a program“ v README.",
     "Str.MakeProject.Failed": "Program nebol zostavený. Vyskytla sa chyba:\n{0}",
     "Str.ProjectLoad.ModuleFailed": "Nepodarilo sa načítať modul {0}: {1}",
+    "Str.ProjectLoad.NotARegularFile": "{0} nebol otvorený, pretože nejde o bežný súbor: je to zariadenie, rúra alebo podobný objekt.",
     "Str.ProjectLoad.FormNotFound": "Súbor formulára sa nenašiel: {0}",
     "Str.ProjectLoad.MemberNotFound": "Súbor projektu sa nenašiel: {0}",
     "Str.ProjectLoad.FormFailed": "Nepodarilo sa načítať formulár {0}",

@@ -99,6 +99,7 @@
     "Str.MakeProject.RuntimeNotFound": "Za izgradnju programa prvo izgradite samostalno izvršno okruženje. HexIDE je tražio u {0} i nije pronašao {1}. Odjeljak „Making a program” u README-u objašnjava kako.",
     "Str.MakeProject.Failed": "Program nije izgrađen. Došlo je do pogreške:\n{0}",
     "Str.ProjectLoad.ModuleFailed": "Nije uspjelo učitavanje modula {0}: {1}",
+    "Str.ProjectLoad.NotARegularFile": "{0} nije otvoren jer nije obična datoteka: riječ je o uređaju, cjevovodu ili sličnom objektu.",
     "Str.ProjectLoad.FormNotFound": "Datoteka obrasca nije pronađena: {0}",
     "Str.ProjectLoad.MemberNotFound": "Datoteka projekta nije pronađena: {0}",
     "Str.ProjectLoad.FormFailed": "Nije uspjelo učitavanje obrasca {0}",
