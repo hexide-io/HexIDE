@@ -7,6 +7,7 @@ using HexIDE.Localization;
 using HexIDE.Runtime.Components;
 using HexIDE.Runtime.Debugging;
 using HexIDE.Runtime.ProjectElements;
+using HexIDE.Tests.Infrastructure;
 
 namespace HexIDE.Tests.DebugAdapter;
 
@@ -14,9 +15,10 @@ namespace HexIDE.Tests.DebugAdapter;
 /// What F5 runs: the interpreter or the project's own add-in's default launch, overridden by the user's choice,
 /// and the interpreter again, said so, when a chosen launch is gone.
 /// </summary>
-public class RunWithTests : IAsyncDisposable
+public class RunWithTests : CompositionTestBase
 {
     private const string Key = "com.rdcore.hexide/RDCore";
+    private const string ProfileRunner = "rdcore/RDCore";
 
     private readonly ConversationLog _log = new();
     private readonly ProjectDefinition _project = TestHelpers.CreateProject("Invoices");
@@ -34,20 +36,34 @@ public class RunWithTests : IAsyncDisposable
         var debugger = new ExternalDebugService(_log);
         _launches = new DebugLaunchService(debugger);
         _projects.StartupProject.Returns(_project);
+        _runner = CreateRunner(debugger, _launches);
+    }
+
+    private ProjectRunnerService CreateRunner(ExternalDebugService debugger, DebugLaunchService launches)
+    {
         var strings = Substitute.For<ILocalizationService>();
         strings.GetString("Str.Debug.RunWith.Default").Returns("F5 runs {0}. Change it under Run > F5 Runs.");
         strings.GetString("Str.Debug.RunWith.Unavailable").Returns("{0} isn't available");
-        _runner = TestRunners.WithEngine(_engine, Substitute.For<IEventBus>(), _projects, strings,
+        strings.GetString("Str.Debug.RunWith.ProfileRunnerUnavailable").Returns("The profile's runner {0} isn't available for this project.");
+        var runner = TestRunners.WithEngine(_engine, Substitute.For<IEventBus>(), _projects, strings,
             Substitute.For<IDebugController>(), Substitute.For<IBreakpointService>(), new WatchService(), new RunScope(), debugger,
-            debugLaunches: _launches, runChoices: _choices, statusBar: _status);
+            debugLaunches: launches, runChoices: _choices, statusBar: _status);
         // The stand-in engine fails its start at once and says so: that is how a test sees that F5 went to the engine.
-        _runner.StartFailed += _interpreterStarts.Add;
+        runner.StartFailed += _interpreterStarts.Add;
+        return runner;
     }
 
-    public async ValueTask DisposeAsync()
+    private ProjectRunnerService CreateProfileRunner(out DebugLaunchService launches)
+    {
+        var debugger = new ExternalDebugService(_log);
+        launches = new DebugLaunchService(debugger, ProfileRunner, null);
+        return CreateRunner(debugger, launches);
+    }
+
+    public override async ValueTask DisposeAsync()
     {
         await _log.DisposeAsync();
-        GC.SuppressFinalize(this);
+        await base.DisposeAsync();
     }
 
     private IDisposable _registrations = new HexIDE.Utils.ActionDisposable(() => { });
@@ -215,6 +231,116 @@ public class RunWithTests : IAsyncDisposable
         _projects.StartupProject.Returns(project);
         _runner.CanStartDefaultProject.Should().BeTrue();
         _status.Received(2).SetTemporaryMessage("F5 runs RDCore. Change it under Run > F5 Runs.", Arg.Any<TimeSpan>());
+    }
+
+    [AvaloniaTheory]
+    [InlineData(".vbp", "Type=Exe\r\nName=\"Invoices\"\r\n")]
+    [InlineData(".rdproj", "{\"name\":\"Invoices\"}")]
+    public async Task F5_starts_the_profile_s_launch_without_saving_a_choice_or_the_project(string extension, string content)
+    {
+        var directory = ResolvedTemp.CreateDirectory("hexide-run-with-");
+        try
+        {
+            var path = Path.Combine(directory, "Invoices" + extension);
+            File.WriteAllText(path, content);
+            var original = File.ReadAllBytes(path);
+            _project.AbsolutePath = path;
+            if (extension == ".rdproj")
+            {
+                _project.ContributedBy = "other";
+                _project.Offers = ProjectOffers.Nothing;
+            }
+            var runner = CreateProfileRunner(out var launches);
+            var claimsAsked = 0;
+            launches.Register(new AddinDebugLaunch("RDCore")
+            {
+                Claims = _ => ++claimsAsked > 0,
+                CreateConfigurationAsync = (project, _) =>
+                {
+                    _asked.TrySetResult(project);
+                    throw new InvalidOperationException("this test stops at the configuration");
+                },
+            }, "rdcore", "RDCore");
+
+            runner.CanStartDefaultProject.Should().BeTrue();
+            runner.CanStartDefaultProject.Should().BeTrue();
+            runner.StartDefaultProject();
+
+            _interpreterStarts.Should().BeEmpty();
+            (await _asked.Task.WaitAsync(TimeSpan.FromSeconds(5), TestContext.Current.CancellationToken)).ProjectName.Should().Be("Invoices");
+            claimsAsked.Should().Be(extension == ".rdproj" ? 2 : 1, "the state keeps its answer and F5 asks again");
+            _choices.HasChoice(_project).Should().BeFalse();
+            File.ReadAllBytes(path).Should().Equal(original);
+        }
+        finally
+        {
+            Directory.Delete(directory, recursive: true);
+        }
+    }
+
+    [AvaloniaTheory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void F5_reports_an_unavailable_profile_runner_once_for_each_project(bool registered)
+    {
+        var runner = CreateProfileRunner(out var launches);
+        var notice = $"The profile's runner {ProfileRunner} isn't available for this project.";
+        if (registered)
+            launches.Register(new AddinDebugLaunch("RDCore")
+            {
+                Claims = _ => false,
+                CreateConfigurationAsync = (_, _) => throw new InvalidOperationException("never started"),
+            }, "rdcore", "RDCore");
+
+        _choices.Set(_project, null);
+        runner.StartDefaultProject();
+        _status.DidNotReceive().SetTemporaryMessage(notice, Arg.Any<TimeSpan>());
+        _choices.ClearProject(_project);
+        runner.StartDefaultProject();
+        runner.StartDefaultProject();
+
+        _interpreterStarts.Should().HaveCount(3);
+        _status.Received(1).SetTemporaryMessage(notice, Arg.Any<TimeSpan>());
+        _projects.StartupProject.Returns(TestHelpers.CreateProject("Other"));
+        runner.StartDefaultProject();
+        _status.Received(2).SetTemporaryMessage(notice, Arg.Any<TimeSpan>());
+        _projects.StartupProject.Returns(_project);
+        runner.StartDefaultProject();
+        _status.Received(2).SetTemporaryMessage(notice, Arg.Any<TimeSpan>());
+    }
+
+    [AvaloniaFact]
+    public void An_unavailable_profile_runner_is_visible_after_the_interpreter_starts()
+    {
+        var directory = ResolvedTemp.CreateDirectory("hexide-run-profile-");
+        var previousProfile = Static.Profile;
+        try
+        {
+            File.WriteAllText(Path.Combine(directory, "profile.json"),
+                """{"schemaVersion":1,"id":"custom","defaultRunner":"rdcore/RDCore"}""");
+            Static.Profile = new HexIDE.Profiles.ProfileResolver(directory, directory).Resolve(directory);
+            var project = TestHelpers.CreateProjectWithForm("Invoices");
+            project.StartupForm = project.Forms.Single();
+            Composition.ProjectManager.StartupProject = project;
+            var root = Composition.Root;
+
+            try
+            {
+                root.StartDefaultProjectCommand.Execute(null);
+
+                Composition.ProjectRunnerService.IsRunning.Should().BeTrue();
+                root.StatusBar.Message.Should().Contain(ProfileRunner);
+            }
+            finally
+            {
+                Composition.ProjectRunnerService.EndProject();
+            }
+        }
+        finally
+        {
+            Static.Profile = previousProfile;
+            Directory.Delete(directory, recursive: true);
+        }
     }
 
     [AvaloniaTheory]

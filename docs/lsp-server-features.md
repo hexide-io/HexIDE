@@ -131,15 +131,21 @@ the non-empty lines outside the IDE's regions.
 
 The coordinate-system `Scale` statement parses both bare and qualified, with two points or no arguments
 (part of [#990](https://github.com/hexide-io/HexIDE/issues/990)). `ScaleMode = 3` remains an ordinary
-assignment. `Scale` is reserved as measured in the
+assignment. `Scale` is reserved as a variable, Sub or label name, as measured in the
 [coordinate-system oracle](vb6-fidelity-oracle/the-coordinate-system-scalemode-scale-scalex-and-scaley.md);
 this adds syntax handling only, without object/member binding diagnostics.
 
 The graphics `Line`, `PSet` and `Circle` statements parse bare and qualified, including Step coordinates,
 Line's short form and B/BF boxes, and Circle's omitted positional arguments (#988). Named arguments,
-F alone, a missing comma before B, and PSet box flags are syntax errors. Circle and PSet are reserved;
-Line and Cls remain identifiers, and Cls: is a label. These are syntax rules, without object/member binding
-or standard-module suitability diagnostics, as [measured in VB6](vb6-fidelity-oracle/the-drawing-methods-line-pset-circle-cls-and-point.md#at-compile-time).
+F alone, a missing comma before B, and PSet box flags are syntax errors. Circle and PSet are reserved as
+variable, Sub and label names. Line and Cls remain identifiers, and Cls: is a label. These are syntax
+rules, without object/member binding or standard-module suitability diagnostics, as
+[measured in VB6](vb6-fidelity-oracle/the-drawing-methods-line-pset-circle-cls-and-point.md#at-compile-time).
+
+Both grammars accept scalar `Type` fields named `Scale`, `Circle` or `PSet`, dotted reads and
+leading-dot assignments to those fields inside `With`, with or without `Let`. Qualified assignments
+such as `s.Scale = 2.5` and `Let s.Scale = 2.5` are syntax errors, as is a field declared `PSet(2) As Byte`.
+See the [native and p-code measurements in #5873](https://github.com/hexide-io/HexIDE/issues/5873).
 
 **VB6 source-limit warnings (#3203).** The bundled server warns on a logical line's 25th continuation,
 counting each additional 1,023-character piece of a long physical line as a continuation, and on every physical
@@ -199,6 +205,8 @@ server can't tell which a file is.
 An empty `If True Then:` line is accepted without requiring `End If` (#223); the following line is
 an independent statement. Both grammars also accept leading empty colon statements and labels before
 `End If`, using the measured label-name list.
+The server also accepts `If x Then: Else` with an empty Else branch or statements after `Else` or
+`Else:`. [#5872](https://github.com/hexide-io/HexIDE/issues/5872)
 
 Whitespace-only offending tokens are named `end of line` in unexpected-input and syntax-error-near
 messages, rather than shown as empty quotes (#665). Null, empty and EOF tokens still read `end of file`.

@@ -290,9 +290,10 @@ public class NegativeSizeSaveTests : IDisposable
     public async Task Clean_form_saves_in_place_without_a_picker()
     {
         var (_, form, _) = Load("150");
+        form.Components[1].SetProperty(HexIDE.Runtime.Components.VBProperties.WidthProperty, 16d);
         var service = MakeService();
         (await service.SaveForm(form, false)).Should().BeTrue();
-        File.ReadAllText(form.AbsolutePath!).Should().Contain("Width           =   150");
+        File.ReadAllText(form.AbsolutePath!).Should().Contain("Width           =   240");
         await picker.DidNotReceive().SaveFilePickerAsync(Arg.Any<FilePickerSaveOptions>(), Arg.Any<string?>());
     }
 

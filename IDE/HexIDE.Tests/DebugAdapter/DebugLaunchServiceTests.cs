@@ -2,6 +2,7 @@ using Avalonia.Headless.XUnit;
 using HexIDE.Addins;
 using HexIDE.Conversations;
 using HexIDE.Debugging;
+using HexIDE.Runtime.ProjectElements;
 
 namespace HexIDE.Tests.DebugAdapter;
 
@@ -106,5 +107,57 @@ public class DebugLaunchServiceTests
         asked.StartupObject.Should().Be("Sub Main", "what RDCore's launch needs to know what to run");
         debugger.IsActive.Should().BeFalse();
         failures.Should().ContainSingle().Which.Should().Contain("rdcore.json was not found");
+    }
+
+    [Theory]
+    [InlineData(false, "")]
+    [InlineData(true, "")]
+    [InlineData(false, "IDE")]
+    [InlineData(false, "other/Other")]
+    public async Task A_profile_runner_ranks_between_a_stored_choice_and_the_project_s_default(bool contributed, string stored)
+    {
+        await using var log = new ConversationLog();
+        var service = new DebugLaunchService(new ExternalDebugService(log), "rdcore/RDCore", null);
+        var choices = new RunChoiceStore();
+        var project = new ProjectDefinition(VBProjectType.EXE, "Invoices");
+        if (contributed)
+        {
+            project.ContributedBy = "other";
+            project.Offers = ProjectOffers.Nothing;
+        }
+        service.Register(Launch("Other"), "other", "Other");
+        service.Register(Launch("RDCore"), "rdcore", "RDCore");
+        if (stored.Length > 0) choices.Set(project, stored == "IDE" ? null : stored);
+
+        service.ChoiceFor(project, choices).Should().Be(stored switch
+        {
+            "" => "rdcore/RDCore",
+            "IDE" => null,
+            _ => stored,
+        });
+        choices.HasChoice(project).Should().Be(stored.Length > 0);
+    }
+
+    [Theory]
+    [InlineData(null, false, null)]
+    [InlineData("rdcore/RDCore", false, null)]
+    [InlineData("rdcore/RDCore", true, null)]
+    [InlineData("rdcore/RDCore", false, "other/Other")]
+    [InlineData("rdcore/RDCore", true, "other/Other")]
+    public async Task An_absent_or_inapplicable_profile_runner_keeps_the_existing_default(string? profileRunner,
+        bool registered, string? expected)
+    {
+        await using var log = new ConversationLog();
+        var service = new DebugLaunchService(new ExternalDebugService(log), profileRunner, null);
+        var project = new ProjectDefinition(VBProjectType.EXE, "Invoices");
+        if (expected is not null)
+        {
+            project.ContributedBy = "other";
+            project.Offers = ProjectOffers.Nothing;
+        }
+        service.Register(Launch("Other"), "other", "Other");
+        if (registered) service.Register(Launch("RDCore", claims: _ => false), "rdcore", "RDCore");
+
+        service.ChoiceFor(project, new RunChoiceStore()).Should().Be(expected);
     }
 }

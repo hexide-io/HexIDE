@@ -1,0 +1,64 @@
+using System;
+
+namespace HexIDE.IO;
+
+/// <summary>
+/// What a path that a project or group file names may reach when HexIDE opens it (#5920). A downloaded file chooses these
+/// paths, so three shapes are refused on their text alone, before anything touches them: even asking whether a network
+/// path exists contacts its host, and Windows offers that host the user's credentials as it connects.
+/// </summary>
+/// <remarks>
+/// The text is judged as the file wrote it, with either separator, on every host: VB6's files are Windows-native, and a
+/// project carried to Windows reads them as Windows does. A drive-relative path (<c>C:x.vbp</c>) is none of these: it is
+/// local, and is left to the caller.
+/// </remarks>
+internal static class ProjectPathReach
+{
+    /// <summary>Why a path is refused, or <see cref="None"/>.</summary>
+    internal enum Refusal
+    {
+        None,
+
+        /// <summary>Another computer, or the device namespace: two leading separators, as <c>\\host\share</c>,
+        /// <c>\\?\</c> and <c>\\.\</c> begin.</summary>
+        Network,
+
+        /// <summary>A device, as <c>CON</c>, <c>NUL</c> or <c>COM1</c>, in any component, with or without an extension.</summary>
+        Device,
+
+        /// <summary>A file's alternate data stream: a <c>:</c> anywhere but a drive letter's.</summary>
+        Stream,
+    }
+
+    // Windows' reserved names, the superscript COM and LPT ports included. Matched without case.
+    private static readonly string[] Devices =
+    [
+        "CON", "PRN", "AUX", "NUL", "CONIN$", "CONOUT$",
+        "COM1", "COM2", "COM3", "COM4", "COM5", "COM6", "COM7", "COM8", "COM9", "COM¹", "COM²", "COM³",
+        "LPT1", "LPT2", "LPT3", "LPT4", "LPT5", "LPT6", "LPT7", "LPT8", "LPT9", "LPT¹", "LPT²", "LPT³",
+    ];
+
+    /// <summary>Why <paramref name="path"/>, as a project or group file wrote it, may not be opened, or
+    /// <see cref="Refusal.None"/>.</summary>
+    internal static Refusal Of(string? path)
+    {
+        if (string.IsNullOrEmpty(path))
+            return Refusal.None;
+        if (path.Length >= 2 && IsSeparator(path[0]) && IsSeparator(path[1]))
+            return Refusal.Network;
+        for (var i = 0; i < path.Length; i++)
+            if (path[i] == ':' && !(i == 1 && char.IsAsciiLetter(path[0])))
+                return Refusal.Stream;
+        foreach (var component in path.Split(['\\', '/']))
+        {
+            // Windows reads a device in the part before the first dot, with trailing spaces ignored: "nul .txt" is NUL.
+            var dot = component.IndexOf('.');
+            var name = (dot < 0 ? component : component[..dot]).TrimEnd(' ');
+            if (Array.Exists(Devices, device => device.Equals(name, StringComparison.OrdinalIgnoreCase)))
+                return Refusal.Device;
+        }
+        return Refusal.None;
+    }
+
+    private static bool IsSeparator(char c) => c is '\\' or '/';
+}

@@ -785,6 +785,25 @@ public partial class ProjectService : IProjectService
         }
     }
 
+    /// <summary>Called with each project a group opens, just before it is opened; for tests (#5920).</summary>
+    internal Action<string>? OpeningGroupProject { get; set; }
+
+    /// <summary>
+    /// Whether a project a group names may be opened (#5920): not refused on its text (<see cref="ProjectPathReach"/>), and
+    /// resolved somewhere local, a link on the way included, or else on the group's own network share, which opening the
+    /// group already reached. <see cref="TypeLibrary.TypeLibReader.IsLocalPath"/> answers a network path without touching it.
+    /// </summary>
+    internal static bool MayOpenFromGroup(string written, string resolved, string groupDir)
+    {
+        if (ProjectPathReach.Of(written) != ProjectPathReach.Refusal.None)
+            return false;
+        if (TypeLibrary.TypeLibReader.IsLocalPath(resolved))
+            return true;
+        var share = Path.GetPathRoot(groupDir);
+        return share is { Length: > 2 } && share[0] is '\\' or '/' && share[1] is '\\' or '/'
+            && string.Equals(Path.GetPathRoot(resolved), share, StringComparison.OrdinalIgnoreCase);
+    }
+
     private async Task OpenGroupFromPath(string groupPath, IProjectFileFormat groupFormat)
     {
         Log.Information("ProjectService: Opening group {GroupPath}", groupPath);
@@ -796,11 +815,27 @@ public partial class ProjectService : IProjectService
             await windowManager.MessageBox(ReadByteForByteMessage(Path.GetFileName(groupPath)), icon: MessageBoxIcon.Warning);
         var serializedGroup = groupFormat.ReadGroup(groupText);
 
+        // A downloaded group chooses these paths, and Path.Combine takes a rooted one as it is: Project=\\host\share\x.vbp
+        // had Windows connect to that host, offering the user's credentials, as the group opened (#5920). So each is
+        // judged before anything touches it. A refused project's line is kept, so a save leaves the group's file naming it.
+        var refused = new List<string>();
         foreach (var relPath in serializedGroup.ProjectRelativePaths)
         {
             var absPath = Path.GetFullPath(Path.Combine(groupDir, ToLocalRelativePath(relPath)));
+            if (!MayOpenFromGroup(relPath, absPath, groupDir))
+            {
+                Log.Warning("ProjectService: refused group project {Path} in {GroupPath}", relPath, groupPath);
+                refused.Add(relPath);
+                continue;
+            }
+            OpeningGroupProject?.Invoke(absPath);
             await OpenProjectFile(absPath);
         }
+        if (refused.Count > 0)
+            await windowManager.MessageBox(
+                string.Format(localization.GetString("Str.Dialog.ProjectGroup.ProjectsRefused"),
+                    string.Join(Environment.NewLine, refused.Select(path => "  • " + path))),
+                icon: MessageBoxIcon.Warning);
 
         if (serializedGroup.StartupProjectRelativePath != null)
         {
@@ -813,6 +848,11 @@ public partial class ProjectService : IProjectService
 
         var group = new ProjectGroupDefinition(groupName) { AbsolutePath = groupPath, TextEncoding = groupEncoding };
         group.UnknownLines.AddRange(serializedGroup.UnknownLines);
+        // In VB6's own words, which only a .vbg has: another format's group file gets no line it didn't write.
+        if (Path.GetExtension(groupPath).Equals(".vbg", StringComparison.OrdinalIgnoreCase))
+            group.UnknownLines.AddRange(refused.Select(path =>
+                (path.Equals(serializedGroup.StartupProjectRelativePath, StringComparison.OrdinalIgnoreCase)
+                    ? "StartupProject=" : "Project=") + path));
         projectManager.CurrentGroup = group;
         recentProjects.Add(groupPath);
     }

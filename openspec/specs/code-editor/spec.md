@@ -556,6 +556,16 @@ handler from being generated.
 - **WHEN** its handler is requested by double-click or by selecting Click in the Procedure box
 - **THEN** the caret goes to the existing handler below the header, or a new handler is generated if absent
 
+### Requirement: The Object box lists designer roots by kind
+
+The Object box SHALL list VB6 designer roots as `Form`, `UserControl`, `PropertyPage` or `MDIForm`,
+as [measured in VB6 SP6](https://github.com/hexide-io/HexIDE/issues/5887#issuecomment-7268948373) (#5895).
+Stubs for events offered by the root SHALL use that Object box entry as their procedure prefix.
+
+#### Scenario: Choosing a PropertyPage event
+- **WHEN** the developer selects `PropertyPage` in the Object box and `SelectionChanged` in the Procedure box
+- **THEN** the code window generates `Private Sub PropertyPage_SelectionChanged()` if the handler is absent
+
 ### Requirement: New event handlers SHALL keep the caret in their body
 Selecting an event without a handler in the Procedure box SHALL generate its stub and place the caret on the
 blank line inside it. A diagnostics or document-symbol refresh SHALL NOT navigate the caret out of that body.

@@ -1217,6 +1217,34 @@ without calling the label as a procedure.
 - **WHEN** a true If prints `T` and closes with `Fin: End If`, followed by a print of `AFTER`
 - **THEN** it prints both `T` and `AFTER` without attempting to call `Fin`
 
+### Requirement: Measured same-line If branches SHALL run
+
+The interpreter SHALL accept the measured empty branches, same-line ElseIf statements, and implicit
+line-number jumps. In a single-line If, it SHALL execute the statements after `Else:` as the Else branch,
+including when Then is empty, contains statements, or specifies a line-number target.
+[#5872](https://github.com/hexide-io/HexIDE/issues/5872)
+
+#### Scenario: Empty Then and Else
+- **WHEN** `If x Then Else` or `If x Then: Else` executes
+- **THEN** execution continues after the If for either value of `x`
+
+#### Scenario: Else after an empty Then
+- **WHEN** `If x Then Else …`, `If x Then Else: …`, `If x Then: Else …`, or `If x Then: Else: …`
+  executes with `Debug.Print "e"` in the Else branch
+- **THEN** it prints `e` only when `x` is False
+
+#### Scenario: Colon-joined statements after Else
+- **WHEN** `If x Then Debug.Print "t1": Debug.Print "t2" Else: Debug.Print "e1": Debug.Print "e2"` executes
+- **THEN** it prints `t1` and `t2` when `x` is True, or `e1` and `e2` when `x` is False
+
+#### Scenario: A statement on the ElseIf line
+- **WHEN** an `ElseIf y Then Debug.Print "ei"` branch is selected
+- **THEN** its first statement prints `ei`
+
+#### Scenario: A line number as a branch target
+- **WHEN** the selected branch is a bare line number after Then or Else
+- **THEN** execution jumps to that line using the rules for `GoTo`
+
 ### Requirement: A jump to a closing line SHALL end the block it is in
 A line number or label MAY stand on the line that closes a block or opens its next part, a procedure's End included. A
 jump to one from inside its construct SHALL end the block it is in as if that block had run to its end, so a loop goes
@@ -3294,6 +3322,29 @@ The interpreter SHALL refuse a call to a Sub, Function or Property whose non-Opt
 - **THEN** the module SHALL load and run, unlike in VB6
 - **AND** the difference SHALL be recorded as a missing error on a path never taken
 
+### Requirement: Graphics keywords as scalar Type member names
+
+Both grammars SHALL accept `Scale`, `Circle` and `PSet` as names of explicitly typed scalar
+`Type` fields and as dotted member reads. The interpreter SHALL use ordinary field storage and
+ByRef aliasing for those members. See the native and p-code measurements in
+[#5873](https://github.com/hexide-io/HexIDE/issues/5873).
+
+#### Scenario: A Type field named after a graphics statement
+- **WHEN** a Type declares `Scale As Single`, `Circle As Integer` and `PSet As Byte`
+- **THEN** `s.Scale`, `Debug.Print s.Circle` and `.PSet` in a With expression SHALL parse
+- **AND** a ByRef write to `s.Circle` SHALL update the field
+
+#### Scenario: Leading-dot assignments in With
+- **WHEN** a With block targets a record with these fields
+- **THEN** both grammars SHALL accept leading-dot assignments to those fields with or without `Let`
+- **AND** `.Circle = 5`, `.PSet = 7` and `Let .Scale = 2.5` SHALL store 5, 7 and 2.5 in their fields
+- **AND** `.Scale = 1.5`, `.Scale = .Scale + 1` and `.Circle = .Scale * 2` in sequence SHALL leave Scale at 2.5 and Circle at 5
+
+#### Scenario: Graphics keywords in unsupported positions
+- **WHEN** either grammar sees `s.Scale = 2.5`, `s.Circle = 5`, `Let s.Scale = 2.5`,
+  `Dim Scale As Single` or `PSet(2) As Byte` in a Type
+- **THEN** it SHALL report a syntax error
+
 ### Requirement: Form and PictureBox drawing at pen width one
 
 The interpreter SHALL execute Cls, PSet, Line, Circle and Point on each form and PictureBox's own surface through its
@@ -3318,7 +3369,7 @@ coordinate system, with the state, syntax, pixels and refusals measured for
 - **WHEN** either grammar parses graphics statements
 - **THEN** Line, PSet and Circle accept qualified or bare receivers, Step coordinates, short Line, B/BF boxes
   and omitted Circle arguments, and reject the measured invalid syntax
-- **AND** Circle/PSet are reserved, Line/Cls nonreserved, and Cls: is a label
+- **AND** Circle/PSet are reserved as variable, Sub and label names, Line/Cls are nonreserved, and Cls: is a label
 - **WHEN** a graphics statement runs in a standard module without a suitable object
 - **THEN** it reports VB6's compile error as the statement executes; bare Cls remains an undefined Sub
 

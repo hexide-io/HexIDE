@@ -985,7 +985,7 @@ public class PrePass : VB6BaseVisitor<object?>
         var fields = new List<UdtField>();
         foreach (var el in context.typeStmt_Element())
         {
-            var fieldName = el.ambiguousIdentifier().GetText();
+            var fieldName = el.ambiguousIdentifier()?.GetText() ?? el.graphicsKeywordName().GetText();
             var isArray = el.LPAREN() != null;
             List<(int, int)>? bounds = null;
             if (el.subscripts() is { } subscripts)

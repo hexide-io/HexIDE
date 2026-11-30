@@ -65,6 +65,9 @@ internal static class ControlPositions
         if (IsSize(property) && control is (VBCommandButton or VBLabel or Window) && value < 0)
             throw new VBRunTimeException(VBStandardError.InvalidPropertyValue);
         var twips = (value - Origin(control, property)) * TwipsPerUnit(control, property);
+        // #4988 / oracle PR #5161: assignment in a twips container rounds after conversion to Single.
+        if (control is not Window && (control.Parent is not Control host || VBProps.GetScaleMode(host) == VBScaleMode.Twip))
+            twips = (float)twips;
         if (double.IsNaN(twips) || twips < int.MinValue - 0.5 || twips >= int.MaxValue + 0.5)
             throw new VBRunTimeException(VBStandardError.Overflow);
         twips = Math.Round(twips, MidpointRounding.ToEven);

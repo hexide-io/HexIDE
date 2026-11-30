@@ -199,5 +199,36 @@ Sub Main()
 End Sub
 ```
 
-**Not measured:** what `[Ver1.5]` reads as when the program runs, and whether a dotted bracketed name is accepted
+**Not measured** (the read was measured on 2026-11-30, in the next section): what `[Ver1.5]` reads as when the program runs, and whether a dotted bracketed name is accepted
 anywhere other than as an Enum member.
+
+## What a bracketed Enum member holds, and what reading it gives (2026-11-30, #5833, SP6)
+
+**The question.** The section above shows that VB6 builds `[Ver1.5]` as an Enum member and in a read, but not what the
+read gives, nor which other characters a bracketed member name may hold. #5833's first shape, `[_]`, is the same
+question. The obvious guess, that brackets admit only what an identifier could hold, is wrong: they admit a lone
+underscore, a dot, a bang, a space, and nothing at all.
+
+**Measured on vb6.exe 6.00.9782 (SP6)** in the oracle VM on 2026-11-30. Each row is a project of its own: a module
+declaring `Private Enum E` with the members shown, and a `Sub Main` that runs the reads shown and logs each value. Each
+was built with `/make` as native code (`CompilationType=0`) and as p-code (`-1`) and run. Both builds gave the same
+answer on every row.
+
+| Members of `E` | Reads in `Sub Main` (`Dim v As E`) | vb6.exe |
+|---|---|---|
+| `Bar = 1`, `[_] = 5` | `v = [_]`, then `v = E.[_]` | builds; 5, then 5 |
+| `[_]`, `Baz`, with no values | `v = [_]`, then `v = Baz` | builds; 0, then 1 |
+| `[Ver1.5] = 15`, `Ver2 = 20` | `v = [Ver1.5]`, then `v = E.[Ver1.5]` | builds; 15, then 15 |
+| `[Ver1.5] = 15` | `v = [Ver1.5] + 1` | builds; 16 |
+| `[a!b] = 4` | `v = [a!b]`, then `v = E.[a!b]` | builds; 4, then 4 |
+| `[a b] = 3`, a space inside | `v = [a b]` | builds; 3 |
+| `[] = 7`, an empty name | none | **builds** |
+| `X = 1` | `Dim [Ver1.5] As Long`, a local | **"Syntax error"**, at the `Dim` line |
+
+So inside brackets an Enum member's name is the text between them, whatever it holds, and a read with the same text,
+bare or qualified by the Enum's name, finds it. As with
+[a bracketed name that starts with an underscore](a-bracketed-name-that-starts-with-an-underscore.md), a local
+variable can't take such a name.
+
+**Not measured:** a read of the empty name `[]`; a bracketed name holding `]`, a quote or a line continuation; and
+these names anywhere other than as an Enum member and its reads.

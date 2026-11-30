@@ -1,5 +1,6 @@
 using System;
 using System.IO;
+using System.Text;
 using System.Threading.Tasks;
 using HexIDE.IDE;
 using HexIDE.Projects;
@@ -7,6 +8,7 @@ using HexIDE.Runtime.Components;
 using HexIDE.Runtime.ProjectElements;
 using HexIDE.Runtime.Serialization;
 using HexIDE.Sidecar;
+using HexIDE.Tests.Infrastructure;
 
 namespace HexIDE.Tests.Projects;
 
@@ -81,6 +83,134 @@ public class UserControlSaveRoundTripTests : IDisposable
         var vbp = Path.Join(dir, "Test.vbp");
         File.WriteAllText(vbp, "Type=Exe\r\nUserControl=UserControl1.ctl\r\nName=\"Test\"\r\n");
         return vbp;
+    }
+
+    private const string LabelLine = "      Label           =   \"hello\"\r\n";
+    private const string LevelLine = "      Level           =   7\r\n";
+    private const string ExtentYLine = "      _ExtentY        =   1058\r\n";
+
+    // VB6 SP6's two saves: docs/vb6-fidelity-oracle/a-usercontrols-own-propertybag.md (#5844, oracle PR #5848).
+    private static string Form5(string ownProperties) =>
+        "VERSION 5.00\r\nBegin VB.Form Form5 \r\n"
+        + "   Caption         =   \"Form5\"\r\n   ClientHeight    =   1500\r\n   ClientWidth     =   3000\r\n"
+        + "   ScaleHeight     =   1500\r\n   ScaleWidth      =   3000\r\n"
+        + "   Begin MvceUc.UserControl1 Widget1 \r\n"
+        + "      Height          =   600\r\n      Left            =   120\r\n      TabIndex        =   0\r\n"
+        + "      Top             =   120\r\n      Width           =   1500\r\n      _ExtentX        =   2646\r\n"
+        + ExtentYLine + ownProperties + "   End\r\nEnd\r\nAttribute VB_Name = \"Form5\"\r\n";
+
+    private string WriteHostedUserControlProject(string form, bool levelFirst = false)
+    {
+        const string writeLabel = "    PropBag.WriteProperty \"Label\", mLabel, \"\"\r\n";
+        const string writeLevel = "    PropBag.WriteProperty \"Level\", mLevel, 0\r\n";
+        var ctl = """
+            VERSION 5.00
+            Begin VB.UserControl UserControl1
+            End
+            Attribute VB_Name = "UserControl1"
+
+            Private mLabel As String
+            Private mLevel As Long
+
+            Public Property Get Label() As String
+                Label = mLabel
+            End Property
+
+            Public Property Let Label(ByVal value As String)
+                mLabel = value
+                PropertyChanged "Label"
+            End Property
+
+            Public Property Get Level() As Long
+                Level = mLevel
+            End Property
+
+            Public Property Let Level(ByVal value As Long)
+                mLevel = value
+                PropertyChanged "Level"
+            End Property
+
+            Private Sub UserControl_ReadProperties(PropBag As PropertyBag)
+                mLabel = PropBag.ReadProperty("Label", "")
+                mLevel = PropBag.ReadProperty("Level", 0)
+            End Sub
+
+            Private Sub UserControl_WriteProperties(PropBag As PropertyBag)
+            """.ReplaceLineEndings("\r\n") + "\r\n"
+            + (levelFirst ? writeLevel + writeLabel : writeLabel + writeLevel) + "End Sub\r\n";
+        File.WriteAllText(Path.Join(dir, "UserControl1.ctl"), ctl);
+        File.WriteAllText(Path.Join(dir, "Form5.frm"), form);
+        var vbp = Path.Join(dir, "MvceUc.vbp");
+        File.WriteAllText(vbp, "Type=Exe\r\nForm=Form5.frm\r\nUserControl=UserControl1.ctl\r\nStartup=\"Form5\"\r\nName=\"MvceUc\"\r\n");
+        return vbp;
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task Project_save_keeps_UserControl_own_properties_in_file_order(bool levelFirst)
+    {
+        var vbp = WriteHostedUserControlProject(Form5(levelFirst ? LevelLine + LabelLine : LabelLine + LevelLine), levelFirst);
+        var svc = MakeService(out var project);
+
+        await svc.OpenProject(vbp);
+        var form = project().Forms.Single();
+        form.Components.Single(c => c.BaseClass is UserControlComponentClass).UnknownRawProperties
+            .Select(p => p.Name).Should().Equal("TabIndex", "_ExtentX", "_ExtentY",
+                levelFirst ? "Level" : "Label", levelFirst ? "Label" : "Level");
+        var original = File.ReadAllBytes(form.AbsolutePath!);
+
+        svc.SerializeFormToFile(form, form.AbsolutePath!).Should().BeTrue();
+
+        File.ReadAllBytes(form.AbsolutePath!).Should().Equal(original);
+    }
+
+    [Fact]
+    public void Reading_Form5_on_its_own_preserves_the_carried_block()
+    {
+        var original = Form5(LabelLine + LevelLine);
+        var project = new ProjectDefinition(VBProjectType.EXE, "MvceUc");
+        var form = new FormDeserializer().Deserialize(project, original, Substitute.For<IDeserializeErrorSink>())!;
+
+        form.Components.Single().PreservedChildSubtrees.Should().ContainSingle();
+        var (saved, _) = new FormSerializer().Serialize(form, "Form5.frm");
+        Encoding.ASCII.GetBytes(saved).Should().Equal(Encoding.ASCII.GetBytes(original));
+    }
+
+    [Fact]
+    public async Task Project_save_keeps_the_measured_ProgressBar_form()
+    {
+        var path = Path.Join(dir, "Form1.frm");
+        File.Copy(Path.Join(RepoTree.Root(), "corpus", "inbox-controls", "saved", "window", "Form1.frm"), path);
+        var original = File.ReadAllBytes(path);
+        var vbp = Path.Join(dir, "Test.vbp");
+        File.WriteAllText(vbp, "Type=Exe\r\nForm=Form1.frm\r\nStartup=\"Form1\"\r\nName=\"Test\"\r\n");
+        var svc = MakeService(out var project);
+
+        await svc.OpenProject(vbp);
+        var form = project().Forms.Single();
+        form.Components.Should().Contain(c => c.BaseClass is HexIDE.Runtime.Components.InBox.ProgressBarComponentClass);
+        svc.SerializeFormToFile(form, path).Should().BeTrue();
+
+        File.ReadAllBytes(path).Should().Equal(original);
+    }
+
+    [Fact]
+    public async Task Without_ExtentY_a_UserControl_keeps_the_existing_sorted_save()
+    {
+        var source = Form5(LevelLine + LabelLine).Replace(ExtentYLine, "");
+        var vbp = WriteHostedUserControlProject(source, levelFirst: true);
+        var svc = MakeService(out var project);
+
+        await svc.OpenProject(vbp);
+        var form = project().Forms.Single();
+        svc.SerializeFormToFile(form, form.AbsolutePath!).Should().BeTrue();
+
+        // Guard HexIDE's existing save for this shape, which #5844 did not measure in VB6.
+        var expected = source.Replace(LabelLine, "").Replace(LevelLine, "")
+            .Replace("      Left", LabelLine + "      Left")
+            .Replace("      TabIndex", LevelLine + "      TabIndex");
+        File.ReadAllBytes(form.AbsolutePath!).Should().Equal(Encoding.ASCII.GetBytes(expected));
     }
 
     // #1631 supervisor live-check regression, 2026-10-27: hand-written instances may lack extents.

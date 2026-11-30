@@ -146,6 +146,93 @@ public class ControlPositionTests
             "Label = 240 Single");
     }
 
+    // #4988 / oracle PR #5161: a-property-named-twice-and-a-measurement-vb6-cant-set-in-a-frm.md, probe A.
+    [AvaloniaTheory]
+    [InlineData("Left", "3.4999999", 4)]
+    [InlineData("Left", "0.50000001", 0)]
+    [InlineData("Top", "3.4999999", 4)]
+    [InlineData("Left", "1.5", 2)]
+    [InlineData("Left", "2.5", 2)]
+    [InlineData("Left", "-2.5", -2)]
+    [InlineData("Left", "100.5", 100)]
+    [InlineData("Width", "600.5", 600)]
+    [InlineData("Width", "601.5", 602)]
+    public void A_fractional_frm_position_in_twips_rounds_as_a_Single(string property, string text, int twips)
+    {
+        var run = RunLoad(Form(TwipsForm, CommandButton(property, text)), $"S \"position\", Command1.{property}");
+
+        run.Errors.Should().BeEmpty();
+        run.Printed.Should().Equal($"position = {twips} Single");
+    }
+
+    // #4988 / oracle PR #5161, probes C and D: read back in twips through the same container's ScaleX or ScaleY.
+    [AvaloniaTheory]
+    [InlineData("Left", "10.9", "ScaleX", 10)]
+    [InlineData("Left", "11.5", "ScaleX", 11)]
+    [InlineData("Left", "-1.6", "ScaleX", -1)]
+    [InlineData("Left", "-0.9", "ScaleX", 0)]
+    [InlineData("Left", "-31.5", "ScaleX", -31)]
+    [InlineData("Top", "-8.9", "ScaleY", -8)]
+    [InlineData("Width", "41.9", "ScaleX", 41)]
+    [InlineData("Height", "375.5", "ScaleY", 375)] // Also measured on VB6 IDE save, oracle PR #5916.
+    public void A_fractional_frm_position_on_a_pixel_form_truncates(string property, string text, string convert, int twips)
+    {
+        var run = RunLoad(Form(PixelForm, CommandButton(property, text)),
+            $"Debug.Print CStr(Me.{convert}(Command1.{property}, vbPixels, vbTwips))");
+
+        run.Errors.Should().BeEmpty();
+        run.Printed.Should().Equal(twips.ToString());
+    }
+
+    [AvaloniaTheory]
+    [InlineData("Left", "9.5", 9)]
+    [InlineData("Top", "10.6", 10)]
+    public void A_fractional_frm_position_in_a_pixel_PictureBox_truncates(string property, string text, int twips)
+    {
+        var run = RunLoad(Form(TwipsForm, PictureBox("3  'Pixel", CommandButton(property, text))),
+            $"Debug.Print CStr(Picture1.{(property == "Top" ? "ScaleY" : "ScaleX")}(Command1.{property}, vbPixels, vbTwips))");
+
+        run.Errors.Should().BeEmpty();
+        run.Printed.Should().Equal(twips.ToString());
+    }
+
+    [AvaloniaFact]
+    public void A_twips_PictureBox_on_a_pixel_form_rounds_its_childs_position()
+    {
+        var run = RunLoad(Form(PixelForm, PictureBox("1  'Twip", CommandButton("Left", "9.5"))),
+            "S \"Left\", Command1.Left");
+
+        run.Errors.Should().BeEmpty();
+        run.Printed.Should().Equal("Left = 10 Single");
+    }
+
+    // #4988 / oracle PR #5161: the same Double assignment distinguishes Single-first rounding in twips.
+    [AvaloniaTheory]
+    [InlineData(TwipsForm, "3.4999999#", "4")]
+    [InlineData(PixelForm, "0.5#", "0.5333334")]
+    public void An_assigned_position_rounds_in_its_containers_scale(string scale, string value, string expected)
+    {
+        var run = RunLoad(Form(scale, LabelAndButton), $"Command1.Left = {value}\nS \"Left\", Command1.Left");
+
+        run.Errors.Should().BeEmpty();
+        run.Printed.Should().Equal($"Left = {expected} Single");
+    }
+
+    private static string CommandButton(string property, string text) => $"""
+           Begin VB.CommandButton Command1
+              Caption = "c1"
+              Height = {(property == "Height" ? text : "495")}
+              Left = {(property == "Left" ? text : "240")}
+              Top = {(property == "Top" ? text : "1200")}
+              Width = {(property == "Width" ? text : "1215")}
+           End
+
+        """.ReplaceLineEndings("\r\n");
+
+    private static string PictureBox(string mode, string child) =>
+        $"   Begin VB.PictureBox Picture1\r\n      Height = 1500\r\n      Width = 3100\r\n      ScaleMode = {mode}\r\n"
+        + child + "   End\r\n";
+
     [AvaloniaFact]
     public void An_assigned_position_is_twips_and_keeps_every_whole_twip()
     {

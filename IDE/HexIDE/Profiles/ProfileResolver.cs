@@ -77,7 +77,7 @@ internal sealed class ProfileResolver(string userDataDirectory, string invocatio
             manifest.MenuVisibility.ToFrozenDictionary(StringComparer.Ordinal),
             manifest.ToolbarVisibility.ToFrozenDictionary(StringComparer.Ordinal), keymap, theme,
             manifest.LanguageOverrides.ToFrozenDictionary(entry => entry.Key, entry => Payload(entry.Value)!, StringComparer.Ordinal),
-            Payload(manifest.SettingsDefaults));
+            Payload(manifest.SettingsDefaults), manifest.DefaultRunner);
 
         ProfilePayload? Payload(string? file) => file == null ? null : new ProfilePayload(file, bundle.Files[file]);
 

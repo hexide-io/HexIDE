@@ -279,9 +279,12 @@ project opens, under the session's cancellation, and SHALL check the configurati
 checked, with its executable and working directory fully qualified. The session SHALL be given the saved
 gutter marks of the project, as a launch file's is.
 
-F5 SHALL default to the interpreter for projects it runs. For a project whose type came from an add-in,
-F5 SHALL default to that same add-in's first registered launch when it runs the project. An explicit user choice,
-including the interpreter, SHALL override this default. The status bar SHALL name the default launch and direct
+F5 SHALL honor an explicit user choice, including the interpreter, first. Otherwise, F5 SHALL use the profile's
+`defaultRunner` when the named launch is registered and claims the project. If that profile launch is missing
+or does not claim the project, the status bar SHALL report it once per project in a session and F5 SHALL use the
+usual default. The usual default SHALL be the interpreter for projects it runs or, for a project whose type
+came from an add-in, that same add-in's first registered launch when it runs the project. Applying a profile default
+SHALL leave the user sidecar and project files untouched. The status bar SHALL name the default launch and direct
 the user to Run > F5 Runs once per project in a session. Run > F5 Runs SHALL list the interpreter and every
 contributed launch that runs the startup project, with the effective choice checked. The choice SHALL be remembered
 per project, for that user, in the user sidecar, by the contributing add-in's id and the launch's title. A
@@ -296,8 +299,25 @@ configuration is still being made SHALL end it,
 whether or not the add-in heeds its cancellation.
 
 #### Scenario: An add-in offers a launch
-- **WHEN** an add-in contributes a launch that runs an interpreter startup project
+- **GIVEN** the stock profile and an interpreter startup project with no stored choice
+- **WHEN** an add-in contributes a launch that runs the project
 - **THEN** F5 still runs the interpreter, and F5 Runs and Start Once With list the launch
+
+#### Scenario: A profile names an applicable launch
+- **GIVEN** a profile names a registered launch that claims the startup project and the project has no stored choice
+- **WHEN** the user presses F5
+- **THEN** that launch starts without asking which runner to use, and F5 Runs checks it
+- **AND** the project files and stored run choice are untouched
+
+#### Scenario: A stored interpreter choice overrides the profile
+- **GIVEN** a profile names a registered launch that claims the startup project
+- **WHEN** the project's stored choice is In the IDE and the user presses F5
+- **THEN** the interpreter runs and F5 Runs checks In the IDE
+
+#### Scenario: The profile's launch is unavailable for the project
+- **GIVEN** an interpreter startup project without a stored choice
+- **WHEN** its profile names a launch that is missing or does not claim it and the user presses F5
+- **THEN** the interpreter runs and the status bar names the unavailable profile runner once per project in the session
 
 #### Scenario: An add-in project has its own launch
 - **GIVEN** the startup project's type came from an add-in and it has no stored F5 choice

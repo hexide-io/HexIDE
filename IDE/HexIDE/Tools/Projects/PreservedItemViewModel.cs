@@ -11,7 +11,18 @@ public partial class PreservedItemViewModel : ObservableObject, IProjectFileNode
     public string Line { get; }
     public string Name { get; }
     public string? AbsolutePath { get; }
-    public bool IsMissing => AbsolutePath != null && !System.IO.File.Exists(AbsolutePath);
+
+    /// <summary>
+    /// Whether the file isn't there for this project. A path this project may not reach (#5920) counts as missing and is
+    /// never touched: the line comes from the project file, so a downloaded one could name <c>\\host\share\x.bas</c>, and
+    /// asking whether that exists has Windows connect to the host, offering it the signed-in account's credentials.
+    /// </summary>
+    public bool IsMissing => AbsolutePath != null && (!mayTouch || !FileExists(AbsolutePath));
+
+    /// <summary>How <see cref="IsMissing"/> asks whether a file exists; for tests, which record what is asked (#5920).</summary>
+    internal static Func<string, bool> FileExists { get; set; } = File.Exists;
+
+    private readonly bool mayTouch;
     public bool IsUnsupported { get; }
     public string AccessibleName => Line;
 
@@ -35,6 +46,9 @@ public partial class PreservedItemViewModel : ObservableObject, IProjectFileNode
         {
             var hostPath = Vb6ProjectPaths.ToHostPath(path);
             AbsolutePath = Path.GetFullPath(Path.IsPathRooted(hostPath) ? hostPath : Path.Combine(directory, hostPath));
+            // Judged on the text first, then where it resolves, links followed as text: neither touches a network path.
+            mayTouch = HexIDE.IO.ProjectPathReach.Of(path) == HexIDE.IO.ProjectPathReach.Refusal.None
+                       && TypeLibrary.TypeLibReader.IsLocalPath(AbsolutePath);
         }
     }
 }

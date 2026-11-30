@@ -267,3 +267,37 @@ leave it when its registration is disposed.
 - **WHEN** an add-in registers a control class
 - **THEN** the toolbox lists it after the in-box controls, and it leaves the toolbox when the add-in's registration is
   disposed
+
+### Requirement: A project group SHALL open only projects it may reach
+Opening a project group SHALL judge each project path the group file names before anything touches it, and SHALL NOT
+open one that reaches another computer, a device or a file stream (#5920). The person SHALL be told which projects were
+not opened, and a `.vbg` SHALL keep each refused project's line, so that saving the group still names it.
+
+#### Scenario: A group names a project on another computer
+- **WHEN** a downloaded `.vbg` holds `Project=\\host\share\Remote.vbp`
+- **THEN** HexIDE opens the group's other projects, never touches that path, and says it was not opened
+- **AND** saving the group writes the line back unchanged
+
+#### Scenario: A refused startup project beside a loaded one
+- **WHEN** a group's `StartupProject=` line was refused, and a loaded project is the startup project when the group is
+  saved
+- **THEN** the kept line is written as `Project=`, so the group has one startup line and reopening it still loads the
+  startup project
+
+#### Scenario: A group names a device, a stream or the device namespace
+- **WHEN** a project path begins `\\?\` or `\\.\`, names a device such as `NUL` or `COM1` in any component, or holds a
+  `:` anywhere but a drive letter's
+- **THEN** that project is refused in the same way
+
+#### Scenario: A local path leads through a link to another computer
+- **WHEN** a project path resolves through a link to another computer
+- **THEN** it is refused, unless it is on the network share the group itself was opened from
+
+#### Scenario: A path rooted anywhere but a drive
+- **WHEN** a project path resolves to a root other than a drive's (`X:\`) on Windows, or a single `/` elsewhere, as
+  `\??\UNC\host\share\x.vbp` does (#5932)
+- **THEN** it is refused before anything touches it, unless it is on the group's own share
+
+#### Scenario: A group names a local project
+- **WHEN** a `.vbg` names a project by a relative path or an absolute local one
+- **THEN** it opens as before, and nothing is said

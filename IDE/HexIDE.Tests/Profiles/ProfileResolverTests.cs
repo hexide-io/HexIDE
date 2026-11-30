@@ -50,6 +50,13 @@ public sealed class ProfileResolverTests : IDisposable
         Resolver.Resolve(directory)!.SettingsDefaults!.Content.GetProperty("linkedEditing").GetBoolean().Should().Be(value);
     }
 
+    [Fact]
+    public void DefaultRunnerReachesTheRunningSnapshotWithoutAnInstalledLaunch()
+    {
+        var directory = Bundle("""{"schemaVersion":1,"id":"custom","defaultRunner":"rdcore/RDCore"}""");
+        Resolver.Resolve(directory)!.DefaultRunner.Should().Be("rdcore/RDCore");
+    }
+
     [Theory]
     [InlineData("vb6", "vb6", 8, true)]
     [InlineData("vbaode", "vbaode", 1, false)]
@@ -68,6 +75,7 @@ public sealed class ProfileResolverTests : IDisposable
         profile.Theme.Should().BeNull();
         profile.LanguageOverrides.Should().BeEmpty();
         profile.SettingsDefaults.Should().BeNull();
+        profile.DefaultRunner.Should().BeNull();
         if (count == 8)
             profile.ProjectTypes.Value.Should().Equal("standard-exe", "activex-exe", "activex-dll", "activex-control",
                 "application-wizard", "wizard-manager", "data-project", "enterprise-controls");
@@ -85,6 +93,7 @@ public sealed class ProfileResolverTests : IDisposable
         profile.Source.Should().Be("embedded:neutral");
         profile.ProjectTypes.Should().BeNull();
         profile.MenuVisibility.Should().BeEmpty();
+        profile.DefaultRunner.Should().BeNull();
     }
 
     [Fact]

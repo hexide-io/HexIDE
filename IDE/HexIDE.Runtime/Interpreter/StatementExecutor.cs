@@ -2117,11 +2117,14 @@ public partial class StatementExecutor : VB6Visitor<Task<ControlFlow>>, Debuggin
         }
     }
 
-    public override async Task<ControlFlow> VisitGoToStmt(VB6Parser.GoToStmtContext context)
+    public override async Task<ControlFlow> VisitGoToStmt(VB6Parser.GoToStmtContext context) =>
+        GoTo(context.valueStmt().GetText(), context);
+
+    private static ControlFlow GoTo(string label, ParserRuleContext context)
     {
         // A control-signal exception so it unwinds arbitrary nesting up to the procedure-body pc-driver, which
         // repositions to the target label. (Labels are top-level statements of the body.)
-        throw new GoToSignal(context.valueStmt().GetText(), context);
+        throw new GoToSignal(label, context);
     }
 
     /// <summary>
@@ -2224,10 +2227,13 @@ public partial class StatementExecutor : VB6Visitor<Task<ControlFlow>>, Debuggin
         // A condition that raised under Resume Next runs the Then part (null; see ConditionMet).
         var conditionMet = await ConditionMet(context.ifConditionStmt(), context) is not false;
 
+        if ((conditionMet ? context.thenTarget : context.elseTarget) is { } target)
+            return GoTo(target.GetText(), context);
+
         // A branch is a colon-joined RUN of statements, not one statement. Measured: `If False Then A : B`
         // runs neither — the whole tail belongs to the Then. Running only the first and letting the rest
         // fall through would silently execute code the program said not to.
-        var branch = conditionMet ? context.inlineIfBody(0) : context.inlineIfBody(1);
+        var branch = conditionMet ? context.thenBody : context.elseBody;
         return branch is null ? ControlFlow.Nothing : await RunInlineBranch(branch);
     }
 
@@ -5925,6 +5931,7 @@ public partial class StatementExecutor : VB6Visitor<Task<ControlFlow>>, Debuggin
     private static string UdtFieldName(VB6Parser.ICS_S_MemberCallContext m)
         => m.iCS_S_VariableOrProcedureCall()?.ambiguousIdentifier()?.GetText()
            ?? m.iCS_S_ProcedureOrArrayCall()?.ambiguousIdentifier()?.GetText()
+           ?? m.graphicsKeywordName()?.GetText()
            ?? throw new VBCompileErrorException("Malformed UDT field access");
 
     // True when a member carries an argument list (`.P(i)`). `UdtFieldName` discards the index,
