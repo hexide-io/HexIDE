@@ -495,6 +495,29 @@ build the VB6 IDE runs; a native-only row remains provisional until p-code has a
 and [native compiler switches](the-native-builds-hidden-switches-and-where-vb6exe-finds-c2-and-link.md).
 Add new findings to the subject file, and add a subject to the index when needed.
 
+### A rule names the row that tells it apart
+
+A sentence that states a rule beyond its rows, with words such as "always", "never", "every", "any", "whatever"
+or "for the same reason", names the row where that rule parts from its nearest rival, and the rival it rules out:
+
+`(discriminating: <row>; rules out <rival rule>)`
+
+- **`<row>`** is the row's first cell exactly as its table writes it: an ID such as `R2`, or the probe in
+  backticks. Separate several with commas.
+- **The rival rule** is the reading a careful reader could otherwise take from the same rows. Naming it is what
+  the marker is for: a row can exist and still fit both readings, as #4241's only nested row did.
+
+Two other answers need no row:
+
+- **`(scope: the rows above)`:** the sentence describes only the measured rows and generalises nothing.
+  Rewording it so it plainly says that is often better.
+- **`(no rule fits)`:** measured, with no rule we would defend, as above. A sentence may say "never" about what
+  was seen without being pushed into inventing a rule.
+
+#5652's check reads prose, not table lines. It confirms that each named row is the first cell of a row on the
+same page, and lists a generalising sentence with no marker in its paragraph. Whether the row really tells the
+two rules apart is the reviewer's call. Existing pages aren't swept; the marker applies to new and edited text.
+
 This in-tree split prepares the move decided in #1216: `hexide-io/vb6-behaviour`, with measurements
 under CC BY 4.0 and probe code under MIT. The neutral repository will be created after this split lands.
 
