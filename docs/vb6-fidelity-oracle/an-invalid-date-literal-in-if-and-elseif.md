@@ -3,7 +3,7 @@
 **Since explained, in the section below:** the directive line isn't dropped. It stops being a directive and stays as an
 ordinary line, and that holds for any directive whose expression doesn't parse.
 
-**What resisted explanation.** In a `#Const`, a date literal that names no date, such as `#31/2/1999#`, is "Expected:
+**What resisted explanation.** In a `#Const` at module level, a date literal that names no date, such as `#31/2/1999#`, is "Expected:
 expression" at the `#Const` line. In `#If` or `#ElseIf` it isn't an error at that line at all: the directive is dropped,
 as if it weren't there. The obvious guess, the same message as `#Const`, is wrong. No rule we'd defend says why.
 
@@ -16,7 +16,7 @@ with `Startup="Sub Main"`. It was written to the VM with CRLF line endings, and 
 | `#If #31/2/1999# Then` / `Debug.Print 1` / `#End If` | **"An # ElseIf, # Else, or # EndIf must be preceded by an # If clause"**, at the `#End If` line |
 | `#If 1 = #31/2/1999# Then` / `Debug.Print 1` / `#End If` | the same, at the `#End If` line |
 | `#If 0 Then` / `#ElseIf #31/2/1999# Then` / `Debug.Print 1` / `#End If` | **builds** |
-| `#Const S = #31/2/1999#` (for comparison) | "Expected: expression", at the `#Const` line |
+| `#Const S = #31/2/1999#` (for comparison). **Corrected 2026-11-30:** this one was at module level, above `Sub Main`, not inside it as the heading says. Inside `Sub Main` it is "Syntax error"; see the section below | "Expected: expression", at the `#Const` line |
 
 The first two read as though the `#If` line were never a directive, which leaves `#End If` without its `#If`. The `#ElseIf`
 row is consistent with that: with its line dropped, `#If 0` … `#End If` is complete, and `Debug.Print 1` is inactive.
