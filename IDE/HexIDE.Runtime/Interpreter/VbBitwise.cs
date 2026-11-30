@@ -81,10 +81,13 @@ internal static class VbBitwise
             width = Width.Long;
             return true;
         }
-        if (value.Type == Vb6Value.ValueType.Double || value.Type == Vb6Value.ValueType.Single)
+        if (value.Type == Vb6Value.ValueType.Double || value.Type == Vb6Value.ValueType.Single
+            || value.Type == Vb6Value.ValueType.Date)
         {
-            var d = value.Type == Vb6Value.ValueType.Double ? (double)value.Value! : (float)value.Value!;
-            if (double.IsNaN(d) || double.IsInfinity(d) || d < int.MinValue || d > int.MaxValue)
+            // #5914: a Date contributes its serial, rounded as a Double.
+            if (!Vb6Value.TryNumericToDouble(value, out var d)
+                || (value.Type == Vb6Value.ValueType.Date && !VbDate.InRange(d))
+                || double.IsNaN(d) || double.IsInfinity(d) || d < int.MinValue || d > int.MaxValue)
                 return false;
             bits = (long)Math.Round(d, MidpointRounding.ToEven);
             width = Width.Long;
@@ -102,14 +105,17 @@ internal static class VbBitwise
         if (value.Type == Vb6Value.ValueType.String)
         {
             // A numeric string reports LONG, not Integer: `"12" And 10` is 8 as a Long.
-            if (long.TryParse((string?)value.Value ?? "", out var parsed)
-                && parsed >= int.MinValue && parsed <= int.MaxValue)
+            // #5914: narrow after rounding, so "2147483647.4" fits and "3000000000" raises 6.
+            try
             {
-                bits = parsed;
-                width = Width.Long;
+                var number = new Vb6Value(VB6BuiltIns.ToNum(value));
+                bits = (long)VbNumeric.Narrow(number, Vb6Value.ValueType.Long, null).Value!;
                 return true;
             }
-            return false;
+            catch (VBRunTimeException e) when (e.Error.ErrNo == VBStandardError.TypeMismatch.ErrNo)
+            {
+                return false;
+            }
         }
 
         return false;
