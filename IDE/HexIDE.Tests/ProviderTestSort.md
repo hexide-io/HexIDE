@@ -133,6 +133,7 @@ A test that reaches the provider only at run time, through the application's com
 | `Projects/ProjectLoadWarningTests.cs` | split |
 | `Projects/ProjectOffersTests.cs` | split |
 | `Projects/RemoveDocumentTests.cs` | split |
+| `Projects/SaveOutsideFolderTests.cs` | split |
 | `Projects/SaveRecordsTheHeaderTests.cs` | split |
 | `Projects/SaveReplacementTests.cs` | split |
 | `Projects/SharedFileSaveTests.cs` | split |

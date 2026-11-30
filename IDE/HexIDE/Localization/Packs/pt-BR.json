@@ -256,6 +256,8 @@
     "Str.SystemColor.Appworkspace": "Área de trabalho do aplicativo",
     "Str.SystemColor.Highlight": "Destaque",
     "Str.SystemColor.Highlighttext": "Texto destacado",
-    "Str.SystemColor.Btnhighlight": "Destaque do botão"
+    "Str.SystemColor.Btnhighlight": "Destaque do botão",
+    "Str.Dialog.SaveOutside.Prompt": "Salvar {0} gravaria estes arquivos fora da pasta dele, {1}:\n\n{2}\n\nGravá-los? Um Sim é lembrado para este projeto e estes arquivos. Não salva o restante e deixa estes arquivos sem salvar.",
+    "Str.StatusBar.SaveOutside.NotSaved": "Não salvos, por estarem fora da pasta do projeto: {0}"
   }
 }

@@ -25,6 +25,9 @@ public sealed class SharedFileWindowTests : IDisposable
     private readonly MainViewViewModel.DockFactory factory;
     private object[] copies = [];
     private string path = "";
+    // The shared file sits outside both projects' folders, which a save asks about first (#5920). These tests are about
+    // sharing, so the developer has already agreed to it.
+    private readonly OutsideSaveConsent outsideSaves = new();
 
     public SharedFileWindowTests()
     {
@@ -45,7 +48,7 @@ public sealed class SharedFileWindowTests : IDisposable
         service = new ProjectService(() => throw new InvalidOperationException(), windows, events, manager,
             Substitute.For<IRecentProjectsService>(), Substitute.For<IReferenceLibraryService>(),
             Substitute.For<IUserSidecarService>(), new FileBaselineStore(), strings,
-            Substitute.For<IHeaderRefresher>(), InBoxRegistry.Create(), documents: documents);
+            Substitute.For<IHeaderRefresher>(), InBoxRegistry.Create(), documents: documents, outsideSaves: outsideSaves);
         editors = new EditorService(windows, new HexIDE.Debugging.RunScope(), documents, () => ExternalFormChangeTests.Editor(service, events),
             () => throw new InvalidOperationException(), () => throw new InvalidOperationException(),
             () => throw new InvalidOperationException(), () => manager, strings, events, () => service);
@@ -79,6 +82,8 @@ public sealed class SharedFileWindowTests : IDisposable
         }
         File.WriteAllText(Path.Join(root, "Together.vbg"), "VBGROUP 5.0\r\nProject=P1\\P1.vbp\r\nStartupProject=P2\\P2.vbp\r\n");
         await service.OpenProject(Path.Join(root, "Together.vbg"));
+        foreach (var project in manager.LoadedProjects)
+            outsideSaves.Grant(project.AbsolutePath!, path);
         copies = manager.LoadedProjects.Select(p => extension == "frm" ? (object)p.Forms.Single() : p.Modules.Single()).ToArray();
         questions.Clear();
         questionButtons.Clear();
