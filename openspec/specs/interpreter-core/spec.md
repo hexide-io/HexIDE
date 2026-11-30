@@ -2309,6 +2309,17 @@ NamedFormat SHALL convert as CInt does and reject formats outside 0–4 with err
 - **WHEN** a date is supplied with NamedFormat Null or `"x"`
 - **THEN** the error is 94 or 13 respectively
 
+### Requirement: Calendar reads of a Date SHALL check its serial range
+
+A `PropertyBag` SHALL read a Date from `Contents` with its serial intact. Converting a Date serial to
+its calendar instant SHALL raise run-time error 5 for serials outside the Date range, including NaN.
+The NaN error deliberately replaces the garbage date fields observed in VB6 ([oracle PR #5970](https://github.com/hexide-io/HexIDE/pull/5970)).
+
+#### Scenario: A stored Date is one day past the range
+- **WHEN** a program reads a Date with serial `2958466` from a `PropertyBag`
+- **THEN** `CDbl` returns `2958466`
+- **AND** `CStr` and `Year` raise error 5
+
 ### Requirement: A form without focusable controls raises its own focus events
 
 A shown form with no focusable control SHALL raise Form_GotFocus after Form_Activate.

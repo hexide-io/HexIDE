@@ -466,7 +466,8 @@ public static class DebugInspector
             case null: return "Nothing";
             case string s: return "\"" + s + "\"";
             case bool b: return b ? "True" : "False";
-            case VbDate dt: return "#" + dt.Instant.ToString("yyyy-MM-dd HH:mm:ss", CultureInfo.InvariantCulture) + "#";
+            // Out-of-range Dates show their serial. VB6's Watch display for these was unmeasured (#5951).
+            case VbDate dt: return "#" + dt.ToString() + "#";
             case Control: return VB6BuiltIns.DebugTypeName(v);
             case ICSharpProxy: return VB6BuiltIns.DebugTypeName(v);
             case IFormattable f: return f.ToString(null, CultureInfo.InvariantCulture);
