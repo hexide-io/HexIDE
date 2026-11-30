@@ -113,7 +113,7 @@ FFFF00001100040064B10EE4180000006200790074006500070000000E000300
   - −16 (`F0FFFFFF`) in the two-value bag;
   - −452 (`3CFEFFFF`) in the full one.
 - **`def` is absent, and `dup` appears twice,** with 1 and then 2. A read returns the second.
-- **Not decoded:** the Byte array's and the font's own fields, and how a read chooses between the two `dup` entries. No rule is offered for them: the bytes are recorded for a format test to match.
+- **Not decoded:** the Byte array's and the font's own fields, and how a read chooses between the two `dup` entries. **Since measured (2026-11-30, #5973):** a read searches from just after the entry the last read returned, so the second of two reads of `dup` finds the second entry; see [rows #1368's rerun overturned](rows-the-1368-rerun-overturned.md#readproperty-reads-from-a-cursor). No rule is offered for them: the bytes are recorded for a format test to match.
 
 **Not measured:**
 - a PropertyBag passed to a UserControl's `ReadProperties` and `WriteProperties` (MISSING_LANGUAGE's rows have their own measurements). Since measured: [A UserControl's own PropertyBag](a-usercontrols-own-propertybag.md#a-usercontrols-own-propertybag-2026-11-23-4741-sp6);
