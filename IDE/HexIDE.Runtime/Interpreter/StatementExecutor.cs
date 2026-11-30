@@ -1243,7 +1243,8 @@ public partial class StatementExecutor : VB6Visitor<Task<ControlFlow>>, Debuggin
         if (collection.Value is VbObject { ClassDef: { Kind: InterpreterModuleKind.Class, HostedControl: false } } instance)
         {
             Vb6Value? result = null;
-            if (instance.ClassDef.PrePass.EnumerationMember is { } member)
+            var member = instance.ClassDef.PrePass.EnumerationMember;
+            if (member is not null)
             {
                 var procedure = member.Kind == PrePass.DefaultMemberKind.Function
                     ? instance.ClassDef.PrePass.Procedures.GetValueOrDefault(member.Name)
@@ -1255,7 +1256,11 @@ public partial class StatementExecutor : VB6Visitor<Task<ControlFlow>>, Debuggin
                 collection = new Vb6Value(enumerator.Collection);
             else
             {
-                var error = new VBRunTimeException(context, VBStandardError.ForLoopNotInitialized);
+                // #5976 measured 451 for Nothing and the Collection itself. Other non-enumerator results also use
+                // 451 here, without a VB6 measurement.
+                var error = new VBRunTimeException(context, member is null
+                    ? VBStandardError.ObjectDoesntSupportThisPropertyOrMethod
+                    : VBStandardError.ObjectNotACollection);
                 if (!ResumesNext)
                     throw error;
                 CaptureError(error);
@@ -1336,7 +1341,8 @@ public partial class StatementExecutor : VB6Visitor<Task<ControlFlow>>, Debuggin
             // Next step over the whole loop.
             var refusal = collection.Value switch
             {
-                VBArray or VbCollectionEnumerator => new VBRunTimeException(context, VBStandardError.ForLoopNotInitialized),
+                VBArray => new VBRunTimeException(context, VBStandardError.ForLoopNotInitialized),
+                VbCollectionEnumerator => new VBRunTimeException(context, VBStandardError.TypeMismatch),
                 null when collection.Type == Vb6Value.ValueType.Object => new VBRunTimeException(context, VBStandardError.ObjectRequired),
                 VbObject or Avalonia.Controls.Control or ICSharpProxy => throw new NotImplementedException(
                     "For Each over this object, such as a control array, is not supported yet: only arrays, a Collection, a form's Controls and Forms are."),

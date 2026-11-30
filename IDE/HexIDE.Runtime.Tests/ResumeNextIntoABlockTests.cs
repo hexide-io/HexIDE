@@ -806,13 +806,14 @@ public class ResumeNextIntoABlockTests : BaseVBTestFixture
     }
 
     [Fact]
-    public async Task A_For_Each_over_a_class_without_an_enumerator_runs_once_with_92()
+    public async Task A_For_Each_over_a_class_without_an_enumerator_runs_once_with_438_then_Next_raises_92()
     {
-        // SP6 native/p-code, #4679: no VB_UserMemId -4 means 92, then one body pass under Resume Next.
+        // SP6 native/p-code: docs/vb6-fidelity-oracle/rows-the-1368-rerun-overturned.md, #5976.
+        // #4679 logged after the loop, where Next had already raised 92.
         await RunClasses("Dim o, x\nOn Error Resume Next\nSet o = New Plain\nFor Each x In o\n"
-            + "Debug.Print Err.Number\nDebug.Print IsEmpty(x)\nNext\n", ("Plain", Plain));
+            + "Debug.Print Err.Number\nDebug.Print IsEmpty(x)\nNext\nDebug.Print Err.Number\n", ("Plain", Plain));
 
-        AssertDebugLog([new Vb6Value(92L), true]);
+        AssertDebugLog([new Vb6Value(438L), true, new Vb6Value(92L)]);
     }
 
     [Fact]
