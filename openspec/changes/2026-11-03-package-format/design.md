@@ -151,7 +151,8 @@ declared, and the runtime is identified by its root.
   - The strings that say whether to trust an add-in are relabelled only by a first-party package. They are
     #4121's `BrandText.TrustVerdictKeys`, the single list the code checks: the consent dialog's title, verdicts,
     warnings and Allow/Block; the trust chain's revoked banner and signed-by line; the unsigned-add-ins notice;
-    and Options > Add-Ins' publisher, trust, consent and status lines. A third-party package is refused them,
+    Options > Add-Ins' publisher, trust, consent and status lines; and the workspace file consent's prompt and
+    answers (#5890). A third-party package is refused them,
     as a profile is, because a data-tier install must not be able to change what a code-tier consent says.
 - **Unknown kinds:** an unknown kind makes the whole package *incompatible*, naming the kind. There is no
   partial activation of a package build. After installation, the user may disable individual
