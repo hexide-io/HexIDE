@@ -259,7 +259,9 @@ jobs:
           umask 077
           trust="$RUNNER_TEMP/addin-trust"
           mkdir "$trust"
-          cp IDE/HexIDE.AddinPacker/firstparty/{intermediate,publisher}.{json,sig} "$trust/"
+          # Every file pack reads from the trust folder: the records, and the root that signed the intermediate (#5316).
+          # ReleaseBuildTests packs from a folder laid out by this line, so a file pack starts to need fails there (#5893).
+          cp IDE/HexIDE.AddinPacker/firstparty/{intermediate,publisher}.{json,sig} IDE/HexIDE.AddinPacker/firstparty/hexide-root.pub "$trust/"
           printf '%s' "$HEXIDE_FIRSTPARTY_KEY" > "$trust/firstparty.key"
           # One argument per line, read as HexIDE.Desktop.csproj reads them. The paths go first, and the packer takes
           # the first value of a repeated option.
