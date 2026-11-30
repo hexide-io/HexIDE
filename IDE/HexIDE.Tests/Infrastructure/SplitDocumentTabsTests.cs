@@ -153,7 +153,7 @@ public sealed class SplitDocumentTabsTests
     [InlineData(true)]
     public async Task OpeningRepliesReportArea(bool designer)
     {
-        var project = TestHelpers.CreateProjectWithForm();
+        var project = StandInForms.CreateProjectWithForm();
         var (factory, _) = DockFactoryTests.CreateFactory();
         factory.InitLayout(factory.CreateLayout());
         using var service = new DocumentDockService(new DockFactoryReference { Value = factory }, new EventBus());

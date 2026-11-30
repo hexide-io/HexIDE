@@ -16,7 +16,7 @@ public class DocumentModifiedMarkerTests
     public void DesignerModifiedMarker_UsesOwningModule(ModuleKind kind)
     {
         var module = TestHelpers.CreateModule(kind: kind);
-        var form = TestHelpers.CreateForm(name: "Designer1");
+        var form = StandInForms.CreateForm(name: "Designer1");
         module.UpdateFormPart(form);
         var service = Substitute.For<IProjectService>();
         service.HasUnsavedChanges(module).Returns(true);
@@ -33,7 +33,7 @@ public class DocumentModifiedMarkerTests
     [AvaloniaFact]
     public void DesignerModifiedMarker_FollowsDeletionAndMatchingSave()
     {
-        var form = TestHelpers.CreateForm(name: "Form1");
+        var form = StandInForms.CreateForm(name: "Form1");
         form.UpdateComponents([..form.Components, new ComponentInstance(CommandButtonComponentClass.Instance, "Command1")]);
         var service = Substitute.For<IProjectService>();
         var bus = new EventBus();
@@ -47,7 +47,7 @@ public class DocumentModifiedMarkerTests
         vm.SetSelectedComponents([control]);
         vm.DeleteSelected();
         vm.IsModified.Should().BeTrue();
-        bus.Publish(new DocumentSavedEvent(TestHelpers.CreateForm(name: "Other"), null));
+        bus.Publish(new DocumentSavedEvent(StandInForms.CreateForm(name: "Other"), null));
         vm.IsModified.Should().BeTrue();
         savedCount = form.Components.Count;
         bus.Publish(new DocumentSavedEvent(form, null));
@@ -57,7 +57,7 @@ public class DocumentModifiedMarkerTests
     [AvaloniaFact]
     public void DesignerModifiedMarker_FollowsPropertyCommitAndReload()
     {
-        var form = TestHelpers.CreateForm(name: "Form1");
+        var form = StandInForms.CreateForm(name: "Form1");
         var service = Substitute.For<IProjectService>();
         using var vm = new FormEditViewModel(null!, new EventBus(), service, null!, null!,
             Substitute.For<ISettingsService>(), Substitute.For<ILocalizationService>()).Initialize(form);

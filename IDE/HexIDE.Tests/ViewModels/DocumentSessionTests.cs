@@ -67,7 +67,7 @@ public sealed class DocumentSessionTests : IDisposable
         var project = TestHelpers.CreateProject(name);
         project.AbsolutePath = Path.Combine(directory, name + ".vbp");
         File.WriteAllText(project.AbsolutePath, "");
-        var form = TestHelpers.CreateForm(project);
+        var form = StandInForms.CreateForm(project);
         form.AbsolutePath = Path.Combine(directory, "Form1.frm");
         File.WriteAllText(form.AbsolutePath, "");
         project.AddForm(form);
@@ -111,7 +111,7 @@ public sealed class DocumentSessionTests : IDisposable
         var control = TestHelpers.CreateModule(project, "Control1", ModuleKind.UserControl);
         control.AbsolutePath = Path.Combine(directory, "Control1.ctl");
         File.WriteAllText(control.AbsolutePath, "");
-        var form = TestHelpers.CreateForm(project, "Control1");
+        var form = StandInForms.CreateForm(project, "Control1");
         form.AbsolutePath = control.AbsolutePath;
         control.UpdateFormPart(form);
         project.AddModule(control);

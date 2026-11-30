@@ -414,7 +414,7 @@ public class ProjectFileFormatSeamTests : CompositionTestBase
     [Fact]
     public void A_tools_write_protects_the_companion_the_format_names()
     {
-        var project = Under(TestHelpers.CreateProjectWithForm("Project1"));
+        var project = Under(StandInForms.CreateProjectWithForm("Project1"));
         project.AbsolutePath = _vbp;
         var form = project.Forms[0];
         form.AbsolutePath = _frm;
@@ -546,7 +546,7 @@ public class ProjectFileFormatSeamTests : CompositionTestBase
     [InlineData(true)]
     public void A_code_window_and_its_undo_use_the_formats_prefix(bool moduleFile)
     {
-        var project = Under(TestHelpers.CreateProjectWithForm("P"));
+        var project = Under(StandInForms.CreateProjectWithForm("P"));
         var module = TestHelpers.CreateModule(project, "Item");
         var form = project.Forms.Single();
         using var editor = Window();
@@ -568,7 +568,7 @@ public class ProjectFileFormatSeamTests : CompositionTestBase
     [InlineData(true)]
     public void Closed_text_and_project_find_use_the_formats_prefix(bool moduleFile)
     {
-        var project = Under(TestHelpers.CreateProjectWithForm("P"));
+        var project = Under(StandInForms.CreateProjectWithForm("P"));
         var module = TestHelpers.CreateModule(project, "Item");
         project.AddModule(module);
         var form = project.Forms.Single();
@@ -641,7 +641,7 @@ public class ProjectFileFormatSeamTests : CompositionTestBase
     [AvaloniaFact]
     public void Event_navigation_starts_after_the_readers_leading_region()
     {
-        var project = Under(TestHelpers.CreateProjectWithForm("P"));
+        var project = Under(StandInForms.CreateProjectWithForm("P"));
         var form = project.Forms.Single();
         _format.Stamp = "one\r\nSub Button_Click()\r\nEnd Sub\r\n";
         form.UpdateCode("plain\r\nSub Button_Click()\r\nEnd Sub\r\n");
@@ -658,7 +658,7 @@ public class ProjectFileFormatSeamTests : CompositionTestBase
     [Fact]
     public async Task Reload_moves_marks_by_the_formats_prefix_change()
     {
-        var form = Under(TestHelpers.CreateProjectWithForm("P")).Forms.Single();
+        var form = Under(StandInForms.CreateProjectWithForm("P")).Forms.Single();
         var marks = new BreakpointService();
         var document = DocumentIdentity.For(form);
         marks.SetDocument(document, [5]);
@@ -681,7 +681,7 @@ public class ProjectFileFormatSeamTests : CompositionTestBase
     [Fact]
     public void References_in_closed_documents_read_the_formats_prefix()
     {
-        var project = Under(TestHelpers.CreateProjectWithForm("P"));
+        var project = Under(StandInForms.CreateProjectWithForm("P"));
         var module = TestHelpers.CreateModule(project, "Item");
         project.AddModule(module);
         module.UpdateCode("plain module");
@@ -704,7 +704,7 @@ public class ProjectFileFormatSeamTests : CompositionTestBase
     public async Task Sidecar_marks_and_conditions_use_the_readers_leading_region(int version)
     {
         _format.Stamp = "one\r\nextra";
-        var project = Under(TestHelpers.CreateProjectWithForm("P"));
+        var project = Under(StandInForms.CreateProjectWithForm("P"));
         project.AbsolutePath = _vbp;
         var module = TestHelpers.CreateModule(project, "Item");
         module.AbsolutePath = _bas;
@@ -740,7 +740,7 @@ public class ProjectFileFormatSeamTests : CompositionTestBase
     [InlineData(true, false)]
     public async Task A_tools_omission_note_uses_the_formats_phrase(bool open, bool words)
     {
-        var project = Under(TestHelpers.CreateProjectWithForm("P"));
+        var project = Under(StandInForms.CreateProjectWithForm("P"));
         var form = project.Forms.Single();
         project.AbsolutePath = _vbp;
         form.AbsolutePath = _frm;
@@ -775,7 +775,7 @@ public class ProjectFileFormatSeamTests : CompositionTestBase
     [InlineData(true)]
     public async Task Tool_reads_and_breakpoints_consult_the_format_and_reader(bool open)
     {
-        var project = Under(TestHelpers.CreateProjectWithForm("P"));
+        var project = Under(StandInForms.CreateProjectWithForm("P"));
         var form = project.Forms.Single();
         form.UpdateCode("title\r\nplain\r\nsealed\r\nlast\r\n");
         _projects.LoadedProjects.Returns([project]);
@@ -802,7 +802,7 @@ public class ProjectFileFormatSeamTests : CompositionTestBase
     [InlineData(true)]
     public void A_rename_reads_a_closed_targets_prefix_from_the_format(bool moduleFile)
     {
-        var project = Under(TestHelpers.CreateProjectWithForm("P"));
+        var project = Under(StandInForms.CreateProjectWithForm("P"));
         var form = project.Forms.Single();
         var module = TestHelpers.CreateModule(project, "Item");
         var identity = moduleFile ? DocumentIdentity.For(module) : DocumentIdentity.For(form);

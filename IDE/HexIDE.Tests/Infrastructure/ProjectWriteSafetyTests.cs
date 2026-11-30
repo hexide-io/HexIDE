@@ -10,7 +10,7 @@ public sealed class ProjectWriteSafetyTests
     [Fact]
     public void Folderless_project_refusal_names_the_menu_route_and_keeps_the_answer()
     {
-        var project = TestHelpers.CreateProjectWithForm("Project1");
+        var project = StandInForms.CreateProjectWithForm("Project1");
         project.WorkingDirectory = null;
         var form = project.Forms[0];
         form.AbsolutePath = null;
@@ -36,7 +36,7 @@ public sealed class ProjectWriteSafetyTests
         Directory.CreateDirectory(directory);
         try
         {
-            var project = TestHelpers.CreateProjectWithForm("Project1");
+            var project = StandInForms.CreateProjectWithForm("Project1");
             project.AbsolutePath = Path.Combine(directory, "Project1.vbp");
             var form = project.Forms[0];
             form.AbsolutePath = Path.Combine(directory, "Form1" + extension);
@@ -62,7 +62,7 @@ public sealed class ProjectWriteSafetyTests
         Directory.CreateDirectory(directory);
         try
         {
-            var project = TestHelpers.CreateProjectWithForm("Project1");
+            var project = StandInForms.CreateProjectWithForm("Project1");
             project.AbsolutePath = Path.Combine(directory, "Project1.vbp");
             var form = project.Forms[0];
             form.AbsolutePath = Path.Combine(directory, "Form1.frm");
@@ -92,7 +92,7 @@ public sealed class ProjectWriteSafetyTests
         {
             Directory.CreateSymbolicLink(Path.Combine(directory, "via"), real);
             var projectFolder = Path.Combine(directory, "via");
-            var project = TestHelpers.CreateProjectWithForm("Project1");
+            var project = StandInForms.CreateProjectWithForm("Project1");
             project.AbsolutePath = Path.Combine(projectFolder, "Project1.vbp");
             var form = project.Forms[0];
             form.AbsolutePath = Path.Combine(projectFolder, "Form1.frm");
@@ -114,7 +114,7 @@ public sealed class ProjectWriteSafetyTests
         Directory.CreateDirectory(directory);
         try
         {
-            var project = TestHelpers.CreateProjectWithForm("Project1");
+            var project = StandInForms.CreateProjectWithForm("Project1");
             project.AbsolutePath = Path.Combine(directory, "Project1.vbp");
             var form = project.Forms[0];
             form.AbsolutePath = Path.Combine(directory, "Form1.frm");
@@ -139,7 +139,7 @@ public sealed class ProjectWriteSafetyTests
         Directory.CreateDirectory(directory);
         try
         {
-            var project = TestHelpers.CreateProjectWithForm("Project1");
+            var project = StandInForms.CreateProjectWithForm("Project1");
             project.AbsolutePath = Path.Combine(directory, "Project1.vbp");
             var form = project.Forms[0];
             form.AbsolutePath = Path.Combine(directory, "Form1.frm");

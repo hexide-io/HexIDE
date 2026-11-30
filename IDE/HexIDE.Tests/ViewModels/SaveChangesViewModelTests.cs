@@ -79,7 +79,7 @@ public class SaveChangesViewModelTests
     public void AddForm_AddsToChangedFiles_WithCorrectNameAndIndent()
     {
         var project = TestHelpers.CreateProject();
-        var form = TestHelpers.CreateForm(project, "MyForm");
+        var form = StandInForms.CreateForm(project, "MyForm");
 
         _sut.Add(form);
 
@@ -94,7 +94,7 @@ public class SaveChangesViewModelTests
     [Fact]
     public void ChangedFileViewModel_ToString_ReturnsIndentedNameForForms()
     {
-        var form = TestHelpers.CreateForm(name: "Form1");
+        var form = StandInForms.CreateForm(name: "Form1");
         var vm = new ChangedFileViewModel(form);
 
         vm.ToString().Should().Be("    Form1");
@@ -113,8 +113,8 @@ public class SaveChangesViewModelTests
     public void MultipleAdds_AccumulateInChangedFiles()
     {
         var project = TestHelpers.CreateProject("Proj");
-        var form1 = TestHelpers.CreateForm(project, "FormA");
-        var form2 = TestHelpers.CreateForm(project, "FormB");
+        var form1 = StandInForms.CreateForm(project, "FormA");
+        var form2 = StandInForms.CreateForm(project, "FormB");
 
         _sut.Add(project);
         _sut.Add(form1);

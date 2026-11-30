@@ -20,7 +20,7 @@ public class ModuleRenameTests
     private readonly IDocumentDockService dock = Substitute.For<IDocumentDockService>();
     private readonly IWindowManager windows = Substitute.For<IWindowManager>();
     private readonly ILocalizationService loc = Substitute.For<ILocalizationService>();
-    private readonly ProjectDefinition project = TestHelpers.CreateProjectWithForm("P", "Form1");
+    private readonly ProjectDefinition project = StandInForms.CreateProjectWithForm("P", "Form1");
 
     private PropertiesToolViewModel Grid()
     {

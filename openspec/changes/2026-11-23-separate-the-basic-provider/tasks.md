@@ -17,6 +17,10 @@ Each slice removes its rows from the guard's list. Sizes and owners are in the p
 - [x] 2.9 The provider's strings into a pack area of its own, under the parity guard.
 - [x] 2.10 A neutral default profile.
 - [ ] 2.11 #3663: move the provider's test files, and split the test files that test both sides, except those that compose the real provider (#3663's slice G), which are 3.1b.
+  A split test that checks both sides splits where a Core-held contract can be stated once: the IDE half runs against a
+  stand-in, the provider half goes to `HexIDE.Runtime.Tests`, and both assert against the same Core-held data. One
+  end-to-end case per contract stays in 3.1b's composition set, and a test with no such contract stays whole in 3.1b.
+  Decided by the supervisor on 2026-11-30 (#3663 issuecomment-7282129602).
 - [ ] 2.12 Core's internals, including `ControlLibraryReferences`, which the runtime's library order calls since #5610.
   The project's target and predefined constants move to the Basic provider in 2.12a (#5404). Core's grant to
   `HexIDE.Runtime` cannot go before 3.1: the provider reaches about 20 Core internals (#5810), including three registrations

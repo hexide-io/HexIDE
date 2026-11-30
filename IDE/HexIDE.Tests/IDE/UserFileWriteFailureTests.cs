@@ -378,7 +378,7 @@ public sealed class UserFileWriteFailureTests : IDisposable
     [Fact]
     public async Task SidecarPreservesTargetAndRetriesOnPartialWrite()
     {
-        var project = TestHelpers.CreateProjectWithForm("P", "Form1");
+        var project = StandInForms.CreateProjectWithForm("P", "Form1");
         project.AbsolutePath = Target("P.vbp");
         project.Forms[0].UpdateCode("' line 1\n' line 2");
         var target = Target("P.user.hexproj");

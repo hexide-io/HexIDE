@@ -37,7 +37,7 @@ public class ProjectPropertiesViewModelTests
     [Fact]
     public void Apply_NoSelectedRow_PreservesExistingStartup()
     {
-        var project = TestHelpers.CreateProjectWithForm("Proj", "MainForm");
+        var project = StandInForms.CreateProjectWithForm("Proj", "MainForm");
         var startup = project.StartupForm;
         var vm = new ProjectPropertiesViewModel(project, NoNameObjection);
         vm.SelectedStartupObject = null;
@@ -51,7 +51,7 @@ public class ProjectPropertiesViewModelTests
     [Fact]
     public void Apply_GeneralPropertiesOnly_PreservesProjectTypeAndStartupObject()
     {
-        var project = TestHelpers.CreateProjectWithForm("Original", "MainForm");
+        var project = StandInForms.CreateProjectWithForm("Original", "MainForm");
         var startup = project.StartupForm;
         var vm = new ProjectPropertiesViewModel(project, NoNameObjection, generalPropertiesOnly: true);
         vm.ProjectName = "Updated";
@@ -138,7 +138,7 @@ public class ProjectPropertiesViewModelTests
     [Fact]
     public void SelectedStartupObject_MatchesProjectStartupForm()
     {
-        var project = TestHelpers.CreateProjectWithForm("Proj", "MainForm");
+        var project = StandInForms.CreateProjectWithForm("Proj", "MainForm");
         var startupForm = project.StartupForm;
 
         var vm = new ProjectPropertiesViewModel(project, NoNameObjection);
@@ -235,7 +235,7 @@ public class ProjectPropertiesViewModelTests
     [Fact]
     public void Apply_WritesBackStartupForm()
     {
-        var project = TestHelpers.CreateProjectWithForm("Proj", "Form1");
+        var project = StandInForms.CreateProjectWithForm("Proj", "Form1");
         var vm = new ProjectPropertiesViewModel(project, NoNameObjection);
 
         var target = TestHelpers.CreateProject("Target");

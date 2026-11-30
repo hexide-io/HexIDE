@@ -276,7 +276,7 @@ public class WorkspaceRenameTests : IDisposable
     public async Task ReadOnlyFormRefusesEveryBuffer()
     {
         var a = Open(first);
-        var form = TestHelpers.CreateForm(first.Owner, "Form1");
+        var form = StandInForms.CreateForm(first.Owner, "Form1");
         form.UpdateCode("Public Sub Greet()\r\nEnd Sub\r\n");
         form.MarkUnfaithfulToSave(UnfaithfulSaveCause.UnreproducibleBinaryContent, "test");
         first.Owner.AddForm(form);

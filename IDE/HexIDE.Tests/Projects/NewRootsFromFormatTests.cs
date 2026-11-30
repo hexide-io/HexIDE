@@ -231,7 +231,7 @@ public class NewRootsFromFormatTests : IDisposable
 
     private async Task<(FormDefinition Form, IWindowManager Windows)> AddMenuItem(Func<IComponentClass?> menuClass)
     {
-        var project = TestHelpers.CreateProjectWithForm("P", "Form1");
+        var project = StandInForms.CreateProjectWithForm("P", "Form1");
         project.Format = new RegionStandInFormat { MenuClassAnswer = menuClass };
         var form = project.Forms.First();
         var windows = Substitute.For<IWindowManager>();

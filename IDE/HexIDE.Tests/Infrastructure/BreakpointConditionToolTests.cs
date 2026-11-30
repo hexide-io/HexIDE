@@ -13,7 +13,7 @@ public class BreakpointConditionToolTests : CompositionTestBase
 {
     private sealed class Fixture : IDisposable
     {
-        public readonly ProjectDefinition Project = TestHelpers.CreateProjectWithForm("P");
+        public readonly ProjectDefinition Project = StandInForms.CreateProjectWithForm("P");
         public readonly BreakpointService Marks = new();
         public readonly IdeContext Context;
         public readonly HexIdeTools Tools;

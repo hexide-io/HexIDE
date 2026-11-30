@@ -233,7 +233,7 @@ public class ProjectToolViewModelTests : CompositionTestBase
     [InlineData(true)]
     public async Task ExplorerSave_SavesTheSelectedFormThroughTheProjectService(bool saveAs)
     {
-        var project = TestHelpers.CreateProjectWithForm("P", "Form1");
+        var project = StandInForms.CreateProjectWithForm("P", "Form1");
         var vm = CreateVmWithLoadedProject(project, out var projectVm);
         var form = FirstForm(projectVm);
         vm.SelectedItem = form;
@@ -322,7 +322,7 @@ public class ProjectToolViewModelTests : CompositionTestBase
     [Fact]
     public void SelectedItem_FormViewModel_SetsSelectedForm()
     {
-        var proj = TestHelpers.CreateProjectWithForm("P", "Form1");
+        var proj = StandInForms.CreateProjectWithForm("P", "Form1");
         var vm = CreateVmWithLoadedProject(proj, out var projVm);
         var formVm = FirstForm(projVm);
 
@@ -360,7 +360,7 @@ public class ProjectToolViewModelTests : CompositionTestBase
     [Fact]
     public void SelectedFormOrFormPart_TrueWhenFormSelected()
     {
-        var proj = TestHelpers.CreateProjectWithForm("P", "F1");
+        var proj = StandInForms.CreateProjectWithForm("P", "F1");
         var vm = CreateVmWithLoadedProject(proj, out var projVm);
         var formVm = FirstForm(projVm);
 
@@ -385,7 +385,7 @@ public class ProjectToolViewModelTests : CompositionTestBase
     [Fact]
     public void Elements_UnsavedProject_RendersMembersAtRoot()
     {
-        var proj = TestHelpers.CreateProjectWithForm("P", "F1");
+        var proj = StandInForms.CreateProjectWithForm("P", "F1");
         var module = new ModuleDefinition(proj, "M1", ModuleKind.StandardModule);
         proj.AddModule(module);
 
@@ -399,7 +399,7 @@ public class ProjectToolViewModelTests : CompositionTestBase
     public void Elements_SubdirectoryMember_RendersUnderDirectoryNode()
     {
         var root = Path.Combine(Path.GetTempPath(), "hexpe-vm-tests", "App");
-        var proj = TestHelpers.CreateProjectWithForm("P", "Main");
+        var proj = StandInForms.CreateProjectWithForm("P", "Main");
         proj.AbsolutePath = Path.Combine(root, "App.vbp");
         proj.Forms[0].AbsolutePath = Path.Combine(root, "Forms", "Main.frm");
 
@@ -416,7 +416,7 @@ public class ProjectToolViewModelTests : CompositionTestBase
     public void Elements_MemberAbsolutePathChange_Rehomes()
     {
         var root = Path.Combine(Path.GetTempPath(), "hexpe-vm-tests", "App");
-        var proj = TestHelpers.CreateProjectWithForm("P", "Main");
+        var proj = StandInForms.CreateProjectWithForm("P", "Main");
         proj.AbsolutePath = Path.Combine(root, "App.vbp");
         proj.Forms[0].AbsolutePath = Path.Combine(root, "Main.frm");
         CreateVmWithLoadedProject(proj, out var projVm);
@@ -436,7 +436,7 @@ public class ProjectToolViewModelTests : CompositionTestBase
     [Fact]
     public void ViewObjectCommand_CanExecute_TrueWhenFormSelected()
     {
-        var proj = TestHelpers.CreateProjectWithForm("P", "F1");
+        var proj = StandInForms.CreateProjectWithForm("P", "F1");
         var vm = CreateVmWithLoadedProject(proj, out var projVm);
 
         vm.SelectedItem = FirstForm(projVm);
@@ -455,7 +455,7 @@ public class ProjectToolViewModelTests : CompositionTestBase
     [Fact]
     public void ViewCodeCommand_CanExecute_TrueWhenFormSelected()
     {
-        var proj = TestHelpers.CreateProjectWithForm("P", "F1");
+        var proj = StandInForms.CreateProjectWithForm("P", "F1");
         var vm = CreateVmWithLoadedProject(proj, out var projVm);
 
         vm.SelectedItem = FirstForm(projVm);
@@ -517,7 +517,7 @@ public class ProjectToolViewModelTests : CompositionTestBase
     [Fact]
     public void AddFormCommand_CanExecute_TrueWhenFormSelected()
     {
-        var proj = TestHelpers.CreateProjectWithForm("P", "F1");
+        var proj = StandInForms.CreateProjectWithForm("P", "F1");
         var vm = CreateVmWithLoadedProject(proj, out var projVm);
 
         vm.SelectedItem = FirstForm(projVm);
@@ -529,7 +529,7 @@ public class ProjectToolViewModelTests : CompositionTestBase
     public void AddFormCommand_CanExecute_TrueWhenDirectorySelected()
     {
         var root = Path.Combine(Path.GetTempPath(), "hexpe-vm-tests", "App");
-        var proj = TestHelpers.CreateProjectWithForm("P", "Main");
+        var proj = StandInForms.CreateProjectWithForm("P", "Main");
         proj.AbsolutePath = Path.Combine(root, "App.vbp");
         proj.Forms[0].AbsolutePath = Path.Combine(root, "Forms", "Main.frm");
         var vm = CreateVmWithLoadedProject(proj, out var projVm);
@@ -553,7 +553,7 @@ public class ProjectToolViewModelTests : CompositionTestBase
     [InlineData("AddUserControlCommand", ModuleKind.UserControl)]
     public async Task AddItemCommand_UsesSelectedProjectAndOpensItem(string commandName, ModuleKind kind)
     {
-        var project = TestHelpers.CreateProjectWithForm("Selected", "Form1");
+        var project = StandInForms.CreateProjectWithForm("Selected", "Form1");
         projectManager.StartupProject.Returns(TestHelpers.CreateProject("Startup"));
         var vm = CreateVmWithLoadedProject(project, out var projectVm);
         var property = typeof(ProjectToolViewModel).GetProperty(commandName);
@@ -613,7 +613,7 @@ public class ProjectToolViewModelTests : CompositionTestBase
     [Fact]
     public void ViewObjectCommand_Execute_CallsEditFormOnEditorService()
     {
-        var proj = TestHelpers.CreateProjectWithForm("P", "F1");
+        var proj = StandInForms.CreateProjectWithForm("P", "F1");
         var vm = CreateVmWithLoadedProject(proj, out var projVm);
         var formVm = FirstForm(projVm);
         vm.SelectedItem = formVm;
@@ -626,7 +626,7 @@ public class ProjectToolViewModelTests : CompositionTestBase
     [Fact]
     public void ViewCodeCommand_Execute_ForForm_CallsEditCodeWithFormDefinition()
     {
-        var proj = TestHelpers.CreateProjectWithForm("P", "F1");
+        var proj = StandInForms.CreateProjectWithForm("P", "F1");
         var vm = CreateVmWithLoadedProject(proj, out var projVm);
         var formVm = FirstForm(projVm);
         vm.SelectedItem = formVm;
@@ -682,7 +682,7 @@ public class ProjectToolViewModelTests : CompositionTestBase
     [InlineData("PropertyPage")]
     public async Task ExplorerRemove_UsesTheSharedService(string kind)
     {
-        var project = TestHelpers.CreateProjectWithForm("P", "Form1");
+        var project = StandInForms.CreateProjectWithForm("P", "Form1");
         var module = new ModuleDefinition(project, kind + "1",
             kind == "Class" ? ModuleKind.ClassModule : kind == "UserControl" ? ModuleKind.UserControl
                 : kind == "PropertyPage" ? ModuleKind.PropertyPage : ModuleKind.StandardModule);
@@ -700,7 +700,7 @@ public class ProjectToolViewModelTests : CompositionTestBase
     [Fact]
     public void DeleteForm_DoesNothingWhenNoFormSelected()
     {
-        var proj = TestHelpers.CreateProjectWithForm("P", "F1");
+        var proj = StandInForms.CreateProjectWithForm("P", "F1");
         var vm = CreateVmWithLoadedProject(proj, out _);
 
         vm.DeleteForm();

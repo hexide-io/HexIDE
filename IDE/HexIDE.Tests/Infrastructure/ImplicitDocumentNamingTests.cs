@@ -35,8 +35,8 @@ public class ImplicitDocumentNamingTests
 
     private sealed class Fixture : IDisposable
     {
-        public readonly ProjectDefinition First = TestHelpers.CreateProjectWithForm("First");
-        public readonly ProjectDefinition Second = TestHelpers.CreateProjectWithForm("Second");
+        public readonly ProjectDefinition First = StandInForms.CreateProjectWithForm("First");
+        public readonly ProjectDefinition Second = StandInForms.CreateProjectWithForm("Second");
         public readonly IDocumentDockService Dock = Substitute.For<IDocumentDockService>();
         public readonly IdeContext Context;
         public readonly HexIdeTools Tools;
