@@ -38,6 +38,9 @@ the default additional roots: the optional VB98 template tree (`VB6_TEMPLATES`, 
 `Template` folder) and the required repository `demo/`. Missing required roots fail the lane (#1016).
 The two whole-file grammar lanes, the header check and the IDE/server region-parity check always require
 both `demo/` and `corpus/designer`, even with an explicit corpus.
+The interpreter's whole-file grammar lane parses what the interpreter parses: each file with its conditional
+compilation applied, under VB6's constants and no project arguments, so only the file's own `#Const` lines count
+(#5837). An inactive branch is never parsed there, as in the interpreter (#1112).
 
 Tests that read named Template files instead go through `Vb6Template` (#1440): `VB6_TEMPLATES` may name
 the `Template` folder or the one above it. A set variable under which a test's file is not found fails the
