@@ -100,6 +100,7 @@
     "Str.ProjectLoad.FormFailedWithReason": "Não foi possível carregar o formulário {0}: {1}",
     "Str.ProjectLoad.ParseFailed": "Não foi possível analisar o ficheiro de formulário: {0}",
     "Str.ProjectLoad.InvalidForm": "Este não é um ficheiro de formulário válido",
+    "Str.ProjectLoad.NestingTooDeep": "O controlo {0} está aninhado a {1} níveis de profundidade. O HexIDE carrega formulários aninhados até {2} níveis de profundidade.",
     "Str.ProjectLoad.UnknownControl": "A classe {0} do controlo {1} não é uma classe de controlo suportada — preservada como desconhecida.",
     "Str.ProjectLoad.InvalidValue": "A propriedade {0} em {1} tinha um valor inválido.",
     "Str.ProjectLoad.MissingOffset": "Propriedade {0} em {1}: deslocamento .frx não encontrado.",

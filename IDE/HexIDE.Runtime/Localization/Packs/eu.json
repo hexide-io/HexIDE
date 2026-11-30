@@ -105,6 +105,7 @@
     "Str.ProjectLoad.FormFailedWithReason": "Ezin izan da {0} inprimakia kargatu: {1}",
     "Str.ProjectLoad.ParseFailed": "Ezin izan da inprimaki-fitxategia analizatu: {0}",
     "Str.ProjectLoad.InvalidForm": "Hau ez da baliozko inprimaki-fitxategia",
+    "Str.ProjectLoad.NestingTooDeep": "{0} kontrola {1} mailako sakoneran habiaratuta dago. HexIDEk gehienez {2} mailako sakoneran habiaratutako inprimakiak kargatzen ditu.",
     "Str.ProjectLoad.UnknownControl": "{1} kontrolaren {0} klasea ez da onartutako kontrol-klasea: ezezagun gisa mantendu da.",
     "Str.ProjectLoad.InvalidValue": "{1} fitxategiko {0} propietateak balio baliogabea zuen.",
     "Str.ProjectLoad.MissingOffset": "{1} fitxategiko {0} propietatea: ez da .frx desplazamendua aurkitu.",

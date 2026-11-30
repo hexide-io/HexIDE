@@ -105,6 +105,7 @@
     "Str.ProjectLoad.FormFailedWithReason": "โหลดฟอร์ม {0} ไม่สำเร็จ: {1}",
     "Str.ProjectLoad.ParseFailed": "แยกวิเคราะห์ไฟล์ฟอร์มไม่สำเร็จ: {0}",
     "Str.ProjectLoad.InvalidForm": "นี่ไม่ใช่ไฟล์ฟอร์มที่ถูกต้อง",
+    "Str.ProjectLoad.NestingTooDeep": "ตัวควบคุม {0} ซ้อนอยู่ลึก {1} ระดับ HexIDE โหลดฟอร์มที่ซ้อนกันลึกได้สูงสุด {2} ระดับ",
     "Str.ProjectLoad.UnknownControl": "คลาส {0} ของตัวควบคุม {1} ไม่ใช่คลาสตัวควบคุมที่รองรับ จึงเก็บไว้เป็นชนิดที่ไม่รู้จัก",
     "Str.ProjectLoad.InvalidValue": "คุณสมบัติ {0} ใน {1} มีค่าไม่ถูกต้อง",
     "Str.ProjectLoad.MissingOffset": "คุณสมบัติ {0} ใน {1}: ไม่พบออฟเซ็ต .frx",

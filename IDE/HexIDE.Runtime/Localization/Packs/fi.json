@@ -100,6 +100,7 @@
     "Str.ProjectLoad.FormFailedWithReason": "Lomakkeen {0} lataaminen epäonnistui: {1}",
     "Str.ProjectLoad.ParseFailed": "Lomaketiedoston jäsentäminen epäonnistui: {0}",
     "Str.ProjectLoad.InvalidForm": "Tämä ei ole kelvollinen lomaketiedosto",
+    "Str.ProjectLoad.NestingTooDeep": "Ohjausobjekti {0} on sisäkkäin {1} tason syvyydessä. HexIDE lataa lomakkeita, joiden sisäkkäisyys on enintään {2} tasoa.",
     "Str.ProjectLoad.UnknownControl": "Ohjausobjektin {1} luokka {0} ei ole tuettu ohjausobjektiluokka — säilytetty tuntemattomana.",
     "Str.ProjectLoad.InvalidValue": "Ominaisuuden {0} arvo kohteessa {1} oli virheellinen.",
     "Str.ProjectLoad.MissingOffset": "Ominaisuus {0} kohteessa {1}: siirtymää .frx-tiedostossa ei löytynyt.",

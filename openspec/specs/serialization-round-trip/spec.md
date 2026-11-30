@@ -52,6 +52,21 @@ The module-name collection and save order follows [measurement #3777](../../../d
 
 ## Requirements
 
+### Requirement: Refuse excessive component nesting before recursive loading
+
+The reader SHALL refuse a designer file whose component depth exceeds 100, counting the form as depth 1,
+before any recursive walk of its components. The localized load error SHALL name the control, its depth
+and the limit. This is HexIDE's safety bound ([#5937](https://github.com/hexide-io/HexIDE/issues/5937)), not VB6's
+limit, which is lower ([#5942](https://github.com/hexide-io/HexIDE/issues/5942)).
+
+#### Scenario: A component one level beyond the bound
+- **WHEN** a form contains a control at depth 101
+- **THEN** loading returns no form and reports the control's name, depth 101 and limit 100
+
+#### Scenario: A form at the bound
+- **WHEN** a form's deepest PictureBox is at depth 100
+- **THEN** it loads, saves and reloads with the same control count, and its controls can be spawned at run time
+
 ### Requirement: Loaded MDI forms retain their source
 
 A `VB.MDIForm` root SHALL load as a project form. At its current path, an unchanged file SHALL save

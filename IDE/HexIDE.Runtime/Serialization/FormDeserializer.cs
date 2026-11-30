@@ -177,13 +177,27 @@ public class FormDeserializer
 
         rootComponent.Type = rootType;
 
+        // HexIDE's crash guard before recursive loading (#5937), not VB6's rule. VB6 drops a control more than 24
+        // levels below the form, depth 25 in this count (#5942), and #5948 matches that. Count the form as 1, as
+        // LoadRecur does below.
+        const int maxComponentDepth = 100;
+
         // Nor is a form that holds another form, or a UserControl or PropertyPage block, which read as one. Loading it
         // put two forms in one model, and saving that threw (#1222). A stack rather than recursion: the nesting is the
         // file's to choose.
-        var below = new Stack<VBSerializedComponent>(rootComponent.SubComponents);
+        var below = new Stack<(VBSerializedComponent Component, int Depth)>();
+        foreach (var child in rootComponent.SubComponents)
+            below.Push((child, 2));
         while (below.Count > 0)
         {
-            var child = below.Pop();
+            var (child, depth) = below.Pop();
+            if (depth > maxComponentDepth)
+            {
+                errorSink.LogError("Str.ProjectLoad.NestingTooDeep",
+                    "Control {0} is nested {1} levels deep. HexIDE loads forms nested at most {2} levels deep.",
+                    child.Name, depth, maxComponentDepth);
+                return null;
+            }
             if ((componentsByTypeNames.TryGetValue(child.Type, out var childClass)
                     || extraComponents != null && extraComponents.TryGetValue(child.Type, out childClass))
                 && childClass is FormComponentClass)
@@ -192,7 +206,7 @@ public class FormDeserializer
                 return null;
             }
             foreach (var grandchild in child.SubComponents)
-                below.Push(grandchild);
+                below.Push((grandchild, depth + 1));
         }
 
         var form = new FormDefinition(owner, Array.Empty<ComponentInstance>(), "");

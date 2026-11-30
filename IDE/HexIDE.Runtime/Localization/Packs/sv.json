@@ -100,6 +100,7 @@
     "Str.ProjectLoad.FormFailedWithReason": "Det gick inte att läsa in formuläret {0}: {1}",
     "Str.ProjectLoad.ParseFailed": "Kunde inte tolka formulärfilen: {0}",
     "Str.ProjectLoad.InvalidForm": "Detta är inte en giltig formulärfil",
+    "Str.ProjectLoad.NestingTooDeep": "Kontrollen {0} är nästlad {1} nivåer djupt. HexIDE läser in formulär som är nästlade högst {2} nivåer djupt.",
     "Str.ProjectLoad.UnknownControl": "Klassen {0} för kontrollen {1} är inte en kontrollklass som stöds — bevaras som okänd.",
     "Str.ProjectLoad.InvalidValue": "Egenskapen {0} i {1} hade ett ogiltigt värde.",
     "Str.ProjectLoad.MissingOffset": "Egenskapen {0} i {1}: positionen i .frx hittades inte.",

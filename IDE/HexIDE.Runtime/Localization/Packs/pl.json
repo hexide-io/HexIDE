@@ -100,6 +100,7 @@
     "Str.ProjectLoad.FormFailedWithReason": "Nie udało się wczytać formularza {0}: {1}",
     "Str.ProjectLoad.ParseFailed": "Nie udało się przeanalizować pliku formularza: {0}",
     "Str.ProjectLoad.InvalidForm": "To nie jest prawidłowy plik formularza",
+    "Str.ProjectLoad.NestingTooDeep": "Formant {0} jest zagnieżdżony na głębokości {1} poziomów. HexIDE wczytuje formularze zagnieżdżone najwyżej na głębokości {2} poziomów.",
     "Str.ProjectLoad.UnknownControl": "Klasa {0} kontrolki {1} nie jest obsługiwaną klasą kontrolek — zachowano jako nieznaną.",
     "Str.ProjectLoad.InvalidValue": "Właściwość {0} w {1} miała nieprawidłową wartość.",
     "Str.ProjectLoad.MissingOffset": "Właściwość {0} w {1}: nie znaleziono przesunięcia .frx.",

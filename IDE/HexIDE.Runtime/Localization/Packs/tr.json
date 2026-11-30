@@ -100,6 +100,7 @@
     "Str.ProjectLoad.FormFailedWithReason": "{0} formu yüklenemedi: {1}",
     "Str.ProjectLoad.ParseFailed": "Form dosyası ayrıştırılamadı: {0}",
     "Str.ProjectLoad.InvalidForm": "Bu, geçerli bir form dosyası değil",
+    "Str.ProjectLoad.NestingTooDeep": "{0} denetimi {1} düzey derinlikte iç içe geçmiş. HexIDE, en fazla {2} düzey derinlikte iç içe geçmiş formları yükler.",
     "Str.ProjectLoad.UnknownControl": "{1} denetiminin {0} sınıfı desteklenen bir denetim sınıfı değil — bilinmeyen olarak korundu.",
     "Str.ProjectLoad.InvalidValue": "{1} içindeki {0} özelliğinin değeri geçersizdi.",
     "Str.ProjectLoad.MissingOffset": "{1} içindeki {0} özelliği: .frx uzaklığı bulunamadı.",

@@ -105,6 +105,7 @@
     "Str.ProjectLoad.FormFailedWithReason": "Neizdevās ielādēt formu {0}: {1}",
     "Str.ProjectLoad.ParseFailed": "Neizdevās parsēt formas failu: {0}",
     "Str.ProjectLoad.InvalidForm": "Šis nav derīgs formas fails",
+    "Str.ProjectLoad.NestingTooDeep": "Vadīkla {0} ir ligzdota {1} līmeņu dziļumā. HexIDE ielādē formas, kas ligzdotas ne vairāk kā {2} līmeņu dziļumā.",
     "Str.ProjectLoad.UnknownControl": "Vadīklas {1} klase {0} nav atbalstīta vadīklu klase — saglabāta kā nezināma.",
     "Str.ProjectLoad.InvalidValue": "Īpašībai {0} objektā {1} bija nederīga vērtība.",
     "Str.ProjectLoad.MissingOffset": "Īpašība {0} objektā {1}: .frx nobīde nav atrasta.",
