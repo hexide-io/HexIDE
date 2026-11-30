@@ -4,6 +4,30 @@ namespace HexIDE.Runtime.Tests;
 
 public class DoLoopTests : BaseVBTestFixture
 {
+    // #5874 (https://github.com/hexide-io/HexIDE/issues/5874) measured the empty Loop Until example.
+    // The Loop While and numbered cases exercise the same form, with the numbered closer covered by #2529.
+    [Theory]
+    [InlineData("Loop Until n < 1")]
+    [InlineData("Loop While n > 0")]
+    [InlineData("20 Loop Until n < 1")]
+    public async Task EmptyPostTestedDoLoop_ShouldRunToCompletion(string closingLine)
+    {
+        string code = $$"""
+            Public Sub Qux1()
+                Dim n As Long
+                Do
+                {{closingLine}}
+            End Sub
+
+            Qux1
+            Debug.Print "done"
+            """;
+
+        await Run(code);
+
+        AssertDebugLog([new Vb6Value("done")]);
+    }
+
     [Fact]
     public async Task DoLoop_ShouldIterateUntilConditionIsMet()
     {
