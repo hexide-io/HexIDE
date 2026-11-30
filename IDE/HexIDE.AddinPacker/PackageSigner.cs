@@ -92,6 +92,7 @@ public static class PackageSigner
             throw new ArgumentException("invalid publisher or intermediate id");
         ValidateDisplayName(r.IntermediateName);
         ValidateDisplayName(r.FirstPartyName);
+        RequireIssuableNamespaces(r.FirstPartyNamespaces);
 
         var directories = new[] { r.RootOut, r.IntermediateOut, r.FirstPartyOut, r.PublicOut }
             .Select(path => ResolveOutputDirectory(path)).ToArray();
@@ -123,6 +124,7 @@ public static class PackageSigner
             DisplayName = r.FirstPartyName,
             PublicKey = firstPartyPublic,
             IntermediateId = r.IntermediateId,
+            Namespaces = r.FirstPartyNamespaces?.Distinct(StringComparer.Ordinal).ToArray(),
         }, AddinJsonContext.Default.PublisherRecord);
 
         var outputs = new Dictionary<string, byte[]>
@@ -273,10 +275,7 @@ public static class PackageSigner
     internal static SignedRecord SignRecord(string rootPublicKeyPath, string intermediateKeyPath, string intermediateDir,
         string publisherId, string displayName, Func<string> publisherPublicKey, IReadOnlyList<string>? namespaces)
     {
-        // Issued namespaces bind an add-in's protocol prefixes (#4258): never one core keeps, never one of the wrong shape.
-        if (namespaces?.FirstOrDefault(ns => !PublisherNamespaces.IsUsable(ns)) is { } bad)
-            throw new ArgumentException($"'{bad}' is not a namespace that can be issued: one is a name followed by '.', "
-                + $"such as 'rdcore.', and '{PublisherNamespaces.Reserved}' is HexIDE's own");
+        RequireIssuableNamespaces(namespaces);
         if (!PublisherId.IsValid(publisherId))
             throw new ArgumentException("invalid publisher id (expected 3–64 lowercase letters/digits joined by single dots or hyphens)");
         ValidateDisplayName(displayName);
@@ -306,6 +305,15 @@ public static class PackageSigner
         var bytes = JsonSerializer.SerializeToUtf8Bytes(record, AddinJsonContext.Default.PublisherRecord);
         return new SignedRecord(bytes, PackageCrypto.Sign(key, bytes), interBytes, interSig, inter,
             PackageCrypto.ExportPublicKey(root));
+    }
+
+    // Issued namespaces bind an add-in's protocol prefixes (#4258): never one core keeps, never one of the wrong shape. The
+    // same rule for every record the packer signs: sign-publisher's, issue-publisher's and genkeys-release's (#5891).
+    private static void RequireIssuableNamespaces(IReadOnlyList<string>? namespaces)
+    {
+        if (namespaces?.FirstOrDefault(ns => !PublisherNamespaces.IsUsable(ns)) is { } bad)
+            throw new ArgumentException($"'{bad}' is not a namespace that can be issued: one is a name followed by '.', "
+                + $"such as 'rdcore.', and '{PublisherNamespaces.Reserved}' is HexIDE's own");
     }
 
     // Reads back what was written and checks the chain again, so a write that went wrong can't pass for an issued record.

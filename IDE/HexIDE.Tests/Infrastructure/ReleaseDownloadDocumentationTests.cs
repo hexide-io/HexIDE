@@ -3,10 +3,19 @@ namespace HexIDE.Tests.Infrastructure;
 public class ReleaseDownloadDocumentationTests
 {
     [Fact]
-    public void ReadmeExplains32BitLinuxArmAssetSelection()
+    public void ReadmeListsOnly64BitLinuxDownloads()
     {
-        Read("README.md").Should().Contain("`arm` for 32-bit Arm (`armv7l`)")
-            .And.Contain("hexide-linux-arm-selfcontained.tar.gz");
+        Read("README.md").Should().NotMatchRegex(@"hexide-linux-arm\b")
+            .And.Contain("Linux downloads are 64-bit only");
+    }
+
+    [Fact]
+    public void ReadmeStatesTheDesktopOperatingSystemSupportRule()
+    {
+        Read("README.md").Should().Contain("64-bit desktop operating systems")
+            .And.Contain("Tier 1 or Tier 2")
+            .And.Contain("Newer releases of listed operating systems")
+            .And.Contain("32-bit helpers on 64-bit Windows");
     }
 
     private static string Read(params string[] path) =>

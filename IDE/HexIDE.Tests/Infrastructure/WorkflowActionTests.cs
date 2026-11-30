@@ -86,7 +86,7 @@ public class WorkflowActionTests
         builds.Should().Contain("(github.event_name != 'pull_request' || startsWith(github.head_ref, 'batch/'))");
         var lists = Regex.Matches(builds, @"'(\[\{""name"".*?\}\])'").Select(match => match.Groups[1].Value).ToArray();
         lists.Should().HaveCount(4, "the release list, main's list, a batch's list and the pull request's own list");
-        lists[0].Should().Be(lists[1].TrimEnd(']') + @",{""name"":""macos-intel"",""runner"":""macos-15-intel""}]",
+        lists[0].Should().Be(lists[1].TrimEnd(']') + @",{""name"":""macos-intel"",""runner"":""macos-26-intel""}]",
             "a release runs every leg main runs, and macOS on Intel");
         lists[1].Should().Be(lists[2].TrimEnd(']') + @",{""name"":""macos"",""runner"":""macos-latest""}]",
             "main runs every leg a batch runs, and macOS");

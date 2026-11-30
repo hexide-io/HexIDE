@@ -43,8 +43,9 @@ internal static partial class BrandText
 
     /// <summary>
     /// What tells a person whether to trust an add-in: the consent dialog's verdicts, warnings and its Allow and Block
-    /// buttons, the trust inspector's revocation and signing lines, the unsigned add-ins notice, and Options → Add-Ins'
-    /// publisher, trust, consent and status verdicts. A profile may not change them, so a brand's <c>defaultProfile</c>
+    /// buttons, the trust inspector's revocation and signing lines, the unsigned add-ins notice, Options → Add-Ins'
+    /// publisher, trust, consent and status verdicts, and the workspace file consent's prompt and answers, which decide
+    /// whether a language server may write a file on the user's disk (#5890). A profile may not change them, so a brand's <c>defaultProfile</c>
     /// or one a package installs can't make an unsigned add-in read as verified (#4121). The user's own translations
     /// still apply, because they change only that person's IDE. A package tier will refuse a third party's and accept
     /// HexIDE's own first-party translations when it exists.
@@ -88,6 +89,10 @@ internal static partial class BrandText
         "Str.Dialog.AddinRevoked.Body",
         "Str.Dialog.AddinRevoked.Close",
         "Str.Dialog.AddinRevoked.Later",
+        "Str.LspArtifact.Prompt",
+        "Str.LspArtifact.Allow",
+        "Str.LspArtifact.Deny",
+        "Str.LspArtifact.Always",
     };
 
     /// <summary>Every key that always shows the shipped pack's text: HexIDE's credits (#2746) and its trust labels.</summary>

@@ -139,16 +139,22 @@ Download from [Releases](https://github.com/hexide-io/HexIDE/releases). On **Win
 `hexide-windows-amd64-setup.exe`: it includes .NET, installs for all users into Program Files
 (requires administrator approval), and adds a Start-menu shortcut and an uninstaller.
 
-Portable archives remain available for every platform and processor.
+Portable archives are available for Windows, macOS and Linux.
 Start with `hexide-<platform>-selfcontained.*`, which includes .NET. The smaller
 `hexide-<platform>.*` build needs the plain [.NET 11 Runtime](https://dotnet.microsoft.com/download/dotnet/11.0)
 (`Microsoft.NETCore.App`) installed on every platform. `hexide-pack-<platform>.*` isn't the IDE: it's the add-in
 packer, for people who publish add-ins ([TRUST.md](TRUST.md#for-third-party-publishers)).
 
-**Linux:** choose `amd64` if `uname -m` prints `x86_64`, `arm64` if it prints `aarch64`,
-or `arm` for 32-bit Arm (`armv7l`), whose self-contained archive is `hexide-linux-arm-selfcontained.tar.gz`.
+HexIDE supports 64-bit desktop operating systems on which officially supported builds of the .NET and
+Avalonia releases it targets run. See [.NET's supported OS list](https://github.com/dotnet/core/blob/main/release-notes/11.0/supported-os.md)
+and [Avalonia's Tier 1 or Tier 2 desktop platforms](https://docs.avaloniaui.net/docs/supported-platforms).
+Newer releases of listed operating systems count when both builds run on them. The rule allows
+32-bit helpers on 64-bit Windows.
+
+**Linux downloads are 64-bit only.** Choose `amd64` if `uname -m` prints `x86_64` or
+`arm64` if it prints `aarch64`.
 The archives have no top-level folder, so extract into a folder of their own. From the directory
-containing your download (substitute `arm64` or `arm` in the filename if needed):
+containing your download (substitute `arm64` in the filename if needed):
 
 ```sh
 mkdir -p ~/hexide

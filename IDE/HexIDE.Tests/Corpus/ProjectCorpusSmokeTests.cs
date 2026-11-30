@@ -74,7 +74,7 @@ public class ProjectCorpusSmokeTests
         {
             Directory.Exists(root).Should().BeTrue("a configured corpus must exist: " + root);
             foreach (var project in ProjectSmokeHarness.Discover([root]))
-                results.Add(await ProjectSmokeHarness.Check(root, project, ProjectSmokeService.Open,
+                results.Add(await ProjectSmokeHarness.Check(root, project, ProjectSmokeService.OpenInCopy,
                     Path.Join(evidence, results.Count.ToString()), run: path => ProjectSmokeRunner.Run(path),
                     make: path => ProjectSmokeService.Make(path)));
         }
