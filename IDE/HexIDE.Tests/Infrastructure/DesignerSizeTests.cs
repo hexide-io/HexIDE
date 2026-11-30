@@ -11,6 +11,61 @@ namespace HexIDE.Tests.Infrastructure;
 
 public class DesignerSizeTests
 {
+    [AvaloniaFact]
+    public async Task Add_control_at_level_25_reports_a_refusal_and_names_no_control()
+    {
+        var project = TestHelpers.CreateProjectWithForm("Project1");
+        var form = project.Forms[0];
+        var components = form.Components.ToList();
+        ComponentInstance? parent = null;
+        for (var level = 1; level <= 24; level++)
+        {
+            var picture = new ComponentInstance(PictureBoxComponentClass.Instance, $"PictureBox{level}")
+                .SetProperty(VBProperties.WidthProperty, 300).SetProperty(VBProperties.HeightProperty, 300);
+            picture.SetContainer(parent);
+            components.Add(picture);
+            parent = picture;
+        }
+        form.UpdateComponents(components);
+
+        var directory = Directory.CreateTempSubdirectory("hexide-5948-");
+        try
+        {
+            project.WorkingDirectory = directory.FullName;
+            form.AbsolutePath = Path.Combine(directory.FullName, "Form1.frm");
+            File.WriteAllText(form.AbsolutePath, "Original form bytes");
+            var projects = Substitute.For<IProjectManager>();
+            projects.LoadedProjects.Returns([project]);
+            var dock = Substitute.For<IDocumentDockService>();
+            var events = new EventBus();
+            var localization = Substitute.For<ILocalizationService>();
+            var packs = new LocalizationService();
+            localization.GetString(Arg.Any<string>()).Returns(call => packs.GetStringFrom("en", call.Arg<string>()));
+            var toolbox = new ToolBoxToolViewModel(dock, InBoxRegistry.Create(), localization);
+            var service = Substitute.For<IProjectService>();
+            service.SaveForm(form, false, interactive: false, rewrites: Arg.Any<SaveRewriteReport>()).Returns(true);
+            using var designer = new FormEditViewModel(toolbox, events, service, Substitute.For<IEditorService>(),
+                Substitute.For<IWindowManager>(), Substitute.For<ISettingsService>(), localization).Initialize(form);
+            dock.OpenDocuments.Returns([designer]);
+            using var context = new IdeContext(projects, dock, Substitute.For<ILspClient>(), null!,
+                Substitute.For<IProjectRunnerService>(), service, events, null!, null!, null!, null!, null!, null!,
+                null!, null!, null!, null!, localization, null!);
+            designer.SelectedComponent = designer.AllComponents.Single(c => c.Instance == parent);
+            var origin = designer.SelectedComponent.ClientOrigin;
+
+            var result = await new HexIdeTools(context).AddControlAsync("Form1", "CommandButton", origin.X + 8, origin.Y + 8, 81, 33);
+
+            result.Success.Should().BeFalse();
+            result.ControlName.Should().BeNull();
+            result.Error.Should().Be("CommandButton can't go here: VB6 nests controls at most 24 levels below the form.");
+            designer.AllComponents.Select(c => c.Instance).Should().Equal(components);
+            designer.SelectedComponent!.Instance.Should().BeSameAs(parent);
+            await service.DidNotReceiveWithAnyArgs().SaveForm(default!, default);
+            File.ReadAllText(form.AbsolutePath).Should().Be("Original form bytes");
+        }
+        finally { directory.Delete(recursive: true); }
+    }
+
     // SP6 native/p-code measurements are recorded in #589's final comment (PR #4069).
     [AvaloniaTheory]
     [InlineData("add", "Width", -10)]

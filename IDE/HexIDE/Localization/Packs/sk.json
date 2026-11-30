@@ -460,6 +460,7 @@
     "Str.Tool.ObjectBrowser.Search.Failed": "Vyhľadávanie sa nepodarilo dokončiť. Podrobnosti nájdete v denníku.",
     "Str.Dialog.UnfaithfulSave.Body.One": "Tento formulár nebol uložený, pretože ho HexIDE zatiaľ nedokáže verne reprodukovať:\n\n{0}\n\nJeho súbor na disku sa nezmenil. Uloženie by formulár nepozorovane zmenilo — Visual Basic 6 otvorí výsledok bez upozornenia, preto sa poškodenie ľahko prehliadne — a tak ho HexIDE ponechá bez zmien, aby ho nepoškodilo.",
     "Str.Dialog.UnfaithfulSave.Body.Many": "Tieto formuláre neboli uložené, pretože ich HexIDE zatiaľ nedokáže verne reprodukovať:\n\n{0}\n\nIch súbory na disku sa nezmenili. Uloženie by formuláre nepozorovane zmenilo — Visual Basic 6 otvorí výsledky bez upozornenia, preto sa poškodenie ľahko prehliadne — a tak ich HexIDE ponechá bez zmien, aby ich nepoškodilo.",
+    "Str.Designer.NestingLimit": "{0} sa sem nedá umiestniť: VB6 povoľuje najviac 24 úrovní vnorenia ovládacích prvkov pod formulárom.",
     "Str.Designer.ReadOnly.Banner": "Iba na čítanie — HexIDE zatiaľ nedokáže tento formulár verne reprodukovať a uloženie by ho zmenilo. Môžete ho prezerať a spustiť, zmeny sa však neuložia.",
     "Str.ContributedProject.FormReadOnly": "Iba na čítanie — doplnok, ktorý toto načítal, to nedokáže zapísať späť, takže zmeny sa neuložia.",
     "Str.ContributedProject.DesignerModuleReadOnly": "Iba na čítanie — {1} uvádza '{0}' ako modul kódu, ale ide o súbor návrhára, ktorý nemožno bezpečne uložiť.",

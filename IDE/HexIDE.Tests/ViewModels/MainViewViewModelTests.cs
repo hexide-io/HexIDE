@@ -6,6 +6,7 @@ using System.Threading.Tasks;
 using Avalonia.Controls;
 using Avalonia.Input;
 using AwesomeAssertions.Execution;
+using HexIDE.Events;
 using HexIDE.Forms.ViewModels;
 using HexIDE.Menus;
 using HexIDE.IDE;
@@ -53,6 +54,25 @@ public class MainViewViewModelTests
         _projectService.CanMake(Arg.Any<ProjectDefinition?>()).Returns(true);
 
         _sut = Build(_runnerService);
+    }
+
+    [AvaloniaFact]
+    public void A_designer_placement_refusal_appears_in_the_status_bar()
+    {
+        const string reason = "CommandButton can't go here: VB6 nests controls at most 24 levels below the form.";
+        var events = new EventBus();
+        var status = new StatusBarService(new LocalizationService());
+        var shell = Build(_runnerService, placementEvents: events, statusBar: status);
+        _windowManager.ClearReceivedCalls();
+
+        try
+        {
+            events.Publish(new DesignerPlacementRefusedEvent(reason));
+
+            shell.StatusBar.Message.Should().Be(reason);
+            _windowManager.ReceivedCalls().Should().BeEmpty();
+        }
+        finally { status.ClearMessage(); }
     }
 
     [AvaloniaFact]
@@ -502,7 +522,8 @@ public class MainViewViewModelTests
         FindReferencesToolViewModel? references = null, CallHierarchyToolViewModel? hierarchy = null,
         IWindowStateService? windowState = null, AddinToolWindowService? tools = null,
         HexIDE.Runtime.Debugging.IDebugController? debug = null, IFocusedProjectUtil? focus = null,
-        ILogFolderOpener? logFolderOpener = null, TypeHierarchyToolViewModel? typeHierarchy = null)
+        ILogFolderOpener? logFolderOpener = null, TypeHierarchyToolViewModel? typeHierarchy = null,
+        IEventBus? placementEvents = null, IStatusBarService? statusBar = null)
     {
         projects ??= _projectService;
         var mockDocDock = dock ?? Substitute.For<IDocumentDockService>();
@@ -581,7 +602,7 @@ public class MainViewViewModelTests
             mockDocDock,
             dockFactory,
             runner,
-            _eventBus,
+            placementEvents ?? _eventBus,
             _vb6Toolchain,
             _recentProjects,
             _findReplace,
@@ -593,7 +614,7 @@ public class MainViewViewModelTests
             Substitute.For<IAddinRegistry>(),
             new AddinOptionsService(),
             _developerMode,
-            _statusBarService,
+            statusBar ?? _statusBarService,
             Substitute.For<IProfileService>(),
             new AddinMenuService(),
             new AddinCommandService(),

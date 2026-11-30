@@ -1,3 +1,4 @@
+using System.Collections.Generic;
 using System.Linq;
 using Avalonia;
 using Avalonia.Controls;
@@ -5,6 +6,7 @@ using Avalonia.Headless;
 using Avalonia.Headless.XUnit;
 using Avalonia.Input;
 using Avalonia.Threading;
+using HexIDE.Events;
 using HexIDE.IDE;
 using HexIDE.Localization;
 using HexIDE.Projects;
@@ -31,6 +33,17 @@ namespace HexIDE.Integration.Tests.Views;
 public class DrawIntoContainerTests
 {
     private sealed class NullSink : IDeserializeErrorSink { public void LogError(string _) { } }
+
+    private sealed class CountingPictureBox : PictureBoxComponentClass
+    {
+        public int InsetReads { get; set; }
+
+        public override DesignerInset ClientInset(ComponentInstance instance)
+        {
+            InsetReads++;
+            return base.ClientInset(instance);
+        }
+    }
 
     private const string Probe = """
         VERSION 5.00
@@ -78,6 +91,11 @@ public class DrawIntoContainerTests
         var project = new ProjectDefinition(VBProjectType.EXE, "P");
         var form = new FormDeserializer().Deserialize(project, Probe, new NullSink())!;
         project.AddForm(form);
+        return (Designer(form, alignToGrid), form);
+    }
+
+    private static FormEditViewModel Designer(FormDefinition form, bool alignToGrid, IEventBus? events = null)
+    {
         var settings = Substitute.For<ISettingsService>();
         settings.AlignToGrid.Returns(alignToGrid);
         settings.GridWidth.Returns(8);
@@ -85,9 +103,11 @@ public class DrawIntoContainerTests
         var toolbox = new ToolBoxToolViewModel(Substitute.For<IDocumentDockService>(),
             InBoxRegistry.Create(), Substitute.For<ILocalizationService>());
         toolbox.SelectedComponent = toolbox.Components.Single(c => c.BaseClass is CommandButtonComponentClass);
-        var vm = new FormEditViewModel(toolbox, Substitute.For<IEventBus>(), Substitute.For<IProjectService>(), null!, null!,
-            settings, Substitute.For<ILocalizationService>()).Initialize(form);
-        return (vm, form);
+        var localization = new LocalizationService();
+        var german = Substitute.For<ILocalizationService>();
+        german.GetString(Arg.Any<string>()).Returns(call => localization.GetStringFrom("de", call.Arg<string>()));
+        return new FormEditViewModel(toolbox, events ?? Substitute.For<IEventBus>(), Substitute.For<IProjectService>(),
+            null!, null!, settings, german).Initialize(form);
     }
 
     private static Point At(Point origin, double x, double y) => new(origin.X + x, origin.Y + y);
@@ -208,6 +228,140 @@ public class DrawIntoContainerTests
     public void A_drag_drawn_in_the_designer_goes_into_the_container_it_began_in()
     {
         var (vm, _) = Designer();
+        DrawWithPointer(vm, At(PictureClient, 72, 56), At(Frame, 60, 30), At(Frame, 16, 16));
+
+        Saved(vm).Should().Be(("Picture1", 0, 0, 1095, 855));
+    }
+
+    // The boundary draw was measured on VB6 SP6 in #5948, comment 7276132018.
+    [AvaloniaTheory]
+    [InlineData(23)]
+    [InlineData(24)]
+    public void The_designer_draws_through_level_24(int containerLevel)
+    {
+        var (form, container) = NestedPictureBoxes(containerLevel);
+        var events = new EventBus();
+        var refusals = new List<string>();
+        using var subscription = events.Subscribe<DesignerPlacementRefusedEvent>(e => refusals.Add(e.Message));
+        using var vm = Designer(form, alignToGrid: false, events);
+        var origin = vm.AllComponents.Single(c => c.Instance == container).ClientOrigin;
+        var before = vm.AllComponents.ToArray();
+        var selection = vm.SelectedComponent;
+
+        DrawWithPointer(vm, At(origin, 8, 8), At(origin, 9, 9), At(origin, 74, 74));
+
+        if (containerLevel == 23)
+        {
+            vm.AllComponents.Except(before).Should().ContainSingle().Which.Instance.Container.Should().BeSameAs(container);
+            refusals.Should().BeEmpty();
+        }
+        else
+        {
+            vm.AllComponents.Should().Equal(before);
+            vm.SelectedComponent.Should().BeSameAs(selection);
+            vm.CanUndo.Should().BeFalse();
+            refusals.Should().Equal("CommandButton kann hier nicht platziert werden: VB6 erlaubt höchstens 24 Steuerelementebenen unterhalb des Formulars.");
+        }
+    }
+
+    [AvaloniaTheory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void A_paste_that_would_put_a_descendant_at_level_25_refuses_the_whole_selection(bool carriedChild)
+    {
+        var (form, picture) = NestedPictureBoxes(24);
+        var lone = new ComponentInstance(CommandButtonComponentClass.Instance, "Lone");
+        lone.SetContainer(picture.Container);
+        if (carriedChild)
+        {
+            picture.AddPreservedChildSubtree(0, 0, """
+                Begin CustomLib.CustomButton CarriedButton1
+                End
+                """);
+            form.UpdateComponents([.. form.Components, lone]);
+        }
+        else
+        {
+            var child = new ComponentInstance(CommandButtonComponentClass.Instance, "Child");
+            child.SetContainer(picture);
+            form.UpdateComponents([.. form.Components, lone, child]);
+        }
+
+        var events = Substitute.For<IEventBus>();
+        using var vm = Designer(form, alignToGrid: true, events);
+        var before = vm.AllComponents.ToArray();
+        vm.SetSelectedComponents([before.Single(c => c.Instance == lone), before.Single(c => c.Instance == picture)]);
+        var selection = vm.SelectedComponent;
+        try
+        {
+            vm.CopySelectedControls();
+            vm.PasteControls();
+
+            vm.AllComponents.Should().Equal(before);
+            vm.SelectedComponent.Should().BeSameAs(selection);
+            vm.CanUndo.Should().BeFalse();
+            events.Received(1).Publish(new DesignerPlacementRefusedEvent(
+                "PictureBox kann hier nicht platziert werden: VB6 erlaubt höchstens 24 Steuerelementebenen unterhalb des Formulars."));
+        }
+        finally { DesignerClipboard.Clear(); }
+    }
+
+    [AvaloniaFact]
+    public void Pasting_a_lone_control_into_its_source_container_at_level_23_is_allowed()
+    {
+        var (form, container) = NestedPictureBoxes(23);
+        var lone = new ComponentInstance(CommandButtonComponentClass.Instance, "Lone");
+        lone.SetContainer(container);
+        form.UpdateComponents([.. form.Components, lone]);
+        using var vm = Designer(form, alignToGrid: true);
+        vm.SelectedComponent = vm.AllComponents.Single(c => c.Instance == lone);
+        var before = vm.AllComponents.ToArray();
+        try
+        {
+            vm.CopySelectedControls();
+            vm.PasteControls();
+
+            vm.AllComponents.Except(before).Should().ContainSingle().Which.Instance.Container.Should().BeSameAs(container);
+        }
+        finally { DesignerClipboard.Clear(); }
+    }
+
+    [AvaloniaFact]
+    public void Finding_container_bounds_reads_each_ancestor_inset_once()
+    {
+        var pictureBox = new CountingPictureBox();
+        var (form, container) = NestedPictureBoxes(4, pictureBox);
+        using var vm = Designer(form, alignToGrid: false);
+        var innermost = vm.AllComponents.Single(c => c.Instance == container);
+        pictureBox.InsetReads = 0;
+
+        innermost.ContainerBounds.Should().Be(new Rect(12, 12, 384, 384));
+        pictureBox.InsetReads.Should().Be(3);
+    }
+
+    private static (FormDefinition Form, ComponentInstance Innermost) NestedPictureBoxes(int depth,
+        IComponentClass? pictureBox = null)
+    {
+        var project = new ProjectDefinition(VBProjectType.EXE, "P");
+        var root = new ComponentInstance(FormComponentClass.Instance, "Form1")
+            .SetProperty(VBProperties.WidthProperty, 420).SetProperty(VBProperties.HeightProperty, 420);
+        var components = new List<ComponentInstance> { root };
+        for (var level = 1; level <= depth; level++)
+        {
+            var picture = new ComponentInstance(pictureBox ?? PictureBoxComponentClass.Instance, $"PictureBox{level}")
+                .SetProperty(VBProperties.LeftProperty, 4).SetProperty(VBProperties.TopProperty, 4)
+                .SetProperty(VBProperties.WidthProperty, 420 - 12 * level)
+                .SetProperty(VBProperties.HeightProperty, 420 - 12 * level);
+            picture.SetContainer(components[^1]);
+            components.Add(picture);
+        }
+        var form = new FormDefinition(project, components, "");
+        project.AddForm(form);
+        return (form, components[^1]);
+    }
+
+    private static void DrawWithPointer(FormEditViewModel vm, Point start, Point middle, Point end)
+    {
         var view = new FormEditView { DataContext = vm };
         var window = new Window { Width = 800, Height = 600, Content = view };
         window.Show();
@@ -219,13 +373,11 @@ public class DrawIntoContainerTests
             var spawner = view.FindControl<Canvas>("NewControlSpawner")!;
             Point OnWindow(Point canvas) => spawner.TranslatePoint(canvas, window)!.Value;
 
-            window.MouseDown(OnWindow(At(PictureClient, 72, 56)), MouseButton.Left);
-            window.MouseMove(OnWindow(At(Frame, 60, 30)));
-            window.MouseMove(OnWindow(At(Frame, 16, 16)));
-            window.MouseUp(OnWindow(At(Frame, 16, 16)), MouseButton.Left);
+            window.MouseDown(OnWindow(start), MouseButton.Left);
+            window.MouseMove(OnWindow(middle));
+            window.MouseMove(OnWindow(end));
+            window.MouseUp(OnWindow(end), MouseButton.Left);
             Dispatcher.UIThread.RunJobs();
-
-            Saved(vm).Should().Be(("Picture1", 0, 0, 1095, 855));
         }
         finally
         {

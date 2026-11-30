@@ -27,6 +27,29 @@ decisions in [#870](https://github.com/hexide-io/HexIDE/issues/870).
 
 ## Requirements
 
+### Requirement: Control placement respects VB6's nesting limit
+
+The designer SHALL NOT place a control more than 24 levels below the form by drawing, placing or
+pasting. The form's direct children are at level 1. A paste SHALL check every descendant that would
+be copied and refuse the whole paste if any would exceed the limit. The designer SHALL explain the
+refusal in the status bar without opening a dialog.
+
+#### Scenario: A control is drawn inside a container at level 23
+
+- **WHEN** the developer draws a control inside a container 23 levels below the form
+- **THEN** the control is placed at level 24
+
+#### Scenario: A placement would exceed level 24
+
+- **WHEN** drawing, placing or pasting would place any control at level 25 or deeper
+- **THEN** nothing is placed and the selection and undo history stay unchanged
+- **AND** the status bar shows the nesting-limit reason
+- **AND** `add_control` returns `success: false` with the reason and no control name for a refused placement
+
+VB6 SP6 refuses an over-deep draw or paste without a visible message. HexIDE shows the reason because a
+silent no-op reads as a broken tool. See [#5948](https://github.com/hexide-io/HexIDE/issues/5948) and
+[#5942](https://github.com/hexide-io/HexIDE/issues/5942).
+
 ### Requirement: The designer during a run
 
 The IDE SHALL shut out designer tabs and design tools throughout an in-box run, running or paused. It SHALL
