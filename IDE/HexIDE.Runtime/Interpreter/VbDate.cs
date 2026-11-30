@@ -49,6 +49,12 @@ public readonly record struct VbDate(double Serial) : IComparable<VbDate>
     {
         get
         {
+            // A PropertyBag can supply any Date serial. Calendar reads raise 5 (SP6 native and p-code, #5951,
+            // docs/vb6-fidelity-oracle/a-date-outside-the-date-range.md). HexIDE raises 5 for NaN too, where VB6
+            // produces garbage date fields.
+            if (!InRange(Serial))
+                throw new VBRunTimeException(VBStandardError.InvalidProcedureCall);
+
             var day = Math.Truncate(Serial);
             var rounded = Serial + (Serial >= 0 ? HalfSecond : -HalfSecond);
             if (rounded > LastRoundedSerial)
@@ -90,5 +96,7 @@ public readonly record struct VbDate(double Serial) : IComparable<VbDate>
     public int CompareTo(VbDate other) => Serial.CompareTo(other.Serial);
 
     // Never shown to a program, which goes through VbDisplay; this is for a debugger's eye and an exception message.
-    public override string ToString() => Instant.ToString("yyyy-MM-dd HH:mm:ss", CultureInfo.InvariantCulture);
+    public override string ToString() => InRange(Serial)
+        ? Instant.ToString("yyyy-MM-dd HH:mm:ss", CultureInfo.InvariantCulture)
+        : Serial.ToString(CultureInfo.InvariantCulture);
 }

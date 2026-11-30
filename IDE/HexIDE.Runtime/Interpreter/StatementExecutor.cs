@@ -207,10 +207,11 @@ public partial class StatementExecutor : VB6Visitor<Task<ControlFlow>>, Debuggin
             var tree = interpreter.ParseValueStmt(expr);
             var evaluator = new ExpressionExecutor(interpreter, currentEnv, currentModule, withTargets);
             var result = await evaluator.EvaluateValue(tree);
+            var node = Debugging.DebugInspector.NodeFor(expr, result, interpreter.ExecutionContext);
+            // Watches use the inspector's serial display when the program's formatter would raise error 5 (#5951).
+            var display = result.Value is VbDate date && !VbDate.InRange(date.Serial) ? node.Value : FormatEvalResult(result);
             return new Debugging.DebugEvalResult(
-                true, FormatEvalResult(result), VB6BuiltIns.DebugTypeName(result),
-                Debugging.DebugInspector.IsTruthy(result),
-                Debugging.DebugInspector.NodeFor(expr, result, interpreter.ExecutionContext))
+                true, display, VB6BuiltIns.DebugTypeName(result), Debugging.DebugInspector.IsTruthy(result), node)
             {
                 ChangeKey = ChangeKeyOf(result),
                 BreaksWhenTrue = Debugging.DebugInspector.BreaksWhenTrue(result),

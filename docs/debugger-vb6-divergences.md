@@ -254,7 +254,9 @@ property expansion remains unimplemented; the object is currently a leaf labelle
   approximation (strings quoted; `True`/`False`; `#yyyy-MM-dd HH:mm:ss#` dates in the invariant culture;
   `Nothing`/`Empty`/`Null`; objects/arrays/UDTs show their type and expand). An array of objects or of a class
   gives its element type and bounds in its header, `Class1(1 to 2)`, since #2700 (see D30), where it used to read
-  `Variant()`. Whether a UDT-typed array's header still reads `Variant()` has not been re-checked.
+  `Variant()`. Whether a UDT-typed array's header still reads `Variant()` has not been re-checked. Locals and
+  Watches show a Date outside the calendar range as its invariant serial between `#` signs. VB6's Watch display for
+  these Dates is unmeasured ([#5951](https://github.com/hexide-io/HexIDE/issues/5951)).
 - **Why:** matching VB6's display format exactly is costly, and a display difference changes no value the program computes.
 - **Status:** **by design** (approximation). Arrays are capped at 500 shown elements with a "… N more" marker (a
   visible, non-silent cap).
