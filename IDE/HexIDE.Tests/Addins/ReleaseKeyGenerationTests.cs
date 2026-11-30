@@ -263,6 +263,91 @@ public sealed class ReleaseKeyGenerationTests : IDisposable
 
     private JsonElement ReadRecord(string name) => JsonSerializer.Deserialize<JsonElement>(File.ReadAllBytes(Path.Combine(Public, name)));
 
+    // ── The first-party record's namespaces, and options genkeys-release doesn't take (#5891) ─────────────────────
+
+    [Fact]
+    public async Task First_party_namespaces_are_issued_once_each_and_reach_the_packages_it_signs()
+    {
+        var result = await GenerateWith("--firstparty-namespaces", "vb., vb.");
+        result.Code.Should().Be(0, result.Error);
+
+        ReadRecord("publisher.json").GetProperty("namespaces").EnumerateArray().Select(ns => ns.GetString())
+            .Should().Equal("vb.");
+        foreach (var record in Directory.GetFiles(Public, "*.json").Concat(Directory.GetFiles(Public, "*.sig"))
+                     .Append(Path.Combine(Public, "hexide-root.pub")))
+            File.Copy(record, Path.Combine(PublisherKeys, Path.GetFileName(record)));
+        var src = Path.Combine(_root, "src");
+        Directory.CreateDirectory(src);
+        File.WriteAllBytes(Path.Combine(src, "test.dll"), [1, 2, 3]);
+        var package = Path.Combine(_root, "package");
+        PackageSigner.Pack(new PackRequest
+        {
+            SrcDir = src, OutDir = package, TrustDir = PublisherKeys, Id = "test.addin",
+            Title = "Test", Version = "1.0", Entry = "test.dll",
+        });
+        var verified = PackageVerification.Verify(package, File.ReadAllText(Path.Combine(Public, "hexide-root.pub")),
+            File.ReadAllText(Path.Combine(Public, "hexide-firstparty.pub")));
+        verified.IsVerified.Should().BeTrue(verified.Error ?? "");
+        verified.IsFirstParty.Should().BeTrue();
+        verified.PublisherNamespaces.Should().Equal("vb.");
+    }
+
+    [Fact]
+    public async Task Without_the_option_the_first_party_record_issues_no_namespaces()
+    {
+        var result = await Generate();
+        result.Code.Should().Be(0, result.Error);
+
+        ReadRecord("publisher.json").TryGetProperty("namespaces", out var namespaces)
+            .Should().BeFalse("a record without the field keeps today's rule: {0}", namespaces);
+    }
+
+    [Theory]
+    [InlineData("hexide.", "'hexide.' is not a namespace that can be issued")]
+    [InlineData("vb", "'vb' is not a namespace that can be issued")]
+    public async Task A_namespace_that_cant_be_issued_is_refused_before_writing(string ns, string message)
+    {
+        var result = await GenerateWith("--firstparty-namespaces", ns);
+
+        result.Code.Should().Be(1);
+        result.Error.Should().Contain(message);
+        NothingWritten();
+    }
+
+    // --namespaces is sign-publisher's name for it, so it's the likeliest slip on the ceremony's one run. It used to be
+    // dropped without a word, and the record made without it.
+    [Theory]
+    [InlineData(new[] { "--namespaces", "vb." }, "genkeys-release doesn't take --namespaces")]
+    [InlineData(new[] { "--firstparty-name", "Another" }, "genkeys-release takes --firstparty-name once")]
+    [InlineData(new[] { "stray" }, "genkeys-release takes only --option value pairs")]
+    public async Task An_option_it_doesnt_take_or_one_given_twice_is_refused_before_writing(string[] extra, string message)
+    {
+        var result = await GenerateWith(extra);
+
+        result.Code.Should().Be(1);
+        result.Error.Should().Contain(message);
+        NothingWritten();
+    }
+
+    private void NothingWritten()
+    {
+        foreach (var folder in new[] { RootKeys, IntermediateKeys, PublisherKeys, Public })
+            (Directory.Exists(folder) && Directory.EnumerateFileSystemEntries(folder).Any()).Should().BeFalse(folder);
+    }
+
+    private async Task<(int Code, string Output, string Error)> GenerateWith(params string[] extra)
+    {
+        var arguments = new List<string>
+        {
+            "genkeys-release", "--root-out", RootKeys, "--intermediate-out", IntermediateKeys,
+            "--firstparty-out", PublisherKeys, "--public-out", Public,
+            "--intermediate-id", "test.marketplace", "--intermediate-name", "Test Marketplace",
+            "--firstparty-id", "test.publisher", "--firstparty-name", "Test Publisher",
+        };
+        arguments.AddRange(extra);
+        return await RunCommand(arguments.ToArray());
+    }
+
     private async Task<(int Code, string Output, string Error)> Generate(string? option = null, string? value = null)
     {
         var arguments = new List<string>

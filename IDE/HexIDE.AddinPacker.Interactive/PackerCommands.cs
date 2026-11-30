@@ -151,6 +151,8 @@ public static class PackerCommands
             new("firstparty-id", OptionKind.PublisherId, "the first-party publisher's id", Required: true),
             new("firstparty-name", OptionKind.DisplayName, "the first-party publisher's name, as users see it",
                 Required: true),
+            new("firstparty-namespaces", OptionKind.Namespaces,
+                "the first-party record's namespaces, comma-separated, such as vb."),
         ]),
         new("sign-revocations", "Sign a revocation list with the root key.",
         [
