@@ -15,6 +15,13 @@ public class FormDeserializer
     internal static readonly PropertyClass<VBFont?> InheritedFontProperty =
         new("(InheritedFont)", "The font copied from the form at load.", PropertyCategory.Internal);
 
+    internal static readonly PropertyClass<IReadOnlyDictionary<PropertyClass, LoadedPosition>?> LoadedPositionsProperty =
+        new("(LoadedPositions)", "Control position lines and their whole twips at load.", PropertyCategory.Internal);
+
+    internal readonly record struct LoadedPosition(double Twips, string Line, ComponentInstance Container);
+
+    internal const double TwipsToPixels = 1.0 / VBScaleModeExtensions.PixelToTwips;
+
     private static ComponentBaseClass[] AllSupportedComponents =
     [
         CheckBoxComponentClass.Instance,
@@ -364,6 +371,15 @@ public class FormDeserializer
             double? rootScaleWidth = null;
             double? rootScaleHeight = null;
 
+            // The parent has already loaded its scale and raw lines by the time we reach its children.
+            VBScaleMode? positionScale = parent?.BaseClass switch
+            {
+                FormComponentClass when rootComponent.Type == "VB.Form" => (VBScaleMode)(form.Scale?.Mode ?? (int)VBScaleMode.Twip),
+                PictureBoxComponentClass => (VBScaleMode)(VBLoader.RawNumber(parent, "ScaleMode") ?? (int)VBScaleMode.Twip),
+                _ => null,
+            };
+            Dictionary<PropertyClass, LoadedPosition>? loadedPositions = null;
+
             // Known properties whose value could not be read, kept as raw lines below.
             var unparsedKnownNames = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
             var readableNames = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
@@ -477,15 +493,16 @@ public class FormDeserializer
                 }
 
                 // VB6 IDE load errors recover the size as zero, requiring Save As (#4179, PR #4350; #4422).
-                if (rootComponent.Type == "VB.Form" && parent is not null && TryReadNumber(val, out var size)
+                var recoveredSize = rootComponent.Type == "VB.Form" && parent is not null && TryReadNumber(val, out var size)
                     && (DesignerSizeValidation.Refuses(propertyClass, size)
-                        || propertyClass == VBProperties.HeightProperty && (float)size >= 2147483648f))
+                        || propertyClass == VBProperties.HeightProperty && (float)size >= 2147483648f);
+                if (recoveredSize)
                 {
                     val = 0;
                     LogPropertyNotSet(propertyName);
                 }
-                var rawText = assignmentIndex < serializedComponent.PropertyValueTexts.Count
-                    ? serializedComponent.PropertyValueTexts[assignmentIndex] : null;
+                var (rawText, sourceLine) = assignmentIndex < serializedComponent.PropertyValueTexts.Count
+                    ? serializedComponent.PropertyValueTexts[assignmentIndex] : default;
                 var readSuccessfully = true;
                 void InvalidValue()
                 {
@@ -584,20 +601,24 @@ public class FormDeserializer
                 }
                 else if (propertyClass.PropertyType == typeof(double))
                 {
-                    var multiply = propertyClass == VBProperties.LeftProperty ||
-                                   propertyClass == VBProperties.TopProperty ||
-                                   propertyClass == VBProperties.WidthProperty ||
-                                   propertyClass == VBProperties.HeightProperty
-                        ? 1.0 / VBScaleModeExtensions.PixelToTwips
-                        : 1;
-                    if (val is int i)
-                        instance.SetUntypedProperty(propertyClass, multiply * (double)i);
-                    else if (val is float f)
-                        instance.SetUntypedProperty(propertyClass, multiply * (double)f);
-                    else if (val is double d)
-                        instance.SetUntypedProperty(propertyClass, multiply * d);
-                    else
+                    if (!TryReadNumber(val, out var number))
                         InvalidValue();
+                    else if (ControlPositions.IsPosition(propertyClass))
+                    {
+                        if (WholePositionTwips(number, positionScale) is { } twips)
+                        {
+                            number = twips;
+                            if (!recoveredSize && sourceLine is not null)
+                                (loadedPositions ??= [])[propertyClass] = new(twips, sourceLine, parent!);
+                            else
+                                loadedPositions?.Remove(propertyClass);
+                        }
+                        else
+                            loadedPositions?.Remove(propertyClass);
+                        instance.SetUntypedProperty(propertyClass, number * TwipsToPixels);
+                    }
+                    else
+                        instance.SetUntypedProperty(propertyClass, number);
                 }
                 else if (propertyClass.PropertyType.IsEnum)
                 {
@@ -731,6 +752,9 @@ public class FormDeserializer
                 form.OuterRect = new RootOuterRect(
                     Offset("Left"), Offset("Top"), Offset("Width"), Offset("Height"));
             }
+
+            if (loadedPositions is { Count: > 0 })
+                instance.SetProperty(LoadedPositionsProperty, loadedPositions);
 
             if (parent is null && (rootScaleMode is not null || rootScaleWidth is not null || rootScaleHeight is not null))
                 form.Scale = new RootScale(
@@ -1043,6 +1067,21 @@ public class FormDeserializer
         }
         // #4988: the sign above this range depends on the VB6 property type and is unmeasured here.
         return value <= short.MaxValue;
+    }
+
+    // #4988 / oracle PR #5161: the container's scale decides how a fractional .frm position becomes whole twips.
+    private static double? WholePositionTwips(double twips, VBScaleMode? scale)
+    {
+        var truncated = Math.Truncate(twips);
+        if (scale == VBScaleMode.Twip)
+            return twips == truncated ? twips : Math.Round((float)twips, MidpointRounding.ToEven);
+
+        // A value that crosses a whole twip when converted to Single is unmeasured in these scales.
+        if (scale is VBScaleMode.Pixel or VBScaleMode.User
+            && (twips == truncated || Math.Truncate((float)twips) == truncated))
+            return truncated;
+
+        return null;
     }
 
     /// <summary>

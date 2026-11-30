@@ -1302,6 +1302,35 @@ before it SHALL keep its default and be saved as written. VB6 measurements:
 - **WHEN** the form is loaded and saved
 - **THEN** the Tag keeps its default, the reader reports an invalid value, and the save preserves the raw line
 
+### Requirement: Fractional control positions keep their source text until edited
+
+The `.frm` reader SHALL apply the immediate form or PictureBox's scale to fractional `Left`, `Top`,
+`Width` and `Height`. In twips it SHALL convert to Single and round half to even. In pixels and user
+scale it SHALL truncate toward zero. For a position loaded by these rules, the writer SHALL preserve
+the source line while its value and container are unchanged. Otherwise it SHALL write whole twips.
+
+#### Scenario: A fractional position in a twips form
+
+- **GIVEN** a CommandButton with `Left = 3.4999999` and `Width = 1215.5` in a twips form
+- **WHEN** the form is loaded and saved without moving or resizing the button
+- **THEN** the model holds 4 and 1216 twips and the save preserves both source lines
+- **AND** after Left is set to 120 twips, the save writes `Left = 120` and preserves `Width = 1215.5`
+
+The examples follow the [VB6 load measurements](../../../docs/vb6-fidelity-oracle/a-property-named-twice-and-a-measurement-vb6-cant-set-in-a-frm.md#a-fractional-position-in-twips-and-in-a-container-that-isnt-twips-2026-11-21-4988-make-sp6)
+and [VB6 IDE save measurements](https://github.com/hexide-io/HexIDE/pull/5916) for #4988.
+
+#### Scenario: A pixel PictureBox on a twips form
+
+- **GIVEN** a CommandButton with `Left = 9.5` in a pixel PictureBox on a twips form
+- **WHEN** the form is loaded
+- **THEN** the button's Left holds 9 twips
+
+#### Scenario: The saved position is outside the measured rules
+
+- **GIVEN** a control in a Frame or another unmeasured container, a container in scale mode 2 or 4 through 7, or a pixel or user-scale position whose truncation depends on Single precision
+- **WHEN** the form is loaded and saved
+- **THEN** the position retains its existing handling
+
 ### Requirement: Damaged modelled property lines SHALL protect the original
 
 The reader SHALL apply repeated modelled designer properties in file order, comparing names without

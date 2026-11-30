@@ -420,7 +420,7 @@ public class FormSerializer
                     continue;
 
                 if (instance.TryGetProperty<double>((PropertyClass<double>)prop, out var measurement))
-                    vb.WriteProperty(prop.Name, prop.PropertyType, ToTwips(measurement));
+                    WriteControlPosition(vb, instance, prop, measurement);
             }
             else if (prop.PropertyType == typeof(byte[]))
             {
@@ -480,6 +480,24 @@ public class FormSerializer
             else
                 vb.WriteVerbatimProperty(raw.Name, raw.Lines.Select(line => citations.Cite(line, raw.Records)).ToList());
         }
+    }
+
+    private static void WriteControlPosition(VbFrmFormatSerializer vb, ComponentInstance instance, PropertyClass property,
+        double pixels)
+    {
+        var twips = ToTwips(pixels);
+        if (instance.GetPropertyOrDefault(FormDeserializer.LoadedPositionsProperty) is { } positions
+            && positions.TryGetValue(property, out var loaded))
+        {
+            // A move to another container can change how the original line is read (#4988).
+            if (instance.Container == loaded.Container && pixels == loaded.Twips * FormDeserializer.TwipsToPixels)
+            {
+                vb.WriteVerbatimProperty(property.Name, [loaded.Line]);
+                return;
+            }
+            twips = Math.Round(twips, MidpointRounding.ToEven);
+        }
+        vb.WriteProperty(property.Name, property.PropertyType, twips);
     }
 
     private static readonly string[] SSTabOwnOrder =
