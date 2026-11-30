@@ -96,6 +96,7 @@
     "Str.ProjectLoad.ModuleFailed": "Kunne ikke indlæse modulet {0}: {1}",
     "Str.ProjectLoad.NotARegularFile": "{0} blev ikke åbnet, fordi det ikke er en almindelig fil: det er en enhed, en pipe eller lignende.",
     "Str.ProjectLoad.MemberNotFound": "Projektfilen blev ikke fundet: {0}",
+    "Str.ProjectLoad.MemberRefused": "Ikke åbnet, fordi den angiver en anden computer, en enhed eller en filstrøm: {0}",
     "Str.ProjectLoad.FormNotFound": "Formularfilen blev ikke fundet: {0}",
     "Str.ProjectLoad.FormFailed": "Kunne ikke indlæse formularen {0}",
     "Str.ProjectLoad.FormFailedWithReason": "Kunne ikke indlæse formularen {0}: {1}",

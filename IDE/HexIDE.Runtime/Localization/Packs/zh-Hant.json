@@ -96,6 +96,7 @@
     "Str.ProjectLoad.ModuleFailed": "無法載入模組 {0}：{1}",
     "Str.ProjectLoad.NotARegularFile": "未開啟 {0}，因為它不是一般檔案，而是裝置、管道或類似物件。",
     "Str.ProjectLoad.MemberNotFound": "找不到專案檔案：{0}",
+    "Str.ProjectLoad.MemberRefused": "未開啟，因為它指向另一台電腦、裝置或檔案資料流: {0}",
     "Str.ProjectLoad.FormNotFound": "找不到表單檔案：{0}",
     "Str.ProjectLoad.FormFailed": "無法載入表單 {0}",
     "Str.ProjectLoad.FormFailedWithReason": "無法載入表單 {0}：{1}",

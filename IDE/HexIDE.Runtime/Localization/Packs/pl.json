@@ -96,6 +96,7 @@
     "Str.ProjectLoad.ModuleFailed": "Nie udało się wczytać modułu {0}: {1}",
     "Str.ProjectLoad.NotARegularFile": "Nie otwarto {0}, ponieważ nie jest zwykłym plikiem: to urządzenie, potok lub podobny obiekt.",
     "Str.ProjectLoad.MemberNotFound": "Nie znaleziono pliku projektu: {0}",
+    "Str.ProjectLoad.MemberRefused": "Nie otwarto, ponieważ wskazuje inny komputer, urządzenie lub strumień pliku: {0}",
     "Str.ProjectLoad.FormNotFound": "Nie znaleziono pliku formularza: {0}",
     "Str.ProjectLoad.FormFailed": "Nie udało się wczytać formularza {0}",
     "Str.ProjectLoad.FormFailedWithReason": "Nie udało się wczytać formularza {0}: {1}",

@@ -30,6 +30,9 @@ public sealed class ProjectLoader
     /// <summary>Each member file read, and each companion binary, with its bytes as they were on disk. Not the project file.</summary>
     public Action<string, byte[]>? FileRead { get; init; }
 
+    /// <summary>Whether a member file, or a companion binary, exists; for tests, which record what is asked (#5920).</summary>
+    internal Func<string, bool> FileExists { get; init; } = File.Exists;
+
     /// <summary>What a load produced.</summary>
     /// <param name="Project">The project, with every member that loaded.</param>
     /// <param name="Serialized">The project file as it was read, for what a caller reports beyond the project itself.</param>
@@ -90,7 +93,12 @@ public sealed class ProjectLoader
             try
             {
                 var moduleAbsolutePath = Path.Join(projectDir, SerializedProject.ToHostPath(modulePath));
-                if (!File.Exists(moduleAbsolutePath))
+                if (Refused(modulePath, moduleAbsolutePath, projectDir, errorSink))
+                {
+                    project.PreserveItemLine(ItemLineFor(moduleKind, moduleName, modulePath), serializedProject.ModuleLineSlots[index]);
+                    continue;
+                }
+                if (!FileExists(moduleAbsolutePath))
                 {
                     errorSink.LogError("Str.ProjectLoad.MemberNotFound", "Project file not found: {0}", modulePath);
                     project.PreserveItemLine(ItemLineFor(moduleKind, moduleName, modulePath), serializedProject.ModuleLineSlots[index]);
@@ -146,7 +154,12 @@ public sealed class ProjectLoader
 
             try
             {
-                if (!File.Exists(formAbsolutePath))
+                if (Refused(formPath, formAbsolutePath, projectDir, errorSink))
+                {
+                    project.PreserveItemLine($"{SerializedProject.FormKey}={formPath}", serializedProject.FormLineSlots[index]);
+                    continue;
+                }
+                if (!FileExists(formAbsolutePath))
                 {
                     errorSink.LogError("Str.ProjectLoad.MemberNotFound", "Project file not found: {0}", formPath);
                     // Preserve the Form= line so the missing node survives an open->save round-trip
@@ -199,6 +212,12 @@ public sealed class ProjectLoader
             try
             {
                 var absolute = Path.Join(projectDir, SerializedProject.ToHostPath(docPath));
+                if (Refused(docPath, absolute, projectDir, errorSink))
+                {
+                    project.PreserveItemLine(originalItemLine ?? $"{SerializedProject.RelatedDocKey}={docPath}",
+                        serializedProject.RelatedDocumentLineSlots[index]);
+                    continue;
+                }
                 project.AddRelatedDocument(
                     new RelatedDocumentDefinition(project, docName, absolute, originalItemLine)
                     {
@@ -222,7 +241,12 @@ public sealed class ProjectLoader
             try
             {
                 var moduleAbsolutePath = Path.Join(projectDir, SerializedProject.ToHostPath(modulePath));
-                if (!File.Exists(moduleAbsolutePath))
+                if (Refused(modulePath, moduleAbsolutePath, projectDir, errorSink))
+                {
+                    project.PreserveItemLine(ItemLineFor(moduleKind, moduleName, modulePath), serializedProject.ModuleLineSlots[index]);
+                    continue;
+                }
+                if (!FileExists(moduleAbsolutePath))
                 {
                     errorSink.LogError("Str.ProjectLoad.MemberNotFound", "Project file not found: {0}", modulePath);
                     project.PreserveItemLine(ItemLineFor(moduleKind, moduleName, modulePath), serializedProject.ModuleLineSlots[index]);
@@ -332,6 +356,22 @@ public sealed class ProjectLoader
     }
 
     /// <summary>
+    /// Whether a member path the project file names is refused, before anything touches it (#5920): it names another
+    /// computer, a device or a file stream, or resolves through a link somewhere not local, unless it is on the network
+    /// share the project itself was opened from (<see cref="HexIDE.IO.ProjectPathReach.MayOpen"/>). A downloaded project
+    /// chooses these paths, and even asking whether a network path exists has Windows connect to the host, offering it
+    /// the signed-in account's credentials. The caller keeps the member's line, as it does a missing file's.
+    /// </summary>
+    private static bool Refused(string written, string joined, string projectDir, IDeserializeErrorSink errorSink)
+    {
+        if (HexIDE.IO.ProjectPathReach.MayOpen(written, Path.GetFullPath(joined), projectDir))
+            return false;
+        errorSink.LogError("Str.ProjectLoad.MemberRefused",
+            "Not opened, because it names another computer, a device or a file stream: {0}", written);
+        return true;
+    }
+
+    /// <summary>
     /// Read the companion binary resource file (.frx / .ctx / .pgx) beside a .frm / .ctl / .pag, if present.
     /// Always route companion reads through here — hardcoding ".frx" silently drops UserControl and
     /// PropertyPage resources, and the save path then deletes the companion it never read.
@@ -339,7 +379,7 @@ public sealed class ProjectLoader
     private async Task<IReadOnlyDictionary<int, byte[]>?> LoadCompanionBlobs(string sourceFilePath, string? citingSource = null)
     {
         var companionPath = Path.ChangeExtension(sourceFilePath, CompanionBinaryExtension(sourceFilePath));
-        if (!File.Exists(companionPath))
+        if (!FileExists(companionPath))
             return null;
 
         if (RegularFile.IsKnownIrregular(companionPath))
