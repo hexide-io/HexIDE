@@ -1142,3 +1142,4 @@ added afterwards.
 - [Clipboard: another application's data, by GetFormat, GetText and GetData (2026-11-21, #5075, SP6)](text-clipboard.md#another-applications-data-getformat-gettext-and-getdata-2026-11-21-5075-sp6)
 - [Five constructs VB6 builds that HexIDE's grammars refused (2026-11-28, #5831 to #5835, SP6)](five-constructs-vb6-builds-that-hexides-grammars-refused.md#five-constructs-vb6-builds-that-hexides-grammars-refused-2026-11-28-5831-to-5835-sp6)
 - [More constructs VB6 builds that HexIDE's grammars refused (2026-11-29, #5871 to #5875, SP6)](more-constructs-vb6-builds-that-hexides-grammars-refused.md#more-constructs-vb6-builds-that-hexides-grammars-refused-2026-11-29-5871-to-5875-sp6)
+- [The single-argument and longer forms of #5832's call (2026-11-30, #5866, SP6)](five-constructs-vb6-builds-that-hexides-grammars-refused.md#the-single-argument-and-longer-forms-of-5832s-call-2026-11-30-5866-sp6)
