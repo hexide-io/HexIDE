@@ -55,8 +55,17 @@ internal static class ProjectSmokeHarness
         .Where(path => string.Equals(Path.GetExtension(path), ".vbp", StringComparison.OrdinalIgnoreCase))
         .Select(Path.GetFullPath).Distinct(HostPathComparer).Order(StringComparer.Ordinal).ToArray();
 
-    public static async Task<ProjectSmokeResult> Check(string root, string project,
+    public static Task<ProjectSmokeResult> Check(string root, string project,
         Func<string, Task<Func<Task<string?>>>> open, string? evidenceDirectory = null, bool? caseInsensitivePaths = null, string? referenceDirectory = null,
+        Func<string, Task<SmokeStage>>? run = null, Func<string, Task<SmokeStage>>? make = null) =>
+        Check(root, project, (path, _) => open(path), evidenceDirectory, caseInsensitivePaths, referenceDirectory, run, make);
+
+    /// <summary>
+    /// As the overload above, with <paramref name="open"/> also given the scratch copy of the corpus root, which is the one
+    /// folder a save may write: every member there is a copy, and the original corpus stays untouched (#5845).
+    /// </summary>
+    public static async Task<ProjectSmokeResult> Check(string root, string project,
+        Func<string, string, Task<Func<Task<string?>>>> open, string? evidenceDirectory = null, bool? caseInsensitivePaths = null, string? referenceDirectory = null,
         Func<string, Task<SmokeStage>>? run = null, Func<string, Task<SmokeStage>>? make = null)
     {
         var comparer = caseInsensitivePaths is null ? HostPathComparer : PathComparer(caseInsensitivePaths.Value);
@@ -76,7 +85,7 @@ internal static class ProjectSmokeHarness
                 File.Copy(source, destination);
             }
             var before = Snapshot(scratch, comparer);
-            var save = await open(Path.Join(scratch, relative));
+            var save = await open(Path.Join(scratch, relative), scratch);
             opened = true;
             var refusal = await save();
             var after = Snapshot(scratch, comparer);
