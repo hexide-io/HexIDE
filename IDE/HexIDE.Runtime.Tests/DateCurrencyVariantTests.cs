@@ -20,6 +20,40 @@ public class DateCurrencyVariantTests : BaseVBTestFixture
         AssertDebugLog([new Vb6Value(VbDate.FromDateTime(new DateTime(2000, 1, 1)))]);
     }
 
+    // #5877, oracle PR #5878: vb6.exe treats #31-12-1999# as equal to #12/31/1999#.
+    [Fact]
+    public async Task DateLiteral_ParsesDayFirstWhenMonthIsImpossible()
+    {
+        await Run("""
+            x = #31-12-1999#
+            Debug.Print Month(#31-12-1999#), Day(#31-12-1999#)
+            """);
+
+        AssertDebugLog([12, 31]);
+    }
+
+    // #5877 keeps HexIDE's existing reading of an ambiguous date. VB6's reading is unmeasured.
+    [Theory]
+    [InlineData("#1/2/1999#")]
+    [InlineData("#1-2-1999#")]
+    public async Task DateLiteral_KeepsMonthFirstWhenBothOrdersArePossible(string literal)
+    {
+        await Run($"Debug.Print {literal}\n");
+
+        AssertDebugLog([new Vb6Value(VbDate.FromDateTime(new DateTime(1999, 1, 2)))]);
+    }
+
+    // #5877: HexIDE's diagnostic for an invalid literal. VB6's wording is unmeasured.
+    [Theory]
+    [InlineData("#31-2-1999#")]
+    [InlineData("#12/31/0099#")]
+    public async Task DateLiteral_InvalidDateReportsACompileError(string literal)
+    {
+        var run = () => Run($"Debug.Print {literal}\n");
+
+        (await run.Should().ThrowAsync<VBCompileErrorException>()).Which.Message.Should().Contain("Syntax error");
+    }
+
     [Fact]
     public async Task DatePlusNumber_IsDate()
     {

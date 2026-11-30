@@ -24,6 +24,46 @@ public class ConditionalCompilationTests : BaseVBTestFixture
             await RunModules(module1, ("Module2", module2));
     }
 
+    // #5877, measured by oracle PR #5878: vb6.exe builds this module in both native and p-code.
+    [Fact]
+    public async Task A_day_first_date_in_a_conditional_constant_loads()
+    {
+        await RunProgram(null, """
+            #Const Stamp1 = #31-12-1999#
+
+            Public Function Corge5() As Long
+                Corge5 = 5
+            End Function
+            """);
+    }
+
+    // #5877: the measured comparison let vb6.exe build with unparsable text in the false branch.
+    [Fact]
+    public async Task A_day_first_date_equals_the_month_first_date_in_a_condition()
+    {
+        await RunProgram(null, """
+            #Const Stamp1 = #31-12-1999#
+            #If Stamp1 = #12/31/1999# Then
+                Debug.Print "true branch"
+            #Else
+                Debug.Print (
+            #End If
+            """);
+
+        AssertDebugLog([new Vb6Value("true branch")]);
+    }
+
+    // #5877: HexIDE's diagnostic for an invalid literal. VB6's wording is unmeasured.
+    [Fact]
+    public async Task An_invalid_date_in_a_conditional_constant_reports_a_compile_error()
+    {
+        var run = () => RunProgram(null, "#Const Stamp1 = #31-2-1999#\n");
+
+        var error = (await run.Should().ThrowAsync<VBCompileErrorException>()).Which;
+        error.Message.Should().Contain("Syntax error");
+        error.Line.Should().Be(1);
+    }
+
     // The second batch's main probe: an undefined name, the built-ins, the operators, comparison as text, #Const at module level
     // and in a procedure, the project's arguments, another module, a comment after Then, nesting and #ElseIf.
     [Fact]

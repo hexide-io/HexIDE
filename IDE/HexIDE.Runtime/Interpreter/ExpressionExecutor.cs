@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.Globalization;
+using System.Text.RegularExpressions;
 using System.Threading.Tasks;
 using Antlr4.Runtime.Tree;
 using Avalonia.Controls;
@@ -978,11 +979,16 @@ public partial class ExpressionExecutor : VB6Visitor<Task<object?>>
         }
         if (literal.DATELITERAL() is { } dateliteral)
         {
-            // VB6 date literals are culture-independent, US month/day/year — parse invariantly. A time-only literal is
+            // Try invariant month/day/year first. A time-only literal is
             // that time on the zero date, not today (#771).
             var inner = dateliteral.GetText().Trim('#');
-            return new Vb6Value(VbDate.FromDateTime(VB6BuiltIns.OnZeroDateIfTimeOnly(DateTime.Parse(inner,
-                System.Globalization.CultureInfo.InvariantCulture, System.Globalization.DateTimeStyles.NoCurrentDateDefault))));
+            if (!DateTime.TryParse(inner, CultureInfo.InvariantCulture, DateTimeStyles.NoCurrentDateDefault, out var date)
+                && !TryReadDayFirstDateLiteral(inner, out date))
+                throw new VBCompileErrorException("Syntax error");
+            date = VB6BuiltIns.OnZeroDateIfTimeOnly(date);
+            if (date.Year < 100)
+                throw new VBCompileErrorException("Syntax error");
+            return new Vb6Value(VbDate.FromDateTime(date));
         }
         if (literal.HEXLITERAL() is { } hexliteral)
             return ClassifyRadixLiteral(hexliteral.GetText(), 16);   // VB6 &H is numeric, not a colour
@@ -991,6 +997,26 @@ public partial class ExpressionExecutor : VB6Visitor<Task<object?>>
         if (literal.FILENUMBER() is { })
             throw new VBCompileErrorException("Syntax error");
         throw new NotImplementedException($"{literal.GetChild(0)} literal is not supported");
+    }
+
+    private static readonly Regex LeadingDateNumbers = new(@"^[ \t]*([0-9]+)([ \t/.,-]+)([0-9]+)", RegexOptions.CultureInvariant);
+
+    // #5877, oracle PR #5878: #31-12-1999# equals #12/31/1999# in native and p-code.
+    // The guest's locale is unrecorded, so only retry when the first number cannot be a month.
+    private static bool TryReadDayFirstDateLiteral(string text, out DateTime date)
+    {
+        date = default;
+        var parts = LeadingDateNumbers.Match(text);
+        if (!parts.Success
+            || !int.TryParse(parts.Groups[1].ValueSpan, NumberStyles.None, CultureInfo.InvariantCulture, out var day)
+            || day is < 13 or > 31
+            || !int.TryParse(parts.Groups[3].ValueSpan, NumberStyles.None, CultureInfo.InvariantCulture, out var month)
+            || month is < 1 or > 12)
+            return false;
+
+        var monthFirst = parts.Groups[3].Value + parts.Groups[2].Value + parts.Groups[1].Value + text[parts.Length..];
+        return DateTime.TryParse(monthFirst, CultureInfo.InvariantCulture, DateTimeStyles.NoCurrentDateDefault, out date)
+            && date.Day == day && date.Month == month;
     }
 
     // VB6 whole-number literal typing: a type-char suffix wins (& Long, @ Currency, ! Single, # Double);
