@@ -86,7 +86,6 @@ A test that reaches the provider only at run time, through the application's com
 | `Infrastructure/WaylandStartupTests.cs` | split |
 | `Infrastructure/WorkingCopyReplyTests.cs` | split |
 | `LspClient/BundledServerRespectsTheIdesRegionsTests.cs` | split |
-| `LspClient/DocumentVersionOnTheWireTests.cs` | split |
 | `LspClient/DocumentWireNameTests.cs` | split |
 | `LspClient/FileOperationWireTests.cs` | split |
 | `LspClient/LspClientRegistryTests.cs` | split |
@@ -98,7 +97,6 @@ A test that reaches the provider only at run time, through the application's com
 | `Projects/AddProjectGroupTests.cs` | split |
 | `Projects/ArchiveProjectOpenTests.cs` | split |
 | `Projects/ClassModuleSaveFidelityTests.cs` | split |
-| `Projects/CodeTextFormatTests.cs` | split |
 | `Projects/CompanionBinaryPreservationTests.cs` | split |
 | `Projects/ConflictingFormNamesTests.cs` | split |
 | `Projects/ContributedFormTests.cs` | split |
@@ -139,7 +137,6 @@ A test that reaches the provider only at run time, through the application's com
 | `Projects/SharedFileSaveTests.cs` | split |
 | `Projects/SharedFileWindowTests.cs` | split |
 | `Projects/SourceEncodingPersistenceTests.cs` | split |
-| `Projects/StandInFormat.cs` | provider |
 | `Projects/SubMainStartupObjectTests.cs` | split |
 | `Projects/TestMakers.cs` | split |
 | `Projects/UnfaithfulSaveGateTests.cs` | split |

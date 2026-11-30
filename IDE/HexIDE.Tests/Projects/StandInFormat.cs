@@ -9,7 +9,13 @@ internal sealed class StandInFormat : IProjectFileFormat
     public string FormExtension { get; set; } = "frm";
     public string? ClassExtension { get; set; }
     public string MemberExtension(ModuleKind kind) => kind == ModuleKind.ClassModule && ClassExtension is not null
-        ? ClassExtension : new Vb6ProjectFileFormat().MemberExtension(kind);
+        ? ClassExtension : kind switch
+        {
+            ModuleKind.ClassModule  => "cls",
+            ModuleKind.UserControl  => "ctl",
+            ModuleKind.PropertyPage => "pag",
+            _                       => "bas"
+        };
     public FormatRegions? Regions { get; set; }
 
     public string CodePrefix(FormDefinition form) => $"prefix of {form.Name}: {Stamp}\r\n";
@@ -48,7 +54,7 @@ internal sealed class StandInFormat : IProjectFileFormat
     {
         var directory = Path.GetDirectoryName(path)!;
         var project = new ProjectDefinition(VBProjectType.EXE, "Test") { AbsolutePath = path, ItemLinesDirectory = directory };
-        var form = new FormDefinition(project, FormComponentClass.Instance, "Form1") { AbsolutePath = Path.Join(directory, "Form1.frm") };
+        var form = new FormDefinition(project, FormClass.Instance, "Form1") { AbsolutePath = Path.Join(directory, "Form1.frm") };
         project.AddForm(form);
         var module = new ModuleDefinition(project, "Module1", ModuleKind.StandardModule) { AbsolutePath = Path.Join(directory, "Module1.bas") };
         project.AddModule(module);
@@ -81,7 +87,7 @@ internal sealed class StandInFormat : IProjectFileFormat
 
     private FormDefinition Read(ProjectDefinition project, string text)
     {
-        var form = new FormDefinition(project, FormComponentClass.Instance, FormName);
+        var form = new FormDefinition(project, FormClass.Instance, FormName);
         form.UpdateCode("code of " + text);
         return form;
     }
@@ -93,4 +99,20 @@ internal sealed class StandInFormat : IProjectFileFormat
     public string MemberLine(ModuleKind kind, string name, string relativePath) => $"member {name}";
 
     public bool IsCompanionCitation(string value) => value == Citation;
+
+    // A form root from Core types only, in place of the provider's FormComponentClass, so this stand-in binds no
+    // provider type and stays with the IDE's tests when the provider's leave (#3663, slice B).
+    private sealed class FormClass : IComponentClass
+    {
+        public static readonly FormClass Instance = new();
+        public string Name => "Form";
+        public string VBTypeName => "VB.Form";
+        public string ClassName => "Form";
+        public ComponentRole Role => ComponentRole.Form;
+        public bool IsVisual => true;
+        public IReadOnlyList<PropertyClass> Properties => [];
+        public IReadOnlyDictionary<string, PropertyClass> PropertiesByName => new Dictionary<string, PropertyClass>();
+        public IReadOnlyList<EventClass> Events => [];
+        public IReadOnlyList<PropertyChange> ApplyDesignerConsequences(ComponentInstance instance, PropertyClass property) => [];
+    }
 }

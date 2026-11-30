@@ -16,7 +16,7 @@ Each slice removes its rows from the guard's list. Sizes and owners are in the p
 - [x] 2.8 Make and Make with VB6 as the VB6 project type's offer: the provider registers VB6's maker, with Start with VB6 (#5621).
 - [x] 2.9 The provider's strings into a pack area of its own, under the parity guard.
 - [x] 2.10 A neutral default profile.
-- [ ] 2.11 #3663: move the provider's test files, and split the test files that test both sides.
+- [ ] 2.11 #3663: move the provider's test files, and split the test files that test both sides, except those that compose the real provider (#3663's slice G), which are 3.1b.
 - [ ] 2.12 Core's internals, including `ControlLibraryReferences`, which the runtime's library order calls since #5610.
   The project's target and predefined constants move to the Basic provider in 2.12a (#5404). Core's grant to
   `HexIDE.Runtime` cannot go before 3.1: the provider reaches about 20 Core internals (#5810), including three registrations
@@ -27,5 +27,6 @@ Each slice removes its rows from the guard's list. Sizes and owners are in the p
 ## 3. Later phases (the supervisor sequences them)
 
 - [ ] 3.1 Phase 3: VB6 registers as a bundled first-party add-in, and the registration grant switches from the Desktop composition's origin to a first-party signature with the `hexide.basic` id. The language editing registration moves from Core's internal `ILanguageEditingRegistration` onto `IHexIdeHost` then, with the contracts it reaches baselined as add-in API: about 9 types and 125 lines, measured on 2026-11-25 (#5403). Once third-party code can register, a reader the code window calls on the UI thread needs a time budget or moves off that thread, and its answers are checked before they're used. The run engine's registration moves from Core's internal `IRunEngineRegistration` onto `IHexIdeHost` then too, with the engine and debugger contract it reaches baselined as add-in API (#5616, #5619), the designer's `IDesignerRunEngine` among them (#5633). The maker's internal registration (#5621) moves onto the project type's registration, `AddinProjectType`, with its baseline.
+- [ ] 3.1b #3663's slice G: split the 225 test files that compose the real provider (`BasicProvider`, `RuntimeLibrary`, `IDebugGate`, `InterpreterRunEngine`). They need #3411's slice 11, "No provider installed", which needs 3.1 (#3663 issuecomment-7267706691, line 18; #3411 issuecomment-6755162979). Decided by the supervisor on 2026-11-30 (#3411 issuecomment-7270680514).
 - [ ] 3.2 Phase 4: the namespace renames the proposal names, in one mechanical PR, announced as a breaking API change.
 - [ ] 3.3 Phase 4: the repository split.
