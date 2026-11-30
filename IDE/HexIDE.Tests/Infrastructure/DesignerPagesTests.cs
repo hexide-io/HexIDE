@@ -145,7 +145,7 @@ public class DesignerPagesTests : IDisposable
         var dock = Substitute.For<IDocumentDockService>();
         dock.OpenDocuments.Returns(designer is null ? [] : [designer]);
         var context = new IdeContext(projects, dock, Substitute.For<ILspClient>(),
-            null!, null!, writer, new EventBus(), null!, null!, null!, null!, null!, null!, null!, null!, null!, null!, null!, null!);
+            null!, Substitute.For<IProjectRunnerService>(), writer, new EventBus(), null!, null!, null!, null!, null!, null!, null!, null!, null!, null!, null!, null!);
         contexts.Add(context);
         return new HexIdeTools(context);
     }

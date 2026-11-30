@@ -32,6 +32,18 @@ grammar VB6;
         return char.IsLetterOrDigit((char)c) || c == '_';
     }
 
+    private int? designerHeaderEnd;
+    private string designerSource;
+    private bool InDesignerHeader()
+    {
+        var source = designerSource ??= InputStream.ToString()!;
+        if (TokenStartCharIndex >= (designerHeaderEnd ??=
+            HexIDE.Language.ReadOnlyRegions.HeaderEnd(source, 0))) return false;
+        var lineStart = source.LastIndexOf('\n', System.Math.Max(0, TokenStartCharIndex - 1)) + 1;
+        return !source.AsSpan(lineStart, TokenStartCharIndex - lineStart).TrimStart()
+            .StartsWith("Attribute ", System.StringComparison.OrdinalIgnoreCase);
+    }
+
     public bool IsVba64 { get; set; }
 
 }
@@ -89,6 +101,33 @@ grammar VB6;
             || TokenStream.LA(2) != DOT || TokenStream.LA(3) != PRINT) return false;
         var after = TokenStream.LA(4) == WS ? 5 : 4;
         return TokenStream.LA(after) is not (DOT or LPAREN);
+    }
+
+    // In a With block, keep the space in `M.F .A(i).B, ...` as the argument boundary (#5832).
+    // Without this preference, the receiver consumes `.F .A(i)` and the call takes `B` as its name.
+    private bool MemberCallWithIndexedArgumentAhead(ParserRuleContext context)
+    {
+        if (context.Parent is not ICS_B_MemberProcedureCallContext
+            || TokenStream.LA(2) != DOT || TokenStream.LA(3) == PRINT
+            || TokenStream.LA(4) != WS || TokenStream.LA(5) != DOT
+            || TokenStream.LA(7) != LPAREN) return false;
+        if (TokenStream.LA(TokenStream.LA(8) == WS ? 9 : 8) == RPAREN) return false;
+        var i = 7;
+        var depth = 0;
+        do
+        {
+            var token = TokenStream.LA(i++);
+            if (token is TokenConstants.EOF or NEWLINE) return false;
+            if (token == LPAREN) depth++;
+            if (token == RPAREN) depth--;
+        } while (depth > 0);
+        if (TokenStream.LA(i) != DOT) return false;
+        i += 2;
+        if (TokenStream.LA(i) == WS) i++;
+        if (TokenStream.LA(i) != COMMA) return false;
+        for (var parent = context.Parent as ParserRuleContext; parent != null; parent = parent.Parent as ParserRuleContext)
+            if (parent is WithStmtContext) return true;
+        return false;
     }
 
     // Prefer a complete simple call in SLL, but leave a following member/dictionary selector attached.
@@ -300,7 +339,10 @@ cp_Properties
 // The trailing WS? is the designer-block half of the same thing moduleConfigElement documents:
 // `Enabled = 0   'False` leaves whitespace in front of a hidden comment.
 cp_SingleProperty
-	: WS? (DESIGNER_KEY | implicitCallStmt_InStmt) WS? EQ WS? '$'? cp_PropertyValue FRX_OFFSET? WS? NEWLINE+
+	// Saved text is data: the form reader and UserControl bag interpret it, not the code parser (#4741).
+	: WS? (DESIGNER_KEY | implicitCallStmt_InStmt) WS? EQ (~(NEWLINE | DESIGNER_UNTERMINATED_STRING))*
+	  // An unterminated string's token holds the line's end, so it stands in for the first NEWLINE.
+	  (NEWLINE | DESIGNER_UNTERMINATED_STRING) NEWLINE*
 	;
 
 cp_PropertyName
@@ -325,8 +367,9 @@ cp_ControlIdentifier
 
 // block ----------------------------------
 
+// A module block has no closing line for a trailing number to stand before (#5835).
 moduleBlock
-   : block
+   : block {$block.ctx.trailingLineNumbers() is null}?
    ;
 
 attributeStmt
@@ -334,11 +377,18 @@ attributeStmt
    ;
 
 block
-   : colonSep? emptyLineNumber* lineHead? blockStmt
+   : colonSep? (emptyLineNumber blockSep)* lineHead? blockStmt
      ( {!IfClosingHeadAhead()}? (colonSep blockStmt
-     | lineSep emptyLineNumber* lineHead? blockStmt
+     | lineSep (emptyLineNumber blockSep)* lineHead? blockStmt
      ))*
+     (lineSep trailingLineNumbers)?
      blockSep?
+   | trailingLineNumbers blockSep?
+   ;
+
+// A number can be the last line of a body, or its only line (#5835). Leave the final separator for the closer.
+trailingLineNumbers
+   : emptyLineNumber (lineSep emptyLineNumber)*
    ;
 
 // What may stand at the head of a LINE, before the first statement on it.
@@ -374,7 +424,7 @@ lineSep
 // carries an unclaimed number forward to the following blockStmt, which is exactly the semantics — and
 // `GoTo 10` over `10 Rem x` was measured landing on the statement after the remark.
 emptyLineNumber
-   : lineNumber WS? COLON? WS? blockSep
+   : lineNumber WS? COLON? WS?
    ;
 
 // A statement separator: a newline, a colon, or any run of them.
@@ -518,7 +568,7 @@ deleteSettingStmt
 doLoopStmt
    : DO (lineSep lineHead | blockSep (block lineSep lineHead | block blockSep)?) LOOP # doBlockLoop
    | DO WS (WHILE | UNTIL) WS valueStmt (lineSep lineHead | blockSep (block lineSep lineHead | block blockSep)?) LOOP # doWhileBlockLoop
-   | DO blockSep (block lineSep lineHead | block blockSep) LOOP WS (WHILE | UNTIL) WS valueStmt # doBlockWhileLoop
+   | DO (lineSep lineHead | blockSep (block lineSep lineHead | block blockSep)?) LOOP WS (WHILE | UNTIL) WS valueStmt # doBlockWhileLoop
    ;
 
 endStmt
@@ -1019,7 +1069,7 @@ iCS_B_MemberProcedureCall
 
 // Prefer bare names in SLL, without splitting calls or member chains (#3248).
 implicitCallStmt_InStmt
-   : {MemberPrintReceiverAhead($ctx) || OutputBareNameAhead(true)}? iCS_S_VariableOrProcedureCall
+   : {MemberPrintReceiverAhead($ctx) || MemberCallWithIndexedArgumentAhead($ctx) || OutputBareNameAhead(true)}? iCS_S_VariableOrProcedureCall
    | {StandaloneCallAhead()}? iCS_S_ProcedureOrArrayCall
    | iCS_S_MembersCall
    | iCS_S_VariableOrProcedureCall
@@ -1095,8 +1145,13 @@ ambiguousIdentifier
    : (IDENTIFIER | ambiguousKeyword) +
    | L_SQUARE_BRACKET (IDENTIFIER | ambiguousKeyword) + R_SQUARE_BRACKET
    | L_SQUARE_BRACKET
+     // #5831: an Enum member may have such a name, and a read may name it bare (B1, B2) or qualified (B3), as
+     // docs/vb6-fidelity-oracle/a-bracketed-name-that-starts-with-an-underscore.md measured. A bare read reaches
+     // ICS_S_VariableOrProcedureCallContext through VsICSContext. Its D rows, every other declaration, stay refused.
      // The token before the bracket must be a member separator, not a type or designer qualifier.
      {TokenStream.LT(1).Text.Equals("_NewEnum", StringComparison.OrdinalIgnoreCase)
+      || $ctx.Parent is EnumerationStmt_ConstantContext
+      || $ctx.Parent is ICS_S_VariableOrProcedureCallContext { Parent: ImplicitCallStmt_InStmtContext { Parent: VsICSContext } }
       || (TokenStream.LT(-2)?.Type is DOT or EXCLAMATIONMARK
           && $ctx.Parent is not (ComplexTypeContext or Cp_PropertyNameContext))}? DESIGNER_KEY R_SQUARE_BRACKET
    ;
@@ -1125,6 +1180,9 @@ certainIdentifier
    | ambiguousKeyword (ambiguousKeyword | IDENTIFIER) +
    | LINE
    | PTRSAFE
+   // APPEND is a mode of Open and starts no statement. VB6 builds Append s (#5834).
+   // See docs/vb6-fidelity-oracle/five-constructs-vb6-builds-that-hexides-grammars-refused.md.
+   | APPEND
    ;
 
 comparisonOperator
@@ -2538,6 +2596,17 @@ R_SQUARE_BRACKET
 
 STRINGLITERAL
    : '"' (~ ["\r\n] | '""')* '"'
+   ;
+
+
+// Saved UserControl text may have no closing quote; the bag omits that entry (#4741).
+// Keep it as data in the designer header, while code still gets the existing lexical error.
+// The token takes its line end, and the next line's indentation as NEWLINE does, so the predicate is reached only
+// where a line ends inside an open string. Placed
+// straight after the loop, it was reached after every character of every string literal, and ANTLR caches no DFA
+// edge computed through a predicate: string-heavy source lexed about 78 times slower (#2676's class, #4741 review).
+DESIGNER_UNTERMINATED_STRING
+   : '"' (~ ["\r\n] | '""')* ('\r'? '\n' | '\r') [ \t]* {InDesignerHeader()}?
    ;
 
 

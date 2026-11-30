@@ -198,7 +198,7 @@ public sealed class MDIFormFileTests : IDisposable
         dock.OpenDocuments.Returns([]);
         var localization = Substitute.For<ILocalizationService>();
         localization.GetString("Str.MDIForm.DesignerNotImplemented").Returns("Localized MDI designer refusal (#5313)");
-        var editors = new EditorService(windows, dock, null!, null!, null!, null!, () => manager, localization);
+        var editors = new EditorService(windows, new HexIDE.Debugging.RunScope(), dock, null!, null!, null!, null!, () => manager, localization);
         using var context = new HexIDE.Desktop.Server.IdeContext(manager, dock, Substitute.For<HexIDE.Lsp.ILspClient>(), editors,
             Substitute.For<IProjectRunnerService>(), null!, null!, null!, null!, null!, null!, null!, null!,
             null!, null!, null!, null!, null!, null!);

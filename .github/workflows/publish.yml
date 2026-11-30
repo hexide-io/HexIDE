@@ -259,7 +259,9 @@ jobs:
           umask 077
           trust="$RUNNER_TEMP/addin-trust"
           mkdir "$trust"
-          cp IDE/HexIDE.AddinPacker/firstparty/{intermediate,publisher}.{json,sig} "$trust/"
+          # Every file pack reads from the trust folder: the records, and the root that signed the intermediate (#5316).
+          # ReleaseBuildTests packs from a folder laid out by this line, so a file pack starts to need fails there (#5893).
+          cp IDE/HexIDE.AddinPacker/firstparty/{intermediate,publisher}.{json,sig} IDE/HexIDE.AddinPacker/firstparty/hexide-root.pub "$trust/"
           printf '%s' "$HEXIDE_FIRSTPARTY_KEY" > "$trust/firstparty.key"
           # One argument per line, read as HexIDE.Desktop.csproj reads them. The paths go first, and the packer takes
           # the first value of a repeated option.
@@ -284,6 +286,68 @@ jobs:
           path: ${{ runner.temp }}/addins-signed/
           if-no-files-found: error
           retention-days: 1
+
+  # hexide-pack, the packer for people, as a download of its own for add-in publishers (#5317). A publisher runs it with
+  # their private signing key, so its actions are pinned by commit as the signing job's are. It holds no key and touches
+  # no add-in; the signing job runs HexIDE.AddinPacker, never this (PackerFrontEndBoundaryTests). A single file with .NET
+  # inside it, so a publisher needs no SDK. The macOS builds are made on a Mac, where the SDK signs them ad hoc, which
+  # Apple silicon requires before it runs anything; osx-x64 is cross-built there too, and was run under Rosetta.
+  hexide-pack:
+    name: hexide-pack (${{ matrix.name }})
+    needs: preflight
+    runs-on: ${{ matrix.runner }}
+    permissions:
+      contents: read
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { name: windows-amd64, runner: ubuntu-latest, rid: win-x64 }
+          - { name: windows-arm64, runner: ubuntu-latest, rid: win-arm64 }
+          - { name: linux-amd64,   runner: ubuntu-latest, rid: linux-x64 }
+          - { name: linux-arm64,   runner: ubuntu-latest, rid: linux-arm64 }
+          - { name: macos-arm64,   runner: macos-latest,  rid: osx-arm64 }
+          - { name: macos-amd64,   runner: macos-latest,  rid: osx-x64 }
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-dotnet@0f4a354dd5547a28c70b7853dbd95d5b67886e73 # v6.1.0
+        with:
+          dotnet-version: '11.0.x'
+      # NETSDK1236 warns that the referenced packer's runtimeconfig.json stays out of the bundle. The file runs regardless:
+      # checked 2026-11-29 on win-x64, linux-x64, osx-arm64 and osx-x64 under Rosetta.
+      - name: Publish hexide-pack (${{ matrix.rid }}, self-contained, single file)
+        shell: bash
+        run: >-
+          dotnet publish IDE/HexIDE.AddinPacker.Interactive -f net11.0 -c Release -r ${{ matrix.rid }} --self-contained true
+          -p:PublishSingleFile=true -p:IncludeNativeLibrariesForSelfExtract=true -p:DebugType=None -p:DebugSymbols=false
+          -p:SourceRevisionId="$(git rev-parse --short HEAD)" -o "$RUNNER_TEMP/hexide-pack"
+      # The program, with HexIDE's licence and the notices for what it bundles. A zip for Windows; a tarball elsewhere,
+      # which keeps the program executable.
+      - name: Archive it with the licence and notices
+        shell: bash
+        env:
+          NAME: hexide-pack-${{ matrix.name }}
+          RID: ${{ matrix.rid }}
+        run: |
+          stage="$RUNNER_TEMP/stage/$NAME"
+          mkdir -p "$stage" "$RUNNER_TEMP/out"
+          cp "$RUNNER_TEMP/hexide-pack/"hexide-pack* LICENSE THIRD-PARTY-NOTICES.md "$stage/"
+          if [ "$(find "$stage" -mindepth 1 -maxdepth 1 -name 'hexide-pack*' | wc -l)" -ne 1 ]; then
+            echo "::error::the publish wrote more than the one program"
+            exit 1
+          fi
+          case "$RID" in
+            win-*) (cd "$RUNNER_TEMP/stage" && zip -qr "$RUNNER_TEMP/out/$NAME.zip" "$NAME") ;;
+            *) tar -czf "$RUNNER_TEMP/out/$NAME.tar.gz" -C "$RUNNER_TEMP/stage" "$NAME" ;;
+          esac
+          ls -l "$RUNNER_TEMP/out"
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: hexide-pack-${{ matrix.name }}
+          path: ${{ runner.temp }}/out/
+          if-no-files-found: error
 
   build:
     name: ${{ matrix.name }}
@@ -547,22 +611,24 @@ jobs:
           if-no-files-found: error
 
   # A single release job. Seven matrix legs each calling action-gh-release would race to create the same
-  # release, and the loser can drop its assets.
+  # release, and the loser can drop its assets. It handles every download's bytes last and can write to the repository,
+  # so its actions are pinned by commit, as the signing job's and hexide-pack's are.
   release:
     name: Publish release
-    needs: [build, revocations]
+    needs: [build, revocations, hexide-pack]
     runs-on: ubuntu-latest
     steps:
       # Only the guard script, for the last step before the upload. It comes first because a checkout empties the
       # workspace, which would take the downloaded artifacts with it.
-      - uses: actions/checkout@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           sparse-checkout: scripts/check-release-unpublished.sh
           sparse-checkout-cone-mode: false
 
-      # Only the release's own artifacts, which are all named hexide-*. Without a pattern this fetches every artifact of
-      # the run, and the packer and the unsigned add-in would become release assets.
-      - uses: actions/download-artifact@v8
+      # Only the release's own artifacts, which are all named hexide-*: the IDE's builds and hexide-pack's. Without a
+      # pattern this fetches every artifact of the run, and the signing job's packer and the unsigned add-in would become
+      # release assets.
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
           pattern: hexide-*
           path: artifacts
@@ -613,6 +679,8 @@ jobs:
             - `hexide-<platform>.*` — smaller, but needs the [.NET 11 Runtime](https://dotnet.microsoft.com/download/dotnet/11.0) installed.
 
             [Download and run instructions](https://github.com/hexide-io/HexIDE/blob/${{ inputs.tag }}/README.md#download-and-run), including Linux extraction and launch steps.
+
+            **Add-in publishers:** `hexide-pack-<platform>.*` is the add-in packer, a single program with .NET inside it. [TRUST.md](https://github.com/hexide-io/HexIDE/blob/${{ inputs.tag }}/TRUST.md#for-third-party-publishers) says how to use it.
 
             No build has a signing identity or is notarised.
             **Windows** shows a SmartScreen warning: More info → Run anyway.

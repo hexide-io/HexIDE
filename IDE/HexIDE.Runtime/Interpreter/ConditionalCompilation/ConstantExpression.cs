@@ -79,11 +79,16 @@ internal static class ConstantExpression
     /// is a Variant holding 0.
     /// </summary>
     internal static Vb6Value Evaluate(VB6Parser.ValueStmtContext expression, Func<string, Vb6Value> lookup,
-        bool callsReadZero = false)
+        bool callsReadZero, bool isConstant)
     {
         try
         {
             return Value(expression, lookup, callsReadZero);
+        }
+        catch (VBInvalidDateLiteralException) when (isConstant)
+        {
+            // #5877, oracle PR #5882: an invalid date literal in a #Const is "Expected: expression".
+            throw new VBCompileErrorException("Expected: expression");
         }
         catch (VBRunTimeException e)
         {

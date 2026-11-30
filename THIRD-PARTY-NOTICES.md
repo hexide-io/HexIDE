@@ -25,6 +25,8 @@ see each project for its authors and full license text.
 - **Avalonia UI** and its `Desktop`, `Skia`, `Browser`, `Themes.Simple`, `Controls.ColorPicker`,
   `Controls.DataGrid`, `Wayland` packages — © The Avalonia Project
 - **NWayland** — © 2014 Steven Kirk — MIT. <https://github.com/kekekeks/NWayland>
+- **Spectre.Console** and its `Ansi` package — © Patrik Svensson, Phil Scott, Nils Andresen, Cédric Luthi — MIT.
+  <https://github.com/spectreconsole/spectre.console> In `hexide-pack`, the add-in packer's own download, only.
 - **AvaloniaEdit** (a port of ICSharpCode AvalonEdit) — © the AvaloniaUI community
 - **Avalonia.Labs** — the experimental `RoutedCommand`/`CommandManager` **vendored** into
   `IDE/HexIDE/AvaloniaLabs.CommandManager/` — © The Avalonia Project; the MIT notice ships in that

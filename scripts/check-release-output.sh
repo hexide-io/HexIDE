@@ -21,4 +21,10 @@ if find "$output" -type f \( -iname 'Microsoft.AspNetCore*.dll' -o -iname 'Model
     echo "Release output carries automation dependencies" >&2
     exit 1
 fi
-echo "Release output excludes the automation server and its dependencies"
+# The add-in packer builds beside the IDE so the first-party add-ins can be packed, but never ships with it (#5571).
+# hexide-pack is a download of its own (#5317), never part of the IDE either.
+if find "$output" -type f \( -iname 'HexIDE.AddinPacker*' -o -iname 'hexide-pack*' \) -print -quit | grep -q .; then
+    echo "Release output carries the add-in packer" >&2
+    exit 1
+fi
+echo "Release output excludes the automation server and its dependencies, and the add-in packer"

@@ -52,9 +52,12 @@
     <ProjectReference Include="..\HexIDE\HexIDE.csproj" />
     <!-- The Basic provider, named only by BasicProviderComposition.cs until phase 3 loads it as an add-in (#3411, #5396). -->
     <ProjectReference Include="..\HexIDE.Runtime\HexIDE.Runtime.csproj" />
-    <!-- Signing tool that packages the first-party add-ins (build-only; not shipped). -->
+    <!-- Signing tool that packages the first-party add-ins: built first so the pack targets below can run it from its
+         own bin, never shipped. As an executable, it adds its deps.json, runtimeconfig and apphost to whatever references
+         it; Private=false keeps those out of this build's output and publish, which carried them until #5571. -->
     <ProjectReference Include="..\HexIDE.AddinPacker\HexIDE.AddinPacker.csproj">
       <ReferenceOutputAssembly>false</ReferenceOutputAssembly>
+      <Private>false</Private>
     </ProjectReference>
     <!-- Build the bundled AI Chat add-in; it is packaged into addins/ by PackAIChatAddin below. -->
     <ProjectReference Include="..\HexIDE.AIChat\HexIDE.AIChat.csproj">

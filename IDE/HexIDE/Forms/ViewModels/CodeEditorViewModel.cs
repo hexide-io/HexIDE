@@ -308,6 +308,8 @@ public partial class CodeEditorViewModel : BaseEditorWindowViewModel, ISearchabl
         ExternalDebugger = externalDebugger;
         CallStack = callStack;
         this.runScope = runScope;
+        ViewObjectCommand = new DelegateCommand(ViewObject,
+            () => runScope.RunningProject is null);
         this.statusBarService = statusBarService;
         this.localization = localization;
         Document.Changing += FollowMarks;
@@ -2460,6 +2462,15 @@ public partial class CodeEditorViewModel : BaseEditorWindowViewModel, ISearchabl
     public Task<SemanticTokenResult?> RequestSemanticTokensAsync(CancellationToken ct = default)
         => LiveDocumentUri is { } uri ? lspClient.RequestSemanticTokensAsync(uri, ct) : Task.FromResult<SemanticTokenResult?>(null);
 
+    internal async Task<DocumentLink[]> RequestDocumentLinksAsync(CancellationToken ct = default)
+    {
+        if (LiveDocumentUri is not { } uri) return [];
+        await FlushDocumentAsync(ct);
+        return await lspClient.RequestDocumentLinksAsync(uri, ct) ?? [];
+    }
+
+    internal Task FollowDocumentLinkAsync(string target) => editorService.FollowDocumentLinkAsync(target);
+
     public Task<FoldingRange[]> RequestFoldingRangesAsync(CancellationToken ct = default)
         => LiveDocumentUri is { } uri ? lspClient.RequestFoldingRangesAsync(uri, ct) : Task.FromResult<FoldingRange[]>([]);
 
@@ -2938,6 +2949,8 @@ public partial class CodeEditorViewModel : BaseEditorWindowViewModel, ISearchabl
     public void SaveFormAs() => StartSave(() => SaveDocumentAsync(true));
 
     public void ViewCode() => editorService.EditCode(formDefinition);
+
+    public DelegateCommand ViewObjectCommand { get; }
 
     public void ViewObject() => editorService.EditForm(formDefinition);
 

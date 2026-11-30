@@ -36,7 +36,7 @@ public class MDIFormLoadingTests
             await composition.ProjectService.OpenProject(Path.Join(directory, "MDIProbe.vbp"));
             var project = composition.ProjectManager.LoadedProjects.Single();
             var mdi = project.Forms.Single(form => form.Name == "MDIForm1");
-            var tree = new ProjectToolViewModel(composition.ProjectManager, new EventBus(), composition.ProjectService,
+            var tree = new ProjectToolViewModel(new HexIDE.Debugging.RunScope(), composition.ProjectManager, new EventBus(), composition.ProjectService,
                 composition.EditorService, composition.LocalizationService);
             using var node = new ProjectViewModel(tree, project);
             var formNode = node.Elements.OfType<FormViewModel>().Single(form => form.FormDefinition == mdi);
@@ -77,9 +77,10 @@ public class MDIFormLoadingTests
         var localization = Substitute.For<ILocalizationService>();
         localization.GetString("Str.MDIForm.DesignerNotImplemented").Returns("The MDI form designer is not implemented (#5313).");
         var dock = Substitute.For<IDocumentDockService>();
-        var editors = new EditorService(windows, dock, null!, null!, null!, () => throw new InvalidOperationException("No designer should open"),
+        var scope = new HexIDE.Debugging.RunScope();
+        var editors = new EditorService(windows, scope, dock, null!, null!, null!, () => throw new InvalidOperationException("No designer should open"),
             () => Substitute.For<IProjectManager>(), localization);
-        var tool = new ProjectToolViewModel(Substitute.For<IProjectManager>(), new EventBus(),
+        var tool = new ProjectToolViewModel(scope, Substitute.For<IProjectManager>(), new EventBus(),
             Substitute.For<HexIDE.Projects.IProjectService>(), editors, localization);
         using var node = new ProjectViewModel(tool, project);
         using var child = new FormViewModel(node, form!);
