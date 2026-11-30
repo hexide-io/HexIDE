@@ -4,6 +4,7 @@ using System.IO;
 using System.Linq;
 using System.Threading.Tasks;
 using HexIDE.IDE;
+using HexIDE.IO;
 using HexIDE.Runtime.Components;
 using HexIDE.Runtime.ProjectElements;
 using Serilog;
@@ -125,7 +126,10 @@ public sealed class ProjectLoader
             catch (Exception ex)
             {
                 Log.Error(ex, "Failed to load module {ModulePath}", modulePath);
-                errorSink.LogError("Str.ProjectLoad.ModuleFailed", "Failed to load module {0}: {1}", modulePath, ex.Message);
+                if (ex is NotARegularFileException)
+                    errorSink.LogError("Str.ProjectLoad.NotARegularFile", "{0} wasn't opened, because it isn't an ordinary file: it's a device, a pipe or the like.", modulePath);
+                else
+                    errorSink.LogError("Str.ProjectLoad.ModuleFailed", "Failed to load module {0}: {1}", modulePath, ex.Message);
                 // Kept, as a missing file's line is. Not loaded, so a save cannot write its file; dropping the
                 // line would have the next Save Project remove the member from the project instead.
                 project.PreserveItemLine(ItemLineFor(moduleKind, moduleName, modulePath), serializedProject.ModuleLineSlots[index]);
@@ -174,7 +178,10 @@ public sealed class ProjectLoader
             catch (Exception ex)
             {
                 Log.Error(ex, "Failed to load form {FormPath}", formPath);
-                errorSink.LogError("Str.ProjectLoad.FormFailedWithReason", "Failed to load form {0}: {1}", formPath, ex.Message);
+                if (ex is NotARegularFileException)
+                    errorSink.LogError("Str.ProjectLoad.NotARegularFile", "{0} wasn't opened, because it isn't an ordinary file: it's a device, a pipe or the like.", formPath);
+                else
+                    errorSink.LogError("Str.ProjectLoad.FormFailedWithReason", "Failed to load form {0}: {1}", formPath, ex.Message);
                 // Kept, as a missing form's line is: see the module passes.
                 project.PreserveItemLine($"{SerializedProject.FormKey}={formPath}", serializedProject.FormLineSlots[index]);
             }
@@ -263,7 +270,10 @@ public sealed class ProjectLoader
             catch (Exception ex)
             {
                 Log.Error(ex, "Failed to load module {ModulePath}", modulePath);
-                errorSink.LogError("Str.ProjectLoad.ModuleFailed", "Failed to load module {0}: {1}", modulePath, ex.Message);
+                if (ex is NotARegularFileException)
+                    errorSink.LogError("Str.ProjectLoad.NotARegularFile", "{0} wasn't opened, because it isn't an ordinary file: it's a device, a pipe or the like.", modulePath);
+                else
+                    errorSink.LogError("Str.ProjectLoad.ModuleFailed", "Failed to load module {0}: {1}", modulePath, ex.Message);
                 // Kept, as a missing file's line is. Not loaded, so a save cannot write its file; dropping the
                 // line would have the next Save Project remove the member from the project instead.
                 project.PreserveItemLine(ItemLineFor(moduleKind, moduleName, modulePath), serializedProject.ModuleLineSlots[index]);
@@ -332,6 +342,11 @@ public sealed class ProjectLoader
         if (!File.Exists(companionPath))
             return null;
 
+        if (RegularFile.IsKnownIrregular(companionPath))
+        {
+            Log.Warning("Companion {CompanionPath} was not read because it is not a regular file", companionPath);
+            return null;
+        }
         var bytes = await File.ReadAllBytesAsync(companionPath);
         FileRead?.Invoke(companionPath, bytes);
         return citingSource is null

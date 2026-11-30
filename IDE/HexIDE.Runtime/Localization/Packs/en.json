@@ -99,6 +99,7 @@
     "Str.MakeProject.RuntimeNotFound": "To make a program, build the standalone runtime first. HexIDE looked in {0} and did not find {1}. \"Making a program\" in the README says how.",
     "Str.MakeProject.Failed": "The program was not made. An error occurred:\n{0}",
     "Str.ProjectLoad.ModuleFailed": "Failed to load module {0}: {1}",
+    "Str.ProjectLoad.NotARegularFile": "{0} wasn't opened, because it isn't an ordinary file: it's a device, a pipe or the like.",
     "Str.ProjectLoad.MemberNotFound": "Project file not found: {0}",
     "Str.ProjectLoad.FormNotFound": "Form file not found: {0}",
     "Str.ProjectLoad.FormFailed": "Failed to load form {0}",

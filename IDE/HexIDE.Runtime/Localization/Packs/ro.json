@@ -99,6 +99,7 @@
     "Str.MakeProject.RuntimeNotFound": "Pentru a genera un program, compilează mai întâi mediul de execuție autonom. HexIDE a căutat în {0} și nu a găsit {1}. Secțiunea „Making a program” din README explică pașii.",
     "Str.MakeProject.Failed": "Programul nu a fost generat. A apărut o eroare:\n{0}",
     "Str.ProjectLoad.ModuleFailed": "Încărcarea modulului {0} a eșuat: {1}",
+    "Str.ProjectLoad.NotARegularFile": "{0} nu a fost deschis deoarece nu este un fișier obișnuit: este un dispozitiv, o conductă sau ceva similar.",
     "Str.ProjectLoad.FormNotFound": "Fișierul formularului nu a fost găsit: {0}",
     "Str.ProjectLoad.MemberNotFound": "Fișierul proiectului nu a fost găsit: {0}",
     "Str.ProjectLoad.FormFailed": "Încărcarea formularului {0} a eșuat",

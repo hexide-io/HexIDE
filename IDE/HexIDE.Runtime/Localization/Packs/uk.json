@@ -94,6 +94,7 @@
     "Str.Vb6Toolchain.RunFailedTitle": "Запуск не виконано",
     "Str.ProjectRunner.NotImplementedYet": "HexIDE ще не підтримує цього:\n\n{0}",
     "Str.ProjectLoad.ModuleFailed": "Не вдалося завантажити модуль {0}: {1}",
+    "Str.ProjectLoad.NotARegularFile": "{0} не було відкрито, оскільки це не звичайний файл: це пристрій, канал або подібний об’єкт.",
     "Str.ProjectLoad.MemberNotFound": "Файл проєкту не знайдено: {0}",
     "Str.ProjectLoad.FormNotFound": "Файл форми не знайдено: {0}",
     "Str.ProjectLoad.FormFailed": "Не вдалося завантажити форму {0}",

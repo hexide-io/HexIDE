@@ -99,6 +99,7 @@
     "Str.MakeProject.RuntimeNotFound": "Norėdami sukurti programą, pirmiausia sukompiliuokite atskirą vykdymo aplinką. HexIDE ieškojo kataloge {0} ir nerado {1}. Instrukcijos pateiktos README dalyje „Making a program“.",
     "Str.MakeProject.Failed": "Programa nesukurta. Įvyko klaida:\n{0}",
     "Str.ProjectLoad.ModuleFailed": "Nepavyko įkelti modulio {0}: {1}",
+    "Str.ProjectLoad.NotARegularFile": "{0} neatvertas, nes tai nėra įprastas failas: tai įrenginys, kanalas ar panašus objektas.",
     "Str.ProjectLoad.FormNotFound": "Formos failas nerastas: {0}",
     "Str.ProjectLoad.MemberNotFound": "Projekto failas nerastas: {0}",
     "Str.ProjectLoad.FormFailed": "Nepavyko įkelti formos {0}",

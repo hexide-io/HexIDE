@@ -99,6 +99,7 @@
     "Str.MakeProject.RuntimeNotFound": "Lai izveidotu programmu, vispirms uzbūvējiet patstāvīgo izpildvidi. HexIDE meklēja mapē {0} un neatrada {1}. README sadaļā “Making a program” aprakstīts, kā to izdarīt.",
     "Str.MakeProject.Failed": "Programma netika izveidota. Radās kļūda:\n{0}",
     "Str.ProjectLoad.ModuleFailed": "Neizdevās ielādēt moduli {0}: {1}",
+    "Str.ProjectLoad.NotARegularFile": "{0} netika atvērts, jo tas nav parasts fails: tā ir ierīce, konveijers vai līdzīgs objekts.",
     "Str.ProjectLoad.FormNotFound": "Formas fails nav atrasts: {0}",
     "Str.ProjectLoad.MemberNotFound": "Projekta fails nav atrasts: {0}",
     "Str.ProjectLoad.FormFailed": "Neizdevās ielādēt formu {0}",

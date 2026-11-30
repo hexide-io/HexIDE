@@ -99,6 +99,7 @@
     "Str.MakeProject.RuntimeNotFound": "หากต้องการสร้างโปรแกรม ให้สร้างรันไทม์แบบสแตนด์อโลนก่อน HexIDE ค้นหาใน {0} แต่ไม่พบ {1} ดูวิธีในหัวข้อ \"Making a program\" ของ README",
     "Str.MakeProject.Failed": "ไม่ได้สร้างโปรแกรม เกิดข้อผิดพลาด:\n{0}",
     "Str.ProjectLoad.ModuleFailed": "โหลดโมดูล {0} ไม่สำเร็จ: {1}",
+    "Str.ProjectLoad.NotARegularFile": "ไม่ได้เปิด {0} เนื่องจากไม่ใช่ไฟล์ทั่วไป แต่เป็นอุปกรณ์ ไปป์ หรือสิ่งที่คล้ายกัน",
     "Str.ProjectLoad.FormNotFound": "ไม่พบไฟล์ฟอร์ม: {0}",
     "Str.ProjectLoad.MemberNotFound": "ไม่พบไฟล์โครงการ: {0}",
     "Str.ProjectLoad.FormFailed": "โหลดฟอร์ม {0} ไม่สำเร็จ",
