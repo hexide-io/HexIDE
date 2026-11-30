@@ -5,12 +5,16 @@ namespace HexIDE.Tests.Infrastructure;
 public partial class ReleaseBuildTests
 {
     [Fact]
-    public void PublishIncludes32BitLinuxArm()
+    public void PublishExcludes32BitLinuxArm()
     {
-        var workflow = File.ReadAllText(Path.Combine(RepoTree.Root(), ".github", "workflows", "publish.yml"))
-            .ReplaceLineEndings("\n");
-        workflow.Should().MatchRegex(
-            @"(?m)^\s+- \{ name: linux-arm,\s+runner: ubuntu-latest,\s+rid: linux-arm,\s+os: linux \}$");
+        PublishJob("build").Should().NotMatchRegex(@"\b(?:name|rid):\s*['""]?linux-arm\b");
+    }
+
+    [Fact]
+    public void PublishBuildsIntelMacOSOnMacos26()
+    {
+        PublishJob("build").Should().MatchRegex(
+            @"(?m)^\s+- \{ name: macos-amd64,\s+runner: macos-26-intel,\s+rid: osx-x64,\s+os: mac \}$");
     }
 
     // ── The first-party signing key (#4740) ──────────────────────────────────────────────────────────────────

@@ -267,7 +267,7 @@ declared, and the runtime is identified by its root.
 
 - **Platform keys:**
   - The keys are a closed set of .NET runtime identifiers: `win-x64`, `win-arm64`, `osx-x64`,
-    `osx-arm64`, `linux-x64`, `linux-arm64`, `linux-arm`, `linux-musl-x64` and `linux-musl-arm64`.
+    `osx-arm64`, `linux-x64`, `linux-arm64`, `linux-musl-x64` and `linux-musl-arm64`.
   - Matching is exact. There is no fallback across architectures (not osx-arm64 to x64, not win-arm64 to
     x64) and none from musl to glibc.
   - A duplicate key refuses the manifest.

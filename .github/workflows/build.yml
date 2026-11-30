@@ -367,7 +367,8 @@ jobs:
   # ── The same tests, on the two platforms that have only ever been BUILD targets ───────────────────
   #
   # build-ide above is the whole of the per-push suite and it is ubuntu-only, while publish.yml has
-  # built on windows-latest, windows-11-arm, macos-latest and macos-15-intel since the first release.
+  # built on windows-latest, windows-11-arm, macos-latest and an Intel macOS runner since the first release.
+  # The Intel runner is now macos-26-intel.
   # So both platforms are compiled on every tag and have never had a test run against them.
   #
   # What that costs, counted rather than estimated: 35 places in the test projects branch on
@@ -415,12 +416,12 @@ jobs:
       # the few macOS runners the account shares, so batch 355's macOS job waited about 90 minutes to start.
       #
       # macOS on Intel runs only for a push to a `release/` branch (#5564). publish.yml ships an osx-x64 build from
-      # macos-15-intel, while macos-latest and every Mac here are Apple silicon, so before this nothing tested the build
+      # macos-26-intel, while macos-latest and every Mac here are Apple silicon, so before this nothing tested the build
       # Intel Macs get. Releases only, as the maintainer asked: the Intel runners are few and slow, and every batch would
       # otherwise queue for one. Push the release commit to `release/v<version>` while the release is still a draft,
       # and read this leg before publishing. It is advisory, like Windows on Arm.
       matrix:
-        include: ${{ fromJSON(startsWith(github.ref, 'refs/heads/release/') && '[{"name":"windows","runner":"windows-latest"},{"name":"windows-arm","runner":"windows-11-arm"},{"name":"macos","runner":"macos-latest"},{"name":"macos-intel","runner":"macos-15-intel"}]' || (github.ref == 'refs/heads/main' && '[{"name":"windows","runner":"windows-latest"},{"name":"windows-arm","runner":"windows-11-arm"},{"name":"macos","runner":"macos-latest"}]' || ((github.event_name != 'pull_request' || startsWith(github.head_ref, 'batch/')) && '[{"name":"windows","runner":"windows-latest"},{"name":"windows-arm","runner":"windows-11-arm"}]' || '[{"name":"windows","runner":"windows-latest"}]'))) }}
+        include: ${{ fromJSON(startsWith(github.ref, 'refs/heads/release/') && '[{"name":"windows","runner":"windows-latest"},{"name":"windows-arm","runner":"windows-11-arm"},{"name":"macos","runner":"macos-latest"},{"name":"macos-intel","runner":"macos-26-intel"}]' || (github.ref == 'refs/heads/main' && '[{"name":"windows","runner":"windows-latest"},{"name":"windows-arm","runner":"windows-11-arm"},{"name":"macos","runner":"macos-latest"}]' || ((github.event_name != 'pull_request' || startsWith(github.head_ref, 'batch/')) && '[{"name":"windows","runner":"windows-latest"},{"name":"windows-arm","runner":"windows-11-arm"}]' || '[{"name":"windows","runner":"windows-latest"}]'))) }}
 
     steps:
       - name: Checkout code
