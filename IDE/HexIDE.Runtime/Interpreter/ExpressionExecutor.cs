@@ -1159,7 +1159,7 @@ public partial class ExpressionExecutor : VB6Visitor<Task<object?>>
                 UnclaimedMemberReceiver(name);
                 throw new VBRunTimeException(context, VBStandardError.ObjectRequired);
             }
-            return await Bang(bangTarget, bang);
+            return await ReadBangChain(bangTarget, bang, context.dictionaryCallTail());
         }
         var identifier = await ExtractIdentifier(context);
         RefuseAmbiguousEnumMember(identifier);
@@ -1390,6 +1390,11 @@ public partial class ExpressionExecutor : VB6Visitor<Task<object?>>
         }
         else if (ctx.iCS_S_ProcedureOrArrayCall() is { } procOrArrayCall)
         {
+            if (procOrArrayCall.dictionaryCallTail() is { } tail)
+            {
+                var target = ValueOf(await EvaluateProcedureOrArrayCall(procOrArrayCall), procOrArrayCall);
+                return await ReadBangChain(target, procOrArrayCall.dictionaryCallStmt(), tail);
+            }
             return await EvaluateProcedureOrArrayCall(procOrArrayCall);
         }
         // `!key` alone, inside `With c` (measured, #1471).
@@ -1403,6 +1408,19 @@ public partial class ExpressionExecutor : VB6Visitor<Task<object?>>
         {
             throw new NotImplementedException($"{ctx} is not supported");
         }
+    }
+
+    private async Task<Vb6Value> ReadBangChain(Vb6Value target, VB6Parser.DictionaryCallStmtContext first,
+        VB6Parser.DictionaryCallTailContext? tail)
+    {
+        var value = await Bang(target, first);
+        if (tail is null)
+            return value;
+        foreach (var bang in tail.dictionaryCallStmt())
+            value = await Bang(value, bang);
+        if (tail.argsCall() is { } args)
+            value = await IndexResult(value, await EvaluateCallArgs(args), tail);
+        return value;
     }
 
     // A members call's value, as ResolveImplicitCall gives it, for one that ends in `!name`.
@@ -1696,7 +1714,7 @@ public partial class ExpressionExecutor : VB6Visitor<Task<object?>>
     internal async Task<object?> EvaluateCallOrElement(VB6Parser.ICS_S_ProcedureOrArrayCallContext procOrArrayCall,
         VB6Parser.ArgsCallContext? argsCtx, Func<Task>? beforeLast = null)
     {
-        if (procOrArrayCall.dictionaryCallStmt() != null)
+        if (procOrArrayCall.dictionaryCallStmt() != null && procOrArrayCall.dictionaryCallTail() is null)
             throw new NotImplementedException($"dictionaryCall not supported");
 
         if (procOrArrayCall.ambiguousIdentifier() == null)
