@@ -41,7 +41,7 @@ public sealed class ArchiveProjectStructureTests : IDisposable
         });
         archives = new(dock, Substitute.For<IRecentProjectsService>(), localization, windows,
             InBoxRegistry.LanguageEditing());
-        model = new(Substitute.For<IProjectManager>(), Substitute.For<IEventBus>(), Substitute.For<IProjectService>(),
+        model = new(new HexIDE.Debugging.RunScope(), Substitute.For<IProjectManager>(), Substitute.For<IEventBus>(), Substitute.For<IProjectService>(),
             Substitute.For<IEditorService>(), localization, archives);
     }
 
@@ -245,7 +245,7 @@ public sealed class ArchiveProjectStructureTests : IDisposable
         var title = c.Root.ProjectExplorer.Title;
         var service = new ArchiveProjectService(c.DocumentDockService, Substitute.For<IRecentProjectsService>(), localization,
             windows, InBoxRegistry.LanguageEditing());
-        var explorer = new ProjectToolViewModel(c.ProjectManager, Substitute.For<IEventBus>(), c.ProjectService,
+        var explorer = new ProjectToolViewModel(new HexIDE.Debugging.RunScope(), c.ProjectManager, Substitute.For<IEventBus>(), c.ProjectService,
             Substitute.For<IEditorService>(), localization, service);
         try
         {

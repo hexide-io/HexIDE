@@ -31,7 +31,7 @@ public class ControlArrayIndexTests : IDisposable
         projects.LoadedProjects.Returns([project]);
         var dock = Substitute.For<IDocumentDockService>();
         dock.OpenDocuments.Returns([]);
-        using var context = new IdeContext(projects, dock, Substitute.For<ILspClient>(), null!, null!, null!, new EventBus(),
+        using var context = new IdeContext(projects, dock, Substitute.For<ILspClient>(), null!, Substitute.For<IProjectRunnerService>(), null!, new EventBus(),
             null!, null!, null!, null!, null!, null!, null!, null!, null!, null!, Substitute.For<ILocalizationService>(), null!);
         var reply = await new HexIdeTools(context).SetControlPropertyAsync("Form1", "Menu1", "SubItems", "x");
         reply.Success.Should().BeFalse();
@@ -71,7 +71,7 @@ public class ControlArrayIndexTests : IDisposable
             Substitute.For<IWindowManager>(), events, projects, Substitute.For<IRecentProjectsService>(),
             Substitute.For<IReferenceLibraryService>(), Substitute.For<HexIDE.Sidecar.IUserSidecarService>(),
             new FileBaselineStore(), Substitute.For<ILocalizationService>(), Substitute.For<IHeaderRefresher>(), InBoxRegistry.Create());
-        using var context = new IdeContext(projects, dock, Substitute.For<ILspClient>(), null!, null!, writer, events,
+        using var context = new IdeContext(projects, dock, Substitute.For<ILspClient>(), null!, Substitute.For<IProjectRunnerService>(), writer, events,
             null!, null!, null!, null!, null!, null!, null!, null!, null!, null!, Substitute.For<ILocalizationService>(), null!);
         var tools = new HexIdeTools(context);
         var before = new FormSerializer().Serialize(form, "Form1.frm").frmText;
@@ -152,7 +152,7 @@ public class ControlArrayIndexTests : IDisposable
             Substitute.For<IWindowManager>(), events, projects, Substitute.For<IRecentProjectsService>(),
             Substitute.For<IReferenceLibraryService>(), Substitute.For<HexIDE.Sidecar.IUserSidecarService>(),
             new FileBaselineStore(), Substitute.For<ILocalizationService>(), Substitute.For<IHeaderRefresher>(), InBoxRegistry.Create());
-        using var context = new IdeContext(projects, dock, Substitute.For<ILspClient>(), null!, null!, writer, events,
+        using var context = new IdeContext(projects, dock, Substitute.For<ILspClient>(), null!, Substitute.For<IProjectRunnerService>(), writer, events,
             null!, null!, null!, null!, null!, null!, null!, null!, null!, null!, Substitute.For<ILocalizationService>(), null!);
         var tools = new HexIdeTools(context);
         var before = new FormSerializer().Serialize(form, "Form1.frm").frmText;
