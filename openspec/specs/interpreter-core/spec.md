@@ -120,7 +120,7 @@ CommonDialog's existing enumeration restrictions remain unchanged.
 
 ### Requirement: GoSub and computed branches execute at procedure-level labels
 
-The interpreter SHALL execute GoSub, Return, On selector GoTo and On selector GoSub using nested passes of the procedure's top-level statement driver, following [#4726's measured rows G1–G35 and G41–G42](https://github.com/hexide-io/HexIDE/issues/4726). It SHALL preserve the existing label lookup, debugger gates and nested-granular Resume limitations.
+The interpreter SHALL execute GoSub, Return, On selector GoTo and On selector GoSub using nested passes of the procedure's top-level statement driver, following [#4726's measured rows G1–G35 and G41–G42](https://github.com/hexide-io/HexIDE/issues/4726). It SHALL preserve the existing label lookup and debugger gates.
 
 #### Scenario: Return and procedure exit
 - **WHEN** a GoSub routine executes Return
@@ -141,6 +141,20 @@ The interpreter SHALL execute GoSub, Return, On selector GoTo and On selector Go
 - **AND** a Resume in a nested pass reached from the active handler resumes the handler's error: Err is cleared, the handler traps again, and the pending GoSubs stay pending, so code a later Return comes back to runs outside the handler (#4880, oracle PR #4986)
 - **WHEN** pending GoSubs reach HexIDE's 2,000-level cap or the execution stack guard fails
 - **THEN** ordinary trappable error 28 allows the procedure's own handler to run, including Exit Sub and Resume Next
+
+### Requirement: A procedure's error handler can resume inside a block
+
+`Resume` SHALL retry the statement that raised and `Resume Next` SHALL continue at its successor inside the
+block, following [#5972's measured rows](https://github.com/hexide-io/HexIDE/issues/5972) (oracle PR #5976).
+
+#### Scenario: A fault inside a selected branch, loop iteration or With block
+- **WHEN** the procedure's handler resumes a fault inside an If branch, Case body, loop body or With block
+- **THEN** execution continues in the selected branch or current loop iteration, with its original With target
+- **AND** the branch tests, selector, loop header and With target are evaluated only as ordinary execution reaches them
+
+#### Scenario: Resume Next after a header fault
+- **WHEN** a procedure's handler executes Resume Next after a fault in an If condition, Case test or pre-tested loop header
+- **THEN** execution goes to the body guarded by that header, following the [#839 measurements](../../../docs/vb6-fidelity-oracle/resume-next-into-a-block.md)
 
 ### Requirement: Set checks intrinsic control classes before storing
 
@@ -551,9 +565,12 @@ raise "Variable not defined" during execution. These behaviours are
 
 The interpreter SHALL collect a Function or Property Get marked `VB_UserMemId = -4` and call it
 when For Each walks a user class held through its own type, Object or Variant. A returned Collection
-enumerator SHALL use the existing live Collection cursor. A missing member, Nothing or non-enumerator
-result SHALL raise 92 "For loop not initialized"; under Resume Next the body SHALL run once with Empty.
-These behaviours are measured in [#4679](https://github.com/hexide-io/HexIDE/issues/4679).
+enumerator SHALL use the existing live Collection cursor.
+The successful walks were measured in [#4679](https://github.com/hexide-io/HexIDE/issues/4679).
+When the class has no -4 member, the loop header SHALL raise 438. When the -4 member returns
+Nothing or the Collection itself, the loop header SHALL raise 451. Under Resume Next the body SHALL
+run once and `Next` SHALL raise 92. These errors were measured in
+[oracle PR #5976](https://github.com/hexide-io/HexIDE/pull/5976).
 
 #### Scenario: Appending during class enumeration
 
@@ -564,8 +581,10 @@ These behaviours are measured in [#4679](https://github.com/hexide-io/HexIDE/iss
 
 `Collection.[_NewEnum]` SHALL return a fresh opaque value with TypeName "Unknown", VarType 13 and
 IsObject False. Set into IUnknown or Variant SHALL succeed; Set into Object and Let into Variant
-SHALL raise 13, following the measured p-code row in #4679. A late call SHALL raise 424 and direct
-For Each over the enumerator SHALL raise 92.
+SHALL raise 13, following the measured p-code row in #4679. A late call SHALL raise 424.
+For Each over an enumerator held as IUnknown SHALL raise 13 at the loop header. Under Resume Next
+the body SHALL run once and `Next` SHALL raise 92, as measured in
+[oracle PR #5976](https://github.com/hexide-io/HexIDE/pull/5976).
 
 #### Scenario: Independent reads
 
@@ -867,8 +886,8 @@ checks first. This does not extend to reproducing VB6's *defects*, which is a se
 
 ### Requirement: The value model SHALL implement VB6's scalar types with their real ranges
 The runtime SHALL provide VB6's distinct numeric types with their documented ranges and a working date type,
-SHALL type literals as VB6 types them, and SHALL raise a trappable overflow when a result or a store falls
-outside the target type's range rather than widening silently.
+and SHALL type literals as VB6 types them. It SHALL raise a trappable error when a result or store falls
+outside the target type's range, with arithmetic widening where VB6 widens.
 
 Collapsing the numeric types onto one wide type makes most programs appear to work and a few produce
 silently different answers — the worst possible failure distribution. Overflow in particular is load-bearing:
@@ -876,12 +895,22 @@ a VB6 program can depend on it being raised, and an engine that quietly promotes
 different result rather than reporting a problem.
 
 #### Scenario: Arithmetic exceeding the result type
-- **WHEN** an arithmetic result falls outside the range of its result type
+- **WHEN** an arithmetic result falls outside the range of its fixed result type
 - **THEN** an overflow error is raised and can be trapped, rather than the value widening
 
 #### Scenario: Storing a value too large for its declared type
-- **WHEN** a value outside the declared type's range is assigned
+- **WHEN** a value outside a declared numeric type's range is assigned to a variable of that type
 - **THEN** an overflow error is raised
+
+#### Scenario: Arithmetic at the edge of the Date range
+- **WHEN** addition involving a Date held in a Variant, or subtraction of a number from such a Date, produces a finite serial outside the Date range
+- **THEN** the interpreter returns the serial as a Double
+- **AND** the corresponding typed arithmetic raises error 6. HexIDE also raises error 6 for the typed number-first addition that produces an out-of-range Date in VB6 ([oracle PR #5970](https://github.com/hexide-io/HexIDE/pull/5970)).
+
+#### Scenario: A Variant Double outside the Date range is assigned to a Date
+- **WHEN** a Variant holds a finite Double outside the Date range and is assigned to a Date variable
+- **THEN** the interpreter raises error 13 ([oracle PR #5970](https://github.com/hexide-io/HexIDE/pull/5970))
+- **AND** numeric `CDate` on an out-of-range serial raises error 6 ([CDate measurements](../../../docs/vb6-fidelity-oracle/verified-findings.md#date))
 
 #### Scenario: Typing an unsuffixed literal
 - **WHEN** a whole-number literal is written without a type suffix
@@ -2344,6 +2373,17 @@ NamedFormat SHALL convert as CInt does and reject formats outside 0–4 with err
 - **THEN** the result is an empty String
 - **WHEN** a date is supplied with NamedFormat Null or `"x"`
 - **THEN** the error is 94 or 13 respectively
+
+### Requirement: Calendar reads of a Date SHALL check its serial range
+
+A `PropertyBag` SHALL read a Date from `Contents` with its serial intact. Converting a Date serial to
+its calendar instant SHALL raise run-time error 5 for serials outside the Date range, including NaN.
+The NaN error deliberately replaces the garbage date fields observed in VB6 ([oracle PR #5970](https://github.com/hexide-io/HexIDE/pull/5970)).
+
+#### Scenario: A stored Date is one day past the range
+- **WHEN** a program reads a Date with serial `2958466` from a `PropertyBag`
+- **THEN** `CDbl` returns `2958466`
+- **AND** `CStr` and `Year` raise error 5
 
 ### Requirement: A form without focusable controls raises its own focus events
 

@@ -1,3 +1,5 @@
+using System.Text.Json;
+using Avalonia.Platform;
 using HexIDE.Addins;
 using HexIDE.Localization;
 using HexIDE.Runtime;
@@ -23,8 +25,19 @@ public class BasicProviderLanguagePackTests
         provider.Initialize(host);
 
         localization.GetPropertyDescription("Caption").Should().Be("Der Text in der Titelleiste des Objekts oder neben seinem Symbol.");
-        areas.Areas.Should().ContainSingle().Which.English.Should().HaveCount(114);
+        areas.Areas.Should().ContainSingle().Which.English.Keys.Should().BeEquivalentTo(RuntimeEnglishKeys());
         provider.Dispose();
         localization.GetPropertyDescription("Caption").Should().BeNull();
+    }
+
+    // The keys of the provider's own English pack, read from the file, so a key added there needs no change here.
+    // A literal count did, and two PRs each adding a key failed at merge with each other's count.
+    private static string[] RuntimeEnglishKeys()
+    {
+        using var stream = AssetLoader.Open(new Uri("avares://HexIDE.Runtime/Localization/Packs/en.json"));
+        using var pack = JsonDocument.Parse(stream);
+        var keys = pack.RootElement.GetProperty("strings").EnumerateObject().Select(p => p.Name).ToArray();
+        keys.Should().NotBeEmpty();
+        return keys;
     }
 }

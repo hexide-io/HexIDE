@@ -94,6 +94,71 @@ public class DateCurrencyVariantTests : BaseVBTestFixture
         AssertDebugLog([new Vb6Value(9.0)]);
     }
 
+    // #5969, a-date-outside-the-date-range.md, "Date arithmetic across the edges" (oracle PR #5970).
+    [Theory]
+    [InlineData("#12/31/9999#", "x = v + 1", 5L, 2958466.0)]
+    [InlineData("#12/31/9999#", "x = 1 + v", 5L, 2958466.0)]
+    [InlineData("#12/31/9999#", "v = v + 1: x = v", 5L, 2958466.0)]
+    [InlineData("#1/1/100#", "x = v - 1", 5L, -657435.0)]
+    [InlineData("#12/31/9999#", "x = v + v", 5L, 5916930.0)]
+    [InlineData("#12/31/9999#", "x = v + 0.5", 7L, 2958465.5)]
+    public async Task VariantDateArithmetic_WidensOnlyPastTheDateRange(string date, string statement, long type, double serial)
+    {
+        await Run($"""
+            Dim v As Variant, x As Variant
+            v = {date}
+            {statement}
+            Debug.Print VarType(x), CDbl(x)
+            """);
+
+        AssertDebugLog([new Vb6Value(type), new Vb6Value(serial)]);
+    }
+
+    // #5969, a-date-outside-the-date-range.md (oracle PR #5970). Also isolate the store from the addition.
+    [Theory]
+    [InlineData("v + 1")]
+    [InlineData("2958466#")]
+    public async Task OutOfRangeVariantDoubleStoredInDate_RaisesTypeMismatch(string expression)
+    {
+        await Run($"""
+            Dim v As Variant, x As Variant, d As Date
+            v = #12/31/9999#
+            x = {expression}
+            On Error Resume Next
+            d = x
+            Debug.Print Err.Number
+            """);
+
+        AssertDebugLog([new Vb6Value(13L)]);
+    }
+
+    // #5969, a-date-outside-the-date-range.md (oracle PR #5970). The two number-first additions deliberately
+    // keep HexIDE's Overflow instead of producing a Date whose serial is out of range.
+    [Theory]
+    [InlineData("#12/31/9999# + 1")]
+    [InlineData("#12/31/9999# + 1#")]
+    [InlineData("#1/1/100# - 1")]
+    [InlineData("d + 1")]
+    [InlineData("d + n")]
+    [InlineData("lo - 1")]
+    [InlineData("#12/31/9999# + #12/31/9999#")]
+    [InlineData("1 + #12/31/9999#")]
+    [InlineData("1 + d")]
+    public async Task TypedDateArithmeticPastTheDateRange_RaisesOverflow(string expression)
+    {
+        await Run($"""
+            Dim d As Date, lo As Date, n As Integer, x As Variant
+            d = #12/31/9999#
+            lo = #1/1/100#
+            n = 1
+            On Error Resume Next
+            x = {expression}
+            Debug.Print Err.Number
+            """);
+
+        AssertDebugLog([new Vb6Value(6L)]);
+    }
+
     [Fact]
     public async Task DateComparison_IsBoolean()
     {
