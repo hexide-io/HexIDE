@@ -48,6 +48,12 @@ internal static class ProjectSmokeService
         var messages = new List<string>();
         windows.MessageBox(Arg.Any<string>(), Arg.Any<string>(), Arg.Any<MessageBoxButtons>(), Arg.Any<MessageBoxIcon>())
             .Returns(ci => { messages.Add(ci.ArgAt<string>(0)); return Task.FromResult(MessageBoxResult.Ok); });
+        // A project with members in a sibling folder (#5845) saves them outside its own folder, which asks first (#5920).
+        // This works on a scratch copy of the project, so writing there is safe, and the copy is the only place it saves.
+        windows.MessageBox(Arg.Is<string>(text => text.StartsWith("Str.Dialog.SaveOutside.Prompt", StringComparison.Ordinal)),
+                Arg.Any<string?>(), Arg.Any<MessageBoxButtons>(), Arg.Any<MessageBoxIcon>(), Arg.Any<Avalonia.Controls.Window?>(),
+                Arg.Any<MessageBoxLayout>())
+            .Returns(ci => { messages.Add(ci.ArgAt<string>(0)); return Task.FromResult(MessageBoxResult.Yes); });
         var localization = Substitute.For<ILocalizationService>();
         localization.GetString(Arg.Any<string>()).Returns(ci => ci.Arg<string>() + " {0}");
         var sidecar = Substitute.For<IUserSidecarService>();

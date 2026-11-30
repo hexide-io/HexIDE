@@ -287,7 +287,7 @@ public partial class DISetup
                 ctx.Inject<AddinProjectTemplateService>(out var templates);
                 ctx.Inject<CodeTrust>(out var trust);
                 return new ProjectService(newProjectVm, windowManager, eventBus, projectManager, recentProjects, referenceLibraryService, sidecar, baselineStore, localization, headerRefresher, componentRegistry, archives, lspClient,
-                    contributed, documents, templates, trust);
+                    contributed, documents, templates, trust, HexIDE.Projects.OutsideSaveConsent.InProfile());
             })
             .Bind().As(Singleton).To(ctx =>
             {

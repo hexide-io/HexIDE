@@ -38,4 +38,58 @@ internal static class ConfinedPath
             ? full
             : null;
     }
+
+    /// <summary>
+    /// Whether <paramref name="path"/> lies in <paramref name="folder"/> or below it, once every link on the way to each has
+    /// been followed (#5920). A junction inside the folder that leads elsewhere is outside it, since a write goes where the
+    /// link leads; a folder reached through a link counts as where it leads too.
+    /// </summary>
+    internal static bool IsWithin(string folder, string path)
+    {
+        if (Resolve(Path.GetFullPath(folder)) is not { } inside || Resolve(Path.GetFullPath(path)) is not { } full)
+            return false;
+        inside = Path.TrimEndingDirectorySeparator(inside);
+        full = Path.TrimEndingDirectorySeparator(full);
+        return HostFilePath.Comparer.Equals(full, inside)
+               || full.Length > inside.Length && full[inside.Length] is '\\' or '/'
+                                              && HostFilePath.Comparer.Equals(full[..inside.Length], inside);
+    }
+
+    /// <summary>
+    /// A full path with each link on the way replaced by what it leads to, so the path names where a write would land. Only
+    /// each component's own attributes and a link's target are read, so nothing past a link is touched before its target is
+    /// known. A component that doesn't exist ends the walk, and the rest is kept as written. Null, which a caller judging
+    /// containment takes as outside, when a component's attributes or a link's target can't be read, or when the links run
+    /// more than 40 deep, as a loop does: a gate that can't see where a path leads mustn't guess (#5920).
+    /// </summary>
+    internal static string? Resolve(string full, int depth = 0)
+    {
+        if (depth > 40)
+            return null;
+        var current = Path.GetPathRoot(full) ?? "";
+        var parts = full[current.Length..].Split(['\\', '/'], StringSplitOptions.RemoveEmptyEntries);
+        for (var i = 0; i < parts.Length; i++)
+        {
+            current = Path.Combine(current, parts[i]);
+            FileAttributes attributes;
+            try { attributes = File.GetAttributes(current); }
+            catch (Exception e) when (e is FileNotFoundException or DirectoryNotFoundException)
+            {
+                return Path.Combine([current, .. parts[(i + 1)..]]);
+            }
+            catch (Exception) { return null; }
+            if ((attributes & FileAttributes.ReparsePoint) == 0)
+                continue;
+            FileSystemInfo link = (attributes & FileAttributes.Directory) != 0 ? new DirectoryInfo(current) : new FileInfo(current);
+            string? target;
+            try { target = link.LinkTarget; }
+            catch (Exception) { return null; }
+            // A reparse point that isn't a link, as a deduplicated or cloud file is, stays where it is.
+            if (target is null)
+                continue;
+            var next = Path.GetFullPath(target, Path.GetDirectoryName(current) ?? current);
+            return Resolve(Path.Combine([next, .. parts[(i + 1)..]]), depth + 1);
+        }
+        return current;
+    }
 }
