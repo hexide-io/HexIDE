@@ -187,6 +187,7 @@
     "Str.ContributedProject.MembershipReadOnly": "A(z) {0} projektet a(z) {1} nyitja meg: a fájljait az a program adja hozzá és távolítja el, amelyhez tartozik, nem a HexIDE.",
     "Str.ContributedProject.RemovedWithChanges": "A(z) {0} elemet kivette a projektből az a program, amelyhez a(z) {1} tartozik. Előbb menti a módosításait?",
     "Str.ContributedProject.NameTaken": "A(z) {0} kimaradt: a(z) {1} már egy modul neve itt: {2}.",
+    "Str.ContributedProject.MemberRefused": "Nem nyílt meg, mert egy másik számítógépet, eszközt vagy fájladatfolyamot nevez meg: {0}",
     "Str.ContributedProject.PropertiesReadOnly": "A(z) {0} projektet a(z) {1} nyitja meg: a tulajdonságait az a program állítja be, amelyhez tartozik, nem a HexIDE.",
     "Str.ContributedProject.ReferencesReadOnly": "A(z) {0} projektet a(z) {1} nyitja meg: a hivatkozásait az a program állítja be, amelyhez tartozik, nem a HexIDE.",
     "Str.ContributedProject.ComponentsReadOnly": "A(z) {0} projektet a(z) {1} nyitja meg: a összetevőit az a program állítja be, amelyhez tartozik, nem a HexIDE.",

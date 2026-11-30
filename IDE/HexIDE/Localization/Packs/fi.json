@@ -147,6 +147,7 @@
     "Str.ContributedProject.MembershipReadOnly": "{0} avataan apuohjelmalla {1}: sen tiedostot lisää ja poistaa ohjelma, johon se kuuluu, ei HexIDE.",
     "Str.ContributedProject.RemovedWithChanges": "Ohjelma, johon {1} kuuluu, poisti {0}:n projektista. Tallennetaanko muutoksesi ensin?",
     "Str.ContributedProject.NameTaken": "{0} jätettiin pois: {1} on jo projektin {2} moduulin nimi.",
+    "Str.ContributedProject.MemberRefused": "Ei avattu, koska se viittaa toiseen tietokoneeseen, laitteeseen tai tiedostovirtaan: {0}",
     "Str.ContributedProject.PropertiesReadOnly": "{0} avataan apuohjelmalla {1}: sen ominaisuudet määrittää ohjelma, johon se kuuluu, ei HexIDE.",
     "Str.ContributedProject.ReferencesReadOnly": "{0} avataan apuohjelmalla {1}: sen viittaukset määrittää ohjelma, johon se kuuluu, ei HexIDE.",
     "Str.ContributedProject.ComponentsReadOnly": "{0} avataan apuohjelmalla {1}: sen komponentit määrittää ohjelma, johon se kuuluu, ei HexIDE.",

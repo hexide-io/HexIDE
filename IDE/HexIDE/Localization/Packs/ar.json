@@ -180,6 +180,7 @@
     "Str.ContributedProject.MembershipReadOnly": "يفتح {1} المشروع {0}: يضيف ملفاته ويزيلها البرنامج الذي ينتمي إليه، لا HexIDE.",
     "Str.ContributedProject.RemovedWithChanges": "أزال البرنامج الذي ينتمي إليه {1} الملف {0}. هل تريد حفظ تغييراتك عليه أولاً؟",
     "Str.ContributedProject.NameTaken": "تُرك {0}: ‏{1} هو اسم وحدة نمطية موجودة في {2}.",
+    "Str.ContributedProject.MemberRefused": "لم يُفتح، لأنه يشير إلى كمبيوتر آخر أو جهاز أو دفق ملف: {0}",
     "Str.ContributedProject.PropertiesReadOnly": "يفتح {1} المشروع {0}: يحدد خصائصه البرنامج الذي ينتمي إليه، لا HexIDE.",
     "Str.ContributedProject.ReferencesReadOnly": "يفتح {1} المشروع {0}: يحدد مراجعه البرنامج الذي ينتمي إليه، لا HexIDE.",
     "Str.ContributedProject.ComponentsReadOnly": "يفتح {1} المشروع {0}: يحدد مكوّناته البرنامج الذي ينتمي إليه، لا HexIDE.",

@@ -181,6 +181,7 @@ public sealed class ContributedFormTests : IDisposable
             "Str.ContributedProject.RenderRefused" => "{0} wasn't written by {1}.",
             "Str.ContributedProject.WithdrawWithChanges" => "{0} has unsaved forms: {1}",
             "Str.ContributedProject.WithdrawnWithChanges" => "{0} has gone, and these weren't saved: {1}",
+            "Str.ContributedProject.MemberRefused" => "Not opened: {0}",
             var key => key + " {0} {1}",
         });
         var dock = Substitute.For<IDocumentDockService>();
@@ -761,6 +762,31 @@ public sealed class ContributedFormTests : IDisposable
         form.CanSaveFaithfully.Should().BeFalse("its render has a companion with nowhere beside the file to go");
         saved.Should().BeFalse();
         File.ReadAllBytes(elsewhere).Should().Equal(8);
+    }
+
+    public static bool CanLinkToAShare => OperatingSystem.IsWindows() && HexIDE.Tests.Infrastructure.SymbolicLinks.RunTests;
+
+    // Beside its form, but a link, and reading one to a share has Windows connect to the host (#5946, #5959). The reads are
+    // recorded, and only the form's own is real, so nothing here reaches 192.0.2.1 even if the companion were asked for.
+    [AvaloniaFact(Skip = "Needs Windows, and a symbolic link this machine can make.", SkipUnless = nameof(CanLinkToAShare))]
+    public async Task A_companion_linked_to_a_share_is_read_as_absent_and_the_load_says_so()
+    {
+        File.Delete(CompanionFile);
+        File.CreateSymbolicLink(CompanionFile, @"\\192.0.2.1\hexide\Main.sbin");
+        var asked = new List<string>();
+        _types.ReadFile = path =>
+        {
+            asked.Add(path);
+            return Task.FromResult(path == CompanionFile ? [9] : File.ReadAllBytes(path));
+        };
+        using var type = Contribute();
+
+        var form = await OpenedForm();
+
+        asked.Should().Contain(FormFile).And.NotContain(CompanionFile);
+        _forms.Reads.Single().Companion.Should().BeNull();
+        form.Name.Should().Be("Main");
+        await ToldOf("Not opened: " + CompanionFile);
     }
 
     [AvaloniaFact]

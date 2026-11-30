@@ -147,6 +147,7 @@
     "Str.ContributedProject.MembershipReadOnly": "Το {0} ανοίγει από το {1}: τα αρχεία του προστίθενται και αφαιρούνται από το πρόγραμμα στο οποίο ανήκει, όχι από το HexIDE.",
     "Str.ContributedProject.RemovedWithChanges": "Το πρόγραμμα στο οποίο ανήκει το {1} αφαίρεσε το {0} από το έργο. Να αποθηκευτούν πρώτα οι αλλαγές σας;",
     "Str.ContributedProject.NameTaken": "Το {0} παραλείφθηκε: το {1} είναι ήδη όνομα λειτουργικής μονάδας στο {2}.",
+    "Str.ContributedProject.MemberRefused": "Δεν άνοιξε, επειδή ορίζει άλλον υπολογιστή, συσκευή ή ροή αρχείου: {0}",
     "Str.ContributedProject.PropertiesReadOnly": "Το {0} ανοίγει από το {1}: οι ιδιότητές του ορίζονται από το πρόγραμμα στο οποίο ανήκει, όχι από το HexIDE.",
     "Str.ContributedProject.ReferencesReadOnly": "Το {0} ανοίγει από το {1}: οι αναφορές του ορίζονται από το πρόγραμμα στο οποίο ανήκει, όχι από το HexIDE.",
     "Str.ContributedProject.ComponentsReadOnly": "Το {0} ανοίγει από το {1}: τα στοιχεία του ορίζονται από το πρόγραμμα στο οποίο ανήκει, όχι από το HexIDE.",

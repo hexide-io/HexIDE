@@ -180,6 +180,7 @@
     "Str.ContributedProject.MembershipReadOnly": "{0} est ouvert par {1} : ses fichiers sont ajoutés et retirés par le programme auquel il appartient, et non par HexIDE.",
     "Str.ContributedProject.RemovedWithChanges": "{0} a été retiré de {1} par le programme auquel il appartient. Enregistrer d'abord vos modifications ?",
     "Str.ContributedProject.NameTaken": "{0} a été laissé de côté : {1} est déjà le nom d'un module de {2}.",
+    "Str.ContributedProject.MemberRefused": "Non ouvert, car il désigne un autre ordinateur, un périphérique ou un flux de fichier: {0}",
     "Str.ContributedProject.PropertiesReadOnly": "{0} est ouvert par {1} : ses propriétés sont définies par le programme auquel il appartient, et non par HexIDE.",
     "Str.ContributedProject.ReferencesReadOnly": "{0} est ouvert par {1} : ses références sont définies par le programme auquel il appartient, et non par HexIDE.",
     "Str.ContributedProject.ComponentsReadOnly": "{0} est ouvert par {1} : ses composants sont définis par le programme auquel il appartient, et non par HexIDE.",
