@@ -99,6 +99,7 @@
     "Str.MakeProject.RuntimeNotFound": "За да създадете програма, първо компилирайте самостоятелната среда за изпълнение. HexIDE потърси в {0}, но не намери {1}. Разделът „Making a program“ в README обяснява как.",
     "Str.MakeProject.Failed": "Програмата не е създадена. Възникна грешка:\n{0}",
     "Str.ProjectLoad.ModuleFailed": "Модулът {0} не може да се зареди: {1}",
+    "Str.ProjectLoad.NotARegularFile": "{0} не беше отворен, защото не е обикновен файл: той е устройство, канал или нещо подобно.",
     "Str.ProjectLoad.FormNotFound": "Файлът на формуляра не е намерен: {0}",
     "Str.ProjectLoad.MemberNotFound": "Файлът на проекта не е намерен: {0}",
     "Str.ProjectLoad.FormFailed": "Формулярът {0} не може да се зареди",

@@ -94,6 +94,7 @@
     "Str.Vb6Toolchain.RunFailedTitle": "A Execução Falhou",
     "Str.ProjectRunner.NotImplementedYet": "O HexIDE ainda não implementa isto:\n\n{0}",
     "Str.ProjectLoad.ModuleFailed": "Não foi possível carregar o módulo {0}: {1}",
+    "Str.ProjectLoad.NotARegularFile": "{0} não foi aberto porque não é um ficheiro normal: é um dispositivo, um canal ou algo semelhante.",
     "Str.ProjectLoad.MemberNotFound": "Arquivo do projeto não encontrado: {0}",
     "Str.ProjectLoad.FormNotFound": "Ficheiro de formulário não encontrado: {0}",
     "Str.ProjectLoad.FormFailed": "Não foi possível carregar o formulário {0}",

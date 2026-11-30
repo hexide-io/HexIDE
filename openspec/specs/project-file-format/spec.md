@@ -179,6 +179,14 @@ name a built-in reader or writer.
 - **WHEN** the user opens a `.vbp`
 - **THEN** the project, and every member its file names, is read through the format
 
+#### Scenario: A member or companion is a device or pipe on Unix
+- **GIVEN** Linux or macOS reports that a member or companion path leads to a non-regular file, following links
+- **WHEN** the VB6 project loader reaches that file
+- **THEN** it refuses the file before opening it (#5964)
+- **AND** a refused member is reported by its project-file path and its item line is preserved
+- **AND** a refused companion is treated as absent, allowing its designer file to load
+- **AND** regular files and links to regular files still load, and Windows behavior is unchanged
+
 ### Requirement: A format SHALL only render, and the IDE SHALL write
 A format SHALL render a file's text and companion and SHALL write nothing: the IDE SHALL do the writing itself, atomically,
 with the companion before the text (#3564). A render SHALL change nothing, and the same model SHALL render the same text,

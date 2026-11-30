@@ -94,6 +94,7 @@
     "Str.Vb6Toolchain.RunFailedTitle": "Kørsel mislykkedes",
     "Str.ProjectRunner.NotImplementedYet": "HexIDE har endnu ikke implementeret dette:\n\n{0}",
     "Str.ProjectLoad.ModuleFailed": "Kunne ikke indlæse modulet {0}: {1}",
+    "Str.ProjectLoad.NotARegularFile": "{0} blev ikke åbnet, fordi det ikke er en almindelig fil: det er en enhed, en pipe eller lignende.",
     "Str.ProjectLoad.MemberNotFound": "Projektfilen blev ikke fundet: {0}",
     "Str.ProjectLoad.FormNotFound": "Formularfilen blev ikke fundet: {0}",
     "Str.ProjectLoad.FormFailed": "Kunne ikke indlæse formularen {0}",

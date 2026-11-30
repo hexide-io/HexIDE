@@ -94,6 +94,7 @@
     "Str.Vb6Toolchain.RunFailedTitle": "실행 실패",
     "Str.ProjectRunner.NotImplementedYet": "HexIDE는 아직 다음을 구현하지 않았습니다:\n\n{0}",
     "Str.ProjectLoad.ModuleFailed": "모듈 {0}을(를) 불러오지 못했습니다: {1}",
+    "Str.ProjectLoad.NotARegularFile": "{0}은(는) 일반 파일이 아니라 장치, 파이프 등이므로 열리지 않았습니다.",
     "Str.ProjectLoad.MemberNotFound": "프로젝트 파일을 찾을 수 없습니다: {0}",
     "Str.ProjectLoad.FormNotFound": "폼 파일을 찾을 수 없습니다: {0}",
     "Str.ProjectLoad.FormFailed": "폼 {0}을(를) 불러오지 못했습니다",

@@ -99,6 +99,7 @@
     "Str.MakeProject.RuntimeNotFound": "Per generar un programa, compileu primer l'entorn d'execució autònom. HexIDE ha cercat a {0} i no hi ha trobat {1}. L'apartat «Making a program» del README explica com fer-ho.",
     "Str.MakeProject.Failed": "No s'ha generat el programa. S'ha produït un error:\n{0}",
     "Str.ProjectLoad.ModuleFailed": "No s'ha pogut carregar el mòdul {0}: {1}",
+    "Str.ProjectLoad.NotARegularFile": "No s'ha obert {0} perquè no és un fitxer ordinari: és un dispositiu, una canonada o similar.",
     "Str.ProjectLoad.FormNotFound": "No s'ha trobat el fitxer de formulari: {0}",
     "Str.ProjectLoad.MemberNotFound": "No s’ha trobat el fitxer del projecte: {0}",
     "Str.ProjectLoad.FormFailed": "No s'ha pogut carregar el formulari {0}",

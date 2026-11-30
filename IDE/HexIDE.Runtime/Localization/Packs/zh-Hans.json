@@ -94,6 +94,7 @@
     "Str.Vb6Toolchain.RunFailedTitle": "运行失败",
     "Str.ProjectRunner.NotImplementedYet": "HexIDE 尚未实现此功能：\n\n{0}",
     "Str.ProjectLoad.ModuleFailed": "无法加载模块 {0}：{1}",
+    "Str.ProjectLoad.NotARegularFile": "未打开 {0}，因为它不是普通文件，而是设备、管道或类似对象。",
     "Str.ProjectLoad.MemberNotFound": "找不到项目文件：{0}",
     "Str.ProjectLoad.FormNotFound": "找不到窗体文件：{0}",
     "Str.ProjectLoad.FormFailed": "无法加载窗体 {0}",

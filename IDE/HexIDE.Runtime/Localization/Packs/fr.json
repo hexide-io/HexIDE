@@ -94,6 +94,7 @@
     "Str.Vb6Toolchain.RunFailedTitle": "Échec de l'exécution",
     "Str.ProjectRunner.NotImplementedYet": "HexIDE ne prend pas encore en charge ceci :\n\n{0}",
     "Str.ProjectLoad.ModuleFailed": "Impossible de charger le module {0} : {1}",
+    "Str.ProjectLoad.NotARegularFile": "{0} n'a pas été ouvert, car ce n'est pas un fichier ordinaire : il s'agit d'un périphérique, d'un tube ou d'un objet similaire.",
     "Str.ProjectLoad.MemberNotFound": "Fichier du projet introuvable : {0}",
     "Str.ProjectLoad.FormNotFound": "Fichier de feuille introuvable : {0}",
     "Str.ProjectLoad.FormFailed": "Impossible de charger la feuille {0}",

@@ -94,6 +94,7 @@
     "Str.Vb6Toolchain.RunFailedTitle": "Uitvoeren mislukt",
     "Str.ProjectRunner.NotImplementedYet": "HexIDE implementeert dit nog niet:\n\n{0}",
     "Str.ProjectLoad.ModuleFailed": "Kan module {0} niet laden: {1}",
+    "Str.ProjectLoad.NotARegularFile": "{0} is niet geopend, omdat het geen gewoon bestand is: het is een apparaat, een pijp of iets dergelijks.",
     "Str.ProjectLoad.MemberNotFound": "Projectbestand niet gevonden: {0}",
     "Str.ProjectLoad.FormNotFound": "Formulierbestand niet gevonden: {0}",
     "Str.ProjectLoad.FormFailed": "Kan formulier {0} niet laden",

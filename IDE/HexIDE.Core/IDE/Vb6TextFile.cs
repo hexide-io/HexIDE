@@ -3,6 +3,7 @@ using System.IO;
 using System.Linq;
 using System.Text;
 using System.Threading.Tasks;
+using HexIDE.IO;
 
 namespace HexIDE.IDE;
 
@@ -183,6 +184,8 @@ public static class Vb6TextFile
     public static async Task<(string Text, byte[] Bytes, Vb6TextEncoding Encoding, bool ByteForByte)> ReadDocumentAsync(
         string path, Vb6TextEncoding? lastReadIn = null, Vb6TextEncoding? ansi = null, Vb6TextEncoding? recorded = null)
     {
+        if (RegularFile.IsKnownIrregular(path))
+            throw new NotARegularFileException(path);
         var bytes = await File.ReadAllBytesAsync(path);
         var (text, encoding, byteForByte) = ReadDocument(bytes, lastReadIn, ansi, recorded);
         return (text, bytes, encoding, byteForByte);
