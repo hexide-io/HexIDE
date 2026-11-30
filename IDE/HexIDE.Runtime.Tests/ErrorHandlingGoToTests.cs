@@ -30,22 +30,9 @@ public class ErrorHandlingGoToTests : BaseVBTestFixture
     [Fact]
     public async Task Resume_RetriesFaultingStatement_AfterHandlerFixesState()
     {
-        await Run(
-            "Sub Go()\n" +
-            "Dim ok\n" +
-            "ok = 0\n" +
-            "On Error GoTo Handler\n" +
-            "If ok = 0 Then\n" +
-            "Err.Raise 6\n" +      // faults on the first pass
-            "End If\n" +
-            "Debug.Print 42\n" +
-            "Exit Sub\n" +
-            "Handler:\n" +
-            "ok = 1\n" +           // fix the condition, then retry the whole If
-            "Resume\n" +
-            "End Sub\n" +
-            "Go\n");
-        AssertDebugLog([42]);
+        // R1 in rows-the-1368-rerun-overturned.md (oracle PR #5976).
+        await Run(NestedResumeTests.RetryAssignment(NestedResumeTests.IfBody));
+        AssertDebugLog(["5|1"]);
     }
 
     [Fact]

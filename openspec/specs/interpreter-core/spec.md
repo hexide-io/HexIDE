@@ -120,7 +120,7 @@ CommonDialog's existing enumeration restrictions remain unchanged.
 
 ### Requirement: GoSub and computed branches execute at procedure-level labels
 
-The interpreter SHALL execute GoSub, Return, On selector GoTo and On selector GoSub using nested passes of the procedure's top-level statement driver, following [#4726's measured rows G1–G35 and G41–G42](https://github.com/hexide-io/HexIDE/issues/4726). It SHALL preserve the existing label lookup, debugger gates and nested-granular Resume limitations.
+The interpreter SHALL execute GoSub, Return, On selector GoTo and On selector GoSub using nested passes of the procedure's top-level statement driver, following [#4726's measured rows G1–G35 and G41–G42](https://github.com/hexide-io/HexIDE/issues/4726). It SHALL preserve the existing label lookup and debugger gates.
 
 #### Scenario: Return and procedure exit
 - **WHEN** a GoSub routine executes Return
@@ -141,6 +141,20 @@ The interpreter SHALL execute GoSub, Return, On selector GoTo and On selector Go
 - **AND** a Resume in a nested pass reached from the active handler resumes the handler's error: Err is cleared, the handler traps again, and the pending GoSubs stay pending, so code a later Return comes back to runs outside the handler (#4880, oracle PR #4986)
 - **WHEN** pending GoSubs reach HexIDE's 2,000-level cap or the execution stack guard fails
 - **THEN** ordinary trappable error 28 allows the procedure's own handler to run, including Exit Sub and Resume Next
+
+### Requirement: A procedure's error handler can resume inside a block
+
+`Resume` SHALL retry the statement that raised and `Resume Next` SHALL continue at its successor inside the
+block, following [#5972's measured rows](https://github.com/hexide-io/HexIDE/issues/5972) (oracle PR #5976).
+
+#### Scenario: A fault inside a selected branch, loop iteration or With block
+- **WHEN** the procedure's handler resumes a fault inside an If branch, Case body, loop body or With block
+- **THEN** execution continues in the selected branch or current loop iteration, with its original With target
+- **AND** the branch tests, selector, loop header and With target are evaluated only as ordinary execution reaches them
+
+#### Scenario: Resume Next after a header fault
+- **WHEN** a procedure's handler executes Resume Next after a fault in an If condition, Case test or pre-tested loop header
+- **THEN** execution goes to the body guarded by that header, following the [#839 measurements](../../../docs/vb6-fidelity-oracle/resume-next-into-a-block.md)
 
 ### Requirement: Set checks intrinsic control classes before storing
 
