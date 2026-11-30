@@ -290,6 +290,11 @@ which members were not opened, and SHALL keep each one's line, as it keeps a mis
 - **WHEN** a member path holds a `:` anywhere but a drive letter's, such as `Module=Hidden; Hidden.bas:secret`
 - **THEN** it is not loaded, even where that stream exists
 
+#### Scenario: A companion binary linked to another computer
+- **WHEN** a form's `.frx`, a UserControl's `.ctx` or a property page's `.pgx` is a link that leads to another computer
+- **THEN** it is not read, when the project loads or when the IDE reloads, adds or compares the file (#5946)
+- **AND** the load says so, and a form citing records in it can't be saved, as with any missing companion
+
 #### Scenario: A project on a network share
 - **WHEN** the project file itself was opened from a network share
 - **THEN** its members on that same share load as before

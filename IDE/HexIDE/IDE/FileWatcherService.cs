@@ -524,6 +524,13 @@ public sealed class FileWatcherService : IFileWatcherService
 
     private static bool TryReadAllBytes(string path, out byte[] bytes)
     {
+        // A changed file in a project's folder can be a link, a companion's included, and reading one to a share has
+        // Windows connect to the host (#5946). One that leads elsewhere is left unread, as a file that couldn't be read.
+        if (!HexIDE.IO.LocalPath.IsLocal(Path.GetFullPath(path)))
+        {
+            bytes = [];
+            return false;
+        }
         for (var attempt = 0; attempt < 3; attempt++)
         {
             try

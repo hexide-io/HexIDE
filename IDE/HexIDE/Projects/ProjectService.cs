@@ -1838,7 +1838,7 @@ public partial class ProjectService : IProjectService
         RecordRead(path, sourceBytes);
 
         byte[]? companion = null;
-        if (reader.CompanionPath(path) is { } companionPath && File.Exists(companionPath))
+        if (reader.CompanionPath(path) is { } companionPath && CompanionReachable(companionPath) && File.Exists(companionPath))
         {
             companion = await File.ReadAllBytesAsync(companionPath);
             RecordRead(companionPath, companion);
@@ -3057,9 +3057,24 @@ public partial class ProjectService : IProjectService
     /// path then deletes the companion it never read. It records nothing: each caller records the companion with
     /// <see cref="RecordRead"/> once the file it belongs to has been accepted, so a refused file leaves no baseline (#4476).
     /// </summary>
+    /// <summary>
+    /// Whether a designer file's companion may be read (#5946). Its name follows its member's, but the file can be a link,
+    /// and reading one to a share has Windows connect to the host, offering the signed-in account's credentials. Asking
+    /// whether it exists reads only the link, which stays local. One that leads elsewhere is read as absent, so a form
+    /// citing records in it can't be saved, as with any missing companion.
+    /// </summary>
+    internal static bool CompanionReachable(string companionPath)
+    {
+        if (HexIDE.IO.LocalPath.IsLocal(Path.GetFullPath(companionPath)))
+            return true;
+        Log.Warning("ProjectService: not reading {Path}, which leads to another computer", companionPath);
+        return false;
+    }
+
     private async Task<(string Path, byte[] Bytes)?> ReadCompanion(string sourceFilePath, IFormFileReader reader)
     {
-        if (reader.CompanionPath(sourceFilePath) is not { } companionPath || !File.Exists(companionPath))
+        if (reader.CompanionPath(sourceFilePath) is not { } companionPath || !CompanionReachable(companionPath)
+            || !File.Exists(companionPath))
             return null;
 
         return (companionPath, await File.ReadAllBytesAsync(companionPath));

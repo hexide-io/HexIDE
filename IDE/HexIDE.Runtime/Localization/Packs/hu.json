@@ -103,6 +103,7 @@
     "Str.ProjectLoad.FormNotFound": "Az űrlapfájl nem található: {0}",
     "Str.ProjectLoad.MemberNotFound": "A projektfájl nem található: {0}",
     "Str.ProjectLoad.MemberRefused": "Nem nyílt meg, mert egy másik számítógépet, eszközt vagy fájladatfolyamot nevez meg: {0}",
+    "Str.ProjectLoad.CompanionRefused": "Nem lett beolvasva, mert egy másik számítógépre vezet: {0}",
     "Str.ProjectLoad.FormFailed": "A(z) {0} űrlap betöltése sikertelen",
     "Str.ProjectLoad.FormFailedWithReason": "A(z) {0} űrlap betöltése sikertelen: {1}",
     "Str.ProjectLoad.ParseFailed": "Az űrlapfájl elemzése sikertelen: {0}",

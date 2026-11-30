@@ -84,7 +84,9 @@ public partial class ProjectService
         && baseline.Render == FileHasher.Hash(rendered)
         && baseline.CompanionRender == (companion is { Length: > 0 } ? FileHasher.Hash(companion) : null);
 
-    private static string? DiskHash(string path) => File.Exists(path) ? FileHasher.Hash(File.ReadAllBytes(path)) : null;
+    // A path that leads to another computer, a linked companion's (#5946), is read as absent rather than contacting its host.
+    private static string? DiskHash(string path) =>
+        CompanionReachable(path) && File.Exists(path) ? FileHasher.Hash(File.ReadAllBytes(path)) : null;
 
     private bool CopyDiskChanged(object member, string path)
     {
