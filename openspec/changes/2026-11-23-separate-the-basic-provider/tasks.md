@@ -9,7 +9,7 @@ Each slice removes its rows from the guard's list. Sizes and owners are in the p
 - [x] 2.1 The guard: a test fails on a product reference into a provider assembly that its list doesn't name, and on a listed one that has gone (#5388).
 - [x] 2.2 The run engine behind an interface that `ProjectRunnerService` calls, with `DISetup`'s debugger wiring (slice 2 folded in: its other uses already go through Core's interface).
 - [x] 2.3 The running controls: the eight files that use them.
-- [ ] 2.4 A provider-fed designer: the component registry and Toolbox, "is this a form" checks, the designer's preview, and the Object Browser's in-box members.
+- [x] 2.4 A provider-fed designer: the component registry and Toolbox, "is this a form" checks, the designer's preview, and the Object Browser's in-box members.
 - [x] 2.5 The VB6 file formats and code-window text: the text policy, path helpers, the project file format, and the designer's `.frx` helpers.
 - [x] 2.6 Language helpers through the language registration.
 - [x] 2.7 VB6 value types and the provider's resources in the IDE.
