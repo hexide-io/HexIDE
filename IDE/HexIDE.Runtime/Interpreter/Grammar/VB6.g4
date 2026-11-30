@@ -340,8 +340,9 @@ cp_ControlIdentifier
 
 // block ----------------------------------
 
+// A module block has no closing line for a trailing number to stand before (#5835).
 moduleBlock
-   : block
+   : block {$block.ctx.trailingLineNumbers() is null}?
    ;
 
 attributeStmt
@@ -349,11 +350,18 @@ attributeStmt
    ;
 
 block
-   : colonSep? emptyLineNumber* lineHead? blockStmt
+   : colonSep? (emptyLineNumber blockSep)* lineHead? blockStmt
      ( {!IfClosingHeadAhead()}? (colonSep blockStmt
-     | lineSep emptyLineNumber* lineHead? blockStmt
+     | lineSep (emptyLineNumber blockSep)* lineHead? blockStmt
      ))*
+     (lineSep trailingLineNumbers)?
      blockSep?
+   | trailingLineNumbers blockSep?
+   ;
+
+// A number can be the last line of a body, or its only line (#5835). Leave the final separator for the closer.
+trailingLineNumbers
+   : emptyLineNumber (lineSep emptyLineNumber)*
    ;
 
 // What may stand at the head of a LINE, before the first statement on it.
@@ -389,7 +397,7 @@ lineSep
 // carries an unclaimed number forward to the following blockStmt, which is exactly the semantics — and
 // `GoTo 10` over `10 Rem x` was measured landing on the statement after the remark.
 emptyLineNumber
-   : lineNumber WS? COLON? WS? blockSep
+   : lineNumber WS? COLON? WS?
    ;
 
 // A statement separator: a newline, a colon, or any run of them.
