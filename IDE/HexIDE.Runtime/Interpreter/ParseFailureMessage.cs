@@ -6,6 +6,9 @@ namespace HexIDE.Runtime.Interpreter;
 internal static class ParseFailureMessage
 {
     internal static (string Message, int Line) Classify(IRecognizer recognizer, int line)
+        => Classify(recognizer, line, preprocessed: false);
+
+    internal static (string Message, int Line) Classify(IRecognizer recognizer, int line, bool preprocessed)
     {
         if (recognizer is not VB6Parser parser || parser.TokenStream is not CommonTokenStream stream)
             return ("Syntax error", line);
@@ -64,6 +67,10 @@ internal static class ParseFailureMessage
                 procedure = null;
                 continue;
             }
+            // #5884: an unparsable directive survives preprocessing as an ordinary line.
+            if (preprocessed && first.Line <= line && (first.Type is VB6Lexer.MACRO_IF or VB6Lexer.MACRO_ELSEIF
+                || first.Text.Equals("#Const", StringComparison.OrdinalIgnoreCase)))
+                return (procedure is null ? "Expected: expression" : "Syntax error", first.Line);
             if (procedure is null)
                 continue;
             int? opener = first.Type switch

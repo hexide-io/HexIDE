@@ -260,6 +260,26 @@ A running form's default instance SHALL accept icon pictures or Nothing through 
 - **AND** reading a saved (None) before assignment remains unmeasured and refused as not implemented
 
 
+### Requirement: Unparsable conditional directives remain ordinary lines
+
+The interpreter SHALL treat an `#If`, `#ElseIf` or `#Const` whose expression does not parse, including a date
+literal that names no date, as an ordinary line, following [#5884's SP6 native and p-code measurements](https://github.com/hexide-io/HexIDE/issues/5884).
+
+#### Scenario: Inactive code skips the ordinary line
+- **WHEN** such a line is in an inactive branch
+- **THEN** it is skipped with that branch and opens no conditional block
+- **AND** a later orphaned directive is reported before ordinary code is parsed
+
+#### Scenario: Active code reports the scope's syntax error
+- **WHEN** such a line is active and no directive structure error takes precedence
+- **THEN** it reports "Expected: expression" at module level or "Syntax error" inside a procedure, on that line
+
+#### Scenario: A stray directive has its own message
+- **WHEN** an `#Else`, `#ElseIf` or `#End If` has no preceding `#If`
+- **THEN** `#Else` reports "An # Else clause must be preceded by an # If"
+- **AND** `#ElseIf` reports "An # ElseIf must be preceded by an # If or # ElseIf and followed by an # Else or # EndIf"
+- **AND** `#End If` reports "An # ElseIf, # Else, or # EndIf must be preceded by an # If clause"
+
 ### Requirement: Predefined conditional constants follow the project target and host
 
 Interpreter runs and default code-window greying SHALL select predefined constants by the project's

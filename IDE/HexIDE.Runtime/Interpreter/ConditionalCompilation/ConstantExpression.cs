@@ -63,6 +63,9 @@ internal static class ConstantExpression
             {
                 if (item.Depth > ParseDepthGuard.DefaultMaxDepth)
                     return null;
+                // #5884: a date that names no date makes this ordinary code, even in an inactive branch.
+                if (item.Node is VB6Parser.LiteralContext literal && literal.DATELITERAL() is not null)
+                    ExpressionExecutor.LiteralValue(literal);
                 for (var i = 0; i < item.Node.ChildCount; i++)
                     pending.Push((item.Node.GetChild(i), item.Depth + 1));
             }
@@ -79,16 +82,11 @@ internal static class ConstantExpression
     /// is a Variant holding 0.
     /// </summary>
     internal static Vb6Value Evaluate(VB6Parser.ValueStmtContext expression, Func<string, Vb6Value> lookup,
-        bool callsReadZero, bool isConstant)
+        bool callsReadZero)
     {
         try
         {
             return Value(expression, lookup, callsReadZero);
-        }
-        catch (VBInvalidDateLiteralException) when (isConstant)
-        {
-            // #5877, oracle PR #5882: an invalid date literal in a #Const is "Expected: expression".
-            throw new VBCompileErrorException("Expected: expression");
         }
         catch (VBRunTimeException e)
         {

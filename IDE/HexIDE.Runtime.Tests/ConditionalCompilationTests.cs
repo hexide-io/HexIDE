@@ -79,6 +79,66 @@ public class ConditionalCompilationTests : BaseVBTestFixture
         error.Line.Should().Be(2);
     }
 
+    // #5884's table, measured on vb6.exe 6.00.9782, native and p-code, 2026-11-30:
+    // https://github.com/hexide-io/HexIDE/issues/5884. An invalid date makes the line ordinary code.
+    public static TheoryData<string, string?, int> InvalidDirectiveRows => new()
+    {
+        { "Sub Main()\n#If 0 Then\n#ElseIf #31/2/1999# Then\nThis Is Not Code ((\n#End If\nEnd Sub", null, 0 },
+        { "Sub Main()\n#If 0 Then\nThis Is Not Code ((\n#ElseIf #31/2/1999# Then\nThis Is Not Code ((\n#Else\nDebug.Print 3\n#End If\nEnd Sub", null, 0 },
+        { "#If 0 Then\n#Const S = #31/2/1999#\n#End If\nSub Main()\nEnd Sub", null, 0 },
+        { "Sub Main()\n#If #31/2/1999# Then\nDebug.Print 1\n#End If\nEnd Sub",
+            "An # ElseIf, # Else, or # EndIf must be preceded by an # If clause", 6 },
+        { "Sub Main()\n#If #31/2/1999# Then\nDebug.Print 1\n#Else\nDebug.Print 1\n#End If\nEnd Sub",
+            "An # Else clause must be preceded by an # If", 6 },
+        { "Sub Main()\n#If 0 Then\n#If #31/2/1999# Then\nDebug.Print 1\n#End If\n#End If\nEnd Sub",
+            "An # ElseIf, # Else, or # EndIf must be preceded by an # If clause", 8 },
+        { "Sub Main()\n#If #31/2/1999# Then\nDebug.Print 1\nEnd Sub", "Syntax error", 4 },
+        { "Sub Main()\n#If 1 Then\nDebug.Print 1\n#ElseIf #31/2/1999# Then\nDebug.Print 1\n#End If\nEnd Sub",
+            "Syntax error", 6 },
+        { "Sub Main()\n#If 1 Then\n#If #31/2/1999# Then\nDebug.Print 1\n#End If\nEnd Sub", "Syntax error", 5 },
+        { "Sub Main()\n#Const S = #31/2/1999#\nEnd Sub", "Syntax error", 4 },
+        { "#Const S = #31/2/1999#", "Expected: expression", 3 },
+        { "#If #31/2/1999# Then", "Expected: expression", 3 },
+        { "#If 1 + Then", "Expected: expression", 3 },
+        { "#Const S = 1 +", "Expected: expression", 3 },
+        { "Sub Main()\n#If 1 + Then\nDebug.Print 1\n#End If\nEnd Sub",
+            "An # ElseIf, # Else, or # EndIf must be preceded by an # If clause", 6 },
+        { "Sub Main()\n#If #12/31/1999# Then\nThis Is Not Code ((\n#End If\nEnd Sub", "Syntax error", 5 },
+        { "Sub Main()\n#Else\nDebug.Print 1\nEnd Sub", "An # Else clause must be preceded by an # If", 4 },
+        { "#Else", "An # Else clause must be preceded by an # If", 3 },
+        { "Sub Main()\n#ElseIf 1 Then\nDebug.Print 1\nEnd Sub",
+            "An # ElseIf must be preceded by an # If or # ElseIf and followed by an # Else or # EndIf", 4 },
+        { "Sub Main()\n#End If\nEnd Sub", "An # ElseIf, # Else, or # EndIf must be preceded by an # If clause", 4 },
+    };
+
+    [Theory]
+    [MemberData(nameof(InvalidDirectiveRows))]
+    public async Task An_unparsable_directive_is_an_ordinary_line_with_the_measured_message_and_line(
+        string body, string? message, int line)
+    {
+        var code = "Option Explicit\n\n" + body + "\n";
+        if (message is null)
+        {
+            await RunProgram(null, code);
+            return;
+        }
+        var run = () => RunProgram(null, code);
+        var error = (await run.Should().ThrowAsync<VBCompileErrorException>()).Which;
+        error.Message.ReplaceLineEndings("\n").Should().StartWith("Compile error:\n\n" + message);
+        error.Line.Should().Be(line);
+    }
+
+    // The raw syntax checker has not removed valid directives. Keep its existing diagnostic for code inside one.
+    [Fact]
+    public void The_raw_syntax_checker_does_not_blame_a_valid_directive_for_an_error_in_its_body()
+    {
+        var check = () => new SyntaxChecker().Run("#If 1 Then\nSub Main()\nx = = 1\nEnd Sub\n#End If\n");
+
+        var error = check.Should().Throw<VBCompileErrorException>().Which;
+        error.Message.ReplaceLineEndings("\n").Should().StartWith("Compile error:\n\nSyntax error\n");
+        error.Line.Should().Be(3);
+    }
+
     // #5877, measured by oracle PR #5878: vb6.exe builds this module in both native and p-code.
     [Fact]
     public async Task A_day_first_date_in_a_conditional_constant_loads()
