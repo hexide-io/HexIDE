@@ -83,9 +83,10 @@ The harness uses the file's path, as HexIDE does today; it does not resolve regi
 substitute library identities. An ActiveX EXE with no `Retained=` line is expected to gain `Retained=0` between
 `Unattended=0` and `ThreadPerObject=0`, as VB6's save adds it (#2459). Every other byte must match.
 File paths compare case-insensitively on Windows and macOS, ordinally on Linux. A reported save refusal is allowed, but never
-excuses changed bytes. The original corpus is untouched. Members outside the copied project's own
-directory are refused before saving; symbolic links are rejected. This conservative safety restriction
-can refuse projects with shared parent-directory modules that the IDE itself would save.
+excuses changed bytes. The original corpus is untouched. A member outside the scratch copy of the corpus root,
+by an absolute path or one that climbs out of it, is refused before saving, since saving it would write a file that
+isn't a copy; symbolic links are rejected. A member elsewhere in the copy, as a shared `..\Shared\Util.bas`
+beside the project's folder, is saved there as the IDE would save it (#5845).
 
 The JSON report is `TestResults/hexide-project-smoke-report.json` beside the IDE test assembly, with
 one result per project: opened, identical/different/refused save, differing relative file paths, expected reference-path `Normalisations`, and
