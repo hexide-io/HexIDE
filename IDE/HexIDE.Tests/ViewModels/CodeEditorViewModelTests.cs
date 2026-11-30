@@ -8,6 +8,7 @@ using HexIDE.Localization;
 using HexIDE.Lsp;
 using HexIDE.Lsp.Messages;
 using HexIDE.Projects;
+using HexIDE.Runtime.Components;
 using HexIDE.Runtime.Interpreter.ConditionalCompilation;
 using HexIDE.Runtime.ProjectElements;
 using HexIDE.Runtime.Serialization;
@@ -954,10 +955,8 @@ public class CodeEditorViewModelTests : IDisposable
     [InlineData(true, "UserControl")]
     public void RootEventEntry_UsesHandlerPrefix(bool userControl, string prefix)
     {
-        var control = CreateUserControl();
-        control.FormPart!.UpdateRootTypeName("VB.UserControl");
         var vm = userControl
-            ? CreateSut().Initialize(control)
+            ? CreateSut().Initialize(CreateUserControl())
             : CreateSut().Initialize(TestHelpers.CreateForm(name: "MainForm"));
 
         vm.ObjectNames.Should().Equal("(General)", prefix);
@@ -2371,7 +2370,8 @@ public class CodeEditorViewModelTests : IDisposable
     {
         var project = TestHelpers.CreateProject("UCProject");
         var module = new ModuleDefinition(project, "UserControl1", ModuleKind.UserControl);
-        var formPart = TestHelpers.CreateForm(owner: project, name: "UserControl1");
+        var rootClass = UserControlRootClass.Instance;
+        var formPart = FormDefinition.NewDesignerHalf(project, rootClass, module.Name, rootClass.VBTypeName);
         formPart.UpdateCode(code);
         if (!faithful)
             formPart.MarkUnfaithfulToSave(UnfaithfulSaveCause.UnreproducibleBinaryContent, "test");
