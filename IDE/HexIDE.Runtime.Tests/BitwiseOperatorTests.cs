@@ -144,4 +144,85 @@ public class BitwiseOperatorTests : BaseVBTestFixture
         await Run("Debug.Print CStr(CLng(5) Eqv CLng(3))\r\nDebug.Print CStr(CLng(5) Imp CLng(3))");
         AssertDebugLog(["-7", "-5"]);
     }
+
+    // #5876, oracle PR #5886: vb6.exe SP6, native and p-code, assigned to a Variant before reading its VarType.
+    [Theory]
+    [InlineData("0 And Null", "0", 2)]
+    [InlineData("Null And 0", "0", 2)]
+    [InlineData("False And Null", "False", 11)]
+    [InlineData("Null And False", "False", 11)]
+    [InlineData("CByte(0) And Null", "0", 17)]
+    [InlineData("0& And Null", "0", 3)]
+    [InlineData("0.4 And Null", "0", 3)]
+    [InlineData("CCur(0) And Null", "0", 3)]
+    [InlineData("CDec(0) And Null", "0", 3)]
+    [InlineData("CDate(0) And Null", "0", 3)]
+    [InlineData("\"0\" And Null", "0", 3)]
+    [InlineData("CDate(2) And Null", "Null", 1)]
+    [InlineData("Empty And Null", "0", 2)]
+    [InlineData("3 And Null", "Null", 1)]
+    [InlineData("-1 And Null", "Null", 1)]
+    [InlineData("True And Null", "Null", 1)]
+    [InlineData("0.6 And Null", "Null", 1)]
+    [InlineData("2.5 And Null", "Null", 1)]
+    [InlineData("\"3\" And Null", "Null", 1)]
+    [InlineData("Null And Null", "Null", 1)]
+    [InlineData("CDate(2) Or Null", "2", 3)]
+    [InlineData("3 Or Null", "3", 2)]
+    [InlineData("-1& Or Null", "-1", 3)]
+    [InlineData("True Or Null", "True", 11)]
+    [InlineData("Null Or True", "True", 11)]
+    [InlineData("CByte(255) Or Null", "255", 17)]
+    [InlineData("2.5 Or Null", "2", 3)]
+    [InlineData("\"3\" Or Null", "3", 3)]
+    [InlineData("CCur(3) Or Null", "3", 3)]
+    [InlineData("0 Or Null", "Null", 1)]
+    [InlineData("False Or Null", "Null", 1)]
+    [InlineData("0.4 Or Null", "Null", 1)]
+    [InlineData("Empty Or Null", "Null", 1)]
+    [InlineData("Null Or Null", "Null", 1)]
+    [InlineData("True Xor Null", "Null", 1)]
+    [InlineData("0 Xor Null", "Null", 1)]
+    [InlineData("2.5 Xor Null", "Null", 1)]
+    [InlineData("Null Xor Null", "Null", 1)]
+    [InlineData("Null Imp 3", "3", 2)]
+    [InlineData("0 Imp Null", "-1", 2)]
+    [InlineData("3 Imp Null", "-4", 2)]
+    [InlineData("Null Imp True", "True", 11)]
+    [InlineData("False Imp Null", "True", 11)]
+    [InlineData("Null Imp 0", "Null", 1)]
+    [InlineData("Null Imp False", "Null", 1)]
+    [InlineData("-1 Imp Null", "Null", 1)]
+    [InlineData("True Imp Null", "Null", 1)]
+    [InlineData("Null Imp Null", "Null", 1)]
+    [InlineData("Null And 0 Or 3", "3", 2)]
+    public async Task ABinaryOperatorWithNullReturnsTheMeasuredValueAndType(string expression, string expected, int varType)
+    {
+        await Run($"""
+            Dim result As Variant
+            result = {expression}
+            If IsNull(result) Then
+                Debug.Print "Null"
+            Else
+                Debug.Print CStr(result)
+            End If
+            Debug.Print CStr(VarType(result))
+            """);
+        AssertDebugLog([expected, varType.ToString(System.Globalization.CultureInfo.InvariantCulture)]);
+    }
+
+    [Theory]
+    [InlineData("And")]
+    [InlineData("Or")]
+    [InlineData("Xor")]
+    public async Task NullDoesNotHideAnUnconvertibleString(string op)
+    {
+        await Run($"""
+            Dim result As Variant
+            On Error Resume Next
+            result = "abc" {op} Null
+            Debug.Print CStr(Err.Number)
+            """);
+        AssertDebugLog(["13"]);
+    }
 }

@@ -25,6 +25,60 @@ public class ConditionalCompilationTests : BaseVBTestFixture
             await RunModules(module1, ("Module2", module2));
     }
 
+    // #5876 and oracle PR #5878: a #Const can hold Null, and the #If is the directive that refuses it.
+    [Theory]
+    [InlineData("Flag1", "True Xor Null")]
+    [InlineData("Flag3", "3 And Null")]
+    public async Task A_constant_expression_that_returns_Null_loads(string name, string expression)
+    {
+        await Run($"""
+            #Const {name} = {expression}
+
+            Public Function Corge1() As Long
+                Corge1 = 1
+            End Function
+
+            Debug.Print CStr(Corge1())
+            """);
+        AssertDebugLog(["1"]);
+    }
+
+    [Theory]
+    [InlineData("0 And Null", "false")]
+    [InlineData("True Or Null", "true")]
+    [InlineData("Null Imp True", "true")]
+    public async Task A_constant_with_a_deciding_operand_selects_its_branch(string expression, string branch)
+    {
+        await Run($"""
+            #Const F = {expression}
+            #If F Then
+                Debug.Print "true"
+            #Else
+                Debug.Print "false"
+            #End If
+            """);
+        AssertDebugLog([branch]);
+    }
+
+    [Theory]
+    [InlineData("3 And Null")]
+    [InlineData("True Xor Null")]
+    [InlineData("False Or Null")]
+    public async Task A_constant_that_returns_Null_is_refused_at_the_If(string expression)
+    {
+        var run = () => Run($"""
+            #Const F = {expression}
+            #If F Then
+                Debug.Print "true"
+            #Else
+                Debug.Print "false"
+            #End If
+            """);
+        var error = (await run.Should().ThrowAsync<VBCompileErrorException>())
+            .WithMessage("*Invalid use of Null*").Which;
+        error.Line.Should().Be(2);
+    }
+
     // #5877, measured by oracle PR #5878: vb6.exe builds this module in both native and p-code.
     [Fact]
     public async Task A_day_first_date_in_a_conditional_constant_loads()
