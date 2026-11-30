@@ -576,9 +576,12 @@ public class ReadOnlyGreyingTests : IDisposable
         var grey = ((ISolidColorBrush)view.FindResource("InactiveCodeTextBrush")!).Color;
         ColoursOn(editor, LineOf(editor, "Debug.Print 101")).Should().Contain(c => c != grey);
         await WaitForConditionalEvaluation(view);
+        // Finish the opening-time link request before observing what a target change sends.
+        await view.PendingDocumentLinks;
         lsp.ClearReceivedCalls();
         selector.SelectedIndex = target;
         await WaitForConditionalEvaluation(view);
+        await view.PendingDocumentLinks;
         selector.SelectedIndex.Should().Be(target);
         ColoursOn(editor, LineOf(editor, "Debug.Print 101")).Should().OnlyContain(c => c == grey);
         ColoursOn(editor, LineOf(editor, "Debug.Print 102")).Should().Contain(c => c != grey);
@@ -1171,7 +1174,7 @@ public class ReadOnlyGreyingTests : IDisposable
         System.IO.File.WriteAllText(path, "# Notes\none\ntwo\nthree\n");
         try
         {
-            using var vm = new RelatedDocumentEditorViewModel(lsp, Substitute.For<IWindowManager>(), Substitute.For<ILocalizationService>(), Substitute.For<HexIDE.IDE.ISettingsService>())
+            using var vm = new RelatedDocumentEditorViewModel(lsp, Substitute.For<IWindowManager>(), Substitute.For<ILocalizationService>(), Substitute.For<HexIDE.IDE.ISettingsService>(), editors: null)
                 .Initialize(new RelatedDocumentDefinition(new ProjectDefinition(VBProjectType.EXE, "P"), "notes.md", path));
             var view = new RelatedDocumentEditorView { DataContext = vm };
             var window = new Window { Content = view, Width = 900, Height = 700 };

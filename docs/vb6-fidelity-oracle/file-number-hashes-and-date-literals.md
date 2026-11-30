@@ -68,3 +68,47 @@ The error label returned `"ERR" & Err.Number`; neither build reached it. Both re
 This fixes the file-number collision without adding statement-context rules or claiming complete calendar validation.
 `FileNumberGrammarTests` in each test project guards the file tokens and preserved date tokens.
 
+## Which number of a date literal is the month, an invalid day, and a year below 100 (2026-11-30, #5877, SP6)
+
+**The obvious guesses, and what they miss:**
+- **That a date literal follows the machine's short-date order.** On a guest whose short date is `dd/MM/yyyy`, an
+  ambiguous literal still reads month first.
+- **That a literal whose first number can't be a month is refused.** It reads day first.
+- **That an explicit year below 100 is year 99.** `#1/1/0099#` is 1 January 1999.
+
+**Measured on vb6.exe 6.00.9782 (SP6)** in the oracle VM on 2026-11-30. The guest's user locale was `en-GB`, with short
+date `dd/MM/yyyy` and `iDate` 1. Each row is a module of its own in a Standard EXE with `Startup="Sub Main"`. It was written
+to the VM with CRLF line endings, and built with `/make` twice: as native code (`CompilationType=0`) and as p-code
+(`CompilationType=-1`). Every row gave the same answer both ways.
+
+**How the value rows were read.** Each sets `#Const S = <literal>` and tests `#If S = <serial>`, comparing against the
+date's serial number, not another literal, which could be ambiguous itself. Its `#Else` holds `This Is Not Code ((`, so a
+build that succeeds shows the literal is that date. One that fails there ("Line 8 : Syntax error") shows it isn't.
+
+| Literal | Compared with | vb6.exe | So it is |
+|---|---|---|---|
+| `#31-12-1999#` | 36525, 31 Dec 1999 | builds | 31 December 1999 |
+| `#13-01-1999#` | 36173, 13 Jan 1999 | builds | 13 January: day first, since 13 can't be a month |
+| `#13/01/1999#` | 36173 | builds | the same with `/` |
+| `#05-06-1999#` | 36286, 6 May 1999 | builds | **6 May: month first**, on a `dd/MM/yyyy` machine |
+| `#05-06-1999#` | 36316, 5 Jun 1999 | "Syntax error" at the `#Else` line | not 5 June |
+| `#05/06/1999#` | 36286 | builds | 6 May |
+| `#05/06/1999#` | 36316 | "Syntax error" at the `#Else` line | not 5 June |
+| `#1/1/0099#` | 36161, 1 Jan 1999 | builds | **1 January 1999** |
+
+**And where a literal holds no date:**
+
+| Probe | vb6.exe |
+|---|---|
+| `#Const S = #31/2/1999#` | **"Expected: expression"**, at the `#Const` line |
+| `#Const S = #2/31/1999#` | "Expected: expression", at the `#Const` line |
+| `d = #31/2/1999#` in a `Sub` | **"Syntax error"**, at that line |
+| `d = #1/1/0099#` in a `Sub` | builds |
+
+So the same invalid literal gets a different message in a directive and in code.
+
+**What resisted explanation, or wasn't asked:**
+- Why `0099` becomes 1999 is reasoned, not measured: the same two-digit-year window that `CDate` and `DateSerial` follow
+  ([A running program's locale](a-running-programs-locale-is-the-users-regional-settings.md)) would give 1999 for 99. No
+  other year below 100 was tried.
+- No other locale was tried, so "month first whatever the locale" rests on this one `en-GB` guest.
