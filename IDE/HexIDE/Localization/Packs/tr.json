@@ -86,6 +86,7 @@
     "Str.Debug.External.BreakpointOptionNotText": "'{1}' içindeki {2}. kesme noktası girdisi: '{0}' bir dize olmalıdır.",
     "Str.Debug.RunWith.Unavailable": "F5 bu projeyi {0} ile çalıştıracak şekilde ayarlı, ancak bu şu anda kullanılamıyor; bu yüzden proje IDE'de çalışıyor. Bundan sonra IDE'de çalıştırmak için Çalıştır > F5 çalıştırır > IDE'de seçeneğini belirleyin.",
     "Str.Debug.RunWith.Default": "F5, {0} çalıştırır. Çalıştır > F5 çalıştırır altında değiştirin.",
+    "Str.Debug.RunWith.ProfileRunnerUnavailable": "Profilde belirtilen {0} çalıştırıcısı bu proje için kullanılamıyor.",
     "Str.MainWindow.DeveloperModeNotice": "GELİŞTİRİCİ MODU",
     "Str.MainWindow.UnsignedAddinsNotice": "GELİŞTİRİCİ MODU, imzasız eklentiler yüklenebilir",
     "Str.MainWindow.RecoveryNotice": "Kurtarma oturumu — ayar değişiklikleri kaydedilmeyecek",

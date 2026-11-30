@@ -221,16 +221,21 @@ the session's cancellation, and End before the session has started ends it even 
 The session is then the same as a launch file's: one at a time, with the project's saved gutter marks, and conditions
 refused in the configuration.
 
-**What F5 runs.** F5 defaults to the interpreter for projects it runs. For a project opened by an add-in,
-F5 defaults to that same add-in's first registered debug launch, when it offers one that runs the project (#4111).
-The status bar names that launch and points to Run > F5 Runs once per project in a session. An explicit user choice,
-including In the IDE, always wins. **Run > F5 Runs** lists In the IDE
+**What F5 runs.** An explicit user choice, including In the IDE, always wins. Otherwise, F5 uses the profile's
+`defaultRunner` when that launch is registered and claims the project. If the profile's launch is unavailable for
+the project, the status bar reports it once per project in the session and F5 uses the usual default. See the
+[white-label guide](white-label.md#your-default-profile).
+
+The usual default is the interpreter for projects it runs. For a project opened by an add-in, F5 defaults to
+that same add-in's first registered debug launch, when it offers one that runs the project (#4111).
+The status bar names the default launch and points to Run > F5 Runs once per project in a session.
+**Run > F5 Runs** lists In the IDE
 and each contributed launch that runs the startup project, with the current choice checked. The choice is per project
 and per user, kept in the `.user.hexproj` sidecar as `runWith` by the add-in's id and the launch's title; choosing In the
 IDE records an empty `runWith` value. An absent `runWith` leaves the default in effect. **Run > Start Once With**
 runs a launch once without changing what F5 runs, and is shown while an add-in offers a launch for the startup project. F5 Runs is also shown while the project has a choice whose launch is gone.
 
-If the chosen launch is gone, because its add-in was removed or turned off, or no longer runs the project, F5 runs the
+If a stored launch choice is gone, because its add-in was removed or turned off, or no longer runs the project, F5 runs the
 project in the IDE and the status bar says so. The choice stays, for when the add-in is back, and shows under F5 Runs as
 not available, beside In the IDE, which sets it back. Only F5 and **Run > Start** follow the choice: stepping in from idle
 (F8), Run To Cursor from idle, Restart and Start With Full Compile run in the IDE, whatever F5 runs.

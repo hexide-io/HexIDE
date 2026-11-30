@@ -122,6 +122,7 @@
     "Str.Debug.External.BreakpointOptionNotText": "Položka zarážky {2} v '{1}': '{0}' musí být řetězec.",
     "Str.Debug.RunWith.Unavailable": "F5 je nastaveno spouštět tento projekt pomocí {0}, které teď není k dispozici, takže se spustí v IDE. Chcete-li ho od teď spouštět v IDE, zvolte V IDE v nabídce Spustit > F5 spouští.",
     "Str.Debug.RunWith.Default": "F5 spustí {0}. Změňte to v nabídce Spustit > F5 spouští.",
+    "Str.Debug.RunWith.ProfileRunnerUnavailable": "Spouštěč {0} určený v profilu není pro tento projekt dostupný.",
     "Str.MainWindow.DeveloperModeNotice": "REŽIM VÝVOJÁŘE",
     "Str.MainWindow.UnsignedAddinsNotice": "REŽIM VÝVOJÁŘE, lze načítat nepodepsané doplňky",
     "Str.MainWindow.RecoveryNotice": "Relace obnovení — změny nastavení nebudou uloženy",

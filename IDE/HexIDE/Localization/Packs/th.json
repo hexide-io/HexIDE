@@ -86,6 +86,7 @@
     "Str.Debug.External.BreakpointOptionNotText": "รายการจุดพัก {2} ใน '{1}': '{0}' ต้องเป็นสตริง",
     "Str.Debug.RunWith.Unavailable": "F5 ถูกตั้งให้เรียกใช้โปรเจกต์นี้ด้วย {0} ซึ่งขณะนี้ไม่พร้อมใช้งาน จึงเรียกใช้ใน IDE หากต้องการเรียกใช้ใน IDE ต่อจากนี้ ให้เลือก ใน IDE ที่ เรียกใช้ > F5 เรียกใช้",
     "Str.Debug.RunWith.Default": "F5 เรียกใช้ {0} เปลี่ยนได้ที่ เรียกใช้ > F5 เรียกใช้.",
+    "Str.Debug.RunWith.ProfileRunnerUnavailable": "ตัวเรียกใช้ {0} ที่ระบุในโปรไฟล์ไม่พร้อมใช้งานสำหรับโครงการนี้",
     "Str.MainWindow.DeveloperModeNotice": "โหมดนักพัฒนา",
     "Str.MainWindow.UnsignedAddinsNotice": "โหมดนักพัฒนา, สามารถโหลด Add-in ที่ไม่ได้ลงชื่อได้",
     "Str.MainWindow.RecoveryNotice": "เซสชันการกู้คืน — การเปลี่ยนแปลงการตั้งค่าจะไม่ถูกบันทึก",

@@ -122,6 +122,7 @@
     "Str.Debug.External.BreakpointOptionNotText": "Запис на точка на прекъсване {2} в '{1}': '{0}' трябва да е низ.",
     "Str.Debug.RunWith.Unavailable": "F5 е настроен да изпълнява този проект с {0}, който сега не е наличен, затова той се изпълнява в IDE. За да го изпълнявате в IDE занапред, изберете В IDE от Изпълнение > F5 изпълнява.",
     "Str.Debug.RunWith.Default": "F5 стартира {0}. Променете го от Изпълнение > F5 изпълнява.",
+    "Str.Debug.RunWith.ProfileRunnerUnavailable": "Средството за стартиране {0}, посочено в профила, не е налично за този проект.",
     "Str.MainWindow.DeveloperModeNotice": "РЕЖИМ ЗА РАЗРАБОТЧИЦИ",
     "Str.MainWindow.UnsignedAddinsNotice": "РЕЖИМ ЗА РАЗРАБОТЧИЦИ, могат да се зареждат неподписани добавки",
     "Str.MainWindow.RecoveryNotice": "Сесия за възстановяване — промените в настройките няма да бъдат запазени",

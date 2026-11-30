@@ -156,6 +156,7 @@
     "Str.Debug.External.BreakpointOptionNotText": "רשומת נקודת עצירה {2} ב-'{1}': '{0}' חייב להיות מחרוזת.",
     "Str.Debug.RunWith.Unavailable": "F5 מוגדר להריץ את הפרויקט הזה עם {0}, שאינו זמין כעת, ולכן הוא רץ בסביבת הפיתוח. כדי להריץ אותו בסביבת הפיתוח מעכשיו, בחר בסביבת הפיתוח תחת הרצה > F5 מריץ.",
     "Str.Debug.RunWith.Default": "F5 מפעיל את {0}. אפשר לשנות זאת תחת הרצה > F5 מריץ.",
+    "Str.Debug.RunWith.ProfileRunnerUnavailable": "המפעיל {0} שמוגדר בפרופיל אינו זמין לפרויקט הזה.",
     "Str.MainWindow.DeveloperModeNotice": "מצב מפתח",
     "Str.MainWindow.UnsignedAddinsNotice": "מצב מפתח, ניתן לטעון תוספים לא חתומים",
     "Str.MainWindow.RecoveryNotice": "הפעלת שחזור — שינויים בהגדרות לא יישמרו",

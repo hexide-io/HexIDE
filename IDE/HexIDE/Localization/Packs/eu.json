@@ -89,6 +89,7 @@
     "Str.Debug.External.BreakpointOptionNotText": "'{1}' fitxategiko {2}. eten-puntuaren sarrera: '{0}' kate bat izan behar da.",
     "Str.Debug.RunWith.Unavailable": "F5 proiektu hau {0} erabiliz exekutatzeko ezarrita dago, baina orain ez dago erabilgarri; beraz, IDEan exekutatzen da. Hemendik aurrera IDEan exekutatzeko, aukeratu IDEan, Exekutatu > F5-ek exekutatzen du atalean.",
     "Str.Debug.RunWith.Default": "F5 teklak {0} exekutatzen du. Aldatu Exekutatu > F5-ek exekutatzen du aukeran.",
+    "Str.Debug.RunWith.ProfileRunnerUnavailable": "Profilean zehaztutako {0} abiarazlea ez dago erabilgarri proiektu honetarako.",
     "Str.MainWindow.DeveloperModeNotice": "GARATZAILE MODUA",
     "Str.MainWindow.UnsignedAddinsNotice": "GARATZAILE MODUA, sinatu gabeko gehigarriak karga daitezke",
     "Str.MainWindow.RecoveryNotice": "Berreskuratze-saioa — ezarpenen aldaketak ez dira gordeko",

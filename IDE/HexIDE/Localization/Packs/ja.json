@@ -156,6 +156,7 @@
     "Str.Debug.External.BreakpointOptionNotText": "'{1}' のブレークポイント エントリ {2}: '{0}' は文字列である必要があります。",
     "Str.Debug.RunWith.Unavailable": "F5 はこのプロジェクトを {0} で実行するよう設定されていますが、現在使用できないため IDE 内で実行します。今後 IDE 内で実行するには、[実行] > [F5 の実行先] > [IDE 内] を選択してください。",
     "Str.Debug.RunWith.Default": "F5 は {0} を実行します。[実行] > [F5 の実行先] で変更できます。",
+    "Str.Debug.RunWith.ProfileRunnerUnavailable": "プロファイルで指定されたランナー {0} は、このプロジェクトでは使用できません。",
     "Str.MainWindow.DeveloperModeNotice": "開発者モード",
     "Str.MainWindow.UnsignedAddinsNotice": "開発者モード、署名のないアドインを読み込めます",
     "Str.MainWindow.RecoveryNotice": "回復セッション — 設定の変更は保存されません",

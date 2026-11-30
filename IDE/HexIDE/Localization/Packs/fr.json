@@ -122,6 +122,7 @@
     "Str.Debug.External.BreakpointOptionNotText": "Entrée de point d'arrêt {2} dans '{1}' : '{0}' doit être une chaîne.",
     "Str.Debug.RunWith.Unavailable": "F5 est réglé pour exécuter ce projet avec {0}, qui n'est pas disponible pour l'instant ; il s'exécute donc dans l'IDE. Pour l'exécuter dans l'IDE désormais, choisissez Dans l'IDE sous Exécution > F5 exécute.",
     "Str.Debug.RunWith.Default": "F5 lance {0}. Modifiez ce choix dans Exécution > F5 exécute.",
+    "Str.Debug.RunWith.ProfileRunnerUnavailable": "Le lanceur {0} indiqué dans le profil n’est pas disponible pour ce projet.",
     "Str.MainWindow.DeveloperModeNotice": "MODE DÉVELOPPEUR",
     "Str.MainWindow.UnsignedAddinsNotice": "MODE DÉVELOPPEUR, les compléments non signés peuvent être chargés",
     "Str.MainWindow.RecoveryNotice": "Session de récupération — les modifications des paramètres ne seront pas enregistrées",

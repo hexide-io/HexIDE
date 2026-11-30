@@ -86,6 +86,7 @@
     "Str.Debug.External.BreakpointOptionNotText": "Vnos prekinitvene točke {2} v '{1}': '{0}' mora biti niz.",
     "Str.Debug.RunWith.Unavailable": "F5 je nastavljen, da ta projekt zažene z {0}, ki zdaj ni na voljo, zato se izvaja v IDE. Če ga želite odslej izvajati v IDE, izberite V IDE pod Zagon > F5 izvaja.",
     "Str.Debug.RunWith.Default": "F5 zažene {0}. Spremenite izbiro v Zagon > F5 izvaja.",
+    "Str.Debug.RunWith.ProfileRunnerUnavailable": "Zaganjalnik {0}, določen v profilu, za ta projekt ni na voljo.",
     "Str.MainWindow.DeveloperModeNotice": "RAZVIJALSKI NAČIN",
     "Str.MainWindow.UnsignedAddinsNotice": "RAZVIJALSKI NAČIN, mogoče je naložiti nepodpisane dodatke",
     "Str.MainWindow.RecoveryNotice": "Obnovitvena seja — spremembe nastavitev ne bodo shranjene",

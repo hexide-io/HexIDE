@@ -123,6 +123,7 @@
     "Str.Debug.External.BreakpointOptionNotText": "Breakpoint entry {2} in '{1}': '{0}' must be a string.",
     "Str.Debug.RunWith.Unavailable": "F5 is set to run this project with {0}, which isn't available now, so it runs in the IDE. To run it in the IDE from now on, choose In the IDE under Run > F5 Runs.",
     "Str.Debug.RunWith.Default": "F5 runs {0}. Change it under Run > F5 Runs.",
+    "Str.Debug.RunWith.ProfileRunnerUnavailable": "The profile's runner {0} isn't available for this project.",
     "Str.MainWindow.DeveloperModeNotice": "DEVELOPER MODE",
     "Str.MainWindow.UnsignedAddinsNotice": "DEVELOPER MODE, unsigned add-ins can load",
     "Str.MainWindow.RecoveryNotice": "Recovery session — settings changes won't be saved",

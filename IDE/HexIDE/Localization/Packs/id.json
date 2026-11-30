@@ -123,6 +123,7 @@
     "Str.Debug.External.BreakpointOptionNotText": "Entri titik henti {2} di '{1}': '{0}' harus berupa string.",
     "Str.Debug.RunWith.Unavailable": "F5 diatur untuk menjalankan proyek ini dengan {0}, yang sekarang tidak tersedia, jadi proyek berjalan di IDE. Untuk menjalankannya di IDE mulai sekarang, pilih Di IDE pada Jalankan > F5 menjalankan.",
     "Str.Debug.RunWith.Default": "F5 menjalankan {0}. Ubah melalui Jalankan > F5 menjalankan.",
+    "Str.Debug.RunWith.ProfileRunnerUnavailable": "Peluncur {0} yang ditentukan dalam profil tidak tersedia untuk proyek ini.",
     "Str.MainWindow.DeveloperModeNotice": "MODE PENGEMBANG",
     "Str.MainWindow.UnsignedAddinsNotice": "MODE PENGEMBANG, add-in tanpa tanda tangan dapat dimuat",
     "Str.MainWindow.RecoveryNotice": "Sesi pemulihan — perubahan pengaturan tidak akan disimpan",
