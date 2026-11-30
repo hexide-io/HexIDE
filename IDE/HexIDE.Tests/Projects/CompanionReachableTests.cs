@@ -25,6 +25,30 @@ public sealed class CompanionReachableTests : IDisposable
         ProjectService.CompanionReachable(link).Should().BeFalse();
     }
 
+    // The watcher reads every changed file in a project's folder, a companion's included. A record of what it read shows a
+    // link to a share is left unread; timing can't, since Windows remembers a host that didn't answer and fails fast after.
+    [WindowsOnlyFact]
+    public void The_watcher_leaves_a_changed_file_linked_to_a_share_unread()
+    {
+        var link = Path.Combine(dir, "Form1.frx");
+        File.CreateSymbolicLink(link, @"\\192.0.2.1\hexide\Form1.frx");
+        var local = Path.Combine(dir, "Module1.bas");
+        File.WriteAllText(local, "x");
+        var read = new List<string>();
+        var original = HexIDE.IDE.FileWatcherService.ReadBytes;
+        HexIDE.IDE.FileWatcherService.ReadBytes = path => { read.Add(path); return original(path); };
+        try
+        {
+            HexIDE.IDE.FileWatcherService.TryReadAllBytes(link, out var linked).Should().BeFalse();
+            linked.Should().BeEmpty();
+            HexIDE.IDE.FileWatcherService.TryReadAllBytes(local, out var bytes).Should().BeTrue();
+            bytes.Should().Equal((byte)'x');
+        }
+        finally { HexIDE.IDE.FileWatcherService.ReadBytes = original; }
+
+        read.Should().Equal(local);
+    }
+
     [Fact]
     public void A_local_companion_is_reachable_and_so_is_one_not_there_yet()
     {

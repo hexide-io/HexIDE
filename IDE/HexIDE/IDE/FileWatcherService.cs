@@ -522,7 +522,10 @@ public sealed class FileWatcherService : IFileWatcherService
         catch { return string.Equals(a, b, StringComparison.OrdinalIgnoreCase); }
     }
 
-    private static bool TryReadAllBytes(string path, out byte[] bytes)
+    /// <summary>How the watcher reads a changed file; for tests, which record what is read (#5946).</summary>
+    internal static Func<string, byte[]> ReadBytes { get; set; } = File.ReadAllBytes;
+
+    internal static bool TryReadAllBytes(string path, out byte[] bytes)
     {
         // A changed file in a project's folder can be a link, a companion's included, and reading one to a share has
         // Windows connect to the host (#5946). One that leads elsewhere is left unread, as a file that couldn't be read.
@@ -535,7 +538,7 @@ public sealed class FileWatcherService : IFileWatcherService
         {
             try
             {
-                bytes = File.ReadAllBytes(path);
+                bytes = ReadBytes(path);
                 return true;
             }
             catch (FileNotFoundException) { break; }
