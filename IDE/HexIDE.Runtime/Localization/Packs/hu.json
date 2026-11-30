@@ -99,6 +99,7 @@
     "Str.MakeProject.RuntimeNotFound": "Programkészítéshez először fordítsa le az önálló futtatókörnyezetet. A HexIDE itt keresett: {0}, de nem találta ezt: {1}. A README „Making a program” része írja le a teendőket.",
     "Str.MakeProject.Failed": "A program nem készült el. Hiba történt:\n{0}",
     "Str.ProjectLoad.ModuleFailed": "A(z) {0} modul betöltése sikertelen: {1}",
+    "Str.ProjectLoad.NotARegularFile": "A(z) {0} nem lett megnyitva, mert nem közönséges fájl: eszköz, csővezeték vagy hasonló objektum.",
     "Str.ProjectLoad.FormNotFound": "Az űrlapfájl nem található: {0}",
     "Str.ProjectLoad.MemberNotFound": "A projektfájl nem található: {0}",
     "Str.ProjectLoad.FormFailed": "A(z) {0} űrlap betöltése sikertelen",

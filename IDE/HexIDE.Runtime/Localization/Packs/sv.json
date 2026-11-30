@@ -94,6 +94,7 @@
     "Str.Vb6Toolchain.RunFailedTitle": "Körningen misslyckades",
     "Str.ProjectRunner.NotImplementedYet": "HexIDE har ännu inte stöd för detta:\n\n{0}",
     "Str.ProjectLoad.ModuleFailed": "Det gick inte att läsa in modulen {0}: {1}",
+    "Str.ProjectLoad.NotARegularFile": "{0} öppnades inte eftersom det inte är en vanlig fil: det är en enhet, ett rör eller liknande.",
     "Str.ProjectLoad.MemberNotFound": "Projektfilen hittades inte: {0}",
     "Str.ProjectLoad.FormNotFound": "Formulärfilen hittades inte: {0}",
     "Str.ProjectLoad.FormFailed": "Det gick inte att läsa in formuläret {0}",

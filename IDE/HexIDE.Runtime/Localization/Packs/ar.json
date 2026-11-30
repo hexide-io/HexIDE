@@ -94,6 +94,7 @@
     "Str.Vb6Toolchain.RunFailedTitle": "فشل التشغيل",
     "Str.ProjectRunner.NotImplementedYet": "لا يدعم HexIDE هذا حتى الآن:\n\n{0}",
     "Str.ProjectLoad.ModuleFailed": "تعذر تحميل الوحدة {0}: {1}",
+    "Str.ProjectLoad.NotARegularFile": "لم يُفتح {0} لأنه ليس ملفًا عاديًا: إنه جهاز أو أنبوب أو ما شابه.",
     "Str.ProjectLoad.MemberNotFound": "ملف المشروع غير موجود: {0}",
     "Str.ProjectLoad.FormNotFound": "لم يتم العثور على ملف النموذج: {0}",
     "Str.ProjectLoad.FormFailed": "تعذر تحميل النموذج {0}",

@@ -99,6 +99,7 @@
     "Str.MakeProject.RuntimeNotFound": "Para crear un programa, compile primeiro o contorno de execución autónomo. HexIDE buscou en {0} e non atopou {1}. A sección «Making a program» do README explica como facelo.",
     "Str.MakeProject.Failed": "Non se creou o programa. Produciuse un erro:\n{0}",
     "Str.ProjectLoad.ModuleFailed": "Non se puido cargar o módulo {0}: {1}",
+    "Str.ProjectLoad.NotARegularFile": "Non se abriu {0} porque non é un ficheiro ordinario: é un dispositivo, unha canalización ou algo semellante.",
     "Str.ProjectLoad.FormNotFound": "Non se atopou o ficheiro do formulario: {0}",
     "Str.ProjectLoad.MemberNotFound": "Non se atopou o ficheiro do proxecto: {0}",
     "Str.ProjectLoad.FormFailed": "Non se puido cargar o formulario {0}",
