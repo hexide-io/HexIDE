@@ -5925,6 +5925,7 @@ public partial class StatementExecutor : VB6Visitor<Task<ControlFlow>>, Debuggin
     private static string UdtFieldName(VB6Parser.ICS_S_MemberCallContext m)
         => m.iCS_S_VariableOrProcedureCall()?.ambiguousIdentifier()?.GetText()
            ?? m.iCS_S_ProcedureOrArrayCall()?.ambiguousIdentifier()?.GetText()
+           ?? m.graphicsKeywordName()?.GetText()
            ?? throw new VBCompileErrorException("Malformed UDT field access");
 
     // True when a member carries an argument list (`.P(i)`). `UdtFieldName` discards the index,

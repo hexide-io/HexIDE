@@ -3294,6 +3294,29 @@ The interpreter SHALL refuse a call to a Sub, Function or Property whose non-Opt
 - **THEN** the module SHALL load and run, unlike in VB6
 - **AND** the difference SHALL be recorded as a missing error on a path never taken
 
+### Requirement: Graphics keywords as scalar Type member names
+
+Both grammars SHALL accept `Scale`, `Circle` and `PSet` as names of explicitly typed scalar
+`Type` fields and as dotted member reads. The interpreter SHALL use ordinary field storage and
+ByRef aliasing for those members. See the native and p-code measurements in
+[#5873](https://github.com/hexide-io/HexIDE/issues/5873).
+
+#### Scenario: A Type field named after a graphics statement
+- **WHEN** a Type declares `Scale As Single`, `Circle As Integer` and `PSet As Byte`
+- **THEN** `s.Scale`, `Debug.Print s.Circle` and `.PSet` in a With expression SHALL parse
+- **AND** a ByRef write to `s.Circle` SHALL update the field
+
+#### Scenario: Leading-dot assignments in With
+- **WHEN** a With block targets a record with these fields
+- **THEN** both grammars SHALL accept leading-dot assignments to those fields with or without `Let`
+- **AND** `.Circle = 5`, `.PSet = 7` and `Let .Scale = 2.5` SHALL store 5, 7 and 2.5 in their fields
+- **AND** `.Scale = 1.5`, `.Scale = .Scale + 1` and `.Circle = .Scale * 2` in sequence SHALL leave Scale at 2.5 and Circle at 5
+
+#### Scenario: Graphics keywords in unsupported positions
+- **WHEN** either grammar sees `s.Scale = 2.5`, `s.Circle = 5`, `Let s.Scale = 2.5`,
+  `Dim Scale As Single` or `PSet(2) As Byte` in a Type
+- **THEN** it SHALL report a syntax error
+
 ### Requirement: Form and PictureBox drawing at pen width one
 
 The interpreter SHALL execute Cls, PSet, Line, Circle and Point on each form and PictureBox's own surface through its
@@ -3318,7 +3341,7 @@ coordinate system, with the state, syntax, pixels and refusals measured for
 - **WHEN** either grammar parses graphics statements
 - **THEN** Line, PSet and Circle accept qualified or bare receivers, Step coordinates, short Line, B/BF boxes
   and omitted Circle arguments, and reject the measured invalid syntax
-- **AND** Circle/PSet are reserved, Line/Cls nonreserved, and Cls: is a label
+- **AND** Circle/PSet are reserved as variable, Sub and label names, Line/Cls are nonreserved, and Cls: is a label
 - **WHEN** a graphics statement runs in a standard module without a suitable object
 - **THEN** it reports VB6's compile error as the statement executes; bare Cls remains an undefined Sub
 

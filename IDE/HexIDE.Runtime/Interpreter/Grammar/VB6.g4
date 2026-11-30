@@ -69,6 +69,25 @@ grammar VB6;
         return true;
     }
 
+    // Besides reads, these names are allowed in leading-dot assignments inside With, with or without Let (#5873).
+    private bool GraphicsKeywordMemberAhead(ICS_S_MemberCallContext member)
+    {
+        if (member.Parent is not ICS_S_MembersCallContext chain
+            || chain.Parent is not ImplicitCallStmt_InStmtContext call) return false;
+        var next = TokenStream.LA(2) == WS ? 3 : 2;
+        var following = TokenStream.LA(next);
+        if (call.Parent is VsICSContext)
+        {
+            // Only terminal reads are measured. In an output list '(' could otherwise start a second item.
+            if (following is LPAREN or EXCLAMATIONMARK or DOT) return false;
+            if (chain.Start.Type is not (DOT or WS)) return true;
+        }
+        else if (call.Parent is not LetStmtContext || member.Start != chain.Start || following != EQ) return false;
+        for (var parent = call.Parent as ParserRuleContext; parent != null; parent = parent.Parent as ParserRuleContext)
+            if (parent is WithStmtContext) return true;
+        return false;
+    }
+
     // Keep inline-If branches and a continued Debug.Print statement outside the preceding list.
     // Both refusals are measured in corpus/conformance/results.json.
     private bool OutputAdjacentAhead()
@@ -473,6 +492,9 @@ blockStmt
    | lsetStmt
    | rsetStmt
    | setStmt
+   | scaleStmt
+   | psetStmt
+   | circleStmt
    | letStmt
    | lineInputStmt
    | lineLabel
@@ -495,10 +517,7 @@ blockStmt
    | resumeStmt
    | returnStmt
    | rmdirStmt
-   | scaleStmt
    | lineStmt
-   | psetStmt
-   | circleStmt
    | savepictureStmt
    | saveSettingStmt
    | seekStmt
@@ -956,7 +975,12 @@ typeStmt
    ;
 
 typeStmt_Element
-   : ambiguousIdentifier (WS? LPAREN (WS? subscripts)? WS? RPAREN)? (WS asTypeClause)? blockSep
+   : (ambiguousIdentifier (WS? LPAREN (WS? subscripts)? WS? RPAREN)? (WS asTypeClause)?
+     | graphicsKeywordName WS asTypeClause) blockSep
+   ;
+
+graphicsKeywordName
+   : SCALE | CIRCLE | PSET
    ;
 
 typeOfStmt
@@ -1097,7 +1121,8 @@ iCS_S_MembersCall
    ;
 
 iCS_S_MemberCall
-   : WS? DOT (iCS_S_VariableOrProcedureCall | iCS_S_ProcedureOrArrayCall)
+   : WS? DOT (iCS_S_VariableOrProcedureCall | iCS_S_ProcedureOrArrayCall
+     | {GraphicsKeywordMemberAhead($ctx)}? graphicsKeywordName)
    ;
 
 iCS_S_DictionaryCall

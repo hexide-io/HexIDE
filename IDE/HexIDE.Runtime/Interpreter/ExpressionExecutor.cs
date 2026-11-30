@@ -825,11 +825,13 @@ public partial class ExpressionExecutor : VB6Visitor<Task<object?>>
         var chain = membersCall.iCS_S_MemberCall();
         for (int i = 0; i < chain.Length; i++)
         {
+            var member = chain[i];
+            var part = member.iCS_S_VariableOrProcedureCall();
             if (current.Value is not VbUdt bag
-                || chain[i].iCS_S_VariableOrProcedureCall() is not { } part
-                || part.typeHint() != null || part.dictionaryCallStmt() != null)
+                || (part is null && member.graphicsKeywordName() is null)
+                || part?.typeHint() != null || part?.dictionaryCallStmt() != null)
                 return null;
-            var name = part.ambiguousIdentifier().CachedText();
+            var name = MemberName(member);
             if (i == chain.Length - 1)
                 return bag.Has(name) ? new UdtFieldRef(bag, name) : null;
             if (!bag.TryGet(name, out current))
@@ -2376,6 +2378,7 @@ public partial class ExpressionExecutor : VB6Visitor<Task<object?>>
     internal static string MemberName(VB6Parser.ICS_S_MemberCallContext m)
         => m.iCS_S_VariableOrProcedureCall()?.ambiguousIdentifier().CachedText()
            ?? m.iCS_S_ProcedureOrArrayCall()?.ambiguousIdentifier()?.GetText()
+           ?? m.graphicsKeywordName()?.CachedText()
            ?? throw new VBCompileErrorException("Malformed or unsupported qualified member call");
 
     // The first argsCall of a `.Foo(args)` member segment, or null for a bare `.Foo`. A later one indexes the result, which
