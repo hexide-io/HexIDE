@@ -23,7 +23,7 @@ public class BasicProviderLanguagePackTests
         provider.Initialize(host);
 
         localization.GetPropertyDescription("Caption").Should().Be("Der Text in der Titelleiste des Objekts oder neben seinem Symbol.");
-        areas.Areas.Should().ContainSingle().Which.English.Should().HaveCount(113);
+        areas.Areas.Should().ContainSingle().Which.English.Should().HaveCount(114);
         provider.Dispose();
         localization.GetPropertyDescription("Caption").Should().BeNull();
     }

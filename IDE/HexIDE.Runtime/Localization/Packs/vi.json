@@ -100,6 +100,7 @@
     "Str.ProjectLoad.FormFailedWithReason": "Không thể tải biểu mẫu {0}: {1}",
     "Str.ProjectLoad.ParseFailed": "Không thể phân tích tệp biểu mẫu: {0}",
     "Str.ProjectLoad.InvalidForm": "Đây không phải là tệp biểu mẫu hợp lệ",
+    "Str.ProjectLoad.NestingTooDeep": "Điều khiển {0} được lồng sâu {1} cấp. HexIDE tải các biểu mẫu được lồng sâu tối đa {2} cấp.",
     "Str.ProjectLoad.UnknownControl": "Lớp {0} của điều khiển {1} không phải là lớp điều khiển được hỗ trợ — được giữ lại dưới dạng không xác định.",
     "Str.ProjectLoad.InvalidValue": "Thuộc tính {0} trong {1} có giá trị không hợp lệ.",
     "Str.ProjectLoad.MissingOffset": "Thuộc tính {0} trong {1}: không tìm thấy độ lệch .frx.",

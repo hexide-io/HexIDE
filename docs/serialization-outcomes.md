@@ -36,6 +36,15 @@ be gone from your working tree.
 **Any finding in category 3 is a launch blocker regardless of how narrow it looks.** Issue #22 (menu
 shortcuts) is the canonical example: the form still opens perfectly in HexIDE.
 
+## Refused load errors
+
+A designer file whose components nest deeper than 100 is refused before recursive component loading
+(outcome 0), naming the control, its depth and the limit. The form itself counts as depth 1. This is
+HexIDE's safety bound, decided in [#5937](https://github.com/hexide-io/HexIDE/issues/5937), not a VB6 rule.
+VB6's own limit is lower: it drops a control more than 24 levels below the form, depth 25 in this count, with a
+load error ([#5942](https://github.com/hexide-io/HexIDE/issues/5942)). [#5948](https://github.com/hexide-io/HexIDE/issues/5948)
+brings HexIDE's load into line with it.
+
 ## Recovered load errors
 
 | Input | Load and run | Save |

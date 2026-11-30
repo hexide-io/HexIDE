@@ -100,6 +100,7 @@
     "Str.ProjectLoad.FormFailedWithReason": "无法加载窗体 {0}：{1}",
     "Str.ProjectLoad.ParseFailed": "无法解析窗体文件：{0}",
     "Str.ProjectLoad.InvalidForm": "这不是有效的窗体文件",
+    "Str.ProjectLoad.NestingTooDeep": "控件 {0} 的嵌套深度为 {1} 层。HexIDE 加载的窗体最多可嵌套 {2} 层。",
     "Str.ProjectLoad.UnknownControl": "控件 {1} 的类 {0} 不是受支持的控件类 — 已作为未知控件保留。",
     "Str.ProjectLoad.InvalidValue": "{1} 中的属性 {0} 的值无效。",
     "Str.ProjectLoad.MissingOffset": "{1} 中的属性 {0}：未找到 .frx 偏移量。",

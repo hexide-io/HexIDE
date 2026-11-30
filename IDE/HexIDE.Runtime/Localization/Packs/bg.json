@@ -105,6 +105,7 @@
     "Str.ProjectLoad.FormFailedWithReason": "Формулярът {0} не може да се зареди: {1}",
     "Str.ProjectLoad.ParseFailed": "Файлът на формуляра не може да се анализира: {0}",
     "Str.ProjectLoad.InvalidForm": "Това не е валиден файл на формуляр",
+    "Str.ProjectLoad.NestingTooDeep": "Контролата {0} е вложена на {1} нива. HexIDE зарежда формуляри с вложеност най-много {2} нива.",
     "Str.ProjectLoad.UnknownControl": "Класът {0} на контролата {1} не е поддържан клас контроли — запазен е като непознат.",
     "Str.ProjectLoad.InvalidValue": "Свойството {0} в {1} е с невалидна стойност.",
     "Str.ProjectLoad.MissingOffset": "Свойството {0} в {1}: отместването във .frx не е намерено.",

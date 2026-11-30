@@ -42,6 +42,7 @@
         <Compile Include="..\HexIDE.Integration.Tests\Controls\ListBoxSelectionRenderTests.cs" Link="Controls\ListBoxSelectionRenderTests.cs" />
         <Compile Include="..\HexIDE.Integration.Tests\Views\ContainerRuntimeHarness.cs" Link="Views\ContainerRuntimeHarness.cs" />
         <Compile Include="..\HexIDE.Integration.Tests\Views\TabStripForm.cs" Link="Views\TabStripForm.cs" />
+        <Compile Include="..\HexIDE.Runtime.Tests\NestedPictureBoxForm.cs" Link="Views\NestedPictureBoxForm.cs" />
     </ItemGroup>
 
     <ItemGroup>

@@ -105,6 +105,7 @@
     "Str.ProjectLoad.FormFailedWithReason": "Obrazca {0} ni bilo mogoče naložiti: {1}",
     "Str.ProjectLoad.ParseFailed": "Datoteke obrazca ni bilo mogoče razčleniti: {0}",
     "Str.ProjectLoad.InvalidForm": "To ni veljavna datoteka obrazca",
+    "Str.ProjectLoad.NestingTooDeep": "Kontrolnik {0} je gnezden {1} ravni globoko. HexIDE naloži obrazce, gnezdene največ {2} ravni globoko.",
     "Str.ProjectLoad.UnknownControl": "Razred {0} kontrolnika {1} ni podprt razred kontrolnikov — ohranjen kot neznan.",
     "Str.ProjectLoad.InvalidValue": "Lastnost {0} v {1} je imela neveljavno vrednost.",
     "Str.ProjectLoad.MissingOffset": "Lastnost {0} v {1}: odmik v .frx ni bil najden.",

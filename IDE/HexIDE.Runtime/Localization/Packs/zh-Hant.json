@@ -100,6 +100,7 @@
     "Str.ProjectLoad.FormFailedWithReason": "無法載入表單 {0}：{1}",
     "Str.ProjectLoad.ParseFailed": "無法剖析表單檔案：{0}",
     "Str.ProjectLoad.InvalidForm": "這不是有效的表單檔案",
+    "Str.ProjectLoad.NestingTooDeep": "控制項 {0} 的巢狀深度為 {1} 層。HexIDE 載入的表單最多可巢狀嵌套 {2} 層。",
     "Str.ProjectLoad.UnknownControl": "控制項 {1} 的類別 {0} 不是支援的控制項類別 — 已作為未知控制項保留。",
     "Str.ProjectLoad.InvalidValue": "{1} 中的屬性 {0} 值無效。",
     "Str.ProjectLoad.MissingOffset": "{1} 中的屬性 {0}：找不到 .frx 位移量。",

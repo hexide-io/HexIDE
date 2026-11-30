@@ -105,6 +105,7 @@
     "Str.ProjectLoad.FormFailedWithReason": "Încărcarea formularului {0} a eșuat: {1}",
     "Str.ProjectLoad.ParseFailed": "Analiza fișierului de formular a eșuat: {0}",
     "Str.ProjectLoad.InvalidForm": "Acesta nu este un fișier de formular valid",
+    "Str.ProjectLoad.NestingTooDeep": "Controlul {0} este imbricat la o adâncime de {1} niveluri. HexIDE încarcă formulare imbricate la cel mult {2} niveluri de adâncime.",
     "Str.ProjectLoad.UnknownControl": "Clasa {0} a controlului {1} nu este o clasă de control acceptată — păstrată ca necunoscută.",
     "Str.ProjectLoad.InvalidValue": "Proprietatea {0} din {1} avea o valoare nevalidă.",
     "Str.ProjectLoad.MissingOffset": "Proprietatea {0} din {1}: poziția din .frx nu a fost găsită.",

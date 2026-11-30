@@ -105,6 +105,7 @@
     "Str.ProjectLoad.FormFailedWithReason": "Nepodarilo sa načítať formulár {0}: {1}",
     "Str.ProjectLoad.ParseFailed": "Nepodarilo sa analyzovať súbor formulára: {0}",
     "Str.ProjectLoad.InvalidForm": "Toto nie je platný súbor formulára",
+    "Str.ProjectLoad.NestingTooDeep": "Ovládací prvok {0} je vnorený do hĺbky {1} úrovní. HexIDE načítava formuláre vnorené najviac do hĺbky {2} úrovní.",
     "Str.ProjectLoad.UnknownControl": "Trieda {0} ovládacieho prvku {1} nie je podporovanou triedou ovládacieho prvku — zachovaná ako neznáma.",
     "Str.ProjectLoad.InvalidValue": "Vlastnosť {0} v {1} mala neplatnú hodnotu.",
     "Str.ProjectLoad.MissingOffset": "Vlastnosť {0} v {1}: posun v .frx sa nenašiel.",

@@ -100,6 +100,7 @@
     "Str.ProjectLoad.FormFailedWithReason": "Kan formulier {0} niet laden: {1}",
     "Str.ProjectLoad.ParseFailed": "Kan formulierbestand niet parseren: {0}",
     "Str.ProjectLoad.InvalidForm": "Dit is geen geldig formulierbestand",
+    "Str.ProjectLoad.NestingTooDeep": "Besturingselement {0} is {1} niveaus diep genest. HexIDE laadt formulieren die maximaal {2} niveaus diep zijn genest.",
     "Str.ProjectLoad.UnknownControl": "Klasse {0} van besturingselement {1} is geen ondersteunde klasse van besturingselementen — bewaard als onbekend.",
     "Str.ProjectLoad.InvalidValue": "Eigenschap {0} in {1} had een ongeldige waarde.",
     "Str.ProjectLoad.MissingOffset": "Eigenschap {0} in {1}: .frx-offset niet gevonden.",

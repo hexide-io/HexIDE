@@ -100,6 +100,7 @@
     "Str.ProjectLoad.FormFailedWithReason": "Formular {0} konnte nicht geladen werden: {1}",
     "Str.ProjectLoad.ParseFailed": "Formulardatei konnte nicht analysiert werden: {0}",
     "Str.ProjectLoad.InvalidForm": "Dies ist keine gültige Formulardatei",
+    "Str.ProjectLoad.NestingTooDeep": "Das Steuerelement {0} ist {1} Ebenen tief verschachtelt. HexIDE lädt Formulare mit höchstens {2} Verschachtelungsebenen.",
     "Str.ProjectLoad.UnknownControl": "Die Klasse {0} des Steuerelements {1} ist keine unterstützte Steuerelementklasse — als unbekannt beibehalten.",
     "Str.ProjectLoad.InvalidValue": "Die Eigenschaft {0} in {1} hatte einen ungültigen Wert.",
     "Str.ProjectLoad.MissingOffset": "Eigenschaft {0} in {1}: Offset in .frx nicht gefunden.",
