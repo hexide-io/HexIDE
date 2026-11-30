@@ -1147,6 +1147,7 @@ added afterwards.
 - [Format presence and RTF text (2026-11-20, #4955, SP6)](text-clipboard.md#format-presence-and-rtf-text-2026-11-20-4955-sp6)
 - [Clipboard: another application's data, by GetFormat, GetText and GetData (2026-11-21, #5075, SP6)](text-clipboard.md#another-applications-data-getformat-gettext-and-getdata-2026-11-21-5075-sp6)
 - [Five constructs VB6 builds that HexIDE's grammars refused (2026-11-28, #5831 to #5835, SP6)](five-constructs-vb6-builds-that-hexides-grammars-refused.md#five-constructs-vb6-builds-that-hexides-grammars-refused-2026-11-28-5831-to-5835-sp6)
+- [What #5871's and #5875's constructs give when run (2026-11-30, SP6)](more-constructs-vb6-builds-that-hexides-grammars-refused.md#what-5871s-and-5875s-constructs-give-when-run-2026-11-30-sp6)
 - [More constructs VB6 builds that HexIDE's grammars refused (2026-11-29, #5871 to #5875, SP6)](more-constructs-vb6-builds-that-hexides-grammars-refused.md#more-constructs-vb6-builds-that-hexides-grammars-refused-2026-11-29-5871-to-5875-sp6)
 - [The single-argument and longer forms of #5832's call (2026-11-30, #5866, SP6)](five-constructs-vb6-builds-that-hexides-grammars-refused.md#the-single-argument-and-longer-forms-of-5832s-call-2026-11-30-5866-sp6)
 - [A `Type` member named `Scale`, `Circle` or `PSet`, and its uses (2026-11-30, #5873, SP6)](more-constructs-vb6-builds-that-hexides-grammars-refused.md#a-type-member-named-scale-circle-or-pset-and-its-uses-2026-11-30-5873-sp6)
