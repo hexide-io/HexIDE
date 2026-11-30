@@ -68,6 +68,61 @@ public class PreservedItemTreeTests
         finally { Directory.Delete(anchor, true); }
     }
 
+    // A kept line comes from the project file, so a downloaded one chooses it. Asking whether \\host\share\x exists has
+    // Windows connect to that host, offering the signed-in account's credentials, as the Explorer draws the node (#5920).
+    // 192.0.2.1 is reserved for documentation and never answers.
+    [Theory]
+    [InlineData(@"Module=Remote; \\192.0.2.1\hexide\Remote.bas")]
+    [InlineData(@"Form=\\192.0.2.1\hexide\Remote.frm")]
+    [InlineData(@"Class=Remote; //192.0.2.1/hexide/Remote.cls")]
+    [InlineData(@"Module=Device; NUL.bas")]
+    [InlineData(@"Module=Hidden; Hidden.bas:secret")]
+    public void A_kept_member_the_project_may_not_reach_shows_missing_and_is_never_touched(string line)
+    {
+        var asked = new List<string>();
+        var original = PreservedItemViewModel.FileExists;
+        PreservedItemViewModel.FileExists = path => { asked.Add(path); return false; };
+        try
+        {
+            var definition = TestHelpers.CreateProjectWithForm("P");
+            definition.AbsolutePath = Path.Combine(Path.GetTempPath(), "hexide-reach-" + Guid.NewGuid(), "P.vbp");
+            definition.PreservedItemLines.Add(line);
+            using var project = CreateNode(definition);
+
+            var node = AllNodes(project.Elements).OfType<PreservedItemViewModel>().Should().ContainSingle().Subject;
+            node.IsMissing.Should().BeTrue();
+            asked.Should().BeEmpty();
+        }
+        finally { PreservedItemViewModel.FileExists = original; }
+    }
+
+    // As before: a kept member the project may reach is looked for where its line puts it.
+    [Fact]
+    public void A_kept_local_member_is_looked_for()
+    {
+        var asked = new List<string>();
+        var original = PreservedItemViewModel.FileExists;
+        PreservedItemViewModel.FileExists = path => { asked.Add(path); return false; };
+        try
+        {
+            var definition = TestHelpers.CreateProjectWithForm("P");
+            var anchor = Path.Combine(Path.GetTempPath(), "hexide-reach-" + Guid.NewGuid());
+            definition.AbsolutePath = Path.Combine(anchor, "P.vbp");
+            definition.PreservedItemLines.Add(@"Module=Lost; Forms\Lost.bas");
+            using var project = CreateNode(definition);
+
+            var node = AllNodes(project.Elements).OfType<PreservedItemViewModel>().Should().ContainSingle().Subject;
+            node.IsMissing.Should().BeTrue();
+            asked.Should().Contain(Path.Combine(anchor, "Forms", "Lost.bas"));
+        }
+        finally { PreservedItemViewModel.FileExists = original; }
+    }
+
+    private static IEnumerable<object> AllNodes(IEnumerable<object> elements) =>
+        elements.SelectMany(element => element is DirectoryViewModel directory
+            ? AllNodes(directory.Children).Prepend(element)
+            : [element]);
+
     private static ProjectViewModel CreateNode(HexIDE.Runtime.ProjectElements.ProjectDefinition definition) =>
         new(CreateTool(), definition);
 
