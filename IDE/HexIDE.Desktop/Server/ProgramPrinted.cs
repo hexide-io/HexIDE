@@ -41,7 +41,7 @@ internal sealed class ProgramPrinted
             if (attached) return;
             attached = true;
         }
-        RunningProgram.Current.Written += Append;
+        RunningProgram.Written += Append;
         FollowRuns(runner);
     }
 
