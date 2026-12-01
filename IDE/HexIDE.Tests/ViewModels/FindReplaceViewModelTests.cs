@@ -168,9 +168,8 @@ public partial class FindReplaceViewModelTests
     }
 
     // Measured in VB6 IDE SP6: #704 and docs/vb6-fidelity-oracle/find-next-where-the-next-search-starts.md.
-    // The "aaa"/"aa" row is not VB6's second answer: no match starts at or past offset 2, so VB6 asks before
-    // wrapping a module search and stops a project search where it began (#5307). HexIDE wraps back to offset 0
-    // without either, and the row pins only that the second search never finds the overlapping match at offset 1.
+    // The "aaa"/"aa" row keeps the first match at offset 0 after the second press reports that the project
+    // search has ended (#5307). No match starts at or past offset 2, and the overlapping match at offset 1 is skipped.
     // Pattern matching uses VB6's wildcard syntax (#5312).
     [AvaloniaTheory]
     [InlineData("abab", "ab", false, 2)]
@@ -191,6 +190,9 @@ public partial class FindReplaceViewModelTests
 
         editor.SelectionStart.Should().Be(expected);
         editor.SelectionLength.Should().Be(pattern ? (search == "a" ? 1 : 2) : search.Length);
+        if (text == "aaa" && search == "aa")
+            _windowManager.Received(1).MessageBox("The specified region has been searched.", null,
+                MessageBoxButtons.Ok, MessageBoxIcon.Warning);
     }
 
     [AvaloniaTheory]
