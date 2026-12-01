@@ -1094,6 +1094,7 @@
     "Str.StatusBar.LineColumn": "Ln {0}, Kol {1}",
     "Str.StatusBar.Insert": "INN",
     "Str.StatusBar.SaveOutside.NotSaved": "Ikke lagret, fordi de ligger utenfor prosjektmappen: {0}",
+    "Str.StatusBar.SaveOutside.NotLocal": "Ikke lagret, fordi de fører utenfor denne datamaskinens egne stasjoner: {0}",
     "Str.StatusBar.Automation.Text": "MCP :{0}",
     "Str.StatusBar.Automation.TextSession": "MCP :{0} · {1}",
     "Str.StatusBar.Automation.Tip.Listening": "Automatiseringsserveren lytter på {0}.",

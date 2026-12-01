@@ -1060,6 +1060,7 @@
     "Str.StatusBar.LineColumn": "Rivi {0}, Sar {1}",
     "Str.StatusBar.Insert": "LIS",
     "Str.StatusBar.SaveOutside.NotSaved": "Ei tallennettu, koska ne ovat projektin kansion ulkopuolella: {0}",
+    "Str.StatusBar.SaveOutside.NotLocal": "Ei tallennettu, koska ne johtavat tämän tietokoneen asemien ulkopuolelle: {0}",
     "Str.StatusBar.Automation.Text": "MCP :{0}",
     "Str.StatusBar.Automation.TextSession": "MCP :{0} · {1}",
     "Str.StatusBar.Automation.Tip.Listening": "Automaatiopalvelin kuuntelee osoitteessa {0}.",

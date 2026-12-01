@@ -1055,6 +1055,7 @@
     "Str.StatusBar.LineColumn": "Sat {0}, Süt {1}",
     "Str.StatusBar.Insert": "EKL",
     "Str.StatusBar.SaveOutside.NotSaved": "Proje klasörünün dışında oldukları için kaydedilmedi: {0}",
+    "Str.StatusBar.SaveOutside.NotLocal": "Bu bilgisayarın sürücülerinin dışına yönlendirdikleri için kaydedilmedi: {0}",
     "Str.StatusBar.Automation.Text": "MCP :{0}",
     "Str.StatusBar.Automation.TextSession": "MCP :{0} · {1}",
     "Str.StatusBar.Automation.Tip.Listening": "Otomasyon sunucusu {0} adresini dinliyor.",

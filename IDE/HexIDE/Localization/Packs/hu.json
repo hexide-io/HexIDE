@@ -1093,6 +1093,7 @@
     "Str.StatusBar.LineColumn": "Sor: {0}, oszlop: {1}",
     "Str.StatusBar.Insert": "BESZ",
     "Str.StatusBar.SaveOutside.NotSaved": "Nincsenek mentve, mert a projekt mappáján kívül vannak: {0}",
+    "Str.StatusBar.SaveOutside.NotLocal": "Nincsenek mentve, mert a számítógép saját meghajtóin kívülre vezetnek: {0}",
     "Str.StatusBar.Automation.Text": "MCP :{0}",
     "Str.StatusBar.Automation.TextSession": "MCP :{0} · {1}",
     "Str.StatusBar.Automation.Tip.Listening": "Az automatizálási kiszolgáló itt figyel: {0}.",

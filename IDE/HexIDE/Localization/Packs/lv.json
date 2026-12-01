@@ -1093,6 +1093,7 @@
     "Str.StatusBar.LineColumn": "R. {0}, kol. {1}",
     "Str.StatusBar.Insert": "IEV",
     "Str.StatusBar.SaveOutside.NotSaved": "Nav saglabāti, jo atrodas ārpus projekta mapes: {0}",
+    "Str.StatusBar.SaveOutside.NotLocal": "Nav saglabāti, jo ved ārpus šī datora diskiem: {0}",
     "Str.StatusBar.Automation.Text": "MCP :{0}",
     "Str.StatusBar.Automation.TextSession": "MCP :{0} · {1}",
     "Str.StatusBar.Automation.Tip.Listening": "Automatizācijas serveris klausās adresē {0}.",

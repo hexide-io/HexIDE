@@ -1088,6 +1088,7 @@
     "Str.StatusBar.LineColumn": "行 {0}，欄 {1}",
     "Str.StatusBar.Insert": "插入",
     "Str.StatusBar.SaveOutside.NotSaved": "未儲存，因為它們位於專案資料夾之外：{0}",
+    "Str.StatusBar.SaveOutside.NotLocal": "未儲存，因為它們指向此電腦本身磁碟機之外：{0}",
     "Str.StatusBar.Automation.Text": "MCP :{0}",
     "Str.StatusBar.Automation.TextSession": "MCP :{0} · {1}",
     "Str.StatusBar.Automation.Tip.Listening": "自動化伺服器正在 {0} 上接聽。",
