@@ -120,3 +120,37 @@ first in the `.frm`, so its record does too, and the original's record moved to 
 
 - **A WMF or a cursor file,** and an icon file holding several images.
 - **Two controls given the same picture file separately,** rather than by copying.
+
+### The designer's frame for BorderStyle None and the two tool windows (2026-12-01, #5304, design-time, IDE, SP6)
+
+**The question.** #2716's rows above say a tool window's designer has "a smaller caption" and a borderless form's has
+none. How much smaller, and does a borderless form keep a border?
+
+**The probe.** VB6.EXE 6.00.9782 (SP6) in a clone of the oracle VM at 96 dpi, with Windows 10's default theme. Each form
+had `ClientWidth` 4800 and `ClientHeight` 3600 (320 × 240 pixels), `Caption = "Form1 caption"` and one CommandButton
+at `Left` 0 and `Top` 0. A fresh vb6.exe opened it, `Shift+F7` showed the designer, and the driver read the screen
+rectangles of the designer's form window (class `ThunderForm`) and of the button, then took a screenshot.
+
+| BorderStyle | Form window | The button's top-left, inside the window | Title bar |
+|---|---|---|---|
+| 0, None | 320 × 240 | 0, 0 | none, and no border |
+| 1, Fixed Single | 326 × 269 | 3, 26 | icon, caption, Minimize, Maximize and Close |
+| 2, Sizable | 336 × 279 | 8, 31 | icon, caption, Minimize, Maximize and Close |
+| 4, Fixed ToolWindow | 326 × 269 | 3, 26 | caption and Close, with no icon |
+| 5, Sizable ToolWindow | 336 × 279 | 8, 31 | caption and Close, with no icon |
+
+- **A borderless form's designer window is its client alone:** 320 × 240, with the button at its top-left. There's no
+  title bar and no border. The sizing handles sit on the client's corners.
+- **A tool window's title bar is as tall as a normal one's.** Its window matches Fixed Single's or Sizable's to the
+  pixel, and the title bar's colour band covers screen rows 168 to 191 in both Fixed Single and Fixed ToolWindow.
+- **What's smaller is the Close button.** A tool window's is 16 × 16 pixels and stands alone. Fixed Single's and
+  Sizable's is 28 pixels wide, beside Minimize and Maximize. So the "smaller caption" above is its buttons and its
+  missing icon, not its height.
+- **The border follows Fixed or Sizable,** not the tool window: 3 pixels for both fixed styles and 8 for both sizable
+  ones, at this theme.
+
+#### Not measured
+
+- the caption text's font in a tool window;
+- `ControlBox`, `MinButton` or `MaxButton` set False on a tool window;
+- another DPI or theme.
