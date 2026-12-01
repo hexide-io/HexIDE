@@ -47,6 +47,13 @@
             </ControlTemplate>
         </Setter>
 
+        <Style Selector="^.toolWindow /template/ Button#PART_MinimizeButton, ^.toolWindow /template/ Button#PART_RestoreButton">
+            <Setter Property="IsVisible" Value="False" />
+        </Style>
+        <Style Selector="^.toolWindow /template/ Button#PART_CloseButton">
+            <Setter Property="Height" Value="16" />
+        </Style>
+
         <!-- Swap maximize↔restore icon based on window state -->
         <Style Selector="^:maximized /template/ Button#PART_RestoreButton Border#PART_MaximizeIcon">
             <Setter Property="IsVisible" Value="False" />

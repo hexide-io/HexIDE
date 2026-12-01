@@ -71,6 +71,12 @@ public partial class FormEditViewModel : BaseEditorWindowViewModel
     public bool HasWindowFrame => formDefinition?.RootVBTypeName is not ("VB.UserControl" or "VB.PropertyPage");
 
     [Notify]
+    private bool hasDesignerFrame = true;
+
+    [Notify]
+    private bool hasToolWindowTitleBar;
+
+    [Notify]
     private Bitmap? captionIcon;
 
     [Notify]
@@ -84,11 +90,13 @@ public partial class FormEditViewModel : BaseEditorWindowViewModel
     internal void RefreshCaptionIcon()
     {
         var previous = CaptionIcon;
-        var icon = DesignerClassCalls.CaptionOf(Form.Instance);
-        var image = icon.Image is { } bytes ? HexIDE.Imaging.FrxImageHelper.TryDecodeToAvaloniaBitmap(bytes, png: true) : null;
+        var caption = DesignerClassCalls.CaptionOf(Form.Instance);
+        var image = caption.Image is { } bytes ? HexIDE.Imaging.FrxImageHelper.TryDecodeToAvaloniaBitmap(bytes, png: true) : null;
         CaptionIcon = image;
-        HasCaptionIcon = icon.Visible;
-        HasCaptionGlyph = icon.UseFormGlyph;
+        HasCaptionIcon = caption.Visible;
+        HasCaptionGlyph = caption.UseFormGlyph;
+        HasDesignerFrame = HasWindowFrame && caption.TitleBar != DesignerTitleBar.None;
+        HasToolWindowTitleBar = caption.TitleBar == DesignerTitleBar.ToolWindow;
         previous?.Dispose();
     }
 

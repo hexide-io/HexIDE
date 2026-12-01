@@ -13,11 +13,7 @@ public class FormComponentClass : ComponentBaseClass, IComponentMemberTable, IDe
     /// The designer's title-bar icon (#2716), read as the running form reads its own: the form's Icon, its BorderStyle and
     /// ControlBox, and VB6's default icon when the form names none (#5633).
     /// </summary>
-    public DesignerCaption CaptionOf(ComponentInstance instance)
-    {
-        var (image, useFormGlyph, visible) = VBLoader.ReadDesignerCaptionIcon(instance);
-        return new DesignerCaption(image, useFormGlyph, visible);
-    }
+    public DesignerCaption CaptionOf(ComponentInstance instance) => VBLoader.ReadDesignerCaption(instance);
 
     public FormComponentClass() : base([CaptionProperty,
     FormBorderStyleProperty,
