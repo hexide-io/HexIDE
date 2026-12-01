@@ -81,12 +81,8 @@ internal static class ProjectPathReach
     /// A path on that share is walked as a local one is, so a link there whose target leaves it is refused. Through #5929
     /// and #5943 the share was judged by the path's text alone, and a link on it to another host passed (#5946).
     /// </remarks>
-    internal static bool MayRead(string resolved, string? ownerFolder)
-    {
-        var share = ownerFolder is null ? null : System.IO.Path.GetPathRoot(ownerFolder);
-        return LocalPath.IsLocalOrOn(resolved,
-            share is { Length: > 2 } && IsSeparator(share[0]) && IsSeparator(share[1]) ? share : null);
-    }
+    internal static bool MayRead(string resolved, string? ownerFolder) =>
+        LocalPath.IsLocalOrOn(resolved, LocalPath.ShareOf(ownerFolder));
 
     private static bool IsSeparator(char c) => c is '\\' or '/';
 }

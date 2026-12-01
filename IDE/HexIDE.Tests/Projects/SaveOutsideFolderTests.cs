@@ -288,4 +288,114 @@ public sealed class SaveOutsideFolderTests : IDisposable
         asked.Should().ContainSingle().Which.Should().Contain(Path.GetFullPath(Outside), "it names where the write would land");
         File.ReadAllBytes(Outside).Should().Equal(outsideBefore);
     }
+
+    // The network paths whose attributes the check asks while act runs. Asking one is the contact: Windows connects to that
+    // computer and offers it the user's credentials (#5998). Each is refused here, so a check that asked contacts nothing.
+    private static async Task<List<string>> NetworkReadsDuring(Func<Task> act)
+    {
+        var network = new List<string>();
+        var original = HexIDE.IO.LocalPath.Attributes;
+        HexIDE.IO.LocalPath.Attributes = path =>
+        {
+            if (path.Length > 1 && path[0] is '\\' or '/' && path[1] is '\\' or '/')
+            {
+                network.Add(path);
+                throw new IOException("asked a network path: " + path);
+            }
+            return original(path);
+        };
+        try { await act(); }
+        finally { HexIDE.IO.LocalPath.Attributes = original; }
+        return network;
+    }
+
+    // A form's companion that links to another computer, as a downloaded project can ship it, is asked about by name. The
+    // check asks that computer nothing to find out where the link leads (#5998).
+    [WindowsOnlyFact]
+    public async Task A_companion_that_links_to_another_computer_is_asked_about_and_that_computer_is_asked_nothing()
+    {
+        const string target = @"\\203.0.113.62\s\Form1.frx";
+        var companion = Path.Join(Folder, "Form1.frx");
+        File.WriteAllText(Path.Join(Folder, "Form1.frm"), "VERSION 5.00\r\nBegin VB.Form Form1\r\n   Caption = \"Form1\"\r\n"
+            + "   ClientHeight = 1500\r\n   ClientWidth = 3000\r\nEnd\r\nAttribute VB_Name = \"Form1\"\r\n'form\r\n");
+        File.CreateSymbolicLink(companion, target);
+        File.WriteAllText(ProjectFile, "Type=Exe\r\nForm=Form1.frm\r\nModule=Main; Main.bas\r\nName=\"P\"\r\n");
+
+        var network = await NetworkReadsDuring(async () =>
+        {
+            var (service, project) = await Opened();
+            project.Forms.Single().UpdateCode("'form, edited\r\n");
+            await service.SaveProject(project, saveAs: false);
+        });
+
+        network.Should().BeEmpty();
+        asked.Should().ContainSingle().Which.Should().Contain(target, "it names where the write would land");
+        new FileInfo(companion).LinkTarget.Should().Be(target, "the No left the form unwritten");
+    }
+
+    // A member that became a link to another computer after the project opened.
+    [WindowsOnlyFact]
+    public async Task A_member_that_links_to_another_computer_is_asked_about_and_that_computer_is_asked_nothing()
+    {
+        const string target = @"\\203.0.113.61\s\Main.bas";
+        var (service, project) = await Opened();
+        File.Delete(Inside);
+        File.CreateSymbolicLink(Inside, target);
+        Module(project, "Main").UpdateCode("'main, edited\r\n");
+
+        var network = await NetworkReadsDuring(() => service.SaveProject(project, saveAs: false));
+
+        network.Should().BeEmpty();
+        asked.Should().ContainSingle().Which.Should().Contain(target);
+        new FileInfo(Inside).LinkTarget.Should().Be(target);
+    }
+
+    // A member's folder that became a link to another computer after the project opened. Whether the form's companion is
+    // there isn't asked through it either: that would follow the link.
+    [WindowsOnlyFact]
+    public async Task A_member_folder_that_links_to_another_computer_is_asked_about_and_that_computer_is_asked_nothing()
+    {
+        const string target = @"\\203.0.113.65\s";
+        var forms = Path.Join(Folder, "Forms");
+        Directory.CreateDirectory(forms);
+        File.WriteAllText(Path.Join(forms, "Form1.frm"), "VERSION 5.00\r\nBegin VB.Form Form1\r\n   Caption = \"Form1\"\r\n"
+            + "   ClientHeight = 1500\r\n   ClientWidth = 3000\r\nEnd\r\nAttribute VB_Name = \"Form1\"\r\n'form\r\n");
+        File.WriteAllText(ProjectFile, "Type=Exe\r\nForm=Forms\\Form1.frm\r\nModule=Main; Main.bas\r\nName=\"P\"\r\n");
+        var (service, project) = await Opened();
+        Directory.Delete(forms, recursive: true);
+        Directory.CreateSymbolicLink(forms, target);
+        project.Forms.Single().UpdateCode("'form, edited\r\n");
+
+        var network = await NetworkReadsDuring(() => service.SaveProject(project, saveAs: false));
+
+        network.Should().BeEmpty();
+        asked.Should().ContainSingle().Which.Should().Contain(target + @"\Form1.frm");
+    }
+
+    // A project opened from a share has its members on that share, which opening it already reached, so they're inside its
+    // folder and the save doesn't ask. A link there to another computer is still outside, and asked nothing. The share is
+    // a fake, so nothing is reached: the check sees each component as an ordinary folder or file.
+    [WindowsOnlyFact]
+    public void A_folder_on_a_share_holds_its_members_and_a_link_from_there_to_another_computer_is_outside()
+    {
+        const string share = @"\\203.0.113.63\s";
+        var reads = new List<string>();
+        var original = HexIDE.IO.LocalPath.Attributes;
+        HexIDE.IO.LocalPath.Attributes = path =>
+        {
+            reads.Add(path);
+            return path.StartsWith(share, StringComparison.OrdinalIgnoreCase)
+                ? FileAttributes.Normal
+                : throw new IOException("asked off the share: " + path);
+        };
+        try
+        {
+            HexIDE.IO.ConfinedPath.IsWithin(share + @"\P", share + @"\P\Main.bas").Should().BeTrue();
+            HexIDE.IO.ConfinedPath.Landing(share + @"\P", share + @"\Common\Util.bas").Should().Be(share + @"\Common\Util.bas");
+            HexIDE.IO.ConfinedPath.Landing(share + @"\P", @"\\203.0.113.64\t\Util.bas").Should().Be(@"\\203.0.113.64\t\Util.bas");
+        }
+        finally { HexIDE.IO.LocalPath.Attributes = original; }
+
+        reads.Should().NotBeEmpty().And.OnlyContain(path => path.StartsWith(share + @"\", StringComparison.OrdinalIgnoreCase));
+    }
 }

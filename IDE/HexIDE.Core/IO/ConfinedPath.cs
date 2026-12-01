@@ -44,52 +44,39 @@ internal static class ConfinedPath
     /// been followed (#5920). A junction inside the folder that leads elsewhere is outside it, since a write goes where the
     /// link leads; a folder reached through a link counts as where it leads too.
     /// </summary>
-    internal static bool IsWithin(string folder, string path)
+    internal static bool IsWithin(string folder, string path) => Landing(folder, path) is null;
+
+    /// <summary>
+    /// Where a write to <paramref name="path"/> would land when that is outside <paramref name="folder"/>, or null when it
+    /// lands inside: the full path with its links followed (<see cref="LocalPath.Follow"/>). Links are followed only while
+    /// they stay on this computer or on the share the folder is on (#5998). A link to anywhere else is outside, and the
+    /// path given is its target as written, untouched: asking a network path's attributes contacts that computer and
+    /// offers it the user's credentials. A path that can't be followed is outside too, and is given as written, since a
+    /// gate that can't see where a path leads mustn't guess (#5920).
+    /// </summary>
+    internal static string? Landing(string folder, string path)
     {
-        if (Resolve(Path.GetFullPath(folder)) is not { } inside || Resolve(Path.GetFullPath(path)) is not { } full)
-            return false;
-        inside = Path.TrimEndingDirectorySeparator(inside);
-        full = Path.TrimEndingDirectorySeparator(full);
-        return HostFilePath.Comparer.Equals(full, inside)
-               || full.Length > inside.Length && full[inside.Length] is '\\' or '/'
-                                              && HostFilePath.Comparer.Equals(full[..inside.Length], inside);
+        var full = Path.GetFullPath(path);
+        var share = LocalPath.ShareOf(Path.GetFullPath(folder));
+        if (Resolve(Path.GetFullPath(folder), share) is not { Stays: true } inside)
+            return Resolve(full, share)?.Path ?? full;
+        if (Resolve(full, share) is not { } landing)
+            return full;
+        if (!landing.Stays)
+            return landing.Path;
+        var within = Path.TrimEndingDirectorySeparator(inside.Path);
+        var target = Path.TrimEndingDirectorySeparator(landing.Path);
+        return HostFilePath.Comparer.Equals(target, within)
+               || target.Length > within.Length && target[within.Length] is '\\' or '/'
+                                                && HostFilePath.Comparer.Equals(target[..within.Length], within)
+            ? null
+            : landing.Path;
     }
 
     /// <summary>
-    /// A full path with each link on the way replaced by what it leads to, so the path names where a write would land. Only
-    /// each component's own attributes and a link's target are read, so nothing past a link is touched before its target is
-    /// known. A component that doesn't exist ends the walk, and the rest is kept as written. Null, which a caller judging
-    /// containment takes as outside, when a component's attributes or a link's target can't be read, or when the links run
-    /// more than 40 deep, as a loop does: a gate that can't see where a path leads mustn't guess (#5920).
+    /// <paramref name="full"/> with each link on the way followed, as <see cref="LocalPath.Follow"/> does, staying on this
+    /// computer or on <paramref name="share"/>. Null, which <see cref="Landing"/> takes as outside, when a component's
+    /// attributes or a link's target can't be read, or when the links run more than 40 deep.
     /// </summary>
-    internal static string? Resolve(string full, int depth = 0)
-    {
-        if (depth > 40)
-            return null;
-        var current = Path.GetPathRoot(full) ?? "";
-        var parts = full[current.Length..].Split(['\\', '/'], StringSplitOptions.RemoveEmptyEntries);
-        for (var i = 0; i < parts.Length; i++)
-        {
-            current = Path.Combine(current, parts[i]);
-            FileAttributes attributes;
-            try { attributes = File.GetAttributes(current); }
-            catch (Exception e) when (e is FileNotFoundException or DirectoryNotFoundException)
-            {
-                return Path.Combine([current, .. parts[(i + 1)..]]);
-            }
-            catch (Exception) { return null; }
-            if ((attributes & FileAttributes.ReparsePoint) == 0)
-                continue;
-            FileSystemInfo link = (attributes & FileAttributes.Directory) != 0 ? new DirectoryInfo(current) : new FileInfo(current);
-            string? target;
-            try { target = link.LinkTarget; }
-            catch (Exception) { return null; }
-            // A reparse point that isn't a link, as a deduplicated or cloud file is, stays where it is.
-            if (target is null)
-                continue;
-            var next = Path.GetFullPath(target, Path.GetDirectoryName(current) ?? current);
-            return Resolve(Path.Combine([next, .. parts[(i + 1)..]]), depth + 1);
-        }
-        return current;
-    }
+    internal static (string Path, bool Stays)? Resolve(string full, string? share = null) => LocalPath.Follow(full, share);
 }

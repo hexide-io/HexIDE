@@ -48,11 +48,17 @@ public partial class ProjectService
         projectFile = Path.GetFullPath(file);
         var designer = document is FormDefinition || document is ModuleDefinition module && DesignerPartOf(module) is not null;
         var companion = designer ? CompanionPathOf(project, path) : null;
-        foreach (var candidate in companion is not null && File.Exists(companion) ? [path, companion] : new[] { path })
-            if (!ConfinedPath.IsWithin(folder, candidate))
-                targets.Add(ConfinedPath.Resolve(Path.GetFullPath(candidate)) ?? Path.GetFullPath(candidate));
+        foreach (var candidate in companion is null ? [path] : new[] { path, companion })
+            if (ConfinedPath.Landing(folder, candidate) is { } target && (candidate == path || CompanionCounts(candidate, folder)))
+                targets.Add(target);
         return targets;
     }
+
+    // A companion counts only when it's there. That is asked only of one that stays on this computer or the project's
+    // share, since asking it through a link to another computer would contact that computer (#5998). One that leads
+    // there counts, so the question names it.
+    private static bool CompanionCounts(string companion, string folder) =>
+        !LocalPath.IsLocalOrOn(Path.GetFullPath(companion), LocalPath.ShareOf(Path.GetFullPath(folder))) || File.Exists(companion);
 
     // What a destination would write outside its folder with no consent yet. A path picked in this save is the picker's
     // choice, and is never in it.
