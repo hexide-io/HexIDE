@@ -127,6 +127,7 @@ command bar, not held as window text, so it was read from the captures.
 
 The save afterwards read Command1 at Left 255, Top 255, Width 1230 and Height 510.
 - **Ctrl+arrow moves the selection by one pixel,** not by the grid, although Align Controls to Grid was on.
+  **Overturned on 2026-12-01** (below): that probe didn't read the setting, and these rows were taken with the grid off.
 - **Shift+arrow resizes it by one pixel.**
 - **A plain arrow moves no control.** It selects the nearest control in that direction.
 
@@ -153,4 +154,78 @@ In VB6 the plain arrows select another control, and Ctrl+arrow moves one pixel.
 - **Several controls selected,** for both the arrow keys and the readout.
 - **Ctrl+arrow with Align Controls to Grid off,** or with a grid of another size.
 - **A container other than the form,** such as a control in a Frame.
+- **A DPI other than 96.**
+
+## Ctrl+arrow and Shift+arrow with Align Controls to Grid on and off, on a selection, a Frame and a Line (2026-12-01, #6, design-time, IDE, SP6)
+
+**The question.** The section above measured Ctrl+arrow and Shift+arrow on one control. A designer that implements
+them must also decide what Align Controls to Grid changes, and what happens with several controls selected, a control
+in a Frame, a Line, the form, the container's edge, a shrink past nothing, and Undo.
+
+**The probe.** VB6.EXE 6.00.9782 (SP6) in a clone of the oracle VM at 96 dpi, driven on its console. Each case was a
+fresh vb6.exe opening one form, `Shift+F7`, a click to select (Ctrl+click to add), the keys, and `Ctrl+S`. The values
+are from the saved `.frm`.
+- **The options:** before each case the driver set `AlignToGrid`, `GridWidth` and `GridHeight` under
+  `HKCU\Software\Microsoft\Visual Basic\6.0`, logged them, and put them back afterwards. With `AlignToGrid` set to 1,
+  the Options dialog's General tab showed Align Controls to Grid checked; with 0, unchecked.
+- **The form:** a 4800 × 3600-twip client holding Command1 at 240, 240, 1215 × 495; Command2 at 1680, 240; Frame1 at
+  240, 1200 holding Check1 at 240, 480; Text1; Command3 at 0, 2700; Label1, 30 × 30 at 3600, 3000; and Line1 from 300,
+  3450 to 1500, 3450. Where the table says so, Command1 was moved off the grid to 255, 255, 1230 × 510.
+
+**With Align Controls to Grid off:**
+
+| Selected | Keys | Saved |
+|---|---|---|
+| Command1, then Command2 by Ctrl+click | Ctrl+Right, Shift+Right | Command1 at 255, Command2 at 1695, both 1230 wide |
+| Check1, inside Frame1 | Ctrl+Right, Ctrl+Down | Check1 at 255, 495 in the Frame |
+| Command3, at Left 0 | Ctrl+Left twice | Left −30 |
+| Label1, 30 × 30 | Shift+Left three times, Shift+Up three times | 15 × 15 |
+| Line1 | Ctrl+Right, Ctrl+Down | X1 315, X2 1515, Y1 and Y2 3465 |
+| Line1 | Shift+Right, Shift+Down | unchanged |
+| the form | Ctrl+Right, Shift+Right, Shift+Down | unchanged: ClientWidth 4800, ClientHeight 3600 |
+| Command1 | Ctrl+Right three times, then Ctrl+Z | Left 285: nothing undone |
+| Command1 | Ctrl+Right, Shift+Right, then Ctrl+Z | Left 255, Width 1230: nothing undone |
+
+**With Align Controls to Grid on, a 120-twip grid unless the row says otherwise:**
+
+| Selected | Keys | Saved |
+|---|---|---|
+| Command1 at 240, 240 | Ctrl+Right, Shift+Right | Left 360, Width 1335 |
+| Command1 at 255, 255, off the grid | Ctrl+Right, Ctrl+Down | 375, 375 |
+| Command1 at 255, 255 | Ctrl+Left, Ctrl+Up | 135, 135 |
+| Command1, 1230 × 510 | Shift+Right, Shift+Down | 1350 × 630 |
+| Command1, 1230 × 510 | Shift+Left, Shift+Up | 1110 × 390 |
+| Command1 at 255, then Command2 at 1680 by Ctrl+click | Ctrl+Right | 375 and 1800 |
+| Check1, inside Frame1 | Ctrl+Right, Ctrl+Down | 360, 600 in the Frame |
+| Line1 | Ctrl+Right, Ctrl+Down | X1 420, X2 1620, Y1 and Y2 3570 |
+| Label1, 30 × 30 | Shift+Left, Shift+Up, Shift+Right | 150 × 30 |
+| Command3, at Left 0 | Ctrl+Left | Left −120 |
+| Command1 at 240, 240, a 60 × 60 grid | Ctrl+Right, Ctrl+Down, Shift+Right | 300, 300, Width 1275 |
+| Command1 at 240, 240, a grid 60 wide and 120 high | Ctrl+Right, Ctrl+Down | 300, 360: 60 across and 120 down |
+
+**Undo.** After a Ctrl+Right that moved Command1, the Edit menu still read "Can't Undo", as it had before. Delete and
+then Ctrl+Z put Command1 back, so Ctrl+Z did reach the designer.
+
+- **Align Controls to Grid decides the step.** Off, Ctrl+arrow moves the selection one pixel, 15 twips, and Shift+arrow
+  resizes it by one. On, both go one grid step: the grid's width across and its height down.
+- **The step is taken from where the control is,** not to a grid line: Command1 at 255 went to 375 and to 135.
+- **Every selected control moves or resizes by the same step.** A control in a Frame moves within the Frame. A Line
+  moves both its endpoints, and Shift+arrow leaves a Line as it was. With the form selected, neither key changes it.
+- **A move may cross the container's edge,** to a negative Left.
+- **A resize that would leave less than one pixel does nothing.** With the grid off, the 30-twip Label shrank to 15
+  and then stopped. With it on, the same Label refused a 120-twip shrink whole and kept its 30, where clamping would
+  have given 15.
+- **No nudge is undoable,** a move or a resize, while a Delete is.
+
+**What was overturned.** The section above says Align Controls to Grid was on when Ctrl+arrow moved one pixel. That
+probe didn't read the setting. In every case here it read 0 unless the case set it, and with it set to 1 Ctrl+Right
+moved a whole grid step. So the 11-21 rows were taken with the grid off, and "although Align Controls to Grid was on"
+is wrong. The rows stand as the grid-off behaviour.
+
+### Not measured
+
+- **A held key,** and how fast it repeats.
+- **The keys with Lock Controls on.**
+- **A container other than a Frame,** a PictureBox or an SSTab.
+- **A Line resized by Shift+arrow** on its own: it changed nothing here, with the grid off.
 - **A DPI other than 96.**
