@@ -212,8 +212,9 @@ public class Vb6ToolchainService : IVb6ToolchainService
             return;
         }
 
-        if (HashOf(exePath) is { } hash)
-            runRecords.RecordLastRunExe(project.AbsolutePath!, new LastRunExe(Path.GetFileName(exePath), hash));
+        // Guarded as IsLastRunExe is: a project without a path here records nothing, rather than throwing after its build.
+        if (project.AbsolutePath is { } projectFile && HashOf(exePath) is { } hash)
+            runRecords.RecordLastRunExe(projectFile, new LastRunExe(Path.GetFileName(exePath), hash));
         StartExe(exePath);
     }
 
