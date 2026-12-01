@@ -10,8 +10,16 @@ using Microsoft.Extensions.Logging;
 
 namespace HexIDE.Tests.LspClient;
 
-public class CompletionForeignTests
+public sealed class CompletionForeignTests : IDisposable
 {
+    private readonly string _dir = Directory.CreateTempSubdirectory("hexide-completion-").FullName;
+
+    public void Dispose()
+    {
+        try { Directory.Delete(_dir, recursive: true); }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { }
+    }
+
     [ForeignServerFact("latex")]
     public async Task TexlabAcceptsItsCompletionItemForResolve()
     {
@@ -19,14 +27,14 @@ public class CompletionForeignTests
         using var logging = LoggerFactory.Create(_ => { });
         var server = ForeignServer.Latex;
         var transport = new StdioProcessLspTransport(
-            new LspServerInfo(server.Find()!, server.LaunchArguments, Path.GetTempPath()),
+            new LspServerInfo(server.Find()!, server.LaunchArguments, _dir),
             logging.CreateLogger<StdioProcessLspTransport>());
         const string connection = "texlab-completion";
         await using var capture = new ConversationLog();
         capture.Arm(connection, armed: true);
         await using var client = new VBLspClient(transport, logging.CreateLogger<VBLspClient>(), server.LanguageId,
             capture: capture, connectionId: connection);
-        var uri = LspDocumentUri.ForFile(Path.Combine(Path.GetTempPath(), "hexide-resolve.tex"));
+        var uri = LspDocumentUri.ForFile(Path.Combine(_dir, "hexide-resolve.tex"));
         const string source = "\\documentclass{article}\n\\usepackage{amsm}\n\\begin{document}\n\\end{document}\n";
         await client.StartAsync(token);
         await client.OpenDocumentAsync(uri, source, token);
@@ -56,11 +64,11 @@ public class CompletionForeignTests
         using var logging = LoggerFactory.Create(_ => { });
         var server = ForeignServer.Cpp;
         var transport = new StdioProcessLspTransport(
-            new LspServerInfo(server.Find()!, server.LaunchArguments, Path.GetTempPath()),
+            new LspServerInfo(server.Find()!, server.LaunchArguments, _dir),
             logging.CreateLogger<StdioProcessLspTransport>());
         await using var client = new VBLspClient(transport, logging.CreateLogger<VBLspClient>(), server.LanguageId);
         const string source = "int twice(int n);\nint main() { tw }\n";
-        var uri = LspDocumentUri.ForFile(Path.Combine(Path.GetTempPath(), "hexide-snippet.cpp"));
+        var uri = LspDocumentUri.ForFile(Path.Combine(_dir, "hexide-snippet.cpp"));
         var parsed = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
         client.DiagnosticsPublished += (_, p) => { if (p.Uri == uri) parsed.TrySetResult(); };
         await client.StartAsync(token);
