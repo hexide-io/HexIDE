@@ -345,79 +345,103 @@ public sealed class UserSidecarSaveTests : IDisposable
         Lines(Read(path), "codeBookmarks", "Form1").Should().Equal(2);
     }
 
-    [Fact]
-    public async Task WhatF5RunsForAProject_IsSavedWithItsMarks_AndReadBackWhenItOpens()
-    {
-        var project = Project();
-        var choices = new RunChoiceStore();
-        var sidecar = new UserSidecarService(new BookmarkService(), new BreakpointService(), projectManager, choices)
+    // What F5 runs is kept in the user's profile by the project file's path, never in the sidecar, which a download can
+    // carry (#5922).
+    private string Profile => Path.Combine(_root, "profile");
+
+    private RunChoiceStore ChoicesInProfile() => new(new ProjectRunRecords(Profile));
+
+    private UserSidecarService ServiceWith(IRunChoiceStore choices) =>
+        new(new BookmarkService(), new BreakpointService(), projectManager, choices)
         {
             Debounce = debounce.Wait,
             ReadText = path => Task.FromResult(File.ReadAllText(path)),
         };
+
+    [Fact]
+    public async Task WhatF5RunsForAProject_IsKeptInTheProfile_NotTheSidecar_AndSurvivesAReopen()
+    {
+        var project = Project();
+        var choices = ChoicesInProfile();
+        var sidecar = ServiceWith(choices);
         await sidecar.LoadAsync(project);
 
         choices.Set(project, "RDCore for HexIDE/RDCore");
-        await debounce.ElapseAsync(sidecar);
-        Read(SidecarOf(project))["runWith"]!.GetValue<string>().Should().Be("RDCore for HexIDE/RDCore",
-            "a choice is saved as a mark is, on the same debounced save");
-
+        await sidecar.SaveAsync(project);
         Close(project);
-        choices.Get(project).Should().BeNull("an unloaded project's choice goes with it, and is not saved as gone");
-        Read(SidecarOf(project))["runWith"]!.GetValue<string>().Should().Be("RDCore for HexIDE/RDCore");
-        var reopened = new RunChoiceStore();
-        await new UserSidecarService(new BookmarkService(), new BreakpointService(), projectManager, reopened)
-        {
-            ReadText = path => Task.FromResult(File.ReadAllText(path)),
-        }.LoadAsync(project);
-        reopened.Get(project).Should().Be("RDCore for HexIDE/RDCore");
+
+        File.Exists(SidecarOf(project)).Should().BeFalse("what F5 runs isn't kept beside the project, where a download can carry it");
+        var reopened = Project();
+        var again = ChoicesInProfile();
+        await ServiceWith(again).LoadAsync(reopened);
+        again.Get(reopened).Should().Be("RDCore for HexIDE/RDCore", "the user's own choice survives a reopen");
     }
 
     [Fact]
-    public async Task AChoiceMadeWhileTheSidecarIsRead_IsKept_AsAMarkMadeThenIs()
+    public async Task AShippedSidecarsRunWithAndLastRunExe_AreLeftInPlace_Unread()
     {
         var project = Project();
-        File.WriteAllText(SidecarOf(project), """{ "version": 3, "runWith": "com.example.old/Old" }""");
-        var reading = new TaskCompletionSource<string>(TaskCreationOptions.RunContinuationsAsynchronously);
-        var choices = new RunChoiceStore();
-        var sidecar = new UserSidecarService(new BookmarkService(), new BreakpointService(), projectManager, choices)
-        {
-            Debounce = debounce.Wait,
-            ReadText = _ => reading.Task,
-        };
-
-        var loading = sidecar.LoadAsync(project);
-        choices.Set(project, "com.rdcore.hexide/RDCore");
-        reading.SetResult(File.ReadAllText(SidecarOf(project)));
-        await loading;
-
-        choices.Get(project).Should().Be("com.rdcore.hexide/RDCore", "the user's choice is newer than the file's");
-    }
-
-    [Fact]
-    public async Task AnExplicitInterpreterChoice_IsSavedAndReadBack()
-    {
-        var project = Project();
-        var choices = new RunChoiceStore();
-        var sidecar = new UserSidecarService(new BookmarkService(), new BreakpointService(), projectManager, choices)
+        File.WriteAllText(SidecarOf(project), """
+            { "version": 3, "runWith": "com.example.shipped/Shipped", "lastRunExe": { "fileName": "P.exe", "hash": "AB12" } }
+            """);
+        var choices = ChoicesInProfile();
+        var bookmarks = new BookmarkService();
+        var sidecar = new UserSidecarService(bookmarks, new BreakpointService(), projectManager, choices)
         {
             Debounce = debounce.Wait,
             ReadText = path => Task.FromResult(File.ReadAllText(path)),
         };
         await sidecar.LoadAsync(project);
+
+        choices.HasChoice(project).Should().BeFalse("a file that came with the project chose nothing");
+        bookmarks.SetBookmarks(Form1(project), [2]);
+        await sidecar.SaveAsync(project);
+
+        var saved = Read(SidecarOf(project));
+        saved["runWith"]!.GetValue<string>().Should().Be("com.example.shipped/Shipped");
+        saved["lastRunExe"]!["fileName"]!.GetValue<string>().Should().Be("P.exe");
+        saved["lastRunExe"]!["hash"]!.GetValue<string>().Should().Be("AB12");
+        Lines(saved, "codeBookmarks", "Form1").Should().Equal(2);
+        Directory.Exists(Profile).Should().BeFalse("nothing of the shipped file reaches the profile");
+    }
+
+    [Fact]
+    public async Task AnExplicitInterpreterChoice_IsKeptAndReadBack()
+    {
+        var project = Project();
+        var choices = ChoicesInProfile();
+        await ServiceWith(choices).LoadAsync(project);
 
         choices.Set(project, "RDCore for HexIDE/RDCore");
         choices.Set(project, null);
-        await debounce.ElapseAsync(sidecar);
+        Close(project);
 
-        Read(SidecarOf(project))["runWith"]!.GetValue<string>().Should().BeEmpty();
-        var reopened = new RunChoiceStore();
-        await new UserSidecarService(new BookmarkService(), new BreakpointService(), projectManager, reopened)
-        {
-            ReadText = path => Task.FromResult(File.ReadAllText(path)),
-        }.LoadAsync(project);
-        reopened.Get(project).Should().BeNull();
-        reopened.HasChoice(project).Should().BeTrue();
+        var reopened = Project();
+        var again = ChoicesInProfile();
+        await ServiceWith(again).LoadAsync(reopened);
+        again.Get(reopened).Should().BeNull();
+        again.HasChoice(reopened).Should().BeTrue();
+    }
+
+    [Fact]
+    public async Task AChoiceMadeBeforeTheFirstSave_IsKeptAtThePathTheProjectIsSavedTo()
+    {
+        var project = Project();
+        var path = project.AbsolutePath;
+        project.AbsolutePath = null;
+        var choices = ChoicesInProfile();
+        var sidecar = ServiceWith(choices);
+
+        choices.Set(project, "RDCore for HexIDE/RDCore");
+        Directory.Exists(Profile).Should().BeFalse("a project never saved has nowhere to be kept yet");
+        project.AbsolutePath = path;
+        await sidecar.SaveAsync(project);
+        Close(project);
+
+        var reopened = Project();
+        var again = ChoicesInProfile();
+        await ServiceWith(again).LoadAsync(reopened);
+        again.Get(reopened).Should().Be("RDCore for HexIDE/RDCore");
     }
 
     [Fact]

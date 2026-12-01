@@ -1,5 +1,6 @@
 using Avalonia.Headless.XUnit;
 using HexIDE.Addins;
+using HexIDE.Bookmarks;
 using HexIDE.Conversations;
 using HexIDE.Debugging;
 using HexIDE.IDE;
@@ -7,6 +8,7 @@ using HexIDE.Localization;
 using HexIDE.Runtime.Components;
 using HexIDE.Runtime.Debugging;
 using HexIDE.Runtime.ProjectElements;
+using HexIDE.Sidecar;
 using HexIDE.Tests.Infrastructure;
 
 namespace HexIDE.Tests.DebugAdapter;
@@ -123,6 +125,35 @@ public class RunWithTests : CompositionTestBase
 
         _interpreterStarts.Should().ContainSingle();
         _asked.Task.IsCompleted.Should().BeFalse("installing an add-in changes nothing about F5");
+    }
+
+    // A sidecar sits beside the project, and a download can carry one. What F5 runs is the user's choice alone, kept in their
+    // profile, so a shipped file naming a launch changes nothing (#5922).
+    [AvaloniaFact]
+    public async Task A_shipped_sidecar_naming_a_launch_changes_nothing_about_what_F5_runs()
+    {
+        var folder = Path.Combine(Path.GetTempPath(), "hexide-shipped-runwith-" + Guid.NewGuid().ToString("N"));
+        Directory.CreateDirectory(folder);
+        try
+        {
+            _project.AbsolutePath = Path.Combine(folder, "Invoices.vbp");
+            File.WriteAllText(Path.Combine(folder, "Invoices.user.hexproj"), $$"""{ "version": 3, "runWith": "{{Key}}" }""");
+            await new UserSidecarService(new BookmarkService(), new BreakpointService(), _projects, _choices)
+            {
+                ReadText = path => Task.FromResult(File.ReadAllText(path)),
+            }.LoadAsync(_project);
+            Contribute();
+
+            _runner.StartDefaultProject();
+
+            _choices.HasChoice(_project).Should().BeFalse("a file that came with the project chose nothing");
+            _interpreterStarts.Should().ContainSingle();
+            _asked.Task.IsCompleted.Should().BeFalse("the launch the shipped file names never starts");
+        }
+        finally
+        {
+            Directory.Delete(folder, recursive: true);
+        }
     }
 
     [AvaloniaFact]

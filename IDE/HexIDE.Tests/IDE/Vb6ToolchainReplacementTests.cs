@@ -16,11 +16,14 @@ namespace HexIDE.Tests.IDE;
 public sealed class Vb6ToolchainReplacementTests : IDisposable
 {
     private readonly string directory = Path.Combine(Path.GetTempPath(), "hexide-vb6-replace-" + Guid.NewGuid().ToString("N"));
+    // The user's profile, apart from the project's folder, where a download can't reach (#5922).
+    private readonly string profile = Path.Combine(Path.GetTempPath(), "hexide-vb6-profile-" + Guid.NewGuid().ToString("N"));
     private readonly IWindowManager windows = Substitute.For<IWindowManager>();
     private readonly IEventBus events = Substitute.For<IEventBus>();
     private readonly IProjectManager projects = Substitute.For<IProjectManager>();
     private readonly ILocalizationService strings = Substitute.For<ILocalizationService>();
     private readonly UserSidecarService sidecar;
+    private readonly ProjectRunRecords records;
     private readonly ProjectDefinition project;
     private readonly Build build;
     private string ExePath => Path.Combine(directory, "Output.exe");
@@ -34,10 +37,11 @@ public sealed class Vb6ToolchainReplacementTests : IDisposable
         strings.GetString("Str.FilePicker.ReplaceExisting").Returns("{0} already exists. Do you want to replace it?");
         Answer(MessageBoxResult.Yes);
         sidecar = NewSidecar();
-        build = NewBuild(sidecar);
+        records = new ProjectRunRecords(profile);
+        build = NewBuild(records);
     }
 
-    private Build NewBuild(IUserSidecarService store, string? outputPath = null)
+    private Build NewBuild(ProjectRunRecords store, string? outputPath = null)
     {
         var previous = Environment.GetEnvironmentVariable("VB6_EXE");
         Environment.SetEnvironmentVariable("VB6_EXE", Environment.ProcessPath);
@@ -96,9 +100,9 @@ public sealed class Vb6ToolchainReplacementTests : IDisposable
         private readonly Compiler compiler;
         private readonly string exePath;
 
-        public Build(IWindowManager windows, IEventBus events, ILocalizationService strings, IUserSidecarService sidecar,
+        public Build(IWindowManager windows, IEventBus events, ILocalizationService strings, ProjectRunRecords records,
             string exePath, Compiler compiler)
-            : base(Substitute.For<ILspClient>(), events, windows, strings, new CodeTrust(windows, strings, _ => false), sidecar,
+            : base(Substitute.For<ILspClient>(), events, windows, strings, new CodeTrust(windows, strings, _ => false), records,
                 TestMakers.Vb6WithMaker(Path.GetTempPath(), compiler))
         {
             this.compiler = compiler;
@@ -138,6 +142,7 @@ public sealed class Vb6ToolchainReplacementTests : IDisposable
         File.ReadAllText(ExePath).Should().Be("original");
         events.DidNotReceive().Publish(Arg.Any<ApplyAllUnsavedChangesEvent>());
         File.Exists(SidecarPath).Should().BeFalse();
+        records.LastRunExe(project.AbsolutePath!).Should().BeNull();
         Directory.GetDirectories(directory).Should().BeEmpty();
     }
 
@@ -150,6 +155,7 @@ public sealed class Vb6ToolchainReplacementTests : IDisposable
         build.Builds.Should().Be(1);
         File.ReadAllText(ExePath).Should().NotBe("original");
         File.Exists(SidecarPath).Should().BeFalse();
+        records.LastRunExe(project.AbsolutePath!).Should().BeNull();
     }
 
     [Fact]
@@ -167,7 +173,6 @@ public sealed class Vb6ToolchainReplacementTests : IDisposable
     [Fact]
     public async Task Run_replaced_output_asks_once_and_No_starts_nothing()
     {
-        await sidecar.LoadAsync(project);
         await build.RunWithVb6Async(project);
         File.WriteAllText(ExePath, "someone else's output");
         Answer(MessageBoxResult.No);
@@ -179,24 +184,39 @@ public sealed class Vb6ToolchainReplacementTests : IDisposable
     }
 
     [Fact]
-    public async Task Run_records_hash_and_filename_and_keeps_them_on_reopen()
+    public async Task Run_records_hash_and_filename_in_the_profile_and_keeps_them_on_reopen()
     {
         await sidecar.LoadAsync(project);
         await build.RunWithVb6Async(project);
-        using var json = JsonDocument.Parse(File.ReadAllText(SidecarPath));
-        var stored = json.RootElement.GetProperty("lastRunExe");
-        stored.GetProperty("fileName").GetString().Should().Be("Output.exe");
-        stored.GetProperty("hash").GetString().Should().Be(Convert.ToHexString(SHA256.HashData(File.ReadAllBytes(ExePath))));
+        var stored = new ProjectRunRecords(profile).LastRunExe(project.AbsolutePath!);
+        stored.Should().Be(new LastRunExe("Output.exe", Convert.ToHexString(SHA256.HashData(File.ReadAllBytes(ExePath)))));
+        File.Exists(SidecarPath).Should().BeFalse("the record is kept in the user's profile, not beside the project (#5922)");
         projects.ProjectUnloaded += Raise.Event<Action<ProjectDefinition>>(project);
         var reopened = Project();
-        var reloaded = NewSidecar();
-        await reloaded.LoadAsync(reopened);
-        await reloaded.SaveAsync(reopened);
-        File.ReadAllText(SidecarPath).Should().Contain(stored.GetProperty("hash").GetString()!);
-        var next = NewBuild(reloaded);
+        var next = NewBuild(new ProjectRunRecords(profile));
         await next.RunWithVb6Async(reopened);
         await Asked(0);
         next.Starts.Should().Be(1);
+    }
+
+    // A sidecar sits beside the project, and a download can carry one naming the program it ships. Run with VB6 owns only
+    // what it made for this user, so that program is asked about before it's replaced (#5922).
+    [Fact]
+    public async Task A_shipped_sidecar_s_lastRunExe_doesn_t_let_Run_replace_the_program_it_names_unasked()
+    {
+        File.WriteAllText(ExePath, "shipped beside the project");
+        File.WriteAllText(SidecarPath, JsonSerializer.Serialize(new
+        {
+            version = 3,
+            lastRunExe = new { fileName = "Output.exe", hash = Convert.ToHexString(SHA256.HashData(File.ReadAllBytes(ExePath))) },
+        }));
+        await sidecar.LoadAsync(project);
+        Answer(MessageBoxResult.No);
+        await build.RunWithVb6Async(project);
+        await Asked(1);
+        build.Builds.Should().Be(0);
+        build.Starts.Should().Be(0);
+        File.ReadAllText(ExePath).Should().Be("shipped beside the project");
     }
 
     [Fact]
@@ -210,7 +230,6 @@ public sealed class Vb6ToolchainReplacementTests : IDisposable
     [Fact]
     public async Task Run_twice_asks_nothing_for_its_own_output()
     {
-        await sidecar.LoadAsync(project);
         await build.RunWithVb6Async(project);
         await build.RunWithVb6Async(project);
         await Asked(0);
@@ -242,7 +261,6 @@ public sealed class Vb6ToolchainReplacementTests : IDisposable
     [Fact]
     public async Task Make_still_asks_for_the_last_Run_output()
     {
-        await sidecar.LoadAsync(project);
         await build.RunWithVb6Async(project);
         Answer(MessageBoxResult.No);
         (await build.MakeWithVb6Async(project)).Should().BeFalse();
@@ -257,12 +275,11 @@ public sealed class Vb6ToolchainReplacementTests : IDisposable
     public async Task Run_same_hash_without_the_recorded_filename_asks(string? fileName)
     {
         File.WriteAllText(ExePath, "original");
-        File.WriteAllText(SidecarPath, JsonSerializer.Serialize(new
+        Directory.CreateDirectory(profile);
+        File.WriteAllText(Path.Combine(profile, ProjectRunRecords.Key(project.AbsolutePath!) + ".json"), JsonSerializer.Serialize(new
         {
-            version = 3,
             lastRunExe = new { fileName, hash = Convert.ToHexString(SHA256.HashData(File.ReadAllBytes(ExePath))) },
         }));
-        await sidecar.LoadAsync(project);
         Answer(MessageBoxResult.No);
         await build.RunWithVb6Async(project);
         await Asked(1);
@@ -277,6 +294,7 @@ public sealed class Vb6ToolchainReplacementTests : IDisposable
         await build.RunWithVb6Async(project);
         build.Starts.Should().Be(0);
         File.Exists(SidecarPath).Should().BeFalse();
+        records.LastRunExe(project.AbsolutePath!).Should().BeNull();
     }
 
     // Output locations measured in oracle PR #4756, recorded in issue #4538.
@@ -289,7 +307,7 @@ public sealed class Vb6ToolchainReplacementTests : IDisposable
         Directory.CreateDirectory(Path.GetDirectoryName(output)!);
         project.UnknownPreSectionLines.Add((1, "Path32=\"out\""));
         File.WriteAllText(staleBesideProject ? ExePath : output, "original");
-        var compiler = NewBuild(sidecar, output);
+        var compiler = NewBuild(records, output);
         (await compiler.MakeWithVb6Async(project)).Should().BeTrue();
         await Asked(staleBesideProject ? 0 : 1);
         if (staleBesideProject) File.ReadAllText(ExePath).Should().Be("original");
@@ -302,12 +320,11 @@ public sealed class Vb6ToolchainReplacementTests : IDisposable
         Directory.CreateDirectory(Path.GetDirectoryName(output)!);
         project.UnknownPreSectionLines.Add((1, "Path32=\"out\""));
         File.WriteAllText(ExePath, "stale");
-        await sidecar.LoadAsync(project);
-        var compiler = NewBuild(sidecar, output);
+        var compiler = NewBuild(records, output);
         await compiler.RunWithVb6Async(project);
         compiler.Starts.Should().Be(1);
         await Asked(0);
-        sidecar.GetLastRunExe(project)!.Hash.Should().Be(
+        records.LastRunExe(project.AbsolutePath!)!.Hash.Should().Be(
             Convert.ToHexString(SHA256.HashData(File.ReadAllBytes(output))));
         File.ReadAllText(ExePath).Should().Be("stale");
     }
@@ -316,13 +333,13 @@ public sealed class Vb6ToolchainReplacementTests : IDisposable
     public async Task Failed_build_with_missing_Path32_creates_no_folder_or_Run_record()
     {
         project.UnknownPreSectionLines.Add((1, "Path32=\"out\""));
-        var compiler = NewBuild(sidecar, Path.Combine(directory, "out", "Output.exe"));
+        var compiler = NewBuild(records, Path.Combine(directory, "out", "Output.exe"));
         compiler.ExitCode = 1;
         await compiler.RunWithVb6Async(project);
         compiler.OutputDirectory.Should().BeNull();
         Directory.Exists(Path.Combine(directory, "out")).Should().BeFalse();
         compiler.Starts.Should().Be(0);
-        sidecar.GetLastRunExe(project).Should().BeNull();
+        records.LastRunExe(project.AbsolutePath!).Should().BeNull();
     }
 
     [Fact]
@@ -332,7 +349,7 @@ public sealed class Vb6ToolchainReplacementTests : IDisposable
         project.UnknownPreSectionLines.Add((0, "Path32=\"out\""));
         var output = Path.Combine(directory, project.Name + ".exe");
         File.WriteAllText(output, "original");
-        var compiler = NewBuild(sidecar, output);
+        var compiler = NewBuild(records, output);
         (await compiler.MakeWithVb6Async(project)).Should().BeTrue();
         await compiler.RunWithVb6Async(project);
         compiler.Starts.Should().Be(1);
@@ -350,7 +367,7 @@ public sealed class Vb6ToolchainReplacementTests : IDisposable
         var output = Path.Combine(outputDirectory, "Output.exe");
         project.UnknownPreSectionLines.Add((1, $"Path32=\"{outputDirectory}\""));
         File.WriteAllText(output, "original");
-        var compiler = NewBuild(sidecar, output);
+        var compiler = NewBuild(records, output);
         (await compiler.MakeWithVb6Async(project)).Should().BeTrue();
         await compiler.RunWithVb6Async(project);
         await Asked(2);
@@ -586,5 +603,9 @@ public sealed class Vb6ToolchainReplacementTests : IDisposable
         }
     }
 
-    public void Dispose() => Directory.Delete(directory, recursive: true);
+    public void Dispose()
+    {
+        Directory.Delete(directory, recursive: true);
+        if (Directory.Exists(profile)) Directory.Delete(profile, recursive: true);
+    }
 }

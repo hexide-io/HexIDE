@@ -10,7 +10,7 @@ using HexIDE.Projects;
 using HexIDE.Lsp;
 using HexIDE.Runtime.ProjectElements;
 using Serilog;
-using HexIDE.Sidecar;
+using HexIDE.Debugging;
 
 namespace HexIDE.IDE;
 
@@ -30,14 +30,14 @@ public class Vb6ToolchainService : IVb6ToolchainService
     private readonly IWindowManager windowManager;
     private readonly ILocalizationService _localization;
     private readonly CodeTrust trust;
-    private readonly IUserSidecarService sidecar;
+    private readonly ProjectRunRecords runRecords;
     private readonly ProjectMakers makers;
 
     public Vb6ToolchainService(ILspClient lspClient, IEventBus eventBus, IWindowManager windowManager, ILocalizationService localization,
-        CodeTrust trust, IUserSidecarService sidecar, ContributedProjects contributed)
+        CodeTrust trust, ProjectRunRecords runRecords, ContributedProjects contributed)
     {
         this.trust = trust;
-        this.sidecar = sidecar;
+        this.runRecords = runRecords;
         this.lspClient = lspClient;
         this.eventBus = eventBus;
         this.windowManager = windowManager;
@@ -213,15 +213,17 @@ public class Vb6ToolchainService : IVb6ToolchainService
         }
 
         if (HashOf(exePath) is { } hash)
-            sidecar.RecordLastRunExe(project, new LastRunExe(Path.GetFileName(exePath), hash));
+            runRecords.RecordLastRunExe(project.AbsolutePath!, new LastRunExe(Path.GetFileName(exePath), hash));
         StartExe(exePath);
     }
 
     internal virtual void StartExe(string exePath) =>
         Process.Start(new ProcessStartInfo(exePath) { UseShellExecute = true });
 
+    // The record is the user's profile's, never the sidecar's: a download can carry a sidecar naming the program it ships,
+    // which would let the first Run with VB6 replace it unasked (#5922).
     private bool IsLastRunExe(ProjectDefinition project, string exePath) =>
-        sidecar.GetLastRunExe(project) is { } previous &&
+        project.AbsolutePath is { } projectFile && runRecords.LastRunExe(projectFile) is { } previous &&
         HexIDE.IO.HostFilePath.Comparer.Equals(previous.FileName, Path.GetFileName(exePath)) &&
         HashOf(exePath) is { } hash && hash == previous.Hash;
 
