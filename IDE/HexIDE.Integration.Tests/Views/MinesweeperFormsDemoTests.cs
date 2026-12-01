@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.IO;
 using System.Linq;
+using System.Text;
 using System.Threading;
 using System.Threading.Tasks;
 using Avalonia.Controls;
@@ -158,6 +159,77 @@ public sealed class MinesweeperFormsDemoTests
             VBWindowContext.Faulted -= OnFaulted;
             VBWindowContext.RunTimeError -= OnRunTimeError;
             VBWindowContext.CompileError -= OnCompileError;
+        }
+    }
+
+    /// <summary>
+    /// The deepest of 100,000 Beginner fields that the first dig at (4, 4) can open (#6034). They were sampled with
+    /// <c>PlaceMines</c>' own algorithm and HexIDE's <c>Rnd</c>. This field's flood fill nests <c>Uncover</c> 51 calls deep,
+    /// and leaves 66 cells dug. The mines are zero-based (row, column), in the order they were drawn.
+    /// </summary>
+    /// <remarks>
+    /// On a 1.5 MiB stack, the thread pool's on Windows before <c>IDE/Directory.Build.props</c> set the tests' stack to the
+    /// IDE's, this field raised Error 28 about 40 calls down. The test above digs a new random field each run, and met one
+    /// deep enough on between one run in a hundred and one in a thousand. Here it digs this one every time.
+    /// </remarks>
+    private static readonly (int Row, int Column)[] DeepestSampledField =
+        [(8, 8), (0, 1), (4, 8), (0, 8), (2, 8), (1, 8), (5, 7), (8, 7), (0, 0), (5, 8)];
+
+    [AvaloniaFact]
+    public async Task The_demo_digs_the_deepest_sampled_field_without_running_out_of_stack()
+    {
+        var folder = Directory.CreateTempSubdirectory("hexide-minesweeper-deepest-").FullName;
+        var errors = new List<Exception>();
+        var opened = new Dictionary<string, VBFormRuntime>();
+        void OnFaulted(VBWindowContext _, Exception e) => errors.Add(e);
+        void OnRunTimeError(VBWindowContext _, VBRunTimeException e) => errors.Add(e);
+        void OnCompileError(VBWindowContext _, VBCompileErrorException e) => errors.Add(e);
+        VBWindowContext.Faulted += OnFaulted;
+        VBWindowContext.RunTimeError += OnRunTimeError;
+        VBWindowContext.CompileError += OnCompileError;
+        using var watch = Window.WindowOpenedEvent.AddClassHandler<VBFormRuntime>((w, _) => opened[w.Title ?? ""] = w);
+        using var cancel = new CancellationTokenSource();
+        try
+        {
+            // The demo, with PlaceMines' random draws replaced by this field's mines.
+            var projectFile = Path.Combine(folder, "MinesweeperForms.vbp");
+            File.Copy(DemoProject(), projectFile);
+            var source = File.ReadAllText(Path.Combine(Path.GetDirectoryName(DemoProject())!, "frmMines.frm"), Encoding.Latin1)
+                .ReplaceLineEndings("\n");
+            var start = source.IndexOf("    Do While placed < mMines\n", StringComparison.Ordinal);
+            var end = source.IndexOf("    For r = 0 To mRows - 1\n", Math.Max(start, 0), StringComparison.Ordinal);
+            start.Should().BePositive("PlaceMines draws its mines in this loop");
+            end.Should().BeGreaterThan(start, "PlaceMines counts each cell's neighbouring mines after the draw");
+            var layout = string.Concat(DeepestSampledField.Select(mine => $"    mMine({mine.Row}, {mine.Column}) = True\n"));
+            File.WriteAllText(Path.Combine(folder, "frmMines.frm"),
+                (source[..start] + layout + source[end..]).ReplaceLineEndings("\r\n"), Encoding.Latin1);
+
+            var project = (await new ProjectLoader().LoadAsync(projectFile, new NullSink())).Project;
+            _ = VBLoader.RunMadeProgram(project, cancel.Token, out _);
+            Pump();
+            errors.Should().BeEmpty();
+            var form = opened.Should().ContainKey("Minesweeper").WhoseValue;
+            var labels = form.GetLogicalDescendants().OfType<VBLabel>().ToList();
+            var cells = labels.Where(l => l.Text is not ("010" or "000")).ToList();
+            cells.Should().HaveCount(81);
+            VBLabel Cell(int row, int col) =>
+                cells.Single(l => Canvas.GetLeft(l) == 8 + 20 * col && Canvas.GetTop(l) == 40 + 20 * row);
+
+            await Click(Cell(4, 4));
+
+            errors.Should().BeEmpty("the IDE's stack holds this dig's 51 nested calls");
+            cells.Count(c => c.BackColor.R == 0xE0).Should().Be(66);
+        }
+        finally
+        {
+            cancel.Cancel();
+            Pump();
+            foreach (var w in opened.Values)
+                w.Close();
+            VBWindowContext.Faulted -= OnFaulted;
+            VBWindowContext.RunTimeError -= OnRunTimeError;
+            VBWindowContext.CompileError -= OnCompileError;
+            Directory.Delete(folder, recursive: true);
         }
     }
 }

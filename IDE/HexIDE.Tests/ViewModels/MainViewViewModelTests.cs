@@ -2192,10 +2192,13 @@ public class MainViewViewModelTests
         runner.IsRunning.Should().BeFalse();
     }
 
+    // A directive's chain is refused by an explicit-stack check whatever the thread (#1930). A module Const's chain is
+    // evaluated, and raises Error 28 only where the stack would overflow: ExpressionDepthGuardTests covers that on a 1 MiB
+    // thread (#3243). Here, on the IDE's 64 MiB stack the tests now run programs with (#6034), F5 runs it, as the IDE does.
     [AvaloniaTheory]
-    [InlineData("#If {0} Then\n#End If\n")]
-    [InlineData("Const X = {0}\n")]
-    public void F5_on_a_long_chain_reports_failure_and_survives(string declaration)
+    [InlineData("#If {0} Then\n#End If\n", 1)]
+    [InlineData("Const X = {0}\n", 0)]
+    public void F5_on_a_long_chain_survives_and_reports_only_what_it_refuses(string declaration, int failureCount)
     {
         var project = new ProjectDefinition(VBProjectType.EXE, "P");
         var module = new ModuleDefinition(project, "Module1", ModuleKind.StandardModule);
@@ -2214,7 +2217,7 @@ public class MainViewViewModelTests
         runner.RunProject(project);
         Avalonia.Threading.Dispatcher.UIThread.RunJobs();
 
-        failures.Should().ContainSingle();
+        failures.Should().HaveCount(failureCount);
         runner.IsRunning.Should().BeFalse();
     }
 

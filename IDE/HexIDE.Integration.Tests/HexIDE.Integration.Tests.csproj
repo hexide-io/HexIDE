@@ -55,5 +55,7 @@
     <!-- One cleanup per test class: xunit v3 never calls Dispose beside DisposeAsync (#3411 slice 10b-3). -->
     <Compile Include="..\HexIDE.Tests\Infrastructure\TestClassCleanupTests.cs" Link="Infrastructure\TestClassCleanupTests.cs" />
     <Compile Include="..\HexIDE.Tests\Infrastructure\ResolvedTemp.cs" Link="Infrastructure\ResolvedTemp.cs" />
+    <!-- The stack these tests run programs on is the IDE's UI thread's, set in IDE/Directory.Build.props (#6034). -->
+    <Compile Include="..\HexIDE.Tests\Infrastructure\TestThreadStack.cs" Link="Infrastructure\TestThreadStack.cs" />
   </ItemGroup>
 </Project>
