@@ -23,9 +23,9 @@ namespace HexIDE.Addins;
 /// and the call answers as with no engine (<see cref="Call{T}"/>).
 /// </para>
 /// <para>
-/// <b>Withdrawal never waits.</b> Disposing the handle can happen on any thread, under the add-in registry's lock, so it only
-/// refuses new starts and posts the rest to the UI thread: there a program still running is ended as End ends it, and the
-/// engine is let go and, if it's <see cref="IDisposable"/>, disposed (<see cref="Withdraw"/>).
+/// <b>Withdrawal never waits.</b> Disposing the handle can happen on any thread, including one the UI thread is waiting on.
+/// It only refuses new starts and posts the rest to the UI thread: there a program still running is ended as End ends it,
+/// and the engine is let go and, if it's <see cref="IDisposable"/>, disposed (<see cref="Withdraw"/>).
 /// </para>
 /// </remarks>
 internal sealed class AddinRunEngineService
@@ -182,7 +182,7 @@ internal sealed class AddinRunEngineService
                     return;
                 withdrawing = true;
             }
-            // Never waits: the registry disposes this under its lock, from whatever thread disables the owner.
+            // Never waits. The thread that disables the owner may be one the UI thread is waiting on.
             Dispatcher.UIThread.Post(() => service.Withdraw(this));
         }
     }

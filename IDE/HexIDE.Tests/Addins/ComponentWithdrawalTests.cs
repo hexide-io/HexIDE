@@ -70,8 +70,46 @@ public sealed class ComponentWithdrawalTests : IDisposable
         new(null!, null!, null!, addins, null!, null!, null!, null!, null!, null!, components, null!, null!, null!, null!,
             new AddinResourceService(), new AddinLanguagePackService(), editing ?? new AddinLanguageEditingService());
 
+    [AvaloniaTheory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task Disabling_or_revoking_consent_disposes_contributions_outside_the_trust_lock(bool revoke)
+    {
+        var (addins, package) = await Loaded();
+        using var _ = addins;
+        var contribution = Substitute.For<IDisposable>();
+        var lockWasFree = false;
+        contribution.When(handle => handle.Dispose()).Do(_ =>
+            lockWasFree = Task.Run(() => addins.GetReportedFailure(Own.Id)).Wait(TimeSpan.FromSeconds(5)));
+        addins.TrackContribution(Own, contribution);
+
+        await Task.Run(() =>
+        {
+            if (revoke) addins.RevokeConsent("hash-own");
+            else addins.SetEnabled(package, false);
+        }, TestContext.Current.CancellationToken);
+
+        lockWasFree.Should().BeTrue("the other thread must acquire the trust lock before Dispose returns");
+    }
+
+    [AvaloniaFact]
+    public async Task A_contribution_tracked_after_disable_is_disposed_outside_the_trust_lock()
+    {
+        var (addins, package) = await Loaded();
+        using var _ = addins;
+        addins.SetEnabled(package, false);
+        var contribution = Substitute.For<IDisposable>();
+        var lockWasFree = false;
+        contribution.When(handle => handle.Dispose()).Do(_ =>
+            lockWasFree = Task.Run(() => addins.GetReportedFailure(Own.Id)).Wait(TimeSpan.FromSeconds(5)));
+
+        await Task.Run(() => addins.TrackContribution(Own, contribution), TestContext.Current.CancellationToken);
+
+        lockWasFree.Should().BeTrue("the other thread must acquire the trust lock before Dispose returns");
+    }
+
     // No real grant lets a package register a language's editing helpers yet, so the probe stands in for phase 3's first-party
-    // provider package, signed first-party, with a test grant (#5403). The add-in registry withdraws them under its lock, from
+    // provider package, signed first-party, with a test grant (#5403). The add-in registry withdraws them from
     // the thread that disabled the add-in, so this runs the disable off the UI thread too.
     [AvaloniaTheory]
     [InlineData(false)]
@@ -105,7 +143,7 @@ public sealed class ComponentWithdrawalTests : IDisposable
     }
 
     // No real grant lets a package make a project type's programs yet, so the probe stands in for phase 3's first-party
-    // provider package, signed first-party, with a test grant for a type of its own (#5621). The registry withdraws the maker under its lock, from
+    // provider package, signed first-party, with a test grant for a type of its own (#5621). The registry withdraws the maker from
     // the thread that disabled the add-in, so this runs the disable off the UI thread, which is held in Wait meanwhile.
     [AvaloniaTheory]
     [InlineData(false)]
@@ -134,10 +172,10 @@ public sealed class ComponentWithdrawalTests : IDisposable
         {
             if (revoke) addins.RevokeConsent("hash-own");
             else addins.SetEnabled(package, false);
-        }).Wait(TimeSpan.FromSeconds(10)).Should().BeTrue("the registry disposes under its lock, and the withdrawal only posts");
+        }).Wait(TimeSpan.FromSeconds(10)).Should().BeTrue("the UI thread is waiting here, and the withdrawal only posts");
 
         makers.Makes(acme).Should().BeFalse("a withdrawn maker is asked nothing from the moment it's disposed");
-        changes.Should().Be(0, "what's offered is asked again on the UI thread, not under the registry's lock");
+        changes.Should().Be(0, "what's offered is asked again when the posted job runs on the UI thread");
         Avalonia.Threading.Dispatcher.UIThread.RunJobs();
         changes.Should().Be(1);
         makers.Makes(vb6Project).Should().BeTrue("the provider's maker stays");

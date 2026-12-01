@@ -273,8 +273,8 @@ public sealed class RegisterLanguageEditingTests
         editing.DeclarationsFor("acme").Declarations("").Select(s => s.Name).Should().Equal("Second");
     }
 
-    // The add-in registry withdraws a registration under its own lock, so Changed must come after the registry's is released:
-    // a handler, or a thread it waits for, that asks for a helper would otherwise deadlock on it.
+    // Changed must come after the language editing service releases its lock. A handler, or a thread it waits for,
+    // that asks for a helper would otherwise deadlock on it.
     [Fact]
     public void Changed_is_raised_on_register_and_withdraw_with_the_registry_s_lock_released()
     {
