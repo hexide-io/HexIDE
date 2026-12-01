@@ -1,3 +1,4 @@
+using System;
 using System.Linq;
 using Avalonia.Headless;
 using Avalonia.Input;
@@ -5,6 +6,7 @@ using Avalonia.VisualTree;
 using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Headless.XUnit;
+using Avalonia.Interactivity;
 using Avalonia.Threading;
 using HexIDE.IDE;
 using HexIDE.Localization;
@@ -79,13 +81,98 @@ public class DesignerKeyboardNavigationTests
         Attribute VB_Name = "Form1"
         """;
 
+    private static string NudgeFrm(bool offGrid) => $$"""
+        VERSION 5.00
+        Begin VB.Form Form1
+           ClientWidth = 4800
+           ClientHeight = 3600
+           Begin VB.CommandButton Command1
+              Left = {{(offGrid ? 255 : 240)}}
+              Top = {{(offGrid ? 255 : 240)}}
+              Width = {{(offGrid ? 1230 : 1215)}}
+              Height = {{(offGrid ? 510 : 495)}}
+           End
+           Begin VB.CommandButton Command2
+              Left = 1680
+              Top = 240
+              Width = 1215
+              Height = 495
+           End
+           Begin VB.CommandButton Command3
+              Left = 0
+              Top = 1200
+              Width = 1215
+              Height = 495
+           End
+           Begin VB.Label Label1
+              Left = 240
+              Top = 1920
+              Width = 30
+              Height = 30
+           End
+           Begin VB.Frame Frame1
+              Left = 1200
+              Top = 1200
+              Width = 1320
+              Height = 1200
+              Begin VB.CheckBox Check1
+                 Left = 240
+                 Top = 480
+                 Width = 735
+                 Height = 270
+              End
+           End
+           Begin VB.PictureBox Picture1
+              Left = 3000
+              Top = 1200
+              Width = 1200
+              Height = 840
+              Begin VB.CommandButton PictureButton
+                 Left = 120
+                 Top = 120
+                 Width = 600
+                 Height = 315
+              End
+           End
+           Begin TabDlg.SSTab SSTab1
+              Left = 3000
+              Top = 2160
+              Width = 1500
+              Height = 1200
+              _ExtentX = 2646
+              _ExtentY = 2117
+              Tab = 0
+              Tab(0).Control(0) = "TabButton"
+              Tab(0).ControlCount = 1
+              Begin VB.CommandButton TabButton
+                 Left = 120
+                 Top = 600
+                 Width = 600
+                 Height = 315
+              End
+           End
+           Begin VB.Line Line1
+              X1 = 300
+              X2 = 1500
+              Y1 = 3450
+              Y2 = 3450
+           End
+        End
+        Attribute VB_Name = "Form1"
+        """;
+
     private sealed class NullSink : IDeserializeErrorSink { public void LogError(string _) { } }
 
-    private static (FormEditViewModel vm, FormEditView view, Window window) Designed(string frm = Frm)
+    private static (FormEditViewModel vm, FormEditView view, Window window) Designed(
+        string frm = Frm, bool alignToGrid = false, int gridWidth = 8, int gridHeight = 8)
     {
         var form = new FormDeserializer().Deserialize(new ProjectDefinition(VBProjectType.EXE, "P"), frm, new NullSink())!;
+        var settings = Substitute.For<ISettingsService>();
+        settings.AlignToGrid.Returns(alignToGrid);
+        settings.GridWidth.Returns(gridWidth);
+        settings.GridHeight.Returns(gridHeight);
         var vm = new FormEditViewModel(null!, Substitute.For<IEventBus>(), Substitute.For<HexIDE.Projects.IProjectService>(),
-            null!, null!, Substitute.For<ISettingsService>(), Substitute.For<ILocalizationService>()).Initialize(form);
+            null!, null!, settings, Substitute.For<ILocalizationService>()).Initialize(form);
         var view = new FormEditView { DataContext = vm };
         var window = new Window { Width = 1000, Height = 800, Content = view };
         var app = new App();
@@ -276,4 +363,283 @@ public class DesignerKeyboardNavigationTests
         }
         finally { window.Close(); }
     }
+
+    // VB6 SP6 measurements for #6, with Align Controls to Grid off and on, the PictureBox and SSTab rows included,
+    // are in oracle PR #6058.
+    [AvaloniaTheory]
+    [InlineData(false, 8, 8, false, "Command1", "Ctrl+Right Ctrl+Right Ctrl+Down Ctrl+Left", 17, 17, 81, 33)]
+    [InlineData(false, 8, 8, false, "Command1", "Shift+Right Shift+Down", 16, 16, 82, 34)]
+    [InlineData(false, 8, 8, false, "Check1", "Ctrl+Right Ctrl+Down", 17, 33, 49, 18)]
+    [InlineData(false, 8, 8, false, "PictureButton", "Ctrl+Right Shift+Right", 9, 8, 41, 21)]
+    [InlineData(false, 8, 8, false, "Command3", "Ctrl+Left Ctrl+Left", -2, 80, 81, 33)]
+    [InlineData(false, 8, 8, false, "Label1", "Shift+Left Shift+Left Shift+Left Shift+Up Shift+Up Shift+Up", 16, 128, 1, 1)]
+    [InlineData(true, 8, 8, false, "Command1", "Ctrl+Right Shift+Right", 24, 16, 89, 33)]
+    [InlineData(true, 8, 8, true, "Command1", "Ctrl+Right Ctrl+Down", 25, 25, 82, 34)]
+    [InlineData(true, 8, 8, true, "Command1", "Ctrl+Left Ctrl+Up", 9, 9, 82, 34)]
+    [InlineData(true, 8, 8, true, "Command1", "Shift+Right Shift+Down", 17, 17, 90, 42)]
+    [InlineData(true, 8, 8, true, "Command1", "Shift+Left Shift+Up", 17, 17, 74, 26)]
+    [InlineData(true, 8, 8, false, "Check1", "Ctrl+Right Ctrl+Down", 24, 40, 49, 18)]
+    [InlineData(true, 8, 8, false, "PictureButton", "Ctrl+Right Ctrl+Down", 16, 16, 40, 21)]
+    [InlineData(true, 8, 8, false, "TabButton", "Ctrl+Right Ctrl+Down", 16, 48, 40, 21)]
+    [InlineData(true, 8, 8, false, "Label1", "Shift+Left Shift+Up Shift+Right", 16, 128, 10, 2)]
+    [InlineData(true, 8, 8, false, "Command3", "Ctrl+Left", -8, 80, 81, 33)]
+    [InlineData(true, 4, 4, false, "Command1", "Ctrl+Right Ctrl+Down Shift+Right", 20, 20, 85, 33)]
+    [InlineData(true, 4, 8, false, "Command1", "Ctrl+Right Ctrl+Down", 20, 24, 81, 33)]
+    public void Arrow_shortcuts_follow_the_measured_geometry_table(bool grid, int gridWidth, int gridHeight,
+        bool offGrid, string name, string keys, int left, int top, int width, int height)
+    {
+        var (vm, view, window) = Designed(NudgeFrm(offGrid), grid, gridWidth, gridHeight);
+        try
+        {
+            var control = vm.Components.Single(c => c.Name == name);
+            SelectForKeys(vm, view, control);
+
+            PressArrows(window, keys);
+
+            (control.RelativeLeft, control.RelativeTop, control.Width, control.Height)
+                .Should().Be(((double)left, (double)top, (double)width, (double)height));
+            vm.SelectedComponents.Should().ContainSingle().Which.Should().BeSameAs(control);
+            vm.CanUndo.Should().BeTrue();
+        }
+        finally { window.Close(); }
+    }
+
+    [AvaloniaTheory]
+    [InlineData(false, "Ctrl+Right Shift+Right", 17, 113, 82, 82)]
+    [InlineData(true, "Ctrl+Right", 25, 120, 82, 81)]
+    public void Arrow_shortcuts_edit_both_selected_controls(bool grid, string keys,
+        int left1, int left2, int width1, int width2)
+    {
+        var (vm, view, window) = Designed(NudgeFrm(offGrid: grid), grid);
+        try
+        {
+            var first = vm.Components.Single(c => c.Name == "Command1");
+            var second = vm.Components.Single(c => c.Name == "Command2");
+            SelectForKeys(vm, view, first, second);
+            vm.SelectedComponents.Should().BeEquivalentTo(new[] { first, second });
+
+            PressArrows(window, keys);
+
+            (first.RelativeLeft, second.RelativeLeft, first.Width, second.Width)
+                .Should().Be(((double)left1, (double)left2, (double)width1, (double)width2));
+            (first.RelativeTop, second.RelativeTop, first.Height, second.Height)
+                .Should().Be((grid ? 17.0 : 16.0, 16.0, grid ? 34.0 : 33.0, 33.0));
+            vm.SelectedComponents.Should().BeEquivalentTo(new[] { first, second });
+            vm.UndoStack.Undo();
+            if (grid)
+                (first.RelativeLeft, second.RelativeLeft).Should().Be((17.0, 112.0));
+            else
+                (first.Width, second.Width).Should().Be((81.0, 81.0));
+            vm.UndoStack.Redo();
+            (first.RelativeLeft, second.RelativeLeft, first.Width, second.Width)
+                .Should().Be(((double)left1, (double)left2, (double)width1, (double)width2));
+        }
+        finally { window.Close(); }
+    }
+
+    [AvaloniaTheory]
+    [InlineData(false, 315, 1515, 3465)]
+    [InlineData(true, 420, 1620, 3570)]
+    public void Arrow_move_translates_both_line_endpoints(bool grid, int x1, int x2, int y)
+    {
+        var (vm, view, window) = Designed(NudgeFrm(offGrid: false), grid);
+        try
+        {
+            var line = vm.Components.Single(c => c.Name == "Line1");
+            SelectForKeys(vm, view, line);
+
+            PressArrows(window, "Ctrl+Right Ctrl+Down");
+
+            Endpoints(line).Should().Be(((double)x1, (double)x2, (double)y, (double)y));
+            vm.UndoStack.Undo();
+            Endpoints(line).Should().Be(((double)x1, (double)x2, 3450.0, 3450.0));
+            vm.UndoStack.Redo();
+            Endpoints(line).Should().Be(((double)x1, (double)x2, (double)y, (double)y));
+        }
+        finally { window.Close(); }
+    }
+
+    [AvaloniaFact]
+    public void Arrow_resize_leaves_line_endpoints_unchanged()
+    {
+        var (vm, view, window) = Designed(NudgeFrm(offGrid: false));
+        try
+        {
+            var line = vm.Components.Single(c => c.Name == "Line1");
+            SelectForKeys(vm, view, line);
+            PressArrows(window, "Shift+Right Shift+Down");
+            Endpoints(line).Should().Be((300.0, 1500.0, 3450.0, 3450.0));
+            vm.CanUndo.Should().BeFalse();
+        }
+        finally { window.Close(); }
+    }
+
+    [AvaloniaFact]
+    public void Arrow_shortcuts_leave_the_selected_form_unchanged()
+    {
+        var (vm, view, window) = Designed(NudgeFrm(offGrid: false));
+        try
+        {
+            vm.SelectedComponent = vm.Form;
+            view.FindControl<Control>("FormContainer")!.Focus().Should().BeTrue();
+            var before = (vm.Form.Left, vm.Form.Top, vm.Form.Width, vm.Form.Height);
+
+            PressArrows(window, "Ctrl+Right Shift+Right Shift+Down");
+
+            (vm.Form.Left, vm.Form.Top, vm.Form.Width, vm.Form.Height).Should().Be(before);
+            vm.SelectedComponent.Should().BeSameAs(vm.Form);
+            vm.CanUndo.Should().BeFalse();
+        }
+        finally { window.Close(); }
+    }
+
+    [AvaloniaFact]
+    public void Each_arrow_move_has_its_own_undo_step()
+    {
+        var (vm, view, window) = Designed(NudgeFrm(offGrid: false));
+        try
+        {
+            var control = vm.Components.Single(c => c.Name == "Command1");
+            SelectForKeys(vm, view, control);
+            PressArrows(window, "Ctrl+Right Ctrl+Right Ctrl+Right");
+            control.RelativeLeft.Should().Be(19);
+
+            vm.UndoStack.Undo();
+            control.RelativeLeft.Should().Be(18);
+            vm.CanUndo.Should().BeTrue();
+            vm.UndoStack.Redo();
+            control.RelativeLeft.Should().Be(19);
+        }
+        finally { window.Close(); }
+    }
+
+    [AvaloniaFact]
+    public void A_refused_arrow_shrink_is_handled_without_changing_the_undo_stack()
+    {
+        var (vm, view, window) = Designed(NudgeFrm(offGrid: false));
+        try
+        {
+            var label = vm.Components.Single(c => c.Name == "Label1");
+            SelectForKeys(vm, view, label);
+            PressArrows(window, "Shift+Left");
+            label.Width.Should().Be(1);
+
+            var handled = false;
+            window.AddHandler(InputElement.KeyDownEvent, (_, e) => handled = e.Handled,
+                RoutingStrategies.Bubble, handledEventsToo: true);
+            PressArrows(window, "Shift+Left");
+
+            handled.Should().BeTrue();
+            label.Width.Should().Be(1);
+            vm.SelectedComponents.Should().ContainSingle().Which.Should().BeSameAs(label);
+            vm.UndoStack.Undo();
+            label.Width.Should().Be(2);
+            vm.CanUndo.Should().BeFalse();
+            vm.UndoStack.Redo();
+            label.Width.Should().Be(1);
+        }
+        finally { window.Close(); }
+    }
+
+    [AvaloniaTheory]
+    [InlineData("Ctrl+Right", 81, 88, 49)]
+    [InlineData("Shift+Right", 80, 89, 50)]
+    public void Arrow_shortcuts_undo_a_selected_container_and_child_together(string key,
+        int frameLeft, int frameWidth, int childWidth)
+    {
+        var (vm, view, window) = Designed(NudgeFrm(offGrid: false));
+        try
+        {
+            var frame = vm.Components.Single(c => c.Name == "Frame1");
+            var child = vm.Components.Single(c => c.Name == "Check1");
+            SelectForKeys(vm, view, frame, child);
+            child.Instance.Container.Should().BeSameAs(frame.Instance);
+            var before = (frame.Left, child.Left, frame.Width, child.Width);
+
+            PressArrows(window, key);
+
+            // The child moves with the frame but keeps its own relative position.
+            (frame.Left, child.RelativeLeft, frame.Width, child.Width)
+                .Should().Be(((double)frameLeft, 16.0, (double)frameWidth, (double)childWidth));
+            child.Left.Should().Be(key == "Ctrl+Right" ? before.Item2 + 1 : before.Item2);
+            vm.UndoStack.Undo();
+            (frame.Left, child.Left, frame.Width, child.Width).Should().Be(before);
+            vm.CanUndo.Should().BeFalse();
+            vm.UndoStack.Redo();
+            (frame.Left, child.RelativeLeft, frame.Width, child.Width)
+                .Should().Be(((double)frameLeft, 16.0, (double)frameWidth, (double)childWidth));
+        }
+        finally { window.Close(); }
+    }
+
+    [AvaloniaTheory]
+    [InlineData(true, "Ctrl+Right Shift+Right")]
+    [InlineData(false, "Right")]
+    public void Locked_controls_and_plain_arrows_leave_geometry_unchanged(bool locked, string keys)
+    {
+        var (vm, view, window) = Designed(NudgeFrm(offGrid: false), alignToGrid: true);
+        try
+        {
+            vm.FormDefinition!.LockControls = locked;
+            var control = vm.Components.Single(c => c.Name == "Command1");
+            SelectForKeys(vm, view, control);
+
+            PressArrows(window, keys);
+
+            (control.RelativeLeft, control.RelativeTop, control.Width, control.Height)
+                .Should().Be((16.0, 16.0, 81.0, 33.0));
+            vm.CanUndo.Should().BeFalse();
+        }
+        finally { window.Close(); }
+    }
+
+    [AvaloniaFact]
+    public void An_arrow_shrink_that_only_some_selected_controls_can_fit_changes_none()
+    {
+        var (vm, view, window) = Designed(NudgeFrm(offGrid: false), alignToGrid: true);
+        try
+        {
+            var command = vm.Components.Single(c => c.Name == "Command1");
+            var label = vm.Components.Single(c => c.Name == "Label1");
+            SelectForKeys(vm, view, command, label);
+
+            PressArrows(window, "Shift+Left");
+
+            (command.Width, label.Width).Should().Be((81.0, 2.0));
+            vm.CanUndo.Should().BeFalse();
+        }
+        finally { window.Close(); }
+    }
+
+    private static void SelectForKeys(FormEditViewModel vm, FormEditView view, params ComponentInstanceViewModel[] selection)
+    {
+        var controls = view.FindControl<HexIDE.Controls.ControlsContainer>("ControlsContainer")!;
+        controls.SetSingleSelection(selection[0]);
+        foreach (var control in selection.Skip(1))
+            controls.Selection.Select(vm.Components.IndexOf(control));
+        controls.ContainerFromIndex(vm.Components.IndexOf(selection[^1]))!.Focus().Should().BeTrue();
+    }
+
+    private static void PressArrows(Window window, string keys)
+    {
+        var command = (RawInputModifiers)Application.Current!.PlatformSettings!.HotkeyConfiguration.CommandModifiers;
+        foreach (var shortcut in keys.Split(' '))
+        {
+            var parts = shortcut.Split('+');
+            var modifiers = parts[0] switch
+            {
+                "Ctrl" => command,
+                "Shift" => RawInputModifiers.Shift,
+                _ => RawInputModifiers.None,
+            };
+            var key = Enum.Parse<PhysicalKey>("Arrow" + parts[^1]);
+            window.KeyPressQwerty(key, modifiers);
+            window.KeyReleaseQwerty(key, modifiers);
+            Dispatcher.UIThread.RunJobs();
+        }
+    }
+
+    private static (double X1, double X2, double Y1, double Y2) Endpoints(ComponentInstanceViewModel line) =>
+        (line.Instance[VBProperties.X1Property], line.Instance[VBProperties.X2Property],
+            line.Instance[VBProperties.Y1Property], line.Instance[VBProperties.Y2Property]);
 }

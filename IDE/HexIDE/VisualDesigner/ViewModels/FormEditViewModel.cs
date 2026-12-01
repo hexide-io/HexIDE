@@ -1863,15 +1863,63 @@ public partial class FormEditViewModel : BaseEditorWindowViewModel
         return baseClass.Name + index;
     }
 
+    internal bool NudgeSelection(bool horizontal, int direction, bool resize)
+    {
+        if (FormDefinition?.LockControls == true)
+            return false;
+
+        var selection = SelectedComponents.Count > 0 ? SelectedComponents
+            : SelectedComponent is { } selected ? [selected] : [];
+        var targets = selection.Where(c => c != Form).ToList();
+        if (targets.Count == 0)
+            return false;
+
+        // A pointer drag already owns the geometry snapshot until it ends.
+        if (IsDragging)
+            return true;
+
+        // The measured step starts from the current geometry, including between grid lines (#6, oracle PR #6058).
+        var gridStep = horizontal ? settingsService.GridWidth : settingsService.GridHeight;
+        var step = direction * (settingsService.AlignToGrid ? gridStep : 1);
+        var dx = horizontal ? step : 0;
+        var dy = horizontal ? 0 : step;
+        if (resize)
+        {
+            targets.RemoveAll(c => c.IsLine);
+            if (targets.Count == 0 || targets.Any(c => c.Width + dx < 1 || c.Height + dy < 1))
+                return true;
+        }
+
+        foreach (var target in BeginDrag(targets, resize))
+        {
+            if (resize && horizontal)
+                target.Width += step;
+            else if (resize)
+                target.Height += step;
+            else if (horizontal)
+                target.Left += step;
+            else
+                target.Top += step;
+        }
+        EndDrag();
+        return true;
+    }
+
     public void BeginDrag(IReadOnlyList<ComponentInstanceViewModel> targets)
     {
-        IsDragging = true;
         // A control whose container is also being dragged is moved by that container, not in its own right —
         // recording it here would push a MoveResizeCommand whose before/after are both correct and whose undo
         // would then fight the container's.
-        _dragStartGeometry = WithoutRedundantDragTargets(targets).ToDictionary(
-            t => t,
-            MoveResizeCommand.Geometry.Capture);
+        BeginDrag(targets, includeSelectedDescendants: false);
+    }
+
+    private IReadOnlyList<ComponentInstanceViewModel> BeginDrag(IReadOnlyList<ComponentInstanceViewModel> targets,
+        bool includeSelectedDescendants)
+    {
+        IsDragging = true;
+        var dragTargets = includeSelectedDescendants ? targets : WithoutRedundantDragTargets(targets);
+        _dragStartGeometry = dragTargets.ToDictionary(t => t, MoveResizeCommand.Geometry.Capture);
+        return dragTargets;
     }
 
     public void EndDrag()
