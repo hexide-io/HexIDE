@@ -10,6 +10,7 @@ public class ForeignDownloadRetryTests
     [Theory]
     [InlineData("504", 2, true)]
     [InlineData("always504", 3, false)]
+    [InlineData("618", 2, true)]
     [InlineData("404", 1, false)]
     [InlineData("timeout", 2, true)]
     [InlineData("connection", 2, true)]
@@ -64,6 +65,8 @@ public class ForeignDownloadRetryTests
             Attempts++;
             if (failure == "always504" || (failure == "504" && Attempts == 1))
                 return Task.FromResult(new HttpResponseMessage(HttpStatusCode.GatewayTimeout));
+            if (Attempts == 1 && failure == "618")
+                return Task.FromResult(new HttpResponseMessage((HttpStatusCode)618));
             if (failure == "404") return Task.FromResult(new HttpResponseMessage(HttpStatusCode.NotFound));
             if (Attempts == 1 && failure == "timeout") throw new TaskCanceledException("stub timeout");
             if (Attempts == 1 && failure == "connection")
