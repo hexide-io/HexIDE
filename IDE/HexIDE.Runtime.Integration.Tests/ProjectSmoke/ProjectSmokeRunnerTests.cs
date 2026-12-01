@@ -1,3 +1,5 @@
+using System.ComponentModel;
+using System.Diagnostics;
 using HexIDE.Runtime.Interpreter;
 using HexIDE.Tests.Corpus;
 
@@ -120,6 +122,70 @@ public class ProjectSmokeRunnerTests
         finally { Directory.Delete(directory, true); }
     }
 
+    [Fact]
+    public async Task A_refused_tree_kill_keeps_the_reported_startup_result()
+    {
+        var directory = Directory.CreateTempSubdirectory("hexide-startup-kill-").FullName;
+        var kill = ProjectSmokeRunner.KillWorker;
+        var failure = new Win32Exception(5);
+        try
+        {
+            var project = WriteSubMainProject(directory, "");
+            ProjectSmokeRunner.KillWorker = _ => throw new AggregateException(failure);
+            var result = await ProjectSmokeHarness.Check(directory, project,
+                _ => Task.FromResult<Func<Task<string?>>>(() => Task.FromResult<string?>(null)),
+                run: path => ProjectSmokeRunner.Run(path, startupSeconds: 30));
+
+            result.Run.Status.Should().Be("ran to completion", result.Run.Detail);
+            result.Run.Detail.Should().Contain("worker's process tree").And.Contain(failure.Message);
+        }
+        finally
+        {
+            ProjectSmokeRunner.KillWorker = kill;
+            Directory.Delete(directory, true);
+        }
+    }
+
+    [Fact]
+    public async Task A_surviving_worker_cannot_hold_cleanup_open()
+    {
+        var directory = Directory.CreateTempSubdirectory("hexide-startup-kill-").FullName;
+        var kill = ProjectSmokeRunner.KillWorker;
+        var killAttempted = new TaskCompletionSource<Process>(TaskCreationOptions.RunContinuationsAsynchronously);
+        var cancellation = TestContext.Current.CancellationToken;
+        var testBound = TimeSpan.FromSeconds(5);
+        Task<SmokeStage>? run = null;
+        try
+        {
+            var project = WriteSubMainProject(directory, "Do\r\nLoop");
+            // Keep our own Process so the test can reap the worker even after Run disposes its instance.
+            ProjectSmokeRunner.KillWorker = process => killAttempted.SetResult(Process.GetProcessById(process.Id));
+            run = ProjectSmokeRunner.Run(project, startupSeconds: 1, showSeconds: 5, cleanupSeconds: 1);
+            // Measure only cleanup. The test host's cold startup has a separate budget.
+            await Task.WhenAny(run, killAttempted.Task).WaitAsync(cancellation);
+            var result = await run.WaitAsync(testBound, cancellation);
+
+            result.Status.Should().Be("ran to the time limit", result.Detail);
+            result.Detail.Should().Contain("Sub Main started.")
+                .And.Contain("The worker was still running").And.Contain("The worker's output was still open");
+            Directory.EnumerateFiles(directory, "*.smoke-result.json*").Should().BeEmpty();
+        }
+        finally
+        {
+            ProjectSmokeRunner.KillWorker = kill;
+            if (killAttempted.Task.IsCompletedSuccessfully)
+            {
+                using var worker = await killAttempted.Task;
+                if (!worker.HasExited)
+                    worker.Kill(entireProcessTree: true);
+                await worker.WaitForExitAsync(cancellation).WaitAsync(testBound, cancellation);
+                if (run is { IsCompleted: false })
+                    await run.WaitAsync(testBound, cancellation);
+            }
+            Directory.Delete(directory, true);
+        }
+    }
+
     // #4863: preparation after .ready must not spend Sub Main's window. Err.Raise 5 is measured in
     // docs/vb6-fidelity-oracle/when-err-is-cleared-and-what-a-running-handler-traps.md (#877).
     [Theory]
@@ -131,10 +197,7 @@ public class ProjectSmokeRunnerTests
         var directory = Directory.CreateTempSubdirectory("hexide-startup-main-").FullName;
         try
         {
-            var project = Path.Join(directory, "Test.vbp");
-            File.WriteAllText(project, "Type=Exe\r\nModule=Module1; Module1.bas\r\nStartup=\"Sub Main\"\r\nName=\"Test\"\r\n");
-            File.WriteAllText(Path.Join(directory, "Module1.bas"),
-                "Attribute VB_Name = \"Module1\"\r\nSub Main()\r\n" + code + "\r\nEnd Sub\r\n");
+            var project = WriteSubMainProject(directory, code);
             var result = await ProjectSmokeRunner.Run(project, preparationDelayMilliseconds: preparationDelayMilliseconds);
             result.Status.Should().Be(expected, result.Detail);
             result.Detail.Should().Contain(detail);
@@ -181,5 +244,14 @@ public class ProjectSmokeRunnerTests
             else result.Detail.Should().Be(watched);
         }
         finally { Directory.Delete(directory, true); }
+    }
+
+    private static string WriteSubMainProject(string directory, string code)
+    {
+        var project = Path.Join(directory, "Test.vbp");
+        File.WriteAllText(project, "Type=Exe\r\nModule=Module1; Module1.bas\r\nStartup=\"Sub Main\"\r\nName=\"Test\"\r\n");
+        File.WriteAllText(Path.Join(directory, "Module1.bas"),
+            "Attribute VB_Name = \"Module1\"\r\nSub Main()\r\n" + code + "\r\nEnd Sub\r\n");
+        return project;
     }
 }
