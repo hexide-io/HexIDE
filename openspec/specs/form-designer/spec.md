@@ -141,6 +141,23 @@ including TabIndex, as measured in [#1517](https://github.com/hexide-io/HexIDE/i
 - **THEN** the button block precedes the Label block, with their property lines unchanged
 - **AND** the same rule applies independently to nested containers
 
+### Requirement: An unselected Line takes a press near its segment
+
+The designer SHALL hit-test an unselected Line by the distance to its segment in designer pixels.
+The press is within reach when its distance is at most half the pen width plus 3 pixels, including
+past either endpoint. This rule fits the symmetric cases measured at 96 dpi in
+[#163](https://github.com/hexide-io/HexIDE/issues/163) and [oracle PR #6041](https://github.com/hexide-io/HexIDE/pull/6041).
+
+#### Scenario: A press near a Line extends beyond its preview
+
+- **WHEN** the developer presses 3 designer pixels above an unselected horizontal 1-pixel Line
+- **THEN** the Line takes the press
+
+#### Scenario: A press in the empty part of a Line's preview
+
+- **WHEN** the developer presses inside the preview box of an unselected diagonal Line, beyond the stroke's reach
+- **THEN** the press reaches whatever is underneath at that position
+
 ### Requirement: A control designer double-click writes its measured default event
 
 The designer SHALL use the declared default event independently of event-list order, matching the

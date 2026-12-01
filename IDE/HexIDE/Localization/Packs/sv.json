@@ -143,6 +143,7 @@
     "Str.ContributedProject.RemovedWithChanges": "{0} togs bort ur {1} av programmet det hör till. Spara dina ändringar först?",
     "Str.ContributedProject.NameTaken": "{0} utelämnades: {1} är redan namnet på en modul i {2}.",
     "Str.ContributedProject.MemberRefused": "Öppnades inte, eftersom den anger en annan dator, en enhet eller en filström: {0}",
+    "Str.ContributedProject.NotARegularFile": "{0} öppnades inte eftersom det inte är en vanlig fil: det är en enhet, ett rör eller liknande.",
     "Str.ContributedProject.PropertiesReadOnly": "{0} öppnas av {1}: dess egenskaper anges av programmet det hör till, inte av HexIDE.",
     "Str.ContributedProject.ReferencesReadOnly": "{0} öppnas av {1}: dess referenser anges av programmet det hör till, inte av HexIDE.",
     "Str.ContributedProject.ComponentsReadOnly": "{0} öppnas av {1}: dess komponenter anges av programmet det hör till, inte av HexIDE.",

@@ -1,3 +1,5 @@
+using HexIDE.Tests.Infrastructure;
+using HexIDE.IO;
 using System;
 using System.Collections.Concurrent;
 using System.Diagnostics;
@@ -89,6 +91,60 @@ public class FileWatcherServiceTests : IDisposable
                 quiet.Restart();
             return quiet.ElapsedMilliseconds >= 300;
         }, 10_000).Should().BeTrue("the file watcher should settle before the external change");
+    }
+
+    public static bool NotOnWindows => !OperatingSystem.IsWindows();
+
+    [Fact(Skip = "Unix special files", SkipUnless = nameof(NotOnWindows))]
+    public async Task Irregular5974_Changed_fifo_is_skipped()
+    {
+        var path = Path.Combine(root, "M.bas");
+        await using var fifo = await UnixFifo.Create(path);
+        await fifo.Run(() =>
+        {
+            FileWatcherService.TryReadAllBytes(path, out var bytes).Should().BeFalse();
+            bytes.Should().BeEmpty();
+            return Task.CompletedTask;
+        });
+    }
+
+    [Fact(Skip = "Unix special files", SkipUnless = nameof(NotOnWindows))]
+    public async Task Irregular5974_Default_watcher_read_refuses_a_device()
+    {
+        const string childFlag = "HEXIDE_5974_DEVICE_CHILD";
+        if (Environment.GetEnvironmentVariable(childFlag) == "1")
+        {
+            Action read = () => FileWatcherService.ReadBytes("/dev/zero");
+            read.Should().Throw<NotARegularFileException>().WithMessage("/dev/zero");
+            return;
+        }
+
+        // A regression reads indefinitely. Cap only the child heap, so proving it cannot exhaust the test host.
+        using var child = new Process
+        {
+            StartInfo = new ProcessStartInfo("dotnet")
+            {
+                ArgumentList = { typeof(FileWatcherServiceTests).Assembly.Location, "-method",
+                    "*." + nameof(Irregular5974_Default_watcher_read_refuses_a_device), "-noLogo", "-noColor" },
+                Environment = { [childFlag] = "1", ["DOTNET_GCHeapHardLimit"] = "0x10000000" },
+                RedirectStandardOutput = true, RedirectStandardError = true, UseShellExecute = false,
+            },
+        };
+        child.Start().Should().BeTrue();
+        var output = child.StandardOutput.ReadToEndAsync(TestContext.Current.CancellationToken);
+        var errors = child.StandardError.ReadToEndAsync(TestContext.Current.CancellationToken);
+        try
+        {
+            await child.WaitForExitAsync(TestContext.Current.CancellationToken)
+                .WaitAsync(TimeSpan.FromSeconds(10), TestContext.Current.CancellationToken);
+            var childOutput = await output;
+            child.ExitCode.Should().Be(0, childOutput + await errors);
+            childOutput.Should().MatchRegex(@"Total:\s+1\b");
+        }
+        finally
+        {
+            if (!child.HasExited) child.Kill(entireProcessTree: true);
+        }
     }
 
     [Theory]

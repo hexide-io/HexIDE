@@ -9,6 +9,7 @@ using System.Threading.Tasks;
 using HexIDE.Bookmarks;
 using HexIDE.Debugging;
 using HexIDE.IDE;
+using HexIDE.IO;
 using HexIDE.Language;
 using HexIDE.Runtime.ProjectElements;
 using HexIDE.Runtime.Serialization;
@@ -93,7 +94,7 @@ public partial class UserSidecarService : IUserSidecarService
         // The personal-state stores persist to the same per-user sidecar, on the same debounced save.
         bookmarkService.BookmarksChanged += OnSidecarStateChanged;
         breakpointService.BreakpointsChanged += OnSidecarStateChanged;
-        if (runChoices is not null) runChoices.ChoiceChanged += OnSidecarStateChanged;
+        // What F5 runs isn't kept here: a download can carry this file, so it's kept in the user's profile (#5922).
         // The stores are app-lifetime singletons; unloading a project must drop its entries so they can't bleed
         // into the next project opened under the same form/module names (its gutter, its run's breakpoints, or its
         // sidecar).
@@ -108,7 +109,7 @@ public partial class UserSidecarService : IUserSidecarService
 
     /// <summary>How a sidecar is read when its project opens.</summary>
     /// <remarks>Replaced by tests, which hold the read open to close or change projects meanwhile.</remarks>
-    internal Func<string, Task<string>> ReadText { get; init; } = path => File.ReadAllTextAsync(path);
+    internal Func<string, Task<string>> ReadText { get; init; } = path => RegularFile.ReadAllTextAsync(path);
 
     internal DistributionIdentity Identity { get; init; } = Distribution.Current;
     internal Func<IReadOnlyList<string>, Task<string?>>? Choose { get; init; }
@@ -188,8 +189,6 @@ public partial class UserSidecarService : IUserSidecarService
 
         /// <summary>A change has been made, or a write attempted, that has not yet reached the file.</summary>
         public bool Owed;
-
-        public LastRunExe? PendingLastRunExe;
 
         /// <summary>The debounce the latest change is waiting on, if one is.</summary>
         public CancellationTokenSource? Pending;
@@ -310,9 +309,6 @@ public partial class UserSidecarService : IUserSidecarService
                 {
                     state.Owed |= MigrateLoadedNames(project, data, owned);
                     var (migrated, consumed, consumedFile) = Apply(project, data, path, owned);
-                    // The file's choice unless the user made one while it was read, as a mark made meanwhile is kept.
-                    if (runChoices?.HasChoice(project) == false && data.RunWith is { } stored)
-                        runChoices.Set(project, stored.Length == 0 ? null : stored);
                     state.Read = migrated;
                     if (!consumed.IsEmpty || !consumedFile.IsEmpty)
                     {
@@ -465,7 +461,6 @@ public partial class UserSidecarService : IUserSidecarService
             HeaderBreakpointConditions = data.HeaderBreakpointConditions,
             HeaderBookmarks = data.HeaderBookmarks,
             HeaderBreakpoints = data.HeaderBreakpoints,
-            LastRunExe = data.LastRunExe,
             Extra = data.Extra,
         };
         return (migrated, new Entries(consumedBookmarks, consumedBreakpoints),
@@ -716,37 +711,11 @@ public partial class UserSidecarService : IUserSidecarService
     /// <remarks>Completes before it returns; see the type's remarks for why the write is synchronous.</remarks>
     public Task SaveAsync(ProjectDefinition project)
     {
+        // A project saved for the first time, or somewhere else, keeps the user's choice of what F5 runs at its new path.
+        runChoices?.Keep(project);
         lock (gate)
             Save(project);
         return Task.CompletedTask;
-    }
-
-    public LastRunExe? GetLastRunExe(ProjectDefinition project)
-    {
-        lock (gate)
-        {
-            try
-            {
-                var path = SidecarPath(project);
-                return path != null && File.Exists(path) ? TryRead(File.ReadAllText(path))?.LastRunExe : null;
-            }
-            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
-            {
-                Log.Warning(ex, "Could not read last VB6 run for {Path}", project.AbsolutePath);
-                return null;
-            }
-        }
-    }
-
-    public void RecordLastRunExe(ProjectDefinition project, LastRunExe exe)
-    {
-        lock (gate)
-        {
-            var state = StateOf(project);
-            state.PendingLastRunExe = exe;
-            state.Owed = true;
-            Save(project);
-        }
     }
 
     /// <summary>Writes every change still owed to any project's sidecar.</summary>
@@ -797,7 +766,7 @@ public partial class UserSidecarService : IUserSidecarService
             }
 
             var exists = File.Exists(path);
-            var onDisk = exists ? File.ReadAllText(path) : null;
+            var onDisk = exists ? RegularFile.ReadAllText(path) : null;
 
             // At its own place, what is kept is what the file holds now: content another build wrote since the
             // project opened survives, and content deleted with the file stays deleted. Somewhere new, the
@@ -838,10 +807,8 @@ public partial class UserSidecarService : IUserSidecarService
             // Never lowered: a newer build's sidecar still holds that build's content after this one rewrites it,
             // and labelling it with this build's version would misdescribe it.
             var version = Math.Max(source?.Version ?? CurrentVersion, CurrentVersion);
+            // A runWith or lastRunExe an older build wrote is here, kept as it was and never read (#5922).
             var extra = source?.Extra is { Count: > 0 } unrecognised ? unrecognised : null;
-            var runWith = runChoices is null ? source?.RunWith : runChoices.Get(project) ?? (runChoices.HasChoice(project) ? "" : null);
-
-            var lastRunExe = state.PendingLastRunExe ?? source?.LastRunExe;
 
             // A sidecar is created only when there is something to record, and content this build does not
             // understand is something, as are the entries it keeps without understanding where they go. One that
@@ -850,7 +817,7 @@ public partial class UserSidecarService : IUserSidecarService
             if (!exists && bookmarks.Count == 0 && breakpoints.Count == 0 && oldBookmarks == null &&
                 oldBreakpoints == null && fileBookmarks == null && fileBreakpoints == null &&
                 headerBookmarks.Count == 0 && headerBreakpoints.Count == 0 &&
-                codeConditions.Count == 0 && headerConditions.Count == 0 && extra == null && runWith == null && lastRunExe == null &&
+                codeConditions.Count == 0 && headerConditions.Count == 0 && extra == null &&
                 version == CurrentVersion)
             {
                 // Nothing lies here, so the place is the project's own from now on: a sidecar that appears here
@@ -877,8 +844,6 @@ public partial class UserSidecarService : IUserSidecarService
                 FileBreakpoints = fileBreakpoints,
                 Bookmarks = oldBookmarks,
                 Breakpoints = oldBreakpoints,
-                RunWith = runWith,
-                LastRunExe = lastRunExe,
                 Extra = extra,
             };
 
@@ -891,7 +856,6 @@ public partial class UserSidecarService : IUserSidecarService
             }
 
             Adopt(state, path, data, ours, oursHeader);
-            state.PendingLastRunExe = null;
         }
         catch (Exception ex)
         {
@@ -1182,14 +1146,11 @@ internal class UserSidecarData
     [JsonPropertyName("breakpoints")]
     public Dictionary<string, List<int>>? Breakpoints { get; set; }
 
-    /// <summary>What F5 runs for the project, for this user: a launch's key, empty for an explicit interpreter choice, absent for the default.</summary>
-    [JsonPropertyName("runWith")]
-    public string? RunWith { get; set; }
-
-    [JsonPropertyName("lastRunExe")]
-    public LastRunExe? LastRunExe { get; set; }
-
-    /// <summary>Everything this build does not recognise, written back as it was read.</summary>
+    /// <summary>
+    /// Everything this build does not recognise, written back as it was read. That includes the <c>runWith</c> and
+    /// <c>lastRunExe</c> older builds kept here, which this build leaves in place and never reads: a download can carry
+    /// this file, so what F5 runs and what Run with VB6 may replace are kept in the user's profile (#5922).
+    /// </summary>
     [JsonExtensionData]
     public Dictionary<string, JsonElement>? Extra { get; set; }
 }

@@ -149,6 +149,7 @@
     "Str.ContributedProject.RemovedWithChanges": "Program, ki mu pripada {1}, je {0} odstranil iz projekta. Želite najprej shraniti svoje spremembe?",
     "Str.ContributedProject.NameTaken": "{0} je bil izpuščen: {1} je že ime modula v {2}.",
     "Str.ContributedProject.MemberRefused": "Ni bilo odprto, ker navaja drug računalnik, napravo ali podatkovni tok datoteke: {0}",
+    "Str.ContributedProject.NotARegularFile": "{0} ni bil odprt, ker ni navadna datoteka: gre za napravo, cev ali podoben objekt.",
     "Str.ContributedProject.PropertiesReadOnly": "{0} odpre {1}: njegove lastnosti nastavlja program, ki mu pripada, ne HexIDE.",
     "Str.ContributedProject.ReferencesReadOnly": "{0} odpre {1}: njegove sklice nastavlja program, ki mu pripada, ne HexIDE.",
     "Str.ContributedProject.ComponentsReadOnly": "{0} odpre {1}: njegove komponente nastavlja program, ki mu pripada, ne HexIDE.",

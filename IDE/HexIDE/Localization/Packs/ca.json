@@ -187,6 +187,7 @@
     "Str.ContributedProject.RemovedWithChanges": "El programa al qual pertany {1} ha tret {0} del projecte. Voleu desar primer els vostres canvis?",
     "Str.ContributedProject.NameTaken": "S'ha omès {0}: {1} ja és el nom d'un mòdul de {2}.",
     "Str.ContributedProject.MemberRefused": "No s’ha obert perquè indica un altre ordinador, un dispositiu o un flux de fitxer: {0}",
+    "Str.ContributedProject.NotARegularFile": "No s'ha obert {0} perquè no és un fitxer ordinari: és un dispositiu, una canonada o similar.",
     "Str.ContributedProject.PropertiesReadOnly": "{0} l’obre {1}: les seves propietats les defineix el programa al qual pertany, no pas HexIDE.",
     "Str.ContributedProject.ReferencesReadOnly": "{0} l’obre {1}: les seves referències les defineix el programa al qual pertany, no pas HexIDE.",
     "Str.ContributedProject.ComponentsReadOnly": "{0} l’obre {1}: els seus components els defineix el programa al qual pertany, no pas HexIDE.",

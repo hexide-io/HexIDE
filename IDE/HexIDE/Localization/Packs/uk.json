@@ -143,6 +143,7 @@
     "Str.ContributedProject.RemovedWithChanges": "Програма, до якої належить {1}, вилучила {0} з проєкту. Спершу зберегти ваші зміни?",
     "Str.ContributedProject.NameTaken": "{0} пропущено: {1} уже є назвою модуля в {2}.",
     "Str.ContributedProject.MemberRefused": "Не відкрито, оскільки вказує на інший комп’ютер, пристрій або файловий потік: {0}",
+    "Str.ContributedProject.NotARegularFile": "{0} не було відкрито, оскільки це не звичайний файл: це пристрій, канал або подібний об’єкт.",
     "Str.ContributedProject.PropertiesReadOnly": "{0} відкриває надбудова {1}: його властивості задає програма, до якої він належить, а не HexIDE.",
     "Str.ContributedProject.ReferencesReadOnly": "{0} відкриває надбудова {1}: його посилання задає програма, до якої він належить, а не HexIDE.",
     "Str.ContributedProject.ComponentsReadOnly": "{0} відкриває надбудова {1}: його компоненти задає програма, до якої він належить, а не HexIDE.",

@@ -6,6 +6,7 @@ using System.Threading;
 using System.Threading.Tasks;
 using HexIDE.Forms.ViewModels;
 using HexIDE.IDE;
+using HexIDE.IO;
 using HexIDE.Language;
 using HexIDE.Lsp;
 using HexIDE.Localization;
@@ -348,6 +349,7 @@ public sealed class ArchiveProjectService
 
     private static IContainerProject Read(string path)
     {
+        RegularFile.ThrowIfIrregular(path);
         if (OfficeReservation.Covers(path)) return OfficeBrowserProject.Read(path);
         using var input = File.OpenRead(path);
         return new TwinBasicBrowserProject(ArchiveProjectSnapshot.Read(input, path));

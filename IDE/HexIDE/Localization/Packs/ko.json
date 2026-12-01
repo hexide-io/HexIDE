@@ -182,6 +182,7 @@
     "Str.ContributedProject.RemovedWithChanges": "{1}이(가) 속한 프로그램이 {0}을(를) 프로젝트에서 뺐습니다. 먼저 변경 내용을 저장하시겠습니까?",
     "Str.ContributedProject.NameTaken": "{0}을(를) 제외했습니다. {1}은(는) 이미 {2}에 있는 모듈의 이름입니다.",
     "Str.ContributedProject.MemberRefused": "다른 컴퓨터, 장치 또는 파일 스트림을 가리키므로 열리지 않았습니다: {0}",
+    "Str.ContributedProject.NotARegularFile": "{0}은(는) 일반 파일이 아니라 장치, 파이프 등이므로 열리지 않았습니다.",
     "Str.ContributedProject.PropertiesReadOnly": "{0}은(는) {1}이(가) 엽니다. 프로젝트의 속성 설정은 HexIDE가 아니라 소속된 프로그램이 관리합니다.",
     "Str.ContributedProject.ReferencesReadOnly": "{0}은(는) {1}이(가) 엽니다. 프로젝트의 참조 설정은 HexIDE가 아니라 소속된 프로그램이 관리합니다.",
     "Str.ContributedProject.ComponentsReadOnly": "{0}은(는) {1}이(가) 엽니다. 프로젝트의 구성 요소 설정은 HexIDE가 아니라 소속된 프로그램이 관리합니다.",

@@ -182,6 +182,7 @@
     "Str.ContributedProject.RemovedWithChanges": "{0} is uit {1} gehaald door het programma waartoe het behoort. Eerst uw wijzigingen opslaan?",
     "Str.ContributedProject.NameTaken": "{0} is overgeslagen: {1} is al de naam van een module in {2}.",
     "Str.ContributedProject.MemberRefused": "Niet geopend, omdat het een andere computer, een apparaat of een bestandsstroom aanduidt: {0}",
+    "Str.ContributedProject.NotARegularFile": "{0} is niet geopend, omdat het geen gewoon bestand is: het is een apparaat, een pijp of iets dergelijks.",
     "Str.ContributedProject.PropertiesReadOnly": "{0} wordt geopend door {1}: de eigenschappen ervan worden ingesteld door het programma waartoe het behoort, niet door HexIDE.",
     "Str.ContributedProject.ReferencesReadOnly": "{0} wordt geopend door {1}: de verwijzingen ervan worden ingesteld door het programma waartoe het behoort, niet door HexIDE.",
     "Str.ContributedProject.ComponentsReadOnly": "{0} wordt geopend door {1}: de onderdelen ervan worden ingesteld door het programma waartoe het behoort, niet door HexIDE.",
