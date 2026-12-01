@@ -147,6 +147,83 @@ public class HoverStayTests
         }
     }
 
+    [Fact]
+    public void Tool_hover_schema_makes_modifiers_optional()
+    {
+        var tool = ModelContextProtocol.Server.McpServerTool.Create(
+            typeof(HexIdeTools).GetMethod(nameof(HexIdeTools.HoverAsync))!, new HexIdeTools(null!));
+        var schema = tool.ProtocolTool.InputSchema;
+
+        // The description's words are pinned in HexIDE.Tests' HoverModifiersDescriptionTests, under the ToolDescription trait.
+        schema.GetProperty("properties").TryGetProperty("modifiers", out _).Should().BeTrue();
+        schema.GetProperty("required").EnumerateArray().Select(p => p.GetString()).Should().NotContain("modifiers");
+    }
+
+    [AvaloniaTheory]
+    [InlineData("Ctrl+Shift", false, KeyModifiers.Control | KeyModifiers.Shift, "Ctrl+Shift")]
+    [InlineData("Ctrl", true, KeyModifiers.Control, "Ctrl")]
+    [InlineData("Hyper", false, KeyModifiers.None, null)]
+    [InlineData(null, false, KeyModifiers.None, null)]
+    [InlineData("", false, KeyModifiers.None, null)]
+    public async Task Tool_hover_sends_and_reports_only_the_requested_modifiers(
+        string? modifiers, bool stay, KeyModifiers expected, string? chord)
+    {
+        await using var owned = new RealComposition();
+        using var context = new IdeContext(null!, null!, Substitute.For<ILspClient>(),
+            null!, null!, null!, null!, null!, null!, Substitute.For<IDebugController>(), null!, null!, null!, null!,
+            null!, owned.Composition.Capture, null!, null!, null!);
+        var tools = new HexIdeTools(context);
+        var button = new Button { Width = 120, Height = 40 };
+        var window = Show(button);
+        var desktop = Substitute.For<IClassicDesktopStyleApplicationLifetime>();
+        desktop.MainWindow.Returns(window);
+        desktop.Windows.Returns(new[] { window });
+        var lifetime = typeof(Application).GetFields(BindingFlags.Instance | BindingFlags.NonPublic)
+            .Single(field => field.FieldType == typeof(IApplicationLifetime));
+        var previous = lifetime.GetValue(Application.Current!);
+        var entered = 0;
+        button.PointerEntered += (_, _) => entered++;
+        var moves = new List<KeyModifiers>();
+        button.AddHandler(InputElement.PointerMovedEvent, (_, e) => moves.Add(e.KeyModifiers), handledEventsToo: true);
+        try
+        {
+            lifetime.SetValue(Application.Current!, desktop);
+            var ct = TestContext.Current.CancellationToken;
+            var reply = modifiers is null
+                ? await tools.HoverAsync("Window/Button", dwellMs: 0, window: "ide", ct: ct)
+                : await tools.HoverAsync("Window/Button", dwellMs: 0, window: "ide", stay: stay, modifiers: modifiers, ct: ct);
+
+            reply.Mechanism.Should().Be("pointer");
+            if (modifiers == "Hyper")
+            {
+                reply.Success.Should().BeFalse();
+                reply.Error.Should().Be("unknown modifier 'Hyper' (use Ctrl/Shift/Alt/Meta)");
+                entered.Should().Be(0);
+                moves.Should().BeEmpty();
+                return;
+            }
+
+            reply.Success.Should().BeTrue(reply.Error);
+            entered.Should().Be(1);
+            moves.Should().Equal(expected);
+            if (chord is null)
+                reply.Detail.Should().Be("hovered (60, 20) through the window's input; no tip opened within 0ms");
+            else
+                reply.Detail.Should().Contain($"with {chord} carried on the move");
+            if (stay)
+            {
+                button.IsPointerOver.Should().BeTrue();
+                reply.Detail.Should().Contain("the modifiers were carried on that one move and no key is down");
+            }
+        }
+        finally
+        {
+            UiAutomationDriver.EndStayingHover(window);
+            window.Close();
+            lifetime.SetValue(Application.Current!, previous);
+        }
+    }
+
     [AvaloniaTheory]
     [InlineData(true, false, 1.0, false)]
     [InlineData(true, false, 1.5, false)]
