@@ -947,8 +947,11 @@ public class VBLoader
     internal static VBScaleMode? DeclaredScaleMode(ComponentInstance component) =>
         RawNumber(component, "ScaleMode") is { } mode && Enum.IsDefined(typeof(VBScaleMode), mode) ? (VBScaleMode)mode : null;
 
-    /// <summary>The designer caption's image, generic-window stand-in, and visibility (#2716).</summary>
-    public static (byte[]? Image, bool UseFormGlyph, bool Visible) ReadDesignerCaptionIcon(ComponentInstance form)
+    /// <summary>
+    /// The designer caption's image, generic-window stand-in and visibility (#2716), and the title bar BorderStyle gives
+    /// it (#5304).
+    /// </summary>
+    internal static DesignerCaption ReadDesignerCaption(ComponentInstance form)
     {
         var icon = AvaloniaInterop.FormIcon.Read(form);
         var image = icon.Image;
@@ -962,8 +965,14 @@ public class VBLoader
         var borderStyle = form.TryGetProperty(VBProperties.FormBorderStyleProperty, out var style)
             ? (int)style
             : RawNumber(form, "BorderStyle") ?? (int)form.GetPropertyOrDefault(VBProperties.FormBorderStyleProperty);
-        return (image, icon.Kind == AvaloniaInterop.FormIconKind.None,
-            borderStyle is not (4 or 5) && RawNumber(form, "ControlBox") != 0);
+        var titleBar = (VBFormBorderStyle)borderStyle switch
+        {
+            VBFormBorderStyle.None => DesignerTitleBar.None,
+            VBFormBorderStyle.FixedToolWindow or VBFormBorderStyle.SizableToolWindow => DesignerTitleBar.ToolWindow,
+            _ => DesignerTitleBar.Window,
+        };
+        return new DesignerCaption(image, icon.Kind == AvaloniaInterop.FormIconKind.None,
+            titleBar != DesignerTitleBar.ToolWindow && RawNumber(form, "ControlBox") != 0) { TitleBar = titleBar };
     }
 
     // The number on a property line HexIDE preserves without modelling it, as a Double, sign and fraction included:
