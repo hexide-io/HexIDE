@@ -1054,6 +1054,7 @@
     "Str.StatusBar.LineColumn": "Riadok {0}, stĺpec {1}",
     "Str.StatusBar.Insert": "VKL",
     "Str.StatusBar.SaveOutside.NotSaved": "Neuložené, pretože sú mimo priečinka projektu: {0}",
+    "Str.StatusBar.SaveOutside.NotLocal": "Neuložené, pretože vedú mimo jednotiek tohto počítača: {0}",
     "Str.StatusBar.Automation.Text": "MCP :{0}",
     "Str.StatusBar.Automation.TextSession": "MCP :{0} · {1}",
     "Str.StatusBar.Automation.Tip.Listening": "Automatizačný server počúva na {0}.",

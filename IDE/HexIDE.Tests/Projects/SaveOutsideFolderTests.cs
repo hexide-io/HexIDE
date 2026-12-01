@@ -254,6 +254,8 @@ public sealed class SaveOutsideFolderTests : IDisposable
 
         HexIDE.IO.ConfinedPath.Resolve(unreadable).Should().BeNull();
         HexIDE.IO.ConfinedPath.IsWithin(Folder, unreadable).Should().BeFalse();
+        HexIDE.IO.ConfinedPath.LeavesLocal(Folder, unreadable).Should().BeFalse(
+            "a path that can't be followed is asked about, not refused as leaving this computer (#5998)");
     }
 
     // A file name is the project's to choose, and a right-to-left override or a line break in it could fake a line of the
@@ -309,17 +311,87 @@ public sealed class SaveOutsideFolderTests : IDisposable
         return network;
     }
 
-    // A form's companion that links to another computer, as a downloaded project can ship it, is asked about by name. The
-    // check asks that computer nothing to find out where the link leads (#5998).
+    private const string NotLocal = "Str.StatusBar.SaveOutside.NotLocal";
+    private const string Form1Text = "VERSION 5.00\r\nBegin VB.Form Form1\r\n   Caption = \"Form1\"\r\n"
+        + "   ClientHeight = 1500\r\n   ClientWidth = 3000\r\nEnd\r\nAttribute VB_Name = \"Form1\"\r\n'form\r\n";
+    private string Form1 => Path.Join(Folder, "Form1.frm");
+
+    // The project, with a Form1 whose companion links to target, as a downloaded project can ship it. Returns the companion.
+    private string FormWithLinkedCompanion(string target)
+    {
+        File.WriteAllText(Form1, Form1Text);
+        var companion = Path.Join(Folder, "Form1.frx");
+        File.CreateSymbolicLink(companion, target);
+        File.WriteAllText(ProjectFile,
+            "Type=Exe\r\nForm=Form1.frm\r\nModule=Main; Main.bas\r\nModule=Util; ..\\Common\\Util.bas\r\nName=\"P\"\r\n");
+        return companion;
+    }
+
+    // A save never writes a file the project names to another computer, as a load never reads one from there. Nothing asks
+    // first: the question would name an address nobody has reason to recognise, and a Yes would send the write, and the
+    // signed-in account's credentials, there. The member stays unsaved and the status bar says why. The check asks that
+    // computer nothing to find out where the link leads (#5998).
     [WindowsOnlyFact]
-    public async Task A_companion_that_links_to_another_computer_is_asked_about_and_that_computer_is_asked_nothing()
+    public async Task A_form_whose_companion_links_to_another_computer_is_refused_without_a_question()
     {
         const string target = @"\\203.0.113.62\s\Form1.frx";
-        var companion = Path.Join(Folder, "Form1.frx");
-        File.WriteAllText(Path.Join(Folder, "Form1.frm"), "VERSION 5.00\r\nBegin VB.Form Form1\r\n   Caption = \"Form1\"\r\n"
-            + "   ClientHeight = 1500\r\n   ClientWidth = 3000\r\nEnd\r\nAttribute VB_Name = \"Form1\"\r\n'form\r\n");
-        File.CreateSymbolicLink(companion, target);
-        File.WriteAllText(ProjectFile, "Type=Exe\r\nForm=Form1.frm\r\nModule=Main; Main.bas\r\nName=\"P\"\r\n");
+        var companion = FormWithLinkedCompanion(target);
+        var formBefore = File.ReadAllBytes(Form1);
+        ProjectService? service = null;
+        FormDefinition? form = null;
+
+        var network = await NetworkReadsDuring(async () =>
+        {
+            (service, var project) = await Opened();
+            form = project.Forms.Single();
+            form.UpdateCode("'form, edited\r\n");
+            await service.SaveProject(project, saveAs: false);
+        });
+
+        network.Should().BeEmpty();
+        asked.Should().BeEmpty();
+        status.Should().ContainSingle().Which.Should().StartWith(NotLocal).And.Contain("Form1.frm");
+        File.ReadAllBytes(Form1).Should().Equal(formBefore);
+        new FileInfo(companion).LinkTarget.Should().Be(target);
+        service!.HasUnsavedChanges(form!).Should().BeTrue("the edit is kept");
+    }
+
+    // A Yes to the question about another file in the same save still writes nothing to another computer.
+    [WindowsOnlyFact]
+    public async Task A_yes_to_the_other_files_in_the_same_save_still_writes_nothing_to_another_computer()
+    {
+        const string target = @"\\203.0.113.66\s\Form1.frx";
+        var companion = FormWithLinkedCompanion(target);
+        var formBefore = File.ReadAllBytes(Form1);
+        answers.Enqueue(MessageBoxResult.Yes);
+
+        var network = await NetworkReadsDuring(async () =>
+        {
+            var (service, project) = await Opened();
+            project.Forms.Single().UpdateCode("'form, edited\r\n");
+            Module(project, "Util").UpdateCode("'util, edited\r\n");
+            await service.SaveProject(project, saveAs: false);
+        });
+
+        network.Should().BeEmpty();
+        asked.Should().ContainSingle().Which.Should().Contain(Path.GetFullPath(Outside)).And.NotContain(target);
+        File.ReadAllText(Outside).Should().Contain("'util, edited", "the Yes was for this file");
+        File.ReadAllBytes(Form1).Should().Equal(formBefore);
+        new FileInfo(companion).LinkTarget.Should().Be(target);
+        status.Should().ContainSingle().Which.Should().StartWith(NotLocal);
+    }
+
+    // Consent kept in the profile for a file on another computer, as a build before #5998 could have kept it, lets nothing
+    // through.
+    [WindowsOnlyFact]
+    public async Task Consent_kept_for_a_file_on_another_computer_doesnt_let_a_save_write_there()
+    {
+        const string target = @"\\203.0.113.67\s\Form1.frx";
+        FormWithLinkedCompanion(target);
+        var consent = new OutsideSaveConsent(() => new ConsentStore(ConsentFile));
+        consent.Grant(Path.GetFullPath(ProjectFile), target);
+        consent.Allows(Path.GetFullPath(ProjectFile), target).Should().BeTrue("the test needs the consent to be found");
+        var formBefore = File.ReadAllBytes(Form1);
 
         var network = await NetworkReadsDuring(async () =>
         {
@@ -329,13 +401,37 @@ public sealed class SaveOutsideFolderTests : IDisposable
         });
 
         network.Should().BeEmpty();
-        asked.Should().ContainSingle().Which.Should().Contain(target, "it names where the write would land");
-        new FileInfo(companion).LinkTarget.Should().Be(target, "the No left the form unwritten");
+        asked.Should().BeEmpty();
+        status.Should().ContainSingle().Which.Should().StartWith(NotLocal);
+        File.ReadAllBytes(Form1).Should().Equal(formBefore);
     }
 
-    // A member that became a link to another computer after the project opened.
     [WindowsOnlyFact]
-    public async Task A_member_that_links_to_another_computer_is_asked_about_and_that_computer_is_asked_nothing()
+    public async Task An_automation_save_that_would_write_to_another_computer_is_refused_before_anything_is_written()
+    {
+        const string target = @"\\203.0.113.68\s\Form1.frx";
+        FormWithLinkedCompanion(target);
+        var formBefore = File.ReadAllBytes(Form1);
+
+        var network = await NetworkReadsDuring(async () =>
+        {
+            var (service, project) = await Opened();
+            var form = project.Forms.Single();
+            form.UpdateCode("'form, edited\r\n");
+            var save = () => service.SaveForm(form, false, interactive: false);
+            (await save.Should().ThrowAsync<InvalidOperationException>()).Which.Message
+                .Should().Contain("Form1.frm").And.Contain("outside this computer's own drives");
+        });
+
+        network.Should().BeEmpty();
+        asked.Should().BeEmpty("an automation caller is never asked");
+        File.ReadAllBytes(Form1).Should().Equal(formBefore);
+    }
+
+    // A member that became a link to another computer after the project opened. Closing after the refusal is cancelled,
+    // so the edit isn't lost.
+    [WindowsOnlyFact]
+    public async Task A_member_that_became_a_link_to_another_computer_is_refused_and_a_close_is_cancelled()
     {
         const string target = @"\\203.0.113.61\s\Main.bas";
         var (service, project) = await Opened();
@@ -343,23 +439,30 @@ public sealed class SaveOutsideFolderTests : IDisposable
         File.CreateSymbolicLink(Inside, target);
         Module(project, "Main").UpdateCode("'main, edited\r\n");
 
-        var network = await NetworkReadsDuring(() => service.SaveProject(project, saveAs: false));
+        var network = await NetworkReadsDuring(async () =>
+        {
+            await service.SaveProject(project, saveAs: false);
+            var close = () => service.UnloadProject(project);
+            await close.Should().ThrowAsync<OperationCanceledException>();
+        });
 
         network.Should().BeEmpty();
-        asked.Should().ContainSingle().Which.Should().Contain(target);
+        asked.Should().BeEmpty();
+        status.Should().NotBeEmpty().And.OnlyContain(message => message.StartsWith(NotLocal) && message.Contains("Main.bas"));
         new FileInfo(Inside).LinkTarget.Should().Be(target);
+        projects.DidNotReceive().UnloadProject(Arg.Any<ProjectDefinition>());
+        service.HasUnsavedChanges(Module(project, "Main")).Should().BeTrue();
     }
 
     // A member's folder that became a link to another computer after the project opened. Whether the form's companion is
     // there isn't asked through it either: that would follow the link.
     [WindowsOnlyFact]
-    public async Task A_member_folder_that_links_to_another_computer_is_asked_about_and_that_computer_is_asked_nothing()
+    public async Task A_member_folder_that_became_a_link_to_another_computer_is_refused_without_a_question()
     {
         const string target = @"\\203.0.113.65\s";
         var forms = Path.Join(Folder, "Forms");
         Directory.CreateDirectory(forms);
-        File.WriteAllText(Path.Join(forms, "Form1.frm"), "VERSION 5.00\r\nBegin VB.Form Form1\r\n   Caption = \"Form1\"\r\n"
-            + "   ClientHeight = 1500\r\n   ClientWidth = 3000\r\nEnd\r\nAttribute VB_Name = \"Form1\"\r\n'form\r\n");
+        File.WriteAllText(Path.Join(forms, "Form1.frm"), Form1Text);
         File.WriteAllText(ProjectFile, "Type=Exe\r\nForm=Forms\\Form1.frm\r\nModule=Main; Main.bas\r\nName=\"P\"\r\n");
         var (service, project) = await Opened();
         Directory.Delete(forms, recursive: true);
@@ -369,7 +472,8 @@ public sealed class SaveOutsideFolderTests : IDisposable
         var network = await NetworkReadsDuring(() => service.SaveProject(project, saveAs: false));
 
         network.Should().BeEmpty();
-        asked.Should().ContainSingle().Which.Should().Contain(target + @"\Form1.frm");
+        asked.Should().BeEmpty();
+        status.Should().ContainSingle().Which.Should().StartWith(NotLocal).And.Contain("Form1.frm");
     }
 
     // A project opened from a share has its members on that share, which opening it already reached, so they're inside its
@@ -397,5 +501,32 @@ public sealed class SaveOutsideFolderTests : IDisposable
         finally { HexIDE.IO.LocalPath.Attributes = original; }
 
         reads.Should().NotBeEmpty().And.OnlyContain(path => path.StartsWith(share + @"\", StringComparison.OrdinalIgnoreCase));
+    }
+
+    // A project folder that is itself a link leading off this computer holds nothing inside it: each member lands where the
+    // link leads, and leaves, with the target asked nothing (hexide-sign's review). A device path leaves too, which is why
+    // the refusal speaks of this computer's own drives rather than of another computer.
+    [WindowsOnlyFact]
+    public async Task A_project_folder_that_is_a_link_off_this_computer_holds_nothing_and_is_asked_nothing()
+    {
+        const string target = @"\\203.0.113.69\s\P";
+        var linked = Path.Join(root, "Linked");
+        Directory.CreateSymbolicLink(linked, target);
+        string? landing = null;
+        var leaves = false;
+        var device = false;
+
+        var network = await NetworkReadsDuring(() =>
+        {
+            landing = HexIDE.IO.ConfinedPath.Landing(linked, Path.Join(linked, "Main.bas"));
+            leaves = HexIDE.IO.ConfinedPath.LeavesLocal(linked, Path.Join(linked, "Main.bas"));
+            device = HexIDE.IO.ConfinedPath.LeavesLocal(Folder, @"\\?\C:\Shared\Util.bas");
+            return Task.CompletedTask;
+        });
+
+        network.Should().BeEmpty();
+        landing.Should().Be(target + @"\Main.bas", "it names where the write would land");
+        leaves.Should().BeTrue();
+        device.Should().BeTrue();
     }
 }

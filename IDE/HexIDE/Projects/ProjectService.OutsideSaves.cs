@@ -11,8 +11,9 @@ namespace HexIDE.Projects;
 public partial class ProjectService
 {
     /// <summary>
-    /// Members the developer declined to write outside their project's folder in the save under way. A close or reload that
-    /// follows the save must not take them as saved: their edits would go with the unload.
+    /// Members the developer declined to write outside their project's folder in the save under way, and those the save
+    /// refused because they lead outside this computer's own drives. A close or reload that follows the save must not take
+    /// them as saved: their edits would go with the unload.
     /// </summary>
     private readonly HashSet<object> declinedOutside = new(ReferenceEqualityComparer.Instance);
 
@@ -33,13 +34,15 @@ public partial class ProjectService
 
     /// <summary>
     /// Where writing a member at <paramref name="path"/> would land outside its project's folder, each followed through any
-    /// link: the member's file, and a designer file's existing companion. Empty when nothing would, and for anything that
-    /// isn't a member or belongs to a project with no file yet.
+    /// link: the member's file, and a designer file's existing companion. Each says whether it leads outside this
+    /// computer's own drives and the share the project was opened from (<see cref="ConfinedPath.LeavesLocal"/>). Empty when
+    /// nothing would land outside, and for anything that isn't a member or belongs to a project with no file yet.
     /// </summary>
-    private List<string> OutsideTargets(object document, string path, IReadOnlyList<Destination> destinations, out string projectFile)
+    private List<(string Target, bool Leaves)> OutsideTargets(object document, string path,
+        IReadOnlyList<Destination> destinations, out string projectFile)
     {
         projectFile = "";
-        var targets = new List<string>();
+        var targets = new List<(string Target, bool Leaves)>();
         if (document is not (FormDefinition or ModuleDefinition))
             return targets;
         var project = MemberProject(document);
@@ -50,13 +53,18 @@ public partial class ProjectService
         var companion = designer ? CompanionPathOf(project, path) : null;
         foreach (var candidate in companion is null ? [path] : new[] { path, companion })
             if (ConfinedPath.Landing(folder, candidate) is { } target && (candidate == path || CompanionCounts(candidate, folder)))
-                targets.Add(target);
+                targets.Add((target, ConfinedPath.LeavesLocal(folder, candidate)));
         return targets;
     }
 
+    // Whether saving this destination would write outside this computer's own drives and its project's share. A path
+    // picked in this save's own picker is the developer's choice, as it is for the question.
+    private bool NotLocal(Destination destination, IReadOnlyList<Destination> destinations) =>
+        !destination.Chosen && OutsideTargets(destination.Document, destination.Path, destinations, out _).Any(target => target.Leaves);
+
     // A companion counts only when it's there. That is asked only of one that stays on this computer or the project's
     // share, since asking it through a link to another computer would contact that computer (#5998). One that leads
-    // there counts, so the question names it.
+    // elsewhere counts, so the save refuses its member.
     private static bool CompanionCounts(string companion, string folder) =>
         !LocalPath.IsLocalOrOn(Path.GetFullPath(companion), LocalPath.ShareOf(Path.GetFullPath(folder))) || File.Exists(companion);
 
@@ -69,17 +77,49 @@ public partial class ProjectService
             projectFile = "";
             return [];
         }
-        var targets = OutsideTargets(destination.Document, destination.Path, destinations, out projectFile);
+        var targets = OutsideTargets(destination.Document, destination.Path, destinations, out projectFile)
+            .Select(target => target.Target).ToList();
         var file = projectFile;
         targets.RemoveAll(target => outsideSaves.Allows(file, target));
         return targets;
     }
 
     /// <summary>
+    /// Refuses, before any question, each edited member whose save would write outside this computer's own drives: its file
+    /// or its companion leads to another computer, other than the share its project was opened from, or to a device or
+    /// namespace path (#5998). A file a project names is never read from there (<see cref="ProjectPathReach"/>), and it is
+    /// never written there either. Asking first wouldn't make that safe: the question would name an address the developer
+    /// has no reason to recognise, and a Yes would send the write, and for another computer the signed-in account's
+    /// credentials, there. So no consent lets it through, one kept in the profile included, and it is refused before any
+    /// consent is read. The member stays unsaved, and the status bar says so.
+    /// </summary>
+    /// <exception cref="OutsideSaveRefusal">
+    /// An automation caller's save would write one. It is refused before anything is written, naming the files.
+    /// </exception>
+    private void RefuseNotLocal(List<Destination> destinations, bool interactive)
+    {
+        // NotLocal first: it is false for anything but a member, which MemberDirty can't be asked about.
+        var refused = destinations.Where(destination => NotLocal(destination, destinations) && MemberDirty(destination.Document)).ToList();
+        if (refused.Count == 0)
+            return;
+        var names = string.Join(", ", refused.Select(destination => Shown(Path.GetFileName(destination.Path))));
+        if (!interactive)
+            throw new OutsideSaveRefusal(
+                $"Cannot save: {names} would be written outside this computer's own drives, which a save never does, so "
+                + "nothing was written.");
+        foreach (var destination in refused)
+            declinedOutside.Add(destination.Document);
+        Log.Warning("ProjectService: not writing {Files}, as each leads outside this computer's own drives", names);
+        eventBus.Publish(new StatusMessageEvent(string.Format(localization.GetString("Str.StatusBar.SaveOutside.NotLocal"), names)));
+    }
+
+    /// <summary>
     /// Asks before a save writes a member outside its project's folder (#5920), naming the files. A Yes is kept in the
     /// profile for this project file and these files; a No leaves those members unwritten this time, and the status bar
     /// says so. A member that hasn't changed isn't asked about, as nothing in it needs writing, and isn't written either.
-    /// A path picked in this save's own picker is the developer's choice, and a person's pick is kept as consent.
+    /// A path picked in this save's own picker is the developer's choice, and a person's pick is kept as consent. A member
+    /// that would be written outside this computer's own drives is refused first, and never asked about
+    /// (<see cref="RefuseNotLocal"/>).
     /// </summary>
     /// <exception cref="OutsideSaveRefusal">
     /// An automation caller would need asking. It is never asked, and nothing it does is kept as consent, so the save is
@@ -89,12 +129,14 @@ public partial class ProjectService
     {
         if (interactive)
             foreach (var destination in destinations.Where(destination => destination.Chosen))
-                foreach (var target in OutsideTargets(destination.Document, destination.Path, destinations, out var file))
+                foreach (var (target, _) in OutsideTargets(destination.Document, destination.Path, destinations, out var file))
                     outsideSaves.Grant(file, target);
 
+        RefuseNotLocal(destinations, interactive);
         var asking = new List<(Destination Destination, string ProjectFile, List<string> Targets)>();
         foreach (var destination in destinations)
-            if (Unapproved(destination, destinations, out var file) is { Count: > 0 } targets && MemberDirty(destination.Document))
+            if (!DeclinedOutside(destination.Document)
+                && Unapproved(destination, destinations, out var file) is { Count: > 0 } targets && MemberDirty(destination.Document))
                 asking.Add((destination, file, targets));
         if (asking.Count == 0)
             return;
@@ -136,13 +178,15 @@ public partial class ProjectService
     private static string Shown(string name) => HexIDE.IDE.CodeTrust.Shown(name, most: 260);
 
     /// <summary>
-    /// Drops every member that would write outside its project's folder with no consent, asked about or not (#5920). Run
-    /// after the last question, with nothing awaited between it and the writes, so a declined member, or one a later picker
-    /// let a reload change, can't be written.
+    /// Drops every member that would write outside its project's folder with no consent, asked about or not (#5920), and
+    /// every one that would write outside this computer's own drives, whatever consent says (#5998). Run after the last question, with
+    /// nothing awaited between it and the writes, so a declined member, or one a later picker let a reload change, can't be
+    /// written.
     /// </summary>
     private void DropUnapprovedOutside(List<Destination> destinations)
     {
-        var unapproved = destinations.Where(destination => Unapproved(destination, destinations, out _).Count > 0).ToList();
+        var unapproved = destinations.Where(destination =>
+            NotLocal(destination, destinations) || Unapproved(destination, destinations, out _).Count > 0).ToList();
         destinations.RemoveAll(unapproved.Contains);
     }
 }

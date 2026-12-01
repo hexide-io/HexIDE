@@ -1055,6 +1055,7 @@
     "Str.StatusBar.LineColumn": "Dòng {0}, Cột {1}",
     "Str.StatusBar.Insert": "CHÈN",
     "Str.StatusBar.SaveOutside.NotSaved": "Chưa lưu vì nằm ngoài thư mục dự án: {0}",
+    "Str.StatusBar.SaveOutside.NotLocal": "Chưa lưu vì dẫn ra ngoài các ổ đĩa của máy tính này: {0}",
     "Str.StatusBar.Automation.Text": "MCP :{0}",
     "Str.StatusBar.Automation.TextSession": "MCP :{0} · {1}",
     "Str.StatusBar.Automation.Tip.Listening": "Máy chủ tự động hóa đang lắng nghe tại {0}.",

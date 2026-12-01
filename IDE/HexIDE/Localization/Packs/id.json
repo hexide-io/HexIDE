@@ -1094,6 +1094,7 @@
     "Str.StatusBar.LineColumn": "Brs {0}, Kol {1}",
     "Str.StatusBar.Insert": "SISIP",
     "Str.StatusBar.SaveOutside.NotSaved": "Tidak disimpan karena berada di luar folder proyek: {0}",
+    "Str.StatusBar.SaveOutside.NotLocal": "Tidak disimpan karena mengarah ke luar drive komputer ini: {0}",
     "Str.StatusBar.Automation.Text": "MCP :{0}",
     "Str.StatusBar.Automation.TextSession": "MCP :{0} · {1}",
     "Str.StatusBar.Automation.Tip.Listening": "Server otomasi mendengarkan di {0}.",

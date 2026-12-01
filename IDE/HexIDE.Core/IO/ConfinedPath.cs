@@ -74,6 +74,15 @@ internal static class ConfinedPath
     }
 
     /// <summary>
+    /// Whether <paramref name="path"/> leads outside this computer's own drives, other than onto the share
+    /// <paramref name="folder"/> is on (#5998): a link on the way, or the path itself, names another computer, or a device or
+    /// namespace path such as <c>\\?\</c>, <c>\??\</c> or <c>\\.\</c>. Nothing past that step is touched to find out. False
+    /// for a path that can't be followed, which <see cref="Landing"/> already counts as outside, so it is asked about.
+    /// </summary>
+    internal static bool LeavesLocal(string folder, string path) =>
+        Resolve(Path.GetFullPath(path), LocalPath.ShareOf(Path.GetFullPath(folder))) is { Stays: false };
+
+    /// <summary>
     /// <paramref name="full"/> with each link on the way followed, as <see cref="LocalPath.Follow"/> does, staying on this
     /// computer or on <paramref name="share"/>. Null, which <see cref="Landing"/> takes as outside, when a component's
     /// attributes or a link's target can't be read, or when the links run more than 40 deep.
