@@ -104,6 +104,15 @@ public interface IProjectService
     Task<bool> SaveModule(ModuleDefinition module, bool saveAs, bool interactive = true, SaveRewriteReport? rewrites = null);
 
     /// <summary>
+    /// Whether a carried file may be written at <paramref name="path"/>, judged as a member's save is (#6002): asked about
+    /// outside its project's folder, and refused outside this computer's own drives. A refusal or a No is said in the
+    /// status bar. Its editor asks this before every write, since nothing else writes a carried file.
+    /// </summary>
+    /// <param name="interactive">False for an automation caller, which is never asked: one that would need asking, or a
+    /// file outside this computer's own drives, gets an <see cref="InvalidOperationException"/> and nothing is written.</param>
+    Task<bool> MayWriteCarriedFile(RelatedDocumentDefinition document, string path, bool interactive = true);
+
+    /// <summary>
     /// Re-reads <paramref name="form"/>'s <c>.frm</c> (and companion <c>.frx</c>) from disk and updates the
     /// existing in-memory model in place (code + components), refreshing the on-disk baseline. Returns
     /// false if the file is missing or fails to parse. Used by the file watcher to adopt external changes.

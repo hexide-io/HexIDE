@@ -427,7 +427,11 @@ public partial class EditorService : IEditorService
         if (documentDockService.TryActivate<RelatedDocumentEditorViewModel>(vm => vm.RelatedDocument == relatedDocument, takeFocus))
             return;
 
-        documentDockService.OpenDocument(relatedDocumentEditorViewModelFactory().Initialize(relatedDocument), takeFocus);
+        var editor = relatedDocumentEditorViewModelFactory();
+        // A carried file's editor writes it itself, so it asks the project service first, as a member's save does (#6002).
+        if (projects is { } service)
+            editor.WriteGate = (document, path) => service().MayWriteCarriedFile(document, path);
+        documentDockService.OpenDocument(editor.Initialize(relatedDocument), takeFocus);
     }
 
     /// <summary>

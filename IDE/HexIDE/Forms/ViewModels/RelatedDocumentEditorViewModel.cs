@@ -331,6 +331,14 @@ public partial class RelatedDocumentEditorViewModel(ILspClient lspClient, IWindo
     /// </summary>
     public void Save() => SaveAsync().ListenErrors();
 
+    /// <summary>
+    /// Asked before every write, with the document and its path: whether it may be written there (#6002). The editor
+    /// service sets it to <see cref="HexIDE.Projects.IProjectService.MayWriteCarriedFile"/> as it opens the editor, which is the only place
+    /// a carried file's editor is opened, so a carried file outside its project's folder asks as a member does. A false
+    /// writes nothing and leaves the edit unsaved; the gate has said why.
+    /// </summary>
+    internal Func<RelatedDocumentDefinition, string, Task<bool>>? WriteGate { get; set; }
+
     public async Task SaveAsync()
     {
         if (document?.AbsolutePath is not { } path || LoadError is not null) return;
@@ -355,6 +363,10 @@ public partial class RelatedDocumentEditorViewModel(ILspClient lspClient, IWindo
                 HexIDE.IDE.Distribution.DisplayName, MessageBoxButtons.Ok, MessageBoxIcon.Warning);
             throw;
         }
+
+        // After the encoding, so nothing is asked about a write that couldn't happen.
+        if (WriteGate is { } gate && !await gate(document, path))
+            return;
 
         AtomicFileWriter.WriteRecoverableBytes(path, bytes);
 

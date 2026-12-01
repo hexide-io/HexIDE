@@ -29,7 +29,8 @@ public partial class ProjectService
     {
         FormDefinition form => form.Owner,
         ModuleDefinition module => module.Owner,
-        _ => throw new ArgumentException("Expected a form or module.", nameof(member)),
+        RelatedDocumentDefinition document => document.Owner,
+        _ => throw new ArgumentException("Expected a form, module or carried file.", nameof(member)),
     };
 
     /// <summary>Every loaded copy of a member file, using normalized host paths rather than .vbp spellings.</summary>
