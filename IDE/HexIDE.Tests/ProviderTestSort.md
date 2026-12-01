@@ -167,7 +167,6 @@ A test that reaches the provider only at run time, through the application's com
 | `ViewModels/DockFactoryWiringTests.cs` | split |
 | `ViewModels/DocumentModifiedMarkerTests.cs` | split |
 | `ViewModels/EventStubTests.cs` | split |
-| `ViewModels/FindProjectScopeTests.cs` | split |
 | `ViewModels/FindReferencesToolViewModelTests.cs` | split |
 | `ViewModels/FindReplaceViewModelTests.cs` | split |
 | `ViewModels/GuardedFormattingTests.cs` | split |
