@@ -354,6 +354,15 @@ never in the sidecar or the project file, which can come with a download. A No S
 - **WHEN** a member lies under a link inside the project's folder that leads outside it
 - **THEN** it counts as outside, and the question names where the write would land
 
+#### Scenario: A link in the folder to another computer
+- **WHEN** a member, its folder or a form's companion is a link to another computer, and the project wasn't opened from that computer's share
+- **THEN** it counts as outside, and the question names the link's target as written
+- **AND** nothing on that computer is asked anything to judge it, since asking contacts it and offers the user's credentials (#5998)
+
+#### Scenario: A project opened from a share
+- **WHEN** a project opened from a network share is saved, and its members lie in its folder there
+- **THEN** nothing is asked
+
 #### Scenario: A member outside the folder that hasn't changed
 - **WHEN** the project is saved and a member outside its folder, with no consent kept, hasn't changed
 - **THEN** it isn't asked about and isn't written
