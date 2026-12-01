@@ -30,7 +30,8 @@ internal static class DownloadRetry
 
     private static bool IsTransient(Exception error) => error switch
     {
-        HttpRequestException { StatusCode: { } status } => (int)status is >= 500 and <= 599,
+        // GitHub's release-asset host returns 618 (jwt:expired) when a signed URL has expired (#6025).
+        HttpRequestException { StatusCode: { } status } => (int)status is >= 500 and <= 599 or 618,
         HttpRequestException { HttpRequestError: HttpRequestError.ConnectionError or HttpRequestError.ResponseEnded } => true,
         HttpIOException { HttpRequestError: HttpRequestError.ResponseEnded } => true,
         HttpRequestException { StatusCode: null, InnerException: HttpIOException bodyError } => IsTransient(bodyError),
