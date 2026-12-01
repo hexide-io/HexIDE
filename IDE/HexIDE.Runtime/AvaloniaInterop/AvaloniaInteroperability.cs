@@ -204,7 +204,7 @@ public static class AvaloniaInteroperability
         // Shape's measured default reads and Object writes (#790, oracle PR #5194).
         Register<VBShape, ShapeTypes>(VBProperties.ShapeProperty, VBShape.ShapeTypeProperty);
 
-        Register<VBCommandButton, VBButtonStyle>(VBProperties.ButtonStyleProperty, button => button.Style,
+        Register<VBCommandButton, VBButtonStyle>(CommandButtonProperties.ButtonStyleProperty, button => button.Style,
             (_, _) => throw TextBoxMembers.ReadOnlyAtRunTime("Style"));
         Register<VBCommandButton, bool>(VBProperties.DefaultProperty, button => button.Default, (button, value) => button.Default = value);
         Register<VBCommandButton, bool>(VBProperties.CancelProperty, button => button.Cancel, (button, value) => button.Cancel = value);

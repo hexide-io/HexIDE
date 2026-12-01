@@ -883,7 +883,11 @@ changes, undo and redo SHALL update the caption.
 
 The designer measurements are in [the caption oracle](../../../docs/vb6-fidelity-oracle/a-picture-in-the-properties-window-and-the-save-and-the-designers-caption-icon.md).
 The stand-ins and suppression for ControlBox False across styles are product decisions in #2716.
-The smaller tool-window caption and removal of the caption for BorderStyle None are deferred frame work.
+The designer SHALL use the title bar its root class supplies with the icon, defaulting to a window title bar.
+BorderStyle None SHALL draw the client alone. Fixed ToolWindow and Sizable ToolWindow SHALL draw a title bar
+with a 16 × 16 Close button only. BorderStyle edits, undo and redo SHALL update the frame and title bar with
+the icon. The frame and button measurements are recorded in [#5304](https://github.com/hexide-io/HexIDE/issues/5304)
+and [oracle PR #6041](https://github.com/hexide-io/HexIDE/pull/6041).
 
 #### Scenario: Loading and undoing a form icon
 
@@ -898,6 +902,19 @@ The smaller tool-window caption and removal of the caption for BorderStyle None 
 - **GIVEN** a form with an Icon of its own
 - **WHEN** its saved BorderStyle is Fixed ToolWindow or Sizable ToolWindow, or ControlBox is False
 - **THEN** its designer caption has no icon
+
+#### Scenario: A borderless form is drawn as its client
+
+- **GIVEN** a form with BorderStyle None
+- **WHEN** its designer is opened
+- **THEN** the client starts at the frame container's top-left, with no title bar, border or padding
+- **AND** the form can still be previewed and resized in the designer
+
+#### Scenario: A tool window has a Close button only
+
+- **GIVEN** a form whose BorderStyle is Fixed ToolWindow or Sizable ToolWindow
+- **WHEN** its designer is opened
+- **THEN** the title bar shows the caption and a 16 × 16 Close button only
 
 ### Requirement: CommandButton Style selects its face
 

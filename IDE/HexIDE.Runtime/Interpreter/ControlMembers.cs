@@ -185,7 +185,8 @@ internal static class ControlMembers
             return rdcoreMember;
         var props = VBProperties.PropertiesByName.GetValueOrDefault(memberIdentifier, []);
 
-        foreach (var prop in props)
+        // A provider's property registers when its class first initialises, which can happen during this walk.
+        foreach (var prop in props.ToArray())
         {
             // Visible before the form is shown, #4520's TextBox among them, is VBVisibility's: windowed controls only (#4829).
             if (AvaloniaInteroperability.TryGet(control, prop, out var value))
@@ -275,7 +276,7 @@ internal static class ControlMembers
             return true;
         var props = VBProperties.PropertiesByName.GetValueOrDefault(memberIdentifier, []);
 
-        foreach (var prop in props)
+        foreach (var prop in props.ToArray())
         {
             if (AvaloniaInteroperability.TrySet(control, prop, value))
                 return true;

@@ -2,13 +2,20 @@ using System;
 using System.IO;
 using System.Threading.Tasks;
 using Avalonia;
+using Avalonia.Controls.Primitives;
+using Avalonia.Headless;
+using Avalonia.Input;
+using Avalonia.Input.Raw;
 using Avalonia.Media.Imaging;
 using Avalonia.Platform;
 using Avalonia.Platform.Storage;
+using Avalonia.Styling;
 using Avalonia.VisualTree;
 using Avalonia.Controls;
 using System.Linq;
 using Avalonia.Headless.XUnit;
+using Classic.Avalonia.Theme;
+using HexIDE.Controls;
 using HexIDE.IDE;
 using HexIDE.Localization;
 using HexIDE.Runtime;
@@ -262,6 +269,153 @@ public class DesignerRootPropertiesTests
         }
     }
 
+    private static void DesignerWindow(FormEditViewModel designer, Action<FormEditView, Window> check)
+    {
+        var view = new FormEditView { DataContext = designer };
+        var window = new Window { Content = view, Width = 800, Height = 600 };
+        // App.axaml compiles the caption-button and resize-handle themes into its merged dictionaries.
+        var app = new App();
+        app.LoadMarkup();
+        var resources = app.Resources;
+        app.Resources = new ResourceDictionary();
+        window.Resources.MergedDictionaries.Add(resources);
+        try
+        {
+            window.Show();
+            var buttons = view.GetVisualDescendants().OfType<MDICaptionButtons>().Single();
+            buttons.Theme = (ControlTheme)window.FindResource(typeof(MDICaptionButtons))!;
+            buttons.ApplyStyling();
+            buttons.ApplyTemplate();
+            window.UpdateLayout();
+            check(view, window);
+        }
+        finally { window.Close(); }
+    }
+
+    private static Border TitleBar(FormEditView view) => view.FindControl<Border>("PART_FormTitleBar")!;
+
+    private static ClassicBorderDecorator Frame(FormEditView view) => view.FindControl<ClassicBorderDecorator>("FormContainer")!;
+
+    private static DockPanel Client(FormEditView view) => view.FindControl<DockPanel>("FormClient")!;
+
+    private static Button[] VisibleCaptionButtons(FormEditView view) => ((Panel)TitleBar(view).Parent!)
+        .GetVisualDescendants().OfType<Button>().Where(button => button.IsEffectivelyVisible).ToArray();
+
+    private static void CheckFrameless(FormEditView view)
+    {
+        TitleBar(view).IsEffectivelyVisible.Should().BeFalse("the designer has no title bar");
+        Frame(view).BorderThickness.Should().Be(default(Thickness));
+        Frame(view).Padding.Should().Be(default(Thickness));
+        Frame(view).Bounds.Size.Should().Be(Client(view).Bounds.Size);
+        Client(view).TranslatePoint(default, Frame(view)).Should().Be(new Point(0, 0));
+    }
+
+    private static FormEditViewModel OpenFormWithBorderStyle(int border)
+    {
+        var text = File("Form", "Form1").Replace("End\r\n", $"   Caption = \"Form1\"\r\n   BorderStyle = {border}\r\nEnd\r\n");
+        return Open("Form", "Form1", text: text).Designer;
+    }
+
+    // VB6 SP6's designer, 2026-12-01 at 96 dpi: https://github.com/hexide-io/HexIDE/pull/6041 (#5304).
+    [AvaloniaFact]
+    public void A_loaded_borderless_form_draws_only_its_client()
+    {
+        using var designer = OpenFormWithBorderStyle(0);
+        DesignerWindow(designer, (view, _) =>
+        {
+            CheckFrameless(view);
+            Client(view).Bounds.Size.Should().Be(new Size(320, 240));
+            view.FindControl<Button>("PreviewFormButton")!.IsEffectivelyVisible.Should().BeTrue();
+        });
+    }
+
+    [AvaloniaTheory]
+    [InlineData(4)]
+    [InlineData(5)]
+    public void A_loaded_tool_window_draws_only_a_16_pixel_close_button(int border)
+    {
+        using var designer = OpenFormWithBorderStyle(border);
+        DesignerWindow(designer, (view, _) =>
+        {
+            TitleBar(view).IsEffectivelyVisible.Should().BeTrue();
+            var buttons = VisibleCaptionButtons(view);
+            buttons.Select(button => button.Name).Should().Equal("PART_CloseButton");
+            buttons.Single().Bounds.Size.Should().Be(new Size(16, 16));
+        });
+    }
+
+    [AvaloniaTheory]
+    [InlineData(1)]
+    [InlineData(2)]
+    public void A_loaded_fixed_or_sizable_window_keeps_its_three_buttons_and_frame(int border)
+    {
+        using var designer = OpenFormWithBorderStyle(border);
+        DesignerWindow(designer, (view, _) =>
+        {
+            TitleBar(view).IsEffectivelyVisible.Should().BeTrue();
+            VisibleCaptionButtons(view).Select(button => button.Name).Should()
+                .Equal("PART_MinimizeButton", "PART_RestoreButton", "PART_CloseButton");
+            Frame(view).BorderThickness.Should().Be(new Thickness(2));
+            Frame(view).Padding.Should().Be(new Thickness(2));
+        });
+    }
+
+    [AvaloniaFact]
+    public void A_UserControl_stays_frameless()
+    {
+        using var designer = Open("UserControl", "UserControl1").Designer;
+        DesignerWindow(designer, (view, _) => CheckFrameless(view));
+    }
+
+    [AvaloniaFact]
+    public void Dragging_a_borderless_forms_resize_handle_sizes_its_client()
+    {
+        using var designer = OpenFormWithBorderStyle(0);
+        designer.SelectedComponent = designer.Form;
+        DesignerWindow(designer, (view, window) =>
+        {
+            var adorner = AdornerLayer.GetAdorner(Frame(view))!;
+            var handle = adorner.GetVisualDescendants().OfType<Border>().Single(b => b.Name == "PART_BottomRight");
+            var start = handle.TranslatePoint(new Point(handle.Bounds.Width / 2, handle.Bounds.Height / 2), window)!.Value;
+            var end = start + new Vector(40, 20);
+            window.MouseDown(start, MouseButton.Left);
+            window.MouseMove(end, RawInputModifiers.LeftMouseButton);
+            window.MouseUp(end, MouseButton.Left);
+            window.UpdateLayout();
+
+            Client(view).Bounds.Size.Should().Be(new Size(360, 260));
+        });
+    }
+
+    [AvaloniaFact]
+    public void BorderStyle_None_edit_and_undo_refresh_the_frame_and_title_bar()
+    {
+        var bus = new EventBus();
+        var loc = Substitute.For<ILocalizationService>();
+        var form = new FormDefinition(new ProjectDefinition(VBProjectType.EXE, "P"), FormComponentClass.Instance, "Form1");
+        form.Components[0].SetUntypedProperty(VBProperties.FormBorderStyleProperty, Enum.ToObject(VBProperties.FormBorderStyleProperty.PropertyType, 2));
+        using var designer = new FormEditViewModel(null!, bus, null!, null!, null!, Substitute.For<ISettingsService>(), loc).Initialize(form);
+        var dock = Substitute.For<IDocumentDockService>();
+        dock.ActiveDocument.Returns(designer);
+        var grid = new PropertiesToolViewModel(dock, bus, Substitute.For<IWindowManager>(), loc);
+        designer.SelectedComponent = designer.Form;
+        var row = grid.Properties.OfType<PropertyViewModel>().Single(p => p.PropertyClass == VBProperties.FormBorderStyleProperty);
+        DesignerWindow(designer, (view, window) =>
+        {
+            TitleBar(view).IsEffectivelyVisible.Should().BeTrue();
+            row.Value = Enum.ToObject(row.PropertyClass.PropertyType, 0);
+            window.UpdateLayout();
+            CheckFrameless(view);
+            designer.UndoStack.Undo();
+            window.UpdateLayout();
+            TitleBar(view).IsEffectivelyVisible.Should().BeTrue();
+            Frame(view).BorderThickness.Should().Be(new Thickness(2));
+            designer.UndoStack.Redo();
+            window.UpdateLayout();
+            CheckFrameless(view);
+        });
+    }
+
     [AvaloniaFact]
     public void BorderStyle_row_updates_the_caption_through_undo_and_redo()
     {
@@ -346,6 +500,14 @@ public class DesignerRootPropertiesTests
         }
     }
 
+    private sealed class FormWithoutCaption() : ComponentBaseClass([VBProperties.CaptionProperty])
+    {
+        public override string Name => "Form";
+        public override string VBTypeName => "VB.Form";
+        public override ComponentRole Role => ComponentRole.Form;
+        protected override Control InstantiateInternal(ComponentInstance instance) => new();
+    }
+
     // A plain control that also answers the caption contract: only a designer's root is ever asked.
     private sealed class CaptionedControl : IComponentClass, IDesignerCaption
     {
@@ -380,6 +542,27 @@ public class DesignerRootPropertiesTests
         localization.GetString(Arg.Any<string>()).Returns(call => call.Arg<string>());
         return new FormEditViewModel(null!, Substitute.For<IEventBus>(), Substitute.For<HexIDE.Projects.IProjectService>(),
             null!, null!, Substitute.For<ISettingsService>(), localization).Initialize(form);
+    }
+
+    [AvaloniaFact]
+    public void A_root_class_can_request_no_title_bar()
+    {
+        var root = new OwnCaptionForm(_ => new DesignerCaption(null, UseFormGlyph: false, Visible: false)
+            { TitleBar = DesignerTitleBar.None });
+        using var designer = Designer(new FormDefinition(new ProjectDefinition(VBProjectType.EXE, "P"), root, "Form1"));
+        DesignerWindow(designer, (view, _) => CheckFrameless(view));
+    }
+
+    [AvaloniaFact]
+    public void A_root_class_without_the_caption_contract_gets_a_window_title_bar()
+    {
+        using var designer = Designer(new FormDefinition(new ProjectDefinition(VBProjectType.EXE, "P"), new FormWithoutCaption(), "Form1"));
+        DesignerWindow(designer, (view, _) =>
+        {
+            TitleBar(view).IsEffectivelyVisible.Should().BeTrue();
+            VisibleCaptionButtons(view).Select(button => button.Name).Should()
+                .Equal("PART_MinimizeButton", "PART_RestoreButton", "PART_CloseButton");
+        });
     }
 
     [AvaloniaTheory]

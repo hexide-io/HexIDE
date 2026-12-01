@@ -183,7 +183,7 @@
                                         x:Name="FormContainer"
                                         PointerPressed="OnFormPressed"
                                         Focusable="True"
-                                        Classes.frameless="{CompiledBinding !HasWindowFrame}"
+                                        Classes.frameless="{CompiledBinding !HasDesignerFrame}"
                                         BorderStyle="AltRaised">
                     <!-- A UserControl or PropertyPage is a borderless surface, as VB6's designer draws it: it has no window of
                          its own at run time (#1544). -->
@@ -198,12 +198,13 @@
                         </Style>
                     </ClassicBorderDecorator.Styles>
                     <DockPanel>
-                        <Panel DockPanel.Dock="Top" Margin="0,0,0,1" IsVisible="{CompiledBinding HasWindowFrame}">
+                        <Panel DockPanel.Dock="Top" Margin="0,0,0,1" IsVisible="{CompiledBinding HasDesignerFrame}">
                             <Border IsHitTestVisible="False" Name="PART_FormTitleBar"
                                     Background="{DynamicResource ActiveTitleBarBrush}" />
 
                             <DockPanel Margin="2,0,0,0">
-                                <controls:MDICaptionButtons DockPanel.Dock="Right" IsHitTestVisible="False">
+                                <controls:MDICaptionButtons DockPanel.Dock="Right" IsHitTestVisible="False"
+                                                            Classes.toolWindow="{CompiledBinding HasToolWindowTitleBar}">
                                     <controls:MDICaptionButtons.Styles>
                                         <Style Selector="Button">
                                             <Setter Property="Focusable" Value="False" />

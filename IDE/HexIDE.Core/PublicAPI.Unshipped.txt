@@ -146,10 +146,16 @@ HexIDE.Runtime.Components.DesignerCaption.DesignerCaption(byte[]? Image, bool Us
 HexIDE.Runtime.Components.DesignerCaption.Equals(HexIDE.Runtime.Components.DesignerCaption? other) -> bool
 HexIDE.Runtime.Components.DesignerCaption.Image.get -> byte[]?
 HexIDE.Runtime.Components.DesignerCaption.Image.init -> void
+HexIDE.Runtime.Components.DesignerCaption.TitleBar.get -> HexIDE.Runtime.Components.DesignerTitleBar
+HexIDE.Runtime.Components.DesignerCaption.TitleBar.init -> void
 HexIDE.Runtime.Components.DesignerCaption.UseFormGlyph.get -> bool
 HexIDE.Runtime.Components.DesignerCaption.UseFormGlyph.init -> void
 HexIDE.Runtime.Components.DesignerCaption.Visible.get -> bool
 HexIDE.Runtime.Components.DesignerCaption.Visible.init -> void
+HexIDE.Runtime.Components.DesignerTitleBar
+HexIDE.Runtime.Components.DesignerTitleBar.Window = 0 -> HexIDE.Runtime.Components.DesignerTitleBar
+HexIDE.Runtime.Components.DesignerTitleBar.ToolWindow = 1 -> HexIDE.Runtime.Components.DesignerTitleBar
+HexIDE.Runtime.Components.DesignerTitleBar.None = 2 -> HexIDE.Runtime.Components.DesignerTitleBar
 HexIDE.Runtime.Components.IDesignerCaption
 HexIDE.Runtime.Components.IDesignerCaption.CaptionOf(HexIDE.Runtime.Components.ComponentInstance! instance) -> HexIDE.Runtime.Components.DesignerCaption!
 HexIDE.Runtime.Components.IDesignerDrawnDefaults
