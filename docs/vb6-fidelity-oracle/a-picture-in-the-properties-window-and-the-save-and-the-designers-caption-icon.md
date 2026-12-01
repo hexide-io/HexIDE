@@ -164,14 +164,15 @@ Dialog (3)? And does a tool window's caption use a smaller font, which that sect
 Each form had `ClientWidth` 4800 and `ClientHeight` 3600 (320 × 240 pixels), `Caption = "Form1 caption"` and one
 CommandButton at `Left` 0 and `Top` 0. A fresh vb6.exe opened it, `Shift+F7` showed the designer, and the driver read the
 screen rectangles of the designer's form window (class `ThunderForm`) and of the button, then took a screenshot. There
-were two Fixed Dialog files. One is as VB6 saves a form set to Fixed Dialog, with `MaxButton`, `MinButton` and
-`ShowInTaskbar` False. The other has only the `BorderStyle` line, which leaves Minimize and Maximize at True. A Fixed
-Single form ran beside them as a control.
+were two Fixed Dialog files. One has the `MaxButton`, `MinButton` and `ShowInTaskbar` False lines VB6's designer writes
+when a form is set to Fixed Dialog ([measured for #1596](a-forms-window-styles-borderstyle-controlbox-minbutton-and-maxbutton.md#what-vb6s-designer-changes-when-a-forms-borderstyle-changes-2026-11-21-1596-design-time-ide-sp6)),
+though its `ClientLeft` and `ClientTop` stayed at Sizable's 60 and 345. The other has only the `BorderStyle` line, which
+leaves Minimize and Maximize at True. A Fixed Single form ran beside them as a control.
 
 | Form | Form window | The button's top-left, inside the window | Title bar |
 |---|---|---|---|
 | 1, Fixed Single, the control | 326 × 269 | 3, 26 | icon, caption, Minimize, Maximize and Close |
-| 3, Fixed Dialog, as VB6 saves it | 326 × 269 | 3, 26 | icon, caption and Close |
+| 3, Fixed Dialog, with the lines VB6 writes for it | 326 × 269 | 3, 26 | icon, caption and Close |
 | 3, Fixed Dialog, with only the `BorderStyle` line | 326 × 269 | 3, 26 | icon, caption and Close |
 
 - **A Fixed Dialog's frame is Fixed Single's:** 3 pixels a side, with a title bar as tall.
