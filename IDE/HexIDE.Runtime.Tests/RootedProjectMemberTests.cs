@@ -164,7 +164,7 @@ public sealed class RootedProjectMemberTests : IDisposable
         project.PreservedItemLines.Should().Equal(line);
     }
 
-    [Theory]
+    [WindowsOnlyTheory]
     [InlineData(@"Form=C:Util.frm")]
     [InlineData(@"Module=Util; C:Util.bas")]
     [InlineData(@"Class=Util; C:Util.cls")]
@@ -177,6 +177,46 @@ public sealed class RootedProjectMemberTests : IDisposable
         sink.Keys.Should().Equal("Str.ProjectLoad.MemberNotFound");
         asked.Should().BeEmpty();
         project.PreservedItemLines.Should().Equal(line);
+    }
+
+    // #6005: off Windows a letter and a colon, with no separator after it, is an ordinary file name. HexIDE writes one
+    // there for a member saved under such a name, so it has to load again and move with the project.
+    [UnixOnlyTheory]
+    [InlineData("Form", "C:")]
+    [InlineData("Module", "a:")]
+    [InlineData("Class", "C:")]
+    [InlineData("UserControl", "a:")]
+    [InlineData("PropertyPage", "C:")]
+    [InlineData("RelatedDoc", "a:")]
+    public async Task Off_Windows_a_name_with_a_colon_loads_from_the_project_folder_and_moves_with_a_Save_As(string kind, string prefix)
+    {
+        var source = WriteMember(kind);
+        var name = prefix + Path.GetFileName(source);
+        var path = Path.Join(Path.GetDirectoryName(ProjectPath), name);
+        File.Move(source, path);
+        var line = Line(kind, name);
+        var sink = new Sink();
+
+        var project = await Load(line, sink);
+
+        sink.Keys.Should().BeEmpty();
+        MemberPath(project, kind).Should().Be(path);
+        new ProjectSerializer().Serialize(project, ProjectPath).ReplaceLineEndings("\n").Split('\n').Should().Contain(line);
+        new ProjectSerializer().Serialize(project, Path.Join(directory, "elsewhere", "P.vbp"))
+            .ReplaceLineEndings("\n").Split('\n').Should().Contain(Line(kind, @"..\project\" + name));
+    }
+
+    [UnixOnlyFact]
+    public async Task Off_Windows_a_kept_line_naming_a_colon_name_moves_with_a_Save_As_and_a_drive_path_does_not()
+    {
+        var project = await Load("Module=Gone; c:Gone.bas", new Sink());
+        project.PreserveItemLine(@"Class=Away; D:\Shared\Away.cls", 2);
+
+        var lines = new ProjectSerializer().Serialize(project, Path.Join(directory, "elsewhere", "P.vbp"))
+            .ReplaceLineEndings("\n").Split('\n');
+
+        lines.Should().Contain(@"Module=Gone; ..\project\c:Gone.bas");
+        lines.Should().Contain(@"Class=Away; D:\Shared\Away.cls");
     }
 
     [Fact]
