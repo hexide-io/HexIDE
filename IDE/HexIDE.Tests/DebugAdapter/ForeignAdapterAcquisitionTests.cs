@@ -28,6 +28,7 @@ public class ForeignAdapterAcquisitionTests
     [Theory]
     [InlineData("504", 2, true)]
     [InlineData("always504", 3, false)]
+    [InlineData("618", 2, true)]
     [InlineData("404", 1, false)]
     [InlineData("timeout", 2, true)]
     [InlineData("connection", 2, true)]

@@ -219,9 +219,10 @@ Downloaded on demand, once, at a pinned version, with a SHA-256 verified before 
 history is a fraction of that, and every version bump would add the same again permanently.
 
 Release and specification-model downloads make up to three attempts for HTTP 5xx responses, timeouts
-or dropped connections, with 250 ms and 500 ms backoffs (#3489). Other HTTP errors and checksum
-mismatches do not retry. Exhausting the attempts leaves the server unavailable; required-server guards
-still fail. npm acquisition continues to use `npm ci`.
+or dropped connections, with 250 ms and 500 ms backoffs (#3489). The same policy applies to HTTP 618
+(`jwt:expired`) from GitHub release downloads (#6025). Other HTTP errors and checksum mismatches do not retry.
+Exhausting the attempts leaves the server unavailable and still fails the required-server guards.
+npm acquisition continues to use `npm ci`.
 
 Linux uses musl builds where offered, so one binary runs on any distribution.
 
