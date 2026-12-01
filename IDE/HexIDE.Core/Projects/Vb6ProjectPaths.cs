@@ -95,13 +95,22 @@ internal static class Vb6ProjectPaths
             && driveType(root) == DriveType.Network;
     }
 
+    /// <summary>
+    /// A root-relative path (<c>\Shared\Util.bas</c>) written again for a project file moving from
+    /// <paramref name="fromDirectory"/> to <paramref name="toDirectory"/>. Where the two folders' roots differ, a drive or a
+    /// share, the old root is written in front, so the line still names the same file (#6005). Written unchanged, it would
+    /// name a file under the new root, and open that one silently if it exists. Qualified with a share, it is refused at
+    /// the next open, as every network path a project names is, which the developer sees.
+    /// </summary>
     internal static string QualifyRootRelativePath(string written, string fromDirectory, string toDirectory)
     {
+        // TrimEnd, not Path.TrimEndingDirectorySeparator, which keeps a root's own separator and would write "C:\\x".
         if (IsRootRelative(written)
-            && FolderRoot(fromDirectory) is { Length: 3 } fromRoot && IsDrivePath(fromRoot)
-            && FolderRoot(toDirectory) is { Length: 3 } toRoot && IsDrivePath(toRoot)
-            && !string.Equals(fromRoot, toRoot, StringComparison.OrdinalIgnoreCase))
-            return fromRoot[..2] + written;
+            && FolderRoot(fromDirectory)?.TrimEnd('\\', '/') is { Length: > 0 } fromRoot
+            && FolderRoot(toDirectory)?.TrimEnd('\\', '/') is { } toRoot
+            && !string.Equals(fromRoot, toRoot,
+                OperatingSystem.IsWindows() ? StringComparison.OrdinalIgnoreCase : StringComparison.Ordinal))
+            return fromRoot + written;
         return written;
     }
 

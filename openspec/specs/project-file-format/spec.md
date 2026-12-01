@@ -313,9 +313,9 @@ Root selection is reasoned behavior, not a measurement against `vb6.exe`.
 
 ### Requirement: A loaded rooted member SHALL retain its written path while its file stays put
 A form, module of any kind or explicit related document loaded from a rooted path SHALL retain that written path while its
-effective save path still names the loaded file (#5896). A moved member SHALL use the relative-path writer. Save As
-between different drive roots SHALL qualify a single-leading-separator path with the original drive, for loaded members
-and preserved lines alike. Two-leading-separator paths SHALL remain unchanged.
+effective save path still names the loaded file (#5896). A moved member SHALL use the relative-path writer. A Save As
+to another root SHALL qualify a single-leading-separator path with the original root, for loaded and kept lines (#6005).
+Two-leading-separator paths SHALL remain unchanged.
 
 #### Scenario: Save As on the same drive
 - **WHEN** a rooted member has not moved and its project is saved in another folder on the same drive
@@ -331,6 +331,11 @@ VB6's own same-drive save spelling is unmeasured; preserving the input avoids gu
 - **WHEN** a project in `C:\P` is saved in `D:\P` with a loaded or kept `\Shared\Util.bas` path
 - **THEN** it writes `C:\Shared\Util.bas`
 - **AND** a kept `\\host\share\x.bas` path stays unchanged
+
+#### Scenario: Save As between a share and a drive
+- **WHEN** a project in `\\host\share\P` is saved in `D:\P` with a loaded or kept `\Shared\Util.bas` path
+- **THEN** it writes `\\host\share\Shared\Util.bas`, which the next open refuses as a network path
+- **AND** saved the other way, from `D:\P` to `\\host\share\P`, it writes `D:\Shared\Util.bas`
 
 ### Requirement: A project SHALL open only members it may reach
 Loading a project SHALL judge each member path the project file names, a related document's included, before anything
