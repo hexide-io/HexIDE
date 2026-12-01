@@ -154,3 +154,35 @@ rectangles of the designer's form window (class `ThunderForm`) and of the button
 - the caption text's font in a tool window;
 - `ControlBox`, `MinButton` or `MaxButton` set False on a tool window;
 - another DPI or theme.
+
+### A Fixed Dialog's designer frame and title bar (2026-12-01, #6042, design-time, IDE, SP6)
+
+**The question.** The section above measured BorderStyle 0, 1, 2, 4 and 5. What does the designer draw round a Fixed
+Dialog (3)?
+
+**The probe.** As above: VB6.EXE 6.00.9782 (SP6) in a clone of the oracle VM at 96 dpi, with Windows 10's default theme.
+Each form had `ClientWidth` 4800 and `ClientHeight` 3600 (320 × 240 pixels), `Caption = "Form1 caption"` and one
+CommandButton at `Left` 0 and `Top` 0. A fresh vb6.exe opened it, `Shift+F7` showed the designer, and the driver read the
+screen rectangles of the designer's form window (class `ThunderForm`) and of the button, then took a screenshot. There
+were two Fixed Dialog files. One is as VB6 saves a form set to Fixed Dialog, with `MaxButton`, `MinButton` and
+`ShowInTaskbar` False. The other has only the `BorderStyle` line, which leaves Minimize and Maximize at True. A Fixed
+Single form ran beside them as a control.
+
+| Form | Form window | The button's top-left, inside the window | Title bar |
+|---|---|---|---|
+| 1, Fixed Single, the control | 326 × 269 | 3, 26 | icon, caption, Minimize, Maximize and Close |
+| 3, Fixed Dialog, as VB6 saves it | 326 × 269 | 3, 26 | icon, caption and Close |
+| 3, Fixed Dialog, with only the `BorderStyle` line | 326 × 269 | 3, 26 | icon, caption and Close |
+
+- **A Fixed Dialog's frame is Fixed Single's:** 3 pixels a side, with a title bar as tall.
+- **Its title bar keeps the icon and has no Minimize or Maximize,** even when the file leaves `MinButton` and
+  `MaxButton` at True.
+- **Its Close button is as wide as Fixed Single's.** The red of its face spans screen columns 427 to 454, 28 pixels, in
+  all three forms.
+- **The control matched the section above to the pixel,** so the rig still gives the numbers it gave there.
+
+#### Not measured
+
+- `ControlBox` False on a Fixed Dialog;
+- `MinButton` or `MaxButton` False on Fixed Single or Sizable;
+- another DPI or theme.
