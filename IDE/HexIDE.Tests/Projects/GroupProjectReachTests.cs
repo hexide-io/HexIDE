@@ -1,6 +1,7 @@
 using System.Collections.Generic;
 using System.IO;
 using HexIDE.IDE;
+using HexIDE.IO;
 using HexIDE.Localization;
 using HexIDE.Lsp;
 using HexIDE.Projects;
@@ -168,19 +169,29 @@ public sealed class GroupProjectReachTests : IDisposable
     }
 
     // A group opened from a share has already reached that host, so a project it names relatively, on the same share, opens.
-    // Judged on text: IsLocalPath refuses a network path before touching it, so nothing here reaches 192.0.2.x.
+    // A path on that share is walked for links (#5946), which asks only that share; a recorded stand-in answers here, so
+    // nothing reaches 192.0.2.x, and the record shows no other host or share was asked.
     [WindowsOnlyFact]
     public void A_group_on_a_share_opens_its_own_relative_projects_and_no_others()
     {
         const string share = @"\\192.0.2.1\hexide\Group";
-        ProjectService.MayOpenFromGroup("Remote.vbp", share + @"\Remote.vbp", share).Should().BeTrue();
-        ProjectService.MayOpenFromGroup(@"..\Other\Remote.vbp", @"\\192.0.2.1\hexide\Other\Remote.vbp", share).Should().BeTrue();
-        ProjectService.MayOpenFromGroup(@"\\192.0.2.1\hexide\Group\Remote.vbp", share + @"\Remote.vbp", share)
-            .Should().BeFalse("a path written as a network path is refused on its text, wherever the group is");
-        ProjectService.MayOpenFromGroup("Remote.vbp", @"\\192.0.2.2\hexide\Remote.vbp", share)
-            .Should().BeFalse("a link to another host is not the group's share");
-        ProjectService.MayOpenFromGroup("Remote.vbp", @"\\192.0.2.1\other\Remote.vbp", share)
-            .Should().BeFalse("another share on the same host is not the group's share");
+        var asked = new List<string>();
+        var original = LocalPath.Attributes;
+        LocalPath.Attributes = path => { asked.Add(path); return FileAttributes.Directory; };
+        try
+        {
+            ProjectService.MayOpenFromGroup("Remote.vbp", share + @"\Remote.vbp", share).Should().BeTrue();
+            ProjectService.MayOpenFromGroup(@"..\Other\Remote.vbp", @"\\192.0.2.1\hexide\Other\Remote.vbp", share).Should().BeTrue();
+            ProjectService.MayOpenFromGroup(@"\\192.0.2.1\hexide\Group\Remote.vbp", share + @"\Remote.vbp", share)
+                .Should().BeFalse("a path written as a network path is refused on its text, wherever the group is");
+            ProjectService.MayOpenFromGroup("Remote.vbp", @"\\192.0.2.2\hexide\Remote.vbp", share)
+                .Should().BeFalse("a link to another host is not the group's share");
+            ProjectService.MayOpenFromGroup("Remote.vbp", @"\\192.0.2.1\other\Remote.vbp", share)
+                .Should().BeFalse("another share on the same host is not the group's share");
+        }
+        finally { LocalPath.Attributes = original; }
+
+        asked.Should().NotBeEmpty().And.OnlyContain(path => path.StartsWith(@"\\192.0.2.1\hexide\", StringComparison.OrdinalIgnoreCase));
     }
 
     // As before: a local project, named relatively or absolutely, opens, and nothing is said.

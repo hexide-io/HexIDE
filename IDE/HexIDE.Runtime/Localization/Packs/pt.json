@@ -97,6 +97,7 @@
     "Str.ProjectLoad.NotARegularFile": "{0} não foi aberto porque não é um ficheiro normal: é um dispositivo, um canal ou algo semelhante.",
     "Str.ProjectLoad.MemberNotFound": "Arquivo do projeto não encontrado: {0}",
     "Str.ProjectLoad.MemberRefused": "Não foi aberto, porque indica outro computador, um dispositivo ou um fluxo de ficheiro: {0}",
+    "Str.ProjectLoad.CompanionRefused": "Não foi lido, porque leva a outro computador: {0}",
     "Str.ProjectLoad.FormNotFound": "Ficheiro de formulário não encontrado: {0}",
     "Str.ProjectLoad.FormFailed": "Não foi possível carregar o formulário {0}",
     "Str.ProjectLoad.FormFailedWithReason": "Não foi possível carregar o formulário {0}: {1}",

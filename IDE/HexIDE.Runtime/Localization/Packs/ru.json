@@ -97,6 +97,7 @@
     "Str.ProjectLoad.NotARegularFile": "{0} не был открыт, потому что это не обычный файл: это устройство, канал или подобный объект.",
     "Str.ProjectLoad.MemberNotFound": "Файл проекта не найден: {0}",
     "Str.ProjectLoad.MemberRefused": "Не открыт, так как указывает на другой компьютер, устройство или файловый поток: {0}",
+    "Str.ProjectLoad.CompanionRefused": "Не прочитан, так как ведёт на другой компьютер: {0}",
     "Str.ProjectLoad.FormNotFound": "Файл формы не найден: {0}",
     "Str.ProjectLoad.FormFailed": "Не удалось загрузить форму {0}",
     "Str.ProjectLoad.FormFailedWithReason": "Не удалось загрузить форму {0}: {1}",
