@@ -97,6 +97,7 @@
     "Str.ProjectLoad.NotARegularFile": "{0} wurde nicht geöffnet, weil es keine gewöhnliche Datei ist: Es handelt sich um ein Gerät, eine Pipe oder Ähnliches.",
     "Str.ProjectLoad.MemberNotFound": "Projektdatei nicht gefunden: {0}",
     "Str.ProjectLoad.MemberRefused": "Nicht geöffnet, weil ein anderer Computer, ein Gerät oder ein Dateistream angegeben ist: {0}",
+    "Str.ProjectLoad.CompanionRefused": "Nicht gelesen, weil sie auf einen anderen Computer verweist: {0}",
     "Str.ProjectLoad.FormNotFound": "Formulardatei nicht gefunden: {0}",
     "Str.ProjectLoad.FormFailed": "Formular {0} konnte nicht geladen werden",
     "Str.ProjectLoad.FormFailedWithReason": "Formular {0} konnte nicht geladen werden: {1}",

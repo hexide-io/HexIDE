@@ -97,6 +97,7 @@
     "Str.ProjectLoad.NotARegularFile": "{0} öppnades inte eftersom det inte är en vanlig fil: det är en enhet, ett rör eller liknande.",
     "Str.ProjectLoad.MemberNotFound": "Projektfilen hittades inte: {0}",
     "Str.ProjectLoad.MemberRefused": "Öppnades inte, eftersom den anger en annan dator, en enhet eller en filström: {0}",
+    "Str.ProjectLoad.CompanionRefused": "Lästes inte, eftersom den leder till en annan dator: {0}",
     "Str.ProjectLoad.FormNotFound": "Formulärfilen hittades inte: {0}",
     "Str.ProjectLoad.FormFailed": "Det gick inte att läsa in formuläret {0}",
     "Str.ProjectLoad.FormFailedWithReason": "Det gick inte att läsa in formuläret {0}: {1}",

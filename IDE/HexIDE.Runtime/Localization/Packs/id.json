@@ -97,6 +97,7 @@
     "Str.ProjectLoad.NotARegularFile": "{0} tidak dibuka karena bukan berkas biasa: ini adalah perangkat, pipa, atau sejenisnya.",
     "Str.ProjectLoad.MemberNotFound": "Berkas proyek tidak ditemukan: {0}",
     "Str.ProjectLoad.MemberRefused": "Tidak dibuka, karena menunjuk ke komputer lain, perangkat, atau aliran file: {0}",
+    "Str.ProjectLoad.CompanionRefused": "Tidak dibaca, karena mengarah ke komputer lain: {0}",
     "Str.ProjectLoad.FormNotFound": "Berkas formulir tidak ditemukan: {0}",
     "Str.ProjectLoad.FormFailed": "Gagal memuat formulir {0}",
     "Str.ProjectLoad.FormFailedWithReason": "Gagal memuat formulir {0}: {1}",

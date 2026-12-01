@@ -97,6 +97,7 @@
     "Str.ProjectLoad.NotARegularFile": "{0} n'a pas été ouvert, car ce n'est pas un fichier ordinaire : il s'agit d'un périphérique, d'un tube ou d'un objet similaire.",
     "Str.ProjectLoad.MemberNotFound": "Fichier du projet introuvable : {0}",
     "Str.ProjectLoad.MemberRefused": "Non ouvert, car il désigne un autre ordinateur, un périphérique ou un flux de fichier: {0}",
+    "Str.ProjectLoad.CompanionRefused": "Non lu, car il mène à un autre ordinateur: {0}",
     "Str.ProjectLoad.FormNotFound": "Fichier de feuille introuvable : {0}",
     "Str.ProjectLoad.FormFailed": "Impossible de charger la feuille {0}",
     "Str.ProjectLoad.FormFailedWithReason": "Impossible de charger la feuille {0} : {1}",

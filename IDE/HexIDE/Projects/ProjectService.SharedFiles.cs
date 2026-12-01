@@ -84,7 +84,10 @@ public partial class ProjectService
         && baseline.Render == FileHasher.Hash(rendered)
         && baseline.CompanionRender == (companion is { Length: > 0 } ? FileHasher.Hash(companion) : null);
 
-    private static string? DiskHash(string path) => File.Exists(path) ? FileHasher.Hash(File.ReadAllBytes(path)) : null;
+    // A path that leads to another computer than its project's, a linked companion's (#5946), is read as absent rather than
+    // contacting its host.
+    private static string? DiskHash(string path, string? ownerFolder) =>
+        CompanionReachable(path, ownerFolder) && File.Exists(path) ? FileHasher.Hash(File.ReadAllBytes(path)) : null;
 
     private bool CopyDiskChanged(object member, string path)
     {
@@ -92,9 +95,10 @@ public partial class ProjectService
             return true;
         try
         {
-            return baseline.Disk != DiskHash(path)
+            var folder = ChosenFilesDirectory(MemberProject(member));
+            return baseline.Disk != DiskHash(path, folder)
                    || (CompanionPathOf(MemberProject(member), path) is { } companionPath
-                       && baseline.CompanionDisk != DiskHash(companionPath));
+                       && baseline.CompanionDisk != DiskHash(companionPath, folder));
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
         {

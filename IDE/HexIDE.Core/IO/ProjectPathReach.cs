@@ -64,20 +64,28 @@ internal static class ProjectPathReach
     /// Whether a file a project or group file names may be opened: not refused on its text (<see cref="Of"/>), and
     /// resolved somewhere local, a link on the way included (<see cref="LocalPath.IsLocal(string?)"/>), or else on the
     /// network share that <paramref name="ownerFolder"/>, the folder of the file that names it, is on: opening that file
-    /// already reached the share. Neither question touches a network path.
+    /// already reached the share. Nothing but that share is touched (see <see cref="MayRead"/>).
     /// </summary>
     /// <param name="written">The path as the file wrote it.</param>
     /// <param name="resolved">The full path it resolves to on this host.</param>
     /// <param name="ownerFolder">The folder of the project or group file that names it.</param>
-    internal static bool MayOpen(string written, string resolved, string ownerFolder)
+    internal static bool MayOpen(string written, string resolved, string ownerFolder) =>
+        Of(written) == Refusal.None && MayRead(resolved, ownerFolder);
+
+    /// <summary>
+    /// Whether a file found beside a project's own, such as a form's companion binary, may be read (#5946): it resolves
+    /// somewhere local, or lies on the share <paramref name="ownerFolder"/> was opened from, which has already been reached.
+    /// The second half of <see cref="MayOpen"/>, for a path no project file wrote.
+    /// </summary>
+    /// <remarks>
+    /// A path on that share is walked as a local one is, so a link there whose target leaves it is refused. Through #5929
+    /// and #5943 the share was judged by the path's text alone, and a link on it to another host passed (#5946).
+    /// </remarks>
+    internal static bool MayRead(string resolved, string? ownerFolder)
     {
-        if (Of(written) != Refusal.None)
-            return false;
-        if (LocalPath.IsLocal(resolved))
-            return true;
-        var share = System.IO.Path.GetPathRoot(ownerFolder);
-        return share is { Length: > 2 } && IsSeparator(share[0]) && IsSeparator(share[1])
-            && string.Equals(System.IO.Path.GetPathRoot(resolved), share, StringComparison.OrdinalIgnoreCase);
+        var share = ownerFolder is null ? null : System.IO.Path.GetPathRoot(ownerFolder);
+        return LocalPath.IsLocalOrOn(resolved,
+            share is { Length: > 2 } && IsSeparator(share[0]) && IsSeparator(share[1]) ? share : null);
     }
 
     private static bool IsSeparator(char c) => c is '\\' or '/';

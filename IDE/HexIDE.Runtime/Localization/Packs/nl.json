@@ -97,6 +97,7 @@
     "Str.ProjectLoad.NotARegularFile": "{0} is niet geopend, omdat het geen gewoon bestand is: het is een apparaat, een pijp of iets dergelijks.",
     "Str.ProjectLoad.MemberNotFound": "Projectbestand niet gevonden: {0}",
     "Str.ProjectLoad.MemberRefused": "Niet geopend, omdat het een andere computer, een apparaat of een bestandsstroom aanduidt: {0}",
+    "Str.ProjectLoad.CompanionRefused": "Niet gelezen, omdat het naar een andere computer leidt: {0}",
     "Str.ProjectLoad.FormNotFound": "Formulierbestand niet gevonden: {0}",
     "Str.ProjectLoad.FormFailed": "Kan formulier {0} niet laden",
     "Str.ProjectLoad.FormFailedWithReason": "Kan formulier {0} niet laden: {1}",

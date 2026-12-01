@@ -103,6 +103,7 @@
     "Str.ProjectLoad.FormNotFound": "Vormifaili ei leitud: {0}",
     "Str.ProjectLoad.MemberNotFound": "Projektifaili ei leitud: {0}",
     "Str.ProjectLoad.MemberRefused": "Ei avatud, sest see viitab teisele arvutile, seadmele või failivoole: {0}",
+    "Str.ProjectLoad.CompanionRefused": "Ei loetud, sest see viib teise arvutisse: {0}",
     "Str.ProjectLoad.FormFailed": "Vormi {0} laadimine nurjus",
     "Str.ProjectLoad.FormFailedWithReason": "Vormi {0} laadimine nurjus: {1}",
     "Str.ProjectLoad.ParseFailed": "Vormifaili parsimine nurjus: {0}",
