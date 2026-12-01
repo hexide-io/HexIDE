@@ -32,6 +32,9 @@ public partial class RelatedDocumentDefinition : INotifyPropertyChanged
         set => SetField(ref name, value);
     }
 
+    // #5896: retain the written rooted path only while the effective save path still names this loaded file.
+    internal (string Written, string Resolved, string Directory)? LoadedMemberPath { get; set; }
+
     public string? AbsolutePath
     {
         get => absolutePath;

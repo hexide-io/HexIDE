@@ -140,6 +140,23 @@ public sealed class SaveOutsideFolderTests : IDisposable
         File.ReadAllText(Outside).Should().Contain("'util, third");
     }
 
+    // #5896: loading an absolute member must still use #5920's ordinary save consent path.
+    [Fact]
+    public async Task An_edited_absolute_member_outside_asks_before_writing_and_No_keeps_its_bytes()
+    {
+        File.WriteAllText(ProjectFile, $"Type=Exe\r\nModule=Main; Main.bas\r\nModule=Util; {Outside.Replace('/', '\\')}\r\nName=\"P\"\r\n");
+        var (service, project) = await Opened();
+        var before = File.ReadAllBytes(Outside);
+        Module(project, "Util").UpdateCode("'absolute member, edited\r\n");
+        answers.Enqueue(MessageBoxResult.No);
+
+        await service.SaveProject(project, saveAs: false);
+
+        asked.Should().ContainSingle().Which.Should().Contain(Path.GetFullPath(Outside)).And.Contain(Path.GetFullPath(Folder));
+        File.ReadAllBytes(Outside).Should().Equal(before);
+        service.HasUnsavedChanges(Module(project, "Util")).Should().BeTrue();
+    }
+
     [Fact]
     public async Task A_No_writes_nothing_outside_saves_the_rest_says_so_and_asks_again_next_time()
     {

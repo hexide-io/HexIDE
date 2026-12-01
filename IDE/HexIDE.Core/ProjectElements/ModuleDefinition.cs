@@ -67,6 +67,9 @@ public partial class ModuleDefinition : INotifyPropertyChanged
         formPart?.SetOwningModule(this);
     }
 
+    // #5896: retain the written rooted path only while the effective save path still names this loaded file.
+    internal (string Written, string Resolved, string Directory)? LoadedMemberPath { get; set; }
+
     public string? AbsolutePath
     {
         get => absolutePath;

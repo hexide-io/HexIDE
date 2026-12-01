@@ -1,4 +1,5 @@
 using System;
+using System.IO;
 
 namespace HexIDE.Projects;
 
@@ -60,6 +61,48 @@ internal static class Vb6ProjectPaths
     public static string ToHostPath(string projectFilePath) =>
         projectFilePath.Replace('\\', System.IO.Path.DirectorySeparatorChar)
                        .Replace('/', System.IO.Path.DirectorySeparatorChar);
+
+    internal static string? ResolveMemberPath(string projectDirectory, string written)
+    {
+        if (written.Length >= 2 && char.IsAsciiLetter(written[0]) && written[1] == ':')
+            return OperatingSystem.IsWindows() && IsDrivePath(written) ? ToHostPath(written) : null;
+        if (IsRootRelative(written))
+        {
+            // #5896: reasoned, not measured against vb6.exe. Use the project's root, never the process's current drive.
+            return Path.Join(FolderRoot(projectDirectory), ToHostPath(written[1..]));
+        }
+        // Two leading separators stay joined: the reach gate judges their written text before any lookup.
+        return Path.Join(projectDirectory, ToHostPath(written));
+    }
+
+    internal static bool IsOtherNetworkDrive(string resolved, string projectDirectory, Func<string, DriveType> driveType)
+    {
+        if (!OperatingSystem.IsWindows() || !IsDrivePath(resolved))
+            return false;
+        var root = Path.GetPathRoot(resolved)!;
+        // #5896: reasoned, not measured. DriveType reads the local mapping, without contacting its server.
+        return !string.Equals(root, FolderRoot(projectDirectory), StringComparison.OrdinalIgnoreCase)
+            && driveType(root) == DriveType.Network;
+    }
+
+    internal static string QualifyRootRelativePath(string written, string fromDirectory, string toDirectory)
+    {
+        if (IsRootRelative(written)
+            && FolderRoot(fromDirectory) is { Length: 3 } fromRoot && IsDrivePath(fromRoot)
+            && FolderRoot(toDirectory) is { Length: 3 } toRoot && IsDrivePath(toRoot)
+            && !string.Equals(fromRoot, toRoot, StringComparison.OrdinalIgnoreCase))
+            return fromRoot[..2] + written;
+        return written;
+    }
+
+    private static string? FolderRoot(string directory) =>
+        Path.GetPathRoot(Path.GetFullPath(directory.Length == 0 ? "." : directory));
+
+    private static bool IsDrivePath(string path) => path.Length >= 3 && char.IsAsciiLetter(path[0])
+        && path[1] == ':' && path[2] is '\\' or '/';
+
+    private static bool IsRootRelative(string path) => path.Length > 0 && path[0] is '\\' or '/'
+        && (path.Length == 1 || path[1] is not ('\\' or '/'));
 
     /// <summary>
     /// Rewrites a host-computed relative path into the separator a .vbp must carry. Applied to everything

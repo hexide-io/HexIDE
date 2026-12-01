@@ -35,6 +35,9 @@
         <InternalsVisibleTo Include="HexIDE.Tests" />
         <InternalsVisibleTo Include="HexIDE.Integration.Tests" />
         <InternalsVisibleTo Include="HexIDE.Runtime.Integration.Tests" />
+        <!-- The runner's check shares the loader's member-path rules (#5896), inside the provider, rather than reaching
+             into HexIDE.Core across #3411's boundary. -->
+        <InternalsVisibleTo Include="HexIDE.Standalone" />
     </ItemGroup>
 
     <ItemGroup>
