@@ -148,6 +148,7 @@
     "Str.ContributedProject.RemovedWithChanges": "O programa a que pertence {1} retirou {0} do projeto. Guardar primeiro as suas alterações?",
     "Str.ContributedProject.NameTaken": "{0} foi deixado de fora: {1} já é o nome de um módulo de {2}.",
     "Str.ContributedProject.MemberRefused": "Não foi aberto, porque indica outro computador, um dispositivo ou um fluxo de ficheiro: {0}",
+    "Str.ContributedProject.NotARegularFile": "{0} não foi aberto porque não é um ficheiro normal: é um dispositivo, um canal ou algo semelhante.",
     "Str.ContributedProject.PropertiesReadOnly": "{0} é aberto por {1}: as suas propriedades são definidas pelo programa a que pertence, não pelo HexIDE.",
     "Str.ContributedProject.ReferencesReadOnly": "{0} é aberto por {1}: as suas referências são definidas pelo programa a que pertence, não pelo HexIDE.",
     "Str.ContributedProject.ComponentsReadOnly": "{0} é aberto por {1}: os seus componentes são definidos pelo programa a que pertence, não pelo HexIDE.",

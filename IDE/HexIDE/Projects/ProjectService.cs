@@ -1574,7 +1574,7 @@ public partial class ProjectService : IProjectService
     {
         try
         {
-            return baselineStore.TryGet(path) is not { } known || known.Hash != FileHasher.Hash(File.ReadAllBytes(path));
+            return baselineStore.TryGet(path) is not { } known || known.Hash != FileHasher.Hash(RegularFile.ReadAllBytes(path));
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
         {
@@ -1856,7 +1856,7 @@ public partial class ProjectService : IProjectService
         if (reader.CompanionPath(path) is { } companionPath && CompanionReachable(companionPath, ChosenFilesDirectory(project))
             && File.Exists(companionPath))
         {
-            companion = await File.ReadAllBytesAsync(companionPath);
+            companion = await RegularFile.ReadAllBytesAsync(companionPath);
             RecordRead(companionPath, companion);
         }
 
@@ -3095,7 +3095,7 @@ public partial class ProjectService : IProjectService
             || !File.Exists(companionPath))
             return null;
 
-        return (companionPath, await File.ReadAllBytesAsync(companionPath));
+        return (companionPath, await RegularFile.ReadAllBytesAsync(companionPath));
     }
 
     // Instance (not static) so each atomic write records a baseline. Recording the just-written

@@ -1,3 +1,4 @@
+using HexIDE.Tests.Infrastructure;
 using HexIDE.Runtime.Serialization;
 using System.IO;
 using System.Text.Json.Nodes;
@@ -18,6 +19,34 @@ namespace HexIDE.Tests.Sidecar;
 /// </remarks>
 public sealed class UserSidecarSaveTests : IDisposable
 {
+    public static bool NotOnWindows => !OperatingSystem.IsWindows();
+
+    [Theory(Skip = "Unix special files", SkipUnless = nameof(NotOnWindows))]
+    [InlineData("load")]
+    [InlineData("save")]
+    public async Task Irregular5974_Unreadable_sidecar_is_left_alone(string route)
+    {
+        var project = Project();
+        var bookmarks = new BookmarkService();
+        var service = new UserSidecarService(bookmarks, new BreakpointService(), projectManager)
+        {
+            Debounce = debounce.Wait,
+        };
+        if (route != "load") await service.LoadAsync(project);
+        var path = SidecarOf(project);
+        await using var fifo = await UnixFifo.Create(path);
+        await fifo.Run(async () =>
+        {
+            if (route == "load")
+            {
+                await service.LoadAsync(project);
+                bookmarks.GetBookmarks(Form1(project)).Should().BeEmpty();
+            }
+            else await service.SaveAsync(project);
+            HexIDE.IO.RegularFile.IsKnownIrregular(path).Should().BeTrue("a failed read must not replace the sidecar");
+        });
+    }
+
     [Fact]
     public async Task A_marked_brand_sidecar_is_loaded_and_saved_by_stock_without_a_second_file()
     {

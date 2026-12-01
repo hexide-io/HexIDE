@@ -1,3 +1,4 @@
+using HexIDE.Tests.Infrastructure;
 using HexIDE.Runtime.Serialization;
 using System;
 using System.IO;
@@ -119,6 +120,37 @@ public class ExternalFormChangeTests : IDisposable
         Substitute.For<HexIDE.Debugging.IBreakpointService>(),
         Substitute.For<HexIDE.Runtime.Debugging.IDebugController>(),
         Substitute.For<HexIDE.Debugging.IRunScope>(), Substitute.For<HexIDE.Localization.ILocalizationService>());
+
+    public static bool NotOnWindows => !OperatingSystem.IsWindows();
+
+    [AvaloniaFact(Skip = "Unix special files", SkipUnless = nameof(NotOnWindows))]
+    public async Task Irregular5974_Reload_refuses_a_fifo_companion()
+    {
+        var (service, form, path) = await OpenNormalised();
+        var code = form.Code;
+        await using var fifo = await UnixFifo.Create(Path.ChangeExtension(path, ".frx"));
+        await fifo.Run(async () =>
+        {
+            Func<Task> reload = async () => await service.ReloadFormFromDisk(form);
+            await reload.Should().ThrowAsync<HexIDE.IO.NotARegularFileException>();
+            form.Code.Should().Be(code);
+        });
+    }
+
+    [AvaloniaFact(Skip = "Unix special files", SkipUnless = nameof(NotOnWindows))]
+    public async Task Irregular5974_Add_file_refuses_a_fifo_companion()
+    {
+        var (service, form, path) = await OpenNormalised();
+        var addedPath = Path.Join(dir, "Added.frm");
+        File.WriteAllText(addedPath, OneTextBox.Replace("Form1", "Added"));
+        await using var fifo = await UnixFifo.Create(Path.ChangeExtension(addedPath, ".frx"));
+        await fifo.Run(async () =>
+        {
+            Func<Task> add = async () => await service.AddExistingForm(form.Owner, addedPath);
+            await add.Should().ThrowAsync<HexIDE.IO.NotARegularFileException>();
+            form.Owner.Forms.Should().ContainSingle().Which.Should().BeSameAs(form);
+        });
+    }
 
     // #2862: applying the buffer to the model is not a save.
     [AvaloniaFact]
