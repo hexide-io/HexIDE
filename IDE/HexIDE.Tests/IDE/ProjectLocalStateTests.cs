@@ -1,6 +1,7 @@
 using System.Diagnostics;
 using System.IO;
 using HexIDE.IDE;
+using HexIDE.IO;
 using HexIDE.Tests.Infrastructure;
 
 namespace HexIDE.Tests.IDE;
@@ -11,6 +12,7 @@ public sealed class ProjectLocalStateTests : IDisposable
     private string Project => Path.Combine(directory, "sample.vbp");
     private static DistributionIdentity Brand => new("rdcore", "RDCore") { ProjectFolder = ".rdcore", UserSidecar = ".user.rdproj" };
     public static bool OnWindows => OperatingSystem.IsWindows();
+    public static bool NotOnWindows => !OnWindows;
     public static bool CanCreateSymbolicLinks => SymbolicLinks.RunTests;
 
     public ProjectLocalStateTests() => Directory.CreateDirectory(directory);
@@ -104,6 +106,22 @@ public sealed class ProjectLocalStateTests : IDisposable
         AtomicFileWriter.WriteRecoverableText(path, """{"kind":"hexide.user-sidecar","version":4}""");
         Directory.GetFiles(directory, "*.recovery").Should().NotBeEmpty();
         ProjectLocalState.Find(Project, false, Brand).Should().Equal(path);
+    }
+
+    [Fact(Skip = "Unix special files", SkipUnless = nameof(NotOnWindows))]
+    public async Task A_fifo_folder_marker_is_refused_before_opening()
+    {
+        var root = Candidate(true, ProjectLocalState.StockFolder, false);
+        var path = Path.Combine(root, ProjectLocalState.FolderMarker);
+        await using var fifo = await UnixFifo.Create(path);
+        var write = () => fifo.Run(() =>
+        {
+            ProjectLocalState.WriteFolderMarker(root);
+            return Task.CompletedTask;
+        });
+
+        (await write.Should().ThrowExactlyAsync<NotARegularFileException>()).Which.Message.Should().Be(path);
+        RegularFile.IsKnownIrregular(path).Should().BeTrue();
     }
 
     [Theory(Skip = SymbolicLinks.SkipReason, SkipUnless = nameof(CanCreateSymbolicLinks))]
