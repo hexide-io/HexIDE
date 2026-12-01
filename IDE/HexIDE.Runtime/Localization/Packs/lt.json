@@ -102,6 +102,7 @@
     "Str.ProjectLoad.NotARegularFile": "{0} neatvertas, nes tai nėra įprastas failas: tai įrenginys, kanalas ar panašus objektas.",
     "Str.ProjectLoad.FormNotFound": "Formos failas nerastas: {0}",
     "Str.ProjectLoad.MemberNotFound": "Projekto failas nerastas: {0}",
+    "Str.ProjectLoad.MemberRefused": "Neatidaryta, nes nurodo kitą kompiuterį, įrenginį arba failo srautą: {0}",
     "Str.ProjectLoad.FormFailed": "Nepavyko įkelti formos {0}",
     "Str.ProjectLoad.FormFailedWithReason": "Nepavyko įkelti formos {0}: {1}",
     "Str.ProjectLoad.ParseFailed": "Nepavyko išanalizuoti formos failo: {0}",

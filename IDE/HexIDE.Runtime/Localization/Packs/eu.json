@@ -102,6 +102,7 @@
     "Str.ProjectLoad.NotARegularFile": "{0} ez da ireki, ez baita fitxategi arrunta: gailu bat, kanalizazio bat edo antzeko zerbait da.",
     "Str.ProjectLoad.FormNotFound": "Ez da inprimaki-fitxategia aurkitu: {0}",
     "Str.ProjectLoad.MemberNotFound": "Ez da proiektuaren fitxategia aurkitu: {0}",
+    "Str.ProjectLoad.MemberRefused": "Ez da ireki, beste ordenagailu bat, gailu bat edo fitxategi-korronte bat adierazten duelako: {0}",
     "Str.ProjectLoad.FormFailed": "Ezin izan da {0} inprimakia kargatu",
     "Str.ProjectLoad.FormFailedWithReason": "Ezin izan da {0} inprimakia kargatu: {1}",
     "Str.ProjectLoad.ParseFailed": "Ezin izan da inprimaki-fitxategia analizatu: {0}",

@@ -60,5 +60,25 @@ internal static class ProjectPathReach
         return Refusal.None;
     }
 
+    /// <summary>
+    /// Whether a file a project or group file names may be opened: not refused on its text (<see cref="Of"/>), and
+    /// resolved somewhere local, a link on the way included (<see cref="LocalPath.IsLocal(string?)"/>), or else on the
+    /// network share that <paramref name="ownerFolder"/>, the folder of the file that names it, is on: opening that file
+    /// already reached the share. Neither question touches a network path.
+    /// </summary>
+    /// <param name="written">The path as the file wrote it.</param>
+    /// <param name="resolved">The full path it resolves to on this host.</param>
+    /// <param name="ownerFolder">The folder of the project or group file that names it.</param>
+    internal static bool MayOpen(string written, string resolved, string ownerFolder)
+    {
+        if (Of(written) != Refusal.None)
+            return false;
+        if (LocalPath.IsLocal(resolved))
+            return true;
+        var share = System.IO.Path.GetPathRoot(ownerFolder);
+        return share is { Length: > 2 } && IsSeparator(share[0]) && IsSeparator(share[1])
+            && string.Equals(System.IO.Path.GetPathRoot(resolved), share, StringComparison.OrdinalIgnoreCase);
+    }
+
     private static bool IsSeparator(char c) => c is '\\' or '/';
 }

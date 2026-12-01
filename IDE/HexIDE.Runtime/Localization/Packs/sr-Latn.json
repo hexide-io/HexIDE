@@ -102,6 +102,7 @@
     "Str.ProjectLoad.NotARegularFile": "{0} nije otvoren jer nije obična datoteka: to je uređaj, cev ili sličan objekat.",
     "Str.ProjectLoad.FormNotFound": "Datoteka obrasca nije pronađena: {0}",
     "Str.ProjectLoad.MemberNotFound": "Datoteka projekta nije pronađena: {0}",
+    "Str.ProjectLoad.MemberRefused": "Nije otvoreno jer navodi drugi računar, uređaj ili tok datoteke: {0}",
     "Str.ProjectLoad.FormFailed": "Nije moguće učitati obrazac {0}",
     "Str.ProjectLoad.FormFailedWithReason": "Nije moguće učitati obrazac {0}: {1}",
     "Str.ProjectLoad.ParseFailed": "Nije moguće raščlaniti datoteku obrasca: {0}",

@@ -96,6 +96,7 @@
     "Str.ProjectLoad.ModuleFailed": "Impossibile caricare il modulo {0}: {1}",
     "Str.ProjectLoad.NotARegularFile": "{0} non è stato aperto perché non è un file ordinario: è un dispositivo, una pipe o un oggetto simile.",
     "Str.ProjectLoad.MemberNotFound": "File del progetto non trovato: {0}",
+    "Str.ProjectLoad.MemberRefused": "Non aperto perché indica un altro computer, un dispositivo o un flusso di file: {0}",
     "Str.ProjectLoad.FormNotFound": "File del form non trovato: {0}",
     "Str.ProjectLoad.FormFailed": "Impossibile caricare il form {0}",
     "Str.ProjectLoad.FormFailedWithReason": "Impossibile caricare il form {0}: {1}",

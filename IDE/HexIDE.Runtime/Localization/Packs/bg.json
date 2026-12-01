@@ -102,6 +102,7 @@
     "Str.ProjectLoad.NotARegularFile": "{0} не беше отворен, защото не е обикновен файл: той е устройство, канал или нещо подобно.",
     "Str.ProjectLoad.FormNotFound": "Файлът на формуляра не е намерен: {0}",
     "Str.ProjectLoad.MemberNotFound": "Файлът на проекта не е намерен: {0}",
+    "Str.ProjectLoad.MemberRefused": "Не е отворен, защото посочва друг компютър, устройство или файлов поток: {0}",
     "Str.ProjectLoad.FormFailed": "Формулярът {0} не може да се зареди",
     "Str.ProjectLoad.FormFailedWithReason": "Формулярът {0} не може да се зареди: {1}",
     "Str.ProjectLoad.ParseFailed": "Файлът на формуляра не може да се анализира: {0}",

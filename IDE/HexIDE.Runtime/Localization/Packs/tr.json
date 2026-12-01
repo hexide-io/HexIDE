@@ -96,6 +96,7 @@
     "Str.ProjectLoad.ModuleFailed": "{0} modülü yüklenemedi: {1}",
     "Str.ProjectLoad.NotARegularFile": "{0} sıradan bir dosya olmadığı için açılmadı: bir aygıt, boru veya benzeri bir nesne.",
     "Str.ProjectLoad.MemberNotFound": "Proje dosyası bulunamadı: {0}",
+    "Str.ProjectLoad.MemberRefused": "Açılmadı, çünkü başka bir bilgisayarı, aygıtı veya dosya akışını belirtiyor: {0}",
     "Str.ProjectLoad.FormNotFound": "Form dosyası bulunamadı: {0}",
     "Str.ProjectLoad.FormFailed": "{0} formu yüklenemedi",
     "Str.ProjectLoad.FormFailedWithReason": "{0} formu yüklenemedi: {1}",

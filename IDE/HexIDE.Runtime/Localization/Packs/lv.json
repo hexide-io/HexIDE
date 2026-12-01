@@ -102,6 +102,7 @@
     "Str.ProjectLoad.NotARegularFile": "{0} netika atvērts, jo tas nav parasts fails: tā ir ierīce, konveijers vai līdzīgs objekts.",
     "Str.ProjectLoad.FormNotFound": "Formas fails nav atrasts: {0}",
     "Str.ProjectLoad.MemberNotFound": "Projekta fails nav atrasts: {0}",
+    "Str.ProjectLoad.MemberRefused": "Netika atvērts, jo norāda citu datoru, ierīci vai faila straumi: {0}",
     "Str.ProjectLoad.FormFailed": "Neizdevās ielādēt formu {0}",
     "Str.ProjectLoad.FormFailedWithReason": "Neizdevās ielādēt formu {0}: {1}",
     "Str.ProjectLoad.ParseFailed": "Neizdevās parsēt formas failu: {0}",

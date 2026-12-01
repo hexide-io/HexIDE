@@ -102,6 +102,7 @@
     "Str.ProjectLoad.NotARegularFile": "{0} nebol otvorený, pretože nejde o bežný súbor: je to zariadenie, rúra alebo podobný objekt.",
     "Str.ProjectLoad.FormNotFound": "Súbor formulára sa nenašiel: {0}",
     "Str.ProjectLoad.MemberNotFound": "Súbor projektu sa nenašiel: {0}",
+    "Str.ProjectLoad.MemberRefused": "Neotvorené, pretože odkazuje na iný počítač, zariadenie alebo dátový prúd súboru: {0}",
     "Str.ProjectLoad.FormFailed": "Nepodarilo sa načítať formulár {0}",
     "Str.ProjectLoad.FormFailedWithReason": "Nepodarilo sa načítať formulár {0}: {1}",
     "Str.ProjectLoad.ParseFailed": "Nepodarilo sa analyzovať súbor formulára: {0}",

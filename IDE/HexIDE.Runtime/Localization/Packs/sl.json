@@ -102,6 +102,7 @@
     "Str.ProjectLoad.NotARegularFile": "{0} ni bil odprt, ker ni navadna datoteka: gre za napravo, cev ali podoben objekt.",
     "Str.ProjectLoad.FormNotFound": "Datoteka obrazca ni bila najdena: {0}",
     "Str.ProjectLoad.MemberNotFound": "Datoteke projekta ni mogoče najti: {0}",
+    "Str.ProjectLoad.MemberRefused": "Ni bilo odprto, ker navaja drug računalnik, napravo ali podatkovni tok datoteke: {0}",
     "Str.ProjectLoad.FormFailed": "Obrazca {0} ni bilo mogoče naložiti",
     "Str.ProjectLoad.FormFailedWithReason": "Obrazca {0} ni bilo mogoče naložiti: {1}",
     "Str.ProjectLoad.ParseFailed": "Datoteke obrazca ni bilo mogoče razčleniti: {0}",

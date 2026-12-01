@@ -102,6 +102,7 @@
     "Str.ProjectLoad.NotARegularFile": "No s'ha obert {0} perquè no és un fitxer ordinari: és un dispositiu, una canonada o similar.",
     "Str.ProjectLoad.FormNotFound": "No s'ha trobat el fitxer de formulari: {0}",
     "Str.ProjectLoad.MemberNotFound": "No s’ha trobat el fitxer del projecte: {0}",
+    "Str.ProjectLoad.MemberRefused": "No s’ha obert perquè indica un altre ordinador, un dispositiu o un flux de fitxer: {0}",
     "Str.ProjectLoad.FormFailed": "No s'ha pogut carregar el formulari {0}",
     "Str.ProjectLoad.FormFailedWithReason": "No s'ha pogut carregar el formulari {0}: {1}",
     "Str.ProjectLoad.ParseFailed": "No s'ha pogut analitzar el fitxer de formulari: {0}",

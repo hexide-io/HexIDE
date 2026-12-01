@@ -96,6 +96,7 @@
     "Str.ProjectLoad.ModuleFailed": "모듈 {0}을(를) 불러오지 못했습니다: {1}",
     "Str.ProjectLoad.NotARegularFile": "{0}은(는) 일반 파일이 아니라 장치, 파이프 등이므로 열리지 않았습니다.",
     "Str.ProjectLoad.MemberNotFound": "프로젝트 파일을 찾을 수 없습니다: {0}",
+    "Str.ProjectLoad.MemberRefused": "다른 컴퓨터, 장치 또는 파일 스트림을 가리키므로 열리지 않았습니다: {0}",
     "Str.ProjectLoad.FormNotFound": "폼 파일을 찾을 수 없습니다: {0}",
     "Str.ProjectLoad.FormFailed": "폼 {0}을(를) 불러오지 못했습니다",
     "Str.ProjectLoad.FormFailedWithReason": "폼 {0}을(를) 불러오지 못했습니다: {1}",

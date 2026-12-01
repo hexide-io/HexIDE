@@ -96,6 +96,7 @@
     "Str.ProjectLoad.ModuleFailed": "Nepodařilo se načíst modul {0}: {1}",
     "Str.ProjectLoad.NotARegularFile": "{0} nebyl otevřen, protože nejde o běžný soubor: je to zařízení, roura nebo podobný objekt.",
     "Str.ProjectLoad.MemberNotFound": "Soubor projektu nebyl nalezen: {0}",
+    "Str.ProjectLoad.MemberRefused": "Neotevřeno, protože odkazuje na jiný počítač, zařízení nebo datový proud souboru: {0}",
     "Str.ProjectLoad.FormNotFound": "Soubor formuláře nebyl nalezen: {0}",
     "Str.ProjectLoad.FormFailed": "Nepodařilo se načíst formulář {0}",
     "Str.ProjectLoad.FormFailedWithReason": "Nepodařilo se načíst formulář {0}: {1}",
