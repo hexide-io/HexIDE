@@ -21,6 +21,7 @@ using HexIDE.Runtime.BuiltinControls;
 using HexIDE.Runtime.Components;
 using HexIDE.Runtime.Interpreter;
 using HexIDE.Runtime.ProjectElements;
+using HexIDE.Runtime.Running;
 
 namespace HexIDE.Runtime;
 
@@ -493,7 +494,7 @@ public class VBLoader
     internal static void RefuseMDIForm(FormDefinition definition)
     {
         if (definition.RootVBTypeName == "VB.MDIForm")
-            throw new HexIDE.IDE.MDIFormRunRefusal();
+            throw new MDIFormRunRefusal();
     }
 
     private static VBFormRuntime DesktopWindow(FormDefinition definition)
