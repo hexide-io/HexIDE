@@ -4111,6 +4111,12 @@ public static class UiAutomationDriver
     private static readonly (KeyModifiers Flag, Key Key)[] ModifierKeys =
         [(KeyModifiers.Control, Key.LeftCtrl), (KeyModifiers.Shift, Key.LeftShift), (KeyModifiers.Alt, Key.LeftAlt), (KeyModifiers.Meta, Key.LWin)];
 
+    private static RawInputModifiers ToRawModifiers(KeyModifiers modifiers) =>
+        (modifiers.HasFlag(KeyModifiers.Control) ? RawInputModifiers.Control : RawInputModifiers.None)
+        | (modifiers.HasFlag(KeyModifiers.Shift) ? RawInputModifiers.Shift : RawInputModifiers.None)
+        | (modifiers.HasFlag(KeyModifiers.Alt) ? RawInputModifiers.Alt : RawInputModifiers.None)
+        | (modifiers.HasFlag(KeyModifiers.Meta) ? RawInputModifiers.Meta : RawInputModifiers.None);
+
     /// <summary>The modifier <paramref name="key"/> is itself, or None.</summary>
     private static KeyModifiers FlagOf(Key key) => key switch
     {
@@ -4730,7 +4736,11 @@ public static class UiAutomationDriver
     /// <param name="controlPath">The path <paramref name="control"/> was resolved from. When the pointer goes to
     /// an editor under it, the reply gives that editor's path from this one.</param>
     public static InteractOutcome Hover(
-        Control control, double? x, double? y, string? controlPath, out HoverLanding? landing)
+        Control control, double? x, double? y, string? controlPath, out HoverLanding? landing) =>
+        Hover(control, x, y, controlPath, KeyModifiers.None, out landing);
+
+    internal static InteractOutcome Hover(
+        Control control, double? x, double? y, string? controlPath, KeyModifiers modifiers, out HoverLanding? landing)
     {
         landing = null;
         TopLevel? sentTo = null;
@@ -4755,6 +4765,12 @@ public static class UiAutomationDriver
                 return new InteractOutcome(false, "pointer", null,
                     $"could not translate ({local.X.ToString("0.#", CultureInfo.InvariantCulture)}, {local.Y.ToString("0.#", CultureInfo.InvariantCulture)}) on '{Describe(target)}' into window coordinates");
 
+            var rawModifiers = ToRawModifiers(modifiers);
+            var withModifiers = modifiers == KeyModifiers.None ? string.Empty : " with "
+                + string.Join("+", ModifierKeys.Where(m => modifiers.HasFlag(m.Flag))
+                    .Select(m => m.Flag == KeyModifiers.Control ? "Ctrl" : m.Flag.ToString()))
+                + " carried on the move";
+
             // Through the window's input, as the platform delivers a real move: hit-tested against what was drawn, routed,
             // and seen by the input manager, which a declared ToolTip.Tip opens from (#1265). Events raised on the control
             // reach its own handlers, the code editor's quick info among them, but never the tooltip service, so they are
@@ -4772,7 +4788,7 @@ public static class UiAutomationDriver
             try
             {
                 sentTo = topLevel;
-                sent = RawPointer.Move(topLevel, atTopLevel);
+                sent = RawPointer.Move(topLevel, atTopLevel, rawModifiers);
                 if (!sent) sentTo = null;
             }
             finally { topLevel.RemoveHandler(InputElement.PointerMovedEvent, Saw); }
@@ -4797,24 +4813,24 @@ public static class UiAutomationDriver
                     : $"; it landed on {Describe(hit)}, not the target, as that is what is drawn at the point, so it is what a "
                       + "person's pointer there would be over";
                 return new InteractOutcome(true, "pointer",
-                    $"hovered ({local.X.ToString("0.#", CultureInfo.InvariantCulture)}, {local.Y.ToString("0.#", CultureInfo.InvariantCulture)}){Where()} through the window's input{landed}{left}", null);
+                    $"hovered ({local.X.ToString("0.#", CultureInfo.InvariantCulture)}, {local.Y.ToString("0.#", CultureInfo.InvariantCulture)}){Where()} through the window's input{withModifiers}{landed}{left}", null);
             }
 
             var pointer = new Avalonia.Input.Pointer(
                 Avalonia.Input.Pointer.GetNextFreeId(), PointerType.Mouse, isPrimary: true);
-            var props = new PointerPointProperties(RawInputModifiers.None, PointerUpdateKind.Other);
+            var props = new PointerPointProperties(rawModifiers, PointerUpdateKind.Other);
 
             foreach (var routed in new[] { InputElement.PointerEnteredEvent, InputElement.PointerMovedEvent })
             {
                 target.RaiseEvent(new PointerEventArgs(
                     routed, target, pointer, topLevel, RawPointer.InSurface(topLevel, atTopLevel),
-                    (ulong)Environment.TickCount64, props, KeyModifiers.None));
+                    (ulong)Environment.TickCount64, props, modifiers));
             }
 
             landing = new HoverLanding(target, local);
             return new InteractOutcome(true, "pointer",
                 $"hovered ({local.X.ToString("0.#", CultureInfo.InvariantCulture)}, {local.Y.ToString("0.#", CultureInfo.InvariantCulture)}){Where()} (raised on the control, as the move through the window's input "
-                + $"{missed}, so a declared tooltip will not open){left}", null);
+                + $"{missed}, so a declared tooltip will not open){withModifiers}{left}", null);
 
             string Where() => ReferenceEquals(target, control)
                 ? string.Empty
@@ -5026,11 +5042,6 @@ public static class UiAutomationDriver
                 // AccessKeyHandler needs KeySymbol, Alt without Control, and focus inside its owner on every OS.
                 var physical = Enum.GetValues<PhysicalKey>().FirstOrDefault(p => p.ToQwertyKey() == key);
                 var symbol = physical.ToQwertyKeySymbol(mods.HasFlag(KeyModifiers.Shift));
-                static RawInputModifiers Raw(KeyModifiers held) =>
-                    (held.HasFlag(KeyModifiers.Control) ? RawInputModifiers.Control : RawInputModifiers.None)
-                    | (held.HasFlag(KeyModifiers.Shift) ? RawInputModifiers.Shift : RawInputModifiers.None)
-                    | (held.HasFlag(KeyModifiers.Alt) ? RawInputModifiers.Alt : RawInputModifiers.None)
-                    | (held.HasFlag(KeyModifiers.Meta) ? RawInputModifiers.Meta : RawInputModifiers.None);
                 // Each modifier's own key around the key, as a person's chord sends them (#2422).
                 strokes = Chord(key, mods).Select(s =>
                 {
@@ -5038,7 +5049,7 @@ public static class UiAutomationDriver
                         : (Enum.GetValues<PhysicalKey>().FirstOrDefault(p => p.ToQwertyKey() == s.Key), null);
                     object[] args = [keyboard, (ulong)Environment.TickCount64, root,
                         s.Down ? Avalonia.Input.Raw.RawKeyEventType.KeyDown : Avalonia.Input.Raw.RawKeyEventType.KeyUp,
-                        s.Key, Raw(s.Held), strokePhysical, strokeSymbol!, KeyDeviceType.Keyboard];
+                        s.Key, ToRawModifiers(s.Held), strokePhysical, strokeSymbol!, KeyDeviceType.Keyboard];
                     return (Avalonia.Input.Raw.RawInputEventArgs)constructor.Invoke(args);
                 }).ToList();
                 // The key's character, as text of its own after its KeyDown, where the platform sends it (#2428). Without a
@@ -5515,7 +5526,7 @@ public static class UiAutomationDriver
         return split > 0 && text[split] == '+' ? (text[(split + 1)..].Trim(), text[..split].Trim()) : null;
     }
 
-    private static bool TryParseModifiers(string? modifiers, out KeyModifiers result, out string? error)
+    internal static bool TryParseModifiers(string? modifiers, out KeyModifiers result, out string? error)
     {
         result = KeyModifiers.None;
         error = null;

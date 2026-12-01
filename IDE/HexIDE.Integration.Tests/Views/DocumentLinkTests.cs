@@ -13,6 +13,7 @@ using Avalonia.Media;
 using Avalonia.Threading;
 using AvaloniaEdit;
 using AvaloniaEdit.Rendering;
+using HexIDE.Automation;
 using HexIDE.Bookmarks;
 using HexIDE.Events;
 using HexIDE.Forms.ViewModels;
@@ -278,6 +279,56 @@ public sealed class DocumentLinkTests : IDisposable
         view.VisualLines.SelectMany(line => line.Elements).Should().NotContain(element =>
             element.TextRunProperties.TextDecorations != null && element.TextRunProperties.TextDecorations.Any(
                 decoration => decoration.Location == TextDecorationLocation.Underline));
+    }
+
+    [AvaloniaTheory]
+    [InlineData(1)]
+    [InlineData(1.5)]
+    public async Task AutomationHoverCarriesTheCommandModifierToTheLink(double scaling)
+    {
+        var editor = await Show("https://example.com/link");
+        window!.SetRenderScaling(scaling);
+        Dispatcher.UIThread.RunJobs();
+        AvaloniaHeadlessPlatform.ForceRenderTimerTick();
+        Dispatcher.UIThread.RunJobs();
+        var view = editor.TextArea.TextView;
+        var at = view.GetVisualPosition(new TextViewPosition(1, 3), VisualYPosition.TextMiddle) - view.ScrollOffset;
+        var point = view.TranslatePoint(at, editor)!.Value;
+        var command = Application.Current!.PlatformSettings!.HotkeyConfiguration.CommandModifiers;
+        var originalCursor = editor.TextArea.Cursor;
+
+        Hover(KeyModifiers.None);
+        editor.TextArea.Cursor.Should().BeSameAs(originalCursor);
+        ToolTip.GetIsOpen(editor).Should().BeFalse();
+        HasUnderline().Should().BeFalse();
+
+        Hover(command);
+        editor.TextArea.Cursor.Should().NotBeNull();
+        editor.TextArea.Cursor!.ToString().Should().Be(new Cursor(StandardCursorType.Hand).ToString());
+        ToolTip.GetTip(editor).Should().Be("Server tooltip");
+        ToolTip.GetIsOpen(editor).Should().BeTrue();
+        HasUnderline().Should().BeTrue();
+
+        UiAutomationDriver.EndHover(editor);
+        ToolTip.GetIsOpen(editor).Should().BeFalse();
+        editor.TextArea.Cursor.Should().BeSameAs(originalCursor);
+        HasUnderline().Should().BeFalse();
+
+        void Hover(KeyModifiers modifiers)
+        {
+            var reply = UiAutomationDriver.Hover(editor, point.X, point.Y, null, modifiers, out var landing);
+            reply.Success.Should().BeTrue(reply.Error);
+            landing!.Value.ThroughWindowInput.Should().BeTrue();
+            landing.Value.Receiver.Should().BeSameAs(editor);
+        }
+
+        bool HasUnderline()
+        {
+            view.EnsureVisualLines();
+            return view.VisualLines.SelectMany(line => line.Elements).Any(element =>
+                element.TextRunProperties.TextDecorations?.Any(
+                    decoration => decoration.Location == TextDecorationLocation.Underline) == true);
+        }
     }
 
     [AvaloniaFact]

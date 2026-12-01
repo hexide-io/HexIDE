@@ -3804,7 +3804,7 @@ internal sealed class HexIdeTools(IdeContext ctx, IHttpContextAccessor? httpCont
     }
 
     [McpServerTool(Name = "hover")]
-    [Description("Moves the pointer onto the control at 'target' (a path from dump_visual_tree) through the window's input, watches for a tip, and reports its text: a declared ToolTip.Tip, such as a toolbar button's, and a tip a control raises from its own pointer handler, such as LSP quick-info and the debugger's Auto Data Tips in the code editor. A tip that is a control reads as its visible text blocks, joined with ' / '. The move is hit-tested as a real one is: when something else is drawn at the point the reply says what it landed on, and reports its tip; a disabled target shows a tip only with ToolTip.ShowOnDisabled, and the reply says it is disabled. When nothing is drawn at the point, or Avalonia's input cannot be reached, the move is raised on the control instead, which opens only the second kind, and the reply says so. Without 'x' and 'y' a code editor is hovered at its CARET, to hover an identifier; see 'x'. 'dwellMs' is how long to watch, and 'window' picks the window. When no tip opens, the reply adds the 'declared tip' of the control under the hovered point or its nearest ancestor that sets one, as a person would see there. The pointer then leaves the window, closing the tip, unless 'stay' keeps it there for a snapshot: 'tipBounds' places an opened tip in the window as inspect_element's boundingRect does, and 'detail' gives its offset from the point hovered. The cursor and pointer-over stay the hover's until the real mouse changes position; stay ignores known same-position restatements. " + ProgramWaitNote + " The reply reports Debug.Print output in 'printed', since the run began or the last reply that reported it, or says nothing was printed.")]
+    [Description("Moves the pointer onto the control at 'target' (a path from dump_visual_tree) through the window's input, watches for a tip, and reports its text: a declared ToolTip.Tip, such as a toolbar button's, and a tip a control raises from its own pointer handler, such as LSP quick-info and the debugger's Auto Data Tips in the code editor. A tip that is a control reads as its visible text blocks, joined with ' / '. The move is hit-tested as a real one is: when something else is drawn at the point the reply says what it landed on, and reports its tip; a disabled target shows a tip only with ToolTip.ShowOnDisabled, and the reply says it is disabled. When nothing is drawn at the point, or Avalonia's input cannot be reached, the move is raised on the control instead, which opens only the second kind, and the reply says so. Without 'x' and 'y' a code editor is hovered at its CARET, to hover an identifier; see 'x'. 'dwellMs' sets the watch length. See 'window' and 'modifiers'. When no tip opens, the reply adds the 'declared tip' of the control under the hovered point or its nearest ancestor that sets one, as a person would see there. The pointer then leaves the window, closing the tip, unless 'stay' keeps it there for a snapshot: 'tipBounds' places an opened tip in the window as inspect_element's boundingRect does, and 'detail' gives its offset from the point hovered. The cursor and pointer-over stay the hover's until the real mouse changes position; stay ignores known same-position restatements. " + ProgramWaitNote + " The reply reports Debug.Print output in 'printed', since the run began or the last reply that reported it, or says nothing was printed.")]
     public async Task<InteractOutcome> HoverAsync(
         [Description("A path from dump_visual_tree. A target that is not a code editor but contains one is hovered at "
                      + "that editor, the first showing under it, and the reply then names the editor and gives its path, "
@@ -3828,8 +3828,14 @@ internal sealed class HexIdeTools(IdeContext ctx, IHttpContextAccessor? httpCont
                      + "lasts until the next click, drag or hover, in that window or another, or the real mouse's next move over it. "
                      + "Default false: the pointer leaves the window.")]
         bool stay = false,
+        [Description("Join optional modifier keys with '+'. Use Ctrl (or Control), Shift, Alt, and Meta (also Cmd or Win). "
+                     + "For a document link's hover look use Cmd on a Mac or Ctrl elsewhere. "
+                     + "The keys travel on the move as a person's held keys would. No key is pressed or released.")]
+        string? modifiers = null,
         CancellationToken ct = default)
     {
+        if (!UiAutomationDriver.TryParseModifiers(modifiers, out var keys, out var modifierError))
+            return new InteractOutcome(false, "pointer", null, modifierError);
         if (NativeMenuBar.IsScope(window)) return new InteractOutcome(false, "native-menu", null, NativeMenuBar.Unsupported);
         if (dwellMs is < 0 or > MaxHoverDwellMs)
             return new InteractOutcome(false, "pointer", null,
@@ -3856,7 +3862,7 @@ internal sealed class HexIdeTools(IdeContext ctx, IHttpContextAccessor? httpCont
         var raised = await Dispatcher.UIThread.InvokeAsync(() =>
         {
             program = UiAutomationDriver.WatchProgram(TopLevel.GetTopLevel(found) as Window, () => ctx.DebugController.CurrentStop);
-            var outcome = UiAutomationDriver.Hover(found, x, y, target, out var landed);
+            var outcome = UiAutomationDriver.Hover(found, x, y, target, keys, out var landed);
             landing = landed;
             // Protect the tooltip dwell too: opening its popup can restate the resting real mouse (#2666).
             if (stay && outcome.Success && landed is { ThroughWindowInput: true } protectedAt)
@@ -3983,6 +3989,9 @@ internal sealed class HexIdeTools(IdeContext ctx, IHttpContextAccessor? httpCont
                 stayed = "; 'stay' left nothing under the pointer: the move was raised on the control, which sets nothing "
                          + "as under it";
         }
+
+        if (stay && keys != Avalonia.Input.KeyModifiers.None)
+            stayed += "; the modifiers were carried on that one move and no key is down";
 
         if (tip is not null)
             return await WaitForProgramAsync(program, placed is not { } where
