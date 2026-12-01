@@ -57,6 +57,7 @@ public sealed class ContributedProjectFileTests : IDisposable
             "Str.ContributedProject.MembershipReadOnly" => "{0} is {1}'s to change.",
             "Str.ContributedProject.WithdrawWithChanges" => "{0} has unsaved files: {1}",
             "Str.ContributedProject.WithdrawnWithChanges" => "{0} has gone, and these weren't saved: {1}",
+            "Str.ContributedProject.MemberRefused" => "Not opened: {0}",
             var key => key.StartsWith("Str.ContributedProject.", StringComparison.Ordinal) ? key + " {0} {1}" : key,
         });
         _windows.MessageBox(Arg.Any<string>(), Arg.Any<string?>(), Arg.Any<MessageBoxButtons>(), Arg.Any<MessageBoxIcon>(),
@@ -525,6 +526,132 @@ public sealed class ContributedProjectFileTests : IDisposable
 
         project.RelatedDocuments.Should().BeEmpty();
         project.Modules.Single().AbsolutePath.Should().Be(CodeFile);
+    }
+
+    // ── What an add-in's project may reach (#5959) ─────────────────────────────────────────────
+
+    // Paths an add-in may build from a project file that came with a download, each judged as a .vbp's member line is (#5943):
+    // another computer, or on Windows a device or a file stream (#5959). A relative row is in the project's folder. The
+    // backslash shapes are Windows': elsewhere a backslash is part of a file's name.
+    public static TheoryData<string, AddinMemberKind> Unreachable()
+    {
+        var rows = new TheoryData<string, AddinMemberKind>
+        {
+            { "//192.0.2.1/hexide/Remote.bas", AddinMemberKind.StandardModule },
+        };
+        if (OperatingSystem.IsWindows())
+        {
+            rows.Add("Sub/COM1.bas", AddinMemberKind.StandardModule);
+            rows.Add("AUX.bas", AddinMemberKind.StandardModule);
+            rows.Add("Remote.cls:secret", AddinMemberKind.ClassModule);
+            rows.Add(@"\\192.0.2.1\hexide\Remote.bas", AddinMemberKind.StandardModule);
+            rows.Add(@"\\192.0.2.1\hexide\Remote.frm", AddinMemberKind.Form);
+            rows.Add(@"\\192.0.2.1\hexide\Readme.txt", AddinMemberKind.Other);
+            rows.Add(@"\\?\UNC\192.0.2.1\hexide\Remote.bas", AddinMemberKind.StandardModule);
+            rows.Add(@"\??\UNC\192.0.2.1\hexide\Remote.bas", AddinMemberKind.StandardModule);
+        }
+        return rows;
+    }
+
+    // Records every read, and reads only the project's own files: whatever else is asked for, nothing touches it.
+    private List<string> RecordReads()
+    {
+        var asked = new List<string>();
+        _types.ReadFile = path =>
+        {
+            asked.Add(path);
+            return Task.FromResult(path == CodeFile || path == ProjectFile
+                ? File.ReadAllBytes(path)
+                : "Attribute VB_Name = \"Remote\"\r\n"u8.ToArray());
+        };
+        return asked;
+    }
+
+    private bool OwnFile(string path) => path == CodeFile || path == ProjectFile;
+
+    [AvaloniaTheory]
+    [MemberData(nameof(Unreachable))]
+    public async Task A_member_the_project_may_not_reach_is_left_out_before_anything_touches_it(string listed, AddinMemberKind kind)
+    {
+        var member = Path.IsPathFullyQualified(listed) ? listed : Path.Join(_dir, listed.Replace('/', Path.DirectorySeparatorChar));
+        var asked = RecordReads();
+        var attributes = new List<string>();
+        var attributesOf = HexIDE.IO.LocalPath.Attributes;
+        HexIDE.IO.LocalPath.Attributes = path =>
+        {
+            attributes.Add(path);
+            return attributesOf(path);
+        };
+        using var type = _types.Register(new AddinProjectType("Stand-in projects")
+        {
+            FileNames = ["*.sproj"],
+            ProjectFile = _writer,
+            OpenAsync = (_, _, _) => Task.FromResult(new AddinProjectContent("Ledger")
+            {
+                Members = [new(CodeFile, AddinMemberKind.StandardModule), new(member, kind)],
+            }),
+        }, Provider);
+        var before = File.ReadAllBytes(ProjectFile);
+
+        ProjectDefinition project;
+        try
+        {
+            project = await Opened();
+        }
+        finally
+        {
+            HexIDE.IO.LocalPath.Attributes = attributesOf;
+        }
+
+        await ToldOf("Not opened: " + member);
+        asked.Should().Contain(CodeFile).And.OnlyContain(path => OwnFile(path));
+        attributes.Should().NotContain(path => path.Contains("192.0.2.1") || path.Contains("COM1") || path.IndexOf(':', 2) >= 0);
+        project.Modules.Select(module => module.AbsolutePath).Should().Equal(CodeFile);
+        project.Forms.Should().BeEmpty();
+        project.RelatedDocuments.Should().BeEmpty();
+        // Left out, as a member that can't be read is, so a save can't write the project file without its line.
+        project.Offers.WritesProjectFile.Should().BeFalse();
+        await _service.SaveProject(project, saveAs: false);
+        File.ReadAllBytes(ProjectFile).Should().Equal(before);
+    }
+
+    public static bool NotOnWindows => !OperatingSystem.IsWindows();
+
+    // Elsewhere than Windows a device's name or a colon is ordinary in a file's name, and refusing it protected nothing
+    // while it broke real projects, such as a C project's aux.c (#5959).
+    [AvaloniaFact(Skip = "Elsewhere than Windows only.", SkipUnless = nameof(NotOnWindows))]
+    public async Task Elsewhere_a_member_named_like_a_device_or_with_a_colon_opens()
+    {
+        File.WriteAllText(Path.Join(_dir, "aux.c"), "int main(void) { return 0; }\n");
+        File.WriteAllText(Path.Join(_dir, "AUX.bas"), "Attribute VB_Name = \"Aux\"\r\n");
+        File.WriteAllText(Path.Join(_dir, "Notes:1.txt"), "notes");
+        File.WriteAllText(ProjectFile, "ledger\r\nCode.bas\r\naux.c\r\nAUX.bas\r\nNotes:1.txt\r\n");
+        using var type = Contribute();
+
+        var project = await Opened();
+
+        project.Modules.Select(module => module.Name).Should().Equal("Code", "Aux");
+        project.RelatedDocuments.Select(document => document.Name).Should().Equal("aux.c", "Notes:1.txt");
+        project.Offers.WritesProjectFile.Should().BeTrue("nothing was left out");
+    }
+
+    [AvaloniaFact]
+    public async Task A_member_the_add_in_reports_later_is_judged_as_one_it_opened_with()
+    {
+        var remote = OperatingSystem.IsWindows() ? @"\\192.0.2.1\hexide\Remote.bas" : "//192.0.2.1/hexide/Remote.bas";
+        var asked = RecordReads();
+        using var type = Contribute();
+        var project = await Opened();
+
+        _changes!.MemberAdded(new AddinProjectMember(remote, AddinMemberKind.StandardModule));
+        _changes.MemberMoved(CodeFile, remote);
+        Dispatcher.UIThread.RunJobs();
+        await Task.Delay(50);
+        Dispatcher.UIThread.RunJobs();
+
+        await ToldOf("Not opened: " + remote);
+        asked.Should().Contain(CodeFile).And.OnlyContain(path => OwnFile(path));
+        project.Modules.Single().AbsolutePath.Should().Be(CodeFile, "a move to another computer is ignored, as one onto the project file is");
     }
 
     // ── A writer that refuses ──────────────────────────────────────────────────────────────────

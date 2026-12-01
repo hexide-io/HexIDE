@@ -169,6 +169,9 @@ public partial class FormDefinition : INotifyPropertyChanged
     /// <summary>A recovered load error allows editing and Save As, but never overwriting the source (#4179).</summary>
     public bool LoadedWithErrors { get; set; }
 
+    // #5896: retain the written rooted path only while the effective save path still names this loaded file.
+    internal (string Written, string Resolved, string Directory)? LoadedMemberPath { get; set; }
+
     public string? AbsolutePath
     {
         get => absolutePath;

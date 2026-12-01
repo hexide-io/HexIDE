@@ -276,10 +276,66 @@ leave it when its registration is disposed.
 - **THEN** the toolbox lists it after the in-box controls, and it leaves the toolbox when the add-in's registration is
   disposed
 
+### Requirement: Project member paths SHALL resolve from the project that names them
+The VB6 loader and Standalone `--check` SHALL resolve member paths by their written shape and judge each resolvable path
+through the reach gate before a lookup (#5896). Unresolvable drive paths SHALL be missing without a lookup; a different
+mapped network drive SHALL be refused before its path components are read. `--check` SHALL report `[REFUSED]` and count
+refused members separately from missing ones.
+
+#### Scenario: A relative member
+- **WHEN** a project names `Module=Util; src\Util.bas`
+- **THEN** it resolves inside that project's `src` folder
+
+#### Scenario: A local drive member on Windows
+- **WHEN** a Windows project names `Module=Util; D:\Shared\Util.bas` on a local drive
+- **THEN** it loads that file after the reach gate allows it
+
+#### Scenario: A member relative to a drive root
+- **WHEN** a project names `Module=Util; \Shared\Util.bas`
+- **THEN** it resolves from the root of the project's folder, independent of the process's current drive
+
+Root selection is reasoned behavior, not a measurement against `vb6.exe`.
+
+#### Scenario: A drive path off Windows
+- **WHEN** a non-Windows host reads `Module=Util; C:\Shared\Util.bas`
+- **THEN** it reports the member missing, keeps the line and makes no member lookup
+- **AND** a `C:` folder inside the project cannot supply that member
+
+#### Scenario: A drive-relative member
+- **WHEN** a project names `Module=Util; C:Util.bas`
+- **THEN** it reports the member missing and keeps the line without consulting a drive's current folder
+
+#### Scenario: A different mapped network drive
+- **WHEN** a member names a drive other than the project's own and that drive is mapped to a network share
+- **THEN** it is refused without asking about the member or its path components
+- **AND** the drive-type query uses only the drive root
+- **AND** members on the project's own mapped drive remain allowed
+
+### Requirement: A loaded rooted member SHALL retain its written path while its file stays put
+A form, module of any kind or explicit related document loaded from a rooted path SHALL retain that written path while its
+effective save path still names the loaded file (#5896). A moved member SHALL use the relative-path writer. Save As
+between different drive roots SHALL qualify a single-leading-separator path with the original drive, for loaded members
+and preserved lines alike. Two-leading-separator paths SHALL remain unchanged.
+
+#### Scenario: Save As on the same drive
+- **WHEN** a rooted member has not moved and its project is saved in another folder on the same drive
+- **THEN** its path text is unchanged, including an explicit `RelatedDoc=` path
+
+VB6's own same-drive save spelling is unmeasured; preserving the input avoids guessing it.
+
+#### Scenario: A member moves
+- **WHEN** the member's current path or a proposed save path names another file
+- **THEN** its line names that new location relative to the saved project
+
+#### Scenario: Save As crosses drives
+- **WHEN** a project in `C:\P` is saved in `D:\P` with a loaded or kept `\Shared\Util.bas` path
+- **THEN** it writes `C:\Shared\Util.bas`
+- **AND** a kept `\\host\share\x.bas` path stays unchanged
+
 ### Requirement: A project SHALL open only members it may reach
 Loading a project SHALL judge each member path the project file names, a related document's included, before anything
-touches it, and SHALL NOT open one that reaches another computer, a device or a file stream (#5920). The load SHALL say
-which members were not opened, and SHALL keep each one's line, as it keeps a missing member's.
+touches it, and SHALL NOT open one that reaches another computer, or on Windows a device or a file stream (#5920,
+#5959). The load SHALL say which members were not opened, and SHALL keep each one's line, as it keeps a missing member's.
 
 #### Scenario: A project names a member on another computer
 - **WHEN** a downloaded `.vbp` holds `Module=Remote; \\host\share\Remote.bas`
@@ -287,7 +343,7 @@ which members were not opened, and SHALL keep each one's line, as it keeps a mis
 - **AND** saving the project writes the line back unchanged
 
 #### Scenario: A member in a file stream
-- **WHEN** a member path holds a `:` anywhere but a drive letter's, such as `Module=Hidden; Hidden.bas:secret`
+- **WHEN** on Windows, a member path holds a `:` anywhere but a drive letter's, such as `Module=Hidden; Hidden.bas:secret`
 - **THEN** it is not loaded, even where that stream exists
 
 #### Scenario: A companion binary linked to another computer
@@ -295,6 +351,10 @@ which members were not opened, and SHALL keep each one's line, as it keeps a mis
   than the one the project was opened from
 - **THEN** it is not read, when the project loads or when the IDE reloads, adds or compares the file (#5946)
 - **AND** the load says so, and a form citing records in it can't be saved, as with any missing companion
+
+#### Scenario: A device's name or a colon elsewhere than Windows
+- **WHEN** on Linux or macOS, a member path names `aux.bas` or holds a `:`, as `Notes:1.bas` does
+- **THEN** it loads as any other member does: those are ordinary names there, and refusing them protects nothing
 
 #### Scenario: A project on a network share
 - **WHEN** the project file itself was opened from a network share
@@ -304,8 +364,9 @@ which members were not opened, and SHALL keep each one's line, as it keeps a mis
 
 ### Requirement: A project group SHALL open only projects it may reach
 Opening a project group SHALL judge each project path the group file names before anything touches it, and SHALL NOT
-open one that reaches another computer, a device or a file stream (#5920). The person SHALL be told which projects were
-not opened, and a `.vbg` SHALL keep each refused project's line, so that saving the group still names it.
+open one that reaches another computer, or on Windows a device or a file stream (#5920, #5959). The person SHALL be told
+which projects were not opened, and a `.vbg` SHALL keep each refused project's line, so that saving the group still names
+it.
 
 #### Scenario: A group names a project on another computer
 - **WHEN** a downloaded `.vbg` holds `Project=\\host\share\Remote.vbp`
@@ -319,8 +380,8 @@ not opened, and a `.vbg` SHALL keep each refused project's line, so that saving 
   startup project
 
 #### Scenario: A group names a device, a stream or the device namespace
-- **WHEN** a project path begins `\\?\` or `\\.\`, names a device such as `NUL` or `COM1` in any component, or holds a
-  `:` anywhere but a drive letter's
+- **WHEN** a project path begins `\\?\` or `\\.\`, or on Windows names a device such as `NUL` or `COM1` in any component,
+  or holds a `:` anywhere but a drive letter's
 - **THEN** that project is refused in the same way
 
 #### Scenario: A local path leads through a link to another computer

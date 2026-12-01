@@ -8,6 +8,10 @@ namespace HexIDE.Tests.Projects;
 /// </summary>
 public class ProjectPathReachTests
 {
+    public static bool OnWindows => OperatingSystem.IsWindows();
+
+    public static bool NotOnWindows => !OperatingSystem.IsWindows();
+
     [Theory]
     [InlineData(@"\\server\share\Remote.vbp")]
     [InlineData(@"//server/share/Remote.vbp")]
@@ -20,7 +24,8 @@ public class ProjectPathReachTests
         ProjectPathReach.Of(path).Should().Be(ProjectPathReach.Refusal.Network);
     }
 
-    [Theory]
+    // A device or a stream is one only on Windows (#5959): elsewhere the same names are ordinary files.
+    [Theory(Skip = "A device name is Windows'.", SkipUnless = nameof(OnWindows))]
     [InlineData(@"CON")]
     [InlineData(@"nul.vbp")]
     [InlineData(@"Sub\AUX\Inner.vbp")]
@@ -30,12 +35,13 @@ public class ProjectPathReachTests
     [InlineData(@"nul .vbp")]
     [InlineData(@"CONIN$")]
     [InlineData(@"..\prn.vbp")]
+    [InlineData(@"AUX.bas")]
     public void A_device_name_in_any_component_is_refused(string path)
     {
         ProjectPathReach.Of(path).Should().Be(ProjectPathReach.Refusal.Device);
     }
 
-    [Theory]
+    [Theory(Skip = "An alternate data stream is Windows'.", SkipUnless = nameof(OnWindows))]
     [InlineData(@"Project.vbp:hidden")]
     [InlineData(@"Sub\Util.bas:$DATA")]
     [InlineData(@"1:Project.vbp")]
@@ -106,4 +112,17 @@ public class ProjectPathReachTests
     }
 
     public static bool AdminShareAnswers => CompanionReachableTests.AdminShareAnswers;
+
+    // Elsewhere than Windows these are ordinary names, and a project holding them loads (#5959).
+    [Theory(Skip = "Elsewhere than Windows only.", SkipUnless = nameof(NotOnWindows))]
+    [InlineData(@"aux.c")]
+    [InlineData(@"AUX.bas")]
+    [InlineData(@"Sub\COM1.bas")]
+    [InlineData(@"nul .vbp")]
+    [InlineData(@"Hidden.bas:secret")]
+    [InlineData(@"1:Project.vbp")]
+    public void Elsewhere_a_device_name_or_a_colon_is_an_ordinary_name(string path)
+    {
+        ProjectPathReach.Of(path).Should().Be(ProjectPathReach.Refusal.None);
+    }
 }

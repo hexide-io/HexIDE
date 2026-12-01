@@ -369,7 +369,7 @@ public class SerializedProject
         // Tested on the path as the file wrote it, not the host's reading of it: on Linux `C:\x` is not rooted, and
         // joining it to a folder would invent a file.
         if (path[0] is '\\' or '/' || (path.Length >= 2 && path[1] == ':'))
-            return path;
+            return Vb6ProjectPaths.QualifyRootRelativePath(path, fromDirectory, toDirectory);
 
         var resolved = System.IO.Path.GetFullPath(System.IO.Path.Join(fromDirectory, ToHostPath(path)));
         return ToProjectFilePath(System.IO.Path.GetRelativePath(toDirectory, resolved));

@@ -220,6 +220,7 @@
     "Str.ContributedProject.MembershipReadOnly": "{0} otvara {1}: datoteke mu dodaje i uklanja program kojem pripada, a ne HexIDE.",
     "Str.ContributedProject.RemovedWithChanges": "Program kojem pripada {1} izbacio je {0} iz projekta. Želite li najprije spremiti svoje promjene?",
     "Str.ContributedProject.NameTaken": "{0} je izostavljen: {1} već je naziv modula u {2}.",
+    "Str.ContributedProject.MemberRefused": "Nije otvoreno jer navodi drugo računalo, uređaj ili tok datoteke: {0}",
     "Str.ContributedProject.PropertiesReadOnly": "{0} otvara {1}: njegova svojstva postavlja program kojem pripada, a ne HexIDE.",
     "Str.ContributedProject.ReferencesReadOnly": "{0} otvara {1}: projekt ima reference koje postavlja program kojem pripada, a ne HexIDE.",
     "Str.ContributedProject.ComponentsReadOnly": "{0} otvara {1}: projekt ima komponente koje postavlja program kojem pripada, a ne HexIDE.",

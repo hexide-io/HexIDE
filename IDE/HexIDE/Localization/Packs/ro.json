@@ -148,6 +148,7 @@
     "Str.ContributedProject.MembershipReadOnly": "{0} este deschis de {1}: fișierele sale sunt adăugate și eliminate de programul căruia îi aparține, nu de HexIDE.",
     "Str.ContributedProject.RemovedWithChanges": "Programul căruia îi aparține {1} a scos {0} din proiect. Salvați mai întâi modificările?",
     "Str.ContributedProject.NameTaken": "{0} a fost omis: {1} este deja numele unui modul din {2}.",
+    "Str.ContributedProject.MemberRefused": "Nu a fost deschis, deoarece indică un alt computer, un dispozitiv sau un flux de fișier: {0}",
     "Str.ContributedProject.PropertiesReadOnly": "{0} este deschis de {1}: proprietățile sale sunt stabilite de programul căruia îi aparține, nu de HexIDE.",
     "Str.ContributedProject.ReferencesReadOnly": "{0} este deschis de {1}: referințele sale sunt stabilite de programul căruia îi aparține, nu de HexIDE.",
     "Str.ContributedProject.ComponentsReadOnly": "{0} este deschis de {1}: componentele sale sunt stabilite de programul căruia îi aparține, nu de HexIDE.",
