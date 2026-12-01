@@ -968,11 +968,18 @@ public class VBLoader
         var titleBar = (VBFormBorderStyle)borderStyle switch
         {
             VBFormBorderStyle.None => DesignerTitleBar.None,
+            VBFormBorderStyle.FixedDialog => DesignerTitleBar.Dialog,
             VBFormBorderStyle.FixedToolWindow or VBFormBorderStyle.SizableToolWindow => DesignerTitleBar.ToolWindow,
             _ => DesignerTitleBar.Window,
         };
+        // The designer's border matches the running form's at 96 dpi on Windows 10 (#6042, #6071, oracle PR #6070).
+        var frame = AvaloniaInterop.FormFrame.Of(borderStyle, captionBar: true, menu: false);
         return new DesignerCaption(image, icon.Kind == AvaloniaInterop.FormIconKind.None,
-            titleBar != DesignerTitleBar.ToolWindow && RawNumber(form, "ControlBox") != 0) { TitleBar = titleBar };
+            titleBar != DesignerTitleBar.ToolWindow && RawNumber(form, "ControlBox") != 0)
+        {
+            TitleBar = titleBar,
+            FrameWidth = (int)(frame.Across / (2 * VBScaleModeExtensions.PixelToTwips)),
+        };
     }
 
     // The number on a property line HexIDE preserves without modelling it, as a Double, sign and fraction included:

@@ -1,6 +1,7 @@
 using System;
 using System.IO;
 using System.Threading.Tasks;
+using AwesomeAssertions.Execution;
 using Avalonia;
 using Avalonia.Controls.Primitives;
 using Avalonia.Headless;
@@ -310,9 +311,9 @@ public class DesignerRootPropertiesTests
         Client(view).TranslatePoint(default, Frame(view)).Should().Be(new Point(0, 0));
     }
 
-    private static FormEditViewModel OpenFormWithBorderStyle(int border)
+    private static FormEditViewModel OpenFormWithBorderStyle(int border, string properties = "")
     {
-        var text = File("Form", "Form1").Replace("End\r\n", $"   Caption = \"Form1\"\r\n   BorderStyle = {border}\r\nEnd\r\n");
+        var text = File("Form", "Form1").Replace("End\r\n", $"   Caption = \"Form1\"\r\n   BorderStyle = {border}\r\n{properties}End\r\n");
         return Open("Form", "Form1", text: text).Designer;
     }
 
@@ -356,7 +357,51 @@ public class DesignerRootPropertiesTests
             VisibleCaptionButtons(view).Select(button => button.Name).Should()
                 .Equal("PART_MinimizeButton", "PART_RestoreButton", "PART_CloseButton");
             Frame(view).BorderThickness.Should().Be(new Thickness(2));
-            Frame(view).Padding.Should().Be(new Thickness(2));
+            Frame(view).Padding.Should().Be(new Thickness(border == 1 ? 1 : 6));
+        });
+    }
+
+    // VB6 SP6's designer at 96 dpi, Windows 10's default theme (#6042, #6071):
+    // https://github.com/hexide-io/HexIDE/pull/6041 and https://github.com/hexide-io/HexIDE/pull/6070.
+    [AvaloniaTheory]
+    [InlineData(1, 326, 269, 3, 26, false, 14, "")]
+    [InlineData(2, 336, 279, 8, 31, false, 14, "")]
+    [InlineData(3, 326, 269, 3, 26, true, 14, "")]
+    [InlineData(3, 326, 269, 3, 26, true, 14, "   MinButton = 0\r\n   MaxButton = 0\r\n   ShowInTaskbar = 0\r\n")]
+    [InlineData(3, 326, 269, 3, 26, true, 14, "   MinButton = -1\r\n   MaxButton = -1\r\n")]
+    [InlineData(4, 326, 269, 3, 26, true, 16, "")]
+    [InlineData(5, 336, 279, 8, 31, true, 16, "")]
+    public void A_loaded_form_draws_the_measured_frame_and_caption_buttons(int border, int width, int height,
+        int left, int top, bool closeOnly, int closeHeight, string properties)
+    {
+        using var designer = OpenFormWithBorderStyle(border, properties);
+        DesignerWindow(designer, (view, _) =>
+        {
+            using var assertions = new AssertionScope();
+            Frame(view).Bounds.Size.Should().Be(new Size(width, height));
+            Client(view).TranslatePoint(default, Frame(view)).Should().Be(new Point(left, top));
+            TitleBar(view).Bounds.Height.Should().Be(22);
+            CheckCaptionButtons(view, closeOnly);
+            // HexIDE's normal Close stays 16 × 14, including on a Fixed Dialog. Tool windows have their own 16 × 16 Close.
+            VisibleCaptionButtons(view).Single(button => button.Name == "PART_CloseButton").Bounds.Size.Should()
+                .Be(new Size(16, closeHeight));
+        });
+    }
+
+    private static void CheckCaptionButtons(FormEditView view, bool closeOnly)
+    {
+        string[] names = closeOnly ? ["PART_CloseButton"] : ["PART_MinimizeButton", "PART_RestoreButton", "PART_CloseButton"];
+        VisibleCaptionButtons(view).Select(button => button.Name).Should().Equal(names);
+    }
+
+    [AvaloniaFact]
+    public void An_unrecognised_BorderStyle_uses_the_fixed_frame_with_a_window_title_bar()
+    {
+        using var designer = OpenFormWithBorderStyle(6);
+        DesignerWindow(designer, (view, _) =>
+        {
+            Client(view).TranslatePoint(default, Frame(view)).Should().Be(new Point(3, 26));
+            CheckCaptionButtons(view, closeOnly: false);
         });
     }
 
@@ -413,6 +458,43 @@ public class DesignerRootPropertiesTests
             designer.UndoStack.Redo();
             window.UpdateLayout();
             CheckFrameless(view);
+        });
+    }
+
+    [AvaloniaTheory]
+    [InlineData(2, 1, 8, 3, false)]
+    [InlineData(1, 3, 3, 3, true)]
+    public void BorderStyle_edits_undo_and_redo_update_the_frame_and_buttons(int before, int after,
+        int beforeInset, int afterInset, bool closeOnlyAfterEdit)
+    {
+        var bus = new EventBus();
+        var loc = Substitute.For<ILocalizationService>();
+        var form = new FormDefinition(new ProjectDefinition(VBProjectType.EXE, "P"), FormComponentClass.Instance, "Form1");
+        form.Components[0].SetUntypedProperty(VBProperties.FormBorderStyleProperty, Enum.ToObject(VBProperties.FormBorderStyleProperty.PropertyType, before));
+        using var designer = new FormEditViewModel(null!, bus, null!, null!, null!, Substitute.For<ISettingsService>(), loc).Initialize(form);
+        var dock = Substitute.For<IDocumentDockService>();
+        dock.ActiveDocument.Returns(designer);
+        var grid = new PropertiesToolViewModel(dock, bus, Substitute.For<IWindowManager>(), loc);
+        designer.SelectedComponent = designer.Form;
+        var row = grid.Properties.OfType<PropertyViewModel>().Single(p => p.PropertyClass == VBProperties.FormBorderStyleProperty);
+        DesignerWindow(designer, (view, window) =>
+        {
+            void Check(int inset, bool closeOnly, string step)
+            {
+                using var assertions = new AssertionScope(step);
+                window.UpdateLayout();
+                Client(view).TranslatePoint(default, Frame(view)).Should().Be(new Point(inset, inset + 23));
+                CheckCaptionButtons(view, closeOnly);
+            }
+
+            using var assertions = new AssertionScope();
+            Check(beforeInset, closeOnly: false, "before edit");
+            row.Value = Enum.ToObject(row.PropertyClass.PropertyType, after);
+            Check(afterInset, closeOnlyAfterEdit, "after edit");
+            designer.UndoStack.Undo();
+            Check(beforeInset, closeOnly: false, "after undo");
+            designer.UndoStack.Redo();
+            Check(afterInset, closeOnlyAfterEdit, "after redo");
         });
     }
 
@@ -560,6 +642,8 @@ public class DesignerRootPropertiesTests
         DesignerWindow(designer, (view, _) =>
         {
             TitleBar(view).IsEffectivelyVisible.Should().BeTrue();
+            Frame(view).Padding.Should().Be(new Thickness(2));
+            TitleBar(view).Bounds.Height.Should().Be(22);
             VisibleCaptionButtons(view).Select(button => button.Name).Should()
                 .Equal("PART_MinimizeButton", "PART_RestoreButton", "PART_CloseButton");
         });
