@@ -27,7 +27,15 @@ Each slice removes its rows from the guard's list. Sizes and owners are in the p
   `HexIDE.Runtime` cannot go before 3.1: the provider reaches about 20 Core internals (#5810), including three registrations
   that 3.1 moves.
 - [x] 2.13 The composition point: one provider entry type, started from one `HexIDE.Desktop` file, registering through the host interface, with tests that a colliding registration is refused and that a provider can't reach a consent dialog's strings. Built with 2.7, whose resources are the first registration; security work, reviewed by the supervisor before merge.
-- [ ] 2.14 The guard's list holds only the composition point's rows, which phase 3 removes.
+- [ ] 2.14 Phase 2's exit check: the guard's list holds only rows that later phases remove, each named here with the
+  task that removes it. Desktop's three references to the provider become Debug-only in 3.1, as a bridge for builds
+  without the first-party key, and go at 3.3. Its reference to the VB6 language server goes in 3.1. Core's internals
+  grant to `HexIDE.Runtime` goes in 3.1, after 2.12, as 2.12's note says; its grants to `HexIDE.Runtime.Tests` and
+  `HexIDE.Runtime.Integration.Tests` are expected to go with it, but that isn't measured. The IDE test projects'
+  references into the provider, `HexIDE.Tests` and `HexIDE.Integration.Tests` to `HexIDE.Runtime` and
+  `HexIDE.Standalone`, and the provider's internals grants to both, go in 3.1b. As first worded, "only the composition
+  point's rows", it couldn't close in phase 2. Corrected on 2026-12-01 (#3411 issuecomment-7314177649; the bridge is
+  decision 1 in issuecomment-7314451980).
 
 ## 3. Later phases (the supervisor sequences them)
 

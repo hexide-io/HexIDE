@@ -154,3 +154,43 @@ rectangles of the designer's form window (class `ThunderForm`) and of the button
 - the caption text's font in a tool window;
 - `ControlBox`, `MinButton` or `MaxButton` set False on a tool window;
 - another DPI or theme.
+
+### A Fixed Dialog's designer frame and title bar, and a tool window's caption font (2026-12-01, #6042, design-time, IDE, SP6)
+
+**The question.** The section above measured BorderStyle 0, 1, 2, 4 and 5. What does the designer draw round a Fixed
+Dialog (3)? And does a tool window's caption use a smaller font, which that section left unmeasured?
+
+**The probe.** As above: VB6.EXE 6.00.9782 (SP6) in a clone of the oracle VM at 96 dpi, with Windows 10's default theme.
+Each form had `ClientWidth` 4800 and `ClientHeight` 3600 (320 × 240 pixels), `Caption = "Form1 caption"` and one
+CommandButton at `Left` 0 and `Top` 0. A fresh vb6.exe opened it, `Shift+F7` showed the designer, and the driver read the
+screen rectangles of the designer's form window (class `ThunderForm`) and of the button, then took a screenshot. There
+were two Fixed Dialog files. One has the `MaxButton`, `MinButton` and `ShowInTaskbar` False lines VB6's designer writes
+when a form is set to Fixed Dialog ([measured for #1596](a-forms-window-styles-borderstyle-controlbox-minbutton-and-maxbutton.md#what-vb6s-designer-changes-when-a-forms-borderstyle-changes-2026-11-21-1596-design-time-ide-sp6)),
+though its `ClientLeft` and `ClientTop` stayed at Sizable's 60 and 345. The other has only the `BorderStyle` line, which
+leaves Minimize and Maximize at True. A Fixed Single form ran beside them as a control.
+
+| Form | Form window | The button's top-left, inside the window | Title bar |
+|---|---|---|---|
+| 1, Fixed Single, the control | 326 × 269 | 3, 26 | icon, caption, Minimize, Maximize and Close |
+| 3, Fixed Dialog, with the lines VB6 writes for it | 326 × 269 | 3, 26 | icon, caption and Close |
+| 3, Fixed Dialog, with only the `BorderStyle` line | 326 × 269 | 3, 26 | icon, caption and Close |
+
+- **A Fixed Dialog's frame is Fixed Single's:** 3 pixels a side, with a title bar as tall.
+- **Its title bar keeps the icon and has no Minimize or Maximize,** even when the file leaves `MinButton` and
+  `MaxButton` at True.
+- **Its Close button is as wide as Fixed Single's.** The red of its face spans screen columns 427 to 454, 28 pixels, in
+  all three forms.
+- **The control matched the section above to the pixel,** so the rig still gives the numbers it gave there.
+
+**A tool window's caption font,** read from the section above's screenshots of all four styles with a title bar. The
+caption's text, taken as the pixels darker than a sum of 300 over R, G and B within the title band, has the same mask,
+pixel for pixel, in Fixed Single, Sizable, Fixed ToolWindow and Sizable ToolWindow. Only its place differs: its top-left
+is at 26, 10 inside Fixed Single's window, 31, 15 inside Sizable's, 4, 10 inside Fixed ToolWindow's and 9, 15 inside
+Sizable ToolWindow's. The tool windows have no icon, and the sizable frames are 5 pixels wider. So at this theme a tool
+window's designer caption uses the same font as a normal title bar's.
+
+#### Not measured
+
+- `ControlBox` False on a Fixed Dialog;
+- `MinButton` or `MaxButton` False on Fixed Single or Sizable;
+- another DPI or theme.
