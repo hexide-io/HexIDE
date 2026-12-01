@@ -147,6 +147,10 @@ leading-dot assignments to those fields inside `With`, with or without `Let`. Qu
 such as `s.Scale = 2.5` and `Let s.Scale = 2.5` are syntax errors, as is a field declared `PSet(2) As Byte`.
 See the [native and p-code measurements in #5873](https://github.com/hexide-io/HexIDE/issues/5873).
 
+Both grammars accept a continued line after a member dot in reads and calls, or after a dictionary
+bang on its own continued line. `L c! _` followed by `k` remains a syntax error because the attached
+bang is a Single type character. See the [native and p-code measurements in #5871](https://github.com/hexide-io/HexIDE/issues/5871).
+
 **VB6 source-limit warnings (#3203).** The bundled server warns on a logical line's 25th continuation,
 counting each additional 1,023-character piece of a long physical line as a continuation, and on every physical
 line over 1,023 characters. The notices explain VB6's refusal or piece-reading behaviour, including split-token
