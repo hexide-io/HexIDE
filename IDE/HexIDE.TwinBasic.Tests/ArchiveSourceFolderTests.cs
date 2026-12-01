@@ -2,6 +2,7 @@ using System.Diagnostics;
 using System.Security.Cryptography;
 using System.Text.Json;
 using HexIDE.IDE;
+using HexIDE.IO;
 using System.Text;
 using System.Text.Json.Nodes;
 using HexIDE.Tests.Infrastructure;
@@ -27,6 +28,36 @@ public sealed class ArchiveSourceFolderTests : IDisposable
         Directory.Delete(directory, recursive: true);
     }
     private ArchiveFolderResult Sync() => new ArchiveSourceFolder().Synchronize(Source, Token);
+
+    public static bool NotOnWindows => !OperatingSystem.IsWindows();
+
+    [Fact(Skip = "Unix special files", SkipUnless = nameof(NotOnWindows))]
+    public async Task A_fifo_archive_is_refused_before_opening()
+    {
+        await using var fifo = await UnixFifo.Create(Source);
+        var sync = () => fifo.Run(() => Task.FromResult(Sync()));
+
+        (await sync.Should().ThrowExactlyAsync<NotARegularFileException>()).Which.Message.Should().Be(Source);
+        Directory.GetFileSystemEntries(directory).Should().Equal(Source);
+    }
+
+    [Theory(Skip = "Unix special files", SkipUnless = nameof(NotOnWindows))]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task A_fifo_manifest_or_baseline_is_refused_without_changing_other_files(bool manifest)
+    {
+        Save(FileNode("main", "original"));
+        Sync();
+        Save(FileNode("main", "updated"));
+        var path = manifest ? Manifest : Path.Combine(Control, "baseline.json");
+        await using var fifo = await UnixFifo.Create(path);
+        var before = Inventory(directory, path);
+        var sync = () => fifo.Run(() => Task.FromResult(Sync()));
+
+        (await sync.Should().ThrowExactlyAsync<NotARegularFileException>()).Which.Message.Should().Be(path);
+        RegularFile.IsKnownIrregular(path).Should().BeTrue();
+        Inventory(directory, path).Should().Equal(before);
+    }
 
     [Fact]
     public void A_brand_syncs_into_existing_stock_state_without_a_second_folder()
@@ -1023,7 +1054,8 @@ public sealed class ArchiveSourceFolderTests : IDisposable
         return output;
     }
 
-    private static string[] Inventory(string root) => Directory.GetFileSystemEntries(root, "*", SearchOption.AllDirectories)
+    private static string[] Inventory(string root, string? excluded = null) => Directory.GetFileSystemEntries(root, "*", SearchOption.AllDirectories)
+        .Where(p => p != excluded)
         .Order(StringComparer.Ordinal).Select(p => Path.GetRelativePath(root, p) + ":" +
             (Directory.Exists(p) ? "directory" : Convert.ToHexString(File.ReadAllBytes(p)))).ToArray();
 

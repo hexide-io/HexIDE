@@ -28,6 +28,9 @@ public static class AtomicFileWriter
 
     public static void WriteRecoverableBytes(string path, byte[] content)
     {
+        // Before anything reads the old file: a FIFO would block HasContent's read or the recovery copy's open (#6054).
+        // The destination is left as it is.
+        HexIDE.IO.RegularFile.ThrowIfIrregular(path);
         if (File.Exists(path) && !HasContent(path, content))
         {
             using var input = File.OpenRead(path);
