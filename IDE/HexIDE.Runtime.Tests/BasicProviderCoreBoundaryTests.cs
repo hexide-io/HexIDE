@@ -1,4 +1,6 @@
 using System.Reflection;
+using System.Runtime.Loader;
+using Avalonia.Controls;
 using AwesomeAssertions.Execution;
 using HexIDE.Language;
 using HexIDE.Runtime.Components;
@@ -7,6 +9,75 @@ namespace HexIDE.Runtime.Tests;
 
 public class BasicProviderCoreBoundaryTests
 {
+    // #6039 moves the CommandButton's Style property and enum to the Basic provider.
+    [Fact]
+    public void Core_declares_no_CommandButton_Style_enum()
+    {
+        typeof(VBProperties).Assembly.GetTypes().Should().NotContain(type => type.Name == "VBButtonStyle");
+    }
+
+    [Fact]
+    public void Core_declares_no_CommandButton_Style_property()
+    {
+        typeof(VBProperties).GetField("ButtonStyleProperty", BindingFlags.Static | BindingFlags.Public | BindingFlags.NonPublic)
+            .Should().BeNull();
+    }
+
+    [Fact]
+    public void CommandButton_Style_enum_belongs_to_the_Basic_provider()
+    {
+        typeof(VBLoader).Assembly.GetTypes().Should().ContainSingle(type => type.Name == "VBButtonStyle");
+    }
+
+    [Fact]
+    public void Building_a_CommandButton_registers_its_Style_property()
+    {
+        _ = CommandButtonComponentClass.Instance;
+        VBProperties.PropertiesByName["Style"].Should().Contain(CommandButtonProperties.ButtonStyleProperty);
+    }
+
+    // Each #6039 walk needs its own static state: another test may already have initialised interop.
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task A_property_can_register_during_a_member_walk(bool writing)
+    {
+        var isolated = new AssemblyLoadContext(null, isCollectible: true);
+        try
+        {
+            var core = isolated.LoadFromAssemblyPath(typeof(VBProperties).Assembly.Location);
+            var provider = isolated.LoadFromAssemblyPath(typeof(VBLoader).Assembly.Location);
+            var properties = core.GetType(typeof(VBProperties).FullName!, throwOnError: true)!;
+            var names = (System.Collections.IDictionary)properties.GetProperty(nameof(VBProperties.PropertiesByName))!.GetValue(null)!;
+            var styles = (System.Collections.IList)names["Style"]!;
+            // Start with a nonmatching entry so both walks advance after interop registers the button property.
+            styles.Clear();
+            styles.Add(properties.GetField(nameof(VBProperties.ShapeProperty))!.GetValue(null));
+            var value = provider.GetType("HexIDE.Runtime.Interpreter.Vb6Value", throwOnError: true)!;
+            var receiver = value.GetConstructor([typeof(Control)])!.Invoke([new Control()]);
+            var members = provider.GetType("HexIDE.Runtime.Interpreter.ControlMembers", throwOnError: true)!;
+
+            if (writing)
+            {
+                members.GetMethod("TryWrite", BindingFlags.NonPublic | BindingFlags.Static)!
+                    .Invoke(null, [receiver, "Style", null, System.Activator.CreateInstance(value)])
+                    .Should().Be(false);
+            }
+            else
+            {
+                var read = (Task)members.GetMethod("Read", BindingFlags.NonPublic | BindingFlags.Static)!
+                    .Invoke(null, [receiver, "Style", null, null, null, null, false])!;
+                System.Func<Task> act = () => read;
+                (await act.Should().ThrowAsync<System.Exception>()).Which.GetType().FullName
+                    .Should().Be(typeof(HexIDE.Runtime.Interpreter.VBMethodOrDataMemberNotFoundException).FullName);
+            }
+        }
+        finally
+        {
+            isolated.Unload();
+        }
+    }
+
     // #6013 moves the run refusal to the Basic provider and exposes the shared tokenizer's entry points.
     [Fact]
     public void MDI_form_run_refusal_belongs_to_the_Basic_provider()
