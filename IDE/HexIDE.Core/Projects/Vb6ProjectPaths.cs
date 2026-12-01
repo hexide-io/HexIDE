@@ -62,9 +62,19 @@ internal static class Vb6ProjectPaths
         projectFilePath.Replace('\\', System.IO.Path.DirectorySeparatorChar)
                        .Replace('/', System.IO.Path.DirectorySeparatorChar);
 
+    /// <summary>
+    /// Whether a path a project file wrote names a root rather than a place under the project folder: a leading
+    /// separator, a drive path, and on Windows a drive-relative path such as <c>C:Util.bas</c>. Off Windows a letter
+    /// and a colon not followed by a separator is an ordinary file name, which HexIDE itself can write (#6005), while
+    /// <c>C:\x</c> stays rooted there so that a folder named <c>C:</c> inside the project never supplies it.
+    /// </summary>
+    internal static bool IsRootedWritten(string written) =>
+        written.Length > 0 && (written[0] is '\\' or '/'
+            || (written.Length >= 2 && written[1] == ':' && (OperatingSystem.IsWindows() || IsDrivePath(written))));
+
     internal static string? ResolveMemberPath(string projectDirectory, string written)
     {
-        if (written.Length >= 2 && char.IsAsciiLetter(written[0]) && written[1] == ':')
+        if (written.Length >= 2 && char.IsAsciiLetter(written[0]) && written[1] == ':' && IsRootedWritten(written))
             return OperatingSystem.IsWindows() && IsDrivePath(written) ? ToHostPath(written) : null;
         if (IsRootRelative(written))
         {
