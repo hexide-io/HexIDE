@@ -119,9 +119,9 @@ public class ProjectPropertiesViewModelTests
     public void StartupObjects_PopulatedFromProjectForms()
     {
         var project = TestHelpers.CreateProject("Proj");
-        var form1 = new FormDefinition(project, FormComponentClass.Instance, "Form1");
+        var form1 = new FormDefinition(project, StandInFormClass.Instance, "Form1");
         project.AddForm(form1);
-        var form2 = new FormDefinition(project, FormComponentClass.Instance, "Form2");
+        var form2 = new FormDefinition(project, StandInFormClass.Instance, "Form2");
         project.AddForm(form2);
 
         var vm = new ProjectPropertiesViewModel(project, NoNameObjection);
