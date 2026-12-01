@@ -20,7 +20,7 @@ namespace HexIDE.Language;
 /// <c>VERSION</c> … <c>END</c> or a form's <c>Begin</c> … <c>End</c>, which VB6 refuses to load unless it is CRLF.
 /// </para>
 /// </remarks>
-internal static class SourceLines
+public static class SourceLines
 {
     /// <summary>Whether <paramref name="c"/> ends a line, alone or as half of <c>\r\n</c>.</summary>
     public static bool IsLineEnd(char c) => c is '\r' or '\n';

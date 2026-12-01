@@ -5,7 +5,7 @@ using HexIDE.Runtime.ProjectElements;
 namespace HexIDE.Runtime.Components;
 
 /// <summary>Which control libraries a project references, and in what order (#5610), over any <see cref="IControlLibrary"/>.</summary>
-internal static class ControlLibraryReferences
+public static class ControlLibraryReferences
 {
     /// <summary>
     /// The libraries of <paramref name="libraries"/> that <paramref name="project"/> names on an <c>Object=</c> line, then any
@@ -13,7 +13,7 @@ internal static class ControlLibraryReferences
     /// </summary>
     /// <remarks>VB6 writes both lines for a form that holds the control, and a form copied in from another project may
     /// bring its header line alone; the CommonDialog's reference is read the same way (#1084).</remarks>
-    internal static IReadOnlyList<T> NamedByObjectLines<T>(ProjectDefinition project, IReadOnlyList<T> libraries)
+    public static IReadOnlyList<T> NamedByObjectLines<T>(ProjectDefinition project, IReadOnlyList<T> libraries)
         where T : class, IControlLibrary
     {
         var referenced = new List<T>();
@@ -28,7 +28,7 @@ internal static class ControlLibraryReferences
     /// names on a <c>Reference=</c> line and <paramref name="controls"/> on an unread line before its sections, each at its
     /// slot, then <see cref="NamedByObjectLines"/>'s, each once.
     /// </summary>
-    internal static IReadOnlyList<T> ReferencedBy<T>(ProjectDefinition project, IReadOnlyList<T> references,
+    public static IReadOnlyList<T> ReferencedBy<T>(ProjectDefinition project, IReadOnlyList<T> references,
         IReadOnlyList<T> controls) where T : class, IControlLibrary
     {
         var result = new List<T>();
