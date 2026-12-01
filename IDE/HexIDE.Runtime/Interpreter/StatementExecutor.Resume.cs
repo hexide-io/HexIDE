@@ -20,7 +20,7 @@ public partial class StatementExecutor
     private sealed record BlockResumeFrame(ParserRuleContext Body, int Index) : ResumeFrame;
     private sealed record HeaderResumeFrame(Func<Task<ControlFlow>> RunBody) : ResumeFrame;
     private sealed record ConstructResumeFrame(Func<Task<ControlFlow>> Run, Func<Task>? Release = null) : ResumeFrame;
-    private sealed record UnsupportedResumeFrame : ResumeFrame;
+    private sealed record UnsupportedResumeFrame(string OwnerRule) : ResumeFrame;
 
     // All three are per activation. A caller sees its call statement fail and builds its own path.
     private ResumePath? unwindingResume;
@@ -82,8 +82,9 @@ public partial class StatementExecutor
         replayingResume = path;
         try
         {
-            if (path.Frames.Any(frame => frame is UnsupportedResumeFrame))
-                throw new NotImplementedException("Resuming inside this construct is not implemented (#5972)");
+            if (path.Frames.OfType<UnsupportedResumeFrame>().FirstOrDefault() is { } unsupported)
+                throw new InvalidOperationException(
+                    $"Cannot resume inside a block whose owner {unsupported.OwnerRule} recorded no way back (#6007).");
             return await VisitResuming(stmt);
         }
         catch (Exception ex) when (interpreter.MarkUnimplementedFault(ex)) { throw; }
