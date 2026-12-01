@@ -164,14 +164,15 @@ public class DesignerKeyboardNavigationTests
     private sealed class NullSink : IDeserializeErrorSink { public void LogError(string _) { } }
 
     private static (FormEditViewModel vm, FormEditView view, Window window) Designed(
-        string frm = Frm, bool alignToGrid = false, int gridWidth = 8, int gridHeight = 8)
+        string frm = Frm, bool alignToGrid = false, int gridWidth = 8, int gridHeight = 8,
+        ToolBoxToolViewModel? toolbox = null)
     {
         var form = new FormDeserializer().Deserialize(new ProjectDefinition(VBProjectType.EXE, "P"), frm, new NullSink())!;
         var settings = Substitute.For<ISettingsService>();
         settings.AlignToGrid.Returns(alignToGrid);
         settings.GridWidth.Returns(gridWidth);
         settings.GridHeight.Returns(gridHeight);
-        var vm = new FormEditViewModel(null!, Substitute.For<IEventBus>(), Substitute.For<HexIDE.Projects.IProjectService>(),
+        var vm = new FormEditViewModel(toolbox!, Substitute.For<IEventBus>(), Substitute.For<HexIDE.Projects.IProjectService>(),
             null!, null!, settings, Substitute.For<ILocalizationService>()).Initialize(form);
         var view = new FormEditView { DataContext = vm };
         var window = new Window { Width = 1000, Height = 800, Content = view };
@@ -610,6 +611,235 @@ public class DesignerKeyboardNavigationTests
         }
         finally { window.Close(); }
     }
+
+    // VB6 SP6, 96 dpi, Align Controls to Grid off. All 26 rows are in https://github.com/hexide-io/HexIDE/pull/6079.
+    [AvaloniaTheory]
+    [InlineData("a1", "Right", "A2")]
+    [InlineData("a2", "Right", "B1")]
+    [InlineData("a3", "Right", "C1")]
+    [InlineData("a4", "Right", "D2")]
+    [InlineData("a5", "Right", "F1")]
+    [InlineData("b5", "Right", "H1")]
+    [InlineData("b6a", "Right", "J1")]
+    [InlineData("b6b", "Right", "J1")]
+    [InlineData("m1", "Right", "K2")]
+    [InlineData("m2", "Right", "K3")]
+    [InlineData("a6", "Right", "G2")]
+    [InlineData("b1", "Right", "G2")]
+    [InlineData("b2", "Right", "G2")]
+    [InlineData("c1", "Right", "T0")]
+    [InlineData("a9", "Right", "Label1")]
+    [InlineData("a10", "Right", "Line1")]
+    [InlineData("t1", "Right", "U")]
+    [InlineData("t2", "Right", "D")]
+    [InlineData("a1", "Left", "S")]
+    [InlineData("a1", "Up", "A3")]
+    [InlineData("a1", "Down", "A2")]
+    [InlineData("a1", "Right", "Form1", "Form1")]
+    [InlineData("a7", "Right", "S")]
+    [InlineData("b3", "Right", "I2")]
+    [InlineData("a11", "Right", "Q", "S T")]
+    [InlineData("b4", "Right", "P", "T S")]
+    public void Plain_arrows_follow_the_measured_selection_table(string row, string key, string expected, string from = "S")
+    {
+        AssertPlainArrow(ArrowFrm(row), key, expected, from);
+    }
+
+    [AvaloniaFact]
+    public void A_plain_arrow_keeps_the_selection_during_an_active_drag()
+    {
+        var toolbox = new ToolBoxToolViewModel(Substitute.For<IDocumentDockService>(),
+            InBoxRegistry.Create(), Substitute.For<ILocalizationService>());
+        var (vm, view, window) = Designed(ArrowFrm("a1"), toolbox: toolbox);
+        try
+        {
+            var start = vm.Components.Single(c => c.Name == "S");
+            SelectForKeys(vm, view, start);
+            var controls = view.FindControl<HexIDE.Controls.ControlsContainer>("ControlsContainer")!;
+            var item = controls.ContainerFromIndex(vm.Components.IndexOf(start))!;
+            var point = item.TranslatePoint(new Point(item.Bounds.Width / 2, item.Bounds.Height / 2), window)!.Value;
+            AvaloniaHeadlessPlatform.ForceRenderTimerTick();
+            window.MouseDown(point, MouseButton.Left);
+            vm.IsDragging.Should().BeTrue();
+            var end = point + new Vector(3, 0);
+            window.MouseMove(end, RawInputModifiers.LeftMouseButton);
+            var before = (start.Left, start.Top);
+            var handled = false;
+            window.AddHandler(InputElement.KeyDownEvent, (_, e) => handled = e.Handled,
+                RoutingStrategies.Bubble, handledEventsToo: true);
+
+            PressArrows(window, "Right");
+            window.MouseUp(end, MouseButton.Left);
+
+            vm.SelectedComponents.Should().ContainSingle().Which.Should().BeSameAs(start);
+            (start.Left, start.Top).Should().Be(before);
+            vm.IsDragging.Should().BeFalse();
+            handled.Should().BeTrue();
+        }
+        finally { window.Close(); }
+    }
+
+    [AvaloniaTheory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void A_plain_arrow_cannot_reach_a_control_on_another_designer_page(bool nested)
+    {
+        var start = ArrowControl("S", 2100, 2250);
+        var shown = nested ? "Visible" : "S";
+        var hidden = nested ? "Frame1" : "Hidden";
+        var controls = nested ? $$"""
+            {{ArrowControl(shown, 2100, 2250)}}
+            Begin VB.Frame Frame1
+               Left = -75000
+               Width = 6000
+               Height = 4500
+               {{start}}
+               {{ArrowControl("Hidden", 1200, 2250)}}
+            End
+            """ : $$"""
+            {{start}}
+            {{ArrowControl(hidden, -72900, 2250)}}
+            """;
+        var frm = ArrowForm($$"""
+            Begin TabDlg.SSTab SSTab1
+               Width = 6000
+               Height = 4500
+               _ExtentX = 10583
+               _ExtentY = 7938
+               Tab = 0
+               Tab(0).Control(0) = "{{shown}}"
+               Tab(0).ControlCount = 1
+               Tab(1).Control(0) = "{{hidden}}"
+               Tab(1).ControlCount = 1
+               {{controls}}
+            End
+            """);
+        AssertPlainArrow(frm, "Left", "S", "S");
+    }
+
+    private static void AssertPlainArrow(string frm, string key, string expected, string from)
+    {
+        var (vm, view, window) = Designed(frm);
+        try
+        {
+            if (from == "Form1")
+            {
+                vm.SelectedComponent = vm.Form;
+                view.FindControl<Control>("FormContainer")!.Focus().Should().BeTrue();
+            }
+            else
+            {
+                var selection = from.Split(' ').Select(name => vm.Components.Single(c => c.Name == name)).ToArray();
+                SelectForKeys(vm, view, selection);
+                vm.SelectedComponents.Should().BeEquivalentTo(selection);
+                vm.SelectedComponent.Should().BeSameAs(selection[^1]);
+            }
+
+            var before = vm.AllComponents.Select(Geometry).ToArray();
+            var handled = false;
+            window.AddHandler(InputElement.KeyDownEvent, (_, e) => handled = e.Handled,
+                RoutingStrategies.Bubble, handledEventsToo: true);
+
+            PressArrows(window, key);
+
+            vm.AllComponents.Select(Geometry).Should().Equal(before);
+            vm.CanUndo.Should().BeFalse();
+            vm.IsModified.Should().BeFalse();
+            vm.SelectedComponent!.Name.Should().Be(expected);
+            if (vm.SelectedComponent == vm.Form)
+                vm.SelectedComponents.Should().BeEmpty();
+            else
+                vm.SelectedComponents.Should().ContainSingle().Which.Should().BeSameAs(vm.SelectedComponent);
+            handled.Should().BeTrue();
+        }
+        finally { window.Close(); }
+
+        static object Geometry(ComponentInstanceViewModel c) => c.IsLine
+            ? Endpoints(c) : (c.RelativeLeft, c.RelativeTop, c.Width, c.Height);
+    }
+
+    private static string ArrowFrm(string row)
+    {
+        const int startRight = 2700;
+        const int startTop = 2250;
+        const int startBottom = 2550;
+        var start = ArrowControl("S", 2100, startTop, tabIndex: row is "t1" or "t2" ? 2 : 0);
+
+        // Signed cross gaps distinguish controls above and below S. Zero puts them in line.
+        string Right(string name, int across, int cross, int width = 600, int height = 300,
+            int tabIndex = 0, string type = "CommandButton") => ArrowControl(name, startRight + across,
+                cross < 0 ? startTop + cross - height : cross > 0 ? startBottom + cross : startTop,
+                width, height, tabIndex, type);
+
+        if (row is "a7" or "b3")
+        {
+            var inside = row == "a7" ? Right("I", 900, 1300) : Right("I2", 300, 0);
+            return ArrowForm($$"""
+                Begin VB.Frame Frame1
+                   Left = 0
+                   Top = 0
+                   Width = 4800
+                   Height = 4500
+                   {{start}}
+                   {{inside}}
+                End
+                {{Right("O", 2100, 0)}}
+                """);
+        }
+
+        string[] controls = row switch
+        {
+            "a1" => [Right("A1", 1800, 0), Right("A2", 600, 600), Right("A3", 300, -1500)],
+            "a2" => [Right("B1", 900, 0), Right("B2", 300, 800)],
+            "a3" => [Right("C1", 900, 0), Right("C2", 600, 700)],
+            "a4" => [Right("D1", 900, -300), Right("D2", 600, 300, width: 2400)],
+            "a5" => [Right("F1", 1500, 0), Right("F2", 300, 900)],
+            "b5" => [Right("H1", 300, 300, height: 1500), Right("H2", 1200, 0)],
+            "b6a" => [Right("J1", 1200, 0), Right("J2", 300, 500)],
+            "b6b" => [Right("J1", 1400, 0), Right("J2", 300, 500)],
+            "m1" => [Right("K1", 1000, 0), Right("K2", 700, 600)],
+            "m2" => [Right("K1", 1000, 0), Right("K3", 900, 500)],
+            "a6" => [Right("G1", -300, 300), Right("G2", 2400, 0)],
+            "b1" => [Right("G1", -150, 300), Right("G2", 2400, 0)],
+            "b2" => [Right("G1", 0, 300), Right("G2", 2400, 0)],
+            "c1" => [Right("T0", 0, 0), Right("P", 1800, 0)],
+            "a9" => [Right("Label1", 300, 0, type: "Label"), Right("P", 1500, 0)],
+            "a10" => ["""
+                Begin VB.Line Line1
+                   X1 = 3000
+                   X2 = 3600
+                   Y1 = 2400
+                   Y2 = 2400
+                End
+                """, Right("P", 1500, 0)],
+            "t1" => [Right("U", 600, -300, tabIndex: 1), Right("D", 600, 300)],
+            "t2" => [Right("D", 600, 300), Right("U", 600, -300, tabIndex: 1)],
+            "a11" or "b4" => [ArrowControl("T", 2100, 4500), Right("P", 1500, 0), ArrowControl("Q", 3300, 4500)],
+            _ => throw new ArgumentOutOfRangeException(nameof(row)),
+        };
+        return ArrowForm(string.Join(Environment.NewLine, controls.Prepend(start)));
+    }
+
+    private static string ArrowForm(string controls) => $$"""
+        VERSION 5.00
+        Begin VB.Form Form1
+           ClientWidth = 9600
+           ClientHeight = 7200
+           {{controls}}
+        End
+        Attribute VB_Name = "Form1"
+        """;
+
+    private static string ArrowControl(string name, int left, int top, int width = 600, int height = 300,
+        int tabIndex = 0, string type = "CommandButton") => $$"""
+        Begin VB.{{type}} {{name}}
+           Left = {{left}}
+           Top = {{top}}
+           Width = {{width}}
+           Height = {{height}}
+           TabIndex = {{tabIndex}}
+        End
+        """;
 
     private static void SelectForKeys(FormEditViewModel vm, FormEditView view, params ComponentInstanceViewModel[] selection)
     {
