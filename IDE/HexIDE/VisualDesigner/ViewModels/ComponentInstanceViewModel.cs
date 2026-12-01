@@ -363,14 +363,43 @@ public partial class ComponentInstanceViewModel : ObservableObject
     {
         get
         {
-            var (x, y) = LineTwipsPerUnit;
-            var bounds = LineControlBounds.BoundsFor(instance.GetPropertyOrDefault(VBProperties.X1Property) * x,
-                instance.GetPropertyOrDefault(VBProperties.Y1Property) * y,
-                instance.GetPropertyOrDefault(VBProperties.X2Property) * x,
-                instance.GetPropertyOrDefault(VBProperties.Y2Property) * y,
-                (int)instance.GetPropertyOrDefault(VBProperties.BorderWidthProperty));
+            var (x1, y1, x2, y2, penWidth) = LineGeometryInTwips();
+            var bounds = LineControlBounds.BoundsFor(x1, y1, x2, y2, penWidth);
             return new Rect(bounds.Left, bounds.Top, bounds.Width, bounds.Height);
         }
+    }
+
+    private (double X1, double Y1, double X2, double Y2, int PenWidth) LineGeometryInTwips()
+    {
+        var (x, y) = LineTwipsPerUnit;
+        return (instance.GetPropertyOrDefault(VBProperties.X1Property) * x,
+            instance.GetPropertyOrDefault(VBProperties.Y1Property) * y,
+            instance.GetPropertyOrDefault(VBProperties.X2Property) * x,
+            instance.GetPropertyOrDefault(VBProperties.Y2Property) * y,
+            (int)instance.GetPropertyOrDefault(VBProperties.BorderWidthProperty));
+    }
+
+    internal bool HitTestLine(Point point)
+    {
+        var (x1, y1, x2, y2, penWidth) = LineGeometryInTwips();
+        var bounds = LineControlBounds.BoundsFor(x1, y1, x2, y2, penWidth);
+        var inContainer = point + new Vector(bounds.Left, bounds.Top);
+        static double Pixel(double twips) => Math.Round(twips / VBScaleModeExtensions.PixelToTwips);
+        return IsWithinLineHitArea(inContainer, new Point(Pixel(x1), Pixel(y1)), new Point(Pixel(x2), Pixel(y2)), penWidth);
+    }
+
+    // Designer pixels beyond half the pen width, fitted to the VB6 SP6 clicks in #163 and oracle PR #6041.
+    private const double LineHitMarginPixels = 3;
+
+    internal static bool IsWithinLineHitArea(Point point, Point start, Point end, int penWidth)
+    {
+        Vector segment = end - start;
+        Vector offset = point - start;
+        var lengthSquared = segment.SquaredLength;
+        var fraction = lengthSquared == 0 ? 0 : Math.Clamp(Vector.Dot(offset, segment) / lengthSquared, 0, 1);
+        var distanceSquared = (offset - segment * fraction).SquaredLength;
+        var radius = penWidth / 2d + LineHitMarginPixels;
+        return distanceSquared <= radius * radius;
     }
 
     // Both endpoints by the same distance, in pixels, written back in the container's scale. The Line stays where it is
