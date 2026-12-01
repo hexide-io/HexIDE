@@ -1,4 +1,5 @@
 using System.Diagnostics;
+using System.Text;
 using System.Text.Json;
 using Avalonia;
 using Avalonia.Controls;
@@ -86,6 +87,12 @@ internal static class ProjectSmokeRunner
     internal const int ShowSeconds = 30;
     internal const int TimerSeconds = 30;
 
+    internal static Action<Process> KillWorker { get; set; } = static process =>
+    {
+        if (!process.HasExited)
+            process.Kill(entireProcessTree: true);
+    };
+
     // The worker's marker files beside the result, each written once (#4774): the startup is a form; its window opened; a
     // Timer armed; a Timer event finished; Sub Main entered (#4863).
     internal const string StartupFormMarker = ".form";
@@ -125,7 +132,7 @@ internal static class ProjectSmokeRunner
 
     // A separate process bounds even a synchronous infinite loop in a startup event.
     public static async Task<SmokeStage> Run(string project, int startupSeconds = StartupSeconds, int showSeconds = ShowSeconds,
-        int timerSeconds = TimerSeconds, int preparationDelayMilliseconds = 0)
+        int timerSeconds = TimerSeconds, int preparationDelayMilliseconds = 0, int cleanupSeconds = 10)
     {
         var result = project + ".smoke-result.json";
         var ready = result + ".ready";
@@ -147,9 +154,73 @@ internal static class ProjectSmokeRunner
         start.Environment["HEXIDE_SMOKE_RESULT"] = result;
         start.Environment["HEXIDE_SMOKE_PREPARATION_DELAY"] = preparationDelayMilliseconds.ToString(System.Globalization.CultureInfo.InvariantCulture);
         using var process = Process.Start(start)!;
-        var stdout = process.StandardOutput.ReadToEndAsync();
-        var stderr = process.StandardError.ReadToEndAsync();
+        using var standardOutput = process.StandardOutput;
+        using var standardError = process.StandardError;
+        using var cleanupDeadline = new CancellationTokenSource();
+        var stdout = new StringBuilder();
+        var stderr = new StringBuilder();
+        var output = Task.WhenAll(ReadOutput(standardOutput, stdout, cleanupDeadline.Token),
+            ReadOutput(standardError, stderr, cleanupDeadline.Token));
+        var cleanupNotes = new List<string>();
+        SmokeStage? stage;
         try
+        {
+            stage = await Watch();
+        }
+        finally
+        {
+            try
+            {
+                try { KillWorker(process); }
+                catch (InvalidOperationException) when (process.HasExited) { }
+                catch (Exception exception)
+                {
+                    cleanupNotes.Add($"Could not end all processes in the worker's process tree. {exception.Message}");
+                }
+
+                cleanupDeadline.CancelAfter(TimeSpan.FromSeconds(cleanupSeconds));
+                try
+                {
+                    await Task.WhenAll(process.WaitForExitAsync(cleanupDeadline.Token), output).WaitAsync(cleanupDeadline.Token);
+                }
+                catch (OperationCanceledException) when (cleanupDeadline.IsCancellationRequested)
+                {
+                    if (!process.HasExited)
+                        cleanupNotes.Add($"The worker was still running after {cleanupSeconds} seconds of cleanup.");
+                    if (!output.IsCompletedSuccessfully)
+                        cleanupNotes.Add($"The worker's output was still open after {cleanupSeconds} seconds of cleanup.");
+                    // A read left running ends when its reader is disposed below, perhaps with an exception: observe it, so
+                    // it isn't left as one more faulted task nothing reads (#4833).
+                    _ = output.ContinueWith(static task => _ = task.Exception, CancellationToken.None,
+                        TaskContinuationOptions.OnlyOnFaulted, TaskScheduler.Default);
+                }
+                catch (Exception exception)
+                {
+                    cleanupNotes.Add($"Could not finish waiting for the worker. {exception.Message}");
+                }
+            }
+            finally
+            {
+                foreach (var marker in new[] { result, ready, started, form, shown, armed, ticked, main })
+                    File.Delete(marker);
+            }
+        }
+
+        if (stage is null)
+        {
+            var capturedOut = CapturedOutput(stdout);
+            var capturedError = CapturedOutput(stderr);
+            stage = new("crashed", $"Startup worker exited {process.ExitCode}: "
+                + (capturedOut.Length == 0 && capturedError.Length == 0
+                    ? "no output was read." : capturedOut + "\n" + capturedError));
+        }
+        if (cleanupNotes.Count == 0)
+            return stage;
+        if (!string.IsNullOrEmpty(stage.Detail))
+            cleanupNotes.Insert(0, stage.Detail);
+        return stage with { Detail = string.Join(" ", cleanupNotes) };
+
+        async Task<SmokeStage?> Watch()
         {
             var clock = Stopwatch.StartNew();
             var budget = new PreparationBudget();
@@ -192,9 +263,8 @@ internal static class ProjectSmokeRunner
             }
             if (File.Exists(result))
                 return await ReadResult(result);
-            return process.HasExited
-                ? new("crashed", $"Startup worker exited {process.ExitCode}: {await stdout}\n{await stderr}")
-                : new("ran to the time limit", Watched());
+            // An exit without a result is a crash. Its detail uses the output collected during the bounded cleanup.
+            return process.HasExited ? null : new("ran to the time limit", Watched());
 
             // What the waits saw, so a run that reached its limit says how far startup got.
             string? Watched()
@@ -213,14 +283,21 @@ internal static class ProjectSmokeRunner
                 return seen.Length == 0 ? null : string.Join("; ", seen) + ".";
             }
         }
-        finally
+
+        // Keep the chunks read so far even when a surviving process prevents EOF.
+        static async Task ReadOutput(StreamReader reader, StringBuilder captured, CancellationToken token)
         {
-            try { if (!process.HasExited) process.Kill(entireProcessTree: true); }
-            catch (InvalidOperationException) when (process.HasExited) { }
-            await process.WaitForExitAsync(CancellationToken.None);
-            await Task.WhenAll(stdout, stderr);
-            foreach (var marker in new[] { result, ready, started, form, shown, armed, ticked, main })
-                File.Delete(marker);
+            var buffer = new char[4096];
+            int count;
+            while ((count = await reader.ReadAsync(buffer, token)) != 0)
+                lock (captured)
+                    captured.Append(buffer, 0, count);
+        }
+
+        static string CapturedOutput(StringBuilder captured)
+        {
+            lock (captured)
+                return captured.ToString();
         }
     }
 }
