@@ -24,7 +24,7 @@ public sealed class GroupSaveOutsideFolderTests : IDisposable
     private const string Prompt = "Str.Dialog.SaveOutside.Prompt";
     private const string GroupNotSaved = "Str.StatusBar.SaveOutside.GroupNotSaved";
     private const string NotLocal = "Str.StatusBar.SaveOutside.NotLocal";
-    private readonly string root = Directory.CreateTempSubdirectory("hexide-group-outside-").FullName;
+    private readonly string root = ResolvedTemp.CreateDirectory("hexide-group-outside-");
     private readonly IWindowManager windows = Substitute.For<IWindowManager>();
     private readonly EventBus events = new();
     private readonly List<string> asked = [];
