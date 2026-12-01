@@ -6,6 +6,7 @@ using System.Threading.Tasks;
 using System.Collections.Generic;
 using AvaloniaEdit.Document;
 using HexIDE.Controls;
+using HexIDE.IO;
 using HexIDE.Lsp;
 using HexIDE.Localization;
 using HexIDE.Lsp.Messages;
@@ -208,7 +209,7 @@ public partial class RelatedDocumentEditorViewModel(ILspClient lspClient, IWindo
         {
             try
             {
-                var bytes = File.ReadAllBytes(path);
+                var bytes = RegularFile.ReadAllBytes(path);
                 var marked = bytes.Length >= 3 && bytes[0] == 0xEF && bytes[1] == 0xBB && bytes[2] == 0xBF;
                 encoding = Vb6TextEncoding.Utf8 with { Utf8Bom = marked };
                 try

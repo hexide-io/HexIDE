@@ -182,6 +182,7 @@
     "Str.ContributedProject.RemovedWithChanges": "Program, do którego należy {1}, usunął {0} z projektu. Najpierw zapisać zmiany?",
     "Str.ContributedProject.NameTaken": "Pominięto {0}: {1} jest już nazwą modułu w {2}.",
     "Str.ContributedProject.MemberRefused": "Nie otwarto, ponieważ wskazuje inny komputer, urządzenie lub strumień pliku: {0}",
+    "Str.ContributedProject.NotARegularFile": "Nie otwarto {0}, ponieważ nie jest zwykłym plikiem: to urządzenie, potok lub podobny obiekt.",
     "Str.ContributedProject.PropertiesReadOnly": "{0} otwiera {1}: jego właściwości ustawia program, do którego należy, a nie HexIDE.",
     "Str.ContributedProject.ReferencesReadOnly": "{0} otwiera {1}: jego odwołania ustawia program, do którego należy, a nie HexIDE.",
     "Str.ContributedProject.ComponentsReadOnly": "{0} otwiera {1}: jego składniki ustawia program, do którego należy, a nie HexIDE.",

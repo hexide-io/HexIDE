@@ -4,6 +4,7 @@ using System.Threading.Tasks;
 using AvaloniaEdit.Document;
 using HexIDE.Events;
 using HexIDE.IDE;
+using HexIDE.IO;
 using HexIDE.Projects;
 using PropertyChanged.SourceGenerator;
 
@@ -71,7 +72,7 @@ public partial class ProjectFileDocumentViewModel : BaseEditorWindowViewModel, I
         string text;
         try
         {
-            originalBytes = Source.Path is { } path ? File.ReadAllBytes(path) : [];
+            originalBytes = Source.Path is { } path ? RegularFile.ReadAllBytes(path) : [];
             text = Vb6TextFile.Decode(originalBytes, Source.Encoding);
             LoadError = null;
         }

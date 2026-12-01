@@ -176,6 +176,7 @@
     "Str.ContributedProject.RemovedWithChanges": "{0} 已被 {1} 所屬的程式移出該專案。是否先儲存你對它的變更？",
     "Str.ContributedProject.NameTaken": "已略過 {0}：{1} 已是 {2} 中某個模組的名稱。",
     "Str.ContributedProject.MemberRefused": "未開啟，因為它指向另一台電腦、裝置或檔案資料流: {0}",
+    "Str.ContributedProject.NotARegularFile": "未開啟 {0}，因為它不是一般檔案，而是裝置、管道或類似物件。",
     "Str.ContributedProject.PropertiesReadOnly": "{0} 由 {1} 開啟，其屬性由它所屬的程式設定，而非由 HexIDE。",
     "Str.ContributedProject.ReferencesReadOnly": "{0} 由 {1} 開啟，其參考由它所屬的程式設定，而非由 HexIDE。",
     "Str.ContributedProject.ComponentsReadOnly": "{0} 由 {1} 開啟，其元件由它所屬的程式設定，而非由 HexIDE。",

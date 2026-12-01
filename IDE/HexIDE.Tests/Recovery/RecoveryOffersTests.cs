@@ -166,6 +166,43 @@ public sealed class RecoveryOffersTests : IDisposable
         return session.Tabs.OfType<ProjectFileDocumentViewModel>().Single();
     }
 
+    public static bool NotOnWindows => !OperatingSystem.IsWindows();
+
+    [Fact(Skip = "Unix special files", SkipUnless = nameof(NotOnWindows))]
+    public async Task Irregular5974_Recovery_keeps_a_scratch_backup_when_disk_cannot_be_compared()
+    {
+        var (first, run) = await CrashedScratch(edited: false);
+        var offers = Offers(new Session());
+        await using var fifo = await UnixFifo.Create(first.Project.AbsolutePath!);
+        await fifo.Run(async () =>
+        {
+            await offers.OfferAtStartAsync();
+            shown.Should().ContainSingle();
+            offers.WaitingCount.Should().Be(1);
+            Directory.Exists(run).Should().BeTrue();
+        });
+    }
+
+    [Fact(Skip = "Unix special files", SkipUnless = nameof(NotOnWindows))]
+    public async Task Irregular5974_Recovery_reports_an_unreadable_disk_file_as_changed()
+    {
+        var vbp = WriteProject(dir);
+        var first = await Opened(vbp);
+        Module(first.Project, "Module1").UpdateCode("Public Sub Edited()\r\nEnd Sub\r\n");
+        Crash(first);
+        var second = new Session();
+        await second.Service.OpenProject(vbp);
+        var offers = Offers(second);
+        await using var fifo = await UnixFifo.Create(Path.Join(dir, "Module1.bas"));
+        await fifo.Run(async () =>
+        {
+            await offers.OfferForAsync(second.Project);
+            shown.Should().ContainSingle().Which.Items.Should().ContainSingle().Which.ChangedOnDisk
+                .Should().Be("Str.Dialog.Recovery.ChangedOnDisk: Module1");
+            offers.WaitingCount.Should().Be(1);
+        });
+    }
+
     [AvaloniaFact]
     public async Task Project_file_typing_is_captured_separately_and_round_trips()
     {

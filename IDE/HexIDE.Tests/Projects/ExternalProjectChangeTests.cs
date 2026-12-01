@@ -1,3 +1,4 @@
+using HexIDE.Tests.Infrastructure;
 using System.IO;
 using Avalonia.Headless.XUnit;
 using HexIDE.Forms.ViewModels;
@@ -53,6 +54,24 @@ public sealed class ExternalProjectChangeTests : IDisposable
             choose(conflict);
             return Task.FromResult(result);
         });
+
+    public static bool NotOnWindows => !OperatingSystem.IsWindows();
+
+    [AvaloniaFact(Skip = "Unix special files", SkipUnless = nameof(NotOnWindows))]
+    public async Task Irregular5974_Unreadable_project_file_counts_as_changed_before_save()
+    {
+        var project = await Opened();
+        project.Name = "Ours";
+        Answer(conflict => conflict.Cancel());
+        await using var fifo = await UnixFifo.Create(ProjectFile);
+        await fifo.Run(async () =>
+        {
+            Func<Task> save = () => _service.SaveProject(project, saveAs: false);
+            await save.Should().ThrowAsync<OperationCanceledException>();
+            await _windows.Received(1).ShowDialog(Arg.Any<FileConflictViewModel>());
+            _loaded.Should().ContainSingle().Which.Should().BeSameAs(project);
+        });
+    }
 
     [AvaloniaFact]
     public async Task Reload_preserves_the_external_project_and_reopens_its_settings()

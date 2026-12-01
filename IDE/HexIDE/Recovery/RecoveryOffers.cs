@@ -3,6 +3,7 @@ using System.IO;
 using System.Text;
 using System.Threading.Tasks;
 using HexIDE.Forms.ViewModels;
+using HexIDE.IO;
 using HexIDE.Localization;
 using Serilog;
 
@@ -146,7 +147,7 @@ public sealed class RecoveryOffers : IRecoveryOffers
     {
         try
         {
-            return File.Exists(path) && File.ReadAllBytes(path).AsSpan().SequenceEqual(bytes);
+            return File.Exists(path) && RegularFile.ReadAllBytes(path).AsSpan().SequenceEqual(bytes);
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
         {
@@ -296,7 +297,7 @@ public sealed class RecoveryOffers : IRecoveryOffers
             return false;
         try
         {
-            return FileHasher.Hash(File.ReadAllBytes(path)) != hash;
+            return FileHasher.Hash(RegularFile.ReadAllBytes(path)) != hash;
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
         {

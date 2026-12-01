@@ -5,6 +5,7 @@ using System.Runtime.CompilerServices;
 using System.Threading.Tasks;
 using HexIDE.Forms.ViewModels;
 using HexIDE.IDE;
+using HexIDE.IO;
 
 namespace HexIDE.Projects;
 
@@ -115,7 +116,7 @@ public partial class ProjectService
 
     private static bool DiffersFromRead(string path, byte[] originalBytes)
     {
-        try { return !File.ReadAllBytes(path).AsSpan().SequenceEqual(originalBytes); }
+        try { return !RegularFile.ReadAllBytes(path).AsSpan().SequenceEqual(originalBytes); }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { return true; }
     }
 

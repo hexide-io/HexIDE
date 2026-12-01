@@ -182,6 +182,7 @@
     "Str.ContributedProject.RemovedWithChanges": "{0} was taken out of {1} by the program it belongs to. Save your changes to it first?",
     "Str.ContributedProject.NameTaken": "{0} was left out: {1} is already the name of a module in {2}.",
     "Str.ContributedProject.MemberRefused": "Not opened, because it names another computer, a device or a file stream: {0}",
+    "Str.ContributedProject.NotARegularFile": "{0} wasn't opened, because it isn't an ordinary file: it's a device, a pipe or the like.",
     "Str.ContributedProject.PropertiesReadOnly": "{0} is opened by {1}: its properties are set by the program it belongs to, not by HexIDE.",
     "Str.ContributedProject.ReferencesReadOnly": "{0} is opened by {1}: its references are set by the program it belongs to, not by HexIDE.",
     "Str.ContributedProject.ComponentsReadOnly": "{0} is opened by {1}: its components are set by the program it belongs to, not by HexIDE.",

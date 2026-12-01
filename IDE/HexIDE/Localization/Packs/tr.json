@@ -143,6 +143,7 @@
     "Str.ContributedProject.RemovedWithChanges": "{0}, {1} projesinin ait olduğu program tarafından projeden çıkarıldı. Önce değişikliklerinizi kaydetmek ister misiniz?",
     "Str.ContributedProject.NameTaken": "{0} dışarıda bırakıldı: {1}, {2} içinde zaten bir modülün adı.",
     "Str.ContributedProject.MemberRefused": "Açılmadı, çünkü başka bir bilgisayarı, aygıtı veya dosya akışını belirtiyor: {0}",
+    "Str.ContributedProject.NotARegularFile": "{0} sıradan bir dosya olmadığı için açılmadı: bir aygıt, boru veya benzeri bir nesne.",
     "Str.ContributedProject.PropertiesReadOnly": "{0} projesini {1} açar: özelliklerini HexIDE değil, ait olduğu program belirler.",
     "Str.ContributedProject.ReferencesReadOnly": "{0} projesini {1} açar: başvurularını HexIDE değil, ait olduğu program belirler.",
     "Str.ContributedProject.ComponentsReadOnly": "{0} projesini {1} açar: bileşenlerini HexIDE değil, ait olduğu program belirler.",

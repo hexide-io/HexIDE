@@ -130,6 +130,24 @@ public sealed class ContributedProjectFileTests : IDisposable
     private Task ToldOf(string text) => _windows.Received().MessageBox(Arg.Is<string>(said => said.Contains(text)),
         Arg.Any<string?>(), Arg.Any<MessageBoxButtons>(), Arg.Any<MessageBoxIcon>(), Arg.Any<Avalonia.Controls.Window?>());
 
+    [AvaloniaFact(Skip = "Unix special files", SkipUnless = nameof(NotOnWindows))]
+    public async Task Irregular5974_Contributed_project_baseline_failure_does_not_stop_its_reader()
+    {
+        _types.ReadFile = new ContributedProjects().ReadFile;
+        using var type = _types.Register(new AddinProjectType("Stand-in projects")
+        {
+            FileNames = ["*.sproj"], ProjectFile = _writer,
+            OpenAsync = (_, _, _) => Task.FromResult(new AddinProjectContent("Ledger")),
+        }, Provider);
+        await using var fifo = await UnixFifo.Create(ProjectFile);
+        await fifo.Run(async () =>
+        {
+            var project = await Opened();
+            project.Name.Should().Be("Ledger");
+            project.Modules.Should().BeEmpty();
+        });
+    }
+
     [AvaloniaFact]
     public async Task A_member_left_out_at_open_cannot_be_lost_by_saving_the_project_file()
     {

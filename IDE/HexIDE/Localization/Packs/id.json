@@ -182,6 +182,7 @@
     "Str.ContributedProject.RemovedWithChanges": "{0} dikeluarkan dari {1} oleh program pemiliknya. Simpan perubahan Anda terlebih dahulu?",
     "Str.ContributedProject.NameTaken": "{0} dilewati: {1} sudah menjadi nama modul di {2}.",
     "Str.ContributedProject.MemberRefused": "Tidak dibuka, karena menunjuk ke komputer lain, perangkat, atau aliran file: {0}",
+    "Str.ContributedProject.NotARegularFile": "{0} tidak dibuka karena bukan berkas biasa: ini adalah perangkat, pipa, atau sejenisnya.",
     "Str.ContributedProject.PropertiesReadOnly": "{0} dibuka oleh {1}: properti proyek diatur oleh program pemiliknya, bukan oleh HexIDE.",
     "Str.ContributedProject.ReferencesReadOnly": "{0} dibuka oleh {1}: referensi proyek diatur oleh program pemiliknya, bukan oleh HexIDE.",
     "Str.ContributedProject.ComponentsReadOnly": "{0} dibuka oleh {1}: komponen proyek diatur oleh program pemiliknya, bukan oleh HexIDE.",

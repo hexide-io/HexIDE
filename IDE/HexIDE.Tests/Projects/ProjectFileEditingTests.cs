@@ -1,3 +1,4 @@
+using HexIDE.Tests.Infrastructure;
 using System.IO;
 using Avalonia.Headless.XUnit;
 using HexIDE.Events;
@@ -56,6 +57,46 @@ public sealed class ProjectFileEditingTests : IDisposable
     }
 
     private static void Type(ProjectFileDocumentViewModel tab) => tab.Document.Insert(tab.Document.TextLength, "Title=\"X\"\r\n");
+
+    public static bool NotOnWindows => !OperatingSystem.IsWindows();
+
+    [AvaloniaFact(Skip = "Unix special files", SkipUnless = nameof(NotOnWindows))]
+    public async Task Irregular5974_Project_file_refresh_shows_a_load_error()
+    {
+        var tab = await Open();
+        await using var fifo = await UnixFifo.Create(ProjectPath);
+        await fifo.Run(() =>
+        {
+            tab.Refresh();
+            tab.LoadError.Should().Be(ProjectPath);
+            tab.Document.Text.Should().BeEmpty();
+            tab.IsReadOnlyDocument.Should().BeTrue();
+            return Task.CompletedTask;
+        });
+    }
+
+    [AvaloniaFact(Skip = "Unix special files", SkipUnless = nameof(NotOnWindows))]
+    public async Task Irregular5974_Project_text_save_counts_a_fifo_as_changed()
+    {
+        var tab = await Open();
+        tab.Document.Insert(tab.Document.TextLength, "Title=\"Edited\"\r\n");
+        windows.ShowDialog(Arg.Any<FileConflictViewModel>()).Returns(call =>
+        {
+            call.Arg<FileConflictViewModel>().Cancel();
+            return false;
+        });
+        var text = tab.Document.Text;
+        var original = tab.OriginalBytes;
+        await using var fifo = await UnixFifo.Create(ProjectPath);
+        await fifo.Run(async () =>
+        {
+            Func<Task> save = async () => await service.ApplyProjectFileText((ProjectDefinition)tab.Source.Owner,
+                text, original, () => Task.FromResult(true));
+            await save.Should().ThrowAsync<OperationCanceledException>();
+            await windows.Received(1).ShowDialog(Arg.Any<FileConflictViewModel>());
+            tab.IsModified.Should().BeTrue();
+        });
+    }
 
     [AvaloniaFact]
     public async Task Editing_has_its_own_undo_and_modified_mark()

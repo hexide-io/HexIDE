@@ -8,6 +8,7 @@ using System.Threading.Tasks;
 using Avalonia.Threading;
 using HexIDE.Forms.ViewModels;
 using HexIDE.Events;
+using HexIDE.IO;
 using HexIDE.Localization;
 using HexIDE.Projects;
 using HexIDE.Runtime.ProjectElements;
@@ -523,7 +524,7 @@ public sealed class FileWatcherService : IFileWatcherService
     }
 
     /// <summary>How the watcher reads a changed file; for tests, which record what is read (#5946).</summary>
-    internal static Func<string, byte[]> ReadBytes { get; set; } = File.ReadAllBytes;
+    internal static Func<string, byte[]> ReadBytes { get; set; } = RegularFile.ReadAllBytes;
 
     internal static bool TryReadAllBytes(string path, out byte[] bytes)
     {

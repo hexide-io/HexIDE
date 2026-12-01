@@ -1,3 +1,4 @@
+using HexIDE.Tests.Infrastructure;
 using System.Collections.Generic;
 using System.IO;
 using System.Text;
@@ -71,6 +72,27 @@ public partial class FindReplaceViewModelTests : IDisposable
             SetActiveEditor(opened);
         });
         return module;
+    }
+
+    public static bool NotOnWindows => !OperatingSystem.IsWindows();
+
+    [Fact(Skip = "Unix special files", SkipUnless = nameof(NotOnWindows))]
+    public async Task Irregular5974_Project_find_skips_a_fifo_related_document()
+    {
+        var directory = Directory.CreateTempSubdirectory("hexide-find-fifo-").FullName;
+        try
+        {
+            var project = SearchProject("P");
+            project.AddRelatedDocument(new RelatedDocumentDefinition(project, "pipe.md", Path.Join(directory, "pipe.md")));
+            ProjectFind();
+            await using var fifo = await UnixFifo.Create(project.RelatedDocuments.Single().AbsolutePath!);
+            await fifo.Run(() =>
+            {
+                ProjectDocuments().GetDocuments(allProjects: true).Should().BeEmpty();
+                return Task.CompletedTask;
+            });
+        }
+        finally { Directory.Delete(directory, recursive: true); }
     }
 
     [AvaloniaFact]

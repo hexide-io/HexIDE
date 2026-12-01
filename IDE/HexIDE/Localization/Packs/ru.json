@@ -143,6 +143,7 @@
     "Str.ContributedProject.RemovedWithChanges": "Программа, к которой относится {1}, исключила {0} из проекта. Сначала сохранить ваши изменения?",
     "Str.ContributedProject.NameTaken": "{0} пропущен: {1} уже является именем модуля в {2}.",
     "Str.ContributedProject.MemberRefused": "Не открыт, так как указывает на другой компьютер, устройство или файловый поток: {0}",
+    "Str.ContributedProject.NotARegularFile": "{0} не был открыт, потому что это не обычный файл: это устройство, канал или подобный объект.",
     "Str.ContributedProject.PropertiesReadOnly": "{0} открывается надстройкой {1}: его свойства задаёт программа, к которой он относится, а не HexIDE.",
     "Str.ContributedProject.ReferencesReadOnly": "{0} открывается надстройкой {1}: его ссылки задаёт программа, к которой он относится, а не HexIDE.",
     "Str.ContributedProject.ComponentsReadOnly": "{0} открывается надстройкой {1}: его компоненты задаёт программа, к которой он относится, а не HexIDE.",

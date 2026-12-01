@@ -154,6 +154,7 @@
     "Str.ContributedProject.RemovedWithChanges": "{1} proiektuari dagokion programak {0} kendu du proiektutik. Zure aldaketak gorde nahi dituzu lehenbizi?",
     "Str.ContributedProject.NameTaken": "{0} kanpoan utzi da: {1} dagoeneko {2} proiektuko modulu baten izena da.",
     "Str.ContributedProject.MemberRefused": "Ez da ireki, beste ordenagailu bat, gailu bat edo fitxategi-korronte bat adierazten duelako: {0}",
+    "Str.ContributedProject.NotARegularFile": "{0} ez da ireki, ez baita fitxategi arrunta: gailu bat, kanalizazio bat edo antzeko zerbait da.",
     "Str.ContributedProject.PropertiesReadOnly": "{0} {1}(e)k irekitzen du: bere propietateak dagokion programak ezartzen ditu, ez HexIDEk.",
     "Str.ContributedProject.ReferencesReadOnly": "{0} {1}(e)k irekitzen du: bere erreferentziak dagokion programak ezartzen ditu, ez HexIDEk.",
     "Str.ContributedProject.ComponentsReadOnly": "{0} {1}(e)k irekitzen du: bere osagaiak dagokion programak ezartzen ditu, ez HexIDEk.",

@@ -314,7 +314,7 @@ public sealed partial class ContributedProjects
     /// Reads a member's file as it is added. The file system's read, except under test, where the test decides when each
     /// read completes and so in what order the add-in's reports finish.
     /// </summary>
-    internal Func<string, Task<byte[]>> ReadFile { get; set; } = path => File.ReadAllBytesAsync(path);
+    internal Func<string, Task<byte[]>> ReadFile { get; set; } = path => RegularFile.ReadAllBytesAsync(path);
 
     /// <summary>Every contributed type, in the order they were contributed.</summary>
     public IReadOnlyList<ContributedProjectType> Types
@@ -555,7 +555,9 @@ public sealed partial class ContributedProjects
             catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or ArgumentException)
             {
                 omitted = true;
-                problems.Add($"{member.Path}: {ex.Message}");
+                problems.Add(ex is NotARegularFileException
+                    ? string.Format(localization.GetString("Str.ContributedProject.NotARegularFile"), member.Path)
+                    : $"{member.Path}: {ex.Message}");
             }
         }
         if (omitted)

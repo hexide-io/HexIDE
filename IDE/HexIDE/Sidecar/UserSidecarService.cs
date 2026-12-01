@@ -9,6 +9,7 @@ using System.Threading.Tasks;
 using HexIDE.Bookmarks;
 using HexIDE.Debugging;
 using HexIDE.IDE;
+using HexIDE.IO;
 using HexIDE.Language;
 using HexIDE.Runtime.ProjectElements;
 using HexIDE.Runtime.Serialization;
@@ -108,7 +109,7 @@ public partial class UserSidecarService : IUserSidecarService
 
     /// <summary>How a sidecar is read when its project opens.</summary>
     /// <remarks>Replaced by tests, which hold the read open to close or change projects meanwhile.</remarks>
-    internal Func<string, Task<string>> ReadText { get; init; } = path => File.ReadAllTextAsync(path);
+    internal Func<string, Task<string>> ReadText { get; init; } = path => RegularFile.ReadAllTextAsync(path);
 
     internal DistributionIdentity Identity { get; init; } = Distribution.Current;
     internal Func<IReadOnlyList<string>, Task<string?>>? Choose { get; init; }
@@ -797,7 +798,7 @@ public partial class UserSidecarService : IUserSidecarService
             }
 
             var exists = File.Exists(path);
-            var onDisk = exists ? File.ReadAllText(path) : null;
+            var onDisk = exists ? RegularFile.ReadAllText(path) : null;
 
             // At its own place, what is kept is what the file holds now: content another build wrote since the
             // project opened survives, and content deleted with the file stays deleted. Somewhere new, the

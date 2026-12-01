@@ -32,6 +32,25 @@ public sealed class ContributedFormTests : IDisposable
         + $"Attribute VB_PredeclaredId = {(root == "VB.UserControl" ? "False" : "True")}\r\n"
         + "Attribute VB_Exposed = False\r\nOption Explicit\r\n";
 
+    public static bool NotOnWindows => !OperatingSystem.IsWindows();
+
+    [AvaloniaTheory(Skip = "Unix special files", SkipUnless = nameof(NotOnWindows))]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task Irregular5974_Contributed_designer_or_companion_is_reported(bool companion)
+    {
+        _types.ReadFile = new ContributedProjects().ReadFile;
+        using var type = Contribute();
+        await using var fifo = await UnixFifo.Create(companion ? CompanionFile : FormFile);
+        await fifo.Run(async () =>
+        {
+            var project = await Opened();
+            project.Forms.Should().BeEmpty();
+            await ToldOf("Str.ContributedProject.NotARegularFile");
+            _forms.Reads.Should().BeEmpty();
+        });
+    }
+
     // #4459's measured designer files must never pass through a code-module writer.
     [AvaloniaTheory]
     [InlineData("VB.Form", false)]
@@ -182,6 +201,7 @@ public sealed class ContributedFormTests : IDisposable
             "Str.ContributedProject.WithdrawWithChanges" => "{0} has unsaved forms: {1}",
             "Str.ContributedProject.WithdrawnWithChanges" => "{0} has gone, and these weren't saved: {1}",
             "Str.ContributedProject.MemberRefused" => "Not opened: {0}",
+            "Str.ContributedProject.NotARegularFile" => "Str.ContributedProject.NotARegularFile {0}",
             var key => key + " {0} {1}",
         });
         var dock = Substitute.For<IDocumentDockService>();

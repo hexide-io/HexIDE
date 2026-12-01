@@ -4,6 +4,7 @@ using System.Linq;
 using System.Text;
 using AvaloniaEdit.Document;
 using HexIDE.Forms.ViewModels;
+using HexIDE.IO;
 using HexIDE.Language;
 using HexIDE.Runtime.ProjectElements;
 using HexIDE.VisualDesigner;
@@ -56,7 +57,7 @@ internal sealed class FindProjectDocuments(IDocumentDockService dock, IProjectMa
                 if (related.AbsolutePath is not { } path || !File.Exists(path)) continue;
                 try
                 {
-                    var bytes = File.ReadAllBytes(path);
+                    var bytes = RegularFile.ReadAllBytes(path);
                     var marked = bytes.Length >= 3 && bytes[0] == 0xEF && bytes[1] == 0xBB && bytes[2] == 0xBF;
                     string text;
                     try { text = Vb6TextFile.Decode(bytes, Vb6TextEncoding.Utf8 with { Utf8Bom = marked }); }

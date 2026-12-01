@@ -1,3 +1,4 @@
+using HexIDE.Tests.Infrastructure;
 using System.Linq;
 using HexIDE.Controls;
 using HexIDE.Forms.ViewModels;
@@ -57,6 +58,23 @@ public class RelatedDocumentEditorViewModelTests : IDisposable
         var vm = new RelatedDocumentEditorViewModel(_lspClient, Substitute.For<IWindowManager>(), Substitute.For<ILocalizationService>(), Substitute.For<HexIDE.IDE.ISettingsService>(), editors: null).Initialize(document);
         _created.Add(vm);
         return vm;
+    }
+
+    public static bool NotOnWindows => !OperatingSystem.IsWindows();
+
+    [AvaloniaFact(Skip = "Unix special files", SkipUnless = nameof(NotOnWindows))]
+    public async Task Irregular5974_Related_document_opens_empty_and_read_only()
+    {
+        var document = Carried("pipe.md");
+        await using var fifo = await UnixFifo.Create(document.AbsolutePath!);
+        await fifo.Run(() =>
+        {
+            var editor = Open(document);
+            editor.LoadError.Should().Be(document.AbsolutePath);
+            editor.Document.Text.Should().BeEmpty();
+            return Task.CompletedTask;
+        });
+        OpenedUri().Should().BeNull();
     }
 
     [AvaloniaFact]

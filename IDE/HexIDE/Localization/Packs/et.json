@@ -154,6 +154,7 @@
     "Str.ContributedProject.RemovedWithChanges": "Programm, millele {1} kuulub, eemaldas {0} projektist. Kas salvestada kõigepealt teie muudatused?",
     "Str.ContributedProject.NameTaken": "{0} jäeti välja: {1} on juba projekti {2} mooduli nimi.",
     "Str.ContributedProject.MemberRefused": "Ei avatud, sest see viitab teisele arvutile, seadmele või failivoole: {0}",
+    "Str.ContributedProject.NotARegularFile": "{0} jäi avamata, sest see pole tavaline fail: see on seade, toru või muu sarnane objekt.",
     "Str.ContributedProject.PropertiesReadOnly": "{0} avab {1}: selle atribuudid määrab programm, millele see kuulub, mitte HexIDE.",
     "Str.ContributedProject.ReferencesReadOnly": "{0} avab {1}: selle viited määrab programm, millele see kuulub, mitte HexIDE.",
     "Str.ContributedProject.ComponentsReadOnly": "{0} avab {1}: selle komponendid määrab programm, millele see kuulub, mitte HexIDE.",

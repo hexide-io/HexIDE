@@ -143,6 +143,7 @@
     "Str.ContributedProject.RemovedWithChanges": "{0} đã bị chương trình sở hữu {1} đưa ra khỏi dự án. Lưu thay đổi của bạn trước không?",
     "Str.ContributedProject.NameTaken": "Đã bỏ qua {0}: {1} đã là tên của một mô-đun trong {2}.",
     "Str.ContributedProject.MemberRefused": "Chưa mở vì chỉ đến một máy tính khác, một thiết bị hoặc một luồng tệp: {0}",
+    "Str.ContributedProject.NotARegularFile": "{0} không được mở vì đây không phải tệp thông thường: đây là thiết bị, đường ống hoặc đối tượng tương tự.",
     "Str.ContributedProject.PropertiesReadOnly": "{0} được mở bởi {1}: thuộc tính của dự án do chương trình sở hữu thiết lập, không phải HexIDE.",
     "Str.ContributedProject.ReferencesReadOnly": "{0} được mở bởi {1}: tham chiếu của dự án do chương trình sở hữu thiết lập, không phải HexIDE.",
     "Str.ContributedProject.ComponentsReadOnly": "{0} được mở bởi {1}: thành phần của dự án do chương trình sở hữu thiết lập, không phải HexIDE.",

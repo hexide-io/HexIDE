@@ -3,6 +3,7 @@ using System.Diagnostics;
 using System.IO;
 using System.Runtime.InteropServices;
 using System.Threading;
+using System.Threading.Tasks;
 
 namespace HexIDE.IO;
 
@@ -15,6 +16,36 @@ namespace HexIDE.IO;
 internal static partial class RegularFile
 {
     private static int missingNativeCallLogged;
+
+    internal static byte[] ReadAllBytes(string path)
+    {
+        ThrowIfIrregular(path);
+        return File.ReadAllBytes(path);
+    }
+
+    internal static Task<byte[]> ReadAllBytesAsync(string path)
+    {
+        ThrowIfIrregular(path);
+        return File.ReadAllBytesAsync(path);
+    }
+
+    internal static string ReadAllText(string path)
+    {
+        ThrowIfIrregular(path);
+        return File.ReadAllText(path);
+    }
+
+    internal static Task<string> ReadAllTextAsync(string path)
+    {
+        ThrowIfIrregular(path);
+        return File.ReadAllTextAsync(path);
+    }
+
+    internal static void ThrowIfIrregular(string path)
+    {
+        if (IsKnownIrregular(path))
+            throw new NotARegularFileException(path);
+    }
 
     internal static bool IsKnownIrregular(string path)
     {
