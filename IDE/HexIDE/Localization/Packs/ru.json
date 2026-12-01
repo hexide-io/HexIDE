@@ -1055,6 +1055,7 @@
     "Str.StatusBar.LineColumn": "Стр {0}, Стлб {1}",
     "Str.StatusBar.Insert": "ВСТ",
     "Str.StatusBar.SaveOutside.NotSaved": "Не сохранены, так как находятся вне папки проекта: {0}",
+    "Str.StatusBar.SaveOutside.NotLocal": "Не сохранены, так как ведут за пределы дисков этого компьютера: {0}",
     "Str.StatusBar.Automation.Text": "MCP :{0}",
     "Str.StatusBar.Automation.TextSession": "MCP :{0} · {1}",
     "Str.StatusBar.Automation.Tip.Listening": "Сервер автоматизации прослушивает {0}.",

@@ -1059,6 +1059,7 @@
     "Str.StatusBar.LineColumn": "Ler. {0}, Zut. {1}",
     "Str.StatusBar.Insert": "TXER",
     "Str.StatusBar.SaveOutside.NotSaved": "Ez dira gorde, proiektuaren karpetatik kanpo daudelako: {0}",
+    "Str.StatusBar.SaveOutside.NotLocal": "Ez dira gorde, ordenagailu honen unitateetatik kanpora daramatelako: {0}",
     "Str.StatusBar.Automation.Text": "MCP :{0}",
     "Str.StatusBar.Automation.TextSession": "MCP :{0} · {1}",
     "Str.StatusBar.Automation.Tip.Listening": "Automatizazio-zerbitzaria {0} helbidean entzuten ari da.",

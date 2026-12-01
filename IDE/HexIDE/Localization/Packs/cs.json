@@ -1093,6 +1093,7 @@
     "Str.StatusBar.LineColumn": "Ř. {0}, Sl. {1}",
     "Str.StatusBar.Insert": "VKL",
     "Str.StatusBar.SaveOutside.NotSaved": "Neuloženo, protože jsou mimo složku projektu: {0}",
+    "Str.StatusBar.SaveOutside.NotLocal": "Neuloženo, protože vedou mimo jednotky tohoto počítače: {0}",
     "Str.StatusBar.Automation.Text": "MCP :{0}",
     "Str.StatusBar.Automation.TextSession": "MCP :{0} · {1}",
     "Str.StatusBar.Automation.Tip.Listening": "Automatizační server naslouchá na {0}.",

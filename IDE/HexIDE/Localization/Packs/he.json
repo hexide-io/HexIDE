@@ -1127,6 +1127,7 @@
     "Str.StatusBar.LineColumn": "שורה {0}, עמודה {1}",
     "Str.StatusBar.Insert": "הוספה",
     "Str.StatusBar.SaveOutside.NotSaved": "לא נשמרו, כי הם מחוץ לתיקיית הפרויקט: {0}",
+    "Str.StatusBar.SaveOutside.NotLocal": "לא נשמרו, כי הם מובילים אל מחוץ לכוננים של מחשב זה: {0}",
     "Str.StatusBar.Automation.Text": "MCP :{0}",
     "Str.StatusBar.Automation.TextSession": "MCP :{0} · {1}",
     "Str.StatusBar.Automation.Tip.Listening": "שרת האוטומציה מאזין בכתובת {0}.",

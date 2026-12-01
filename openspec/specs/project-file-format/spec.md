@@ -354,6 +354,10 @@ never in the sidecar or the project file, which can come with a download. A No S
 - **WHEN** a member lies under a link inside the project's folder that leads outside it
 - **THEN** it counts as outside, and the question names where the write would land
 
+#### Scenario: A project opened from a share
+- **WHEN** a project opened from a network share is saved, and its members lie in its folder there
+- **THEN** nothing is asked
+
 #### Scenario: A member outside the folder that hasn't changed
 - **WHEN** the project is saved and a member outside its folder, with no consent kept, hasn't changed
 - **THEN** it isn't asked about and isn't written
@@ -375,3 +379,22 @@ never in the sidecar or the project file, which can come with a download. A No S
 #### Scenario: Paths HexIDE or the developer chose
 - **WHEN** a path is picked in the save's own picker, or Make copies the sources into a folder of its own
 - **THEN** nothing is asked
+
+### Requirement: A save SHALL NOT write a member outside this computer's own drives
+A save SHALL NOT write a member's file, or a form's companion, outside this computer's own drives, whatever consent says, as
+a load never reads one from there (#5998). That is another computer, other than the share the project was opened from, or a
+device or namespace path. It SHALL NOT ask first, and SHALL ask another computer nothing to judge where a path leads: asking
+contacts it and offers the signed-in account's credentials.
+
+#### Scenario: A link in the folder to another computer
+- **WHEN** an edited member, its folder or a form's companion is a link to another computer, and the project wasn't opened from that computer's share
+- **THEN** the member isn't written, and nothing is asked
+- **AND** the status bar names it, it stays unsaved, and a close or unload that the save was for is cancelled
+
+#### Scenario: A Yes or kept consent for other files
+- **WHEN** the same save asks about another file outside the folder and gets a Yes, or the profile holds consent for the file on the other computer
+- **THEN** the member that leads to another computer is still not written
+
+#### Scenario: An automation caller writing outside this computer's own drives
+- **WHEN** a save from automation would write a member outside this computer's own drives
+- **THEN** it is refused before anything is written, naming the files

@@ -1093,6 +1093,7 @@
     "Str.StatusBar.LineColumn": "Z. {0}, Sp. {1}",
     "Str.StatusBar.Insert": "EINF",
     "Str.StatusBar.SaveOutside.NotSaved": "Nicht gespeichert, da sie außerhalb des Projektordners liegen: {0}",
+    "Str.StatusBar.SaveOutside.NotLocal": "Nicht gespeichert, da sie aus den Laufwerken dieses Computers hinausführen: {0}",
     "Str.StatusBar.Automation.Text": "MCP :{0}",
     "Str.StatusBar.Automation.TextSession": "MCP :{0} · {1}",
     "Str.StatusBar.Automation.Tip.Listening": "Der Automatisierungsserver lauscht unter {0}.",

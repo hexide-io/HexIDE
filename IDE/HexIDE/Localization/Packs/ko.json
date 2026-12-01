@@ -1094,6 +1094,7 @@
     "Str.StatusBar.LineColumn": "줄 {0}, 열 {1}",
     "Str.StatusBar.Insert": "삽입",
     "Str.StatusBar.SaveOutside.NotSaved": "프로젝트 폴더 밖에 있어 저장되지 않음: {0}",
+    "Str.StatusBar.SaveOutside.NotLocal": "이 컴퓨터의 드라이브 밖으로 연결되어 저장되지 않음: {0}",
     "Str.StatusBar.Automation.Text": "MCP :{0}",
     "Str.StatusBar.Automation.TextSession": "MCP :{0} · {1}",
     "Str.StatusBar.Automation.Tip.Listening": "자동화 서버가 {0}에서 수신 대기 중입니다.",

@@ -1060,6 +1060,7 @@
     "Str.StatusBar.LineColumn": "Lin {0}, Col {1}",
     "Str.StatusBar.Insert": "INS",
     "Str.StatusBar.SaveOutside.NotSaved": "Não guardados, por estarem fora da pasta do projeto: {0}",
+    "Str.StatusBar.SaveOutside.NotLocal": "Não guardados, por levarem para fora das unidades deste computador: {0}",
     "Str.StatusBar.Automation.Text": "MCP :{0}",
     "Str.StatusBar.Automation.TextSession": "MCP :{0} · {1}",
     "Str.StatusBar.Automation.Tip.Listening": "O servidor de automação escuta em {0}.",

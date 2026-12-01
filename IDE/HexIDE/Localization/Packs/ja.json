@@ -1127,6 +1127,7 @@
     "Str.StatusBar.LineColumn": "行 {0}, 列 {1}",
     "Str.StatusBar.Insert": "挿入",
     "Str.StatusBar.SaveOutside.NotSaved": "プロジェクトのフォルダーの外にあるため保存されませんでした: {0}",
+    "Str.StatusBar.SaveOutside.NotLocal": "このコンピューターのドライブの外を指しているため保存されませんでした: {0}",
     "Str.StatusBar.Automation.Text": "MCP :{0}",
     "Str.StatusBar.Automation.TextSession": "MCP :{0} · {1}",
     "Str.StatusBar.Automation.Tip.Listening": "自動化サーバーは {0} で待ち受けています。",
