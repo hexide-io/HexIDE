@@ -778,7 +778,9 @@ pre-pass stays pure collection.
 What it still refuses, for the same reason rather than a different one: a linearized CFG. `GoSub`, `Return`
 and `On expr GoTo`/`GoSub` run inside the walk for labels at the top of a procedure body, because the body's
 driver already keeps an index over its top-level statements, and a GoSub is a nested pass of that driver
-(#4726). What still can't run is what would need the CFG: a label inside a block, and nested-granular `Resume`.
+(#4726). A handler's `Resume` into a nested block runs too (#5972) where the block records where it was as the
+error unwinds, and the handler re-enters along that path; a construct that doesn't yet record its place refuses
+(#6007). What still can't run is what would need the CFG: a `GoTo` or `GoSub` to a label inside a block.
 A control-flow graph relates statements to each other; it is a map of the program, not a lookup for the walk.
 
 **The interpreter is an APPROXIMATION, not a reimplementation.** If a program is valid VB6 and can be made
@@ -823,11 +825,13 @@ holds it. What is out of reach is:
    whole program and HexIDE only sees executed statements, so an error on a never-taken path is invisible
    here and fatal there.
 2. **Tree-walking — an execution-strategy limit, NOT the AST limit.** A `GoTo` or `GoSub` to a label inside
-   a block, and nested-granular `Resume`, need "jump to a statement inside that block" — a position in a
-   linear statement sequence. Inside a block, a tree-walk's position is a stack of visitor frames, not an
-   index, so there is nothing to jump into. Labels at the top of a procedure body are different: the body's
-   driver keeps an index over its top-level statements, so `GoSub`/`Return` and `On expr GoTo`/`GoSub` to them
-   run as nested passes of that driver (#4726). The CST has every label and statement; a linearized CFG or
+   a block needs "jump to a statement inside that block" — a position in a linear statement sequence. Inside a
+   block, a tree-walk's position is a stack of visitor frames, not an index, so there is nothing to jump into
+   from outside. Two cases need no CFG. Labels at the top of a procedure body are indexed by the body's driver,
+   so `GoSub`/`Return` and `On expr GoTo`/`GoSub` to them run as nested passes of that driver (#4726). And a
+   handler's `Resume` or `Resume Next` goes back into the block that faulted, because the error unwound through
+   those frames and recorded the way back in (#5972); a construct that doesn't yet record its place still
+   refuses. The CST has every label and statement; a linearized CFG or
    bytecode would lift the rest without touching the binding question. **This is the only limit that costs
    actual constructs.**
 3. **Missing input — platform.** Type libraries: an OCX's default member, `New Excel.Application`, COM
