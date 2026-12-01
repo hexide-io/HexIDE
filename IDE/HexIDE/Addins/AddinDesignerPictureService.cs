@@ -20,6 +20,9 @@ namespace HexIDE.Addins;
 /// replaces the drawer silently. It's held per application, as the resources are: the headless tests make more than one in a
 /// run, and each registers the provider afresh.
 /// </para>
+/// <para>
+/// The handle never waits for the UI thread, which may be waiting on the thread taking the add-in out.
+/// </para>
 /// </remarks>
 internal sealed class AddinDesignerPictureService
 {
@@ -51,7 +54,7 @@ internal sealed class AddinDesignerPictureService
         }
 
         var holder = Held.GetOrCreateValue(scope);
-        if (holder.Current is { } held)
+        if (holder.Current is { IsDisposed: false } held)
         {
             Log.Warning("Designer pictures: refused {Addin} ({AddinId}): {Owner} ({OwnerId}) draws them already",
                 origin.Title, origin.Id, held.Owner.Title, held.Owner.Id);
@@ -66,28 +69,37 @@ internal sealed class AddinDesignerPictureService
 
     /// <summary>What draws the controls in <paramref name="scope"/>, an application, or null when nothing is registered there.</summary>
     internal static Func<IDesignerDrawingSurface, IDesignerPictures>? For(object? scope) =>
-        scope is not null && Held.TryGetValue(scope, out var holder) ? holder.Current?.Pictures : null;
+        scope is not null && Held.TryGetValue(scope, out var holder) && holder.Current is { IsDisposed: false } current
+            ? current.Pictures
+            : null;
 
     private sealed class Registration(Holder holder, AddinOrigin owner, Func<IDesignerDrawingSurface, IDesignerPictures> pictures)
         : IDisposable
     {
-        private bool disposed;
+        private int disposed;
 
         internal AddinOrigin Owner => owner;
 
         internal Func<IDesignerDrawingSurface, IDesignerPictures> Pictures => pictures;
 
+        internal bool IsDisposed => Volatile.Read(ref disposed) != 0;
+
         public void Dispose()
         {
-            if (disposed)
+            if (Interlocked.Exchange(ref disposed, 1) != 0)
                 return;
-            disposed = true;
-            Dispatcher.UIThread.Invoke(() =>
-            {
-                // Only its own: a handle disposed late never takes out a drawer registered after it.
-                if (ReferenceEquals(holder.Current, this))
-                    holder.Current = null;
-            });
+
+            if (Dispatcher.UIThread.CheckAccess())
+                Clear();
+            else
+                Dispatcher.UIThread.Post(Clear);
+        }
+
+        private void Clear()
+        {
+            // Only its own: a handle disposed late never takes out a drawer registered after it.
+            if (ReferenceEquals(holder.Current, this))
+                holder.Current = null;
         }
     }
 }
