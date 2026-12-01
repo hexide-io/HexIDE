@@ -139,7 +139,7 @@ public class DirtyDetectorTests
     private static FormDefinition Form()
     {
         var project = new ProjectDefinition(VBProjectType.EXE, "Proj");
-        return new FormDefinition(project, FormComponentClass.Instance, "Form1");
+        return new FormDefinition(project, StandInFormClass.Instance, "Form1");
     }
 
     [Fact]

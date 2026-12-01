@@ -45,11 +45,9 @@ A test that reaches the provider only at run time, through the application's com
 | `IDE/CodeTrustTests.cs` | split |
 | `IDE/DirtyDetectorTests.cs` | split |
 | `IDE/DocumentContentTests.cs` | split |
-| `IDE/EditorServiceNavigationTests.cs` | split |
 | `IDE/FileWatcherServiceTests.cs` | split |
 | `IDE/HeaderRefresherTests.cs` | split |
 | `IDE/MarkLineRulesTests.cs` | split |
-| `IDE/NamedDocumentsTests.cs` | split |
 | `IDE/RecentlyClosedDocumentsTests.cs` | split |
 | `IDE/ToolDocumentAreaTests.cs` | split |
 | `IDE/UserFileWriteFailureTests.cs` | split |
@@ -152,7 +150,6 @@ A test that reaches the provider only at run time, through the application's com
 | `TestApp.cs` | split |
 | `TestHelpers.cs` | provider |
 | `TestRunners.cs` | split |
-| `Tools/PreservedItemTreeTests.cs` | split |
 | `ViewModels/ArrayElementRenameTests.cs` | split |
 | `ViewModels/BookmarkEditTests.cs` | split |
 | `ViewModels/CodeEditorUndoTests.cs` | split |
@@ -188,7 +185,6 @@ A test that reaches the provider only at run time, through the application's com
 | `ViewModels/ObjectBrowserInBoxMembersTests.cs` | split |
 | `ViewModels/OutlineToolViewModelTests.cs` | split |
 | `ViewModels/PictureExportTests.cs` | split |
-| `ViewModels/ProjectPropertiesViewModelTests.cs` | split |
 | `ViewModels/ProjectToolViewModelTests.cs` | split |
 | `ViewModels/PropertyFilterTests.cs` | split |
 | `ViewModels/RawPropertyRowsTests.cs` | split |

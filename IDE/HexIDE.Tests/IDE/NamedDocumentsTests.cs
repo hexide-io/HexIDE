@@ -23,7 +23,7 @@ public sealed class NamedDocumentsTests
     {
         var project = TestHelpers.CreateProject(name);
         foreach (var form in forms ?? [])
-            project.AddForm(new FormDefinition(project, FormComponentClass.Instance, form));
+            project.AddForm(new FormDefinition(project, StandInFormClass.Instance, form));
         foreach (var module in modules ?? [])
             project.AddModule(new ModuleDefinition(project, module, ModuleKind.StandardModule));
         return project;
@@ -196,7 +196,7 @@ public sealed class NamedDocumentsTests
     {
         var project = TestHelpers.CreateProject("P");
         var gauge = new ModuleDefinition(project, "Gauge", ModuleKind.UserControl);
-        gauge.UpdateFormPart(new FormDefinition(project, FormComponentClass.Instance, "Gauge"));
+        gauge.UpdateFormPart(new FormDefinition(project, StandInFormClass.Instance, "Gauge"));
         project.AddModule(gauge);
 
         var named = NamedDocuments.FindDesigner([project], "GAUGE", null);

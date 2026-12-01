@@ -16,7 +16,7 @@ public class PreservedItemTreeTests
     [InlineData(@"UserDocument=Lost; Forms\Lost.dob", "Lost", true)]
     public void Preserved_members_are_visible_with_their_path_and_status(string line, string name, bool unsupported)
     {
-        var definition = TestHelpers.CreateProjectWithForm("P");
+        var definition = StandInForms.CreateProjectWithForm("P");
         var anchor = Path.Combine(Path.GetTempPath(), "hexide-missing-" + Guid.NewGuid());
         definition.AbsolutePath = Path.Combine(anchor, "P.vbp");
         definition.PreservedItemLines.Add(line);
@@ -41,7 +41,7 @@ public class PreservedItemTreeTests
         try
         {
             File.WriteAllText(Path.Combine(anchor, "Doc.dob"), "");
-            var definition = TestHelpers.CreateProjectWithForm("P");
+            var definition = StandInForms.CreateProjectWithForm("P");
             definition.AbsolutePath = Path.Combine(anchor, "Elsewhere", "P.vbp");
             definition.ItemLinesDirectory = anchor;
             definition.PreservedItemLines.Add("UserDocument=Doc; Doc.dob");
@@ -98,7 +98,7 @@ public class PreservedItemTreeTests
         PreservedItemViewModel.FileExists = path => { asked.Add(path); return false; };
         try
         {
-            var definition = TestHelpers.CreateProjectWithForm("P");
+            var definition = StandInForms.CreateProjectWithForm("P");
             definition.AbsolutePath = Path.Combine(Path.GetTempPath(), "hexide-reach-" + Guid.NewGuid(), "P.vbp");
             definition.PreservedItemLines.Add(line);
             using var project = CreateNode(definition);
@@ -123,7 +123,7 @@ public class PreservedItemTreeTests
         HexIDE.TypeLibrary.TypeLibReader.Attributes = p => { asked.Add(p); throw new FileNotFoundException(p); };
         try
         {
-            var definition = TestHelpers.CreateProjectWithForm("P");
+            var definition = StandInForms.CreateProjectWithForm("P");
             definition.AbsolutePath = Path.Combine(Path.GetTempPath(), "hexide-reach-" + Guid.NewGuid(), "P.vbp");
             definition.PreservedItemLines.Add(@"Module=Remote; \??\UNC\192.0.2.1\hexide\Remote.bas");
             using var project = CreateNode(definition);
@@ -148,7 +148,7 @@ public class PreservedItemTreeTests
         PreservedItemViewModel.FileExists = path => { asked.Add(path); return false; };
         try
         {
-            var definition = TestHelpers.CreateProjectWithForm("P");
+            var definition = StandInForms.CreateProjectWithForm("P");
             var anchor = Path.Combine(Path.GetTempPath(), "hexide-reach-" + Guid.NewGuid());
             definition.AbsolutePath = Path.Combine(anchor, "P.vbp");
             definition.PreservedItemLines.Add(@"Module=Lost; Forms\Lost.bas");
