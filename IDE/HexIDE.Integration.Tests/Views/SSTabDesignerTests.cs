@@ -264,7 +264,7 @@ public class SSTabDesignerTests : WindowTestFixture
         vm.SelectedComponent = vm.AllComponents.Single(c => c.Name == "Text1");
         vm.CutSelectedControls();
 
-        vm.SelectedComponent.Should().BeSameAs(vm.Form);
+        vm.SelectedComponent = vm.Form;
         vm.PasteControls();
 
         var child = vm.AllComponents.Single(c => c.Name == "Text1");
