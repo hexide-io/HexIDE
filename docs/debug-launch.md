@@ -231,8 +231,10 @@ that same add-in's first registered debug launch, when it offers one that runs t
 The status bar names the default launch and points to Run > F5 Runs once per project in a session.
 **Run > F5 Runs** lists each contributed launch that runs the startup project, with the current choice checked.
 In the IDE appears if the IDE's own run engine can start the project or In the IDE is already its stored choice.
-The choice is per project and per user, kept in the `.user.hexproj` sidecar as `runWith` by the add-in's id and the
-launch's title. Choosing In the IDE records an empty `runWith` value. An absent `runWith` leaves the default in effect.
+The choice is per project and per user, kept in the user's profile by the project file's full path, as the add-in's id
+and the launch's title. Choosing In the IDE records an empty value, and no choice leaves the default in effect. It isn't
+kept in the `.user.hexproj` sidecar, which sits beside the project where a download can carry it: a shipped sidecar's
+`runWith` would choose F5's runner for the user (#5922). One an older version wrote there is left in place, unread.
 **Run > Start Once With** runs a launch once without changing what F5 runs, and is shown while an add-in offers a launch
 for the startup project. F5 Runs is also shown while the project has a choice whose launch is gone.
 

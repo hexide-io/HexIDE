@@ -338,7 +338,14 @@ public partial class DISetup
                 ctx.Inject<HexIDE.Debugging.IBreakpointService>(out var breakpoints);
                 return new HexIDE.Debugging.ExternalDebugService(capture, localization, breakpoints);
             })
-            .Bind<HexIDE.Debugging.IRunChoiceStore>().As(Singleton).To<HexIDE.Debugging.RunChoiceStore>()
+            // Kept in the user's profile, never the project's sidecar (#5922). Built here: the store has a constructor that
+            // keeps nothing, for tests, and Pure.DI would otherwise choose between them.
+            .Bind<HexIDE.Debugging.ProjectRunRecords>().As(Singleton).To(ctx => HexIDE.Debugging.ProjectRunRecords.InProfile())
+            .Bind<HexIDE.Debugging.IRunChoiceStore>().As(Singleton).To(ctx =>
+            {
+                ctx.Inject<HexIDE.Debugging.ProjectRunRecords>(out var records);
+                return new HexIDE.Debugging.RunChoiceStore(records);
+            })
             // Bound, so the main view's optional parameter is given it rather than its default.
             .Bind().As(Singleton).To<HexIDE.Forms.ViewModels.RunWithMenuViewModel>()
             // The launches add-ins contribute for that session; F5 runs one only for a project whose user chose it.
