@@ -2,6 +2,7 @@
   "name": "Polish",
   "direction": "ltr",
   "strings": {
+    "Str.ProjectLoad.NestingLimit": "Wiersz {0}: przekroczono maksymalny poziom zagnieżdżenia kontrolek dla {1}.",
     "Str.ProjectLoad.PropertyNotSet": "Wiersz {0}: nie można ustawić właściwości {1} w {2}.",
     "Str.ProjectType.StandardEXE": "Standardowy EXE",
     "Str.ProjectType.ActiveXEXE": "ActiveX EXE",

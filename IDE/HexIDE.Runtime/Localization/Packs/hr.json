@@ -2,6 +2,7 @@
   "name": "Croatian",
   "direction": "ltr",
   "strings": {
+    "Str.ProjectLoad.NestingLimit": "Redak {0}: prekoračena je najveća razina ugnježđivanja kontrola s {1}.",
     "Str.ProjectLoad.PropertyNotSet": "Redak {0}: svojstvo {1} u {2} nije moguće postaviti.",
     "Str.ProjectType.StandardEXE": "Standardni EXE",
     "Str.ProjectType.ActiveXEXE": "ActiveX EXE",

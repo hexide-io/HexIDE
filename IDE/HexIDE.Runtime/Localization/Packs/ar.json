@@ -2,6 +2,7 @@
   "name": "Arabic",
   "direction": "rtl",
   "strings": {
+    "Str.ProjectLoad.NestingLimit": "السطر {0}: تم تجاوز الحد الأقصى لمستوى تداخل عناصر التحكم مع {1}.",
     "Str.ProjectLoad.PropertyNotSet": "السطر {0}: تعذر تعيين الخاصية {1} في {2}.",
     "Str.ProjectType.StandardEXE": "Standard EXE",
     "Str.ProjectType.ActiveXEXE": "ActiveX EXE",

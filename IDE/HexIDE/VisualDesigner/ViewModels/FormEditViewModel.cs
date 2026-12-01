@@ -43,9 +43,6 @@ public partial class FormEditViewModel : BaseEditorWindowViewModel
     private readonly ISettingsService settingsService;
     private readonly ILocalizationService localization;
 
-    // VB6 SP6 allows 24 control levels below the form, measured in #5942 and #5948.
-    private const int MaxControlLevel = 24;
-
     public ToolBoxToolViewModel ToolsBoxToolViewModel { get; }
     public ISettingsService Settings => settingsService;
     protected override string ComputeTitle()
@@ -1059,7 +1056,7 @@ public partial class FormEditViewModel : BaseEditorWindowViewModel
     private (ComponentInstanceViewModel? Placed, string? Refusal) SpawnControl(
         IDesignerComponent baseClass, Rect rect, ComponentInstanceViewModel? container, IControlLibrary? library)
     {
-        if (ControlLevel(container?.Instance) >= MaxControlLevel)
+        if (ControlLevel(container?.Instance) >= FormNesting.MaxControlLevel)
             return (null, RefusePlacement(baseClass));
 
         var newName = FreeName(baseClass);
@@ -1667,7 +1664,7 @@ public partial class FormEditViewModel : BaseEditorWindowViewModel
 
         bool Plan(DesignerClipboard.ClipboardEntry entry, int level)
         {
-            if (level > MaxControlLevel)
+            if (level > FormNesting.MaxControlLevel)
                 return false;
 
             var newName = FreeName(entry.BaseClass, namesInUse);
@@ -1686,7 +1683,7 @@ public partial class FormEditViewModel : BaseEditorWindowViewModel
                         text = renamed;
                         names = ComponentNaming.NamesDeclaredBy(text).ToList();
                     }
-                    if (level + PreservedControlText.NestingDepth(text) > MaxControlLevel)
+                    if (level + PreservedControlText.NestingDepth(text) > FormNesting.MaxControlLevel)
                         return false;
                     carried.Add(block with { Text = text });
                     namesInUse.UnionWith(names);

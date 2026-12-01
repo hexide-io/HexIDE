@@ -2,6 +2,7 @@
   "name": "Spanish",
   "direction": "ltr",
   "strings": {
+    "Str.ProjectLoad.NestingLimit": "Línea {0}: se ha superado el nivel máximo de anidamiento de controles con {1}.",
     "Str.ProjectLoad.PropertyNotSet": "Línea {0}: no se pudo establecer la propiedad {1} en {2}.",
     "Str.ProjectType.StandardEXE": "EXE estándar",
     "Str.ProjectType.ActiveXEXE": "EXE ActiveX",

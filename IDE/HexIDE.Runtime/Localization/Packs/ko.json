@@ -2,6 +2,7 @@
   "name": "Korean",
   "direction": "ltr",
   "strings": {
+    "Str.ProjectLoad.NestingLimit": "줄 {0}: {1}에서 컨트롤의 최대 중첩 수준을 초과했습니다.",
     "Str.ProjectLoad.PropertyNotSet": "줄 {0}: {2}의 {1} 속성을 설정할 수 없습니다.",
     "Str.ProjectType.StandardEXE": "표준 EXE",
     "Str.ProjectType.ActiveXEXE": "ActiveX EXE",

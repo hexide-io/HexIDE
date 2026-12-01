@@ -2,6 +2,7 @@
   "name": "Thai",
   "direction": "ltr",
   "strings": {
+    "Str.ProjectLoad.NestingLimit": "บรรทัด {0}: เกินระดับการซ้อนสูงสุดของตัวควบคุมที่ {1}",
     "Str.ProjectLoad.PropertyNotSet": "บรรทัด {0}: ไม่สามารถตั้งค่าคุณสมบัติ {1} ใน {2} ได้",
     "Str.ProjectType.StandardEXE": "EXE มาตรฐาน",
     "Str.ProjectType.ActiveXEXE": "ActiveX EXE",

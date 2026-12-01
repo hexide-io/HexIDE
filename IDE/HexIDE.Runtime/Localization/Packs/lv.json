@@ -2,6 +2,7 @@
   "name": "Latvian",
   "direction": "ltr",
   "strings": {
+    "Str.ProjectLoad.NestingLimit": "{0}. rinda: ar {1} pārsniegts maksimālais vadīklu ligzdošanas līmenis.",
     "Str.ProjectLoad.PropertyNotSet": "{0}. rinda: neizdevās iestatīt {2} rekvizītu {1}.",
     "Str.ProjectType.StandardEXE": "Standarta EXE",
     "Str.ProjectType.ActiveXEXE": "ActiveX EXE",

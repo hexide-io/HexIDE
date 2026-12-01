@@ -2,6 +2,7 @@
   "name": "German",
   "direction": "ltr",
   "strings": {
+    "Str.ProjectLoad.NestingLimit": "Zeile {0}: Die maximale Verschachtelungstiefe für Steuerelemente wurde mit {1} überschritten.",
     "Str.ProjectLoad.PropertyNotSet": "Zeile {0}: Die Eigenschaft {1} in {2} konnte nicht festgelegt werden.",
     "Str.ProjectType.StandardEXE": "Standard-EXE",
     "Str.ProjectType.ActiveXEXE": "ActiveX-EXE",

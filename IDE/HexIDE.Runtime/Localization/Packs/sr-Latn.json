@@ -2,6 +2,7 @@
   "name": "Serbian (Latin)",
   "direction": "ltr",
   "strings": {
+    "Str.ProjectLoad.NestingLimit": "Red {0}: prekoračen je maksimalni nivo ugnežđavanja kontrola sa {1}.",
     "Str.ProjectLoad.PropertyNotSet": "Red {0}: svojstvo {1} u {2} nije moguće postaviti.",
     "Str.ProjectType.StandardEXE": "Standardni EXE",
     "Str.ProjectType.ActiveXEXE": "ActiveX EXE",
