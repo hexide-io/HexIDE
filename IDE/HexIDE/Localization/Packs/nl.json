@@ -1540,6 +1540,19 @@
     "Str.SystemColor.ThreeDDarkShadow": "Donkere knopschaduw",
     "Str.SystemColor.ThreeDLight": "Lichte knopschaduw",
     "Str.SystemColor.Infotext": "Knopinfotekst",
-    "Str.SystemColor.Infobk": "Knopinfo"
+    "Str.SystemColor.Infobk": "Knopinfo",
+    "Str.Dialog.ProcedureAttributes.Title": "Procedurekenmerken",
+    "Str.Dialog.ProcedureAttributes.Name": "_Naam:",
+    "Str.Dialog.ProcedureAttributes.Description": "_Beschrijving:",
+    "Str.Dialog.ProcedureAttributes.HelpContextId": "_Help-context-id:",
+    "Str.Dialog.ProcedureAttributes.Advanced": "Geavanceerd >>",
+    "Str.Dialog.ProcedureAttributes.ProcedureId": "_Procedure-id:",
+    "Str.Dialog.ProcedureAttributes.None": "(Geen)",
+    "Str.Dialog.ProcedureAttributes.Default": "(Standaard)",
+    "Str.Dialog.ProcedureAttributes.Hide": "Dit lid _verbergen",
+    "Str.Dialog.ProcedureAttributes.UiDefault": "Standaard voor _gebruikersinterface",
+    "Str.Dialog.ProcedureAttributes.Ok": "OK",
+    "Str.Dialog.ProcedureAttributes.Cancel": "Annuleren",
+    "Str.Dialog.ProcedureAttributes.Apply": "_Toepassen"
   }
 }

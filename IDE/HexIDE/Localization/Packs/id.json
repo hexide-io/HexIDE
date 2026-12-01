@@ -1540,6 +1540,19 @@
     "Str.SystemColor.ThreeDDarkShadow": "Bayangan gelap tombol",
     "Str.SystemColor.ThreeDLight": "Bayangan terang tombol",
     "Str.SystemColor.Infotext": "Teks tips alat",
-    "Str.SystemColor.Infobk": "Tips alat"
+    "Str.SystemColor.Infobk": "Tips alat",
+    "Str.Dialog.ProcedureAttributes.Title": "Atribut Prosedur",
+    "Str.Dialog.ProcedureAttributes.Name": "_Nama:",
+    "Str.Dialog.ProcedureAttributes.Description": "_Deskripsi:",
+    "Str.Dialog.ProcedureAttributes.HelpContextId": "ID Konteks _Bantuan:",
+    "Str.Dialog.ProcedureAttributes.Advanced": "Lanjutan >>",
+    "Str.Dialog.ProcedureAttributes.ProcedureId": "ID _Prosedur:",
+    "Str.Dialog.ProcedureAttributes.None": "(Tidak ada)",
+    "Str.Dialog.ProcedureAttributes.Default": "(Bawaan)",
+    "Str.Dialog.ProcedureAttributes.Hide": "_Sembunyikan anggota ini",
+    "Str.Dialog.ProcedureAttributes.UiDefault": "Bawaan Antarmuka _Pengguna",
+    "Str.Dialog.ProcedureAttributes.Ok": "OK",
+    "Str.Dialog.ProcedureAttributes.Cancel": "Batal",
+    "Str.Dialog.ProcedureAttributes.Apply": "_Terapkan"
   }
 }

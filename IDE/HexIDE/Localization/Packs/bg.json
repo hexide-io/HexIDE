@@ -1540,6 +1540,19 @@
     "Str.SystemColor.ThreeDDarkShadow": "Тъмна сянка на бутон",
     "Str.SystemColor.ThreeDLight": "Светла сянка на бутон",
     "Str.SystemColor.Infotext": "Текст на пояснение",
-    "Str.SystemColor.Infobk": "Пояснение"
+    "Str.SystemColor.Infobk": "Пояснение",
+    "Str.Dialog.ProcedureAttributes.Title": "Атрибути на процедурата",
+    "Str.Dialog.ProcedureAttributes.Name": "Име:",
+    "Str.Dialog.ProcedureAttributes.Description": "Описание:",
+    "Str.Dialog.ProcedureAttributes.HelpContextId": "Идентификатор на помощния контекст:",
+    "Str.Dialog.ProcedureAttributes.Advanced": "Разширени >>",
+    "Str.Dialog.ProcedureAttributes.ProcedureId": "Идентификатор на процедурата:",
+    "Str.Dialog.ProcedureAttributes.None": "(Няма)",
+    "Str.Dialog.ProcedureAttributes.Default": "(По подразбиране)",
+    "Str.Dialog.ProcedureAttributes.Hide": "Скриване на този член",
+    "Str.Dialog.ProcedureAttributes.UiDefault": "По подразбиране за потребителския интерфейс",
+    "Str.Dialog.ProcedureAttributes.Ok": "OK",
+    "Str.Dialog.ProcedureAttributes.Cancel": "Отказ",
+    "Str.Dialog.ProcedureAttributes.Apply": "Прилагане"
   }
 }

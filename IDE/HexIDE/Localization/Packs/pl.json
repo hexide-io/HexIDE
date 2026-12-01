@@ -1540,6 +1540,19 @@
     "Str.SystemColor.ThreeDDarkShadow": "Ciemny cień przycisku",
     "Str.SystemColor.ThreeDLight": "Jasny cień przycisku",
     "Str.SystemColor.Infotext": "Tekst etykiety narzędzia",
-    "Str.SystemColor.Infobk": "Etykieta narzędzia"
+    "Str.SystemColor.Infobk": "Etykieta narzędzia",
+    "Str.Dialog.ProcedureAttributes.Title": "Atrybuty procedury",
+    "Str.Dialog.ProcedureAttributes.Name": "_Nazwa:",
+    "Str.Dialog.ProcedureAttributes.Description": "_Opis:",
+    "Str.Dialog.ProcedureAttributes.HelpContextId": "Identyfikator kontekstu _pomocy:",
+    "Str.Dialog.ProcedureAttributes.Advanced": "Zaawansowane >>",
+    "Str.Dialog.ProcedureAttributes.ProcedureId": "_Identyfikator procedury:",
+    "Str.Dialog.ProcedureAttributes.None": "(Brak)",
+    "Str.Dialog.ProcedureAttributes.Default": "(Domyślny)",
+    "Str.Dialog.ProcedureAttributes.Hide": "_Ukryj tę składową",
+    "Str.Dialog.ProcedureAttributes.UiDefault": "_Domyślna składowa interfejsu użytkownika",
+    "Str.Dialog.ProcedureAttributes.Ok": "OK",
+    "Str.Dialog.ProcedureAttributes.Cancel": "Anuluj",
+    "Str.Dialog.ProcedureAttributes.Apply": "_Zastosuj"
   }
 }

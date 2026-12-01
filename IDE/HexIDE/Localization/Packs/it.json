@@ -1540,6 +1540,19 @@
     "Str.SystemColor.ThreeDDarkShadow": "Ombra scura del pulsante",
     "Str.SystemColor.ThreeDLight": "Ombra chiara del pulsante",
     "Str.SystemColor.Infotext": "Testo della descrizione comando",
-    "Str.SystemColor.Infobk": "Descrizione comando"
+    "Str.SystemColor.Infobk": "Descrizione comando",
+    "Str.Dialog.ProcedureAttributes.Title": "Attributi della routine",
+    "Str.Dialog.ProcedureAttributes.Name": "_Nome:",
+    "Str.Dialog.ProcedureAttributes.Description": "_Descrizione:",
+    "Str.Dialog.ProcedureAttributes.HelpContextId": "ID contesto della _Guida:",
+    "Str.Dialog.ProcedureAttributes.Advanced": "Avanzate >>",
+    "Str.Dialog.ProcedureAttributes.ProcedureId": "ID _routine:",
+    "Str.Dialog.ProcedureAttributes.None": "(Nessuno)",
+    "Str.Dialog.ProcedureAttributes.Default": "(Predefinito)",
+    "Str.Dialog.ProcedureAttributes.Hide": "_Nascondi questo membro",
+    "Str.Dialog.ProcedureAttributes.UiDefault": "Predefinito per l’interfaccia _utente",
+    "Str.Dialog.ProcedureAttributes.Ok": "OK",
+    "Str.Dialog.ProcedureAttributes.Cancel": "Annulla",
+    "Str.Dialog.ProcedureAttributes.Apply": "_Applica"
   }
 }

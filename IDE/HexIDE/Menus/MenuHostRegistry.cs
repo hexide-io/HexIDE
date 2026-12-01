@@ -11,6 +11,7 @@ internal static class MenuHostRegistry
         new Dictionary<string, MenuCommandRegistration>(StringComparer.Ordinal)
         {
             ["application.AboutCommand"] = new("{x:Static vb:ApplicationCommands.AboutCommand}", ApplicationCommands.AboutCommand, null),
+            ["application.ProcedureAttributesCommand"] = new("{x:Static vb:ApplicationCommands.ProcedureAttributesCommand}", ApplicationCommands.ProcedureAttributesCommand, null),
             ["application.AddProcedureCommand"] = new("{x:Static vb:ApplicationCommands.AddProcedureCommand}", ApplicationCommands.AddProcedureCommand, null),
             ["application.AddProjectCommand"] = new("{x:Static vb:ApplicationCommands.AddProjectCommand}", ApplicationCommands.AddProjectCommand, null),
             ["application.AddWatchCommand"] = new("{x:Static vb:ApplicationCommands.AddWatchCommand}", ApplicationCommands.AddWatchCommand, null),

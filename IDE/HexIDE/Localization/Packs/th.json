@@ -1540,6 +1540,19 @@
     "Str.SystemColor.ThreeDDarkShadow": "เงาเข้มของปุ่ม",
     "Str.SystemColor.ThreeDLight": "เงาอ่อนของปุ่ม",
     "Str.SystemColor.Infotext": "ข้อความคำแนะนำเครื่องมือ",
-    "Str.SystemColor.Infobk": "คำแนะนำเครื่องมือ"
+    "Str.SystemColor.Infobk": "คำแนะนำเครื่องมือ",
+    "Str.Dialog.ProcedureAttributes.Title": "แอตทริบิวต์โพรซีเยอร์",
+    "Str.Dialog.ProcedureAttributes.Name": "ชื่อ:",
+    "Str.Dialog.ProcedureAttributes.Description": "คำอธิบาย:",
+    "Str.Dialog.ProcedureAttributes.HelpContextId": "รหัสบริบทวิธีใช้:",
+    "Str.Dialog.ProcedureAttributes.Advanced": "ขั้นสูง >>",
+    "Str.Dialog.ProcedureAttributes.ProcedureId": "รหัสโพรซีเยอร์:",
+    "Str.Dialog.ProcedureAttributes.None": "(ไม่มี)",
+    "Str.Dialog.ProcedureAttributes.Default": "(ค่าเริ่มต้น)",
+    "Str.Dialog.ProcedureAttributes.Hide": "ซ่อนสมาชิกนี้",
+    "Str.Dialog.ProcedureAttributes.UiDefault": "ค่าเริ่มต้นของส่วนติดต่อผู้ใช้",
+    "Str.Dialog.ProcedureAttributes.Ok": "ตกลง",
+    "Str.Dialog.ProcedureAttributes.Cancel": "ยกเลิก",
+    "Str.Dialog.ProcedureAttributes.Apply": "นำไปใช้"
   }
 }

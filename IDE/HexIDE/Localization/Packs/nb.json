@@ -1540,6 +1540,19 @@
     "Str.SystemColor.ThreeDDarkShadow": "Mørk knappeskygge",
     "Str.SystemColor.ThreeDLight": "Lys knappeskygge",
     "Str.SystemColor.Infotext": "Verktøytipstekst",
-    "Str.SystemColor.Infobk": "Verktøytips"
+    "Str.SystemColor.Infobk": "Verktøytips",
+    "Str.Dialog.ProcedureAttributes.Title": "Prosedyreattributter",
+    "Str.Dialog.ProcedureAttributes.Name": "_Navn:",
+    "Str.Dialog.ProcedureAttributes.Description": "_Beskrivelse:",
+    "Str.Dialog.ProcedureAttributes.HelpContextId": "_Hjelpekontekst-ID:",
+    "Str.Dialog.ProcedureAttributes.Advanced": "Avansert >>",
+    "Str.Dialog.ProcedureAttributes.ProcedureId": "_Prosedyre-ID:",
+    "Str.Dialog.ProcedureAttributes.None": "(Ingen)",
+    "Str.Dialog.ProcedureAttributes.Default": "(Standard)",
+    "Str.Dialog.ProcedureAttributes.Hide": "_Skjul dette medlemmet",
+    "Str.Dialog.ProcedureAttributes.UiDefault": "Standard for br_ukergrensesnitt",
+    "Str.Dialog.ProcedureAttributes.Ok": "OK",
+    "Str.Dialog.ProcedureAttributes.Cancel": "Avbryt",
+    "Str.Dialog.ProcedureAttributes.Apply": "_Bruk"
   }
 }

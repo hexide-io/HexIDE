@@ -1540,6 +1540,19 @@
     "Str.SystemColor.ThreeDDarkShadow": "Tmavý stín tlačítka",
     "Str.SystemColor.ThreeDLight": "Světlý stín tlačítka",
     "Str.SystemColor.Infotext": "Text popisku",
-    "Str.SystemColor.Infobk": "Popisek"
+    "Str.SystemColor.Infobk": "Popisek",
+    "Str.Dialog.ProcedureAttributes.Title": "Atributy procedury",
+    "Str.Dialog.ProcedureAttributes.Name": "_Název:",
+    "Str.Dialog.ProcedureAttributes.Description": "_Popis:",
+    "Str.Dialog.ProcedureAttributes.HelpContextId": "ID _kontextu nápovědy:",
+    "Str.Dialog.ProcedureAttributes.Advanced": "Upřesnit >>",
+    "Str.Dialog.ProcedureAttributes.ProcedureId": "_ID procedury:",
+    "Str.Dialog.ProcedureAttributes.None": "(Žádný)",
+    "Str.Dialog.ProcedureAttributes.Default": "(Výchozí)",
+    "Str.Dialog.ProcedureAttributes.Hide": "_Skrýt tento člen",
+    "Str.Dialog.ProcedureAttributes.UiDefault": "Výchozí pro _uživatelské rozhraní",
+    "Str.Dialog.ProcedureAttributes.Ok": "OK",
+    "Str.Dialog.ProcedureAttributes.Cancel": "Zrušit",
+    "Str.Dialog.ProcedureAttributes.Apply": "_Použít"
   }
 }

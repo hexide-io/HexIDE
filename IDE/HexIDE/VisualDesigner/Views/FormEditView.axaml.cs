@@ -398,7 +398,7 @@ public partial class FormEditView : UserControl
                         var adorner = new ResizeAdorner { AllowedDirection = ResizeAdornerDirections.All & ~(ResizeAdornerDirections.Left | ResizeAdornerDirections.Top) };
                         // The handles sit on the frame, as VB6's do, and drag the frame's size. The form's Width and
                         // Height are its client's, so the frame's border, padding and caption row come off what is
-                        // dragged (#924). Measured at the start of each drag, since the caption row follows its font.
+                        // dragged (#924). Measured at the start of each drag, since BorderStyle changes the frame.
                         var chrome = new Size();
                         adorner.OnDragStarted = () =>
                         {

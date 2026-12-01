@@ -1540,6 +1540,19 @@
     "Str.SystemColor.ThreeDDarkShadow": "단추의 어두운 그림자",
     "Str.SystemColor.ThreeDLight": "단추의 밝은 그림자",
     "Str.SystemColor.Infotext": "도구 설명 텍스트",
-    "Str.SystemColor.Infobk": "도구 설명"
+    "Str.SystemColor.Infobk": "도구 설명",
+    "Str.Dialog.ProcedureAttributes.Title": "프로시저 특성",
+    "Str.Dialog.ProcedureAttributes.Name": "이름:",
+    "Str.Dialog.ProcedureAttributes.Description": "설명:",
+    "Str.Dialog.ProcedureAttributes.HelpContextId": "도움말 컨텍스트 ID:",
+    "Str.Dialog.ProcedureAttributes.Advanced": "고급 >>",
+    "Str.Dialog.ProcedureAttributes.ProcedureId": "프로시저 ID:",
+    "Str.Dialog.ProcedureAttributes.None": "(없음)",
+    "Str.Dialog.ProcedureAttributes.Default": "(기본값)",
+    "Str.Dialog.ProcedureAttributes.Hide": "이 멤버 숨기기",
+    "Str.Dialog.ProcedureAttributes.UiDefault": "사용자 인터페이스 기본값",
+    "Str.Dialog.ProcedureAttributes.Ok": "확인",
+    "Str.Dialog.ProcedureAttributes.Cancel": "취소",
+    "Str.Dialog.ProcedureAttributes.Apply": "적용"
   }
 }

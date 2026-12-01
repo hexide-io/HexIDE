@@ -144,6 +144,8 @@ HexIDE.Runtime.Components.DesignerCaption.<Clone>$() -> HexIDE.Runtime.Component
 HexIDE.Runtime.Components.DesignerCaption.Deconstruct(out byte[]? Image, out bool UseFormGlyph, out bool Visible) -> void
 HexIDE.Runtime.Components.DesignerCaption.DesignerCaption(byte[]? Image, bool UseFormGlyph, bool Visible) -> void
 HexIDE.Runtime.Components.DesignerCaption.Equals(HexIDE.Runtime.Components.DesignerCaption? other) -> bool
+HexIDE.Runtime.Components.DesignerCaption.FrameWidth.get -> int
+HexIDE.Runtime.Components.DesignerCaption.FrameWidth.init -> void
 HexIDE.Runtime.Components.DesignerCaption.Image.get -> byte[]?
 HexIDE.Runtime.Components.DesignerCaption.Image.init -> void
 HexIDE.Runtime.Components.DesignerCaption.TitleBar.get -> HexIDE.Runtime.Components.DesignerTitleBar
@@ -156,6 +158,7 @@ HexIDE.Runtime.Components.DesignerTitleBar
 HexIDE.Runtime.Components.DesignerTitleBar.Window = 0 -> HexIDE.Runtime.Components.DesignerTitleBar
 HexIDE.Runtime.Components.DesignerTitleBar.ToolWindow = 1 -> HexIDE.Runtime.Components.DesignerTitleBar
 HexIDE.Runtime.Components.DesignerTitleBar.None = 2 -> HexIDE.Runtime.Components.DesignerTitleBar
+HexIDE.Runtime.Components.DesignerTitleBar.Dialog = 3 -> HexIDE.Runtime.Components.DesignerTitleBar
 HexIDE.Runtime.Components.IDesignerCaption
 HexIDE.Runtime.Components.IDesignerCaption.CaptionOf(HexIDE.Runtime.Components.ComponentInstance! instance) -> HexIDE.Runtime.Components.DesignerCaption!
 HexIDE.Runtime.Components.IDesignerDrawnDefaults
