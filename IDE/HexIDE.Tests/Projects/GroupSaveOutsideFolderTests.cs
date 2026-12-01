@@ -238,6 +238,36 @@ public sealed class GroupSaveOutsideFolderTests : IDisposable
         status.Should().ContainSingle().Which.Should().StartWith(GroupNotSaved).And.Contain("O.vbp");
     }
 
+    // The tab's check comes before three awaited steps: the reload question, the replace confirmation and the member
+    // questions. Where the write lands is judged again just before it, with no question, so a link made meanwhile can't
+    // take the write anywhere consent doesn't cover (#5983, the supervisor's review).
+    [Fact]
+    public async Task The_project_file_tab_writes_nothing_when_its_file_became_a_link_elsewhere_after_the_check()
+    {
+        var elsewhere = Path.Join(root, "Elsewhere", "O.vbp");
+        Directory.CreateDirectory(Path.GetDirectoryName(elsewhere)!);
+        File.WriteAllText(elsewhere, "elsewhere\r\n");
+        new OutsideSaveConsent(() => new ConsentStore(ConsentFile)).Grant(Path.GetFullPath(GroupFile), Path.GetFullPath(Other));
+        var (service, _, other) = await OpenedGroup();
+        var before = File.ReadAllBytes(Other);
+        other!.Description = "changed, so the tab confirms replacing the project";
+        var text = File.ReadAllText(Other) + "Description=\"from the tab\"\r\n";
+
+        var apply = () => service.ApplyProjectFileText(other, text, before, () =>
+        {
+            File.Delete(Other);
+            File.CreateSymbolicLink(Other, elsewhere);
+            return Task.FromResult(true);
+        });
+
+        await apply.Should().ThrowAsync<OperationCanceledException>();
+        asked.Should().BeEmpty("consent was kept for the file as it was");
+        File.ReadAllText(elsewhere).Should().Be("elsewhere\r\n");
+        new FileInfo(Other).LinkTarget.Should().Be(elsewhere);
+        status.Should().ContainSingle().Which.Should().StartWith(GroupNotSaved).And.Contain("O.vbp");
+        Loaded("O").Should().BeSameAs(other);
+    }
+
     // A project file that became a link to another computer after the group opened is refused, with nothing asked of the
     // developer or of that computer, and consent kept for it changes nothing (#5983, as #5998 for members). The check for
     // a change made outside HexIDE doesn't read it either: it would follow the link.

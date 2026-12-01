@@ -45,7 +45,14 @@ public partial class ProjectService
 
         // Reopen asks about the members before this callback can write. In particular, Cancel there
         // must not leave a new project file on disk beside the old, still-open project model.
-        await ReopenFromDisk(project, path, () => AtomicWriteText(path, text, proposed.ProjectFileBytes));
+        await ReopenFromDisk(project, path, () =>
+        {
+            // The reload question, the replace confirmation and the member questions were all awaited since the check
+            // above, so where the write lands is judged again, with no question, just before it (#5983).
+            if (!StillMayWrite(project, path))
+                throw new OperationCanceledException();
+            AtomicWriteText(path, text, proposed.ProjectFileBytes);
+        });
         return true;
     });
 

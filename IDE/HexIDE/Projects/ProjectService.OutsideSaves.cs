@@ -283,24 +283,39 @@ public partial class ProjectService
         // The question was awaited, so where the write would land is judged again, as DropUnapprovedOutside does for
         // members: a link changed while the question was open can't take the write off this computer, or anywhere the Yes
         // didn't cover.
-        if (NotLocal(destinations[0], destinations))
-            return RefusedNotLocal();
-        return Unapproved(destinations[0], destinations, out _) is { Count: > 0 } ? Declined() : true;
+        return StillMayWrite(document, path);
 
-        bool RefusedNotLocal()
+        bool RefusedNotLocal() => RefuseOne(document, name, notLocal: true);
+        bool Declined() => RefuseOne(document, name, notLocal: false);
+    }
+
+    /// <summary>
+    /// Whether a file written by its own command may still be written where it lands now, judged again with no question.
+    /// For a write that follows awaited steps after <see cref="MayWriteAlone"/>: a link changed meanwhile can't take it off
+    /// this computer, or anywhere consent doesn't cover. When it may not, the status bar says why.
+    /// </summary>
+    private bool StillMayWrite(object document, string path)
+    {
+        List<Destination> destinations = [new(document, path)];
+        var name = Shown(Path.GetFileName(path));
+        if (NotLocal(destinations[0], destinations))
+            return RefuseOne(document, name, notLocal: true);
+        return Unapproved(destinations[0], destinations, out _) is { Count: > 0 } ? RefuseOne(document, name, notLocal: false) : true;
+    }
+
+    // Says why one file wasn't written, and answers false.
+    private bool RefuseOne(object document, string name, bool notLocal)
+    {
+        if (notLocal)
         {
             Log.Warning("ProjectService: not writing {File}, as it leads outside this computer's own drives", name);
             eventBus.Publish(new StatusMessageEvent(string.Format(localization.GetString("Str.StatusBar.SaveOutside.NotLocal"), name)));
             return false;
         }
-
-        bool Declined()
-        {
-            Log.Information("ProjectService: not writing {File} outside {Folder} without consent", name, OutsideOf([document]));
-            eventBus.Publish(new StatusMessageEvent(string.Format(localization.GetString(document is ProjectDefinition
-                ? "Str.StatusBar.SaveOutside.GroupNotSaved" : "Str.StatusBar.SaveOutside.NotSaved"), name)));
-            return false;
-        }
+        Log.Information("ProjectService: not writing {File} outside {Folder} without consent", name, OutsideOf([document]));
+        eventBus.Publish(new StatusMessageEvent(string.Format(localization.GetString(document is ProjectDefinition
+            ? "Str.StatusBar.SaveOutside.GroupNotSaved" : "Str.StatusBar.SaveOutside.NotSaved"), name)));
+        return false;
     }
 
     private static string Shown(string name) => HexIDE.IDE.CodeTrust.Shown(name, most: 260);
