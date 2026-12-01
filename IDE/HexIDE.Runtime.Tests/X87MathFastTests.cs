@@ -93,10 +93,13 @@ public class X87MathFastTests
     }
 
     [Fact(Timeout = 300_000)]
+    [Trait("Category", "Timing")]
     public async Task Release_fast_paths_cost_at_most_a_tenth_of_the_full_model()
     {
         // Performance is a Release contract (#5337). Build the same source optimized,
         // even when this suite is Debug, rather than timing unoptimized operators.
+        // To skip locally (#5418):
+        // pwsh scripts/test.ps1 IDE/HexIDE.Runtime.Tests/ -- --filter-not-trait "Category=Timing"
         var root = new DirectoryInfo(AppContext.BaseDirectory);
         while (root is not null && !File.Exists(Path.Join(root.FullName, "CLAUDE.md")))
             root = root.Parent;
