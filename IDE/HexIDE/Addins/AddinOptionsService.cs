@@ -8,9 +8,9 @@ using System.Runtime.CompilerServices;
 namespace HexIDE.Addins;
 
 /// <summary>
-/// Collects add-in-contributed Options pages, keyed by the contributing assembly's path
-/// (captured from the add-in that calls <see cref="RegisterOptionsPage"/>). The Options dialog
-/// looks a page up by the add-in's <see cref="AddinInfo.AssemblyPath"/>.
+/// Collects add-in-contributed Options pages. A packaged add-in's host registers its page under the
+/// package directory. For callers outside that route, the key is the contributing assembly's path.
+/// The Options dialog looks a page up by the add-in's <see cref="AddinInfo.AssemblyPath"/>.
 /// </summary>
 public sealed class AddinOptionsService : IOptionsPageContributor
 {
@@ -38,11 +38,13 @@ public sealed class AddinOptionsService : IOptionsPageContributor
         RegisterOptionsPage(factory, Assembly.GetCallingAssembly());
 
     /// <summary>For the host an add-in is given, which registers on the add-in's behalf and passes its assembly on (#5661).</summary>
-    internal IOptionsPageHandle RegisterOptionsPage(Func<object> factory, Assembly caller)
+    internal IOptionsPageHandle RegisterOptionsPage(Func<object> factory, Assembly caller) =>
+        RegisterOptionsPage(factory, caller.Location);
+
+    internal IOptionsPageHandle RegisterOptionsPage(Func<object> factory, string path)
     {
         ArgumentNullException.ThrowIfNull(factory);
-        var path = Normalize(caller.Location);
-        var registration = new Registration(path, factory);
+        var registration = new Registration(Normalize(path), factory);
         _pages.Add(registration);
         var handle = new Handle(() => _pages.Remove(registration));
         AddinInitializationScope.Record(handle.Dispose);
@@ -53,7 +55,7 @@ public sealed class AddinOptionsService : IOptionsPageContributor
     public Func<object>? GetFactoryFor(string addinAssemblyPath)
     {
         var norm = Normalize(addinAssemblyPath);
-        return _pages.FirstOrDefault(p => string.Equals(p.Path, norm, StringComparison.OrdinalIgnoreCase))?.Factory;
+        return _pages.FirstOrDefault(p => string.Equals(p.Path, norm, StringComparison.Ordinal))?.Factory;
     }
 
     private static string Normalize(string path)

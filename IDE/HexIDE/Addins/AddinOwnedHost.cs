@@ -35,7 +35,7 @@ internal sealed class AddinOwnedHost(IHexIdeHost host, IToolWindowContributor to
     public IEditorAccess Editor => host.Editor;
     public IProjectAccess Project => host.Project;
     public IDiagnosticsAccess Diagnostics => host.Diagnostics;
-    public IOptionsPageContributor Options { get; } = new TrackedOptions(host.Options, handle => Track(host, origin, handle));
+    public IOptionsPageContributor Options { get; } = new TrackedOptions(host, origin, handle => Track(host, origin, handle));
     // HexIDE's own add-ins only (#4257): the caller supplies the approval callback, so any other add-in could answer yes for
     // the person. A developer-unsigned add-in exists only in a Debug build's developer mode, as RegisteredAddinTitle allows.
     public IServerChatTools ServerChatTools =>
@@ -79,15 +79,23 @@ internal sealed class AddinOwnedHost(IHexIdeHost host, IToolWindowContributor to
             track(tools.Register(id, title, icon, factory));
     }
 
-    // The Options service keys a page by the assembly that registered it, so the add-in's is passed on, as the menus' is.
-    private sealed class TrackedOptions(IOptionsPageContributor options, Func<IOptionsPageHandle, IOptionsPageHandle> track)
+    // An Options row names its package directory. An owner outside a package still passes its calling assembly on (#5661).
+    private sealed class TrackedOptions(IHexIdeHost host, AddinOrigin owner, Func<IOptionsPageHandle, IOptionsPageHandle> track)
         : IOptionsPageContributor
     {
+        private readonly IOptionsPageContributor _options = host.Options;
+
         [MethodImpl(MethodImplOptions.NoInlining)]
-        public IOptionsPageHandle RegisterOptionsPage(Func<object> factory) =>
-            track(options is AddinOptionsService service
-                ? service.RegisterOptionsPage(factory, Assembly.GetCallingAssembly())
-                : options.RegisterOptionsPage(factory));
+        public IOptionsPageHandle RegisterOptionsPage(Func<object> factory)
+        {
+            if (_options is not AddinOptionsService service)
+                return track(_options.RegisterOptionsPage(factory));
+
+            var packageDirectory = (host.Registry as AddinRegistry)?.PackageDirectoryOf(owner);
+            return track(packageDirectory is not null
+                ? service.RegisterOptionsPage(factory, packageDirectory)
+                : service.RegisterOptionsPage(factory, Assembly.GetCallingAssembly()));
+        }
     }
 
     // Each handler is wrapped so a withdrawn add-in stops hearing events, including ones it subscribed after Initialize, which

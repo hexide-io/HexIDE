@@ -5,6 +5,7 @@ using HexIDE.Addins;
 using HexIDE.Conversations;
 using HexIDE.Debugging;
 using HexIDE.Events;
+using HexIDE.Forms.ViewModels.Options;
 using HexIDE.IDE;
 using HexIDE.Localization;
 using HexIDE.Lsp;
@@ -275,12 +276,38 @@ public sealed class PeriodicRevocationTests : IAsyncDisposable
         session.Probe.Host.Menus.Add("Tools", "Late", null, () => session.Probe.Ran++);
     }
 
-    private static string TestAssembly => typeof(PeriodicRevocationTests).Assembly.Location;
+    [Fact]
+    public void A_packaged_add_in_s_factory_is_found_by_its_registry_row()
+    {
+        var session = Load(firstParty: false);
+        using var registry = session.Registry;
+        RegisterLate(session);
+        var info = registry.GetAll().Should().ContainSingle().Which;
+
+        var factory = session.Options.GetFactoryFor(info.AssemblyPath);
+
+        factory.Should().NotBeNull();
+        factory!().Should().Be(ProbePage);
+    }
+
+    [Fact]
+    public void A_packaged_add_in_s_Options_row_shows_its_contributed_page()
+    {
+        var session = Load(firstParty: false);
+        using var registry = session.Registry;
+        RegisterLate(session);
+        var info = registry.GetAll().Should().ContainSingle().Which;
+
+        using var page = new AddinOptionsPageViewModel(registry, info, session.Options.GetFactoryFor(info.AssemblyPath));
+
+        page.HasContributedContent.Should().BeTrue();
+        page.ContributedContent.Should().Be(ProbePage);
+    }
 
     private static void EverythingIsTakenOut(Session session)
     {
         session.ToolWindows.Tools.Should().BeEmpty();
-        session.Options.GetFactoryFor(TestAssembly).Should().BeNull();
+        session.Options.GetFactoryFor(session.Context.PackageDirectory).Should().BeNull();
         session.Templates.Templates.Should().BeEmpty();
         session.Commands.Commands.Should().NotContain(c => c.Id.StartsWith("probe.", StringComparison.Ordinal));
         session.Menus.ToolsItems.Should().BeEmpty();
@@ -292,7 +319,7 @@ public sealed class PeriodicRevocationTests : IAsyncDisposable
         var session = Load(firstParty: false);
         RegisterLate(session);
         session.ToolWindows.Tools.Should().ContainSingle();
-        session.Options.GetFactoryFor(TestAssembly).Should().NotBeNull("the page is keyed by the add-in's assembly, not HexIDE's");
+        session.Options.GetFactoryFor(session.Context.PackageDirectory).Should().NotBeNull("the page is keyed by the add-in's package directory");
         session.Templates.Templates.Should().ContainSingle();
         session.Menus.ToolsItems.Should().HaveCount(2);
 
