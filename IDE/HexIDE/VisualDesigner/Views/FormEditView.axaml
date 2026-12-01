@@ -313,6 +313,9 @@
                                                                   utils:MenuUtils.MenuIcon="{StaticResource Geo.Properties}" />
                                                     </MenuFlyout>
                                                 </Setter>
+                                                <Style Selector="^.line:not(:selected) /template/ ContentPresenter#PART_ContentPresenter">
+                                                    <Setter Property="IsHitTestVisible" Value="False" />
+                                                </Style>
                                             </ControlTheme>
                                         </controls:ControlsContainer.ItemContainerTheme>
                                         <controls:ControlsContainer.ItemTemplate>
@@ -330,6 +333,7 @@
                                         <controls:ControlsContainer.Styles>
                                             <Style Selector="controls|ControlItem"
                                                    x:DataType="visualDesigner:ComponentInstanceViewModel">
+                                                <Setter Property="Classes.line" Value="{CompiledBinding IsLine}" />
                                                 <Setter Property="IsEnabled" Value="{CompiledBinding HasDesignerPreview}" />
                                                 <Setter Property="Width" Value="{CompiledBinding Width, Mode=TwoWay}" />
                                                 <Setter Property="Height" Value="{CompiledBinding Height, Mode=TwoWay}" />

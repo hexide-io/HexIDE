@@ -1,8 +1,10 @@
 using System;
 using System.Collections.Generic;
 using System.Linq;
+using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Controls.Primitives;
+using Avalonia.Input;
 using HexIDE.Runtime.Components;
 using HexIDE.VisualDesigner;
 
@@ -41,6 +43,13 @@ public class ControlsContainer : ListBox
             Selection.Select(index);
         Selection.EndBatchUpdate();
     }
+
+    protected override bool ShouldTriggerSelection(Visual selectable, PointerEventArgs e) =>
+        base.ShouldTriggerSelection(selectable, e)
+        // Avalonia also checks rectangular bounds when selecting. For a Line hit past its box, the
+        // canvas supplies the bounds check so the same input-device and button rules still apply.
+        || selectable is ControlItem item && item.HitsUnselectedLine(e.GetPosition(item))
+            && base.ShouldTriggerSelection(this, e);
 
     private void UpdatePrimaryFlags()
     {

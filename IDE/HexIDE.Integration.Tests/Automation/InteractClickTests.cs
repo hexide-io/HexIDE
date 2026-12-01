@@ -585,7 +585,16 @@ public class InteractClickTests
     [AvaloniaTheory]
     [InlineData(false)]
     [InlineData(true)]
-    public async Task A_line_drag_releases_to_its_adorner_and_records_one_undo_step(bool hold)
+    public Task A_line_drag_releases_to_its_adorner_and_records_one_undo_step(bool hold) =>
+        DragLine(hold, alreadySelected: true);
+
+    [AvaloniaTheory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public Task A_drag_on_an_unselected_line_releases_to_its_adorner_and_records_one_undo_step(bool hold) =>
+        DragLine(hold, alreadySelected: false);
+
+    private static async Task DragLine(bool hold, bool alreadySelected)
     {
         var form = new FormDefinition(new ProjectDefinition(VBProjectType.EXE, "P"), FormComponentClass.Instance, "Form1")
         {
@@ -615,6 +624,8 @@ public class InteractClickTests
         window.Show();
         try
         {
+            if (alreadySelected)
+                vm.SelectedComponent = vm.Components.Single();
             DesignerOverlayTreeTests.Settle(window);
             var item = view.GetVisualDescendants().OfType<ControlItem>().Single();
             // The Line's picture is drawn in a Loaded-priority job after layout (ControlRenderer.DrawContent), as a new Image
@@ -642,7 +653,6 @@ public class InteractClickTests
             string At(double x, double y) => $"{x.ToString(CultureInfo.InvariantCulture)},{y.ToString(CultureInfo.InvariantCulture)}";
             var drag = $"{At(middle.X, middle.Y)} to {At(middle.X + 29.5, middle.Y + 24)}";
 
-            // The Line's Image goes away after this press, but the ResizeAdorner keeps the capture (#5789).
             var outcome = await UiAutomationDriver.FinishAsync(UiAutomationDriver.Interact(item, "click",
                 hold ? drag + " hold" : drag));
             if (hold)
@@ -663,8 +673,12 @@ public class InteractClickTests
             after.Y2.Should().BeGreaterThan(before.Y2, outcome.Detail);
             vm.UndoStack.UndoDescription.Should().Be("Move: Line2", outcome.Detail);
             vm.IsDragging.Should().BeFalse(outcome.Detail);
-            outcome.Detail.Should().Contain("the target 'Image' was removed after the first press")
-                .And.Contain("release received by 'ResizeAdorner[ResizeAdorner]'").And.Contain("(pointer capturer)");
+            if (alreadySelected)
+            {
+                // The Line's Image goes away after this press, but the ResizeAdorner keeps the capture (#5789).
+                outcome.Detail.Should().Contain("the target 'Image' was removed after the first press");
+            }
+            outcome.Detail.Should().Contain("release received by 'ResizeAdorner[ResizeAdorner]'").And.Contain("(pointer capturer)");
 
             vm.UndoStack.Undo();
             Endpoints().Should().Be(before);

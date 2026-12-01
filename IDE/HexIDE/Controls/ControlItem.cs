@@ -3,12 +3,13 @@ using Avalonia.Controls;
 using Avalonia.Controls.Primitives;
 using Avalonia.Input;
 using Avalonia.Interactivity;
+using Avalonia.Rendering;
 using HexIDE.VisualDesigner;
 using Serilog;
 
 namespace HexIDE.Controls;
 
-public class ControlItem : ListBoxItem
+public class ControlItem : ListBoxItem, ICustomHitTest
 {
     public static readonly StyledProperty<bool> IsPrimaryProperty =
         AvaloniaProperty.Register<ControlItem, bool>(nameof(IsPrimary), defaultValue: true);
@@ -40,6 +41,13 @@ public class ControlItem : ListBoxItem
                 adorner.IsPrimary = item.IsPrimary;
         });
     }
+
+    // The template leaves the preview out of hit testing for an unselected Line. The item itself can take
+    // a press beyond the preview's box, at the same ZIndex as the preview.
+    bool ICustomHitTest.HitTest(Point point) => HitsUnselectedLine(point);
+
+    internal bool HitsUnselectedLine(Point point) =>
+        !IsSelected && DataContext is ComponentInstanceViewModel { IsLine: true } line && line.HitTestLine(point);
 
     protected override void OnPointerPressed(PointerPressedEventArgs e)
     {
