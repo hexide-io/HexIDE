@@ -10,6 +10,7 @@ using Avalonia.Interactivity;
 using Avalonia.Threading;
 using HexIDE.IDE;
 using HexIDE.Localization;
+using HexIDE.Runtime.BuiltinTypes;
 using HexIDE.Runtime.Components;
 using HexIDE.Runtime.ProjectElements;
 using HexIDE.Runtime.Serialization;
@@ -156,6 +157,33 @@ public class DesignerKeyboardNavigationTests
               X2 = 1500
               Y1 = 3450
               Y2 = 3450
+           End
+        End
+        Attribute VB_Name = "Form1"
+        """;
+
+    private static string FractionalNudgeFrm(int left = 4100, int width = 1210) => $$"""
+        VERSION 5.00
+        Begin VB.Form Form1
+           ClientWidth = 9600
+           ClientHeight = 7200
+           Begin VB.CommandButton Command1
+              Left = {{left}}
+              Top = 4100
+              Width = {{width}}
+              Height = 515
+           End
+           Begin VB.Frame Frame1
+              Left = 1510
+              Top = 1200
+              Width = 5205
+              Height = 1200
+              Begin VB.CommandButton Command2
+                 Left = 4100
+                 Top = 350
+                 Width = 600
+                 Height = 300
+              End
            End
         End
         Attribute VB_Name = "Form1"
@@ -404,6 +432,76 @@ public class DesignerKeyboardNavigationTests
         finally { window.Close(); }
     }
 
+    // VB6 SP6's fractional Left and Width rows for #6080 are in https://github.com/hexide-io/HexIDE/pull/6079.
+    [AvaloniaTheory]
+    [InlineData(4090, "Ctrl+Right", false, 4110, 4100, 1210, 515)]
+    [InlineData(4100, "Ctrl+Right", false, 4110, 4100, 1210, 515)]
+    [InlineData(4090, "Ctrl+Left", false, 4080, 4100, 1210, 515)]
+    [InlineData(4100, "Shift+Right", false, 4100, 4100, 1230, 515)]
+    [InlineData(4100, "Ctrl+Right", true, 4215, 4100, 1210, 515)]
+    [InlineData(3400, "Ctrl+Right", false, 3420, 4100, 1210, 515)]
+    // Reasoned for #6080: Top and Height use the same rule as Left and Width.
+    [InlineData(4100, "Ctrl+Down", false, 4100, 4110, 1210, 515)]
+    [InlineData(4100, "Shift+Down", false, 4100, 4100, 1210, 525)]
+    public void Arrow_shortcut_steps_from_the_nearest_pixel(int left, string key, bool grid,
+        int expectedLeft, int expectedTop, int expectedWidth, int expectedHeight)
+    {
+        var (vm, view, window) = Designed(FractionalNudgeFrm(left), grid);
+        try
+        {
+            var control = vm.Components.Single(c => c.Name == "Command1");
+            SelectForKeys(vm, view, control);
+
+            PressArrows(window, key);
+
+            var expected = ((double)expectedLeft, (double)expectedTop, (double)expectedWidth, (double)expectedHeight);
+            GeometryInTwips(control).Should().Be(expected);
+            vm.UndoStack.Undo();
+            GeometryInTwips(control).Should().Be(((double)left, 4100.0, 1210.0, 515.0));
+            vm.CanUndo.Should().BeFalse();
+            vm.UndoStack.Redo();
+            GeometryInTwips(control).Should().Be(expected);
+        }
+        finally { window.Close(); }
+    }
+
+    // Reasoned for #6080: round the child's position in the Frame, whose own origin is fractional.
+    [AvaloniaFact]
+    public void Arrow_move_rounds_the_childs_position_in_its_container()
+    {
+        var (vm, view, window) = Designed(FractionalNudgeFrm());
+        try
+        {
+            var child = vm.Components.Single(c => c.Name == "Command2");
+            SelectForKeys(vm, view, child);
+            Twips(child.Left).Should().Be(5610); // The two fractions add up to a whole canvas pixel.
+
+            PressArrows(window, "Ctrl+Right");
+
+            GeometryInTwips(child).Should().Be((4110.0, 350.0, 600.0, 300.0));
+        }
+        finally { window.Close(); }
+    }
+
+    [AvaloniaTheory]
+    [InlineData(20, 20)]
+    [InlineData(29, 15)]
+    public void Arrow_shrink_checks_the_rounded_size(int width, int expectedWidth)
+    {
+        var (vm, view, window) = Designed(FractionalNudgeFrm(width: width));
+        try
+        {
+            var control = vm.Components.Single(c => c.Name == "Command1");
+            SelectForKeys(vm, view, control);
+
+            PressArrows(window, "Shift+Left");
+
+            GeometryInTwips(control).Should().Be((4100.0, 4100.0, (double)expectedWidth, 515.0));
+            vm.CanUndo.Should().Be(expectedWidth != width);
+        }
+        finally { window.Close(); }
+    }
+
     [AvaloniaTheory]
     [InlineData(false, "Ctrl+Right Shift+Right", 17, 113, 82, 82)]
     [InlineData(true, "Ctrl+Right", 25, 120, 82, 81)]
@@ -642,4 +740,9 @@ public class DesignerKeyboardNavigationTests
     private static (double X1, double X2, double Y1, double Y2) Endpoints(ComponentInstanceViewModel line) =>
         (line.Instance[VBProperties.X1Property], line.Instance[VBProperties.X2Property],
             line.Instance[VBProperties.Y1Property], line.Instance[VBProperties.Y2Property]);
+
+    private static (double Left, double Top, double Width, double Height) GeometryInTwips(ComponentInstanceViewModel control) =>
+        (Twips(control.RelativeLeft), Twips(control.RelativeTop), Twips(control.Width), Twips(control.Height));
+
+    private static double Twips(double pixels) => Math.Round(pixels * VBScaleModeExtensions.PixelToTwips, 6);
 }

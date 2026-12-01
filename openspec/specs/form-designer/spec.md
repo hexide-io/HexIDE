@@ -882,22 +882,22 @@ that is abandoned and let go where it began leaves its control where it was.
 ### Requirement: Move and resize selected controls from the keyboard
 
 With focus in the designer and Lock Controls off, arrows with the platform command modifier SHALL move
-selected controls, and Shift+arrows SHALL resize them. Both step from the current geometry by one designer
-pixel with Align Controls to Grid off, or by the grid width horizontally and grid height vertically with
-it on. [#6](https://github.com/hexide-io/HexIDE/issues/6), [oracle PR #6058](https://github.com/hexide-io/HexIDE/pull/6058)
+selected controls, and Shift+arrows SHALL resize them. The step starts at the nearest whole designer
+pixel on the affected axis. A Line or a half-pixel tie uses the current value. The step is one pixel
+with Align Controls to Grid off, or the grid width or height for that axis with it on.
 
 #### Scenario: Move with the grid off
 
 - **GIVEN** Align Controls to Grid is off and a control is selected
 - **WHEN** the platform command modifier and an arrow key are pressed
-- **THEN** the control moves one pixel in that direction in its container's coordinates, which can become negative
+- **THEN** the control steps one pixel in that direction from its starting position in its container's coordinates, which can become negative
 - **AND** both endpoints of a selected Line move by that step
 
 #### Scenario: Move with the grid on
 
 - **GIVEN** Align Controls to Grid is on with a 4 × 8 pixel grid
 - **WHEN** the platform command modifier and Right, then Down, are pressed
-- **THEN** each selected control moves four pixels right and eight pixels down from its starting position
+- **THEN** each selected control steps four pixels right and eight pixels down from its starting position on each axis
 - **AND** a control inside a Frame, PictureBox or SSTab moves in its container's coordinates
 - **AND** a selected child of a selected container moves with the container, retaining its relative position
 
@@ -905,14 +905,14 @@ it on. [#6](https://github.com/hexide-io/HexIDE/issues/6), [oracle PR #6058](htt
 
 - **GIVEN** Align Controls to Grid is off
 - **WHEN** Shift and an arrow key are pressed
-- **THEN** Right and Down increase the selected controls' width and height respectively by one pixel, and Left and Up decrease them by one pixel
+- **THEN** Right and Down add one pixel to the starting width and height respectively, and Left and Up subtract one pixel
 - **AND** a selected Line keeps its endpoints
 
 #### Scenario: Resize with the grid on
 
 - **GIVEN** Align Controls to Grid is on and selected controls have sizes between grid steps
 - **WHEN** Shift and an arrow key are pressed
-- **THEN** their width changes by one grid width or their height by one grid height, starting at their current sizes
+- **THEN** one grid width or height is added to or subtracted from the starting size on that axis after rounding
 - **AND** if any resulting size would be under one pixel in either dimension, the whole press leaves the selection and geometry intact
 
 #### Scenario: No control is available to edit
@@ -929,6 +929,9 @@ it on. [#6](https://github.com/hexide-io/HexIDE/issues/6), [oracle PR #6058](htt
 
 VB6 records no keyboard move or resize for Undo. HexIDE deliberately records these edits as it does
 drags, so undoing and redoing an earlier drag cannot silently discard the intervening keyboard edit.
+
+[#6](https://github.com/hexide-io/HexIDE/issues/6), [#6080](https://github.com/hexide-io/HexIDE/issues/6080),
+[oracle PR #6058](https://github.com/hexide-io/HexIDE/pull/6058), [oracle PR #6079](https://github.com/hexide-io/HexIDE/pull/6079)
 
 ### Requirement: Menu Editor name validation
 
