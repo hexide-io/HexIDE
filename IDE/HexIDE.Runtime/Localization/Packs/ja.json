@@ -2,6 +2,7 @@
   "name": "Japanese",
   "direction": "ltr",
   "strings": {
+    "Str.ProjectLoad.NestingLimit": "行 {0}: {1} でコントロールの入れ子レベルの上限を超えました。",
     "Str.ProjectLoad.PropertyNotSet": "行 {0}: {2} のプロパティ {1} を設定できませんでした。",
     "Str.ProjectType.StandardEXE": "標準 EXE",
     "Str.ProjectType.ActiveXEXE": "ActiveX EXE",

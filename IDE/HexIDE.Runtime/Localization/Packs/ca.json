@@ -2,6 +2,7 @@
   "name": "Catalan",
   "direction": "ltr",
   "strings": {
+    "Str.ProjectLoad.NestingLimit": "Línia {0}: s’ha superat el nivell màxim d’imbricació de controls amb {1}.",
     "Str.ProjectLoad.PropertyNotSet": "Línia {0}: no s’ha pogut definir la propietat {1} de {2}.",
     "Str.ProjectType.StandardEXE": "EXE estàndard",
     "Str.ProjectType.ActiveXEXE": "EXE ActiveX",

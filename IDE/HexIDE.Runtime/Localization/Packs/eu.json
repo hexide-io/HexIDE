@@ -2,6 +2,7 @@
   "name": "Basque",
   "direction": "ltr",
   "strings": {
+    "Str.ProjectLoad.NestingLimit": "{0}. lerroa: kontrolen gehieneko habiaratze-maila gainditu da {1} kontrolarekin.",
     "Str.ProjectLoad.PropertyNotSet": "{0}. lerroa: ezin izan da {2} elementuaren {1} propietatea ezarri.",
     "Str.ProjectType.StandardEXE": "EXE estandarra",
     "Str.ProjectType.ActiveXEXE": "ActiveX EXE",

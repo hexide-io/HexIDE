@@ -2,6 +2,7 @@
   "name": "Estonian",
   "direction": "ltr",
   "strings": {
+    "Str.ProjectLoad.NestingLimit": "Rida {0}: juhtelementide suurim pesastustase on elemendiga {1} ületatud.",
     "Str.ProjectLoad.PropertyNotSet": "Rida {0}: omadust {1} elemendis {2} ei saanud määrata.",
     "Str.ProjectType.StandardEXE": "Standardne EXE",
     "Str.ProjectType.ActiveXEXE": "ActiveX EXE",

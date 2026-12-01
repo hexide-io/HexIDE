@@ -2,6 +2,7 @@
   "name": "Lithuanian",
   "direction": "ltr",
   "strings": {
+    "Str.ProjectLoad.NestingLimit": "{0} eilutė: valdiklis {1} viršijo didžiausią valdiklių įdėjimo lygį.",
     "Str.ProjectLoad.PropertyNotSet": "{0} eilutė: nepavyko nustatyti {2} ypatybės {1}.",
     "Str.ProjectType.StandardEXE": "Standartinė EXE",
     "Str.ProjectType.ActiveXEXE": "ActiveX EXE",

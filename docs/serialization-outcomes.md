@@ -38,17 +38,17 @@ shortcuts) is the canonical example: the form still opens perfectly in HexIDE.
 
 ## Refused load errors
 
-A designer file whose components nest deeper than 100 is refused before recursive component loading
-(outcome 0), naming the control, its depth and the limit. The form itself counts as depth 1. This is
-HexIDE's safety bound, decided in [#5937](https://github.com/hexide-io/HexIDE/issues/5937), not a VB6 rule.
-VB6's own limit is lower: it drops a control more than 24 levels below the form, depth 25 in this count, with a
-load error ([#5942](https://github.com/hexide-io/HexIDE/issues/5942)). [#5948](https://github.com/hexide-io/HexIDE/issues/5948)
-brings HexIDE's load into line with it.
+A `VB.UserControl`, `VB.PropertyPage` or `VB.MDIForm` whose components nest deeper than 100 is refused
+before recursive component loading (outcome 0), naming the control, its depth and the limit. The root
+counts as depth 1. This remains HexIDE's safety bound from
+[#5937](https://github.com/hexide-io/HexIDE/issues/5937); VB6's rule for these roots is unmeasured
+([#6016](https://github.com/hexide-io/HexIDE/issues/6016)).
 
 ## Recovered load errors
 
 | Input | Load and run | Save |
 |---|---|---|
+| A `VB.Form` control at level 25 below the form | Drops that control and its entire subtree before validation or recursive loading. Logs `Line N: Maximum nesting level for controls exceeded with Name.` once per dropped control, in file order, at its first child's `Begin` or its own `End` after its properties. Level 24 loads without errors. | Requires Save As and preserves the original bytes and modification time. Only kept citations count towards the binary save gate. |
 | A control's negative Width or Height | Reads 0, with `Line N: Property Width/Height in Control could not be set.` at the control's Begin line; the designer remains editable and F5 runs | Save, Save Project and Save Project Group ask for a new form path. Cancellation writes nothing; noninteractive in-place writes refuse. After Save As, normal saves resume. The original bytes and modification time stay unchanged. |
 | A readable property followed in the same component by an unreadable duplicate matching #4317's refusal shapes | Keeps the readable value and logs the existing invalid-value error; the form remains editable | Requires Save As, writing one line with the model's value and leaving the source bytes and modification time unchanged. |
 
@@ -56,6 +56,14 @@ Measured in VB6 SP6's IDE: [oracle PR #4350](https://github.com/hexide-io/HexIDE
 recorded in [#4179's revised decision](https://github.com/hexide-io/HexIDE/issues/4179).
 Zero and small sizes and negative positions retain their existing behaviour; size floors are separate.
 This recovery uses `FormDefinition.LoadedWithErrors`, independently of the read-only faithful-save gate.
+
+The form nesting boundary, diagnostic line and subtree drop follow the
+[VB6 SP6 measurements](vb6-fidelity-oracle/how-deep-controls-nest-in-a-form.md)
+([#6004](https://github.com/hexide-io/HexIDE/issues/6004), completing #5948). The form itself is depth 1,
+so level 25 is depth 26. Applying the rule inside carried controls, reporting multiple drops and excluding
+dropped companion citations are reasoned recovery policies, not additional VB6 measurements. Tab-index
+normalization and dropped controls' event procedures retain their existing handling; VB6's behaviour for
+those is unmeasured ([#6016](https://github.com/hexide-io/HexIDE/issues/6016)).
 
 Duplicate recovery follows [#4096's IDE measurement](https://github.com/hexide-io/HexIDE/issues/4096#issuecomment-6915523429)
 and [#4317's scoped decision](https://github.com/hexide-io/HexIDE/issues/4317), using the refused-text

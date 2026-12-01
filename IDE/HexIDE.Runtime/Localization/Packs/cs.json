@@ -2,6 +2,7 @@
   "name": "Czech",
   "direction": "ltr",
   "strings": {
+    "Str.ProjectLoad.NestingLimit": "Řádek {0}: u ovládacího prvku {1} byla překročena maximální úroveň vnoření ovládacích prvků.",
     "Str.ProjectLoad.PropertyNotSet": "Řádek {0}: vlastnost {1} v {2} se nepodařilo nastavit.",
     "Str.ProjectType.StandardEXE": "Standardní EXE",
     "Str.ProjectType.ActiveXEXE": "ActiveX EXE",

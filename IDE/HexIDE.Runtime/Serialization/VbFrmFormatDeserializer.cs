@@ -161,12 +161,20 @@ public class VbFrmFormatDeserializer
                     if (componentStack.Count == 0)
                         rootComponent = component;
                     else
-                        componentStack.Peek().SubComponents.Add(component);
+                    {
+                        var parent = componentStack.Peek();
+                        if (parent.PropertiesEndLine == 0)
+                            parent.PropertiesEndLine = lineNumber;
+                        parent.SubComponents.Add(component);
+                    }
                     componentStack.Push(component);
                 }
                 else if (line.StartsWith("End"))
                 {
-                    componentStack.Pop();
+                    var component = componentStack.Pop();
+                    if (component.PropertiesEndLine == 0)
+                        component.PropertiesEndLine = lineNumber;
+                    component.EndLine = lineNumber;
                     if (componentStack.Count == 0)
                     {
                         // The root End closes the designer half. Everything from here is the code body, so

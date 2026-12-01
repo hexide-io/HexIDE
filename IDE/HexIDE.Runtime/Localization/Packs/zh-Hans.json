@@ -2,6 +2,7 @@
   "name": "Chinese (Simplified)",
   "direction": "ltr",
   "strings": {
+    "Str.ProjectLoad.NestingLimit": "第 {0} 行：{1} 超出了控件的最大嵌套级别。",
     "Str.ProjectLoad.PropertyNotSet": "第 {0} 行：无法设置 {2} 的属性 {1}。",
     "Str.ProjectType.StandardEXE": "标准 EXE",
     "Str.ProjectType.ActiveXEXE": "ActiveX EXE",
