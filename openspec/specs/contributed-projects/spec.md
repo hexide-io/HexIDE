@@ -100,9 +100,26 @@ named. A host document's code module SHALL be loaded as a class module with its 
 A read that fails SHALL open nothing and say why, with the add-in's message. The project SHALL record the add-in's
 manifest id, and show its title.
 
+The add-in builds its members' paths from a project file that may have come with a download, so each SHALL be judged by
+the rule a `.vbp`'s member lines follow (`project-file-format`) before anything touches it (#5959). A member that names
+another computer, or on Windows a device or a file stream, SHALL be left out and named, and one on the share the project
+file was opened from SHALL open. A form's companion that is a link leading to another computer SHALL be read as absent, and named.
+
 #### Scenario: An .rdproj opens
 - **WHEN** the user opens an `.rdproj` an add-in reads
 - **THEN** its modules, references and folders are in the Project Explorer, and its code opens in code windows
+
+#### Scenario: A member on another computer
+- **WHEN** an add-in lists a member at `\\host\share\Remote.bas`, or on Windows one naming a device or a file stream
+- **THEN** nothing touches it, and it is left out and named, as an unreadable member is
+
+#### Scenario: A contributed project on a network share
+- **WHEN** the project file itself was opened from a network share
+- **THEN** its members on that same share open as before
+
+#### Scenario: A form's companion linked to another computer
+- **WHEN** the companion beside a form is a link that leads to another computer
+- **THEN** it is not read, the load names it, and the form opens without it
 
 ### Requirement: An add-in's project type SHALL be able to carry forms
 A project type SHALL be able to list a member as a form and supply what reads one, from the file's text and companion. The
@@ -271,7 +288,9 @@ same change to a `.vbp` project would be, so the Project Explorer, the language-
 follow it:
 - a member removed SHALL be unloaded as Remove unloads one, its window closed and the language server told, after an
   offer to save its unsaved edits;
-- a member moved SHALL keep its unsaved edits unsaved, and its window and the language server SHALL take its new name.
+- a member moved SHALL keep its unsaved edits unsaved, and its window and the language server SHALL take its new name;
+- a member added at, or moved to, a path the project may not open, as at open, SHALL NOT be touched: the addition SHALL
+  be left out and named, and the move ignored (#5959).
 
 The changes handle SHALL say when the project is closed or its open failed, without running the add-in's handlers on
 the thread that closed it; reports after that SHALL be dropped. An exit that closes no project, as one forced without the
@@ -284,3 +303,7 @@ save prompt, ends the add-in with the process and SHALL NOT be signalled.
 #### Scenario: Added then removed
 - **WHEN** the add-in reports a module added and then the same module removed
 - **THEN** the module is not in the project
+
+#### Scenario: The add-in reports a member on another computer
+- **WHEN** the add-in reports a member added at, or moved to, a path on another computer
+- **THEN** nothing touches that path: the addition is left out and named, and the member stays where it was

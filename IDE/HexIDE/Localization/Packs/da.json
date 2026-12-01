@@ -147,6 +147,7 @@
     "Str.ContributedProject.MembershipReadOnly": "{0} åbnes af {1}: dets filer tilføjes og fjernes af det program, det hører til, ikke af HexIDE.",
     "Str.ContributedProject.RemovedWithChanges": "{0} blev taget ud af {1} af det program, det hører til. Vil du gemme dine ændringer først?",
     "Str.ContributedProject.NameTaken": "{0} blev udeladt: {1} er allerede navnet på et modul i {2}.",
+    "Str.ContributedProject.MemberRefused": "Ikke åbnet, fordi den angiver en anden computer, en enhed eller en filstrøm: {0}",
     "Str.ContributedProject.PropertiesReadOnly": "{0} åbnes af {1}: dets egenskaber angives af det program, det hører til, ikke af HexIDE.",
     "Str.ContributedProject.ReferencesReadOnly": "{0} åbnes af {1}: dets referencer angives af det program, det hører til, ikke af HexIDE.",
     "Str.ContributedProject.ComponentsReadOnly": "{0} åbnes af {1}: dets komponenter angives af det program, det hører til, ikke af HexIDE.",

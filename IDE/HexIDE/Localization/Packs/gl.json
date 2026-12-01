@@ -186,6 +186,7 @@
     "Str.ContributedProject.MembershipReadOnly": "{0} ábreo {1}: os seus ficheiros engádeos e quítaos o programa ao que pertence, non HexIDE.",
     "Str.ContributedProject.RemovedWithChanges": "O programa ao que pertence {1} quitou {0} do proxecto. Quere gardar antes os seus cambios?",
     "Str.ContributedProject.NameTaken": "Omitiuse {0}: {1} xa é o nome dun módulo de {2}.",
+    "Str.ContributedProject.MemberRefused": "Non se abriu porque indica outro ordenador, un dispositivo ou un fluxo de ficheiro: {0}",
     "Str.ContributedProject.PropertiesReadOnly": "{0} ábreo {1}: as súas propiedades defíneas o programa ao que pertence, non HexIDE.",
     "Str.ContributedProject.ReferencesReadOnly": "{0} ábreo {1}: as súas referencias defíneas o programa ao que pertence, non HexIDE.",
     "Str.ContributedProject.ComponentsReadOnly": "{0} ábreo {1}: os seus compoñentes defíneos o programa ao que pertence, non HexIDE.",

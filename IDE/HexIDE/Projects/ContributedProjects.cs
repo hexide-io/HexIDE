@@ -547,7 +547,7 @@ public sealed partial class ContributedProjects
             {
                 await AddMemberAsync(project, member, hostAnsi, fileRead, localization, problems);
             }
-            catch (MemberNameTakenException ex)
+            catch (MemberLeftOutException ex)
             {
                 omitted = true;
                 problems.Add(ex.Message);
@@ -581,11 +581,15 @@ public sealed partial class ContributedProjects
     /// <exception cref="MemberNameTakenException">
     /// Another member has its name, which VB6 refuses as <c>Name conflicts with existing module</c>: it is left out.
     /// </exception>
+    /// <exception cref="MemberLeftOutException">The project may not reach it (<see cref="MayOpen"/>): it is left out.</exception>
     internal async Task<object?> AddMemberAsync(ProjectDefinition project, AddinProjectMember member, Vb6TextEncoding hostAnsi,
         Action<string, byte[]>? fileRead, ILocalizationService localization, ICollection<string>? readProblems = null)
     {
         if (!Path.IsPathFullyQualified(member.Path))
             throw new ArgumentException($"'{member.Path}' is not a full path.");
+        // Before anything touches it, whatever its kind: even asking whether a network path exists contacts the host.
+        if (!MayOpen(project, member.Path))
+            throw new MemberLeftOutException(Refusal(localization, member.Path));
         // A member's save would write over the project's own file.
         if (IsTheProjectFile(project, member.Path))
             throw new ArgumentException($"'{member.Path}' is the project's own file, so it can't be one of its members.");
@@ -637,6 +641,13 @@ public sealed partial class ContributedProjects
         var bytes = await ReadFile(path);
         var read = Vb6TextFile.ReadDocument(bytes, null, hostAnsi);
         var companionPath = reader.CompanionPath(path);
+        // Its format names it beside the file, but it can be a link (#5946). One the project may not reach is read as absent,
+        // and the load says so.
+        if (companionPath is not null && !MayOpen(project, companionPath))
+        {
+            readProblems?.Add(Refusal(localization, companionPath));
+            companionPath = null;
+        }
         var companion = companionPath is not null && File.Exists(companionPath) ? await ReadFile(companionPath) : null;
 
         var problems = new ProjectService.DeserializeErrorSink(localization);
@@ -695,8 +706,47 @@ public sealed partial class ContributedProjects
         ?? (object?)project.Forms.FirstOrDefault(form => form.AbsolutePath is { } at && HostFilePath.Equals(at, path))
         ?? project.RelatedDocuments.FirstOrDefault(document => document.AbsolutePath is { } at && HostFilePath.Equals(at, path));
 
+    /// <summary>
+    /// Whether a file an add-in's project names may be opened (#5959), by the rule a .vbp's member lines follow (#5943):
+    /// <see cref="ProjectPathReach.MayOpen"/>, with the project file's folder as the owner. An add-in builds these paths from
+    /// a project file that may have come with a download, and opening one on a share has Windows offer that host the user's
+    /// credentials. Nothing is touched to decide, beyond reading the links on the way to a local path.
+    /// </summary>
+    internal static bool MayOpen(ProjectDefinition project, string path)
+    {
+        try
+        {
+            var full = Path.GetFullPath(path);
+            var owner = project.AbsolutePath is { } own ? Path.GetDirectoryName(own) ?? "" : "";
+            // An add-in hands over full paths, with no text as a project file wrote them. One on the project folder's own
+            // root is judged relative to that folder, as a .vbp's line would be written, so the root of a share the project
+            // is on is left to the same-share rule. Any other is judged as given: outside Windows, GetFullPath reads
+            // "//host/share" as "/host/share", which LocalPath refuses to trust (#5932).
+            var written = owner.Length > 0 && SameRoot(path, full, owner) ? Path.GetRelativePath(owner, full) : path;
+            return ProjectPathReach.MayOpen(written, full, owner);
+        }
+        catch (Exception ex) when (ex is ArgumentException or NotSupportedException or PathTooLongException)
+        {
+            return false;
+        }
+    }
+
+    // Whether a path, as given and in full, is on the folder's root. One given with two leading separators is on the root
+    // only of a folder that has them too: elsewhere than Windows its full form has lost them.
+    private static bool SameRoot(string path, string full, string folder) =>
+        TwoSeparators(path) == TwoSeparators(folder)
+        && string.Equals(Path.GetPathRoot(full), Path.GetPathRoot(folder), StringComparison.OrdinalIgnoreCase);
+
+    private static bool TwoSeparators(string path) => path.Length >= 2 && path[0] is '\\' or '/' && path[1] is '\\' or '/';
+
+    private static string Refusal(ILocalizationService localization, string path) =>
+        string.Format(localization.GetString("Str.ContributedProject.MemberRefused"), path);
+
+    /// <summary>A member left out, with why, for the user: the project may not reach it, or another has its name.</summary>
+    internal class MemberLeftOutException(string message) : Exception(message);
+
     /// <summary>A member left out because another has its name; the message says which, for the user.</summary>
-    internal sealed class MemberNameTakenException(string message) : Exception(message);
+    internal sealed class MemberNameTakenException(string message) : MemberLeftOutException(message);
 
     // The module's Attribute VB_Name, which names it; the project file does not.
     private static string? NameOf(string source) => VbName().Match(source) is { Success: true } match ? match.Groups[1].Value : null;

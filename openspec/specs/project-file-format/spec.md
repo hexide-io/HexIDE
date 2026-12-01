@@ -278,8 +278,8 @@ leave it when its registration is disposed.
 
 ### Requirement: A project SHALL open only members it may reach
 Loading a project SHALL judge each member path the project file names, a related document's included, before anything
-touches it, and SHALL NOT open one that reaches another computer, a device or a file stream (#5920). The load SHALL say
-which members were not opened, and SHALL keep each one's line, as it keeps a missing member's.
+touches it, and SHALL NOT open one that reaches another computer, or on Windows a device or a file stream (#5920,
+#5959). The load SHALL say which members were not opened, and SHALL keep each one's line, as it keeps a missing member's.
 
 #### Scenario: A project names a member on another computer
 - **WHEN** a downloaded `.vbp` holds `Module=Remote; \\host\share\Remote.bas`
@@ -287,7 +287,7 @@ which members were not opened, and SHALL keep each one's line, as it keeps a mis
 - **AND** saving the project writes the line back unchanged
 
 #### Scenario: A member in a file stream
-- **WHEN** a member path holds a `:` anywhere but a drive letter's, such as `Module=Hidden; Hidden.bas:secret`
+- **WHEN** on Windows, a member path holds a `:` anywhere but a drive letter's, such as `Module=Hidden; Hidden.bas:secret`
 - **THEN** it is not loaded, even where that stream exists
 
 #### Scenario: A companion binary linked to another computer
@@ -295,6 +295,10 @@ which members were not opened, and SHALL keep each one's line, as it keeps a mis
   than the one the project was opened from
 - **THEN** it is not read, when the project loads or when the IDE reloads, adds or compares the file (#5946)
 - **AND** the load says so, and a form citing records in it can't be saved, as with any missing companion
+
+#### Scenario: A device's name or a colon elsewhere than Windows
+- **WHEN** on Linux or macOS, a member path names `aux.bas` or holds a `:`, as `Notes:1.bas` does
+- **THEN** it loads as any other member does: those are ordinary names there, and refusing them protects nothing
 
 #### Scenario: A project on a network share
 - **WHEN** the project file itself was opened from a network share
@@ -304,8 +308,9 @@ which members were not opened, and SHALL keep each one's line, as it keeps a mis
 
 ### Requirement: A project group SHALL open only projects it may reach
 Opening a project group SHALL judge each project path the group file names before anything touches it, and SHALL NOT
-open one that reaches another computer, a device or a file stream (#5920). The person SHALL be told which projects were
-not opened, and a `.vbg` SHALL keep each refused project's line, so that saving the group still names it.
+open one that reaches another computer, or on Windows a device or a file stream (#5920, #5959). The person SHALL be told
+which projects were not opened, and a `.vbg` SHALL keep each refused project's line, so that saving the group still names
+it.
 
 #### Scenario: A group names a project on another computer
 - **WHEN** a downloaded `.vbg` holds `Project=\\host\share\Remote.vbp`
@@ -319,8 +324,8 @@ not opened, and a `.vbg` SHALL keep each refused project's line, so that saving 
   startup project
 
 #### Scenario: A group names a device, a stream or the device namespace
-- **WHEN** a project path begins `\\?\` or `\\.\`, names a device such as `NUL` or `COM1` in any component, or holds a
-  `:` anywhere but a drive letter's
+- **WHEN** a project path begins `\\?\` or `\\.\`, or on Windows names a device such as `NUL` or `COM1` in any component,
+  or holds a `:` anywhere but a drive letter's
 - **THEN** that project is refused in the same way
 
 #### Scenario: A local path leads through a link to another computer

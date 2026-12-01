@@ -698,7 +698,7 @@ public partial class ProjectService : IProjectService
         {
             added = await contributed!.AddMemberAsync(project, member, HostAnsi, RecordRead, localization);
         }
-        catch (ContributedProjects.MemberNameTakenException ex)
+        catch (ContributedProjects.MemberLeftOutException ex)
         {
             await windowManager.MessageBox(ex.Message, icon: MessageBoxIcon.Warning);
             return;
@@ -741,6 +741,13 @@ public partial class ProjectService : IProjectService
         {
             Log.Warning("{Origin} reported a member of {Project} moved to its own project file, {Path}, which was ignored",
                 project.ContributorTitle, project.Name, newPath);
+            return;
+        }
+        // Where it moved to is read and written from then on, so it's judged as a new member's path is (#5959).
+        if (!ContributedProjects.MayOpen(project, newPath))
+        {
+            Log.Warning("{Origin} reported a member of {Project} moved to {Path}, which names another computer, a device or a "
+                        + "file stream, so the move was ignored", project.ContributorTitle, project.Name, newPath);
             return;
         }
         switch (ContributedProjects.MemberAt(project, oldPath))

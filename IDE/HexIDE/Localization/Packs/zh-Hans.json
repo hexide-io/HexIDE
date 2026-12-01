@@ -175,6 +175,7 @@
     "Str.ContributedProject.MembershipReadOnly": "{0} 由 {1} 打开，其文件由它所属的程序添加和删除，而不是由 HexIDE。",
     "Str.ContributedProject.RemovedWithChanges": "{0} 已被 {1} 所属的程序移出该项目。是否先保存你对它的更改？",
     "Str.ContributedProject.NameTaken": "已略过 {0}：{1} 已是 {2} 中某个模块的名称。",
+    "Str.ContributedProject.MemberRefused": "未打开，因为它指向另一台计算机、设备或文件流: {0}",
     "Str.ContributedProject.PropertiesReadOnly": "{0} 由 {1} 打开，其属性由它所属的程序设置，而不是由 HexIDE。",
     "Str.ContributedProject.ReferencesReadOnly": "{0} 由 {1} 打开，其引用由它所属的程序设置，而不是由 HexIDE。",
     "Str.ContributedProject.ComponentsReadOnly": "{0} 由 {1} 打开，其部件由它所属的程序设置，而不是由 HexIDE。",

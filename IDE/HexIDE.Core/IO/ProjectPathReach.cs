@@ -8,8 +8,10 @@ namespace HexIDE.IO;
 /// path exists contacts its host, and Windows offers that host the user's credentials as it connects.
 /// </summary>
 /// <remarks>
-/// The text is judged as the file wrote it, with either separator, on every host: VB6's files are Windows-native, and a
-/// project carried to Windows reads them as Windows does. A drive-relative path (<c>C:x.vbp</c>) is none of these: it is
+/// The text is judged as the file wrote it, with either separator. Another computer is refused on every host: VB6's files
+/// are Windows-native, and a project carried to Windows reads them as Windows does. A device or a stream is refused only on
+/// Windows, where they are one: elsewhere <c>aux.c</c> and <c>Notes:1.txt</c> are ordinary names, and refusing them
+/// protects nothing while it breaks real projects (#5959). A drive-relative path (<c>C:x.vbp</c>) is none of these: it is
 /// local, and is left to the caller.
 /// </remarks>
 internal static class ProjectPathReach
@@ -23,10 +25,11 @@ internal static class ProjectPathReach
         /// <c>\\?\</c> and <c>\\.\</c> begin.</summary>
         Network,
 
-        /// <summary>A device, as <c>CON</c>, <c>NUL</c> or <c>COM1</c>, in any component, with or without an extension.</summary>
+        /// <summary>On Windows, a device, as <c>CON</c>, <c>NUL</c> or <c>COM1</c>, in any component, with or without an
+        /// extension.</summary>
         Device,
 
-        /// <summary>A file's alternate data stream: a <c>:</c> anywhere but a drive letter's.</summary>
+        /// <summary>On Windows, a file's alternate data stream: a <c>:</c> anywhere but a drive letter's.</summary>
         Stream,
     }
 
@@ -46,6 +49,8 @@ internal static class ProjectPathReach
             return Refusal.None;
         if (path.Length >= 2 && IsSeparator(path[0]) && IsSeparator(path[1]))
             return Refusal.Network;
+        if (!OperatingSystem.IsWindows())
+            return Refusal.None;
         for (var i = 0; i < path.Length; i++)
             if (path[i] == ':' && !(i == 1 && char.IsAsciiLetter(path[0])))
                 return Refusal.Stream;

@@ -75,9 +75,23 @@ public class PreservedItemTreeTests
     [InlineData(@"Module=Remote; \\192.0.2.1\hexide\Remote.bas")]
     [InlineData(@"Form=\\192.0.2.1\hexide\Remote.frm")]
     [InlineData(@"Class=Remote; //192.0.2.1/hexide/Remote.cls")]
+    public void A_kept_member_the_project_may_not_reach_shows_missing_and_is_never_touched(string line)
+    {
+        KeptAndNeverTouched(line);
+    }
+
+    public static bool OnWindows => OperatingSystem.IsWindows();
+
+    // A device or a stream is one only on Windows (#5959): elsewhere the same names are ordinary files, asked about as any is.
+    [Theory(Skip = "A device or a stream is Windows'.", SkipUnless = nameof(OnWindows))]
     [InlineData(@"Module=Device; NUL.bas")]
     [InlineData(@"Module=Hidden; Hidden.bas:secret")]
-    public void A_kept_member_the_project_may_not_reach_shows_missing_and_is_never_touched(string line)
+    public void On_Windows_a_kept_device_or_stream_shows_missing_and_is_never_touched(string line)
+    {
+        KeptAndNeverTouched(line);
+    }
+
+    private void KeptAndNeverTouched(string line)
     {
         var asked = new List<string>();
         var original = PreservedItemViewModel.FileExists;

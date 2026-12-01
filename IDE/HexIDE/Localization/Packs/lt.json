@@ -187,6 +187,7 @@
     "Str.ContributedProject.MembershipReadOnly": "{0} atidaro {1}: jo failus prideda ir pašalina programa, kuriai jis priklauso, o ne HexIDE.",
     "Str.ContributedProject.RemovedWithChanges": "Programa, kuriai priklauso {1}, pašalino {0} iš projekto. Pirmiausia įrašyti jūsų pakeitimus?",
     "Str.ContributedProject.NameTaken": "{0} praleistas: {1} jau yra modulio pavadinimas projekte {2}.",
+    "Str.ContributedProject.MemberRefused": "Neatidaryta, nes nurodo kitą kompiuterį, įrenginį arba failo srautą: {0}",
     "Str.ContributedProject.PropertiesReadOnly": "{0} atidaro {1}: jo ypatybes nustato programa, kuriai jis priklauso, o ne HexIDE.",
     "Str.ContributedProject.ReferencesReadOnly": "{0} atidaro {1}: jo nuorodas nustato programa, kuriai jis priklauso, o ne HexIDE.",
     "Str.ContributedProject.ComponentsReadOnly": "{0} atidaro {1}: jo komponentus nustato programa, kuriai jis priklauso, o ne HexIDE.",
