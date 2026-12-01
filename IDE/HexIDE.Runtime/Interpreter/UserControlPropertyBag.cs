@@ -3,6 +3,7 @@ using System.Numerics;
 using System.Text;
 using System.Text.RegularExpressions;
 using HexIDE.Runtime.AvaloniaInterop;
+using HexIDE.Runtime.BuiltinTypes;
 using HexIDE.Runtime.Components;
 
 namespace HexIDE.Runtime.Interpreter;
@@ -95,27 +96,22 @@ internal sealed class UserControlPropertyBag(IReadOnlyList<ComponentInstance.Unk
             || !fields.ContainsKey("Size") || !fields.ContainsKey("Charset") || !fields.ContainsKey("Weight")
             || !fields.ContainsKey("Underline") || !fields.ContainsKey("Italic") || !fields.ContainsKey("Strikethrough"))
             throw Unmeasured();
-        PropertyBagFont stream;
         try
         {
-            var size = Number("Size") * 10000;
+            var size = Number("Size");
+            var scaledSize = size * 10000;
             var weight = Number("Weight");
             var charset = Number("Charset");
-            if (decimal.Truncate(size) != size || decimal.Truncate(weight) != weight || decimal.Truncate(charset) != charset)
+            if (scaledSize is < int.MinValue or > int.MaxValue || decimal.Truncate(scaledSize) != scaledSize
+                || decimal.Truncate(weight) != weight || decimal.Truncate(charset) != charset)
                 throw Unmeasured();
-            stream = new PropertyBagFont((string)name.Value!, checked((int)size),
-                checked((ushort)weight), checked((ushort)charset),
-                (byte)((Number("Italic") != 0 ? 2 : 0) | (Number("Underline") != 0 ? 4 : 0)
-                    | (Number("Strikethrough") != 0 ? 8 : 0)));
+            // The saved block gives the font's attributes directly, as for an intrinsic control's Font (#5533).
+            var font = new VBFont((string)name.Value!, (double)size, italic: Number("Italic") != 0,
+                charset: checked((ushort)charset), underline: Number("Underline") != 0,
+                strikethrough: Number("Strikethrough") != 0, weight: checked((ushort)weight));
+            return new Vb6Value(ControlFont.FromSavedBlock(font));
         }
         catch (Exception e) when (e is OverflowException or InvalidCastException) { throw Unmeasured(); }
-        // The stream table knows only fonts measured through a standalone bag's bytes; a saved block's fields are
-        // explicit, and building the Font from them is #5533.
-        try { return new Vb6Value(ControlFont.FromPersistence(stream)); }
-        catch (NotImplementedException)
-        {
-            throw new NotImplementedException("A UserControl's saved Font with these fields is not implemented (#5533)");
-        }
 
         decimal Number(string key)
         {
