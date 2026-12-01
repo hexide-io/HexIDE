@@ -54,7 +54,7 @@ Measured with `/make` on vb6.exe 6.00.8176 (the release build) with the MSVBVM60
 | `Err.Raise 11`, then `x = 1 / 0` | 11, "Division by zero": a run-time error always sets its own |
 | `Err.Raise 5` alone | Source is "Probe", the project's name |
 
-**Measured, and not followed:** `Resume` in a handler for an `Err.Raise` inside a one-line `If`, `If tries = 0 Then Err.Raise 11`, retried the `Err.Raise` itself, not the `If`. So it raised again although the handler had made `tries` 1. It looped until `tries` overflowed, and 6 reached the caller. HexIDE's `Resume` retries the top-level statement, the `If`, which is the nested-granular `Resume` limit in `interpreter-gaps.md`, so there it runs on.
+**Measured, and not followed:** `Resume` in a handler for an `Err.Raise` inside a one-line `If`, `If tries = 0 Then Err.Raise 11`, retried the `Err.Raise` itself, not the `If`. So it raised again although the handler had made `tries` 1. It looped until `tries` overflowed, and 6 reached the caller. HexIDE's `Resume` retries the top-level statement, the `If`, which is the nested-granular `Resume` limit in `interpreter-gaps.md`, so there it runs on. **Followed since #5972 (2026-11-30):** `Resume` retries the `Err.Raise` itself (`NestedResumeTests.Resume_RetriesTheRaiseInsideAnInlineIf`).
 
 ### In HexIDE (#877)
 
