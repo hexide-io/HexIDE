@@ -363,7 +363,7 @@ P-code does not do it, and HexIDE follows p-code.
 **With.** A target that raises leaves the body with no object, so each leading-dot member raises 91.
 
 **Not changed: On Error GoTo, then `Resume Next` in the handler.** HexIDE resumes after the whole statement at the
-procedure's top level. That is the tree-walk limit for nested-granular `Resume`, recorded in `interpreter-gaps.md`.
+procedure's top level. That is the tree-walk limit for nested-granular `Resume`, recorded in `interpreter-gaps.md`. **Followed since #5972 (2026-11-30):** the handler's `Resume Next` now enters the guarded body too, as the rows above show.
 
 ### `For Each` collections that vb6.exe refuses to compile (2026-11-06, #3213)
 
