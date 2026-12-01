@@ -234,3 +234,109 @@ is wrong. The rows stand as the grid-off behaviour.
 - **The keys with Lock Controls on.**
 - **Shift+arrow on a Line with the grid on.**
 - **A DPI other than 96.**
+
+## Ctrl+arrow and Shift+arrow from a position between pixels (2026-12-01, #6, design-time, IDE, SP6)
+
+**The question.** Every row above starts at a whole pixel: a multiple of 15 twips at 96 dpi. A `.frm` can hold any
+twips, such as a Left of 4100, which is 273⅓ pixels. Does Ctrl+arrow add its step to that, or to a whole pixel?
+
+**The probe.** As above, with one CommandButton, 600 × 300, and the values from the saved `.frm`. Align Controls to Grid
+was off (the driver read `AlignToGrid` as 0) unless the row says so.
+
+| Before | Pixels | Keys | Saved | Pixels |
+|---|---|---|---|---|
+| Left 4090 | 272⅔ | Ctrl+Right | Left 4110 | 274 |
+| Left 4100 | 273⅓ | Ctrl+Right | Left 4110 | 274 |
+| Left 4090 | 272⅔ | Ctrl+Left | Left 4080 | 272 |
+| Width 1210 | 80⅔ | Shift+Right | Width 1230 | 82 |
+| Left 4100, with the grid on at 120 twips | 273⅓ | Ctrl+Right | Left 4215 | 281 |
+| Left 3400 | 226⅔ | Ctrl+Right | Left 3420 | 228 |
+
+The last row came from a plain-arrow case below, which nudged the control it had selected.
+
+- **VB6 rounds the value to the nearest whole pixel, then steps from there.** 272⅔ and 273⅓ both went to 274, from 273.
+  Ctrl+Left took 272⅔ to 272. A width of 80⅔ went to 82, and with an 8-pixel grid 273⅓ went to 281.
+- **So "taken from where the control is",** in the section above, means from the nearest whole pixel. Adding the step
+  to the unrounded value gives other numbers: 4115 for 4100, and 4105 for 4090.
+- **A twips value never falls halfway between two pixels at 96 dpi,** since 15 twips make a pixel, so how a half rounds
+  can't be asked here.
+
+### Not measured
+
+- **Top and Height.** Only Left and Width were measured.
+- **A control inside a container,** whose position is relative to the container.
+- **A Line between pixels.**
+
+## Which control a plain arrow key selects (2026-12-01, #6057, design-time, IDE, SP6)
+
+**The question.** The 11-21 section above found that a plain arrow selects the nearest control in that direction. Its
+two rows had one obvious answer each. Which controls count, what is "nearest", and what happens with none?
+
+**The probe.** As above. Each case was a fresh vb6.exe with one form, `Shift+F7`, a click on the start control S (or on
+the form), one plain arrow, then Ctrl+Right and `Ctrl+S`, with Align Controls to Grid off. Ctrl+Right moves only what is
+selected, by 15 twips, so the saved `.frm` names the control the arrow selected: the one that moved. In every case the
+Properties window's title, in a screenshot after the arrow, named the same control.
+
+- **The layout:** S is a CommandButton 600 × 300, from 2100 to 2700 across and 2250 to 2550 down, unless the row says
+  otherwise. The other controls are CommandButtons 600 × 300 unless named otherwise.
+- **The gaps are edge to edge:** across from S's right edge to the control's left edge, and up or down between their
+  facing edges, 0 where their spans overlap.
+
+**Right, with S selected on the form:**
+
+| Case | Controls: gap across, gap up or down | Selected |
+|---|---|---|
+| a1 | A1: 1800, 0. A2: 600, 600 down. A3: 300, 1500 up | A2 |
+| a2 | B1: 900, 0. B2: 300, 800 down | B1 |
+| a3 | C1: 900, 0. C2: 600, 700 down | C1 |
+| a4 | D1: 900, 300 up. D2, 2400 wide: 600, 300 down | D2 |
+| a5 | F1: 1500, 0. F2: 300, 900 down | F1 |
+| b5 | H1, 1500 tall: 300, 300 down. H2: 1200, 0 | H1 |
+| b6a | J1: 1200, 0. J2: 300, 500 down | J1 |
+| b6b | J1: 1400, 0. J2: 300, 500 down | J1 |
+| m1 | K1: 1000, 0. K2: 700, 600 down | K2 |
+| m2 | K1: 1000, 0. K3: 900, 500 down | K3 |
+| a6 | G1, overlapping S across by 300: 300 down. G2: 2400, 0 | G2 |
+| b1 | G1, overlapping S across by 150: 300 down. G2: 2400, 0 | G2 |
+| b2 | G1, touching S's right edge: 0, 300 down. G2: 2400, 0 | G2 |
+| c1 | T0, touching S's right edge: 0, 0. P: 1800, 0 | T0 |
+| a9 | Label1: 300, 0. P: 1500, 0 | Label1 |
+| a10 | Line1, from 3000 to 3600 at 2400 down: 300, 0. P: 1500, 0 | Line1 |
+| t1 | U: 600, 300 up, written first. D: 600, 300 down. TabIndex D 0, U 1 | U |
+| t2 | D written first, then U, with the same TabIndexes | D |
+
+**Other directions and selections:**
+
+| Case | Selected, and key | Controls | Selected after |
+|---|---|---|---|
+| a1, Left | S, Left | none to its left | S, still |
+| a1, Up | S, Up | A3: 1500 up, 300 across | A3 |
+| a1, Down | S, Down | A2: 600 down, 600 across | A2 |
+| a1, the form | the form, Right | | the form, still |
+| a7 | S inside Frame1, Right | I in Frame1: 900 across, 1300 down. O on the form, outside the Frame: 2100 across, in line | S, still |
+| b3 | S inside Frame1, Right | I2 in Frame1: 300 across, in line. O as above | I2 |
+| a11 | S, then T below it by Ctrl+click, Right | P right of S: 1500. Q right of T: 600 | Q, alone |
+| b4 | T, then S by Ctrl+click, Right | as a11 | P, alone |
+
+**The rule every row fits, for Right; the other arrows the same way round:**
+- **Only the selected control's own container counts:** the form's controls for one on the form, the Frame's for one in
+  a Frame (a7, b3). Labels and Lines count (a9, a10).
+- **A control counts if it starts at or past S's right edge** (touching counts, c1), **and its gap up or down is no more
+  than its gap across** (equal counts: A2 in a1, for Right and for Down). So G1 in b2, touching but 300 down, doesn't
+  count, and neither does I in a7.
+- **The nearest is the one with the smallest gap across,** however far up or down it is within that limit: K3 in m2, 900
+  across and 500 down, beat K1, 1000 across in line.
+- **A tie goes to the control written first in the file** (t1, t2), not to the lower TabIndex.
+- **With none, the selection stays.** With the form selected, it stays on the form.
+- **With several selected, the arrow starts from the last one added,** and leaves only the control it reaches selected.
+
+**What resisted a simpler rule.** Straight-line and across-plus-down distances, between centres or between edges, each
+failed a row, with the 45° limit or without it: m2 rules out the straight line between edges, a4 anything measured from
+the centres, and m1 across plus down. The gap across alone, without the limit, fails a2. Only the gap across, within
+the limit, fits every row.
+
+### Not measured
+
+- **Left, Up and Down** beyond the three rows above; they're taken to mirror Right.
+- **A control in an SSTab,** on the page showing or another.
+- **A Shape or an Image** as the control reached, though a Label and a Line count.
