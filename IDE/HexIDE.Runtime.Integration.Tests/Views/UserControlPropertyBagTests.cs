@@ -174,15 +174,57 @@ public partial class UserControlKeyTests
         run.Lib.Printed.Should().Equal(new Vb6Value(5), new Vb6Value(5));
     }
 
-    // vb6.exe reads this block as Arial 12 Bold Italic (measured for #4741). The standalone stream table can't
-    // realize it, so it stays refused until #5533 builds the Font from the block's fields.
-    [AvaloniaFact]
-    public void UserControl_bag_refuses_a_saved_Font_the_stream_table_cannot_realize()
+    private const string SavedFont = """
+        BeginProperty Font {0BE35203-8F91-11CE-9DE3-00AA004BB851}
+            Name = "Arial"
+            Size = 12
+            Charset = 0
+            Weight = 700
+            Underline = 0 'False
+            Italic = -1 'True
+            Strikethrough = 0 'False
+        EndProperty
+        """;
+
+    // VB6 SP6 native, p-code and IDE: docs/vb6-fidelity-oracle/a-usercontrols-own-propertybag.md#a-font-block (#5533).
+    [AvaloniaTheory]
+    [InlineData("Font")]
+    [InlineData("FONT")]
+    public void UserControl_bag_reads_the_saved_Font(string name)
     {
-        using var run = BagRun("BeginProperty Font {0BE35203-8F91-11CE-9DE3-00AA004BB851}\nName = \"Arial\"\nSize = 12\nCharset = 0\nWeight = 700\nUnderline = 0 'False\nItalic = -1 'True\nStrikethrough = 0 'False\nEndProperty",
-            "Set v = PropBag.ReadProperty(\"FONT\")");
+        using var run = BagRun(SavedFont, $"""
+            Set v = PropBag.ReadProperty("{name}")
+            Debug.Print IsObject(v)
+            Debug.Print TypeName(v)
+            Debug.Print v.Name
+            Debug.Print CDec(v.Size)
+            Debug.Print v.Bold
+            Debug.Print v.Italic
+            Debug.Print v.Underline
+            Debug.Print v.Strikethrough
+            Debug.Print CDec(v.Weight)
+            Debug.Print CDec(v.Charset)
+            """);
+        run.Faults.Should().BeEmpty();
+        run.RunTimeErrors.Should().BeEmpty();
+        run.Lib.Printed.Should().Equal(new Vb6Value(true), new Vb6Value("Font"), new Vb6Value("Arial"),
+            Vb6Value.NewDecimal(12m), new Vb6Value(true), new Vb6Value(true), new Vb6Value(false),
+            new Vb6Value(false), Vb6Value.NewDecimal(700m), Vb6Value.NewDecimal(0m));
+    }
+
+    // Standalone persistence of a Font read from a .frm block is unmeasured (#5533).
+    [AvaloniaTheory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void Standalone_bag_refuses_to_write_a_UserControl_Font(bool readMember)
+    {
+        using var run = BagRun(SavedFont,
+            "Dim target As New PropertyBag\nSet v = PropBag.ReadProperty(\"Font\")\n"
+            + (readMember ? "Debug.Print v.Name\n" : "Debug.Print \"before write\"\n")
+            + "target.WriteProperty \"Font\", v");
         run.Faults.Should().ContainSingle().Which.Should().BeOfType<System.NotImplementedException>()
-            .Which.Message.Should().Contain("#5533");
+            .Which.Message.Should().Be("PropertyBag StdFont stream or realization is unmeasured (#4741)");
+        run.Lib.Printed.Should().Equal(new Vb6Value(readMember ? "Arial" : "before write"));
     }
 
     [AvaloniaTheory]

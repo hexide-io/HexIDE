@@ -219,7 +219,7 @@ public partial class FindReplaceViewModelTests : IDisposable
         var startup = SearchProject("Startup");
         var selected = SearchProject("Selected");
         var focused = SearchProject("Focused");
-        var form = new FormDefinition(focused, FormComponentClass.Instance, "Form1");
+        var form = new FormDefinition(focused, StandInFormClass.Instance, "Form1");
         using BaseEditorWindowViewModel editor = designerActive
             ? new FormEditViewModel(null!, Substitute.For<IEventBus>(), Substitute.For<IProjectService>(),
                 _findEditors, _windowManager, Substitute.For<ISettingsService>(),
@@ -293,12 +293,12 @@ public partial class FindReplaceViewModelTests : IDisposable
     {
         var project = SearchProject("P");
         var module = SearchModule(project, "M", "needle needle");
-        var form = new FormDefinition(project, FormComponentClass.Instance, "needle");
+        var form = new FormDefinition(project, StandInFormClass.Instance, "needle");
         form.UpdateCode("needle");
         form.MarkUnfaithfulToSave(UnfaithfulSaveCause.NestedContainers, "flattened menu");
         project.AddForm(form);
         // A held form with no match has nothing to leave out, so it isn't counted.
-        var quiet = new FormDefinition(project, FormComponentClass.Instance, "Quiet");
+        var quiet = new FormDefinition(project, StandInFormClass.Instance, "Quiet");
         quiet.UpdateCode("nothing to find");
         quiet.MarkUnfaithfulToSave(UnfaithfulSaveCause.NestedContainers, "flattened menu");
         project.AddForm(quiet);
@@ -340,7 +340,7 @@ public partial class FindReplaceViewModelTests : IDisposable
     public async Task ProjectFindStillSearchesUnsaveableForms(bool opened)
     {
         var project = SearchProject("P");
-        var form = new FormDefinition(project, FormComponentClass.Instance, "F");
+        var form = new FormDefinition(project, StandInFormClass.Instance, "F");
         form.UpdateCode("needle");
         form.MarkUnfaithfulToSave(UnfaithfulSaveCause.NestedContainers, "flattened menu");
         project.AddForm(form);
@@ -430,7 +430,7 @@ public partial class FindReplaceViewModelTests : IDisposable
     public async Task ProjectScope_OpensAClosedFormAtItsCodeMatch()
     {
         var project = SearchProject("P");
-        var form = new FormDefinition(project, FormComponentClass.Instance, "Form1");
+        var form = new FormDefinition(project, StandInFormClass.Instance, "Form1");
         form.UpdateCode("needle");
         project.AddForm(form);
         _findEditors.When(service => service.EditCode(form)).Do(_ =>

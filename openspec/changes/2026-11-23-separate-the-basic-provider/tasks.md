@@ -40,6 +40,13 @@ Each slice removes its rows from the guard's list. Sizes and owners are in the p
 ## 3. Later phases (the supervisor sequences them)
 
 - [ ] 3.1 Phase 3: VB6 registers as a bundled first-party add-in, and the registration grant switches from the Desktop composition's origin to a first-party signature with the `hexide.basic` id. The language editing registration moves from Core's internal `ILanguageEditingRegistration` onto `IHexIdeHost` then, with the contracts it reaches baselined as add-in API: about 9 types and 125 lines, measured on 2026-11-25 (#5403). Once third-party code can register, a reader the code window calls on the UI thread needs a time budget or moves off that thread, and its answers are checked before they're used. The run engine's registration moves from Core's internal `IRunEngineRegistration` onto `IHexIdeHost` then too, with the engine and debugger contract it reaches baselined as add-in API (#5616, #5619), the designer's `IDesignerRunEngine` among them (#5633). The maker's internal registration (#5621) moves onto the project type's registration, `AddinProjectType`, with its baseline.
-- [ ] 3.1b #3663's slice G: split the 225 test files that compose the real provider (`BasicProvider`, `RuntimeLibrary`, `IDebugGate`, `InterpreterRunEngine`). They need #3411's slice 11, "No provider installed", which needs 3.1 (#3663 issuecomment-7267706691, line 18; #3411 issuecomment-6755162979). Decided by the supervisor on 2026-11-30 (#3411 issuecomment-7270680514).
+- [ ] 3.1b #3663's slice G: split the 237 test files that compose the real provider (`BasicProvider`, `RuntimeLibrary`,
+  `IDebugGate`, `InterpreterRunEngine`), counted on main at `2748593f9` (#3411 issuecomment-7314425607); the first
+  count, 225, was from `cf8de131f`. Their IDE halves need #3411's slice 11, "No provider installed", which is 3.1.1 in
+  phase 3's plan (#3411 issuecomment-7314177649; #3663 issuecomment-7267706691, line 18; #3411
+  issuecomment-6755162979). Measure first the 17 files that bind only the composition types, with no VB6 text
+  flagged in the sort's detail. Each contract's one end-to-end case is an IDE-side test that loads the packed provider,
+  after 3.1.6, on decision 1's throwaway-chain test seam. Decided by the supervisor on 2026-11-30 (#3411
+  issuecomment-7270680514), and the end-to-end cases' home on 2026-12-01 (decision 4, #3411 issuecomment-7314451980).
 - [ ] 3.2 Phase 4: the namespace renames the proposal names, in one mechanical PR, announced as a breaking API change.
 - [ ] 3.3 Phase 4: the repository split.
