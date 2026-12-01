@@ -1540,6 +1540,19 @@
     "Str.SystemColor.ThreeDDarkShadow": "ボタンの暗い影",
     "Str.SystemColor.ThreeDLight": "ボタンの明るい影",
     "Str.SystemColor.Infotext": "ツールヒントの文字",
-    "Str.SystemColor.Infobk": "ツールヒント"
+    "Str.SystemColor.Infobk": "ツールヒント",
+    "Str.Dialog.ProcedureAttributes.Title": "プロシージャ属性",
+    "Str.Dialog.ProcedureAttributes.Name": "名前(_N):",
+    "Str.Dialog.ProcedureAttributes.Description": "説明(_D):",
+    "Str.Dialog.ProcedureAttributes.HelpContextId": "ヘルプ コンテキスト ID(_H):",
+    "Str.Dialog.ProcedureAttributes.Advanced": "詳細設定 >>",
+    "Str.Dialog.ProcedureAttributes.ProcedureId": "プロシージャ ID(_P):",
+    "Str.Dialog.ProcedureAttributes.None": "(なし)",
+    "Str.Dialog.ProcedureAttributes.Default": "(既定)",
+    "Str.Dialog.ProcedureAttributes.Hide": "このメンバーを隠す(_H)",
+    "Str.Dialog.ProcedureAttributes.UiDefault": "ユーザー インターフェイスの既定値(_U)",
+    "Str.Dialog.ProcedureAttributes.Ok": "OK",
+    "Str.Dialog.ProcedureAttributes.Cancel": "キャンセル",
+    "Str.Dialog.ProcedureAttributes.Apply": "適用(_A)"
   }
 }

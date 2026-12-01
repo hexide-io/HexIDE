@@ -34,11 +34,20 @@ public class MenuBindingTests
     [Theory]
     [InlineData("Str.Menu.File.Print")]
     [InlineData("Str.Menu.File.PrintSetup")]
-    [InlineData("Str.Menu.Tools.ProcedureAttributes")]
-    public void Unimplemented_printing_and_procedure_attributes_are_disabled(string key)
+    public void Unimplemented_printing_is_disabled(string key)
     {
         MenuItem(key).Command.Should().Be("application.DisabledCommand");
         ApplicationCommands.DisabledCommand.CanExecute(null).Should().BeFalse();
+    }
+
+    [Fact]
+    public void ProcedureAttributes_uses_the_code_window_command()
+    {
+        MenuItem("Str.Menu.Tools.ProcedureAttributes").Command.Should().Be("application.ProcedureAttributesCommand");
+        var view = XDocument.Load(Path.Combine(ViewsDirectory(), "Forms", "Views", "CodeEditorView.axaml"));
+        view.Descendants().Single(e => e.Name.LocalName == "CommandBinding" &&
+                (string?)e.Attribute("Command") == "{x:Static vb:ApplicationCommands.ProcedureAttributesCommand}")
+            .Attribute("ExecutingCommand")!.Value.Should().Be("{CompiledBinding ProcedureAttributesDialogCommand}");
     }
 
     [Fact]

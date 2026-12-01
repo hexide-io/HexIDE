@@ -1540,6 +1540,19 @@
     "Str.SystemColor.ThreeDDarkShadow": "Tamna senka dugmeta",
     "Str.SystemColor.ThreeDLight": "Svetla senka dugmeta",
     "Str.SystemColor.Infotext": "Tekst opisa alatke",
-    "Str.SystemColor.Infobk": "Opis alatke"
+    "Str.SystemColor.Infobk": "Opis alatke",
+    "Str.Dialog.ProcedureAttributes.Title": "Atributi procedure",
+    "Str.Dialog.ProcedureAttributes.Name": "_Ime:",
+    "Str.Dialog.ProcedureAttributes.Description": "_Opis:",
+    "Str.Dialog.ProcedureAttributes.HelpContextId": "_ID konteksta pomoći:",
+    "Str.Dialog.ProcedureAttributes.Advanced": "Napredno >>",
+    "Str.Dialog.ProcedureAttributes.ProcedureId": "ID _procedure:",
+    "Str.Dialog.ProcedureAttributes.None": "(Nema)",
+    "Str.Dialog.ProcedureAttributes.Default": "(Podrazumevano)",
+    "Str.Dialog.ProcedureAttributes.Hide": "_Sakrij ovaj član",
+    "Str.Dialog.ProcedureAttributes.UiDefault": "Podrazumevano za _korisnički interfejs",
+    "Str.Dialog.ProcedureAttributes.Ok": "U redu",
+    "Str.Dialog.ProcedureAttributes.Cancel": "Otkaži",
+    "Str.Dialog.ProcedureAttributes.Apply": "_Primeni"
   }
 }

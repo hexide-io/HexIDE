@@ -1540,6 +1540,19 @@
     "Str.SystemColor.ThreeDDarkShadow": "צל כהה של לחצן",
     "Str.SystemColor.ThreeDLight": "צל בהיר של לחצן",
     "Str.SystemColor.Infotext": "טקסט תיאור כלי",
-    "Str.SystemColor.Infobk": "תיאור כלי"
+    "Str.SystemColor.Infobk": "תיאור כלי",
+    "Str.Dialog.ProcedureAttributes.Title": "תכונות הליך",
+    "Str.Dialog.ProcedureAttributes.Name": "שם:",
+    "Str.Dialog.ProcedureAttributes.Description": "תיאור:",
+    "Str.Dialog.ProcedureAttributes.HelpContextId": "מזהה הקשר עזרה:",
+    "Str.Dialog.ProcedureAttributes.Advanced": "מתקדם >>",
+    "Str.Dialog.ProcedureAttributes.ProcedureId": "מזהה הליך:",
+    "Str.Dialog.ProcedureAttributes.None": "(ללא)",
+    "Str.Dialog.ProcedureAttributes.Default": "(ברירת מחדל)",
+    "Str.Dialog.ProcedureAttributes.Hide": "הסתר חבר זה",
+    "Str.Dialog.ProcedureAttributes.UiDefault": "ברירת המחדל של ממשק המשתמש",
+    "Str.Dialog.ProcedureAttributes.Ok": "אישור",
+    "Str.Dialog.ProcedureAttributes.Cancel": "ביטול",
+    "Str.Dialog.ProcedureAttributes.Apply": "החל"
   }
 }

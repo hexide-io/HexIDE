@@ -1540,6 +1540,19 @@
     "Str.SystemColor.ThreeDDarkShadow": "Button Dark Shadow",
     "Str.SystemColor.ThreeDLight": "Button Light Shadow",
     "Str.SystemColor.Infotext": "ToolTip Text",
-    "Str.SystemColor.Infobk": "ToolTip"
+    "Str.SystemColor.Infobk": "ToolTip",
+    "Str.Dialog.ProcedureAttributes.Title": "Procedure Attributes",
+    "Str.Dialog.ProcedureAttributes.Name": "_Name:",
+    "Str.Dialog.ProcedureAttributes.Description": "_Description:",
+    "Str.Dialog.ProcedureAttributes.HelpContextId": "_Help Context ID:",
+    "Str.Dialog.ProcedureAttributes.Advanced": "Advanced >>",
+    "Str.Dialog.ProcedureAttributes.ProcedureId": "_Procedure ID:",
+    "Str.Dialog.ProcedureAttributes.None": "(None)",
+    "Str.Dialog.ProcedureAttributes.Default": "(Default)",
+    "Str.Dialog.ProcedureAttributes.Hide": "_Hide this member",
+    "Str.Dialog.ProcedureAttributes.UiDefault": "_User Interface Default",
+    "Str.Dialog.ProcedureAttributes.Ok": "OK",
+    "Str.Dialog.ProcedureAttributes.Cancel": "Cancel",
+    "Str.Dialog.ProcedureAttributes.Apply": "_Apply"
   }
 }

@@ -1540,6 +1540,19 @@
     "Str.SystemColor.ThreeDDarkShadow": "Umbra închisă a butonului",
     "Str.SystemColor.ThreeDLight": "Umbra deschisă a butonului",
     "Str.SystemColor.Infotext": "Textul sfatului ecran",
-    "Str.SystemColor.Infobk": "Sfat ecran"
+    "Str.SystemColor.Infobk": "Sfat ecran",
+    "Str.Dialog.ProcedureAttributes.Title": "Atributele procedurii",
+    "Str.Dialog.ProcedureAttributes.Name": "_Nume:",
+    "Str.Dialog.ProcedureAttributes.Description": "_Descriere:",
+    "Str.Dialog.ProcedureAttributes.HelpContextId": "ID context a_jutor:",
+    "Str.Dialog.ProcedureAttributes.Advanced": "Avansat >>",
+    "Str.Dialog.ProcedureAttributes.ProcedureId": "ID _procedură:",
+    "Str.Dialog.ProcedureAttributes.None": "(Niciunul)",
+    "Str.Dialog.ProcedureAttributes.Default": "(Implicit)",
+    "Str.Dialog.ProcedureAttributes.Hide": "_Ascunde acest membru",
+    "Str.Dialog.ProcedureAttributes.UiDefault": "Implicit pentru _interfața cu utilizatorul",
+    "Str.Dialog.ProcedureAttributes.Ok": "OK",
+    "Str.Dialog.ProcedureAttributes.Cancel": "Anulare",
+    "Str.Dialog.ProcedureAttributes.Apply": "A_plică"
   }
 }

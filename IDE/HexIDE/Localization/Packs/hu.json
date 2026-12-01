@@ -1540,6 +1540,19 @@
     "Str.SystemColor.ThreeDDarkShadow": "Gomb sötét árnyéka",
     "Str.SystemColor.ThreeDLight": "Gomb világos árnyéka",
     "Str.SystemColor.Infotext": "Elemleírás szövege",
-    "Str.SystemColor.Infobk": "Elemleírás"
+    "Str.SystemColor.Infobk": "Elemleírás",
+    "Str.Dialog.ProcedureAttributes.Title": "Eljárás attribútumai",
+    "Str.Dialog.ProcedureAttributes.Name": "_Név:",
+    "Str.Dialog.ProcedureAttributes.Description": "_Leírás:",
+    "Str.Dialog.ProcedureAttributes.HelpContextId": "_Súgótéma-azonosító:",
+    "Str.Dialog.ProcedureAttributes.Advanced": "Speciális >>",
+    "Str.Dialog.ProcedureAttributes.ProcedureId": "_Eljárásazonosító:",
+    "Str.Dialog.ProcedureAttributes.None": "(Nincs)",
+    "Str.Dialog.ProcedureAttributes.Default": "(Alapértelmezett)",
+    "Str.Dialog.ProcedureAttributes.Hide": "_Tag elrejtése",
+    "Str.Dialog.ProcedureAttributes.UiDefault": "_Felhasználói felület alapértelmezett tagja",
+    "Str.Dialog.ProcedureAttributes.Ok": "OK",
+    "Str.Dialog.ProcedureAttributes.Cancel": "Mégse",
+    "Str.Dialog.ProcedureAttributes.Apply": "_Alkalmaz"
   }
 }

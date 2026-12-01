@@ -1540,6 +1540,19 @@
     "Str.SystemColor.ThreeDDarkShadow": "Tamsus mygtuko šešėlis",
     "Str.SystemColor.ThreeDLight": "Šviesus mygtuko šešėlis",
     "Str.SystemColor.Infotext": "Patarimo tekstas",
-    "Str.SystemColor.Infobk": "Patarimas"
+    "Str.SystemColor.Infobk": "Patarimas",
+    "Str.Dialog.ProcedureAttributes.Title": "Procedūros atributai",
+    "Str.Dialog.ProcedureAttributes.Name": "_Pavadinimas:",
+    "Str.Dialog.ProcedureAttributes.Description": "_Aprašas:",
+    "Str.Dialog.ProcedureAttributes.HelpContextId": "_Žinyno konteksto ID:",
+    "Str.Dialog.ProcedureAttributes.Advanced": "Papildomai >>",
+    "Str.Dialog.ProcedureAttributes.ProcedureId": "Procedūros _ID:",
+    "Str.Dialog.ProcedureAttributes.None": "(Nėra)",
+    "Str.Dialog.ProcedureAttributes.Default": "(Numatytasis)",
+    "Str.Dialog.ProcedureAttributes.Hide": "_Slėpti šį narį",
+    "Str.Dialog.ProcedureAttributes.UiDefault": "Numatytasis _naudotojo sąsajos narys",
+    "Str.Dialog.ProcedureAttributes.Ok": "Gerai",
+    "Str.Dialog.ProcedureAttributes.Cancel": "Atsisakyti",
+    "Str.Dialog.ProcedureAttributes.Apply": "_Taikyti"
   }
 }

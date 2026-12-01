@@ -1540,6 +1540,19 @@
     "Str.SystemColor.ThreeDDarkShadow": "Тёмная тень кнопки",
     "Str.SystemColor.ThreeDLight": "Светлая тень кнопки",
     "Str.SystemColor.Infotext": "Текст подсказки",
-    "Str.SystemColor.Infobk": "Подсказка"
+    "Str.SystemColor.Infobk": "Подсказка",
+    "Str.Dialog.ProcedureAttributes.Title": "Атрибуты процедуры",
+    "Str.Dialog.ProcedureAttributes.Name": "Имя:",
+    "Str.Dialog.ProcedureAttributes.Description": "Описание:",
+    "Str.Dialog.ProcedureAttributes.HelpContextId": "Идентификатор контекста справки:",
+    "Str.Dialog.ProcedureAttributes.Advanced": "Дополнительно >>",
+    "Str.Dialog.ProcedureAttributes.ProcedureId": "Идентификатор процедуры:",
+    "Str.Dialog.ProcedureAttributes.None": "(Нет)",
+    "Str.Dialog.ProcedureAttributes.Default": "(По умолчанию)",
+    "Str.Dialog.ProcedureAttributes.Hide": "Скрыть этот член",
+    "Str.Dialog.ProcedureAttributes.UiDefault": "По умолчанию в интерфейсе пользователя",
+    "Str.Dialog.ProcedureAttributes.Ok": "OK",
+    "Str.Dialog.ProcedureAttributes.Cancel": "Отмена",
+    "Str.Dialog.ProcedureAttributes.Apply": "Применить"
   }
 }

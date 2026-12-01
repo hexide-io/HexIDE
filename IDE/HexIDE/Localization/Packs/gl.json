@@ -1540,6 +1540,19 @@
     "Str.SystemColor.ThreeDDarkShadow": "Sombra escura do botón",
     "Str.SystemColor.ThreeDLight": "Sombra clara do botón",
     "Str.SystemColor.Infotext": "Texto da axuda emerxente",
-    "Str.SystemColor.Infobk": "Axuda emerxente"
+    "Str.SystemColor.Infobk": "Axuda emerxente",
+    "Str.Dialog.ProcedureAttributes.Title": "Atributos do procedemento",
+    "Str.Dialog.ProcedureAttributes.Name": "_Nome:",
+    "Str.Dialog.ProcedureAttributes.Description": "_Descrición:",
+    "Str.Dialog.ProcedureAttributes.HelpContextId": "_ID do contexto de axuda:",
+    "Str.Dialog.ProcedureAttributes.Advanced": "Avanzado >>",
+    "Str.Dialog.ProcedureAttributes.ProcedureId": "ID do _procedemento:",
+    "Str.Dialog.ProcedureAttributes.None": "(Ningún)",
+    "Str.Dialog.ProcedureAttributes.Default": "(Predeterminado)",
+    "Str.Dialog.ProcedureAttributes.Hide": "_Agochar este membro",
+    "Str.Dialog.ProcedureAttributes.UiDefault": "Predeterminado da interface de _usuario",
+    "Str.Dialog.ProcedureAttributes.Ok": "Aceptar",
+    "Str.Dialog.ProcedureAttributes.Cancel": "Cancelar",
+    "Str.Dialog.ProcedureAttributes.Apply": "_Aplicar"
   }
 }

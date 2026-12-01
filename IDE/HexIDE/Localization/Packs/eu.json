@@ -1540,6 +1540,19 @@
     "Str.SystemColor.ThreeDDarkShadow": "Botoiaren itzal iluna",
     "Str.SystemColor.ThreeDLight": "Botoiaren itzal argia",
     "Str.SystemColor.Infotext": "Argibidearen testua",
-    "Str.SystemColor.Infobk": "Argibidea"
+    "Str.SystemColor.Infobk": "Argibidea",
+    "Str.Dialog.ProcedureAttributes.Title": "Prozeduraren atributuak",
+    "Str.Dialog.ProcedureAttributes.Name": "_Izena:",
+    "Str.Dialog.ProcedureAttributes.Description": "_Deskribapena:",
+    "Str.Dialog.ProcedureAttributes.HelpContextId": "_Laguntza-testuinguruaren IDa:",
+    "Str.Dialog.ProcedureAttributes.Advanced": "Aurreratua >>",
+    "Str.Dialog.ProcedureAttributes.ProcedureId": "_Prozeduraren IDa:",
+    "Str.Dialog.ProcedureAttributes.None": "(Bat ere ez)",
+    "Str.Dialog.ProcedureAttributes.Default": "(Lehenetsia)",
+    "Str.Dialog.ProcedureAttributes.Hide": "E_zkutatu kide hau",
+    "Str.Dialog.ProcedureAttributes.UiDefault": "Erabiltzaile-interfazearen le_henetsia",
+    "Str.Dialog.ProcedureAttributes.Ok": "Ados",
+    "Str.Dialog.ProcedureAttributes.Cancel": "Utzi",
+    "Str.Dialog.ProcedureAttributes.Apply": "_Aplikatu"
   }
 }

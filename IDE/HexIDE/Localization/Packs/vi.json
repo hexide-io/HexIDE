@@ -1540,6 +1540,19 @@
     "Str.SystemColor.ThreeDDarkShadow": "Bóng tối của nút",
     "Str.SystemColor.ThreeDLight": "Bóng sáng của nút",
     "Str.SystemColor.Infotext": "Văn bản chú giải công cụ",
-    "Str.SystemColor.Infobk": "Chú giải công cụ"
+    "Str.SystemColor.Infobk": "Chú giải công cụ",
+    "Str.Dialog.ProcedureAttributes.Title": "Thuộc tính thủ tục",
+    "Str.Dialog.ProcedureAttributes.Name": "_Tên:",
+    "Str.Dialog.ProcedureAttributes.Description": "_Mô tả:",
+    "Str.Dialog.ProcedureAttributes.HelpContextId": "ID ngữ cảnh trợ _giúp:",
+    "Str.Dialog.ProcedureAttributes.Advanced": "Nâng cao >>",
+    "Str.Dialog.ProcedureAttributes.ProcedureId": "_ID thủ tục:",
+    "Str.Dialog.ProcedureAttributes.None": "(Không)",
+    "Str.Dialog.ProcedureAttributes.Default": "(Mặc định)",
+    "Str.Dialog.ProcedureAttributes.Hide": "Ẩ_n thành viên này",
+    "Str.Dialog.ProcedureAttributes.UiDefault": "Mặc định giao diện người _dùng",
+    "Str.Dialog.ProcedureAttributes.Ok": "OK",
+    "Str.Dialog.ProcedureAttributes.Cancel": "Hủy",
+    "Str.Dialog.ProcedureAttributes.Apply": "Á_p dụng"
   }
 }

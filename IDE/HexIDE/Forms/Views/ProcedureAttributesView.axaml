@@ -1,0 +1,30 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:vm="clr-namespace:HexIDE.Forms.ViewModels"
+             x:Class="HexIDE.Forms.Views.ProcedureAttributesView"
+             x:DataType="vm:ProcedureAttributesViewModel" MinWidth="440">
+    <Grid Margin="12" ColumnDefinitions="*,Auto" ColumnSpacing="12">
+        <StackPanel Spacing="8">
+            <Label Content="{DynamicResource Str.Dialog.ProcedureAttributes.Name}" Target="{CompiledBinding #MemberName}" />
+            <ComboBox Name="MemberName" ItemsSource="{CompiledBinding Members}" SelectedItem="{CompiledBinding SelectedName, Mode=OneWay}" SelectionChanged="MemberNameChanged" HorizontalAlignment="Stretch" />
+            <Label Content="{DynamicResource Str.Dialog.ProcedureAttributes.Description}" Target="{CompiledBinding #DescriptionBox}" />
+            <TextBox Name="DescriptionBox" Text="{CompiledBinding Description, Mode=TwoWay}" AcceptsReturn="False" TextWrapping="Wrap" MinHeight="70" />
+            <Label Content="{DynamicResource Str.Dialog.ProcedureAttributes.HelpContextId}" Target="{CompiledBinding #HelpId}" />
+            <NumericUpDown Name="HelpId" Value="{CompiledBinding HelpContextId, Mode=TwoWay}" FormatString="0" Increment="1" />
+            <Expander Header="{DynamicResource Str.Dialog.ProcedureAttributes.Advanced}" IsExpanded="{CompiledBinding Advanced, Mode=TwoWay}" HorizontalContentAlignment="Stretch">
+                <StackPanel Spacing="8" Margin="0,8,0,0">
+                    <Label Content="{DynamicResource Str.Dialog.ProcedureAttributes.ProcedureId}" Target="{CompiledBinding #ProcedureIdBox}" />
+                    <ComboBox Name="ProcedureIdBox" ItemsSource="{CompiledBinding ProcedureIds}" SelectedItem="{CompiledBinding ProcedureId, Mode=TwoWay}" HorizontalAlignment="Stretch" />
+                    <CheckBox Name="HideMemberBox" Content="{DynamicResource Str.Dialog.ProcedureAttributes.Hide}" IsChecked="{CompiledBinding Hide, Mode=TwoWay}" IsEnabled="{CompiledBinding CanEditFlags}" />
+                    <CheckBox Content="{DynamicResource Str.Dialog.ProcedureAttributes.UiDefault}" IsChecked="{CompiledBinding UiDefault, Mode=TwoWay}" IsEnabled="{CompiledBinding CanEditUiDefault}" />
+                </StackPanel>
+            </Expander>
+            <TextBlock Text="{CompiledBinding Refusal}" TextWrapping="Wrap" />
+        </StackPanel>
+        <StackPanel Grid.Column="1" Spacing="8" MinWidth="85">
+            <Button Name="OkButton" Content="{DynamicResource Str.Dialog.ProcedureAttributes.Ok}" Command="{CompiledBinding Ok}" IsEnabled="{CompiledBinding CanApply}" IsDefault="True" />
+            <Button Content="{DynamicResource Str.Dialog.ProcedureAttributes.Cancel}" Command="{CompiledBinding Cancel}" IsCancel="True" />
+            <Button Name="ApplyButton" Content="{DynamicResource Str.Dialog.ProcedureAttributes.Apply}" Command="{CompiledBinding ApplyChanges}" IsEnabled="{CompiledBinding CanApply}" />
+        </StackPanel>
+    </Grid>
+</UserControl>

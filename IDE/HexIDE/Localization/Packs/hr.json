@@ -1540,6 +1540,19 @@
     "Str.SystemColor.ThreeDDarkShadow": "Tamna sjena gumba",
     "Str.SystemColor.ThreeDLight": "Svijetla sjena gumba",
     "Str.SystemColor.Infotext": "Tekst opisa alata",
-    "Str.SystemColor.Infobk": "Opis alata"
+    "Str.SystemColor.Infobk": "Opis alata",
+    "Str.Dialog.ProcedureAttributes.Title": "Atributi procedure",
+    "Str.Dialog.ProcedureAttributes.Name": "_Naziv:",
+    "Str.Dialog.ProcedureAttributes.Description": "_Opis:",
+    "Str.Dialog.ProcedureAttributes.HelpContextId": "_ID konteksta pomoći:",
+    "Str.Dialog.ProcedureAttributes.Advanced": "Napredno >>",
+    "Str.Dialog.ProcedureAttributes.ProcedureId": "_ID procedure:",
+    "Str.Dialog.ProcedureAttributes.None": "(Ništa)",
+    "Str.Dialog.ProcedureAttributes.Default": "(Zadano)",
+    "Str.Dialog.ProcedureAttributes.Hide": "_Sakrij ovaj član",
+    "Str.Dialog.ProcedureAttributes.UiDefault": "_Zadani član korisničkog sučelja",
+    "Str.Dialog.ProcedureAttributes.Ok": "U redu",
+    "Str.Dialog.ProcedureAttributes.Cancel": "Odustani",
+    "Str.Dialog.ProcedureAttributes.Apply": "_Primijeni"
   }
 }

@@ -1540,6 +1540,19 @@
     "Str.SystemColor.ThreeDDarkShadow": "Sombra escura do botão",
     "Str.SystemColor.ThreeDLight": "Sombra clara do botão",
     "Str.SystemColor.Infotext": "Texto da dica",
-    "Str.SystemColor.Infobk": "Dica"
+    "Str.SystemColor.Infobk": "Dica",
+    "Str.Dialog.ProcedureAttributes.Title": "Atributos do Procedimento",
+    "Str.Dialog.ProcedureAttributes.Name": "_Nome:",
+    "Str.Dialog.ProcedureAttributes.Description": "_Descrição:",
+    "Str.Dialog.ProcedureAttributes.HelpContextId": "_ID de contexto de ajuda:",
+    "Str.Dialog.ProcedureAttributes.Advanced": "Avançado >>",
+    "Str.Dialog.ProcedureAttributes.ProcedureId": "ID do _procedimento:",
+    "Str.Dialog.ProcedureAttributes.None": "(Nenhum)",
+    "Str.Dialog.ProcedureAttributes.Default": "(Predefinido)",
+    "Str.Dialog.ProcedureAttributes.Hide": "_Ocultar este membro",
+    "Str.Dialog.ProcedureAttributes.UiDefault": "Predefinição da interface do _utilizador",
+    "Str.Dialog.ProcedureAttributes.Ok": "OK",
+    "Str.Dialog.ProcedureAttributes.Cancel": "Cancelar",
+    "Str.Dialog.ProcedureAttributes.Apply": "_Aplicar"
   }
 }
