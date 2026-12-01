@@ -1055,6 +1055,7 @@
     "Str.StatusBar.LineColumn": "Lin {0}, Col {1}",
     "Str.StatusBar.Insert": "INS",
     "Str.StatusBar.SaveOutside.NotSaved": "Nu au fost salvate, deoarece sunt în afara folderului proiectului: {0}",
+    "Str.StatusBar.SaveOutside.GroupNotSaved": "Nu au fost salvate, deoarece sunt în afara folderului grupului de proiecte: {0}",
     "Str.StatusBar.SaveOutside.NotLocal": "Nu au fost salvate, deoarece duc în afara unităților acestui computer: {0}",
     "Str.StatusBar.Automation.Text": "MCP :{0}",
     "Str.StatusBar.Automation.TextSession": "MCP :{0} · {1}",

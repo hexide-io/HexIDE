@@ -5,6 +5,7 @@ using HexIDE.Localization;
 using HexIDE.Projects;
 using HexIDE.Runtime.ProjectElements;
 using HexIDE.Sidecar;
+using HexIDE.Tests.Infrastructure;
 
 namespace HexIDE.Tests.Projects;
 
@@ -13,7 +14,7 @@ namespace HexIDE.Tests.Projects;
 // Extra loss guards: https://github.com/hexide-io/HexIDE/issues/2756 (Team Desk decision).
 public sealed class SharedFileSaveTests : IDisposable
 {
-    private readonly string root = Directory.CreateTempSubdirectory("hexide-shared-").FullName;
+    private readonly string root = ResolvedTemp.CreateDirectory("hexide-shared-");
     private readonly IWindowManager windows = Substitute.For<IWindowManager>();
     private readonly EventBus events = new();
     private readonly IDocumentDockService documents = Substitute.For<IDocumentDockService>();

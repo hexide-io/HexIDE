@@ -5,6 +5,7 @@ using HexIDE.Localization;
 using HexIDE.Projects;
 using HexIDE.Runtime.ProjectElements;
 using HexIDE.Sidecar;
+using HexIDE.Tests.Infrastructure;
 using HexIDE.Tests.ViewModels;
 
 namespace HexIDE.Tests.Projects;
@@ -12,7 +13,7 @@ namespace HexIDE.Tests.Projects;
 // VB6 SP6: docs/vb6-fidelity-oracle/a-file-shared-by-two-projects-of-a-group.md (#5201).
 public sealed class SharedFileWindowTests : IDisposable
 {
-    private readonly string root = Directory.CreateTempSubdirectory("hexide-shared-windows-").FullName;
+    private readonly string root = ResolvedTemp.CreateDirectory("hexide-shared-windows-");
     private readonly EventBus events = new();
     private readonly IWindowManager windows = Substitute.For<IWindowManager>();
     private readonly List<string> questions = [];

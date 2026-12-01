@@ -43,6 +43,8 @@ public partial class ProjectService
     {
         projectFile = "";
         var targets = new List<(string Target, bool Leaves)>();
+        if (document is ProjectDefinition listed)
+            return GroupOutsideTargets(listed, path, destinations, out projectFile);
         if (document is not (FormDefinition or ModuleDefinition or RelatedDocumentDefinition))
             return targets;
         var project = MemberProject(document);
@@ -55,6 +57,53 @@ public partial class ProjectService
             if (ConfinedPath.Landing(folder, candidate) is { } target && (candidate == path || CompanionCounts(candidate, folder)))
                 targets.Add((target, ConfinedPath.LeavesLocal(folder, candidate)));
         return targets;
+    }
+
+    /// <summary>
+    /// The group file that last listed each project file, by full path, kept for this session. A group with one project left
+    /// is no group at all (<c>ProjectManager.UnloadProject</c>), but the project's file is still where that group file put it,
+    /// so it is still judged against that group's folder (#5983, hexide-sign's review). Kept by path, so a project reopened
+    /// in place keeps it.
+    /// </summary>
+    private readonly Dictionary<string, string> listedBy = new(HostFilePath.Comparer);
+
+    /// <summary>Records that <paramref name="groupFile"/> lists the project file at <paramref name="projectFile"/>.</summary>
+    private void Listed(string projectFile, string groupFile) =>
+        listedBy[Path.GetFullPath(projectFile)] = Path.GetFullPath(groupFile);
+
+    /// <summary>The group file a project's own file is judged against: where this save writes the group, or else where the
+    /// group was opened from, or else, with no group file now, the one that last listed it. Null when none ever has.</summary>
+    private string? GroupFileFor(IReadOnlyList<Destination> destinations, ProjectDefinition project)
+    {
+        foreach (var destination in destinations)
+            if (destination.Document is ProjectGroupDefinition)
+                return destination.Path;
+        if (projectManager.CurrentGroup?.AbsolutePath is { } current)
+            return current;
+        return project.AbsolutePath is { } own && listedBy.TryGetValue(Path.GetFullPath(own), out var last) ? last : null;
+    }
+
+    /// <summary>
+    /// Where writing a project's own file at <paramref name="path"/> would land outside its group file's folder (#5983),
+    /// followed through any link, as <see cref="OutsideTargets"/> judges a member against its project's folder. A group
+    /// file from a download can list a project anywhere, as <c>Project=..\..\elsewhere\P.vbp</c>, and a save of the group,
+    /// or of that project, rewrites it. The answer is kept for the group file, which <paramref name="groupFile"/> names.
+    /// Empty with no group file, and for a project whose file isn't written.
+    /// </summary>
+    /// <remarks>
+    /// Whether the file leads outside this computer's own drives is judged from its own folder, so a project opened from a
+    /// share keeps it, as it would with no group; one that became a link to another computer still leads outside.
+    /// </remarks>
+    private List<(string Target, bool Leaves)> GroupOutsideTargets(ProjectDefinition project, string path,
+        IReadOnlyList<Destination> destinations, out string groupFile)
+    {
+        groupFile = "";
+        if (!project.Offers.WritesProjectFile || GroupFileFor(destinations, project) is not { } file
+            || Path.GetDirectoryName(Path.GetFullPath(file)) is not { } folder)
+            return [];
+        groupFile = Path.GetFullPath(file);
+        var own = Path.GetDirectoryName(Path.GetFullPath(path)) ?? folder;
+        return ConfinedPath.Landing(folder, path) is { } target ? [(target, ConfinedPath.LeavesLocal(own, path))] : [];
     }
 
     // Whether saving this destination would write outside this computer's own drives and its project's share. A path
@@ -144,8 +193,9 @@ public partial class ProjectService
         var files = asking.SelectMany(entry => entry.Targets).Distinct(HostFilePath.Comparer).ToList();
         if (!interactive)
             throw new OutsideSaveRefusal(
-                $"Cannot save: {string.Join(", ", files)} would be written outside the project's folder. That needs the "
-                + "developer's consent, given once in the IDE, so nothing was written.");
+                $"Cannot save: {string.Join(", ", files)} would be written outside "
+                + OutsideOf(asking.Select(entry => entry.Destination.Document))
+                + ". That needs the developer's consent, given once in the IDE, so nothing was written.");
 
         var projects = asking.Select(entry => entry.ProjectFile).Distinct(HostFilePath.Comparer).ToList();
         if (await AskToWriteOutside(projects, files))
@@ -158,9 +208,25 @@ public partial class ProjectService
 
         foreach (var entry in asking)
             declinedOutside.Add(entry.Destination.Document);
-        var names = string.Join(", ", asking.Select(entry => Shown(Path.GetFileName(entry.Destination.Path))));
-        Log.Information("ProjectService: not writing {Files} outside the project's folder, as the developer declined", names);
-        eventBus.Publish(new StatusMessageEvent(string.Format(localization.GetString("Str.StatusBar.SaveOutside.NotSaved"), names)));
+        // A project's own file is outside its group's folder, and a member outside its project's: each is said as it is.
+        foreach (var (key, kind) in new[] { ("Str.StatusBar.SaveOutside.NotSaved", false), ("Str.StatusBar.SaveOutside.GroupNotSaved", true) })
+        {
+            var names = string.Join(", ", asking.Where(entry => entry.Destination.Document is ProjectDefinition == kind)
+                .Select(entry => Shown(Path.GetFileName(entry.Destination.Path))));
+            if (names.Length == 0)
+                continue;
+            Log.Information("ProjectService: not writing {Files} outside {Folder}, as the developer declined", names,
+                kind ? "the project group's folder" : "the project's folder");
+            eventBus.Publish(new StatusMessageEvent(string.Format(localization.GetString(key), names)));
+        }
+    }
+
+    // In an automation caller's refusal, which isn't localised: the folder each file would be written outside.
+    private static string OutsideOf(IEnumerable<object> documents)
+    {
+        var projects = documents.Select(document => document is ProjectDefinition).Distinct().ToList();
+        return projects.Count > 1 ? "the folder of the project or project group that lists it"
+            : projects[0] ? "the project group's folder" : "the project's folder";
     }
 
     // The question itself, naming the project files, their folders and the files outside, and whether the answer was Yes.
@@ -195,7 +261,18 @@ public partial class ProjectService
     /// An automation caller would need asking, or the file leads outside this computer's own drives. It is never asked,
     /// and nothing is written.
     /// </exception>
-    public async Task<bool> MayWriteCarriedFile(RelatedDocumentDefinition document, string path, bool interactive = true)
+    public Task<bool> MayWriteCarriedFile(RelatedDocumentDefinition document, string path, bool interactive = true) =>
+        MayWriteAlone(document, path, interactive);
+
+    /// <summary>
+    /// Whether the project file tab may write a project's own file at <paramref name="path"/>: by the rules a group save
+    /// follows for it (#5983), applied as <see cref="MayWriteCarriedFile"/> applies a member's. With no group file, or the
+    /// file in the group's folder, it may.
+    /// </summary>
+    internal Task<bool> MayWriteProjectFile(ProjectDefinition project, string path) => MayWriteAlone(project, path, interactive: true);
+
+    // One file written by its own command, not by a save of its project or group.
+    private async Task<bool> MayWriteAlone(object document, string path, bool interactive)
     {
         List<Destination> destinations = [new(document, path)];
         var name = Shown(Path.GetFileName(path));
@@ -211,7 +288,7 @@ public partial class ProjectService
             return true;
         if (!interactive)
             throw new OutsideSaveRefusal(
-                $"Cannot save: {string.Join(", ", targets)} would be written outside the project's folder. That needs the "
+                $"Cannot save: {string.Join(", ", targets)} would be written outside {OutsideOf([document])}. That needs the "
                 + "developer's consent, given once in the IDE, so nothing was written.");
         if (!await AskToWriteOutside([projectFile], targets))
             return Declined();
@@ -220,23 +297,39 @@ public partial class ProjectService
         // The question was awaited, so where the write would land is judged again, as DropUnapprovedOutside does for
         // members: a link changed while the question was open can't take the write off this computer, or anywhere the Yes
         // didn't cover.
-        if (NotLocal(destinations[0], destinations))
-            return RefusedNotLocal();
-        return Unapproved(destinations[0], destinations, out _) is { Count: > 0 } ? Declined() : true;
+        return StillMayWrite(document, path);
 
-        bool RefusedNotLocal()
+        bool RefusedNotLocal() => RefuseOne(document, name, notLocal: true);
+        bool Declined() => RefuseOne(document, name, notLocal: false);
+    }
+
+    /// <summary>
+    /// Whether a file written by its own command may still be written where it lands now, judged again with no question.
+    /// For a write that follows awaited steps after <see cref="MayWriteAlone"/>: a link changed meanwhile can't take it off
+    /// this computer, or anywhere consent doesn't cover. When it may not, the status bar says why.
+    /// </summary>
+    private bool StillMayWrite(object document, string path)
+    {
+        List<Destination> destinations = [new(document, path)];
+        var name = Shown(Path.GetFileName(path));
+        if (NotLocal(destinations[0], destinations))
+            return RefuseOne(document, name, notLocal: true);
+        return Unapproved(destinations[0], destinations, out _) is { Count: > 0 } ? RefuseOne(document, name, notLocal: false) : true;
+    }
+
+    // Says why one file wasn't written, and answers false.
+    private bool RefuseOne(object document, string name, bool notLocal)
+    {
+        if (notLocal)
         {
             Log.Warning("ProjectService: not writing {File}, as it leads outside this computer's own drives", name);
             eventBus.Publish(new StatusMessageEvent(string.Format(localization.GetString("Str.StatusBar.SaveOutside.NotLocal"), name)));
             return false;
         }
-
-        bool Declined()
-        {
-            Log.Information("ProjectService: not writing {File} outside the project's folder without consent", name);
-            eventBus.Publish(new StatusMessageEvent(string.Format(localization.GetString("Str.StatusBar.SaveOutside.NotSaved"), name)));
-            return false;
-        }
+        Log.Information("ProjectService: not writing {File} outside {Folder} without consent", name, OutsideOf([document]));
+        eventBus.Publish(new StatusMessageEvent(string.Format(localization.GetString(document is ProjectDefinition
+            ? "Str.StatusBar.SaveOutside.GroupNotSaved" : "Str.StatusBar.SaveOutside.NotSaved"), name)));
+        return false;
     }
 
     private static string Shown(string name) => HexIDE.IDE.CodeTrust.Shown(name, most: 260);

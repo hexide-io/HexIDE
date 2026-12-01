@@ -828,6 +828,7 @@ public partial class ProjectService : IProjectService
                 continue;
             }
             OpeningGroupProject?.Invoke(absPath);
+            Listed(absPath, groupPath);
             await OpenProjectFile(absPath);
         }
         if (refused.Count > 0)
@@ -1537,8 +1538,11 @@ public partial class ProjectService : IProjectService
     {
         foreach (var destination in destinations.ToArray())
         {
+            // One that leads outside this computer's own drives is refused just after, and isn't read: reading it through a
+            // link to another computer would contact that computer (#5983, as #5998 for members).
             if (destination.Document is not ProjectDefinition project || !ChecksOutsideChanges(project)
                 || destination.Chosen || !IsItsOwnFile(project.AbsolutePath, destination.Path)
+                || NotLocal(destination, destinations)
                 || !File.Exists(destination.Path) || !ChangedOutside(destination.Path))
                 continue;
             if (!IsDirty(project))
@@ -1776,6 +1780,10 @@ public partial class ProjectService : IProjectService
                 var content = RenderGroup(group, destination.Path, pathOf: null);
                 AtomicWriteText(destination.Path, content, Vb6TextFile.EncodeDocument(group.Name, content, group.TextEncoding));
                 group.AbsolutePath = destination.Path;
+                // The group file now lists each loaded project, so each is judged against it after the group goes (#5983).
+                foreach (var listed in projectManager.LoadedProjects)
+                    if (listed.AbsolutePath is { } listedPath)
+                        Listed(listedPath, destination.Path);
                 if (destination.Chosen) group.Name = Path.GetFileNameWithoutExtension(destination.Path);
                 if (announceSave) eventBus.Publish(new ProjectFileSavedEvent(group));
                 Log.Information("ProjectService: Saved group {Path}", group.AbsolutePath);
@@ -2749,14 +2757,15 @@ public partial class ProjectService : IProjectService
                 .. changedFilesVm.SelectedFiles.Where(f => f.Project != null).Select(f => ((object)f.Project!, false))
             ]));
             // A close or reload follows this save. A declined shared save must not become an implicit discard, and nor
-            // must a member the developer declined to write outside its project's folder (#5920).
+            // must a member the developer declined to write outside its project's folder (#5920), or a project outside its
+            // group's (#5983).
             foreach (var file in changedFilesVm.SelectedFiles)
             {
                 var member = (object?)file.Form ?? file.Module;
                 if (member is not null && MemberPath(member) is { } path
                     && SharedCopies(path).Count > 1 && MemberDirty(member))
                     throw new OperationCanceledException();
-                if (member is not null && DeclinedOutside(member))
+                if ((member ?? file.Project) is { } saved && DeclinedOutside(saved))
                     throw new OperationCanceledException();
             }
         }

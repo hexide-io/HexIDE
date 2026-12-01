@@ -102,6 +102,7 @@ A test that reaches the provider only at run time, through the application's com
 | `Projects/FormFontSaveTests.cs` | split |
 | `Projects/FormNestingSaveTests.cs` | split |
 | `Projects/GroupProjectReachTests.cs` | split |
+| `Projects/GroupSaveOutsideFolderTests.cs` | split |
 | `Projects/KeptLinesAfterSaveAsTests.cs` | split |
 | `Projects/LoneCrModuleSaveTests.cs` | split |
 | `Projects/MDIFormFileTests.cs` | split |

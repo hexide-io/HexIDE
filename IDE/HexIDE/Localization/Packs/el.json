@@ -1061,6 +1061,7 @@
     "Str.StatusBar.LineColumn": "Γρ. {0}, Στ. {1}",
     "Str.StatusBar.Insert": "ΕΙΣ",
     "Str.StatusBar.SaveOutside.NotSaved": "Δεν αποθηκεύτηκαν, επειδή βρίσκονται έξω από τον φάκελο του έργου: {0}",
+    "Str.StatusBar.SaveOutside.GroupNotSaved": "Δεν αποθηκεύτηκαν, επειδή βρίσκονται έξω από τον φάκελο της ομάδας έργων: {0}",
     "Str.StatusBar.SaveOutside.NotLocal": "Δεν αποθηκεύτηκαν, επειδή οδηγούν εκτός των μονάδων δίσκου αυτού του υπολογιστή: {0}",
     "Str.StatusBar.Automation.Text": "MCP :{0}",
     "Str.StatusBar.Automation.TextSession": "MCP :{0} · {1}",

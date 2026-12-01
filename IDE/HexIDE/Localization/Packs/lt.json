@@ -1094,6 +1094,7 @@
     "Str.StatusBar.LineColumn": "Eil. {0}, stulp. {1}",
     "Str.StatusBar.Insert": "ĮTR",
     "Str.StatusBar.SaveOutside.NotSaved": "Neįrašyti, nes yra už projekto aplanko ribų: {0}",
+    "Str.StatusBar.SaveOutside.GroupNotSaved": "Neįrašyti, nes yra už projektų grupės aplanko ribų: {0}",
     "Str.StatusBar.SaveOutside.NotLocal": "Neįrašyti, nes veda už šio kompiuterio diskų ribų: {0}",
     "Str.StatusBar.Automation.Text": "MCP :{0}",
     "Str.StatusBar.Automation.TextSession": "MCP :{0} · {1}",

@@ -1089,6 +1089,7 @@
     "Str.StatusBar.LineColumn": "行 {0}，列 {1}",
     "Str.StatusBar.Insert": "插入",
     "Str.StatusBar.SaveOutside.NotSaved": "未保存，因为它们位于项目文件夹之外：{0}",
+    "Str.StatusBar.SaveOutside.GroupNotSaved": "未保存，因为它们位于项目组文件夹之外：{0}",
     "Str.StatusBar.SaveOutside.NotLocal": "未保存，因为它们指向此计算机自身驱动器之外：{0}",
     "Str.StatusBar.Automation.Text": "MCP :{0}",
     "Str.StatusBar.Automation.TextSession": "MCP :{0} · {1}",

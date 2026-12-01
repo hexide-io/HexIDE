@@ -1093,6 +1093,7 @@
     "Str.StatusBar.LineColumn": "Ред {0}, Кол {1}",
     "Str.StatusBar.Insert": "ВМЪК",
     "Str.StatusBar.SaveOutside.NotSaved": "Не са записани, защото са извън папката на проекта: {0}",
+    "Str.StatusBar.SaveOutside.GroupNotSaved": "Не са записани, защото са извън папката на групата проекти: {0}",
     "Str.StatusBar.SaveOutside.NotLocal": "Не са записани, защото водят извън дисковете на този компютър: {0}",
     "Str.StatusBar.Automation.Text": "MCP :{0}",
     "Str.StatusBar.Automation.TextSession": "MCP :{0} · {1}",

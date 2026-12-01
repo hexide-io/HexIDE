@@ -1094,6 +1094,7 @@
     "Str.StatusBar.LineColumn": "سطر {0}، عمود {1}",
     "Str.StatusBar.Insert": "إدراج",
     "Str.StatusBar.SaveOutside.NotSaved": "لم تُحفظ لأنها خارج مجلد المشروع: {0}",
+    "Str.StatusBar.SaveOutside.GroupNotSaved": "لم تُحفظ لأنها خارج مجلد مجموعة المشاريع: {0}",
     "Str.StatusBar.SaveOutside.NotLocal": "لم تُحفظ لأنها تؤدي إلى خارج محركات أقراص هذا الكمبيوتر: {0}",
     "Str.StatusBar.Automation.Text": "MCP :{0}",
     "Str.StatusBar.Automation.TextSession": "MCP :{0} · {1}",

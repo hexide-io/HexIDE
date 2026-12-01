@@ -1095,6 +1095,7 @@
     "Str.StatusBar.LineColumn": "줄 {0}, 열 {1}",
     "Str.StatusBar.Insert": "삽입",
     "Str.StatusBar.SaveOutside.NotSaved": "프로젝트 폴더 밖에 있어 저장되지 않음: {0}",
+    "Str.StatusBar.SaveOutside.GroupNotSaved": "프로젝트 그룹 폴더 밖에 있어 저장되지 않음: {0}",
     "Str.StatusBar.SaveOutside.NotLocal": "이 컴퓨터의 드라이브 밖으로 연결되어 저장되지 않음: {0}",
     "Str.StatusBar.Automation.Text": "MCP :{0}",
     "Str.StatusBar.Automation.TextSession": "MCP :{0} · {1}",

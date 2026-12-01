@@ -7,6 +7,7 @@ using HexIDE.Localization;
 using HexIDE.Projects;
 using HexIDE.Runtime.ProjectElements;
 using HexIDE.Sidecar;
+using HexIDE.Tests.Infrastructure;
 
 namespace HexIDE.Tests.Projects;
 
@@ -20,7 +21,7 @@ namespace HexIDE.Tests.Projects;
 public sealed class SaveOutsideFolderTests : IDisposable
 {
     private const string Prompt = "Str.Dialog.SaveOutside.Prompt";
-    private readonly string root = Directory.CreateTempSubdirectory("hexide-outside-").FullName;
+    private readonly string root = ResolvedTemp.CreateDirectory("hexide-outside-");
     private readonly List<ProjectDefinition> loaded = [];
     private readonly IProjectManager projects = Substitute.For<IProjectManager>();
     private readonly IWindowManager windows = Substitute.For<IWindowManager>();

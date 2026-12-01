@@ -1095,6 +1095,7 @@
     "Str.StatusBar.LineColumn": "Wiersz {0}, Kol {1}",
     "Str.StatusBar.Insert": "WST",
     "Str.StatusBar.SaveOutside.NotSaved": "Nie zapisano, ponieważ znajdują się poza folderem projektu: {0}",
+    "Str.StatusBar.SaveOutside.GroupNotSaved": "Nie zapisano, ponieważ znajdują się poza folderem grupy projektów: {0}",
     "Str.StatusBar.SaveOutside.NotLocal": "Nie zapisano, ponieważ prowadzą poza dyski tego komputera: {0}",
     "Str.StatusBar.Automation.Text": "MCP :{0}",
     "Str.StatusBar.Automation.TextSession": "MCP :{0} · {1}",
