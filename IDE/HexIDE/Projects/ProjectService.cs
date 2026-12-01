@@ -828,6 +828,7 @@ public partial class ProjectService : IProjectService
                 continue;
             }
             OpeningGroupProject?.Invoke(absPath);
+            Listed(absPath, groupPath);
             await OpenProjectFile(absPath);
         }
         if (refused.Count > 0)
@@ -1779,6 +1780,10 @@ public partial class ProjectService : IProjectService
                 var content = RenderGroup(group, destination.Path, pathOf: null);
                 AtomicWriteText(destination.Path, content, Vb6TextFile.EncodeDocument(group.Name, content, group.TextEncoding));
                 group.AbsolutePath = destination.Path;
+                // The group file now lists each loaded project, so each is judged against it after the group goes (#5983).
+                foreach (var listed in projectManager.LoadedProjects)
+                    if (listed.AbsolutePath is { } listedPath)
+                        Listed(listedPath, destination.Path);
                 if (destination.Chosen) group.Name = Path.GetFileNameWithoutExtension(destination.Path);
                 if (announceSave) eventBus.Publish(new ProjectFileSavedEvent(group));
                 Log.Information("ProjectService: Saved group {Path}", group.AbsolutePath);

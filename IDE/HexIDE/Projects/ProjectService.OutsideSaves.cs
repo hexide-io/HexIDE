@@ -59,14 +59,28 @@ public partial class ProjectService
         return targets;
     }
 
+    /// <summary>
+    /// The group file that last listed each project file, by full path, kept for this session. A group with one project left
+    /// is no group at all (<c>ProjectManager.UnloadProject</c>), but the project's file is still where that group file put it,
+    /// so it is still judged against that group's folder (#5983, hexide-sign's review). Kept by path, so a project reopened
+    /// in place keeps it.
+    /// </summary>
+    private readonly Dictionary<string, string> listedBy = new(HostFilePath.Comparer);
+
+    /// <summary>Records that <paramref name="groupFile"/> lists the project file at <paramref name="projectFile"/>.</summary>
+    private void Listed(string projectFile, string groupFile) =>
+        listedBy[Path.GetFullPath(projectFile)] = Path.GetFullPath(groupFile);
+
     /// <summary>The group file a project's own file is judged against: where this save writes the group, or else where the
-    /// group was opened from. Null with no group, or one with no file yet.</summary>
-    private string? GroupFileFor(IReadOnlyList<Destination> destinations)
+    /// group was opened from, or else, with no group file now, the one that last listed it. Null when none ever has.</summary>
+    private string? GroupFileFor(IReadOnlyList<Destination> destinations, ProjectDefinition project)
     {
         foreach (var destination in destinations)
             if (destination.Document is ProjectGroupDefinition)
                 return destination.Path;
-        return projectManager.CurrentGroup?.AbsolutePath;
+        if (projectManager.CurrentGroup?.AbsolutePath is { } current)
+            return current;
+        return project.AbsolutePath is { } own && listedBy.TryGetValue(Path.GetFullPath(own), out var last) ? last : null;
     }
 
     /// <summary>
@@ -84,7 +98,7 @@ public partial class ProjectService
         IReadOnlyList<Destination> destinations, out string groupFile)
     {
         groupFile = "";
-        if (!project.Offers.WritesProjectFile || GroupFileFor(destinations) is not { } file
+        if (!project.Offers.WritesProjectFile || GroupFileFor(destinations, project) is not { } file
             || Path.GetDirectoryName(Path.GetFullPath(file)) is not { } folder)
             return [];
         groupFile = Path.GetFullPath(file);

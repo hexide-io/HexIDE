@@ -184,6 +184,24 @@ public sealed class GroupSaveOutsideFolderTests : IDisposable
         File.ReadAllBytes(Other).Should().Equal(before);
     }
 
+    // Removing the other project leaves one, and a group of one is no group (ProjectManager.UnloadProject clears it), but the
+    // project's file is still where the group file put it: it stays judged against that group's folder (#5983, hexide-sign's
+    // review, which measured the save asking nothing here).
+    [Fact]
+    public async Task A_project_left_alone_by_removing_the_other_is_still_asked_about()
+    {
+        var (service, inner, other) = await OpenedGroup();
+        await service.UnloadProject(inner);
+        manager.CurrentGroup.Should().BeNull();
+        var before = File.ReadAllBytes(Other);
+        other!.Description = "alone now";
+
+        await service.SaveProject(other, saveAs: false);
+
+        asked.Should().ContainSingle().Which.Should().Contain(Path.GetFullPath(Other)).And.Contain("G.vbg");
+        File.ReadAllBytes(Other).Should().Equal(before);
+    }
+
     // The group's file is picked in this save, and that pick is the developer's choice of where the group goes, not of
     // where its projects are: a project outside the folder it was put in is asked about as any other.
     [Fact]
