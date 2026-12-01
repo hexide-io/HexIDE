@@ -19,6 +19,11 @@ public partial class ProjectService
             || !path.EndsWith(".vbp", StringComparison.OrdinalIgnoreCase))
             throw new InvalidOperationException("Only a saved VB6 project file can apply project text.");
 
+        // Before anything reads the file: a project a group lists outside the group's folder is written only with consent,
+        // and one that leads outside this computer's own drives isn't read or written (#5983).
+        if (!await MayWriteProjectFile(project, path))
+            return false;
+
         var errors = new DeserializeErrorSink(localization);
         var proposed = await FormatOf(project).ReadProjectTextAsync(path, text, project.TextEncoding, HostAnsi, errors);
         if (errors.Errors.Count > 0)

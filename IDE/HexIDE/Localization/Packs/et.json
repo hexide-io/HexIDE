@@ -1060,6 +1060,7 @@
     "Str.StatusBar.LineColumn": "Rida {0}, veerg {1}",
     "Str.StatusBar.Insert": "LISA",
     "Str.StatusBar.SaveOutside.NotSaved": "Ei salvestatud, sest need asuvad projekti kaustast väljas: {0}",
+    "Str.StatusBar.SaveOutside.GroupNotSaved": "Ei salvestatud, sest need asuvad projektirühma kaustast väljas: {0}",
     "Str.StatusBar.SaveOutside.NotLocal": "Ei salvestatud, sest need viivad selle arvuti draividest väljapoole: {0}",
     "Str.StatusBar.Automation.Text": "MCP :{0}",
     "Str.StatusBar.Automation.TextSession": "MCP :{0} · {1}",

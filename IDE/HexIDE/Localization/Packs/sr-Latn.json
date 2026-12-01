@@ -1055,6 +1055,7 @@
     "Str.StatusBar.LineColumn": "Red {0}, Kol {1}",
     "Str.StatusBar.Insert": "UMET",
     "Str.StatusBar.SaveOutside.NotSaved": "Nisu sačuvane jer su van fascikle projekta: {0}",
+    "Str.StatusBar.SaveOutside.GroupNotSaved": "Nisu sačuvane jer su van fascikle grupe projekata: {0}",
     "Str.StatusBar.SaveOutside.NotLocal": "Nisu sačuvane jer vode van diskova ovog računara: {0}",
     "Str.StatusBar.Automation.Text": "MCP :{0}",
     "Str.StatusBar.Automation.TextSession": "MCP :{0} · {1}",

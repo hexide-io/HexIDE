@@ -1055,6 +1055,7 @@
     "Str.StatusBar.LineColumn": "บรรทัด {0}, คอลัมน์ {1}",
     "Str.StatusBar.Insert": "แทรก",
     "Str.StatusBar.SaveOutside.NotSaved": "ไม่ได้บันทึก เนื่องจากอยู่นอกโฟลเดอร์ของโปรเจกต์: {0}",
+    "Str.StatusBar.SaveOutside.GroupNotSaved": "ไม่ได้บันทึก เนื่องจากอยู่นอกโฟลเดอร์ของกลุ่มโครงการ: {0}",
     "Str.StatusBar.SaveOutside.NotLocal": "ไม่ได้บันทึก เนื่องจากชี้ออกไปนอกไดรฟ์ของคอมพิวเตอร์เครื่องนี้: {0}",
     "Str.StatusBar.Automation.Text": "MCP :{0}",
     "Str.StatusBar.Automation.TextSession": "MCP :{0} · {1}",

@@ -1095,6 +1095,7 @@
     "Str.StatusBar.LineColumn": "Ri {0}, Col {1}",
     "Str.StatusBar.Insert": "INS",
     "Str.StatusBar.SaveOutside.NotSaved": "Non salvati perché si trovano fuori dalla cartella del progetto: {0}",
+    "Str.StatusBar.SaveOutside.GroupNotSaved": "Non salvati perché si trovano fuori dalla cartella del gruppo di progetti: {0}",
     "Str.StatusBar.SaveOutside.NotLocal": "Non salvati perché portano fuori dalle unità di questo computer: {0}",
     "Str.StatusBar.Automation.Text": "MCP :{0}",
     "Str.StatusBar.Automation.TextSession": "MCP :{0} · {1}",
