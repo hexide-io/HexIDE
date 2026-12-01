@@ -444,33 +444,41 @@ developer for exactly one session, which is not when the accident happens.
 - **WHEN** a form saved with controls locked is reopened
 - **THEN** the controls are still locked
 
-### Requirement: Controls SHALL be copyable within the IDE, pasting offset and renamed
+### Requirement: Controls SHALL be copyable within the IDE and renamed on paste
 The designer SHALL support copying, cutting and pasting the selected controls, retaining their properties.
-Pasted controls SHALL be offset from the originals and SHALL take the next available name in their series.
-The clipboard SHALL be private to the IDE. Copying a container SHALL copy what it holds, and pasting SHALL
-place the copy where its position still means what it meant when it was copied.
+Pasted controls SHALL take the next available name in their series. The clipboard SHALL be private to the IDE.
+Copying a container SHALL copy what it holds and retain the contents' container-relative positions.
 
-Pasting exactly on top of the original produces a control the developer cannot see and did not obviously
-create — the offset is what makes the paste visible. Names have to be generated because two controls in one
-container cannot share one. Keeping the clipboard private matches VB6 and sidesteps the question of what a
-control means to any other application that might read the system clipboard.
+The designer SHALL paste into the form when the form or several controls are selected. With one control
+selected, it SHALL paste into that control if it is a container and did not supply the copy. Otherwise it
+SHALL paste into the container holding that control, or into the form if the control is on the form. A paste
+into an SSTab SHALL join the page showing. A control restored by a paste after cutting is a fresh instance.
 
-Copying is where a position can silently change meaning. A control copied out of a container carries a
-position measured from that container; pasted onto the form, the same number means a distance from the form
-and the copy lands somewhere the developer did not point at. So the clipboard remembers which container the
-control came from: pasted back into it, the number still holds; pasted anywhere else, it is converted first.
+The pasted group SHALL keep its spacing, with the smallest Left and Top at the target container's origin.
+A Line SHALL contribute the smaller X and smaller Y of its endpoints in the source container's scale and
+move both endpoints with the group.
+
+VB6 uses the target container's top-left as the paste origin, including on a repeated paste. The selection
+determines the target, and the copied positions determine the spacing within the group. Generated names keep
+the pasted controls distinct. The private clipboard holds designer controls for reuse within the IDE.
+[VB6 measurements](../../../docs/vb6-fidelity-oracle/the-tabindex-a-new-or-pasted-control-takes.md#renaming-a-control-to-a-name-in-use-and-pasting-a-copied-control-2026-11-21-1397-1480-design-time-ide-sp6),
+[#1480](https://github.com/hexide-io/HexIDE/issues/1480), [oracle PR #6058](https://github.com/hexide-io/HexIDE/pull/6058).
 
 #### Scenario: Copying and pasting a control
-- **WHEN** a control is copied and pasted
-- **THEN** a copy appears offset from the original, with its properties and a newly generated name
+- **WHEN** a control is copied and pasted with the form selected
+- **THEN** a copy appears at the form's top-left, with its properties and a newly generated name
 
 #### Scenario: Pasting twice
-- **WHEN** the same copied control is pasted a second time
-- **THEN** the second copy is offset again rather than landing on the first
+- **WHEN** a button is pasted twice on the form, leaving the first copy selected for the second paste
+- **THEN** both copies land at the form's top-left
+
+#### Scenario: Pasting a container twice
+- **WHEN** a container is pasted on the form, then pasted again with the first copy selected
+- **THEN** the second copy lands inside the first, at its top-left
 
 #### Scenario: Cutting controls
-- **WHEN** controls are cut and then pasted
-- **THEN** they are removed from the form and reappear at the offset position
+- **WHEN** controls are cut and then pasted with the form selected
+- **THEN** they are removed and reappear with their group's top-left at the form's origin
 
 #### Scenario: Copying a container
 - **WHEN** a container is copied and pasted
@@ -486,12 +494,25 @@ control came from: pasted back into it, the number still holds; pasted anywhere 
 - **THEN** the pasted control has them, with the companion records they cite
 
 #### Scenario: Pasting a control back into the container it was copied from
-- **WHEN** a control copied out of a container is pasted while that container is still on the form
-- **THEN** the copy is placed inside that container, offset from the original
+- **WHEN** a control copied out of a container is pasted with that container or one of its non-container children selected
+- **THEN** the copy is placed at that container's top-left
 
 #### Scenario: Pasting a control where its container is not present
-- **WHEN** a control copied out of a container is pasted on a form that does not have that container
-- **THEN** the copy is placed on the form at the position it occupied on screen, not at the raw stored number
+- **WHEN** a control copied out of a container is pasted on another form with that form selected
+- **THEN** the copy is placed at that form's top-left
+
+#### Scenario: Pasting with several controls selected
+- **WHEN** controls are pasted while several controls are selected, even if the selection is entirely in one container
+- **THEN** the paste goes to the form
+
+#### Scenario: Pasting a group of controls
+- **WHEN** a group of controls is pasted into a container
+- **THEN** the smallest Left and Top of the group land at the container's origin and the controls keep their spacing
+- **AND** a Line's endpoints move with the group
+
+#### Scenario: Pasting a container with its source selected
+- **WHEN** a container is pasted with the source of the copy still selected
+- **THEN** the copy is placed at the top-left of the container that holds the source, or of the form if the source is on it
 
 ### Requirement: A control HexIDE does not model SHALL be shown where VB6 shows it, and SHALL NOT be editable
 The designer SHALL draw a box for each control it does not model, at the position and size VB6's IDE gives the box it

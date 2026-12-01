@@ -417,7 +417,8 @@ public class BeginOrderTests
         var frame = copies.Single(c => c.Instance.BaseClass is FrameComponentClass);
         // A copy keeps its source's place in the Frame, so where it is says which control it copies.
         string CopyOf(string source) => copies.Single(c =>
-            c.Instance.Container == frame.Instance && c.Left == Find(vm, source).Left && c.Top == Find(vm, source).Top).Name;
+            c.Instance.Container == frame.Instance && c.RelativeLeft == Find(vm, source).RelativeLeft
+                && c.RelativeTop == Find(vm, source).RelativeTop).Name;
         var (command, picture4, picture3) = (CopyOf("Command2"), CopyOf("Picture4"), CopyOf("Picture3"));
 
         Saved(vm, form).Should().Be($"{frame.Name}({command},{picture4},{picture3}),Picture1,Frame1(Command2,Picture4,Picture3)");

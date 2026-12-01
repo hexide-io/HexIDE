@@ -1589,15 +1589,12 @@ public partial class FormEditViewModel : BaseEditorWindowViewModel
         }).ToList();
     }
 
-    private int _pasteOffset;
-
     public void CopySelectedControls()
     {
         var targets = SelectedComponents.Count > 0 ? SelectedComponents : (selectedComponent != null ? [selectedComponent] : (IReadOnlyList<ComponentInstanceViewModel>)[]);
         var toCopy = targets.Where(c => c != Form).ToList();
         if (toCopy.Count == 0) return;
         DesignerClipboard.Set(toCopy);
-        _pasteOffset = 0;
     }
 
     public void CutSelectedControls()
@@ -1606,8 +1603,7 @@ public partial class FormEditViewModel : BaseEditorWindowViewModel
         var toDelete = WithContents(targets.Where(c => c != Form));
         if (toDelete.Count == 0) return;
         var entries = toDelete.Select(c => (c, Components.IndexOf(c), AllComponents.IndexOf(c))).ToList();
-        DesignerClipboard.Set(toDelete);
-        _pasteOffset = 0;
+        DesignerClipboard.Set(toDelete, isCut: true);
         foreach (var c in toDelete)
         {
             Components.Remove(c);
@@ -1635,32 +1631,25 @@ public partial class FormEditViewModel : BaseEditorWindowViewModel
         var namesInUse = ComponentNaming.NamesInUse(AllComponents.Select(c => c.Instance));
         var planned = new Dictionary<DesignerClipboard.ClipboardEntry, (string Name, List<ComponentInstance.PreservedSubtree> Carried)>(
             ReferenceEqualityComparer.Instance);
-        var targets = entries.Select(entry => (Entry: entry, Target: TargetOf(entry))).ToList();
-        foreach (var (entry, target) in targets)
+        var target = PasteTarget();
+        var targetLevel = ControlLevel(target) + 1;
+        foreach (var entry in entries)
         {
-            if (!Plan(entry, ControlLevel(target) + 1))
+            if (!Plan(entry, targetLevel))
             {
                 RefusePlacement(entry.BaseClass);
                 return;
             }
         }
 
-        _pasteOffset++;
-        double offsetX = _pasteOffset * settingsService.GridWidth;
-        double offsetY = _pasteOffset * settingsService.GridHeight;
+        var origins = entries.Select(entry => entry.Origin).OfType<Point>().DefaultIfEmpty().ToArray();
+        var shiftTwips = new Vector(-origins.Min(origin => origin.X), -origins.Min(origin => origin.Y));
 
         var pasted = new List<ComponentInstanceViewModel>();
         var contentsOf = new Dictionary<ComponentInstanceViewModel, List<ComponentInstanceViewModel>>();
         ComponentInstanceViewModel? lastAdded = null;
         var documentOrder = AllComponents.SelectMany(c => c.Instance.PreservedChildSubtrees)
             .Select(block => block.DocumentOrder).DefaultIfEmpty(-1).Max() + 1;
-
-        ComponentInstance? TargetOf(DesignerClipboard.ClipboardEntry entry)
-        {
-            return entry.SourceContainer is { } source && AllComponents.Any(c => ReferenceEquals(c.Instance, source))
-                ? source
-                : null;
-        }
 
         bool Plan(DesignerClipboard.ClipboardEntry entry, int level)
         {
@@ -1693,26 +1682,19 @@ public partial class FormEditViewModel : BaseEditorWindowViewModel
             return entry.Children.All(child => Plan(child, level + 1));
         }
 
-        ComponentInstanceViewModel Build(DesignerClipboard.ClipboardEntry entry, ComponentInstance? container, double shiftX,
-            double shiftY)
+        ComponentInstanceViewModel Build(DesignerClipboard.ClipboardEntry entry, ComponentInstance? container)
         {
             var (newName, carried) = planned[entry];
             var newInstance = new ComponentInstance(entry.BaseClass, newName);
             foreach (var kvp in entry.Properties)
-            {
-                if (ReferenceEquals(kvp.Key, VBProperties.NameProperty)) continue;
-                if (ReferenceEquals(kvp.Key, VBProperties.LeftProperty))
-                    newInstance.SetUntypedProperty(kvp.Key, (kvp.Value is double l ? l : 0.0) + shiftX);
-                else if (ReferenceEquals(kvp.Key, VBProperties.TopProperty))
-                    newInstance.SetUntypedProperty(kvp.Key, (kvp.Value is double t ? t : 0.0) + shiftY);
-                else
+                if (!ReferenceEquals(kvp.Key, VBProperties.NameProperty))
                     newInstance.SetUntypedProperty(kvp.Key, kvp.Value);
-            }
             // Its own place in the tab order, not its source's, which would put two controls at one TabIndex (#925).
             if (HasTabIndex(entry.BaseClass))
                 newInstance.SetProperty(VBProperties.TabIndexProperty, NextTabIndex());
             if (container is not null)
                 newInstance.SetContainer(container);
+            PlacePastedControl(newInstance, entry, shiftTwips);
 
             // What HexIDE carries without modelling goes with the control, or a cut and paste loses it (#1453). Its
             // properties have no name to repeat, so a copy takes them too, as VB6 copies every property. A single
@@ -1730,7 +1712,7 @@ public partial class FormEditViewModel : BaseEditorWindowViewModel
 
             // Contents keep their own container-relative coordinates and are re-linked into the copy, so a
             // pasted container arrives with its own children rather than sharing the original's.
-            contentsOf[newVm] = entry.Children.Select(child => Build(child, newInstance, 0, 0)).ToList();
+            contentsOf[newVm] = entry.Children.Select(child => Build(child, newInstance)).ToList();
 
             // Its contents stand against the carried controls it took as its source's did.
             var below = CarriedOrder.CarriedBelow(contentsOf[newVm].Count, newInstance.PreservedChildSubtrees);
@@ -1762,16 +1744,8 @@ public partial class FormEditViewModel : BaseEditorWindowViewModel
             top.CarriedBelow = CarriedBelowInPlane(container, IsWindowless(top.Instance.BaseClass), top: true, except: top);
         }
 
-        foreach (var (entry, target) in targets)
-        {
-            // Paste back into the container it came from where that container is still on this form. Where it
-            // is not — a different form, or the container has since been deleted — the copy lands at form
-            // level, and the recorded Left/Top were relative to a container that is not here, so they are
-            // rebased to form coordinates. Without that the copy appears wherever the old container's offset
-            // happened to put it.
-            var rebase = target is null ? entry.SourceContainerOrigin : default;
-            Restack(Build(entry, target, offsetX + rebase.X, offsetY + rebase.Y), target ?? Form.Instance);
-        }
+        foreach (var entry in entries)
+            Restack(Build(entry, target), target ?? Form.Instance);
 
         if (lastAdded != null)
             SelectedComponent = lastAdded;
@@ -1784,6 +1758,49 @@ public partial class FormEditViewModel : BaseEditorWindowViewModel
                 : ($"Paste: {pastedEntries.Count} controls", DesignerUndoName.Localized("Str.Designer.Undo.PasteControls", pastedEntries.Count));
             UndoStack.Push(new AddControlsCommand(pastedEntries, desc, displayName));
         }
+    }
+
+    private ComponentInstance? PasteTarget()
+    {
+        var selected = SelectedComponents.Count switch
+        {
+            0 => SelectedComponent,
+            1 => SelectedComponents[0],
+            _ => null
+        };
+        if (selected is null || selected == Form || !AllComponents.Contains(selected))
+            return null;
+
+        var instance = selected.Instance;
+        var target = instance.BaseClass.IsContainer && !DesignerClipboard.WasCopiedFrom(instance)
+            ? instance
+            : instance.Container;
+        return ReferenceEquals(target, Form.Instance) ? null : target;
+    }
+
+    private void PlacePastedControl(ComponentInstance instance, DesignerClipboard.ClipboardEntry entry, Vector shiftTwips)
+    {
+        if (entry.Origin is not { } origin)
+            return;
+
+        if (entry.LineTwipsPerUnit is { } source)
+        {
+            (double X, double Y) target = (1, 1);
+            if (formDefinition is { } form && !DesignerClassCalls.LineTwipsPerUnit(form, instance, out target))
+                return;
+
+            SetEndpoint(VBProperties.X1Property, source.X, target.X, shiftTwips.X);
+            SetEndpoint(VBProperties.X2Property, source.X, target.X, shiftTwips.X);
+            SetEndpoint(VBProperties.Y1Property, source.Y, target.Y, shiftTwips.Y);
+            SetEndpoint(VBProperties.Y2Property, source.Y, target.Y, shiftTwips.Y);
+            return;
+        }
+
+        instance.SetProperty(VBProperties.LeftProperty, (origin.X + shiftTwips.X) / VBScaleModeExtensions.PixelToTwips);
+        instance.SetProperty(VBProperties.TopProperty, (origin.Y + shiftTwips.Y) / VBScaleModeExtensions.PixelToTwips);
+
+        void SetEndpoint(PropertyClass<double> property, double from, double to, double delta) =>
+            instance.SetProperty(property, (instance.GetPropertyOrDefault(property) * from + delta) / to);
     }
 
     private readonly Dictionary<ComponentInstance, IDesignerCommand> joiningIndexChanges = new();
