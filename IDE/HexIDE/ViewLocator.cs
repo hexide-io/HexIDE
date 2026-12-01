@@ -42,6 +42,7 @@ public class ViewLocator : IDataTemplate
         Register<ProjectToolViewModel, ProjectToolView>();
         Register<FormLayoutToolViewModel, FormLayoutToolView>();
         Register<PropertiesToolViewModel, PropertiesToolView>();
+        Register<ProcedureAttributesViewModel, ProcedureAttributesView>();
         Register<AddProcedureViewModel, AddProcedureView>();
         Register<LanguageRevertGateViewModel, LanguageRevertGateView>();
         Register<OptionsViewModel, OptionsView>();

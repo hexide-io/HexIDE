@@ -1540,6 +1540,19 @@
     "Str.SystemColor.ThreeDDarkShadow": "Σκούρα σκιά κουμπιού",
     "Str.SystemColor.ThreeDLight": "Ανοιχτή σκιά κουμπιού",
     "Str.SystemColor.Infotext": "Κείμενο συμβουλής εργαλείου",
-    "Str.SystemColor.Infobk": "Συμβουλή εργαλείου"
+    "Str.SystemColor.Infobk": "Συμβουλή εργαλείου",
+    "Str.Dialog.ProcedureAttributes.Title": "Χαρακτηριστικά διαδικασίας",
+    "Str.Dialog.ProcedureAttributes.Name": "Όνομα:",
+    "Str.Dialog.ProcedureAttributes.Description": "Περιγραφή:",
+    "Str.Dialog.ProcedureAttributes.HelpContextId": "Αναγνωριστικό περιβάλλοντος βοήθειας:",
+    "Str.Dialog.ProcedureAttributes.Advanced": "Για προχωρημένους >>",
+    "Str.Dialog.ProcedureAttributes.ProcedureId": "Αναγνωριστικό διαδικασίας:",
+    "Str.Dialog.ProcedureAttributes.None": "(Κανένα)",
+    "Str.Dialog.ProcedureAttributes.Default": "(Προεπιλογή)",
+    "Str.Dialog.ProcedureAttributes.Hide": "Απόκρυψη αυτού του μέλους",
+    "Str.Dialog.ProcedureAttributes.UiDefault": "Προεπιλογή περιβάλλοντος χρήστη",
+    "Str.Dialog.ProcedureAttributes.Ok": "OK",
+    "Str.Dialog.ProcedureAttributes.Cancel": "Άκυρο",
+    "Str.Dialog.ProcedureAttributes.Apply": "Εφαρμογή"
   }
 }

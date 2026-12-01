@@ -1076,7 +1076,7 @@
         "kind": "Command",
         "id": "tools.procedureattributes",
         "labelKey": "Str.Menu.Tools.ProcedureAttributes",
-        "command": "application.DisabledCommand"
+        "command": "application.ProcedureAttributesCommand"
       },
       {
         "kind": "Separator",

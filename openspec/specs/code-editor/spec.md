@@ -15,6 +15,47 @@ that the developer could not see them was a limitation of its code window, and t
 
 ## Requirements
 
+### Requirement: Procedure Attributes dialog
+
+Tools → Procedure Attributes SHALL be enabled for an editable VB6 code window. It SHALL list public
+procedures, properties once, events and variables in name order, initially selecting the caret's member or
+the first entry. It SHALL edit description, Help Context ID, Procedure ID `(None)`/`(Default)`, Hide and
+User Interface Default, preserving loaded numeric IDs and unsupported attribute data. Apply and a member
+selection change SHALL write pending values through the code window's protection as one undo step.
+Cancel SHALL discard pending values. The advanced fields SHALL be expandable, and User Interface Default
+SHALL be disabled for a class function.
+
+Output SHALL follow [the measured VB6 dialog output](../../../docs/vb6-fidelity-oracle/member-attributes-where-vb6-attaches-them-and-what-its-ide-writes.md#what-the-ide-writes):
+declared casing, doubled string quotes, a 254-character description limit, decimal IDs, lowercase hex flags,
+kind-specific order and declaration-order grouping. Clearing a field SHALL remove its line. Existing runs
+SHALL stay under their accessor. A new run SHALL follow the declaration's last physical line, and a property
+with no run yet SHALL get its run under its first accessor in the file.
+
+This last rule diverges from VB6 on purpose. VB6's dialog puts Description and `(Default)` set together on a
+fresh Let-then-Get property under the Get. That is the oracle's p14d shape, whose compiled type library
+returned no help string by memid, though the dialog's own TarDD and Tariff were not compiled themselves. The
+first accessor gives p14a's shape, which VB6's dialog also writes by another route (TarVD) and which kept the
+description (the supervisor's ruling on #62, under the Fidelity Principle).
+
+The dialog SHALL refuse, as not implemented, a write whose VB6 output is unmeasured. That covers an attribute
+set without a description on a fresh property whose Let or Set comes first (#6076), and a new description
+holding a non-ASCII or control character (#6077). It covers a fractional Help Context ID or one beyond a Long
+(#6077), an unsupported qualifier, and a change to flags it cannot read. Existing unmeasured data SHALL remain
+intact when another field changes.
+
+#### Scenario: Describe a class member and undo
+- **WHEN** the developer opens Tools → Procedure Attributes on a public class member, sets a description and confirms
+- **THEN** the member's protected attribute run SHALL be updated in the open buffer
+- **AND** Undo SHALL restore the complete previous buffer in one step
+
+#### Scenario: Preserve unsupported metadata
+- **WHEN** Hide is cleared on a member with `VB_MemberFlags = "127c"` and a ProcData line
+- **THEN** flags SHALL become `"123c"` and the ProcData line SHALL remain in its measured position
+
+#### Scenario: A fresh Let-then-Get property described and made the default
+- **WHEN** Description and Procedure ID `(Default)` are set together on a property with no run whose Let comes before its Get
+- **THEN** the run SHALL go under the Let, the first accessor, and not under the Get as VB6's dialog puts it
+
 ### Requirement: Inline debug values beside visible code
 The code window SHALL request server inline values for each pane's visible lines while the debugger is
 paused in that document's module and Show inline values while debugging is enabled (#5014). The setting

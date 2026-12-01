@@ -1540,6 +1540,19 @@
     "Str.SystemColor.ThreeDDarkShadow": "Mörk knappskugga",
     "Str.SystemColor.ThreeDLight": "Ljus knappskugga",
     "Str.SystemColor.Infotext": "Verktygstipsets text",
-    "Str.SystemColor.Infobk": "Verktygstips"
+    "Str.SystemColor.Infobk": "Verktygstips",
+    "Str.Dialog.ProcedureAttributes.Title": "Procedurattribut",
+    "Str.Dialog.ProcedureAttributes.Name": "_Namn:",
+    "Str.Dialog.ProcedureAttributes.Description": "_Beskrivning:",
+    "Str.Dialog.ProcedureAttributes.HelpContextId": "_Hjälpkontext-ID:",
+    "Str.Dialog.ProcedureAttributes.Advanced": "Avancerat >>",
+    "Str.Dialog.ProcedureAttributes.ProcedureId": "_Procedur-ID:",
+    "Str.Dialog.ProcedureAttributes.None": "(Ingen)",
+    "Str.Dialog.ProcedureAttributes.Default": "(Standard)",
+    "Str.Dialog.ProcedureAttributes.Hide": "_Dölj den här medlemmen",
+    "Str.Dialog.ProcedureAttributes.UiDefault": "_Standard för användargränssnitt",
+    "Str.Dialog.ProcedureAttributes.Ok": "OK",
+    "Str.Dialog.ProcedureAttributes.Cancel": "Avbryt",
+    "Str.Dialog.ProcedureAttributes.Apply": "_Verkställ"
   }
 }

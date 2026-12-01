@@ -1540,6 +1540,19 @@
     "Str.SystemColor.ThreeDDarkShadow": "Pogas tumšā ēna",
     "Str.SystemColor.ThreeDLight": "Pogas gaišā ēna",
     "Str.SystemColor.Infotext": "Rīka padoma teksts",
-    "Str.SystemColor.Infobk": "Rīka padoms"
+    "Str.SystemColor.Infobk": "Rīka padoms",
+    "Str.Dialog.ProcedureAttributes.Title": "Procedūras atribūti",
+    "Str.Dialog.ProcedureAttributes.Name": "_Nosaukums:",
+    "Str.Dialog.ProcedureAttributes.Description": "_Apraksts:",
+    "Str.Dialog.ProcedureAttributes.HelpContextId": "_Palīdzības konteksta ID:",
+    "Str.Dialog.ProcedureAttributes.Advanced": "Papildu >>",
+    "Str.Dialog.ProcedureAttributes.ProcedureId": "P_rocedūras ID:",
+    "Str.Dialog.ProcedureAttributes.None": "(Nav)",
+    "Str.Dialog.ProcedureAttributes.Default": "(Noklusējums)",
+    "Str.Dialog.ProcedureAttributes.Hide": "_Slēpt šo dalībnieku",
+    "Str.Dialog.ProcedureAttributes.UiDefault": "Lietotāja interfeisa _noklusējums",
+    "Str.Dialog.ProcedureAttributes.Ok": "Labi",
+    "Str.Dialog.ProcedureAttributes.Cancel": "Atcelt",
+    "Str.Dialog.ProcedureAttributes.Apply": "_Lietot"
   }
 }

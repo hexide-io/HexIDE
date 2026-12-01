@@ -1540,6 +1540,19 @@
     "Str.SystemColor.ThreeDDarkShadow": "Nupu tume vari",
     "Str.SystemColor.ThreeDLight": "Nupu hele vari",
     "Str.SystemColor.Infotext": "Kohtspikri tekst",
-    "Str.SystemColor.Infobk": "Kohtspikker"
+    "Str.SystemColor.Infobk": "Kohtspikker",
+    "Str.Dialog.ProcedureAttributes.Title": "Protseduuri atribuudid",
+    "Str.Dialog.ProcedureAttributes.Name": "_Nimi:",
+    "Str.Dialog.ProcedureAttributes.Description": "_Kirjeldus:",
+    "Str.Dialog.ProcedureAttributes.HelpContextId": "_Spikrikonteksti ID:",
+    "Str.Dialog.ProcedureAttributes.Advanced": "Täpsemalt >>",
+    "Str.Dialog.ProcedureAttributes.ProcedureId": "_Protseduuri ID:",
+    "Str.Dialog.ProcedureAttributes.None": "(Puudub)",
+    "Str.Dialog.ProcedureAttributes.Default": "(Vaikimisi)",
+    "Str.Dialog.ProcedureAttributes.Hide": "_Peida see liige",
+    "Str.Dialog.ProcedureAttributes.UiDefault": "_Kasutajaliidese vaikevalik",
+    "Str.Dialog.ProcedureAttributes.Ok": "OK",
+    "Str.Dialog.ProcedureAttributes.Cancel": "Loobu",
+    "Str.Dialog.ProcedureAttributes.Apply": "_Rakenda"
   }
 }
