@@ -287,7 +287,7 @@ public partial class CodeEditorViewModel : BaseEditorWindowViewModel, ISearchabl
         Brackets = languageEditing?.BracketsFor(EditingLanguage);
         if (languageEditing is not null)
         {
-            // Raised where a registration arrives or goes, which can be under the add-in registry's lock on any thread: so
+            // Raised where a registration arrives or goes, on any thread, which the UI thread may be waiting on: so
             // this only posts, and the view reads the helpers again inside the posted job.
             var uiThread = Avalonia.Threading.Dispatcher.UIThread;
             Action onEditingChanged = () => uiThread.Post(() => EditingChanged?.Invoke(this, EventArgs.Empty));

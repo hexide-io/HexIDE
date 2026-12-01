@@ -22,7 +22,7 @@ namespace HexIDE.Addins;
 /// </para>
 /// <para>
 /// <b>No helper runs under a lock.</b> The registry's lock guards only its table, and <see cref="Changed"/> is raised after
-/// it's released. The add-in registry withdraws a registration under its own lock, so <see cref="Changed"/>'s handlers only
+/// it's released. The UI thread may be waiting on the thread raising <see cref="Changed"/>, so its handlers only
 /// post to the UI thread.
 /// </para>
 /// <para>

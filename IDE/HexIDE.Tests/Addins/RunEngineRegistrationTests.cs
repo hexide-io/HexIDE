@@ -13,8 +13,8 @@ namespace HexIDE.Tests.Addins;
 /// <summary>
 /// Who may register the engine that runs projects, what the IDE holds while none is registered, and how a registration is
 /// withdrawn (#5616). The engine runs the developer's code in the IDE's process, so this is deny by default, and a
-/// withdrawal must never wait on the UI thread: the registry disposes it under its lock. Each test reads what the IDE then
-/// holds, not only what the call returned.
+/// withdrawal must never wait on the UI thread, which may itself be waiting on the thread that disposes the handle.
+/// Each test reads what the IDE then holds, not only what the call returned.
 /// </summary>
 public sealed class RunEngineRegistrationTests : IDisposable
 {
@@ -279,7 +279,7 @@ public sealed class RunEngineRegistrationTests : IDisposable
         engines.Current.Should().BeSameAs(registration);
 
         Task.Run(() => addins.SetEnabled(package, false)).Wait(TimeSpan.FromSeconds(10))
-            .Should().BeTrue("the registry disposes under its lock, and the withdrawal only posts");
+            .Should().BeTrue("the UI thread is waiting here, and the withdrawal only posts");
         engines.Current!.Withdrawing.Should().BeTrue();
         Dispatcher.UIThread.RunJobs();
 

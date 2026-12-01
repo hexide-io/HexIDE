@@ -239,7 +239,7 @@ internal sealed class HexIdeHost(
 
     // Taken out, as the add-in's other contributions are, when it is disabled or its consent is revoked. The withdrawal only
     // takes them out of the table and tells the open code windows, which post their refresh, so it never waits on the UI
-    // thread while the add-in registry holds its lock.
+    // thread, which may itself be waiting on the thread doing the withdrawal.
     internal IDisposable RegisterLanguageEditing(HexIDE.Language.LanguageEditing editing, AddinOrigin origin)
     {
         var handle = languageEditing.Register(editing, origin);
@@ -253,7 +253,7 @@ internal sealed class HexIdeHost(
         throw new InvalidOperationException("The run engine is registered only through the host an add-in is given.");
 
     // Taken out, as the add-in's other contributions are, when it is disabled or its consent is revoked: the handle posts
-    // the withdrawal, so the registry's lock is never held while a program ends.
+    // the withdrawal, so it returns even if the UI thread is waiting on the thread that disposed the handle.
     internal IDisposable RegisterRunEngine(Func<RunEngineServices, IRunEngine> engine, AddinOrigin origin)
     {
         var engines = runEngines

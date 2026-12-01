@@ -27,8 +27,8 @@ namespace HexIDE.Projects;
 /// and the IDE reports it as failed and stays usable.
 /// </para>
 /// <para>
-/// <b>Withdrawal never waits.</b> A handle is disposed when its owner is disabled or its consent revoked, under the add-in
-/// registry's lock, from whichever thread did that. Disposing only marks the maker withdrawn, so nothing asks it again,
+/// <b>Withdrawal never waits.</b> A handle is disposed when its owner is disabled or its consent revoked, from whichever
+/// thread did that, which the UI thread may be waiting on. Disposing only marks the maker withdrawn, so nothing asks it again,
 /// and posts the rest to the UI thread (<see cref="Withdraw"/>), as the run engine's does (#5616).
 /// </para>
 /// </remarks>
@@ -200,7 +200,7 @@ internal sealed class ProjectMakers
                     return;
                 withdrawing = true;
             }
-            // Never waits: the registry disposes this under its lock, from whatever thread disables the owner.
+            // Never waits. The thread that disables the owner may be one the UI thread is waiting on.
             Dispatcher.UIThread.Post(() => makers.Withdraw(this));
         }
     }

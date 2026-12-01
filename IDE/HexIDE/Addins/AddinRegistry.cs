@@ -580,13 +580,11 @@ internal sealed class AddinRegistry : IAddinRegistry, IAddinLoader
 
         foreach (var ctx in revoked)
         {
-            var withdrawn = new HashSet<object>(ReferenceEqualityComparer.Instance);
+            List<IDisposable> contributions;
             lock (_serverTrustGate)
-            {
-                if (_contributions.TryGetValue(new ContributionOwner(ctx.PackageDirectory, OwnerKind.Package), out var tracked))
-                    withdrawn.UnionWith(tracked);
-                RemoveContributions(ctx);
-            }
+                contributions = RemoveContributions(ctx) ?? [];
+            var withdrawn = new HashSet<object>(contributions, ReferenceEqualityComparer.Instance);
+            DisposeContributions(ctx, contributions);
             // What Initialize registered, newest first, as a failed Initialize is rolled back; a handle already taken out
             // above is skipped, since not every handle can be disposed twice.
             var undo = ctx.InitializationWithdrawals;
@@ -644,6 +642,7 @@ internal sealed class AddinRegistry : IAddinRegistry, IAddinLoader
 
     public void SetEnabled(string assemblyPath, bool enabled)
     {
+        List<(AddinContext Addin, List<IDisposable> Contributions)> withdrawn = [];
         lock (_serverTrustGate)
         {
             var norm = Path.GetFullPath(assemblyPath);
@@ -654,7 +653,8 @@ internal sealed class AddinRegistry : IAddinRegistry, IAddinLoader
 
             if (!enabled)
                 foreach (var addin in _contexts.Where(c => string.Equals(c.Info.AssemblyPath, norm, StringComparison.OrdinalIgnoreCase)))
-                    RemoveContributions(addin);
+                    if (RemoveContributions(addin) is { } contributions)
+                        withdrawn.Add((addin, contributions));
 
             SaveDisabledSet();
 
@@ -667,10 +667,13 @@ internal sealed class AddinRegistry : IAddinRegistry, IAddinLoader
                     : ctx.Info.CompatibilityError is not null ? AddinStatus.Incompatible
                     : ctx.Info.LoadError is not null ? AddinStatus.Error : AddinStatus.Loaded;
         }
+        foreach (var (addin, contributions) in withdrawn)
+            DisposeContributions(addin, contributions);
     }
 
     public void RevokeConsent(string manifestHash)
     {
+        List<(AddinContext Addin, List<IDisposable> Contributions)> withdrawn = [];
         lock (_serverTrustGate)
         {
             if (_recoveryMode || string.IsNullOrEmpty(manifestHash))
@@ -678,11 +681,14 @@ internal sealed class AddinRegistry : IAddinRegistry, IAddinLoader
             _revokedConsent.Add(manifestHash);
             _consent.Revoke(manifestHash);
             foreach (var addin in _contexts.Where(c => c.Info.ManifestHash == manifestHash))
-                RemoveContributions(addin);
+                if (RemoveContributions(addin) is { } contributions)
+                    withdrawn.Add((addin, contributions));
             var ctx = _contexts.FirstOrDefault(c => c.Info.ManifestHash == manifestHash);
             Log.Information("AddinRegistry: consent revoked for {Title} — re-prompts next launch",
                 ctx?.Info.Title ?? manifestHash);
         }
+        foreach (var (addin, contributions) in withdrawn)
+            DisposeContributions(addin, contributions);
     }
 
     internal AddinFailureReport? GetReportedFailure(string id)
@@ -739,19 +745,20 @@ internal sealed class AddinRegistry : IAddinRegistry, IAddinLoader
         lock (_serverTrustGate)
         {
             var ctx = PackageContext(owner);
-            if (_disposed || ctx is not null && (_disabled.Contains(ctx.PackageDirectory)
-                || _revokedConsent.Contains(ctx.Info.ManifestHash) || ctx.RevokedMidSession))
+            var refused = _disposed || ctx is not null && (_disabled.Contains(ctx.PackageDirectory)
+                || _revokedConsent.Contains(ctx.Info.ManifestHash) || ctx.RevokedMidSession);
+            if (!refused)
             {
-                contribution.Dispose();
+                var key = owner.IsComposed ? new ContributionOwner(owner.Id, OwnerKind.Composed)
+                    : ctx is not null ? new ContributionOwner(ctx.PackageDirectory, OwnerKind.Package)
+                    : new ContributionOwner(owner.Id, OwnerKind.Unpackaged);
+                if (!_contributions.TryGetValue(key, out var contributions))
+                    _contributions[key] = contributions = [];
+                contributions.Add(contribution);
                 return;
             }
-            var key = owner.IsComposed ? new ContributionOwner(owner.Id, OwnerKind.Composed)
-                : ctx is not null ? new ContributionOwner(ctx.PackageDirectory, OwnerKind.Package)
-                : new ContributionOwner(owner.Id, OwnerKind.Unpackaged);
-            if (!_contributions.TryGetValue(key, out var contributions))
-                _contributions[key] = contributions = [];
-            contributions.Add(contribution);
         }
+        contribution.Dispose();
     }
 
     // The package an owner is: the one with its id, in any case, that wasn't refused at load. A refused row shares a loaded
@@ -762,11 +769,15 @@ internal sealed class AddinRegistry : IAddinRegistry, IAddinLoader
         : _contexts.FirstOrDefault(c => !c.RefusedAtLoad
             && string.Equals(c.Info.Id, owner.Id, StringComparison.OrdinalIgnoreCase));
 
-    // What the package in addin contributed, by its directory: a row refused at load is never an owner, so it has none. One
-    // contribution that fails to come out doesn't keep the rest in, as with Initialize's rollback (#5661).
-    private void RemoveContributions(AddinContext addin)
+    // What the package in addin contributed, by its directory: a row refused at load is never an owner, so it has none.
+    // Call under _serverTrustGate, then release it before disposing the handles, which can call other code (#5606).
+    private List<IDisposable>? RemoveContributions(AddinContext addin) =>
+        _contributions.Remove(new ContributionOwner(addin.PackageDirectory, OwnerKind.Package), out var contributions)
+            ? contributions : null;
+
+    // One contribution that fails to come out doesn't keep the rest in, as with Initialize's rollback (#5661).
+    private static void DisposeContributions(AddinContext addin, List<IDisposable> contributions)
     {
-        if (!_contributions.Remove(new ContributionOwner(addin.PackageDirectory, OwnerKind.Package), out var contributions)) return;
         foreach (var contribution in contributions)
         {
             try { contribution.Dispose(); }
