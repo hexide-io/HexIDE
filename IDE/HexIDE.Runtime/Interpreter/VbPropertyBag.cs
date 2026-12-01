@@ -11,6 +11,7 @@ internal sealed class VbPropertyBag : ICSharpAsyncProxy, ICSharpPropertyBag
 {
     private sealed record Entry(string Name, Vb6Value Value);
     private List<Entry> entries = [];
+    private int lastReadPosition = -1;
     private static readonly Vb6Value.ValueType BytesType = new(Vb6Value.ValueType.Byte, true);
 
     void ICSharpProxy.Call(string method, List<Vb6Value> args) => throw new InvalidOperationException("PropertyBag calls must be awaited");
@@ -33,14 +34,21 @@ internal sealed class VbPropertyBag : ICSharpAsyncProxy, ICSharpPropertyBag
                 {
                     if (EqualsDefault(value, args[2])) return Task.FromResult<Vb6Value?>(null);
                 }
+                // Whether writing moves the read position is unmeasured; leave it unchanged (#5978).
                 entries.Add(new Entry(name.ToLowerInvariant(), Copy(value)));
                 return Task.FromResult<Vb6Value?>(null);
             case "readproperty":
                 Count(args, 1, 2);
                 var key = Name(args[0], reading: true);
-                for (var i = entries.Count - 1; i >= 0; i--)
+                for (var offset = 0; offset < entries.Count; offset++)
+                {
+                    var i = (lastReadPosition + 1 + offset) % entries.Count;
                     if (entries[i].Name.Equals(key, StringComparison.OrdinalIgnoreCase))
+                    {
+                        lastReadPosition = i;
                         return Task.FromResult<Vb6Value?>(Copy(entries[i].Value));
+                    }
+                }
                 if (args.Count == 2) return Task.FromResult<Vb6Value?>(args[1]);
                 throw new VBRunTimeException(new VBStandardError(327, $"Data value named '{key}' not found"));
             default:
@@ -191,6 +199,7 @@ internal sealed class VbPropertyBag : ICSharpAsyncProxy, ICSharpPropertyBag
             throw new VBRunTimeException(VBStandardError.TypeMismatch);
         var parsed = Decode(ArrayBytes(array));
         entries = parsed;
+        lastReadPosition = -1;
         return true;
     }
 
@@ -218,6 +227,7 @@ internal sealed class VbPropertyBag : ICSharpAsyncProxy, ICSharpPropertyBag
 
     private byte[] Encode()
     {
+        // Whether reading Contents moves the read position is unmeasured; leave it unchanged (#5978).
         if (entries.Count == 0) return [];
         using var stream = new MemoryStream();
         using var writer = new BinaryWriter(stream, Encoding.Unicode);
