@@ -20,6 +20,9 @@ namespace HexIDE.Addins;
 /// replaces the rules silently. It's held per application, as the designer's drawer is: the headless tests make more than one
 /// in a run, and each registers the provider afresh.
 /// </para>
+/// <para>
+/// The handle never waits for the UI thread, which may be waiting on the thread taking the add-in out.
+/// </para>
 /// </remarks>
 internal sealed class AddinDesignPositionService
 {
@@ -51,7 +54,7 @@ internal sealed class AddinDesignPositionService
         }
 
         var holder = Held.GetOrCreateValue(scope);
-        if (holder.Current is { } held)
+        if (holder.Current is { IsDisposed: false } held)
         {
             Log.Warning("Design positions: refused {Addin} ({AddinId}): {Owner} ({OwnerId}) gives them already",
                 origin.Title, origin.Id, held.Owner.Title, held.Owner.Id);
@@ -66,27 +69,36 @@ internal sealed class AddinDesignPositionService
 
     /// <summary>What gives the scale rules in <paramref name="scope"/>, an application, or null when nothing is registered there.</summary>
     internal static IDesignPositions? For(object? scope) =>
-        scope is not null && Held.TryGetValue(scope, out var holder) ? holder.Current?.Positions : null;
+        scope is not null && Held.TryGetValue(scope, out var holder) && holder.Current is { IsDisposed: false } current
+            ? current.Positions
+            : null;
 
     private sealed class Registration(Holder holder, AddinOrigin owner, IDesignPositions positions) : IDisposable
     {
-        private bool disposed;
+        private int disposed;
 
         internal AddinOrigin Owner => owner;
 
         internal IDesignPositions Positions => positions;
 
+        internal bool IsDisposed => Volatile.Read(ref disposed) != 0;
+
         public void Dispose()
         {
-            if (disposed)
+            if (Interlocked.Exchange(ref disposed, 1) != 0)
                 return;
-            disposed = true;
-            Dispatcher.UIThread.Invoke(() =>
-            {
-                // Only its own: a handle disposed late never takes out rules registered after it.
-                if (ReferenceEquals(holder.Current, this))
-                    holder.Current = null;
-            });
+
+            if (Dispatcher.UIThread.CheckAccess())
+                Clear();
+            else
+                Dispatcher.UIThread.Post(Clear);
+        }
+
+        private void Clear()
+        {
+            // Only its own: a handle disposed late never takes out rules registered after it.
+            if (ReferenceEquals(holder.Current, this))
+                holder.Current = null;
         }
     }
 }
