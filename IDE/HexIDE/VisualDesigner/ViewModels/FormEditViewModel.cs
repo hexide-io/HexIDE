@@ -77,6 +77,12 @@ public partial class FormEditViewModel : BaseEditorWindowViewModel
     private bool hasToolWindowTitleBar;
 
     [Notify]
+    private bool hasDialogTitleBar;
+
+    [Notify]
+    private Thickness designerFramePadding = new(2);
+
+    [Notify]
     private Bitmap? captionIcon;
 
     [Notify]
@@ -97,6 +103,9 @@ public partial class FormEditViewModel : BaseEditorWindowViewModel
         HasCaptionGlyph = caption.UseFormGlyph;
         HasDesignerFrame = HasWindowFrame && caption.TitleBar != DesignerTitleBar.None;
         HasToolWindowTitleBar = caption.TitleBar == DesignerTitleBar.ToolWindow;
+        HasDialogTitleBar = caption.TitleBar == DesignerTitleBar.Dialog;
+        // FormContainer draws a 2-pixel raised edge. Padding supplies the rest of a framed root's width.
+        DesignerFramePadding = HasDesignerFrame ? new Thickness(Math.Max(2, caption.FrameWidth) - 2) : default;
         previous?.Dispose();
     }
 

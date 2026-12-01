@@ -885,9 +885,11 @@ The designer measurements are in [the caption oracle](../../../docs/vb6-fidelity
 The stand-ins and suppression for ControlBox False across styles are product decisions in #2716.
 The designer SHALL use the title bar its root class supplies with the icon, defaulting to a window title bar.
 BorderStyle None SHALL draw the client alone. Fixed ToolWindow and Sizable ToolWindow SHALL draw a title bar
-with a 16 × 16 Close button only. BorderStyle edits, undo and redo SHALL update the frame and title bar with
-the icon. The frame and button measurements are recorded in [#5304](https://github.com/hexide-io/HexIDE/issues/5304)
-and [oracle PR #6041](https://github.com/hexide-io/HexIDE/pull/6041).
+with a 16 × 16 Close button only. Fixed Dialog SHALL draw only Close at its normal size beside the icon
+and caption. The frame SHALL be 3 pixels per side for fixed styles and 8 for sizable styles. Framed roots
+SHALL use one title row height of 23 pixels including the margin below the title bar. BorderStyle edits,
+undo and redo SHALL update the frame and title bar with the icon. The frame and button measurements are
+recorded in [#5304](https://github.com/hexide-io/HexIDE/issues/5304) and [oracle PR #6041](https://github.com/hexide-io/HexIDE/pull/6041).
 
 #### Scenario: Loading and undoing a form icon
 
@@ -915,6 +917,26 @@ and [oracle PR #6041](https://github.com/hexide-io/HexIDE/pull/6041).
 - **GIVEN** a form whose BorderStyle is Fixed ToolWindow or Sizable ToolWindow
 - **WHEN** its designer is opened
 - **THEN** the title bar shows the caption and a 16 × 16 Close button only
+
+#### Scenario: The frame follows the form's BorderStyle
+
+- **GIVEN** a form with a 320 × 240 pixel client
+- **WHEN** the designer opens it as Fixed Single, Fixed Dialog or Fixed ToolWindow
+- **THEN** the frame is 3 pixels on each side and the window is 326 × 269
+- **WHEN** the designer opens it as Sizable or Sizable ToolWindow
+- **THEN** the frame is 8 pixels on each side and the window is 336 × 279 ([#6042](https://github.com/hexide-io/HexIDE/issues/6042), [oracle PR #6070](https://github.com/hexide-io/HexIDE/pull/6070))
+
+#### Scenario: Framed forms reserve the same height for the title row
+
+- **GIVEN** a form with any of the five framed BorderStyles
+- **WHEN** its designer is opened
+- **THEN** the client starts 23 pixels below the frame's inner top, including the margin below the title bar ([#6042](https://github.com/hexide-io/HexIDE/issues/6042), [oracle PR #6070](https://github.com/hexide-io/HexIDE/pull/6070))
+
+#### Scenario: A Fixed Dialog has a normal Close button only
+
+- **GIVEN** a form with BorderStyle Fixed Dialog
+- **WHEN** its designer is opened, regardless of MinButton and MaxButton
+- **THEN** the title bar shows the icon, caption and a Close button the same size as Fixed Single's ([#6071](https://github.com/hexide-io/HexIDE/issues/6071), [oracle PR #6070](https://github.com/hexide-io/HexIDE/pull/6070))
 
 ### Requirement: CommandButton Style selects its face
 
