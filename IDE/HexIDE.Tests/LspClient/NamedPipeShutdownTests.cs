@@ -56,7 +56,9 @@ public class NamedPipeShutdownTests
             }
             else
             {
-                elapsed.Elapsed.Should().BeGreaterThanOrEqualTo(grace, "a server that is still running gets the grace");
+                // On WSL, the timer queue's coarse TickCount64 clock let Task.Delay(50) finish 2,092.591 µs early (#6019).
+                elapsed.Elapsed.Should().BeGreaterThanOrEqualTo(grace - TimeSpan.FromMilliseconds(3),
+                    "a server that is still running gets the grace, allowing for the .NET timer queue's coarse clock");
                 // A hang guard only: the marker below is what shows the server was killed rather than waited out.
                 elapsed.Elapsed.Should().BeLessThan(grace + TimeSpan.FromSeconds(30));
                 var exitDue = exitsAfter - elapsed.Elapsed + TimeSpan.FromSeconds(1);
