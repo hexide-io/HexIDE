@@ -193,6 +193,26 @@ public class AddinOptionsPageViewModelTests
         sut.HasContributedContent.Should().BeFalse();
     }
 
+    // Taking a running add-in out from its open page drops its own control, so none of it stays usable beside the note
+    // saying it's gone (#6049).
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void Taking_out_a_running_add_in_drops_its_contributed_control(bool revokeConsent)
+    {
+        _registry.GetStatus(Arg.Any<string>()).Returns(AddinStatus.Loaded);
+        var sut = new AddinOptionsPageViewModel(_registry, Signed(), () => new object());
+        var changed = new List<string?>();
+        sut.PropertyChanged += (_, e) => changed.Add(e.PropertyName);
+
+        (revokeConsent ? sut.RevokeConsentCommand : sut.ToggleEnabledCommand).Execute(null);
+
+        sut.TakenOutNoteVisible.Should().BeTrue();
+        sut.ContributedContent.Should().BeNull();
+        sut.HasContributedContent.Should().BeFalse();
+        changed.Should().Contain(nameof(sut.ContributedContent)).And.Contain(nameof(sut.HasContributedContent));
+    }
+
     // ── Trust / consent (Phase 10) ──────────────────────────────
 
     private static AddinInfo Signed(string hash = "hash1", string publisher = "Example Ltd") =>

@@ -74,6 +74,7 @@ public partial class AddinOptionsPageViewModel : ObservableObject, IDisposable
             return;
         _trustStatus = status;
         Status = status;
+        DropContributedContent();
         OnPropertyChanged(nameof(TrustChain));
         OnPropertyChanged(nameof(CanRevokeConsent));
     }
@@ -118,9 +119,21 @@ public partial class AddinOptionsPageViewModel : ObservableObject, IDisposable
     public Bitmap? Logo { get; }
     public bool HasLogo => Logo is not null;
 
-    /// <summary>The add-in's own settings control, rendered below the header; null if none was contributed.</summary>
-    public object? ContributedContent { get; }
+    /// <summary>
+    /// The add-in's own settings control, rendered below the header; null if none was contributed. Dropped once the add-in
+    /// is taken out while the page is open, so none of its controls stays usable beside the note saying it's gone (#6049).
+    /// </summary>
+    public object? ContributedContent { get; private set; }
     public bool HasContributedContent => ContributedContent is not null;
+
+    private void DropContributedContent()
+    {
+        if (ContributedContent is null)
+            return;
+        ContributedContent = null;
+        OnPropertyChanged(nameof(ContributedContent));
+        OnPropertyChanged(nameof(HasContributedContent));
+    }
 
     /// <summary>The read-only trust-chain inspector for this add-in, embedded behind the "Trust" expander.</summary>
     public TrustChainViewModel TrustChain => BuildTrustChain(_info, _trustStatus);
@@ -186,6 +199,8 @@ public partial class AddinOptionsPageViewModel : ObservableObject, IDisposable
         var takenOut = IsAddinEnabled && IsRunning;
         _registry.SetEnabled(_assemblyPath, !IsAddinEnabled);
         Status = _registry.GetStatus(_assemblyPath);
+        if (takenOut)
+            DropContributedContent();
         TakenOutNoteVisible = takenOut;
         RestartNoteVisible = !takenOut;
     }
@@ -203,6 +218,8 @@ public partial class AddinOptionsPageViewModel : ObservableObject, IDisposable
         var takenOut = IsRunning;
         _registry.RevokeConsent(_manifestHash);
         ConsentRevoked = true;   // hide the button; in-process add-in code unloads on restart
+        if (takenOut)
+            DropContributedContent();
         TakenOutNoteVisible = takenOut;
         RestartNoteVisible = !takenOut;
     }
