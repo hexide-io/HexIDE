@@ -205,9 +205,7 @@ public partial class ProjectService
                 throw new OutsideSaveRefusal(
                     $"Cannot save: {name} would be written outside this computer's own drives, which a save never does, so "
                     + "nothing was written.");
-            Log.Warning("ProjectService: not writing {File}, as it leads outside this computer's own drives", name);
-            eventBus.Publish(new StatusMessageEvent(string.Format(localization.GetString("Str.StatusBar.SaveOutside.NotLocal"), name)));
-            return false;
+            return RefusedNotLocal();
         }
         if (Unapproved(destinations[0], destinations, out var projectFile) is not { Count: > 0 } targets)
             return true;
@@ -215,15 +213,30 @@ public partial class ProjectService
             throw new OutsideSaveRefusal(
                 $"Cannot save: {string.Join(", ", targets)} would be written outside the project's folder. That needs the "
                 + "developer's consent, given once in the IDE, so nothing was written.");
-        if (await AskToWriteOutside([projectFile], targets))
+        if (!await AskToWriteOutside([projectFile], targets))
+            return Declined();
+        foreach (var target in targets)
+            outsideSaves.Grant(projectFile, target);
+        // The question was awaited, so where the write would land is judged again, as DropUnapprovedOutside does for
+        // members: a link changed while the question was open can't take the write off this computer, or anywhere the Yes
+        // didn't cover.
+        if (NotLocal(destinations[0], destinations))
+            return RefusedNotLocal();
+        return Unapproved(destinations[0], destinations, out _) is { Count: > 0 } ? Declined() : true;
+
+        bool RefusedNotLocal()
         {
-            foreach (var target in targets)
-                outsideSaves.Grant(projectFile, target);
-            return true;
+            Log.Warning("ProjectService: not writing {File}, as it leads outside this computer's own drives", name);
+            eventBus.Publish(new StatusMessageEvent(string.Format(localization.GetString("Str.StatusBar.SaveOutside.NotLocal"), name)));
+            return false;
         }
-        Log.Information("ProjectService: not writing {File} outside the project's folder, as the developer declined", name);
-        eventBus.Publish(new StatusMessageEvent(string.Format(localization.GetString("Str.StatusBar.SaveOutside.NotSaved"), name)));
-        return false;
+
+        bool Declined()
+        {
+            Log.Information("ProjectService: not writing {File} outside the project's folder without consent", name);
+            eventBus.Publish(new StatusMessageEvent(string.Format(localization.GetString("Str.StatusBar.SaveOutside.NotSaved"), name)));
+            return false;
+        }
     }
 
     private static string Shown(string name) => HexIDE.IDE.CodeTrust.Shown(name, most: 260);

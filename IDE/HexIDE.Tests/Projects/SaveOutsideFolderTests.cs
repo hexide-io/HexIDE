@@ -27,6 +27,8 @@ public sealed class SaveOutsideFolderTests : IDisposable
     private readonly EventBus events = new();
     private readonly List<string> asked = [];
     private readonly Queue<MessageBoxResult> answers = new();
+    // Runs while the question is open, before it is answered: what changes on disk while the developer reads it.
+    private Action? whileAsking;
     private readonly List<string> status = [];
 
     private string Folder => Path.Join(root, "P");
@@ -48,6 +50,7 @@ public sealed class SaveOutsideFolderTests : IDisposable
             if (!text.StartsWith(Prompt, StringComparison.Ordinal))
                 return MessageBoxResult.Ok;
             asked.Add(text);
+            whileAsking?.Invoke();
             return answers.Count > 0 ? answers.Dequeue() : MessageBoxResult.No;
         });
         windows.ShowDialog(Arg.Any<IDialog>()).Returns(call =>
@@ -612,5 +615,42 @@ public sealed class SaveOutsideFolderTests : IDisposable
         asked.Should().BeEmpty();
         status.Should().ContainSingle().Which.Should().StartWith(NotLocal).And.Contain("Notes.txt");
         new FileInfo(Notes).LinkTarget.Should().Be(target);
+    }
+
+    // The question is awaited between judging where a carried file's write lands and the write, so the landing is judged
+    // again after a Yes, as DropUnapprovedOutside does for members (#6002, the supervisor's review). A link made while the
+    // question was open takes the write neither off this computer nor anywhere the Yes didn't name.
+    [WindowsOnlyFact]
+    public async Task A_carried_file_that_became_a_link_off_this_computer_while_asked_is_refused_after_a_Yes()
+    {
+        const string target = @"\\203.0.113.76\s\Notes.txt";
+        var (service, notes, _) = await OpenedCarrying();
+        answers.Enqueue(MessageBoxResult.Yes);
+        whileAsking = () => { File.Delete(Notes); File.CreateSymbolicLink(Notes, target); };
+        var allowed = true;
+
+        var network = await NetworkReadsDuring(async () => allowed = await service.MayWriteCarriedFile(notes, notes.AbsolutePath!));
+
+        network.Should().BeEmpty();
+        allowed.Should().BeFalse();
+        asked.Should().ContainSingle();
+        status.Should().ContainSingle().Which.Should().StartWith(NotLocal).And.Contain("Notes.txt");
+    }
+
+    [Fact]
+    public async Task A_carried_file_that_became_a_link_elsewhere_while_asked_is_not_written_there_after_a_Yes()
+    {
+        var elsewhere = Path.Join(root, "Elsewhere");
+        Directory.CreateDirectory(elsewhere);
+        var target = Path.Join(elsewhere, "Notes.txt");
+        File.WriteAllText(target, "elsewhere\r\n");
+        var (service, notes, _) = await OpenedCarrying();
+        answers.Enqueue(MessageBoxResult.Yes);
+        whileAsking = () => { File.Delete(Notes); File.CreateSymbolicLink(Notes, target); };
+
+        (await service.MayWriteCarriedFile(notes, notes.AbsolutePath!)).Should().BeFalse();
+
+        asked.Should().ContainSingle().Which.Should().Contain(Path.GetFullPath(Notes)).And.NotContain(elsewhere);
+        status.Should().ContainSingle().Which.Should().StartWith("Str.StatusBar.SaveOutside.NotSaved").And.Contain("Notes.txt");
     }
 }
