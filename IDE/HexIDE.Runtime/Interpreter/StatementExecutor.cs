@@ -611,8 +611,9 @@ public partial class StatementExecutor : VB6Visitor<Task<ControlFlow>>, Debuggin
             catch (VBRunTimeException ex) when (TrapsWithLabel)
             {
                 await RecordResume(ex, new BlockResumeFrame(context, i));
-                if (!IsConstruct(OwnerOf(context)!))
-                    await RecordResume(ex, new UnsupportedResumeFrame());
+                var owner = OwnerOf(context);
+                if (!IsConstruct(owner!))
+                    await RecordResume(ex, new UnsupportedResumeFrame(owner?.GetType().Name ?? "<none>"));
                 throw;
             }
 
