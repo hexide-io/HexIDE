@@ -443,6 +443,26 @@ description typed straight in went to that other member. In a class, User Interf
 the category are disabled for a `Function` and enabled for a variable or a property. On a UserControl property,
 *Don't show in Property Browser* greyed out once Hide was ticked.
 
+**Its captions and access keys** (2026-12-01, for #62's review). VB6.EXE 6.00.9782 (Service Pack 6, where the rest
+of this entry used 6.00.8176), in the guest `Win10-D`. The dialog was opened from Tools > Procedure Attributes in a
+standard module whose one member is `Sub Main`, and Advanced >> was pressed. Each control's caption was then read
+with `WM_GETTEXT`, and the dialog was screenshotted. The captions, with `&` marking the access key:
+
+- the fields: `&Name:`, `&Description:`, `Project Help File:` (no key), `Help &Context ID:`, `Procedure &ID:`,
+  `Use this Page in Property &Browser:` and `Property Cate&gory:`;
+- the Attributes group: `Hide this &member`, `Don't &show in Property Browser` and `&User Interface Default`;
+- the Data Binding group: `Property is da&ta bound`, `This property binds to Data&Field`,
+  `Sho&w in DataBindings collection at design time`, `&Property will call CanPropertyChange before changing` and
+  `Updat&e immediately`;
+- the buttons: `OK`, `Cancel`, `&Apply` and `Ad&vanced >>`.
+
+No two controls share a key. Apply was greyed with nothing changed, and Advanced >> greyed once it was pressed.
+
+**In that standard module, User Interface Default was disabled for `Sub Main`.** So were the property page, the
+category, Don't show in Property Browser and the whole Data Binding group; Hide this member was the only attribute
+enabled. That is one member of one module kind. A standard module's `Function` or `Public` variable, and a form's
+members, were not tried.
+
 **What the code window shows.** No `Attribute` line that came from a file, attached or not, and nothing that marks
 a member as described (D, and every code view in B and V5, misplaced lines included). None of the four
 load-and-save projects (B, B2 and V5's two) raised a message or wrote a `.log` at load; for the other loads (A, C,
