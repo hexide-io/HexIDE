@@ -1,6 +1,7 @@
 using HexIDE.Runtime.BuiltinControls;
 using HexIDE.Runtime.BuiltinTypes;
 using System.Linq;
+using System.Reflection;
 using HexIDE.Runtime.Components;
 using HexIDE.Runtime.Interpreter;
 using HexIDE.Runtime.ProjectElements;
@@ -12,6 +13,15 @@ namespace HexIDE.Runtime.Tests;
 public class CommandButtonStyleTests : BaseVBTestFixture
 {
     private sealed class NullSink : IDeserializeErrorSink { public void LogError(string _) { } }
+
+    // #6039: this provider enum leaves PropertyEnumBoxNamingTests' Core-only property scan.
+    [Fact]
+    public void Every_Style_value_has_a_Vb6Name()
+    {
+        foreach (var value in System.Enum.GetValues<VBButtonStyle>())
+            typeof(VBButtonStyle).GetField(value.ToString())!.GetCustomAttribute<Vb6NameAttribute>()
+                .Should().NotBeNull("every enum value the Properties window renders needs a [Vb6Name]");
+    }
 
     private static FormDefinition Load(int style = 1) => new FormDeserializer().Deserialize(
         new ProjectDefinition(VBProjectType.EXE, "P"), Source(style), new NullSink())!;

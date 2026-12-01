@@ -384,8 +384,8 @@ public class FormSerializer
                 continue;
 
             // Standard is omitted even after switching back from Graphical (measured, #913).
-            if (prop == VBProperties.ButtonStyleProperty
-                && instance.GetPropertyOrDefault(VBProperties.ButtonStyleProperty) == VBButtonStyle.Standard)
+            if (prop == CommandButtonProperties.ButtonStyleProperty
+                && instance.GetPropertyOrDefault(CommandButtonProperties.ButtonStyleProperty) == VBButtonStyle.Standard)
                 continue;
 
             // VB6's designer never writes a Dropdown Combo's Style, even once it was set to another and back: #926's saved
