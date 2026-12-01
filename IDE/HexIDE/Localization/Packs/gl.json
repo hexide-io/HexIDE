@@ -1093,6 +1093,7 @@
     "Str.StatusBar.LineColumn": "Liña {0}, Col {1}",
     "Str.StatusBar.Insert": "INS",
     "Str.StatusBar.SaveOutside.NotSaved": "Non se gardaron porque están fóra do cartafol do proxecto: {0}",
+    "Str.StatusBar.SaveOutside.GroupNotSaved": "Non se gardaron porque están fóra do cartafol do grupo de proxectos: {0}",
     "Str.StatusBar.SaveOutside.NotLocal": "Non se gardaron porque levan fóra das unidades deste ordenador: {0}",
     "Str.StatusBar.Automation.Text": "MCP :{0}",
     "Str.StatusBar.Automation.TextSession": "MCP :{0} · {1}",

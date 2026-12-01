@@ -1093,6 +1093,7 @@
     "Str.StatusBar.LineColumn": "Lín. {0}, col. {1}",
     "Str.StatusBar.Insert": "INS",
     "Str.StatusBar.SaveOutside.NotSaved": "No s'han desat perquè són fora de la carpeta del projecte: {0}",
+    "Str.StatusBar.SaveOutside.GroupNotSaved": "No s'han desat perquè són fora de la carpeta del grup de projectes: {0}",
     "Str.StatusBar.SaveOutside.NotLocal": "No s'han desat perquè porten fora de les unitats d'aquest ordinador: {0}",
     "Str.StatusBar.Automation.Text": "MCP :{0}",
     "Str.StatusBar.Automation.TextSession": "MCP :{0} · {1}",

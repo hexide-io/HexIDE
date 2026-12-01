@@ -1056,6 +1056,7 @@
     "Str.StatusBar.LineColumn": "Rad {0}, Kol {1}",
     "Str.StatusBar.Insert": "INF",
     "Str.StatusBar.SaveOutside.NotSaved": "Inte sparade eftersom de ligger utanför projektets mapp: {0}",
+    "Str.StatusBar.SaveOutside.GroupNotSaved": "Inte sparade eftersom de ligger utanför projektgruppens mapp: {0}",
     "Str.StatusBar.SaveOutside.NotLocal": "Inte sparade eftersom de leder utanför den här datorns egna enheter: {0}",
     "Str.StatusBar.Automation.Text": "MCP :{0}",
     "Str.StatusBar.Automation.TextSession": "MCP :{0} · {1}",

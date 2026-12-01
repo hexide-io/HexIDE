@@ -39,7 +39,14 @@ public partial class ProjectService
         .Where(member => MemberPath(member) is { } memberPath && HostFilePath.Equals(memberPath, path))
         .ToList();
 
-    private bool MemberDirty(object member) => member is FormDefinition form ? IsDirty(form) : IsDirty((ModuleDefinition)member);
+    // A project's own file too, which a group save judges against the group file's folder (#5983). Every answer comes from
+    // what HexIDE holds and last wrote, so asking it reads nothing on disk.
+    private bool MemberDirty(object member) => member switch
+    {
+        FormDefinition form => IsDirty(form),
+        ProjectDefinition project => IsDirty(project),
+        _ => IsDirty((ModuleDefinition)member),
+    };
 
     internal bool ActivateOtherSharedCode(object member, IDocumentDockService dock)
     {

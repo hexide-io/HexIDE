@@ -1095,6 +1095,7 @@
     "Str.StatusBar.LineColumn": "Rg {0}, Kol {1}",
     "Str.StatusBar.Insert": "INV",
     "Str.StatusBar.SaveOutside.NotSaved": "Niet opgeslagen, omdat ze buiten de projectmap staan: {0}",
+    "Str.StatusBar.SaveOutside.GroupNotSaved": "Niet opgeslagen, omdat ze buiten de map van de projectgroep staan: {0}",
     "Str.StatusBar.SaveOutside.NotLocal": "Niet opgeslagen, omdat ze buiten de stations van deze computer leiden: {0}",
     "Str.StatusBar.Automation.Text": "MCP :{0}",
     "Str.StatusBar.Automation.TextSession": "MCP :{0} · {1}",

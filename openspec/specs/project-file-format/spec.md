@@ -467,3 +467,41 @@ contacts it and offers the signed-in account's credentials.
 #### Scenario: An automation caller writing outside this computer's own drives
 - **WHEN** a save from automation would write a member outside this computer's own drives
 - **THEN** it is refused before anything is written, naming the files
+
+### Requirement: A save SHALL ask before it writes a project file outside its group's folder
+A save SHALL NOT write a project's own file outside the folder of the group file that lists it without the developer's
+consent, judged as a member is against its project's folder (#5983). A Yes SHALL be kept in the user's profile for that
+group file and project file. A project file that leads outside this computer's own drives SHALL NOT be written or read,
+and nothing SHALL be asked, judged from where the project was opened.
+
+#### Scenario: Every project is inside the group's folder
+- **WHEN** a group whose projects all lie in its folder is saved
+- **THEN** nothing is asked
+
+#### Scenario: An edited project outside the group's folder
+- **WHEN** `G.vbg` lists `..\Other\O.vbp`, that project has changed, and the group or the project alone is saved
+- **THEN** the save asks, naming the file where it would land
+- **AND** a Yes writes it, and no later save of that group file asks about that file again, in this session or the next
+
+#### Scenario: The developer says No to a project file
+- **WHEN** the developer declines
+- **THEN** the project file is left exactly as it was, and the rest of the group is saved
+- **AND** the status bar names it, it stays unsaved, and a close that the save was for is cancelled
+
+#### Scenario: A project outside the group's folder that hasn't changed
+- **WHEN** the group is saved and a project outside its folder, with no consent kept, hasn't changed
+- **THEN** it isn't asked about and isn't written
+
+#### Scenario: A group saved to a file picked in that save
+- **WHEN** a group with no file yet is saved, and one of its projects lies outside the folder picked for it
+- **THEN** that project is asked about: picking where the group goes grants nothing for its projects
+- **AND** a project file picked in the same save isn't asked about
+
+#### Scenario: The project file tab
+- **WHEN** a project's file is edited in its own tab and saved, and the project lies outside its group's folder
+- **THEN** the tab asks first by the same rule, and a No writes nothing
+
+#### Scenario: A project file that leads off this computer
+- **WHEN** an edited project's file became a link to another computer after its group opened
+- **THEN** it isn't written or read, nothing is asked, kept consent changes nothing, and the status bar says why
+- **AND** a project the developer opened from a network share is asked about as any project outside the group's folder

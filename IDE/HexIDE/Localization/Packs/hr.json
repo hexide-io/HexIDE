@@ -1127,6 +1127,7 @@
     "Str.StatusBar.LineColumn": "Red {0}, Stup {1}",
     "Str.StatusBar.Insert": "UMET",
     "Str.StatusBar.SaveOutside.NotSaved": "Nisu spremljene jer su izvan mape projekta: {0}",
+    "Str.StatusBar.SaveOutside.GroupNotSaved": "Nisu spremljene jer su izvan mape grupe projekata: {0}",
     "Str.StatusBar.SaveOutside.NotLocal": "Nisu spremljene jer vode izvan pogona ovog računala: {0}",
     "Str.StatusBar.Automation.Text": "MCP :{0}",
     "Str.StatusBar.Automation.TextSession": "MCP :{0} · {1}",
