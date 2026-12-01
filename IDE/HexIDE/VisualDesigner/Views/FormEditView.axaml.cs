@@ -107,6 +107,19 @@ public partial class FormEditView : UserControl
         if (DataContext is not FormEditViewModel vm)
             return;
 
+        if (e.Key is Key.Left or Key.Right or Key.Up or Key.Down)
+        {
+            var commandModifiers = Application.Current!.PlatformSettings!.HotkeyConfiguration.CommandModifiers;
+            var resize = e.KeyModifiers == KeyModifiers.Shift;
+            if (resize || e.KeyModifiers == commandModifiers)
+            {
+                var horizontal = e.Key is Key.Left or Key.Right;
+                var direction = e.Key is Key.Left or Key.Up ? -1 : 1;
+                e.Handled = vm.NudgeSelection(horizontal, direction, resize);
+            }
+            return;
+        }
+
         // VB6's designer visits every indexed control, ignoring runtime properties and containment (#4211).
         var controls = vm.Components.Where(c => c.HasTabIndex).ToArray();
 
