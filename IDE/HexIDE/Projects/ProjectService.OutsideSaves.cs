@@ -43,7 +43,7 @@ public partial class ProjectService
     {
         projectFile = "";
         var targets = new List<(string Target, bool Leaves)>();
-        if (document is not (FormDefinition or ModuleDefinition))
+        if (document is not (FormDefinition or ModuleDefinition or RelatedDocumentDefinition))
             return targets;
         var project = MemberProject(document);
         if (ProjectFileFor(project, destinations) is not { } file || Path.GetDirectoryName(Path.GetFullPath(file)) is not { } folder)
@@ -148,19 +148,7 @@ public partial class ProjectService
                 + "developer's consent, given once in the IDE, so nothing was written.");
 
         var projects = asking.Select(entry => entry.ProjectFile).Distinct(HostFilePath.Comparer).ToList();
-        const int listed = 10;
-        // Each name as it reads on one line: a newline or a right-to-left override in a file name could fake a line or
-        // reverse what follows it (hexide-sign's review).
-        var shown = string.Join("\n", files.Take(listed).Select(file => "  • " + Shown(file)));
-        if (files.Count > listed)
-            shown += "\n  " + string.Format(localization.GetString("Str.Dialog.SaveOutside.More"), files.Count - listed);
-        var answer = await windowManager.MessageBox(
-            string.Format(localization.GetString("Str.Dialog.SaveOutside.Prompt"),
-                string.Join(", ", projects.Select(project => Shown(Path.GetFileName(project)))),
-                string.Join(", ", projects.Select(project => Shown(Path.GetDirectoryName(project) ?? ""))), shown),
-            HexIDE.IDE.Distribution.DisplayName, MessageBoxButtons.YesNo, MessageBoxIcon.Warning,
-            layout: MessageBoxLayout.SecondButtonDefault);
-        if (answer == MessageBoxResult.Yes)
+        if (await AskToWriteOutside(projects, files))
         {
             foreach (var (_, projectFile, targets) in asking)
                 foreach (var target in targets)
@@ -173,6 +161,82 @@ public partial class ProjectService
         var names = string.Join(", ", asking.Select(entry => Shown(Path.GetFileName(entry.Destination.Path))));
         Log.Information("ProjectService: not writing {Files} outside the project's folder, as the developer declined", names);
         eventBus.Publish(new StatusMessageEvent(string.Format(localization.GetString("Str.StatusBar.SaveOutside.NotSaved"), names)));
+    }
+
+    // The question itself, naming the project files, their folders and the files outside, and whether the answer was Yes.
+    private async Task<bool> AskToWriteOutside(IReadOnlyList<string> projects, IReadOnlyList<string> files)
+    {
+        const int listed = 10;
+        // Each name as it reads on one line: a newline or a right-to-left override in a file name could fake a line or
+        // reverse what follows it (hexide-sign's review).
+        var shown = string.Join("\n", files.Take(listed).Select(file => "  • " + Shown(file)));
+        if (files.Count > listed)
+            shown += "\n  " + string.Format(localization.GetString("Str.Dialog.SaveOutside.More"), files.Count - listed);
+        var answer = await windowManager.MessageBox(
+            string.Format(localization.GetString("Str.Dialog.SaveOutside.Prompt"),
+                string.Join(", ", projects.Select(project => Shown(Path.GetFileName(project)))),
+                string.Join(", ", projects.Select(project => Shown(Path.GetDirectoryName(project) ?? ""))), shown),
+            HexIDE.IDE.Distribution.DisplayName, MessageBoxButtons.YesNo, MessageBoxIcon.Warning,
+            layout: MessageBoxLayout.SecondButtonDefault);
+        return answer == MessageBoxResult.Yes;
+    }
+
+    /// <summary>
+    /// Whether a carried file may be written at <paramref name="path"/>, judged as a member's save is (#6002). A carried
+    /// file's editor writes it itself, so it asks here first.
+    /// <list type="bullet">
+    /// <item>Inside its project's folder, or with consent kept for it, it may.</item>
+    /// <item>Outside this computer's own drives it may not, whatever consent says, and nothing is asked (#5998).</item>
+    /// <item>Otherwise the developer is asked, as for a member: a Yes is kept in the profile, and a No isn't.</item>
+    /// </list>
+    /// A refusal or a No is said in the status bar, and the file stays unsaved.
+    /// </summary>
+    /// <exception cref="InvalidOperationException">
+    /// An automation caller would need asking, or the file leads outside this computer's own drives. It is never asked,
+    /// and nothing is written.
+    /// </exception>
+    public async Task<bool> MayWriteCarriedFile(RelatedDocumentDefinition document, string path, bool interactive = true)
+    {
+        List<Destination> destinations = [new(document, path)];
+        var name = Shown(Path.GetFileName(path));
+        if (NotLocal(destinations[0], destinations))
+        {
+            if (!interactive)
+                throw new OutsideSaveRefusal(
+                    $"Cannot save: {name} would be written outside this computer's own drives, which a save never does, so "
+                    + "nothing was written.");
+            return RefusedNotLocal();
+        }
+        if (Unapproved(destinations[0], destinations, out var projectFile) is not { Count: > 0 } targets)
+            return true;
+        if (!interactive)
+            throw new OutsideSaveRefusal(
+                $"Cannot save: {string.Join(", ", targets)} would be written outside the project's folder. That needs the "
+                + "developer's consent, given once in the IDE, so nothing was written.");
+        if (!await AskToWriteOutside([projectFile], targets))
+            return Declined();
+        foreach (var target in targets)
+            outsideSaves.Grant(projectFile, target);
+        // The question was awaited, so where the write would land is judged again, as DropUnapprovedOutside does for
+        // members: a link changed while the question was open can't take the write off this computer, or anywhere the Yes
+        // didn't cover.
+        if (NotLocal(destinations[0], destinations))
+            return RefusedNotLocal();
+        return Unapproved(destinations[0], destinations, out _) is { Count: > 0 } ? Declined() : true;
+
+        bool RefusedNotLocal()
+        {
+            Log.Warning("ProjectService: not writing {File}, as it leads outside this computer's own drives", name);
+            eventBus.Publish(new StatusMessageEvent(string.Format(localization.GetString("Str.StatusBar.SaveOutside.NotLocal"), name)));
+            return false;
+        }
+
+        bool Declined()
+        {
+            Log.Information("ProjectService: not writing {File} outside the project's folder without consent", name);
+            eventBus.Publish(new StatusMessageEvent(string.Format(localization.GetString("Str.StatusBar.SaveOutside.NotSaved"), name)));
+            return false;
+        }
     }
 
     private static string Shown(string name) => HexIDE.IDE.CodeTrust.Shown(name, most: 260);

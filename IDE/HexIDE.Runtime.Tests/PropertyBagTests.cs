@@ -90,6 +90,7 @@ public class PropertyBagTests : BaseVBTestFixture
         AssertDebugLog([new Vb6Value((long)number), new Vb6Value(9)]);
     }
 
+    // #5978: docs/vb6-fidelity-oracle/rows-the-1368-rerun-overturned.md, "ReadProperty reads from a cursor".
     [Fact]
     public async Task Defaults_duplicates_and_case()
     {
@@ -104,7 +105,126 @@ public class PropertyBagTests : BaseVBTestFixture
             Debug.Print p.ReadProperty("def2", 42)
             Debug.Print p.ReadProperty("dup", 42)
             """);
-        AssertDebugLog([new Vb6Value(42), new Vb6Value(8), new Vb6Value(2)]);
+        AssertDebugLog([new Vb6Value(42), new Vb6Value(8), new Vb6Value(1)]);
+    }
+
+    // #5978, row 1: docs/vb6-fidelity-oracle/rows-the-1368-rerun-overturned.md, "ReadProperty reads from a cursor".
+    [Fact]
+    public async Task ReadProperty_cycles_through_two_case_insensitive_duplicates()
+    {
+        await Run("""
+            Dim p As PropertyBag
+            Set p = New PropertyBag
+            p.WriteProperty "Dup", 1
+            p.WriteProperty "DUP", 2
+            Debug.Print p.ReadProperty("dup")
+            Debug.Print p.ReadProperty("Dup")
+            Debug.Print p.ReadProperty("DUP")
+            """);
+        AssertDebugLog([new Vb6Value(1), new Vb6Value(2), new Vb6Value(1)]);
+    }
+
+    // #5978, row 2: docs/vb6-fidelity-oracle/rows-the-1368-rerun-overturned.md, "ReadProperty reads from a cursor".
+    [Fact]
+    public async Task ReadProperty_cycles_through_three_duplicates()
+    {
+        await Run("""
+            Dim p As PropertyBag
+            Set p = New PropertyBag
+            p.WriteProperty "Dup", 1
+            p.WriteProperty "DUP", 2
+            p.WriteProperty "dUP", 3
+            Debug.Print p.ReadProperty("dup")
+            Debug.Print p.ReadProperty("dup")
+            Debug.Print p.ReadProperty("dup")
+            Debug.Print p.ReadProperty("dup")
+            """);
+        AssertDebugLog([new Vb6Value(1), new Vb6Value(2), new Vb6Value(3), new Vb6Value(1)]);
+    }
+
+    // #5978, row 3: docs/vb6-fidelity-oracle/rows-the-1368-rerun-overturned.md, "ReadProperty reads from a cursor".
+    [Fact]
+    public async Task ReadProperty_does_not_prefer_an_exact_case_match()
+    {
+        await Run("""
+            Dim p As PropertyBag
+            Set p = New PropertyBag
+            p.WriteProperty "Dup", 1
+            p.WriteProperty "DUP", 2
+            Debug.Print p.ReadProperty("DUP")
+            Debug.Print p.ReadProperty("DUP")
+            Debug.Print p.ReadProperty("Dup")
+            """);
+        AssertDebugLog([new Vb6Value(1), new Vb6Value(2), new Vb6Value(1)]);
+    }
+
+    // #5978, row 4: docs/vb6-fidelity-oracle/rows-the-1368-rerun-overturned.md, "ReadProperty reads from a cursor".
+    [Fact]
+    public async Task ReadProperty_uses_one_position_across_names()
+    {
+        await Run("""
+            Dim p As PropertyBag
+            Set p = New PropertyBag
+            p.WriteProperty "a", 1
+            p.WriteProperty "b", 2
+            p.WriteProperty "a", 3
+            Debug.Print p.ReadProperty("a")
+            Debug.Print p.ReadProperty("a")
+            Debug.Print p.ReadProperty("a")
+            Debug.Print p.ReadProperty("b")
+            Debug.Print p.ReadProperty("a")
+            """);
+        AssertDebugLog([new Vb6Value(1), new Vb6Value(3), new Vb6Value(1), new Vb6Value(2), new Vb6Value(3)]);
+    }
+
+    // #5978, row 5: docs/vb6-fidelity-oracle/rows-the-1368-rerun-overturned.md, "ReadProperty reads from a cursor".
+    [Fact]
+    public async Task ReadProperty_miss_with_a_default_keeps_the_position()
+    {
+        await Run("""
+            Dim p As PropertyBag
+            Set p = New PropertyBag
+            p.WriteProperty "Dup", 1
+            p.WriteProperty "DUP", 2
+            p.WriteProperty "x", 9
+            Debug.Print p.ReadProperty("dup")
+            Debug.Print p.ReadProperty("x")
+            Debug.Print p.ReadProperty("dup")
+            Debug.Print p.ReadProperty("nothere", 42)
+            Debug.Print p.ReadProperty("dup")
+            """);
+        AssertDebugLog([new Vb6Value(1), new Vb6Value(9), new Vb6Value(1), new Vb6Value(42), new Vb6Value(2)]);
+    }
+
+    // #5978, row 6: docs/vb6-fidelity-oracle/rows-the-1368-rerun-overturned.md, "ReadProperty reads from a cursor".
+    [Fact]
+    public async Task ReadProperty_after_copying_Contents_starts_at_the_first_entry()
+    {
+        await Run("""
+            Dim p As PropertyBag, q As PropertyBag
+            Set p = New PropertyBag: Set q = New PropertyBag
+            p.WriteProperty "Dup", 1
+            p.WriteProperty "DUP", 2
+            q.Contents = p.Contents
+            Debug.Print q.ReadProperty("dup")
+            """);
+        AssertDebugLog([new Vb6Value(1)]);
+    }
+
+    // #5978: docs/vb6-fidelity-oracle/rows-the-1368-rerun-overturned.md says assigning Contents resets the position.
+    [Fact]
+    public async Task Assigning_Contents_resets_a_previous_read_position()
+    {
+        await Run("""
+            Dim p As PropertyBag
+            Set p = New PropertyBag
+            p.WriteProperty "Dup", 1
+            p.WriteProperty "DUP", 2
+            Debug.Print p.ReadProperty("dup")
+            p.Contents = p.Contents
+            Debug.Print p.ReadProperty("dup")
+            """);
+        AssertDebugLog([new Vb6Value(1), new Vb6Value(1)]);
     }
 
     private const string HexHelper = """
@@ -429,6 +549,7 @@ public class PropertyBagTests : BaseVBTestFixture
         AssertDebugLog([new Vb6Value(5L), new Vb6Value(1)]);
     }
 
+    // #5978, row 6: docs/vb6-fidelity-oracle/rows-the-1368-rerun-overturned.md overturns the duplicate read, not the dumps.
     [Fact]
     public async Task Full_dump_without_font_retains_order_and_duplicate_entries()
     {
@@ -458,7 +579,7 @@ public class PropertyBagTests : BaseVBTestFixture
             Debug.Print HexBytes(q.Contents)
             Debug.Print q.ReadProperty("DUP")
             """);
-        AssertDebugLog([new Vb6Value(Convert.ToHexString(expected)), new Vb6Value(Convert.ToHexString(expected)), new Vb6Value(2)]);
+        AssertDebugLog([new Vb6Value(Convert.ToHexString(expected)), new Vb6Value(Convert.ToHexString(expected)), new Vb6Value(1)]);
     }
 
     [Theory]

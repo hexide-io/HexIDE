@@ -50,22 +50,42 @@ carries is read as UTF-8 or, where that fails, as Latin-1, and is saved in the e
 
 The module-name collection and save order follows [measurement #3777](../../../docs/vb6-fidelity-oracle/a-modules-name-line-below-the-top-of-its-file.md).
 
+The form nesting rule follows the [VB6 SP6 load and Save As measurements](../../../docs/vb6-fidelity-oracle/how-deep-controls-nest-in-a-form.md)
+([#6004](https://github.com/hexide-io/HexIDE/issues/6004), completing #5948). Multiple drops, carried
+controls and companion handling are reasoned recovery policies rather than further VB6 measurements
+([#6016](https://github.com/hexide-io/HexIDE/issues/6016)).
+Other roots retain [#5937's safety guard](https://github.com/hexide-io/HexIDE/issues/5937).
+
 ## Requirements
+
+### Requirement: Apply the form nesting limit before recursive loading
+
+For a `VB.Form` root, the reader SHALL drop each level-25 control with its subtree before validation or
+recursive loading, log VB6's diagnostic at the end of its properties, and require Save As. Citations
+made only by dropped controls SHALL NOT block the save. The original bytes and modification time
+SHALL remain unchanged.
+
+#### Scenario: A form contains a control at level 25
+- **WHEN** a form contains 25 nested PictureBoxes and a CommandButton inside the last
+- **THEN** the form loads with only the first 24 PictureBoxes and one diagnostic naming PictureBox25
+- **AND** `Line N: Maximum nesting level for controls exceeded with Name.` uses the first child `Begin` or its own `End` after its properties
+- **AND** drops are logged in file order, without diagnostics for descendants of a dropped control
+- **AND** Save opens Save As and writes neither PictureBox25 nor its CommandButton
+
+#### Scenario: A form at the measured bound
+- **WHEN** a form's deepest PictureBox is at level 24, depth 25 counting the form
+- **THEN** all 25 components load without errors, save, reload and can be spawned at run time
 
 ### Requirement: Refuse excessive component nesting before recursive loading
 
-The reader SHALL refuse a designer file whose component depth exceeds 100, counting the form as depth 1,
-before any recursive walk of its components. The localized load error SHALL name the control, its depth
-and the limit. This is HexIDE's safety bound ([#5937](https://github.com/hexide-io/HexIDE/issues/5937)), not VB6's
-limit, which is lower ([#5942](https://github.com/hexide-io/HexIDE/issues/5942)).
+For `VB.UserControl`, `VB.PropertyPage` and `VB.MDIForm` roots, the reader SHALL refuse depth greater
+than 100 before recursive loading, counting the root as depth 1. Its localized error SHALL name the
+control, its depth and the limit. This remains HexIDE's safety bound (#5937); VB6's rule for these
+roots is unmeasured (#6016).
 
-#### Scenario: A component one level beyond the bound
-- **WHEN** a form contains a control at depth 101
+#### Scenario: Another root exceeds the crash guard
+- **WHEN** a UserControl, PropertyPage or MDIForm contains a control at depth 101
 - **THEN** loading returns no form and reports the control's name, depth 101 and limit 100
-
-#### Scenario: A form at the bound
-- **WHEN** a form's deepest PictureBox is at depth 100
-- **THEN** it loads, saves and reloads with the same control count, and its controls can be spawned at run time
 
 ### Requirement: Loaded MDI forms retain their source
 

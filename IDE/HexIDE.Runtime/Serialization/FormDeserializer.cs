@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.Globalization;
 using System.Linq;
+using HexIDE.Language;
 using HexIDE.Runtime.AvaloniaInterop;
 using HexIDE.Runtime.BuiltinTypes;
 using HexIDE.Runtime.BuiltinControls;
@@ -150,7 +151,8 @@ public class FormDeserializer
         {
             var vb = new VbFrmFormatDeserializer();
             (rootComponent, code) = vb.Deserialize(source);
-            TabStripPersistence.Validate(rootComponent);
+            if (!rootComponent.Type.Equals("VB.Form", StringComparison.OrdinalIgnoreCase))
+                TabStripPersistence.Validate(rootComponent);
             headerLines = vb.HeaderLines;
             designerText = vb.DesignerText;
             // The parser no longer reports a raw Begin depth. It counted every Begin without knowing what
@@ -177,20 +179,27 @@ public class FormDeserializer
 
         rootComponent.Type = rootType;
 
-        // HexIDE's crash guard before recursive loading (#5937), not VB6's rule. VB6 drops a control more than 24
-        // levels below the form, depth 25 in this count (#5942), and #5948 matches that. Count the form as 1, as
-        // LoadRecur does below.
+        // HexIDE's crash guard before recursive loading (#5937), not VB6's rule. For VB.Form, VB6 drops a control
+        // more than 24 levels below the form, depth 26 in this count (#5942, #5948, #6004). Other roots retain the
+        // guard: their VB6 limit is unmeasured (#6016). Count the form as 1, as LoadRecur does below.
         const int maxComponentDepth = 100;
 
         // Nor is a form that holds another form, or a UserControl or PropertyPage block, which read as one. Loading it
         // put two forms in one model, and saving that threw (#1222). A stack rather than recursion: the nesting is the
         // file's to choose.
-        var below = new Stack<(VBSerializedComponent Component, int Depth)>();
+        var dropped = new List<VBSerializedComponent>();
+        var below = new Stack<(VBSerializedComponent Component, VBSerializedComponent Parent, int Depth)>();
         foreach (var child in rootComponent.SubComponents)
-            below.Push((child, 2));
+            below.Push((child, rootComponent, 2));
         while (below.Count > 0)
         {
-            var (child, depth) = below.Pop();
+            var (child, parent, depth) = below.Pop();
+            if (rootComponent.Type == "VB.Form" && depth > FormNesting.MaxControlLevel + 1)
+            {
+                parent.SubComponents.Remove(child);
+                dropped.Add(child);
+                continue;
+            }
             if (depth > maxComponentDepth)
             {
                 errorSink.LogError("Str.ProjectLoad.NestingTooDeep",
@@ -206,10 +215,27 @@ public class FormDeserializer
                 return null;
             }
             foreach (var grandchild in child.SubComponents)
-                below.Push((grandchild, depth + 1));
+                below.Push((grandchild, child, depth + 1));
         }
 
-        var form = new FormDefinition(owner, Array.Empty<ComponentInstance>(), "");
+        if (rootComponent.Type == "VB.Form")
+        {
+            try
+            {
+                TabStripPersistence.Validate(rootComponent);
+            }
+            catch (Exception ex)
+            {
+                errorSink.LogError("Str.ProjectLoad.ParseFailed", "Failed to parse form file: {0}", ex.Message);
+                return null;
+            }
+        }
+
+        dropped.Sort((left, right) => left.BeginLine.CompareTo(right.BeginLine));
+        var form = new FormDefinition(owner, Array.Empty<ComponentInstance>(), "") { LoadedWithErrors = dropped.Count > 0 };
+        foreach (var control in dropped)
+            errorSink.LogError("Str.ProjectLoad.NestingLimit", "Line {0}: Maximum nesting level for controls exceeded with {1}.",
+                control.PropertiesEndLine, control.Name);
         form.HeaderLines.AddRange(headerLines);
         // The designer half verbatim, beside the components parsed out of it (#273 task 3.1). Set here
         // rather than at the fidelity block below because `vb` is scoped to the try above, and this is
@@ -222,7 +248,20 @@ public class FormDeserializer
         // instance each time, and two properties may legitimately cite one offset, so counting references
         // rather than assignments is what makes "fewer out than in" mean what it says.
         var capturedBlobs = new HashSet<byte[]>(ReferenceEqualityComparer.Instance);
-        var citedOffsets = FrxDeserializer.CitedOffsets(source).Distinct().ToArray();
+        // Exclude only dropped source ranges: kept controls sharing an offset still cite it (#6004).
+        // EndLine also covers a carried block's descendants without recursively walking the discarded tree.
+        var citingSource = source;
+        if (dropped.Count > 0)
+        {
+            var lines = SourceLines.Split(source);
+            foreach (var control in dropped)
+            {
+                var end = control.EndLine == 0 ? lines.Length : control.EndLine;
+                Array.Fill(lines, "", control.BeginLine - 1, end - control.BeginLine + 1);
+            }
+            citingSource = string.Join("\n", lines);
+        }
+        var citedOffsets = FrxDeserializer.CitedOffsets(citingSource).Distinct().ToArray();
         // Use the source offsets, since the blob reader drops citations beyond the file's end.
         byte[]? lastRecord = null;
         if (rootComponent.Type == "VB.Form" && frxBlobs is not null && citedOffsets.Length > 0)

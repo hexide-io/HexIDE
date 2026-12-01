@@ -72,6 +72,42 @@ public class RelatedDocumentEditorViewModelTests : IDisposable
         vm.IsModified.Should().BeFalse();
     }
 
+    // A carried file's editor writes it itself, so the editor service, which opens every one, has it ask the project
+    // service first, as a member's save does (#6002). A No writes nothing and keeps the edit.
+    [AvaloniaFact]
+    public async Task An_editor_the_editor_service_opens_asks_before_each_write_and_a_no_writes_nothing()
+    {
+        var document = Carried("note.txt", "original");
+        var path = document.AbsolutePath!;
+        var projects = Substitute.For<HexIDE.Projects.IProjectService>();
+        projects.MayWriteCarriedFile(Arg.Any<RelatedDocumentDefinition>(), Arg.Any<string>(), Arg.Any<bool>()).Returns(false, true);
+        var dock = Substitute.For<IDocumentDockService>();
+        RelatedDocumentEditorViewModel? opened = null;
+        dock.When(d => d.OpenDocument(Arg.Any<BaseEditorWindowViewModel>(), Arg.Any<bool>()))
+            .Do(call => opened = call.Arg<BaseEditorWindowViewModel>() as RelatedDocumentEditorViewModel);
+        var editors = new EditorService(Substitute.For<IWindowManager>(), new HexIDE.Debugging.RunScope(), dock,
+            () => throw new InvalidOperationException("not a code editor"),
+            () => new RelatedDocumentEditorViewModel(_lspClient, Substitute.For<IWindowManager>(),
+                Substitute.For<ILocalizationService>(), Substitute.For<ISettingsService>(), editors: null),
+            () => throw new InvalidOperationException("not a project document"),
+            () => throw new InvalidOperationException("not a designer"),
+            () => Substitute.For<IProjectManager>(), Substitute.For<ILocalizationService>(), projects: () => projects);
+
+        editors.EditRelatedDocument(document);
+        opened.Should().NotBeNull();
+        _created.Add(opened!);
+        opened!.Document.Text = "edited";
+
+        await opened.SaveAsync();
+        File.ReadAllText(path).Should().Be("original", "the gate said no");
+        opened.IsModified.Should().BeTrue("the edit is kept");
+
+        await opened.SaveAsync();
+        File.ReadAllText(path).Should().Be("edited");
+        opened.IsModified.Should().BeFalse();
+        await projects.Received(2).MayWriteCarriedFile(document, path, true);
+    }
+
     private string? OpenedUri()
     {
         foreach (var call in _lspClient.ReceivedCalls())

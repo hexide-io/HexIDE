@@ -2,6 +2,7 @@
   "name": "Slovak",
   "direction": "ltr",
   "strings": {
+    "Str.ProjectLoad.NestingLimit": "Riadok {0}: ovládací prvok {1} prekročil maximálnu úroveň vnorenia ovládacích prvkov.",
     "Str.ProjectLoad.PropertyNotSet": "Riadok {0}: vlastnosť {1} v {2} sa nepodarilo nastaviť.",
     "Str.ProjectType.StandardEXE": "Štandardný EXE",
     "Str.ProjectType.ActiveXEXE": "ActiveX EXE",

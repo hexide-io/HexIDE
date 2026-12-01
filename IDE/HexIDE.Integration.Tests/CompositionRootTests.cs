@@ -45,4 +45,38 @@ public class CompositionRootTests
             else File.WriteAllBytes(path, previous);
         }
     }
+
+    // #6002: the editor service the IDE composes gives a carried file's editor the project service's write gate. The
+    // project service is an optional argument there, so a composition that stopped passing it would write carried files
+    // by no outside-folder rule at all, and nothing else would say so.
+    [AvaloniaFact]
+    public async Task A_carried_file_the_composition_opens_asks_the_project_service_before_writing()
+    {
+        await using var owned = new RealComposition();
+        var composition = owned.Composition;
+        var directory = Directory.CreateTempSubdirectory("hexide-carried-gate-").FullName;
+        var project = new HexIDE.Runtime.ProjectElements.ProjectDefinition(HexIDE.Runtime.ProjectElements.VBProjectType.EXE, "P");
+        HexIDE.Forms.ViewModels.RelatedDocumentEditorViewModel? editor = null;
+        try
+        {
+            var path = Path.Join(directory, "Notes.txt");
+            File.WriteAllText(path, "notes\r\n");
+            var notes = new HexIDE.Runtime.ProjectElements.RelatedDocumentDefinition(project, "Notes.txt", path);
+            project.AddRelatedDocument(notes);
+            // The main view lays out the dock a document opens in.
+            _ = composition.Root;
+
+            composition.EditorService.EditRelatedDocument(notes);
+
+            editor = composition.DocumentDockService.OpenDocuments
+                .OfType<HexIDE.Forms.ViewModels.RelatedDocumentEditorViewModel>().Should().ContainSingle().Subject;
+            editor.WriteGate.Should().NotBeNull("every carried file's write goes through ProjectService.MayWriteCarriedFile");
+        }
+        finally
+        {
+            composition.EventBus.Publish(new HexIDE.Events.ProjectUnloadedEvent(project));
+            editor?.Dispose();
+            Directory.Delete(directory, recursive: true);
+        }
+    }
 }

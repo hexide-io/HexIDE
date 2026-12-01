@@ -2,6 +2,7 @@
   "name": "Italian",
   "direction": "ltr",
   "strings": {
+    "Str.ProjectLoad.NestingLimit": "Riga {0}: livello massimo di annidamento dei controlli superato con {1}.",
     "Str.ProjectLoad.PropertyNotSet": "Riga {0}: impossibile impostare la proprietà {1} in {2}.",
     "Str.ProjectType.StandardEXE": "EXE standard",
     "Str.ProjectType.ActiveXEXE": "EXE ActiveX",

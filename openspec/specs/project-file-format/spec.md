@@ -441,6 +441,10 @@ never in the sidecar or the project file, which can come with a download. A No S
 - **WHEN** a path is picked in the save's own picker, or Make copies the sources into a folder of its own
 - **THEN** nothing is asked
 
+#### Scenario: A carried file outside the folder
+- **WHEN** a carried file the project names at `..\Common\Notes.txt` is edited in its own editor and saved
+- **THEN** the save asks first, as for a member, and the answer is kept or not kept the same way (#6002)
+
 ### Requirement: A save SHALL NOT write a member outside this computer's own drives
 A save SHALL NOT write a member's file, or a form's companion, outside this computer's own drives, whatever consent says, as
 a load never reads one from there (#5998). That is another computer, other than the share the project was opened from, or a
@@ -455,6 +459,10 @@ contacts it and offers the signed-in account's credentials.
 #### Scenario: A Yes or kept consent for other files
 - **WHEN** the same save asks about another file outside the folder and gets a Yes, or the profile holds consent for the file on the other computer
 - **THEN** the member that leads to another computer is still not written
+
+#### Scenario: A carried file that leads off this computer
+- **WHEN** an edited carried file leads outside this computer's own drives
+- **THEN** its editor writes nothing and asks nothing, and the status bar says why (#6002)
 
 #### Scenario: An automation caller writing outside this computer's own drives
 - **WHEN** a save from automation would write a member outside this computer's own drives

@@ -41,6 +41,7 @@
     "Str.ProjectLoad.FormNotFound": "Arquivo de formulário não encontrado: {0}",
     "Str.ProjectLoad.ParseFailed": "Não foi possível analisar o arquivo de formulário: {0}",
     "Str.ProjectLoad.InvalidForm": "Este não é um arquivo de formulário válido",
+    "Str.ProjectLoad.NestingLimit": "Linha {0}: nível máximo de aninhamento de controles excedido com {1}.",
     "Str.ProjectLoad.NestingTooDeep": "O controle {0} está aninhado a {1} níveis de profundidade. O HexIDE carrega formulários aninhados até {2} níveis de profundidade.",
     "Str.ProjectLoad.UnknownControl": "A classe {0} do controle {1} não é uma classe de controle suportada — preservada como desconhecida.",
     "Str.ProjectLoad.MissingRecord": "A propriedade '{0}' em '{1}' refere um registro que o arquivo associado não contém, pelo que o formulário não pode ser salvo.",

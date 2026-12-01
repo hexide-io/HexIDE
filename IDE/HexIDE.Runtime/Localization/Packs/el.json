@@ -2,6 +2,7 @@
   "name": "Greek",
   "direction": "ltr",
   "strings": {
+    "Str.ProjectLoad.NestingLimit": "Γραμμή {0}: υπέρβαση του μέγιστου επιπέδου εμφώλευσης στοιχείων ελέγχου με το {1}.",
     "Str.ProjectLoad.PropertyNotSet": "Γραμμή {0}: δεν ήταν δυνατός ο ορισμός της ιδιότητας {1} στο {2}.",
     "Str.ProjectType.StandardEXE": "Standard EXE",
     "Str.ProjectType.ActiveXEXE": "ActiveX EXE",

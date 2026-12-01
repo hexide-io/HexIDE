@@ -27,6 +27,8 @@ public sealed class SaveOutsideFolderTests : IDisposable
     private readonly EventBus events = new();
     private readonly List<string> asked = [];
     private readonly Queue<MessageBoxResult> answers = new();
+    // Runs while the question is open, before it is answered: what changes on disk while the developer reads it.
+    private Action? whileAsking;
     private readonly List<string> status = [];
 
     private string Folder => Path.Join(root, "P");
@@ -48,6 +50,7 @@ public sealed class SaveOutsideFolderTests : IDisposable
             if (!text.StartsWith(Prompt, StringComparison.Ordinal))
                 return MessageBoxResult.Ok;
             asked.Add(text);
+            whileAsking?.Invoke();
             return answers.Count > 0 ? answers.Dequeue() : MessageBoxResult.No;
         });
         windows.ShowDialog(Arg.Any<IDialog>()).Returns(call =>
@@ -545,5 +548,126 @@ public sealed class SaveOutsideFolderTests : IDisposable
         landing.Should().Be(target + @"\Main.bas", "it names where the write would land");
         leaves.Should().BeTrue();
         device.Should().BeTrue();
+    }
+
+    // A carried file is written by its own editor, which asks the project service first, by the rules a member's save
+    // follows (#6002). The project here carries ..\Common\Notes.txt, outside its folder, and Readme.txt inside it.
+    private string Notes => Path.Join(Common, "Notes.txt");
+    private string Readme => Path.Join(Folder, "Readme.txt");
+
+    private async Task<(ProjectService Service, RelatedDocumentDefinition Notes, RelatedDocumentDefinition Readme)> OpenedCarrying()
+    {
+        File.WriteAllText(Notes, "notes\r\n");
+        File.WriteAllText(Readme, "readme\r\n");
+        File.WriteAllText(ProjectFile,
+            "Type=Exe\r\nModule=Main; Main.bas\r\nRelatedDoc=..\\Common\\Notes.txt\r\nRelatedDoc=Readme.txt\r\nName=\"P\"\r\n");
+        var (service, project) = await Opened();
+        RelatedDocumentDefinition Carried(string name) =>
+            project.RelatedDocuments.Single(document => Path.GetFileName(document.AbsolutePath) == name);
+        return (service, Carried("Notes.txt"), Carried("Readme.txt"));
+    }
+
+    [Fact]
+    public async Task A_carried_file_inside_the_folder_may_be_written_without_asking()
+    {
+        var (service, _, readme) = await OpenedCarrying();
+
+        (await service.MayWriteCarriedFile(readme, readme.AbsolutePath!)).Should().BeTrue();
+        asked.Should().BeEmpty();
+    }
+
+    [Fact]
+    public async Task A_carried_file_outside_the_folder_asks_once_and_the_profile_keeps_the_yes()
+    {
+        var (service, notes, _) = await OpenedCarrying();
+        answers.Enqueue(MessageBoxResult.Yes);
+
+        (await service.MayWriteCarriedFile(notes, notes.AbsolutePath!)).Should().BeTrue();
+        asked.Should().ContainSingle().Which.Should().Contain(Path.GetFullPath(Notes)).And.Contain(Path.GetFullPath(Folder));
+
+        (await service.MayWriteCarriedFile(notes, notes.AbsolutePath!)).Should().BeTrue();
+        asked.Should().ContainSingle("the Yes is kept for this project and this file");
+    }
+
+    [Fact]
+    public async Task A_No_for_a_carried_file_outside_the_folder_allows_nothing_says_so_and_isnt_kept()
+    {
+        var (service, notes, _) = await OpenedCarrying();
+
+        (await service.MayWriteCarriedFile(notes, notes.AbsolutePath!)).Should().BeFalse();
+        status.Should().ContainSingle().Which.Should().StartWith("Str.StatusBar.SaveOutside.NotSaved").And.Contain("Notes.txt");
+
+        (await service.MayWriteCarriedFile(notes, notes.AbsolutePath!)).Should().BeFalse();
+        asked.Should().HaveCount(2, "a No isn't kept");
+    }
+
+    [Fact]
+    public async Task An_automation_write_of_a_carried_file_outside_the_folder_is_refused_without_a_question()
+    {
+        var (service, notes, _) = await OpenedCarrying();
+
+        var write = () => service.MayWriteCarriedFile(notes, notes.AbsolutePath!, interactive: false);
+
+        (await write.Should().ThrowAsync<InvalidOperationException>()).Which.Message
+            .Should().Contain(Path.GetFullPath(Notes)).And.Contain("consent");
+        asked.Should().BeEmpty();
+    }
+
+    // A carried file that became a link to another computer after the project opened is refused, with nothing asked of
+    // the developer or of that computer, and consent kept for it changes nothing (#5998, #6002).
+    [WindowsOnlyFact]
+    public async Task A_carried_file_that_leads_off_this_computer_is_refused_without_a_question()
+    {
+        const string target = @"\\203.0.113.74\s\Notes.txt";
+        new OutsideSaveConsent(() => new ConsentStore(ConsentFile)).Grant(Path.GetFullPath(ProjectFile), target);
+        var (service, notes, _) = await OpenedCarrying();
+        File.Delete(Notes);
+        File.CreateSymbolicLink(Notes, target);
+        var allowed = true;
+
+        var network = await NetworkReadsDuring(async () => allowed = await service.MayWriteCarriedFile(notes, notes.AbsolutePath!));
+
+        network.Should().BeEmpty();
+        allowed.Should().BeFalse();
+        asked.Should().BeEmpty();
+        status.Should().ContainSingle().Which.Should().StartWith(NotLocal).And.Contain("Notes.txt");
+        new FileInfo(Notes).LinkTarget.Should().Be(target);
+    }
+
+    // The question is awaited between judging where a carried file's write lands and the write, so the landing is judged
+    // again after a Yes, as DropUnapprovedOutside does for members (#6002, the supervisor's review). A link made while the
+    // question was open takes the write neither off this computer nor anywhere the Yes didn't name.
+    [WindowsOnlyFact]
+    public async Task A_carried_file_that_became_a_link_off_this_computer_while_asked_is_refused_after_a_Yes()
+    {
+        const string target = @"\\203.0.113.76\s\Notes.txt";
+        var (service, notes, _) = await OpenedCarrying();
+        answers.Enqueue(MessageBoxResult.Yes);
+        whileAsking = () => { File.Delete(Notes); File.CreateSymbolicLink(Notes, target); };
+        var allowed = true;
+
+        var network = await NetworkReadsDuring(async () => allowed = await service.MayWriteCarriedFile(notes, notes.AbsolutePath!));
+
+        network.Should().BeEmpty();
+        allowed.Should().BeFalse();
+        asked.Should().ContainSingle();
+        status.Should().ContainSingle().Which.Should().StartWith(NotLocal).And.Contain("Notes.txt");
+    }
+
+    [Fact]
+    public async Task A_carried_file_that_became_a_link_elsewhere_while_asked_is_not_written_there_after_a_Yes()
+    {
+        var elsewhere = Path.Join(root, "Elsewhere");
+        Directory.CreateDirectory(elsewhere);
+        var target = Path.Join(elsewhere, "Notes.txt");
+        File.WriteAllText(target, "elsewhere\r\n");
+        var (service, notes, _) = await OpenedCarrying();
+        answers.Enqueue(MessageBoxResult.Yes);
+        whileAsking = () => { File.Delete(Notes); File.CreateSymbolicLink(Notes, target); };
+
+        (await service.MayWriteCarriedFile(notes, notes.AbsolutePath!)).Should().BeFalse();
+
+        asked.Should().ContainSingle().Which.Should().Contain(Path.GetFullPath(Notes)).And.NotContain(elsewhere);
+        status.Should().ContainSingle().Which.Should().StartWith("Str.StatusBar.SaveOutside.NotSaved").And.Contain("Notes.txt");
     }
 }

@@ -2,6 +2,7 @@
   "name": "Hungarian",
   "direction": "ltr",
   "strings": {
+    "Str.ProjectLoad.NestingLimit": "{0}. sor: a(z) {1} vezérlővel túllépte a vezérlők maximális beágyazási szintjét.",
     "Str.ProjectLoad.PropertyNotSet": "{0}. sor: a(z) {2} {1} tulajdonságát nem sikerült beállítani.",
     "Str.ProjectType.StandardEXE": "Szokásos EXE",
     "Str.ProjectType.ActiveXEXE": "ActiveX EXE",

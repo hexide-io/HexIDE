@@ -2,6 +2,7 @@
   "name": "Turkish",
   "direction": "ltr",
   "strings": {
+    "Str.ProjectLoad.NestingLimit": "Satır {0}: {1} ile denetimler için en fazla iç içe geçme düzeyi aşıldı.",
     "Str.ProjectLoad.PropertyNotSet": "Satır {0}: {2} içindeki {1} özelliği ayarlanamadı.",
     "Str.ProjectType.StandardEXE": "Standart EXE",
     "Str.ProjectType.ActiveXEXE": "ActiveX EXE",

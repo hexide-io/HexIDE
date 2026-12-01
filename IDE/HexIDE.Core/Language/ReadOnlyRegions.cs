@@ -298,7 +298,7 @@ public static class ReadOnlyRegions
         ReadDeclarations(text, start, end, out _);
 
     /// <summary>Whether a logical line opens or closes a procedure body.</summary>
-    internal static (bool Opens, bool Closes) ProcedureBoundary(string text, int start, int end)
+    public static (bool Opens, bool Closes) ProcedureBoundary(string text, int start, int end)
     {
         ReadDeclarations(text, start, end, out var opens);
         var tokens = TokensOf(text, start, end);
@@ -1056,7 +1056,7 @@ public static class ReadOnlyRegions
     /// line, to <paramref name="end"/>, the end of its last line's text, each a logical line read as
     /// <see cref="MemberRuns"/> reads it. For a run already found, such as a <see cref="MemberRun"/>'s region.
     /// </summary>
-    internal static List<AttributeLine> AttributeLinesIn(string text, int start, int end)
+    public static List<AttributeLine> AttributeLinesIn(string text, int start, int end)
     {
         var attributes = new List<AttributeLine>();
         var pos = start;
