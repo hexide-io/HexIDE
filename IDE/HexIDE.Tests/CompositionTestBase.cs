@@ -18,6 +18,9 @@ public abstract class CompositionTestBase : IAsyncDisposable
     /// <summary>The interpreter the Basic provider registers, as HexIDE.Desktop's composition registers it (#5616).</summary>
     protected InterpreterRunEngine? Engine { get; private set; }
 
+    /// <summary>Whether to add the provider's registrations before the test exercises startup.</summary>
+    protected virtual bool RegistersProvider => true;
+
     /// <summary>
     /// Whether the composition gets VB6's project type as the Basic provider registers it at start-up (#5625). A test of
     /// that registration itself turns it off and registers it, or not, as it needs.
@@ -29,6 +32,9 @@ public abstract class CompositionTestBase : IAsyncDisposable
     private DISetup Compose()
     {
         var setup = new DISetup();
+        if (!RegistersProvider)
+            return setup;
+
         var provider = new AddinOrigin(RegistrationGrants.BasicProvider, "HexIDE.Basic") { IsComposed = true };
         var owned = new AddinOwnedHost(setup.HexIdeHost, null!, provider);
         engineRegistration = ((IRunEngineRegistration)owned).RegisterRunEngine(services => Engine = new InterpreterRunEngine(services));

@@ -618,9 +618,10 @@ public partial class DISetup
                 return new AddinCommandService(localization);
             })
             // The templates project types offer: VB6's first, as its type offers them (#3411 slice 10b), then add-ins'.
-            .Bind().As(Singleton).To(_ =>
+            .Bind().As(Singleton).To(ctx =>
             {
-                var templates = new AddinProjectTemplateService();
+                ctx.Inject<HexIDE.Projects.ContributedProjects>(out var contributed);
+                var templates = new AddinProjectTemplateService(contributed);
                 if (!Static.WithoutVb6) HexIDE.Projects.Vb6ProjectType.RegisterTemplates(templates);
                 return templates;
             })

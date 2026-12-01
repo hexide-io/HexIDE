@@ -41,6 +41,20 @@ public sealed class Vb6ProjectTemplatesTests
     }
 
     [Fact]
+    public void A_profile_offers_VB6_templates_only_while_the_type_is_registered()
+    {
+        var types = new ContributedProjects();
+        var templates = new AddinProjectTemplateService(types);
+        Vb6ProjectType.RegisterTemplates(templates);
+        var profile = new ProfileService((HexIDE.Profiles.ProfileSnapshot?)null, templates);
+
+        profile.AvailableProjectTypes.Should().BeEmpty();
+        using (Vb6Types.Register(types))
+            profile.AvailableProjectTypes.Should().Equal(Vb6ProjectType.Templates);
+        profile.AvailableProjectTypes.Should().BeEmpty();
+    }
+
+    [Fact]
     public void An_add_in_s_template_is_not_a_first_party_one()
     {
         var registered = WithVb6();
@@ -123,11 +137,12 @@ public sealed class Vb6ProjectTemplatesTests
         localization.GetString("Str.Office.ProjectFiles").Returns("Project and Office files");
         localization.GetString("Str.Office.AllFiles").Returns("All files");
         var browser = new FileBrowserViewModel(localization);
-        var expected = new[] { "*.vbp", "*.vbg", "*.twinproj" }.Concat(OfficePatterns).ToArray();
-        browser.FileTypeFilters[0].Should().Be($"Project and Office files ({string.Join(", ", expected)})");
+        var archives = new[] { "*.twinproj" }.Concat(OfficePatterns).ToArray();
+        browser.FileTypeFilters[0].Should().Be($"Project and Office files ({string.Join(", ", archives)})");
 
         browser.OfferProjects(Types(withAddin: true).OpenablePatterns);
 
+        var expected = new[] { "*.vbp", "*.vbg" }.Concat(archives);
         browser.FileTypeFilters.Should().Equal($"Project and Office files ({string.Join(", ", expected.Append(".rdproj"))})", "All files (*.*)");
     }
 

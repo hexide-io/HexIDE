@@ -11,14 +11,22 @@ namespace HexIDE.Tests.Infrastructure;
 
 public class NoProjectTypeLaunchTests : CompositionTestBase
 {
+    protected override bool RegistersVb6 => Static.WithoutVb6;
+
     [AvaloniaTheory]
-    [InlineData("service", false)]
-    [InlineData("service", true)]
-    [InlineData("newproject", false)]
-    [InlineData("newproject", true)]
-    [InlineData("newproject-unsaved", false)]
-    [InlineData("newproject-unsaved", true)]
-    public async Task No_project_type_reports_once_without_changing_the_workspace(string route, bool groupOpen)
+    [InlineData("service", false, true)]
+    [InlineData("service", true, true)]
+    [InlineData("newproject", false, true)]
+    [InlineData("newproject", true, true)]
+    [InlineData("newproject-unsaved", false, true)]
+    [InlineData("newproject-unsaved", true, true)]
+    [InlineData("service", false, false)]
+    [InlineData("service", true, false)]
+    [InlineData("newproject", false, false)]
+    [InlineData("newproject", true, false)]
+    [InlineData("newproject-unsaved", false, false)]
+    [InlineData("newproject-unsaved", true, false)]
+    public async Task No_project_type_reports_once_without_changing_the_workspace(string route, bool groupOpen, bool noVb6Flag)
     {
         var oldStartup = Static.StartupProjectHook;
         var oldDesktop = Static.DesktopStartupHook;
@@ -31,8 +39,8 @@ public class NoProjectTypeLaunchTests : CompositionTestBase
         var withoutVb6 = Static.WithoutVb6;
         try
         {
-            Static.WithoutVb6 = true;
-            options[0].SetValue(null, true);
+            Static.WithoutVb6 = noVb6Flag;
+            options[0].SetValue(null, noVb6Flag);
             options[3].SetValue(null, null);
             options[1].SetValue(null, route == "newproject");
             options[2].SetValue(null, route == "newproject-unsaved");
