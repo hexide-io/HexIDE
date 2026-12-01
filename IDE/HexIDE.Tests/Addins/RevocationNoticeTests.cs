@@ -308,6 +308,22 @@ public sealed class RevocationNoticeTests : IDisposable
         page.CanRevokeConsent.Should().BeFalse();
     }
 
+    // The add-in's own control on that open page goes too, so none of a revoked add-in's controls stays usable (#6049).
+    [Fact]
+    public async Task A_page_open_when_its_add_in_is_revoked_drops_the_add_in_s_own_control()
+    {
+        var probe = Add("probe", loaded: true);
+        using var page = new AddinOptionsPageViewModel(_registry, probe.Info, () => new object());
+        page.HasContributedContent.Should().BeTrue();
+        _windows.ShowDialog(Arg.Any<IDialog>()).Returns(false);
+
+        Revoke(_now, "probe");
+        await _registry.ApplyRevocationsAndNotifyAsync();
+
+        page.ContributedContent.Should().BeNull();
+        page.HasContributedContent.Should().BeFalse();
+    }
+
     [Fact]
     public async Task An_open_page_that_fails_to_follow_doesn_t_keep_the_notice_from_showing()
     {
