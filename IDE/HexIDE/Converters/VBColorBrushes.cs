@@ -57,9 +57,9 @@ internal static class VBColorBrushes
             VbSystemColor.Graytext => SystemColors.GrayTextBrushKey,
             VbSystemColor.Btntext => SystemColors.ControlTextBrushKey,
             VbSystemColor.Inactivecaptiontext => SystemColors.InactiveCaptionTextBrushKey,
-            VbSystemColor.Btnhighlight => SystemColors.ControlLightBrushKey,
+            VbSystemColor.Btnhighlight => SystemColors.ControlLightLightBrushKey,
             VbSystemColor._3DDKSHADOW => SystemColors.ControlDarkDarkBrushKey,
-            VbSystemColor._3DLIGHT => SystemColors.ControlLightLightBrushKey,
+            VbSystemColor._3DLIGHT => SystemColors.ControlLightBrushKey,
             VbSystemColor.Infotext => SystemColors.InfoTextBrushKey,
             VbSystemColor.Infobk => SystemColors.InfoBrushKey,
             _ => throw new ArgumentOutOfRangeException(nameof(color), color, null)
