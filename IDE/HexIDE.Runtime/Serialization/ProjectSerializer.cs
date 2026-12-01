@@ -55,6 +55,17 @@ public class ProjectSerializer
         var writtenIn = Path.GetDirectoryName(projectPath) ?? "";
         string Kept(string line) => keptFrom is null ? line : SerializedProject.RebaseItemLine(line, keptFrom, writtenIn);
 
+        string MemberPath(string path, (string Written, string Resolved, string Directory)? loaded)
+        {
+            if (loaded is { } original
+                && (original.Written.StartsWith('\\') || original.Written.StartsWith('/')
+                    || (original.Written.Length >= 2 && original.Written[1] == ':'))
+                && string.Equals(Path.GetFullPath(path), Path.GetFullPath(original.Resolved),
+                    OperatingSystem.IsWindows() ? StringComparison.OrdinalIgnoreCase : StringComparison.Ordinal))
+                return SerializedProject.RebasePath(original.Written, original.Directory, writtenIn);
+            return SerializedProject.ToProjectFilePath(Path.GetRelativePath(writtenIn, path));
+        }
+
         void WriteKnownLine(string line, bool omit = false)
         {
             // Interleave unknown lines whose position hint falls at or before this known key
@@ -91,8 +102,7 @@ public class ProjectSerializer
         {
             if ((pathOf?.Invoke(form) ?? form.AbsolutePath) is not { } formPath)
                 continue;
-            var relativePath = SerializedProject.ToProjectFilePath(
-                Path.GetRelativePath(Path.GetDirectoryName(projectPath)!, formPath));
+            var relativePath = MemberPath(formPath, form.LoadedMemberPath);
             AddKnownLine($"{SerializedProject.FormKey}={relativePath}");
             if (form.TextEncoding == Vb6TextEncoding.Utf8 &&
                 ProjectEncodingRecords.NeedsRecord(form.TextEncoding,
@@ -104,8 +114,7 @@ public class ProjectSerializer
         {
             if ((pathOf?.Invoke(module) ?? module.AbsolutePath) is not { } modulePath)
                 continue;
-            var relativePath = SerializedProject.ToProjectFilePath(
-                Path.GetRelativePath(Path.GetDirectoryName(projectPath)!, modulePath));
+            var relativePath = MemberPath(modulePath, module.LoadedMemberPath);
             if (module.TextEncoding == Vb6TextEncoding.Utf8)
             {
                 var text = module.Kind is ModuleKind.UserControl or ModuleKind.PropertyPage && module.FormPart is { } designer
@@ -152,8 +161,7 @@ public class ProjectSerializer
             }
             if (document.AbsolutePath == null)
                 continue;
-            var relativePath = SerializedProject.ToProjectFilePath(
-                Path.GetRelativePath(Path.GetDirectoryName(projectPath)!, document.AbsolutePath));
+            var relativePath = MemberPath(document.AbsolutePath, document.LoadedMemberPath);
             AddKnownLine($"{SerializedProject.RelatedDocKey}={relativePath}", omit: !includeRelatedDocuments);
         }
 

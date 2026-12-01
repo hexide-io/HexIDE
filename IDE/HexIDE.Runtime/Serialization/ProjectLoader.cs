@@ -5,6 +5,7 @@ using System.Linq;
 using System.Threading.Tasks;
 using HexIDE.IDE;
 using HexIDE.IO;
+using HexIDE.Projects;
 using HexIDE.Runtime.Components;
 using HexIDE.Runtime.ProjectElements;
 using Serilog;
@@ -32,6 +33,9 @@ public sealed class ProjectLoader
 
     /// <summary>Whether a member file, or a companion binary, exists; for tests, which record what is asked (#5920).</summary>
     internal Func<string, bool> FileExists { get; init; } = File.Exists;
+
+    /// <summary>The local mapping for a drive root, never a member path (#5896).</summary>
+    internal Func<string, DriveType> DriveTypeOf { get; init; } = root => new DriveInfo(root).DriveType;
 
     /// <summary>What a load produced.</summary>
     /// <param name="Project">The project, with every member that loaded.</param>
@@ -92,13 +96,13 @@ public sealed class ProjectLoader
 
             try
             {
-                var moduleAbsolutePath = Path.Join(projectDir, SerializedProject.ToHostPath(modulePath));
-                if (Refused(modulePath, moduleAbsolutePath, projectDir, errorSink))
+                var moduleAbsolutePath = Vb6ProjectPaths.ResolveMemberPath(projectDir, modulePath);
+                if (moduleAbsolutePath is not null && Refused(modulePath, moduleAbsolutePath, projectDir, errorSink))
                 {
                     project.PreserveItemLine(ItemLineFor(moduleKind, moduleName, modulePath), serializedProject.ModuleLineSlots[index]);
                     continue;
                 }
-                if (!FileExists(moduleAbsolutePath))
+                if (moduleAbsolutePath is null || !FileExists(moduleAbsolutePath))
                 {
                     errorSink.LogError("Str.ProjectLoad.MemberNotFound", "Project file not found: {0}", modulePath);
                     project.PreserveItemLine(ItemLineFor(moduleKind, moduleName, modulePath), serializedProject.ModuleLineSlots[index]);
@@ -106,6 +110,7 @@ public sealed class ProjectLoader
                 }
                 var module = new ModuleDefinition(project, moduleName, moduleKind);
                 module.AbsolutePath = moduleAbsolutePath;
+                module.LoadedMemberPath = (modulePath, moduleAbsolutePath, projectDir);
                 var (moduleSource, _, moduleEncoding, moduleByteForByte) = await ReadSourceAsync(moduleAbsolutePath, ProjectEncodingRecords.Read(serializedProject.ExtensionTail, modulePath));
                 module.TextEncoding = moduleEncoding;
                 var ctxBlobs = await LoadCompanionBlobs(moduleAbsolutePath, projectDir, errorSink, moduleSource);
@@ -150,16 +155,16 @@ public sealed class ProjectLoader
         for (var index = 0; index < serializedProject.RelativeFormPaths.Count; index++)
         {
             var formPath = serializedProject.RelativeFormPaths[index];
-            var formAbsolutePath = Path.Join(projectDir, SerializedProject.ToHostPath(formPath));
+            var formAbsolutePath = Vb6ProjectPaths.ResolveMemberPath(projectDir, formPath);
 
             try
             {
-                if (Refused(formPath, formAbsolutePath, projectDir, errorSink))
+                if (formAbsolutePath is not null && Refused(formPath, formAbsolutePath, projectDir, errorSink))
                 {
                     project.PreserveItemLine($"{SerializedProject.FormKey}={formPath}", serializedProject.FormLineSlots[index]);
                     continue;
                 }
-                if (!FileExists(formAbsolutePath))
+                if (formAbsolutePath is null || !FileExists(formAbsolutePath))
                 {
                     errorSink.LogError("Str.ProjectLoad.MemberNotFound", "Project file not found: {0}", formPath);
                     // Preserve the Form= line so the missing node survives an open->save round-trip
@@ -177,6 +182,7 @@ public sealed class ProjectLoader
                 if (form != null)
                 {
                     form.AbsolutePath = formAbsolutePath;
+                    form.LoadedMemberPath = (formPath, formAbsolutePath, projectDir);
                     form.TextEncoding = formEncoding;
                     project.AddForm(form);
                     if (formByteForByte)
@@ -211,7 +217,14 @@ public sealed class ProjectLoader
             var (docName, docPath, originalItemLine) = serializedProject.RelativeRelatedDocPaths[index];
             try
             {
-                var absolute = Path.Join(projectDir, SerializedProject.ToHostPath(docPath));
+                var absolute = Vb6ProjectPaths.ResolveMemberPath(projectDir, docPath);
+                if (absolute is null)
+                {
+                    errorSink.LogError("Str.ProjectLoad.MemberNotFound", "Project file not found: {0}", docPath);
+                    project.PreserveItemLine(originalItemLine ?? $"{SerializedProject.RelatedDocKey}={docPath}",
+                        serializedProject.RelatedDocumentLineSlots[index]);
+                    continue;
+                }
                 if (Refused(docPath, absolute, projectDir, errorSink))
                 {
                     project.PreserveItemLine(originalItemLine ?? $"{SerializedProject.RelatedDocKey}={docPath}",
@@ -221,6 +234,7 @@ public sealed class ProjectLoader
                 project.AddRelatedDocument(
                     new RelatedDocumentDefinition(project, docName, absolute, originalItemLine)
                     {
+                        LoadedMemberPath = (docPath, absolute, projectDir),
                         OriginalItemSlot = originalItemLine is null ? null : serializedProject.RelatedDocumentLineSlots[index],
                     });
             }
@@ -240,13 +254,13 @@ public sealed class ProjectLoader
 
             try
             {
-                var moduleAbsolutePath = Path.Join(projectDir, SerializedProject.ToHostPath(modulePath));
-                if (Refused(modulePath, moduleAbsolutePath, projectDir, errorSink))
+                var moduleAbsolutePath = Vb6ProjectPaths.ResolveMemberPath(projectDir, modulePath);
+                if (moduleAbsolutePath is not null && Refused(modulePath, moduleAbsolutePath, projectDir, errorSink))
                 {
                     project.PreserveItemLine(ItemLineFor(moduleKind, moduleName, modulePath), serializedProject.ModuleLineSlots[index]);
                     continue;
                 }
-                if (!FileExists(moduleAbsolutePath))
+                if (moduleAbsolutePath is null || !FileExists(moduleAbsolutePath))
                 {
                     errorSink.LogError("Str.ProjectLoad.MemberNotFound", "Project file not found: {0}", modulePath);
                     project.PreserveItemLine(ItemLineFor(moduleKind, moduleName, modulePath), serializedProject.ModuleLineSlots[index]);
@@ -254,6 +268,7 @@ public sealed class ProjectLoader
                 }
                 var module = new ModuleDefinition(project, moduleName, moduleKind);
                 module.AbsolutePath = moduleAbsolutePath;
+                module.LoadedMemberPath = (modulePath, moduleAbsolutePath, projectDir);
                 var (moduleSource, _, moduleEncoding, moduleByteForByte) = await ReadSourceAsync(moduleAbsolutePath, ProjectEncodingRecords.Read(serializedProject.ExtensionTail, modulePath));
                 module.TextEncoding = moduleEncoding;
                 // .bas/.cls: strip the VB6 header so Code is the body only (no-op for .pag/.ctl).
@@ -362,14 +377,31 @@ public sealed class ProjectLoader
     /// chooses these paths, and even asking whether a network path exists has Windows connect to the host, offering it
     /// the signed-in account's credentials. The caller keeps the member's line, as it does a missing file's.
     /// </summary>
-    private static bool Refused(string written, string joined, string projectDir, IDeserializeErrorSink errorSink)
+    private bool Refused(string written, string joined, string projectDir, IDeserializeErrorSink errorSink)
     {
-        if (HexIDE.IO.ProjectPathReach.MayOpen(written, Path.GetFullPath(joined), projectDir))
+        if (MayOpenMember(written, joined, projectDir, DriveTypeOf))
             return false;
         errorSink.LogError("Str.ProjectLoad.MemberRefused",
             "Not opened, because it names another computer, a device or a file stream: {0}", written);
         return true;
     }
+
+    /// <summary>
+    /// The host path a member path the project file wrote resolves to, or null when it can't resolve on this host
+    /// (<see cref="Vb6ProjectPaths.ResolveMemberPath"/>, #5896). For a reader outside the load, such as the runner's
+    /// check, so it resolves members as the load does.
+    /// </summary>
+    internal static string? ResolveMember(string projectDir, string written) =>
+        Vb6ProjectPaths.ResolveMemberPath(projectDir, written);
+
+    /// <summary>
+    /// Whether a resolved member may be opened: not on a network drive other than the project's own (#5896), and passed by
+    /// <see cref="HexIDE.IO.ProjectPathReach.MayOpen"/> (#5920). The drive is checked first, since MayOpen reads each
+    /// component's attributes while it looks for links. Shared by the load and the runner's check.
+    /// </summary>
+    internal static bool MayOpenMember(string written, string resolved, string projectDir, Func<string, DriveType> driveType) =>
+        !Vb6ProjectPaths.IsOtherNetworkDrive(resolved, projectDir, driveType)
+        && HexIDE.IO.ProjectPathReach.MayOpen(written, Path.GetFullPath(resolved), projectDir);
 
     /// <summary>
     /// Read the companion binary resource file (.frx / .ctx / .pgx) beside a .frm / .ctl / .pag, if present.
