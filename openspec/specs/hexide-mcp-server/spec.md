@@ -1705,6 +1705,18 @@ pointer back with the existing foreign-pointer reply. Other input and automation
 - **WHEN** a click lands elsewhere in that window
 - **THEN** the button no longer reads as under the pointer, and its tip is closed
 
+### Requirement: hover SHALL carry optional modifiers on the pointer move
+`hover` SHALL accept optional `modifiers` using the same names and separators as `press_key`. It SHALL carry
+them on the move through the window's input or on the pointer events raised on the control, without sending key
+events. Its reply SHALL name the modifiers carried and, with `stay: true`, say they applied to that one move and no
+key is down. It SHALL refuse an unknown modifier before moving the pointer. An omitted or empty value SHALL have no
+effect on the move or reply.
+
+#### Scenario: Hovering a document link for a snapshot
+- **WHEN** `hover` lands on a document link with `stay: true` and `modifiers: "Cmd"` on macOS or `modifiers: "Ctrl"` elsewhere
+- **THEN** the editor receives the command modifier on the move and shows the link's hover look
+- **AND** the reply names the modifier and says it applied to that one move and no key is down
+
 ### Requirement: Program wait replies SHALL say what a caller would otherwise guess
 A reply that waits on a running program SHALL say when a handler it found running, held at a window or paused, has
 finished, a Timer's left out. It SHALL name a form the program opened by its name, with its caption beside it where
