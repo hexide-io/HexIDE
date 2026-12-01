@@ -6,8 +6,10 @@ public class TestCountFloorTests
 {
     [Theory]
     [InlineData("RUNTIME")]
+    [InlineData("TWINBASIC")]
     [InlineData("IDE")]
     [InlineData("INTEGRATION")]
+    [InlineData("RUNTIME_INTEGRATION")]
     [InlineData("LSP_SERVER")]
     public void FullSuiteFloorsAllowAtMostFivePercentLoss(string suite)
     {
