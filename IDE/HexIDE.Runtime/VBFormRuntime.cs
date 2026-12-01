@@ -6,6 +6,7 @@ using Avalonia.Input;
 using Avalonia.Interactivity;
 using Avalonia.LogicalTree;
 using Avalonia.Threading;
+using HexIDE.Runtime.AvaloniaInterop;
 using HexIDE.Runtime.BuiltinTypes;
 using HexIDE.Runtime.BuiltinControls;
 using HexIDE.Runtime.Components;
@@ -153,7 +154,11 @@ public class VBFormRuntime : Window, IModuleExecutionRoot, IFormView
         {
             if (WindowState == WindowState.Minimized)
                 return (default, WindowState.Minimized);
-            var size = sized || double.IsNaN(Width) || double.IsNaN(Height) ? ClientSize : new Size(Width, Height);
+            // A native size report can round the assigned size without changing the VB dimensions (#5512).
+            var size = sized || double.IsNaN(Width) || double.IsNaN(Height)
+                ? new Size(FormFrame.WindowSize(this, vertical: false, ClientSize.Width),
+                    FormFrame.WindowSize(this, vertical: true, ClientSize.Height))
+                : new Size(Width, Height);
             return (new Size(Math.Round(size.Width * RenderScaling), Math.Round(size.Height * RenderScaling)), WindowState);
         }
     }
