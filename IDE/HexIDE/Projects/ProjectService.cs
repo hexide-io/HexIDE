@@ -820,13 +820,16 @@ public partial class ProjectService : IProjectService
         var refused = new List<string>();
         foreach (var relPath in serializedGroup.ProjectRelativePaths)
         {
-            var absPath = Path.GetFullPath(Path.Combine(groupDir, ToLocalRelativePath(relPath)));
+            // By text alone until it is judged: GetFullPath expanding a short name would go through any link on the way to
+            // a network host (#6115). Once passed, it may, and the project opens under the same path as before.
+            var absPath = LocalPath.FullPath(Path.Combine(groupDir, ToLocalRelativePath(relPath)));
             if (!MayOpenFromGroup(relPath, absPath, groupDir))
             {
                 Log.Warning("ProjectService: refused group project {Path} in {GroupPath}", relPath, groupPath);
                 refused.Add(relPath);
                 continue;
             }
+            absPath = Path.GetFullPath(absPath);
             OpeningGroupProject?.Invoke(absPath);
             Listed(absPath, groupPath);
             await OpenProjectFile(absPath);
@@ -839,8 +842,10 @@ public partial class ProjectService : IProjectService
 
         if (serializedGroup.StartupProjectRelativePath != null)
         {
-            var startupAbs = Path.GetFullPath(
-                Path.Combine(groupDir, ToLocalRelativePath(serializedGroup.StartupProjectRelativePath)));
+            // Judged as each listed project is, before anything expands it (#6115). One that is refused names no project.
+            var startupRel = serializedGroup.StartupProjectRelativePath;
+            var startupFull = LocalPath.FullPath(Path.Combine(groupDir, ToLocalRelativePath(startupRel)));
+            var startupAbs = MayOpenFromGroup(startupRel, startupFull, groupDir) ? Path.GetFullPath(startupFull) : null;
             projectManager.StartupProject = projectManager.LoadedProjects
                 .FirstOrDefault(p => string.Equals(
                     p.AbsolutePath, startupAbs, StringComparison.OrdinalIgnoreCase));
@@ -3077,7 +3082,7 @@ public partial class ProjectService : IProjectService
     /// </summary>
     internal static bool CompanionReachable(string companionPath, string? ownerFolder)
     {
-        if (ProjectPathReach.MayRead(Path.GetFullPath(companionPath), ownerFolder))
+        if (ProjectPathReach.MayRead(LocalPath.FullPath(companionPath), ownerFolder))
             return true;
         Log.Warning("ProjectService: not reading {Path}, which leads to another computer", companionPath);
         return false;

@@ -53,6 +53,64 @@ internal static class LocalPath
         : Path.GetPathRoot(folder) is { Length: > 2 } root && root[0] is '\\' or '/' && root[1] is '\\' or '/' ? root : null;
 
     /// <summary>
+    /// The full path that <see cref="Path.GetFullPath(string, string)"/> gives, worked out from the text alone (#6115). On
+    /// Windows, GetFullPath expands a short name such as <c>a~1</c> whenever its result holds a <c>~</c> anywhere, by asking
+    /// the file system for each component's long name. That asking goes through any link on the way, and on a network path
+    /// it contacts the host and offers it the user's credentials: measured, a connection to port 445 and a 21 s wait, even
+    /// when the only <c>~</c> was in a folder before the link. So a path that a project file, an add-in or a link chose goes
+    /// through this, not GetFullPath, until <see cref="Follow"/> has judged where it leads. A short name is left as written:
+    /// the walk and the file system both read it as the entry it names. Once the walk has passed a path, GetFullPath may
+    /// expand it, since everything it asks about is then on this computer or on a share already reached.
+    /// </summary>
+    /// <param name="path">A path, relative to <paramref name="basePath"/> unless it is fully qualified.</param>
+    /// <param name="basePath">A full path that a relative <paramref name="path"/> is relative to; the process's current
+    /// folder when null.</param>
+    /// <exception cref="ArgumentException">As GetFullPath throws it, and for a path relative to a drive's current folder,
+    /// such as <c>D:x</c>, with no <paramref name="basePath"/>, which only the process's state could place.</exception>
+    internal static string FullPath(string path, string? basePath = null)
+    {
+        if (!OperatingSystem.IsWindows())
+            return basePath is null ? Path.GetFullPath(path) : Path.GetFullPath(path, basePath);
+        ArgumentNullException.ThrowIfNull(path);
+        if (basePath is null && path.Length > 0 && !Path.IsPathFullyQualified(path))
+        {
+            if (Path.IsPathRooted(path) && path[0] is not ('\\' or '/'))
+                throw new ArgumentException("A path relative to a drive's current folder needs a base.", nameof(path));
+            basePath = Directory.GetCurrentDirectory();
+        }
+        // A "~" is the one character that sends GetFullPath to the file system. While it works, each one is stood in for by
+        // a character that means no more to Windows than "~" does. What reaches GetFullPath is then fully qualified, or joined
+        // to a full base by text, so it reads neither the disk nor a drive's current folder.
+        var standIn = StandIn(path, basePath);
+        var full = basePath is null
+            ? Path.GetFullPath(path.Replace('~', standIn))
+            : Path.GetFullPath(path.Replace('~', standIn), basePath.Replace('~', standIn));
+        return full.Replace(standIn, '~');
+    }
+
+    /// <summary>
+    /// <see cref="Path.GetRelativePath"/> worked out from the text alone, as <see cref="FullPath"/> is (#6115). GetRelativePath
+    /// makes both paths full with GetFullPath before it compares them.
+    /// </summary>
+    internal static string RelativePath(string relativeTo, string path)
+    {
+        if (!OperatingSystem.IsWindows())
+            return Path.GetRelativePath(relativeTo, path);
+        var (from, to) = (FullPath(relativeTo), FullPath(path));
+        var standIn = StandIn(from, to);
+        return Path.GetRelativePath(from.Replace('~', standIn), to.Replace('~', standIn)).Replace(standIn, '~');
+    }
+
+    // A character from the private use area that appears in neither path, to stand in for "~" while GetFullPath works.
+    private static char StandIn(string path, string? other)
+    {
+        for (var c = '\uE000'; c <= '\uF8FF'; c++)
+            if (path.IndexOf(c) < 0 && other?.IndexOf(c) is null or < 0)
+                return c;
+        throw new ArgumentException("The path holds every private use character.", nameof(path));
+    }
+
+    /// <summary>
     /// How <see cref="IsLocal(string?)"/> reads a component's attributes, the one call it makes; for tests, which record
     /// what is asked (#5932). Reading a network path's attributes is the contact, whatever comes back.
     /// </summary>
@@ -90,7 +148,9 @@ internal static class LocalPath
                     ? new DirectoryInfo(current) : new FileInfo(current);
                 // A reparse point that isn't a link, as a deduplicated or cloud file is, stays where it is.
                 if (link.LinkTarget is not { } target) continue;
-                var next = Path.GetFullPath(target, Path.GetDirectoryName(current)!);
+                // By text alone: GetFullPath would expand a short name in the target by asking for each component's long
+                // name, which goes through a link the walk hasn't reached yet and contacts a network host (#6115).
+                var next = FullPath(target, Path.GetDirectoryName(current)!);
                 return Follow(Path.Combine([next, .. parts[(i + 1)..]]), share, depth + 1);
             }
             return (current, true);
