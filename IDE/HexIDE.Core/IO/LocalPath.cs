@@ -154,7 +154,8 @@ internal static class LocalPath
         try
         {
             var current = Path.GetPathRoot(path)!;
-            var parts = path[current.Length..].Split(['\\', '/'], StringSplitOptions.RemoveEmptyEntries);
+            var parts = path[current.Length..].Split([Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar],
+                StringSplitOptions.RemoveEmptyEntries);
             for (var i = 0; i < parts.Length; i++)
             {
                 current = Path.Combine(current, parts[i]);
