@@ -100,6 +100,12 @@ refuse. A successful save to a new path SHALL clear the load-error flag.
 - **WHEN** a backup is restored into the open module's designer
 - **THEN** the original remains protected even if the backup loads without errors
 
+#### Scenario: A linked destination names the original designer file
+- **WHEN** a form, UserControl or PropertyPage loaded with errors and the chosen path reaches its original file through a file link, directory link or junction
+- **AND** both paths stay local or on the original file's share
+- **THEN** the save SHALL reject that destination, warn and ask for a new path
+- **AND** a noninteractive write to that original SHALL refuse
+
 ### Requirement: Loaded MDI forms retain their source
 
 A `VB.MDIForm` root SHALL load as a project form. At its current path, an unchanged file SHALL save

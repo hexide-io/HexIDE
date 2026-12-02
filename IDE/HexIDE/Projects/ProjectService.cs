@@ -2911,7 +2911,18 @@ public partial class ProjectService : IProjectService
     }
 
     private static bool WouldOverwriteLoadedForm(FormDefinition form, string path) =>
-        form.LoadedWithErrors && IsItsOwnFile(form.AbsolutePath, path);
+        form.LoadedWithErrors && form.AbsolutePath is { } own
+        && (IsItsOwnFile(own, path) || ResolvesToOwnFile(own, path));
+
+    // Only the loaded-with-errors guard compares where links lead. A companion beside a file link can belong to a
+    // different document, so WriteCompanionBinary needs the name comparison alone (#6109).
+    private static bool ResolvesToOwnFile(string own, string path)
+    {
+        var share = LocalPath.ShareOf(Path.GetDirectoryName(own));
+        return LocalPath.Follow(LocalPath.FullPath(own), share) is { Stays: true } original
+            && LocalPath.Follow(LocalPath.FullPath(path), share) is { Stays: true } chosen
+            && HostFilePath.Comparer.Equals(LocalPath.ExpandedIfLocal(original.Path, share), LocalPath.ExpandedIfLocal(chosen.Path, share));
+    }
 
     /// <summary>
     /// Write a form's two halves — the designer text and its companion binary — or write neither.
@@ -3055,10 +3066,13 @@ public partial class ProjectService : IProjectService
     /// Whether <paramref name="path"/> is the file a document already lives at, <paramref name="own"/>, as the host's
     /// file system compares names: without case on Windows only. Never for a document with no file yet.
     /// </summary>
-    private static bool IsItsOwnFile(string? own, string path) =>
-        own is not null
-        && string.Equals(Path.GetFullPath(own), Path.GetFullPath(path),
-            OperatingSystem.IsWindows() ? StringComparison.OrdinalIgnoreCase : StringComparison.Ordinal);
+    internal static bool IsItsOwnFile(string? own, string path)
+    {
+        if (own is null)
+            return false;
+        var share = LocalPath.ShareOf(Path.GetDirectoryName(own));
+        return HostFilePath.Comparer.Equals(LocalPath.Comparable(own, share), LocalPath.Comparable(path, share));
+    }
 
     /// <summary>
     /// Write, replace, or remove a companion binary (.frx/.ctx/.pgx) beside <paramref name="sourcePath"/>.
