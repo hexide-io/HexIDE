@@ -2,7 +2,7 @@ namespace HexIDE.Runtime.ProjectElements;
 
 /// <summary>
 /// A control library a project or a form names on an <c>Object=</c> line (#43, #1082): its type library's GUID, the
-/// version the line asks for, and its file. Read from the line, which is kept as written; nothing writes one from this.
+/// version the line asks for, and its file. Read from the line, which is kept as written.
 /// </summary>
 /// <remarks>
 /// The two files spell it differently. A <c>.vbp</c> writes <c>Object={831FDD16-0C5C-11D2-A9FC-0000F8754DA1}#2.0#0; MSCOMCTL.OCX</c>

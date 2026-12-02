@@ -85,7 +85,7 @@ public partial class ToolBoxToolViewModel : Tool
             return;
 
         var libraries = project.ObjectReferences
-            .Select(reference => componentRegistry.Libraries.FirstOrDefault(library => library.IsNamedBy(reference)))
+            .Select(FindLibrary)
             .OfType<IControlLibrary>().Distinct();
         foreach (var library in libraries)
         foreach (var control in componentRegistry.LibraryControls.Where(c => ReferenceEquals(c.Library, library)))
@@ -95,6 +95,9 @@ public partial class ToolBoxToolViewModel : Tool
         foreach (var tool in inBoxTools)
             Components.Insert(at++, tool);
     }
+
+    internal IControlLibrary? FindLibrary(ObjectReference reference) =>
+        componentRegistry.Libraries.FirstOrDefault(library => library.IsNamedBy(reference));
 
     /// <summary>
     /// Every library's entry for the control <paramref name="type"/> names, by its name or a type name, whether or not a

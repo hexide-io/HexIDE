@@ -23,8 +23,9 @@ operations do.
 > HexIDE cannot map a carried class to its library without reading type libraries. VB6 writes declarations for
 > libraries the form uses ([#1103](../../../docs/vb6-fidelity-oracle/the-components-dialog-and-an-in-box-librarys-lines.md)).
 > VB6 loads a form with a declaration no control uses and drops it on its next save. It loads a control by the
-> project's `Object=` lines, not the form's (measured, oracle PR #6129). A paste into a form of another project
-> still leaves that project's `.vbp` without the library, and VB6 then refuses the carried control on load
+> project's `Object=` lines, not the form's (measured, oracle PR #6129). When the destination project lacks the
+> library, VB6 refuses the paste and asks the user to add the library through Project/Components. HexIDE adds
+> the reference so the pasted control will load, since the cut has already removed the control from its source
 > ([#6130](https://github.com/hexide-io/HexIDE/issues/6130)).
 
 The run-mode rows follow the [VB6 SP6 IDE measurements](../../../docs/vb6-fidelity-oracle/the-vb6-ides-own-windows-designer-tab-dialog-keys-and-run-mode.md#a-forms-designer-while-a-run-is-paused-2026-11-21-870-ide-sp6).
@@ -503,8 +504,13 @@ Copying a container SHALL copy what it holds and retain the contents' container-
 A paste of cut or copied controls that includes a carried control SHALL add the source form's missing
 `Object =` lines to the target form, as written, once per library GUID. An existing declaration with the same
 GUID SHALL count regardless of its version or spelling. A paste containing only modelled controls SHALL leave
-the header alone. The paste SHALL leave project `Object=` lines alone. Undo and Redo SHALL remove and restore
-the added lines together with the pasted controls in one step.
+the header and project `Object=` lines alone. A paste that brings a carried control into another project SHALL
+add the source form's missing library references to the destination `.vbp`, once per GUID, and name the added
+components and destination project in one temporary status message. For a library listed in Components it SHALL
+use the library's project line. For other libraries it SHALL write the source declaration's identity and file as
+written, in `.vbp` spelling. A paste within a project SHALL leave its `Object=` lines alone. Undo and Redo SHALL
+remove and restore the added lines together with the pasted controls in one step, except that Undo SHALL keep a
+project line while another form of the project names its library, as Components keeps a library in use.
 
 The designer SHALL paste into the form when the form or several controls are selected. With one control
 selected, it SHALL paste into that control if it is a container and did not supply the copy. Otherwise it
@@ -564,6 +570,13 @@ the pasted controls distinct. The private clipboard holds designer controls for 
 - **WHEN** a container holding a carried control is cut or copied and pasted into another form lacking a source library declaration
 - **THEN** the pasted container holds that control with its companion records, and the target header gains the missing declaration
 - **AND** one Undo removes the container and the added declaration, and one Redo restores both
+
+#### Scenario: Pasting a carried control into a project that lacks its library
+- **WHEN** a container holding a carried control is cut or copied and pasted into a form of another project whose `.vbp` lacks its library
+- **THEN** the paste brings the carried control, adds the missing declarations to the destination form and project, and shows the added libraries and destination project in the status bar
+- **AND** saving the destination project writes the added `Object=` lines
+- **AND** one Undo removes the pasted container and the form and project lines the paste added
+- **AND** a project line stays while another form of the project names its library
 
 #### Scenario: A control's own properties HexIDE does not model
 - **WHEN** a control with properties HexIDE does not model is copied or cut, and pasted

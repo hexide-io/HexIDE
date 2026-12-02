@@ -1779,15 +1779,69 @@ public partial class FormEditViewModel : BaseEditorWindowViewModel
                 ? ($"Paste: {pastedEntries[0].Vm.Name}", DesignerUndoName.Localized("Str.Designer.Undo.Paste", pastedEntries[0].Vm.Name))
                 : ($"Paste: {pastedEntries.Count} controls", DesignerUndoName.Localized("Str.Designer.Undo.PasteControls", pastedEntries.Count));
             IDesignerCommand paste = new AddControlsCommand(pastedEntries, desc, displayName);
-            if (formDefinition is { } form && planned.Values.Any(p => p.Carried.Count > 0)
-                && MissingPasteDeclarations(form) is { Count: > 0 } lines)
-            {
-                var header = new AddFormHeaderLinesCommand(form, lines, desc, displayName);
-                header.Execute(this);
-                paste = new BatchCommand(desc, displayName, [header, paste]);
-            }
-            UndoStack.Push(paste);
+            if (formDefinition is { } form && planned.Values.Any(p => p.Carried.Count > 0))
+                PushCarriedPaste(form, paste);
+            else
+                UndoStack.Push(paste);
         }
+    }
+
+    private void PushCarriedPaste(FormDefinition form, IDesignerCommand paste)
+    {
+        var commands = new List<IDesignerCommand>();
+        var references = MissingPasteProjectReferences(form.Owner);
+        if (references.Count > 0)
+        {
+            var project = new AddProjectObjectLinesCommand(form.Owner, references, paste.Description, paste.DisplayName);
+            project.Execute(this);
+            commands.Add(project);
+        }
+        if (MissingPasteDeclarations(form) is { Count: > 0 } lines)
+        {
+            var header = new AddFormHeaderLinesCommand(form, lines, paste.Description, paste.DisplayName);
+            header.Execute(this);
+            commands.Add(header);
+        }
+
+        if (commands.Count > 0)
+        {
+            commands.Add(paste);
+            paste = new BatchCommand(paste.Description, paste.DisplayName, commands);
+        }
+        UndoStack.Push(paste);
+
+        if (references.Count > 0)
+            eventBus.Publish(new StatusMessageEvent(string.Format(localization.GetString("Str.Designer.PasteAddedComponents"),
+                string.Join(", ", references.Select(reference => reference.File)), form.Owner.Name)));
+    }
+
+    // VB6 loads a carried control by the project's Object= lines (#6129). Add them on a cross-project paste
+    // so the cut control can still load in VB6 (#6130).
+    private List<(string Guid, string File, string Line)> MissingPasteProjectReferences(ProjectDefinition project)
+    {
+        if (DesignerClipboard.IsFromProject(project) || !project.Offers.SetsComponents)
+            return [];
+
+        var declared = project.ObjectReferences.Select(reference => reference.Guid).ToHashSet(StringComparer.OrdinalIgnoreCase);
+        var missing = new List<(string Guid, string File, string Line)>();
+        foreach (var line in DesignerClipboard.SourceDeclarations)
+        {
+            if (!ObjectReference.TryParse(line, out var reference) || !declared.Add(reference.Guid))
+                continue;
+            var library = ToolsBoxToolViewModel?.FindLibrary(reference);
+            var projectLine = library?.ProjectLine ?? ProjectLineOf(line);
+            missing.Add((reference.Guid, library?.File ?? reference.File, projectLine));
+        }
+        return missing;
+    }
+
+    // A form's Object line in the .vbp's spelling, its identity and file kept as written: Object = "{G}#v#l"; "F.OCX"
+    // becomes Object={G}#v#l; F.OCX. Called only on a line ObjectReference.TryParse read, so both parts are there.
+    private static string ProjectLineOf(string formLine)
+    {
+        var text = formLine.Trim()["Object".Length..].TrimStart()[1..];
+        var semicolon = text.IndexOf(';');
+        return $"Object={text[..semicolon].Trim().Trim('"')}; {text[(semicolon + 1)..].Trim().Trim('"')}";
     }
 
     // A carried control names only its class. Without reading type libraries, the paste brings every missing
