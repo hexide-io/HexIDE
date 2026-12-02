@@ -112,6 +112,14 @@ internal static class LocalPath
     internal static string ExpandedIfLocal(string full, string? share = null) =>
         OperatingSystem.IsWindows() && full.Contains('~') && Follow(full, share) is { Stays: true } ? Path.GetFullPath(full) : full;
 
+    /// <summary>
+    /// <paramref name="path"/> made full to compare with another, in place of GetFullPath on a path someone else chose
+    /// (#6120): by text (<see cref="FullPath"/>), with its short names expanded only once the walk keeps it on this computer
+    /// (<see cref="ExpandedIfLocal"/>). Compare two with <see cref="HostFilePath.Comparer"/>, not HostFilePath.Equals, which
+    /// makes both full with GetFullPath again.
+    /// </summary>
+    internal static string Comparable(string path) => ExpandedIfLocal(FullPath(path));
+
     // A character from the private use area that appears in neither path, to stand in for "~" while GetFullPath works.
     private static char StandIn(string path, string? other)
     {

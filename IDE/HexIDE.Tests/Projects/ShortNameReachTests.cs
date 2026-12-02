@@ -103,6 +103,16 @@ public class ShortNameReachTests
         LocalPath.ExpandedIfLocal(path).Should().Be(Path.GetFullPath(path)).And.NotBe(path);
     }
 
+    // An add-in's path, compared with a member's before anything judges it, matches it under either spelling (#6120).
+    [Fact(Skip = @"Needs a short name that GetFullPath expands, C:\PROGRA~1", SkipUnless = nameof(HasShortName))]
+    public void A_path_to_compare_matches_under_a_short_and_a_long_spelling()
+    {
+        var longName = Path.GetFullPath(ShortName);
+
+        HostFilePath.Comparer.Equals(LocalPath.Comparable(ShortName + @"\HexIDE-6120\.\Form1.frm"),
+            LocalPath.Comparable(longName + @"\HexIDE-6120\Form1.frm")).Should().BeTrue();
+    }
+
     // With no "~" there is nothing to expand, so nothing is asked, as GetFullPath asks nothing then either.
     [WindowsOnlyFact]
     public void A_path_with_no_short_name_comes_back_with_nothing_asked()
