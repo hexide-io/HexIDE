@@ -2643,8 +2643,8 @@ public partial class StatementExecutor : VB6Visitor<Task<ControlFlow>>, Debuggin
             upDown.TrySetProperty("Value", value);
             return true;
         }
-        if (ControlMembers.DefaultMember(oldLet) is { } defaultMember
-            && (oldLet.Value is not VBShape || string.Equals(letView, "Object", StringComparison.OrdinalIgnoreCase))
+        if (ControlMembers.DefaultMember(oldLet, inLet: true) is { } defaultMember
+            && (oldLet.Value is not (VBShape or VBLine) || string.Equals(letView, "Object", StringComparison.OrdinalIgnoreCase))
             && ControlMembers.TryWrite(oldLet, defaultMember, null, value))
             return true;
         RefuseLetIntoObject(oldLet, identifier, context, letView);
@@ -2828,7 +2828,7 @@ public partial class StatementExecutor : VB6Visitor<Task<ControlFlow>>, Debuggin
             // Let reads a control's default (#790). Slider has its own measured read (#1091).
             if (value.Type == Vb6Value.ValueType.Control && value.Value is not null and not VBSlider)
                 return await ControlMembers.ReadDefaultValue(value,
-                    $"{context.implicitCallStmt_InStmt().GetText()} = {context.valueStmt().GetText()}", intrinsicOnly: false);
+                    $"{context.implicitCallStmt_InStmt().GetText()} = {context.valueStmt().GetText()}", intrinsicOnly: false, inLet: true);
             if (value.Type == Vb6Value.ValueType.Object)
                 throw new VBRunTimeException(context, value.Value is null
                     ? VBStandardError.ObjectVariableOrWithBlockVariableNotSet
