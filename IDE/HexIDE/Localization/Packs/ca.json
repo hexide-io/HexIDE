@@ -1135,6 +1135,7 @@
     "Str.FindReplace.Msg.UnmatchedBrackets": "Claudàtors sense parella a la cadena de cerca",
     "Str.FindReplace.Msg.NothingToSearch": "Aquí no hi ha res per cercar. La cerca funciona a les finestres de codi i als fitxers de text que conté el projecte.",
     "Str.ProjectRunner.EditWhileRunningConfirm": "Aquesta acció restablirà el projecte. Voleu continuar igualment?",
+    "Str.ProjectRunner.CompileErrorLocation": "a {0}, línia {1}",
     "Str.ProjectRunner.StartupFormFailedToLoad": "No s'ha pogut carregar el formulari «{0}» i, per tant, el projecte no s'ha iniciat.\n\n{1}",
     "Str.NewProject.Msg.Title": "Projecte nou",
     "Str.NewProject.Msg.VersionDoesNotSupport": "La vostra versió d'HexIDE no admet {0}",

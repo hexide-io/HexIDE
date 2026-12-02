@@ -1102,6 +1102,7 @@
     "Str.FindReplace.Msg.UnmatchedBrackets": "Μη αντιστοιχισμένες αγκύλες στη συμβολοσειρά αναζήτησης",
     "Str.FindReplace.Msg.NothingToSearch": "Δεν υπάρχει τίποτα εδώ για αναζήτηση. Η Εύρεση λειτουργεί σε παράθυρα κώδικα και σε αρχεία κειμένου που περιέχει το έργο.",
     "Str.ProjectRunner.EditWhileRunningConfirm": "Αυτή η ενέργεια θα επαναφέρει το έργο σας. Να συνεχιστεί ούτως ή άλλως;",
+    "Str.ProjectRunner.CompileErrorLocation": "στο {0}, γραμμή {1}",
     "Str.ProjectRunner.StartupFormFailedToLoad": "Δεν ήταν δυνατή η φόρτωση της φόρμας '{0}', οπότε το έργο δεν ξεκίνησε.\n\n{1}",
     "Str.NewProject.Msg.Title": "Νέο έργο",
     "Str.NewProject.Msg.VersionDoesNotSupport": "Η έκδοση του HexIDE δεν υποστηρίζει {0}",

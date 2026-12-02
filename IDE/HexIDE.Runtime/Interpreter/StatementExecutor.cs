@@ -204,7 +204,9 @@ public partial class StatementExecutor : VB6Visitor<Task<ControlFlow>>, Debuggin
         interpreter.SuppressImplicitDeclaration = true;
         try
         {
-            var tree = interpreter.ParseValueStmt(expr);
+            VB6Parser.ValueStmtContext tree;
+            try { tree = interpreter.ParseValueStmt(expr); }
+            catch (VBCompileErrorException) { return EvalErr(expr, "Syntax error"); }
             var evaluator = new ExpressionExecutor(interpreter, currentEnv, currentModule, withTargets);
             var result = await evaluator.EvaluateValue(tree);
             var node = Debugging.DebugInspector.NodeFor(expr, result, interpreter.ExecutionContext);
@@ -220,7 +222,7 @@ public partial class StatementExecutor : VB6Visitor<Task<ControlFlow>>, Debuggin
         catch (Debugging.ImmediateEvalException ex) { return EvalErr(expr, ex.Message); }
         catch (VBRunTimeException ex) { return EvalErr(expr, FlattenError(ex.Message)); }
         catch (VBVariableNotDefinedException) { return EvalErr(expr, "Syntax error") with { UndefinedName = true }; }
-        catch (VBCompileErrorException) { return EvalErr(expr, "Syntax error"); }
+        catch (VBCompileErrorException ex) { return EvalErr(expr, FlattenError(ex.Message)); }
         catch (Exception ex) { return EvalErr(expr, FlattenError(ex.Message)); }
         finally
         {

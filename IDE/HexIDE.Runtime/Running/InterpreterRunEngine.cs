@@ -62,7 +62,7 @@ public sealed class InterpreterRunEngine : IRunEngine, IDesignerRunEngine, IDisp
         // VB6's Compile On Demand breaks before procedure entry; the walk meets the error at the statement:
         // docs/vb6-fidelity-oracle/a-compile-error-met-while-a-program-runs.md.
         // Without a halt host, or before the run starts, the existing reporting route still applies.
-        compileError = (_, e) => ErrorMet?.Invoke(new RunFailure(e.Message, ErrorLocation.Of(e)));
+        compileError = (_, e) => ErrorMet?.Invoke(FailureOf(e.Message, e));
         VBWindowContext.CompileError += compileError;
     }
 
@@ -146,7 +146,7 @@ public sealed class InterpreterRunEngine : IRunEngine, IDesignerRunEngine, IDisp
                 ? error => host(new RunFailure(RunErrorText.For(error), ErrorLocation.Of(error)))
                 : null;
             debugController.CompileHaltHost = value is { } compileHost
-                ? error => compileHost(new RunFailure(error.Message, ErrorLocation.Of(error)))
+                ? error => compileHost(FailureOf(error.Message, error))
                 : null;
         }
     }
@@ -210,7 +210,7 @@ public sealed class InterpreterRunEngine : IRunEngine, IDesignerRunEngine, IDisp
             // its module. It was a message box that nothing recorded, so run_project said the program had run and ended
             // (#759).
             watch.Dispose();
-            return RunStart.Failed(new RunFailure(DescribeFailedStart(e, form.Name), ErrorLocation.Of(e)));
+            return RunStart.Failed(FailureOf(DescribeFailedStart(e, form.Name), e));
         }
 
         return RunStart.Started(new Run(ToEnd, () => tokenSource.Cancel()));
@@ -270,7 +270,7 @@ public sealed class InterpreterRunEngine : IRunEngine, IDesignerRunEngine, IDisp
         catch (Exception e)
         {
             watch.Dispose();
-            return RunStart.Failed(new RunFailure(DescribeFailedStart(e, formName: null), ErrorLocation.Of(e)));
+            return RunStart.Failed(FailureOf(DescribeFailedStart(e, formName: null), e));
         }
 
         return RunStart.Started(new Run(ToEnd, () =>
@@ -296,7 +296,7 @@ public sealed class InterpreterRunEngine : IRunEngine, IDesignerRunEngine, IDisp
                 // was typed, not a fault in the run.
                 if (e is not (VBCompileErrorException or VBRunTimeException))
                     Serilog.Log.Error(e, "Sub Main stopped on a fault");
-                failure = new RunFailure(Describe(e), ErrorLocation.Of(e));
+                failure = FailureOf(Describe(e), e);
             }
             finally
             {
@@ -309,6 +309,9 @@ public sealed class InterpreterRunEngine : IRunEngine, IDesignerRunEngine, IDisp
 
     private RunFailure? FaultOf(RunWatch watch) =>
         watch.Fault is { } fault ? new RunFailure(DescribeFault(fault), ErrorLocation.Of(fault)) : null;
+
+    private static RunFailure FailureOf(string message, Exception error) =>
+        new(message, ErrorLocation.Of(error)) { ParserDetail = (error as VBCompileErrorException)?.ParserDetail };
 
     /// <summary>
     /// What a start that never became a run says, the same way on both paths (#759). A compile error is the program's

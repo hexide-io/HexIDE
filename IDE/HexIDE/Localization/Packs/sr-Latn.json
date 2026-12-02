@@ -1097,6 +1097,7 @@
     "Str.FindReplace.Msg.UnmatchedBrackets": "Neuparene uglaste zagrade u niski za pretragu",
     "Str.FindReplace.Msg.NothingToSearch": "Ovde nema sadržaja za pretragu. Pronalaženje radi u prozorima koda i tekstualnim datotekama projekta.",
     "Str.ProjectRunner.EditWhileRunningConfirm": "Ova radnja će resetovati vaš projekat. Ipak nastaviti?",
+    "Str.ProjectRunner.CompileErrorLocation": "u modulu {0}, red {1}",
     "Str.ProjectRunner.StartupFormFailedToLoad": "Nije moguće učitati obrazac „{0}“, pa projekat nije pokrenut.\n\n{1}",
     "Str.NewProject.Msg.Title": "Novi projekat",
     "Str.NewProject.Msg.VersionDoesNotSupport": "Vaša verzija HexIDE-a ne podržava {0}",

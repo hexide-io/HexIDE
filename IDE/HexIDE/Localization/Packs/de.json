@@ -1148,6 +1148,7 @@
     "Str.FindReplace.Msg.UnmatchedBrackets": "Nicht übereinstimmende eckige Klammern in der Suchzeichenfolge",
     "Str.FindReplace.Msg.NothingToSearch": "Hier gibt es nichts zu durchsuchen. Suchen funktioniert in Codefenstern und in Textdateien, die das Projekt enthält.",
     "Str.ProjectRunner.EditWhileRunningConfirm": "Diese Aktion setzt Ihr Projekt zurück. Trotzdem fortfahren?",
+    "Str.ProjectRunner.CompileErrorLocation": "in {0}, Zeile {1}",
     "Str.ProjectRunner.StartupFormFailedToLoad": "Das Formular '{0}' konnte nicht geladen werden, daher wurde das Projekt nicht gestartet.\n\n{1}",
     "Str.NewProject.Msg.Title": "Neues Projekt",
     "Str.NewProject.Msg.VersionDoesNotSupport": "Ihre HexIDE-Version unterstützt {0} nicht",

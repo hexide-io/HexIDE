@@ -1136,6 +1136,7 @@
     "Str.FindReplace.Msg.UnmatchedBrackets": "Unmatched brackets in search string",
     "Str.FindReplace.Msg.NothingToSearch": "There is nothing here for Find to search. Find works in code windows and in text files the project carries.",
     "Str.ProjectRunner.EditWhileRunningConfirm": "This action will reset your project, proceed anyway?",
+    "Str.ProjectRunner.CompileErrorLocation": "in {0}, line {1}",
     "Str.ProjectRunner.StartupFormFailedToLoad": "Form '{0}' could not be loaded, so the project did not start.\n\n{1}",
     "Str.NewProject.Msg.Title": "New Project",
     "Str.NewProject.Msg.VersionDoesNotSupport": "Your HexIDE version doesn't support {0}",

@@ -1143,6 +1143,7 @@
     "Str.FindReplace.Msg.UnmatchedBrackets": "搜尋字串中的方括號不相符",
     "Str.FindReplace.Msg.NothingToSearch": "這裡沒有可尋找的內容。尋找適用於程式碼視窗和專案隨附的文字檔。",
     "Str.ProjectRunner.EditWhileRunningConfirm": "此動作將重設您的專案，仍要繼續嗎？",
+    "Str.ProjectRunner.CompileErrorLocation": "在 {0} 的第 {1} 行",
     "Str.ProjectRunner.StartupFormFailedToLoad": "無法載入表單「{0}」，因此專案未啟動。\n\n{1}",
     "Str.NewProject.Msg.Title": "新增專案",
     "Str.NewProject.Msg.VersionDoesNotSupport": "您的 HexIDE 版本不支援 {0}",

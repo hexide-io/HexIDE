@@ -95,7 +95,10 @@ public partial class ProjectRunnerService : IProjectRunnerService
     }
 
     /// <inheritdoc />
-    public ErrorLocation? FailureLocation { get; private set; }
+    public ErrorLocation? FailureLocation => reportedFailure?.Failure.Location;
+
+    private (ProjectDefinition Project, RunFailure Failure)? reportedFailure;
+    (ProjectDefinition Project, RunFailure Failure)? IProjectRunnerService.ReportedFailure => reportedFailure;
 
     private ErrorTrapping errorTrapping = SettingsDefaults.ErrorTrapping;
     public ErrorTrapping ErrorTrapping
@@ -112,11 +115,12 @@ public partial class ProjectRunnerService : IProjectRunnerService
     private void ApplyErrorTrapping() => runEngine.ErrorTrapping = errorTrapping;
 
     // Raises a failure event, with where its error was raised readable while the handlers run (#955).
-    private void Report(Action<string>? failed, RunFailure failure)
+    private void Report(Action<string>? failed, RunFailure failure, ProjectDefinition project)
     {
-        FailureLocation = failure.Location;
+        var previous = reportedFailure;
+        reportedFailure = (project, failure);
         try { failed?.Invoke(failure.Text); }
-        finally { FailureLocation = null; }
+        finally { reportedFailure = previous; }
     }
 
     /// <summary>
@@ -326,7 +330,7 @@ public partial class ProjectRunnerService : IProjectRunnerService
         // A start that never became a run, reported as one, in VB6's words. It was a message box nothing recorded (#759).
         if (runEngine.RefusesToStart(projectDefinition) is { } refusal)
         {
-            StartFailed?.Invoke(refusal);
+            Report(StartFailed, new RunFailure(refusal, null), projectDefinition);
             return;
         }
 
@@ -368,7 +372,7 @@ public partial class ProjectRunnerService : IProjectRunnerService
                 // call returns, as its contract says.
                 debugController.Stop();
                 RunningProject = null;
-                Report(StartFailed, failed);
+                Report(StartFailed, failed, project);
                 return;
             }
 
@@ -388,7 +392,7 @@ public partial class ProjectRunnerService : IProjectRunnerService
         }
 
         if (failure is not null)
-            Report(RunFailed, failure);
+            Report(RunFailed, failure, project);
     }
 
     /// <inheritdoc />

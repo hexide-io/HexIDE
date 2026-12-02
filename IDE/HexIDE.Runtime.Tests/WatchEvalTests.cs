@@ -54,6 +54,25 @@ public class WatchEvalTests : BaseVBTestFixture
     }
 
     [Fact]
+    public async Task Watch_shows_the_compile_error_from_evaluating_a_parsed_expression()
+    {
+        var (dbg, run) = await BreakWithLocals();
+        try
+        {
+            var result = (await dbg.EvaluateWatchAsync("DragConstants.vbYes"))!;
+            result.Ok.Should().BeFalse();
+            result.Display.Should().Be("Compile error:  Method or data member not found (vbYes)");
+            result.Node!.Value.Should().Be(result.Display);
+            (await dbg.EvaluateWatchAsync("count +"))!.Display.Should().Be("Syntax error");
+        }
+        finally
+        {
+            dbg.Stop();
+            await run.Guarded();
+        }
+    }
+
+    [Fact]
     public async Task UndeclaredMemberWatchDoesNotCreateVariable()
     {
         var (dbg, run) = await BreakWithLocals();

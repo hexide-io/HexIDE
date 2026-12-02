@@ -106,8 +106,7 @@ public class ParseFailureMessageTests : BaseVBTestFixture
     private static void AssertMessage(VBCompileErrorException error, string message, int line)
     {
         error.Line.Should().Be(line);
-        var lines = error.Message.ReplaceLineEndings("\n")["Compile error:\n\n".Length..].Split('\n');
-        lines[0].Should().Be(message);
-        lines[1].Should().StartWith("Parser: ");
+        error.Message.ReplaceLineEndings("\n").Should().Be($"Compile error:\n\n{message}");
+        error.ParserDetail.Should().StartWith("Parser: ");
     }
 }

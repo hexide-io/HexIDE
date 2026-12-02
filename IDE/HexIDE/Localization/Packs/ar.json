@@ -1148,6 +1148,7 @@
     "Str.FindReplace.Msg.UnmatchedBrackets": "أقواس مربعة غير متطابقة في سلسلة البحث",
     "Str.FindReplace.Msg.NothingToSearch": "لا يوجد هنا ما يمكن البحث فيه. يعمل البحث في نوافذ التعليمات البرمجية وفي الملفات النصية التي يتضمنها المشروع.",
     "Str.ProjectRunner.EditWhileRunningConfirm": "سيؤدي هذا الإجراء إلى إعادة تعيين مشروعك، هل تريد المتابعة على أي حال؟",
+    "Str.ProjectRunner.CompileErrorLocation": "في {0}، السطر {1}",
     "Str.ProjectRunner.StartupFormFailedToLoad": "تعذّر تحميل النموذج '{0}'، لذلك لم يبدأ المشروع.\n\n{1}",
     "Str.NewProject.Msg.Title": "مشروع جديد",
     "Str.NewProject.Msg.VersionDoesNotSupport": "إصدار HexIDE لديك لا يدعم {0}",

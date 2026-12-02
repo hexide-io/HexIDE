@@ -1102,6 +1102,7 @@
     "Str.FindReplace.Msg.UnmatchedBrackets": "Parekatu gabeko kortxeteak bilaketa-katean",
     "Str.FindReplace.Msg.NothingToSearch": "Hemen ez dago Bilatu aukerak bilatzeko ezer. Kode-leihoetan eta proiektuak daramatzan testu-fitxategietan egiten du lan.",
     "Str.ProjectRunner.EditWhileRunningConfirm": "Ekintza honek zure proiektua berrezarriko du. Jarraitu hala ere?",
+    "Str.ProjectRunner.CompileErrorLocation": "{0} moduluan, {1}. lerroan",
     "Str.ProjectRunner.StartupFormFailedToLoad": "Ezin izan da '{0}' inprimakia kargatu; beraz, proiektua ez da abiarazi.\n\n{1}",
     "Str.NewProject.Msg.Title": "Proiektu berria",
     "Str.NewProject.Msg.VersionDoesNotSupport": "Zure HexIDE bertsioak ez du {0} onartzen",

@@ -75,7 +75,8 @@ internal static class ParseFailureMessage
                 continue;
             int? opener = first.Type switch
             {
-                VB6Lexer.IF when types[^1] == VB6Lexer.THEN => VB6Lexer.IF,
+                // At F5, If Then has a syntax error on its own line (#5236).
+                VB6Lexer.IF when types.Length > 2 && types[^1] == VB6Lexer.THEN => VB6Lexer.IF,
                 VB6Lexer.FOR when (types.Contains(VB6Lexer.EQ) && types.Contains(VB6Lexer.TO)) || types.Contains(VB6Lexer.EACH) => VB6Lexer.FOR,
                 VB6Lexer.DO => VB6Lexer.DO,
                 VB6Lexer.SELECT => VB6Lexer.SELECT,

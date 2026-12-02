@@ -1143,6 +1143,7 @@
     "Str.FindReplace.Msg.UnmatchedBrackets": "搜索字符串中的方括号不匹配",
     "Str.FindReplace.Msg.NothingToSearch": "这里没有可查找的内容。查找适用于代码窗口和项目附带的文本文件。",
     "Str.ProjectRunner.EditWhileRunningConfirm": "此操作将重置您的工程，仍要继续吗？",
+    "Str.ProjectRunner.CompileErrorLocation": "在 {0} 的第 {1} 行",
     "Str.ProjectRunner.StartupFormFailedToLoad": "无法加载窗体“{0}”，因此项目未启动。\n\n{1}",
     "Str.NewProject.Msg.Title": "新建工程",
     "Str.NewProject.Msg.VersionDoesNotSupport": "您的 HexIDE 版本不支持 {0}",

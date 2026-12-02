@@ -1102,6 +1102,7 @@
     "Str.FindReplace.Msg.UnmatchedBrackets": "Parênteses retos sem correspondência na cadeia de pesquisa",
     "Str.FindReplace.Msg.NothingToSearch": "Não há nada aqui para pesquisar. Localizar funciona em janelas de código e em ficheiros de texto incluídos no projeto.",
     "Str.ProjectRunner.EditWhileRunningConfirm": "Esta ação redefinirá o projeto. Deseja prosseguir mesmo assim?",
+    "Str.ProjectRunner.CompileErrorLocation": "em {0}, linha {1}",
     "Str.ProjectRunner.StartupFormFailedToLoad": "Não foi possível carregar o formulário '{0}', por isso o projeto não foi iniciado.\n\n{1}",
     "Str.NewProject.Msg.Title": "Novo Projeto",
     "Str.NewProject.Msg.VersionDoesNotSupport": "A sua versão do HexIDE não suporta {0}",

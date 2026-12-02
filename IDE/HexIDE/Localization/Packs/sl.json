@@ -1110,6 +1110,7 @@
     "Str.FindReplace.Msg.UnmatchedBrackets": "Neujemajoči se oglati oklepaji v iskalnem nizu",
     "Str.FindReplace.Msg.NothingToSearch": "Tukaj ni ničesar za iskanje. Iskanje deluje v oknih kode in besedilnih datotekah, vključenih v projekt.",
     "Str.ProjectRunner.EditWhileRunningConfirm": "To dejanje bo ponastavilo vaš projekt. Vseeno nadaljujem?",
+    "Str.ProjectRunner.CompileErrorLocation": "v modulu {0}, vrstica {1}",
     "Str.ProjectRunner.StartupFormFailedToLoad": "Obrazca '{0}' ni bilo mogoče naložiti, zato se projekt ni zagnal.\n\n{1}",
     "Str.NewProject.Msg.Title": "Nov projekt",
     "Str.NewProject.Msg.VersionDoesNotSupport": "Vaša različica HexIDE ne podpira {0}",

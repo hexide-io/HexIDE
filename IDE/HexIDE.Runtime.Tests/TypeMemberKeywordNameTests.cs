@@ -105,7 +105,7 @@ public class TypeMemberKeywordNameTests : BaseVBTestFixture
                                    $"Sub Main()\nDim s As Shape1\n{statement}\nEnd Sub\n");
         var error = (await run.Should().ThrowAsync<VBCompileErrorException>()).Which;
         error.Line.Should().Be(6);
-        error.Message.Should().Contain("Parser:");
+        error.ParserDetail.Should().StartWith("Parser: ");
     }
 
     [Theory]
@@ -117,7 +117,7 @@ public class TypeMemberKeywordNameTests : BaseVBTestFixture
         Func<Task> run = () => Run($"Public Type Shape1\n    {field}\nEnd Type\nSub Main()\nEnd Sub\n");
         var error = (await run.Should().ThrowAsync<VBCompileErrorException>()).Which;
         error.Line.Should().Be(2);
-        error.Message.Should().Contain("Parser:");
+        error.ParserDetail.Should().StartWith("Parser: ");
     }
 
     [Fact]

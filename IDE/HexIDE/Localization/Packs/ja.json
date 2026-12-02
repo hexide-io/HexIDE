@@ -1169,6 +1169,7 @@
     "Str.FindReplace.Msg.UnmatchedBrackets": "検索文字列の角かっこが対応していません",
     "Str.FindReplace.Msg.NothingToSearch": "ここには検索できるものがありません。検索はコード ウィンドウと、プロジェクトに含まれるテキスト ファイルで使用できます。",
     "Str.ProjectRunner.EditWhileRunningConfirm": "この操作によりプロジェクトがリセットされます。それでも続行しますか？",
+    "Str.ProjectRunner.CompileErrorLocation": "{0} の {1} 行目",
     "Str.ProjectRunner.StartupFormFailedToLoad": "フォーム '{0}' を読み込めなかったため、プロジェクトは開始されませんでした。\n\n{1}",
     "Str.NewProject.Msg.Title": "新しいプロジェクト",
     "Str.NewProject.Msg.VersionDoesNotSupport": "お使いの HexIDE のバージョンは {0} をサポートしていません",

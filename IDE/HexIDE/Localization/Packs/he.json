@@ -1169,6 +1169,7 @@
     "Str.FindReplace.Msg.UnmatchedBrackets": "סוגריים מרובעים לא תואמים במחרוזת החיפוש",
     "Str.FindReplace.Msg.NothingToSearch": "אין כאן דבר לחפש בו. החיפוש פועל בחלונות קוד ובקובצי טקסט הכלולים בפרויקט.",
     "Str.ProjectRunner.EditWhileRunningConfirm": "פעולה זו תאפס את הפרויקט שלך, האם להמשיך בכל זאת?",
+    "Str.ProjectRunner.CompileErrorLocation": "ב־{0}, שורה {1}",
     "Str.ProjectRunner.StartupFormFailedToLoad": "לא ניתן היה לטעון את הטופס '{0}', ולכן הפרויקט לא הופעל.\n\n{1}",
     "Str.NewProject.Msg.Title": "פרויקט חדש",
     "Str.NewProject.Msg.VersionDoesNotSupport": "גרסת HexIDE שלך אינה תומכת ב-{0}",

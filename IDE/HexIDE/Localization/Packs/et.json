@@ -1102,6 +1102,7 @@
     "Str.FindReplace.Msg.UnmatchedBrackets": "Paariliseta nurksulud otsingustringis",
     "Str.FindReplace.Msg.NothingToSearch": "Siin pole midagi otsida. Otsing töötab koodiakendes ja projekti kaasatud tekstifailides.",
     "Str.ProjectRunner.EditWhileRunningConfirm": "See tegevus lähtestab projekti. Kas jätkata?",
+    "Str.ProjectRunner.CompileErrorLocation": "moodulis {0}, real {1}",
     "Str.ProjectRunner.StartupFormFailedToLoad": "Vormi '{0}' ei saanud laadida, seega projekt ei käivitunud.\n\n{1}",
     "Str.NewProject.Msg.Title": "Uus projekt",
     "Str.NewProject.Msg.VersionDoesNotSupport": "Sinu HexIDE versioon ei toeta: {0}",

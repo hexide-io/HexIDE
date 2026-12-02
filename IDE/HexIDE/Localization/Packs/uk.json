@@ -1110,6 +1110,7 @@
     "Str.FindReplace.Msg.UnmatchedBrackets": "Непарні квадратні дужки в рядку пошуку",
     "Str.FindReplace.Msg.NothingToSearch": "Тут немає чого шукати. «Знайти» працює у вікнах коду та в текстових файлах, що входять до проєкту.",
     "Str.ProjectRunner.EditWhileRunningConfirm": "Ця дія скине ваш проєкт. Усе одно продовжити?",
+    "Str.ProjectRunner.CompileErrorLocation": "у модулі {0}, рядок {1}",
     "Str.ProjectRunner.StartupFormFailedToLoad": "Не вдалося завантажити форму '{0}', тому проєкт не було запущено.\n\n{1}",
     "Str.NewProject.Msg.Title": "Новий проєкт",
     "Str.NewProject.Msg.VersionDoesNotSupport": "Ваша версія HexIDE не підтримує {0}",

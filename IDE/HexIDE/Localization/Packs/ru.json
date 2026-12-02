@@ -1097,6 +1097,7 @@
     "Str.FindReplace.Msg.UnmatchedBrackets": "Непарные квадратные скобки в строке поиска",
     "Str.FindReplace.Msg.NothingToSearch": "Здесь нечего искать. «Найти» работает в окнах кода и в текстовых файлах, входящих в проект.",
     "Str.ProjectRunner.EditWhileRunningConfirm": "Это действие сбросит ваш проект. Всё равно продолжить?",
+    "Str.ProjectRunner.CompileErrorLocation": "в модуле {0}, строка {1}",
     "Str.ProjectRunner.StartupFormFailedToLoad": "Не удалось загрузить форму '{0}', поэтому проект не был запущен.\n\n{1}",
     "Str.NewProject.Msg.Title": "Новый проект",
     "Str.NewProject.Msg.VersionDoesNotSupport": "Ваша версия HexIDE не поддерживает {0}",

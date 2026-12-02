@@ -2876,14 +2876,21 @@ public partial class BasicInterpreter : IAntlrErrorListener<IToken>, IAntlrError
         string msg, RecognitionException e)
     {
         var diagnostic = ParseFailureMessage.Classify(recognizer, line, preprocessed: parsingModule is not null);
-        throw new VBCompileErrorException($"{diagnostic.Message}\nParser: {SyntaxErrorText.Of(msg)} {SyntaxErrorAt(line, charPositionInLine)}\nOffending symbol: {offendingSymbol.Text}")
-            { Line = diagnostic.Line };
+        throw new VBCompileErrorException(diagnostic.Message)
+        {
+            Line = diagnostic.Line,
+            ParserDetail = $"Parser: {SyntaxErrorText.Of(msg)} {SyntaxErrorAt(line, charPositionInLine)}\nOffending symbol: {offendingSymbol.Text}"
+        };
     }
 
     public void SyntaxError(TextWriter output, IRecognizer recognizer, int offendingSymbol, int line, int charPositionInLine,
         string msg, RecognitionException e)
     {
         var diagnostic = ParseFailureMessage.Classify(recognizer, line, preprocessed: parsingModule is not null);
-        throw new VBCompileErrorException($"{diagnostic.Message}\nParser: {SyntaxErrorText.Of(msg)} {SyntaxErrorAt(line, charPositionInLine)}") { Line = diagnostic.Line };
+        throw new VBCompileErrorException(diagnostic.Message)
+        {
+            Line = diagnostic.Line,
+            ParserDetail = $"Parser: {SyntaxErrorText.Of(msg)} {SyntaxErrorAt(line, charPositionInLine)}"
+        };
     }
 }
