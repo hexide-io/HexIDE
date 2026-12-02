@@ -58,4 +58,63 @@ public class MemberCallParenthesesTests
 
         args.argCall().Select(arg => arg.GetText()).Should().Equal(argument, "1");
     }
+
+    // Measured on VB6 SP6 in native code and p-code. https://github.com/hexide-io/HexIDE/issues/5866
+    [Theory]
+    [InlineData("Module2.Bar .Objs(0).Value", "Module2", "Bar", ".Objs(0).Value")]
+    [InlineData("Module2.Bar .Objs(0).Child.X", "Module2", "Bar", ".Objs(0).Child.X")]
+    [InlineData("Module2.Foo .Objs(0).Child.X, 1", "Module2", "Foo", ".Objs(0).Child.X", "1")]
+    [InlineData("Module2.Bar .Objs(0).Value ' a comment", "Module2", "Bar", ".Objs(0).Value")]
+    [InlineData("Module2.Bar .Objs(0).Value: Module2.Bar 9", "Module2", "Bar", ".Objs(0).Value", null, "9")]
+    [InlineData("Bar .Objs(0).Child.X", null, "Bar", ".Objs(0).Child.X")]
+    [InlineData("Bar .Objs(0).Value", null, "Bar", ".Objs(0).Value")]
+    [InlineData("Module2.Foo .Objs(0).Value, 1", "Module2", "Foo", ".Objs(0).Value", "1")]
+    [InlineData("Module2.Bar .Items(0)", "Module2", "Bar", ".Items(0)")]
+    public void Statement_call_keeps_single_and_longer_With_relative_arguments(string statement, string? receiver,
+        string name, string argument, string? secondArgument = null, string? followingArgument = null)
+    {
+        var (diagnostics, tree) = VbDiagnosticsProvider.GetDiagnosticsAndTree($"""
+            Sub Test()
+                With x
+                    {statement}
+                End With
+            End Sub
+            """);
+        diagnostics.Should().BeEmpty();
+        var statements = Trees.FindAllRuleNodes(tree!, VisualBasic6Parser.RULE_implicitCallStmt_InBlock)
+            .Cast<VisualBasic6Parser.ImplicitCallStmt_InBlockContext>().ToArray();
+        statements.Should().HaveCount(followingArgument == null ? 1 : 2);
+
+        VisualBasic6Parser.ArgsCallContext args;
+        if (receiver != null)
+        {
+            args = AssertQualifiedCall(statements[0], receiver, name);
+        }
+        else
+        {
+            var call = statements[0].iCS_B_ProcedureCall();
+            call.Should().NotBeNull();
+            call.certainIdentifier().GetText().Should().Be(name);
+            args = call.argsCall();
+        }
+
+        string[] expected = secondArgument == null ? [argument] : [argument, secondArgument];
+        args.argCall().Select(arg => arg.GetText()).Should().Equal(expected);
+
+        if (followingArgument != null)
+        {
+            var followingArgs = AssertQualifiedCall(statements[1], "Module2", "Bar");
+            followingArgs.argCall().Select(arg => arg.GetText()).Should().Equal(followingArgument);
+        }
+    }
+
+    private static VisualBasic6Parser.ArgsCallContext AssertQualifiedCall(
+        VisualBasic6Parser.ImplicitCallStmt_InBlockContext statement, string receiver, string name)
+    {
+        var call = statement.iCS_B_MemberProcedureCall();
+        call.Should().NotBeNull();
+        call.implicitCallStmt_InStmt().GetText().Should().Be(receiver);
+        call.ambiguousIdentifier().GetText().Should().Be(name);
+        return call.argsCall();
+    }
 }
