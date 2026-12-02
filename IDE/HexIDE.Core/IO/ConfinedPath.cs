@@ -31,8 +31,10 @@ public static class ConfinedPath
     {
         if (!IsFileName(fileName))
             return null;
-        var inside = Path.GetFullPath(folder);
-        var full = Path.GetFullPath(Path.Join(inside, fileName));
+        // By text alone: the folder and the name can both come from a project, and GetFullPath expanding a short name would
+        // go through any link on the way to a network host (#6115).
+        var inside = LocalPath.FullPath(folder);
+        var full = LocalPath.FullPath(Path.Join(inside, fileName));
         return Path.GetDirectoryName(full) is { } parent
                && HostFilePath.Comparer.Equals(Path.TrimEndingDirectorySeparator(parent), Path.TrimEndingDirectorySeparator(inside))
             ? full
@@ -56,22 +58,32 @@ public static class ConfinedPath
     /// </summary>
     internal static string? Landing(string folder, string path)
     {
-        var full = Path.GetFullPath(path);
-        var share = LocalPath.ShareOf(Path.GetFullPath(folder));
-        if (Resolve(Path.GetFullPath(folder), share) is not { Stays: true } inside)
-            return Resolve(full, share)?.Path ?? full;
+        // By text alone until the walk has passed them: GetFullPath expands a short name by asking the file system, which
+        // goes through any link on the way and can contact a network host (#6115).
+        var full = LocalPath.FullPath(path);
+        var inFolder = LocalPath.FullPath(folder);
+        var share = LocalPath.ShareOf(inFolder);
+        if (Resolve(inFolder, share) is not { Stays: true } inside)
+            return Resolve(full, share) is { } resolved ? Expanded(resolved) : full;
         if (Resolve(full, share) is not { } landing)
             return full;
         if (!landing.Stays)
             return landing.Path;
-        var within = Path.TrimEndingDirectorySeparator(inside.Path);
-        var target = Path.TrimEndingDirectorySeparator(landing.Path);
+        // Both stay on this computer or on the folder's share, so expanding their short names asks nothing anywhere else.
+        // Expanded, a folder and a file still compare as the same place when one was written with a short name.
+        var landed = Expanded(landing);
+        var within = Path.TrimEndingDirectorySeparator(Expanded(inside));
+        var target = Path.TrimEndingDirectorySeparator(landed);
         return HostFilePath.Comparer.Equals(target, within)
                || target.Length > within.Length && target[within.Length] is '\\' or '/'
                                                 && HostFilePath.Comparer.Equals(target[..within.Length], within)
             ? null
-            : landing.Path;
+            : landed;
     }
+
+    // A walked path with its short names expanded once the walk has kept it local, or as written when it leaves.
+    private static string Expanded((string Path, bool Stays) walked) =>
+        walked.Stays ? Path.GetFullPath(walked.Path) : walked.Path;
 
     /// <summary>
     /// Whether <paramref name="path"/> leads outside this computer's own drives, other than onto the share
@@ -80,7 +92,7 @@ public static class ConfinedPath
     /// for a path that can't be followed, which <see cref="Landing"/> already counts as outside, so it is asked about.
     /// </summary>
     internal static bool LeavesLocal(string folder, string path) =>
-        Resolve(Path.GetFullPath(path), LocalPath.ShareOf(Path.GetFullPath(folder))) is { Stays: false };
+        Resolve(LocalPath.FullPath(path), LocalPath.ShareOf(LocalPath.FullPath(folder))) is { Stays: false };
 
     /// <summary>
     /// <paramref name="full"/> with each link on the way followed, as <see cref="LocalPath.Follow"/> does, staying on this

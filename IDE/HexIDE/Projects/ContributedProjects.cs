@@ -718,13 +718,14 @@ public sealed partial class ContributedProjects
     {
         try
         {
-            var full = Path.GetFullPath(path);
+            // By text alone, here and in the relative path below, which makes both full first (#6115).
+            var full = LocalPath.FullPath(path);
             var owner = project.AbsolutePath is { } own ? Path.GetDirectoryName(own) ?? "" : "";
             // An add-in hands over full paths, with no text as a project file wrote them. One on the project folder's own
             // root is judged relative to that folder, as a .vbp's line would be written, so the root of a share the project
             // is on is left to the same-share rule. Any other is judged as given: outside Windows, GetFullPath reads
             // "//host/share" as "/host/share", which LocalPath refuses to trust (#5932).
-            var written = owner.Length > 0 && SameRoot(path, full, owner) ? Path.GetRelativePath(owner, full) : path;
+            var written = owner.Length > 0 && SameRoot(path, full, owner) ? LocalPath.RelativePath(owner, full) : path;
             return ProjectPathReach.MayOpen(written, full, owner);
         }
         catch (Exception ex) when (ex is ArgumentException or NotSupportedException or PathTooLongException)
