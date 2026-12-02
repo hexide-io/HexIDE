@@ -230,21 +230,23 @@ internal sealed class ContributedFormFormat(ContributedProjectType type, ILocali
             Log.Warning(ex, "{Origin} could not name a form's companion", type.Origin);
             return null;
         }
-        if (companion is null || IsBeside(path, companion) && !IsTheProjects(companion))
+        if (companion is null || IsBeside(path, companion, ContributedProjects.ShareOf(Project)) && !IsTheProjects(companion))
             return companion;
         Log.Warning("{Origin} names {Companion} as the companion of {Path}, which isn't beside it or is one of the project's own "
                     + "files, so it's neither read nor written", type.Origin, companion, path);
         return null;
     }
 
-    // In the same folder as the file, and not the file itself.
-    private static bool IsBeside(string path, string companion)
+    // In the same folder as the file, and not the file itself. Compared by text, expanded only where the walk keeps a path
+    // on this computer or on the share the project was opened from: the add-in names the companion before anything has
+    // judged it, and expanding a short name would go through a link on the way to a network host (#6120).
+    private static bool IsBeside(string path, string companion, string? share)
     {
         try
         {
-            var (file, other) = (Path.GetFullPath(path), Path.GetFullPath(companion));
-            return !HostFilePath.Equals(file, other)
-                   && HostFilePath.Equals(Path.GetDirectoryName(file) ?? "", Path.GetDirectoryName(other) ?? "");
+            var (file, other) = (LocalPath.Comparable(path, share), LocalPath.Comparable(companion, share));
+            return !HostFilePath.Comparer.Equals(file, other)
+                   && HostFilePath.Comparer.Equals(Path.GetDirectoryName(file) ?? "", Path.GetDirectoryName(other) ?? "");
         }
         catch (Exception ex) when (ex is ArgumentException or NotSupportedException or PathTooLongException)
         {
@@ -258,9 +260,11 @@ internal sealed class ContributedFormFormat(ContributedProjectType type, ILocali
         if (Project is not { } project)
             return false;
         string full;
+        string? share;
         try
         {
-            full = Path.GetFullPath(companion);
+            share = ContributedProjects.ShareOf(project);
+            full = LocalPath.Comparable(companion, share);
         }
         catch (Exception ex) when (ex is ArgumentException or NotSupportedException or PathTooLongException)
         {
@@ -271,7 +275,7 @@ internal sealed class ContributedFormFormat(ContributedProjectType type, ILocali
             .Concat(project.RelatedDocuments.Select(document => document.AbsolutePath))
             .Append(project.AbsolutePath)
             .OfType<string>()
-            .Any(own => HostFilePath.Equals(Path.GetFullPath(own), full));
+            .Any(own => HostFilePath.Comparer.Equals(LocalPath.Comparable(own, share), full));
     }
 }
 
@@ -683,6 +687,14 @@ public sealed partial class ContributedProjects
         return module;
     }
 
+    /// <summary>
+    /// The share <paramref name="project"/> was opened from, such as <c>\\host\share</c>, or null for one on a local drive or
+    /// with no file. Its own paths have reached it already, so the guards below may expand a short name there, as they may
+    /// on this computer: a project on a share would otherwise have two spellings of one file pass as two (#6120).
+    /// </summary>
+    internal static string? ShareOf(ProjectDefinition? project) =>
+        LocalPath.ShareOf(project?.AbsolutePath is { } own ? Path.GetDirectoryName(own) : null);
+
     /// <summary>Whether <paramref name="path"/> is <paramref name="project"/>'s own file, which no member may be.</summary>
     internal static bool IsTheProjectFile(ProjectDefinition project, string path)
     {
@@ -690,7 +702,10 @@ public sealed partial class ContributedProjects
             return false;
         try
         {
-            return HostFilePath.Equals(Path.GetFullPath(path), Path.GetFullPath(own));
+            // By text, expanded only where the walk keeps it on this computer or the project's share: an add-in's path,
+            // asked before it is judged (#6120).
+            var share = ShareOf(project);
+            return HostFilePath.Comparer.Equals(LocalPath.Comparable(path, share), LocalPath.Comparable(own, share));
         }
         catch (Exception ex) when (ex is ArgumentException or NotSupportedException or PathTooLongException)
         {
@@ -703,10 +718,28 @@ public sealed partial class ContributedProjects
         new(encoding.CodePage, encoding.CodePage == 65001 && encoding.GetPreamble().Length > 0);
 
     /// <summary>The module, form or other file of <paramref name="project"/> at <paramref name="path"/>, or null.</summary>
-    internal static object? MemberAt(ProjectDefinition project, string path) =>
-        (object?)project.Modules.FirstOrDefault(module => module.AbsolutePath is { } at && HostFilePath.Equals(at, path))
-        ?? (object?)project.Forms.FirstOrDefault(form => form.AbsolutePath is { } at && HostFilePath.Equals(at, path))
-        ?? project.RelatedDocuments.FirstOrDefault(document => document.AbsolutePath is { } at && HostFilePath.Equals(at, path));
+    /// <remarks>
+    /// <paramref name="path"/> is an add-in's, so it is compared by text, expanded only where the walk keeps it on this
+    /// computer or the project's share (#6120).
+    /// </remarks>
+    internal static object? MemberAt(ProjectDefinition project, string path)
+    {
+        string full;
+        string? share;
+        try
+        {
+            share = ShareOf(project);
+            full = LocalPath.Comparable(path, share);
+        }
+        catch (Exception ex) when (ex is ArgumentException or NotSupportedException or PathTooLongException)
+        {
+            return null;
+        }
+        bool Is(string? at) => at is not null && HostFilePath.Comparer.Equals(LocalPath.Comparable(at, share), full);
+        return (object?)project.Modules.FirstOrDefault(module => Is(module.AbsolutePath))
+               ?? (object?)project.Forms.FirstOrDefault(form => Is(form.AbsolutePath))
+               ?? project.RelatedDocuments.FirstOrDefault(document => Is(document.AbsolutePath));
+    }
 
     /// <summary>
     /// Whether a file an add-in's project names may be opened (#5959), by the rule a .vbp's member lines follow (#5943):

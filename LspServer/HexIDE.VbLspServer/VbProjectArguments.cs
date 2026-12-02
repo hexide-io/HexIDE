@@ -45,7 +45,7 @@ internal sealed class VbProjectArguments
     /// <summary>The context for the document at the host path <paramref name="documentPath"/>.</summary>
     public VbCompilationContext ForPath(string documentPath)
     {
-        var document = Path.GetFullPath(documentPath);
+        var document = FullPathByText(documentPath);
         var folder = Path.GetDirectoryName(document);
         for (var level = 0; level <= Levels && folder is not null; level++, folder = Path.GetDirectoryName(folder))
         {
@@ -83,19 +83,25 @@ internal sealed class VbProjectArguments
         }
     }
 
-    // The project, read once for each version of the file on disk.
+    // The project, read once for each version of the file on disk. A project file that is itself a link isn't read: one to a
+    // share has Windows contact that host, with the user's credentials, as soon as a document beside it opens (#6120). Reading
+    // the link's own target doesn't follow it, and only conditional-compilation arguments are lost.
     private Project? Read(string projectPath)
     {
         try
         {
             var info = new FileInfo(projectPath);
+            if (info.LinkTarget is not null)
+                return null;
             if (cache.TryGetValue(projectPath, out var cached) && cached.Written == info.LastWriteTimeUtc && cached.Length == info.Length)
                 return cached.Project;
             var project = Parse(projectPath, File.ReadAllText(projectPath, Encoding.Latin1));
             cache[projectPath] = (info.LastWriteTimeUtc, info.Length, project);
             return project;
         }
-        catch (Exception e) when (e is IOException or UnauthorizedAccessException)
+        // An item line no path can be made from, such as one holding a NUL, is the file's fault, not the document's: the
+        // project gives it nothing, and the document still opens.
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException or ArgumentException)
         {
             return null;
         }
@@ -149,7 +155,11 @@ internal sealed class VbProjectArguments
             return null;
         var rooted = relative.Length >= 2 && relative[1] == ':' || relative.StartsWith('\\');
         if (rooted)
-            return OperatingSystem.IsWindows() ? Path.GetFullPath(relative) : null;
+        {
+            // A drive-relative path, such as C:x.bas, names a place only the process's current folder on that drive gives.
+            var driveRelative = relative.Length >= 2 && relative[1] == ':' && (relative.Length == 2 || relative[2] is not ('\\' or '/'));
+            return OperatingSystem.IsWindows() && !driveRelative ? FullPathByText(relative) : null;
+        }
         var path = projectFolder;
         foreach (var segment in relative.Split('\\', '/'))
         {
@@ -164,7 +174,29 @@ internal sealed class VbProjectArguments
             }
             path = Path.Combine(path, segment);
         }
-        return Path.GetFullPath(path);
+        return FullPathByText(path);
+    }
+
+    /// <summary>
+    /// <see cref="Path.GetFullPath(string)"/> worked out from the text alone, for a fully qualified path or one from the current
+    /// drive's root (#6120). On Windows, GetFullPath expands a short name such as <c>a~1</c> whenever its result holds a
+    /// <c>~</c>, by asking the file system for each component's long name. That goes through any link on the way, and on a
+    /// network path it contacts the host with the user's credentials, for every item line of every project file read here,
+    /// one a project chose included. Each <c>~</c> stands in as a private-use character while GetFullPath works, as
+    /// <c>HexIDE.IO.LocalPath.FullPath</c> does in the IDE.
+    /// </summary>
+    internal static string FullPathByText(string path)
+    {
+        if (!OperatingSystem.IsWindows())
+            return Path.GetFullPath(path);
+        var standIn = '\uE000';
+        while (path.IndexOf(standIn) >= 0)
+        {
+            if (standIn == '\uF8FF')
+                throw new ArgumentException("The path holds every private use character.", nameof(path));
+            standIn++;
+        }
+        return Path.GetFullPath(path.Replace('~', standIn)).Replace(standIn, '~');
     }
 
     // VB6 compares names without case, and a project moved from Windows may not match the files' case on another host.
