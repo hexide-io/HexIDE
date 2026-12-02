@@ -384,6 +384,10 @@ recorded in #1866; the dockable pane uses selection/double-click rather than VB6
 
 ## Execution control
 
+### D39. A syntax error at F5 leaves HexIDE in design mode (#830)
+- **VB6:** after the syntax-error dialog is dismissed, the IDE enters break mode. [SP6 F5 measurement](vb6-fidelity-oracle/what-make-says-for-a-syntax-error-or-an-unbalanced-block.md#the-same-mistakes-at-f5-and-typed-into-the-code-window-2026-11-21-830-sp6)
+- **HexIDE:** after dismissal, the IDE is in design mode because the failed start left no run to break into.
+
 ### D37. Stepping over GoSub is unmeasured (#4880)
 - **VB6:** stepping over a GoSub has not been measured; the [runtime rows](https://github.com/hexide-io/HexIDE/issues/4726) do not establish debugger behaviour.
 - **HexIDE:** step logic is unchanged. Nested passes use the existing statement gates; each pass applies Set Next Statement at its own gate.

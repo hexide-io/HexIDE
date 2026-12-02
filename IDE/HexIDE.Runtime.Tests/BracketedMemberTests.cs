@@ -162,6 +162,7 @@ public class BracketedMemberTests : BaseVBTestFixture
     public async Task UnderscoreLedBracketedDeclarationStillFailsToParse(string declaration, string offendingSymbol)
     {
         Func<Task> run = () => Run(declaration);
-        await run.Should().ThrowAsync<VBCompileErrorException>().WithMessage("*Offending symbol: " + offendingSymbol);
+        var error = (await run.Should().ThrowAsync<VBCompileErrorException>()).Which;
+        error.ParserDetail.Should().EndWith("Offending symbol: " + offendingSymbol);
     }
 }

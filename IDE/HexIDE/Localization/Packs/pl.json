@@ -1136,6 +1136,7 @@
     "Str.FindReplace.Msg.UnmatchedBrackets": "Niedopasowane nawiasy kwadratowe w ciągu wyszukiwania",
     "Str.FindReplace.Msg.NothingToSearch": "Nie ma tu czego przeszukiwać. Znajdź działa w oknach kodu i w plikach tekstowych dołączonych do projektu.",
     "Str.ProjectRunner.EditWhileRunningConfirm": "Ta akcja zresetuje projekt. Czy mimo to kontynuować?",
+    "Str.ProjectRunner.CompileErrorLocation": "w module {0}, wiersz {1}",
     "Str.ProjectRunner.StartupFormFailedToLoad": "Nie można załadować formularza '{0}', więc projekt nie został uruchomiony.\n\n{1}",
     "Str.NewProject.Msg.Title": "Nowy projekt",
     "Str.NewProject.Msg.VersionDoesNotSupport": "Twoja wersja HexIDE nie obsługuje {0}",

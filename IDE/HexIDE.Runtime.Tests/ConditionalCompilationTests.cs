@@ -135,7 +135,8 @@ public class ConditionalCompilationTests : BaseVBTestFixture
         var check = () => new SyntaxChecker().Run("#If 1 Then\nSub Main()\nx = = 1\nEnd Sub\n#End If\n");
 
         var error = check.Should().Throw<VBCompileErrorException>().Which;
-        error.Message.ReplaceLineEndings("\n").Should().StartWith("Compile error:\n\nSyntax error\n");
+        error.Message.ReplaceLineEndings("\n").Should().Be("Compile error:\n\nSyntax error");
+        error.ParserDetail.Should().Contain("in line 3:");
         error.Line.Should().Be(3);
     }
 

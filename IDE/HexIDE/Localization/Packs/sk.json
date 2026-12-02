@@ -1117,6 +1117,7 @@
     "Str.FindReplace.Msg.UnmatchedBrackets": "Nespárované hranaté zátvorky vo vyhľadávacom reťazci",
     "Str.FindReplace.Msg.NothingToSearch": "Nie je tu nič na prehľadávanie. Hľadanie funguje v oknách kódu a v textových súboroch pripojených k projektu.",
     "Str.ProjectRunner.EditWhileRunningConfirm": "Táto akcia resetuje váš projekt. Napriek tomu pokračovať?",
+    "Str.ProjectRunner.CompileErrorLocation": "v module {0}, riadok {1}",
     "Str.ProjectRunner.StartupFormFailedToLoad": "Formulár '{0}' sa nepodarilo načítať, preto sa projekt nespustil.\n\n{1}",
     "Str.NewProject.Msg.Title": "Nový projekt",
     "Str.NewProject.Msg.VersionDoesNotSupport": "Vaša verzia HexIDE nepodporuje {0}",

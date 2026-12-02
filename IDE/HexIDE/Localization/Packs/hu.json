@@ -1136,6 +1136,7 @@
     "Str.FindReplace.Msg.UnmatchedBrackets": "Pár nélküli szögletes zárójelek a keresési karakterláncban",
     "Str.FindReplace.Msg.NothingToSearch": "Itt nincs kereshető tartalom. A keresés kódablakokban és a projekthez tartozó szövegfájlokban működik.",
     "Str.ProjectRunner.EditWhileRunningConfirm": "Ez a művelet alaphelyzetbe állítja a projektet. Mégis folytatja?",
+    "Str.ProjectRunner.CompileErrorLocation": "A(z) {0} modul {1}. sora",
     "Str.ProjectRunner.StartupFormFailedToLoad": "A(z) '{0}' űrlap nem tölthető be, ezért a projekt nem indult el.\n\n{1}",
     "Str.NewProject.Msg.Title": "Új projekt",
     "Str.NewProject.Msg.VersionDoesNotSupport": "Ez a HexIDE-verzió nem támogatja ezt: {0}",

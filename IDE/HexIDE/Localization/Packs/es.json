@@ -1155,6 +1155,7 @@
     "Str.FindReplace.Msg.UnmatchedBrackets": "Corchetes sin pareja en la cadena de búsqueda",
     "Str.FindReplace.Msg.NothingToSearch": "Aquí no hay nada que buscar. Buscar funciona en ventanas de código y en archivos de texto que incluye el proyecto.",
     "Str.ProjectRunner.EditWhileRunningConfirm": "Esta acción restablecerá el proyecto, ¿desea continuar de todos modos?",
+    "Str.ProjectRunner.CompileErrorLocation": "en {0}, línea {1}",
     "Str.ProjectRunner.StartupFormFailedToLoad": "No se pudo cargar el formulario '{0}', por lo que el proyecto no se inició.\n\n{1}",
     "Str.NewProject.Msg.Title": "Nuevo proyecto",
     "Str.NewProject.Msg.VersionDoesNotSupport": "Su versión de HexIDE no admite {0}",

@@ -1136,6 +1136,7 @@
     "Str.FindReplace.Msg.UnmatchedBrackets": "Nesapārotas kvadrātiekavas meklēšanas virknē",
     "Str.FindReplace.Msg.NothingToSearch": "Šeit nav nekā, kur meklēt. Meklēšana darbojas koda logos un projekta teksta failos.",
     "Str.ProjectRunner.EditWhileRunningConfirm": "Šī darbība atiestatīs projektu. Vai turpināt?",
+    "Str.ProjectRunner.CompileErrorLocation": "modulī {0}, {1}. rindā",
     "Str.ProjectRunner.StartupFormFailedToLoad": "Neizdevās ielādēt formu '{0}', tāpēc projekts netika palaists.\n\n{1}",
     "Str.NewProject.Msg.Title": "Jauns projekts",
     "Str.NewProject.Msg.VersionDoesNotSupport": "Jūsu HexIDE versija neatbalsta {0}",

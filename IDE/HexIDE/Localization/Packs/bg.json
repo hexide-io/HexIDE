@@ -1135,6 +1135,7 @@
     "Str.FindReplace.Msg.UnmatchedBrackets": "Несдвоени квадратни скоби в низа за търсене",
     "Str.FindReplace.Msg.NothingToSearch": "Тук няма нищо за търсене. Търсенето работи в прозорци с код и в текстови файлове, включени в проекта.",
     "Str.ProjectRunner.EditWhileRunningConfirm": "Това действие ще нулира проекта ви. Да се продължи ли въпреки това?",
+    "Str.ProjectRunner.CompileErrorLocation": "в {0}, ред {1}",
     "Str.ProjectRunner.StartupFormFailedToLoad": "Формулярът „{0}“ не може да се зареди, затова проектът не стартира.\n\n{1}",
     "Str.NewProject.Msg.Title": "Нов проект",
     "Str.NewProject.Msg.VersionDoesNotSupport": "Вашата версия на HexIDE не поддържа {0}",

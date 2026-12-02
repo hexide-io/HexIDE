@@ -1155,6 +1155,7 @@
     "Str.FindReplace.Msg.UnmatchedBrackets": "Crochets non appariés dans la chaîne de recherche",
     "Str.FindReplace.Msg.NothingToSearch": "Il n'y a rien à rechercher ici. Rechercher fonctionne dans les fenêtres de code et dans les fichiers texte inclus dans le projet.",
     "Str.ProjectRunner.EditWhileRunningConfirm": "Cette action réinitialisera votre projet. Continuer quand même ?",
+    "Str.ProjectRunner.CompileErrorLocation": "dans {0}, ligne {1}",
     "Str.ProjectRunner.StartupFormFailedToLoad": "Impossible de charger la feuille '{0}' ; le projet n'a donc pas démarré.\n\n{1}",
     "Str.NewProject.Msg.Title": "Nouveau projet",
     "Str.NewProject.Msg.VersionDoesNotSupport": "Votre version de HexIDE ne prend pas en charge {0}",

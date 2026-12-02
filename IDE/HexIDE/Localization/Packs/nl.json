@@ -1136,6 +1136,7 @@
     "Str.FindReplace.Msg.UnmatchedBrackets": "Niet-overeenkomende vierkante haken in de zoekreeks",
     "Str.FindReplace.Msg.NothingToSearch": "Hier valt niets te doorzoeken. Zoeken werkt in codevensters en in tekstbestanden die het project bevat.",
     "Str.ProjectRunner.EditWhileRunningConfirm": "Deze actie stelt uw project opnieuw in. Toch doorgaan?",
+    "Str.ProjectRunner.CompileErrorLocation": "in {0}, regel {1}",
     "Str.ProjectRunner.StartupFormFailedToLoad": "Formulier '{0}' kon niet worden geladen, dus het project is niet gestart.\n\n{1}",
     "Str.NewProject.Msg.Title": "Nieuw project",
     "Str.NewProject.Msg.VersionDoesNotSupport": "Uw HexIDE-versie ondersteunt {0} niet",

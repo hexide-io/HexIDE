@@ -1122,6 +1122,7 @@
     "Str.FindReplace.Msg.UnmatchedBrackets": "Hakasulkeet eivät täsmää hakumerkkijonossa",
     "Str.FindReplace.Msg.NothingToSearch": "Täällä ei ole mitään etsittävää. Etsi toimii koodi-ikkunoissa ja projektin sisältämissä tekstitiedostoissa.",
     "Str.ProjectRunner.EditWhileRunningConfirm": "Tämä toiminto nollaa projektisi. Jatketaanko silti?",
+    "Str.ProjectRunner.CompileErrorLocation": "moduulissa {0}, rivillä {1}",
     "Str.ProjectRunner.StartupFormFailedToLoad": "Lomaketta '{0}' ei voitu ladata, joten projektia ei käynnistetty.\n\n{1}",
     "Str.NewProject.Msg.Title": "Uusi projekti",
     "Str.NewProject.Msg.VersionDoesNotSupport": "HexIDE-versiosi ei tue kohdetta {0}",

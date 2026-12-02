@@ -1136,6 +1136,7 @@
     "Str.FindReplace.Msg.UnmatchedBrackets": "Kurung siku tidak berpasangan dalam string pencarian",
     "Str.FindReplace.Msg.NothingToSearch": "Tidak ada yang dapat dicari di sini. Cari berfungsi di jendela kode dan di berkas teks yang disertakan proyek.",
     "Str.ProjectRunner.EditWhileRunningConfirm": "Tindakan ini akan mengatur ulang proyek Anda, tetap lanjutkan?",
+    "Str.ProjectRunner.CompileErrorLocation": "di {0}, baris {1}",
     "Str.ProjectRunner.StartupFormFailedToLoad": "Formulir '{0}' tidak dapat dimuat, sehingga proyek tidak dijalankan.\n\n{1}",
     "Str.NewProject.Msg.Title": "Proyek Baru",
     "Str.NewProject.Msg.VersionDoesNotSupport": "Versi HexIDE Anda tidak mendukung {0}",

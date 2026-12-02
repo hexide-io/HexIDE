@@ -1136,6 +1136,7 @@
     "Str.FindReplace.Msg.UnmatchedBrackets": "Nesuporuoti laužtiniai skliaustai paieškos eilutėje",
     "Str.FindReplace.Msg.NothingToSearch": "Čia nėra ko ieškoti. Paieška veikia kodo languose ir prie projekto pridėtuose tekstiniuose failuose.",
     "Str.ProjectRunner.EditWhileRunningConfirm": "Šis veiksmas iš naujo nustatys jūsų projektą. Ar tęsti?",
+    "Str.ProjectRunner.CompileErrorLocation": "modulyje {0}, {1} eilutėje",
     "Str.ProjectRunner.StartupFormFailedToLoad": "Nepavyko įkelti formos „{0}“, todėl projektas nepaleistas.\n\n{1}",
     "Str.NewProject.Msg.Title": "Naujas projektas",
     "Str.NewProject.Msg.VersionDoesNotSupport": "Jūsų HexIDE versija nepalaiko {0}",

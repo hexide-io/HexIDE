@@ -1136,6 +1136,7 @@
     "Str.FindReplace.Msg.UnmatchedBrackets": "Hakeparenteser uten motstykke i søkestrengen",
     "Str.FindReplace.Msg.NothingToSearch": "Det er ingenting å søke i her. Søk fungerer i kodevinduer og i tekstfiler som prosjektet inneholder.",
     "Str.ProjectRunner.EditWhileRunningConfirm": "Denne handlingen nullstiller prosjektet ditt. Vil du fortsette likevel?",
+    "Str.ProjectRunner.CompileErrorLocation": "i {0}, linje {1}",
     "Str.ProjectRunner.StartupFormFailedToLoad": "Skjemaet '{0}' kunne ikke lastes inn, så prosjektet ble ikke startet.\n\n{1}",
     "Str.NewProject.Msg.Title": "Nytt prosjekt",
     "Str.NewProject.Msg.VersionDoesNotSupport": "HexIDE-versjonen din støtter ikke {0}",

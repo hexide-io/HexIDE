@@ -11,14 +11,22 @@ public partial class SyntaxChecker : IAntlrErrorListener<IToken>, IAntlrErrorLis
         string msg, RecognitionException e)
     {
         var diagnostic = ParseFailureMessage.Classify(recognizer, line);
-        throw new VBCompileErrorException($"{diagnostic.Message}\nParser: {SyntaxErrorText.Of(msg)} in line {line}:{charPositionInLine}\nOffending symbol: {offendingSymbol.Text}") { Line = diagnostic.Line };
+        throw new VBCompileErrorException(diagnostic.Message)
+        {
+            Line = diagnostic.Line,
+            ParserDetail = $"Parser: {SyntaxErrorText.Of(msg)} in line {line}:{charPositionInLine}\nOffending symbol: {offendingSymbol.Text}"
+        };
     }
 
     public void SyntaxError(TextWriter output, IRecognizer recognizer, int offendingSymbol, int line, int charPositionInLine,
         string msg, RecognitionException e)
     {
         var diagnostic = ParseFailureMessage.Classify(recognizer, line);
-        throw new VBCompileErrorException($"{diagnostic.Message}\nParser: {SyntaxErrorText.Of(msg)} in line {line}:{charPositionInLine}") { Line = diagnostic.Line };
+        throw new VBCompileErrorException(diagnostic.Message)
+        {
+            Line = diagnostic.Line,
+            ParserDetail = $"Parser: {SyntaxErrorText.Of(msg)} in line {line}:{charPositionInLine}"
+        };
     }
 
     public void Run(string code) => ParseStack.Run(() =>

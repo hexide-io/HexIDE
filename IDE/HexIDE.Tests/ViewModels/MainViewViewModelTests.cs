@@ -2155,12 +2155,13 @@ public class MainViewViewModelTests
         const string text = "Compile error:\n\n+= isn't part of VB6, VBA or VBScript, so this interpreter doesn't run it.";
         var at = new ErrorLocation("Module1", 3);
         _runnerService.FailureLocation.Returns(at);
+        _localization.GetString("Str.ProjectRunner.CompileErrorLocation").Returns("in {0}, line {1}");
 
         _runnerService.StartFailed += Raise.Event<System.Action<string>>(text);
 
         _sut.RuntimeErrors.Last!.Value.Where.Should().Be(at);
         _windowManager.Received(1).ShowDialog(
-            Arg.Is<HexIDE.Forms.ViewModels.RuntimeErrorViewModel>(vm => vm.ErrorText == text
+            Arg.Is<HexIDE.Forms.ViewModels.RuntimeErrorViewModel>(vm => vm.ErrorText == text + "\nin Module1, line 3"
                 && vm.CanEnd(null) && !vm.CanContinue(null) && !vm.CanDebug(null) && !vm.CanHelp(null)));
     }
 
