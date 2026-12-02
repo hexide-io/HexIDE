@@ -470,10 +470,16 @@ The designer SHALL paste into the form when the form or several controls are sel
 selected, it SHALL paste into that control if it is a container and did not supply the copy. Otherwise it
 SHALL paste into the container holding that control, or into the form if the control is on the form. A paste
 into an SSTab SHALL join the page showing. A control restored by a paste after cutting is a fresh instance.
+A paste of one top-level control SHALL select that control, including when it is a container with contents.
 
 The pasted group SHALL keep its spacing, with the smallest Left and Top at the target container's origin.
 A Line SHALL contribute the smaller X and smaller Y of its endpoints in the source container's scale and
 move both endpoints with the group.
+
+After cutting or deleting controls, the designer SHALL select the remaining control with the lowest TabIndex
+across the form and its containers, excluding the form and menus. If none has a TabIndex, it SHALL select the
+last remaining control in save order. If no controls remain, it SHALL select the form.
+[VB6 cut and Delete measurements](../../../docs/vb6-fidelity-oracle/what-vb6s-designer-selects-after-a-cut-or-a-delete.md).
 
 VB6 uses the target container's top-left as the paste origin, including on a repeated paste. The selection
 determines the target, and the copied positions determine the spacing within the group. Generated names keep
@@ -484,14 +490,22 @@ the pasted controls distinct. The private clipboard holds designer controls for 
 #### Scenario: Copying and pasting a control
 - **WHEN** a control is copied and pasted with the form selected
 - **THEN** a copy appears at the form's top-left, with its properties and a newly generated name
+- **AND** the copy is selected
 
 #### Scenario: Pasting twice
-- **WHEN** a button is pasted twice on the form, leaving the first copy selected for the second paste
+- **WHEN** a button is pasted on the form and pasted again without changing the selection
 - **THEN** both copies land at the form's top-left
 
 #### Scenario: Pasting a container twice
-- **WHEN** a container is pasted on the form, then pasted again with the first copy selected
-- **THEN** the second copy lands inside the first, at its top-left
+- **WHEN** a container with contents is pasted on the form
+- **THEN** the pasted container is selected
+- **AND** pasting again without changing the selection puts the second copy inside the first, at its top-left
+
+#### Scenario: Selecting a control after Cut or Delete
+- **WHEN** one or more controls are cut or deleted
+- **THEN** the remaining control with the lowest TabIndex is selected, even if it is inside a container
+- **AND** if none has a TabIndex, the last remaining control in save order is selected
+- **AND** if no controls remain, the form is selected
 
 #### Scenario: Cutting controls
 - **WHEN** controls are cut and then pasted with the form selected
@@ -822,8 +836,8 @@ For a control that models `TabIndex`, the designer SHALL assign the next index a
 form when adding or pasting it, starting at 0 for a form with no indexed controls. A paste assigns a
 container's index before its children's. A Timer takes no index and uses none up, as measured in
 [#925](../../../docs/vb6-fidelity-oracle/the-tabindex-a-new-or-pasted-control-takes.md) on a densely numbered form.
-VB6 renumbers a form's indexes to 0..N−1 when it loads it, which HexIDE does not yet do
-([#4843](https://github.com/hexide-io/HexIDE/issues/4843)), so on a form saved with gaps the two can differ.
+HexIDE normalizes saved tab indexes on load ([#4843](https://github.com/hexide-io/HexIDE/issues/4843)).
+Cut and Delete leave gaps until the next load.
 
 #### Scenario: A ListView holds an index as property text
 

@@ -1550,11 +1550,23 @@ public partial class FormEditViewModel : BaseEditorWindowViewModel
             Components.Remove(c);
             AllComponents.Remove(c);
         }
-        SelectedComponent = Form;
+        SelectAfterRemovingControls();
         var (desc, displayName) = entries.Count == 1
             ? ($"Delete: {entries[0].Item1.Name}", DesignerUndoName.Localized("Str.Designer.Undo.Delete", entries[0].Item1.Name))
             : ($"Delete: {entries.Count} controls", DesignerUndoName.Localized("Str.Designer.Undo.DeleteControls", entries.Count));
         UndoStack.Push(new RemoveControlsCommand(entries, desc, displayName));
+    }
+
+    private void SelectAfterRemovingControls()
+    {
+        var next = AllComponents.Where(c => c != Form && !IsMenu(c) && c.HasTabIndex).MinBy(c => c.TabIndex);
+        if (next is null)
+        {
+            var last = ComponentsAsSaved().Ordered.LastOrDefault(c => c != Form.Instance && c.BaseClass.Role != ComponentRole.Menu);
+            if (last is not null && TryGetViewModel(last, out var vm))
+                next = vm;
+        }
+        SelectedComponent = next ?? Form;
     }
 
     /// <summary>
@@ -1626,7 +1638,7 @@ public partial class FormEditViewModel : BaseEditorWindowViewModel
             Components.Remove(c);
             AllComponents.Remove(c);
         }
-        SelectedComponent = Form;
+        SelectAfterRemovingControls();
         var (desc, displayName) = entries.Count == 1
             ? ($"Cut: {entries[0].Item1.Name}", DesignerUndoName.Localized("Str.Designer.Undo.Cut", entries[0].Item1.Name))
             : ($"Cut: {entries.Count} controls", DesignerUndoName.Localized("Str.Designer.Undo.CutControls", entries.Count));
@@ -1664,7 +1676,6 @@ public partial class FormEditViewModel : BaseEditorWindowViewModel
 
         var pasted = new List<ComponentInstanceViewModel>();
         var contentsOf = new Dictionary<ComponentInstanceViewModel, List<ComponentInstanceViewModel>>();
-        ComponentInstanceViewModel? lastAdded = null;
         var documentOrder = AllComponents.SelectMany(c => c.Instance.PreservedChildSubtrees)
             .Select(block => block.DocumentOrder).DefaultIfEmpty(-1).Max() + 1;
 
@@ -1725,7 +1736,6 @@ public partial class FormEditViewModel : BaseEditorWindowViewModel
             Components.Add(newVm);
             AllComponents.Add(newVm);
             pasted.Add(newVm);
-            lastAdded = newVm;
 
             // Contents keep their own container-relative coordinates and are re-linked into the copy, so a
             // pasted container arrives with its own children rather than sharing the original's.
@@ -1761,11 +1771,15 @@ public partial class FormEditViewModel : BaseEditorWindowViewModel
             top.CarriedBelow = CarriedBelowInPlane(container, IsWindowless(top.Instance.BaseClass), top: true, except: top);
         }
 
+        ComponentInstanceViewModel? lastTopLevel = null;
         foreach (var entry in entries)
-            Restack(Build(entry, target), target ?? Form.Instance);
+        {
+            lastTopLevel = Build(entry, target);
+            Restack(lastTopLevel, target ?? Form.Instance);
+        }
 
-        if (lastAdded != null)
-            SelectedComponent = lastAdded;
+        // VB6's selection after pasting several top-level controls is unmeasured (#6075).
+        SelectedComponent = entries.Count == 1 ? lastTopLevel : pasted[^1];
 
         var pastedEntries = pasted.Select(vm => (Vm: vm, ComponentsIdx: Components.IndexOf(vm), AllComponentsIdx: AllComponents.IndexOf(vm))).ToList();
         if (pastedEntries.Count > 0)

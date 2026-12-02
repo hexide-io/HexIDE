@@ -121,26 +121,32 @@ public class FormEditViewModelContainerTests
               Caption = "Command1"
               Left = 240
               Top = 240
+              TabIndex = 0
            End
            Begin VB.CommandButton Command2
               Left = 1680
               Top = 240
+              TabIndex = 1
            End
            Begin VB.Frame Frame1
               Left = 240
               Top = 1200
+              TabIndex = 2
               Begin VB.CheckBox Check1
                  Left = 240
                  Top = 480
+                 TabIndex = 3
               End
            End
            Begin VB.TextBox Text1
               Left = 2880
               Top = 1200
+              TabIndex = 4
            End
            Begin VB.CommandButton Command3
               Left = 0
               Top = 2700
+              TabIndex = 5
            End
            Begin VB.Line Line1
               X1 = 300
@@ -358,6 +364,106 @@ public class FormEditViewModelContainerTests
         CheckPlacement(copy, inner.Instance, 0, 0);
     }
 
+    private static FormEditViewModel OpenRemovalForm(string controls) => Open($"""
+        VERSION 5.00
+        Begin VB.Form Form1
+        {controls}
+        End
+        Attribute VB_Name = "Form1"
+        """);
+
+    // what-vb6s-designer-selects-after-a-cut-or-a-delete.md (#6059, oracle PR #6072).
+    [AvaloniaTheory]
+    [InlineData(false, null)]
+    [InlineData(true, null)]
+    [InlineData(false, "C6")]
+    public void CutAndDeleteSelectTheLowestTabIndex(bool delete, string? second)
+    {
+        int[] fileOrder = [5, 6, 3, 7, 1, 2, 4, 8];
+        using var vm = OpenRemovalForm(string.Join("\n", fileOrder.Select(n => $"""
+           Begin VB.CommandButton C{n}
+              Left = {360 + (n - 1) % 4 * 1080}
+              Top = {240 + (n - 1) / 4 * 720}
+              TabIndex = {n - 1}
+           End
+        """)));
+        string[] targets = second is null ? ["C3"] : ["C3", second];
+        Select(vm, targets);
+
+        if (delete)
+            vm.DeleteSelected();
+        else
+            vm.CutSelectedControls();
+
+        vm.AllComponents.Should().NotContain(c => targets.Contains(c.Name));
+        vm.SelectedComponent!.Name.Should().Be("C1");
+    }
+
+    [AvaloniaTheory]
+    [InlineData("Check2", "Command1", """
+       Begin VB.CommandButton Command1
+          TabIndex = 0
+       End
+       Begin VB.CommandButton Command2
+          TabIndex = 5
+       End
+       Begin VB.Frame Frame1
+          TabIndex = 1
+          Begin VB.CheckBox Check1
+             TabIndex = 2
+          End
+          Begin VB.CheckBox Check2
+             TabIndex = 3
+          End
+          Begin VB.CheckBox Check3
+             TabIndex = 4
+          End
+       End
+       """)]
+    [InlineData("Command2", "Check1", """
+       Begin VB.Frame Frame1
+          TabIndex = 1
+          Begin VB.CheckBox Check1
+             TabIndex = 0
+          End
+       End
+       Begin VB.CommandButton Command1
+          TabIndex = 2
+       End
+       Begin VB.CommandButton Command2
+          TabIndex = 3
+       End
+       """)]
+    public void CutSelectsTheLowestTabIndexAcrossContainers(string cut, string selected, string controls)
+    {
+        using var vm = OpenRemovalForm(controls);
+        Select(vm, cut);
+        vm.CutSelectedControls();
+
+        vm.SelectedComponent!.Name.Should().Be(selected);
+    }
+
+    [AvaloniaTheory]
+    [InlineData("Label1", "Begin VB.Label Label1\nTabIndex = 1\nEnd\nBegin VB.Line Line1\nEnd")]
+    [InlineData("Line1", "Begin VB.Line Line1\nEnd")]
+    [InlineData("Image1", "Begin VB.Line Line1\nEnd\nBegin VB.Shape Shape1\nEnd\nBegin VB.Image Image1\nEnd")]
+    [InlineData("Line1", "Begin VB.Image Image1\nEnd\nBegin VB.Shape Shape1\nEnd\nBegin VB.Line Line1\nEnd")]
+    [InlineData("Form1", "")]
+    public void CutSelectsAmongWindowlessControlsOrFallsBackToTheForm(string selected, string controls)
+    {
+        using var vm = OpenRemovalForm($"""
+           Begin VB.CommandButton Command1
+              TabIndex = 0
+           End
+           {controls}
+           """);
+        Select(vm, "Command1");
+        vm.CutSelectedControls();
+
+        vm.AllComponents.Should().NotContain(c => c.Name == "Command1");
+        vm.SelectedComponent!.Name.Should().Be(selected);
+    }
+
     // VB6 SP6 paste placement: issue #1480, oracle PRs #5234 and #6058.
     [AvaloniaFact]
     public void CopyOfCommand4PastesIntoTheSelectedFrame()
@@ -500,6 +606,34 @@ public class FormEditViewModelContainerTests
         CheckPlacement(Find(vm, "Check2"), copy.Instance, 240, 480);
     }
 
+    // the-tabindex-a-new-or-pasted-control-takes.md (#6075, oracle PR #6058).
+    [AvaloniaFact]
+    public void PastingAFrameSelectsTheNewFrame()
+    {
+        using var vm = Open(PasteForm);
+        Select(vm, "Frame1");
+        vm.CopySelectedControls();
+        Select(vm);
+        vm.PasteControls();
+
+        vm.SelectedComponent!.Name.Should().Be("Frame2");
+    }
+
+    [AvaloniaFact]
+    public void RepeatingPasteWithItsResultSelectedPutsTheSecondFrameInsideTheFirst()
+    {
+        using var vm = Open(PasteForm);
+        Select(vm, "Frame1");
+        vm.CopySelectedControls();
+        Select(vm);
+        vm.PasteControls();
+        var first = Find(vm, "Frame2");
+        vm.PasteControls();
+
+        CheckPlacement(first, null, 0, 0);
+        CheckPlacement(Find(vm, "Frame3"), first.Instance, 0, 0);
+    }
+
     [AvaloniaFact]
     public void PastingAFrameAgainPutsTheSecondCopyInsideTheFirst()
     {
@@ -509,6 +643,7 @@ public class FormEditViewModelContainerTests
         vm.SelectedComponent = vm.Form;
         vm.PasteControls();
         var first = Find(vm, "Frame2");
+        // This placement test selected Frame2 explicitly to work around the old selection:
         // Check1 is copied after its Frame and remains the primary selection in HexIDE, where VB6 selects the Frame (#6075).
         Select(vm, "Frame2");
         vm.PasteControls();
@@ -533,14 +668,14 @@ public class FormEditViewModelContainerTests
     }
 
     [AvaloniaTheory]
-    [InlineData("Check1")]
-    [InlineData("Command1")]
-    public void PastingACutControlUsesTheSelectedForm(string name)
+    [InlineData("Check1", "Command1")]
+    [InlineData("Command1", "Command2")]
+    public void PastingACutControlUsesTheSelectedControlsContainer(string name, string selected)
     {
         using var vm = Open(PasteForm);
         vm.SelectedComponent = Find(vm, name);
         vm.CutSelectedControls();
-        vm.SelectedComponent.Should().BeSameAs(vm.Form);
+        vm.SelectedComponent.Should().BeSameAs(Find(vm, selected));
         vm.PasteControls();
 
         CheckPlacement(Find(vm, name), null, 0, 0);
@@ -553,7 +688,7 @@ public class FormEditViewModelContainerTests
         var source = Find(vm, "Frame1");
         vm.SelectedComponent = source;
         vm.CutSelectedControls();
-        vm.SelectedComponent.Should().BeSameAs(vm.Form);
+        vm.SelectedComponent.Should().BeSameAs(Find(vm, "Command1"));
         vm.PasteControls();
         var restored = Find(vm, "Frame1");
         restored.Instance.Should().NotBeSameAs(source.Instance);
