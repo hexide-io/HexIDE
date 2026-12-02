@@ -7,7 +7,7 @@ using HexIDE.Runtime.Components;
 
 namespace HexIDE.Runtime.BuiltinControls;
 
-// Runtime only: the designer uses VBLabel too, but its AutoSize has not been measured (#922).
+// The assignment handlers are for runtime. The designer uses Place for model changes after a Properties edit (#922).
 internal static class LabelAutoSize
 {
     private sealed class State { internal bool Enabled; }

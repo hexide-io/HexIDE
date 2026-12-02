@@ -1,3 +1,4 @@
+using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Input;
 using Avalonia.Media;
@@ -50,6 +51,32 @@ public class LabelComponentClass : ComponentBaseClass
         };
         LabelAutoSize.Load(control, instance.GetPropertyOrDefault(AutoSizeProperty));
         return control;
+    }
+
+    // #922: the measured designer triggers are in docs/vb6-fidelity-oracle/autosize-on-a-label-and-a-picturebox.md.
+    public override IReadOnlyList<PropertyChange> ApplyDesignerConsequences(ComponentInstance instance, PropertyClass property)
+    {
+        if ((property != CaptionProperty && property != AutoSizeProperty) || !instance.GetPropertyOrDefault(AutoSizeProperty))
+            return [];
+
+        var old = new Rect(instance.GetPropertyOrDefault(LeftProperty), instance.GetPropertyOrDefault(TopProperty),
+            instance.GetPropertyOrDefault(WidthProperty), instance.GetPropertyOrDefault(HeightProperty));
+        var label = (VBLabel)InstantiateInternal(instance);
+        label.Width = old.Width;
+        var next = LabelAutoSize.Place(old, LabelCaptionMetrics.Measure(label), label.Alignment, label.WordWrap);
+
+        List<PropertyChange> changes = [];
+        Apply(LeftProperty, old.X, next.X);
+        Apply(WidthProperty, old.Width, next.Width);
+        Apply(HeightProperty, old.Height, next.Height);
+        return changes;
+
+        void Apply(PropertyClass<double> dimension, double before, double after)
+        {
+            if (before == after) return;
+            instance.SetProperty(dimension, after);
+            changes.Add(new PropertyChange(dimension, before, after));
+        }
     }
 
     static LabelComponentClass()
