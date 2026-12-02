@@ -9,9 +9,9 @@ using Avalonia.Media;
 using Avalonia.Threading;
 using Avalonia.VisualTree;
 using Classic.Avalonia.Theme;
-using Classic.CommonControls;
 using HexIDE.Integration.Tests.Views;
 using HexIDE.Runtime.BuiltinControls;
+using HexIDE.Runtime.BuiltinTypes;
 
 namespace HexIDE.Runtime.Integration.Tests.Views;
 
@@ -84,12 +84,12 @@ public class CommandButtonCaptionTests
             effect.BlurRadius.Should().Be(0);
             effect.Opacity.Should().Be(1);
             effect.Color.Should().Be(((ISolidColorBrush)edge.BorderLightLightBrush!).Color);
-            // A theme that changes the highlight while the button is disabled changes the copy with it.
-            button.Resources[SystemColors.ControlLightLightBrushKey] = new SolidColorBrush(Colors.Red);
+            // A Button Highlight that changes while the button is disabled changes the copy with it.
+            button.Resources[VbSystemColor.Btnhighlight.GetKey()] = new SolidColorBrush(Colors.Red);
             Dispatcher.UIThread.RunJobs();
             ((ISolidColorBrush)edge.BorderLightLightBrush!).Color.Should().Be(Colors.Red);
             caption.Effect.Should().BeOfType<DropShadowEffect>().Which.Color.Should().Be(Colors.Red);
-            button.Resources.Remove(SystemColors.ControlLightLightBrushKey);
+            button.Resources.Remove(VbSystemColor.Btnhighlight.GetKey());
             Dispatcher.UIThread.RunJobs();
             caption.Effect.Should().BeOfType<DropShadowEffect>().Which.Color.Should().Be(effect.Color);
             var clipHost = caption.GetVisualParent()!;

@@ -98,7 +98,7 @@
                                     Height="{CompiledBinding Height}"
                                     BorderStyle="Sunken"
                                     BorderThickness="2"
-                                    Background="{DynamicResource {x:Static commonControls:SystemColors.ControlBrushKey}}"
+                                    Background="{DynamicResource VBSystemColor.Btnface}"
                                     ClipToBounds="True"
                                     Cursor="No"
                                     AutomationProperties.Name="{CompiledBinding Name}"
@@ -118,16 +118,16 @@
                     <StackPanel Margin="2,1">
                         <TextBlock Text="{CompiledBinding ClassName}"
                                    TextTrimming="CharacterEllipsis"
-                                   Foreground="{DynamicResource {x:Static commonControls:SystemColors.GrayTextBrushKey}}" />
+                                   Foreground="{DynamicResource VBSystemColor.Graytext}" />
                         <TextBlock Text="{DynamicResource Str.Designer.Unmodelled.NotSupported}"
                                    IsVisible="{CompiledBinding !ViewOnly}"
                                    TextWrapping="Wrap"
-                                   Foreground="{DynamicResource {x:Static commonControls:SystemColors.GrayTextBrushKey}}" />
+                                   Foreground="{DynamicResource VBSystemColor.Graytext}" />
                         <!-- A control HexIDE runs though the designer only carries it: a CommonDialog or a Toolbar (#2327). -->
                         <TextBlock Text="{DynamicResource Str.Designer.Unmodelled.ViewOnly}"
                                    IsVisible="{CompiledBinding ViewOnly}"
                                    TextWrapping="Wrap"
-                                   Foreground="{DynamicResource {x:Static commonControls:SystemColors.GrayTextBrushKey}}" />
+                                   Foreground="{DynamicResource VBSystemColor.Graytext}" />
                     </StackPanel>
                 </Panel>
             </ClassicBorderDecorator>
@@ -178,7 +178,7 @@
                      frame size back into a client size (FormEditView.axaml.cs). -->
                 <ClassicBorderDecorator HorizontalAlignment="Left"
                                         VerticalAlignment="Top"
-                                        Background="{DynamicResource {x:Static commonControls:SystemColors.ControlBrushKey}}"
+                                        Background="{DynamicResource VBSystemColor.Btnface}"
                                         Margin="10"
                                         x:Name="FormContainer"
                                         PointerPressed="OnFormPressed"

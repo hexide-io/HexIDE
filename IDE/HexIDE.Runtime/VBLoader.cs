@@ -549,17 +549,16 @@ public class VBLoader
             Margin = new Thickness(2, 3),
             HorizontalAlignment = HorizontalAlignment.Stretch,
             VerticalAlignment = VerticalAlignment.Center,
-            // The 3-D shadow colour, which is what Win32 etches a menu separator in and what the IDE's own
-            // toolbar separators already use. Taken from the theme rather than written as a literal so it
-            // follows a dark theme pack, where a mid-grey rule on a dark menu would be as wrong as the
-            // near-black one this replaces.
+            // The 3-D shadow colour, which is what Win32 etches a menu separator in. Taken from the program's own
+            // system colours (#806), Button Shadow, rather than written as a literal: a theme pack restyles the
+            // IDE, not a running program's menus.
             //
             // A key that fails to resolve would leave the brush null and the rule invisible, which is exactly
             // the defect this started as. What makes that safe to rely on is the regression test: it asserts
             // the rule has a brush AND is wider than it is tall, against the same dictionaries the
             // application merges. If the key ever stops resolving, that fails rather than quietly shipping.
             [!TemplatedControl.BackgroundProperty] =
-                new DynamicResourceExtension(Classic.CommonControls.SystemColors.ControlDarkBrushKey),
+                new DynamicResourceExtension(VbSystemColor.Btnshadow.GetKey()),
             Template = new FuncControlTemplate<Separator>((separator, _) => new Border
             {
                 [!Border.BackgroundProperty] = separator[!TemplatedControl.BackgroundProperty],

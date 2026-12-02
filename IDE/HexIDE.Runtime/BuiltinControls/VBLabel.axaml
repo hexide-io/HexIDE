@@ -15,10 +15,10 @@
                     Name="PART_Border"
                     BorderThickness="2"
                     BorderStyle="Sunken"
-                    BorderDarkBrush="{DynamicResource {x:Static common:SystemColors.ControlDarkBrushKey}}"
-                    BorderDarkDarkBrush="{DynamicResource {x:Static common:SystemColors.ControlDarkDarkBrushKey}}"
-                    BorderLightBrush="{DynamicResource {x:Static common:SystemColors.ControlLightBrushKey}}"
-                    BorderLightLightBrush="{DynamicResource {x:Static common:SystemColors.ControlLightLightBrushKey}}">
+                    BorderDarkBrush="{DynamicResource VBSystemColor.Btnshadow}"
+                    BorderDarkDarkBrush="{DynamicResource VBSystemColor._3DDKSHADOW}"
+                    BorderLightBrush="{DynamicResource VBSystemColor._3DLIGHT}"
+                    BorderLightLightBrush="{DynamicResource VBSystemColor.Btnhighlight}">
                 </ClassicBorderDecorator>
             </ControlTemplate>
         </Setter>

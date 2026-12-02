@@ -84,9 +84,9 @@ public class TestApp : Application
         {
             Source = new Uri("avares://HexIDE/Automation/AccessKeyNames.axaml"),
         }) ; Console.Error.WriteLine("1085 probe: resource 4");
-        // As App.axaml does: the IDE's colours, the 25 VB6 system colours among them. A system colour is looked up on the
-        // application, not on a window, so without this every one fell back to DeepPink here, and a test comparing a
-        // painted pixel with vbButtonFace compared pink with pink (#908).
+        // As App.axaml does: the IDE's colours. A program's 25 system colours are the provider's own, registered below
+        // (#806); they're looked up on the application, not on a window, so without them every one fell back to DeepPink
+        // here, and a test comparing a painted pixel with vbButtonFace compared pink with pink (#908).
         Resources.MergedDictionaries.Add(new ResourceInclude(new Uri("avares://HexIDE.Integration.Tests/"))
         {
             Source = new Uri("avares://HexIDE/Themes/Classic.axaml"),
