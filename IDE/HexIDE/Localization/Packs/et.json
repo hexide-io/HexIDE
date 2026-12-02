@@ -1098,7 +1098,6 @@
     "Str.FindReplace.Msg.NotFound": "Otsitavat teksti '{0}' ei leitud.",
     "Str.FindReplace.Msg.ReadOnlyTextOnly": "Otsingutekst '{0}' esineb ainult kirjutuskaitstud tekstis, mille otsing vahele jätab, sest seda muudab ainult IDE.",
     "Str.FindReplace.Msg.ReplacementsSkippingReadOnlyText": "Tehti {0} asendust; {1} vastet jäeti vahele kirjutuskaitstud tekstis, mida muudab ainult IDE.",
-    "Str.FindReplace.Msg.ReplacementsMade": "Tehti {0} asendust.",
     "Str.FindReplace.Msg.ReplacementsWithFilesLeftOut": "Tehti {0} asendust; {1} faili jäeti välja, sest HexIDE ei saa neid veel täpselt salvestada.",
     "Str.FindReplace.Msg.InvalidPattern": "Vigane mustristring",
     "Str.FindReplace.Msg.UnmatchedBrackets": "Paariliseta nurksulud otsingustringis",

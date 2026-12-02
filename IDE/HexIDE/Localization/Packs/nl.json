@@ -1132,7 +1132,6 @@
     "Str.FindReplace.Msg.NotFound": "De zoektekst '{0}' is niet gevonden.",
     "Str.FindReplace.Msg.ReadOnlyTextOnly": "De zoektekst '{0}' komt alleen voor in alleen-lezen tekst, die bij het zoeken wordt overgeslagen omdat alleen de IDE deze wijzigt.",
     "Str.FindReplace.Msg.ReplacementsSkippingReadOnlyText": "{0} vervangingen uitgevoerd; {1} overeenkomsten overgeslagen in alleen-lezen tekst die alleen door de IDE wordt gewijzigd.",
-    "Str.FindReplace.Msg.ReplacementsMade": "{0} vervanging(en) uitgevoerd.",
     "Str.FindReplace.Msg.ReplacementsWithFilesLeftOut": "{0} vervangingen uitgevoerd; {1} bestanden overgeslagen omdat HexIDE ze nog niet getrouw kan opslaan.",
     "Str.FindReplace.Msg.InvalidPattern": "Ongeldige patroonreeks",
     "Str.FindReplace.Msg.UnmatchedBrackets": "Niet-overeenkomende vierkante haken in de zoekreeks",

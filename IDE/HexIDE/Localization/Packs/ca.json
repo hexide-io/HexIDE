@@ -1131,7 +1131,6 @@
     "Str.FindReplace.Msg.NotFound": "No s'ha trobat el text de cerca «{0}».",
     "Str.FindReplace.Msg.ReadOnlyTextOnly": "El text de cerca '{0}' només apareix en text de només lectura, que la cerca omet perquè només el modifica l'IDE.",
     "Str.FindReplace.Msg.ReplacementsSkippingReadOnlyText": "S'han fet {0} substitucions; s'han omès {1} coincidències en text de només lectura, que només modifica l'IDE.",
-    "Str.FindReplace.Msg.ReplacementsMade": "S'han fet {0} substitucions.",
     "Str.FindReplace.Msg.ReplacementsWithFilesLeftOut": "{0} substitucions fetes; {1} fitxers omesos perquè HexIDE encara no els pot desar fidelment.",
     "Str.FindReplace.Msg.InvalidPattern": "Cadena de patró no vàlida",
     "Str.FindReplace.Msg.UnmatchedBrackets": "Claudàtors sense parella a la cadena de cerca",

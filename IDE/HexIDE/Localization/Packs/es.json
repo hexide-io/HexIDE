@@ -1151,7 +1151,6 @@
     "Str.FindReplace.Msg.NotFound": "No se encontró el texto de búsqueda '{0}'.",
     "Str.FindReplace.Msg.ReadOnlyTextOnly": "El texto de búsqueda '{0}' solo aparece en texto de solo lectura, que la búsqueda omite porque solo lo modifica el IDE.",
     "Str.FindReplace.Msg.ReplacementsSkippingReadOnlyText": "Se realizaron {0} sustituciones; se omitieron {1} coincidencias en texto de solo lectura, que solo modifica el IDE.",
-    "Str.FindReplace.Msg.ReplacementsMade": "Se realizaron {0} reemplazo(s).",
     "Str.FindReplace.Msg.ReplacementsWithFilesLeftOut": "{0} reemplazos realizados; {1} archivos omitidos porque HexIDE aún no puede guardarlos fielmente.",
     "Str.FindReplace.Msg.InvalidPattern": "Cadena de patrón no válida",
     "Str.FindReplace.Msg.UnmatchedBrackets": "Corchetes sin pareja en la cadena de búsqueda",

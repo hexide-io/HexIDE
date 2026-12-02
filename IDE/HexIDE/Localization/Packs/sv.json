@@ -1093,7 +1093,6 @@
     "Str.FindReplace.Msg.NotFound": "Söktexten '{0}' hittades inte.",
     "Str.FindReplace.Msg.ReadOnlyTextOnly": "Söktexten '{0}' finns bara i skrivskyddad text, som sökningen hoppar över eftersom bara IDE:n ändrar den.",
     "Str.FindReplace.Msg.ReplacementsSkippingReadOnlyText": "{0} ersättningar gjorda; {1} träffar överhoppade i skrivskyddad text, som bara IDE:n ändrar.",
-    "Str.FindReplace.Msg.ReplacementsMade": "{0} ersättning(ar) gjorda.",
     "Str.FindReplace.Msg.ReplacementsWithFilesLeftOut": "{0} ersättningar gjorda; {1} filer utelämnades eftersom HexIDE ännu inte kan spara dem troget.",
     "Str.FindReplace.Msg.InvalidPattern": "Ogiltig mönstersträng",
     "Str.FindReplace.Msg.UnmatchedBrackets": "Omatchade hakparenteser i söksträngen",

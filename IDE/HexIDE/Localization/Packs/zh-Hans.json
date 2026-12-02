@@ -1146,7 +1146,6 @@
     "Str.FindReplace.Msg.NotFound": "未找到搜索文本“{0}”。",
     "Str.FindReplace.Msg.ReadOnlyTextOnly": "搜索文本 '{0}' 仅出现在只读文本中，查找会跳过这些文本，因为它们仅由 IDE 更改。",
     "Str.FindReplace.Msg.ReplacementsSkippingReadOnlyText": "已替换 {0} 处；跳过了只读文本中的 {1} 处匹配，这些文本仅由 IDE 更改。",
-    "Str.FindReplace.Msg.ReplacementsMade": "已完成 {0} 处替换。",
     "Str.FindReplace.Msg.ReplacementsWithFilesLeftOut": "已完成 {0} 处替换；已跳过 {1} 个文件，因为 HexIDE 尚无法忠实保存它们。",
     "Str.FindReplace.Msg.InvalidPattern": "模式字符串无效",
     "Str.FindReplace.Msg.UnmatchedBrackets": "搜索字符串中的方括号不匹配",

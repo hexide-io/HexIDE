@@ -1113,7 +1113,6 @@
     "Str.FindReplace.Msg.NotFound": "Hľadaný text '{0}' sa nenašiel.",
     "Str.FindReplace.Msg.ReadOnlyTextOnly": "Hľadaný text '{0}' sa nachádza iba v texte iba na čítanie, ktorý vyhľadávanie preskakuje, pretože ho mení iba IDE.",
     "Str.FindReplace.Msg.ReplacementsSkippingReadOnlyText": "Počet nahradení: {0}; preskočené zhody v texte iba na čítanie, ktorý mení iba IDE: {1}.",
-    "Str.FindReplace.Msg.ReplacementsMade": "Počet nahradení: {0}.",
     "Str.FindReplace.Msg.ReplacementsWithFilesLeftOut": "Vykonaných {0} nahradení; vynechaných {1} súborov, pretože ich HexIDE zatiaľ nedokáže verne uložiť.",
     "Str.FindReplace.Msg.InvalidPattern": "Neplatný reťazec vzoru",
     "Str.FindReplace.Msg.UnmatchedBrackets": "Nespárované hranaté zátvorky vo vyhľadávacom reťazci",

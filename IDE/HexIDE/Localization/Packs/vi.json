@@ -1093,7 +1093,6 @@
     "Str.FindReplace.Msg.NotFound": "Không tìm thấy văn bản tìm kiếm '{0}'.",
     "Str.FindReplace.Msg.ReadOnlyTextOnly": "Văn bản tìm kiếm '{0}' chỉ xuất hiện trong văn bản chỉ đọc, nơi thao tác tìm kiếm bỏ qua vì chỉ IDE mới thay đổi văn bản đó.",
     "Str.FindReplace.Msg.ReplacementsSkippingReadOnlyText": "Đã thay thế {0} lần; bỏ qua {1} kết quả trong văn bản chỉ đọc, nơi chỉ IDE mới thay đổi.",
-    "Str.FindReplace.Msg.ReplacementsMade": "Đã thực hiện {0} lần thay thế.",
     "Str.FindReplace.Msg.ReplacementsWithFilesLeftOut": "Đã thực hiện {0} lần thay thế; bỏ qua {1} tệp vì HexIDE chưa thể lưu chúng một cách trung thực.",
     "Str.FindReplace.Msg.InvalidPattern": "Chuỗi mẫu không hợp lệ",
     "Str.FindReplace.Msg.UnmatchedBrackets": "Dấu ngoặc vuông không khớp trong chuỗi tìm kiếm",

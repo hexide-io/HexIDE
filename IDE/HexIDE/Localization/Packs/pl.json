@@ -1132,7 +1132,6 @@
     "Str.FindReplace.Msg.NotFound": "Nie znaleziono szukanego tekstu „{0}”.",
     "Str.FindReplace.Msg.ReadOnlyTextOnly": "Szukany tekst '{0}' występuje wyłącznie w tekście tylko do odczytu, który wyszukiwanie pomija, ponieważ zmienia go tylko IDE.",
     "Str.FindReplace.Msg.ReplacementsSkippingReadOnlyText": "Wykonano {0} zamian; pominięto {1} dopasowań w tekście tylko do odczytu, który zmienia tylko IDE.",
-    "Str.FindReplace.Msg.ReplacementsMade": "Liczba dokonanych zamian: {0}.",
     "Str.FindReplace.Msg.ReplacementsWithFilesLeftOut": "Wykonano {0} zamian; pominięto {1} plików, ponieważ HexIDE nie potrafi ich jeszcze wiernie zapisać.",
     "Str.FindReplace.Msg.InvalidPattern": "Nieprawidłowy ciąg wzorca",
     "Str.FindReplace.Msg.UnmatchedBrackets": "Niedopasowane nawiasy kwadratowe w ciągu wyszukiwania",

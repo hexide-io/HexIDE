@@ -1093,7 +1093,6 @@
     "Str.FindReplace.Msg.NotFound": "ไม่พบข้อความที่ค้นหา '{0}'",
     "Str.FindReplace.Msg.ReadOnlyTextOnly": "ข้อความค้นหา '{0}' ปรากฏเฉพาะในข้อความอ่านอย่างเดียว ซึ่งการค้นหาจะข้ามไปเพราะมีเพียง IDE ที่แก้ไขได้",
     "Str.FindReplace.Msg.ReplacementsSkippingReadOnlyText": "แทนที่ {0} รายการ ข้ามรายการที่ตรงกัน {1} รายการในข้อความอ่านอย่างเดียว ซึ่งมีเพียง IDE ที่แก้ไขได้",
-    "Str.FindReplace.Msg.ReplacementsMade": "แทนที่แล้ว {0} รายการ",
     "Str.FindReplace.Msg.ReplacementsWithFilesLeftOut": "แทนที่แล้ว {0} รายการ; ข้าม {1} ไฟล์เนื่องจาก HexIDE ยังไม่สามารถบันทึกไฟล์เหล่านี้ได้อย่างครบถ้วนถูกต้อง",
     "Str.FindReplace.Msg.InvalidPattern": "สตริงรูปแบบไม่ถูกต้อง",
     "Str.FindReplace.Msg.UnmatchedBrackets": "วงเล็บเหลี่ยมในสตริงค้นหาไม่เข้าคู่กัน",

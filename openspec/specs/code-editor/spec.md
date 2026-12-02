@@ -1048,10 +1048,11 @@ initial caret. These scopes SHALL complete without a wrap prompt.
 - **AND** a press in a different document or another reset condition from a module search starts a new search
 
 ### Requirement: Replace All SHALL confirm changes across files
-Before Replace All changes matches in more than one document, it SHALL ask for confirmation.
-Refusal SHALL leave every buffer unchanged and SHALL NOT open closed editors for replacement.
-Accepted replacement SHALL edit live editor buffers, leaving saving to the developer. All replacements
-in each window SHALL form one undo step; each window SHALL keep its own undo history.
+Replace All SHALL confirm before editing multiple documents. Refusal SHALL leave buffers unchanged
+and SHALL NOT open closed editors. Replacements SHALL edit live buffers for the developer to save,
+with one undo step per window and independent undo histories. Outside Current Module and Current
+Procedure, when all matches are replaced, Replace All SHALL report "The specified region has been
+searched." and the count, singular for one, in a box titled with the IDE's display name.
 
 #### Scenario: Undo after replacement across files
 - **WHEN** Replace All changes several matches in each of two windows
@@ -1060,6 +1061,12 @@ in each window SHALL form one undo step; each window SHALL keep its own undo his
 #### Scenario: Cross-file replacement is cancelled
 - **WHEN** matches exist in multiple files and the developer refuses confirmation
 - **THEN** no file is opened or changed by replacement
+
+#### Scenario: Replace All reports the count in Selected Text
+- **GIVEN** the lines `s = "abab"` and `s = "ab"` are selected, with the caret at the selection's end
+- **WHEN** Replace All replaces `ab` with `X` in Selected Text, searching Down
+- **THEN** the lines become `s = "XX"` and `s = "X"`, with no wrap prompt
+- **AND** the box titled with the IDE's display name says "The specified region has been searched. 3 replacements were made." ([oracle row A1](../../../docs/vb6-fidelity-oracle/find-next-where-the-next-search-starts.md#selected-text-and-current-project))
 
 ### Requirement: Sticky scroll shows enclosing block headers
 The code window SHALL pin the headers of language-server folding ranges enclosing its top visible code

@@ -1093,7 +1093,6 @@
     "Str.FindReplace.Msg.NotFound": "Искомый текст '{0}' не найден.",
     "Str.FindReplace.Msg.ReadOnlyTextOnly": "Искомый текст '{0}' встречается только в тексте только для чтения, который поиск пропускает, поскольку его изменяет только IDE.",
     "Str.FindReplace.Msg.ReplacementsSkippingReadOnlyText": "Выполнено замен: {0}; пропущено совпадений в тексте только для чтения: {1}. Этот текст изменяет только IDE.",
-    "Str.FindReplace.Msg.ReplacementsMade": "Выполнено замен: {0}.",
     "Str.FindReplace.Msg.ReplacementsWithFilesLeftOut": "Выполнено замен: {0}; пропущено файлов: {1}, поскольку HexIDE пока не может сохранить их точно.",
     "Str.FindReplace.Msg.InvalidPattern": "Недопустимая строка шаблона",
     "Str.FindReplace.Msg.UnmatchedBrackets": "Непарные квадратные скобки в строке поиска",

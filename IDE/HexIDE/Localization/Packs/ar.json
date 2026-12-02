@@ -1151,7 +1151,6 @@
     "Str.FindReplace.Msg.NotFound": "لم يتم العثور على نص البحث '{0}'.",
     "Str.FindReplace.Msg.ReadOnlyTextOnly": "يظهر نص البحث '{0}' فقط في نص للقراءة فقط، يتخطاه البحث لأن بيئة التطوير وحدها تعدّله.",
     "Str.FindReplace.Msg.ReplacementsSkippingReadOnlyText": "تم إجراء {0} استبدال؛ تم تخطي {1} تطابق في نص للقراءة فقط، لا تعدّله إلا بيئة التطوير.",
-    "Str.FindReplace.Msg.ReplacementsMade": "تم إجراء {0} عملية استبدال.",
     "Str.FindReplace.Msg.ReplacementsWithFilesLeftOut": "تم إجراء {0} استبدال؛ تم استبعاد {1} ملف لأن HexIDE لا يستطيع حفظها بأمانة بعد.",
     "Str.FindReplace.Msg.InvalidPattern": "سلسلة نمط غير صالحة",
     "Str.FindReplace.Msg.UnmatchedBrackets": "أقواس مربعة غير متطابقة في سلسلة البحث",
