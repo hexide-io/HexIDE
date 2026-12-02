@@ -7,6 +7,7 @@ using HexIDE.Forms.ViewModels;
 using HexIDE.IDE;
 using HexIDE.Language;
 using HexIDE.Localization;
+using HexIDE.Tests.Localization;
 
 namespace HexIDE.Tests.ViewModels;
 
@@ -215,6 +216,7 @@ public class ProcedureAttributesViewModelTests
         var d = new Dialog(Source);
         d.HelpContextId = 1.5m;
         d.CanApply.Should().BeFalse();
+        d.ShowsRefusal("Str.Dialog.ProcedureAttributes.Refused.HelpFraction");
         d.Apply();
         d.Text.Should().Be(Source);
     }
@@ -231,6 +233,8 @@ public class ProcedureAttributesViewModelTests
         var d = new Dialog(Source);
         d.HelpContextId = decimal.Parse(value, System.Globalization.CultureInfo.InvariantCulture);
         d.CanApply.Should().Be(written);
+        if (written) d.Refusal.Should().BeEmpty();
+        else d.ShowsRefusal("Str.Dialog.ProcedureAttributes.Refused.HelpRange");
         d.Apply();
         d.Text.Should().Be(written ? InsertAfterFirstLine(Source, $"Attribute Total.VB_HelpID = {value}\n") : Source);
     }
@@ -311,6 +315,7 @@ public class ProcedureAttributesViewModelTests
         var d = new Dialog(Source);
         d.Description = description;
         d.CanApply.Should().BeFalse();
+        d.ShowsRefusal("Str.Dialog.ProcedureAttributes.Refused.Description");
         d.Apply();
         d.Text.Should().Be(Source);
     }
@@ -324,6 +329,7 @@ public class ProcedureAttributesViewModelTests
         var d = new Dialog(source);
         d.Description = "Description";
         d.CanApply.Should().BeFalse();
+        d.ShowsRefusal("Str.Dialog.ProcedureAttributes.Refused.Name");
         d.Apply();
         d.Text.Should().Be(source);
     }
@@ -336,6 +342,7 @@ public class ProcedureAttributesViewModelTests
         var d = new Dialog(Source);
         d.ProcedureId = id;
         d.CanApply.Should().BeFalse();
+        d.ShowsRefusal("Str.Dialog.ProcedureAttributes.Refused.ProcedureId");
         d.Apply();
         d.Text.Should().Be(Source);
     }
@@ -371,6 +378,7 @@ public class ProcedureAttributesViewModelTests
         var d = new Dialog(LetGet);
         d.SetField(field, value);
         d.CanApply.Should().BeFalse();
+        d.ShowsRefusal("Str.Dialog.ProcedureAttributes.Refused.FreshProperty");
         d.Apply();
         d.Text.Should().Be(LetGet);
     }
@@ -401,8 +409,25 @@ public class ProcedureAttributesViewModelTests
         var before = d.Text;
         d.Hide = true;
         d.CanApply.Should().BeFalse();
+        d.ShowsRefusal("Str.Dialog.ProcedureAttributes.Refused.Flags");
         d.Apply();
         d.Text.Should().Be(before);
+    }
+
+    [AvaloniaFact]
+    public void Unreadable_flags_are_explained_before_any_edit()
+    {
+        var d = new Dialog(InsertAfterFirstLine(Source, "Attribute Total.VB_MemberFlags = \"unknown\"\n"));
+        d.CanApply.Should().BeTrue();
+        d.ShowsRefusal("Str.Dialog.ProcedureAttributes.Refused.Flags");
+    }
+
+    [AvaloniaFact]
+    public void An_accepted_edit_shows_no_refusal()
+    {
+        var d = new Dialog(Source);
+        d.Description = "Running total.";
+        d.Refusal.Should().BeEmpty();
     }
 
     [AvaloniaTheory]
@@ -459,6 +484,12 @@ public class ProcedureAttributesViewModelTests
         public string None => Get<string>(nameof(None));
         public string Default => Get<string>(nameof(Default));
         public bool CanApply => Get<bool>(nameof(CanApply));
+        public string Refusal => Get<string>(nameof(Refusal));
+        public void ShowsRefusal(string key)
+        {
+            Refusal.Should().Be(key);
+            InTreeLanguagePacks.Merged("en").Should().ContainKey(key);
+        }
         public bool CanEditUiDefault => Get<bool>(nameof(CanEditUiDefault));
         public IReadOnlyList<string> Members => Get<IReadOnlyList<string>>(nameof(Members));
         public IReadOnlyList<string> ProcedureIds => Get<IReadOnlyList<string>>(nameof(ProcedureIds));

@@ -92,8 +92,10 @@ public static class ProjectTreeBuilder
         string? dir;
         try
         {
-            var full = Path.GetFullPath(absolutePath);
-            var rel = Path.GetRelativePath(anchorDir, full);
+            // By text alone: a kept member's path is the project file's, and expanding a short name in it would go through
+            // a link on the way to a network host, one 21 s wait per member as the Explorer is built (#6115).
+            var full = HexIDE.IO.LocalPath.FullPath(absolutePath);
+            var rel = HexIDE.IO.LocalPath.RelativePath(anchorDir, full);
             if (Path.IsPathRooted(rel))
             {
                 // Different drive or UNC — GetRelativePath returns the input unchanged because no

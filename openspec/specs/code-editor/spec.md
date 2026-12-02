@@ -25,6 +25,9 @@ selection change SHALL write pending values through the code window's protection
 Cancel SHALL discard pending values. The advanced fields SHALL be expandable, and User Interface Default
 SHALL be disabled for a class function.
 
+The English captions SHALL use the [measured VB6 access keys](../../../docs/vb6-fidelity-oracle/member-attributes-where-vb6-attaches-them-and-what-its-ide-writes.md#what-the-ide-writes).
+Access keys SHALL be unique among the dialog's captions in each shipped language and region.
+
 Output SHALL follow [the measured VB6 dialog output](../../../docs/vb6-fidelity-oracle/member-attributes-where-vb6-attaches-them-and-what-its-ide-writes.md#what-the-ide-writes):
 declared casing, doubled string quotes, a 254-character description limit, decimal IDs, lowercase hex flags,
 kind-specific order and declaration-order grouping. Clearing a field SHALL remove its line. Existing runs
@@ -43,10 +46,19 @@ holding a non-ASCII or control character (#6077). It covers a fractional Help Co
 (#6077), an unsupported qualifier, and a change to flags it cannot read. Existing unmeasured data SHALL remain
 intact when another field changes.
 
+The dialog SHALL name the field and reason for a refused value in the IDE's language. With no refused
+value, it SHALL explain why the flag fields are disabled if the member's flags cannot be read. Otherwise
+the refusal line SHALL be empty.
+
 #### Scenario: Describe a class member and undo
 - **WHEN** the developer opens Tools → Procedure Attributes on a public class member, sets a description and confirms
 - **THEN** the member's protected attribute run SHALL be updated in the open buffer
 - **AND** Undo SHALL restore the complete previous buffer in one step
+
+#### Scenario: Explain a refused description
+- **WHEN** the developer enters `Café` as the description of a public class member
+- **THEN** OK and Apply SHALL be disabled
+- **AND** the refusal line SHALL name Description and explain the character restriction in the IDE's language
 
 #### Scenario: Preserve unsupported metadata
 - **WHEN** Hide is cleared on a member with `VB_MemberFlags = "127c"` and a ProcData line
@@ -55,6 +67,14 @@ intact when another field changes.
 #### Scenario: A fresh Let-then-Get property described and made the default
 - **WHEN** Description and Procedure ID `(Default)` are set together on a property with no run whose Let comes before its Get
 - **THEN** the run SHALL go under the Let, the first accessor, and not under the Get as VB6's dialog puts it
+
+#### Scenario: Focus Help Context ID with its English access key
+- **WHEN** the developer presses Alt+C in the English Procedure Attributes dialog
+- **THEN** the Help Context ID input SHALL receive focus
+
+#### Scenario: Expand Advanced with its English access key
+- **WHEN** the developer presses Alt+V while the Advanced section of the English dialog is collapsed
+- **THEN** the section SHALL expand
 
 ### Requirement: Inline debug values beside visible code
 The code window SHALL request server inline values for each pane's visible lines while the debugger is
