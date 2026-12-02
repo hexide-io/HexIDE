@@ -1,3 +1,4 @@
+using System.Globalization;
 using HexIDE.Runtime.BuiltinTypes;
 using HexIDE.Runtime.Components;
 using HexIDE.Runtime.ProjectElements;
@@ -30,15 +31,79 @@ public class FormPositionValueTests
     }
 
     [Theory]
-    [InlineData(120, 120)]
-    [InlineData(100.5, 100)]
-    public void An_edited_position_saves_whole_twips_and_keeps_the_other_source_line(double edited, int saved)
+    [InlineData(120, "120")]
+    [InlineData(100.5, "100")]
+    // Rounded to 100006, a whole twip, so it takes the exponent form (#6141).
+    [InlineData(100005.5, "1.00006e5")]
+    public void An_edited_position_saves_whole_twips_and_keeps_the_other_source_line(double edited, string saved)
     {
         var form = Load(Source);
         form.Components[1].SetProperty(VBProperties.LeftProperty, edited / VBScaleModeExtensions.PixelToTwips);
 
         new FormSerializer().Serialize(form, "Form1.frm").frmText.Should()
             .Be(Source.Replace(LeftLine, $"      Left            =   {saved}"));
+    }
+
+    // The six measured rows are from https://github.com/hexide-io/HexIDE/pull/6133.
+    // Fractional twips and values needing more than six digits keep their text (#6141).
+    [Theory]
+    [InlineData(99990, "99990")]
+    [InlineData(100005, "1.00005e5")]
+    [InlineData(200010, "2.00010e5")]
+    [InlineData(-100005, "-1.00005e5")]
+    [InlineData(245745, "2.45745e5")]
+    [InlineData(-245760, "-2.45760e5")]
+    [InlineData(1000000, "1000000")]
+    [InlineData(1234567, "1234567")]
+    [InlineData(100005.5, "100005.5")]
+    public void A_changed_control_position_saves_in_exponent_form_only_for_six_digit_whole_twips(double twips, string saved)
+    {
+        var form = Load(Source.Replace(LeftLine + "\r\n", ""));
+        form.Components[1].SetProperty(VBProperties.LeftProperty, twips / VBScaleModeExtensions.PixelToTwips);
+
+        new FormSerializer().Serialize(form, "Form1.frm").frmText.Should()
+            .Be(Source.Replace(LeftLine, $"      Left            =   {saved}"));
+    }
+
+    [Fact]
+    public async Task An_exponent_position_uses_a_dot_under_de_DE()
+    {
+        var form = Load(Source);
+        form.Components[1].SetProperty(VBProperties.LeftProperty, 245745d / VBScaleModeExtensions.PixelToTwips);
+
+        var saved = await Task.Run(() =>
+        {
+            var thread = Thread.CurrentThread;
+            var previous = thread.CurrentCulture;
+            try
+            {
+                thread.CurrentCulture = CultureInfo.GetCultureInfo("de-DE");
+                return new FormSerializer().Serialize(form, "Form1.frm").frmText;
+            }
+            finally
+            {
+                thread.CurrentCulture = previous;
+            }
+        }, TestContext.Current.CancellationToken);
+
+        saved.Should().Be(Source.Replace(LeftLine, "      Left            =   2.45745e5"));
+    }
+
+    [Fact]
+    public void An_exponent_position_loads_as_twips_and_saves_verbatim_until_moved()
+    {
+        var source = Source.Replace(LeftLine, "      Left = 1.00005e5");
+        var form = Load(source);
+        var button = form.Components[1];
+        var serializer = new FormSerializer();
+
+        button.GetPropertyOrDefault(VBProperties.LeftProperty).Should().Be(100005d / VBScaleModeExtensions.PixelToTwips);
+        serializer.Serialize(form, "Form1.frm").frmText.Should().Be(source);
+
+        button.SetProperty(VBProperties.LeftProperty, 100006d / VBScaleModeExtensions.PixelToTwips);
+
+        serializer.Serialize(form, "Form1.frm").frmText.Should()
+            .Be(Source.Replace(LeftLine, "      Left            =   1.00006e5"));
     }
 
     [Fact]

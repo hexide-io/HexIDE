@@ -225,6 +225,13 @@ provider's converted pixels. Accepted values SHALL be converted using the regist
 clamped in the model to −16384 through 16383 pixels for Left and Top, or 0 through 16383 pixels for
 Width and Height.
 
+For a control's position or size of 100000 through 999999 whole twips in magnitude, the designer
+SHALL save edited values with six significant digits, trailing zeros kept, and a lowercase `e5`.
+The Properties window SHALL use the same spelling for rows in twips. An unchanged position SHALL
+retain its file spelling.
+The threshold is fitted between the measured saves of `99990` and `100005`.
+[Oracle PR #6133](https://github.com/hexide-io/HexIDE/pull/6133)
+
 #### Scenario: A position within Single and signed Long range exceeds the designer's pixel bounds
 
 - **GIVEN** a control on a twips form at 15 twips per pixel ([oracle PR #6133](https://github.com/hexide-io/HexIDE/pull/6133))
@@ -233,16 +240,23 @@ Width and Height.
 - **AND** the Properties window shows the clamped value without a dialog, and automation reports the clamp
 - **AND** a Left or Top whose Single is exactly −2³¹ clamps to −16384 pixels ([#5762](https://github.com/hexide-io/HexIDE/issues/5762))
 
+#### Scenario: Show and save a large control position in exponent form
+
+- **GIVEN** a control on a twips form at 15 twips per pixel
+- **WHEN** Width `300000` or Left `-300000` is entered in the Properties window and the form is saved
+- **THEN** the row and the saved property line show `2.45745e5` or `-2.45760e5`, respectively
+- **AND** pressing Enter again on the unchanged row keeps its value
+
 #### Scenario: The Single is outside the signed Long range
 
 - **WHEN** the Single is at least 2³¹ or below −2³¹
-- **THEN** the Properties window shows localized "Overflow", or automation reports "Overflow" and that nothing changed
+- **THEN** the Properties window shows localized "Overflow" with a warning icon, or automation reports "Overflow" and that nothing changed
 - **AND** the property, undo history and saved form remain unchanged
 
 #### Scenario: The twips value exceeds Single range
 
 - **WHEN** a numeric value cannot be represented as a finite Single
-- **THEN** the Properties window shows localized "Invalid property value", or automation reports "Invalid property value" and that nothing changed
+- **THEN** the Properties window shows localized "Invalid property value" with an error icon, or automation reports "Invalid property value" and that nothing changed
 - **AND** the property, undo history and saved form remain unchanged
 
 
