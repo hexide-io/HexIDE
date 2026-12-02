@@ -130,10 +130,26 @@ public class ProcedureAttributesDialogTests
             var content = dialog.GetVisualDescendants().OfType<UserControl>()
                 .Single(c => c.GetType().Name == "ProcedureAttributesView");
             var description = content.FindControl<TextBox>("DescriptionBox")!;
+            var ok = content.FindControl<Button>("OkButton")!;
+            var apply = content.FindControl<Button>("ApplyButton")!;
+            var refusal = content.FindControl<TextBlock>("RefusalText")!;
+            var width = dialog.ClientSize.Width;
             // Enter presses OK rather than typing a line break, which an attribute line can't hold (#6077).
             description.Focus().Should().BeTrue();
+            dialog.KeyTextInput("Café");
+            Pump();
+            ok.IsEnabled.Should().BeFalse();
+            apply.IsEnabled.Should().BeFalse();
+            refusal.Text.Should().Be("Description: line breaks, other control characters and characters outside ASCII aren't supported yet.");
+            // The dialog sizes to its content: the refusal wraps under the fields rather than widening it.
+            dialog.ClientSize.Width.Should().Be(width);
+            refusal.Bounds.Width.Should().BeLessThanOrEqualTo(description.Bounds.Width);
+            description.SelectAll();
             dialog.KeyTextInput("Running total.");
             Pump();
+            refusal.Text.Should().BeEmpty();
+            ok.IsEnabled.Should().BeTrue();
+            apply.IsEnabled.Should().BeTrue();
             // No key release: OK closes the dialog on the press.
             dialog.KeyPress(Key.Enter, RawInputModifiers.None, PhysicalKey.Enter, null);
             Pump();
@@ -152,6 +168,36 @@ public class ProcedureAttributesDialogTests
             view.DataContext = null;
             Application.Current.DataTemplates.Remove(locator);
         }
+    }
+
+    // A member whose flags can't be read opens the dialog with their explanation showing. The dialog sizes to its content,
+    // so the explanation has to wrap under the fields: measured at full length, it widened the dialog to fit (#6085).
+    [AvaloniaFact]
+    public void A_refusal_shown_on_opening_wraps_rather_than_widening_the_dialog()
+    {
+        const string plain = "Public Sub Total()\nEnd Sub\n";
+        const string opaque = "Public Sub Total()\nAttribute Total.VB_MemberFlags = \"unknown\"\nEnd Sub\n";
+        OpenedWidth(opaque, out var refusal).Should().Be(OpenedWidth(plain, out _));
+        refusal.Should().StartWith("Hide this member and User Interface Default:");
+    }
+
+    private static double OpenedWidth(string source, out string refusal)
+    {
+        Dictionary<string, string> english;
+        using (var stream = Avalonia.Platform.AssetLoader.Open(new Uri("avares://HexIDE/Localization/Packs/en.json")))
+            english = System.Text.Json.JsonSerializer.Deserialize(stream, LocalizationJsonContext.Default.LanguagePackRecord)!.Strings!;
+        var localization = Substitute.For<ILocalizationService>();
+        localization.GetString(Arg.Any<string>()).Returns(c => english.GetValueOrDefault(c.Arg<string>(), c.Arg<string>()));
+        var vm = new ProcedureAttributesViewModel(source, 0, 0, true, (_, _) => true, localization);
+        var window = new Window { Content = new ProcedureAttributesView { DataContext = vm }, SizeToContent = SizeToContent.WidthAndHeight };
+        try
+        {
+            window.Show();
+            Pump();
+            refusal = vm.Refusal;
+            return window.ClientSize.Width;
+        }
+        finally { window.Close(); }
     }
 
     private static void Pump()
