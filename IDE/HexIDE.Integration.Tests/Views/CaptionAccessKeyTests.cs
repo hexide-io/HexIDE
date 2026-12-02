@@ -146,7 +146,7 @@ public class CaptionAccessKeyTests
     private static ProcedureAttributesView CreateProcedureAttributesView() => new()
     {
         DataContext = new ProcedureAttributesViewModel("Public Sub ShowTotal()\r\nEnd Sub\r\n",
-            0, 0, true, (_, _) => true, Substitute.For<ILocalizationService>()),
+            0, 0, (_, _) => true, Substitute.For<ILocalizationService>()),
     };
 
     [AvaloniaFact]

@@ -74,8 +74,11 @@ public class ProcedureAttributesDialogTests
         finally { window.Close(); view.DataContext = null; }
     }
 
-    [AvaloniaFact]
-    public async Task Tools_dialog_writes_the_class_buffer_and_Undo_restores_it()
+    [AvaloniaTheory]
+    [InlineData(ModuleKind.ClassModule, "Public Function Total() As Long", "Total", "Total = 1", "End Function")]
+    [InlineData(ModuleKind.StandardModule, "Sub Main()", "Main", "Debug.Print 1", "End Sub")]
+    public async Task Tools_dialog_writes_the_module_buffer_and_Undo_restores_it(
+        ModuleKind kind, string signature, string name, string statement, string end)
     {
         await using var owned = new RealComposition();
         var localization = owned.Composition.LocalizationService;
@@ -101,8 +104,8 @@ public class ProcedureAttributesDialogTests
             Substitute.For<IProjectService>(), Substitute.For<IEventBus>(), Substitute.For<ILspClient>(), settings,
             Substitute.For<IStatusBarService>(), new BookmarkService(), new BreakpointService(),
             Substitute.For<IDebugController>(), new RunScope(), localization);
-        var module = new ModuleDefinition(new ProjectDefinition(VBProjectType.EXE, "P"), "Ledger", ModuleKind.ClassModule);
-        module.UpdateCode("Public Function Total() As Long\r\n    Total = 1\r\nEnd Function\r\n");
+        var module = new ModuleDefinition(new ProjectDefinition(VBProjectType.EXE, "P"), "Ledger", kind);
+        module.UpdateCode($"{signature}\r\n    {statement}\r\n{end}\r\n");
         vm.Initialize(module);
         var before = vm.Document.Text;
         var view = new CodeEditorView { DataContext = vm };
@@ -118,7 +121,7 @@ public class ProcedureAttributesDialogTests
             window.Show();
             Pump();
             var editor = view.FindControl<TextEditor>("TextEditor")!;
-            editor.TextArea.Caret.Offset = before.IndexOf("Total =", StringComparison.Ordinal);
+            editor.TextArea.Caret.Offset = before.IndexOf(statement, StringComparison.Ordinal);
             editor.TextArea.Focus().Should().BeTrue();
             Pump();
             tools.IsSubMenuOpen = true;
@@ -133,6 +136,15 @@ public class ProcedureAttributesDialogTests
             var ok = content.FindControl<Button>("OkButton")!;
             var apply = content.FindControl<Button>("ApplyButton")!;
             var refusal = content.FindControl<TextBlock>("RefusalText")!;
+            description.Focus().Should().BeTrue();
+            dialog.KeyPress(Key.V, RawInputModifiers.Alt, PhysicalKey.V, "v");
+            dialog.KeyRelease(Key.V, RawInputModifiers.Alt, PhysicalKey.V, "v");
+            Pump();
+            var uiDefaultCaption = localization.GetString("Str.Dialog.ProcedureAttributes.UiDefault");
+            var uiDefault = content.GetVisualDescendants().OfType<CheckBox>().Single(box => Equals(box.Content, uiDefaultCaption));
+            uiDefault.IsVisible.Should().BeTrue();
+            uiDefault.IsEffectivelyEnabled.Should().BeFalse();
+            content.FindControl<CheckBox>("HideMemberBox")!.IsEffectivelyEnabled.Should().BeTrue();
             var width = dialog.ClientSize.Width;
             // Enter presses OK rather than typing a line break, which an attribute line can't hold (#6077).
             description.Focus().Should().BeTrue();
@@ -154,11 +166,11 @@ public class ProcedureAttributesDialogTests
             dialog.KeyPress(Key.Enter, RawInputModifiers.None, PhysicalKey.Enter, null);
             Pump();
             window.OwnedWindows.Should().BeEmpty();
-            vm.Document.Text.Should().Be(before.Replace("Public Function Total() As Long\r\n",
-                "Public Function Total() As Long\r\nAttribute Total.VB_Description = \"Running total.\"\r\n"));
+            vm.Document.Text.Should().Be(before.Replace($"{signature}\r\n",
+                $"{signature}\r\nAttribute {name}.VB_Description = \"Running total.\"\r\n"));
             editor.Undo();
             vm.Document.Text.Should().Be(before);
-            vm.IsReadOnlyRegion(before.IndexOf("Total", StringComparison.Ordinal), 5).Should().BeFalse();
+            vm.IsReadOnlyRegion(before.IndexOf(name, StringComparison.Ordinal), name.Length).Should().BeFalse();
         }
         finally
         {
@@ -188,7 +200,7 @@ public class ProcedureAttributesDialogTests
             english = System.Text.Json.JsonSerializer.Deserialize(stream, LocalizationJsonContext.Default.LanguagePackRecord)!.Strings!;
         var localization = Substitute.For<ILocalizationService>();
         localization.GetString(Arg.Any<string>()).Returns(c => english.GetValueOrDefault(c.Arg<string>(), c.Arg<string>()));
-        var vm = new ProcedureAttributesViewModel(source, 0, 0, true, (_, _) => true, localization);
+        var vm = new ProcedureAttributesViewModel(source, 0, 0, (_, _) => true, localization);
         var window = new Window { Content = new ProcedureAttributesView { DataContext = vm }, SizeToContent = SizeToContent.WidthAndHeight };
         try
         {

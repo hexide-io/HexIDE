@@ -19,7 +19,6 @@ internal partial class ProcedureAttributesViewModel : ObservableObject, IDialog
     private const string FlagsRefusalKey = "Str.Dialog.ProcedureAttributes.Refused.Flags";
     private const RegexOptions KeywordOptions = RegexOptions.IgnoreCase | RegexOptions.CultureInvariant;
     private readonly int prefixLength;
-    private readonly bool classModule;
     private readonly Func<string, IReadOnlyList<TextChange>, bool> write;
     private readonly ILocalizationService localization;
     private string text;
@@ -60,12 +59,11 @@ internal partial class ProcedureAttributesViewModel : ObservableObject, IDialog
         }
     }
 
-    public ProcedureAttributesViewModel(string text, int prefixLength, int caret, bool classModule,
+    public ProcedureAttributesViewModel(string text, int prefixLength, int caret,
         Func<string, IReadOnlyList<TextChange>, bool> write, ILocalizationService localization)
     {
         this.text = text;
         this.prefixLength = prefixLength;
-        this.classModule = classModule;
         this.write = write;
         this.localization = localization;
         var snapshot = new TextDocument(text);
@@ -109,7 +107,7 @@ internal partial class ProcedureAttributesViewModel : ObservableObject, IDialog
         var flags = ReadFlags(flagsValue);
         Hide = (flags & 0x40) != 0;
         UiDefault = (flags & 0x200) != 0;
-        CanEditUiDefault = CanEditFlags && members.Length > 0 && !(classModule && IsFunction(text, members[0]));
+        CanEditUiDefault = CanEditFlags && members.Length > 0 && !IsSubOrFunction(text, members[0]);
         OnPropertyChanged(nameof(CanEditUiDefault));
         OnPropertyChanged(nameof(CanEditFlags));
         loaded = (Description, HelpContextId, ProcedureId, Hide, UiDefault);
@@ -300,8 +298,12 @@ internal partial class ProcedureAttributesViewModel : ObservableObject, IDialog
             || Regex.IsMatch(prefix, @"^\s*(Public|Global)\b", KeywordOptions);
     }
 
-    private static bool IsFunction(string source, MemberDeclaration member) =>
-        Regex.IsMatch(DeclarationPrefix(source, member), @"\bFunction\s*$", KeywordOptions);
+    private static bool IsSubOrFunction(string source, MemberDeclaration member)
+    {
+        // A continuation between the keyword and the name is whitespace.
+        var prefix = Regex.Replace(DeclarationPrefix(source, member), @"[^\S\r\n]+_[^\S\r\n]*(?:\r\n?|\n)", " ");
+        return Regex.IsMatch(prefix, @"\b(Sub|Function)\s*$", KeywordOptions);
+    }
 
     internal static int DeclarationEnd(TextDocument document, int nameOffset)
     {
