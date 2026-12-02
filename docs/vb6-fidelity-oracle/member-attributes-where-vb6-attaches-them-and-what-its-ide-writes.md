@@ -460,8 +460,32 @@ No two controls share a key. Apply was greyed with nothing changed, and Advanced
 
 **In that standard module, User Interface Default was disabled for `Sub Main`.** So were the property page, the
 category, Don't show in Property Browser and the whole Data Binding group; Hide this member was the only attribute
-enabled. That is one member of one module kind. A standard module's `Function` or `Public` variable, and a form's
-members, were not tried.
+enabled. That was one member of one module kind; the next paragraph adds eight more.
+
+**What decides User Interface Default is the kind of member, not the kind of module** (2026-12-02, for #6086). Same
+build, guest and driver, which now also reads each control's enabled state with `IsWindowEnabled` after Advanced >>
+is pressed. Each of nine projects held one module with one public member, and the Name list showed that member:
+
+| Module | Member | User Interface Default | Don't show in Property Browser, the page, the category, Property is data bound |
+|---|---|---|---|
+| standard | `Sub Main()` | disabled | disabled |
+| standard | `Public Function F() As Long` | disabled | disabled |
+| standard | `Public V As Long` | **enabled** | enabled |
+| class | `Public Sub S()` | **disabled** | disabled |
+| class | `Public Property Get P() As Long` | enabled | enabled |
+| class | `Public Event E()` | enabled | disabled |
+| form | `Public Sub S()` | disabled | disabled |
+| form | `Public V As Long` | enabled | enabled |
+| UserControl | `Public Sub S()` | disabled | disabled |
+
+Hide this member was enabled in all nine. The rest of the Data Binding group (DataField, the DataBindings collection,
+CanPropertyChange and Update immediately) was disabled in all nine, with nothing ticked. The first row repeats the
+`Sub Main` case above, and the class property repeats the class rule above; both came out as before.
+
+So User Interface Default is disabled for a `Sub` or a `Function`, and enabled for a variable, a property or an
+event, in every module kind tried. **The class rule above names only a `Function`, and HexIDE's first dialog (#6081)
+read it that way,** disabling User Interface Default for a class's `Function` alone. A class's `Sub` is disabled too.
+A `Declare`, and a UserControl's variable or event, were not tried.
 
 **What the code window shows.** No `Attribute` line that came from a file, attached or not, and nothing that marks
 a member as described (D, and every code view in B and V5, misplaced lines included). None of the four
