@@ -3,6 +3,7 @@ using HexIDE.Events;
 using HexIDE.IDE;
 using HexIDE.Localization;
 using HexIDE.Runtime.BuiltinControls;
+using HexIDE.Runtime.BuiltinTypes;
 using HexIDE.Runtime.Components;
 using HexIDE.Runtime.Interpreter;
 using HexIDE.Runtime.ProjectElements;
@@ -33,6 +34,27 @@ public class LabelAutoSizeDesignerTests
         control.Width = 200;
         control.Height = 60;
         control.Text = "A longer caption";
+        control.Width.Should().Be(200);
+        control.Height.Should().Be(60);
+    }
+
+    [AvaloniaTheory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void Preview_property_change_keeps_saved_size(bool changeWordWrap)
+    {
+        var label = new ComponentInstance(LabelComponentClass.Instance, "Label1");
+        label.SetProperty(VBProperties.AutoSizeProperty, true);
+        label.SetProperty(VBProperties.CaptionProperty, "Hello");
+        var control = (VBLabel)LabelComponentClass.Instance.Instantiate(label);
+        control.Width = 200;
+        control.Height = 60;
+
+        if (changeWordWrap)
+            control.WordWrap = true;
+        else
+            control.BorderStyle = VBBorder.FixedSingle;
+
         control.Width.Should().Be(200);
         control.Height.Should().Be(60);
     }
