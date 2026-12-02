@@ -14,10 +14,15 @@ public static class RunningProgram
     /// The installed observer. A run engine replaces it when it registers and when it leaves, so read it when it's needed
     /// rather than keeping it. For its output, subscribe to <see cref="Written"/>, which follows each replacement.
     /// </summary>
+    /// <remarks>
+    /// Only the IDE sets it, as it registers and withdraws a run engine under the owner's grant. The IDE and its automation
+    /// read a running program's windows, controls, lock keys and output from it, so an add-in that could set it would install
+    /// its own with no grant, and nothing would take it out when the add-in is turned off (#6206).
+    /// </remarks>
     public static IRunningProgram Current
     {
         get => current;
-        set
+        internal set
         {
             ArgumentNullException.ThrowIfNull(value);
             lock (Gate)

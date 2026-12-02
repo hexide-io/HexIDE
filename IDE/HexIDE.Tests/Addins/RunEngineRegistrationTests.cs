@@ -120,6 +120,20 @@ public sealed class RunEngineRegistrationTests : IDisposable
         engines.Current.Should().BeNull();
     }
 
+    // The IDE and its automation read a running program's windows, controls, lock keys and output from RunningProgram.Current.
+    // Only a granted engine's registration sets it, so an add-in can't install its own with no grant, past the withdrawal that
+    // turning it off brings (#6206).
+    [Fact]
+    public void Only_HexIDE_sets_the_running_program_the_IDE_reads()
+    {
+        var current = typeof(RunningProgram).GetProperty(nameof(RunningProgram.Current))!;
+
+        current.GetMethod!.IsPublic.Should().BeTrue();
+        current.SetMethod.Should().NotBeNull();
+        current.SetMethod!.IsPublic.Should().BeFalse("an add-in setting it would bypass the RunEngine grant");
+        current.SetMethod.IsAssembly.Should().BeTrue("the IDE's own registration sets it, through Core's InternalsVisibleTo");
+    }
+
     [AvaloniaFact]
     public void A_granted_owner_runs_projects_and_its_program_is_the_IDEs()
     {
