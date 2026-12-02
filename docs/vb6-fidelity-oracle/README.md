@@ -915,6 +915,7 @@ added afterwards.
 - [Min is written by the same rule (2026-11-29, #5838, IDE, SP6)](in-box-controls-the-progressbar.md#min-is-written-by-the-same-rule-2026-11-29-5838-ide-sp6)
 - [TabIndex and TabStop at run time (2026-10-26, #1974)](tabindex-and-tabstop-at-run-time.md#tabindex-and-tabstop-at-run-time-2026-10-26-1974)
 - [The Components dialog and an in-box library's lines (2026-10-26, #1103, design-time)](the-components-dialog-and-an-in-box-librarys-lines.md#the-components-dialog-and-an-in-box-librarys-lines-2026-10-26-1103-design-time)
+- [A form's library lines follow its controls, and a paste into a project without the library (2026-12-02, #6125, #1458, design-time, IDE, SP6)](the-components-dialog-and-an-in-box-librarys-lines.md#a-forms-library-lines-follow-its-controls-and-a-paste-into-a-project-without-the-library-2026-12-02-6125-1458-design-time-ide-sp6)
 - [Data-bound TextBox startup value (#859, #856)](data-bound-textbox-startup-value.md#data-bound-textbox-startup-value-859-856)
 - [The byte-string functions (2026-10-25, #1510)](the-byte-string-functions.md#the-byte-string-functions-2026-10-25-1510)
 - [InputB, by file mode (2026-11-19, #4895, SP6)](the-byte-string-functions.md#inputb-by-file-mode-2026-11-19-4895-sp6)
