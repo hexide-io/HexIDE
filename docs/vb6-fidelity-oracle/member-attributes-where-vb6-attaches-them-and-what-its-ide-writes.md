@@ -485,7 +485,23 @@ CanPropertyChange and Update immediately) was disabled in all nine, with nothing
 So User Interface Default is disabled for a `Sub` or a `Function`, and enabled for a variable, a property or an
 event, in every module kind tried. **The class rule above names only a `Function`, and HexIDE's first dialog (#6081)
 read it that way,** disabling User Interface Default for a class's `Function` alone. A class's `Sub` is disabled too.
-A `Declare`, and a UserControl's variable or event, were not tried.
+A `Declare`, and a UserControl's variable or event, were not tried in that run; the next paragraph adds them.
+
+**A `Declare` counts as a `Sub` or a `Function`, and a UserControl's variable and event follow the rule** (2026-12-02,
+for #6166). Same build, guest and driver, in four more one-member projects:
+
+| Module | Member | User Interface Default | Don't show in Property Browser, the page, the category, Property is data bound |
+|---|---|---|---|
+| standard | `Public Declare Function GetTickCount Lib "kernel32" () As Long` | disabled | disabled |
+| standard | `Public Declare Sub Sleep Lib "kernel32" (ByVal ms As Long)` | disabled | disabled |
+| UserControl | `Public V As Long` | enabled | enabled |
+| UserControl | `Public Event E()` | enabled | disabled |
+
+The Name list showed each `Declare` by its own name, so the dialog lists a public `Declare` as a member. Hide this
+member was enabled in all four. The rest of the Data Binding group was disabled in all four.
+
+HexIDE's rule (#6171) reads the text before a member's name, so it disabled both `Declare` rows before they were
+measured: a `Declare`'s text ends in `Sub` or `Function`. The measurement agrees, and so do the UserControl rows.
 
 **What the code window shows.** No `Attribute` line that came from a file, attached or not, and nothing that marks
 a member as described (D, and every code view in B and V5, misplaced lines included). None of the four
