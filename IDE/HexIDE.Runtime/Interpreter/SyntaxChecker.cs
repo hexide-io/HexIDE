@@ -40,6 +40,7 @@ public partial class SyntaxChecker : IAntlrErrorListener<IToken>, IAntlrErrorLis
         parser.AddParseListener(new ParseDepthGuard());   // reject pathological nesting as a compile error, not a crash
 
         ParseDepthGuard.CheckNesting(parser);
+        parser.PredictArgumentListsInLl();
         parser.Interpreter.PredictionMode = PredictionMode.SLL;
         parser.ErrorHandler = new BailErrorStrategy();
         try
