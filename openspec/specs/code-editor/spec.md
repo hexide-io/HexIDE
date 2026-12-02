@@ -681,7 +681,8 @@ forward deletion. Both the Delete key and the menu command SHALL arm the existin
 
 ### Requirement: Find SHALL wrap after searching other open documents
 Under All Open Documents, Find SHALL search the active document in the chosen direction without wrapping,
-then the other open documents, and only then wrap within the active document.
+then the other open documents, and only then take the active document's matches on the far side of the
+search start, as the requirement on Selected Text and multi-document searches says.
 
 #### Scenario: Find Up from the start of the active document
 - **WHEN** the caret is at offset 0 and both the active document and another open document contain the search text
@@ -927,8 +928,9 @@ read-only-text message. Plain and pattern searches SHALL obey the same wrap rule
 F3, the dialog's Find Next, Replace and caret movement SHALL retain the search start. Opening Find or
 Replace, changing Find What, direction, scope or any search check box, or pressing in another document
 SHALL start a new search. Completion SHALL also end the search so the next press starts anew.
-These rules are measured in [#5307](https://github.com/hexide-io/HexIDE/issues/5307); Selected Text and
-Current Project remain separate work on that issue.
+These rules are measured in [#5307](https://github.com/hexide-io/HexIDE/issues/5307). The
+[Find Next oracle](../../../docs/vb6-fidelity-oracle/find-next-where-the-next-search-starts.md) also
+records the Selected Text and Current Project sequences covered by the requirement below.
 
 #### Scenario: Continuing from the beginning
 - **GIVEN** a Down module search started at the second `ab` in `abab`
@@ -940,6 +942,38 @@ Current Project remain separate work on that issue.
 - **WHEN** the developer answers No to the wrap prompt
 - **THEN** the selection and original search start remain unchanged
 - **AND** another press at the same place asks again
+
+### Requirement: Selected Text and multi-document searches SHALL stop where they began without asking
+Selected Text SHALL search once from the selection's start (Down) or end (Up), regardless of the
+caret. In Current Project, All Open Documents and All Projects, Find SHALL search from the caret,
+then visit each other document once in scope order (Down) or reverse order (Up), wrapping as needed.
+It SHALL finish with matches in the starting document that start before (Down) or end after (Up) the
+initial caret. These scopes SHALL complete without a wrap prompt.
+
+#### Scenario: A project search ends where it began
+- **GIVEN** Module1, Module2 and Module3, where Module1 and Module2 each hold one `ab`, and a Down search starts in Module3 at the second `ab` of `abab`
+- **WHEN** Find Next is pressed four times
+- **THEN** it selects Module3's second `ab`, Module1's, Module2's, then Module3's first, with no prompt
+- **AND** the fifth press reports that the specified region has been searched
+
+#### Scenario: Selected Text searching Up starts at the selection's end
+- **GIVEN** two selected lines, `s = "abab"` and `s = "ab"`, with the caret at the selection's start
+- **WHEN** Find Next searches Up
+- **THEN** the second line's `ab` is selected
+
+#### Scenario: The search has no remaining matches
+- **WHEN** Find exhausts a scope that held searchable matches
+- **THEN** it reports "The specified region has been searched." with OK and the Warning icon
+- **AND** the following press starts a new search
+
+#### Scenario: No searchable text matches anywhere in scope
+- **WHEN** Find exhausts a scope without a searchable match
+- **THEN** it gives the existing not-found or read-only-text message
+
+#### Scenario: A search continues across documents it activates
+- **WHEN** Find activates another document to select a match
+- **THEN** the following press continues the same search
+- **AND** a press in a different document or another reset condition from a module search starts a new search
 
 ### Requirement: Replace All SHALL confirm changes across files
 Before Replace All changes matches in more than one document, it SHALL ask for confirmation.
