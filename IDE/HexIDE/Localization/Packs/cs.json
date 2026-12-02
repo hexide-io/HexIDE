@@ -1228,6 +1228,7 @@
     "Str.Naming.Msg.AdoptedNameTaken": "Soubor „{1}“ nebyl přidán. Má název „{0}“, který je již názvem formuláře, modulu nebo třídy v tomto projektu.",
     "Str.Naming.Msg.AdoptedNameNotValid": "Soubor „{1}“ nebyl přidán. Má název „{0}“, který není platný: název začíná písmenem a pokračuje písmeny, číslicemi a podtržítky.",
     "Str.Tool.Properties.InvalidValue": "Neplatná hodnota vlastnosti",
+    "Str.Tool.Properties.Overflow": "Číselné přetečení",
     "Str.ProjectLoad.Heading": "Projekt se nepodařilo správně deserializovat:",
     "Str.ProjectLoad.MoreWarnings": "...a dalších {0} upozornění (úplný seznam najdete v protokolu).",
     "Str.ProjectLoad.ActiveXDocuments": "Tento projekt obsahuje soubory dokumentů ActiveX (.dob), které HexIDE nepodporuje a které byly přeskočeny:\n\n{0}\n\nDokumenty ActiveX vyžadovaly jako hostitele Internet Explorer nebo pořadače Office; obojí je dnes prakticky nepoužívané. Tento typ projektu je mimo rozsah HexIDE.",

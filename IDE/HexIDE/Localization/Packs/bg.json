@@ -1264,6 +1264,7 @@
     "Str.ScrollBar.PageRight": "Страница надясно",
     "Str.ScrollBar.LineRight": "Колона надясно",
     "Str.Tool.Properties.InvalidValue": "Невалидна стойност на свойство",
+    "Str.Tool.Properties.Overflow": "Числово препълване",
     "Str.ProjectLoad.Heading": "Проектът не може да се десериализира правилно:",
     "Str.ProjectLoad.MoreWarnings": "...и още {0} предупреждения (вижте пълния списък в дневника).",
     "Str.ProjectLoad.ActiveXDocuments": "Този проект съдържа файлове ActiveX Document (.dob), които не се поддържат в HexIDE и са пропуснати:\n\n{0}\n\nActiveX Documents изискваха Internet Explorer или контейнерите на Office като хост, които на практика вече не се използват. Този тип проект е извън обхвата на HexIDE.",

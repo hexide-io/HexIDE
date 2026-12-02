@@ -1208,6 +1208,7 @@
     "Str.Naming.Msg.AdoptedNameTaken": "Tiedostoa '{1}' ei lisätty. Sen nimi on '{0}', joka on jo jonkin tämän projektin lomakkeen, moduulin tai luokan nimi.",
     "Str.Naming.Msg.AdoptedNameNotValid": "Tiedostoa '{1}' ei lisätty. Sen nimi on '{0}', joka ei ole kelvollinen nimi: nimi alkaa kirjaimella ja jatkuu kirjaimilla, numeroilla ja alaviivoilla.",
     "Str.Tool.Properties.InvalidValue": "Virheellinen ominaisuuden arvo",
+    "Str.Tool.Properties.Overflow": "Numeerinen ylivuoto",
     "Str.ProjectLoad.Heading": "Projektin deserialisointi ei onnistunut oikein:",
     "Str.ProjectLoad.MoreWarnings": "...ja {0} muuta varoitusta (katso koko luettelo lokista).",
     "Str.ProjectLoad.ActiveXDocuments": "Tämä projekti sisältää ActiveX-asiakirjatiedostoja (.dob), joita HexIDE ei tue ja jotka on ohitettu:\n\n{0}\n\nActiveX-asiakirjat tarvitsivat isännäksi Internet Explorerin tai Officen salkut, jotka molemmat ovat käytännössä poistuneet käytöstä. Tämä projektityyppi ei kuulu HexIDEn tuettuun toiminta-alueeseen.",

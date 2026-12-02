@@ -1239,6 +1239,7 @@
     "Str.ScrollBar.PageRight": "Stran desno",
     "Str.ScrollBar.LineRight": "Stolpec desno",
     "Str.Tool.Properties.InvalidValue": "Neveljavna vrednost lastnosti",
+    "Str.Tool.Properties.Overflow": "Številska prekoračitev",
     "Str.ProjectLoad.Heading": "Projekta ni bilo mogoče pravilno deserializirati:",
     "Str.ProjectLoad.MoreWarnings": "...in še {0} opozoril (celoten seznam je v dnevniku).",
     "Str.ProjectLoad.ActiveXDocuments": "Ta projekt vsebuje datoteke ActiveX Document (.dob), ki v HexIDE niso podprte in so bile preskočene:\n\n{0}\n\nDokumenti ActiveX so zahtevali Internet Explorer ali Office binder kot gostitelja, oba pa sta praktično opuščena. Ta vrsta projekta je zunaj obsega HexIDE.",

@@ -1265,6 +1265,7 @@
     "Str.ScrollBar.PageRight": "Page right",
     "Str.ScrollBar.LineRight": "Column right",
     "Str.Tool.Properties.InvalidValue": "Invalid property value",
+    "Str.Tool.Properties.Overflow": "Overflow",
     "Str.ProjectLoad.Heading": "Couldn't properly deserialize the project:",
     "Str.ProjectLoad.MoreWarnings": "...and {0} more warnings (see log for full list).",
     "Str.ProjectLoad.ActiveXDocuments": "This project contains ActiveX Document files (.dob) which are not supported in HexIDE and have been skipped:\n\n{0}\n\nActiveX Documents required Internet Explorer or Office binders as a host, both of which are effectively defunct. This project type is out of scope for HexIDE.",

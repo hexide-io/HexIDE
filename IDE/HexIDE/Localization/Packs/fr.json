@@ -1241,6 +1241,7 @@
     "Str.Naming.Msg.AdoptedNameTaken": "« {1} » n'a pas été ajouté. Il porte le nom « {0} », qui est déjà celui d'une feuille, d'un module ou d'une classe dans ce projet.",
     "Str.Naming.Msg.AdoptedNameNotValid": "« {1} » n'a pas été ajouté. Il porte le nom « {0} », qui n'est pas un nom valide : un nom commence par une lettre et se poursuit par des lettres, des chiffres et des traits de soulignement.",
     "Str.Tool.Properties.InvalidValue": "Valeur de propriété non valide",
+    "Str.Tool.Properties.Overflow": "Dépassement de capacité",
     "Str.ProjectLoad.Heading": "Le projet n'a pas pu être désérialisé correctement :",
     "Str.ProjectLoad.MoreWarnings": "...et {0} autres avertissements (consultez le journal pour la liste complète).",
     "Str.ProjectLoad.ActiveXDocuments": "Ce projet contient des fichiers de documents ActiveX (.dob), qui ne sont pas pris en charge dans HexIDE et ont été ignorés :\n\n{0}\n\nLes documents ActiveX nécessitaient Internet Explorer ou les classeurs Office comme hôte, tous deux désormais pratiquement abandonnés. Ce type de projet sort du périmètre de HexIDE.",

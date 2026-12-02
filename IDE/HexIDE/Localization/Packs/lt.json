@@ -1265,6 +1265,7 @@
     "Str.ScrollBar.PageRight": "Puslapiu dešinėn",
     "Str.ScrollBar.LineRight": "Stulpeliu dešinėn",
     "Str.Tool.Properties.InvalidValue": "Neleistina ypatybės reikšmė",
+    "Str.Tool.Properties.Overflow": "Skaitinė perpilda",
     "Str.ProjectLoad.Heading": "Nepavyko tinkamai deserializuoti projekto:",
     "Str.ProjectLoad.MoreWarnings": "...ir dar {0} įspėjimų (visas sąrašas žurnale).",
     "Str.ProjectLoad.ActiveXDocuments": "Šiame projekte yra ActiveX Document failų (.dob), kurių HexIDE nepalaiko; jie praleisti:\n\n{0}\n\nActiveX Document veikimui reikėjo Internet Explorer arba Office segtuvų. Abu šie pagrindai praktiškai nebenaudojami. Šio tipo projektai nepatenka į HexIDE veikimo sritį.",

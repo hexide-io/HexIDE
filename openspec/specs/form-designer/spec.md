@@ -201,7 +201,7 @@ The designer SHALL use the declared default event independently of event-list or
 
 The Properties window and `add_control`, `move_control` and `set_control_property` SHALL refuse a
 negative Width or Height before changing any control, recording undo or saving. Zero and positive
-sizes SHALL retain existing behaviour. Negative Left and Top SHALL remain allowed.
+sizes SHALL retain existing behaviour within the typed position bounds below. Negative Left and Top SHALL remain allowed.
 
 #### Scenario: Refuse a negative size atomically
 - **WHEN** a designer edit supplies a negative Width or Height
@@ -209,6 +209,34 @@ sizes SHALL retain existing behaviour. Negative Left and Top SHALL remain allowe
 - **AND** the Properties window shows a localized "Invalid property value" refusal
 - **AND** an automation reply explains that VB6 cannot load a form holding a negative size, naming
   #589 where that was measured, and reports the control's unchanged state, or that no control was created
+
+### Requirement: Bound typed designer positions
+
+The Properties window and `set_control_property` SHALL check typed Left, Top, Width and Height as
+Single-precision twips. For non-twips scales, the check SHALL use the twips represented by the
+provider's converted pixels. Accepted values SHALL be converted using the registered scale rules and
+clamped in the model to −16384 through 16383 pixels for Left and Top, or 0 through 16383 pixels for
+Width and Height.
+
+#### Scenario: A position within Single and signed Long range exceeds the designer's pixel bounds
+
+- **GIVEN** a control on a twips form at 15 twips per pixel ([oracle PR #6133](https://github.com/hexide-io/HexIDE/pull/6133))
+- **WHEN** the control is given Width `300000` or Left `-300000`
+- **THEN** the designer stores the appropriate bound, 245745 twips for Width or −245760 twips for Left
+- **AND** the Properties window shows the clamped value without a dialog, and automation reports the clamp
+- **AND** a Left or Top whose Single is exactly −2³¹ clamps to −16384 pixels ([#5762](https://github.com/hexide-io/HexIDE/issues/5762))
+
+#### Scenario: The Single is outside the signed Long range
+
+- **WHEN** the Single is at least 2³¹ or below −2³¹
+- **THEN** the Properties window shows localized "Overflow", or automation reports "Overflow" and that nothing changed
+- **AND** the property, undo history and saved form remain unchanged
+
+#### Scenario: The twips value exceeds Single range
+
+- **WHEN** a numeric value cannot be represented as a finite Single
+- **THEN** the Properties window shows localized "Invalid property value", or automation reports "Invalid property value" and that nothing changed
+- **AND** the property, undo history and saved form remain unchanged
 
 
 ### Requirement: Properties window filter

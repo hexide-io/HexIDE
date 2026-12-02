@@ -1226,6 +1226,7 @@
     "Str.ScrollBar.PageRight": "ขวาหนึ่งหน้า",
     "Str.ScrollBar.LineRight": "ขวาหนึ่งคอลัมน์",
     "Str.Tool.Properties.InvalidValue": "ค่าคุณสมบัติไม่ถูกต้อง",
+    "Str.Tool.Properties.Overflow": "ค่าเกินช่วงตัวเลข",
     "Str.ProjectLoad.Heading": "ไม่สามารถอ่านคืนโครงการได้อย่างถูกต้อง:",
     "Str.ProjectLoad.MoreWarnings": "...และคำเตือนอีก {0} รายการ (ดูรายการทั้งหมดในบันทึก)",
     "Str.ProjectLoad.ActiveXDocuments": "โครงการนี้มีไฟล์ ActiveX Document (.dob) ซึ่ง HexIDE ไม่รองรับ จึงข้ามไป:\n\n{0}\n\nActiveX Document ต้องใช้ Internet Explorer หรือ Office binder เป็นโฮสต์ ซึ่งทั้งสองแทบไม่มีการใช้งานแล้ว โครงการชนิดนี้อยู่นอกขอบเขตของ HexIDE",

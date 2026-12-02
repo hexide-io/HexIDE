@@ -1190,6 +1190,7 @@
     "Str.Naming.Msg.AdoptedNameTaken": "'{1}' eklenmedi. Adı '{0}'; bu ise zaten bu projedeki bir formun, modülün veya sınıfın adı.",
     "Str.Naming.Msg.AdoptedNameNotValid": "'{1}' eklenmedi. Adı '{0}'; bu ise geçerli bir ad değil: ad bir harfle başlar, ardından harf, rakam ve alt çizgiyle devam eder.",
     "Str.Tool.Properties.InvalidValue": "Geçersiz özellik değeri",
+    "Str.Tool.Properties.Overflow": "Sayısal taşma",
     "Str.ProjectLoad.Heading": "Projenin seri durumdan çıkarılması düzgün şekilde tamamlanamadı:",
     "Str.ProjectLoad.MoreWarnings": "...ve {0} uyarı daha (tam liste için günlüğe bakın).",
     "Str.ProjectLoad.ActiveXDocuments": "Bu proje, HexIDE tarafından desteklenmeyen ve atlanan ActiveX Belgesi dosyaları (.dob) içeriyor:\n\n{0}\n\nActiveX Belgeleri, barındırıcı olarak Internet Explorer veya Office Ciltçisi gerektiriyordu; her ikisi de artık fiilen kullanım dışıdır. Bu proje türü HexIDE kapsamı dışındadır.",
