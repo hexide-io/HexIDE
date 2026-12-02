@@ -159,7 +159,7 @@ public class ProcedureAttributesViewModelTests
     }
 
     // User Interface Default availability, measured in VB6 6.00.9782 (#6160), is in the oracle page above.
-    // A Declare and a UserControl's variable and event are unmeasured (#6166).
+    // A Declare is disabled, and a UserControl's variable and event enabled, as measured for #6166.
     [AvaloniaTheory]
     [InlineData("Public Function Total() As Long\nEnd Function\n", false)]
     [InlineData("PUBLIC FUNCTION Total() AS LONG\nEND FUNCTION\n", false)]
@@ -170,6 +170,8 @@ public class ProcedureAttributesViewModelTests
     [InlineData("Public Function _\n    Total() As Long\nEnd Function\n", false)]
     [InlineData("Public Event Changed()\n", true)]
     [InlineData(LetGet, true)]
+    [InlineData("Public Declare Function GetTickCount Lib \"kernel32\" () As Long\n", false)]
+    [InlineData("Public Declare Sub Sleep Lib \"kernel32\" (ByVal ms As Long)\n", false)]
     public void UI_default_is_disabled_for_a_sub_or_function_and_enabled_for_a_variable_property_or_event(string source, bool enabled)
     {
         new Dialog(source).CanEditUiDefault.Should().Be(enabled);

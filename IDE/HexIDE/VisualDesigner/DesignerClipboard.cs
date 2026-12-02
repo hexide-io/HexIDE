@@ -4,6 +4,7 @@ using System.Linq;
 using Avalonia;
 using HexIDE.Runtime.BuiltinTypes;
 using HexIDE.Runtime.Components;
+using HexIDE.Runtime.ProjectElements;
 
 namespace HexIDE.VisualDesigner;
 
@@ -45,15 +46,10 @@ internal static class DesignerClipboard
 
     /// <summary>
     /// The <c>Object =</c> lines of the form the contents came from: the libraries its controls are declared from. A
-    /// control HexIDE does not model names its class, not the OCX that holds it, so it can be pasted only into a form
-    /// that declares them too.
+    /// control HexIDE does not model names its class, not the OCX that holds it, so a paste that carries it brings the
+    /// source form's missing declarations as written (#1458).
     /// </summary>
     public static IReadOnlyList<string> SourceDeclarations { get; private set; } = [];
-
-    /// <summary>The <c>Object =</c> lines among a form's header lines.</summary>
-    public static IEnumerable<string> Declarations(IEnumerable<string> headerLines) =>
-        headerLines.Select(line => line.Trim())
-                   .Where(line => line.StartsWith("Object", System.StringComparison.OrdinalIgnoreCase));
 
     public static void Set(IEnumerable<ComponentInstanceViewModel> components, bool isCut = false)
     {
@@ -73,7 +69,7 @@ internal static class DesignerClipboard
         _contents = selection.Where(IsRoot).Select(vm => Capture(vm, topLevel: true)).ToList();
         _sources = isCut ? [] : selection.Select(vm => new WeakReference<ComponentInstance>(vm.Instance)).ToList();
         SourceDeclarations = selection.FirstOrDefault()?.Owner.FormDefinition is { } form
-            ? Declarations(form.HeaderLines).ToList()
+            ? form.HeaderLines.Where(line => ObjectReference.TryParse(line, out _)).ToList()
             : [];
     }
 

@@ -25,8 +25,8 @@ selection change SHALL write pending values through the code window's protection
 Cancel SHALL discard pending values. The advanced fields SHALL be expandable, and User Interface Default
 SHALL be disabled for a `Sub` or `Function` and enabled for a variable, property or event in any module kind
 when its flags can be edited, as [measured in VB6](../../../docs/vb6-fidelity-oracle/member-attributes-where-vb6-attaches-them-and-what-its-ide-writes.md).
-A `Declare` is disabled by the same rule, and a UserControl's variable and event are enabled by it; VB6
-wasn't measured for those three ([#6166](https://github.com/hexide-io/HexIDE/issues/6166)).
+A `Declare` is disabled by the same rule, and a UserControl's variable and event are enabled by it, as VB6
+does ([#6166](https://github.com/hexide-io/HexIDE/issues/6166)).
 
 The English captions SHALL use the [measured VB6 access keys](../../../docs/vb6-fidelity-oracle/member-attributes-where-vb6-attaches-them-and-what-its-ide-writes.md#what-the-ide-writes).
 Access keys SHALL be unique among the dialog's captions in each shipped language and region.
