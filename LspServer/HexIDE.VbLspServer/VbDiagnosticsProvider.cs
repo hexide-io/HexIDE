@@ -330,6 +330,7 @@ public static class VbDiagnosticsProvider
             VbSourceLimitWarnings.Add(source, tokenStream.GetTokens(), diagnostics, protectedRegions);
 
         var parser = new VisualBasic6Parser(tokenStream);
+        parser.PredictArgumentListsInLl();
 
         // A degenerate deeply-nested input (hundreds of nested parens/blocks) would overflow the recursive-descent
         // parser's C# stack — an UNCATCHABLE crash that kills the server regardless of thread. The depth guard aborts

@@ -49,6 +49,15 @@ grammar VB6;
 }
 
 @parser::members {
+    private static bool[] argumentListDecisions;
+
+    // Predict the decisions that look ahead across a whole argument list with LL, while the rest of an SLL parse
+    // stays SLL. Nested calls otherwise cost about 15 times more for each level (#6207).
+    internal void PredictArgumentListsInLl() =>
+        Interpreter = HexIDE.Runtime.Interpreter.ArgumentListPrediction.For(this, Interpreter,
+            argumentListDecisions ??= HexIDE.Runtime.Interpreter.ArgumentListPrediction.Decisions(_ATN,
+                RULE_valueStmt, RULE_argsCall, RULE_iCS_S_ProcedureOrArrayCall));
+
     public bool IsVba64 { get; set; }
 
     // #5833: keep extended bracket text in Enum declarations and expression reads. Only declarations admit [].
