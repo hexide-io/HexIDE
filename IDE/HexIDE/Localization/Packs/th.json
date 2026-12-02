@@ -1088,6 +1088,8 @@
     "Str.FindReplace.Msg.WrapDown": "ถึงจุดสิ้นสุดของขอบเขตการค้นหาแล้ว ต้องการค้นหาต่อจากจุดเริ่มต้นหรือไม่?",
     "Str.FindReplace.Msg.WrapUp": "ถึงจุดเริ่มต้นของขอบเขตการค้นหาแล้ว ต้องการค้นหาต่อจากจุดสิ้นสุดหรือไม่?",
     "Str.FindReplace.Msg.RegionSearched": "ค้นหาในบริเวณที่ระบุเรียบร้อยแล้ว",
+    "Str.FindReplace.Msg.RegionSearchedOneReplacement": "ค้นหาในบริเวณที่ระบุเรียบร้อยแล้ว แทนที่แล้ว 1 รายการ",
+    "Str.FindReplace.Msg.RegionSearchedReplacements": "ค้นหาในบริเวณที่ระบุเรียบร้อยแล้ว แทนที่แล้ว {0} รายการ",
     "Str.FindReplace.Msg.NotFound": "ไม่พบข้อความที่ค้นหา '{0}'",
     "Str.FindReplace.Msg.ReadOnlyTextOnly": "ข้อความค้นหา '{0}' ปรากฏเฉพาะในข้อความอ่านอย่างเดียว ซึ่งการค้นหาจะข้ามไปเพราะมีเพียง IDE ที่แก้ไขได้",
     "Str.FindReplace.Msg.ReplacementsSkippingReadOnlyText": "แทนที่ {0} รายการ ข้ามรายการที่ตรงกัน {1} รายการในข้อความอ่านอย่างเดียว ซึ่งมีเพียง IDE ที่แก้ไขได้",

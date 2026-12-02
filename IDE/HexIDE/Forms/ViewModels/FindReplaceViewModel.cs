@@ -450,15 +450,28 @@ public partial class FindReplaceViewModel : ObservableObject, IDialog
         }
     }
 
-    private void RememberSearchStart(ISearchableDocument editor)
+    private void RememberSearchStart(ISearchableDocument editor) =>
+        _searchStart = SearchAnchor(editor.Document, editor.CaretOffset, AnchorMovementType.BeforeInsertion);
+
+    private static TextAnchor SearchAnchor(TextDocument document, int offset, AnchorMovementType movement)
     {
-        _searchStart = editor.Document.CreateAnchor(editor.CaretOffset);
-        _searchStart.SurviveDeletion = true;
-        _searchStart.MovementType = AnchorMovementType.BeforeInsertion;
+        var anchor = document.CreateAnchor(offset);
+        anchor.SurviveDeletion = true;
+        anchor.MovementType = movement;
+        return anchor;
     }
 
     private bool BeyondWrappedSearch(int offset, int length) =>
-        Direction == FindDirection.Down ? offset >= _searchStart!.Offset : offset + length <= _searchStart!.Offset;
+        BeyondWrappedSearch(offset, length, _searchStart!.Offset, Direction);
+
+    private static bool BeyondWrappedSearch(int offset, int length, int start, FindDirection direction) =>
+        direction == FindDirection.Down ? offset >= start : offset + length <= start;
+
+    private Task<MessageBoxResult> AskToWrapAsync(FindDirection direction) =>
+        _windowManager.MessageBox(
+            _localization.GetString(direction == FindDirection.Down
+                ? "Str.FindReplace.Msg.WrapDown" : "Str.FindReplace.Msg.WrapUp"),
+            buttons: MessageBoxButtons.YesNo, icon: MessageBoxIcon.Question);
 
     private async Task FindInRegionAsync(ISearchableDocument editor)
     {
@@ -475,10 +488,7 @@ public partial class FindReplaceViewModel : ObservableObject, IDialog
             allowWrap: false, Refused);
         if (match is null && !_wrapped)
         {
-            var answer = await _windowManager.MessageBox(
-                _localization.GetString(Direction == FindDirection.Down
-                    ? "Str.FindReplace.Msg.WrapDown" : "Str.FindReplace.Msg.WrapUp"),
-                buttons: MessageBoxButtons.YesNo, icon: MessageBoxIcon.Question);
+            var answer = await AskToWrapAsync(Direction);
             if (answer != MessageBoxResult.Yes) return;
             _wrapped = true;
             var from = Direction == FindDirection.Down ? 0 : editor.Document.TextLength + 1;
@@ -563,6 +573,12 @@ public partial class FindReplaceViewModel : ObservableObject, IDialog
             if (single is CodeEditorViewModel activeCode && activeCode.RefuseWholeFileWrite()) return;
         }
 
+        if (Scope is FindScope.CurrentModule or FindScope.CurrentProcedure)
+        {
+            await ReplaceAllInRegionAsync(editor);
+            return;
+        }
+
         var leftOut = documents.Count(document => document.IsReadOnlyDocument
             && document is CodeEditorViewModel or FindProjectDocuments.UnopenedDocument
             && FindPrevious(document.Document, document.Document.TextLength, (_, _) => false) is not null);
@@ -591,11 +607,69 @@ public partial class FindReplaceViewModel : ObservableObject, IDialog
         if (leftOut > 0 && skipped > 0)
             message += Environment.NewLine + string.Format(
                 _localization.GetString("Str.FindReplace.Msg.ReplacementsSkippingReadOnlyText"), count, skipped);
-        await _windowManager.MessageBox(message,
+        await ReportReplaceAllAsync(message);
+    }
+
+    private async Task ReplaceAllInRegionAsync(ISearchableDocument editor)
+    {
+        ResetSearch();
+        var skipped = editor.IsReadOnlyDocument ? 0 : ProtectedMatchesIn(editor);
+        // VB6 asks even when nothing in the scope matches, and No with nothing replaced gives no message at all:
+        // it has no "0 replacements" wording (find-next-where-the-next-search-starts.md, B2 to B6).
+        var (count, wrapped) = editor.IsReadOnlyDocument ? (0, true) : await ReplaceAllWithWrapAsync(editor);
+        if (count == 0 && !wrapped) return;
+
+        var message = skipped > 0
+            ? string.Format(_localization.GetString("Str.FindReplace.Msg.ReplacementsSkippingReadOnlyText"), count, skipped)
+            : count switch
+            {
+                0 => string.Format(_localization.GetString("Str.FindReplace.Msg.NotFound"), SearchText),
+                1 => _localization.GetString("Str.FindReplace.Msg.RegionSearchedOneReplacement"),
+                _ => string.Format(_localization.GetString("Str.FindReplace.Msg.RegionSearchedReplacements"), count)
+            };
+        // VB6's box is titled with the IDE's name, as the wrap prompt is (B1).
+        await _windowManager.MessageBox(message, buttons: MessageBoxButtons.Ok, icon: MessageBoxIcon.Information);
+    }
+
+    /// <returns>The replacements made, and whether the developer chose to continue from the other end.</returns>
+    private async Task<(int Count, bool Wrapped)> ReplaceAllWithWrapAsync(ISearchableDocument editor)
+    {
+        var doc = editor.Document;
+        var direction = Direction;
+        // A selected match isn't replaced before the prompt: Down starts past the selection, whichever end holds the
+        // caret (B5, B6). Up starts before it, by symmetry; that wasn't measured.
+        var offset = editor.SelectionLength == 0 ? editor.CaretOffset
+            : editor.SelectionStart + (direction == FindDirection.Down ? editor.SelectionLength : 0);
+        var start = SearchAnchor(doc, offset, AnchorMovementType.BeforeInsertion);
+        var regionStart = _bounds is { } bounds
+            ? SearchAnchor(doc, bounds.start, AnchorMovementType.BeforeInsertion) : null;
+        var regionEnd = _bounds is { } span
+            ? SearchAnchor(doc, span.end, AnchorMovementType.AfterInsertion) : null;
+
+        doc.UndoStack.StartUndoGroup();
+        try
+        {
+            var count = ReplaceAllIn(editor, (matchOffset, length) =>
+                !BeyondWrappedSearch(matchOffset, length, offset, direction));
+            if (await AskToWrapAsync(direction) != MessageBoxResult.Yes) return (count, false);
+            if (regionStart is not null && regionEnd is not null)
+                _bounds = (regionStart.Offset, regionEnd.Offset);
+            var wrapStart = start.Offset;
+            count += ReplaceAllIn(editor, (matchOffset, length) =>
+                BeyondWrappedSearch(matchOffset, length, wrapStart, direction));
+            return (count, true);
+        }
+        finally
+        {
+            doc.UndoStack.EndUndoGroup();
+        }
+    }
+
+    private Task<MessageBoxResult> ReportReplaceAllAsync(string message) =>
+        _windowManager.MessageBox(message,
             _localization.GetString("Str.FindReplace.Msg.TitleReplace"),
             MessageBoxButtons.Ok,
             MessageBoxIcon.Information);
-    }
 
     private int ProtectedMatchesInScope(ISearchableDocument active)
     {
@@ -623,7 +697,7 @@ public partial class FindReplaceViewModel : ObservableObject, IDialog
         return count;
     }
 
-    private int ReplaceAllIn(ISearchableDocument target)
+    private int ReplaceAllIn(ISearchableDocument target, Func<int, int, bool>? outsidePass = null)
     {
         if (target.IsReadOnlyDocument) return 0;
         var doc = target.Document;
@@ -636,8 +710,10 @@ public partial class FindReplaceViewModel : ObservableObject, IDialog
             // lines is never found, so never replaced (#273 tasks 3.9 and 3.11): replacing every Command1 in a
             // form's code must not rename the control in its designer block, which only the IDE changes. The
             // regions are found once, and stay true because nothing before a replacement moves.
-            var isReadOnly = target.SnapshotReadOnlyRegions();
+            var readOnly = target.SnapshotReadOnlyRegions();
             int pos = doc.TextLength;
+            Func<int, int, bool> isReadOnly = outsidePass is null ? readOnly
+                : (offset, length) => outsidePass(offset, length) || readOnly(offset, length);
             while (pos > 0)
             {
                 var result = FindPrevious(doc, pos, isReadOnly);

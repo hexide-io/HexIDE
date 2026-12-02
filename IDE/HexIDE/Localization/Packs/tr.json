@@ -1088,6 +1088,8 @@
     "Str.FindReplace.Msg.WrapDown": "Arama kapsamının sonuna ulaşıldı; baştan devam etmek istiyor musunuz?",
     "Str.FindReplace.Msg.WrapUp": "Arama kapsamının başına ulaşıldı; sondan devam etmek istiyor musunuz?",
     "Str.FindReplace.Msg.RegionSearched": "Belirtilen bölge arandı.",
+    "Str.FindReplace.Msg.RegionSearchedOneReplacement": "Belirtilen bölge arandı. 1 değiştirme yapıldı.",
+    "Str.FindReplace.Msg.RegionSearchedReplacements": "Belirtilen bölge arandı. {0} değiştirme yapıldı.",
     "Str.FindReplace.Msg.NotFound": "'{0}' arama metni bulunamadı.",
     "Str.FindReplace.Msg.ReadOnlyTextOnly": "Aranan '{0}' metni yalnızca salt okunur metinde bulunuyor. Yalnızca IDE'nin değiştirdiği bu metin arama sırasında atlanır.",
     "Str.FindReplace.Msg.ReplacementsSkippingReadOnlyText": "{0} değiştirme yapıldı; yalnızca IDE'nin değiştirdiği salt okunur metinde {1} eşleşme atlandı.",

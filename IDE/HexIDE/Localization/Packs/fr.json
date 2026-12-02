@@ -1146,6 +1146,8 @@
     "Str.FindReplace.Msg.WrapDown": "La fin de la zone de recherche a été atteinte ; voulez-vous continuer depuis le début ?",
     "Str.FindReplace.Msg.WrapUp": "Le début de la zone de recherche a été atteint ; voulez-vous continuer depuis la fin ?",
     "Str.FindReplace.Msg.RegionSearched": "La recherche dans la zone spécifiée est terminée.",
+    "Str.FindReplace.Msg.RegionSearchedOneReplacement": "La recherche dans la zone spécifiée est terminée. 1 remplacement a été effectué.",
+    "Str.FindReplace.Msg.RegionSearchedReplacements": "La recherche dans la zone spécifiée est terminée. {0} remplacements ont été effectués.",
     "Str.FindReplace.Msg.NotFound": "Le texte recherché « {0} » est introuvable.",
     "Str.FindReplace.Msg.ReadOnlyTextOnly": "Le texte recherché '{0}' apparaît uniquement dans du texte en lecture seule, que la recherche ignore car seul l'IDE le modifie.",
     "Str.FindReplace.Msg.ReplacementsSkippingReadOnlyText": "{0} remplacement(s) effectué(s) ; {1} correspondance(s) ignorée(s) dans du texte en lecture seule, que seul l'IDE modifie.",
