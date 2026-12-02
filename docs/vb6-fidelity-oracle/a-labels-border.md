@@ -31,6 +31,10 @@ VB6's and the shades are the palette's. Window frame had no colour at all, so `v
 now Windows 10's `646464`. That is the Windows 10 measurement inside an otherwise Win98-era palette, whose window frame
 would be black, which is why black was the obvious guess.
 
+**Since #6112** (#5410; main `ecb17dcaa`, read from the palettes and `VBLabel.axaml`, not run): dark shadow is
+`696969` and the inner light `E3E3E3`, with the outer light `FFFFFF`, as Windows 10 draws them. Shadow is still `808080`
+against `A0A0A0`, which waits on #806.
+
 
 ### A Label's BorderStyle at run time (2026-11-18, #4647, SP6)
 
