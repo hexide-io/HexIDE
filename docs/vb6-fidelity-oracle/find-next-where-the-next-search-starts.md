@@ -341,12 +341,83 @@ Two-module runs agreed, in both directions: Module2's first match in that direct
 
 **Not told apart:** whether "next" follows the `.vbp`'s order or Project Explorer's, since they were the same here.
 
-**Still not measured:**
+**Still not measured** on 11-30, and all three measured on 2026-12-02 in the next section:
 - Replace All with Up and No;
 - Replace All under Selected Text or Current Project;
 - the "0 replacements" wording.
 
 The case files and screenshots are kept outside the repository.
+
+#### Replace All in the other scopes, and its edges (2026-12-02, #6167, SP6)
+
+**The probe.**
+- **Setup:** VB6.EXE 6.00.9782, in a clone of the oracle guest (Win10-C), with a fresh vb6.exe for each case. The Replace dialog had Find What `ab` and Replace With `X` unless a row says otherwise.
+- **Read back as text:**
+  - the scope, from the dialog's checked option button (`BM_GETCHECK`);
+  - each message box's title, text and buttons, copied from the box;
+  - the code, copied after the dialog had closed.
+- **Replace All was pressed** with a posted `BM_CLICK`.
+- **One screenshot,** cropped to the box, gave the final message's icon (B1).
+
+##### Selected Text and Current Project
+
+Selected Text used U1's two lines, `s = "abab"` and `s = "ab"`, both selected. Current Project used P1's three modules: Module3 holds `s = "abab"`, with the caret at 2, Module1 holds `t = "ab"`, and Module2 holds `u = "ab"`.
+
+| # | Scope, start and direction | Message boxes | The code after |
+|---|---|---|---|
+| A1 | Selected Text, made top to bottom (the caret at its end), Down | only "The specified region has been searched. 3 replacements were made." | `s = "XX"` and `s = "X"` |
+| A2 | Selected Text, made bottom to top (the caret at its start), **Up** | the same | the same |
+| A3 | Current Project, Module3 at 2, Down | only "… 4 replacements were made." | Module3: `s = "XX"` |
+| A4 | Current Project, Module3 at 2, **Up** | only "… **3** replacements were made." | Module3: `s = "Xab"` |
+| A5 | A4, with Replace With **`cd`**, as long as `ab` | only "… 4 replacements were made." | Module3: `s = "cdcd"` |
+
+Module1 and Module2 weren't read back. That each lost its match is reasoned from the counts.
+
+**Readings:**
+- **Neither scope asks, in either direction.** Current Project doesn't confirm before changing several modules either. Both end with Current Module's message (R1).
+- **Selected Text replaces every match in the selection,** wherever the caret is (A1, A2).
+- **Current Project with Up left Module3's second `ab` when the replacement was shorter (A4), and replaced it when the replacement was as long (A5).** (discriminating: A5; rules out "Up never returns to the start module's far side".)
+  - **A candidate, not proven:** VB6 keeps where the search began as a fixed offset.
+    - `X` replacing the first `ab` moved the second from offset 2 to 1, before that point.
+    - The last leg, Up, then took only matches at or after it.
+    - Find Next's P2 took the same `ab` at offset 2, with nothing replaced before it.
+  - **It reads as a defect:** a Replace All that leaves a match in its scope.
+
+##### Current Module and Current Procedure: the edges
+
+Current Module and the line `s = "abab"`, with "at 2" as in R1.
+
+| # | Start, and keys | The prompt, then the answer | The line after |
+|---|---|---|---|
+| B1 | At 2, **Up**, Replace All, **No** | "Beginning of search scope…", No: "The specified region has been searched. 1 replacement was made." | `s = "Xab"` |
+| B2 | The caret after the last match, at the line's end. Down, Replace All, No | "End of search scope…", No: **no message** | `s = "abab"` |
+| B3 | Find What `zz`, **nowhere in the module**. At 2, Down, Replace All, Yes | "End of search scope…", Yes: "Search text is not found" | `s = "abab"` |
+| B4 | B3, with **No** | the same prompt, No: no message | `s = "abab"` |
+| B5 | At 2, Down: **Find Next**, which selects offset 2 (`:226`) and gave no box here. Then Replace All, No | "End of search scope…" at once, No: no message | `s = "abab"` |
+| B6 | The `ab` at 2 selected from its end to its start, the **caret at 2**. Down, Replace All, No | the same | `s = "abab"` |
+| B7 | **Current Procedure**, row 16's module: `Sub Main` holds `s = "abab"` and `Sub Other` holds `t = "ab"`. At 2 in `Main`, Down, Replace All, Yes | "End of search scope…", Yes: "… 2 replacements were made." | `Main`: `s = "XX"`. `Other`: `t = "ab"` |
+
+**The final box** is titled "Microsoft Visual Basic", with OK and Help and the **information icon** (the crop of B1). Find Next's "The specified region has been searched." shows the exclamation icon (`:195`), and so does row 23's "Search text is not found".
+
+**Readings:**
+- **With nothing replaced, No gives no message** (B2, B4, B5, B6). There is no "0 replacements" wording: the count appears only when something was replaced (R2, R5, B1).
+- **With nothing in the scope matching,** Replace All still asks first, as Find Next does (row 22). Yes then gives "Search text is not found" (B3), as row 23 did.
+- **A selected match isn't replaced before the prompt.** Replace All with Down starts past the selection, whichever end holds the caret (B5, B6). (discriminating: B6; rules out "from the caret", which would have replaced the `ab` at 2 and reported 1.)
+- **Current Procedure follows R1 inside the procedure,** through the wrap (B7), as Find Next does (row 16).
+
+**In HexIDE,** read on `ecd222a16` and not run:
+- **`ExecuteReplaceAllAsync`** (`IDE/HexIDE/Forms/ViewModels/FindReplaceViewModel.cs:548`) replaces every match in any scope without asking.
+- **Before changing more than one document,** it asks "Replace all matches across multiple files?" (`IDE/HexIDE/Localization/Packs/en.json:1124`). VB6 doesn't ask (A3).
+- **Its count message** is "{0} replacement(s) made." (`:1133`), in a box titled "Replace".
+
+#6167 tracks what changes.
+
+**Still not measured:**
+- Up with a selected match;
+- Yes after B5 or B6;
+- Selected Text or Current Project with nothing matching.
+
+The case files are kept outside the repository.
 
 ### Use Pattern Matching: the syntax, and what a match covers (2026-11-23, #5312, SP6)
 
