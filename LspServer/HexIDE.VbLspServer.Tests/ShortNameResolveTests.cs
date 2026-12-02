@@ -45,4 +45,39 @@ public class ShortNameResolveTests
     {
         VbProjectArguments.Resolve(@"C:\p", relative).Should().BeNull();
     }
+
+    // Whether this machine can make a symbolic link, which Windows allows only with Developer Mode or elevation.
+    public static bool CanLink => LinkProbe.Value;
+
+    private static readonly Lazy<bool> LinkProbe = new(() =>
+    {
+        var dir = Directory.CreateTempSubdirectory("hexide-lsp-link-probe-").FullName;
+        try
+        {
+            File.WriteAllText(Path.Combine(dir, "target"), "");
+            File.CreateSymbolicLink(Path.Combine(dir, "link"), Path.Combine(dir, "target"));
+            return true;
+        }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException) { return false; }
+        finally { Directory.Delete(dir, true); }
+    });
+
+    // A project file beside a document that is itself a link isn't read: one to a share has Windows contact that host as
+    // the document opens (#6120). This one leads somewhere local, so reading it would give the document its arguments.
+    [Fact(Skip = "Needs symbolic links", SkipUnless = nameof(CanLink))]
+    public void A_project_file_that_is_a_link_is_not_read()
+    {
+        var dir = Directory.CreateTempSubdirectory("hexide-lsp-linked-vbp-").FullName;
+        try
+        {
+            var real = Directory.CreateDirectory(Path.Combine(dir, "elsewhere")).FullName;
+            File.WriteAllText(Path.Combine(real, "Real.vbp"), "Type=Exe\nModule=Mod1; Mod1.bas\nCondComp=\"ARG = 5\"\n");
+            File.CreateSymbolicLink(Path.Combine(dir, "Linked.vbp"), Path.Combine(real, "Real.vbp"));
+            var mod1 = Path.Combine(dir, "Mod1.bas");
+            File.WriteAllText(mod1, "Attribute VB_Name = \"Mod1\"\n");
+
+            new VbProjectArguments().ForPath(mod1).Should().Be(VbCompilationContext.NoProject);
+        }
+        finally { Directory.Delete(dir, true); }
+    }
 }

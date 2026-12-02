@@ -83,12 +83,16 @@ internal sealed class VbProjectArguments
         }
     }
 
-    // The project, read once for each version of the file on disk.
+    // The project, read once for each version of the file on disk. A project file that is itself a link isn't read: one to a
+    // share has Windows contact that host, with the user's credentials, as soon as a document beside it opens (#6120). Reading
+    // the link's own target doesn't follow it, and only conditional-compilation arguments are lost.
     private Project? Read(string projectPath)
     {
         try
         {
             var info = new FileInfo(projectPath);
+            if (info.LinkTarget is not null)
+                return null;
             if (cache.TryGetValue(projectPath, out var cached) && cached.Written == info.LastWriteTimeUtc && cached.Length == info.Length)
                 return cached.Project;
             var project = Parse(projectPath, File.ReadAllText(projectPath, Encoding.Latin1));
