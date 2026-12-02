@@ -117,6 +117,111 @@ public class ParseHardeningTests
         result!.Value.Diagnostics.Should().BeSameAs(marker);
     }
 
+    [Fact]
+    public async Task Pending_parse_uses_the_budget_without_starting_another_parse_in_its_slot()
+    {
+        var slot = new ParseSlot();
+        var release = new TaskCompletionSource();
+        var starts = 0;
+        var marker = new List<LspDiagnostic>();
+        var nextWork = () =>
+        {
+            Interlocked.Increment(ref starts);
+            return (marker, (VisualBasic6Parser.StartRuleContext?)null);
+        };
+
+        try
+        {
+            (await StartBlockedParse(slot, release.Task)).Should().BeNull();
+            var result = await VbDiagnosticsProvider.RunWithin(nextWork, TimeSpan.FromMilliseconds(20), slot);
+
+            result.Should().BeNull();
+            Volatile.Read(ref starts).Should().Be(0);
+        }
+        finally { release.TrySetResult(); }
+
+        var next = await VbDiagnosticsProvider.RunWithin(nextWork, TimeSpan.FromSeconds(30), slot);
+        next.Should().NotBeNull();
+        next!.Value.Diagnostics.Should().BeSameAs(marker);
+        Volatile.Read(ref starts).Should().Be(1);
+    }
+
+    [Fact]
+    public async Task A_revision_starts_when_the_pending_parse_finishes_within_its_budget()
+    {
+        var slot = new ParseSlot();
+        var release = new TaskCompletionSource();
+        var marker = new List<LspDiagnostic>();
+        try
+        {
+            (await StartBlockedParse(slot, release.Task)).Should().BeNull();
+            var abandoned = slot.LastTask;
+            abandoned.Should().NotBeNull();
+            var next = VbDiagnosticsProvider.RunWithin(
+                () => (marker, (VisualBasic6Parser.StartRuleContext?)null), TimeSpan.FromSeconds(30), slot);
+
+            slot.LastTask.Should().BeSameAs(abandoned, "the next work cannot be queued until the first parse ends");
+            release.TrySetResult();
+            var result = await next;
+            result.Should().NotBeNull();
+            result!.Value.Diagnostics.Should().BeSameAs(marker);
+        }
+        finally { release.TrySetResult(); }
+    }
+
+    [Fact]
+    public async Task Pending_work_in_one_slot_does_not_block_another_slot()
+    {
+        var release = new TaskCompletionSource();
+        var marker = new List<LspDiagnostic>();
+        try
+        {
+            (await StartBlockedParse(new ParseSlot(), release.Task)).Should().BeNull();
+            var result = await VbDiagnosticsProvider.RunWithin(
+                () => (marker, (VisualBasic6Parser.StartRuleContext?)null), TimeSpan.FromSeconds(30), new ParseSlot());
+
+            result.Should().NotBeNull();
+            result!.Value.Diagnostics.Should().BeSameAs(marker);
+        }
+        finally { release.TrySetResult(); }
+    }
+
+    [Fact]
+    public async Task An_abandoned_parses_fault_does_not_carry_over_to_the_next_revision()
+    {
+        var slot = new ParseSlot();
+        var release = new TaskCompletionSource();
+        var marker = new List<LspDiagnostic>();
+        try
+        {
+            var first = await VbDiagnosticsProvider.RunWithin(() =>
+            {
+                release.Task.Wait(TimeSpan.FromSeconds(30));
+                throw new InvalidOperationException();
+            }, TimeSpan.FromMilliseconds(20), slot);
+            first.Should().BeNull();
+            var abandoned = slot.LastTask;
+            abandoned.Should().NotBeNull();
+            release.TrySetResult();
+            Func<Task> faulted = () => abandoned!;
+            await faulted.Should().ThrowAsync<InvalidOperationException>();
+
+            var result = await VbDiagnosticsProvider.RunWithin(
+                () => (marker, (VisualBasic6Parser.StartRuleContext?)null), TimeSpan.FromSeconds(30), slot);
+            result.Should().NotBeNull();
+            result!.Value.Diagnostics.Should().BeSameAs(marker);
+        }
+        finally { release.TrySetResult(); }
+    }
+
+    private static Task<(List<LspDiagnostic> Diagnostics, VisualBasic6Parser.StartRuleContext? Tree)?>
+        StartBlockedParse(ParseSlot slot, Task release) =>
+        VbDiagnosticsProvider.RunWithin(() =>
+        {
+            release.Wait(TimeSpan.FromSeconds(30));
+            return ([], null);
+        }, TimeSpan.FromMilliseconds(20), slot);
+
     // ── parser depth guard (bug-hunt HIGH) ───────────────────────────────────────────────────────
     // The recursive-descent parser itself overflows the C# stack on deeply-nested input (~600 parens) — an
     // UNCATCHABLE StackOverflowException that kills the server regardless of thread (so the wall-clock backstop
