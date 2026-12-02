@@ -4,12 +4,14 @@ using System.Text;
 using System.Threading.Tasks;
 using Avalonia.Platform.Storage;
 using HexIDE.IDE;
+using HexIDE.IO;
 using HexIDE.Projects;
 using HexIDE.Recovery;
 using HexIDE.Runtime.Making;
 using HexIDE.Runtime.ProjectElements;
 using HexIDE.Runtime.Serialization;
 using HexIDE.Sidecar;
+using HexIDE.Tests.Infrastructure;
 
 namespace HexIDE.Tests.Projects;
 
@@ -50,9 +52,10 @@ public class FormNestingSaveTests : IDisposable
             Substitute.For<IHeaderRefresher>(), InBoxRegistry.Create());
     }
 
-    private (string Project, string Form) WriteProject(string kind = "Form")
+    private (string Project, string Form) WriteProject(string kind = "Form", string? folder = null)
     {
-        var project = Path.Join(dir, "P.vbp");
+        folder ??= dir;
+        var project = Path.Join(folder, "P.vbp");
         const string client = "ClientHeight = 3000\r\nClientLeft = 0\r\nClientTop = 0\r\nClientWidth = 3000\r\n";
         const string scale = "ScaleHeight = 3000\r\nScaleWidth = 3000\r\n";
         var (entry, extension, properties) = kind switch
@@ -64,7 +67,7 @@ public class FormNestingSaveTests : IDisposable
         };
         var name = kind + "1";
         var file = name + extension;
-        var form = Path.Join(dir, file);
+        var form = Path.Join(folder, file);
         var startup = entry == "Form" ? name : "(None)";
         File.WriteAllText(project, $"Type=Exe\r\n{entry}={file}\r\nStartup=\"{startup}\"\r\nName=\"P\"\r\n");
         var source = new StringBuilder($"VERSION 5.00\r\nBegin VB.{kind} {name}\r\n").Append(properties);
@@ -153,6 +156,107 @@ public class FormNestingSaveTests : IDisposable
 
     private Task<MessageBoxResult> ReceivedNewFileWarning(ModuleDefinition module) =>
         windows.Received(1).MessageBox($"Localized warning for {module.Name}: choose another file.", icon: MessageBoxIcon.Warning);
+
+    [Theory(Skip = SymbolicLinks.SkipReason, SkipType = typeof(SymbolicLinks), SkipUnless = nameof(SymbolicLinks.RunTests))]
+    [InlineData("Form", true)]
+    [InlineData("Form", false)]
+    [InlineData("UserControl", true)]
+    [InlineData("UserControl", false)]
+    [InlineData("PropertyPage", true)]
+    [InlineData("PropertyPage", false)]
+    public async Task Choosing_a_link_to_the_original_asks_for_a_new_file(string kind, bool directoryLink)
+    {
+        var folder = Directory.CreateDirectory(Path.Join(dir, "Original")).FullName;
+        var (project, path) = WriteProject(kind, folder);
+        var bytes = File.ReadAllBytes(path);
+        var service = MakeService();
+        await service.OpenProject(project);
+        var module = loaded.Single().Modules.SingleOrDefault();
+        var designer = module?.FormPart ?? loaded.Single().Forms.Single();
+        designer.LoadedWithErrors.Should().BeTrue();
+
+        var file = Path.GetFileName(path);
+        var alias = Path.Join(dir, file);
+        if (directoryLink)
+        {
+            var link = Directory.CreateSymbolicLink(Path.Join(dir, "Linked"), folder);
+            alias = Path.Join(link.FullName, file);
+        }
+        else
+            File.CreateSymbolicLink(alias, path);
+        var copy = Path.Join(folder, "Recovered" + Path.GetExtension(path));
+        PickOriginalThen(alias, copy);
+
+        var saved = module is null ? await service.SaveForm(designer, saveAs: true) : await service.SaveModule(module, saveAs: true);
+
+        File.ReadAllBytes(path).Should().Equal(bytes);
+        if (!directoryLink)
+            new FileInfo(alias).LinkTarget.Should().NotBeNull();
+        saved.Should().BeTrue();
+        await windows.Received(2).SaveFilePickerAsync(Arg.Any<FilePickerSaveOptions>(), Arg.Any<string?>());
+        await windows.Received(1).MessageBox($"Localized warning for {designer.Name}: choose another file.", icon: MessageBoxIcon.Warning);
+        File.ReadAllText(copy).Should().Contain("PictureBox24").And.NotContain("PictureBox25");
+    }
+
+    [Fact(Skip = SymbolicLinks.SkipReason, SkipType = typeof(SymbolicLinks), SkipUnless = nameof(SymbolicLinks.RunTests))]
+    public async Task Choosing_a_new_file_through_a_directory_link_saves_without_a_warning()
+    {
+        var (project, path) = WriteProject("UserControl");
+        var bytes = File.ReadAllBytes(path);
+        var service = MakeService();
+        await service.OpenProject(project);
+        var module = loaded.Single().Modules.Single();
+        module.FormPart!.LoadedWithErrors.Should().BeTrue();
+        var folder = Directory.CreateDirectory(Path.Join(dir, "Copies")).FullName;
+        var link = Directory.CreateSymbolicLink(Path.Join(dir, "Linked"), folder);
+        windows.SaveFilePickerAsync(Arg.Any<FilePickerSaveOptions>(), Arg.Any<string?>())
+            .Returns(Path.Join(link.FullName, "Recovered.ctl"));
+        windows.ClearReceivedCalls();
+
+        (await service.SaveModule(module, saveAs: true)).Should().BeTrue();
+
+        await windows.Received(1).SaveFilePickerAsync(Arg.Any<FilePickerSaveOptions>(), Arg.Any<string?>());
+        await windows.DidNotReceiveWithAnyArgs().MessageBox("");
+        File.ReadAllBytes(path).Should().Equal(bytes);
+        File.ReadAllText(Path.Join(folder, "Recovered.ctl")).Should().Contain("PictureBox24").And.NotContain("PictureBox25");
+    }
+
+    [Fact(Skip = SymbolicLinks.SkipReason, SkipType = typeof(SymbolicLinks), SkipUnless = nameof(SymbolicLinks.RunTests))]
+    public void The_own_file_comparison_keeps_a_file_link_distinct()
+    {
+        var original = Path.Join(dir, "Form1.frm");
+        File.WriteAllText(original, "source");
+        var folder = Directory.CreateDirectory(Path.Join(dir, "Other")).FullName;
+        var link = File.CreateSymbolicLink(Path.Join(folder, "Form1.frm"), original);
+
+        ProjectService.IsItsOwnFile(original, link.FullName).Should().BeFalse();
+    }
+
+    [Fact(Skip = @"Needs a short name that GetFullPath expands, C:\PROGRA~1",
+        SkipType = typeof(ShortNameReachTests), SkipUnless = nameof(ShortNameReachTests.HasShortName))]
+    public void The_own_file_comparison_accepts_a_real_short_name()
+    {
+        const string folder = @"C:\PROGRA~1";
+        const string file = @"\HexIDE-6109\Form1.frm";
+
+        ProjectService.IsItsOwnFile(Path.GetFullPath(folder) + file, folder + file).Should().BeTrue();
+    }
+
+    [Fact(Skip = @"Needs a short name that GetFullPath expands, C:\PROGRA~1",
+        SkipType = typeof(ShortNameReachTests), SkipUnless = nameof(ShortNameReachTests.HasShortName))]
+    public void The_own_file_comparison_leaves_a_short_name_when_the_walk_cannot_pass_it()
+    {
+        const string folder = @"C:\PROGRA~1";
+        const string file = @"\HexIDE-6109\Form1.frm";
+        var longFolder = Path.GetFullPath(folder);
+        var attributes = LocalPath.Attributes;
+        LocalPath.Attributes = path => HostFilePath.Comparer.Equals(path, folder) ? throw new UnauthorizedAccessException() : attributes(path);
+        try
+        {
+            ProjectService.IsItsOwnFile(longFolder + file, folder + file).Should().BeFalse();
+        }
+        finally { LocalPath.Attributes = attributes; }
+    }
 
     [Theory]
     [InlineData("UserControl", false)]
