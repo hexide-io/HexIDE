@@ -28,6 +28,10 @@ public class TestApp : Application
         {
             Source = new Uri("avares://HexIDE/Themes/DialogButtons.axaml"),
         });
+        Styles.Add(new StyleInclude(new Uri("avares://HexIDE/"))
+        {
+            Source = new Uri("avares://HexIDE/Themes/DisabledCaptions.axaml"),
+        });
         Console.Error.WriteLine("1085 probe: theme end");
         Styles.Add(new Dock.Avalonia.Themes.Simple.DockSimpleTheme());
         Console.Error.WriteLine("1085 probe: dock theme end");

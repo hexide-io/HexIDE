@@ -169,6 +169,14 @@ Program MsgBox and InputBox windows SHALL retain their existing behaviour.
 - **WHEN** any of these IDE dialog windows opens
 - **THEN** it cannot be minimized and does not add its own taskbar button
 
+### Requirement: Disabled check box captions use GrayText
+A disabled check box in the IDE's chrome SHALL draw its caption in the theme's `GrayText` colour
+([#6127](https://github.com/hexide-io/HexIDE/issues/6127)).
+
+#### Scenario: Opening Procedure Attributes with unreadable member flags
+- **WHEN** Procedure Attributes opens for a member whose flags cannot be read
+- **THEN** Hide this member and User Interface Default show their captions in the theme's `GrayText` colour
+
 ### Requirement: A theme SHALL be declared as data, not compiled in
 A theme SHALL be a data file declaring colour values by key, and adding one SHALL require no code change and
 no rebuild.
