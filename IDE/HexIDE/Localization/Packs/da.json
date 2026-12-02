@@ -1093,6 +1093,8 @@
     "Str.FindReplace.Msg.WrapDown": "Slutningen af søgeområdet er nået. Vil du fortsætte fra begyndelsen?",
     "Str.FindReplace.Msg.WrapUp": "Begyndelsen af søgeområdet er nået. Vil du fortsætte fra slutningen?",
     "Str.FindReplace.Msg.RegionSearched": "Det angivne område er blevet gennemsøgt.",
+    "Str.FindReplace.Msg.RegionSearchedOneReplacement": "Det angivne område er blevet gennemsøgt. 1 erstatning udført.",
+    "Str.FindReplace.Msg.RegionSearchedReplacements": "Det angivne område er blevet gennemsøgt. {0} erstatninger udført.",
     "Str.FindReplace.Msg.NotFound": "Søgeteksten '{0}' blev ikke fundet.",
     "Str.FindReplace.Msg.ReadOnlyTextOnly": "Søgeteksten '{0}' findes kun i skrivebeskyttet tekst, som søgningen springer over, fordi kun IDE'et ændrer den.",
     "Str.FindReplace.Msg.ReplacementsSkippingReadOnlyText": "{0} erstatninger udført; {1} forekomster sprunget over i skrivebeskyttet tekst, som kun IDE'et ændrer.",

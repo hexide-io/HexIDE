@@ -1113,6 +1113,8 @@
     "Str.FindReplace.Msg.WrapDown": "Hakualueen loppu on saavutettu. Haluatko jatkaa alusta?",
     "Str.FindReplace.Msg.WrapUp": "Hakualueen alku on saavutettu. Haluatko jatkaa lopusta?",
     "Str.FindReplace.Msg.RegionSearched": "Määritetty alue on haettu läpi.",
+    "Str.FindReplace.Msg.RegionSearchedOneReplacement": "Määritetty alue on haettu läpi. 1 korvaus tehty.",
+    "Str.FindReplace.Msg.RegionSearchedReplacements": "Määritetty alue on haettu läpi. {0} korvausta tehty.",
     "Str.FindReplace.Msg.NotFound": "Hakutekstiä '{0}' ei löytynyt.",
     "Str.FindReplace.Msg.ReadOnlyTextOnly": "Hakuteksti '{0}' esiintyy vain vain luku -tekstissä, jonka haku ohittaa, koska vain IDE muuttaa sitä.",
     "Str.FindReplace.Msg.ReplacementsSkippingReadOnlyText": "Tehtiin {0} korvausta; ohitettiin {1} osumaa vain luku -tekstissä, jota vain IDE muuttaa.",

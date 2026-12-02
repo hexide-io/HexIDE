@@ -1093,6 +1093,8 @@
     "Str.FindReplace.Msg.WrapDown": "Jõuti otsinguala lõppu. Kas soovite jätkata algusest?",
     "Str.FindReplace.Msg.WrapUp": "Jõuti otsinguala algusesse. Kas soovite jätkata lõpust?",
     "Str.FindReplace.Msg.RegionSearched": "Määratud ala on läbi otsitud.",
+    "Str.FindReplace.Msg.RegionSearchedOneReplacement": "Määratud ala on läbi otsitud. Tehti 1 asendus.",
+    "Str.FindReplace.Msg.RegionSearchedReplacements": "Määratud ala on läbi otsitud. Tehti {0} asendust.",
     "Str.FindReplace.Msg.NotFound": "Otsitavat teksti '{0}' ei leitud.",
     "Str.FindReplace.Msg.ReadOnlyTextOnly": "Otsingutekst '{0}' esineb ainult kirjutuskaitstud tekstis, mille otsing vahele jätab, sest seda muudab ainult IDE.",
     "Str.FindReplace.Msg.ReplacementsSkippingReadOnlyText": "Tehti {0} asendust; {1} vastet jäeti vahele kirjutuskaitstud tekstis, mida muudab ainult IDE.",

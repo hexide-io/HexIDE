@@ -1127,6 +1127,8 @@
     "Str.FindReplace.Msg.WrapDown": "A keresés elérte a keresési tartomány végét. Folytatja az elejéről?",
     "Str.FindReplace.Msg.WrapUp": "A keresés elérte a keresési tartomány elejét. Folytatja a végéről?",
     "Str.FindReplace.Msg.RegionSearched": "A megadott terület keresése befejeződött.",
+    "Str.FindReplace.Msg.RegionSearchedOneReplacement": "A megadott terület keresése befejeződött. 1 csere történt.",
+    "Str.FindReplace.Msg.RegionSearchedReplacements": "A megadott terület keresése befejeződött. {0} csere történt.",
     "Str.FindReplace.Msg.NotFound": "A keresett szöveg nem található: '{0}'.",
     "Str.FindReplace.Msg.ReadOnlyTextOnly": "A keresett '{0}' szöveg csak írásvédett szövegben fordul elő, amelyet a keresés kihagy, mert csak az IDE módosítja.",
     "Str.FindReplace.Msg.ReplacementsSkippingReadOnlyText": "{0} csere történt; {1} találat kihagyva az írásvédett szövegben, amelyet csak az IDE módosít.",
