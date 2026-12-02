@@ -1,6 +1,9 @@
 using System.Collections.Generic;
+using System.IO;
 using System.Linq;
+using System.Threading.Tasks;
 using Avalonia.Headless.XUnit;
+using HexIDE.Events;
 using HexIDE.IDE;
 using HexIDE.Localization;
 using HexIDE.Projects;
@@ -35,6 +38,8 @@ public class CarriedPasteTests
 
     private const string ComctlDeclaration = "Object = \"{831FDD16-0C5C-11D2-A9FC-0000F8754DA1}#2.0#0\"; \"MSCOMCTL.OCX\"";
     private const string OtherDeclaration = "Object = \"{11111111-2222-3333-4444-555555555555}#1.0#0\"; \"OTHER.OCX\"";
+    private const string ComctlProjectLine = "Object={831FDD16-0C5C-11D2-A9FC-0000F8754DA1}#2.0#0; MSCOMCTL.OCX";
+    private const string OtherProjectLine = "Object={11111111-2222-3333-4444-555555555555}#1.0#0; OTHER.OCX";
 
     // A Frame holding an unregistered ImageList class (#1083 models the real one), kept as text and citing a picture; and a
     // CommandButton with a Badge, a property HexIDE does not model, citing a record of its own.
@@ -108,18 +113,48 @@ public class CarriedPasteTests
 
     private sealed class NullSink : IDeserializeErrorSink { public void LogError(string _) { } }
 
-    private static (FormEditViewModel Vm, FormDefinition Form) Open(string source, byte[]? companion = null)
+    private static (FormEditViewModel Vm, FormDefinition Form) Open(string source, byte[]? companion = null,
+        ProjectDefinition? project = null, IEventBus? events = null, ILocalizationService? localization = null)
     {
-        var project = new ProjectDefinition(VBProjectType.EXE, "P");
+        project ??= new ProjectDefinition(VBProjectType.EXE, "P");
         var form = new FormDeserializer().Deserialize(project, source, new NullSink(),
             companion is null ? null : FrxDeserializer.Read(companion, source))!;
         project.AddForm(form);
         var settings = Substitute.For<ISettingsService>();
         settings.GridWidth.Returns(8);
         settings.GridHeight.Returns(8);
-        var vm = new FormEditViewModel(null!, Substitute.For<IEventBus>(), Substitute.For<IProjectService>(), null!, null!,
-            settings, Substitute.For<ILocalizationService>()).Initialize(form);
+        localization ??= Substitute.For<ILocalizationService>();
+        var toolbox = new ToolBoxToolViewModel(Substitute.For<IDocumentDockService>(), InBoxRegistry.Create(), localization);
+        var vm = new FormEditViewModel(toolbox, events ?? Substitute.For<IEventBus>(), Substitute.For<IProjectService>(), null!, null!,
+            settings, localization).Initialize(form);
         return (vm, form);
+    }
+
+    private sealed class ProjectGroup
+    {
+        public ProjectDefinition A { get; } = new(VBProjectType.EXE, "ProjectA");
+        public ProjectDefinition B { get; } = new(VBProjectType.EXE, "ProjectB");
+        public ProjectManager Manager { get; } = new(Substitute.For<IEditorService>(), Substitute.For<IEventBus>());
+
+        public ProjectGroup()
+        {
+            Manager.AddProject(A);
+            Manager.AddProject(B);
+            Manager.CurrentGroup = new ProjectGroupDefinition("Together") { AbsolutePath = Path.GetFullPath("Together.vbg") };
+            Manager.StartupProject = B;
+            A.AddObjectLine(ComctlProjectLine);
+        }
+
+        public static string SaveProject(ProjectDefinition project) =>
+            new ProjectSerializer().Serialize(project, Path.GetFullPath(project.Name + ".vbp"));
+
+        public static FormEditViewModel Cut(string name, ProjectDefinition project, string source = Form1)
+        {
+            var (vm, _) = Open(source, Companion, project);
+            Select(vm, name);
+            vm.CutSelectedControls();
+            return vm;
+        }
     }
 
     private static void Select(FormEditViewModel vm, string name)
@@ -404,5 +439,171 @@ public class CarriedPasteTests
         Count(text, "Begin VB.CommandButton").Should().Be(1);
         form2.HeaderLines.Should().BeEmpty();
         text.Should().NotContain(ComctlDeclaration);
+    }
+
+    // VB6 SP6 requires the library in the .vbp and refuses the paste after the cut (#6129).
+    // #6130 preserves the cut control by referencing its library in the destination project.
+    [AvaloniaTheory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void A_cross_project_cut_adds_the_registered_librarys_project_line(bool noncanonicalHeader)
+    {
+        var group = new ProjectGroup();
+        group.A.AddObjectLine(OtherProjectLine);
+        var declaration = noncanonicalHeader
+            ? ComctlDeclaration.Replace("#2.0#0", "#2.1#9").Replace("MSCOMCTL.OCX", "ALIAS.OCX")
+            : ComctlDeclaration;
+        using var from = ProjectGroup.Cut("Frame1", group.A, Form1.Replace(ComctlDeclaration, declaration));
+        var (to, form) = Open(Form2(), project: group.B);
+        using var destination = to;
+
+        to.PasteControls();
+
+        var (text, _) = Save(to, form, "Form2.frm");
+        Count(text, "Begin NoSuchLib.ImageList imlIcons").Should().Be(1);
+        form.HeaderLines.Should().Equal(declaration);
+        group.B.ObjectReferences.Should().ContainSingle().Which.File.Should().Be("MSCOMCTL.OCX");
+        group.B.UnknownPreSectionLines.Should().ContainSingle().Which.RawLine.Should().Be(ComctlProjectLine);
+        group.A.ObjectReferences.Select(r => r.File).Should().Equal("MSCOMCTL.OCX", "OTHER.OCX");
+        group.Manager.CurrentGroup!.Name.Should().Be("Together");
+        group.Manager.LoadedProjects.Should().Equal(group.A, group.B);
+        group.Manager.StartupProject.Should().BeSameAs(group.B);
+    }
+
+    [AvaloniaFact]
+    public void One_undo_removes_the_cross_project_paste_and_both_declarations_and_redo_restores_them()
+    {
+        var group = new ProjectGroup();
+        group.B.AddObjectLine(OtherProjectLine);
+        using var from = ProjectGroup.Cut("Frame1", group.A);
+        var (to, form) = Open(Form2(OtherDeclaration), project: group.B);
+        using var destination = to;
+        var projectBefore = ProjectGroup.SaveProject(group.B);
+        var (before, _) = Save(to, form, "Form2.frm");
+        to.PasteControls();
+        group.B.ObjectReferences.Select(r => r.File).Should().Equal("OTHER.OCX", "MSCOMCTL.OCX");
+
+        to.UndoStack.Undo();
+
+        var (undone, _) = Save(to, form, "Form2.frm");
+        undone.Should().Be(before);
+        form.HeaderLines.Should().Equal(OtherDeclaration);
+        ProjectGroup.SaveProject(group.B).Should().Be(projectBefore);
+        to.UndoStack.CanUndo.Should().BeFalse();
+
+        to.UndoStack.Redo();
+
+        var (redone, _) = Save(to, form, "Form2.frm");
+        Count(redone, "Begin NoSuchLib.ImageList imlIcons").Should().Be(1);
+        form.HeaderLines.Should().Equal(OtherDeclaration, ComctlDeclaration);
+        group.B.ObjectReferences.Select(r => r.File).Should().Equal("OTHER.OCX", "MSCOMCTL.OCX");
+    }
+
+    [AvaloniaFact]
+    public async Task A_cross_project_paste_names_the_library_and_destination_once_in_the_status_bar()
+    {
+        await using var owned = new RealComposition();
+        var composition = owned.Composition;
+        composition.LocalizationService.Apply("en");
+        var statusBar = composition.Root.StatusBar;
+        var group = new ProjectGroup();
+        using var from = ProjectGroup.Cut("Frame1", group.A);
+        var (to, _) = Open(Form2(), project: group.B, events: composition.EventBus,
+            localization: composition.LocalizationService);
+        using var destination = to;
+        var version = statusBar.MessageVersion;
+
+        try
+        {
+            to.PasteControls();
+
+            statusBar.Message.Should().Be("Added MSCOMCTL.OCX to the components for ProjectB.");
+            statusBar.MessageVersion.Should().Be(version + 1);
+        }
+        finally
+        {
+            statusBar.ClearMessage();
+        }
+    }
+
+    [AvaloniaTheory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public void A_project_that_already_names_the_library_keeps_its_line_without_a_notice(bool sameProject)
+    {
+        var group = new ProjectGroup();
+        group.B.AddObjectLine(ComctlProjectLine.Replace("#2.0#", "#2.1#").ToLowerInvariant());
+        var project = sameProject ? group.A : group.B;
+        using var from = ProjectGroup.Cut("Frame1", group.A);
+        var events = Substitute.For<IEventBus>();
+        var (to, form) = Open(Form2(), project: project, events: events);
+        using var destination = to;
+        var before = ProjectGroup.SaveProject(project);
+
+        to.PasteControls();
+
+        form.HeaderLines.Should().Equal(ComctlDeclaration);
+        ProjectGroup.SaveProject(project).Should().Be(before);
+        events.DidNotReceive().Publish(Arg.Any<StatusMessageEvent>());
+    }
+
+    [AvaloniaFact]
+    public void A_cross_project_paste_of_modelled_controls_keeps_the_project_and_header_as_they_were()
+    {
+        var group = new ProjectGroup();
+        using var from = ProjectGroup.Cut("Command1", group.A);
+        var events = Substitute.For<IEventBus>();
+        var (to, form) = Open(Form2(), project: group.B, events: events);
+        using var destination = to;
+        var before = ProjectGroup.SaveProject(group.B);
+
+        to.PasteControls();
+
+        var (text, _) = Save(to, form, "Form2.frm");
+        Count(text, "Begin VB.CommandButton").Should().Be(1);
+        form.HeaderLines.Should().BeEmpty();
+        ProjectGroup.SaveProject(group.B).Should().Be(before);
+        events.DidNotReceive().Publish(Arg.Any<StatusMessageEvent>());
+    }
+
+    // An unlisted library's line is the form's, respelled, with its version and locale kept as written.
+    [AvaloniaTheory]
+    [InlineData("1033")]
+    [InlineData("40C")]
+    public void Saving_the_destination_writes_the_project_lines_even_for_a_library_the_registry_does_not_list(string locale)
+    {
+        var group = new ProjectGroup();
+        var declaration = OtherDeclaration.Replace("#1.0#0", "#1.2#" + locale);
+        group.A.AddObjectLine(OtherProjectLine.Replace("#1.0#0", "#1.2#" + locale));
+        var source = Form1.Replace(ComctlDeclaration,
+            string.Join("\r\n", ComctlDeclaration, declaration, OtherDeclaration));
+        using var from = ProjectGroup.Cut("Frame1", group.A, source);
+        var (to, _) = Open(Form2(ComctlDeclaration), project: group.B);
+        using var destination = to;
+
+        to.PasteControls();
+
+        var lines = ProjectGroup.SaveProject(group.B).ReplaceLineEndings().Split(System.Environment.NewLine);
+        lines.Where(line => line.StartsWith("Object=", System.StringComparison.Ordinal)).Should()
+            .Equal(ComctlProjectLine, OtherProjectLine.Replace("#1.0#0", "#1.2#" + locale));
+    }
+
+    // A form that names the library after the paste, as one drawn from the toolbox does, still needs the project's line.
+    [AvaloniaFact]
+    public void Undo_keeps_the_project_line_while_another_form_names_the_library()
+    {
+        var group = new ProjectGroup();
+        using var from = ProjectGroup.Cut("Frame1", group.A);
+        var (to, form) = Open(Form2(), project: group.B);
+        using var destination = to;
+        var (other, form3) = Open(Form2().Replace("Form2", "Form3"), project: group.B);
+        using var otherDesigner = other;
+        to.PasteControls();
+        form3.HeaderLines.Add(ComctlDeclaration);
+
+        to.UndoStack.Undo();
+
+        form.HeaderLines.Should().BeEmpty();
+        group.B.UnknownPreSectionLines.Should().ContainSingle().Which.RawLine.Should().Be(ComctlProjectLine);
     }
 }
