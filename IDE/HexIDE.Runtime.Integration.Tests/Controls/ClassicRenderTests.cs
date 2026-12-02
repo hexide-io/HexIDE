@@ -182,7 +182,9 @@ public class ClassicRenderTests
         using var frame = RenderOnce(label);
         frame.Should().NotBeNull();
         using var scope = new AssertionScope();
-        // The outer top and left use Button Shadow (#808080 until #806).
+        // The outer top and left use Button Shadow, Windows 10's A0A0A0 now that it's the program's own (#806).
+        Pixel(frame!, 50, 0).Should().Be(Color.Parse("#A0A0A0"), "the outer top band");
+        Pixel(frame!, 0, 15).Should().Be(Color.Parse("#A0A0A0"), "the outer left band");
         Pixel(frame!, 50, 1).Should().Be(Color.Parse("#696969"), "the inner top band");
         Pixel(frame!, 1, 15).Should().Be(Color.Parse("#696969"), "the inner left band");
         Pixel(frame!, 50, 28).Should().Be(Color.Parse("#E3E3E3"), "the inner bottom band");

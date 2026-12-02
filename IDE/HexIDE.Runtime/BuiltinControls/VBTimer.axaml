@@ -15,9 +15,9 @@
                 <ClassicBorderDecorator
                     BorderThickness="2"
                     BorderStyle="Etched"
-                    Background="{DynamicResource {x:Static commonControls:SystemColors.ControlBrushKey}}"
-                    BorderDarkBrush="{DynamicResource {x:Static commonControls:SystemColors.ControlBrushKey}}"
-                    BorderLightLightBrush="{DynamicResource {x:Static commonControls:SystemColors.ControlDarkBrushKey}}"
+                    Background="{DynamicResource VBSystemColor.Btnface}"
+                    BorderDarkBrush="{DynamicResource VBSystemColor.Btnface}"
+                    BorderLightLightBrush="{DynamicResource VBSystemColor.Btnshadow}"
                     >
                     <!-- Fluent UI System Icons (MIT) 'Timer', inlined (Runtime cannot use IconFactory).
                          Fixed dark ink: the form-design canvas is locked to the Light variant. -->

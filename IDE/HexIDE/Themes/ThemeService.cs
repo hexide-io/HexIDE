@@ -137,7 +137,8 @@ public sealed class ThemeService : IThemeService
         {
             // Classic always renders SimpleTheme's Light variant. VB6 chrome is light
             // regardless of the host OS dark/light setting, and the form-designer canvas
-            // is already locked to Light via ThemeVariantScope. Using Default here would
+            // is already locked to the Light variant via ThemeVariantScope (its system colours
+            // are the program's own, #806). Using Default here would
             // follow the OS, leaving most chrome (menu, toolbox, dock headers, status bar)
             // stuck dark on a dark-mode OS while the pinned Classic.axaml keys stayed light.
             app.RequestedThemeVariant = ThemeVariant.Light;

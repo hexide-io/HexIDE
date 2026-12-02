@@ -57,7 +57,8 @@ It also met three things it doesn't depend on:
 - **The automation tree named the menu `&Game`,** VB6's access-key marker included (#1128, since fixed).
 - **No Label on a running form was in the automation tree,** so the field was played by clicking points on the form
   (#1076, since fixed).
-- **Under a dark theme the running form draws dark** (#806, #909, still open).
+- **Under a dark theme the running form drew dark.** Its system colours are its own since #806; what SimpleTheme
+  draws, such as its scroll bars, still follows a dark theme (#909, still open).
 
 Left out: a best-times table, which wants `SaveSetting` and `GetSetting` or file I/O. The interpreter had neither when
 this was written, and has both now (#1562, #1145).
