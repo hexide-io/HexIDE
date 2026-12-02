@@ -1,3 +1,4 @@
+using System.Text.RegularExpressions;
 using Avalonia.Headless.XUnit;
 using HexIDE.Addins;
 using HexIDE.Desktop.Server;
@@ -317,19 +318,19 @@ public class DesignPositionsTests : IDisposable
 
     // #5762, measured in https://github.com/hexide-io/HexIDE/pull/6133.
     [AvaloniaTheory]
-    [InlineData("Left", "-1", -1, null)]
-    [InlineData("Left", "1000", 1000, null)]
-    [InlineData("Left", "99990", 99990, null)]
-    [InlineData("Left", "245745", 245745, null)]
-    [InlineData("Top", "-245760", -245760, null)]
-    [InlineData("Width", "300000", 245745, 16383)]
-    [InlineData("Height", "300000", 245745, 16383)]
-    [InlineData("Top", "300000", 245745, 16383)]
-    [InlineData("Left", "-300000", -245760, -16384)]
-    [InlineData("Left", "2147483520", 245745, 16383)]
+    [InlineData("Left", "-1", -1, null, "-1")]
+    [InlineData("Left", "1000", 1000, null, "1000")]
+    [InlineData("Left", "99990", 99990, null, "99990")]
+    [InlineData("Left", "245745", 245745, null, "2.45745e5")]
+    [InlineData("Top", "-245760", -245760, null, "-2.45760e5")]
+    [InlineData("Width", "300000", 245745, 16383, "2.45745e5")]
+    [InlineData("Height", "300000", 245745, 16383, "2.45745e5")]
+    [InlineData("Top", "300000", 245745, 16383, "2.45745e5")]
+    [InlineData("Left", "-300000", -245760, -16384, "-2.45760e5")]
+    [InlineData("Left", "2147483520", 245745, 16383, "2.45745e5")]
     // Chosen divergence from VB6: exactly -2^31 clamps to the lower bound (#5762).
-    [InlineData("Left", "-2147483649", -245760, -16384)]
-    public async Task Automation_saves_the_bounded_position(string property, string input, int twips, int? limit)
+    [InlineData("Left", "-2147483649", -245760, -16384, "-2.45760e5")]
+    public async Task Automation_saves_the_bounded_position(string property, string input, int twips, int? limit, string savedValue)
     {
         Open();
         string? saved = null;
@@ -347,7 +348,7 @@ public class DesignPositionsTests : IDisposable
             reply.Note.Should().Contain($"clamped to {pixels} pixels, the VB6 designer's bound.");
         else
             reply.Note.Should().NotContain("clamped");
-        saved.Should().MatchRegex($@"(?m)^ +{property} += +{twips}\r?$");
+        saved.Should().MatchRegex($@"(?m)^ +{property} += +{Regex.Escape(savedValue)}\r?$");
     }
 
     // A non-twips scale is reasoned, not measured (#5762). 143165576 pixels is 2147483640 twips.

@@ -65,6 +65,16 @@ public class PositionRowsTests
         Rows(window).Should().Equal(left, top, width, height);
     }
 
+    [AvaloniaFact]
+    public void A_fractional_twip_position_keeps_the_numeric_row_even_when_its_display_rounds_to_an_integer()
+    {
+        var (_, designer, window) = Open();
+        Select(designer, "Text6");
+        designer.SelectedComponent!.Instance.SetProperty(VBProperties.LeftProperty, 100005.0001 / 15);
+
+        Rows(window)[0].Should().Be(100005);
+    }
+
     // Typed in pixels on a pixel form, rounded to whole twips, half to even: 10.5 pixels is 158 twips.
     [AvaloniaFact]
     public void A_value_typed_in_is_in_the_rows_units()
