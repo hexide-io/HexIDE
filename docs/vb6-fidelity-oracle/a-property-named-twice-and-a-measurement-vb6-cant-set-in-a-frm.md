@@ -116,6 +116,65 @@ case of it, `ClientHeight = abc`. Which other texts does VB6 refuse, and does it
 - **HexIDE reads these, though VB6 refuses them:** `1,5` on a Single, read as a number with a thousands separator, and
   `1.5` on an Integer or an enum.
 
+### An unreadable line before a readable one, or no readable line, in the IDE; and True, False, NaN and Infinity by type (2026-12-02, #4317, IDE and `/make`, SP6)
+
+**The question.** Item 3 opened one shape in the IDE: a readable line, then an unreadable one. What does the IDE do
+when the unreadable line comes first, or when no line can be read? And the section above left `True` and `False`
+unmeasured, and the next one measured `NaN` and `Infinity` only on a Single.
+
+**The IDE probe.** VB6 SP6 6.00.9782 in the Win10 oracle guest, driven in its console session. Each form held one
+CommandButton, Command1, and each case opened the project in a fresh vb6.exe:
+1. Shift+F7 opened the designer, and Esc closed any message box.
+2. F5 ran the form. Its `Form_Load` wrote `ScaleHeight` and `Command1.Height` to a file and unloaded the form.
+3. Ctrl+S, then Esc closed any dialog.
+
+| The form's lines | Opening the designer | The run read | Ctrl+S |
+|---|---|---|---|
+| `ClientHeight = 3000`, Command1 `Height = 495`: the control | no message | ScaleHeight 3000, Height 495 | saved in place |
+| `ClientHeight = 2000`, then `ClientHeight = abc` | "Errors during load". The log: `Line 5: Property ClientHeight in Form1 had an invalid value.` | ScaleHeight 1995 | Save File As |
+| `ClientHeight = abc`, then `ClientHeight = 2000` | the same, logged against line 4 | **ScaleHeight 1995** | Save File As |
+| `ClientHeight = abc`, then `ClientHeight = xyz` | the same, logged against lines 4 and 5 | **ScaleHeight 3015** | Save File As |
+| no `ClientHeight` line | no message | ScaleHeight 3015 | saved in place, as `ClientHeight = 3015` |
+| Command1 `Height = abc`, then `Height = 600` | the same, logged against line 12 | **Height 600** | Save File As |
+| Command1 `Height = abc`, then `Height = xyz` | the same, logged against lines 12 and 13 | **Height 480** | Save File As |
+| Command1 with no `Height` line | no message | Height 480 | saved in place, as `Height = 480` |
+
+- **The message box** reads "Errors during load. Refer to '…\Form1.log' for details", with a warning icon, OK and Help.
+- **After Esc closed Save File As,** each of the five forms was byte-identical to what was written.
+
+**What it says:**
+- **The IDE takes each readable line in turn, and skips an unreadable one wherever it falls.** A readable line after
+  an unreadable one sets the property, just as one before it does.
+- **A property with no readable line is left as if it had no line at all.** The form's 3015 and the button's 480 are
+  what the rows with the line left out read.
+- **Every form with an unreadable line loaded with errors, and Ctrl+S opened Save File As,** as Item 3's form did.
+
+**The `/make` probe.** One form of 14 CommandButtons, each naming one text once, built with `/make`. The build fails,
+and its log lists the refused lines. The one accepted text was built again on its own, as native code and as p-code.
+
+| Property | Text | VB6 |
+|---|---|---|
+| Height (Single) | `True`, `False`, `true` | refused: "had an invalid value" |
+| MousePointer (Integer) | `True`, `False`, `NaN`, `Infinity` | refused: "had an invalid value" |
+| BackColor | `True`, `False`, `NaN`, `Infinity` | refused: "had an invalid value" |
+| Style (enum) | `True`, `False` | refused: "had an invalid value" |
+| Style (enum) | `1`, the control | accepted; both builds read back 1 |
+
+- **No type takes these words.** A Single's `NaN` and `Infinity` were refused in the next section. `True` and
+  `False` fit *A word is refused for every type*, in the section above.
+- **MousePointer stands in for an Integer,** as it did in the next section.
+
+**In HexIDE,** main `2a305dcc5`, read from `IDE/HexIDE.Runtime.Tests/DamagedFormPropertyTests.cs:119-139`, not run:
+- **Read-only:** an unreadable line before a readable one, and a property with no readable line, hold the form
+  read-only (`UnreadableDuplicate_WithoutEarlierReadableValue_RefusesSave`).
+- **Also held:** `True`, `False`, `NaN` and `Infinity` after a readable BackColor (`OtherUnreadableDuplicates_RefuseSave`).
+- **Why they were held:** #4317 held these shapes because VB6 hadn't been measured on them.
+
+**Not measured:**
+- what Save File As writes for these forms. Item 3's form wrote the values it held;
+- other properties and controls in the IDE;
+- `Yes`, `No` and other words on a Boolean property.
+
 ### What an accepted text reads as, and more texts by type (2026-11-20, #4988, `/make`, SP6)
 
 **The question.** The section above found texts VB6 accepts that don't look like numbers, but couldn't read their
