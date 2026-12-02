@@ -2951,12 +2951,12 @@ strings and decimal Long data. Loading SHALL retain saved order, including on So
 and set NewIndex/ListIndex to -1. Records outside load recovery SHALL remain verbatim for saving. Per
 [the #5127 measurements](https://github.com/hexide-io/HexIDE/issues/5127) (oracle PRs #5130 and #5155), List
 alone SHALL determine the items, with positional ItemData defaulting missing values to zero and
-ignoring extras. ItemData SHALL skip spaces, tabs, CRs and LFs, accept one plus or minus sign that
-the digits follow directly, and read decimal digits with 32-bit wrapping; anything else SHALL yield zero. Trailing record
-bytes SHALL be ignored.
-Code page 1252 SHALL decode undefined bytes as same-number characters. Unrecovered truncated ItemData,
-a vertical tab or form feed before an entry's digits, and undecodable bytes on other
-code pages SHALL refuse before population with NotImplementedException naming #5127. Unrecovered truncated List SHALL stop loading with
+ignoring extras. ItemData SHALL skip spaces, tabs, CRs, LFs, vertical tabs and form feeds
+(oracle PR #6134), accept one plus or minus sign that the digits follow directly, and read decimal digits
+with 32-bit wrapping; anything else SHALL yield zero. Trailing record bytes SHALL be ignored.
+Code page 1252 SHALL decode undefined bytes as same-number characters. Unrecovered truncated ItemData
+and undecodable bytes on other code pages SHALL refuse before population with NotImplementedException
+naming #5127. Unrecovered truncated List SHALL stop loading with
 `Property List in <control name> could not be set`. A Style 2 ComboBox without ItemData SHALL keep
 all saved items. That is a deliberate divergence: vb6.exe drops the first saved item there (measured,
 oracle PR #5131), which is a defect, and the Fidelity Principle keeps HexIDE from reproducing it.
