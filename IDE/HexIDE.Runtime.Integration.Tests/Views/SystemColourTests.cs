@@ -37,4 +37,14 @@ public class SystemColourTests
     [InlineData(VbSystemColor.Windowframe, "#646464")]
     public void A_colour_that_had_no_value_takes_Windows_10s(VbSystemColor index, string expected) =>
         ((ISolidColorBrush)VBColor.FromSystemColor(index).ToBrush()).Color.Should().Be(Color.Parse(expected));
+
+    // Measured with Point and GetSysColor in docs/vb6-fidelity-oracle/all-25-system-colours-on-windows-10.md (#5501).
+    [AvaloniaTheory]
+    [InlineData(VbSystemColor.Inactivecaption, "#BFCDDB")]
+    [InlineData(VbSystemColor.Inactivecaptiontext, "#000000")]
+    [InlineData(VbSystemColor.Btnhighlight, "#FFFFFF")]
+    [InlineData(VbSystemColor._3DDKSHADOW, "#696969")]
+    [InlineData(VbSystemColor._3DLIGHT, "#E3E3E3")]
+    public void Caption_and_edge_colours_take_Windows_10s(VbSystemColor index, string expected) =>
+        ((ISolidColorBrush)VBColor.FromSystemColor(index).ToBrush()).Color.Should().Be(Color.Parse(expected));
 }

@@ -1212,8 +1212,16 @@ public partial class ProjectService : IProjectService
             DropUnapprovedOutside(destinations);
 
         foreach (var destination in destinations)
-            if (destination.Document is FormDefinition form)
-                RefuseLoadedFormOverwrite(form, destination.Path);
+        {
+            var designer = destination.Document switch
+            {
+                FormDefinition form => form,
+                ModuleDefinition module => DesignerPartOf(module),
+                _ => null
+            };
+            if (designer is not null)
+                RefuseLoadedFormOverwrite(designer, destination.Path);
+        }
 
         EnsureEveryMemberListed(destinations);
         EnsureNoMemberOverItsProjectFile(destinations);
@@ -1302,6 +1310,28 @@ public partial class ProjectService : IProjectService
                 // module has no designer half yet, or a fresh one with no unfaithful causes.
                 if (RefusesUnfaithful(module))
                     return null;
+                if (DesignerPartOf(module) is { LoadedWithErrors: true } designerPart && module.AbsolutePath is { } existingPath)
+                {
+                    if (!userSave && !saveAs)
+                    {
+                        // Make temporarily points the module at its staging copy.
+                        RefuseLoadedFormOverwrite(designerPart, existingPath);
+                    }
+                    else
+                    {
+                        var directory = IsScratchFile(module.Owner, existingPath)
+                            ? PickerDirectory(module.Owner, previousDirectory) : null;
+                        while (true)
+                        {
+                            var chosen = await ChooseModulePath(module, directory);
+                            if (!WouldOverwriteLoadedForm(designerPart, chosen))
+                                return new Destination(module, chosen, Chosen: true);
+                            await windowManager.MessageBox(
+                                string.Format(localization.GetString("Str.Dialog.SaveLoadedForm.ChooseNewFile"), module.Name),
+                                icon: MessageBoxIcon.Warning);
+                        }
+                    }
+                }
                 return module.AbsolutePath is { } modulePath && !saveAs && (!userSave || !IsScratchFile(module.Owner, modulePath))
                     ? new Destination(module, modulePath)
                     : new Destination(module, await ChooseModulePath(module, module.AbsolutePath is null || IsScratchFile(module.Owner, module.AbsolutePath) ? PickerDirectory(module.Owner, previousDirectory) : null), Chosen: true);
@@ -2200,6 +2230,8 @@ public partial class ProjectService : IProjectService
         // `Module1; ..\..\..\Users\me\Projects\Real\Module1.bas`. So the package both omitted every .bas,
         // .cls, .ctl and .pag and published the layout of the developer's source tree. (#149)
         var originalModulePaths = projectDefinition.Modules.Select(x => (x, x.AbsolutePath)).ToList();
+        var originalDesignerPaths = projectDefinition.Modules.Select(DesignerPartOf).OfType<FormDefinition>()
+            .Select(x => (x, x.AbsolutePath)).ToList();
 
         // try/finally because the restore below is not bookkeeping — it is the only thing putting the model
         // back after every form has been repointed into a temp directory. Any escape between here and there
@@ -2259,6 +2291,8 @@ public partial class ProjectService : IProjectService
                 form.AbsolutePath = original;
             foreach (var (module, original) in originalModulePaths)
                 module.AbsolutePath = original;
+            foreach (var (designer, original) in originalDesignerPaths)
+                designer.AbsolutePath = original;
 
             try { Directory.Delete(tempPath, true); } catch { /* best effort — the temp dir is disposable */ }
         }
@@ -3175,6 +3209,10 @@ public partial class ProjectService : IProjectService
     /// <param name="ownCommand">As <see cref="SaveFiles"/>'s: the module is written by its own Save or Save As.</param>
     private void WriteModule(ModuleDefinition module, string modulePath, bool adoptHeader, bool ownCommand, SaveRewriteReport? rewrites = null)
     {
+        var designerPart = DesignerPartOf(module);
+        if (designerPart is not null)
+            RefuseLoadedFormOverwrite(designerPart, modulePath);
+
         // Any save of a Control project's PropertyPage exposes it (#1661, oracle PR #5244).
         // Change the model before rendering, leaving absent attributes and all other header text alone.
         if (adoptHeader && module.Kind == ModuleKind.PropertyPage && module.Owner.ProjectType == VBProjectType.Control)
@@ -3196,18 +3234,22 @@ public partial class ProjectService : IProjectService
         var encodedText = Vb6TextFile.EncodeDocument(module.Name, text, module.TextEncoding);
         // Companion first — see SerializeFormToFile for why the order is the difference between a crash
         // leaving a laundered file and a crash leaving a refused one.
-        if (DesignerPartOf(module) is { } designerPart)
+        if (designerPart is not null)
             WriteCompanionBinary(modulePath, companion, designerPart);
         AtomicWriteText(modulePath, text, encodedText);
         if (adoptHeader) RememberCopy(module, modulePath, text, companion);
         Saved(module.AbsolutePath, modulePath);
         module.AbsolutePath = modulePath;
         // Both halves are the one file, as every load gives them (#474).
-        if (DesignerPartOf(module) is { } written)
+        if (designerPart is not null)
         {
-            written.AbsolutePath = modulePath;
-            if (adoptHeader && companion is not { Length: > 0 })
-                written.RecordCitedCompanionBlobCount(0);
+            designerPart.AbsolutePath = modulePath;
+            if (adoptHeader)
+            {
+                designerPart.LoadedWithErrors = false;
+                if (companion is not { Length: > 0 })
+                    designerPart.RecordCitedCompanionBlobCount(0);
+            }
         }
 
         // As SerializeFormToFile: the .ctl/.pag half of the same refresh trigger (#273 task 3.3a). The code here is
@@ -3217,7 +3259,7 @@ public partial class ProjectService : IProjectService
         // or .cls adopts the header the save put before its body as well.
         if (adoptHeader)
             headerRefresher.Saved(DocumentIdentity.For(module),
-                DesignerPartOf(module) is not null ? CodeBufferText.DesignerHalfOf(text, module.Code)
+                designerPart is not null ? CodeBufferText.DesignerHalfOf(text, module.Code)
                     : text.EndsWith(module.Code, StringComparison.Ordinal) ? text[..(text.Length - module.Code.Length)] : null);
     }
 
