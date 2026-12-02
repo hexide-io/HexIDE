@@ -1,7 +1,10 @@
+using System.Reflection;
 using System.Text.RegularExpressions;
 using System.Xml.Linq;
+using Classic.CommonControls;
 using HexIDE.Runtime.BuiltinTypes;
 using HexIDE.Tests.Infrastructure;
+using HexIDE.Themes;
 
 namespace HexIDE.Tests.Themes;
 
@@ -61,6 +64,50 @@ public class SystemColourPaletteTests
         }
 
         unknown.Should().BeEmpty();
+    }
+
+    [Fact]
+    public void Nothing_in_the_runtime_reads_a_key_a_theme_pack_can_set()
+    {
+        var systemColours = typeof(SystemColors).GetProperties(BindingFlags.Public | BindingFlags.Static)
+            .ToLookup(property => property.GetValue(null), property => $"{nameof(SystemColors)}.{property.Name}");
+        var names = new HashSet<string>(StringComparer.Ordinal);
+        foreach (var (key, _) in ColorKeyMapping.Table.Values)
+        {
+            if (key is string name)
+            {
+                names.Add(name);
+                continue;
+            }
+
+            var properties = systemColours[key];
+            properties.Should().NotBeEmpty("the source scan needs a SystemColors property name for {0}", key);
+            names.UnionWith(properties);
+        }
+
+        var named = new Regex(@"\b(?:" + string.Join("|", names.Select(Regex.Escape)) + @")\b");
+        var root = RepoTree.Root();
+        var hits = new List<string>();
+        foreach (var file in Directory.EnumerateFiles(Path.Join(root, "IDE", "HexIDE.Runtime"), "*.*", SearchOption.AllDirectories)
+                     .Order(StringComparer.Ordinal))
+        {
+            if (file.Contains($"{Path.DirectorySeparatorChar}bin{Path.DirectorySeparatorChar}")
+                || file.Contains($"{Path.DirectorySeparatorChar}obj{Path.DirectorySeparatorChar}")
+                || !(file.EndsWith(".axaml", StringComparison.Ordinal) || file.EndsWith(".cs", StringComparison.Ordinal)))
+                continue;
+
+            var path = Path.GetRelativePath(root, file);
+            var lineNumber = 0;
+            foreach (var line in File.ReadLines(file))
+            {
+                lineNumber++;
+                foreach (Match match in named.Matches(line))
+                    hits.Add($"{path}:{lineNumber}: {match.Value}");
+            }
+        }
+
+        hits.Count.Should().Be(0, "the runtime must use its own resource keys{0}{1}",
+            Environment.NewLine, string.Join(Environment.NewLine, hits));
     }
 
     // Each key the runtime's system-colour dictionary defines, with its colour as written.
