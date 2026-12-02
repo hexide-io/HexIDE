@@ -488,6 +488,19 @@ public partial class PropertiesToolViewModel : Tool
             windowManager.MessageBox(localization.GetString("Str.Tool.Properties.InvalidValue"), icon: MessageBoxIcon.Error).ListenErrors();
         }
 
+        if (committed && !Equals(before, after))
+        {
+            try
+            {
+                currentDocument.PushSetPropertyCommand(instance, propertyClass, before, after);
+            }
+            catch (NotImplementedException)
+            {
+                committed = false;
+                windowManager.MessageBox(localization.GetString("Str.Shell.NotImplemented"), icon: MessageBoxIcon.Error).ListenErrors();
+            }
+        }
+
         // A refused value goes back to what the object holds. The row kept showing it, so after the refusal the
         // grid displayed a value the control did not have, and a caller reading the row back saw the change it
         // had just been refused (#625). POSTED, and measured to need it: this runs inside the row's binding
@@ -495,9 +508,6 @@ public partial class PropertiesToolViewModel : Tool
         // A clamp needs the same posted update, even if the model already held the bound (#5762).
         if ((!committed || clamped) && Properties.OfType<PropertyViewModel>().FirstOrDefault(p => p.PropertyClass == propertyClass) is { } row)
             Avalonia.Threading.Dispatcher.UIThread.Post(() => row.UpdateValueNoRaise(Displayed(instance, propertyClass)));
-
-        if (committed && !Equals(before, after))
-            currentDocument.PushSetPropertyCommand(instance, propertyClass, before, after);
     }
 
     private async Task ConfirmControlArray(FormEditViewModel document, ComponentInstance holder,
