@@ -2,7 +2,6 @@ using System;
 using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Media;
-using Classic.CommonControls;
 using HexIDE.Runtime.BuiltinTypes;
 
 namespace HexIDE.Converters;
@@ -33,36 +32,12 @@ internal static class VBColorBrushes
 
     private static readonly System.Collections.Generic.HashSet<VbSystemColor> UnresolvedSystemColors = new();
 
-    public static SystemResourceKey GetKey(VbSystemColor color)
-    {
-        return color switch
-        {
-            VbSystemColor.Scrollbar => SystemColors.ScrollBarBrushKey,
-            VbSystemColor.Desktop => SystemColors.DesktopBrushKey,
-            VbSystemColor.Activecaption => SystemColors.ActiveCaptionBrushKey,
-            VbSystemColor.Inactivecaption => SystemColors.InactiveCaptionBrushKey,
-            VbSystemColor.Menu => SystemColors.MenuBrushKey,
-            VbSystemColor.Window => SystemColors.WindowBrushKey,
-            VbSystemColor.Windowframe => SystemColors.WindowFrameBrushKey,
-            VbSystemColor.Menutext => SystemColors.MenuTextBrushKey,
-            VbSystemColor.Windowtext => SystemColors.WindowTextBrushKey,
-            VbSystemColor.Captiontext => SystemColors.ActiveCaptionTextBrushKey,
-            VbSystemColor.Activeborder => SystemColors.ActiveBorderBrushKey,
-            VbSystemColor.Inactiveborder => SystemColors.InactiveBorderBrushKey,
-            VbSystemColor.Appworkspace => SystemColors.AppWorkspaceBrushKey,
-            VbSystemColor.Highlight => SystemColors.HighlightBrushKey,
-            VbSystemColor.Highlighttext => SystemColors.HighlightTextBrushKey,
-            VbSystemColor.Btnface => SystemColors.ControlBrushKey,
-            VbSystemColor.Btnshadow => SystemColors.ControlDarkBrushKey,
-            VbSystemColor.Graytext => SystemColors.GrayTextBrushKey,
-            VbSystemColor.Btntext => SystemColors.ControlTextBrushKey,
-            VbSystemColor.Inactivecaptiontext => SystemColors.InactiveCaptionTextBrushKey,
-            VbSystemColor.Btnhighlight => SystemColors.ControlLightLightBrushKey,
-            VbSystemColor._3DDKSHADOW => SystemColors.ControlDarkDarkBrushKey,
-            VbSystemColor._3DLIGHT => SystemColors.ControlLightBrushKey,
-            VbSystemColor.Infotext => SystemColors.InfoTextBrushKey,
-            VbSystemColor.Infobk => SystemColors.InfoBrushKey,
-            _ => throw new ArgumentOutOfRangeException(nameof(color), color, null)
-        };
-    }
+    /// <summary>
+    /// The key the Basic provider defines <paramref name="color"/> under (#806), as its <c>GetKey</c> names it: the
+    /// program's own system colours, which no theme pack can name. The IDE's chrome keeps the SystemColors keys a pack
+    /// restyles, so the design canvas and the Properties window's swatches show what the program will.
+    /// </summary>
+    public static string GetKey(VbSystemColor color) => Enum.IsDefined(color)
+        ? "VBSystemColor." + color
+        : throw new ArgumentOutOfRangeException(nameof(color), color, null);
 }

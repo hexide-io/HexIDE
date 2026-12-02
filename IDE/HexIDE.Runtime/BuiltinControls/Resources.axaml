@@ -11,10 +11,10 @@
                 <ClassicBorderDecorator x:Name="TextEdge" BorderStyle="Sunken"
                                         BorderThickness="{TemplateBinding BorderThickness}"
                                         Background="{TemplateBinding Background}"
-                                        BorderDarkBrush="{DynamicResource {x:Static common:SystemColors.ControlDarkBrushKey}}"
-                                        BorderDarkDarkBrush="{DynamicResource {x:Static common:SystemColors.ControlDarkDarkBrushKey}}"
-                                        BorderLightBrush="{DynamicResource {x:Static common:SystemColors.ControlLightBrushKey}}"
-                                        BorderLightLightBrush="{DynamicResource {x:Static common:SystemColors.ControlLightLightBrushKey}}">
+                                        BorderDarkBrush="{DynamicResource VBSystemColor.Btnshadow}"
+                                        BorderDarkDarkBrush="{DynamicResource VBSystemColor._3DDKSHADOW}"
+                                        BorderLightBrush="{DynamicResource VBSystemColor._3DLIGHT}"
+                                        BorderLightLightBrush="{DynamicResource VBSystemColor.Btnhighlight}">
                     <ScrollViewer Name="PART_ScrollViewer"
                                   Margin="{TemplateBinding Padding}"
                                   HorizontalAlignment="{TemplateBinding HorizontalContentAlignment}"
@@ -60,7 +60,7 @@
                   BasedOn="{StaticResource {x:Type builtinControls:VBTextBox}}">
         <Setter Property="BorderThickness" Value="1" />
         <Style Selector="^ /template/ ClassicBorderDecorator#TextEdge">
-            <Setter Property="BorderBrush" Value="{DynamicResource {x:Static common:SystemColors.WindowFrameBrushKey}}" />
+            <Setter Property="BorderBrush" Value="{DynamicResource VBSystemColor.Windowframe}" />
         </Style>
     </ControlTheme>
 
@@ -72,15 +72,15 @@
             <ControlTemplate>
                 <Panel>
                     <Border x:Name="DefaultFrame" BorderThickness="1"
-                            BorderBrush="{DynamicResource {x:Static common:SystemColors.WindowFrameBrushKey}}"
+                            BorderBrush="{DynamicResource VBSystemColor.Windowframe}"
                             IsVisible="False" />
                     <ClassicBorderDecorator x:Name="ButtonEdge" BorderStyle="Raised" BorderThickness="3"
                                             Background="{TemplateBinding Background}"
-                                            BorderControlBrush="{DynamicResource {x:Static common:SystemColors.ControlBrushKey}}"
-                                            BorderLightBrush="{DynamicResource {x:Static common:SystemColors.ControlLightBrushKey}}"
-                                            BorderLightLightBrush="{DynamicResource {x:Static common:SystemColors.ControlLightLightBrushKey}}"
-                                            BorderDarkBrush="{DynamicResource {x:Static common:SystemColors.ControlDarkBrushKey}}"
-                                            BorderDarkDarkBrush="{DynamicResource {x:Static common:SystemColors.ControlDarkDarkBrushKey}}" />
+                                            BorderControlBrush="{DynamicResource VBSystemColor.Btnface}"
+                                            BorderLightBrush="{DynamicResource VBSystemColor._3DLIGHT}"
+                                            BorderLightLightBrush="{DynamicResource VBSystemColor.Btnhighlight}"
+                                            BorderDarkBrush="{DynamicResource VBSystemColor.Btnshadow}"
+                                            BorderDarkDarkBrush="{DynamicResource VBSystemColor._3DDKSHADOW}" />
                     <!-- The edge moves inward; the caption keeps its position. -->
                     <builtinControls:CommandButtonCaptionPanel>
                         <ContentPresenter x:Name="PART_ContentPresenter"
@@ -96,7 +96,7 @@
             <Setter Property="Opacity" Value="1" />
         </Style>
         <Style Selector="^:disabled /template/ ContentPresenter#PART_ContentPresenter">
-            <Setter Property="Foreground" Value="{DynamicResource {x:Static common:SystemColors.ControlDarkBrushKey}}" />
+            <Setter Property="Foreground" Value="{DynamicResource VBSystemColor.Btnshadow}" />
         </Style>
         <Style Selector="^:default /template/ Border#DefaultFrame">
             <Setter Property="IsVisible" Value="True" />
@@ -127,12 +127,12 @@
                                                 Width="13"
                                                 Height="13"
                                                 BorderStyle="Sunken"
-                                                Background="{DynamicResource {x:Static common:SystemColors.WindowBrushKey}}"
+                                                Background="{DynamicResource VBSystemColor.Window}"
                                                 BorderThickness="2"
-                                                BorderDarkBrush="{DynamicResource {x:Static common:SystemColors.ControlDarkBrushKey}}"
-                                                BorderDarkDarkBrush="{DynamicResource {x:Static common:SystemColors.ControlDarkDarkBrushKey}}"
-                                                BorderLightBrush="{DynamicResource {x:Static common:SystemColors.ControlLightBrushKey}}"
-                                                BorderLightLightBrush="{DynamicResource {x:Static common:SystemColors.ControlLightLightBrushKey}}">
+                                                BorderDarkBrush="{DynamicResource VBSystemColor.Btnshadow}"
+                                                BorderDarkDarkBrush="{DynamicResource VBSystemColor._3DDKSHADOW}"
+                                                BorderLightBrush="{DynamicResource VBSystemColor._3DLIGHT}"
+                                                BorderLightLightBrush="{DynamicResource VBSystemColor.Btnhighlight}">
                             <Path x:Name="CheckMarkPath"
                                   Margin="1,1,1,1"
                                   Width="7"
@@ -169,14 +169,14 @@
         <!-- VB6 Value = 2 (Greyed) arrives as IsChecked = null: tick shown, in the grey text colour. -->
         <Style Selector="^:indeterminate /template/ Path#CheckMarkPath">
             <Setter Property="IsVisible" Value="True" />
-            <Setter Property="Fill" Value="{DynamicResource {x:Static common:SystemColors.GrayTextBrushKey}}" />
+            <Setter Property="Fill" Value="{DynamicResource VBSystemColor.Graytext}" />
         </Style>
     </ControlTheme>
     <ControlTheme x:Key="FlatVBCheckBox"
                   TargetType="builtinControls:VBCheckBox"
                   BasedOn="{StaticResource {x:Type builtinControls:VBCheckBox}}">
         <Style Selector="^ /template/ ClassicBorderDecorator#CheckMark">
-            <Setter Property="BorderBrush" Value="{DynamicResource {x:Static common:SystemColors.WindowFrameBrushKey}}" />
+            <Setter Property="BorderBrush" Value="{DynamicResource VBSystemColor.Windowframe}" />
         </Style>
     </ControlTheme>
 
@@ -195,12 +195,12 @@
                                                 Width="13"
                                                 Height="13"
                                                 BorderStyle="RadioButton"
-                                                Background="{DynamicResource {x:Static common:SystemColors.WindowBrushKey}}"
+                                                Background="{DynamicResource VBSystemColor.Window}"
                                                 BorderThickness="2"
-                                                BorderDarkBrush="{DynamicResource {x:Static common:SystemColors.ControlDarkBrushKey}}"
-                                                BorderDarkDarkBrush="{DynamicResource {x:Static common:SystemColors.ControlDarkDarkBrushKey}}"
-                                                BorderLightBrush="{DynamicResource {x:Static common:SystemColors.ControlLightBrushKey}}"
-                                                BorderLightLightBrush="{DynamicResource {x:Static common:SystemColors.ControlLightLightBrushKey}}">
+                                                BorderDarkBrush="{DynamicResource VBSystemColor.Btnshadow}"
+                                                BorderDarkDarkBrush="{DynamicResource VBSystemColor._3DDKSHADOW}"
+                                                BorderLightBrush="{DynamicResource VBSystemColor._3DLIGHT}"
+                                                BorderLightLightBrush="{DynamicResource VBSystemColor.Btnhighlight}">
                             <Ellipse x:Name="checkMark"
                                      Fill="{TemplateBinding Foreground}"
                                      Width="4"
@@ -223,7 +223,7 @@
                   TargetType="builtinControls:VBOptionButton"
                   BasedOn="{StaticResource {x:Type builtinControls:VBOptionButton}}">
         <Style Selector="^ /template/ ClassicBorderDecorator#Border">
-            <Setter Property="BorderBrush" Value="{DynamicResource {x:Static common:SystemColors.WindowFrameBrushKey}}" />
+            <Setter Property="BorderBrush" Value="{DynamicResource VBSystemColor.Windowframe}" />
         </Style>
     </ControlTheme>
 
@@ -238,7 +238,7 @@
          control by an amount depending on whichever theme was loaded. -->
     <ControlTheme x:Key="{x:Type builtinControls:VBFrame}"
                   TargetType="builtinControls:VBFrame">
-        <Setter Property="Foreground" Value="{DynamicResource {x:Static common:SystemColors.ControlTextBrushKey}}" />
+        <Setter Property="Foreground" Value="{DynamicResource VBSystemColor.Btntext}" />
         <Setter Property="Template">
             <ControlTemplate>
                 <!-- The Panel carries the BackColor across the whole control, as VB6 does; the decorator
@@ -254,8 +254,8 @@
                     <ClassicBorderDecorator BorderStyle="Etched"
                                             BorderThickness="2"
                                             Margin="0,7,0,0"
-                                            BorderDarkBrush="{DynamicResource {x:Static common:SystemColors.ControlDarkBrushKey}}"
-                                            BorderLightLightBrush="{DynamicResource {x:Static common:SystemColors.ControlLightLightBrushKey}}" />
+                                            BorderDarkBrush="{DynamicResource VBSystemColor.Btnshadow}"
+                                            BorderLightLightBrush="{DynamicResource VBSystemColor.Btnhighlight}" />
                     <!-- The caption paints its own background over that edge. That mask is how a group box
                          breaks its border for the text; the frame's BackColor defaults to button face, so
                          there is always something to mask with. -->
@@ -287,11 +287,11 @@
                 <ClassicBorderDecorator BorderStyle="{TemplateBinding ClientBorderStyle}"
                                         BorderThickness="{TemplateBinding ClientInset}"
                                         Background="{TemplateBinding Background}"
-                                        BorderControlBrush="{DynamicResource {x:Static common:SystemColors.ControlBrushKey}}"
-                                        BorderLightBrush="{DynamicResource {x:Static common:SystemColors.ControlLightBrushKey}}"
-                                        BorderLightLightBrush="{DynamicResource {x:Static common:SystemColors.ControlLightLightBrushKey}}"
-                                        BorderDarkBrush="{DynamicResource {x:Static common:SystemColors.ControlDarkBrushKey}}"
-                                        BorderDarkDarkBrush="{DynamicResource {x:Static common:SystemColors.ControlDarkDarkBrushKey}}">
+                                        BorderControlBrush="{DynamicResource VBSystemColor.Btnface}"
+                                        BorderLightBrush="{DynamicResource VBSystemColor._3DLIGHT}"
+                                        BorderLightLightBrush="{DynamicResource VBSystemColor.Btnhighlight}"
+                                        BorderDarkBrush="{DynamicResource VBSystemColor.Btnshadow}"
+                                        BorderDarkDarkBrush="{DynamicResource VBSystemColor._3DDKSHADOW}">
                     <Panel>
                         <Image Source="{TemplateBinding Picture}"
                                Stretch="None"

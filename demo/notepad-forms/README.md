@@ -56,8 +56,9 @@ It found these, which it doesn't depend on:
 And these, which showed in it:
 - **`SelStart` after Select All, Ctrl+End and a paste** read where the paste went in, not the caret after it, so Find
   Up then started from the middle of the text (#1385, since fixed).
-- **Under a dark IDE theme the TextBoxes and the menu bar draw dark,** where VB6's follow the system's window colours
-  (#806, #909, still open).
+- **Under a dark IDE theme the TextBoxes and the menu bar drew dark,** where VB6's follow the system's window colours.
+  Their system colours are the program's own since #806; what SimpleTheme draws still follows a dark theme (#909, still
+  open).
 
 ## Left out
 

@@ -32,6 +32,8 @@ public sealed class BasicProvider : IAddin
         new("avares://HexIDE.Runtime/BuiltinControls/VBTimer.axaml"),
         new("avares://HexIDE.Runtime/BuiltinControls/VBLabel.axaml"),
         new("avares://HexIDE.Runtime/BuiltinControls/Resources.axaml"),
+        // VB6's system colours, the program's own rather than the IDE theme's (#806). Last, so the indexes above stay put.
+        new("avares://HexIDE.Runtime/BuiltinControls/SystemColors.axaml"),
     ];
 
     /// <summary>

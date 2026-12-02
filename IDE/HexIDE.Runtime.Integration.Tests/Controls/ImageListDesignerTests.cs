@@ -10,20 +10,19 @@ using Avalonia.Threading;
 using Avalonia.VisualTree;
 using HexIDE.Runtime.Components.InBox;
 using Shapes = Avalonia.Controls.Shapes;
-using SystemColors = Classic.CommonControls.SystemColors;
+using HexIDE.Runtime.BuiltinTypes;
 
 namespace HexIDE.Runtime.Integration.Tests.Controls;
 
 public class ImageListDesignerTests
 {
     [AvaloniaFact]
-    public void Designer_RendersRaisedBoxAndOriginalDrawing_WithThemeBrushes()
+    public void Designer_RendersRaisedBoxAndOriginalDrawing_WithSystemColourBrushes()
     {
         var control = ImageListComponentClass.Instance.InstantiateForDesigner(null!);
         var window = new Window { Width = 100, Height = 100, Content = control };
-        var roles = new[] { SystemColors.ControlLightLightBrushKey, SystemColors.ControlLightBrushKey,
-            SystemColors.ControlDarkBrushKey, SystemColors.ControlDarkDarkBrushKey, SystemColors.ControlBrushKey,
-            SystemColors.ControlTextBrushKey };
+        var roles = new[] { VbSystemColor.Btnhighlight, VbSystemColor._3DLIGHT, VbSystemColor.Btnshadow,
+            VbSystemColor._3DDKSHADOW, VbSystemColor.Btnface, VbSystemColor.Btntext }.Select(c => c.GetKey()).ToArray();
         try
         {
             window.Show();

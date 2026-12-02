@@ -247,6 +247,29 @@ not be.
 - **WHEN** a dark theme is active and a form is open on the design surface
 - **THEN** the canvas and the controls on it render with the form's own colours
 
+### Requirement: A program's system colours SHALL be its own
+VB6's 25 system colours SHALL resolve from keys the Basic provider defines and registers, never from the IDE's
+`SystemColors` keys or any other key a theme pack sets. A running program, a made one, the controls and form body on the
+design canvas, and the Properties window's colour swatches SHALL all read them, and each SHALL hold the value Windows 10's
+`GetSysColor` gives ([oracle PR #5501](https://github.com/hexide-io/HexIDE/pull/5501)). A theme pack SHALL NOT be able to
+name one: its colour table has no entry for them, and a name it doesn't know is ignored. Only the Basic provider's resource
+grant SHALL cover them ([#806](https://github.com/hexide-io/HexIDE/issues/806)).
+
+Two things on a program's surface still follow the IDE's theme, each tracked: what SimpleTheme draws from its own palette in
+a program's window, such as its scroll bars, a ComboBox's list and MsgBox
+([#909](https://github.com/hexide-io/HexIDE/issues/909)), and the title bar the designer draws for a form
+([#6155](https://github.com/hexide-io/HexIDE/issues/6155)).
+
+#### Scenario: A dark pack leaves a program's colours alone
+- **GIVEN** the Dark pack is active
+- **WHEN** a TextBox whose BackColor is `&H80000005&` runs, or is on the design canvas
+- **THEN** it draws `#FFFFFF`, Windows 10's Window Background
+
+#### Scenario: A theme change leaves an open designer as it was
+- **GIVEN** a form is open in the designer
+- **WHEN** the theme changes from Classic to Dark and back
+- **THEN** none of the form's system colours change
+
 ### Requirement: Chrome colours SHALL come from the theme, never from literals
 Interface colour SHALL be taken from a named theme key, and SHALL NOT be written as a literal value at the
 point of use.

@@ -122,7 +122,9 @@ internal static class RegistrationGrants
         new(BasicProvider, Composed: true)
         {
             ResourceTypeAssemblies = ["HexIDE.Runtime"],
-            ResourceKeys = ["FlatVB*"],
+            // And VB6's 25 system colours, which its controls, a running program and the design canvas read, and which no
+            // theme pack can name, so a theme restyles the IDE and not the user's program (#806, BuiltinControls/SystemColors.axaml).
+            ResourceKeys = ["FlatVB*", "VBSystemColor.*"],
             // Its text (#5394, #5395): VB6's property descriptions, project type names and load messages, Make and Make
             // with VB6, and the one runner message only programs it runs raise. The IDE's own keys among these stay refused.
             LanguagePackKeys =

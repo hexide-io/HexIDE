@@ -31,7 +31,7 @@ public class BasicProviderPackRegistrationTests
         provider.Dispose();
         provider.Dispose();
 
-        order.Should().Equal("resource", "resource", "resource", "packs", "dispose packs",
-            "dispose resource", "dispose resource", "dispose resource");
+        order.Should().Equal("resource", "resource", "resource", "resource", "packs", "dispose packs",
+            "dispose resource", "dispose resource", "dispose resource", "dispose resource");
     }
 }
