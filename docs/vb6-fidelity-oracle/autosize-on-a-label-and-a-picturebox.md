@@ -318,7 +318,7 @@ it never resizes one on opening a form. The stale size is kept and saved.
 
 **Not measured:**
 - the run-time changes above in the designer, other than Caption and AutoSize;
-- Undo after a designer resize;
+- Undo after a designer resize, since measured in the next section;
 - a font changed through the designer's Font dialog;
 - a PictureBox at design time.
 
@@ -331,3 +331,24 @@ it never resizes one on opening a form. The stale size is kept and saved.
   (`IDE/HexIDE.Runtime/BuiltinControls/LabelCaptionMetrics.cs:17-18`).
 - **The designer:** AutoSize is runtime only (`LabelAutoSize.cs:10`). Its designer keeps the saved size on a Caption
   change, which `LabelAutoSizeDesignerTests` pins as unmeasured. VB6's designer resizes.
+
+### Undo after VB6's designer resizes an AutoSize Label (2026-12-02, #922, IDE, SP6)
+
+**The question.** The section above found that VB6's designer resizes an AutoSize Label when its Caption is typed or
+AutoSize is set True. Does Edit > Undo take the resize back, the property change, or both?
+
+**The probe.** The two designer cases above, repeated in a fresh vb6.exe each, with Undo before the save: after Enter in
+the Properties window, Shift+F7 brought the designer forward, Alt+E opened the Edit menu for a screenshot, Esc closed it,
+and Ctrl+Z was pressed. Then Ctrl+S saved and the `.frm` was read.
+
+| Case | The Edit menu | Saved after Ctrl+Z |
+|---|---|---|
+| AutoSize True; Caption typed as `Hello, world, a longer caption` | **Can't Undo**, greyed | the new Caption, Width 2055, Height 195 |
+| AutoSize False; AutoSize set to True | **Can't Undo**, greyed | AutoSize True, Width 360, Height 195 |
+
+**What it says:** a change made in the Properties window leaves VB6's designer nothing to undo, and the resize it
+brings is no exception. Ctrl+Z changed nothing in either case.
+
+**In HexIDE,** main `ecb17dcaa`, read from the code, not run: a Properties-window change is an undo step of its own
+(`PropertiesToolViewModel.UpdateValue` pushes it), which VB6 doesn't offer. The designer doesn't
+resize an AutoSize Label yet (`LabelAutoSizeDesignerTests`).
