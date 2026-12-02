@@ -22,6 +22,7 @@ HexIDE.Addins.IAddinServerConnection.GoToLocationAsync(string! uri, HexIDE.Lsp.M
 HexIDE.Addins.IHexIdeHost.RegisterControlLibrary(HexIDE.Runtime.Components.IControlLibrary! library, System.Func<System.Collections.Generic.IReadOnlyList<HexIDE.Runtime.Components.IComponentClass!>!>! controls) -> System.IDisposable!
 HexIDE.Addins.IHexIdeHost.RegisterDesignPositions(HexIDE.Runtime.Components.IDesignPositions! positions) -> System.IDisposable!
 HexIDE.Addins.IHexIdeHost.RegisterDesignerPictures(System.Func<HexIDE.Runtime.Components.IDesignerDrawingSurface!, HexIDE.Runtime.Components.IDesignerPictures!>! pictures) -> System.IDisposable!
+HexIDE.Addins.IHexIdeHost.RegisterLanguageEditing(HexIDE.Language.LanguageEditing! editing) -> System.IDisposable!
 HexIDE.Addins.IHexIdeHost.RegisterLanguagePacks(System.Uri! folder) -> System.IDisposable!
 HexIDE.Addins.IHexIdeHost.RegisterResources(System.Uri! dictionary) -> System.IDisposable!
 HexIDE.Addins.IHexIdeHost.RegisterToolboxItem(HexIDE.Runtime.Components.IComponentClass! component, string? iconKey = null) -> System.IDisposable!
@@ -40,6 +41,106 @@ HexIDE.IDE.IProjectFileFormat.ModuleNameFor(string! fallbackName, string? header
 HexIDE.IDE.IProjectFileFormat.NewMenuClass.get -> HexIDE.Runtime.Components.IComponentClass?
 HexIDE.IDE.IProjectFileFormat.NewRootClass(string! typeName) -> HexIDE.Runtime.Components.IComponentClass?
 HexIDE.IDE.Vb6TextEncoding.GetEncoding() -> System.Text.Encoding!
+HexIDE.Language.BracketMark
+HexIDE.Language.BracketMark.BracketMark() -> void
+HexIDE.Language.BracketMark.BracketMark(int Offset, int Depth) -> void
+HexIDE.Language.BracketMark.Deconstruct(out int Offset, out int Depth) -> void
+HexIDE.Language.BracketMark.Depth.get -> int
+HexIDE.Language.BracketMark.Depth.init -> void
+HexIDE.Language.BracketMark.Equals(HexIDE.Language.BracketMark other) -> bool
+HexIDE.Language.BracketMark.Offset.get -> int
+HexIDE.Language.BracketMark.Offset.init -> void
+HexIDE.Language.ConditionalConstants
+HexIDE.Language.ConditionalConstants.<Clone>$() -> HexIDE.Language.ConditionalConstants!
+HexIDE.Language.ConditionalConstants.Arguments.get -> System.Collections.Generic.IReadOnlyDictionary<string!, short>!
+HexIDE.Language.ConditionalConstants.Arguments.init -> void
+HexIDE.Language.ConditionalConstants.BuiltIns.get -> System.Collections.Generic.IReadOnlyDictionary<string!, object?>?
+HexIDE.Language.ConditionalConstants.BuiltIns.init -> void
+HexIDE.Language.ConditionalConstants.CallsReadZero.get -> bool
+HexIDE.Language.ConditionalConstants.CallsReadZero.init -> void
+HexIDE.Language.ConditionalConstants.ConditionalConstants(System.Collections.Generic.IReadOnlyDictionary<string!, short>! Arguments) -> void
+HexIDE.Language.ConditionalConstants.Deconstruct(out System.Collections.Generic.IReadOnlyDictionary<string!, short>! Arguments) -> void
+HexIDE.Language.ConditionalConstants.Equals(HexIDE.Language.ConditionalConstants? other) -> bool
+HexIDE.Language.ConditionalConstants.NullIsUndetermined.get -> bool
+HexIDE.Language.ConditionalConstants.NullIsUndetermined.init -> void
+HexIDE.Language.ConditionalConstants.Target.get -> string?
+HexIDE.Language.ConditionalConstants.Target.init -> void
+HexIDE.Language.ConditionalConstants.Win64OnlySetOnWindows.get -> bool
+HexIDE.Language.ConditionalConstants.Win64OnlySetOnWindows.init -> void
+HexIDE.Language.IBracketReader
+HexIDE.Language.IBracketReader.Brackets(string! source) -> System.Collections.Generic.IReadOnlyList<HexIDE.Language.BracketMark>!
+HexIDE.Language.IConditionalCodeReader
+HexIDE.Language.IConditionalCodeReader.DefaultTarget(HexIDE.Runtime.ProjectElements.ProjectDefinition! project) -> string?
+HexIDE.Language.IConditionalCodeReader.InactiveLines(string! source, HexIDE.Language.ConditionalConstants! constants) -> System.Collections.Generic.IReadOnlyList<HexIDE.Language.LineRange>!
+HexIDE.Language.IDeclarationReader
+HexIDE.Language.IDeclarationReader.Declarations(string! source) -> System.Collections.Generic.IReadOnlyList<HexIDE.Lsp.Messages.DocumentSymbol!>!
+HexIDE.Language.LanguageEditing
+HexIDE.Language.LanguageEditing.<Clone>$() -> HexIDE.Language.LanguageEditing!
+HexIDE.Language.LanguageEditing.Brackets.get -> HexIDE.Language.IBracketReader?
+HexIDE.Language.LanguageEditing.Brackets.init -> void
+HexIDE.Language.LanguageEditing.ConditionalCode.get -> HexIDE.Language.IConditionalCodeReader?
+HexIDE.Language.LanguageEditing.ConditionalCode.init -> void
+HexIDE.Language.LanguageEditing.Declarations.get -> HexIDE.Language.IDeclarationReader?
+HexIDE.Language.LanguageEditing.Declarations.init -> void
+HexIDE.Language.LanguageEditing.Deconstruct(out System.Collections.Generic.IReadOnlyList<string!>! LanguageIds) -> void
+HexIDE.Language.LanguageEditing.Equals(HexIDE.Language.LanguageEditing? other) -> bool
+HexIDE.Language.LanguageEditing.LanguageEditing(System.Collections.Generic.IReadOnlyList<string!>! LanguageIds) -> void
+HexIDE.Language.LanguageEditing.LanguageIds.get -> System.Collections.Generic.IReadOnlyList<string!>!
+HexIDE.Language.LanguageEditing.LanguageIds.init -> void
+HexIDE.Language.LineRange
+HexIDE.Language.LineRange.Contains(int line) -> bool
+HexIDE.Language.LineRange.Deconstruct(out int First, out int Last) -> void
+HexIDE.Language.LineRange.Equals(HexIDE.Language.LineRange other) -> bool
+HexIDE.Language.LineRange.First.get -> int
+HexIDE.Language.LineRange.First.init -> void
+HexIDE.Language.LineRange.Last.get -> int
+HexIDE.Language.LineRange.Last.init -> void
+HexIDE.Language.LineRange.LineRange() -> void
+HexIDE.Language.LineRange.LineRange(int First, int Last) -> void
+HexIDE.Lsp.Messages.DocumentSymbol
+HexIDE.Lsp.Messages.DocumentSymbol.Children.get -> HexIDE.Lsp.Messages.DocumentSymbol![]?
+HexIDE.Lsp.Messages.DocumentSymbol.Children.init -> void
+HexIDE.Lsp.Messages.DocumentSymbol.Deconstruct(out string! Name, out HexIDE.Lsp.Messages.SymbolKind Kind, out HexIDE.Lsp.Messages.Range! Range, out HexIDE.Lsp.Messages.Range! SelectionRange, out string? Detail, out HexIDE.Lsp.Messages.DocumentSymbol![]? Children) -> void
+HexIDE.Lsp.Messages.DocumentSymbol.Detail.get -> string?
+HexIDE.Lsp.Messages.DocumentSymbol.Detail.init -> void
+HexIDE.Lsp.Messages.DocumentSymbol.DocumentSymbol(HexIDE.Lsp.Messages.DocumentSymbol! original) -> void
+HexIDE.Lsp.Messages.DocumentSymbol.DocumentSymbol(string! Name, HexIDE.Lsp.Messages.SymbolKind Kind, HexIDE.Lsp.Messages.Range! Range, HexIDE.Lsp.Messages.Range! SelectionRange, string? Detail = null, HexIDE.Lsp.Messages.DocumentSymbol![]? Children = null) -> void
+HexIDE.Lsp.Messages.DocumentSymbol.Flatten(int maxDepth = 64) -> System.Collections.Generic.IEnumerable<HexIDE.Lsp.Messages.DocumentSymbol!>!
+HexIDE.Lsp.Messages.DocumentSymbol.Kind.get -> HexIDE.Lsp.Messages.SymbolKind
+HexIDE.Lsp.Messages.DocumentSymbol.Kind.init -> void
+HexIDE.Lsp.Messages.DocumentSymbol.Name.get -> string!
+HexIDE.Lsp.Messages.DocumentSymbol.Name.init -> void
+HexIDE.Lsp.Messages.DocumentSymbol.Range.get -> HexIDE.Lsp.Messages.Range!
+HexIDE.Lsp.Messages.DocumentSymbol.Range.init -> void
+HexIDE.Lsp.Messages.DocumentSymbol.SelectionRange.get -> HexIDE.Lsp.Messages.Range!
+HexIDE.Lsp.Messages.DocumentSymbol.SelectionRange.init -> void
+HexIDE.Lsp.Messages.SymbolKind
+HexIDE.Lsp.Messages.SymbolKind.Array = 18 -> HexIDE.Lsp.Messages.SymbolKind
+HexIDE.Lsp.Messages.SymbolKind.Boolean = 17 -> HexIDE.Lsp.Messages.SymbolKind
+HexIDE.Lsp.Messages.SymbolKind.Class = 5 -> HexIDE.Lsp.Messages.SymbolKind
+HexIDE.Lsp.Messages.SymbolKind.Constant = 14 -> HexIDE.Lsp.Messages.SymbolKind
+HexIDE.Lsp.Messages.SymbolKind.Constructor = 9 -> HexIDE.Lsp.Messages.SymbolKind
+HexIDE.Lsp.Messages.SymbolKind.Enum = 10 -> HexIDE.Lsp.Messages.SymbolKind
+HexIDE.Lsp.Messages.SymbolKind.EnumMember = 22 -> HexIDE.Lsp.Messages.SymbolKind
+HexIDE.Lsp.Messages.SymbolKind.Event = 24 -> HexIDE.Lsp.Messages.SymbolKind
+HexIDE.Lsp.Messages.SymbolKind.Field = 8 -> HexIDE.Lsp.Messages.SymbolKind
+HexIDE.Lsp.Messages.SymbolKind.File = 1 -> HexIDE.Lsp.Messages.SymbolKind
+HexIDE.Lsp.Messages.SymbolKind.Function = 12 -> HexIDE.Lsp.Messages.SymbolKind
+HexIDE.Lsp.Messages.SymbolKind.Interface = 11 -> HexIDE.Lsp.Messages.SymbolKind
+HexIDE.Lsp.Messages.SymbolKind.Key = 20 -> HexIDE.Lsp.Messages.SymbolKind
+HexIDE.Lsp.Messages.SymbolKind.Method = 6 -> HexIDE.Lsp.Messages.SymbolKind
+HexIDE.Lsp.Messages.SymbolKind.Module = 2 -> HexIDE.Lsp.Messages.SymbolKind
+HexIDE.Lsp.Messages.SymbolKind.Namespace = 3 -> HexIDE.Lsp.Messages.SymbolKind
+HexIDE.Lsp.Messages.SymbolKind.Null = 21 -> HexIDE.Lsp.Messages.SymbolKind
+HexIDE.Lsp.Messages.SymbolKind.Number = 16 -> HexIDE.Lsp.Messages.SymbolKind
+HexIDE.Lsp.Messages.SymbolKind.Object = 19 -> HexIDE.Lsp.Messages.SymbolKind
+HexIDE.Lsp.Messages.SymbolKind.Operator = 25 -> HexIDE.Lsp.Messages.SymbolKind
+HexIDE.Lsp.Messages.SymbolKind.Package = 4 -> HexIDE.Lsp.Messages.SymbolKind
+HexIDE.Lsp.Messages.SymbolKind.Property = 7 -> HexIDE.Lsp.Messages.SymbolKind
+HexIDE.Lsp.Messages.SymbolKind.String = 15 -> HexIDE.Lsp.Messages.SymbolKind
+HexIDE.Lsp.Messages.SymbolKind.Struct = 23 -> HexIDE.Lsp.Messages.SymbolKind
+HexIDE.Lsp.Messages.SymbolKind.TypeParameter = 26 -> HexIDE.Lsp.Messages.SymbolKind
+HexIDE.Lsp.Messages.SymbolKind.Variable = 13 -> HexIDE.Lsp.Messages.SymbolKind
 HexIDE.Lsp.WorkspaceProjectReference.IsProject.get -> bool
 HexIDE.Lsp.WorkspaceProjectReference.IsProject.init -> void
 HexIDE.Runtime.Components.ComponentInstance.SetPreservedChildText(int index, string! text) -> void
@@ -195,6 +296,17 @@ HexIDE.Runtime.Components.LibraryType.LibraryType(string! Name, HexIDE.Runtime.C
 HexIDE.Runtime.Components.LibraryType.Name.get -> string!
 HexIDE.Runtime.Components.LibraryType.Name.init -> void
 const HexIDE.Addins.PackageVerification.PackageRootFile = "root.pub" -> string!
+override HexIDE.Language.BracketMark.GetHashCode() -> int
+override HexIDE.Language.ConditionalConstants.Equals(object? obj) -> bool
+override HexIDE.Language.ConditionalConstants.GetHashCode() -> int
+override HexIDE.Language.ConditionalConstants.ToString() -> string!
+override HexIDE.Language.LanguageEditing.Equals(object? obj) -> bool
+override HexIDE.Language.LanguageEditing.GetHashCode() -> int
+override HexIDE.Language.LanguageEditing.ToString() -> string!
+override HexIDE.Language.LineRange.GetHashCode() -> int
+override HexIDE.Lsp.Messages.DocumentSymbol.Equals(object? obj) -> bool
+override HexIDE.Lsp.Messages.DocumentSymbol.GetHashCode() -> int
+override HexIDE.Lsp.Messages.DocumentSymbol.ToString() -> string!
 override HexIDE.Runtime.Components.DesignerBounds.GetHashCode() -> int
 override HexIDE.Runtime.Components.DesignerCaption.Equals(object? obj) -> bool
 override HexIDE.Runtime.Components.DesignerCaption.GetHashCode() -> int
@@ -207,6 +319,16 @@ override HexIDE.Runtime.Components.DesignerPicture.ToString() -> string!
 static HexIDE.Addins.RevocationCheck.IsKeyRevoked(HexIDE.Addins.RevocationList! list, string? keyFingerprint) -> bool
 static HexIDE.Addins.RevocationCheck.NormalizeKeyFingerprint(string? fingerprint) -> string?
 static HexIDE.Addins.RevocationCheck.Reason(HexIDE.Addins.RevocationList! list, string? manifestHash, string? publisherId, string? intermediateId, bool isFirstParty, string? publisherKeyFingerprint, string? intermediateKeyFingerprint) -> string?
+static HexIDE.Language.BracketMark.operator !=(HexIDE.Language.BracketMark left, HexIDE.Language.BracketMark right) -> bool
+static HexIDE.Language.BracketMark.operator ==(HexIDE.Language.BracketMark left, HexIDE.Language.BracketMark right) -> bool
+static HexIDE.Language.ConditionalConstants.operator !=(HexIDE.Language.ConditionalConstants? left, HexIDE.Language.ConditionalConstants? right) -> bool
+static HexIDE.Language.ConditionalConstants.operator ==(HexIDE.Language.ConditionalConstants? left, HexIDE.Language.ConditionalConstants? right) -> bool
+static HexIDE.Language.LanguageEditing.operator !=(HexIDE.Language.LanguageEditing? left, HexIDE.Language.LanguageEditing? right) -> bool
+static HexIDE.Language.LanguageEditing.operator ==(HexIDE.Language.LanguageEditing? left, HexIDE.Language.LanguageEditing? right) -> bool
+static HexIDE.Language.LineRange.operator !=(HexIDE.Language.LineRange left, HexIDE.Language.LineRange right) -> bool
+static HexIDE.Language.LineRange.operator ==(HexIDE.Language.LineRange left, HexIDE.Language.LineRange right) -> bool
+static HexIDE.Lsp.Messages.DocumentSymbol.operator !=(HexIDE.Lsp.Messages.DocumentSymbol? left, HexIDE.Lsp.Messages.DocumentSymbol? right) -> bool
+static HexIDE.Lsp.Messages.DocumentSymbol.operator ==(HexIDE.Lsp.Messages.DocumentSymbol? left, HexIDE.Lsp.Messages.DocumentSymbol? right) -> bool
 static HexIDE.Runtime.Components.DesignerBounds.operator !=(HexIDE.Runtime.Components.DesignerBounds left, HexIDE.Runtime.Components.DesignerBounds right) -> bool
 static HexIDE.Runtime.Components.DesignerBounds.operator ==(HexIDE.Runtime.Components.DesignerBounds left, HexIDE.Runtime.Components.DesignerBounds right) -> bool
 static HexIDE.Runtime.Components.DesignerCaption.operator !=(HexIDE.Runtime.Components.DesignerCaption? left, HexIDE.Runtime.Components.DesignerCaption? right) -> bool
@@ -217,6 +339,15 @@ static HexIDE.Runtime.Components.DesignerInset.operator !=(HexIDE.Runtime.Compon
 static HexIDE.Runtime.Components.DesignerInset.operator ==(HexIDE.Runtime.Components.DesignerInset left, HexIDE.Runtime.Components.DesignerInset right) -> bool
 static HexIDE.Runtime.Components.DesignerPicture.operator !=(HexIDE.Runtime.Components.DesignerPicture? left, HexIDE.Runtime.Components.DesignerPicture? right) -> bool
 static HexIDE.Runtime.Components.DesignerPicture.operator ==(HexIDE.Runtime.Components.DesignerPicture? left, HexIDE.Runtime.Components.DesignerPicture? right) -> bool
+static readonly HexIDE.Language.ConditionalConstants.NoArguments -> System.Collections.Generic.IReadOnlyDictionary<string!, short>!
+virtual HexIDE.Lsp.Messages.DocumentSymbol.<Clone>$() -> HexIDE.Lsp.Messages.DocumentSymbol!
+virtual HexIDE.Lsp.Messages.DocumentSymbol.EqualityContract.get -> System.Type!
+virtual HexIDE.Lsp.Messages.DocumentSymbol.Equals(HexIDE.Lsp.Messages.DocumentSymbol? other) -> bool
+virtual HexIDE.Lsp.Messages.DocumentSymbol.PrintMembers(System.Text.StringBuilder! builder) -> bool
+~override HexIDE.Language.BracketMark.Equals(object obj) -> bool
+~override HexIDE.Language.BracketMark.ToString() -> string
+~override HexIDE.Language.LineRange.Equals(object obj) -> bool
+~override HexIDE.Language.LineRange.ToString() -> string
 ~override HexIDE.Runtime.Components.DesignerBounds.Equals(object obj) -> bool
 ~override HexIDE.Runtime.Components.DesignerBounds.ToString() -> string
 ~override HexIDE.Runtime.Components.DesignerDrawRequest.Equals(object obj) -> bool

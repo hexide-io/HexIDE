@@ -19,6 +19,11 @@ public interface IConditionalCodeReader
 }
 
 /// <summary>What a module's <c>#If</c>s can name besides its own <c>#Const</c>s.</summary>
+/// <remarks>
+/// These are the VB family's inputs: Integer-valued project arguments, VBA's <c>Win64</c>, and twinBASIC's rules for a call
+/// and for Null in a condition. A reader for another language may ignore any of them. This takes another shape when a second
+/// family's owner is granted language editing, which already needs a change to HexIDE's grants (#6179).
+/// </remarks>
 /// <param name="Arguments">The project's Conditional Compilation Arguments, by name in any case.</param>
 public sealed record ConditionalConstants(IReadOnlyDictionary<string, short> Arguments)
 {

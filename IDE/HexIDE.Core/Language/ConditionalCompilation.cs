@@ -37,11 +37,7 @@ public enum UndeterminedBranch
     Last,
 }
 
-/// <summary>Lines <see cref="First"/> to <see cref="Last"/>, 1-based and inclusive.</summary>
-public readonly record struct LineRange(int First, int Last)
-{
-    public bool Contains(int line) => line >= First && line <= Last;
-}
+// LineRange, which these return, is in LineRange.cs (#6179).
 
 /// <summary>A directive's error, at the 1-based line it is on: a compile error to vb6.exe.</summary>
 public sealed class ConditionalCompilationException(string message, int line) : Exception(message)

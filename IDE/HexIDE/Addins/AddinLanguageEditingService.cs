@@ -30,6 +30,10 @@ namespace HexIDE.Addins;
 /// code window asks on every edit, and a bad helper mustn't take the editor down. The first throw from each helper is logged
 /// as a warning and later ones at debug, so a helper that throws on every keystroke doesn't flood the log.
 /// </para>
+/// <para>
+/// <b>Its answers are checked before they're used</b> (#6179): copied and trimmed by <see cref="CheckedAnswers"/>. A helper
+/// that never returns isn't contained (#6180); only owners HexIDE signs hold the grant.
+/// </para>
 /// </remarks>
 internal sealed class AddinLanguageEditingService : ILanguageEditing
 {
@@ -160,7 +164,7 @@ internal sealed class AddinLanguageEditingService : ILanguageEditing
             if (service.Find(languageId) is not { ConditionalCode: { } reader } registration) return [];
             try
             {
-                return reader.InactiveLines(source, constants) ?? [];
+                return CheckedAnswers.Lines(reader.InactiveLines(source, constants), source);
             }
             catch (Exception ex)
             {
@@ -177,7 +181,7 @@ internal sealed class AddinLanguageEditingService : ILanguageEditing
             if (service.Find(languageId) is not { Brackets: { } reader } registration) return [];
             try
             {
-                return reader.Brackets(source) ?? [];
+                return CheckedAnswers.Brackets(reader.Brackets(source), source);
             }
             catch (Exception ex)
             {
@@ -194,7 +198,7 @@ internal sealed class AddinLanguageEditingService : ILanguageEditing
             if (service.Find(languageId) is not { Declarations: { } reader } registration) return [];
             try
             {
-                return reader.Declarations(source) ?? [];
+                return CheckedAnswers.Declarations(reader.Declarations(source), source);
             }
             catch (Exception ex)
             {
@@ -202,5 +206,82 @@ internal sealed class AddinLanguageEditingService : ILanguageEditing
                 return [];
             }
         }
+    }
+}
+
+/// <summary>
+/// A helper's answer, copied and trimmed to what the IDE can use before anything else sees it (#6179). The copy is made
+/// inside the call's catch, so a list whose enumeration throws is contained too, and nothing the IDE keeps is the helper's
+/// own object, which it could change later or subclass.
+/// </summary>
+internal static class CheckedAnswers
+{
+    /// <summary>How deep a declaration's children are copied: <see cref="DocumentSymbol.Flatten"/>'s own cap.</summary>
+    internal const int MaxDeclarationDepth = 64;
+
+    /// <summary>Only parentheses inside the text, in order of their offsets, as the code window's colouring reads them.</summary>
+    internal static IReadOnlyList<BracketMark> Brackets(IReadOnlyList<BracketMark>? marks, string source)
+    {
+        if (marks is null) return [];
+        var kept = new List<BracketMark>();
+        foreach (var mark in marks)
+            if (mark.Offset >= 0 && mark.Offset < source.Length) kept.Add(mark);
+        // Stable, so two marks at one offset keep the helper's order.
+        return [.. kept.OrderBy(mark => mark.Offset)];
+    }
+
+    /// <summary>Only ranges of the text's lines, each cut at its last line. A range that starts past it, or ends before it starts, goes.</summary>
+    internal static IReadOnlyList<LineRange> Lines(IReadOnlyList<LineRange>? ranges, string source)
+    {
+        if (ranges is null) return [];
+        var lines = LineCount(source);
+        var kept = new List<LineRange>();
+        foreach (var range in ranges)
+            if (range.First >= 1 && range.First <= lines && range.Last >= range.First)
+                kept.Add(new LineRange(range.First, Math.Min(range.Last, lines)));
+        return kept;
+    }
+
+    /// <summary>
+    /// Only declarations with a name and both ranges, every position inside the text's lines, copied with their children to
+    /// <see cref="MaxDeclarationDepth"/>. A child that fails is dropped and its parent kept.
+    /// </summary>
+    internal static IReadOnlyList<DocumentSymbol> Declarations(IReadOnlyList<DocumentSymbol>? symbols, string source)
+    {
+        if (symbols is null) return [];
+        return Copy(symbols, LineCount(source), 1);
+    }
+
+    private static DocumentSymbol[] Copy(IEnumerable<DocumentSymbol?> symbols, int lines, int depth)
+    {
+        var kept = new List<DocumentSymbol>();
+        foreach (var symbol in symbols)
+        {
+            if (symbol?.Name is not { } name || Copy(symbol.Range, lines) is not { } range
+                || Copy(symbol.SelectionRange, lines) is not { } selection)
+                continue;
+            var children = symbol.Children is { } given && depth < MaxDeclarationDepth ? Copy(given, lines, depth + 1) : null;
+            kept.Add(new DocumentSymbol(name, symbol.Kind, range, selection, symbol.Detail, children));
+        }
+        return [.. kept];
+    }
+
+    // LSP's lines count from 0.
+    private static Lsp.Messages.Range? Copy(Lsp.Messages.Range? range, int lines) =>
+        range is { Start: { } start, End: { } end } && Inside(start, lines) && Inside(end, lines)
+            ? new Lsp.Messages.Range(new Position(start.Line, start.Character), new Position(end.Line, end.Character))
+            : null;
+
+    private static bool Inside(Position position, int lines) =>
+        position.Line >= 0 && position.Line < lines && position.Character >= 0;
+
+    // As the code window counts them: CR LF, a lone CR and a lone LF each end a line.
+    private static int LineCount(string source)
+    {
+        var lines = 1;
+        for (var i = 0; i < source.Length; i++)
+            if (source[i] == '\n' || (source[i] == '\r' && (i + 1 == source.Length || source[i + 1] != '\n')))
+                lines++;
+        return lines;
     }
 }

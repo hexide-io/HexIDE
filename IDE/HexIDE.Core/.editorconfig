@@ -77,6 +77,15 @@ dotnet_diagnostic.RS0016.severity = error
 [Language/HangingRegion.cs]
 dotnet_diagnostic.RS0016.severity = error
 
+[Language/IBracketReader.cs]
+dotnet_diagnostic.RS0016.severity = error
+
+[Language/IConditionalCodeReader.cs]
+dotnet_diagnostic.RS0016.severity = error
+
+[Language/IDeclarationReader.cs]
+dotnet_diagnostic.RS0016.severity = error
+
 [Language/IReadOnlyRegionReader.cs]
 dotnet_diagnostic.RS0016.severity = error
 
@@ -84,6 +93,12 @@ dotnet_diagnostic.RS0016.severity = error
 dotnet_diagnostic.RS0016.severity = error
 
 [Language/IReadOnlyRegionWriter.cs]
+dotnet_diagnostic.RS0016.severity = error
+
+[Language/LanguageEditing.cs]
+dotnet_diagnostic.RS0016.severity = error
+
+[Language/LineRange.cs]
 dotnet_diagnostic.RS0016.severity = error
 
 [Language/TextChange.cs]

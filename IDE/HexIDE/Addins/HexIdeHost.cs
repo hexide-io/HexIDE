@@ -24,7 +24,7 @@ internal sealed class HexIdeHost(
     AddinResourceService resources,
     AddinLanguagePackService languagePacks,
     AddinLanguageEditingService languageEditing, AddinRunEngineService? runEngines = null) : IHexIdeHost,
-    HexIDE.Language.ILanguageEditingRegistration, IRunEngineRegistration, IProjectMakerRegistration
+    IRunEngineRegistration, IProjectMakerRegistration
 {
     [System.Runtime.CompilerServices.MethodImpl(System.Runtime.CompilerServices.MethodImplOptions.NoInlining)]
     public void ReportFailure(string message, Exception? exception = null) =>
@@ -233,7 +233,8 @@ internal sealed class HexIdeHost(
         return handle;
     }
 
-    // As the drawer: only an add-in's own host registers a language's editing helpers, with the add-in as their owner (#5403).
+    // As the drawer: only an add-in's own host registers a language's editing helpers, with the add-in as their owner (#5403),
+    // so a caller holding the IDE's host gains nothing by calling this.
     public IDisposable RegisterLanguageEditing(HexIDE.Language.LanguageEditing editing) =>
         throw new InvalidOperationException("A language's editing helpers are registered only through the host an add-in is given.");
 
