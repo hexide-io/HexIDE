@@ -65,8 +65,10 @@ internal static class LocalPath
     /// <param name="path">A path, relative to <paramref name="basePath"/> unless it is fully qualified.</param>
     /// <param name="basePath">A full path that a relative <paramref name="path"/> is relative to; the process's current
     /// folder when null.</param>
-    /// <exception cref="ArgumentException">As GetFullPath throws it, and for a path relative to a drive's current folder,
-    /// such as <c>D:x</c>, with no <paramref name="basePath"/>, which only the process's state could place.</exception>
+    /// <returns>The full path; or, for a path relative to a drive's current folder such as <c>D:x</c> with no
+    /// <paramref name="basePath"/>, the path as written. Only the process's state could place that one, and the walk refuses
+    /// a path that isn't fully qualified, so every check reads it as leading nowhere it can judge.</returns>
+    /// <exception cref="ArgumentException">As GetFullPath throws it.</exception>
     internal static string FullPath(string path, string? basePath = null)
     {
         if (!OperatingSystem.IsWindows())
@@ -75,7 +77,7 @@ internal static class LocalPath
         if (basePath is null && path.Length > 0 && !Path.IsPathFullyQualified(path))
         {
             if (Path.IsPathRooted(path) && path[0] is not ('\\' or '/'))
-                throw new ArgumentException("A path relative to a drive's current folder needs a base.", nameof(path));
+                return path;
             basePath = Directory.GetCurrentDirectory();
         }
         // A "~" is the one character that sends GetFullPath to the file system. While it works, each one is stood in for by

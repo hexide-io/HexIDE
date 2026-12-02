@@ -846,7 +846,7 @@ public partial class ProjectService : IProjectService
             var startupRel = serializedGroup.StartupProjectRelativePath;
             var startupFull = LocalPath.FullPath(Path.Combine(groupDir, ToLocalRelativePath(startupRel)));
             var startupAbs = MayOpenFromGroup(startupRel, startupFull, groupDir) ? Path.GetFullPath(startupFull) : null;
-            projectManager.StartupProject = projectManager.LoadedProjects
+            projectManager.StartupProject = startupAbs is null ? null : projectManager.LoadedProjects
                 .FirstOrDefault(p => string.Equals(
                     p.AbsolutePath, startupAbs, StringComparison.OrdinalIgnoreCase));
         }

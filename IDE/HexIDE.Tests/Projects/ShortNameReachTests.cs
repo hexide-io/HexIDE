@@ -52,13 +52,14 @@ public class ShortNameReachTests
         LocalPath.FullPath(path, basePath).Should().Be(Path.GetFullPath(path, basePath));
     }
 
-    // Only the process's state could place it, and GetFullPath would expand a "~" in that drive's current folder.
+    // Only the process's state could place it, and GetFullPath would expand a "~" in that drive's current folder. As written,
+    // it isn't fully qualified, so the walk refuses it, and a save reads it as outside its folder rather than throwing.
     [WindowsOnlyFact]
-    public void A_path_relative_to_a_drives_current_folder_needs_a_base()
+    public void A_path_relative_to_a_drives_current_folder_comes_back_as_written_and_is_refused()
     {
-        var act = () => LocalPath.FullPath(@"D:x~1");
-
-        act.Should().Throw<ArgumentException>();
+        LocalPath.FullPath(@"D:x~1").Should().Be(@"D:x~1");
+        LocalPath.Follow(LocalPath.FullPath(@"D:x~1"), null).Should().BeNull();
+        ConfinedPath.IsWithin(@"D:\p", @"D:x~1").Should().BeFalse();
     }
 
     [Theory(Skip = "Windows paths", SkipUnless = nameof(OnWindows))]
