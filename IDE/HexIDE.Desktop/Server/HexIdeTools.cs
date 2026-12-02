@@ -4128,7 +4128,10 @@ internal sealed class HexIdeTools(IdeContext ctx, IHttpContextAccessor? httpCont
     public async Task<InteractOutcome> PressKeyAsync(
         [Description("A control's path from dump_visual_tree, including ContextMenu/Flyout segments for attached popups.")] string target,
         [Description("An Avalonia Key name: Enter, Tab, Back, Delete, Escape, Down, S, ... A chord written as one, such as 'Ctrl+H', is read as key 'H' with modifiers 'Ctrl', and the reply says so.")] string key,
-        [Description("Optional: 'Ctrl', 'Shift', 'Alt', or a combination such as 'Ctrl+Shift'.")] string? modifiers = null,
+        [Description("Optional. Join modifier keys with '+', as in 'Ctrl+Shift'. "
+                     + "Use Ctrl (or Control), Shift, Alt, and Meta (also Cmd or Win). "
+                     + "Meta is the ⌘ key on a Mac and the Windows (or Super) key elsewhere.")]
+        string? modifiers = null,
         [Description(WindowParameter)] string? window = null,
         CancellationToken ct = default)
     {
