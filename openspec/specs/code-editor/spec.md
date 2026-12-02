@@ -23,7 +23,10 @@ the first entry. It SHALL edit description, Help Context ID, Procedure ID `(None
 User Interface Default, preserving loaded numeric IDs and unsupported attribute data. Apply and a member
 selection change SHALL write pending values through the code window's protection as one undo step.
 Cancel SHALL discard pending values. The advanced fields SHALL be expandable, and User Interface Default
-SHALL be disabled for a class function.
+SHALL be disabled for a `Sub` or `Function` and enabled for a variable, property or event in any module kind
+when its flags can be edited, as [measured in VB6](../../../docs/vb6-fidelity-oracle/member-attributes-where-vb6-attaches-them-and-what-its-ide-writes.md).
+A `Declare` is disabled by the same rule, and a UserControl's variable and event are enabled by it; VB6
+wasn't measured for those three ([#6166](https://github.com/hexide-io/HexIDE/issues/6166)).
 
 The English captions SHALL use the [measured VB6 access keys](../../../docs/vb6-fidelity-oracle/member-attributes-where-vb6-attaches-them-and-what-its-ide-writes.md#what-the-ide-writes).
 Access keys SHALL be unique among the dialog's captions in each shipped language and region.
@@ -75,6 +78,10 @@ the refusal line SHALL be empty.
 #### Scenario: Expand Advanced with its English access key
 - **WHEN** the developer presses Alt+V while the Advanced section of the English dialog is collapsed
 - **THEN** the section SHALL expand
+
+#### Scenario: User Interface Default for a standard module's Sub Main
+- **WHEN** the developer opens Procedure Attributes for `Sub Main` in a standard module and expands Advanced
+- **THEN** User Interface Default SHALL be disabled
 
 ### Requirement: Inline debug values beside visible code
 The code window SHALL request server inline values for each pane's visible lines while the debugger is

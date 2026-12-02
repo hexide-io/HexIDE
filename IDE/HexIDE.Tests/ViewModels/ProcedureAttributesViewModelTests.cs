@@ -158,14 +158,31 @@ public class ProcedureAttributesViewModelTests
         d.SelectedName.Should().Be("Changed");
     }
 
+    // User Interface Default availability, measured in VB6 6.00.9782 (#6160), is in the oracle page above.
+    // A Declare and a UserControl's variable and event are unmeasured (#6166).
     [AvaloniaTheory]
     [InlineData("Public Function Total() As Long\nEnd Function\n", false)]
     [InlineData("PUBLIC FUNCTION Total() AS LONG\nEND FUNCTION\n", false)]
     [InlineData("Public Total As Long\n", true)]
     [InlineData(Source, true)]
-    public void Class_UI_default_is_disabled_for_a_function_and_enabled_for_a_variable_or_property(string source, bool enabled)
+    [InlineData("Public Sub Reset()\nEnd Sub\n", false)]
+    [InlineData("Sub Main()\nEnd Sub\n", false)]
+    [InlineData("Public Function _\n    Total() As Long\nEnd Function\n", false)]
+    [InlineData("Public Event Changed()\n", true)]
+    [InlineData(LetGet, true)]
+    public void UI_default_is_disabled_for_a_sub_or_function_and_enabled_for_a_variable_property_or_event(string source, bool enabled)
     {
         new Dialog(source).CanEditUiDefault.Should().Be(enabled);
+    }
+
+    [AvaloniaFact]
+    public void Applying_UI_default_to_a_sub_does_not_write_member_flags()
+    {
+        const string source = "Public Sub Reset()\nEnd Sub\n";
+        var d = new Dialog(source);
+        d.UiDefault = true;
+        d.Apply();
+        d.Text.Should().Be(source);
     }
 
     [AvaloniaFact]
@@ -260,7 +277,7 @@ public class ProcedureAttributesViewModelTests
     {
         const string header = "VERSION 5.00\nBegin VB.Form Form1\n   Caption = \"Form1\"\nEnd\nAttribute VB_Name = \"Form1\"\nAttribute VB_GlobalNameSpace = False\nAttribute VB_Creatable = False\nAttribute VB_PredeclaredId = True\nAttribute VB_Exposed = False\n";
         const string body = "Option Explicit\n\nPublic Sub Reset()\nEnd Sub\n";
-        var d = new Dialog(header + body, caret: header.Length + body.IndexOf("Reset", StringComparison.Ordinal), prefixLength: header.Length, classModule: false);
+        var d = new Dialog(header + body, caret: header.Length + body.IndexOf("Reset", StringComparison.Ordinal), prefixLength: header.Length);
         d.SelectedName.Should().Be("Reset");
         d.Description = "Form member";
         d.Apply();
@@ -456,7 +473,7 @@ public class ProcedureAttributesViewModelTests
         public bool ReadOnly;
         public string Text => Document.Text;
         private readonly Func<string, IReadOnlyList<TextChange>, bool> write;
-        public Dialog(string source, int caret = 0, int prefixLength = 0, bool classModule = true)
+        public Dialog(string source, int caret = 0, int prefixLength = 0)
         {
             Document = new TextDocument(source);
             var localization = Substitute.For<ILocalizationService>();
@@ -468,7 +485,7 @@ public class ProcedureAttributesViewModelTests
             write = (expected, edits) =>
                 (bool)typeof(CodeWindowReadOnlySections).GetMethod("WriteMemberAttributes", BindingFlags.Instance | BindingFlags.NonPublic)!
                     .Invoke(protection, [expected, prefixLength, edits])!;
-            vm = Activator.CreateInstance(type!, [source, prefixLength, caret, classModule, write, localization])!;
+            vm = Activator.CreateInstance(type!, [source, prefixLength, caret, write, localization])!;
         }
         public bool Write(string expected, IReadOnlyList<TextChange> edits) => write(expected, edits);
         private T Get<T>(string name) => (T)vm.GetType().GetProperty(name)!.GetValue(vm)!;
