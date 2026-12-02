@@ -167,9 +167,12 @@ public partial class ProjectService : IProjectService
         (project.ItemLinesDirectory ?? (project.AbsolutePath is { } projectPath ? Path.GetDirectoryName(projectPath) : null))
             is { } linesDirectory
         && KeptLinePath(line) is { } relative
+        // By text, and expanded only once the walk keeps each one local: a kept line is often one the reach check refused, and
+        // expanding a short name would go through a link on the way to a network host (#6120).
         && string.Equals(
-            Path.GetFullPath(Path.Join(linesDirectory, ToLocalRelativePath(relative))),
-            Path.GetFullPath(absolutePath),
+            LocalPath.ExpandedIfLocal(LocalPath.FullPath(Path.Join(linesDirectory, ToLocalRelativePath(relative))),
+                LocalPath.ShareOf(linesDirectory)),
+            LocalPath.ExpandedIfLocal(LocalPath.FullPath(absolutePath), LocalPath.ShareOf(linesDirectory)),
             OperatingSystem.IsWindows() ? StringComparison.OrdinalIgnoreCase : StringComparison.Ordinal);
 
     /// <summary>

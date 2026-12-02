@@ -93,6 +93,32 @@ public class ShortNameReachTests
         ConfinedPath.IsWithin(ShortName + @"\HexIDE-6115", longName + @"\Other\Form1.frm").Should().BeFalse();
     }
 
+    // A path compared with another, such as a kept line against a member joining the project, is expanded only once the walk
+    // keeps it local (#6120).
+    [Fact(Skip = @"Needs a short name that GetFullPath expands, C:\PROGRA~1", SkipUnless = nameof(HasShortName))]
+    public void A_short_name_is_expanded_once_the_walk_keeps_it_local()
+    {
+        var path = ShortName + @"\HexIDE-6120\Form1.frm";
+
+        LocalPath.ExpandedIfLocal(path).Should().Be(Path.GetFullPath(path)).And.NotBe(path);
+    }
+
+    // With no "~" there is nothing to expand, so nothing is asked, as GetFullPath asks nothing then either.
+    [WindowsOnlyFact]
+    public void A_path_with_no_short_name_comes_back_with_nothing_asked()
+    {
+        var asked = new List<string>();
+        var original = LocalPath.Attributes;
+        LocalPath.Attributes = path => { asked.Add(path); return FileAttributes.Normal; };
+        try
+        {
+            LocalPath.ExpandedIfLocal(@"C:\a\b\Form1.frm").Should().Be(@"C:\a\b\Form1.frm");
+        }
+        finally { LocalPath.Attributes = original; }
+
+        asked.Should().BeEmpty();
+    }
+
     // The shapes measured on #6115: a link to a network path holding a short name, a relative target through a folder
     // link, and a project folder with a "~" in its name holding a member through a folder link. Main gives these answers
     // too, after contacting the host, which only the watcher sees. So they pin what the walk and the gates return.
@@ -113,6 +139,8 @@ public class ShortNameReachTests
             ConfinedPath.Landing(project, Path.Combine(project, @"lnk\Form1.frm")).Should().Be(@"\\192.0.2.117\s\Form1.frm");
             ProjectPathReach.MayOpen(@"lnk\Module1.bas", LocalPath.FullPath(Path.Combine(project, @"lnk\Module1.bas")), project)
                 .Should().BeFalse();
+            // A path the walk doesn't keep local comes back as given (#6120).
+            LocalPath.ExpandedIfLocal(Path.Combine(project, @"lnk\x~1.bas")).Should().Be(Path.Combine(project, @"lnk\x~1.bas"));
         }
         finally { Directory.Delete(dir, true); }
     }

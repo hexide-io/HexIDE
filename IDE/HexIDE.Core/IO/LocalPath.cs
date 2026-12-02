@@ -103,6 +103,15 @@ internal static class LocalPath
         return Path.GetRelativePath(from.Replace('~', standIn), to.Replace('~', standIn)).Replace(standIn, '~');
     }
 
+    /// <summary>
+    /// <paramref name="full"/>, a full path made by <see cref="FullPath"/>, with its short names expanded once the walk keeps
+    /// it on this computer or on <paramref name="share"/>, so that two spellings of one file compare as one (#6120). A path
+    /// that leads anywhere else, or that can't be followed, comes back as given: nothing past the step that left is touched.
+    /// With no <c>~</c> there is nothing to expand, and nothing is touched; off Windows there are no short names.
+    /// </summary>
+    internal static string ExpandedIfLocal(string full, string? share = null) =>
+        OperatingSystem.IsWindows() && full.Contains('~') && Follow(full, share) is { Stays: true } ? Path.GetFullPath(full) : full;
+
     // A character from the private use area that appears in neither path, to stand in for "~" while GetFullPath works.
     private static char StandIn(string path, string? other)
     {

@@ -147,7 +147,10 @@ public sealed class ProjectLspWorkspace(Func<IProjectManager> projectManager) : 
             var parts = line.Split('=', 2);
             if (parts.Length != 2 || !parts[0].Trim().Equals("Reference", StringComparison.OrdinalIgnoreCase)
                 || !parts[1].StartsWith("*\\A", StringComparison.OrdinalIgnoreCase)) continue;
-            var path = Path.GetFullPath(Vb6ProjectPaths.ToHostPath(parts[1][3..]), folder);
+            // By text, and judged before anything expands it: the line is the project file's, and expanding a short name
+            // would go through a link on the way to a network host (#6120). One that leads elsewhere names no loaded project.
+            var path = HexIDE.IO.LocalPath.FullPath(Vb6ProjectPaths.ToHostPath(parts[1][3..]), folder);
+            if (!HexIDE.IO.LocalPath.IsLocalOrOn(path, HexIDE.IO.LocalPath.ShareOf(folder))) continue;
             var target = _observed!.LoadedProjects.FirstOrDefault(p => p != project && p.AbsolutePath is { } candidate
                 && HexIDE.IO.HostFilePath.Equals(path, candidate));
             if (target is null) continue;
