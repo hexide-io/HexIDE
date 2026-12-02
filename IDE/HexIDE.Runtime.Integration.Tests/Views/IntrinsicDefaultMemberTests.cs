@@ -54,6 +54,20 @@ public class IntrinsicDefaultMemberTests
     }
 
     [AvaloniaTheory]
+    [InlineData("Timer", "Ctl", true, "Boolean")]
+    [InlineData("Timer", "o", true, "Boolean")]
+    [InlineData("Line", "Ctl", true, "Boolean")]
+    [InlineData("Line", "o", true, "Boolean")]
+    [InlineData("Image", "Ctl", 0L, "Long")]
+    [InlineData("Image", "o", 0L, "Long")]
+    public async Task Let_reads_into_a_Variant(string kind, string reference, object expected, string type)
+    {
+        var setup = reference == "o" ? "Dim o As Object\nSet o = Ctl\n" : "";
+        var values = await Run(kind, "", $"{setup}Dim v As Variant\nv = {reference}\nDebug.Print v\nDebug.Print TypeName(v)");
+        values.ConvertAll(v => v.Value).Should().Equal(expected, type);
+    }
+
+    [AvaloniaTheory]
     [InlineData("TextBox", "Ctl = \"y\"", "Text", "y")]
     [InlineData("Label", "Ctl = \"x\"", "Caption", "x")]
     [InlineData("Frame", "Ctl = \"f\"", "Caption", "f")]
@@ -73,14 +87,35 @@ public class IntrinsicDefaultMemberTests
     }
 
     [AvaloniaTheory]
-    [InlineData("Timer", "Dim v\nv = Ctl")]
-    [InlineData("Line", "Dim v\nv = Ctl")]
-    [InlineData("Image", "Dim v\nv = Ctl")]
+    // The other property starts at a nonzero value, so a write that landed on it as False (0) would show.
+    [InlineData("Timer", "Interval = 250", "Ctl = False", "Enabled", "Interval", 250)]
+    [InlineData("Line", "BorderStyle = 3", "Dim o As Object\nSet o = Ctl\no = False", "Visible", "BorderStyle", 3)]
+    public async Task Let_writes_the_Boolean_property_only(string kind, string properties, string code, string property,
+        string otherProperty, int otherValue)
+    {
+        var values = await Run(kind, properties,
+            $"{code}\nDebug.Print Ctl.{property}\nDebug.Print CLng(Ctl.{otherProperty})");
+        values.ConvertAll(v => v.Value).Should().Equal(false, (long)otherValue);
+    }
+
+    [AvaloniaTheory]
     [InlineData("Shape", "Ctl = 3")]
-    [InlineData("Timer", "Ctl = False")]
+    [InlineData("Line", "Ctl = False")]
+    [InlineData("Image", "Ctl = 0")]
+    [InlineData("Menu", "Dim v\nv = Ctl")]
     public async Task Out_of_scope_defaults_remain_refused(string kind, string code)
     {
         var act = () => Run(kind, "", code);
+        (await act.Should().ThrowAsync<System.NotImplementedException>()).WithMessage("*#790*");
+    }
+
+    [AvaloniaFact]
+    public async Task Let_refuses_an_Image_picture_handle()
+    {
+        var (_, canvas, ctx, env) = ContainerRuntimeHarness.Spawn(FormWithControls("Begin VB.Image Ctl\nEnd"));
+        var image = (VBImage)ContainerRuntimeHarness.Child(canvas, "Ctl");
+        image.Picture = PictureBoxAutoSizeTests.Bitmap();
+        var act = () => ContainerRuntimeHarness.Run(ctx, env, "Dim v As Variant\nv = Ctl");
         (await act.Should().ThrowAsync<System.NotImplementedException>()).WithMessage("*#790*");
     }
 
@@ -428,10 +463,16 @@ public class IntrinsicDefaultMemberTests
         value.HeldAsVariant.Should().Be(lateBound);
     }
 
-    [AvaloniaFact]
-    public async Task Debug_Print_refuses_an_unmodeled_default()
+    [AvaloniaTheory]
+    [InlineData("Timer", "Debug.Print Ctl")]
+    [InlineData("Timer", "Debug.Print Ctl + 0")]
+    [InlineData("Line", "Debug.Print Ctl")]
+    [InlineData("Line", "Debug.Print Ctl + 0")]
+    [InlineData("Image", "Debug.Print Ctl")]
+    [InlineData("Image", "Debug.Print Ctl + 0")]
+    public async Task Output_and_operators_refuse_Let_only_defaults(string kind, string code)
     {
-        var act = () => Run("Image", "", "Debug.Print Ctl");
+        var act = () => Run(kind, "", code);
         (await act.Should().ThrowAsync<System.NotImplementedException>()).WithMessage("*#790*");
     }
 

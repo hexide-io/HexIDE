@@ -2215,11 +2215,27 @@ as not implemented.
 - **THEN** Print # writes "Error 5" and Write # writes "#ERROR 5#"
 - **AND** implicit string coercion still raises 13
 
+### Requirement: Timer, Line and empty Image defaults in Let assignments
+
+Let SHALL read a Timer's Enabled and a Line's Visible as Booleans, and an empty Image's Picture default as Long 0.
+These reads SHALL work directly and through As Object, with late-bound results wrapped as Variants.
+The rules are measured in [the intrinsic-control default oracle](../../../docs/vb6-fidelity-oracle/a-control-where-a-value-is-wanted-is-its-default-member.md#each-intrinsic-controls-default-member-2026-11-21-790-sp6).
+
+#### Scenario: Writing a Timer or Line default
+- **WHEN** Let assigns False to a Timer or to a Line through As Object
+- **THEN** the Timer's Enabled or the Line's Visible becomes False
+- **AND** the Timer's Interval or the Line's BorderStyle keeps its previous value
+
+#### Scenario: Unsupported Line and Image defaults
+- **WHEN** Let writes directly to a Line, writes to an Image, or reads the default of an Image holding a picture
+- **THEN** execution refuses with NotImplementedException naming #790
+
 ### Requirement: Intrinsic control defaults in output and concatenation
 
-`Print #`, `Debug.Print`, paused Immediate `?` and `&` SHALL read the intrinsic control default that a Let reads.
+`Print #`, `Debug.Print`, paused Immediate `?` and `&` SHALL read intrinsic control defaults supported in these contexts.
 `Write #` SHALL write a Boolean control default as a Boolean and other modeled control defaults as quoted Strings,
-using Let-to-String coercion. An intrinsic control with an unimplemented default SHALL refuse with #790.
+using Let-to-String coercion. An intrinsic control with an unimplemented default in these contexts SHALL refuse
+with #790, including Timer, Line and Image.
 The output rules are measured in [#5385](https://github.com/hexide-io/HexIDE/issues/5385).
 
 #### Scenario: Writing a numeric default and an explicit property
@@ -2231,7 +2247,7 @@ The output rules are measured in [#5385](https://github.com/hexide-io/HexIDE/iss
 
 `+ - * / \ Mod ^ = <> < > <= >= And Or Xor Eqv Imp Like Not` and unary `-`
 SHALL read modeled intrinsic control defaults, typed early-bound and Variant late-bound.
-Unmodeled defaults SHALL refuse with #790. `Is` SHALL compare references.
+Defaults unmodeled for operands SHALL refuse with #790, including Timer, Line and Image. `Is` SHALL compare references.
 Integer/Boolean `Mod` SHALL follow p-code. These rules are measured in
 [#5504](https://github.com/hexide-io/HexIDE/issues/5504).
 Conditions, loop bounds, Select Case and conversion functions are outside this change.
