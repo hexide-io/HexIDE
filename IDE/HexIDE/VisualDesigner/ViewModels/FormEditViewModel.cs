@@ -1637,13 +1637,6 @@ public partial class FormEditViewModel : BaseEditorWindowViewModel
     {
         if (DesignerClipboard.Contents is not { Count: > 0 } entries) return;
 
-        // A control HexIDE does not model is carried by its class name alone, so it goes only into a form declaring
-        // every library the form it came from did; anywhere else VB6 could not load it. A pasted one is numbered after
-        // every block already on the form.
-        var declared = new HashSet<string>(
-            DesignerClipboard.Declarations(formDefinition?.HeaderLines ?? []), StringComparer.OrdinalIgnoreCase);
-        var carriesControls = DesignerClipboard.SourceDeclarations.All(declared.Contains);
-
         // Plan the whole paste before editing the form. Names determine which carried blocks will actually be copied.
         var namesInUse = ComponentNaming.NamesInUse(AllComponents.Select(c => c.Instance));
         var planned = new Dictionary<DesignerClipboard.ClipboardEntry, (string Name, List<ComponentInstance.PreservedSubtree> Carried)>(
@@ -1665,6 +1658,7 @@ public partial class FormEditViewModel : BaseEditorWindowViewModel
         var pasted = new List<ComponentInstanceViewModel>();
         var contentsOf = new Dictionary<ComponentInstanceViewModel, List<ComponentInstanceViewModel>>();
         ComponentInstanceViewModel? lastAdded = null;
+        // A pasted carried block is numbered after every block already on the form.
         var documentOrder = AllComponents.SelectMany(c => c.Instance.PreservedChildSubtrees)
             .Select(block => block.DocumentOrder).DefaultIfEmpty(-1).Max() + 1;
 
@@ -1676,24 +1670,21 @@ public partial class FormEditViewModel : BaseEditorWindowViewModel
             var newName = FreeName(entry.BaseClass, namesInUse);
             namesInUse.Add(newName);
             var carried = new List<ComponentInstance.PreservedSubtree>();
-            if (carriesControls)
+            foreach (var block in entry.PreservedChildren)
             {
-                foreach (var block in entry.PreservedChildren)
+                var text = block.Text;
+                var names = ComponentNaming.NamesDeclaredBy(text).ToList();
+                if (names.Any(namesInUse.Contains))
                 {
-                    var text = block.Text;
-                    var names = ComponentNaming.NamesDeclaredBy(text).ToList();
-                    if (names.Any(namesInUse.Contains))
-                    {
-                        if (ComponentNaming.RenameSingleCarriedControl(text, namesInUse) is not { } renamed)
-                            continue;
-                        text = renamed;
-                        names = ComponentNaming.NamesDeclaredBy(text).ToList();
-                    }
-                    if (level + PreservedControlText.NestingDepth(text) > FormNesting.MaxControlLevel)
-                        return false;
-                    carried.Add(block with { Text = text });
-                    namesInUse.UnionWith(names);
+                    if (ComponentNaming.RenameSingleCarriedControl(text, namesInUse) is not { } renamed)
+                        continue;
+                    text = renamed;
+                    names = ComponentNaming.NamesDeclaredBy(text).ToList();
                 }
+                if (level + PreservedControlText.NestingDepth(text) > FormNesting.MaxControlLevel)
+                    return false;
+                carried.Add(block with { Text = text });
+                namesInUse.UnionWith(names);
             }
             planned.Add(entry, (newName, carried));
             return entry.Children.All(child => Plan(child, level + 1));
@@ -1773,8 +1764,28 @@ public partial class FormEditViewModel : BaseEditorWindowViewModel
             var (desc, displayName) = pastedEntries.Count == 1
                 ? ($"Paste: {pastedEntries[0].Vm.Name}", DesignerUndoName.Localized("Str.Designer.Undo.Paste", pastedEntries[0].Vm.Name))
                 : ($"Paste: {pastedEntries.Count} controls", DesignerUndoName.Localized("Str.Designer.Undo.PasteControls", pastedEntries.Count));
-            UndoStack.Push(new AddControlsCommand(pastedEntries, desc, displayName));
+            IDesignerCommand paste = new AddControlsCommand(pastedEntries, desc, displayName);
+            if (formDefinition is { } form && planned.Values.Any(p => p.Carried.Count > 0)
+                && MissingPasteDeclarations(form) is { Count: > 0 } lines)
+            {
+                var header = new AddFormHeaderLinesCommand(form, lines, desc, displayName);
+                header.Execute(this);
+                paste = new BatchCommand(desc, displayName, [header, paste]);
+            }
+            UndoStack.Push(paste);
         }
+    }
+
+    // A carried control names only its class. Without reading type libraries, the paste brings every missing
+    // declaration from the source form when it brings a carried block (#1458).
+    private static List<string> MissingPasteDeclarations(FormDefinition form)
+    {
+        var declared = form.ObjectReferences.Select(reference => reference.Guid).ToHashSet(StringComparer.OrdinalIgnoreCase);
+        var missing = new List<string>();
+        foreach (var line in DesignerClipboard.SourceDeclarations)
+            if (ObjectReference.TryParse(line, out var reference) && declared.Add(reference.Guid))
+                missing.Add(line);
+        return missing;
     }
 
     private ComponentInstance? PasteTarget()
