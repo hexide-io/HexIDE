@@ -211,6 +211,10 @@ not be reverted before the user was already looking at it.
 - **WHEN** the user selects a different language
 - **THEN** the interface changes immediately, including windows already open
 
+#### Scenario: Applying a language to the application resources
+- **WHEN** the IDE applies a language
+- **THEN** only keys starting with `Str.` in an ordinal comparison are copied from its string map into the application's resources
+
 #### Scenario: Tool labels and debugger placeholders follow a live switch
 - **WHEN** the language changes with Object Browser, Locals or Watches already open
 - **THEN** the all-libraries entry and members header use the new language, preserving the selected class

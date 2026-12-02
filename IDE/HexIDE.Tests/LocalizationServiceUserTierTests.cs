@@ -1,6 +1,8 @@
 using System.Collections.Generic;
 using System.Linq;
 using HexIDE.Localization;
+using HexIDE.Tests.Sidecar;
+using Serilog.Events;
 
 namespace HexIDE.Tests;
 
@@ -129,6 +131,26 @@ public class LocalizationServiceUserTierTests
         sut.Apply("en");
 
         sut.GetString("Str.Menu.File").Should().Be("CustomFile");
+    }
+
+    [AvaloniaFact]
+    public void ApplyingAgain_WarnsOnlyOnceForEachExcludedResourceKey()
+    {
+        const string brushKey = "VBSystemColor.Window";
+        const string wrongCaseKey = "str.Menu.File";
+        var sut = CreateSut(new()
+        {
+            ["en"] = new() { [brushKey] = "Not a brush", [wrongCaseKey] = "Wrong prefix case" },
+        });
+        using var log = new CapturedLog();
+
+        sut.Apply("en");
+        sut.Apply("en");
+
+        var warnings = log.Events.Where(e => e.Level == LogEventLevel.Warning)
+            .Select(e => e.RenderMessage()).ToArray();
+        warnings.Should().ContainSingle(message => message.Contains(brushKey, StringComparison.Ordinal));
+        warnings.Should().ContainSingle(message => message.Contains(wrongCaseKey, StringComparison.Ordinal));
     }
 
     [AvaloniaFact]
