@@ -75,11 +75,15 @@ public static class ConfinedPath
         var within = Path.TrimEndingDirectorySeparator(Expanded(inside));
         var target = Path.TrimEndingDirectorySeparator(landed);
         return HostFilePath.Comparer.Equals(target, within)
-               || target.Length > within.Length && target[within.Length] is '\\' or '/'
+               || target.Length > within.Length && IsSeparator(target[within.Length])
                                                 && HostFilePath.Comparer.Equals(target[..within.Length], within)
             ? null
             : landed;
     }
+
+    // This host's separators only. Elsewhere than Windows a backslash is part of a name, so /p/proj\x is a file beside
+    // /p/proj, not in it (#6182).
+    private static bool IsSeparator(char c) => c == Path.DirectorySeparatorChar || c == Path.AltDirectorySeparatorChar;
 
     // A walked path with its short names expanded once the walk has kept it local, or as written when it leaves.
     private static string Expanded((string Path, bool Stays) walked) =>
