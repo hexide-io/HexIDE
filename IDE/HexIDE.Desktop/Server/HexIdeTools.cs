@@ -829,17 +829,30 @@ internal sealed class HexIdeTools(IdeContext ctx, IHttpContextAccessor? httpCont
             if (DesignerSizeValidation.Refuses(propClass, parsed))
                 return (null, null, NegativeDesignerSizeRefusal(control));
 
+            double? positionBound = null;
             // A position is in the units its row shows: its container's ScaleMode, and a form's own size with its frame, in
             // twips (#1636). The model holds pixels, and the positions service converts (#5758).
             if (DesignerClassCalls.IsPosition(propClass) && parsed is double shownPosition)
             {
-                if (DesignerClassCalls.PositionPixels(form, control, propClass, shownPosition, out var conversionFailed)
-                    is not { } positionPixels)
-                    return (null, null, conversionFailed
-                        ? $"Cannot set '{propClass.Name}' to '{value}': its units couldn't be worked out, so nothing was "
-                          + "changed. If the designer's scale rules failed, the IDE's log has the reason."
-                        : $"Cannot set '{propClass.Name}' to '{value}': no position can hold it. Nothing was changed.");
+                var (pixels, positionRefusal, clamped) = DesignerClassCalls.BoundedPositionPixels(form, control, propClass, shownPosition);
+                if (pixels is not { } positionPixels)
+                {
+                    var reason = positionRefusal switch
+                    {
+                        DesignerClassCalls.PositionRefusal.Overflow =>
+                            "Overflow, as VB6's Properties window refuses it. Nothing was changed.",
+                        DesignerClassCalls.PositionRefusal.InvalidValue =>
+                            "Invalid property value, as VB6's Properties window refuses it. Nothing was changed.",
+                        DesignerClassCalls.PositionRefusal.ConversionFailed =>
+                            "its units couldn't be worked out, so nothing was changed. If the designer's scale rules failed, "
+                            + "the IDE's log has the reason.",
+                        _ => "no position can hold it. Nothing was changed.",
+                    };
+                    return (null, null, $"Cannot set '{propClass.Name}' to '{value}': {reason}");
+                }
                 parsed = positionPixels;
+                if (clamped)
+                    positionBound = positionPixels;
             }
 
             // Refused BEFORE the property is set, for the same reason as set_file_content. (#538)
@@ -906,7 +919,7 @@ internal sealed class HexIdeTools(IdeContext ctx, IHttpContextAccessor? httpCont
                         && DesignerClassCalls.ShownPosition(form, control, propClass, now) is { } shownNow
                          ? PropertyText.Display(shownNow.Value) + " " + shownNow.Unit
                          : PropertyText.Display(control.GetBoxedPropertyOrDefault(propClass)))
-                     + ".";
+                     + (positionBound is { } bound ? $": clamped to {PropertyText.Display(bound)} pixels, the VB6 designer's bound." : ".");
             if (propClass == VBProperties.DesignIndexProperty)
                 stored = PropertyText.ArrayIndexOf(control) is { } nowIndex
                     ? $"'{control.GetPropertyOrDefault(VBProperties.NameProperty)}' is now element {nowIndex} "

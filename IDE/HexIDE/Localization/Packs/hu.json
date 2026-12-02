@@ -1265,6 +1265,7 @@
     "Str.ScrollBar.PageRight": "Egy lappal jobbra",
     "Str.ScrollBar.LineRight": "Egy oszloppal jobbra",
     "Str.Tool.Properties.InvalidValue": "Érvénytelen tulajdonságérték",
+    "Str.Tool.Properties.Overflow": "Túlcsordulás",
     "Str.ProjectLoad.Heading": "A projekt nem olvasható be megfelelően:",
     "Str.ProjectLoad.MoreWarnings": "...és további {0} figyelmeztetés (a teljes lista a naplóban).",
     "Str.ProjectLoad.ActiveXDocuments": "Ez a projekt ActiveX Document fájlokat (.dob) tartalmaz, amelyeket a HexIDE nem támogat, és kihagyott:\n\n{0}\n\nAz ActiveX Document működéséhez Internet Explorer vagy Office-irattáska kellett gazdaalkalmazásként; mára mindkettő lényegében megszűnt. Ez a projekttípus nem tartozik a HexIDE hatókörébe.",

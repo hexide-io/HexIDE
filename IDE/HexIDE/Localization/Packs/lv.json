@@ -1265,6 +1265,7 @@
     "Str.ScrollBar.PageRight": "Lapu pa labi",
     "Str.ScrollBar.LineRight": "Kolonnu pa labi",
     "Str.Tool.Properties.InvalidValue": "Nederīga rekvizīta vērtība",
+    "Str.Tool.Properties.Overflow": "Skaitliskā pārpilde",
     "Str.ProjectLoad.Heading": "Neizdevās pareizi deserializēt projektu:",
     "Str.ProjectLoad.MoreWarnings": "...un vēl {0} brīdinājumi (pilnu sarakstu skatiet žurnālā).",
     "Str.ProjectLoad.ActiveXDocuments": "Šajā projektā ir ActiveX Document faili (.dob), kas HexIDE netiek atbalstīti un tika izlaisti:\n\n{0}\n\nActiveX dokumentiem bija nepieciešams Internet Explorer vai Office saistītājs kā resursdators; abi praktiski vairs netiek lietoti. Šis projekta tips ir ārpus HexIDE tvēruma.",

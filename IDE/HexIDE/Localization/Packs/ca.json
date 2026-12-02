@@ -1264,6 +1264,7 @@
     "Str.ScrollBar.PageRight": "Una pàgina a la dreta",
     "Str.ScrollBar.LineRight": "Una columna a la dreta",
     "Str.Tool.Properties.InvalidValue": "Valor de propietat no vàlid",
+    "Str.Tool.Properties.Overflow": "Desbordament numèric",
     "Str.ProjectLoad.Heading": "No s'ha pogut deserialitzar correctament el projecte:",
     "Str.ProjectLoad.MoreWarnings": "...i {0} avisos més (consulteu el registre per veure la llista completa).",
     "Str.ProjectLoad.ActiveXDocuments": "Aquest projecte conté fitxers ActiveX Document (.dob) que no s'admeten a HexIDE i s'han omès:\n\n{0}\n\nEls ActiveX Documents requerien Internet Explorer o Microsoft Binder com a amfitrió, tots dos pràcticament en desús. Aquest tipus de projecte queda fora de l'abast d'HexIDE.",

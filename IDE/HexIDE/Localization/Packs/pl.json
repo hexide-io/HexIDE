@@ -1229,6 +1229,7 @@
     "Str.Naming.Msg.AdoptedNameTaken": "Nie dodano pliku „{1}”. Nosi on nazwę „{0}”, która jest już nazwą formularza, modułu lub klasy w tym projekcie.",
     "Str.Naming.Msg.AdoptedNameNotValid": "Nie dodano pliku „{1}”. Nosi on nazwę „{0}”, która nie jest prawidłową nazwą: nazwa zaczyna się od litery, a dalej składa się z liter, cyfr i znaków podkreślenia.",
     "Str.Tool.Properties.InvalidValue": "Nieprawidłowa wartość właściwości",
+    "Str.Tool.Properties.Overflow": "Przepełnienie",
     "Str.ProjectLoad.Heading": "Nie udało się poprawnie zdeserializować projektu:",
     "Str.ProjectLoad.MoreWarnings": "...i jeszcze {0} ostrzeżeń (pełna lista znajduje się w dzienniku).",
     "Str.ProjectLoad.ActiveXDocuments": "Ten projekt zawiera pliki ActiveX Document (.dob), które nie są obsługiwane przez HexIDE i zostały pominięte:\n\n{0}\n\nDokumenty ActiveX wymagały programu Internet Explorer lub skoroszytów programu Office jako hosta. Oba te rozwiązania praktycznie wyszły już z użycia. Ten typ projektu nie mieści się w zakresie HexIDE.",

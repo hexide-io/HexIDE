@@ -286,6 +286,57 @@ internal static class DesignerClassCalls
         return null;
     }
 
+    internal enum PositionRefusal
+    {
+        None,
+        InvalidValue,
+        Overflow,
+        NoPosition,
+        ConversionFailed,
+    }
+
+    internal static (double? Pixels, PositionRefusal Refusal, bool Clamped) BoundedPositionPixels(
+        FormDefinition form, ComponentInstance component, PropertyClass property, double value)
+    {
+        if (!double.IsFinite(value))
+            return (null, PositionRefusal.InvalidValue, false);
+
+        // #5762 / oracle PR #6133: check the typed Single in twips before the provider rounds to whole twips
+        // or accounts for the form's frame. For other scales, check the twips the converted pixels represent.
+        var inTwips = component.GetBoxedPropertyOrDefault(property) is double current
+            && ShownPosition(form, component, property, current)?.Unit == "twips";
+        var convertedValue = value;
+        if (inTwips)
+        {
+            var single = (float)value;
+            var refusal = TwipsRefusal(single);
+            if (refusal != PositionRefusal.None)
+                return (null, refusal, false);
+            convertedValue = single;
+        }
+
+        if (PositionPixels(form, component, property, convertedValue, out var failed) is not { } pixels)
+            return (null, failed ? PositionRefusal.ConversionFailed : PositionRefusal.NoPosition, false);
+
+        if (!inTwips)
+        {
+            var refusal = TwipsRefusal((float)(pixels * VBScaleModeExtensions.PixelToTwips));
+            if (refusal != PositionRefusal.None)
+                return (null, refusal, false);
+        }
+
+        var bounded = Math.Clamp(pixels, IsSize(property) ? 0 : -16384, 16383);
+        return (bounded, PositionRefusal.None, bounded != pixels);
+    }
+
+    private static PositionRefusal TwipsRefusal(float twips)
+    {
+        if (!float.IsFinite(twips))
+            return PositionRefusal.InvalidValue;
+        // Exactly -2^31 is accepted. HexIDE clamps it to the lower bound. VB6 clamps it to the upper one (#5762).
+        return twips is >= 2147483648f or < -2147483648f ? PositionRefusal.Overflow : PositionRefusal.None;
+    }
+
     /// <summary>
     /// How many twips one unit of <paramref name="line"/>'s container is, across and down, in <paramref name="units"/>.
     /// True with the provider's usable answer. False with twips for a scale it can't run (#5759), when no positions are

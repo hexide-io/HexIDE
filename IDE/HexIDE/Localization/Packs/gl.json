@@ -1264,6 +1264,7 @@
     "Str.ScrollBar.PageRight": "Páxina á dereita",
     "Str.ScrollBar.LineRight": "Columna á dereita",
     "Str.Tool.Properties.InvalidValue": "Valor de propiedade non válido",
+    "Str.Tool.Properties.Overflow": "Desbordamento numérico",
     "Str.ProjectLoad.Heading": "Non se puido deserializar correctamente o proxecto:",
     "Str.ProjectLoad.MoreWarnings": "...e {0} avisos máis (consulte o rexistro para ver a lista completa).",
     "Str.ProjectLoad.ActiveXDocuments": "Este proxecto contén ficheiros ActiveX Document (.dob) que HexIDE non admite e que se omitiron:\n\n{0}\n\nOs documentos ActiveX requirían Internet Explorer ou os portafolios de Office como anfitrión, ambos practicamente en desuso. Este tipo de proxecto queda fóra do ámbito de HexIDE.",

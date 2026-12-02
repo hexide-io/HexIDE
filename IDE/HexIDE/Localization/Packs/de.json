@@ -1248,6 +1248,7 @@
     "Str.Naming.Msg.AdoptedNameTaken": "'{1}' wurde nicht hinzugefügt. Der darin festgelegte Name '{0}' ist bereits der Name eines Formulars, Moduls oder Klassenmoduls in diesem Projekt.",
     "Str.Naming.Msg.AdoptedNameNotValid": "'{1}' wurde nicht hinzugefügt. Der darin festgelegte Name '{0}' ist kein gültiger Name: Ein Name beginnt mit einem Buchstaben und besteht danach aus Buchstaben, Ziffern und Unterstrichen.",
     "Str.Tool.Properties.InvalidValue": "Ungültiger Eigenschaftswert",
+    "Str.Tool.Properties.Overflow": "Überlauf",
     "Str.ProjectLoad.Heading": "Das Projekt konnte nicht korrekt deserialisiert werden:",
     "Str.ProjectLoad.MoreWarnings": "...und {0} weitere Warnungen (vollständige Liste siehe Protokoll).",
     "Str.ProjectLoad.ActiveXDocuments": "Dieses Projekt enthält ActiveX-Dokumentdateien (.dob), die in HexIDE nicht unterstützt werden und übersprungen wurden:\n\n{0}\n\nActiveX-Dokumente benötigten Internet Explorer oder Office-Sammelmappen als Host; beide werden praktisch nicht mehr verwendet. Dieser Projekttyp liegt außerhalb des Funktionsumfangs von HexIDE.",

@@ -1229,6 +1229,7 @@
     "Str.Naming.Msg.AdoptedNameTaken": "'{1}' tidak ditambahkan. Berkas itu bernama '{0}', yang sudah menjadi nama sebuah form, modul, atau kelas di proyek ini.",
     "Str.Naming.Msg.AdoptedNameNotValid": "'{1}' tidak ditambahkan. Berkas itu bernama '{0}', dan itu bukan nama yang valid: nama diawali dengan huruf dan dilanjutkan dengan huruf, angka, dan garis bawah.",
     "Str.Tool.Properties.InvalidValue": "Nilai properti tidak valid",
+    "Str.Tool.Properties.Overflow": "Luapan numerik",
     "Str.ProjectLoad.Heading": "Proyek tidak dapat dideserialisasi dengan benar:",
     "Str.ProjectLoad.MoreWarnings": "...dan {0} peringatan lainnya (lihat log untuk daftar lengkap).",
     "Str.ProjectLoad.ActiveXDocuments": "Proyek ini berisi berkas ActiveX Document (.dob) yang tidak didukung di HexIDE dan telah dilewati:\n\n{0}\n\nActiveX Documents memerlukan Internet Explorer atau binder Office sebagai host, yang keduanya kini praktis tidak digunakan lagi. Jenis proyek ini berada di luar cakupan HexIDE.",

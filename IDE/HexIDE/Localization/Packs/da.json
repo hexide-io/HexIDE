@@ -1195,6 +1195,7 @@
     "Str.Naming.Msg.AdoptedNameTaken": "'{1}' blev ikke tilføjet. Den hedder '{0}', som allerede er navnet på en formular, et modul eller en klasse i dette projekt.",
     "Str.Naming.Msg.AdoptedNameNotValid": "'{1}' blev ikke tilføjet. Den hedder '{0}', som ikke er et gyldigt navn: et navn begynder med et bogstav og fortsætter med bogstaver, cifre og understregningstegn.",
     "Str.Tool.Properties.InvalidValue": "Ugyldig egenskabsværdi",
+    "Str.Tool.Properties.Overflow": "Numerisk overløb",
     "Str.ProjectLoad.Heading": "Projektet kunne ikke deserialiseres korrekt:",
     "Str.ProjectLoad.MoreWarnings": "...og yderligere {0} advarsler (se loggen for den fulde liste).",
     "Str.ProjectLoad.ActiveXDocuments": "Dette projekt indeholder ActiveX Document-filer (.dob), som ikke understøttes i HexIDE og er blevet sprunget over:\n\n{0}\n\nActiveX-dokumenter krævede Internet Explorer eller Office-projektmapper som vært, og begge er i praksis udgået. Denne projekttype ligger uden for HexIDEs omfang.",
