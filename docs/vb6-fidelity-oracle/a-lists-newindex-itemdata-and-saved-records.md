@@ -178,7 +178,39 @@ Put together with the section above, every entry measured fits one reading:
 
 That's a rule fitted to these rows, not a measurement of its own.
 
-**Not measured:** a vertical tab or a form feed before the digits, and whitespace before a sign, as in ` -8`.
+**Not measured:** a vertical tab or a form feed before the digits, and whitespace before a sign, as in ` -8`. Both since
+measured, in the next section.
+
+### A vertical tab or form feed before an ItemData entry, and whitespace before its sign (2026-12-02, #5127, SP6)
+
+**The probe.** One form with five ListBoxes, `G0` to `G4`. Each List record held `ab`, `cde`, `fghi`, and each ItemData
+record three hand-written entries, framed as in the sections above. VB6 SP6 6.00.9782 in the Win10 oracle guest built
+it with `/make` as native code and as p-code, and `Form_Load` wrote every ItemData value to a file. The two builds wrote
+the same lines.
+
+| ItemData entries, as bytes where they aren't printable | VB6 |
+|---|---|
+| `0B` then `7`, `0C` then `8`, `+5` | 7, 8, 5 |
+| a space then `-8`, `09` then `-9`, a space then `+7` | −8, −9, 7 |
+| `0B` then `-5`, `0C` then `+6`, `0B 0C` then `4` | −5, 6, 4 |
+| two spaces then `-8`, `0D 0A` then `-9`, `0B`, a space, then `5` | −8, −9, 5 |
+| `5`, `+5`, `abc` | 5, 5, 0 |
+
+- **The last row is the cross-check.** `+5` and `abc` repeat rows from the two sections above, and read as they did.
+- **A vertical tab (`0B`) and a form feed (`0C`) are skipped,** as spaces, tabs, CRs and LFs are, alone or mixed.
+- **Whitespace before a sign is skipped too.** ` -8` reads −8 and ` +7` reads 7.
+
+So the reading the section above fitted holds, with its first step widened: skip spaces, tabs, CRs, LFs, vertical tabs
+and form feeds, which are the six characters C's `isspace` takes, then take at most one sign that the digits follow
+directly. That's still a rule fitted to rows. A no-break space (`A0`) and other characters weren't tried.
+
+**Not measured:** text in a code page other than 1252. The oracle guest's system code page is 1252, and changing it
+needs a reboot.
+
+**In HexIDE,** main `2a305dcc5` (`ListItemState.ReadData`, read from the code, not run):
+- **Whitespace before a sign:** it skips spaces, tabs, CRs and LFs before the sign, so ` -8` reads −8, as VB6's does.
+- **A vertical tab or form feed** there refuses as not implemented, naming #5127
+  (`IDE/HexIDE.Runtime/AvaloniaInterop/ListItemState.cs:88-89`). VB6 skips it.
 
 ### A List record cut short, opened in VB6's IDE (2026-11-22, #5147, IDE, SP6)
 
