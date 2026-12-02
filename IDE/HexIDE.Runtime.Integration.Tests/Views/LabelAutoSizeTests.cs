@@ -103,12 +103,49 @@ public class LabelAutoSizeTests : WindowTestFixture
 
     // VB6 accepts the assignment and doesn't resize (oracle PR #6136, row L5). Binding it is #6153.
     [AvaloniaFact]
-    public async Task Unbound_use_mnemonic_keeps_saved_rectangle()
+    public async Task UseMnemonic_reads_and_writes_without_resizing()
     {
         var (_, _, ctx, env) = ContainerRuntimeHarness.Laid(Form("Caption = \"&File\""));
-        Func<Task> run = () => ContainerRuntimeHarness.Run(ctx, env, "Label1.UseMnemonic = False");
-        await run.Should().ThrowAsync<VBRunTimeException>().WithMessage("*doesn't have member UseMnemonic*");
-        await AssertRuntimeRectangle(ctx, env, "", (3000, 1000));
+        var debug = await ContainerRuntimeHarness.Run(ctx, env, """
+            Debug.Print Label1.UseMnemonic
+            Label1.UseMnemonic = False
+            Debug.Print Label1.UseMnemonic
+            Debug.Print Label1.Width
+            Debug.Print Label1.Height
+            """);
+        debug[0].Value.Should().Be(true);
+        debug[1].Value.Should().Be(false);
+        Convert.ToDouble(debug[2].Value).Should().Be(3000);
+        Convert.ToDouble(debug[3].Value).Should().Be(1000);
+    }
+
+    // #6153: reassigning AutoSize True (row L9) measures the caption with the current UseMnemonic setting.
+    [AvaloniaFact]
+    public async Task Disabling_UseMnemonic_makes_a_later_resize_wider()
+    {
+        var withMnemonic = await ResizedMnemonicWidth("");
+        var withoutMnemonic = await ResizedMnemonicWidth("Label1.UseMnemonic = False");
+        withoutMnemonic.Should().BeGreaterThan(withMnemonic);
+    }
+
+    [AvaloniaTheory]
+    [InlineData("", 240)]
+    [InlineData("Label1.UseMnemonic = False", 330)]
+    public async Task Windows_resize_measures_UseMnemonic(string assignment, double width)
+    {
+        if (!OperatingSystem.IsWindows()) throw Xunit.Sdk.SkipException.ForSkip("Requires Windows GDI and the measured fonts");
+        (await ResizedMnemonicWidth(assignment)).Should().Be(width);
+    }
+
+    private static async Task<double> ResizedMnemonicWidth(string assignment)
+    {
+        var (_, _, ctx, env) = ContainerRuntimeHarness.Laid(Form("Caption = \"&File\""));
+        var debug = await ContainerRuntimeHarness.Run(ctx, env, $$"""
+            {{assignment}}
+            Label1.AutoSize = True
+            Debug.Print Label1.Width
+            """);
+        return Convert.ToDouble(debug.Single().Value);
     }
 
     [AvaloniaTheory]

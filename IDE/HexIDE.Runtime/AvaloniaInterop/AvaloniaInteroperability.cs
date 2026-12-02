@@ -195,6 +195,7 @@ public static class AvaloniaInteroperability
         Register<VBLabel, BackStyles>(VBProperties.BackStyleProperty, VBLabel.BackStyleProperty);
         Register<VBLabel, VBTextAlignment>(VBProperties.AlignmentProperty, VBLabel.AlignmentProperty);
         Register<VBLabel, VBAppearance>(VBProperties.AppearanceProperty, VBLabel.AppearanceProperty);
+        Register<VBLabel, bool>(VBProperties.UseMnemonicProperty, VBLabel.RecognizesAccessKeyProperty);
         Register<VBCheckBox, VBCheckValue>(VBProperties.CheckValueProperty, VBCheckBox.ValueProperty);
 
         // The registration whose absence was #95: without a line here `Option1.Value` resolves to nothing and
