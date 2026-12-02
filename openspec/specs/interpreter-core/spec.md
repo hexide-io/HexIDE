@@ -953,6 +953,11 @@ by value will run such a program to completion while producing the wrong answer.
 - **WHEN** `Module2.Foo .Objs(0).Value, 1` appears inside `With x`, as built in the [#5832 probes](../../../docs/vb6-fidelity-oracle/five-constructs-vb6-builds-that-hexides-grammars-refused.md#the-probes)
 - **THEN** the interpreter calls `Module2.Foo` with the `Value` of `x.Objs(0)` and `1` as its two arguments
 
+#### Scenario: Single-argument calls and longer indexed With chains
+- **WHEN** `Module2.Bar .Objs(0).Value`, `Module2.Bar .Objs(0).Child.X` or `Module2.Foo .Objs(0).Child.X, 1` appears inside `With x`, as measured in [#5866](https://github.com/hexide-io/HexIDE/issues/5866)
+- **THEN** the interpreter calls the named procedure in `Module2`, passing the value the whole chain reads from `x.Objs(0)` as its first argument, and `1` as `Foo`'s second
+- **AND** a trailing comment or a colon followed by another statement leaves the preceding call's argument intact
+
 ### Requirement: Measured intrinsic named arguments
 
 The interpreter SHALL accept the intrinsic parameter names and required omissions measured in

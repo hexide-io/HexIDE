@@ -109,7 +109,7 @@ options {
         return TokenStream.LA(after) is not (DOT or LPAREN);
     }
 
-    // In a With block, keep the space in `M.F .A(i).B, ...` as the argument boundary (#5832).
+    // In a With block, keep the space in `M.F .A(i).B` as the argument boundary (#5832, #5866).
     // Without this preference, the receiver consumes `.F .A(i)` and the call takes `B` as its name.
     private bool MemberCallWithIndexedArgumentAhead(ParserRuleContext context)
     {
@@ -128,9 +128,10 @@ options {
             if (token == RPAREN) depth--;
         } while (depth > 0);
         if (TokenStream.LA(i) != DOT) return false;
-        i += 2;
+        do i += 2;
+        while (TokenStream.LA(i) == DOT);
         if (TokenStream.LA(i) == WS) i++;
-        if (TokenStream.LA(i) != COMMA) return false;
+        if (TokenStream.LA(i) is not (COMMA or NEWLINE or COLON or TokenConstants.EOF)) return false;
         for (var parent = context.Parent as ParserRuleContext; parent != null; parent = parent.Parent as ParserRuleContext)
             if (parent is WithStmtContext) return true;
         return false;
