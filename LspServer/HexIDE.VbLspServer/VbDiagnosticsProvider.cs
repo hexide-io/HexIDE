@@ -3,6 +3,7 @@
 // Parses VB6 source (proleap / grammars-v4 grammar) and returns LSP diagnostics.
 
 using System.Diagnostics;   // Stopwatch
+using System.Globalization;
 using Antlr4.Runtime;
 using Antlr4.Runtime.Atn;   // PredictionMode (two-stage SLL->LL prediction)
 using Antlr4.Runtime.Misc;  // ParseCanceledException (BailErrorStrategy)
@@ -195,8 +196,10 @@ public static class VbDiagnosticsProvider
         return null;
     }
 
-    /// <summary>Keystroke-time input ceiling (~10k lines of VB6); larger inputs skip live analysis.</summary>
-    private const int MaxParseInputChars = 400_000;
+    /// <summary>Keystroke-time input ceiling. Larger inputs are not parsed (#5842).
+    /// A code-dense module of about 1,000,000 characters parsed in about 0.8 s, within
+    /// <see cref="ParseBudget"/>. Larger files are tracked in #6193.</summary>
+    internal const int MaxParseInputChars = 1_000_000;
 
     /// <summary>Max parse-tree recursion depth before a degenerate deeply-nested input is aborted (see
     /// <see cref="ParseDepthGuard"/>). Real code peaks near ~50; ~600 overflows the stack — 300 sits safely between.</summary>
@@ -307,7 +310,8 @@ public static class VbDiagnosticsProvider
         {
             diagnostics?.Add(new LspDiagnostic(
                 new LspRange(new LspPosition(0, 0), new LspPosition(0, 1)),
-                "File too large for live analysis; diagnostics paused.",
+                string.Create(CultureInfo.InvariantCulture,
+                    $"File too large for live analysis: {source.Length:N0} characters, over the {MaxParseInputChars:N0} analysed; diagnostics paused."),
                 2));
             if (report is not null) report.Outcome = ParseOutcome.InputTooLarge;
             return null;
