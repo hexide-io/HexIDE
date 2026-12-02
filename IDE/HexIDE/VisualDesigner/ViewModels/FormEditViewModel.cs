@@ -1915,28 +1915,35 @@ public partial class FormEditViewModel : BaseEditorWindowViewModel
         // The measured step starts from the current geometry, including between grid lines (#6, oracle PR #6058).
         var gridStep = horizontal ? settingsService.GridWidth : settingsService.GridHeight;
         var step = direction * (settingsService.AlignToGrid ? gridStep : 1);
-        var dx = horizontal ? step : 0;
-        var dy = horizontal ? 0 : step;
         if (resize)
         {
             targets.RemoveAll(c => c.IsLine);
-            if (targets.Count == 0 || targets.Any(c => c.Width + dx < 1 || c.Height + dy < 1))
+            if (targets.Count == 0 || targets.Any(c => horizontal
+                    ? RoundNudgePixel(c.Width) + step < 1 || c.Height < 1
+                    : c.Width < 1 || RoundNudgePixel(c.Height) + step < 1))
                 return true;
         }
 
+        // VB6 rounds Left and Width to whole pixels before stepping (#6080, oracle PR #6079).
+        // Top and Height follow the same rule, with positions rounded in the control's container (reasoned, #6080).
         foreach (var target in BeginDrag(targets, resize))
         {
             if (resize && horizontal)
-                target.Width += step;
+                target.Width = RoundNudgePixel(target.Width) + step;
             else if (resize)
-                target.Height += step;
+                target.Height = RoundNudgePixel(target.Height) + step;
             else if (horizontal)
-                target.Left += step;
+                target.Left = target.IsLine ? target.Left + step
+                    : RoundNudgePixel(target.RelativeLeft) + step + target.ContainerBounds.X;
             else
-                target.Top += step;
+                target.Top = target.IsLine ? target.Top + step
+                    : RoundNudgePixel(target.RelativeTop) + step + target.ContainerBounds.Y;
         }
         EndDrag();
         return true;
+
+        // Whole twips cannot land on a half pixel at 96 dpi. Keep the current start at an unmeasured tie (#6080).
+        static double RoundNudgePixel(double value) => Math.Abs(value % 1) == 0.5 ? value : Math.Round(value);
     }
 
     public void BeginDrag(IReadOnlyList<ComponentInstanceViewModel> targets)
