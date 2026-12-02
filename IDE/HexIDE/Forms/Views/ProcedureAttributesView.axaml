@@ -1,6 +1,7 @@
 <UserControl xmlns="https://github.com/avaloniaui"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
              xmlns:vm="clr-namespace:HexIDE.Forms.ViewModels"
+             xmlns:views="clr-namespace:HexIDE.Forms.Views"
              x:Class="HexIDE.Forms.Views.ProcedureAttributesView"
              x:DataType="vm:ProcedureAttributesViewModel" MinWidth="440">
     <Grid Margin="12" ColumnDefinitions="*,Auto" ColumnSpacing="12">
@@ -8,7 +9,9 @@
             <Label Content="{DynamicResource Str.Dialog.ProcedureAttributes.Name}" Target="{CompiledBinding #MemberName}" />
             <ComboBox Name="MemberName" ItemsSource="{CompiledBinding Members}" SelectedItem="{CompiledBinding SelectedName, Mode=OneWay}" SelectionChanged="MemberNameChanged" HorizontalAlignment="Stretch" />
             <Label Content="{DynamicResource Str.Dialog.ProcedureAttributes.Description}" Target="{CompiledBinding #DescriptionBox}" />
-            <TextBox Name="DescriptionBox" Text="{CompiledBinding Description, Mode=TwoWay}" AcceptsReturn="False" TextWrapping="Wrap" MinHeight="70" />
+            <!-- MaxWidth for the same reason as RefusalText's below: a long description wraps rather than widening the
+                 dialog, which sizes to its content. 319 is the fields' width at the view's MinWidth. -->
+            <views:ProcedureDescriptionBox Name="DescriptionBox" Text="{CompiledBinding Description, Mode=TwoWay}" AcceptsReturn="True" TextWrapping="Wrap" MinHeight="70" MaxWidth="319" HorizontalAlignment="Left" />
             <Label Content="{DynamicResource Str.Dialog.ProcedureAttributes.HelpContextId}" Target="{CompiledBinding #HelpId}" />
             <NumericUpDown Name="HelpId" Value="{CompiledBinding HelpContextId, Mode=TwoWay}" FormatString="0" Increment="1" />
             <Expander Header="{DynamicResource Str.Dialog.ProcedureAttributes.Advanced}" IsExpanded="{CompiledBinding Advanced, Mode=TwoWay}" HorizontalContentAlignment="Stretch">

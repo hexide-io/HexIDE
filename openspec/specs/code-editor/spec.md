@@ -30,12 +30,21 @@ does ([#6166](https://github.com/hexide-io/HexIDE/issues/6166)).
 
 The English captions SHALL use the [measured VB6 access keys](../../../docs/vb6-fidelity-oracle/member-attributes-where-vb6-attaches-them-and-what-its-ide-writes.md#what-the-ide-writes).
 Access keys SHALL be unique among the dialog's captions in each shipped language and region.
+The Description box SHALL retain line breaks pasted into it. Enter SHALL activate OK when enabled.
 
 Output SHALL follow [the measured VB6 dialog output](../../../docs/vb6-fidelity-oracle/member-attributes-where-vb6-attaches-them-and-what-its-ide-writes.md#what-the-ide-writes):
 declared casing, doubled string quotes, a 254-character description limit, decimal IDs, lowercase hex flags,
-kind-specific order and declaration-order grouping. Clearing a field SHALL remove its line. Existing runs
-SHALL stay under their accessor. A new run SHALL follow the declaration's last physical line, and a property
-with no run yet SHALL get its run under its first accessor in the file.
+kind-specific order and declaration-order grouping. A description SHALL be cut before escaping. Backslash,
+CR and LF SHALL be written as `\\`, `\r` and `\n` respectively, and tabs SHALL be written raw. The dialog
+SHALL decode those escapes and doubled quotes on load. A changed Help Context ID SHALL be a whole number
+from 0 to 4294967295 and SHALL be written in decimal as the signed 32-bit value with the same bits. The dialog
+SHALL show a stored negative 32-bit Help Context ID as its unsigned value. The measurements cover
+`VB_HelpID`. HexIDE applies the same representation to `VB_VarHelpID` for the type library's unsigned
+help context. See [the measurements in #6195](https://github.com/hexide-io/HexIDE/pull/6195).
+
+Clearing a field SHALL remove its line. Existing runs SHALL stay under their accessor. A new run SHALL
+follow the declaration's last physical line, and a property with no run yet SHALL get its run under its
+first accessor in the file.
 
 This last rule diverges from VB6 on purpose. VB6's dialog puts Description and `(Default)` set together on a
 fresh Let-then-Get property under the Get. That is the oracle's p14d shape, whose compiled type library
@@ -43,11 +52,17 @@ returned no help string by memid, though the dialog's own TarDD and Tariff were 
 first accessor gives p14a's shape, which VB6's dialog also writes by another route (TarVD) and which kept the
 description (the supervisor's ruling on #62, under the Fidelity Principle).
 
-The dialog SHALL refuse, as not implemented, a write whose VB6 output is unmeasured. That covers an attribute
-set without a description on a fresh property whose Let or Set comes first (#6076), and a new description
-holding a non-ASCII or control character (#6077). It covers a fractional Help Context ID or one beyond a Long
-(#6077), an unsupported qualifier, and a change to flags it cannot read. Existing unmeasured data SHALL remain
-intact when another field changes.
+On a fresh Let- or Set-first property, VB6 also writes `(Default)`, Hide and User Interface Default set alone
+under the Get. HexIDE uses the first accessor for these too. Either placement gives the same type library for
+those fields, and the first accessor keeps a description added later visible in the type library.
+([#6076](https://github.com/hexide-io/HexIDE/issues/6076), [#6195](https://github.com/hexide-io/HexIDE/pull/6195))
+
+The dialog SHALL refuse, as not implemented, a changed description with a control character other than tab,
+CR or LF, a changed description longer than 127 characters that contains any character outside ASCII, or a
+change to a loaded description that contains an unmeasured escape ([#6196](https://github.com/hexide-io/HexIDE/issues/6196)).
+It SHALL also refuse an unsupported qualifier and a change to flags it cannot read. A changed Help Context ID
+outside the unsigned whole-number range SHALL be refused. Existing unmeasured data SHALL remain intact when
+another field changes.
 
 The dialog SHALL name the field and reason for a refused value in the IDE's language. With no refused
 value, it SHALL explain why the flag fields are disabled if the member's flags cannot be read. Otherwise
@@ -59,7 +74,7 @@ the refusal line SHALL be empty.
 - **AND** Undo SHALL restore the complete previous buffer in one step
 
 #### Scenario: Explain a refused description
-- **WHEN** the developer enters `Café` as the description of a public class member
+- **WHEN** the developer enters a description of 128 characters including an `é` for a public class member
 - **THEN** OK and Apply SHALL be disabled
 - **AND** the refusal line SHALL name Description and explain the character restriction in the IDE's language
 

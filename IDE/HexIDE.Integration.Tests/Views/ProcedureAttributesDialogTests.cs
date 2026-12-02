@@ -5,6 +5,7 @@ using Avalonia.Controls;
 using Avalonia.Controls.ApplicationLifetimes;
 using Avalonia.Headless;
 using Avalonia.Input;
+using Avalonia.Input.Platform;
 using Avalonia.Labs.Input;
 using Avalonia.Threading;
 using Avalonia.VisualTree;
@@ -150,15 +151,25 @@ public class ProcedureAttributesDialogTests
             description.Focus().Should().BeTrue();
             dialog.KeyTextInput("Café");
             Pump();
+            ok.IsEnabled.Should().BeTrue();
+            apply.IsEnabled.Should().BeTrue();
+            refusal.Text.Should().BeEmpty();
+            dialog.KeyTextInput(new string('a', 124));
+            Pump();
             ok.IsEnabled.Should().BeFalse();
             apply.IsEnabled.Should().BeFalse();
-            refusal.Text.Should().Be("Description: line breaks, other control characters and characters outside ASCII aren't supported yet.");
+            refusal.Text.Should().Be("Description: a description longer than 127 characters that holds characters outside ASCII isn't supported yet.");
             // The dialog sizes to its content: the refusal wraps under the fields rather than widening it.
             dialog.ClientSize.Width.Should().Be(width);
             refusal.Bounds.Width.Should().BeLessThanOrEqualTo(description.Bounds.Width);
             description.SelectAll();
-            dialog.KeyTextInput("Running total.");
+            const string pasted = "Café\r\nC:\\new\tend";
+            await dialog.Clipboard!.SetTextAsync(pasted);
+            var paste = Application.Current!.PlatformSettings!.HotkeyConfiguration.Paste[0];
+            dialog.KeyPress(paste.Key, (RawInputModifiers)paste.KeyModifiers, PhysicalKey.V, "v");
+            dialog.KeyRelease(paste.Key, (RawInputModifiers)paste.KeyModifiers, PhysicalKey.V, "v");
             Pump();
+            description.Text.Should().Be(pasted);
             refusal.Text.Should().BeEmpty();
             ok.IsEnabled.Should().BeTrue();
             apply.IsEnabled.Should().BeTrue();
@@ -167,7 +178,7 @@ public class ProcedureAttributesDialogTests
             Pump();
             window.OwnedWindows.Should().BeEmpty();
             vm.Document.Text.Should().Be(before.Replace($"{signature}\r\n",
-                $"{signature}\r\nAttribute {name}.VB_Description = \"Running total.\"\r\n"));
+                $"{signature}\r\nAttribute {name}.VB_Description = \"Café\\r\\nC:\\\\new\tend\"\r\n"));
             editor.Undo();
             vm.Document.Text.Should().Be(before);
             vm.IsReadOnlyRegion(before.IndexOf(name, StringComparison.Ordinal), name.Length).Should().BeFalse();
