@@ -116,6 +116,65 @@ case of it, `ClientHeight = abc`. Which other texts does VB6 refuse, and does it
 - **HexIDE reads these, though VB6 refuses them:** `1,5` on a Single, read as a number with a thousands separator, and
   `1.5` on an Integer or an enum.
 
+### An unreadable line before a readable one, or no readable line, in the IDE; and True, False, NaN and Infinity by type (2026-12-02, #4317, IDE and `/make`, SP6)
+
+**The question.** Item 3 opened one shape in the IDE: a readable line, then an unreadable one. What does the IDE do
+when the unreadable line comes first, or when no line can be read? And the section above left `True` and `False`
+unmeasured, and the next one measured `NaN` and `Infinity` only on a Single.
+
+**The IDE probe.** VB6 SP6 6.00.9782 in the Win10 oracle guest, driven in its console session. Each form held one
+CommandButton, Command1, and each case opened the project in a fresh vb6.exe:
+1. Shift+F7 opened the designer, and Esc closed any message box.
+2. F5 ran the form. Its `Form_Load` wrote `ScaleHeight` and `Command1.Height` to a file and unloaded the form.
+3. Ctrl+S, then Esc closed any dialog.
+
+| The form's lines | Opening the designer | The run read | Ctrl+S |
+|---|---|---|---|
+| `ClientHeight = 3000`, Command1 `Height = 495`: the control | no message | ScaleHeight 3000, Height 495 | saved in place |
+| `ClientHeight = 2000`, then `ClientHeight = abc` | "Errors during load". The log: `Line 5: Property ClientHeight in Form1 had an invalid value.` | ScaleHeight 1995 | Save File As |
+| `ClientHeight = abc`, then `ClientHeight = 2000` | the same, logged against line 4 | **ScaleHeight 1995** | Save File As |
+| `ClientHeight = abc`, then `ClientHeight = xyz` | the same, logged against lines 4 and 5 | **ScaleHeight 3015** | Save File As |
+| no `ClientHeight` line | no message | ScaleHeight 3015 | saved in place, as `ClientHeight = 3015` |
+| Command1 `Height = abc`, then `Height = 600` | the same, logged against line 12 | **Height 600** | Save File As |
+| Command1 `Height = abc`, then `Height = xyz` | the same, logged against lines 12 and 13 | **Height 480** | Save File As |
+| Command1 with no `Height` line | no message | Height 480 | saved in place, as `Height = 480` |
+
+- **The message box** reads "Errors during load. Refer to '…\Form1.log' for details", with a warning icon, OK and Help.
+- **After Esc closed Save File As,** each of the five forms was byte-identical to what was written.
+
+**What it says:**
+- **The IDE takes each readable line in turn, and skips an unreadable one wherever it falls.** A readable line after
+  an unreadable one sets the property, just as one before it does.
+- **A property with no readable line is left as if it had no line at all.** The form's 3015 and the button's 480 are
+  what the rows with the line left out read.
+- **Every form with an unreadable line loaded with errors, and Ctrl+S opened Save File As,** as Item 3's form did.
+
+**The `/make` probe.** One form of 14 CommandButtons, each naming one text once, built with `/make`. The build fails,
+and its log lists the refused lines. The one accepted text was built again on its own, as native code and as p-code.
+
+| Property | Text | VB6 |
+|---|---|---|
+| Height (Single) | `True`, `False`, `true` | refused: "had an invalid value" |
+| MousePointer (Integer) | `True`, `False`, `NaN`, `Infinity` | refused: "had an invalid value" |
+| BackColor | `True`, `False`, `NaN`, `Infinity` | refused: "had an invalid value" |
+| Style (enum) | `True`, `False` | refused: "had an invalid value" |
+| Style (enum) | `1`, the control | accepted; both builds read back 1 |
+
+- **No type takes these words.** A Single's `NaN` and `Infinity` were refused in the next section. `True` and
+  `False` fit *A word is refused for every type*, in the section above.
+- **MousePointer stands in for an Integer,** as it did in the next section.
+
+**In HexIDE,** main `2a305dcc5`, read from `IDE/HexIDE.Runtime.Tests/DamagedFormPropertyTests.cs:119-139`, not run:
+- **Read-only:** an unreadable line before a readable one, and a property with no readable line, hold the form
+  read-only (`UnreadableDuplicate_WithoutEarlierReadableValue_RefusesSave`).
+- **Also held:** `True`, `False`, `NaN` and `Infinity` after a readable BackColor (`OtherUnreadableDuplicates_RefuseSave`).
+- **Why they were held:** #4317 held these shapes because VB6 hadn't been measured on them.
+
+**Not measured:**
+- what Save File As writes for these forms. Item 3's form wrote the values it held;
+- other properties and controls in the IDE;
+- `Yes`, `No` and other words on a Boolean property.
+
 ### What an accepted text reads as, and more texts by type (2026-11-20, #4988, `/make`, SP6)
 
 **The question.** The section above found texts VB6 accepts that don't look like numbers, but couldn't read their
@@ -360,3 +419,80 @@ client, was opened in a fresh vb6.exe. A character was typed and deleted in its 
 **Not measured:**
 - what the Properties window shows for such a control before the save;
 - whether the IDE also marks a form dirty on load because of a fraction, without the code edit.
+
+### What the Properties window does with a Left, Top, Width or Height out of range (2026-12-02, #5762, design-time, IDE, SP6)
+
+**The question.** The sections above measure what VB6 does with an out-of-range measurement already in a `.frm`. What
+does its Properties window do when one is typed? It could refuse the value, clamp it, or take it as written. HexIDE
+takes it as written (#5762), and the answer decides the fix.
+
+**The rig.** VB6 SP6 6.00.9782 in the Win10 oracle guest, at 15 twips a pixel, driven in its console session.
+- **The form:** a 4800 × 3600-twip twips form holding one CommandButton, Command1, at Left 1200, Top 1200, Width 1215
+  and Height 495. Each case opened the project in a fresh vb6.exe.
+- **The keys:**
+  1. Tab selected Command1 in the designer, and F4 focused the Properties window.
+  2. Ctrl+Shift+L, H, W or T, pressed as often as needed, moved to the property's row.
+  3. The value was typed and Enter pressed. Esc then closed any message box, and Ctrl+S saved.
+- **The control:** Left typed as 1000 saved `Left = 1000`, so the keys reached the row.
+- **What was read:** the message box and the grid from screenshots, and the saved `.frm`.
+
+| Property | Typed | Message box | Saved |
+|---|---|---|---|
+| Left | `-1` | none | `-1` |
+| Left | `99990` | none | `99990` |
+| Left | `100005`, `200010` | none | `1.00005e5`, `2.00010e5` |
+| Left | `-100005` | none | `-1.00005e5` |
+| Left | `245745`, `245760`, `300000`, `1000000`, `100000000`, `2147483520` | none | `2.45745e5` |
+| Left | `-245760`, `-245775`, `-300000`, `-1000000`, `-100000000`, `-2147483520` | none | `-2.45760e5` |
+| Left | `-2147483649` | none | **`2.45745e5`** |
+| Left | `2147483648`, `1e15` | "Overflow" | `1200`: unchanged |
+| Left | `1E+39` | "Invalid property value" | `1200`: unchanged |
+| Width | `300000`, `2147483520` | none | `2.45745e5` |
+| Width | `2147483648` | "Overflow" | `1215`: unchanged |
+| Width | `-1` | "Invalid property value" | `1215`: unchanged |
+| Height | `2147483520` | none | `2.45745e5` |
+| Height | `2147483648` | "Overflow" | `495`: unchanged |
+| Height | `-1` | "Invalid property value" | `495`: unchanged |
+| Top | `2147483520` | none | `2.45745e5` |
+| Top | `-300000` | none | `-2.45760e5` |
+| Top | `2147483648` | "Overflow" | `1200`: unchanged |
+
+- **The message boxes** are titled "Microsoft Visual Basic". "Overflow" has a warning icon, and "Invalid property value"
+  an error icon, each with OK and Help. Those are the texts of VB6's run-time errors 6 and 380, reasoned from the text:
+  the box shows no number.
+- **Where the box appeared,** the grid still showed the typed text behind it. After Esc, the saved value was the old
+  one.
+- **The clamped rows** showed `2.45745e5` in the grid, and the status bar read `2.46e5, 1200` with the button moved off
+  the form.
+
+**What it says:**
+- **A typed position or size is clamped to −16384 to 16383 pixels,** −245760 to 245745 twips at 15 twips a pixel. Left
+  and Top take the whole range. Width and Height are clamped at 245745 and refused below zero. Nothing tells the user.
+- **It's refused only beyond that:**
+  - "Overflow" for a value whose Single is 2^31 or more: `2147483648` and `1e15`. 2147483520, the largest Single below
+    2^31, is clamped instead. That's the bound #4096 found at load, above.
+  - "Invalid property value" for a negative Width or Height, and for `1E+39`, which is beyond a Single.
+  - Either way the property keeps its old value.
+- **VB6 writes a position or size of 100000 or more in exponent form,** with six significant digits, trailing zeros kept
+  and a lowercase `e`: `1.00005e5`, `2.00010e5`, `-2.45760e5`. 99990 is written in full. That's a different writer from
+  the ProgressBar's `Max`, which keeps fixed form up to 1,000,000 and drops trailing zeros (*How VB6's save writes a
+  fractional or large Max*, `in-box-controls-the-progressbar.md`). Within the clamped range, six digits hold every whole
+  twip, so nothing is lost.
+
+**What resisted explanation.** `-2147483649`, whose Single is exactly −2^31, was clamped to the top of the range,
+`2.45745e5`, where `-2147483520` went to the bottom. A sign lost at −2^31 would fit, but I have no measurement that shows
+where.
+
+**Not measured:**
+- the bound at another scaling. 16383 pixels suggests the bound is in pixels, so at 150% it would be 163830 twips, but
+  only 15 twips a pixel was tried;
+- a form or container whose scale isn't twips;
+- a form's own Left, Top, Width or Height, and other controls;
+- a value that isn't a number, such as `abc`;
+- what a running program does when it assigns the same values.
+
+**In HexIDE,** read from main `2a305dcc5`, not run:
+- `DesignerSizeValidation.Refuses` refuses only a negative Width or Height
+  (`IDE/HexIDE.Core/Components/DesignerSizeValidation.cs:8`).
+- `DesignPositions.ToPixels` refuses only twips that aren't finite (`IDE/HexIDE.Runtime/AvaloniaInterop/DesignPositions.cs:49`).
+- So a typed `1e15` is written to the form as it stands (#5762, measured there).
