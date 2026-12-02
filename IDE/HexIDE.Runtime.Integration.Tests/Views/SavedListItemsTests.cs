@@ -161,7 +161,7 @@ public class SavedListItemsTests
         records.Should().ContainSingle(record => record.SequenceEqual(data));
     }
 
-    // Part of #5127: SP6 native and p-code measurements, oracle PRs #5130 and #5155.
+    // Part of #5127: SP6 native and p-code measurements, oracle PRs #5130, #5155 and #6134.
     public static IEnumerable<object[]> MeasuredRecords()
     {
         var list = Record(0, "ab", "cde", "fghi");
@@ -176,6 +176,10 @@ public class SavedListItemsTests
         yield return [list, Record(0, "+5", "\t6", "x5"), new[] { "ab=5", "cde=6", "fghi=0" }];
         yield return [list, Record(0, "\r7", "+ 8", "- 9"), new[] { "ab=7", "cde=0", "fghi=0" }];
         yield return [list, Record(0, "+-7", "\n8", "--9"), new[] { "ab=0", "cde=8", "fghi=0" }];
+        yield return [list, Record(0, "\v7", "\f8", "+5"), new[] { "ab=7", "cde=8", "fghi=5" }];
+        yield return [list, Record(0, " -8", "\t-9", " +7"), new[] { "ab=-8", "cde=-9", "fghi=7" }];
+        yield return [list, Record(0, "\v-5", "\f+6", "\v\f4"), new[] { "ab=-5", "cde=6", "fghi=4" }];
+        yield return [list, Record(0, "  -8", "\r\n-9", "\v 5"), new[] { "ab=-8", "cde=-9", "fghi=5" }];
     }
 
     [AvaloniaTheory]
@@ -241,8 +245,6 @@ public class SavedListItemsTests
     {
         yield return [new byte[] { 3 }];
         yield return [new byte[] { 1, 0, 0, 0, 5, 0, 97 }];
-        yield return [Record(0, "\v5", "6", "7")];
-        yield return [Record(0, " \f5", "6", "7")];
     }
 
     [AvaloniaTheory]
