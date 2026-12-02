@@ -118,6 +118,17 @@ public class ShippedPackParityTests
     }
 
     [Fact]
+    public void CanonicalEnglishPacksOnlyHaveStrKeys()
+    {
+        foreach (var packs in InTreeLanguagePacks.Areas)
+        {
+            var file = Path.Combine(packs, $"{Canonical}.json");
+            KeysOf(file).Where(key => !key.StartsWith("Str.", StringComparison.Ordinal))
+                .Should().BeEmpty($"{file} only defines localization keys");
+        }
+    }
+
+    [Fact]
     public void PackAmpersandsAreLiteralRatherThanAccessKeyMarkers()
     {
         string[] literalKeys =
