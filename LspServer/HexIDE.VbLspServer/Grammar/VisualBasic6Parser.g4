@@ -158,6 +158,44 @@ options {
         return TokenStream.LA(i) is not (DOT or EXCLAMATIONMARK);
     }
 
+    // A physical newline between adjacent parser tokens was hidden or skipped by the lexer (#5871).
+    private bool MemberContinuationBefore(int offset)
+    {
+        var next = TokenStream.LT(offset);
+        var previous = PreviousMemberToken(offset);
+        var before = next.StartIndex - 1;
+        return previous != null && before > previous.StopIndex && next.InputStream is { } source
+            && source.GetText(new Antlr4.Runtime.Misc.Interval(before, before)) is "\r" or "\n";
+    }
+
+    private IToken PreviousMemberToken(int offset) => TokenStream.LT(offset == 1 ? -1 : offset - 1);
+
+    private bool DictionaryCallAhead(int offset)
+    {
+        var indentedBang = TokenStream.LA(offset) == WS;
+        if (indentedBang)
+        {
+            if (TokenStream.LA(offset + 1) != EXCLAMATIONMARK || !MemberContinuationBefore(offset)) return false;
+            offset++;
+        }
+        if (TokenStream.LA(offset) != EXCLAMATIONMARK) return false;
+        var key = offset + 1;
+        var continuedKey = MemberContinuationBefore(key);
+        // The indented bang on its own continued line is the form measured in #5871.
+        if (indentedBang && !continuedKey) return false;
+        var identifierStarts = Atn.NextTokens(Atn.ruleToStartState[RULE_ambiguousIdentifier]);
+        if (continuedKey)
+        {
+            // An attached bang before a continuation is a Single type character, as in c! _ / k (#5871).
+            var previous = PreviousMemberToken(offset);
+            if (previous != null && previous.StopIndex + 1 == TokenStream.LT(offset).StartIndex
+                && (previous.Type == R_SQUARE_BRACKET
+                    || previous.Type != L_SQUARE_BRACKET && identifierStarts.Contains(previous.Type))) return false;
+            if (TokenStream.LA(key) == WS) key++;
+        }
+        return identifierStarts.Contains(TokenStream.LA(key));
+    }
+
     // In a bang chain, an adjacent `!key` is another lookup. In an output list, taking the bang as
     // the previous key's Single suffix would let the next key parse as a separate item (#5875).
     private bool BangTypeHintAhead()
@@ -167,7 +205,7 @@ options {
         if (bang.Parent is not DictionaryCallTailContext && bang.Parent.Parent?.Parent is not VsICSContext) return true;
         if (bang.Parent is not (DictionaryCallTailContext or ICS_S_VariableOrProcedureCallContext or ICS_S_ProcedureOrArrayCallContext))
             return true;
-        return !Atn.NextTokens(Atn.ruleToStartState[RULE_ambiguousIdentifier]).Contains(TokenStream.LA(2));
+        return !DictionaryCallAhead(1);
     }
 
     // In output lists a name followed by parentheses stays a call (#3248), never two items.
@@ -186,8 +224,7 @@ options {
             while (TokenStream.LA(i) is not (R_SQUARE_BRACKET or TokenConstants.EOF)) i++;
             if (TokenStream.LA(i) == R_SQUARE_BRACKET) i++;
         }
-        if (standalone && TokenStream.LA(i) == EXCLAMATIONMARK
-            && Atn.NextTokens(Atn.ruleToStartState[RULE_ambiguousIdentifier]).Contains(TokenStream.LA(i + 1))) return false;
+        if (standalone && DictionaryCallAhead(i)) return false;
         if (Atn.NextTokens(Atn.ruleToStartState[RULE_typeHint]).Contains(TokenStream.LA(i))) i++;
         if (TokenStream.LA(i) == WS) i++;
         return TokenStream.LA(i) != LPAREN && (!standalone || TokenStream.LA(i) != DOT);
@@ -1043,7 +1080,7 @@ iCS_B_ProcedureCall
 
 // Without WS, only a parenthesised argument is admitted; keep the parentheses as an expression (#1064).
 iCS_B_MemberProcedureCall
-    : implicitCallStmt_InStmt? DOT
+    : implicitCallStmt_InStmt? DOT continuedMemberWhitespace?
         (PRINT (WS? outputList)?
         | {TokenStream.LA(1) != PRINT && OrdinaryLineCallAhead()}? ambiguousIdentifier typeHint? ((WS | {TokenStream.LA(1) == LPAREN}?) argsCall)? dictionaryCallStmt?)
     ;
@@ -1061,7 +1098,7 @@ implicitCallStmt_InStmt
 iCS_S_VariableOrProcedureCall
     : {OutputBareNameAhead()}? ambiguousIdentifier
         // A bang before a key stays dictionary access, rather than a Single suffix and another item.
-        ({TokenStream.LA(1) != EXCLAMATIONMARK || !Atn.NextTokens(Atn.ruleToStartState[RULE_ambiguousIdentifier]).Contains(TokenStream.LA(2))}? typeHint)?
+        ({TokenStream.LA(1) != EXCLAMATIONMARK || !DictionaryCallAhead(1)}? typeHint)?
         (dictionaryCallStmt dictionaryCallTail?)?
     ;
 
@@ -1080,7 +1117,7 @@ iCS_S_MembersCall
     ;
 
 iCS_S_MemberCall
-    : WS? DOT (iCS_S_VariableOrProcedureCall | iCS_S_ProcedureOrArrayCall
+    : WS? DOT continuedMemberWhitespace? (iCS_S_VariableOrProcedureCall | iCS_S_ProcedureOrArrayCall
       | {GraphicsKeywordMemberAhead($ctx)}? graphicsKeywordName)
     ;
 
@@ -1099,7 +1136,11 @@ argCall
     ;
 
 dictionaryCallStmt
-    : EXCLAMATIONMARK ambiguousIdentifier typeHint?
+    : {DictionaryCallAhead(1)}? WS? EXCLAMATIONMARK continuedMemberWhitespace? ambiguousIdentifier typeHint?
+    ;
+
+continuedMemberWhitespace
+    : {MemberContinuationBefore(1)}? WS
     ;
 
 // #5875 measures reads of a chain. Keep assignment targets and dot-member segments on their existing rules.

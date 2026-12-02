@@ -1348,6 +1348,20 @@ SHALL continue to accept a continuation between their words.
 - **WHEN** `Select _` is followed by `Case n` on the next physical line
 - **THEN** the interpreter executes a Select Case statement
 
+### Requirement: Member access across a line continuation
+The interpreter and bundled language server SHALL accept a continuation after a member dot in a read
+or call, and after a dictionary bang on its own continued line. Indentation after the continuation
+SHALL preserve the access. A bang attached to the receiver name before a continuation SHALL retain its
+meaning as a Single type character, as measured in [#5871](https://github.com/hexide-io/HexIDE/issues/5871).
+
+#### Scenario: A Collection member call spans physical lines
+- **WHEN** a Collection containing two items receives `c. _` followed by `Add 3` on the next physical line
+- **THEN** reading `c.Count` returns 3
+
+#### Scenario: A dictionary selector spans physical lines
+- **WHEN** a call reads `c _`, then `! _`, then `k` on successive physical lines
+- **THEN** its argument is the Collection item keyed by `"k"`
+
 ### Requirement: A declaration's type character SHALL be its As clause
 A `Dim`, `Private`, `Public` or `Static` declaration, a parameter, or a Property Get written with `%`, `&`, `!`, `#`,
 `@` or `$` after its name SHALL declare Integer, Long, Single, Double, Currency or String, as the As clause the

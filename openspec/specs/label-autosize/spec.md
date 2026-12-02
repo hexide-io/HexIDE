@@ -1,8 +1,8 @@
 # label-autosize Specification
 
 ## Purpose
-Define runtime Label AutoSize: its triggers, caption measurement and placement, including the deliberate
-correction to VB6's repeated centered WordWrap growth. Implementing the measured designer sizing remains pending.
+Define Label AutoSize in the runtime and form designer, including its triggers, caption measurement, placement,
+and the designer's undo behavior. Centered WordWrap avoids VB6's repeated width growth.
 Sources: [#922](https://github.com/hexide-io/HexIDE/issues/922), the
 [oracle](../../../docs/vb6-fidelity-oracle/autosize-on-a-label-and-a-picturebox.md), and
 [measuring PR #4984](https://github.com/hexide-io/HexIDE/pull/4984) and
@@ -62,8 +62,24 @@ Alignment changes and identical Caption, Font, BorderStyle or WordWrap assignmen
 - **WHEN** the designer preview changes the Label's BorderStyle or WordWrap
 - **THEN** AutoSize does not recompute dimensions
 
+### Requirement: Designer Label AutoSize fits Properties edits as one undo step
+When a Properties edit changes Caption on a Label with AutoSize True or changes AutoSize to True, the designer SHALL use the runtime caption measurement and alignment rules to update Left, Width and Height as needed. The designer SHALL undo the edit and resize together, a deliberate divergence from VB6's [Properties window undo behavior](../../../docs/vb6-fidelity-oracle/autosize-on-a-label-and-a-picturebox.md#undo-after-vb6s-designer-resizes-an-autosize-label-2026-12-02-922-ide-sp6). Opening the form and editing BorderStyle, WordWrap or Font SHALL retain the existing dimensions.
+
+#### Scenario: A Caption edit fits an AutoSize Label
+- **GIVEN** a left-justified AutoSize Label in MS Sans Serif 8.25 on Windows, without a border, at Left 600 and 3000 by 1000 twips
+- **WHEN** Caption changes from Hello to Hello, world, a longer caption in Properties
+- **THEN** Left stays at 600 and Width and Height become 2055 and 195 twips
+- **AND** one Undo restores Hello and the saved dimensions
+
+#### Scenario: Enabling AutoSize fits the existing caption
+- **GIVEN** the same Label with AutoSize False and Caption Hello
+- **WHEN** AutoSize changes to True in Properties
+- **THEN** Width and Height become 360 and 195 twips
+- **AND** one Undo restores AutoSize False and the saved dimensions
+
 ### Requirement: Unmeasured captions consisting only of line breaks refuse sizing
 A runtime AutoSize Label with WordWrap True given a caption consisting only of line breaks other than a single CRLF SHALL refuse with HexIDE's program-facing English not-implemented error naming #922.
+The designer SHALL refuse and roll back a Properties edit that needs an unmeasured size for such a caption, using the localized not-implemented message.
 
 #### Scenario: A wrapped LF-only caption has no measured size
 - **GIVEN** a running AutoSize Label with WordWrap True
