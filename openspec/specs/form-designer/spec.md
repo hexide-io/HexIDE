@@ -14,12 +14,18 @@ Undoing these operations is a separate capability (`form-designer-undo-redo`); t
 operations do.
 
 > **Known divergence.** "Copying a container SHALL copy what it holds" is still not met when a carried
-> block declares several controls and any name is taken, or when the target form does not declare the source's
-> libraries (case 2). Tracked in [#1458](https://github.com/hexide-io/HexIDE/issues/1458).
+> block declares several controls and any name is taken. Tracked in [#1458](https://github.com/hexide-io/HexIDE/issues/1458).
 > A single carried control whose name is taken now gets its class's next free default name, matching the
 > [measured No answer for ImageList](../../../docs/vb6-fidelity-oracle/the-tabindex-a-new-or-pasted-control-takes.md).
 > Applying the class's last segment to other carried classes is the naming decision recorded in #1458,
 > reasoned rather than measured. The control-array question remains unimplemented for modelled and carried controls.
+> A cross-form paste that includes a carried control can bring declarations for libraries it does not use.
+> HexIDE cannot map a carried class to its library without reading type libraries. VB6 writes declarations for
+> libraries the form uses ([#1103](../../../docs/vb6-fidelity-oracle/the-components-dialog-and-an-in-box-librarys-lines.md)).
+> VB6 loads a form with a declaration no control uses and drops it on its next save. It loads a control by the
+> project's `Object=` lines, not the form's (measured, oracle PR #6129). A paste into a form of another project
+> still leaves that project's `.vbp` without the library, and VB6 then refuses the carried control on load
+> ([#6130](https://github.com/hexide-io/HexIDE/issues/6130)).
 
 The run-mode rows follow the [VB6 SP6 IDE measurements](../../../docs/vb6-fidelity-oracle/the-vb6-ides-own-windows-designer-tab-dialog-keys-and-run-mode.md#a-forms-designer-while-a-run-is-paused-2026-11-21-870-ide-sp6).
 The broader tab scope, state preservation, documents added during a run and external-session scope follow the
@@ -494,6 +500,12 @@ The designer SHALL support copying, cutting and pasting the selected controls, r
 Pasted controls SHALL take the next available name in their series. The clipboard SHALL be private to the IDE.
 Copying a container SHALL copy what it holds and retain the contents' container-relative positions.
 
+A paste of cut or copied controls that includes a carried control SHALL add the source form's missing
+`Object =` lines to the target form, as written, once per library GUID. An existing declaration with the same
+GUID SHALL count regardless of its version or spelling. A paste containing only modelled controls SHALL leave
+the header alone. The paste SHALL leave project `Object=` lines alone. Undo and Redo SHALL remove and restore
+the added lines together with the pasted controls in one step.
+
 The designer SHALL paste into the form when the form or several controls are selected. With one control
 selected, it SHALL paste into that control if it is a container and did not supply the copy. Otherwise it
 SHALL paste into the container holding that control, or into the form if the control is on the form. A paste
@@ -547,6 +559,11 @@ the pasted controls distinct. The private clipboard holds designer controls for 
 - **WHEN** a container holding a control HexIDE does not model is cut and pasted on the same form
 - **THEN** the pasted container holds that control, which is written back as it was read, with the companion records
   it cites
+
+#### Scenario: Pasting a carried control into another form
+- **WHEN** a container holding a carried control is cut or copied and pasted into another form lacking a source library declaration
+- **THEN** the pasted container holds that control with its companion records, and the target header gains the missing declaration
+- **AND** one Undo removes the container and the added declaration, and one Redo restores both
 
 #### Scenario: A control's own properties HexIDE does not model
 - **WHEN** a control with properties HexIDE does not model is copied or cut, and pasted
