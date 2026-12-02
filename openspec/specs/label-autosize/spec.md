@@ -56,7 +56,7 @@ The Label SHALL round the old rectangle to whole pixels, keep the edge named by 
 - **THEN** Width stays 1000 rather than snapping to 1005
 
 ### Requirement: Other assignments and designer edits retain dimensions
-Alignment changes and identical Caption, Font, BorderStyle or WordWrap assignments SHALL retain existing dimensions. Identical BorderStyle and WordWrap assignments remain unmeasured in VB6. In the designer, changing the preview's Caption, BorderStyle or WordWrap SHALL retain its dimensions. Runtime UseMnemonic assignment remains unbound (#6153).
+Alignment changes and identical Caption, Font, BorderStyle or WordWrap assignments SHALL retain existing dimensions. Identical BorderStyle and WordWrap assignments remain unmeasured in VB6. In the designer, changing the preview's Caption, BorderStyle or WordWrap SHALL retain its dimensions.
 
 #### Scenario: Changing BorderStyle or WordWrap on the designer preview
 - **WHEN** the designer preview changes the Label's BorderStyle or WordWrap
@@ -76,6 +76,16 @@ When a Properties edit changes Caption on a Label with AutoSize True or changes 
 - **WHEN** AutoSize changes to True in Properties
 - **THEN** Width and Height become 360 and 195 twips
 - **AND** one Undo restores AutoSize False and the saved dimensions
+
+### Requirement: Runtime UseMnemonic applies without resizing
+A running Label SHALL allow reading and assigning UseMnemonic. The assignment SHALL retain existing dimensions, and subsequent resizes SHALL measure the caption as drawn with the current setting ([#6153](https://github.com/hexide-io/HexIDE/issues/6153)).
+
+#### Scenario: Changing UseMnemonic affects the next resize
+- **GIVEN** a running AutoSize Label in MS Sans Serif 8.25 with Caption `&File`, UseMnemonic True, no border and saved dimensions of 3000 by 1000 twips
+- **WHEN** the program assigns UseMnemonic False
+- **THEN** UseMnemonic reads False and the dimensions stay 3000 by 1000 twips
+- **WHEN** the program assigns AutoSize True
+- **THEN** on Windows the width is 330 twips, compared with 240 twips when UseMnemonic stays True
 
 ### Requirement: Unmeasured captions consisting only of line breaks refuse sizing
 A runtime AutoSize Label with WordWrap True given a caption consisting only of line breaks other than a single CRLF SHALL refuse with HexIDE's program-facing English not-implemented error naming #922.
