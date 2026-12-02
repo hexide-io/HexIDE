@@ -1405,20 +1405,27 @@ and [VB6 IDE save measurements](https://github.com/hexide-io/HexIDE/pull/5916) f
 ### Requirement: Damaged modelled property lines SHALL protect the original
 
 The reader SHALL apply repeated modelled designer properties in file order, comparing names without
-regard to case. Readable duplicates SHALL save as a single line holding the winning value. If a
-repeated property has an unreadable value, the reader SHALL keep the readable value. If a readable
-line precedes the failed line in the same component, names compared without regard to case, the reader
-SHALL recover with `LoadedWithErrors` when the raw value is quoted on a non-string property, starts
-with a letter and was returned unrecognised as text by the parser on a non-string property, or starts
-with `&` on a Single/Double property. For this recovery it SHALL retain the invalid-value diagnostic,
-omit the recovered property's raw lines, and require Save As while keeping the form editable. Other
-unreadable duplicates SHALL mark the form unfaithful to save with a cause naming the property;
-recovery SHALL NOT clear an earlier hold. Non-finite numeric words such as `NaN` and `Infinity` SHALL
-retain the unreadable-duplicate hold because VB6 recovery for those duplicates is unmeasured
-([#4988](https://github.com/hexide-io/HexIDE/issues/4988)). The recovery rule follows
-[#4317](https://github.com/hexide-io/HexIDE/issues/4317) and [the refused-text measurements in oracle PR #4987](https://github.com/hexide-io/HexIDE/pull/4987).
+regard to case. Readable duplicates SHALL save as a single line holding the winning value. For a
+repeated property of a type other than String or Boolean with at least one readable line, the reader
+SHALL recover with `LoadedWithErrors` when a failed line has a quoted value, unrecognised letter-leading
+text, or one of the words `True`, `False`, `NaN` or `Infinity`, compared without regard to case. A failed line
+beginning with `&` SHALL also recover on Single and Double properties. A qualifying line can occur
+anywhere among the duplicates. The reader SHALL retain the invalid-value diagnostic for each such
+line, omit the recovered property's raw lines, and keep the last readable value. A recovered form
+SHALL stay editable and require Save As. A `VB.MDIForm` SHALL write its original designer header,
+including the refused lines (#5313). If no line can be read, the reader SHALL retain the raw lines and
+mark the form unfaithful to save with a cause naming the property. Other unreadable duplicates SHALL
+also mark the form unfaithful to save. Recovery SHALL NOT clear an earlier hold. String and Boolean
+properties retain their existing handling. The hold for duplicates with no readable line remains until
+missing properties load with VB6's values. [#6147](https://github.com/hexide-io/HexIDE/issues/6147),
+[#6152](https://github.com/hexide-io/HexIDE/issues/6152).
+
 Applying the measured shapes across properties and extending the measured words are reasoned
 generalisations. Client-size pixel snapping remains unchanged.
+[#4317](https://github.com/hexide-io/HexIDE/issues/4317),
+[refused texts in oracle PR #4987](https://github.com/hexide-io/HexIDE/pull/4987),
+[IDE load and refused words in oracle PR #6135](https://github.com/hexide-io/HexIDE/pull/6135),
+[Save As in oracle PR #6145](https://github.com/hexide-io/HexIDE/pull/6145).
 
 A twip measurement whose value converted to Single is at least 2^31 (except `Height` on a form's control),
 or a negative `Height` on anything but a control of a form, SHALL be
@@ -1444,6 +1451,20 @@ follows the next requirement instead (#4179, #4422).
 - **WHEN** the form is loaded
 - **THEN** its height holds 2000 twips and the form is editable with load errors
 - **AND** Save asks for a new path, writes one `ClientHeight = 2000` line there and leaves the original bytes unchanged
+
+#### Scenario: A readable line follows a failed line
+
+- **GIVEN** `ClientHeight = abc` followed by `ClientHeight = 2000`
+- **WHEN** the form is loaded
+- **THEN** the reader logs one invalid-value diagnostic and the form remains editable with a height of 2000 twips
+- **AND** Save asks for a new path, writes one `ClientHeight = 2000` line there and leaves the original bytes unchanged
+
+#### Scenario: No readable line for a repeated property
+
+- **GIVEN** `ClientHeight = abc` followed by `ClientHeight = xyz`, or the same values on a CommandButton's `Height`
+- **WHEN** the form is loaded
+- **THEN** the reader logs both invalid-value diagnostics, retains both raw lines and marks the form unfaithful to save
+- **AND** the form is read-only and Save and Save As leave the original bytes unchanged
 
 #### Scenario: A measurement cannot be set
 

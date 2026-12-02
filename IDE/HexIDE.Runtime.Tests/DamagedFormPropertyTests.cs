@@ -26,10 +26,7 @@ public class DamagedFormPropertyTests
 
     private static void Stable(FormDefinition form, string name, string winningValue, int expectedLines = 1)
     {
-        form.CanSaveFaithfully.Should().BeTrue();
-        var first = new FormSerializer().Serialize(form, "Form1.frm").frmText;
-        var second = new FormSerializer().Serialize(LoadSource(first), "Form1.frm").frmText;
-        second.Should().Be(first);
+        var first = Stable(form);
         var lines = first.ReplaceLineEndings("\n").Split('\n')
             .Where(line => line.TrimStart().StartsWith(name + " ", StringComparison.OrdinalIgnoreCase)).ToArray();
         lines.Should().HaveCount(expectedLines);
@@ -39,6 +36,15 @@ public class DamagedFormPropertyTests
             double.Parse(value, CultureInfo.InvariantCulture).Should().Be(number);
         else
             value.Should().Be(winningValue);
+    }
+
+    private static string Stable(FormDefinition form)
+    {
+        form.CanSaveFaithfully.Should().BeTrue();
+        var first = new FormSerializer().Serialize(form, "Form1.frm").frmText;
+        var second = new FormSerializer().Serialize(LoadSource(first), "Form1.frm").frmText;
+        second.Should().Be(first);
+        return first;
     }
 
     [Theory]
@@ -98,43 +104,99 @@ public class DamagedFormPropertyTests
     [InlineData("Label", "Alignment", "0", "abc")]
     [InlineData("CommandButton", "BackColor", "&H8000000F&", "abc")]
     [InlineData("CommandButton", "BackColor", "&H8000000F&", "\"255\"")]
+    // VB6 SP6 refused these words by property type (oracle PR #6135).
+    [InlineData("CommandButton", "BackColor", "&H8000000F&", "True")]
+    [InlineData("CommandButton", "BackColor", "&H8000000F&", "False")]
+    [InlineData("CommandButton", "BackColor", "&H8000000F&", "Infinity")]
+    [InlineData("CommandButton", "BackColor", "&H8000000F&", "NaN")]
+    [InlineData("CommandButton", "Height", "375", "True")]
+    [InlineData("CommandButton", "Height", "375", "False")]
+    [InlineData("CommandButton", "Height", "375", "true")]
+    [InlineData("CommandButton", "Style", "1", "True")]
+    [InlineData("CommandButton", "Style", "1", "False")]
     public void RefusedDuplicate_OnControl_KeepsReadableValueAndRequiresSaveAs(
         string type, string name, string readable, string refused)
     {
         // Keep TabIndex 1 in range so tab-order normalisation does not change the value under test (#4843).
         var sibling = name == "TabIndex" ? "Begin VB.CommandButton Command2\r\nTabIndex = 0\r\nEnd\r\n" : "";
+        var sink = new Sink();
         var form = LoadSource($"VERSION 5.00\r\nBegin VB.Form Form1\r\nBegin VB.{type} Command1\r\n" +
             $"{name} = {readable}\r\n{name.ToLowerInvariant()} = {refused}\r\nEnd\r\n" + sibling +
-            "End\r\nAttribute VB_Name = \"Form1\"\r\n");
+            "End\r\nAttribute VB_Name = \"Form1\"\r\n", sink);
+        sink.Errors.Should().Equal($"Property {name.ToLowerInvariant()} in Command1 had an invalid value.");
         var control = form.Components[1];
         if (name == "Height") control.GetPropertyOrDefault(VBProperties.HeightProperty).Should().Be(375d / 15);
         else if (name == "TabIndex") control.GetPropertyOrDefault(VBProperties.TabIndexProperty).Should().Be(1);
         else if (name == "Alignment") control.GetPropertyOrDefault(VBProperties.AlignmentProperty).Should().Be((VBTextAlignment)0);
+        else if (name == "Style") control.GetPropertyOrDefault(CommandButtonProperties.ButtonStyleProperty).Should().Be(VBButtonStyle.Graphical);
         else control.GetPropertyOrDefault(VBProperties.BackColorProperty).Should().Be(VBColor.FromSystemColor(VbSystemColor.Btnface));
         form.LoadedWithErrors.Should().BeTrue();
         form.UnfaithfulSaveCauses.Should().NotHaveFlag(UnfaithfulSaveCause.UnreadableDuplicateProperty);
         Stable(form, name, readable, name == "TabIndex" ? 2 : 1);
     }
 
-    // These preserve today's hold; VB6 recovery is unmeasured or the text is accepted by VB6 (#4317).
+    // VB6 SP6 IDE load and Save As measurements in oracle PRs #6135 and #6145.
     [Theory]
-    [InlineData("ClientHeight = abc\r\nClientHeight = 2000\r\n")]
-    [InlineData("ClientHeight = abc\r\nClientHeight = xyz\r\n")]
-    public void UnreadableDuplicate_WithoutEarlierReadableValue_RefusesSave(string properties)
+    [InlineData("ClientHeight", "2000", false)]
+    [InlineData("Height", "600", true)]
+    public void UnreadableDuplicate_BeforeReadableLine_RequiresSaveAs(string name, string readable, bool button)
     {
-        Held(Load(properties));
+        var sink = new Sink();
+        var form = Load($"{name.ToLowerInvariant()} = abc\r\n{name} = {readable}\r\n", button, sink);
+        var component = form.Components[button ? 1 : 0];
+        var componentName = button ? "Command1" : "Form1";
+        sink.Errors.Should().Equal($"Property {name.ToLowerInvariant()} in {componentName} had an invalid value.");
+        component.GetPropertyOrDefault(VBProperties.HeightProperty).Should()
+            .Be(double.Parse(readable, CultureInfo.InvariantCulture) / 15);
+        form.LoadedWithErrors.Should().BeTrue();
+        form.UnfaithfulSaveCauses.Should().NotHaveFlag(UnfaithfulSaveCause.UnreadableDuplicateProperty);
+        Stable(form, name, readable);
     }
 
+    // VB6 loaded the two sizes with its own defaults (oracle PRs #6135 and #6145); the TabIndex and
+    // BackColor rows weren't measured. #4317 keeps the hold until a missing property loads with
+    // VB6's value (#6147 and #6152).
+    [Theory]
+    [InlineData("ClientHeight = abc\r\nclientheight = xyz\r\n", false)]
+    [InlineData("Height = abc\r\nheight = xyz\r\n", true)]
+    [InlineData("TabIndex = True\r\nTabIndex = False\r\n", true)]
+    [InlineData("BackColor = NaN\r\nBackColor = Infinity\r\n", true)]
+    public void UnreadableDuplicate_WithoutReadableLine_RefusesSave(string properties, bool button)
+    {
+        var sink = new Sink();
+        var form = Load(properties, button, sink);
+        Held(form);
+        form.LoadedWithErrors.Should().BeFalse();
+        var lines = properties.ReplaceLineEndings("\n").Split('\n', StringSplitOptions.RemoveEmptyEntries);
+        var component = form.Components[button ? 1 : 0];
+        var componentName = button ? "Command1" : "Form1";
+        component.UnknownRawProperties.SelectMany(property => property.Lines).Should().ContainInOrder(lines);
+        sink.Errors.Should().Equal(lines.Select(line =>
+            $"Property {line.Split('=')[0].TrimEnd()} in {componentName} had an invalid value."));
+    }
+
+    [Theory]
+    [InlineData("TabIndex = 1\r\nTabIndex = NaN\r\n", "TabIndex = 1\r\n")]
+    public void RefusedDuplicate_TabIndex_JoinsTabOrderOnlyThroughAReadableLine(string damaged, string clean)
+    {
+        // The oracle measured the refused words on MousePointer as an Integer (#6135).
+        FormDefinition WithSibling(string properties) =>
+            LoadSource("VERSION 5.00\r\nBegin VB.Form Form1\r\nBegin VB.CommandButton Command1\r\n" + properties +
+                "End\r\nBegin VB.CommandButton Command2\r\nTabIndex = 2\r\nEnd\r\nEnd\r\n");
+
+        var form = WithSibling(damaged);
+        var expected = WithSibling(clean);
+        form.LoadedWithErrors.Should().BeTrue();
+        Stable(form).Should().Be(Stable(expected));
+    }
+
+    // These preserve today's hold; VB6 recovery is unmeasured or the text is accepted by VB6 (#4317).
     [Theory]
     [InlineData("BackColor", "&H8000000F&", "&H80000019&")]
     [InlineData("Height", "375", "--5")]
     [InlineData("Height", "375", "1.5.2")]
     [InlineData("TabIndex", "1", "5abc")]
     [InlineData("TabIndex", "1", "1D2")]
-    [InlineData("BackColor", "&H8000000F&", "True")]
-    [InlineData("BackColor", "&H8000000F&", "False")]
-    [InlineData("BackColor", "&H8000000F&", "Infinity")]
-    [InlineData("BackColor", "&H8000000F&", "NaN")]
     public void OtherUnreadableDuplicates_RefuseSave(string name, string readable, string unreadable)
     {
         Held(Load($"{name} = {readable}\r\n{name} = {unreadable}\r\n", true));
