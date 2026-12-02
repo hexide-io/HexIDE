@@ -360,3 +360,80 @@ client, was opened in a fresh vb6.exe. A character was typed and deleted in its 
 **Not measured:**
 - what the Properties window shows for such a control before the save;
 - whether the IDE also marks a form dirty on load because of a fraction, without the code edit.
+
+### What the Properties window does with a Left, Top, Width or Height out of range (2026-12-02, #5762, design-time, IDE, SP6)
+
+**The question.** The sections above measure what VB6 does with an out-of-range measurement already in a `.frm`. What
+does its Properties window do when one is typed? It could refuse the value, clamp it, or take it as written. HexIDE
+takes it as written (#5762), and the answer decides the fix.
+
+**The rig.** VB6 SP6 6.00.9782 in the Win10 oracle guest, at 15 twips a pixel, driven in its console session.
+- **The form:** a 4800 × 3600-twip twips form holding one CommandButton, Command1, at Left 1200, Top 1200, Width 1215
+  and Height 495. Each case opened the project in a fresh vb6.exe.
+- **The keys:**
+  1. Tab selected Command1 in the designer, and F4 focused the Properties window.
+  2. Ctrl+Shift+L, H, W or T, pressed as often as needed, moved to the property's row.
+  3. The value was typed and Enter pressed. Esc then closed any message box, and Ctrl+S saved.
+- **The control:** Left typed as 1000 saved `Left = 1000`, so the keys reached the row.
+- **What was read:** the message box and the grid from screenshots, and the saved `.frm`.
+
+| Property | Typed | Message box | Saved |
+|---|---|---|---|
+| Left | `-1` | none | `-1` |
+| Left | `99990` | none | `99990` |
+| Left | `100005`, `200010` | none | `1.00005e5`, `2.00010e5` |
+| Left | `-100005` | none | `-1.00005e5` |
+| Left | `245745`, `245760`, `300000`, `1000000`, `100000000`, `2147483520` | none | `2.45745e5` |
+| Left | `-245760`, `-245775`, `-300000`, `-1000000`, `-100000000`, `-2147483520` | none | `-2.45760e5` |
+| Left | `-2147483649` | none | **`2.45745e5`** |
+| Left | `2147483648`, `1e15` | "Overflow" | `1200`: unchanged |
+| Left | `1E+39` | "Invalid property value" | `1200`: unchanged |
+| Width | `300000`, `2147483520` | none | `2.45745e5` |
+| Width | `2147483648` | "Overflow" | `1215`: unchanged |
+| Width | `-1` | "Invalid property value" | `1215`: unchanged |
+| Height | `2147483520` | none | `2.45745e5` |
+| Height | `2147483648` | "Overflow" | `495`: unchanged |
+| Height | `-1` | "Invalid property value" | `495`: unchanged |
+| Top | `2147483520` | none | `2.45745e5` |
+| Top | `-300000` | none | `-2.45760e5` |
+| Top | `2147483648` | "Overflow" | `1200`: unchanged |
+
+- **The message boxes** are titled "Microsoft Visual Basic". "Overflow" has a warning icon, and "Invalid property value"
+  an error icon, each with OK and Help. Those are the texts of VB6's run-time errors 6 and 380, reasoned from the text:
+  the box shows no number.
+- **Where the box appeared,** the grid still showed the typed text behind it. After Esc, the saved value was the old
+  one.
+- **The clamped rows** showed `2.45745e5` in the grid, and the status bar read `2.46e5, 1200` with the button moved off
+  the form.
+
+**What it says:**
+- **A typed position or size is clamped to −16384 to 16383 pixels,** −245760 to 245745 twips at 15 twips a pixel. Left
+  and Top take the whole range. Width and Height are clamped at 245745 and refused below zero. Nothing tells the user.
+- **It's refused only beyond that:**
+  - "Overflow" for a value whose Single is 2^31 or more: `2147483648` and `1e15`. 2147483520, the largest Single below
+    2^31, is clamped instead. That's the bound #4096 found at load, above.
+  - "Invalid property value" for a negative Width or Height, and for `1E+39`, which is beyond a Single.
+  - Either way the property keeps its old value.
+- **VB6 writes a position or size of 100000 or more in exponent form,** with six significant digits, trailing zeros kept
+  and a lowercase `e`: `1.00005e5`, `2.00010e5`, `-2.45760e5`. 99990 is written in full. That's a different writer from
+  the ProgressBar's `Max`, which keeps fixed form up to 1,000,000 and drops trailing zeros (*How VB6's save writes a
+  fractional or large Max*, `in-box-controls-the-progressbar.md`). Within the clamped range, six digits hold every whole
+  twip, so nothing is lost.
+
+**What resisted explanation.** `-2147483649`, whose Single is exactly −2^31, was clamped to the top of the range,
+`2.45745e5`, where `-2147483520` went to the bottom. A sign lost at −2^31 would fit, but I have no measurement that shows
+where.
+
+**Not measured:**
+- the bound at another scaling. 16383 pixels suggests the bound is in pixels, so at 150% it would be 163830 twips, but
+  only 15 twips a pixel was tried;
+- a form or container whose scale isn't twips;
+- a form's own Left, Top, Width or Height, and other controls;
+- a value that isn't a number, such as `abc`;
+- what a running program does when it assigns the same values.
+
+**In HexIDE,** read from main `2a305dcc5`, not run:
+- `DesignerSizeValidation.Refuses` refuses only a negative Width or Height
+  (`IDE/HexIDE.Core/Components/DesignerSizeValidation.cs:8`).
+- `DesignPositions.ToPixels` refuses only twips that aren't finite (`IDE/HexIDE.Runtime/AvaloniaInterop/DesignPositions.cs:49`).
+- So a typed `1e15` is written to the form as it stands (#5762, measured there).
