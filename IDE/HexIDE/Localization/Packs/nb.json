@@ -1552,7 +1552,7 @@
     "Str.Dialog.ProcedureAttributes.Name": "_Navn:",
     "Str.Dialog.ProcedureAttributes.Description": "_Beskrivelse:",
     "Str.Dialog.ProcedureAttributes.HelpContextId": "_Hjelpekontekst-ID:",
-    "Str.Dialog.ProcedureAttributes.Advanced": "Avansert >>",
+    "Str.Dialog.ProcedureAttributes.Advanced": "_Avansert >>",
     "Str.Dialog.ProcedureAttributes.ProcedureId": "_Prosedyre-ID:",
     "Str.Dialog.ProcedureAttributes.None": "(Ingen)",
     "Str.Dialog.ProcedureAttributes.Default": "(Standard)",
@@ -1560,6 +1560,6 @@
     "Str.Dialog.ProcedureAttributes.UiDefault": "Standard for br_ukergrensesnitt",
     "Str.Dialog.ProcedureAttributes.Ok": "OK",
     "Str.Dialog.ProcedureAttributes.Cancel": "Avbryt",
-    "Str.Dialog.ProcedureAttributes.Apply": "_Bruk"
+    "Str.Dialog.ProcedureAttributes.Apply": "B_ruk"
   }
 }

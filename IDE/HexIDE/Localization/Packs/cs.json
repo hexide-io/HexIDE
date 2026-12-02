@@ -1552,7 +1552,7 @@
     "Str.Dialog.ProcedureAttributes.Name": "_Název:",
     "Str.Dialog.ProcedureAttributes.Description": "_Popis:",
     "Str.Dialog.ProcedureAttributes.HelpContextId": "ID _kontextu nápovědy:",
-    "Str.Dialog.ProcedureAttributes.Advanced": "Upřesnit >>",
+    "Str.Dialog.ProcedureAttributes.Advanced": "Upř_esnit >>",
     "Str.Dialog.ProcedureAttributes.ProcedureId": "_ID procedury:",
     "Str.Dialog.ProcedureAttributes.None": "(Žádný)",
     "Str.Dialog.ProcedureAttributes.Default": "(Výchozí)",
@@ -1560,6 +1560,6 @@
     "Str.Dialog.ProcedureAttributes.UiDefault": "Výchozí pro _uživatelské rozhraní",
     "Str.Dialog.ProcedureAttributes.Ok": "OK",
     "Str.Dialog.ProcedureAttributes.Cancel": "Zrušit",
-    "Str.Dialog.ProcedureAttributes.Apply": "_Použít"
+    "Str.Dialog.ProcedureAttributes.Apply": "P_oužít"
   }
 }

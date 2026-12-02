@@ -1,8 +1,11 @@
 using System.Text.Json;
 using Avalonia;
+using Avalonia.Automation.Peers;
 using Avalonia.Controls;
 using Avalonia.Controls.Primitives;
+using Avalonia.Headless;
 using Avalonia.Headless.XUnit;
+using Avalonia.Input;
 using Avalonia.Platform;
 using Avalonia.Threading;
 using Avalonia.VisualTree;
@@ -85,6 +88,66 @@ public class CaptionAccessKeyTests
         .OfType<TextBlock>().Where(t => t.IsEffectivelyVisible)
         .Select(t => string.Concat(t.TextLayout.TextLines.SelectMany(line => line.TextRuns)
             .Select(run => run.Text.ToString())));
+
+    [AvaloniaFact]
+    public void ProcedureAttributes_help_context_key_focuses_the_input()
+    {
+        var view = CreateProcedureAttributesView();
+        var window = Open(view);
+        try
+        {
+            view.FindControl<TextBox>("DescriptionBox")!.Focus().Should().BeTrue();
+            window.KeyPress(Key.C, RawInputModifiers.Alt, PhysicalKey.C, "c");
+            window.KeyRelease(Key.C, RawInputModifiers.Alt, PhysicalKey.C, "c");
+            Dispatcher.UIThread.RunJobs();
+            view.FindControl<NumericUpDown>("HelpId")!.IsKeyboardFocusWithin.Should().BeTrue();
+        }
+        finally { window.Close(); }
+    }
+
+    [AvaloniaFact]
+    public void ProcedureAttributes_advanced_key_expands_the_section()
+    {
+        var view = CreateProcedureAttributesView();
+        var window = Open(view);
+        try
+        {
+            var expander = view.GetVisualDescendants().OfType<Expander>().Single();
+            expander.IsExpanded.Should().BeFalse();
+            view.FindControl<TextBox>("DescriptionBox")!.Focus().Should().BeTrue();
+            window.KeyPress(Key.V, RawInputModifiers.Alt, PhysicalKey.V, "v");
+            window.KeyRelease(Key.V, RawInputModifiers.Alt, PhysicalKey.V, "v");
+            Dispatcher.UIThread.RunJobs();
+            expander.IsExpanded.Should().BeTrue();
+            ((ProcedureAttributesViewModel)view.DataContext!).Advanced.Should().BeTrue();
+        }
+        finally { window.Close(); }
+    }
+
+    [AvaloniaFact]
+    public void ProcedureAttributes_captions_render_without_markers()
+    {
+        var view = CreateProcedureAttributesView();
+        ((ProcedureAttributesViewModel)view.DataContext!).Advanced = true;
+        var window = Open(view);
+        try
+        {
+            var text = VisibleText(view).ToArray();
+            text.Should().Contain(["Name:", "Description:", "Help Context ID:", "Advanced >>",
+                "Procedure ID:", "Hide this member", "User Interface Default", "Apply"]);
+            text.Should().OnlyContain(caption => !caption.Contains('_'));
+            var header = view.GetVisualDescendants().OfType<ToggleButton>()
+                .Single(button => button.TemplatedParent is Expander);
+            ControlAutomationPeer.CreatePeerForElement(header)!.GetName().Should().Be("Advanced >>");
+        }
+        finally { window.Close(); }
+    }
+
+    private static ProcedureAttributesView CreateProcedureAttributesView() => new()
+    {
+        DataContext = new ProcedureAttributesViewModel("Public Sub ShowTotal()\r\nEnd Sub\r\n",
+            0, 0, true, (_, _) => true, Substitute.For<ILocalizationService>()),
+    };
 
     [AvaloniaFact]
     public void NewProject_keys_are_unique_in_every_shipped_pack()

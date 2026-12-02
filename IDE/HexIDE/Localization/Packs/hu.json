@@ -1552,7 +1552,7 @@
     "Str.Dialog.ProcedureAttributes.Name": "_Név:",
     "Str.Dialog.ProcedureAttributes.Description": "_Leírás:",
     "Str.Dialog.ProcedureAttributes.HelpContextId": "_Súgótéma-azonosító:",
-    "Str.Dialog.ProcedureAttributes.Advanced": "Speciális >>",
+    "Str.Dialog.ProcedureAttributes.Advanced": "S_peciális >>",
     "Str.Dialog.ProcedureAttributes.ProcedureId": "_Eljárásazonosító:",
     "Str.Dialog.ProcedureAttributes.None": "(Nincs)",
     "Str.Dialog.ProcedureAttributes.Default": "(Alapértelmezett)",

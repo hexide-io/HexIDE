@@ -1552,7 +1552,7 @@
     "Str.Dialog.ProcedureAttributes.Name": "_Nume:",
     "Str.Dialog.ProcedureAttributes.Description": "_Descriere:",
     "Str.Dialog.ProcedureAttributes.HelpContextId": "ID context a_jutor:",
-    "Str.Dialog.ProcedureAttributes.Advanced": "Avansat >>",
+    "Str.Dialog.ProcedureAttributes.Advanced": "A_vansat >>",
     "Str.Dialog.ProcedureAttributes.ProcedureId": "ID _procedură:",
     "Str.Dialog.ProcedureAttributes.None": "(Niciunul)",
     "Str.Dialog.ProcedureAttributes.Default": "(Implicit)",
@@ -1560,6 +1560,6 @@
     "Str.Dialog.ProcedureAttributes.UiDefault": "Implicit pentru _interfața cu utilizatorul",
     "Str.Dialog.ProcedureAttributes.Ok": "OK",
     "Str.Dialog.ProcedureAttributes.Cancel": "Anulare",
-    "Str.Dialog.ProcedureAttributes.Apply": "A_plică"
+    "Str.Dialog.ProcedureAttributes.Apply": "Apli_că"
   }
 }

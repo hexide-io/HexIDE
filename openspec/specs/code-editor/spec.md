@@ -25,6 +25,9 @@ selection change SHALL write pending values through the code window's protection
 Cancel SHALL discard pending values. The advanced fields SHALL be expandable, and User Interface Default
 SHALL be disabled for a class function.
 
+The English captions SHALL use the [measured VB6 access keys](../../../docs/vb6-fidelity-oracle/member-attributes-where-vb6-attaches-them-and-what-its-ide-writes.md#what-the-ide-writes).
+Access keys SHALL be unique among the dialog's captions in each shipped language and region.
+
 Output SHALL follow [the measured VB6 dialog output](../../../docs/vb6-fidelity-oracle/member-attributes-where-vb6-attaches-them-and-what-its-ide-writes.md#what-the-ide-writes):
 declared casing, doubled string quotes, a 254-character description limit, decimal IDs, lowercase hex flags,
 kind-specific order and declaration-order grouping. Clearing a field SHALL remove its line. Existing runs
@@ -64,6 +67,14 @@ the refusal line SHALL be empty.
 #### Scenario: A fresh Let-then-Get property described and made the default
 - **WHEN** Description and Procedure ID `(Default)` are set together on a property with no run whose Let comes before its Get
 - **THEN** the run SHALL go under the Let, the first accessor, and not under the Get as VB6's dialog puts it
+
+#### Scenario: Focus Help Context ID with its English access key
+- **WHEN** the developer presses Alt+C in the English Procedure Attributes dialog
+- **THEN** the Help Context ID input SHALL receive focus
+
+#### Scenario: Expand Advanced with its English access key
+- **WHEN** the developer presses Alt+V while the Advanced section of the English dialog is collapsed
+- **THEN** the section SHALL expand
 
 ### Requirement: Inline debug values beside visible code
 The code window SHALL request server inline values for each pane's visible lines while the debugger is

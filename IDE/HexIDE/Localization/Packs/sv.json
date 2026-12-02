@@ -1552,7 +1552,7 @@
     "Str.Dialog.ProcedureAttributes.Name": "_Namn:",
     "Str.Dialog.ProcedureAttributes.Description": "_Beskrivning:",
     "Str.Dialog.ProcedureAttributes.HelpContextId": "_Hjälpkontext-ID:",
-    "Str.Dialog.ProcedureAttributes.Advanced": "Avancerat >>",
+    "Str.Dialog.ProcedureAttributes.Advanced": "_Avancerat >>",
     "Str.Dialog.ProcedureAttributes.ProcedureId": "_Procedur-ID:",
     "Str.Dialog.ProcedureAttributes.None": "(Ingen)",
     "Str.Dialog.ProcedureAttributes.Default": "(Standard)",
