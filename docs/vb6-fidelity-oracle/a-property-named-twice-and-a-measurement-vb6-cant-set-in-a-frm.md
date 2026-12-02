@@ -171,9 +171,42 @@ and its log lists the refused lines. The one accepted text was built again on it
 - **Why they were held:** #4317 held these shapes because VB6 hadn't been measured on them.
 
 **Not measured:**
-- what Save File As writes for these forms. Item 3's form wrote the values it held;
+- what Save File As writes for these forms, since measured in the next section;
 - other properties and controls in the IDE;
 - `Yes`, `No` and other words on a Boolean property.
+
+### What Save File As writes for an unreadable line first, or no readable line (2026-12-02, #4317, IDE, SP6)
+
+**The question.** The section above found that these forms load with errors and Ctrl+S opens Save File As. What does
+that save write?
+
+**The probe.** The same forms and VB6 SP6 6.00.9782 in the Win10 oracle guest. Each case opened the project in a fresh
+vb6.exe, opened the designer, closed the message box with Esc, pressed Ctrl+S, and typed a new name with its full path
+into Save File As. The saved file was read.
+
+| The form's lines | Save File As wrote |
+|---|---|
+| `ClientHeight = abc`, then `ClientHeight = 2000` | `ClientHeight = 1995`, once |
+| `ClientHeight = abc`, then `ClientHeight = xyz`, with `ClientLeft = 60`, `ClientTop = 345`, `ClientWidth = 4800` | `ClientHeight = 3015`, **`ClientLeft = 120`, `ClientTop = 465`, `ClientWidth = 4560`** |
+| Command1 `Height = abc`, then `Height = 600` | `Height = 600`, once |
+| Command1 `Height = abc`, then `Height = xyz` | `Height = 480` |
+
+- **Save File As writes the values the form holds,** as Item 3's form did. An unreadable line isn't kept.
+- **With no readable `ClientHeight`, the form's whole client area is VB6's default,** not only its height. The
+  readable `ClientLeft`, `ClientTop` and `ClientWidth` lines were dropped for 120, 465 and 4560.
+- **That's what the form with no `ClientHeight` line wrote too.** Its Ctrl+S, in the section above, saved
+  `ClientLeft = 120`, `ClientTop = 465`, `ClientWidth = 4560` and `ClientHeight = 3015`, though the file had said 60,
+  345 and 4800. The section above recorded only its `ClientHeight`.
+- **`ClientHeight = 2000` saved as 1995,** a whole number of pixels, as Item 3's form saved it.
+
+**What resisted explanation.** A bare `Saved.frm` typed into the dialog wasn't saved beside the form. It landed in the
+guest's virtual store for the 32-bit system folder, so the cases above typed the full path. Item 3's dialog had started
+in the folder above the form's own.
+
+**Not measured:** a form with `ClientWidth`, `ClientLeft` or `ClientTop` missing or unreadable while `ClientHeight` is
+readable.
+
+**In HexIDE:** not checked for the client area. #4317 holds these forms read-only today.
 
 ### What an accepted text reads as, and more texts by type (2026-11-20, #4988, `/make`, SP6)
 
