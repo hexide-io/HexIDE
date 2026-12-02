@@ -181,3 +181,30 @@ dotnet_diagnostic.RS0016.severity = error
 
 [BuiltinTypes/VBCursorType.cs]
 dotnet_diagnostic.RS0016.severity = error
+
+[IDE/IRunningProgram.cs]
+dotnet_diagnostic.RS0016.severity = error
+
+[IDE/IRunEngine.cs]
+dotnet_diagnostic.RS0016.severity = error
+
+[IDE/VbDialogs.cs]
+dotnet_diagnostic.RS0016.severity = error
+
+[IDE/IHostedForm.cs]
+dotnet_diagnostic.RS0016.severity = error
+
+[IDE/LockKey.cs]
+dotnet_diagnostic.RS0016.severity = error
+
+[IDE/IProgramDialogWindows.cs]
+dotnet_diagnostic.RS0016.severity = error
+
+[IDE/RunEngineServices.cs]
+dotnet_diagnostic.RS0016.severity = error
+
+[IDE/IProgramHost.cs]
+dotnet_diagnostic.RS0016.severity = error
+
+[IDE/ErrorLocation.cs]
+dotnet_diagnostic.RS0016.severity = error

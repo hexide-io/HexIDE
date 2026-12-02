@@ -138,9 +138,8 @@ public sealed class BasicProvider : IAddin
         registrations.Add(host.RegisterDesignerPictures(surface => new InProcessDesignerPictures(surface)));
         // VB6's scale rules for its forms' positions and its Lines' units (#5758).
         registrations.Add(host.RegisterDesignPositions(new AvaloniaInterop.ProviderDesignPositions()));
-        // Internal until a second engine registers (#5616): only the host HexIDE composes the provider with can take it.
-        if (host is IRunEngineRegistration engines)
-            registrations.Add(engines.RegisterRunEngine(services => new Running.InterpreterRunEngine(services)));
+        // The interpreter, as the engine that runs projects (#5616, #6206).
+        registrations.Add(host.RegisterRunEngine(services => new Running.InterpreterRunEngine(services)));
     }
 
     public void Dispose()

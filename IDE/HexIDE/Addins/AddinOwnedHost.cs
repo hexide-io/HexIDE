@@ -10,7 +10,7 @@ namespace HexIDE.Addins;
 // revoking, disabling or revoking consent takes them out at once, and one registered after that is taken out as it is made
 // (#5661).
 internal sealed class AddinOwnedHost(IHexIdeHost host, IToolWindowContributor tools, AddinOrigin origin, Func<bool>? withdrawn = null)
-    : IHexIdeHost, IRunEngineRegistration
+    : IHexIdeHost
 {
     private readonly Func<bool> _withdrawn = withdrawn ?? (() => false);
 
@@ -182,10 +182,9 @@ internal sealed class AddinOwnedHost(IHexIdeHost host, IToolWindowContributor to
     public IDisposable RegisterLanguageEditing(HexIDE.Language.LanguageEditing editing) =>
         host is HexIdeHost concrete ? concrete.RegisterLanguageEditing(editing, origin) : host.RegisterLanguageEditing(editing);
 
-    // Internal while the Basic provider is the only engine (#5616); checked against the owner's grant where it's registered.
+    // Checked against the owner's grant where it's registered (#5616, #6206).
     public IDisposable RegisterRunEngine(Func<RunEngineServices, IRunEngine> engine) =>
-        host is HexIdeHost concrete ? concrete.RegisterRunEngine(engine, origin)
-            : throw new InvalidOperationException("The run engine is registered only through the host an add-in is given.");
+        host is HexIdeHost concrete ? concrete.RegisterRunEngine(engine, origin) : host.RegisterRunEngine(engine);
     public bool RunProject() => host.RunProject();
     public bool StopProject() => host.StopProject();
 }
