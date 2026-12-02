@@ -88,7 +88,7 @@ public class OtherDialectRefusalTests : BaseVBTestFixture
     {
         Func<Task> run = () => Run(code + "\n");
         var error = (await run.Should().ThrowAsync<VBCompileErrorException>()).Which;
-        error.Message.Should().Contain("Offending symbol: =");
+        error.ParserDetail.Should().Contain("Offending symbol: =");
         error.Message.Should().NotContain("isn't part of");
     }
 
@@ -97,7 +97,7 @@ public class OtherDialectRefusalTests : BaseVBTestFixture
     {
         Func<Task> run = () => Run("Sub Main()\nx = = 1\nEnd Sub");
         var error = (await run.Should().ThrowAsync<VBCompileErrorException>()).Which;
-        error.Message.Should().Contain("Offending symbol: =");
+        error.ParserDetail.Should().Contain("Offending symbol: =");
         error.Message.Should().NotContain("isn't part of");
         error.Line.Should().Be(2);
     }

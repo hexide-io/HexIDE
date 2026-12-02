@@ -1933,28 +1933,39 @@ public partial class MainViewViewModel : ObservableObject
 
         // A startup form that cannot be built is reported the way a runtime error is, so the person sees it and
         // get_last_runtime_error returns it. It used to reach only the log, while F5 appeared to do nothing (#590).
-        projectRunnerService.StartFailed += ReportEndedRun;
+        projectRunnerService.StartFailed += message => ReportEndedRun(message, startFailed: true);
 
         // So is a run that something ended: a construct HexIDE does not implement, a fault in the engine, or an
         // error Sub Main did not handle. Those reached only the log or an unrecorded message box (#754).
-        projectRunnerService.RunFailed += ReportEndedRun;
+        projectRunnerService.RunFailed += message => ReportEndedRun(message, startFailed: false);
 
         // Recorded BEFORE the dialog, and deliberately not tied to its lifetime: stop_project and
         // shutdown_ide both close open dialogs, so anything that only exists while the modal is up is
         // gone by the time a caller looks. (docs/mcp-server-gaps.md)
         void ReportRuntimeError(RunFailure failure)
         {
-            RuntimeErrors.Record(failure.Text, failure.Location);
-            EndIfAsked(new RuntimeErrorViewModel(failure.Text)).ListenErrors();
+            EndIfAsked(RecordErrorInRun(failure)).ListenErrors();
         }
 
         // Nothing of a run that failed to start, or that something ended, is still running when it is reported.
         // So End on its dialog has nothing to end, and its answer is not acted on. Acting on it would end whatever
         // run is live when the dialog closes, which can be a later one started meanwhile by run_project.
-        void ReportEndedRun(string message)
+        void ReportEndedRun(string message, bool startFailed)
         {
-            RuntimeErrors.Record(message, projectRunnerService.FailureLocation);
-            windowManager.ShowDialog(new RuntimeErrorViewModel(message)).ListenErrors();
+            var reported = projectRunnerService.ReportedFailure;
+            var location = projectRunnerService.FailureLocation;
+            var detail = reported?.Failure.ParserDetail;
+            RuntimeErrors.Record(message, location, detail);
+            var text = startFailed || detail is not null ? WithErrorLocation(message, reported?.Project, location) : message;
+            windowManager.ShowDialog(new RuntimeErrorViewModel(text)).ListenErrors();
+        }
+
+        RuntimeErrorViewModel RecordErrorInRun(RunFailure failure, bool canDebug = false)
+        {
+            RuntimeErrors.Record(failure.Text, failure.Location, failure.ParserDetail);
+            var text = failure.ParserDetail is null ? failure.Text
+                : WithErrorLocation(failure.Text, projectRunnerService.RunningProject, failure.Location);
+            return new RuntimeErrorViewModel(text, canDebug);
         }
 
         // End on this dialog ends the run, as VB6's does. It used to close the dialog and leave the program
@@ -1975,8 +1986,7 @@ public partial class MainViewViewModel : ObservableObject
         projectRunnerService.ErrorTrapping = settingsService.ErrorTrapping;
         projectRunnerService.HaltHost = async failure =>
         {
-            RuntimeErrors.Record(failure.Text, failure.Location);
-            if (!await windowManager.ShowDialog(new RuntimeErrorViewModel(failure.Text, canDebug: true)))
+            if (!await windowManager.ShowDialog(RecordErrorInRun(failure, canDebug: true)))
                 return true;
             if (projectRunnerService.CanEndProject)
                 projectRunnerService.EndProject();
@@ -2543,6 +2553,32 @@ public partial class MainViewViewModel : ObservableObject
         if (ExternalDebugger?.IsActive != true) return false;
         windowManager.MessageBox(localization.GetString("Str.Debug.External.Unsupported"), icon: MessageBoxIcon.Information).ListenErrors();
         return true;
+    }
+
+    private string WithErrorLocation(string message, ProjectDefinition? project, ErrorLocation? location)
+    {
+        if (location is not { } at || TryRevealError(project, at))
+            return message;
+        return message + "\n" + string.Format(localization.GetString("Str.ProjectRunner.CompileErrorLocation"), at.Module, at.Line);
+    }
+
+    private bool TryRevealError(ProjectDefinition? project, ErrorLocation at)
+    {
+        if (project is null || !projectManager.LoadedProjects.Contains(project))
+            return false;
+
+        var document = project.Forms.Select(DocumentIdentity.For).Concat(project.Modules.Select(DocumentIdentity.For))
+            .FirstOrDefault(doc => doc.IsNamed(at.Module));
+        if (document is null)
+            return false;
+
+        if (document.Form is { } form)
+            editorService.EditCode(form);
+        else
+            editorService.EditCode(document.Module);
+
+        return ActiveCodeDocument is { } editor && editor.Identity == document
+            && HexIDE.Automation.CaretPlacement.Place(editor, at.Line, 1);
     }
 
     // Bring the code editor for the module the interpreter just broke in to the front (creating/activating its tab).

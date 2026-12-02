@@ -241,10 +241,12 @@ Nothing is on the list now. A parse failure takes the entire module down — not
 cannot open it usefully — so however obscure each construct below looked, it had a blast radius of a file rather
 than a statement. That is why each was fixed ahead of far more commonly used constructs that merely throw.
 
-Parse failures use VB6's measured message first and keep the previous diagnostic, including its position,
-on the next line prefixed `Parser: ` ([#4415](https://github.com/hexide-io/HexIDE/issues/4415),
-vb6.exe SP6 native/p-code measurements). Unmeasured failures say `Syntax error`. Block pairing is
-syntax-only; mixed malformed-statement/block-error precedence is unmeasured. A bare `Exit` inside a
+Parse failures show the classified VB6 message. The exception's `ParserDetail` and `get_last_runtime_error`'s
+`parserDetail` retain the parser's diagnostic and position. At a failed start, the code window opens on the
+reported line before the dialog, or the dialog names the module and line when the IDE cannot reach it.
+The [VB6 oracle](vb6-fidelity-oracle/what-make-says-for-a-syntax-error-or-an-unbalanced-block.md) records the
+SP6 native/p-code measurements (#4415) and the four F5 syntax errors (#830). Unmeasured failures say `Syntax error`.
+Block pairing is syntax-only; mixed malformed-statement/block-error precedence is unmeasured. A bare `Exit` inside a
 procedure raises the measured `Syntax error` before anything runs, even if the procedure is never called
 ([#5064](https://github.com/hexide-io/HexIDE/issues/5064),
 [oracle](vb6-fidelity-oracle/what-make-says-for-a-syntax-error-or-an-unbalanced-block.md)).

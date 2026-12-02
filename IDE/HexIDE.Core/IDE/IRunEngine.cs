@@ -70,7 +70,10 @@ public interface IEngineRun
 /// <summary>What ended a run or stopped it starting.</summary>
 /// <param name="Text">The words to show.</param>
 /// <param name="Location">Where the error was raised, or null when no statement raised it.</param>
-public sealed record RunFailure(string Text, ErrorLocation? Location);
+public sealed record RunFailure(string Text, ErrorLocation? Location)
+{
+    internal string? ParserDetail { get; init; }
+}
 
 /// <summary>What <see cref="IRunEngine.Prepare"/> answers: a program ready to run, or why there is none.</summary>
 public sealed class RunStart

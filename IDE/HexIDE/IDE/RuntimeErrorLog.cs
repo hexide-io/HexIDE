@@ -27,16 +27,18 @@ public sealed class RuntimeErrorLog(TimeProvider? clock = null)
     private readonly object _gate = new();
     private string? _message;
     private ErrorLocation? _where;
+    private string? _parserDetail;
     private DateTimeOffset _at;
     private int _sequence;
 
     /// <summary>Records an error, with where it was raised when a statement raised it (#955).</summary>
-    public void Record(string message, ErrorLocation? where = null)
+    public void Record(string message, ErrorLocation? where = null, string? parserDetail = null)
     {
         lock (_gate)
         {
             _message = message;
             _where = where;
+            _parserDetail = parserDetail;
             // UTC, as every other stamp on the automation surface is: a local one could be lined up against
             // list_lsp_messages only by converting offsets by hand (#956).
             _at = _clock.GetUtcNow();
@@ -47,12 +49,12 @@ public sealed class RuntimeErrorLog(TimeProvider? clock = null)
     /// <summary>
     /// The most recent error, or null when none has been raised since the last <see cref="Clear"/>.
     /// </summary>
-    public (string Message, DateTimeOffset At, int Sequence, ErrorLocation? Where)? Last
+    public (string Message, DateTimeOffset At, int Sequence, ErrorLocation? Where, string? ParserDetail)? Last
     {
         get
         {
             lock (_gate)
-                return _message is null ? null : (_message, _at, _sequence, _where);
+                return _message is null ? null : (_message, _at, _sequence, _where, _parserDetail);
         }
     }
 
@@ -77,6 +79,9 @@ public sealed class RuntimeErrorLog(TimeProvider? clock = null)
     public void Clear()
     {
         lock (_gate)
+        {
             _message = null;
+            _parserDetail = null;
+        }
     }
 }

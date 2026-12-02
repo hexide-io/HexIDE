@@ -1186,18 +1186,20 @@ The exception type SHALL remain unchanged. A compile error without a line SHALL 
 - **AND** `get_last_runtime_error` returns them in its `module` and `line` fields
 - **AND** the compile-error dialog still offers only End
 
-### Requirement: Parse failures retain parser detail below the VB6 message
-The interpreter and syntax checker SHALL lead parse failures with the VB6 message measured in
-[#4415](https://github.com/hexide-io/HexIDE/issues/4415), or `Syntax error` for unmeasured inputs.
-The next line SHALL start `Parser: ` and retain the previous parser detail and position. Pairing SHALL
-use block keywords within each procedure and ignore single-line If. Language-server diagnostics and
-non-parse compile errors SHALL remain unchanged.
+### Requirement: Parse failures report the classified message and carry parser detail separately
+After `Compile error:`, parse failures SHALL show the classified VB6 message, defaulting to `Syntax error`.
+`ParserDetail` and `get_last_runtime_error.parserDetail` SHALL retain the parser's explanation and position.
+For a located failed start, the IDE SHALL place the caret on the reported line before the dialog or name the module
+and line in the dialog. Block pairing SHALL use block keywords within each procedure and ignore single-line If.
+Language-server diagnostics SHALL stay unchanged.
 
 #### Scenario: An unclosed block If
 - **WHEN** parsing fails for a block If without End If
 - **THEN** the first diagnostic line is `Block If without End If`
+- **AND** the exception's `ParserDetail` retains the parser's own explanation and position
 - **AND** the reported line is the procedure's End Function
-- **AND** the next diagnostic line retains the parser's own explanation and position
+
+[VB6 measurements for #4415 and #830](../../../docs/vb6-fidelity-oracle/what-make-says-for-a-syntax-error-or-an-unbalanced-block.md).
 
 ### Requirement: Unimplemented language surface SHALL fail clearly
 Where the engine does not implement part of the language, it SHALL fail in a way that identifies what is

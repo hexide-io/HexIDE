@@ -444,6 +444,7 @@ public partial class PropertiesToolViewModel : Tool
         var before = instance.GetBoxedPropertyOrDefault(propertyClass);
         object? after = before;
         bool committed = false;
+        bool clamped = false;
 
         try
         {
@@ -452,7 +453,7 @@ public partial class PropertiesToolViewModel : Tool
 
             // A position is typed in the units its row shows, and kept in pixels (#1636).
             if (DesignerClassCalls.IsPosition(propertyClass) && currentDocument.FormDefinition is { } form)
-                value = ModelPosition(form, instance, propertyClass, value);
+                value = ModelPosition(form, instance, propertyClass, value, out clamped);
             if (value is string stringValue)
             {
                 if (propertyClass.TryParseString(stringValue, out var typedValue))
@@ -491,7 +492,8 @@ public partial class PropertiesToolViewModel : Tool
         // grid displayed a value the control did not have, and a caller reading the row back saw the change it
         // had just been refused (#625). POSTED, and measured to need it: this runs inside the row's binding
         // writing to its source, and a change raised during that write is not carried back to the text box.
-        if (!committed && Properties.OfType<PropertyViewModel>().FirstOrDefault(p => p.PropertyClass == propertyClass) is { } row)
+        // A clamp needs the same posted update, even if the model already held the bound (#5762).
+        if ((!committed || clamped) && Properties.OfType<PropertyViewModel>().FirstOrDefault(p => p.PropertyClass == propertyClass) is { } row)
             Avalonia.Threading.Dispatcher.UIThread.Post(() => row.UpdateValueNoRaise(Displayed(instance, propertyClass)));
 
         if (committed && !Equals(before, after))
@@ -514,8 +516,10 @@ public partial class PropertiesToolViewModel : Tool
     // The model's pixels for a position typed into its row, or the value as it came when it is not a number, which the
     // rest of UpdateValue refuses. A number with no pixels, or one the positions service can't convert (#5758), is refused
     // there too, so nothing changes.
-    private static object? ModelPosition(FormDefinition form, ComponentInstance instance, PropertyClass property, object? value)
+    private object? ModelPosition(FormDefinition form, ComponentInstance instance, PropertyClass property, object? value,
+        out bool clamped)
     {
+        clamped = false;
         var units = value switch
         {
             double d => (double?)d,
@@ -524,8 +528,16 @@ public partial class PropertiesToolViewModel : Tool
         };
         if (units is not { } shown)
             return value;
-        return DesignerClassCalls.PositionPixels(form, instance, property, shown, out _)
-            ?? throw new ArgumentOutOfRangeException(nameof(value));
+        var (pixels, refusal, bounded) = DesignerClassCalls.BoundedPositionPixels(form, instance, property, shown);
+        clamped = bounded;
+        return refusal switch
+        {
+            DesignerClassCalls.PositionRefusal.Overflow =>
+                throw new DataValidationException(localization.GetString("Str.Tool.Properties.Overflow")),
+            DesignerClassCalls.PositionRefusal.InvalidValue =>
+                throw new DataValidationException(localization.GetString("Str.Tool.Properties.InvalidValue")),
+            _ => pixels ?? throw new ArgumentOutOfRangeException(nameof(value)),
+        };
     }
 }
 
