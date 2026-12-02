@@ -243,24 +243,35 @@ internal static class CheckedAnswers
     }
 
     /// <summary>
+    /// How many symbols an answer's copy looks at, kept or not: far more than any module declares. A tree can hold one symbol
+    /// many times, as its own child twice over, and copied whole to <see cref="MaxDeclarationDepth"/> that's about 2^64.
+    /// </summary>
+    internal const int MaxDeclarations = 65_536;
+
+    /// <summary>
     /// Only declarations with a name and both ranges, every position inside the text's lines, copied with their children to
-    /// <see cref="MaxDeclarationDepth"/>. A child that fails is dropped and its parent kept.
+    /// <see cref="MaxDeclarationDepth"/>, depth first, until <see cref="MaxDeclarations"/> symbols have been looked at. A
+    /// child that fails is dropped and its parent kept.
     /// </summary>
     internal static IReadOnlyList<DocumentSymbol> Declarations(IReadOnlyList<DocumentSymbol>? symbols, string source)
     {
         if (symbols is null) return [];
-        return Copy(symbols, LineCount(source), 1);
+        var budget = MaxDeclarations;
+        return Copy(symbols, LineCount(source), 1, ref budget);
     }
 
-    private static DocumentSymbol[] Copy(IEnumerable<DocumentSymbol?> symbols, int lines, int depth)
+    private static DocumentSymbol[] Copy(IEnumerable<DocumentSymbol?> symbols, int lines, int depth, ref int budget)
     {
         var kept = new List<DocumentSymbol>();
         foreach (var symbol in symbols)
         {
+            // Counted before it's checked, so a run of symbols that all fail stops too.
+            if (budget-- <= 0) break;
             if (symbol?.Name is not { } name || Copy(symbol.Range, lines) is not { } range
                 || Copy(symbol.SelectionRange, lines) is not { } selection)
                 continue;
-            var children = symbol.Children is { } given && depth < MaxDeclarationDepth ? Copy(given, lines, depth + 1) : null;
+            var children = symbol.Children is { } given && depth < MaxDeclarationDepth
+                ? Copy(given, lines, depth + 1, ref budget) : null;
             kept.Add(new DocumentSymbol(name, symbol.Kind, range, selection, symbol.Detail, children));
         }
         return [.. kept];

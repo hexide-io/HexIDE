@@ -435,6 +435,25 @@ public sealed class RegisterLanguageEditingTests
         answer.SelectMany(s => s.Flatten(int.MaxValue)).Should().HaveCount(CheckedAnswers.MaxDeclarationDepth);
     }
 
+    // A symbol can be its parent's child twice, so a small answer stands for a vast tree: one that holds itself twice is about
+    // 2^64 symbols to the depth cap. This one is seventeen levels of that, 131,071 symbols, so without the count cap it
+    // fails on its count rather than filling the machine.
+    [Fact]
+    public void A_declaration_tree_sharing_its_symbols_is_copied_only_to_the_count_cap()
+    {
+        var editing = Service();
+        var shared = new DocumentSymbol("Level17", SymbolKind.Method, Here, Here);
+        for (var level = 16; level >= 1; level--)
+            shared = new DocumentSymbol($"Level{level}", SymbolKind.Class, Here, Here, Children: [shared, shared]);
+        var reader = Substitute.For<IDeclarationReader>();
+        reader.Declarations(default!).ReturnsForAnyArgs([shared]);
+        Owned(editing, Probe).RegisterLanguageEditing(new LanguageEditing(["acme"]) { Declarations = reader });
+
+        var answer = editing.DeclarationsFor("acme").Declarations("x");
+
+        answer.SelectMany(s => s.Flatten(int.MaxValue)).Should().HaveCount(CheckedAnswers.MaxDeclarations);
+    }
+
     // The copy is made inside the call's catch, so a list that throws as it's read is contained as a throw is.
     [Fact]
     public void An_answer_that_throws_as_it_is_read_answers_nothing()
