@@ -12,6 +12,11 @@
             <Label Content="{DynamicResource Str.Dialog.ProcedureAttributes.HelpContextId}" Target="{CompiledBinding #HelpId}" />
             <NumericUpDown Name="HelpId" Value="{CompiledBinding HelpContextId, Mode=TwoWay}" FormatString="0" Increment="1" />
             <Expander Header="{DynamicResource Str.Dialog.ProcedureAttributes.Advanced}" IsExpanded="{CompiledBinding Advanced, Mode=TwoWay}" HorizontalContentAlignment="Stretch">
+                <Expander.HeaderTemplate>
+                    <DataTemplate x:DataType="x:String">
+                        <AccessText Text="{CompiledBinding}" />
+                    </DataTemplate>
+                </Expander.HeaderTemplate>
                 <StackPanel Spacing="8" Margin="0,8,0,0">
                     <Label Content="{DynamicResource Str.Dialog.ProcedureAttributes.ProcedureId}" Target="{CompiledBinding #ProcedureIdBox}" />
                     <ComboBox Name="ProcedureIdBox" ItemsSource="{CompiledBinding ProcedureIds}" SelectedItem="{CompiledBinding ProcedureId, Mode=TwoWay}" HorizontalAlignment="Stretch" />
@@ -19,7 +24,9 @@
                     <CheckBox Content="{DynamicResource Str.Dialog.ProcedureAttributes.UiDefault}" IsChecked="{CompiledBinding UiDefault, Mode=TwoWay}" IsEnabled="{CompiledBinding CanEditUiDefault}" />
                 </StackPanel>
             </Expander>
-            <TextBlock Text="{CompiledBinding Refusal}" TextWrapping="Wrap" />
+            <!-- The dialog sizes to its content, so a long refusal would widen it. MaxWidth wraps it under the fields instead,
+                 as InputBox's prompt does: 300 sits inside the fields' 319 at the view's MinWidth (#6085). -->
+            <TextBlock Name="RefusalText" Text="{CompiledBinding Refusal}" TextWrapping="Wrap" MaxWidth="300" HorizontalAlignment="Left" />
         </StackPanel>
         <StackPanel Grid.Column="1" Spacing="8" MinWidth="85">
             <Button Name="OkButton" Content="{DynamicResource Str.Dialog.ProcedureAttributes.Ok}" Command="{CompiledBinding Ok}" IsEnabled="{CompiledBinding CanApply}" IsDefault="True" />

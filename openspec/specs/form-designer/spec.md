@@ -482,10 +482,16 @@ The designer SHALL paste into the form when the form or several controls are sel
 selected, it SHALL paste into that control if it is a container and did not supply the copy. Otherwise it
 SHALL paste into the container holding that control, or into the form if the control is on the form. A paste
 into an SSTab SHALL join the page showing. A control restored by a paste after cutting is a fresh instance.
+A paste of one top-level control SHALL select that control, including when it is a container with contents.
 
 The pasted group SHALL keep its spacing, with the smallest Left and Top at the target container's origin.
 A Line SHALL contribute the smaller X and smaller Y of its endpoints in the source container's scale and
 move both endpoints with the group.
+
+After cutting or deleting controls, the designer SHALL select the remaining control with the lowest TabIndex
+across the form and its containers, excluding the form and menus. If none has a TabIndex, it SHALL select the
+last remaining control in save order. If no controls remain, it SHALL select the form.
+[VB6 cut and Delete measurements](../../../docs/vb6-fidelity-oracle/what-vb6s-designer-selects-after-a-cut-or-a-delete.md).
 
 VB6 uses the target container's top-left as the paste origin, including on a repeated paste. The selection
 determines the target, and the copied positions determine the spacing within the group. Generated names keep
@@ -496,14 +502,22 @@ the pasted controls distinct. The private clipboard holds designer controls for 
 #### Scenario: Copying and pasting a control
 - **WHEN** a control is copied and pasted with the form selected
 - **THEN** a copy appears at the form's top-left, with its properties and a newly generated name
+- **AND** the copy is selected
 
 #### Scenario: Pasting twice
-- **WHEN** a button is pasted twice on the form, leaving the first copy selected for the second paste
+- **WHEN** a button is pasted on the form and pasted again without changing the selection
 - **THEN** both copies land at the form's top-left
 
 #### Scenario: Pasting a container twice
-- **WHEN** a container is pasted on the form, then pasted again with the first copy selected
-- **THEN** the second copy lands inside the first, at its top-left
+- **WHEN** a container with contents is pasted on the form
+- **THEN** the pasted container is selected
+- **AND** pasting again without changing the selection puts the second copy inside the first, at its top-left
+
+#### Scenario: Selecting a control after Cut or Delete
+- **WHEN** one or more controls are cut or deleted
+- **THEN** the remaining control with the lowest TabIndex is selected, even if it is inside a container
+- **AND** if none has a TabIndex, the last remaining control in save order is selected
+- **AND** if no controls remain, the form is selected
 
 #### Scenario: Cutting controls
 - **WHEN** controls are cut and then pasted with the form selected
@@ -839,8 +853,8 @@ For a control that models `TabIndex`, the designer SHALL assign the next index a
 form when adding or pasting it, starting at 0 for a form with no indexed controls. A paste assigns a
 container's index before its children's. A Timer takes no index and uses none up, as measured in
 [#925](../../../docs/vb6-fidelity-oracle/the-tabindex-a-new-or-pasted-control-takes.md) on a densely numbered form.
-VB6 renumbers a form's indexes to 0..N−1 when it loads it, which HexIDE does not yet do
-([#4843](https://github.com/hexide-io/HexIDE/issues/4843)), so on a form saved with gaps the two can differ.
+HexIDE normalizes saved tab indexes on load ([#4843](https://github.com/hexide-io/HexIDE/issues/4843)).
+Cut and Delete leave gaps until the next load.
 
 #### Scenario: A ListView holds an index as property text
 
@@ -899,22 +913,22 @@ that is abandoned and let go where it began leaves its control where it was.
 ### Requirement: Move and resize selected controls from the keyboard
 
 With focus in the designer and Lock Controls off, arrows with the platform command modifier SHALL move
-selected controls, and Shift+arrows SHALL resize them. Both step from the current geometry by one designer
-pixel with Align Controls to Grid off, or by the grid width horizontally and grid height vertically with
-it on. [#6](https://github.com/hexide-io/HexIDE/issues/6), [oracle PR #6058](https://github.com/hexide-io/HexIDE/pull/6058)
+selected controls, and Shift+arrows SHALL resize them. The step starts at the nearest whole designer
+pixel on the affected axis. A Line or a half-pixel tie uses the current value. The step is one pixel
+with Align Controls to Grid off, or the grid width or height for that axis with it on.
 
 #### Scenario: Move with the grid off
 
 - **GIVEN** Align Controls to Grid is off and a control is selected
 - **WHEN** the platform command modifier and an arrow key are pressed
-- **THEN** the control moves one pixel in that direction in its container's coordinates, which can become negative
+- **THEN** the control steps one pixel in that direction from its starting position in its container's coordinates, which can become negative
 - **AND** both endpoints of a selected Line move by that step
 
 #### Scenario: Move with the grid on
 
 - **GIVEN** Align Controls to Grid is on with a 4 × 8 pixel grid
 - **WHEN** the platform command modifier and Right, then Down, are pressed
-- **THEN** each selected control moves four pixels right and eight pixels down from its starting position
+- **THEN** each selected control steps four pixels right and eight pixels down from its starting position on each axis
 - **AND** a control inside a Frame, PictureBox or SSTab moves in its container's coordinates
 - **AND** a selected child of a selected container moves with the container, retaining its relative position
 
@@ -922,14 +936,14 @@ it on. [#6](https://github.com/hexide-io/HexIDE/issues/6), [oracle PR #6058](htt
 
 - **GIVEN** Align Controls to Grid is off
 - **WHEN** Shift and an arrow key are pressed
-- **THEN** Right and Down increase the selected controls' width and height respectively by one pixel, and Left and Up decrease them by one pixel
+- **THEN** Right and Down add one pixel to the starting width and height respectively, and Left and Up subtract one pixel
 - **AND** a selected Line keeps its endpoints
 
 #### Scenario: Resize with the grid on
 
 - **GIVEN** Align Controls to Grid is on and selected controls have sizes between grid steps
 - **WHEN** Shift and an arrow key are pressed
-- **THEN** their width changes by one grid width or their height by one grid height, starting at their current sizes
+- **THEN** one grid width or height is added to or subtracted from the starting size on that axis after rounding
 - **AND** if any resulting size would be under one pixel in either dimension, the whole press leaves the selection and geometry intact
 
 #### Scenario: No control is available to edit
@@ -946,6 +960,49 @@ it on. [#6](https://github.com/hexide-io/HexIDE/issues/6), [oracle PR #6058](htt
 
 VB6 records no keyboard move or resize for Undo. HexIDE deliberately records these edits as it does
 drags, so undoing and redoing an earlier drag cannot silently discard the intervening keyboard edit.
+
+[#6](https://github.com/hexide-io/HexIDE/issues/6), [#6080](https://github.com/hexide-io/HexIDE/issues/6080),
+[oracle PR #6058](https://github.com/hexide-io/HexIDE/pull/6058), [oracle PR #6079](https://github.com/hexide-io/HexIDE/pull/6079)
+
+### Requirement: Select the nearest control with a plain arrow key
+
+With focus and a selection in the designer, an unmodified arrow key SHALL be handled by the designer.
+It SHALL search selectable siblings of the last control added to the selection in the direction of the key.
+To qualify, a sibling's near edge SHALL be at or beyond the starting control's far edge, and its gap
+on the perpendicular axis SHALL be at most its gap in the arrow's direction. Overlap on the perpendicular
+axis counts as a gap of zero. The smallest gap in the arrow's direction wins, with ties resolved by the
+order the designer writes the controls to the file. Labels and Lines participate, and children on a
+designer page that is not showing are excluded. The key SHALL leave geometry and undo history intact.
+The measured rightward rule is mirrored for the other directions.
+[VB6 SP6 measurements for #6057](../../../docs/vb6-fidelity-oracle/what-vb6s-properties-window-shows-a-position-in.md#which-control-a-plain-arrow-key-selects-2026-12-01-6057-design-time-ide-sp6)
+
+#### Scenario: The nearer sibling is at a diagonal
+
+- **GIVEN** a sibling 600 twips to the right and 600 twips below the selected control, by their facing edges
+- **AND** an aligned sibling 1800 twips to the right
+- **WHEN** Right is pressed without modifiers
+- **THEN** the diagonal sibling alone is selected
+
+#### Scenario: Equal gaps in the arrow's direction
+
+- **GIVEN** two qualifying siblings equally far to the right of the selected control
+- **WHEN** Right is pressed without modifiers
+- **THEN** the sibling written first in the file is selected even if its TabIndex is higher
+
+#### Scenario: The selection contains several controls
+
+- **WHEN** a plain arrow reaches a sibling of the last control added to the selection
+- **THEN** the reached sibling alone is selected
+
+#### Scenario: No sibling qualifies or the form itself is selected
+
+- **WHEN** a plain arrow is pressed with no qualifying sibling in the starting control's container, or with the form selected
+- **THEN** the designer keeps the selection and consumes the key
+
+#### Scenario: A control is being dragged
+
+- **WHEN** a plain arrow is pressed during a move or resize drag
+- **THEN** the designer consumes the key and keeps the selection until the drag ends
 
 ### Requirement: Menu Editor name validation
 

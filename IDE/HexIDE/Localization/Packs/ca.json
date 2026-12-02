@@ -1541,18 +1541,25 @@
     "Str.SystemColor.ThreeDLight": "Ombra clara del botó",
     "Str.SystemColor.Infotext": "Text del consell d’eina",
     "Str.SystemColor.Infobk": "Consell d’eina",
+    "Str.Dialog.ProcedureAttributes.Refused.Name": "Nom: encara no es poden escriure atributs per a un membre el nom del qual no sigui un identificador simple.",
+    "Str.Dialog.ProcedureAttributes.Refused.Description": "Descripció: encara no s’admeten els salts de línia, els altres caràcters de control ni els caràcters fora d’ASCII.",
+    "Str.Dialog.ProcedureAttributes.Refused.ProcedureId": "ID del procediment: de moment només es poden escriure els ID de la llista.",
+    "Str.Dialog.ProcedureAttributes.Refused.HelpFraction": "ID de context d’ajuda: de moment només s’admeten nombres enters.",
+    "Str.Dialog.ProcedureAttributes.Refused.HelpRange": "ID de context d’ajuda: encara no s’admeten valors fora de l’interval del tipus Long.",
+    "Str.Dialog.ProcedureAttributes.Refused.Flags": "Amaga aquest membre i Predeterminat de la interfície d’usuari: encara no es pot llegir el valor dels indicadors d’aquest membre i, per tant, no es poden canviar aquestes opcions.",
+    "Str.Dialog.ProcedureAttributes.Refused.FreshProperty": "Descripció: l’accessor Let o Set d’aquesta propietat precedeix Get. Afegiu-hi una descripció abans de definir-ne els altres atributs.",
     "Str.Dialog.ProcedureAttributes.Title": "Atributs del procediment",
     "Str.Dialog.ProcedureAttributes.Name": "_Nom:",
     "Str.Dialog.ProcedureAttributes.Description": "_Descripció:",
     "Str.Dialog.ProcedureAttributes.HelpContextId": "ID de context d’_ajuda:",
-    "Str.Dialog.ProcedureAttributes.Advanced": "Avançat >>",
+    "Str.Dialog.ProcedureAttributes.Advanced": "A_vançat >>",
     "Str.Dialog.ProcedureAttributes.ProcedureId": "ID del _procediment:",
     "Str.Dialog.ProcedureAttributes.None": "(Cap)",
     "Str.Dialog.ProcedureAttributes.Default": "(Per defecte)",
-    "Str.Dialog.ProcedureAttributes.Hide": "_Amaga aquest membre",
+    "Str.Dialog.ProcedureAttributes.Hide": "Ama_ga aquest membre",
     "Str.Dialog.ProcedureAttributes.UiDefault": "Predeterminat de la interfície d’_usuari",
     "Str.Dialog.ProcedureAttributes.Ok": "D’acord",
     "Str.Dialog.ProcedureAttributes.Cancel": "Cancel·la",
-    "Str.Dialog.ProcedureAttributes.Apply": "_Aplica"
+    "Str.Dialog.ProcedureAttributes.Apply": "Ap_lica"
   }
 }

@@ -263,6 +263,8 @@
     "Str.StatusBar.SaveOutside.NotSaved": "Não salvos, por estarem fora da pasta do projeto: {0}",
     "Str.StatusBar.SaveOutside.GroupNotSaved": "Não salvos, por estarem fora da pasta do grupo de projetos: {0}",
     "Str.StatusBar.SaveOutside.NotLocal": "Não salvos, por levarem para fora das unidades deste computador: {0}",
+    "Str.Dialog.ProcedureAttributes.Refused.Description": "Descrição: quebras de linha, outros caracteres de controle e caracteres fora do conjunto ASCII ainda não são aceitos.",
+    "Str.Dialog.ProcedureAttributes.Refused.Flags": "Ocultar este membro e Padrão da interface do usuário: ainda não é possível ler o valor dos sinalizadores deste membro, por isso estas opções não podem ser alteradas.",
     "Str.Dialog.ProcedureAttributes.Default": "(Padrão)",
     "Str.Dialog.ProcedureAttributes.UiDefault": "Padrão da interface do _usuário"
   }

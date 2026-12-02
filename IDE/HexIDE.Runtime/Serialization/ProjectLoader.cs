@@ -401,7 +401,7 @@ public sealed class ProjectLoader
     /// </summary>
     internal static bool MayOpenMember(string written, string resolved, string projectDir, Func<string, DriveType> driveType) =>
         !Vb6ProjectPaths.IsOtherNetworkDrive(resolved, projectDir, driveType)
-        && HexIDE.IO.ProjectPathReach.MayOpen(written, Path.GetFullPath(resolved), projectDir);
+        && HexIDE.IO.ProjectPathReach.MayOpen(written, HexIDE.IO.LocalPath.FullPath(resolved), projectDir);
 
     /// <summary>
     /// Read the companion binary resource file (.frx / .ctx / .pgx) beside a .frm / .ctl / .pag, if present.
@@ -418,7 +418,7 @@ public sealed class ProjectLoader
         IDeserializeErrorSink errorSink, string? citingSource = null)
     {
         var companionPath = Path.ChangeExtension(sourceFilePath, CompanionBinaryExtension(sourceFilePath));
-        if (!HexIDE.IO.ProjectPathReach.MayRead(Path.GetFullPath(companionPath), projectDir))
+        if (!HexIDE.IO.ProjectPathReach.MayRead(HexIDE.IO.LocalPath.FullPath(companionPath), projectDir))
         {
             errorSink.LogError("Str.ProjectLoad.CompanionRefused",
                 "Not read, because it leads to another computer: {0}", Path.GetFileName(companionPath));

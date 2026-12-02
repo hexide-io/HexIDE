@@ -35,13 +35,15 @@
     <!-- Active caption text (white on blue) -->
     <SolidColorBrush x:Key="{x:Static commonControls:SystemColors.ActiveCaptionTextBrushKey}" Color="#FFFFFF" />
 
-    <!-- Control-face colours (Win11 system colours, pixel-sampled from VB6-on-Win11) -->
+    <!-- Control-face colours. The face, text and button shadow were recorded as Win11 system colours, pixel-sampled
+         from VB6-on-Win11. 3D Light, Button Highlight and 3D Dark Shadow use Windows 10's GetSysColor values,
+         read back with Point in vb6.exe (oracle PR #5501). -->
     <SolidColorBrush x:Key="{x:Static commonControls:SystemColors.ControlBrushKey}"          Color="#F0F0F0" />
     <SolidColorBrush x:Key="{x:Static commonControls:SystemColors.ControlTextBrushKey}"       Color="#000000" />
     <SolidColorBrush x:Key="{x:Static commonControls:SystemColors.ControlDarkBrushKey}"       Color="#808080" />
-    <SolidColorBrush x:Key="{x:Static commonControls:SystemColors.ControlLightBrushKey}"      Color="#FFFFFF" />
+    <SolidColorBrush x:Key="{x:Static commonControls:SystemColors.ControlLightBrushKey}"      Color="#E3E3E3" />
     <SolidColorBrush x:Key="{x:Static commonControls:SystemColors.ControlLightLightBrushKey}" Color="#FFFFFF" />
-    <SolidColorBrush x:Key="{x:Static commonControls:SystemColors.ControlDarkDarkBrushKey}"   Color="#404040" />
+    <SolidColorBrush x:Key="{x:Static commonControls:SystemColors.ControlDarkDarkBrushKey}"   Color="#696969" />
     <!-- Window frame: the colour vb6.exe draws a Flat Fixed Single label's border in, measured on Windows 10 (#1077). It
          was undefined, so vbWindowFrame resolved to nothing and the colour swatches that use it had no edge. -->
     <SolidColorBrush x:Key="{x:Static commonControls:SystemColors.WindowFrameBrushKey}"      Color="#646464" />
@@ -63,8 +65,9 @@
     <SolidColorBrush x:Key="{x:Static commonControls:SystemColors.DesktopBrushKey}"           Color="#000000" />
     <!-- Misc -->
     <SolidColorBrush x:Key="{x:Static commonControls:SystemColors.GrayTextBrushKey}"          Color="#808080" />
-    <SolidColorBrush x:Key="{x:Static commonControls:SystemColors.InactiveCaptionBrushKey}"   Color="#ABABAB" />
-    <SolidColorBrush x:Key="{x:Static commonControls:SystemColors.InactiveCaptionTextBrushKey}" Color="#666666" />
+    <!-- Inactive caption and its text use Windows 10's GetSysColor values (oracle PR #5501). -->
+    <SolidColorBrush x:Key="{x:Static commonControls:SystemColors.InactiveCaptionBrushKey}"   Color="#BFCDDB" />
+    <SolidColorBrush x:Key="{x:Static commonControls:SystemColors.InactiveCaptionTextBrushKey}" Color="#000000" />
     <!-- Six VB6 system colours nothing above sets, which a control given one painted DeepPink in (#908). Windows 10's
          values: vb6.exe paints a Label in each exactly as GetSysColor answers, measured on the oracle guest (the oracle's
          "Seven system colours"). Only VB6 programs and the designer read these. -->

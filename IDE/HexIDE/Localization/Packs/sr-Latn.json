@@ -1541,11 +1541,18 @@
     "Str.SystemColor.ThreeDLight": "Svetla senka dugmeta",
     "Str.SystemColor.Infotext": "Tekst opisa alatke",
     "Str.SystemColor.Infobk": "Opis alatke",
+    "Str.Dialog.ProcedureAttributes.Refused.Name": "Ime: upis atributa člana čije ime nije običan identifikator još nije podržan.",
+    "Str.Dialog.ProcedureAttributes.Refused.Description": "Opis: prelomi redova, drugi kontrolni znakovi i znakovi izvan skupa ASCII još nisu podržani.",
+    "Str.Dialog.ProcedureAttributes.Refused.ProcedureId": "ID procedure: zasad se mogu upisati samo ID-jevi sa liste.",
+    "Str.Dialog.ProcedureAttributes.Refused.HelpFraction": "ID konteksta pomoći: zasad su podržani samo celi brojevi.",
+    "Str.Dialog.ProcedureAttributes.Refused.HelpRange": "ID konteksta pomoći: vrednosti izvan opsega tipa Long još nisu podržane.",
+    "Str.Dialog.ProcedureAttributes.Refused.Flags": "Sakrij ovaj član i Podrazumevano za korisnički interfejs: vrednost zastavica ovog člana još ne može da se pročita, pa te opcije ne mogu da se promene.",
+    "Str.Dialog.ProcedureAttributes.Refused.FreshProperty": "Opis: Let ili Set ovog svojstva nalazi se pre njegovog Get. Unesite opis pre podešavanja ostalih atributa.",
     "Str.Dialog.ProcedureAttributes.Title": "Atributi procedure",
     "Str.Dialog.ProcedureAttributes.Name": "_Ime:",
     "Str.Dialog.ProcedureAttributes.Description": "_Opis:",
-    "Str.Dialog.ProcedureAttributes.HelpContextId": "_ID konteksta pomoći:",
-    "Str.Dialog.ProcedureAttributes.Advanced": "Napredno >>",
+    "Str.Dialog.ProcedureAttributes.HelpContextId": "I_D konteksta pomoći:",
+    "Str.Dialog.ProcedureAttributes.Advanced": "_Napredno >>",
     "Str.Dialog.ProcedureAttributes.ProcedureId": "ID _procedure:",
     "Str.Dialog.ProcedureAttributes.None": "(Nema)",
     "Str.Dialog.ProcedureAttributes.Default": "(Podrazumevano)",
@@ -1553,6 +1560,6 @@
     "Str.Dialog.ProcedureAttributes.UiDefault": "Podrazumevano za _korisnički interfejs",
     "Str.Dialog.ProcedureAttributes.Ok": "U redu",
     "Str.Dialog.ProcedureAttributes.Cancel": "Otkaži",
-    "Str.Dialog.ProcedureAttributes.Apply": "_Primeni"
+    "Str.Dialog.ProcedureAttributes.Apply": "Pri_meni"
   }
 }

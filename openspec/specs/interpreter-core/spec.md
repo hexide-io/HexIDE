@@ -3471,6 +3471,7 @@ coordinate system, with the state, syntax, pixels and refusals measured for
 #### Scenario: Paint follows measured visibility and growth changes
 - **WHEN** a form first shows
 - **THEN** Resize SHALL run once synchronously, followed by posted Activate, form Paint and visible PictureBox Paint
+- **AND** a native startup size report that only rounds the assigned dimensions by less than one device pixel per axis SHALL raise no second Resize ([#5512](https://github.com/hexide-io/HexIDE/issues/5512))
 - **WHEN** a form shows after Hide or restores from minimized
 - **THEN** form Paint and visible PictureBox Paint SHALL be posted, after Resize on restore
 - **WHEN** a form's client area grows by a native resize or code size assignment

@@ -151,8 +151,6 @@ public class FormDeserializer
         {
             var vb = new VbFrmFormatDeserializer();
             (rootComponent, code) = vb.Deserialize(source);
-            if (!rootComponent.Type.Equals("VB.Form", StringComparison.OrdinalIgnoreCase))
-                TabStripPersistence.Validate(rootComponent);
             headerLines = vb.HeaderLines;
             designerText = vb.DesignerText;
             // The parser no longer reports a raw Begin depth. It counted every Begin without knowing what
@@ -179,10 +177,8 @@ public class FormDeserializer
 
         rootComponent.Type = rootType;
 
-        // HexIDE's crash guard before recursive loading (#5937), not VB6's rule. For VB.Form, VB6 drops a control
-        // more than 24 levels below the form, depth 26 in this count (#5942, #5948, #6004). Other roots retain the
-        // guard: their VB6 limit is unmeasured (#6016). Count the form as 1, as LoadRecur does below.
-        const int maxComponentDepth = 100;
+        // VB6 drops a control more than 24 levels below every visual root (#5942, #5948, #6004, #6016).
+        // Count the root as 1, as LoadRecur does below, so level 25 is depth 26.
 
         // Nor is a form that holds another form, or a UserControl or PropertyPage block, which read as one. Loading it
         // put two forms in one model, and saving that threw (#1222). A stack rather than recursion: the nesting is the
@@ -194,18 +190,11 @@ public class FormDeserializer
         while (below.Count > 0)
         {
             var (child, parent, depth) = below.Pop();
-            if (rootComponent.Type == "VB.Form" && depth > FormNesting.MaxControlLevel + 1)
+            if (depth > FormNesting.MaxControlLevel + 1)
             {
                 parent.SubComponents.Remove(child);
                 dropped.Add(child);
                 continue;
-            }
-            if (depth > maxComponentDepth)
-            {
-                errorSink.LogError("Str.ProjectLoad.NestingTooDeep",
-                    "Control {0} is nested {1} levels deep. HexIDE loads forms nested at most {2} levels deep.",
-                    child.Name, depth, maxComponentDepth);
-                return null;
             }
             if ((componentsByTypeNames.TryGetValue(child.Type, out var childClass)
                     || extraComponents != null && extraComponents.TryGetValue(child.Type, out childClass))
@@ -218,17 +207,14 @@ public class FormDeserializer
                 below.Push((grandchild, child, depth + 1));
         }
 
-        if (rootComponent.Type == "VB.Form")
+        try
         {
-            try
-            {
-                TabStripPersistence.Validate(rootComponent);
-            }
-            catch (Exception ex)
-            {
-                errorSink.LogError("Str.ProjectLoad.ParseFailed", "Failed to parse form file: {0}", ex.Message);
-                return null;
-            }
+            TabStripPersistence.Validate(rootComponent);
+        }
+        catch (Exception ex)
+        {
+            errorSink.LogError("Str.ProjectLoad.ParseFailed", "Failed to parse form file: {0}", ex.Message);
+            return null;
         }
 
         dropped.Sort((left, right) => left.BeginLine.CompareTo(right.BeginLine));
@@ -1036,6 +1022,14 @@ public class FormDeserializer
         // where an out-of-range offset is filtered out of the blob dictionary AND fails to extract, so the
         // two counts used to agree at a number lower than the form actually cites.
         var citedBlobCount = citedOffsets.Length;
+        // MDI forms write the original designer header, so their dropped controls still cite records (#5313).
+        if (rootComponent.Type == "VB.MDIForm" && dropped.Count > 0)
+            foreach (var offset in FrxDeserializer.CitedOffsets(designerText).Except(citedOffsets))
+            {
+                citedBlobCount++;
+                if (frxBlobs?.TryGetValue(offset, out var blob) == true)
+                    capturedBlobs.Add(blob);
+            }
         // Kept on the model as well: the save path needs it to tell a companion this form referenced from
         // one it never did, and only the latter must survive a save that produces no blobs (#148).
         form.RecordCitedCompanionBlobCount(citedBlobCount);

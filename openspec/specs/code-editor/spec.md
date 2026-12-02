@@ -25,6 +25,9 @@ selection change SHALL write pending values through the code window's protection
 Cancel SHALL discard pending values. The advanced fields SHALL be expandable, and User Interface Default
 SHALL be disabled for a class function.
 
+The English captions SHALL use the [measured VB6 access keys](../../../docs/vb6-fidelity-oracle/member-attributes-where-vb6-attaches-them-and-what-its-ide-writes.md#what-the-ide-writes).
+Access keys SHALL be unique among the dialog's captions in each shipped language and region.
+
 Output SHALL follow [the measured VB6 dialog output](../../../docs/vb6-fidelity-oracle/member-attributes-where-vb6-attaches-them-and-what-its-ide-writes.md#what-the-ide-writes):
 declared casing, doubled string quotes, a 254-character description limit, decimal IDs, lowercase hex flags,
 kind-specific order and declaration-order grouping. Clearing a field SHALL remove its line. Existing runs
@@ -43,10 +46,19 @@ holding a non-ASCII or control character (#6077). It covers a fractional Help Co
 (#6077), an unsupported qualifier, and a change to flags it cannot read. Existing unmeasured data SHALL remain
 intact when another field changes.
 
+The dialog SHALL name the field and reason for a refused value in the IDE's language. With no refused
+value, it SHALL explain why the flag fields are disabled if the member's flags cannot be read. Otherwise
+the refusal line SHALL be empty.
+
 #### Scenario: Describe a class member and undo
 - **WHEN** the developer opens Tools → Procedure Attributes on a public class member, sets a description and confirms
 - **THEN** the member's protected attribute run SHALL be updated in the open buffer
 - **AND** Undo SHALL restore the complete previous buffer in one step
+
+#### Scenario: Explain a refused description
+- **WHEN** the developer enters `Café` as the description of a public class member
+- **THEN** OK and Apply SHALL be disabled
+- **AND** the refusal line SHALL name Description and explain the character restriction in the IDE's language
 
 #### Scenario: Preserve unsupported metadata
 - **WHEN** Hide is cleared on a member with `VB_MemberFlags = "127c"` and a ProcData line
@@ -55,6 +67,14 @@ intact when another field changes.
 #### Scenario: A fresh Let-then-Get property described and made the default
 - **WHEN** Description and Procedure ID `(Default)` are set together on a property with no run whose Let comes before its Get
 - **THEN** the run SHALL go under the Let, the first accessor, and not under the Get as VB6's dialog puts it
+
+#### Scenario: Focus Help Context ID with its English access key
+- **WHEN** the developer presses Alt+C in the English Procedure Attributes dialog
+- **THEN** the Help Context ID input SHALL receive focus
+
+#### Scenario: Expand Advanced with its English access key
+- **WHEN** the developer presses Alt+V while the Advanced section of the English dialog is collapsed
+- **THEN** the section SHALL expand
 
 ### Requirement: Inline debug values beside visible code
 The code window SHALL request server inline values for each pane's visible lines while the debugger is
@@ -681,7 +701,8 @@ forward deletion. Both the Delete key and the menu command SHALL arm the existin
 
 ### Requirement: Find SHALL wrap after searching other open documents
 Under All Open Documents, Find SHALL search the active document in the chosen direction without wrapping,
-then the other open documents, and only then wrap within the active document.
+then the other open documents, and only then take the active document's matches on the far side of the
+search start, as the requirement on Selected Text and multi-document searches says.
 
 #### Scenario: Find Up from the start of the active document
 - **WHEN** the caret is at offset 0 and both the active document and another open document contain the search text
@@ -927,8 +948,9 @@ read-only-text message. Plain and pattern searches SHALL obey the same wrap rule
 F3, the dialog's Find Next, Replace and caret movement SHALL retain the search start. Opening Find or
 Replace, changing Find What, direction, scope or any search check box, or pressing in another document
 SHALL start a new search. Completion SHALL also end the search so the next press starts anew.
-These rules are measured in [#5307](https://github.com/hexide-io/HexIDE/issues/5307); Selected Text and
-Current Project remain separate work on that issue.
+These rules are measured in [#5307](https://github.com/hexide-io/HexIDE/issues/5307). The
+[Find Next oracle](../../../docs/vb6-fidelity-oracle/find-next-where-the-next-search-starts.md) also
+records the Selected Text and Current Project sequences covered by the requirement below.
 
 #### Scenario: Continuing from the beginning
 - **GIVEN** a Down module search started at the second `ab` in `abab`
@@ -940,6 +962,38 @@ Current Project remain separate work on that issue.
 - **WHEN** the developer answers No to the wrap prompt
 - **THEN** the selection and original search start remain unchanged
 - **AND** another press at the same place asks again
+
+### Requirement: Selected Text and multi-document searches SHALL stop where they began without asking
+Selected Text SHALL search once from the selection's start (Down) or end (Up), regardless of the
+caret. In Current Project, All Open Documents and All Projects, Find SHALL search from the caret,
+then visit each other document once in scope order (Down) or reverse order (Up), wrapping as needed.
+It SHALL finish with matches in the starting document that start before (Down) or end after (Up) the
+initial caret. These scopes SHALL complete without a wrap prompt.
+
+#### Scenario: A project search ends where it began
+- **GIVEN** Module1, Module2 and Module3, where Module1 and Module2 each hold one `ab`, and a Down search starts in Module3 at the second `ab` of `abab`
+- **WHEN** Find Next is pressed four times
+- **THEN** it selects Module3's second `ab`, Module1's, Module2's, then Module3's first, with no prompt
+- **AND** the fifth press reports that the specified region has been searched
+
+#### Scenario: Selected Text searching Up starts at the selection's end
+- **GIVEN** two selected lines, `s = "abab"` and `s = "ab"`, with the caret at the selection's start
+- **WHEN** Find Next searches Up
+- **THEN** the second line's `ab` is selected
+
+#### Scenario: The search has no remaining matches
+- **WHEN** Find exhausts a scope that held searchable matches
+- **THEN** it reports "The specified region has been searched." with OK and the Warning icon
+- **AND** the following press starts a new search
+
+#### Scenario: No searchable text matches anywhere in scope
+- **WHEN** Find exhausts a scope without a searchable match
+- **THEN** it gives the existing not-found or read-only-text message
+
+#### Scenario: A search continues across documents it activates
+- **WHEN** Find activates another document to select a match
+- **THEN** the following press continues the same search
+- **AND** a press in a different document or another reset condition from a module search starts a new search
 
 ### Requirement: Replace All SHALL confirm changes across files
 Before Replace All changes matches in more than one document, it SHALL ask for confirmation.

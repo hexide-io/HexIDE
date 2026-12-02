@@ -1541,11 +1541,18 @@
     "Str.SystemColor.ThreeDLight": "Lys knappeskygge",
     "Str.SystemColor.Infotext": "Verktøytipstekst",
     "Str.SystemColor.Infobk": "Verktøytips",
+    "Str.Dialog.ProcedureAttributes.Refused.Name": "Navn: Attributter kan foreløpig ikke skrives for et medlem hvis navn ikke er en enkel identifikator.",
+    "Str.Dialog.ProcedureAttributes.Refused.Description": "Beskrivelse: Linjeskift, andre kontrolltegn og tegn utenfor ASCII støttes foreløpig ikke.",
+    "Str.Dialog.ProcedureAttributes.Refused.ProcedureId": "Prosedyre-ID: Foreløpig kan bare ID-ene i listen skrives.",
+    "Str.Dialog.ProcedureAttributes.Refused.HelpFraction": "Hjelpekontekst-ID: Foreløpig støttes bare heltall.",
+    "Str.Dialog.ProcedureAttributes.Refused.HelpRange": "Hjelpekontekst-ID: Verdier utenfor verdiområdet til typen Long støttes foreløpig ikke.",
+    "Str.Dialog.ProcedureAttributes.Refused.Flags": "Skjul dette medlemmet og Standard for brukergrensesnitt: Flaggverdien til dette medlemmet kan foreløpig ikke leses, så disse valgene kan ikke endres.",
+    "Str.Dialog.ProcedureAttributes.Refused.FreshProperty": "Beskrivelse: Let eller Set for denne egenskapen står før Get. Gi egenskapen en beskrivelse før du angir de andre attributtene.",
     "Str.Dialog.ProcedureAttributes.Title": "Prosedyreattributter",
     "Str.Dialog.ProcedureAttributes.Name": "_Navn:",
     "Str.Dialog.ProcedureAttributes.Description": "_Beskrivelse:",
     "Str.Dialog.ProcedureAttributes.HelpContextId": "_Hjelpekontekst-ID:",
-    "Str.Dialog.ProcedureAttributes.Advanced": "Avansert >>",
+    "Str.Dialog.ProcedureAttributes.Advanced": "_Avansert >>",
     "Str.Dialog.ProcedureAttributes.ProcedureId": "_Prosedyre-ID:",
     "Str.Dialog.ProcedureAttributes.None": "(Ingen)",
     "Str.Dialog.ProcedureAttributes.Default": "(Standard)",
@@ -1553,6 +1560,6 @@
     "Str.Dialog.ProcedureAttributes.UiDefault": "Standard for br_ukergrensesnitt",
     "Str.Dialog.ProcedureAttributes.Ok": "OK",
     "Str.Dialog.ProcedureAttributes.Cancel": "Avbryt",
-    "Str.Dialog.ProcedureAttributes.Apply": "_Bruk"
+    "Str.Dialog.ProcedureAttributes.Apply": "B_ruk"
   }
 }

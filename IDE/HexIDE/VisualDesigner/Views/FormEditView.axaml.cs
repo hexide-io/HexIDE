@@ -117,6 +117,11 @@ public partial class FormEditView : UserControl
                 var direction = e.Key is Key.Left or Key.Up ? -1 : 1;
                 e.Handled = vm.NudgeSelection(horizontal, direction, resize);
             }
+            else if (e.KeyModifiers == KeyModifiers.None && vm.SelectedComponent is not null)
+            {
+                vm.SelectInArrowDirection(e.Key);
+                e.Handled = true;
+            }
             return;
         }
 

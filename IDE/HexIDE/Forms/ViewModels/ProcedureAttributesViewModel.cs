@@ -16,6 +16,7 @@ namespace HexIDE.Forms.ViewModels;
 
 internal partial class ProcedureAttributesViewModel : ObservableObject, IDialog
 {
+    private const string FlagsRefusalKey = "Str.Dialog.ProcedureAttributes.Refused.Flags";
     private const RegexOptions KeywordOptions = RegexOptions.IgnoreCase | RegexOptions.CultureInvariant;
     private readonly int prefixLength;
     private readonly bool classModule;
@@ -36,7 +37,8 @@ internal partial class ProcedureAttributesViewModel : ObservableObject, IDialog
     public bool CanEditUiDefault { get; private set; }
     public bool CanEditFlags { get; private set; }
     public bool CanApply => UnmeasuredReason() is null;
-    public string Refusal => CanApply && CanEditFlags ? "" : localization.GetString("Str.Shell.NotImplemented");
+    public string Refusal => UnmeasuredReason() is { } reason ? localization.GetString(reason.Key)
+        : CanEditFlags ? "" : localization.GetString(FlagsRefusalKey);
 
     [Notify] private string description = "";
     [Notify] private decimal helpContextId;
@@ -126,28 +128,35 @@ internal partial class ProcedureAttributesViewModel : ObservableObject, IDialog
         OnPropertyChanged(nameof(Refusal));
     }
 
-    private string? UnmeasuredReason()
+    private (string Key, string Message)? UnmeasuredReason()
     {
         if (selectedName is null || loaded == (Description, HelpContextId, ProcedureId, Hide, UiDefault)) return null;
         if (!(char.IsLetter(selectedName[0]) || selectedName[0] == '_')
             || selectedName.Any(c => !(char.IsLetterOrDigit(c) || c == '_')))
-            return "This declaration's attribute qualifier encoding is not implemented.";
+            return ("Str.Dialog.ProcedureAttributes.Refused.Name",
+                "This declaration's attribute qualifier encoding is not implemented.");
         // The refusals of unmeasured values are lifted by #6077's measurements.
         if (Description != loaded.Description && Description.Any(c => c > 127 || char.IsControl(c)))
-            return "Procedure Attributes descriptions containing control or non-ASCII characters are not implemented: VB6's output has not been measured (#6077).";
+            return ("Str.Dialog.ProcedureAttributes.Refused.Description",
+                "Procedure Attributes descriptions containing control or non-ASCII characters are not implemented: VB6's output has not been measured (#6077).");
         if (!ProcedureIds.Contains(ProcedureId))
-            return "This Procedure ID is not implemented: only the offered choices can be written.";
+            return ("Str.Dialog.ProcedureAttributes.Refused.ProcedureId",
+                "This Procedure ID is not implemented: only the offered choices can be written.");
         if (decimal.Truncate(HelpContextId) != HelpContextId)
-            return "Fractional Procedure Attributes help context IDs are not implemented: VB6's conversion has not been measured (#6077).";
+            return ("Str.Dialog.ProcedureAttributes.Refused.HelpFraction",
+                "Fractional Procedure Attributes help context IDs are not implemented: VB6's conversion has not been measured (#6077).");
         if (HelpContextId != loaded.Help && HelpContextId is < int.MinValue or > int.MaxValue)
-            return "A help context ID beyond a Long is not implemented: VB6's handling has not been measured (#6077).";
+            return ("Str.Dialog.ProcedureAttributes.Refused.HelpRange",
+                "A help context ID beyond a Long is not implemented: VB6's handling has not been measured (#6077).");
         if (!CanEditFlags && (Hide != loaded.Hide || UiDefault != loaded.Ui))
-            return "Editing opaque Procedure Attributes flags is not implemented: their conversion has not been measured.";
+            return (FlagsRefusalKey,
+                "Editing opaque Procedure Attributes flags is not implemented: their conversion has not been measured.");
         var members = Declarations(text);
         if (Run(text, members) is null && members.Length > 1 && members[0].Accessor != PropertyAccessor.Get
             && members.Any(d => d.Accessor == PropertyAccessor.Get) && Description.Length == 0
             && (HelpContextId != 0 || ProcedureId != None || Hide || UiDefault))
-            return "Attribute-only edits to a fresh property whose Get is not first are not implemented: VB6's placement has not been measured (#6076).";
+            return ("Str.Dialog.ProcedureAttributes.Refused.FreshProperty",
+                "Attribute-only edits to a fresh property whose Get is not first are not implemented: VB6's placement has not been measured (#6076).");
         return null;
     }
 
@@ -168,7 +177,7 @@ internal partial class ProcedureAttributesViewModel : ObservableObject, IDialog
     // docs/vb6-fidelity-oracle/member-attributes-where-vb6-attaches-them-and-what-its-ide-writes.md
     internal IReadOnlyList<TextChange> BuildEdits()
     {
-        if (UnmeasuredReason() is { } reason) throw new NotImplementedException(reason);
+        if (UnmeasuredReason() is { } reason) throw new NotImplementedException(reason.Message);
         if (selectedName is null) return [];
         if (loaded == (Description, HelpContextId, ProcedureId, Hide, UiDefault)) return [];
         var members = Declarations(text);

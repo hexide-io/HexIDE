@@ -102,7 +102,7 @@ public partial class ProjectService
             || Path.GetDirectoryName(Path.GetFullPath(file)) is not { } folder)
             return [];
         groupFile = Path.GetFullPath(file);
-        var own = Path.GetDirectoryName(Path.GetFullPath(path)) ?? folder;
+        var own = Path.GetDirectoryName(LocalPath.FullPath(path)) ?? folder;
         return ConfinedPath.Landing(folder, path) is { } target ? [(target, ConfinedPath.LeavesLocal(own, path))] : [];
     }
 
@@ -115,7 +115,7 @@ public partial class ProjectService
     // share, since asking it through a link to another computer would contact that computer (#5998). One that leads
     // elsewhere counts, so the save refuses its member.
     private static bool CompanionCounts(string companion, string folder) =>
-        !LocalPath.IsLocalOrOn(Path.GetFullPath(companion), LocalPath.ShareOf(Path.GetFullPath(folder))) || File.Exists(companion);
+        !LocalPath.IsLocalOrOn(LocalPath.FullPath(companion), LocalPath.ShareOf(LocalPath.FullPath(folder))) || File.Exists(companion);
 
     // What a destination would write outside its folder with no consent yet. A path picked in this save is the picker's
     // choice, and is never in it.

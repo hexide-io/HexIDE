@@ -1541,11 +1541,18 @@
     "Str.SystemColor.ThreeDLight": "Umbra deschisă a butonului",
     "Str.SystemColor.Infotext": "Textul sfatului ecran",
     "Str.SystemColor.Infobk": "Sfat ecran",
+    "Str.Dialog.ProcedureAttributes.Refused.Name": "Nume: atributele unui membru al cărui nume nu este un identificator simplu nu pot fi încă scrise.",
+    "Str.Dialog.ProcedureAttributes.Refused.Description": "Descriere: sfârșiturile de linie, celelalte caractere de control și caracterele din afara setului ASCII nu sunt încă acceptate.",
+    "Str.Dialog.ProcedureAttributes.Refused.ProcedureId": "ID procedură: deocamdată pot fi scrise doar ID-urile din listă.",
+    "Str.Dialog.ProcedureAttributes.Refused.HelpFraction": "ID context ajutor: deocamdată sunt acceptate doar numere întregi.",
+    "Str.Dialog.ProcedureAttributes.Refused.HelpRange": "ID context ajutor: valorile din afara intervalului tipului Long nu sunt încă acceptate.",
+    "Str.Dialog.ProcedureAttributes.Refused.Flags": "Ascunde acest membru și Implicit pentru interfața cu utilizatorul: valoarea indicatorilor acestui membru nu poate fi încă citită, așa că opțiunile nu pot fi modificate.",
+    "Str.Dialog.ProcedureAttributes.Refused.FreshProperty": "Descriere: Let sau Set pentru această proprietate apare înainte de Get. Introduceți o descriere înainte de a seta celelalte atribute.",
     "Str.Dialog.ProcedureAttributes.Title": "Atributele procedurii",
     "Str.Dialog.ProcedureAttributes.Name": "_Nume:",
     "Str.Dialog.ProcedureAttributes.Description": "_Descriere:",
     "Str.Dialog.ProcedureAttributes.HelpContextId": "ID context a_jutor:",
-    "Str.Dialog.ProcedureAttributes.Advanced": "Avansat >>",
+    "Str.Dialog.ProcedureAttributes.Advanced": "A_vansat >>",
     "Str.Dialog.ProcedureAttributes.ProcedureId": "ID _procedură:",
     "Str.Dialog.ProcedureAttributes.None": "(Niciunul)",
     "Str.Dialog.ProcedureAttributes.Default": "(Implicit)",
@@ -1553,6 +1560,6 @@
     "Str.Dialog.ProcedureAttributes.UiDefault": "Implicit pentru _interfața cu utilizatorul",
     "Str.Dialog.ProcedureAttributes.Ok": "OK",
     "Str.Dialog.ProcedureAttributes.Cancel": "Anulare",
-    "Str.Dialog.ProcedureAttributes.Apply": "A_plică"
+    "Str.Dialog.ProcedureAttributes.Apply": "Apli_că"
   }
 }
