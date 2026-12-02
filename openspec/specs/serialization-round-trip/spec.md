@@ -51,19 +51,19 @@ carries is read as UTF-8 or, where that fails, as Latin-1, and is saved in the e
 The module-name collection and save order follows [measurement #3777](../../../docs/vb6-fidelity-oracle/a-modules-name-line-below-the-top-of-its-file.md).
 
 The form nesting rule follows the [VB6 SP6 load and Save As measurements](../../../docs/vb6-fidelity-oracle/how-deep-controls-nest-in-a-form.md)
-([#6004](https://github.com/hexide-io/HexIDE/issues/6004), completing #5948). Multiple drops, carried
-controls and companion handling are reasoned recovery policies rather than further VB6 measurements
-([#6016](https://github.com/hexide-io/HexIDE/issues/6016)).
-Other roots retain [#5937's safety guard](https://github.com/hexide-io/HexIDE/issues/5937).
+([#6004](https://github.com/hexide-io/HexIDE/issues/6004), completing #5948). The same boundary and
+diagnostic apply to UserControl, PropertyPage and MDIForm, replacing #5937's depth-100 guard.
+[#6016](https://github.com/hexide-io/HexIDE/issues/6016), [oracle PR #6082](https://github.com/hexide-io/HexIDE/pull/6082).
 
 ## Requirements
 
 ### Requirement: Apply the form nesting limit before recursive loading
 
-For a `VB.Form` root, the reader SHALL drop each level-25 control with its subtree before validation or
-recursive loading, log VB6's diagnostic at the end of its properties, and require Save As. Citations
-made only by dropped controls SHALL NOT block the save. The original bytes and modification time
-SHALL remain unchanged.
+For a `VB.Form`, `VB.UserControl`, `VB.PropertyPage` or `VB.MDIForm` root, the reader SHALL drop each
+level-25 control with its subtree before TabStrip validation or recursive loading, log VB6's diagnostic
+at the end of its properties, and mark the load as having errors. Save SHALL require a new file for
+all four roots, preserving the original bytes and modification time. The binary save gate SHALL count
+citations from controls that will be written.
 
 #### Scenario: A form contains a control at level 25
 - **WHEN** a form contains 25 nested PictureBoxes and a CommandButton inside the last
@@ -76,22 +76,36 @@ SHALL remain unchanged.
 - **WHEN** a form's deepest PictureBox is at level 24, depth 25 counting the form
 - **THEN** all 25 components load without errors, save, reload and can be spawned at run time
 
-### Requirement: Refuse excessive component nesting before recursive loading
+#### Scenario: Another root contains a control at level 25
+- **WHEN** a UserControl, PropertyPage or MDIForm contains a chain of at least 25 PictureBoxes
+- **THEN** the root loads with only the first 24 PictureBoxes and one diagnostic naming PictureBox25
 
-For `VB.UserControl`, `VB.PropertyPage` and `VB.MDIForm` roots, the reader SHALL refuse depth greater
-than 100 before recursive loading, counting the root as depth 1. Its localized error SHALL name the
-control, its depth and the limit. This remains HexIDE's safety bound (#5937); VB6's rule for these
-roots is unmeasured (#6016).
+#### Scenario: A dropped control is a TabStrip
+- **WHEN** any root contains a level-25 TabStrip whose saved tabs would fail validation
+- **THEN** the nesting walk drops the TabStrip and validation checks the retained controls
 
-#### Scenario: Another root exceeds the crash guard
-- **WHEN** a UserControl, PropertyPage or MDIForm contains a control at depth 101
-- **THEN** loading returns no form and reports the control's name, depth 101 and limit 100
+### Requirement: Protect designer modules that loaded with errors
+
+For a UserControl or PropertyPage that loaded with errors, Save and Save As SHALL ask for a new
+file and reject the original path with a warning. A noninteractive write to the original SHALL
+refuse. A successful save to a new path SHALL clear the load-error flag.
+[#6100](https://github.com/hexide-io/HexIDE/issues/6100)
+
+#### Scenario: Make packages a designer module that loaded with errors
+- **WHEN** Make packages a UserControl or PropertyPage that loaded with errors
+- **THEN** it writes a temporary copy and restores the designer and module paths afterwards
+- **AND** the original remains protected when the developer next saves
+
+#### Scenario: Crash recovery restores a designer module that loaded with errors
+- **WHEN** a backup is restored into the open module's designer
+- **THEN** the original remains protected even if the backup loads without errors
 
 ### Requirement: Loaded MDI forms retain their source
 
 A `VB.MDIForm` root SHALL load as a project form. At its current path, an unchanged file SHALL save
 byte for byte. Code edits SHALL preserve its original designer header; Save As SHALL retarget companion
-citations. Its designer and runtime SHALL refuse with #5313 until implemented.
+citations. The save gate SHALL count all citations from that header, including those on dropped controls.
+Its designer and runtime SHALL refuse with #5313 until implemented.
 
 #### Scenario: Load a measured MDI form
 - **WHEN** a project lists the VB6 SP6 MDI form recorded in [#5313](https://github.com/hexide-io/HexIDE/issues/5313)
@@ -102,6 +116,10 @@ citations. Its designer and runtime SHALL refuse with #5313 until implemented.
 - **WHEN** a project loads VB6 SP6's saved MDI form and its code is edited
 - **THEN** the saved file contains the original designer header followed by the edited code
 - **AND** opening its designer refuses without creating a designer document
+
+#### Scenario: Save As after an MDI form drops an over-deep control
+- **WHEN** the developer saves the recovered MDI form to a new file
+- **THEN** the saved designer header still contains the dropped control
 
 #### Scenario: Run a project that contains an MDI form
 - **WHEN** an MDI form is the startup form
