@@ -5,10 +5,6 @@ using System.Text.Json.Serialization;
 
 namespace HexIDE.Lsp.Messages;
 
-public record DiagnosticRelatedInformation(
-    [property: JsonPropertyName("location")] Location Location,
-    [property: JsonPropertyName("message")] string Message);
-
 public sealed class DiagnosticTagsConverter : JsonConverter<int[]>
 {
     public override int[] Read(ref Utf8JsonReader reader, Type typeToConvert, JsonSerializerOptions options)

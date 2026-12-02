@@ -129,14 +129,12 @@ public sealed class BasicProvider : IAddin
             registrations.Add(host.RegisterControlLibrary(library, () => ControlsOf(library)));
         // The VB family's editing helpers (#5403), through the call any add-in makes; the grant lets only this owner make it (#6179).
         registrations.Add(host.RegisterLanguageEditing(LanguageEditing));
-        // VB6's projects, through the call any add-in uses; the grant gives the type VB6's identity (#5625).
-        registrations.Add(host.RegisterProjectType(Serialization.Vb6ProjectFileFormat.ProjectType()));
-        // File > Make, and Make with VB6, for VB6's projects (#5621). Internal for phase 2, so only a host HexIDE gives an
-        // add-in takes it; any other host, such as a test's, gets none and offers no Make.
-        if (host is IProjectMakerRegistration makers)
-            registrations.Add(makers.RegisterProjectMaker(new Making.Vb6ProjectMaker()));
-        // A refusal throws out of Initialize, so one here leaves the themes, text, controls, editing helpers, VB6's projects
-        // and maker registered, and the run engine below unregistered (#5642).
+        // VB6's projects, through the call any add-in uses; the grant gives the type VB6's identity (#5625), and lets its
+        // maker, File > Make and Make with VB6, come with it (#5621, #6188).
+        registrations.Add(host.RegisterProjectType(
+            Serialization.Vb6ProjectFileFormat.ProjectType() with { Maker = new Making.Vb6ProjectMaker() }));
+        // A refusal throws out of Initialize, so one here leaves the themes, text, controls, editing helpers and VB6's
+        // projects with their maker registered, and the run engine below unregistered (#5642).
         registrations.Add(host.RegisterDesignerPictures(surface => new InProcessDesignerPictures(surface)));
         // VB6's scale rules for its forms' positions and its Lines' units (#5758).
         registrations.Add(host.RegisterDesignPositions(new AvaloniaInterop.ProviderDesignPositions()));

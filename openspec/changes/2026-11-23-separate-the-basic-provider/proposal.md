@@ -125,6 +125,15 @@ type, contained, and withdrawn without waiting. On `IHexIdeHost` it would add 6 
 `fe98ad6d3`, and 14 of those are VB6's toolchain. Task 3.1 moves it onto the project type's registration,
 `AddinProjectType`, which the provider registers VB6's type with (#5625), with that baseline (supervisor, 2026-11-25).
 
+**Moved in 3.1.3 (#6188).** A maker now comes on `AddinProjectType.Maker`, and `IProjectMakerRegistration` is gone. The
+registry decides the type a maker makes, from the owner's id or the identity its grant reserves, so `IProjectMaker` no
+longer names one. A type whose maker is refused is refused whole, and withdrawing the type withdraws its maker. The
+baseline grew by 115 lines, as measured, not 31: `IProjectToolchain.Diagnostics` reaches `Diagnostic` and three types
+beside it, which move unchanged into `AddinMessages.cs`. `IProjectToolchain` goes out with VB6's toolchain's shape. It
+takes another when a second type's owner is granted a maker, and that owner's captions then come from its own granted
+language-pack keys, never HexIDE's own (supervisor, 2026-12-02). Until then a guard test keeps the maker grant to the
+Basic provider. `--no-vb6` leaves VB6's maker out with its type.
+
 **Slice 2.7 builds it,** with resources as the first registration (`App.axaml`'s merge of the provider's dictionaries), and the other slices add theirs. That adds an `IHexIdeHost` member on the add-in trust boundary, so it's security work: built by a Claude session and reviewed by the supervisor before merge.
 
 **The provider's strings register the same way** (slice 2.9). Its language packs are embedded in its own assembly, and the IDE reaches them through a pack area the entry type registers, which is no `TypeRef`. So the guard can't see that dependency, but the entry type's own row covers it, and phase 3 removes that row.

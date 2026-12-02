@@ -429,22 +429,34 @@ public sealed partial class ContributedProjects
             throw new InvalidOperationException(
                 $"{origin.Title} contributes a project type with a format of its own, which only HexIDE's own project types may have.");
         }
-        var contributed = new ContributedProjectType(type with { FileNames = names, GroupFileNames = groupNames },
+        // Its maker, under the grant for the type's own id, before the type is added: a refusal refuses the type whole, with
+        // nothing registered and none of the maker's code run (#6188). The type kept here holds no maker, so the IDE reaches
+        // it only through the registry's containment.
+        var maker = type.Maker is { } given ? Makers.Register(given, reserved?.Id ?? origin.Id, origin) : null;
+        var contributed = new ContributedProjectType(type with { FileNames = names, GroupFileNames = groupNames, Maker = null },
             reserved?.Id ?? origin.Id, reserved?.Title ?? origin.Title) { FindFormFormat = FindFormFormat, OwnerId = origin.Id };
-        lock (_gate)
+        try
         {
-            foreach (var name in names.Concat(groupNames))
+            lock (_gate)
             {
-                // A reservation is its reader's, and only a first-party type of that reader's id may take it.
-                if (Reserved.FirstOrDefault(r => r.Patterns.Any(own => Overlaps(own, name))
-                        && !(origin.IsFirstParty && string.Equals(r.Owner, origin.Id, StringComparison.Ordinal))) is { } held)
-                    throw new InvalidOperationException(
-                        $"{origin.Title} contributes a project type for '{name}', which {held.Title} reads.");
-                if (_types.Any(known => known.Type.FileNames.Concat(known.Type.GroupFileNames).Any(other => Overlaps(other, name))))
-                    throw new InvalidOperationException(
-                        $"{origin.Title} contributes a project type for '{name}', which another project type reads already.");
+                foreach (var name in names.Concat(groupNames))
+                {
+                    // A reservation is its reader's, and only a first-party type of that reader's id may take it.
+                    if (Reserved.FirstOrDefault(r => r.Patterns.Any(own => Overlaps(own, name))
+                            && !(origin.IsFirstParty && string.Equals(r.Owner, origin.Id, StringComparison.Ordinal))) is { } held)
+                        throw new InvalidOperationException(
+                            $"{origin.Title} contributes a project type for '{name}', which {held.Title} reads.");
+                    if (_types.Any(known => known.Type.FileNames.Concat(known.Type.GroupFileNames).Any(other => Overlaps(other, name))))
+                        throw new InvalidOperationException(
+                            $"{origin.Title} contributes a project type for '{name}', which another project type reads already.");
+                }
+                _types.Add(contributed);
             }
-            _types.Add(contributed);
+        }
+        catch
+        {
+            maker?.Dispose();
+            throw;
         }
         var members = reserved is not null ? AddMembers(reserved, type.Format!) : null;
         if (reserved is not null)
@@ -457,6 +469,7 @@ public sealed partial class ContributedProjects
             bool removed;
             lock (_gate) removed = _types.Remove(contributed);
             if (!removed) return;
+            maker?.Dispose();
             members?.Dispose();
             contributed.Withdraw();
             TypeWithdrawn?.Invoke(contributed);

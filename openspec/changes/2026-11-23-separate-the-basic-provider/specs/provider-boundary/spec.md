@@ -318,12 +318,24 @@ SHALL NOT change who is trusted: disabling, consent and launches SHALL go by the
 - **WHEN** the IDE starts with `--no-vb6`
 - **THEN** the provider's registration of VB6's type registers nothing, and its other registrations go ahead
 
-### Requirement: A project type's maker registers only through the owned host
-What makes a project type's programs, File > Make's and Make with VB6's, SHALL be registered only through the host an
-add-in receives, and only for a project type the owner's grant names. The IDE's own host SHALL refuse it, and a second
-maker for a type one already serves SHALL be refused, logged naming both owners. While only the composed provider
-registers a maker, the registration MAY be internal to HexIDE's assemblies, and it SHALL then meet the same checks
-(#5621).
+### Requirement: A project type's maker comes only with its project type
+What makes a project type's programs, File > Make's and Make with VB6's, SHALL be given only on the project type it
+makes, by an owner whose grant names that type, and the registry SHALL decide which type that is. A type whose maker is
+refused SHALL be refused whole, with none of the maker's code run. A maker for a type one already serves SHALL be
+refused, logged naming both owners. Withdrawing the type SHALL withdraw its maker (#5621, #6188).
+
+#### Scenario: A type whose owner isn't granted its maker
+- **WHEN** an add-in whose grant names no maker for its type registers that type with a maker
+- **THEN** the type is refused and logged, nothing of it is registered, and its maker is never asked
+
+### Requirement: Only the Basic provider is granted a maker while the toolchain is VB6's
+While the toolchain contract has VB6's toolchain's shape and is captioned with HexIDE's own keys, no owner but the Basic
+provider SHALL be granted a maker. When that contract is reshaped for a second owner, its captions SHALL come from that
+owner's granted language-pack keys, never HexIDE's own (#6188).
+
+#### Scenario: A grant table naming another owner's maker
+- **WHEN** a build's grant table names a maker for an owner other than the Basic provider
+- **THEN** a test fails, naming the reshape the toolchain contract needs first
 
 #### Scenario: A second maker for VB6's projects
 - **WHEN** an owner whose grant names VB6's type registers a maker while another owner's maker serves it
