@@ -51,4 +51,10 @@ Values are written `RRGGBB`, not as a COLORREF's `&H00BBGGRR`. **Every BackColor
 - scaling other than 100%;
 - what VB6's IDE draws for these in its own chrome.
 
+**In HexIDE since #6112** (#5410; main `ecb17dcaa`, read from both palettes, not run): indices 3, 19, 21 and 22 now
+match, as `BFCDDB`, `000000`, `696969` and `E3E3E3`. Button Light Shadow (22) reaches `E3E3E3` because #6112 also
+swapped which keys 20 and 22 map to. Four still differ: 9 (`FFFFFF`), 13 (`000080`), 16 (`808080`) and 17 (`808080`).
+IDE chrome reads their keys, so a program's values for them wait on #806. The table above keeps the values HexIDE held
+when this was measured.
+
 #806 and #1137 own other platforms' values.
