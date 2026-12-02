@@ -91,8 +91,9 @@ Every file was compared afterwards with what was written before the run.
 | MSCOMCTL's line | CommandButton, ImageList | references MSCOMCTL | opens with no error. The save keeps the line. |
 | MSCOMCTL's line | CommandButton, ImageList | doesn't reference it | **"Errors during load".** `Form1.log` reads `Line 21: Class MSComctlLib.ImageList of control ImageList1 was not a loaded control class.` |
 
-- **Line 21** is the ImageList's `Begin` line.
-- **The last row saved nothing:** the error's message box was still open.
+- **The last row's message box,** with a warning icon and OK and Help, reads "Errors during load. Refer to
+  '…\Form1.log' for details". Line 21 is the ImageList's `Begin` line.
+- **The last row saved nothing:** the message box was still open.
 - **Each save changed the form only as the table says,** apart from an empty code line left by the typed character.
 
 **Pasting** an ImageList cut from Form1, whose header names MSCOMCTL, into Form2, whose header names no library:
@@ -111,7 +112,7 @@ The two message boxes, each titled "Microsoft Visual Basic":
 | Answer | Form2, as saved |
 |---|---|
 | Yes | **A PictureBox named `ImageList1`** at Left 0, Top 0, 1000 × 1000 twips, `BackColor = &H000000FF&` (red), `TabIndex = 1`. Its block is written before Command1's, and the header names no library. |
-| No | Nothing was pasted. Form2 didn't change, and Ctrl+S didn't write it. |
+| No | Nothing was pasted. After Ctrl+S, Form2 was byte-identical to what was written. |
 
 **After either answer:**
 - **Unchanged files:** Project2's `.vbp`, Project1's `.vbp` and the `.vbg` were byte-identical to what was written.
