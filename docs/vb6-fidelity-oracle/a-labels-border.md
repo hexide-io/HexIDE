@@ -35,6 +35,10 @@ would be black, which is why black was the obvious guess.
 `696969` and the inner light `E3E3E3`, with the outer light `FFFFFF`, as Windows 10 draws them. Shadow is still `808080`
 against `A0A0A0`, which waits on #806.
 
+**Since #6162** (part of #806; main `d39f32f64`): a program's Button Shadow is `A0A0A0`, from the Basic provider's own
+system colours, so a 3-D Label's outer top and left bands now match. `ClassicRenderTests.ThreeDLabel_EdgeUsesShippedColours`
+reads `A0A0A0` at both bands of a rendered Label.
+
 
 ### A Label's BorderStyle at run time (2026-11-18, #4647, SP6)
 

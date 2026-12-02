@@ -30,3 +30,6 @@ Windows 10's, so they follow #806's rule that a theme pack does not restyle the 
 measured: another Windows version's colours, and a user's own colour scheme. Both are what #1137's platform skins
 would own.
 
+Since #6162 (part of #806; main `d39f32f64`), a program reads these colours from the Basic provider's own keys
+(`IDE/HexIDE.Runtime/BuiltinControls/SystemColors.axaml`), not from the IDE theme. No theme pack can set those keys.
+

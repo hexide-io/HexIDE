@@ -57,4 +57,9 @@ swapped which keys 20 and 22 map to. Four still differ: 9 (`FFFFFF`), 13 (`00008
 IDE chrome reads their keys, so a program's values for them wait on #806. The table above keeps the values HexIDE held
 when this was measured.
 
+**Since #6162** (part of #806; main `d39f32f64`): all 25 match. A program reads its system colours from keys the Basic
+provider owns, `VBSystemColor.<name>` in `IDE/HexIDE.Runtime/BuiltinControls/SystemColors.axaml`, at this page's
+Windows 10 values. No theme pack can set them. `SystemColourPaletteTests` holds that file to this table. The IDE's own
+chrome keys keep their theme's values, so the four above still differ there, which is the IDE's choice, not a program's.
+
 #806 and #1137 own other platforms' values.
