@@ -30,14 +30,43 @@ public class ParseHardeningTests
     [Fact]
     public void Oversized_input_pauses_analysis_without_hanging()
     {
-        // ~510k chars, over the 400k guard → analysis paused with a single informational diagnostic
+        // One character over the size guard → analysis paused with a single diagnostic
         // (and, crucially, no multi-second parse on the keystroke path).
-        var huge = string.Concat(Enumerable.Repeat("Dim x As Integer\n", 30_000));
+        var huge = CommentModule(VbDiagnosticsProvider.MaxParseInputChars + 1);
 
         var diags = VbDiagnosticsProvider.GetDiagnostics(huge);
 
         diags.Should().ContainSingle();
         diags[0].Message.Should().Contain("too large");
+    }
+
+    // #5842 measured comment-heavy modules so the boundary can be tested without relying on parse time.
+    [Fact]
+    public void Input_at_the_million_character_cap_is_parsed()
+    {
+        var (diagnostics, tree) = VbDiagnosticsProvider.GetDiagnosticsAndTree(CommentModule(1_000_000));
+
+        tree.Should().NotBeNull();
+        diagnostics.Should().BeEmpty();
+    }
+
+    [Fact]
+    public void Input_one_character_over_the_cap_reports_the_size_and_cap()
+    {
+        var (diagnostics, tree) = VbDiagnosticsProvider.GetDiagnosticsAndTree(CommentModule(1_000_001));
+
+        tree.Should().BeNull();
+        var diagnostic = diagnostics.Should().ContainSingle().Which;
+        diagnostic.Message.Should().Be(
+            "File too large for live analysis: 1,000,001 characters, over the 1,000,000 analysed; diagnostics paused.");
+        diagnostic.Range.Should().Be(new LspRange(new LspPosition(0, 0), new LspPosition(0, 1)));
+        diagnostic.Severity.Should().Be(2);
+    }
+
+    private static string CommentModule(int length)
+    {
+        var line = "'" + new string('x', 269) + "\n";
+        return string.Concat(Enumerable.Repeat(line, length / line.Length + 1))[..length];
     }
 
     // ── wall-clock parse backstop ────────────────────────────────────────────────────────────────
