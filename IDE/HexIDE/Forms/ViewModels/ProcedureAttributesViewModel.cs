@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.Globalization;
 using System.Linq;
 using System.Numerics;
+using System.Text;
 using System.Text.RegularExpressions;
 using AvaloniaEdit.Document;
 using CommunityToolkit.Mvvm.ComponentModel;
@@ -25,6 +26,7 @@ internal partial class ProcedureAttributesViewModel : ObservableObject, IDialog
     private string? selectedName;
     private readonly IReadOnlyList<MemberDeclaration> declarations;
     private (string Description, decimal Help, string Id, bool Hide, bool Ui) loaded;
+    private bool hasUnknownDescriptionEscape;
 
     public string Title => localization.GetString("Str.Dialog.ProcedureAttributes.Title");
     public bool CanResize => false;
@@ -95,9 +97,9 @@ internal partial class ProcedureAttributesViewModel : ObservableObject, IDialog
         var members = Declarations(text);
         var run = Run(text, members);
         var values = Values(text, run, selectedName, members.FirstOrDefault().Name.Kind);
-        Description = ReadString(values.GetValueOrDefault("Description"));
-        HelpContextId = decimal.TryParse(values.GetValueOrDefault("HelpID"), NumberStyles.Integer,
-            CultureInfo.InvariantCulture, out var help) ? help : 0;
+        Description = ReadDescription(values.GetValueOrDefault("Description"), out hasUnknownDescriptionEscape);
+        decimal.TryParse(values.GetValueOrDefault("HelpID"), NumberStyles.Integer, CultureInfo.InvariantCulture, out var help);
+        HelpContextId = help is >= int.MinValue and < 0 ? help + 4294967296m : help;
         var id = values.GetValueOrDefault("UserMemId");
         ProcedureIds = id is null or "0" ? [None, Default] : [None, Default, id];
         OnPropertyChanged(nameof(ProcedureIds));
@@ -134,27 +136,27 @@ internal partial class ProcedureAttributesViewModel : ObservableObject, IDialog
             return ("Str.Dialog.ProcedureAttributes.Refused.Name",
                 "This declaration's attribute qualifier encoding is not implemented.");
         // The refusals of unmeasured values are lifted by #6077's measurements.
-        if (Description != loaded.Description && Description.Any(c => c > 127 || char.IsControl(c)))
-            return ("Str.Dialog.ProcedureAttributes.Refused.Description",
-                "Procedure Attributes descriptions containing control or non-ASCII characters are not implemented: VB6's output has not been measured (#6077).");
+        // Other control characters and escapes, and the cut on double-byte code pages, await #6196.
+        if (Description != loaded.Description)
+        {
+            if (Description.Any(c => char.IsControl(c) && c is not ('\t' or '\r' or '\n')))
+                return ("Str.Dialog.ProcedureAttributes.Refused.DescriptionControl",
+                    "Procedure Attributes descriptions containing control characters other than tabs and line breaks are not implemented (#6196).");
+            if (Description.Length > 127 && Description.Any(c => c > 127))
+                return ("Str.Dialog.ProcedureAttributes.Refused.DescriptionDoubleByte",
+                    "Procedure Attributes descriptions longer than 127 characters containing non-ASCII characters are not implemented (#6196).");
+            if (hasUnknownDescriptionEscape)
+                return ("Str.Dialog.ProcedureAttributes.Refused.DescriptionEscape",
+                    "Editing a Procedure Attributes description with an unmeasured escape is not implemented (#6196).");
+        }
         if (!ProcedureIds.Contains(ProcedureId))
             return ("Str.Dialog.ProcedureAttributes.Refused.ProcedureId",
                 "This Procedure ID is not implemented: only the offered choices can be written.");
-        if (decimal.Truncate(HelpContextId) != HelpContextId)
-            return ("Str.Dialog.ProcedureAttributes.Refused.HelpFraction",
-                "Fractional Procedure Attributes help context IDs are not implemented: VB6's conversion has not been measured (#6077).");
-        if (HelpContextId != loaded.Help && HelpContextId is < int.MinValue or > int.MaxValue)
-            return ("Str.Dialog.ProcedureAttributes.Refused.HelpRange",
-                "A help context ID beyond a Long is not implemented: VB6's handling has not been measured (#6077).");
+        if (HelpContextId != loaded.Help && (HelpContextId is < 0 or > uint.MaxValue || decimal.Truncate(HelpContextId) != HelpContextId))
+            return ("Str.Dialog.ProcedureAttributes.Refused.HelpContextId", "Help Context ID must be a nonnegative number.");
         if (!CanEditFlags && (Hide != loaded.Hide || UiDefault != loaded.Ui))
             return (FlagsRefusalKey,
                 "Editing opaque Procedure Attributes flags is not implemented: their conversion has not been measured.");
-        var members = Declarations(text);
-        if (Run(text, members) is null && members.Length > 1 && members[0].Accessor != PropertyAccessor.Get
-            && members.Any(d => d.Accessor == PropertyAccessor.Get) && Description.Length == 0
-            && (HelpContextId != 0 || ProcedureId != None || Hide || UiDefault))
-            return ("Str.Dialog.ProcedureAttributes.Refused.FreshProperty",
-                "Attribute-only edits to a fresh property whose Get is not first are not implemented: VB6's placement has not been measured (#6076).");
         return null;
     }
 
@@ -185,6 +187,9 @@ internal partial class ProcedureAttributesViewModel : ObservableObject, IDialog
         // compiled type library lost the description (:254, :424-428); TarDD itself wasn't compiled. The first
         // accessor gives p14a's shape, which VB6's dialog also writes (TarVD, :429-431) and which keeps it (:252).
         // A chosen divergence, under the Fidelity Principle (supervisor's ruling on #62).
+        // VB6 also puts (Default), Hide and User Interface Default set alone under the Get on a Let- or Set-first
+        // property. Either placement gives the same type library for those fields (#6195). Keeping the first
+        // accessor lets the compiler read a description added later, which it cannot do in p14d's shape.
         var member = members[0];
         if (run is not null)
             member = members.First(d => run.Declared.Any(n => n.Offset == d.Name.Offset));
@@ -195,13 +200,13 @@ internal partial class ProcedureAttributesViewModel : ObservableObject, IDialog
         if (CanEditUiDefault) flags = UiDefault ? flags | 0x200 : flags & ~new BigInteger(0x200);
         var changed = new Dictionary<string, string?>
         {
-            ["Description"] = Description.Length == 0 ? null : Quote(Description[..Math.Min(254, Description.Length)]),
-            ["HelpID"] = HelpContextId == 0 ? null : HelpContextId.ToString("0", CultureInfo.InvariantCulture),
+            ["Description"] = Description.Length == 0 ? null : QuoteDescription(Description[..Math.Min(254, Description.Length)]),
             ["UserMemId"] = ProcedureId == None ? null : ProcedureId == Default ? "0" : ProcedureId,
             ["MemberFlags"] = flags == 0 ? null : Quote(flags.ToString("x", CultureInfo.InvariantCulture).TrimStart('0'))
         };
         if (Description == loaded.Description) changed.Remove("Description");
-        if (HelpContextId == loaded.Help) changed.Remove("HelpID");
+        if (HelpContextId != loaded.Help)
+            changed["HelpID"] = HelpContextId == 0 ? null : unchecked((int)(uint)HelpContextId).ToString(CultureInfo.InvariantCulture);
         if (ProcedureId == loaded.Id) changed.Remove("UserMemId");
         if (Hide == loaded.Hide && (UiDefault == loaded.Ui || !CanEditUiDefault)) changed.Remove("MemberFlags");
         var lines = new List<(string Name, string Attribute, string Text)>();
@@ -242,8 +247,44 @@ internal partial class ProcedureAttributesViewModel : ObservableObject, IDialog
 
     private static string AttributeName(string key, bool variable) => (variable ? "VB_Var" : "VB_") + key;
     private static string Quote(string value) => "\"" + value.Replace("\"", "\"\"") + "\"";
+    private static string QuoteDescription(string value) => Quote(value.Replace("\\", "\\\\").Replace("\r", "\\r").Replace("\n", "\\n"));
     private static string ReadString(string? value) => value is { Length: >= 2 } && value[0] == '"' && value[^1] == '"'
         ? value[1..^1].Replace("\"\"", "\"") : "";
+
+    private static string ReadDescription(string? value, out bool unknownEscape)
+    {
+        unknownEscape = false;
+        if (value is not { Length: >= 2 } || value[0] != '"' || value[^1] != '"') return "";
+        var description = new StringBuilder(value.Length - 2);
+        var end = value.Length - 1;
+        for (var i = 1; i < end; i++)
+        {
+            var current = value[i];
+            // A backslash last in the string escapes nothing, which VB6 never writes either.
+            if (current == '\\' && i + 1 == end)
+                unknownEscape = true;
+            if (i + 1 < end)
+            {
+                var next = value[i + 1];
+                if (current == '\\')
+                {
+                    var decoded = next switch { '\\' => '\\', 'r' => '\r', 'n' => '\n', _ => (char?)null };
+                    if (decoded is { } character)
+                    {
+                        description.Append(character);
+                        i++;
+                        continue;
+                    }
+                    unknownEscape = true;
+                }
+                else if (current == '"' && next == '"')
+                    i++;
+            }
+            description.Append(current);
+        }
+        return description.ToString();
+    }
+
     private static BigInteger ReadFlags(string? value) => TryReadFlags(value, out var flags) ? flags : 0;
 
     private static bool TryReadFlags(string? value, out BigInteger flags)

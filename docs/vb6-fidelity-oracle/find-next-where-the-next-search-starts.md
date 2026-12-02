@@ -410,9 +410,9 @@ Current Module and the line `s = "abab"`, with "at 2" as in R1.
 - **Before changing more than one document,** it asks "Replace all matches across multiple files?" (`IDE/HexIDE/Localization/Packs/en.json:1124`). VB6 doesn't ask (A3).
 - **Its count message** is "{0} replacement(s) made." (`:1133`), in a box titled "Replace".
 
-#6167 tracks what changes.
+#6167 gave the other scopes VB6's count message, in a box titled with the IDE's name. It kept the confirmation across files and replacing every match (A4) as chosen divergences.
 
-**Still not measured:**
+**Still not measured** (#6190):
 - Up with a selected match;
 - Yes after B5 or B6;
 - Selected Text or Current Project with nothing matching.

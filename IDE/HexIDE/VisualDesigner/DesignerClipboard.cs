@@ -37,6 +37,7 @@ internal static class DesignerClipboard
 
     private static IReadOnlyList<ClipboardEntry>? _contents;
     private static IReadOnlyList<WeakReference<ComponentInstance>> _sources = [];
+    private static WeakReference<ProjectDefinition>? _sourceProject;
 
     public static IReadOnlyList<ClipboardEntry>? Contents => _contents;
 
@@ -50,6 +51,9 @@ internal static class DesignerClipboard
     /// source form's missing declarations as written (#1458).
     /// </summary>
     public static IReadOnlyList<string> SourceDeclarations { get; private set; } = [];
+
+    public static bool IsFromProject(ProjectDefinition project) =>
+        _sourceProject is not null && _sourceProject.TryGetTarget(out var source) && ReferenceEquals(source, project);
 
     public static void Set(IEnumerable<ComponentInstanceViewModel> components, bool isCut = false)
     {
@@ -68,7 +72,9 @@ internal static class DesignerClipboard
 
         _contents = selection.Where(IsRoot).Select(vm => Capture(vm, topLevel: true)).ToList();
         _sources = isCut ? [] : selection.Select(vm => new WeakReference<ComponentInstance>(vm.Instance)).ToList();
-        SourceDeclarations = selection.FirstOrDefault()?.Owner.FormDefinition is { } form
+        var form = selection.FirstOrDefault()?.Owner.FormDefinition;
+        _sourceProject = form is null ? null : new WeakReference<ProjectDefinition>(form.Owner);
+        SourceDeclarations = form is not null
             ? form.HeaderLines.Where(line => ObjectReference.TryParse(line, out _)).ToList()
             : [];
     }
@@ -120,6 +126,7 @@ internal static class DesignerClipboard
     {
         _contents = null;
         _sources = [];
+        _sourceProject = null;
         SourceDeclarations = [];
     }
 }

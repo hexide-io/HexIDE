@@ -46,6 +46,9 @@ internal class DocumentStore
     // Each document's project, read from its .vbp, for conditional compilation (#1112).
     private readonly VbProjectArguments projects = new();
 
+    // Keep slots on close so a reopened document still waits for its abandoned parse.
+    private readonly Dictionary<string, ParseSlot> parseSlots = new();
+
     private static readonly IReadOnlyDictionary<string, VbDeclaration> EmptyTypes =
         new Dictionary<string, VbDeclaration>();
 
@@ -71,10 +74,12 @@ internal class DocumentStore
         DeclaredTypes.TryAdd(uri, EmptyTypes);
         // The project that lists the document, for the arguments its #If reads (#1112).
         var compilation = projects.For(uri);
+        if (!parseSlots.TryGetValue(uri, out var slot))
+            parseSlots[uri] = slot = new ParseSlot();
 
         if (!collectAnalysis)
         {
-            var plain = await AnalyzeAsync(source, compilation).ConfigureAwait(false);
+            var plain = await AnalyzeAsync(source, compilation, slot).ConfigureAwait(false);
             if (plain is null)
                 return new DocumentUpdate(PriorDiagnostics(uri), null); // analysis pending — keep prior state
 
@@ -87,7 +92,7 @@ internal class DocumentStore
         // report at all, and "how long before we gave up" is the only number worth having.
         var startedAt = Stopwatch.GetTimestamp();
         var traced = await VbDiagnosticsProvider
-            .TryGetDiagnosticsAndTreeReportedWithin(source, VbDiagnosticsProvider.ParseBudget, compilation)
+            .TryGetDiagnosticsAndTreeReportedWithin(source, VbDiagnosticsProvider.ParseBudget, compilation, slot)
             .ConfigureAwait(false);
 
         if (traced is null)
@@ -114,8 +119,8 @@ internal class DocumentStore
     }
 
     protected virtual Task<(List<LspDiagnostic> Diagnostics, VisualBasic6Parser.StartRuleContext? Tree)?>
-        AnalyzeAsync(string source, VbCompilationContext? compilation)
-        => VbDiagnosticsProvider.TryGetDiagnosticsAndTreeWithin(source, VbDiagnosticsProvider.ParseBudget, compilation);
+        AnalyzeAsync(string source, VbCompilationContext? compilation, ParseSlot slot)
+        => VbDiagnosticsProvider.TryGetDiagnosticsAndTreeWithin(source, VbDiagnosticsProvider.ParseBudget, compilation, slot);
 
     public void RemoveDocument(string uri)
     {

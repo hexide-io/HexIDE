@@ -14,6 +14,7 @@ namespace HexIDE.Tests.ViewModels;
 // Expected runs are from #273's measured dialog output, not from a second serializer:
 // docs/vb6-fidelity-oracle/member-attributes-where-vb6-attaches-them-and-what-its-ide-writes.md
 // Continuations: docs/vb6-fidelity-oracle/line-continuations-and-statement-separators.md
+// The measurements for description escapes, help IDs and property placement are in https://github.com/hexide-io/HexIDE/pull/6195.
 public class ProcedureAttributesViewModelTests
 {
     private const string Source = "Public Property Get Total() As Long\n    Total = 1\nEnd Property\n";
@@ -21,8 +22,16 @@ public class ProcedureAttributesViewModelTests
     [AvaloniaTheory]
     [InlineData("Description", "Running total.", "VB_Description = \"Running total.\"")]
     [InlineData("Description", "Name of the \"owner\".", "VB_Description = \"Name of the \"\"owner\"\".\"")]
+    [InlineData("Description", @"C:\new", "VB_Description = \"C:\\\\new\"")]
+    [InlineData("Description", "ab\r\ncd", "VB_Description = \"ab\\r\\ncd\"")]
+    [InlineData("Description", "ab\tcd", "VB_Description = \"ab\tcd\"")]
+    [InlineData("Description", "Caf\u00e9", "VB_Description = \"Caf\u00e9\"")]
     [InlineData("HelpContextId", "42", "VB_HelpID = 42")]
     [InlineData("HelpContextId", "42.00", "VB_HelpID = 42")]
+    [InlineData("HelpContextId", "2147483647", "VB_HelpID = 2147483647")]
+    [InlineData("HelpContextId", "2147483648", "VB_HelpID = -2147483648")]
+    [InlineData("HelpContextId", "3000000000", "VB_HelpID = -1294967296")]
+    [InlineData("HelpContextId", "4294967295", "VB_HelpID = -1")]
     [InlineData("ProcedureId", "default", "VB_UserMemId = 0")]
     [InlineData("Hide", "true", "VB_MemberFlags = \"40\"")]
     [InlineData("UiDefault", "true", "VB_MemberFlags = \"200\"")]
@@ -44,6 +53,35 @@ public class ProcedureAttributesViewModelTests
         d.Description = new string('x', 300);
         d.Apply();
         d.Text.Should().Contain("Attribute Total.VB_Description = \"" + new string('x', 254) + "\"\n");
+    }
+
+    [AvaloniaTheory]
+    [InlineData("\r\nbcd", @"\r\n")]
+    [InlineData(@"\\\\", @"\\\\")]
+    public void Description_is_cut_before_escaping(string suffix, string escaped)
+    {
+        var prefix = new string('a', 252);
+        var d = new Dialog(Source);
+        d.Description = prefix + suffix;
+        d.Apply();
+        d.Text.Should().Be(InsertAfterFirstLine(Source, $"Attribute Total.VB_Description = \"{prefix}{escaped}\"\n"));
+    }
+
+    [AvaloniaTheory]
+    [InlineData(@"ab\r\ncd", "ab\r\ncd")]
+    [InlineData(@"a\\b", @"a\b")]
+    [InlineData(@"C:\\new """"quoted""""", "C:\\new \"quoted\"")]
+    public void Loaded_description_decodes_once_and_is_escaped_again_only_when_edited(string stored, string shown)
+    {
+        var source = InsertAfterFirstLine(Source, $"Attribute Total.VB_Description = \"{stored}\"\n");
+        var d = new Dialog(source);
+        d.Description.Should().Be(shown);
+        d.Apply();
+        d.Document.UndoStack.CanUndo.Should().BeFalse();
+        d.Text.Should().Be(source);
+        d.Description += "z";
+        d.Apply();
+        d.Text.Should().Be(InsertAfterFirstLine(Source, $"Attribute Total.VB_Description = \"{stored}z\"\n"));
     }
 
     [AvaloniaTheory]
@@ -229,33 +267,50 @@ public class ProcedureAttributesViewModelTests
         new Dialog(source, source.IndexOf("Total =", StringComparison.Ordinal)).SelectedName.Should().Be("Total");
     }
 
-    [AvaloniaFact]
-    public void Fractional_help_ID_is_refused_without_guessing_a_conversion()
+    [AvaloniaTheory]
+    [InlineData("-5")]
+    [InlineData("1.5")]
+    [InlineData("4294967296")]
+    public void Help_ID_outside_the_unsigned_whole_number_range_is_refused(string value)
     {
         var d = new Dialog(Source);
-        d.HelpContextId = 1.5m;
+        d.SetField("HelpContextId", value);
         d.CanApply.Should().BeFalse();
-        d.ShowsRefusal("Str.Dialog.ProcedureAttributes.Refused.HelpFraction");
+        d.ShowsRefusal("Str.Dialog.ProcedureAttributes.Refused.HelpContextId");
         d.Apply();
         d.Text.Should().Be(Source);
     }
 
-    // A Long holds a help context ID; what VB6's dialog does beyond one is #6077's to measure. -1 is in range:
-    // VB6 writes VB_VarHelpID = -1 under every WithEvents (oracle, "WithEvents").
-    [AvaloniaTheory]
-    [InlineData("2147483648", false)]
-    [InlineData("-2147483649", false)]
-    [InlineData("2147483647", true)]
-    [InlineData("-1", true)]
-    public void A_help_ID_beyond_a_Long_is_refused(string value, bool written)
+    [AvaloniaFact]
+    public void Loaded_signed_help_ID_is_shown_unsigned_and_keeps_its_line_when_unchanged()
     {
-        var d = new Dialog(Source);
-        d.HelpContextId = decimal.Parse(value, System.Globalization.CultureInfo.InvariantCulture);
-        d.CanApply.Should().Be(written);
-        if (written) d.Refusal.Should().BeEmpty();
-        else d.ShowsRefusal("Str.Dialog.ProcedureAttributes.Refused.HelpRange");
+        const string helpLine = "Attribute Total.VB_HelpID = -1294967296\n";
+        var d = new Dialog(InsertAfterFirstLine(Source, helpLine));
+        d.HelpContextId.Should().Be(3000000000m);
+        d.Description = "Total";
         d.Apply();
-        d.Text.Should().Be(written ? InsertAfterFirstLine(Source, $"Attribute Total.VB_HelpID = {value}\n") : Source);
+        d.Text.Should().Be(InsertAfterFirstLine(Source, "Attribute Total.VB_Description = \"Total\"\n" + helpLine));
+    }
+
+    [AvaloniaFact]
+    public void A_written_variable_help_ID_round_trips_as_the_value_entered()
+    {
+        const string source = "Public Total As Long\n";
+        var d = new Dialog(source) { HelpContextId = 3000000000m };
+        d.Apply();
+        d.Text.Should().Be(source + "Attribute Total.VB_VarHelpID = -1294967296\n");
+        d.HelpContextId.Should().Be(3000000000m);
+    }
+
+    // VB6 writes VB_VarHelpID = -1 under every WithEvents (oracle, "WithEvents").
+    [AvaloniaFact]
+    public void WithEvents_keeps_its_help_ID_line_when_another_field_changes()
+    {
+        const string source = "Public WithEvents Total As Class2\nAttribute Total.VB_VarHelpID = -1\n";
+        var d = new Dialog(source);
+        d.Description = "Total";
+        d.Apply();
+        d.Text.Should().Be(source + "Attribute Total.VB_VarDescription = \"Total\"\n");
     }
 
     [AvaloniaFact]
@@ -326,17 +381,39 @@ public class ProcedureAttributesViewModelTests
     }
 
     [AvaloniaTheory]
-    [InlineData("First\nSecond")]
-    [InlineData("Caf\u00e9")]
-    [InlineData("\0")]
-    public void Unmeasured_description_serialization_is_refused(string description)
+    [InlineData("\0", "DescriptionControl")]
+    [InlineData("\u001f", "DescriptionControl")]
+    [InlineData("\u00e9", "DescriptionDoubleByte")]
+    public void Unmeasured_description_serialization_is_refused(string value, string reason)
     {
         var d = new Dialog(Source);
-        d.Description = description;
+        d.Description = reason == "DescriptionDoubleByte" ? new string('a', 127) + value : value;
         d.CanApply.Should().BeFalse();
-        d.ShowsRefusal("Str.Dialog.ProcedureAttributes.Refused.Description");
+        d.ShowsRefusal("Str.Dialog.ProcedureAttributes.Refused." + reason);
         d.Apply();
         d.Text.Should().Be(Source);
+    }
+
+    // A backslash VB6 never writes unescaped: before a character it doesn't escape, or last in the string (#6196).
+    [AvaloniaTheory]
+    [InlineData(@"a\tb")]
+    [InlineData(@"a\")]
+    public void A_loaded_unknown_description_escape_blocks_description_edits_only(string stored)
+    {
+        var descriptionLine = $"Attribute Total.VB_Description = \"{stored}\"\n";
+        var source = InsertAfterFirstLine(Source, descriptionLine);
+        var d = new Dialog(source);
+        d.Description.Should().Be(stored, "an escape that wasn't measured is shown as it is stored");
+        d.Description = "Changed";
+        d.CanApply.Should().BeFalse();
+        d.ShowsRefusal("Str.Dialog.ProcedureAttributes.Refused.DescriptionEscape");
+        d.Apply();
+        d.Text.Should().Be(source);
+        d.Description = stored;
+        d.HelpContextId = 42;
+        d.CanApply.Should().BeTrue();
+        d.Apply();
+        d.Text.Should().Be(InsertAfterFirstLine(Source, descriptionLine + "Attribute Total.VB_HelpID = 42\n"));
     }
 
     [AvaloniaTheory]
@@ -374,7 +451,7 @@ public class ProcedureAttributesViewModelTests
         view.DataContext = d.Model;
         var names = view.FindControl<ComboBox>("MemberName")!;
         names.SelectedItem.Should().Be("A");
-        d.Description = "First\nSecond";
+        d.Description = new string('a', 127) + "\u00e9";
         names.SetCurrentValue(ComboBox.SelectedItemProperty, "B");
         var context = System.Threading.ExecutionContext.Capture();
         Dispatcher.UIThread.RunJobs();
@@ -389,17 +466,23 @@ public class ProcedureAttributesViewModelTests
     }
 
     [AvaloniaTheory]
-    [InlineData("ProcedureId", "default")]
-    [InlineData("HelpContextId", "42")]
-    [InlineData("Hide", "true")]
-    public void Unmeasured_fresh_Let_Get_attribute_only_placement_is_refused(string field, string value)
+    [InlineData("Let", "ProcedureId", "default", "VB_UserMemId = 0")]
+    [InlineData("Let", "Hide", "true", "VB_MemberFlags = \"40\"")]
+    [InlineData("Let", "UiDefault", "true", "VB_MemberFlags = \"200\"")]
+    [InlineData("Let", "HelpContextId", "42", "VB_HelpID = 42")]
+    [InlineData("Set", "ProcedureId", "default", "VB_UserMemId = 0")]
+    [InlineData("Set", "Hide", "true", "VB_MemberFlags = \"40\"")]
+    [InlineData("Set", "UiDefault", "true", "VB_MemberFlags = \"200\"")]
+    [InlineData("Set", "HelpContextId", "42", "VB_HelpID = 42")]
+    public void Attribute_only_edit_to_a_fresh_property_goes_under_its_first_accessor(string accessor,
+        string field, string value, string expected)
     {
-        var d = new Dialog(LetGet);
+        var source = accessor == "Let" ? LetGet
+            : "Public Property Set Rate(ByVal Value As Class2)\nEnd Property\n\nPublic Property Get Rate() As Class2\nEnd Property\n";
+        var d = new Dialog(source);
         d.SetField(field, value);
-        d.CanApply.Should().BeFalse();
-        d.ShowsRefusal("Str.Dialog.ProcedureAttributes.Refused.FreshProperty");
         d.Apply();
-        d.Text.Should().Be(LetGet);
+        d.Text.Should().Be(InsertAfterFirstLine(source, "Attribute Rate." + expected + "\n"));
     }
 
     [AvaloniaFact]

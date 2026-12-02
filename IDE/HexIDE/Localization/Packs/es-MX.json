@@ -2,5 +2,6 @@
   "name": "Spanish (Mexico)",
   "direction": "ltr",
   "strings": {
+    "Str.Designer.PasteAddedComponents": "Se agregó {0} a los componentes del proyecto {1}."
   }
 }

@@ -39,6 +39,10 @@ public partial class FindReplaceViewModelTests : IDisposable
     {
         var localization = Substitute.For<ILocalizationService>();
         localization.GetString(Arg.Any<string>()).Returns(call => call.Arg<string>());
+        localization.GetString("Str.FindReplace.Msg.RegionSearchedOneReplacement")
+            .Returns("The specified region has been searched. 1 replacement was made.");
+        localization.GetString("Str.FindReplace.Msg.RegionSearchedReplacements")
+            .Returns("The specified region has been searched. {0} replacements were made.");
         localization.GetString("Str.FindReplace.Msg.ReplacementsWithFilesLeftOut").Returns("{0} replaced; {1} files left out.");
         localization.GetString("Str.FindReplace.Msg.ScopeCurrentProject").Returns("Current Project ({0})");
         _documentDockService.OpenDocuments.Returns(_findOpen);
@@ -257,6 +261,64 @@ public partial class FindReplaceViewModelTests : IDisposable
         sut.Scope.Should().Be(FindScope.CurrentProject);
     }
 
+    // #6167, docs/vb6-fidelity-oracle/find-next-where-the-next-search-starts.md, A3 to A5.
+    // VB6 leaves the second match in Module3 when searching Up with a shorter replacement (A4).
+    [AvaloniaTheory]
+    [InlineData(FindDirection.Down, "X")]
+    [InlineData(FindDirection.Up, "X")]
+    [InlineData(FindDirection.Up, "cd")]
+    public async Task ReplaceAll_CurrentProject_AlsoReplacesTheFarSideMatchWhenSearchingUp(
+        FindDirection direction, string replacement)
+    {
+        var project = SearchProject("P");
+        var first = SearchModule(project, "Module1", "t = \"ab\"");
+        var second = SearchModule(project, "Module2", "u = \"ab\"");
+        var third = SearchModule(project, "Module3", "s = \"abab\"");
+        _findEditors.EditCode(third);
+        var active = _findOpen.OfType<CodeEditorViewModel>().Single();
+        active.CaretOffset = active.Document.Text.IndexOf("abab", StringComparison.Ordinal) + 2;
+        var sut = ProjectFind();
+        sut.ShowReplace = true;
+        sut.Scope = FindScope.CurrentProject;
+        sut.Direction = direction;
+        sut.SearchText = "ab";
+        sut.ReplaceText = replacement;
+
+        await sut.ReplaceAllAsync();
+
+        active.BufferBody.Should().Be($"s = \"{replacement}{replacement}\"");
+        _findOpen.OfType<CodeEditorViewModel>().Single(editor => editor.ModuleDefinition == first)
+            .BufferBody.Should().Be($"t = \"{replacement}\"");
+        _findOpen.OfType<CodeEditorViewModel>().Single(editor => editor.ModuleDefinition == second)
+            .BufferBody.Should().Be($"u = \"{replacement}\"");
+        await _windowManager.Received(1).MessageBox("The specified region has been searched. 4 replacements were made.",
+            null, MessageBoxButtons.Ok, MessageBoxIcon.Information);
+        await _windowManager.Received(1).MessageBox("Str.FindReplace.Msg.ConfirmAcrossFiles", sut.Title,
+            MessageBoxButtons.YesNo, MessageBoxIcon.Question);
+        _windowManager.ReceivedCalls().Should().HaveCount(2);
+    }
+
+    [AvaloniaFact]
+    public async Task ReplaceAll_AllProjects_ReportsOneReplacementInASiblingProject()
+    {
+        var first = SearchProject("First");
+        SearchModule(first, "Empty", "nothing");
+        var second = SearchProject("Second");
+        var module = SearchModule(second, "Hit", "needle");
+        _findProjects.CurrentGroup.Returns(new ProjectGroupDefinition("Group"));
+        var sut = ProjectFind();
+        sut.Scope = FindScope.AllProjects;
+        sut.ReplaceText = "changed";
+
+        await sut.ReplaceAllAsync();
+
+        _findOpen.OfType<CodeEditorViewModel>().Single(editor => editor.ModuleDefinition == module)
+            .BufferBody.Should().Be("changed");
+        await _windowManager.Received(1).MessageBox("The specified region has been searched. 1 replacement was made.",
+            null, MessageBoxButtons.Ok, MessageBoxIcon.Information);
+        _windowManager.ReceivedCalls().Should().ContainSingle();
+    }
+
     [AvaloniaTheory]
     [InlineData(false)]
     [InlineData(true)]
@@ -329,7 +391,7 @@ public partial class FindReplaceViewModelTests : IDisposable
         form.Code.Should().Be("needle");
         _findEditors.DidNotReceive().EditCode(form);
         await _windowManager.Received(1).MessageBox("2 replaced; 1 files left out.",
-            Arg.Any<string>(), MessageBoxButtons.Ok, MessageBoxIcon.Information);
+            null, MessageBoxButtons.Ok, MessageBoxIcon.Information);
         await _windowManager.DidNotReceive().MessageBox(Arg.Any<string>(), Arg.Any<string>(),
             MessageBoxButtons.YesNo, MessageBoxIcon.Question);
     }
