@@ -246,5 +246,88 @@ and its widest word plus any border:
 - other raster fonts, other sizes of MS Sans Serif in bold or italic, and bold italic together;
 - a display other than 15 twips a pixel;
 - which words go on which line with WordWrap. Only the line counts were read, not where each line broke;
-- a caption of only line breaks other than `vbCrLf`;
-- an AutoSize Label at design time.
+- a caption of only line breaks other than `vbCrLf`, since measured in the next section;
+- an AutoSize Label at design time, since measured in the next section.
+
+### Which changes resize an AutoSize Label, captions of only line breaks, and AutoSize in the designer (2026-12-02, #922, SP6)
+
+**The question.** The sections above measure a resize after a new caption, font or AutoSize. Which other property
+changes resize an AutoSize Label: Alignment, BorderStyle, WordWrap, UseMnemonic, or a font, caption or AutoSize the
+Label already has? What size does a caption made only of line breaks give, other than `vbCrLf` alone? And does VB6's
+designer resize an AutoSize Label at all?
+
+**The run-time probe.**
+- **The software:** VB6 SP6 6.00.9782 in the Win10 oracle guest, building with `/make` as native code and as p-code.
+- **The form:** a twips form at 15 twips a pixel holding 18 Labels. Each was AutoSize, MS Sans Serif 8.25, Caption
+  `Hello` (L5: `&File`), saved at a stale 3000 × 1000.
+- **The run:** `Form_Load` logged each Label's Left, Top, Width and Height before and after one change.
+- **The builds** logged the same lines, and L0, the control, matches the first table above.
+
+| Label | Change | Left, Top, Width, Height after (all from 3000 × 1000) |
+|---|---|---|
+| L0, the control | Caption `"Hello, world, a longer caption"` | 600, 105, **2055, 195** |
+| L1 | Alignment 1, Right Justify | 4600, 100, 3000, 1000: **no resize** |
+| L2 | Alignment 2, Center | 600, 1000, 3000, 1000: no resize |
+| L3 | BorderStyle 1, Fixed Single | 4605, 1005, **420, 255** |
+| L4 | WordWrap True | 600, 1905, **3000, 195** |
+| L5 | UseMnemonic False, Caption `&File` | 4600, 1900, 3000, 1000: no resize |
+| L6 | `FontName = FontName` | no resize |
+| L7 | `FontSize = FontSize` | no resize |
+| L8 | `FontBold = False`, already False | no resize |
+| L9 | `AutoSize = True`, already True | 4605, 3705, **360, 195** |
+| L17 | `Caption = "Hello"`, the caption it has | no resize |
+
+| Label | Caption set to | Width, Height |
+|---|---|---|
+| L16, the control | `vbCrLf` | 15, 390 |
+| L10, L11 | `vbLf`, `vbCr` | 15, 390 |
+| L12, L13, L14 | `vbLf & vbLf`, `vbCr & vbCr`, `vbCrLf & vbCrLf` | 15, 585 |
+| L15 | `vbLf & vbCr` | **15, 390** |
+
+**What these say:**
+- **A change that alters what's drawn resizes the Label.**
+  - **BorderStyle:** the Fixed Single row is 420 × 255, the size *A border adds to the width and the height alike*
+    gives for `Hello`.
+  - **WordWrap on:** only the height changed. The width stayed 3000, since WordWrap keeps the width and never narrows
+    it (*With WordWrap*, above).
+- **Alignment doesn't resize the Label,** although it decides which edge stays when something else does.
+- **UseMnemonic doesn't either,** though it changes the width a later resize would give (*A mnemonic follows
+  `UseMnemonic`*).
+- **Assigning the value a Label already has:**
+  - **No resize** for the same font name, size or bold, or the same caption. The caption row repeats the one above.
+  - **AutoSize is the exception:** `AutoSize = True` on a Label already AutoSize resizes it.
+- **A caption of only line breaks is one pixel wide,** as `vbCrLf` alone is. Its height is a line for the caption and
+  one more per break, 195 twips each.
+  - CR LF counts as one break, and so does LF then CR.
+  - A lone CR or a lone LF is a break of its own, so `vbCr & vbCr` is two.
+
+**The design-time probe.** VB6 SP6's IDE in the same guest. Each case opened a form holding one Label, `Hello` in
+MS Sans Serif 8.25 at Left 600, Top 600 and a stale 3000 × 1000, in a fresh vb6.exe. Then:
+1. Shift+F7 opened the designer, Tab selected the Label, and F4 focused the Properties window.
+2. Ctrl+Shift+C or Ctrl+Shift+A moved to the property's row, and the value was typed, then Enter.
+3. Ctrl+S saved, and the saved `.frm` was read.
+
+| Case | The designer | Saved |
+|---|---|---|
+| AutoSize True; opened, a code edit made the form dirty, saved | drew the Label at 3000 × 1000 | Width 3000, Height 1000: **not resized** |
+| AutoSize True; Caption typed as `Hello, world, a longer caption` | | Width **2055**, Height **195** |
+| AutoSize False; AutoSize set to True | | AutoSize True, Width **360**, Height **195** |
+
+**So VB6's designer resizes an AutoSize Label when you change it,** as a running program does, to the same sizes, but
+it never resizes one on opening a form. The stale size is kept and saved.
+
+**Not measured:**
+- the run-time changes above in the designer, other than Caption and AutoSize;
+- Undo after a designer resize;
+- a font changed through the designer's Font dialog;
+- a PictureBox at design time.
+
+**In HexIDE,** main `2a305dcc5`, read from the code, not run:
+- **AutoSize:** `LabelAutoSize.Set` resizes only when AutoSize goes from False to True
+  (`IDE/HexIDE.Runtime/BuiltinControls/LabelAutoSize.cs:18-24`). VB6 resizes on True assigned to True too.
+- **BorderStyle and WordWrap** restyle the Label without resizing it (`IDE/HexIDE.Runtime/BuiltinControls/VBLabel.axaml.cs:106-108`). VB6 resizes on both.
+- **The font:** it resizes only when the font differs (`IDE/HexIDE.Runtime/AvaloniaInterop/ControlFont.cs:136-144`), as VB6 does.
+- **Line breaks:** a caption of only line breaks other than `vbCrLf` refuses as not implemented
+  (`IDE/HexIDE.Runtime/BuiltinControls/LabelCaptionMetrics.cs:17-18`).
+- **The designer:** AutoSize is runtime only (`LabelAutoSize.cs:10`). Its designer keeps the saved size on a Caption
+  change, which `LabelAutoSizeDesignerTests` pins as unmeasured. VB6's designer resizes.

@@ -887,6 +887,7 @@ added afterwards.
 - [A free-standing StdFont: values of every type, and the font a Size, Charset or Name reads (2026-11-19, #4926, SP6)](a-free-standing-stdfonts-values-of-every-type.md)
 - [AutoSize on a Label and a PictureBox (2026-10-27, #922)](autosize-on-a-label-and-a-picturebox.md#autosize-on-a-label-and-a-picturebox-2026-10-27-922)
 - [What an AutoSize Label measures its caption by, and which edge stays (2026-11-19, #922, SP6)](autosize-on-a-label-and-a-picturebox.md#what-an-autosize-label-measures-its-caption-by-and-which-edge-stays-2026-11-19-922-sp6)
+- [Which changes resize an AutoSize Label, captions of only line breaks, and AutoSize in the designer (2026-12-02, #922, SP6)](autosize-on-a-label-and-a-picturebox.md#which-changes-resize-an-autosize-label-captions-of-only-line-breaks-and-autosize-in-the-designer-2026-12-02-922-sp6)
 - [An empty ListBox, an empty Image and a Label narrower than its caption, in VB6's designer and a run (2026-11-21, #927, #860, #921, SP6)](an-empty-listbox-an-empty-image-and-a-label-narrower-than-its-caption.md#an-empty-listbox-an-empty-image-and-a-label-narrower-than-its-caption-in-vb6s-designer-and-a-run-2026-11-21-927-860-921-sp6)
 - [An icon picture's size, and the image it draws (2026-11-14, #2626)](an-icon-pictures-size-and-the-image-it-draws.md#an-icon-pictures-size-and-the-image-it-draws-2026-11-14-2626)
 - [An empty Picture, and what SavePicture writes (2026-11-21, #992, SP6)](loadpicture-file-kinds-and-file-errors.md#an-empty-picture-and-what-savepicture-writes-2026-11-21-992-sp6)
