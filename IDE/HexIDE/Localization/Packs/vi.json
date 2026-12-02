@@ -1545,7 +1545,7 @@
     "Str.Dialog.ProcedureAttributes.Name": "_Tên:",
     "Str.Dialog.ProcedureAttributes.Description": "_Mô tả:",
     "Str.Dialog.ProcedureAttributes.HelpContextId": "ID ngữ cảnh trợ _giúp:",
-    "Str.Dialog.ProcedureAttributes.Advanced": "Nâng cao >>",
+    "Str.Dialog.ProcedureAttributes.Advanced": "Nâng _cao >>",
     "Str.Dialog.ProcedureAttributes.ProcedureId": "_ID thủ tục:",
     "Str.Dialog.ProcedureAttributes.None": "(Không)",
     "Str.Dialog.ProcedureAttributes.Default": "(Mặc định)",

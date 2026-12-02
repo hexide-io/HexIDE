@@ -1545,7 +1545,7 @@
     "Str.Dialog.ProcedureAttributes.Name": "_Pavadinimas:",
     "Str.Dialog.ProcedureAttributes.Description": "_Aprašas:",
     "Str.Dialog.ProcedureAttributes.HelpContextId": "_Žinyno konteksto ID:",
-    "Str.Dialog.ProcedureAttributes.Advanced": "Papildomai >>",
+    "Str.Dialog.ProcedureAttributes.Advanced": "Papil_domai >>",
     "Str.Dialog.ProcedureAttributes.ProcedureId": "Procedūros _ID:",
     "Str.Dialog.ProcedureAttributes.None": "(Nėra)",
     "Str.Dialog.ProcedureAttributes.Default": "(Numatytasis)",

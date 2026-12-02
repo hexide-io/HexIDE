@@ -1544,8 +1544,8 @@
     "Str.Dialog.ProcedureAttributes.Title": "Atributi procedure",
     "Str.Dialog.ProcedureAttributes.Name": "_Ime:",
     "Str.Dialog.ProcedureAttributes.Description": "_Opis:",
-    "Str.Dialog.ProcedureAttributes.HelpContextId": "_ID konteksta pomoći:",
-    "Str.Dialog.ProcedureAttributes.Advanced": "Napredno >>",
+    "Str.Dialog.ProcedureAttributes.HelpContextId": "I_D konteksta pomoći:",
+    "Str.Dialog.ProcedureAttributes.Advanced": "_Napredno >>",
     "Str.Dialog.ProcedureAttributes.ProcedureId": "ID _procedure:",
     "Str.Dialog.ProcedureAttributes.None": "(Nema)",
     "Str.Dialog.ProcedureAttributes.Default": "(Podrazumevano)",
@@ -1553,6 +1553,6 @@
     "Str.Dialog.ProcedureAttributes.UiDefault": "Podrazumevano za _korisnički interfejs",
     "Str.Dialog.ProcedureAttributes.Ok": "U redu",
     "Str.Dialog.ProcedureAttributes.Cancel": "Otkaži",
-    "Str.Dialog.ProcedureAttributes.Apply": "_Primeni"
+    "Str.Dialog.ProcedureAttributes.Apply": "Pri_meni"
   }
 }

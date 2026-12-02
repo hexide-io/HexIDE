@@ -1545,14 +1545,14 @@
     "Str.Dialog.ProcedureAttributes.Name": "_Nom:",
     "Str.Dialog.ProcedureAttributes.Description": "_Descripció:",
     "Str.Dialog.ProcedureAttributes.HelpContextId": "ID de context d’_ajuda:",
-    "Str.Dialog.ProcedureAttributes.Advanced": "Avançat >>",
+    "Str.Dialog.ProcedureAttributes.Advanced": "A_vançat >>",
     "Str.Dialog.ProcedureAttributes.ProcedureId": "ID del _procediment:",
     "Str.Dialog.ProcedureAttributes.None": "(Cap)",
     "Str.Dialog.ProcedureAttributes.Default": "(Per defecte)",
-    "Str.Dialog.ProcedureAttributes.Hide": "_Amaga aquest membre",
+    "Str.Dialog.ProcedureAttributes.Hide": "Ama_ga aquest membre",
     "Str.Dialog.ProcedureAttributes.UiDefault": "Predeterminat de la interfície d’_usuari",
     "Str.Dialog.ProcedureAttributes.Ok": "D’acord",
     "Str.Dialog.ProcedureAttributes.Cancel": "Cancel·la",
-    "Str.Dialog.ProcedureAttributes.Apply": "_Aplica"
+    "Str.Dialog.ProcedureAttributes.Apply": "Ap_lica"
   }
 }

@@ -1545,7 +1545,7 @@
     "Str.Dialog.ProcedureAttributes.Name": "_Naam:",
     "Str.Dialog.ProcedureAttributes.Description": "_Beschrijving:",
     "Str.Dialog.ProcedureAttributes.HelpContextId": "_Help-context-id:",
-    "Str.Dialog.ProcedureAttributes.Advanced": "Geavanceerd >>",
+    "Str.Dialog.ProcedureAttributes.Advanced": "Ge_avanceerd >>",
     "Str.Dialog.ProcedureAttributes.ProcedureId": "_Procedure-id:",
     "Str.Dialog.ProcedureAttributes.None": "(Geen)",
     "Str.Dialog.ProcedureAttributes.Default": "(Standaard)",

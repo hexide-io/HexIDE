@@ -1545,7 +1545,7 @@
     "Str.Dialog.ProcedureAttributes.Name": "_Nome:",
     "Str.Dialog.ProcedureAttributes.Description": "_Descrição:",
     "Str.Dialog.ProcedureAttributes.HelpContextId": "_ID de contexto de ajuda:",
-    "Str.Dialog.ProcedureAttributes.Advanced": "Avançado >>",
+    "Str.Dialog.ProcedureAttributes.Advanced": "A_vançado >>",
     "Str.Dialog.ProcedureAttributes.ProcedureId": "ID do _procedimento:",
     "Str.Dialog.ProcedureAttributes.None": "(Nenhum)",
     "Str.Dialog.ProcedureAttributes.Default": "(Predefinido)",
