@@ -1,8 +1,7 @@
 namespace HexIDE.Tests.Infrastructure;
 
 /// <summary>
-/// <c>hover</c>'s <c>modifiers</c> names its words and the key a document link wants (#5494). A caller on a Mac needs
-/// Cmd, and <c>press_key</c>'s own description doesn't mention it, so this parameter is where a caller learns it.
+/// <c>hover</c>'s <c>modifiers</c> names its words and the key a document link wants (#5494).
 /// </summary>
 [ToolDescription]
 public class HoverModifiersDescriptionTests
