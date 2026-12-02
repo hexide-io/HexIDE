@@ -947,6 +947,46 @@ drags, so undoing and redoing an earlier drag cannot silently discard the interv
 [#6](https://github.com/hexide-io/HexIDE/issues/6), [#6080](https://github.com/hexide-io/HexIDE/issues/6080),
 [oracle PR #6058](https://github.com/hexide-io/HexIDE/pull/6058), [oracle PR #6079](https://github.com/hexide-io/HexIDE/pull/6079)
 
+### Requirement: Select the nearest control with a plain arrow key
+
+With focus and a selection in the designer, an unmodified arrow key SHALL be handled by the designer.
+It SHALL search selectable siblings of the last control added to the selection in the direction of the key.
+To qualify, a sibling's near edge SHALL be at or beyond the starting control's far edge, and its gap
+on the perpendicular axis SHALL be at most its gap in the arrow's direction. Overlap on the perpendicular
+axis counts as a gap of zero. The smallest gap in the arrow's direction wins, with ties resolved by the
+order the designer writes the controls to the file. Labels and Lines participate, and children on a
+designer page that is not showing are excluded. The key SHALL leave geometry and undo history intact.
+The measured rightward rule is mirrored for the other directions.
+[VB6 SP6 measurements for #6057](../../../docs/vb6-fidelity-oracle/what-vb6s-properties-window-shows-a-position-in.md#which-control-a-plain-arrow-key-selects-2026-12-01-6057-design-time-ide-sp6)
+
+#### Scenario: The nearer sibling is at a diagonal
+
+- **GIVEN** a sibling 600 twips to the right and 600 twips below the selected control, by their facing edges
+- **AND** an aligned sibling 1800 twips to the right
+- **WHEN** Right is pressed without modifiers
+- **THEN** the diagonal sibling alone is selected
+
+#### Scenario: Equal gaps in the arrow's direction
+
+- **GIVEN** two qualifying siblings equally far to the right of the selected control
+- **WHEN** Right is pressed without modifiers
+- **THEN** the sibling written first in the file is selected even if its TabIndex is higher
+
+#### Scenario: The selection contains several controls
+
+- **WHEN** a plain arrow reaches a sibling of the last control added to the selection
+- **THEN** the reached sibling alone is selected
+
+#### Scenario: No sibling qualifies or the form itself is selected
+
+- **WHEN** a plain arrow is pressed with no qualifying sibling in the starting control's container, or with the form selected
+- **THEN** the designer keeps the selection and consumes the key
+
+#### Scenario: A control is being dragged
+
+- **WHEN** a plain arrow is pressed during a move or resize drag
+- **THEN** the designer consumes the key and keeps the selection until the drag ends
+
 ### Requirement: Menu Editor name validation
 
 The Menu Editor SHALL validate applied rows when OK is pressed, keep the dialog open on a refusal,
