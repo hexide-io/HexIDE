@@ -597,17 +597,7 @@ public partial class FindReplaceViewModel : ObservableObject, IDialog
         foreach (var target in targets)
             count += ReplaceAllIn(target);
 
-        var message = leftOut > 0
-                ? string.Format(_localization.GetString("Str.FindReplace.Msg.ReplacementsWithFilesLeftOut"), count, leftOut)
-                : skipped > 0
-                ? string.Format(_localization.GetString("Str.FindReplace.Msg.ReplacementsSkippingReadOnlyText"), count, skipped)
-                : count > 0
-                ? string.Format(_localization.GetString("Str.FindReplace.Msg.ReplacementsMade"), count)
-                : string.Format(_localization.GetString("Str.FindReplace.Msg.NotFound"), SearchText);
-        if (leftOut > 0 && skipped > 0)
-            message += Environment.NewLine + string.Format(
-                _localization.GetString("Str.FindReplace.Msg.ReplacementsSkippingReadOnlyText"), count, skipped);
-        await ReportReplaceAllAsync(message);
+        await ReportReplaceAllAsync(count, skipped, leftOut);
     }
 
     private async Task ReplaceAllInRegionAsync(ISearchableDocument editor)
@@ -619,16 +609,7 @@ public partial class FindReplaceViewModel : ObservableObject, IDialog
         var (count, wrapped) = editor.IsReadOnlyDocument ? (0, true) : await ReplaceAllWithWrapAsync(editor);
         if (count == 0 && !wrapped) return;
 
-        var message = skipped > 0
-            ? string.Format(_localization.GetString("Str.FindReplace.Msg.ReplacementsSkippingReadOnlyText"), count, skipped)
-            : count switch
-            {
-                0 => string.Format(_localization.GetString("Str.FindReplace.Msg.NotFound"), SearchText),
-                1 => _localization.GetString("Str.FindReplace.Msg.RegionSearchedOneReplacement"),
-                _ => string.Format(_localization.GetString("Str.FindReplace.Msg.RegionSearchedReplacements"), count)
-            };
-        // VB6's box is titled with the IDE's name, as the wrap prompt is (B1).
-        await _windowManager.MessageBox(message, buttons: MessageBoxButtons.Ok, icon: MessageBoxIcon.Information);
+        await ReportReplaceAllAsync(count, skipped);
     }
 
     /// <returns>The replacements made, and whether the developer chose to continue from the other end.</returns>
@@ -665,11 +646,22 @@ public partial class FindReplaceViewModel : ObservableObject, IDialog
         }
     }
 
-    private Task<MessageBoxResult> ReportReplaceAllAsync(string message) =>
-        _windowManager.MessageBox(message,
-            _localization.GetString("Str.FindReplace.Msg.TitleReplace"),
-            MessageBoxButtons.Ok,
-            MessageBoxIcon.Information);
+    private Task<MessageBoxResult> ReportReplaceAllAsync(int count, int skipped, int leftOut = 0)
+    {
+        var message = (leftOut, skipped, count) switch
+        {
+            (> 0, _, _) => string.Format(_localization.GetString("Str.FindReplace.Msg.ReplacementsWithFilesLeftOut"), count, leftOut),
+            (_, > 0, _) => string.Format(_localization.GetString("Str.FindReplace.Msg.ReplacementsSkippingReadOnlyText"), count, skipped),
+            (_, _, 0) => string.Format(_localization.GetString("Str.FindReplace.Msg.NotFound"), SearchText),
+            (_, _, 1) => _localization.GetString("Str.FindReplace.Msg.RegionSearchedOneReplacement"),
+            _ => string.Format(_localization.GetString("Str.FindReplace.Msg.RegionSearchedReplacements"), count)
+        };
+        if (leftOut > 0 && skipped > 0)
+            message += Environment.NewLine + string.Format(
+                _localization.GetString("Str.FindReplace.Msg.ReplacementsSkippingReadOnlyText"), count, skipped);
+        // VB6's box is titled with the IDE's name, as the wrap prompt is (B1).
+        return _windowManager.MessageBox(message, buttons: MessageBoxButtons.Ok, icon: MessageBoxIcon.Information);
+    }
 
     private int ProtectedMatchesInScope(ISearchableDocument active)
     {

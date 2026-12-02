@@ -1151,7 +1151,6 @@
     "Str.FindReplace.Msg.NotFound": "Der Suchtext '{0}' wurde nicht gefunden.",
     "Str.FindReplace.Msg.ReadOnlyTextOnly": "Der Suchtext '{0}' kommt nur in schreibgeschütztem Text vor, den die Suche überspringt, da ihn nur die IDE ändert.",
     "Str.FindReplace.Msg.ReplacementsSkippingReadOnlyText": "{0} Ersetzung(en) vorgenommen; {1} Treffer in schreibgeschütztem Text übersprungen, den nur die IDE ändert.",
-    "Str.FindReplace.Msg.ReplacementsMade": "{0} Ersetzung(en) vorgenommen.",
     "Str.FindReplace.Msg.ReplacementsWithFilesLeftOut": "{0} Ersetzungen vorgenommen; {1} Dateien ausgelassen, da HexIDE sie noch nicht originalgetreu speichern kann.",
     "Str.FindReplace.Msg.InvalidPattern": "Ungültige Musterzeichenfolge",
     "Str.FindReplace.Msg.UnmatchedBrackets": "Nicht übereinstimmende eckige Klammern in der Suchzeichenfolge",

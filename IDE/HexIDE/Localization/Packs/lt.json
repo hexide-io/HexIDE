@@ -1132,7 +1132,6 @@
     "Str.FindReplace.Msg.NotFound": "Ieškomas tekstas „{0}“ nerastas.",
     "Str.FindReplace.Msg.ReadOnlyTextOnly": "Ieškomas tekstas '{0}' yra tik skaityti skirtame tekste, kurį paieška praleidžia, nes jį keičia tik IDE.",
     "Str.FindReplace.Msg.ReplacementsSkippingReadOnlyText": "Atlikta pakeitimų: {0}; praleista atitikmenų tik skaityti skirtame tekste, kurį keičia tik IDE: {1}.",
-    "Str.FindReplace.Msg.ReplacementsMade": "Atlikta pakeitimų: {0}.",
     "Str.FindReplace.Msg.ReplacementsWithFilesLeftOut": "Atlikta pakeitimų: {0}; praleista failų: {1}, nes HexIDE dar negali jų tiksliai išsaugoti.",
     "Str.FindReplace.Msg.InvalidPattern": "Netinkama šablono eilutė",
     "Str.FindReplace.Msg.UnmatchedBrackets": "Nesuporuoti laužtiniai skliaustai paieškos eilutėje",

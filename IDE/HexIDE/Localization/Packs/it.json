@@ -1132,7 +1132,6 @@
     "Str.FindReplace.Msg.NotFound": "Il testo cercato '{0}' non è stato trovato.",
     "Str.FindReplace.Msg.ReadOnlyTextOnly": "Il testo cercato '{0}' compare solo nel testo di sola lettura, che la ricerca ignora perché solo l'IDE lo modifica.",
     "Str.FindReplace.Msg.ReplacementsSkippingReadOnlyText": "{0} sostituzioni effettuate; {1} corrispondenze ignorate nel testo di sola lettura, che solo l'IDE modifica.",
-    "Str.FindReplace.Msg.ReplacementsMade": "{0} sostituzione/i effettuata/e.",
     "Str.FindReplace.Msg.ReplacementsWithFilesLeftOut": "{0} sostituzioni effettuate; {1} file esclusi perché HexIDE non può ancora salvarli fedelmente.",
     "Str.FindReplace.Msg.InvalidPattern": "Stringa del modello non valida",
     "Str.FindReplace.Msg.UnmatchedBrackets": "Parentesi quadre non abbinate nella stringa di ricerca",

@@ -1165,7 +1165,6 @@
     "Str.FindReplace.Msg.NotFound": "Traženi tekst '{0}' nije pronađen.",
     "Str.FindReplace.Msg.ReadOnlyTextOnly": "Traženi tekst '{0}' pojavljuje se samo u tekstu samo za čitanje, koji pretraživanje preskače jer ga mijenja samo IDE.",
     "Str.FindReplace.Msg.ReplacementsSkippingReadOnlyText": "Izvršeno zamjena: {0}; preskočeno podudaranja: {1} u tekstu samo za čitanje, koji mijenja samo IDE.",
-    "Str.FindReplace.Msg.ReplacementsMade": "Izvršeno zamjena: {0}.",
     "Str.FindReplace.Msg.ReplacementsWithFilesLeftOut": "Izvršeno {0} zamjena; izostavljeno {1} datoteka jer ih HexIDE još ne može vjerno spremiti.",
     "Str.FindReplace.Msg.InvalidPattern": "Nevaljan niz uzorka",
     "Str.FindReplace.Msg.UnmatchedBrackets": "Neuparene uglate zagrade u nizu za pretraživanje",

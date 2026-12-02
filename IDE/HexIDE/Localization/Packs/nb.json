@@ -1132,7 +1132,6 @@
     "Str.FindReplace.Msg.NotFound": "Søketeksten «{0}» ble ikke funnet.",
     "Str.FindReplace.Msg.ReadOnlyTextOnly": "Søketeksten '{0}' finnes bare i skrivebeskyttet tekst, som søket hopper over fordi bare IDE-et endrer den.",
     "Str.FindReplace.Msg.ReplacementsSkippingReadOnlyText": "{0} erstatninger utført; {1} treff hoppet over i skrivebeskyttet tekst, som bare IDE-et endrer.",
-    "Str.FindReplace.Msg.ReplacementsMade": "{0} erstatning(er) utført.",
     "Str.FindReplace.Msg.ReplacementsWithFilesLeftOut": "{0} erstatninger utført; {1} filer utelatt fordi HexIDE ennå ikke kan lagre dem trofast.",
     "Str.FindReplace.Msg.InvalidPattern": "Ugyldig mønsterstreng",
     "Str.FindReplace.Msg.UnmatchedBrackets": "Hakeparenteser uten motstykke i søkestrengen",

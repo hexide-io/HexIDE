@@ -1098,7 +1098,6 @@
     "Str.FindReplace.Msg.NotFound": "Ez da aurkitu '{0}' bilaketa-testua.",
     "Str.FindReplace.Msg.ReadOnlyTextOnly": "Bilatutako '{0}' testua irakurtzeko soilik den testuan baino ez da agertzen; bilaketak saltatu egiten du, IDEak soilik aldatzen duelako.",
     "Str.FindReplace.Msg.ReplacementsSkippingReadOnlyText": "{0} ordezkapen egin dira; {1} bat-etortze saltatu dira irakurtzeko soilik den testuan, IDEak soilik aldatzen duenean.",
-    "Str.FindReplace.Msg.ReplacementsMade": "{0} ordezkapen egin dira.",
     "Str.FindReplace.Msg.ReplacementsWithFilesLeftOut": "{0} ordezkapen egin dira; {1} fitxategi baztertu dira, HexIDEk oraindik ezin dituelako zehaztasunez gorde.",
     "Str.FindReplace.Msg.InvalidPattern": "Eredu-kate baliogabea",
     "Str.FindReplace.Msg.UnmatchedBrackets": "Parekatu gabeko kortxeteak bilaketa-katean",

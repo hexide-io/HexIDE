@@ -1098,7 +1098,6 @@
     "Str.FindReplace.Msg.NotFound": "Το κείμενο αναζήτησης '{0}' δεν βρέθηκε.",
     "Str.FindReplace.Msg.ReadOnlyTextOnly": "Το κείμενο αναζήτησης '{0}' εμφανίζεται μόνο σε κείμενο μόνο για ανάγνωση, το οποίο η αναζήτηση παραλείπει επειδή το αλλάζει μόνο το IDE.",
     "Str.FindReplace.Msg.ReplacementsSkippingReadOnlyText": "Έγιναν {0} αντικαταστάσεις· παραλείφθηκαν {1} αντιστοιχίες σε κείμενο μόνο για ανάγνωση, το οποίο αλλάζει μόνο το IDE.",
-    "Str.FindReplace.Msg.ReplacementsMade": "Έγιναν {0} αντικαταστάσεις.",
     "Str.FindReplace.Msg.ReplacementsWithFilesLeftOut": "Έγιναν {0} αντικαταστάσεις· παραλείφθηκαν {1} αρχεία επειδή το HexIDE δεν μπορεί ακόμη να τα αποθηκεύσει πιστά.",
     "Str.FindReplace.Msg.InvalidPattern": "Μη έγκυρη συμβολοσειρά μοτίβου",
     "Str.FindReplace.Msg.UnmatchedBrackets": "Μη αντιστοιχισμένες αγκύλες στη συμβολοσειρά αναζήτησης",

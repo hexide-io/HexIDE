@@ -1131,7 +1131,6 @@
     "Str.FindReplace.Msg.NotFound": "Hledaný text „{0}“ nebyl nalezen.",
     "Str.FindReplace.Msg.ReadOnlyTextOnly": "Hledaný text '{0}' se vyskytuje pouze v textu jen pro čtení, který hledání přeskakuje, protože jej mění pouze IDE.",
     "Str.FindReplace.Msg.ReplacementsSkippingReadOnlyText": "Provedeno {0} nahrazení; přeskočeno {1} shod v textu jen pro čtení, který mění pouze IDE.",
-    "Str.FindReplace.Msg.ReplacementsMade": "Provedeno nahrazení: {0}.",
     "Str.FindReplace.Msg.ReplacementsWithFilesLeftOut": "Provedeno {0} nahrazení; vynecháno {1} souborů, protože je HexIDE zatím nedokáže věrně uložit.",
     "Str.FindReplace.Msg.InvalidPattern": "Neplatný řetězec vzoru",
     "Str.FindReplace.Msg.UnmatchedBrackets": "Nespárované hranaté závorky ve vyhledávacím řetězci",

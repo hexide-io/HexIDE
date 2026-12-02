@@ -1132,7 +1132,6 @@
     "Str.FindReplace.Msg.NotFound": "Meklējamais teksts '{0}' netika atrasts.",
     "Str.FindReplace.Msg.ReadOnlyTextOnly": "Meklējamais teksts '{0}' ir atrodams tikai tikai lasāmā tekstā, kuru meklēšana izlaiž, jo to maina tikai IDE.",
     "Str.FindReplace.Msg.ReplacementsSkippingReadOnlyText": "Veikto aizstāšanu skaits: {0}; tikai lasāmā tekstā izlaisto atbilstību skaits: {1}, jo to maina tikai IDE.",
-    "Str.FindReplace.Msg.ReplacementsMade": "Veikto aizstāšanu skaits: {0}.",
     "Str.FindReplace.Msg.ReplacementsWithFilesLeftOut": "Veiktas {0} aizstāšanas; izlaisti {1} faili, jo HexIDE vēl nevar tos precīzi saglabāt.",
     "Str.FindReplace.Msg.InvalidPattern": "Nederīga raksta virkne",
     "Str.FindReplace.Msg.UnmatchedBrackets": "Nesapārotas kvadrātiekavas meklēšanas virknē",

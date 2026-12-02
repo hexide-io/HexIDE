@@ -1132,7 +1132,6 @@
     "Str.FindReplace.Msg.NotFound": "Teks pencarian '{0}' tidak ditemukan.",
     "Str.FindReplace.Msg.ReadOnlyTextOnly": "Teks pencarian '{0}' hanya muncul dalam teks hanya-baca, yang dilewati pencarian karena hanya IDE yang mengubahnya.",
     "Str.FindReplace.Msg.ReplacementsSkippingReadOnlyText": "{0} penggantian dibuat; {1} kecocokan dilewati dalam teks hanya-baca, yang hanya diubah oleh IDE.",
-    "Str.FindReplace.Msg.ReplacementsMade": "{0} penggantian dilakukan.",
     "Str.FindReplace.Msg.ReplacementsWithFilesLeftOut": "{0} penggantian dilakukan; {1} berkas dilewati karena HexIDE belum dapat menyimpannya secara akurat.",
     "Str.FindReplace.Msg.InvalidPattern": "String pola tidak valid",
     "Str.FindReplace.Msg.UnmatchedBrackets": "Kurung siku tidak berpasangan dalam string pencarian",
