@@ -42,6 +42,22 @@ public sealed class ProjectReferenceWorkspaceTests : IDisposable
             .Which.Name.Should().Be("Lib");
     }
 
+    public static bool LinksOnWindows => HexIDE.Tests.Projects.ShortNameReachTests.LinksOnWindows;
+
+    // The line reaches Lib only through a folder link to a share, so the check refuses it. Nothing here holds a "~", so
+    // nothing asks that host: the walk reads the link's own target, and matching compares text.
+    [Fact(Skip = "Needs symbolic links on Windows", SkipUnless = nameof(LinksOnWindows))]
+    public void A_reference_through_a_link_that_leaves_names_no_project()
+    {
+        Directory.CreateSymbolicLink(Path.Combine(dir, "lnk"), @"\\192.0.2.118\s");
+        var app = ProjectIn("App", "App");
+        var lib = TestHelpers.CreateProject("Lib");
+        lib.AbsolutePath = Path.Combine(dir, "lnk", "Lib", "Lib.vbp");
+        app.UnknownPreSectionLines.Add((0, @"Reference=*\A..\lnk\Lib\Lib.vbp"));
+
+        SnapshotOf("App", app, lib).References.Should().NotContain(reference => reference.IsProject);
+    }
+
     [Fact]
     public void A_reference_to_no_loaded_project_names_none()
     {

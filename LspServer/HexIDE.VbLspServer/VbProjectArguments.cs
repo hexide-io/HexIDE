@@ -99,7 +99,9 @@ internal sealed class VbProjectArguments
             cache[projectPath] = (info.LastWriteTimeUtc, info.Length, project);
             return project;
         }
-        catch (Exception e) when (e is IOException or UnauthorizedAccessException)
+        // An item line no path can be made from, such as one holding a NUL, is the file's fault, not the document's: the
+        // project gives it nothing, and the document still opens.
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException or ArgumentException)
         {
             return null;
         }

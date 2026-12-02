@@ -115,10 +115,14 @@ internal static class LocalPath
     /// <summary>
     /// <paramref name="path"/> made full to compare with another, in place of GetFullPath on a path someone else chose
     /// (#6120): by text (<see cref="FullPath"/>), with its short names expanded only once the walk keeps it on this computer
-    /// (<see cref="ExpandedIfLocal"/>). Compare two with <see cref="HostFilePath.Comparer"/>, not HostFilePath.Equals, which
-    /// makes both full with GetFullPath again.
+    /// or on <paramref name="share"/> (<see cref="ExpandedIfLocal"/>). Compare two with <see cref="HostFilePath.Comparer"/>,
+    /// not HostFilePath.Equals, which makes both full with GetFullPath again.
     /// </summary>
-    internal static string Comparable(string path) => ExpandedIfLocal(FullPath(path));
+    /// <param name="path">The path to compare.</param>
+    /// <param name="share">The share a project was opened from (<see cref="ShareOf"/> of its folder), whose paths are then
+    /// expanded too, as they are when the project's own members are; null for none. Without it, two spellings of one file
+    /// on that share compare as two.</param>
+    internal static string Comparable(string path, string? share = null) => ExpandedIfLocal(FullPath(path), share);
 
     // A character from the private use area that appears in neither path, to stand in for "~" while GetFullPath works.
     private static char StandIn(string path, string? other)

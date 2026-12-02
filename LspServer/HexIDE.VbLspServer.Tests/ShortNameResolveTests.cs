@@ -62,6 +62,25 @@ public class ShortNameResolveTests
         finally { Directory.Delete(dir, true); }
     });
 
+    // An item line no path can be made from is the project file's fault: the document beside it still opens, with nothing
+    // from that project (#6120).
+    [Fact]
+    public void A_project_file_with_an_item_line_holding_a_NUL_gives_the_document_nothing()
+    {
+        var dir = Directory.CreateTempSubdirectory("hexide-lsp-nul-vbp-").FullName;
+        try
+        {
+            File.WriteAllText(Path.Combine(dir, "P.vbp"), "Type=Exe\nModule=Mod1; Mod1.bas\nModule=Bad; a\0b.bas\nCondComp=\"ARG = 5\"\n");
+            var mod1 = Path.Combine(dir, "Mod1.bas");
+            File.WriteAllText(mod1, "Attribute VB_Name = \"Mod1\"\n");
+
+            var context = () => new VbProjectArguments().ForPath(mod1);
+
+            context.Should().NotThrow().Which.Should().Be(VbCompilationContext.NoProject);
+        }
+        finally { Directory.Delete(dir, true); }
+    }
+
     // A project file beside a document that is itself a link isn't read: one to a share has Windows contact that host as
     // the document opens (#6120). This one leads somewhere local, so reading it would give the document its arguments.
     [Fact(Skip = "Needs symbolic links", SkipUnless = nameof(CanLink))]
