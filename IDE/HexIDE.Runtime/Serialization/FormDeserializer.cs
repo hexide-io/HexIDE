@@ -422,6 +422,18 @@ public class FormDeserializer
             // Known properties whose value could not be read, kept as raw lines below.
             var unparsedKnownNames = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
             var readableNames = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+            List<string>? pendingDuplicateRecovery = null;
+            var recoveredTabIndex = false;
+
+            void KeepUnreadableProperty(string name, bool isDuplicate)
+            {
+                // Kept as written, so a save puts it back rather than losing it: for example,
+                // an invalid system colour outside &H80000000 to &H80000018.
+                unparsedKnownNames.Add(name);
+                if (isDuplicate)
+                    form.MarkUnfaithfulToSave(UnfaithfulSaveCause.UnreadableDuplicateProperty,
+                        $"Property {name} in {serializedComponent.Name} has an unreadable duplicate value.");
+            }
 
             var assignments = serializedComponent.PropertyAssignments.Count > 0
                 ? serializedComponent.PropertyAssignments
@@ -472,11 +484,7 @@ public class FormDeserializer
                     _ => null,
                 };
                 if (clientAxis is not null)
-                {
-                    if (parent is null && TryReadNumber(serializedProperty.Value, out var clientTwips))
-                        rootClientRect[clientAxis] = clientTwips;
                     propertyName = clientAxis;
-                }
                 else if (parent is null && propertyName is "Left" or "Top" or "Width" or "Height")
                 {
                     if (TryReadNumber(serializedProperty.Value, out var outerTwips))
@@ -524,6 +532,40 @@ public class FormDeserializer
                     continue; // unknown property — preserved verbatim by OrderedRawProperties loop below
 
                 var val = serializedProperty.Value;
+                var (rawText, sourceLine) = assignmentIndex < serializedComponent.PropertyValueTexts.Count
+                    ? serializedComponent.PropertyValueTexts[assignmentIndex] : default;
+                var isDuplicate = duplicatedNames.Contains(serializedProperty.Key);
+                var propertyType = propertyClass.PropertyType;
+                var refusedWord = isDuplicate && propertyType != typeof(string) && propertyType != typeof(bool)
+                    && IsRefusedDuplicateWord(rawText);
+                var readSuccessfully = true;
+                void InvalidValue()
+                {
+                    readSuccessfully = false;
+                    errorSink.LogError("Str.ProjectLoad.InvalidValue", "Property {0} in {1} had an invalid value.", serializedProperty.Key, serializedComponent.Name);
+                    // #4317 / oracle PR #4987 scopes the refused texts. Oracle PRs #6135 and #6145
+                    // cover failed lines in either order, duplicates with no readable line, and the four words.
+                    if (isDuplicate && !string.IsNullOrEmpty(rawText) && propertyType != typeof(string)
+                        && (propertyType != typeof(bool) || readableNames.Contains(serializedProperty.Key))
+                        && (refusedWord || rawText[0] == '"'
+                            || char.IsLetter(rawText[0]) && val is string text && !IsNonFiniteNumber(text)
+                            || rawText[0] == '&' && (propertyType == typeof(float) || propertyType == typeof(double))))
+                    {
+                        (pendingDuplicateRecovery ??= []).Add(serializedProperty.Key);
+                        recoveredTabIndex |= propertyClass == VBProperties.TabIndexProperty;
+                        return;
+                    }
+                    KeepUnreadableProperty(serializedProperty.Key, isDuplicate);
+                }
+                // ParseValue reads True and False as integers, which could reach geometry or an enum.
+                if (refusedWord)
+                {
+                    InvalidValue();
+                    continue;
+                }
+                if (clientAxis is not null && parent is null && TryReadNumber(val, out var clientTwips))
+                    rootClientRect[clientAxis] = clientTwips;
+
                 // Outside the measured six form styles, keep the raw line and its existing reader (#1596).
                 if (propertyClass == VBProperties.FormBorderStyleProperty && val is not (int and >= 0 and <= 5))
                 {
@@ -539,32 +581,6 @@ public class FormDeserializer
                 {
                     val = 0;
                     LogPropertyNotSet(propertyName);
-                }
-                var (rawText, sourceLine) = assignmentIndex < serializedComponent.PropertyValueTexts.Count
-                    ? serializedComponent.PropertyValueTexts[assignmentIndex] : default;
-                var readSuccessfully = true;
-                void InvalidValue()
-                {
-                    readSuccessfully = false;
-                    errorSink.LogError("Str.ProjectLoad.InvalidValue", "Property {0} in {1} had an invalid value.", serializedProperty.Key, serializedComponent.Name);
-                    // #4317 / oracle PR #4987: recover only refused text after a readable line. VB6's
-                    // duplicate recovery for non-finite numeric words is unmeasured (#4988).
-                    if (readableNames.Contains(serializedProperty.Key) && !string.IsNullOrEmpty(rawText)
-                        && propertyClass.PropertyType != typeof(string)
-                        && (rawText[0] == '"'
-                            || char.IsLetter(rawText[0]) && val is string text && !IsNonFiniteNumber(text)
-                            || rawText[0] == '&' && (propertyClass.PropertyType == typeof(float)
-                                || propertyClass.PropertyType == typeof(double))))
-                    {
-                        form.LoadedWithErrors = true;
-                        return;
-                    }
-                    // Kept as written, so a save puts it back rather than losing it: for example,
-                    // an invalid system colour outside &H80000000 to &H80000018.
-                    unparsedKnownNames.Add(serializedProperty.Key);
-                    if (duplicatedNames.Contains(serializedProperty.Key))
-                        form.MarkUnfaithfulToSave(UnfaithfulSaveCause.UnreadableDuplicateProperty,
-                            $"Property {serializedProperty.Key} in {serializedComponent.Name} has an unreadable duplicate value.");
                 }
                 if (componentClass is MenuComponentClass
                     && (propertyClass == VBProperties.HelpContextIDProperty || propertyClass == MenuComponentClass.NegotiatePositionProperty))
@@ -784,6 +800,19 @@ public class FormDeserializer
                     readableNames.Add(serializedProperty.Key);
             }
 
+            // A later line can supply the value. Without one, keep the hold until a missing
+            // property loads with VB6's value (#6147, #6152).
+            if (pendingDuplicateRecovery is not null)
+            {
+                foreach (var name in pendingDuplicateRecovery)
+                {
+                    if (readableNames.Contains(name))
+                        form.LoadedWithErrors = true;
+                    else
+                        KeepUnreadableProperty(name, isDuplicate: true);
+                }
+            }
+
             // Style is known now even when it follows the record citations in the file.
             if (lastRecord is not null
                 && (componentClass is ListBoxComponentClass
@@ -925,12 +954,16 @@ public class FormDeserializer
                     SimpleComboHeights.Snap(instance.GetPropertyOrDefault(VBProperties.HeightProperty), comboMetrics));
 
             // Only saved lines participate: an absent TabIndex retains its class default (#4843).
+            // The parser's final entry can be a refused duplicate. The model then holds the last
+            // readable index, if the file had one.
             if (parent is not null
                 && (componentClass is not UserControlComponentClass userClass
                     || !userClass.Setting("InvisibleAtRuntime")
                     && (userClass.Setting("CanGetFocus", true) || userClass.Setting("ForwardFocus")))
-                && serializedComponent.Properties.Any(p =>
-                    p.Key.Equals("TabIndex", StringComparison.OrdinalIgnoreCase) && p.Value is int))
+                && (recoveredTabIndex
+                    ? instance.TryGetProperty(VBProperties.TabIndexProperty, out _)
+                    : serializedComponent.Properties.Any(p =>
+                        p.Key.Equals("TabIndex", StringComparison.OrdinalIgnoreCase) && p.Value is int)))
             {
                 if (componentClass.Properties.Contains(VBProperties.TabIndexProperty))
                     tabIndexes.Add((instance.GetPropertyOrDefault(VBProperties.TabIndexProperty),
@@ -1094,6 +1127,18 @@ public class FormDeserializer
                 return spelling;
         }
         return componentClass.PropertiesByName.TryGetValue(name, out var property) ? property.Name : name;
+    }
+
+    private static bool IsRefusedDuplicateWord(string? rawText)
+    {
+        var word = rawText.AsSpan();
+        var comment = word.IndexOf('\'');
+        if (comment >= 0)
+            word = word[..comment].TrimEnd();
+        return word.Equals("True", StringComparison.OrdinalIgnoreCase)
+            || word.Equals("False", StringComparison.OrdinalIgnoreCase)
+            || word.Equals("NaN", StringComparison.OrdinalIgnoreCase)
+            || word.Equals("Infinity", StringComparison.OrdinalIgnoreCase);
     }
 
     private static bool IsNonFiniteNumber(string text)
