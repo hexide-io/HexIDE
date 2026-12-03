@@ -828,7 +828,7 @@ public class FormDeserializer
 
             if (mayDefaultClientRectangle && (recoveredDefaultHeight || ReadableOrMissing("ClientHeight")
                 && (!HasPropertyLine(serializedComponent, "ClientWidth") || !HasPropertyLine(serializedComponent, "ClientHeight"))))
-                FormDefinition.SetDefaultClientRectangle(instance);
+                NewFormClientRectangle.Apply(instance);
 
             // Style is known now even when it follows the record citations in the file.
             if (lastRecord is not null

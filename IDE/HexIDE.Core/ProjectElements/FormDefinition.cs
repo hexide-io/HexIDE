@@ -108,18 +108,9 @@ public partial class FormDefinition : INotifyPropertyChanged
                   + form.Code;
         var root = form.components[0]
             .SetProperty(VBProperties.StartUpPositionProperty, VBStartupPosition.StartUpWindowsDefault);
-        SetDefaultClientRectangle(root);
+        NewFormClientRectangle.Apply(root);
         root.UnknownRawProperties.Add(new("LinkTopic", [$"   LinkTopic       =   \"{name}\""]));
         return form;
-    }
-
-    internal static void SetDefaultClientRectangle(ComponentInstance root)
-    {
-        root
-            .SetProperty(VBProperties.WidthProperty, 4560 / TwipsPerPixel)
-            .SetProperty(VBProperties.HeightProperty, 3015 / TwipsPerPixel)
-            .SetProperty(VBProperties.LeftProperty, 120 / TwipsPerPixel)
-            .SetProperty(VBProperties.TopProperty, 465 / TwipsPerPixel);
     }
 
     /// <summary>

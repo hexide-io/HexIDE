@@ -5,6 +5,7 @@ using AwesomeAssertions.Execution;
 using HexIDE.IO;
 using HexIDE.Language;
 using HexIDE.Runtime.Components;
+using HexIDE.Runtime.ProjectElements;
 
 namespace HexIDE.Runtime.Tests;
 
@@ -95,6 +96,22 @@ public class BasicProviderCoreBoundaryTests
     {
         typeof(ReadOnlyRegions).GetMethod(methodName, BindingFlags.Public | BindingFlags.Static)
             .Should().NotBeNull();
+    }
+
+    // #6304 gives both callers a Core helper they can use without the internal grant.
+    [Fact]
+    public void New_form_client_rectangle_helper_is_public()
+    {
+        typeof(NewFormClientRectangle).IsPublic.Should().BeTrue();
+        typeof(NewFormClientRectangle).GetMethod(nameof(NewFormClientRectangle.Apply), BindingFlags.Public | BindingFlags.Static)
+            .Should().NotBeNull();
+    }
+
+    [Fact]
+    public void FormDefinition_declares_no_default_client_rectangle_method()
+    {
+        typeof(FormDefinition).GetMethod("SetDefaultClientRectangle", BindingFlags.Static | BindingFlags.Public | BindingFlags.NonPublic)
+            .Should().BeNull();
     }
 
     // #5810 exposes the confined-path helpers the Basic provider uses without Core's internal grant.
