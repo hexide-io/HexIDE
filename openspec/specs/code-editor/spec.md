@@ -957,6 +957,16 @@ Replace All, including plain text, patterns, either direction and wrapping.
 - **WHEN** Find selects one match inside the original selected text
 - **THEN** the next search still covers the original span rather than only that match
 
+### Requirement: A new selection SHALL become the Selected Text span
+Under Selected Text, a non-empty selection that is not the match the search last selected SHALL become
+the span that the next Find, Replace or Replace All searches, whether the dialog stayed open or was
+reopened. An empty selection SHALL keep the current span.
+
+#### Scenario: The developer selects a new span inside the editor
+- **GIVEN** Selected Text has searched an earlier selection
+- **WHEN** the developer selects a different non-empty span and uses Find or Replace in the open or reopened dialog
+- **THEN** the operation searches within the new span ([#6199](https://github.com/hexide-io/HexIDE/issues/6199))
+
 ### Requirement: Module and procedure searches SHALL ask before wrapping
 In Current Module and Current Procedure, Find Next and Replace SHALL remember the caret at the first
 press as the search start. Before wrapping, a press with no further match SHALL ask whether to continue
@@ -964,8 +974,9 @@ from the beginning (Down) or end (Up), using Yes/No and the Question icon with t
 No SHALL preserve the selection and search start. Yes SHALL wrap, accepting matches starting before
 that point Down or ending after it Up. Once those matches are exhausted, Find SHALL report
 "The specified region has been searched." with OK and the Warning icon, then end the search. If there
-are no searchable matches anywhere in scope, it SHALL instead retain the existing not-found or
-read-only-text message. Plain and pattern searches SHALL obey the same wrap rules.
+are no searchable matches anywhere in scope, Find SHALL report "Search text is not found" with OK,
+the Warning icon and the IDE's display name, or give the read-only-text message when only read-only
+text matches. Plain and pattern searches SHALL obey the same wrap rules.
 
 F3, the dialog's Find Next, Replace and caret movement SHALL retain the search start. Opening Find or
 Replace, changing Find What, direction, scope or any search check box, or pressing in another document
@@ -1018,7 +1029,9 @@ Replace All SHALL end the search.
 #### Scenario: Replace All finds nothing in scope
 - **WHEN** the scope contains no writable match
 - **THEN** Replace All still asks to continue
-- **AND** Yes gives the existing not-found or read-only-text message, and No gives none
+- **AND** Yes gives "Search text is not found" with OK, the Warning icon and the IDE's display name,
+  or the read-only-text message when only read-only text matches
+- **AND** No gives no message
 
 #### Scenario: Replace All reports the result
 - **WHEN** Replace All makes one or more replacements
@@ -1055,7 +1068,8 @@ initial caret. These scopes SHALL complete without a wrap prompt.
 
 #### Scenario: No searchable text matches anywhere in scope
 - **WHEN** Find exhausts a scope without a searchable match
-- **THEN** it gives the existing not-found or read-only-text message
+- **THEN** it gives "Search text is not found" with OK, the Warning icon and the IDE's display name,
+  or the read-only-text message when only read-only text matches
 
 #### Scenario: A search continues across documents it activates
 - **WHEN** Find activates another document to select a match

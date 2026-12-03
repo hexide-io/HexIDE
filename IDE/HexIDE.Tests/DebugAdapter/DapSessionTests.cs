@@ -142,7 +142,7 @@ public class DapSessionTests
     {
         await using var peer = new Peer();
         await using var session = new DapSession(peer.Client);
-        var pending = session.LaunchAsync("external", Args, [new("/workspace/Module1.bas", [4])], Token);
+        var pending = session.LaunchAsync("external", Args, [new("/workspace/Module1.bas", [4, 2])], Token);
         await peer.Reply(await peer.Receive(), """{"supportsConfigurationDoneRequest":true,"exceptionBreakpointFilters":[{"filter":"unhandled","default":true},{"filter":"all","default":false}],"future":42}""");
         var launch = await peer.Receive();
         if (earlyLaunch) await peer.Reply(launch);
@@ -150,8 +150,9 @@ public class DapSessionTests
         var bp = await peer.Receive();
         bp.GetProperty("command").GetString().Should().Be("setBreakpoints");
         bp.GetProperty("arguments").GetProperty("source").GetProperty("path").GetString().Should().Be("/workspace/Module1.bas");
-        bp.GetProperty("arguments").GetProperty("breakpoints")[0].GetProperty("line").GetInt32().Should().Be(4);
-        await peer.Reply(bp, """{"breakpoints":[{"verified":false,"message":"No executable statement"}]}""");
+        bp.GetProperty("arguments").GetProperty("breakpoints").EnumerateArray().Select(item => item.GetProperty("line").GetInt32()).Should().Equal(4, 2);
+        bp.GetProperty("arguments").GetProperty("lines").EnumerateArray().Select(item => item.GetInt32()).Should().Equal(4, 2);
+        await peer.Reply(bp, """{"breakpoints":[{"verified":false,"message":"No executable statement"},{"verified":true,"line":2}]}""");
         var errors = await peer.Receive();
         errors.GetProperty("command").GetString().Should().Be("setExceptionBreakpoints");
         errors.GetProperty("arguments").GetProperty("filters").GetRawText().Should().Be("[\"unhandled\"]");
@@ -279,23 +280,29 @@ public class DapSessionTests
         }
     }
 
-    [Fact]
-    public async Task Breakpoint_replacement_is_valid_while_running_and_stopped_and_empty_means_clear()
+    [Theory]
+    [InlineData(null)]
+    [InlineData(3)]
+    public async Task Breakpoint_replacement_is_valid_while_running_and_stopped_and_empty_means_clear(int? temporaryLine)
     {
         await using var peer = new Peer();
         await using var session = new DapSession(peer.Client);
         await Launch(peer, session);
-        var pending = session.SetBreakpointsAsync("/workspace/source.bas", [5, 9], Token);
+        var pending = session.SetBreakpointsAsync("/workspace/source.bas", [5, 9], Token, temporaryLine: temporaryLine);
         var request = await peer.Receive();
         request.GetProperty("command").GetString().Should().Be("setBreakpoints");
         request.GetProperty("arguments").GetProperty("source").GetProperty("path").GetString().Should().Be("/workspace/source.bas");
-        request.GetProperty("arguments").GetProperty("breakpoints").GetArrayLength().Should().Be(2);
+        int[] expectedLines = temporaryLine is { } target ? [5, 9, target] : [5, 9];
+        var arguments = request.GetProperty("arguments");
+        arguments.GetProperty("breakpoints").EnumerateArray().Select(item => item.GetProperty("line").GetInt32()).Should().Equal(expectedLines);
+        arguments.GetProperty("lines").EnumerateArray().Select(item => item.GetInt32()).Should().Equal(expectedLines);
         await peer.Reply(request, """{"breakpoints":[{"verified":true,"line":6,"id":0},{"verified":false,"message":"no code"}]}""");
         (await pending).Body!.Value.GetProperty("breakpoints")[0].GetProperty("id").GetInt32().Should().Be(0);
         await Stop(peer, session);
         var clear = session.SetBreakpointsAsync("/workspace/source.bas", [], Token);
         var clearing = await peer.Receive();
         clearing.GetProperty("arguments").GetProperty("breakpoints").GetArrayLength().Should().Be(0);
+        clearing.GetProperty("arguments").GetProperty("lines").GetArrayLength().Should().Be(0);
         await peer.Reply(clearing, """{"breakpoints":[]}""");
         await clear;
     }

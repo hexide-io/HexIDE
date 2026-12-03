@@ -120,6 +120,9 @@ launch response does not skip or reorder configuration. Initialized may arrive b
 initialize response. All startup work shares a 60-second deadline (configurable for a supplied connection),
 in addition to the wire request limits. Failed/cancelled startup releases the owned connection/process.
 The returned breakpoint responses retain verified flags, relocated lines and adapter messages.
+Every `setBreakpoints` request also sends the ordered line numbers in the legacy `lines` field,
+including a Run To Cursor target. Some adapters read that field to set breakpoints.
+[Microsoft mock-debug findings](foreign-debug-adapters.md#mock-debug-findings-2026-12-03)
 
 Consume the bounded `Updates` channel from one background reader that never awaits a DAP response before
 reading its next update. Each update carries a snapshot and, where applicable, the original event, including

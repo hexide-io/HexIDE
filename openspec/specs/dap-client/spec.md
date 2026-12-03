@@ -222,6 +222,21 @@ failure or cancellation within a bounded startup deadline.
 - **THEN** the client configures breakpoints and completes the handshake without waiting for launch first
 - **AND** breakpoint verification responses remain available to the caller
 
+### Requirement: Source breakpoint line compatibility
+
+The client SHALL include the legacy `lines` array alongside `breakpoints` in every `setBreakpoints`
+request. Both arrays SHALL represent the same line numbers in the same order.
+
+#### Scenario: Run To Cursor adds a temporary line
+
+- **WHEN** a live replacement includes a temporary breakpoint
+- **THEN** both arrays end with its line
+
+#### Scenario: Clearing a source's breakpoints
+
+- **WHEN** a source's breakpoints are cleared
+- **THEN** both arrays are empty
+
 ### Requirement: Stop-scoped asynchronous inspection
 The session SHALL preserve remote thread/frame IDs, source information and variable references and SHALL
 reject inspection results belonging to a different session or expired stop. Consumers SHALL be able to

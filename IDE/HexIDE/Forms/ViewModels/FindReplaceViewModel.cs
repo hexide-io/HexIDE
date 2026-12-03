@@ -64,6 +64,7 @@ public partial class FindReplaceViewModel : ObservableObject, IDialog
     private ISearchableDocument? _selectionDocument;
     private TextAnchor? _selectionStart;
     private TextAnchor? _selectionEnd;
+    private (ISearchableDocument document, int offset, int length)? _lastSelectedMatch;
     private ISearchableDocument? _searchDocument;
     private TextAnchor? _searchStart;
     private object? _scopeSearchOrigin;
@@ -142,6 +143,7 @@ public partial class FindReplaceViewModel : ObservableObject, IDialog
     {
         ResetSearch();
         _selectionDocument = null;
+        _lastSelectedMatch = null;
         OnPropertyChanged(nameof(SelectedScopeIndex));
     }
 
@@ -181,11 +183,15 @@ public partial class FindReplaceViewModel : ObservableObject, IDialog
             {
                 if (Scope == FindScope.SelectedText)
                 {
-                    if (!ReferenceEquals(_selectionDocument, active))
+                    var selectionStart = active.SelectionStart;
+                    var selectionLength = active.SelectionLength;
+                    if (!ReferenceEquals(_selectionDocument, active)
+                        || (selectionLength > 0 && _lastSelectedMatch != (active, selectionStart, selectionLength)))
                     {
+                        ResetSearch();
                         _selectionDocument = active;
-                        _selectionStart = active.Document.CreateAnchor(active.SelectionStart);
-                        _selectionEnd = active.Document.CreateAnchor(active.SelectionStart + active.SelectionLength);
+                        _selectionStart = active.Document.CreateAnchor(selectionStart);
+                        _selectionEnd = active.Document.CreateAnchor(selectionStart + selectionLength);
                         _selectionStart.SurviveDeletion = _selectionEnd.SurviveDeletion = true;
                         _selectionStart.MovementType = AnchorMovementType.BeforeInsertion;
                         _selectionEnd.MovementType = AnchorMovementType.AfterInsertion;
@@ -415,6 +421,8 @@ public partial class FindReplaceViewModel : ObservableObject, IDialog
         target.SelectionStart = offset;
         target.SelectionLength = length;
         target.CaretOffset = Direction == FindDirection.Down ? offset + length : offset;
+        if (Scope == FindScope.SelectedText)
+            _lastSelectedMatch = (target, offset, length);
         return target;
     }
 
@@ -512,12 +520,17 @@ public partial class FindReplaceViewModel : ObservableObject, IDialog
         if (matched)
             await _windowManager.MessageBox(_localization.GetString("Str.FindReplace.Msg.RegionSearched"),
                 buttons: MessageBoxButtons.Ok, icon: MessageBoxIcon.Warning);
-        else
+        else if (ProtectedMatchesInScope(editor) > 0)
             await _windowManager.MessageBox(
-                string.Format(_localization.GetString(ProtectedMatchesInScope(editor) > 0
-                    ? "Str.FindReplace.Msg.ReadOnlyTextOnly" : "Str.FindReplace.Msg.NotFound"), SearchText),
+                string.Format(_localization.GetString("Str.FindReplace.Msg.ReadOnlyTextOnly"), SearchText),
                 _localization.GetString("Str.FindReplace.Msg.TitleFind"), MessageBoxButtons.Ok, MessageBoxIcon.Information);
+        else
+            await ReportSearchTextNotFoundAsync();
     }
+
+    private Task<MessageBoxResult> ReportSearchTextNotFoundAsync() =>
+        _windowManager.MessageBox(_localization.GetString("Str.FindReplace.Msg.SearchTextNotFound"),
+            buttons: MessageBoxButtons.Ok, icon: MessageBoxIcon.Warning);
 
     private async Task ExecuteReplaceOne()
     {
@@ -618,7 +631,7 @@ public partial class FindReplaceViewModel : ObservableObject, IDialog
         var doc = editor.Document;
         var direction = Direction;
         // A selected match isn't replaced before the prompt: Down starts past the selection, whichever end holds the
-        // caret (B5, B6). Up starts before it, by symmetry; that wasn't measured.
+        // caret (B5, B6). Up starts before it (C1, C3). All four rows are in find-next-where-the-next-search-starts.md.
         var offset = editor.SelectionLength == 0 ? editor.CaretOffset
             : editor.SelectionStart + (direction == FindDirection.Down ? editor.SelectionLength : 0);
         var start = SearchAnchor(doc, offset, AnchorMovementType.BeforeInsertion);
@@ -648,11 +661,12 @@ public partial class FindReplaceViewModel : ObservableObject, IDialog
 
     private Task<MessageBoxResult> ReportReplaceAllAsync(int count, int skipped, int leftOut = 0)
     {
+        if (count == 0 && skipped == 0 && leftOut == 0) return ReportSearchTextNotFoundAsync();
+
         var message = (leftOut, skipped, count) switch
         {
             (> 0, _, _) => string.Format(_localization.GetString("Str.FindReplace.Msg.ReplacementsWithFilesLeftOut"), count, leftOut),
             (_, > 0, _) => string.Format(_localization.GetString("Str.FindReplace.Msg.ReplacementsSkippingReadOnlyText"), count, skipped),
-            (_, _, 0) => string.Format(_localization.GetString("Str.FindReplace.Msg.NotFound"), SearchText),
             (_, _, 1) => _localization.GetString("Str.FindReplace.Msg.RegionSearchedOneReplacement"),
             _ => string.Format(_localization.GetString("Str.FindReplace.Msg.RegionSearchedReplacements"), count)
         };

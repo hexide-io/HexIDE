@@ -6,6 +6,90 @@ namespace HexIDE.Tests.ViewModels;
 
 public partial class FindReplaceViewModelTests
 {
+    private const string SelectedTextSource = """
+        Sub Main
+            s = "ab"
+            s = "Ab"
+            s = "aB"
+            s = "AB"
+        End Sub
+        """;
+
+    // #6199: SP6, rows S1 (the dialog stays open) and S2 (reopened) in
+    // docs/vb6-fidelity-oracle/find-next-where-the-next-search-starts.md.
+    [AvaloniaTheory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task SelectedText_FindNextUsesTheNewSelection(bool reopen)
+    {
+        var document = new SearchRangeDocument(SelectedTextSource);
+        SetActiveEditor(document);
+        var sut = CreateSut();
+        sut.Scope = FindScope.SelectedText;
+        sut.Direction = FindDirection.Down;
+        sut.SearchText = "ab";
+        SelectSearchSpan(document, 2, 4);
+
+        await sut.FindNextAsync();
+        document.Document.GetText(document.SelectionStart, document.SelectionLength).Should().Be("ab");
+
+        SelectSearchSpan(document, 4, 6);
+        if (reopen) sut.ResetSearch();
+
+        await sut.FindNextAsync();
+        document.Document.GetText(document.SelectionStart, document.SelectionLength).Should().Be("aB");
+
+        await sut.FindNextAsync();
+        document.Document.GetText(document.SelectionStart, document.SelectionLength).Should().Be("AB");
+    }
+
+    // #6199: SP6, row S3 in docs/vb6-fidelity-oracle/find-next-where-the-next-search-starts.md.
+    [AvaloniaFact]
+    public async Task SelectedText_ReplaceAllUsesTheNewSelection()
+    {
+        const string report = "The specified region has been searched. 2 replacements were made.";
+        var document = new SearchRangeDocument(SelectedTextSource);
+        SetActiveEditor(document);
+        var sut = CreateSut();
+        sut.ShowReplace = true;
+        sut.Scope = FindScope.SelectedText;
+        sut.Direction = FindDirection.Down;
+        sut.SearchText = "ab";
+        sut.ReplaceText = "cd";
+        SelectSearchSpan(document, 2, 4);
+
+        await sut.ReplaceAllAsync();
+        await _windowManager.Received(1).MessageBox(report, null, MessageBoxButtons.Ok, MessageBoxIcon.Information);
+        document.Document.Text.ReplaceLineEndings().Should().Be("""
+            Sub Main
+                s = "cd"
+                s = "cd"
+                s = "aB"
+                s = "AB"
+            End Sub
+            """.ReplaceLineEndings());
+
+        SelectSearchSpan(document, 4, 6);
+
+        await sut.ReplaceAllAsync();
+        await _windowManager.Received(2).MessageBox(report, null, MessageBoxButtons.Ok, MessageBoxIcon.Information);
+        document.Document.Text.ReplaceLineEndings().Should().Be("""
+            Sub Main
+                s = "cd"
+                s = "cd"
+                s = "cd"
+                s = "cd"
+            End Sub
+            """.ReplaceLineEndings());
+    }
+
+    private static void SelectSearchSpan(SearchRangeDocument document, int startLine, int endLine)
+    {
+        document.SelectionStart = document.Document.GetLineByNumber(startLine).Offset + 4;
+        document.CaretOffset = document.Document.GetLineByNumber(endLine).Offset + 4;
+        document.SelectionLength = document.CaretOffset - document.SelectionStart;
+    }
+
     // SP6, rows P1 and P2 in docs/vb6-fidelity-oracle/find-next-where-the-next-search-starts.md.
     [AvaloniaTheory]
     [InlineData(FindDirection.Down, false)]

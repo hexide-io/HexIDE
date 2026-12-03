@@ -1130,7 +1130,7 @@
     "Str.FindReplace.Msg.RegionSearched": "Зададената област е претърсена.",
     "Str.FindReplace.Msg.RegionSearchedOneReplacement": "Зададената област е претърсена. Направена е 1 замяна.",
     "Str.FindReplace.Msg.RegionSearchedReplacements": "Зададената област е претърсена. Направени са {0} замени.",
-    "Str.FindReplace.Msg.NotFound": "Текстът „{0}“ не е намерен.",
+    "Str.FindReplace.Msg.SearchTextNotFound": "Търсеният текст не е намерен",
     "Str.FindReplace.Msg.ReadOnlyTextOnly": "Търсеният текст '{0}' се среща само в текст само за четене, който търсенето пропуска, защото се променя само от IDE.",
     "Str.FindReplace.Msg.ReplacementsSkippingReadOnlyText": "Направени са {0} замени; пропуснати са {1} съвпадения в текст само за четене, който се променя само от IDE.",
     "Str.FindReplace.Msg.ReplacementsWithFilesLeftOut": "Направени замени: {0}; пропуснати файлове: {1}, защото HexIDE все още не може да ги запази точно.",
