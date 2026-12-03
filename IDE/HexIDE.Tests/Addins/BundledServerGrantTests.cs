@@ -35,6 +35,9 @@ public sealed class BundledServerGrantTests
     [InlineData("package", "other", Bundled - 1, null)]
     [InlineData("package", "other", 0, null)]
     [InlineData("package named as the provider", Vb6, Bundled, typeof(InvalidOperationException))]
+    // Reserved in any case, as HexIDE's own package ids are, and held only exactly: the granted owner too is refused a variant.
+    [InlineData("package", "HEXIDE.VB6", 0, typeof(InvalidOperationException))]
+    [InlineData("provider", "Hexide.Vb6", Bundled, typeof(InvalidOperationException))]
     public void Only_the_granted_owner_registers_the_bundled_id_and_only_with_the_bundled_priority(
         string owner, string id, int priority, Type? refused)
     {

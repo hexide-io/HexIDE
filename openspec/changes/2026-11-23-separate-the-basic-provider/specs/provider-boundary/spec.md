@@ -370,14 +370,22 @@ install folders, and never from anything a project names.
 - **THEN** Make with VB6 starts the compiler the user's machine names, and nothing the project named
 
 ### Requirement: The bundled language server's id and priority are the grant's
-The grant SHALL be able to reserve a language server id for a server HexIDE bundles. No add-in but the grant's owner SHALL
-register a server under a reserved id, and the owner's server under it SHALL give the bundled priority. No add-in SHALL
-give any other server the bundled priority. A refused server SHALL be refused before it's added, naming the add-in.
-While the provider is composed from `HexIDE.Desktop`, only its grant SHALL reserve an id, `hexide.vb6` (#6215).
+The grant SHALL be able to reserve a language server id for a server HexIDE bundles. No add-in SHALL register a server
+under a reserved id, compared without regard to case, except the grant's owner under exactly that id, giving the bundled
+priority. No add-in SHALL give any other server the bundled priority. A refusal SHALL come before the server is added,
+and SHALL name the add-in (#6215).
+
+#### Scenario: The grant table
+- **WHEN** the grant table is read while the provider is composed from `HexIDE.Desktop`
+- **THEN** only the provider's grant reserves a language server id, and the id is `hexide.vb6`
 
 #### Scenario: An add-in registers a server under the bundled id
 - **WHEN** an add-in the grant doesn't name registers a language server as `hexide.vb6`
 - **THEN** the registration is refused, naming the add-in, and no server is added
+
+#### Scenario: An add-in registers the bundled id in another case
+- **WHEN** an add-in registers a language server as `HEXIDE.VB6`
+- **THEN** the registration is refused, naming the add-in, as HexIDE's own package ids are refused in any case
 
 #### Scenario: An add-in gives its server the bundled priority
 - **WHEN** an add-in registers a language server under its own id with the bundled priority

@@ -181,8 +181,8 @@ internal static class RegistrationGrants
 
     /// <summary>
     /// Refuses a language server <paramref name="origin"/> may not register (#6215): one under an id a grant reserves for a
-    /// bundled server, unless <paramref name="origin"/>'s grant reserves it, and one given the bundled priority unless it's
-    /// that server. The bundled server must give the bundled priority itself, so nothing is changed in the add-in's entry.
+    /// bundled server, in any case, unless <paramref name="origin"/>'s grant reserves exactly that id, and one given the
+    /// bundled priority unless it's that server. The bundled server must give the bundled priority itself, so nothing is changed in the add-in's entry.
     /// </summary>
     /// <exception cref="InvalidOperationException">The id or the priority is one HexIDE keeps for a server it bundles.</exception>
     /// <exception cref="ArgumentException">The granted owner's bundled server doesn't give the bundled priority.</exception>
@@ -195,7 +195,9 @@ internal static class RegistrationGrants
         // The contributions refuse an entry with no id, or none at all, with their own reason.
         if (entry?.Id is not { } id) return;
         const int bundledPriority = HexIDE.Lsp.LanguageServerRegistration.BundledPriority;
-        var reserved = grants.Any(grant => grant.BundledLanguageServers.Contains(id, StringComparer.Ordinal));
+        // Reserved in any case, as HexIDE's own package ids are (#5597), so no later lookup of a server id that ignores case
+        // can reach the bundled server's; held only exactly, the id the factory marks and the settings are keyed by.
+        var reserved = grants.Any(grant => grant.BundledLanguageServers.Contains(id, StringComparer.OrdinalIgnoreCase));
         var holds = reserved && For(origin, grants)?.BundledLanguageServers.Contains(id, StringComparer.Ordinal) == true;
         if (reserved && !holds)
             throw new InvalidOperationException(
