@@ -507,6 +507,19 @@ member was enabled in all four. The rest of the Data Binding group was disabled 
 HexIDE's rule (#6171) reads the text before a member's name, so it disabled both `Declare` rows before they were
 measured: a `Declare`'s text ends in `Sub` or `Function`. The measurement agrees, and so do the UserControl rows.
 
+**Data binding writes the same bits in a class, a form and a standard module** (2026-12-03, for #62's second slice).
+Same build, guest and driver. A Standard EXE held `Class1` with `Public CV As Long`, `Form1` with `Public FV As Long`
+and `Public Property Get FP() As Long`, and `Module1` with `Public MV As Long` and `Public Property Get MP() As Long`.
+On each member, *Property is data bound* was enabled. Ticking it enabled the four options under it, and with *Show in
+DataBindings collection at design time* ticked too, each module was saved and read as text:
+
+- `CV`, `FV` and `MV` were written `VB_VarMemberFlags = "14"`;
+- `FP` and `MP` were written `VB_MemberFlags = "14"`.
+
+That's 0x10 display bind and 0x4 bindable, the bits a class's property took in the Data Binding table further down.
+For these two bits, the module's kind changed neither what was written nor the attribute's name, which follows the
+member's kind. The other three options were not ticked in this run.
+
 **The dialog's three lists, and what each entry writes** (2026-12-03, for #62's second slice). Same build, guest and
 driver. The driver now also reads every combo box's items with `CB_GETLBTEXT`, and each check box's state with
 `BM_GETCHECK`. Each case set values through Tools > Procedure Attributes with Advanced >> pressed, pressed Apply after
@@ -585,6 +598,26 @@ properties, in a Standard EXE.
   - OK ticked it on `B7`, which was saved as `"24"`.
   - `B2` kept the bindable bit alone, `"4"`.
   - That's why the table's DataField row is `B7`'s.
+
+**On a UserControl's variables and property, and Hide with Don't show** (2026-12-03, for #62's second slice). Same
+build, guest and driver, in an ActiveX control project whose UserControl held `Public Alpha As Long`,
+`Public Beta As Long` and a Get-and-Let property `Gamma`. Each box's enabled and ticked state was read with
+`IsWindowEnabled` and `BM_GETCHECK`, and the saved `.ctl` was read as text.
+
+| Member | Ticked | Written |
+|---|---|---|
+| `Alpha`, a variable | *Property is data bound* and all four options | `VB_VarMemberFlags = "103c"` |
+| `Beta`, a variable | *Don't show in Property Browser*, alone | `VB_VarMemberFlags = "400"` |
+| `Gamma`, a property | *Property is data bound*, *Show in DataBindings collection*, *CanPropertyChange* and *Update immediately* | `VB_MemberFlags = "101c"` |
+
+- **A variable takes the same bits as a property,** written as `VB_VarMemberFlags`. On `Alpha`, ticking *Property is
+  data bound* enabled the four options, as on a class's property. This answers the list below's Data Binding bullet
+  for a UserControl. A variable in another kind of module, and a form's members, are still unmeasured.
+- **`Gamma`'s line went under its Get,** which comes first in the file.
+- **Ticking Hide disables *Don't show in Property Browser*, on a variable too, and keeps its tick.** On `Beta`, Hide
+  alone left Don't show disabled and unticked, and unticking Hide enabled it again. In a second run on the same file,
+  Don't show was ticked first and Hide then: Don't show stayed ticked and disabled, and `Alpha` and `Gamma` were both
+  saved as `"440"`.
 
 **Not measured here:**
 - Cancel on either of the two boxes above.
