@@ -507,6 +507,19 @@ member was enabled in all four. The rest of the Data Binding group was disabled 
 HexIDE's rule (#6171) reads the text before a member's name, so it disabled both `Declare` rows before they were
 measured: a `Declare`'s text ends in `Sub` or `Function`. The measurement agrees, and so do the UserControl rows.
 
+**Data binding writes the same bits in a class, a form and a standard module** (2026-12-03, for #62's second slice).
+Same build, guest and driver. A Standard EXE held `Class1` with `Public CV As Long`, `Form1` with `Public FV As Long`
+and `Public Property Get FP() As Long`, and `Module1` with `Public MV As Long` and `Public Property Get MP() As Long`.
+On each member, *Property is data bound* was enabled. Ticking it enabled the four options under it, and with *Show in
+DataBindings collection at design time* ticked too, each module was saved and read as text:
+
+- `CV`, `FV` and `MV` were written `VB_VarMemberFlags = "14"`;
+- `FP` and `MP` were written `VB_MemberFlags = "14"`.
+
+That's 0x10 display bind and 0x4 bindable, the bits a class's property took in the Data Binding table further down.
+For these two bits, the module's kind changed neither what was written nor the attribute's name, which follows the
+member's kind. The other three options were not ticked in this run.
+
 **The dialog's three lists, and what each entry writes** (2026-12-03, for #62's second slice). Same build, guest and
 driver. The driver now also reads every combo box's items with `CB_GETLBTEXT`, and each check box's state with
 `BM_GETCHECK`. Each case set values through Tools > Procedure Attributes with Advanced >> pressed, pressed Apply after
