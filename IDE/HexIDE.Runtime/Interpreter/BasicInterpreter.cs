@@ -1384,6 +1384,7 @@ public partial class BasicInterpreter : IAntlrErrorListener<IToken>, IAntlrError
         bool bailOnError = false, bool requireEnd = false, string? moduleName = null) => ParseStack.Run(() =>
     {
         ParseDepthGuard.CheckNesting(parser, moduleName);
+        parser.PredictArgumentListsInLl();
         parser.RemoveErrorListeners();
         parser.AddParseListener(new ParseDepthGuard(moduleName: moduleName));
         parser.Interpreter.PredictionMode = PredictionMode.SLL;
