@@ -12,6 +12,7 @@ public abstract class CompositionTestBase : IAsyncDisposable
     private DISetup? composition;
     private IDisposable? engineRegistration;
     private readonly IRunningProgram programBefore = RunningProgram.Current;
+    private readonly Action<string>? writtenHandlersBefore = RunningProgram.WrittenHandlers;
 
     protected DISetup Composition => composition ??= Compose();
 
@@ -56,6 +57,7 @@ public abstract class CompositionTestBase : IAsyncDisposable
             await composition.LspClient.DisposeAsync();
         engineRegistration?.Dispose();
         RunningProgram.Current = programBefore;
+        RunningProgram.WrittenHandlers = writtenHandlersBefore;
         GC.SuppressFinalize(this);
     }
 }

@@ -107,14 +107,18 @@ public class RootDoubleClickTests
         editor.Document.Text.ReplaceLineEndings("\n").Should().Contain("Private Sub Frame1_DragDrop(Source As Control, X As Single, Y As Single)\n\nEnd Sub");
     }
 
-    [AvaloniaFact]
-    public async Task Double_clicking_File1_in_the_designer_writes_File1_Click()
+    [AvaloniaTheory]
+    [InlineData("Drive", "Change", 315)]
+    [InlineData("Dir", "Change", 315)]
+    [InlineData("File", "Click", 480)]
+    public async Task Double_clicking_a_filesystem_list_box_in_the_designer_writes_its_handler(string name, string eventName, int height)
     {
         var cancellationToken = TestContext.Current.CancellationToken;
         var bus = new EventBus();
         var editors = Substitute.For<IEditorService>();
+        var header = $"Private Sub {name}1_{eventName}()";
         using var designer = Open("Form", "Form1",
-            "Begin VB.FileListBox File1\r\n   Left = 480\r\n   Top = 480\r\n   Width = 1215\r\n   Height = 480\r\nEnd\r\n", bus, editors);
+            $"Begin VB.{name}ListBox {name}1\r\n   Left = 480\r\n   Top = 480\r\n   Width = 1215\r\n   Height = {height}\r\nEnd\r\n", bus, editors);
         using var editor = Editor(designer, bus);
         var view = new FormEditView { DataContext = designer };
         var window = new Window { Content = view, Width = 800, Height = 600 };
@@ -129,10 +133,10 @@ public class RootDoubleClickTests
             frame.Should().NotBeNull();
             var click = await UiAutomationDriver.FinishAsync(await UiAutomationDriver.InteractAsync(item, "click", "double"));
             click.Success.Should().BeTrue(click.Error);
-            for (var attempt = 0; attempt < 100 && !editor.Document.Text.Contains("Private Sub File1_Click()"); attempt++)
+            for (var attempt = 0; attempt < 100 && !editor.Document.Text.Contains(header); attempt++)
                 await Task.Delay(10, cancellationToken);
             editors.Received().EditCode(designer.FormDefinition);
-            editor.Document.Text.ReplaceLineEndings("\n").Should().Contain("Private Sub File1_Click()\n\nEnd Sub");
+            editor.Document.Text.ReplaceLineEndings("\n").Should().Contain(header + "\n\nEnd Sub");
         }
         finally { window.Close(); }
     }
@@ -151,6 +155,23 @@ public class RootDoubleClickTests
         editor.ProcedureNames.Should().Contain(name);
         bus.Publish(new CreateOrNavigateToSubEvent(designer.FormDefinition!, $"File1_{name}", "File1", name));
         editor.Document.Text.ReplaceLineEndings("\n").Should().Contain($"Private Sub File1_{name}({arguments})\n\nEnd Sub");
+    }
+
+    // Measured in VB6 SP6 (#164, oracle PR #6278).
+    [AvaloniaTheory]
+    [InlineData("Dir", "MouseDown", "Button As Integer, Shift As Integer, X As Single, Y As Single")]
+    [InlineData("Drive", "Validate", "Cancel As Boolean")]
+    public void A_filesystem_list_box_stub_has_the_measured_arguments_and_empty_body(string name, string eventName, string arguments)
+    {
+        var bus = new EventBus();
+        var control = name + "1";
+        using var designer = Open("Form", "Form1", $"Begin VB.{name}ListBox {control}\r\nEnd\r\n");
+        using var editor = Editor(designer, bus);
+        editor.ObjectNames.Should().Contain(control);
+        editor.SelectedObject = control;
+        editor.ProcedureNames.Should().Contain(eventName);
+        bus.Publish(new CreateOrNavigateToSubEvent(designer.FormDefinition!, $"{control}_{eventName}", control, eventName));
+        editor.Document.Text.ReplaceLineEndings("\n").Should().Contain($"Private Sub {control}_{eventName}({arguments})\n\nEnd Sub");
     }
 
     [AvaloniaFact]

@@ -2,6 +2,7 @@
   "name": "Spanish (Mexico)",
   "direction": "ltr",
   "strings": {
-    "Str.Designer.PasteAddedComponents": "Se agregó {0} a los componentes del proyecto {1}."
+    "Str.Designer.PasteAddedComponents": "Se agregó {0} a los componentes del proyecto {1}.",
+    "Str.Dialog.ProcedureAttributes.Refused.ProcedureId": "ID de procedimiento: ingresa un nombre de la lista o un número entero entre -2147483648 y 0, sin espacios ni signo más."
   }
 }

@@ -77,10 +77,11 @@ public class ProcedureAttributesDialogTests
     }
 
     [AvaloniaTheory]
-    [InlineData(ModuleKind.ClassModule, "Public Function Total() As Long", "Total", "Total = 1", "End Function")]
-    [InlineData(ModuleKind.StandardModule, "Sub Main()", "Main", "Debug.Print 1", "End Sub")]
+    [InlineData(ModuleKind.ClassModule, "Public Function Total() As Long", "Total", "Total = 1", "End Function", null)]
+    [InlineData(ModuleKind.StandardModule, "Sub Main()", "Main", "Debug.Print 1", "End Sub", null)]
+    [InlineData(ModuleKind.ClassModule, "Public Property Get Total() As Long", "Total", "Total = 1", "End Property", "ZPage")]
     public async Task Tools_dialog_writes_the_module_buffer_and_Undo_restores_it(
-        ModuleKind kind, string signature, string name, string statement, string end)
+        ModuleKind kind, string signature, string name, string statement, string end, string? pageName)
     {
         await using var owned = new RealComposition();
         var localization = owned.Composition.LocalizationService;
@@ -107,6 +108,11 @@ public class ProcedureAttributesDialogTests
             Substitute.For<IStatusBarService>(), new BookmarkService(), new BreakpointService(),
             Substitute.For<IDebugController>(), new RunScope(), localization);
         var module = new ModuleDefinition(new ProjectDefinition(VBProjectType.EXE, "P"), "Ledger", kind);
+        if (pageName is not null)
+        {
+            module.Owner.AddModule(new ModuleDefinition(module.Owner, pageName, ModuleKind.PropertyPage));
+            module.Owner.AddModule(new ModuleDefinition(module.Owner, "NotAPage", ModuleKind.ClassModule));
+        }
         module.UpdateCode($"{signature}\r\n    {statement}\r\n{end}\r\n");
         vm.Initialize(module);
         var before = vm.Document.Text;
@@ -142,6 +148,26 @@ public class ProcedureAttributesDialogTests
             dialog.KeyPress(Key.V, RawInputModifiers.Alt, PhysicalKey.V, "v");
             dialog.KeyRelease(Key.V, RawInputModifiers.Alt, PhysicalKey.V, "v");
             Pump();
+            if (pageName is not null)
+            {
+                var page = content.FindControl<ComboBox>("PropertyPageBox").Should().BeOfType<ComboBox>().Which;
+                var id = content.FindControl<ComboBox>("ProcedureIdBox")!;
+                var category = content.FindControl<ComboBox>("PropertyCategoryBox").Should().BeOfType<ComboBox>().Which;
+                page.Items.Should().Contain(pageName).And.NotContain("NotAPage");
+                page.IsEditable.Should().BeFalse();
+                page.SelectedItem = pageName;
+                TypeIntoComboBox(dialog, id, "caption");
+                TypeIntoComboBox(dialog, category, "Appearance");
+                ((IInvokeProvider)ControlAutomationPeer.CreatePeerForElement(ok)!).Invoke();
+                Pump();
+                window.OwnedWindows.Should().BeEmpty();
+                vm.Document.Text.Should().Be(before.Replace($"{signature}\r\n",
+                    $"{signature}\r\nAttribute {name}.VB_ProcData.VB_Invoke_Property = \"{pageName};Appearance\"\r\n"
+                    + $"Attribute {name}.VB_UserMemId = -518\r\n"));
+                editor.Undo();
+                vm.Document.Text.Should().Be(before);
+                return;
+            }
             var uiDefaultCaption = localization.GetString("Str.Dialog.ProcedureAttributes.UiDefault");
             var uiDefault = content.GetVisualDescendants().OfType<CheckBox>().Single(box => Equals(box.Content, uiDefaultCaption));
             uiDefault.IsVisible.Should().BeTrue();
@@ -193,6 +219,16 @@ public class ProcedureAttributesDialogTests
             view.DataContext = null;
             Application.Current.DataTemplates.Remove(locator);
         }
+    }
+
+    private static void TypeIntoComboBox(Window dialog, ComboBox combo, string value)
+    {
+        combo.IsEditable.Should().BeTrue();
+        var input = combo.GetVisualDescendants().OfType<TextBox>().Single();
+        input.Focus().Should().BeTrue();
+        input.SelectAll();
+        dialog.KeyTextInput(value);
+        Pump();
     }
 
     // VB6 6.00.9782: ab, Ctrl+Enter, cd saves a description with CR LF (#6195).
@@ -251,7 +287,7 @@ public class ProcedureAttributesDialogTests
             foreach (var edit in edits.OrderByDescending(e => e.Offset))
                 document.Replace(edit.Offset, edit.Length, edit.Text);
             return true;
-        }, localization);
+        }, localization, []);
         var view = new ProcedureAttributesView { DataContext = vm };
         var dialog = new Window { Content = view };
         vm.CloseRequested += _ => dialog.Close();
@@ -304,7 +340,7 @@ public class ProcedureAttributesDialogTests
             english = System.Text.Json.JsonSerializer.Deserialize(stream, LocalizationJsonContext.Default.LanguagePackRecord)!.Strings!;
         var localization = Substitute.For<ILocalizationService>();
         localization.GetString(Arg.Any<string>()).Returns(c => english.GetValueOrDefault(c.Arg<string>(), c.Arg<string>()));
-        var vm = new ProcedureAttributesViewModel(source, 0, 0, (_, _) => true, localization);
+        var vm = new ProcedureAttributesViewModel(source, 0, 0, (_, _) => true, localization, []);
         var window = new Window { Content = new ProcedureAttributesView { DataContext = vm }, SizeToContent = SizeToContent.WidthAndHeight };
         try
         {

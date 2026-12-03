@@ -4,6 +4,7 @@ using HexIDE.Forms.ViewModels;
 using HexIDE.IDE;
 using HexIDE.Localization;
 using HexIDE.Lsp;
+using HexIDE.Lsp.Messages;
 using HexIDE.Projects;
 using HexIDE.Runtime.Components;
 using HexIDE.Runtime.ProjectElements;
@@ -62,7 +63,7 @@ public class EventStubTests : IDisposable
         "    Debug.Print 1\r\n" +
         "End Sub\r\n";
 
-    private CodeEditorViewModel Open(FormDefinition form)
+    private CodeEditorViewModel Open(FormDefinition form, ILspClient? lspClient = null)
     {
         var eventBus = Substitute.For<IEventBus>();
         eventBus.Subscribe(Arg.Do<Action<CreateOrNavigateToSubEvent>>(a => navigate = a)).Returns(Substitute.For<IDisposable>());
@@ -70,7 +71,7 @@ public class EventStubTests : IDisposable
         eventBus.Subscribe<FormUnloadedEvent>(Arg.Any<Action<FormUnloadedEvent>>()).Returns(Substitute.For<IDisposable>());
         var vm = new CodeEditorViewModel(
             Substitute.For<IWindowManager>(), Substitute.For<IEditorService>(),
-            Substitute.For<IProjectService>(), eventBus, Substitute.For<ILspClient>(),
+            Substitute.For<IProjectService>(), eventBus, lspClient ?? Substitute.For<ILspClient>(),
             Substitute.For<ISettingsService>(), Substitute.For<IStatusBarService>(),
             Substitute.For<IBookmarkService>(), Substitute.For<HexIDE.Debugging.IBreakpointService>(),
             Substitute.For<HexIDE.Runtime.Debugging.IDebugController>(),
@@ -275,6 +276,192 @@ public class EventStubTests : IDisposable
         var vm = Open(new FormDeserializer().Deserialize(Project, source, NullSink.Instance)!);
 
         vm.ObjectNames.Should().Equal("(General)", "Form", "Command1", "Text1", "Command2");
+    }
+
+    private static FormDefinition ObjectBoxForm(string controls, string procedures = "") =>
+        new FormDeserializer().Deserialize(Project,
+            "VERSION 5.00\r\nBegin VB.Form Form1\r\n" + controls + "End\r\n" + Attributes +
+            "Option Explicit\r\n" + procedures, NullSink.Instance)!;
+
+    private const string TextBox = "   Begin VB.TextBox Text1\r\n   End\r\n";
+    private const string TextBoxArrayElement = "   Begin VB.TextBox Text1\r\n      Index = 0\r\n   End\r\n";
+
+    // VB6 SP6 IDE measurements in hexide-io/HexIDE#6261 (oracle PR #6278).
+    [AvaloniaTheory]
+    [InlineData("   Begin VB.Frame Frame1\r\n   End\r\n", "Frame1", "DragDrop", "Source As Control, X As Single, Y As Single")]
+    [InlineData("", "Form", "Load", "")]
+    [InlineData(TextBoxArrayElement, "Text1", "Change", "Index As Integer")]
+    public void Choosing_an_object_without_a_handler_writes_its_default_event(
+        string controls, string objectName, string eventName, string arguments)
+    {
+        var vm = Open(ObjectBoxForm(controls));
+        var before = vm.Document.Text.ReplaceLineEndings("\n");
+        var focus = 0;
+        vm.FocusWindowRequest += () => focus++;
+
+        vm.SelectedObject = objectName;
+
+        var declaration = $"Private Sub {objectName}_{eventName}({arguments})";
+        vm.Document.Text.ReplaceLineEndings("\n").Should().Be(before + $"\n{declaration}\n\nEnd Sub\n");
+        vm.CaretOffset.Should().Be(BlankLineIn(vm, declaration + "\r\n"));
+        vm.SelectedProcedure.Should().Be(eventName);
+        focus.Should().Be(1);
+    }
+
+    [AvaloniaFact]
+    public async Task Choosing_an_object_keeps_its_default_event_when_symbols_only_list_controls()
+    {
+        var lsp = Substitute.For<ILspClient>();
+        var vm = Open(ObjectBoxForm("   Begin VB.Frame Frame1\r\n   End\r\n"), lsp);
+        var range = new HexIDE.Lsp.Messages.Range(new Position(2, 0), new Position(2, 20));
+        lsp.IsRunning.Returns(true);
+        lsp.RequestDocumentSymbolsAsync(Arg.Any<string>(), Arg.Any<CancellationToken>()).Returns(
+            [new DocumentSymbol("Frame1", SymbolKind.Property, range, range)]);
+        await vm.RefreshSymbolsAsync();
+        Avalonia.Threading.Dispatcher.UIThread.RunJobs();
+
+        vm.SelectedObject = "Frame1";
+
+        const string declaration = "Private Sub Frame1_DragDrop(Source As Control, X As Single, Y As Single)";
+        vm.Document.Text.ReplaceLineEndings("\n").Should().EndWith(declaration + "\n\nEnd Sub\n");
+        vm.CaretOffset.Should().Be(BlankLineIn(vm, declaration + "\r\n"));
+        vm.SelectedObject.Should().Be("Frame1");
+        vm.SelectedProcedure.Should().Be("DragDrop");
+    }
+
+    // VB6 SP6 saved the same form bytes in all four cases (hexide-io/HexIDE#6261, oracle PR #6278).
+    [AvaloniaTheory]
+    [InlineData("KeyPress", "KeyPress")]
+    [InlineData("Change", "Change")]
+    [InlineData("KeyUp,KeyDown", "KeyDown")]
+    [InlineData("KeyUp,Change,KeyDown", "Change")]
+    public void Choosing_an_object_with_handlers_goes_to_the_first_by_name(string eventsInFileOrder, string eventName)
+    {
+        var procedures = string.Concat(eventsInFileOrder.Split(',').Select(name =>
+        {
+            var arguments = name switch
+            {
+                "KeyPress" => "KeyAscii As Integer",
+                "Change" => "",
+                _ => "KeyCode As Integer, Shift As Integer"
+            };
+            return $"\r\nPrivate Sub Text1_{name}({arguments})\r\n    ' Existing handler\r\nEnd Sub\r\n";
+        }));
+        var vm = Open(ObjectBoxForm(TextBox, procedures));
+        var before = vm.Document.Text;
+        var focus = 0;
+        vm.FocusWindowRequest += () => focus++;
+
+        vm.SelectedObject = "Text1";
+
+        vm.Document.Text.Should().Be(before);
+        var declaration = before.IndexOf($"Private Sub Text1_{eventName}(", StringComparison.Ordinal);
+        vm.CaretOffset.Should().Be(vm.Document.GetLineByOffset(declaration).EndOffset);
+        vm.SelectedProcedure.Should().Be(eventName);
+        focus.Should().Be(1);
+    }
+
+    // File1's Object box choice was measured in the oracle's "The VB library's FileListBox class" (PR #6253).
+    [AvaloniaFact]
+    public void Choosing_File1_when_Click_is_already_selected_writes_File1_Click()
+    {
+        var vm = Open(ObjectBoxForm(TextBox + "   Begin VB.FileListBox File1\r\n   End\r\n",
+            "\r\nPrivate Sub Text1_Click()\r\n    ' Existing handler\r\nEnd Sub\r\n"));
+        var before = vm.Document.Text.ReplaceLineEndings("\n");
+        vm.SelectedObject = "Text1";
+        vm.SelectedProcedure = "Click";
+        var focus = 0;
+        vm.FocusWindowRequest += () => focus++;
+
+        vm.SelectedObject = "File1";
+
+        vm.Document.Text.ReplaceLineEndings("\n").Should().Be(before + "\nPrivate Sub File1_Click()\n\nEnd Sub\n");
+        vm.CaretOffset.Should().Be(BlankLineIn(vm, "Private Sub File1_Click()\r\n"));
+        vm.SelectedProcedure.Should().Be("Click");
+        focus.Should().Be(1);
+    }
+
+    [AvaloniaTheory]
+    [InlineData("Shape", "Shape1")]
+    [InlineData("Line", "Line1")]
+    [InlineData("Menu", "mnuFile")]
+    public void Choosing_an_object_with_no_declared_events_leaves_the_code_and_caret_alone(string kind, string name)
+    {
+        var vm = Open(ObjectBoxForm($"   Begin VB.{kind} {name}\r\n   End\r\n"));
+        vm.ObjectNames.Should().Contain(name);
+        var before = vm.Document.Text;
+        var caret = vm.CaretOffset;
+
+        vm.SelectedObject = name;
+
+        vm.Document.Text.Should().Be(before);
+        vm.CaretOffset.Should().Be(caret);
+        vm.SelectedProcedure.Should().BeNull();
+    }
+
+    [AvaloniaFact]
+    public void Choosing_an_array_element_that_has_a_handler_leaves_the_code_and_caret_alone()
+    {
+        var vm = Open(ObjectBoxForm(TextBoxArrayElement,
+            "\r\nPrivate Sub Text1_KeyPress(Index As Integer, KeyAscii As Integer)\r\n    ' Existing handler\r\nEnd Sub\r\n"));
+        var before = vm.Document.Text;
+        var caret = vm.CaretOffset;
+
+        vm.SelectedObject = "Text1";
+
+        vm.Document.Text.Should().Be(before);
+        vm.CaretOffset.Should().Be(caret);
+        vm.SelectedProcedure.Should().BeNull();
+    }
+
+    [AvaloniaFact]
+    public void Choosing_the_root_in_a_UserControls_code_window_leaves_the_code_and_caret_alone()
+    {
+        var source = "VERSION 5.00\r\nBegin VB.UserControl UserControl1\r\nEnd\r\n" +
+            "Attribute VB_Name = \"UserControl1\"\r\nOption Explicit\r\n";
+        var vm = Open(new FormDeserializer().Deserialize(Project, source, NullSink.Instance)!);
+        var before = vm.Document.Text;
+        var caret = vm.CaretOffset;
+
+        vm.SelectedObject = "UserControl";
+
+        vm.Document.Text.Should().Be(before);
+        vm.CaretOffset.Should().Be(caret);
+        vm.SelectedProcedure.Should().BeNull();
+    }
+
+    [AvaloniaFact]
+    public async Task The_Object_box_following_the_caret_does_not_navigate_or_write_Text1_Change()
+    {
+        var lsp = Substitute.For<ILspClient>();
+        var vm = Open(ObjectBoxForm(TextBox,
+            "\r\nPrivate Sub Text1_KeyPress(KeyAscii As Integer)\r\n    ' Existing handler\r\nEnd Sub\r\n"), lsp);
+        var before = vm.Document.Text;
+        var start = vm.Document.GetLineByOffset(before.IndexOf("Private Sub Text1_KeyPress(", StringComparison.Ordinal)).LineNumber - 1;
+        var range = new HexIDE.Lsp.Messages.Range(new Position(start, 0), new Position(start + 2, 7));
+        lsp.IsRunning.Returns(true);
+        lsp.RequestDocumentSymbolsAsync(Arg.Any<string>(), Arg.Any<CancellationToken>()).Returns(
+            [new DocumentSymbol("Text1_KeyPress", SymbolKind.Method, range, range)]);
+        await vm.RefreshSymbolsAsync();
+        Avalonia.Threading.Dispatcher.UIThread.RunJobs();
+        var focus = 0;
+        vm.FocusWindowRequest += () => focus++;
+
+        var body = before.IndexOf("    ' Existing handler", StringComparison.Ordinal);
+        vm.CaretOffset = body;
+
+        vm.SelectedObject.Should().Be("Text1");
+        vm.SelectedProcedure.Should().Be("KeyPress");
+        vm.CaretOffset.Should().Be(body);
+
+        var declarations = before.IndexOf("Option Explicit", StringComparison.Ordinal);
+        vm.CaretOffset = declarations;
+
+        vm.SelectedObject.Should().Be("(General)");
+        vm.SelectedProcedure.Should().Be("(Declarations)");
+        vm.CaretOffset.Should().Be(declarations);
+        vm.Document.Text.Should().Be(before);
+        focus.Should().Be(0);
     }
 
     [AvaloniaFact]

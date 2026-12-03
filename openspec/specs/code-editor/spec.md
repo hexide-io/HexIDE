@@ -19,14 +19,35 @@ that the developer could not see them was a limitation of its code window, and t
 
 Tools → Procedure Attributes SHALL be enabled for an editable VB6 code window. It SHALL list public
 procedures, properties once, events and variables in name order, initially selecting the caret's member or
-the first entry. It SHALL edit description, Help Context ID, Procedure ID `(None)`/`(Default)`, Hide and
-User Interface Default, preserving loaded numeric IDs and unsupported attribute data. Apply and a member
+the first entry. It SHALL edit description, Help Context ID, Procedure ID, property page, property category,
+Hide and User Interface Default, preserving unsupported attribute data. Apply and a member
 selection change SHALL write pending values through the code window's protection as one undo step.
 Cancel SHALL discard pending values. The advanced fields SHALL be expandable, and User Interface Default
 SHALL be disabled for a `Sub` or `Function` and enabled for a variable, property or event in any module kind
 when its flags can be edited, as [measured in VB6](../../../docs/vb6-fidelity-oracle/member-attributes-where-vb6-attaches-them-and-what-its-ide-writes.md).
 A `Declare` is disabled by the same rule, and a UserControl's variable and event are enabled by it, as VB6
 does ([#6166](https://github.com/hexide-io/HexIDE/issues/6166)).
+
+Procedure ID SHALL offer the 22 entries in [VB6's dialog order](https://github.com/hexide-io/HexIDE/pull/6274).
+It SHALL accept those names ignoring case and plain decimal whole numbers from -2147483648 to 0. The
+dialog SHALL display a loaded ID by its listed name when available and by its stored number otherwise.
+Changing another field SHALL preserve the ID. The dialog SHALL refuse a newly assigned ID already held
+by a different member in the module and name that member ([#6281](https://github.com/hexide-io/HexIDE/issues/6281)).
+
+The advanced section SHALL enable the page and category fields for properties and public variables.
+It SHALL disable both fields for Subs, Functions, Declares and Events. The page list SHALL offer
+`(None)`, followed by the four measured standard pages and the project's pages in case-insensitive
+name order. The category field SHALL offer the measured standard categories and accept typed categories.
+The dialog SHALL refuse categories containing semicolons, quotation marks or control characters, and
+assignments of a page to a variable ([#6282](https://github.com/hexide-io/HexIDE/issues/6282)).
+
+A property SHALL store its page and category in `VB_ProcData.VB_Invoke_Property` as `"Page;Category"`,
+`"Page"`, or `";Category"`. A variable's category SHALL use `VB_VarProcData` in the same category-only
+form. Loading SHALL split the stored value on the first semicolon. An unknown page SHALL display as
+`(None)` and be omitted when the category is changed. The dialog SHALL preserve stored metadata during
+unrelated edits and refuse page or category edits to a stored category containing a semicolon.
+See [the saved-file measurements](https://github.com/hexide-io/HexIDE/pull/6274) and
+[the follow-up measurements](https://github.com/hexide-io/HexIDE/pull/6285).
 
 The English captions SHALL use the [measured VB6 access keys](../../../docs/vb6-fidelity-oracle/member-attributes-where-vb6-attaches-them-and-what-its-ide-writes.md#what-the-ide-writes).
 Access keys SHALL be unique among the dialog's captions in each shipped language and region.
@@ -84,6 +105,11 @@ the refusal line SHALL be empty.
 #### Scenario: Preserve unsupported metadata
 - **WHEN** Hide is cleared on a member with `VB_MemberFlags = "127c"` and a ProcData line
 - **THEN** flags SHALL become `"123c"` and the ProcData line SHALL remain in its measured position
+
+#### Scenario: Assign a typed Procedure ID and property metadata
+- **WHEN** the developer types `caption` as a property's Procedure ID, selects `StandardColor` and sets the category to `Appearance`
+- **THEN** the property SHALL receive `VB_ProcData.VB_Invoke_Property = "StandardColor;Appearance"` followed by `VB_UserMemId = -518`
+- **AND** Undo SHALL restore the previous buffer in one step
 
 #### Scenario: A fresh Let-then-Get property described and made the default
 - **WHEN** Description and Procedure ID `(Default)` are set together on a property with no run whose Let comes before its Get
@@ -652,6 +678,27 @@ Stubs for events offered by the root SHALL use that Object box entry as their pr
 - **WHEN** the developer selects `PropertyPage` in the Object box and `SelectionChanged` in the Procedure box
 - **THEN** the code window generates `Private Sub PropertyPage_SelectionChanged()` if the handler is absent
 
+### Requirement: Choosing a form object opens an event procedure
+
+In a `VB.Form` code window, choosing the form or a VB-library control in the Object box SHALL open the first
+existing handler by event name, ignoring case, or write the designer double-click event's stub if there is no
+handler. The Procedure box SHALL select that event. [VB6 SP6 measurements](../../../docs/vb6-fidelity-oracle/the-procedure-a-designer-double-click-writes-for-each-control.md#what-choosing-an-object-in-the-code-windows-object-box-writes-2026-12-03-6261-design-time-ide-sp6).
+
+#### Scenario: A Frame has no handler
+- **WHEN** the developer selects `Frame1` in the Object box
+- **THEN** the code window writes `Private Sub Frame1_DragDrop(Source As Control, X As Single, Y As Single)` with an empty body
+- **AND** the Procedure box shows `DragDrop` and the caret is on the blank body line
+
+#### Scenario: A TextBox has multiple handlers
+- **GIVEN** `Text1_KeyUp`, `Text1_Change` and `Text1_KeyDown` in that order in the file
+- **WHEN** the developer selects `Text1` in the Object box
+- **THEN** the Procedure box shows `Change`, the caret is at the end of the `Text1_Change` declaration line, and the text is unchanged
+
+#### Scenario: An unmeasured choice keeps today's behaviour (#6261)
+- **WHEN** the developer selects an array element with a handler, an object with no declared events, an ActiveX control,
+  or any object in a UserControl, PropertyPage or MDIForm code window
+- **THEN** the code window leaves the text and caret alone
+
 ### Requirement: New event handlers SHALL keep the caret in their body
 Selecting an event without a handler in the Procedure box SHALL generate its stub and place the caret on the
 blank line inside it. A diagnostics or document-symbol refresh SHALL NOT navigate the caret out of that body.
@@ -1143,15 +1190,24 @@ was SHALL keep the greying until the next evaluation, and an edit that adds or r
 - **THEN** the greying stays as it is until the next evaluation, rather than flashing off with each keystroke
 
 ### Requirement: The view-as selector SHALL appear only with conditional compilation, and SHALL belong to its window
-A ComboBox after the Procedure box SHALL appear only while the module has an `#If` line. It SHALL offer
+A ComboBox after the Procedure box SHALL appear only while the module has an `#If` line and its project's language
+server is not responsible for reporting inactive lines. It SHALL be hidden for modules of contributed `.rdproj`
+projects when their server owns greying (#5813, #6263). If the conditional-code reader throws when asked whether
+the server is responsible, the window SHALL treat the answer as false. The selector SHALL offer
 VB6, VBA 32-bit, VBA 64-bit, twinBASIC 32-bit, twinBASIC 64-bit and the external backend target selected
 by `[HexIDE] Targets=RDCore` (#4821). The selection SHALL belong to the window and SHALL NOT be persisted,
 affect execution or LSP diagnostics, or send language-server requests or notifications.
 
+#### Scenario: The project's language server provides greying
+- **WHEN** a module of a contributed `.rdproj` project has an `#If` line
+- **THEN** the selector is hidden
+- **AND WHEN** a module of a `.vbp` with `[HexIDE] Targets=RDCore` has an `#If` line
+- **THEN** the selector is shown
+
 #### Scenario: Defaulting to the project's constants
-- **WHEN** a code window opens
+- **WHEN** a code window opens with the selector visible
 - **THEN** its default follows the project's constants target, then its VBA7 bitness, otherwise VB6
-- **AND** a contributed project whose opened path ends in `.rdproj` defaults to the external backend target (#5404)
+- **AND** a `.vbp` with `[HexIDE] Targets=RDCore` defaults to the external backend target (#4821)
 - **AND** saving a VB6 project under a `.rdproj` name preserves its default target
 - **AND** the external backend preview follows the IDE-wide `RDCoreWin64OnlySetOnWindows` setting, including when selected in the window; changing the setting SHALL re-grey open code windows ([#5036](https://github.com/hexide-io/HexIDE/issues/5036))
 - **AND** that target and the VBA previews share the host tables used by interpreter runs, as specified in interpreter-core, including its fallback for unmeasured host/bitness combinations

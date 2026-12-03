@@ -27,7 +27,7 @@ using HexIDE.Tools.ProtocolInspector;
 
 namespace HexIDE.Tests.ViewModels;
 
-public class MainViewViewModelTests
+public class MainViewViewModelTests : IDisposable
 {
     private readonly IWindowManager _windowManager = Substitute.For<IWindowManager>();
     private readonly IProjectManager _projectManager = Substitute.For<IProjectManager>();
@@ -43,6 +43,7 @@ public class MainViewViewModelTests
     private readonly HexIDE.Runtime.Debugging.IDebugController _debugController = Substitute.For<HexIDE.Runtime.Debugging.IDebugController>();
     private readonly ILocalizationService _localization = Substitute.For<ILocalizationService>();
     private readonly IDeveloperModeService _developerMode = Substitute.For<IDeveloperModeService>();
+    private readonly Action<string>? _writtenHandlersBefore = RunningProgram.WrittenHandlers;
     private readonly MainViewViewModel _sut;
 
     public MainViewViewModelTests()
@@ -54,6 +55,12 @@ public class MainViewViewModelTests
         _projectService.CanMake(Arg.Any<ProjectDefinition?>()).Returns(true);
 
         _sut = Build(_runnerService);
+    }
+
+    public void Dispose()
+    {
+        RunningProgram.WrittenHandlers = _writtenHandlersBefore;
+        GC.SuppressFinalize(this);
     }
 
     [AvaloniaFact]

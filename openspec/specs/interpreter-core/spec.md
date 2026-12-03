@@ -338,7 +338,8 @@ a settings change SHALL apply to the next run. The legacy project key SHALL be i
 
 #### Scenario: A contributed RDCore project opens
 - **WHEN** a contributed project is opened from a path ending in `.rdproj` (#5404)
-- **THEN** the code window defaults to the external backend constants target
+- **THEN** its predefined constants follow the external backend target
+- **AND** its code windows show no view-as selector, because RDCore's language server greys their modules (#5813, #6263)
 - **AND** the project's run offers are unchanged
 
 #### Scenario: A portable pause avoids a Windows Declare

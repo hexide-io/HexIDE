@@ -28,7 +28,6 @@ public class FormDeserializer
         CheckBoxComponentClass.Instance,
         ComboBoxComponentClass.Instance,
         CommandButtonComponentClass.Instance,
-        FileListBoxComponentClass.Instance,
         FormComponentClass.Instance,
         FrameComponentClass.Instance,
         HScrollBarComponentClass.Instance,
@@ -42,6 +41,9 @@ public class FormDeserializer
         ImageComponentClass.Instance,
         TextBoxComponentClass.Instance,
         TimerComponentClass.Instance,
+        DriveListBoxComponentClass.Instance,
+        DirListBoxComponentClass.Instance,
+        FileListBoxComponentClass.Instance,
         VScrollBarComponentClass.Instance,
         Components.InBox.TreeViewComponentClass.Instance,
     ];

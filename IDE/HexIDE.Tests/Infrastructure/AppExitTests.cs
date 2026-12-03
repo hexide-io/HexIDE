@@ -29,6 +29,7 @@ public class AppExitTests
         var oldRoot = Static.RootViewModel;
         var oldSingle = Static.SingleView;
         var oldRunning = RunningProgram.Current;
+        var oldWrittenHandlers = RunningProgram.WrittenHandlers;
         var oldLogger = Serilog.Log.Logger;
         var application = Application.Current!;
         var lifetimeField = typeof(Application).GetFields(BindingFlags.Instance | BindingFlags.NonPublic)
@@ -130,9 +131,12 @@ public class AppExitTests
             Static.RootViewModel = oldRoot;
             Static.SingleView = oldSingle;
             RunningProgram.Current = oldRunning;
+            RunningProgram.WrittenHandlers = oldWrittenHandlers;
             if (oldConfiguration is null) File.Delete(configuration);
             else File.WriteAllText(configuration, oldConfiguration);
             File.Delete(file);
         }
+
+        RunningProgram.WrittenHandlers.Should().BeSameAs(oldWrittenHandlers);
     }
 }

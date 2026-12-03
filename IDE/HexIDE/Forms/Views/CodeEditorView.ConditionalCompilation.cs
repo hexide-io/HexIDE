@@ -74,14 +74,15 @@ public partial class CodeEditorView
         if (DataContext is not CodeEditorViewModel vm) return;
         var source = vm.Document.Text;
         _evaluatedLineCount = vm.Document.LineCount;
-        ConditionalTargetCombo.IsVisible = Regex.IsMatch(source, @"^\s*#If\b", RegexOptions.IgnoreCase | RegexOptions.Multiline | RegexOptions.CultureInvariant);
         var project = vm.ModuleDefinition?.Owner ?? vm.FormDefinition?.Owner;
+        var reader = vm.ConditionalCode;
+        var serverGreys = reader is not null && project is not null && reader.ServerGreys(project);
+        ConditionalTargetCombo.IsVisible = !serverGreys && Regex.IsMatch(source, @"^\s*#If\b", RegexOptions.IgnoreCase | RegexOptions.Multiline | RegexOptions.CultureInvariant);
         var twinBasic = vm.ConditionalTargetIndex is 3 or 4;
         var target = vm.ConditionalTargetId;
         // A CondComp line vb6.exe refuses stops the program before it runs, so no line can be said to be left out.
         var arguments = project is null ? ConditionalConstants.NoArguments : project.ConditionalArguments();
-        _inactiveLines = vm.ConditionalCode is { } reader
-            && (project is null || !reader.ServerGreys(project)) && arguments is not null
+        _inactiveLines = reader is not null && !serverGreys && arguments is not null
             ? reader.InactiveLines(source, new ConditionalConstants(arguments)
             {
                 BuiltIns = twinBasic ? TwinBasicBuiltIns(vm.ConditionalTargetIndex == 4, project?.ProjectType) : null,
