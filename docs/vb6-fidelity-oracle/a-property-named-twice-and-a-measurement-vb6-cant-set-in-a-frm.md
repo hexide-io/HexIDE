@@ -529,3 +529,98 @@ where.
   (`IDE/HexIDE.Core/Components/DesignerSizeValidation.cs:8`).
 - `DesignPositions.ToPixels` refuses only twips that aren't finite (`IDE/HexIDE.Runtime/AvaloniaInterop/DesignPositions.cs:49`).
 - So a typed `1e15` is written to the form as it stands (#5762, measured there).
+
+### A control or a form with a size line left out (2026-12-03, #6152 and #6147, IDE, SP6)
+
+**The question.** A `.frm` that VB6 writes always holds a control's `Width` and `Height`, and a form's four `Client`
+lines. What does the IDE hold and save when one of them is missing? Two rows are measured already, in *An unreadable
+line before a readable one, or no readable line, in the IDE* and *What Save File As writes for an unreadable line
+first, or no readable line*. A CommandButton with no `Height` line held and saved 480. A form with no `ClientHeight`
+line saved VB6's whole default client area.
+
+**The probe.** VB6 SP6 6.00.9782 in the Win10 oracle guest, driven in its console session. Each case opened its project
+in a fresh vb6.exe. Shift+F7 opened the designer, F5 ran the form, and Ctrl+S saved it. `Form_Load` wrote each control's
+`Left`, `Top`, `Width` and `Height`, or the form's scale, to a file and unloaded the form. No case showed a message
+box, and every Ctrl+S saved in place. The values below are read from the saved files. On a twips form, the run read
+the same numbers.
+
+**The controls.** Thirteen intrinsic controls on one twips form, each given `Width = 1710` and `Height = 765` (the
+ComboBox 315) unless the line was left out:
+
+| Class | No `Width` line | No `Height` line |
+|---|---|---|
+| CommandButton, TextBox, Frame, Label, CheckBox, OptionButton, PictureBox, Image, Shape | 1200 | 480 |
+| ListBox | 1200 | 450 |
+| ComboBox | 1200 | 315 |
+| HScrollBar | 1275 | 255 |
+| VScrollBar | 255 | 1275 |
+
+- **Each line is read on its own.** With no `Width` line, the control kept its `Height` line, and the other way round.
+  With neither, it took both values in the table. `Left` and `Top` were kept.
+- **No `Left` or `Top` line:** 0, and the save wrote `Left = 0` and `Top = 0`.
+- **The save wrote every value,** so the saved files carry `Width` and `Height` lines that the loaded ones didn't.
+- **The ListBox's 450 is two whole rows:** 60 twips and two rows of 195 in MS Sans Serif 8.25.
+  - **With Arial 12,** whether it was the form's font or the control's own, it was 330: 60 and one row of 270.
+  - **With `IntegralHeight = False`,** it was 480.
+  - **These fit the rule for Controls.Add's ListBox:** 480 less 60, in whole rows, at least one (*What Add makes*,
+    `controls-add-and-controls-remove.md`).
+- **Other settings left the table as it is.** With neither line, these took 1200 and 480 too:
+  - CommandButton, CheckBox and OptionButton with `Style = 1`;
+  - a TextBox with `MultiLine`, `BorderStyle = 0` and `ScrollBars = 3`;
+  - a Frame with `BorderStyle = 0`;
+  - a Label with `AutoSize` and `BorderStyle = 1`;
+  - a PictureBox with `AutoSize` and no picture;
+  - an Image with `Stretch` and `BorderStyle = 1`;
+  - a Shape with `Shape = 3`.
+
+  A ComboBox with `Style = 1` (Simple Combo) took 315. With Arial 12 on the form or on each control, every class but the
+  ListBox kept its row in the table, the ComboBox's 315 included.
+- **Inside a container, the values are twips.** In a Frame, they were the table's. In a PictureBox with
+  `ScaleMode = 3` (Pixel), the run read a CheckBox, Label and Shape as 80 × 32, a ComboBox as 80 × 21 and a VScrollBar
+  as 17 × 85. The save wrote 1200 × 480, 1200 × 315 and 255 × 1275.
+
+**The form.** The form held no controls, and its file gave `ClientHeight = 2010`, `ClientLeft = 60`, `ClientTop = 345`
+and `ClientWidth = 4800`, less the line left out:
+
+| Line left out | The save wrote |
+|---|---|
+| `ClientWidth` | `ClientHeight = 3015`, **`ClientLeft = 120`, `ClientTop = 465`**, `ClientWidth = 4560` |
+| `ClientLeft` | `ClientLeft = 0`; the other three as given |
+| `ClientTop` | `ClientTop = 0`; the other three as given |
+
+- **With no `ClientWidth` line, the whole client area is VB6's default,** as it is with no `ClientHeight` line (*What
+  Save File As writes*). The readable `ClientHeight`, `ClientLeft` and `ClientTop` were dropped.
+- **The position is dropped too.** A form at `ClientLeft = 3000` and `ClientTop = 4000` saved 120 and 465 with no
+  `ClientWidth` line. So did one with no `ClientHeight` line. Each did with `StartUpPosition = 0`, and the
+  `ClientWidth` one also with 3.
+- **The run read** a scale of 4560 by 3015 for every form missing `ClientWidth` or `ClientHeight`. With
+  `StartUpPosition = 0`, it read the form's `Left` and `Top` as 0, not 3000 and 4000.
+
+**What resisted explanation.**
+- **The scroll bars differ from Controls.Add's.** Controls.Add makes them 1200 × 240 and 240 × 1200 (*What Add makes*),
+  but loaded here with no size lines they were 1275 × 255 and 255 × 1275. The other classes match Add's 1200 × 480,
+  its ListBox rule and its ComboBox's 315.
+- **An Arial 12 ComboBox held and saved 315,** the height of the default font's.
+
+**Found along the way.**
+- **A ListBox given `Height = 765` held and saved 645,** whole rows in MS Sans Serif 8.25.
+- **The save wrote the Label, Image and Shape blocks after the others,** in a form that listed them among them.
+- **The PictureBox's `ScaleWidth = 262` was saved as 263.** The probe's value was a pixel short of its client width.
+
+**Not measured:**
+- a ComboBox with `Style = 2` (Dropdown List);
+- a ListBox in a font other than MS Sans Serif 8.25 or Arial 12;
+- other controls: the Timer, the Line, the Data and OLE controls, the filesystem controls, in-box ActiveX controls and
+  UserControls;
+- an MDI form, a UserControl or PropertyPage, and a form that also records its outer `Left`, `Top`, `Width` and `Height`;
+- an unreadable `ClientWidth` or `Width` line. An unreadable `ClientHeight` or `Height` line loaded as if there were no
+  line (*An unreadable line before a readable one*).
+
+**In HexIDE,** at main `703ac336c`, loaded through `FormDeserializer` and saved through `FormSerializer` in a scratch
+program:
+- **A control with no `Width` or `Height` line held 0,** and the save wrote no line for it. The exception was a Simple
+  Combo, which held 315 from its whole-rows rule.
+- **No `Left` or `Top` line:** 0, and no line saved.
+- **No `ClientWidth` line:** a width of 0, and the readable three were kept. No `ClientLeft` or `ClientTop` line: 0,
+  and no line saved.
+- **A ListBox given `Height = 765`** held 765.
