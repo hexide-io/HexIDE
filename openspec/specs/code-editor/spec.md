@@ -30,7 +30,10 @@ does ([#6166](https://github.com/hexide-io/HexIDE/issues/6166)).
 
 The English captions SHALL use the [measured VB6 access keys](../../../docs/vb6-fidelity-oracle/member-attributes-where-vb6-attaches-them-and-what-its-ide-writes.md#what-the-ide-writes).
 Access keys SHALL be unique among the dialog's captions in each shipped language and region.
-The Description box SHALL retain line breaks pasted into it. Enter SHALL activate OK when enabled.
+The Description box SHALL retain line breaks pasted into it. The platform's command modifier with Enter
+(Ctrl+Enter on Windows and Linux, Cmd+Enter on macOS) SHALL insert CR LF at the caret on every host,
+replacing any selection. Enter alone SHALL activate OK when enabled. See
+[VB6's measured Ctrl+Enter output](https://github.com/hexide-io/HexIDE/pull/6195).
 
 Output SHALL follow [the measured VB6 dialog output](../../../docs/vb6-fidelity-oracle/member-attributes-where-vb6-attaches-them-and-what-its-ide-writes.md#what-the-ide-writes):
 declared casing, doubled string quotes, a 254-character description limit, decimal IDs, lowercase hex flags,
