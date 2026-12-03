@@ -608,6 +608,7 @@
     "Str.CodeEditor.Msg.RenameStaleVersion": "無法重新命名 {0}：版本已過期。請重試。",
     "Str.CodeEditor.Msg.RenameUnsavedChanges": "無法重新命名 {0}：有未儲存的變更。請儲存後重試。",
     "Str.CodeEditor.Msg.RenamedInModules": "已在 {0} 個模組中重新命名",
+    "Str.CodeEditor.Msg.BreakpointNotAllowed": "無法在此行設定中斷點",
     "Str.CodeEditor.Msg.NoMarkOnReadOnlyText": "第 {0} 行是僅由 IDE 變更的唯讀文字，因此無法在此設定中斷點或書籤。",
     "Str.CodeEditor.Dialog.InsertFileTitle": "插入檔案",
     "Str.CodeEditor.Dialog.RenamePrompt": "新名稱：",

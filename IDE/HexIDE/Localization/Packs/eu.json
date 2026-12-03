@@ -538,6 +538,7 @@
     "Str.CodeEditor.Msg.RenameStaleVersion": "Ezin da {0} berriz izendatu: bertsioa zaharkituta dago. Saiatu berriro.",
     "Str.CodeEditor.Msg.RenameUnsavedChanges": "Ezin da {0} berriz izendatu: gorde gabeko aldaketak daude. Gorde eta saiatu berriro.",
     "Str.CodeEditor.Msg.RenamedInModules": "Izena aldatu da {0} modulutan",
+    "Str.CodeEditor.Msg.BreakpointNotAllowed": "Ezin da eten-punturik ezarri lerro honetan",
     "Str.CodeEditor.Msg.NoMarkOnReadOnlyText": "{0}. lerroa irakurtzeko soilik den testua da, IDEak soilik aldatzen duena; beraz, ezin da eten-punturik edo laster-markarik ezarri bertan.",
     "Str.CodeEditor.Dialog.InsertFileTitle": "Txertatu fitxategia",
     "Str.CodeEditor.Dialog.RenamePrompt": "Izen berria:",

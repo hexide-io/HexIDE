@@ -647,6 +647,7 @@
     "Str.CodeEditor.Msg.RenameStaleVersion": "לא ניתן לשנות את השם של {0}: הגרסה מיושנת. יש לנסות שוב.",
     "Str.CodeEditor.Msg.RenameUnsavedChanges": "לא ניתן לשנות את השם של {0}: יש שינויים שלא נשמרו. יש לשמור ולנסות שוב.",
     "Str.CodeEditor.Msg.RenamedInModules": "השם שונה ב־{0} מודולים",
+    "Str.CodeEditor.Msg.BreakpointNotAllowed": "אי אפשר להגדיר נקודת עצירה בשורה זו",
     "Str.CodeEditor.Msg.NoMarkOnReadOnlyText": "שורה {0} היא טקסט לקריאה בלבד, שרק סביבת הפיתוח משנה, ולכן אי אפשר להגדיר בה נקודת עצירה או סימנייה.",
     "Str.CodeEditor.Dialog.InsertFileTitle": "הוסף קובץ",
     "Str.CodeEditor.Dialog.RenamePrompt": "שם חדש:",

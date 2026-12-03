@@ -614,6 +614,7 @@
     "Str.CodeEditor.Msg.RenameStaleVersion": "Tidak dapat mengganti nama {0}: versi sudah usang. Coba lagi.",
     "Str.CodeEditor.Msg.RenameUnsavedChanges": "Tidak dapat mengganti nama {0}: ada perubahan yang belum disimpan. Simpan dan coba lagi.",
     "Str.CodeEditor.Msg.RenamedInModules": "Nama diganti dalam {0} modul",
+    "Str.CodeEditor.Msg.BreakpointNotAllowed": "Titik henti tidak dapat dipasang pada baris ini",
     "Str.CodeEditor.Msg.NoMarkOnReadOnlyText": "Baris {0} adalah teks hanya-baca, yang hanya diubah oleh IDE, sehingga titik henti atau penanda tidak dapat dipasang di sana.",
     "Str.CodeEditor.Dialog.InsertFileTitle": "Sisipkan Berkas",
     "Str.CodeEditor.Dialog.RenamePrompt": "Nama baru:",

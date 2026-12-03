@@ -1,3 +1,4 @@
+using HexIDE.IDE;
 using HexIDE.Runtime.ProjectElements;
 using System;
 using System.Collections.Generic;
@@ -37,6 +38,9 @@ public interface IRunScope
     /// <summary>The project currently running, or null when nothing is.</summary>
     ProjectDefinition? RunningProject { get; }
 
+    /// <inheritdoc cref="IRunEngine.RefusesBreakpoint"/>
+    bool RefusesBreakpoint(ProjectDefinition project, string text, int line);
+
     /// <summary>Records an editor-buffer edit while a run is active.</summary>
     void RecordEdit(DocumentIdentity document);
 }
@@ -44,8 +48,18 @@ public interface IRunScope
 /// <inheritdoc cref="IRunScope"/>
 public sealed class RunScope : IRunScope
 {
+    private readonly IRunEngine? runEngine;
     private ProjectDefinition? runningProject;
     internal event Action? InBoxRunChanged;
+
+    public RunScope()
+    {
+    }
+
+    internal RunScope(IRunEngine runEngine) => this.runEngine = runEngine;
+
+    public bool RefusesBreakpoint(ProjectDefinition project, string text, int line) =>
+        runEngine?.RefusesBreakpoint(project, text, line) ?? false;
 
     /// <summary>Set by the project runner as a run starts and ends. Nothing else writes it.</summary>
     public ProjectDefinition? RunningProject

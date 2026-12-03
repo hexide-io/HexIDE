@@ -85,6 +85,12 @@ internal sealed class RunEngineForwarder : IRunEngine, IDesignerRunEngine
             : null;
 
     /// <inheritdoc />
+    public bool RefusesBreakpoint(ProjectDefinition project, string text, int line) =>
+        Starting() is { } registered && Call(registered,
+            () => registered.Engine.Runs(project) && registered.Engine.RefusesBreakpoint(project, text, line),
+            false, nameof(RefusesBreakpoint));
+
+    /// <inheritdoc />
     /// <remarks>
     /// A start the engine throws on ends at once and is logged, as a throw from a start was before engines registered: no
     /// dialog, and the runner tears the start down.

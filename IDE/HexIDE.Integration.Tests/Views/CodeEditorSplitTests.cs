@@ -9,8 +9,10 @@ using System.Collections.Generic;
 using System.Threading;
 using System.Threading.Tasks;
 using Avalonia.Controls;
+using Avalonia.Controls.ApplicationLifetimes;
 using Avalonia.Headless.XUnit;
 using Avalonia.Threading;
+using Avalonia.VisualTree;
 using HexIDE.Bookmarks;
 using HexIDE.Events;
 using HexIDE.Forms.ViewModels;
@@ -441,6 +443,61 @@ public class CodeEditorSplitTests : IDisposable
             .OfType<HexIDE.Controls.TextEditing.TextEditor>().Should().HaveCount(2);
         reopened.FindControl<Grid>("SplitHost")!.RowDefinitions.Select(row => row.Height)
             .Should().Equal(new GridLength(480), new GridLength(5), new GridLength(160));
+    }
+
+    [AvaloniaFact]
+    public async Task F9RefusesABreakpointOnLocalDim()
+    {
+        await using var owned = new RealComposition();
+        var composition = owned.Composition;
+        var window = HexIDE.Integration.Tests.Automation.ToolbarAutomationNameTests.ShowMainView();
+        _windows.Add(window);
+        var main = (MainView)window.Content!;
+        main.DataTemplates.Add(new ViewLocator());
+        main.DataContext = composition.Root;
+        var module = AModule();
+        module.Owner.AddModule(module);
+        composition.ProjectManager.AddProject(module.Owner);
+        var app = Application.Current!;
+        var lifetimeField = typeof(Application).GetFields(System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic)
+            .Single(field => field.FieldType == typeof(IApplicationLifetime));
+        var previous = lifetimeField.GetValue(app);
+        var lifetime = Substitute.For<IClassicDesktopStyleApplicationLifetime>();
+        lifetime.MainWindow.Returns(window);
+        lifetime.Windows.Returns(new[] { window });
+        lifetimeField.SetValue(app, lifetime);
+        try
+        {
+            composition.EditorService.EditCode(module);
+            Dispatcher.UIThread.RunJobs();
+            var vm = composition.DocumentDockService.OpenDocuments.OfType<CodeEditorViewModel>().Single();
+            var editor = main.GetVisualDescendants().OfType<CodeEditorView>().Single()
+                .FindControl<HexIDE.Controls.TextEditing.TextEditor>("TextEditor")!;
+            var offset = vm.Document.Text.IndexOf("Debug.Print 1", StringComparison.Ordinal);
+            vm.Document.Replace(offset, "Debug.Print 1".Length, "Dim x As Long");
+            module.Code.Should().Contain("Debug.Print 1");
+            var line = vm.Document.GetLineByOffset(offset);
+            editor.TextArea.Focus().Should().BeTrue();
+            editor.CaretOffset = offset;
+
+            window.KeyPress(Key.F9, RawInputModifiers.None, PhysicalKey.F9, null);
+            window.KeyRelease(Key.F9, RawInputModifiers.None, PhysicalKey.F9, null);
+            Dispatcher.UIThread.RunJobs();
+
+            vm.HasBreakpoint(line.LineNumber).Should().BeFalse();
+            var dialog = window.OwnedWindows.Single();
+            dialog.Title.Should().Be(Distribution.DisplayName);
+            var box = dialog.GetVisualDescendants().OfType<HexIDE.Dialogs.MessageBox>().Single();
+            box.Text.Should().Be("Breakpoint not allowed on this line");
+            box.Buttons.Should().Be(MessageBoxButtons.Ok);
+            box.Icon.Should().Be(MessageBoxIcon.None);
+        }
+        finally
+        {
+            foreach (var dialog in window.OwnedWindows.ToArray()) dialog.Close();
+            lifetimeField.SetValue(app, previous);
+            composition.ProjectManager.UnloadAllProjects();
+        }
     }
 
     [AvaloniaTheory]

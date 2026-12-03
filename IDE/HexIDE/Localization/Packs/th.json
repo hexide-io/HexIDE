@@ -533,6 +533,7 @@
     "Str.CodeEditor.Msg.RenameStaleVersion": "ไม่สามารถเปลี่ยนชื่อ {0} ได้: เวอร์ชันล้าสมัย ลองอีกครั้ง",
     "Str.CodeEditor.Msg.RenameUnsavedChanges": "ไม่สามารถเปลี่ยนชื่อ {0} ได้: มีการเปลี่ยนแปลงที่ยังไม่ได้บันทึก บันทึกแล้วลองอีกครั้ง",
     "Str.CodeEditor.Msg.RenamedInModules": "เปลี่ยนชื่อใน {0} โมดูลแล้ว",
+    "Str.CodeEditor.Msg.BreakpointNotAllowed": "ไม่สามารถตั้งจุดหยุดในบรรทัดนี้ได้",
     "Str.CodeEditor.Msg.NoMarkOnReadOnlyText": "บรรทัด {0} เป็นข้อความอ่านอย่างเดียว ซึ่งมีเพียง IDE ที่แก้ไขได้ จึงไม่สามารถตั้งจุดหยุดหรือที่คั่นหน้าได้",
     "Str.CodeEditor.Dialog.InsertFileTitle": "แทรกไฟล์",
     "Str.CodeEditor.Dialog.RenamePrompt": "ชื่อใหม่:",

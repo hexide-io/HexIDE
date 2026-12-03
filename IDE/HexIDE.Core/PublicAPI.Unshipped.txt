@@ -142,6 +142,7 @@ HexIDE.IDE.IRunEngine.HaltHost.get -> System.Func<HexIDE.IDE.RunFailure!, System
 HexIDE.IDE.IRunEngine.HaltHost.set -> void
 HexIDE.IDE.IRunEngine.Prepare(HexIDE.Runtime.ProjectElements.ProjectDefinition! project) -> HexIDE.IDE.RunStart!
 HexIDE.IDE.IRunEngine.Program.get -> HexIDE.IDE.IRunningProgram!
+HexIDE.IDE.IRunEngine.RefusesBreakpoint(HexIDE.Runtime.ProjectElements.ProjectDefinition! project, string! text, int line) -> bool
 HexIDE.IDE.IRunEngine.RefusesToStart(HexIDE.Runtime.ProjectElements.ProjectDefinition! project) -> string?
 HexIDE.IDE.IRunEngine.Runs(HexIDE.Runtime.ProjectElements.ProjectDefinition! project) -> bool
 HexIDE.IDE.IRunningProgram

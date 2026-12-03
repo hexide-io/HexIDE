@@ -575,6 +575,7 @@
     "Str.CodeEditor.Msg.RenameStaleVersion": "Không thể đổi tên {0}: phiên bản đã cũ. Hãy thử lại.",
     "Str.CodeEditor.Msg.RenameUnsavedChanges": "Không thể đổi tên {0}: có thay đổi chưa lưu. Hãy lưu rồi thử lại.",
     "Str.CodeEditor.Msg.RenamedInModules": "Đã đổi tên trong {0} mô-đun",
+    "Str.CodeEditor.Msg.BreakpointNotAllowed": "Không thể đặt điểm ngắt ở dòng này",
     "Str.CodeEditor.Msg.NoMarkOnReadOnlyText": "Dòng {0} là văn bản chỉ đọc, nơi chỉ IDE mới thay đổi, nên không thể đặt điểm ngắt hay dấu trang ở đó.",
     "Str.CodeEditor.Dialog.InsertFileTitle": "Chèn tệp",
     "Str.CodeEditor.Dialog.RenamePrompt": "Tên mới:",

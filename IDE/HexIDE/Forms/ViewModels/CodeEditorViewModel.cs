@@ -786,6 +786,7 @@ public partial class CodeEditorViewModel : BaseEditorWindowViewModel, ISearchabl
     /// drops one (task 3.17), but an edit or a reload can still leave one there, because a breakpoint is a bare
     /// line number: text that moves under it, or a marked line that becomes part of the header or of a member's
     /// attribute run, puts it on a read-only line (debugger-vb6-divergences.md, D24).
+    /// A refusal from the run engine also returns false and shows a dialog (#5296).
     /// </remarks>
     public bool ToggleBreakpoint(int line)
     {
@@ -797,8 +798,16 @@ public partial class CodeEditorViewModel : BaseEditorWindowViewModel, ISearchabl
             statusBarService.SetTemporaryMessage(localization.GetString("Str.Debug.External.Unsupported"), TimeSpan.FromSeconds(6));
             return false;
         }
-        if (!breakpointService.IsBreakpoint(Identity, line) && RefuseMarkOn(line))
-            return false;
+        if (!breakpointService.IsBreakpoint(Identity, line))
+        {
+            if (RefuseMarkOn(line))
+                return false;
+            if (OwnerProject is { } project && runScope.RefusesBreakpoint(project, CodeWindowText.Text, line))
+            {
+                _ = windowManager.MessageBox(localization.GetString("Str.CodeEditor.Msg.BreakpointNotAllowed"), buttons: MessageBoxButtons.Ok);
+                return false;
+            }
+        }
         breakpointService.Toggle(Identity, line);
         return true;
     }

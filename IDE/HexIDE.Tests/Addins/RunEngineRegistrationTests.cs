@@ -195,6 +195,30 @@ public sealed class RunEngineRegistrationTests : IDisposable
         engines.Current.Should().BeSameAs(registration);
     }
 
+    [AvaloniaFact]
+    public void Breakpoint_refusal_reaches_the_engine_that_runs_the_project()
+    {
+        var engines = Service(Grant("a"));
+        var forwarder = new RunEngineForwarder(engines, new DebuggerForwarder(engines));
+        var project = Project();
+        const string text = "the editor's current text";
+        forwarder.RefusesBreakpoint(project, text, 2).Should().BeFalse("no engine is registered");
+
+        var engine = Engine();
+        using var registration = engines.Register(_ => engine, Owner("a"));
+        engine.Runs(project).Returns(false);
+        engine.RefusesBreakpoint(project, text, 2).Returns(true);
+        forwarder.RefusesBreakpoint(project, text, 2).Should().BeFalse("the engine doesn't run this project");
+        engine.DidNotReceiveWithAnyArgs().RefusesBreakpoint(default!, default!, default);
+
+        engine.Runs(project).Returns(true);
+        forwarder.RefusesBreakpoint(project, text, 2).Should().BeTrue();
+        engine.Received(1).RefusesBreakpoint(project, text, 2);
+        engine.RefusesBreakpoint(project, text, 2).Returns(_ => throw new FormatException("RefusesBreakpoint"));
+        forwarder.RefusesBreakpoint(project, text, 2).Should().BeFalse("a provider's throw is contained");
+        engines.Current.Should().BeSameAs(registration);
+    }
+
     [AvaloniaTheory]
     [InlineData(true)]
     [InlineData(false)]

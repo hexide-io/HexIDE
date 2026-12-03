@@ -613,6 +613,7 @@
     "Str.CodeEditor.Msg.RenameStaleVersion": "{0} kann nicht umbenannt werden: Die Version ist veraltet. Versuchen Sie es erneut.",
     "Str.CodeEditor.Msg.RenameUnsavedChanges": "{0} kann nicht umbenannt werden: Es gibt ungespeicherte Änderungen. Speichern Sie und versuchen Sie es erneut.",
     "Str.CodeEditor.Msg.RenamedInModules": "In {0} Modulen umbenannt",
+    "Str.CodeEditor.Msg.BreakpointNotAllowed": "In dieser Zeile kann kein Haltepunkt gesetzt werden",
     "Str.CodeEditor.Msg.NoMarkOnReadOnlyText": "Zeile {0} ist schreibgeschützter Text, den nur die IDE ändert. Dort kann daher kein Haltepunkt oder Lesezeichen gesetzt werden.",
     "Str.CodeEditor.Dialog.InsertFileTitle": "Datei einfügen",
     "Str.CodeEditor.Dialog.RenamePrompt": "Neuer Name:",
