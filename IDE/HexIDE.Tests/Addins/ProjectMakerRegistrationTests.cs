@@ -349,6 +349,7 @@ public sealed class ProjectMakerRegistrationTests : CompositionTestBase
             inner.RegisterDesignerPictures(pictures);
         public IDisposable RegisterDesignPositions(IDesignPositions positions) => inner.RegisterDesignPositions(positions);
         public IDisposable RegisterLanguageEditing(HexIDE.Language.LanguageEditing editing) => inner.RegisterLanguageEditing(editing);
+        public IDisposable RegisterRunEngine(Func<HexIDE.IDE.RunEngineServices, HexIDE.IDE.IRunEngine> engine) => inner.RegisterRunEngine(engine);
     }
 
     private static (ProjectService Service, IWindowManager Windows) Service(ProjectMakers makers, string exe)

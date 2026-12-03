@@ -62,26 +62,24 @@ public class BasicProviderCompositionTests
     }
 
     [AvaloniaFact]
-    public void A_host_that_is_not_the_IDEs_refuses_the_internal_registrations_and_the_composition_logs_it()
+    public void A_host_that_is_not_the_IDEs_takes_every_registration_through_the_host_interface()
     {
-        // The run engine's registration is internal in phase 2 (#5616): only the host HexIDE composes the provider with takes
-        // it. Through any other host, the owned host refuses it, so the provider stops there, and Register logs it as any
-        // refusal. Language editing (#6179) and the maker, which comes on VB6's project type (#6188), are on the host
-        // interface, so they reach this host before that.
+        // Every registration the provider makes is on the host interface since phase 3: language editing (#6179), the maker on
+        // VB6's project type (#6188) and the run engine (#6206). So a host that isn't the IDE's takes them all, and the owned
+        // host refuses none.
         var host = Substitute.For<IHexIdeHost>();
         host.ToolWindows.Returns(new AddinToolWindowService());
         using var log = new CapturedLog();
 
         using var provider = BasicProviderComposition.Register(host);
 
+        provider.Should().NotBeNull();
         host.Received(HexIDE.Runtime.BasicProvider.Resources.Count).RegisterResources(Arg.Any<Uri>());
         host.Received(1).RegisterLanguageEditing(Arg.Any<HexIDE.Language.LanguageEditing>());
         host.Received(1).RegisterProjectType(Arg.Is<AddinProjectType>(type => type.Maker != null));
         host.Received(1).RegisterDesignPositions(Arg.Any<IDesignPositions>());
-        log.Events.Should().Contain(e => e.Level == LogEventLevel.Error
-            && e.RenderMessage().Contains("registration was refused", StringComparison.Ordinal)
-            && e.Exception is InvalidOperationException
-            && e.Exception.Message.Contains("The run engine is registered only through the host an add-in is given", StringComparison.Ordinal));
+        host.Received(1).RegisterRunEngine(Arg.Any<Func<HexIDE.IDE.RunEngineServices, HexIDE.IDE.IRunEngine>>());
+        log.Events.Should().NotContain(e => e.RenderMessage().Contains("registration was refused", StringComparison.Ordinal));
     }
 
     private sealed class CapturedLog : Serilog.Core.ILogEventSink, IDisposable

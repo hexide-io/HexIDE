@@ -310,4 +310,41 @@ public interface IHexIdeHost
     /// </exception>
     /// <exception cref="ArgumentException"><paramref name="editing"/> names no language, or a blank one.</exception>
     IDisposable RegisterLanguageEditing(HexIDE.Language.LanguageEditing editing);
+
+    /// <summary>
+    /// Makes <paramref name="engine"/>'s result what runs projects in the IDE (#5616): Start, Break, End, the debugger's
+    /// questions and the windows a running program shows. <paramref name="engine"/> is called once, at once.
+    /// </summary>
+    /// <remarks>
+    /// <para>
+    /// <b>Only the owners HexIDE grants it may call it.</b> The grants are in HexIDE's own source, keyed by owner. Any other
+    /// add-in is refused, whatever its signature, because an engine runs the developer's program. Today the only grant is
+    /// the Basic provider's.
+    /// </para>
+    /// <para>
+    /// <b>One at a time.</b> One engine serves every project. While one registration holds, another is refused, naming both
+    /// owners, so nothing replaces the engine silently.
+    /// </para>
+    /// <para>
+    /// <b>Its throws are contained.</b> A throw from the engine is logged, and that call answers as with no engine. A
+    /// question that never returns isn't contained: the IDE asks some of them on the UI thread, as a command's state is
+    /// refreshed (#6180).
+    /// </para>
+    /// <para>
+    /// The contract it reaches is the Basic interpreter's: its debugger's and VB6's types (<c>HexIDE.Runtime.Debugging</c>,
+    /// <c>VBCursorType</c>, the <c>Vb</c> dialog requests). It takes another shape when a second owner is granted an engine,
+    /// with engines keyed by project type, as makers are.
+    /// </para>
+    /// </remarks>
+    /// <returns>
+    /// What takes the engine out again. A program it is running is ended first, as End ends it, and an engine that is
+    /// <see cref="IDisposable"/> is then disposed, to put back anything it installed. Turning the add-in off or revoking its
+    /// consent takes it out too.
+    /// </returns>
+    /// <exception cref="InvalidOperationException">
+    /// The add-in holds no grant, another owner's engine is registered (the message names both owners), or
+    /// <paramref name="engine"/> threw or made nothing. Also thrown by a host that isn't an add-in's own: the engine is
+    /// registered only through the host an add-in is given.
+    /// </exception>
+    IDisposable RegisterRunEngine(Func<HexIDE.IDE.RunEngineServices, HexIDE.IDE.IRunEngine> engine);
 }
