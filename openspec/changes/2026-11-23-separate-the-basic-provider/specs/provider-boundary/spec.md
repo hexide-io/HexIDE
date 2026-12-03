@@ -422,3 +422,17 @@ load, SHALL be refused, naming it. A package under the provider's id SHALL be ch
 #### Scenario: The composed provider
 - **WHEN** the provider, composed from `HexIDE.Desktop`, starts a server it registered
 - **THEN** the server starts
+
+### Requirement: The bundled language server is the provider's registration
+The VB6 language server HexIDE bundles SHALL be registered by the Basic provider, through the host an add-in receives,
+after everything else it registers, and the configuration SHALL hold no default for it. A refusal of the server SHALL
+NOT stop or undo the provider's other registrations. Until the provider is loaded as a package, its composition SHALL find
+the server as the Language Servers window does (#6215).
+
+#### Scenario: The user's configuration replaces the server
+- **WHEN** a complete user entry carries `hexide.vb6` and the provider starts
+- **THEN** the user's server runs, the provider's isn't added, and its run engine and the rest are registered
+
+#### Scenario: No provider
+- **WHEN** the IDE starts with `--no-provider`
+- **THEN** no VB6 language server is registered, and a user's adjustment of `hexide.vb6` is reported as waiting

@@ -1009,6 +1009,7 @@
     "Str.Tool.LanguageServers.SendingNothing": "Belge eşitlemesi bildirmediği için HexIDE ona hiçbir belge göndermiyor.",
     "Str.Tool.LanguageServers.Problem.GlobalCapture": "{0}, tüm bağlantılar için toplam üst sınırdır; bu nedenle yalnızca dosyanın en üst düzeyinden okunur. Bu girdideki değer yok sayıldı.",
     "Str.Tool.LanguageServers.Problem.ArgumentsUnknown": "\"{0}\", kimliği '{1}' olan bir sunucuya başvuruyor, ancak bu kimliğe sahip sunucu yok. Bağımsız değişkenler yok sayıldı.",
+    "Str.Tool.LanguageServers.Problem.OverlayWaiting": "Yapılandırma, {1} tarafından kaydedilen '{0}' dil sunucusunu ayarlıyor. Sunucu kayıtlı değil, bu yüzden ayar onu bekliyor.",
     "Str.Tool.LanguageServers.Problem.ArgumentsNoProcess": "\"{0}\", HexIDE'nin bağlandığı ancak kendisi için bir işlem başlatmadığı '{1}' sunucusuna başvuruyor. Bağımsız değişkenler yok sayıldı.",
     "Str.Tool.LanguageServers.Problem.ArgumentsString": "'{1}' için \"{0}\", girdinin kendi bağımsız değişkenleri gibi bir komut satırı dizesi olmalıdır. Bağımsız değişkenler yok sayıldı.",
     "Str.Tool.LanguageServers.Problem.ArgumentsArray": "'{1}' için \"{0}\", girdinin kendi bağımsız değişkenleri gibi dizelerden oluşan bir dizi olmalıdır. Bağımsız değişkenler yok sayıldı.",

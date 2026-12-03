@@ -1028,6 +1028,7 @@
     "Str.Tool.LanguageServers.SendingNothing": "Neoznámil synchronizáciu dokumentov, preto mu HexIDE žiadne dokumenty neposiela.",
     "Str.Tool.LanguageServers.Problem.GlobalCapture": "{0} je horný limit pre všetky pripojenia, preto sa načítava iba z najvyššej úrovne súboru. Hodnota v tejto položke bola ignorovaná.",
     "Str.Tool.LanguageServers.Problem.ArgumentsUnknown": "„{0}“ odkazuje na '{1}', ale žiadny server nemá toto ID. Argumenty boli ignorované.",
+    "Str.Tool.LanguageServers.Problem.OverlayWaiting": "Konfigurácia upravuje „{0}“, jazykový server, ktorý registruje {1}. Nie je zaregistrovaný, takže úprava naň čaká.",
     "Str.Tool.LanguageServers.Problem.ArgumentsNoProcess": "„{0}“ odkazuje na '{1}', ku ktorému sa HexIDE pripája, ale nespúšťa preň žiadny proces. Argumenty boli ignorované.",
     "Str.Tool.LanguageServers.Problem.ArgumentsString": "„{0}“ pre '{1}' musí byť reťazec príkazového riadka, rovnako ako vlastné argumenty položky. Argumenty boli ignorované.",
     "Str.Tool.LanguageServers.Problem.ArgumentsArray": "„{0}“ pre '{1}' musí byť pole reťazcov, rovnako ako vlastné argumenty položky. Argumenty boli ignorované.",

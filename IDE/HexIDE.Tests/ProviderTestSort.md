@@ -15,6 +15,7 @@ A test that reaches the provider only at run time, through the application's com
 | File | Label |
 |---|---|
 | `Addins/AddinWholeFileTests.cs` | split |
+| `Addins/BundledServerGrantTests.cs` | split |
 | `Addins/ComponentWithdrawalTests.cs` | split |
 | `Addins/ProjectMakerRegistrationTests.cs` | split |
 | `Addins/RegisterComponentTests.cs` | split |
@@ -72,6 +73,7 @@ A test that reaches the provider only at run time, through the application's com
 | `Infrastructure/Vb6Types.cs` | split |
 | `Infrastructure/WaylandStartupTests.cs` | split |
 | `Infrastructure/WorkingCopyReplyTests.cs` | split |
+| `LspClient/BundledServerOverlayCompositionTests.cs` | split |
 | `LspClient/BundledServerRespectsTheIdesRegionsTests.cs` | split |
 | `LspClient/DocumentWireNameTests.cs` | split |
 | `LspClient/FileOperationWireTests.cs` | split |

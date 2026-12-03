@@ -105,4 +105,23 @@ public sealed class BundledServerGrantTests
     public void A_factory_given_no_ids_marks_nothing() =>
         new LanguageServerRegistrationFactory(NullLoggerFactory.Instance).Create([Entry(Vb6, Bundled)])
             .Should().ContainSingle().Which.Bundled.Should().BeFalse();
+
+    // The provider registers its server now (#6215), and the user's configuration replacing it or switching it off refuses
+    // it: their choice, which mustn't throw out of the provider's Initialize or stop anything it registers. Nor must a server
+    // refused for a fault of the provider's own.
+    [Theory]
+    [InlineData(typeof(InvalidOperationException))]
+    [InlineData(typeof(ArgumentException))]
+    public void A_refused_language_server_leaves_the_providers_other_registrations(Type refusal)
+    {
+        var host = Substitute.For<IHexIdeHost>();
+        host.RegisterLanguageServer(Arg.Any<AddinLanguageServer>())
+            .Returns(_ => throw (Exception)Activator.CreateInstance(refusal, "refused")!);
+        using var provider = new HexIDE.Runtime.BasicProvider { LanguageServers = [Entry(Vb6, Bundled), Entry("second", 0)] };
+
+        FluentActions.Invoking(() => provider.Initialize(host)).Should().NotThrow();
+
+        host.Received(1).RegisterRunEngine(Arg.Any<Func<HexIDE.IDE.RunEngineServices, HexIDE.IDE.IRunEngine>>());
+        host.Received(2).RegisterLanguageServer(Arg.Any<AddinLanguageServer>());
+    }
 }

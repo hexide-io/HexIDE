@@ -1067,6 +1067,7 @@
     "Str.Tool.LanguageServers.SendingNothing": "Er hat keine Dokumentsynchronisierung angekündigt, daher sendet HexIDE ihm keine Dokumente.",
     "Str.Tool.LanguageServers.Problem.GlobalCapture": "{0} ist eine Obergrenze für alle Verbindungen und wird daher nur auf der obersten Ebene der Datei gelesen. Der Wert in diesem Eintrag wurde ignoriert.",
     "Str.Tool.LanguageServers.Problem.ArgumentsUnknown": "„{0}“ verweist auf '{1}', aber kein Server hat diese ID. Die Argumente wurden ignoriert.",
+    "Str.Tool.LanguageServers.Problem.OverlayWaiting": "Die Konfiguration passt „{0}“ an, den Sprachserver, den {1} registriert. Er ist nicht registriert, daher wartet die Anpassung auf ihn.",
     "Str.Tool.LanguageServers.Problem.ArgumentsNoProcess": "„{0}“ verweist auf '{1}'. HexIDE stellt eine Verbindung zu diesem Server her, startet aber keinen Prozess dafür. Die Argumente wurden ignoriert.",
     "Str.Tool.LanguageServers.Problem.ArgumentsString": "„{0}“ für '{1}' muss wie die Argumente des Eintrags selbst eine Befehlszeilenzeichenfolge sein. Die Argumente wurden ignoriert.",
     "Str.Tool.LanguageServers.Problem.ArgumentsArray": "„{0}“ für '{1}' muss wie die Argumente des Eintrags selbst ein Array von Zeichenfolgen sein. Die Argumente wurden ignoriert.",

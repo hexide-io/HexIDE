@@ -1013,6 +1013,7 @@
     "Str.Tool.LanguageServers.SendingNothing": "Ez du dokumentuen sinkronizaziorik iragarri; beraz, HexIDE ez dio dokumenturik bidaltzen ari.",
     "Str.Tool.LanguageServers.Problem.GlobalCapture": "{0} konexio guztien arteko gehieneko muga da; beraz, fitxategiaren goiko mailan soilik irakurtzen da. Sarrera honetako balioa ez da kontuan hartu.",
     "Str.Tool.LanguageServers.Problem.ArgumentsUnknown": "\"{0}\" eremuak '{1}' izendatzen du, baina ez dago ID hori duen zerbitzaririk. Argumentuak ez dira kontuan hartu.",
+    "Str.Tool.LanguageServers.Problem.OverlayWaiting": "Konfigurazioak '{0}' doitzen du, {1}(e)k erregistratzen duen hizkuntza-zerbitzaria. Ez dago erregistratuta, beraz doikuntzak itxaroten dio.",
     "Str.Tool.LanguageServers.Problem.ArgumentsNoProcess": "\"{0}\" eremuak '{1}' izendatzen du; HexIDE hartara konektatzen da, baina ez du harentzat prozesurik abiarazten. Argumentuak ez dira kontuan hartu.",
     "Str.Tool.LanguageServers.Problem.ArgumentsString": "'{1}' zerbitzariaren \"{0}\" komando-lerroko kate bat izan behar da, sarreraren beraren argumentuak bezala. Argumentuak ez dira kontuan hartu.",
     "Str.Tool.LanguageServers.Problem.ArgumentsArray": "'{1}' zerbitzariaren \"{0}\" kateen array bat izan behar da, sarreraren beraren argumentuak bezala. Argumentuak ez dira kontuan hartu.",

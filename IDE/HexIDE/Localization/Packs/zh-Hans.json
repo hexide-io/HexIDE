@@ -1062,6 +1062,7 @@
     "Str.Tool.LanguageServers.SendingNothing": "它未声明文档同步，因此 HexIDE 不会向它发送任何文档。",
     "Str.Tool.LanguageServers.Problem.GlobalCapture": "{0} 是所有连接共用的上限，因此只从文件顶层读取。此条目中的值已被忽略。",
     "Str.Tool.LanguageServers.Problem.ArgumentsUnknown": "“{0}”指定了“{1}”，但没有服务器使用此 ID。这些参数已被忽略。",
+    "Str.Tool.LanguageServers.Problem.OverlayWaiting": "配置调整了 {1} 注册的语言服务器“{0}”。该服务器尚未注册，因此调整正在等待。",
     "Str.Tool.LanguageServers.Problem.ArgumentsNoProcess": "“{0}”指定了“{1}”，HexIDE 会连接到它，但不会为它启动进程。这些参数已被忽略。",
     "Str.Tool.LanguageServers.Problem.ArgumentsString": "“{0}”中“{1}”的参数必须是命令行字符串，与条目自身的 arguments 格式相同。这些参数已被忽略。",
     "Str.Tool.LanguageServers.Problem.ArgumentsArray": "“{0}”中“{1}”的参数必须是字符串数组，与条目自身的 arguments 格式相同。这些参数已被忽略。",

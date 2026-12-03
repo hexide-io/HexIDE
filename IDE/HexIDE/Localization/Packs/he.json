@@ -1081,6 +1081,7 @@
     "Str.Tool.LanguageServers.SendingNothing": "הוא לא הכריז על סנכרון מסמכים, ולכן HexIDE אינו שולח לו מסמכים.",
     "Str.Tool.LanguageServers.Problem.GlobalCapture": "{0} הוא גבול עליון לכל החיבורים יחד, ולכן הוא נקרא רק מהרמה העליונה של הקובץ. המערכת התעלמה מהערך ברשומה זו.",
     "Str.Tool.LanguageServers.Problem.ArgumentsUnknown": "\"{0}\" מציין את '{1}', אך לאף שרת אין מזהה זה. המערכת התעלמה מהארגומנטים.",
+    "Str.Tool.LanguageServers.Problem.OverlayWaiting": "התצורה מתאימה את '{0}', שרת השפה ש-{1} רושם. הוא אינו רשום, ולכן ההתאמה ממתינה לו.",
     "Str.Tool.LanguageServers.Problem.ArgumentsNoProcess": "\"{0}\" מציין את '{1}', ש־HexIDE מתחבר אליו אך אינו מפעיל עבורו תהליך. המערכת התעלמה מהארגומנטים.",
     "Str.Tool.LanguageServers.Problem.ArgumentsString": "\"{0}\" עבור '{1}' חייב להיות מחרוזת שורת פקודה, כמו הארגומנטים של הרשומה עצמה. המערכת התעלמה מהארגומנטים.",
     "Str.Tool.LanguageServers.Problem.ArgumentsArray": "\"{0}\" עבור '{1}' חייב להיות מערך של מחרוזות, כמו הארגומנטים של הרשומה עצמה. המערכת התעלמה מהארגומנטים.",

@@ -1008,6 +1008,7 @@
     "Str.Tool.LanguageServers.SendingNothing": "Nije oglasio sinhronizaciju dokumenata, pa mu HexIDE ne šalje dokumente.",
     "Str.Tool.LanguageServers.Problem.GlobalCapture": "{0} je gornja granica za sve veze, pa se čita samo sa najvišeg nivoa datoteke. Vrednost u ovoj stavci je zanemarena.",
     "Str.Tool.LanguageServers.Problem.ArgumentsUnknown": "\"{0}\" navodi '{1}', ali nijedan server nema taj ID. Argumenti su zanemareni.",
+    "Str.Tool.LanguageServers.Problem.OverlayWaiting": "Konfiguracija prilagođava '{0}', jezički server koji registruje {1}. Nije registrovan, pa prilagođavanje čeka na njega.",
     "Str.Tool.LanguageServers.Problem.ArgumentsNoProcess": "\"{0}\" navodi '{1}', na koji se HexIDE povezuje, ali za njega ne pokreće proces. Argumenti su zanemareni.",
     "Str.Tool.LanguageServers.Problem.ArgumentsString": "\"{0}\" za '{1}' mora biti niska komandne linije, kao i argumenti same stavke. Argumenti su zanemareni.",
     "Str.Tool.LanguageServers.Problem.ArgumentsArray": "\"{0}\" za '{1}' mora biti niz niski, kao i argumenti same stavke. Argumenti su zanemareni.",

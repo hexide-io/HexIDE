@@ -1046,6 +1046,7 @@
     "Str.Tool.LanguageServers.SendingNothing": "No ha anunciat sincronització de documents i, per tant, HexIDE no li envia cap document.",
     "Str.Tool.LanguageServers.Problem.GlobalCapture": "{0} és un límit per al conjunt de totes les connexions, de manera que només es llegeix al nivell superior del fitxer. S’ha ignorat el valor d’aquesta entrada.",
     "Str.Tool.LanguageServers.Problem.ArgumentsUnknown": "\"{0}\" fa referència a '{1}', però cap servidor té aquest identificador. S’han ignorat els arguments.",
+    "Str.Tool.LanguageServers.Problem.OverlayWaiting": "La configuració ajusta '{0}', el servidor de llenguatge que registra {1}. No està registrat, així que l’ajust l’espera.",
     "Str.Tool.LanguageServers.Problem.ArgumentsNoProcess": "\"{0}\" fa referència a '{1}', al qual HexIDE es connecta sense iniciar cap procés. S’han ignorat els arguments.",
     "Str.Tool.LanguageServers.Problem.ArgumentsString": "\"{0}\" per a '{1}' ha de ser una cadena de línia d’ordres, com els arguments de la mateixa entrada. S’han ignorat els arguments.",
     "Str.Tool.LanguageServers.Problem.ArgumentsArray": "\"{0}\" per a '{1}' ha de ser una matriu de cadenes, com els arguments de la mateixa entrada. S’han ignorat els arguments.",

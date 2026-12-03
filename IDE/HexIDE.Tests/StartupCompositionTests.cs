@@ -12,9 +12,18 @@ public class StartupCompositionTests : CompositionTestBase
             System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic)!.GetValue(router)!;
         var registrations = entries.Select(entry => entry.Registration).ToList();
 
-        registrations.Should().ContainSingle(r => r.Id == HexIDE.Lsp.LanguageServerDefaults.BundledVb6Id,
-            "the test build carries the bundled server").Which.Bundled.Should().BeTrue();
+        var bundled = registrations.Should().ContainSingle(r => r.Id == HexIDE.Lsp.LanguageServerDefaults.BundledVb6Id,
+            "the test build carries the bundled server").Subject;
+        bundled.Bundled.Should().BeTrue();
         registrations.Where(r => r.Bundled).Should().ContainSingle();
+        // Registered by the provider now, not contributed as a default (#6215): its owner is the provider's, and its AI Chat
+        // tools policy is the one the default route gave the same entry, an add-in id gaining it nothing and losing it nothing.
+        bundled.AddinId.Should().Be(HexIDE.Addins.RegistrationGrants.BasicProvider);
+        bundled.Origin.Should().Be("HexIDE.Basic");
+        var asDefault = new HexIDE.Lsp.LanguageServerRegistrationFactory(
+                Microsoft.Extensions.Logging.Abstractions.NullLoggerFactory.Instance)
+            .Create(HexIDE.Desktop.BasicProviderComposition.LanguageServers()).Single();
+        bundled.ChatTools.Should().Be(asDefault.ChatTools).And.Be(HexIDE.Lsp.ServerChatToolsPolicy.Hints);
     }
 
     [AvaloniaFact]

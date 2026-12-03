@@ -30,7 +30,10 @@ Each slice removes its rows from the guard's list. Sizes and owners are in the p
 - [x] 2.13 The composition point: one provider entry type, started from one `HexIDE.Desktop` file, registering through the host interface, with tests that a colliding registration is refused and that a provider can't reach a consent dialog's strings. Built with 2.7, whose resources are the first registration; security work, reviewed by the supervisor before merge.
 - [ ] 2.14 Phase 2's exit check: the guard's list holds only rows that later phases remove, each named here with the
   task that removes it. Desktop's three references to the provider become Debug-only in 3.1, as a bridge for builds
-  without the first-party key, and go at 3.3. Its reference to the VB6 language server goes in 3.1. Core's internals
+  without the first-party key, and go at 3.3. Its reference to the VB6 language server stays in Release until 3.1.6,
+  then becomes Debug-only, and goes at 3.3: since 3.1.5 the provider registers the server, but its composition still
+  finds it in Desktop's output, which the reference fills with `HexIDE.VbLspServer`'s .exe, .dll, .deps.json and two
+  runtimeconfig files (a Debug build, measured 2026-12-03; #6215). Core's internals
   grant to `HexIDE.Runtime` goes in 3.1, after 2.12, as 2.12's note says; its grants to `HexIDE.Runtime.Tests` and
   `HexIDE.Runtime.Integration.Tests` are expected to go with it, but that isn't measured. The IDE test projects'
   references into the provider, `HexIDE.Tests` and `HexIDE.Integration.Tests` to `HexIDE.Runtime` and

@@ -1080,6 +1080,7 @@
     "Str.Tool.LanguageServers.SendingNothing": "Nije oglasio sinkronizaciju dokumenata, pa mu HexIDE ne šalje dokumente.",
     "Str.Tool.LanguageServers.Problem.GlobalCapture": "{0} je gornja granica za sve veze, pa se čita samo s najviše razine datoteke. Vrijednost u ovom unosu je zanemarena.",
     "Str.Tool.LanguageServers.Problem.ArgumentsUnknown": "\"{0}\" navodi '{1}', ali nijedan poslužitelj nema taj ID. Argumenti su zanemareni.",
+    "Str.Tool.LanguageServers.Problem.OverlayWaiting": "Konfiguracija prilagođava '{0}', jezični poslužitelj koji registrira {1}. Nije registriran, pa prilagodba čeka na njega.",
     "Str.Tool.LanguageServers.Problem.ArgumentsNoProcess": "\"{0}\" navodi '{1}', na koji se HexIDE povezuje, ali za njega ne pokreće proces. Argumenti su zanemareni.",
     "Str.Tool.LanguageServers.Problem.ArgumentsString": "\"{0}\" za '{1}' mora biti niz znakova naredbenog retka, kao i argumenti samog unosa. Argumenti su zanemareni.",
     "Str.Tool.LanguageServers.Problem.ArgumentsArray": "\"{0}\" za '{1}' mora biti polje nizova znakova, kao i argumenti samog unosa. Argumenti su zanemareni.",
