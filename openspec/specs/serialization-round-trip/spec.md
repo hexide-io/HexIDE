@@ -1408,6 +1408,31 @@ and [VB6 IDE save measurements](https://github.com/hexide-io/HexIDE/pull/5916) f
 - **WHEN** the form is loaded and saved
 - **THEN** the position retains its existing handling
 
+### Requirement: Missing saved size lines use measured VB6 load defaults
+
+On a twips `VB.Form` without outer geometry, the reader and writer SHALL supply the measured
+intrinsic defaults for each omitted `Width` or `Height` in twips, including within scaled containers.
+If either client dimension is absent on a sizable form (`BorderStyle` 2 or 5) with a title bar and no menu, they
+SHALL supply the default client rectangle, including for an MDI child. Other frames, a menu, a form with no title
+bar and a checkbox ListBox, whose VB6 values differ, retain their existing handling.
+Unmeasured classes, roots and scales retain their existing handling. Present unreadable or refused
+size lines follow the next requirement.
+
+#### Scenario: A control has no saved height
+
+- **GIVEN** a CommandButton with `Width = 1710` and no `Height` line on a twips `VB.Form`
+- **WHEN** the form is loaded and saved
+- **THEN** the button holds 1710 by 480 twips and the save writes both dimensions
+
+#### Scenario: A form has no saved client width
+
+- **GIVEN** a twips `VB.Form` with `ClientLeft = 60`, `ClientTop = 345` and `ClientHeight = 2010`, and no `ClientWidth` or outer geometry
+- **WHEN** the form is loaded and saved
+- **THEN** the client rectangle holds and saves `ClientLeft = 120`, `ClientTop = 465`, `ClientWidth = 4560` and `ClientHeight = 3015`
+
+[VB6 IDE measurements in oracle PRs #6226](https://github.com/hexide-io/HexIDE/pull/6226),
+[#6236](https://github.com/hexide-io/HexIDE/pull/6236) and [#6244](https://github.com/hexide-io/HexIDE/pull/6244), [remaining cases #6229](https://github.com/hexide-io/HexIDE/issues/6229).
+
 ### Requirement: Damaged modelled property lines SHALL protect the original
 
 The reader SHALL apply repeated modelled designer properties in file order, comparing names without
@@ -1419,11 +1444,12 @@ beginning with `&` SHALL also recover on Single and Double properties. A qualify
 anywhere among the duplicates. The reader SHALL retain the invalid-value diagnostic for each such
 line, omit the recovered property's raw lines, and keep the last readable value. A recovered form
 SHALL stay editable and require Save As. A `VB.MDIForm` SHALL write its original designer header,
-including the refused lines (#5313). If no line can be read, the reader SHALL retain the raw lines and
-mark the form unfaithful to save with a cause naming the property. Other unreadable duplicates SHALL
-also mark the form unfaithful to save. Recovery SHALL NOT clear an earlier hold. String and Boolean
-properties retain their existing handling. The hold for duplicates with no readable line remains until
-missing properties load with VB6's values. [#6147](https://github.com/hexide-io/HexIDE/issues/6147),
+including the refused lines (#5313). On the measured `VB.Form` shapes, exactly two qualifying unreadable
+lines for `ClientHeight` or a CommandButton's `Height` SHALL also recover with `LoadedWithErrors`, each
+line's diagnostic and the default size above. The recovered lines SHALL be omitted. Other unreadable
+duplicates without a readable line SHALL retain the raw lines and mark the form unfaithful to save
+with a cause naming the property (#4317). Recovery SHALL NOT clear an earlier hold. String and Boolean
+properties retain their existing handling. [#6147](https://github.com/hexide-io/HexIDE/issues/6147),
 [#6152](https://github.com/hexide-io/HexIDE/issues/6152).
 
 Applying the measured shapes across properties and extending the measured words are reasoned
@@ -1446,28 +1472,35 @@ follows the next requirement instead (#4179, #4422).
 
 #### Scenario: A readable duplicate
 
-- **GIVEN** `ClientHeigHt = 3000` followed by `ClientHeight = 4000`
+- **GIVEN** a form with a readable `ClientWidth` and `ClientHeigHt = 3000` followed by `ClientHeight = 4000`
 - **WHEN** the form is loaded and saved twice
 - **THEN** its height holds 4000 twips and each save writes one `ClientHeight` line
 - **AND** the two saves are byte-identical
 
 #### Scenario: A failed line does not replace a readable value
 
-- **GIVEN** `ClientHeight = 2000` followed by `ClientHeight = abc`
+- **GIVEN** a form with a readable `ClientWidth` and `ClientHeight = 2000` followed by `ClientHeight = abc`
 - **WHEN** the form is loaded
 - **THEN** its height holds 2000 twips and the form is editable with load errors
 - **AND** Save asks for a new path, writes one `ClientHeight = 2000` line there and leaves the original bytes unchanged
 
 #### Scenario: A readable line follows a failed line
 
-- **GIVEN** `ClientHeight = abc` followed by `ClientHeight = 2000`
+- **GIVEN** a form with a readable `ClientWidth` and `ClientHeight = abc` followed by `ClientHeight = 2000`
 - **WHEN** the form is loaded
 - **THEN** the reader logs one invalid-value diagnostic and the form remains editable with a height of 2000 twips
 - **AND** Save asks for a new path, writes one `ClientHeight = 2000` line there and leaves the original bytes unchanged
 
-#### Scenario: No readable line for a repeated property
+#### Scenario: Two unreadable size lines recover with Save As
 
-- **GIVEN** `ClientHeight = abc` followed by `ClientHeight = xyz`, or the same values on a CommandButton's `Height`
+- **GIVEN** a twips `VB.Form` without outer geometry with `ClientHeight = abc` followed by `ClientHeight = xyz`, or with the same values on a CommandButton's `Height`
+- **WHEN** the form is loaded
+- **THEN** the reader logs both invalid-value diagnostics, drops both raw lines and keeps the form editable with load errors
+- **AND** Save asks for a new path, writes the default client rectangle or the button's `Height = 480` there and leaves the original bytes unchanged
+
+#### Scenario: No readable line for another repeated property
+
+- **GIVEN** a CommandButton with `TabIndex = True` followed by `TabIndex = False`
 - **WHEN** the form is loaded
 - **THEN** the reader logs both invalid-value diagnostics, retains both raw lines and marks the form unfaithful to save
 - **AND** the form is read-only and Save and Save As leave the original bytes unchanged

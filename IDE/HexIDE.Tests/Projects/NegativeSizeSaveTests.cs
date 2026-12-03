@@ -138,9 +138,11 @@ public class NegativeSizeSaveTests : IDisposable
 
     // #4317 / #4096 issuecomment-6915523429: a refused duplicate recovers and protects its source.
     // Oracle PRs #6135 and #6145 cover an unreadable first line, no readable line and the refused words.
+    // This fixture omits ClientWidth, so it takes the measured default client rectangle (oracle PR #6226).
     [Theory]
-    [InlineData("ClientHeight", "2000\r\nClientHeight = abc", false, "2000")]
-    [InlineData("ClientHeight", "abc\r\nClientHeight = 2000", false, "2000")]
+    [InlineData("ClientHeight", "2000\r\nClientHeight = abc", false, "3015")]
+    [InlineData("ClientHeight", "abc\r\nClientHeight = 2000", false, "3015")]
+    [InlineData("ClientHeight", "abc\r\nClientHeight = xyz", false, "3015")]
     [InlineData("BackColor", "&H8000000F&\r\nBackColor = True", true, "&H8000000F&")]
     [InlineData("BackColor", "&H8000000F&\r\nBackColor = False", true, "&H8000000F&")]
     [InlineData("BackColor", "&H8000000F&\r\nBackColor = Infinity", true, "&H8000000F&")]
@@ -169,7 +171,6 @@ public class NegativeSizeSaveTests : IDisposable
 
     // #4317: these unreadable shapes retain the existing hold, including Save As.
     [Theory]
-    [InlineData("ClientHeight", "abc\r\nClientHeight = xyz", false)]
     [InlineData("BackColor", "&H8000000F&\r\nBackColor = &H80000019&", true)]
     [InlineData("Height", "375\r\nHeight = --5", true)]
     public async Task Held_duplicates_refuse_Save_and_Save_As(string property, string value, bool button)
