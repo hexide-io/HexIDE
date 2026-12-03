@@ -29,7 +29,9 @@ public class RawPropertyRowsTests
     [InlineData("CategorizedPropertiesTab")]
     public void Raw_rows_use_grey_text_without_editors(string tab)
     {
-        const string source = "VERSION 5.00\r\nBegin VB.Form Form1 \r\n   CarriedBinary = \"Form1.frx\":0000\r\n   CarriedValue = 5\r\nEnd\r\nAttribute VB_Name = \"Form1\"\r\n";
+        const string source = "VERSION 5.00\r\nBegin VB.Form Form1 \r\n   CarriedBinary = \"Form1.frx\":0000\r\n   CarriedValue = 5\r\n"
+            + "   ClientHeight    =   3015\r\n   ClientWidth     =   4560\r\n"
+            + "   ScaleHeight     =   3015\r\n   ScaleWidth      =   4560\r\nEnd\r\nAttribute VB_Name = \"Form1\"\r\n";
         byte[] companion = [1, 2, 3, 4];
         var form = new FormDeserializer().Deserialize(new ProjectDefinition(VBProjectType.EXE, "P"),
             source, new Sink(), FrxDeserializer.Read(companion, source))!;

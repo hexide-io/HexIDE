@@ -1,0 +1,222 @@
+using System.Globalization;
+using System.Linq;
+using HexIDE.Runtime.Components;
+using HexIDE.Runtime.ProjectElements;
+using HexIDE.Runtime.Serialization;
+
+namespace HexIDE.Runtime.Tests;
+
+// VB6 SP6 IDE measurements in oracle PRs #6226 and #6236 (#6152, #6147).
+public class MissingFormSizeTests
+{
+    private const string Client = "ClientHeight = 2010\r\nClientLeft = 60\r\nClientTop = 345\r\nClientWidth = 4800\r\n";
+
+    private sealed class Sink : IDeserializeErrorSink
+    {
+        public void LogError(string error) => throw new InvalidOperationException(error);
+    }
+
+    private static string Control(string type, string properties) => $"Begin VB.{type} Control1\r\n{properties}End\r\n";
+
+    private static string Font(string name, double size) => FormattableString.Invariant(
+        $"BeginProperty Font\r\nName = \"{name}\"\r\nSize = {size}\r\nWeight = 400\r\nItalic = 0\r\nEndProperty\r\n");
+
+    private static FormDefinition Load(string contents, string root = "Form") => new FormDeserializer().Deserialize(
+        new ProjectDefinition(VBProjectType.EXE, "P"),
+        $"VERSION 5.00\r\nBegin VB.{root} Form1\r\n{contents}End\r\nAttribute VB_Name = \"Form1\"\r\n", new Sink())!;
+
+    private static string[] Save(FormDefinition form)
+    {
+        form.LoadedWithErrors.Should().BeFalse();
+        form.CanSaveFaithfully.Should().BeTrue();
+        return new FormSerializer().Serialize(form, "Form1.frm").frmText.ReplaceLineEndings("\n").Split('\n');
+    }
+
+    private static void Measurement(string[] saved, string name, int? expected)
+    {
+        var values = saved.Select(line => line.TrimStart())
+            .Where(line => line.StartsWith(name + " ", StringComparison.Ordinal))
+            .Select(line => line.Split('=')[1].Split('\'')[0].Trim());
+        if (expected is int twips)
+            values.Should().Equal(twips.ToString(CultureInfo.InvariantCulture));
+        else
+            values.Should().BeEmpty();
+    }
+
+    private static void Size(ComponentInstance control, string[] saved, int? width, int? height)
+    {
+        control.GetPropertyOrDefault(VBProperties.WidthProperty).Should().BeApproximately((width ?? 0) / 15d, 1e-9);
+        control.GetPropertyOrDefault(VBProperties.HeightProperty).Should().BeApproximately((height ?? 0) / 15d, 1e-9);
+        Measurement(saved, "Width", width);
+        Measurement(saved, "Height", height);
+    }
+
+    public static TheoryData<string, string, int, int> ControlSizes()
+    {
+        var rows = new TheoryData<string, string, int, int>();
+        foreach (var (type, width, height) in new (string, int, int)[]
+        {
+            ("CommandButton", 1200, 480), ("TextBox", 1200, 480), ("Frame", 1200, 480),
+            ("Label", 1200, 480), ("CheckBox", 1200, 480), ("OptionButton", 1200, 480),
+            ("PictureBox", 1200, 480), ("Image", 1200, 480), ("Shape", 1200, 480),
+            ("ListBox", 1200, 450), ("ComboBox", 1200, 315), ("HScrollBar", 1275, 255), ("VScrollBar", 255, 1275),
+        })
+        {
+            // Use a whole-row Height on a ListBox. Snapping a supplied Height is tracked in #6227.
+            var suppliedHeight = type switch { "ComboBox" => 315, "ListBox" => 645, _ => 765 };
+            rows.Add(type, $"Height = {suppliedHeight}\r\n", width, suppliedHeight);
+            rows.Add(type, "Width = 1710\r\n", 1710, height);
+            rows.Add(type, "", width, height);
+        }
+        return rows;
+    }
+
+    [Theory]
+    [MemberData(nameof(ControlSizes))]
+    public void Missing_control_size_loads_and_saves_each_axis_independently(string type, string properties, int width, int height)
+    {
+        var form = Load(Client + Control(type, "Left = 60\r\nTop = 345\r\n" + properties));
+        var control = form.Components[1];
+        var saved = Save(form);
+        Size(control, saved, width, height);
+        control.GetPropertyOrDefault(VBProperties.LeftProperty).Should().Be(4);
+        control.GetPropertyOrDefault(VBProperties.TopProperty).Should().Be(23);
+        Measurement(saved, "Left", 60);
+        Measurement(saved, "Top", 345);
+    }
+
+    // The other twelve fonts Controls.Add was measured in, each with no Height line: oracle PR #6244.
+    [Theory]
+    [InlineData(null, 8.25, false, true, 450)]
+    [InlineData("Arial", 12, false, true, 330)]
+    [InlineData("Arial", 12, true, true, 330)]
+    [InlineData("MS Sans Serif", 9.75, false, true, 300)]
+    [InlineData("MS Sans Serif", 12, false, true, 360)]
+    [InlineData("MS Sans Serif", 13.5, false, true, 420)]
+    [InlineData("Microsoft Sans Serif", 8.25, false, true, 450)]
+    [InlineData("Tahoma", 8.25, false, true, 450)]
+    [InlineData("Tahoma", 9.75, false, true, 300)]
+    [InlineData("Verdana", 8.25, false, true, 450)]
+    [InlineData("Arial", 8.25, false, true, 480)]
+    [InlineData("Arial", 9.75, false, true, 300)]
+    [InlineData("Times New Roman", 12, false, true, 345)]
+    [InlineData("Courier New", 9.75, false, true, 300)]
+    [InlineData("Segoe UI", 9, false, true, 285)]
+    [InlineData(null, 8.25, false, false, 480)]
+    [InlineData("Unlisted Font", 12, false, true, null)]
+    public void Missing_list_box_height_uses_its_effective_font_and_integral_height(
+        string? family, double size, bool inherited, bool integral, int? height)
+    {
+        var font = family is null ? "" : Font(family, size);
+        var form = Load(Client + (inherited ? font : "") + Control("ListBox", "Width = 1710\r\n" +
+            (integral ? "" : "IntegralHeight = 0   'False\r\n") + (inherited ? "" : font)));
+        var saved = Save(form);
+        Size(form.Components[1], saved, 1710, height);
+        if (!integral)
+            Measurement(saved, "IntegralHeight", 0);
+    }
+
+    [Theory]
+    [InlineData(0, "MS Sans Serif", 8.25, 315)]
+    [InlineData(0, "Arial", 12, 315)]
+    [InlineData(1, "MS Sans Serif", 8.25, 315)]
+    // Not measured: a Simple Combo in Arial 12 keeps main's whole-rows snap (#1655).
+    [InlineData(1, "Arial", 12, 390)]
+    public void Missing_combo_box_height_uses_the_measured_default_or_existing_snap(
+        int style, string family, double size, int height)
+    {
+        var form = Load(Client + Control("ComboBox", $"Width = 1710\r\nStyle = {style}\r\n" + Font(family, size)));
+        Size(form.Components[1], Save(form), 1710, height);
+    }
+
+    [Theory]
+    [InlineData("PictureBox", "ScaleMode = 3\r\n")]
+    [InlineData("Frame", "")]
+    public void Missing_nested_control_size_loads_and_saves_in_twips(string container, string properties)
+    {
+        var form = Load(Client + Control(container, "Width = 1710\r\nHeight = 765\r\n" + properties + Control("CheckBox", "")));
+        var check = form.Components[2];
+        check.Container.Should().BeSameAs(form.Components[1]);
+        check.GetPropertyOrDefault(VBProperties.WidthProperty).Should().Be(80);
+        check.GetPropertyOrDefault(VBProperties.HeightProperty).Should().Be(32);
+        var saved = Save(form);
+        var block = saved.SkipWhile(line => !line.Contains("Begin VB.CheckBox", StringComparison.Ordinal))
+            .TakeWhile(line => line.Trim() != "End").ToArray();
+        Measurement(block, "Width", 1200);
+        Measurement(block, "Height", 480);
+    }
+
+    [Theory]
+    [InlineData("ClientHeight = 2010\r\nClientLeft = 60\r\nClientTop = 345\r\n")]
+    [InlineData("ClientWidth = 4800\r\nClientLeft = 60\r\nClientTop = 345\r\n")]
+    [InlineData("")]
+    [InlineData("ClientHeight = 2010\r\nClientLeft = 3000\r\nClientTop = 4000\r\nStartUpPosition = 0\r\n")]
+    [InlineData("ClientHeight = 2010\r\nClientLeft = 3000\r\nClientTop = 4000\r\nStartUpPosition = 3\r\n")]
+    [InlineData("ClientWidth = 4800\r\nClientLeft = 3000\r\nClientTop = 4000\r\nStartUpPosition = 0\r\n")]
+    [InlineData("MDIChild = -1\r\n")]
+    [InlineData("ScaleMode = 1\r\n")]
+    public void Missing_client_size_resets_the_entire_rectangle(string properties)
+    {
+        var form = Load(properties);
+        var root = form.Components[0];
+        root.GetPropertyOrDefault(VBProperties.LeftProperty).Should().Be(8);
+        root.GetPropertyOrDefault(VBProperties.TopProperty).Should().Be(31);
+        root.GetPropertyOrDefault(VBProperties.WidthProperty).Should().Be(304);
+        root.GetPropertyOrDefault(VBProperties.HeightProperty).Should().Be(201);
+        var saved = Save(form);
+        Measurement(saved, "ClientLeft", 120);
+        Measurement(saved, "ClientTop", 465);
+        Measurement(saved, "ClientWidth", 4560);
+        Measurement(saved, "ClientHeight", 3015);
+    }
+
+    [Theory]
+    [InlineData("ClientLeft", "60")]
+    [InlineData("ClientTop", "345")]
+    public void Missing_positions_hold_zero_and_save_no_line(string name, string value)
+    {
+        // VB6 saves zero lines for these omissions. HexIDE's writer is tracked in #6229.
+        var form = Load(Client.Replace($"{name} = {value}\r\n", "", StringComparison.Ordinal) +
+            Control("CommandButton", "Width = 1200\r\nHeight = 480\r\n"));
+        var prop = name == "ClientLeft" ? VBProperties.LeftProperty : VBProperties.TopProperty;
+        form.Components[0].GetPropertyOrDefault(prop).Should().Be(0);
+        form.Components[1].GetPropertyOrDefault(VBProperties.LeftProperty).Should().Be(0);
+        form.Components[1].GetPropertyOrDefault(VBProperties.TopProperty).Should().Be(0);
+        var saved = Save(form);
+        Measurement(saved, name, null);
+        Measurement(saved, "Left", null);
+        Measurement(saved, "Top", null);
+    }
+
+    [Theory]
+    [InlineData("Timer", "", 28)]
+    [InlineData("ComboBox", "Style = 2\r\n", 0)]
+    public void Timer_and_dropdown_list_keep_their_existing_size(string type, string properties, int pixels)
+    {
+        var form = Load(Client + Control(type, properties));
+        var control = form.Components[1];
+        control.GetPropertyOrDefault(VBProperties.WidthProperty).Should().Be(pixels);
+        control.GetPropertyOrDefault(VBProperties.HeightProperty).Should().Be(pixels);
+        var saved = Save(form);
+        Measurement(saved, "Width", null);
+        Measurement(saved, "Height", null);
+    }
+
+    [Theory]
+    [InlineData("CommandButton", "", "UserControl", "")]
+    [InlineData("CommandButton", "", "PropertyPage", "")]
+    [InlineData("PictureBox", "", "MDIForm", "")]
+    [InlineData("CommandButton", "", "Form", "ScaleMode = 3\r\n")]
+    [InlineData("CommandButton", "", "Form", "Left = 60\r\n")]
+    public void Unmeasured_classes_and_roots_keep_their_existing_size(string type, string properties, string root, string rootProperties)
+    {
+        // These exclusions keep the existing reader and writer behavior (#6229).
+        var form = Load(rootProperties + Control(type, properties), root);
+        var saved = Save(form);
+        Size(form.Components[1], saved, null, null);
+        form.Components[0].GetPropertyOrDefault(VBProperties.WidthProperty).Should().Be(0);
+        form.Components[0].GetPropertyOrDefault(VBProperties.HeightProperty).Should().Be(0);
+        Measurement(saved, "ClientWidth", null);
+        Measurement(saved, "ClientHeight", null);
+    }
+}

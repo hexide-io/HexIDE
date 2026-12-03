@@ -52,7 +52,7 @@ public class DamagedFormPropertyTests
     [InlineData("ClientHeigHt")]
     public void ReadableDuplicate_LastWins(string firstName)
     {
-        var form = Load($"{firstName} = 3000\r\nClientHeight = 4000\r\n");
+        var form = Load($"ClientWidth = 4800\r\n{firstName} = 3000\r\nClientHeight = 4000\r\n");
         form.Components[0].GetPropertyOrDefault(VBProperties.HeightProperty).Should().Be(4000d / 15);
         Stable(form, "ClientHeight", "4000");
     }
@@ -84,7 +84,7 @@ public class DamagedFormPropertyTests
     public void UnreadableDuplicate_KeepsReadableValueAndRequiresSaveAs(string properties, int expected)
     {
         var sink = new Sink();
-        var form = Load(properties, sink: sink);
+        var form = Load("ClientWidth = 4800\r\n" + properties, sink: sink);
         sink.Errors.Should().Contain("Property ClientHeight in Form1 had an invalid value.");
         form.Components[0].GetPropertyOrDefault(VBProperties.HeightProperty).Should().Be(expected / 15d);
         form.LoadedWithErrors.Should().BeTrue();
@@ -142,7 +142,7 @@ public class DamagedFormPropertyTests
     public void UnreadableDuplicate_BeforeReadableLine_RequiresSaveAs(string name, string readable, bool button)
     {
         var sink = new Sink();
-        var form = Load($"{name.ToLowerInvariant()} = abc\r\n{name} = {readable}\r\n", button, sink);
+        var form = Load((button ? "" : "ClientWidth = 4800\r\n") + $"{name.ToLowerInvariant()} = abc\r\n{name} = {readable}\r\n", button, sink);
         var component = form.Components[button ? 1 : 0];
         var componentName = button ? "Command1" : "Form1";
         sink.Errors.Should().Equal($"Property {name.ToLowerInvariant()} in {componentName} had an invalid value.");
@@ -153,14 +153,50 @@ public class DamagedFormPropertyTests
         Stable(form, name, readable);
     }
 
-    // VB6 loaded the two sizes with its own defaults (oracle PRs #6135 and #6145); the TabIndex and
-    // BackColor rows weren't measured. #4317 keeps the hold until a missing property loads with
-    // VB6's value (#6147 and #6152).
+    // VB6 SP6 loaded these two sizes with its own defaults (oracle PRs #6135 and #6145, #6147 and #6152).
     [Theory]
     [InlineData("ClientHeight = abc\r\nclientheight = xyz\r\n", false)]
     [InlineData("Height = abc\r\nheight = xyz\r\n", true)]
+    public void TwoUnreadableSizeLines_LoadDefaultsAndRequireSaveAs(string properties, bool button)
+    {
+        var sink = new Sink();
+        var client = "ClientLeft = 60\r\nClientTop = 345\r\nClientWidth = 4800\r\n";
+        var form = LoadSource("VERSION 5.00\r\nBegin VB.Form Form1\r\n" + client +
+            (button ? "ClientHeight = 2010\r\nBegin VB.CommandButton Command1\r\nWidth = 1215\r\n" + properties + "End\r\n" : properties) +
+            "End\r\nAttribute VB_Name = \"Form1\"\r\n", sink);
+        var component = form.Components[button ? 1 : 0];
+        var componentName = button ? "Command1" : "Form1";
+        var name = button ? "Height" : "ClientHeight";
+        var lowerName = name.ToLowerInvariant();
+        var height = button ? 480 : 3015;
+        form.LoadedWithErrors.Should().BeTrue();
+        form.UnfaithfulSaveCauses.Should().Be(UnfaithfulSaveCause.None);
+        sink.Errors.Should().Equal($"Property {name} in {componentName} had an invalid value.",
+            $"Property {lowerName} in {componentName} had an invalid value.");
+        component.UnknownRawProperties.Should().NotContain(property => property.Name.Equals(name, StringComparison.OrdinalIgnoreCase));
+        component.GetPropertyOrDefault(VBProperties.HeightProperty).Should().Be(height / 15d);
+        Stable(form, name, height.ToString(CultureInfo.InvariantCulture));
+        if (button)
+            Stable(form, "Width", "1215");
+        else
+        {
+            component.GetPropertyOrDefault(VBProperties.LeftProperty).Should().Be(8);
+            component.GetPropertyOrDefault(VBProperties.TopProperty).Should().Be(31);
+            component.GetPropertyOrDefault(VBProperties.WidthProperty).Should().Be(304);
+            Stable(form, "ClientLeft", "120");
+            Stable(form, "ClientTop", "465");
+            Stable(form, "ClientWidth", "4560");
+        }
+    }
+
+    // #4317 keeps the hold for other properties, including unmeasured TabIndex and BackColor.
+    [Theory]
     [InlineData("TabIndex = True\r\nTabIndex = False\r\n", true)]
     [InlineData("BackColor = NaN\r\nBackColor = Infinity\r\n", true)]
+    [InlineData("Height = abc\r\nHeight = xyz\r\nHeight = def\r\n", true)]
+    [InlineData("ClientHeight = abc\r\nClientHeight = xyz\r\nClientHeight = def\r\n", false)]
+    [InlineData("Width = abc\r\nWidth = xyz\r\n", true)]
+    [InlineData("ClientWidth = abc\r\nClientWidth = xyz\r\n", false)]
     public void UnreadableDuplicate_WithoutReadableLine_RefusesSave(string properties, bool button)
     {
         var sink = new Sink();
@@ -229,10 +265,9 @@ public class DamagedFormPropertyTests
     public void RefusedMeasurement_LeavesPropertyAbsentAndRefusesSave(string name, string value, bool button)
     {
         var form = Load($"{name} = {value}\r\n", button);
-        var absent = Load("", button);
         var index = button ? 1 : 0;
         var property = name == "Left" ? VBProperties.LeftProperty : VBProperties.HeightProperty;
-        form.Components[index].GetPropertyOrDefault(property).Should().Be(absent.Components[index].GetPropertyOrDefault(property));
+        form.Components[index].GetPropertyOrDefault(property).Should().Be(0);
         form.UnfaithfulSaveCauses.Should().HaveFlag(UnfaithfulSaveCause.RefusedMeasurement);
         form.CanSaveFaithfully.Should().BeFalse();
         form.UnfaithfulSaveReason.Should().Contain(name).And.Contain(value);

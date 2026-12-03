@@ -849,11 +849,8 @@ public class VBLoader
 
     private static double AddedListBoxHeight(VBFont? font)
     {
-        if (ListBoxRowHeights.Find(font) is { } row)
-        {
-            double rowTwips = row * VBScaleModeExtensions.PixelToTwips;
-            return 60 + Math.Max(1, Math.Floor(420 / rowTwips)) * rowTwips;
-        }
+        if (ListBoxRowHeights.DefaultHeightTwips(font) is { } height)
+            return height;
         throw new NotImplementedException(
             $"Controls.Add of a ListBox in {font?.FontFamilyName} {font?.Size} is not implemented: its height follows its font, " +
             "and was measured for fourteen fonts, not this one (#1556)");

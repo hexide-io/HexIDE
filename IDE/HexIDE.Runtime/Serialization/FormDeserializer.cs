@@ -176,6 +176,7 @@ public class FormDeserializer
             rootComponent.OrderedRawProperties.Add(("PaletteMode", ["   PaletteMode     =   1  'UseZOrder"]));
 
         rootComponent.Type = rootType;
+        var useMissingSizes = UsesMeasuredMissingSizes(rootComponent);
 
         // VB6 drops a control more than 24 levels below every visual root (#5942, #5948, #6004, #6016).
         // Count the root as 1, as LoadRecur does below, so level 25 is depth 26.
@@ -800,18 +801,32 @@ public class FormDeserializer
                     readableNames.Add(serializedProperty.Key);
             }
 
-            // A later line can supply the value. Without one, keep the hold until a missing
-            // property loads with VB6's value (#6147, #6152).
+            bool ReadableOrMissing(string name) => readableNames.Contains(name) || !HasPropertyLine(serializedComponent, name);
+            var mayDefaultClientRectangle = useMissingSizes && parent is null && ReadableOrMissing("ClientWidth")
+                && ReadableOrMissing("ClientLeft") && ReadableOrMissing("ClientTop");
+            var defaultHeightName = mayDefaultClientRectangle ? "ClientHeight"
+                : useMissingSizes && instance.Container is not null && componentClass is CommandButtonComponentClass ? "Height" : null;
+            var recoveredDefaultHeight = defaultHeightName is not null && pendingDuplicateRecovery is not null
+                && !readableNames.Contains(defaultHeightName)
+                && pendingDuplicateRecovery.Count(name => name.Equals(defaultHeightName, StringComparison.OrdinalIgnoreCase)) == 2
+                && serializedComponent.OrderedRawProperties.Count(p => p.Name.Equals(defaultHeightName, StringComparison.OrdinalIgnoreCase)) == 2;
+
+            // A later line can supply the value. Two unreadable ClientHeight or CommandButton Height lines
+            // can also recover with VB6's load defaults (#6147, #6152, oracle PR #6145). Other shapes keep the hold (#4317).
             if (pendingDuplicateRecovery is not null)
             {
                 foreach (var name in pendingDuplicateRecovery)
                 {
-                    if (readableNames.Contains(name))
+                    if (readableNames.Contains(name) || recoveredDefaultHeight && name.Equals(defaultHeightName, StringComparison.OrdinalIgnoreCase))
                         form.LoadedWithErrors = true;
                     else
                         KeepUnreadableProperty(name, isDuplicate: true);
                 }
             }
+
+            if (mayDefaultClientRectangle && (recoveredDefaultHeight || ReadableOrMissing("ClientHeight")
+                && (!HasPropertyLine(serializedComponent, "ClientWidth") || !HasPropertyLine(serializedComponent, "ClientHeight"))))
+                FormDefinition.SetDefaultClientRectangle(instance);
 
             // Style is known now even when it follows the record citations in the file.
             if (lastRecord is not null
@@ -945,6 +960,9 @@ public class FormDeserializer
                 if (componentClass is not (Components.InBox.InBoxComponentClass or UserControlComponentClass))
                     instance.SetProperty(InheritedFontProperty, formFont);
             }
+
+            if (useMissingSizes && instance.Container is not null)
+                ApplyMissingControlSize(instance, serializedComponent, recoveredDefaultHeight);
 
             // The designer and runtime load the control's whole rows, and the next save writes that Height (#1655).
             if (componentClass is ComboBoxComponentClass
@@ -1089,6 +1107,55 @@ public class FormDeserializer
         if (rootComponent.Type != "VB.Form")
             form.UpdateRootTypeName(rootComponent.Type);
         return form;
+    }
+
+    // VB6 SP6 IDE load and save measurements, oracle PRs #6226, #6236 and #6244 (#6152, #6147).
+    private static bool UsesMeasuredMissingSizes(VBSerializedComponent root)
+    {
+        if (root.Type != "VB.Form")
+            return false;
+
+        var scaleLines = 0;
+        foreach (var (name, _) in root.OrderedRawProperties)
+        {
+            switch (CanonicalPropertyName(name, FormComponentClass.Instance))
+            {
+                case "Left" or "Top" or "Width" or "Height":
+                    return false;
+                case "ScaleMode":
+                    scaleLines++;
+                    break;
+            }
+        }
+        return root.PropertyAssignments.Count(p => p.Key.Equals("ScaleMode", StringComparison.OrdinalIgnoreCase)
+            && TryReadNumber(p.Value, out var mode) && mode == (int)VBScaleMode.Twip) == scaleLines;
+    }
+
+    private static bool HasPropertyLine(VBSerializedComponent source, string name) =>
+        source.OrderedRawProperties.Any(p => p.Name.Equals(name, StringComparison.OrdinalIgnoreCase));
+
+    private static void ApplyMissingControlSize(ComponentInstance instance, VBSerializedComponent source, bool recoveredHeight)
+    {
+        // Sizes in a loaded .frm are twips even inside a pixel PictureBox (#6226).
+        (double Width, double? Height)? defaults = instance.BaseClass switch
+        {
+            CommandButtonComponentClass or TextBoxComponentClass or FrameComponentClass or LabelComponentClass
+                or CheckBoxComponentClass or OptionButtonComponentClass or PictureBoxComponentClass
+                or ImageComponentClass or ShapeComponentClass => (1200, 480),
+            ListBoxComponentClass => (1200, VBLoader.RawDouble(instance, "IntegralHeight") == 0 ? 480
+                : ListBoxRowHeights.DefaultHeightTwips(instance.GetPropertyOrDefault(VBProperties.FontProperty))),
+            ComboBoxComponentClass when instance.GetPropertyOrDefault(VBProperties.ComboStyleProperty) == VBComboStyle.DropdownCombo => (1200, 315),
+            ComboBoxComponentClass when instance.GetPropertyOrDefault(VBProperties.ComboStyleProperty) == VBComboStyle.SimpleCombo => (1200, null),
+            HScrollBarComponentClass => (1275, 255),
+            VScrollBarComponentClass => (255, 1275),
+            _ => null,
+        };
+        if (defaults is not { } size)
+            return;
+        if (!HasPropertyLine(source, "Width"))
+            instance.SetProperty(VBProperties.WidthProperty, size.Width * TwipsToPixels);
+        if (size.Height is { } height && (recoveredHeight || !HasPropertyLine(source, "Height")))
+            instance.SetProperty(VBProperties.HeightProperty, height * TwipsToPixels);
     }
 
     /// <summary>
