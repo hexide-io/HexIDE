@@ -48,6 +48,30 @@ public partial class RelatedDocumentEditorView : UserControl
             _ = features.FormatAsync(selection, vm.ApplyFormatting, () => vm.RefuseFormatting(editor.IsReadOnly));
     }
 
+    private void CanGoToDefinition(object? sender, Avalonia.Labs.Input.CanExecuteRoutedEventArgs e)
+    {
+        e.CanExecute = _languageFeatures is not null && DataContext is RelatedDocumentEditorViewModel { CanGoToDefinition: true };
+        e.Handled = true;
+    }
+
+    private void CanGoToDeclaration(object? sender, Avalonia.Labs.Input.CanExecuteRoutedEventArgs e)
+    {
+        e.CanExecute = _languageFeatures is not null && DataContext is RelatedDocumentEditorViewModel { CanGoToDeclaration: true };
+        e.Handled = true;
+    }
+
+    private void GoToDefinitionExecuted(object? sender, Avalonia.Labs.Input.ExecutedRoutedEventArgs e)
+    {
+        if (_languageFeatures is { } features && _foldingEditor is { } editor && DataContext is RelatedDocumentEditorViewModel vm)
+            _ = features.GoToDefinitionAsync(editor, vm.NavigateToUri);
+    }
+
+    private void GoToDeclarationExecuted(object? sender, Avalonia.Labs.Input.ExecutedRoutedEventArgs e)
+    {
+        if (_languageFeatures is { } features && _foldingEditor is { } editor && DataContext is RelatedDocumentEditorViewModel vm)
+            _ = features.GoToDeclarationAsync(editor, vm.NavigateToUri);
+    }
+
     private sealed class CarriedFileCompletionRules(RelatedDocumentEditorViewModel vm) : IEditorCompletionRules
     {
         public bool MayOpenCompletion() => vm.Settings.AutoListMembers && vm.LoadError is null;
@@ -130,6 +154,7 @@ public partial class RelatedDocumentEditorView : UserControl
             () => _languageFeatures?.Hover?.Dismiss(), position => _languageFeatures?.Hover?.ConfigurePlacement(position));
         vm.LinksRefreshed += RefreshLinks;
         _languageFeatures = new EditorLanguageFeatures(editor.TextArea, vm, new CarriedFileCompletionRules(vm));
+        _languageFeatures.AttachHighlights(editor);
         _languageFeatures.AttachHover(editor, () => vm.Markers, marker => new TextBlock { Text = marker.Message }, uri =>
         {
             if (uri.Scheme is "http" or "https" && TopLevel.GetTopLevel(this) is { } top)
