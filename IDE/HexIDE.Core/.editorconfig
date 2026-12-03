@@ -169,3 +169,15 @@ dotnet_diagnostic.RS0016.severity = error
 
 [Components/IControlLibrary.cs]
 dotnet_diagnostic.RS0016.severity = error
+
+[Debugging/IDebugController.cs]
+dotnet_diagnostic.RS0016.severity = error
+
+[Debugging/DebugNode.cs]
+dotnet_diagnostic.RS0016.severity = error
+
+[Debugging/ErrorTrapping.cs]
+dotnet_diagnostic.RS0016.severity = error
+
+[BuiltinTypes/VBCursorType.cs]
+dotnet_diagnostic.RS0016.severity = error
