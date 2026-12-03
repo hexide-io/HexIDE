@@ -1412,7 +1412,9 @@ and [VB6 IDE save measurements](https://github.com/hexide-io/HexIDE/pull/5916) f
 
 On a twips `VB.Form` without outer geometry, the reader and writer SHALL supply the measured
 intrinsic defaults for each omitted `Width` or `Height` in twips, including within scaled containers.
-If either client dimension is absent, they SHALL supply the default client rectangle, including for an MDI child.
+If either client dimension is absent on a sizable form (`BorderStyle` 2 or 5) with a title bar and no menu, they
+SHALL supply the default client rectangle, including for an MDI child. Other frames, a menu, a form with no title
+bar and a checkbox ListBox, whose VB6 values differ, retain their existing handling.
 Unmeasured classes, roots and scales retain their existing handling. Present unreadable or refused
 size lines follow the next requirement.
 

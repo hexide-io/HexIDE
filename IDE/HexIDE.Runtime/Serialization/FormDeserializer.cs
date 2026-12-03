@@ -803,7 +803,8 @@ public class FormDeserializer
 
             bool ReadableOrMissing(string name) => readableNames.Contains(name) || !HasPropertyLine(serializedComponent, name);
             var mayDefaultClientRectangle = useMissingSizes && parent is null && ReadableOrMissing("ClientWidth")
-                && ReadableOrMissing("ClientLeft") && ReadableOrMissing("ClientTop");
+                && ReadableOrMissing("ClientLeft") && ReadableOrMissing("ClientTop")
+                && ReadableOrMissing("BorderStyle") && HasMeasuredDefaultFrame(instance, serializedComponent);
             var defaultHeightName = mayDefaultClientRectangle ? "ClientHeight"
                 : useMissingSizes && instance.Container is not null && componentClass is CommandButtonComponentClass ? "Height" : null;
             var recoveredDefaultHeight = defaultHeightName is not null && pendingDuplicateRecovery is not null
@@ -1131,6 +1132,15 @@ public class FormDeserializer
             && TryReadNumber(p.Value, out var mode) && mode == (int)VBScaleMode.Twip) == scaleLines;
     }
 
+    // VB6's 120, 465, 4560 and 3015 are a sizable frame's, with a title bar and no menu. Its other frames, a menu, and no
+    // title bar (no caption and no control box) gave other values (oracle PR #6247), which keep the existing handling (#6229).
+    private static bool HasMeasuredDefaultFrame(ComponentInstance root, VBSerializedComponent source) =>
+        root.GetPropertyOrDefault(VBProperties.FormBorderStyleProperty) is VBFormBorderStyle.Sizable or VBFormBorderStyle.SizableToolWindow
+        && !(string.IsNullOrEmpty(root.GetPropertyOrDefault(VBProperties.CaptionProperty))
+            && source.PropertyAssignments.Any(p => p.Key.Equals("ControlBox", StringComparison.OrdinalIgnoreCase)
+                && TryReadNumber(p.Value, out var controlBox) && controlBox == 0))
+        && !source.SubComponents.Any(child => child.Type.Equals("VB.Menu", StringComparison.OrdinalIgnoreCase));
+
     private static bool HasPropertyLine(VBSerializedComponent source, string name) =>
         source.OrderedRawProperties.Any(p => p.Name.Equals(name, StringComparison.OrdinalIgnoreCase));
 
@@ -1142,8 +1152,10 @@ public class FormDeserializer
             CommandButtonComponentClass or TextBoxComponentClass or FrameComponentClass or LabelComponentClass
                 or CheckBoxComponentClass or OptionButtonComponentClass or PictureBoxComponentClass
                 or ImageComponentClass or ShapeComponentClass => (1200, 480),
-            ListBoxComponentClass => (1200, VBLoader.RawDouble(instance, "IntegralHeight") == 0 ? 480
-                : ListBoxRowHeights.DefaultHeightTwips(instance.GetPropertyOrDefault(VBProperties.FontProperty))),
+            // A checkbox ListBox (Style 1) held other heights (oracle PR #6247); it keeps the existing handling (#6229).
+            ListBoxComponentClass when (VBLoader.RawNumber(instance, "Style") ?? 0) == 0 => (1200,
+                VBLoader.RawDouble(instance, "IntegralHeight") == 0 ? 480
+                    : ListBoxRowHeights.DefaultHeightTwips(instance.GetPropertyOrDefault(VBProperties.FontProperty))),
             ComboBoxComponentClass when instance.GetPropertyOrDefault(VBProperties.ComboStyleProperty) == VBComboStyle.DropdownCombo => (1200, 315),
             ComboBoxComponentClass when instance.GetPropertyOrDefault(VBProperties.ComboStyleProperty) == VBComboStyle.SimpleCombo => (1200, null),
             HScrollBarComponentClass => (1275, 255),

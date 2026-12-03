@@ -89,8 +89,10 @@ duplicates retain the read-only hold, including values VB6 accepts that HexIDE c
 [oracle PR #6135](https://github.com/hexide-io/HexIDE/pull/6135).
 
 HexIDE continues to save an explicitly supplied client height of 2000 twips where VB6 snapped it to 1995.
-When either client dimension is missing, the measured `VB.Form` loads and saves the whole default client
-rectangle, including on an MDI child. Intrinsic controls with measured defaults on such a form fill in
+When either client dimension is missing on a sizable `VB.Form` (`BorderStyle` 2 or 5) with a title bar and no
+menu, the form loads and saves the whole default client rectangle, including on an MDI child. VB6 gave its other
+frames, a menu and a form with no title bar other values ([oracle PR #6247](https://github.com/hexide-io/HexIDE/pull/6247)),
+and those keep their existing handling, as does a checkbox ListBox (#6229). Intrinsic controls with measured defaults on such a form fill in
 each missing size independently even when the form's own size is present. These sizes are twips inside
 scaled containers too. Other roots, outer geometry,
 non-twips form scales, unmeasured control sizes and omitted position lines retain their existing handling.

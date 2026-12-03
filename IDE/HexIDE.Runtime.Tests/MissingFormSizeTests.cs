@@ -155,6 +155,11 @@ public class MissingFormSizeTests
     [InlineData("ClientWidth = 4800\r\nClientLeft = 3000\r\nClientTop = 4000\r\nStartUpPosition = 0\r\n")]
     [InlineData("MDIChild = -1\r\n")]
     [InlineData("ScaleMode = 1\r\n")]
+    // Shapes that gave the same four values (oracle PR #6247).
+    [InlineData("BorderStyle = 5\r\nClientHeight = 2010\r\n")]
+    [InlineData("Caption = \"Form1\"\r\nClientHeight = 2010\r\nControlBox = 0\r\n")]
+    [InlineData("ClientHeight = 2010\r\nScaleHeight = 2010\r\nScaleWidth = 4800\r\n")]
+    [InlineData("ClientHeight = 2010\r\nWindowState = 2\r\n")]
     public void Missing_client_size_resets_the_entire_rectangle(string properties)
     {
         var form = Load(properties);
@@ -191,6 +196,8 @@ public class MissingFormSizeTests
     [Theory]
     [InlineData("Timer", "", 28)]
     [InlineData("ComboBox", "Style = 2\r\n", 0)]
+    // A checkbox ListBox held 285 in MS Sans Serif 8.25 (oracle PR #6247), not the row rule's 450 (#6229).
+    [InlineData("ListBox", "Style = 1\r\n", 0)]
     public void Timer_and_dropdown_list_keep_their_existing_size(string type, string properties, int pixels)
     {
         var form = Load(Client + Control(type, properties));
@@ -200,6 +207,30 @@ public class MissingFormSizeTests
         var saved = Save(form);
         Measurement(saved, "Width", null);
         Measurement(saved, "Height", null);
+    }
+
+    // VB6 gave these frames other values (oracle PR #6247): BorderStyle 0 held 0, 0, 4800 and 3600; 1, 3 and 4 held
+    // 45, 390, 4710 and 3165; a menu 225, 870, 4560 and 3015; and no title bar 120, 120, 4560 and 3360 (#6229).
+    [Theory]
+    [InlineData("BorderStyle = 0\r\n", "")]
+    [InlineData("BorderStyle = 1\r\n", "")]
+    [InlineData("BorderStyle = 3\r\n", "")]
+    [InlineData("BorderStyle = 4\r\n", "")]
+    [InlineData("", "Begin VB.Menu mnuFile\r\nCaption = \"&File\"\r\nEnd\r\n")]
+    [InlineData("Caption = \"\"\r\nControlBox = 0\r\n", "")]
+    public void Other_frames_keep_the_existing_client_handling(string properties, string children)
+    {
+        var form = Load(properties + "ClientHeight = 2010\r\nClientLeft = 60\r\nClientTop = 345\r\n" + children);
+        var root = form.Components[0];
+        root.GetPropertyOrDefault(VBProperties.LeftProperty).Should().Be(4);
+        root.GetPropertyOrDefault(VBProperties.TopProperty).Should().Be(23);
+        root.GetPropertyOrDefault(VBProperties.WidthProperty).Should().Be(0);
+        root.GetPropertyOrDefault(VBProperties.HeightProperty).Should().Be(134);
+        var saved = Save(form);
+        Measurement(saved, "ClientLeft", 60);
+        Measurement(saved, "ClientTop", 345);
+        Measurement(saved, "ClientWidth", null);
+        Measurement(saved, "ClientHeight", 2010);
     }
 
     [Theory]
