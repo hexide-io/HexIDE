@@ -596,10 +596,17 @@ The client SHALL advertise `publishDiagnostics.relatedInformation: true` and `ta
 Unnecessary ranges SHALL have faded text and deprecated ranges SHALL have strikethrough text in the editor
 and diagnostics list messages. A Hint tagged Unnecessary SHALL have no editor squiggle (#5808).
 All other diagnostics SHALL keep their existing severity squiggle.
+The Diagnostics window SHALL NOT list or count a Hint tagged Unnecessary. `get_diagnostics` SHALL report it
+with its tags and say that the window leaves it out (#5813).
 
 #### Scenario: Both tags accompany a hint
 - **WHEN** a Hint diagnostic has tags 1 and 2
-- **THEN** its editor range and list message are faded and struck through, and it has no editor squiggle
+- **THEN** its editor range is faded and struck through with no squiggle, and the Diagnostics window omits it
+- **AND** `get_diagnostics` includes it with both tags and a note about the window
+
+#### Scenario: Both tags accompany a warning
+- **WHEN** a Warning diagnostic has tags 1 and 2
+- **THEN** its list message is faded and struck through, and the warning still counts in the Diagnostics window
 
 ### Requirement: Related diagnostic locations are navigable
 Diagnostic tooltips SHALL list each related location and message below the primary message. Locations

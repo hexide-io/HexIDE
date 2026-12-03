@@ -23,7 +23,8 @@ Each slice removes its rows from the guard's list. Sizes and owners are in the p
   Decided by the supervisor on 2026-11-30 (#3663 issuecomment-7282129602).
 - [ ] 2.12 Core's remaining internals. `SourceLines` and `ControlLibraryReferences` are public in Core (#5810).
   The runtime's library order has called `ControlLibraryReferences` since #5610.
-  The project's target and predefined constants move to the Basic provider in 2.12a (#5404). Core's grant to
+  The project's target and predefined constants move to the Basic provider in 2.12a (#5404).
+  RDCore's server greys a contributed `.rdproj` project's modules in 2.12b (#5813). Core's grant to
   `HexIDE.Runtime` cannot go before 3.1: the provider reaches about 20 Core internals (#5810), including three registrations
   that 3.1 moves.
 - [x] 2.13 The composition point: one provider entry type, started from one `HexIDE.Desktop` file, registering through the host interface, with tests that a colliding registration is refused and that a provider can't reach a consent dialog's strings. Built with 2.7, whose resources are the first registration; security work, reviewed by the supervisor before merge.

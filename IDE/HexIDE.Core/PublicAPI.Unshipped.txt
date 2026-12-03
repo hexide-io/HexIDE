@@ -313,6 +313,7 @@ HexIDE.Language.IBracketReader.Brackets(string! source) -> System.Collections.Ge
 HexIDE.Language.IConditionalCodeReader
 HexIDE.Language.IConditionalCodeReader.DefaultTarget(HexIDE.Runtime.ProjectElements.ProjectDefinition! project) -> string?
 HexIDE.Language.IConditionalCodeReader.InactiveLines(string! source, HexIDE.Language.ConditionalConstants! constants) -> System.Collections.Generic.IReadOnlyList<HexIDE.Language.LineRange>!
+HexIDE.Language.IConditionalCodeReader.ServerGreys(HexIDE.Runtime.ProjectElements.ProjectDefinition! project) -> bool
 HexIDE.Language.IDeclarationReader
 HexIDE.Language.IDeclarationReader.Declarations(string! source) -> System.Collections.Generic.IReadOnlyList<HexIDE.Lsp.Messages.DocumentSymbol!>!
 HexIDE.Language.LanguageEditing

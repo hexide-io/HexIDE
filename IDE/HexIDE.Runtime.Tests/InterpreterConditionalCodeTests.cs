@@ -1,5 +1,6 @@
 using HexIDE.Language;
 using HexIDE.Runtime.Interpreter.ConditionalCompilation;
+using HexIDE.Runtime.Making;
 using HexIDE.Runtime.ProjectElements;
 
 namespace HexIDE.Runtime.Tests;
@@ -39,6 +40,27 @@ public class InterpreterConditionalCodeTests
         };
 
         Reader.DefaultTarget(project).Should().Be(expected);
+    }
+
+    // #5813: a .vbp selecting the RDCore target still gets its greying from the reader.
+    [Theory]
+    [InlineData(@"C:\Projects\P.rdproj", "rdcore", null, true)]
+    [InlineData(null, null, "[HexIDE]\r\nTargets=RDCore\r\n", false)]
+    [InlineData(@"C:\Projects\P.rdproj", null, null, false)]
+    [InlineData(@"C:\Projects\P.rdproj", Vb6ProjectMaker.Vb6ProjectTypeId, null, false)]
+    [InlineData(@"C:\Projects\P.other", "rdcore", null, false)]
+    [InlineData(null, "rdcore", null, false)]
+    public void Only_contributed_rdproj_projects_get_server_greying(string? path, string? contributedBy,
+        string? extensionTail, bool expected)
+    {
+        var project = new ProjectDefinition(VBProjectType.EXE, "P")
+        {
+            AbsolutePath = path,
+            ContributedBy = contributedBy,
+            ExtensionTail = extensionTail,
+        };
+
+        Reader.ServerGreys(project).Should().Be(expected);
     }
 
     // #5404: selecting the RDCore preview uses the same measured host table as #4821 and #4890.

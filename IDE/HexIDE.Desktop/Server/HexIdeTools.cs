@@ -123,7 +123,7 @@ internal sealed class HexIdeTools(IdeContext ctx, IHttpContextAccessor? httpCont
     [DescribesEnum(typeof(HexIDE.Lsp.Messages.DiagnosticSeverity))]
     [Description("Returns current diagnostics, from every attached language server and from the VB6 "
                + "compiler, merged. Each carries 'source' (which of them reported it) and, where the "
-               + "server sent one, 'code' (the rule that fired) and 'href' (where that rule is documented). "
+               + "server sent them, 'code' (the rule that fired), 'href' (where that rule is documented) and 'tags'. "
                + "'uri' is the name the language server knows the document by: its file: URI, or "
                + "untitled:<project>/<name>.<ext> while it has no file. 'project' and 'document' name it as the IDE "
                + "does, and are absent when the uri names no loaded form, module, class or carried file. In a group, the owner is "
@@ -159,7 +159,8 @@ internal sealed class HexIdeTools(IdeContext ctx, IHttpContextAccessor? httpCont
                 d.Source,
                 d.CodeDescription?.Href,
                 named[p.Uri].Project,
-                named[p.Uri].Name)))
+                named[p.Uri].Name,
+                d.Tags)))
             .ToArray();
         var analysed = published.Select(p => p.Uri).Order(StringComparer.Ordinal).ToArray();
 
@@ -194,6 +195,13 @@ internal sealed class HexIdeTools(IdeContext ctx, IHttpContextAccessor? httpCont
         else
             note = "Nothing has been analysed: no document is open, and only open documents are. open_file a form "
                    + "or module, then ask again.";
+
+        if (items.Any(item => item.Tags is { Length: > 0 }))
+        {
+            const string tagsNote = "'tags' are LSP's diagnostic tags as the server sent them: 1 Unnecessary, 2 Deprecated. "
+                + "The Diagnostics window doesn't list a Hint tagged 1; the code window fades its lines instead.";
+            note = note is null ? tagsNote : note + " " + tagsNote;
+        }
 
         return new DiagnosticsResult(items, analysed, note);
     }
@@ -5075,7 +5083,8 @@ internal record DiagnosticItem(
     string? Source = null,
     string? Href = null,
     string? Project = null,
-    string? Document = null);
+    string? Document = null,
+    int[]? Tags = null);
 
 /// <param name="Note">
 /// Something the caller should know about a write that DID happen — not an error. A silent adjustment is

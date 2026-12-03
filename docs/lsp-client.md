@@ -997,6 +997,7 @@ retains the last editor while the panel has focus. Reports replace their publish
 withdrawals clear them without reopening the panel. Double-click a row to open the project document at
 its reported position, including carried files. Navigation uses the existing project resolver: a URI
 outside loaded projects cannot be opened by this panel. No additional diagnostic requests are issued.
+The list and Hint count exclude Hints tagged Unnecessary (#5813).
 
 ## Diagnostics have an owner
 
@@ -1051,6 +1052,10 @@ Both inbound paths retain `tags` 1 (Unnecessary) and 2 (Deprecated), ignoring un
 and `relatedInformation` locations and messages, skipping malformed entries (#453). Unnecessary
 text is faded and deprecated text is struck through in the editor and diagnostics list. The editor omits
 the squiggle for a Hint tagged Unnecessary (#5808). All other diagnostics keep their severity squiggle.
+`get_diagnostics` returns each diagnostic's tags, Hints tagged Unnecessary included, and its note says why the window
+leaves those Hints out. A module in a contributed `.rdproj` project takes its `#If` greying from RDCore's pull diagnostics
+alone (#5813), so nothing is greyed before the server first answers, and nothing at all when it can't start.
+A `.vbp` with `[HexIDE] Targets=RDCore` keeps the reader's greying.
 The tooltip lists related messages below their diagnostic, with clickable locations
 labelled by loaded member name and one-based line, falling back to the URI. Links use the editor
 navigation service, and the tooltip stays open while the pointer moves into it. The client advertises

@@ -1,3 +1,4 @@
+using AwesomeAssertions.Execution;
 using HexIDE.Addins;
 using HexIDE.Forms.ViewModels;
 using HexIDE.IDE;
@@ -68,6 +69,8 @@ public sealed class RegisterLanguageEditingTests
         public bool Throws { get; set; } = true;
         public string? DefaultTarget(ProjectDefinition project) =>
             Throws ? throw new InvalidOperationException("default target broke") : "probe";
+        public bool ServerGreys(ProjectDefinition project) =>
+            Throws ? throw new InvalidOperationException("server greying broke") : true;
         public IReadOnlyList<LineRange> InactiveLines(string source, ConditionalConstants constants) =>
             Throws ? throw new InvalidOperationException("#If broke") : [new LineRange(2, 2)];
         public IReadOnlyList<BracketMark> Brackets(string source) =>
@@ -213,32 +216,39 @@ public sealed class RegisterLanguageEditingTests
         using var log = new CapturedLog();
         var editing = Service();
         var helpers = new Throwing();
-        Owned(editing, Probe).RegisterLanguageEditing(For(helpers, "acme"));
         var conditional = editing.ConditionalCodeFor("acme");
         var brackets = editing.BracketsFor("acme");
         var declarations = editing.DeclarationsFor("acme");
         var project = new ProjectDefinition(VBProjectType.EXE, "P");
+        conditional.ServerGreys(project).Should().BeFalse();
+        var registration = Owned(editing, Probe).RegisterLanguageEditing(For(helpers, "acme"));
 
         for (var i = 0; i < 2; i++)
         {
             conditional.InactiveLines("x", NoConstants).Should().BeEmpty();
             conditional.DefaultTarget(project).Should().BeNull();
+            conditional.ServerGreys(project).Should().BeFalse();
             brackets.Brackets("()").Should().BeEmpty();
             declarations.Declarations("x").Should().BeEmpty();
         }
 
+        using var assertions = new AssertionScope();
         var thrown = log.Events.Where(e => e.Exception is InvalidOperationException).ToList();
         thrown.Where(e => e.Level == LogEventLevel.Warning).Select(e => e.Exception!.Message)
             .Should().Equal("#If broke", "brackets broke", "declarations broke");
         thrown.Where(e => e.Level == LogEventLevel.Debug).Select(e => e.Exception!.Message)
-            .Should().Equal("default target broke", "#If broke", "default target broke", "brackets broke", "declarations broke");
+            .Should().Equal("default target broke", "server greying broke", "#If broke", "default target broke",
+                "server greying broke", "brackets broke", "declarations broke");
         thrown.Should().OnlyContain(e => e.RenderMessage(null).Contains("\"Probe\"", StringComparison.Ordinal));
 
         helpers.Throws = false;
         conditional.DefaultTarget(project).Should().Be("probe");
+        conditional.ServerGreys(project).Should().BeTrue();
         conditional.InactiveLines("x\ny", NoConstants).Should().Equal(new LineRange(2, 2));
         brackets.Brackets("()").Should().Equal(new BracketMark(0, 0));
         declarations.Declarations("x").Select(s => s.Name).Should().Equal("Sub1");
+        registration.Dispose();
+        conditional.ServerGreys(project).Should().BeFalse();
     }
 
     [Fact]
