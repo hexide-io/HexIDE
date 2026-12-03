@@ -91,6 +91,8 @@
     "Str.Debug.RunWith.Unavailable": "F5 on asetettu suorittamaan tämä projekti kohteella {0}, joka ei ole nyt käytettävissä, joten se suoritetaan IDE:ssä. Jos haluat suorittaa sen jatkossa IDE:ssä, valitse Suorita > F5 suorittaa > IDE:ssä.",
     "Str.Debug.RunWith.Default": "F5 suorittaa kohteen {0}. Muuta valintaa kohdassa Suorita > F5 suorittaa.",
     "Str.Debug.RunWith.ProfileRunnerUnavailable": "Profiilissa määritetty käynnistin {0} ei ole käytettävissä tässä projektissa.",
+    "Str.Debug.ChooseRunner.Title": "Valitse, mitä F5 suorittaa",
+    "Str.Debug.ChooseRunner.Prompt": "F5 voi suorittaa kohteen {0} usealla tavalla. Mitä sen pitäisi käyttää? Vastauksesi säilytetään tätä projektia varten, ja voit muuttaa sitä kohdassa Suorita > F5 suorittaa.",
     "Str.MainWindow.DeveloperModeNotice": "KEHITTÄJÄTILA",
     "Str.MainWindow.UnsignedAddinsNotice": "KEHITTÄJÄTILA, allekirjoittamattomia apuohjelmia voidaan ladata",
     "Str.MainWindow.RecoveryNotice": "Palautusistunto — asetusten muutoksia ei tallenneta",

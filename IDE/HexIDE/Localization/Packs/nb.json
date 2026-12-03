@@ -125,6 +125,8 @@
     "Str.Debug.RunWith.Unavailable": "F5 er satt til å kjøre dette prosjektet med {0}, som ikke er tilgjengelig nå, så det kjøres i IDE-en. Velg I IDE-en under Kjør > F5 kjører for å kjøre det i IDE-en fra nå av.",
     "Str.Debug.RunWith.Default": "F5 kjører {0}. Endre dette under Kjør > F5 kjører.",
     "Str.Debug.RunWith.ProfileRunnerUnavailable": "Starteren {0} som er angitt i profilen, er ikke tilgjengelig for dette prosjektet.",
+    "Str.Debug.ChooseRunner.Title": "Velg hva F5 kjører",
+    "Str.Debug.ChooseRunner.Prompt": "F5 kan kjøre {0} på mer enn én måte. Hvilken skal brukes? Svaret ditt lagres for dette prosjektet, og du kan endre det under Kjør > F5 kjører.",
     "Str.MainWindow.DeveloperModeNotice": "UTVIKLERMODUS",
     "Str.MainWindow.UnsignedAddinsNotice": "UTVIKLERMODUS, usignerte tillegg kan lastes inn",
     "Str.MainWindow.RecoveryNotice": "Gjenopprettingsøkt — endringer i innstillinger blir ikke lagret",

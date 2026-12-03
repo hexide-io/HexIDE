@@ -91,6 +91,8 @@
     "Str.Debug.RunWith.Unavailable": "F5 proiektu hau {0} erabiliz exekutatzeko ezarrita dago, baina orain ez dago erabilgarri; beraz, IDEan exekutatzen da. Hemendik aurrera IDEan exekutatzeko, aukeratu IDEan, Exekutatu > F5-ek exekutatzen du atalean.",
     "Str.Debug.RunWith.Default": "F5 teklak {0} exekutatzen du. Aldatu Exekutatu > F5-ek exekutatzen du aukeran.",
     "Str.Debug.RunWith.ProfileRunnerUnavailable": "Profilean zehaztutako {0} abiarazlea ez dago erabilgarri proiektu honetarako.",
+    "Str.Debug.ChooseRunner.Title": "Aukeratu F5-ek zer exekutatzen duen",
+    "Str.Debug.ChooseRunner.Prompt": "F5-ek {0} modu batean baino gehiagotan exekuta dezake. Zein erabili behar du? Zure erantzuna proiektu honetarako gordetzen da, eta Exekutatu > F5-ek exekutatzen du aukeran alda dezakezu.",
     "Str.MainWindow.DeveloperModeNotice": "GARATZAILE MODUA",
     "Str.MainWindow.UnsignedAddinsNotice": "GARATZAILE MODUA, sinatu gabeko gehigarriak karga daitezke",
     "Str.MainWindow.RecoveryNotice": "Berreskuratze-saioa — ezarpenen aldaketak ez dira gordeko",

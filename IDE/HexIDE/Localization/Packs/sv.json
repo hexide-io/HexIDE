@@ -88,6 +88,8 @@
     "Str.Debug.RunWith.Unavailable": "F5 är inställd på att köra projektet med {0}, som inte är tillgänglig nu, så det körs i IDE:n. Välj I IDE:n under Kör > F5 kör för att köra det i IDE:n från och med nu.",
     "Str.Debug.RunWith.Default": "F5 kör {0}. Ändra detta under Kör > F5 kör.",
     "Str.Debug.RunWith.ProfileRunnerUnavailable": "Startprogrammet {0} som anges i profilen är inte tillgängligt för det här projektet.",
+    "Str.Debug.ChooseRunner.Title": "Välj vad F5 kör",
+    "Str.Debug.ChooseRunner.Prompt": "F5 kan köra {0} på mer än ett sätt. Vilket ska användas? Ditt svar sparas för det här projektet, och du kan ändra det under Kör > F5 kör.",
     "Str.MainWindow.DeveloperModeNotice": "UTVECKLARLÄGE",
     "Str.MainWindow.UnsignedAddinsNotice": "UTVECKLARLÄGE, osignerade tillägg kan läsas in",
     "Str.MainWindow.RecoveryNotice": "Återställningssession — inställningsändringar sparas inte",

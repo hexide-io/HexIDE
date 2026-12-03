@@ -124,6 +124,8 @@
     "Str.Debug.RunWith.Unavailable": "F5 está configurado para executar este proxecto con {0}, que agora non está dispoñible, así que se executa no IDE. Para executalo no IDE de agora en diante, escolla No IDE en Executar > F5 executa.",
     "Str.Debug.RunWith.Default": "F5 executa {0}. Cámbieo en Executar > F5 executa.",
     "Str.Debug.RunWith.ProfileRunnerUnavailable": "O iniciador {0} indicado no perfil non está dispoñible para este proxecto.",
+    "Str.Debug.ChooseRunner.Title": "Escoller que executa F5",
+    "Str.Debug.ChooseRunner.Prompt": "F5 pode executar {0} de máis dunha forma. Cal debe usar? A súa resposta gárdase para este proxecto e pode cambiala en Executar > F5 executa.",
     "Str.MainWindow.DeveloperModeNotice": "MODO DE DESENVOLVEDOR",
     "Str.MainWindow.UnsignedAddinsNotice": "MODO DE DESENVOLVEDOR, pódense cargar complementos sen asinar",
     "Str.MainWindow.RecoveryNotice": "Sesión de recuperación — os cambios de configuración non se gardarán",

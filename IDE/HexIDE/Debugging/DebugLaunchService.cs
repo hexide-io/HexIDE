@@ -117,6 +117,23 @@ public sealed class DebugLaunchService(ExternalDebugService debugger, ILogger<De
         return DefaultFor(project)?.Key;
     }
 
+    /// <summary>
+    /// The launches the first F5 asks the user to choose between, beside the interpreter, for a project the interpreter
+    /// runs and a launch runs too (#5917); null when F5 asks nothing. It asks nothing of a project with a stored choice, a
+    /// project the profile's runner runs (#5918), a project only an add-in runs, or one no launch runs.
+    /// </summary>
+    /// <param name="unavailableProfileRunner">The profile's runner, when it names one that doesn't run the project.</param>
+    internal IReadOnlyList<ContributedDebugLaunch>? RunnersToAsk(ProjectDefinition project, IRunChoiceStore choices,
+        out string? unavailableProfileRunner)
+    {
+        unavailableProfileRunner = null;
+        // Before any launch is asked: a stored choice is F5's state at every requery, which keeps add-in code out of it.
+        if (choices.HasChoice(project) || !project.Offers.Runs) return null;
+        var offered = For(project);
+        if (offered.Count == 0) return null;
+        return ChoiceFor(project, choices, offered.Contains, out unavailableProfileRunner) is null ? offered : null;
+    }
+
     private ContributedDebugLaunch? DefaultFor(ProjectDefinition project)
     {
         if (project.Offers.Runs || project.ContributedBy is not { } origin) return null;

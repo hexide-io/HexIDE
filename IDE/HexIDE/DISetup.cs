@@ -252,8 +252,9 @@ public partial class DISetup
                 ctx.Inject<HexIDE.Debugging.IRunChoiceStore>(out var runChoices);
                 ctx.Inject<IStatusBarService>(out var statusBar);
                 ctx.Inject<CodeTrust>(out var trust);
+                ctx.Inject<IWindowManager>(out var windows);
                 return new ProjectRunnerService(eventBus, projectManager, localization, debugController, breakpointService, watchService, runScope, runEngine, externalDebugger, archives,
-                    debugLaunches, runChoices, statusBar, trust);
+                    debugLaunches, runChoices, statusBar, trust, new HexIDE.Debugging.RunnerQuestion(windows, localization));
             })
             .Bind<NewProjectViewModel>().To(ctx =>
             {
