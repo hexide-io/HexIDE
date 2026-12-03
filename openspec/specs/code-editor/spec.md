@@ -678,6 +678,27 @@ Stubs for events offered by the root SHALL use that Object box entry as their pr
 - **WHEN** the developer selects `PropertyPage` in the Object box and `SelectionChanged` in the Procedure box
 - **THEN** the code window generates `Private Sub PropertyPage_SelectionChanged()` if the handler is absent
 
+### Requirement: Choosing a form object opens an event procedure
+
+In a `VB.Form` code window, choosing the form or a VB-library control in the Object box SHALL open the first
+existing handler by event name, ignoring case, or write the designer double-click event's stub if there is no
+handler. The Procedure box SHALL select that event. [VB6 SP6 measurements](../../../docs/vb6-fidelity-oracle/the-procedure-a-designer-double-click-writes-for-each-control.md#what-choosing-an-object-in-the-code-windows-object-box-writes-2026-12-03-6261-design-time-ide-sp6).
+
+#### Scenario: A Frame has no handler
+- **WHEN** the developer selects `Frame1` in the Object box
+- **THEN** the code window writes `Private Sub Frame1_DragDrop(Source As Control, X As Single, Y As Single)` with an empty body
+- **AND** the Procedure box shows `DragDrop` and the caret is on the blank body line
+
+#### Scenario: A TextBox has multiple handlers
+- **GIVEN** `Text1_KeyUp`, `Text1_Change` and `Text1_KeyDown` in that order in the file
+- **WHEN** the developer selects `Text1` in the Object box
+- **THEN** the Procedure box shows `Change`, the caret is at the end of the `Text1_Change` declaration line, and the text is unchanged
+
+#### Scenario: An unmeasured choice keeps today's behaviour (#6261)
+- **WHEN** the developer selects an array element with a handler, an object with no declared events, an ActiveX control,
+  or any object in a UserControl, PropertyPage or MDIForm code window
+- **THEN** the code window leaves the text and caret alone
+
 ### Requirement: New event handlers SHALL keep the caret in their body
 Selecting an event without a handler in the Procedure box SHALL generate its stub and place the caret on the
 blank line inside it. A diagnostics or document-symbol refresh SHALL NOT navigate the caret out of that body.
