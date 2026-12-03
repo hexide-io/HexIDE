@@ -974,8 +974,9 @@ from the beginning (Down) or end (Up), using Yes/No and the Question icon with t
 No SHALL preserve the selection and search start. Yes SHALL wrap, accepting matches starting before
 that point Down or ending after it Up. Once those matches are exhausted, Find SHALL report
 "The specified region has been searched." with OK and the Warning icon, then end the search. If there
-are no searchable matches anywhere in scope, it SHALL instead retain the existing not-found or
-read-only-text message. Plain and pattern searches SHALL obey the same wrap rules.
+are no searchable matches anywhere in scope, Find SHALL report "Search text is not found" with OK,
+the Warning icon and the IDE's display name, or give the read-only-text message when only read-only
+text matches. Plain and pattern searches SHALL obey the same wrap rules.
 
 F3, the dialog's Find Next, Replace and caret movement SHALL retain the search start. Opening Find or
 Replace, changing Find What, direction, scope or any search check box, or pressing in another document
@@ -1028,7 +1029,9 @@ Replace All SHALL end the search.
 #### Scenario: Replace All finds nothing in scope
 - **WHEN** the scope contains no writable match
 - **THEN** Replace All still asks to continue
-- **AND** Yes gives the existing not-found or read-only-text message, and No gives none
+- **AND** Yes gives "Search text is not found" with OK, the Warning icon and the IDE's display name,
+  or the read-only-text message when only read-only text matches
+- **AND** No gives no message
 
 #### Scenario: Replace All reports the result
 - **WHEN** Replace All makes one or more replacements
@@ -1065,7 +1068,8 @@ initial caret. These scopes SHALL complete without a wrap prompt.
 
 #### Scenario: No searchable text matches anywhere in scope
 - **WHEN** Find exhausts a scope without a searchable match
-- **THEN** it gives the existing not-found or read-only-text message
+- **THEN** it gives "Search text is not found" with OK, the Warning icon and the IDE's display name,
+  or the read-only-text message when only read-only text matches
 
 #### Scenario: A search continues across documents it activates
 - **WHEN** Find activates another document to select a match

@@ -1145,7 +1145,7 @@
     "Str.FindReplace.Msg.RegionSearched": "已搜尋完指定區域。",
     "Str.FindReplace.Msg.RegionSearchedOneReplacement": "已搜尋完指定區域。已完成 1 項取代。",
     "Str.FindReplace.Msg.RegionSearchedReplacements": "已搜尋完指定區域。已完成 {0} 項取代。",
-    "Str.FindReplace.Msg.NotFound": "找不到搜尋文字「{0}」。",
+    "Str.FindReplace.Msg.SearchTextNotFound": "找不到搜尋文字",
     "Str.FindReplace.Msg.ReadOnlyTextOnly": "搜尋文字 '{0}' 僅出現在唯讀文字中，尋找會略過這些文字，因為它們僅由 IDE 變更。",
     "Str.FindReplace.Msg.ReplacementsSkippingReadOnlyText": "已取代 {0} 處；略過了唯讀文字中的 {1} 處符合項目，這些文字僅由 IDE 變更。",
     "Str.FindReplace.Msg.ReplacementsWithFilesLeftOut": "已完成 {0} 處取代；已略過 {1} 個檔案，因為 HexIDE 尚無法忠實儲存它們。",

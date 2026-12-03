@@ -1092,7 +1092,7 @@
     "Str.FindReplace.Msg.RegionSearched": "Căutarea în regiunea specificată s-a încheiat.",
     "Str.FindReplace.Msg.RegionSearchedOneReplacement": "Căutarea în regiunea specificată s-a încheiat. S-a efectuat 1 înlocuire.",
     "Str.FindReplace.Msg.RegionSearchedReplacements": "Căutarea în regiunea specificată s-a încheiat. Număr de înlocuiri efectuate: {0}.",
-    "Str.FindReplace.Msg.NotFound": "Textul căutat „{0}” nu a fost găsit.",
+    "Str.FindReplace.Msg.SearchTextNotFound": "Textul căutat nu a fost găsit",
     "Str.FindReplace.Msg.ReadOnlyTextOnly": "Textul căutat '{0}' apare numai în text doar în citire, pe care căutarea îl omite deoarece numai IDE-ul îl modifică.",
     "Str.FindReplace.Msg.ReplacementsSkippingReadOnlyText": "{0} înlocuiri efectuate; {1} potriviri omise în text doar în citire, pe care numai IDE-ul îl modifică.",
     "Str.FindReplace.Msg.ReplacementsWithFilesLeftOut": "S-au efectuat {0} înlocuiri; {1} fișiere au fost omise deoarece HexIDE nu le poate salva încă fidel.",

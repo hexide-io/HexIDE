@@ -1131,7 +1131,7 @@
     "Str.FindReplace.Msg.RegionSearched": "Wilayah yang ditentukan telah ditelusuri.",
     "Str.FindReplace.Msg.RegionSearchedOneReplacement": "Wilayah yang ditentukan telah ditelusuri. 1 penggantian dilakukan.",
     "Str.FindReplace.Msg.RegionSearchedReplacements": "Wilayah yang ditentukan telah ditelusuri. {0} penggantian dilakukan.",
-    "Str.FindReplace.Msg.NotFound": "Teks pencarian '{0}' tidak ditemukan.",
+    "Str.FindReplace.Msg.SearchTextNotFound": "Teks pencarian tidak ditemukan",
     "Str.FindReplace.Msg.ReadOnlyTextOnly": "Teks pencarian '{0}' hanya muncul dalam teks hanya-baca, yang dilewati pencarian karena hanya IDE yang mengubahnya.",
     "Str.FindReplace.Msg.ReplacementsSkippingReadOnlyText": "{0} penggantian dibuat; {1} kecocokan dilewati dalam teks hanya-baca, yang hanya diubah oleh IDE.",
     "Str.FindReplace.Msg.ReplacementsWithFilesLeftOut": "{0} penggantian dilakukan; {1} berkas dilewati karena HexIDE belum dapat menyimpannya secara akurat.",

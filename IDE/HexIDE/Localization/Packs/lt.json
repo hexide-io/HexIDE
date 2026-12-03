@@ -1131,7 +1131,7 @@
     "Str.FindReplace.Msg.RegionSearched": "Nurodyta sritis apieškota.",
     "Str.FindReplace.Msg.RegionSearchedOneReplacement": "Nurodyta sritis apieškota. Atlikta pakeitimų: 1.",
     "Str.FindReplace.Msg.RegionSearchedReplacements": "Nurodyta sritis apieškota. Atlikta pakeitimų: {0}.",
-    "Str.FindReplace.Msg.NotFound": "Ieškomas tekstas „{0}“ nerastas.",
+    "Str.FindReplace.Msg.SearchTextNotFound": "Ieškomas tekstas nerastas",
     "Str.FindReplace.Msg.ReadOnlyTextOnly": "Ieškomas tekstas '{0}' yra tik skaityti skirtame tekste, kurį paieška praleidžia, nes jį keičia tik IDE.",
     "Str.FindReplace.Msg.ReplacementsSkippingReadOnlyText": "Atlikta pakeitimų: {0}; praleista atitikmenų tik skaityti skirtame tekste, kurį keičia tik IDE: {1}.",
     "Str.FindReplace.Msg.ReplacementsWithFilesLeftOut": "Atlikta pakeitimų: {0}; praleista failų: {1}, nes HexIDE dar negali jų tiksliai išsaugoti.",

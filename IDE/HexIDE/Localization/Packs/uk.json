@@ -1112,7 +1112,7 @@
     "Str.FindReplace.Msg.RegionSearched": "Пошук у вказаній області завершено.",
     "Str.FindReplace.Msg.RegionSearchedOneReplacement": "Пошук у вказаній області завершено. Виконано замін: 1.",
     "Str.FindReplace.Msg.RegionSearchedReplacements": "Пошук у вказаній області завершено. Виконано замін: {0}.",
-    "Str.FindReplace.Msg.NotFound": "Шуканий текст '{0}' не знайдено.",
+    "Str.FindReplace.Msg.SearchTextNotFound": "Шуканий текст не знайдено",
     "Str.FindReplace.Msg.ReadOnlyTextOnly": "Шуканий текст '{0}' трапляється лише в тексті лише для читання, який пошук пропускає, оскільки його змінює лише IDE.",
     "Str.FindReplace.Msg.ReplacementsSkippingReadOnlyText": "Виконано замін: {0}; пропущено збігів у тексті лише для читання: {1}. Цей текст змінює лише IDE.",
     "Str.FindReplace.Msg.ReplacementsWithFilesLeftOut": "Виконано замін: {0}; пропущено файлів: {1}, оскільки HexIDE поки не може зберегти їх точно.",

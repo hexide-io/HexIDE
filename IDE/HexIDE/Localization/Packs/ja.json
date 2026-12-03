@@ -1164,7 +1164,7 @@
     "Str.FindReplace.Msg.RegionSearched": "指定された範囲の検索が完了しました。",
     "Str.FindReplace.Msg.RegionSearchedOneReplacement": "指定された範囲の検索が完了しました。1 件置換しました。",
     "Str.FindReplace.Msg.RegionSearchedReplacements": "指定された範囲の検索が完了しました。{0} 件置換しました。",
-    "Str.FindReplace.Msg.NotFound": "検索文字列 '{0}' が見つかりませんでした。",
+    "Str.FindReplace.Msg.SearchTextNotFound": "検索文字列が見つかりませんでした",
     "Str.FindReplace.Msg.ReadOnlyTextOnly": "検索テキスト '{0}' は読み取り専用テキスト内にのみあります。このテキストは IDE のみが変更するため、検索では除外されます。",
     "Str.FindReplace.Msg.ReplacementsSkippingReadOnlyText": "{0} 件を置換しました。IDE のみが変更する読み取り専用テキスト内の {1} 件を除外しました。",
     "Str.FindReplace.Msg.ReplacementsWithFilesLeftOut": "{0} 件を置換しました。HexIDE ではまだ忠実に保存できないため、{1} 個のファイルを除外しました。",

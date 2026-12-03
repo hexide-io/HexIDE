@@ -1164,7 +1164,7 @@
     "Str.FindReplace.Msg.RegionSearched": "החיפוש באזור שצוין הושלם.",
     "Str.FindReplace.Msg.RegionSearchedOneReplacement": "החיפוש באזור שצוין הושלם. בוצעה החלפה אחת.",
     "Str.FindReplace.Msg.RegionSearchedReplacements": "החיפוש באזור שצוין הושלם. בוצעו {0} החלפות.",
-    "Str.FindReplace.Msg.NotFound": "טקסט החיפוש '{0}' לא נמצא.",
+    "Str.FindReplace.Msg.SearchTextNotFound": "טקסט החיפוש לא נמצא",
     "Str.FindReplace.Msg.ReadOnlyTextOnly": "טקסט החיפוש '{0}' מופיע רק בטקסט לקריאה בלבד, שהחיפוש מדלג עליו כי רק סביבת הפיתוח משנה אותו.",
     "Str.FindReplace.Msg.ReplacementsSkippingReadOnlyText": "בוצעו {0} החלפות; דולגו {1} התאמות בטקסט לקריאה בלבד, שרק סביבת הפיתוח משנה.",
     "Str.FindReplace.Msg.ReplacementsWithFilesLeftOut": "בוצעו {0} החלפות; {1} קבצים הושמטו כי HexIDE עדיין אינו יכול לשמור אותם בנאמנות.",
