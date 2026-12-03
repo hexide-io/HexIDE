@@ -1143,15 +1143,24 @@ was SHALL keep the greying until the next evaluation, and an edit that adds or r
 - **THEN** the greying stays as it is until the next evaluation, rather than flashing off with each keystroke
 
 ### Requirement: The view-as selector SHALL appear only with conditional compilation, and SHALL belong to its window
-A ComboBox after the Procedure box SHALL appear only while the module has an `#If` line. It SHALL offer
+A ComboBox after the Procedure box SHALL appear only while the module has an `#If` line and its project's language
+server is not responsible for reporting inactive lines. It SHALL be hidden for modules of contributed `.rdproj`
+projects when their server owns greying (#5813, #6263). If the conditional-code reader throws when asked whether
+the server is responsible, the window SHALL treat the answer as false. The selector SHALL offer
 VB6, VBA 32-bit, VBA 64-bit, twinBASIC 32-bit, twinBASIC 64-bit and the external backend target selected
 by `[HexIDE] Targets=RDCore` (#4821). The selection SHALL belong to the window and SHALL NOT be persisted,
 affect execution or LSP diagnostics, or send language-server requests or notifications.
 
+#### Scenario: The project's language server provides greying
+- **WHEN** a module of a contributed `.rdproj` project has an `#If` line
+- **THEN** the selector is hidden
+- **AND WHEN** a module of a `.vbp` with `[HexIDE] Targets=RDCore` has an `#If` line
+- **THEN** the selector is shown
+
 #### Scenario: Defaulting to the project's constants
-- **WHEN** a code window opens
+- **WHEN** a code window opens with the selector visible
 - **THEN** its default follows the project's constants target, then its VBA7 bitness, otherwise VB6
-- **AND** a contributed project whose opened path ends in `.rdproj` defaults to the external backend target (#5404)
+- **AND** a `.vbp` with `[HexIDE] Targets=RDCore` defaults to the external backend target (#4821)
 - **AND** saving a VB6 project under a `.rdproj` name preserves its default target
 - **AND** the external backend preview follows the IDE-wide `RDCoreWin64OnlySetOnWindows` setting, including when selected in the window; changing the setting SHALL re-grey open code windows ([#5036](https://github.com/hexide-io/HexIDE/issues/5036))
 - **AND** that target and the VBA previews share the host tables used by interpreter runs, as specified in interpreter-core, including its fallback for unmeasured host/bitness combinations
