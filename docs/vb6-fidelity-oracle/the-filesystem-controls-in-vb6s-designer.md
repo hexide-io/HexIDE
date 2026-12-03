@@ -145,3 +145,97 @@ before. So at design time the FileListBox lists the files in VB6's current folde
 the files on disk when the designer is drawn, not anything saved in the form.
 
 The file was deleted afterwards.
+
+## The DriveListBox's and DirListBox's blocks with every property set (2026-12-03, #164, SP6)
+
+**The question.** "What a save writes" above showed the FileListBox's block with every property set, and said the other
+two are the same without its seven properties. What exactly does VB6 write for each? And does a DriveListBox keep a
+`Height` its font wouldn't give it?
+
+**The probe.** VB6's IDE, SP6 (VB6.EXE 6.00.9782), in the console session of a clone of the oracle guest, driven through
+the agent.
+- **The form:** a hand-written `Form1` holding a DriveListBox, `Drive1`, and a DirListBox, `Dir1`. Each set every listed
+  property except DragIcon, MouseIcon and Index to the FileListBox's values above, its lines in reverse alphabetical
+  order.
+- **What differed between the two:** `Drive1` had `TabIndex = 0`, `Left = 240` and `Top = 240`, and no `OLEDragMode`
+  line, since a DriveListBox has none. `Dir1` had `TabIndex = 1`, `Left = 3480` and `Top = 1185`.
+- **The values both shared:** `Height = 2430` and `Width = 2535`.
+- **The edit and save:** after the load, a comment line was typed at the end of the form's code, and Ctrl+S saved the
+  form.
+
+**What VB6 wrote:**
+
+```
+   Begin VB.DriveListBox Drive1 
+      Appearance      =   0  'Flat
+      BackColor       =   &H00C0FFFF&
+      CausesValidation=   0   'False
+      DragMode        =   1  'Automatic
+      Enabled         =   0   'False
+      BeginProperty Font 
+         Name            =   "Arial"
+         Size            =   9.75
+         Charset         =   0
+         Weight          =   700
+         Underline       =   0   'False
+         Italic          =   -1  'True
+         Strikethrough   =   0   'False
+      EndProperty
+      ForeColor       =   &H000000FF&
+      Height          =   2430
+      HelpContextID   =   5
+      Left            =   240
+      MousePointer    =   2  'Cross
+      OLEDropMode     =   1  'Manual
+      TabIndex        =   0
+      TabStop         =   0   'False
+      Tag             =   "tag"
+      ToolTipText     =   "tip"
+      Top             =   240
+      Visible         =   0   'False
+      WhatsThisHelpID =   7
+      Width           =   2535
+   End
+   Begin VB.DirListBox Dir1 
+      Appearance      =   0  'Flat
+      BackColor       =   &H00C0FFFF&
+      CausesValidation=   0   'False
+      DragMode        =   1  'Automatic
+      Enabled         =   0   'False
+      BeginProperty Font 
+         Name            =   "Arial"
+         Size            =   9.75
+         Charset         =   0
+         Weight          =   700
+         Underline       =   0   'False
+         Italic          =   -1  'True
+         Strikethrough   =   0   'False
+      EndProperty
+      ForeColor       =   &H000000FF&
+      Height          =   2430
+      HelpContextID   =   5
+      Left            =   3480
+      MousePointer    =   2  'Cross
+      OLEDragMode     =   1  'Automatic
+      OLEDropMode     =   1  'Manual
+      TabIndex        =   1
+      TabStop         =   0   'False
+      Tag             =   "tag"
+      ToolTipText     =   "tip"
+      Top             =   1185
+      Visible         =   0   'False
+      WhatsThisHelpID =   7
+      Width           =   2535
+   End
+```
+
+**What the rows say:**
+- **Both blocks are in alphabetical order,** as the FileListBox's is. The Font block sits where `Font` falls, between
+  `Enabled` and `ForeColor`.
+- **The DriveListBox kept `Height = 2430`.** At run time an assignment to its Height raises 383 and it stays 315 ("A
+  control's position at run time"), but at design time VB6 kept the height the file gave and saved it as read.
+- **Each block is the FileListBox's above without its seven properties,** apart from the values that differed by design
+  (`TabIndex`, `Left` and `Top`). The DriveListBox's also has no `OLEDragMode`.
+
+**Not measured:** what VB6's designer draws for a DriveListBox 2430 twips tall, and what a resize in the designer does
+to its height.

@@ -72,3 +72,54 @@ One probe can't say whether the order compares with case or without, or where a 
 **Not measured:** the release build; an MDIForm's background; a control array element (`Index` set); a UserControl
 placed on a form; the ActiveX controls (ListView, TreeView and the rest); a second double-click on a control whose
 default procedure already exists.
+
+## What choosing an object in the code window's Object box writes (2026-12-03, #6261, design-time, IDE, SP6)
+
+**The question.** The FileListBox's probe (#164) saw VB6 write `File1_Click` when `File1` was chosen in the code
+window's Object box. Click is both a FileListBox's double-click event and the first event in its Procedure box, so that
+row can't say which rule VB6 follows. Which is it? And what does VB6 do for the form, for a control with no events, and
+for a control that already has an event procedure?
+
+**The probe.** SP6's IDE (VB6.EXE 6.00.9782), one fresh vb6.exe per case, in the guest's console session through the
+agent. Each case is a Standard EXE whose `Form1` holds at most one control or menu. The driver opened the form's code
+window from the Project window with F7. Ctrl+F2 moved to the Object box, Alt+Down opened it, and End or a letter, then
+Enter, chose an entry. The boxes were then read with `CB_GETLBTEXT`, Ctrl+S saved the form, and the saved file was read.
+
+| `Form1` holds | Its code before, after `Option Explicit` | Keys in the open Object box | Object box, Procedure box after | Its code after |
+|---|---|---|---|---|
+| Frame1 | none | End, Enter | `Frame1`, `DragDrop` | `Private Sub Frame1_DragDrop(Source As Control, X As Single, Y As Single)`, an empty line, `End Sub` |
+| no control | none | End, Enter | `Form`, `Load` | `Private Sub Form_Load()`, an empty line, `End Sub` |
+| Line1 | none | End, Enter | `Form`, `Load` | `Private Sub Form_Load()`, an empty line, `End Sub` |
+| Line1 | none | `L`, Enter | `(General)`, `(Declarations)` | none |
+| Text1 | `Text1_KeyPress`, holding a comment | End, Enter | `Text1`, `KeyPress` | as before |
+| Text1 | `Text1_Change`, holding a comment | End, Enter | `Text1`, `Change` | as before |
+| Text1 | `Text1_KeyUp`, then `Text1_KeyDown`, each holding a comment | End, Enter | `Text1`, `KeyDown` | as before |
+| Text1 | `Text1_KeyUp`, `Text1_Change`, then `Text1_KeyDown`, each holding a comment | End, Enter | `Text1`, `Change` | as before |
+| Text1, a control array element with `Index = 0` | none | End, Enter | `Text1`, `Change` | `Private Sub Text1_Change(Index As Integer)`, an empty line, `End Sub` |
+| a menu, `mnuFile` | none | End, Enter | `mnuFile`, `Click` | `Private Sub mnuFile_Click()`, an empty line, `End Sub` |
+| Shape1 | none | `S`, Enter | `(General)`, `(Declarations)` | none |
+
+"As before" means the saved `Form1.frm` was byte for byte the file the case started from: no stub was added and
+nothing moved. Rows eight to eleven were taken in a second run, the same day and on the same guest.
+
+**What the rows say:**
+- **An object with no event procedure gets the one a double-click writes,** not the first event by name. Frame1 got
+  `DragDrop`, as a double-click on a Frame does ("The procedure a designer double-click writes for each control"), and
+  not Click, which a Frame also raises. The form got `Load`, as a double-click on its background does, and not
+  Activate.
+- **A Line and a Shape aren't in the Object box.** For the Line, End chose `Form`, so `Form` was the last entry, and `L`
+  chose nothing, leaving `(General)`. For the Shape, `S` chose nothing. A double-click on either writes nothing too.
+- **A control array element and a menu get a stub too.** The element gets its default event's, with `Index As Integer`
+  first, and the menu gets `Click`.
+- **An object that already has an event procedure gets none written.** The Procedure box shows one of the existing
+  procedures, even when it isn't the default: with `Text1_KeyPress` alone, it showed KeyPress and wrote no Change.
+- **With two or three, it showed the first by name.** With KeyUp then KeyDown it showed `KeyDown`. With KeyUp, Change
+  then KeyDown it showed `Change`: neither the first in the file (KeyUp) nor the last (KeyDown).
+
+So the rule these eleven rows fit: an object with event procedures goes to the first of them by name, and one without
+gets the stub of its default event, the one a double-click writes. That rule is read from these rows only.
+
+**Not measured:** an MDIForm's, a UserControl's or a PropertyPage's code window, and the controls on one; the ActiveX
+controls; a control array whose elements have procedures; where the caret lands; the release build.
+
+**In HexIDE.** #6261.
