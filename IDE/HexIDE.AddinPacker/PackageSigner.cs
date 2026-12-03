@@ -86,7 +86,10 @@ public static class PackageSigner
     }
 
     /// <summary>Generates a release chain with explicit identities and separate private-key outputs.</summary>
-    public static void GenerateReleaseTrust(ReleaseTrustRequest r)
+    public static void GenerateReleaseTrust(ReleaseTrustRequest r) => GenerateReleaseTrust(r, PackageCrypto.Sign);
+
+    // sign is a seam for tests, which give it a signer that goes wrong (#6225).
+    internal static void GenerateReleaseTrust(ReleaseTrustRequest r, Func<ECDsa, byte[], string> sign)
     {
         if (!PublisherId.IsValid(r.IntermediateId) || !PublisherId.IsValid(r.FirstPartyId))
             throw new ArgumentException("invalid publisher or intermediate id");
@@ -135,16 +138,85 @@ public static class PackageSigner
             [Path.Combine(directories[3], "hexide-root.pub")] = Encoding.UTF8.GetBytes(rootPublic),
             [Path.Combine(directories[3], "hexide-firstparty.pub")] = Encoding.UTF8.GetBytes(firstPartyPublic),
             [Path.Combine(directories[3], "intermediate.json")] = interBytes,
-            [Path.Combine(directories[3], "intermediate.sig")] = Encoding.UTF8.GetBytes(PackageCrypto.Sign(root, interBytes)),
+            [Path.Combine(directories[3], "intermediate.sig")] = Encoding.UTF8.GetBytes(sign(root, interBytes)),
             [Path.Combine(directories[3], "publisher.json")] = pubBytes,
-            [Path.Combine(directories[3], "publisher.sig")] = Encoding.UTF8.GetBytes(PackageCrypto.Sign(intermediate, pubBytes)),
+            [Path.Combine(directories[3], "publisher.sig")] = Encoding.UTF8.GetBytes(sign(intermediate, pubBytes)),
         };
         foreach (var directory in directories) Directory.CreateDirectory(directory);
-        // Absolute paths let the existing reservation/cleanup cover all four directories together.
-        WriteNewFiles("", outputs);
+        // Absolute paths let the existing reservation/cleanup cover all four directories together. The chain is read back
+        // before the command finishes, so a failed check removes every file it wrote.
+        WriteNewFiles("", outputs, () =>
+        {
+            try
+            {
+                VerifyWrittenReleaseTrust(r, directories[0], directories[1], directories[2], directories[3]);
+            }
+            catch (Exception ex) when (ex is InvalidOperationException or CryptographicException or FormatException
+                                           or JsonException or IOException)
+            {
+                throw new InvalidOperationException(
+                    $"{ex.Message}. The files it wrote are being removed; run genkeys-release again.", ex);
+            }
+        });
         Console.WriteLine($"Root: {PackageCrypto.KeyFingerprint(rootPublic)}");
         Console.WriteLine($"Intermediate: {PackageCrypto.KeyFingerprint(intermediatePublic)}");
         Console.WriteLine($"Publisher: {PackageCrypto.KeyFingerprint(firstPartyPublic)}");
+    }
+
+    /// <summary>
+    /// Reads back every file <see cref="GenerateReleaseTrust(ReleaseTrustRequest)"/> wrote and checks the chain from them
+    /// alone (#6225). Each private key must sign something the public key it belongs to verifies, so a key file whose
+    /// private and public halves disagree is caught too. <c>hexide-firstparty.pub</c> must be the key the first-party record
+    /// names, and both records' signatures must verify. Each record must also hold what <paramref name="r"/> asked for:
+    /// a record that came out wrong still verifies, since it's signed over whatever was written. Runs once, offline, when
+    /// the release chain is made: a fault there would otherwise be found only after the private keys have been put away.
+    /// </summary>
+    internal static void VerifyWrittenReleaseTrust(ReleaseTrustRequest r, string rootDir, string intermediateDir,
+        string firstPartyDir, string publicDir)
+    {
+        string Read(string directory, string name) => File.ReadAllText(Path.Combine(directory, name)).Trim();
+        var interBytes = File.ReadAllBytes(Path.Combine(publicDir, "intermediate.json"));
+        var pubBytes = File.ReadAllBytes(Path.Combine(publicDir, "publisher.json"));
+        var inter = JsonSerializer.Deserialize(interBytes, AddinJsonContext.Default.IntermediateRecord)
+                    ?? throw new InvalidOperationException("the intermediate.json written can't be read");
+        var publisher = JsonSerializer.Deserialize(pubBytes, AddinJsonContext.Default.PublisherRecord)
+                        ?? throw new InvalidOperationException("the publisher.json written can't be read");
+        using var rootPublic = PackageCrypto.ImportPublicKey(Read(publicDir, "hexide-root.pub"));
+        using var interPublic = PackageCrypto.ImportPublicKey(inter.PublicKey);
+        using var firstPartyPublic = PackageCrypto.ImportPublicKey(publisher.PublicKey);
+
+        RequireKeyPair(Path.Combine(rootDir, "root.key"), rootPublic, "hexide-root.pub");
+        RequireKeyPair(Path.Combine(intermediateDir, "intermediate.key"), interPublic, "the key intermediate.json names");
+        RequireKeyPair(Path.Combine(firstPartyDir, "firstparty.key"), firstPartyPublic, "the key publisher.json names");
+        if (!string.Equals(Read(publicDir, "hexide-firstparty.pub"), publisher.PublicKey, StringComparison.Ordinal))
+            throw new InvalidOperationException("the hexide-firstparty.pub written isn't the key publisher.json names");
+        if (!PackageCrypto.Verify(rootPublic, interBytes, Read(publicDir, "intermediate.sig")))
+            throw new InvalidOperationException("the intermediate.sig written doesn't verify against hexide-root.pub");
+        if (!PackageCrypto.Verify(interPublic, pubBytes, Read(publicDir, "publisher.sig")))
+            throw new InvalidOperationException("the publisher.sig written doesn't verify against the intermediate's key");
+
+        void Require(bool holds, string file, string field)
+        {
+            if (!holds) throw new InvalidOperationException($"the {file} written doesn't hold the {field} asked for");
+        }
+        Require(inter.IntermediateId == r.IntermediateId, "intermediate.json", "intermediate id");
+        Require(inter.DisplayName == r.IntermediateName, "intermediate.json", "intermediate name");
+        Require(publisher.PublisherId == r.FirstPartyId, "publisher.json", "first-party id");
+        Require(publisher.DisplayName == r.FirstPartyName, "publisher.json", "first-party name");
+        Require(publisher.IntermediateId == r.IntermediateId, "publisher.json", "intermediate id");
+        Require((publisher.Namespaces ?? []).SequenceEqual(
+                r.FirstPartyNamespaces?.Distinct(StringComparer.Ordinal) ?? [], StringComparer.Ordinal),
+            "publisher.json", "namespaces");
+    }
+
+    // A key file's public half can be stored inside it, so comparing that with the public file would not prove the private
+    // half matches. A signature made with the private half, verified with the public key, does.
+    private static void RequireKeyPair(string keyPath, ECDsa publicKey, string publicName)
+    {
+        using var key = PackageCrypto.ImportPrivateKey(File.ReadAllText(keyPath).Trim());
+        var probe = RandomNumberGenerator.GetBytes(32);
+        if (!PackageCrypto.Verify(publicKey, probe, PackageCrypto.Sign(key, probe)))
+            throw new InvalidOperationException($"the {Path.GetFileName(keyPath)} written doesn't match {publicName}");
     }
 
     // hexide-pack resolves a folder for private keys with this too, to refuse one inside a git clone (#5555).
@@ -381,7 +453,9 @@ public static class PackageSigner
             throw new ArgumentException($"invalid {label}: expected ECDSA P-256");
     }
 
-    internal static void WriteNewFiles(string directory, Dictionary<string, byte[]> outputs)
+    // verifyWritten runs once every file is written and closed. If it throws, the new files are removed, as for a failed
+    // write.
+    internal static void WriteNewFiles(string directory, Dictionary<string, byte[]> outputs, Action? verifyWritten = null)
     {
         var streams = new Dictionary<string, FileStream>();
         var completed = false;
@@ -403,6 +477,7 @@ public static class PackageSigner
                 foreach (var stream in streams.Values)
                     stream.Dispose();
             }
+            verifyWritten?.Invoke();
             completed = true;
         }
         finally

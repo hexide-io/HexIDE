@@ -82,6 +82,23 @@ public class DebugLaunchServiceTests
         service.For(project).Select(launch => launch.Title).Should().Equal("Runs it");
     }
 
+    // RDCore's launch claims a .vbp only when its [HexIDE] section names RDCore as its target (#5917, #6223). The decision
+    // is the add-in's: HexIDE passes the section on and knows nothing of the key.
+    [Fact]
+    public async Task A_launch_can_claim_only_the_projects_whose_section_names_its_target()
+    {
+        await using var log = new ConversationLog();
+        var service = new DebugLaunchService(new ExternalDebugService(log));
+        var targeted = TestHelpers.CreateProject("Invoices");
+        targeted.ExtensionTail = "[HexIDE]\r\ntargets = RDCore\r\n";
+        var plain = TestHelpers.CreateProject("Stock");
+        service.Register(Launch("RDCore", claims: info =>
+            info.HexIdeSection.TryGetValue("Targets", out var target) && target == "RDCore"), "com.rdcore.hexide", "RDCore");
+
+        service.For(targeted).Select(launch => launch.Title).Should().Equal("RDCore");
+        service.For(plain).Should().BeEmpty();
+    }
+
     [AvaloniaFact]
     public async Task Starting_makes_the_configuration_for_the_project_then_and_a_failure_to_make_it_ends_the_start()
     {

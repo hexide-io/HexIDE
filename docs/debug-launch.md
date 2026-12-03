@@ -211,13 +211,18 @@ directory, environment, adapter id and `launch` arguments. Its executable and wo
 since there is no file for them to be relative to; the working directory is the executable's folder when none is given.
 
 The project is described to the add-in as `IProjectAccess` describes it, with its `StartupObject` too: `"Sub Main"`, the
-startup form's name, or null.
+startup form's name, or null. Its `HexIdeSection` is the project file's `[HexIDE]` section as it was read when the
+project loaded, each key with its value, so a launch can claim only the projects that name it, such as those with
+`Targets=RDCore` (#6223). The decision is the add-in's, as HexIDE acts on none of those values. They're the file's text,
+so whoever wrote the file chose them. Keys compare case-insensitively, a key written twice keeps its first value, and a
+project not read from a `.vbp` has none.
 
 Nothing runs because an add-in is installed or a project opens. Whether a launch runs the project is asked as the Run menu
 opens and when a run of it starts. For whether F5 can start an add-in project with its chosen or default launch, its answer is kept
 until what it is told of the project changes (its name, file, startup object, references, or its members and their names
-and files), so it is never asked at each edit. Its configuration is asked for only when a run of it starts. That is under
-the session's cancellation, and End before the session has started ends it even if the add-in never looks at its token.
+and files; its `[HexIDE]` section is read only as the project loads), so it is never asked at each edit. Its
+configuration is asked for only when a run of it starts. That is under the session's cancellation, and End before the
+session has started ends it even if the add-in never looks at its token.
 The session is then the same as a launch file's: one at a time, with the project's saved gutter marks, and conditions
 refused in the configuration.
 
