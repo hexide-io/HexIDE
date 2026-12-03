@@ -5,6 +5,7 @@ using AwesomeAssertions.Execution;
 using HexIDE.IO;
 using HexIDE.Language;
 using HexIDE.Runtime.Components;
+using HexIDE.Runtime.ProjectElements;
 
 namespace HexIDE.Runtime.Tests;
 
@@ -110,6 +111,25 @@ public class BasicProviderCoreBoundaryTests
     public void Confined_path_members_used_by_the_Basic_provider_are_public(string methodName)
     {
         typeof(ConfinedPath).GetMethod(methodName, BindingFlags.Public | BindingFlags.Static)
+            .Should().NotBeNull();
+    }
+
+    // #6303 (part of #5810) exposes the Core members the Basic provider uses to read forms and projects.
+    [Fact]
+    public void Form_nesting_limit_is_public()
+    {
+        using var scope = new AssertionScope();
+        typeof(FormNesting).IsPublic.Should().BeTrue();
+        typeof(FormNesting).GetField(nameof(FormNesting.MaxControlLevel), BindingFlags.Public | BindingFlags.Static)
+            .Should().NotBeNull();
+    }
+
+    [Fact]
+    public void HexIDE_project_section_reader_is_public()
+    {
+        using var scope = new AssertionScope();
+        typeof(HexIdeProjectSection).IsPublic.Should().BeTrue();
+        typeof(HexIdeProjectSection).GetMethod(nameof(HexIdeProjectSection.Lines), BindingFlags.Public | BindingFlags.Static)
             .Should().NotBeNull();
     }
 }
