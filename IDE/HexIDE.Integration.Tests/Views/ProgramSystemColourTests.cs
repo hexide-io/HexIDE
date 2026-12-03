@@ -50,7 +50,7 @@ public sealed class ProgramSystemColourTests : IDisposable
     // their case and HarnessMatchesTheAppTests can't find them. The guard below keeps the list whole.
     private static readonly string[] ControlNames =
         ["Picture", "Label", "Text", "Frame", "Command", "Check", "Option", "Combo", "List", "HScroll", "VScroll", "Timer",
-            "File", "Shape", "Image"];
+            "Drive", "Dir", "File", "Shape", "Image"];
 
     public static IEnumerable<object[]> Controls() =>
         ControlNames.SelectMany(name => new[] { new object[] { name, false }, new object[] { name, true } });
@@ -99,12 +99,15 @@ public sealed class ProgramSystemColourTests : IDisposable
         }
     }
 
-    [AvaloniaFact]
-    public void A_hidden_disabled_FileListBox_draws_empty_in_its_saved_colours_font_and_appearance()
+    [AvaloniaTheory]
+    [InlineData("Drive")]
+    [InlineData("Dir")]
+    [InlineData("File")]
+    public void A_hidden_disabled_filesystem_list_box_draws_empty_in_its_saved_colours_font_and_appearance(string name)
     {
         // The non-default FileListBox in the VB6 SP6 designer oracle (#164).
-        var component = (ComponentBaseClass)BasicProvider.Components.Single(c => c.VBTypeName == "VB.FileListBox");
-        var instance = new ComponentInstance(component, "File1");
+        var component = (ComponentBaseClass)BasicProvider.Components.Single(c => c.VBTypeName == $"VB.{name}ListBox");
+        var instance = new ComponentInstance(component, name + "1");
         AttachedProperties.GetBackColor(component.InstantiateForDesigner(instance)).Should().Be(VBColor.FromSystemColor(VbSystemColor.Window));
         AttachedProperties.GetForeColor(component.InstantiateForDesigner(instance)).Should().Be(VBColor.FromSystemColor(VbSystemColor.Windowtext));
         instance.SetProperty(VBProperties.EnabledProperty, false);

@@ -1,15 +1,12 @@
-using Avalonia;
-using Avalonia.Controls;
-using Avalonia.Media;
 using static HexIDE.Runtime.Components.VBProperties;
 
 namespace HexIDE.Runtime.Components;
 
-internal sealed class FileListBoxComponentClass : ComponentBaseClass
+internal sealed class FileListBoxComponentClass : FileSystemListBoxComponentClass
 {
     private static readonly EventClass PathChangeEvent = new("PathChange");
     private static readonly EventClass PatternChangeEvent = new("PatternChange");
-    private static readonly EventClass ValidateEvent = new("Validate", new EventClassArgument("Cancel", "Boolean"));
+    internal static readonly EventClass ValidateEvent = new("Validate", new EventClassArgument("Cancel", "Boolean"));
 
     // Properties and size measured in VB6 SP6 (#164). The events' declarations and stubs are in the oracle's
     // "The VB library's FileListBox class" (the-object-browsers-library-list.md).
@@ -30,36 +27,6 @@ internal sealed class FileListBoxComponentClass : ComponentBaseClass
     public override (int Width, int Height) AddedSize => (1215, 480);
     public override string DesignerDoubleClickEvent => "Click";
     public override int? RunTimeIssue => 164;
-
-    protected override Control InstantiateInternal(ComponentInstance instance) =>
-        new EmptyFileListBox(instance.GetPropertyOrDefault(AppearanceProperty))
-        {
-            Template = null,
-            [AttachedProperties.BackColorProperty] = instance.GetPropertyOrDefault(BackColorProperty),
-            [AttachedProperties.ForeColorProperty] = instance.GetPropertyOrDefault(ForeColorProperty),
-            [AttachedProperties.FontProperty] = instance.GetPropertyOrDefault(FontProperty),
-            Cursor = instance.GetPropertyOrDefault(MousePointerProperty).ToCursor(),
-        };
-
-    public override Control InstantiateForDesigner(ComponentInstance instance)
-    {
-        var list = Instantiate(instance);
-        // A disabled FileListBox still uses its ForeColor in the VB6 designer (#164).
-        list.IsEnabled = true;
-        return list;
-    }
-
-    // File enumeration belongs to a later slice of #164. Draw the empty list using the program's border colours.
-    private sealed class EmptyFileListBox(VBAppearance appearance) : VBListBox
-    {
-        public override void Render(DrawingContext context)
-        {
-            base.Render(context);
-            context.DrawRectangle(Background, null, new Rect(Bounds.Size));
-            VBClientEdge.Draw(context, Bounds.Size, sunken: appearance == VBAppearance._3D,
-                singleBorder: appearance == VBAppearance.Flat);
-        }
-    }
 
     static FileListBoxComponentClass()
     {
