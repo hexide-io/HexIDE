@@ -27,6 +27,9 @@ public abstract class CompositionTestBase : IAsyncDisposable
     /// </summary>
     protected virtual bool RegistersVb6 => true;
 
+    /// <summary>Whether the composition gets VB6's language server as the provider registers it (#6215).</summary>
+    protected virtual bool RegistersLanguageServers => true;
+
     // The Basic provider's interpreter (#5616) and VB6's project type (#5625), through its owned host, as HexIDE.Desktop
     // registers them at start-up.
     private DISetup Compose()
@@ -41,8 +44,9 @@ public abstract class CompositionTestBase : IAsyncDisposable
         if (RegistersVb6)
             owned.RegisterProjectType(HexIDE.Runtime.Serialization.Vb6ProjectFileFormat.ProjectType());
         // VB6's language server, which the provider registers now that the configuration has no default for it (#6215).
-        foreach (var server in HexIDE.Desktop.BasicProviderComposition.LanguageServers())
-            owned.RegisterLanguageServer(new AddinLanguageServer(server));
+        if (RegistersLanguageServers)
+            foreach (var server in HexIDE.Desktop.BasicProviderComposition.LanguageServers())
+                owned.RegisterLanguageServer(new AddinLanguageServer(server));
         return setup;
     }
 

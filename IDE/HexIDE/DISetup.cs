@@ -422,6 +422,7 @@ public partial class DISetup
                 // No defaults: the bundled server is its provider's to register (#6215). The user's adjustment of its id is
                 // kept, by the ids the grants reserve, and layered over it when the provider registers it.
                 return new LanguageServerConfigLoader(
+                        Static.LanguageServerConfigPath ?? LanguageServerConfigLoader.DefaultFilePath(),
                         loggerFactory.CreateLogger<LanguageServerConfigLoader>())
                     .Load([], new LanguageServerCommandStore(), providers,
                         HexIDE.Addins.RegistrationGrants.BundledLanguageServerIds);

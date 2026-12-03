@@ -497,7 +497,6 @@ public sealed class AddinServerConnection : IAddinServerConnection, IAsyncDispos
             : throw new InvalidOperationException($"The language server '{Id}' is not running.");
     }
 
-    /// <summary>Stops the server, if it is running, and takes it out; the taking out goes on after this returns.</summary>
     /// <summary>Runs once, when the server is taken out: a reserved id's adjustment is noted as waiting again (#6215).</summary>
     internal Action? Withdrawn { get; init; }
 
@@ -508,6 +507,7 @@ public sealed class AddinServerConnection : IAddinServerConnection, IAsyncDispos
         if (Interlocked.Exchange(ref _withdrawn, 1) == 0) Withdrawn?.Invoke();
     }
 
+    /// <summary>Stops the server, if it is running, and takes it out; the taking out goes on after this returns.</summary>
     public void Dispose()
     {
         var removing = _contribution.DisposeAsync().AsTask();
