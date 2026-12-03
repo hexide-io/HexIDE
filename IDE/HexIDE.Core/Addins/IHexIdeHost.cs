@@ -274,4 +274,40 @@ public interface IHexIdeHost
     /// host that isn't an add-in's own: the rules are registered only through the host an add-in is given.
     /// </exception>
     IDisposable RegisterDesignPositions(IDesignPositions positions);
+
+    /// <summary>
+    /// Makes <paramref name="editing"/>'s helpers the ones the languages it names are edited with (#5403): which lines an
+    /// <c>#If</c> leaves out, where the parentheses are, and what a module declares when no language server answers.
+    /// </summary>
+    /// <remarks>
+    /// <para>
+    /// <b>Only the owners HexIDE grants it may call it.</b> The grants are in HexIDE's own source, keyed by owner. Any other
+    /// add-in is refused, whatever its signature, because the code window asks these helpers on every edit. Today the only
+    /// grant is the Basic provider's.
+    /// </para>
+    /// <para>
+    /// <b>It only adds.</b> A registration naming a language id another owner already serves is refused whole, naming both
+    /// owners, so nothing replaces a language's helpers silently.
+    /// </para>
+    /// <para>
+    /// <b>Its answers are checked, and its throws contained.</b> A throw from a helper is logged, that call answers as though
+    /// nothing were registered, and the registration stays. An answer the code window can't use is trimmed to what it can: a
+    /// parenthesis outside the text, a range of lines outside it, a declaration that's null. A helper that never returns isn't
+    /// contained, which is why only owners HexIDE signs are granted it (#6180).
+    /// </para>
+    /// <para>
+    /// The capability design will need a name for this member; none is checked today, as that design's host checks are not
+    /// built.
+    /// </para>
+    /// </remarks>
+    /// <returns>
+    /// What takes the helpers out again. Turning the add-in off or revoking its consent takes them out too, and an open code
+    /// window then stops colouring and greying.
+    /// </returns>
+    /// <exception cref="InvalidOperationException">
+    /// The add-in holds no grant, or another owner serves one of its languages; the message names both owners. Also thrown by
+    /// a host that isn't an add-in's own: the helpers are registered only through the host an add-in is given.
+    /// </exception>
+    /// <exception cref="ArgumentException"><paramref name="editing"/> names no language, or a blank one.</exception>
+    IDisposable RegisterLanguageEditing(HexIDE.Language.LanguageEditing editing);
 }

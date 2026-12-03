@@ -127,9 +127,8 @@ public sealed class BasicProvider : IAddin
             registrations.Add(host.RegisterToolboxItem(component, iconKey));
         foreach (var library in Libraries)
             registrations.Add(host.RegisterControlLibrary(library, () => ControlsOf(library)));
-        // Internal until the registration is published (#5403): only the host HexIDE composes the provider with can take it.
-        if (host is ILanguageEditingRegistration editing)
-            registrations.Add(editing.RegisterLanguageEditing(LanguageEditing));
+        // The VB family's editing helpers (#5403), through the call any add-in makes; the grant lets only this owner make it (#6179).
+        registrations.Add(host.RegisterLanguageEditing(LanguageEditing));
         // VB6's projects, through the call any add-in uses; the grant gives the type VB6's identity (#5625).
         registrations.Add(host.RegisterProjectType(Serialization.Vb6ProjectFileFormat.ProjectType()));
         // File > Make, and Make with VB6, for VB6's projects (#5621). Internal for phase 2, so only a host HexIDE gives an

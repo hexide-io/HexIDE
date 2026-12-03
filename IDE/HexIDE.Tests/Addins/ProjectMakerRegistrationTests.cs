@@ -286,6 +286,7 @@ public sealed class ProjectMakerRegistrationTests : CompositionTestBase
         public IDisposable RegisterDesignerPictures(Func<IDesignerDrawingSurface, IDesignerPictures> pictures) =>
             inner.RegisterDesignerPictures(pictures);
         public IDisposable RegisterDesignPositions(IDesignPositions positions) => inner.RegisterDesignPositions(positions);
+        public IDisposable RegisterLanguageEditing(HexIDE.Language.LanguageEditing editing) => inner.RegisterLanguageEditing(editing);
         public IDisposable RegisterProjectMaker(IProjectMaker maker) => makers.RegisterProjectMaker(maker);
     }
 

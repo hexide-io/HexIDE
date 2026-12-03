@@ -15,7 +15,8 @@ namespace HexIDE.Tests.Addins;
 
 /// <summary>
 /// A language's editing helpers register through the host an add-in is given (#5403): which lines an <c>#If</c> leaves out,
-/// where the parentheses are, and what a module declares. Internal for phase 2, and checked as add-in API would be.
+/// where the parentheses are, and what a module declares. Add-in API on <see cref="IHexIdeHost"/> since #6179, refused to any
+/// owner HexIDE doesn't grant it, with every answer checked before it's used.
 /// </summary>
 public sealed class RegisterLanguageEditingTests
 {
@@ -37,7 +38,7 @@ public sealed class RegisterLanguageEditingTests
         new(null!, null!, null!, Substitute.For<IAddinRegistry>(), null!, null!, null!, null!, null!, null!, null!, null!, null!,
             null!, null!, new AddinResourceService(), new AddinLanguagePackService(), editing);
 
-    private static ILanguageEditingRegistration Owned(AddinLanguageEditingService editing, AddinOrigin owner) =>
+    private static IHexIdeHost Owned(AddinLanguageEditingService editing, AddinOrigin owner) =>
         new AddinOwnedHost(Ide(editing), null!, owner);
 
     private static readonly LspRange Here = new(new Position(0, 0), new Position(0, 1));
@@ -48,12 +49,12 @@ public sealed class RegisterLanguageEditingTests
         public IReadOnlyList<LineRange> InactiveLines(string source, ConditionalConstants constants)
         {
             Calls++;
-            return [new LineRange(1, source.Length)];
+            return [new LineRange(1, source.Split('\n').Length)];
         }
         public IReadOnlyList<BracketMark> Brackets(string source)
         {
             Calls++;
-            return [new BracketMark(source.Length, 0)];
+            return [new BracketMark(source.Length - 1, 0)];
         }
         public IReadOnlyList<DocumentSymbol> Declarations(string source)
         {
@@ -92,8 +93,8 @@ public sealed class RegisterLanguageEditingTests
 
         Owned(editing, Probe).RegisterLanguageEditing(For(helpers, "acme", "acme-script"));
 
-        editing.ConditionalCodeFor("ACME").InactiveLines("abc", NoConstants).Should().Equal(new LineRange(1, 3));
-        editing.BracketsFor("acme").Brackets("ab").Should().Equal(new BracketMark(2, 0));
+        editing.ConditionalCodeFor("ACME").InactiveLines("a\nb\nc", NoConstants).Should().Equal(new LineRange(1, 3));
+        editing.BracketsFor("acme").Brackets("ab").Should().Equal(new BracketMark(1, 0));
         editing.DeclarationsFor("Acme-Script").Declarations("x").Select(s => s.Name).Should().Equal("Probe");
         helpers.Calls.Should().Be(3);
     }
@@ -115,12 +116,21 @@ public sealed class RegisterLanguageEditingTests
         helpers.Calls.Should().Be(0);
     }
 
-    // The grant's name alone isn't enough: a package naming itself hexide.basic is neither composed nor signed first-party.
-    [Fact]
-    public void A_package_naming_itself_the_Basic_provider_is_refused()
+    // The grant's name alone isn't enough: a package naming itself hexide.basic is neither composed nor signed first-party, and
+    // a developer-unsigned one is refused whatever else it claims. The table's grant is the composed provider's, so a
+    // first-party-signed hexide.basic is refused too until 3.1.6 grants that origin (#3411).
+    [Theory]
+    [InlineData(false, false, false)]
+    [InlineData(true, false, true)]
+    [InlineData(false, true, true)]
+    [InlineData(false, true, false)]
+    public void A_package_naming_itself_the_Basic_provider_is_refused(bool composed, bool firstParty, bool developerUnsigned)
     {
         var editing = new AddinLanguageEditingService();
-        var impostor = new AddinOrigin(RegistrationGrants.BasicProvider, "HexIDE.Basic");
+        var impostor = new AddinOrigin(RegistrationGrants.BasicProvider, "HexIDE.Basic")
+        {
+            IsComposed = composed, IsFirstParty = firstParty, IsDeveloperUnsigned = developerUnsigned,
+        };
 
         var register = () => Owned(editing, impostor).RegisterLanguageEditing(For(new Helpers("Impostor"), "vb6"));
 
@@ -132,7 +142,7 @@ public sealed class RegisterLanguageEditingTests
     public void The_IDE_s_own_host_refuses_it()
     {
         var editing = Service();
-        ILanguageEditingRegistration ide = Ide(editing);
+        IHexIdeHost ide = Ide(editing);
 
         var register = () => ide.RegisterLanguageEditing(For(new Helpers("Probe"), "acme"));
 
@@ -226,7 +236,7 @@ public sealed class RegisterLanguageEditingTests
 
         helpers.Throws = false;
         conditional.DefaultTarget(project).Should().Be("probe");
-        conditional.InactiveLines("x", NoConstants).Should().Equal(new LineRange(2, 2));
+        conditional.InactiveLines("x\ny", NoConstants).Should().Equal(new LineRange(2, 2));
         brackets.Brackets("()").Should().Equal(new BracketMark(0, 0));
         declarations.Declarations("x").Select(s => s.Name).Should().Equal("Sub1");
     }
@@ -320,10 +330,13 @@ public sealed class RegisterLanguageEditingTests
         host.RegisterControlLibrary(Arg.Any<IControlLibrary>(), Arg.Any<Func<IReadOnlyList<IComponentClass>>>())
             .Returns(_ => Substitute.For<IDisposable>());
         host.RegisterDesignerPictures(Arg.Any<Func<IDesignerDrawingSurface, IDesignerPictures>>()).Returns(_ => Substitute.For<IDisposable>());
-        var owned = new ProviderHost(host, Owned(editing, InBoxRegistry.Provider));
+        // Its language editing goes through an owned host over the IDE's, as HexIDE.Desktop composes it; the rest go to the
+        // substitute. It's the public member now (#6179), so the provider reaches it without a cast.
+        var owned = Owned(editing, InBoxRegistry.Provider);
+        host.RegisterLanguageEditing(Arg.Any<LanguageEditing>()).Returns(call => owned.RegisterLanguageEditing(call.Arg<LanguageEditing>()));
         using var provider = new BasicProvider();
 
-        provider.Initialize(owned);
+        provider.Initialize(host);
 
         BasicProvider.LanguageEditing.LanguageIds.Should().Equal("vb6", "twinbasic");
         foreach (var language in new[] { "vb6", "twinbasic" })
@@ -337,39 +350,128 @@ public sealed class RegisterLanguageEditingTests
         editing.BracketsFor("vb6").Brackets("(x)").Should().BeEmpty();
     }
 
-    // The provider's other registrations go to a substitute, which can't take Core's internal interface; its language editing
-    // goes through an owned host over the IDE's, as HexIDE.Desktop composes it.
-    private sealed class ProviderHost(IHexIdeHost host, ILanguageEditingRegistration editing) : IHexIdeHost, ILanguageEditingRegistration
+    // A helper that never returns hangs the code window, and nothing yet gives one a time budget or moves it off the UI thread
+    // (#6180). Until something does, no owner but HexIDE's own Basic provider may be granted language editing (#6179).
+    [Fact]
+    public void Only_the_Basic_provider_is_granted_language_editing_until_its_helpers_have_a_time_budget()
     {
-        public IDisposable RegisterLanguageEditing(LanguageEditing languageEditing) => editing.RegisterLanguageEditing(languageEditing);
-        public IMenuContributor Menus => host.Menus;
-        public IToolWindowContributor ToolWindows => host.ToolWindows;
-        public IAddinEvents Events => host.Events;
-        public IAddinRegistry Registry => host.Registry;
-        public IEditorAccess Editor => host.Editor;
-        public IProjectAccess Project => host.Project;
-        public IDiagnosticsAccess Diagnostics => host.Diagnostics;
-        public IOptionsPageContributor Options => host.Options;
-        public IServerChatTools ServerChatTools => host.ServerChatTools;
-        public IDisposable RegisterCommand(string id, string label, Action onInvoke, string? gesture = null, Func<bool>? canExecute = null) =>
-            host.RegisterCommand(id, label, onInvoke, gesture, canExecute);
-        public IDisposable RegisterCommand(string id, AddinTitle label, Action onInvoke, string? gesture = null, Func<bool>? canExecute = null) =>
-            host.RegisterCommand(id, label, onInvoke, gesture, canExecute);
-        public IDisposable RegisterComponent(IComponentClass component) => host.RegisterComponent(component);
-        public IDisposable RegisterToolboxItem(IComponentClass component, string? iconKey = null) => host.RegisterToolboxItem(component, iconKey);
-        public IDisposable RegisterControlLibrary(IControlLibrary library, Func<IReadOnlyList<IComponentClass>> controls) =>
-            host.RegisterControlLibrary(library, controls);
-        public IDisposable RegisterProjectTemplate(IAddinProjectTemplate template) => host.RegisterProjectTemplate(template);
-        public bool RunProject() => host.RunProject();
-        public bool StopProject() => host.StopProject();
-        public IAddinServerConnection RegisterLanguageServer(AddinLanguageServer server) => host.RegisterLanguageServer(server);
-        public IDisposable RegisterDebugLaunch(AddinDebugLaunch launch) => host.RegisterDebugLaunch(launch);
-        public IDisposable RegisterProjectType(AddinProjectType type) => host.RegisterProjectType(type);
-        public IDisposable RegisterResources(Uri dictionary) => host.RegisterResources(dictionary);
-        public IDisposable RegisterLanguagePacks(Uri folder) => host.RegisterLanguagePacks(folder);
-        public IDisposable RegisterDesignerPictures(Func<IDesignerDrawingSurface, IDesignerPictures> pictures) =>
-            host.RegisterDesignerPictures(pictures);
-        public IDisposable RegisterDesignPositions(IDesignPositions positions) => host.RegisterDesignPositions(positions);
+        RegistrationGrants.All.Where(grant => grant.LanguageEditing).Select(grant => grant.OwnerId)
+            .Should().NotBeEmpty().And.OnlyContain(id => id == RegistrationGrants.BasicProvider,
+                "a language's editing helpers run on the UI thread with no time budget, so #6180 comes before any other owner's grant");
+    }
+
+    // An answer is copied and checked before the IDE uses it (#6179). The code window's colouring keeps the list it's given and
+    // stops at the first parenthesis past the line it draws.
+    [Fact]
+    public void Parentheses_outside_the_text_go_and_the_rest_come_back_in_order_as_a_copy()
+    {
+        var editing = Service();
+        var given = new List<BracketMark> { new(2, 1), new(-1, 0), new(0, 0), new(3, 0), new(int.MaxValue, 0) };
+        var reader = Substitute.For<IBracketReader>();
+        reader.Brackets(default!).ReturnsForAnyArgs(given);
+        Owned(editing, Probe).RegisterLanguageEditing(new LanguageEditing(["acme"]) { Brackets = reader });
+
+        var answer = editing.BracketsFor("acme").Brackets("(x)");
+        given.Add(new BracketMark(1, 0));
+
+        answer.Should().Equal(new BracketMark(0, 0), new BracketMark(2, 1));
+        answer.Should().NotBeSameAs(given);
+    }
+
+    [Fact]
+    public void Inactive_lines_outside_the_text_go_and_a_range_past_its_end_stops_at_its_last_line()
+    {
+        var editing = Service();
+        var reader = Substitute.For<IConditionalCodeReader>();
+        reader.InactiveLines(default!, default!).ReturnsForAnyArgs(
+            [new LineRange(0, 1), new LineRange(2, 9), new LineRange(4, 5), new LineRange(3, 2), new LineRange(1, 1)]);
+        Owned(editing, Probe).RegisterLanguageEditing(new LanguageEditing(["acme"]) { ConditionalCode = reader });
+
+        // Three lines, ended as the code window ends them: CR LF, then a lone CR.
+        editing.ConditionalCodeFor("acme").InactiveLines("a\r\nb\rc", NoConstants)
+            .Should().Equal(new LineRange(2, 3), new LineRange(1, 1));
+    }
+
+    // The Object Browser and the Watch dialog read a symbol's name and both ranges, and walk its children, with no null check.
+    [Fact]
+    public void Declarations_without_a_name_or_a_range_inside_the_text_go_and_the_rest_are_copies()
+    {
+        var editing = Service();
+        var child = new DocumentSymbol("Child", SymbolKind.Method, Here, Here);
+        var given = new List<DocumentSymbol>
+        {
+            null!,
+            new(null!, SymbolKind.Method, Here, Here),
+            new("NoRange", SymbolKind.Method, null!, Here),
+            new("NoStart", SymbolKind.Method, Here, new LspRange(null!, new Position(0, 0))),
+            new("PastTheEnd", SymbolKind.Method, new LspRange(new Position(0, 0), new Position(2, 0)), Here),
+            new("Negative", SymbolKind.Method, Here, new LspRange(new Position(0, -1), new Position(0, 0))),
+            new("Parent", SymbolKind.Class, Here, Here, Children: [null!, child, new("BadChild", SymbolKind.Method, null!, Here)]),
+        };
+        var reader = Substitute.For<IDeclarationReader>();
+        reader.Declarations(default!).ReturnsForAnyArgs(given);
+        Owned(editing, Probe).RegisterLanguageEditing(new LanguageEditing(["acme"]) { Declarations = reader });
+
+        var answer = editing.DeclarationsFor("acme").Declarations("Sub A()\nEnd Sub");
+
+        answer.Select(s => s.Name).Should().Equal("Parent");
+        answer[0].Children!.Select(s => s.Name).Should().Equal("Child");
+        answer[0].Children![0].Should().Be(child).And.NotBeSameAs(child);
+    }
+
+    // Children is an array, so a helper can make a tree that holds itself. Copying it whole would never end.
+    [Fact]
+    public void A_declaration_tree_holding_itself_is_copied_only_as_deep_as_Flatten_walks()
+    {
+        var editing = Service();
+        var children = new DocumentSymbol[1];
+        children[0] = new DocumentSymbol("Loop", SymbolKind.Class, Here, Here, Children: children);
+        var reader = Substitute.For<IDeclarationReader>();
+        reader.Declarations(default!).ReturnsForAnyArgs([children[0]]);
+        Owned(editing, Probe).RegisterLanguageEditing(new LanguageEditing(["acme"]) { Declarations = reader });
+
+        var answer = editing.DeclarationsFor("acme").Declarations("x");
+
+        answer.SelectMany(s => s.Flatten(int.MaxValue)).Should().HaveCount(CheckedAnswers.MaxDeclarationDepth);
+    }
+
+    // A symbol can be its parent's child twice, so a small answer stands for a vast tree: one that holds itself twice is about
+    // 2^64 symbols to the depth cap. This one is seventeen levels of that, 131,071 symbols, so without the count cap it
+    // fails on its count rather than filling the machine.
+    [Fact]
+    public void A_declaration_tree_sharing_its_symbols_is_copied_only_to_the_count_cap()
+    {
+        var editing = Service();
+        var shared = new DocumentSymbol("Level17", SymbolKind.Method, Here, Here);
+        for (var level = 16; level >= 1; level--)
+            shared = new DocumentSymbol($"Level{level}", SymbolKind.Class, Here, Here, Children: [shared, shared]);
+        var reader = Substitute.For<IDeclarationReader>();
+        reader.Declarations(default!).ReturnsForAnyArgs([shared]);
+        Owned(editing, Probe).RegisterLanguageEditing(new LanguageEditing(["acme"]) { Declarations = reader });
+
+        var answer = editing.DeclarationsFor("acme").Declarations("x");
+
+        answer.SelectMany(s => s.Flatten(int.MaxValue)).Should().HaveCount(CheckedAnswers.MaxDeclarations);
+    }
+
+    // The copy is made inside the call's catch, so a list that throws as it's read is contained as a throw is.
+    [Fact]
+    public void An_answer_that_throws_as_it_is_read_answers_nothing()
+    {
+        var editing = Service();
+        var reader = Substitute.For<IBracketReader>();
+        reader.Brackets(default!).ReturnsForAnyArgs(new ThrowingList<BracketMark>());
+        Owned(editing, Probe).RegisterLanguageEditing(new LanguageEditing(["acme"]) { Brackets = reader });
+
+        editing.BracketsFor("acme").Brackets("()").Should().BeEmpty();
+    }
+
+    private sealed class ThrowingList<T> : IReadOnlyList<T>
+    {
+        public T this[int index] => throw new InvalidOperationException("read broke");
+        public int Count => 1;
+        public IEnumerator<T> GetEnumerator() => throw new InvalidOperationException("read broke");
+        System.Collections.IEnumerator System.Collections.IEnumerable.GetEnumerator() => GetEnumerator();
     }
 
     // As VB6 lists them in the Watch dialog when no code window has a server's outline: with nothing registered for vb6, none.
