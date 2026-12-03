@@ -1102,6 +1102,7 @@ added afterwards.
 - [A form's members in the Object Browser (2026-11-21, #1968, design-time, IDE, SP6)](the-object-browsers-library-list.md#a-forms-members-in-the-object-browser-2026-11-21-1968-design-time-ide-sp6)
 - [The VB library's Form class (2026-11-22, #5293, design-time, IDE, SP6)](the-object-browsers-library-list.md#the-vb-librarys-form-class-2026-11-22-5293-design-time-ide-sp6)
 - [A control array, menus, a UserControl and a class module in the Object Browser (2026-11-22, #1968, design-time, IDE, SP6)](the-object-browsers-library-list.md#a-control-array-menus-a-usercontrol-and-a-class-module-in-the-object-browser-2026-11-22-1968-design-time-ide-sp6)
+- [The VB library's FileListBox class: its events, and the stubs the code window writes (2026-12-03, #164, design-time, IDE, SP6)](the-object-browsers-library-list.md#the-vb-librarys-filelistbox-class-its-events-and-the-stubs-the-code-window-writes-2026-12-03-164-design-time-ide-sp6)
 - [Default and Cancel buttons (2026-11-17, #4371)](default-and-cancel-buttons.md#default-and-cancel-buttons-2026-11-17-4371)
 - [The default border's pixels (2026-11-18, #4391)](default-and-cancel-buttons.md#the-default-borders-pixels-2026-11-18-4391)
 - [A CommandButton's caption: where it sits, where it's clipped, and how it draws disabled (2026-11-20, #4551, #4586, SP6)](a-commandbuttons-caption-where-it-sits-and-how-it-draws-disabled.md#a-commandbuttons-caption-where-it-sits-where-its-clipped-and-how-it-draws-disabled-2026-11-20-4551-4586-sp6)

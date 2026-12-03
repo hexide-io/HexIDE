@@ -274,3 +274,72 @@ a member of `Project1`.
 - an MDIForm, an MDI child, and a PropertyPage;
 - a UserControl's `Event` declared in its code;
 - whether Show Hidden Members adds any.
+
+## The VB library's FileListBox class: its events, and the stubs the code window writes (2026-12-03, #164, design-time, IDE, SP6)
+
+**The question.** HexIDE's code window writes an event's stub from the argument names and types its control declares.
+A FileListBox has 22 events, and the type-library dump in `corpus/inbox-controls/typelib/VB6-members.jsonl` gives each
+argument's name but not its type. What does VB6 declare for each event, and what stub does its code window write?
+
+### The probe
+
+VB6's IDE, SP6 (VB6.EXE 6.00.9782), in the console session of a clone of the oracle guest, driven through the agent.
+One fresh vb6.exe per run.
+1. **The declarations:** on `Project1` as above, F2 opened the Object Browser, and its library dropdown was set to
+   `VB`. Home and ten Downs in the Classes list selected `FileListBox`. The first member was clicked, Home pressed, and
+   the Members list walked with Down, each item read from the Details pane. Every item read `Member of VB.FileListBox`.
+2. **The stubs:** a Standard EXE whose `Form1` holds one FileListBox, `File1`, and no code but `Option Explicit`. With
+   the form's code window open, Ctrl+F2 moved to the Object box, Alt+Down opened it, and `F` and Enter chose `File1`.
+   Then, for each other event: Ctrl+F2, Tab to the Procedure box, Alt+Down, Home, Downs to the event's place in the
+   list, and Enter. Ctrl+S saved the form, and the saved file was read.
+
+**A trap in the probe, recorded so the next one avoids it.** On the first pass, each event's name was typed into the
+open Procedure list. That doesn't choose the event named: VB6 wrote 9 of the 22 stubs, Click, DblClick, GotFocus,
+KeyDown, LostFocus, OLECompleteDrag, PathChange, Scroll and Validate. Moving by position with Home and Down wrote all 22.
+
+### The members: 77
+
+48 properties, 22 events and 7 subs (Drag, Move, OLEDrag, Refresh, SetFocus, ShowWhatsThis and ZOrder). Seven
+properties read `read-only`: hWnd, Index, List, ListCount, MultiSelect, Name and Parent.
+
+### The 22 events
+
+Each stub is the one the saved file held, after `Private Sub File1_`, with an empty line before its `End Sub`.
+
+| Event | The Object Browser's declaration | The stub's argument list |
+|---|---|---|
+| Click, DblClick, GotFocus, LostFocus, PathChange, PatternChange, Scroll | `Event <name>()` | `()` |
+| DragDrop | `Event DragDrop(Source As Control, X As Single, Y As Single)` | `(Source As Control, X As Single, Y As Single)` |
+| DragOver | `Event DragOver(Source As Control, X As Single, Y As Single, State As Integer)` | `(Source As Control, X As Single, Y As Single, State As Integer)` |
+| KeyDown, KeyUp | `Event KeyDown(KeyCode As Integer, Shift As Integer)` | `(KeyCode As Integer, Shift As Integer)` |
+| KeyPress | `Event KeyPress(KeyAscii As Integer)` | `(KeyAscii As Integer)` |
+| MouseDown, MouseMove, MouseUp | `Event MouseDown(Button As Integer, Shift As Integer, X As Single, Y As Single)` | `(Button As Integer, Shift As Integer, X As Single, Y As Single)` |
+| OLECompleteDrag | `Event OLECompleteDrag(Effect As Long)` | `(Effect As Long)` |
+| OLEDragDrop | `Event OLEDragDrop(Data As DataObject, Effect As Long, Button As Integer, Shift As Integer, X As Single, Y As Single)` | `(Data As DataObject, Effect As Long, Button As Integer, Shift As Integer, X As Single, Y As Single)` |
+| OLEDragOver | `Event OLEDragOver(Data As DataObject, Effect As Long, Button As Integer, Shift As Integer, X As Single, Y As Single, State As Integer)` | `(Data As DataObject, Effect As Long, Button As Integer, Shift As Integer, X As Single, Y As Single, State As Integer)` |
+| OLEGiveFeedback | `Event OLEGiveFeedback(Effect As Long, DefaultCursors As Boolean)` | `(Effect As Long, DefaultCursors As Boolean)` |
+| OLESetData | `Event OLESetData(Data As DataObject, DataFormat As Integer)` | `(Data As DataObject, DataFormat As Integer)` |
+| OLEStartDrag | `Event OLEStartDrag(Data As DataObject, AllowedEffects As Long)` | `(Data As DataObject, AllowedEffects As Long)` |
+| Validate | `Event Validate(Cancel As Boolean)` | `(Cancel As Boolean)` |
+
+The rows that name two or three events give the first one's declaration; the others read the same with their own name,
+and so did their stubs.
+
+### Readings
+
+- **Choosing `File1` in the Object box wrote `File1_Click`,** the event a double-click writes. The Procedure box then
+  read `Click`, and the second run, which never chose Click there, saved that stub too.
+- **Each stub's argument list is its event's declaration, word for word:** the same names, the same types, and no
+  `ByVal` or `ByRef`, in all 22.
+- **The 18 events a FileListBox shares with the VB library's `Form` class are declared as the Form's are,** in "The VB
+  library's Form class" above. The other four are a FileListBox's own: PathChange, PatternChange and Scroll, with no
+  arguments, and `Validate(Cancel As Boolean)`.
+- **A FileListBox has no Change event,** where a DirListBox and a DriveListBox write `Change` on a double-click (see
+  "The procedure a designer double-click writes for each control").
+
+**Not measured:**
+- the other in-box controls' events, beyond the Form's;
+- whether an event's stub differs on a control array, with its `Index As Integer`;
+- whether Show Hidden Members adds any.
+
+**In HexIDE.** #164 tracks the FileListBox.
