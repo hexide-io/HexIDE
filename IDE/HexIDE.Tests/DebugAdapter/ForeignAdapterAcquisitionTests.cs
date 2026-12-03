@@ -1,3 +1,4 @@
+using System.Diagnostics;
 using System.Security.Cryptography;
 using System.Net.Http;
 using HexIDE.Tests.LspClient;
@@ -54,6 +55,27 @@ public class ForeignAdapterAcquisitionTests
             if (available) File.ReadAllBytes(archive).Should().Equal(bytes);
         }
         finally { File.Delete(archive); File.Delete(archive + ".partial"); }
+    }
+
+    [Fact]
+    public void Build_tool_timeout_reports_both_output_streams()
+    {
+        var executable = OperatingSystem.IsWindows() ? "cmd.exe" : "sh";
+        var arguments = OperatingSystem.IsWindows()
+            ? "/c \"echo started& echo oops 1>&2& ping -n 60 127.0.0.1 >nul\""
+            : "-c \"echo started; echo oops >&2; sleep 60\"";
+        var timeout = TimeSpan.FromSeconds(1);
+        var stopwatch = Stopwatch.StartNew();
+
+        Action run = () => ForeignAdapterAcquisition.RunBuildTool(executable, arguments,
+            ForeignAdapterAcquisition.RepositoryRoot(), timeout);
+
+        var failure = run.Should().Throw<IOException>().Which;
+        stopwatch.Elapsed.Should().BeLessThan(TimeSpan.FromSeconds(30));
+        var message = failure.Message.ReplaceLineEndings("\n");
+        message.Should().StartWith($"{executable} {arguments} did not finish within {timeout}.");
+        // The command line also contains these words. Only the captured lines prove the output survived.
+        message.Split('\n').Skip(1).Select(line => line.TrimEnd()).Should().ContainInOrder("started", "oops");
     }
 
     private static string[] PythonCandidates() =>

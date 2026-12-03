@@ -625,7 +625,7 @@ calls them. So a trace pane that is empty against most servers is correct, and h
 ## Carried-file language features (#266)
 
 The code window and carried-file editor attach the same text-area component for completion,
-snippets, signature help, hover and formatting. It flushes pending edits before querying the document and cancels
+snippets, signature help, hover, formatting, document highlights and navigation. It flushes pending edits before querying the document and cancels
 requests, closes popups and ends snippet navigation when detached, including a dock move.
 
 A carried file asks its claiming servers only for advertised capabilities. Completion opens on a
@@ -649,9 +649,16 @@ formatting with an explanation. Archive and project-file views have
 no formatting commands. Carried files do not format on save. The code window retains its guarded
 formatting and format-on-save paths, diagnostic tips and debugger data tips.
 
-Definition navigation, highlights and rename in carried files remain later stages of #266. Headless
-coverage is in `CarriedFileCompletionTests` and `CarriedFileHoverFormattingTests`, with clangd coverage
-in `CarriedFileHoverFormattingForeignTests`; live IDE verification remains pending.
+A caret resting for 500 ms requests document highlights from a claiming server that advertises them.
+Moving the caret clears the highlights and cancels the previous request. Go to Definition and Go to
+Declaration each require an open language-server document and their corresponding advertised
+capability. They take the first location, focus and scroll to it in the same file, or open it in
+another loaded document. Both commands work in read-only text. Last Position remains a code-window
+feature. Rename and Find References in carried files remain stage 3b of #266.
+
+Headless coverage is in `CarriedFileCompletionTests`, `CarriedFileHoverFormattingTests` and
+`CarriedFileNavigationTests`, with clangd coverage in `CarriedFileHoverFormattingForeignTests` and
+`CarriedFileNavigationForeignTests`. Live IDE verification remains pending.
 
 ## Capability negotiation
 

@@ -30,7 +30,7 @@ using Serilog;
 
 namespace HexIDE.Forms.ViewModels;
 
-public partial class CodeEditorViewModel : BaseEditorWindowViewModel, ISearchableDocument, IOutlineDocument, HexIDE.Forms.Views.IEditorDocumentQueries
+public partial class CodeEditorViewModel : BaseEditorWindowViewModel, ISearchableDocument, IOutlineDocument, HexIDE.Forms.Views.IEditorNavigationQueries
 {
     private readonly IWindowManager windowManager;
     private readonly HexIDE.Debugging.IRunScope runScope;
@@ -2483,6 +2483,7 @@ public partial class CodeEditorViewModel : BaseEditorWindowViewModel, ISearchabl
 
     Task HexIDE.Forms.Views.IEditorDocumentQueries.FlushDocumentAsync(CancellationToken ct) => FlushDocumentAsync(ct);
     string? HexIDE.Forms.Views.IEditorDocumentQueries.DocumentUri => LiveDocumentUri;
+    string? HexIDE.Forms.Views.IEditorNavigationQueries.NavigationDocumentUri => GetDocumentUriPublic();
     public IReadOnlyList<string> SignatureHelpTriggerCharacters => LiveDocumentUri is { } uri
         ? lspClient.SignatureHelpTriggerCharacters(uri) : [];
 
