@@ -612,7 +612,46 @@ and `ClientWidth = 4800`, less the line left out:
   Only opening the designer after the run saved Form1.
 
 So every form missing `ClientWidth` or `ClientHeight`, an MDI child included, took VB6's four values, whatever its other
-`Client` lines said.
+`Client` lines said. Every one of those forms was sizable, with a title bar and no menu; the next rows show that other
+shapes take other values.
+
+**Other window shapes, and a checkbox ListBox.** Measured after the rows above, the same way. Each form's file gave
+`Caption = "Form1"` unless the row says otherwise, `ClientHeight = 2010`, `ClientLeft = 60` and `ClientTop = 345`, no `ClientWidth` line, and what the
+first column adds:
+
+| The form also had | The run read | Ctrl+S saved `ClientLeft`, `ClientTop`, `ClientWidth`, `ClientHeight` |
+|---|---|---|
+| `BorderStyle = 0` | a scale of 4800 by 3600; `Width` 4800, `Height` 3600 | 0, 0, 4800, 3600 |
+| `BorderStyle = 1` and `MaxButton = 0` | 4710 by 3165; 4800 and 3600 | 45, 390, 4710, 3165 |
+| `BorderStyle = 3`, with `MaxButton`, `MinButton` and `ShowInTaskbar` all 0 | 4710 by 3165; 4800 and 3600 | 45, 390, 4710, 3165 |
+| `BorderStyle = 4`, with the same three | 4710 by 3165; 4800 and 3600 | 45, 390, 4710, 3165 |
+| `BorderStyle = 5`, with the same three | 4560 by 3015; 4800 and 3600 | 120, 465, 4560, 3015 |
+| one menu, `mnuFile` | 4560 by 3015; 4800 and **3900** | **225, 870**, 4560, 3015 |
+| `Caption = ""` and `ControlBox = 0`, so no title bar | 4560 by 3360; 4800 and 3600 | 120, 120, 4560, 3360 |
+| `Caption = ""` alone | 4560 by 3015; 4800 and 3600 | 120, 465, 4560, 3015, and no `Caption` line |
+| `ControlBox = 0` alone | 4560 by 3015; 4800 and 3600 | 120, 465, 4560, 3015 |
+| `WindowState = 2` | 4560 by 3015; 4800 and 3600 | 120, 465, 4560, 3015 |
+| `ScaleHeight = 2010` and `ScaleWidth = 4800` | 4560 by 3015; 4800 and 3600 | 120, 465, 4560, 3015, with `ScaleHeight = 3015` and `ScaleWidth = 4560` |
+
+- **The obvious guess was one default client area for every form,** as the rows above suggested. It holds for a
+  sizable frame (`BorderStyle` 2 or 5) with a title bar and no menu, and not otherwise.
+- **Without the menu, each fits a form of 4800 by 3600 less its frame:** 120 twips at each side and the bottom, and
+  465 at the top, for `BorderStyle` 2 and 5; 45 and 390 for 1, 3 and 4; none for 0; and 120 at the top too with no
+  title bar.
+- **The title bar goes only when the caption is empty and there's no control box.** Either alone left the sizable
+  form's values.
+
+A twips form with all four `Client` lines held three ListBoxes, each with `Width = 1215` and no `Height` line:
+
+| The ListBox | Held and saved |
+|---|---|
+| `Style = 1` (Checkbox), MS Sans Serif 8.25 | 285 |
+| `Style = 1`, Arial 12 | 360 |
+| `Style = 0`, MS Sans Serif 8.25 | 450, as in the table above |
+
+- **A checkbox ListBox doesn't take the plain one's height.** 285 is 60 twips and one row of 225 (15 pixels), where
+  the plain ListBox's row is 13 pixels; 360 is one row of 300 (20 pixels), where the plain one's is 18.
+
 
 **What resisted explanation.**
 - **The scroll bars differ from Controls.Add's.** Controls.Add makes them 1200 × 240 and 240 × 1200 (*What Add makes*),
@@ -621,6 +660,10 @@ So every form missing `ClientWidth` or `ClientHeight`, an MDI child included, to
 - **An Arial 12 ComboBox held and saved 315,** the height of the default font's.
 - **The MDI child ran at 6765 by 3420.** Its MDIForm1's client area was 9015 by 6015, and how the one follows from
   the other wasn't measured.
+- **The menu.** The form grew to 3900 high and kept the sizable client area, 4560 by 3015, but at 225 and 870. Neither
+  position fits the frame arithmetic above, and a menu bar on another frame wasn't tried.
+- **A Fixed ToolWindow (4) took the Fixed Single's values,** and a Sizable ToolWindow (5) the sizable form's, at run
+  time too. Why a tool window's frame counts as the other two's wasn't looked into.
 
 **Found along the way.**
 - **A ListBox given `Height = 765` held and saved 645,** whole rows in MS Sans Serif 8.25.
