@@ -49,6 +49,11 @@ Timeout/cancellation ends the local request wait; it does not undo remote execut
 automatic DAP cancel request. A late response to an abandoned request is ignored. Cancellation or failure
 during writing closes the connection, since the peer may have received only part of a frame.
 
+The reader accepts LF and CRLF header lines. Only CRLF CRLF ends the header block. Lines other than
+`Content-Length` count toward the header limit and go into the capture as one note per block, with
+their original line endings retained when armed or during the connection's opening. A completed block
+still needs a valid `Content-Length`. EOF after only complete skipped lines is an end between frames.
+
 EOF, malformed messages and connection disposal settle pending requests. Disposal fails requests with
 `IOException`, including an in-flight write whose disposed stream throws `ObjectDisposedException`.
 `Completion` returns the first closure exception, or null after intentional disposal. The event stream also
@@ -135,10 +140,18 @@ retains exit code, forced termination and stderr/cleanup diagnostics. A program'
 Ended but does not imply the adapter process exited: call `DisconnectAsync` to send disconnect with
 terminateDebuggee and then dispose. Plain disposal is the bounded fallback, not a protocol disconnect.
 
-`DisconnectAsync` awaits the response before disposal closes stdin, then drains queued events while its
-consumer continues reading updates; a `terminated` event during that wait leaves the connection open. `DapSessionTests.Terminated_during_disconnect_keeps_stdin_open_until_the_response`
-checks this order with a held response and observes stdin EOF only after the reply. Cancellation,
-timeout and transport failure still permit bounded cleanup without a response (#3894).
+`DisconnectAsync` awaits the reply while its consumer continues reading updates. `DisconnectReplyTimeout`
+defaults to 1 second of quiet, measured from the request's send or the last incoming frame, whichever is
+later. The connection's request deadline also bounds the wait. If either expires, the request is abandoned
+and stdin closes through the usual drain and cleanup path. The capture and IDE log record a note and say
+whether a `terminated` event had confirmed the debuggee's end. The slowest reply measured on Windows x64
+was netcoredbg's, 33 ms while stopped at a breakpoint.
+[Disconnect reply measurements in #6222](https://github.com/hexide-io/HexIDE/issues/6222#issuecomment-7367924859)
+
+`DisconnectOutcome` reports `Answered` for a reply, including a refusal, or `UnansweredAfterTermination` or
+`UnansweredBeforeTermination` when the reply wait expires. It stays null if no disconnect was sent or the
+caller cancels or the connection closes before a reply. `DapSessionTests.Terminated_during_disconnect_keeps_stdin_open_until_the_response`
+holds the reply and observes stdin EOF only after the reply.
 
 For an adapter process, the reply doesn't end what it writes. debugpy answers `disconnect` and then sends a
 `debugpySockets` event. So `DisconnectAsync` waits for 250 ms without an incoming message (restarted by each message, capped by

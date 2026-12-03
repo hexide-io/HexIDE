@@ -4,6 +4,7 @@ using System.Threading.Channels;
 namespace HexIDE.Dap;
 
 public enum DapSessionState { Created, Starting, Running, Stopped, Ended, Faulted }
+public enum DapDisconnectOutcome { Answered, UnansweredAfterTermination, UnansweredBeforeTermination }
 
 /// <summary>A stop identity, scoped to one session. Never apply inspection replies across these identities.</summary>
 public sealed record DapStop(Guid SessionId, long Generation, int? ThreadId, string Reason)
@@ -53,6 +54,8 @@ public sealed class DapSession : IAsyncDisposable
     private readonly CancellationTokenSource _lifetime = new();
     private Task _publication = Task.CompletedTask;
     private long _generation;
+    private bool _terminated;
+    private DapDisconnectOutcome? _disconnectOutcome;
     private DapSessionSnapshot _snapshot = new(DapSessionState.Created, null, null);
     private JsonElement _capabilities = JsonSerializer.SerializeToElement(new { });
 
@@ -84,6 +87,9 @@ public sealed class DapSession : IAsyncDisposable
     public ChannelReader<DapSessionUpdate> Updates => _updates.Reader;
     public Task Completion => _events;
     public Task<DapProcessResult>? ProcessCompletion { get; private init; }
+    // #6222 measured a slowest disconnect reply of 33 ms (netcoredbg 3.2.0-1092 while stopped).
+    public TimeSpan DisconnectReplyTimeout { get; init; } = TimeSpan.FromSeconds(1);
+    public DapDisconnectOutcome? DisconnectOutcome { get { lock (_sync) return _disconnectOutcome; } }
     public bool IsCurrent(DapStop stop) { lock (_sync) return _snapshot.Stop == stop && stop.SessionId == Id; }
 
     /// <summary>One-based lines and columns, native source paths. Launch arguments are adapter-specific.</summary>
@@ -371,7 +377,29 @@ public sealed class DapSession : IAsyncDisposable
             lock (_sync)
                 if (_snapshot.State is not (DapSessionState.Ended or DapSessionState.Faulted))
                     Change(DapSessionState.Ended);
-            await Request("disconnect", new { terminateDebuggee = true }, token).ConfigureAwait(false);
+            DapResponse? reply;
+            try
+            {
+                reply = await _connection.RequestUntilQuietAsync("disconnect",
+                    JsonSerializer.SerializeToElement(new { terminateDebuggee = true }), DisconnectReplyTimeout, token).ConfigureAwait(false);
+            }
+            catch (DapRequestException)
+            {
+                lock (_sync) _disconnectOutcome = DapDisconnectOutcome.Answered;
+                throw;
+            }
+            DapDisconnectOutcome outcome;
+            lock (_sync)
+            {
+                outcome = reply is not null ? DapDisconnectOutcome.Answered
+                    : _terminated ? DapDisconnectOutcome.UnansweredAfterTermination
+                    : DapDisconnectOutcome.UnansweredBeforeTermination;
+                _disconnectOutcome = outcome;
+            }
+            if (reply is null)
+                _connection.CaptureNote(outcome == DapDisconnectOutcome.UnansweredAfterTermination
+                    ? "DAP disconnect was not answered; closing the adapter's input."
+                    : "DAP disconnect was not answered; closing the adapter's input. The debuggee's end was not confirmed.");
             // The reply can overtake events still passing from Events to Updates. A clean disconnect
             // drains those before disposal cancels blocked publications; consumers keep reading meanwhile.
             // An adapter process may still write after the reply, so its output is read to its end first (#3894).
@@ -394,6 +422,7 @@ public sealed class DapSession : IAsyncDisposable
                 Task publication;
                 lock (_sync)
                 {
+                    if (message.Event == "terminated") _terminated = true;
                     if (message.DeliveryBarrier is not null) Publish(message);
                     else if (_snapshot.State == DapSessionState.Faulted) continue;
                     else if (_snapshot.State == DapSessionState.Ended) Publish(message);
