@@ -586,6 +586,26 @@ properties, in a Standard EXE.
   - `B2` kept the bindable bit alone, `"4"`.
   - That's why the table's DataField row is `B7`'s.
 
+**On a UserControl's variables and property, and Hide with Don't show** (2026-12-03, for #62's second slice). Same
+build, guest and driver, in an ActiveX control project whose UserControl held `Public Alpha As Long`,
+`Public Beta As Long` and a Get-and-Let property `Gamma`. Each box's enabled and ticked state was read with
+`IsWindowEnabled` and `BM_GETCHECK`, and the saved `.ctl` was read as text.
+
+| Member | Ticked | Written |
+|---|---|---|
+| `Alpha`, a variable | *Property is data bound* and all four options | `VB_VarMemberFlags = "103c"` |
+| `Beta`, a variable | *Don't show in Property Browser*, alone | `VB_VarMemberFlags = "400"` |
+| `Gamma`, a property | *Property is data bound*, *Show in DataBindings collection*, *CanPropertyChange* and *Update immediately* | `VB_MemberFlags = "101c"` |
+
+- **A variable takes the same bits as a property,** written as `VB_VarMemberFlags`. On `Alpha`, ticking *Property is
+  data bound* enabled the four options, as on a class's property. This answers the list below's Data Binding bullet
+  for a UserControl. A variable in another kind of module, and a form's members, are still unmeasured.
+- **`Gamma`'s line went under its Get,** which comes first in the file.
+- **Ticking Hide disables *Don't show in Property Browser*, on a variable too, and keeps its tick.** On `Beta`, Hide
+  alone left Don't show disabled and unticked, and unticking Hide enabled it again. In a second run on the same file,
+  Don't show was ticked first and Hide then: Don't show stayed ticked and disabled, and `Alpha` and `Gamma` were both
+  saved as `"440"`.
+
 **Not measured here:**
 - Cancel on either of the two boxes above.
 - A typed Procedure ID of `0`, or one with spaces.
