@@ -68,7 +68,21 @@ public sealed class DapConnection : IAsyncDisposable
     /// </summary>
     /// <param name="requestTimeout">Deadline for this request; null uses the connection default.</param>
     public async Task<DapResponse> RequestAsync(string command, JsonElement? arguments = null,
-        CancellationToken cancellationToken = default, TimeSpan? requestTimeout = null)
+        CancellationToken cancellationToken = default, TimeSpan? requestTimeout = null) =>
+        (await RequestCoreAsync(command, arguments, cancellationToken, requestTimeout, quietTimeout: null).ConfigureAwait(false))!;
+
+    internal Task<DapResponse?> RequestUntilQuietAsync(string command, JsonElement arguments, TimeSpan quietTimeout,
+        CancellationToken token)
+    {
+        if (quietTimeout <= TimeSpan.Zero || quietTimeout.TotalMilliseconds > uint.MaxValue - 1)
+            throw new ArgumentOutOfRangeException(nameof(quietTimeout));
+        return RequestCoreAsync(command, arguments, token, requestTimeout: null, quietTimeout);
+    }
+
+    internal void CaptureNote(string detail) => _capture?.Note(detail);
+
+    private async Task<DapResponse?> RequestCoreAsync(string command, JsonElement? arguments,
+        CancellationToken cancellationToken, TimeSpan? requestTimeout, TimeSpan? quietTimeout)
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(command);
         if (arguments is { ValueKind: not JsonValueKind.Object })
@@ -81,6 +95,7 @@ public sealed class DapConnection : IAsyncDisposable
         var token = deadline.Token;
         var reply = new TaskCompletionSource<DapResponse>(TaskCreationOptions.RunContinuationsAsynchronously);
         var sequence = 0;
+        long? sentAt = null;
         // Cancellation completes the same task as a response or connection failure; none is left unobserved.
         using var registration = token.Register(() => reply.TrySetCanceled(token));
         try
@@ -109,9 +124,12 @@ public sealed class DapConnection : IAsyncDisposable
                 if (body.Length > _options.MaximumMessageBytes)
                     throw new ArgumentException("DAP request exceeds the configured message limit.", nameof(arguments));
                 await WriteAsync(body, token).ConfigureAwait(false);
+                if (quietTimeout is not null) sentAt = Stopwatch.GetTimestamp();
             }
             finally { _writer.Release(); }
-            var response = await reply.Task.ConfigureAwait(false);
+            var response = quietTimeout is { } quiet && sentAt is { } sent
+                ? await WaitForReplyUntilQuietAsync(reply, sent, quiet, token).ConfigureAwait(false)
+                : await reply.Task.ConfigureAwait(false);
             if (!response.Success) throw new DapRequestException(response);
             return response;
         }
@@ -123,6 +141,7 @@ public sealed class DapConnection : IAsyncDisposable
         {
             lock (_sync)
                 if (_closed) throw new IOException("DAP connection is closed.", _failure);
+            if (sentAt is not null) return null;
             throw new TimeoutException($"Debug adapter did not complete '{command}' within {timeout}.");
         }
         finally
@@ -132,6 +151,23 @@ public sealed class DapConnection : IAsyncDisposable
             // A send can fail before awaiting the reply while closure faults it concurrently.
             if (reply.Task.IsFaulted) _ = reply.Task.Exception;
         }
+    }
+
+    private async Task<DapResponse> WaitForReplyUntilQuietAsync(TaskCompletionSource<DapResponse> reply, long sentAt,
+        TimeSpan quietTimeout, CancellationToken token)
+    {
+        while (!reply.Task.IsCompleted)
+        {
+            var remaining = quietTimeout - Stopwatch.GetElapsedTime(Math.Max(sentAt, Interlocked.Read(ref _lastMessage)));
+            if (remaining <= TimeSpan.Zero)
+            {
+                reply.TrySetCanceled(token);
+                break;
+            }
+            try { return await reply.Task.WaitAsync(remaining).ConfigureAwait(false); }
+            catch (TimeoutException) { }
+        }
+        return await reply.Task.ConfigureAwait(false);
     }
 
     /// <summary>Enqueues a local barrier behind events already read, for the final consumer to acknowledge.</summary>

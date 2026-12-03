@@ -187,9 +187,9 @@ public class ForeignAdapterTests
                 variables.EnumerateArray().Should().Contain(v => v.GetProperty("name").GetString() == "answer" && v.GetProperty("value").GetString() == "41");
                 await session.ResumeAsync(stop, "continue", threadId, token);
                 await terminatedEvent.Task.WaitAsync(token);
-                // mock-debug writes an unframed line and never answers disconnect (#6222).
-                if (mock) await session.DisposeAsync();
-                else await session.DisconnectAsync(token);
+                // mock-debug writes an unframed line and exits when the client closes stdin after the reply wait (#6222).
+                await session.DisconnectAsync(token);
+                session.DisconnectOutcome.Should().Be(mock ? DapDisconnectOutcome.UnansweredAfterTermination : DapDisconnectOutcome.Answered);
                 var result = await session.ProcessCompletion!.WaitAsync(token);
                 result.ExitCode.Should().Be(0, result.StandardErrorTail);
                 result.ForcedTermination.Should().BeFalse(result.StandardErrorTail);
@@ -273,11 +273,17 @@ public class ForeignAdapterTests
         var requests = entries.Where(e => e.Kind == ConversationEntryKind.Request && e.Direction == ConversationDirection.Sent).ToArray();
         var mock = adapter == "mock-debug";
         if (mock)
-            requests.Select(e => e.Method).Should().Equal("initialize", "launch", "setBreakpoints", "setExceptionBreakpoints", "configurationDone", "threads", "stackTrace", "scopes", "variables", "continue");
+            requests.Select(e => e.Method).Should().Equal("initialize", "launch", "setBreakpoints", "setExceptionBreakpoints", "configurationDone", "threads", "stackTrace", "scopes", "variables", "continue", "disconnect");
         else
             requests.Select(e => e.Method).Should().ContainInOrder("initialize", "launch", "setBreakpoints", "configurationDone", "threads", "stackTrace", "scopes", "variables", "continue", "disconnect");
         foreach (var request in requests)
         {
+            if (mock && request.Method == "disconnect")
+            {
+                request.Outcome.Should().Be(ConversationOutcome.Abandoned);
+                request.AnswerSequence.Should().BeNull();
+                continue;
+            }
             request.Outcome.Should().Be(ConversationOutcome.Answered, request.Method);
             var sent = Frame(request.Sequence);
             var reply = Frame(request.AnswerSequence!.Value);
@@ -295,7 +301,7 @@ public class ForeignAdapterTests
         bp.GetProperty("source").GetProperty("path").GetString().Should().Be(source);
         bp.GetProperty("breakpoints")[0].GetProperty("line").GetInt32().Should().Be(line);
         if (mock) bp.GetProperty("lines").EnumerateArray().Select(value => value.GetInt32()).Should().Equal(line);
-        else Arguments("disconnect").GetProperty("terminateDebuggee").GetBoolean().Should().BeTrue();
+        Arguments("disconnect").GetProperty("terminateDebuggee").GetBoolean().Should().BeTrue();
         var initialBreakpoint = Frame(requests.Single(e => e.Method == "setBreakpoints").AnswerSequence!.Value)
             .GetProperty("body").GetProperty("breakpoints")[0];
         var events = entries.Where(e => e.Kind == ConversationEntryKind.Notification && e.Direction == ConversationDirection.Received).ToArray();
@@ -315,6 +321,12 @@ public class ForeignAdapterTests
             var stdout = outputEvents.Single(body => body.GetProperty("category").GetString() == "stdout");
             stdout.GetProperty("output").GetString()!.ReplaceLineEndings("\n").Should().Be("42\n");
             events.Should().NotContain(e => e.Method == "exited");
+            var skipped = entries.Should().ContainSingle(e => e.Kind == ConversationEntryKind.Note &&
+                e.Detail == "Text outside a DAP frame was skipped.").Subject;
+            skipped.Sequence.Should().BeGreaterThan(requests.Single(e => e.Method == "disconnect").Sequence);
+            log.Body(adapter, skipped.Sequence)!.Head.Should().Equal(System.Text.Encoding.ASCII.GetBytes(DapConnectionTests.UnframedDisconnect));
+            entries.Should().ContainSingle(e => e.Kind == ConversationEntryKind.Lifecycle &&
+                e.Detail == DapSessionTests.UnansweredAfterNote && !e.Fault);
         }
         else
         {

@@ -2,6 +2,7 @@ using System.Globalization;
 using System.IO.Pipelines;
 using System.Text;
 using System.Text.Json;
+using HexIDE.Conversations;
 using HexIDE.Dap;
 
 namespace HexIDE.Tests.DebugAdapter;
@@ -10,6 +11,9 @@ namespace HexIDE.Tests.DebugAdapter;
 public class DapConnectionTests
 {
     private static readonly TimeSpan Patience = TimeSpan.FromSeconds(10);
+    private const string CaptureId = "dap:fixture";
+    private const string SkippedText = "Text outside a DAP frame was skipped.";
+    internal const string UnframedDisconnect = "disconnectRequest suspend: undefined, terminate: true\n";
     private static JsonElement Json(string value)
     {
         using var document = JsonDocument.Parse(value);
@@ -218,6 +222,59 @@ public class DapConnectionTests
         await ((Func<Task>)(() => pending.WaitAsync(Patience, TestContext.Current.CancellationToken))).Should().ThrowExactlyAsync<IOException>();
     }
 
+    [Theory]
+    [InlineData(UnframedDisconnect)]
+    [InlineData("Debugger listening\n")]
+    public async Task Plain_text_before_a_frame_is_captured_and_the_event_arrives(string text)
+    {
+        await using var log = new ConversationLog();
+        log.Arm(CaptureId, true);
+        await using var peer = new Peer(capture: new(log, CaptureId));
+        var token = TestContext.Current.CancellationToken;
+        await peer.Output.WriteAsync(Encoding.ASCII.GetBytes(text), token);
+        await peer.Send("""{"seq":1,"type":"event","event":"initialized"}""");
+        (await peer.Client.Events.ReadAsync(token).AsTask().WaitAsync(Patience, token)).Event.Should().Be("initialized");
+
+        await log.DrainAsync();
+        var entries = log.Snapshot(CaptureId);
+        var skipped = entries.Should().ContainSingle(e => e.Detail == SkippedText).Subject;
+        skipped.Sequence.Should().BeLessThan(entries.Single(e => e.Method == "initialized").Sequence);
+        CheckSkippedText(log, skipped, text);
+    }
+
+    [Fact]
+    public async Task Eof_after_complete_plain_text_lines_is_between_frames()
+    {
+        await using var log = new ConversationLog();
+        log.Arm(CaptureId, true);
+        await using var peer = new Peer(capture: new(log, CaptureId));
+        var token = TestContext.Current.CancellationToken;
+        await peer.Output.WriteAsync(Encoding.ASCII.GetBytes(UnframedDisconnect), token);
+        peer.Output.Dispose();
+
+        var failure = await peer.Client.Completion.WaitAsync(Patience, token);
+        failure.Should().BeOfType<EndOfStreamException>().Which.Message.Should().Be("Debug adapter closed its output.");
+        await log.DrainAsync();
+        var skipped = log.Snapshot(CaptureId).Should().ContainSingle(e => e.Detail == SkippedText).Subject;
+        CheckSkippedText(log, skipped, UnframedDisconnect);
+    }
+
+    [Fact]
+    public async Task A_block_without_content_length_still_captures_all_skipped_lines()
+    {
+        const string text = "Debugger listening\nOther: 2\r\nBadHeader\r\n";
+        await using var log = new ConversationLog();
+        log.Arm(CaptureId, true);
+        await using var peer = new Peer(capture: new(log, CaptureId));
+        var token = TestContext.Current.CancellationToken;
+        await peer.Output.WriteAsync(Encoding.ASCII.GetBytes(text + "\r\n"), token);
+        var failure = await peer.Client.Completion.WaitAsync(Patience, token);
+        failure.Should().BeOfType<InvalidDataException>().Which.Message.Should().Be("DAP Content-Length is missing.");
+        await log.DrainAsync();
+        var skipped = log.Snapshot(CaptureId).Should().ContainSingle(e => e.Detail == SkippedText).Subject;
+        CheckSkippedText(log, skipped, text);
+    }
+
     [Fact]
     public async Task Local_cancellation_ignores_its_late_response_and_the_next_request_still_works()
     {
@@ -326,6 +383,16 @@ public class DapConnectionTests
         await using var peer = new Peer(new() { MaximumHeaderBytes = 32 });
         await peer.Output.WriteAsync(Enumerable.Repeat((byte)'a', 33).ToArray(), TestContext.Current.CancellationToken);
         (await peer.Client.Completion.WaitAsync(Patience, TestContext.Current.CancellationToken)).Should().BeOfType<InvalidDataException>();
+    }
+
+    [Fact]
+    public async Task Plain_text_lines_count_toward_the_header_limit()
+    {
+        await using var peer = new Peer(new() { MaximumHeaderBytes = 32 });
+        var token = TestContext.Current.CancellationToken;
+        await peer.Output.WriteAsync("Debugger listening\nDebugger listening\n"u8.ToArray(), token);
+        var failure = await peer.Client.Completion.WaitAsync(Patience, token);
+        failure.Should().BeOfType<InvalidDataException>().Which.Message.Should().Be("DAP header exceeds the configured limit.");
     }
 
     [Theory]
@@ -463,10 +530,23 @@ public class DapConnectionTests
     [Fact]
     public async Task Header_extensions_are_accepted_and_content_length_is_case_insensitive()
     {
-        await using var peer = new Peer();
+        await using var log = new ConversationLog();
+        log.Arm(CaptureId, true);
+        await using var peer = new Peer(capture: new(log, CaptureId));
         const string body = "{\"seq\":1,\"type\":\"event\",\"event\":\"initialized\"}";
         await peer.Output.WriteAsync(Encoding.ASCII.GetBytes($"X-Adapter: future\r\ncontent-length: {body.Length}\r\n\r\n{body}"), TestContext.Current.CancellationToken);
         (await peer.Client.Events.ReadAsync(TestContext.Current.CancellationToken).AsTask().WaitAsync(Patience, TestContext.Current.CancellationToken)).Event.Should().Be("initialized");
+        await log.DrainAsync();
+        var skipped = log.Snapshot(CaptureId).Should().ContainSingle(e => e.Detail == SkippedText).Subject;
+        CheckSkippedText(log, skipped, "X-Adapter: future\r\n");
+    }
+
+    private static void CheckSkippedText(ConversationLog log, ConversationEnvelope skipped, string text)
+    {
+        skipped.Direction.Should().Be(ConversationDirection.Received);
+        skipped.Kind.Should().Be(ConversationEntryKind.Note);
+        skipped.Fault.Should().BeFalse();
+        log.Body(CaptureId, skipped.Sequence)!.Head.Should().Equal(Encoding.ASCII.GetBytes(text));
     }
 
     private sealed class YieldingOutput(Stream inner) : Stream

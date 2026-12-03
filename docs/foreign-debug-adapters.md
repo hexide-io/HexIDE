@@ -78,14 +78,14 @@ its provenance, checking the archive layout and rerunning the complete sessions.
 `ForeignAdapterTests` launches a tiny real program in each adapter's language. The program initializes
 `answer` to 41, stops before incrementing it, then prints 42 and exits. Tests check the verified breakpoint,
 its stopped event and thread, stack source and line, and the local's name and value. They continue to
-termination and check stdout. With debugpy and netcoredbg, they also check the debuggee's exit code
-and send disconnect. The mock-debug test closes stdin after terminated. All three check for adapter
-exit code 0, no forced termination and no cleanup failure.
+termination and check stdout, then send disconnect. The debugpy and netcoredbg tests check the debuggee's
+exit code and expect a disconnect reply. The mock-debug test expects an unanswered disconnect after
+termination. All three check for adapter exit code 0, no forced termination and no cleanup failure.
 
 The armed conversation log also checks request order, initialize's coordinate/path conventions,
-breakpoint source and line, and either disconnect's `terminateDebuggee:true` or the absence of disconnect
-for mock-debug. Every outgoing request must have a successful incoming response with matching
-`request_seq` and command. The tests inspect initialized, stopped, output and terminated events, and
+breakpoint source and line, and disconnect's `terminateDebuggee:true`. It checks successful incoming
+responses by `request_seq` and command, and checks that mock-debug's disconnect is abandoned with
+no reply, a skipped-text entry and a cleanup note. The tests inspect initialized, stopped, output and terminated events, and
 check the exited event for debugpy and netcoredbg. The mock-debug test requires both breakpoint fields
 and checks that the adapter sends no exited event.
 The tests consume the session update queue and put a deadline around the whole exchange.
@@ -174,7 +174,8 @@ paths case-insensitively on Windows. Continuing produced a stdout event with `"4
 [Measurement and client change in #6219](https://github.com/hexide-io/HexIDE/issues/6219)
 
 `disconnect` received no DAP response and wrote the unframed line
-`disconnectRequest suspend: undefined, terminate: true` to stdout. The fixture closes stdin
-after `terminated` and checks for exit code 0. [Disconnect follow-up #6222](https://github.com/hexide-io/HexIDE/issues/6222)
+`disconnectRequest suspend: undefined, terminate: true` to stdout. The client abandons the unanswered
+request after a quiet wait, closes stdin and captures the line. The test checks for exit code 0.
+[Disconnect follow-up #6222](https://github.com/hexide-io/HexIDE/issues/6222)
 
 The lockfile pins `@vscode/debugadapter` 1.56.0. The session exercises that version of the library.
