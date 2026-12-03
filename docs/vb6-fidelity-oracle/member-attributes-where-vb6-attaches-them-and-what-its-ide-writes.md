@@ -322,7 +322,9 @@ writes each member's run afresh at save:
   declaration is continued over two lines);
 - qualified with the member's name as declared, in its declared casing;
 - as `Attribute <name>.<attribute> = <value>`, one space either side of `=`, a string value in double quotes with
-  an embedded quote doubled (A's `Owner`, described `Name of the "owner".`, written `"Name of the ""owner""."`);
+  an embedded quote doubled (A's `Owner`, described `Name of the "owner".`, written `"Name of the ""owner""."`), and a
+  line break and a backslash escaped as `\r`, `\n` and `\\` ([measured on SP6 for
+  #6077](#what-a-descriptions-characters-become-6077));
 - `VB_MemberFlags` and `VB_VarMemberFlags` as **lower-case hexadecimal in a string**: `"40"` for Hide, `"200"` for
   User Interface Default, and `"127c"` for E's `Full` with every option the dialog left enabled (*Don't show in
   Property Browser* was greyed once Hide was ticked, so it was not set, and 0x400, `FUNCFLAG_FNONBROWSABLE`, is not
@@ -398,7 +400,9 @@ Clearing a value removes its line, and a member left with none has no run: `Tota
   loaded run under a Let (B's `LetFirst`), and so did an edit elsewhere in the class and a save: `Private mExtra As
   Long` typed into `TarV`'s declarations, after its description had gone under the Let, and the project saved
   (V6, the step between `TarVD`'s `(Default)` and the clearing of `TarDD`). A Let-only property's run is under the
-  Let (E's `WriteOnly`).
+  Let (E's `WriteOnly`). With no description, Help Context ID alone goes under the first accessor too, and a Procedure
+  ID or a member flag alone goes under the Get ([measured on SP6 for
+  #6076](#where-a-run-goes-when-no-description-is-set-6076)).
 
 `TarDD` and `TarD`, as VB6 saved them:
 
@@ -1308,3 +1312,156 @@ Both builds gave the property the same dispatch ID, `0x40030000`.
 - a procedure renamed by retyping, and Make from a project group;
 - a Standard EXE, whose build has no type library to read;
 - native against p-code: the project file named no `CompilationType`, and which one the IDE used wasn't read.
+
+### Attribute-only runs, a description's characters, and the Help Context ID's range (2026-12-02, #6076, #6077, IDE and compiler, SP6)
+
+**Why.** HexIDE's Procedure Attributes dialog (#6081) refused three things until VB6 was measured on them:
+- where a property's first run goes when no description is set and the Let or Set comes first (#6076);
+- what a description holding a character above 127 or a control character becomes;
+- what Help Context ID does with a negative, fractional or out-of-range number (#6077).
+
+**The probe.** VB6.EXE 6.00.9782 (SP6) in a clone of the oracle VM, its locale's ANSI code page 1252 (the euro sign was
+written as byte 0x80). One fresh vb6.exe per case, driven on its console with `SendKeys`. Text was pasted from the
+clipboard where it held characters the keyboard can't type. Each dialog's controls were read with `WM_GETTEXT` and
+`IsWindowEnabled` before OK was pressed, and each `Class1.cls` was read back as bytes after File > Save Project. Every
+case held one class, `Class1`, with the canonical 13-line header.
+
+The compiler half built hand-written classes as ActiveX DLLs (`Type=OleDll`, `CompatibleMode="0"`, the class
+`MultiUse`, `VB_Exposed = True`) with `VB6.EXE /make`, and read each type library with `LoadTypeLibEx` and
+`REGKIND_NONE`: every `FUNCDESC`'s memid and `wFuncFlags`, and the help string and help context by memid.
+
+#### Where a run goes when no description is set (#6076)
+
+Each property had no run. One value was set on its own, with the caret in the first accessor or in the Get when
+Tools > Procedure Attributes was opened:
+
+| Property | Set alone | Caret in | The run, as saved |
+|---|---|---|---|
+| Let, then Get | Help Context ID `5` | Let | under the **Let**: `Attribute P.VB_HelpID = 5` |
+| Let, then Get | Help Context ID `5` | Get | under the **Let** |
+| Set, then Get | Help Context ID `5` | Set | under the **Set** |
+| Let, then Get | Procedure ID `(Default)` | Let | under the **Get**: `Attribute P.VB_UserMemId = 0` |
+| Let, then Get | Procedure ID `(Default)` | Get | under the **Get** |
+| Let, then Get | Hide this member | Let | under the **Get**: `Attribute P.VB_MemberFlags = "40"` |
+| Let, then Get | Hide this member | Get | under the **Get** |
+| Set, then Get | Hide this member | Get | under the **Get** |
+| Let, then Get | User Interface Default | Let | under the **Get**: `Attribute P.VB_MemberFlags = "200"` |
+| Let, then Get | User Interface Default | Get | under the **Get** |
+
+**Readings:**
+- **Which accessor the dialog was opened from changes nothing.**
+- **Help Context ID follows the description:** under the first accessor in the file, as a description alone did in V6.
+- **Procedure ID and the two flags go under the Get.** That matches `TarDD` and `Tariff` above, where Description and
+  `(Default)` set together went under the Get. So a fresh run holding a Procedure ID or a member flag goes under the
+  Get, and one holding only a description or a help context goes under the first accessor. That rule is fitted to
+  these rows and the V6 ones; no case set Help Context ID together with `(Default)`.
+
+**Does the placement survive a compile?** Six hand-written classes, each one property named `P` (or `Q` for Set):
+
+| Probe | The line, and where it is | `wFuncFlags` of the put (putref) | of the get |
+|---|---|---|---|
+| q1 | `VB_MemberFlags = "40"` under the Get | 0x40 | 0x40 |
+| q2 | `VB_MemberFlags = "40"` under the Let | 0x40 | 0x40 |
+| q3 | `VB_MemberFlags = "200"` under the Get | 0x200 | 0x200 |
+| q4 | `VB_MemberFlags = "200"` under the Let | 0x200 | 0x200 |
+| q5 | `VB_MemberFlags = "40"` under the Get of a Set-then-Get property | 0x40 | 0x40 |
+| q6 | no run (control) | 0 | 0 |
+
+Every accessor had memid `0x68030000`. **A member flag reaches both accessors from either one.** A description
+doesn't: p14d's, under the second accessor, wasn't found by memid. `VB_UserMemId = 0` makes both accessors memid 0
+from either one (p14a, p14d).
+
+#### What a description's characters become (#6077)
+
+Each on a `Public Function F() As Long`, in the Description box:
+
+| Entered | Written between the quotes | As bytes |
+|---|---|---|
+| `Café`, pasted | `Café` | `43 61 66 E9` |
+| `x`, Ω, €, 日, `y`, pasted | `xO€?y`, which the box also showed | `78 4F 80 3F 79` |
+| `ab`, then Enter | `ab` | Enter pressed OK and closed the dialog |
+| `ab`, Ctrl+Enter, `cd`, typed | `ab\r\ncd` | `61 62 5C 72 5C 6E 63 64` |
+| `ab`, CR LF, `cd`, pasted | `ab\r\ncd` | the same |
+| `ab`, a tab, `cd`, pasted | `ab`, the tab, `cd` | `61 62 09 63 64` |
+| `a\b c\nd \r\n`, pasted, with literal backslashes | `a\\b c\\nd \\r\\n` | each `5C` doubled |
+
+**Read back.** A file holding `Attribute F.VB_Description = "ab\r\ncd"` opened the dialog with `ab` and `cd` on two
+lines. OK with nothing changed, then a save, left the line as it was. With `z` typed at the end it was saved as
+`"ab\r\ncdz"`.
+
+**Where the 254-character cut falls.** 252 `a`s, CR LF and `bcd` (257 characters) was saved as the 252 `a`s and
+`\r\n`. 252 `a`s and four backslashes (256) was saved as the 252 `a`s and `\\\\`, two backslashes each escaped. So the
+cut takes the first 254 characters as entered, and the escaping comes after it.
+
+**Compiled.** Hand-written descriptions, read back as each function's help string:
+
+| Probe | Between the quotes in the file | The compiled help string |
+|---|---|---|
+| q7 | `ab\r\ncd` | `ab`, CR, LF, `cd` |
+| q8 | `ab`, a tab, `cd` | `ab`, eight spaces, `cd` |
+| q9 | `Café`, written in code page 1252 | `Café` (U+00E9) |
+| q10 | `a\\b c\nd e\tf` | `a\b c`, LF, `d etf` |
+
+**Readings:**
+- **A description is written in the ANSI code page, with a best fit where it has no such character.** Ω became `O`,
+  日 became `?`, and é and € kept their 1252 bytes.
+- **A line break and a backslash are escaped**, C-fashion: CR as `\r`, LF as `\n`, a backslash as `\\`. A quote is still
+  doubled, as A's `Owner` showed. The dialog and the compiler both read the escapes back.
+- **A tab is written as it is.** In the compiled help string it became eight spaces.
+- **Enter in the Description box presses OK.** Ctrl+Enter and a paste put a line break in.
+
+#### What Help Context ID takes (#6077)
+
+Typed over the `0` in Help Context ID, then Enter:
+
+| Typed | What happened | The line saved |
+|---|---|---|
+| `-5` | message box "Help Context ID must be a nonnegative number."; after its OK, the dialog stayed open showing `-5` | none |
+| `1.5` | the same message | none |
+| `2147483647` | accepted | `VB_HelpID = 2147483647` |
+| `2147483648` | accepted | `VB_HelpID = -2147483648` |
+| `3000000000` | accepted | `VB_HelpID = -1294967296` |
+| `4294967295` | accepted | `VB_HelpID = -1` |
+| `4294967296` | the same message as `-5` | none |
+
+**Read back.** A file holding `VB_HelpID = -1294967296` opened the dialog showing `3000000000`. With a description
+added, it was saved with `VB_HelpID = -1294967296` kept. Compiled from the same line (q11), the help context read back
+as -1294967296 through a signed `int`, which is 3,000,000,000 as the unsigned 32-bit value the type library stores.
+
+**Reading:** the box takes a whole number from 0 to 4,294,967,295 and writes it as the signed 32-bit value with the same
+bits. Anything else is refused with that one message, and the dialog stays open.
+
+#### What this overturned
+
+- **#62's dialog doubled a quote and nothing else** (`Quote` in `ProcedureAttributesViewModel.cs`), so it wrote a
+  backslash as it was. VB6 reads one as an escape, so a description typed as `C:\new` in HexIDE would have reached a
+  compiled type library as `C:`, a line feed and `ew`. That's reasoned from q10's `\n`; HexIDE's output wasn't
+  compiled. Its refusals of non-ASCII and control characters didn't cover this, because a backslash is neither.
+  #6205 fixed it: the dialog now escapes a backslash, a carriage return and a line feed as VB6 does
+  (`QuoteDescription`).
+- **#6077 guessed** that an attribute line couldn't carry a line break. It can't carry a raw one, but VB6 escapes one.
+- **#6076 asked** which accessor VB6 puts a lone value under, as if one rule covered all four. It has two:
+  the first accessor for Help Context ID, the Get for the rest.
+
+#### What resisted explanation
+
+- **The tab became eight spaces in the compiled help string** (q8). The tab was the line's 33rd character, so eight
+  spaces reach the next tab stop at a width of 8, counted from the start of the line, not of the string. One case; no
+  rule I'd defend.
+- **`\t` compiled as `t`** (q10): the backslash was dropped, and no tab was made. That's one escape VB6 doesn't
+  treat as one. Others weren't tried.
+
+#### Not measured
+
+- A DBCS code page: the guest's is 1252, where a character is a byte, so whether the cut counts characters or bytes
+  is still open there.
+- Whether the dialog, rather than the compiler, reads `\t` or any escape other than `\r`, `\n` and `\\`.
+- Help Context ID set together with `(Default)` or a flag, on a fresh property.
+- A description with a line break on a variable (`VB_VarDescription`), and a negative `VB_VarHelpID` other than
+  `WithEvents`' `-1` opened in the dialog.
+- Native against p-code: each `/make` used the project's default.
+
+**Rig.** The Help Context ID cases first pressed OK with a blocking `BM_CLICK`, which waited on the message box and
+left VB6 running. They were re-run with Enter sent through `SendKeys`, which doesn't wait. In the cases where OK was
+accepted, a second Enter meant for the message box reached the code window and added a blank line above the
+function; no attribute line was touched.
