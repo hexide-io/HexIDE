@@ -1096,7 +1096,7 @@
     "Str.FindReplace.Msg.RegionSearched": "Η αναζήτηση στην καθορισμένη περιοχή ολοκληρώθηκε.",
     "Str.FindReplace.Msg.RegionSearchedOneReplacement": "Η αναζήτηση στην καθορισμένη περιοχή ολοκληρώθηκε. Έγινε 1 αντικατάσταση.",
     "Str.FindReplace.Msg.RegionSearchedReplacements": "Η αναζήτηση στην καθορισμένη περιοχή ολοκληρώθηκε. Έγιναν {0} αντικαταστάσεις.",
-    "Str.FindReplace.Msg.NotFound": "Το κείμενο αναζήτησης '{0}' δεν βρέθηκε.",
+    "Str.FindReplace.Msg.SearchTextNotFound": "Το κείμενο αναζήτησης δεν βρέθηκε",
     "Str.FindReplace.Msg.ReadOnlyTextOnly": "Το κείμενο αναζήτησης '{0}' εμφανίζεται μόνο σε κείμενο μόνο για ανάγνωση, το οποίο η αναζήτηση παραλείπει επειδή το αλλάζει μόνο το IDE.",
     "Str.FindReplace.Msg.ReplacementsSkippingReadOnlyText": "Έγιναν {0} αντικαταστάσεις· παραλείφθηκαν {1} αντιστοιχίες σε κείμενο μόνο για ανάγνωση, το οποίο αλλάζει μόνο το IDE.",
     "Str.FindReplace.Msg.ReplacementsWithFilesLeftOut": "Έγιναν {0} αντικαταστάσεις· παραλείφθηκαν {1} αρχεία επειδή το HexIDE δεν μπορεί ακόμη να τα αποθηκεύσει πιστά.",

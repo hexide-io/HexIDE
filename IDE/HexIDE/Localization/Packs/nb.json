@@ -1130,7 +1130,7 @@
     "Str.FindReplace.Msg.RegionSearched": "Det angitte området er gjennomsøkt.",
     "Str.FindReplace.Msg.RegionSearchedOneReplacement": "Det angitte området er gjennomsøkt. 1 erstatning utført.",
     "Str.FindReplace.Msg.RegionSearchedReplacements": "Det angitte området er gjennomsøkt. {0} erstatninger utført.",
-    "Str.FindReplace.Msg.NotFound": "Søketeksten «{0}» ble ikke funnet.",
+    "Str.FindReplace.Msg.SearchTextNotFound": "Søketeksten ble ikke funnet",
     "Str.FindReplace.Msg.ReadOnlyTextOnly": "Søketeksten '{0}' finnes bare i skrivebeskyttet tekst, som søket hopper over fordi bare IDE-et endrer den.",
     "Str.FindReplace.Msg.ReplacementsSkippingReadOnlyText": "{0} erstatninger utført; {1} treff hoppet over i skrivebeskyttet tekst, som bare IDE-et endrer.",
     "Str.FindReplace.Msg.ReplacementsWithFilesLeftOut": "{0} erstatninger utført; {1} filer utelatt fordi HexIDE ennå ikke kan lagre dem trofast.",

@@ -1129,7 +1129,7 @@
     "Str.FindReplace.Msg.RegionSearched": "S’ha cercat a la regió especificada.",
     "Str.FindReplace.Msg.RegionSearchedOneReplacement": "S’ha cercat a la regió especificada. S’ha fet 1 substitució.",
     "Str.FindReplace.Msg.RegionSearchedReplacements": "S’ha cercat a la regió especificada. S’han fet {0} substitucions.",
-    "Str.FindReplace.Msg.NotFound": "No s'ha trobat el text de cerca «{0}».",
+    "Str.FindReplace.Msg.SearchTextNotFound": "No s'ha trobat el text de cerca",
     "Str.FindReplace.Msg.ReadOnlyTextOnly": "El text de cerca '{0}' només apareix en text de només lectura, que la cerca omet perquè només el modifica l'IDE.",
     "Str.FindReplace.Msg.ReplacementsSkippingReadOnlyText": "S'han fet {0} substitucions; s'han omès {1} coincidències en text de només lectura, que només modifica l'IDE.",
     "Str.FindReplace.Msg.ReplacementsWithFilesLeftOut": "{0} substitucions fetes; {1} fitxers omesos perquè HexIDE encara no els pot desar fidelment.",

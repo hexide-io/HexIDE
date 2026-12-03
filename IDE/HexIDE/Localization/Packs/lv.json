@@ -1130,7 +1130,7 @@
     "Str.FindReplace.Msg.RegionSearched": "Norādītais apgabals ir pārmeklēts.",
     "Str.FindReplace.Msg.RegionSearchedOneReplacement": "Norādītais apgabals ir pārmeklēts. Veikto aizstāšanu skaits: 1.",
     "Str.FindReplace.Msg.RegionSearchedReplacements": "Norādītais apgabals ir pārmeklēts. Veikto aizstāšanu skaits: {0}.",
-    "Str.FindReplace.Msg.NotFound": "Meklējamais teksts '{0}' netika atrasts.",
+    "Str.FindReplace.Msg.SearchTextNotFound": "Meklējamais teksts netika atrasts",
     "Str.FindReplace.Msg.ReadOnlyTextOnly": "Meklējamais teksts '{0}' ir atrodams tikai tikai lasāmā tekstā, kuru meklēšana izlaiž, jo to maina tikai IDE.",
     "Str.FindReplace.Msg.ReplacementsSkippingReadOnlyText": "Veikto aizstāšanu skaits: {0}; tikai lasāmā tekstā izlaisto atbilstību skaits: {1}, jo to maina tikai IDE.",
     "Str.FindReplace.Msg.ReplacementsWithFilesLeftOut": "Veiktas {0} aizstāšanas; izlaisti {1} faili, jo HexIDE vēl nevar tos precīzi saglabāt.",

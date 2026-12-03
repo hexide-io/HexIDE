@@ -1149,7 +1149,7 @@
     "Str.FindReplace.Msg.RegionSearched": "Der angegebene Bereich wurde durchsucht.",
     "Str.FindReplace.Msg.RegionSearchedOneReplacement": "Der angegebene Bereich wurde durchsucht. 1 Ersetzung wurde vorgenommen.",
     "Str.FindReplace.Msg.RegionSearchedReplacements": "Der angegebene Bereich wurde durchsucht. {0} Ersetzungen wurden vorgenommen.",
-    "Str.FindReplace.Msg.NotFound": "Der Suchtext '{0}' wurde nicht gefunden.",
+    "Str.FindReplace.Msg.SearchTextNotFound": "Der Suchtext wurde nicht gefunden",
     "Str.FindReplace.Msg.ReadOnlyTextOnly": "Der Suchtext '{0}' kommt nur in schreibgeschütztem Text vor, den die Suche überspringt, da ihn nur die IDE ändert.",
     "Str.FindReplace.Msg.ReplacementsSkippingReadOnlyText": "{0} Ersetzung(en) vorgenommen; {1} Treffer in schreibgeschütztem Text übersprungen, den nur die IDE ändert.",
     "Str.FindReplace.Msg.ReplacementsWithFilesLeftOut": "{0} Ersetzungen vorgenommen; {1} Dateien ausgelassen, da HexIDE sie noch nicht originalgetreu speichern kann.",

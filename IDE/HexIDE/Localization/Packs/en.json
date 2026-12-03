@@ -1130,7 +1130,7 @@
     "Str.FindReplace.Msg.RegionSearched": "The specified region has been searched.",
     "Str.FindReplace.Msg.RegionSearchedOneReplacement": "The specified region has been searched. 1 replacement was made.",
     "Str.FindReplace.Msg.RegionSearchedReplacements": "The specified region has been searched. {0} replacements were made.",
-    "Str.FindReplace.Msg.NotFound": "The search text '{0}' was not found.",
+    "Str.FindReplace.Msg.SearchTextNotFound": "Search text is not found",
     "Str.FindReplace.Msg.ReadOnlyTextOnly": "The search text '{0}' appears only in read-only text, which Find skips because only the IDE changes it.",
     "Str.FindReplace.Msg.ReplacementsSkippingReadOnlyText": "{0} replacement(s) made; {1} match(es) skipped in read-only text, which only the IDE changes.",
     "Str.FindReplace.Msg.ReplacementsWithFilesLeftOut": "{0} replacement(s) made; {1} file(s) left out because HexIDE can't yet save them faithfully.",

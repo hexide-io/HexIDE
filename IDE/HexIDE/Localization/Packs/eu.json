@@ -1096,7 +1096,7 @@
     "Str.FindReplace.Msg.RegionSearched": "Zehaztutako eremuan bilatu da.",
     "Str.FindReplace.Msg.RegionSearchedOneReplacement": "Zehaztutako eremuan bilatu da. Ordezkapen 1 egin da.",
     "Str.FindReplace.Msg.RegionSearchedReplacements": "Zehaztutako eremuan bilatu da. {0} ordezkapen egin dira.",
-    "Str.FindReplace.Msg.NotFound": "Ez da aurkitu '{0}' bilaketa-testua.",
+    "Str.FindReplace.Msg.SearchTextNotFound": "Ez da aurkitu bilaketa-testua",
     "Str.FindReplace.Msg.ReadOnlyTextOnly": "Bilatutako '{0}' testua irakurtzeko soilik den testuan baino ez da agertzen; bilaketak saltatu egiten du, IDEak soilik aldatzen duelako.",
     "Str.FindReplace.Msg.ReplacementsSkippingReadOnlyText": "{0} ordezkapen egin dira; {1} bat-etortze saltatu dira irakurtzeko soilik den testuan, IDEak soilik aldatzen duenean.",
     "Str.FindReplace.Msg.ReplacementsWithFilesLeftOut": "{0} ordezkapen egin dira; {1} fitxategi baztertu dira, HexIDEk oraindik ezin dituelako zehaztasunez gorde.",
