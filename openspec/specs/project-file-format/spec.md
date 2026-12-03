@@ -247,6 +247,9 @@ The code window SHALL colour parentheses from the bracket reader (`IBracketReade
 or a comment (#3572). The code window and the archive view SHALL grey the lines conditional compilation leaves out, as the
 conditional-code reader (`IConditionalCodeReader`) gives them, and that reader SHALL NOT run or change the module (#3559).
 A function call in an `#If` SHALL read as 0, and a block whose branch can't be decided SHALL NOT be greyed.
+For a project contributed from an `.rdproj` path, the code window SHALL NOT use the reader to grey inactive lines in its
+modules. The editor SHALL fade the ranges the project's language server reports as Hints tagged Unnecessary (#5813).
+Before the server's first answer for a module, and when the server can't start, none of the module's lines SHALL be greyed.
 
 #### Scenario: A parenthesis in a string
 - **WHEN** a line holds `MsgBox "(" & Len(x)`
@@ -255,6 +258,16 @@ A function call in an `#If` SHALL read as 0, and a block whose branch can't be d
 #### Scenario: An `#If` that can't be decided
 - **WHEN** an `#If` condition comes to Null
 - **THEN** neither of its branches is greyed
+
+#### Scenario: A module in a contributed `.rdproj`
+- **WHEN** a module opens in a project contributed from an `.rdproj` path
+- **THEN** its inactive branches are faded when the server reports them as Hints tagged Unnecessary
+- **AND** the reader supplies no greying, including while the first server answer is pending
+- **AND** no line is greyed when the server can't start
+
+#### Scenario: A `.vbp` selects the RDCore target
+- **WHEN** a module opens in a `.vbp` with `[HexIDE] Targets=RDCore`
+- **THEN** the code window greys the inactive lines the reader gives it
 
 ### Requirement: The form designer SHALL reach a control class and its picture through the designer's interfaces
 The form designer SHALL reach what it asks of a control class through `IDesignerComponentClass`, and SHALL NOT reach the

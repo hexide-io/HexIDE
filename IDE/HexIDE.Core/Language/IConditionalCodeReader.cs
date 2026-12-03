@@ -16,6 +16,12 @@ public interface IConditionalCodeReader
 
     /// <summary>The target id a project's modules start on in the code window, or null for the reader's default.</summary>
     string? DefaultTarget(ProjectDefinition project) => null;
+
+    /// <summary>
+    /// Whether the project's language server reports the lines its <c>#If</c>s leave out, so the code window greys none
+    /// of its modules from this reader. False, the default, keeps the reader's greying.
+    /// </summary>
+    bool ServerGreys(ProjectDefinition project) => false;
 }
 
 /// <summary>What a module's <c>#If</c>s can name besides its own <c>#Const</c>s.</summary>

@@ -80,7 +80,8 @@ public partial class CodeEditorView
         var target = vm.ConditionalTargetId;
         // A CondComp line vb6.exe refuses stops the program before it runs, so no line can be said to be left out.
         var arguments = project is null ? ConditionalConstants.NoArguments : project.ConditionalArguments();
-        _inactiveLines = vm.ConditionalCode is { } reader && arguments is not null
+        _inactiveLines = vm.ConditionalCode is { } reader
+            && (project is null || !reader.ServerGreys(project)) && arguments is not null
             ? reader.InactiveLines(source, new ConditionalConstants(arguments)
             {
                 BuiltIns = twinBasic ? TwinBasicBuiltIns(vm.ConditionalTargetIndex == 4, project?.ProjectType) : null,

@@ -159,6 +159,20 @@ internal sealed class AddinLanguageEditingService : ILanguageEditing
             }
         }
 
+        public bool ServerGreys(ProjectDefinition project)
+        {
+            if (service.Find(languageId) is not { ConditionalCode: { } reader } registration) return false;
+            try
+            {
+                return reader.ServerGreys(project);
+            }
+            catch (Exception ex)
+            {
+                registration.ConditionalCodeThrew(ex);
+                return false;
+            }
+        }
+
         public IReadOnlyList<LineRange> InactiveLines(string source, ConditionalConstants constants)
         {
             if (service.Find(languageId) is not { ConditionalCode: { } reader } registration) return [];
