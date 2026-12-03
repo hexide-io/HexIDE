@@ -7,7 +7,8 @@ namespace HexIDE.Tests.Localization;
 public class ProcedureAttributesAccessKeyTests
 {
     private static readonly string[] Captions =
-        ["Name", "Description", "HelpContextId", "Advanced", "ProcedureId", "Hide", "UiDefault", "Apply"];
+        ["Name", "Description", "HelpContextId", "Advanced", "ProcedureId", "PropertyPage", "PropertyCategory",
+            "Hide", "UiDefault", "Apply"];
 
     private static string KeyOf(string caption) =>
         Regex.Match(caption, @"(?<!_)_(\p{L})").Groups[1].Value.ToUpperInvariant();
@@ -22,7 +23,7 @@ public class ProcedureAttributesAccessKeyTests
     [InlineData("zh-Hans")]
     [InlineData("zh-Hant")]
     public void CaptionsUseTheMeasuredKeys(string id) =>
-        Keys(InTreeLanguagePacks.Merged(id)).Should().Equal("N", "D", "C", "V", "I", "M", "U", "A");
+        Keys(InTreeLanguagePacks.Merged(id)).Should().Equal("N", "D", "C", "V", "I", "B", "G", "M", "U", "A");
 
     [Fact]
     public void CaptionKeysAreUniqueInEveryShippedPackAndRegion()
