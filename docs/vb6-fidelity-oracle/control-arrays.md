@@ -137,6 +137,50 @@ saved with Ctrl+S and read back from the `.frm`.
   - a control array made by naming or pasting a second control (that's #1397);
   - a handler whose other parameters are wrong, such as a MouseDown with a mistyped `Button`.
 
+### When F5 checks an event procedure's declaration: an empty one isn't, and a menu's Click is (2026-12-03, #6284, IDE, SP6)
+
+**Asked because** HexIDE's menus are to declare their Click event (#6284). HexIDE checks each control's event
+procedures against the event on entry to the form, and refuses one that doesn't match with VB6's compile error (from
+#4205 above). Would a menu's Click be checked too? And the first probes, with empty procedures, all ran: is the check
+the one #4205 measured?
+
+**How.** VB6 SP6's IDE (VB6.EXE 6.00.9782) in a clone of the oracle guest's console session, driven through the agent.
+Each case was a Standard EXE loaded from disk in a fresh vb6.exe, its `Form1` holding one control or menu and one
+procedure. F5 started it, or Ctrl+F5 where the table says. The IDE's windows were then read, and the running form's
+caption read after a key where the table says.
+
+| `Form1` holds | The procedure | Its body | What happened |
+|---|---|---|---|
+| `Text1` | `Text1_Change(X As Integer)` | empty | **Ran.** Typing `x` into `Text1` changed its text, and no error came |
+| `Text1` | the same | empty, Ctrl+F5 | **Ran** |
+| `Text1` | the same | `Me.Caption = "ran Change " & X` | **"Compile error: Procedure declaration does not match description of event or procedure having the same name"** at F5. Nothing ran |
+| `Text1` | `Text1_Change()` | `Me.Caption = "ran Change"` | Ran. Typing `x` set the caption to `ran Change` |
+| `Command1`, `Index = 0` | `Command1_Click()` | empty | **Ran,** with F5 and with Ctrl+F5 |
+| `Command1`, `Index = 0` | the same | `Me.Caption = "ran Click"` | **The compile error** at F5 |
+| a menu, `mnuFile` | `mnuFile_Click()` | empty | Ran |
+| a menu, `mnuFile` | `mnuFile_Click(X As Integer)` | empty | **Ran** |
+| a menu, `mnuFile` | the same | `Me.Caption = "ran Click"` | **The compile error** at F5 |
+| a menu array element, `mnuItem` with `Index = 0` | `mnuItem_Click()` | empty | **Ran** |
+| the same | the same | `Me.Caption = "ran Click"` | **The compile error** at F5 |
+| the same | `mnuItem_Click(Index As Integer)` | empty | Ran |
+| the same | the same | `Me.Caption = "ran Click " & Index` | Ran |
+
+**What this settles:**
+- **A menu's Click is checked as a control's events are.** An extra parameter, or a missing `Index` on an element of a
+  menu array, is the compile error at F5, and `Index As Integer` first runs.
+- **An empty procedure isn't checked.** Every mismatch above ran when the procedure held nothing, a control's as well as
+  a menu's, and the same mismatch with one statement in it was refused. So #4205's rows, which were refused, say
+  nothing about an empty procedure.
+- **Not measured:**
+  - a procedure holding only a comment or a blank line;
+  - whether an empty mismatched procedure is called when its event fires; `Text1`'s raised no error, but nothing in it
+    could show it ran;
+  - clicking a menu at run time. Alt+F, then Enter, were sent with the form running, and neither a menu nor a dialog
+    appeared, so that case says nothing.
+
+**In HexIDE.** A menu declares its Click in #6284, and the check then covers it. HexIDE checks an empty procedure too:
+#6318.
+
 ### For Each over a control array (2026-11-18, #4716)
 
 **The question.** One earlier row, in [a form-based game's runtime surface](a-form-based-games-runtime-surface.md),

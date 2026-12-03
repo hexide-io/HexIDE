@@ -123,3 +123,69 @@ gets the stub of its default event, the one a double-click writes. That rule is 
 controls; a control array whose elements have procedures; where the caret lands; the release build.
 
 **In HexIDE.** #6261.
+
+## What the code window counts as an object's event procedure (2026-12-03, #6297, #6284, design-time, IDE, SP6)
+
+**The question.** HexIDE finds an object's event procedure by searching the code for `Sub <object>_<event>`. That
+search also matches a longer procedure name and a comment (#6297). Does VB6 treat either as the event procedure? And
+does it treat a menu's `mnuFile_Click` as the menu's Click (#6284)?
+
+**The probe.** The same driver and guest as the section above, one fresh vb6.exe per case. Each `Form1` held one
+control or menu, and the code below after `Option Explicit`. The Object box was chosen as above: Ctrl+F2, Alt+Down,
+End, Enter. The Procedure box was reached with Ctrl+F2 and Tab, opened with Alt+Down, and chosen with a letter and
+Enter. The saved form was then read.
+
+| `Form1` holds | Its code before | Keys | Object box, Procedure box after | Its code after |
+|---|---|---|---|---|
+| Text1 | `Private Sub Text1_ChangeColour()`, holding a comment | Object box: End, Enter | `Text1`, `Change` | the procedure, an empty line, then `Private Sub Text1_Change()`, an empty line, `End Sub` |
+| Text1 | the comment line `' Sub Text1_Change is gone` | Object box: End, Enter | `Text1`, `Change` | the comment, then `Private Sub Text1_Change()` on the next line, an empty line, `End Sub` |
+| Text1 | `Text1_Click`, then `Text1_KeyDownHandler()`, each holding a comment | Object box: End, Enter | `Text1`, `Click` | as before |
+| | | then the Procedure box: `K`, Enter | `Text1`, `KeyDown` | both procedures, an empty line, then `Private Sub Text1_KeyDown(KeyCode As Integer, Shift As Integer)`, an empty line, `End Sub` |
+| a menu, `mnuFile` | `Private Sub mnuFile_Click()`, holding a comment | Down three times from the code's first line, into the procedure's body | `mnuFile`, `Click` | (not saved) |
+
+**What the rows say:**
+- **A longer name isn't the event's procedure.** `Text1_ChangeColour` didn't stop the Object box writing `Text1_Change`,
+  and `Text1_KeyDownHandler` didn't stop the Procedure box writing `Text1_KeyDown`.
+- **A comment isn't one either.** A comment naming `Sub Text1_Change` didn't stop the Object box writing it.
+- **Where the new procedure went differed.** After `End Sub` VB6 left an empty line before the new `Private Sub`, as
+  after `Option Explicit` in the section above. After the comment it left none. The rows don't say why, and no rule is
+  read from them.
+- **A menu's Click procedure is the menu's.** With the caret in `mnuFile_Click`'s body, the boxes showed `mnuFile` and
+  `Click`.
+
+**Not measured:** a designer double-click with either a longer name or a comment present; a comment inside a procedure;
+a longer name on the form's own events.
+
+**In HexIDE.** #6297 and #6284.
+
+## Down and Up in the code window's closed Object and Procedure boxes (2026-12-03, #6298, design-time, IDE, SP6)
+
+**The question.** In HexIDE, Down and Up on a closed box that has the focus step its entry, and each step counts as a
+choice, so each writes a stub (#6298). What does VB6 do?
+
+**The probe.** The same driver and guest. Each case's `Form1` held `Text1`, `Frame1` and `Command1`, or `Text1` alone,
+as the table says. Ctrl+F2 put the focus on the closed Object box, and Tab then moved it to the Procedure box. After
+each key both boxes were read with `CB_GETLBTEXT`, and at the end the code window's text was copied and the form saved.
+With the three controls, the Object box listed `(General)`, `Command1`, `Form`, `Frame1` and `Text1`.
+
+| `Form1` holds, and its code | Keys | Object box, Procedure box after each | Its code after |
+|---|---|---|---|
+| the three controls, no code | Ctrl+F2, then Down three times | `(General)`, `(Declarations)`; then `Command1`, `Click`; then `Form`, `Load` | as before, and the Object box's list was still open (a `ComboLBox` window) |
+| the same | Ctrl+F2, Down three times, then Escape | `Form`, `Load` after the Downs; `(General)`, `(Declarations)` after Escape | as before |
+| the same, after `Text1` was chosen with Alt+Down, End and Enter, which wrote `Text1_Change` | Ctrl+F2, then Up twice | `Text1`, `Change` each time, and no list opened | `Text1_Change` only |
+| `Text1` alone, with `Private Sub Text1_Change()` holding a comment, the caret in its body | Ctrl+F2 and Tab, then Down twice | `Text1`, `Change`; then `Text1`, `Change`; then `Text1`, `Click` | as before, and the list was still open |
+
+**What the rows say:**
+- **Down opens a closed box's list.** The first Down changed nothing that `CB_GETLBTEXT` read. The later ones moved
+  through the open list.
+- **Moving through the open list writes nothing.** The Object box passed `Command1` and `Form`, and the Procedure box
+  passed `Click`, and no stub was written. Escape went back to where the box had been. Enter, in the section above, is
+  what chose.
+- **Up on a closed box does nothing.** It neither stepped nor opened the list.
+- **While the Object box's list was open,** the Procedure box followed the highlighted object: it showed `Click` for
+  `Command1` and `Load` for the form.
+
+**Not measured:** the mouse wheel over either box; Up and Down once the list is open, beyond the rows above; Home, End,
+Page Up and Page Down on a closed box; F4.
+
+**In HexIDE.** #6298.
