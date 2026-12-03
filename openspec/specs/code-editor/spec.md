@@ -19,14 +19,35 @@ that the developer could not see them was a limitation of its code window, and t
 
 Tools → Procedure Attributes SHALL be enabled for an editable VB6 code window. It SHALL list public
 procedures, properties once, events and variables in name order, initially selecting the caret's member or
-the first entry. It SHALL edit description, Help Context ID, Procedure ID `(None)`/`(Default)`, Hide and
-User Interface Default, preserving loaded numeric IDs and unsupported attribute data. Apply and a member
+the first entry. It SHALL edit description, Help Context ID, Procedure ID, property page, property category,
+Hide and User Interface Default, preserving unsupported attribute data. Apply and a member
 selection change SHALL write pending values through the code window's protection as one undo step.
 Cancel SHALL discard pending values. The advanced fields SHALL be expandable, and User Interface Default
 SHALL be disabled for a `Sub` or `Function` and enabled for a variable, property or event in any module kind
 when its flags can be edited, as [measured in VB6](../../../docs/vb6-fidelity-oracle/member-attributes-where-vb6-attaches-them-and-what-its-ide-writes.md).
 A `Declare` is disabled by the same rule, and a UserControl's variable and event are enabled by it, as VB6
 does ([#6166](https://github.com/hexide-io/HexIDE/issues/6166)).
+
+Procedure ID SHALL offer the 22 entries in [VB6's dialog order](https://github.com/hexide-io/HexIDE/pull/6274).
+It SHALL accept those names ignoring case and plain decimal whole numbers from -2147483648 to 0. The
+dialog SHALL display a loaded ID by its listed name when available and by its stored number otherwise.
+Changing another field SHALL preserve the ID. The dialog SHALL refuse a newly assigned ID already held
+by a different member in the module and name that member ([#6281](https://github.com/hexide-io/HexIDE/issues/6281)).
+
+The advanced section SHALL enable the page and category fields for properties and public variables.
+It SHALL disable both fields for Subs, Functions, Declares and Events. The page list SHALL offer
+`(None)`, followed by the four measured standard pages and the project's pages in case-insensitive
+name order. The category field SHALL offer the measured standard categories and accept typed categories.
+The dialog SHALL refuse categories containing semicolons, quotation marks or control characters, and
+assignments of a page to a variable ([#6282](https://github.com/hexide-io/HexIDE/issues/6282)).
+
+A property SHALL store its page and category in `VB_ProcData.VB_Invoke_Property` as `"Page;Category"`,
+`"Page"`, or `";Category"`. A variable's category SHALL use `VB_VarProcData` in the same category-only
+form. Loading SHALL split the stored value on the first semicolon. An unknown page SHALL display as
+`(None)` and be omitted when the category is changed. The dialog SHALL preserve stored metadata during
+unrelated edits and refuse page or category edits to a stored category containing a semicolon.
+See [the saved-file measurements](https://github.com/hexide-io/HexIDE/pull/6274) and
+[the follow-up measurements](https://github.com/hexide-io/HexIDE/pull/6285).
 
 The English captions SHALL use the [measured VB6 access keys](../../../docs/vb6-fidelity-oracle/member-attributes-where-vb6-attaches-them-and-what-its-ide-writes.md#what-the-ide-writes).
 Access keys SHALL be unique among the dialog's captions in each shipped language and region.
@@ -84,6 +105,11 @@ the refusal line SHALL be empty.
 #### Scenario: Preserve unsupported metadata
 - **WHEN** Hide is cleared on a member with `VB_MemberFlags = "127c"` and a ProcData line
 - **THEN** flags SHALL become `"123c"` and the ProcData line SHALL remain in its measured position
+
+#### Scenario: Assign a typed Procedure ID and property metadata
+- **WHEN** the developer types `caption` as a property's Procedure ID, selects `StandardColor` and sets the category to `Appearance`
+- **THEN** the property SHALL receive `VB_ProcData.VB_Invoke_Property = "StandardColor;Appearance"` followed by `VB_UserMemId = -518`
+- **AND** Undo SHALL restore the previous buffer in one step
 
 #### Scenario: A fresh Let-then-Get property described and made the default
 - **WHEN** Description and Procedure ID `(Default)` are set together on a property with no run whose Let comes before its Get

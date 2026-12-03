@@ -22,7 +22,11 @@
                 </Expander.HeaderTemplate>
                 <StackPanel Spacing="8" Margin="0,8,0,0">
                     <Label Content="{DynamicResource Str.Dialog.ProcedureAttributes.ProcedureId}" Target="{CompiledBinding #ProcedureIdBox}" />
-                    <ComboBox Name="ProcedureIdBox" ItemsSource="{CompiledBinding ProcedureIds}" SelectedItem="{CompiledBinding ProcedureId, Mode=TwoWay}" HorizontalAlignment="Stretch" />
+                    <ComboBox Name="ProcedureIdBox" ItemsSource="{CompiledBinding ProcedureIds}" Text="{CompiledBinding ProcedureId, Mode=TwoWay}" IsEditable="True" IsTextSearchEnabled="False" HorizontalAlignment="Stretch" />
+                    <Label Content="{DynamicResource Str.Dialog.ProcedureAttributes.PropertyPage}" Target="{CompiledBinding #PropertyPageBox}" />
+                    <ComboBox Name="PropertyPageBox" ItemsSource="{CompiledBinding PropertyPages}" SelectedItem="{CompiledBinding PropertyPage, Mode=TwoWay}" IsEnabled="{CompiledBinding CanEditPropertyData}" HorizontalAlignment="Stretch" />
+                    <Label Content="{DynamicResource Str.Dialog.ProcedureAttributes.PropertyCategory}" Target="{CompiledBinding #PropertyCategoryBox}" />
+                    <ComboBox Name="PropertyCategoryBox" ItemsSource="{CompiledBinding PropertyCategories}" Text="{CompiledBinding PropertyCategory, Mode=TwoWay}" IsEditable="True" IsTextSearchEnabled="False" IsEnabled="{CompiledBinding CanEditPropertyData}" HorizontalAlignment="Stretch" />
                     <CheckBox Name="HideMemberBox" Content="{DynamicResource Str.Dialog.ProcedureAttributes.Hide}" IsChecked="{CompiledBinding Hide, Mode=TwoWay}" IsEnabled="{CompiledBinding CanEditFlags}" />
                     <CheckBox Content="{DynamicResource Str.Dialog.ProcedureAttributes.UiDefault}" IsChecked="{CompiledBinding UiDefault, Mode=TwoWay}" IsEnabled="{CompiledBinding CanEditUiDefault}" />
                 </StackPanel>

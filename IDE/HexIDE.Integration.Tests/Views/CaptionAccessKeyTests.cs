@@ -143,10 +143,41 @@ public class CaptionAccessKeyTests
         finally { window.Close(); }
     }
 
+    [AvaloniaTheory]
+    [InlineData(Key.B, PhysicalKey.B, "b", "PropertyPageBox")]
+    [InlineData(Key.G, PhysicalKey.G, "g", "PropertyCategoryBox")]
+    public void ProcedureAttributes_property_caption_keys_focus_their_inputs(Key key, PhysicalKey physicalKey,
+        string letter, string input)
+    {
+        var view = new ProcedureAttributesView
+        {
+            DataContext = new ProcedureAttributesViewModel("Public V As Long\r\n", 0, 0,
+                (_, _) => true, Substitute.For<ILocalizationService>(), [])
+            {
+                Advanced = true
+            }
+        };
+        var window = Open(view);
+        try
+        {
+            var combo = view.FindControl<ComboBox>(input).Should().BeOfType<ComboBox>().Which;
+            var captionKeys = view.GetVisualDescendants().OfType<AccessText>()
+                .Where(c => c.IsEffectivelyVisible && !string.IsNullOrEmpty(c.AccessKey))
+                .Select(c => c.AccessKey!.ToUpperInvariant());
+            captionKeys.Should().OnlyHaveUniqueItems();
+            view.FindControl<TextBox>("DescriptionBox")!.Focus().Should().BeTrue();
+            window.KeyPress(key, RawInputModifiers.Alt, physicalKey, letter);
+            window.KeyRelease(key, RawInputModifiers.Alt, physicalKey, letter);
+            Dispatcher.UIThread.RunJobs();
+            combo.IsKeyboardFocusWithin.Should().BeTrue();
+        }
+        finally { window.Close(); }
+    }
+
     private static ProcedureAttributesView CreateProcedureAttributesView() => new()
     {
         DataContext = new ProcedureAttributesViewModel("Public Sub ShowTotal()\r\nEnd Sub\r\n",
-            0, 0, (_, _) => true, Substitute.For<ILocalizationService>()),
+            0, 0, (_, _) => true, Substitute.For<ILocalizationService>(), []),
     };
 
     [AvaloniaFact]

@@ -272,8 +272,13 @@
     "Str.Dialog.ProcedureAttributes.Refused.DescriptionControl": "Descrição: caracteres de controle, exceto tabulações e quebras de linha, ainda não são aceitos.",
     "Str.Dialog.ProcedureAttributes.Refused.DescriptionDoubleByte": "Descrição: uma descrição com mais de 127 caracteres que contenha caracteres fora do conjunto ASCII ainda não é aceita.",
     "Str.Dialog.ProcedureAttributes.Refused.DescriptionEscape": "Descrição: esta descrição contém uma sequência de escape cujo significado ainda não foi verificado, por isso ainda não pode ser alterada.",
+    "Str.Dialog.ProcedureAttributes.Refused.ProcedureId": "ID do procedimento: digite um nome da lista ou um número inteiro entre -2147483648 e 0, sem espaços nem sinal de mais.",
+    "Str.Dialog.ProcedureAttributes.Refused.ProcedureIdNegativeOrZero": "O ID do procedimento deve ser um número negativo ou zero.",
+    "Str.Dialog.ProcedureAttributes.Refused.PropertyCategory": "Categoria da propriedade: pontos e vírgulas, aspas e caracteres de controle ainda não são aceitos.",
+    "Str.Dialog.ProcedureAttributes.Refused.PropertyData": "Página e categoria da propriedade: ainda não é possível alterar o valor salvo para este membro.",
     "Str.Dialog.ProcedureAttributes.Refused.HelpContextId": "O ID de contexto de ajuda deve ser um número não negativo.",
     "Str.Dialog.ProcedureAttributes.Refused.Flags": "Ocultar este membro e Padrão da interface do usuário: ainda não é possível ler o valor dos sinalizadores deste membro, por isso estas opções não podem ser alteradas.",
+    "Str.Dialog.ProcedureAttributes.PropertyPage": "Usar esta página no _Explorador de propriedades:",
     "Str.Dialog.ProcedureAttributes.Default": "(Padrão)",
     "Str.Dialog.ProcedureAttributes.UiDefault": "Padrão da interface do _usuário"
   }

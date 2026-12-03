@@ -228,21 +228,280 @@ public class ProcedureAttributesViewModelTests
     [AvaloniaFact]
     public void Existing_numeric_ID_is_shown_and_preserved_until_changed()
     {
-        var d = new Dialog("Public A As Long\n" + InsertAfterFirstLine(Source, "Attribute Total.VB_UserMemId = -520\n"));
+        var d = new Dialog("Public A As Long\n" + InsertAfterFirstLine(Source, "Attribute Total.VB_UserMemId = -600\n"));
         var view = new ViewLocator().Build(d.Model)!;
         view.DataContext = d.Model;
         var names = view.FindControl<ComboBox>("MemberName")!;
         var ids = view.FindControl<ComboBox>("ProcedureIdBox")!;
         names.SetCurrentValue(ComboBox.SelectedItemProperty, "Total");
-        d.ProcedureId.Should().Be("-520");
-        ids.SelectedItem.Should().Be("-520");
-        d.ProcedureIds.Should().Contain("-520");
+        d.ProcedureId.Should().Be("-600");
+        ids.Text.Should().Be("-600");
+        d.ProcedureIds.Should().NotContain("-600");
         d.Description = "Appearance";
         d.Apply();
-        d.Text.Should().Contain("Attribute Total.VB_UserMemId = -520\n");
+        d.Text.Should().Contain("Attribute Total.VB_UserMemId = -600\n");
         d.ProcedureId = d.None;
         d.Apply();
         d.Text.Should().NotContain("VB_UserMemId");
+    }
+
+    // VB6 6.00.9782 dialog measurements: https://github.com/hexide-io/HexIDE/pull/6274
+    // Typed and loaded values: https://github.com/hexide-io/HexIDE/pull/6285
+    private static readonly (string Name, int? Id)[] MeasuredProcedureIds =
+    [
+        ("(None)", null), ("(Default)", 0), ("Appearance", -520), ("AutoSize", -500),
+        ("BackColor", -501), ("BackStyle", -502), ("BorderColor", -503), ("BorderStyle", -504),
+        ("BorderWidth", -505), ("Caption", -518), ("DrawMode", -507), ("DrawStyle", -508),
+        ("DrawWidth", -509), ("Enabled", -514), ("FillColor", -510), ("FillStyle", -511),
+        ("Font", -512), ("ForeColor", -513), ("hWnd", -515), ("TabStop", -516), ("Text", -517),
+        ("RightToLeft", -611)
+    ];
+
+    public static TheoryData<string, int?> ProcedureIdCases =>
+        new(MeasuredProcedureIds.Select(entry => (entry.Name, entry.Id)));
+
+    [AvaloniaFact]
+    public void Procedure_ID_choices_follow_the_measured_order()
+    {
+        var d = new Dialog(Source);
+        d.ProcedureIds.Should().Equal(MeasuredProcedureIds.Select(entry => DisplayId(d, entry.Name)));
+    }
+
+    [AvaloniaTheory]
+    [MemberData(nameof(ProcedureIdCases))]
+    public void Listed_Procedure_ID_writes_its_measured_value(string name, int? id)
+    {
+        var previous = id is null ? "Attribute Total.VB_UserMemId = 0\n" : "";
+        var d = new Dialog(InsertAfterFirstLine(Source, previous));
+        d.ProcedureId = DisplayId(d, name);
+        d.Apply();
+        d.Text.Should().Be(id is null ? Source
+            : InsertAfterFirstLine(Source, FormattableString.Invariant($"Attribute Total.VB_UserMemId = {id}\n")));
+    }
+
+    private static string DisplayId(Dialog d, string name) => name switch
+    {
+        "(None)" => d.None,
+        "(Default)" => d.Default,
+        _ => name
+    };
+
+    [AvaloniaTheory]
+    [InlineData("Caption", "-518")]
+    [InlineData("BackColor", "-501")]
+    public void A_variable_uses_the_same_Procedure_ID_choices(string name, string expected)
+    {
+        var d = new Dialog("Public V As Long\n");
+        d.ProcedureId = name;
+        d.Apply();
+        d.Text.Should().Be($"Public V As Long\nAttribute V.VB_VarUserMemId = {expected}\n");
+    }
+
+    [AvaloniaTheory]
+    [InlineData("-520", "Appearance")]
+    [InlineData("-600", "-600")]
+    public void A_stored_Procedure_ID_shows_the_entry_or_the_number(string id, string shown)
+    {
+        var source = InsertAfterFirstLine(Source, $"Attribute Total.VB_UserMemId = {id}\n");
+        var d = new Dialog(source);
+        d.ProcedureId.Should().Be(shown);
+        d.Description = "Total";
+        d.Apply();
+        d.Text.Should().Contain($"Attribute Total.VB_UserMemId = {id}\n");
+    }
+
+    [AvaloniaTheory]
+    [InlineData("-600", "-600", "-600")]
+    [InlineData("-2147483648", "-2147483648", "-2147483648")]
+    [InlineData("Caption", "-518", "Caption")]
+    [InlineData("caption", "-518", "Caption")]
+    [InlineData("0", "0", "(Default)")]
+    public void Typed_Procedure_ID_writes_a_decimal_and_loads_as_the_matching_entry(string input, string id, string shown)
+    {
+        var d = new Dialog(Source);
+        d.ProcedureId = input;
+        d.Apply();
+        d.Text.Should().Be(InsertAfterFirstLine(Source, $"Attribute Total.VB_UserMemId = {id}\n"));
+        d.ProcedureId.Should().Be(DisplayId(d, shown));
+    }
+
+    [AvaloniaTheory]
+    [InlineData("5")]
+    [InlineData("abc")]
+    public void A_positive_ID_or_unknown_name_shows_the_measured_refusal(string input)
+    {
+        var d = new Dialog(Source);
+        d.ProcedureId = input;
+        d.CanApply.Should().BeFalse();
+        d.Refusal.Should().Be("Procedure ID must be a negative number or zero.");
+        d.Apply();
+        d.Text.Should().Be(Source);
+    }
+
+    [AvaloniaTheory]
+    [InlineData("(Default)", "0")]
+    [InlineData("0", "0")]
+    [InlineData("Caption", "-518")]
+    [InlineData("-600", "-600")]
+    public void A_Procedure_ID_already_held_by_another_member_is_refused(string input, string id)
+    {
+        var source = $"Public Holder As Long\nAttribute Holder.VB_VarUserMemId = {id}\n" + Source;
+        var d = new Dialog(source) { SelectedName = "Total" };
+        d.ProcedureId = DisplayId(d, input);
+        d.CanApply.Should().BeFalse();
+        d.Refusal.Should().Contain("Holder").And.Contain("#6281");
+        d.Apply();
+        d.Text.Should().Be(source);
+    }
+
+    [AvaloniaFact]
+    public void A_Procedure_ID_on_another_accessor_belongs_to_that_property()
+    {
+        var source = InsertAfterFirstLine(LetGet, "Attribute Rate.VB_UserMemId = -518\n") + Source;
+        var d = new Dialog(source) { SelectedName = "Total", ProcedureId = "Caption" };
+        d.CanApply.Should().BeFalse();
+        d.Refusal.Should().Contain("Rate").And.Contain("#6281");
+        d.Apply();
+        d.Text.Should().Be(source);
+    }
+
+    [AvaloniaTheory]
+    [InlineData("StandardColor", "(None)", "StandardColor")]
+    [InlineData("StandardDataFormat", "(None)", "StandardDataFormat")]
+    [InlineData("StandardFont", "(None)", "StandardFont")]
+    [InlineData("StandardPicture", "(None)", "StandardPicture")]
+    [InlineData("ZPage", "(None)", "ZPage")]
+    [InlineData("(None)", "Appearance", ";Appearance")]
+    [InlineData("(None)", "Behavior", ";Behavior")]
+    [InlineData("(None)", "Data", ";Data")]
+    [InlineData("(None)", "DDE", ";DDE")]
+    [InlineData("(None)", "Font", ";Font")]
+    [InlineData("(None)", "List", ";List")]
+    [InlineData("(None)", "Misc", ";Misc")]
+    [InlineData("(None)", "Position", ";Position")]
+    [InlineData("(None)", "Scale", ";Scale")]
+    [InlineData("(None)", "Text", ";Text")]
+    [InlineData("(None)", "Custom", ";Custom")]
+    [InlineData("StandardColor", "Appearance", "StandardColor;Appearance")]
+    public void A_page_or_category_writes_its_measured_value_and_clears(string page, string category, string expected)
+    {
+        var d = new Dialog(Source, propertyPages: ["ZPage"]);
+        d.PropertyPage = page == "(None)" ? d.None : page;
+        d.PropertyCategory = category == "(None)" ? d.None : category;
+        d.Apply();
+        d.Text.Should().Be(InsertAfterFirstLine(Source,
+            $"Attribute Total.VB_ProcData.VB_Invoke_Property = \"{expected}\"\n"));
+        d.PropertyPage = d.None;
+        d.PropertyCategory = d.None;
+        d.Apply();
+        d.Text.Should().Be(Source);
+    }
+
+    [AvaloniaFact]
+    public void The_page_list_sorts_project_pages_among_the_standard_pages_ignoring_case()
+    {
+        var d = new Dialog(Source, propertyPages: ["wPage", "XPage", "ZPage", "PropertyPage1", "Vpage"]);
+        d.PropertyPages.Should().Equal(d.None, "PropertyPage1", "StandardColor", "StandardDataFormat",
+            "StandardFont", "StandardPicture", "Vpage", "wPage", "XPage", "ZPage");
+        d.PropertyCategories.Should().Equal(d.None, "Appearance", "Behavior", "Data", "DDE", "Font",
+            "List", "Misc", "Position", "Scale", "Text");
+    }
+
+    [AvaloniaFact]
+    public void A_variable_category_writes_VarProcData_in_variable_order()
+    {
+        const string source = "Public V As Long\nAttribute V.VB_VarUserMemId = -518\nAttribute V.VB_VarHelpID = 42\n";
+        var d = new Dialog(source) { PropertyCategory = "Behavior" };
+        d.Apply();
+        d.Text.Should().Be("Public V As Long\nAttribute V.VB_VarUserMemId = -518\n"
+            + "Attribute V.VB_VarProcData = \";Behavior\"\nAttribute V.VB_VarHelpID = 42\n");
+    }
+
+    [AvaloniaTheory]
+    [InlineData("StandardColor;Appearance", "StandardColor", "Appearance")]
+    [InlineData("StandardColor", "StandardColor", "(None)")]
+    [InlineData(";Custom", "(None)", "Custom")]
+    [InlineData("a;b;c", "(None)", "b;c")]
+    [InlineData("NoSuchPage;Behavior", "(None)", "Behavior")]
+    public void Loaded_page_and_category_split_on_the_first_semicolon(string stored, string page, string category)
+    {
+        var d = new Dialog(InsertAfterFirstLine(Source, $"Attribute Total.VB_ProcData.VB_Invoke_Property = \"{stored}\"\n"));
+        d.PropertyPage.Should().Be(page == "(None)" ? d.None : page);
+        d.PropertyCategory.Should().Be(category == "(None)" ? d.None : category);
+    }
+
+    [AvaloniaFact]
+    public void A_loaded_variable_category_is_shown()
+    {
+        var d = new Dialog("Public V As Long\nAttribute V.VB_VarProcData = \";Behavior\"\n");
+        d.PropertyCategory.Should().Be("Behavior");
+    }
+
+    [AvaloniaFact]
+    public void Editing_a_category_drops_an_unknown_page_but_unrelated_edits_keep_it()
+    {
+        var d = new Dialog(InsertAfterFirstLine(Source,
+            "Attribute Total.VB_ProcData.VB_Invoke_Property = \"NoSuchPage;Behavior\"\n"));
+        d.Description = "Total";
+        d.Apply();
+        d.Text.Should().Contain("Attribute Total.VB_ProcData.VB_Invoke_Property = \"NoSuchPage;Behavior\"\n");
+        d.PropertyCategory = "Data";
+        d.Apply();
+        d.Text.Should().Contain("Attribute Total.VB_ProcData.VB_Invoke_Property = \";Data\"\n")
+            .And.NotContain("NoSuchPage");
+    }
+
+    [AvaloniaTheory]
+    [InlineData("a;b")]
+    [InlineData("a\"b")]
+    [InlineData("a\nb")]
+    public void An_unmeasured_category_is_refused(string category)
+    {
+        var d = new Dialog(Source) { PropertyCategory = category };
+        d.CanApply.Should().BeFalse();
+        d.ShowsRefusal("Str.Dialog.ProcedureAttributes.Refused.PropertyCategory");
+        d.Apply();
+        d.Text.Should().Be(Source);
+    }
+
+    [AvaloniaFact]
+    public void An_opaque_loaded_category_blocks_page_and_category_edits_only()
+    {
+        const string line = "Attribute Total.VB_ProcData.VB_Invoke_Property = \"a;b;c\"\n";
+        var d = new Dialog(InsertAfterFirstLine(Source, line)) { PropertyPage = "StandardColor" };
+        d.CanApply.Should().BeFalse();
+        d.ShowsRefusal("Str.Dialog.ProcedureAttributes.Refused.PropertyData");
+        d.PropertyPage = d.None;
+        d.PropertyCategory = "Appearance";
+        d.CanApply.Should().BeFalse();
+        d.PropertyCategory = "b;c";
+        d.Description = "Total";
+        d.Apply();
+        d.Text.Should().Contain("VB_Description = \"Total\"").And.Contain(line);
+    }
+
+    [AvaloniaFact]
+    public void A_page_on_a_variable_is_refused()
+    {
+        const string source = "Public V As Long\n";
+        var d = new Dialog(source) { PropertyPage = "StandardColor" };
+        d.CanApply.Should().BeFalse();
+        d.ShowsRefusal("Str.Dialog.ProcedureAttributes.Refused.VariablePropertyPage");
+        d.Apply();
+        d.Text.Should().Be(source);
+    }
+
+    [AvaloniaTheory]
+    [InlineData("Public Sub S()\nEnd Sub\n", false)]
+    [InlineData("Public Function F() As Long\nEnd Function\n", false)]
+    [InlineData("Public Declare Function GetTickCount Lib \"kernel32\" () As Long\n", false)]
+    [InlineData("Public Event E()\n", false)]
+    [InlineData("Public V As Long\n", true)]
+    [InlineData(Source, true)]
+    public void Page_and_category_are_enabled_only_for_properties_and_variables(string source, bool enabled)
+    {
+        var d = new Dialog(source);
+        d.CanEditPropertyData.Should().Be(enabled);
     }
 
     [AvaloniaTheory]
@@ -431,9 +690,13 @@ public class ProcedureAttributesViewModelTests
     }
 
     [AvaloniaTheory]
-    [InlineData("-4")]
+    [InlineData("-2147483649")]
+    [InlineData(" -600")]
+    [InlineData("-600 ")]
+    [InlineData("+0")]
+    [InlineData("-600.0")]
     [InlineData("0: Stop")]
-    public void A_procedure_ID_outside_the_offered_choices_is_refused(string id)
+    public void An_unmeasured_Procedure_ID_format_or_range_is_refused(string id)
     {
         var d = new Dialog(Source);
         d.ProcedureId = id;
@@ -558,11 +821,16 @@ public class ProcedureAttributesViewModelTests
         public bool ReadOnly;
         public string Text => Document.Text;
         private readonly Func<string, IReadOnlyList<TextChange>, bool> write;
-        public Dialog(string source, int caret = 0, int prefixLength = 0)
+        public Dialog(string source, int caret = 0, int prefixLength = 0, string[]? propertyPages = null)
         {
             Document = new TextDocument(source);
             var localization = Substitute.For<ILocalizationService>();
-            localization.GetString(Arg.Any<string>()).Returns(c => c.Arg<string>());
+            localization.GetString(Arg.Any<string>()).Returns(c => c.Arg<string>() switch
+            {
+                "Str.Dialog.ProcedureAttributes.Refused.ProcedureIdNegativeOrZero" or
+                "Str.Dialog.ProcedureAttributes.Refused.DuplicateProcedureId" => InTreeLanguagePacks.Merged("en")[c.Arg<string>()],
+                var key => key
+            });
             var protection = new CodeWindowReadOnlySections(Document, () => ReadOnly,
                 () => ReadOnlyRegions.Of(Document.Text, prefixLength), () => [], null);
             var type = typeof(CodeEditorViewModel).Assembly.GetType("HexIDE.Forms.ViewModels.ProcedureAttributesViewModel");
@@ -570,16 +838,27 @@ public class ProcedureAttributesViewModelTests
             write = (expected, edits) =>
                 (bool)typeof(CodeWindowReadOnlySections).GetMethod("WriteMemberAttributes", BindingFlags.Instance | BindingFlags.NonPublic)!
                     .Invoke(protection, [expected, prefixLength, edits])!;
-            vm = Activator.CreateInstance(type!, [source, prefixLength, caret, write, localization])!;
+            var arguments = new object[] { source, prefixLength, caret, write, localization };
+            if (type!.GetConstructors().Single().GetParameters().Length == 6)
+                arguments = [.. arguments, propertyPages ?? []];
+            vm = Activator.CreateInstance(type, arguments)!;
         }
         public bool Write(string expected, IReadOnlyList<TextChange> edits) => write(expected, edits);
-        private T Get<T>(string name) => (T)vm.GetType().GetProperty(name)!.GetValue(vm)!;
-        private void Set(string name, object value) => vm.GetType().GetProperty(name)!.SetValue(vm, value);
+        private PropertyInfo Property(string name)
+        {
+            var property = vm.GetType().GetProperty(name);
+            property.Should().NotBeNull($"{name} is a Procedure Attributes field");
+            return property!;
+        }
+        private T Get<T>(string name) => (T)Property(name).GetValue(vm)!;
+        private void Set(string name, object value) => Property(name).SetValue(vm, value);
         public void Invoke(string name) => vm.GetType().GetMethod(name)!.Invoke(vm, null);
         public void Apply() => Invoke("ApplyChanges");
         public string Description { get => Get<string>(nameof(Description)); set => Set(nameof(Description), value); }
         public decimal HelpContextId { get => Get<decimal>(nameof(HelpContextId)); set => Set(nameof(HelpContextId), value); }
         public string ProcedureId { get => Get<string>(nameof(ProcedureId)); set => Set(nameof(ProcedureId), value); }
+        public string PropertyPage { get => Get<string>(nameof(PropertyPage)); set => Set(nameof(PropertyPage), value); }
+        public string PropertyCategory { get => Get<string>(nameof(PropertyCategory)); set => Set(nameof(PropertyCategory), value); }
         public string SelectedName { get => Get<string>(nameof(SelectedName)); set => Set(nameof(SelectedName), value); }
         public bool Hide { set => Set(nameof(Hide), value); }
         public bool UiDefault { set => Set(nameof(UiDefault), value); }
@@ -595,6 +874,9 @@ public class ProcedureAttributesViewModelTests
         public bool CanEditUiDefault => Get<bool>(nameof(CanEditUiDefault));
         public IReadOnlyList<string> Members => Get<IReadOnlyList<string>>(nameof(Members));
         public IReadOnlyList<string> ProcedureIds => Get<IReadOnlyList<string>>(nameof(ProcedureIds));
+        public IReadOnlyList<string> PropertyPages => Get<IReadOnlyList<string>>(nameof(PropertyPages));
+        public IReadOnlyList<string> PropertyCategories => Get<IReadOnlyList<string>>(nameof(PropertyCategories));
+        public bool CanEditPropertyData => Get<bool>(nameof(CanEditPropertyData));
         public void SetAll() { Description = "Total"; HelpContextId = 42; ProcedureId = Default; Hide = true; UiDefault = true; }
         public void ClearAll() { Description = ""; HelpContextId = 0; ProcedureId = None; Hide = false; UiDefault = false; }
         public void SetField(string field, string value) => Set(field, field switch
