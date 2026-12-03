@@ -1081,6 +1081,7 @@
     "Str.Tool.LanguageServers.SendingNothing": "ドキュメント同期を通知しなかったため、HexIDE はこのサーバーにドキュメントを送信していません。",
     "Str.Tool.LanguageServers.Problem.GlobalCapture": "{0} はすべての接続に適用される上限のため、ファイルの最上位からのみ読み取られます。このエントリの値は無視されました。",
     "Str.Tool.LanguageServers.Problem.ArgumentsUnknown": "「{0}」は「{1}」を指定していますが、その ID のサーバーはありません。この引数は無視されました。",
+    "Str.Tool.LanguageServers.Problem.OverlayWaiting": "構成は {1} が登録する言語サーバー '{0}' を調整します。まだ登録されていないため、調整は登録を待っています。",
     "Str.Tool.LanguageServers.Problem.ArgumentsNoProcess": "「{0}」は「{1}」を指定していますが、HexIDE はそのサーバーに接続するだけで、プロセスは起動しません。この引数は無視されました。",
     "Str.Tool.LanguageServers.Problem.ArgumentsString": "「{1}」の「{0}」は、エントリ自体の引数と同様に、コマンドライン文字列である必要があります。この引数は無視されました。",
     "Str.Tool.LanguageServers.Problem.ArgumentsArray": "「{1}」の「{0}」は、エントリ自体の引数と同様に、文字列の配列である必要があります。この引数は無視されました。",

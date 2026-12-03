@@ -1047,6 +1047,7 @@
     "Str.Tool.LanguageServers.SendingNothing": "Serveris nepaskelbė dokumentų sinchronizavimo galimybės, todėl HexIDE jam nesiunčia dokumentų.",
     "Str.Tool.LanguageServers.Problem.GlobalCapture": "{0} yra bendra visų ryšių riba, todėl ši reikšmė skaitoma tik aukščiausiame failo lygyje. Šio įrašo reikšmės nepaisoma.",
     "Str.Tool.LanguageServers.Problem.ArgumentsUnknown": "„{0}“ nurodo „{1}“, bet nėra serverio su tokiu identifikatoriumi. Šių argumentų nepaisoma.",
+    "Str.Tool.LanguageServers.Problem.OverlayWaiting": "Konfigūracija koreguoja „{0}“ – kalbos serverį, kurį registruoja {1}. Jis neužregistruotas, todėl koregavimas jo laukia.",
     "Str.Tool.LanguageServers.Problem.ArgumentsNoProcess": "„{0}“ nurodo „{1}“, prie kurio HexIDE prisijungia, bet kurio proceso nepaleidžia. Šių argumentų nepaisoma.",
     "Str.Tool.LanguageServers.Problem.ArgumentsString": "„{0}“, skirtas „{1}“, turi būti komandų eilutės eilutė, kaip ir paties įrašo argumentai. Šių argumentų nepaisoma.",
     "Str.Tool.LanguageServers.Problem.ArgumentsArray": "„{0}“, skirtas „{1}“, turi būti eilučių masyvas, kaip ir paties įrašo argumentai. Šių argumentų nepaisoma.",

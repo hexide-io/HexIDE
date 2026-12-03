@@ -1067,6 +1067,7 @@
     "Str.Tool.LanguageServers.SendingNothing": "No anunció sincronización de documentos, así que HexIDE no le envía ningún documento.",
     "Str.Tool.LanguageServers.Problem.GlobalCapture": "{0} es un límite para el conjunto de todas las conexiones, por lo que solo se lee en el nivel superior del archivo. Se ha ignorado el valor de esta entrada.",
     "Str.Tool.LanguageServers.Problem.ArgumentsUnknown": "\"{0}\" hace referencia a '{1}', pero ningún servidor tiene ese identificador. Se han ignorado los argumentos.",
+    "Str.Tool.LanguageServers.Problem.OverlayWaiting": "La configuración ajusta '{0}', el servidor de lenguaje que registra {1}. No está registrado, así que el ajuste lo espera.",
     "Str.Tool.LanguageServers.Problem.ArgumentsNoProcess": "\"{0}\" hace referencia a '{1}', al que HexIDE se conecta sin iniciar ningún proceso. Se han ignorado los argumentos.",
     "Str.Tool.LanguageServers.Problem.ArgumentsString": "\"{0}\" para '{1}' debe ser una cadena de línea de comandos, como los argumentos de la propia entrada. Se han ignorado los argumentos.",
     "Str.Tool.LanguageServers.Problem.ArgumentsArray": "\"{0}\" para '{1}' debe ser una matriz de cadenas, como los argumentos de la propia entrada. Se han ignorado los argumentos.",

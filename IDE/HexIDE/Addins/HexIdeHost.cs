@@ -132,7 +132,8 @@ internal sealed class HexIdeHost(
                 },
             };
         }
-        var connection = languageServers.Register(server, origin.Title, origin.Id, origin.PublisherNamespaces);
+        var connection = languageServers.Register(server, origin.Title, origin.Id, origin.PublisherNamespaces,
+            RegistrationGrants.HoldsLanguageServer(server.Entry, origin));
         optionsService.TrackServer(origin.Id, string.IsNullOrWhiteSpace(server.Entry.DisplayName) ? connection.Id : server.Entry.DisplayName, connection,
             origin.IsComposed);
         if (Registry is AddinRegistry owner) owner.TrackContribution(origin, connection);
