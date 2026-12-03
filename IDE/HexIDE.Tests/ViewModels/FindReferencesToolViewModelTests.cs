@@ -38,8 +38,8 @@ public class FindReferencesToolViewModelTests
 
     private FindReferencesToolViewModel Create() => new(client, editors, projects, documents, localization);
     private static Location At(ModuleDefinition module) => new(DocumentWireName.For(DocumentIdentity.For(module)),
-        new LspRange(new Position(FormCodeText.LineBreaks(FormCodeText.Prefix(module)), 5),
-            new Position(FormCodeText.LineBreaks(FormCodeText.Prefix(module)), 10)));
+        new LspRange(new Position(HexIDE.Language.CodeBufferText.LineBreaks(ProjectFormats.Of(module.Owner).CodePrefix(module)), 5),
+            new Position(HexIDE.Language.CodeBufferText.LineBreaks(ProjectFormats.Of(module.Owner).CodePrefix(module)), 10)));
 
     [Theory]
     [InlineData(true, false)]

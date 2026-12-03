@@ -250,7 +250,7 @@ public class CodeEditorUndoTests : IDisposable
         vm.Document.Insert(vm.Document.TextLength, "Dim x As Long\r\n");
 
         module.UpdateCode("Public Sub Main()\r\nEnd Sub\r\n");
-        vm.ReloadFrom(HexIDE.Runtime.Serialization.FormCodeText.Prefix(module), module.Code);
+        vm.ReloadFrom(ProjectFormats.Of(module.Owner).CodePrefix(module), module.Code);
 
         vm.Document.UndoStack.CanUndo.Should().BeFalse();
         vm.Document.UndoStack.CanRedo.Should().BeFalse();
