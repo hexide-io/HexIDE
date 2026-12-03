@@ -596,11 +596,31 @@ and `ClientWidth = 4800`, less the line left out:
 - **The run read** a scale of 4560 by 3015 for every form missing `ClientWidth` or `ClientHeight`. With
   `StartUpPosition = 0`, it read the form's `Left` and `Top` as 0, not 3000 and 4000.
 
+**No `Client` lines at all.** Two more forms, measured the same way after the rows above:
+
+| The form's file | The run read | Ctrl+S saved |
+|---|---|---|
+| `Caption`, `LinkTopic` and `StartUpPosition = 3`, and no `Client` lines | a scale of 4560 by 3015 | `ClientHeight = 3015`, `ClientLeft = 120`, `ClientTop = 465` and `ClientWidth = 4560`, with `ScaleHeight = 3015` and `ScaleWidth = 4560` |
+| An MDI child: `Caption` and `MDIChild = -1`, and no `Client` lines | a scale of 6765 by 3420, in each of three runs | the same four `Client` lines and two `Scale` lines |
+
+- **The MDI child's project** started on it (`Startup="Form1"`), and its MDIForm1 gave `ClientWidth = 9015` and
+  `ClientHeight = 6015`.
+- **Its designer showed it at 0, 0 and 4800 × 3600** on the toolbar, and the Properties window read `Height` as 3600.
+  Ctrl+S from that designer saved the lines, and the guest's write time for `Form1.frm` changed.
+- **Ctrl+S straight after the run didn't save it.** The run ended with MDIForm1 unloaded, and Ctrl+S then saved
+  MDIForm1 and left `Form1.frm` without the lines. A try that opened Form1's designer before the run left it the same.
+  Only opening the designer after the run saved Form1.
+
+So every form missing `ClientWidth` or `ClientHeight`, an MDI child included, took VB6's four values, whatever its other
+`Client` lines said.
+
 **What resisted explanation.**
 - **The scroll bars differ from Controls.Add's.** Controls.Add makes them 1200 × 240 and 240 × 1200 (*What Add makes*),
   but loaded here with no size lines they were 1275 × 255 and 255 × 1275. The other classes match Add's 1200 × 480,
   its ListBox rule and its ComboBox's 315.
 - **An Arial 12 ComboBox held and saved 315,** the height of the default font's.
+- **The MDI child ran at 6765 by 3420.** Its MDIForm1's client area was 9015 by 6015, and how the one follows from
+  the other wasn't measured.
 
 **Found along the way.**
 - **A ListBox given `Height = 765` held and saved 645,** whole rows in MS Sans Serif 8.25.
