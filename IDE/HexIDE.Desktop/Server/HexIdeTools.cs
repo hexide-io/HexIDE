@@ -132,7 +132,8 @@ internal sealed class HexIdeTools(IdeContext ctx, IHttpContextAccessor? httpCont
                + "Information or Hint, as the server reported it, or Unknown when the server sent none. "
                + "'line' and 'column' are 1-based, and the line is counted from the top of the file with its header "
                + "included, as the code window numbers it; a VB6 compiler error is converted to that numbering. "
-               + "Only OPEN documents are analysed, by a server that starts on the first one of its language. "
+               + "A server starts on the first open document of its language and analyses open documents; "
+               + "one that offers workspace diagnostics also reports closed ones, listed here like the rest. "
                + "'analysed' lists, by uri, the documents whose diagnostics are in, clean ones included, and 'note' says "
                + "why the list is empty or what has not been analysed yet: no server started, or a document "
                + "opened or edited and still being analysed.")]
