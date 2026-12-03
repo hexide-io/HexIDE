@@ -23,9 +23,11 @@ public partial class FindReplaceViewModelTests : IDisposable
     public void Dispose()
     {
         foreach (var editor in _findOpen) editor.Dispose();
+        RunningProgram.WrittenHandlers = _writtenHandlersBefore;
         GC.SuppressFinalize(this);
     }
 
+    private readonly Action<string>? _writtenHandlersBefore = RunningProgram.WrittenHandlers;
     private readonly IProjectManager _findProjects = Substitute.For<IProjectManager>();
     private readonly IEditorService _findEditors = Substitute.For<IEditorService>();
     private ProjectDefinition? _selectedFindProject;

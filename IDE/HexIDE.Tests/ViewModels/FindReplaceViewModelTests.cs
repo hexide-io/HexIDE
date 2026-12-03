@@ -1436,6 +1436,19 @@ public partial class FindReplaceViewModelTests
         sut.FindNextInCodeCommand.CanExecute(null).Should().BeTrue();
     }
 
+    [AvaloniaFact]
+    public void Find_replace_fixture_restores_the_program_output_handlers()
+    {
+        var before = RunningProgram.WrittenHandlers;
+        using (var fixture = new FindReplaceViewModelTests())
+        {
+            _ = CreateMainViewViewModel(Substitute.For<IFindReplaceService>());
+            RunningProgram.WrittenHandlers.Should().NotBeSameAs(before, "the main view subscribes to program output");
+        }
+
+        RunningProgram.WrittenHandlers.Should().BeSameAs(before);
+    }
+
     private static MainViewViewModel CreateMainViewViewModel(IFindReplaceService findReplace)
         => CreateMainViewViewModel(findReplace, null);
 
