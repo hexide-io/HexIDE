@@ -1047,6 +1047,7 @@
     "Str.Tool.LanguageServers.SendingNothing": "문서 동기화를 알리지 않았으므로 HexIDE는 이 서버에 문서를 보내지 않습니다.",
     "Str.Tool.LanguageServers.Problem.GlobalCapture": "{0}은(는) 모든 연결에 적용되는 상한이므로 파일의 최상위에서만 읽습니다. 이 항목의 값은 무시되었습니다.",
     "Str.Tool.LanguageServers.Problem.ArgumentsUnknown": "\"{0}\"이(가) '{1}'을(를) 가리키지만 해당 ID의 서버가 없습니다. 이 인수는 무시되었습니다.",
+    "Str.Tool.LanguageServers.Problem.OverlayWaiting": "구성이 {1}이(가) 등록하는 언어 서버 '{0}'을(를) 조정합니다. 아직 등록되지 않았으므로 조정은 등록을 기다립니다.",
     "Str.Tool.LanguageServers.Problem.ArgumentsNoProcess": "\"{0}\"이(가) '{1}'을(를) 가리키지만 HexIDE는 이 서버에 연결만 하고 프로세스를 시작하지 않습니다. 이 인수는 무시되었습니다.",
     "Str.Tool.LanguageServers.Problem.ArgumentsString": "'{1}'의 \"{0}\"은(는) 항목 자체의 인수와 마찬가지로 명령줄 문자열이어야 합니다. 이 인수는 무시되었습니다.",
     "Str.Tool.LanguageServers.Problem.ArgumentsArray": "'{1}'의 \"{0}\"은(는) 항목 자체의 인수와 마찬가지로 문자열 배열이어야 합니다. 이 인수는 무시되었습니다.",

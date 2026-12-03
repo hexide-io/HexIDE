@@ -1061,6 +1061,7 @@
     "Str.Tool.LanguageServers.SendingNothing": "它未宣告文件同步，因此 HexIDE 不會傳送任何文件給它。",
     "Str.Tool.LanguageServers.Problem.GlobalCapture": "{0} 是所有連線共用的上限，因此只會從檔案的最上層讀取。此項目中的值已忽略。",
     "Str.Tool.LanguageServers.Problem.ArgumentsUnknown": "「{0}」指定了「{1}」，但沒有任何伺服器使用此 ID。這些引數已忽略。",
+    "Str.Tool.LanguageServers.Problem.OverlayWaiting": "設定調整了 {1} 註冊的語言伺服器「{0}」。該伺服器尚未註冊，因此調整正在等候。",
     "Str.Tool.LanguageServers.Problem.ArgumentsNoProcess": "「{0}」指定了「{1}」，HexIDE 會連線至它，但不會為它啟動處理程序。這些引數已忽略。",
     "Str.Tool.LanguageServers.Problem.ArgumentsString": "「{1}」的「{0}」必須是命令列字串，與該項目本身的引數格式相同。這些引數已忽略。",
     "Str.Tool.LanguageServers.Problem.ArgumentsArray": "「{1}」的「{0}」必須是字串陣列，與該項目本身的引數格式相同。這些引數已忽略。",

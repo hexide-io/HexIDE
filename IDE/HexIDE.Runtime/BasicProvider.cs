@@ -142,7 +142,30 @@ public sealed class BasicProvider : IAddin
         registrations.Add(host.RegisterDesignPositions(new AvaloniaInterop.ProviderDesignPositions()));
         // The interpreter, as the engine that runs projects (#5616, #6206).
         registrations.Add(host.RegisterRunEngine(services => new Running.InterpreterRunEngine(services)));
+        // VB6's language server, last and each on its own (#6215). The user's configuration may replace it or switch it
+        // off, which refuses it: that's their choice, and it leaves everything above registered.
+        foreach (var server in LanguageServers)
+        {
+            try
+            {
+                registrations.Add(host.RegisterLanguageServer(new AddinLanguageServer(server)));
+            }
+            catch (InvalidOperationException ex)
+            {
+                Serilog.Log.Information("The Basic provider's language server {Id} wasn't added: {Reason}", server.Id, ex.Message);
+            }
+            catch (ArgumentException ex)
+            {
+                Serilog.Log.Warning(ex, "The Basic provider's language server {Id} was refused", server.Id);
+            }
+        }
     }
+
+    /// <summary>
+    /// The language servers the provider registers, VB6's (#6215). Its composition finds them, since where the server is
+    /// installed is the IDE's to know until the provider is loaded as a package.
+    /// </summary>
+    public IReadOnlyList<HexIDE.Lsp.LanguageServerEntry> LanguageServers { get; init; } = [];
 
     public void Dispose()
     {

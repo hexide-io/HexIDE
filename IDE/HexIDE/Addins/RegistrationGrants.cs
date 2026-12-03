@@ -189,6 +189,13 @@ internal static class RegistrationGrants
     internal static void CheckLanguageServer(HexIDE.Lsp.LanguageServerEntry? entry, AddinOrigin origin) =>
         CheckLanguageServer(entry, origin, All);
 
+    /// <summary>
+    /// Whether <paramref name="origin"/>'s grant reserves exactly <paramref name="entry"/>'s id for a server it bundles: the
+    /// one registration the user's adjustment of the id is layered over, and the configuration replacing quietly (#6215).
+    /// </summary>
+    internal static bool HoldsLanguageServer(HexIDE.Lsp.LanguageServerEntry? entry, AddinOrigin origin) =>
+        entry?.Id is { } id && For(origin)?.BundledLanguageServers.Contains(id, StringComparer.Ordinal) == true;
+
     internal static void CheckLanguageServer(HexIDE.Lsp.LanguageServerEntry? entry, AddinOrigin origin,
         IReadOnlyList<RegistrationGrant> grants)
     {

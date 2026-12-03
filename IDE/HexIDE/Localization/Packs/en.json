@@ -1046,6 +1046,7 @@
     "Str.Tool.LanguageServers.SendingNothing": "It did not advertise document sync, so HexIDE is sending it no documents.",
     "Str.Tool.LanguageServers.Problem.GlobalCapture": "{0} is a ceiling across every connection, so it is only read from the top level of the file. The value on this entry has been ignored.",
     "Str.Tool.LanguageServers.Problem.ArgumentsUnknown": "\"{0}\" names '{1}', but no server has that id. They have been ignored.",
+    "Str.Tool.LanguageServers.Problem.OverlayWaiting": "The configuration adjusts '{0}', the language server {1} registers. It isn't registered, so the adjustment is waiting for it.",
     "Str.Tool.LanguageServers.Problem.ArgumentsNoProcess": "\"{0}\" names '{1}', which HexIDE connects to but starts no process for. They have been ignored.",
     "Str.Tool.LanguageServers.Problem.ArgumentsString": "\"{0}\" for '{1}' must be a command-line string, like the entry's own arguments. They have been ignored.",
     "Str.Tool.LanguageServers.Problem.ArgumentsArray": "\"{0}\" for '{1}' must be an array of strings, like the entry's own arguments. They have been ignored.",

@@ -416,16 +416,15 @@ public partial class DISetup
             // Connection changes still take effect on restart; the entry store reloads server settings separately.
             .Bind<LanguageServerConfigResult>().As(Singleton).To(ctx =>
             {
-                ctx.Inject<ILspServerLocator>(out var locator);
                 ctx.Inject<ILoggerFactory>(out var loggerFactory);
                 ctx.Inject<IWorkspaceArtifactProviderRegistry>(out var providers);
 
-                var log = loggerFactory.CreateLogger<DISetup>();
-                var defaults = LanguageServerDefaults.For(locator, log);
-
+                // No defaults: the bundled server is its provider's to register (#6215). The user's adjustment of its id is
+                // kept, by the ids the grants reserve, and layered over it when the provider registers it.
                 return new LanguageServerConfigLoader(
                         loggerFactory.CreateLogger<LanguageServerConfigLoader>())
-                    .Load(defaults, new LanguageServerCommandStore(), providers);
+                    .Load([], new LanguageServerCommandStore(), providers,
+                        HexIDE.Addins.RegistrationGrants.BundledLanguageServerIds);
             })
             // One record for the session, shared by every connection and outliving each of them. A server
             // that dies and is respawned gets a new client and keeps its history, because the history
@@ -480,9 +479,11 @@ public partial class DISetup
                 var registrations = factory.Create(configuration.Entries);
 
                 // Distinguishable from "servers fine, nothing to say" — the confusion #231 documents, and
-                // which a user has no way to tell apart from inside the editor.
+                // which a user has no way to tell apart from inside the editor. The bundled server isn't among
+                // these registrations: its provider registers it later (#6215), so it counts while it can be found.
+                ctx.Inject<ILspServerLocator>(out var locator);
                 var problems = configuration.Problems;
-                if (registrations.Count == 0)
+                if (registrations.Count == 0 && LanguageServerDefaults.For(locator, log).Count == 0)
                 {
                     log.LogWarning("No language servers are configured; language features are unavailable.");
                     problems =
@@ -563,7 +564,7 @@ public partial class DISetup
                 ctx.Inject<ISettingsService>(out var settings);
                 ctx.Inject<Func<IEditorService>>(out var editors);
                 ctx.Inject<IEventBus>(out var events);
-                return new LanguageServerContributions(settings,
+                var contributions = new LanguageServerContributions(settings,
                     (LspClientRegistry)router, factory,
                     new LanguageServerConfigLoader(loggerFactory.CreateLogger<LanguageServerConfigLoader>()),
                     configuration.Entries.Select(entry => entry.Id).OfType<string>().ToHashSet(StringComparer.Ordinal),
@@ -572,7 +573,15 @@ public partial class DISetup
                 {
                     // The person's choice in Options → AI Chat Tools wins over a server's entry, an add-in's included (#4257).
                     ChatToolsSetting = ServerChatToolsSetting.FromUserSettings(settings),
+                    // The user's adjustments of the bundled server, layered over it when its provider registers it (#6215).
+                    Overlays = configuration.Overlays,
+                    ReservedOwners = HexIDE.Addins.RegistrationGrants.All
+                        .SelectMany(grant => grant.BundledLanguageServers.Select(id => (id, grant.OwnerId)))
+                        .ToDictionary(pair => pair.id, pair => pair.OwnerId, StringComparer.Ordinal),
                 };
+                // Until the provider registers its server, which replaces the note; for good with no provider at all.
+                contributions.ReportWaitingOverlays();
+                return contributions;
             })
             .Bind<ILoggerFactory>().As(Singleton).To(_ => LoggingSetup.LoggerFactory)
             .Bind<ILogger<TT>>().As(Singleton).To<Logger<TT>>()

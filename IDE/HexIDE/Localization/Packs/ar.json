@@ -1066,6 +1066,7 @@
     "Str.Tool.LanguageServers.SendingNothing": "لم يعلن عن مزامنة المستندات، لذلك لا يرسل إليه HexIDE أي مستندات.",
     "Str.Tool.LanguageServers.Problem.GlobalCapture": "يمثل {0} حدًا أقصى لجميع الاتصالات، لذا لا يُقرأ إلا من المستوى الأعلى للملف. تم تجاهل القيمة الواردة في هذا الإدخال.",
     "Str.Tool.LanguageServers.Problem.ArgumentsUnknown": "يشير \"{0}\" إلى '{1}'، لكن لا يوجد خادم بهذا المعرّف. تم تجاهل الوسائط.",
+    "Str.Tool.LanguageServers.Problem.OverlayWaiting": "يعدّل الإعداد '{0}'، خادم اللغة الذي يسجّله {1}. لم يُسجَّل بعد، لذا ينتظره التعديل.",
     "Str.Tool.LanguageServers.Problem.ArgumentsNoProcess": "يشير \"{0}\" إلى '{1}'، الذي يتصل به HexIDE دون تشغيل عملية له. تم تجاهل الوسائط.",
     "Str.Tool.LanguageServers.Problem.ArgumentsString": "يجب أن يكون \"{0}\" للخادم '{1}' نصًا لسطر الأوامر، مثل وسائط الإدخال نفسه. تم تجاهل الوسائط.",
     "Str.Tool.LanguageServers.Problem.ArgumentsArray": "يجب أن يكون \"{0}\" للخادم '{1}' مصفوفة من النصوص، مثل وسائط الإدخال نفسه. تم تجاهل الوسائط.",

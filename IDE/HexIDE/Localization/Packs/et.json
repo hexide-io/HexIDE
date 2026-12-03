@@ -1012,6 +1012,7 @@
     "Str.Tool.LanguageServers.SendingNothing": "See ei teatanud dokumentide sünkroonimise toest, seega HexIDE ei saada sellele dokumente.",
     "Str.Tool.LanguageServers.Problem.GlobalCapture": "{0} on kõigi ühenduste ühine ülempiir, seega loetakse seda ainult faili ülatasemelt. Selle kirje väärtust eirati.",
     "Str.Tool.LanguageServers.Problem.ArgumentsUnknown": "\"{0}\" viitab serverile '{1}', kuid sellise tunnusega serverit pole. Argumente eirati.",
+    "Str.Tool.LanguageServers.Problem.OverlayWaiting": "Konfiguratsioon kohandab serverit '{0}', keeleserverit, mille registreerib {1}. See pole registreeritud, seega kohandus ootab seda.",
     "Str.Tool.LanguageServers.Problem.ArgumentsNoProcess": "\"{0}\" viitab serverile '{1}', millega HexIDE loob ühenduse, kuid mille jaoks ei käivita protsessi. Argumente eirati.",
     "Str.Tool.LanguageServers.Problem.ArgumentsString": "\"{0}\" serveri '{1}' jaoks peab olema käsureastring, nagu kirje enda argumendid. Argumente eirati.",
     "Str.Tool.LanguageServers.Problem.ArgumentsArray": "\"{0}\" serveri '{1}' jaoks peab olema stringide massiiv, nagu kirje enda argumendid. Argumente eirati.",

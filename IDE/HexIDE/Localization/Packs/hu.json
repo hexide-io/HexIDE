@@ -1046,6 +1046,7 @@
     "Str.Tool.LanguageServers.SendingNothing": "Nem hirdetett meg dokumentumszinkronizálást, ezért a HexIDE nem küld neki dokumentumokat.",
     "Str.Tool.LanguageServers.Problem.GlobalCapture": "A(z) {0} az összes kapcsolatra együttesen érvényes felső korlát, ezért csak a fájl legfelső szintjéről olvasható be. A bejegyzésben megadott érték figyelmen kívül lett hagyva.",
     "Str.Tool.LanguageServers.Problem.ArgumentsUnknown": "A(z) „{0}” a(z) '{1}' azonosítóra hivatkozik, de nincs ilyen azonosítójú kiszolgáló. Az argumentumok figyelmen kívül lettek hagyva.",
+    "Str.Tool.LanguageServers.Problem.OverlayWaiting": "A konfiguráció módosítja a(z) '{0}' nyelvi kiszolgálót, amelyet a(z) {1} regisztrál. Nincs regisztrálva, ezért a módosítás várakozik rá.",
     "Str.Tool.LanguageServers.Problem.ArgumentsNoProcess": "A(z) „{0}” a(z) '{1}' kiszolgálóra hivatkozik, amelyhez a HexIDE csatlakozik, de nem indít hozzá folyamatot. Az argumentumok figyelmen kívül lettek hagyva.",
     "Str.Tool.LanguageServers.Problem.ArgumentsString": "A(z) '{1}' kiszolgáló „{0}” értékének parancssori karakterláncnak kell lennie, a bejegyzés saját argumentumaihoz hasonlóan. Az argumentumok figyelmen kívül lettek hagyva.",
     "Str.Tool.LanguageServers.Problem.ArgumentsArray": "A(z) '{1}' kiszolgáló „{0}” értékének karakterláncokat tartalmazó tömbnek kell lennie, a bejegyzés saját argumentumaihoz hasonlóan. Az argumentumok figyelmen kívül lettek hagyva.",

@@ -1033,6 +1033,7 @@
     "Str.Tool.LanguageServers.SendingNothing": "Se ei ilmoittanut tukevansa asiakirjojen synkronointia, joten HexIDE ei lähetä sille asiakirjoja.",
     "Str.Tool.LanguageServers.Problem.GlobalCapture": "{0} on kaikkien yhteyksien yhteinen yläraja, joten se luetaan vain tiedoston ylimmältä tasolta. Tämän merkinnän arvo on ohitettu.",
     "Str.Tool.LanguageServers.Problem.ArgumentsUnknown": "\"{0}\" viittaa palvelimeen '{1}', mutta millään palvelimella ei ole tätä tunnusta. Argumentit on ohitettu.",
+    "Str.Tool.LanguageServers.Problem.OverlayWaiting": "Määritys säätää kohdetta '{0}', kielipalvelinta, jonka {1} rekisteröi. Sitä ei ole rekisteröity, joten säätö odottaa sitä.",
     "Str.Tool.LanguageServers.Problem.ArgumentsNoProcess": "\"{0}\" viittaa palvelimeen '{1}', johon HexIDE muodostaa yhteyden käynnistämättä prosessia. Argumentit on ohitettu.",
     "Str.Tool.LanguageServers.Problem.ArgumentsString": "Palvelimen '{1}' arvon \"{0}\" on oltava komentorivimerkkijono, kuten merkinnän omien argumenttien. Argumentit on ohitettu.",
     "Str.Tool.LanguageServers.Problem.ArgumentsArray": "Palvelimen '{1}' arvon \"{0}\" on oltava merkkijonotaulukko, kuten merkinnän omien argumenttien. Argumentit on ohitettu.",

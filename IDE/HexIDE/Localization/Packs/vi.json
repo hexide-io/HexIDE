@@ -1008,6 +1008,7 @@
     "Str.Tool.LanguageServers.SendingNothing": "Máy chủ không công bố đồng bộ tài liệu, nên HexIDE không gửi tài liệu nào cho nó.",
     "Str.Tool.LanguageServers.Problem.GlobalCapture": "{0} là giới hạn chung cho mọi kết nối, nên chỉ được đọc ở cấp cao nhất của tệp. Giá trị trong mục này đã bị bỏ qua.",
     "Str.Tool.LanguageServers.Problem.ArgumentsUnknown": "\"{0}\" chỉ định '{1}', nhưng không có máy chủ nào mang id đó. Các đối số này đã bị bỏ qua.",
+    "Str.Tool.LanguageServers.Problem.OverlayWaiting": "Cấu hình điều chỉnh '{0}', máy chủ ngôn ngữ do {1} đăng ký. Máy chủ chưa được đăng ký nên điều chỉnh đang chờ.",
     "Str.Tool.LanguageServers.Problem.ArgumentsNoProcess": "\"{0}\" chỉ định '{1}', là máy chủ mà HexIDE kết nối đến nhưng không khởi chạy tiến trình. Các đối số này đã bị bỏ qua.",
     "Str.Tool.LanguageServers.Problem.ArgumentsString": "\"{0}\" cho '{1}' phải là một chuỗi dòng lệnh, giống như các đối số của chính mục đó. Các đối số này đã bị bỏ qua.",
     "Str.Tool.LanguageServers.Problem.ArgumentsArray": "\"{0}\" cho '{1}' phải là một mảng chuỗi, giống như các đối số của chính mục đó. Các đối số này đã bị bỏ qua.",

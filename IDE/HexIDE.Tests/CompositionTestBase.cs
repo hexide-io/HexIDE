@@ -40,6 +40,9 @@ public abstract class CompositionTestBase : IAsyncDisposable
         engineRegistration = owned.RegisterRunEngine(services => Engine = new InterpreterRunEngine(services));
         if (RegistersVb6)
             owned.RegisterProjectType(HexIDE.Runtime.Serialization.Vb6ProjectFileFormat.ProjectType());
+        // VB6's language server, which the provider registers now that the configuration has no default for it (#6215).
+        foreach (var server in HexIDE.Desktop.BasicProviderComposition.LanguageServers())
+            owned.RegisterLanguageServer(new AddinLanguageServer(server));
         return setup;
     }
 

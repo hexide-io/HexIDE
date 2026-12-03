@@ -1027,6 +1027,7 @@
     "Str.Tool.LanguageServers.SendingNothing": "Ni oglasil sinhronizacije dokumentov, zato mu HexIDE ne pošilja dokumentov.",
     "Str.Tool.LanguageServers.Problem.GlobalCapture": "{0} je zgornja meja za vse povezave, zato se bere samo na najvišji ravni datoteke. Vrednost v tem vnosu je bila prezrta.",
     "Str.Tool.LanguageServers.Problem.ArgumentsUnknown": "\"{0}\" navaja '{1}', vendar noben strežnik nima tega ID-ja. Argumenti so bili prezrti.",
+    "Str.Tool.LanguageServers.Problem.OverlayWaiting": "Konfiguracija prilagaja »{0}«, jezikovni strežnik, ki ga registrira {1}. Ni registriran, zato prilagoditev čaka nanj.",
     "Str.Tool.LanguageServers.Problem.ArgumentsNoProcess": "\"{0}\" navaja '{1}', s katerim se HexIDE poveže, vendar zanj ne zažene procesa. Argumenti so bili prezrti.",
     "Str.Tool.LanguageServers.Problem.ArgumentsString": "\"{0}\" za '{1}' mora biti niz ukazne vrstice, tako kot argumenti samega vnosa. Argumenti so bili prezrti.",
     "Str.Tool.LanguageServers.Problem.ArgumentsArray": "\"{0}\" za '{1}' mora biti tabela nizov, tako kot argumenti samega vnosa. Argumenti so bili prezrti.",

@@ -1046,6 +1046,7 @@
     "Str.Tool.LanguageServers.SendingNothing": "Tas nepaziņoja dokumentu sinhronizācijas atbalstu, tāpēc HexIDE tam nesūta dokumentus.",
     "Str.Tool.LanguageServers.Problem.GlobalCapture": "{0} ir kopējais ierobežojums visiem savienojumiem, tāpēc to nolasa tikai faila augšējā līmenī. Šajā ierakstā norādītā vērtība ir ignorēta.",
     "Str.Tool.LanguageServers.Problem.ArgumentsUnknown": "\"{0}\" norāda uz '{1}', bet nevienam serverim nav šāda ID. Šie argumenti ir ignorēti.",
+    "Str.Tool.LanguageServers.Problem.OverlayWaiting": "Konfigurācija pielāgo '{0}' – valodas serveri, ko reģistrē {1}. Tas nav reģistrēts, tāpēc pielāgojums to gaida.",
     "Str.Tool.LanguageServers.Problem.ArgumentsNoProcess": "\"{0}\" norāda uz '{1}', kuram HexIDE pievienojas, bet kura procesu nepalaiž. Šie argumenti ir ignorēti.",
     "Str.Tool.LanguageServers.Problem.ArgumentsString": "\"{0}\" serverim '{1}' jābūt komandrindas virknei tāpat kā paša ieraksta argumentiem. Šie argumenti ir ignorēti.",
     "Str.Tool.LanguageServers.Problem.ArgumentsArray": "\"{0}\" serverim '{1}' jābūt virkņu masīvam tāpat kā paša ieraksta argumentiem. Šie argumenti ir ignorēti.",

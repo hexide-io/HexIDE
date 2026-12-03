@@ -1008,6 +1008,7 @@
     "Str.Tool.LanguageServers.SendingNothing": "Den deklarerade inte dokumentsynkronisering, så HexIDE skickar inga dokument till den.",
     "Str.Tool.LanguageServers.Problem.GlobalCapture": "{0} är en övre gräns för alla anslutningar tillsammans och läses därför bara från filens toppnivå. Värdet i den här posten har ignorerats.",
     "Str.Tool.LanguageServers.Problem.ArgumentsUnknown": "\"{0}\" anger '{1}', men ingen server har detta id. Argumenten har ignorerats.",
+    "Str.Tool.LanguageServers.Problem.OverlayWaiting": "Konfigurationen justerar '{0}', språkservern som {1} registrerar. Den är inte registrerad, så justeringen väntar på den.",
     "Str.Tool.LanguageServers.Problem.ArgumentsNoProcess": "\"{0}\" anger '{1}', som HexIDE ansluter till utan att starta någon process. Argumenten har ignorerats.",
     "Str.Tool.LanguageServers.Problem.ArgumentsString": "\"{0}\" för '{1}' måste vara en kommandoradssträng, precis som postens egna argument. Argumenten har ignorerats.",
     "Str.Tool.LanguageServers.Problem.ArgumentsArray": "\"{0}\" för '{1}' måste vara en matris med strängar, precis som postens egna argument. Argumenten har ignorerats.",

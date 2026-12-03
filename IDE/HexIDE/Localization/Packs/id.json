@@ -1047,6 +1047,7 @@
     "Str.Tool.LanguageServers.SendingNothing": "Server ini tidak mengumumkan sinkronisasi dokumen, sehingga HexIDE tidak mengirim dokumen kepadanya.",
     "Str.Tool.LanguageServers.Problem.GlobalCapture": "{0} adalah batas maksimum untuk seluruh koneksi, sehingga hanya dibaca dari tingkat teratas berkas. Nilai pada entri ini telah diabaikan.",
     "Str.Tool.LanguageServers.Problem.ArgumentsUnknown": "\"{0}\" merujuk ke '{1}', tetapi tidak ada server dengan ID tersebut. Argumen tersebut telah diabaikan.",
+    "Str.Tool.LanguageServers.Problem.OverlayWaiting": "Konfigurasi menyesuaikan '{0}', server bahasa yang didaftarkan oleh {1}. Server itu belum terdaftar, jadi penyesuaian menunggunya.",
     "Str.Tool.LanguageServers.Problem.ArgumentsNoProcess": "\"{0}\" merujuk ke '{1}', yang dihubungkan oleh HexIDE tanpa memulai proses. Argumen tersebut telah diabaikan.",
     "Str.Tool.LanguageServers.Problem.ArgumentsString": "\"{0}\" untuk '{1}' harus berupa string baris perintah, seperti argumen milik entri itu sendiri. Argumen tersebut telah diabaikan.",
     "Str.Tool.LanguageServers.Problem.ArgumentsArray": "\"{0}\" untuk '{1}' harus berupa larik string, seperti argumen milik entri itu sendiri. Argumen tersebut telah diabaikan.",

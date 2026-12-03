@@ -1045,6 +1045,7 @@
     "Str.Tool.LanguageServers.SendingNothing": "Той не е обявил синхронизация на документи, затова HexIDE не му изпраща документи.",
     "Str.Tool.LanguageServers.Problem.GlobalCapture": "{0} е обща горна граница за всички връзки, затова се чете само от най-горното ниво на файла. Стойността в този запис е пренебрегната.",
     "Str.Tool.LanguageServers.Problem.ArgumentsUnknown": "„{0}“ посочва „{1}“, но няма сървър с такъв идентификатор. Аргументите са пренебрегнати.",
+    "Str.Tool.LanguageServers.Problem.OverlayWaiting": "Конфигурацията променя „{0}“, езиковия сървър, който {1} регистрира. Той не е регистриран, затова промяната го изчаква.",
     "Str.Tool.LanguageServers.Problem.ArgumentsNoProcess": "„{0}“ посочва „{1}“, към който HexIDE се свързва, без да стартира процес. Аргументите са пренебрегнати.",
     "Str.Tool.LanguageServers.Problem.ArgumentsString": "„{0}“ за „{1}“ трябва да е низ за командния ред, както аргументите на самия запис. Аргументите са пренебрегнати.",
     "Str.Tool.LanguageServers.Problem.ArgumentsArray": "„{0}“ за „{1}“ трябва да е масив от низове, както аргументите на самия запис. Аргументите са пренебрегнати.",
