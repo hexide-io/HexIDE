@@ -588,10 +588,42 @@ properties, in a Standard EXE.
 
 **Not measured here:**
 - Cancel on either of the two boxes above.
-- A typed Procedure ID of `0`, or one with spaces.
+- A typed Procedure ID with spaces around it. Typed `0` is in the next section.
 - The Data Binding options on a variable or in a UserControl.
 - A page together with a typed category.
 - The Object Browser's route to the dialog.
+
+**What the dialog shows for stored values, typed `0`, and how project pages sort** (2026-12-03, a second run for #62's
+second slice). Same build, guest and driver. Each case loaded hand-written `Attribute` lines, opened the dialog with
+Advanced >> pressed, and read each box's edit field or selection as text.
+
+**Stored values, as the dialog shows them.** One class held these runs, each under its own property:
+
+| Stored | Procedure ID | Page | Category |
+|---|---|---|---|
+| `VB_UserMemId = -520` | `Appearance` | `(None)` | `(None)` |
+| `VB_UserMemId = -600` | `-600`, as text | `(None)` | `(None)` |
+| `VB_ProcData.VB_Invoke_Property = "StandardColor;Appearance"` | `(None)` | `StandardColor` | `Appearance` |
+| `VB_ProcData.VB_Invoke_Property = ";Custom"` | `(None)` | `(None)` | `Custom`, as text |
+| `VB_ProcData.VB_Invoke_Property = "NoSuchPage;Behavior"` | `(None)` | `(None)` | `Behavior` |
+| `VB_ProcData.VB_Invoke_Property = "a;b;c"` | `(None)` | `(None)` | `b;c`, as text |
+| `VB_VarProcData = ";Behavior"`, on a public variable | `(None)` | `(None)` | `Behavior` |
+
+- **An ID in the list shows as its entry.** One that isn't shows as its number.
+- **A stored value splits at its first semicolon:** the page before it, and the category after it.
+- **A page that isn't in the list shows as `(None)`.**
+
+**A page that isn't in the list is dropped.** Under `"NoSuchPage;Behavior"`, the category alone was changed to
+`Data` and the project saved. The line became `";Data"`.
+
+**Typed Procedure IDs, continued.** These complete the typed rows above:
+- `0` was written as `VB_UserMemId = 0`, with no box, as `(Default)` writes it.
+- `caption`, in lower case, was taken as `Caption` and written as `-518`.
+
+**How the project's own pages sort.** An ActiveX control project held three property pages, `XPage`, `wPage` and
+`Vpage`, named in that order in the `.vbp`. The page list read `(None)`, `StandardColor`, `StandardDataFormat`,
+`StandardFont`, `StandardPicture`, `Vpage`, `wPage`, `XPage`. So the list is sorted ignoring case: by character
+code, `XPage` would come before `wPage`.
 
 **What the code window shows.** No `Attribute` line that came from a file, attached or not, and nothing that marks
 a member as described (D, and every code view in B and V5, misplaced lines included). None of the four
