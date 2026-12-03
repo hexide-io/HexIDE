@@ -56,8 +56,7 @@ Nothing a provider registers SHALL replace a resource that the add-in consent an
 ### Requirement: A bundled provider registers as any add-in does
 A provider's registrations SHALL go through the same host interface that an add-in receives once it has passed
 consent. No registration point SHALL exist outside that interface. A first-party or bundled provider SHALL use the
-same calls, and meet the same checks, as a third-party one. The run engine's internal registration is the one
-exception, while only the composed provider registers an engine (#5616).
+same calls, and meet the same checks, as a third-party one (#5616, #6206).
 
 #### Scenario: The bundled Basic provider starts
 - **WHEN** the IDE starts the bundled Basic provider
@@ -252,11 +251,11 @@ withdrawal returns.
 ### Requirement: The run engine registers only through the owned host
 The engine that runs projects SHALL be registered only through the host an add-in receives, by an owner the grant names
 for it. The IDE's own host SHALL refuse it, and a second engine SHALL be refused while one is registered, logged naming
-both owners. While only the composed provider registers an engine, the registration MAY be internal to HexIDE's
-assemblies instead of a member of the host interface, and it SHALL then meet the same checks (#5616, #5619).
+both owners. It SHALL be a member of the host interface (#5616, #6206). While one engine serves every project and its
+questions have no time budget, no owner but the Basic provider SHALL be granted it (#6180, #6206).
 
 #### Scenario: An owner the grant doesn't name registers an engine
-- **WHEN** an add-in the grant doesn't name registers a run engine, through the internal registration
+- **WHEN** an add-in the grant doesn't name registers a run engine, through the host interface
 - **THEN** the registration is refused and logged, and the add-in's factory never runs
 
 ### Requirement: A run engine's throw answers as no engine

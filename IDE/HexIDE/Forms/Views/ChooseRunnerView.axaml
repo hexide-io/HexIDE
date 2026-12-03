@@ -1,0 +1,23 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:vm="clr-namespace:HexIDE.Forms.ViewModels"
+             x:DataType="vm:ChooseRunnerViewModel"
+             x:Class="HexIDE.Forms.Views.ChooseRunnerView">
+    <Grid Margin="10" Width="460" ColumnDefinitions="*,10,Auto" RowDefinitions="Auto,Auto">
+        <TextBlock Grid.ColumnSpan="3" Margin="0,0,0,8" MaxWidth="460" Text="{CompiledBinding Prompt}" TextWrapping="Wrap" />
+        <ListBox x:Name="RunnerList" Grid.Row="1" MinHeight="80" MaxHeight="200" SelectionMode="Single,AlwaysSelected"
+                 ItemsSource="{CompiledBinding Runners}" SelectedItem="{CompiledBinding SelectedRunner}">
+            <ListBox.ItemTemplate>
+                <DataTemplate x:DataType="vm:RunnerItem">
+                    <TextBlock Text="{CompiledBinding Header}" TextWrapping="Wrap" />
+                </DataTemplate>
+            </ListBox.ItemTemplate>
+        </ListBox>
+        <StackPanel Grid.Row="1" Grid.Column="2" Spacing="6" MinWidth="75">
+            <Button x:Name="RunButton" Content="{DynamicResource Str.Options.Shell.Buttons.Ok}"
+                    Command="{CompiledBinding RunCommand}" IsDefault="True" />
+            <Button x:Name="CancelButton" Content="{DynamicResource Str.Options.Shell.Buttons.Cancel}"
+                    Command="{CompiledBinding CancelCommand}" IsCancel="True" />
+        </StackPanel>
+    </Grid>
+</UserControl>

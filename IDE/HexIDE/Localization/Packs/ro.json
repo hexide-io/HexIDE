@@ -88,6 +88,8 @@
     "Str.Debug.RunWith.Unavailable": "F5 este setat să ruleze acest proiect cu {0}, care nu este disponibil acum, așa că rulează în IDE. Pentru a-l rula de acum în IDE, alegeți În IDE din Executare > F5 execută.",
     "Str.Debug.RunWith.Default": "F5 rulează {0}. Schimbați opțiunea în Executare > F5 execută.",
     "Str.Debug.RunWith.ProfileRunnerUnavailable": "Lansatorul {0} specificat în profil nu este disponibil pentru acest proiect.",
+    "Str.Debug.ChooseRunner.Title": "Alegeți ce rulează F5",
+    "Str.Debug.ChooseRunner.Prompt": "F5 poate rula {0} în mai multe moduri. Pe care să-l folosească? Răspunsul se păstrează pentru acest proiect și îl puteți schimba în Executare > F5 execută.",
     "Str.MainWindow.DeveloperModeNotice": "MOD DEZVOLTATOR",
     "Str.MainWindow.UnsignedAddinsNotice": "MOD DEZVOLTATOR, se pot încărca programe de completare nesemnate",
     "Str.MainWindow.RecoveryNotice": "Sesiune de recuperare — modificările setărilor nu vor fi salvate",

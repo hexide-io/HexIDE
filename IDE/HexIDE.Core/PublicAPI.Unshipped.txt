@@ -29,6 +29,7 @@ HexIDE.Addins.IHexIdeHost.RegisterDesignerPictures(System.Func<HexIDE.Runtime.Co
 HexIDE.Addins.IHexIdeHost.RegisterLanguageEditing(HexIDE.Language.LanguageEditing! editing) -> System.IDisposable!
 HexIDE.Addins.IHexIdeHost.RegisterLanguagePacks(System.Uri! folder) -> System.IDisposable!
 HexIDE.Addins.IHexIdeHost.RegisterResources(System.Uri! dictionary) -> System.IDisposable!
+HexIDE.Addins.IHexIdeHost.RegisterRunEngine(System.Func<HexIDE.IDE.RunEngineServices!, HexIDE.IDE.IRunEngine!>! engine) -> System.IDisposable!
 HexIDE.Addins.IHexIdeHost.RegisterToolboxItem(HexIDE.Runtime.Components.IComponentClass! component, string? iconKey = null) -> System.IDisposable!
 HexIDE.Addins.IHexIdeHost.ReportFailure(string! message, System.Exception? exception = null) -> void
 HexIDE.Addins.PackageVerificationResult.UnrecognisedRootFingerprint.get -> string?
@@ -39,6 +40,83 @@ HexIDE.Addins.ServerChatToolResult.ReasonArguments.get -> object![]?
 HexIDE.Addins.ServerChatToolResult.ReasonArguments.init -> void
 HexIDE.Addins.ServerChatToolResult.ReasonKey.get -> string?
 HexIDE.Addins.ServerChatToolResult.ReasonKey.init -> void
+HexIDE.IDE.ErrorLocation
+HexIDE.IDE.ErrorLocation.Deconstruct(out string! Module, out int Line) -> void
+HexIDE.IDE.ErrorLocation.Equals(HexIDE.IDE.ErrorLocation other) -> bool
+HexIDE.IDE.ErrorLocation.ErrorLocation() -> void
+HexIDE.IDE.ErrorLocation.ErrorLocation(string! Module, int Line) -> void
+HexIDE.IDE.ErrorLocation.Line.get -> int
+HexIDE.IDE.ErrorLocation.Line.init -> void
+HexIDE.IDE.ErrorLocation.Module.get -> string!
+HexIDE.IDE.ErrorLocation.Module.init -> void
+HexIDE.IDE.HostedFormRequest
+HexIDE.IDE.HostedFormRequest.<Clone>$() -> HexIDE.IDE.HostedFormRequest!
+HexIDE.IDE.HostedFormRequest.Caption.get -> string!
+HexIDE.IDE.HostedFormRequest.Caption.init -> void
+HexIDE.IDE.HostedFormRequest.Deconstruct(out string! Caption, out double Width, out double Height, out double Left, out double Top) -> void
+HexIDE.IDE.HostedFormRequest.Equals(HexIDE.IDE.HostedFormRequest? other) -> bool
+HexIDE.IDE.HostedFormRequest.Height.get -> double
+HexIDE.IDE.HostedFormRequest.Height.init -> void
+HexIDE.IDE.HostedFormRequest.HostedFormRequest(string! Caption, double Width, double Height, double Left, double Top) -> void
+HexIDE.IDE.HostedFormRequest.Left.get -> double
+HexIDE.IDE.HostedFormRequest.Left.init -> void
+HexIDE.IDE.HostedFormRequest.Top.get -> double
+HexIDE.IDE.HostedFormRequest.Top.init -> void
+HexIDE.IDE.HostedFormRequest.Width.get -> double
+HexIDE.IDE.HostedFormRequest.Width.init -> void
+HexIDE.IDE.HostedFormState
+HexIDE.IDE.HostedFormState.FullScreen = 3 -> HexIDE.IDE.HostedFormState
+HexIDE.IDE.HostedFormState.Maximized = 2 -> HexIDE.IDE.HostedFormState
+HexIDE.IDE.HostedFormState.Minimized = 1 -> HexIDE.IDE.HostedFormState
+HexIDE.IDE.HostedFormState.Normal = 0 -> HexIDE.IDE.HostedFormState
+HexIDE.IDE.IEngineRun
+HexIDE.IDE.IEngineRun.End() -> void
+HexIDE.IDE.IEngineRun.RunToEndAsync() -> System.Threading.Tasks.Task<HexIDE.IDE.RunFailure?>!
+HexIDE.IDE.IHostedForm
+HexIDE.IDE.IHostedForm.Activate() -> void
+HexIDE.IDE.IHostedForm.Activated -> System.Action?
+HexIDE.IDE.IHostedForm.Close() -> void
+HexIDE.IDE.IHostedForm.Closing.get -> System.Func<bool>?
+HexIDE.IDE.IHostedForm.Closing.set -> void
+HexIDE.IDE.IHostedForm.Extent.get -> (double Width, double Height, HexIDE.IDE.HostedFormState State)
+HexIDE.IDE.IHostedForm.Height.get -> double
+HexIDE.IDE.IHostedForm.Height.set -> void
+HexIDE.IDE.IHostedForm.HeldPressed -> System.Action?
+HexIDE.IDE.IHostedForm.Hide() -> void
+HexIDE.IDE.IHostedForm.IsHeld.get -> bool
+HexIDE.IDE.IHostedForm.IsHeld.set -> void
+HexIDE.IDE.IHostedForm.IsShown.get -> bool
+HexIDE.IDE.IHostedForm.Resized -> System.Action?
+HexIDE.IDE.IHostedForm.SetContent(object! content) -> void
+HexIDE.IDE.IHostedForm.Show(bool blockBehind) -> System.Threading.Tasks.Task!
+HexIDE.IDE.IHostedForm.Shown -> System.Action?
+HexIDE.IDE.IHostedForm.SizeSet -> System.Action?
+HexIDE.IDE.IHostedForm.Width.get -> double
+HexIDE.IDE.IHostedForm.Width.set -> void
+HexIDE.IDE.IHostedForm.Window.get -> object!
+HexIDE.IDE.IProgramActivity
+HexIDE.IDE.IProgramActivity.AtDoEvents.get -> System.Collections.Generic.IReadOnlyCollection<object!>!
+HexIDE.IDE.IProgramActivity.Busy.get -> System.Collections.Generic.IReadOnlyList<string!>!
+HexIDE.IDE.IProgramActivity.BusySince(System.Collections.Generic.IReadOnlyCollection<object!>! before) -> System.Collections.Generic.IReadOnlyList<string!>!
+HexIDE.IDE.IProgramActivity.FinishedSince(System.Collections.Generic.IReadOnlyCollection<object!>! before) -> System.Collections.Generic.IReadOnlyList<string!>!
+HexIDE.IDE.IProgramActivity.IsIdle.get -> bool
+HexIDE.IDE.IProgramActivity.IsWaitingOnWindow.get -> bool
+HexIDE.IDE.IProgramActivity.Live.get -> System.Collections.Generic.IReadOnlyCollection<object!>!
+HexIDE.IDE.IProgramActivity.Loops.get -> System.Collections.Generic.IReadOnlyCollection<object!>!
+HexIDE.IDE.IProgramActivity.WaitingHandlers.get -> System.Collections.Generic.IReadOnlyList<string!>!
+HexIDE.IDE.IProgramDialogWindows
+HexIDE.IDE.IProgramDialogWindows.MakeWindow(string! caption, object! content, HexIDE.IDE.ProgramBox kind) -> object!
+HexIDE.IDE.IProgramDialogWindows.Owner.get -> object?
+HexIDE.IDE.IProgramDialogWindows.ShowInView(string! caption, object! content, HexIDE.IDE.ProgramBox kind, out System.Action! close) -> System.Threading.Tasks.Task!
+HexIDE.IDE.IProgramHost
+HexIDE.IDE.IProgramHost.ColorDialog(int initial) -> System.Threading.Tasks.Task<int?>!
+HexIDE.IDE.IProgramHost.CreateForm(HexIDE.IDE.HostedFormRequest! request) -> HexIDE.IDE.IHostedForm!
+HexIDE.IDE.IProgramHost.FileDialog(HexIDE.IDE.VbFileDialogRequest! request) -> System.Threading.Tasks.Task<HexIDE.IDE.VbFileDialogAnswer?>!
+HexIDE.IDE.IProgramHost.FontDialog(HexIDE.IDE.VbFontChoice! initial) -> System.Threading.Tasks.Task<HexIDE.IDE.VbFontChoice?>!
+HexIDE.IDE.IProgramHost.MDIFormNotImplemented.get -> string!
+HexIDE.IDE.IProgramHost.NotImplementedYet.get -> string!
+HexIDE.IDE.IProgramHost.PrintDialog() -> System.Threading.Tasks.Task<bool>!
+HexIDE.IDE.IProgramHost.StartupFormFailedToLoad(string! formName, string! description) -> string!
 HexIDE.IDE.IProjectFileFormat.AttributeBlock(string! code) -> string!
 HexIDE.IDE.IProjectFileFormat.IsDesignerFile(string! text) -> bool
 HexIDE.IDE.IProjectFileFormat.ModuleNameFor(string! fallbackName, string? header) -> string!
@@ -55,6 +133,38 @@ HexIDE.IDE.IProjectToolchain
 HexIDE.IDE.IProjectToolchain.BuildAsync(HexIDE.Runtime.ProjectElements.ProjectDefinition! project, string! program, System.Action<string!>! keepRecovery) -> System.Threading.Tasks.Task<HexIDE.IDE.ToolchainBuild?>!
 HexIDE.IDE.IProjectToolchain.Diagnostics(string! output, HexIDE.Runtime.ProjectElements.ProjectDefinition! project) -> System.Collections.Generic.IReadOnlyList<(string! Uri, HexIDE.Lsp.Messages.Diagnostic! Diagnostic)>!
 HexIDE.IDE.IProjectToolchain.IsInstalled.get -> bool
+HexIDE.IDE.IRunEngine
+HexIDE.IDE.IRunEngine.Debugger.get -> HexIDE.Runtime.Debugging.IDebugController!
+HexIDE.IDE.IRunEngine.ErrorMet -> System.Action<HexIDE.IDE.RunFailure!>?
+HexIDE.IDE.IRunEngine.ErrorTrapping.get -> HexIDE.Runtime.Debugging.ErrorTrapping
+HexIDE.IDE.IRunEngine.ErrorTrapping.set -> void
+HexIDE.IDE.IRunEngine.HaltHost.get -> System.Func<HexIDE.IDE.RunFailure!, System.Threading.Tasks.Task<bool>!>?
+HexIDE.IDE.IRunEngine.HaltHost.set -> void
+HexIDE.IDE.IRunEngine.Prepare(HexIDE.Runtime.ProjectElements.ProjectDefinition! project) -> HexIDE.IDE.RunStart!
+HexIDE.IDE.IRunEngine.Program.get -> HexIDE.IDE.IRunningProgram!
+HexIDE.IDE.IRunEngine.RefusesToStart(HexIDE.Runtime.ProjectElements.ProjectDefinition! project) -> string?
+HexIDE.IDE.IRunEngine.Runs(HexIDE.Runtime.ProjectElements.ProjectDefinition! project) -> bool
+HexIDE.IDE.IRunningProgram
+HexIDE.IDE.IRunningProgram.Activity(object? window) -> HexIDE.IDE.IProgramActivity?
+HexIDE.IDE.IRunningProgram.CanNameFont(string? family) -> bool
+HexIDE.IDE.IRunningProgram.ControlName(object! element) -> string?
+HexIDE.IDE.IRunningProgram.Form(object! window) -> HexIDE.IDE.RunningForm?
+HexIDE.IDE.IRunningProgram.IsMenuItem(object! element) -> bool
+HexIDE.IDE.IRunningProgram.NeverShows(object! element) -> bool
+HexIDE.IDE.IRunningProgram.PointerOf(object! cursor) -> HexIDE.IDE.ProgramPointer?
+HexIDE.IDE.IRunningProgram.ReadLockKey(HexIDE.IDE.LockKey key) -> (bool? On, HexIDE.IDE.LockKeySource Source)
+HexIDE.IDE.IRunningProgram.SetLockKey(HexIDE.IDE.LockKey key, bool? on) -> void
+HexIDE.IDE.IRunningProgram.ShownWindows(object! window) -> System.Collections.Generic.IReadOnlyList<object!>!
+HexIDE.IDE.IRunningProgram.Written -> System.Action<string!>?
+HexIDE.IDE.LockKey
+HexIDE.IDE.LockKey.CapsLock = 0 -> HexIDE.IDE.LockKey
+HexIDE.IDE.LockKey.Insert = 2 -> HexIDE.IDE.LockKey
+HexIDE.IDE.LockKey.NumLock = 1 -> HexIDE.IDE.LockKey
+HexIDE.IDE.LockKey.ScrollLock = 3 -> HexIDE.IDE.LockKey
+HexIDE.IDE.LockKeySource
+HexIDE.IDE.LockKeySource.Keyboard = 1 -> HexIDE.IDE.LockKeySource
+HexIDE.IDE.LockKeySource.Set = 0 -> HexIDE.IDE.LockKeySource
+HexIDE.IDE.LockKeySource.Window = 2 -> HexIDE.IDE.LockKeySource
 HexIDE.IDE.MakeRefusal
 HexIDE.IDE.MakeRefusal.<Clone>$() -> HexIDE.IDE.MakeRefusal!
 HexIDE.IDE.MakeRefusal.Deconstruct(out HexIDE.IDE.MakeRefusalReason Reason, out string! Folder, out string! Runner) -> void
@@ -69,6 +179,47 @@ HexIDE.IDE.MakeRefusal.Runner.init -> void
 HexIDE.IDE.MakeRefusalReason
 HexIDE.IDE.MakeRefusalReason.RuntimeNotFound = 1 -> HexIDE.IDE.MakeRefusalReason
 HexIDE.IDE.MakeRefusalReason.UnsupportedPlatform = 0 -> HexIDE.IDE.MakeRefusalReason
+HexIDE.IDE.ProgramBox
+HexIDE.IDE.ProgramBox.Input = 1 -> HexIDE.IDE.ProgramBox
+HexIDE.IDE.ProgramBox.Message = 0 -> HexIDE.IDE.ProgramBox
+HexIDE.IDE.ProgramPointer
+HexIDE.IDE.ProgramPointer.<Clone>$() -> HexIDE.IDE.ProgramPointer!
+HexIDE.IDE.ProgramPointer.Deconstruct(out HexIDE.Runtime.BuiltinTypes.VBCursorType Pointer, out string! Shows) -> void
+HexIDE.IDE.ProgramPointer.Equals(HexIDE.IDE.ProgramPointer? other) -> bool
+HexIDE.IDE.ProgramPointer.Pointer.get -> HexIDE.Runtime.BuiltinTypes.VBCursorType
+HexIDE.IDE.ProgramPointer.Pointer.init -> void
+HexIDE.IDE.ProgramPointer.ProgramPointer(HexIDE.Runtime.BuiltinTypes.VBCursorType Pointer, string! Shows) -> void
+HexIDE.IDE.ProgramPointer.Shows.get -> string!
+HexIDE.IDE.ProgramPointer.Shows.init -> void
+HexIDE.IDE.RunEngineServices
+HexIDE.IDE.RunEngineServices.Dialogs.get -> HexIDE.IDE.IProgramDialogWindows!
+HexIDE.IDE.RunEngineServices.Host.get -> HexIDE.IDE.IProgramHost!
+HexIDE.IDE.RunEngineServices.RDCoreWin64OnlySetOnWindows.get -> bool
+HexIDE.IDE.RunEngineServices.RunEngineServices(HexIDE.IDE.IProgramHost! host, HexIDE.IDE.IProgramDialogWindows! dialogs, System.Func<bool>! rdcoreWin64OnlySetOnWindows, System.Func<bool>! singleView) -> void
+HexIDE.IDE.RunEngineServices.SingleView.get -> bool
+HexIDE.IDE.RunFailure
+HexIDE.IDE.RunFailure.<Clone>$() -> HexIDE.IDE.RunFailure!
+HexIDE.IDE.RunFailure.Deconstruct(out string! Text, out HexIDE.IDE.ErrorLocation? Location) -> void
+HexIDE.IDE.RunFailure.Equals(HexIDE.IDE.RunFailure? other) -> bool
+HexIDE.IDE.RunFailure.Location.get -> HexIDE.IDE.ErrorLocation?
+HexIDE.IDE.RunFailure.Location.init -> void
+HexIDE.IDE.RunFailure.RunFailure(string! Text, HexIDE.IDE.ErrorLocation? Location) -> void
+HexIDE.IDE.RunFailure.Text.get -> string!
+HexIDE.IDE.RunFailure.Text.init -> void
+HexIDE.IDE.RunStart
+HexIDE.IDE.RunStart.Failure.get -> HexIDE.IDE.RunFailure?
+HexIDE.IDE.RunStart.Run.get -> HexIDE.IDE.IEngineRun?
+HexIDE.IDE.RunningForm
+HexIDE.IDE.RunningForm.<Clone>$() -> HexIDE.IDE.RunningForm!
+HexIDE.IDE.RunningForm.Deconstruct(out object! Window, out string? Name, out bool IsRunning) -> void
+HexIDE.IDE.RunningForm.Equals(HexIDE.IDE.RunningForm? other) -> bool
+HexIDE.IDE.RunningForm.IsRunning.get -> bool
+HexIDE.IDE.RunningForm.IsRunning.init -> void
+HexIDE.IDE.RunningForm.Name.get -> string?
+HexIDE.IDE.RunningForm.Name.init -> void
+HexIDE.IDE.RunningForm.RunningForm(object! Window, string? Name, bool IsRunning) -> void
+HexIDE.IDE.RunningForm.Window.get -> object!
+HexIDE.IDE.RunningForm.Window.init -> void
 HexIDE.IDE.ToolchainBuild
 HexIDE.IDE.ToolchainBuild.<Clone>$() -> HexIDE.IDE.ToolchainBuild!
 HexIDE.IDE.ToolchainBuild.Deconstruct(out int ExitCode, out string! Output) -> void
@@ -79,6 +230,57 @@ HexIDE.IDE.ToolchainBuild.Output.get -> string!
 HexIDE.IDE.ToolchainBuild.Output.init -> void
 HexIDE.IDE.ToolchainBuild.ToolchainBuild(int ExitCode, string! Output) -> void
 HexIDE.IDE.Vb6TextEncoding.GetEncoding() -> System.Text.Encoding!
+HexIDE.IDE.VbFileDialogAnswer
+HexIDE.IDE.VbFileDialogAnswer.<Clone>$() -> HexIDE.IDE.VbFileDialogAnswer!
+HexIDE.IDE.VbFileDialogAnswer.AdditionalPaths.get -> System.Collections.Generic.IReadOnlyList<string!>?
+HexIDE.IDE.VbFileDialogAnswer.AdditionalPaths.init -> void
+HexIDE.IDE.VbFileDialogAnswer.Deconstruct(out string! Path, out int? FilterIndex, out System.Collections.Generic.IReadOnlyList<string!>? AdditionalPaths) -> void
+HexIDE.IDE.VbFileDialogAnswer.Equals(HexIDE.IDE.VbFileDialogAnswer? other) -> bool
+HexIDE.IDE.VbFileDialogAnswer.FilterIndex.get -> int?
+HexIDE.IDE.VbFileDialogAnswer.FilterIndex.init -> void
+HexIDE.IDE.VbFileDialogAnswer.Path.get -> string!
+HexIDE.IDE.VbFileDialogAnswer.Path.init -> void
+HexIDE.IDE.VbFileDialogAnswer.VbFileDialogAnswer(string! Path, int? FilterIndex, System.Collections.Generic.IReadOnlyList<string!>? AdditionalPaths = null) -> void
+HexIDE.IDE.VbFileDialogRequest
+HexIDE.IDE.VbFileDialogRequest.<Clone>$() -> HexIDE.IDE.VbFileDialogRequest!
+HexIDE.IDE.VbFileDialogRequest.AllowMultiple.get -> bool
+HexIDE.IDE.VbFileDialogRequest.AllowMultiple.init -> void
+HexIDE.IDE.VbFileDialogRequest.Deconstruct(out bool Save, out string? Title, out System.Collections.Generic.IReadOnlyList<(string! Description, string! Patterns)>! Filters, out int FilterIndex, out string! InitialDirectory, out string! FileName, out string! DefaultExtension, out bool OverwritePrompt, out bool AllowMultiple) -> void
+HexIDE.IDE.VbFileDialogRequest.DefaultExtension.get -> string!
+HexIDE.IDE.VbFileDialogRequest.DefaultExtension.init -> void
+HexIDE.IDE.VbFileDialogRequest.Equals(HexIDE.IDE.VbFileDialogRequest? other) -> bool
+HexIDE.IDE.VbFileDialogRequest.FileName.get -> string!
+HexIDE.IDE.VbFileDialogRequest.FileName.init -> void
+HexIDE.IDE.VbFileDialogRequest.FilterIndex.get -> int
+HexIDE.IDE.VbFileDialogRequest.FilterIndex.init -> void
+HexIDE.IDE.VbFileDialogRequest.Filters.get -> System.Collections.Generic.IReadOnlyList<(string! Description, string! Patterns)>!
+HexIDE.IDE.VbFileDialogRequest.Filters.init -> void
+HexIDE.IDE.VbFileDialogRequest.FirstFilterPosition.get -> int?
+HexIDE.IDE.VbFileDialogRequest.IndexOf(string! description, System.Collections.Generic.IReadOnlyList<string!>! patterns) -> int?
+HexIDE.IDE.VbFileDialogRequest.InitialDirectory.get -> string!
+HexIDE.IDE.VbFileDialogRequest.InitialDirectory.init -> void
+HexIDE.IDE.VbFileDialogRequest.OverwritePrompt.get -> bool
+HexIDE.IDE.VbFileDialogRequest.OverwritePrompt.init -> void
+HexIDE.IDE.VbFileDialogRequest.Patterns(int position) -> System.Collections.Generic.IReadOnlyList<string!>!
+HexIDE.IDE.VbFileDialogRequest.Save.get -> bool
+HexIDE.IDE.VbFileDialogRequest.Save.init -> void
+HexIDE.IDE.VbFileDialogRequest.SuggestedName.get -> string?
+HexIDE.IDE.VbFileDialogRequest.Title.get -> string?
+HexIDE.IDE.VbFileDialogRequest.Title.init -> void
+HexIDE.IDE.VbFileDialogRequest.VbFileDialogRequest(bool Save, string? Title, System.Collections.Generic.IReadOnlyList<(string! Description, string! Patterns)>! Filters, int FilterIndex, string! InitialDirectory, string! FileName, string! DefaultExtension, bool OverwritePrompt, bool AllowMultiple = false) -> void
+HexIDE.IDE.VbFontChoice
+HexIDE.IDE.VbFontChoice.<Clone>$() -> HexIDE.IDE.VbFontChoice!
+HexIDE.IDE.VbFontChoice.Bold.get -> bool
+HexIDE.IDE.VbFontChoice.Bold.init -> void
+HexIDE.IDE.VbFontChoice.Deconstruct(out string! Name, out float Size, out bool Bold, out bool Italic) -> void
+HexIDE.IDE.VbFontChoice.Equals(HexIDE.IDE.VbFontChoice? other) -> bool
+HexIDE.IDE.VbFontChoice.Italic.get -> bool
+HexIDE.IDE.VbFontChoice.Italic.init -> void
+HexIDE.IDE.VbFontChoice.Name.get -> string!
+HexIDE.IDE.VbFontChoice.Name.init -> void
+HexIDE.IDE.VbFontChoice.Size.get -> float
+HexIDE.IDE.VbFontChoice.Size.init -> void
+HexIDE.IDE.VbFontChoice.VbFontChoice(string! Name, float Size, bool Bold, bool Italic) -> void
 HexIDE.Language.BracketMark
 HexIDE.Language.BracketMark.BracketMark() -> void
 HexIDE.Language.BracketMark.BracketMark(int Offset, int Depth) -> void
@@ -512,12 +714,34 @@ HexIDE.Runtime.Debugging.WatchBreakSpec.Expression.init -> void
 HexIDE.Runtime.Debugging.WatchBreakSpec.WatchBreakSpec() -> void
 HexIDE.Runtime.Debugging.WatchBreakSpec.WatchBreakSpec(string! Expression, bool BreakOnChange) -> void
 const HexIDE.Addins.PackageVerification.PackageRootFile = "root.pub" -> string!
+override HexIDE.IDE.ErrorLocation.GetHashCode() -> int
+override HexIDE.IDE.HostedFormRequest.Equals(object? obj) -> bool
+override HexIDE.IDE.HostedFormRequest.GetHashCode() -> int
+override HexIDE.IDE.HostedFormRequest.ToString() -> string!
 override HexIDE.IDE.MakeRefusal.Equals(object? obj) -> bool
 override HexIDE.IDE.MakeRefusal.GetHashCode() -> int
 override HexIDE.IDE.MakeRefusal.ToString() -> string!
+override HexIDE.IDE.ProgramPointer.Equals(object? obj) -> bool
+override HexIDE.IDE.ProgramPointer.GetHashCode() -> int
+override HexIDE.IDE.ProgramPointer.ToString() -> string!
+override HexIDE.IDE.RunFailure.Equals(object? obj) -> bool
+override HexIDE.IDE.RunFailure.GetHashCode() -> int
+override HexIDE.IDE.RunFailure.ToString() -> string!
+override HexIDE.IDE.RunningForm.Equals(object? obj) -> bool
+override HexIDE.IDE.RunningForm.GetHashCode() -> int
+override HexIDE.IDE.RunningForm.ToString() -> string!
 override HexIDE.IDE.ToolchainBuild.Equals(object? obj) -> bool
 override HexIDE.IDE.ToolchainBuild.GetHashCode() -> int
 override HexIDE.IDE.ToolchainBuild.ToString() -> string!
+override HexIDE.IDE.VbFileDialogAnswer.Equals(object? obj) -> bool
+override HexIDE.IDE.VbFileDialogAnswer.GetHashCode() -> int
+override HexIDE.IDE.VbFileDialogAnswer.ToString() -> string!
+override HexIDE.IDE.VbFileDialogRequest.Equals(object? obj) -> bool
+override HexIDE.IDE.VbFileDialogRequest.GetHashCode() -> int
+override HexIDE.IDE.VbFileDialogRequest.ToString() -> string!
+override HexIDE.IDE.VbFontChoice.Equals(object? obj) -> bool
+override HexIDE.IDE.VbFontChoice.GetHashCode() -> int
+override HexIDE.IDE.VbFontChoice.ToString() -> string!
 override HexIDE.Language.BracketMark.GetHashCode() -> int
 override HexIDE.Language.ConditionalConstants.Equals(object? obj) -> bool
 override HexIDE.Language.ConditionalConstants.GetHashCode() -> int
@@ -561,10 +785,31 @@ override HexIDE.Runtime.Debugging.WatchBreakSpec.GetHashCode() -> int
 static HexIDE.Addins.RevocationCheck.IsKeyRevoked(HexIDE.Addins.RevocationList! list, string? keyFingerprint) -> bool
 static HexIDE.Addins.RevocationCheck.NormalizeKeyFingerprint(string? fingerprint) -> string?
 static HexIDE.Addins.RevocationCheck.Reason(HexIDE.Addins.RevocationList! list, string? manifestHash, string? publisherId, string? intermediateId, bool isFirstParty, string? publisherKeyFingerprint, string? intermediateKeyFingerprint) -> string?
+static HexIDE.IDE.ErrorLocation.Note(System.Exception! error, string! module, int line, string? statement = null) -> bool
+static HexIDE.IDE.ErrorLocation.Of(System.Exception? error) -> HexIDE.IDE.ErrorLocation?
+static HexIDE.IDE.ErrorLocation.StatementOf(System.Exception? error) -> string?
+static HexIDE.IDE.ErrorLocation.operator !=(HexIDE.IDE.ErrorLocation left, HexIDE.IDE.ErrorLocation right) -> bool
+static HexIDE.IDE.ErrorLocation.operator ==(HexIDE.IDE.ErrorLocation left, HexIDE.IDE.ErrorLocation right) -> bool
+static HexIDE.IDE.HostedFormRequest.operator !=(HexIDE.IDE.HostedFormRequest? left, HexIDE.IDE.HostedFormRequest? right) -> bool
+static HexIDE.IDE.HostedFormRequest.operator ==(HexIDE.IDE.HostedFormRequest? left, HexIDE.IDE.HostedFormRequest? right) -> bool
 static HexIDE.IDE.MakeRefusal.operator !=(HexIDE.IDE.MakeRefusal? left, HexIDE.IDE.MakeRefusal? right) -> bool
 static HexIDE.IDE.MakeRefusal.operator ==(HexIDE.IDE.MakeRefusal? left, HexIDE.IDE.MakeRefusal? right) -> bool
+static HexIDE.IDE.ProgramPointer.operator !=(HexIDE.IDE.ProgramPointer? left, HexIDE.IDE.ProgramPointer? right) -> bool
+static HexIDE.IDE.ProgramPointer.operator ==(HexIDE.IDE.ProgramPointer? left, HexIDE.IDE.ProgramPointer? right) -> bool
+static HexIDE.IDE.RunFailure.operator !=(HexIDE.IDE.RunFailure? left, HexIDE.IDE.RunFailure? right) -> bool
+static HexIDE.IDE.RunFailure.operator ==(HexIDE.IDE.RunFailure? left, HexIDE.IDE.RunFailure? right) -> bool
+static HexIDE.IDE.RunStart.Failed(HexIDE.IDE.RunFailure! failure) -> HexIDE.IDE.RunStart!
+static HexIDE.IDE.RunStart.Started(HexIDE.IDE.IEngineRun! run) -> HexIDE.IDE.RunStart!
+static HexIDE.IDE.RunningForm.operator !=(HexIDE.IDE.RunningForm? left, HexIDE.IDE.RunningForm? right) -> bool
+static HexIDE.IDE.RunningForm.operator ==(HexIDE.IDE.RunningForm? left, HexIDE.IDE.RunningForm? right) -> bool
 static HexIDE.IDE.ToolchainBuild.operator !=(HexIDE.IDE.ToolchainBuild? left, HexIDE.IDE.ToolchainBuild? right) -> bool
 static HexIDE.IDE.ToolchainBuild.operator ==(HexIDE.IDE.ToolchainBuild? left, HexIDE.IDE.ToolchainBuild? right) -> bool
+static HexIDE.IDE.VbFileDialogAnswer.operator !=(HexIDE.IDE.VbFileDialogAnswer? left, HexIDE.IDE.VbFileDialogAnswer? right) -> bool
+static HexIDE.IDE.VbFileDialogAnswer.operator ==(HexIDE.IDE.VbFileDialogAnswer? left, HexIDE.IDE.VbFileDialogAnswer? right) -> bool
+static HexIDE.IDE.VbFileDialogRequest.operator !=(HexIDE.IDE.VbFileDialogRequest? left, HexIDE.IDE.VbFileDialogRequest? right) -> bool
+static HexIDE.IDE.VbFileDialogRequest.operator ==(HexIDE.IDE.VbFileDialogRequest? left, HexIDE.IDE.VbFileDialogRequest? right) -> bool
+static HexIDE.IDE.VbFontChoice.operator !=(HexIDE.IDE.VbFontChoice? left, HexIDE.IDE.VbFontChoice? right) -> bool
+static HexIDE.IDE.VbFontChoice.operator ==(HexIDE.IDE.VbFontChoice? left, HexIDE.IDE.VbFontChoice? right) -> bool
 static HexIDE.Language.BracketMark.operator !=(HexIDE.Language.BracketMark left, HexIDE.Language.BracketMark right) -> bool
 static HexIDE.Language.BracketMark.operator ==(HexIDE.Language.BracketMark left, HexIDE.Language.BracketMark right) -> bool
 static HexIDE.Language.ConditionalConstants.operator !=(HexIDE.Language.ConditionalConstants? left, HexIDE.Language.ConditionalConstants? right) -> bool
@@ -619,6 +864,8 @@ virtual HexIDE.Lsp.Messages.DocumentSymbol.<Clone>$() -> HexIDE.Lsp.Messages.Doc
 virtual HexIDE.Lsp.Messages.DocumentSymbol.EqualityContract.get -> System.Type!
 virtual HexIDE.Lsp.Messages.DocumentSymbol.Equals(HexIDE.Lsp.Messages.DocumentSymbol? other) -> bool
 virtual HexIDE.Lsp.Messages.DocumentSymbol.PrintMembers(System.Text.StringBuilder! builder) -> bool
+~override HexIDE.IDE.ErrorLocation.Equals(object obj) -> bool
+~override HexIDE.IDE.ErrorLocation.ToString() -> string
 ~override HexIDE.Language.BracketMark.Equals(object obj) -> bool
 ~override HexIDE.Language.BracketMark.ToString() -> string
 ~override HexIDE.Language.LineRange.Equals(object obj) -> bool

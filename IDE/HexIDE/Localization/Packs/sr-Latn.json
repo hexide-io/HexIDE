@@ -88,6 +88,8 @@
     "Str.Debug.RunWith.Unavailable": "F5 je podešen da ovaj projekat pokreće sa {0}, koji sada nije dostupan, pa se pokreće u IDE-u. Da biste ga odsad pokretali u IDE-u, izaberite U IDE-u pod Pokretanje > F5 pokreće.",
     "Str.Debug.RunWith.Default": "F5 pokreće {0}. Promenite to u Pokretanje > F5 pokreće.",
     "Str.Debug.RunWith.ProfileRunnerUnavailable": "Pokretač {0} naveden u profilu nije dostupan za ovaj projekat.",
+    "Str.Debug.ChooseRunner.Title": "Izaberite šta F5 pokreće",
+    "Str.Debug.ChooseRunner.Prompt": "F5 može da pokrene {0} na više načina. Koji da koristi? Vaš odgovor se čuva za ovaj projekat, a možete ga promeniti u Pokretanje > F5 pokreće.",
     "Str.MainWindow.DeveloperModeNotice": "REŽIM ZA PROGRAMERE",
     "Str.MainWindow.UnsignedAddinsNotice": "REŽIM ZA PROGRAMERE, mogu se učitati nepotpisani dodaci",
     "Str.MainWindow.RecoveryNotice": "Sesija oporavka — promene podešavanja neće biti sačuvane",

@@ -77,14 +77,14 @@ public sealed class RunEngineRegistrationTests : IDisposable
     }
 
     [AvaloniaFact]
-    public void An_owner_with_no_grant_is_refused_even_through_the_internal_member()
+    public void An_owner_with_no_grant_is_refused_through_its_own_host()
     {
         var engines = Service(Grant("granted"), Grant("themes-only", engine: false));
         var made = 0;
         Func<RunEngineServices, IRunEngine> factory = _ => { made++; return Engine(); };
 
-        // The member is internal, which reflection reaches, so the grant is what refuses it.
-        var stranger = (IRunEngineRegistration)new AddinOwnedHost(Ide(engines), null!, Owner("stranger"));
+        // The member is on every add-in's host, so the grant is what refuses it.
+        var stranger = new AddinOwnedHost(Ide(engines), null!, Owner("stranger"));
         FluentActions.Invoking(() => stranger.RegisterRunEngine(factory))
             .Should().Throw<InvalidOperationException>().WithMessage("Owner stranger isn't one HexIDE lets run projects.");
         FluentActions.Invoking(() => engines.Register(factory, Owner("themes-only")))
@@ -97,14 +97,41 @@ public sealed class RunEngineRegistrationTests : IDisposable
         engines.Current.Should().BeNull();
     }
 
+    // One engine serves every project, so a second owner's would be refused while the Basic provider's is registered, and
+    // the IDE asks an engine's questions on the UI thread, from command predicates, with no time budget (#6180). Both change
+    // before another owner's grant names RunEngine: engines keyed by project type, as makers are, and budgeted questions
+    // (#6206). A run itself can't have a budget, since a program runs as long as it runs.
+    [Fact]
+    public void Only_the_Basic_provider_is_granted_a_run_engine_while_one_engine_serves_every_project()
+    {
+        RegistrationGrants.All.Where(grant => grant.RunEngine).Select(grant => grant.OwnerId)
+            .Should().NotBeEmpty().And.OnlyContain(id => id == RegistrationGrants.BasicProvider,
+                "one engine slot serves every project, and the engine's questions run on the UI thread unbudgeted (#6180); "
+                + "both change before another owner's grant names RunEngine (#6206)");
+    }
+
     [AvaloniaFact]
     public void The_IDEs_own_host_refuses_it_with_no_owner_to_check()
     {
         var engines = Service(Grant("granted"));
 
-        FluentActions.Invoking(() => ((IRunEngineRegistration)Ide(engines)).RegisterRunEngine(_ => Engine()))
+        FluentActions.Invoking(() => Ide(engines).RegisterRunEngine(_ => Engine()))
             .Should().Throw<InvalidOperationException>().WithMessage("*only through the host an add-in is given.");
         engines.Current.Should().BeNull();
+    }
+
+    // The IDE and its automation read a running program's windows, controls, lock keys and output from RunningProgram.Current.
+    // Only a granted engine's registration sets it, so an add-in can't install its own with no grant, past the withdrawal that
+    // turning it off brings (#6206).
+    [Fact]
+    public void Only_HexIDE_sets_the_running_program_the_IDE_reads()
+    {
+        var current = typeof(RunningProgram).GetProperty(nameof(RunningProgram.Current))!;
+
+        current.GetMethod!.IsPublic.Should().BeTrue();
+        current.SetMethod.Should().NotBeNull();
+        current.SetMethod!.IsPublic.Should().BeFalse("an add-in setting it would bypass the RunEngine grant");
+        current.SetMethod.IsAssembly.Should().BeTrue("the IDE's own registration sets it, through Core's InternalsVisibleTo");
     }
 
     [AvaloniaFact]
@@ -115,7 +142,7 @@ public sealed class RunEngineRegistrationTests : IDisposable
         var forwarder = new RunEngineForwarder(engines, new DebuggerForwarder(engines));
         forwarder.Runs(Project()).Should().BeFalse("with no engine, nothing runs");
 
-        using var registration = ((IRunEngineRegistration)new AddinOwnedHost(Ide(engines), null!, Owner("granted")))
+        using var registration = new AddinOwnedHost(Ide(engines), null!, Owner("granted"))
             .RegisterRunEngine(_ => engine);
 
         engines.Current!.Engine.Should().BeSameAs(engine);
@@ -354,7 +381,7 @@ public sealed class RunEngineCompositionTests : CompositionTestBase
         composition.DebugController.State.Should().Be(engine.Debugger.State);
 
         var provider = new AddinOrigin(RegistrationGrants.BasicProvider, "HexIDE.Basic") { IsComposed = true };
-        FluentActions.Invoking(() => ((IRunEngineRegistration)new AddinOwnedHost(Composition.HexIdeHost, null!, provider))
+        FluentActions.Invoking(() => new AddinOwnedHost(Composition.HexIdeHost, null!, provider)
                 .RegisterRunEngine(_ => RunEngineRegistrationTests.Engine()))
             .Should().Throw<InvalidOperationException>().WithMessage("*HexIDE.Basic (hexide.basic) runs them already.");
     }

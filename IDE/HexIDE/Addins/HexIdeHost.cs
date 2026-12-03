@@ -23,8 +23,7 @@ internal sealed class HexIdeHost(
     HexIDE.Projects.ContributedProjects contributedProjects,
     AddinResourceService resources,
     AddinLanguagePackService languagePacks,
-    AddinLanguageEditingService languageEditing, AddinRunEngineService? runEngines = null) : IHexIdeHost,
-    IRunEngineRegistration
+    AddinLanguageEditingService languageEditing, AddinRunEngineService? runEngines = null) : IHexIdeHost
 {
     [System.Runtime.CompilerServices.MethodImpl(System.Runtime.CompilerServices.MethodImplOptions.NoInlining)]
     public void ReportFailure(string message, Exception? exception = null) =>

@@ -112,6 +112,14 @@ owner's grant where it's implemented, so reflection gains nothing. It's one at a
 owner's engine is withdrawn. Its code is contained. Task 3.1 moves it onto `IHexIdeHost` with that baseline, and #5619
 publishes the contract once a second engine, RDCore's, registers (supervisor, 2026-11-24).
 
+**Moved in 3.1.4 (#6206), in two parts** (supervisor, 2026-12-02). Part a put the 11 debugger and cursor types under the
+RS0016 guard, 162 baseline lines. Part b baselines the other 21, the engine and program-host contracts, in 247 lines, and
+moves `RegisterRunEngine` onto `IHexIdeHost`, so `IRunEngineRegistration` is gone. That's 32 types and 409 lines, as
+measured, against the 31 and 418 estimated. `RunningProgram` and `EmptyRunningProgram`, which the API doesn't reach, move
+out of the guarded `IRunningProgram.cs`. A guard test keeps the `RunEngine` grant to the Basic provider, naming what
+changes before another owner's: one engine serves every project, and its questions run on the UI thread with no time
+budget (#6180).
+
 **The designer asks the engine too (2.4e-2, #5633).** Previewing a form and saying which carried controls run are facts
 about the engine, so an engine answers them through `IDesignerRunEngine`, an optional contract beside `IRunEngine`. Like
 it, it's public and unbaselined, so 2.12's list doesn't grow. The forwarder calls it with the engine's containment, and the

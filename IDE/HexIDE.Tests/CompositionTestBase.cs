@@ -37,7 +37,7 @@ public abstract class CompositionTestBase : IAsyncDisposable
 
         var provider = new AddinOrigin(RegistrationGrants.BasicProvider, "HexIDE.Basic") { IsComposed = true };
         var owned = new AddinOwnedHost(setup.HexIdeHost, null!, provider);
-        engineRegistration = ((IRunEngineRegistration)owned).RegisterRunEngine(services => Engine = new InterpreterRunEngine(services));
+        engineRegistration = owned.RegisterRunEngine(services => Engine = new InterpreterRunEngine(services));
         if (RegistersVb6)
             owned.RegisterProjectType(HexIDE.Runtime.Serialization.Vb6ProjectFileFormat.ProjectType());
         return setup;

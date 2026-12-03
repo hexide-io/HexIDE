@@ -7,6 +7,10 @@ library boundary, asynchronous launch/inspection sessions, and explicit JSON-con
 run-control routing and remote Locals/Call Stack presentation.
 Optional shared capture makes wire traffic and process diagnostics available to inspector and export consumers.
 
+> **Not yet met:** #696's decision has the first F5 ask which runner to use in any project two can run. Only the
+> slice where the interpreter would otherwise be F5's default is built (#5917). A project only add-ins run, which two
+> launches claim, still starts its own add-in's first launch without asking (#6238).
+
 ## Requirements
 
 ### Requirement: Schema-derived protocol coverage
@@ -298,8 +302,11 @@ F5 SHALL honor an explicit user choice, including the interpreter, first. Otherw
 `defaultRunner` when the named launch is registered and claims the project. If that profile launch is missing
 or does not claim the project, the status bar SHALL report it once per project in a session and F5 SHALL use the
 usual default. The usual default SHALL be the interpreter for projects it runs or, for a project whose type
-came from an add-in, that same add-in's first registered launch when it runs the project. Applying a profile default
-SHALL leave the user sidecar and project files untouched. The status bar SHALL name the default launch and direct
+came from an add-in, that same add-in's first registered launch when it runs the project. When the usual default would
+be the interpreter and a contributed launch also runs the project, the first F5 SHALL ask which to use instead (this
+slice of #696's decision; see the note under Purpose), listing In the IDE first, and SHALL keep the answer as the
+project's stored choice. Cancelling SHALL start nothing and keep nothing. Applying a profile default SHALL leave the
+user sidecar and project files untouched. The status bar SHALL name the default launch and direct
 the user to Run > F5 Runs once per project in a session. Run > F5 Runs SHALL list every contributed launch
 that runs the startup project, with the effective choice checked. It SHALL list In the IDE only if the IDE's
 own run engine can start the project or In the IDE is the project's stored choice. The choice SHALL be remembered
@@ -316,8 +323,14 @@ whether or not the add-in heeds its cancellation.
 
 #### Scenario: An add-in offers a launch
 - **GIVEN** the stock profile and an interpreter startup project with no stored choice
-- **WHEN** an add-in contributes a launch that runs the project
-- **THEN** F5 still runs the interpreter, and F5 Runs and Start Once With list the launch
+- **WHEN** an add-in contributes a launch that runs the project and the user presses F5
+- **THEN** F5 asks whether to run it in the IDE or with the launch, and F5 Runs and Start Once With list the launch
+- **AND** the answer is kept as the stored choice, and later F5s run it without asking
+
+#### Scenario: The first F5's question is cancelled
+- **GIVEN** an interpreter startup project with no stored choice that a contributed launch runs
+- **WHEN** the user cancels F5's question
+- **THEN** nothing starts, no choice is kept, and the next F5 asks again
 
 #### Scenario: A profile names an applicable launch
 - **GIVEN** a profile names a registered launch that claims the startup project and the project has no stored choice
