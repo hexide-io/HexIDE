@@ -146,9 +146,10 @@ public sealed class DapSession : IAsyncDisposable
                 }
             }
 
+            // mock-debug reads the legacy lines field when setting breakpoints (#6219).
             var replies = new List<DapResponse>();
             foreach (var source in sources)
-                replies.Add(await Configure("setBreakpoints", new { source = new { path = source.Path },
+                replies.Add(await Configure("setBreakpoints", new { source = new { path = source.Path }, lines = source.Lines,
                     breakpoints = BreakpointArguments(source.Lines, source.Conditions, source.HitConditions, source.LogMessages, source.Condition, source.HitCondition, source.LogMessage) }).ConfigureAwait(false));
             var filters = Capabilities.TryGetProperty("exceptionBreakpointFilters", out var advertised)
                 ? advertised.EnumerateArray().Where(filter => filter.TryGetProperty("default", out var enabled) && enabled.ValueKind == JsonValueKind.True)
@@ -214,8 +215,13 @@ public sealed class DapSession : IAsyncDisposable
         if (copy.Any(line => line < 1)) throw new ArgumentOutOfRangeException(nameof(lines));
         if (Snapshot.State is not (DapSessionState.Running or DapSessionState.Stopped))
             throw new InvalidOperationException("The debug session is not active.");
-        return Request("setBreakpoints", new { source = new { path }, breakpoints = temporaryLine is { } target
-            ? BreakpointArguments(copy, conditions, hitConditions, logMessages).Append(new { line = target }).ToArray() : BreakpointArguments(copy, conditions, hitConditions, logMessages) }, token);
+        var breakpoints = BreakpointArguments(copy, conditions, hitConditions, logMessages);
+        if (temporaryLine is { } target)
+        {
+            copy = [.. copy, target];
+            breakpoints = [.. breakpoints, new { line = target }];
+        }
+        return Request("setBreakpoints", new { source = new { path }, lines = copy, breakpoints }, token);
     }
 
     private object[] BreakpointArguments(IReadOnlyList<int> lines, IReadOnlyDictionary<int, string>? conditions,

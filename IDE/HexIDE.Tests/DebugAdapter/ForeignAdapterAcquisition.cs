@@ -5,6 +5,7 @@ using System.Net.Http;
 using System.Runtime.InteropServices;
 using System.Security.Cryptography;
 using HexIDE.Dap;
+using HexIDE.Tests.LspClient;
 
 namespace HexIDE.Tests.DebugAdapter;
 
@@ -15,8 +16,15 @@ internal static class ForeignAdapterAcquisition
 {
     internal const string DebugpyVersion = "1.8.22";
     internal const string NetcoredbgVersion = "3.2.0-1092";
+    private const string MockDebugCommit = "02e388deba274c8a80598940587d7af07e1a607e";
     private static readonly Lock Gate = new();
     private static readonly Dictionary<string, ForeignAdapterResolution> Resolved = [];
+
+    // 0.52.0 at 02e388de. ComputedHere: GitHub publishes no digest for the source archive.
+    // Lockfile: the verified archive also pins package-lock.json, whose integrity hashes npm ci checks.
+    private static readonly ForeignAdapterAsset MockDebugAsset = new(
+        $"https://codeload.github.com/microsoft/vscode-mock-debug/tar.gz/{MockDebugCommit}",
+        "a8a314196345c3627d04ed52e05ffb11010374c568687aacdda9b89ebf6f26a7", "out/debugAdapter.js");
 
     // Publisher-attested: PyPI's version JSON and GitHub's release asset digests, respectively.
     internal static ForeignAdapterAsset Asset(string adapter, string rid) => adapter == "debugpy"
@@ -58,6 +66,7 @@ internal static class ForeignAdapterAcquisition
 
     private static ForeignAdapterResolution Acquire(string adapter)
     {
+        if (adapter == "mock-debug") return AcquireMockDebug();
         if (adapter == "netcoredbg" && OperatingSystem.IsWindows() && RuntimeInformation.OSArchitecture == Architecture.Arm64)
             return new(null, "netcoredbg publishes no Windows Arm build, and its x64 build crashes with an access violation launching an Arm program (#3548).",
                 NoBuildForPlatform: true);
@@ -88,12 +97,7 @@ internal static class ForeignAdapterAcquisition
         var extracted = Path.Combine(directory, "extracted");
         if (Directory.Exists(extracted)) Directory.Delete(extracted, recursive: true);
         Directory.CreateDirectory(extracted);
-        if (archive.EndsWith(".tar.gz", StringComparison.Ordinal))
-        {
-            using var file = File.OpenRead(archive);
-            using var gzip = new GZipStream(file, CompressionMode.Decompress);
-            TarFile.ExtractToDirectory(gzip, extracted, overwriteFiles: true);
-        }
+        if (archive.EndsWith(".tar.gz", StringComparison.Ordinal)) ExtractTarGz(archive, extracted);
         else ZipFile.ExtractToDirectory(archive, extracted);
         var entry = Path.Combine(extracted, asset.EntryPoint.Replace('/', Path.DirectorySeparatorChar));
         if (!File.Exists(entry)) throw new IOException($"Pinned {adapter} archive lacks {asset.EntryPoint}.");
@@ -111,6 +115,80 @@ internal static class ForeignAdapterAcquisition
         if (!OperatingSystem.IsWindows())
             File.SetUnixFileMode(entry, File.GetUnixFileMode(entry) | UnixFileMode.UserExecute);
         return new(new(entry) { Arguments = ["--interpreter=vscode"], ShutdownTimeout = TimeSpan.FromSeconds(10) }, null);
+    }
+
+    private static ForeignAdapterResolution AcquireMockDebug()
+    {
+        var directory = Path.Combine(RepositoryRoot(), "artifacts", "foreign-dap", "mock-debug", MockDebugCommit);
+        var archive = Path.Combine(directory, "source.tar.gz");
+        var downloadsDisabled = Environment.GetEnvironmentVariable("HEXIDE_FOREIGN_LSP_DOWNLOAD") is "0" or "false" or "off";
+        if (!File.Exists(archive))
+        {
+            if (downloadsDisabled)
+                return new(null, $"mock-debug 0.52.0 at {MockDebugCommit} is not cached; HEXIDE_FOREIGN_LSP_DOWNLOAD disables acquisition.");
+            Directory.CreateDirectory(directory);
+            using var http = new HttpClient();
+            DownloadVerified(http, MockDebugAsset.Url, MockDebugAsset.Sha256, archive);
+        }
+
+        Verify(archive, MockDebugAsset.Sha256);
+        var node = ForeignServerAcquisition.FindNode();
+        if (node is null) return new(null, "mock-debug requires Node on PATH (CI installs 22).");
+        var extracted = Path.Combine(directory, "extracted");
+        var entry = Path.Combine(extracted, MockDebugAsset.EntryPoint);
+        if (!File.Exists(entry))
+        {
+            if (downloadsDisabled)
+                return new(null, "mock-debug is not built; HEXIDE_FOREIGN_LSP_DOWNLOAD disables npm acquisition.");
+            var staging = Path.Combine(directory, $"build-{Guid.NewGuid():N}.partial");
+            Directory.CreateDirectory(staging);
+            try
+            {
+                ExtractTarGz(archive, staging);
+                var source = Path.Combine(staging, $"vscode-mock-debug-{MockDebugCommit}");
+                // Keep lifecycle scripts off: keytar's prebuild installer fetches a binary outside the lockfile.
+                const string install = "ci --ignore-scripts --no-audit --no-fund";
+                RunBuildTool(OperatingSystem.IsWindows() ? "cmd.exe" : "npm",
+                    OperatingSystem.IsWindows() ? $"/c npm {install}" : install, source);
+                RunBuildTool(node, "node_modules/typescript/bin/tsc -p .", source);
+                if (!File.Exists(Path.Combine(source, MockDebugAsset.EntryPoint)))
+                    throw new IOException($"mock-debug build did not produce {MockDebugAsset.EntryPoint}.");
+                try { Directory.Move(source, extracted); }
+                catch (IOException) when (File.Exists(entry)) { /* Another test process promoted a complete build. */ }
+            }
+            finally { Directory.Delete(staging, recursive: true); }
+        }
+        return new(new(node) { Arguments = [entry], ShutdownTimeout = TimeSpan.FromSeconds(10) }, null);
+    }
+
+    private static void ExtractTarGz(string archive, string extracted)
+    {
+        using var file = File.OpenRead(archive);
+        using var gzip = new GZipStream(file, CompressionMode.Decompress);
+        TarFile.ExtractToDirectory(gzip, extracted, overwriteFiles: true);
+    }
+
+    private static void RunBuildTool(string executable, string arguments, string directory)
+    {
+        using var process = Process.Start(new ProcessStartInfo(executable, arguments)
+        {
+            WorkingDirectory = directory,
+            UseShellExecute = false,
+            RedirectStandardOutput = true,
+            RedirectStandardError = true,
+            CreateNoWindow = true,
+        }) ?? throw new IOException($"Could not start {executable}.");
+        var stdout = process.StandardOutput.ReadToEndAsync();
+        var stderr = process.StandardError.ReadToEndAsync();
+        if (!process.WaitForExit(300_000))
+        {
+            process.Kill(entireProcessTree: true);
+            throw new IOException($"{executable} {arguments} did not finish within 5 minutes.");
+        }
+        var output = stdout.GetAwaiter().GetResult();
+        var error = stderr.GetAwaiter().GetResult();
+        if (process.ExitCode != 0)
+            throw new IOException($"{executable} {arguments} exited with code {process.ExitCode}.\n{output}\n{error}");
     }
 
     internal static void DownloadVerified(HttpClient http, string url, string sha256, string archive)
