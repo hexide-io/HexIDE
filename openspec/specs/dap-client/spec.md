@@ -29,15 +29,22 @@ availability. A checksum mismatch SHALL fail even when availability is optional.
 
 ### Requirement: DAP stream framing and envelopes
 
-The client SHALL send and receive UTF-8 DAP messages with Content-Length byte-stream framing. It SHALL
-reject malformed envelopes and invalid, duplicate, missing or oversized Content-Length headers, and SHALL
-bound the header size. It SHALL retain unknown response and event fields.
+The client SHALL send and receive UTF-8 DAP messages framed by Content-Length, bound the header size,
+reject malformed envelopes and invalid, duplicate, missing or oversized Content-Length, and retain
+unknown response and event fields. The reader SHALL accept LF or CRLF header lines. Only CRLF CRLF SHALL
+end a block. The reader SHALL skip lines other than Content-Length and capture them together, preserving
+line endings in retained bodies. Skipped text SHALL count toward the header cap.
 
 #### Scenario: A message arrives in fragments
 
 - **WHEN** a valid header or multibyte JSON body arrives in multiple reads
 - **THEN** the client assembles exactly one complete message before interpreting it
 - **AND** bytes belonging to a following message remain available to that message
+
+#### Scenario: An adapter writes plain text to its output
+
+- **WHEN** an adapter writes a line of plain text before a valid frame
+- **THEN** the client records the skipped text in the capture and delivers the frame
 
 #### Scenario: A new capability appears
 
@@ -256,15 +263,20 @@ stop; an uncertain resume cancellation or timeout SHALL fault and release the se
 - **THEN** the session remains at that new stop after the response
 
 ### Requirement: Observable session lifetime
-The session SHALL expose bounded ordered updates and raw events, including output. A full update queue
-SHALL await room outside the snapshot lock, preserving order and backpressuring the connection. Consumers
-SHALL drain updates independently of DAP responses. Program termination SHALL remain distinct from adapter
-process completion. Disconnect SHALL request debuggee termination and release ownership even on failure,
-with process diagnostics retained.
+The session SHALL expose bounded, ordered updates and raw events, including output. A full queue SHALL
+await room outside the snapshot lock and backpressure the connection. Consumers SHALL drain updates
+independently of responses. Program termination and adapter process completion SHALL be distinct.
+Disconnect SHALL request debuggee termination, retain process diagnostics and release ownership even
+on failure. An unanswered disconnect SHALL end after a bounded quiet wait with a capture note.
 
 #### Scenario: Adapter remains alive after program termination
 - **WHEN** the program terminates but the adapter still awaits disconnect
 - **THEN** the session reports the program ended and can explicitly disconnect and await owned cleanup
+
+#### Scenario: An adapter never answers disconnect
+- **WHEN** the reply wait expires without a disconnect response
+- **THEN** the client abandons the request and closes the adapter's input through the usual cleanup path
+- **AND** the capture records the missing reply as a note and mentions any unconfirmed debuggee termination
 
 ### Requirement: Batched IDE updates
 The IDE SHALL apply waiting session updates in order in one UI dispatch per batch and join consecutive
@@ -603,7 +615,7 @@ Nonempty standard error SHALL follow as a separate block; empty standard error S
 Raw exit and forced-termination details SHALL remain in the log and protocol inspector (#2980).
 
 #### Scenario: Adapter does not answer End
-- **WHEN** the disconnect deadline expires and cleanup kills the adapter
+- **WHEN** cleanup kills the adapter after an unanswered disconnect
 - **THEN** Immediate reports the adapter name and wait once in the selected IDE language
 - **AND** the protocol inspector retains the exit code and forced-termination detail
 

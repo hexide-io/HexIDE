@@ -142,7 +142,7 @@ public static class Program
                 if (command == "disconnect") return 0;
                 continue;
             }
-            if (mode.StartsWith("cursor", StringComparison.Ordinal) || mode is "run-control-delayed" or "run-control" or "run-control-running" or "run-control-end" or "goto" or "goto-empty" or "goto-refuse" or "goto-targets-refuse" or "invalidated" or "event-flood" or "terminated-flood" or "session" or "frames" or "frames-delayed" or "evaluate" or "evaluate-running" or "evaluate-output" or "evaluate-refusal" or "launch-options-all" or "conditions" or "conditions-running" or "hit-conditions" or "log-points" or "locals-tree" or "breakpoints" or "breakpoints-delayed" or "breakpoints-refuse-clear" or "resume-refusal" or "disconnect-held" or "disconnect-held-stderr")
+            if (mode.StartsWith("cursor", StringComparison.Ordinal) || mode is "run-control-delayed" or "run-control" or "run-control-running" or "run-control-end" or "goto" or "goto-empty" or "goto-refuse" or "goto-targets-refuse" or "invalidated" or "event-flood" or "terminated-flood" or "session" or "frames" or "frames-delayed" or "evaluate" or "evaluate-running" or "evaluate-output" or "evaluate-refusal" or "launch-options-all" or "conditions" or "conditions-running" or "hit-conditions" or "log-points" or "locals-tree" or "breakpoints" or "breakpoints-delayed" or "breakpoints-refuse-clear" or "resume-refusal" or "disconnect-held" or "disconnect-held-stderr" or "disconnect-unframed")
             {
                 var command = request.RootElement.GetProperty("command").GetString();
                 if (mode == "run-control-delayed" && command == "stepIn") continue;
@@ -157,6 +157,13 @@ public static class Program
                     if (mode == "disconnect-held-stderr") await Console.Error.WriteAsync("fixture stderr");
                     await Task.Delay(TimeSpan.FromMinutes(1));
                     return 0;
+                }
+                if (mode == "disconnect-unframed" && command == "disconnect")
+                {
+                    using var output = Console.OpenStandardOutput();
+                    await output.WriteAsync("disconnectRequest suspend: undefined, terminate: true\n"u8.ToArray());
+                    await output.FlushAsync();
+                    continue;
                 }
                 if (mode == "resume-refusal" && !refusedResume && command is "continue" or "next" or "stepIn" or "stepOut")
                 {
