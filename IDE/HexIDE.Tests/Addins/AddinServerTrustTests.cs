@@ -20,6 +20,7 @@ public sealed class AddinServerTrustTests : IDisposable
     private readonly AddinDiagnosticsService _diagnostics;
     private readonly AddinInfo _info;
     private readonly AddinContext _context;
+    private readonly List<AddinContext> _contexts;
     private int _launches;
     private string Marker => Path.Combine(_root, "started.txt");
 
@@ -44,10 +45,10 @@ public sealed class AddinServerTrustTests : IDisposable
                 Intermediate = new TrustLink("Marketplace", "intermediate", IntermediateKey),
                 Root = new TrustLink("Root", "root", "key") });
         // Seed the state after package verification/initialization; these tests exercise session changes, not loading.
-        var contexts = (List<AddinContext>)typeof(AddinRegistry).GetField("_contexts",
+        _contexts = (List<AddinContext>)typeof(AddinRegistry).GetField("_contexts",
             System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic)!.GetValue(_registry)!;
         _context = new AddinContext(_info) { Status = AddinStatus.Loaded };
-        contexts.Add(_context);
+        _contexts.Add(_context);
         var projects = Substitute.For<IProjectManager>();
         var runner = Substitute.For<IProjectRunnerService>();
         _events = new AddinEventService(projects, runner, new EventBus());
@@ -63,18 +64,141 @@ public sealed class AddinServerTrustTests : IDisposable
             new HexIDE.Projects.ContributedProjects(), new AddinResourceService(), new AddinLanguagePackService(), new AddinLanguageEditingService());
     }
 
-    private IAddinServerConnection Register(Func<CancellationToken, Task>? gate = null) =>
-        _host.RegisterLanguageServer(new AddinLanguageServer(new LanguageServerEntry
+    private IAddinServerConnection Register(Func<CancellationToken, Task>? gate = null, AddinOrigin? origin = null,
+        string id = "probe-server", int priority = 0, LanguageServerEntry? entry = null) =>
+        _host.RegisterLanguageServer(new AddinLanguageServer(entry ?? ProbeEntry(id, priority))
+        { BeforeLaunch = gate ?? (_ => { Interlocked.Increment(ref _launches); return Task.CompletedTask; }) },
+            origin ?? new AddinOrigin(_info.Id, _info.Title));
+
+    private LanguageServerEntry ProbeEntry(string id = "probe-server", int priority = 0) => new()
         {
-            Id = "probe-server", DisplayName = "Probe", Extensions = [".md"], LanguageId = "markdown",
+            Id = id, DisplayName = "Probe", Extensions = [".md"], LanguageId = "markdown", Priority = priority,
             Transport = "stdio",
             Command = OperatingSystem.IsWindows() ? Path.Combine(System.Environment.SystemDirectory, "cmd.exe") : "/bin/sh",
             WorkingDirectory = _root,
             Arguments = new ServerArguments(null, OperatingSystem.IsWindows()
                 ? ["/c", "echo started > started.txt"]
                 : ["-c", "printf started > started.txt"]),
-        }) { BeforeLaunch = gate ?? (_ => { Interlocked.Increment(ref _launches); return Task.CompletedTask; }) },
-            new AddinOrigin(_info.Id, _info.Title));
+        };
+
+    // Another package beside the probe, loaded or refused at load, signed by the probe's publisher.
+    private string Seed(string id, string hash, bool refusedAtLoad = false)
+    {
+        var directory = Path.Combine(_root, id);
+        _contexts.Add(new AddinContext(new AddinInfo(directory, "Package " + id, "", "1", "", Id: id, ManifestHash: hash,
+            Chain: _info.Chain))
+        {
+            Status = refusedAtLoad ? AddinStatus.Error : AddinStatus.Loaded, RefusedAtLoad = refusedAtLoad,
+            PackageDirectory = directory,
+        });
+        return directory;
+    }
+
+    private void Disable(string directory) =>
+        ((HashSet<string>)typeof(AddinRegistry).GetField("_disabled",
+            System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic)!.GetValue(_registry)!).Add(directory);
+
+    // The store's signature and refresh path has its own tests; this replaces only the active list.
+    private void Revoke(RevokedSets revoked) =>
+        typeof(RevocationStore).GetField("_active", System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic)!
+            .SetValue(_revocations, new RevocationList { Revoked = revoked });
+
+    private Task OpenAsync() =>
+        _router.OpenDocumentAsync("file:///probe.md", "# probe", TestContext.Current.CancellationToken);
+
+    private void ShouldBeRefused(string title)
+    {
+        _router.Connections.Should().ContainSingle().Which.Attempt!.Steps.Should()
+            .Contain(s => s.Detail != null && s.Detail.Contains(title));
+        _launches.Should().Be(0);
+        File.Exists(Marker).Should().BeFalse("the contributed command must not run");
+    }
+
+    // The composed provider has no package to ask, and is the only owner that starts without one (#6215).
+    [Fact]
+    public async Task TheComposedProvider_LaunchesWithNoPackage()
+    {
+        await using var connection = (AddinServerConnection)Register(
+            origin: new AddinOrigin(RegistrationGrants.BasicProvider, "HexIDE.Basic") { IsComposed = true });
+
+        await OpenAsync();
+
+        _launches.Should().Be(1);
+        File.Exists(Marker).Should().BeTrue();
+    }
+
+    // Before #6215 an owner with no loaded package launched unchecked, as the host's own assemblies and tests' did. One whose
+    // package was refused at load, a duplicate or a reserved id, has nothing the user consented to, consent recorded or not.
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task AnOwnerWithNoLoadedPackage_IsRefused(bool refusedAtLoad)
+    {
+        if (refusedAtLoad)
+        {
+            Seed("impostor", "impostor-hash", refusedAtLoad: true);
+            _consent.Record("impostor", "publisher", "impostor-hash", ConsentDecisions.Allow);
+        }
+        using var connection = Register(origin: new AddinOrigin("impostor", "Impostor Add-in"));
+
+        await OpenAsync();
+
+        ShouldBeRefused("Impostor Add-in");
+    }
+
+    // A package under the provider's id is a package: only the composed flag, which no manifest sets, skips the checks.
+    [Theory]
+    [InlineData("consented")]
+    [InlineData("unconsented")]
+    [InlineData("disabled")]
+    [InlineData("revoked")]
+    public async Task APackageUnderTheProvidersId_IsCheckedAsAPackage(string state)
+    {
+        var directory = Seed(RegistrationGrants.BasicProvider, "basic-hash");
+        if (state != "unconsented")
+            _consent.Record(RegistrationGrants.BasicProvider, "publisher", "basic-hash", ConsentDecisions.Allow);
+        using var connection = Register(origin: new AddinOrigin(RegistrationGrants.BasicProvider, "HexIDE.Basic"));
+        // After registering, as the launch backstop test does: disabling first takes the server out before any launch.
+        if (state == "disabled") Disable(directory);
+        if (state == "revoked") Revoke(new RevokedSets { ManifestHashes = ["basic-hash"] });
+
+        await OpenAsync();
+
+        if (state == "consented")
+        {
+            _launches.Should().Be(1);
+            File.Exists(Marker).Should().BeTrue();
+        }
+        else ShouldBeRefused("Package " + RegistrationGrants.BasicProvider);
+    }
+
+    [Fact]
+    public void APackage_IsRefusedTheBundledServersId_BeforeTheRouterHasIt()
+    {
+        FluentActions.Invoking(() => Register(id: LanguageServerDefaults.BundledVb6Id,
+                priority: LanguageServerRegistration.BundledPriority))
+            .Should().Throw<InvalidOperationException>().WithMessage("Probe Add-in can't register *");
+
+        _router.Connections.Should().BeEmpty();
+    }
+
+    // The host checks and registers a copy (#6215). The add-in keeps the entry it passed, so without the copy it could change
+    // the id or priority from another thread between the check and the registration being made from them.
+    [Fact]
+    public async Task WhatTheAddinChangesInItsEntryAfterward_ReachesNeitherTheRegistrationNorTheLaunch()
+    {
+        var entry = ProbeEntry();
+        using var connection = Register(entry: entry);
+        entry.Id = LanguageServerDefaults.BundledVb6Id;
+        entry.Priority = LanguageServerRegistration.BundledPriority;
+        entry.Command = Path.Combine(_root, "missing.exe");
+
+        await OpenAsync();
+
+        _router.Connections.Should().ContainSingle().Which.Id.Should().Be("probe-server");
+        _launches.Should().Be(1);
+        File.Exists(Marker).Should().BeTrue("the command checked at registration is the one that ran");
+    }
 
     [Theory]
     [InlineData(AddinStatus.Loaded)]

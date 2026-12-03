@@ -2,6 +2,21 @@ namespace HexIDE.Tests;
 
 public class StartupCompositionTests : CompositionTestBase
 {
+    // The composition gives the factory the grants' reserved ids, so the configuration's VB6 server is marked as the one
+    // HexIDE bundles (#6215). Lose that and every unit test still passes, while a user's own VB6 server stops displacing it.
+    [AvaloniaFact]
+    public void TheComposedRouterMarksTheBundledServerByTheGrantsId()
+    {
+        var router = (HexIDE.Lsp.LspClientRegistry)Composition.LspClient;
+        var entries = (IReadOnlyList<HexIDE.Lsp.LspClientRegistry.Entry>)typeof(HexIDE.Lsp.LspClientRegistry).GetField("_entries",
+            System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic)!.GetValue(router)!;
+        var registrations = entries.Select(entry => entry.Registration).ToList();
+
+        registrations.Should().ContainSingle(r => r.Id == HexIDE.Lsp.LanguageServerDefaults.BundledVb6Id,
+            "the test build carries the bundled server").Which.Bundled.Should().BeTrue();
+        registrations.Where(r => r.Bundled).Should().ContainSingle();
+    }
+
     [AvaloniaFact]
     public void ErrorTrappingReachesTheRunnerInitiallyAndWhenSettingsChange()
     {
