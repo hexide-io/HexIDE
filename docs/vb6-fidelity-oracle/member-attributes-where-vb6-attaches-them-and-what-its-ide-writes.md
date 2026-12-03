@@ -503,6 +503,92 @@ member was enabled in all four. The rest of the Data Binding group was disabled 
 HexIDE's rule (#6171) reads the text before a member's name, so it disabled both `Declare` rows before they were
 measured: a `Declare`'s text ends in `Sub` or `Function`. The measurement agrees, and so do the UserControl rows.
 
+**The dialog's three lists, and what each entry writes** (2026-12-03, for #62's second slice). Same build, guest and
+driver. The driver now also reads every combo box's items with `CB_GETLBTEXT`, and each check box's state with
+`BM_GETCHECK`. Each case set values through Tools > Procedure Attributes with Advanced >> pressed, pressed Apply after
+each member, and saved. Every value below is read from the saved file as text.
+
+**The lists.** Each was read in a class, from a property and from a public variable, and in a UserControl's property:
+
+- **Procedure ID** has 22 entries, in this order: `(None)`, `(Default)`, `Appearance`, `AutoSize`, `BackColor`,
+  `BackStyle`, `BorderColor`, `BorderStyle`, `BorderWidth`, `Caption`, `DrawMode`, `DrawStyle`, `DrawWidth`,
+  `Enabled`, `FillColor`, `FillStyle`, `Font`, `ForeColor`, `hWnd`, `TabStop`, `Text`, `RightToLeft`. The box has an
+  edit field, so it also takes typed text.
+- **Use this Page in Property Browser** has `(None)`, `StandardColor`, `StandardDataFormat`, `StandardFont` and
+  `StandardPicture`. The project's own property pages join them, sorted by name: in an ActiveX control project, a page
+  named `PropertyPage1` came second and one named `ZPage` came last. The box has no edit field.
+- **Property Category** has `(None)`, `Appearance`, `Behavior`, `Data`, `DDE`, `Font`, `List`, `Misc`, `Position`,
+  `Scale` and `Text`. It has an edit field too.
+
+**What each Procedure ID writes.** One class held 21 properties, `A01` to `A21`. Each was given the next entry after
+`(None)`:
+
+| Entry | `VB_UserMemId` | Entry | `VB_UserMemId` | Entry | `VB_UserMemId` |
+|---|---|---|---|---|---|
+| `(Default)` | `0` | `BorderWidth` | `-505` | `FillStyle` | `-511` |
+| `Appearance` | `-520` | `Caption` | `-518` | `Font` | `-512` |
+| `AutoSize` | `-500` | `DrawMode` | `-507` | `ForeColor` | `-513` |
+| `BackColor` | `-501` | `DrawStyle` | `-508` | `hWnd` | `-515` |
+| `BackStyle` | `-502` | `DrawWidth` | `-509` | `TabStop` | `-516` |
+| `BorderColor` | `-503` | `Enabled` | `-514` | `Text` | `-517` |
+| `BorderStyle` | `-504` | `FillColor` | `-510` | `RightToLeft` | `-611` |
+
+- **A public variable** gets `VB_VarUserMemId`: `Caption` gave `-518`, and `BackColor` gave `-501`.
+- **Caption's `-518` is the variable's.** `A09` lost Caption when the variable took it (below), so `A09` was saved
+  with no line.
+- **Typed `-600`** was written as `VB_UserMemId = -600`, and the box then showed no list entry selected.
+- **Typed `Caption`** selected the list's `Caption`, and `-518` was written.
+- **Typed `5` and typed `abc`** each made Apply raise `Procedure ID must be a negative number or zero.`, with OK and
+  Help. Nothing was written for either member.
+- **An ID another member already has.** Giving `Caption` to the variable `V01` while `A09` had it raised
+  `This Procedure ID is already assigned to member 'A09'.  Assigning it to this member will void the previous
+  setting.`, with OK, Cancel and Help. OK (Enter) gave the ID to `V01` and removed `A09`'s line. Pressing the dialog's
+  Cancel afterwards didn't undo it.
+
+**What a page and a category write.** These were read in a UserControl, in an ActiveX control project that also held
+the property page `ZPage`:
+
+- **A page alone** has no semicolon: `VB_ProcData.VB_Invoke_Property = "StandardColor"`. `StandardDataFormat`,
+  `StandardFont`, `StandardPicture` and the project's own `"ZPage"` were written the same way.
+- **A category alone** has a leading semicolon: `";Appearance"`, and the same for each of the other nine.
+- **A typed category** was written as `";Custom"`. The list didn't gain it while the dialog stayed open.
+- **A page and a category together** were measured earlier in this entry: `"StandardColor;Appearance"`.
+
+**What the Data Binding group and Don't show in Property Browser write.** These were read on a class's Get-and-Let
+properties, in a Standard EXE.
+
+- **The four options under *Property is data bound*** are disabled while it's unticked. Ticking it enables all four,
+  still unticked.
+- **`VB_MemberFlags`, as written:**
+
+| Ticked | `VB_MemberFlags` |
+|---|---|
+| *Property is data bound* | `"4"` |
+| it and *This property binds to DataField* | `"24"` |
+| it and *Show in DataBindings collection at design time* | `"14"` |
+| it and *Property will call CanPropertyChange before changing* | `"c"` |
+| it and *Update immediately* | `"1004"` |
+| *Don't show in Property Browser*, alone | `"400"` |
+
+- **So the bits are** 0x4 bindable, 0x20 default bind, 0x10 display bind, 0x8 request edit, 0x1000 immediate bind
+  and 0x400 non-browsable. E's `Full` above, `"127c"`, is the five binding bits plus Hide (0x40) and User Interface
+  Default (0x200).
+- **Unticking *Property is data bound*** with three of the options ticked cleared all four and disabled them again. That
+  member was saved with no flags line.
+- **One property per module can bind to DataField.** Ticking *This property binds to DataField* on `B7`, while `B2`
+  already had it, raised `Only one property per module can bind to DataField.  Property 'B2' already binds to it.
+  Selecting this attribute will void the previous setting.`, with OK, Cancel and Help.
+  - OK ticked it on `B7`, which was saved as `"24"`.
+  - `B2` kept the bindable bit alone, `"4"`.
+  - That's why the table's DataField row is `B7`'s.
+
+**Not measured here:**
+- Cancel on either of the two boxes above.
+- A typed Procedure ID of `0`, or one with spaces.
+- The Data Binding options on a variable or in a UserControl.
+- A page together with a typed category.
+- The Object Browser's route to the dialog.
+
 **What the code window shows.** No `Attribute` line that came from a file, attached or not, and nothing that marks
 a member as described (D, and every code view in B and V5, misplaced lines included). None of the four
 load-and-save projects (B, B2 and V5's two) raised a message or wrote a `.log` at load; for the other loads (A, C,
