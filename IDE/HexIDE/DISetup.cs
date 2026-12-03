@@ -545,7 +545,11 @@ public partial class DISetup
                             () => editors().ShowDocument(request), Avalonia.Threading.DispatcherPriority.Normal, token),
                     serverPrompts.ShowAsync,
                     (edit, documentFor, token) => uiThread.InvokeAsync(
-                        () => editors().ApplyWorkspaceEdit(edit, documentFor), Avalonia.Threading.DispatcherPriority.Normal, token).GetTask());
+                        () => editors().ApplyWorkspaceEdit(edit, documentFor), Avalonia.Threading.DispatcherPriority.Normal, token).GetTask())
+                {
+                    // The servers HexIDE bundles, by the ids the grants reserve for them (#6215).
+                    BundledIds = HexIDE.Addins.RegistrationGrants.BundledLanguageServerIds,
+                };
             })
             // The servers add-ins contribute (#2760), added to the router above while the IDE runs. The ids the
             // configuration names, switched off or not, keep their entries.

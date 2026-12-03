@@ -99,6 +99,14 @@ internal sealed record RegistrationGrant(string OwnerId, bool Composed)
     /// <summary>Whether it may register a maker for projects of <paramref name="type"/>.</summary>
     public bool MakesProjectType(string type) => MakesProjectTypes.Contains(type, StringComparer.Ordinal);
 
+    /// <summary>
+    /// The language servers it bundles, by id (#6215): ids no other owner may register a server under, and the only servers
+    /// given <see cref="HexIDE.Lsp.LanguageServerRegistration.BundledPriority"/>. Routing takes the server under one as the one
+    /// HexIDE bundles, which a user's own server for its language displaces with a higher priority, and never as an add-in's
+    /// own project server.
+    /// </summary>
+    public IReadOnlyList<string> BundledLanguageServers { get; init; } = [];
+
     /// <summary>Whether a type declared in <paramref name="assembly"/> may key one of its resources.</summary>
     public bool CoversResourceType(string? assembly) =>
         assembly is not null && ResourceTypeAssemblies.Contains(assembly, StringComparer.Ordinal);
@@ -149,6 +157,8 @@ internal static class RegistrationGrants
                 ["VB", "MSComctlLib", "ComctlLib", "MSFlexGridLib", "TabDlg", "MSComDlg", "MSComCtl2", "MSMask", "RichTextLib"],
             // File > Make and VB6's own toolchain, for VB6's projects (#5621).
             MakesProjectTypes = [HexIDE.Projects.Vb6ProjectType.Id],
+            // The VB6 language server HexIDE ships, under the id the configuration and routing know it by (#6215).
+            BundledLanguageServers = [HexIDE.Lsp.LanguageServerDefaults.BundledVb6Id],
         },
     ];
 
@@ -164,6 +174,39 @@ internal static class RegistrationGrants
         grants.FirstOrDefault(grant => (grant.Composed ? origin.IsComposed : origin.IsFirstParty && !origin.IsComposed)
             && !origin.IsDeveloperUnsigned
             && string.Equals(grant.OwnerId, origin.Id, StringComparison.Ordinal));
+
+    /// <summary>The ids the grants reserve for the language servers HexIDE bundles (#6215).</summary>
+    internal static IReadOnlySet<string> BundledLanguageServerIds { get; } =
+        All.SelectMany(grant => grant.BundledLanguageServers).ToHashSet(StringComparer.Ordinal);
+
+    /// <summary>
+    /// Refuses a language server <paramref name="origin"/> may not register (#6215): one under an id a grant reserves for a
+    /// bundled server, unless <paramref name="origin"/>'s grant reserves it, and one given the bundled priority unless it's
+    /// that server. The bundled server must give the bundled priority itself, so nothing is changed in the add-in's entry.
+    /// </summary>
+    /// <exception cref="InvalidOperationException">The id or the priority is one HexIDE keeps for a server it bundles.</exception>
+    /// <exception cref="ArgumentException">The granted owner's bundled server doesn't give the bundled priority.</exception>
+    internal static void CheckLanguageServer(HexIDE.Lsp.LanguageServerEntry? entry, AddinOrigin origin) =>
+        CheckLanguageServer(entry, origin, All);
+
+    internal static void CheckLanguageServer(HexIDE.Lsp.LanguageServerEntry? entry, AddinOrigin origin,
+        IReadOnlyList<RegistrationGrant> grants)
+    {
+        // The contributions refuse an entry with no id, or none at all, with their own reason.
+        if (entry?.Id is not { } id) return;
+        const int bundledPriority = HexIDE.Lsp.LanguageServerRegistration.BundledPriority;
+        var reserved = grants.Any(grant => grant.BundledLanguageServers.Contains(id, StringComparer.Ordinal));
+        var holds = reserved && For(origin, grants)?.BundledLanguageServers.Contains(id, StringComparer.Ordinal) == true;
+        if (reserved && !holds)
+            throw new InvalidOperationException(
+                $"{origin.Title} can't register a language server as '{id}': HexIDE keeps that id for a server it bundles.");
+        if (holds && entry.Priority != bundledPriority)
+            throw new ArgumentException(
+                $"The server HexIDE bundles as '{id}' takes priority {bundledPriority}, so its entry must give it.", "server");
+        if (!holds && entry.Priority == bundledPriority)
+            throw new InvalidOperationException(
+                $"{origin.Title} can't give a language server priority {bundledPriority}: HexIDE keeps it for the servers it bundles.");
+    }
 }
 
 /// <summary>
