@@ -1347,10 +1347,12 @@ bits. Anything else is refused with that one message, and the dialog stays open.
 
 #### What this overturned
 
-- **#62's dialog doubles a quote and nothing else** (`Quote` in `ProcedureAttributesViewModel.cs`), so it writes a
-  backslash as it is. VB6 reads one as an escape, so a description typed as `C:\new` in HexIDE would reach a compiled
-  type library as `C:`, a line feed and `ew`. That's reasoned from q10's `\n`; HexIDE's output wasn't compiled. Its
-  refusals of non-ASCII and control characters didn't cover this, because a backslash is neither.
+- **#62's dialog doubled a quote and nothing else** (`Quote` in `ProcedureAttributesViewModel.cs`), so it wrote a
+  backslash as it was. VB6 reads one as an escape, so a description typed as `C:\new` in HexIDE would have reached a
+  compiled type library as `C:`, a line feed and `ew`. That's reasoned from q10's `\n`; HexIDE's output wasn't
+  compiled. Its refusals of non-ASCII and control characters didn't cover this, because a backslash is neither.
+  #6205 fixed it: the dialog now escapes a backslash, a carriage return and a line feed as VB6 does
+  (`QuoteDescription`).
 - **#6077 guessed** that an attribute line couldn't carry a line break. It can't carry a raw one, but VB6 escapes one.
 - **#6076 asked** which accessor VB6 puts a lone value under, as if one rule covered all four. It has two:
   the first accessor for Help Context ID, the Get for the rest.
