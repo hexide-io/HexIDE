@@ -10,8 +10,9 @@ namespace HexIDE.Debugging;
 /// </summary>
 /// <remarks>
 /// The answer is asked again when the choice, the launch or the project is another, and when what the launch is told of
-/// the project changes: its name, file or startup object, its references, or its members and their names and files. A
-/// start asks again whatever was kept (<see cref="Ask"/>), so a kept answer never starts a launch that says no.
+/// the project changes: its name, file or startup object, its references, or its members and their names and files. Its
+/// [HexIDE] section needs no watch, as it is read only as the project loads (#6223). A start asks again whatever was
+/// kept (<see cref="Ask"/>), so a kept answer never starts a launch that says no.
 /// <para>
 /// Nothing of a project or a launch is held once it is gone: what was kept is let go of when the project has no choice
 /// or no registered launch for it, when the kept launch is taken out, and when the project is unloaded, as a launch's
