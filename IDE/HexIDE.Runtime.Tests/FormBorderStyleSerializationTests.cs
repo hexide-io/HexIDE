@@ -95,7 +95,9 @@ public class FormBorderStyleSerializationTests
     {
         var value = isTrue ? "-1  'True" : "0   'False";
         var line = "   " + name.PadRight(16) + "=   " + value + "\r\n";
-        var source = "VERSION 5.00\r\nBegin VB.Form Form1 \r\n" + line
+        var source = "VERSION 5.00\r\nBegin VB.Form Form1 \r\n"
+            + "   ClientHeight    =   3015\r\n   ClientWidth     =   4560\r\n" + (name == "ShowInTaskbar" ? "" : line)
+            + "   ScaleHeight     =   3015\r\n   ScaleWidth      =   4560\r\n" + (name == "ShowInTaskbar" ? line : "")
             + "End\r\nAttribute VB_Name = \"Form1\"\r\n";
         var form = new FormDeserializer().Deserialize(new ProjectDefinition(VBProjectType.EXE, "P"), source, new Sink())!;
         var saved = new FormSerializer().Serialize(form, "Form1.frm").frmText;
