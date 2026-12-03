@@ -23,7 +23,25 @@ public sealed record LanguageServerConfigResult(
     IReadOnlyList<LanguageServerEntry> Entries,
     IReadOnlyList<LanguageServerConfigProblem> Problems,
     CaptureLimits CaptureLimits,
-    IReadOnlyDictionary<string, CaptureLimits> PerServerCaptureLimits);
+    IReadOnlyDictionary<string, CaptureLimits> PerServerCaptureLimits)
+{
+    /// <summary>
+    /// The user's adjustments of servers under a reserved id that the file doesn't replace and no default holds, by id: the
+    /// bundled server, which its provider registers (#6215). Each is layered over the server when it's registered, with
+    /// <see cref="LanguageServerConfigLoader.Layer"/>. A per-server capture limit one writes is in
+    /// <see cref="PerServerCaptureLimits"/> already.
+    /// </summary>
+    public IReadOnlyDictionary<string, LanguageServerOverlay> Overlays { get; init; } =
+        new Dictionary<string, LanguageServerOverlay>(StringComparer.Ordinal);
+}
+
+/// <summary>
+/// The user's adjustment of a server under a reserved id, kept from the file for when the server is registered (#6215).
+/// </summary>
+/// <param name="Id">The reserved id the adjustment names.</param>
+/// <param name="Written">The fields the user's entry writes, as written, or null when only the file's arguments name it.</param>
+/// <param name="Arguments">What the file's top-level <c>arguments</c> add for the id, or null.</param>
+public sealed record LanguageServerOverlay(string Id, JsonElement? Written, ServerArguments? Arguments);
 
 /// <summary>
 /// Reads <c>%AppData%/HexIDE/lsp-servers.json</c> and layers it over the entries HexIDE contributes itself.
@@ -87,9 +105,14 @@ public sealed class LanguageServerConfigLoader
     /// replace the whole field. Neither the file nor the defaults are changed.
     /// </para>
     /// </summary>
+    /// <param name="reservedIds">
+    /// Ids kept for servers registered later, the bundled server's (#6215). A user entry for one that writes only some of
+    /// the required fields, with no default to layer over, is kept as an overlay for when the server is registered, rather
+    /// than refused as incomplete. A complete one is an entry as any other, and replaces the server.
+    /// </param>
     public LanguageServerConfigResult Load(
         IReadOnlyList<LanguageServerEntry> defaults, LanguageServerCommandStore? seen = null,
-        IWorkspaceArtifactProviderRegistry? artifactProviders = null)
+        IWorkspaceArtifactProviderRegistry? artifactProviders = null, IReadOnlySet<string>? reservedIds = null)
     {
         var problems = new List<LanguageServerConfigProblem>();
         var file = ReadUserFile(problems, out var writtenEntries);
@@ -99,33 +122,38 @@ public sealed class LanguageServerConfigLoader
         // identifier, not prose — two ids differing only by case are two servers.
         var byId = new Dictionary<string, LanguageServerEntry>(StringComparer.Ordinal);
         var order = new List<string>();
+        var overlays = new Dictionary<string, LanguageServerOverlay>(StringComparer.Ordinal);
 
         foreach (var original in defaults.Concat(user))
         {
             var entry = original;
-            if (writtenEntries.TryGetValue(original, out var written)
-                && original.Id is { } writtenId && byId.TryGetValue(writtenId, out var baseline)
-                && OmitsRequiredFields(written, original.Transport ?? baseline.Transport))
+            if (writtenEntries.TryGetValue(original, out var written) && original.Id is { } writtenId)
             {
-                var merged = JsonSerializer.SerializeToNode(baseline,
-                    LanguageServerConfigJsonContext.Default.LanguageServerEntry)!.AsObject();
-                foreach (var field in written.EnumerateObject())
-                    merged[field.Name] = JsonNode.Parse(field.Value.GetRawText(), documentOptions: new JsonDocumentOptions
-                    {
-                        CommentHandling = JsonCommentHandling.Skip,
-                        AllowTrailingCommas = true,
-                    });
-                entry = merged.Deserialize(LanguageServerConfigJsonContext.Default.LanguageServerEntry)!;
+                if (byId.TryGetValue(writtenId, out var baseline)
+                    && OmitsRequiredFields(written, original.Transport ?? baseline.Transport))
+                    entry = LayerWritten(baseline, written);
+                else if (!byId.ContainsKey(writtenId) && reservedIds?.Contains(writtenId) == true
+                    && OmitsRequiredFields(written, original.Transport))
+                {
+                    // Nothing to layer over yet: kept for the server registered under the id, and a second entry for it
+                    // adjusts the first, as it would a default.
+                    overlays[writtenId] = overlays.TryGetValue(writtenId, out var earlier) && earlier.Written is { } before
+                        ? earlier with { Written = LayerWritten(before, written) }
+                        : new LanguageServerOverlay(writtenId, written, null);
+                    continue;
+                }
             }
             if (!Validate(entry, problems, artifactProviders, out var id))
                 continue;
             if (!byId.ContainsKey(id))
                 order.Add(id);
             byId[id] = entry;
+            // A complete entry replaces the server, so nothing written before it is left to layer over it.
+            overlays.Remove(id);
         }
 
         // Before the announcement, because added arguments change what runs.
-        ApplyArgumentOverrides(byId, file?.Arguments, problems);
+        ApplyArgumentOverrides(byId, file?.Arguments, problems, overlays, reservedIds);
         var entries = order.Select(id => byId[id]).ToList();
         AnnounceUnseenCommands(entries, seen, problems);   // instance: it logs
 
@@ -133,10 +161,13 @@ public sealed class LanguageServerConfigLoader
 
         var perServer = new Dictionary<string, CaptureLimits>(StringComparer.Ordinal);
 
-        foreach (var id in order)
+        // An overlay's own limit is read here too, since the capture is built before the server it adjusts is registered.
+        var captures = order.Select(id => (Id: id, byId[id].Capture))
+            .Concat(overlays.Values.Select(overlay => (overlay.Id, overlay.Written?.Deserialize(
+                LanguageServerConfigJsonContext.Default.LanguageServerEntry)?.Capture)));
+        foreach (var (id, capture) in captures)
         {
-            var entry = byId[id];
-            if (entry.Capture is not { IsEmpty: false } override_) continue;
+            if (capture is not { IsEmpty: false } override_) continue;
 
             if (override_.GlobalPayloadBytes is not null)
             {
@@ -154,7 +185,48 @@ public sealed class LanguageServerConfigLoader
             perServer[id] = ReadCaptureLimits(override_, id, limits, problems, includeGlobalCeiling: false);
         }
 
-        return new LanguageServerConfigResult(entries, problems, limits, perServer);
+        return new LanguageServerConfigResult(entries, problems, limits, perServer) { Overlays = overlays };
+    }
+
+    /// <summary>
+    /// <paramref name="registered"/>, with <paramref name="overlay"/> layered over it as the file layers an entry over a
+    /// default (#6215): the fields it writes replace the registered ones, an explicit null clears one, and its arguments are
+    /// added in the entry's own form. Unchecked: the caller checks the result as it checks any entry.
+    /// </summary>
+    /// <param name="problems">Where an argument the entry can't take is reported, as the file's own load reports it.</param>
+    public static LanguageServerEntry Layer(LanguageServerEntry registered, LanguageServerOverlay overlay,
+        List<LanguageServerConfigProblem> problems)
+    {
+        ArgumentNullException.ThrowIfNull(registered);
+        ArgumentNullException.ThrowIfNull(overlay);
+        var entry = overlay.Written is { } written ? LayerWritten(registered, written) : registered;
+        if (overlay.Arguments is not { } added || entry.Id is not { } id) return entry;
+        var byId = new Dictionary<string, LanguageServerEntry>(StringComparer.Ordinal) { [id] = entry };
+        ApplyArgumentOverrides(byId, new Dictionary<string, ServerArguments>(StringComparer.Ordinal) { [id] = added }, problems);
+        return byId[id];
+    }
+
+    // The fields written replace the baseline's, whole objects and arrays included, and an explicit null clears one. The
+    // baseline isn't changed: a default is an instance its caller still holds.
+    private static LanguageServerEntry LayerWritten(LanguageServerEntry baseline, JsonElement written) =>
+        Over(JsonSerializer.SerializeToNode(baseline, LanguageServerConfigJsonContext.Default.LanguageServerEntry)!.AsObject(),
+            written).Deserialize(LanguageServerConfigJsonContext.Default.LanguageServerEntry)!;
+
+    private static JsonElement LayerWritten(JsonElement baseline, JsonElement written)
+    {
+        using var document = JsonDocument.Parse(Over(JsonNode.Parse(baseline.GetRawText())!.AsObject(), written).ToJsonString());
+        return document.RootElement.Clone();
+    }
+
+    private static JsonObject Over(JsonObject baseline, JsonElement written)
+    {
+        foreach (var field in written.EnumerateObject())
+            baseline[field.Name] = JsonNode.Parse(field.Value.GetRawText(), documentOptions: new JsonDocumentOptions
+            {
+                CommentHandling = JsonCommentHandling.Skip,
+                AllowTrailingCommas = true,
+            });
+        return baseline;
     }
 
     private static bool OmitsRequiredFields(JsonElement written, string? transport)
@@ -194,13 +266,21 @@ public sealed class LanguageServerConfigLoader
     /// </para>
     /// </remarks>
     private static void ApplyArgumentOverrides(Dictionary<string, LanguageServerEntry> byId,
-        Dictionary<string, ServerArguments>? overrides, List<LanguageServerConfigProblem> problems)
+        Dictionary<string, ServerArguments>? overrides, List<LanguageServerConfigProblem> problems,
+        Dictionary<string, LanguageServerOverlay>? overlays = null, IReadOnlySet<string>? reservedIds = null)
     {
         if (overrides is not { Count: > 0 }) return;
 
         foreach (var (id, added) in overrides.OrderBy(o => o.Key, StringComparer.Ordinal))
         {
-            if (!byId.TryGetValue(id, out var entry))
+            if (!byId.TryGetValue(id, out var entry) && overlays is not null && reservedIds?.Contains(id) == true)
+            {
+                // For the server registered under a reserved id later (#6215): added to it then, in its own form.
+                overlays[id] = (overlays.TryGetValue(id, out var overlay) ? overlay : new LanguageServerOverlay(id, null, null))
+                    with { Arguments = added };
+                continue;
+            }
+            if (entry is null)
             {
                 problems.Add(new LanguageServerConfigProblem(id,
                     $"\"arguments\" names '{id}', but no server has that id. They have been ignored.", false).WithDetails("ArgumentsUnknown", "arguments", id));
