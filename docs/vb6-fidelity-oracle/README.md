@@ -705,6 +705,7 @@ added afterwards.
 - [The Line control (2026-10-15, #163)](the-line-control.md#the-line-control-2026-10-15-163)
 - [The filesystem controls in VB6's designer (2026-11-21, #164, SP6)](the-filesystem-controls-in-vb6s-designer.md#the-filesystem-controls-in-vb6s-designer-2026-11-21-164-sp6)
 - [The designer's FileListBox lists files (2026-11-21, #164, SP6)](the-filesystem-controls-in-vb6s-designer.md#the-designers-filelistbox-lists-files-2026-11-21-164-sp6)
+- [The DriveListBox's and DirListBox's blocks with every property set (2026-12-03, #164, SP6)](the-filesystem-controls-in-vb6s-designer.md#the-drivelistboxs-and-dirlistboxs-blocks-with-every-property-set-2026-12-03-164-sp6)
 - [What VB6's designer saves for a Line (2026-11-21, #163, SP6)](the-line-control.md#what-vb6s-designer-saves-for-a-line-2026-11-21-163-sp6)
 - [A Line's ends follow its container's current scale, whatever unit it was loaded in (2026-11-23, #5530, SP6)](the-line-control.md#a-lines-ends-follow-its-containers-current-scale-whatever-unit-it-was-loaded-in-2026-11-23-5530-sp6)
 - [A Line's ends add its container's origin (2026-11-23, #5530, SP6)](the-line-control.md#a-lines-ends-add-its-containers-origin-2026-11-23-5530-sp6)
