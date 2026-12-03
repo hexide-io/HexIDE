@@ -44,6 +44,7 @@ internal sealed class RealComposition : IAsyncDisposable
 
     private readonly IDisposable engineRegistration;
     private readonly HexIDE.IDE.IRunningProgram programBefore = HexIDE.IDE.RunningProgram.Current;
+    private readonly Action<string>? writtenHandlersBefore = HexIDE.IDE.RunningProgram.WrittenHandlers;
 
     /// <summary>The interpreter the provider registered, whose debugger the composition's controller forwards to.</summary>
     public HexIDE.Runtime.Running.InterpreterRunEngine Engine { get; private set; } = null!;
@@ -52,6 +53,7 @@ internal sealed class RealComposition : IAsyncDisposable
     {
         engineRegistration.Dispose();
         HexIDE.IDE.RunningProgram.Current = programBefore;
+        HexIDE.IDE.RunningProgram.WrittenHandlers = writtenHandlersBefore;
         return Composition.LspClient.DisposeAsync();
     }
 }

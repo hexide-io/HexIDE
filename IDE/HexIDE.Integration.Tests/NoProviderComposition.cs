@@ -8,6 +8,7 @@ namespace HexIDE.Integration.Tests;
 internal sealed class NoProviderComposition : IAsyncDisposable
 {
     private readonly IRunningProgram programBefore = RunningProgram.Current;
+    private readonly Action<string>? writtenHandlersBefore = RunningProgram.WrittenHandlers;
 
     public DISetup Composition { get; } = new();
 
@@ -16,6 +17,10 @@ internal sealed class NoProviderComposition : IAsyncDisposable
     public async ValueTask DisposeAsync()
     {
         try { await Composition.LspClient.DisposeAsync(); }
-        finally { RunningProgram.Current = programBefore; }
+        finally
+        {
+            RunningProgram.Current = programBefore;
+            RunningProgram.WrittenHandlers = writtenHandlersBefore;
+        }
     }
 }

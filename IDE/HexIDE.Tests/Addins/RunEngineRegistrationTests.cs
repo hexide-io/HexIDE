@@ -1,3 +1,4 @@
+using System.Reflection;
 using Avalonia.Controls;
 using Avalonia.Media;
 using Avalonia.Threading;
@@ -132,6 +133,12 @@ public sealed class RunEngineRegistrationTests : IDisposable
         current.SetMethod.Should().NotBeNull();
         current.SetMethod!.IsPublic.Should().BeFalse("an add-in setting it would bypass the RunEngine grant");
         current.SetMethod.IsAssembly.Should().BeTrue("the IDE's own registration sets it, through Core's InternalsVisibleTo");
+
+        var writtenHandlers = typeof(RunningProgram).GetProperty(nameof(RunningProgram.WrittenHandlers),
+            BindingFlags.Static | BindingFlags.Public | BindingFlags.NonPublic)!;
+        writtenHandlers.SetMethod.Should().NotBeNull();
+        writtenHandlers.SetMethod!.IsPublic.Should().BeFalse("an add-in must not be able to remove the IDE's output handlers");
+        writtenHandlers.SetMethod.IsAssembly.Should().BeTrue("only tests restore the handlers, through Core's InternalsVisibleTo");
     }
 
     [AvaloniaFact]
