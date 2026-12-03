@@ -3,6 +3,7 @@
   "direction": "ltr",
   "strings": {
     "Str.Tool.Properties.Overflow": "Estouro numérico",
+    "Str.Startup.NoProviderSummary": "Iniciar sem o provedor Basic. Apenas compilações Debug.",
     "Str.Archive.Rename": "Renomear",
     "Str.Archive.Delete": "Excluir",
     "Str.Archive.NamePrompt": "Digite um identificador ASCII (letras, dígitos ou sublinhados; sem dígito inicial, no máximo 255 bytes).",

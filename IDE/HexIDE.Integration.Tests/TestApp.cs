@@ -109,6 +109,15 @@ public class TestApp : Application
     /// </summary>
     internal HexIDE.Addins.AddinResourceService ProviderResources { get; } = new();
 
+    private HexIDE.Runtime.BasicProvider provider = null!;
+
+    // The ordinary harness installs the provider's application-wide resources for designer and runtime tests.
+    internal IDisposable SuspendProvider()
+    {
+        provider.Dispose();
+        return new HexIDE.Utils.ActionDisposable(RegisterProvider);
+    }
+
     private void RegisterProvider()
     {
         var origin = HexIDE.Desktop.BasicProviderComposition.Origin;
@@ -122,7 +131,8 @@ public class TestApp : Application
         // positions as the IDE's do.
         host.RegisterDesignPositions(Arg.Any<IDesignPositions>()).Returns(call =>
             new HexIDE.Addins.AddinDesignPositionService().Register(call.Arg<IDesignPositions>(), origin));
-        new HexIDE.Runtime.BasicProvider().Initialize(host);
+        provider = new HexIDE.Runtime.BasicProvider();
+        provider.Initialize(host);
     }
 
     public static AppBuilder BuildAvaloniaApp() =>
