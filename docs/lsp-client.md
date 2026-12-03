@@ -658,7 +658,9 @@ feature. Rename and Find References in carried files remain stage 3b of #266.
 
 Headless coverage is in `CarriedFileCompletionTests`, `CarriedFileHoverFormattingTests` and
 `CarriedFileNavigationTests`, with clangd coverage in `CarriedFileHoverFormattingForeignTests` and
-`CarriedFileNavigationForeignTests`. Live IDE verification remains pending.
+`CarriedFileNavigationForeignTests`. Both stages were also checked on a running IDE on 2026-12-03, in a project carrying
+a clangd-claimed file. Stage 2's hover and formatting were checked on main ([#266](https://github.com/hexide-io/HexIDE/issues/266#issuecomment-7385713456)). Stage 3a's highlights,
+Go to commands and their gating were checked at #6275's head ([#6275](https://github.com/hexide-io/HexIDE/pull/6275#issuecomment-7385056765)).
 
 ## Capability negotiation
 
