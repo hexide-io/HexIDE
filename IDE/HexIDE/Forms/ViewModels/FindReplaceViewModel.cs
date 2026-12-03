@@ -64,6 +64,7 @@ public partial class FindReplaceViewModel : ObservableObject, IDialog
     private ISearchableDocument? _selectionDocument;
     private TextAnchor? _selectionStart;
     private TextAnchor? _selectionEnd;
+    private (ISearchableDocument document, int offset, int length)? _lastSelectedMatch;
     private ISearchableDocument? _searchDocument;
     private TextAnchor? _searchStart;
     private object? _scopeSearchOrigin;
@@ -142,6 +143,7 @@ public partial class FindReplaceViewModel : ObservableObject, IDialog
     {
         ResetSearch();
         _selectionDocument = null;
+        _lastSelectedMatch = null;
         OnPropertyChanged(nameof(SelectedScopeIndex));
     }
 
@@ -181,11 +183,15 @@ public partial class FindReplaceViewModel : ObservableObject, IDialog
             {
                 if (Scope == FindScope.SelectedText)
                 {
-                    if (!ReferenceEquals(_selectionDocument, active))
+                    var selectionStart = active.SelectionStart;
+                    var selectionLength = active.SelectionLength;
+                    if (!ReferenceEquals(_selectionDocument, active)
+                        || (selectionLength > 0 && _lastSelectedMatch != (active, selectionStart, selectionLength)))
                     {
+                        ResetSearch();
                         _selectionDocument = active;
-                        _selectionStart = active.Document.CreateAnchor(active.SelectionStart);
-                        _selectionEnd = active.Document.CreateAnchor(active.SelectionStart + active.SelectionLength);
+                        _selectionStart = active.Document.CreateAnchor(selectionStart);
+                        _selectionEnd = active.Document.CreateAnchor(selectionStart + selectionLength);
                         _selectionStart.SurviveDeletion = _selectionEnd.SurviveDeletion = true;
                         _selectionStart.MovementType = AnchorMovementType.BeforeInsertion;
                         _selectionEnd.MovementType = AnchorMovementType.AfterInsertion;
@@ -415,6 +421,8 @@ public partial class FindReplaceViewModel : ObservableObject, IDialog
         target.SelectionStart = offset;
         target.SelectionLength = length;
         target.CaretOffset = Direction == FindDirection.Down ? offset + length : offset;
+        if (Scope == FindScope.SelectedText)
+            _lastSelectedMatch = (target, offset, length);
         return target;
     }
 

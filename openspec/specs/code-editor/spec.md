@@ -957,6 +957,16 @@ Replace All, including plain text, patterns, either direction and wrapping.
 - **WHEN** Find selects one match inside the original selected text
 - **THEN** the next search still covers the original span rather than only that match
 
+### Requirement: A new selection SHALL become the Selected Text span
+Under Selected Text, a non-empty selection that is not the match the search last selected SHALL become
+the span that the next Find, Replace or Replace All searches, whether the dialog stayed open or was
+reopened. An empty selection SHALL keep the current span.
+
+#### Scenario: The developer selects a new span inside the editor
+- **GIVEN** Selected Text has searched an earlier selection
+- **WHEN** the developer selects a different non-empty span and uses Find or Replace in the open or reopened dialog
+- **THEN** the operation searches within the new span ([#6199](https://github.com/hexide-io/HexIDE/issues/6199))
+
 ### Requirement: Module and procedure searches SHALL ask before wrapping
 In Current Module and Current Procedure, Find Next and Replace SHALL remember the caret at the first
 press as the search start. Before wrapping, a press with no further match SHALL ask whether to continue
