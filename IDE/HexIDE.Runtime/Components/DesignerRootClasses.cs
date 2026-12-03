@@ -14,7 +14,7 @@ internal static class DesignerRootEvents
     private static readonly EventClass AsyncReadCompleteEvent = new EventClass("AsyncReadComplete", new EventClassArgument("AsyncProp", "AsyncProperty"));
     private static readonly EventClass AsyncReadProgressEvent = new EventClass("AsyncReadProgress", new EventClassArgument("AsyncProp", "AsyncProperty"));
     internal static readonly EventClass DragDropEvent = new EventClass("DragDrop", new EventClassArgument("Source", "Control"), new EventClassArgument("X", "Single"), new EventClassArgument("Y", "Single"));
-    private static readonly EventClass DragOverEvent = new EventClass("DragOver", new EventClassArgument("Source", "Control"), new EventClassArgument("X", "Single"), new EventClassArgument("Y", "Single"), new EventClassArgument("State", "Integer"));
+    internal static readonly EventClass DragOverEvent = new EventClass("DragOver", new EventClassArgument("Source", "Control"), new EventClassArgument("X", "Single"), new EventClassArgument("Y", "Single"), new EventClassArgument("State", "Integer"));
     private static readonly EventClass EnterFocusEvent = new EventClass("EnterFocus");
     private static readonly EventClass ExitFocusEvent = new EventClass("ExitFocus");
     private static readonly EventClass GetDataMemberEvent = new EventClass("GetDataMember", new EventClassArgument("DataMember", "String"), new EventClassArgument("Data", "Object"));
@@ -22,12 +22,12 @@ internal static class DesignerRootEvents
     private static readonly EventClass HitTestEvent = new EventClass("HitTest", new EventClassArgument("X", "Single"), new EventClassArgument("Y", "Single"), new EventClassArgument("HitResult", "Integer"));
     private static readonly EventClass InitializeEvent = new EventClass("Initialize");
     private static readonly EventClass InitPropertiesEvent = new EventClass("InitProperties");
-    private static readonly EventClass OLECompleteDragEvent = new EventClass("OLECompleteDrag", new EventClassArgument("Effect", "Long"));
-    private static readonly EventClass OLEDragDropEvent = new EventClass("OLEDragDrop", new EventClassArgument("Data", "DataObject"), new EventClassArgument("Effect", "Long"), new EventClassArgument("Button", "Integer"), new EventClassArgument("Shift", "Integer"), new EventClassArgument("X", "Single"), new EventClassArgument("Y", "Single"));
-    private static readonly EventClass OLEDragOverEvent = new EventClass("OLEDragOver", new EventClassArgument("Data", "DataObject"), new EventClassArgument("Effect", "Long"), new EventClassArgument("Button", "Integer"), new EventClassArgument("Shift", "Integer"), new EventClassArgument("X", "Single"), new EventClassArgument("Y", "Single"), new EventClassArgument("State", "Integer"));
-    private static readonly EventClass OLEGiveFeedbackEvent = new EventClass("OLEGiveFeedback", new EventClassArgument("Effect", "Long"), new EventClassArgument("DefaultCursors", "Boolean"));
-    private static readonly EventClass OLESetDataEvent = new EventClass("OLESetData", new EventClassArgument("Data", "DataObject"), new EventClassArgument("DataFormat", "Integer"));
-    private static readonly EventClass OLEStartDragEvent = new EventClass("OLEStartDrag", new EventClassArgument("Data", "DataObject"), new EventClassArgument("AllowedEffects", "Long"));
+    internal static readonly EventClass OLECompleteDragEvent = new EventClass("OLECompleteDrag", new EventClassArgument("Effect", "Long"));
+    internal static readonly EventClass OLEDragDropEvent = new EventClass("OLEDragDrop", new EventClassArgument("Data", "DataObject"), new EventClassArgument("Effect", "Long"), new EventClassArgument("Button", "Integer"), new EventClassArgument("Shift", "Integer"), new EventClassArgument("X", "Single"), new EventClassArgument("Y", "Single"));
+    internal static readonly EventClass OLEDragOverEvent = new EventClass("OLEDragOver", new EventClassArgument("Data", "DataObject"), new EventClassArgument("Effect", "Long"), new EventClassArgument("Button", "Integer"), new EventClassArgument("Shift", "Integer"), new EventClassArgument("X", "Single"), new EventClassArgument("Y", "Single"), new EventClassArgument("State", "Integer"));
+    internal static readonly EventClass OLEGiveFeedbackEvent = new EventClass("OLEGiveFeedback", new EventClassArgument("Effect", "Long"), new EventClassArgument("DefaultCursors", "Boolean"));
+    internal static readonly EventClass OLESetDataEvent = new EventClass("OLESetData", new EventClassArgument("Data", "DataObject"), new EventClassArgument("DataFormat", "Integer"));
+    internal static readonly EventClass OLEStartDragEvent = new EventClass("OLEStartDrag", new EventClassArgument("Data", "DataObject"), new EventClassArgument("AllowedEffects", "Long"));
     private static readonly EventClass PaintEvent = new EventClass("Paint");
     private static readonly EventClass ReadPropertiesEvent = new EventClass("ReadProperties", new EventClassArgument("PropBag", "PropertyBag"));
     private static readonly EventClass ResizeEvent = new EventClass("Resize");

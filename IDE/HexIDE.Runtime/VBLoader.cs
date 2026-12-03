@@ -1030,6 +1030,12 @@ public class VBLoader
                 && RuntimeControlBlock(block, "MSComCtl2.DTPicker") is null)
                 DescribeUncreatable(block, lines);
         foreach (var component in element.Components)
+        {
+            if (component.BaseClass is ComponentBaseClass { RunTimeIssue: { } issue })
+            {
+                lines.Add(UncreatableControl(component.BaseClass.VBTypeName, component.GetPropertyOrDefault(VBProperties.NameProperty), issue));
+                continue;
+            }
             foreach (var property in component.UnknownRawProperties)
                 if (property.Name.Equals("DataSource", StringComparison.OrdinalIgnoreCase))
                 {
@@ -1038,6 +1044,7 @@ public class VBLoader
                     var name = component.GetPropertyOrDefault(VBProperties.NameProperty);
                     lines.Add($"HexIDE does not implement data binding: {name} has DataSource {source.Value}.");
                 }
+        }
         if (lines.Count > 0)
             throw new NotImplementedException(string.Join("\n", lines.Distinct()));
     }
@@ -1120,17 +1127,25 @@ public class VBLoader
             var parts = line.Split(' ', StringSplitOptions.RemoveEmptyEntries);
             if (parts.Length < 3)
                 continue;
-            // An in-box control HexIDE will model names the issue that tracks it (#1082).
-            var tracked = Components.InBox.InBoxComponentClass.IssueFor(parts[1]) is { } issue
-                ? $", which isn't implemented yet (#{issue})" : "";
-            if (outer is not { } container)
-            {
-                outer = (parts[1], parts[2]);
-                lines.Add($"HexIDE cannot create {parts[2]} ({parts[1]}){tracked}.");
-            }
-            else
-                lines.Add($"HexIDE cannot create {parts[2]}, inside {container.Name} ({container.Type}){tracked}.");
+            lines.Add(UncreatableControl(parts[1], parts[2], TrackingIssue(parts[1]), outer));
+            outer ??= (parts[1], parts[2]);
         }
+    }
+
+    // The issue tracking a type HexIDE will model: an in-box ActiveX control's (#1082), or the run time of a class it models
+    // only at design time, such as a FileListBox carried inside a block it can't create (#164).
+    private static int? TrackingIssue(string typeName) =>
+        Components.InBox.InBoxComponentClass.IssueFor(typeName)
+        ?? BasicProvider.Components.OfType<ComponentBaseClass>()
+            .FirstOrDefault(c => c.VBTypeName.Equals(typeName, StringComparison.OrdinalIgnoreCase))?.RunTimeIssue;
+
+    private static string UncreatableControl(string typeName, string? name, int? issue, (string Type, string Name)? outer = null)
+    {
+        // An in-box control HexIDE will model names the issue that tracks it (#1082).
+        var tracked = issue is { } number ? $", which isn't implemented yet (#{number})" : "";
+        return outer is { } container
+            ? $"HexIDE cannot create {name}, inside {container.Name} ({container.Type}){tracked}."
+            : $"HexIDE cannot create {name} ({typeName}){tracked}.";
     }
 
     public static Canvas SpawnComponentsForDesigner(

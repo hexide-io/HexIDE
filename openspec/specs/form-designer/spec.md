@@ -179,6 +179,7 @@ The designer SHALL use the declared default event independently of event-list or
 | Controls | Event |
 |---|---|
 | PictureBox, Label, CommandButton, CheckBox, OptionButton, ListBox, Image | Click |
+| FileListBox | Click ([VB6 SP6 measurement](../../../docs/vb6-fidelity-oracle/the-procedure-a-designer-double-click-writes-for-each-control.md)) |
 | TextBox, ComboBox, HScrollBar, VScrollBar | Change |
 | Frame | DragDrop(Source As Control, X As Single, Y As Single) |
 | Timer | Timer |

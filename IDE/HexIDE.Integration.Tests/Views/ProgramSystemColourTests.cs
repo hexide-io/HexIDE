@@ -11,6 +11,7 @@ using Avalonia.Media;
 using Avalonia.Media.Imaging;
 using HexIDE.Converters;
 using HexIDE.Runtime;
+using HexIDE.Runtime.BuiltinControls;
 using HexIDE.Runtime.BuiltinTypes;
 using HexIDE.Runtime.Components;
 using HexIDE.Themes;
@@ -49,7 +50,7 @@ public sealed class ProgramSystemColourTests : IDisposable
     // their case and HarnessMatchesTheAppTests can't find them. The guard below keeps the list whole.
     private static readonly string[] ControlNames =
         ["Picture", "Label", "Text", "Frame", "Command", "Check", "Option", "Combo", "List", "HScroll", "VScroll", "Timer",
-            "Shape", "Image"];
+            "File", "Shape", "Image"];
 
     public static IEnumerable<object[]> Controls() =>
         ControlNames.SelectMany(name => new[] { new object[] { name, false }, new object[] { name, true } });
@@ -96,6 +97,52 @@ public sealed class ProgramSystemColourTests : IDisposable
             service.Apply("Classic");
             app.RequestedThemeVariant = original;
         }
+    }
+
+    [AvaloniaFact]
+    public void A_hidden_disabled_FileListBox_draws_empty_in_its_saved_colours_font_and_appearance()
+    {
+        // The non-default FileListBox in the VB6 SP6 designer oracle (#164).
+        var component = (ComponentBaseClass)BasicProvider.Components.Single(c => c.VBTypeName == "VB.FileListBox");
+        var instance = new ComponentInstance(component, "File1");
+        AttachedProperties.GetBackColor(component.InstantiateForDesigner(instance)).Should().Be(VBColor.FromSystemColor(VbSystemColor.Window));
+        AttachedProperties.GetForeColor(component.InstantiateForDesigner(instance)).Should().Be(VBColor.FromSystemColor(VbSystemColor.Windowtext));
+        instance.SetProperty(VBProperties.EnabledProperty, false);
+        instance.SetProperty(VBProperties.VisibleProperty, false);
+        instance.SetProperty(VBProperties.BackColorProperty, VBColor.FromOle(0x00C0FFFF));
+        instance.SetProperty(VBProperties.ForeColorProperty, VBColor.FromOle(0x000000FF));
+        instance.SetProperty(VBProperties.FontProperty, new VBFont("Arial", 9.75, bold: true, italic: true));
+        instance.SetProperty(VBProperties.AppearanceProperty, VBAppearance.Flat);
+        var flat = component.InstantiateForDesigner(instance).Should().BeAssignableTo<VBListBox>().Subject;
+        flat.ItemCount.Should().Be(0);
+        flat.IsEnabled.Should().BeTrue();
+        flat.IsVisible.Should().BeTrue();
+        flat.FontFamily.Name.Should().Be("Arial");
+        flat.FontWeight.Should().Be(FontWeight.Bold);
+        flat.FontStyle.Should().Be(FontStyle.Italic);
+        ((ISolidColorBrush)flat.Foreground!).Color.Should().Be(Color.FromRgb(255, 0, 0));
+
+        instance.SetProperty(VBProperties.AppearanceProperty, VBAppearance._3D);
+        var sunken = component.InstantiateForDesigner(instance);
+        var window = new Window
+        {
+            Background = Brushes.White,
+            Width = 200,
+            Height = 60,
+            Content = new StackPanel { Orientation = Avalonia.Layout.Orientation.Horizontal, Children = { flat, sunken } }
+        };
+        flat.Width = sunken.Width = 81;
+        flat.Height = sunken.Height = 32;
+        try
+        {
+            window.Show();
+            using var frame = window.CaptureRenderedFrame();
+            frame.Should().NotBeNull();
+            Count(frame!, Color.FromRgb(255, 255, 192)).Should().BeGreaterThan(0);
+            Count(frame!, Resolved(VbSystemColor.Windowframe)).Should().BeGreaterThan(0, "the flat list has a border");
+            Count(frame!, Resolved(VbSystemColor.Btnshadow)).Should().BeGreaterThan(0, "the 3D list has a sunken border");
+        }
+        finally { window.Close(); }
     }
 
     // Windows 10's GetSysColor values, read back with Point in vb6.exe (oracle PR #5501).

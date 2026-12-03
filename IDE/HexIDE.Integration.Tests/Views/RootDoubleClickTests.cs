@@ -3,6 +3,8 @@ using Avalonia.Input;
 using Avalonia.Threading;
 using Avalonia.VisualTree;
 using HexIDE.Controls;
+using HexIDE.Automation;
+using Avalonia.Headless;
 using Avalonia.Headless.XUnit;
 using HexIDE.IDE;
 using HexIDE.Bookmarks;
@@ -39,7 +41,8 @@ public class RootDoubleClickTests
           + $"   ClientTop       =   0\r\n   ClientWidth     =   4800\r\n{control}End\r\nAttribute VB_Name = \"{name}\"\r\n{code}", new NullSink())!;
         var localization = Substitute.For<ILocalizationService>();
         localization.GetString(Arg.Any<string>()).Returns(call => call.Arg<string>());
-        return new FormEditViewModel(null!, bus ?? Substitute.For<IEventBus>(), Substitute.For<HexIDE.Projects.IProjectService>(),
+        var toolbox = new ToolBoxToolViewModel(Substitute.For<IDocumentDockService>(), InBoxRegistry.Create(), localization);
+        return new FormEditViewModel(toolbox, bus ?? Substitute.For<IEventBus>(), Substitute.For<HexIDE.Projects.IProjectService>(),
             editors!, null!, Substitute.For<ISettingsService>(), localization).Initialize(file);
     }
 
@@ -102,6 +105,52 @@ public class RootDoubleClickTests
             .Initialize(designer.FormDefinition!);
         bus.Publish(new CreateOrNavigateToSubEvent(designer.FormDefinition!, "Frame1_DragDrop", "Frame1", "DragDrop"));
         editor.Document.Text.ReplaceLineEndings("\n").Should().Contain("Private Sub Frame1_DragDrop(Source As Control, X As Single, Y As Single)\n\nEnd Sub");
+    }
+
+    [AvaloniaFact]
+    public async Task Double_clicking_File1_in_the_designer_writes_File1_Click()
+    {
+        var cancellationToken = TestContext.Current.CancellationToken;
+        var bus = new EventBus();
+        var editors = Substitute.For<IEditorService>();
+        using var designer = Open("Form", "Form1",
+            "Begin VB.FileListBox File1\r\n   Left = 480\r\n   Top = 480\r\n   Width = 1215\r\n   Height = 480\r\nEnd\r\n", bus, editors);
+        using var editor = Editor(designer, bus);
+        var view = new FormEditView { DataContext = designer };
+        var window = new Window { Content = view, Width = 800, Height = 600 };
+        try
+        {
+            window.Show();
+            Dispatcher.UIThread.RunJobs();
+            window.UpdateLayout();
+            var item = view.GetVisualDescendants().OfType<ControlItem>().Single();
+            // Hit testing uses the rendered frame. Give the headless window its first frame before clicking.
+            using var frame = window.CaptureRenderedFrame();
+            frame.Should().NotBeNull();
+            var click = await UiAutomationDriver.FinishAsync(await UiAutomationDriver.InteractAsync(item, "click", "double"));
+            click.Success.Should().BeTrue(click.Error);
+            for (var attempt = 0; attempt < 100 && !editor.Document.Text.Contains("Private Sub File1_Click()"); attempt++)
+                await Task.Delay(10, cancellationToken);
+            editors.Received().EditCode(designer.FormDefinition);
+            editor.Document.Text.ReplaceLineEndings("\n").Should().Contain("Private Sub File1_Click()\n\nEnd Sub");
+        }
+        finally { window.Close(); }
+    }
+
+    // The stubs VB6 SP6 wrote for File1, from the oracle's "The VB library's FileListBox class".
+    [AvaloniaTheory]
+    [InlineData("Validate", "Cancel As Boolean")]
+    [InlineData("OLEDragOver", "Data As DataObject, Effect As Long, Button As Integer, Shift As Integer, X As Single, Y As Single, State As Integer")]
+    public void A_FileListBox_stub_has_the_measured_arguments_and_empty_body(string name, string arguments)
+    {
+        var bus = new EventBus();
+        using var designer = Open("Form", "Form1", "Begin VB.FileListBox File1\r\nEnd\r\n");
+        using var editor = Editor(designer, bus);
+        editor.ObjectNames.Should().Contain("File1");
+        editor.SelectedObject = "File1";
+        editor.ProcedureNames.Should().Contain(name);
+        bus.Publish(new CreateOrNavigateToSubEvent(designer.FormDefinition!, $"File1_{name}", "File1", name));
+        editor.Document.Text.ReplaceLineEndings("\n").Should().Contain($"Private Sub File1_{name}({arguments})\n\nEnd Sub");
     }
 
     [AvaloniaFact]

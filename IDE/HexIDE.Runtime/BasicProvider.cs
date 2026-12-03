@@ -55,6 +55,7 @@ public sealed class BasicProvider : IAddin
         HScrollBarComponentClass.Instance,
         VScrollBarComponentClass.Instance,
         TimerComponentClass.Instance,
+        FileListBoxComponentClass.Instance,
         ShapeComponentClass.Instance,
         ImageComponentClass.Instance,
     ];
@@ -74,6 +75,7 @@ public sealed class BasicProvider : IAddin
         (HScrollBarComponentClass.Instance, "Geo.Hscroll"),
         (VScrollBarComponentClass.Instance, "Geo.Vscroll"),
         (TimerComponentClass.Instance, "Geo.Timer"),
+        (FileListBoxComponentClass.Instance, "Geo.Listbox"),
         (ShapeComponentClass.Instance, "Geo.Shape"),
         (ImageComponentClass.Instance, "Geo.Image"),
     ];
