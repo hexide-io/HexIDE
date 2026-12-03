@@ -1590,6 +1590,45 @@ public partial class CodeEditorViewModel : BaseEditorWindowViewModel, ISearchabl
     private void OnSelectedObjectChanged(string? oldValue, string? newValue)
     {
         RefreshProcedureNames();
+        if (syncingFromCaret || newValue is null || newValue == GeneralObject ||
+            formDefinition?.Components.FirstOrDefault()?.BaseClass.VBTypeName != "VB.Form" ||
+            FindComponent(newValue) is not { } component ||
+            !component.BaseClass.VBTypeName.StartsWith("VB.", StringComparison.OrdinalIgnoreCase)) return;
+
+        string? eventName = null;
+        var handler = -1;
+        foreach (var ev in component.BaseClass.Events.OrderBy(e => e.Name, StringComparer.OrdinalIgnoreCase))
+        {
+            handler = FindEventHandler($"{newValue}_{ev.Name}");
+            if (handler < 0) continue;
+            if (component.IsControlArrayElement) return;
+            eventName = ev.Name;
+            break;
+        }
+
+        eventName ??= component.BaseClass.DesignerDoubleClickEvent;
+        if (eventName is null) return;
+
+        // Keep the user's selection during this caret move. The current symbols can predate the stub (#6261).
+        syncingFromCaret = true;
+        try
+        {
+            // The rebuilt list can retain the preceding object's event name (#6261). Handle the choice even then.
+            refreshingProcedureNames = true;
+            try { SelectedProcedure = eventName; }
+            finally { refreshingProcedureNames = false; }
+
+            if (handler >= 0)
+            {
+                this.NavigateToOffset(Document.GetLineByOffset(handler).EndOffset);
+                FocusWindowRequest?.Invoke();
+            }
+            else
+            {
+                InsertEventHandlerStub(newValue, eventName);
+            }
+        }
+        finally { syncingFromCaret = false; }
     }
 
     /// <summary>
