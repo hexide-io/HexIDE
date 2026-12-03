@@ -580,6 +580,7 @@
     "Str.CodeEditor.Msg.RenameStaleVersion": "Kan ikke omdøbe {0}: versionen er forældet. Prøv igen.",
     "Str.CodeEditor.Msg.RenameUnsavedChanges": "Kan ikke omdøbe {0}: der er ændringer, som ikke er gemt. Gem og prøv igen.",
     "Str.CodeEditor.Msg.RenamedInModules": "Omdøbt i {0} moduler",
+    "Str.CodeEditor.Msg.BreakpointNotAllowed": "Der kan ikke sættes et breakpoint på denne linje",
     "Str.CodeEditor.Msg.NoMarkOnReadOnlyText": "Linje {0} er skrivebeskyttet tekst, som kun IDE'et ændrer, så der kan ikke sættes et breakpoint eller bogmærke her.",
     "Str.CodeEditor.Dialog.InsertFileTitle": "Indsæt fil",
     "Str.CodeEditor.Dialog.RenamePrompt": "Nyt navn:",

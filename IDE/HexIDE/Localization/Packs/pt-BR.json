@@ -131,6 +131,7 @@
     "Str.Designer.Undo.MoveResizeControls": "Movimentação/redimensionamento (controles: {0})",
     "Str.CodeEditor.FileNotSaved.Banner": "Este arquivo não será salvo — o HexIDE ainda não consegue reproduzi-lo fielmente, pelo que salvá-lo iria alterá-lo. O seu código faz parte do arquivo, por isso a escrita nesta janela é recusada.",
     "Str.CodeEditor.Msg.RenameChangesReadOnlyText": "O nome não foi alterado porque isso modificaria texto só de leitura neste arquivo, que só o IDE altera.",
+    "Str.CodeEditor.Msg.BreakpointNotAllowed": "Não é possível definir um ponto de interrupção nesta linha",
     "Str.CodeEditor.Msg.NoMarkOnReadOnlyText": "A linha {0} é texto só de leitura, que só o IDE altera, por isso não é possível definir nela um ponto de interrupção nem um marcador.",
     "Str.CodeEditor.Dialog.InsertFileTitle": "Inserir Arquivo",
     "Str.CodeEditor.Context.InsertFile": "In_serir Arquivo",

@@ -65,6 +65,8 @@ The IDE SHALL let the developer toggle a breakpoint from the keyboard, the Debug
 
 A developer sets and clears breakpoints on a code line without leaving the keyboard or the editor. The breakpoint store is a set of line numbers per document, keyed by the document's identity rather than by any of its names, and counted from the top of the file; a line that never executes simply never breaks. A line in a read-only region of the code window SHALL NOT take a breakpoint.
 
+The interpreter's run engine SHALL refuse a new breakpoint at the start of a logical line in a procedure body whose sole statement is a `Dim` declaration.
+
 #### Scenario: Toggling a breakpoint on the caret line
 - **WHEN** the developer presses F9 in a code window, or chooses Debug ▸ Toggle Breakpoint, or clicks the breakpoint gutter beside a line
 - **THEN** a breakpoint is added on that line, or removed if one was already present
@@ -77,6 +79,11 @@ A developer sets and clears breakpoints on a code line without leaving the keybo
 #### Scenario: Pressing F9 on a header line
 - **WHEN** the developer presses F9 on a line of a form's designer block
 - **THEN** no breakpoint is set
+
+#### Scenario: Pressing F9 on a local Dim declaration
+- **WHEN** the developer presses F9 on the first line of a standalone `Dim` declaration in a procedure served by the interpreter, with no breakpoint on that line
+- **THEN** the IDE shows “Breakpoint not allowed on this line” with its default title and an OK button
+- **AND** no breakpoint is set
 
 ### Requirement: Open-window breakpoints follow statements through edits
 

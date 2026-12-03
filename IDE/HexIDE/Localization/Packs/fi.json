@@ -580,6 +580,7 @@
     "Str.CodeEditor.Msg.RenameStaleVersion": "Kohdetta {0} ei voi nimetä uudelleen: versio on vanhentunut. Yritä uudelleen.",
     "Str.CodeEditor.Msg.RenameUnsavedChanges": "Kohdetta {0} ei voi nimetä uudelleen: muutoksia on tallentamatta. Tallenna ja yritä uudelleen.",
     "Str.CodeEditor.Msg.RenamedInModules": "Nimetty uudelleen {0} moduulissa",
+    "Str.CodeEditor.Msg.BreakpointNotAllowed": "Tälle riville ei voi asettaa keskeytyskohtaa",
     "Str.CodeEditor.Msg.NoMarkOnReadOnlyText": "Rivi {0} on vain luku -tekstiä, jota vain IDE muuttaa, joten sille ei voi asettaa keskeytyskohtaa eikä kirjanmerkkiä.",
     "Str.CodeEditor.Dialog.InsertFileTitle": "Lisää tiedosto",
     "Str.CodeEditor.Dialog.RenamePrompt": "Uusi nimi:",

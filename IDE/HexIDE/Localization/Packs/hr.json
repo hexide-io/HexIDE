@@ -605,6 +605,7 @@
     "Str.CodeEditor.Msg.RenameStaleVersion": "Nije moguće preimenovati {0}: verzija je zastarjela. Pokušajte ponovno.",
     "Str.CodeEditor.Msg.RenameUnsavedChanges": "Nije moguće preimenovati {0}: postoje nespremljene promjene. Spremite i pokušajte ponovno.",
     "Str.CodeEditor.Msg.RenamedInModules": "Preimenovano u {0} modula",
+    "Str.CodeEditor.Msg.BreakpointNotAllowed": "Na ovom se retku ne može postaviti prijelomna točka",
     "Str.CodeEditor.Msg.NoMarkOnReadOnlyText": "Redak {0} je tekst samo za čitanje, koji mijenja samo IDE, pa se na njemu ne može postaviti prijelomna točka ni knjižna oznaka.",
     "Str.CodeEditor.Dialog.InsertFileTitle": "Umetni datoteku",
     "Str.CodeEditor.Dialog.RenamePrompt": "Novi naziv:",

@@ -613,6 +613,7 @@
     "Str.CodeEditor.Msg.RenameStaleVersion": "Nelze přejmenovat {0}: verze je zastaralá. Zkuste to znovu.",
     "Str.CodeEditor.Msg.RenameUnsavedChanges": "Nelze přejmenovat {0}: existují neuložené změny. Uložte je a zkuste to znovu.",
     "Str.CodeEditor.Msg.RenamedInModules": "Přejmenováno v {0} modulech",
+    "Str.CodeEditor.Msg.BreakpointNotAllowed": "Na tomto řádku nelze nastavit zarážku",
     "Str.CodeEditor.Msg.NoMarkOnReadOnlyText": "Řádek {0} je text jen pro čtení, který mění pouze IDE, proto na něm nelze nastavit zarážku ani záložku.",
     "Str.CodeEditor.Dialog.InsertFileTitle": "Vložit soubor",
     "Str.CodeEditor.Dialog.RenamePrompt": "Nový název:",

@@ -613,6 +613,7 @@
     "Str.CodeEditor.Msg.RenameStaleVersion": "تعذرت إعادة تسمية {0}: الإصدار قديم. حاول مرة أخرى.",
     "Str.CodeEditor.Msg.RenameUnsavedChanges": "تعذرت إعادة تسمية {0}: توجد تغييرات غير محفوظة. احفظ ثم حاول مرة أخرى.",
     "Str.CodeEditor.Msg.RenamedInModules": "أُعيدت التسمية في {0} وحدات",
+    "Str.CodeEditor.Msg.BreakpointNotAllowed": "لا يمكن وضع نقطة توقف في هذا السطر",
     "Str.CodeEditor.Msg.NoMarkOnReadOnlyText": "السطر {0} نص للقراءة فقط، لا تعدّله إلا بيئة التطوير، لذا لا يمكن وضع نقطة توقف أو إشارة مرجعية فيه.",
     "Str.CodeEditor.Dialog.InsertFileTitle": "إدراج ملف",
     "Str.CodeEditor.Dialog.RenamePrompt": "الاسم الجديد:",

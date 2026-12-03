@@ -571,6 +571,7 @@
     "Str.CodeEditor.Msg.RenameStaleVersion": "Non se pode cambiar o nome de {0}: a versión está desactualizada. Ténteo de novo.",
     "Str.CodeEditor.Msg.RenameUnsavedChanges": "Non se pode cambiar o nome de {0}: hai cambios sen gardar. Garde e ténteo de novo.",
     "Str.CodeEditor.Msg.RenamedInModules": "Nome cambiado en {0} módulos",
+    "Str.CodeEditor.Msg.BreakpointNotAllowed": "Non se pode establecer un punto de interrupción nesta liña",
     "Str.CodeEditor.Msg.NoMarkOnReadOnlyText": "A liña {0} é texto de só lectura, que só modifica o IDE, polo que non se pode establecer nela un punto de interrupción nin un marcador.",
     "Str.CodeEditor.Dialog.InsertFileTitle": "Inserir ficheiro",
     "Str.CodeEditor.Dialog.RenamePrompt": "Nome novo:",

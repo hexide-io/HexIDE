@@ -533,6 +533,7 @@
     "Str.CodeEditor.Msg.RenameStaleVersion": "Nu se poate redenumi {0}: versiunea este învechită. Încercați din nou.",
     "Str.CodeEditor.Msg.RenameUnsavedChanges": "Nu se poate redenumi {0}: există modificări nesalvate. Salvați și încercați din nou.",
     "Str.CodeEditor.Msg.RenamedInModules": "Redenumit în {0} module",
+    "Str.CodeEditor.Msg.BreakpointNotAllowed": "Nu se poate seta un punct de întrerupere pe această linie",
     "Str.CodeEditor.Msg.NoMarkOnReadOnlyText": "Linia {0} este text doar în citire, pe care numai IDE-ul îl modifică, deci nu se poate seta acolo un punct de întrerupere sau un semn de carte.",
     "Str.CodeEditor.Dialog.InsertFileTitle": "Inserează fișierul",
     "Str.CodeEditor.Dialog.RenamePrompt": "Nume nou:",

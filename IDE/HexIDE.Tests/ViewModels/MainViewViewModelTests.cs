@@ -2375,6 +2375,26 @@ public class MainViewViewModelTests
     }
 
     [AvaloniaFact]
+    public async Task ToggleBreakpointDoesNotReachACarriedFile()
+    {
+        var project = new ProjectDefinition(VBProjectType.EXE, "P");
+        using var editor = new RelatedDocumentEditorViewModel(Substitute.For<ILspClient>(), _windowManager,
+            Substitute.For<ILocalizationService>(), _settingsService, editors: null)
+            .Initialize(new RelatedDocumentDefinition(project, "notes.txt"));
+        editor.Document.Text = "Sub Main()\n    Dim x As Long\nEnd Sub".ReplaceLineEndings();
+        var dock = Substitute.For<IDocumentDockService>();
+        dock.ActiveDocument.Returns(editor);
+        var breakpoints = Substitute.For<HexIDE.Debugging.IBreakpointService>();
+        var sut = Build(_runnerService, dock, breakpoints);
+
+        sut.ToggleBreakpointCommand.CanExecute(null).Should().BeFalse();
+        sut.ToggleBreakpoint();
+
+        breakpoints.DidNotReceiveWithAnyArgs().Toggle(default!, default);
+        await _windowManager.DidNotReceiveWithAnyArgs().MessageBox(default!);
+    }
+
+    [AvaloniaFact]
     public void ClearingEveryBreakpointInTheProject()
     {
         // Ctrl+Shift+F9 and Debug > Clear All Breakpoints both run the main window's ClearAllBreakpoints. Every

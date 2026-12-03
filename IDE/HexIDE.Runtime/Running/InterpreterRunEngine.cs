@@ -180,6 +180,10 @@ public sealed class InterpreterRunEngine : IRunEngine, IDesignerRunEngine, IDisp
     }
 
     /// <inheritdoc />
+    public bool RefusesBreakpoint(ProjectDefinition project, string text, int line) =>
+        Runs(project) && BreakpointLines.StartsLocalDim(text, line);
+
+    /// <inheritdoc />
     public RunStart Prepare(ProjectDefinition project)
     {
         // Every distribution gives the user's program the same neutral window icon (#4187).

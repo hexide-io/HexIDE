@@ -572,6 +572,7 @@
     "Str.CodeEditor.Msg.RenameStaleVersion": "Negalima pervardyti {0}: versija pasenusi. Bandykite dar kartą.",
     "Str.CodeEditor.Msg.RenameUnsavedChanges": "Negalima pervardyti {0}: yra neišsaugotų pakeitimų. Išsaugokite ir bandykite dar kartą.",
     "Str.CodeEditor.Msg.RenamedInModules": "Pervardinta {0} moduliuose",
+    "Str.CodeEditor.Msg.BreakpointNotAllowed": "Šioje eilutėje negalima nustatyti stabdos taško",
     "Str.CodeEditor.Msg.NoMarkOnReadOnlyText": "{0} eilutė yra tik skaityti skirtas tekstas, kurį keičia tik IDE, todėl joje negalima nustatyti stabdos taško ar žymelės.",
     "Str.CodeEditor.Dialog.InsertFileTitle": "Įterpti failą",
     "Str.CodeEditor.Dialog.RenamePrompt": "Naujas pavadinimas:",

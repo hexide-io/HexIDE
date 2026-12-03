@@ -614,6 +614,7 @@
     "Str.CodeEditor.Msg.RenameStaleVersion": "Nie można zmienić nazwy {0}: wersja jest nieaktualna. Spróbuj ponownie.",
     "Str.CodeEditor.Msg.RenameUnsavedChanges": "Nie można zmienić nazwy {0}: istnieją niezapisane zmiany. Zapisz i spróbuj ponownie.",
     "Str.CodeEditor.Msg.RenamedInModules": "Zmieniono nazwę w {0} modułach",
+    "Str.CodeEditor.Msg.BreakpointNotAllowed": "W tym wierszu nie można ustawić punktu przerwania",
     "Str.CodeEditor.Msg.NoMarkOnReadOnlyText": "Wiersz {0} jest tekstem tylko do odczytu, który zmienia tylko IDE, więc nie można w nim ustawić punktu przerwania ani zakładki.",
     "Str.CodeEditor.Dialog.InsertFileTitle": "Wstaw plik",
     "Str.CodeEditor.Dialog.RenamePrompt": "Nowa nazwa:",

@@ -647,6 +647,7 @@
     "Str.CodeEditor.Msg.RenameStaleVersion": "{0} の名前を変更できません。バージョンが古くなっています。もう一度お試しください。",
     "Str.CodeEditor.Msg.RenameUnsavedChanges": "{0} の名前を変更できません。未保存の変更があります。保存してからもう一度お試しください。",
     "Str.CodeEditor.Msg.RenamedInModules": "{0} 個のモジュールで名前を変更しました",
+    "Str.CodeEditor.Msg.BreakpointNotAllowed": "この行にはブレークポイントを設定できません",
     "Str.CodeEditor.Msg.NoMarkOnReadOnlyText": "行 {0} は IDE のみが変更する読み取り専用テキストのため、ブレークポイントやブックマークを設定できません。",
     "Str.CodeEditor.Dialog.InsertFileTitle": "ファイルの挿入",
     "Str.CodeEditor.Dialog.RenamePrompt": "新しい名前:",
