@@ -158,6 +158,21 @@ jobs:
               'IDE/HexIDE.Tests/LspClient/ForeignServerAcquisition.cs',
               'tools/node-lsp/package-lock.json') }}
 
+      # Reuse the mock-debug build and pinned adapter archives. Archives are still verified before use.
+      # Match debugpy and netcoredbg entries one level down so ! can exclude their rebuilt folders.
+      - name: Cache the foreign debug adapters
+        uses: actions/cache@v6
+        with:
+          path: |
+            artifacts/foreign-dap/mock-debug
+            artifacts/foreign-dap/debugpy/*/*/*
+            artifacts/foreign-dap/netcoredbg/*/*/*
+            !artifacts/foreign-dap/debugpy/*/*/extracted
+            !artifacts/foreign-dap/netcoredbg/*/*/extracted
+          key: >-
+            foreign-dap-${{ runner.os }}-${{ hashFiles(
+              'IDE/HexIDE.Tests/DebugAdapter/ForeignAdapterAcquisition.cs') }}
+
       # The protocol's own model of itself, which the coverage table in docs/lsp-client.md is checked
       # against. Pinned to a commit, so the key needs nothing but the file that names it. Platform-neutral
       # — it is a JSON document, not a binary — but keyed by OS anyway to match its neighbour rather than
@@ -499,6 +514,21 @@ jobs:
             foreign-lsp-${{ matrix.name }}-${{ hashFiles(
               'IDE/HexIDE.Tests/LspClient/ForeignServerAcquisition.cs',
               'tools/node-lsp/package-lock.json') }}
+
+      # Reuse the mock-debug build and pinned adapter archives. Archives are still verified before use.
+      # Match debugpy and netcoredbg entries one level down so ! can exclude their rebuilt folders.
+      - name: Cache the foreign debug adapters
+        uses: actions/cache@v6
+        with:
+          path: |
+            artifacts/foreign-dap/mock-debug
+            artifacts/foreign-dap/debugpy/*/*/*
+            artifacts/foreign-dap/netcoredbg/*/*/*
+            !artifacts/foreign-dap/debugpy/*/*/extracted
+            !artifacts/foreign-dap/netcoredbg/*/*/extracted
+          key: >-
+            foreign-dap-${{ matrix.name }}-${{ hashFiles(
+              'IDE/HexIDE.Tests/DebugAdapter/ForeignAdapterAcquisition.cs') }}
 
       - name: Cache the LSP specification model
         uses: actions/cache@v6

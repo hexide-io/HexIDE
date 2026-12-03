@@ -122,6 +122,7 @@ public class WorkflowActionTests
         build.Should().Contain("HEXIDE_REQUIRE_MADE_PROGRAM: ${{ runner.os == 'Windows' && '1' || '0' }}");
         build.Should().Contain("HEXIDE_REQUIRE_FOREIGN_LSP: '1'");
         build.Should().Contain("foreign-lsp-${{ matrix.name }}-${{ hashFiles(");
+        build.Should().Contain("foreign-dap-${{ matrix.name }}-${{ hashFiles(");
     }
 
     [Theory]

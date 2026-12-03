@@ -4,6 +4,7 @@ using System.IO.Compression;
 using System.Net.Http;
 using System.Runtime.InteropServices;
 using System.Security.Cryptography;
+using System.Text;
 using HexIDE.Dap;
 using HexIDE.Tests.LspClient;
 
@@ -149,8 +150,8 @@ internal static class ForeignAdapterAcquisition
                 // Keep lifecycle scripts off: keytar's prebuild installer fetches a binary outside the lockfile.
                 const string install = "ci --ignore-scripts --no-audit --no-fund";
                 RunBuildTool(OperatingSystem.IsWindows() ? "cmd.exe" : "npm",
-                    OperatingSystem.IsWindows() ? $"/c npm {install}" : install, source);
-                RunBuildTool(node, "node_modules/typescript/bin/tsc -p .", source);
+                    OperatingSystem.IsWindows() ? $"/c npm {install}" : install, source, TimeSpan.FromMinutes(5));
+                RunBuildTool(node, "node_modules/typescript/bin/tsc -p .", source, TimeSpan.FromMinutes(5));
                 if (!File.Exists(Path.Combine(source, MockDebugAsset.EntryPoint)))
                     throw new IOException($"mock-debug build did not produce {MockDebugAsset.EntryPoint}.");
                 try { Directory.Move(source, extracted); }
@@ -168,7 +169,7 @@ internal static class ForeignAdapterAcquisition
         TarFile.ExtractToDirectory(gzip, extracted, overwriteFiles: true);
     }
 
-    private static void RunBuildTool(string executable, string arguments, string directory)
+    internal static void RunBuildTool(string executable, string arguments, string directory, TimeSpan timeout)
     {
         using var process = Process.Start(new ProcessStartInfo(executable, arguments)
         {
@@ -178,17 +179,40 @@ internal static class ForeignAdapterAcquisition
             RedirectStandardError = true,
             CreateNoWindow = true,
         }) ?? throw new IOException($"Could not start {executable}.");
-        var stdout = process.StandardOutput.ReadToEndAsync();
-        var stderr = process.StandardError.ReadToEndAsync();
-        if (!process.WaitForExit(300_000))
+        using var standardOutput = process.StandardOutput;
+        using var standardError = process.StandardError;
+        var output = new StringBuilder();
+        var error = new StringBuilder();
+        var stdout = ReadBuildToolOutput(standardOutput, output);
+        var stderr = ReadBuildToolOutput(standardError, error);
+        if (!process.WaitForExit(timeout))
         {
             process.Kill(entireProcessTree: true);
-            throw new IOException($"{executable} {arguments} did not finish within 5 minutes.");
+            Exception? readFailure = null;
+            try { Task.WhenAll(stdout, stderr).WaitAsync(TimeSpan.FromSeconds(10)).GetAwaiter().GetResult(); }
+            catch (Exception exception) when (exception is TimeoutException or IOException) { readFailure = exception; }
+            throw new IOException($"{executable} {arguments} did not finish within {timeout}.\n{Snapshot(output)}\n{Snapshot(error)}", readFailure);
         }
-        var output = stdout.GetAwaiter().GetResult();
-        var error = stderr.GetAwaiter().GetResult();
+        stdout.GetAwaiter().GetResult();
+        stderr.GetAwaiter().GetResult();
         if (process.ExitCode != 0)
             throw new IOException($"{executable} {arguments} exited with code {process.ExitCode}.\n{output}\n{error}");
+
+        static string Snapshot(StringBuilder captured)
+        {
+            lock (captured) return captured.ToString();
+        }
+    }
+
+    // Keep text as it arrives so a pipe still open after the kill doesn't hide its earlier output.
+    private static async Task ReadBuildToolOutput(StreamReader reader, StringBuilder captured)
+    {
+        var buffer = new char[4096];
+        int count;
+        while ((count = await reader.ReadAsync(buffer.AsMemory()).ConfigureAwait(false)) != 0)
+        {
+            lock (captured) captured.Append(buffer, 0, count);
+        }
     }
 
     internal static void DownloadVerified(HttpClient http, string url, string sha256, string archive)
