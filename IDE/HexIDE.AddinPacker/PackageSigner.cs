@@ -149,7 +149,7 @@ public static class PackageSigner
         {
             try
             {
-                VerifyWrittenReleaseTrust(directories[0], directories[1], directories[2], directories[3]);
+                VerifyWrittenReleaseTrust(r, directories[0], directories[1], directories[2], directories[3]);
             }
             catch (Exception ex) when (ex is InvalidOperationException or CryptographicException or FormatException
                                            or JsonException or IOException)
@@ -167,10 +167,12 @@ public static class PackageSigner
     /// Reads back every file <see cref="GenerateReleaseTrust(ReleaseTrustRequest)"/> wrote and checks the chain from them
     /// alone (#6225). Each private key must sign something the public key it belongs to verifies, so a key file whose
     /// private and public halves disagree is caught too. <c>hexide-firstparty.pub</c> must be the key the first-party record
-    /// names, and both records' signatures must verify. Runs once, offline, when the release chain is made: a fault there
-    /// would otherwise be found only after the private keys have been put away.
+    /// names, and both records' signatures must verify. Each record must also hold what <paramref name="r"/> asked for:
+    /// a record that came out wrong still verifies, since it's signed over whatever was written. Runs once, offline, when
+    /// the release chain is made: a fault there would otherwise be found only after the private keys have been put away.
     /// </summary>
-    internal static void VerifyWrittenReleaseTrust(string rootDir, string intermediateDir, string firstPartyDir, string publicDir)
+    internal static void VerifyWrittenReleaseTrust(ReleaseTrustRequest r, string rootDir, string intermediateDir,
+        string firstPartyDir, string publicDir)
     {
         string Read(string directory, string name) => File.ReadAllText(Path.Combine(directory, name)).Trim();
         var interBytes = File.ReadAllBytes(Path.Combine(publicDir, "intermediate.json"));
@@ -192,6 +194,19 @@ public static class PackageSigner
             throw new InvalidOperationException("the intermediate.sig written doesn't verify against hexide-root.pub");
         if (!PackageCrypto.Verify(interPublic, pubBytes, Read(publicDir, "publisher.sig")))
             throw new InvalidOperationException("the publisher.sig written doesn't verify against the intermediate's key");
+
+        void Require(bool holds, string file, string field)
+        {
+            if (!holds) throw new InvalidOperationException($"the {file} written doesn't hold the {field} asked for");
+        }
+        Require(inter.IntermediateId == r.IntermediateId, "intermediate.json", "intermediate id");
+        Require(inter.DisplayName == r.IntermediateName, "intermediate.json", "intermediate name");
+        Require(publisher.PublisherId == r.FirstPartyId, "publisher.json", "first-party id");
+        Require(publisher.DisplayName == r.FirstPartyName, "publisher.json", "first-party name");
+        Require(publisher.IntermediateId == r.IntermediateId, "publisher.json", "intermediate id");
+        Require((publisher.Namespaces ?? []).SequenceEqual(
+                r.FirstPartyNamespaces?.Distinct(StringComparer.Ordinal) ?? [], StringComparer.Ordinal),
+            "publisher.json", "namespaces");
     }
 
     // A key file's public half can be stored inside it, so comparing that with the public file would not prove the private

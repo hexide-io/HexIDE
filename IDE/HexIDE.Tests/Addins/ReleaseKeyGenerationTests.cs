@@ -93,7 +93,7 @@ public sealed class ReleaseKeyGenerationTests : IDisposable
     public void The_read_back_refuses_a_chain_with_one_file_wrong(string relative, string named)
     {
         PackageSigner.GenerateReleaseTrust(Request());
-        PackageSigner.VerifyWrittenReleaseTrust(RootKeys, IntermediateKeys, PublisherKeys, Public);
+        PackageSigner.VerifyWrittenReleaseTrust(Request(), RootKeys, IntermediateKeys, PublisherKeys, Public);
         using var other = ECDsa.Create(ECCurve.NamedCurves.nistP256);
         // Each replacement is well formed, so only the check that compares it can refuse it.
         var replacement = named switch
@@ -105,9 +105,53 @@ public sealed class ReleaseKeyGenerationTests : IDisposable
         };
         File.WriteAllText(Path.Combine(_root, relative), replacement);
 
-        var act = () => PackageSigner.VerifyWrittenReleaseTrust(RootKeys, IntermediateKeys, PublisherKeys, Public);
+        var act = () => PackageSigner.VerifyWrittenReleaseTrust(Request(), RootKeys, IntermediateKeys, PublisherKeys, Public);
 
         act.Should().Throw<InvalidOperationException>().WithMessage($"the {named} written *");
+    }
+
+    // A record that came out wrong is still signed over what was written, so its signature verifies. Here a correctly
+    // signed chain made from one request is read back against another that differs in one field.
+    [Theory]
+    [InlineData("intermediate id", "intermediate.json")]
+    [InlineData("intermediate name", "intermediate.json")]
+    [InlineData("first-party id", "publisher.json")]
+    [InlineData("first-party name", "publisher.json")]
+    [InlineData("namespaces", "publisher.json")]
+    public void The_read_back_refuses_records_that_dont_hold_what_was_asked(string field, string named)
+    {
+        PackageSigner.GenerateReleaseTrust(Request(namespaces: ["vb."]));
+        var asked = field switch
+        {
+            "intermediate id" => Request(intermediateId: "test.other", namespaces: ["vb."]),
+            "intermediate name" => Request(intermediateName: "Other Marketplace", namespaces: ["vb."]),
+            "first-party id" => Request(firstPartyId: "test.other", namespaces: ["vb."]),
+            "first-party name" => Request(firstPartyName: "Other Publisher", namespaces: ["vb."]),
+            _ => Request(namespaces: ["vb.", "rdcore."]),
+        };
+
+        var act = () => PackageSigner.VerifyWrittenReleaseTrust(asked, RootKeys, IntermediateKeys, PublisherKeys, Public);
+
+        act.Should().Throw<InvalidOperationException>().WithMessage($"the {named} written doesn't hold the {field} asked for");
+    }
+
+    [Fact]
+    public void The_read_back_refuses_a_first_party_record_naming_another_intermediate()
+    {
+        PackageSigner.GenerateReleaseTrust(Request());
+        // Signed by the right intermediate, but naming another one, so only the field check can refuse it.
+        var path = Path.Combine(Public, "publisher.json");
+        var record = System.Text.Json.Nodes.JsonNode.Parse(File.ReadAllBytes(path))!;
+        record["intermediateId"] = "test.other";
+        var bytes = System.Text.Encoding.UTF8.GetBytes(record.ToJsonString());
+        File.WriteAllBytes(path, bytes);
+        using var intermediate = PackageCrypto.ImportPrivateKey(File.ReadAllText(Path.Combine(IntermediateKeys, "intermediate.key")));
+        File.WriteAllText(Path.Combine(Public, "publisher.sig"), PackageCrypto.Sign(intermediate, bytes));
+
+        var act = () => PackageSigner.VerifyWrittenReleaseTrust(Request(), RootKeys, IntermediateKeys, PublisherKeys, Public);
+
+        act.Should().Throw<InvalidOperationException>()
+            .WithMessage("the publisher.json written doesn't hold the intermediate id asked for");
     }
 
     [Theory]
@@ -382,11 +426,12 @@ public sealed class ReleaseKeyGenerationTests : IDisposable
             (Directory.Exists(folder) && Directory.EnumerateFileSystemEntries(folder).Any()).Should().BeFalse(folder);
     }
 
-    private ReleaseTrustRequest Request() => new()
+    private ReleaseTrustRequest Request(string intermediateId = "test.marketplace", string intermediateName = "Test Marketplace",
+        string firstPartyId = "test.publisher", string firstPartyName = "Test Publisher", string[]? namespaces = null) => new()
     {
         RootOut = RootKeys, IntermediateOut = IntermediateKeys, FirstPartyOut = PublisherKeys, PublicOut = Public,
-        IntermediateId = "test.marketplace", IntermediateName = "Test Marketplace",
-        FirstPartyId = "test.publisher", FirstPartyName = "Test Publisher",
+        IntermediateId = intermediateId, IntermediateName = intermediateName,
+        FirstPartyId = firstPartyId, FirstPartyName = firstPartyName, FirstPartyNamespaces = namespaces,
     };
 
     private async Task<(int Code, string Output, string Error)> GenerateWith(params string[] extra)

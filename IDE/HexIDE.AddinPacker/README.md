@@ -104,8 +104,9 @@ live files to `retired/<n>/` first. Without the stored request, the next rotatio
 All four output directories must be separate and must not contain one another. The command resolves symbolic links and junctions when checking overlap, refuses
 existing destination files, reserves every file before writing, and removes its new files on failure.
 Before it finishes, it reads back every file it wrote (#6225). Each private key must sign something its public key
-verifies, `hexide-firstparty.pub` must be the key `publisher.json` names, and both records' signatures must verify. If
-any check fails, it removes what it wrote and says which file was wrong.
+verifies, `hexide-firstparty.pub` must be the key `publisher.json` names, and both records' signatures must verify.
+Each record must also hold the ids, names and namespaces asked for, since a record that came out wrong still verifies.
+If any check fails, it removes what it wrote and says which file was wrong.
 It prints the root, intermediate and publisher public-key fingerprints, never private key material.
 Private-key folders get default file permissions; keep them on removable media.
 
