@@ -31,7 +31,7 @@ public class ComponentClassNameTests
         var localization = Substitute.For<ILocalizationService>();
         var browser = Browser(localization);
         var library = browser.Libraries.Single(l => l.Name == "VB");
-        library.Classes.Select(c => c.Name).Should().Equal("CheckBox", "ComboBox", "CommandButton", "FileListBox", "Form",
+        library.Classes.Select(c => c.Name).Should().Equal("CheckBox", "ComboBox", "CommandButton", "DirListBox", "DriveListBox", "FileListBox", "Form",
             "Frame", "HScrollBar", "Image", "Label", "ListBox", "OptionButton", "PictureBox", "Shape",
             "TextBox", "Timer", "VScrollBar");
         browser.SelectedClass = library.Classes.Single(c => c.Name == "TextBox");
