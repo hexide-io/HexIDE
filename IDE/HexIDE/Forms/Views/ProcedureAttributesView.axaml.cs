@@ -1,3 +1,4 @@
+using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Input;
 using HexIDE.Forms.ViewModels;
@@ -24,6 +25,14 @@ internal sealed class ProcedureDescriptionBox : TextBox
 
     protected override void OnKeyDown(KeyEventArgs e)
     {
+        if (e.Key == Key.Enter
+            && e.KeyModifiers == (Application.Current?.PlatformSettings?.HotkeyConfiguration.CommandModifiers ?? KeyModifiers.Control))
+        {
+            base.OnTextInput(new TextInputEventArgs { Text = "\r\n" });
+            e.Handled = true;
+            return;
+        }
+
         // AcceptsReturn keeps all clipboard lines. Leave Enter to the dialog's default button.
         if (e.Key != Key.Enter)
             base.OnKeyDown(e);

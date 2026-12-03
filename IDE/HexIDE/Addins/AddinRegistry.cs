@@ -724,23 +724,27 @@ internal sealed class AddinRegistry : IAddinRegistry, IAddinLoader
     internal void CheckDebugLaunch(AddinOrigin owner) => CheckLaunch(owner, "Str.Addins.DebugLaunchRefused");
 
     // Whether an add-in may start what it contributed, now: it is enabled and consented to, and neither it nor its
-    // publisher is revoked. Throws the refusal, naming the add-in, otherwise. A composed owner has no package to ask.
+    // publisher is revoked. Throws the refusal, naming the add-in, otherwise.
+    //
+    // A composed owner has no package to ask, and is the only owner that starts without one: IsComposed is set only where
+    // the IDE composes the provider, on a type no add-in can make (#6215). Any other owner with no loaded package is
+    // refused, as an assembly outside every add-in's context is nothing the user consented to.
     private void CheckLaunch(AddinOrigin owner, string refusal)
     {
+        if (owner.IsComposed) return;
         lock (_serverTrustGate)
         {
             var ctx = PackageContext(owner);
-            if (ctx is null) return; // Host/test assemblies outside an add-in context retain their existing behaviour.
-            var info = ctx.Info;
-            var chain = info.Chain;
-            if (!_disposed && !_disabled.Contains(ctx.PackageDirectory)
+            var info = ctx?.Info;
+            var chain = info?.Chain;
+            if (ctx is not null && info is not null && !_disposed && !_disabled.Contains(ctx.PackageDirectory)
                 && !_revokedConsent.Contains(info.ManifestHash)
                 && (chain?.IsFirstParty == true || _consent.GetDecision(info.ManifestHash) == ConsentDecisions.Allow)
                 && _revocations.IsRevoked(info.ManifestHash, chain?.Publisher.Id, chain?.Intermediate.Id,
                     chain?.IsFirstParty == true, chain?.Publisher.KeyFingerprint, chain?.Intermediate.KeyFingerprint) is null)
                 return;
 
-            var title = string.IsNullOrWhiteSpace(info.Title) ? info.Id : info.Title;
+            var title = info is null ? owner.Title : string.IsNullOrWhiteSpace(info.Title) ? info.Id : info.Title;
             throw new InvalidOperationException(string.Format(_localization.GetString(refusal), title));
         }
     }

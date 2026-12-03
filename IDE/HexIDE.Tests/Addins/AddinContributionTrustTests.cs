@@ -95,7 +95,7 @@ public sealed class AddinContributionTrustTests : IAsyncDisposable
         _host = new HexIdeHost(new AddinMenuService(), new AddinToolWindowService(), _events, _registry,
             new AddinEditorService(Substitute.For<IDocumentDockService>(), Substitute.For<IEditorService>(), _projects),
             new AddinProjectService(_projects), _diagnostics, new AddinCommandService(), new AddinProjectTemplateService(),
-            new AddinOptionsService(), InBoxRegistry.Create(), runner,
+            new AddinOptionsService(), new ComponentRegistry(), runner,
             new LanguageServerContributions(Substitute.For<HexIDE.IDE.ISettingsService>(), _router, new LanguageServerRegistrationFactory(NullLoggerFactory.Instance),
                 new LanguageServerConfigLoader(NullLogger<LanguageServerConfigLoader>.Instance), [],
                 NullLogger<LanguageServerContributions>.Instance, null),
@@ -113,7 +113,8 @@ public sealed class AddinContributionTrustTests : IAsyncDisposable
 
     // A launch whose configuration names a relative executable: one that gets as far as being started fails there, on
     // "not a full path", which is the step before the adapter's process is started; one refused fails on the refusal.
-    private IDisposable ContributeLaunch(Action? whileMaking = null) => _host.RegisterDebugLaunch(new AddinDebugLaunch("Probe")
+    private IDisposable ContributeLaunch(Action? whileMaking = null, AddinOrigin? origin = null) =>
+        _host.RegisterDebugLaunch(new AddinDebugLaunch("Probe")
     {
         CreateConfigurationAsync = (_, _) =>
         {
@@ -126,12 +127,28 @@ public sealed class AddinContributionTrustTests : IAsyncDisposable
                 Launch = JsonDocument.Parse("{}").RootElement,
             });
         },
-    }, _origin);
+    }, origin ?? _origin);
 
     private void Disable(string how)
     {
         if (how == "disabled") _registry.SetEnabled(_root, false);
         else _registry.RevokeConsent("hash");
+    }
+
+    // Only an owner HexIDE composes starts a launch with no package (#6215). Before, an owner with none loaded started
+    // unchecked; now it's refused before it's asked for a configuration.
+    [AvaloniaTheory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task A_launch_starts_with_no_package_only_for_a_composed_owner(bool composed)
+    {
+        var owner = new AddinOrigin("impostor", "Impostor Add-in") { IsComposed = composed };
+        using var launch = ContributeLaunch(origin: owner);
+
+        await _launches.StartAsync(_launches.Find("impostor/Probe")!, _project);
+
+        _configurations.Should().Be(composed ? 1 : 0);
+        _failures.Should().ContainSingle().Which.Should().Contain(composed ? "not a full path" : "Impostor Add-in");
     }
 
     [AvaloniaFact]
@@ -286,7 +303,7 @@ public sealed class AddinContributionTrustTests : IAsyncDisposable
         return new ProjectService(() => throw new InvalidOperationException("no new-project dialog"), _windows,
             Substitute.For<IEventBus>(), _projects, Substitute.For<IRecentProjectsService>(),
             Substitute.For<IReferenceLibraryService>(), sidecar, new FileBaselineStore(), strings,
-            new HeaderRefresher(new EventBus(), dock, new BreakpointService(), new BookmarkService()), InBoxRegistry.Create(),
+            new HeaderRefresher(new EventBus(), dock, new BreakpointService(), new BookmarkService()), new ComponentRegistry(),
             contributed: _types);
     }
 }

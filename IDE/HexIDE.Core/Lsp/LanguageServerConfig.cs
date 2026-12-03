@@ -166,6 +166,13 @@ public sealed class CaptureLimitsEntry
 /// </summary>
 public sealed class LanguageServerEntry
 {
+    /// <summary>
+    /// A copy whose own fields no longer follow this entry's, for a check that decides on them (#6215): an add-in keeps the
+    /// entry it registered, and could otherwise change its id or priority between the check and their use. Shallow: the
+    /// lists and maps it holds are shared.
+    /// </summary>
+    internal LanguageServerEntry Snapshot() => (LanguageServerEntry)MemberwiseClone();
+
     /// <summary>Stable identity. A complete user entry replaces the default; an incomplete one adjusts written fields.</summary>
     [JsonPropertyName("id")]
     public string? Id { get; set; }

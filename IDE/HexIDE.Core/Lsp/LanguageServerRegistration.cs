@@ -117,4 +117,12 @@ public sealed record LanguageServerRegistration(
     /// </para>
     /// </summary>
     public const int BundledPriority = -1000;
+
+    /// <summary>
+    /// Whether this is the server HexIDE bundles for its language, under an id a registration grant reserves (#6215). A
+    /// user's own server for that language with a higher priority displaces it (#5384), and it isn't taken as the server
+    /// of an add-in's own project type. Only an entry whose id a grant reserves is marked so: the configuration's, which a
+    /// user may replace, or the granted owner's, since any other owner is refused the id.
+    /// </summary>
+    public bool Bundled { get; init; }
 }

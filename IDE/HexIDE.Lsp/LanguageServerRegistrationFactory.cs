@@ -36,6 +36,12 @@ public sealed class LanguageServerRegistrationFactory(
     Func<WorkspaceEdit, Func<string, RenameDocumentSnapshot?>, CancellationToken, Task<string?>>? applyEdit = null)
 {
     /// <summary>
+    /// The ids registration grants reserve for the servers HexIDE bundles (#6215). A registration for one of them is
+    /// <see cref="LanguageServerRegistration.Bundled"/>. Empty unless the composition supplies them.
+    /// </summary>
+    public IReadOnlySet<string> BundledIds { get; init; } = new HashSet<string>(StringComparer.Ordinal);
+
+    /// <summary>
     /// The registrations for these entries, skipping the ones that are switched off.
     ///
     /// <para>
@@ -96,7 +102,12 @@ public sealed class LanguageServerRegistrationFactory(
                 // The configuration file's servers, HexIDE's own and a consented add-in's all come through here, which is
                 // what lets them offer AI Chat tools (#4257). A value the loader reported as unreadable asks before every
                 // call: a misspelled setting about approval errs towards asking.
-                ChatTools: ServerChatToolsSetting.Parse(entry.ChatTools) ?? ServerChatToolsPolicy.AskEveryCall));
+                ChatTools: ServerChatToolsSetting.Parse(entry.ChatTools) ?? ServerChatToolsPolicy.AskEveryCall)
+            {
+                // By the grants' reserved ids, not by any one name: an owner without the grant is refused the id before its
+                // entry reaches here (#6215).
+                Bundled = BundledIds.Contains(id),
+            });
         }
 
         return registrations;

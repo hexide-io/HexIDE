@@ -368,3 +368,57 @@ install folders, and never from anything a project names.
 #### Scenario: A project names another program
 - **WHEN** a project's file names another program in any line
 - **THEN** Make with VB6 starts the compiler the user's machine names, and nothing the project named
+
+### Requirement: The bundled language server's id and priority are the grant's
+The grant SHALL be able to reserve a language server id for a server HexIDE bundles. No add-in SHALL register a server
+under a reserved id, compared without regard to case, except the grant's owner under exactly that id, giving the bundled
+priority. No add-in SHALL give any other server the bundled priority. A refusal SHALL come before the server is added,
+and SHALL name the add-in (#6215).
+
+#### Scenario: The grant table
+- **WHEN** the grant table is read while the provider is composed from `HexIDE.Desktop`
+- **THEN** only the provider's grant reserves a language server id, and the id is `hexide.vb6`
+
+#### Scenario: An add-in registers a server under the bundled id
+- **WHEN** an add-in the grant doesn't name registers a language server as `hexide.vb6`
+- **THEN** the registration is refused, naming the add-in, and no server is added
+
+#### Scenario: An add-in registers the bundled id in another case
+- **WHEN** an add-in registers a language server as `HEXIDE.VB6`
+- **THEN** the registration is refused, naming the add-in, as HexIDE's own package ids are refused in any case
+
+#### Scenario: An add-in gives its server the bundled priority
+- **WHEN** an add-in registers a language server under its own id with the bundled priority
+- **THEN** the registration is refused, naming the add-in
+
+### Requirement: The bundled server is told apart by its reserved id alone
+Routing SHALL treat a server as the one HexIDE bundles only when its id is one the grant reserves, compared exactly, and
+by no other name. A user's own server for that server's language, with a higher priority, SHALL displace it. It SHALL
+NOT be taken as an add-in's own project server, even on the projects of the add-in that registered it (#6215).
+
+#### Scenario: The user attaches their own VB6 server
+- **WHEN** the provider owns a VB6 project, has registered the bundled server, and the user has attached a VB6 server of
+  their own with a higher priority
+- **THEN** the project's modules go to the user's server, and the bundled server isn't started for them
+
+#### Scenario: A server under the bundled id in another case
+- **WHEN** a server's id differs from `hexide.vb6` only in case
+- **THEN** it's routed as any other server is, and gets none of the bundled server's treatment
+
+### Requirement: Only a composed owner starts what it contributed without a package
+A language server or debug adapter an add-in contributed SHALL start only while its owner's package is loaded, enabled
+and consented to, and neither it nor its publisher is revoked. Only an owner HexIDE composes itself, which no manifest
+can name, SHALL start one without a package. An owner with no loaded package, including one whose package was refused at
+load, SHALL be refused, naming it. A package under the provider's id SHALL be checked as any package is (#6215).
+
+#### Scenario: A package refused at load
+- **WHEN** a server whose owner's package was refused at load is about to start
+- **THEN** the start is refused, naming the owner, and the server's command never runs
+
+#### Scenario: A package named after the provider
+- **WHEN** a loaded package whose id is `hexide.basic` is disabled, unconsented or revoked, and its server is about to start
+- **THEN** the start is refused, as for any package
+
+#### Scenario: The composed provider
+- **WHEN** the provider, composed from `HexIDE.Desktop`, starts a server it registered
+- **THEN** the server starts

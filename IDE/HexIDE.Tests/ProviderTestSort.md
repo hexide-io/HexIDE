@@ -14,12 +14,8 @@ A test that reaches the provider only at run time, through the application's com
 
 | File | Label |
 |---|---|
-| `Addins/AddinContributionTrustTests.cs` | split |
-| `Addins/AddinLanguageServerTests.cs` | split |
-| `Addins/AddinServerTrustTests.cs` | split |
 | `Addins/AddinWholeFileTests.cs` | split |
 | `Addins/ComponentWithdrawalTests.cs` | split |
-| `Addins/PeriodicRevocationTests.cs` | split |
 | `Addins/ProjectMakerRegistrationTests.cs` | split |
 | `Addins/RegisterComponentTests.cs` | split |
 | `Addins/RegisterControlLibraryTests.cs` | split |
@@ -163,7 +159,6 @@ A test that reaches the provider only at run time, through the application's com
 | `ViewModels/ComponentsViewModelTests.cs` | split |
 | `ViewModels/DesignerLibraryControlTests.cs` | split |
 | `ViewModels/DesignerUndoLocalizationTests.cs` | split |
-| `ViewModels/DialogChromeLocalizationTests.cs` | split |
 | `ViewModels/DockFactoryTests.cs` | split |
 | `ViewModels/DockFactoryWiringTests.cs` | split |
 | `ViewModels/DocumentModifiedMarkerTests.cs` | split |
