@@ -48,6 +48,10 @@ verified again before each test process extracts them, so an interrupted extract
 A mismatch refuses execution and fails an ordinary test even when adapters are optional. Only verified
 archives are extracted; fetched code never lives beside tracked source.
 
+CI caches the mock-debug build and the debugpy and netcoredbg archives from `artifacts/foreign-dap`, with a
+key based on `ForeignAdapterAcquisition.cs`. The usual run reuses the mock-debug build, and changing an
+adapter pin produces a new cache key ([#6266](https://github.com/hexide-io/HexIDE/issues/6266)).
+
 The portable debugpy wheel needs Python 3 on PATH. CI explicitly installs Python **3.14** in both IDE
 jobs; Python is a harness dependency, not a HexIDE dependency. No pip install, global package change or
 new NuGet package is needed. netcoredbg debugs a small C# program built with the already required .NET
