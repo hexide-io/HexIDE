@@ -68,6 +68,9 @@ dotnet_diagnostic.RS0016.severity = error
 [IDE/IProjectFileWriter.cs]
 dotnet_diagnostic.RS0016.severity = error
 
+[IDE/ProjectMaker.cs]
+dotnet_diagnostic.RS0016.severity = error
+
 [IDE/Vb6TextFile.cs]
 dotnet_diagnostic.RS0016.severity = error
 

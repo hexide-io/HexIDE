@@ -64,10 +64,10 @@ public class BasicProviderCompositionTests
     [AvaloniaFact]
     public void A_host_that_is_not_the_IDEs_refuses_the_internal_registrations_and_the_composition_logs_it()
     {
-        // The maker and run engine registrations are internal in phase 2 (#5621, #5616): only the host HexIDE composes the
-        // provider with takes them. Through any other host, the owned host refuses the first of them, so the provider stops
-        // there, and Register logs it as any refusal. Language editing is on the host interface since #6179, so it reaches
-        // this host before that.
+        // The run engine's registration is internal in phase 2 (#5616): only the host HexIDE composes the provider with takes
+        // it. Through any other host, the owned host refuses it, so the provider stops there, and Register logs it as any
+        // refusal. Language editing (#6179) and the maker, which comes on VB6's project type (#6188), are on the host
+        // interface, so they reach this host before that.
         var host = Substitute.For<IHexIdeHost>();
         host.ToolWindows.Returns(new AddinToolWindowService());
         using var log = new CapturedLog();
@@ -76,12 +76,12 @@ public class BasicProviderCompositionTests
 
         host.Received(HexIDE.Runtime.BasicProvider.Resources.Count).RegisterResources(Arg.Any<Uri>());
         host.Received(1).RegisterLanguageEditing(Arg.Any<HexIDE.Language.LanguageEditing>());
-        host.Received(1).RegisterProjectType(Arg.Any<AddinProjectType>());
-        host.DidNotReceive().RegisterDesignerPictures(Arg.Any<Func<IDesignerDrawingSurface, IDesignerPictures>>());
+        host.Received(1).RegisterProjectType(Arg.Is<AddinProjectType>(type => type.Maker != null));
+        host.Received(1).RegisterDesignPositions(Arg.Any<IDesignPositions>());
         log.Events.Should().Contain(e => e.Level == LogEventLevel.Error
             && e.RenderMessage().Contains("registration was refused", StringComparison.Ordinal)
             && e.Exception is InvalidOperationException
-            && e.Exception.Message.Contains("A project maker is registered only through the host HexIDE gives an add-in", StringComparison.Ordinal));
+            && e.Exception.Message.Contains("The run engine is registered only through the host an add-in is given", StringComparison.Ordinal));
     }
 
     private sealed class CapturedLog : Serilog.Core.ILogEventSink, IDisposable

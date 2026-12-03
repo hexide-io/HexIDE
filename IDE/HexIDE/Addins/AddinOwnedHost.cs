@@ -10,7 +10,7 @@ namespace HexIDE.Addins;
 // revoking, disabling or revoking consent takes them out at once, and one registered after that is taken out as it is made
 // (#5661).
 internal sealed class AddinOwnedHost(IHexIdeHost host, IToolWindowContributor tools, AddinOrigin origin, Func<bool>? withdrawn = null)
-    : IHexIdeHost, IRunEngineRegistration, HexIDE.IDE.IProjectMakerRegistration
+    : IHexIdeHost, IRunEngineRegistration
 {
     private readonly Func<bool> _withdrawn = withdrawn ?? (() => false);
 
@@ -21,11 +21,6 @@ internal sealed class AddinOwnedHost(IHexIdeHost host, IToolWindowContributor to
         if (host.Registry is AddinRegistry addins) addins.TrackContribution(origin, handle);
         return handle;
     }
-
-    // Internal for phase 2 (#5621): only HexIDE's own host can check the owner's grant, so any other is refused.
-    public IDisposable RegisterProjectMaker(HexIDE.IDE.IProjectMaker maker) =>
-        host is HexIdeHost concrete ? concrete.RegisterProjectMaker(maker, origin)
-            : throw new InvalidOperationException("A project maker is registered only through the host HexIDE gives an add-in.");
 
     public IToolWindowContributor ToolWindows { get; } = new TrackedToolWindows(tools, handle => Track(host, origin, handle));
     public IMenuContributor Menus { get; } = new OwnedMenus(host.Menus, origin, withdrawn ?? (() => false),
