@@ -192,7 +192,7 @@ public sealed class PeriodicRevocationTests : IAsyncDisposable
         var host = new HexIdeHost(menus, tools, new AddinEventService(projects, runner, new EventBus()), registry,
             new AddinEditorService(Substitute.For<IDocumentDockService>(), Substitute.For<IEditorService>(), projects),
             new AddinProjectService(projects), new AddinDiagnosticsService(router, projects), commands, templates,
-            options, InBoxRegistry.Create(), runner,
+            options, new ComponentRegistry(), runner,
             new LanguageServerContributions(Substitute.For<ISettingsService>(), router,
                 new LanguageServerRegistrationFactory(NullLoggerFactory.Instance),
                 new LanguageServerConfigLoader(NullLogger<LanguageServerConfigLoader>.Instance), [],
