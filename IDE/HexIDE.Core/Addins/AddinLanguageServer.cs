@@ -97,6 +97,13 @@ public sealed record AddinLanguageServer(LanguageServerEntry Entry)
 
     /// <summary>The client-side commands under <see cref="CommandPrefix"/> that this server's add-in handles.</summary>
     public IReadOnlyDictionary<string, AddinClientCommand> ClientCommands { get; init; } = new Dictionary<string, AddinClientCommand>();
+
+    /// <summary>
+    /// The server capabilities the add-in reads itself, by path, such as <c>experimental.vbBuiltinSymbols</c> (#6215). The
+    /// Protocol Inspector shows each as read by the add-in rather than as one nothing reads. It changes only how this
+    /// server's own capabilities are shown.
+    /// </summary>
+    public IReadOnlyList<string> OwnerReadsCapabilities { get; init; } = [];
 }
 
 /// <summary>

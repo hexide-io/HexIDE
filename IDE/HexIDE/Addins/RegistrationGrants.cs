@@ -107,6 +107,19 @@ internal sealed record RegistrationGrant(string OwnerId, bool Composed)
     /// </summary>
     public IReadOnlyList<string> BundledLanguageServers { get; init; } = [];
 
+    /// <summary>
+    /// The Object Browser libraries it may list, by name, held exactly (#6215). While <see cref="ObjectBrowserLibrary"/> is
+    /// VB-shaped, only the Basic provider is granted one, which a guard test holds to.
+    /// </summary>
+    public IReadOnlyList<string> ObjectBrowserLibraries { get; init; } = [];
+
+    /// <summary>
+    /// The namespaces a composed owner's messages and commands are under, written as a publisher record's are (<c>vb.</c>),
+    /// since a composed owner has no record (#6215). A package's come from its publisher record, never from here; once the
+    /// provider is a package, its record must cover these.
+    /// </summary>
+    public IReadOnlyList<string> Namespaces { get; init; } = [];
+
     /// <summary>Whether a type declared in <paramref name="assembly"/> may key one of its resources.</summary>
     public bool CoversResourceType(string? assembly) =>
         assembly is not null && ResourceTypeAssemblies.Contains(assembly, StringComparer.Ordinal);
@@ -159,6 +172,9 @@ internal static class RegistrationGrants
             MakesProjectTypes = [HexIDE.Projects.Vb6ProjectType.Id],
             // The VB6 language server HexIDE ships, under the id the configuration and routing know it by (#6215).
             BundledLanguageServers = [HexIDE.Lsp.LanguageServerDefaults.BundledVb6Id],
+            // VBA's built-in functions in the Object Browser, which it asks its server for under vb/ (#6215).
+            ObjectBrowserLibraries = ["VBA"],
+            Namespaces = ["vb."],
         },
     ];
 

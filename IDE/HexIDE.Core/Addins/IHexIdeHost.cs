@@ -347,4 +347,21 @@ public interface IHexIdeHost
     /// registered only through the host an add-in is given.
     /// </exception>
     IDisposable RegisterRunEngine(Func<HexIDE.IDE.RunEngineServices, HexIDE.IDE.IRunEngine> engine);
+
+    /// <summary>
+    /// Lists <paramref name="library"/> in the Object Browser, under its name (#6215): VBA's built-in functions, which the
+    /// Basic provider asks its language server for.
+    /// </summary>
+    /// <remarks>
+    /// Only an owner whose grant names the library may register it, today the Basic provider for <c>VBA</c>, since what it
+    /// lists is shown as that library's members. Registrations only add: a second one under a name already held is refused.
+    /// The contract is VB-shaped, as <see cref="ObjectBrowserLibrary"/> says.
+    /// </remarks>
+    /// <returns>What takes the library out again. Turning the add-in off or revoking its consent takes it out too.</returns>
+    /// <exception cref="InvalidOperationException">
+    /// The add-in's grant doesn't name the library, or another owner's library holds the name; the message names both
+    /// owners. Also thrown by a host that isn't an add-in's own: a library is registered only through the host an add-in is
+    /// given.
+    /// </exception>
+    IDisposable RegisterObjectBrowserLibrary(ObjectBrowserLibrary library);
 }
