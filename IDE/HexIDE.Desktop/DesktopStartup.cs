@@ -72,7 +72,17 @@ internal static class DesktopStartup
         {
             // First, before add-ins load and before the startup project opens: the provider's themes are what the first
             // designer draws with (#5396). In recovery sessions too, where VB6 projects still open.
-            ComposedProvider = BasicProviderComposition.Register(setup.HexIdeHost);
+#if DEBUG
+            if (ServerOptions.NoProvider)
+            {
+                ComposedProvider = null;
+                Serilog.Log.Information("Basic provider composition skipped (--no-provider)");
+            }
+            else
+#endif
+            {
+                ComposedProvider = BasicProviderComposition.Register(setup.HexIdeHost);
+            }
 
             // The registry also guards loading in recovery sessions.
             var loader = setup.AddinLoader;

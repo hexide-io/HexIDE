@@ -56,9 +56,8 @@ Nothing a provider registers SHALL replace a resource that the add-in consent an
 ### Requirement: A bundled provider registers as any add-in does
 A provider's registrations SHALL go through the same host interface that an add-in receives once it has passed
 consent. No registration point SHALL exist outside that interface. A first-party or bundled provider SHALL use the
-same calls, and meet the same checks, as a third-party one. The language editing registration and the run
-engine's internal registration are the two exceptions, while only the composed provider registers a language's
-editing helpers or an engine (#5403, #5616).
+same calls, and meet the same checks, as a third-party one. The run engine's internal registration is the one
+exception, while only the composed provider registers an engine (#5616).
 
 #### Scenario: The bundled Basic provider starts
 - **WHEN** the IDE starts the bundled Basic provider
@@ -183,14 +182,31 @@ the localization delta (#5453).
 - **THEN** the registration is refused and logged, naming the IDE as the holder
 
 ### Requirement: A language's editing helpers register only through the owned host
-A language's editing helpers SHALL be registered only through the host an add-in receives, by an owner the grant names
-for them, and the IDE's own host SHALL refuse them. While only the composed provider registers them, the registration
-MAY be internal to HexIDE's assemblies instead of a member of the host interface, and it SHALL then meet the same checks
-(#5403).
+A language's editing helpers SHALL be registered only through the host interface an add-in receives, by an owner the
+grant names for them, and the IDE's own host SHALL refuse them (#5403, #6179). While a helper the code window calls
+has no time budget, no owner but the Basic provider SHALL be granted them (#6180).
 
 #### Scenario: An owner the grant doesn't name registers editing helpers
-- **WHEN** an add-in the grant doesn't name registers editing helpers, through the internal registration
+- **WHEN** an add-in the grant doesn't name registers editing helpers, through the host interface
 - **THEN** the registration is refused and logged, and its helpers are never asked
+
+#### Scenario: A developer-unsigned package names itself the Basic provider
+- **WHEN** a developer-unsigned package whose id is `hexide.basic` registers editing helpers
+- **THEN** the registration is refused, whatever else its origin claims
+
+### Requirement: An editing helper's answer is checked before it's used
+The IDE SHALL copy each answer a registered editing helper gives before anything uses it, inside the same containment
+as a throw, and SHALL keep only what it can use: parentheses at offsets inside the text, in offset order; ranges of
+inactive lines that start inside the text, cut at its last line; and declarations with a name and both ranges inside
+the text, their children copied only as deep as a declaration tree is walked (#6179).
+
+#### Scenario: The bracket reader answers a parenthesis past the end of the text
+- **WHEN** the registered bracket reader answers a parenthesis at an offset past the end of the text, out of order
+- **THEN** that parenthesis is dropped, and the rest are coloured in offset order
+
+#### Scenario: A declaration tree holds itself
+- **WHEN** the registered declaration reader answers a symbol that is its own child
+- **THEN** the answer is copied to a fixed depth, and the Object Browser lists a finite tree
 
 ### Requirement: A language's editing helpers only add
 A registration naming a language id another owner already serves SHALL be refused whole and logged, naming both owners.

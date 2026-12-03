@@ -329,6 +329,14 @@ public sealed partial class ContributedProjects
         }
     }
 
+    internal ContributedProjectType? Vb6Type
+    {
+        get
+        {
+            lock (_gate) return _types.FirstOrDefault(t => t.AddinId == Vb6ProjectType.Id);
+        }
+    }
+
     // The formats registered for the kinds of member a project holds (#3411 slice 10b-3).
     private readonly List<(IReadOnlySet<ModuleKind> Modules, bool Forms, IProjectFileFormat Format, string? FormFormat)> memberFormats = [];
 

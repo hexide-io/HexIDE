@@ -196,7 +196,7 @@ public partial class ProjectService : IProjectService
     /// </summary>
     internal static Func<ContributedProjects> DefaultTypes { get; set; } = () => new ContributedProjects();
 
-    private ContributedProjectType? Vb6Type => contributed.Types.FirstOrDefault(t => t.AddinId == Vb6ProjectType.Id);
+    private ContributedProjectType? Vb6Type => contributed.Vb6Type;
 
     // The format a template makes its project for: VB6's, which RecordTemplateHeaders gives the project. A template is told
     // it up front, because RecordTemplateHeaders runs only once the template has returned it (#3411 slice 2.4f-2).
@@ -255,7 +255,9 @@ public partial class ProjectService : IProjectService
     // A service made without the IDE's templates, which only a test makes, takes VB6's, as the composition registers them.
     public async Task CreateDefaultProject()
     {
-        var template = templates is null ? Vb6ProjectType.StandardExe : templates.FirstPartyTemplate("standard-exe");
+        var template = Vb6Type is null
+            ? null
+            : templates is null ? Vb6ProjectType.StandardExe : templates.FirstPartyTemplate("standard-exe");
         if (template is null)
         {
             await windowManager.MessageBox(

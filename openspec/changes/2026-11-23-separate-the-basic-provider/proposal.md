@@ -98,6 +98,12 @@ RDCore and twinBASIC targets, and two of its flags are twinBASIC's rules. Publis
 owner's grant where it's implemented, it only adds, it's tracked so a disabled owner's helpers are withdrawn, and a helper
 that throws is contained. Task 3.1 moves it onto `IHexIdeHost` (supervisor, 2026-11-25).
 
+**Moved in 3.1.2 (#6179).** `IHexIdeHost.RegisterLanguageEditing` is public and baselined: 131 lines, as measured. The grant still
+names only `hexide.basic`, and each answer is copied and checked before the IDE uses it. `ConditionalConstants` went out
+with the VB family's shape, documented as that family's inputs, and takes another shape when a second family's owner is
+granted language editing (supervisor, 2026-12-02). A helper that never returns still isn't contained, so a guard test
+keeps the grant to the Basic provider until #6180 gives helpers a time budget.
+
 **A second exception: the run engine's registration is internal in phase 2 too (#5616).** It's `IRunEngineRegistration` in Core,
 implemented by the owned host an add-in receives and refused by the IDE's own. On `IHexIdeHost` it would bring the
 whole engine and debugger contract into the SDK: 31 Core types and 418 baseline lines, measured on 2026-11-24, for an
