@@ -579,6 +579,32 @@ ComboBox 315) unless the line was left out:
   `ScaleMode = 3` (Pixel), the run read a CheckBox, Label and Shape as 80 × 32, a ComboBox as 80 × 21 and a VScrollBar
   as 17 × 85. The save wrote 1200 × 480, 1200 × 315 and 255 × 1275.
 
+**A ListBox in each font Controls.Add was measured in.** Measured after the rows above, in the same way: one twips
+form held fourteen ListBoxes, each with `Width = 1710`, no `Height` line, `IntegralHeight` left at its default and a
+Font block of its own.
+
+| The ListBox's font | Held and saved | That is 60 twips and |
+|---|---|---|
+| MS Sans Serif 8.25 | 450 | two rows of 195 |
+| MS Sans Serif 9.75 | 300 | one row of 240 |
+| MS Sans Serif 12 | 360 | one row of 300 |
+| MS Sans Serif 13.5 | 420 | one row of 360 |
+| Microsoft Sans Serif 8.25 | 450 | two rows of 195 |
+| Tahoma 8.25 | 450 | two rows of 195 |
+| Tahoma 9.75 | 300 | one row of 240 |
+| Verdana 8.25 | 450 | two rows of 195 |
+| Arial 8.25 | 480 | two rows of 210 |
+| Arial 9.75 | 300 | one row of 240 |
+| Arial 12 | 330 | one row of 270 |
+| Times New Roman 12 | 345 | one row of 285 |
+| Courier New 9.75 | 300 | one row of 240 |
+| Segoe UI 9 | 285 | one row of 225 |
+
+- **Each is the height Controls.Add gave a ListBox on a form in that font** (*What Add makes*,
+  `controls-add-and-controls-remove.md`). So a ListBox with no `Height` line follows Add's rule in all fourteen, not
+  only in the two fonts above, which read 450 and 330 again here.
+- **The run read the same numbers,** and the save wrote a `Height` line for each.
+
 **The form.** The form held no controls, and its file gave `ClientHeight = 2010`, `ClientLeft = 60`, `ClientTop = 345`
 and `ClientWidth = 4800`, less the line left out:
 
@@ -629,7 +655,7 @@ So every form missing `ClientWidth` or `ClientHeight`, an MDI child included, to
 
 **Not measured:**
 - a ComboBox with `Style = 2` (Dropdown List);
-- a ListBox in a font other than MS Sans Serif 8.25 or Arial 12;
+- a ListBox in a font other than the fourteen in the table above;
 - other controls: the Timer, the Line, the Data and OLE controls, the filesystem controls, in-box ActiveX controls and
   UserControls;
 - an MDI form, a UserControl or PropertyPage, and a form that also records its outer `Left`, `Top`, `Width` and `Height`;
