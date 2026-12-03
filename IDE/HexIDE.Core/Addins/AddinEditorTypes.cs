@@ -106,7 +106,28 @@ public record AddinDiagnosticsResult(IReadOnlyList<AddinDiagnostic> Diagnostics,
 /// neither. Its existing positional signature is part of the SDK contract.
 /// </param>
 public record AddinProjectInfo(string ProjectName, string ProjectPath, IReadOnlyList<AddinFileInfo> Files,
-    string? StartupObject = null);
+    string? StartupObject = null)
+{
+    /// <summary>
+    /// The project file's <c>[HexIDE]</c> section as it was read when the project loaded: each key with its value, such as
+    /// <c>Targets</c> and <c>RDCore</c>. Empty for a project not read from a .vbp, such as one an add-in contributes.
+    /// </summary>
+    /// <remarks>
+    /// <para>
+    /// <b>The values are the project file's text, and untrusted.</b> Anyone who wrote the file chose them. HexIDE passes
+    /// them on as they are, and doesn't act on them by way of this property. An add-in that does acts on its own judgement.
+    /// </para>
+    /// <para>
+    /// Each line is split at its first <c>=</c>, and the key and value are trimmed. Keys compare case-insensitively.
+    /// A key written more than once keeps its first value, and a line with no <c>=</c> is left out. Settings changed
+    /// since the project loaded show only once it is opened again. The map is read-only.
+    /// </para>
+    /// </remarks>
+    public IReadOnlyDictionary<string, string> HexIdeSection { get; init; } = EmptySection;
+
+    private static readonly IReadOnlyDictionary<string, string> EmptySection =
+        System.Collections.Frozen.FrozenDictionary<string, string>.Empty;
+}
 
 /// <remarks>
 /// <c>Code</c> identifies the rule that fired, and <c>Source</c> the server that reported it (#426).
