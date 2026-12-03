@@ -88,6 +88,8 @@
     "Str.Debug.RunWith.Unavailable": "F5 bu projeyi {0} ile çalıştıracak şekilde ayarlı, ancak bu şu anda kullanılamıyor; bu yüzden proje IDE'de çalışıyor. Bundan sonra IDE'de çalıştırmak için Çalıştır > F5 çalıştırır > IDE'de seçeneğini belirleyin.",
     "Str.Debug.RunWith.Default": "F5, {0} çalıştırır. Çalıştır > F5 çalıştırır altında değiştirin.",
     "Str.Debug.RunWith.ProfileRunnerUnavailable": "Profilde belirtilen {0} çalıştırıcısı bu proje için kullanılamıyor.",
+    "Str.Debug.ChooseRunner.Title": "F5'in Ne Çalıştıracağını Seçin",
+    "Str.Debug.ChooseRunner.Prompt": "F5, {0} projesini birden fazla yolla çalıştırabilir. Hangisini kullanmalı? Yanıtınız bu proje için saklanır ve Çalıştır > F5 çalıştırır altından değiştirebilirsiniz.",
     "Str.MainWindow.DeveloperModeNotice": "GELİŞTİRİCİ MODU",
     "Str.MainWindow.UnsignedAddinsNotice": "GELİŞTİRİCİ MODU, imzasız eklentiler yüklenebilir",
     "Str.MainWindow.RecoveryNotice": "Kurtarma oturumu — ayar değişiklikleri kaydedilmeyecek",

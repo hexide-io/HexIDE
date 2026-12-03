@@ -55,6 +55,7 @@ public partial class ProjectRunnerService : IProjectRunnerService
     private readonly ChosenLaunchAnswer? chosenLaunch;
     private readonly IStatusBarService? statusBar;
     private readonly CodeTrust? trust;
+    private readonly RunnerQuestion? runnerQuestion;
     private readonly System.Runtime.CompilerServices.ConditionalWeakTable<ProjectDefinition, object> defaultNotices = new();
     private readonly System.Runtime.CompilerServices.ConditionalWeakTable<ProjectDefinition, object> profileRunnerNotices = new();
 
@@ -70,6 +71,9 @@ public partial class ProjectRunnerService : IProjectRunnerService
 
     /// <summary>F5's kept answer of the chosen launch, for tests to see what it holds; null without add-in launches.</summary>
     internal ChosenLaunchAnswer? ChosenLaunch => chosenLaunch;
+
+    /// <summary>Whether the first F5 in a project two runners can run asks which to use (#5917); false only in a test.</summary>
+    internal bool AsksWhichRunner => runnerQuestion is not null;
 
     /// <inheritdoc />
     public event Action? RunStarting;
@@ -166,10 +170,12 @@ public partial class ProjectRunnerService : IProjectRunnerService
         DebugLaunchService? debugLaunches = null,
         IRunChoiceStore? runChoices = null,
         IStatusBarService? statusBar = null,
-        CodeTrust? trust = null)
+        CodeTrust? trust = null,
+        RunnerQuestion? runnerQuestion = null)
     {
         _ = opened;   // registers the tracker's handlers before a program opens its first window
         this.trust = trust;
+        this.runnerQuestion = runnerQuestion;
         this.debugLaunches = debugLaunches;
         this.runChoices = runChoices;
         if (debugLaunches is not null && runChoices is not null)
@@ -441,13 +447,40 @@ public partial class ProjectRunnerService : IProjectRunnerService
     {
         if (archives?.IsActive == true) return;
         if (projectManager.StartupProject is not { } startupProject) return;
+        if (AsksForRunner(startupProject)) return;
         if (LaunchChosenFor(startupProject, out var unavailableProfileRunner) is { } launch)
             StartContributedLaunch(launch, startupProject);
         else
             RunProject(startupProject);
 
         // Entering Run mode updates the status bar. Show the profile's fallback notice after that update.
-        if (unavailableProfileRunner is { } key && profileRunnerNotices.TryAdd(startupProject, new object()))
+        NoticeProfileRunnerUnavailable(startupProject, unavailableProfileRunner);
+    }
+
+    // The first F5 in a project the interpreter runs and a launch runs too asks which to use, and keeps the answer as
+    // Run > F5 Runs does (#5917). Cancel keeps nothing, so the next F5 asks again. The start that follows is F5's with a
+    // stored choice, so the project, the launch's answer and the code's trust are checked again then.
+    private bool AsksForRunner(ProjectDefinition project)
+    {
+        if (runnerQuestion is null || debugLaunches is null || runChoices is null) return false;
+        if (runnerQuestion.IsAsking) return true;
+        if (debugLaunches.RunnersToAsk(project, runChoices, out var unavailableProfileRunner) is not { } launches) return false;
+        Ask().ListenErrors();
+        return true;
+
+        async Task Ask()
+        {
+            if (await runnerQuestion.AskAsync(project.Name, launches) is not { } answer) return;
+            runChoices.Set(project, answer.Launch?.Key);
+            if (!ReferenceEquals(projectManager.StartupProject, project) || IsRunning) return;
+            StartDefaultProject();
+            NoticeProfileRunnerUnavailable(project, unavailableProfileRunner);
+        }
+    }
+
+    private void NoticeProfileRunnerUnavailable(ProjectDefinition project, string? key)
+    {
+        if (key is not null && profileRunnerNotices.TryAdd(project, new object()))
             statusBar?.SetTemporaryMessage(
                 string.Format(localization.GetString("Str.Debug.RunWith.ProfileRunnerUnavailable"), key), TimeSpan.FromSeconds(10));
     }

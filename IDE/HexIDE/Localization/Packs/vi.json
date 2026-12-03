@@ -88,6 +88,8 @@
     "Str.Debug.RunWith.Unavailable": "F5 được đặt để chạy dự án này bằng {0}, hiện không khả dụng, nên dự án chạy trong IDE. Để từ nay chạy trong IDE, hãy chọn Trong IDE trong Chạy > F5 chạy.",
     "Str.Debug.RunWith.Default": "F5 chạy {0}. Thay đổi trong Chạy > F5 chạy.",
     "Str.Debug.RunWith.ProfileRunnerUnavailable": "Trình chạy {0} được chỉ định trong hồ sơ không khả dụng cho dự án này.",
+    "Str.Debug.ChooseRunner.Title": "Chọn nội dung F5 chạy",
+    "Str.Debug.ChooseRunner.Prompt": "F5 có thể chạy {0} theo nhiều cách. Nên dùng cách nào? Câu trả lời của bạn được lưu cho dự án này và bạn có thể thay đổi trong Chạy > F5 chạy.",
     "Str.MainWindow.DeveloperModeNotice": "CHẾ ĐỘ NHÀ PHÁT TRIỂN",
     "Str.MainWindow.UnsignedAddinsNotice": "CHẾ ĐỘ NHÀ PHÁT TRIỂN, có thể tải phần bổ trợ chưa ký",
     "Str.MainWindow.RecoveryNotice": "Phiên khôi phục — các thay đổi cài đặt sẽ không được lưu",

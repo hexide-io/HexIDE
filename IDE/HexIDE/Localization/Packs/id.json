@@ -125,6 +125,8 @@
     "Str.Debug.RunWith.Unavailable": "F5 diatur untuk menjalankan proyek ini dengan {0}, yang sekarang tidak tersedia, jadi proyek berjalan di IDE. Untuk menjalankannya di IDE mulai sekarang, pilih Di IDE pada Jalankan > F5 menjalankan.",
     "Str.Debug.RunWith.Default": "F5 menjalankan {0}. Ubah melalui Jalankan > F5 menjalankan.",
     "Str.Debug.RunWith.ProfileRunnerUnavailable": "Peluncur {0} yang ditentukan dalam profil tidak tersedia untuk proyek ini.",
+    "Str.Debug.ChooseRunner.Title": "Pilih Apa yang Dijalankan F5",
+    "Str.Debug.ChooseRunner.Prompt": "F5 dapat menjalankan {0} dengan lebih dari satu cara. Mana yang harus digunakan? Jawaban Anda disimpan untuk proyek ini, dan Anda dapat mengubahnya melalui Jalankan > F5 menjalankan.",
     "Str.MainWindow.DeveloperModeNotice": "MODE PENGEMBANG",
     "Str.MainWindow.UnsignedAddinsNotice": "MODE PENGEMBANG, add-in tanpa tanda tangan dapat dimuat",
     "Str.MainWindow.RecoveryNotice": "Sesi pemulihan — perubahan pengaturan tidak akan disimpan",

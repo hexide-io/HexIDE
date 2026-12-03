@@ -1,0 +1,27 @@
+using HexIDE.Forms.ViewModels;
+using HexIDE.IDE;
+using HexIDE.Localization;
+
+namespace HexIDE.Debugging;
+
+/// <summary>Asks which runner F5 uses for a project two can run, the first time F5 starts it (#5917).</summary>
+public sealed class RunnerQuestion(IWindowManager windows, ILocalizationService localization)
+{
+    /// <summary>Whether the question is showing, so a second F5 meanwhile asks nothing more.</summary>
+    public bool IsAsking { get; private set; }
+
+    /// <summary>The runner chosen, its launch null for the interpreter; null when the question was cancelled or closed.</summary>
+    internal async Task<RunnerItem?> AskAsync(string projectName, IReadOnlyList<ContributedDebugLaunch> launches)
+    {
+        IsAsking = true;
+        try
+        {
+            var question = new ChooseRunnerViewModel(projectName, launches, localization);
+            return await windows.ShowDialog(question) ? question.SelectedRunner : null;
+        }
+        finally
+        {
+            IsAsking = false;
+        }
+    }
+}
