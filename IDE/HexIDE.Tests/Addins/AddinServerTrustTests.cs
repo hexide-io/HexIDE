@@ -65,8 +65,12 @@ public sealed class AddinServerTrustTests : IDisposable
     }
 
     private IAddinServerConnection Register(Func<CancellationToken, Task>? gate = null, AddinOrigin? origin = null,
-        string id = "probe-server", int priority = 0) =>
-        _host.RegisterLanguageServer(new AddinLanguageServer(new LanguageServerEntry
+        string id = "probe-server", int priority = 0, LanguageServerEntry? entry = null) =>
+        _host.RegisterLanguageServer(new AddinLanguageServer(entry ?? ProbeEntry(id, priority))
+        { BeforeLaunch = gate ?? (_ => { Interlocked.Increment(ref _launches); return Task.CompletedTask; }) },
+            origin ?? new AddinOrigin(_info.Id, _info.Title));
+
+    private LanguageServerEntry ProbeEntry(string id = "probe-server", int priority = 0) => new()
         {
             Id = id, DisplayName = "Probe", Extensions = [".md"], LanguageId = "markdown", Priority = priority,
             Transport = "stdio",
@@ -75,8 +79,7 @@ public sealed class AddinServerTrustTests : IDisposable
             Arguments = new ServerArguments(null, OperatingSystem.IsWindows()
                 ? ["/c", "echo started > started.txt"]
                 : ["-c", "printf started > started.txt"]),
-        }) { BeforeLaunch = gate ?? (_ => { Interlocked.Increment(ref _launches); return Task.CompletedTask; }) },
-            origin ?? new AddinOrigin(_info.Id, _info.Title));
+        };
 
     // Another package beside the probe, loaded or refused at load, signed by the probe's publisher.
     private string Seed(string id, string hash, bool refusedAtLoad = false)
@@ -177,6 +180,24 @@ public sealed class AddinServerTrustTests : IDisposable
             .Should().Throw<InvalidOperationException>().WithMessage("Probe Add-in can't register *");
 
         _router.Connections.Should().BeEmpty();
+    }
+
+    // The host checks and registers a copy (#6215). The add-in keeps the entry it passed, so without the copy it could change
+    // the id or priority from another thread between the check and the registration being made from them.
+    [Fact]
+    public async Task WhatTheAddinChangesInItsEntryAfterward_ReachesNeitherTheRegistrationNorTheLaunch()
+    {
+        var entry = ProbeEntry();
+        using var connection = Register(entry: entry);
+        entry.Id = LanguageServerDefaults.BundledVb6Id;
+        entry.Priority = LanguageServerRegistration.BundledPriority;
+        entry.Command = Path.Combine(_root, "missing.exe");
+
+        await OpenAsync();
+
+        _router.Connections.Should().ContainSingle().Which.Id.Should().Be("probe-server");
+        _launches.Should().Be(1);
+        File.Exists(Marker).Should().BeTrue("the command checked at registration is the one that ran");
     }
 
     [Theory]

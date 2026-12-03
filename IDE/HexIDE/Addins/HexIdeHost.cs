@@ -115,7 +115,9 @@ internal sealed class HexIdeHost(
     internal IAddinServerConnection RegisterLanguageServer(AddinLanguageServer server, AddinOrigin origin)
     {
         ArgumentNullException.ThrowIfNull(server);
-        // A bundled server's id and priority are a grant's, checked before the contributions see the entry (#6215).
+        // A bundled server's id and priority are a grant's, checked before the contributions see the entry (#6215). On a
+        // copy, so the entry checked is the entry used: the add-in keeps its own, and could change it from another thread.
+        if (server.Entry is { } entry) server = server with { Entry = entry.Snapshot() };
         RegistrationGrants.CheckLanguageServer(server.Entry, origin);
         if (Registry is AddinRegistry addins)
         {
