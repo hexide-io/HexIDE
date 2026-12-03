@@ -10,6 +10,7 @@ using Avalonia.Labs.Input;
 using Avalonia.Threading;
 using Avalonia.VisualTree;
 using AvaloniaEdit;
+using AvaloniaEdit.Document;
 using HexIDE.Bookmarks;
 using HexIDE.Debugging;
 using HexIDE.Events;
@@ -147,7 +148,8 @@ public class ProcedureAttributesDialogTests
             uiDefault.IsEffectivelyEnabled.Should().BeFalse();
             content.FindControl<CheckBox>("HideMemberBox")!.IsEffectivelyEnabled.Should().BeTrue();
             var width = dialog.ClientSize.Width;
-            // Enter presses OK rather than typing a line break, which an attribute line can't hold (#6077).
+            // Enter presses OK. Ctrl+Enter (Cmd+Enter on macOS) types a line break (#6197),
+            // which the attribute writer escapes to keep it on one line (#6077).
             description.Focus().Should().BeTrue();
             dialog.KeyTextInput("Café");
             Pump();
@@ -191,6 +193,97 @@ public class ProcedureAttributesDialogTests
             view.DataContext = null;
             Application.Current.DataTemplates.Remove(locator);
         }
+    }
+
+    // VB6 6.00.9782: ab, Ctrl+Enter, cd saves a description with CR LF (#6195).
+    [AvaloniaFact]
+    public void Command_Enter_types_a_line_break_and_keeps_the_dialog_open()
+    {
+        WithDescriptionDialog((dialog, description, _) =>
+        {
+            TypeTwoDescriptionLines(dialog);
+
+            dialog.IsVisible.Should().BeTrue();
+            description.Text.Should().Be("ab\r\ncd");
+        });
+    }
+
+    [AvaloniaFact]
+    public void Enter_confirms_and_writes_the_typed_line_break_as_escaped_CR_LF()
+    {
+        WithDescriptionDialog((dialog, _, document) =>
+        {
+            TypeTwoDescriptionLines(dialog);
+            if (dialog.IsVisible)
+            {
+                dialog.KeyPress(Key.Enter, RawInputModifiers.None, PhysicalKey.Enter, null);
+                Pump();
+            }
+
+            document.Text.ReplaceLineEndings("\n").Should().Be("Public Sub Total()\n"
+                + "Attribute Total.VB_Description = \"ab\\r\\ncd\"\nEnd Sub\n");
+            dialog.IsVisible.Should().BeFalse();
+        });
+    }
+
+    [AvaloniaFact]
+    public void Command_Enter_replaces_the_selection_with_a_line_break()
+    {
+        WithDescriptionDialog((dialog, description, _) =>
+        {
+            dialog.KeyTextInput("abcd");
+            description.SelectionStart = 1;
+            description.SelectionEnd = 3;
+            PressCommandEnter(dialog);
+
+            description.Text.Should().Be("a\r\nd");
+        });
+    }
+
+    private static void WithDescriptionDialog(Action<Window, TextBox, TextDocument> check)
+    {
+        const string source = "Public Sub Total()\nEnd Sub\n";
+        var document = new TextDocument(source);
+        var localization = Substitute.For<ILocalizationService>();
+        localization.GetString(Arg.Any<string>()).Returns(c => c.Arg<string>());
+        var vm = new ProcedureAttributesViewModel(source, 0, 0, (_, edits) =>
+        {
+            foreach (var edit in edits.OrderByDescending(e => e.Offset))
+                document.Replace(edit.Offset, edit.Length, edit.Text);
+            return true;
+        }, localization);
+        var view = new ProcedureAttributesView { DataContext = vm };
+        var dialog = new Window { Content = view };
+        vm.CloseRequested += _ => dialog.Close();
+        try
+        {
+            dialog.Show();
+            Pump();
+            var description = view.FindControl<TextBox>("DescriptionBox")!;
+            description.Focus().Should().BeTrue();
+            check(dialog, description, document);
+        }
+        finally { dialog.Close(); }
+    }
+
+    private static void TypeTwoDescriptionLines(Window dialog)
+    {
+        dialog.KeyTextInput("ab");
+        PressCommandEnter(dialog);
+        if (dialog.IsVisible)
+        {
+            dialog.KeyTextInput("cd");
+            Pump();
+        }
+    }
+
+    private static void PressCommandEnter(Window dialog)
+    {
+        var command = Application.Current!.PlatformSettings!.HotkeyConfiguration.CommandModifiers;
+        dialog.KeyPress(Key.Enter, (RawInputModifiers)command, PhysicalKey.Enter, null);
+        if (dialog.IsVisible)
+            dialog.KeyRelease(Key.Enter, (RawInputModifiers)command, PhysicalKey.Enter, null);
+        Pump();
     }
 
     // A member whose flags can't be read opens the dialog with their explanation showing. The dialog sizes to its content,
