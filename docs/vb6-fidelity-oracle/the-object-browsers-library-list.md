@@ -343,3 +343,80 @@ and so did their stubs.
 - whether Show Hidden Members adds any.
 
 **In HexIDE.** #164 tracks the FileListBox.
+
+## The VB library's DirListBox and DriveListBox classes: their events, and the stubs the code window writes (2026-12-03, #164, design-time, IDE, SP6)
+
+**The question.** The FileListBox's question above, for the other two filesystem controls. The type-library dump in
+`corpus/inbox-controls/typelib/VB6-members.jsonl` gives the name of each argument of their events but not its type.
+What does VB6 declare for each event of a DirListBox and of a DriveListBox, and what stub does its code window write?
+
+### The probe
+
+VB6's IDE, SP6 (VB6.EXE 6.00.9782), in the console session of a clone of the oracle guest, driven through the agent.
+One fresh vb6.exe per run.
+1. **The declarations:** in one run, the Object Browser's library dropdown was set to `VB`. In the Classes list, Home and
+   eight Downs selected `DirListBox`, and Home and nine Downs `DriveListBox`, as "The classes under `VB`" above orders
+   them. For each, the first member was clicked, Home pressed, and the Members list walked with Down, each item read
+   from the Details pane. Every item read `Member of VB.DirListBox` or `Member of VB.DriveListBox`, as walked.
+2. **The stubs:** two Standard EXEs. One's `Form1` holds a DirListBox, `Dir1`, and the other's a DriveListBox,
+   `Drive1`, each with no code but `Option Explicit`. With the form's code window open, Ctrl+F2 moved to the Object
+   box, and Alt+Down, `D` and Enter chose the control. Then, for every event in the Procedure box, the first included:
+   Ctrl+F2, Tab to the Procedure box, Alt+Down, Home, Downs to the event's place in the list, and Enter. Ctrl+S saved
+   the form, and the saved file was read.
+
+### The members
+
+| Class | Members | Properties | Events | Subs |
+|---|---|---|---|---|
+| DirListBox | 66 | 39 | 20 | 7 |
+| DriveListBox | 61 | 38 | 16 | 7 |
+
+- **The subs:** the FileListBox's seven in both, Drag, Move, OLEDrag, Refresh, SetFocus, ShowWhatsThis and ZOrder. The
+  DriveListBox lists `OLEDrag` though it has no `OLEDragMode`.
+- **Read-only:** hWnd, Index, List, ListCount, Name and Parent, in both.
+- **Their own properties:** the DirListBox has `Path` and `OLEDragMode`, and the DriveListBox has `Drive`. The other 37
+  are the same in both.
+
+### The events
+
+Each stub is the one the saved file held, after `Private Sub Dir1_` or `Private Sub Drive1_`, with an empty line before
+its `End Sub`. The saved files held 20 stubs for `Dir1` and 16 for `Drive1`.
+
+| Event | DirListBox | DriveListBox | The Object Browser's declaration | The stub's argument list |
+|---|---|---|---|---|
+| Change, GotFocus, LostFocus, Scroll | yes | yes | `Event <name>()` | `()` |
+| Click | yes | no | `Event Click()` | `()` |
+| DragDrop | yes | yes | `Event DragDrop(Source As Control, X As Single, Y As Single)` | `(Source As Control, X As Single, Y As Single)` |
+| DragOver | yes | yes | `Event DragOver(Source As Control, X As Single, Y As Single, State As Integer)` | `(Source As Control, X As Single, Y As Single, State As Integer)` |
+| KeyDown, KeyUp | yes | yes | `Event KeyDown(KeyCode As Integer, Shift As Integer)` | `(KeyCode As Integer, Shift As Integer)` |
+| KeyPress | yes | yes | `Event KeyPress(KeyAscii As Integer)` | `(KeyAscii As Integer)` |
+| MouseDown, MouseMove, MouseUp | yes | no | `Event MouseDown(Button As Integer, Shift As Integer, X As Single, Y As Single)` | `(Button As Integer, Shift As Integer, X As Single, Y As Single)` |
+| OLECompleteDrag | yes | yes | `Event OLECompleteDrag(Effect As Long)` | `(Effect As Long)` |
+| OLEDragDrop | yes | yes | `Event OLEDragDrop(Data As DataObject, Effect As Long, Button As Integer, Shift As Integer, X As Single, Y As Single)` | `(Data As DataObject, Effect As Long, Button As Integer, Shift As Integer, X As Single, Y As Single)` |
+| OLEDragOver | yes | yes | `Event OLEDragOver(Data As DataObject, Effect As Long, Button As Integer, Shift As Integer, X As Single, Y As Single, State As Integer)` | `(Data As DataObject, Effect As Long, Button As Integer, Shift As Integer, X As Single, Y As Single, State As Integer)` |
+| OLEGiveFeedback | yes | yes | `Event OLEGiveFeedback(Effect As Long, DefaultCursors As Boolean)` | `(Effect As Long, DefaultCursors As Boolean)` |
+| OLESetData | yes | yes | `Event OLESetData(Data As DataObject, DataFormat As Integer)` | `(Data As DataObject, DataFormat As Integer)` |
+| OLEStartDrag | yes | yes | `Event OLEStartDrag(Data As DataObject, AllowedEffects As Long)` | `(Data As DataObject, AllowedEffects As Long)` |
+| Validate | yes | yes | `Event Validate(Cancel As Boolean)` | `(Cancel As Boolean)` |
+
+The rows that name two or more events give the first one's declaration. The others read the same with their own name,
+and so did their stubs, in both classes.
+
+### Readings
+
+- **Each stub's argument list is its event's declaration, word for word,** in all 36: the same names, the same types,
+  and no `ByVal` or `ByRef`.
+- **Every declaration but Change's is the FileListBox's for the event of the same name,** in "The VB library's
+  FileListBox class" above. A FileListBox has no Change event.
+- **The DirListBox's 20 are the FileListBox's 22 without DblClick, PathChange and PatternChange, and with Change.**
+- **The DriveListBox's 16 are the DirListBox's without Click, MouseDown, MouseMove and MouseUp.** That agrees with "Mouse
+  events", where a DriveListBox raises none of Click, DblClick and the three mouse events.
+- **Choosing `Dir1` or `Drive1` in the Object box left the Procedure box at `Change`,** the event a double-click writes
+  for each ("The procedure a designer double-click writes for each control"). This probe then chose Change in the
+  Procedure box too, so it doesn't show which of the two wrote the stub.
+
+**Not measured:**
+- whether an event's stub differs on a control array, with its `Index As Integer`;
+- whether Show Hidden Members adds any.
+
+**In HexIDE.** #164 tracks the DirListBox and the DriveListBox.
