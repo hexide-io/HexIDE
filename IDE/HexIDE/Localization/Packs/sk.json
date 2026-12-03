@@ -533,6 +533,7 @@
     "Str.CodeEditor.Msg.RenameStaleVersion": "Nemožno premenovať {0}: verzia je zastaraná. Skúste to znova.",
     "Str.CodeEditor.Msg.RenameUnsavedChanges": "Nemožno premenovať {0}: existujú neuložené zmeny. Uložte ich a skúste to znova.",
     "Str.CodeEditor.Msg.RenamedInModules": "Premenované v {0} moduloch",
+    "Str.CodeEditor.Msg.BreakpointNotAllowed": "Na tomto riadku nemožno nastaviť bod prerušenia",
     "Str.CodeEditor.Msg.NoMarkOnReadOnlyText": "Riadok {0} je text iba na čítanie, ktorý mení iba IDE, preto na ňom nemožno nastaviť bod prerušenia ani záložku.",
     "Str.CodeEditor.Dialog.InsertFileTitle": "Vložiť súbor",
     "Str.CodeEditor.Dialog.RenamePrompt": "Nový názov:",

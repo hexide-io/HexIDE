@@ -572,6 +572,7 @@
     "Str.CodeEditor.Msg.RenameStaleVersion": "{0} nem nevezhető át: a verzió elavult. Próbálja újra.",
     "Str.CodeEditor.Msg.RenameUnsavedChanges": "{0} nem nevezhető át: mentetlen módosítások vannak. Mentse őket, és próbálja újra.",
     "Str.CodeEditor.Msg.RenamedInModules": "Átnevezve {0} modulban",
+    "Str.CodeEditor.Msg.BreakpointNotAllowed": "Ebben a sorban nem helyezhető el töréspont",
     "Str.CodeEditor.Msg.NoMarkOnReadOnlyText": "A(z) {0}. sor írásvédett szöveg, amelyet csak az IDE módosít, ezért nem helyezhető el rajta töréspont vagy könyvjelző.",
     "Str.CodeEditor.Dialog.InsertFileTitle": "Fájl beszúrása",
     "Str.CodeEditor.Dialog.RenamePrompt": "Új név:",

@@ -575,6 +575,7 @@
     "Str.CodeEditor.Msg.RenameStaleVersion": "Невозможно переименовать {0}: версия устарела. Повторите попытку.",
     "Str.CodeEditor.Msg.RenameUnsavedChanges": "Невозможно переименовать {0}: есть несохранённые изменения. Сохраните и повторите попытку.",
     "Str.CodeEditor.Msg.RenamedInModules": "Переименовано в {0} модулях",
+    "Str.CodeEditor.Msg.BreakpointNotAllowed": "На этой строке нельзя установить точку останова",
     "Str.CodeEditor.Msg.NoMarkOnReadOnlyText": "Строка {0} — текст только для чтения, который изменяет только IDE, поэтому в ней нельзя установить точку останова или закладку.",
     "Str.CodeEditor.Dialog.InsertFileTitle": "Вставить файл",
     "Str.CodeEditor.Dialog.RenamePrompt": "Новое имя:",

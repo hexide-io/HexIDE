@@ -1,3 +1,4 @@
+using System.Reflection;
 using Avalonia.Controls;
 using Avalonia.Media;
 using Avalonia.Threading;
@@ -132,6 +133,12 @@ public sealed class RunEngineRegistrationTests : IDisposable
         current.SetMethod.Should().NotBeNull();
         current.SetMethod!.IsPublic.Should().BeFalse("an add-in setting it would bypass the RunEngine grant");
         current.SetMethod.IsAssembly.Should().BeTrue("the IDE's own registration sets it, through Core's InternalsVisibleTo");
+
+        var writtenHandlers = typeof(RunningProgram).GetProperty(nameof(RunningProgram.WrittenHandlers),
+            BindingFlags.Static | BindingFlags.Public | BindingFlags.NonPublic)!;
+        writtenHandlers.SetMethod.Should().NotBeNull();
+        writtenHandlers.SetMethod!.IsPublic.Should().BeFalse("an add-in must not be able to remove the IDE's output handlers");
+        writtenHandlers.SetMethod.IsAssembly.Should().BeTrue("only tests restore the handlers, through Core's InternalsVisibleTo");
     }
 
     [AvaloniaFact]
@@ -192,6 +199,30 @@ public sealed class RunEngineRegistrationTests : IDisposable
         forwarder.Runs(Project()).Should().BeFalse();
         debugger.State.Should().Be(DebugState.Running, "what a debugger that has never run answers");
         FluentActions.Awaiting(() => debugger.EvaluateAsync("1")).Should().NotThrowAsync();
+        engines.Current.Should().BeSameAs(registration);
+    }
+
+    [AvaloniaFact]
+    public void Breakpoint_refusal_reaches_the_engine_that_runs_the_project()
+    {
+        var engines = Service(Grant("a"));
+        var forwarder = new RunEngineForwarder(engines, new DebuggerForwarder(engines));
+        var project = Project();
+        const string text = "the editor's current text";
+        forwarder.RefusesBreakpoint(project, text, 2).Should().BeFalse("no engine is registered");
+
+        var engine = Engine();
+        using var registration = engines.Register(_ => engine, Owner("a"));
+        engine.Runs(project).Returns(false);
+        engine.RefusesBreakpoint(project, text, 2).Returns(true);
+        forwarder.RefusesBreakpoint(project, text, 2).Should().BeFalse("the engine doesn't run this project");
+        engine.DidNotReceiveWithAnyArgs().RefusesBreakpoint(default!, default!, default);
+
+        engine.Runs(project).Returns(true);
+        forwarder.RefusesBreakpoint(project, text, 2).Should().BeTrue();
+        engine.Received(1).RefusesBreakpoint(project, text, 2);
+        engine.RefusesBreakpoint(project, text, 2).Returns(_ => throw new FormatException("RefusesBreakpoint"));
+        forwarder.RefusesBreakpoint(project, text, 2).Should().BeFalse("a provider's throw is contained");
         engines.Current.Should().BeSameAs(registration);
     }
 

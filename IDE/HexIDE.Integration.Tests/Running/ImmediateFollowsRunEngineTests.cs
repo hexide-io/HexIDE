@@ -25,6 +25,7 @@ public class ImmediateFollowsRunEngineTests
     {
         var composition = new DISetup();
         var programBefore = RunningProgram.Current;
+        var writtenHandlersBefore = RunningProgram.WrittenHandlers;
         IDisposable? engine = null;
         try
         {
@@ -59,6 +60,7 @@ public class ImmediateFollowsRunEngineTests
                 composition.ProjectRunnerService.EndProject();
             engine?.Dispose();
             RunningProgram.Current = programBefore;
+            RunningProgram.WrittenHandlers = writtenHandlersBefore;
             await composition.LspClient.DisposeAsync();
         }
     }

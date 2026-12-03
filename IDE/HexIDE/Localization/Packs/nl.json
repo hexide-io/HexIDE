@@ -614,6 +614,7 @@
     "Str.CodeEditor.Msg.RenameStaleVersion": "Kan {0} niet hernoemen: de versie is verouderd. Probeer het opnieuw.",
     "Str.CodeEditor.Msg.RenameUnsavedChanges": "Kan {0} niet hernoemen: er zijn niet-opgeslagen wijzigingen. Sla op en probeer het opnieuw.",
     "Str.CodeEditor.Msg.RenamedInModules": "Naam gewijzigd in {0} modules",
+    "Str.CodeEditor.Msg.BreakpointNotAllowed": "Op deze regel kan geen onderbrekingspunt worden ingesteld",
     "Str.CodeEditor.Msg.NoMarkOnReadOnlyText": "Regel {0} is alleen-lezen tekst die alleen door de IDE wordt gewijzigd. Hier kan daarom geen onderbrekingspunt of bladwijzer worden ingesteld.",
     "Str.CodeEditor.Dialog.InsertFileTitle": "Bestand invoegen",
     "Str.CodeEditor.Dialog.RenamePrompt": "Nieuwe naam:",

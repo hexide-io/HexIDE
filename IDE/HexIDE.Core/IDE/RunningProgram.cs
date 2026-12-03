@@ -41,6 +41,9 @@ public static class RunningProgram
     /// </summary>
     public static event Action<string>? Written;
 
+    /// <summary>Lets tests put the program output handlers back after using a composition (#5985).</summary>
+    internal static Action<string>? WrittenHandlers { get => Written; set => Written = value; }
+
     private static void Relay(string text) => Written?.Invoke(text);
 }
 

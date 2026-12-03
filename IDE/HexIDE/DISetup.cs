@@ -329,7 +329,11 @@ public partial class DISetup
             // Debugger: one breakpoint store + one watch store + one interpreter controller per IDE session.
             .Bind<HexIDE.Debugging.IBreakpointService>().As(Singleton).To<HexIDE.Debugging.BreakpointService>()
             .Bind().As(Singleton).To<HexIDE.Debugging.WatchService>()
-            .Bind<HexIDE.Debugging.IRunScope>().Bind().As(Singleton).To<HexIDE.Debugging.RunScope>()
+            .Bind<HexIDE.Debugging.IRunScope>().Bind().As(Singleton).To(ctx =>
+            {
+                ctx.Inject<IRunEngine>(out var runEngine);
+                return new HexIDE.Debugging.RunScope(runEngine);
+            })
             .Bind<HexIDE.Runtime.Debugging.IDebugController>().As(Singleton).To<DebuggerForwarder>()
             .Bind().As(Singleton).To(ctx =>
             {

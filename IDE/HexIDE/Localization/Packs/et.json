@@ -538,6 +538,7 @@
     "Str.CodeEditor.Msg.RenameStaleVersion": "Dokumenti {0} ei saa ümber nimetada: versioon on aegunud. Proovige uuesti.",
     "Str.CodeEditor.Msg.RenameUnsavedChanges": "Dokumenti {0} ei saa ümber nimetada: on salvestamata muudatusi. Salvestage ja proovige uuesti.",
     "Str.CodeEditor.Msg.RenamedInModules": "Nimi muudetud {0} moodulis",
+    "Str.CodeEditor.Msg.BreakpointNotAllowed": "Sellele reale ei saa seada katkestuspunkti",
     "Str.CodeEditor.Msg.NoMarkOnReadOnlyText": "Rida {0} on kirjutuskaitstud tekst, mida muudab ainult IDE, seega ei saa sinna seada katkestuspunkti ega järjehoidjat.",
     "Str.CodeEditor.Dialog.InsertFileTitle": "Lisa fail",
     "Str.CodeEditor.Dialog.RenamePrompt": "Uus nimi:",

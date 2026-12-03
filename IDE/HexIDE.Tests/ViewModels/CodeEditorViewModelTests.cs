@@ -1,5 +1,7 @@
 using System.Runtime.InteropServices;
 using HexIDE.Bookmarks;
+using HexIDE.Conversations;
+using HexIDE.Debugging;
 using HexIDE.Events;
 using HexIDE.Forms.ViewModels;
 using HexIDE.IDE;
@@ -44,10 +46,10 @@ public class CodeEditorViewModelTests : IDisposable
             .Returns(Substitute.For<IDisposable>());
     }
 
-    private CodeEditorViewModel CreateSut(ILanguageEditing? editing = null)
+    private CodeEditorViewModel CreateSut(ILanguageEditing? editing = null, ExternalDebugService? externalDebugger = null)
     {
         _sut = new CodeEditorViewModel(
-            _windowManager, _editorService, _projectService, _eventBus, _lspClient, _settingsService, _statusBarService, _bookmarkService, _breakpointService, _debugController, _runScope, _localization, recentEditHistory: recentEdits, languageEditing: editing);
+            _windowManager, _editorService, _projectService, _eventBus, _lspClient, _settingsService, _statusBarService, _bookmarkService, _breakpointService, _debugController, _runScope, _localization, externalDebugger: externalDebugger, recentEditHistory: recentEdits, languageEditing: editing);
         return _sut;
     }
 
@@ -61,6 +63,73 @@ public class CodeEditorViewModelTests : IDisposable
     public void Dispose()
     {
         _sut?.Dispose();
+    }
+
+    private const string BreakpointProbe = "Sub Main()\n    Dim x As Long\nEnd Sub";
+
+    [AvaloniaFact]
+    public async Task ToggleBreakpointShowsTheEngineRefusal()
+    {
+        var module = TestHelpers.CreateModule();
+        module.UpdateCode(BreakpointProbe);
+        var vm = CreateSut().Initialize(module);
+        var line = vm.CodeWindowText.HeaderLineCount + 2;
+        const string message = "Breakpoint not allowed on this line";
+        _localization.GetString("Str.CodeEditor.Msg.BreakpointNotAllowed").Returns(message);
+        _runScope.RefusesBreakpoint(module.Owner, vm.Document.Text, line).Returns(true);
+
+        vm.ToggleBreakpoint(line).Should().BeFalse();
+
+        _breakpointService.DidNotReceiveWithAnyArgs().Toggle(default!, default);
+        await _windowManager.Received(1).MessageBox(message, null, MessageBoxButtons.Ok);
+    }
+
+    [AvaloniaFact]
+    public async Task ToggleBreakpointRemovesAHeldBreakpointWithoutAskingTheEngine()
+    {
+        var module = TestHelpers.CreateModule();
+        module.UpdateCode(BreakpointProbe);
+        var vm = CreateSut().Initialize(module);
+        var line = vm.CodeWindowText.HeaderLineCount + 2;
+        _breakpointService.IsBreakpoint(vm.Identity, line).Returns(true);
+        _runScope.RefusesBreakpoint(module.Owner, vm.Document.Text, line).Returns(true);
+
+        vm.ToggleBreakpoint(line).Should().BeTrue();
+
+        _breakpointService.Received(1).Toggle(vm.Identity, line);
+        _runScope.DidNotReceiveWithAnyArgs().RefusesBreakpoint(default!, default!, default);
+        await _windowManager.DidNotReceiveWithAnyArgs().MessageBox(default!);
+    }
+
+    [AvaloniaFact]
+    public async Task ToggleBreakpointDuringExternalDebuggingDoesNotAskTheRunScope()
+    {
+        var directory = Directory.CreateTempSubdirectory("hexide-breakpoint-");
+        await using var log = new ConversationLog(armEveryConnection: true);
+        var external = new ExternalDebugService(log);
+        var run = external.StartAsync(await DebugAdapter.ExternalDebugServiceTests.Configuration(directory.FullName, "breakpoints"));
+        try
+        {
+            await DebugAdapter.ExternalDebugServiceTests.WaitFor(external, () => external.CanEditBreakpoints);
+            var module = TestHelpers.CreateModule();
+            module.AbsolutePath = Path.Combine(directory.FullName, "Module1.bas");
+            module.UpdateCode(BreakpointProbe);
+            var vm = CreateSut(externalDebugger: external).Initialize(module);
+            var line = vm.CodeWindowText.HeaderLineCount + 2;
+            _runScope.RefusesBreakpoint(module.Owner, vm.Document.Text, line).Returns(true);
+
+            vm.ToggleBreakpoint(line).Should().BeTrue();
+
+            external.GetBreakpoints(vm.GetDocumentUriPublic()).Should().ContainSingle(row => row.RequestedLine == line);
+            _runScope.DidNotReceiveWithAnyArgs().RefusesBreakpoint(default!, default!, default);
+            await _windowManager.DidNotReceiveWithAnyArgs().MessageBox(default!);
+        }
+        finally
+        {
+            await external.StopAsync();
+            await run.WaitAsync(TimeSpan.FromSeconds(20), TestContext.Current.CancellationToken);
+            directory.Delete(true);
+        }
     }
 
     // Measured in VB6 SP6: docs/vb6-fidelity-oracle/the-object-and-procedure-boxes-follow-the-caret.md.

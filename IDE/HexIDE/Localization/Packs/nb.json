@@ -614,6 +614,7 @@
     "Str.CodeEditor.Msg.RenameStaleVersion": "Kan ikke endre navn på {0}: versjonen er utdatert. Prøv igjen.",
     "Str.CodeEditor.Msg.RenameUnsavedChanges": "Kan ikke endre navn på {0}: det finnes ulagrede endringer. Lagre og prøv igjen.",
     "Str.CodeEditor.Msg.RenamedInModules": "Navn endret i {0} moduler",
+    "Str.CodeEditor.Msg.BreakpointNotAllowed": "Det kan ikke settes et brytepunkt på denne linjen",
     "Str.CodeEditor.Msg.NoMarkOnReadOnlyText": "Linje {0} er skrivebeskyttet tekst, som bare IDE-et endrer, så det kan ikke settes et brytepunkt eller bokmerke der.",
     "Str.CodeEditor.Dialog.InsertFileTitle": "Sett inn fil",
     "Str.CodeEditor.Dialog.RenamePrompt": "Nytt navn:",

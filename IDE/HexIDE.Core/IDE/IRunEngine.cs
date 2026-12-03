@@ -9,7 +9,10 @@ namespace HexIDE.IDE;
 /// debugger, and reports what happens; an engine builds the program and runs it. Add-ins' launches are the other way a
 /// project runs: they go through the External Debug Session and never reach an engine.
 /// </summary>
-/// <remarks>The three methods are called on the UI thread, in the order given here, once for each start.</remarks>
+/// <remarks>
+/// For each start the IDE calls <see cref="Runs"/>, <see cref="RefusesToStart"/> and <see cref="Prepare"/> in that order
+/// on the UI thread. It asks <see cref="RefusesBreakpoint"/> on the UI thread even when there is no run.
+/// </remarks>
 public interface IRunEngine
 {
     /// <summary>Whether this engine runs this project. When it does not, no start reaches the engine.</summary>
@@ -20,6 +23,12 @@ public interface IRunEngine
     /// a refusal leaves nothing to tear down: a project with no startup object is the case that needs this.
     /// </summary>
     string? RefusesToStart(ProjectDefinition project);
+
+    /// <summary>
+    /// Whether this engine refuses a new breakpoint on <paramref name="line"/> in the code window's whole
+    /// <paramref name="text"/>. Line numbers are 1-based, including the file header. Defaults to allowing the breakpoint.
+    /// </summary>
+    bool RefusesBreakpoint(ProjectDefinition project, string text, int line) => false;
 
     /// <summary>
     /// Builds the program, after the run has been claimed and the debugger set up. A failure here is a start that never

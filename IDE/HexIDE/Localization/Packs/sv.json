@@ -575,6 +575,7 @@
     "Str.CodeEditor.Msg.RenameStaleVersion": "Det går inte att byta namn på {0}: versionen är inaktuell. Försök igen.",
     "Str.CodeEditor.Msg.RenameUnsavedChanges": "Det går inte att byta namn på {0}: det finns osparade ändringar. Spara och försök igen.",
     "Str.CodeEditor.Msg.RenamedInModules": "Namn ändrat i {0} moduler",
+    "Str.CodeEditor.Msg.BreakpointNotAllowed": "Det går inte att sätta en brytpunkt på den här raden",
     "Str.CodeEditor.Msg.NoMarkOnReadOnlyText": "Rad {0} är skrivskyddad text, som bara IDE:n ändrar, så ingen brytpunkt eller något bokmärke kan sättas där.",
     "Str.CodeEditor.Dialog.InsertFileTitle": "Infoga fil",
     "Str.CodeEditor.Dialog.RenamePrompt": "Nytt namn:",

@@ -472,11 +472,14 @@ position, and so does a refused step. What VB6 does with the caret there hasn't 
 - **Why it happened:** as D20. Neither line is a statement of the body.
 - **Status:** **fixed** for these measured boundaries by [#2172](https://github.com/hexide-io/HexIDE/issues/2172).
   Function/Property declaration stepping and breakpoints, Property Get end stepping, early Exit and Property
-  Let/Set boundaries remain unchanged pending measurement. The measured refusal of F9 on Dim is separate from
-  this fix. So is stepping: VB6's F8 never stops on a `Dim`, `Static` or `Const` line, and does stop on `ReDim`
+  Let/Set boundaries remain unchanged pending measurement. The interpreter's run engine now refuses a new
+  breakpoint on a standalone local `Dim`. F9 shows “Breakpoint not allowed on this line”
+  ([#5296](https://github.com/hexide-io/HexIDE/issues/5296),
+  [measured in VB6 SP6](vb6-fidelity-oracle/a-breakpoint-on-a-procedures-end-line-or-its-header.md)).
+  VB6's F8 never stops on a `Dim`, `Static` or `Const` line, and does stop on `ReDim`
   (measured 2026-11-21, `docs/vb6-fidelity-oracle/where-step-into-stops-around-dim-static-const-and-redim.md`).
   HexIDE now skips `Dim`, `Static` and `Const` when stepping and still stops on `ReDim` (#4326).
-  Existing declaration breakpoints and Run To Cursor targets remain supported pending measurement (#5296).
+  Existing declaration breakpoints and Run To Cursor targets remain supported pending measurement.
 
 ### D21. The time slice was an implicit `DoEvents` every 15 ms — FIXED
 - **VB6:** a running program gives up the thread only at `DoEvents`, a modal dialog or the end of an event

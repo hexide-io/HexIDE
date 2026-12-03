@@ -614,6 +614,7 @@
     "Str.CodeEditor.Msg.RenameStaleVersion": "Impossibile rinominare {0}: la versione è obsoleta. Riprovare.",
     "Str.CodeEditor.Msg.RenameUnsavedChanges": "Impossibile rinominare {0}: ci sono modifiche non salvate. Salvare e riprovare.",
     "Str.CodeEditor.Msg.RenamedInModules": "Rinominato in {0} moduli",
+    "Str.CodeEditor.Msg.BreakpointNotAllowed": "Non è possibile impostare un punto di interruzione su questa riga",
     "Str.CodeEditor.Msg.NoMarkOnReadOnlyText": "La riga {0} è testo di sola lettura, che solo l'IDE modifica, quindi non è possibile impostarvi un punto di interruzione o un segnalibro.",
     "Str.CodeEditor.Dialog.InsertFileTitle": "Inserisci file",
     "Str.CodeEditor.Dialog.RenamePrompt": "Nuovo nome:",
