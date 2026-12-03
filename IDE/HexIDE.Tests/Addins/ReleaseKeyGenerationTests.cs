@@ -63,6 +63,53 @@ public sealed class ReleaseKeyGenerationTests : IDisposable
         result.Output.Should().NotContain("DEV");
     }
 
+    // #6225: genkeys-release reads back what it wrote. A signature that went wrong while it was made is caught, and the
+    // files are removed, before the keys can be put away.
+    [Theory]
+    [InlineData("intermediate.sig")]
+    [InlineData("publisher.sig")]
+    public void A_signature_that_went_wrong_is_caught_and_nothing_is_left(string file)
+    {
+        // A fault while signing, simulated: the signature is made over other bytes than the record's.
+        string Faulty(ECDsa key, byte[] data)
+        {
+            var isPublisher = System.Text.Encoding.UTF8.GetString(data).Contains("\"publisherId\"", StringComparison.Ordinal);
+            return isPublisher == (file == "publisher.sig") ? PackageCrypto.Sign(key, [.. data, 0]) : PackageCrypto.Sign(key, data);
+        }
+
+        var act = () => PackageSigner.GenerateReleaseTrust(Request(), Faulty);
+
+        act.Should().Throw<InvalidOperationException>().WithMessage($"the {file} written *run genkeys-release again*");
+        NothingWritten();
+    }
+
+    [Theory]
+    [InlineData("root/root.key", "root.key")]
+    [InlineData("intermediate/intermediate.key", "intermediate.key")]
+    [InlineData("publisher/firstparty.key", "firstparty.key")]
+    [InlineData("public/hexide-firstparty.pub", "hexide-firstparty.pub")]
+    [InlineData("public/intermediate.sig", "intermediate.sig")]
+    [InlineData("public/publisher.sig", "publisher.sig")]
+    public void The_read_back_refuses_a_chain_with_one_file_wrong(string relative, string named)
+    {
+        PackageSigner.GenerateReleaseTrust(Request());
+        PackageSigner.VerifyWrittenReleaseTrust(RootKeys, IntermediateKeys, PublisherKeys, Public);
+        using var other = ECDsa.Create(ECCurve.NamedCurves.nistP256);
+        // Each replacement is well formed, so only the check that compares it can refuse it.
+        var replacement = named switch
+        {
+            "hexide-firstparty.pub" => PackageCrypto.ExportPublicKey(other),
+            "intermediate.sig" => File.ReadAllText(Path.Combine(Public, "publisher.sig")),
+            "publisher.sig" => File.ReadAllText(Path.Combine(Public, "intermediate.sig")),
+            _ => PackageCrypto.ExportPrivateKey(other),
+        };
+        File.WriteAllText(Path.Combine(_root, relative), replacement);
+
+        var act = () => PackageSigner.VerifyWrittenReleaseTrust(RootKeys, IntermediateKeys, PublisherKeys, Public);
+
+        act.Should().Throw<InvalidOperationException>().WithMessage($"the {named} written *");
+    }
+
     [Theory]
     [InlineData("root/root.key")]
     [InlineData("intermediate/intermediate.key")]
@@ -334,6 +381,13 @@ public sealed class ReleaseKeyGenerationTests : IDisposable
         foreach (var folder in new[] { RootKeys, IntermediateKeys, PublisherKeys, Public })
             (Directory.Exists(folder) && Directory.EnumerateFileSystemEntries(folder).Any()).Should().BeFalse(folder);
     }
+
+    private ReleaseTrustRequest Request() => new()
+    {
+        RootOut = RootKeys, IntermediateOut = IntermediateKeys, FirstPartyOut = PublisherKeys, PublicOut = Public,
+        IntermediateId = "test.marketplace", IntermediateName = "Test Marketplace",
+        FirstPartyId = "test.publisher", FirstPartyName = "Test Publisher",
+    };
 
     private async Task<(int Code, string Output, string Error)> GenerateWith(params string[] extra)
     {

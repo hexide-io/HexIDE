@@ -22,4 +22,8 @@
     <ProjectReference Include="..\HexIDE.Core\HexIDE.Core.csproj" />
   </ItemGroup>
 
+  <ItemGroup>
+    <InternalsVisibleTo Include="HexIDE.Tests" />
+  </ItemGroup>
+
 </Project>
