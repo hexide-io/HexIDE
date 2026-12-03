@@ -125,6 +125,7 @@ A test that reaches the provider only at run time, through the application's com
 | `Views/DrawIntoContainerTests.cs` | split |
 | `Views/EventOrderTests.cs` | split |
 | `Views/ExternalRunToCursorTests.cs` | split |
+| `Views/FileListBoxDesignerTests.cs` | split |
 | `Views/FileWatcherReloadTests.cs` | split |
 | `Views/FindReferencesTests.cs` | split |
 | `Views/FlatScrollBarFileTests.cs` | split |

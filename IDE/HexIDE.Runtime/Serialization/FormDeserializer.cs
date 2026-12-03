@@ -28,6 +28,7 @@ public class FormDeserializer
         CheckBoxComponentClass.Instance,
         ComboBoxComponentClass.Instance,
         CommandButtonComponentClass.Instance,
+        FileListBoxComponentClass.Instance,
         FormComponentClass.Instance,
         FrameComponentClass.Instance,
         HScrollBarComponentClass.Instance,

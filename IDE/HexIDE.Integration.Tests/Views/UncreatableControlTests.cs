@@ -130,6 +130,31 @@ public class UncreatableControlTests
         }
     }
 
+    // A FileListBox inside a Frame is refused too: the form's component list holds every control, however deep (#164).
+    [AvaloniaTheory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void A_form_holding_a_FileListBox_refuses_F5_and_names_its_issue(bool nested)
+    {
+        var file = "   Begin VB.FileListBox File1 \r\n      Height = 480\r\n      Width = 1215\r\n   End\r\n";
+        if (nested)
+            file = "   Begin VB.Frame Frame1\r\n      Height = 2000\r\n      Width = 3000\r\n" + file + "   End\r\n";
+        var (runner, controller) = Runner();
+        var reported = new List<string>();
+        runner.StartFailed += reported.Add;
+        try
+        {
+            runner.RunProject(Project(Form("Form1", file + Command1,
+                "Private Sub Form_Load()\r\n    Err.Raise 5\r\nEnd Sub\r\n")));
+
+            reported.Should().ContainSingle().Which.Should().Be(
+                "Form 'Form1' failed: Not implemented yet: HexIDE cannot create File1 (VB.FileListBox), which isn't implemented yet (#164).");
+            runner.IsRunning.Should().BeFalse();
+            controller.IsSessionActive.Should().BeFalse();
+        }
+        finally { runner.EndProject(); }
+    }
+
     [AvaloniaFact]
     public void A_startup_form_holding_one_does_not_start_and_says_which_control()
     {

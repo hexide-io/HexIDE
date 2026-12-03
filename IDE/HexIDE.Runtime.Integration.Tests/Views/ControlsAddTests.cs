@@ -1396,6 +1396,7 @@ public class ControlsAddTests
     [InlineData("Scripting.Dictionary")]
     [InlineData("CommandButton")]
     [InlineData("VB.DriveListBox")]
+    [InlineData("VB.FileListBox")] // The designer models it now; Controls.Add still refuses it (#164).
     [InlineData("VB.Data")]
     public void A_class_HexIDE_does_not_make_is_refused_as_not_implemented(string progId)
     {
