@@ -25,6 +25,10 @@
                               CanExecute="CanFormatDocument" Executed="FormatDocumentExecuted" />
         <input:CommandBinding Command="{x:Static vb:ApplicationCommands.FormatSelectionCommand}"
                               CanExecute="CanFormatSelection" Executed="FormatSelectionExecuted" />
+        <input:CommandBinding Command="{x:Static vb:ApplicationCommands.GoToDefinitionCommand}"
+                              CanExecute="CanGoToDefinition" Executed="GoToDefinitionExecuted" />
+        <input:CommandBinding Command="{x:Static vb:ApplicationCommands.GoToDeclarationCommand}"
+                              CanExecute="CanGoToDeclaration" Executed="GoToDeclarationExecuted" />
     </input:CommandManager.CommandBindings>
 
     <DockPanel>
@@ -57,6 +61,8 @@
                                      Padding="10,2,0,2">
                 <avaloniaEdit:TextEditor.ContextFlyout>
                     <MenuFlyout>
+                        <MenuItem Header="{DynamicResource Str.CodeEditor.Context.GoToDefinition}" Command="{x:Static vb:ApplicationCommands.GoToDefinitionCommand}" />
+                        <MenuItem Header="{DynamicResource Str.CodeEditor.Context.GoToDeclaration}" Command="{x:Static vb:ApplicationCommands.GoToDeclarationCommand}" />
                         <MenuItem Header="{DynamicResource Str.CodeEditor.Context.FormatDocument}" Command="{x:Static vb:ApplicationCommands.FormatDocumentCommand}" />
                         <MenuItem Header="{DynamicResource Str.CodeEditor.Context.FormatSelection}" Command="{x:Static vb:ApplicationCommands.FormatSelectionCommand}" />
                     </MenuFlyout>

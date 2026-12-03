@@ -166,6 +166,28 @@ its own hover, guarded formatting and format-on-save.
 - **WHEN** formatting is invoked on a read-only editor
 - **THEN** it refuses without editing the text and explains why
 
+### Requirement: Carried-file highlights and navigation
+
+A carried-file editor SHALL share the code window's document highlighting and navigation component.
+It SHALL request highlights, definitions and declarations only for an open language-server document
+and only when a claiming server advertises the corresponding capability.
+
+#### Scenario: Highlight occurrences in a carried file
+- **WHEN** the caret rests for 500 ms and a claiming server advertises document highlights
+- **THEN** the editor draws the returned ranges with the code window's renderer
+- **AND** moving the caret clears the highlights and cancels the previous request
+
+#### Scenario: Go to Definition or Go to Declaration
+- **WHEN** the developer invokes either command and a claiming server advertises its capability
+- **THEN** the editor uses the first returned location
+- **AND** it moves the caret, scrolls and focuses the editor for a location in the same file
+- **AND** it delegates other locations to the editor service to navigate within the loaded project files
+- **AND** the command works on read-only text without recording Last Position in the carried editor
+
+#### Scenario: No highlight or navigation providers
+- **WHEN** no claiming server advertises document highlights, definition or declaration
+- **THEN** the editor sends no highlight request and both Go to commands are disabled
+
 
 ### Requirement: Opt-in restart on project membership changes
 A server entry SHALL accept `restartOnProjectChange`, off by default. At the workspace-folder debounce,

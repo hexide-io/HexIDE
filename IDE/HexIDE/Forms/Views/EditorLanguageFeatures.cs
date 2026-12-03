@@ -8,12 +8,16 @@ using Avalonia.Controls.Primitives;
 using Avalonia.Input;
 using Avalonia.Media;
 using Avalonia.Threading;
+using AvaloniaEdit;
 using AvaloniaEdit.CodeCompletion;
 using AvaloniaEdit.Document;
 using AvaloniaEdit.Editing;
+using HexIDE.Controls;
+using HexIDE.Lsp;
 using HexIDE.Lsp.Messages;
 using HexIDE.Tools.ObjectBrowser;
 using Serilog;
+using LspLocation = HexIDE.Lsp.Messages.Location;
 
 namespace HexIDE.Forms.Views;
 
@@ -30,6 +34,14 @@ public interface IEditorDocumentQueries
     Task<HoverResult?> RequestHoverAsync(Position position, CancellationToken ct = default);
     Task<TextEdit[]> RequestFormattingAsync(CancellationToken ct = default);
     Task<TextEdit[]> RequestRangeFormattingAsync(HexIDE.Lsp.Messages.Range range, CancellationToken ct = default);
+}
+
+internal interface IEditorNavigationQueries : IEditorDocumentQueries
+{
+    string? NavigationDocumentUri => DocumentUri;
+    Task<DocumentHighlight[]?> RequestDocumentHighlightAsync(Position position, CancellationToken ct);
+    Task<LspLocation[]?> RequestDefinitionAsync(Position position, CancellationToken ct);
+    Task<LspLocation[]?> RequestDeclarationAsync(Position position, CancellationToken ct);
 }
 
 internal interface IEditorCompletionRules
@@ -50,7 +62,7 @@ internal sealed class EditorLanguageFeatures : IDisposable
     internal EditorHoverFeatures? Hover { get; private set; }
     private readonly CancellationTokenSource lifetime = new();
     private readonly TextArea area;
-    private readonly IEditorDocumentQueries queries;
+    private readonly IEditorNavigationQueries queries;
     private readonly IEditorCompletionRules rules;
     private readonly Action? dismissHover;
     private readonly Action<CompletionWindow?>? completionChanged;
@@ -60,6 +72,8 @@ internal sealed class EditorLanguageFeatures : IDisposable
     private OverloadInsightWindow? _insightWindow;
     private CancellationTokenSource? _completionCts;
     private CancellationTokenSource? _signatureCts;
+    private DocumentHighlightRenderer? _highlightRenderer;
+    private CancellationTokenSource? _highlightCts;
     private Task _completionShown = Task.CompletedTask;
     private Task _signatureShown = Task.CompletedTask;
     internal Task PendingRequests => Task.WhenAll(_completionShown, _signatureShown);
@@ -67,7 +81,7 @@ internal sealed class EditorLanguageFeatures : IDisposable
         new Avalonia.Controls.Primitives.Popup?[] { _completionWindow, _insightWindow }
             .Concat(CompletionSnippet.OpenChoiceWindows(area)).Where(p => p is { IsOpen: true }).Select(p => p!).ToList();
 
-    public EditorLanguageFeatures(TextArea area, IEditorDocumentQueries queries, IEditorCompletionRules rules,
+    public EditorLanguageFeatures(TextArea area, IEditorNavigationQueries queries, IEditorCompletionRules rules,
         Action? dismissHover = null, Action<CompletionWindow?>? completionChanged = null, bool handleInput = true)
     {
         this.area = area;
@@ -112,6 +126,129 @@ internal sealed class EditorLanguageFeatures : IDisposable
         }
         catch (OperationCanceledException) { }
         catch (Exception ex) { Log.Debug("[formatting] {ErrorMessage}", ex.Message); }
+    }
+
+    public void AttachHighlights(TextEditor editor)
+    {
+        // Document highlights (background renderer, behind squiggles)
+        _highlightRenderer = new DocumentHighlightRenderer(editor);
+        area.TextView.BackgroundRenderers.Insert(0, _highlightRenderer);
+        area.Caret.PositionChanged += OnCaretMovedForHighlight;
+    }
+
+    private void OnCaretMovedForHighlight(object? sender, EventArgs e)
+    {
+        _highlightRenderer?.Clear();
+
+        _highlightCts?.Cancel();
+        _highlightCts?.Dispose();
+        _highlightCts = new CancellationTokenSource();
+        var token = _highlightCts.Token;
+
+        var caret = area.Caret.Position;
+        var lspPos = new Position(caret.Line - 1, caret.Column - 1);
+        _ = RequestHighlightsAsync(lspPos, token);
+    }
+
+    private async Task RequestHighlightsAsync(Position position, CancellationToken token)
+    {
+        try
+        {
+            await Task.Delay(500, token);
+            if (token.IsCancellationRequested) return;
+
+            var highlights = await queries.RequestDocumentHighlightAsync(position, token);
+            if (token.IsCancellationRequested || highlights is null || highlights.Length == 0) return;
+
+            await Dispatcher.UIThread.InvokeAsync(() =>
+            {
+                if (token.IsCancellationRequested || _highlightRenderer is null) return;
+                var doc = area.Document;
+                var segments = new List<(int, int)>();
+                foreach (var h in highlights)
+                {
+                    var startLine = doc.GetLineByNumber(h.Range.Start.Line + 1);
+                    var endLine   = doc.GetLineByNumber(h.Range.End.Line + 1);
+                    int start = startLine.Offset + h.Range.Start.Character;
+                    int end   = endLine.Offset   + h.Range.End.Character;
+                    if (start >= 0 && end <= doc.TextLength && start <= end)
+                        segments.Add((start, end));
+                }
+                _highlightRenderer.SetHighlights(segments);
+            });
+        }
+        catch (OperationCanceledException) { }
+        catch (Exception ex)
+        {
+            Log.Debug("[highlight] {ErrorMessage}", ex.Message);
+        }
+    }
+
+    public Task GoToDefinitionAsync(TextEditor editor, Action<string, int, int> navigate, Action? recordLastPosition = null)
+        => GoToLocationAsync(editor, "definition", queries.RequestDefinitionAsync, navigate, recordLastPosition);
+
+    public Task GoToDeclarationAsync(TextEditor editor, Action<string, int, int> navigate)
+        => GoToLocationAsync(editor, "declaration", queries.RequestDeclarationAsync, navigate);
+
+    public async Task GoToLocationAsync(TextEditor editor, string what,
+        Func<Position, CancellationToken, Task<LspLocation[]?>> request, Action<string, int, int> navigate,
+        Action? recordLastPosition = null, Action<LspLocation[]>? showLocations = null)
+    {
+        var caret = area.Caret.Position;
+        var position = new Position(caret.Line - 1, caret.Column - 1);
+        var token = lifetime.Token;
+        try
+        {
+            await queries.FlushDocumentAsync(token);
+            token.ThrowIfCancellationRequested();
+            var locations = await request(position, token);
+
+            if (locations is not { Length: > 0 })
+                return;
+
+            await Dispatcher.UIThread.InvokeAsync(() =>
+            {
+                if (token.IsCancellationRequested) return;
+                if (locations.Length > 1 && showLocations is not null)
+                {
+                    showLocations(locations);
+                    return;
+                }
+
+                var loc = locations[0];
+                var target = CodeEditorClientActions.EditorLocation(loc.Range.Start);
+                var targetLine = target.Line;
+                var targetCol = target.Column - 1;
+
+                // AreSame, not ==. A server may normalise the URI it echoes — a lower-cased drive letter
+                // is the measured case (#236) — and an ordinal compare then reads "same file" as "some
+                // other file", quietly sending this through the cross-file branch instead. #236's fix
+                // reached the diagnostics path and never reached this one.
+                if (LspDocumentUri.AreSame(loc.Uri, queries.NavigationDocumentUri))
+                {
+                    // Same file — move caret directly
+                    if (targetLine >= 1 && targetLine <= editor.Document.LineCount)
+                    {
+                        var lineObj = editor.Document.GetLineByNumber(targetLine);
+                        var offset = Math.Min(lineObj.Offset + targetCol, lineObj.EndOffset);
+                        if (offset != editor.CaretOffset) recordLastPosition?.Invoke();
+                        editor.Select(offset, 0);
+                        editor.ScrollToLine(targetLine);
+                        editor.Focus();
+                    }
+                }
+                else
+                {
+                    // Cross-file: ask the VM to navigate (uses IEditorService)
+                    navigate(loc.Uri, targetLine, targetCol + 1);
+                }
+            });
+        }
+        catch (OperationCanceledException) { }
+        catch (Exception ex)
+        {
+            Log.Debug("[{What}] {ErrorMessage}", what, ex.Message);
+        }
     }
 
     public void CloseCompletion()
@@ -177,6 +314,14 @@ internal sealed class EditorLanguageFeatures : IDisposable
         lifetime.Dispose();
         Hover?.Dispose();
         Hover = null;
+        area.Caret.PositionChanged -= OnCaretMovedForHighlight;
+        _highlightCts?.Cancel();
+        _highlightCts?.Dispose();
+        if (_highlightRenderer is not null)
+        {
+            area.TextView.BackgroundRenderers.Remove(_highlightRenderer);
+            _highlightRenderer = null;
+        }
         area.TextEntering -= OnTextEntering;
         area.TextEntered -= OnTextEntered;
         area.RemoveHandler(Avalonia.Input.InputElement.KeyDownEvent, OnKeyDown);
