@@ -579,6 +579,32 @@ ComboBox 315) unless the line was left out:
   `ScaleMode = 3` (Pixel), the run read a CheckBox, Label and Shape as 80 × 32, a ComboBox as 80 × 21 and a VScrollBar
   as 17 × 85. The save wrote 1200 × 480, 1200 × 315 and 255 × 1275.
 
+**A ListBox in each font Controls.Add was measured in.** Measured after the rows above, in the same way: one twips
+form held fourteen ListBoxes, each with `Width = 1710`, no `Height` line, `IntegralHeight` left at its default and a
+Font block of its own.
+
+| The ListBox's font | Held and saved | That is 60 twips and |
+|---|---|---|
+| MS Sans Serif 8.25 | 450 | two rows of 195 |
+| MS Sans Serif 9.75 | 300 | one row of 240 |
+| MS Sans Serif 12 | 360 | one row of 300 |
+| MS Sans Serif 13.5 | 420 | one row of 360 |
+| Microsoft Sans Serif 8.25 | 450 | two rows of 195 |
+| Tahoma 8.25 | 450 | two rows of 195 |
+| Tahoma 9.75 | 300 | one row of 240 |
+| Verdana 8.25 | 450 | two rows of 195 |
+| Arial 8.25 | 480 | two rows of 210 |
+| Arial 9.75 | 300 | one row of 240 |
+| Arial 12 | 330 | one row of 270 |
+| Times New Roman 12 | 345 | one row of 285 |
+| Courier New 9.75 | 300 | one row of 240 |
+| Segoe UI 9 | 285 | one row of 225 |
+
+- **Each is the height Controls.Add gave a ListBox on a form in that font** (*What Add makes*,
+  `controls-add-and-controls-remove.md`). So a ListBox with no `Height` line follows Add's rule in all fourteen, not
+  only in the two fonts above, which read 450 and 330 again here.
+- **The run read the same numbers,** and the save wrote a `Height` line for each.
+
 **The form.** The form held no controls, and its file gave `ClientHeight = 2010`, `ClientLeft = 60`, `ClientTop = 345`
 and `ClientWidth = 4800`, less the line left out:
 
@@ -612,7 +638,46 @@ and `ClientWidth = 4800`, less the line left out:
   Only opening the designer after the run saved Form1.
 
 So every form missing `ClientWidth` or `ClientHeight`, an MDI child included, took VB6's four values, whatever its other
-`Client` lines said.
+`Client` lines said. Every one of those forms was sizable, with a title bar and no menu; the next rows show that other
+shapes take other values.
+
+**Other window shapes, and a checkbox ListBox.** Measured after the rows above, the same way. Each form's file gave
+`Caption = "Form1"` unless the row says otherwise, `ClientHeight = 2010`, `ClientLeft = 60` and `ClientTop = 345`, no `ClientWidth` line, and what the
+first column adds:
+
+| The form also had | The run read | Ctrl+S saved `ClientLeft`, `ClientTop`, `ClientWidth`, `ClientHeight` |
+|---|---|---|
+| `BorderStyle = 0` | a scale of 4800 by 3600; `Width` 4800, `Height` 3600 | 0, 0, 4800, 3600 |
+| `BorderStyle = 1` and `MaxButton = 0` | 4710 by 3165; 4800 and 3600 | 45, 390, 4710, 3165 |
+| `BorderStyle = 3`, with `MaxButton`, `MinButton` and `ShowInTaskbar` all 0 | 4710 by 3165; 4800 and 3600 | 45, 390, 4710, 3165 |
+| `BorderStyle = 4`, with the same three | 4710 by 3165; 4800 and 3600 | 45, 390, 4710, 3165 |
+| `BorderStyle = 5`, with the same three | 4560 by 3015; 4800 and 3600 | 120, 465, 4560, 3015 |
+| one menu, `mnuFile` | 4560 by 3015; 4800 and **3900** | **225, 870**, 4560, 3015 |
+| `Caption = ""` and `ControlBox = 0`, so no title bar | 4560 by 3360; 4800 and 3600 | 120, 120, 4560, 3360 |
+| `Caption = ""` alone | 4560 by 3015; 4800 and 3600 | 120, 465, 4560, 3015, and no `Caption` line |
+| `ControlBox = 0` alone | 4560 by 3015; 4800 and 3600 | 120, 465, 4560, 3015 |
+| `WindowState = 2` | 4560 by 3015; 4800 and 3600 | 120, 465, 4560, 3015 |
+| `ScaleHeight = 2010` and `ScaleWidth = 4800` | 4560 by 3015; 4800 and 3600 | 120, 465, 4560, 3015, with `ScaleHeight = 3015` and `ScaleWidth = 4560` |
+
+- **The obvious guess was one default client area for every form,** as the rows above suggested. It holds for a
+  sizable frame (`BorderStyle` 2 or 5) with a title bar and no menu, and not otherwise.
+- **Without the menu, each fits a form of 4800 by 3600 less its frame:** 120 twips at each side and the bottom, and
+  465 at the top, for `BorderStyle` 2 and 5; 45 and 390 for 1, 3 and 4; none for 0; and 120 at the top too with no
+  title bar.
+- **The title bar goes only when the caption is empty and there's no control box.** Either alone left the sizable
+  form's values.
+
+A twips form with all four `Client` lines held three ListBoxes, each with `Width = 1215` and no `Height` line:
+
+| The ListBox | Held and saved |
+|---|---|
+| `Style = 1` (Checkbox), MS Sans Serif 8.25 | 285 |
+| `Style = 1`, Arial 12 | 360 |
+| `Style = 0`, MS Sans Serif 8.25 | 450, as in the table above |
+
+- **A checkbox ListBox doesn't take the plain one's height.** 285 is 60 twips and one row of 225 (15 pixels), where
+  the plain ListBox's row is 13 pixels; 360 is one row of 300 (20 pixels), where the plain one's is 18.
+
 
 **What resisted explanation.**
 - **The scroll bars differ from Controls.Add's.** Controls.Add makes them 1200 × 240 and 240 × 1200 (*What Add makes*),
@@ -621,6 +686,10 @@ So every form missing `ClientWidth` or `ClientHeight`, an MDI child included, to
 - **An Arial 12 ComboBox held and saved 315,** the height of the default font's.
 - **The MDI child ran at 6765 by 3420.** Its MDIForm1's client area was 9015 by 6015, and how the one follows from
   the other wasn't measured.
+- **The menu.** The form grew to 3900 high and kept the sizable client area, 4560 by 3015, but at 225 and 870. Neither
+  position fits the frame arithmetic above, and a menu bar on another frame wasn't tried.
+- **A Fixed ToolWindow (4) took the Fixed Single's values,** and a Sizable ToolWindow (5) the sizable form's, at run
+  time too. Why a tool window's frame counts as the other two's wasn't looked into.
 
 **Found along the way.**
 - **A ListBox given `Height = 765` held and saved 645,** whole rows in MS Sans Serif 8.25.
@@ -629,7 +698,7 @@ So every form missing `ClientWidth` or `ClientHeight`, an MDI child included, to
 
 **Not measured:**
 - a ComboBox with `Style = 2` (Dropdown List);
-- a ListBox in a font other than MS Sans Serif 8.25 or Arial 12;
+- a ListBox in a font other than the fourteen in the table above;
 - other controls: the Timer, the Line, the Data and OLE controls, the filesystem controls, in-box ActiveX controls and
   UserControls;
 - an MDI form, a UserControl or PropertyPage, and a form that also records its outer `Left`, `Top`, `Width` and `Height`;

@@ -20,7 +20,7 @@ internal static class TestMakers
     /// </summary>
     internal static ProjectService WithMaker(this ProjectService service, string runtimeDirectory, IProjectToolchain? toolchain = null)
     {
-        service.Makers.Register(new Vb6ProjectMaker(toolchain) { RuntimeDirectory = runtimeDirectory }, BasicProvider);
+        service.Makers.Register(new Vb6ProjectMaker(toolchain) { RuntimeDirectory = runtimeDirectory }, Vb6ProjectMaker.Vb6ProjectTypeId, BasicProvider);
         return service;
     }
 
@@ -28,7 +28,7 @@ internal static class TestMakers
     internal static ContributedProjects Vb6WithMaker(string runtimeDirectory, IProjectToolchain? toolchain = null)
     {
         var types = HexIDE.Tests.Infrastructure.Vb6Types.Alone();
-        types.Makers.Register(new Vb6ProjectMaker(toolchain) { RuntimeDirectory = runtimeDirectory }, BasicProvider);
+        types.Makers.Register(new Vb6ProjectMaker(toolchain) { RuntimeDirectory = runtimeDirectory }, Vb6ProjectMaker.Vb6ProjectTypeId, BasicProvider);
         return types;
     }
 }

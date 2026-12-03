@@ -143,8 +143,9 @@ public sealed class ComponentWithdrawalTests : IDisposable
     }
 
     // No real grant lets a package make a project type's programs yet, so the probe stands in for phase 3's first-party
-    // provider package, signed first-party, with a test grant for a type of its own (#5621). The registry withdraws the maker from
-    // the thread that disabled the add-in, so this runs the disable off the UI thread, which is held in Wait meanwhile.
+    // provider package, signed first-party, with a test grant for a type of its own (#5621). Its maker comes on its project
+    // type (#6188), so withdrawing the type withdraws the maker. The registry withdraws them from the thread that disabled the
+    // add-in, so this runs the disable off the UI thread, which is held in Wait meanwhile.
     [AvaloniaTheory]
     [InlineData(false)]
     [InlineData(true)]
@@ -154,15 +155,21 @@ public sealed class ComponentWithdrawalTests : IDisposable
         using var _ = addins;
         var makers = new HexIDE.Projects.ProjectMakers
         {
-            Grants = [.. RegistrationGrants.All, new(Own.Id, Composed: false) { MakesProjectTypes = ["acme.project"] }],
+            Grants = [.. RegistrationGrants.All, new(Own.Id, Composed: false) { MakesProjectTypes = [Own.Id] }],
         };
         var ide = new HexIdeHost(null!, null!, null!, addins, null!, null!, null!, null!, null!, null!, null!, null!, null!, null!,
             new HexIDE.Projects.ContributedProjects { Makers = makers }, new AddinResourceService(), new AddinLanguagePackService(),
             new AddinLanguageEditingService());
-        new AddinOwnedHost(ide, null!, Own with { IsFirstParty = true }).RegisterProjectMaker(new AcmeMaker(new HexIDE.Runtime.Making.Vb6ProjectMaker()));
-        new AddinOwnedHost(ide, null!, Provider).RegisterProjectMaker(new HexIDE.Runtime.Making.Vb6ProjectMaker());
+        new AddinOwnedHost(ide, null!, Own with { IsFirstParty = true }).RegisterProjectType(new AddinProjectType("Acme projects")
+        {
+            FileNames = ["*.acme"],
+            OpenAsync = (_, _, _) => Task.FromResult(new AddinProjectContent("A")),
+            Maker = new HexIDE.Runtime.Making.Vb6ProjectMaker(),
+        });
+        new AddinOwnedHost(ide, null!, Provider).RegisterProjectType(
+            HexIDE.Runtime.Serialization.Vb6ProjectFileFormat.ProjectType() with { Maker = new HexIDE.Runtime.Making.Vb6ProjectMaker() });
         Avalonia.Threading.Dispatcher.UIThread.RunJobs();
-        var acme = new ProjectDefinition(VBProjectType.EXE, "A") { ContributedBy = "acme.project" };
+        var acme = new ProjectDefinition(VBProjectType.EXE, "A") { ContributedBy = Own.Id };
         var vb6Project = new ProjectDefinition(VBProjectType.EXE, "V");
         makers.Makes(acme).Should().BeTrue();
         var changes = 0;
@@ -179,19 +186,6 @@ public sealed class ComponentWithdrawalTests : IDisposable
         Avalonia.Threading.Dispatcher.UIThread.RunJobs();
         changes.Should().Be(1);
         makers.Makes(vb6Project).Should().BeTrue("the provider's maker stays");
-    }
-
-    // A maker for a type of the probe's own, which the test grant names.
-    private sealed class AcmeMaker(HexIDE.IDE.IProjectMaker inner) : HexIDE.IDE.IProjectMaker
-    {
-        public string ProjectTypeId => "acme.project";
-        public (string Field, string Value)? RefusedProgramName(ProjectDefinition project) => inner.RefusedProgramName(project);
-        public string ProgramPath(ProjectDefinition project) => inner.ProgramPath(project);
-        public HexIDE.IDE.MakeRefusal? Unavailable(string program) => inner.Unavailable(program);
-        public IReadOnlyList<string> WrittenBeside(string program) => inner.WrittenBeside(program);
-        public void Make(ProjectDefinition project, string sources, string projectFile, string program) =>
-            inner.Make(project, sources, projectFile, program);
-        public HexIDE.IDE.IProjectToolchain? Toolchain => null;
     }
 
     [AvaloniaTheory]

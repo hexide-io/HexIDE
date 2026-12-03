@@ -61,8 +61,7 @@ finally
 
 static string GetLogDirectory(string? root, string subsystem)
 {
-    var localAppData = Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData);
-    var dir = Path.Combine(root ?? Path.Combine(localAppData, "HexIDE", "logs"), subsystem);
+    var dir = ResolveLogDirectory(root, subsystem, Environment.GetFolderPath);
     Directory.CreateDirectory(dir);
     return dir;
 }
@@ -133,6 +132,21 @@ static string SessionKeyOf(string fileName, string prefix)
 
 internal partial class Program
 {
+    internal static string ResolveLogDirectory(string? root, string subsystem,
+        Func<Environment.SpecialFolder, Environment.SpecialFolderOption, string> getFolderPath)
+    {
+        if (root is not null)
+            return Path.Combine(root, subsystem);
+
+        var localAppData = getFolderPath(Environment.SpecialFolder.LocalApplicationData, Environment.SpecialFolderOption.DoNotVerify);
+        if (!Path.IsPathFullyQualified(localAppData))
+            throw new InvalidOperationException(
+                $"Cannot locate the language server's logs folder. LocalApplicationData resolved to '{localAppData}'. "
+                + "An absolute path is required.");
+
+        return Path.Combine(localAppData, "HexIDE", "logs", subsystem);
+    }
+
     internal static Task<int> RunServerAsync(Func<Task<int>> run)
         => RunServerAsync(run, ParserWarmup.Run);
 

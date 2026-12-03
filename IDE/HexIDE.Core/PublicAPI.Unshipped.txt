@@ -17,6 +17,8 @@ HexIDE.Addins.AddinProjectInfo.HexIdeSection.get -> System.Collections.Generic.I
 HexIDE.Addins.AddinProjectInfo.HexIdeSection.init -> void
 HexIDE.Addins.AddinProjectType.FormFormat.get -> string?
 HexIDE.Addins.AddinProjectType.FormFormat.init -> void
+HexIDE.Addins.AddinProjectType.Maker.get -> HexIDE.IDE.IProjectMaker?
+HexIDE.Addins.AddinProjectType.Maker.init -> void
 HexIDE.Addins.IAddinCodeEditorActions.GoToLocationAsync(string! uri, HexIDE.Lsp.Messages.Range! range, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.Task<bool>!
 HexIDE.Addins.IAddinLoader.StartRevocationChecks() -> void
 HexIDE.Addins.IAddinProjectTemplate.Create(string! name, HexIDE.IDE.IProjectFileFormat! format) -> HexIDE.Runtime.ProjectElements.ProjectDefinition!
@@ -42,6 +44,40 @@ HexIDE.IDE.IProjectFileFormat.IsDesignerFile(string! text) -> bool
 HexIDE.IDE.IProjectFileFormat.ModuleNameFor(string! fallbackName, string? header) -> string!
 HexIDE.IDE.IProjectFileFormat.NewMenuClass.get -> HexIDE.Runtime.Components.IComponentClass?
 HexIDE.IDE.IProjectFileFormat.NewRootClass(string! typeName) -> HexIDE.Runtime.Components.IComponentClass?
+HexIDE.IDE.IProjectMaker
+HexIDE.IDE.IProjectMaker.Make(HexIDE.Runtime.ProjectElements.ProjectDefinition! project, string! sources, string! projectFile, string! program) -> void
+HexIDE.IDE.IProjectMaker.ProgramPath(HexIDE.Runtime.ProjectElements.ProjectDefinition! project) -> string!
+HexIDE.IDE.IProjectMaker.RefusedProgramName(HexIDE.Runtime.ProjectElements.ProjectDefinition! project) -> (string! Field, string! Value)?
+HexIDE.IDE.IProjectMaker.Toolchain.get -> HexIDE.IDE.IProjectToolchain?
+HexIDE.IDE.IProjectMaker.Unavailable(string! program) -> HexIDE.IDE.MakeRefusal?
+HexIDE.IDE.IProjectMaker.WrittenBeside(string! program) -> System.Collections.Generic.IReadOnlyList<string!>!
+HexIDE.IDE.IProjectToolchain
+HexIDE.IDE.IProjectToolchain.BuildAsync(HexIDE.Runtime.ProjectElements.ProjectDefinition! project, string! program, System.Action<string!>! keepRecovery) -> System.Threading.Tasks.Task<HexIDE.IDE.ToolchainBuild?>!
+HexIDE.IDE.IProjectToolchain.Diagnostics(string! output, HexIDE.Runtime.ProjectElements.ProjectDefinition! project) -> System.Collections.Generic.IReadOnlyList<(string! Uri, HexIDE.Lsp.Messages.Diagnostic! Diagnostic)>!
+HexIDE.IDE.IProjectToolchain.IsInstalled.get -> bool
+HexIDE.IDE.MakeRefusal
+HexIDE.IDE.MakeRefusal.<Clone>$() -> HexIDE.IDE.MakeRefusal!
+HexIDE.IDE.MakeRefusal.Deconstruct(out HexIDE.IDE.MakeRefusalReason Reason, out string! Folder, out string! Runner) -> void
+HexIDE.IDE.MakeRefusal.Equals(HexIDE.IDE.MakeRefusal? other) -> bool
+HexIDE.IDE.MakeRefusal.Folder.get -> string!
+HexIDE.IDE.MakeRefusal.Folder.init -> void
+HexIDE.IDE.MakeRefusal.MakeRefusal(HexIDE.IDE.MakeRefusalReason Reason, string! Folder = "", string! Runner = "") -> void
+HexIDE.IDE.MakeRefusal.Reason.get -> HexIDE.IDE.MakeRefusalReason
+HexIDE.IDE.MakeRefusal.Reason.init -> void
+HexIDE.IDE.MakeRefusal.Runner.get -> string!
+HexIDE.IDE.MakeRefusal.Runner.init -> void
+HexIDE.IDE.MakeRefusalReason
+HexIDE.IDE.MakeRefusalReason.RuntimeNotFound = 1 -> HexIDE.IDE.MakeRefusalReason
+HexIDE.IDE.MakeRefusalReason.UnsupportedPlatform = 0 -> HexIDE.IDE.MakeRefusalReason
+HexIDE.IDE.ToolchainBuild
+HexIDE.IDE.ToolchainBuild.<Clone>$() -> HexIDE.IDE.ToolchainBuild!
+HexIDE.IDE.ToolchainBuild.Deconstruct(out int ExitCode, out string! Output) -> void
+HexIDE.IDE.ToolchainBuild.Equals(HexIDE.IDE.ToolchainBuild? other) -> bool
+HexIDE.IDE.ToolchainBuild.ExitCode.get -> int
+HexIDE.IDE.ToolchainBuild.ExitCode.init -> void
+HexIDE.IDE.ToolchainBuild.Output.get -> string!
+HexIDE.IDE.ToolchainBuild.Output.init -> void
+HexIDE.IDE.ToolchainBuild.ToolchainBuild(int ExitCode, string! Output) -> void
 HexIDE.IDE.Vb6TextEncoding.GetEncoding() -> System.Text.Encoding!
 HexIDE.Language.BracketMark
 HexIDE.Language.BracketMark.BracketMark() -> void
@@ -99,6 +135,48 @@ HexIDE.Language.LineRange.Last.get -> int
 HexIDE.Language.LineRange.Last.init -> void
 HexIDE.Language.LineRange.LineRange() -> void
 HexIDE.Language.LineRange.LineRange(int First, int Last) -> void
+HexIDE.Lsp.Messages.CodeDescription
+HexIDE.Lsp.Messages.CodeDescription.CodeDescription(HexIDE.Lsp.Messages.CodeDescription! original) -> void
+HexIDE.Lsp.Messages.CodeDescription.CodeDescription(string? Href = null) -> void
+HexIDE.Lsp.Messages.CodeDescription.Deconstruct(out string? Href) -> void
+HexIDE.Lsp.Messages.CodeDescription.Href.get -> string?
+HexIDE.Lsp.Messages.CodeDescription.Href.init -> void
+HexIDE.Lsp.Messages.Diagnostic
+HexIDE.Lsp.Messages.Diagnostic.Code.get -> System.Text.Json.JsonElement?
+HexIDE.Lsp.Messages.Diagnostic.Code.init -> void
+HexIDE.Lsp.Messages.Diagnostic.CodeDescription.get -> HexIDE.Lsp.Messages.CodeDescription?
+HexIDE.Lsp.Messages.Diagnostic.CodeDescription.init -> void
+HexIDE.Lsp.Messages.Diagnostic.CodeText.get -> string?
+HexIDE.Lsp.Messages.Diagnostic.Data.get -> System.Text.Json.JsonElement?
+HexIDE.Lsp.Messages.Diagnostic.Data.init -> void
+HexIDE.Lsp.Messages.Diagnostic.Deconstruct(out HexIDE.Lsp.Messages.Range! Range, out string! Message, out HexIDE.Lsp.Messages.DiagnosticSeverity? Severity, out string? Source, out System.Text.Json.JsonElement? Code, out HexIDE.Lsp.Messages.CodeDescription? CodeDescription, out int[]? Tags, out HexIDE.Lsp.Messages.DiagnosticRelatedInformation![]? RelatedInformation, out System.Text.Json.JsonElement? Data) -> void
+HexIDE.Lsp.Messages.Diagnostic.Diagnostic(HexIDE.Lsp.Messages.Diagnostic! original) -> void
+HexIDE.Lsp.Messages.Diagnostic.Diagnostic(HexIDE.Lsp.Messages.Range! Range, string! Message, HexIDE.Lsp.Messages.DiagnosticSeverity? Severity = null, string? Source = null, System.Text.Json.JsonElement? Code = null, HexIDE.Lsp.Messages.CodeDescription? CodeDescription = null, int[]? Tags = null, HexIDE.Lsp.Messages.DiagnosticRelatedInformation![]? RelatedInformation = null, System.Text.Json.JsonElement? Data = null) -> void
+HexIDE.Lsp.Messages.Diagnostic.Message.get -> string!
+HexIDE.Lsp.Messages.Diagnostic.Message.init -> void
+HexIDE.Lsp.Messages.Diagnostic.Range.get -> HexIDE.Lsp.Messages.Range!
+HexIDE.Lsp.Messages.Diagnostic.Range.init -> void
+HexIDE.Lsp.Messages.Diagnostic.RelatedInformation.get -> HexIDE.Lsp.Messages.DiagnosticRelatedInformation![]?
+HexIDE.Lsp.Messages.Diagnostic.RelatedInformation.init -> void
+HexIDE.Lsp.Messages.Diagnostic.Severity.get -> HexIDE.Lsp.Messages.DiagnosticSeverity?
+HexIDE.Lsp.Messages.Diagnostic.Severity.init -> void
+HexIDE.Lsp.Messages.Diagnostic.Source.get -> string?
+HexIDE.Lsp.Messages.Diagnostic.Source.init -> void
+HexIDE.Lsp.Messages.Diagnostic.Tags.get -> int[]?
+HexIDE.Lsp.Messages.Diagnostic.Tags.init -> void
+HexIDE.Lsp.Messages.DiagnosticRelatedInformation
+HexIDE.Lsp.Messages.DiagnosticRelatedInformation.Deconstruct(out HexIDE.Lsp.Messages.Location! Location, out string! Message) -> void
+HexIDE.Lsp.Messages.DiagnosticRelatedInformation.DiagnosticRelatedInformation(HexIDE.Lsp.Messages.DiagnosticRelatedInformation! original) -> void
+HexIDE.Lsp.Messages.DiagnosticRelatedInformation.DiagnosticRelatedInformation(HexIDE.Lsp.Messages.Location! Location, string! Message) -> void
+HexIDE.Lsp.Messages.DiagnosticRelatedInformation.Location.get -> HexIDE.Lsp.Messages.Location!
+HexIDE.Lsp.Messages.DiagnosticRelatedInformation.Location.init -> void
+HexIDE.Lsp.Messages.DiagnosticRelatedInformation.Message.get -> string!
+HexIDE.Lsp.Messages.DiagnosticRelatedInformation.Message.init -> void
+HexIDE.Lsp.Messages.DiagnosticSeverity
+HexIDE.Lsp.Messages.DiagnosticSeverity.Error = 1 -> HexIDE.Lsp.Messages.DiagnosticSeverity
+HexIDE.Lsp.Messages.DiagnosticSeverity.Hint = 4 -> HexIDE.Lsp.Messages.DiagnosticSeverity
+HexIDE.Lsp.Messages.DiagnosticSeverity.Information = 3 -> HexIDE.Lsp.Messages.DiagnosticSeverity
+HexIDE.Lsp.Messages.DiagnosticSeverity.Warning = 2 -> HexIDE.Lsp.Messages.DiagnosticSeverity
 HexIDE.Lsp.Messages.DocumentSymbol
 HexIDE.Lsp.Messages.DocumentSymbol.Children.get -> HexIDE.Lsp.Messages.DocumentSymbol![]?
 HexIDE.Lsp.Messages.DocumentSymbol.Children.init -> void
@@ -145,6 +223,24 @@ HexIDE.Lsp.Messages.SymbolKind.TypeParameter = 26 -> HexIDE.Lsp.Messages.SymbolK
 HexIDE.Lsp.Messages.SymbolKind.Variable = 13 -> HexIDE.Lsp.Messages.SymbolKind
 HexIDE.Lsp.WorkspaceProjectReference.IsProject.get -> bool
 HexIDE.Lsp.WorkspaceProjectReference.IsProject.init -> void
+HexIDE.Runtime.BuiltinTypes.VBCursorType
+HexIDE.Runtime.BuiltinTypes.VBCursorType.Arrow = 1 -> HexIDE.Runtime.BuiltinTypes.VBCursorType
+HexIDE.Runtime.BuiltinTypes.VBCursorType.ArrowHourglass = 13 -> HexIDE.Runtime.BuiltinTypes.VBCursorType
+HexIDE.Runtime.BuiltinTypes.VBCursorType.ArrowQuestion = 14 -> HexIDE.Runtime.BuiltinTypes.VBCursorType
+HexIDE.Runtime.BuiltinTypes.VBCursorType.Crosshair = 2 -> HexIDE.Runtime.BuiltinTypes.VBCursorType
+HexIDE.Runtime.BuiltinTypes.VBCursorType.Custom = 99 -> HexIDE.Runtime.BuiltinTypes.VBCursorType
+HexIDE.Runtime.BuiltinTypes.VBCursorType.Default = 0 -> HexIDE.Runtime.BuiltinTypes.VBCursorType
+HexIDE.Runtime.BuiltinTypes.VBCursorType.Hourglass = 11 -> HexIDE.Runtime.BuiltinTypes.VBCursorType
+HexIDE.Runtime.BuiltinTypes.VBCursorType.IBeam = 3 -> HexIDE.Runtime.BuiltinTypes.VBCursorType
+HexIDE.Runtime.BuiltinTypes.VBCursorType.Icon = 4 -> HexIDE.Runtime.BuiltinTypes.VBCursorType
+HexIDE.Runtime.BuiltinTypes.VBCursorType.NoDrop = 12 -> HexIDE.Runtime.BuiltinTypes.VBCursorType
+HexIDE.Runtime.BuiltinTypes.VBCursorType.Size = 5 -> HexIDE.Runtime.BuiltinTypes.VBCursorType
+HexIDE.Runtime.BuiltinTypes.VBCursorType.SizeAll = 15 -> HexIDE.Runtime.BuiltinTypes.VBCursorType
+HexIDE.Runtime.BuiltinTypes.VBCursorType.SizeNESW = 6 -> HexIDE.Runtime.BuiltinTypes.VBCursorType
+HexIDE.Runtime.BuiltinTypes.VBCursorType.SizeNS = 7 -> HexIDE.Runtime.BuiltinTypes.VBCursorType
+HexIDE.Runtime.BuiltinTypes.VBCursorType.SizeNWSE = 8 -> HexIDE.Runtime.BuiltinTypes.VBCursorType
+HexIDE.Runtime.BuiltinTypes.VBCursorType.SizeWE = 9 -> HexIDE.Runtime.BuiltinTypes.VBCursorType
+HexIDE.Runtime.BuiltinTypes.VBCursorType.UpArrow = 10 -> HexIDE.Runtime.BuiltinTypes.VBCursorType
 HexIDE.Runtime.Components.ComponentInstance.SetPreservedChildText(int index, string! text) -> void
 HexIDE.Runtime.Components.ComponentMember
 HexIDE.Runtime.Components.ComponentMember.ComponentMember(string! Name, HexIDE.Runtime.Components.ComponentMemberKind Kind, bool HexIdeOnly) -> void
@@ -297,7 +393,131 @@ HexIDE.Runtime.Components.LibraryType.DeclaredMembers.init -> void
 HexIDE.Runtime.Components.LibraryType.LibraryType(string! Name, HexIDE.Runtime.Components.IComponentClass? Component, System.Collections.Generic.IReadOnlyList<string!>! DeclaredMembers) -> void
 HexIDE.Runtime.Components.LibraryType.Name.get -> string!
 HexIDE.Runtime.Components.LibraryType.Name.init -> void
+HexIDE.Runtime.Debugging.CallStackFrame
+HexIDE.Runtime.Debugging.CallStackFrame.<Clone>$() -> HexIDE.Runtime.Debugging.CallStackFrame!
+HexIDE.Runtime.Debugging.CallStackFrame.CallStackFrame(string! ProcName, string! Module, int Line) -> void
+HexIDE.Runtime.Debugging.CallStackFrame.Deconstruct(out string! ProcName, out string! Module, out int Line) -> void
+HexIDE.Runtime.Debugging.CallStackFrame.Equals(HexIDE.Runtime.Debugging.CallStackFrame? other) -> bool
+HexIDE.Runtime.Debugging.CallStackFrame.Line.get -> int
+HexIDE.Runtime.Debugging.CallStackFrame.Line.init -> void
+HexIDE.Runtime.Debugging.CallStackFrame.Module.get -> string!
+HexIDE.Runtime.Debugging.CallStackFrame.Module.init -> void
+HexIDE.Runtime.Debugging.CallStackFrame.ProcName.get -> string!
+HexIDE.Runtime.Debugging.CallStackFrame.ProcName.init -> void
+HexIDE.Runtime.Debugging.DebugEvalResult
+HexIDE.Runtime.Debugging.DebugEvalResult.<Clone>$() -> HexIDE.Runtime.Debugging.DebugEvalResult!
+HexIDE.Runtime.Debugging.DebugEvalResult.BreaksWhenTrue.get -> bool
+HexIDE.Runtime.Debugging.DebugEvalResult.BreaksWhenTrue.init -> void
+HexIDE.Runtime.Debugging.DebugEvalResult.ChangeKey.get -> string?
+HexIDE.Runtime.Debugging.DebugEvalResult.ChangeKey.init -> void
+HexIDE.Runtime.Debugging.DebugEvalResult.DebugEvalResult(bool Ok, string! Display, string! TypeName, bool Truthy, HexIDE.Runtime.Debugging.DebugNode! Node) -> void
+HexIDE.Runtime.Debugging.DebugEvalResult.Deconstruct(out bool Ok, out string! Display, out string! TypeName, out bool Truthy, out HexIDE.Runtime.Debugging.DebugNode! Node) -> void
+HexIDE.Runtime.Debugging.DebugEvalResult.Display.get -> string!
+HexIDE.Runtime.Debugging.DebugEvalResult.Display.init -> void
+HexIDE.Runtime.Debugging.DebugEvalResult.Equals(HexIDE.Runtime.Debugging.DebugEvalResult? other) -> bool
+HexIDE.Runtime.Debugging.DebugEvalResult.Node.get -> HexIDE.Runtime.Debugging.DebugNode!
+HexIDE.Runtime.Debugging.DebugEvalResult.Node.init -> void
+HexIDE.Runtime.Debugging.DebugEvalResult.Ok.get -> bool
+HexIDE.Runtime.Debugging.DebugEvalResult.Ok.init -> void
+HexIDE.Runtime.Debugging.DebugEvalResult.Truthy.get -> bool
+HexIDE.Runtime.Debugging.DebugEvalResult.Truthy.init -> void
+HexIDE.Runtime.Debugging.DebugEvalResult.TypeName.get -> string!
+HexIDE.Runtime.Debugging.DebugEvalResult.TypeName.init -> void
+HexIDE.Runtime.Debugging.DebugEvalResult.UndefinedName.get -> bool
+HexIDE.Runtime.Debugging.DebugEvalResult.UndefinedName.init -> void
+HexIDE.Runtime.Debugging.DebugNode
+HexIDE.Runtime.Debugging.DebugNode.DebugNode(string! name, string! value, string! typeName, System.Func<System.Collections.Generic.IReadOnlyList<HexIDE.Runtime.Debugging.DebugNode!>!>? expand = null) -> void
+HexIDE.Runtime.Debugging.DebugNode.Expand() -> System.Collections.Generic.IReadOnlyList<HexIDE.Runtime.Debugging.DebugNode!>!
+HexIDE.Runtime.Debugging.DebugNode.HasChildren.get -> bool
+HexIDE.Runtime.Debugging.DebugNode.Name.get -> string!
+HexIDE.Runtime.Debugging.DebugNode.Repeats.get -> bool
+HexIDE.Runtime.Debugging.DebugNode.Repeats.init -> void
+HexIDE.Runtime.Debugging.DebugNode.TruncatedRemaining.get -> int
+HexIDE.Runtime.Debugging.DebugNode.TypeName.get -> string!
+HexIDE.Runtime.Debugging.DebugNode.Value.get -> string!
+HexIDE.Runtime.Debugging.DebugScope
+HexIDE.Runtime.Debugging.DebugScope.<Clone>$() -> HexIDE.Runtime.Debugging.DebugScope!
+HexIDE.Runtime.Debugging.DebugScope.Context.get -> string!
+HexIDE.Runtime.Debugging.DebugScope.Context.init -> void
+HexIDE.Runtime.Debugging.DebugScope.DebugScope(string! Context, System.Collections.Generic.IReadOnlyList<HexIDE.Runtime.Debugging.DebugNode!>! Locals) -> void
+HexIDE.Runtime.Debugging.DebugScope.Deconstruct(out string! Context, out System.Collections.Generic.IReadOnlyList<HexIDE.Runtime.Debugging.DebugNode!>! Locals) -> void
+HexIDE.Runtime.Debugging.DebugScope.Equals(HexIDE.Runtime.Debugging.DebugScope? other) -> bool
+HexIDE.Runtime.Debugging.DebugScope.Locals.get -> System.Collections.Generic.IReadOnlyList<HexIDE.Runtime.Debugging.DebugNode!>!
+HexIDE.Runtime.Debugging.DebugScope.Locals.init -> void
+HexIDE.Runtime.Debugging.DebugScope.WatchContext.get -> string!
+HexIDE.Runtime.Debugging.DebugScope.WatchContext.init -> void
+HexIDE.Runtime.Debugging.DebugState
+HexIDE.Runtime.Debugging.DebugState.Paused = 1 -> HexIDE.Runtime.Debugging.DebugState
+HexIDE.Runtime.Debugging.DebugState.Running = 0 -> HexIDE.Runtime.Debugging.DebugState
+HexIDE.Runtime.Debugging.DebugState.Stopped = 2 -> HexIDE.Runtime.Debugging.DebugState
+HexIDE.Runtime.Debugging.ErrorTrapping
+HexIDE.Runtime.Debugging.ErrorTrapping.BreakInClassModule = 1 -> HexIDE.Runtime.Debugging.ErrorTrapping
+HexIDE.Runtime.Debugging.ErrorTrapping.BreakOnAllErrors = 0 -> HexIDE.Runtime.Debugging.ErrorTrapping
+HexIDE.Runtime.Debugging.ErrorTrapping.BreakOnUnhandledErrors = 2 -> HexIDE.Runtime.Debugging.ErrorTrapping
+HexIDE.Runtime.Debugging.IDebugController
+HexIDE.Runtime.Debugging.IDebugController.ClearBreakpoints() -> void
+HexIDE.Runtime.Debugging.IDebugController.Continue() -> void
+HexIDE.Runtime.Debugging.IDebugController.Continued -> System.Action?
+HexIDE.Runtime.Debugging.IDebugController.CurrentStop.get -> HexIDE.Runtime.Debugging.StoppedInfo?
+HexIDE.Runtime.Debugging.IDebugController.EvaluateAsync(string! expression) -> System.Threading.Tasks.Task<string?>!
+HexIDE.Runtime.Debugging.IDebugController.EvaluateScopedWatchAsync(string! expression, string! context) -> System.Threading.Tasks.Task<HexIDE.Runtime.Debugging.DebugEvalResult?>!
+HexIDE.Runtime.Debugging.IDebugController.EvaluateWatchAsync(string! expression) -> System.Threading.Tasks.Task<HexIDE.Runtime.Debugging.DebugEvalResult?>!
+HexIDE.Runtime.Debugging.IDebugController.GetCallStack() -> System.Collections.Generic.IReadOnlyList<HexIDE.Runtime.Debugging.CallStackFrame!>!
+HexIDE.Runtime.Debugging.IDebugController.GetLocals() -> HexIDE.Runtime.Debugging.DebugScope?
+HexIDE.Runtime.Debugging.IDebugController.IsSessionActive.get -> bool
+HexIDE.Runtime.Debugging.IDebugController.Pause() -> void
+HexIDE.Runtime.Debugging.IDebugController.Reset() -> void
+HexIDE.Runtime.Debugging.IDebugController.RunToCursor(string! module, int line) -> void
+HexIDE.Runtime.Debugging.IDebugController.SetBreakpointConditions(string! module, System.Collections.Generic.IReadOnlyDictionary<int, string!>! conditions) -> void
+HexIDE.Runtime.Debugging.IDebugController.SetBreakpoints(string! module, System.Collections.Generic.IReadOnlyCollection<int>! lines) -> void
+HexIDE.Runtime.Debugging.IDebugController.SetNextStatement(string! module, int line) -> bool
+HexIDE.Runtime.Debugging.IDebugController.SetWatchBreaks(System.Collections.Generic.IReadOnlyList<HexIDE.Runtime.Debugging.WatchBreakSpec>! watches) -> void
+HexIDE.Runtime.Debugging.IDebugController.State.get -> HexIDE.Runtime.Debugging.DebugState
+HexIDE.Runtime.Debugging.IDebugController.StepInto() -> void
+HexIDE.Runtime.Debugging.IDebugController.StepOut() -> void
+HexIDE.Runtime.Debugging.IDebugController.StepOver() -> void
+HexIDE.Runtime.Debugging.IDebugController.Stop() -> void
+HexIDE.Runtime.Debugging.IDebugController.Stopped -> System.Action<HexIDE.Runtime.Debugging.StoppedInfo>?
+HexIDE.Runtime.Debugging.StopReason
+HexIDE.Runtime.Debugging.StopReason.Assertion = 6 -> HexIDE.Runtime.Debugging.StopReason
+HexIDE.Runtime.Debugging.StopReason.Breakpoint = 0 -> HexIDE.Runtime.Debugging.StopReason
+HexIDE.Runtime.Debugging.StopReason.Pause = 2 -> HexIDE.Runtime.Debugging.StopReason
+HexIDE.Runtime.Debugging.StopReason.RuntimeError = 5 -> HexIDE.Runtime.Debugging.StopReason
+HexIDE.Runtime.Debugging.StopReason.Step = 1 -> HexIDE.Runtime.Debugging.StopReason
+HexIDE.Runtime.Debugging.StopReason.StopStatement = 3 -> HexIDE.Runtime.Debugging.StopReason
+HexIDE.Runtime.Debugging.StopReason.Watch = 4 -> HexIDE.Runtime.Debugging.StopReason
+HexIDE.Runtime.Debugging.StoppedInfo
+HexIDE.Runtime.Debugging.StoppedInfo.ConditionError.get -> string?
+HexIDE.Runtime.Debugging.StoppedInfo.ConditionError.init -> void
+HexIDE.Runtime.Debugging.StoppedInfo.ConditionExpression.get -> string?
+HexIDE.Runtime.Debugging.StoppedInfo.ConditionExpression.init -> void
+HexIDE.Runtime.Debugging.StoppedInfo.Deconstruct(out HexIDE.Runtime.Debugging.StopReason Reason, out string! Module, out int Line, out string? ConditionExpression, out string? ConditionError) -> void
+HexIDE.Runtime.Debugging.StoppedInfo.Equals(HexIDE.Runtime.Debugging.StoppedInfo other) -> bool
+HexIDE.Runtime.Debugging.StoppedInfo.HasStatement.get -> bool
+HexIDE.Runtime.Debugging.StoppedInfo.Line.get -> int
+HexIDE.Runtime.Debugging.StoppedInfo.Line.init -> void
+HexIDE.Runtime.Debugging.StoppedInfo.Module.get -> string!
+HexIDE.Runtime.Debugging.StoppedInfo.Module.init -> void
+HexIDE.Runtime.Debugging.StoppedInfo.Reason.get -> HexIDE.Runtime.Debugging.StopReason
+HexIDE.Runtime.Debugging.StoppedInfo.Reason.init -> void
+HexIDE.Runtime.Debugging.StoppedInfo.StoppedInfo() -> void
+HexIDE.Runtime.Debugging.StoppedInfo.StoppedInfo(HexIDE.Runtime.Debugging.StopReason Reason, string! Module, int Line, string? ConditionExpression = null, string? ConditionError = null) -> void
+HexIDE.Runtime.Debugging.WatchBreakSpec
+HexIDE.Runtime.Debugging.WatchBreakSpec.BreakOnChange.get -> bool
+HexIDE.Runtime.Debugging.WatchBreakSpec.BreakOnChange.init -> void
+HexIDE.Runtime.Debugging.WatchBreakSpec.Deconstruct(out string! Expression, out bool BreakOnChange) -> void
+HexIDE.Runtime.Debugging.WatchBreakSpec.Equals(HexIDE.Runtime.Debugging.WatchBreakSpec other) -> bool
+HexIDE.Runtime.Debugging.WatchBreakSpec.Expression.get -> string!
+HexIDE.Runtime.Debugging.WatchBreakSpec.Expression.init -> void
+HexIDE.Runtime.Debugging.WatchBreakSpec.WatchBreakSpec() -> void
+HexIDE.Runtime.Debugging.WatchBreakSpec.WatchBreakSpec(string! Expression, bool BreakOnChange) -> void
 const HexIDE.Addins.PackageVerification.PackageRootFile = "root.pub" -> string!
+override HexIDE.IDE.MakeRefusal.Equals(object? obj) -> bool
+override HexIDE.IDE.MakeRefusal.GetHashCode() -> int
+override HexIDE.IDE.MakeRefusal.ToString() -> string!
+override HexIDE.IDE.ToolchainBuild.Equals(object? obj) -> bool
+override HexIDE.IDE.ToolchainBuild.GetHashCode() -> int
+override HexIDE.IDE.ToolchainBuild.ToString() -> string!
 override HexIDE.Language.BracketMark.GetHashCode() -> int
 override HexIDE.Language.ConditionalConstants.Equals(object? obj) -> bool
 override HexIDE.Language.ConditionalConstants.GetHashCode() -> int
@@ -306,6 +526,15 @@ override HexIDE.Language.LanguageEditing.Equals(object? obj) -> bool
 override HexIDE.Language.LanguageEditing.GetHashCode() -> int
 override HexIDE.Language.LanguageEditing.ToString() -> string!
 override HexIDE.Language.LineRange.GetHashCode() -> int
+override HexIDE.Lsp.Messages.CodeDescription.Equals(object? obj) -> bool
+override HexIDE.Lsp.Messages.CodeDescription.GetHashCode() -> int
+override HexIDE.Lsp.Messages.CodeDescription.ToString() -> string!
+override HexIDE.Lsp.Messages.Diagnostic.Equals(object? obj) -> bool
+override HexIDE.Lsp.Messages.Diagnostic.GetHashCode() -> int
+override HexIDE.Lsp.Messages.Diagnostic.ToString() -> string!
+override HexIDE.Lsp.Messages.DiagnosticRelatedInformation.Equals(object? obj) -> bool
+override HexIDE.Lsp.Messages.DiagnosticRelatedInformation.GetHashCode() -> int
+override HexIDE.Lsp.Messages.DiagnosticRelatedInformation.ToString() -> string!
 override HexIDE.Lsp.Messages.DocumentSymbol.Equals(object? obj) -> bool
 override HexIDE.Lsp.Messages.DocumentSymbol.GetHashCode() -> int
 override HexIDE.Lsp.Messages.DocumentSymbol.ToString() -> string!
@@ -318,9 +547,24 @@ override HexIDE.Runtime.Components.DesignerInset.GetHashCode() -> int
 override HexIDE.Runtime.Components.DesignerPicture.Equals(object? obj) -> bool
 override HexIDE.Runtime.Components.DesignerPicture.GetHashCode() -> int
 override HexIDE.Runtime.Components.DesignerPicture.ToString() -> string!
+override HexIDE.Runtime.Debugging.CallStackFrame.Equals(object? obj) -> bool
+override HexIDE.Runtime.Debugging.CallStackFrame.GetHashCode() -> int
+override HexIDE.Runtime.Debugging.CallStackFrame.ToString() -> string!
+override HexIDE.Runtime.Debugging.DebugEvalResult.Equals(object? obj) -> bool
+override HexIDE.Runtime.Debugging.DebugEvalResult.GetHashCode() -> int
+override HexIDE.Runtime.Debugging.DebugEvalResult.ToString() -> string!
+override HexIDE.Runtime.Debugging.DebugScope.Equals(object? obj) -> bool
+override HexIDE.Runtime.Debugging.DebugScope.GetHashCode() -> int
+override HexIDE.Runtime.Debugging.DebugScope.ToString() -> string!
+override HexIDE.Runtime.Debugging.StoppedInfo.GetHashCode() -> int
+override HexIDE.Runtime.Debugging.WatchBreakSpec.GetHashCode() -> int
 static HexIDE.Addins.RevocationCheck.IsKeyRevoked(HexIDE.Addins.RevocationList! list, string? keyFingerprint) -> bool
 static HexIDE.Addins.RevocationCheck.NormalizeKeyFingerprint(string? fingerprint) -> string?
 static HexIDE.Addins.RevocationCheck.Reason(HexIDE.Addins.RevocationList! list, string? manifestHash, string? publisherId, string? intermediateId, bool isFirstParty, string? publisherKeyFingerprint, string? intermediateKeyFingerprint) -> string?
+static HexIDE.IDE.MakeRefusal.operator !=(HexIDE.IDE.MakeRefusal? left, HexIDE.IDE.MakeRefusal? right) -> bool
+static HexIDE.IDE.MakeRefusal.operator ==(HexIDE.IDE.MakeRefusal? left, HexIDE.IDE.MakeRefusal? right) -> bool
+static HexIDE.IDE.ToolchainBuild.operator !=(HexIDE.IDE.ToolchainBuild? left, HexIDE.IDE.ToolchainBuild? right) -> bool
+static HexIDE.IDE.ToolchainBuild.operator ==(HexIDE.IDE.ToolchainBuild? left, HexIDE.IDE.ToolchainBuild? right) -> bool
 static HexIDE.Language.BracketMark.operator !=(HexIDE.Language.BracketMark left, HexIDE.Language.BracketMark right) -> bool
 static HexIDE.Language.BracketMark.operator ==(HexIDE.Language.BracketMark left, HexIDE.Language.BracketMark right) -> bool
 static HexIDE.Language.ConditionalConstants.operator !=(HexIDE.Language.ConditionalConstants? left, HexIDE.Language.ConditionalConstants? right) -> bool
@@ -329,6 +573,12 @@ static HexIDE.Language.LanguageEditing.operator !=(HexIDE.Language.LanguageEditi
 static HexIDE.Language.LanguageEditing.operator ==(HexIDE.Language.LanguageEditing? left, HexIDE.Language.LanguageEditing? right) -> bool
 static HexIDE.Language.LineRange.operator !=(HexIDE.Language.LineRange left, HexIDE.Language.LineRange right) -> bool
 static HexIDE.Language.LineRange.operator ==(HexIDE.Language.LineRange left, HexIDE.Language.LineRange right) -> bool
+static HexIDE.Lsp.Messages.CodeDescription.operator !=(HexIDE.Lsp.Messages.CodeDescription? left, HexIDE.Lsp.Messages.CodeDescription? right) -> bool
+static HexIDE.Lsp.Messages.CodeDescription.operator ==(HexIDE.Lsp.Messages.CodeDescription? left, HexIDE.Lsp.Messages.CodeDescription? right) -> bool
+static HexIDE.Lsp.Messages.Diagnostic.operator !=(HexIDE.Lsp.Messages.Diagnostic? left, HexIDE.Lsp.Messages.Diagnostic? right) -> bool
+static HexIDE.Lsp.Messages.Diagnostic.operator ==(HexIDE.Lsp.Messages.Diagnostic? left, HexIDE.Lsp.Messages.Diagnostic? right) -> bool
+static HexIDE.Lsp.Messages.DiagnosticRelatedInformation.operator !=(HexIDE.Lsp.Messages.DiagnosticRelatedInformation? left, HexIDE.Lsp.Messages.DiagnosticRelatedInformation? right) -> bool
+static HexIDE.Lsp.Messages.DiagnosticRelatedInformation.operator ==(HexIDE.Lsp.Messages.DiagnosticRelatedInformation? left, HexIDE.Lsp.Messages.DiagnosticRelatedInformation? right) -> bool
 static HexIDE.Lsp.Messages.DocumentSymbol.operator !=(HexIDE.Lsp.Messages.DocumentSymbol? left, HexIDE.Lsp.Messages.DocumentSymbol? right) -> bool
 static HexIDE.Lsp.Messages.DocumentSymbol.operator ==(HexIDE.Lsp.Messages.DocumentSymbol? left, HexIDE.Lsp.Messages.DocumentSymbol? right) -> bool
 static HexIDE.Runtime.Components.DesignerBounds.operator !=(HexIDE.Runtime.Components.DesignerBounds left, HexIDE.Runtime.Components.DesignerBounds right) -> bool
@@ -341,7 +591,30 @@ static HexIDE.Runtime.Components.DesignerInset.operator !=(HexIDE.Runtime.Compon
 static HexIDE.Runtime.Components.DesignerInset.operator ==(HexIDE.Runtime.Components.DesignerInset left, HexIDE.Runtime.Components.DesignerInset right) -> bool
 static HexIDE.Runtime.Components.DesignerPicture.operator !=(HexIDE.Runtime.Components.DesignerPicture? left, HexIDE.Runtime.Components.DesignerPicture? right) -> bool
 static HexIDE.Runtime.Components.DesignerPicture.operator ==(HexIDE.Runtime.Components.DesignerPicture? left, HexIDE.Runtime.Components.DesignerPicture? right) -> bool
+static HexIDE.Runtime.Debugging.CallStackFrame.operator !=(HexIDE.Runtime.Debugging.CallStackFrame? left, HexIDE.Runtime.Debugging.CallStackFrame? right) -> bool
+static HexIDE.Runtime.Debugging.CallStackFrame.operator ==(HexIDE.Runtime.Debugging.CallStackFrame? left, HexIDE.Runtime.Debugging.CallStackFrame? right) -> bool
+static HexIDE.Runtime.Debugging.DebugEvalResult.operator !=(HexIDE.Runtime.Debugging.DebugEvalResult? left, HexIDE.Runtime.Debugging.DebugEvalResult? right) -> bool
+static HexIDE.Runtime.Debugging.DebugEvalResult.operator ==(HexIDE.Runtime.Debugging.DebugEvalResult? left, HexIDE.Runtime.Debugging.DebugEvalResult? right) -> bool
+static HexIDE.Runtime.Debugging.DebugNode.Truncation(int remaining) -> HexIDE.Runtime.Debugging.DebugNode!
+static HexIDE.Runtime.Debugging.DebugScope.operator !=(HexIDE.Runtime.Debugging.DebugScope? left, HexIDE.Runtime.Debugging.DebugScope? right) -> bool
+static HexIDE.Runtime.Debugging.DebugScope.operator ==(HexIDE.Runtime.Debugging.DebugScope? left, HexIDE.Runtime.Debugging.DebugScope? right) -> bool
+static HexIDE.Runtime.Debugging.StoppedInfo.operator !=(HexIDE.Runtime.Debugging.StoppedInfo left, HexIDE.Runtime.Debugging.StoppedInfo right) -> bool
+static HexIDE.Runtime.Debugging.StoppedInfo.operator ==(HexIDE.Runtime.Debugging.StoppedInfo left, HexIDE.Runtime.Debugging.StoppedInfo right) -> bool
+static HexIDE.Runtime.Debugging.WatchBreakSpec.operator !=(HexIDE.Runtime.Debugging.WatchBreakSpec left, HexIDE.Runtime.Debugging.WatchBreakSpec right) -> bool
+static HexIDE.Runtime.Debugging.WatchBreakSpec.operator ==(HexIDE.Runtime.Debugging.WatchBreakSpec left, HexIDE.Runtime.Debugging.WatchBreakSpec right) -> bool
 static readonly HexIDE.Language.ConditionalConstants.NoArguments -> System.Collections.Generic.IReadOnlyDictionary<string!, short>!
+virtual HexIDE.Lsp.Messages.CodeDescription.<Clone>$() -> HexIDE.Lsp.Messages.CodeDescription!
+virtual HexIDE.Lsp.Messages.CodeDescription.EqualityContract.get -> System.Type!
+virtual HexIDE.Lsp.Messages.CodeDescription.Equals(HexIDE.Lsp.Messages.CodeDescription? other) -> bool
+virtual HexIDE.Lsp.Messages.CodeDescription.PrintMembers(System.Text.StringBuilder! builder) -> bool
+virtual HexIDE.Lsp.Messages.Diagnostic.<Clone>$() -> HexIDE.Lsp.Messages.Diagnostic!
+virtual HexIDE.Lsp.Messages.Diagnostic.EqualityContract.get -> System.Type!
+virtual HexIDE.Lsp.Messages.Diagnostic.Equals(HexIDE.Lsp.Messages.Diagnostic? other) -> bool
+virtual HexIDE.Lsp.Messages.Diagnostic.PrintMembers(System.Text.StringBuilder! builder) -> bool
+virtual HexIDE.Lsp.Messages.DiagnosticRelatedInformation.<Clone>$() -> HexIDE.Lsp.Messages.DiagnosticRelatedInformation!
+virtual HexIDE.Lsp.Messages.DiagnosticRelatedInformation.EqualityContract.get -> System.Type!
+virtual HexIDE.Lsp.Messages.DiagnosticRelatedInformation.Equals(HexIDE.Lsp.Messages.DiagnosticRelatedInformation? other) -> bool
+virtual HexIDE.Lsp.Messages.DiagnosticRelatedInformation.PrintMembers(System.Text.StringBuilder! builder) -> bool
 virtual HexIDE.Lsp.Messages.DocumentSymbol.<Clone>$() -> HexIDE.Lsp.Messages.DocumentSymbol!
 virtual HexIDE.Lsp.Messages.DocumentSymbol.EqualityContract.get -> System.Type!
 virtual HexIDE.Lsp.Messages.DocumentSymbol.Equals(HexIDE.Lsp.Messages.DocumentSymbol? other) -> bool
@@ -356,3 +629,7 @@ virtual HexIDE.Lsp.Messages.DocumentSymbol.PrintMembers(System.Text.StringBuilde
 ~override HexIDE.Runtime.Components.DesignerDrawRequest.ToString() -> string
 ~override HexIDE.Runtime.Components.DesignerInset.Equals(object obj) -> bool
 ~override HexIDE.Runtime.Components.DesignerInset.ToString() -> string
+~override HexIDE.Runtime.Debugging.StoppedInfo.Equals(object obj) -> bool
+~override HexIDE.Runtime.Debugging.StoppedInfo.ToString() -> string
+~override HexIDE.Runtime.Debugging.WatchBreakSpec.Equals(object obj) -> bool
+~override HexIDE.Runtime.Debugging.WatchBreakSpec.ToString() -> string
