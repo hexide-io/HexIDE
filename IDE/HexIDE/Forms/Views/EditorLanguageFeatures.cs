@@ -267,8 +267,11 @@ internal sealed class EditorLanguageFeatures : IDisposable
         return RealPath(target.LocalPath) is { } found && RealPath(open.LocalPath) is { } own
             && HexIDE.IO.HostFilePath.Comparer.Equals(found, own);
 
+        // A path that isn't fully qualified isn't followed. Off Windows, a URI naming another machine reads as
+        // \\host\share\..., which would otherwise be taken as a file in the current folder.
         static string? RealPath(string path)
         {
+            if (!Path.IsPathFullyQualified(path)) return null;
             try
             {
                 return HexIDE.IO.LocalPath.Follow(HexIDE.IO.LocalPath.FullPath(path), null) is { Stays: true } followed
