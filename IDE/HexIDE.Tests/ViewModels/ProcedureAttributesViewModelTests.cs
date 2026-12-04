@@ -733,15 +733,46 @@ public class ProcedureAttributesViewModelTests
         d.Text.Should().Contain("VB_Description = \"Total\"").And.Contain(line);
     }
 
-    [AvaloniaFact]
-    public void A_page_on_a_variable_is_refused()
+    private const string VariablePageSource = "Public V As Long\n";
+    private const string VariableColorPage = "Public V As Long\nAttribute V.VB_VarProcData = \"StandardColor\"\n";
+    private const string VariableFontPageAndCategory = "Public V As Long\nAttribute V.VB_VarProcData = \"StandardFont;Appearance\"\n";
+
+    // #6344 measured the saved UserControl. #6346 measured the class, form and standard module.
+    [AvaloniaTheory]
+    [InlineData(ClassHeader, "StandardColor", "(None)", VariableColorPage)]
+    [InlineData(ClassHeader, "StandardFont", "Appearance", VariableFontPageAndCategory)]
+    [InlineData(FormHeader, "StandardColor", "(None)", VariableColorPage)]
+    [InlineData(FormHeader, "StandardFont", "Appearance", VariableFontPageAndCategory)]
+    [InlineData(ModuleHeader, "StandardColor", "(None)", VariableColorPage)]
+    [InlineData(ModuleHeader, "StandardFont", "Appearance", VariableFontPageAndCategory)]
+    [InlineData(UserControlHeader, "StandardColor", "(None)", VariableColorPage)]
+    [InlineData(UserControlHeader, "StandardFont", "Appearance", VariableFontPageAndCategory)]
+    [InlineData(UserControlHeader, "ZPage", "(None)", "Public V As Long\nAttribute V.VB_VarProcData = \"ZPage\"\n")]
+    public void A_page_on_a_variable_writes_the_measured_VarProcData(string header, string page, string category, string expected)
     {
-        const string source = "Public V As Long\n";
-        var d = new Dialog(source) { PropertyPage = "StandardColor" };
-        d.CanApply.Should().BeFalse();
-        d.ShowsRefusal("Str.Dialog.ProcedureAttributes.Refused.VariablePropertyPage");
+        var d = new Dialog(header + VariablePageSource, caret: header.Length, prefixLength: header.Length,
+            propertyPages: header == UserControlHeader ? ["ZPage"] : []);
+        d.PropertyPage = page;
+        d.PropertyCategory = category == "(None)" ? d.None : category;
         d.Apply();
-        d.Text.Should().Be(source);
+        d.Text.ReplaceLineEndings("\n").Should().Be(header + expected);
+    }
+
+    [AvaloniaFact]
+    public void A_loaded_variable_page_and_category_are_shown()
+    {
+        var d = new Dialog("Public V As Long\nAttribute V.VB_VarProcData = \"StandardColor;Appearance\"\n");
+        d.PropertyPage.Should().Be("StandardColor");
+        d.PropertyCategory.Should().Be("Appearance");
+    }
+
+    [AvaloniaFact]
+    public void Clearing_a_variable_page_with_no_category_removes_the_line()
+    {
+        var d = new Dialog(VariableColorPage);
+        d.PropertyPage = d.None;
+        d.Apply();
+        d.Text.ReplaceLineEndings("\n").Should().Be(VariablePageSource);
     }
 
     [AvaloniaTheory]

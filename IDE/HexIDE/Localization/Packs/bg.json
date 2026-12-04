@@ -1557,7 +1557,6 @@
     "Str.Dialog.ProcedureAttributes.Refused.ProcedureId": "Идентификатор на процедурата: въведете име от списъка или цяло число от -2147483648 до 0 без интервали или знак плюс.",
     "Str.Dialog.ProcedureAttributes.Refused.ProcedureIdNegativeOrZero": "Идентификаторът на процедурата трябва да е отрицателно число или нула.",
     "Str.Dialog.ProcedureAttributes.ProcedureIdAssigned": "Този идентификатор на процедурата вече е присвоен на член „{0}“. Присвояването му на този член ще отмени предишната настройка.",
-    "Str.Dialog.ProcedureAttributes.Refused.VariablePropertyPage": "Страница със свойства: задаването на страница за променлива все още не се поддържа (#6282).",
     "Str.Dialog.ProcedureAttributes.Refused.PropertyCategory": "Категория на свойството: точка и запетая, кавички и управляващи знаци все още не се поддържат.",
     "Str.Dialog.ProcedureAttributes.Refused.PropertyData": "Страница със свойства и категория на свойството: записаната стойност на този член все още не може да се променя.",
     "Str.Dialog.ProcedureAttributes.Refused.HelpContextId": "Идентификаторът на помощния контекст трябва да е неотрицателно число.",

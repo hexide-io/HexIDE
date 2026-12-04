@@ -1558,7 +1558,6 @@
     "Str.Dialog.ProcedureAttributes.Refused.ProcedureIdNegativeOrZero": "Procedur-ID måste vara ett negativt tal eller noll.",
     "Str.Dialog.ProcedureAttributes.ProcedureIdAssigned": "Det här procedur-ID:t har redan tilldelats medlemmen ”{0}”. Om du tilldelar det till den här medlemmen upphävs den tidigare tilldelningen.",
     "Str.Dialog.ProcedureAttributes.Refused.DuplicateDataField": "Databindning: {0} är redan bunden till DataField. Det går ännu inte att flytta bindningen till en annan medlem (#6345).",
-    "Str.Dialog.ProcedureAttributes.Refused.VariablePropertyPage": "Egenskapssida: Det går ännu inte att tilldela en sida till en variabel (#6282).",
     "Str.Dialog.ProcedureAttributes.Refused.PropertyCategory": "Egenskapskategori: Semikolon, citattecken och styrtecken stöds ännu inte.",
     "Str.Dialog.ProcedureAttributes.Refused.PropertyData": "Egenskapssida och egenskapskategori: Det går ännu inte att ändra det sparade värdet för den här medlemmen.",
     "Str.Dialog.ProcedureAttributes.Refused.HelpContextId": "Hjälpkontext-ID måste vara ett icke-negativt tal.",

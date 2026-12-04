@@ -771,7 +771,6 @@
     "Str.Dialog.ProcedureAttributes.Refused.ProcedureIdNegativeOrZero": "过程 ID 必须是负数或零。",
     "Str.Dialog.ProcedureAttributes.ProcedureIdAssigned": "此过程 ID 已分配给成员“{0}”。将其分配给当前成员会使先前的设置失效。",
     "Str.Dialog.ProcedureAttributes.Refused.DuplicateDataField": "数据绑定：{0} 已绑定到 DataField。暂不支持将绑定移给其他成员（#6345）。",
-    "Str.Dialog.ProcedureAttributes.Refused.VariablePropertyPage": "属性页：暂不支持为变量设置属性页（#6282）。",
     "Str.Dialog.ProcedureAttributes.Refused.PropertyCategory": "属性类别：暂不支持分号、引号和控制字符。",
     "Str.Dialog.ProcedureAttributes.Refused.PropertyData": "属性页和属性类别：暂时无法更改此成员已保存的值。",
     "Str.Dialog.ProcedureAttributes.Refused.HelpContextId": "帮助上下文 ID 必须是非负数。",

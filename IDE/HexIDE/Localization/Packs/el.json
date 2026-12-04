@@ -1557,7 +1557,6 @@
     "Str.Dialog.ProcedureAttributes.Refused.ProcedureId": "Αναγνωριστικό διαδικασίας: εισαγάγετε ένα όνομα από τη λίστα ή έναν ακέραιο από -2147483648 έως 0 χωρίς κενά ή σύμβολο συν.",
     "Str.Dialog.ProcedureAttributes.Refused.ProcedureIdNegativeOrZero": "Το αναγνωριστικό διαδικασίας πρέπει να είναι αρνητικός αριθμός ή μηδέν.",
     "Str.Dialog.ProcedureAttributes.ProcedureIdAssigned": "Αυτό το αναγνωριστικό διαδικασίας έχει ήδη εκχωρηθεί στο μέλος «{0}». Αν το εκχωρήσετε σε αυτό το μέλος, η προηγούμενη εκχώρηση θα ακυρωθεί.",
-    "Str.Dialog.ProcedureAttributes.Refused.VariablePropertyPage": "Σελίδα ιδιοτήτων: ο ορισμός σελίδας για μεταβλητή δεν υποστηρίζεται ακόμη (#6282).",
     "Str.Dialog.ProcedureAttributes.Refused.PropertyCategory": "Κατηγορία ιδιότητας: το σύμβολο «;», τα εισαγωγικά και οι χαρακτήρες ελέγχου δεν υποστηρίζονται ακόμη.",
     "Str.Dialog.ProcedureAttributes.Refused.PropertyData": "Σελίδα ιδιοτήτων και κατηγορία ιδιότητας: η αποθηκευμένη τιμή αυτού του μέλους δεν μπορεί ακόμη να αλλάξει.",
     "Str.Dialog.ProcedureAttributes.Refused.HelpContextId": "Το αναγνωριστικό περιβάλλοντος βοήθειας πρέπει να είναι μη αρνητικός αριθμός.",

@@ -1557,7 +1557,6 @@
     "Str.Dialog.ProcedureAttributes.Refused.ProcedureId": "Procedure-id: voer een naam uit de lijst of een geheel getal tussen -2147483648 en 0 in, zonder spaties of plusteken.",
     "Str.Dialog.ProcedureAttributes.Refused.ProcedureIdNegativeOrZero": "De procedure-id moet een negatief getal of nul zijn.",
     "Str.Dialog.ProcedureAttributes.ProcedureIdAssigned": "Deze procedure-id is al toegewezen aan het lid ‘{0}’. Als u deze id aan dit lid toewijst, vervalt de vorige toewijzing.",
-    "Str.Dialog.ProcedureAttributes.Refused.VariablePropertyPage": "Eigenschappenpagina: er kan nog geen pagina aan een variabele worden toegewezen (#6282).",
     "Str.Dialog.ProcedureAttributes.Refused.PropertyCategory": "Eigenschapscategorie: puntkomma’s, aanhalingstekens en besturingstekens worden nog niet ondersteund.",
     "Str.Dialog.ProcedureAttributes.Refused.PropertyData": "Eigenschappenpagina en eigenschapscategorie: de opgeslagen waarde van dit lid kan nog niet worden gewijzigd.",
     "Str.Dialog.ProcedureAttributes.Refused.HelpContextId": "De help-context-id moet een niet-negatief getal zijn.",

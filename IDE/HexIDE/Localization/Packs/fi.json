@@ -742,7 +742,6 @@
     "Str.Dialog.ProcedureAttributes.Refused.ProcedureId": "Proseduurin ID: Syötä luettelossa oleva nimi tai kokonaisluku väliltä -2147483648–0 ilman välilyöntejä tai plusmerkkiä.",
     "Str.Dialog.ProcedureAttributes.Refused.ProcedureIdNegativeOrZero": "Proseduurin ID:n on oltava negatiivinen luku tai nolla.",
     "Str.Dialog.ProcedureAttributes.ProcedureIdAssigned": "Tämä proseduurin ID on jo määritetty jäsenelle ”{0}”. Sen määrittäminen tälle jäsenelle kumoaa aiemman määrityksen.",
-    "Str.Dialog.ProcedureAttributes.Refused.VariablePropertyPage": "Ominaisuussivu: Muuttujalle ei voi vielä määrittää sivua (#6282).",
     "Str.Dialog.ProcedureAttributes.Refused.PropertyCategory": "Ominaisuusluokka: Puolipisteitä, lainausmerkkejä ja ohjausmerkkejä ei vielä tueta.",
     "Str.Dialog.ProcedureAttributes.Refused.PropertyData": "Ominaisuussivu ja ominaisuusluokka: Tämän jäsenen tallennettua arvoa ei voi vielä muuttaa.",
     "Str.Dialog.ProcedureAttributes.Refused.HelpContextId": "Ohjeen konteksti-ID:n on oltava epänegatiivinen luku.",

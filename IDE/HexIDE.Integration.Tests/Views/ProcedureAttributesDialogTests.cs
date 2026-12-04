@@ -79,6 +79,40 @@ public class ProcedureAttributesDialogTests
         finally { window.Close(); view.DataContext = null; }
     }
 
+    [AvaloniaFact]
+    public async Task A_variable_page_in_an_unmeasured_PropertyPage_module_leaves_the_buffer_unchanged()
+    {
+        IDialog? opened = null;
+        var windows = Substitute.For<IWindowManager>();
+        windows.ShowDialog(Arg.Do<IDialog>(dialog => opened = dialog)).Returns(Task.FromResult(false));
+        var settings = Substitute.For<ISettingsService>();
+        settings.TabWidth.Returns(4);
+        var localization = Substitute.For<ILocalizationService>();
+        localization.GetString(Arg.Any<string>()).Returns(c => c.Arg<string>());
+        using var editor = new CodeEditorViewModel(windows, Substitute.For<IEditorService>(),
+            Substitute.For<IProjectService>(), Substitute.For<IEventBus>(), Substitute.For<ILspClient>(), settings,
+            Substitute.For<IStatusBarService>(), new BookmarkService(), new BreakpointService(),
+            Substitute.For<IDebugController>(), new RunScope(), localization);
+        var project = new ProjectDefinition(VBProjectType.Control, "P");
+        var module = ModuleDefinition.NewDesigner(project, "Page1", ModuleKind.PropertyPage,
+            HexIDE.Runtime.Components.PropertyPageRootClass.Instance);
+        module.UpdateCode(module.Code + "Public V As Long\r\n");
+        editor.Initialize(module);
+        var before = editor.Document.Text;
+
+        var command = editor.ProcedureAttributesDialogCommand;
+        command.CanExecute(null).Should().BeTrue();
+        command.Execute(null);
+        await command.ExecutionTask!;
+
+        var dialog = opened.Should().BeOfType<ProcedureAttributesViewModel>().Subject;
+        dialog.PropertyPage = "StandardColor";
+        dialog.CanApply.Should().BeFalse();
+        dialog.Refusal.Should().NotBeEmpty();
+        await dialog.ApplyChanges();
+        editor.Document.Text.Should().Be(before);
+    }
+
     [AvaloniaTheory]
     [InlineData(ModuleKind.ClassModule, "Public Function Total() As Long", "Total", "Total = 1", "End Function", null)]
     [InlineData(ModuleKind.StandardModule, "Sub Main()", "Main", "Debug.Print 1", "End Sub", null)]
