@@ -224,7 +224,7 @@ internal sealed class EditorLanguageFeatures : IDisposable
                 // is the measured case (#236) — and an ordinal compare then reads "same file" as "some
                 // other file", quietly sending this through the cross-file branch instead. #236's fix
                 // reached the diagnostics path and never reached this one.
-                if (LspDocumentUri.AreSame(loc.Uri, queries.NavigationDocumentUri))
+                if (IsThisDocument(loc.Uri, queries.NavigationDocumentUri))
                 {
                     // Same file — move caret directly
                     if (targetLine >= 1 && targetLine <= editor.Document.LineCount)
@@ -248,6 +248,37 @@ internal sealed class EditorLanguageFeatures : IDisposable
         catch (Exception ex)
         {
             Log.Debug("[{What}] {ErrorMessage}", what, ex.Message);
+        }
+    }
+
+    // A server may also name the file through its real path. clangd resolves links, so a file opened as
+    // /var/folders/... on macOS, where /var links to /private/var, comes back as /private/var/folders/...,
+    // and AreSame alone sent that through the cross-file branch (#6334). So both paths are followed through
+    // links, only here, on a navigation, since it reads the disk. A location names whatever path the server
+    // chooses, so the walk is LocalPath.Follow's, which touches nothing past a step that leaves this computer,
+    // not SourcePaths.SameSourcePath's, which contacts a network host (#6131).
+    private static bool IsThisDocument(string location, string? document)
+    {
+        if (LspDocumentUri.AreSame(location, document)) return true;
+        if (document is null
+            || !Uri.TryCreate(location, UriKind.Absolute, out var target) || !target.IsFile
+            || !Uri.TryCreate(document, UriKind.Absolute, out var open) || !open.IsFile)
+            return false;
+        return RealPath(target.LocalPath) is { } found && RealPath(open.LocalPath) is { } own
+            && HexIDE.IO.HostFilePath.Comparer.Equals(found, own);
+
+        // A path that isn't fully qualified isn't followed. Off Windows, a URI naming another machine reads as
+        // \\host\share\..., which would otherwise be taken as a file in the current folder.
+        static string? RealPath(string path)
+        {
+            if (!Path.IsPathFullyQualified(path)) return null;
+            try
+            {
+                return HexIDE.IO.LocalPath.Follow(HexIDE.IO.LocalPath.FullPath(path), null) is { Stays: true } followed
+                    ? HexIDE.IO.LocalPath.ExpandedIfLocal(followed.Path)
+                    : null;
+            }
+            catch (ArgumentException) { return null; }
         }
     }
 
