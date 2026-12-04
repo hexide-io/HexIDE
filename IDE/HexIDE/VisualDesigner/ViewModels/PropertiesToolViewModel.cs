@@ -11,6 +11,7 @@ using HexIDE.Runtime.Serialization;
 using Avalonia;
 using Avalonia.Controls.ApplicationLifetimes;
 using Avalonia.Data;
+using HexIDE.Runtime.BuiltinTypes;
 using HexIDE.Runtime.Components;
 using HexIDE.Utils;
 using HexIDE.VisualDesigner.Commands;
@@ -30,6 +31,8 @@ namespace HexIDE.VisualDesigner;
 
 public partial class PropertiesToolViewModel : Tool
 {
+    private sealed class PositionOverflowException(string message) : Exception(message);
+
     public IEventBus EventBus { get; }
     private readonly IWindowManager windowManager;
     private readonly ILocalizationService localization;
@@ -290,12 +293,21 @@ public partial class PropertiesToolViewModel : Tool
     /// container's ScaleMode, and a form's own size with its frame, in twips (#1636). The model holds pixels. The units come
     /// from the positions service the provider registered (#5758), and where it can't say, the row shows the model's value.
     /// </summary>
-    private object? Displayed(ComponentInstance instance, PropertyClass property) =>
-        DesignerClassCalls.IsPosition(property) && currentDocument?.FormDefinition is { } form
-        && instance.GetBoxedPropertyOrDefault(property) is double pixels
-        && DesignerClassCalls.ShownPosition(form, instance, property, pixels) is { } shown
-            ? shown.Value
-            : instance.GetBoxedPropertyOrDefault(property);
+    private object? Displayed(ComponentInstance instance, PropertyClass property)
+    {
+        var current = instance.GetBoxedPropertyOrDefault(property);
+        if (current is not double pixels || !DesignerClassCalls.IsPosition(property)
+            || currentDocument?.FormDefinition is not { } form
+            || DesignerClassCalls.ShownPosition(form, instance, property, pixels) is not { } shown)
+            return current;
+
+        // The row rounds to three decimals. Use the writer's precision to check that the position is a whole twip.
+        if (shown.Unit == "twips" && !ReferenceEquals(instance, form.Components[0])
+            && shown.Value == Math.Round(pixels * VBScaleModeExtensions.PixelToTwips, 6)
+            && ControlPositionText.FormatExponent(shown.Value) is { } exponent)
+            return exponent;
+        return shown.Value;
+    }
 
     private void OnSelectedPropertyChanged()
     {
@@ -478,6 +490,10 @@ public partial class PropertiesToolViewModel : Tool
             }
             else throw new Exception();
         }
+        catch (PositionOverflowException e)
+        {
+            windowManager.MessageBox(e.Message, icon: MessageBoxIcon.Warning).ListenErrors();
+        }
         catch (DataValidationException e)
         {
             windowManager.MessageBox(e.Message, icon: MessageBoxIcon.Error).ListenErrors();
@@ -543,7 +559,7 @@ public partial class PropertiesToolViewModel : Tool
         return refusal switch
         {
             DesignerClassCalls.PositionRefusal.Overflow =>
-                throw new DataValidationException(localization.GetString("Str.Tool.Properties.Overflow")),
+                throw new PositionOverflowException(localization.GetString("Str.Tool.Properties.Overflow")),
             DesignerClassCalls.PositionRefusal.InvalidValue =>
                 throw new DataValidationException(localization.GetString("Str.Tool.Properties.InvalidValue")),
             _ => pixels ?? throw new ArgumentOutOfRangeException(nameof(value)),

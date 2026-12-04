@@ -527,6 +527,7 @@ public class FormSerializer
         double pixels)
     {
         var twips = ToTwips(pixels);
+        var savedTwips = twips;
         if (instance.GetPropertyOrDefault(FormDeserializer.LoadedPositionsProperty) is { } positions
             && positions.TryGetValue(property, out var loaded))
         {
@@ -536,9 +537,13 @@ public class FormSerializer
                 vb.WriteVerbatimProperty(property.Name, [loaded.Line]);
                 return;
             }
-            twips = Math.Round(twips, MidpointRounding.ToEven);
+            savedTwips = Math.Round(twips, MidpointRounding.ToEven);
         }
-        vb.WriteProperty(property.Name, property.PropertyType, twips);
+        // The spelling follows the number written, which a loaded line rounds to whole twips (#6141).
+        if (ControlPositionText.FormatExponent(savedTwips) is { } exponent)
+            vb.WriteRawProperty(property.Name, exponent);
+        else
+            vb.WriteProperty(property.Name, property.PropertyType, savedTwips);
     }
 
     private static readonly string[] SSTabOwnOrder =

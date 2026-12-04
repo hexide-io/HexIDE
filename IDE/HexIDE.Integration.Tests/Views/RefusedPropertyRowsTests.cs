@@ -1,11 +1,14 @@
 using System.Linq;
+using System.Text.RegularExpressions;
 using Avalonia.Controls;
+using Avalonia.Headless;
 using Avalonia.Headless.XUnit;
 using Avalonia.Controls.Templates;
 using Avalonia.Data;
+using Avalonia.Input;
+using Avalonia.Input.Raw;
 using Avalonia.Threading;
 using Avalonia.VisualTree;
-using HexIDE.Automation;
 using HexIDE.Controls;
 using HexIDE.IDE;
 using HexIDE.Localization;
@@ -26,33 +29,50 @@ public class RefusedPropertyRowsTests
 
     // Width and refusal examples recorded in https://github.com/hexide-io/HexIDE/issues/4180.
     [AvaloniaTheory]
-    [InlineData("Width", "abc", 1215d, 81d, "Str.Tool.Properties.InvalidValue")]
+    [InlineData("Width", "abc", 1215d, 81d, "Str.Tool.Properties.InvalidValue", MessageBoxIcon.Error)]
     // #589 refuses a negative size; the row must come back in twips as well (#4180).
-    [InlineData("Width", "-10", 1215d, 81d, "Str.Tool.Properties.InvalidValue")]
-    [InlineData("TabIndex", "abc", 0, 0, "Str.Tool.Properties.InvalidValue")]
+    [InlineData("Width", "-10", 1215d, 81d, "Str.Tool.Properties.InvalidValue", MessageBoxIcon.Error)]
+    [InlineData("TabIndex", "abc", 0, 0, "Str.Tool.Properties.InvalidValue", MessageBoxIcon.Error)]
     // #5762, measured in https://github.com/hexide-io/HexIDE/pull/6133.
-    [InlineData("Left", "2147483648", 150d, 10d, "Str.Tool.Properties.Overflow")]
-    [InlineData("Left", "1e15", 150d, 10d, "Str.Tool.Properties.Overflow")]
-    [InlineData("Left", "1E+39", 150d, 10d, "Str.Tool.Properties.InvalidValue")]
+    [InlineData("Left", "2147483648", 150d, 10d, "Str.Tool.Properties.Overflow", MessageBoxIcon.Warning)]
+    [InlineData("Left", "1e15", 150d, 10d, "Str.Tool.Properties.Overflow", MessageBoxIcon.Warning)]
+    [InlineData("Left", "1E+39", 150d, 10d, "Str.Tool.Properties.InvalidValue", MessageBoxIcon.Error)]
     public void Enter_refusal_restores_the_rows_own_units(string property, string input, object shown, object stored,
-        string message) =>
-        Enter_value(property, input, shown, shown, stored, message);
+        string message, MessageBoxIcon icon) =>
+        Enter_value(property, input, shown, shown, stored, message, icon);
 
     // #5762, measured in https://github.com/hexide-io/HexIDE/pull/6133.
     [AvaloniaTheory]
-    [InlineData("Width", "300000", 1215d, 245745d)]
-    [InlineData("Left", "-300000", 150d, -245760d)]
-    [InlineData("Left", "2147483520", 150d, 245745d)]
-    public void Enter_clamps_the_value_and_shows_what_will_be_saved(string property, string input, double before, double after) =>
-        Enter_value(property, input, before, after, after / 15, null);
+    [InlineData("Width", "300000", 1215d, 245745d, "2.45745e5")]
+    [InlineData("Left", "-300000", 150d, -245760d, "-2.45760e5")]
+    [InlineData("Left", "2147483520", 150d, 245745d, "2.45745e5")]
+    public void Enter_clamps_the_value_and_shows_what_will_be_saved(
+        string property, string input, double before, double after, string shown) =>
+        Enter_value(property, input, before, shown, after / 15);
 
-    private static void Enter_value(string property, string input, object before, object shown, object stored, string? message)
+    // #6141, saved spellings and clamped row text measured in https://github.com/hexide-io/HexIDE/pull/6133.
+    [AvaloniaFact]
+    public void A_position_below_the_exponent_threshold_shows_decimal() =>
+        Enter_value("Left", null, 99990d, 99990d, 99990 / 15d, initialLeft: "99990");
+
+    [AvaloniaTheory]
+    [InlineData("1.00005e5")]
+    [InlineData("100005")]
+    public void Enter_sets_the_position_and_shows_exponent_text(string input) =>
+        Enter_value("Left", input, 150d, "1.00005e5", 100005 / 15d);
+
+    [AvaloniaFact]
+    public void Enter_on_unchanged_exponent_text_preserves_the_position() =>
+        Enter_value("Left", null, "2.45745e5", "2.45745e5", 245745 / 15d, initialLeft: "2.45745e5");
+
+    private static void Enter_value(string property, string? input, object before, object shown, object stored,
+        string? message = null, MessageBoxIcon icon = MessageBoxIcon.Error, string initialLeft = "150")
     {
-        const string source = """
+        string source = $"""
             VERSION 5.00
             Begin VB.Form Form1
                Begin VB.CommandButton Command1
-                  Left = 150
+                  Left = {initialLeft}
                   Width = 1215
                   Height = 495
                   TabIndex = 0
@@ -72,7 +92,7 @@ public class RefusedPropertyRowsTests
         designer.SelectedComponent = designer.AllComponents.Single(c => c.Name == "Command1");
         grid.FilterText = property;
         var row = grid.Properties.OfType<PropertyViewModel>().Single(p => p.Name == property);
-        row.Value.Should().Be(before);
+        var initialValue = row.Value;
         var view = new PropertiesToolView { DataContext = grid };
         var window = new Window { Content = view, Width = 400, Height = 400 };
         try
@@ -100,20 +120,28 @@ public class RefusedPropertyRowsTests
                 new Panel { Name = "PART_Panel" }.RegisterInNameScope(scope));
             window.UpdateLayout();
             var editor = box.GetVisualDescendants().OfType<TextBox>().Single();
-            editor.Text.Should().Be(before.ToString());
-            editor.Text = input;
-            UiAutomationDriver.PressKey(editor, "Enter", null).Success.Should().BeTrue();
+            var initialText = editor.Text;
+            editor.Focus().Should().BeTrue();
+            if (input is not null)
+            {
+                editor.SelectAll();
+                window.KeyTextInput(input);
+                editor.Text.Should().Be(input);
+            }
+            window.KeyPress(Key.Enter, RawInputModifiers.None, PhysicalKey.Enter, null);
             Dispatcher.UIThread.RunJobs();
+            designer.SelectedComponent.Instance.GetBoxedPropertyOrDefault(row.PropertyClass).Should().Be(stored);
+            initialValue.Should().Be(before);
+            initialText.Should().Be(before.ToString());
             row.Value.Should().Be(shown);
             editor.Text.Should().Be(shown.ToString());
-            designer.SelectedComponent.Instance.GetBoxedPropertyOrDefault(row.PropertyClass).Should().Be(stored);
             if (message is not null)
-                messages.Received(1).MessageBox(message, icon: MessageBoxIcon.Error);
+                messages.Received(1).MessageBox(message, icon: icon);
             else
             {
                 messages.ReceivedCalls().Should().NotContain(call => call.GetMethodInfo().Name == nameof(IWindowManager.MessageBox));
                 new FormSerializer().Serialize(form, "Form1.frm").frmText.Should().MatchRegex(
-                    $@"(?m)^ +{property} += +{shown}\r?$");
+                    $@"(?m)^ +{property} += +{Regex.Escape(shown.ToString()!)}\r?$");
             }
         }
         finally { window.Close(); }
