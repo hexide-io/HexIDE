@@ -1,6 +1,7 @@
 using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Input;
+using Avalonia.Interactivity;
 using HexIDE.Forms.ViewModels;
 
 namespace HexIDE.Forms.Views;
@@ -36,5 +37,16 @@ internal sealed class ProcedureDescriptionBox : TextBox
         // AcceptsReturn keeps all clipboard lines. Leave Enter to the dialog's default button.
         if (e.Key != Key.Enter)
             base.OnKeyDown(e);
+    }
+}
+
+internal sealed class ProcedureAttributesCheckBox : CheckBox
+{
+    protected override Type StyleKeyOverride => typeof(CheckBox);
+
+    protected override void OnAccessKey(RoutedEventArgs e)
+    {
+        Focus(NavigationMethod.Tab);
+        base.OnAccessKey(e);
     }
 }
