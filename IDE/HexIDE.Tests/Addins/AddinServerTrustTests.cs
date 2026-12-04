@@ -8,7 +8,7 @@ using Microsoft.Extensions.Logging.Abstractions;
 
 namespace HexIDE.Tests.Addins;
 
-public sealed class AddinServerTrustTests : IDisposable
+public sealed class AddinServerTrustTests : IAsyncLifetime
 {
     private readonly string _root = Path.Combine(Path.GetTempPath(), "hexide-server-trust-" + Guid.NewGuid().ToString("N"));
     private readonly ConsentStore _consent;
@@ -298,8 +298,12 @@ public sealed class AddinServerTrustTests : IDisposable
         File.Exists(Marker).Should().BeFalse();
     }
 
-    public void Dispose()
+    public ValueTask InitializeAsync() => ValueTask.CompletedTask;
+
+    // The fixture creates the router, so it disposes it, and with it any connection a test left open.
+    public async ValueTask DisposeAsync()
     {
+        await _router.DisposeAsync();
         _registry.Dispose();
         _diagnostics.Dispose();
         _events.Dispose();
