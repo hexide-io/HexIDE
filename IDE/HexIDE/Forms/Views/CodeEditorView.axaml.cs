@@ -213,6 +213,8 @@ public partial class CodeEditorView : UserControl
         }, () => true);
 
         InitializeComponent();
+        ObjectCombo.AddHandler(KeyDownEvent, OnNavigationComboKeyDown, Avalonia.Interactivity.RoutingStrategies.Tunnel);
+        ProcedureCombo.AddHandler(KeyDownEvent, OnNavigationComboKeyDown, Avalonia.Interactivity.RoutingStrategies.Tunnel);
         InstallReadOnlySections();
         // Commands explicitly addressed to the code window use the same pane-local route as keys and menus.
         AddHandler(CommandManager.CanExecuteEvent, (_, args) =>
@@ -253,6 +255,17 @@ public partial class CodeEditorView : UserControl
 
         TextEditor.TextArea.Caret.PositionChanged += OnCaretPositionChanged;
         TextEditor.TextArea.SelectionChanged += (_, _) => ResetSelectionChain();
+    }
+
+    private static void OnNavigationComboKeyDown(object? sender, KeyEventArgs e)
+    {
+        if (sender is not ComboBox { IsDropDownOpen: false } combo || e.KeyModifiers != KeyModifiers.None
+            || e.Key is not (Key.Down or Key.Up)) return;
+
+        // VB6 SP6 opens the list on Down and ignores Up. Avalonia would commit each step as a choice (#6298).
+        if (e.Key == Key.Down)
+            combo.IsDropDownOpen = true;
+        e.Handled = true;
     }
 
     private void ReplayUndo(bool redo)

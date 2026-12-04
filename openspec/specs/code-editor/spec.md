@@ -673,6 +673,17 @@ handler from being generated.
 - **WHEN** its handler is requested by double-click or by selecting Click in the Procedure box
 - **THEN** the caret goes to the existing handler below the header, or a new handler is generated if absent
 
+### Requirement: Event-handler searches match the full declaration name
+
+The Object box, Procedure box and designer double-click SHALL recognize an existing handler only when a `Sub`
+declaration's full name matches `<object>_<event>` ignoring case. [VB6 SP6 measurements](../../../docs/vb6-fidelity-oracle/the-procedure-a-designer-double-click-writes-for-each-control.md#what-the-code-window-counts-as-an-objects-event-procedure-2026-12-03-6297-6284-design-time-ide-sp6) (#6297).
+
+#### Scenario: A longer name or comment resembles a handler
+- **GIVEN** the form has `Private Sub Text1_ChangeColour()` or the comment `' Sub Text1_Change is gone`
+- **AND** `Text1_Change` has no declaration
+- **WHEN** the developer chooses `Text1` in the Object box or double-clicks it in the designer
+- **THEN** the code window creates `Private Sub Text1_Change()` and puts the caret on its blank body line
+
 ### Requirement: The Object box lists designer roots by kind
 
 The Object box SHALL list VB6 designer roots as `Form`, `UserControl`, `PropertyPage` or `MDIForm`,
@@ -683,11 +694,26 @@ Stubs for events offered by the root SHALL use that Object box entry as their pr
 - **WHEN** the developer selects `PropertyPage` in the Object box and `SelectionChanged` in the Procedure box
 - **THEN** the code window generates `Private Sub PropertyPage_SelectionChanged()` if the handler is absent
 
+### Requirement: A form's Object box omits Lines and Shapes
+
+The Object box of a `VB.Form` code window SHALL omit `VB.Line` and `VB.Shape` components, including array elements
+and controls inside containers. [VB6 SP6 measurements for a form with one Line or Shape](../../../docs/vb6-fidelity-oracle/the-procedure-a-designer-double-click-writes-for-each-control.md#what-choosing-an-object-in-the-code-windows-object-box-writes-2026-12-03-6261-design-time-ide-sp6) (#6283).
+Other designer code windows keep listing them, as before, until VB6's are measured.
+
+#### Scenario: A Line is the form's only control
+- **WHEN** the developer opens the Object box in the form's code window
+- **THEN** it lists `(General)` and `Form` in that order
+
+#### Scenario: A Shape on a UserControl is still listed, pending measurement
+- **WHEN** the developer opens the Object box in the UserControl's code window
+- **THEN** it lists the Shape's name
+
 ### Requirement: Choosing a form object opens an event procedure
 
 In a `VB.Form` code window, choosing the form or a VB-library control in the Object box SHALL open the first
 existing handler by event name, ignoring case, or write the designer double-click event's stub if there is no
 handler. The Procedure box SHALL select that event. [VB6 SP6 measurements](../../../docs/vb6-fidelity-oracle/the-procedure-a-designer-double-click-writes-for-each-control.md#what-choosing-an-object-in-the-code-windows-object-box-writes-2026-12-03-6261-design-time-ide-sp6).
+A menu SHALL offer `Click` as its only event, so the Object box opens or writes its handler too ([VB6 SP6 measurements](../../../docs/vb6-fidelity-oracle/the-procedure-a-designer-double-click-writes-for-each-control.md#what-the-code-window-counts-as-an-objects-event-procedure-2026-12-03-6297-6284-design-time-ide-sp6), #6284).
 
 #### Scenario: A Frame has no handler
 - **WHEN** the developer selects `Frame1` in the Object box
@@ -699,10 +725,29 @@ handler. The Procedure box SHALL select that event. [VB6 SP6 measurements](../..
 - **WHEN** the developer selects `Text1` in the Object box
 - **THEN** the Procedure box shows `Change`, the caret is at the end of the `Text1_Change` declaration line, and the text is unchanged
 
+#### Scenario: A menu has no handler
+- **WHEN** the developer selects `mnuFile` in the Object box
+- **THEN** the Procedure box shows `Click` and the code window writes `Private Sub mnuFile_Click()` with an empty body
+
+#### Scenario: A menu array element needs a Click handler
+- **WHEN** the developer chooses `Click` for `mnuItem` with `Index = 0`
+- **THEN** the code window writes `Private Sub mnuItem_Click(Index As Integer)` as measured in [#6284](https://github.com/hexide-io/HexIDE/issues/6284)
+
 #### Scenario: An unmeasured choice keeps today's behaviour (#6261)
 - **WHEN** the developer selects an array element with a handler, an object with no declared events, an ActiveX control,
   or any object in a UserControl, PropertyPage or MDIForm code window
 - **THEN** the code window leaves the text and caret alone
+
+### Requirement: Down opens a closed Object or Procedure box
+
+When the code window's Object or Procedure box has focus and its list is closed, unmodified Down SHALL open
+the list without changing the choice. Unmodified Up SHALL leave the list closed and preserve the choice.
+[VB6 SP6 measurements](../../../docs/vb6-fidelity-oracle/the-procedure-a-designer-double-click-writes-for-each-control.md#down-and-up-in-the-code-windows-closed-object-and-procedure-boxes-2026-12-03-6298-design-time-ide-sp6) (#6298).
+
+#### Scenario: Moving through the open list
+- **WHEN** the developer uses the arrow keys in the open list
+- **THEN** the highlight moves and the code stays as it was
+- **AND** Enter or clicking an item commits a choice, while Escape closes the list and preserves the original choice
 
 ### Requirement: New event handlers SHALL keep the caret in their body
 Selecting an event without a handler in the Procedure box SHALL generate its stub and place the caret on the

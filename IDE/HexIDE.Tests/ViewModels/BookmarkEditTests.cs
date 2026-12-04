@@ -104,5 +104,5 @@ public class BookmarkEditTests
     }
 
     private static int HeaderLines(CodeEditorViewModel editor) =>
-        FormCodeText.LineBreaks(editor.Document.GetText(0, editor.BufferPrefixLength));
+        HexIDE.Language.CodeBufferText.LineBreaks(editor.Document.GetText(0, editor.BufferPrefixLength));
 }
