@@ -238,7 +238,7 @@ Page Up and Page Down on a closed box; F4.
 
 **Not measured:** names that differ only in case; other punctuation; a UserControl's, PropertyPage's or MDIForm's Object box; a stub's place after `Rem`.
 
-**In HexIDE.** #6321 for the order; #6320 for the stub's place; #6297 for the double-click.
+**In HexIDE.** The order is followed since #6321, and the double-click since #6297. The stub's place is #6320.
 
 ## Where a new event procedure goes (2026-12-04, #6320, design-time, IDE, SP6)
 
