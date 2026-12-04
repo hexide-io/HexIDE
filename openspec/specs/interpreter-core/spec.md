@@ -442,6 +442,7 @@ necessary. Unmeasured LongLong array bounds, For counters and UDT layouts SHALL 
 ### Requirement: Control event declarations are checked when a form starts
 
 Before a form's declarations or Initialize run, the interpreter SHALL compare its collected control event Subs with the control class's event argument counts, plus one for an array element. An element's first parameter SHALL be ByRef Integer by effective type, including suffixes and DefType. Names and the event's own argument types/passing SHALL NOT be checked.
+The same check SHALL cover `Click` on menus, which declares zero event arguments.
 
 
 #### Scenario: An element retains a scalar handler
@@ -453,6 +454,11 @@ Measurements: [#4205](https://github.com/hexide-io/HexIDE/issues/4205), oracle P
 #### Scenario: A renamed or implicitly Integer index parameter
 - **WHEN** the element's Click handler takes `i As Integer`, `Index%`, or `Index` under `DefInt I`, by reference
 - **THEN** the handler accepts the event and receives Integer 0 when that element is clicked
+
+#### Scenario: A menu Click declaration has the wrong argument count
+Measurements: [#6284](https://github.com/hexide-io/HexIDE/issues/6284), oracle PR #6319.
+- **WHEN** execution enters a form with `Sub mnuFile_Click(X As Integer)` for a standalone menu or `Sub mnuItem_Click()` for a menu element with `Index = 0`, and the handler has a statement
+- **THEN** it raises the same compile error at the handler declaration before the form's own code runs
 
 
 ### Requirement: Source-class default members SHALL resolve at async value boundaries

@@ -285,6 +285,49 @@ public class EventStubTests : IDisposable
 
     private const string TextBox = "   Begin VB.TextBox Text1\r\n   End\r\n";
     private const string TextBoxArrayElement = "   Begin VB.TextBox Text1\r\n      Index = 0\r\n   End\r\n";
+    private const string Line = "   Begin VB.Line Line1\r\n   End\r\n";
+    private const string Shape = "   Begin VB.Shape Shape1\r\n   End\r\n";
+
+    // VB6 SP6's Object box omitted Line1 and Shape1 in hexide-io/HexIDE#6283 (oracle PR #6278).
+    [AvaloniaTheory]
+    [InlineData(Line)]
+    [InlineData(Shape)]
+    public void The_Object_box_omits_a_forms_Line_or_Shape(string control)
+    {
+        var vm = Open(ObjectBoxForm(control));
+
+        vm.ObjectNames.Should().Equal("(General)", "Form");
+    }
+
+    // The order isn't pinned: VB6 lists the entries alphabetically, and HexIDE keeps component order (#6321).
+    [AvaloniaFact]
+    public void The_Object_box_omits_only_a_forms_Line_and_Shape()
+    {
+        var vm = Open(ObjectBoxForm(TextBox + Line + Shape + "   Begin VB.CommandButton Command1\r\n   End\r\n"));
+
+        vm.ObjectNames[0].Should().Be("(General)");
+        vm.ObjectNames.Should().BeEquivalentTo(["(General)", "Form", "Text1", "Command1"]);
+    }
+
+    [AvaloniaFact]
+    public void The_Object_box_omits_a_forms_Line_control_array()
+    {
+        var vm = Open(ObjectBoxForm("   Begin VB.Line Line1\r\n      Index = 0\r\n   End\r\n" +
+            "   Begin VB.Line Line1\r\n      Index = 1\r\n   End\r\n"));
+
+        vm.ObjectNames.Should().Equal("(General)", "Form");
+    }
+
+    [AvaloniaFact]
+    public void The_Object_box_omits_a_forms_Line_and_Shape_inside_containers()
+    {
+        var vm = Open(ObjectBoxForm(
+            "   Begin VB.Frame Frame1\r\n      Begin VB.Line Line1\r\n      End\r\n   End\r\n" +
+            "   Begin VB.PictureBox Picture1\r\n      Begin VB.Shape Shape1\r\n      End\r\n   End\r\n"));
+
+        vm.ObjectNames.Should().Equal("(General)", "Form", "Frame1", "Picture1");
+    }
+    private const string Menu = "   Begin VB.Menu mnuFile\r\n   End\r\n";
 
     // VB6 SP6 IDE measurements in hexide-io/HexIDE#6261 (oracle PR #6278).
     [AvaloniaTheory]
@@ -384,11 +427,10 @@ public class EventStubTests : IDisposable
     [AvaloniaTheory]
     [InlineData("Shape", "Shape1")]
     [InlineData("Line", "Line1")]
-    [InlineData("Menu", "mnuFile")]
     public void Choosing_an_object_with_no_declared_events_leaves_the_code_and_caret_alone(string kind, string name)
     {
         var vm = Open(ObjectBoxForm($"   Begin VB.{kind} {name}\r\n   End\r\n"));
-        vm.ObjectNames.Should().Contain(name);
+        vm.ObjectNames.Should().NotContain(name);
         var before = vm.Document.Text;
         var caret = vm.CaretOffset;
 
@@ -397,6 +439,74 @@ public class EventStubTests : IDisposable
         vm.Document.Text.Should().Be(before);
         vm.CaretOffset.Should().Be(caret);
         vm.SelectedProcedure.Should().BeNull();
+    }
+
+    // VB6 SP6 IDE measurements in hexide-io/HexIDE#6284 (oracle PRs #6278 and #6319).
+    [AvaloniaFact]
+    public void Choosing_a_menu_in_the_Object_box_writes_its_Click_stub()
+    {
+        var vm = Open(ObjectBoxForm(Menu));
+        var before = vm.Document.Text.ReplaceLineEndings("\n");
+
+        vm.SelectedObject = "mnuFile";
+
+        const string declaration = "Private Sub mnuFile_Click()";
+        vm.Document.Text.ReplaceLineEndings("\n").Should().Be(before + $"\n{declaration}\n\nEnd Sub\n");
+        vm.CaretOffset.Should().Be(BlankLineIn(vm, declaration + "\r\n"));
+        vm.SelectedProcedure.Should().Be("Click");
+    }
+
+    [AvaloniaFact]
+    public void A_menus_Procedure_box_lists_only_Click()
+    {
+        var vm = Open(ObjectBoxForm(Menu));
+
+        vm.SelectedObject = "mnuFile";
+
+        vm.ProcedureNames.Should().Equal("Click");
+    }
+
+    [AvaloniaFact]
+    public void Choosing_Click_in_a_menu_array_elements_Procedure_box_writes_an_indexed_stub()
+    {
+        var vm = Open(ObjectBoxForm("   Begin VB.Menu mnuItem\r\n      Index = 0\r\n   End\r\n"));
+        var before = vm.Document.Text;
+        vm.SelectedObject = "mnuItem";
+        vm.ProcedureNames.Should().Contain("Click");
+
+        // Undo the Object box's automatic stub so the Procedure box has to write its own.
+        vm.Document.UndoStack.Undo();
+        vm.Document.Text.Should().Be(before);
+        vm.SelectedProcedure = null;
+
+        vm.SelectedProcedure = "Click";
+
+        vm.Document.Text.ReplaceLineEndings("\n").Should().EndWith(
+            "Private Sub mnuItem_Click(Index As Integer)\n\nEnd Sub\n");
+    }
+
+    [AvaloniaFact]
+    public async Task The_Object_and_Procedure_boxes_follow_the_caret_into_a_menu_Click_handler()
+    {
+        var lsp = Substitute.For<ILspClient>();
+        var vm = Open(ObjectBoxForm(Menu,
+            "\r\nPrivate Sub mnuFile_Click()\r\n    ' Existing handler\r\nEnd Sub\r\n"), lsp);
+        var before = vm.Document.Text;
+        var start = vm.Document.GetLineByOffset(before.IndexOf("Private Sub mnuFile_Click()", StringComparison.Ordinal)).LineNumber - 1;
+        var range = new HexIDE.Lsp.Messages.Range(new Position(start, 0), new Position(start + 2, 7));
+        lsp.IsRunning.Returns(true);
+        lsp.RequestDocumentSymbolsAsync(Arg.Any<string>(), Arg.Any<CancellationToken>()).Returns(
+            [new DocumentSymbol("mnuFile_Click", SymbolKind.Method, range, range)]);
+        await vm.RefreshSymbolsAsync();
+        Avalonia.Threading.Dispatcher.UIThread.RunJobs();
+
+        var body = before.IndexOf("    ' Existing handler", StringComparison.Ordinal);
+        vm.CaretOffset = body;
+
+        vm.SelectedObject.Should().Be("mnuFile");
+        vm.SelectedProcedure.Should().Be("Click");
+        vm.CaretOffset.Should().Be(body);
+        vm.Document.Text.Should().Be(before);
     }
 
     [AvaloniaFact]
@@ -428,6 +538,16 @@ public class EventStubTests : IDisposable
         vm.Document.Text.Should().Be(before);
         vm.CaretOffset.Should().Be(caret);
         vm.SelectedProcedure.Should().BeNull();
+    }
+
+    [AvaloniaFact]
+    public void The_Object_box_lists_a_UserControls_Shape()
+    {
+        var source = "VERSION 5.00\r\nBegin VB.UserControl UserControl1\r\n" + Shape + "End\r\n" +
+            "Attribute VB_Name = \"UserControl1\"\r\nOption Explicit\r\n";
+        var vm = Open(new FormDeserializer().Deserialize(Project, source, NullSink.Instance)!);
+
+        vm.ObjectNames.Should().Contain("Shape1");
     }
 
     [AvaloniaFact]
@@ -488,6 +608,86 @@ public class EventStubTests : IDisposable
         var vm = Open(form);
         navigate!(new CreateOrNavigateToSubEvent(form, "Command_one_Click", "Command_one", "Click"));
         vm.Document.Text.ReplaceLineEndings("\n").Should().Contain("Private Sub Command_one_Click(Index As Integer)\n");
+    }
+
+    // VB6 SP6 IDE measurements in https://github.com/hexide-io/HexIDE/issues/6297 (oracle PR #6319).
+    [AvaloniaTheory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void An_event_request_skips_a_procedure_with_a_longer_name(bool doubleClick)
+    {
+        var form = ObjectBoxForm(TextBox, "\r\nPrivate Sub Text1_ChangeColour()\r\n    ' Existing procedure\r\nEnd Sub\r\n");
+        var vm = Open(form);
+        var before = vm.Document.Text.ReplaceLineEndings("\n");
+
+        if (doubleClick) navigate!(new CreateOrNavigateToSubEvent(form, "Text1_Change", "Text1", "Change"));
+        else vm.SelectedObject = "Text1";
+
+        const string declaration = "Private Sub Text1_Change()";
+        vm.Document.Text.ReplaceLineEndings("\n").Should().Be(before + "\n" + declaration + "\n\nEnd Sub\n");
+        vm.CaretOffset.Should().Be(BlankLineIn(vm, declaration + "\r\n"));
+        if (!doubleClick) vm.SelectedProcedure.Should().Be("Change");
+    }
+
+    [AvaloniaTheory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void An_event_request_skips_a_comment_naming_the_handler(bool doubleClick)
+    {
+        var form = ObjectBoxForm(TextBox, "\r\n' Sub Text1_Change is gone\r\n");
+        var vm = Open(form);
+        var before = vm.Document.Text.ReplaceLineEndings("\n");
+
+        if (doubleClick) navigate!(new CreateOrNavigateToSubEvent(form, "Text1_Change", "Text1", "Change"));
+        else vm.SelectedObject = "Text1";
+
+        const string declaration = "Private Sub Text1_Change()";
+        vm.Document.Text.ReplaceLineEndings("\n").Should().StartWith(before).And.EndWith(declaration + "\n\nEnd Sub\n");
+        vm.CaretOffset.Should().Be(BlankLineIn(vm, declaration + "\r\n"));
+        if (!doubleClick) vm.SelectedProcedure.Should().Be("Change");
+    }
+
+    [AvaloniaFact]
+    public void The_Procedure_box_skips_a_procedure_with_a_longer_name()
+    {
+        const string click = "Private Sub Text1_Click()";
+        var vm = Open(ObjectBoxForm(TextBox, "\r\n" + click + "\r\n    ' Existing handler\r\nEnd Sub\r\n" +
+            "\r\nPrivate Sub Text1_KeyDownHandler()\r\n    ' Existing procedure\r\nEnd Sub\r\n"));
+        var before = vm.Document.Text;
+
+        vm.SelectedObject = "Text1";
+
+        vm.SelectedProcedure.Should().Be("Click");
+        vm.Document.Text.Should().Be(before);
+        vm.CaretOffset.Should().Be(before.IndexOf(click, StringComparison.Ordinal) + click.Length);
+
+        vm.SelectedProcedure = "KeyDown";
+
+        const string declaration = "Private Sub Text1_KeyDown(KeyCode As Integer, Shift As Integer)";
+        vm.Document.Text.ReplaceLineEndings("\n").Should()
+            .Be(before.ReplaceLineEndings("\n") + "\n" + declaration + "\n\nEnd Sub\n");
+        vm.CaretOffset.Should().Be(BlankLineIn(vm, declaration + "\r\n"));
+        vm.SelectedProcedure.Should().Be("KeyDown");
+    }
+
+    [AvaloniaTheory]
+    [InlineData("Private Sub Text1_Change()", "Change")]
+    [InlineData("Public Sub Text1_Change()", "Change")]
+    [InlineData("Sub Text1_Change()", "Change")]
+    [InlineData("Private Static Sub Text1_Change()", "Change")]
+    [InlineData("Private Sub Text1_Change ()", "Change")]
+    [InlineData("Private Sub Text1_KeyDown(KeyCode As Integer, _\r\n    Shift As Integer)", "KeyDown")]
+    public void The_Object_box_navigates_to_an_exact_handler_declaration(string declaration, string eventName)
+    {
+        var vm = Open(ObjectBoxForm(TextBox, "\r\n" + declaration + "\r\n    ' Existing handler\r\nEnd Sub\r\n"));
+        var before = vm.Document.Text;
+        var line = vm.Document.GetLineByOffset(before.IndexOf(declaration, StringComparison.Ordinal));
+
+        vm.SelectedObject = "Text1";
+
+        vm.Document.Text.Should().Be(before);
+        vm.CaretOffset.Should().Be(line.EndOffset);
+        vm.SelectedProcedure.Should().Be(eventName);
     }
 
     // A UserControl's root offers its own events, with the arguments VB6's stubs declare (measured on VB6 SP6, #1632). It

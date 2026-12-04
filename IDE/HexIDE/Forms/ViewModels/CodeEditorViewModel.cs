@@ -5,6 +5,7 @@ using System.Collections.ObjectModel;
 using System.Linq;
 using System.ComponentModel;
 using System.Text;
+using System.Text.RegularExpressions;
 using System.Threading;
 using System.Threading.Tasks;
 using Avalonia.Media.Imaging;
@@ -1301,9 +1302,12 @@ public partial class CodeEditorViewModel : BaseEditorWindowViewModel, ISearchabl
         // takes that return, and it still needs "(General)" selected rather than left null.
         SelectedObject = GeneralObject;
         if (formDefinition is null) return;
+        var isVbForm = formDefinition.Components.FirstOrDefault()?.BaseClass.VBTypeName == "VB.Form";
         var names = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
         foreach (var component in formDefinition.Components)
         {
+            // VB6 SP6's Form Object box leaves out Line and Shape (#6283).
+            if (isVbForm && component.BaseClass.VBTypeName is "VB.Line" or "VB.Shape") continue;
             var name = ReferenceEquals(component, formDefinition.Components[0]) && RootEventPrefix is { } prefix
                 ? prefix
                 : component.GetPropertyOrDefault(VBProperties.NameProperty);
@@ -2960,12 +2964,25 @@ public partial class CodeEditorViewModel : BaseEditorWindowViewModel, ISearchabl
         while (start < Document.TextLength)
         {
             var match = Document.IndexOf(searchText, start, Document.TextLength - start, StringComparison.OrdinalIgnoreCase);
-            if (match < 0 || !IsReadOnlyRegion(match, searchText.Length))
+            if (match < 0) break;
+            var end = match + searchText.Length;
+            if (!IsReadOnlyRegion(match, searchText.Length) && IsEventHandlerDeclaration(match, end))
                 return match;
-            start = match + searchText.Length;
+            start = end;
         }
         return -1;
     }
+
+    private bool IsEventHandlerDeclaration(int subOffset, int nameEnd)
+    {
+        var line = Document.GetLineByOffset(subOffset);
+        return (nameEnd == line.EndOffset ||
+                (nameEnd < line.EndOffset && Document.GetCharAt(nameEnd) is '(' or ' ' or '\t')) &&
+            EventHandlerDeclarationPrefix().IsMatch(Document.GetText(line.Offset, subOffset - line.Offset));
+    }
+
+    [GeneratedRegex(@"^\s*(?:(?:Private|Public|Friend)\s+)?(?:Static\s+)?$", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant)]
+    private static partial Regex EventHandlerDeclarationPrefix();
 
     private void InsertEventHandlerStub(string objectName, string eventName)
     {
