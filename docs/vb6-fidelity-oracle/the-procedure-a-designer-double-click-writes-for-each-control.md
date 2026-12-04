@@ -224,7 +224,7 @@ Page Up and Page Down on a closed box; F4.
 | `Private Sub Text1_Click()` holding a comment, `End Sub`, then `' trailing comment` | `Text1` in the Object box, which went to `Text1_Click` and wrote nothing; then `Change` in the Procedure box | **at the top,** after `Option Explicit` and an empty line, with an empty line after `End Sub` and before `Private Sub Text1_Click()` |
 
 - **After a trailing comment the stub follows it directly,** through the Object box, as the section above found for one comment.
-- **The Procedure box put the stub elsewhere: above the existing procedure, not at the end.** The section above saw the Procedure box write `Text1_KeyDown` at the end, below `Text1_Click` and `Text1_KeyDownHandler`, with no trailing comment. These rows don't say what decides between the two, and **no rule is read from them.**
+- **The Procedure box put the stub elsewhere: above the existing procedure, not at the end.** The section above saw the Procedure box write `Text1_KeyDown` at the end, below `Text1_Click` and `Text1_KeyDownHandler`, with no trailing comment. These rows don't say what decides between the two, and **no rule is read from them.** The next section measured the rule.
 
 **The double-click, 2026-12-03.** `Form1` held `Text1` and the code below after `Option Explicit`.
 
@@ -239,3 +239,58 @@ Page Up and Page Down on a closed box; F4.
 **Not measured:** names that differ only in case; other punctuation; a UserControl's, PropertyPage's or MDIForm's Object box; a stub's place after `Rem`.
 
 **In HexIDE.** #6321 for the order; #6320 for the stub's place; #6297 for the double-click.
+
+## Where a new event procedure goes (2026-12-04, #6320, design-time, IDE, SP6)
+
+**The question.** The section above saw the Procedure box put a new stub at the end once and above the existing
+procedure once, and read no rule from it. What decides where VB6 writes a new event procedure?
+
+**The probe.** The same driver and guest as the sections above, one fresh vb6.exe per case, each a Standard EXE loaded
+from disk. `Form1` held `Text1`, and a second TextBox `Text2` or a Timer `Timer1` where the table names one. After
+`Option Explicit` and an empty line, it held the procedures listed, in that order, each holding a comment, with an
+empty line between them.
+- **The caret:** Ctrl+Home, then Down, put it in the body of the procedure the table names. Both boxes were read to
+  confirm it.
+- **The choice:** the Procedure box was reached with Ctrl+F2 and Tab, opened with Alt+Down, and chosen with Home, or a
+  letter, and Enter. The Object box and the double-click were driven as in the sections above.
+- **What was read:** both boxes, then the code window's text, copied, and the saved form.
+
+| The procedures before | The caret in | The choice | Where the new procedure went |
+|---|---|---|---|
+| `Text1_KeyUp`, `Text1_Click` | `Text1_Click` | Procedure box: `Change` | first, above `Text1_KeyUp` |
+| `Text1_Click`, `Text1_KeyUp` | `Text1_Click` | Procedure box: `KeyDown` | between `Text1_Click` and `Text1_KeyUp` |
+| `Text1_Click`, `Text1_KeyUp` | `Text1_KeyUp` | Procedure box: `Change` | first, above `Text1_Click` |
+| `Text2_Click`, `Text1_KeyUp` | `Text1_KeyUp` | Procedure box: `Change` | first, above `Text2_Click` |
+| `Text2_Change`, `Text1_KeyUp` | `Text1_KeyUp` | Procedure box: `Click` | first, above `Text2_Change` |
+| `Text1_Click`, then the comment line `' about KeyUp` directly above `Text1_KeyUp` | `Text1_Click` | Procedure box: `KeyDown` | between `Text1_Click` and the comment, which stayed above `Text1_KeyUp` |
+| `Zed()`, a procedure of no object, then `Text1_KeyUp` | `Text1_KeyUp` | Procedure box: `Change` | between `Zed` and `Text1_KeyUp` |
+| `Form_Unload` | `Form_Unload` | Procedure box: `Activate` | first, above `Form_Unload` |
+| `Timer1_Timer` | not moved after the code window opened | Object box: `Text1` | first, above `Timer1_Timer` |
+| `Timer1_Timer` | none: the designer had focus | a double-click on `Text1` | first, above `Timer1_Timer` |
+
+Where a new procedure went above another, VB6 wrote it, then an empty line, at the place that procedure, or the comment
+over it, had begun. The empty line above that place stayed above the new procedure.
+
+**What the rows settle:**
+- **VB6 writes a new event procedure above the first event procedure, in file order, whose name sorts after its own.**
+  With none, it goes at the end, as the sections above found.
+- **The caret doesn't decide it.** Rows 2 and 3 have the caret in different procedures, and each gives the place the
+  rule gives.
+- **Whole names are compared, across objects.** `Text1_Click` went above `Text2_Change`. Comparing event names alone
+  would have put it below, after `Text2_Change`, and comparing only `Text1`'s procedures would have put it after
+  `Text1_KeyUp`.
+- **Only event procedures count, the form's included.** `Zed` and the section above's `Text1_KeyDownHandler` and
+  `Text1_ChangeColour` sort after the new names, and VB6 passed over each. `Form_Unload` counted.
+- **A comment directly above that procedure stays with it.**
+- **The Object box and a designer double-click follow the same rule** as the Procedure box.
+
+**This explains the section above's Procedure box rows.** `Text1_KeyDown` went at the end because only `Text1_Click`
+was an event procedure, and it sorts before. `Text1_Change` went above `Text1_Click` because `Click` sorts after.
+
+**Not measured:**
+- names that differ only in case, or hold characters other than letters, digits and `_`;
+- a comment over that procedure that is more than one line, or has an empty line below it;
+- a UserControl's or PropertyPage's code window;
+- Add Procedure.
+
+**In HexIDE.** #6320.
