@@ -322,6 +322,60 @@ public class ProcedureAttributesDialogTests
         Pump();
     }
 
+    [AvaloniaTheory]
+    [InlineData("")]
+    [InlineData("ab")]
+    public void Description_spans_the_same_column_as_Name(string text)
+    {
+        const string source = "Public Sub Total()\nEnd Sub\n";
+        var dialog = CreateSizedDialog(source, out _);
+        dialog.SetRenderScaling(1.5);
+        var view = (ProcedureAttributesView)dialog.Content!;
+        try
+        {
+            dialog.Show();
+            Pump();
+            var description = view.FindControl<TextBox>("DescriptionBox")!;
+            var name = view.FindControl<ComboBox>("MemberName")!;
+            if (text.Length != 0)
+            {
+                description.Focus().Should().BeTrue();
+                dialog.KeyTextInput(text);
+                Pump();
+            }
+
+            description.Text.Should().Be(text);
+            description.Bounds.Width.Should().Be(name.Bounds.Width);
+        }
+        finally { dialog.Close(); }
+    }
+
+    [AvaloniaFact]
+    public void A_long_description_wraps_rather_than_widening_the_dialog()
+    {
+        const string source = "Public Sub Total()\nEnd Sub\n";
+        var dialog = CreateSizedDialog(source, out _);
+        dialog.SetRenderScaling(1.5);
+        var view = (ProcedureAttributesView)dialog.Content!;
+        try
+        {
+            dialog.Show();
+            Pump();
+            var description = view.FindControl<TextBox>("DescriptionBox")!;
+            var width = dialog.ClientSize.Width;
+            var height = description.Bounds.Height;
+            var text = string.Join(" ", Enumerable.Repeat("word", 51));
+            description.Focus().Should().BeTrue();
+            dialog.KeyTextInput(text);
+            Pump();
+
+            description.Text.Should().Be(text);
+            dialog.ClientSize.Width.Should().Be(width);
+            description.Bounds.Height.Should().BeGreaterThan(height);
+        }
+        finally { dialog.Close(); }
+    }
+
     // A member whose flags can't be read opens the dialog with their explanation showing. The dialog sizes to its content,
     // so the explanation has to wrap under the fields: measured at full length, it widened the dialog to fit (#6085).
     [AvaloniaFact]
@@ -335,13 +389,7 @@ public class ProcedureAttributesDialogTests
 
     private static double OpenedWidth(string source, out string refusal)
     {
-        Dictionary<string, string> english;
-        using (var stream = Avalonia.Platform.AssetLoader.Open(new Uri("avares://HexIDE/Localization/Packs/en.json")))
-            english = System.Text.Json.JsonSerializer.Deserialize(stream, LocalizationJsonContext.Default.LanguagePackRecord)!.Strings!;
-        var localization = Substitute.For<ILocalizationService>();
-        localization.GetString(Arg.Any<string>()).Returns(c => english.GetValueOrDefault(c.Arg<string>(), c.Arg<string>()));
-        var vm = new ProcedureAttributesViewModel(source, 0, 0, (_, _) => true, localization, []);
-        var window = new Window { Content = new ProcedureAttributesView { DataContext = vm }, SizeToContent = SizeToContent.WidthAndHeight };
+        var window = CreateSizedDialog(source, out var vm);
         try
         {
             window.Show();
@@ -350,6 +398,20 @@ public class ProcedureAttributesDialogTests
             return window.ClientSize.Width;
         }
         finally { window.Close(); }
+    }
+
+    private static Window CreateSizedDialog(string source, out ProcedureAttributesViewModel vm)
+    {
+        Dictionary<string, string> english;
+        using (var stream = Avalonia.Platform.AssetLoader.Open(new Uri("avares://HexIDE/Localization/Packs/en.json")))
+            english = System.Text.Json.JsonSerializer.Deserialize(stream, LocalizationJsonContext.Default.LanguagePackRecord)!.Strings!;
+        var localization = Substitute.For<ILocalizationService>();
+        localization.GetString(Arg.Any<string>()).Returns(c => english.GetValueOrDefault(c.Arg<string>(), c.Arg<string>()));
+        vm = new ProcedureAttributesViewModel(source, 0, 0, (_, _) => true, localization, []);
+        var window = new Window { Content = new ProcedureAttributesView { DataContext = vm }, SizeToContent = SizeToContent.WidthAndHeight };
+        foreach (var (key, value) in english)
+            window.Resources[key] = value;
+        return window;
     }
 
     private static void Pump()

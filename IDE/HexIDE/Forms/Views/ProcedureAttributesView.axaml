@@ -9,9 +9,9 @@
             <Label Content="{DynamicResource Str.Dialog.ProcedureAttributes.Name}" Target="{CompiledBinding #MemberName}" />
             <ComboBox Name="MemberName" ItemsSource="{CompiledBinding Members}" SelectedItem="{CompiledBinding SelectedName, Mode=OneWay}" SelectionChanged="MemberNameChanged" HorizontalAlignment="Stretch" />
             <Label Content="{DynamicResource Str.Dialog.ProcedureAttributes.Description}" Target="{CompiledBinding #DescriptionBox}" />
-            <!-- MaxWidth for the same reason as RefusalText's below: a long description wraps rather than widening the
-                 dialog, which sizes to its content. 319 is the fields' width at the view's MinWidth. -->
-            <views:ProcedureDescriptionBox Name="DescriptionBox" Text="{CompiledBinding Description, Mode=TwoWay}" AcceptsReturn="True" TextWrapping="Wrap" MinHeight="70" MaxWidth="319" HorizontalAlignment="Left" />
+            <!-- The box stretches across the field column. MaxWidth wraps a long description so it can't widen the
+                 size-to-content dialog, as with RefusalText below. 319 is the fields' width at the view's MinWidth. -->
+            <views:ProcedureDescriptionBox Name="DescriptionBox" Text="{CompiledBinding Description, Mode=TwoWay}" AcceptsReturn="True" TextWrapping="Wrap" MinHeight="70" MaxWidth="319" HorizontalAlignment="Stretch" />
             <Label Content="{DynamicResource Str.Dialog.ProcedureAttributes.HelpContextId}" Target="{CompiledBinding #HelpId}" />
             <NumericUpDown Name="HelpId" Value="{CompiledBinding HelpContextId, Mode=TwoWay}" FormatString="0" Increment="1" />
             <Expander Header="{DynamicResource Str.Dialog.ProcedureAttributes.Advanced}" IsExpanded="{CompiledBinding Advanced, Mode=TwoWay}" HorizontalContentAlignment="Stretch">
