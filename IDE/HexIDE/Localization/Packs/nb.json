@@ -1561,7 +1561,7 @@
     "Str.Dialog.ProcedureAttributes.Refused.PropertyData": "Egenskapsside og egenskapskategori: Den lagrede verdien for dette medlemmet kan foreløpig ikke endres.",
     "Str.Dialog.ProcedureAttributes.Refused.HelpContextId": "Hjelpekontekst-ID må være et ikke-negativt tall.",
     "Str.Dialog.ProcedureAttributes.Refused.Flags": "Skjul dette medlemmet og Standard for brukergrensesnitt: Flaggverdien til dette medlemmet kan foreløpig ikke leses, så disse valgene kan ikke endres.",
-    "Str.Dialog.ProcedureAttributes.Refused.DuplicateDataField": "Databinding: {0} er allerede bundet til DataField. Bindingen kan foreløpig ikke flyttes til et annet medlem (#6345).",
+    "Str.Dialog.ProcedureAttributes.DataFieldAssigned": "Bare én egenskap per modul kan bindes til DataField. Egenskapen «{0}» er allerede bundet til det. Hvis du velger dette attributtet, oppheves den forrige innstillingen.",
     "Str.Dialog.ProcedureAttributes.Refused.DataBindingFlags": "Databinding: Dette medlemmet har valgte bindingsalternativer, men er ikke bundet til data. Disse flaggene kan foreløpig ikke endres.",
     "Str.Dialog.ProcedureAttributes.Title": "Prosedyreattributter",
     "Str.Dialog.ProcedureAttributes.Name": "_Navn:",

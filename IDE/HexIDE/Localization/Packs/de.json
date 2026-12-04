@@ -765,7 +765,7 @@
     "Str.Dialog.ProcedureAttributes.Refused.PropertyCategory": "Eigenschaftskategorie: Semikolons, Anführungszeichen und Steuerzeichen werden noch nicht unterstützt.",
     "Str.Dialog.ProcedureAttributes.Refused.PropertyData": "Eigenschaftenseite und Eigenschaftskategorie: Der gespeicherte Wert dieses Mitglieds kann noch nicht geändert werden.",
     "Str.Dialog.ProcedureAttributes.Refused.HelpContextId": "Die Hilfekontext-ID muss eine nichtnegative Zahl sein.",
-    "Str.Dialog.ProcedureAttributes.Refused.DuplicateDataField": "Datenbindung: {0} ist bereits an DataField gebunden. Die Bindung kann noch nicht auf ein anderes Mitglied übertragen werden (#6345).",
+    "Str.Dialog.ProcedureAttributes.DataFieldAssigned": "Pro Modul kann nur eine Eigenschaft an DataField gebunden sein. Die Eigenschaft „{0}“ ist bereits daran gebunden. Wenn Sie dieses Attribut auswählen, wird die vorherige Einstellung aufgehoben.",
     "Str.Dialog.ProcedureAttributes.Refused.DataBindingFlags": "Datenbindung: Für dieses Mitglied sind Optionen gesetzt, obwohl es nicht datengebunden ist. Diese Flags lassen sich noch nicht bearbeiten.",
     "Str.Dialog.ProcedureAttributes.Refused.Flags": "Dieses Mitglied ausblenden und Benutzeroberflächenstandard: Der Flagwert dieses Mitglieds kann noch nicht gelesen werden. Die beiden Optionen lassen sich daher nicht ändern.",
     "Str.Dialog.ProcedureAttributes.Title": "Prozedurattribute",

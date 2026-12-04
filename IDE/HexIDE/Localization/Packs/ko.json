@@ -1561,7 +1561,7 @@
     "Str.Dialog.ProcedureAttributes.Refused.PropertyData": "속성 페이지 및 속성 범주: 이 멤버의 저장된 값은 아직 변경할 수 없습니다.",
     "Str.Dialog.ProcedureAttributes.Refused.HelpContextId": "도움말 컨텍스트 ID는 0 이상의 숫자여야 합니다.",
     "Str.Dialog.ProcedureAttributes.Refused.Flags": "이 멤버 숨기기 및 사용자 인터페이스 기본값: 이 멤버의 플래그 값을 아직 읽을 수 없어 두 설정을 변경할 수 없습니다.",
-    "Str.Dialog.ProcedureAttributes.Refused.DuplicateDataField": "데이터 바인딩: {0}은(는) 이미 DataField에 바인딩되어 있습니다. 이 바인딩을 다른 멤버로 옮기는 기능은 아직 지원되지 않습니다(#6345).",
+    "Str.Dialog.ProcedureAttributes.DataFieldAssigned": "모듈당 하나의 속성만 DataField에 바인딩할 수 있습니다. ‘{0}’ 속성이 이미 DataField에 바인딩되어 있습니다. 이 특성을 선택하면 이전 설정이 취소됩니다.",
     "Str.Dialog.ProcedureAttributes.Refused.DataBindingFlags": "데이터 바인딩: 이 멤버에 바인딩 옵션이 설정되어 있지만 데이터에 바인딩되어 있지 않습니다. 이 플래그는 아직 변경할 수 없습니다.",
     "Str.Dialog.ProcedureAttributes.Title": "프로시저 특성",
     "Str.Dialog.ProcedureAttributes.Name": "이름:",

@@ -1561,7 +1561,7 @@
     "Str.Dialog.ProcedureAttributes.Refused.PropertyData": "Strona właściwości i kategoria właściwości: zapisanej wartości tej składowej nie można jeszcze zmienić.",
     "Str.Dialog.ProcedureAttributes.Refused.HelpContextId": "Identyfikator kontekstu pomocy musi być liczbą nieujemną.",
     "Str.Dialog.ProcedureAttributes.Refused.Flags": "Ukryj tę składową i Domyślna składowa interfejsu użytkownika: wartości flag tej składowej nie można jeszcze odczytać, więc nie można zmienić tych ustawień.",
-    "Str.Dialog.ProcedureAttributes.Refused.DuplicateDataField": "Powiązanie danych: składowa {0} jest już powiązana z DataField. Przeniesienie tego powiązania do innej składowej nie jest jeszcze obsługiwane (#6345).",
+    "Str.Dialog.ProcedureAttributes.DataFieldAssigned": "Tylko jedna właściwość w module może być powiązana z DataField. Właściwość „{0}” jest już z nim powiązana. Wybranie tego atrybutu anuluje poprzednie ustawienie.",
     "Str.Dialog.ProcedureAttributes.Refused.DataBindingFlags": "Powiązanie danych: dla tej składowej ustawiono opcje powiązania, chociaż nie jest ona powiązana z danymi. Tych flag nie można jeszcze zmieniać.",
     "Str.Dialog.ProcedureAttributes.Title": "Atrybuty procedury",
     "Str.Dialog.ProcedureAttributes.Name": "_Nazwa:",

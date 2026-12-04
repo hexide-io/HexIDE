@@ -262,21 +262,160 @@ public class ProcedureAttributesViewModelTests
             InsertAfterFirstLine(source, $"Attribute Total.{attribute} = \"440\"\n"));
     }
 
+    // VB6 SP6's tick, prompt and saved flags were measured in oracle PRs #6274 (OK) and #6346 (Cancel).
+    private static readonly (string Source, string Moved, string BoundOnly)[] DataFieldMoves =
+    [
+        (
+            "Public Owner As Long\nAttribute Owner.VB_VarMemberFlags = \"24\"\n" + PropertySource,
+            "Public Owner As Long\nAttribute Owner.VB_VarMemberFlags = \"4\"\n"
+                + "Public Property Get Total() As Long\nAttribute Total.VB_MemberFlags = \"24\"\n    Total = 1\nEnd Property\n"
+                + "Public Property Let Total(ByVal Value As Long)\nEnd Property\n",
+            "Public Owner As Long\nAttribute Owner.VB_VarMemberFlags = \"24\"\n"
+                + "Public Property Get Total() As Long\nAttribute Total.VB_MemberFlags = \"4\"\n    Total = 1\nEnd Property\n"
+                + "Public Property Let Total(ByVal Value As Long)\nEnd Property\n"
+        ),
+        (
+            "Public Property Get Owner() As Long\nAttribute Owner.VB_MemberFlags = \"24\"\nEnd Property\n" + PropertySource,
+            "Public Property Get Owner() As Long\nAttribute Owner.VB_MemberFlags = \"4\"\nEnd Property\n"
+                + "Public Property Get Total() As Long\nAttribute Total.VB_MemberFlags = \"24\"\n    Total = 1\nEnd Property\n"
+                + "Public Property Let Total(ByVal Value As Long)\nEnd Property\n",
+            "Public Property Get Owner() As Long\nAttribute Owner.VB_MemberFlags = \"24\"\nEnd Property\n"
+                + "Public Property Get Total() As Long\nAttribute Total.VB_MemberFlags = \"4\"\n    Total = 1\nEnd Property\n"
+                + "Public Property Let Total(ByVal Value As Long)\nEnd Property\n"
+        ),
+        (
+            "Public Total As Long, Owner As Long\nAttribute Owner.VB_VarMemberFlags = \"24\"\n",
+            "Public Total As Long, Owner As Long\nAttribute Total.VB_VarMemberFlags = \"24\"\nAttribute Owner.VB_VarMemberFlags = \"4\"\n",
+            "Public Total As Long, Owner As Long\nAttribute Total.VB_VarMemberFlags = \"4\"\nAttribute Owner.VB_VarMemberFlags = \"24\"\n"
+        )
+    ];
+
+    public static TheoryData<string, string> MovedDataFieldCases => new(DataFieldMoves.Select(row => (row.Source, row.Moved)));
+    public static TheoryData<string, string> BoundOnlyCases => new(DataFieldMoves.Select(row => (row.Source, row.BoundOnly)));
+
     [AvaloniaTheory]
-    [InlineData("Public Owner As Long\nAttribute Owner.VB_VarMemberFlags = \"24\"\n")]
-    [InlineData("Public Property Get Owner() As Long\nAttribute Owner.VB_MemberFlags = \"24\"\nEnd Property\n")]
-    [InlineData("Public Total As Long, Owner As Long\nAttribute Owner.VB_VarMemberFlags = \"24\"\n", true)]
-    public void A_new_DataField_assignment_is_refused_when_another_member_holds_it(string owner, bool sameDeclaration = false)
+    [MemberData(nameof(MovedDataFieldCases))]
+    public void Confirming_at_the_DataField_tick_moves_it_in_one_write(string source, string moved)
     {
-        var source = sameDeclaration ? owner : owner + PropertySource;
-        var d = new Dialog(source, caret: sameDeclaration ? 0 : owner.Length);
+        const string question = "Only one property per module can bind to DataField.  Property 'Owner' already binds to it.  Selecting this attribute will void the previous setting.";
+        var questions = new List<string>();
+        var d = TickDataField(source, true, questions);
+        questions.Should().Equal(question);
+        d.Get<bool>("DataField").Should().BeTrue();
+        d.WriteCount.Should().Be(0);
+
+        d.Apply();
+
+        questions.Should().Equal(question);
+        d.Text.ReplaceLineEndings("\n").Should().Be(moved);
+        d.WriteCount.Should().Be(1);
+        d.Document.UndoStack.Undo();
+        d.Text.ReplaceLineEndings("\n").Should().Be(source);
+    }
+
+    [AvaloniaTheory]
+    [MemberData(nameof(BoundOnlyCases))]
+    public void Cancelling_the_DataField_tick_leaves_only_DataBound_to_apply(string source, string boundOnly)
+    {
+        var questions = new List<string>();
+        var d = TickDataField(source, false, questions);
+        d.Get<bool>("DataField").Should().BeFalse();
+        d.Get<bool>("DataBound").Should().BeTrue();
+        questions.Should().ContainSingle();
+
+        d.Apply();
+
+        questions.Should().ContainSingle();
+        d.Text.ReplaceLineEndings("\n").Should().Be(boundOnly);
+        d.WriteCount.Should().Be(1);
+    }
+
+    [AvaloniaTheory]
+    [MemberData(nameof(MovedDataFieldCases))]
+    public void Switching_members_writes_the_confirmed_DataField_move(string source, string moved)
+    {
+        var d = TickDataField(source, true, []);
+
+        d.SelectedName = "Owner";
+
+        d.SelectedName.Should().Be("Owner");
+        d.Get<bool>("DataField").Should().BeFalse();
+        d.Text.ReplaceLineEndings("\n").Should().Be(moved);
+        d.WriteCount.Should().Be(1);
+    }
+
+    [AvaloniaTheory]
+    [MemberData(nameof(BoundOnlyCases))]
+    public void Unticking_DataField_discards_the_confirmed_move(string source, string boundOnly)
+    {
+        var questions = new List<string>();
+        var d = TickDataField(source, true, questions);
+        questions.Should().ContainSingle();
+        d.Set("DataField", false);
+
+        d.Apply();
+
+        questions.Should().ContainSingle();
+        d.Text.ReplaceLineEndings("\n").Should().Be(boundOnly);
+        d.WriteCount.Should().Be(1);
+    }
+
+    [AvaloniaTheory]
+    [InlineData("Public IdOwner As Long\nAttribute IdOwner.VB_VarUserMemId = -518\n"
+        + "Public Owner As Long\nAttribute Owner.VB_VarMemberFlags = \"24\"\nPublic Total As Long\n",
+        "Public IdOwner As Long\nPublic Owner As Long\nAttribute Owner.VB_VarMemberFlags = \"4\"\n"
+        + "Public Total As Long\nAttribute Total.VB_VarMemberFlags = \"24\"\nAttribute Total.VB_VarUserMemId = -518\n")]
+    [InlineData("Public Owner As Long\nAttribute Owner.VB_VarMemberFlags = \"24\"\n"
+        + "Attribute Owner.VB_VarUserMemId = -518\nPublic Total As Long\n",
+        "Public Owner As Long\nAttribute Owner.VB_VarMemberFlags = \"4\"\n"
+        + "Public Total As Long\nAttribute Total.VB_VarMemberFlags = \"24\"\nAttribute Total.VB_VarUserMemId = -518\n")]
+    public void Confirmed_DataField_and_Procedure_ID_moves_share_one_write(string source, string expected)
+    {
+        var questions = new List<string>();
+        var d = TickDataField(source, true, questions);
+        d.ProcedureId = "Caption";
+        questions.Should().ContainSingle();
+
+        d.Apply();
+
+        questions.Should().HaveCount(2);
+        questions[1].Should().StartWith("This Procedure ID is already assigned");
+        d.Text.ReplaceLineEndings("\n").Should().Be(expected);
+        d.WriteCount.Should().Be(1);
+        d.Document.UndoStack.Undo();
+        d.Text.ReplaceLineEndings("\n").Should().Be(source);
+    }
+
+    // Apply the existing flag serialization rule when the holder loses its last bit, and preserve unrelated bits and lines.
+    [AvaloniaTheory]
+    [InlineData("Public Owner As Long\nAttribute Owner.VB_VarMemberFlags = \"20\"\n"
+        + "Attribute Owner.VB_VarDescription = \"Keep this.\"\nPublic Total As Long\n",
+        "Public Owner As Long\nAttribute Owner.VB_VarDescription = \"Keep this.\"\n"
+        + "Public Total As Long\nAttribute Total.VB_VarMemberFlags = \"24\"\n")]
+    [InlineData("Public Owner As Long\n  Attribute Owner.VB_VarMemberFlags  =  \"827c\"\nPublic Total As Long\n",
+        "Public Owner As Long\n  Attribute Owner.VB_VarMemberFlags  =  \"825c\"\n"
+        + "Public Total As Long\nAttribute Total.VB_VarMemberFlags = \"24\"\n")]
+    public void Moving_DataField_clears_only_its_bit_on_the_holder(string source, string expected)
+    {
+        var d = TickDataField(source, true, []);
+
+        d.Apply();
+
+        d.Text.ReplaceLineEndings("\n").Should().Be(expected);
+        d.WriteCount.Should().Be(1);
+    }
+
+    private static Dialog TickDataField(string source, bool confirm, List<string> questions)
+    {
+        var d = new Dialog(source, caret: source.IndexOf("Total", StringComparison.Ordinal), confirm: message =>
+        {
+            questions.Add(message);
+            return Task.FromResult(confirm);
+        });
         d.SelectedName.Should().Be("Total");
         d.Set("DataBound", true);
         d.Set("DataField", true);
-        d.CanApply.Should().BeFalse();
-        d.Refusal.Should().Contain("Owner").And.Contain("#6345");
-        d.Apply();
-        d.Text.ReplaceLineEndings("\n").Should().Be(source);
+        return d;
     }
 
     [AvaloniaFact]
@@ -1115,7 +1254,7 @@ public class ProcedureAttributesViewModelTests
             {
                 "Str.Dialog.ProcedureAttributes.Refused.ProcedureIdNegativeOrZero" or
                 "Str.Dialog.ProcedureAttributes.ProcedureIdAssigned" or
-                "Str.Dialog.ProcedureAttributes.Refused.DuplicateDataField" => InTreeLanguagePacks.Merged("en")[c.Arg<string>()],
+                "Str.Dialog.ProcedureAttributes.DataFieldAssigned" => InTreeLanguagePacks.Merged("en")[c.Arg<string>()],
                 var key => key
             });
             var protection = new CodeWindowReadOnlySections(Document, () => ReadOnly,

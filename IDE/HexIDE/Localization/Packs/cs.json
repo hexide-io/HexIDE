@@ -1560,7 +1560,7 @@
     "Str.Dialog.ProcedureAttributes.Refused.PropertyCategory": "Kategorie vlastnosti: středníky, uvozovky a řídicí znaky zatím nejsou podporovány.",
     "Str.Dialog.ProcedureAttributes.Refused.PropertyData": "Stránka vlastností a kategorie vlastnosti: uloženou hodnotu tohoto členu zatím nelze změnit.",
     "Str.Dialog.ProcedureAttributes.Refused.HelpContextId": "ID kontextu nápovědy musí být nezáporné číslo.",
-    "Str.Dialog.ProcedureAttributes.Refused.DuplicateDataField": "Datová vazba: člen {0} už je vázán na DataField. Přesun vazby k jinému členu zatím není podporován (#6345).",
+    "Str.Dialog.ProcedureAttributes.DataFieldAssigned": "Na DataField lze v každém modulu navázat jen jednu vlastnost. Vlastnost „{0}“ už je na něj navázaná. Výběrem tohoto atributu se předchozí nastavení zruší.",
     "Str.Dialog.ProcedureAttributes.Refused.DataBindingFlags": "Datová vazba: tento člen má nastavené volby, přestože není vázán na data. Úprava těchto příznaků zatím není podporována.",
     "Str.Dialog.ProcedureAttributes.Refused.Flags": "Skrýt tento člen a Výchozí pro uživatelské rozhraní: hodnotu příznaků tohoto členu zatím nelze přečíst, takže tato nastavení nelze změnit.",
     "Str.Dialog.ProcedureAttributes.Title": "Atributy procedury",

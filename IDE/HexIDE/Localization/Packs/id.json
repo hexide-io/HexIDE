@@ -1561,7 +1561,7 @@
     "Str.Dialog.ProcedureAttributes.Refused.PropertyData": "Halaman Properti dan Kategori Properti: nilai yang tersimpan untuk anggota ini belum dapat diubah.",
     "Str.Dialog.ProcedureAttributes.Refused.HelpContextId": "ID Konteks Bantuan harus berupa bilangan nonnegatif.",
     "Str.Dialog.ProcedureAttributes.Refused.Flags": "Sembunyikan anggota ini dan Bawaan Antarmuka Pengguna: nilai flag anggota ini belum dapat dibaca sehingga kedua opsi ini tidak dapat diubah.",
-    "Str.Dialog.ProcedureAttributes.Refused.DuplicateDataField": "Pengikatan Data: {0} sudah terikat ke DataField. Pemindahan ikatan ke anggota lain belum didukung (#6345).",
+    "Str.Dialog.ProcedureAttributes.DataFieldAssigned": "Hanya satu properti per modul yang dapat diikat ke DataField. Properti ‘{0}’ sudah terikat ke DataField. Memilih atribut ini akan membatalkan pengaturan sebelumnya.",
     "Str.Dialog.ProcedureAttributes.Refused.DataBindingFlags": "Pengikatan Data: opsi pengikatan diatur untuk anggota ini, tetapi anggota tidak terikat ke data. Perubahan flag tersebut belum didukung.",
     "Str.Dialog.ProcedureAttributes.Title": "Atribut Prosedur",
     "Str.Dialog.ProcedureAttributes.Name": "_Nama:",

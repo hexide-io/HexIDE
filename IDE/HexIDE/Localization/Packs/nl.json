@@ -1561,7 +1561,7 @@
     "Str.Dialog.ProcedureAttributes.Refused.PropertyData": "Eigenschappenpagina en eigenschapscategorie: de opgeslagen waarde van dit lid kan nog niet worden gewijzigd.",
     "Str.Dialog.ProcedureAttributes.Refused.HelpContextId": "De help-context-id moet een niet-negatief getal zijn.",
     "Str.Dialog.ProcedureAttributes.Refused.Flags": "Dit lid verbergen en Standaard voor gebruikersinterface: de vlagwaarde van dit lid kan nog niet worden gelezen, waardoor deze opties niet kunnen worden gewijzigd.",
-    "Str.Dialog.ProcedureAttributes.Refused.DuplicateDataField": "Gegevensbinding: {0} is al gekoppeld aan DataField. De koppeling kan nog niet naar een ander lid worden verplaatst (#6345).",
+    "Str.Dialog.ProcedureAttributes.DataFieldAssigned": "Per module kan slechts één eigenschap aan DataField worden gekoppeld. De eigenschap ‘{0}’ is er al aan gekoppeld. Als u dit attribuut selecteert, wordt de vorige instelling ongedaan gemaakt.",
     "Str.Dialog.ProcedureAttributes.Refused.DataBindingFlags": "Gegevensbinding: voor dit lid zijn bindingsopties ingesteld, maar het lid is niet aan gegevens gekoppeld. Deze vlaggen kunnen nog niet worden gewijzigd.",
     "Str.Dialog.ProcedureAttributes.Title": "Procedurekenmerken",
     "Str.Dialog.ProcedureAttributes.Name": "_Naam:",

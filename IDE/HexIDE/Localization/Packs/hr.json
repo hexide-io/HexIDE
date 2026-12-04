@@ -1561,7 +1561,7 @@
     "Str.Dialog.ProcedureAttributes.Refused.PropertyData": "Stranica svojstava i kategorija svojstva: spremljena vrijednost tog člana još se ne može promijeniti.",
     "Str.Dialog.ProcedureAttributes.Refused.HelpContextId": "ID konteksta pomoći mora biti nenegativan broj.",
     "Str.Dialog.ProcedureAttributes.Refused.Flags": "Sakrij ovaj član i Zadani član korisničkog sučelja: vrijednost zastavica ovog člana još se ne može pročitati, pa se te postavke ne mogu promijeniti.",
-    "Str.Dialog.ProcedureAttributes.Refused.DuplicateDataField": "Povezivanje podataka: član {0} već je povezan s poljem DataField. Prijenos te veze na drugi član još nije podržan (#6345).",
+    "Str.Dialog.ProcedureAttributes.DataFieldAssigned": "Samo se jedno svojstvo po modulu može povezati s poljem DataField. Svojstvo „{0}” već je povezano s njim. Odabirom ovog atributa poništit će se prethodna postavka.",
     "Str.Dialog.ProcedureAttributes.Refused.DataBindingFlags": "Povezivanje podataka: za ovaj su član postavljene mogućnosti povezivanja, ali član nije povezan s podacima. Promjena tih zastavica još nije podržana.",
     "Str.Dialog.ProcedureAttributes.Title": "Atributi procedure",
     "Str.Dialog.ProcedureAttributes.Name": "_Naziv:",

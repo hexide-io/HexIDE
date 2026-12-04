@@ -742,7 +742,7 @@
     "Str.Dialog.ProcedureAttributes.Refused.ProcedureId": "ID procedúry: zadajte názov zo zoznamu alebo celé číslo od -2147483648 do 0 bez medzier či znamienka plus.",
     "Str.Dialog.ProcedureAttributes.Refused.ProcedureIdNegativeOrZero": "ID procedúry musí byť záporné číslo alebo nula.",
     "Str.Dialog.ProcedureAttributes.ProcedureIdAssigned": "Toto ID procedúry je už priradené členovi „{0}“. Priradením tohto ID aktuálnemu členovi sa predchádzajúce priradenie zruší.",
-    "Str.Dialog.ProcedureAttributes.Refused.DuplicateDataField": "Viazanie údajov: člen {0} je už viazaný na DataField. Presun väzby na iný člen zatiaľ nie je podporovaný (#6345).",
+    "Str.Dialog.ProcedureAttributes.DataFieldAssigned": "S poľom DataField možno v každom module prepojiť iba jednu vlastnosť. Vlastnosť „{0}“ je s ním už prepojená. Výberom tohto atribútu sa predchádzajúce nastavenie zruší.",
     "Str.Dialog.ProcedureAttributes.Refused.PropertyCategory": "Kategória vlastnosti: bodkočiarky, úvodzovky a riadiace znaky zatiaľ nie sú podporované.",
     "Str.Dialog.ProcedureAttributes.Refused.PropertyData": "Stránka vlastností a kategória vlastnosti: uloženú hodnotu tohto člena zatiaľ nemožno zmeniť.",
     "Str.Dialog.ProcedureAttributes.Refused.HelpContextId": "ID kontextu pomocníka musí byť nezáporné číslo.",
