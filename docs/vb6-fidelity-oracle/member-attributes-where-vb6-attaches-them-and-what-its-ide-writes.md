@@ -599,6 +599,32 @@ properties, in a Standard EXE.
   - `B2` kept the bindable bit alone, `"4"`.
   - That's why the table's DataField row is `B7`'s.
 
+**Cancel on the DataField box, and a page on a variable outside a UserControl** (2026-12-04, #6345 and #6282). Same
+build (VB6 6.00.9782, SP6), guest and driver. Each check box's state was read with `BM_GETCHECK`, each box's text was
+copied with `^c`, and every value below is read from the saved file as text.
+
+**Cancel on the DataField box (#6345).** A class held the Get-and-Let properties `B2`, with `VB_MemberFlags = "24"`, and
+`B7`, with none.
+- On `B7`, *Property is data bound* was ticked, then *This property binds to DataField*. That raised the box above,
+  naming `B2`. Its text has two spaces after each full stop: `...bind to DataField.  Property 'B2' already binds to it.
+  Selecting this attribute...`.
+- **Cancel on the box** left *This property binds to DataField* unticked, and *Property is data bound* still ticked.
+- **Apply then raised no box,** and wrote `B7`'s `VB_MemberFlags = "4"`. `B2` kept `"24"`.
+
+**A page on a variable, in a class, a form and a standard module (#6282).** One Standard EXE project held two public
+variables in each. In all three, the page box was enabled and listed `(None)` and the four standard pages. As in a
+UserControl (#6344), each wrote:
+
+| Page | Category | Written |
+|---|---|---|
+| `StandardColor` | `(None)` | `VB_VarProcData = "StandardColor"` |
+| `StandardFont` | `Appearance` | `VB_VarProcData = "StandardFont;Appearance"` |
+
+So a variable's page is written the same way in every kind of module measured: a class, a form, a standard module and
+a UserControl.
+
+**Not measured here:** Help on the DataField box.
+
 **On a UserControl's variables and property, and Hide with Don't show** (2026-12-03, for #62's second slice). Same
 build, guest and driver, in an ActiveX control project whose UserControl held `Public Alpha As Long`,
 `Public Beta As Long` and a Get-and-Let property `Gamma`. Each box's enabled and ticked state was read with
