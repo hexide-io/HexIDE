@@ -20,6 +20,7 @@ using HexIDE.Controls;
 using HexIDE.IDE;
 using HexIDE.Localization;
 using HexIDE.Runtime;
+using HexIDE.Runtime.BuiltinTypes;
 using HexIDE.Runtime.Components;
 using HexIDE.Runtime.ProjectElements;
 using HexIDE.Runtime.Serialization;
@@ -214,6 +215,21 @@ public class DesignerRootPropertiesTests
             Png((Bitmap)images[0].Source!).Should().Equal(Png(expected));
             CaptionGlyphs(caption).Should().BeEmpty();
         });
+    }
+
+    [AvaloniaFact]
+    public void Caption_and_BackColor_edits_reuse_the_default_caption_icon()
+    {
+        using var designer = Open("Form", "Form1").Designer;
+        var icon = designer.CaptionIcon;
+        icon.Should().NotBeNull();
+
+        using var assertions = new AssertionScope();
+        designer.Form.Instance.SetProperty(VBProperties.CaptionProperty, "Renamed caption");
+        designer.CaptionIcon.Should().BeSameAs(icon, "the caption edit keeps the same icon bytes");
+
+        designer.Form.Instance.SetProperty(VBProperties.BackColorProperty, VBColor.FromOle(0x00C0FFFF));
+        designer.CaptionIcon.Should().BeSameAs(icon, "the background edit keeps the same icon bytes");
     }
 
     [AvaloniaTheory]
@@ -633,6 +649,56 @@ public class DesignerRootPropertiesTests
             { TitleBar = DesignerTitleBar.None });
         using var designer = Designer(new FormDefinition(new ProjectDefinition(VBProjectType.EXE, "P"), root, "Form1"));
         DesignerWindow(designer, (view, _) => CheckFrameless(view));
+    }
+
+    [AvaloniaFact]
+    public void A_root_class_can_change_its_title_bar_when_Caption_changes()
+    {
+        const string editedCaption = "Dialog caption";
+        var root = new OwnCaptionForm(instance => new DesignerCaption(null, UseFormGlyph: false, Visible: false)
+        {
+            TitleBar = instance.GetPropertyOrDefault(VBProperties.CaptionProperty) == editedCaption
+                ? DesignerTitleBar.Dialog : DesignerTitleBar.Window
+        });
+        using var designer = Designer(new FormDefinition(new ProjectDefinition(VBProjectType.EXE, "P"), root, "Form1"));
+        using var monitor = designer.Form.Monitor();
+        designer.HasDialogTitleBar.Should().BeFalse();
+
+        designer.Form.Instance.SetProperty(VBProperties.CaptionProperty, editedCaption);
+
+        designer.HasDialogTitleBar.Should().BeTrue();
+        monitor.Should().RaisePropertyChangeFor(form => form.Caption);
+    }
+
+    // #6307 measured only Width and Height changes while dragging the form's bottom-right handle.
+    [AvaloniaFact]
+    public void Dragging_the_forms_resize_handle_keeps_its_caption_without_asking_the_root_class()
+    {
+        var bytes = IconBytes("avares://HexIDE.Runtime/form.ico");
+        var root = new OwnCaptionForm(_ => new DesignerCaption(bytes, UseFormGlyph: false, Visible: true));
+        var form = new FormDefinition(new ProjectDefinition(VBProjectType.EXE, "P"), root, "Form1");
+        form.Components[0].SetProperty(VBProperties.WidthProperty, 320d).SetProperty(VBProperties.HeightProperty, 240d);
+        using var designer = Designer(form);
+        designer.SelectedComponent = designer.Form;
+        var icon = designer.CaptionIcon;
+        icon.Should().NotBeNull();
+        var asked = root.Asked;
+
+        DesignerWindow(designer, (view, window) =>
+        {
+            var adorner = AdornerLayer.GetAdorner(Frame(view))!;
+            var handle = adorner.GetVisualDescendants().OfType<Border>().Single(b => b.Name == "PART_BottomRight");
+            var start = handle.TranslatePoint(new Point(handle.Bounds.Width / 2, handle.Bounds.Height / 2), window)!.Value;
+            var end = start + new Vector(40, 20);
+            window.MouseDown(start, MouseButton.Left);
+            window.MouseMove(end, RawInputModifiers.LeftMouseButton);
+            window.MouseUp(end, MouseButton.Left);
+            window.UpdateLayout();
+
+            Client(view).Bounds.Size.Should().Be(new Size(360, 260));
+            designer.CaptionIcon.Should().BeSameAs(icon);
+            root.Asked.Should().Be(asked);
+        });
     }
 
     [AvaloniaFact]

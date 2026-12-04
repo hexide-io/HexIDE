@@ -91,12 +91,21 @@ public partial class FormEditViewModel : BaseEditorWindowViewModel
     [Notify]
     private bool hasCaptionGlyph;
 
+    private DesignerCaption? appliedCaption;
+
     // Designer measurements and the two stand-ins: #2716. The root's class says what its title bar shows (#5633),
     // and the icon is decoded as a form's own pictures are, through the .frx decoder; one it can't read is left out.
     internal void RefreshCaptionIcon()
     {
-        var previous = CaptionIcon;
         var caption = DesignerClassCalls.CaptionOf(Form.Instance);
+        if (appliedCaption is { } applied
+            && applied.UseFormGlyph == caption.UseFormGlyph && applied.Visible == caption.Visible
+            && applied.TitleBar == caption.TitleBar && applied.FrameWidth == caption.FrameWidth
+            && (ReferenceEquals(applied.Image, caption.Image)
+                || (applied.Image is not null && caption.Image is not null && applied.Image.AsSpan().SequenceEqual(caption.Image))))
+            return;
+
+        var previous = CaptionIcon;
         var image = caption.Image is { } bytes ? HexIDE.Imaging.FrxImageHelper.TryDecodeToAvaloniaBitmap(bytes, png: true) : null;
         CaptionIcon = image;
         HasCaptionIcon = caption.Visible;
@@ -106,6 +115,7 @@ public partial class FormEditViewModel : BaseEditorWindowViewModel
         HasDialogTitleBar = caption.TitleBar == DesignerTitleBar.Dialog;
         // FormContainer draws a 2-pixel raised edge. Padding supplies the rest of a framed root's width.
         DesignerFramePadding = HasDesignerFrame ? new Thickness(Math.Max(2, caption.FrameWidth) - 2) : default;
+        appliedCaption = caption;
         previous?.Dispose();
     }
 
