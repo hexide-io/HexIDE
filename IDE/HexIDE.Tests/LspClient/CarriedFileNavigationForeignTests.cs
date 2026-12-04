@@ -18,13 +18,26 @@ public class CarriedFileNavigationForeignTests
 {
     [ForeignServerFact("cpp")]
     public Task ClangdDefinitionMovesCaretToFunctionInCarriedFile() =>
-        HeadlessDispatch.RunAsync(RunClangdDefinitionAsync, TestContext.Current.CancellationToken);
+        HeadlessDispatch.RunAsync(() => RunClangdDefinitionAsync(linked: false), TestContext.Current.CancellationToken);
 
-    private static async Task RunClangdDefinitionAsync()
+    // clangd answers with the file's real path. Opened through a linked folder, as macOS's temporary folders are
+    // (/var links to /private/var), the answer names another spelling of the same file (#6334). This runs that case
+    // on every platform, rather than on macOS alone.
+    [ForeignServerFact("cpp")]
+    public Task ClangdDefinitionMovesCaretInAFileOpenedThroughALinkedFolder() =>
+        HeadlessDispatch.RunAsync(() => RunClangdDefinitionAsync(linked: true), TestContext.Current.CancellationToken);
+
+    private static async Task RunClangdDefinitionAsync(bool linked)
     {
         var token = TestContext.Current.CancellationToken;
-        var directory = Path.Combine(Path.GetTempPath(), "hexide-carried-clangd-" + Guid.NewGuid().ToString("N"));
-        Directory.CreateDirectory(directory);
+        var real = Path.Combine(Path.GetTempPath(), "hexide-carried-clangd-" + Guid.NewGuid().ToString("N"));
+        Directory.CreateDirectory(real);
+        var directory = real;
+        if (linked)
+        {
+            directory = real + "-link";
+            Directory.CreateSymbolicLink(directory, real);
+        }
         try
         {
             using var logging = LoggerFactory.Create(_ => { });
@@ -77,6 +90,10 @@ public class CarriedFileNavigationForeignTests
                 styles.Remove(theme);
             }
         }
-        finally { Directory.Delete(directory, true); }
+        finally
+        {
+            if (linked) Directory.Delete(directory);
+            Directory.Delete(real, true);
+        }
     }
 }

@@ -599,6 +599,32 @@ properties, in a Standard EXE.
   - `B2` kept the bindable bit alone, `"4"`.
   - That's why the table's DataField row is `B7`'s.
 
+**Cancel on the DataField box, and a page on a variable outside a UserControl** (2026-12-04, #6345 and #6282). Same
+build (VB6 6.00.9782, SP6), guest and driver. Each check box's state was read with `BM_GETCHECK`, each box's text was
+copied with `^c`, and every value below is read from the saved file as text.
+
+**Cancel on the DataField box (#6345).** A class held the Get-and-Let properties `B2`, with `VB_MemberFlags = "24"`, and
+`B7`, with none.
+- On `B7`, *Property is data bound* was ticked, then *This property binds to DataField*. That raised the box above,
+  naming `B2`. Its text has two spaces after each full stop: `...bind to DataField.  Property 'B2' already binds to it.
+  Selecting this attribute...`.
+- **Cancel on the box** left *This property binds to DataField* unticked, and *Property is data bound* still ticked.
+- **Apply then raised no box,** and wrote `B7`'s `VB_MemberFlags = "4"`. `B2` kept `"24"`.
+
+**A page on a variable, in a class, a form and a standard module (#6282).** One Standard EXE project held two public
+variables in each. In all three, the page box was enabled and listed `(None)` and the four standard pages. As in a
+UserControl (#6344), each wrote:
+
+| Page | Category | Written |
+|---|---|---|
+| `StandardColor` | `(None)` | `VB_VarProcData = "StandardColor"` |
+| `StandardFont` | `Appearance` | `VB_VarProcData = "StandardFont;Appearance"` |
+
+So a variable's page is written the same way in every kind of module measured: a class, a form, a standard module and
+a UserControl.
+
+**Not measured here:** Help on the DataField box.
+
 **On a UserControl's variables and property, and Hide with Don't show** (2026-12-03, for #62's second slice). Same
 build, guest and driver, in an ActiveX control project whose UserControl held `Public Alpha As Long`,
 `Public Beta As Long` and a Get-and-Let property `Gamma`. Each box's enabled and ticked state was read with
@@ -620,7 +646,7 @@ build, guest and driver, in an ActiveX control project whose UserControl held `P
   saved as `"440"`.
 
 **Not measured here:**
-- Cancel on either of the two boxes above.
+- Cancel on either of the two boxes above. The Procedure ID box's Cancel is measured below, in *Moving a Procedure ID*.
 - A typed Procedure ID with spaces around it. Typed `0` is in the next section.
 - The Data Binding options on a variable or in a UserControl.
 - A page together with a typed category.
@@ -657,6 +683,49 @@ Advanced >> pressed, and read each box's edit field or selection as text.
 `Vpage`, named in that order in the `.vbp`. The page list read `(None)`, `StandardColor`, `StandardDataFormat`,
 `StandardFont`, `StandardPicture`, `Vpage`, `wPage`, `XPage`. So the list is sorted ignoring case: by character
 code, `XPage` would come before `wPage`.
+
+**Moving a Procedure ID, and a page on a variable** (2026-12-04, #6281 and #6282). Same build (VB6 6.00.9782, SP6),
+guest and driver. Each case loaded hand-written `Attribute` lines, opened the dialog with Advanced >> pressed, pressed
+Apply after each member, and saved. Each box's text was copied with `^c`, and every value below is read from the saved
+file as text.
+
+**Moving an ID another member holds (#6281).** One class held `A09` with `VB_UserMemId = -518` (`Caption`), `D01`
+with `0` (`(Default)`) and `T01` with `-600`, beside `B01`, `B02` and the public variable `V01` with none.
+
+- **`(Default)`** given to `B01` raised the same box as `Caption` does: `This Procedure ID is already assigned to member
+  'D01'.  Assigning it to this member will void the previous setting.`, with OK, Cancel and Help. OK wrote `B01`'s
+  `VB_UserMemId = 0` and removed `D01`'s line.
+- **A typed ID.** `-600`, typed for `B02` while `T01` held it, raised the box naming `T01`. OK wrote `B02`'s
+  `VB_UserMemId = -600` and removed `T01`'s line.
+- **Cancel on the box** (Esc), for `Caption` given to `V01` while `A09` had it, wrote nothing. The dialog stayed open,
+  with `V01` and `Caption` still selected.
+- **The dialog's OK after that** raised the same box again, naming `A09`. Cancel on it left the dialog open, and the
+  dialog's own Cancel then closed it. The save kept `A09`'s `-518` and wrote nothing on `V01`.
+- **An ID above zero that came from the file is kept.** In a first run `T01` held `VB_UserMemId = 77`. The dialog was
+  used on other members, and the save wrote `77` back unchanged, although typing `77` raises `Procedure ID must be a
+  negative number or zero.`.
+
+**A page on a variable (#6282).** In an ActiveX control project, a UserControl held `Public W01 As Long`, `W02` and
+`W03`, beside the property page `ZPage`:
+
+| Member | Page | Category | Written |
+|---|---|---|---|
+| `W01` | `StandardColor` | `(None)` | `VB_VarProcData = "StandardColor"` |
+| `W02` | `StandardFont` | `Appearance` | `VB_VarProcData = "StandardFont;Appearance"` |
+| `W03` | `ZPage` | `(None)` | `VB_VarProcData = "ZPage"` |
+
+So a variable's page is written as a property's is, under `VB_VarProcData`: a page alone has no semicolon, and a page
+and a category are joined by one.
+
+**What resisted explanation.** In the first run, `77` typed for `B02` raised the error above, and Enter dismissed it.
+The next steps chose `V01` (Alt+N, Home, Down 5) and `Caption` (Alt+I, Down 9), but the Name box stayed on `B02` with
+the typed `77` in the Procedure ID box, and Apply raised the same error again. Whether the dialog won't change member
+while the typed ID is refused, or the keys went somewhere else, wasn't settled. The second run typed a valid `-600`,
+so it didn't arise.
+
+**Not measured here:**
+- Help on the Procedure ID box.
+- A page on a variable in a standard module, a form or a class.
 
 **What the code window shows.** No `Attribute` line that came from a file, attached or not, and nothing that marks
 a member as described (D, and every code view in B and V5, misplaced lines included). None of the four

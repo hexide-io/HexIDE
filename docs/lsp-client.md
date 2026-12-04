@@ -653,7 +653,10 @@ A caret resting for 500 ms requests document highlights from a claiming server t
 Moving the caret clears the highlights and cancels the previous request. Go to Definition and Go to
 Declaration each require an open language-server document and their corresponding advertised
 capability. They take the first location, focus and scroll to it in the same file, or open it in
-another loaded document. Both commands work in read-only text. Last Position remains a code-window
+another loaded document. A location is in the same file when its URI is, or when both paths lead to one file once
+links are followed: clangd names a file by its real path, so one opened through a linked folder, as macOS's
+temporary folders are, came back under another name ([#6334](https://github.com/hexide-io/HexIDE/issues/6334)). The walk
+stops at any step that leaves this computer, touching nothing there. Both commands work in read-only text. Last Position remains a code-window
 feature. Rename and Find References in carried files remain stage 3b of #266.
 
 Headless coverage is in `CarriedFileCompletionTests`, `CarriedFileHoverFormattingTests` and
