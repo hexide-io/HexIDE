@@ -393,24 +393,24 @@ keep their existing sizing.
 - **THEN** subsequent layout passes and showing that tool again retain the chosen width
 
 ### Requirement: Schema 2 capability declaration validation and packing
-Schema 2 manifests SHALL contain a top-level `capabilities` array containing only unique,
+Schema 2 and later manifests SHALL contain a top-level `capabilities` array containing only unique,
 case-sensitive identifiers from `project.read`, `project.write`, `program.run`, `ui.contribute` and
 `languageServer.contribute`. Invalid or missing declarations SHALL be incompatible before trust
 verification, including in developer mode. The declaration SHALL be covered by the existing raw-byte
 manifest signature and hash. Schema 1 and older manifests SHALL retain compatibility without requiring
 this field. Host enforcement is tracked separately in #459's unarchived change.
 
-The packer SHALL emit schema 2 with an explicit array (empty when none are requested), sort identifiers
+The packer SHALL emit the current schema (3 since #4109) with an explicit array (empty when none are requested), sort identifiers
 ordinally, accept repeated `--capability` arguments, and validate before modifying its output directory.
 Bundled add-ins SHALL declare their own current host use.
 
 #### Scenario: Invalid declaration
-- **WHEN** a schema 2 manifest has no declaration, null, a non-array, a non-string entry, a duplicate or an unknown identifier
+- **WHEN** a schema 2 or later manifest has no declaration, null, a non-array, a non-string entry, a duplicate or an unknown identifier
 - **THEN** verification returns Incompatible before trust checks
 
 #### Scenario: Packing without capabilities
 - **WHEN** a publisher packs an add-in without `--capability` arguments
-- **THEN** its signed manifest contains schema 2 and an empty capabilities array
+- **THEN** its signed manifest contains the current schema and an empty capabilities array
 
 #### Scenario: Packing an invalid declaration
 - **WHEN** a publisher passes an unknown or duplicate capability

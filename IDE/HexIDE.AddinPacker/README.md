@@ -223,6 +223,9 @@ skip doesn't need it, since verifiers ignore manifest fields they don't know. Do
 change to the format fails there until someone decides (#5897). #5316 added `root.pub` without raising the number, and
 v0.7.0 refused the new packages as untrusted.
 
+**It is 3 from the v1 root (#4109).** A package signed under v1 can't verify under an older build's root, so the
+number rose with it: v0.3.0 and later say the add-in needs a newer HexIDE instead of calling it untrusted.
+
 ## Replacing package output
 
 `pack --out` accepts a new or empty directory, or an unchanged package signed with the supplied trust directory's
