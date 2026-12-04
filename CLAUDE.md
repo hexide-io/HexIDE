@@ -667,7 +667,7 @@ Package versions are pinned centrally in the root `Directory.Packages.props` (Av
 
 - **Two grammar copies, one lineage**: `IDE/HexIDE.Runtime/Interpreter/Grammar/VB6.g4` (proleap) for the interpreter; `LspServer/HexIDE.VbLspServer/Grammar/VisualBasic6Lexer.g4` + `VisualBasic6Parser.g4` (proleap/grammars-v4, with HexIDE clean-room fixes) for the LSP server. Both MIT; separate copies, different generated parsers.
 - **Interpreter**: `BasicInterpreter.cs` → `StatementExecutor` + `ExpressionExecutor`. All values are `Vb6Value` (readonly struct: `ValueType` + `object? Value`).
-- **Component model**: `ComponentBaseClass` subclasses in `Components/`. Declare properties (`PropertyClass<T>`), events (`EventClass`). All VB6 properties are static `PropertyClass<T>` instances in `VBProperties.cs`.
+- **Component model**: `ComponentBaseClass` subclasses in `Components/`. Declare properties (`PropertyClass<T>`), events (`EventClass`). Shared VB6 properties are static `PropertyClass<T>` instances in Core's `VBProperties.cs`; a property only the Basic provider uses is declared in a provider holder such as `CommandButtonProperties`.
 - **Built-in controls**: `BuiltinControls/` — Avalonia `Control` subclasses (e.g., `VBTextBox : TextBox`). Override `StyleKeyOverride` to base Avalonia type. Events wired via `AttachedEvents` static helpers.
 - **Form runtime**: `VBLoader` spawns controls from `FormDefinition` onto Avalonia `Canvas` (absolute pixel positioning). `VBFormRuntime` is the running window.
 - **Serialization**: `Serialization/` reads/writes native VB6 `.frm`/`.vbp` format.
