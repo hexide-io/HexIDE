@@ -41,6 +41,20 @@ name order. The category field SHALL offer the measured standard categories and 
 The dialog SHALL refuse categories containing semicolons, quotation marks or control characters, and
 assignments of a page to a variable ([#6282](https://github.com/hexide-io/HexIDE/issues/6282)).
 
+When the member's flags are readable, the advanced section SHALL enable Don't show in Property Browser
+and Property is data bound for properties and public variables. Hide SHALL disable Don't show and keep its
+tick. The four Data Binding options SHALL be enabled while Property is data bound is ticked. Clearing
+Property is data bound SHALL clear those options. The dialog SHALL store the measured bits in
+`VB_MemberFlags` or `VB_VarMemberFlags`, preserve other bits and remove an emptied flags line.
+It SHALL refuse a new DataField assignment already held by another member in the module and name
+that member ([#6281](https://github.com/hexide-io/HexIDE/issues/6281)). A loaded assignment SHALL be
+allowed to remain ticked when another member already holds it. Binding options stored without Property
+is data bound SHALL be shown as stored and preserved. The dialog SHALL refuse edits to those binding
+flags and allow the other flag fields to be edited. See the saved-file measurements in
+[#6274](https://github.com/hexide-io/HexIDE/pull/6274),
+[#6305](https://github.com/hexide-io/HexIDE/issues/6305) and
+[#6309](https://github.com/hexide-io/HexIDE/issues/6309).
+
 A property SHALL store its page and category in `VB_ProcData.VB_Invoke_Property` as `"Page;Category"`,
 `"Page"`, or `";Category"`. A variable's category SHALL use `VB_VarProcData` in the same category-only
 form. Loading SHALL split the stored value on the first semicolon. An unknown page SHALL display as
@@ -110,6 +124,12 @@ the refusal line SHALL be empty.
 - **WHEN** the developer types `caption` as a property's Procedure ID, selects `StandardColor` and sets the category to `Appearance`
 - **THEN** the property SHALL receive `VB_ProcData.VB_Invoke_Property = "StandardColor;Appearance"` followed by `VB_UserMemId = -518`
 - **AND** Undo SHALL restore the previous buffer in one step
+
+#### Scenario: Set and clear Data Binding options on a public property
+- **WHEN** the developer ticks Property is data bound and Show in DataBindings collection at design time and applies
+- **THEN** the property SHALL receive `VB_MemberFlags = "14"`
+- **WHEN** the developer clears Property is data bound and applies
+- **THEN** its four options SHALL clear and be disabled, and the flags line SHALL be removed
 
 #### Scenario: A fresh Let-then-Get property described and made the default
 - **WHEN** Description and Procedure ID `(Default)` are set together on a property with no run whose Let comes before its Get

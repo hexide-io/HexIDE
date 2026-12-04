@@ -188,6 +188,157 @@ public class ProcedureAttributesViewModelTests
         d.Text.Should().Be(InsertAfterFirstLine(source, run.Replace(before, after)));
     }
 
+    // The saved flags on a class's Get-and-Let properties were measured in #6274, on a
+    // UserControl's members in #6305, and in a class, form and standard module in #6309.
+    private const string ClassHeader = "VERSION 1.0 CLASS\nBEGIN\n  MultiUse = -1\nEND\nAttribute VB_Name = \"Class1\"\n";
+    private const string FormHeader = "VERSION 5.00\nBegin VB.Form Form1\nEnd\nAttribute VB_Name = \"Form1\"\n";
+    private const string UserControlHeader = "VERSION 5.00\nBegin VB.UserControl UserControl1\nEnd\nAttribute VB_Name = \"UserControl1\"\n";
+    private const string ModuleHeader = "Attribute VB_Name = \"Module1\"\n";
+    private const string VariableSource = "Public Total As Long\n";
+    private const string PropertySource = Source + "Public Property Let Total(ByVal Value As Long)\nEnd Property\n";
+
+    [AvaloniaTheory]
+    [InlineData(ClassHeader, PropertySource, "4", "DataBound")]
+    [InlineData(ClassHeader, PropertySource, "24", "DataBound", "DataField")]
+    [InlineData(ClassHeader, PropertySource, "14", "DataBound", "DataBindings")]
+    [InlineData(ClassHeader, PropertySource, "c", "DataBound", "CallCanPropertyChange")]
+    [InlineData(ClassHeader, PropertySource, "1004", "DataBound", "UpdateImmediately")]
+    [InlineData(ClassHeader, PropertySource, "400", "DontShow")]
+    [InlineData(UserControlHeader, VariableSource, "103c", "DataBound", "DataField", "DataBindings", "CallCanPropertyChange", "UpdateImmediately")]
+    [InlineData(UserControlHeader, VariableSource, "400", "DontShow")]
+    [InlineData(UserControlHeader, PropertySource, "101c", "DataBound", "DataBindings", "CallCanPropertyChange", "UpdateImmediately")]
+    [InlineData(ClassHeader, VariableSource, "14", "DataBound", "DataBindings")]
+    [InlineData(FormHeader, VariableSource, "14", "DataBound", "DataBindings")]
+    [InlineData(FormHeader, Source, "14", "DataBound", "DataBindings")]
+    [InlineData(ModuleHeader, VariableSource, "14", "DataBound", "DataBindings")]
+    [InlineData(ModuleHeader, Source, "14", "DataBound", "DataBindings")]
+    public void Data_binding_and_property_browser_options_write_the_measured_flags(
+        string header, string source, string flags, params string[] boxes)
+    {
+        var d = new Dialog(header + source, caret: header.Length, prefixLength: header.Length);
+        foreach (var box in boxes)
+            d.Set(box, true);
+        d.Apply();
+        var attribute = source == VariableSource ? "VB_VarMemberFlags" : "VB_MemberFlags";
+        d.Text.ReplaceLineEndings("\n").Should().Be(header + InsertAfterFirstLine(source, $"Attribute Total.{attribute} = \"{flags}\"\n"));
+        foreach (var box in boxes)
+            d.Get<bool>(box).Should().BeTrue();
+    }
+
+    [AvaloniaFact]
+    public void Unticking_data_bound_clears_and_disables_all_four_options_and_removes_the_flags_line()
+    {
+        var d = new Dialog(InsertAfterFirstLine(PropertySource, "Attribute Total.VB_MemberFlags = \"103c\"\n"));
+        d.Get<bool>("CanEditBindingOptions").Should().BeTrue();
+        string[] options = ["DataField", "DataBindings", "CallCanPropertyChange", "UpdateImmediately"];
+        foreach (var option in options)
+            d.Get<bool>(option).Should().BeTrue();
+        d.Set("DataBound", false);
+        d.Get<bool>("CanEditBindingOptions").Should().BeFalse();
+        foreach (var option in options)
+            d.Get<bool>(option).Should().BeFalse();
+        d.Apply();
+        d.Text.ReplaceLineEndings("\n").Should().Be(PropertySource);
+    }
+
+    [AvaloniaTheory]
+    [InlineData(VariableSource, "VB_VarMemberFlags")]
+    [InlineData(PropertySource, "VB_MemberFlags")]
+    public void Hide_disables_dont_show_without_clearing_it(string source, string attribute)
+    {
+        var d = new Dialog(UserControlHeader + source, caret: UserControlHeader.Length, prefixLength: UserControlHeader.Length);
+        d.Hide = true;
+        d.Get<bool>("CanEditDontShow").Should().BeFalse();
+        d.Get<bool>("DontShow").Should().BeFalse();
+        d.Get<bool>("CanEditDataBound").Should().BeTrue();
+        d.Hide = false;
+        d.Get<bool>("CanEditDontShow").Should().BeTrue();
+        d.Set("DontShow", true);
+        d.Hide = true;
+        d.Get<bool>("CanEditDontShow").Should().BeFalse();
+        d.Get<bool>("DontShow").Should().BeTrue();
+        d.Apply();
+        d.Text.ReplaceLineEndings("\n").Should().Be(UserControlHeader +
+            InsertAfterFirstLine(source, $"Attribute Total.{attribute} = \"440\"\n"));
+    }
+
+    [AvaloniaTheory]
+    [InlineData("Public Owner As Long\nAttribute Owner.VB_VarMemberFlags = \"24\"\n")]
+    [InlineData("Public Property Get Owner() As Long\nAttribute Owner.VB_MemberFlags = \"24\"\nEnd Property\n")]
+    [InlineData("Public Total As Long, Owner As Long\nAttribute Owner.VB_VarMemberFlags = \"24\"\n", true)]
+    public void A_new_DataField_assignment_is_refused_when_another_member_holds_it(string owner, bool sameDeclaration = false)
+    {
+        var source = sameDeclaration ? owner : owner + PropertySource;
+        var d = new Dialog(source, caret: sameDeclaration ? 0 : owner.Length);
+        d.SelectedName.Should().Be("Total");
+        d.Set("DataBound", true);
+        d.Set("DataField", true);
+        d.CanApply.Should().BeFalse();
+        d.Refusal.Should().Contain("Owner").And.Contain("#6281");
+        d.Apply();
+        d.Text.ReplaceLineEndings("\n").Should().Be(source);
+    }
+
+    [AvaloniaFact]
+    public void A_loaded_DataField_assignment_stays_editable_when_another_member_holds_it()
+    {
+        const string owner = "Public Owner As Long\nAttribute Owner.VB_VarMemberFlags = \"24\"\n";
+        var source = owner + InsertAfterFirstLine(PropertySource, "Attribute Total.VB_MemberFlags = \"24\"\n");
+        var d = new Dialog(source, caret: owner.Length);
+        d.SelectedName.Should().Be("Total");
+        d.Get<bool>("DataField").Should().BeTrue();
+        d.Set("UpdateImmediately", true);
+        d.Refusal.Should().BeEmpty();
+        d.Apply();
+        d.Text.ReplaceLineEndings("\n").Should().Be(source.Replace("Total.VB_MemberFlags = \"24\"", "Total.VB_MemberFlags = \"1024\""));
+    }
+
+    [AvaloniaTheory]
+    [InlineData("Public Sub S()\nEnd Sub\n", false)]
+    [InlineData("Public Function F() As Long\nEnd Function\n", false)]
+    [InlineData("Public Declare Function GetTickCount Lib \"kernel32\" () As Long\n", false)]
+    [InlineData("Public Event E()\n", false)]
+    [InlineData(VariableSource, true)]
+    [InlineData(PropertySource, true)]
+    public void Dont_show_and_data_binding_are_enabled_only_for_properties_and_variables(string source, bool enabled)
+    {
+        var d = new Dialog(source);
+        d.Get<bool>("CanEditDontShow").Should().Be(enabled);
+        d.Get<bool>("CanEditDataBound").Should().Be(enabled);
+        d.Get<bool>("CanEditBindingOptions").Should().BeFalse();
+    }
+
+    [AvaloniaTheory]
+    [InlineData("20", "DataField", "660")]
+    [InlineData("10", "DataBindings", "650")]
+    [InlineData("8", "CallCanPropertyChange", "648")]
+    [InlineData("1000", "UpdateImmediately", "1640")]
+    public void An_option_without_data_bound_is_loaded_but_binding_edits_are_refused(
+        string flags, string option, string after)
+    {
+        var source = InsertAfterFirstLine(PropertySource, $"Attribute Total.VB_MemberFlags = \"{flags}\"\n");
+        var d = new Dialog(source);
+        d.Get<bool>(option).Should().BeTrue();
+        d.Get<bool>("DataBound").Should().BeFalse();
+        d.Get<bool>("CanEditBindingOptions").Should().BeFalse();
+        d.Set("DataBound", true);
+        d.ShowsRefusal("Str.Dialog.ProcedureAttributes.Refused.DataBindingFlags");
+        d.Apply();
+        d.Text.ReplaceLineEndings("\n").Should().Be(source);
+        d.Set("DataBound", false);
+        d.Get<bool>(option).Should().BeTrue();
+        d.Set(option, false);
+        d.ShowsRefusal("Str.Dialog.ProcedureAttributes.Refused.DataBindingFlags");
+        d.Set(option, true);
+        d.Set("DontShow", true);
+        d.Hide = true;
+        d.UiDefault = true;
+        d.CanApply.Should().BeTrue();
+        d.Apply();
+        d.Text.ReplaceLineEndings("\n").Should().Be(InsertAfterFirstLine(PropertySource,
+            $"Attribute Total.VB_MemberFlags = \"{after}\"\n"));
+    }
+
     [AvaloniaFact]
     public void Name_list_is_sorted_public_members_without_constants_or_duplicate_accessors()
     {
@@ -828,7 +979,8 @@ public class ProcedureAttributesViewModelTests
             localization.GetString(Arg.Any<string>()).Returns(c => c.Arg<string>() switch
             {
                 "Str.Dialog.ProcedureAttributes.Refused.ProcedureIdNegativeOrZero" or
-                "Str.Dialog.ProcedureAttributes.Refused.DuplicateProcedureId" => InTreeLanguagePacks.Merged("en")[c.Arg<string>()],
+                "Str.Dialog.ProcedureAttributes.Refused.DuplicateProcedureId" or
+                "Str.Dialog.ProcedureAttributes.Refused.DuplicateDataField" => InTreeLanguagePacks.Merged("en")[c.Arg<string>()],
                 var key => key
             });
             var protection = new CodeWindowReadOnlySections(Document, () => ReadOnly,
@@ -850,8 +1002,8 @@ public class ProcedureAttributesViewModelTests
             property.Should().NotBeNull($"{name} is a Procedure Attributes field");
             return property!;
         }
-        private T Get<T>(string name) => (T)Property(name).GetValue(vm)!;
-        private void Set(string name, object value) => Property(name).SetValue(vm, value);
+        public T Get<T>(string name) => (T)Property(name).GetValue(vm)!;
+        public void Set(string name, object value) => Property(name).SetValue(vm, value);
         public void Invoke(string name) => vm.GetType().GetMethod(name)!.Invoke(vm, null);
         public void Apply() => Invoke("ApplyChanges");
         public string Description { get => Get<string>(nameof(Description)); set => Set(nameof(Description), value); }
