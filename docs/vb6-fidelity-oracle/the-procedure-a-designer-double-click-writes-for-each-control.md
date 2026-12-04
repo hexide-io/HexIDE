@@ -189,3 +189,53 @@ With the three controls, the Object box listed `(General)`, `Command1`, `Form`, 
 Page Up and Page Down on a closed box; F4.
 
 **In HexIDE.** #6298.
+
+## The Object box's order, a new stub after comments, and a designer double-click beside a longer name (2026-12-04, #6321, #6320, #6297, design-time, IDE, SP6)
+
+**The questions.**
+- **Order:** the section above found the Object box alphabetical for one form. Does it ignore case? Where does `_` sort, and does `Text10` come before `Text9`? (#6321)
+- **A new stub's place:** after a trailing comment, VB6 wrote the stub on the next line. What happens after a comment and an empty line, after two comments, and after a comment following `End Sub`? And through the Procedure box? (#6320)
+- **A double-click:** does a designer double-click treat a longer name or a comment as the Object box does? (#6297)
+
+**The probe.** The same driver and guest as the sections above, one fresh vb6.exe per case, each a Standard EXE loaded from disk.
+- **The double-click cases (2026-12-03):** Shift+F7 opened the designer, and the driver double-clicked the centre of `Text1`'s `ThunderTextBox` window.
+- **The order case:** Ctrl+F2 and Alt+Down opened the Object box, and each Down moved through it. After each key, the entry `CB_GETLBTEXT` read was logged with its index.
+- **What was read:** the code window's text was copied, and the form saved.
+
+**The order.** `Form1` held six TextBoxes, in the file order `Text9`, `B2`, `A_1`, `Text10`, `a1`, `AB`. The Object box listed eight entries:
+
+| Index | 0 | 1 | 2 | 3 | 4 | 5 | 6 | 7 |
+|---|---|---|---|---|---|---|---|---|
+| Entry | `(General)` | `A_1` | `a1` | `AB` | `B2` | `Form` | `Text10` | `Text9` |
+
+- **`(General)` comes first, then the rest sorted, `Form` among them.** That's as in the section above, whose form held `Text1`, `Frame1` and `Command1` in that order and listed `(General)`, `Command1`, `Form`, `Frame1`, `Text1`.
+- **The sort ignores case:** `a1` came before `AB`.
+- **`_` sorts before a digit:** `A_1` came before `a1`, so the comparison isn't ordinal, `_` being U+005F and `1` U+0031.
+- **Digits compare as characters:** `Text10` came before `Text9`.
+- **The guest's locale wasn't read.** .NET's `StringComparer.InvariantCultureIgnoreCase` gives the same eight in the same order (checked on Windows, 2026-12-04), and `OrdinalIgnoreCase` doesn't.
+
+**A new stub's place.** `Form1` held `Text1` and the code below after `Option Explicit` and an empty line. Each choice wrote `Private Sub Text1_Change()`, an empty line and `End Sub`, placed as the last column says.
+
+| The code before | The choice | Where the new stub went |
+|---|---|---|
+| `' a comment`, then an empty line | `Text1` in the Object box | after that empty line, so one empty line between |
+| `' first comment`, then `' second comment` | `Text1` in the Object box | on the line straight after the second comment |
+| `Private Sub Foo()`, `End Sub`, then `' trailing comment` | `Text1` in the Object box | on the line straight after the comment |
+| `Private Sub Text1_Click()` holding a comment, `End Sub`, then `' trailing comment` | `Text1` in the Object box, which went to `Text1_Click` and wrote nothing; then `Change` in the Procedure box | **at the top,** after `Option Explicit` and an empty line, with an empty line after `End Sub` and before `Private Sub Text1_Click()` |
+
+- **After a trailing comment the stub follows it directly,** through the Object box, as the section above found for one comment.
+- **The Procedure box put the stub elsewhere: above the existing procedure, not at the end.** The section above saw the Procedure box write `Text1_KeyDown` at the end, below `Text1_Click` and `Text1_KeyDownHandler`, with no trailing comment. These rows don't say what decides between the two, and **no rule is read from them.**
+
+**The double-click, 2026-12-03.** `Form1` held `Text1` and the code below after `Option Explicit`.
+
+| The code before | The code after a double-click on `Text1` |
+|---|---|
+| none | `Private Sub Text1_Change()`, an empty line, `End Sub` |
+| `Private Sub Text1_ChangeColour()`, holding a comment | that procedure, an empty line, then `Private Sub Text1_Change()`, an empty line, `End Sub` |
+| the comment line `' Sub Text1_Change is gone` | the comment, then `Private Sub Text1_Change()` on the next line, an empty line, `End Sub` |
+
+- **A double-click treats a longer name and a comment as the Object box does:** neither counts as `Text1_Change`.
+
+**Not measured:** names that differ only in case; other punctuation; a UserControl's, PropertyPage's or MDIForm's Object box; a stub's place after `Rem`.
+
+**In HexIDE.** #6321 for the order; #6320 for the stub's place; #6297 for the double-click.

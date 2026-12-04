@@ -6,13 +6,10 @@
              x:DataType="vm:ProcedureAttributesViewModel" MinWidth="440" MaxWidth="900"
              Classes.advanced="{CompiledBinding Advanced}">
     <UserControl.Styles>
-        <Style Selector="TextBox#DescriptionBox">
-            <Setter Property="MaxWidth" Value="319" />
-        </Style>
         <Style Selector="TextBlock#RefusalText">
             <Setter Property="MaxWidth" Value="300" />
         </Style>
-        <Style Selector=":is(UserControl).advanced TextBox#DescriptionBox, :is(UserControl).advanced TextBlock#RefusalText">
+        <Style Selector=":is(UserControl).advanced TextBlock#RefusalText">
             <Setter Property="MaxWidth" Value="380" />
         </Style>
     </UserControl.Styles>
@@ -21,9 +18,10 @@
             <Label Content="{DynamicResource Str.Dialog.ProcedureAttributes.Name}" Target="{CompiledBinding #MemberName}" />
             <ComboBox Name="MemberName" ItemsSource="{CompiledBinding Members}" SelectedItem="{CompiledBinding SelectedName, Mode=OneWay}" SelectionChanged="MemberNameChanged" HorizontalAlignment="Stretch" />
             <Label Content="{DynamicResource Str.Dialog.ProcedureAttributes.Description}" Target="{CompiledBinding #DescriptionBox}" />
-            <!-- MaxWidth for the same reason as RefusalText's below: a long description wraps rather than widening the
-                 dialog, which sizes to its content. 319 is the fields' width at the view's MinWidth. -->
-            <views:ProcedureDescriptionBox Name="DescriptionBox" Text="{CompiledBinding Description, Mode=TwoWay}" AcceptsReturn="True" TextWrapping="Wrap" MinHeight="70" HorizontalAlignment="Left" />
+            <!-- The box spans the field column, as Name does, at any width the column takes: a long member name or the
+                 advanced section can widen it (#6293). Its MaxWidth follows Name's width rather than a fixed figure, so a
+                 long description wraps and can't widen the size-to-content dialog either (#6259). -->
+            <views:ProcedureDescriptionBox Name="DescriptionBox" Text="{CompiledBinding Description, Mode=TwoWay}" AcceptsReturn="True" TextWrapping="Wrap" MinHeight="70" MaxWidth="{CompiledBinding #MemberName.Bounds.Width}" HorizontalAlignment="Stretch" />
             <Label Content="{DynamicResource Str.Dialog.ProcedureAttributes.HelpContextId}" Target="{CompiledBinding #HelpId}" />
             <NumericUpDown Name="HelpId" Value="{CompiledBinding HelpContextId, Mode=TwoWay}" FormatString="0" Increment="1" />
             <Expander Header="{DynamicResource Str.Dialog.ProcedureAttributes.Advanced}" IsExpanded="{CompiledBinding Advanced, Mode=TwoWay}" HorizontalContentAlignment="Stretch">

@@ -116,6 +116,11 @@ the refusal line SHALL be empty.
 - **THEN** OK and Apply SHALL be disabled
 - **AND** the refusal line SHALL name Description and explain the character restriction in the IDE's language
 
+#### Scenario: Description layout at the dialog's minimum width
+- **WHEN** Procedure Attributes opens at its minimum width
+- **THEN** the Description box SHALL be as wide as the Name box, including when empty or holding short text
+- **AND** a long description SHALL wrap without widening the dialog ([#6259](https://github.com/hexide-io/HexIDE/issues/6259))
+
 #### Scenario: Preserve unsupported metadata
 - **WHEN** Hide is cleared on a member with `VB_MemberFlags = "127c"` and a ProcData line
 - **THEN** flags SHALL become `"123c"` and the ProcData line SHALL remain in its measured position

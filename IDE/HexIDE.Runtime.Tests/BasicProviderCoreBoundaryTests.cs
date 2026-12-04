@@ -5,6 +5,7 @@ using AwesomeAssertions.Execution;
 using HexIDE.IO;
 using HexIDE.Language;
 using HexIDE.Runtime.Components;
+using HexIDE.Runtime.ProjectElements;
 
 namespace HexIDE.Runtime.Tests;
 
@@ -97,6 +98,22 @@ public class BasicProviderCoreBoundaryTests
             .Should().NotBeNull();
     }
 
+    // #6304 gives both callers a Core helper they can use without the internal grant.
+    [Fact]
+    public void New_form_client_rectangle_helper_is_public()
+    {
+        typeof(NewFormClientRectangle).IsPublic.Should().BeTrue();
+        typeof(NewFormClientRectangle).GetMethod(nameof(NewFormClientRectangle.Apply), BindingFlags.Public | BindingFlags.Static)
+            .Should().NotBeNull();
+    }
+
+    [Fact]
+    public void FormDefinition_declares_no_default_client_rectangle_method()
+    {
+        typeof(FormDefinition).GetMethod("SetDefaultClientRectangle", BindingFlags.Static | BindingFlags.Public | BindingFlags.NonPublic)
+            .Should().BeNull();
+    }
+
     // #5810 exposes the confined-path helpers the Basic provider uses without Core's internal grant.
     [Fact]
     public void Confined_path_helper_is_public()
@@ -110,6 +127,25 @@ public class BasicProviderCoreBoundaryTests
     public void Confined_path_members_used_by_the_Basic_provider_are_public(string methodName)
     {
         typeof(ConfinedPath).GetMethod(methodName, BindingFlags.Public | BindingFlags.Static)
+            .Should().NotBeNull();
+    }
+
+    // #6303 (part of #5810) exposes the Core members the Basic provider uses to read forms and projects.
+    [Fact]
+    public void Form_nesting_limit_is_public()
+    {
+        using var scope = new AssertionScope();
+        typeof(FormNesting).IsPublic.Should().BeTrue();
+        typeof(FormNesting).GetField(nameof(FormNesting.MaxControlLevel), BindingFlags.Public | BindingFlags.Static)
+            .Should().NotBeNull();
+    }
+
+    [Fact]
+    public void HexIDE_project_section_reader_is_public()
+    {
+        using var scope = new AssertionScope();
+        typeof(HexIdeProjectSection).IsPublic.Should().BeTrue();
+        typeof(HexIdeProjectSection).GetMethod(nameof(HexIdeProjectSection.Lines), BindingFlags.Public | BindingFlags.Static)
             .Should().NotBeNull();
     }
 }
