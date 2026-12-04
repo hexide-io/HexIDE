@@ -21,7 +21,7 @@ public sealed class PackageFormatTests : IDisposable
     //   AddinManifest.CurrentSchema in the same commit, and update PinnedSchema with it.
     // - Would it load the package as it should, as it does a manifest field it doesn't know? Then update the pin alone.
     // Never predict a product version for this: minHexideVersion is the publisher's own floor, for an API their add-in needs.
-    private const int PinnedSchema = 2;
+    private const int PinnedSchema = 3;
 
     /// <summary>What pack writes into a package beside the payload that <c>files[]</c> lists and hashes.</summary>
     private static readonly string[] PinnedEnvelope =
