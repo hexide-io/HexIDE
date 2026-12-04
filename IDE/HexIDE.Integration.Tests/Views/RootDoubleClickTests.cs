@@ -339,4 +339,164 @@ public class RootDoubleClickTests
         }
         finally { window.Close(); }
     }
+
+    private const string DropdownControls = "Begin VB.TextBox Text1\r\nEnd\r\n"
+        + "Begin VB.Frame Frame1\r\nEnd\r\nBegin VB.CommandButton Command1\r\nEnd\r\n";
+
+    // Closed-box arrow keys measured in VB6 SP6's IDE (#6298, oracle PR #6319).
+    [AvaloniaTheory]
+    [InlineData(1, false)]
+    [InlineData(3, false)]
+    [InlineData(3, true)]
+    public void Object_box_Down_opens_and_moves_without_choosing(int downs, bool escape)
+    {
+        using var designer = Open("Form", "Form1", DropdownControls);
+        using var editor = Editor(designer, new EventBus());
+        var view = new CodeEditorView { DataContext = editor };
+        var window = new Window { Content = view, Width = 800, Height = 600 };
+        try
+        {
+            window.Show();
+            window.UpdateLayout();
+            var combo = view.FindControl<ComboBox>("ObjectCombo")!;
+            combo.Focus().Should().BeTrue();
+            editor.SelectedObject.Should().Be("(General)");
+            var before = editor.Document.Text;
+
+            for (var i = 0; i < downs; i++)
+                PressDropdownKey(window, Key.Down, PhysicalKey.ArrowDown);
+            if (escape)
+                PressDropdownKey(window, Key.Escape, PhysicalKey.Escape);
+
+            using var scope = new AwesomeAssertions.Execution.AssertionScope();
+            combo.IsDropDownOpen.Should().Be(!escape);
+            editor.SelectedObject.Should().Be("(General)");
+            editor.Document.Text.Should().Be(before);
+        }
+        finally { window.Close(); }
+    }
+
+    [AvaloniaFact]
+    public void Object_box_Enter_chooses_the_highlight_and_writes_one_stub()
+    {
+        using var designer = Open("Form", "Form1", DropdownControls);
+        using var editor = Editor(designer, new EventBus());
+        var view = new CodeEditorView { DataContext = editor };
+        var window = new Window { Content = view, Width = 800, Height = 600 };
+        try
+        {
+            window.Show();
+            window.UpdateLayout();
+            var combo = view.FindControl<ComboBox>("ObjectCombo")!;
+            combo.Focus().Should().BeTrue();
+            editor.SelectedObject.Should().Be("(General)");
+            var expected = editor.ObjectNames[2];
+            var handler = expected == "Form"
+                ? designer.RootDoubleClickProcedure
+                : designer.ControlDoubleClickProcedure(designer.AllComponents.Single(c => c.Name == expected));
+
+            for (var i = 0; i < 3; i++)
+                PressDropdownKey(window, Key.Down, PhysicalKey.ArrowDown);
+            PressDropdownKey(window, Key.Enter, PhysicalKey.Enter);
+
+            using var scope = new AwesomeAssertions.Execution.AssertionScope();
+            combo.IsDropDownOpen.Should().BeFalse();
+            editor.SelectedObject.Should().Be(expected);
+            editor.Document.Text.ReplaceLineEndings("\n").Split('\n')
+                .Where(line => line.StartsWith("Private Sub ", StringComparison.Ordinal))
+                .Should().SatisfyRespectively(line => line.Should().StartWith($"Private Sub {handler}("));
+        }
+        finally { window.Close(); }
+    }
+
+    [AvaloniaFact]
+    public void Object_box_Up_does_nothing_when_closed()
+    {
+        using var designer = Open("Form", "Form1", DropdownControls);
+        using var editor = Editor(designer, new EventBus());
+        var view = new CodeEditorView { DataContext = editor };
+        var window = new Window { Content = view, Width = 800, Height = 600 };
+        try
+        {
+            window.Show();
+            window.UpdateLayout();
+            var combo = view.FindControl<ComboBox>("ObjectCombo")!;
+            combo.SetCurrentValue(ComboBox.SelectedItemProperty, "Text1");
+            editor.SelectedObject.Should().Be("Text1");
+            editor.Document.Text.Should().Contain("Private Sub Text1_Change()");
+            var before = editor.Document.Text;
+            combo.Focus().Should().BeTrue();
+
+            PressDropdownKey(window, Key.Up, PhysicalKey.ArrowUp);
+            PressDropdownKey(window, Key.Up, PhysicalKey.ArrowUp);
+
+            using var scope = new AwesomeAssertions.Execution.AssertionScope();
+            combo.IsDropDownOpen.Should().BeFalse();
+            editor.SelectedObject.Should().Be("Text1");
+            editor.Document.Text.Should().Be(before);
+        }
+        finally { window.Close(); }
+    }
+
+    [AvaloniaFact]
+    public void Procedure_box_Down_opens_and_moves_without_choosing()
+    {
+        using var designer = Open("Form", "Form1", "Begin VB.TextBox Text1\r\nEnd\r\n",
+            code: "Private Sub Text1_Change()\r\n    ' body\r\nEnd Sub\r\n");
+        using var editor = Editor(designer, new EventBus());
+        var view = new CodeEditorView { DataContext = editor };
+        var window = new Window { Content = view, Width = 800, Height = 600 };
+        try
+        {
+            window.Show();
+            window.UpdateLayout();
+            view.FindControl<ComboBox>("ObjectCombo")!.SetCurrentValue(ComboBox.SelectedItemProperty, "Text1");
+            var before = editor.Document.Text;
+            editor.CaretOffset = before.IndexOf("' body", StringComparison.Ordinal);
+            editor.SelectedProcedure.Should().Be("Change");
+            var combo = view.FindControl<ComboBox>("ProcedureCombo")!;
+            combo.Focus().Should().BeTrue();
+
+            PressDropdownKey(window, Key.Down, PhysicalKey.ArrowDown);
+            PressDropdownKey(window, Key.Down, PhysicalKey.ArrowDown);
+
+            using var scope = new AwesomeAssertions.Execution.AssertionScope();
+            combo.IsDropDownOpen.Should().BeTrue();
+            editor.SelectedProcedure.Should().Be("Change");
+            editor.Document.Text.Should().Be(before);
+        }
+        finally { window.Close(); }
+    }
+
+    [AvaloniaFact]
+    public void Object_box_Alt_Down_still_opens_without_choosing()
+    {
+        using var designer = Open("Form", "Form1", DropdownControls);
+        using var editor = Editor(designer, new EventBus());
+        var view = new CodeEditorView { DataContext = editor };
+        var window = new Window { Content = view, Width = 800, Height = 600 };
+        try
+        {
+            window.Show();
+            window.UpdateLayout();
+            var combo = view.FindControl<ComboBox>("ObjectCombo")!;
+            var before = editor.Document.Text;
+            combo.Focus().Should().BeTrue();
+
+            PressDropdownKey(window, Key.Down, PhysicalKey.ArrowDown, RawInputModifiers.Alt);
+
+            combo.IsDropDownOpen.Should().BeTrue();
+            editor.SelectedObject.Should().Be("(General)");
+            editor.Document.Text.Should().Be(before);
+        }
+        finally { window.Close(); }
+    }
+
+    private static void PressDropdownKey(Window window, Key key, PhysicalKey physicalKey,
+        RawInputModifiers modifiers = RawInputModifiers.None)
+    {
+        window.KeyPress(key, modifiers, physicalKey, null);
+        window.KeyRelease(key, modifiers, physicalKey, null);
+        window.UpdateLayout();
+    }
 }

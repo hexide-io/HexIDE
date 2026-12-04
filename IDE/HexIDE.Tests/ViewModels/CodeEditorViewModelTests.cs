@@ -362,7 +362,7 @@ public class CodeEditorViewModelTests : IDisposable
         Avalonia.Threading.Dispatcher.UIThread.RunJobs();
 
         editor.SelectedObject.Should().Be("(General)");
-        editor.ObjectNames.Should().Contain("Shape1");
+        editor.ObjectNames.Should().NotContain("Shape1");
         editor.ProcedureNames.Should().Equal("(Declarations)", "Bump", "Form", "Form_Load", "Value", "ZeroWidth");
     }
 
