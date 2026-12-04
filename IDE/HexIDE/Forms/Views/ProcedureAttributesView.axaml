@@ -73,9 +73,9 @@
             <TextBlock Name="RefusalText" Text="{CompiledBinding Refusal}" TextWrapping="Wrap" HorizontalAlignment="Left" />
         </StackPanel>
         <StackPanel Grid.Column="1" Spacing="8" MinWidth="85">
-            <Button Name="OkButton" Content="{DynamicResource Str.Dialog.ProcedureAttributes.Ok}" Command="{CompiledBinding Ok}" IsEnabled="{CompiledBinding CanApply}" IsDefault="True" />
+            <Button Name="OkButton" Content="{DynamicResource Str.Dialog.ProcedureAttributes.Ok}" Command="{CompiledBinding OkCommand}" IsEnabled="{CompiledBinding CanApply}" IsDefault="True" />
             <Button Content="{DynamicResource Str.Dialog.ProcedureAttributes.Cancel}" Command="{CompiledBinding Cancel}" IsCancel="True" />
-            <Button Name="ApplyButton" Content="{DynamicResource Str.Dialog.ProcedureAttributes.Apply}" Command="{CompiledBinding ApplyChanges}" IsEnabled="{CompiledBinding CanApply}" />
+            <Button Name="ApplyButton" Content="{DynamicResource Str.Dialog.ProcedureAttributes.Apply}" Command="{CompiledBinding ApplyCommand}" IsEnabled="{CompiledBinding CanApply}" />
         </StackPanel>
     </Grid>
 </UserControl>

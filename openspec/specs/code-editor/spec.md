@@ -31,8 +31,14 @@ does ([#6166](https://github.com/hexide-io/HexIDE/issues/6166)).
 Procedure ID SHALL offer the 22 entries in [VB6's dialog order](https://github.com/hexide-io/HexIDE/pull/6274).
 It SHALL accept those names ignoring case and plain decimal whole numbers from -2147483648 to 0. The
 dialog SHALL display a loaded ID by its listed name when available and by its stored number otherwise.
-Changing another field SHALL preserve the ID. The dialog SHALL refuse a newly assigned ID already held
-by a different member in the module and name that member ([#6281](https://github.com/hexide-io/HexIDE/issues/6281)).
+Changing another field SHALL preserve the ID. When OK or Apply would assign an ID already held by
+a different member in the module, a modal OK/Cancel question SHALL name the holder. Confirming SHALL
+move the ID to the selected member and remove the holder's ID line from its run in one undo step.
+Cancelling the question SHALL leave the buffer and the dialog's pending values intact. Changing members
+SHALL wait for a pending move to be resolved by OK or Apply. An unchanged loaded ID SHALL require no
+confirmation. HexIDE's question offers OK and Cancel. VB6 also offers Help, for which HexIDE has no topic.
+See the measurements in [#6274](https://github.com/hexide-io/HexIDE/pull/6274) and
+[#6344](https://github.com/hexide-io/HexIDE/pull/6344).
 
 The advanced section SHALL enable the page and category fields for properties and public variables.
 It SHALL disable both fields for Subs, Functions, Declares and Events. The page list SHALL offer
@@ -47,7 +53,7 @@ tick. The four Data Binding options SHALL be enabled while Property is data boun
 Property is data bound SHALL clear those options. The dialog SHALL store the measured bits in
 `VB_MemberFlags` or `VB_VarMemberFlags`, preserve other bits and remove an emptied flags line.
 It SHALL refuse a new DataField assignment already held by another member in the module and name
-that member ([#6281](https://github.com/hexide-io/HexIDE/issues/6281)). A loaded assignment SHALL be
+that member ([#6345](https://github.com/hexide-io/HexIDE/issues/6345)). A loaded assignment SHALL be
 allowed to remain ticked when another member already holds it. Binding options stored without Property
 is data bound SHALL be shown as stored and preserved. The dialog SHALL refuse edits to those binding
 flags and allow the other flag fields to be edited. See the saved-file measurements in
@@ -129,6 +135,15 @@ the refusal line SHALL be empty.
 - **WHEN** the developer types `caption` as a property's Procedure ID, selects `StandardColor` and sets the category to `Appearance`
 - **THEN** the property SHALL receive `VB_ProcData.VB_Invoke_Property = "StandardColor;Appearance"` followed by `VB_UserMemId = -518`
 - **AND** Undo SHALL restore the previous buffer in one step
+
+#### Scenario: Confirm a Procedure ID move after cancelling the question
+- **WHEN** the developer assigns Caption to a variable while a property holds that ID and presses Apply
+- **THEN** a question over the dialog SHALL name the property
+- **WHEN** the developer cancels the question
+- **THEN** the dialog SHALL stay open with Caption selected and the buffer unchanged
+- **WHEN** the developer presses OK in the dialog and confirms the question
+- **THEN** the variable SHALL receive `VB_VarUserMemId = -518`, the property SHALL lose its ID line, and the dialog SHALL close
+- **AND** undo SHALL restore both members in one step
 
 #### Scenario: Set and clear Data Binding options on a public property
 - **WHEN** the developer ticks Property is data bound and Show in DataBindings collection at design time and applies

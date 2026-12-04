@@ -1,3 +1,4 @@
+using System.Reflection;
 using Avalonia;
 using Avalonia.Automation.Peers;
 using Avalonia.Automation.Provider;
@@ -233,6 +234,94 @@ public class ProcedureAttributesDialogTests
         Pump();
     }
 
+    // The move and cancelled retry were measured in oracle PRs #6274 and #6344.
+    [AvaloniaFact]
+    public async Task Duplicate_Procedure_ID_confirmation_holds_the_dialog_and_one_Undo_restores_both_members()
+    {
+        await using var owned = new RealComposition();
+        var localization = owned.Composition.LocalizationService;
+        localization.Apply("en");
+        var window = new Window();
+        var desktop = Substitute.For<IClassicDesktopStyleApplicationLifetime>();
+        desktop.MainWindow.Returns(window);
+        desktop.Windows.Returns(_ => new[] { window }.Concat(window.OwnedWindows).ToArray());
+        var manager = new WindowManager(localization);
+        var settings = Substitute.For<ISettingsService>();
+        settings.TabWidth.Returns(4);
+        using var vm = new CodeEditorViewModel(manager, Substitute.For<IEditorService>(),
+            Substitute.For<IProjectService>(), Substitute.For<IEventBus>(), Substitute.For<ILspClient>(), settings,
+            Substitute.For<IStatusBarService>(), new BookmarkService(), new BreakpointService(),
+            Substitute.For<IDebugController>(), new RunScope(), localization);
+        var module = new ModuleDefinition(new ProjectDefinition(VBProjectType.EXE, "P"), "Ledger", ModuleKind.ClassModule);
+        module.UpdateCode("Public V01 As String\r\nPublic Property Get A09() As String\r\nAttribute A09.VB_UserMemId = -518\r\nEnd Property\r\n");
+        vm.Initialize(module);
+        var before = vm.Document.Text;
+        vm.CaretOffset = before.IndexOf("V01", StringComparison.Ordinal);
+        var app = Application.Current!;
+        var previousLifetime = app.ApplicationLifetime;
+        var lifetimeField = typeof(Application).GetFields(BindingFlags.Instance | BindingFlags.NonPublic)
+            .Single(field => field.FieldType == typeof(IApplicationLifetime));
+        var locator = new ViewLocator();
+        app.DataTemplates.Add(locator);
+        lifetimeField.SetValue(app, desktop);
+        try
+        {
+            window.Show();
+            vm.ProcedureAttributesDialogCommand.Execute(null);
+            Pump();
+            var dialog = window.OwnedWindows.Should().ContainSingle().Which;
+            var view = dialog.GetVisualDescendants().OfType<ProcedureAttributesView>().Single();
+            view.FindControl<ComboBox>("MemberName")!.SelectedItem.Should().Be("V01");
+            dialog.KeyPress(Key.V, RawInputModifiers.Alt, PhysicalKey.V, "v");
+            dialog.KeyRelease(Key.V, RawInputModifiers.Alt, PhysicalKey.V, "v");
+            Pump();
+            var procedureId = view.FindControl<ComboBox>("ProcedureIdBox")!;
+            TypeIntoComboBox(dialog, procedureId, "Caption");
+
+            PressButton(dialog, view.FindControl<Button>("ApplyButton")!);
+            var prompt = dialog.OwnedWindows.Should().ContainSingle().Which;
+            prompt.Owner.Should().BeSameAs(dialog);
+            prompt.IsDialog.Should().BeTrue();
+            vm.Document.Text.Should().Be(before);
+            var box = prompt.Content.Should().BeOfType<HexIDE.Dialogs.MessageBox>().Which;
+            box.Buttons.Should().Be(MessageBoxButtons.OkCancel);
+            box.Icon.Should().Be(MessageBoxIcon.Warning);
+            PressButton(prompt, box.GetVisualDescendants().OfType<Button>().Single(button => !button.IsDefault));
+
+            dialog.IsVisible.Should().BeTrue();
+            dialog.OwnedWindows.Should().BeEmpty();
+            procedureId.Text.Should().Be("Caption");
+            vm.Document.Text.Should().Be(before);
+            view.FindControl<TextBox>("DescriptionBox")!.Focus().Should().BeTrue();
+            dialog.KeyPress(Key.Enter, RawInputModifiers.None, PhysicalKey.Enter, null);
+            dialog.KeyRelease(Key.Enter, RawInputModifiers.None, PhysicalKey.Enter, null);
+            Pump();
+            prompt = dialog.OwnedWindows.Should().ContainSingle().Which;
+            PressButton(prompt, prompt.GetVisualDescendants().OfType<Button>().Single(button => button.IsDefault));
+
+            window.OwnedWindows.Should().BeEmpty();
+            vm.Document.Text.ReplaceLineEndings("\n").Should().EndWith(
+                "Public V01 As String\nAttribute V01.VB_VarUserMemId = -518\nPublic Property Get A09() As String\nEnd Property\n");
+            vm.Document.UndoStack.Undo();
+            vm.Document.Text.Should().Be(before);
+        }
+        finally
+        {
+            foreach (var dialog in window.OwnedWindows.ToArray()) dialog.Close();
+            window.Close();
+            lifetimeField.SetValue(app, previousLifetime);
+            app.DataTemplates.Remove(locator);
+        }
+    }
+
+    private static void PressButton(Window window, Button button)
+    {
+        button.Focus().Should().BeTrue();
+        window.KeyPress(Key.Space, RawInputModifiers.None, PhysicalKey.Space, null);
+        window.KeyRelease(Key.Space, RawInputModifiers.None, PhysicalKey.Space, null);
+        Pump();
+    }
+
     // VB6 6.00.9782: ab, Ctrl+Enter, cd saves a description with CR LF (#6195).
     [AvaloniaFact]
     public void Command_Enter_types_a_line_break_and_keeps_the_dialog_open()
@@ -289,7 +378,7 @@ public class ProcedureAttributesDialogTests
             foreach (var edit in edits.OrderByDescending(e => e.Offset))
                 document.Replace(edit.Offset, edit.Length, edit.Text);
             return true;
-        }, localization, []);
+        }, localization, [], _ => Task.FromResult(false));
         var view = new ProcedureAttributesView { DataContext = vm };
         var dialog = new Window { Content = view };
         vm.CloseRequested += _ => dialog.Close();
@@ -414,7 +503,7 @@ public class ProcedureAttributesDialogTests
             shipped.TryResolveMap(id, out var strings, out var direction).Should().BeTrue(id);
             var localization = Substitute.For<ILocalizationService>();
             localization.GetString(Arg.Any<string>()).Returns(call => strings[call.Arg<string>()]);
-            var vm = new ProcedureAttributesViewModel(source, 0, owner.Length, (_, _) => true, localization, [])
+            var vm = new ProcedureAttributesViewModel(source, 0, owner.Length, (_, _) => true, localization, [], _ => Task.FromResult(false))
                 { Advanced = true };
             var view = new ProcedureAttributesView { DataContext = vm };
             var window = new DialogWindow
@@ -470,7 +559,7 @@ public class ProcedureAttributesDialogTests
             english = System.Text.Json.JsonSerializer.Deserialize(stream, LocalizationJsonContext.Default.LanguagePackRecord)!.Strings!;
         var localization = Substitute.For<ILocalizationService>();
         localization.GetString(Arg.Any<string>()).Returns(c => english.GetValueOrDefault(c.Arg<string>(), c.Arg<string>()));
-        vm = new ProcedureAttributesViewModel(source, 0, 0, (_, _) => true, localization, []);
+        vm = new ProcedureAttributesViewModel(source, 0, 0, (_, _) => true, localization, [], _ => Task.FromResult(false));
         var window = new Window { Content = new ProcedureAttributesView { DataContext = vm }, SizeToContent = SizeToContent.WidthAndHeight };
         foreach (var (key, value) in english)
             window.Resources[key] = value;
