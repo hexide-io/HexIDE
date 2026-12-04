@@ -20,6 +20,16 @@ internal partial class ProcedureAttributesViewModel : ObservableObject, IDialog
     private const string FlagsRefusalKey = "Str.Dialog.ProcedureAttributes.Refused.Flags";
     private const RegexOptions KeywordOptions = RegexOptions.IgnoreCase | RegexOptions.CultureInvariant;
 
+    // Written by VB6 SP6 to VB_MemberFlags and VB_VarMemberFlags (#6274, #6305, #6309).
+    private const int DontShowFlag = 0x400;
+    private const int DataBoundFlag = 0x4;
+    private const int DataFieldFlag = 0x20;
+    private const int DataBindingsFlag = 0x10;
+    private const int CallCanPropertyChangeFlag = 0x8;
+    private const int UpdateImmediatelyFlag = 0x1000;
+    private const int BindingMask = DataBoundFlag | DataFieldFlag | DataBindingsFlag
+        | CallCanPropertyChangeFlag | UpdateImmediatelyFlag;
+
     // VB6 SP6's list order and the DISPIDs read from the saved file (oracle PR #6274).
     private static readonly (string Name, int Id)[] StandardProcedureIds =
     [
@@ -43,7 +53,7 @@ internal partial class ProcedureAttributesViewModel : ObservableObject, IDialog
     private string? selectedName;
     private readonly IReadOnlyList<MemberDeclaration> declarations;
     private IReadOnlyList<MemberRun> runs;
-    private (string Description, decimal Help, string Id, bool Hide, bool Ui) loaded;
+    private (string Description, decimal Help, string Id, bool Hide, bool Ui, bool DontShow, int BindingFlags) loaded;
     private (string Page, string Category) loadedPropertyData;
     private bool hasUnknownDescriptionEscape;
     private bool hasOpaquePropertyData;
@@ -61,6 +71,9 @@ internal partial class ProcedureAttributesViewModel : ObservableObject, IDialog
     public bool CanEditUiDefault { get; private set; }
     public bool CanEditFlags { get; private set; }
     public bool CanEditPropertyData { get; private set; }
+    public bool CanEditDontShow => CanEditDataBound && !Hide;
+    public bool CanEditDataBound => CanEditFlags && CanEditPropertyData;
+    public bool CanEditBindingOptions => CanEditDataBound && DataBound;
     public bool CanApply => UnmeasuredReason() is null;
     public string Refusal
     {
@@ -80,6 +93,12 @@ internal partial class ProcedureAttributesViewModel : ObservableObject, IDialog
     [Notify] private string propertyCategory = "";
     [Notify] private bool hide;
     [Notify] private bool uiDefault;
+    [Notify] private bool dontShow;
+    [Notify] private bool dataBound;
+    [Notify] private bool dataField;
+    [Notify] private bool dataBindings;
+    [Notify] private bool callCanPropertyChange;
+    [Notify] private bool updateImmediately;
     [Notify] private bool advanced;
 
     public string? SelectedName
@@ -151,12 +170,27 @@ internal partial class ProcedureAttributesViewModel : ObservableObject, IDialog
         var flags = ReadFlags(flagsValue);
         Hide = (flags & 0x40) != 0;
         UiDefault = (flags & 0x200) != 0;
+        var bindingFlags = (int)(flags & BindingMask);
+        loaded = (Description, HelpContextId, ProcedureId, Hide, UiDefault, (flags & DontShowFlag) != 0, bindingFlags);
+        DontShow = loaded.DontShow;
+        DataBound = (bindingFlags & DataBoundFlag) != 0;
+        SetBindingOptions(bindingFlags);
         CanEditUiDefault = CanEditFlags && members.Length > 0 && !IsSubOrFunction(text, members[0]);
         OnPropertyChanged(nameof(CanEditUiDefault));
         OnPropertyChanged(nameof(CanEditFlags));
         OnPropertyChanged(nameof(CanEditPropertyData));
-        loaded = (Description, HelpContextId, ProcedureId, Hide, UiDefault);
+        OnPropertyChanged(nameof(CanEditDontShow));
+        OnPropertyChanged(nameof(CanEditDataBound));
+        OnPropertyChanged(nameof(CanEditBindingOptions));
         RefreshValidation();
+    }
+
+    private void SetBindingOptions(int flags)
+    {
+        DataField = (flags & DataFieldFlag) != 0;
+        DataBindings = (flags & DataBindingsFlag) != 0;
+        CallCanPropertyChange = (flags & CallCanPropertyChangeFlag) != 0;
+        UpdateImmediately = (flags & UpdateImmediatelyFlag) != 0;
     }
 
     private string ProcedureIdDisplay(string? value)
@@ -195,20 +229,30 @@ internal partial class ProcedureAttributesViewModel : ObservableObject, IDialog
 
     private string? ProcedureIdOwner(int id)
     {
-        foreach (var run in runs.Where(r => r.DescribesMember))
-        {
-            foreach (var member in run.Declared)
-            {
-                if (member.Kind == DeclarationKind.Constant
-                    || (run.Kind == MemberRunKind.Procedure && member != run.Member)
-                    || string.Equals(member.Name, selectedName, StringComparison.OrdinalIgnoreCase))
-                    continue;
-                if (Values(text, run, member.Name, member.Kind).GetValueOrDefault("UserMemId") is { } value
-                    && TryParseProcedureId(value, out var assignedId) && assignedId == id)
-                    return member.Name;
-            }
-        }
+        foreach (var (run, member) in OtherMembersWithRuns())
+            if (Values(text, run, member.Name, member.Kind).GetValueOrDefault("UserMemId") is { } value
+                && TryParseProcedureId(value, out var assignedId) && assignedId == id)
+                return member.Name;
         return null;
+    }
+
+    private string? DataFieldOwner()
+    {
+        foreach (var (run, member) in OtherMembersWithRuns())
+            if ((ReadFlags(Values(text, run, member.Name, member.Kind).GetValueOrDefault("MemberFlags"))
+                 & DataFieldFlag) != 0)
+                return member.Name;
+        return null;
+    }
+
+    private IEnumerable<(MemberRun Run, DeclaredName Member)> OtherMembersWithRuns()
+    {
+        foreach (var run in runs.Where(r => r.DescribesMember))
+            foreach (var member in run.Declared)
+                if (member.Kind != DeclarationKind.Constant
+                    && (run.Kind != MemberRunKind.Procedure || member == run.Member)
+                    && !string.Equals(member.Name, selectedName, StringComparison.OrdinalIgnoreCase))
+                    yield return (run, member);
     }
 
     private void LoadPropertyData(string? stored)
@@ -228,14 +272,38 @@ internal partial class ProcedureAttributesViewModel : ObservableObject, IDialog
         value?.Any(c => c is ';' or '"' || char.IsControl(c)) == true;
 
     private bool PropertyDataChanged => CanEditPropertyData && loadedPropertyData != (PropertyPage, PropertyCategory);
+    private int BindingFlags => (DataBound ? DataBoundFlag : 0) | (DataField ? DataFieldFlag : 0)
+        | (DataBindings ? DataBindingsFlag : 0) | (CallCanPropertyChange ? CallCanPropertyChangeFlag : 0)
+        | (UpdateImmediately ? UpdateImmediatelyFlag : 0);
+    private bool HasUnmeasuredBindingFlags => loaded.BindingFlags != 0 && (loaded.BindingFlags & DataBoundFlag) == 0;
+    private bool HasChanges => loaded != (Description, HelpContextId, ProcedureId, Hide, UiDefault, DontShow, BindingFlags)
+        || PropertyDataChanged;
 
     private void OnDescriptionChanged() => RefreshValidation();
     private void OnHelpContextIdChanged() => RefreshValidation();
     private void OnProcedureIdChanged() => RefreshValidation();
     private void OnPropertyPageChanged() => RefreshValidation();
     private void OnPropertyCategoryChanged() => RefreshValidation();
-    private void OnHideChanged() => RefreshValidation();
+    private void OnHideChanged()
+    {
+        OnPropertyChanged(nameof(CanEditDontShow));
+        RefreshValidation();
+    }
+
     private void OnUiDefaultChanged() => RefreshValidation();
+    private void OnDontShowChanged() => RefreshValidation();
+    private void OnDataFieldChanged() => RefreshValidation();
+    private void OnDataBindingsChanged() => RefreshValidation();
+    private void OnCallCanPropertyChangeChanged() => RefreshValidation();
+    private void OnUpdateImmediatelyChanged() => RefreshValidation();
+
+    private void OnDataBoundChanged()
+    {
+        if (!DataBound)
+            SetBindingOptions(HasUnmeasuredBindingFlags ? loaded.BindingFlags : 0);
+        OnPropertyChanged(nameof(CanEditBindingOptions));
+        RefreshValidation();
+    }
 
     private void RefreshValidation()
     {
@@ -245,8 +313,7 @@ internal partial class ProcedureAttributesViewModel : ObservableObject, IDialog
 
     private RefusedValue? UnmeasuredReason()
     {
-        if (selectedName is null || (loaded == (Description, HelpContextId, ProcedureId, Hide, UiDefault)
-            && !PropertyDataChanged)) return null;
+        if (selectedName is null || !HasChanges) return null;
         if (!(char.IsLetter(selectedName[0]) || selectedName[0] == '_')
             || selectedName.Any(c => !(char.IsLetterOrDigit(c) || c == '_')))
             return new("Str.Dialog.ProcedureAttributes.Refused.Name",
@@ -295,9 +362,16 @@ internal partial class ProcedureAttributesViewModel : ObservableObject, IDialog
         }
         if (HelpContextId != loaded.Help && (HelpContextId is < 0 or > uint.MaxValue || decimal.Truncate(HelpContextId) != HelpContextId))
             return new("Str.Dialog.ProcedureAttributes.Refused.HelpContextId", "Help Context ID must be a nonnegative number.");
-        if (!CanEditFlags && (Hide != loaded.Hide || UiDefault != loaded.Ui))
+        if (!CanEditFlags && (Hide != loaded.Hide || UiDefault != loaded.Ui
+            || DontShow != loaded.DontShow || BindingFlags != loaded.BindingFlags))
             return new(FlagsRefusalKey,
                 "Editing opaque Procedure Attributes flags is not implemented: their conversion has not been measured.");
+        if (BindingFlags != loaded.BindingFlags && HasUnmeasuredBindingFlags)
+            return new("Str.Dialog.ProcedureAttributes.Refused.DataBindingFlags",
+                "Editing Data Binding options stored without the data bound flag is not implemented.");
+        if (CanEditDataBound && DataField && (loaded.BindingFlags & DataFieldFlag) == 0 && DataFieldOwner() is { } dataFieldOwner)
+            return new("Str.Dialog.ProcedureAttributes.Refused.DuplicateDataField",
+                $"Moving DataField from {dataFieldOwner} to another member is not implemented (#6281).", dataFieldOwner);
         return null;
     }
 
@@ -320,8 +394,7 @@ internal partial class ProcedureAttributesViewModel : ObservableObject, IDialog
     internal IReadOnlyList<TextChange> BuildEdits()
     {
         if (UnmeasuredReason() is { } reason) throw new NotImplementedException(reason.Message);
-        if (selectedName is null) return [];
-        if (loaded == (Description, HelpContextId, ProcedureId, Hide, UiDefault) && !PropertyDataChanged) return [];
+        if (selectedName is null || !HasChanges) return [];
         var members = Declarations(text);
         var run = Run(members);
         // A fresh property's run goes under its first accessor, always. VB6's dialog puts Description and (Default)
@@ -340,6 +413,11 @@ internal partial class ProcedureAttributesViewModel : ObservableObject, IDialog
         var flags = ReadFlags(values.GetValueOrDefault("MemberFlags"));
         flags = Hide ? flags | 0x40 : flags & ~new BigInteger(0x40);
         if (CanEditUiDefault) flags = UiDefault ? flags | 0x200 : flags & ~new BigInteger(0x200);
+        if (CanEditPropertyData)
+        {
+            flags = DontShow ? flags | DontShowFlag : flags & ~new BigInteger(DontShowFlag);
+            flags = (flags & ~new BigInteger(BindingMask)) | BindingFlags;
+        }
         var changed = new Dictionary<string, string?>
         {
             ["Description"] = Description.Length == 0 ? null : QuoteDescription(Description[..Math.Min(254, Description.Length)]),
@@ -357,7 +435,9 @@ internal partial class ProcedureAttributesViewModel : ObservableObject, IDialog
             var data = category.Length == 0 ? page : page + ";" + category;
             changed["ProcData"] = data.Length == 0 ? null : Quote(data);
         }
-        if (Hide == loaded.Hide && (UiDefault == loaded.Ui || !CanEditUiDefault)) changed.Remove("MemberFlags");
+        if (Hide == loaded.Hide && (UiDefault == loaded.Ui || !CanEditUiDefault)
+            && (!CanEditPropertyData || (DontShow == loaded.DontShow && BindingFlags == loaded.BindingFlags)))
+            changed.Remove("MemberFlags");
         var lines = new List<(string Name, string Attribute, string Text)>();
         if (run is not null)
         {

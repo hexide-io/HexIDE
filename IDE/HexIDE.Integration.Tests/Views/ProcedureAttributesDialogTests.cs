@@ -7,6 +7,8 @@ using Avalonia.Headless;
 using Avalonia.Input;
 using Avalonia.Input.Platform;
 using Avalonia.Labs.Input;
+using Avalonia.Media;
+using Avalonia.Platform;
 using Avalonia.Threading;
 using Avalonia.VisualTree;
 using AvaloniaEdit;
@@ -322,13 +324,21 @@ public class ProcedureAttributesDialogTests
         Pump();
     }
 
+    // The advanced section and a long member name each widen the field column past 319 units, where a box held at a fixed
+    // MaxWidth was drawn centred (#6293).
     [AvaloniaTheory]
-    [InlineData("")]
-    [InlineData("ab")]
-    public void Description_spans_the_same_column_as_Name(string text)
+    [InlineData("", false, false)]
+    [InlineData("ab", false, false)]
+    [InlineData("", true, false)]
+    [InlineData("ab", true, false)]
+    [InlineData("", false, true)]
+    public void Description_spans_the_same_column_as_Name(string text, bool advanced, bool longName)
     {
-        const string source = "Public Sub Total()\nEnd Sub\n";
-        var dialog = CreateSizedDialog(source, out _);
+        var source = longName
+            ? "Public Sub AnUnusuallyLongProcedureNameThatKeepsGoingWellPastTheNameBoxWidth()\nEnd Sub\n"
+            : "Public Sub Total()\nEnd Sub\n";
+        var dialog = CreateSizedDialog(source, out var vm);
+        vm.Advanced = advanced;
         dialog.SetRenderScaling(1.5);
         var view = (ProcedureAttributesView)dialog.Content!;
         try
@@ -346,6 +356,7 @@ public class ProcedureAttributesDialogTests
 
             description.Text.Should().Be(text);
             description.Bounds.Width.Should().Be(name.Bounds.Width);
+            description.Bounds.X.Should().Be(name.Bounds.X);
         }
         finally { dialog.Close(); }
     }
@@ -385,6 +396,58 @@ public class ProcedureAttributesDialogTests
         const string opaque = "Public Sub Total()\nAttribute Total.VB_MemberFlags = \"unknown\"\nEnd Sub\n";
         OpenedWidth(opaque, out var refusal).Should().Be(OpenedWidth(plain, out _));
         refusal.Should().StartWith("Hide this member and User Interface Default:");
+    }
+
+    [AvaloniaFact]
+    public void Advanced_with_a_DataField_refusal_fits_the_working_area_in_every_shipped_pack()
+    {
+        const string owner = "Public Value As Long\nAttribute Value.VB_VarMemberFlags = \"24\"\n";
+        const string source = owner + "Public Property Get Total() As Long\n    Total = 1\nEnd Property\n";
+        const string refusalKey = "Str.Dialog.ProcedureAttributes.Refused.DuplicateDataField";
+        using var scope = new AwesomeAssertions.Execution.AssertionScope();
+        var packs = AssetLoader.GetAssets(new Uri("avares://HexIDE/Localization/Packs/"), null).ToArray();
+        packs.Should().NotBeEmpty();
+        var shipped = new LocalizationService();
+        foreach (var pack in packs)
+        {
+            var id = System.IO.Path.GetFileNameWithoutExtension(pack.AbsolutePath);
+            shipped.TryResolveMap(id, out var strings, out var direction).Should().BeTrue(id);
+            var localization = Substitute.For<ILocalizationService>();
+            localization.GetString(Arg.Any<string>()).Returns(call => strings[call.Arg<string>()]);
+            var vm = new ProcedureAttributesViewModel(source, 0, owner.Length, (_, _) => true, localization, [])
+                { Advanced = true };
+            var view = new ProcedureAttributesView { DataContext = vm };
+            var window = new DialogWindow
+            {
+                Content = view,
+                DataContext = vm,
+                SizeToContent = SizeToContent.WidthAndHeight,
+                FlowDirection = direction == "rtl" ? FlowDirection.RightToLeft : FlowDirection.LeftToRight,
+            };
+            foreach (var (key, value) in strings.Where(pair => pair.Key.StartsWith("Str.Dialog.ProcedureAttributes.", StringComparison.Ordinal)))
+                window.Resources[key] = value;
+            window.SetRenderScaling(1.5);
+            try
+            {
+                window.Show();
+                Pump();
+                view.GetVisualDescendants().OfType<Expander>().Single().IsExpanded.Should().BeTrue(id);
+                vm.DataBound = true;
+                vm.DataField = true;
+                Pump();
+                var refusal = view.FindControl<TextBlock>("RefusalText")!;
+                refusal.Text.Should().Be(string.Format(strings[refusalKey], "Value"), id);
+                if (id == "en")
+                    refusal.TextLayout.TextLines.Should().HaveCount(2);
+
+                // Measure without a height cap so a clipped refusal cannot make the dialog appear to fit (#6310).
+                var width = window.ClientSize.Width;
+                width.Should().BeLessThanOrEqualTo(900, id);
+                view.Measure(new Size(width, double.PositiveInfinity));
+                view.DesiredSize.Height.Should().BeLessThanOrEqualTo(630, id);
+            }
+            finally { window.Close(); }
+        }
     }
 
     private static double OpenedWidth(string source, out string refusal)

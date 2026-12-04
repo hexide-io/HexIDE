@@ -3,15 +3,25 @@
              xmlns:vm="clr-namespace:HexIDE.Forms.ViewModels"
              xmlns:views="clr-namespace:HexIDE.Forms.Views"
              x:Class="HexIDE.Forms.Views.ProcedureAttributesView"
-             x:DataType="vm:ProcedureAttributesViewModel" MinWidth="440">
+             x:DataType="vm:ProcedureAttributesViewModel" MinWidth="440" MaxWidth="900"
+             Classes.advanced="{CompiledBinding Advanced}">
+    <UserControl.Styles>
+        <Style Selector="TextBlock#RefusalText">
+            <Setter Property="MaxWidth" Value="300" />
+        </Style>
+        <Style Selector=":is(UserControl).advanced TextBlock#RefusalText">
+            <Setter Property="MaxWidth" Value="380" />
+        </Style>
+    </UserControl.Styles>
     <Grid Margin="12" ColumnDefinitions="*,Auto" ColumnSpacing="12">
         <StackPanel Spacing="8">
             <Label Content="{DynamicResource Str.Dialog.ProcedureAttributes.Name}" Target="{CompiledBinding #MemberName}" />
             <ComboBox Name="MemberName" ItemsSource="{CompiledBinding Members}" SelectedItem="{CompiledBinding SelectedName, Mode=OneWay}" SelectionChanged="MemberNameChanged" HorizontalAlignment="Stretch" />
             <Label Content="{DynamicResource Str.Dialog.ProcedureAttributes.Description}" Target="{CompiledBinding #DescriptionBox}" />
-            <!-- The box stretches across the field column. MaxWidth wraps a long description so it can't widen the
-                 size-to-content dialog, as with RefusalText below. 319 is the fields' width at the view's MinWidth. -->
-            <views:ProcedureDescriptionBox Name="DescriptionBox" Text="{CompiledBinding Description, Mode=TwoWay}" AcceptsReturn="True" TextWrapping="Wrap" MinHeight="70" MaxWidth="319" HorizontalAlignment="Stretch" />
+            <!-- The box spans the field column, as Name does, at any width the column takes: a long member name or the
+                 advanced section can widen it (#6293). Its MaxWidth follows Name's width rather than a fixed figure, so a
+                 long description wraps and can't widen the size-to-content dialog either (#6259). -->
+            <views:ProcedureDescriptionBox Name="DescriptionBox" Text="{CompiledBinding Description, Mode=TwoWay}" AcceptsReturn="True" TextWrapping="Wrap" MinHeight="70" MaxWidth="{CompiledBinding #MemberName.Bounds.Width}" HorizontalAlignment="Stretch" />
             <Label Content="{DynamicResource Str.Dialog.ProcedureAttributes.HelpContextId}" Target="{CompiledBinding #HelpId}" />
             <NumericUpDown Name="HelpId" Value="{CompiledBinding HelpContextId, Mode=TwoWay}" FormatString="0" Increment="1" />
             <Expander Header="{DynamicResource Str.Dialog.ProcedureAttributes.Advanced}" IsExpanded="{CompiledBinding Advanced, Mode=TwoWay}" HorizontalContentAlignment="Stretch">
@@ -21,19 +31,46 @@
                     </DataTemplate>
                 </Expander.HeaderTemplate>
                 <StackPanel Spacing="8" Margin="0,8,0,0">
-                    <Label Content="{DynamicResource Str.Dialog.ProcedureAttributes.ProcedureId}" Target="{CompiledBinding #ProcedureIdBox}" />
-                    <ComboBox Name="ProcedureIdBox" ItemsSource="{CompiledBinding ProcedureIds}" Text="{CompiledBinding ProcedureId, Mode=TwoWay}" IsEditable="True" IsTextSearchEnabled="False" HorizontalAlignment="Stretch" />
-                    <Label Content="{DynamicResource Str.Dialog.ProcedureAttributes.PropertyPage}" Target="{CompiledBinding #PropertyPageBox}" />
-                    <ComboBox Name="PropertyPageBox" ItemsSource="{CompiledBinding PropertyPages}" SelectedItem="{CompiledBinding PropertyPage, Mode=TwoWay}" IsEnabled="{CompiledBinding CanEditPropertyData}" HorizontalAlignment="Stretch" />
-                    <Label Content="{DynamicResource Str.Dialog.ProcedureAttributes.PropertyCategory}" Target="{CompiledBinding #PropertyCategoryBox}" />
-                    <ComboBox Name="PropertyCategoryBox" ItemsSource="{CompiledBinding PropertyCategories}" Text="{CompiledBinding PropertyCategory, Mode=TwoWay}" IsEditable="True" IsTextSearchEnabled="False" IsEnabled="{CompiledBinding CanEditPropertyData}" HorizontalAlignment="Stretch" />
-                    <CheckBox Name="HideMemberBox" Content="{DynamicResource Str.Dialog.ProcedureAttributes.Hide}" IsChecked="{CompiledBinding Hide, Mode=TwoWay}" IsEnabled="{CompiledBinding CanEditFlags}" />
-                    <CheckBox Content="{DynamicResource Str.Dialog.ProcedureAttributes.UiDefault}" IsChecked="{CompiledBinding UiDefault, Mode=TwoWay}" IsEnabled="{CompiledBinding CanEditUiDefault}" />
+                    <!-- VB6 aligns the three combo boxes and puts Hide beside User Interface Default (#6305). -->
+                    <Grid ColumnDefinitions="*,*,*" RowDefinitions="Auto,Auto" ColumnSpacing="8"
+                          MinWidth="450" MaxWidth="540" HorizontalAlignment="Left">
+                        <Grid.Styles>
+                            <Style Selector="Label">
+                                <Setter Property="ContentTemplate">
+                                    <DataTemplate x:DataType="x:String">
+                                        <AccessText Text="{CompiledBinding}" TextWrapping="Wrap" />
+                                    </DataTemplate>
+                                </Setter>
+                            </Style>
+                        </Grid.Styles>
+                        <Label Content="{DynamicResource Str.Dialog.ProcedureAttributes.ProcedureId}" Target="{CompiledBinding #ProcedureIdBox}" />
+                        <ComboBox Grid.Row="1" Name="ProcedureIdBox" ItemsSource="{CompiledBinding ProcedureIds}" Text="{CompiledBinding ProcedureId, Mode=TwoWay}" IsEditable="True" IsTextSearchEnabled="False" HorizontalAlignment="Stretch" />
+                        <Label Grid.Column="1" Content="{DynamicResource Str.Dialog.ProcedureAttributes.PropertyPage}" Target="{CompiledBinding #PropertyPageBox}" />
+                        <ComboBox Grid.Row="1" Grid.Column="1" Name="PropertyPageBox" ItemsSource="{CompiledBinding PropertyPages}" SelectedItem="{CompiledBinding PropertyPage, Mode=TwoWay}" IsEnabled="{CompiledBinding CanEditPropertyData}" HorizontalAlignment="Stretch" />
+                        <Label Grid.Column="2" Content="{DynamicResource Str.Dialog.ProcedureAttributes.PropertyCategory}" Target="{CompiledBinding #PropertyCategoryBox}" />
+                        <ComboBox Grid.Row="1" Grid.Column="2" Name="PropertyCategoryBox" ItemsSource="{CompiledBinding PropertyCategories}" Text="{CompiledBinding PropertyCategory, Mode=TwoWay}" IsEditable="True" IsTextSearchEnabled="False" IsEnabled="{CompiledBinding CanEditPropertyData}" HorizontalAlignment="Stretch" />
+                    </Grid>
+                    <Grid ColumnDefinitions="Auto,*" RowDefinitions="Auto,Auto" ColumnSpacing="24">
+                        <CheckBox Name="HideMemberBox" Content="{DynamicResource Str.Dialog.ProcedureAttributes.Hide}" IsChecked="{CompiledBinding Hide, Mode=TwoWay}" IsEnabled="{CompiledBinding CanEditFlags}" />
+                        <views:ProcedureAttributesCheckBox Grid.Row="1" Grid.ColumnSpan="2" Name="DontShowBox" Margin="16,0,0,0" Content="{DynamicResource Str.Dialog.ProcedureAttributes.DontShow}" IsChecked="{CompiledBinding DontShow, Mode=TwoWay}" IsEnabled="{CompiledBinding CanEditDontShow}" />
+                        <CheckBox Grid.Column="1" Content="{DynamicResource Str.Dialog.ProcedureAttributes.UiDefault}" IsChecked="{CompiledBinding UiDefault, Mode=TwoWay}" IsEnabled="{CompiledBinding CanEditUiDefault}" />
+                    </Grid>
+                    <HeaderedContentControl Header="{DynamicResource Str.Dialog.ProcedureAttributes.DataBinding}" Padding="8" IsEnabled="{CompiledBinding CanEditDataBound}">
+                        <StackPanel Spacing="4">
+                            <views:ProcedureAttributesCheckBox Name="DataBoundBox" Content="{DynamicResource Str.Dialog.ProcedureAttributes.DataBound}" IsChecked="{CompiledBinding DataBound, Mode=TwoWay}" />
+                            <StackPanel Spacing="4" Margin="16,0,0,0" IsEnabled="{CompiledBinding CanEditBindingOptions}">
+                                <views:ProcedureAttributesCheckBox Name="DataFieldBox" Content="{DynamicResource Str.Dialog.ProcedureAttributes.DataField}" IsChecked="{CompiledBinding DataField, Mode=TwoWay}" />
+                                <views:ProcedureAttributesCheckBox Name="DataBindingsBox" Content="{DynamicResource Str.Dialog.ProcedureAttributes.DataBindings}" IsChecked="{CompiledBinding DataBindings, Mode=TwoWay}" />
+                                <views:ProcedureAttributesCheckBox Name="CallCanPropertyChangeBox" Content="{DynamicResource Str.Dialog.ProcedureAttributes.CanPropertyChange}" IsChecked="{CompiledBinding CallCanPropertyChange, Mode=TwoWay}" />
+                                <views:ProcedureAttributesCheckBox Name="UpdateImmediatelyBox" Content="{DynamicResource Str.Dialog.ProcedureAttributes.UpdateImmediately}" IsChecked="{CompiledBinding UpdateImmediately, Mode=TwoWay}" />
+                            </StackPanel>
+                        </StackPanel>
+                    </HeaderedContentControl>
                 </StackPanel>
             </Expander>
             <!-- The dialog sizes to its content, so a long refusal would widen it. MaxWidth wraps it under the fields instead,
                  as InputBox's prompt does: 300 sits inside the fields' 319 at the view's MinWidth (#6085). -->
-            <TextBlock Name="RefusalText" Text="{CompiledBinding Refusal}" TextWrapping="Wrap" MaxWidth="300" HorizontalAlignment="Left" />
+            <TextBlock Name="RefusalText" Text="{CompiledBinding Refusal}" TextWrapping="Wrap" HorizontalAlignment="Left" />
         </StackPanel>
         <StackPanel Grid.Column="1" Spacing="8" MinWidth="85">
             <Button Name="OkButton" Content="{DynamicResource Str.Dialog.ProcedureAttributes.Ok}" Command="{CompiledBinding Ok}" IsEnabled="{CompiledBinding CanApply}" IsDefault="True" />

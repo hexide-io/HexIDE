@@ -174,6 +174,43 @@ public class CaptionAccessKeyTests
         finally { window.Close(); }
     }
 
+    [AvaloniaTheory]
+    [InlineData(Key.S, PhysicalKey.S, "s", "DontShowBox")]
+    [InlineData(Key.T, PhysicalKey.T, "t", "DataBoundBox")]
+    [InlineData(Key.F, PhysicalKey.F, "f", "DataFieldBox")]
+    [InlineData(Key.W, PhysicalKey.W, "w", "DataBindingsBox")]
+    [InlineData(Key.P, PhysicalKey.P, "p", "CallCanPropertyChangeBox")]
+    [InlineData(Key.E, PhysicalKey.E, "e", "UpdateImmediatelyBox")]
+    public void ProcedureAttributes_binding_caption_keys_focus_their_boxes(Key key, PhysicalKey physicalKey,
+        string letter, string input)
+    {
+        var view = new ProcedureAttributesView
+        {
+            DataContext = new ProcedureAttributesViewModel("Public V As Long\r\n", 0, 0,
+                (_, _) => true, Substitute.For<ILocalizationService>(), []) { Advanced = true }
+        };
+        var window = Open(view);
+        try
+        {
+            var box = view.FindControl<CheckBox>(input).Should().BeAssignableTo<CheckBox>().Which;
+            if (key is Key.F or Key.W or Key.P or Key.E)
+            {
+                box.IsEffectivelyEnabled.Should().BeFalse();
+                window.KeyPress(Key.T, RawInputModifiers.Alt, PhysicalKey.T, "t");
+                window.KeyRelease(Key.T, RawInputModifiers.Alt, PhysicalKey.T, "t");
+                Dispatcher.UIThread.RunJobs();
+            }
+            box.IsEffectivelyEnabled.Should().BeTrue();
+            view.FindControl<TextBox>("DescriptionBox")!.Focus().Should().BeTrue();
+            window.KeyPress(key, RawInputModifiers.Alt, physicalKey, letter);
+            window.KeyRelease(key, RawInputModifiers.Alt, physicalKey, letter);
+            Dispatcher.UIThread.RunJobs();
+            box.IsKeyboardFocusWithin.Should().BeTrue();
+            box.IsChecked.Should().BeTrue();
+        }
+        finally { window.Close(); }
+    }
+
     private static ProcedureAttributesView CreateProcedureAttributesView() => new()
     {
         DataContext = new ProcedureAttributesViewModel("Public Sub ShowTotal()\r\nEnd Sub\r\n",
