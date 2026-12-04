@@ -755,6 +755,9 @@ public sealed class LspClientRegistry : ILspClient, ILanguageConnectionRegistry
         ClaimantsFor(uri, IsProjectMember(uri)).Any(e =>
             e.Client is { IsRunning: true } client && client.SupportsCapability(uri, capability));
 
+    public bool HasRunningClaimant(string uri) =>
+        ClaimantsFor(uri, IsProjectMember(uri)).Any(e => e.Client is { IsRunning: true });
+
     public Task<Location[]?> RequestImplementationAsync(string uri, Position position, CancellationToken ct = default) =>
         FirstAnswerAsync(uri, c => c.RequestImplementationAsync(uri, position, ct), ct);
 

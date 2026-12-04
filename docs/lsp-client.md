@@ -1044,6 +1044,10 @@ Diagnostic underlines and text colouring, and document-highlight boxes, are anch
 document. Replacing a designer header moves their ranges with the code before another server response
 arrives ([#512](https://github.com/hexide-io/HexIDE/issues/512)).
 
+`get_diagnostics` names an open carried file by its URI in the pending note when a running server claims
+it and no diagnostics have arrived since it was opened or last edited. An empty report clears the wait
+([#6302](https://github.com/hexide-io/HexIDE/issues/6302)).
+
 ### What a diagnostic carries
 
 `range`, `message`, `severity`, `source`, `code` and `codeDescription.href`. `code` is the rule that fired

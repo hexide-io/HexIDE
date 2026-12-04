@@ -305,6 +305,23 @@ public class LspClientRegistryTests
         await absent.DidNotReceive().PrepareTypeHierarchyAsync(Arg.Any<string>(), Arg.Any<Position>(), Arg.Any<CancellationToken>());
     }
 
+    [Fact]
+    public async Task RunningClaimantsAreCheckedForTheCarriedFile()
+    {
+        const string claimed = "file:///project/notes.md";
+        const string unclaimed = "file:///project/notes.txt";
+        var server = FakeServer();
+        await using ILspClient sut = Registry(Registration("markdown", server, "markdown"));
+        var token = TestContext.Current.CancellationToken;
+        await sut.OpenDocumentAsync(claimed, "# Notes", isProjectMember: false, cancellationToken: token);
+        await sut.OpenDocumentAsync(unclaimed, "Notes", isProjectMember: false, cancellationToken: token);
+
+        sut.HasRunningClaimant(claimed).Should().BeTrue();
+        sut.HasRunningClaimant(unclaimed).Should().BeFalse();
+        server.IsRunning.Returns(false);
+        sut.HasRunningClaimant(claimed).Should().BeFalse();
+    }
+
     [Theory]
     [InlineData("true")]
     [InlineData("{}")]

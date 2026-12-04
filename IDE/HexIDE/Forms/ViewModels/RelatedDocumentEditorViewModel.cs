@@ -53,6 +53,10 @@ public partial class RelatedDocumentEditorViewModel(ILspClient lspClient, IWindo
     internal ISettingsService Settings => settings;
     internal ILspClient LanguageClient => lspClient;
     public string? DocumentUri => session is { IsOpen: true } open ? open.Uri : null;
+
+    /// <summary>Whether this editor's text has diagnostics yet; see <see cref="LspDocumentSession.AwaitingDiagnostics"/>.</summary>
+    internal bool AwaitingDiagnostics => session?.AwaitingDiagnostics ?? false;
+
     public Task FlushDocumentAsync(CancellationToken ct = default) =>
         session is { IsOpen: true } open ? open.FlushAsync(ct) : Task.CompletedTask;
     public IReadOnlyList<string> CompletionTriggerCharacters => DocumentUri is { } uri

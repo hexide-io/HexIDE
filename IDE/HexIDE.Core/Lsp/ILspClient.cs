@@ -332,6 +332,9 @@ public interface ILspClient : IAsyncDisposable
     bool SupportsCapability(string uri, string capability) =>
         IsRunning && ServerCapabilities.Supports(AdvertisedCapabilities, capability);
 
+    /// <summary>Whether a running server claims the document.</summary>
+    bool HasRunningClaimant(string uri) => IsRunning;
+
     Task<Location[]?> RequestImplementationAsync(string uri, Position position, CancellationToken cancellationToken = default)
         => Task.FromResult<Location[]?>(null);
 
