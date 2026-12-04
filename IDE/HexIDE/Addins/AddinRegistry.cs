@@ -723,6 +723,14 @@ internal sealed class AddinRegistry : IAddinRegistry, IAddinLoader
 
     internal void CheckDebugLaunch(AddinOrigin owner) => CheckLaunch(owner, "Str.Addins.DebugLaunchRefused");
 
+    // The folder of the package an owner is, which keys what it contributed; null for a composed owner, or one in no
+    // package (#5819).
+    internal string? PackageDirectoryOf(AddinOrigin owner)
+    {
+        lock (_serverTrustGate)
+            return PackageContext(owner)?.PackageDirectory;
+    }
+
     // Whether an add-in may start what it contributed, now: it is enabled and consented to, and neither it nor its
     // publisher is revoked. Throws the refusal, naming the add-in, otherwise.
     //
