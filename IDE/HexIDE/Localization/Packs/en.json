@@ -1559,7 +1559,6 @@
     "Str.Dialog.ProcedureAttributes.ProcedureIdAssigned": "This Procedure ID is already assigned to member '{0}'.  Assigning it to this member will void the previous setting.",
     "Str.Dialog.ProcedureAttributes.Refused.DuplicateDataField": "Data Binding: {0} already binds to DataField. Moving it to another member isn't supported yet (#6345).",
     "Str.Dialog.ProcedureAttributes.Refused.DataBindingFlags": "Data Binding: this member has options set without being data bound. Editing those flags isn't supported yet.",
-    "Str.Dialog.ProcedureAttributes.Refused.VariablePropertyPage": "Property Page: setting a page on a variable isn't supported yet (#6282).",
     "Str.Dialog.ProcedureAttributes.Refused.PropertyCategory": "Property Category: semicolons, quotation marks and control characters aren't supported yet.",
     "Str.Dialog.ProcedureAttributes.Refused.PropertyData": "Property Page and Property Category: this member's stored value can't be changed yet.",
     "Str.Dialog.ProcedureAttributes.Refused.HelpContextId": "Help Context ID must be a nonnegative number.",

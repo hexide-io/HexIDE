@@ -743,7 +743,6 @@
     "Str.Dialog.ProcedureAttributes.Refused.ProcedureIdNegativeOrZero": "ID procedúry musí byť záporné číslo alebo nula.",
     "Str.Dialog.ProcedureAttributes.ProcedureIdAssigned": "Toto ID procedúry je už priradené členovi „{0}“. Priradením tohto ID aktuálnemu členovi sa predchádzajúce priradenie zruší.",
     "Str.Dialog.ProcedureAttributes.Refused.DuplicateDataField": "Viazanie údajov: člen {0} je už viazaný na DataField. Presun väzby na iný člen zatiaľ nie je podporovaný (#6345).",
-    "Str.Dialog.ProcedureAttributes.Refused.VariablePropertyPage": "Stránka vlastností: priradenie stránky k premennej zatiaľ nie je podporované (#6282).",
     "Str.Dialog.ProcedureAttributes.Refused.PropertyCategory": "Kategória vlastnosti: bodkočiarky, úvodzovky a riadiace znaky zatiaľ nie sú podporované.",
     "Str.Dialog.ProcedureAttributes.Refused.PropertyData": "Stránka vlastností a kategória vlastnosti: uloženú hodnotu tohto člena zatiaľ nemožno zmeniť.",
     "Str.Dialog.ProcedureAttributes.Refused.HelpContextId": "ID kontextu pomocníka musí byť nezáporné číslo.",

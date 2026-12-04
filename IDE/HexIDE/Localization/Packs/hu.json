@@ -1557,7 +1557,6 @@
     "Str.Dialog.ProcedureAttributes.Refused.ProcedureId": "Eljárásazonosító: adjon meg egy nevet a listából vagy egy egész számot -2147483648 és 0 között, szóköz és pluszjel nélkül.",
     "Str.Dialog.ProcedureAttributes.Refused.ProcedureIdNegativeOrZero": "Az eljárásazonosító csak negatív szám vagy nulla lehet.",
     "Str.Dialog.ProcedureAttributes.ProcedureIdAssigned": "Ez az eljárásazonosító már a(z) „{0}” taghoz van rendelve. Az aktuális taghoz rendelése érvényteleníti az előző hozzárendelést.",
-    "Str.Dialog.ProcedureAttributes.Refused.VariablePropertyPage": "Tulajdonságlap: változóhoz egyelőre nem rendelhető tulajdonságlap (#6282).",
     "Str.Dialog.ProcedureAttributes.Refused.PropertyCategory": "Tulajdonságkategória: a pontosvesszők, idézőjelek és vezérlőkarakterek még nem támogatottak.",
     "Str.Dialog.ProcedureAttributes.Refused.PropertyData": "Tulajdonságlap és tulajdonságkategória: a tag mentett értéke még nem módosítható.",
     "Str.Dialog.ProcedureAttributes.Refused.HelpContextId": "A súgótéma-azonosítónak nemnegatív számnak kell lennie.",

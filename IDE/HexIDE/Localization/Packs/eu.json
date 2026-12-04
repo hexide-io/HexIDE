@@ -1557,7 +1557,6 @@
     "Str.Dialog.ProcedureAttributes.Refused.ProcedureId": "Prozeduraren IDa: idatzi zerrendako izen bat edo -2147483648 eta 0 arteko zenbaki oso bat, zuriunerik eta gehi zeinurik gabe.",
     "Str.Dialog.ProcedureAttributes.Refused.ProcedureIdNegativeOrZero": "Prozeduraren IDak zenbaki negatiboa edo zero izan behar du.",
     "Str.Dialog.ProcedureAttributes.ProcedureIdAssigned": "Prozeduraren ID hau «{0}» kideari esleituta dago dagoeneko. Kide honi esleituz gero, aurreko esleipena baliogabetuko da.",
-    "Str.Dialog.ProcedureAttributes.Refused.VariablePropertyPage": "Propietate-orria: oraindik ezin zaio orririk esleitu aldagai bati (#6282).",
     "Str.Dialog.ProcedureAttributes.Refused.PropertyCategory": "Propietateen kategoria: puntu eta komak, komatxoak eta kontrol-karaktereak ez dira oraindik onartzen.",
     "Str.Dialog.ProcedureAttributes.Refused.PropertyData": "Propietate-orria eta propietateen kategoria: kide honen gordetako balioa ezin da oraindik aldatu.",
     "Str.Dialog.ProcedureAttributes.Refused.HelpContextId": "Laguntza-testuinguruaren IDak zenbaki ez-negatiboa izan behar du.",

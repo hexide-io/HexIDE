@@ -1557,7 +1557,6 @@
     "Str.Dialog.ProcedureAttributes.Refused.ProcedureId": "Protseduuri ID: sisesta loendis olev nimi või täisarv vahemikus -2147483648 kuni 0 ilma tühikute või plussmärgita.",
     "Str.Dialog.ProcedureAttributes.Refused.ProcedureIdNegativeOrZero": "Protseduuri ID peab olema negatiivne arv või null.",
     "Str.Dialog.ProcedureAttributes.ProcedureIdAssigned": "See protseduuri ID on juba määratud liikmele „{0}“. Selle määramisel praegusele liikmele tühistatakse eelmine määrang.",
-    "Str.Dialog.ProcedureAttributes.Refused.VariablePropertyPage": "Omaduste leht: muutujale lehe määramine pole veel toetatud (#6282).",
     "Str.Dialog.ProcedureAttributes.Refused.PropertyCategory": "Omaduse kategooria: semikoolonid, jutumärgid ja juhtmärgid pole veel toetatud.",
     "Str.Dialog.ProcedureAttributes.Refused.PropertyData": "Omaduste leht ja omaduse kategooria: selle liikme salvestatud väärtust ei saa veel muuta.",
     "Str.Dialog.ProcedureAttributes.Refused.HelpContextId": "Spikrikonteksti ID peab olema mittenegatiivne arv.",

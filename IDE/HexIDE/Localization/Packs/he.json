@@ -1557,7 +1557,6 @@
     "Str.Dialog.ProcedureAttributes.Refused.ProcedureId": "מזהה הליך: יש להזין שם מהרשימה או מספר שלם בין -2147483648 ל־0, ללא רווחים או סימן פלוס.",
     "Str.Dialog.ProcedureAttributes.Refused.ProcedureIdNegativeOrZero": "מזהה הליך חייב להיות מספר שלילי או אפס.",
     "Str.Dialog.ProcedureAttributes.ProcedureIdAssigned": "מזהה הליך זה כבר משויך לחבר ״{0}״. שיוכו לחבר הנוכחי יבטל את השיוך הקודם.",
-    "Str.Dialog.ProcedureAttributes.Refused.VariablePropertyPage": "דף מאפיינים: הגדרת דף עבור משתנה עדיין אינה נתמכת (#6282).",
     "Str.Dialog.ProcedureAttributes.Refused.PropertyCategory": "קטגוריית מאפיין: נקודה-פסיק, מירכאות ותווי בקרה עדיין אינם נתמכים.",
     "Str.Dialog.ProcedureAttributes.Refused.PropertyData": "דף מאפיינים וקטגוריית מאפיין: עדיין אי אפשר לשנות את הערך השמור של חבר זה.",
     "Str.Dialog.ProcedureAttributes.Refused.HelpContextId": "מזהה הקשר עזרה חייב להיות מספר שאינו שלילי.",

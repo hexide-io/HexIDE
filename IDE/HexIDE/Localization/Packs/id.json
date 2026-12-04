@@ -1557,7 +1557,6 @@
     "Str.Dialog.ProcedureAttributes.Refused.ProcedureId": "ID Prosedur: masukkan nama dari daftar atau bilangan bulat dari -2147483648 hingga 0 tanpa spasi atau tanda plus.",
     "Str.Dialog.ProcedureAttributes.Refused.ProcedureIdNegativeOrZero": "ID Prosedur harus berupa bilangan negatif atau nol.",
     "Str.Dialog.ProcedureAttributes.ProcedureIdAssigned": "ID Prosedur ini sudah ditetapkan untuk anggota ‘{0}’. Menetapkannya untuk anggota ini akan membatalkan penetapan sebelumnya.",
-    "Str.Dialog.ProcedureAttributes.Refused.VariablePropertyPage": "Halaman Properti: pengaturan halaman untuk variabel belum didukung (#6282).",
     "Str.Dialog.ProcedureAttributes.Refused.PropertyCategory": "Kategori Properti: titik koma, tanda kutip, dan karakter kontrol belum didukung.",
     "Str.Dialog.ProcedureAttributes.Refused.PropertyData": "Halaman Properti dan Kategori Properti: nilai yang tersimpan untuk anggota ini belum dapat diubah.",
     "Str.Dialog.ProcedureAttributes.Refused.HelpContextId": "ID Konteks Bantuan harus berupa bilangan nonnegatif.",

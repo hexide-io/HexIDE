@@ -762,7 +762,6 @@
     "Str.Dialog.ProcedureAttributes.Refused.ProcedureId": "Prozedur-ID: Geben Sie einen Namen aus der Liste oder eine ganze Zahl von -2147483648 bis 0 ohne Leerzeichen oder Pluszeichen ein.",
     "Str.Dialog.ProcedureAttributes.Refused.ProcedureIdNegativeOrZero": "Die Prozedur-ID muss eine negative Zahl oder null sein.",
     "Str.Dialog.ProcedureAttributes.ProcedureIdAssigned": "Diese Prozedur-ID ist bereits dem Mitglied „{0}“ zugewiesen. Wenn Sie sie diesem Mitglied zuweisen, wird die vorherige Zuweisung aufgehoben.",
-    "Str.Dialog.ProcedureAttributes.Refused.VariablePropertyPage": "Eigenschaftenseite: Einer Variablen kann noch keine Seite zugewiesen werden (#6282).",
     "Str.Dialog.ProcedureAttributes.Refused.PropertyCategory": "Eigenschaftskategorie: Semikolons, Anführungszeichen und Steuerzeichen werden noch nicht unterstützt.",
     "Str.Dialog.ProcedureAttributes.Refused.PropertyData": "Eigenschaftenseite und Eigenschaftskategorie: Der gespeicherte Wert dieses Mitglieds kann noch nicht geändert werden.",
     "Str.Dialog.ProcedureAttributes.Refused.HelpContextId": "Die Hilfekontext-ID muss eine nichtnegative Zahl sein.",

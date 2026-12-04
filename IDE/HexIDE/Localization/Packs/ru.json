@@ -1558,7 +1558,6 @@
     "Str.Dialog.ProcedureAttributes.Refused.ProcedureIdNegativeOrZero": "Идентификатор процедуры должен быть отрицательным числом или нулём.",
     "Str.Dialog.ProcedureAttributes.ProcedureIdAssigned": "Этот идентификатор процедуры уже назначен члену «{0}». Если назначить его текущему члену, предыдущее назначение будет отменено.",
     "Str.Dialog.ProcedureAttributes.Refused.DuplicateDataField": "Привязка данных: член {0} уже привязан к DataField. Перенос привязки на другой член пока не поддерживается (#6345).",
-    "Str.Dialog.ProcedureAttributes.Refused.VariablePropertyPage": "Страница свойств: назначение страницы переменной пока не поддерживается (#6282).",
     "Str.Dialog.ProcedureAttributes.Refused.PropertyCategory": "Категория свойства: точки с запятой, кавычки и управляющие символы пока не поддерживаются.",
     "Str.Dialog.ProcedureAttributes.Refused.PropertyData": "Страница свойств и категория свойства: сохранённое значение этого члена пока нельзя изменить.",
     "Str.Dialog.ProcedureAttributes.Refused.HelpContextId": "Идентификатор контекста справки должен быть неотрицательным числом.",

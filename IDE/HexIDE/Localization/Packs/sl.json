@@ -743,7 +743,6 @@
     "Str.Dialog.ProcedureAttributes.Refused.ProcedureIdNegativeOrZero": "ID postopka mora biti negativno število ali nič.",
     "Str.Dialog.ProcedureAttributes.ProcedureIdAssigned": "Ta ID postopka je že dodeljen članu »{0}«. Če ga dodelite trenutnemu članu, bo prejšnja dodelitev razveljavljena.",
     "Str.Dialog.ProcedureAttributes.Refused.DuplicateDataField": "Vezava podatkov: član {0} je že vezan na DataField. Prenos vezave na drugega člana še ni podprt (#6345).",
-    "Str.Dialog.ProcedureAttributes.Refused.VariablePropertyPage": "Stran lastnosti: dodeljevanje strani spremenljivki še ni podprto (#6282).",
     "Str.Dialog.ProcedureAttributes.Refused.PropertyCategory": "Kategorija lastnosti: podpičja, narekovaji in kontrolni znaki še niso podprti.",
     "Str.Dialog.ProcedureAttributes.Refused.PropertyData": "Stran lastnosti in kategorija lastnosti: shranjene vrednosti tega člana še ni mogoče spremeniti.",
     "Str.Dialog.ProcedureAttributes.Refused.HelpContextId": "ID konteksta pomoči mora biti nenegativno število.",

@@ -775,7 +775,6 @@
     "Str.Dialog.ProcedureAttributes.Refused.ProcedureId": "ID de procédure : saisissez un nom de la liste ou un entier compris entre -2147483648 et 0, sans espace ni signe plus.",
     "Str.Dialog.ProcedureAttributes.Refused.ProcedureIdNegativeOrZero": "L’ID de procédure doit être un nombre négatif ou nul.",
     "Str.Dialog.ProcedureAttributes.ProcedureIdAssigned": "Cet ID de procédure est déjà attribué au membre « {0} ». L’attribuer à ce membre annulera l’attribution précédente.",
-    "Str.Dialog.ProcedureAttributes.Refused.VariablePropertyPage": "Page de propriétés : l’attribution d’une page à une variable n’est pas encore prise en charge (#6282).",
     "Str.Dialog.ProcedureAttributes.Refused.PropertyCategory": "Catégorie de propriété : les points-virgules, les guillemets et les caractères de contrôle ne sont pas encore pris en charge.",
     "Str.Dialog.ProcedureAttributes.Refused.PropertyData": "Page et catégorie de propriétés : la valeur enregistrée pour ce membre ne peut pas encore être modifiée.",
     "Str.Dialog.ProcedureAttributes.Refused.HelpContextId": "L’ID de contexte d’aide doit être un nombre positif ou nul.",

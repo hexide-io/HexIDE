@@ -1557,7 +1557,6 @@
     "Str.Dialog.ProcedureAttributes.Refused.ProcedureId": "Procedūros ID: įveskite pavadinimą iš sąrašo arba sveikąjį skaičių nuo -2147483648 iki 0 be tarpų ir pliuso ženklo.",
     "Str.Dialog.ProcedureAttributes.Refused.ProcedureIdNegativeOrZero": "Procedūros ID turi būti neigiamas skaičius arba nulis.",
     "Str.Dialog.ProcedureAttributes.ProcedureIdAssigned": "Šis procedūros ID jau priskirtas nariui „{0}“. Priskyrus jį šiam nariui, ankstesnis priskyrimas bus atšauktas.",
-    "Str.Dialog.ProcedureAttributes.Refused.VariablePropertyPage": "Savybių puslapis: kintamajam dar negalima priskirti puslapio (#6282).",
     "Str.Dialog.ProcedureAttributes.Refused.PropertyCategory": "Savybės kategorija: kabliataškiai, kabutės ir valdymo ženklai dar nepalaikomi.",
     "Str.Dialog.ProcedureAttributes.Refused.PropertyData": "Savybių puslapis ir savybės kategorija: šio nario išsaugotos reikšmės dar negalima pakeisti.",
     "Str.Dialog.ProcedureAttributes.Refused.HelpContextId": "Žinyno konteksto ID turi būti neneigiamas skaičius.",

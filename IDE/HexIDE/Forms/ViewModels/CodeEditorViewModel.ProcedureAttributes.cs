@@ -22,7 +22,10 @@ public partial class CodeEditorViewModel
         ProcedureAttributesViewModel? vm = null;
         vm = new ProcedureAttributesViewModel(Document.Text, BufferPrefixLength, CaretOffset,
             (text, edits) => ReadOnlySections.WriteMemberAttributes(text, BufferPrefixLength, edits), localization,
-            propertyPages, ConfirmMove);
+            propertyPages, ConfirmMove)
+        {
+            IsPropertyPageModule = ModuleDefinition?.Kind == ModuleKind.PropertyPage
+        };
         await windowManager.ShowDialog(vm);
 
         async Task<bool> ConfirmMove(string message)

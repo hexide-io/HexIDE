@@ -1557,7 +1557,6 @@
     "Str.Dialog.ProcedureAttributes.Refused.ProcedureId": "Procedure-id: Indtast et navn fra listen eller et heltal fra -2147483648 til 0 uden mellemrum eller plustegn.",
     "Str.Dialog.ProcedureAttributes.Refused.ProcedureIdNegativeOrZero": "Procedure-id skal være et negativt tal eller nul.",
     "Str.Dialog.ProcedureAttributes.ProcedureIdAssigned": "Dette procedure-id er allerede tildelt medlemmet »{0}«. Hvis du tildeler det til dette medlem, annulleres den tidligere tildeling.",
-    "Str.Dialog.ProcedureAttributes.Refused.VariablePropertyPage": "Egenskabsside: Der kan endnu ikke angives en side for en variabel (#6282).",
     "Str.Dialog.ProcedureAttributes.Refused.PropertyCategory": "Egenskabskategori: Semikoloner, anførselstegn og kontroltegn understøttes endnu ikke.",
     "Str.Dialog.ProcedureAttributes.Refused.PropertyData": "Egenskabsside og egenskabskategori: Den gemte værdi for dette medlem kan endnu ikke ændres.",
     "Str.Dialog.ProcedureAttributes.Refused.HelpContextId": "Hjælpekontekst-id skal være et ikke-negativt tal.",
