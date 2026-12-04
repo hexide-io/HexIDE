@@ -627,7 +627,9 @@ public class VBWindowContext : IModuleExecutionRoot
     {
         if (handlersChecked || FormDefinition is null)
             return;
-        var module = EnsureInstance().ClassDef;
+        var form = EnsureInstance();
+        var module = form.ClassDef;
+        HashSet<ProcedureInfo>? ignoredHandlers = null;
         foreach (var component in FormDefinition.Components)
         {
             if (component.BaseClass is Components.FormComponentClass)
@@ -639,9 +641,17 @@ public class VBWindowContext : IModuleExecutionRoot
                     continue;
                 var element = component.IsControlArrayElement;
                 var parameters = procedure.Parameters;
-                if (parameters.Count == ev.Arguments.Length + (element ? 1 : 0)
+                var expectedCount = ev.Arguments.Length + (element ? 1 : 0);
+                if (parameters.Count == expectedCount
                     && (!element || parameters[0].DeclaredType == Vb6Value.ValueType.Integer && parameters[0].ByRef))
                     continue;
+                // A whitespace-only Sub with the wrong argument count lets the form run and is skipped when the
+                // event is raised (#6318).
+                if (parameters.Count != expectedCount && IsEmptyHandler(procedure))
+                {
+                    (ignoredHandlers ??= new(ReferenceEqualityComparer.Instance)).Add(procedure);
+                    continue;
+                }
                 var line = procedure.Declaration?.Start.Line ?? 1;
                 var error = new VBCompileErrorException(
                     "Procedure declaration does not match description of event or procedure having the same name") { Line = line };
@@ -650,7 +660,31 @@ public class VBWindowContext : IModuleExecutionRoot
                 throw error;
             }
         }
+        form.IgnoredControlHandlers = ignoredHandlers;
         handlersChecked = true;
+    }
+
+    private bool IsEmptyHandler(ProcedureInfo procedure)
+    {
+        if (procedure.Declaration is not VB6Parser.SubStmtContext sub)
+            return false;
+
+        var header = sub.argList()?.Stop ?? sub.ambiguousIdentifier().Stop;
+        var terminator = sub.END_SUB().Symbol;
+        var start = OriginalOffset(header) + (header.StopIndex - header.StartIndex + 1);
+        var end = OriginalOffset(terminator);
+        // Read the original text: comments are hidden from the CST, and conditional compilation can blank whole lines.
+        return Code.AsSpan(start, end - start).IsWhiteSpace();
+
+        int OriginalOffset(Antlr4.Runtime.IToken token)
+        {
+            if (token.InputStream.Size == Code.Length)
+                return token.StartIndex;
+            var lineStart = 0;
+            for (var line = 1; line < token.Line; line++)
+                lineStart = Code.IndexOf('\n', lineStart) + 1;
+            return lineStart + token.Column;
+        }
     }
 
     public void ExecuteKeyboardEvent(string name, IReadOnlyList<Vb6Value> args, int writable, Action<int> completed)
@@ -756,7 +790,7 @@ public class VBWindowContext : IModuleExecutionRoot
     }
 
     /// <inheritdoc/>
-    public bool Handles(string name) => interpreter is not null && EnsureInstance().ClassDef.PrePass.Procedures.ContainsKey(name);
+    public bool Handles(string name) => interpreter is not null && EnsureInstance().FindEventHandler(name) is not null;
 
     /// <inheritdoc/>
     public void ExecuteTimer(string name, IReadOnlyList<Vb6Value>? args = null)
@@ -799,7 +833,7 @@ public class VBWindowContext : IModuleExecutionRoot
         if (interpreter is null)
             return;
         var form = EnsureInstance();
-        if (!form.ClassDef.PrePass.Procedures.ContainsKey(name))
+        if (form.FindEventHandler(name) is null)
             return;
         // The event is the form's: its own procedure of that name, run on its instance (#822). A context that was never
         // started, as a test's is, runs the declarations first; a started one ran them in StartAsync. The arguments are

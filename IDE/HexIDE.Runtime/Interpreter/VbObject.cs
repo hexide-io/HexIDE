@@ -51,6 +51,12 @@ public sealed class VbObject
     /// </summary>
     public FormControls? Controls { get; set; }
 
+    internal IReadOnlySet<ProcedureInfo>? IgnoredControlHandlers { get; set; }
+
+    internal ProcedureInfo? FindEventHandler(string name) =>
+        ClassDef.PrePass.Procedures.TryGetValue(name, out var procedure)
+        && IgnoredControlHandlers?.Contains(procedure) != true ? procedure : null;
+
     /// <summary>
     /// Whether a form instance has begun to load: set as <c>Form_Load</c> is raised. Before it, as during
     /// <c>Form_Initialize</c>, VB6 loads the form at the first use of a control or a built-in member, inside Initialize

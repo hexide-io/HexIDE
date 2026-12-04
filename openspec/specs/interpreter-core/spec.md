@@ -443,6 +443,10 @@ necessary. Unmeasured LongLong array bounds, For counters and UDT layouts SHALL 
 
 Before a form's declarations or Initialize run, the interpreter SHALL compare its collected control event Subs with the control class's event argument counts, plus one for an array element. An element's first parameter SHALL be ByRef Integer by effective type, including suffixes and DefType. Names and the event's own argument types/passing SHALL NOT be checked.
 The same check SHALL cover `Click` on menus, which declares zero event arguments.
+A `Sub` whose body holds only whitespace and line breaks SHALL pass the check when its parameter count differs, and
+the interpreter SHALL then run nothing when that control's event is raised. A comment or `Rem` line SHALL count as
+content. [VB6 SP6 measurements](../../../docs/vb6-fidelity-oracle/control-arrays.md#when-f5-checks-an-event-procedures-declaration-an-empty-one-isnt-and-a-menus-click-is-2026-12-03-6284-ide-sp6),
+[and for blank lines, comments and `Rem`](../../../docs/vb6-fidelity-oracle/control-arrays.md#what-counts-as-an-empty-procedure-for-f5s-declaration-check-2026-12-04-6318-ide-sp6) (#6318).
 
 
 #### Scenario: An element retains a scalar handler
@@ -459,6 +463,10 @@ Measurements: [#4205](https://github.com/hexide-io/HexIDE/issues/4205), oracle P
 Measurements: [#6284](https://github.com/hexide-io/HexIDE/issues/6284), oracle PR #6319.
 - **WHEN** execution enters a form with `Sub mnuFile_Click(X As Integer)` for a standalone menu or `Sub mnuItem_Click()` for a menu element with `Index = 0`, and the handler has a statement
 - **THEN** it raises the same compile error at the handler declaration before the form's own code runs
+
+#### Scenario: An empty handler has the wrong argument count
+- **WHEN** execution enters a form whose `Sub Text1_Change(X As Integer)` holds only an empty line, and `Text1`'s text then changes
+- **THEN** the form's own code runs, and no error is raised when Change fires
 
 
 ### Requirement: Source-class default members SHALL resolve at async value boundaries

@@ -1944,7 +1944,7 @@ public partial class BasicInterpreter : IAntlrErrorListener<IToken>, IAntlrError
     /// </summary>
     public async Task RaiseFormEvent(VbObject instance, string name, IReadOnlyList<CallArg> callArgs)
     {
-        if (!instance.ClassDef.PrePass.Procedures.TryGetValue(name, out var proc))
+        if (instance.FindEventHandler(name) is not { } proc)
             return;
         try
         {
