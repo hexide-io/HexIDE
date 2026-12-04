@@ -152,7 +152,7 @@ public class CaptionAccessKeyTests
         var view = new ProcedureAttributesView
         {
             DataContext = new ProcedureAttributesViewModel("Public V As Long\r\n", 0, 0,
-                (_, _) => true, Substitute.For<ILocalizationService>(), [])
+                (_, _) => true, Substitute.For<ILocalizationService>(), [], _ => Task.FromResult(false))
             {
                 Advanced = true
             }
@@ -187,7 +187,7 @@ public class CaptionAccessKeyTests
         var view = new ProcedureAttributesView
         {
             DataContext = new ProcedureAttributesViewModel("Public V As Long\r\n", 0, 0,
-                (_, _) => true, Substitute.For<ILocalizationService>(), []) { Advanced = true }
+                (_, _) => true, Substitute.For<ILocalizationService>(), [], _ => Task.FromResult(false)) { Advanced = true }
         };
         var window = Open(view);
         try
@@ -214,7 +214,7 @@ public class CaptionAccessKeyTests
     private static ProcedureAttributesView CreateProcedureAttributesView() => new()
     {
         DataContext = new ProcedureAttributesViewModel("Public Sub ShowTotal()\r\nEnd Sub\r\n",
-            0, 0, (_, _) => true, Substitute.For<ILocalizationService>(), []),
+            0, 0, (_, _) => true, Substitute.For<ILocalizationService>(), [], _ => Task.FromResult(false)),
     };
 
     [AvaloniaFact]
