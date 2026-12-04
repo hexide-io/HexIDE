@@ -582,6 +582,11 @@ disposing a registration SHALL take out that registration only.
 - **WHEN** a granted owner registers a drawer while another owner's is held
 - **THEN** it is refused, naming both owners, and the first drawer stays
 
+#### Scenario: A drawer withdrawn off the UI thread
+- **WHEN** an owner disposes its drawer's registration off the UI thread
+- **THEN** disposal returns without waiting for the UI thread and the designer stops asking that drawer (#6051)
+- **AND** a granted owner can register a replacement immediately, which the queued withdrawal leaves in place
+
 #### Scenario: The place a drawer is lent
 - **WHEN** a drawer asks the designer to hold an object that isn't a control, a control that has a parent, or a second control
 - **THEN** it is refused, and the drawer can take out only the control it was lent
