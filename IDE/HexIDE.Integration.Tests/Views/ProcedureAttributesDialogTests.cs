@@ -533,14 +533,17 @@ public class ProcedureAttributesDialogTests
                 var width = window.ClientSize.Width;
                 width.Should().BeLessThanOrEqualTo(900, id);
                 view.Measure(new Size(width, double.PositiveInfinity));
-                // 630 is the working area of a 1920×1080 screen at 150% on Windows, 672 units, less the dialog's frame
-                // (#6310). Text is measured with the platform's own fonts, and macOS's CJK fallback fonts set taller
-                // lines. On Kronos (macOS 27.2.1), zh-Hans measured 656.67, ja 644 and zh-Hant 625.33, where Windows gave
-                // 594.67, 592 and 592.67, and every Latin pack measured shorter than on Windows (#6352). The budget is that
-                // Windows screen's, so it's asserted on Windows, and on Linux, whose fonts measure within it. A Mac's
-                // usual smallest working area is larger than 672 units: reasoned, not measured.
-                if (!OperatingSystem.IsMacOS())
-                    view.DesiredSize.Height.Should().BeLessThanOrEqualTo(630, id);
+                // The budget is a reference screen's working area less the dialog's title bar, and the text is measured
+                // with the platform's own fonts.
+                // - Windows and Linux: 630, a 1920×1080 screen at 150% on Windows (672 units) less the frame (#6310).
+                // - macOS: 675. HexIDE needs macOS 13 (scripts/macos-bundle.sh), which runs on the 12-inch MacBook, the
+                //   smallest built-in screen, 1280×800 points by default. Measured on Khitomer (macOS 15.7.8), the menu
+                //   bar takes 25 points, the default Dock 72 and a title bar 28: 800 - 25 - 72 - 28 = 675. macOS 27.2.1
+                //   on Kronos takes 30, 90 and 32, but no Mac that runs it has a built-in screen that small: reasoned,
+                //   not measured.
+                // macOS's CJK fallback fonts set taller lines: on Kronos, zh-Hans measured 656.67, ja 644 and zh-Hant
+                // 625.33, where Windows gave 594.67, 592 and 592.67 (#6352).
+                view.DesiredSize.Height.Should().BeLessThanOrEqualTo(OperatingSystem.IsMacOS() ? 675 : 630, id);
             }
             finally { window.Close(); }
         }
