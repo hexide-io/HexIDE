@@ -7,10 +7,10 @@ namespace HexIDE.Runtime.ProjectElements;
 /// holds as read. The runtime's encoding records, bitness and target are read through it (#4245, #4821), and so are the
 /// settings add-ins are given (#6223), so every reader finds the section the same way.
 /// </summary>
-internal static class HexIdeProjectSection
+public static class HexIdeProjectSection
 {
     /// <summary>The section's lines, in order. A section header is one that names it in any case.</summary>
-    internal static IEnumerable<string> Lines(string? tail)
+    public static IEnumerable<string> Lines(string? tail)
     {
         var inSection = false;
         using var reader = new StringReader(tail ?? "");
