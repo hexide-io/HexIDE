@@ -1558,7 +1558,6 @@
     "Str.Dialog.ProcedureAttributes.Refused.ProcedureIdNegativeOrZero": "ID thủ tục phải là số âm hoặc số không.",
     "Str.Dialog.ProcedureAttributes.ProcedureIdAssigned": "ID thủ tục này đã được gán cho thành viên “{0}”. Việc gán ID này cho thành viên hiện tại sẽ hủy bỏ thiết lập trước đó.",
     "Str.Dialog.ProcedureAttributes.Refused.DuplicateDataField": "Liên kết dữ liệu: {0} đã liên kết với DataField. Chưa hỗ trợ chuyển liên kết sang thành viên khác (#6345).",
-    "Str.Dialog.ProcedureAttributes.Refused.VariablePropertyPage": "Trang thuộc tính: Chưa hỗ trợ đặt trang cho biến (#6282).",
     "Str.Dialog.ProcedureAttributes.Refused.PropertyCategory": "Phân loại thuộc tính: Chưa hỗ trợ dấu chấm phẩy, dấu ngoặc kép và ký tự điều khiển.",
     "Str.Dialog.ProcedureAttributes.Refused.PropertyData": "Trang thuộc tính và Phân loại thuộc tính: Chưa thể thay đổi giá trị đã lưu của thành viên này.",
     "Str.Dialog.ProcedureAttributes.Refused.HelpContextId": "ID ngữ cảnh trợ giúp phải là số không âm.",

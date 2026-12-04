@@ -1557,7 +1557,6 @@
     "Str.Dialog.ProcedureAttributes.Refused.ProcedureId": "プロシージャ ID: 一覧にある名前か、-2147483648 から 0 までの整数を入力してください。空白やプラス記号は入力できません。",
     "Str.Dialog.ProcedureAttributes.Refused.ProcedureIdNegativeOrZero": "プロシージャ ID は負の数または 0 でなければなりません。",
     "Str.Dialog.ProcedureAttributes.ProcedureIdAssigned": "このプロシージャ ID は既にメンバー「{0}」に割り当てられています。このメンバーに割り当てると、以前の設定は無効になります。",
-    "Str.Dialog.ProcedureAttributes.Refused.VariablePropertyPage": "プロパティ ページ: 変数にページを設定することにはまだ対応していません (#6282)。",
     "Str.Dialog.ProcedureAttributes.Refused.PropertyCategory": "プロパティ カテゴリ: セミコロン、引用符、制御文字にはまだ対応していません。",
     "Str.Dialog.ProcedureAttributes.Refused.PropertyData": "プロパティ ページとプロパティ カテゴリ: このメンバーに保存されている値はまだ変更できません。",
     "Str.Dialog.ProcedureAttributes.Refused.HelpContextId": "ヘルプ コンテキスト ID は 0 以上の数値でなければなりません。",

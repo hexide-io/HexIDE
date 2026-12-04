@@ -1557,7 +1557,6 @@
     "Str.Dialog.ProcedureAttributes.Refused.ProcedureId": "ID procedure: unesite naziv s popisa ili cijeli broj od -2147483648 do 0 bez razmaka ili znaka plus.",
     "Str.Dialog.ProcedureAttributes.Refused.ProcedureIdNegativeOrZero": "ID procedure mora biti negativan broj ili nula.",
     "Str.Dialog.ProcedureAttributes.ProcedureIdAssigned": "Ovaj ID procedure već je dodijeljen članu „{0}”. Dodjelom tog ID-ja ovom članu poništit će se prethodna dodjela.",
-    "Str.Dialog.ProcedureAttributes.Refused.VariablePropertyPage": "Stranica svojstava: postavljanje stranice za varijablu još nije podržano (#6282).",
     "Str.Dialog.ProcedureAttributes.Refused.PropertyCategory": "Kategorija svojstva: točke sa zarezom, navodnici i kontrolni znakovi još nisu podržani.",
     "Str.Dialog.ProcedureAttributes.Refused.PropertyData": "Stranica svojstava i kategorija svojstva: spremljena vrijednost tog člana još se ne može promijeniti.",
     "Str.Dialog.ProcedureAttributes.Refused.HelpContextId": "ID konteksta pomoći mora biti nenegativan broj.",

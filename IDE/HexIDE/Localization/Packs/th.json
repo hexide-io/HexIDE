@@ -1558,7 +1558,6 @@
     "Str.Dialog.ProcedureAttributes.Refused.ProcedureIdNegativeOrZero": "รหัสโพรซีเยอร์ต้องเป็นจำนวนลบหรือศูนย์",
     "Str.Dialog.ProcedureAttributes.ProcedureIdAssigned": "รหัสโพรซีเยอร์นี้ถูกกำหนดให้กับสมาชิก '{0}' แล้ว การกำหนดรหัสนี้ให้กับสมาชิกปัจจุบันจะยกเลิกการกำหนดก่อนหน้า",
     "Str.Dialog.ProcedureAttributes.Refused.DuplicateDataField": "การผูกข้อมูล: {0} ผูกกับ DataField อยู่แล้ว ยังไม่รองรับการย้ายการผูกไปยังสมาชิกอื่น (#6345)",
-    "Str.Dialog.ProcedureAttributes.Refused.VariablePropertyPage": "หน้าคุณสมบัติ: ยังไม่รองรับการกำหนดหน้าให้ตัวแปร (#6282)",
     "Str.Dialog.ProcedureAttributes.Refused.PropertyCategory": "หมวดหมู่คุณสมบัติ: ยังไม่รองรับเครื่องหมายอัฒภาค เครื่องหมายอัญประกาศ และอักขระควบคุม",
     "Str.Dialog.ProcedureAttributes.Refused.PropertyData": "หน้าคุณสมบัติและหมวดหมู่คุณสมบัติ: ยังเปลี่ยนค่าที่บันทึกไว้ของสมาชิกนี้ไม่ได้",
     "Str.Dialog.ProcedureAttributes.Refused.HelpContextId": "รหัสบริบทวิธีใช้ต้องเป็นจำนวนที่ไม่ติดลบ",

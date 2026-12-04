@@ -44,8 +44,7 @@ The advanced section SHALL enable the page and category fields for properties an
 It SHALL disable both fields for Subs, Functions, Declares and Events. The page list SHALL offer
 `(None)`, followed by the four measured standard pages and the project's pages in case-insensitive
 name order. The category field SHALL offer the measured standard categories and accept typed categories.
-The dialog SHALL refuse categories containing semicolons, quotation marks or control characters, and
-assignments of a page to a variable ([#6282](https://github.com/hexide-io/HexIDE/issues/6282)).
+The dialog SHALL refuse categories containing semicolons, quotation marks or control characters.
 
 When the member's flags are readable, the advanced section SHALL enable Don't show in Property Browser
 and Property is data bound for properties and public variables. Hide SHALL disable Don't show and keep its
@@ -62,12 +61,16 @@ flags and allow the other flag fields to be edited. See the saved-file measureme
 [#6309](https://github.com/hexide-io/HexIDE/issues/6309).
 
 A property SHALL store its page and category in `VB_ProcData.VB_Invoke_Property` as `"Page;Category"`,
-`"Page"`, or `";Category"`. A variable's category SHALL use `VB_VarProcData` in the same category-only
-form. Loading SHALL split the stored value on the first semicolon. An unknown page SHALL display as
-`(None)` and be omitted when the category is changed. The dialog SHALL preserve stored metadata during
-unrelated edits and refuse page or category edits to a stored category containing a semicolon.
+`"Page"`, or `";Category"`. A public variable SHALL use the same forms in `VB_VarProcData`.
+The dialog SHALL refuse an edit that would write a page on a public variable in a PropertyPage module,
+where the saved output is unmeasured ([#6356](https://github.com/hexide-io/HexIDE/issues/6356)). Loading SHALL split the stored value on the first semicolon.
+An unknown page SHALL display as `(None)` and be omitted when the category is changed.
+The dialog SHALL preserve stored metadata during unrelated edits and refuse page or category edits to a
+stored category containing a semicolon.
 See [the saved-file measurements](https://github.com/hexide-io/HexIDE/pull/6274) and
-[the follow-up measurements](https://github.com/hexide-io/HexIDE/pull/6285).
+[the follow-up measurements](https://github.com/hexide-io/HexIDE/pull/6285). Public variable pages were
+measured in [#6344](https://github.com/hexide-io/HexIDE/pull/6344) and
+[#6346](https://github.com/hexide-io/HexIDE/pull/6346) for [#6282](https://github.com/hexide-io/HexIDE/issues/6282).
 
 The English captions SHALL use the [measured VB6 access keys](../../../docs/vb6-fidelity-oracle/member-attributes-where-vb6-attaches-them-and-what-its-ide-writes.md#what-the-ide-writes).
 Access keys SHALL be unique among the dialog's captions in each shipped language and region.

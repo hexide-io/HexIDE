@@ -1557,7 +1557,6 @@
     "Str.Dialog.ProcedureAttributes.Refused.ProcedureId": "ID do procedimento: introduza um nome da lista ou um número inteiro entre -2147483648 e 0, sem espaços nem sinal de mais.",
     "Str.Dialog.ProcedureAttributes.Refused.ProcedureIdNegativeOrZero": "O ID do procedimento tem de ser um número negativo ou zero.",
     "Str.Dialog.ProcedureAttributes.ProcedureIdAssigned": "Este ID do procedimento já está atribuído ao membro «{0}». Se o atribuir a este membro, a atribuição anterior será anulada.",
-    "Str.Dialog.ProcedureAttributes.Refused.VariablePropertyPage": "Página de propriedades: ainda não é possível definir uma página para uma variável (#6282).",
     "Str.Dialog.ProcedureAttributes.Refused.PropertyCategory": "Categoria da propriedade: os pontos e vírgulas, as aspas e os caracteres de controlo ainda não são suportados.",
     "Str.Dialog.ProcedureAttributes.Refused.PropertyData": "Página e categoria da propriedade: ainda não é possível alterar o valor guardado para este membro.",
     "Str.Dialog.ProcedureAttributes.Refused.HelpContextId": "O ID de contexto de ajuda tem de ser um número não negativo.",

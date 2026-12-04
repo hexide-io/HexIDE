@@ -1557,7 +1557,6 @@
     "Str.Dialog.ProcedureAttributes.Refused.ProcedureId": "Procedūras ID: ievadiet nosaukumu no saraksta vai veselu skaitli no -2147483648 līdz 0 bez atstarpēm un pluszīmes.",
     "Str.Dialog.ProcedureAttributes.Refused.ProcedureIdNegativeOrZero": "Procedūras ID jābūt negatīvam skaitlim vai nullei.",
     "Str.Dialog.ProcedureAttributes.ProcedureIdAssigned": "Šis procedūras ID jau ir piešķirts dalībniekam „{0}”. Piešķirot to šim dalībniekam, iepriekšējais piešķīrums tiks atcelts.",
-    "Str.Dialog.ProcedureAttributes.Refused.VariablePropertyPage": "Īpašību lapa: lapas iestatīšana mainīgajam vēl netiek atbalstīta (#6282).",
     "Str.Dialog.ProcedureAttributes.Refused.PropertyCategory": "Īpašības kategorija: semikoli, pēdiņas un vadības rakstzīmes vēl netiek atbalstītas.",
     "Str.Dialog.ProcedureAttributes.Refused.PropertyData": "Īpašību lapa un īpašības kategorija: šī dalībnieka saglabāto vērtību vēl nevar mainīt.",
     "Str.Dialog.ProcedureAttributes.Refused.HelpContextId": "Palīdzības konteksta ID ir jābūt nenegatīvam skaitlim.",

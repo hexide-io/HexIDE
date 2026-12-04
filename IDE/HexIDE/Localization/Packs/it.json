@@ -1557,7 +1557,6 @@
     "Str.Dialog.ProcedureAttributes.Refused.ProcedureId": "ID routine: immettere un nome dell’elenco o un numero intero da -2147483648 a 0, senza spazi né segno più.",
     "Str.Dialog.ProcedureAttributes.Refused.ProcedureIdNegativeOrZero": "L’ID routine deve essere un numero negativo o zero.",
     "Str.Dialog.ProcedureAttributes.ProcedureIdAssigned": "Questo ID routine è già assegnato al membro «{0}». L’assegnazione al membro corrente annullerà quella precedente.",
-    "Str.Dialog.ProcedureAttributes.Refused.VariablePropertyPage": "Pagina delle proprietà: non è ancora possibile assegnare una pagina a una variabile (#6282).",
     "Str.Dialog.ProcedureAttributes.Refused.PropertyCategory": "Categoria della proprietà: i punti e virgola, le virgolette e i caratteri di controllo non sono ancora supportati.",
     "Str.Dialog.ProcedureAttributes.Refused.PropertyData": "Pagina delle proprietà e categoria della proprietà: il valore salvato per questo membro non può ancora essere modificato.",
     "Str.Dialog.ProcedureAttributes.Refused.HelpContextId": "L’ID contesto della Guida deve essere un numero non negativo.",

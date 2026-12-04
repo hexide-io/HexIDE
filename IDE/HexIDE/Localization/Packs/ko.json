@@ -1557,7 +1557,6 @@
     "Str.Dialog.ProcedureAttributes.Refused.ProcedureId": "프로시저 ID: 목록에 있는 이름이나 -2147483648부터 0까지의 정수를 입력하세요. 공백이나 더하기 기호는 사용할 수 없습니다.",
     "Str.Dialog.ProcedureAttributes.Refused.ProcedureIdNegativeOrZero": "프로시저 ID는 음수 또는 0이어야 합니다.",
     "Str.Dialog.ProcedureAttributes.ProcedureIdAssigned": "이 프로시저 ID는 이미 멤버 ‘{0}’에 할당되어 있습니다. 이 멤버에 할당하면 이전 설정이 무효화됩니다.",
-    "Str.Dialog.ProcedureAttributes.Refused.VariablePropertyPage": "속성 페이지: 변수에 페이지를 설정하는 기능은 아직 지원되지 않습니다(#6282).",
     "Str.Dialog.ProcedureAttributes.Refused.PropertyCategory": "속성 범주: 세미콜론, 따옴표, 제어 문자는 아직 지원되지 않습니다.",
     "Str.Dialog.ProcedureAttributes.Refused.PropertyData": "속성 페이지 및 속성 범주: 이 멤버의 저장된 값은 아직 변경할 수 없습니다.",
     "Str.Dialog.ProcedureAttributes.Refused.HelpContextId": "도움말 컨텍스트 ID는 0 이상의 숫자여야 합니다.",

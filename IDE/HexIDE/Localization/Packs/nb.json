@@ -1557,7 +1557,6 @@
     "Str.Dialog.ProcedureAttributes.Refused.ProcedureId": "Prosedyre-ID: Skriv inn et navn fra listen eller et heltall fra -2147483648 til 0 uten mellomrom eller plusstegn.",
     "Str.Dialog.ProcedureAttributes.Refused.ProcedureIdNegativeOrZero": "Prosedyre-ID må være et negativt tall eller null.",
     "Str.Dialog.ProcedureAttributes.ProcedureIdAssigned": "Denne prosedyre-ID-en er allerede tilordnet medlemmet «{0}». Hvis du tilordner den til dette medlemmet, oppheves den forrige tilordningen.",
-    "Str.Dialog.ProcedureAttributes.Refused.VariablePropertyPage": "Egenskapsside: Det er foreløpig ikke mulig å tilordne en side til en variabel (#6282).",
     "Str.Dialog.ProcedureAttributes.Refused.PropertyCategory": "Egenskapskategori: Semikolon, anførselstegn og kontrolltegn støttes foreløpig ikke.",
     "Str.Dialog.ProcedureAttributes.Refused.PropertyData": "Egenskapsside og egenskapskategori: Den lagrede verdien for dette medlemmet kan foreløpig ikke endres.",
     "Str.Dialog.ProcedureAttributes.Refused.HelpContextId": "Hjelpekontekst-ID må være et ikke-negativt tall.",

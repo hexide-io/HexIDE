@@ -775,7 +775,6 @@
     "Str.Dialog.ProcedureAttributes.Refused.ProcedureId": "معرّف الإجراء: أدخل اسمًا من القائمة أو عددًا صحيحًا من -2147483648 إلى 0، من دون مسافات أو علامة الجمع.",
     "Str.Dialog.ProcedureAttributes.Refused.ProcedureIdNegativeOrZero": "يجب أن يكون معرّف الإجراء عددًا سالبًا أو صفرًا.",
     "Str.Dialog.ProcedureAttributes.ProcedureIdAssigned": "معرّف الإجراء هذا معيّن بالفعل للعضو «{0}». سيؤدي تعيينه لهذا العضو إلى إلغاء التعيين السابق.",
-    "Str.Dialog.ProcedureAttributes.Refused.VariablePropertyPage": "صفحة الخصائص: تعيين صفحة لمتغير غير مدعوم بعد (#6282).",
     "Str.Dialog.ProcedureAttributes.Refused.PropertyCategory": "فئة الخاصية: الفواصل المنقوطة وعلامات الاقتباس ومحارف التحكم غير مدعومة بعد.",
     "Str.Dialog.ProcedureAttributes.Refused.PropertyData": "صفحة الخصائص وفئة الخاصية: لا يمكن تغيير القيمة المخزّنة لهذا العضو بعد.",
     "Str.Dialog.ProcedureAttributes.Refused.HelpContextId": "يجب أن يكون معرّف سياق التعليمات عددًا غير سالب.",
