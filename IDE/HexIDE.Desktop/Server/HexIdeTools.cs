@@ -180,9 +180,9 @@ internal sealed class HexIdeTools(IdeContext ctx, IHttpContextAccessor? httpCont
 
         string? note;
         if (!serverStarted)
-            note = "No language server has started. One starts on the first open document of a language it "
-                   + "claims, and only open documents are analysed: open_file a form or module, then ask again."
-                   + (items.Length > 0 ? " The diagnostics listed came from the VB6 compiler." : "");
+            note = "No language-server connection is recorded. Opening a document can start a server "
+                   + "that claims its language: open_file a form or module, then ask again."
+                   + (items.Length > 0 ? " The VB6 compiler can report diagnostics without a language-server connection." : "");
         else if (pending.Length > 0)
             note = $"Not analysed yet in its current form: {string.Join(", ", pending)}. No diagnostics have "
                    + $"arrived for {(pending.Length == 1 ? "it" : "them")} since {(pending.Length == 1 ? "it was" : "they were")} "
@@ -194,8 +194,8 @@ internal sealed class HexIdeTools(IdeContext ctx, IHttpContextAccessor? httpCont
             note = $"No diagnostics: {(analysed.Length == 1 ? "the analysed document is" : $"all {analysed.Length} analysed documents are")} "
                    + "clean. Closed modules are included when a server offers workspace diagnostics.";
         else
-            note = "Nothing has been analysed: no document is open, and only open documents are. open_file a form "
-                   + "or module, then ask again.";
+            note = "No diagnostics are held for any document, open or closed. open_file a form or module, "
+                   + "or if one was just opened or saved, ask again in a moment.";
 
         if (items.Any(item => item.Tags is { Length: > 0 }))
         {
@@ -419,8 +419,8 @@ internal sealed class HexIdeTools(IdeContext ctx, IHttpContextAccessor? httpCont
                + (editor is not null
                    ? "Its editor shows the new text; get_diagnostics has diagnostics for it once the server has "
                      + "analysed the change."
-                   : "It is not open in an editor, and only open documents are analysed: open_file it, then "
-                     + "get_diagnostics.");
+                   : "It is not open in a code editor: open_file it, then get_diagnostics. "
+                     + "Any diagnostics listed for it may describe its text before this write.");
     }
 
     /// <summary>

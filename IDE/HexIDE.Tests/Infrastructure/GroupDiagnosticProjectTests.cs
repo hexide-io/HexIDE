@@ -93,9 +93,9 @@ public class GroupDiagnosticProjectTests
         item.GetProperty("severity").GetString().Should().Be("Hint");
         const string tagNote = "'tags' are LSP's diagnostic tags as the server sent them: 1 Unnecessary, 2 Deprecated. "
             + "The Diagnostics window doesn't list a Hint tagged 1; the code window fades its lines instead.";
-        const string existingNote = "No language server has started. One starts on the first open document of a language it "
-            + "claims, and only open documents are analysed: open_file a form or module, then ask again. "
-            + "The diagnostics listed came from the VB6 compiler.";
+        const string existingNote = "No language-server connection is recorded. Opening a document can start a server "
+            + "that claims its language: open_file a form or module, then ask again. "
+            + "The VB6 compiler can report diagnostics without a language-server connection.";
         using var assertions = new AssertionScope();
         var hasTags = item.TryGetProperty("tags", out var tags);
         hasTags.Should().Be(tagged);
@@ -103,6 +103,24 @@ public class GroupDiagnosticProjectTests
         var expectedNote = serverStarted ? null : existingNote;
         if (tagged) expectedNote = serverStarted ? tagNote : existingNote + " " + tagNote;
         reply.Note.Should().Be(expectedNote);
+    }
+
+    [AvaloniaFact]
+    public async Task ToolReportsWhenNoDiagnosticsAreHeld()
+    {
+        var projects = new ProjectManager(Substitute.For<IEditorService>(), Substitute.For<IEventBus>());
+        var client = Substitute.For<ILspClient>();
+        var dock = Substitute.For<IDocumentDockService>();
+        dock.OpenDocuments.Returns([]);
+        await using var capture = new ConversationLog();
+        capture.Arm("rdcore", true);
+        using var context = new IdeContext(projects, dock, client,
+            null!, null!, null!, null!, null!, null!, null!, null!, null!, null!, null!, null!,
+            capture, null!, null!, null!);
+
+        var reply = await new HexIdeTools(context).GetDiagnosticsAsync(TestContext.Current.CancellationToken);
+        reply.Note.Should().Be("No diagnostics are held for any document, open or closed. open_file a form or module, "
+            + "or if one was just opened or saved, ask again in a moment.");
     }
 
     [AvaloniaFact]
