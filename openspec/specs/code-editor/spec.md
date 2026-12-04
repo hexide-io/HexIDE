@@ -796,6 +796,41 @@ the list without changing the choice. Unmodified Up SHALL leave the list closed 
 - **THEN** the highlight moves and the code stays as it was
 - **AND** Enter or clicking an item commits a choice, while Escape closes the list and preserves the original choice
 
+### Requirement: A form's Procedure box lists its events as VB6 does
+
+With `Form` chosen in a `VB.Form` code window's Object box, the Procedure box SHALL list the form's 31 events in
+alphabetical order, from `Activate` to `Unload`, and choosing one SHALL write the procedure with the parameters
+VB6 writes. [VB6 SP6 measurements](../../../docs/vb6-fidelity-oracle/a-forms-procedure-box.md#a-forms-procedure-box-its-events-in-order-and-the-procedure-each-writes-2026-12-04-6341-design-time-ide-sp6) (#6341). Other designer roots
+SHALL keep their lists until VB6's are measured.
+
+#### Scenario: Choosing QueryUnload
+- **WHEN** the developer chooses `QueryUnload` for `Form` in the Procedure box
+- **THEN** the code window writes `Private Sub Form_QueryUnload(Cancel As Integer, UnloadMode As Integer)` with an empty body
+
+#### Scenario: The caret in Form_Unload
+- **WHEN** the caret is in the body of `Form_Unload`
+- **THEN** the boxes show `Form` and `Unload`
+
+### Requirement: A new event procedure goes where VB6 puts it
+
+When the Object box, the Procedure box or a designer double-click writes an event procedure, the code window SHALL
+insert it above the first event procedure, in file order, whose whole name sorts after the new one's, starting
+at any comment lines directly above that procedure, followed by one empty line. An event procedure is a `Sub`
+declaration named `<object>_<event>` for an Object box entry and one of its events; other procedures SHALL NOT
+count. With none, the code window SHALL append the procedure, with no empty line after a trailing comment line.
+[VB6 SP6 measurements](../../../docs/vb6-fidelity-oracle/the-procedure-a-designer-double-click-writes-for-each-control.md#where-a-new-event-procedure-goes-2026-12-04-6320-design-time-ide-sp6) (#6320). Add Procedure SHALL keep appending,
+being unmeasured.
+
+#### Scenario: A comment over the procedure that sorts after
+- **GIVEN** `Text1_Click`, then the comment line `' about KeyUp` directly above `Text1_KeyUp`
+- **WHEN** the developer chooses `KeyDown` for `Text1` in the Procedure box
+- **THEN** `Private Sub Text1_KeyDown(KeyCode As Integer, Shift As Integer)` is written between `Text1_Click` and the comment
+
+#### Scenario: A procedure of no object is passed over
+- **GIVEN** `Zed()`, then `Text1_KeyUp`
+- **WHEN** the developer chooses `Change` for `Text1` in the Procedure box
+- **THEN** `Text1_Change` is written between `Zed` and `Text1_KeyUp`
+
 ### Requirement: New event handlers SHALL keep the caret in their body
 Selecting an event without a handler in the Procedure box SHALL generate its stub and place the caret on the
 blank line inside it. A diagnostics or document-symbol refresh SHALL NOT navigate the caret out of that body.

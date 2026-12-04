@@ -451,7 +451,9 @@ public class EventStubTests : IDisposable
 
         vm.SelectedObject = "File1";
 
-        vm.Document.Text.ReplaceLineEndings("\n").Should().Be(before + "\nPrivate Sub File1_Click()\n\nEnd Sub\n");
+        vm.Document.Text.ReplaceLineEndings("\n").Should().Be(
+            before.Insert(before.IndexOf("Private Sub Text1_Click()", StringComparison.Ordinal),
+                "Private Sub File1_Click()\n\nEnd Sub\n\n"));
         vm.CaretOffset.Should().Be(BlankLineIn(vm, "Private Sub File1_Click()\r\n"));
         vm.SelectedProcedure.Should().Be("Click");
         focus.Should().Be(1);
