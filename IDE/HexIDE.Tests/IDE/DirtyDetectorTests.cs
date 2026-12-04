@@ -32,7 +32,7 @@ public class DirtyDetectorTests
         module.UpdateCode("Option Explicit\r\n");
         var baseline = new FileBaselineStore();
         var path = P(classModule ? "Mod1.cls" : "Mod1.bas");
-        baseline.Record(path, ModuleFileFormat.ToFileContent(module.Code, module.Name, module.Kind));
+        baseline.Record(path, ProjectFormats.Of(module.Owner).RenderModule(module, Path.GetFileName(path)).Text);
         var events = new EventBus();
         using var editor = HexIDE.Tests.Projects.ExternalFormChangeTests.Editor(Substitute.For<IProjectService>(), events)
             .Initialize(module);
@@ -54,7 +54,7 @@ public class DirtyDetectorTests
         var module = Module("Public Sub Foo()\nEnd Sub");
         // The on-disk baseline is the full file (header + body); .bas/.cls keep the header out of Code,
         // so reconstruct the disk form to model "disk == model, no unsaved edits".
-        baseline.Record(path, ModuleFileFormat.ToFileContent(module.Code, module.Name, module.Kind));
+        baseline.Record(path, ProjectFormats.Of(module.Owner).RenderModule(module, Path.GetFileName(path)).Text);
 
         var sut = new DirtyDetector(baseline, Substitute.For<IProjectService>());
         sut.Classify(new WatchedFileTarget(path, null, module, null, null))
@@ -79,7 +79,7 @@ public class DirtyDetectorTests
         var path = P("encoded.bas");
         var baseline = new FileBaselineStore();
         baseline.Record(path, Vb6TextFile.Encode(
-            ModuleFileFormat.ToFileContent(module.Code, module.Name, module.Kind), module.TextEncoding));
+            ProjectFormats.Of(module.Owner).RenderModule(module, Path.GetFileName(path)).Text, module.TextEncoding));
 
         var sut = new DirtyDetector(baseline, Substitute.For<IProjectService>());
         sut.Classify(new WatchedFileTarget(path, null, module, null, null))
