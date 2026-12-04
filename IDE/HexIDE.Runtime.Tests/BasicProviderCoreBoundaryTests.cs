@@ -38,6 +38,33 @@ public class BasicProviderCoreBoundaryTests
         VBProperties.PropertiesByName["Style"].Should().Contain(CommandButtonProperties.ButtonStyleProperty);
     }
 
+    // #6342 moves the Form's BorderStyle and the FileListBox's filters to the Basic provider.
+    [Fact]
+    public void Core_declares_no_Form_BorderStyle_enum()
+    {
+        typeof(VBProperties).Assembly.GetTypes().Should().NotContain(type => type.Name == "VBFormBorderStyle");
+    }
+
+    [Fact]
+    public void Form_BorderStyle_enum_belongs_to_the_Basic_provider()
+    {
+        typeof(VBLoader).Assembly.GetTypes().Should().ContainSingle(type => type.Name == "VBFormBorderStyle");
+    }
+
+    [Theory]
+    [InlineData("FormBorderStyleProperty")]
+    [InlineData("ArchiveProperty")]
+    [InlineData("HiddenProperty")]
+    [InlineData("NormalProperty")]
+    [InlineData("PatternProperty")]
+    [InlineData("ReadOnlyProperty")]
+    [InlineData("SystemProperty")]
+    public void Core_declares_no_Form_BorderStyle_or_FileListBox_filter_property(string fieldName)
+    {
+        typeof(VBProperties).GetField(fieldName, BindingFlags.Static | BindingFlags.Public | BindingFlags.NonPublic)
+            .Should().BeNull();
+    }
+
     // Each #6039 walk needs its own static state: another test may already have initialised interop.
     [Theory]
     [InlineData(false)]

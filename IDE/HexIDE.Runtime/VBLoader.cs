@@ -958,9 +958,9 @@ public class VBLoader
             source.CopyTo(bytes);
             image = bytes.ToArray();
         }
-        var borderStyle = form.TryGetProperty(VBProperties.FormBorderStyleProperty, out var style)
+        var borderStyle = form.TryGetProperty(FormProperties.FormBorderStyleProperty, out var style)
             ? (int)style
-            : RawNumber(form, "BorderStyle") ?? (int)form.GetPropertyOrDefault(VBProperties.FormBorderStyleProperty);
+            : RawNumber(form, "BorderStyle") ?? (int)form.GetPropertyOrDefault(FormProperties.FormBorderStyleProperty);
         var titleBar = (VBFormBorderStyle)borderStyle switch
         {
             VBFormBorderStyle.None => DesignerTitleBar.None,
