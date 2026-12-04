@@ -1561,7 +1561,7 @@
     "Str.Dialog.ProcedureAttributes.Refused.PropertyData": "Īpašību lapa un īpašības kategorija: šī dalībnieka saglabāto vērtību vēl nevar mainīt.",
     "Str.Dialog.ProcedureAttributes.Refused.HelpContextId": "Palīdzības konteksta ID ir jābūt nenegatīvam skaitlim.",
     "Str.Dialog.ProcedureAttributes.Refused.Flags": "Slēpt šo dalībnieku un Lietotāja interfeisa noklusējums: šī dalībnieka karodziņu vērtību vēl nevar nolasīt, tāpēc šīs opcijas nevar mainīt.",
-    "Str.Dialog.ProcedureAttributes.Refused.DuplicateDataField": "Datu saistīšana: dalībnieks {0} jau ir saistīts ar DataField. Šīs saites pārcelšana uz citu dalībnieku vēl netiek atbalstīta (#6345).",
+    "Str.Dialog.ProcedureAttributes.DataFieldAssigned": "Katrā modulī ar DataField var saistīt tikai vienu rekvizītu. Rekvizīts „{0}” jau ir ar to saistīts. Atlasot šo atribūtu, iepriekšējais iestatījums tiks atcelts.",
     "Str.Dialog.ProcedureAttributes.Refused.DataBindingFlags": "Datu saistīšana: šim dalībniekam ir iestatītas saistīšanas opcijas, bet tas nav saistīts ar datiem. Šos karodziņus vēl nevar mainīt.",
     "Str.Dialog.ProcedureAttributes.Title": "Procedūras atribūti",
     "Str.Dialog.ProcedureAttributes.Name": "_Nosaukums:",

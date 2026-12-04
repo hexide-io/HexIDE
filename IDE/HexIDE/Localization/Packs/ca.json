@@ -1560,7 +1560,7 @@
     "Str.Dialog.ProcedureAttributes.Refused.PropertyCategory": "Categoria de propietat: encara no s’admeten els punts i coma, les cometes ni els caràcters de control.",
     "Str.Dialog.ProcedureAttributes.Refused.PropertyData": "Pàgina de propietats i categoria de propietat: encara no es pot canviar el valor desat d’aquest membre.",
     "Str.Dialog.ProcedureAttributes.Refused.HelpContextId": "L’ID de context d’ajuda ha de ser un nombre no negatiu.",
-    "Str.Dialog.ProcedureAttributes.Refused.DuplicateDataField": "Enllaç de dades: {0} ja està enllaçat a DataField. Encara no es pot transferir l’enllaç a un altre membre (#6345).",
+    "Str.Dialog.ProcedureAttributes.DataFieldAssigned": "Només es pot enllaçar una propietat per mòdul a DataField. La propietat «{0}» ja hi està enllaçada. Si seleccioneu aquest atribut, es cancel·larà la configuració anterior.",
     "Str.Dialog.ProcedureAttributes.Refused.DataBindingFlags": "Enllaç de dades: aquest membre té opcions configurades tot i que no està enllaçat a dades. Encara no es poden modificar aquests indicadors.",
     "Str.Dialog.ProcedureAttributes.Refused.Flags": "Amaga aquest membre i Predeterminat de la interfície d’usuari: encara no es pot llegir el valor dels indicadors d’aquest membre i, per tant, no es poden canviar aquestes opcions.",
     "Str.Dialog.ProcedureAttributes.Title": "Atributs del procediment",

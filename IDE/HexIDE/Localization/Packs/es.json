@@ -778,7 +778,7 @@
     "Str.Dialog.ProcedureAttributes.Refused.PropertyCategory": "Categoría de propiedad: aún no se admiten los puntos y coma, las comillas ni los caracteres de control.",
     "Str.Dialog.ProcedureAttributes.Refused.PropertyData": "Página de propiedades y categoría de propiedad: aún no se puede cambiar el valor guardado de este miembro.",
     "Str.Dialog.ProcedureAttributes.Refused.HelpContextId": "El ID de contexto de ayuda debe ser un número no negativo.",
-    "Str.Dialog.ProcedureAttributes.Refused.DuplicateDataField": "Enlace de datos: {0} ya está vinculado a DataField. Aún no se puede reasignar el vínculo a otro miembro (#6345).",
+    "Str.Dialog.ProcedureAttributes.DataFieldAssigned": "Solo se puede vincular una propiedad por módulo a DataField. La propiedad «{0}» ya está vinculada a DataField. Al seleccionar este atributo, se anulará la configuración anterior.",
     "Str.Dialog.ProcedureAttributes.Refused.DataBindingFlags": "Enlace de datos: este miembro tiene opciones configuradas aunque no está vinculado a datos. Aún no se pueden modificar estos indicadores.",
     "Str.Dialog.ProcedureAttributes.Refused.Flags": "Ocultar este miembro y Valor predeterminado de la interfaz de usuario: el valor de los indicadores de este miembro aún no se puede leer, así que estas dos opciones no se pueden cambiar.",
     "Str.Dialog.ProcedureAttributes.Title": "Atributos de procedimiento",

@@ -51,11 +51,17 @@ and Property is data bound for properties and public variables. Hide SHALL disab
 tick. The four Data Binding options SHALL be enabled while Property is data bound is ticked. Clearing
 Property is data bound SHALL clear those options. The dialog SHALL store the measured bits in
 `VB_MemberFlags` or `VB_VarMemberFlags`, preserve other bits and remove an emptied flags line.
-It SHALL refuse a new DataField assignment already held by another member in the module and name
-that member ([#6345](https://github.com/hexide-io/HexIDE/issues/6345)). A loaded assignment SHALL be
-allowed to remain ticked when another member already holds it. Binding options stored without Property
-is data bound SHALL be shown as stored and preserved. The dialog SHALL refuse edits to those binding
-flags and allow the other flag fields to be edited. See the saved-file measurements in
+Ticking DataField when another member in the module holds it SHALL open a confirmation naming that
+member, with OK and Cancel. Cancel SHALL clear the DataField tick and leave Property is data bound
+ticked. After confirmation, Apply, OK or a member switch SHALL move DataField in one undo step and
+preserve the holder's other bits. Unticking DataField before the write SHALL discard the move.
+Apply or OK SHALL write concurrent DataField and confirmed Procedure ID moves in the same undo step.
+See [#6345](https://github.com/hexide-io/HexIDE/issues/6345) and the measurements in
+[#6274](https://github.com/hexide-io/HexIDE/pull/6274) and [#6346](https://github.com/hexide-io/HexIDE/pull/6346).
+A loaded assignment SHALL be allowed to remain ticked when another member already holds it. Binding
+options stored without Property is data bound SHALL be shown as stored and preserved. The dialog
+SHALL refuse edits to those binding flags and allow the other flag fields to be edited. See the
+saved-file measurements in
 [#6274](https://github.com/hexide-io/HexIDE/pull/6274),
 [#6305](https://github.com/hexide-io/HexIDE/issues/6305) and
 [#6309](https://github.com/hexide-io/HexIDE/issues/6309).

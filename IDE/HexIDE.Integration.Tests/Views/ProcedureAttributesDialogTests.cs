@@ -348,6 +348,57 @@ public class ProcedureAttributesDialogTests
         }
     }
 
+    // The prompt and both answers were measured in oracle PRs #6274 and #6346.
+    [AvaloniaTheory]
+    [InlineData(true, "24", "4")]
+    [InlineData(false, "4", "24")]
+    public void Ticking_DataField_asks_before_Apply_and_the_answer_updates_the_checkbox(bool accept, string flags, string ownerFlags)
+    {
+        const string owner = "Public Property Get B2() As Long\nAttribute B2.VB_MemberFlags = \"24\"\nEnd Property\n";
+        const string source = owner + "Public Property Get B7() As Long\nEnd Property\n";
+        var localization = Substitute.For<ILocalizationService>();
+        localization.GetString(Arg.Any<string>()).Returns(c => c.Arg<string>());
+        var answer = new TaskCompletionSource<bool>();
+        var questions = 0;
+        var document = new TextDocument(source);
+        var vm = new ProcedureAttributesViewModel(source, 0, owner.Length, (_, edits) =>
+        {
+            foreach (var edit in edits.OrderByDescending(e => e.Offset))
+                document.Replace(edit.Offset, edit.Length, edit.Text);
+            return true;
+        }, localization, [], _ =>
+        {
+            questions++;
+            return answer.Task;
+        }) { Advanced = true };
+        var view = new ProcedureAttributesView { DataContext = vm };
+        var dialog = new Window { Content = view, SizeToContent = SizeToContent.WidthAndHeight };
+        try
+        {
+            dialog.Show();
+            Pump();
+            var bound = view.FindControl<CheckBox>("DataBoundBox")!;
+            var field = view.FindControl<CheckBox>("DataFieldBox")!;
+            PressButton(dialog, bound);
+            questions.Should().Be(0);
+            PressButton(dialog, field);
+            questions.Should().Be(1);
+            document.Text.Should().Be(source);
+
+            answer.SetResult(accept);
+            Pump();
+            bound.IsChecked.Should().BeTrue();
+            field.IsChecked.Should().Be(accept);
+            PressButton(dialog, view.FindControl<Button>("ApplyButton")!);
+
+            questions.Should().Be(1);
+            document.Text.ReplaceLineEndings("\n").Should().Be(
+                $"Public Property Get B2() As Long\nAttribute B2.VB_MemberFlags = \"{ownerFlags}\"\nEnd Property\n"
+                + $"Public Property Get B7() As Long\nAttribute B7.VB_MemberFlags = \"{flags}\"\nEnd Property\n");
+        }
+        finally { dialog.Close(); }
+    }
+
     private static void PressButton(Window window, Button button)
     {
         button.Focus().Should().BeTrue();
@@ -522,11 +573,10 @@ public class ProcedureAttributesDialogTests
     }
 
     [AvaloniaFact]
-    public void Advanced_with_a_DataField_refusal_fits_the_working_area_in_every_shipped_pack()
+    public void Advanced_with_a_Data_Binding_refusal_fits_the_working_area_in_every_shipped_pack()
     {
-        const string owner = "Public Value As Long\nAttribute Value.VB_VarMemberFlags = \"24\"\n";
-        const string source = owner + "Public Property Get Total() As Long\n    Total = 1\nEnd Property\n";
-        const string refusalKey = "Str.Dialog.ProcedureAttributes.Refused.DuplicateDataField";
+        const string source = "Public Property Get Total() As Long\nAttribute Total.VB_MemberFlags = \"20\"\n    Total = 1\nEnd Property\n";
+        const string refusalKey = "Str.Dialog.ProcedureAttributes.Refused.DataBindingFlags";
         using var scope = new AwesomeAssertions.Execution.AssertionScope();
         var packs = AssetLoader.GetAssets(new Uri("avares://HexIDE/Localization/Packs/"), null).ToArray();
         packs.Should().NotBeEmpty();
@@ -537,7 +587,7 @@ public class ProcedureAttributesDialogTests
             shipped.TryResolveMap(id, out var strings, out var direction).Should().BeTrue(id);
             var localization = Substitute.For<ILocalizationService>();
             localization.GetString(Arg.Any<string>()).Returns(call => strings[call.Arg<string>()]);
-            var vm = new ProcedureAttributesViewModel(source, 0, owner.Length, (_, _) => true, localization, [], _ => Task.FromResult(false))
+            var vm = new ProcedureAttributesViewModel(source, 0, 0, (_, _) => true, localization, [], _ => Task.FromResult(false))
                 { Advanced = true };
             var view = new ProcedureAttributesView { DataContext = vm };
             var window = new DialogWindow
@@ -556,10 +606,9 @@ public class ProcedureAttributesDialogTests
                 Pump();
                 view.GetVisualDescendants().OfType<Expander>().Single().IsExpanded.Should().BeTrue(id);
                 vm.DataBound = true;
-                vm.DataField = true;
                 Pump();
                 var refusal = view.FindControl<TextBlock>("RefusalText")!;
-                refusal.Text.Should().Be(string.Format(strings[refusalKey], "Value"), id);
+                refusal.Text.Should().Be(strings[refusalKey], id);
                 if (id == "en")
                     refusal.TextLayout.TextLines.Should().HaveCount(2);
 

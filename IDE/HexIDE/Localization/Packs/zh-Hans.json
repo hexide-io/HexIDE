@@ -770,7 +770,7 @@
     "Str.Dialog.ProcedureAttributes.Refused.ProcedureId": "过程 ID：请输入列表中的名称，或输入 -2147483648 到 0 之间的整数。请勿输入空格或加号。",
     "Str.Dialog.ProcedureAttributes.Refused.ProcedureIdNegativeOrZero": "过程 ID 必须是负数或零。",
     "Str.Dialog.ProcedureAttributes.ProcedureIdAssigned": "此过程 ID 已分配给成员“{0}”。将其分配给当前成员会使先前的设置失效。",
-    "Str.Dialog.ProcedureAttributes.Refused.DuplicateDataField": "数据绑定：{0} 已绑定到 DataField。暂不支持将绑定移给其他成员（#6345）。",
+    "Str.Dialog.ProcedureAttributes.DataFieldAssigned": "每个模块只能有一个属性绑定到 DataField。属性“{0}”已绑定到 DataField。选择此特性将使先前的设置失效。",
     "Str.Dialog.ProcedureAttributes.Refused.PropertyCategory": "属性类别：暂不支持分号、引号和控制字符。",
     "Str.Dialog.ProcedureAttributes.Refused.PropertyData": "属性页和属性类别：暂时无法更改此成员已保存的值。",
     "Str.Dialog.ProcedureAttributes.Refused.HelpContextId": "帮助上下文 ID 必须是非负数。",

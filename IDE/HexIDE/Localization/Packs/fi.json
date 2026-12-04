@@ -745,7 +745,7 @@
     "Str.Dialog.ProcedureAttributes.Refused.PropertyCategory": "Ominaisuusluokka: Puolipisteitä, lainausmerkkejä ja ohjausmerkkejä ei vielä tueta.",
     "Str.Dialog.ProcedureAttributes.Refused.PropertyData": "Ominaisuussivu ja ominaisuusluokka: Tämän jäsenen tallennettua arvoa ei voi vielä muuttaa.",
     "Str.Dialog.ProcedureAttributes.Refused.HelpContextId": "Ohjeen konteksti-ID:n on oltava epänegatiivinen luku.",
-    "Str.Dialog.ProcedureAttributes.Refused.DuplicateDataField": "Tietojen sidonta: jäsen {0} on jo sidottu DataField-kenttään. Sidosta ei voi vielä siirtää toiselle jäsenelle (#6345).",
+    "Str.Dialog.ProcedureAttributes.DataFieldAssigned": "Vain yksi moduulin ominaisuus voi olla sidottu DataField-kenttään. Ominaisuus ”{0}” on jo sidottu siihen. Tämän määritteen valitseminen kumoaa aiemman asetuksen.",
     "Str.Dialog.ProcedureAttributes.Refused.DataBindingFlags": "Tietojen sidonta: jäsenelle on määritetty asetuksia, vaikka sitä ei ole sidottu tietoihin. Näitä lippuja ei voi vielä muokata.",
     "Str.Dialog.ProcedureAttributes.Refused.Flags": "Piilota tämä jäsen ja Käyttöliittymän oletus: Jäsenen lippuarvoa ei voi vielä lukea, joten näitä asetuksia ei voi muuttaa.",
     "Str.Dialog.ProcedureAttributes.Title": "Proseduurin määritteet",

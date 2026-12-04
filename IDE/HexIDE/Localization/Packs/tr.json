@@ -1557,7 +1557,7 @@
     "Str.Dialog.ProcedureAttributes.Refused.ProcedureId": "Yordam Kimliği: listedeki bir adı veya -2147483648 ile 0 arasında bir tam sayıyı boşluk ya da artı işareti kullanmadan girin.",
     "Str.Dialog.ProcedureAttributes.Refused.ProcedureIdNegativeOrZero": "Yordam kimliği negatif bir sayı veya sıfır olmalıdır.",
     "Str.Dialog.ProcedureAttributes.ProcedureIdAssigned": "Bu yordam kimliği zaten ‘{0}’ üyesine atanmış. Kimliği bu üyeye atamak önceki atamayı geçersiz kılacaktır.",
-    "Str.Dialog.ProcedureAttributes.Refused.DuplicateDataField": "Veri Bağlama: {0} zaten DataField öğesine bağlı. Bu bağı başka bir üyeye taşıma henüz desteklenmiyor (#6345).",
+    "Str.Dialog.ProcedureAttributes.DataFieldAssigned": "Her modülde yalnızca bir özellik DataField öğesine bağlanabilir. ‘{0}’ özelliği zaten bu öğeye bağlı. Bu özniteliği seçerseniz önceki ayar geçersiz olur.",
     "Str.Dialog.ProcedureAttributes.Refused.PropertyCategory": "Özellik Kategorisi: noktalı virgül, tırnak işareti ve denetim karakterleri henüz desteklenmiyor.",
     "Str.Dialog.ProcedureAttributes.Refused.PropertyData": "Özellik Sayfası ve Özellik Kategorisi: bu üyenin kayıtlı değeri henüz değiştirilemiyor.",
     "Str.Dialog.ProcedureAttributes.Refused.HelpContextId": "Yardım Bağlam Kimliği negatif olmayan bir sayı olmalıdır.",

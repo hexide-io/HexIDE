@@ -1561,7 +1561,7 @@
     "Str.Dialog.ProcedureAttributes.Refused.PropertyData": "Pagina delle proprietà e categoria della proprietà: il valore salvato per questo membro non può ancora essere modificato.",
     "Str.Dialog.ProcedureAttributes.Refused.HelpContextId": "L’ID contesto della Guida deve essere un numero non negativo.",
     "Str.Dialog.ProcedureAttributes.Refused.Flags": "Nascondi questo membro e Predefinito per l’interfaccia utente: il valore dei flag di questo membro non è ancora leggibile, quindi queste impostazioni non possono essere modificate.",
-    "Str.Dialog.ProcedureAttributes.Refused.DuplicateDataField": "Associazione dati: {0} è già associato a DataField. Lo spostamento dell’associazione a un altro membro non è ancora supportato (#6345).",
+    "Str.Dialog.ProcedureAttributes.DataFieldAssigned": "È possibile associare una sola proprietà per modulo a DataField. La proprietà «{0}» è già associata a DataField. Selezionando questo attributo si annullerà l’impostazione precedente.",
     "Str.Dialog.ProcedureAttributes.Refused.DataBindingFlags": "Associazione dati: questo membro ha opzioni di associazione impostate, ma non è associato ai dati. Questi flag non possono ancora essere modificati.",
     "Str.Dialog.ProcedureAttributes.Title": "Attributi della routine",
     "Str.Dialog.ProcedureAttributes.Name": "_Nome:",

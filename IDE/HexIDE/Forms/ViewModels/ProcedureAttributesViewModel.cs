@@ -45,12 +45,13 @@ internal partial class ProcedureAttributesViewModel : ObservableObject, IDialog
         ["Appearance", "Behavior", "Data", "DDE", "Font", "List", "Misc", "Position", "Scale", "Text"];
     private static readonly string[] MemberValueKeys = ["Description", "HelpID", "UserMemId", "MemberFlags", "ProcData"];
 
-    private sealed record RefusedValue(string Key, string Message, string? Argument = null);
+    private sealed record RefusedValue(string Key, string Message);
     private sealed record ProcedureIdAssignment(MemberRun Run, AttributeLine Line, string Name);
+    private sealed record DataFieldAssignment(MemberRun Run, AttributeLine Line, string Name, string? Replacement);
 
     private readonly int prefixLength;
     private readonly Func<string, IReadOnlyList<TextChange>, bool> write;
-    private readonly Func<string, Task<bool>> confirmProcedureIdMove;
+    private readonly Func<string, Task<bool>> confirmMove;
     private readonly ILocalizationService localization;
     private string text;
     private string? selectedName;
@@ -61,7 +62,8 @@ internal partial class ProcedureAttributesViewModel : ObservableObject, IDialog
     private bool hasUnknownDescriptionEscape;
     private bool hasOpaquePropertyData;
     private bool isVariable;
-    private bool confirmingProcedureId;
+    private bool confirmingMove;
+    private DataFieldAssignment? confirmedDataFieldMove;
 
     public string Title => localization.GetString("Str.Dialog.ProcedureAttributes.Title");
     public bool CanResize => false;
@@ -88,8 +90,7 @@ internal partial class ProcedureAttributesViewModel : ObservableObject, IDialog
         {
             if (UnmeasuredReason() is not { } reason)
                 return CanEditFlags ? "" : localization.GetString(FlagsRefusalKey);
-            var message = localization.GetString(reason.Key);
-            return reason.Argument is { } argument ? string.Format(message, argument) : message;
+            return localization.GetString(reason.Key);
         }
     }
 
@@ -114,7 +115,7 @@ internal partial class ProcedureAttributesViewModel : ObservableObject, IDialog
         set
         {
             if (value == selectedName || value is null || !Members.Contains(value)) return;
-            if (selectedName is not null && (confirmingProcedureId || !CanApply
+            if (selectedName is not null && (confirmingMove || !CanApply
                 || PendingProcedureIdAssignment() is not null || !WriteEdits(BuildEdits()))) return;
             selectedName = value;
             Load();
@@ -124,12 +125,12 @@ internal partial class ProcedureAttributesViewModel : ObservableObject, IDialog
 
     public ProcedureAttributesViewModel(string text, int prefixLength, int caret,
         Func<string, IReadOnlyList<TextChange>, bool> write, ILocalizationService localization,
-        IEnumerable<string> projectPropertyPages, Func<string, Task<bool>> confirmProcedureIdMove)
+        IEnumerable<string> projectPropertyPages, Func<string, Task<bool>> confirmMove)
     {
         this.text = text;
         this.prefixLength = prefixLength;
         this.write = write;
-        this.confirmProcedureIdMove = confirmProcedureIdMove;
+        this.confirmMove = confirmMove;
         this.localization = localization;
         OkCommand = new DelegateCommand(Ok);
         ApplyCommand = new DelegateCommand(ApplyChanges);
@@ -164,6 +165,7 @@ internal partial class ProcedureAttributesViewModel : ObservableObject, IDialog
 
     private void Load()
     {
+        confirmedDataFieldMove = null;
         var members = Declarations(text);
         var run = Run(members);
         var kind = members.FirstOrDefault().Name.Kind;
@@ -261,12 +263,26 @@ internal partial class ProcedureAttributesViewModel : ObservableObject, IDialog
         return null;
     }
 
-    private string? DataFieldOwner()
+    private DataFieldAssignment? DataFieldOwner()
     {
         foreach (var (run, member) in OtherMembersWithRuns())
-            if ((ReadFlags(Values(text, run, member.Name, member.Kind).GetValueOrDefault("MemberFlags"))
-                 & DataFieldFlag) != 0)
-                return member.Name;
+        {
+            var variable = member.Kind == DeclarationKind.Variable;
+            foreach (var line in run.Lines)
+            {
+                if (!IsMemberLine(run, line, member.Name, variable)) continue;
+                var (attribute, value) = Parse(text, line);
+                if (!string.Equals(attribute, AttributeName("MemberFlags", variable), StringComparison.OrdinalIgnoreCase))
+                    continue;
+                var flags = ReadFlags(value);
+                if ((flags & DataFieldFlag) == 0) break;
+                var remaining = FormatFlags(flags & ~new BigInteger(DataFieldFlag));
+                var raw = text[line.Start..line.End];
+                var valueEnd = raw.TrimEnd().Length;
+                var replacement = remaining is null ? null : raw[..(valueEnd - value.Length)] + remaining + raw[valueEnd..];
+                return new DataFieldAssignment(run, line, member.Name, replacement);
+            }
+        }
         return null;
     }
 
@@ -317,7 +333,33 @@ internal partial class ProcedureAttributesViewModel : ObservableObject, IDialog
 
     private void OnUiDefaultChanged() => RefreshValidation();
     private void OnDontShowChanged() => RefreshValidation();
-    private void OnDataFieldChanged() => RefreshValidation();
+    private void OnDataFieldChanged()
+    {
+        if (!DataField)
+            confirmedDataFieldMove = null;
+        else if (!confirmingMove && CanEditDataBound && !HasUnmeasuredBindingFlags
+            && (loaded.BindingFlags & DataFieldFlag) == 0 && DataFieldOwner() is { } owner)
+            ConfirmDataFieldMove(owner).ListenErrors();
+        RefreshValidation();
+    }
+
+    private async Task ConfirmDataFieldMove(DataFieldAssignment owner)
+    {
+        confirmingMove = true;
+        try
+        {
+            var question = string.Format(localization.GetString("Str.Dialog.ProcedureAttributes.DataFieldAssigned"), owner.Name);
+            if (await confirmMove(question) && DataField)
+                confirmedDataFieldMove = owner;
+        }
+        finally
+        {
+            if (confirmedDataFieldMove is null) DataField = false;
+            confirmingMove = false;
+            RefreshValidation();
+        }
+    }
+
     private void OnDataBindingsChanged() => RefreshValidation();
     private void OnCallCanPropertyChangeChanged() => RefreshValidation();
     private void OnUpdateImmediatelyChanged() => RefreshValidation();
@@ -390,28 +432,25 @@ internal partial class ProcedureAttributesViewModel : ObservableObject, IDialog
         if (BindingFlags != loaded.BindingFlags && HasUnmeasuredBindingFlags)
             return new("Str.Dialog.ProcedureAttributes.Refused.DataBindingFlags",
                 "Editing Data Binding options stored without the data bound flag is not implemented.");
-        if (CanEditDataBound && DataField && (loaded.BindingFlags & DataFieldFlag) == 0 && DataFieldOwner() is { } dataFieldOwner)
-            return new("Str.Dialog.ProcedureAttributes.Refused.DuplicateDataField",
-                $"Moving DataField from {dataFieldOwner} to another member is not implemented (#6345).", dataFieldOwner);
         return null;
     }
 
     private async Task<bool> Apply()
     {
-        if (confirmingProcedureId || !CanApply) return false;
+        if (confirmingMove || !CanApply) return false;
         var assignment = PendingProcedureIdAssignment();
         var edits = BuildEdits(assignment);
         if (assignment is null) return WriteEdits(edits);
         var question = string.Format(localization.GetString("Str.Dialog.ProcedureAttributes.ProcedureIdAssigned"),
             assignment.Name);
-        confirmingProcedureId = true;
+        confirmingMove = true;
         try
         {
-            return await confirmProcedureIdMove(question) && WriteEdits(edits);
+            return await confirmMove(question) && WriteEdits(edits);
         }
         finally
         {
-            confirmingProcedureId = false;
+            confirmingMove = false;
         }
     }
 
@@ -458,7 +497,7 @@ internal partial class ProcedureAttributesViewModel : ObservableObject, IDialog
         var changed = new Dictionary<string, string?>
         {
             ["Description"] = Description.Length == 0 ? null : QuoteDescription(Description[..Math.Min(254, Description.Length)]),
-            ["MemberFlags"] = flags == 0 ? null : Quote(flags.ToString("x", CultureInfo.InvariantCulture).TrimStart('0'))
+            ["MemberFlags"] = FormatFlags(flags)
         };
         if (Description == loaded.Description) changed.Remove("Description");
         if (HelpContextId != loaded.Help)
@@ -476,19 +515,26 @@ internal partial class ProcedureAttributesViewModel : ObservableObject, IDialog
             && (!CanEditPropertyData || (DontShow == loaded.DontShow && BindingFlags == loaded.BindingFlags)))
             changed.Remove("MemberFlags");
         var lines = new List<(string Name, string Attribute, string Text)>();
-        var idToRemove = assignment is not null && assignment.Run == run ? assignment.Line : (AttributeLine?)null;
+        var holderEdits = new List<(MemberRun Run, AttributeLine Line, string? Replacement)>(2);
+        if (assignment is not null)
+            holderEdits.Add((assignment.Run, assignment.Line, null));
+        if (confirmedDataFieldMove is { } dataFieldMove)
+            holderEdits.Add((dataFieldMove.Run, dataFieldMove.Line, dataFieldMove.Replacement));
+        var editsInSelectedRun = holderEdits.Where(edit => edit.Run == run)
+            .ToDictionary(edit => edit.Line, edit => edit.Replacement);
         if (run is not null)
         {
             foreach (var line in run.Lines)
             {
-                if (line == idToRemove) continue;
+                if (editsInSelectedRun.TryGetValue(line, out var holderReplacement) && holderReplacement is null)
+                    continue;
                 var parsed = Parse(text, line);
                 var mine = IsMemberLine(run, line, selectedName, variable);
                 if (mine && changed.Keys.Any(k => string.Equals(AttributeName(k, variable), parsed.Attribute, StringComparison.OrdinalIgnoreCase)))
                     continue;
-                var kept = mine && line.Qualifier is { } qualifier
+                var kept = holderReplacement ?? (mine && line.Qualifier is { } qualifier
                     ? text[line.Start..line.QualifierOffset] + member.Name.Name + text[(line.QualifierOffset + qualifier.Length)..line.End]
-                    : text[line.Start..line.End];
+                    : text[line.Start..line.End]);
                 lines.Add((mine ? selectedName : line.Qualifier!, parsed.Attribute, kept));
             }
         }
@@ -505,7 +551,7 @@ internal partial class ProcedureAttributesViewModel : ObservableObject, IDialog
         var sorted = lines.OrderBy(l => declared.FindIndex(n => string.Equals(n, l.Name, StringComparison.OrdinalIgnoreCase)))
             .ThenBy(l =>
             {
-                if (idToRemove is not null && !string.Equals(l.Name, selectedName, StringComparison.OrdinalIgnoreCase))
+                if (editsInSelectedRun.Count != 0 && !string.Equals(l.Name, selectedName, StringComparison.OrdinalIgnoreCase))
                     return int.MaxValue;
                 var i = Array.FindIndex(order, a => string.Equals(a, l.Attribute, StringComparison.OrdinalIgnoreCase));
                 return i < 0 ? int.MaxValue : i;
@@ -515,13 +561,23 @@ internal partial class ProcedureAttributesViewModel : ObservableObject, IDialog
         var end = run?.LastContentEnd ?? anchor;
         var newline = DocumentNewLines.Of(text);
         var replacement = string.Concat(sorted.Select(l => newline + l.Text));
-        IReadOnlyList<TextChange> edits = text[anchor..end] == replacement ? [] : [new TextChange(anchor, end - anchor, replacement)];
-        if (assignment is null || assignment.Run == run) return edits;
-        var holder = assignment.Run;
-        var lineBreak = document.GetLineByOffset(assignment.Line.Start).PreviousLine!.EndOffset;
-        var holderText = text[holder.Anchor..lineBreak] + text[assignment.Line.End..holder.LastContentEnd];
-        return [.. edits, new TextChange(holder.Anchor, holder.LastContentEnd - holder.Anchor, holderText)];
+        List<TextChange> edits = text[anchor..end] == replacement ? [] : [new TextChange(anchor, end - anchor, replacement)];
+        foreach (var group in holderEdits.Where(edit => edit.Run != run).GroupBy(edit => edit.Run))
+        {
+            var holder = group.Key;
+            var holderText = text[holder.Anchor..holder.LastContentEnd];
+            foreach (var (_, line, holderReplacement) in group.OrderByDescending(edit => edit.Line.Start))
+            {
+                var start = holderReplacement is null ? document.GetLineByOffset(line.Start).PreviousLine!.EndOffset : line.Start;
+                holderText = holderText[..(start - holder.Anchor)] + holderReplacement + holderText[(line.End - holder.Anchor)..];
+            }
+            edits.Add(new TextChange(holder.Anchor, holder.LastContentEnd - holder.Anchor, holderText));
+        }
+        return edits;
     }
+
+    private static string? FormatFlags(BigInteger flags) =>
+        flags == 0 ? null : Quote(flags.ToString("x", CultureInfo.InvariantCulture).TrimStart('0'));
 
     private static string AttributeName(string key, bool variable) =>
         !variable && key == "ProcData" ? "VB_ProcData.VB_Invoke_Property" : (variable ? "VB_Var" : "VB_") + key;

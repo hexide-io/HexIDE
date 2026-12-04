@@ -737,7 +737,7 @@
     "Str.Dialog.ProcedureAttributes.Refused.ProcedureId": "Ідентифікатор процедури: введіть назву зі списку або ціле число від -2147483648 до 0 без пробілів чи знака плюс.",
     "Str.Dialog.ProcedureAttributes.Refused.ProcedureIdNegativeOrZero": "Ідентифікатор процедури має бути від’ємним числом або нулем.",
     "Str.Dialog.ProcedureAttributes.ProcedureIdAssigned": "Цей ідентифікатор процедури вже призначено члену «{0}». Якщо призначити його поточному члену, попереднє призначення буде скасовано.",
-    "Str.Dialog.ProcedureAttributes.Refused.DuplicateDataField": "Прив’язування даних: член {0} уже прив’язаний до DataField. Перенесення прив’язки до іншого члена ще не підтримується (#6345).",
+    "Str.Dialog.ProcedureAttributes.DataFieldAssigned": "У кожному модулі лише одну властивість можна прив’язати до DataField. Властивість «{0}» уже прив’язано до нього. Вибір цього атрибута скасує попереднє налаштування.",
     "Str.Dialog.ProcedureAttributes.Refused.PropertyCategory": "Категорія властивості: крапка з комою, лапки та керівні символи ще не підтримуються.",
     "Str.Dialog.ProcedureAttributes.Refused.PropertyData": "Сторінка властивостей і категорія властивості: збережене значення цього члена ще не можна змінити.",
     "Str.Dialog.ProcedureAttributes.Refused.HelpContextId": "Ідентифікатор контексту довідки має бути невід’ємним числом.",

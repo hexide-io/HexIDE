@@ -778,7 +778,7 @@
     "Str.Dialog.ProcedureAttributes.Refused.PropertyCategory": "فئة الخاصية: الفواصل المنقوطة وعلامات الاقتباس ومحارف التحكم غير مدعومة بعد.",
     "Str.Dialog.ProcedureAttributes.Refused.PropertyData": "صفحة الخصائص وفئة الخاصية: لا يمكن تغيير القيمة المخزّنة لهذا العضو بعد.",
     "Str.Dialog.ProcedureAttributes.Refused.HelpContextId": "يجب أن يكون معرّف سياق التعليمات عددًا غير سالب.",
-    "Str.Dialog.ProcedureAttributes.Refused.DuplicateDataField": "ربط البيانات: العضو {0} مرتبط بالفعل بـ DataField. لا يمكن نقل الربط إلى عضو آخر بعد (#6345).",
+    "Str.Dialog.ProcedureAttributes.DataFieldAssigned": "يمكن ربط خاصية واحدة فقط في كل وحدة بـ DataField. الخاصية «{0}» مرتبطة به بالفعل. سيؤدي تحديد هذه السمة إلى إلغاء الإعداد السابق.",
     "Str.Dialog.ProcedureAttributes.Refused.DataBindingFlags": "ربط البيانات: لهذا العضو خيارات معيّنة رغم أنه غير مرتبط بالبيانات. لا يمكن تعديل هذه الأعلام بعد.",
     "Str.Dialog.ProcedureAttributes.Refused.Flags": "إخفاء هذا العضو والافتراضي لواجهة المستخدم: تحمل أعلام هذا العضو قيمة لا يمكن قراءتها بعد، لذا لا يمكن تغيير هذين الخيارين.",
     "Str.Dialog.ProcedureAttributes.Title": "سمات الإجراء",

@@ -1557,7 +1557,7 @@
     "Str.Dialog.ProcedureAttributes.Refused.ProcedureId": "ID procedură: introdu un nume din listă sau un număr întreg de la -2147483648 la 0, fără spații sau semnul plus.",
     "Str.Dialog.ProcedureAttributes.Refused.ProcedureIdNegativeOrZero": "ID-ul procedurii trebuie să fie un număr negativ sau zero.",
     "Str.Dialog.ProcedureAttributes.ProcedureIdAssigned": "Acest ID de procedură este deja atribuit membrului „{0}”. Atribuirea lui membrului curent va anula atribuirea anterioară.",
-    "Str.Dialog.ProcedureAttributes.Refused.DuplicateDataField": "Legare de date: membrul {0} este deja legat la DataField. Mutarea legăturii la alt membru nu este încă acceptată (#6345).",
+    "Str.Dialog.ProcedureAttributes.DataFieldAssigned": "O singură proprietate din fiecare modul poate fi legată la DataField. Proprietatea „{0}” este deja legată la DataField. Selectarea acestui atribut va anula setarea anterioară.",
     "Str.Dialog.ProcedureAttributes.Refused.PropertyCategory": "Categoria proprietății: punctul și virgula, ghilimelele și caracterele de control nu sunt încă acceptate.",
     "Str.Dialog.ProcedureAttributes.Refused.PropertyData": "Pagină de proprietăți și categoria proprietății: valoarea salvată pentru acest membru nu poate fi încă modificată.",
     "Str.Dialog.ProcedureAttributes.Refused.HelpContextId": "ID-ul contextului de ajutor trebuie să fie un număr nenegativ.",

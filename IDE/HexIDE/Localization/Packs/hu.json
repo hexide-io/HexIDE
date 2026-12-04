@@ -1561,7 +1561,7 @@
     "Str.Dialog.ProcedureAttributes.Refused.PropertyData": "Tulajdonságlap és tulajdonságkategória: a tag mentett értéke még nem módosítható.",
     "Str.Dialog.ProcedureAttributes.Refused.HelpContextId": "A súgótéma-azonosítónak nemnegatív számnak kell lennie.",
     "Str.Dialog.ProcedureAttributes.Refused.Flags": "Tag elrejtése és Felhasználói felület alapértelmezett tagja: a tag jelzőinek értéke még nem olvasható, ezért ezek a beállítások nem módosíthatók.",
-    "Str.Dialog.ProcedureAttributes.Refused.DuplicateDataField": "Adatkötés: a(z) {0} tag már a DataField mezőhöz van kötve. A kötés másik taghoz rendelése még nem támogatott (#6345).",
+    "Str.Dialog.ProcedureAttributes.DataFieldAssigned": "Modulonként csak egy tulajdonság köthető a DataField mezőhöz. A(z) „{0}” tulajdonság már hozzá van kötve. Az attribútum kiválasztása érvényteleníti az előző beállítást.",
     "Str.Dialog.ProcedureAttributes.Refused.DataBindingFlags": "Adatkötés: a taghoz adatkötési beállítások vannak megadva, de a tag nincs adathoz kötve. Ezek a jelzők még nem módosíthatók.",
     "Str.Dialog.ProcedureAttributes.Title": "Eljárás attribútumai",
     "Str.Dialog.ProcedureAttributes.Name": "_Név:",

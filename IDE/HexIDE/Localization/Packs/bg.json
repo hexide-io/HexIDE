@@ -1560,7 +1560,7 @@
     "Str.Dialog.ProcedureAttributes.Refused.PropertyCategory": "Категория на свойството: точка и запетая, кавички и управляващи знаци все още не се поддържат.",
     "Str.Dialog.ProcedureAttributes.Refused.PropertyData": "Страница със свойства и категория на свойството: записаната стойност на този член все още не може да се променя.",
     "Str.Dialog.ProcedureAttributes.Refused.HelpContextId": "Идентификаторът на помощния контекст трябва да е неотрицателно число.",
-    "Str.Dialog.ProcedureAttributes.Refused.DuplicateDataField": "Обвързване на данни: членът {0} вече е обвързан с DataField. Прехвърлянето на обвързването към друг член все още не се поддържа (#6345).",
+    "Str.Dialog.ProcedureAttributes.DataFieldAssigned": "Само едно свойство в модул може да бъде обвързано с DataField. Свойството „{0}“ вече е обвързано с него. Избирането на този атрибут ще отмени предишната настройка.",
     "Str.Dialog.ProcedureAttributes.Refused.DataBindingFlags": "Обвързване на данни: за този член има зададени опции, въпреки че не е обвързан с данни. Промяната на тези флагове все още не се поддържа.",
     "Str.Dialog.ProcedureAttributes.Refused.Flags": "Скриване на този член и По подразбиране за потребителския интерфейс: стойността на флаговете на този член все още не може да се прочете, затова тези настройки не могат да се променят.",
     "Str.Dialog.ProcedureAttributes.Title": "Атрибути на процедурата",
