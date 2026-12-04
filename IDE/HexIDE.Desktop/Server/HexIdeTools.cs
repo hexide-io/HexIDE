@@ -173,6 +173,11 @@ internal sealed class HexIdeTools(IdeContext ctx, IHttpContextAccessor? httpCont
             .OfType<CodeEditorViewModel>()
             .Where(e => e.AwaitingDiagnostics)
             .Select(e => DocumentWireName.For(e.Identity))
+            .Concat(ctx.DocumentDockService.OpenDocuments.OfType<RelatedDocumentEditorViewModel>()
+                .Where(e => e.AwaitingDiagnostics)
+                .Select(e => e.DocumentUri)
+                .OfType<string>()
+                .Where(ctx.LspClient.HasRunningClaimant))
             .Distinct(LspDocumentUri.Comparer)
             .Order(StringComparer.Ordinal)
             .ToArray());
