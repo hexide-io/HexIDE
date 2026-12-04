@@ -138,9 +138,9 @@ public class ReferencesViewModelTests
         var expected = accept
             ? new[] { "Type=Exe", reference, "Object=kept", "Designer=Probe.dsr", "Name=\"P\"", "" }
             : new[] { "Type=Exe", "Designer=Probe.dsr", reference, "Object=kept", "Name=\"P\"", "" };
-        var serializer = new ProjectSerializer();
-        serializer.Serialize(project, @"C:\a\b\P.vbp").Should().Be(string.Join("\r\n", expected));
-        serializer.Serialize(project, @"C:\a\b\P.vbp").Should().Be(string.Join("\r\n", expected));
+        var format = ProjectFormats.Of(project);
+        format.RenderProject(project, @"C:\a\b\P.vbp").Should().Be(string.Join("\r\n", expected));
+        format.RenderProject(project, @"C:\a\b\P.vbp").Should().Be(string.Join("\r\n", expected));
     }
 
     [Fact]

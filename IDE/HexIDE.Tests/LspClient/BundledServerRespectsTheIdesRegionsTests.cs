@@ -222,7 +222,7 @@ public class BundledServerRespectsTheIdesRegionsTests : IAsyncDisposable
                 foreach (var edit in answer)
                 {
                     if (ReadOnlyRegions.Changes(regions, edit.Offset, edit.Length)
-                        && !new Vb6ReadOnlyRegionRules().RenameMayWrite(text, 0, answer, edit))
+                        && !ProjectFormats.RulesOf(null)!.RenameMayWrite(text, 0, answer, edit))
                         failures.Add($"{name}: renaming {word} edits read-only line {LineOf(lineStarts, edit.Offset)}");
                 }
                 ownQualifiers += answer.Count(c => ReadOnlyRegions.Touches(regions, c.Offset, c.Length));
