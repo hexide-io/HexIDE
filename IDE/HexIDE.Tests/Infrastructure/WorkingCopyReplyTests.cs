@@ -146,6 +146,8 @@ public class WorkingCopyReplyTests
                 note.Should().Contain("working copy").And.Contain("unsaved changes").And.Contain("Save Project");
             else
                 note.Should().Contain("Wrote the file").And.NotContain("working copy");
+            if (operation == "source")
+                note.Should().Contain("may describe its text before this write").And.NotContain("only open documents");
             File.ReadAllText(form.AbsolutePath!).Should().Contain(operation switch
             {
                 "source" => "Option Explicit", "control" => "Command1", _ => "Go"
