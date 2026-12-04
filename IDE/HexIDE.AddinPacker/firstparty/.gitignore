@@ -1,6 +1,6 @@
-# The root and intermediate PRIVATE keys are only needed to rotate/regenerate the chain — which for a
-# real release must be done with an offline root anyway. They are deliberately NOT committed. Only the
-# first-party signing key (firstparty.key) is needed for ongoing dev builds, alongside the public
-# records (intermediate.json/.sig, publisher.json/.sig) and the root public key (hexide-root.pub).
+# Only public records belong in this folder (see README.md). No private key is ever committed: the root and
+# intermediate keys are kept offline, and the first-party key is a release secret. The repository's own .gitignore
+# also ignores every *.key.
 root.key
 intermediate.key
+firstparty.key
