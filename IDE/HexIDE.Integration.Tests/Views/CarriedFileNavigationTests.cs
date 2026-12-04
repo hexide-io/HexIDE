@@ -42,9 +42,9 @@ public sealed class CarriedFileNavigationTests : IDisposable
         client.IsRunning.Returns(true);
     }
 
-    private TextEditor Show(ILspClient? actualClient = null)
+    private TextEditor Show(ILspClient? actualClient = null, string? folder = null)
     {
-        var path = Path.Combine(directory, "carried.cpp");
+        var path = Path.Combine(folder ?? directory, "carried.cpp");
         File.WriteAllText(path, "word word\n  target");
         var settings = Substitute.For<ISettingsService>();
         settings.TabWidth.Returns(4);
@@ -118,6 +118,30 @@ public sealed class CarriedFileNavigationTests : IDisposable
         editor.TextArea.Caret.Column.Should().Be(3);
         editor.TextArea.IsKeyboardFocusWithin.Should().BeTrue();
         editors.ReceivedCalls().Should().BeEmpty();
+    }
+
+    // clangd names a file by its real path, so a file opened through a linked folder, as macOS's /var is, came back
+    // as another document's and the caret stayed put (#6334).
+    [AvaloniaTheory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task GoToMovesCaretWhenTheServerNamesTheFileByItsRealPath(bool declaration)
+    {
+        var link = directory + "-link";
+        Directory.CreateSymbolicLink(link, directory);
+        try
+        {
+            var editor = Show(folder: link);
+            editor.CaretOffset = 1;
+            model!.DocumentUri.Should().Be(LspDocumentUri.ForFile(Path.Combine(link, "carried.cpp")));
+            OfferNavigation(declaration, LspDocumentUri.ForFile(Path.Combine(directory, "carried.cpp")), model.DocumentUri!);
+            Command(declaration).Execute(null, editor.TextArea);
+
+            await Until(() => editor.TextArea.Caret.Line == 2);
+            editor.TextArea.Caret.Column.Should().Be(3);
+            editors.ReceivedCalls().Should().BeEmpty();
+        }
+        finally { Directory.Delete(link); }
     }
 
     [AvaloniaTheory]

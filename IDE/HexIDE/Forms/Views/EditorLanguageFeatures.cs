@@ -224,7 +224,7 @@ internal sealed class EditorLanguageFeatures : IDisposable
                 // is the measured case (#236) — and an ordinal compare then reads "same file" as "some
                 // other file", quietly sending this through the cross-file branch instead. #236's fix
                 // reached the diagnostics path and never reached this one.
-                if (LspDocumentUri.AreSame(loc.Uri, queries.NavigationDocumentUri))
+                if (IsThisDocument(loc.Uri, queries.NavigationDocumentUri))
                 {
                     // Same file — move caret directly
                     if (targetLine >= 1 && targetLine <= editor.Document.LineCount)
@@ -250,6 +250,17 @@ internal sealed class EditorLanguageFeatures : IDisposable
             Log.Debug("[{What}] {ErrorMessage}", what, ex.Message);
         }
     }
+
+    // A server may also name the file through its real path. clangd resolves links, so a file opened as
+    // /var/folders/... on macOS, where /var links to /private/var, comes back as /private/var/folders/...,
+    // and AreSame alone sent that through the cross-file branch (#6334). Matched through links as
+    // EditorService.NavigateTo's second pass does (#5111): only here, on a navigation, since it reads the disk.
+    private static bool IsThisDocument(string location, string? document) =>
+        LspDocumentUri.AreSame(location, document)
+        || (document is not null
+            && Uri.TryCreate(location, UriKind.Absolute, out var target) && target.IsFile
+            && Uri.TryCreate(document, UriKind.Absolute, out var open) && open.IsFile
+            && HexIDE.Debugging.SourcePaths.SameSourcePath(target, open));
 
     public void CloseCompletion()
     {
