@@ -2992,14 +2992,16 @@ public partial class CodeEditorViewModel : BaseEditorWindowViewModel, ISearchabl
 
     private void InsertEventHandlerStub(string objectName, string eventName)
     {
+        if (RefuseWholeFileWrite()) return;
         var component = FindComponent(objectName);
         EventClass? ev = null;
         if (component is not null)
             foreach (var e in component.BaseClass.Events)
                 if (e.Name == eventName) { ev = e; break; }
 
+        var handlerName = $"{objectName}_{eventName}";
         var sb = new StringBuilder();
-        sb.Append($"Private Sub {objectName}_{eventName}(");
+        sb.Append($"Private Sub {handlerName}(");
         var element = component?.IsControlArrayElement == true;
         if (element) sb.Append("Index As Integer");
         if (ev is not null)
@@ -3013,8 +3015,80 @@ public partial class CodeEditorViewModel : BaseEditorWindowViewModel, ISearchabl
         sb.Append(")\n");
 
         // The shape a double-click gives, with the caret on the blank line inside (#1532).
-        InsertAtEnd(sb.ToString(), "\nEnd Sub\n");
+        var text = Document.Text;
+        var lineBreak = DocumentNewLines.Of(text);
+        var beginCode = TextUtilities.NormalizeNewLines(sb.ToString(), lineBreak);
+        var endCode = TextUtilities.NormalizeNewLines("\nEnd Sub\n", lineBreak);
+        var offset = FindEventStubInsertionOffset(handlerName);
+        if (offset < text.Length)
+        {
+            endCode += lineBreak;
+        }
+        else
+        {
+            var separator = text.Length == 0 || text.EndsWith('\n') || text.EndsWith('\r') ? "" : lineBreak;
+            var lastLine = Document.GetLineByNumber(Document.LineCount);
+            if (lastLine.Length == 0 && lastLine.PreviousLine is { } previous)
+                lastLine = previous;
+            if (PastReadOnlyRegion(0) < text.Length &&
+                !(text + separator).EndsWith(lineBreak + lineBreak, StringComparison.Ordinal) &&
+                !IsEventStubComment(lastLine))
+                separator += lineBreak;
+            beginCode = separator + beginCode;
+        }
+
+        Document.UndoStack.StartUndoGroup();
+        try
+        {
+            Document.Insert(offset, beginCode + endCode);
+            CaretOffset = offset + beginCode.Length;
+        }
+        finally
+        {
+            Document.UndoStack.EndUndoGroup();
+        }
+        FocusWindowRequest?.Invoke();
     }
+
+    private int FindEventStubInsertionOffset(string handlerName)
+    {
+        var eventNames = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        foreach (var entry in ObjectNames)
+        {
+            if (entry == GeneralObject || FindComponent(entry) is not { } component) continue;
+            foreach (var ev in component.BaseClass.Events)
+                eventNames.Add($"{entry}_{ev.Name}");
+        }
+
+        var start = CodeWindowText.LeadingRegion?.End ?? 0;
+        foreach (var line in Document.Lines)
+        {
+            if (line.Offset < start) continue;
+            const string sub = "Sub ";
+            var subOffset = Document.IndexOf(sub, line.Offset, line.Length, StringComparison.OrdinalIgnoreCase);
+            if (subOffset < 0) continue;
+            var nameStart = subOffset + sub.Length;
+            var name = Document.GetText(nameStart, line.EndOffset - nameStart);
+            var nameLength = name.AsSpan().IndexOfAny('(', ' ', '\t');
+            if (nameLength >= 0) name = name[..nameLength];
+            var nameEnd = nameStart + name.Length;
+            // #6320 measured placement with ordinary names. The Object box's comparer (#6332)
+            // also orders whole handler names here; case and other punctuation went unmeasured.
+            if (!eventNames.Contains(name) || StringComparer.InvariantCultureIgnoreCase.Compare(name, handlerName) <= 0 ||
+                IsReadOnlyRegion(subOffset, nameEnd - subOffset) || !IsEventHandlerDeclaration(subOffset, nameEnd))
+                continue;
+
+            var insertionLine = line;
+            while (insertionLine.PreviousLine is { } previous && previous.Offset >= start &&
+                !IsReadOnlyRegion(previous.Offset, previous.Length) && IsEventStubComment(previous))
+                insertionLine = previous;
+            return insertionLine.Offset;
+        }
+        return Document.TextLength;
+    }
+
+    // #6320 measured apostrophe comments. Keep the existing placement after Rem.
+    private bool IsEventStubComment(DocumentLine line) => Document.GetText(line).TrimStart().StartsWith('\'');
 
     public void SaveFormAs() => StartSave(() => SaveDocumentAsync(true));
 

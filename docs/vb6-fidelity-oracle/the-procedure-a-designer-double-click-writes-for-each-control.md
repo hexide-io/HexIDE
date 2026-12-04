@@ -238,7 +238,7 @@ Page Up and Page Down on a closed box; F4.
 
 **Not measured:** names that differ only in case; other punctuation; a UserControl's, PropertyPage's or MDIForm's Object box; a stub's place after `Rem`.
 
-**In HexIDE.** The order is followed since #6321, and the double-click since #6297. The stub's place is #6320.
+**In HexIDE.** The order is followed since #6321, the double-click since #6297, and the stub's place since #6320.
 
 ## Where a new event procedure goes (2026-12-04, #6320, design-time, IDE, SP6)
 
@@ -293,4 +293,4 @@ was an event procedure, and it sorts before. `Text1_Change` went above `Text1_Cl
 - a UserControl's or PropertyPage's code window;
 - Add Procedure.
 
-**In HexIDE.** #6320.
+**In HexIDE.** Followed since #6320.

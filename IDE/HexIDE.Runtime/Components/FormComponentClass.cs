@@ -28,7 +28,7 @@ public class FormComponentClass : ComponentBaseClass, IComponentMemberTable, IDe
     StartUpPositionProperty,
     KeyPreviewProperty,
     MaxButtonProperty,
-    MinButtonProperty], [.. RootEvents, new EventClass("Load"), new EventClass("Resize"), AvaloniaInterop.RuntimePaint.PaintEvent])
+    MinButtonProperty], RootEvents)
     {
         Members = CreateMembers();
     }
@@ -176,7 +176,42 @@ public class FormComponentClass : ComponentBaseClass, IComponentMemberTable, IDe
     /// </summary>
     public override string DesignerDoubleClickEvent => "Load";
 
-    private static readonly EventClass[] RootEvents = [KeyDownEvent, KeyPressEvent, KeyUpEvent, ClickEvent, DblClickEvent, MouseDownEvent, MouseMoveEvent, MouseUpEvent];
+    // The Procedure box's order and stub arguments, measured in VB6 SP6 (#6341):
+    // docs/vb6-fidelity-oracle/a-forms-procedure-box.md.
+    private static readonly IReadOnlyList<EventClass> RootEvents =
+    [
+        new EventClass("Activate"),
+        ClickEvent,
+        DblClickEvent,
+        new EventClass("Deactivate"),
+        DesignerRootEvents.DragDropEvent,
+        DesignerRootEvents.DragOverEvent,
+        GotFocusEvent,
+        DesignerRootEvents.InitializeEvent,
+        KeyDownEvent,
+        KeyPressEvent,
+        KeyUpEvent,
+        new EventClass("LinkClose"),
+        new EventClass("LinkError", new EventClassArgument("LinkErr", "Integer")),
+        new EventClass("LinkExecute", new EventClassArgument("CmdStr", "String"), new EventClassArgument("Cancel", "Integer")),
+        new EventClass("LinkOpen", new EventClassArgument("Cancel", "Integer")),
+        new EventClass("Load"),
+        LostFocusEvent,
+        MouseDownEvent,
+        MouseMoveEvent,
+        MouseUpEvent,
+        DesignerRootEvents.OLECompleteDragEvent,
+        DesignerRootEvents.OLEDragDropEvent,
+        DesignerRootEvents.OLEDragOverEvent,
+        DesignerRootEvents.OLEGiveFeedbackEvent,
+        DesignerRootEvents.OLESetDataEvent,
+        DesignerRootEvents.OLEStartDragEvent,
+        AvaloniaInterop.RuntimePaint.PaintEvent,
+        new EventClass("QueryUnload", new EventClassArgument("Cancel", "Integer"), new EventClassArgument("UnloadMode", "Integer")),
+        AvaloniaInterop.RuntimePaint.ResizeEvent,
+        DesignerRootEvents.TerminateEvent,
+        new EventClass("Unload", new EventClassArgument("Cancel", "Integer"))
+    ];
 
     public override ComponentRole Role => ComponentRole.Form;
 
