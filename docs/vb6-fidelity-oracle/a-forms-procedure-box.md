@@ -61,4 +61,4 @@ parameters:
 **Not measured:** a UserControl's, PropertyPage's or MDIForm's Procedure box; whether a control's Procedure box is
 alphabetical too.
 
-**In HexIDE.** #6341.
+**In HexIDE.** Followed since #6341.

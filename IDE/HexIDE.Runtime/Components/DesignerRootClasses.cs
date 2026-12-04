@@ -20,7 +20,7 @@ internal static class DesignerRootEvents
     private static readonly EventClass GetDataMemberEvent = new EventClass("GetDataMember", new EventClassArgument("DataMember", "String"), new EventClassArgument("Data", "Object"));
     private static readonly EventClass HideEvent = new EventClass("Hide");
     private static readonly EventClass HitTestEvent = new EventClass("HitTest", new EventClassArgument("X", "Single"), new EventClassArgument("Y", "Single"), new EventClassArgument("HitResult", "Integer"));
-    private static readonly EventClass InitializeEvent = new EventClass("Initialize");
+    internal static readonly EventClass InitializeEvent = new EventClass("Initialize");
     private static readonly EventClass InitPropertiesEvent = new EventClass("InitProperties");
     internal static readonly EventClass OLECompleteDragEvent = new EventClass("OLECompleteDrag", new EventClassArgument("Effect", "Long"));
     internal static readonly EventClass OLEDragDropEvent = new EventClass("OLEDragDrop", new EventClassArgument("Data", "DataObject"), new EventClassArgument("Effect", "Long"), new EventClassArgument("Button", "Integer"), new EventClassArgument("Shift", "Integer"), new EventClassArgument("X", "Single"), new EventClassArgument("Y", "Single"));
@@ -32,7 +32,7 @@ internal static class DesignerRootEvents
     private static readonly EventClass ReadPropertiesEvent = new EventClass("ReadProperties", new EventClassArgument("PropBag", "PropertyBag"));
     private static readonly EventClass ResizeEvent = new EventClass("Resize");
     private static readonly EventClass ShowEvent = new EventClass("Show");
-    private static readonly EventClass TerminateEvent = new EventClass("Terminate");
+    internal static readonly EventClass TerminateEvent = new EventClass("Terminate");
     private static readonly EventClass WritePropertiesEvent = new EventClass("WriteProperties", new EventClassArgument("PropBag", "PropertyBag"));
     private static readonly EventClass ApplyChangesEvent = new EventClass("ApplyChanges");
     private static readonly EventClass EditPropertyEvent = new EventClass("EditProperty", new EventClassArgument("PropertyName", "String"));
