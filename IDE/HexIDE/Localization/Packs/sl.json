@@ -742,7 +742,7 @@
     "Str.Dialog.ProcedureAttributes.Refused.ProcedureId": "ID postopka: vnesite ime s seznama ali celo število od -2147483648 do 0 brez presledkov ali znaka plus.",
     "Str.Dialog.ProcedureAttributes.Refused.ProcedureIdNegativeOrZero": "ID postopka mora biti negativno število ali nič.",
     "Str.Dialog.ProcedureAttributes.ProcedureIdAssigned": "Ta ID postopka je že dodeljen članu »{0}«. Če ga dodelite trenutnemu članu, bo prejšnja dodelitev razveljavljena.",
-    "Str.Dialog.ProcedureAttributes.Refused.DuplicateDataField": "Vezava podatkov: član {0} je že vezan na DataField. Prenos vezave na drugega člana še ni podprt (#6345).",
+    "Str.Dialog.ProcedureAttributes.DataFieldAssigned": "Na DataField je mogoče vezati le eno lastnost na modul. Lastnost »{0}« je že vezana nanj. Z izbiro tega atributa boste razveljavili prejšnjo nastavitev.",
     "Str.Dialog.ProcedureAttributes.Refused.PropertyCategory": "Kategorija lastnosti: podpičja, narekovaji in kontrolni znaki še niso podprti.",
     "Str.Dialog.ProcedureAttributes.Refused.PropertyData": "Stran lastnosti in kategorija lastnosti: shranjene vrednosti tega člana še ni mogoče spremeniti.",
     "Str.Dialog.ProcedureAttributes.Refused.HelpContextId": "ID konteksta pomoči mora biti nenegativno število.",

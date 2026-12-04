@@ -1557,7 +1557,7 @@
     "Str.Dialog.ProcedureAttributes.Refused.ProcedureId": "ID procedure: unesite naziv sa liste ili ceo broj od -2147483648 do 0 bez razmaka ili znaka plus.",
     "Str.Dialog.ProcedureAttributes.Refused.ProcedureIdNegativeOrZero": "ID procedure mora biti negativan broj ili nula.",
     "Str.Dialog.ProcedureAttributes.ProcedureIdAssigned": "Ovaj ID procedure je već dodeljen članu „{0}“. Dodeljivanjem ID-ja trenutnom članu poništićete prethodnu dodelu.",
-    "Str.Dialog.ProcedureAttributes.Refused.DuplicateDataField": "Povezivanje podataka: član {0} je već povezan sa DataField. Prenos veze na drugi član još nije podržan (#6345).",
+    "Str.Dialog.ProcedureAttributes.DataFieldAssigned": "Samo jedno svojstvo po modulu može da se poveže sa DataField. Svojstvo „{0}” već je povezano sa njim. Izborom ovog atributa poništićete prethodnu postavku.",
     "Str.Dialog.ProcedureAttributes.Refused.PropertyCategory": "Kategorija svojstva: tačke sa zapetom, navodnici i kontrolni znakovi još nisu podržani.",
     "Str.Dialog.ProcedureAttributes.Refused.PropertyData": "Stranica svojstava i kategorija svojstva: sačuvana vrednost ovog člana još ne može da se promeni.",
     "Str.Dialog.ProcedureAttributes.Refused.HelpContextId": "ID konteksta pomoći mora da bude nenegativan broj.",

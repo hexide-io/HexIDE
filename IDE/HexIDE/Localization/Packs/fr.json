@@ -779,7 +779,7 @@
     "Str.Dialog.ProcedureAttributes.Refused.PropertyData": "Page et catégorie de propriétés : la valeur enregistrée pour ce membre ne peut pas encore être modifiée.",
     "Str.Dialog.ProcedureAttributes.Refused.HelpContextId": "L’ID de contexte d’aide doit être un nombre positif ou nul.",
     "Str.Dialog.ProcedureAttributes.Refused.Flags": "Masquer ce membre et Interface utilisateur par défaut : la valeur des indicateurs de ce membre ne peut pas encore être lue, ce qui empêche de modifier ces deux options.",
-    "Str.Dialog.ProcedureAttributes.Refused.DuplicateDataField": "Liaison de données : {0} est déjà lié à DataField. Le transfert de cette liaison vers un autre membre n’est pas encore pris en charge (#6345).",
+    "Str.Dialog.ProcedureAttributes.DataFieldAssigned": "Une seule propriété par module peut être liée à DataField. La propriété « {0} » y est déjà liée. La sélection de cet attribut annulera le réglage précédent.",
     "Str.Dialog.ProcedureAttributes.Refused.DataBindingFlags": "Liaison de données : des options de liaison sont activées pour ce membre, mais il n’est pas lié aux données. Ces indicateurs ne peuvent pas encore être modifiés.",
     "Str.Dialog.ProcedureAttributes.Title": "Attributs de procédure",
     "Str.Dialog.ProcedureAttributes.Name": "_Nom :",

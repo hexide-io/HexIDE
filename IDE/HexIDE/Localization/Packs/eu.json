@@ -1560,7 +1560,7 @@
     "Str.Dialog.ProcedureAttributes.Refused.PropertyCategory": "Propietateen kategoria: puntu eta komak, komatxoak eta kontrol-karaktereak ez dira oraindik onartzen.",
     "Str.Dialog.ProcedureAttributes.Refused.PropertyData": "Propietate-orria eta propietateen kategoria: kide honen gordetako balioa ezin da oraindik aldatu.",
     "Str.Dialog.ProcedureAttributes.Refused.HelpContextId": "Laguntza-testuinguruaren IDak zenbaki ez-negatiboa izan behar du.",
-    "Str.Dialog.ProcedureAttributes.Refused.DuplicateDataField": "Datu-lotura: {0} kidea DataField-i lotuta dago dagoeneko. Oraindik ezin da lotura beste kide batera mugitu (#6345).",
+    "Str.Dialog.ProcedureAttributes.DataFieldAssigned": "Modulu bakoitzeko propietate bakarra lotu daiteke DataField-era. «{0}» propietatea dagoeneko lotuta dago. Atributu hau hautatzean, aurreko ezarpena baliogabetuko da.",
     "Str.Dialog.ProcedureAttributes.Refused.DataBindingFlags": "Datu-lotura: kide honek aukerak ezarrita ditu, datuei lotuta ez badago ere. Oraindik ezin dira marka horiek aldatu.",
     "Str.Dialog.ProcedureAttributes.Refused.Flags": "Ezkutatu kide hau eta Erabiltzaile-interfazearen lehentsia: kide honen marken balioa oraindik ezin da irakurri, eta, beraz, ezin dira aukera horiek aldatu.",
     "Str.Dialog.ProcedureAttributes.Title": "Prozeduraren atributuak",

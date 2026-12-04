@@ -1560,7 +1560,7 @@
     "Str.Dialog.ProcedureAttributes.Refused.PropertyCategory": "Egenskabskategori: Semikoloner, anførselstegn og kontroltegn understøttes endnu ikke.",
     "Str.Dialog.ProcedureAttributes.Refused.PropertyData": "Egenskabsside og egenskabskategori: Den gemte værdi for dette medlem kan endnu ikke ændres.",
     "Str.Dialog.ProcedureAttributes.Refused.HelpContextId": "Hjælpekontekst-id skal være et ikke-negativt tal.",
-    "Str.Dialog.ProcedureAttributes.Refused.DuplicateDataField": "Databinding: {0} er allerede bundet til DataField. Bindingen kan endnu ikke flyttes til et andet medlem (#6345).",
+    "Str.Dialog.ProcedureAttributes.DataFieldAssigned": "Kun én egenskab pr. modul kan bindes til DataField. Egenskaben »{0}« er allerede bundet til det. Hvis du vælger denne attribut, annulleres den tidligere indstilling.",
     "Str.Dialog.ProcedureAttributes.Refused.DataBindingFlags": "Databinding: Dette medlem har indstillinger, selv om det ikke er bundet til data. Disse flag kan endnu ikke ændres.",
     "Str.Dialog.ProcedureAttributes.Refused.Flags": "Skjul dette medlem og Standard for brugergrænseflade: Dette medlems flagværdi kan endnu ikke læses, så disse indstillinger kan ikke ændres.",
     "Str.Dialog.ProcedureAttributes.Title": "Procedureattributter",

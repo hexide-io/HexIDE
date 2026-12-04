@@ -1560,7 +1560,7 @@
     "Str.Dialog.ProcedureAttributes.Refused.PropertyCategory": "קטגוריית מאפיין: נקודה-פסיק, מירכאות ותווי בקרה עדיין אינם נתמכים.",
     "Str.Dialog.ProcedureAttributes.Refused.PropertyData": "דף מאפיינים וקטגוריית מאפיין: עדיין אי אפשר לשנות את הערך השמור של חבר זה.",
     "Str.Dialog.ProcedureAttributes.Refused.HelpContextId": "מזהה הקשר עזרה חייב להיות מספר שאינו שלילי.",
-    "Str.Dialog.ProcedureAttributes.Refused.DuplicateDataField": "איגוד נתונים: החבר {0} כבר מאוגד ל־DataField. העברת האיגוד לחבר אחר עדיין אינה נתמכת (#6345).",
+    "Str.Dialog.ProcedureAttributes.DataFieldAssigned": "אפשר לאגד ל־DataField מאפיין אחד בלבד בכל מודול. המאפיין ״{0}״ כבר מאוגד אליו. בחירת תכונה זו תבטל את ההגדרה הקודמת.",
     "Str.Dialog.ProcedureAttributes.Refused.DataBindingFlags": "איגוד נתונים: הוגדרו אפשרויות לחבר הזה אף שאינו מאוגד לנתונים. עריכת הדגלים האלה עדיין אינה נתמכת.",
     "Str.Dialog.ProcedureAttributes.Refused.Flags": "הסתר חבר זה וברירת המחדל של ממשק המשתמש: עדיין אי אפשר לקרוא את ערך הדגלים של החבר הזה, ולכן אי אפשר לשנות את שתי האפשרויות.",
     "Str.Dialog.ProcedureAttributes.Title": "תכונות הליך",
