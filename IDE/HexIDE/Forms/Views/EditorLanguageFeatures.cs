@@ -253,14 +253,31 @@ internal sealed class EditorLanguageFeatures : IDisposable
 
     // A server may also name the file through its real path. clangd resolves links, so a file opened as
     // /var/folders/... on macOS, where /var links to /private/var, comes back as /private/var/folders/...,
-    // and AreSame alone sent that through the cross-file branch (#6334). Matched through links as
-    // EditorService.NavigateTo's second pass does (#5111): only here, on a navigation, since it reads the disk.
-    private static bool IsThisDocument(string location, string? document) =>
-        LspDocumentUri.AreSame(location, document)
-        || (document is not null
-            && Uri.TryCreate(location, UriKind.Absolute, out var target) && target.IsFile
-            && Uri.TryCreate(document, UriKind.Absolute, out var open) && open.IsFile
-            && HexIDE.Debugging.SourcePaths.SameSourcePath(target, open));
+    // and AreSame alone sent that through the cross-file branch (#6334). So both paths are followed through
+    // links, only here, on a navigation, since it reads the disk. A location names whatever path the server
+    // chooses, so the walk is LocalPath.Follow's, which touches nothing past a step that leaves this computer,
+    // not SourcePaths.SameSourcePath's, which contacts a network host (#6131).
+    private static bool IsThisDocument(string location, string? document)
+    {
+        if (LspDocumentUri.AreSame(location, document)) return true;
+        if (document is null
+            || !Uri.TryCreate(location, UriKind.Absolute, out var target) || !target.IsFile
+            || !Uri.TryCreate(document, UriKind.Absolute, out var open) || !open.IsFile)
+            return false;
+        return RealPath(target.LocalPath) is { } found && RealPath(open.LocalPath) is { } own
+            && HexIDE.IO.HostFilePath.Comparer.Equals(found, own);
+
+        static string? RealPath(string path)
+        {
+            try
+            {
+                return HexIDE.IO.LocalPath.Follow(HexIDE.IO.LocalPath.FullPath(path), null) is { Stays: true } followed
+                    ? HexIDE.IO.LocalPath.ExpandedIfLocal(followed.Path)
+                    : null;
+            }
+            catch (ArgumentException) { return null; }
+        }
+    }
 
     public void CloseCompletion()
     {

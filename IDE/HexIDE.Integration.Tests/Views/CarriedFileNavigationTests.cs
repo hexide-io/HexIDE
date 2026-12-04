@@ -144,6 +144,34 @@ public sealed class CarriedFileNavigationTests : IDisposable
         finally { Directory.Delete(link); }
     }
 
+    // A location names whatever path the server chooses. Matching it through links must not touch one on another
+    // machine, since Windows contacts the host to read anything there and offers it the user's credentials (#6131).
+    // It goes to the editor service as written.
+    [AvaloniaFact]
+    public void GoToLeavesALocationOnAnotherMachineToTheEditorService()
+    {
+        var asked = new List<string>();
+        var attributesOf = HexIDE.IO.LocalPath.Attributes;
+        HexIDE.IO.LocalPath.Attributes = path =>
+        {
+            lock (asked) asked.Add(path);
+            return attributesOf(path);
+        };
+        try
+        {
+            var editor = Show();
+            editor.CaretOffset = 1;
+            const string target = "file://203.0.113.60/share/carried.cpp";
+            OfferNavigation(false, target, model!.DocumentUri!);
+            Command(false).Execute(null, editor.TextArea);
+            Dispatcher.UIThread.RunJobs();
+
+            editors.Received(1).NavigateTo(target, 2, 3);
+            lock (asked) asked.Should().NotContain(path => path.Contains("203.0.113.60", StringComparison.Ordinal));
+        }
+        finally { HexIDE.IO.LocalPath.Attributes = attributesOf; }
+    }
+
     [AvaloniaTheory]
     [InlineData(false)]
     [InlineData(true)]
