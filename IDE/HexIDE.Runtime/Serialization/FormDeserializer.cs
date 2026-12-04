@@ -571,7 +571,7 @@ public class FormDeserializer
                     rootClientRect[clientAxis] = clientTwips;
 
                 // Outside the measured six form styles, keep the raw line and its existing reader (#1596).
-                if (propertyClass == VBProperties.FormBorderStyleProperty && val is not (int and >= 0 and <= 5))
+                if (propertyClass == FormProperties.FormBorderStyleProperty && val is not (int and >= 0 and <= 5))
                 {
                     unparsedKnownNames.Add(propertyName);
                     continue;
@@ -1138,7 +1138,7 @@ public class FormDeserializer
     // VB6's 120, 465, 4560 and 3015 are a sizable frame's, with a title bar and no menu. Its other frames, a menu, and no
     // title bar (no caption and no control box) gave other values (oracle PR #6247), which keep the existing handling (#6229).
     private static bool HasMeasuredDefaultFrame(ComponentInstance root, VBSerializedComponent source) =>
-        root.GetPropertyOrDefault(VBProperties.FormBorderStyleProperty) is VBFormBorderStyle.Sizable or VBFormBorderStyle.SizableToolWindow
+        root.GetPropertyOrDefault(FormProperties.FormBorderStyleProperty) is VBFormBorderStyle.Sizable or VBFormBorderStyle.SizableToolWindow
         && !(string.IsNullOrEmpty(root.GetPropertyOrDefault(VBProperties.CaptionProperty))
             && source.PropertyAssignments.Any(p => p.Key.Equals("ControlBox", StringComparison.OrdinalIgnoreCase)
                 && TryReadNumber(p.Value, out var controlBox) && controlBox == 0))

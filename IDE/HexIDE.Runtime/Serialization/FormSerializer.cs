@@ -395,8 +395,8 @@ public class FormSerializer
                 continue;
 
             // The form's default style is omitted even when explicitly set (#1596).
-            if (prop == VBProperties.FormBorderStyleProperty
-                && instance.GetPropertyOrDefault(VBProperties.FormBorderStyleProperty) == VBFormBorderStyle.Sizable)
+            if (prop == FormProperties.FormBorderStyleProperty
+                && instance.GetPropertyOrDefault(FormProperties.FormBorderStyleProperty) == VBFormBorderStyle.Sizable)
                 continue;
 
             // VB6 saves these form properties only when False (#1596, oracle PR #5216).

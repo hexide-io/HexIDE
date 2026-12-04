@@ -1,3 +1,4 @@
+using static HexIDE.Runtime.Components.FileListBoxProperties;
 using static HexIDE.Runtime.Components.VBProperties;
 
 namespace HexIDE.Runtime.Components;

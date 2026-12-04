@@ -454,13 +454,13 @@ public class DesignerRootPropertiesTests
         var bus = new EventBus();
         var loc = Substitute.For<ILocalizationService>();
         var form = new FormDefinition(new ProjectDefinition(VBProjectType.EXE, "P"), FormComponentClass.Instance, "Form1");
-        form.Components[0].SetUntypedProperty(VBProperties.FormBorderStyleProperty, Enum.ToObject(VBProperties.FormBorderStyleProperty.PropertyType, 2));
+        form.Components[0].SetUntypedProperty(FormProperties.FormBorderStyleProperty, Enum.ToObject(FormProperties.FormBorderStyleProperty.PropertyType, 2));
         using var designer = new FormEditViewModel(null!, bus, null!, null!, null!, Substitute.For<ISettingsService>(), loc).Initialize(form);
         var dock = Substitute.For<IDocumentDockService>();
         dock.ActiveDocument.Returns(designer);
         var grid = new PropertiesToolViewModel(dock, bus, Substitute.For<IWindowManager>(), loc);
         designer.SelectedComponent = designer.Form;
-        var row = grid.Properties.OfType<PropertyViewModel>().Single(p => p.PropertyClass == VBProperties.FormBorderStyleProperty);
+        var row = grid.Properties.OfType<PropertyViewModel>().Single(p => p.PropertyClass == FormProperties.FormBorderStyleProperty);
         DesignerWindow(designer, (view, window) =>
         {
             TitleBar(view).IsEffectivelyVisible.Should().BeTrue();
@@ -486,13 +486,13 @@ public class DesignerRootPropertiesTests
         var bus = new EventBus();
         var loc = Substitute.For<ILocalizationService>();
         var form = new FormDefinition(new ProjectDefinition(VBProjectType.EXE, "P"), FormComponentClass.Instance, "Form1");
-        form.Components[0].SetUntypedProperty(VBProperties.FormBorderStyleProperty, Enum.ToObject(VBProperties.FormBorderStyleProperty.PropertyType, before));
+        form.Components[0].SetUntypedProperty(FormProperties.FormBorderStyleProperty, Enum.ToObject(FormProperties.FormBorderStyleProperty.PropertyType, before));
         using var designer = new FormEditViewModel(null!, bus, null!, null!, null!, Substitute.For<ISettingsService>(), loc).Initialize(form);
         var dock = Substitute.For<IDocumentDockService>();
         dock.ActiveDocument.Returns(designer);
         var grid = new PropertiesToolViewModel(dock, bus, Substitute.For<IWindowManager>(), loc);
         designer.SelectedComponent = designer.Form;
-        var row = grid.Properties.OfType<PropertyViewModel>().Single(p => p.PropertyClass == VBProperties.FormBorderStyleProperty);
+        var row = grid.Properties.OfType<PropertyViewModel>().Single(p => p.PropertyClass == FormProperties.FormBorderStyleProperty);
         DesignerWindow(designer, (view, window) =>
         {
             void Check(int inset, bool closeOnly, string step)
@@ -525,7 +525,7 @@ public class DesignerRootPropertiesTests
         dock.ActiveDocument.Returns(designer);
         var grid = new PropertiesToolViewModel(dock, bus, Substitute.For<IWindowManager>(), loc);
         designer.SelectedComponent = designer.Form;
-        var row = grid.Properties.OfType<PropertyViewModel>().Single(p => p.PropertyClass == VBProperties.FormBorderStyleProperty);
+        var row = grid.Properties.OfType<PropertyViewModel>().Single(p => p.PropertyClass == FormProperties.FormBorderStyleProperty);
         Caption(designer, caption =>
         {
             CaptionImages(caption).Should().ContainSingle();
