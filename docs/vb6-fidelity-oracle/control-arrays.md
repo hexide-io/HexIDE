@@ -181,6 +181,29 @@ caption read after a key where the table says.
 **In HexIDE.** A menu declares its Click in #6284, and the check then covers it. HexIDE checks an empty procedure too:
 #6318.
 
+### What counts as an empty procedure for F5's declaration check (2026-12-04, #6318, IDE, SP6)
+
+**Asked because** the section above found an empty mismatched procedure unchecked, and one holding a statement
+refused. Where is the line between them?
+
+**How.** As above: a Standard EXE loaded from disk in a fresh vb6.exe, started with F5. `Form1` held `Text1` and
+`Private Sub Text1_Change(X As Integer)`, which has one parameter more than Change passes, with the body below.
+
+| Its body | What happened |
+|---|---|
+| one empty line | **Ran** |
+| `    ' only a comment` | **"Compile error: Procedure declaration does not match description of event or procedure having the same name".** Nothing ran |
+| `    Rem only a remark` | **The compile error** |
+
+**What this settles:**
+- **An empty line keeps a procedure empty:** it ran, as one with no lines did above.
+- **A comment or a `Rem` is content:** each was checked and refused, as a statement was.
+
+**Not measured:** a label or a lone `:` in the body; a line continuation inside the declaration; a procedure whose
+parameter count is right and whose types aren't.
+
+**In HexIDE.** #6318.
+
 ### For Each over a control array (2026-11-18, #4716)
 
 **The question.** One earlier row, in [a form-based game's runtime surface](a-form-based-games-runtime-surface.md),
