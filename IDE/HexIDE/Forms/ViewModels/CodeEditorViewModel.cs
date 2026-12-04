@@ -1304,6 +1304,7 @@ public partial class CodeEditorViewModel : BaseEditorWindowViewModel, ISearchabl
         if (formDefinition is null) return;
         var isVbForm = formDefinition.Components.FirstOrDefault()?.BaseClass.VBTypeName == "VB.Form";
         var names = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        var componentNames = new List<string>();
         foreach (var component in formDefinition.Components)
         {
             // VB6 SP6's Form Object box leaves out Line and Shape (#6283).
@@ -1312,8 +1313,13 @@ public partial class CodeEditorViewModel : BaseEditorWindowViewModel, ISearchabl
                 ? prefix
                 : component.GetPropertyOrDefault(VBProperties.NameProperty);
             if (name is { Length: > 0 } && names.Add(name))
-                ObjectNames.Add(name);
+                componentNames.Add(name);
         }
+
+        // VB6 SP6's Form Object box sorts Form among its controls, after (General) (#6321).
+        IEnumerable<string> orderedNames = isVbForm ? componentNames.Order(StringComparer.InvariantCultureIgnoreCase) : componentNames;
+        foreach (var name in orderedNames)
+            ObjectNames.Add(name);
     }
 
     /// <summary>

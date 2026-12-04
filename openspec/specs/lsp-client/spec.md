@@ -613,6 +613,22 @@ is disposed. An absent `data` member SHALL remain absent when the diagnostic is 
 - **WHEN** a push or pull diagnostic carries an object, array, string, number, boolean or null as `data`
 - **THEN** serializing the retained diagnostic preserves the token's JSON spelling after the reply is disposed
 
+### Requirement: Pending diagnostics for carried files
+
+`get_diagnostics` SHALL name an open carried file by its document URI in the pending note when a running
+server claims it and the editor has received no diagnostics since it was opened or last edited (#6302).
+
+#### Scenario: A claimed carried file awaits a report
+- **GIVEN** a carried file opened in its editor with a running server that claims it
+- **WHEN** `get_diagnostics` is called before the first report arrives
+- **THEN** the pending note includes the file's URI
+- **WHEN** even an empty report arrives for that URI
+- **THEN** the file drops out of the pending note
+
+#### Scenario: No running server claims the carried file
+- **WHEN** `get_diagnostics` is called while a carried file is open without a running claimant
+- **THEN** the pending note omits its URI
+
 ### Requirement: Diagnostic tags style text
 The client SHALL advertise `publishDiagnostics.relatedInformation: true` and `tagSupport.valueSet: [1, 2]`.
 Unnecessary ranges SHALL have faded text and deprecated ranges SHALL have strikethrough text in the editor

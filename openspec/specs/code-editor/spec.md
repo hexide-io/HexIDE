@@ -728,6 +728,18 @@ Other designer code windows keep listing them, as before, until VB6's are measur
 - **WHEN** the developer opens the Object box in the UserControl's code window
 - **THEN** it lists the Shape's name
 
+### Requirement: A form's Object box is sorted
+
+The Object box of a `VB.Form` code window SHALL list `(General)` first and then every other entry, `Form` among
+them, sorted by `StringComparer.InvariantCultureIgnoreCase`. A control array SHALL appear once, under its first
+element's spelling. [VB6 SP6 measurements](../../../docs/vb6-fidelity-oracle/the-procedure-a-designer-double-click-writes-for-each-control.md#the-object-boxs-order-a-new-stub-after-comments-and-a-designer-double-click-beside-a-longer-name-2026-12-04-6321-6320-6297-design-time-ide-sp6) (#6321). Other designer
+code windows SHALL keep component order until VB6's are measured.
+
+#### Scenario: Names that ordinal order would put elsewhere
+- **GIVEN** a form holding `Text9`, `B2`, `A_1`, `Text10`, `a1` and `AB`, in that order
+- **WHEN** the developer opens the Object box in the form's code window
+- **THEN** it lists `(General)`, `A_1`, `a1`, `AB`, `B2`, `Form`, `Text10`, `Text9`
+
 ### Requirement: Choosing a form object opens an event procedure
 
 In a `VB.Form` code window, choosing the form or a VB-library control in the Object box SHALL open the first
