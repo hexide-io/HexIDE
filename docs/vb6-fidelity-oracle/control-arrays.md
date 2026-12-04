@@ -178,8 +178,8 @@ caption read after a key where the table says.
   - clicking a menu at run time. Alt+F, then Enter, were sent with the form running, and neither a menu nor a dialog
     appeared, so that case says nothing.
 
-**In HexIDE.** A menu declares its Click in #6284, and the check then covers it. HexIDE checks an empty procedure too:
-#6318.
+**In HexIDE.** A menu declares its Click in #6284, and the check then covers it. An empty procedure passes the check
+and isn't run for its event, since #6318.
 
 ### What counts as an empty procedure for F5's declaration check (2026-12-04, #6318, IDE, SP6)
 
@@ -202,7 +202,7 @@ refused. Where is the line between them?
 **Not measured:** a label or a lone `:` in the body; a line continuation inside the declaration; a procedure whose
 parameter count is right and whose types aren't.
 
-**In HexIDE.** #6318.
+**In HexIDE.** Followed since #6318.
 
 ### For Each over a control array (2026-11-18, #4716)
 
