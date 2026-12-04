@@ -5,6 +5,7 @@ using System.Linq;
 using System.Numerics;
 using System.Text;
 using System.Text.RegularExpressions;
+using System.Threading.Tasks;
 using AvaloniaEdit.Document;
 using CommunityToolkit.Mvvm.ComponentModel;
 using HexIDE.IDE;
@@ -45,9 +46,11 @@ internal partial class ProcedureAttributesViewModel : ObservableObject, IDialog
     private static readonly string[] MemberValueKeys = ["Description", "HelpID", "UserMemId", "MemberFlags", "ProcData"];
 
     private sealed record RefusedValue(string Key, string Message, string? Argument = null);
+    private sealed record ProcedureIdAssignment(MemberRun Run, AttributeLine Line, string Name);
 
     private readonly int prefixLength;
     private readonly Func<string, IReadOnlyList<TextChange>, bool> write;
+    private readonly Func<string, Task<bool>> confirmProcedureIdMove;
     private readonly ILocalizationService localization;
     private string text;
     private string? selectedName;
@@ -58,6 +61,7 @@ internal partial class ProcedureAttributesViewModel : ObservableObject, IDialog
     private bool hasUnknownDescriptionEscape;
     private bool hasOpaquePropertyData;
     private bool isVariable;
+    private bool confirmingProcedureId;
 
     public string Title => localization.GetString("Str.Dialog.ProcedureAttributes.Title");
     public bool CanResize => false;
@@ -75,6 +79,8 @@ internal partial class ProcedureAttributesViewModel : ObservableObject, IDialog
     public bool CanEditDataBound => CanEditFlags && CanEditPropertyData;
     public bool CanEditBindingOptions => CanEditDataBound && DataBound;
     public bool CanApply => UnmeasuredReason() is null;
+    public DelegateCommand OkCommand { get; }
+    public DelegateCommand ApplyCommand { get; }
     public string Refusal
     {
         get
@@ -107,7 +113,8 @@ internal partial class ProcedureAttributesViewModel : ObservableObject, IDialog
         set
         {
             if (value == selectedName || value is null || !Members.Contains(value)) return;
-            if (selectedName is not null && !Apply()) return;
+            if (selectedName is not null && (confirmingProcedureId || !CanApply
+                || PendingProcedureIdAssignment() is not null || !WriteEdits(BuildEdits()))) return;
             selectedName = value;
             Load();
             OnPropertyChanged(nameof(SelectedName));
@@ -116,12 +123,15 @@ internal partial class ProcedureAttributesViewModel : ObservableObject, IDialog
 
     public ProcedureAttributesViewModel(string text, int prefixLength, int caret,
         Func<string, IReadOnlyList<TextChange>, bool> write, ILocalizationService localization,
-        IEnumerable<string> projectPropertyPages)
+        IEnumerable<string> projectPropertyPages, Func<string, Task<bool>> confirmProcedureIdMove)
     {
         this.text = text;
         this.prefixLength = prefixLength;
         this.write = write;
+        this.confirmProcedureIdMove = confirmProcedureIdMove;
         this.localization = localization;
+        OkCommand = new DelegateCommand(Ok);
+        ApplyCommand = new DelegateCommand(ApplyChanges);
         ProcedureIds = [None, Default, .. StandardProcedureIds.Select(entry => entry.Name)];
         PropertyPages = [None, .. StandardPages.Concat(projectPropertyPages)
             .OrderBy(name => name, StringComparer.OrdinalIgnoreCase)];
@@ -136,13 +146,13 @@ internal partial class ProcedureAttributesViewModel : ObservableObject, IDialog
         Load();
     }
 
-    public void Ok()
+    public async Task Ok()
     {
-        if (Apply()) CloseRequested?.Invoke(true);
+        if (await Apply()) CloseRequested?.Invoke(true);
     }
 
     public void Cancel() => CloseRequested?.Invoke(false);
-    public void ApplyChanges() => Apply();
+    public Task ApplyChanges() => Apply();
 
     private MemberDeclaration[] Declarations(string source) => ReadOnlyRegions.MemberDeclarations(source, prefixLength)
         .Where(d => string.Equals(d.Name.Name, selectedName, StringComparison.OrdinalIgnoreCase)).ToArray();
@@ -227,12 +237,26 @@ internal partial class ProcedureAttributesViewModel : ObservableObject, IDialog
     private static bool TryParseProcedureId(string value, out int id) =>
         int.TryParse(value, NumberStyles.AllowLeadingSign, CultureInfo.InvariantCulture, out id);
 
-    private string? ProcedureIdOwner(int id)
+    private ProcedureIdAssignment? PendingProcedureIdAssignment() =>
+        ProcedureId != loaded.Id && TryGetProcedureId(out var value)
+        && value is not null && TryParseProcedureId(value, out var id) ? ProcedureIdOwner(id) : null;
+
+    private ProcedureIdAssignment? ProcedureIdOwner(int id)
     {
         foreach (var (run, member) in OtherMembersWithRuns())
-            if (Values(text, run, member.Name, member.Kind).GetValueOrDefault("UserMemId") is { } value
-                && TryParseProcedureId(value, out var assignedId) && assignedId == id)
-                return member.Name;
+        {
+            var variable = member.Kind == DeclarationKind.Variable;
+            foreach (var line in run.Lines)
+            {
+                if (!IsMemberLine(run, line, member.Name, variable)) continue;
+                var (attribute, value) = Parse(text, line);
+                if (!string.Equals(attribute, AttributeName("UserMemId", variable), StringComparison.OrdinalIgnoreCase))
+                    continue;
+                if (TryParseProcedureId(value, out var assignedId) && assignedId == id)
+                    return new ProcedureIdAssignment(run, line, member.Name);
+                break;
+            }
+        }
         return null;
     }
 
@@ -334,7 +358,7 @@ internal partial class ProcedureAttributesViewModel : ObservableObject, IDialog
         }
         if (ProcedureId != loaded.Id)
         {
-            if (!TryGetProcedureId(out var value))
+            if (!TryGetProcedureId(out _))
             {
                 if (ProcedureId is { Length: > 0 } input
                     && ((Regex.IsMatch(input, @"\A[0-9]+\z") && input.Any(c => c != '0')) || input.All(char.IsLetter)))
@@ -343,9 +367,6 @@ internal partial class ProcedureAttributesViewModel : ObservableObject, IDialog
                 return new("Str.Dialog.ProcedureAttributes.Refused.ProcedureId",
                     "This Procedure ID format or range is not implemented.");
             }
-            if (value is not null && TryParseProcedureId(value, out var id) && ProcedureIdOwner(id) is { } owner)
-                return new("Str.Dialog.ProcedureAttributes.Refused.DuplicateProcedureId",
-                    $"Moving a Procedure ID from {owner} to another member is not implemented (#6281).", owner);
         }
         if (PropertyDataChanged)
         {
@@ -371,15 +392,31 @@ internal partial class ProcedureAttributesViewModel : ObservableObject, IDialog
                 "Editing Data Binding options stored without the data bound flag is not implemented.");
         if (CanEditDataBound && DataField && (loaded.BindingFlags & DataFieldFlag) == 0 && DataFieldOwner() is { } dataFieldOwner)
             return new("Str.Dialog.ProcedureAttributes.Refused.DuplicateDataField",
-                $"Moving DataField from {dataFieldOwner} to another member is not implemented (#6281).", dataFieldOwner);
+                $"Moving DataField from {dataFieldOwner} to another member is not implemented (#6345).", dataFieldOwner);
         return null;
     }
 
-    private bool Apply()
+    private async Task<bool> Apply()
     {
-        if (selectedName is null) return true;
-        if (!CanApply) return false;
-        var edits = BuildEdits();
+        if (confirmingProcedureId || !CanApply) return false;
+        var assignment = PendingProcedureIdAssignment();
+        var edits = BuildEdits(assignment);
+        if (assignment is null) return WriteEdits(edits);
+        var question = string.Format(localization.GetString("Str.Dialog.ProcedureAttributes.ProcedureIdAssigned"),
+            assignment.Name);
+        confirmingProcedureId = true;
+        try
+        {
+            return await confirmProcedureIdMove(question) && WriteEdits(edits);
+        }
+        finally
+        {
+            confirmingProcedureId = false;
+        }
+    }
+
+    private bool WriteEdits(IReadOnlyList<TextChange> edits)
+    {
         if (edits.Count == 0) return true;
         if (!write(text, edits)) return false;
         foreach (var edit in edits.OrderByDescending(e => e.Offset))
@@ -391,7 +428,7 @@ internal partial class ProcedureAttributesViewModel : ObservableObject, IDialog
 
     // VB6 6.00.8176's dialog output and accessor placement: #273's oracle, "What the IDE writes".
     // docs/vb6-fidelity-oracle/member-attributes-where-vb6-attaches-them-and-what-its-ide-writes.md
-    internal IReadOnlyList<TextChange> BuildEdits()
+    private IReadOnlyList<TextChange> BuildEdits(ProcedureIdAssignment? assignment = null)
     {
         if (UnmeasuredReason() is { } reason) throw new NotImplementedException(reason.Message);
         if (selectedName is null || !HasChanges) return [];
@@ -439,13 +476,14 @@ internal partial class ProcedureAttributesViewModel : ObservableObject, IDialog
             && (!CanEditPropertyData || (DontShow == loaded.DontShow && BindingFlags == loaded.BindingFlags)))
             changed.Remove("MemberFlags");
         var lines = new List<(string Name, string Attribute, string Text)>();
+        var idToRemove = assignment is not null && assignment.Run == run ? assignment.Line : (AttributeLine?)null;
         if (run is not null)
         {
             foreach (var line in run.Lines)
             {
+                if (line == idToRemove) continue;
                 var parsed = Parse(text, line);
-                var mine = !variable || run.Kind == MemberRunKind.RenamedVariable
-                    || string.Equals(line.Qualifier, selectedName, StringComparison.OrdinalIgnoreCase);
+                var mine = IsMemberLine(run, line, selectedName, variable);
                 if (mine && changed.Keys.Any(k => string.Equals(AttributeName(k, variable), parsed.Attribute, StringComparison.OrdinalIgnoreCase)))
                     continue;
                 var kept = mine && line.Qualifier is { } qualifier
@@ -465,13 +503,24 @@ internal partial class ProcedureAttributesViewModel : ObservableObject, IDialog
             : new[] { "VB_Description", "VB_HelpID", "VB_ProcData.VB_Invoke_Property", "VB_UserMemId", "VB_MemberFlags" };
         var declared = run?.Declared.Select(n => n.Name).ToList() ?? [member.Name.Name];
         var sorted = lines.OrderBy(l => declared.FindIndex(n => string.Equals(n, l.Name, StringComparison.OrdinalIgnoreCase)))
-            .ThenBy(l => { var i = Array.FindIndex(order, a => string.Equals(a, l.Attribute, StringComparison.OrdinalIgnoreCase)); return i < 0 ? int.MaxValue : i; });
+            .ThenBy(l =>
+            {
+                if (idToRemove is not null && !string.Equals(l.Name, selectedName, StringComparison.OrdinalIgnoreCase))
+                    return int.MaxValue;
+                var i = Array.FindIndex(order, a => string.Equals(a, l.Attribute, StringComparison.OrdinalIgnoreCase));
+                return i < 0 ? int.MaxValue : i;
+            });
         var document = new TextDocument(text);
         var anchor = run?.Anchor ?? DeclarationEnd(document, member.Name.Offset);
         var end = run?.LastContentEnd ?? anchor;
         var newline = DocumentNewLines.Of(text);
         var replacement = string.Concat(sorted.Select(l => newline + l.Text));
-        return text[anchor..end] == replacement ? [] : [new TextChange(anchor, end - anchor, replacement)];
+        IReadOnlyList<TextChange> edits = text[anchor..end] == replacement ? [] : [new TextChange(anchor, end - anchor, replacement)];
+        if (assignment is null || assignment.Run == run) return edits;
+        var holder = assignment.Run;
+        var lineBreak = document.GetLineByOffset(assignment.Line.Start).PreviousLine!.EndOffset;
+        var holderText = text[holder.Anchor..lineBreak] + text[assignment.Line.End..holder.LastContentEnd];
+        return [.. edits, new TextChange(holder.Anchor, holder.LastContentEnd - holder.Anchor, holderText)];
     }
 
     private static string AttributeName(string key, bool variable) =>
@@ -538,17 +587,20 @@ internal partial class ProcedureAttributesViewModel : ObservableObject, IDialog
     {
         var values = new Dictionary<string, string>();
         if (run is null) return values;
+        var variable = kind == DeclarationKind.Variable;
         foreach (var line in run.Lines)
         {
-            if (kind == DeclarationKind.Variable && run.Kind != MemberRunKind.RenamedVariable
-                && !string.Equals(line.Qualifier, name, StringComparison.OrdinalIgnoreCase)) continue;
+            if (!IsMemberLine(run, line, name, variable)) continue;
             var parsed = Parse(source, line);
             foreach (var key in MemberValueKeys)
-                if (string.Equals(parsed.Attribute, AttributeName(key, kind == DeclarationKind.Variable), StringComparison.OrdinalIgnoreCase))
+                if (string.Equals(parsed.Attribute, AttributeName(key, variable), StringComparison.OrdinalIgnoreCase))
                     values.TryAdd(key, parsed.Value);
         }
         return values;
     }
+
+    private static bool IsMemberLine(MemberRun run, AttributeLine line, string? name, bool variable) =>
+        !variable || run.Kind == MemberRunKind.RenamedVariable || string.Equals(line.Qualifier, name, StringComparison.OrdinalIgnoreCase);
 
     private static string DeclarationPrefix(string source, MemberDeclaration member, TextDocument? document = null)
     {

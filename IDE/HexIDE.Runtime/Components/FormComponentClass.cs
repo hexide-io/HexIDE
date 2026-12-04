@@ -3,6 +3,7 @@ using Avalonia;
 using Avalonia.Controls;
 using HexIDE.Runtime.BuiltinControls;
 using HexIDE.Runtime.BuiltinTypes;
+using static HexIDE.Runtime.Components.FormProperties;
 using static HexIDE.Runtime.Components.VBProperties;
 
 namespace HexIDE.Runtime.Components;

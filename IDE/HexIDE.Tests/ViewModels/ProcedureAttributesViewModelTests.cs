@@ -274,7 +274,7 @@ public class ProcedureAttributesViewModelTests
         d.Set("DataBound", true);
         d.Set("DataField", true);
         d.CanApply.Should().BeFalse();
-        d.Refusal.Should().Contain("Owner").And.Contain("#6281");
+        d.Refusal.Should().Contain("Owner").And.Contain("#6345");
         d.Apply();
         d.Text.ReplaceLineEndings("\n").Should().Be(source);
     }
@@ -489,31 +489,133 @@ public class ProcedureAttributesViewModelTests
         d.Text.Should().Be(Source);
     }
 
+    private const string DefaultMoveSource = "Public Property Get D01() As Long\nAttribute D01.VB_UserMemId = 0\nEnd Property\n"
+        + "Public Property Get B01() As Long\nEnd Property\n";
+    private const string DefaultMoveResult = "Public Property Get D01() As Long\nEnd Property\n"
+        + "Public Property Get B01() As Long\nAttribute B01.VB_UserMemId = 0\nEnd Property\n";
+    private const string CaptionMoveSource = "Public V01 As String\n"
+        + "Public Property Get A09() As String\nAttribute A09.VB_UserMemId = -518\nEnd Property\n";
+
+    // Saved-file measurements in oracle PRs #6274 (Caption) and #6344 (Default and typed ID).
     [AvaloniaTheory]
-    [InlineData("(Default)", "0")]
-    [InlineData("0", "0")]
-    [InlineData("Caption", "-518")]
-    [InlineData("-600", "-600")]
-    public void A_Procedure_ID_already_held_by_another_member_is_refused(string input, string id)
+    [InlineData("(Default)", "B01", DefaultMoveSource, DefaultMoveResult)]
+    [InlineData("0", "B01", DefaultMoveSource, DefaultMoveResult)]
+    [InlineData("Caption", "V01", CaptionMoveSource,
+        "Public V01 As String\nAttribute V01.VB_VarUserMemId = -518\nPublic Property Get A09() As String\nEnd Property\n")]
+    [InlineData("-600", "B02",
+        "Public Property Get T01() As Long\nAttribute T01.VB_UserMemId = -600\nEnd Property\nPublic Property Get B02() As Long\nEnd Property\n",
+        "Public Property Get T01() As Long\nEnd Property\nPublic Property Get B02() As Long\nAttribute B02.VB_UserMemId = -600\nEnd Property\n")]
+    public async Task Confirming_moves_the_Procedure_ID_in_one_write(string input, string member, string source, string expected)
     {
-        var source = $"Public Holder As Long\nAttribute Holder.VB_VarUserMemId = {id}\n" + Source;
-        var d = new Dialog(source) { SelectedName = "Total" };
+        var d = new Dialog(source, confirm: _ => Task.FromResult(true)) { SelectedName = member };
+        d.SelectedName.Should().Be(member);
         d.ProcedureId = DisplayId(d, input);
-        d.CanApply.Should().BeFalse();
-        d.Refusal.Should().Contain("Holder").And.Contain("#6281");
-        d.Apply();
-        d.Text.Should().Be(source);
+
+        await d.InvokeAsync("ApplyChanges");
+
+        d.Text.ReplaceLineEndings("\n").Should().Be(expected);
+        d.WriteCount.Should().Be(1);
+        d.Invoke("Cancel");
+        d.Text.ReplaceLineEndings("\n").Should().Be(expected);
+        d.Document.UndoStack.Undo();
+        d.Text.ReplaceLineEndings("\n").Should().Be(source);
+    }
+
+    // Cancel and retry were measured in oracle PR #6344. The holder-naming text is also in #6274.
+    [AvaloniaFact]
+    public async Task Cancelling_the_move_keeps_fields_and_OK_asks_again()
+    {
+        const string question = "This Procedure ID is already assigned to member 'D01'.  Assigning it to this member will void the previous setting.";
+        var questions = new List<string>();
+        var d = new Dialog(DefaultMoveSource, confirm: message =>
+        {
+            questions.Add(message);
+            return Task.FromResult(false);
+        }) { SelectedName = "B01" };
+        d.ProcedureId = d.Default;
+        d.Description = "Pending";
+        var closes = new List<bool>();
+        d.Model.CloseRequested += closes.Add;
+
+        await d.InvokeAsync("ApplyChanges");
+        questions.Should().Equal(question);
+        d.SelectedName.Should().Be("B01");
+        d.ProcedureId.Should().Be(d.Default);
+        d.Description.Should().Be("Pending");
+
+        await d.InvokeAsync("Ok");
+        questions.Should().Equal(question, question);
+        d.WriteCount.Should().Be(0);
+        d.Text.ReplaceLineEndings("\n").Should().Be(DefaultMoveSource);
+        d.SelectedName.Should().Be("B01");
+        d.ProcedureId.Should().Be(d.Default);
+        d.Description.Should().Be("Pending");
+        closes.Should().BeEmpty();
     }
 
     [AvaloniaFact]
-    public void A_Procedure_ID_on_another_accessor_belongs_to_that_property()
+    public async Task Moving_a_Procedure_ID_removes_it_from_the_accessor_that_holds_it()
     {
+        const string expected = "Public Property Let Rate(ByVal Value As Double)\nEnd Property\n\n"
+            + "Public Property Get Rate() As Double\nEnd Property\n"
+            + "Public Property Get Total() As Long\nAttribute Total.VB_UserMemId = -518\n    Total = 1\nEnd Property\n";
         var source = InsertAfterFirstLine(LetGet, "Attribute Rate.VB_UserMemId = -518\n") + Source;
-        var d = new Dialog(source) { SelectedName = "Total", ProcedureId = "Caption" };
-        d.CanApply.Should().BeFalse();
-        d.Refusal.Should().Contain("Rate").And.Contain("#6281");
-        d.Apply();
-        d.Text.Should().Be(source);
+        var d = new Dialog(source, confirm: _ => Task.FromResult(true)) { SelectedName = "Total", ProcedureId = "Caption" };
+
+        await d.InvokeAsync("ApplyChanges");
+
+        d.Text.ReplaceLineEndings("\n").Should().Be(expected);
+        d.WriteCount.Should().Be(1);
+    }
+
+    [AvaloniaFact]
+    public async Task Moving_a_Procedure_ID_preserves_the_holders_other_attribute_lines()
+    {
+        const string source = "Public Holder As Long\nAttribute Holder.VB_VarUserMemId = -518\n"
+            + "  Attribute Holder.VB_VarDescription  =  \"Keep this.\"\nPublic Total As Long\n";
+        const string expected = "Public Holder As Long\n  Attribute Holder.VB_VarDescription  =  \"Keep this.\"\n"
+            + "Public Total As Long\nAttribute Total.VB_VarUserMemId = -518\n";
+        var d = new Dialog(source, confirm: _ => Task.FromResult(true)) { SelectedName = "Total", ProcedureId = "Caption" };
+
+        await d.InvokeAsync("ApplyChanges");
+
+        d.Text.ReplaceLineEndings("\n").Should().Be(expected);
+        d.WriteCount.Should().Be(1);
+    }
+
+    [AvaloniaFact]
+    public async Task Variables_sharing_an_attribute_run_can_move_an_ID_within_it()
+    {
+        const string source = "Public Total As Long, Holder As Long\nAttribute Holder.VB_VarDescription = \"Keep this.\"\n"
+            + "Attribute Holder.VB_VarUserMemId = -518\nAttribute Holder.VB_VarHelpID = 42\n";
+        const string expected = "Public Total As Long, Holder As Long\nAttribute Total.VB_VarUserMemId = -518\n"
+            + "Attribute Holder.VB_VarDescription = \"Keep this.\"\nAttribute Holder.VB_VarHelpID = 42\n";
+        var d = new Dialog(source, confirm: _ => Task.FromResult(true)) { SelectedName = "Total", ProcedureId = "Caption" };
+
+        await d.InvokeAsync("ApplyChanges");
+
+        d.Text.ReplaceLineEndings("\n").Should().Be(expected);
+        d.WriteCount.Should().Be(1);
+    }
+
+    [AvaloniaFact]
+    public async Task An_unchanged_Procedure_ID_shared_with_another_member_needs_no_confirmation()
+    {
+        const string source = "Public A As Long\nAttribute A.VB_VarUserMemId = -518\n"
+            + "Public B As Long\nAttribute B.VB_VarUserMemId = -518\n";
+        const string expected = "Public A As Long\nAttribute A.VB_VarUserMemId = -518\nAttribute A.VB_VarDescription = \"Edited\"\n"
+            + "Public B As Long\nAttribute B.VB_VarUserMemId = -518\n";
+        var questionCount = 0;
+        var d = new Dialog(source, confirm: _ =>
+        {
+            questionCount++;
+            return Task.FromResult(false);
+        }) { Description = "Edited" };
+
+        await d.InvokeAsync("ApplyChanges");
+
+        questionCount.Should().Be(0);
+        d.Text.ReplaceLineEndings("\n").Should().Be(expected);
     }
 
     [AvaloniaTheory]
@@ -972,14 +1074,16 @@ public class ProcedureAttributesViewModelTests
         public bool ReadOnly;
         public string Text => Document.Text;
         private readonly Func<string, IReadOnlyList<TextChange>, bool> write;
-        public Dialog(string source, int caret = 0, int prefixLength = 0, string[]? propertyPages = null)
+        public int WriteCount { get; private set; }
+        public Dialog(string source, int caret = 0, int prefixLength = 0, string[]? propertyPages = null,
+            Func<string, Task<bool>>? confirm = null)
         {
             Document = new TextDocument(source);
             var localization = Substitute.For<ILocalizationService>();
             localization.GetString(Arg.Any<string>()).Returns(c => c.Arg<string>() switch
             {
                 "Str.Dialog.ProcedureAttributes.Refused.ProcedureIdNegativeOrZero" or
-                "Str.Dialog.ProcedureAttributes.Refused.DuplicateProcedureId" or
+                "Str.Dialog.ProcedureAttributes.ProcedureIdAssigned" or
                 "Str.Dialog.ProcedureAttributes.Refused.DuplicateDataField" => InTreeLanguagePacks.Merged("en")[c.Arg<string>()],
                 var key => key
             });
@@ -988,11 +1092,17 @@ public class ProcedureAttributesViewModelTests
             var type = typeof(CodeEditorViewModel).Assembly.GetType("HexIDE.Forms.ViewModels.ProcedureAttributesViewModel");
             type.Should().NotBeNull("Tools > Procedure Attributes must provide the dialog");
             write = (expected, edits) =>
-                (bool)typeof(CodeWindowReadOnlySections).GetMethod("WriteMemberAttributes", BindingFlags.Instance | BindingFlags.NonPublic)!
+            {
+                WriteCount++;
+                return (bool)typeof(CodeWindowReadOnlySections).GetMethod("WriteMemberAttributes", BindingFlags.Instance | BindingFlags.NonPublic)!
                     .Invoke(protection, [expected, prefixLength, edits])!;
+            };
             var arguments = new object[] { source, prefixLength, caret, write, localization };
-            if (type!.GetConstructors().Single().GetParameters().Length == 6)
+            var parameterCount = type!.GetConstructors().Single().GetParameters().Length;
+            if (parameterCount >= 6)
                 arguments = [.. arguments, propertyPages ?? []];
+            if (parameterCount == 7)
+                arguments = [.. arguments, confirm ?? (_ => Task.FromResult(false))];
             vm = Activator.CreateInstance(type, arguments)!;
         }
         public bool Write(string expected, IReadOnlyList<TextChange> edits) => write(expected, edits);
@@ -1004,7 +1114,8 @@ public class ProcedureAttributesViewModelTests
         }
         public T Get<T>(string name) => (T)Property(name).GetValue(vm)!;
         public void Set(string name, object value) => Property(name).SetValue(vm, value);
-        public void Invoke(string name) => vm.GetType().GetMethod(name)!.Invoke(vm, null);
+        public Task InvokeAsync(string name) => vm.GetType().GetMethod(name)!.Invoke(vm, null) as Task ?? Task.CompletedTask;
+        public void Invoke(string name) => InvokeAsync(name).IsCompletedSuccessfully.Should().BeTrue();
         public void Apply() => Invoke("ApplyChanges");
         public string Description { get => Get<string>(nameof(Description)); set => Set(nameof(Description), value); }
         public decimal HelpContextId { get => Get<decimal>(nameof(HelpContextId)); set => Set(nameof(HelpContextId), value); }

@@ -1,4 +1,5 @@
 using System;
+using System.IO;
 using System.Linq;
 using System.Reflection;
 using System.Threading.Tasks;
@@ -11,8 +12,21 @@ using HexIDE.IDE;
 
 namespace HexIDE.Integration.Tests.Controls;
 
-public class FloatingLifecycleTests
+public class FloatingLifecycleTests : IDisposable
 {
+    private readonly DirectoryInfo layoutDirectory = Directory.CreateTempSubdirectory("hexide-floating-layout-");
+
+    private MainViewViewModel Root(RealComposition owned)
+    {
+        var vm = owned.Composition.Root;
+        // NamedLayouts keeps the original service, so the tests remove their named layouts separately.
+        typeof(MainViewViewModel).GetField("windowStateService", BindingFlags.Instance | BindingFlags.NonPublic)!
+            .SetValue(vm, WindowStateService.ForDirectory(Substitute.For<ISettingsService>(), layoutDirectory.FullName));
+        return vm;
+    }
+
+    public void Dispose() => layoutDirectory.Delete(recursive: true);
+
     private static MainViewViewModel.DockFactory Factory(MainViewViewModel vm) =>
         (MainViewViewModel.DockFactory)typeof(MainViewViewModel)
             .GetField("dockFactory", BindingFlags.Instance | BindingFlags.NonPublic)!.GetValue(vm)!;
@@ -27,7 +41,7 @@ public class FloatingLifecycleTests
     public async Task Fully_floating_region_keeps_home_proportions(bool grouped, int damage)
     {
         await using var owned = new RealComposition();
-        var vm = owned.Composition.Root;
+        var vm = Root(owned);
         var factory = Factory(vm);
         var keys = new[] { "immediate", "locals", "watches", "callStack" };
         var proportions = new[] { 0.10, 0.14, 0.22, 0.19 };
@@ -85,7 +99,7 @@ public class FloatingLifecycleTests
     public async Task Layout_switch_replaces_owned_floating_windows(int cycles)
     {
         await using var owned = new RealComposition();
-        var vm = owned.Composition.Root;
+        var vm = Root(owned);
         vm.ResetWindowLayout();
         var factory = Factory(vm);
         var view = new MainView { DataContext = vm };
@@ -112,7 +126,11 @@ public class FloatingLifecycleTests
                 host.Should().BeSameAs(vm.Layout.Windows!.Single().Host);
             }
         }
-        finally { window.Close(); }
+        finally
+        {
+            try { window.Close(); }
+            finally { vm.NamedLayouts.Delete("floating"); }
+        }
     }
 
     [AvaloniaTheory]
@@ -122,7 +140,8 @@ public class FloatingLifecycleTests
     public async Task Restored_group_returns_to_one_home_dock_with_saved_height(bool attachFirst, bool topology)
     {
         await using var owned = new RealComposition();
-        var vm = owned.Composition.Root;
+        var vm = Root(owned);
+        var namedLayouts = vm.NamedLayouts;
         vm.ResetWindowLayout();
         var factory = Factory(vm);
         var view = new MainView { DataContext = vm };
@@ -140,12 +159,12 @@ public class FloatingLifecycleTests
             var proportion = home.Proportion;
             factory.FloatAllDockables(vm.Immediate);
             Dispatcher.UIThread.RunJobs();
-            vm.NamedLayouts.Delete("floating-group");
-            vm.NamedLayouts.Save("floating-group", factory.CaptureManifest(vm.Layout)).Should().BeTrue();
+            namedLayouts.Delete("floating-group");
+            namedLayouts.Save("floating-group", factory.CaptureManifest(vm.Layout)).Should().BeTrue();
             await using var restoredOwned = new RealComposition();
-            var restoredVm = restoredOwned.Composition.Root;
+            var restoredVm = Root(restoredOwned);
             var restoredFactory = Factory(restoredVm);
-            var saved = LayoutManifestJson.Deserialize(LayoutManifestJson.Serialize(vm.NamedLayouts.Get("floating-group")!))!;
+            var saved = LayoutManifestJson.Deserialize(LayoutManifestJson.Serialize(namedLayouts.Get("floating-group")!))!;
             if (!topology) saved = saved with { Topology = null };
             var restoredView = new MainView();
             var control = restoredView.FindControl<DockControl>("DockControl")!;
@@ -175,7 +194,11 @@ public class FloatingLifecycleTests
             }
             finally { restoredWindow.Close(); }
         }
-        finally { window.Close(); }
+        finally
+        {
+            try { window.Close(); }
+            finally { namedLayouts.Delete("floating-group"); }
+        }
     }
 
     [AvaloniaTheory]
@@ -184,7 +207,7 @@ public class FloatingLifecycleTests
     public async Task Owner_close_veto_preserves_hosts_and_confirmed_exit_captures_floating(bool confirm)
     {
         await using var owned = new RealComposition();
-        var vm = owned.Composition.Root;
+        var vm = Root(owned);
         vm.ResetWindowLayout();
         var factory = Factory(vm);
         var window = new Window { Content = new DockControl { Layout = vm.Layout }, Width = 1000, Height = 700 };
@@ -239,7 +262,7 @@ public class FloatingLifecycleTests
     public async Task Default_shutdown_saves_floating_before_closing_owner()
     {
         await using var owned = new RealComposition();
-        var vm = owned.Composition.Root;
+        var vm = Root(owned);
         vm.ResetWindowLayout();
         var factory = Factory(vm);
         var window = new Window { Content = new MainView { DataContext = vm }, Width = 1000, Height = 700 };
@@ -288,7 +311,7 @@ public class FloatingLifecycleTests
     public async Task Attachment_and_layout_switch_present_saved_windows(bool switchLayout)
     {
         await using var owned = new RealComposition();
-        var vm = owned.Composition.Root;
+        var vm = Root(owned);
         vm.ResetWindowLayout();
         var factory = Factory(vm);
         var saved = LayoutManifest.Default with
@@ -337,7 +360,7 @@ public class FloatingLifecycleTests
     public async Task Unpresentable_window_returns_its_tools_home(bool throwOnShow)
     {
         await using var owned = new RealComposition();
-        var vm = owned.Composition.Root;
+        var vm = Root(owned);
         vm.ResetWindowLayout();
         var factory = Factory(vm);
         if (!throwOnShow)
