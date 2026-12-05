@@ -2,6 +2,8 @@ using System.Diagnostics;
 using System.Reflection;
 using System.Runtime.CompilerServices;
 using System.Xml.Linq;
+using StreamJsonRpc;
+using StreamJsonRpc.Protocol;
 using Xunit.v3;
 
 namespace HexIDE.Tests.Infrastructure;
@@ -10,6 +12,65 @@ public class UnobservedTaskProbeTests
 {
     [Fact]
     public void Probe_records_a_deliberately_unobserved_fault()
+    {
+        var recorded = RecordAround(Leak);
+        recorded.Should().Contain("=== after deliberate probe leak\n");
+        recorded.Should().Contain("InvalidOperationException: deliberate unobserved task for #4833");
+    }
+
+    // The StreamJsonRpc exclusion (#4833) must not hide the same exception on a task of HexIDE's own.
+    [Theory]
+    [InlineData("Task")]
+    [InlineData("Task<int>")]
+    [InlineData("Task<object>")]
+    public void Probe_still_records_a_ConnectionLostException_on_any_other_task(string taskType)
+    {
+        var recorded = RecordAround(() => LeakConnectionLost(taskType));
+        recorded.Should().Contain("=== after deliberate probe leak\n");
+        recorded.Should().Contain("StreamJsonRpc.ConnectionLostException");
+    }
+
+    [Fact]
+    public void The_exclusion_matches_only_the_measured_StreamJsonRpc_shape()
+    {
+        var version = UnobservedTaskProbe.StreamJsonRpcLeakVersion;
+        var stackless = new AggregateException(new ConnectionLostException());
+        var sdkTask = Task.FromException<JsonRpcMessage>(new ConnectionLostException());
+        sdkTask.Exception.Should().NotBeNull();
+
+        UnobservedTaskProbe.IsKnownStreamJsonRpcLeak(sdkTask, stackless, version).Should().BeTrue();
+
+        UnobservedTaskProbe.IsKnownStreamJsonRpcLeak(Task.FromException<int>(new ConnectionLostException()), stackless, version)
+            .Should().BeFalse("only the request's own Task<JsonRpcMessage> is StreamJsonRpc's");
+        UnobservedTaskProbe.IsKnownStreamJsonRpcLeak(Task.FromException(new ConnectionLostException()), stackless, version)
+            .Should().BeFalse();
+        UnobservedTaskProbe.IsKnownStreamJsonRpcLeak(null, stackless, version).Should().BeFalse();
+        UnobservedTaskProbe.IsKnownStreamJsonRpcLeak(sdkTask, new AggregateException(Thrown()), version)
+            .Should().BeFalse("a thrown exception carries a stack, which the TaskCompletionSource's never does");
+        UnobservedTaskProbe.IsKnownStreamJsonRpcLeak(sdkTask, new AggregateException(new InvalidOperationException()), version)
+            .Should().BeFalse();
+        UnobservedTaskProbe.IsKnownStreamJsonRpcLeak(sdkTask,
+                new AggregateException(new ConnectionLostException(), new InvalidOperationException()), version)
+            .Should().BeFalse("every inner exception must be the known one");
+        UnobservedTaskProbe.IsKnownStreamJsonRpcLeak(sdkTask, stackless, "2.26.151")
+            .Should().BeFalse("another release hasn't been measured");
+        UnobservedTaskProbe.IsKnownStreamJsonRpcLeak(sdkTask, stackless, null).Should().BeFalse();
+
+        static ConnectionLostException Thrown()
+        {
+            try { throw new ConnectionLostException(); }
+            catch (ConnectionLostException ex) { return ex; }
+        }
+    }
+
+    // A StreamJsonRpc bump fails here on purpose. If microsoft/vs-streamjsonrpc#1613 is fixed in the new release, delete
+    // the exclusion; if not, reproduce it on the new release and move StreamJsonRpcLeakVersion (#4833).
+    [Fact]
+    public void The_exclusion_names_the_loaded_StreamJsonRpc() =>
+        UnobservedTaskProbe.LoadedStreamJsonRpcVersion.Should().Be(UnobservedTaskProbe.StreamJsonRpcLeakVersion,
+            "the StreamJsonRpc leak exclusion was measured on that release; check microsoft/vs-streamjsonrpc#1613");
+
+    private static string RecordAround(Action leak)
     {
         var previous = Environment.GetEnvironmentVariable("HEXIDE_UNOBSERVED_PROBE");
         var path = Path.GetTempFileName();
@@ -21,11 +82,9 @@ public class UnobservedTaskProbeTests
         {
             Environment.SetEnvironmentVariable("HEXIDE_UNOBSERVED_PROBE", path);
             probe.Before(method!, test);
-            Leak();
+            leak();
             probe.After(method!, test);
-            var recorded = File.ReadAllText(path).ReplaceLineEndings("\n");
-            recorded.Should().Contain("=== after deliberate probe leak\n");
-            recorded.Should().Contain("InvalidOperationException: deliberate unobserved task for #4833");
+            return File.ReadAllText(path).ReplaceLineEndings("\n");
         }
         finally
         {
@@ -49,6 +108,7 @@ public class UnobservedTaskProbeTests
     [InlineData("TraceOnTheWireTests")]
     [InlineData("StdioProcessLspTransportTests")]
     [InlineData("WebSocketLspTransportTests")]
+    [InlineData("AddinServerTrustTests")]
     public Task Teardown_leaves_no_unobserved_fault(string testClass) => CheckClassAsync(testClass);
 
     [Fact(Skip = "Set HEXIDE_UNOBSERVED_PROBE and provide netcoredbg to run adapter teardown diagnostics.",
@@ -107,4 +167,17 @@ public class UnobservedTaskProbeTests
 
     [MethodImpl(MethodImplOptions.NoInlining)]
     private static void Leak() => _ = Task.FromException(new InvalidOperationException("deliberate unobserved task for #4833"));
+
+    [MethodImpl(MethodImplOptions.NoInlining)]
+    private static void LeakConnectionLost(string taskType)
+    {
+        var lost = new ConnectionLostException();
+        _ = taskType switch
+        {
+            "Task" => Task.FromException(lost),
+            "Task<int>" => Task.FromException<int>(lost),
+            "Task<object>" => Task.FromException<object>(lost),
+            _ => throw new ArgumentOutOfRangeException(nameof(taskType)),
+        };
+    }
 }
