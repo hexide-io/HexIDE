@@ -68,6 +68,9 @@ dotnet_diagnostic.RS0016.severity = error
 [IDE/IProjectFileWriter.cs]
 dotnet_diagnostic.RS0016.severity = error
 
+[IDE/ProjectMaker.cs]
+dotnet_diagnostic.RS0016.severity = error
+
 [IDE/Vb6TextFile.cs]
 dotnet_diagnostic.RS0016.severity = error
 
@@ -77,6 +80,15 @@ dotnet_diagnostic.RS0016.severity = error
 [Language/HangingRegion.cs]
 dotnet_diagnostic.RS0016.severity = error
 
+[Language/IBracketReader.cs]
+dotnet_diagnostic.RS0016.severity = error
+
+[Language/IConditionalCodeReader.cs]
+dotnet_diagnostic.RS0016.severity = error
+
+[Language/IDeclarationReader.cs]
+dotnet_diagnostic.RS0016.severity = error
+
 [Language/IReadOnlyRegionReader.cs]
 dotnet_diagnostic.RS0016.severity = error
 
@@ -84,6 +96,12 @@ dotnet_diagnostic.RS0016.severity = error
 dotnet_diagnostic.RS0016.severity = error
 
 [Language/IReadOnlyRegionWriter.cs]
+dotnet_diagnostic.RS0016.severity = error
+
+[Language/LanguageEditing.cs]
+dotnet_diagnostic.RS0016.severity = error
+
+[Language/LineRange.cs]
 dotnet_diagnostic.RS0016.severity = error
 
 [Language/TextChange.cs]
@@ -150,4 +168,43 @@ dotnet_diagnostic.RS0016.severity = error
 dotnet_diagnostic.RS0016.severity = error
 
 [Components/IControlLibrary.cs]
+dotnet_diagnostic.RS0016.severity = error
+
+[Debugging/IDebugController.cs]
+dotnet_diagnostic.RS0016.severity = error
+
+[Debugging/DebugNode.cs]
+dotnet_diagnostic.RS0016.severity = error
+
+[Debugging/ErrorTrapping.cs]
+dotnet_diagnostic.RS0016.severity = error
+
+[BuiltinTypes/VBCursorType.cs]
+dotnet_diagnostic.RS0016.severity = error
+
+[IDE/IRunningProgram.cs]
+dotnet_diagnostic.RS0016.severity = error
+
+[IDE/IRunEngine.cs]
+dotnet_diagnostic.RS0016.severity = error
+
+[IDE/VbDialogs.cs]
+dotnet_diagnostic.RS0016.severity = error
+
+[IDE/IHostedForm.cs]
+dotnet_diagnostic.RS0016.severity = error
+
+[IDE/LockKey.cs]
+dotnet_diagnostic.RS0016.severity = error
+
+[IDE/IProgramDialogWindows.cs]
+dotnet_diagnostic.RS0016.severity = error
+
+[IDE/RunEngineServices.cs]
+dotnet_diagnostic.RS0016.severity = error
+
+[IDE/IProgramHost.cs]
+dotnet_diagnostic.RS0016.severity = error
+
+[IDE/ErrorLocation.cs]
 dotnet_diagnostic.RS0016.severity = error

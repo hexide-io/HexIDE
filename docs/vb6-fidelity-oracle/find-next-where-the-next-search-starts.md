@@ -341,12 +341,154 @@ Two-module runs agreed, in both directions: Module2's first match in that direct
 
 **Not told apart:** whether "next" follows the `.vbp`'s order or Project Explorer's, since they were the same here.
 
-**Still not measured:**
+**Still not measured** on 11-30, and all three measured on 2026-12-02 in the next section:
 - Replace All with Up and No;
 - Replace All under Selected Text or Current Project;
 - the "0 replacements" wording.
 
 The case files and screenshots are kept outside the repository.
+
+#### Replace All in the other scopes, and its edges (2026-12-02, #6167, SP6)
+
+**The probe.**
+- **Setup:** VB6.EXE 6.00.9782, in a clone of the oracle guest (Win10-C), with a fresh vb6.exe for each case. The Replace dialog had Find What `ab` and Replace With `X` unless a row says otherwise.
+- **Read back as text:**
+  - the scope, from the dialog's checked option button (`BM_GETCHECK`);
+  - each message box's title, text and buttons, copied from the box;
+  - the code, copied after the dialog had closed.
+- **Replace All was pressed** with a posted `BM_CLICK`.
+- **One screenshot,** cropped to the box, gave the final message's icon (B1).
+
+##### Selected Text and Current Project
+
+Selected Text used U1's two lines, `s = "abab"` and `s = "ab"`, both selected. Current Project used P1's three modules: Module3 holds `s = "abab"`, with the caret at 2, Module1 holds `t = "ab"`, and Module2 holds `u = "ab"`.
+
+| # | Scope, start and direction | Message boxes | The code after |
+|---|---|---|---|
+| A1 | Selected Text, made top to bottom (the caret at its end), Down | only "The specified region has been searched. 3 replacements were made." | `s = "XX"` and `s = "X"` |
+| A2 | Selected Text, made bottom to top (the caret at its start), **Up** | the same | the same |
+| A3 | Current Project, Module3 at 2, Down | only "… 4 replacements were made." | Module3: `s = "XX"` |
+| A4 | Current Project, Module3 at 2, **Up** | only "… **3** replacements were made." | Module3: `s = "Xab"` |
+| A5 | A4, with Replace With **`cd`**, as long as `ab` | only "… 4 replacements were made." | Module3: `s = "cdcd"` |
+
+Module1 and Module2 weren't read back. That each lost its match is reasoned from the counts.
+
+**Readings:**
+- **Neither scope asks, in either direction.** Current Project doesn't confirm before changing several modules either. Both end with Current Module's message (R1).
+- **Selected Text replaces every match in the selection,** wherever the caret is (A1, A2).
+- **Current Project with Up left Module3's second `ab` when the replacement was shorter (A4), and replaced it when the replacement was as long (A5).** (discriminating: A5; rules out "Up never returns to the start module's far side".)
+  - **A candidate, not proven:** VB6 keeps where the search began as a fixed offset.
+    - `X` replacing the first `ab` moved the second from offset 2 to 1, before that point.
+    - The last leg, Up, then took only matches at or after it.
+    - Find Next's P2 took the same `ab` at offset 2, with nothing replaced before it.
+  - **It reads as a defect:** a Replace All that leaves a match in its scope.
+
+##### Current Module and Current Procedure: the edges
+
+Current Module and the line `s = "abab"`, with "at 2" as in R1.
+
+| # | Start, and keys | The prompt, then the answer | The line after |
+|---|---|---|---|
+| B1 | At 2, **Up**, Replace All, **No** | "Beginning of search scope…", No: "The specified region has been searched. 1 replacement was made." | `s = "Xab"` |
+| B2 | The caret after the last match, at the line's end. Down, Replace All, No | "End of search scope…", No: **no message** | `s = "abab"` |
+| B3 | Find What `zz`, **nowhere in the module**. At 2, Down, Replace All, Yes | "End of search scope…", Yes: "Search text is not found" | `s = "abab"` |
+| B4 | B3, with **No** | the same prompt, No: no message | `s = "abab"` |
+| B5 | At 2, Down: **Find Next**, which selects offset 2 (`:226`) and gave no box here. Then Replace All, No | "End of search scope…" at once, No: no message | `s = "abab"` |
+| B6 | The `ab` at 2 selected from its end to its start, the **caret at 2**. Down, Replace All, No | the same | `s = "abab"` |
+| B7 | **Current Procedure**, row 16's module: `Sub Main` holds `s = "abab"` and `Sub Other` holds `t = "ab"`. At 2 in `Main`, Down, Replace All, Yes | "End of search scope…", Yes: "… 2 replacements were made." | `Main`: `s = "XX"`. `Other`: `t = "ab"` |
+
+**The final box** is titled "Microsoft Visual Basic", with OK and Help and the **information icon** (the crop of B1). Find Next's "The specified region has been searched." shows the exclamation icon (`:195`), and so does row 23's "Search text is not found".
+
+**Readings:**
+- **With nothing replaced, No gives no message** (B2, B4, B5, B6). There is no "0 replacements" wording: the count appears only when something was replaced (R2, R5, B1).
+- **With nothing in the scope matching,** Replace All still asks first, as Find Next does (row 22). Yes then gives "Search text is not found" (B3), as row 23 did.
+- **A selected match isn't replaced before the prompt.** Replace All with Down starts past the selection, whichever end holds the caret (B5, B6). (discriminating: B6; rules out "from the caret", which would have replaced the `ab` at 2 and reported 1.)
+- **Current Procedure follows R1 inside the procedure,** through the wrap (B7), as Find Next does (row 16).
+
+**In HexIDE,** read on `ecd222a16` and not run:
+- **`ExecuteReplaceAllAsync`** (`IDE/HexIDE/Forms/ViewModels/FindReplaceViewModel.cs:548`) replaces every match in any scope without asking.
+- **Before changing more than one document,** it asks "Replace all matches across multiple files?" (`IDE/HexIDE/Localization/Packs/en.json:1124`). VB6 doesn't ask (A3).
+- **Its count message** is "{0} replacement(s) made." (`:1133`), in a box titled "Replace".
+
+#6167 gave the other scopes VB6's count message, in a box titled with the IDE's name. It kept the confirmation across files and replacing every match (A4) as chosen divergences.
+
+**Still not measured** on 12-02 (#6190), and all three measured on 2026-12-03 in the next section:
+- Up with a selected match;
+- Yes after B5 or B6;
+- Selected Text or Current Project with nothing matching.
+
+The case files are kept outside the repository.
+
+#### Replace All's last edges, and a new selection under Selected Text (2026-12-03, #6190 and #6199, SP6)
+
+**The probe.**
+- **Setup:** VB6.EXE 6.00.9782, in another clone of the oracle guest (Win10-D), with a fresh vb6.exe for each case.
+- **Read back as text,** as in the 12-02 section: the scope, each message box's title, text and buttons, and the code.
+- **One screenshot,** cropped to the box, gave N1's icon.
+
+##### Replace All: Up with a selected match, and Yes after B5 and B6
+
+Current Module and the line `s = "abab"`, with Find What `ab` and Replace With `X`, as in B1 to B6.
+
+| # | Start, and keys | The prompt, then the answer | The line after |
+|---|---|---|---|
+| C1 | The caret at 4, after the line's last match. **Up**: Find Next, then Replace All, No | "Beginning of search scope has been reached; do you want to continue from the end?", No: "The specified region has been searched. 1 replacement was made." | `s = "Xab"` |
+| C2 | C1, with **Yes** | the same prompt, Yes: "… 2 replacements were made." | `s = "XX"` |
+| C3 | The `ab` at 2 selected from its start to its end, so the **caret at 4**. Up, Replace All, No | as C1 | `s = "Xab"` |
+| C4 | B5, with **Yes** | "End of search scope…", Yes: "… 2 replacements were made." | `s = "XX"` |
+| C5 | B6, with **Yes** | the same | `s = "XX"` |
+
+C1's Find Next wasn't read back. That it selected the `ab` at 2 is reasoned: Up from 4 meets that match first.
+
+**Readings:**
+- **Up mirrors Down. A selected match isn't replaced before the prompt:** Up starts before the selection, whichever end holds the caret (C1, C3). (discriminating: C3; rules out "from the caret", which would have taken the `ab` ending at the caret, as B1 shows, and replaced both before the prompt.)
+- **Yes takes the selected match on the wrap,** in either direction (C2, C4, C5).
+
+##### Nothing matching, in Selected Text and Current Project
+
+Find What `zz`, Direction Down. Selected Text used A1's two lines, made top to bottom. Current Project used A3's three modules, starting in Module3 at 2.
+
+Each of N1 and N2 was run twice, once sending Y and once sending N to the first box. Both runs gave the same.
+
+| # | Scope, and keys | Message boxes | The code after |
+|---|---|---|---|
+| N1 | Selected Text, Replace All | only "Search text is not found", titled "Microsoft Visual Basic", with OK and Help and the **exclamation icon** (the crop) | unchanged |
+| N2 | Current Project, Replace All | only "Search text is not found", titled "Microsoft Visual Basic", with OK and Help | Module3 unchanged |
+| F1 | Current Module, at 2. **Find**, Direction **All** (the dialog's default), Find Next | only "Search text is not found", titled "Microsoft Visual Basic", with OK and Help | unchanged |
+
+**Readings:**
+- **Neither Selected Text nor Current Project asks when nothing matches.** Each goes straight to "Search text is not found" (N1, N2), the message Current Module gives after Yes (B3). Neither asks when something matches either (A1 to A5).
+- **The box is the one Find Next gives,** with the same icon (row 23) and the IDE's name for a title (F1).
+- **Direction All doesn't ask** (F1), where Down asked first (row 22).
+
+##### A new selection under Selected Text (#6199)
+
+Module1's `Sub Main` held four lines: `s = "ab"`, `s = "Ab"`, `s = "aB"` and `s = "AB"`. Find What was `ab`, with Match Case off and Direction All.
+- **The first selection** ran from the `s` that starts the `"ab"` line to the `s` that starts the `"aB"` line.
+- **The second** ran from that `s` to just before `Sub` in `End Sub`. It was made by keys in the code window, and the dialog was then brought back to the front.
+- **Opening Find or Replace over either selection chose Selected Text itself,** read from the option buttons each time.
+- **Each match was read back** by copying the code window's selection, so its case says which line it was on.
+
+| # | Steps | VB6 |
+|---|---|---|
+| S1 | Find over the first selection, Find Next. **With Find still open,** make the second selection, then press the dialog's Find Next twice | `ab`, then **`aB`**, then `AB`, with no message |
+| S2 | As S1, but **Cancel** after the first Find Next, make the second selection, and open Find again | `ab`, then **`aB`**, then `AB`, with no message |
+| S3 | Replace over the first selection, Replace With `cd`, Replace All. **With Replace still open,** make the second selection, then Replace All again | "The specified region has been searched. 2 replacements were made." **both times**. All four lines read `s = "cd"` |
+
+**Readings:**
+- **A selection made in the code window becomes the region,** with the dialog left open (S1, S3) or opened again (S2). (discriminating: S1's second find; rules out "the first selection stays the region until the scope changes", which finds `Ab` there.)
+- **After Replace All, the region stayed selected:** both `s = "cd"` lines, read before the second selection was made (S3).
+
+**In HexIDE,** read on `5b908e763` and not run:
+- **C1 to C5:** Replace All with Up starts before a selection (`IDE/HexIDE/Forms/ViewModels/FindReplaceViewModel.cs:620-623`), and the wrap takes the matches on the near side of where the search began (`:467-468`). Both follow these rows.
+- **N1, N2 and F1:** the not-found box reads "The search text '{0}' was not found." (`IDE/HexIDE/Localization/Packs/en.json:1133`), with the information icon. It comes from Replace All (`:655`) and from Find Next (`:509-519`), whose box is titled "Find". HexIDE's Find has no Direction All (`:50-54`).
+- **S1 to S3:** the first selection stays the region until the scope changes (#6199).
+
+**Still not measured:**
+- a caret moved with nothing selected while the dialog is open;
+- opening the dialog again with the search's last match still selected.
+
+The case files and the crop are kept outside the repository.
 
 ### Use Pattern Matching: the syntax, and what a match covers (2026-11-23, #5312, SP6)
 

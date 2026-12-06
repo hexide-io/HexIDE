@@ -70,6 +70,7 @@ public sealed class LocalizationService : ILocalizationService
 
     // The merged dictionary currently injected into Application.Resources (the "language slot").
     private ResourceDictionary? _currentLanguageDict;
+    private readonly HashSet<string> _warnedNonLocalizationKeys = new(StringComparer.Ordinal);
 
     public string ActiveLanguage { get; private set; } = "system";
 
@@ -639,7 +640,13 @@ public sealed class LocalizationService : ILocalizationService
     {
         var dict = new ResourceDictionary();
         foreach (var (key, value) in strings)
-            dict[key] = value;
+        {
+            if (key.StartsWith("Str.", StringComparison.Ordinal))
+                dict[key] = value;
+            else if (_warnedNonLocalizationKeys.Add(key))
+                Log.Warning("LocalizationService: Skipped key {Key} outside Str.* when applying language '{Id}'",
+                    key, ActiveLanguage);
+        }
         DockStrings.Populate(dict, this);
         return dict;
     }

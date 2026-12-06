@@ -110,6 +110,29 @@ public class HoverThroughWindowInputTests
         finally { window.Close(); }
     }
 
+    [AvaloniaFact]
+    public void A_move_raised_on_the_control_carries_modifiers_on_both_events()
+    {
+        var button = new Button();
+        var window = Show(button);
+        var entered = KeyModifiers.None;
+        var moved = KeyModifiers.None;
+        button.PointerEntered += (_, e) => entered = e.KeyModifiers;
+        button.PointerMoved += (_, e) => moved = e.KeyModifiers;
+        try
+        {
+            const KeyModifiers modifiers = KeyModifiers.Meta | KeyModifiers.Alt;
+            var reply = UiAutomationDriver.Hover(button, -10, -10, null, modifiers, out var landing);
+
+            reply.Success.Should().BeTrue(reply.Error);
+            landing!.Value.ThroughWindowInput.Should().BeFalse();
+            entered.Should().Be(modifiers);
+            moved.Should().Be(modifiers);
+            reply.Detail.Should().Contain("with Alt+Meta carried on the move").And.Contain("raised on the control");
+        }
+        finally { window.Close(); }
+    }
+
     // What a person's pointer would be over is what is drawn at the point, so a control drawn over the target takes the
     // move, its tip is the one that opens, and the reply says where it landed rather than claiming the target (#1265 review).
     [AvaloniaTheory]

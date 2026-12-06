@@ -98,7 +98,7 @@
                                     Height="{CompiledBinding Height}"
                                     BorderStyle="Sunken"
                                     BorderThickness="2"
-                                    Background="{DynamicResource {x:Static commonControls:SystemColors.ControlBrushKey}}"
+                                    Background="{DynamicResource VBSystemColor.Btnface}"
                                     ClipToBounds="True"
                                     Cursor="No"
                                     AutomationProperties.Name="{CompiledBinding Name}"
@@ -118,16 +118,16 @@
                     <StackPanel Margin="2,1">
                         <TextBlock Text="{CompiledBinding ClassName}"
                                    TextTrimming="CharacterEllipsis"
-                                   Foreground="{DynamicResource {x:Static commonControls:SystemColors.GrayTextBrushKey}}" />
+                                   Foreground="{DynamicResource VBSystemColor.Graytext}" />
                         <TextBlock Text="{DynamicResource Str.Designer.Unmodelled.NotSupported}"
                                    IsVisible="{CompiledBinding !ViewOnly}"
                                    TextWrapping="Wrap"
-                                   Foreground="{DynamicResource {x:Static commonControls:SystemColors.GrayTextBrushKey}}" />
+                                   Foreground="{DynamicResource VBSystemColor.Graytext}" />
                         <!-- A control HexIDE runs though the designer only carries it: a CommonDialog or a Toolbar (#2327). -->
                         <TextBlock Text="{DynamicResource Str.Designer.Unmodelled.ViewOnly}"
                                    IsVisible="{CompiledBinding ViewOnly}"
                                    TextWrapping="Wrap"
-                                   Foreground="{DynamicResource {x:Static commonControls:SystemColors.GrayTextBrushKey}}" />
+                                   Foreground="{DynamicResource VBSystemColor.Graytext}" />
                     </StackPanel>
                 </Panel>
             </ClassicBorderDecorator>
@@ -178,32 +178,33 @@
                      frame size back into a client size (FormEditView.axaml.cs). -->
                 <ClassicBorderDecorator HorizontalAlignment="Left"
                                         VerticalAlignment="Top"
-                                        Background="{DynamicResource {x:Static commonControls:SystemColors.ControlBrushKey}}"
+                                        Background="{DynamicResource VBSystemColor.Btnface}"
                                         Margin="10"
                                         x:Name="FormContainer"
                                         PointerPressed="OnFormPressed"
                                         Focusable="True"
-                                        Classes.frameless="{CompiledBinding !HasWindowFrame}"
+                                        Classes.frameless="{CompiledBinding !HasDesignerFrame}"
+                                        Padding="{CompiledBinding DesignerFramePadding}"
                                         BorderStyle="AltRaised">
                     <!-- A UserControl or PropertyPage is a borderless surface, as VB6's designer draws it: it has no window of
                          its own at run time (#1544). -->
                     <ClassicBorderDecorator.Styles>
                         <Style Selector="ClassicBorderDecorator#FormContainer">
-                            <Setter Property="Padding" Value="2" />
                             <Setter Property="BorderThickness" Value="2" />
                         </Style>
                         <Style Selector="ClassicBorderDecorator#FormContainer.frameless">
-                            <Setter Property="Padding" Value="0" />
                             <Setter Property="BorderThickness" Value="0" />
                         </Style>
                     </ClassicBorderDecorator.Styles>
                     <DockPanel>
-                        <Panel DockPanel.Dock="Top" Margin="0,0,0,1" IsVisible="{CompiledBinding HasWindowFrame}">
+                        <Panel DockPanel.Dock="Top" Height="22" Margin="0,0,0,1" IsVisible="{CompiledBinding HasDesignerFrame}">
                             <Border IsHitTestVisible="False" Name="PART_FormTitleBar"
                                     Background="{DynamicResource ActiveTitleBarBrush}" />
 
                             <DockPanel Margin="2,0,0,0">
-                                <controls:MDICaptionButtons DockPanel.Dock="Right" IsHitTestVisible="False">
+                                <controls:MDICaptionButtons DockPanel.Dock="Right" IsHitTestVisible="False"
+                                                            Classes.dialog="{CompiledBinding HasDialogTitleBar}"
+                                                            Classes.toolWindow="{CompiledBinding HasToolWindowTitleBar}">
                                     <controls:MDICaptionButtons.Styles>
                                         <Style Selector="Button">
                                             <Setter Property="Focusable" Value="False" />
@@ -313,6 +314,9 @@
                                                                   utils:MenuUtils.MenuIcon="{StaticResource Geo.Properties}" />
                                                     </MenuFlyout>
                                                 </Setter>
+                                                <Style Selector="^.line:not(:selected) /template/ ContentPresenter#PART_ContentPresenter">
+                                                    <Setter Property="IsHitTestVisible" Value="False" />
+                                                </Style>
                                             </ControlTheme>
                                         </controls:ControlsContainer.ItemContainerTheme>
                                         <controls:ControlsContainer.ItemTemplate>
@@ -330,6 +334,7 @@
                                         <controls:ControlsContainer.Styles>
                                             <Style Selector="controls|ControlItem"
                                                    x:DataType="visualDesigner:ComponentInstanceViewModel">
+                                                <Setter Property="Classes.line" Value="{CompiledBinding IsLine}" />
                                                 <Setter Property="IsEnabled" Value="{CompiledBinding HasDesignerPreview}" />
                                                 <Setter Property="Width" Value="{CompiledBinding Width, Mode=TwoWay}" />
                                                 <Setter Property="Height" Value="{CompiledBinding Height, Mode=TwoWay}" />

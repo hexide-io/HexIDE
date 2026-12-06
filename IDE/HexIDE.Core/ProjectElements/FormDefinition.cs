@@ -106,13 +106,10 @@ public partial class FormDefinition : INotifyPropertyChanged
                   + "Attribute VB_PredeclaredId = True\r\n"
                   + "Attribute VB_Exposed = False\r\n"
                   + form.Code;
-        form.components[0]
-            .SetProperty(VBProperties.StartUpPositionProperty, VBStartupPosition.StartUpWindowsDefault)
-            .SetProperty(VBProperties.WidthProperty, 4560 / TwipsPerPixel)
-            .SetProperty(VBProperties.HeightProperty, 3015 / TwipsPerPixel)
-            .SetProperty(VBProperties.LeftProperty, 120 / TwipsPerPixel)
-            .SetProperty(VBProperties.TopProperty, 465 / TwipsPerPixel)
-            .UnknownRawProperties.Add(new("LinkTopic", [$"   LinkTopic       =   \"{name}\""]));
+        var root = form.components[0]
+            .SetProperty(VBProperties.StartUpPositionProperty, VBStartupPosition.StartUpWindowsDefault);
+        NewFormClientRectangle.Apply(root);
+        root.UnknownRawProperties.Add(new("LinkTopic", [$"   LinkTopic       =   \"{name}\""]));
         return form;
     }
 

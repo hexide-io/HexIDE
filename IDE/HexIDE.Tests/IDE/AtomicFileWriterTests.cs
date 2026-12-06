@@ -1,5 +1,7 @@
 using System.IO;
 using HexIDE.IDE;
+using HexIDE.IO;
+using HexIDE.Tests.Infrastructure;
 
 namespace HexIDE.Tests.IDE;
 
@@ -13,6 +15,32 @@ public class AtomicFileWriterTests
         var p = Path.Combine(Dir, Path.GetRandomFileName() + ".json");
         if (File.Exists(p)) File.Delete(p);
         return p;
+    }
+
+    public static bool NotOnWindows => !OperatingSystem.IsWindows();
+
+    [Theory(Skip = "Unix special files", SkipUnless = nameof(NotOnWindows))]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task WriteRecoverableBytes_RefusesFifoWithoutReplacingItOrCreatingRecovery(bool empty)
+    {
+        var root = Directory.CreateTempSubdirectory("hexide-atomic-");
+        var target = Path.Combine(root.FullName, "state.json");
+        byte[] bytes = empty ? [] : [1, 2, 3];
+        try
+        {
+            await using var fifo = await UnixFifo.Create(target);
+            var write = () => fifo.Run(() =>
+            {
+                AtomicFileWriter.WriteRecoverableBytes(target, bytes);
+                return Task.CompletedTask;
+            });
+
+            (await write.Should().ThrowExactlyAsync<NotARegularFileException>()).Which.Message.Should().Be(target);
+            RegularFile.IsKnownIrregular(target).Should().BeTrue();
+            root.GetFiles("*.recovery").Should().BeEmpty();
+        }
+        finally { root.Delete(recursive: true); }
     }
 
     [Fact]

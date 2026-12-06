@@ -70,8 +70,46 @@ public sealed class ComponentWithdrawalTests : IDisposable
         new(null!, null!, null!, addins, null!, null!, null!, null!, null!, null!, components, null!, null!, null!, null!,
             new AddinResourceService(), new AddinLanguagePackService(), editing ?? new AddinLanguageEditingService());
 
+    [AvaloniaTheory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task Disabling_or_revoking_consent_disposes_contributions_outside_the_trust_lock(bool revoke)
+    {
+        var (addins, package) = await Loaded();
+        using var _ = addins;
+        var contribution = Substitute.For<IDisposable>();
+        var lockWasFree = false;
+        contribution.When(handle => handle.Dispose()).Do(_ =>
+            lockWasFree = Task.Run(() => addins.GetReportedFailure(Own.Id)).Wait(TimeSpan.FromSeconds(5)));
+        addins.TrackContribution(Own, contribution);
+
+        await Task.Run(() =>
+        {
+            if (revoke) addins.RevokeConsent("hash-own");
+            else addins.SetEnabled(package, false);
+        }, TestContext.Current.CancellationToken);
+
+        lockWasFree.Should().BeTrue("the other thread must acquire the trust lock before Dispose returns");
+    }
+
+    [AvaloniaFact]
+    public async Task A_contribution_tracked_after_disable_is_disposed_outside_the_trust_lock()
+    {
+        var (addins, package) = await Loaded();
+        using var _ = addins;
+        addins.SetEnabled(package, false);
+        var contribution = Substitute.For<IDisposable>();
+        var lockWasFree = false;
+        contribution.When(handle => handle.Dispose()).Do(_ =>
+            lockWasFree = Task.Run(() => addins.GetReportedFailure(Own.Id)).Wait(TimeSpan.FromSeconds(5)));
+
+        await Task.Run(() => addins.TrackContribution(Own, contribution), TestContext.Current.CancellationToken);
+
+        lockWasFree.Should().BeTrue("the other thread must acquire the trust lock before Dispose returns");
+    }
+
     // No real grant lets a package register a language's editing helpers yet, so the probe stands in for phase 3's first-party
-    // provider package, signed first-party, with a test grant (#5403). The add-in registry withdraws them under its lock, from
+    // provider package, signed first-party, with a test grant (#5403). The add-in registry withdraws them from
     // the thread that disabled the add-in, so this runs the disable off the UI thread too.
     [AvaloniaTheory]
     [InlineData(false)]
@@ -105,8 +143,9 @@ public sealed class ComponentWithdrawalTests : IDisposable
     }
 
     // No real grant lets a package make a project type's programs yet, so the probe stands in for phase 3's first-party
-    // provider package, signed first-party, with a test grant for a type of its own (#5621). The registry withdraws the maker under its lock, from
-    // the thread that disabled the add-in, so this runs the disable off the UI thread, which is held in Wait meanwhile.
+    // provider package, signed first-party, with a test grant for a type of its own (#5621). Its maker comes on its project
+    // type (#6188), so withdrawing the type withdraws the maker. The registry withdraws them from the thread that disabled the
+    // add-in, so this runs the disable off the UI thread, which is held in Wait meanwhile.
     [AvaloniaTheory]
     [InlineData(false)]
     [InlineData(true)]
@@ -116,15 +155,21 @@ public sealed class ComponentWithdrawalTests : IDisposable
         using var _ = addins;
         var makers = new HexIDE.Projects.ProjectMakers
         {
-            Grants = [.. RegistrationGrants.All, new(Own.Id, Composed: false) { MakesProjectTypes = ["acme.project"] }],
+            Grants = [.. RegistrationGrants.All, new(Own.Id, Composed: false) { MakesProjectTypes = [Own.Id] }],
         };
         var ide = new HexIdeHost(null!, null!, null!, addins, null!, null!, null!, null!, null!, null!, null!, null!, null!, null!,
             new HexIDE.Projects.ContributedProjects { Makers = makers }, new AddinResourceService(), new AddinLanguagePackService(),
             new AddinLanguageEditingService());
-        new AddinOwnedHost(ide, null!, Own with { IsFirstParty = true }).RegisterProjectMaker(new AcmeMaker(new HexIDE.Runtime.Making.Vb6ProjectMaker()));
-        new AddinOwnedHost(ide, null!, Provider).RegisterProjectMaker(new HexIDE.Runtime.Making.Vb6ProjectMaker());
+        new AddinOwnedHost(ide, null!, Own with { IsFirstParty = true }).RegisterProjectType(new AddinProjectType("Acme projects")
+        {
+            FileNames = ["*.acme"],
+            OpenAsync = (_, _, _) => Task.FromResult(new AddinProjectContent("A")),
+            Maker = new HexIDE.Runtime.Making.Vb6ProjectMaker(),
+        });
+        new AddinOwnedHost(ide, null!, Provider).RegisterProjectType(
+            HexIDE.Runtime.Serialization.Vb6ProjectFileFormat.ProjectType() with { Maker = new HexIDE.Runtime.Making.Vb6ProjectMaker() });
         Avalonia.Threading.Dispatcher.UIThread.RunJobs();
-        var acme = new ProjectDefinition(VBProjectType.EXE, "A") { ContributedBy = "acme.project" };
+        var acme = new ProjectDefinition(VBProjectType.EXE, "A") { ContributedBy = Own.Id };
         var vb6Project = new ProjectDefinition(VBProjectType.EXE, "V");
         makers.Makes(acme).Should().BeTrue();
         var changes = 0;
@@ -134,26 +179,13 @@ public sealed class ComponentWithdrawalTests : IDisposable
         {
             if (revoke) addins.RevokeConsent("hash-own");
             else addins.SetEnabled(package, false);
-        }).Wait(TimeSpan.FromSeconds(10)).Should().BeTrue("the registry disposes under its lock, and the withdrawal only posts");
+        }).Wait(TimeSpan.FromSeconds(10)).Should().BeTrue("the UI thread is waiting here, and the withdrawal only posts");
 
         makers.Makes(acme).Should().BeFalse("a withdrawn maker is asked nothing from the moment it's disposed");
-        changes.Should().Be(0, "what's offered is asked again on the UI thread, not under the registry's lock");
+        changes.Should().Be(0, "what's offered is asked again when the posted job runs on the UI thread");
         Avalonia.Threading.Dispatcher.UIThread.RunJobs();
         changes.Should().Be(1);
         makers.Makes(vb6Project).Should().BeTrue("the provider's maker stays");
-    }
-
-    // A maker for a type of the probe's own, which the test grant names.
-    private sealed class AcmeMaker(HexIDE.IDE.IProjectMaker inner) : HexIDE.IDE.IProjectMaker
-    {
-        public string ProjectTypeId => "acme.project";
-        public (string Field, string Value)? RefusedProgramName(ProjectDefinition project) => inner.RefusedProgramName(project);
-        public string ProgramPath(ProjectDefinition project) => inner.ProgramPath(project);
-        public HexIDE.IDE.MakeRefusal? Unavailable(string program) => inner.Unavailable(program);
-        public IReadOnlyList<string> WrittenBeside(string program) => inner.WrittenBeside(program);
-        public void Make(ProjectDefinition project, string sources, string projectFile, string program) =>
-            inner.Make(project, sources, projectFile, program);
-        public HexIDE.IDE.IProjectToolchain? Toolchain => null;
     }
 
     [AvaloniaTheory]

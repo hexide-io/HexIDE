@@ -21,4 +21,21 @@ public interface IDesignerCaption
 /// </param>
 /// <param name="UseFormGlyph">Whether to show the generic window glyph in the icon's place.</param>
 /// <param name="Visible">Whether the title bar shows an icon at all.</param>
-public sealed record DesignerCaption(byte[]? Image, bool UseFormGlyph, bool Visible);
+public sealed record DesignerCaption(byte[]? Image, bool UseFormGlyph, bool Visible)
+{
+    /// <summary>The title bar and frame the designer draws for the root.</summary>
+    public DesignerTitleBar TitleBar { get; init; } = DesignerTitleBar.Window;
+
+    /// <summary>The width of the frame on each side, in designer pixels. Defaults to 4 for a framed root.</summary>
+    public int FrameWidth { get; init; } = 4;
+}
+
+/// <summary>The title-bar styles available to a designer root.</summary>
+public enum DesignerTitleBar
+{
+    Window,
+    ToolWindow,
+    None,
+    /// <summary>A window title bar with only a Close button at the normal size.</summary>
+    Dialog,
+}

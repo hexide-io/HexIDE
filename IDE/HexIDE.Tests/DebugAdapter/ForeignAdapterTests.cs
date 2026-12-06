@@ -24,6 +24,7 @@ public class ForeignAdapterTests
     [Theory]
     [InlineData("debugpy")]
     [InlineData("netcoredbg")]
+    [InlineData("mock-debug")]
     public void Pinned_adapter_is_available_when_required_and_checksums_never_fail_open(string adapter)
     {
         var resolved = ForeignAdapterAcquisition.Resolve(adapter);
@@ -48,6 +49,9 @@ public class ForeignAdapterTests
     [ForeignAdapterFact("netcoredbg")]
     public Task Netcoredbg_runs_a_complete_session() => RunWithStartupWaitRetry(
         () => Run("netcoredbg"), message => ReportRetry(message, Environment.GetEnvironmentVariable(ForeignServerReport.ReportVariable)));
+
+    [ForeignAdapterFact("mock-debug")]
+    public Task Mock_debug_runs_a_complete_session() => Run("mock-debug");
 
     // A retry that then passes leaves the run green, and a green run's test results are discarded. So each one also
     // goes into the foreign-server report, which CI prints on every run, as a warning annotation (#4509).
@@ -109,14 +113,20 @@ public class ForeignAdapterTests
         try
         {
             var python = adapter == "debugpy";
-            var source = Path.Combine(directory, python ? "probe.py" : "Program.cs");
-            await File.WriteAllTextAsync(source, python
-                ? "answer = 41\nanswer += 1\nprint(answer)\n"
-                : "using System;\nclass Program\n{\n    static void Main()\n    {\n        int answer = 41;\n        answer += 1;\n        Console.WriteLine(answer);\n    }\n}\n", token);
-            var breakpointLine = python ? 2 : 7;
+            var mock = adapter == "mock-debug";
+            var source = Path.Combine(directory, adapter switch { "debugpy" => "probe.py", "mock-debug" => "Probe.txt", _ => "Program.cs" });
+            await File.WriteAllTextAsync(source, adapter switch
+            {
+                "debugpy" => "answer = 41\nanswer += 1\nprint(answer)\n",
+                "mock-debug" => "$answer=41\nlog(stopping)\n$answer=42\nout(42)\n",
+                _ => "using System;\nclass Program\n{\n    static void Main()\n    {\n        int answer = 41;\n        answer += 1;\n        Console.WriteLine(answer);\n    }\n}\n",
+            }, token);
+            var breakpointLine = adapter switch { "debugpy" => 2, "mock-debug" => 3, _ => 7 };
             JsonElement launch;
             if (python)
                 launch = JsonSerializer.SerializeToElement(new { program = source, cwd = directory, console = "internalConsole", justMyCode = true });
+            else if (mock)
+                launch = JsonSerializer.SerializeToElement(new { program = source });
             else
             {
                 var project = Path.Combine(directory, "Probe.csproj");
@@ -154,24 +164,32 @@ public class ForeignAdapterTests
             {
                 var breakpoints = await session.LaunchAsync(adapter, launch, [new(source, [breakpointLine])], token);
                 breakpoints.Should().ContainSingle();
-                breakpoints[0].Body!.Value.GetProperty("breakpoints").GetArrayLength().Should().Be(1);
+                breakpoints[0].Body!.Value.GetProperty("breakpoints").GetArrayLength().Should().Be(1, "the adapter set a breakpoint at line {0}", breakpointLine);
                 var stopped = await stoppedEvent.Task.WaitAsync(token);
-                stopped.Event!.Body!.Value.GetProperty("reason").GetString().Should().Be("breakpoint");
+                var stoppedBody = stopped.Event!.Body!.Value;
+                stoppedBody.GetProperty("reason").GetString().Should().Be("breakpoint");
+                var threadId = stoppedBody.GetProperty("threadId").GetInt32();
                 var stop = stopped.Snapshot.Stop!;
+                stop.ThreadId.Should().Be(threadId);
                 var threads = (await session.ThreadsAsync(stop, token)).Body!.Value.GetProperty("threads");
-                threads.EnumerateArray().Should().Contain(t => t.GetProperty("id").GetInt32() == stop.ThreadId);
-                var stack = (await session.StackTraceAsync(stop, stop.ThreadId!.Value, token)).Body!.Value.GetProperty("stackFrames");
+                threads.EnumerateArray().Should().Contain(t => t.GetProperty("id").GetInt32() == threadId);
+                if (mock) threads.GetArrayLength().Should().Be(2);
+                var stack = (await session.StackTraceAsync(stop, threadId, token)).Body!.Value.GetProperty("stackFrames");
                 stack.GetArrayLength().Should().BeGreaterThan(0);
                 var frame = stack[0];
                 frame.GetProperty("line").GetInt32().Should().Be(breakpointLine);
-                Path.GetFullPath(frame.GetProperty("source").GetProperty("path").GetString()!).Should().Be(source);
+                var stackPath = Path.GetFullPath(frame.GetProperty("source").GetProperty("path").GetString()!);
+                var pathComparison = mock && OperatingSystem.IsWindows() ? StringComparison.OrdinalIgnoreCase : StringComparison.Ordinal;
+                string.Equals(stackPath, source, pathComparison).Should().BeTrue("the adapter reported {0} for source {1}", stackPath, source);
                 var scopes = (await session.ScopesAsync(stop, frame.GetProperty("id").GetInt32(), token)).Body!.Value.GetProperty("scopes");
                 var locals = scopes.EnumerateArray().First(s => s.GetProperty("name").GetString()!.Contains("Locals", StringComparison.OrdinalIgnoreCase));
                 var variables = (await session.VariablesAsync(stop, locals.GetProperty("variablesReference").GetInt32(), token)).Body!.Value.GetProperty("variables");
                 variables.EnumerateArray().Should().Contain(v => v.GetProperty("name").GetString() == "answer" && v.GetProperty("value").GetString() == "41");
-                await session.ResumeAsync(stop, "continue", stop.ThreadId.Value, token);
+                await session.ResumeAsync(stop, "continue", threadId, token);
                 await terminatedEvent.Task.WaitAsync(token);
+                // mock-debug writes an unframed line and exits when the client closes stdin after the reply wait (#6222).
                 await session.DisconnectAsync(token);
+                session.DisconnectOutcome.Should().Be(mock ? DapDisconnectOutcome.UnansweredAfterTermination : DapDisconnectOutcome.Answered);
                 var result = await session.ProcessCompletion!.WaitAsync(token);
                 result.ExitCode.Should().Be(0, result.StandardErrorTail);
                 result.ForcedTermination.Should().BeFalse(result.StandardErrorTail);
@@ -253,9 +271,19 @@ public class ForeignAdapterTests
             return document.RootElement.Clone();
         }
         var requests = entries.Where(e => e.Kind == ConversationEntryKind.Request && e.Direction == ConversationDirection.Sent).ToArray();
-        requests.Select(e => e.Method).Should().ContainInOrder("initialize", "launch", "setBreakpoints", "configurationDone", "threads", "stackTrace", "scopes", "variables", "continue", "disconnect");
+        var mock = adapter == "mock-debug";
+        if (mock)
+            requests.Select(e => e.Method).Should().Equal("initialize", "launch", "setBreakpoints", "setExceptionBreakpoints", "configurationDone", "threads", "stackTrace", "scopes", "variables", "continue", "disconnect");
+        else
+            requests.Select(e => e.Method).Should().ContainInOrder("initialize", "launch", "setBreakpoints", "configurationDone", "threads", "stackTrace", "scopes", "variables", "continue", "disconnect");
         foreach (var request in requests)
         {
+            if (mock && request.Method == "disconnect")
+            {
+                request.Outcome.Should().Be(ConversationOutcome.Abandoned);
+                request.AnswerSequence.Should().BeNull();
+                continue;
+            }
             request.Outcome.Should().Be(ConversationOutcome.Answered, request.Method);
             var sent = Frame(request.Sequence);
             var reply = Frame(request.AnswerSequence!.Value);
@@ -272,6 +300,7 @@ public class ForeignAdapterTests
         var bp = Arguments("setBreakpoints");
         bp.GetProperty("source").GetProperty("path").GetString().Should().Be(source);
         bp.GetProperty("breakpoints")[0].GetProperty("line").GetInt32().Should().Be(line);
+        if (mock) bp.GetProperty("lines").EnumerateArray().Select(value => value.GetInt32()).Should().Equal(line);
         Arguments("disconnect").GetProperty("terminateDebuggee").GetBoolean().Should().BeTrue();
         var initialBreakpoint = Frame(requests.Single(e => e.Method == "setBreakpoints").AnswerSequence!.Value)
             .GetProperty("body").GetProperty("breakpoints")[0];
@@ -282,11 +311,30 @@ public class ForeignAdapterTests
             : events.Where(e => e.Method == "breakpoint").Select(e => Frame(e.Sequence).GetProperty("body").GetProperty("breakpoint"))
                 .Last(b => b.GetProperty("id").GetInt32() == initialBreakpoint.GetProperty("id").GetInt32());
         verifiedBreakpoint.GetProperty("verified").GetBoolean().Should().BeTrue();
-        verifiedBreakpoint.GetProperty("line").GetInt32().Should().Be(line);
-        var output = string.Concat(events.Where(e => e.Method == "output").Select(e => Frame(e.Sequence).GetProperty("body").GetProperty("output").GetString()));
-        output.Should().MatchRegex(@"(?<!\d)42(?!\d)", "the program printed 42, and its final line break can arrive as a later event");
-        var exited = Frame(events.Single(e => e.Method == "exited").Sequence);
-        exited.GetProperty("body").GetProperty("exitCode").GetInt32().Should().Be(0);
+        // mock-debug's breakpoint event can carry just the ID and verified flag.
+        var verifiedLine = mock && !verifiedBreakpoint.TryGetProperty("line", out _)
+            ? initialBreakpoint.GetProperty("line") : verifiedBreakpoint.GetProperty("line");
+        verifiedLine.GetInt32().Should().Be(line);
+        var outputEvents = events.Where(e => e.Method == "output").Select(e => Frame(e.Sequence).GetProperty("body"));
+        if (mock)
+        {
+            var stdout = outputEvents.Single(body => body.GetProperty("category").GetString() == "stdout");
+            stdout.GetProperty("output").GetString()!.ReplaceLineEndings("\n").Should().Be("42\n");
+            events.Should().NotContain(e => e.Method == "exited");
+            var skipped = entries.Should().ContainSingle(e => e.Kind == ConversationEntryKind.Note &&
+                e.Detail == "Text outside a DAP frame was skipped.").Subject;
+            skipped.Sequence.Should().BeGreaterThan(requests.Single(e => e.Method == "disconnect").Sequence);
+            log.Body(adapter, skipped.Sequence)!.Head.Should().Equal(System.Text.Encoding.ASCII.GetBytes(DapConnectionTests.UnframedDisconnect));
+            entries.Should().ContainSingle(e => e.Kind == ConversationEntryKind.Lifecycle &&
+                e.Detail == DapSessionTests.UnansweredAfterNote && !e.Fault);
+        }
+        else
+        {
+            var output = string.Concat(outputEvents.Select(body => body.GetProperty("output").GetString()));
+            output.Should().MatchRegex(@"(?<!\d)42(?!\d)", "the program printed 42, and its final line break can arrive as a later event");
+            var exited = Frame(events.Single(e => e.Method == "exited").Sequence);
+            exited.GetProperty("body").GetProperty("exitCode").GetInt32().Should().Be(0);
+        }
         log.QueueDropped.Should().Be(0);
     }
 

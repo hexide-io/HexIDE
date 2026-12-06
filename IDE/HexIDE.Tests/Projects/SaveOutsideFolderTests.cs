@@ -266,6 +266,33 @@ public sealed class SaveOutsideFolderTests : IDisposable
         HexIDE.IO.ConfinedPath.IsWithin(Folder, Outside).Should().BeFalse();
     }
 
+    public static bool NotOnWindows => !OperatingSystem.IsWindows();
+
+    // Elsewhere than Windows a backslash is part of a name, so "P\Util.bas" is a file beside the folder P, not in it (#6182).
+    [Fact(Skip = "A backslash is a separator on Windows", SkipUnless = nameof(NotOnWindows))]
+    public void A_file_beside_the_folder_whose_name_starts_with_the_folders_and_a_backslash_is_outside()
+    {
+        var beside = Folder + @"\Util.bas";
+
+        HexIDE.IO.ConfinedPath.Landing(Folder, beside).Should().Be(beside);
+        HexIDE.IO.ConfinedPath.Landing(Folder, Path.Join(Folder, "Util.bas")).Should().BeNull("a slash is still a separator");
+    }
+
+    [Fact(Skip = "A backslash is a separator on Windows", SkipUnless = nameof(NotOnWindows))]
+    public async Task A_save_to_a_file_beside_the_folder_whose_name_starts_with_the_folders_and_a_backslash_asks()
+    {
+        var (service, project) = await Opened();
+        var util = Module(project, "Util");
+        var beside = Folder + @"\Util.bas";
+        util.AbsolutePath = beside;
+        util.UpdateCode("'util, edited\r\n");
+
+        await service.SaveModule(util, saveAs: false);
+
+        asked.Should().ContainSingle().Which.Should().Contain(beside);
+        File.Exists(beside).Should().BeFalse("the No leaves it unwritten");
+    }
+
     // The gate fails closed: a path whose components can't be read is outside, so the save asks rather than guess. Windows
     // refuses a name holding '|', which is the portable way to make a component that can't be read.
     [WindowsOnlyFact]

@@ -1,0 +1,124 @@
+using Avalonia.Controls;
+using Avalonia.Threading;
+using HexIDE.IDE;
+using HexIDE.Runtime;
+using HexIDE.Runtime.BuiltinControls;
+using HexIDE.Runtime.Interpreter;
+using HexIDE.Runtime.ProjectElements;
+using HexIDE.Runtime.Serialization;
+
+namespace HexIDE.Runtime.Integration.Tests.Views;
+
+// VB6 SP6 IDE measurements: docs/vb6-fidelity-oracle/control-arrays.md ("When F5 checks an event procedure's
+// declaration" and "What counts as an empty procedure for F5's declaration check", #6318).
+public class EmptyHandlerTests
+{
+    private sealed class NullSink : IDeserializeErrorSink
+    {
+        public void LogError(string message) { }
+    }
+
+    private static string Source(bool element, string handler, string body = "") =>
+        "VERSION 5.00\nBegin VB.Form Form1\n"
+        + (element ? "Begin VB.CommandButton Command1\nIndex = 0\n" : "Begin VB.TextBox Text1\nText = \"Text1\"\n")
+        + "End\nEnd\nAttribute VB_Name = \"Form1\"\n"
+        + "Private Sub Form_Initialize()\nDebug.Print \"initialize\"\nEnd Sub\n"
+        + $"Private Sub {handler}\n{body}End Sub\n";
+
+    private static (List<string> Printed, List<Exception> Errors) Run(
+        string source, Action<VBFormRuntime>? raiseEvent = null)
+    {
+        var project = new ProjectDefinition(VBProjectType.EXE, "P");
+        var form = new FormDeserializer().Deserialize(project, source.ReplaceLineEndings("\r\n"), new NullSink())!;
+        project.AddForm(form);
+        var printed = new List<string>();
+        var errors = new List<Exception>();
+        void Compile(VBWindowContext _, VBCompileErrorException error) => errors.Add(error);
+        void Fault(VBWindowContext _, Exception error) => errors.Add(error);
+        void Runtime(VBWindowContext _, VBRunTimeException error) => errors.Add(error);
+        VBDebugConsole.Output += printed.Add;
+        VBWindowContext.CompileError += Compile;
+        VBWindowContext.Faulted += Fault;
+        VBWindowContext.RunTimeError += Runtime;
+        try
+        {
+            VBLoader.RunForm(form, CancellationToken.None, out var window);
+            try
+            {
+                Dispatcher.UIThread.RunJobs();
+                if (raiseEvent is not null && errors.Count == 0)
+                {
+                    printed.Select(s => s.Trim()).Should().Equal("initialize");
+                    raiseEvent(window);
+                    Dispatcher.UIThread.RunJobs();
+                }
+            }
+            finally
+            {
+                window.Close();
+            }
+        }
+        finally
+        {
+            VBDebugConsole.Output -= printed.Add;
+            VBWindowContext.CompileError -= Compile;
+            VBWindowContext.Faulted -= Fault;
+            VBWindowContext.RunTimeError -= Runtime;
+        }
+        return (printed, errors);
+    }
+
+    private static void ChangeText(VBFormRuntime window)
+    {
+        var textBox = window.Context.FormInstance!.Controls!.All.OfType<VBTextBox>().Single();
+        textBox.Text = "x";
+    }
+
+    [AvaloniaTheory]
+    [InlineData("")]
+    [InlineData("\n")]
+    public void An_empty_Change_with_an_extra_parameter_does_not_stop_the_form_or_run_on_Change(string body)
+    {
+        var run = Run(Source(false, "Text1_Change(X As Integer)", body), ChangeText);
+        run.Errors.Should().BeEmpty();
+        run.Printed.Select(s => s.Trim()).Should().Equal("initialize");
+    }
+
+    [AvaloniaFact]
+    public void An_empty_element_Click_without_Index_does_not_stop_the_form_or_run_on_Click()
+    {
+        var run = Run(Source(true, "Command1_Click()"), window =>
+        {
+            var button = window.Context.FormInstance!.Controls!.All.OfType<VBCommandButton>().Single();
+            button.RaiseEvent(new Avalonia.Interactivity.RoutedEventArgs(Button.ClickEvent));
+        });
+        run.Errors.Should().BeEmpty();
+        run.Printed.Select(s => s.Trim()).Should().Equal("initialize");
+    }
+
+    [AvaloniaTheory]
+    [InlineData(false, "Text1_Change(X As Integer)", "    ' only a comment\n")]
+    [InlineData(false, "Text1_Change(X As Integer)", "    Rem only a remark\n")]
+    [InlineData(false, "Text1_Change(X As Integer)", "    Debug.Print X\n")]
+    [InlineData(true, "Command1_Click(Index As Long)", "")]
+    public void The_remaining_mismatches_stop_before_Initialize_at_the_handler_declaration(
+        bool element, string handler, string body)
+    {
+        var source = Source(element, handler, body);
+        var run = Run(source);
+        run.Printed.Should().BeEmpty();
+        var error = run.Errors.Should().ContainSingle().Subject.Should().BeOfType<VBCompileErrorException>().Subject;
+        error.Message.Should().Be("Compile error:\n\nProcedure declaration does not match description of event or procedure having the same name");
+        var line = source[..source.IndexOf($"Private Sub {handler}", StringComparison.Ordinal)].Count(c => c == '\n') + 1;
+        error.Line.Should().Be(line);
+        ErrorLocation.Of(error).Should().Be(new ErrorLocation("Form1", line));
+    }
+
+    [AvaloniaFact]
+    public void An_empty_matching_Change_runs_without_error()
+    {
+        var run = Run(Source(false, "Text1_Change()"), ChangeText);
+        run.Errors.Should().BeEmpty();
+        run.Printed.Select(s => s.Trim()).Should().Equal("initialize");
+    }
+}

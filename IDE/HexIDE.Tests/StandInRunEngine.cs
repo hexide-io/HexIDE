@@ -47,6 +47,8 @@ internal sealed class StandInRunEngine : IRunEngine
 
     public string? RefusesToStart(ProjectDefinition project) => Refusal;
 
+    public bool RefusesBreakpoint(ProjectDefinition project, string text, int line) => false;
+
     public RunStart Prepare(ProjectDefinition project)
     {
         Prepared++;

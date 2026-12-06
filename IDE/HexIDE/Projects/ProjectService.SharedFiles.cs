@@ -95,7 +95,7 @@ public partial class ProjectService
     // A path that leads to another computer than its project's, a linked companion's (#5946), is read as absent rather than
     // contacting its host.
     private static string? DiskHash(string path, string? ownerFolder) =>
-        CompanionReachable(path, ownerFolder) && File.Exists(path) ? FileHasher.Hash(File.ReadAllBytes(path)) : null;
+        CompanionReachable(path, ownerFolder) && File.Exists(path) ? FileHasher.Hash(RegularFile.ReadAllBytes(path)) : null;
 
     private bool CopyDiskChanged(object member, string path)
     {

@@ -1,12 +1,15 @@
 using Avalonia.Headless.XUnit;
 using HexIDE.Addins;
+using HexIDE.Bookmarks;
 using HexIDE.Conversations;
 using HexIDE.Debugging;
+using HexIDE.Forms.ViewModels;
 using HexIDE.IDE;
 using HexIDE.Localization;
 using HexIDE.Runtime.Components;
 using HexIDE.Runtime.Debugging;
 using HexIDE.Runtime.ProjectElements;
+using HexIDE.Sidecar;
 using HexIDE.Tests.Infrastructure;
 
 namespace HexIDE.Tests.DebugAdapter;
@@ -112,17 +115,206 @@ public class RunWithTests : CompositionTestBase
         }
     }
 
-    [AvaloniaFact]
-    public void F5_runs_the_interpreter_though_an_add_in_offers_a_launch_until_the_user_chooses_it()
+    // A runner whose F5 can ask which runner to use (#5917), as the IDE's composed one can.
+    private ProjectRunnerService AskingRunner(IWindowManager windows, DebugLaunchService? launches = null, CodeTrust? trust = null)
     {
-        _projects.StartupProject.Returns(new ProjectDefinition(VBProjectType.EXE, "Invoices")
-            { ContributedBy = "com.rdcore.hexide", Offers = ProjectOffers.Everything });
+        var strings = Substitute.For<ILocalizationService>();
+        strings.GetString(Arg.Any<string>()).Returns(call => call.Arg<string>());
+        strings.GetString("Str.Menu.Run.RunWith.Interpreter").Returns("In the IDE");
+        strings.GetString("Str.Menu.Run.RunWith.Launch").Returns("{0} (from {1})");
+        var runner = TestRunners.WithEngine(_engine, Substitute.For<IEventBus>(), _projects, strings,
+            Substitute.For<IDebugController>(), Substitute.For<IBreakpointService>(), new WatchService(), new RunScope(),
+            new ExternalDebugService(_log), debugLaunches: launches ?? _launches, runChoices: _choices, statusBar: _status,
+            trust: trust, runnerQuestion: new RunnerQuestion(windows, strings));
+        runner.StartFailed += _interpreterStarts.Add;
+        return runner;
+    }
+
+    // Answers each question F5 asks by choosing the runner at pick, or by cancelling for -1, and keeps what it was asked:
+    // the runners offered and the one chosen to begin with.
+    private static IWindowManager Answering(int pick, List<(string[] Runners, string Chosen)> asked)
+    {
+        var windows = Substitute.For<IWindowManager>();
+        windows.ShowDialog(Arg.Any<IDialog>()).Returns(call =>
+        {
+            var question = (ChooseRunnerViewModel)call.Arg<IDialog>();
+            asked.Add(([.. question.Runners.Select(runner => runner.Header)], question.SelectedRunner.Header));
+            if (pick < 0) return Task.FromResult(false);
+            question.SelectedRunner = question.Runners[pick];
+            return Task.FromResult(true);
+        });
+        return windows;
+    }
+
+    [Fact]
+    public void The_IDE_s_F5_can_ask_which_runner_to_use() =>
+        Composition.ProjectRunnerService.Should().BeOfType<ProjectRunnerService>().Which.AsksWhichRunner.Should().BeTrue("a runner composed without the question never asks");
+
+    // #696's decision: the first F5 in a project two runners can run asks which to use, and keeps the answer as Run > F5
+    // Runs keeps a choice, outside the project's files (#5917). Built where the interpreter would run it otherwise.
+    [AvaloniaTheory]
+    [InlineData(1)]
+    [InlineData(0)]
+    public async Task The_first_F5_in_a_project_a_launch_runs_too_asks_which_to_use_and_keeps_the_answer(int pick)
+    {
+        var folder = Path.Combine(Path.GetTempPath(), "hexide-first-f5-" + Guid.NewGuid().ToString("N"));
+        Directory.CreateDirectory(folder);
+        try
+        {
+            _project.AbsolutePath = Path.Combine(folder, "Invoices.vbp");
+            byte[] bytes = [.. "Type=Exe\r\nName=\"Invoices\"\r\n[HexIDE]\r\nTargets=RDCore\r\n"u8];
+            File.WriteAllBytes(_project.AbsolutePath, bytes);
+            List<(string[] Runners, string Chosen)> asked = [];
+            var runner = AskingRunner(Answering(pick, asked));
+            Contribute();
+
+            runner.StartDefaultProject();
+
+            asked.Should().ContainSingle();
+            asked[0].Runners.Should().Equal("In the IDE", "RDCore (from RDCore for HexIDE)");
+            asked[0].Chosen.Should().Be("In the IDE", "F5 ran the interpreter until it asked");
+            _choices.HasChoice(_project).Should().BeTrue();
+            if (pick == 1)
+            {
+                (await _asked.Task.WaitAsync(TimeSpan.FromSeconds(20), TestContext.Current.CancellationToken)).ProjectName.Should().Be("Invoices");
+                _choices.Get(_project).Should().Be(Key);
+                _interpreterStarts.Should().BeEmpty();
+            }
+            else
+            {
+                _choices.Get(_project).Should().BeNull("In the IDE is kept as the interpreter");
+                _interpreterStarts.Should().ContainSingle();
+            }
+
+            runner.StartDefaultProject();
+            asked.Should().ContainSingle("the answer is kept, so F5 asks once");
+            _interpreterStarts.Should().HaveCount(pick == 1 ? 0 : 2);
+
+            _choices.Set(_project, pick == 1 ? null : Key);
+            runner.StartDefaultProject();
+            asked.Should().ContainSingle("a choice made under Run > F5 Runs is followed without asking");
+            File.ReadAllBytes(_project.AbsolutePath).Should().Equal(bytes, "the answer is kept outside the project's files");
+        }
+        finally
+        {
+            Directory.Delete(folder, recursive: true);
+        }
+    }
+
+    [AvaloniaFact]
+    public async Task Cancelling_the_question_starts_nothing_keeps_nothing_and_the_next_F5_asks_again()
+    {
+        var answer = new TaskCompletionSource<bool>(TaskCreationOptions.RunContinuationsAsynchronously);
+        var windows = Substitute.For<IWindowManager>();
+        var answers = new Queue<Task<bool>>([answer.Task, Task.FromResult(false)]);
+        windows.ShowDialog(Arg.Any<IDialog>()).Returns(_ => answers.Dequeue());
+        var runner = AskingRunner(windows);
         Contribute();
 
-        _runner.StartDefaultProject();
+        runner.StartDefaultProject();
+        runner.StartDefaultProject();
+        await windows.Received(1).ShowDialog(Arg.Any<IDialog>());
+        answer.SetResult(false);
+        await Task.Delay(200, TestContext.Current.CancellationToken);
 
-        _interpreterStarts.Should().ContainSingle();
-        _asked.Task.IsCompleted.Should().BeFalse("installing an add-in changes nothing about F5");
+        _choices.HasChoice(_project).Should().BeFalse();
+        _interpreterStarts.Should().BeEmpty();
+        _asked.Task.IsCompleted.Should().BeFalse();
+        runner.StartDefaultProject();
+        await windows.Received(2).ShowDialog(Arg.Any<IDialog>());
+    }
+
+    [AvaloniaTheory]
+    [InlineData("no launch")]
+    [InlineData("a launch that declines")]
+    [InlineData("an add-in's own project")]
+    [InlineData("a stored choice")]
+    [InlineData("the profile's runner")]
+    public async Task F5_asks_nothing_of_a_project_one_runner_runs_or_one_with_a_choice(string why)
+    {
+        var launches = _launches;
+        if (why == "the profile's runner")
+        {
+            launches = new DebugLaunchService(new ExternalDebugService(_log), ProfileRunner, null);
+            launches.Register(new AddinDebugLaunch("RDCore")
+            {
+                CreateConfigurationAsync = (project, _) =>
+                {
+                    _asked.TrySetResult(project);
+                    throw new InvalidOperationException("this test stops at the configuration");
+                },
+            }, "rdcore", "RDCore");
+        }
+        else if (why == "a launch that declines") Contribute(_ => false);
+        else if (why != "no launch") Contribute();
+        if (why == "an add-in's own project")
+            _projects.StartupProject.Returns(new ProjectDefinition(VBProjectType.EXE, "Invoices")
+                { ContributedBy = "com.rdcore.hexide", Offers = ProjectOffers.Nothing });
+        if (why == "a stored choice") _choices.Set(_project, Key);
+        List<(string[] Runners, string Chosen)> asked = [];
+        var runner = AskingRunner(Answering(0, asked), launches);
+
+        runner.StartDefaultProject();
+
+        asked.Should().BeEmpty();
+        if (why is "no launch" or "a launch that declines")
+            _interpreterStarts.Should().ContainSingle();
+        else
+            (await _asked.Task.WaitAsync(TimeSpan.FromSeconds(20), TestContext.Current.CancellationToken)).ProjectName.Should().Be("Invoices");
+    }
+
+    // The answer is the runner F5 uses, not a start: the code's trust is asked about as any start of it is (#1121).
+    [AvaloniaFact]
+    public async Task A_launch_chosen_for_downloaded_code_is_kept_and_starts_only_once_the_code_is_trusted()
+    {
+        _project.AbsolutePath = Path.Combine(Path.GetTempPath(), "Invoices.vbp");
+        List<(string[] Runners, string Chosen)> asked = [];
+        var windows = Answering(1, asked);
+        windows.MessageBox(Arg.Any<string>(), Arg.Any<string?>(), Arg.Any<MessageBoxButtons>(), Arg.Any<MessageBoxIcon>(),
+            Arg.Any<Avalonia.Controls.Window?>(), Arg.Any<MessageBoxLayout>()).Returns(MessageBoxResult.No);
+        var strings = Substitute.For<ILocalizationService>();
+        strings.GetString(Arg.Any<string>()).Returns(call => call.Arg<string>());
+        var runner = AskingRunner(windows, trust: new CodeTrust(windows, strings, path => path == _project.AbsolutePath));
+        Contribute();
+
+        runner.StartDefaultProject();
+        await Task.Delay(200, TestContext.Current.CancellationToken);
+
+        asked.Should().ContainSingle();
+        _choices.Get(_project).Should().Be(Key);
+        await windows.Received(1).MessageBox(Arg.Any<string>(), Arg.Any<string?>(), MessageBoxButtons.YesNo, Arg.Any<MessageBoxIcon>(),
+            Arg.Any<Avalonia.Controls.Window?>(), MessageBoxLayout.SecondButtonDefault | MessageBoxLayout.SecurityPrompt);
+        _asked.Task.IsCompleted.Should().BeFalse("a No starts nothing");
+        _interpreterStarts.Should().BeEmpty();
+    }
+
+    // A sidecar sits beside the project, and a download can carry one. What F5 runs is the user's choice alone, kept in their
+    // profile, so a shipped file naming a launch changes nothing (#5922).
+    [AvaloniaFact]
+    public async Task A_shipped_sidecar_naming_a_launch_changes_nothing_about_what_F5_runs()
+    {
+        var folder = Path.Combine(Path.GetTempPath(), "hexide-shipped-runwith-" + Guid.NewGuid().ToString("N"));
+        Directory.CreateDirectory(folder);
+        try
+        {
+            _project.AbsolutePath = Path.Combine(folder, "Invoices.vbp");
+            File.WriteAllText(Path.Combine(folder, "Invoices.user.hexproj"), $$"""{ "version": 3, "runWith": "{{Key}}" }""");
+            await new UserSidecarService(new BookmarkService(), new BreakpointService(), _projects, _choices)
+            {
+                ReadText = path => Task.FromResult(File.ReadAllText(path)),
+            }.LoadAsync(_project);
+            Contribute();
+
+            _runner.StartDefaultProject();
+
+            _choices.HasChoice(_project).Should().BeFalse("a file that came with the project chose nothing");
+            _interpreterStarts.Should().ContainSingle();
+            _asked.Task.IsCompleted.Should().BeFalse("the launch the shipped file names never starts");
+        }
+        finally
+        {
+            Directory.Delete(folder, recursive: true);
+        }
     }
 
     [AvaloniaFact]

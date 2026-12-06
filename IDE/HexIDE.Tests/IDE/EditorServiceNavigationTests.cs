@@ -54,7 +54,7 @@ public class EditorServiceNavigationTests
             if (modulePath is not null) module.AbsolutePath = modulePath;
             project.AddModule(module);
         }
-        if (formName is not null) project.AddForm(new FormDefinition(project, FormComponentClass.Instance, formName));
+        if (formName is not null) project.AddForm(new FormDefinition(project, StandInFormClass.Instance, formName));
 
         _projects.LoadedProjects.Returns([project]);
         return project;
@@ -81,7 +81,7 @@ public class EditorServiceNavigationTests
                     project.AddModule(new ModuleDefinition(project, "Source", ModuleKind.StandardModule) { AbsolutePath = path });
                     break;
                 case "form":
-                    project.AddForm(new FormDefinition(project, FormComponentClass.Instance, "Source") { AbsolutePath = path });
+                    project.AddForm(new FormDefinition(project, StandInFormClass.Instance, "Source") { AbsolutePath = path });
                     break;
                 case "carried":
                     project.AddRelatedDocument(new RelatedDocumentDefinition(project, "Source.bas", path));

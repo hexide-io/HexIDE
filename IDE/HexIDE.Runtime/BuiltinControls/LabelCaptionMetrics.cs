@@ -14,8 +14,13 @@ internal static partial class LabelCaptionMetrics
     {
         var caption = label.Text ?? "";
         if (label.RecognizesAccessKey) caption = VBCaption.Parse(caption).Drawn(false);
-        if (caption.Length > 0 && caption.All(c => c is '\r' or '\n') && caption != "\r\n")
-            throw new NotImplementedException("AutoSize for a Label caption containing only these line breaks is not measured (#922)");
+        if (caption.Length > 0 && caption.All(c => c is '\r' or '\n'))
+        {
+            if (!label.WordWrap)
+                caption = new string('\n', CountLineBreaks(caption));
+            else if (caption != "\r\n")
+                throw new NotImplementedException("AutoSize for a Label caption containing only these line breaks is not measured (#922)");
+        }
         var border = label.BorderStyle == VBBorder.None ? 0 : label.Appearance == VBAppearance.Flat ? 2 : 4;
         var font = AttachedProperties.GetFont(label) ?? VBFont.Default;
         if (OperatingSystem.IsWindows()) return Windows(caption, font, label.WordWrap, Math.Round(label.Width), border);
@@ -34,6 +39,19 @@ internal static partial class LabelCaptionMetrics
         }
         var height = Math.Ceiling((glyphs.Metrics.Descent - glyphs.Metrics.Ascent + glyphs.Metrics.LineGap) * scale);
         return Layout(caption, Width, height, 0, label.WordWrap, Math.Round(label.Width), border);
+    }
+
+    // #6136: a break-only caption pairs unlike neighbours from the left.
+    private static int CountLineBreaks(string caption)
+    {
+        var count = 0;
+        for (var i = 0; i < caption.Length; i++)
+        {
+            count++;
+            if (i + 1 < caption.Length && caption[i] != caption[i + 1])
+                i++;
+        }
+        return count;
     }
 
     private static Size Layout(string caption, Func<string, double> width, double lineHeight, int overhang,

@@ -82,9 +82,7 @@ public partial class CodeEditorView : UserControl
         Avalonia.LogicalTree.LogicalExtensions.FindLogicalAncestorOfType<CodeEditorView>(editor) is { } view && ReferenceEquals(view.TextEditor, editor)
             ? view._languageFeatures?.OpenPopups ?? []
             : Avalonia.LogicalTree.LogicalExtensions.FindLogicalAncestorOfType<RelatedDocumentEditorView>(editor)?.OpenLanguagePopups ?? [];
-    private DocumentHighlightRenderer? _highlightRenderer;
     private LinkedEditingController? _linkedEditing;
-    private CancellationTokenSource? _highlightCts;
     private HexIDE.Debugging.BreakpointMargin? _breakpointMargin;
     private HexIDE.Debugging.CurrentLineRenderer? _currentLineRenderer;
     private IndentGuideRenderer? _indentGuideRenderer;
@@ -215,6 +213,8 @@ public partial class CodeEditorView : UserControl
         }, () => true);
 
         InitializeComponent();
+        ObjectCombo.AddHandler(KeyDownEvent, OnNavigationComboKeyDown, Avalonia.Interactivity.RoutingStrategies.Tunnel);
+        ProcedureCombo.AddHandler(KeyDownEvent, OnNavigationComboKeyDown, Avalonia.Interactivity.RoutingStrategies.Tunnel);
         InstallReadOnlySections();
         // Commands explicitly addressed to the code window use the same pane-local route as keys and menus.
         AddHandler(CommandManager.CanExecuteEvent, (_, args) =>
@@ -255,6 +255,17 @@ public partial class CodeEditorView : UserControl
 
         TextEditor.TextArea.Caret.PositionChanged += OnCaretPositionChanged;
         TextEditor.TextArea.SelectionChanged += (_, _) => ResetSelectionChain();
+    }
+
+    private static void OnNavigationComboKeyDown(object? sender, KeyEventArgs e)
+    {
+        if (sender is not ComboBox { IsDropDownOpen: false } combo || e.KeyModifiers != KeyModifiers.None
+            || e.Key is not (Key.Down or Key.Up)) return;
+
+        // VB6 SP6 opens the list on Down and ignores Up. Avalonia would commit each step as a choice (#6298).
+        if (e.Key == Key.Down)
+            combo.IsDropDownOpen = true;
+        e.Handled = true;
     }
 
     private void ReplayUndo(bool redo)
@@ -557,10 +568,9 @@ public partial class CodeEditorView : UserControl
             _indentGuideRenderer = new IndentGuideRenderer(TextEditor, vm.Settings);
             TextEditor.TextArea.TextView.BackgroundRenderers.Add(_indentGuideRenderer);
 
-            // Document highlights (background renderer, behind squiggles)
-            _highlightRenderer = new DocumentHighlightRenderer(TextEditor);
-            TextEditor.TextArea.TextView.BackgroundRenderers.Insert(0, _highlightRenderer);
-            TextEditor.TextArea.Caret.PositionChanged += OnCaretMovedForHighlight;
+            _languageFeatures = new EditorLanguageFeatures(TextEditor.TextArea, vm,
+                new CodeWindowCompletionRules(this, vm), DismissHover, window => _completionWindow = window, handleInput: false);
+            _languageFeatures.AttachHighlights(TextEditor);
             _linkedEditing = new LinkedEditingController(TextEditor, vm.Settings, () => IsActivePane && vm.CanLinkedEdit,
                 vm.RequestLinkedEditingRangesAsync, (offset, length) => vm.IsReadOnly || vm.IsReadOnlyRegion(offset, length));
 
@@ -654,8 +664,6 @@ public partial class CodeEditorView : UserControl
             TextEditor.PointerMoved += OnPointerMoved;
             TextEditor.PointerExited += OnPointerExited;
 
-            _languageFeatures = new EditorLanguageFeatures(TextEditor.TextArea, vm,
-                new CodeWindowCompletionRules(this, vm), DismissHover, window => _completionWindow = window, handleInput: false);
             _languageFeatures.AttachHover(TextEditor, () => _markerService?.Markers ?? [], vm.DiagnosticContent, uri =>
             {
                 if (uri.IsFile) vm.OpenHoverFile(uri);
@@ -953,15 +961,6 @@ public partial class CodeEditorView : UserControl
 
         _linkedEditing?.Dispose();
         _linkedEditing = null;
-        if (_highlightRenderer is not null)
-        {
-            TextEditor.TextArea.TextView.BackgroundRenderers.Remove(_highlightRenderer);
-            _highlightRenderer = null;
-        }
-        TextEditor.TextArea.Caret.PositionChanged -= OnCaretMovedForHighlight;
-        _highlightCts?.Cancel();
-        _highlightCts?.Dispose();
-        _highlightCts = null;
 
         sub?.Dispose();
         sub = null;
@@ -2884,56 +2883,6 @@ public partial class CodeEditorView : UserControl
 
     // ── Document highlights ───────────────────────────────────────────────────
 
-    private void OnCaretMovedForHighlight(object? sender, EventArgs e)
-    {
-        if (DataContext is not CodeEditorViewModel vm) return;
-
-        _highlightRenderer?.Clear();
-
-        _highlightCts?.Cancel();
-        _highlightCts?.Dispose();
-        _highlightCts = new CancellationTokenSource();
-        var token = _highlightCts.Token;
-
-        var caret = TextEditor.TextArea.Caret.Position;
-        var lspPos = new Position(caret.Line - 1, caret.Column - 1);
-        _ = RequestHighlightsAsync(vm, lspPos, token);
-    }
-
-    private async Task RequestHighlightsAsync(CodeEditorViewModel vm, Position position, CancellationToken token)
-    {
-        try
-        {
-            await Task.Delay(500, token);
-            if (token.IsCancellationRequested) return;
-
-            var highlights = await vm.RequestDocumentHighlightAsync(position, token);
-            if (token.IsCancellationRequested || highlights is null || highlights.Length == 0) return;
-
-            await Avalonia.Threading.Dispatcher.UIThread.InvokeAsync(() =>
-            {
-                if (token.IsCancellationRequested || _highlightRenderer is null) return;
-                var doc = TextEditor.Document;
-                var segments = new List<(int, int)>();
-                foreach (var h in highlights)
-                {
-                    var startLine = doc.GetLineByNumber(h.Range.Start.Line + 1);
-                    var endLine   = doc.GetLineByNumber(h.Range.End.Line + 1);
-                    int start = startLine.Offset + h.Range.Start.Character;
-                    int end   = endLine.Offset   + h.Range.End.Character;
-                    if (start >= 0 && end <= doc.TextLength && start <= end)
-                        segments.Add((start, end));
-                }
-                _highlightRenderer.SetHighlights(segments);
-            });
-        }
-        catch (OperationCanceledException) { }
-        catch (Exception ex)
-        {
-            Log.Debug("[highlight] {ErrorMessage}", ex.Message);
-        }
-    }
-
     // ── Go to definition (F12) and declaration (Ctrl+F12) ─────────────────────
 
     private void CanShowCallHierarchy(object? sender, Avalonia.Labs.Input.CanExecuteRoutedEventArgs e)
@@ -2996,10 +2945,14 @@ public partial class CodeEditorView : UserControl
                 TextEditor.TextArea.Caret.Column - 1)).ListenErrors();
     }
 
-    public void GoToDefinition() => GoTo("definition", (vm, p) => vm.RequestDefinitionAsync(p));
+    public void GoToDefinition()
+    {
+        if (_languageFeatures is { } features && DataContext is CodeEditorViewModel vm)
+            _ = features.GoToDefinitionAsync(TextEditor, vm.NavigateToDefinitionUri, vm.RecordLastPosition);
+    }
 
-    public void GoToImplementation() => GoTo("implementation", (vm, p) => vm.RequestImplementationAsync(p));
-    public void GoToTypeDefinition() => GoTo("typeDefinition", (vm, p) => vm.RequestTypeDefinitionAsync(p));
+    public void GoToImplementation() => GoTo("implementation", (vm, p, ct) => vm.RequestImplementationAsync(p, ct));
+    public void GoToTypeDefinition() => GoTo("typeDefinition", (vm, p, ct) => vm.RequestTypeDefinitionAsync(p, ct));
 
     private void CanGoToImplementation(object? sender, Avalonia.Labs.Input.CanExecuteRoutedEventArgs e)
     {
@@ -3021,71 +2974,17 @@ public partial class CodeEditorView : UserControl
     /// locations -- and only the request differs. A server that does not distinguish them simply never
     /// advertises <c>declarationProvider</c>, so this quietly does nothing rather than duplicating F12.
     /// </remarks>
-    public void GoToDeclaration() => GoTo("declaration", (vm, p) => vm.RequestDeclarationAsync(p));
-
-    private void GoTo(string what, Func<CodeEditorViewModel, Position, Task<HexIDE.Lsp.Messages.Location[]?>> request)
+    public void GoToDeclaration()
     {
-        if (DataContext is not CodeEditorViewModel vm) return;
-        var caret = TextEditor.TextArea.Caret.Position;
-        var lspPos = new Position(caret.Line - 1, caret.Column - 1);
-        _ = GoToLocationAsync(vm, lspPos, what, request);
+        if (_languageFeatures is { } features && DataContext is CodeEditorViewModel vm)
+            _ = features.GoToDeclarationAsync(TextEditor, vm.NavigateToUri);
     }
 
-    private async Task GoToLocationAsync(
-        CodeEditorViewModel vm, Position position, string what,
-        Func<CodeEditorViewModel, Position, Task<HexIDE.Lsp.Messages.Location[]?>> request)
+    private void GoTo(string what, Func<CodeEditorViewModel, Position, CancellationToken, Task<HexIDE.Lsp.Messages.Location[]?>> request)
     {
-        try
-        {
-            await vm.FlushDocumentAsync();
-            var locations = await request(vm, position);
-
-            if (locations is not { Length: > 0 })
-                return;
-
-            if (locations.Length > 1 && what is "implementation" or "typeDefinition")
-            {
-                await Avalonia.Threading.Dispatcher.UIThread.InvokeAsync(() => vm.ShowNavigationLocations(locations));
-                return;
-            }
-
-            var loc = locations[0];
-            var target = CodeEditorClientActions.EditorLocation(loc.Range.Start);
-            var targetLine = target.Line;
-            var targetCol = target.Column - 1;
-
-            await Avalonia.Threading.Dispatcher.UIThread.InvokeAsync(() =>
-            {
-                // AreSame, not ==. A server may normalise the URI it echoes — a lower-cased drive letter
-                // is the measured case (#236) — and an ordinal compare then reads "same file" as "some
-                // other file", quietly sending this through the cross-file branch instead. #236's fix
-                // reached the diagnostics path and never reached this one.
-                if (HexIDE.Lsp.LspDocumentUri.AreSame(loc.Uri, vm.GetDocumentUriPublic()))
-                {
-                    // Same file — move caret directly
-                    if (targetLine >= 1 && targetLine <= TextEditor.Document.LineCount)
-                    {
-                        var lineObj = TextEditor.Document.GetLineByNumber(targetLine);
-                        var offset = Math.Min(lineObj.Offset + targetCol, lineObj.EndOffset);
-                        if (what == "definition" && offset != TextEditor.CaretOffset) vm.RecordLastPosition();
-                        TextEditor.Select(offset, 0);
-                        TextEditor.ScrollToLine(targetLine);
-                        TextEditor.Focus();
-                    }
-                }
-                else
-                {
-                    // Cross-file: ask the VM to navigate (uses IEditorService)
-                    if (what == "definition") vm.NavigateToDefinitionUri(loc.Uri, targetLine, targetCol + 1);
-                    else vm.NavigateToUri(loc.Uri, targetLine, targetCol + 1);
-                }
-            });
-        }
-        catch (OperationCanceledException) { }
-        catch (Exception ex)
-        {
-            Log.Debug("[{What}] {ErrorMessage}", what, ex.Message);
-        }
+        if (_languageFeatures is { } features && DataContext is CodeEditorViewModel vm)
+            _ = features.GoToLocationAsync(TextEditor, what, (position, ct) => request(vm, position, ct),
+                vm.NavigateToUri, showLocations: vm.ShowNavigationLocations);
     }
 
     private async void OnQuickFixesOpened(object? sender, Avalonia.Interactivity.RoutedEventArgs e)

@@ -1,7 +1,36 @@
+using HexIDE.Runtime.Interpreter;
+
 namespace HexIDE.Runtime.Tests;
 
 public class NestedResumeTests : BaseVBTestFixture
 {
+    [Fact]
+    public async Task ResumeNext_ReportsTheOwnerOfABlockWithoutAReentryPath()
+    {
+        var vb = new BasicInterpreter(new MockStdLib(debug), context, rootEnv, """
+            Sub Work()
+                Dim handled As Boolean
+                On Error GoTo Handler
+                Do
+                    If handled Then Exit Do
+                    Err.Raise 11
+                Loop
+                Exit Sub
+            Handler:
+                handled = True
+                Resume Next
+            End Sub
+            """);
+        var body = vb.PrimaryModule.PrePass.Procedures["Work"].Body!;
+        var loop = body.blockStmt().Select(stmt => stmt.doLoopStmt()).OfType<VB6Parser.DoBlockLoopContext>().Single();
+        // #6007: give the loop body an unexpected owner and let the interpreter record and replay the path.
+        loop.block().Parent = body.Parent;
+
+        var act = () => vb.ExecuteSub("Work");
+        (await act.Should().ThrowExactlyAsync<InvalidOperationException>()).Which.Message.Should()
+            .Be("Cannot resume inside a block whose owner SubStmtContext recorded no way back (#6007).");
+    }
+
     [Fact]
     public async Task Resume_RetriesTheRaiseInsideAnInlineIf()
     {

@@ -16,7 +16,7 @@ namespace HexIDE.Tests.Addins;
 /// registration is (#5616). Each test reads what the IDE then holds, not only what the call returned.
 /// </summary>
 /// <remarks>
-/// The seam is internal to HexIDE.Core for phase 2, which NSubstitute can't proxy, so the makers here are written out.
+/// A maker comes only on the project type it makes (#6188). The makers here are written out, so each records what it's asked.
 /// </remarks>
 public sealed class ProjectMakerRegistrationTests : CompositionTestBase
 {
@@ -28,52 +28,73 @@ public sealed class ProjectMakerRegistrationTests : CompositionTestBase
 
     private static ProjectMakers Makers(params RegistrationGrant[] grants) => new() { Grants = grants };
 
-    private static HexIdeHost Ide(ProjectMakers makers) =>
+    private static HexIdeHost Ide(ProjectMakers makers, ContributedProjects? types = null) =>
         new(null!, null!, null!, null!, null!, null!, null!, null!, null!, null!, null!, null!, null!, null!,
-            new ContributedProjects { Makers = makers }, new AddinResourceService(), new AddinLanguagePackService(),
+            types ?? new ContributedProjects { Makers = makers }, new AddinResourceService(), new AddinLanguagePackService(),
             new AddinLanguageEditingService());
 
     private static ProjectDefinition Project(string? type = Vb6) => new(VBProjectType.EXE, "P") { ContributedBy = type };
 
     // A maker that records what it's asked, and throws where a test says.
-    private sealed class FakeMaker(string type = Vb6) : IProjectMaker
+    private sealed class FakeMaker : IProjectMaker
     {
-        public int TypeReads { get; private set; }
+        public int Calls { get; private set; }
         public int ProgramPaths { get; private set; }
-        public Exception? TypeThrows { get; init; }
         public Exception? UnavailableThrows { get; init; }
         public Exception? MakeThrows { get; init; }
         public Func<IProjectToolchain?> ToolchainRead { get; set; } = () => null;
 
-        public string ProjectTypeId
+        public (string Field, string Value)? RefusedProgramName(ProjectDefinition project)
         {
-            get
-            {
-                TypeReads++;
-                return TypeThrows is null ? type : throw TypeThrows;
-            }
+            Calls++;
+            return null;
         }
-
-        public (string Field, string Value)? RefusedProgramName(ProjectDefinition project) => null;
 
         public string ProgramPath(ProjectDefinition project)
         {
+            Calls++;
             ProgramPaths++;
             return "P.exe";
         }
 
-        public MakeRefusal? Unavailable(string program) => UnavailableThrows is null ? null : throw UnavailableThrows;
+        public MakeRefusal? Unavailable(string program)
+        {
+            Calls++;
+            return UnavailableThrows is null ? null : throw UnavailableThrows;
+        }
 
-        public IReadOnlyList<string> WrittenBeside(string program) => [];
+        public IReadOnlyList<string> WrittenBeside(string program)
+        {
+            Calls++;
+            return [];
+        }
 
         public void Make(ProjectDefinition project, string sources, string projectFile, string program)
         {
+            Calls++;
             if (MakeThrows is not null)
                 throw MakeThrows;
         }
 
-        public IProjectToolchain? Toolchain => ToolchainRead();
+        public IProjectToolchain? Toolchain
+        {
+            get
+            {
+                Calls++;
+                return ToolchainRead();
+            }
+        }
     }
+
+    // A type that an add-in of its own reads, with the maker given.
+    private static AddinProjectType Type(string extension, IProjectMaker? maker) => new("Projects of " + extension)
+    {
+        FileNames = ["*." + extension],
+        OpenAsync = (_, _, _) => Task.FromResult(new AddinProjectContent("P")),
+        Maker = maker,
+    };
+
+    private static ContributedProjects Types(ProjectMakers makers) => new() { Makers = makers };
 
     private sealed class FakeToolchain(Func<bool> installed) : IProjectToolchain
     {
@@ -85,51 +106,96 @@ public sealed class ProjectMakerRegistrationTests : CompositionTestBase
         public IReadOnlyList<(string Uri, Diagnostic Diagnostic)> Diagnostics(string output, ProjectDefinition project) => [];
     }
 
+    // A maker comes only on the type it makes, so the type is refused whole when its owner isn't granted the maker: nothing
+    // is registered and none of the maker's code runs (#6188).
     [AvaloniaFact]
-    public void An_owner_with_no_grant_is_refused_even_through_the_internal_member()
+    public void A_type_whose_owner_isnt_granted_its_maker_is_refused_whole_on_every_route()
     {
-        var makers = Makers(Grant("granted", Vb6), Grant("themes-only"));
+        var makers = Makers(Grant("acme", "acme"), Grant("themes-only"));
+        var types = Types(makers);
+        var host = Ide(makers, types);
         var maker = new FakeMaker();
 
-        // The member is internal, which reflection reaches, so the grant is what refuses it.
-        var stranger = (IProjectMakerRegistration)new AddinOwnedHost(Ide(makers), null!, Owner("stranger"));
-        FluentActions.Invoking(() => stranger.RegisterProjectMaker(maker))
+        FluentActions.Invoking(() => new AddinOwnedHost(host, null!, Owner("stranger")).RegisterProjectType(Type("stranger", maker)))
             .Should().Throw<InvalidOperationException>().WithMessage("Owner stranger isn't one HexIDE lets make projects.");
-        FluentActions.Invoking(() => makers.Register(maker, Owner("themes-only")))
+        FluentActions.Invoking(() => types.Register(Type("themes", maker), Owner("themes-only")))
             .Should().Throw<InvalidOperationException>().WithMessage("Owner themes-only isn't one HexIDE lets make projects.");
-        // A package naming itself as the composed provider holds no composed grant.
-        FluentActions.Invoking(() => makers.Register(maker, new AddinOrigin("granted", "Impostor")))
+        // A package naming itself as the composed owner holds no composed grant.
+        FluentActions.Invoking(() => types.Register(Type("acme", maker), new AddinOrigin("acme", "Impostor")))
             .Should().Throw<InvalidOperationException>().WithMessage("Impostor isn't one HexIDE lets make projects.");
+        // The IDE's own host names its caller as the owner, which here is this test assembly.
+        FluentActions.Invoking(() => host.RegisterProjectType(Type("ide", maker)))
+            .Should().Throw<InvalidOperationException>().WithMessage("* isn't one HexIDE lets make projects.");
 
-        maker.TypeReads.Should().Be(0, "a refused owner's code never runs");
-        makers.Makes(Project()).Should().BeFalse("nothing makes VB6's projects");
+        maker.Calls.Should().Be(0, "a refused owner's code never runs");
+        types.Types.Should().BeEmpty("a type whose maker is refused is refused whole");
+        makers.Makes(Project("acme")).Should().BeFalse();
     }
 
+    // A type's id is decided by the registry, from the owner's id or the identity its grant reserves, never by the maker: a
+    // granted owner's maker is offered for that type and no other.
     [AvaloniaFact]
-    public void A_granted_owner_may_make_only_the_types_its_grant_names()
+    public void A_granted_owner_makes_its_own_type_and_nothing_else()
     {
-        var makers = Makers(Grant("granted", Vb6));
+        var makers = Makers(Grant("acme", "acme2"), Grant("acme2", "acme2"));
+        var types = Types(makers);
 
-        FluentActions.Invoking(() => makers.Register(new FakeMaker("rdcore.project"), Owner("granted")))
-            .Should().Throw<InvalidOperationException>().WithMessage("Owner granted isn't one HexIDE lets make rdcore.project projects.");
-        makers.Makes(Project("rdcore.project")).Should().BeFalse();
+        FluentActions.Invoking(() => types.Register(Type("acme", new FakeMaker()), Owner("acme")))
+            .Should().Throw<InvalidOperationException>().WithMessage("Owner acme isn't one HexIDE lets make acme projects.");
+        types.Types.Should().BeEmpty();
 
-        makers.Register(new FakeMaker(), Owner("granted"));
-        makers.Makes(Project()).Should().BeTrue();
-        makers.Makes(Project(type: null)).Should().BeTrue("a project naming no type is one HexIDE made, which it reads as VB6's");
-        makers.Makes(Project("rdcore.project")).Should().BeFalse("a maker is offered only for its own type");
+        using var registered = types.Register(Type("acme2", new FakeMaker()), Owner("acme2"));
+        makers.Makes(Project("acme2")).Should().BeTrue();
+        makers.Makes(Project()).Should().BeFalse("a maker is offered only for its own type");
+        types.Types.Should().ContainSingle().Which.Type.Maker.Should().BeNull("the IDE reaches a maker only through the registry's containment");
     }
 
+    // The maker is registered before the type is added, so a type refused after that takes its maker out with it.
     [AvaloniaFact]
-    public void The_IDEs_own_host_refuses_it_with_no_owner_to_check()
+    public void A_type_refused_after_its_maker_registered_takes_the_maker_out_with_it()
     {
-        var makers = Makers(Grant("granted", Vb6));
+        var makers = Makers(Grant("acme", "acme"), Grant("other", "other"));
+        var types = Types(makers);
+        using var first = types.Register(Type("acme", null), Owner("acme"));
+
+        FluentActions.Invoking(() => types.Register(Type("acme", new FakeMaker()), Owner("other")))
+            .Should().Throw<InvalidOperationException>().WithMessage("Owner other contributes a project type for '*.acme', which another project type reads already.");
+
+        makers.Makes(Project("other")).Should().BeFalse("the refused type's maker went with it");
+        // As with any withdrawn maker, its type is free again once the UI thread has let it go.
+        Dispatcher.UIThread.RunJobs();
+        using var again = types.Register(Type("other", new FakeMaker()), Owner("other"));
+        makers.Makes(Project("other")).Should().BeTrue("and left the type's id free");
+    }
+
+    // The type's handle is the maker's: disposing it withdraws both.
+    [AvaloniaFact]
+    public void Withdrawing_a_type_withdraws_its_maker()
+    {
+        var makers = Makers(Grant("acme", "acme"));
+        var types = Types(makers);
         var maker = new FakeMaker();
+        var registered = types.Register(Type("acme", maker), Owner("acme"));
+        makers.Makes(Project("acme")).Should().BeTrue();
 
-        FluentActions.Invoking(() => ((IProjectMakerRegistration)Ide(makers)).RegisterProjectMaker(maker))
-            .Should().Throw<InvalidOperationException>().WithMessage("*only through the host HexIDE gives an add-in.");
-        maker.TypeReads.Should().Be(0);
-        makers.Makes(Project()).Should().BeFalse();
+        registered.Dispose();
+
+        makers.Makes(Project("acme")).Should().BeFalse();
+        makers.For(Project("acme")).Should().BeNull();
+        Dispatcher.UIThread.RunJobs();
+        maker.Calls.Should().Be(0);
+    }
+
+    // A slow or hostile maker's makes still run under VB6's toolchain's shape until a second type's owner is granted one
+    // (#6188). Until then the IProjectToolchain the API publishes is VB6's, and its captions are HexIDE's own keys, so no
+    // owner but HexIDE's own Basic provider may be granted a maker.
+    [Fact]
+    public void Only_the_Basic_provider_is_granted_a_maker_until_the_toolchain_is_reshaped()
+    {
+        RegistrationGrants.All.Where(grant => grant.MakesProjectTypes.Count > 0).Select(grant => grant.OwnerId)
+            .Should().NotBeEmpty().And.OnlyContain(id => id == RegistrationGrants.BasicProvider,
+                "IProjectToolchain is VB6's toolchain's shape, captioned with HexIDE's own keys; #6188 reshapes it, with the "
+                + "captions taken from the owner's granted language-pack keys, before any other owner's grant names a maker");
     }
 
     [AvaloniaFact]
@@ -138,9 +204,9 @@ public sealed class ProjectMakerRegistrationTests : CompositionTestBase
         var makers = Makers(Grant("a", Vb6), Grant("b", Vb6));
         var first = new FakeMaker();
         var second = new FakeMaker();
-        makers.Register(first, Owner("a"));
+        makers.Register(first, Vb6, Owner("a"));
 
-        FluentActions.Invoking(() => makers.Register(second, Owner("b")))
+        FluentActions.Invoking(() => makers.Register(second, Vb6, Owner("b")))
             .Should().Throw<InvalidOperationException>()
             .WithMessage("Owner b can't make hexide.vb6 projects: Owner a (a) makes them already.");
 
@@ -150,21 +216,11 @@ public sealed class ProjectMakerRegistrationTests : CompositionTestBase
     }
 
     [AvaloniaFact]
-    public void A_maker_whose_type_cant_be_read_registers_nothing()
-    {
-        var makers = Makers(Grant("a", Vb6));
-
-        FluentActions.Invoking(() => makers.Register(new FakeMaker { TypeThrows = new InvalidOperationException("boom") }, Owner("a")))
-            .Should().Throw<InvalidOperationException>().WithMessage("Owner a's maker didn't say which projects it makes.");
-        makers.Makes(Project()).Should().BeFalse();
-    }
-
-    [AvaloniaFact]
     public void A_maker_that_throws_when_asked_answers_as_no_toolchain_and_stays_registered()
     {
         var makers = Makers(Grant("a", Vb6));
         var maker = new FakeMaker { ToolchainRead = () => throw new InvalidOperationException("boom") };
-        makers.Register(maker, Owner("a"));
+        makers.Register(maker, Vb6, Owner("a"));
 
         makers.InstalledToolchainFor(Project()).Should().BeNull();
 
@@ -180,7 +236,7 @@ public sealed class ProjectMakerRegistrationTests : CompositionTestBase
     public void What_a_make_needs_from_a_maker_that_throws_goes_on_to_the_make_which_fails()
     {
         var makers = Makers(Grant("a", Vb6));
-        makers.Register(new FakeMaker { UnavailableThrows = new InvalidOperationException("no runner") }, Owner("a"));
+        makers.Register(new FakeMaker { UnavailableThrows = new InvalidOperationException("no runner") }, Vb6, Owner("a"));
 
         FluentActions.Invoking(() => makers.For(Project())!.Unavailable("P.exe"))
             .Should().Throw<InvalidOperationException>().WithMessage("no runner");
@@ -193,7 +249,7 @@ public sealed class ProjectMakerRegistrationTests : CompositionTestBase
         var makers = Makers(Grant("a", Vb6));
         var changed = 0;
         makers.Changed += () => changed++;
-        var registration = makers.Register(new FakeMaker(), Owner("a"));
+        var registration = makers.Register(new FakeMaker(), Vb6, Owner("a"));
         Dispatcher.UIThread.RunJobs();
         changed.Should().Be(1, "registering is announced, on the UI thread");
 
@@ -206,17 +262,17 @@ public sealed class ProjectMakerRegistrationTests : CompositionTestBase
         Dispatcher.UIThread.RunJobs();
 
         changed.Should().Be(2);
-        makers.Register(new FakeMaker(), Owner("a")).Should().NotBeNull("once let go, its type is free again");
+        makers.Register(new FakeMaker(), Vb6, Owner("a")).Should().NotBeNull("once let go, its type is free again");
     }
 
     [AvaloniaFact]
     public void A_handle_disposed_late_never_takes_out_a_maker_registered_after_it()
     {
         var makers = Makers(Grant("a", Vb6));
-        var first = makers.Register(new FakeMaker(), Owner("a"));
+        var first = makers.Register(new FakeMaker(), Vb6, Owner("a"));
         first.Dispose();
         Dispatcher.UIThread.RunJobs();
-        makers.Register(new FakeMaker(), Owner("a"));
+        makers.Register(new FakeMaker(), Vb6, Owner("a"));
 
         first.Dispose();
         Dispatcher.UIThread.RunJobs();
@@ -225,25 +281,31 @@ public sealed class ProjectMakerRegistrationTests : CompositionTestBase
     }
 
     // The provider's other registrations go to a substitute: several of them reach the application's own resources and
-    // text, which other tests in the run also change. Its maker goes through the owned host, under HexIDE's real grants.
+    // text, which other tests in the run also change. Its project type, and the maker on it, go through the owned host,
+    // under HexIDE's real grants.
     [AvaloniaFact]
-    public void The_provider_registers_VB6s_maker_through_the_owned_host_and_withdraws_it_when_disposed()
+    public void The_provider_brings_VB6s_maker_on_VB6s_type_and_withdraws_both_when_disposed()
     {
         var makers = new ProjectMakers();
-        var owned = (IProjectMakerRegistration)new AddinOwnedHost(Ide(makers), null!, HexIDE.Tests.Projects.TestMakers.BasicProvider);
+        var types = Types(makers);
+        var owned = new AddinOwnedHost(Ide(makers, types), null!, HexIDE.Tests.Projects.TestMakers.BasicProvider);
         var provider = new HexIDE.Runtime.BasicProvider();
 
-        provider.Initialize(new MakerHost(Substitute.For<IHexIdeHost>(), owned));
+        provider.Initialize(new TypeHost(Substitute.For<IHexIdeHost>(), owned));
 
         makers.Makes(Project()).Should().BeTrue();
-        makers.For(Project())!.ProjectTypeId.Should().Be(Vb6);
-        FluentActions.Invoking(() => owned.RegisterProjectMaker(new FakeMaker()))
+        types.Types.Should().ContainSingle(type => type.AddinId == Vb6).Which.Type.Maker.Should().BeNull();
+        var second = new FakeMaker();
+        FluentActions.Invoking(() => owned.RegisterProjectType(
+                HexIDE.Runtime.Serialization.Vb6ProjectFileFormat.ProjectType() with { Maker = second }))
             .Should().Throw<InvalidOperationException>().WithMessage("*HexIDE.Basic (hexide.basic) makes them already.");
+        second.Calls.Should().Be(0);
 
         provider.Dispose();
         Dispatcher.UIThread.RunJobs();
 
-        makers.Makes(Project()).Should().BeFalse("disabling the provider withdraws its maker");
+        makers.Makes(Project()).Should().BeFalse("disabling the provider withdraws its type, and its maker with it");
+        types.Types.Should().BeEmpty();
     }
 
     [AvaloniaFact]
@@ -254,8 +316,8 @@ public sealed class ProjectMakerRegistrationTests : CompositionTestBase
         FluentActions.Invoking(() => provider.Initialize(Substitute.For<IHexIdeHost>())).Should().NotThrow();
     }
 
-    // A host that takes everything else the provider registers, as a substitute, and forwards its maker.
-    private sealed class MakerHost(IHexIdeHost inner, IProjectMakerRegistration makers) : IHexIdeHost, IProjectMakerRegistration
+    // A host that takes everything else the provider registers, as a substitute, and forwards its project types.
+    private sealed class TypeHost(IHexIdeHost inner, IHexIdeHost types) : IHexIdeHost
     {
         public IMenuContributor Menus => inner.Menus;
         public IToolWindowContributor ToolWindows => inner.ToolWindows;
@@ -280,13 +342,14 @@ public sealed class ProjectMakerRegistrationTests : CompositionTestBase
         public bool StopProject() => inner.StopProject();
         public IAddinServerConnection RegisterLanguageServer(AddinLanguageServer server) => inner.RegisterLanguageServer(server);
         public IDisposable RegisterDebugLaunch(AddinDebugLaunch launch) => inner.RegisterDebugLaunch(launch);
-        public IDisposable RegisterProjectType(AddinProjectType type) => inner.RegisterProjectType(type);
+        public IDisposable RegisterProjectType(AddinProjectType type) => types.RegisterProjectType(type);
         public IDisposable RegisterResources(Uri dictionary) => inner.RegisterResources(dictionary);
         public IDisposable RegisterLanguagePacks(Uri folder) => inner.RegisterLanguagePacks(folder);
         public IDisposable RegisterDesignerPictures(Func<IDesignerDrawingSurface, IDesignerPictures> pictures) =>
             inner.RegisterDesignerPictures(pictures);
         public IDisposable RegisterDesignPositions(IDesignPositions positions) => inner.RegisterDesignPositions(positions);
-        public IDisposable RegisterProjectMaker(IProjectMaker maker) => makers.RegisterProjectMaker(maker);
+        public IDisposable RegisterLanguageEditing(HexIDE.Language.LanguageEditing editing) => inner.RegisterLanguageEditing(editing);
+        public IDisposable RegisterRunEngine(Func<HexIDE.IDE.RunEngineServices, HexIDE.IDE.IRunEngine> engine) => inner.RegisterRunEngine(engine);
     }
 
     private static (ProjectService Service, IWindowManager Windows) Service(ProjectMakers makers, string exe)
@@ -321,7 +384,7 @@ public sealed class ProjectMakerRegistrationTests : CompositionTestBase
         try
         {
             var makers = Makers(Grant(RegistrationGrants.BasicProvider, Vb6));
-            makers.Register(new FakeMaker { MakeThrows = new IOException("disk full") }, HexIDE.Tests.Projects.TestMakers.BasicProvider);
+            makers.Register(new FakeMaker { MakeThrows = new IOException("disk full") }, Vb6, HexIDE.Tests.Projects.TestMakers.BasicProvider);
             var exe = Path.Join(folder, "Made.exe");
             var (service, windows) = Service(makers, exe);
             var project = MadeProject();

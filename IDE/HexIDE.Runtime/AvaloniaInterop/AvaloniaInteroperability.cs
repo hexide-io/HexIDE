@@ -190,10 +190,12 @@ public static class AvaloniaInteroperability
         // A Label's BackStyle can be set by a program, as VB6 measured (#795): opaque, then a BackColor paints. Bound,
         // because without it the assignment was a trappable 461 that On Error Resume Next swallowed, and the
         // transparent-Label rule then dropped the BackColor that followed, a wrong value with no error.
-        Register<VBLabel, VBBorder>(VBProperties.BorderStyleProperty, VBLabel.BorderStyleProperty);
+        Register<VBLabel, VBBorder>(VBProperties.BorderStyleProperty, label => label.BorderStyle, LabelAutoSize.SetBorderStyle);
+        Register<VBLabel, bool>(VBProperties.WordWrapProperty, label => label.WordWrap, LabelAutoSize.SetWordWrap);
         Register<VBLabel, BackStyles>(VBProperties.BackStyleProperty, VBLabel.BackStyleProperty);
         Register<VBLabel, VBTextAlignment>(VBProperties.AlignmentProperty, VBLabel.AlignmentProperty);
         Register<VBLabel, VBAppearance>(VBProperties.AppearanceProperty, VBLabel.AppearanceProperty);
+        Register<VBLabel, bool>(VBProperties.UseMnemonicProperty, VBLabel.RecognizesAccessKeyProperty);
         Register<VBCheckBox, VBCheckValue>(VBProperties.CheckValueProperty, VBCheckBox.ValueProperty);
 
         // The registration whose absence was #95: without a line here `Option1.Value` resolves to nothing and
@@ -204,7 +206,7 @@ public static class AvaloniaInteroperability
         // Shape's measured default reads and Object writes (#790, oracle PR #5194).
         Register<VBShape, ShapeTypes>(VBProperties.ShapeProperty, VBShape.ShapeTypeProperty);
 
-        Register<VBCommandButton, VBButtonStyle>(VBProperties.ButtonStyleProperty, button => button.Style,
+        Register<VBCommandButton, VBButtonStyle>(CommandButtonProperties.ButtonStyleProperty, button => button.Style,
             (_, _) => throw TextBoxMembers.ReadOnlyAtRunTime("Style"));
         Register<VBCommandButton, bool>(VBProperties.DefaultProperty, button => button.Default, (button, value) => button.Default = value);
         Register<VBCommandButton, bool>(VBProperties.CancelProperty, button => button.Cancel, (button, value) => button.Cancel = value);

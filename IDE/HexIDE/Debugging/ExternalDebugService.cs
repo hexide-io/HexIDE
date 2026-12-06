@@ -492,13 +492,28 @@ public sealed partial class ExternalDebugService(ConversationLog capture, ILocal
         }
         catch (OperationCanceledException exception) when (deadline.IsCancellationRequested)
         {
-            Serilog.Log.Warning(exception, "Debug adapter did not answer End before the disconnect deadline.");
+            if (current.DisconnectOutcome is null)
+                Serilog.Log.Warning(exception, "Debug adapter did not answer End before the disconnect deadline.");
         }
         catch (Exception exception)
         {
             Serilog.Log.Warning(exception, "Debug adapter disconnect failed while ending the session.");
         }
-        finally { await current.DisposeAsync(); }
+        finally
+        {
+            switch (current.DisconnectOutcome)
+            {
+                case DapDisconnectOutcome.UnansweredAfterTermination:
+                    Serilog.Log.Information("Debug adapter {Adapter} did not answer disconnect; its input was closed.",
+                        Connection!.DisplayName);
+                    break;
+                case DapDisconnectOutcome.UnansweredBeforeTermination:
+                    Serilog.Log.Warning("Debug adapter {Adapter} did not answer disconnect; its input was closed, and the debuggee's end was not confirmed.",
+                        Connection!.DisplayName);
+                    break;
+            }
+            await current.DisposeAsync();
+        }
     }
 
     private void UpdateConnection()

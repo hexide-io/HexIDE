@@ -101,3 +101,82 @@ in its status bar, because a silent no-op reads as a broken tool (#5948).
 under it. But a form HexIDE writes 25 or more levels deep fails in VB6: it loads with an error, loses a control and
 everything inside it, and builds a program that crashes. #5948 matches VB6 at load and stops HexIDE's designer from
 writing such a form.
+
+## Past level 24 in other roots, and what a drop leaves behind (2026-12-01, #6016, `/make` and IDE, SP6)
+
+**The question.** #6004 made HexIDE's load drop what VB6 drops from a form. It decided more cases by reasoning, listed
+in #6016:
+- other roots;
+- a control HexIDE doesn't model;
+- two drops;
+- a dropped control's `.frx` record;
+- the tab order and the code after a drop;
+- where the drop lines sit among the other load errors.
+
+What does VB6 do in each?
+
+**The probe.** VB6.EXE 6.00.9782 (SP6) in the oracle VM.
+- **The `/make` cases** were built native, as above, and the result is each build's `.log`.
+- **The IDE cases** were opened in a fresh vb6.exe, which said "Errors during load". After OK, the probe dirtied the code
+  window and pressed Ctrl+S, which opened Save As.
+- **Where Save As wrote:** the dialog opened on a folder that UAC redirects, so the saved files were read from
+  `AppData\Local\VirtualStore\Windows\SysWOW64`.
+- **The chains** are PictureBoxes, each `Begin` inside the last, as above.
+
+**Other roots and controls, `/make`:**
+
+| Case | Load log | Build |
+|---|---|---|
+| A UserControl holding a 25-deep chain | `UserControl1.log`: `Line 159: Maximum nesting level for controls exceeded with PictureBox25.` | `p.ocx` built, with `Startup="(None)"` |
+| A PropertyPage holding a 25-deep chain | `PropertyPage1.log`: `Line 161: Maximum nesting level for controls exceeded with PictureBox25.` | failed with "Sub Main() doesn't exist": the project had no `Startup` line, so this row says nothing about the build |
+| An MDIForm holding a 25-deep chain, its first box `Align = 1` | `MDIForm1.log`: `Line 161: Maximum nesting level for controls exceeded with PictureBox25.` | `p.exe` built |
+| The same MDIForm, 24 deep | none | `p.exe` built |
+| A form with 24 PictureBoxes and an MSComctlLib `ProgressBar` inside the last, at level 25 | `Form1.log`: `Line 166: Maximum nesting level for controls exceeded with ProgressBar1.` | `p.exe` built, the build also printing "Errors occurred during load." |
+| A form with 24 PictureBoxes and two CommandButtons inside the last | `Line 162: Maximum nesting level for controls exceeded with Command1.`, then `Line 170: Maximum nesting level for controls exceeded with Command2.` | `p.exe` built |
+
+**Where the nesting line sits among other load errors, `/make`.** Each form here also held an unknown property:
+`Bogus1 = 1` on the form's own line 4, and `Bogus2 = 2` on Command9, a CommandButton after the chain.
+
+| Chain | `Form1.log`, in order |
+|---|---|
+| none | `Line 4: The property name Bogus1 in Form1 is invalid.`, then `Line 13: The property name Bogus2 in Command9 is invalid.` |
+| 24 deep | `Line 4` (Bogus1), then `Line 181` (Bogus2) |
+| 25 deep | `Line 162: Maximum nesting level for controls exceeded with PictureBox25.`, then `Line 4` (Bogus1), then `Line 188` (Bogus2) |
+| 25 deep, with only `Bogus2` | `Line 161` (PictureBox25), then `Line 187` (Bogus2) |
+
+`/make` refuses a form with an unknown property ("could not be loaded"), so all four builds failed for that reason.
+
+**What a drop leaves behind, in the IDE:**
+- **The tab order.** PictureBox1 to PictureBox25 held TabIndex 0 to 24, and Command8 and Command9, on the form after
+  the chain, held 25 and 26. Saved after the drop:
+  - PictureBox1 to PictureBox24 kept 0 to 23;
+  - Command8 kept 25;
+  - Command9 took 24.
+
+  That's the load rule on the TabIndex page ("What a form's saved TabIndexes become when it loads", #4843), with the
+  controls counted after the drop. 25 is within 0 to 25 and free, so Command8 keeps it. 26 is out of range, so Command9
+  takes 24, the smallest number free.
+- **The code.** `PictureBox25_Click` stayed in the saved file's code as it was, beside `Command9_Click`.
+- **The `.frx`.** TextBox25, a multiline TextBox at level 25, cited record `0000` of `Form1.frx`, "Hello". Text9, on
+  the form, cited `0006`, "World". Saved as `Form1c.frm`:
+  - `Form1c.frx` held 6 bytes, the "World" record alone;
+  - Text9 cited `"Form1c.frx":0000`;
+  - Text9's TabIndex went from 25 to 24, by the same rule.
+
+**What it shows:**
+- **Every root has the form's limit.** A UserControl, a PropertyPage and an MDIForm each logged the form's message for a
+  control at level 25. The UserControl and the MDIForm built, as a form does.
+- **A control HexIDE doesn't model is dropped like any other,** and logged by its own name.
+- **Each control at level 25 gets its own line,** in file order.
+- **The nesting lines come first.** With a 25-deep chain, the nesting line came before the form's own line-4 error.
+  With a 24-deep chain, the two property errors came in file order.
+- **A drop leaves nothing in the `.frx`.** The save writes the kept controls' records alone, renumbers their
+  citations, and renumbers the tab order by the load rule. The dropped control's code stays.
+- **This answers two of the 11-30 section's open items:** a UserControl, as the root rather than a container, and the
+  dropped control's code.
+
+### Not measured
+
+- **A dropped control whose `.frx` record is a picture.** A text record was used.
+- **A TabStrip at level 25 with saved tabs.** An OCX control at level 25 was measured: the ProgressBar.
+- **A UserControl, PropertyPage or MDIForm opened in the IDE,** rather than built.

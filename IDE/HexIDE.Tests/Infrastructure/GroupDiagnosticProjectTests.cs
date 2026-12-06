@@ -1,4 +1,6 @@
 using System.IO;
+using System.Text.Json;
+using AwesomeAssertions.Execution;
 using HexIDE.Conversations;
 using HexIDE.Desktop.Server;
 using HexIDE.IDE;
@@ -65,6 +67,60 @@ public class GroupDiagnosticProjectTests
             item.Project.Should().Be(previous.Project, "single-project replies retain their existing values");
             item.Document.Should().Be(previous.Name);
         }
+    }
+
+    [AvaloniaTheory]
+    [InlineData(true, true)]
+    [InlineData(true, false)]
+    [InlineData(false, true)]
+    [InlineData(false, false)]
+    public async Task ToolReportsDiagnosticTagsAndExplainsUnnecessaryHints(bool tagged, bool serverStarted)
+    {
+        var projects = new ProjectManager(Substitute.For<IEditorService>(), Substitute.For<IEventBus>());
+        var client = Substitute.For<ILspClient>();
+        await using var capture = new ConversationLog();
+        if (serverStarted) capture.Arm("rdcore", true);
+        using var context = new IdeContext(projects, Substitute.For<IDocumentDockService>(), client,
+            null!, null!, null!, null!, null!, null!, null!, null!, null!, null!, null!, null!,
+            capture, null!, null!, null!);
+        var diagnostic = Problem() with { Severity = DiagnosticSeverity.Hint, Tags = tagged ? [1] : null };
+        client.DiagnosticsPublished += Raise.Event<EventHandler<PublishDiagnosticsParams>>(client,
+            new PublishDiagnosticsParams("file:///project/Module1.bas", [diagnostic]));
+
+        var reply = await new HexIdeTools(context).GetDiagnosticsAsync(TestContext.Current.CancellationToken);
+        var json = JsonSerializer.SerializeToElement(reply, ReplyJson.Options);
+        var item = json.GetProperty("diagnostics").EnumerateArray().Should().ContainSingle().Which;
+        item.GetProperty("severity").GetString().Should().Be("Hint");
+        const string tagNote = "'tags' are LSP's diagnostic tags as the server sent them: 1 Unnecessary, 2 Deprecated. "
+            + "The Diagnostics window doesn't list a Hint tagged 1; the code window fades its lines instead.";
+        const string existingNote = "No language-server connection is recorded. Opening a document can start a server "
+            + "that claims its language: open_file a form or module, then ask again. "
+            + "The VB6 compiler can report diagnostics without a language-server connection.";
+        using var assertions = new AssertionScope();
+        var hasTags = item.TryGetProperty("tags", out var tags);
+        hasTags.Should().Be(tagged);
+        if (hasTags) tags.EnumerateArray().Select(t => t.GetInt32()).Should().Equal(1);
+        var expectedNote = serverStarted ? null : existingNote;
+        if (tagged) expectedNote = serverStarted ? tagNote : existingNote + " " + tagNote;
+        reply.Note.Should().Be(expectedNote);
+    }
+
+    [AvaloniaFact]
+    public async Task ToolReportsWhenNoDiagnosticsAreHeld()
+    {
+        var projects = new ProjectManager(Substitute.For<IEditorService>(), Substitute.For<IEventBus>());
+        var client = Substitute.For<ILspClient>();
+        var dock = Substitute.For<IDocumentDockService>();
+        dock.OpenDocuments.Returns([]);
+        await using var capture = new ConversationLog();
+        capture.Arm("rdcore", true);
+        using var context = new IdeContext(projects, dock, client,
+            null!, null!, null!, null!, null!, null!, null!, null!, null!, null!, null!, null!,
+            capture, null!, null!, null!);
+
+        var reply = await new HexIdeTools(context).GetDiagnosticsAsync(TestContext.Current.CancellationToken);
+        reply.Note.Should().Be("No diagnostics are held for any document, open or closed. open_file a form or module, "
+            + "or if one was just opened or saved, ask again in a moment.");
     }
 
     [AvaloniaFact]

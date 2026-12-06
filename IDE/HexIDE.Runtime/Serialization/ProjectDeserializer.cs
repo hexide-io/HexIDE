@@ -371,8 +371,13 @@ public class SerializedProject
         if (Vb6ProjectPaths.IsRootedWritten(path))
             return Vb6ProjectPaths.QualifyRootRelativePath(path, fromDirectory, toDirectory);
 
-        var resolved = System.IO.Path.GetFullPath(System.IO.Path.Join(fromDirectory, ToHostPath(path)));
-        return ToProjectFilePath(System.IO.Path.GetRelativePath(toDirectory, resolved));
+        // By text, and expanded only where the walk keeps it on this computer or the folder's share: the path is the project
+        // file's, often a line the reach check refused, and expanding a short name would go through a link on the way to a
+        // network host (#6120).
+        var resolved = HexIDE.IO.LocalPath.ExpandedIfLocal(
+            HexIDE.IO.LocalPath.FullPath(System.IO.Path.Join(fromDirectory, ToHostPath(path))), HexIDE.IO.LocalPath.ShareOf(fromDirectory));
+        var to = HexIDE.IO.LocalPath.ExpandedIfLocal(HexIDE.IO.LocalPath.FullPath(toDirectory), HexIDE.IO.LocalPath.ShareOf(toDirectory));
+        return ToProjectFilePath(HexIDE.IO.LocalPath.RelativePath(to, resolved));
     }
 
     // Reference paths on the project's drive are relative even when the input was absolute (#2274).

@@ -46,13 +46,20 @@ public class NoRunEngineReplyTests : CompositionTestBase
         Composition.ProjectManager.AddProject(project);
         Composition.ProjectManager.StartupProject = project;
 
-        var tools = Tools();
-        Composition.ProjectRunnerService.RunProject(project);
-        var reply = await tools.GetLastRuntimeErrorAsync(Ct);
+        try
+        {
+            var tools = Tools();
+            Composition.ProjectRunnerService.RunProject(project);
+            var reply = await tools.GetLastRuntimeErrorAsync(Ct);
 
-        reply.Raised.Should().BeTrue();
-        reply.Module.Should().Be("Module1");
-        reply.Line.Should().Be(3);
+            reply.Raised.Should().BeTrue();
+            reply.Module.Should().Be("Module1");
+            reply.Line.Should().Be(3);
+        }
+        finally
+        {
+            Composition.ProjectManager.UnloadProject(project);
+        }
     }
 
     private static AddinDebugLaunch Launch(string title) => new(title)

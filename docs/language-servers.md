@@ -25,6 +25,13 @@ It does not exist until you create it or save an entry in the window. **Deleting
 to undo an experiment that went wrong: the bundled server is compiled in, so no edit to this file can
 leave you without VB6 support permanently.
 
+**The bundled server comes from the Basic provider**, `hexide.basic`, which registers it as HexIDE starts
+([#6215](https://github.com/hexide-io/HexIDE/issues/6215)). An entry for `hexide.vb6` that writes only some fields
+is applied to the provider's server each time it registers, just as it would be over any default, and the file's
+`arguments` for it are added then too. While no provider has registered it, as when HexIDE starts with
+`--no-provider`, Language & Debug Servers says your entry for `hexide.vb6` is waiting for `hexide.basic`. A complete
+entry replaces the provider's server, and the provider's isn't added.
+
 Connection changes take effect on IDE restart. Server-owned `settings` apply as soon as an entry is
 saved in Language & Debug Servers, without restarting the server. An edit made to the file outside
 HexIDE applies at the next start, or when an entry is next saved in that window.

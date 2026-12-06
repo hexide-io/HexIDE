@@ -11,7 +11,7 @@ using HexIDE.Runtime.Serialization;
 namespace HexIDE.Runtime.Tests;
 
 // VB.Form follows VB6 SP6's measured drop rule: docs/vb6-fidelity-oracle/how-deep-controls-nest-in-a-form.md
-// (#5942, #5948, #6004). Other roots retain HexIDE's safety policy, not a VB6 limit (#5937).
+// (#5942, #5948, #6004). #6016 measures the same drop rule for the other roots.
 public class FormNestingTests
 {
     private sealed class Sink : IDeserializeErrorSink
@@ -24,7 +24,8 @@ public class FormNestingTests
     private static FormDefinition Load(string source, Sink sink, IReadOnlyDictionary<int, byte[]>? blobs = null)
     {
         var form = new FormDeserializer().Deserialize(new ProjectDefinition(VBProjectType.EXE, "P"), source, sink, blobs);
-        form.Should().NotBeNull();
+        form.Should().NotBeNull("the file should load, with diagnostics {0}",
+            string.Join("; ", sink.Errors.Select(e => string.Format(e.Fallback, e.Arguments))));
         return form!;
     }
 
@@ -52,18 +53,30 @@ public class FormNestingTests
 
     // The probe shapes have ten lines before their first control. PictureBoxes have five properties;
     // Command1 has six. This pins the measured lines, not an offset inferred from a different fixture.
-    private static string ProbeSource(int levels, bool menus = false, string? child = null, string lastProperties = "")
+    // The other roots use their own headers and MDIForm adds Align to PictureBox1 (#6016).
+    private static string ProbeSource(int levels, bool menus = false, string? child = null, string lastProperties = "",
+        string root = "VB.Form")
     {
-        var source = new StringBuilder("VERSION 5.00\r\nBegin VB.Form Form1\r\n"
-            + "Caption = \"Form1\"\r\nClientHeight = 3000\r\nClientLeft = 0\r\nClientTop = 0\r\n"
-            + "ClientWidth = 3000\r\nScaleHeight = 3000\r\nScaleWidth = 3000\r\nStartUpPosition = 3\r\n");
+        const string client = "ClientHeight = 3000\r\nClientLeft = 0\r\nClientTop = 0\r\nClientWidth = 3000\r\n";
+        const string scale = "ScaleHeight = 3000\r\nScaleWidth = 3000\r\n";
+        var (name, properties) = root switch
+        {
+            "VB.UserControl" => ("UserControl1", client + scale),
+            "VB.PropertyPage" => ("PropertyPage1", "Caption = \"PropertyPage1\"\r\n" + client + "PaletteMode = 0\r\n" + scale),
+            "VB.MDIForm" => ("MDIForm1", "BackColor = &H8000000C&\r\nCaption = \"MDIForm1\"\r\n" + client + "LinkTopic = \"MDIForm1\"\r\n"),
+            _ => ("Form1", "Caption = \"Form1\"\r\n" + client + scale + "StartUpPosition = 3\r\n"),
+        };
+        var source = new StringBuilder($"VERSION 5.00\r\nBegin {root} {name}\r\n").Append(properties);
         for (var level = 1; level <= levels; level++)
+        {
             source.Append(menus ? $"Begin VB.Menu mnu{level}\r\nCaption = \"Menu\"\r\n"
                 : $"Begin VB.PictureBox PictureBox{level}\r\nHeight = 2000\r\nLeft = 10\r\nTop = 10\r\nWidth = 2000\r\nTabIndex = {level - 1}\r\n");
+            if (level == 1 && root == "VB.MDIForm") source.Append("Align = 1\r\n");
+        }
         source.Append(lastProperties);
         source.Append(child);
         for (var level = 0; level <= levels; level++) source.Append("End\r\n");
-        return source.Append("Attribute VB_Name = \"Form1\"\r\n").ToString();
+        return source.Append($"Attribute VB_Name = \"{name}\"\r\n").ToString();
     }
 
     private const string Command = "Begin VB.CommandButton Command1\r\nCaption = \"Go\"\r\nHeight = 375\r\n"
@@ -208,32 +221,105 @@ public class FormNestingTests
         AssertDrop(sink.Errors, 161, "PictureBox25");
     }
 
+    // The 25-level cases use the VB6 SP6 headers and log lines in #6016 (oracle PR #6082).
+    // The 101-level case checks that HexIDE recovers even beyond its former depth-100 guard.
     [Theory]
-    [InlineData("VB.UserControl", 26)]
-    [InlineData("VB.UserControl", 101)]
-    [InlineData("VB.PropertyPage", 26)]
-    [InlineData("VB.PropertyPage", 101)]
-    [InlineData("VB.MDIForm", 26)]
-    [InlineData("VB.MDIForm", 101)]
-    public void Other_roots_keep_the_depth_100_crash_guard(string root, int depth)
+    [InlineData("VB.UserControl", "UserControl1", 25, 159)]
+    [InlineData("VB.PropertyPage", "PropertyPage1", 25, 161)]
+    [InlineData("VB.MDIForm", "MDIForm1", 25, 161)]
+    [InlineData("VB.UserControl", "UserControl1", 101, 159)]
+    public void Other_roots_drop_PictureBox25_and_its_subtree(string root, string name, int levels, int line)
     {
         var sink = new Sink();
-        var form = new FormDeserializer().Deserialize(new ProjectDefinition(VBProjectType.EXE, "P"),
-            NestedPictureBoxForm.Source(depth).Replace("VB.Form Form1", root + " Form1"), sink);
-        if (depth == 26)
+        var form = Load(ProbeSource(levels, root: root), sink);
+        form.Components.Should().HaveCount(25);
+        form.Components.Select(c => c.GetPropertyOrDefault(VBProperties.NameProperty))
+            .Should().Equal(Enumerable.Range(1, 24).Select(level => $"PictureBox{level}").Prepend(name));
+        form.LoadedWithErrors.Should().BeTrue();
+        AssertDrop(sink.Errors, line, "PictureBox25");
+    }
+
+    [Fact]
+    public void An_MDIForm_keeps_all_24_levels_without_errors()
+    {
+        var sink = new Sink();
+        var form = Load(ProbeSource(24, root: "VB.MDIForm"), sink);
+        form.Components.Should().HaveCount(25);
+        form.LoadedWithErrors.Should().BeFalse();
+        sink.Errors.Should().BeEmpty();
+    }
+
+    // The MDI writer uses the original header (#5313), so even a dropped control's record matters to Save As.
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void An_MDIForm_save_still_depends_on_a_dropped_controls_companion_record(bool missing)
+    {
+        var source = ProbeSource(25, lastProperties: "Picture = \"MDIForm1.frx\":0000\r\n", root: "VB.MDIForm");
+        byte[] record = [4, 0, 0, 0, 1, 2, 3, 4];
+        var blobs = missing ? null : new Dictionary<int, byte[]> { [0] = record };
+        var form = Load(source, new Sink(), blobs);
+        form.Components.Should().HaveCount(25);
+        form.CanSaveFaithfully.Should().Be(!missing);
+        form.CitedCompanionBlobCount.Should().Be(1);
+        if (missing) return;
+
+        var (text, frx) = new FormSerializer().Serialize(form, "Copy.frm");
+        text.Should().Contain("Begin VB.PictureBox PictureBox25").And.Contain("Picture = \"Copy.frx\":0000");
+        frx.Should().Equal(record);
+    }
+
+    // Review case for #6016: two records, the dropped control's first. The copy must cite each control's own record.
+    [Fact]
+    public void An_MDIForm_copy_cites_each_controls_own_record_when_the_dropped_one_comes_first()
+    {
+        byte[] a = [4, 0, 0, 0, 1, 2, 3, 4];
+        byte[] b = [4, 0, 0, 0, 9, 8, 7, 6];
+        var source = ProbeSource(25, lastProperties: "Picture = \"MDIForm1.frx\":0000\r\n", root: "VB.MDIForm");
+        var tail = "End\r\nAttribute VB_Name";
+        source = source.Replace(tail, "Begin VB.PictureBox Kept\r\nAlign = 2\r\nHeight = 500\r\nLeft = 0\r\nTop = 2500\r\n"
+            + "Width = 3000\r\nPicture = \"MDIForm1.frx\":0008\r\nTabIndex = 25\r\nEnd\r\n" + tail);
+        var sink = new Sink();
+        var form = Load(source, sink, new Dictionary<int, byte[]> { [0] = a, [8] = b });
+        AssertDrop(sink.Errors, 162, "PictureBox25");
+        form.CanSaveFaithfully.Should().BeTrue();
+
+        var (text, frx) = new FormSerializer().Serialize(form, "Copy.frm");
+        frx.Should().NotBeNull();
+        var records = FrxDeserializer.Read(frx!, text);
+        var cited = CitationsByControl(text);
+        cited.Keys.Should().BeEquivalentTo(["PictureBox25", "Kept"]);
+        records[cited["PictureBox25"]].Should().Equal(a);
+        records[cited["Kept"]].Should().Equal(b);
+
+        var reloadedSink = new Sink();
+        var reloaded = Load(text, reloadedSink, records);
+        reloadedSink.Errors.Should().ContainSingle().Which.Arguments[1].Should().Be("PictureBox25");
+        reloaded.CanSaveFaithfully.Should().BeTrue();
+        reloaded.Components.Select(c => c.GetPropertyOrDefault(VBProperties.NameProperty)).Should().Contain("Kept");
+        var (again, againFrx) = new FormSerializer().Serialize(reloaded, "Copy.frm");
+        againFrx.Should().NotBeNull();
+        var againRecords = FrxDeserializer.Read(againFrx!, again);
+        var againCited = CitationsByControl(again);
+        againRecords[againCited["PictureBox25"]].Should().Equal(a);
+        againRecords[againCited["Kept"]].Should().Equal(b);
+    }
+
+    private static Dictionary<string, int> CitationsByControl(string text)
+    {
+        var result = new Dictionary<string, int>();
+        var scope = new Stack<string>();
+        foreach (var raw in text.ReplaceLineEndings("\n").Split('\n'))
         {
-            form.Should().NotBeNull();
-            form!.Components.Should().HaveCount(26);
-            sink.Errors.Should().BeEmpty();
+            var line = raw.Trim();
+            if (line.StartsWith("Begin ", StringComparison.Ordinal))
+                scope.Push(line.Split(' ')[^1]);
+            else if (line == "End" && scope.Count > 0)
+                scope.Pop();
+            else if (line.StartsWith("Picture ", StringComparison.Ordinal) && FrxDeserializer.CitedOffsets(line).ToList() is [var offset])
+                result[scope.Peek()] = offset;
         }
-        else
-        {
-            form.Should().BeNull();
-            var error = sink.Errors.Should().ContainSingle().Subject;
-            error.Key.Should().Be("Str.ProjectLoad.NestingTooDeep");
-            error.Fallback.Should().Be("Control {0} is nested {1} levels deep. HexIDE loads forms nested at most {2} levels deep.");
-            error.Arguments.Should().Equal("Picture101", 101, 100);
-        }
+        return result;
     }
 
     [Fact]
@@ -252,15 +338,19 @@ public class FormNestingTests
         reloadedSink.Errors.Should().BeEmpty();
     }
 
-    [Fact]
-    public void Dropped_controls_are_removed_before_TabStrip_validation()
+    // VB6 was not measured with a TabStrip at level 25. The supervisor's ruling in #6016
+    // applies the form's validation order to UserControl, PropertyPage and MDIForm roots.
+    [Theory]
+    [InlineData("VB.Form", 162)]
+    [InlineData("VB.UserControl", 160)]
+    public void Dropped_controls_are_removed_before_TabStrip_validation(string root, int line)
     {
         var source = ProbeSource(24, child: "Begin MSComctlLib.TabStrip Strip1\r\nBeginProperty Tabs\r\nNumTabs = 1\r\n"
-            + "BeginProperty Tab1\r\nImageVarType = 8\r\nEndProperty\r\nEndProperty\r\nEnd\r\n");
+            + "BeginProperty Tab1\r\nImageVarType = 8\r\nEndProperty\r\nEndProperty\r\nEnd\r\n", root: root);
         var sink = new Sink();
         var form = Load(source, sink);
         form.Components.Should().HaveCount(25);
-        AssertDrop(sink.Errors, 162, "Strip1");
+        AssertDrop(sink.Errors, line, "Strip1");
     }
 
     private static int BeginCount(string text) => text.ReplaceLineEndings("\n").Split('\n')

@@ -25,8 +25,6 @@ internal sealed class Vb6ProjectMaker(IProjectToolchain? toolchain = null) : IPr
     /// <summary>VB6's project type, as the IDE registers it and its projects carry it.</summary>
     internal const string Vb6ProjectTypeId = "hexide.vb6";
 
-    public string ProjectTypeId => Vb6ProjectTypeId;
-
     public IProjectToolchain? Toolchain { get; } = toolchain ?? new Vb6Toolchain();
 
     /// <summary>The folder the runner is found in: the IDE's own, whatever the current directory is (#1947).</summary>

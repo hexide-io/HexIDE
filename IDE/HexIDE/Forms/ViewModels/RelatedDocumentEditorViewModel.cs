@@ -6,6 +6,8 @@ using System.Threading.Tasks;
 using System.Collections.Generic;
 using AvaloniaEdit.Document;
 using HexIDE.Controls;
+using HexIDE.Forms.Views;
+using HexIDE.IO;
 using HexIDE.Lsp;
 using HexIDE.Localization;
 using HexIDE.Lsp.Messages;
@@ -35,7 +37,7 @@ namespace HexIDE.Forms.ViewModels;
 /// </summary>
 public partial class RelatedDocumentEditorViewModel(ILspClient lspClient, IWindowManager windowManager,
     ILocalizationService localization, ISettingsService settings, Func<IEditorService>? editors)
-    : BaseEditorWindowViewModel, ISearchableDocument, IOutlineDocument, HexIDE.Forms.Views.IEditorDocumentQueries
+    : BaseEditorWindowViewModel, ISearchableDocument, IOutlineDocument, IEditorNavigationQueries
 {
     internal event EventHandler? LinksRefreshed;
 
@@ -51,6 +53,10 @@ public partial class RelatedDocumentEditorViewModel(ILspClient lspClient, IWindo
     internal ISettingsService Settings => settings;
     internal ILspClient LanguageClient => lspClient;
     public string? DocumentUri => session is { IsOpen: true } open ? open.Uri : null;
+
+    /// <summary>Whether this editor's text has diagnostics yet; see <see cref="LspDocumentSession.AwaitingDiagnostics"/>.</summary>
+    internal bool AwaitingDiagnostics => session?.AwaitingDiagnostics ?? false;
+
     public Task FlushDocumentAsync(CancellationToken ct = default) =>
         session is { IsOpen: true } open ? open.FlushAsync(ct) : Task.CompletedTask;
     public IReadOnlyList<string> CompletionTriggerCharacters => DocumentUri is { } uri
@@ -86,6 +92,30 @@ public partial class RelatedDocumentEditorViewModel(ILspClient lspClient, IWindo
     public Task<TextEdit[]> RequestRangeFormattingAsync(HexIDE.Lsp.Messages.Range range, CancellationToken ct = default) =>
         DocumentUri is { } uri && lspClient.SupportsRangeFormatting(uri)
             ? lspClient.RequestRangeFormattingAsync(uri, range, new FormattingOptions(settings.TabWidth, true), ct) : Task.FromResult<TextEdit[]>([]);
+
+    private string? GetCapableDocumentUri(string capability) =>
+        DocumentUri is { } uri && lspClient.SupportsCapability(uri, capability) ? uri : null;
+
+    internal bool CanGoToDefinition => GetCapableDocumentUri("definitionProvider") is not null;
+    internal bool CanGoToDeclaration => GetCapableDocumentUri("declarationProvider") is not null;
+
+    Task<Location[]?> IEditorNavigationQueries.RequestDefinitionAsync(Position position, CancellationToken ct) =>
+        GetCapableDocumentUri("definitionProvider") is { } uri
+            ? lspClient.RequestDefinitionAsync(uri, position, ct) : Task.FromResult<Location[]?>(null);
+
+    Task<Location[]?> IEditorNavigationQueries.RequestDeclarationAsync(Position position, CancellationToken ct) =>
+        GetCapableDocumentUri("declarationProvider") is { } uri
+            ? lspClient.RequestDeclarationAsync(uri, position, ct) : Task.FromResult<Location[]?>(null);
+
+    async Task<DocumentHighlight[]?> IEditorNavigationQueries.RequestDocumentHighlightAsync(Position position, CancellationToken ct)
+    {
+        if (GetCapableDocumentUri("documentHighlightProvider") is not { } uri) return null;
+        await FlushDocumentAsync(ct);
+        ct.ThrowIfCancellationRequested();
+        return await lspClient.RequestDocumentHighlightAsync(uri, position, ct);
+    }
+
+    internal void NavigateToUri(string uri, int line, int column) => editors?.Invoke().NavigateTo(uri, line, column);
 
     internal bool RefuseFormatting(bool readOnly)
     {
@@ -208,7 +238,7 @@ public partial class RelatedDocumentEditorViewModel(ILspClient lspClient, IWindo
         {
             try
             {
-                var bytes = File.ReadAllBytes(path);
+                var bytes = RegularFile.ReadAllBytes(path);
                 var marked = bytes.Length >= 3 && bytes[0] == 0xEF && bytes[1] == 0xBB && bytes[2] == 0xBF;
                 encoding = Vb6TextEncoding.Utf8 with { Utf8Bom = marked };
                 try

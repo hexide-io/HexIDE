@@ -755,6 +755,9 @@ public sealed class LspClientRegistry : ILspClient, ILanguageConnectionRegistry
         ClaimantsFor(uri, IsProjectMember(uri)).Any(e =>
             e.Client is { IsRunning: true } client && client.SupportsCapability(uri, capability));
 
+    public bool HasRunningClaimant(string uri) =>
+        ClaimantsFor(uri, IsProjectMember(uri)).Any(e => e.Client is { IsRunning: true });
+
     public Task<Location[]?> RequestImplementationAsync(string uri, Position position, CancellationToken ct = default) =>
         FirstAnswerAsync(uri, c => c.RequestImplementationAsync(uri, position, ct), ct);
 
@@ -1169,16 +1172,20 @@ public sealed class LspClientRegistry : ILspClient, ILanguageConnectionRegistry
         if (uri is not null && _open.TryGetValue(uri, out var labelled) && labelled.LanguageId is { } language)
             return matching.Where(e => string.Equals(e.Registration.LanguageId, language, StringComparison.OrdinalIgnoreCase)).ToList();
 
+        // The bundled server is never an add-in's own project server, even when the add-in that owns the project registered
+        // it, so a user's own server can still displace it below (#6215).
         if (isProjectMember && uri is not null && _open.TryGetValue(uri, out var opened)
             && opened.OwnerAddinId is { } owner)
         {
-            var owned = matching.Where(e => string.Equals(e.Registration.AddinId, owner, StringComparison.Ordinal)).ToList();
+            var owned = matching.Where(e => string.Equals(e.Registration.AddinId, owner, StringComparison.Ordinal)
+                && !e.Registration.Bundled).ToList();
             if (owned.Count > 0) return owned;
         }
 
-        var bundled = matching.FirstOrDefault(e => e.Registration.Id == LanguageServerDefaults.BundledVb6Id);
+        // Bundled by the grants' reserved ids, which the factory marks, rather than by a name here (#6215).
+        var bundled = matching.FirstOrDefault(e => e.Registration.Bundled);
         if (bundled is not null && matching.Any(e => e.Registration.AddinId is null
-                && e.Registration.Id != LanguageServerDefaults.BundledVb6Id
+                && !e.Registration.Bundled
                 && DocumentLanguage.EstablishesVb6(e.Registration.Extensions, e.Registration.LanguageId)
                 && e.Registration.Priority > bundled.Registration.Priority))
             matching.Remove(bundled);

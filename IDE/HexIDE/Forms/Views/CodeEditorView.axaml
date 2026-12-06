@@ -89,6 +89,8 @@
                 <input:CommandManager.CommandBindings>
                     <input:CommandBinding Command="{x:Static vb:ApplicationCommands.SplitWindowCommand}"
                                           ExecutingCommand="{CompiledBinding #Root.ToggleSplit}" />
+                    <input:CommandBinding Command="{x:Static vb:ApplicationCommands.ProcedureAttributesCommand}"
+                                          ExecutingCommand="{CompiledBinding ProcedureAttributesDialogCommand}" />
                     <input:CommandBinding Command="{x:Static vb:ApplicationCommands.AddProcedureCommand}"
                                           ExecutingCommand="{CompiledBinding AddProcedure}" />
                     <input:CommandBinding Command="{x:Static vb:ApplicationCommands.ViewCodeCommand}"

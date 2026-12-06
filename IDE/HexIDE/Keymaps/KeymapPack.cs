@@ -121,6 +121,7 @@ internal static class CommandKeyMapping
             ["EditMenuCommand"]                        = ApplicationCommands.EditMenuCommand,
             ["NYICommand"]                             = ApplicationCommands.NYICommand,
             ["OpenOptionsCommand"]                     = ApplicationCommands.OpenOptionsCommand,
+            ["ProcedureAttributesCommand"]             = ApplicationCommands.ProcedureAttributesCommand,
             ["AddProcedureCommand"]                    = ApplicationCommands.AddProcedureCommand,
             ["AboutCommand"]                           = ApplicationCommands.AboutCommand,
             ["ProductOnWebCommand"]                    = ApplicationCommands.ProductOnWebCommand,

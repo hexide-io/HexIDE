@@ -18,15 +18,20 @@ internal sealed class ControlFont : ICSharpProxy, ICSharpPropertyBag
     private readonly List<WeakReference<Control>> owners = new();
     private VBFont font;
     private bool standalone;
+    private bool fromSavedBlock;
     private bool propertiesRead;
     private PropertyBagFont? requested = PropertyBagFont.Fresh;
 
-    internal PropertyBagFont Persistence => standalone
+    internal PropertyBagFont Persistence => standalone && !fromSavedBlock
         ? propertiesRead ? PropertyBagFont.FromDescriptor(font) : requested ?? throw PropertyBagFont.Unmeasured()
         : throw PropertyBagFont.Unmeasured();
 
     internal static ControlFont FromPersistence(PropertyBagFont stream) =>
         new(stream.Realized()) { standalone = true, requested = stream };
+
+    // Writing a Font from a saved UserControl block into a standalone bag is unmeasured (#5533).
+    internal static ControlFont FromSavedBlock(VBFont font) =>
+        new(FontMembers.Snapped(font)) { standalone = true, fromSavedBlock = true, requested = null };
 
     internal ControlFont CopyForPropertyBag() => FromPersistence(Persistence);
 

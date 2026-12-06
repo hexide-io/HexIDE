@@ -252,8 +252,9 @@ public partial class DISetup
                 ctx.Inject<HexIDE.Debugging.IRunChoiceStore>(out var runChoices);
                 ctx.Inject<IStatusBarService>(out var statusBar);
                 ctx.Inject<CodeTrust>(out var trust);
+                ctx.Inject<IWindowManager>(out var windows);
                 return new ProjectRunnerService(eventBus, projectManager, localization, debugController, breakpointService, watchService, runScope, runEngine, externalDebugger, archives,
-                    debugLaunches, runChoices, statusBar, trust);
+                    debugLaunches, runChoices, statusBar, trust, new HexIDE.Debugging.RunnerQuestion(windows, localization));
             })
             .Bind<NewProjectViewModel>().To(ctx =>
             {
@@ -328,7 +329,11 @@ public partial class DISetup
             // Debugger: one breakpoint store + one watch store + one interpreter controller per IDE session.
             .Bind<HexIDE.Debugging.IBreakpointService>().As(Singleton).To<HexIDE.Debugging.BreakpointService>()
             .Bind().As(Singleton).To<HexIDE.Debugging.WatchService>()
-            .Bind<HexIDE.Debugging.IRunScope>().Bind().As(Singleton).To<HexIDE.Debugging.RunScope>()
+            .Bind<HexIDE.Debugging.IRunScope>().Bind().As(Singleton).To(ctx =>
+            {
+                ctx.Inject<IRunEngine>(out var runEngine);
+                return new HexIDE.Debugging.RunScope(runEngine);
+            })
             .Bind<HexIDE.Runtime.Debugging.IDebugController>().As(Singleton).To<DebuggerForwarder>()
             .Bind().As(Singleton).To(ctx =>
             {
@@ -338,7 +343,14 @@ public partial class DISetup
                 ctx.Inject<HexIDE.Debugging.IBreakpointService>(out var breakpoints);
                 return new HexIDE.Debugging.ExternalDebugService(capture, localization, breakpoints);
             })
-            .Bind<HexIDE.Debugging.IRunChoiceStore>().As(Singleton).To<HexIDE.Debugging.RunChoiceStore>()
+            // Kept in the user's profile, never the project's sidecar (#5922). Built here: the store has a constructor that
+            // keeps nothing, for tests, and Pure.DI would otherwise choose between them.
+            .Bind<HexIDE.Debugging.ProjectRunRecords>().As(Singleton).To(ctx => HexIDE.Debugging.ProjectRunRecords.InProfile())
+            .Bind<HexIDE.Debugging.IRunChoiceStore>().As(Singleton).To(ctx =>
+            {
+                ctx.Inject<HexIDE.Debugging.ProjectRunRecords>(out var records);
+                return new HexIDE.Debugging.RunChoiceStore(records);
+            })
             // Bound, so the main view's optional parameter is given it rather than its default.
             .Bind().As(Singleton).To<HexIDE.Forms.ViewModels.RunWithMenuViewModel>()
             // The launches add-ins contribute for that session; F5 runs one only for a project whose user chose it.
@@ -408,16 +420,16 @@ public partial class DISetup
             // Connection changes still take effect on restart; the entry store reloads server settings separately.
             .Bind<LanguageServerConfigResult>().As(Singleton).To(ctx =>
             {
-                ctx.Inject<ILspServerLocator>(out var locator);
                 ctx.Inject<ILoggerFactory>(out var loggerFactory);
                 ctx.Inject<IWorkspaceArtifactProviderRegistry>(out var providers);
 
-                var log = loggerFactory.CreateLogger<DISetup>();
-                var defaults = LanguageServerDefaults.For(locator, log);
-
+                // No defaults: the bundled server is its provider's to register (#6215). The user's adjustment of its id is
+                // kept, by the ids the grants reserve, and layered over it when the provider registers it.
                 return new LanguageServerConfigLoader(
+                        Static.LanguageServerConfigPath ?? LanguageServerConfigLoader.DefaultFilePath(),
                         loggerFactory.CreateLogger<LanguageServerConfigLoader>())
-                    .Load(defaults, new LanguageServerCommandStore(), providers);
+                    .Load([], new LanguageServerCommandStore(), providers,
+                        HexIDE.Addins.RegistrationGrants.BundledLanguageServerIds);
             })
             // One record for the session, shared by every connection and outliving each of them. A server
             // that dies and is respawned gets a new client and keeps its history, because the history
@@ -472,9 +484,11 @@ public partial class DISetup
                 var registrations = factory.Create(configuration.Entries);
 
                 // Distinguishable from "servers fine, nothing to say" — the confusion #231 documents, and
-                // which a user has no way to tell apart from inside the editor.
+                // which a user has no way to tell apart from inside the editor. The bundled server isn't among
+                // these registrations: its provider registers it later (#6215), so it counts while it can be found.
+                ctx.Inject<ILspServerLocator>(out var locator);
                 var problems = configuration.Problems;
-                if (registrations.Count == 0)
+                if (registrations.Count == 0 && LanguageServerDefaults.For(locator, log).Count == 0)
                 {
                     log.LogWarning("No language servers are configured; language features are unavailable.");
                     problems =
@@ -537,7 +551,11 @@ public partial class DISetup
                             () => editors().ShowDocument(request), Avalonia.Threading.DispatcherPriority.Normal, token),
                     serverPrompts.ShowAsync,
                     (edit, documentFor, token) => uiThread.InvokeAsync(
-                        () => editors().ApplyWorkspaceEdit(edit, documentFor), Avalonia.Threading.DispatcherPriority.Normal, token).GetTask());
+                        () => editors().ApplyWorkspaceEdit(edit, documentFor), Avalonia.Threading.DispatcherPriority.Normal, token).GetTask())
+                {
+                    // The servers HexIDE bundles, by the ids the grants reserve for them (#6215).
+                    BundledIds = HexIDE.Addins.RegistrationGrants.BundledLanguageServerIds,
+                };
             })
             // The servers add-ins contribute (#2760), added to the router above while the IDE runs. The ids the
             // configuration names, switched off or not, keep their entries.
@@ -551,7 +569,7 @@ public partial class DISetup
                 ctx.Inject<ISettingsService>(out var settings);
                 ctx.Inject<Func<IEditorService>>(out var editors);
                 ctx.Inject<IEventBus>(out var events);
-                return new LanguageServerContributions(settings,
+                var contributions = new LanguageServerContributions(settings,
                     (LspClientRegistry)router, factory,
                     new LanguageServerConfigLoader(loggerFactory.CreateLogger<LanguageServerConfigLoader>()),
                     configuration.Entries.Select(entry => entry.Id).OfType<string>().ToHashSet(StringComparer.Ordinal),
@@ -560,7 +578,15 @@ public partial class DISetup
                 {
                     // The person's choice in Options → AI Chat Tools wins over a server's entry, an add-in's included (#4257).
                     ChatToolsSetting = ServerChatToolsSetting.FromUserSettings(settings),
+                    // The user's adjustments of the bundled server, layered over it when its provider registers it (#6215).
+                    Overlays = configuration.Overlays,
+                    ReservedOwners = HexIDE.Addins.RegistrationGrants.All
+                        .SelectMany(grant => grant.BundledLanguageServers.Select(id => (id, grant.OwnerId)))
+                        .ToDictionary(pair => pair.id, pair => pair.OwnerId, StringComparer.Ordinal),
                 };
+                // Until the provider registers its server, which replaces the note; for good with no provider at all.
+                contributions.ReportWaitingOverlays();
+                return contributions;
             })
             .Bind<ILoggerFactory>().As(Singleton).To(_ => LoggingSetup.LoggerFactory)
             .Bind<ILogger<TT>>().As(Singleton).To<Logger<TT>>()
@@ -611,9 +637,10 @@ public partial class DISetup
                 return new AddinCommandService(localization);
             })
             // The templates project types offer: VB6's first, as its type offers them (#3411 slice 10b), then add-ins'.
-            .Bind().As(Singleton).To(_ =>
+            .Bind().As(Singleton).To(ctx =>
             {
-                var templates = new AddinProjectTemplateService();
+                ctx.Inject<HexIDE.Projects.ContributedProjects>(out var contributed);
+                var templates = new AddinProjectTemplateService(contributed);
                 if (!Static.WithoutVb6) HexIDE.Projects.Vb6ProjectType.RegisterTemplates(templates);
                 return templates;
             })

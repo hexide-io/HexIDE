@@ -123,7 +123,7 @@ internal sealed class HexIdeTools(IdeContext ctx, IHttpContextAccessor? httpCont
     [DescribesEnum(typeof(HexIDE.Lsp.Messages.DiagnosticSeverity))]
     [Description("Returns current diagnostics, from every attached language server and from the VB6 "
                + "compiler, merged. Each carries 'source' (which of them reported it) and, where the "
-               + "server sent one, 'code' (the rule that fired) and 'href' (where that rule is documented). "
+               + "server sent them, 'code' (the rule that fired), 'href' (where that rule is documented) and 'tags'. "
                + "'uri' is the name the language server knows the document by: its file: URI, or "
                + "untitled:<project>/<name>.<ext> while it has no file. 'project' and 'document' name it as the IDE "
                + "does, and are absent when the uri names no loaded form, module, class or carried file. In a group, the owner is "
@@ -132,7 +132,8 @@ internal sealed class HexIdeTools(IdeContext ctx, IHttpContextAccessor? httpCont
                + "Information or Hint, as the server reported it, or Unknown when the server sent none. "
                + "'line' and 'column' are 1-based, and the line is counted from the top of the file with its header "
                + "included, as the code window numbers it; a VB6 compiler error is converted to that numbering. "
-               + "Only OPEN documents are analysed, by a server that starts on the first one of its language. "
+               + "A server starts on the first open document of its language and analyses open documents; "
+               + "one that offers workspace diagnostics also reports closed ones, listed here like the rest. "
                + "'analysed' lists, by uri, the documents whose diagnostics are in, clean ones included, and 'note' says "
                + "why the list is empty or what has not been analysed yet: no server started, or a document "
                + "opened or edited and still being analysed.")]
@@ -159,7 +160,8 @@ internal sealed class HexIdeTools(IdeContext ctx, IHttpContextAccessor? httpCont
                 d.Source,
                 d.CodeDescription?.Href,
                 named[p.Uri].Project,
-                named[p.Uri].Name)))
+                named[p.Uri].Name,
+                d.Tags)))
             .ToArray();
         var analysed = published.Select(p => p.Uri).Order(StringComparer.Ordinal).ToArray();
 
@@ -171,6 +173,11 @@ internal sealed class HexIdeTools(IdeContext ctx, IHttpContextAccessor? httpCont
             .OfType<CodeEditorViewModel>()
             .Where(e => e.AwaitingDiagnostics)
             .Select(e => DocumentWireName.For(e.Identity))
+            .Concat(ctx.DocumentDockService.OpenDocuments.OfType<RelatedDocumentEditorViewModel>()
+                .Where(e => e.AwaitingDiagnostics)
+                .Select(e => e.DocumentUri)
+                .OfType<string>()
+                .Where(ctx.LspClient.HasRunningClaimant))
             .Distinct(LspDocumentUri.Comparer)
             .Order(StringComparer.Ordinal)
             .ToArray());
@@ -178,9 +185,9 @@ internal sealed class HexIdeTools(IdeContext ctx, IHttpContextAccessor? httpCont
 
         string? note;
         if (!serverStarted)
-            note = "No language server has started. One starts on the first open document of a language it "
-                   + "claims, and only open documents are analysed: open_file a form or module, then ask again."
-                   + (items.Length > 0 ? " The diagnostics listed came from the VB6 compiler." : "");
+            note = "No language-server connection is recorded. Opening a document can start a server "
+                   + "that claims its language: open_file a form or module, then ask again."
+                   + (items.Length > 0 ? " The VB6 compiler can report diagnostics without a language-server connection." : "");
         else if (pending.Length > 0)
             note = $"Not analysed yet in its current form: {string.Join(", ", pending)}. No diagnostics have "
                    + $"arrived for {(pending.Length == 1 ? "it" : "them")} since {(pending.Length == 1 ? "it was" : "they were")} "
@@ -192,8 +199,15 @@ internal sealed class HexIdeTools(IdeContext ctx, IHttpContextAccessor? httpCont
             note = $"No diagnostics: {(analysed.Length == 1 ? "the analysed document is" : $"all {analysed.Length} analysed documents are")} "
                    + "clean. Closed modules are included when a server offers workspace diagnostics.";
         else
-            note = "Nothing has been analysed: no document is open, and only open documents are. open_file a form "
-                   + "or module, then ask again.";
+            note = "No diagnostics are held for any document, open or closed. open_file a form or module, "
+                   + "or if one was just opened or saved, ask again in a moment.";
+
+        if (items.Any(item => item.Tags is { Length: > 0 }))
+        {
+            const string tagsNote = "'tags' are LSP's diagnostic tags as the server sent them: 1 Unnecessary, 2 Deprecated. "
+                + "The Diagnostics window doesn't list a Hint tagged 1; the code window fades its lines instead.";
+            note = note is null ? tagsNote : note + " " + tagsNote;
+        }
 
         return new DiagnosticsResult(items, analysed, note);
     }
@@ -410,8 +424,8 @@ internal sealed class HexIdeTools(IdeContext ctx, IHttpContextAccessor? httpCont
                + (editor is not null
                    ? "Its editor shows the new text; get_diagnostics has diagnostics for it once the server has "
                      + "analysed the change."
-                   : "It is not open in an editor, and only open documents are analysed: open_file it, then "
-                     + "get_diagnostics.");
+                   : "It is not open in a code editor: open_file it, then get_diagnostics. "
+                     + "Any diagnostics listed for it may describe its text before this write.");
     }
 
     /// <summary>
@@ -829,17 +843,30 @@ internal sealed class HexIdeTools(IdeContext ctx, IHttpContextAccessor? httpCont
             if (DesignerSizeValidation.Refuses(propClass, parsed))
                 return (null, null, NegativeDesignerSizeRefusal(control));
 
+            double? positionBound = null;
             // A position is in the units its row shows: its container's ScaleMode, and a form's own size with its frame, in
             // twips (#1636). The model holds pixels, and the positions service converts (#5758).
             if (DesignerClassCalls.IsPosition(propClass) && parsed is double shownPosition)
             {
-                if (DesignerClassCalls.PositionPixels(form, control, propClass, shownPosition, out var conversionFailed)
-                    is not { } positionPixels)
-                    return (null, null, conversionFailed
-                        ? $"Cannot set '{propClass.Name}' to '{value}': its units couldn't be worked out, so nothing was "
-                          + "changed. If the designer's scale rules failed, the IDE's log has the reason."
-                        : $"Cannot set '{propClass.Name}' to '{value}': no position can hold it. Nothing was changed.");
+                var (pixels, positionRefusal, clamped) = DesignerClassCalls.BoundedPositionPixels(form, control, propClass, shownPosition);
+                if (pixels is not { } positionPixels)
+                {
+                    var reason = positionRefusal switch
+                    {
+                        DesignerClassCalls.PositionRefusal.Overflow =>
+                            "Overflow, as VB6's Properties window refuses it. Nothing was changed.",
+                        DesignerClassCalls.PositionRefusal.InvalidValue =>
+                            "Invalid property value, as VB6's Properties window refuses it. Nothing was changed.",
+                        DesignerClassCalls.PositionRefusal.ConversionFailed =>
+                            "its units couldn't be worked out, so nothing was changed. If the designer's scale rules failed, "
+                            + "the IDE's log has the reason.",
+                        _ => "no position can hold it. Nothing was changed.",
+                    };
+                    return (null, null, $"Cannot set '{propClass.Name}' to '{value}': {reason}");
+                }
                 parsed = positionPixels;
+                if (clamped)
+                    positionBound = positionPixels;
             }
 
             // Refused BEFORE the property is set, for the same reason as set_file_content. (#538)
@@ -906,7 +933,7 @@ internal sealed class HexIdeTools(IdeContext ctx, IHttpContextAccessor? httpCont
                         && DesignerClassCalls.ShownPosition(form, control, propClass, now) is { } shownNow
                          ? PropertyText.Display(shownNow.Value) + " " + shownNow.Unit
                          : PropertyText.Display(control.GetBoxedPropertyOrDefault(propClass)))
-                     + ".";
+                     + (positionBound is { } bound ? $": clamped to {PropertyText.Display(bound)} pixels, the VB6 designer's bound." : ".");
             if (propClass == VBProperties.DesignIndexProperty)
                 stored = PropertyText.ArrayIndexOf(control) is { } nowIndex
                     ? $"'{control.GetPropertyOrDefault(VBProperties.NameProperty)}' is now element {nowIndex} "
@@ -1347,7 +1374,7 @@ internal sealed class HexIdeTools(IdeContext ctx, IHttpContextAccessor? httpCont
     private string NothingRunning(string refusal) => NoEngineNote() is { } none ? $"{refusal}. {none}" : refusal;
 
     [McpServerTool(Name = "get_last_runtime_error")]
-    [Description("Returns the last runtime error the running program raised, WITH ITS TEXT, and keeps it after the error dialog has been dismissed. That includes a compile error met while it ran, and the reason a start never became a run; a line such an error names counts from the top of the file, header included, as the code window numbers it. Use it after any run that might raise: stop_project and shutdown_ide both close open dialogs, so a run whose form silently did nothing is otherwise indistinguishable from a run whose error dialog was dismissed a moment earlier. run_project clears the message first, so a result here belongs to the most recent run. 'sequence' only ever increases and is not cleared — compare it across runs to tell 'no error' from 'the same error again', which message text cannot do. 'module' and 'line' say where it was raised, the line counted as the code window numbers it, when a statement raised it or parsing found a compile error with a line before the run began; errors without a location have neither. 'at' is when it was raised, in UTC like every other stamp the tools return. Returns raised:false when the current run has raised nothing.")]
+    [Description("Returns the last runtime error the running program raised, WITH ITS TEXT, and keeps it after the error dialog has been dismissed. That includes a compile error met while it ran, and the reason a start never became a run; a line such an error names counts from the top of the file, header included, as the code window numbers it. Use it after any run that might raise: stop_project and shutdown_ide both close open dialogs, so a run whose form silently did nothing is otherwise indistinguishable from a run whose error dialog was dismissed a moment earlier. run_project clears the message first, so a result here belongs to the most recent run. 'sequence' only ever increases and is not cleared — compare it across runs to tell 'no error' from 'the same error again', which message text cannot do. 'module' and 'line' say where it was raised, the line counted as the code window numbers it, when a statement raised it or parsing found a compile error with a line before the run began; errors without a location have neither. 'at' is when it was raised, in UTC like every other stamp the tools return. Returns raised:false when the current run has raised nothing. 'parserDetail' holds the parser's explanation and position and is omitted for errors from other sources.")]
     public async Task<RuntimeErrorResult> GetLastRuntimeErrorAsync(CancellationToken ct)
     {
         return await Dispatcher.UIThread.InvokeAsync(() =>
@@ -1357,7 +1384,7 @@ internal sealed class HexIdeTools(IdeContext ctx, IHttpContextAccessor? httpCont
                 ? new RuntimeErrorResult(false, null, null, ctx.RootViewModel.RuntimeErrors.Sequence, Note: NoEngineNote())
                 : new RuntimeErrorResult(true, last.Value.Message,
                                          last.Value.At.ToString("o"), last.Value.Sequence,
-                                         last.Value.Where?.Module, last.Value.Where?.Line);
+                                         last.Value.Where?.Module, last.Value.Where?.Line, ParserDetail: last.Value.ParserDetail);
         });
     }
 
@@ -3804,7 +3831,7 @@ internal sealed class HexIdeTools(IdeContext ctx, IHttpContextAccessor? httpCont
     }
 
     [McpServerTool(Name = "hover")]
-    [Description("Moves the pointer onto the control at 'target' (a path from dump_visual_tree) through the window's input, watches for a tip, and reports its text: a declared ToolTip.Tip, such as a toolbar button's, and a tip a control raises from its own pointer handler, such as LSP quick-info and the debugger's Auto Data Tips in the code editor. A tip that is a control reads as its visible text blocks, joined with ' / '. The move is hit-tested as a real one is: when something else is drawn at the point the reply says what it landed on, and reports its tip; a disabled target shows a tip only with ToolTip.ShowOnDisabled, and the reply says it is disabled. When nothing is drawn at the point, or Avalonia's input cannot be reached, the move is raised on the control instead, which opens only the second kind, and the reply says so. Without 'x' and 'y' a code editor is hovered at its CARET, to hover an identifier; see 'x'. 'dwellMs' is how long to watch, and 'window' picks the window. When no tip opens, the reply adds the 'declared tip' of the control under the hovered point or its nearest ancestor that sets one, as a person would see there. The pointer then leaves the window, closing the tip, unless 'stay' keeps it there for a snapshot: 'tipBounds' places an opened tip in the window as inspect_element's boundingRect does, and 'detail' gives its offset from the point hovered. The cursor and pointer-over stay the hover's until the real mouse changes position; stay ignores known same-position restatements. " + ProgramWaitNote + " The reply reports Debug.Print output in 'printed', since the run began or the last reply that reported it, or says nothing was printed.")]
+    [Description("Moves the pointer onto the control at 'target' (a path from dump_visual_tree) through the window's input, watches for a tip, and reports its text: a declared ToolTip.Tip, such as a toolbar button's, and a tip a control raises from its own pointer handler, such as LSP quick-info and the debugger's Auto Data Tips in the code editor. A tip that is a control reads as its visible text blocks, joined with ' / '. The move is hit-tested as a real one is: when something else is drawn at the point the reply says what it landed on, and reports its tip; a disabled target shows a tip only with ToolTip.ShowOnDisabled, and the reply says it is disabled. When nothing is drawn at the point, or Avalonia's input cannot be reached, the move is raised on the control instead, which opens only the second kind, and the reply says so. Without 'x' and 'y' a code editor is hovered at its CARET, to hover an identifier; see 'x'. 'dwellMs' sets the watch length. See 'window' and 'modifiers'. When no tip opens, the reply adds the 'declared tip' of the control under the hovered point or its nearest ancestor that sets one, as a person would see there. The pointer then leaves the window, closing the tip, unless 'stay' keeps it there for a snapshot: 'tipBounds' places an opened tip in the window as inspect_element's boundingRect does, and 'detail' gives its offset from the point hovered. The cursor and pointer-over stay the hover's until the real mouse changes position; stay ignores known same-position restatements. " + ProgramWaitNote + " The reply reports Debug.Print output in 'printed', since the run began or the last reply that reported it, or says nothing was printed.")]
     public async Task<InteractOutcome> HoverAsync(
         [Description("A path from dump_visual_tree. A target that is not a code editor but contains one is hovered at "
                      + "that editor, the first showing under it, and the reply then names the editor and gives its path, "
@@ -3828,8 +3855,14 @@ internal sealed class HexIdeTools(IdeContext ctx, IHttpContextAccessor? httpCont
                      + "lasts until the next click, drag or hover, in that window or another, or the real mouse's next move over it. "
                      + "Default false: the pointer leaves the window.")]
         bool stay = false,
+        [Description("Join optional modifier keys with '+'. Use Ctrl (or Control), Shift, Alt, and Meta (also Cmd or Win). "
+                     + "For a document link's hover look use Cmd on a Mac or Ctrl elsewhere. "
+                     + "The keys travel on the move as a person's held keys would. No key is pressed or released.")]
+        string? modifiers = null,
         CancellationToken ct = default)
     {
+        if (!UiAutomationDriver.TryParseModifiers(modifiers, out var keys, out var modifierError))
+            return new InteractOutcome(false, "pointer", null, modifierError);
         if (NativeMenuBar.IsScope(window)) return new InteractOutcome(false, "native-menu", null, NativeMenuBar.Unsupported);
         if (dwellMs is < 0 or > MaxHoverDwellMs)
             return new InteractOutcome(false, "pointer", null,
@@ -3856,7 +3889,7 @@ internal sealed class HexIdeTools(IdeContext ctx, IHttpContextAccessor? httpCont
         var raised = await Dispatcher.UIThread.InvokeAsync(() =>
         {
             program = UiAutomationDriver.WatchProgram(TopLevel.GetTopLevel(found) as Window, () => ctx.DebugController.CurrentStop);
-            var outcome = UiAutomationDriver.Hover(found, x, y, target, out var landed);
+            var outcome = UiAutomationDriver.Hover(found, x, y, target, keys, out var landed);
             landing = landed;
             // Protect the tooltip dwell too: opening its popup can restate the resting real mouse (#2666).
             if (stay && outcome.Success && landed is { ThroughWindowInput: true } protectedAt)
@@ -3984,6 +4017,9 @@ internal sealed class HexIdeTools(IdeContext ctx, IHttpContextAccessor? httpCont
                          + "as under it";
         }
 
+        if (stay && keys != Avalonia.Input.KeyModifiers.None)
+            stayed += "; the modifiers were carried on that one move and no key is down";
+
         if (tip is not null)
             return await WaitForProgramAsync(program, placed is not { } where
                 ? raised with { Detail = raised.Detail + "; tip: " + tip + TipOpenedAfter(openedAfter ?? 0) + placementNote + stayed }
@@ -4106,7 +4142,10 @@ internal sealed class HexIdeTools(IdeContext ctx, IHttpContextAccessor? httpCont
     public async Task<InteractOutcome> PressKeyAsync(
         [Description("A control's path from dump_visual_tree, including ContextMenu/Flyout segments for attached popups.")] string target,
         [Description("An Avalonia Key name: Enter, Tab, Back, Delete, Escape, Down, S, ... A chord written as one, such as 'Ctrl+H', is read as key 'H' with modifiers 'Ctrl', and the reply says so.")] string key,
-        [Description("Optional: 'Ctrl', 'Shift', 'Alt', or a combination such as 'Ctrl+Shift'.")] string? modifiers = null,
+        [Description("Optional. Join modifier keys with '+', as in 'Ctrl+Shift'. "
+                     + "Use Ctrl (or Control), Shift, Alt, and Meta (also Cmd or Win). "
+                     + "Meta is the ⌘ key on a Mac and the Windows (or Super) key elsewhere.")]
+        string? modifiers = null,
         [Description(WindowParameter)] string? window = null,
         CancellationToken ct = default)
     {
@@ -5050,7 +5089,8 @@ internal record DiagnosticItem(
     string? Source = null,
     string? Href = null,
     string? Project = null,
-    string? Document = null);
+    string? Document = null,
+    int[]? Tags = null);
 
 /// <param name="Note">
 /// Something the caller should know about a write that DID happen — not an error. A silent adjustment is
@@ -5185,7 +5225,7 @@ internal record TemplateInfo(string Name, bool Supported, string Source);
 internal record NewProjectTemplatesResult(TemplateInfo[] Templates);
 
 internal record RuntimeErrorResult(bool Raised, string? Message, string? At, int Sequence, string? Module = null, int? Line = null,
-    string? Note = null);
+    string? Note = null, string? ParserDetail = null);
 
 /// <param name="Path">What the next dialog will return, or null when it will answer as cancelled or return several.</param>
 /// <param name="Pending">How many answers are still armed, so a stale one is visible rather than latent.</param>

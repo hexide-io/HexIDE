@@ -15,7 +15,9 @@ public sealed class FileBaselineStore : IFileBaselineStore
     private readonly Dictionary<string, FileBaseline> _baselines = new(StringComparer.OrdinalIgnoreCase);
     private long _epoch;
 
-    private static string Normalize(string path) => Path.GetFullPath(path);
+    // By text, expanded only where the walk keeps a path local: a watcher reports names it hasn't judged, and an add-in names
+    // companions, and expanding a short name in either would go through a link on the way to a network host (#6120).
+    private static string Normalize(string path) => HexIDE.IO.LocalPath.Comparable(path);
 
     public FileBaseline? TryGet(string path)
     {

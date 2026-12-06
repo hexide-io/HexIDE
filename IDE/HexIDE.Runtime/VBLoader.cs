@@ -549,17 +549,16 @@ public class VBLoader
             Margin = new Thickness(2, 3),
             HorizontalAlignment = HorizontalAlignment.Stretch,
             VerticalAlignment = VerticalAlignment.Center,
-            // The 3-D shadow colour, which is what Win32 etches a menu separator in and what the IDE's own
-            // toolbar separators already use. Taken from the theme rather than written as a literal so it
-            // follows a dark theme pack, where a mid-grey rule on a dark menu would be as wrong as the
-            // near-black one this replaces.
+            // The 3-D shadow colour, which is what Win32 etches a menu separator in. Taken from the program's own
+            // system colours (#806), Button Shadow, rather than written as a literal: a theme pack restyles the
+            // IDE, not a running program's menus.
             //
             // A key that fails to resolve would leave the brush null and the rule invisible, which is exactly
             // the defect this started as. What makes that safe to rely on is the regression test: it asserts
             // the rule has a brush AND is wider than it is tall, against the same dictionaries the
             // application merges. If the key ever stops resolving, that fails rather than quietly shipping.
             [!TemplatedControl.BackgroundProperty] =
-                new DynamicResourceExtension(Classic.CommonControls.SystemColors.ControlDarkBrushKey),
+                new DynamicResourceExtension(VbSystemColor.Btnshadow.GetKey()),
             Template = new FuncControlTemplate<Separator>((separator, _) => new Border
             {
                 [!Border.BackgroundProperty] = separator[!TemplatedControl.BackgroundProperty],
@@ -850,11 +849,8 @@ public class VBLoader
 
     private static double AddedListBoxHeight(VBFont? font)
     {
-        if (ListBoxRowHeights.Find(font) is { } row)
-        {
-            double rowTwips = row * VBScaleModeExtensions.PixelToTwips;
-            return 60 + Math.Max(1, Math.Floor(420 / rowTwips)) * rowTwips;
-        }
+        if (ListBoxRowHeights.DefaultHeightTwips(font) is { } height)
+            return height;
         throw new NotImplementedException(
             $"Controls.Add of a ListBox in {font?.FontFamilyName} {font?.Size} is not implemented: its height follows its font, " +
             "and was measured for fourteen fonts, not this one (#1556)");
@@ -947,8 +943,11 @@ public class VBLoader
     internal static VBScaleMode? DeclaredScaleMode(ComponentInstance component) =>
         RawNumber(component, "ScaleMode") is { } mode && Enum.IsDefined(typeof(VBScaleMode), mode) ? (VBScaleMode)mode : null;
 
-    /// <summary>The designer caption's image, generic-window stand-in, and visibility (#2716).</summary>
-    public static (byte[]? Image, bool UseFormGlyph, bool Visible) ReadDesignerCaptionIcon(ComponentInstance form)
+    /// <summary>
+    /// The designer caption's image, generic-window stand-in and visibility (#2716), and the title bar BorderStyle gives
+    /// it (#5304).
+    /// </summary>
+    internal static DesignerCaption ReadDesignerCaption(ComponentInstance form)
     {
         var icon = AvaloniaInterop.FormIcon.Read(form);
         var image = icon.Image;
@@ -959,11 +958,24 @@ public class VBLoader
             source.CopyTo(bytes);
             image = bytes.ToArray();
         }
-        var borderStyle = form.TryGetProperty(VBProperties.FormBorderStyleProperty, out var style)
+        var borderStyle = form.TryGetProperty(FormProperties.FormBorderStyleProperty, out var style)
             ? (int)style
-            : RawNumber(form, "BorderStyle") ?? (int)form.GetPropertyOrDefault(VBProperties.FormBorderStyleProperty);
-        return (image, icon.Kind == AvaloniaInterop.FormIconKind.None,
-            borderStyle is not (4 or 5) && RawNumber(form, "ControlBox") != 0);
+            : RawNumber(form, "BorderStyle") ?? (int)form.GetPropertyOrDefault(FormProperties.FormBorderStyleProperty);
+        var titleBar = (VBFormBorderStyle)borderStyle switch
+        {
+            VBFormBorderStyle.None => DesignerTitleBar.None,
+            VBFormBorderStyle.FixedDialog => DesignerTitleBar.Dialog,
+            VBFormBorderStyle.FixedToolWindow or VBFormBorderStyle.SizableToolWindow => DesignerTitleBar.ToolWindow,
+            _ => DesignerTitleBar.Window,
+        };
+        // The designer's border matches the running form's at 96 dpi on Windows 10 (#6042, #6071, oracle PR #6070).
+        var frame = AvaloniaInterop.FormFrame.Of(borderStyle, captionBar: true, menu: false);
+        return new DesignerCaption(image, icon.Kind == AvaloniaInterop.FormIconKind.None,
+            titleBar != DesignerTitleBar.ToolWindow && RawNumber(form, "ControlBox") != 0)
+        {
+            TitleBar = titleBar,
+            FrameWidth = (int)(frame.Across / (2 * VBScaleModeExtensions.PixelToTwips)),
+        };
     }
 
     // The number on a property line HexIDE preserves without modelling it, as a Double, sign and fraction included:
@@ -1018,6 +1030,12 @@ public class VBLoader
                 && RuntimeControlBlock(block, "MSComCtl2.DTPicker") is null)
                 DescribeUncreatable(block, lines);
         foreach (var component in element.Components)
+        {
+            if (component.BaseClass is ComponentBaseClass { RunTimeIssue: { } issue })
+            {
+                lines.Add(UncreatableControl(component.BaseClass.VBTypeName, component.GetPropertyOrDefault(VBProperties.NameProperty), issue));
+                continue;
+            }
             foreach (var property in component.UnknownRawProperties)
                 if (property.Name.Equals("DataSource", StringComparison.OrdinalIgnoreCase))
                 {
@@ -1026,6 +1044,7 @@ public class VBLoader
                     var name = component.GetPropertyOrDefault(VBProperties.NameProperty);
                     lines.Add($"HexIDE does not implement data binding: {name} has DataSource {source.Value}.");
                 }
+        }
         if (lines.Count > 0)
             throw new NotImplementedException(string.Join("\n", lines.Distinct()));
     }
@@ -1108,17 +1127,25 @@ public class VBLoader
             var parts = line.Split(' ', StringSplitOptions.RemoveEmptyEntries);
             if (parts.Length < 3)
                 continue;
-            // An in-box control HexIDE will model names the issue that tracks it (#1082).
-            var tracked = Components.InBox.InBoxComponentClass.IssueFor(parts[1]) is { } issue
-                ? $", which isn't implemented yet (#{issue})" : "";
-            if (outer is not { } container)
-            {
-                outer = (parts[1], parts[2]);
-                lines.Add($"HexIDE cannot create {parts[2]} ({parts[1]}){tracked}.");
-            }
-            else
-                lines.Add($"HexIDE cannot create {parts[2]}, inside {container.Name} ({container.Type}){tracked}.");
+            lines.Add(UncreatableControl(parts[1], parts[2], TrackingIssue(parts[1]), outer));
+            outer ??= (parts[1], parts[2]);
         }
+    }
+
+    // The issue tracking a type HexIDE will model: an in-box ActiveX control's (#1082), or the run time of a class it models
+    // only at design time, such as a FileListBox carried inside a block it can't create (#164).
+    private static int? TrackingIssue(string typeName) =>
+        Components.InBox.InBoxComponentClass.IssueFor(typeName)
+        ?? BasicProvider.Components.OfType<ComponentBaseClass>()
+            .FirstOrDefault(c => c.VBTypeName.Equals(typeName, StringComparison.OrdinalIgnoreCase))?.RunTimeIssue;
+
+    private static string UncreatableControl(string typeName, string? name, int? issue, (string Type, string Name)? outer = null)
+    {
+        // An in-box control HexIDE will model names the issue that tracks it (#1082).
+        var tracked = issue is { } number ? $", which isn't implemented yet (#{number})" : "";
+        return outer is { } container
+            ? $"HexIDE cannot create {name}, inside {container.Name} ({container.Type}){tracked}."
+            : $"HexIDE cannot create {name} ({typeName}){tracked}.";
     }
 
     public static Canvas SpawnComponentsForDesigner(

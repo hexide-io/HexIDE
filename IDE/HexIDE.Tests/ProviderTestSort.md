@@ -14,12 +14,9 @@ A test that reaches the provider only at run time, through the application's com
 
 | File | Label |
 |---|---|
-| `Addins/AddinContributionTrustTests.cs` | split |
-| `Addins/AddinLanguageServerTests.cs` | split |
-| `Addins/AddinServerTrustTests.cs` | split |
 | `Addins/AddinWholeFileTests.cs` | split |
+| `Addins/BundledServerGrantTests.cs` | split |
 | `Addins/ComponentWithdrawalTests.cs` | split |
-| `Addins/PeriodicRevocationTests.cs` | split |
 | `Addins/ProjectMakerRegistrationTests.cs` | split |
 | `Addins/RegisterComponentTests.cs` | split |
 | `Addins/RegisterControlLibraryTests.cs` | split |
@@ -43,13 +40,10 @@ A test that reaches the provider only at run time, through the application's com
 | `DebugAdapter/RunWithTests.cs` | split |
 | `IDE/CodePrefixEquivalenceTests.cs` | split |
 | `IDE/CodeTrustTests.cs` | split |
-| `IDE/DirtyDetectorTests.cs` | split |
 | `IDE/DocumentContentTests.cs` | split |
-| `IDE/EditorServiceNavigationTests.cs` | split |
 | `IDE/FileWatcherServiceTests.cs` | split |
 | `IDE/HeaderRefresherTests.cs` | split |
 | `IDE/MarkLineRulesTests.cs` | split |
-| `IDE/NamedDocumentsTests.cs` | split |
 | `IDE/RecentlyClosedDocumentsTests.cs` | split |
 | `IDE/ToolDocumentAreaTests.cs` | split |
 | `IDE/UserFileWriteFailureTests.cs` | split |
@@ -69,6 +63,7 @@ A test that reaches the provider only at run time, through the application's com
 | `Infrastructure/FormatSelectionTests.cs` | split |
 | `Infrastructure/InterpreterSeamTests.cs` | split |
 | `Infrastructure/NoProjectTypeLaunchTests.cs` | split |
+| `Infrastructure/NoProviderLaunchTests.cs` | split |
 | `Infrastructure/NoRunEngineReplyTests.cs` | split |
 | `Infrastructure/NoVb6LaunchTests.cs` | split |
 | `Infrastructure/RegionStandInFormat.cs` | provider |
@@ -77,7 +72,7 @@ A test that reaches the provider only at run time, through the application's com
 | `Infrastructure/Vb6Types.cs` | split |
 | `Infrastructure/WaylandStartupTests.cs` | split |
 | `Infrastructure/WorkingCopyReplyTests.cs` | split |
-| `LspClient/BundledServerRespectsTheIdesRegionsTests.cs` | split |
+| `LspClient/BundledServerOverlayCompositionTests.cs` | split |
 | `LspClient/DocumentWireNameTests.cs` | split |
 | `LspClient/FileOperationWireTests.cs` | split |
 | `LspClient/LspClientRegistryTests.cs` | split |
@@ -85,6 +80,7 @@ A test that reaches the provider only at run time, through the application's com
 | `LspClient/WorkspaceAndPriorityTests.cs` | split |
 | `LspClient/WorkspaceArtifactProjectTests.cs` | split |
 | `Profiles/ProfileRecoveryTests.cs` | split |
+| `ProgramOutputHandlerTests.cs` | split |
 | `Projects/AddExistingFileTests.cs` | split |
 | `Projects/AddProjectGroupTests.cs` | split |
 | `Projects/ArchiveProjectOpenTests.cs` | split |
@@ -153,10 +149,7 @@ A test that reaches the provider only at run time, through the application's com
 | `TestApp.cs` | split |
 | `TestHelpers.cs` | provider |
 | `TestRunners.cs` | split |
-| `Tools/PreservedItemTreeTests.cs` | split |
 | `ViewModels/ArrayElementRenameTests.cs` | split |
-| `ViewModels/BookmarkEditTests.cs` | split |
-| `ViewModels/CodeEditorUndoTests.cs` | split |
 | `ViewModels/CodeEditorViewModelTests.cs` | split |
 | `ViewModels/CodeWindowHoldsTheFileTests.cs` | split |
 | `ViewModels/ComponentClassNameTests.cs` | split |
@@ -165,14 +158,12 @@ A test that reaches the provider only at run time, through the application's com
 | `ViewModels/ComponentsViewModelTests.cs` | split |
 | `ViewModels/DesignerLibraryControlTests.cs` | split |
 | `ViewModels/DesignerUndoLocalizationTests.cs` | split |
-| `ViewModels/DialogChromeLocalizationTests.cs` | split |
 | `ViewModels/DockFactoryTests.cs` | split |
 | `ViewModels/DockFactoryWiringTests.cs` | split |
 | `ViewModels/DocumentModifiedMarkerTests.cs` | split |
 | `ViewModels/EventStubTests.cs` | split |
-| `ViewModels/FindProjectScopeTests.cs` | split |
-| `ViewModels/FindReferencesToolViewModelTests.cs` | split |
 | `ViewModels/FindReplaceViewModelTests.cs` | split |
+| `ViewModels/FormProcedureBoxTests.cs` | split |
 | `ViewModels/GuardedFormattingTests.cs` | split |
 | `ViewModels/GuardedWritersTests.cs` | split |
 | `ViewModels/LastPositionTests.cs` | split |
@@ -189,13 +180,10 @@ A test that reaches the provider only at run time, through the application's com
 | `ViewModels/ObjectBrowserInBoxMembersTests.cs` | split |
 | `ViewModels/OutlineToolViewModelTests.cs` | split |
 | `ViewModels/PictureExportTests.cs` | split |
-| `ViewModels/ProjectPropertiesViewModelTests.cs` | split |
 | `ViewModels/ProjectToolViewModelTests.cs` | split |
 | `ViewModels/PropertyFilterTests.cs` | split |
 | `ViewModels/RawPropertyRowsTests.cs` | split |
 | `ViewModels/ReadOnlyRegionReaderSeamTests.cs` | split |
 | `ViewModels/ReadOnlyRegionWriterSeamTests.cs` | split |
 | `ViewModels/ReadOnlySectionProviderTests.cs` | split |
-| `ViewModels/ReferencesViewModelTests.cs` | split |
 | `ViewModels/SelectionReadoutTests.cs` | split |
-| `ViewModels/UnopenedModuleMembersTests.cs` | split |

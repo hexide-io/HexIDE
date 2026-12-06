@@ -48,12 +48,17 @@ public sealed class DapCapture
         catch (Exception) { /* Diagnostics must never break or delay protocol operation. */ }
     }
 
-    internal void InvalidFrame(byte[] bytes, string detail = "Invalid DAP JSON body.")
+    internal void InvalidFrame(byte[] bytes, string detail = "Invalid DAP JSON body.") =>
+        ReceivedNote(bytes, detail, fault: true);
+
+    internal void SkippedText(byte[] bytes) => ReceivedNote(bytes, "Text outside a DAP frame was skipped.", fault: false);
+
+    private void ReceivedNote(byte[] bytes, string detail, bool fault)
     {
         try
         {
             _log.Record(ConnectionId, ConversationDirection.Received, ConversationEntryKind.Note, null, null,
-                bytes.Length, _log.ShouldKeepBody(ConnectionId) ? bytes : null, detail, fault: true);
+                bytes.Length, _log.ShouldKeepBody(ConnectionId) ? bytes : null, detail, fault: fault);
         }
         catch (Exception) { }
     }

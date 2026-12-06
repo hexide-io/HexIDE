@@ -322,7 +322,9 @@ writes each member's run afresh at save:
   declaration is continued over two lines);
 - qualified with the member's name as declared, in its declared casing;
 - as `Attribute <name>.<attribute> = <value>`, one space either side of `=`, a string value in double quotes with
-  an embedded quote doubled (A's `Owner`, described `Name of the "owner".`, written `"Name of the ""owner""."`);
+  an embedded quote doubled (A's `Owner`, described `Name of the "owner".`, written `"Name of the ""owner""."`), and a
+  line break and a backslash escaped as `\r`, `\n` and `\\` ([measured on SP6 for
+  #6077](#what-a-descriptions-characters-become-6077));
 - `VB_MemberFlags` and `VB_VarMemberFlags` as **lower-case hexadecimal in a string**: `"40"` for Hide, `"200"` for
   User Interface Default, and `"127c"` for E's `Full` with every option the dialog left enabled (*Don't show in
   Property Browser* was greyed once Hide was ticked, so it was not set, and 0x400, `FUNCFLAG_FNONBROWSABLE`, is not
@@ -398,7 +400,9 @@ Clearing a value removes its line, and a member left with none has no run: `Tota
   loaded run under a Let (B's `LetFirst`), and so did an edit elsewhere in the class and a save: `Private mExtra As
   Long` typed into `TarV`'s declarations, after its description had gone under the Let, and the project saved
   (V6, the step between `TarVD`'s `(Default)` and the clearing of `TarDD`). A Let-only property's run is under the
-  Let (E's `WriteOnly`).
+  Let (E's `WriteOnly`). With no description, Help Context ID alone goes under the first accessor too, and a Procedure
+  ID or a member flag alone goes under the Get ([measured on SP6 for
+  #6076](#where-a-run-goes-when-no-description-is-set-6076)).
 
 `TarDD` and `TarD`, as VB6 saved them:
 
@@ -442,6 +446,286 @@ six cases (V6: `GetSetB`, Get then Set, caret in the Set; `LetGetA`, Let then Ge
 description typed straight in went to that other member. In a class, User Interface Default, the property page and
 the category are disabled for a `Function` and enabled for a variable or a property. On a UserControl property,
 *Don't show in Property Browser* greyed out once Hide was ticked.
+
+**Its captions and access keys** (2026-12-01, for #62's review). VB6.EXE 6.00.9782 (Service Pack 6, where the rest
+of this entry used 6.00.8176), in the guest `Win10-D`. The dialog was opened from Tools > Procedure Attributes in a
+standard module whose one member is `Sub Main`, and Advanced >> was pressed. Each control's caption was then read
+with `WM_GETTEXT`, and the dialog was screenshotted. The captions, with `&` marking the access key:
+
+- the fields: `&Name:`, `&Description:`, `Project Help File:` (no key), `Help &Context ID:`, `Procedure &ID:`,
+  `Use this Page in Property &Browser:` and `Property Cate&gory:`;
+- the Attributes group: `Hide this &member`, `Don't &show in Property Browser` and `&User Interface Default`;
+- the Data Binding group: `Property is da&ta bound`, `This property binds to Data&Field`,
+  `Sho&w in DataBindings collection at design time`, `&Property will call CanPropertyChange before changing` and
+  `Updat&e immediately`;
+- the buttons: `OK`, `Cancel`, `&Apply` and `Ad&vanced >>`.
+
+No two controls share a key. Apply was greyed with nothing changed, and Advanced >> greyed once it was pressed.
+
+**In that standard module, User Interface Default was disabled for `Sub Main`.** So were the property page, the
+category, Don't show in Property Browser and the whole Data Binding group; Hide this member was the only attribute
+enabled. That was one member of one module kind; the next paragraph adds eight more.
+
+**What decides User Interface Default is the kind of member, not the kind of module** (2026-12-02, for #6086). Same
+build, guest and driver, which now also reads each control's enabled state with `IsWindowEnabled` after Advanced >>
+is pressed. Each of nine projects held one module with one public member, and the Name list showed that member:
+
+| Module | Member | User Interface Default | Don't show in Property Browser, the page, the category, Property is data bound |
+|---|---|---|---|
+| standard | `Sub Main()` | disabled | disabled |
+| standard | `Public Function F() As Long` | disabled | disabled |
+| standard | `Public V As Long` | **enabled** | enabled |
+| class | `Public Sub S()` | **disabled** | disabled |
+| class | `Public Property Get P() As Long` | enabled | enabled |
+| class | `Public Event E()` | enabled | disabled |
+| form | `Public Sub S()` | disabled | disabled |
+| form | `Public V As Long` | enabled | enabled |
+| UserControl | `Public Sub S()` | disabled | disabled |
+
+Hide this member was enabled in all nine. The rest of the Data Binding group (DataField, the DataBindings collection,
+CanPropertyChange and Update immediately) was disabled in all nine, with nothing ticked. The first row repeats the
+`Sub Main` case above, and the class property repeats the class rule above; both came out as before.
+
+So User Interface Default is disabled for a `Sub` or a `Function`, and enabled for a variable, a property or an
+event, in every module kind tried. **The class rule above names only a `Function`, and HexIDE's first dialog (#6081)
+read it that way,** disabling User Interface Default for a class's `Function` alone. A class's `Sub` is disabled too.
+A `Declare`, and a UserControl's variable or event, were not tried in that run; the next paragraph adds them.
+
+**A `Declare` counts as a `Sub` or a `Function`, and a UserControl's variable and event follow the rule** (2026-12-02,
+for #6166). Same build, guest and driver, in four more one-member projects:
+
+| Module | Member | User Interface Default | Don't show in Property Browser, the page, the category, Property is data bound |
+|---|---|---|---|
+| standard | `Public Declare Function GetTickCount Lib "kernel32" () As Long` | disabled | disabled |
+| standard | `Public Declare Sub Sleep Lib "kernel32" (ByVal ms As Long)` | disabled | disabled |
+| UserControl | `Public V As Long` | enabled | enabled |
+| UserControl | `Public Event E()` | enabled | disabled |
+
+The Name list showed each `Declare` by its own name, so the dialog lists a public `Declare` as a member. Hide this
+member was enabled in all four. The rest of the Data Binding group was disabled in all four.
+
+HexIDE's rule (#6171) reads the text before a member's name, so it disabled both `Declare` rows before they were
+measured: a `Declare`'s text ends in `Sub` or `Function`. The measurement agrees, and so do the UserControl rows.
+
+**Data binding writes the same bits in a class, a form and a standard module** (2026-12-03, for #62's second slice).
+Same build, guest and driver. A Standard EXE held `Class1` with `Public CV As Long`, `Form1` with `Public FV As Long`
+and `Public Property Get FP() As Long`, and `Module1` with `Public MV As Long` and `Public Property Get MP() As Long`.
+On each member, *Property is data bound* was enabled. Ticking it enabled the four options under it, and with *Show in
+DataBindings collection at design time* ticked too, each module was saved and read as text:
+
+- `CV`, `FV` and `MV` were written `VB_VarMemberFlags = "14"`;
+- `FP` and `MP` were written `VB_MemberFlags = "14"`.
+
+That's 0x10 display bind and 0x4 bindable, the bits a class's property took in the Data Binding table further down.
+For these two bits, the module's kind changed neither what was written nor the attribute's name, which follows the
+member's kind. The other three options were not ticked in this run.
+
+**The dialog's three lists, and what each entry writes** (2026-12-03, for #62's second slice). Same build, guest and
+driver. The driver now also reads every combo box's items with `CB_GETLBTEXT`, and each check box's state with
+`BM_GETCHECK`. Each case set values through Tools > Procedure Attributes with Advanced >> pressed, pressed Apply after
+each member, and saved. Every value below is read from the saved file as text.
+
+**The lists.** Each was read in a class, from a property and from a public variable, and in a UserControl's property:
+
+- **Procedure ID** has 22 entries, in this order: `(None)`, `(Default)`, `Appearance`, `AutoSize`, `BackColor`,
+  `BackStyle`, `BorderColor`, `BorderStyle`, `BorderWidth`, `Caption`, `DrawMode`, `DrawStyle`, `DrawWidth`,
+  `Enabled`, `FillColor`, `FillStyle`, `Font`, `ForeColor`, `hWnd`, `TabStop`, `Text`, `RightToLeft`. The box has an
+  edit field, so it also takes typed text.
+- **Use this Page in Property Browser** has `(None)`, `StandardColor`, `StandardDataFormat`, `StandardFont` and
+  `StandardPicture`. The project's own property pages join them, sorted by name: in an ActiveX control project, a page
+  named `PropertyPage1` came second and one named `ZPage` came last. The box has no edit field.
+- **Property Category** has `(None)`, `Appearance`, `Behavior`, `Data`, `DDE`, `Font`, `List`, `Misc`, `Position`,
+  `Scale` and `Text`. It has an edit field too.
+
+**What each Procedure ID writes.** One class held 21 properties, `A01` to `A21`. Each was given the next entry after
+`(None)`:
+
+| Entry | `VB_UserMemId` | Entry | `VB_UserMemId` | Entry | `VB_UserMemId` |
+|---|---|---|---|---|---|
+| `(Default)` | `0` | `BorderWidth` | `-505` | `FillStyle` | `-511` |
+| `Appearance` | `-520` | `Caption` | `-518` | `Font` | `-512` |
+| `AutoSize` | `-500` | `DrawMode` | `-507` | `ForeColor` | `-513` |
+| `BackColor` | `-501` | `DrawStyle` | `-508` | `hWnd` | `-515` |
+| `BackStyle` | `-502` | `DrawWidth` | `-509` | `TabStop` | `-516` |
+| `BorderColor` | `-503` | `Enabled` | `-514` | `Text` | `-517` |
+| `BorderStyle` | `-504` | `FillColor` | `-510` | `RightToLeft` | `-611` |
+
+- **A public variable** gets `VB_VarUserMemId`: `Caption` gave `-518`, and `BackColor` gave `-501`.
+- **Caption's `-518` is the variable's.** `A09` lost Caption when the variable took it (below), so `A09` was saved
+  with no line.
+- **Typed `-600`** was written as `VB_UserMemId = -600`, and the box then showed no list entry selected.
+- **Typed `Caption`** selected the list's `Caption`, and `-518` was written.
+- **Typed `5` and typed `abc`** each made Apply raise `Procedure ID must be a negative number or zero.`, with OK and
+  Help. Nothing was written for either member.
+- **An ID another member already has.** Giving `Caption` to the variable `V01` while `A09` had it raised
+  `This Procedure ID is already assigned to member 'A09'.  Assigning it to this member will void the previous
+  setting.`, with OK, Cancel and Help. OK (Enter) gave the ID to `V01` and removed `A09`'s line. Pressing the dialog's
+  Cancel afterwards didn't undo it.
+
+**What a page and a category write.** These were read in a UserControl, in an ActiveX control project that also held
+the property page `ZPage`:
+
+- **A page alone** has no semicolon: `VB_ProcData.VB_Invoke_Property = "StandardColor"`. `StandardDataFormat`,
+  `StandardFont`, `StandardPicture` and the project's own `"ZPage"` were written the same way.
+- **A category alone** has a leading semicolon: `";Appearance"`, and the same for each of the other nine.
+- **A typed category** was written as `";Custom"`. The list didn't gain it while the dialog stayed open.
+- **A page and a category together** were measured earlier in this entry: `"StandardColor;Appearance"`.
+
+**What the Data Binding group and Don't show in Property Browser write.** These were read on a class's Get-and-Let
+properties, in a Standard EXE.
+
+- **The four options under *Property is data bound*** are disabled while it's unticked. Ticking it enables all four,
+  still unticked.
+- **`VB_MemberFlags`, as written:**
+
+| Ticked | `VB_MemberFlags` |
+|---|---|
+| *Property is data bound* | `"4"` |
+| it and *This property binds to DataField* | `"24"` |
+| it and *Show in DataBindings collection at design time* | `"14"` |
+| it and *Property will call CanPropertyChange before changing* | `"c"` |
+| it and *Update immediately* | `"1004"` |
+| *Don't show in Property Browser*, alone | `"400"` |
+
+- **So the bits are** 0x4 bindable, 0x20 default bind, 0x10 display bind, 0x8 request edit, 0x1000 immediate bind
+  and 0x400 non-browsable. E's `Full` above, `"127c"`, is the five binding bits plus Hide (0x40) and User Interface
+  Default (0x200).
+- **Unticking *Property is data bound*** with three of the options ticked cleared all four and disabled them again. That
+  member was saved with no flags line.
+- **One property per module can bind to DataField.** Ticking *This property binds to DataField* on `B7`, while `B2`
+  already had it, raised `Only one property per module can bind to DataField.  Property 'B2' already binds to it.
+  Selecting this attribute will void the previous setting.`, with OK, Cancel and Help.
+  - OK ticked it on `B7`, which was saved as `"24"`.
+  - `B2` kept the bindable bit alone, `"4"`.
+  - That's why the table's DataField row is `B7`'s.
+
+**Cancel on the DataField box, and a page on a variable outside a UserControl** (2026-12-04, #6345 and #6282). Same
+build (VB6 6.00.9782, SP6), guest and driver. Each check box's state was read with `BM_GETCHECK`, each box's text was
+copied with `^c`, and every value below is read from the saved file as text.
+
+**Cancel on the DataField box (#6345).** A class held the Get-and-Let properties `B2`, with `VB_MemberFlags = "24"`, and
+`B7`, with none.
+- On `B7`, *Property is data bound* was ticked, then *This property binds to DataField*. That raised the box above,
+  naming `B2`. Its text has two spaces after each full stop: `...bind to DataField.  Property 'B2' already binds to it.
+  Selecting this attribute...`.
+- **Cancel on the box** left *This property binds to DataField* unticked, and *Property is data bound* still ticked.
+- **Apply then raised no box,** and wrote `B7`'s `VB_MemberFlags = "4"`. `B2` kept `"24"`.
+
+**A page on a variable, in a class, a form and a standard module (#6282).** One Standard EXE project held two public
+variables in each. In all three, the page box was enabled and listed `(None)` and the four standard pages. As in a
+UserControl (#6344), each wrote:
+
+| Page | Category | Written |
+|---|---|---|
+| `StandardColor` | `(None)` | `VB_VarProcData = "StandardColor"` |
+| `StandardFont` | `Appearance` | `VB_VarProcData = "StandardFont;Appearance"` |
+
+So a variable's page is written the same way in every kind of module measured: a class, a form, a standard module and
+a UserControl.
+
+**Not measured here:** Help on the DataField box.
+
+**On a UserControl's variables and property, and Hide with Don't show** (2026-12-03, for #62's second slice). Same
+build, guest and driver, in an ActiveX control project whose UserControl held `Public Alpha As Long`,
+`Public Beta As Long` and a Get-and-Let property `Gamma`. Each box's enabled and ticked state was read with
+`IsWindowEnabled` and `BM_GETCHECK`, and the saved `.ctl` was read as text.
+
+| Member | Ticked | Written |
+|---|---|---|
+| `Alpha`, a variable | *Property is data bound* and all four options | `VB_VarMemberFlags = "103c"` |
+| `Beta`, a variable | *Don't show in Property Browser*, alone | `VB_VarMemberFlags = "400"` |
+| `Gamma`, a property | *Property is data bound*, *Show in DataBindings collection*, *CanPropertyChange* and *Update immediately* | `VB_MemberFlags = "101c"` |
+
+- **A variable takes the same bits as a property,** written as `VB_VarMemberFlags`. On `Alpha`, ticking *Property is
+  data bound* enabled the four options, as on a class's property. This answers the list below's Data Binding bullet
+  for a UserControl. A variable in another kind of module, and a form's members, are still unmeasured.
+- **`Gamma`'s line went under its Get,** which comes first in the file.
+- **Ticking Hide disables *Don't show in Property Browser*, on a variable too, and keeps its tick.** On `Beta`, Hide
+  alone left Don't show disabled and unticked, and unticking Hide enabled it again. In a second run on the same file,
+  Don't show was ticked first and Hide then: Don't show stayed ticked and disabled, and `Alpha` and `Gamma` were both
+  saved as `"440"`.
+
+**Not measured here:**
+- Cancel on either of the two boxes above. The Procedure ID box's Cancel is measured below, in *Moving a Procedure ID*.
+- A typed Procedure ID with spaces around it. Typed `0` is in the next section.
+- The Data Binding options on a variable or in a UserControl.
+- A page together with a typed category.
+- The Object Browser's route to the dialog.
+
+**What the dialog shows for stored values, typed `0`, and how project pages sort** (2026-12-03, a second run for #62's
+second slice). Same build, guest and driver. Each case loaded hand-written `Attribute` lines, opened the dialog with
+Advanced >> pressed, and read each box's edit field or selection as text.
+
+**Stored values, as the dialog shows them.** One class held these runs, each under its own property:
+
+| Stored | Procedure ID | Page | Category |
+|---|---|---|---|
+| `VB_UserMemId = -520` | `Appearance` | `(None)` | `(None)` |
+| `VB_UserMemId = -600` | `-600`, as text | `(None)` | `(None)` |
+| `VB_ProcData.VB_Invoke_Property = "StandardColor;Appearance"` | `(None)` | `StandardColor` | `Appearance` |
+| `VB_ProcData.VB_Invoke_Property = ";Custom"` | `(None)` | `(None)` | `Custom`, as text |
+| `VB_ProcData.VB_Invoke_Property = "NoSuchPage;Behavior"` | `(None)` | `(None)` | `Behavior` |
+| `VB_ProcData.VB_Invoke_Property = "a;b;c"` | `(None)` | `(None)` | `b;c`, as text |
+| `VB_VarProcData = ";Behavior"`, on a public variable | `(None)` | `(None)` | `Behavior` |
+
+- **An ID in the list shows as its entry.** One that isn't shows as its number.
+- **A stored value splits at its first semicolon:** the page before it, and the category after it.
+- **A page that isn't in the list shows as `(None)`.**
+
+**A page that isn't in the list is dropped.** Under `"NoSuchPage;Behavior"`, the category alone was changed to
+`Data` and the project saved. The line became `";Data"`.
+
+**Typed Procedure IDs, continued.** These complete the typed rows above:
+- `0` was written as `VB_UserMemId = 0`, with no box, as `(Default)` writes it.
+- `caption`, in lower case, was taken as `Caption` and written as `-518`.
+
+**How the project's own pages sort.** An ActiveX control project held three property pages, `XPage`, `wPage` and
+`Vpage`, named in that order in the `.vbp`. The page list read `(None)`, `StandardColor`, `StandardDataFormat`,
+`StandardFont`, `StandardPicture`, `Vpage`, `wPage`, `XPage`. So the list is sorted ignoring case: by character
+code, `XPage` would come before `wPage`.
+
+**Moving a Procedure ID, and a page on a variable** (2026-12-04, #6281 and #6282). Same build (VB6 6.00.9782, SP6),
+guest and driver. Each case loaded hand-written `Attribute` lines, opened the dialog with Advanced >> pressed, pressed
+Apply after each member, and saved. Each box's text was copied with `^c`, and every value below is read from the saved
+file as text.
+
+**Moving an ID another member holds (#6281).** One class held `A09` with `VB_UserMemId = -518` (`Caption`), `D01`
+with `0` (`(Default)`) and `T01` with `-600`, beside `B01`, `B02` and the public variable `V01` with none.
+
+- **`(Default)`** given to `B01` raised the same box as `Caption` does: `This Procedure ID is already assigned to member
+  'D01'.  Assigning it to this member will void the previous setting.`, with OK, Cancel and Help. OK wrote `B01`'s
+  `VB_UserMemId = 0` and removed `D01`'s line.
+- **A typed ID.** `-600`, typed for `B02` while `T01` held it, raised the box naming `T01`. OK wrote `B02`'s
+  `VB_UserMemId = -600` and removed `T01`'s line.
+- **Cancel on the box** (Esc), for `Caption` given to `V01` while `A09` had it, wrote nothing. The dialog stayed open,
+  with `V01` and `Caption` still selected.
+- **The dialog's OK after that** raised the same box again, naming `A09`. Cancel on it left the dialog open, and the
+  dialog's own Cancel then closed it. The save kept `A09`'s `-518` and wrote nothing on `V01`.
+- **An ID above zero that came from the file is kept.** In a first run `T01` held `VB_UserMemId = 77`. The dialog was
+  used on other members, and the save wrote `77` back unchanged, although typing `77` raises `Procedure ID must be a
+  negative number or zero.`.
+
+**A page on a variable (#6282).** In an ActiveX control project, a UserControl held `Public W01 As Long`, `W02` and
+`W03`, beside the property page `ZPage`:
+
+| Member | Page | Category | Written |
+|---|---|---|---|
+| `W01` | `StandardColor` | `(None)` | `VB_VarProcData = "StandardColor"` |
+| `W02` | `StandardFont` | `Appearance` | `VB_VarProcData = "StandardFont;Appearance"` |
+| `W03` | `ZPage` | `(None)` | `VB_VarProcData = "ZPage"` |
+
+So a variable's page is written as a property's is, under `VB_VarProcData`: a page alone has no semicolon, and a page
+and a category are joined by one.
+
+**What resisted explanation.** In the first run, `77` typed for `B02` raised the error above, and Enter dismissed it.
+The next steps chose `V01` (Alt+N, Home, Down 5) and `Caption` (Alt+I, Down 9), but the Name box stayed on `B02` with
+the typed `77` in the Procedure ID box, and Apply raised the same error again. Whether the dialog won't change member
+while the typed ID is refused, or the keys went somewhere else, wasn't settled. The second run typed a valid `-600`,
+so it didn't arise.
+
+**Not measured here:**
+- Help on the Procedure ID box.
+- A page on a variable in a standard module, a form or a class.
 
 **What the code window shows.** No `Attribute` line that came from a file, attached or not, and nothing that marks
 a member as described (D, and every code view in B and V5, misplaced lines included). None of the four
@@ -1162,3 +1446,156 @@ Both builds gave the property the same dispatch ID, `0x40030000`.
 - a procedure renamed by retyping, and Make from a project group;
 - a Standard EXE, whose build has no type library to read;
 - native against p-code: the project file named no `CompilationType`, and which one the IDE used wasn't read.
+
+### Attribute-only runs, a description's characters, and the Help Context ID's range (2026-12-02, #6076, #6077, IDE and compiler, SP6)
+
+**Why.** HexIDE's Procedure Attributes dialog (#6081) refused three things until VB6 was measured on them:
+- where a property's first run goes when no description is set and the Let or Set comes first (#6076);
+- what a description holding a character above 127 or a control character becomes;
+- what Help Context ID does with a negative, fractional or out-of-range number (#6077).
+
+**The probe.** VB6.EXE 6.00.9782 (SP6) in a clone of the oracle VM, its locale's ANSI code page 1252 (the euro sign was
+written as byte 0x80). One fresh vb6.exe per case, driven on its console with `SendKeys`. Text was pasted from the
+clipboard where it held characters the keyboard can't type. Each dialog's controls were read with `WM_GETTEXT` and
+`IsWindowEnabled` before OK was pressed, and each `Class1.cls` was read back as bytes after File > Save Project. Every
+case held one class, `Class1`, with the canonical 13-line header.
+
+The compiler half built hand-written classes as ActiveX DLLs (`Type=OleDll`, `CompatibleMode="0"`, the class
+`MultiUse`, `VB_Exposed = True`) with `VB6.EXE /make`, and read each type library with `LoadTypeLibEx` and
+`REGKIND_NONE`: every `FUNCDESC`'s memid and `wFuncFlags`, and the help string and help context by memid.
+
+#### Where a run goes when no description is set (#6076)
+
+Each property had no run. One value was set on its own, with the caret in the first accessor or in the Get when
+Tools > Procedure Attributes was opened:
+
+| Property | Set alone | Caret in | The run, as saved |
+|---|---|---|---|
+| Let, then Get | Help Context ID `5` | Let | under the **Let**: `Attribute P.VB_HelpID = 5` |
+| Let, then Get | Help Context ID `5` | Get | under the **Let** |
+| Set, then Get | Help Context ID `5` | Set | under the **Set** |
+| Let, then Get | Procedure ID `(Default)` | Let | under the **Get**: `Attribute P.VB_UserMemId = 0` |
+| Let, then Get | Procedure ID `(Default)` | Get | under the **Get** |
+| Let, then Get | Hide this member | Let | under the **Get**: `Attribute P.VB_MemberFlags = "40"` |
+| Let, then Get | Hide this member | Get | under the **Get** |
+| Set, then Get | Hide this member | Get | under the **Get** |
+| Let, then Get | User Interface Default | Let | under the **Get**: `Attribute P.VB_MemberFlags = "200"` |
+| Let, then Get | User Interface Default | Get | under the **Get** |
+
+**Readings:**
+- **Which accessor the dialog was opened from changes nothing.**
+- **Help Context ID follows the description:** under the first accessor in the file, as a description alone did in V6.
+- **Procedure ID and the two flags go under the Get.** That matches `TarDD` and `Tariff` above, where Description and
+  `(Default)` set together went under the Get. So a fresh run holding a Procedure ID or a member flag goes under the
+  Get, and one holding only a description or a help context goes under the first accessor. That rule is fitted to
+  these rows and the V6 ones; no case set Help Context ID together with `(Default)`.
+
+**Does the placement survive a compile?** Six hand-written classes, each one property named `P` (or `Q` for Set):
+
+| Probe | The line, and where it is | `wFuncFlags` of the put (putref) | of the get |
+|---|---|---|---|
+| q1 | `VB_MemberFlags = "40"` under the Get | 0x40 | 0x40 |
+| q2 | `VB_MemberFlags = "40"` under the Let | 0x40 | 0x40 |
+| q3 | `VB_MemberFlags = "200"` under the Get | 0x200 | 0x200 |
+| q4 | `VB_MemberFlags = "200"` under the Let | 0x200 | 0x200 |
+| q5 | `VB_MemberFlags = "40"` under the Get of a Set-then-Get property | 0x40 | 0x40 |
+| q6 | no run (control) | 0 | 0 |
+
+Every accessor had memid `0x68030000`. **A member flag reaches both accessors from either one.** A description
+doesn't: p14d's, under the second accessor, wasn't found by memid. `VB_UserMemId = 0` makes both accessors memid 0
+from either one (p14a, p14d).
+
+#### What a description's characters become (#6077)
+
+Each on a `Public Function F() As Long`, in the Description box:
+
+| Entered | Written between the quotes | As bytes |
+|---|---|---|
+| `Café`, pasted | `Café` | `43 61 66 E9` |
+| `x`, Ω, €, 日, `y`, pasted | `xO€?y`, which the box also showed | `78 4F 80 3F 79` |
+| `ab`, then Enter | `ab` | Enter pressed OK and closed the dialog |
+| `ab`, Ctrl+Enter, `cd`, typed | `ab\r\ncd` | `61 62 5C 72 5C 6E 63 64` |
+| `ab`, CR LF, `cd`, pasted | `ab\r\ncd` | the same |
+| `ab`, a tab, `cd`, pasted | `ab`, the tab, `cd` | `61 62 09 63 64` |
+| `a\b c\nd \r\n`, pasted, with literal backslashes | `a\\b c\\nd \\r\\n` | each `5C` doubled |
+
+**Read back.** A file holding `Attribute F.VB_Description = "ab\r\ncd"` opened the dialog with `ab` and `cd` on two
+lines. OK with nothing changed, then a save, left the line as it was. With `z` typed at the end it was saved as
+`"ab\r\ncdz"`.
+
+**Where the 254-character cut falls.** 252 `a`s, CR LF and `bcd` (257 characters) was saved as the 252 `a`s and
+`\r\n`. 252 `a`s and four backslashes (256) was saved as the 252 `a`s and `\\\\`, two backslashes each escaped. So the
+cut takes the first 254 characters as entered, and the escaping comes after it.
+
+**Compiled.** Hand-written descriptions, read back as each function's help string:
+
+| Probe | Between the quotes in the file | The compiled help string |
+|---|---|---|
+| q7 | `ab\r\ncd` | `ab`, CR, LF, `cd` |
+| q8 | `ab`, a tab, `cd` | `ab`, eight spaces, `cd` |
+| q9 | `Café`, written in code page 1252 | `Café` (U+00E9) |
+| q10 | `a\\b c\nd e\tf` | `a\b c`, LF, `d etf` |
+
+**Readings:**
+- **A description is written in the ANSI code page, with a best fit where it has no such character.** Ω became `O`,
+  日 became `?`, and é and € kept their 1252 bytes.
+- **A line break and a backslash are escaped**, C-fashion: CR as `\r`, LF as `\n`, a backslash as `\\`. A quote is still
+  doubled, as A's `Owner` showed. The dialog and the compiler both read the escapes back.
+- **A tab is written as it is.** In the compiled help string it became eight spaces.
+- **Enter in the Description box presses OK.** Ctrl+Enter and a paste put a line break in.
+
+#### What Help Context ID takes (#6077)
+
+Typed over the `0` in Help Context ID, then Enter:
+
+| Typed | What happened | The line saved |
+|---|---|---|
+| `-5` | message box "Help Context ID must be a nonnegative number."; after its OK, the dialog stayed open showing `-5` | none |
+| `1.5` | the same message | none |
+| `2147483647` | accepted | `VB_HelpID = 2147483647` |
+| `2147483648` | accepted | `VB_HelpID = -2147483648` |
+| `3000000000` | accepted | `VB_HelpID = -1294967296` |
+| `4294967295` | accepted | `VB_HelpID = -1` |
+| `4294967296` | the same message as `-5` | none |
+
+**Read back.** A file holding `VB_HelpID = -1294967296` opened the dialog showing `3000000000`. With a description
+added, it was saved with `VB_HelpID = -1294967296` kept. Compiled from the same line (q11), the help context read back
+as -1294967296 through a signed `int`, which is 3,000,000,000 as the unsigned 32-bit value the type library stores.
+
+**Reading:** the box takes a whole number from 0 to 4,294,967,295 and writes it as the signed 32-bit value with the same
+bits. Anything else is refused with that one message, and the dialog stays open.
+
+#### What this overturned
+
+- **#62's dialog doubled a quote and nothing else** (`Quote` in `ProcedureAttributesViewModel.cs`), so it wrote a
+  backslash as it was. VB6 reads one as an escape, so a description typed as `C:\new` in HexIDE would have reached a
+  compiled type library as `C:`, a line feed and `ew`. That's reasoned from q10's `\n`; HexIDE's output wasn't
+  compiled. Its refusals of non-ASCII and control characters didn't cover this, because a backslash is neither.
+  #6205 fixed it: the dialog now escapes a backslash, a carriage return and a line feed as VB6 does
+  (`QuoteDescription`).
+- **#6077 guessed** that an attribute line couldn't carry a line break. It can't carry a raw one, but VB6 escapes one.
+- **#6076 asked** which accessor VB6 puts a lone value under, as if one rule covered all four. It has two:
+  the first accessor for Help Context ID, the Get for the rest.
+
+#### What resisted explanation
+
+- **The tab became eight spaces in the compiled help string** (q8). The tab was the line's 33rd character, so eight
+  spaces reach the next tab stop at a width of 8, counted from the start of the line, not of the string. One case; no
+  rule I'd defend.
+- **`\t` compiled as `t`** (q10): the backslash was dropped, and no tab was made. That's one escape VB6 doesn't
+  treat as one. Others weren't tried.
+
+#### Not measured
+
+- A DBCS code page: the guest's is 1252, where a character is a byte, so whether the cut counts characters or bytes
+  is still open there.
+- Whether the dialog, rather than the compiler, reads `\t` or any escape other than `\r`, `\n` and `\\`.
+- Help Context ID set together with `(Default)` or a flag, on a fresh property.
+- A description with a line break on a variable (`VB_VarDescription`), and a negative `VB_VarHelpID` other than
+  `WithEvents`' `-1` opened in the dialog.
+- Native against p-code: each `/make` used the project's default.
+
+**Rig.** The Help Context ID cases first pressed OK with a blocking `BM_CLICK`, which waited on the message box and
+left VB6 running. They were re-run with Enter sent through `SendKeys`, which doesn't wait. In the cases where OK was
+accepted, a second Enter meant for the message box reached the code window and added a blank line above the
+function; no attribute line was touched.

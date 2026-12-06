@@ -1,4 +1,5 @@
 using Avalonia;
+using Avalonia.Threading;
 using HexIDE.Addins;
 using HexIDE.Runtime.Components;
 using HexIDE.Runtime.ProjectElements;
@@ -104,6 +105,56 @@ public class RegisterDesignPositionsTests
         earlier.Dispose();
 
         AddinDesignPositionService.For(scope).Should().BeSameAs(later);
+    }
+
+    [AvaloniaFact]
+    public void Disposing_on_a_worker_returns_while_the_UI_thread_is_waiting_and_hides_the_rules()
+    {
+        var scope = new object();
+        var registration = Service(scope, Grant("a", positions: true)).Register(new Rules(), Owner("a"));
+
+        var disposed = DisposeOnWorker(registration);
+        if (!disposed)
+            RunJobsKeepingContext();
+
+        disposed.Should().BeTrue("Dispose must return before the UI thread processes its queue");
+        AddinDesignPositionService.For(scope).Should().BeNull();
+    }
+
+    [AvaloniaFact]
+    public void A_new_owner_can_register_before_the_queued_clear_runs()
+    {
+        var scope = new object();
+        var service = Service(scope, Grant("a", positions: true), Grant("b", positions: true));
+        var earlier = service.Register(new Rules(), Owner("a"));
+        var later = new Rules();
+
+        var disposed = DisposeOnWorker(earlier);
+        try
+        {
+            // Try to register before releasing a worker that still waits for the dispatcher on the old code.
+            using var current = service.Register(later, Owner("b"));
+            disposed.Should().BeTrue();
+
+            RunJobsKeepingContext();
+
+            AddinDesignPositionService.For(scope).Should().BeSameAs(later);
+        }
+        finally
+        {
+            if (!disposed)
+                RunJobsKeepingContext();
+        }
+    }
+
+    private static bool DisposeOnWorker(IDisposable registration) =>
+        Task.Run(registration.Dispose).Wait(TimeSpan.FromSeconds(5));
+
+    private static void RunJobsKeepingContext()
+    {
+        var context = ExecutionContext.Capture();
+        try { Dispatcher.UIThread.RunJobs(); }
+        finally { if (context is not null) ExecutionContext.Restore(context); }
     }
 
     [AvaloniaFact]

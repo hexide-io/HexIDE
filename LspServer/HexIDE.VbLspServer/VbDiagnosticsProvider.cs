@@ -3,6 +3,7 @@
 // Parses VB6 source (proleap / grammars-v4 grammar) and returns LSP diagnostics.
 
 using System.Diagnostics;   // Stopwatch
+using System.Globalization;
 using Antlr4.Runtime;
 using Antlr4.Runtime.Atn;   // PredictionMode (two-stage SLL->LL prediction)
 using Antlr4.Runtime.Misc;  // ParseCanceledException (BailErrorStrategy)
@@ -123,7 +124,11 @@ public static class VbDiagnosticsProvider
     /// </summary>
     public static Task<(List<LspDiagnostic> Diagnostics, VisualBasic6Parser.StartRuleContext? Tree)?>
         TryGetDiagnosticsAndTreeWithin(string source, TimeSpan budget, VbCompilationContext? compilation = null)
-        => RunWithin(() => GetDiagnosticsAndTree(source, compilation), budget);
+        => TryGetDiagnosticsAndTreeWithin(source, budget, compilation, slot: null);
+
+    internal static Task<(List<LspDiagnostic> Diagnostics, VisualBasic6Parser.StartRuleContext? Tree)?>
+        TryGetDiagnosticsAndTreeWithin(string source, TimeSpan budget, VbCompilationContext? compilation, ParseSlot? slot)
+        => RunWithin(() => GetDiagnosticsAndTree(source, compilation), budget, slot);
 
     /// <summary>
     /// <see cref="TryGetDiagnosticsAndTreeWithin"/> with a <see cref="ParseReport"/> attached. Identical
@@ -132,7 +137,11 @@ public static class VbDiagnosticsProvider
     /// </summary>
     public static Task<(List<LspDiagnostic> Diagnostics, VisualBasic6Parser.StartRuleContext? Tree, ParseReport Report)?>
         TryGetDiagnosticsAndTreeReportedWithin(string source, TimeSpan budget, VbCompilationContext? compilation = null)
-        => RunWithinCore(() => GetDiagnosticsAndTreeReported(source, compilation), budget);
+        => TryGetDiagnosticsAndTreeReportedWithin(source, budget, compilation, slot: null);
+
+    internal static Task<(List<LspDiagnostic> Diagnostics, VisualBasic6Parser.StartRuleContext? Tree, ParseReport Report)?>
+        TryGetDiagnosticsAndTreeReportedWithin(string source, TimeSpan budget, VbCompilationContext? compilation, ParseSlot? slot)
+        => RunWithinCore(() => GetDiagnosticsAndTreeReported(source, compilation), budget, slot);
 
     /// <summary>
     /// The budget race itself, with the work passed in.
@@ -150,8 +159,8 @@ public static class VbDiagnosticsProvider
     internal static Task<(List<LspDiagnostic> Diagnostics, VisualBasic6Parser.StartRuleContext? Tree)?>
         RunWithin(
             Func<(List<LspDiagnostic> Diagnostics, VisualBasic6Parser.StartRuleContext? Tree)> work,
-            TimeSpan budget)
-        => RunWithinCore(work, budget);
+            TimeSpan budget, ParseSlot? slot = null)
+        => RunWithinCore(work, budget, slot);
 
     /// <summary>
     /// The race itself, over whatever the work returns. Kept generic so the reported and unreported parses
@@ -159,8 +168,10 @@ public static class VbDiagnosticsProvider
     /// them is how they drift apart. <see cref="RunWithin"/> stays non-generic so the tuple element names
     /// its tests read survive type inference.
     /// </summary>
-    private static async Task<T?> RunWithinCore<T>(Func<T> work, TimeSpan budget) where T : struct
+    private static async Task<T?> RunWithinCore<T>(Func<T> work, TimeSpan budget, ParseSlot? slot = null) where T : struct
     {
+        var startedAt = slot is null ? 0 : Stopwatch.GetTimestamp();
+
         // A budget that has already expired can admit nothing, so say so before starting work rather than
         // starting a parse and racing it against a delay that is complete before it begins.
         //
@@ -171,15 +182,36 @@ public static class VbDiagnosticsProvider
         if (budget <= TimeSpan.Zero)
             return null;
 
+        using var delayCts = new CancellationTokenSource();
+        Task? delayTask = null;
+        if (slot is not null)
+        {
+            var remaining = budget - Stopwatch.GetElapsedTime(startedAt);
+            if (remaining <= TimeSpan.Zero)
+                return null;
+
+            // Use the same timer for waiting and parsing. An earlier fault does not belong to this revision.
+            delayTask = Task.Delay(remaining, delayCts.Token);
+            if (slot.LastTask is { IsCompleted: false } previous
+                && await Task.WhenAny(previous, delayTask).ConfigureAwait(false) == delayTask)
+                return null;
+
+            if (delayTask.IsCompleted || Stopwatch.GetElapsedTime(startedAt) >= budget)
+            {
+                delayCts.Cancel();
+                return null;
+            }
+        }
+
         var queued = Stopwatch.GetTimestamp();
         var parseTask = Task.Run(() =>
         {
             Serilog.Log.Debug("Parse worker queue wait {QueueMs} ms", Stopwatch.GetElapsedTime(queued).TotalMilliseconds);
             return work();
         }, CancellationToken.None);
+        slot?.Track(parseTask);
 
-        using var delayCts = new CancellationTokenSource();
-        var delayTask = Task.Delay(budget, delayCts.Token);
+        delayTask ??= Task.Delay(budget, delayCts.Token);
 
         if (await Task.WhenAny(parseTask, delayTask).ConfigureAwait(false) == parseTask)
         {
@@ -195,8 +227,10 @@ public static class VbDiagnosticsProvider
         return null;
     }
 
-    /// <summary>Keystroke-time input ceiling (~10k lines of VB6); larger inputs skip live analysis.</summary>
-    private const int MaxParseInputChars = 400_000;
+    /// <summary>Keystroke-time input ceiling. Larger inputs are not parsed (#5842).
+    /// A code-dense module of about 1,000,000 characters parsed in about 0.8 s, within
+    /// <see cref="ParseBudget"/>. Larger files are tracked in #6193.</summary>
+    internal const int MaxParseInputChars = 1_000_000;
 
     /// <summary>Max parse-tree recursion depth before a degenerate deeply-nested input is aborted (see
     /// <see cref="ParseDepthGuard"/>). Real code peaks near ~50; ~600 overflows the stack — 300 sits safely between.</summary>
@@ -307,7 +341,8 @@ public static class VbDiagnosticsProvider
         {
             diagnostics?.Add(new LspDiagnostic(
                 new LspRange(new LspPosition(0, 0), new LspPosition(0, 1)),
-                "File too large for live analysis; diagnostics paused.",
+                string.Create(CultureInfo.InvariantCulture,
+                    $"File too large for live analysis: {source.Length:N0} characters, over the {MaxParseInputChars:N0} analysed; diagnostics paused."),
                 2));
             if (report is not null) report.Outcome = ParseOutcome.InputTooLarge;
             return null;
@@ -330,6 +365,7 @@ public static class VbDiagnosticsProvider
             VbSourceLimitWarnings.Add(source, tokenStream.GetTokens(), diagnostics, protectedRegions);
 
         var parser = new VisualBasic6Parser(tokenStream);
+        parser.PredictArgumentListsInLl();
 
         // A degenerate deeply-nested input (hundreds of nested parens/blocks) would overflow the recursive-descent
         // parser's C# stack — an UNCATCHABLE crash that kills the server regardless of thread. The depth guard aborts

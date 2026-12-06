@@ -7,6 +7,7 @@ using Avalonia.Headless.XUnit;
 using HexIDE.Integration.Tests;
 using HexIDE.Integration.Tests.Views;
 using HexIDE.Runtime.BuiltinControls;
+using HexIDE.Runtime.Interpreter;
 
 namespace HexIDE.Runtime.Integration.Tests.Views;
 
@@ -67,10 +68,130 @@ public class LabelAutoSizeTests : WindowTestFixture
         label.Height.Should().BeApproximately(1000.0 / 15, .001);
     }
 
-    [AvaloniaFact]
-    public async Task Unmeasured_line_break_only_caption_refuses()
+    // #6136, "Which changes resize an AutoSize Label, captions of only line breaks, and AutoSize in the designer".
+    [AvaloniaTheory]
+    [InlineData("Label1.BorderStyle = 1", 420, 255, 60)]
+    [InlineData("Label1.WordWrap = True", 3000, 195, 0, true)]
+    [InlineData("Label1.AutoSize = True", 360, 195, 0)]
+    public async Task Runtime_assignment_refits_saved_caption(string assignment, double width, double height, double border, bool wrap = false)
     {
-        var (_, _, ctx, env) = ContainerRuntimeHarness.Spawn(Form());
+        var (_, _, ctx, env) = ContainerRuntimeHarness.Laid(Form());
+        var expected = (width, height);
+        if (!OperatingSystem.IsWindows())
+        {
+            var drawn = await DrawnHelloSize();
+            expected = (wrap ? width : drawn.Width + border, drawn.Height + border);
+        }
+        await AssertRuntimeRectangle(ctx, env, assignment, expected);
+    }
+
+    [AvaloniaTheory]
+    [InlineData("Label1.Alignment = 1")]
+    [InlineData("Label1.Alignment = 2")]
+    [InlineData("Label1.FontName = Label1.FontName")]
+    [InlineData("Label1.FontSize = Label1.FontSize")]
+    [InlineData("Label1.FontBold = False")]
+    [InlineData("Label1.Caption = \"Hello\"")]
+    // These two assign the value the Label already has, which VB6 wasn't measured on: main's no-resize is kept.
+    [InlineData("Label1.BorderStyle = 0")]
+    [InlineData("Label1.WordWrap = True", "WordWrap = -1")]
+    public async Task Runtime_assignment_keeps_saved_rectangle(string assignment, string properties = "")
+    {
+        var (_, _, ctx, env) = ContainerRuntimeHarness.Laid(Form(properties));
+        await AssertRuntimeRectangle(ctx, env, assignment, (3000, 1000));
+    }
+
+    // VB6 accepts the assignment and doesn't resize (oracle PR #6136, row L5). Binding it is #6153.
+    [AvaloniaFact]
+    public async Task UseMnemonic_reads_and_writes_without_resizing()
+    {
+        var (_, _, ctx, env) = ContainerRuntimeHarness.Laid(Form("Caption = \"&File\""));
+        var debug = await ContainerRuntimeHarness.Run(ctx, env, """
+            Debug.Print Label1.UseMnemonic
+            Label1.UseMnemonic = False
+            Debug.Print Label1.UseMnemonic
+            Debug.Print Label1.Width
+            Debug.Print Label1.Height
+            """);
+        debug[0].Value.Should().Be(true);
+        debug[1].Value.Should().Be(false);
+        Convert.ToDouble(debug[2].Value).Should().Be(3000);
+        Convert.ToDouble(debug[3].Value).Should().Be(1000);
+    }
+
+    // #6153: reassigning AutoSize True (row L9) measures the caption with the current UseMnemonic setting.
+    [AvaloniaFact]
+    public async Task Disabling_UseMnemonic_makes_a_later_resize_wider()
+    {
+        var withMnemonic = await ResizedMnemonicWidth("");
+        var withoutMnemonic = await ResizedMnemonicWidth("Label1.UseMnemonic = False");
+        withoutMnemonic.Should().BeGreaterThan(withMnemonic);
+    }
+
+    [AvaloniaTheory]
+    [InlineData("", 240)]
+    [InlineData("Label1.UseMnemonic = False", 330)]
+    public async Task Windows_resize_measures_UseMnemonic(string assignment, double width)
+    {
+        if (!OperatingSystem.IsWindows()) throw Xunit.Sdk.SkipException.ForSkip("Requires Windows GDI and the measured fonts");
+        (await ResizedMnemonicWidth(assignment)).Should().Be(width);
+    }
+
+    private static async Task<double> ResizedMnemonicWidth(string assignment)
+    {
+        var (_, _, ctx, env) = ContainerRuntimeHarness.Laid(Form("Caption = \"&File\""));
+        var debug = await ContainerRuntimeHarness.Run(ctx, env, $$"""
+            {{assignment}}
+            Label1.AutoSize = True
+            Debug.Print Label1.Width
+            """);
+        return Convert.ToDouble(debug.Single().Value);
+    }
+
+    [AvaloniaTheory]
+    [InlineData("vbCrLf", 2, 390)]
+    [InlineData("vbLf", 2, 390)]
+    [InlineData("vbCr", 2, 390)]
+    [InlineData("vbLf & vbLf", 3, 585)]
+    [InlineData("vbCr & vbCr", 3, 585)]
+    [InlineData("vbCrLf & vbCrLf", 3, 585)]
+    [InlineData("vbLf & vbCr", 2, 390)]
+    public async Task Line_break_only_caption_fits_one_pixel_and_counts_breaks(string caption, int lines, double height)
+    {
+        var (_, _, ctx, env) = ContainerRuntimeHarness.Laid(Form());
+        var expectedHeight = OperatingSystem.IsWindows() ? height : (await DrawnHelloSize()).Height * lines;
+        await AssertRuntimeRectangle(ctx, env, $"Label1.Caption = {caption}", (15, expectedHeight));
+    }
+
+    private static async Task<(double Width, double Height)> DrawnHelloSize()
+    {
+        // Outside Windows, the drawn font supplies the extent. Read its one-line size through the existing Caption trigger.
+        var (_, _, ctx, env) = ContainerRuntimeHarness.Laid(Form("Caption = \"x\""));
+        var debug = await ContainerRuntimeHarness.Run(ctx, env, """
+            Label1.Caption = "Hello"
+            Debug.Print Label1.Width
+            Debug.Print Label1.Height
+            """);
+        return (Convert.ToDouble(debug[0].Value), Convert.ToDouble(debug[1].Value));
+    }
+
+    private static async Task AssertRuntimeRectangle(ModuleExecutionContext ctx, ExecutionEnvironment env,
+        string assignment, (double Width, double Height) expected)
+    {
+        var debug = await ContainerRuntimeHarness.Run(ctx, env, $$"""
+            {{assignment}}
+            Debug.Print Label1.Left
+            Debug.Print Label1.Top
+            Debug.Print Label1.Width
+            Debug.Print Label1.Height
+            """);
+        debug.Select(value => Convert.ToDouble(value.Value)).Should().Equal(600, 1500, expected.Width, expected.Height);
+    }
+
+    [AvaloniaFact]
+    public async Task Unmeasured_wrapped_line_break_only_caption_refuses()
+    {
+        var (_, _, ctx, env) = ContainerRuntimeHarness.Spawn(Form("WordWrap = -1"));
         Func<Task> run = () => ContainerRuntimeHarness.Run(ctx, env, "Label1.Caption = vbLf");
         await run.Should().ThrowAsync<NotImplementedException>().WithMessage("*only these line breaks*#922*");
     }

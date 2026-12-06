@@ -110,6 +110,27 @@ public sealed class ContributedProjectTests : IDisposable
         return _loaded.Should().ContainSingle().Subject;
     }
 
+    public static bool NotOnWindows => !OperatingSystem.IsWindows();
+
+    [AvaloniaFact(Skip = "Unix special files", SkipUnless = nameof(NotOnWindows))]
+    public async Task Irregular5974_Contributed_member_has_a_localized_problem()
+    {
+        _types.ReadFile = new ContributedProjects().ReadFile;
+        var path = Path.Join(_dir, "src", "Main.bas");
+        await using var fifo = await UnixFifo.Create(path);
+        var strings = Substitute.For<ILocalizationService>();
+        strings.GetString("Str.ContributedProject.NotARegularFile").Returns("Fichier non ordinaire : {0}");
+        var type = new ContributedProjectType(new AddinProjectType("Projects") { FileNames = ["*.rdproj"] }, "backend", "Backend");
+        await fifo.Run(async () =>
+        {
+            var (project, problems) = await _types.BuildAsync(ProjectFile,
+                new AddinProjectContent("Ledger") { Members = [new(path, AddinMemberKind.StandardModule)] },
+                type, Vb6TextEncoding.Ansi, null, strings);
+            project.Modules.Should().BeEmpty();
+            problems.Should().Equal("Fichier non ordinaire : " + path);
+        });
+    }
+
     // Main's rule was recorded here as:
     // #4821: select the table from the type which read the project, not the add-in's display title.
     // #5404 uses the contributed project's opened path, including when its type lists several names.

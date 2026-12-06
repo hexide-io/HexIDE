@@ -230,21 +230,23 @@ internal sealed class ContributedFormFormat(ContributedProjectType type, ILocali
             Log.Warning(ex, "{Origin} could not name a form's companion", type.Origin);
             return null;
         }
-        if (companion is null || IsBeside(path, companion) && !IsTheProjects(companion))
+        if (companion is null || IsBeside(path, companion, ContributedProjects.ShareOf(Project)) && !IsTheProjects(companion))
             return companion;
         Log.Warning("{Origin} names {Companion} as the companion of {Path}, which isn't beside it or is one of the project's own "
                     + "files, so it's neither read nor written", type.Origin, companion, path);
         return null;
     }
 
-    // In the same folder as the file, and not the file itself.
-    private static bool IsBeside(string path, string companion)
+    // In the same folder as the file, and not the file itself. Compared by text, expanded only where the walk keeps a path
+    // on this computer or on the share the project was opened from: the add-in names the companion before anything has
+    // judged it, and expanding a short name would go through a link on the way to a network host (#6120).
+    private static bool IsBeside(string path, string companion, string? share)
     {
         try
         {
-            var (file, other) = (Path.GetFullPath(path), Path.GetFullPath(companion));
-            return !HostFilePath.Equals(file, other)
-                   && HostFilePath.Equals(Path.GetDirectoryName(file) ?? "", Path.GetDirectoryName(other) ?? "");
+            var (file, other) = (LocalPath.Comparable(path, share), LocalPath.Comparable(companion, share));
+            return !HostFilePath.Comparer.Equals(file, other)
+                   && HostFilePath.Comparer.Equals(Path.GetDirectoryName(file) ?? "", Path.GetDirectoryName(other) ?? "");
         }
         catch (Exception ex) when (ex is ArgumentException or NotSupportedException or PathTooLongException)
         {
@@ -258,9 +260,11 @@ internal sealed class ContributedFormFormat(ContributedProjectType type, ILocali
         if (Project is not { } project)
             return false;
         string full;
+        string? share;
         try
         {
-            full = Path.GetFullPath(companion);
+            share = ContributedProjects.ShareOf(project);
+            full = LocalPath.Comparable(companion, share);
         }
         catch (Exception ex) when (ex is ArgumentException or NotSupportedException or PathTooLongException)
         {
@@ -271,7 +275,7 @@ internal sealed class ContributedFormFormat(ContributedProjectType type, ILocali
             .Concat(project.RelatedDocuments.Select(document => document.AbsolutePath))
             .Append(project.AbsolutePath)
             .OfType<string>()
-            .Any(own => HostFilePath.Equals(Path.GetFullPath(own), full));
+            .Any(own => HostFilePath.Comparer.Equals(LocalPath.Comparable(own, share), full));
     }
 }
 
@@ -314,7 +318,7 @@ public sealed partial class ContributedProjects
     /// Reads a member's file as it is added. The file system's read, except under test, where the test decides when each
     /// read completes and so in what order the add-in's reports finish.
     /// </summary>
-    internal Func<string, Task<byte[]>> ReadFile { get; set; } = path => File.ReadAllBytesAsync(path);
+    internal Func<string, Task<byte[]>> ReadFile { get; set; } = path => RegularFile.ReadAllBytesAsync(path);
 
     /// <summary>Every contributed type, in the order they were contributed.</summary>
     public IReadOnlyList<ContributedProjectType> Types
@@ -322,6 +326,14 @@ public sealed partial class ContributedProjects
         get
         {
             lock (_gate) return [.. _types];
+        }
+    }
+
+    internal ContributedProjectType? Vb6Type
+    {
+        get
+        {
+            lock (_gate) return _types.FirstOrDefault(t => t.AddinId == Vb6ProjectType.Id);
         }
     }
 
@@ -417,22 +429,34 @@ public sealed partial class ContributedProjects
             throw new InvalidOperationException(
                 $"{origin.Title} contributes a project type with a format of its own, which only HexIDE's own project types may have.");
         }
-        var contributed = new ContributedProjectType(type with { FileNames = names, GroupFileNames = groupNames },
+        // Its maker, under the grant for the type's own id, before the type is added: a refusal refuses the type whole, with
+        // nothing registered and none of the maker's code run (#6188). The type kept here holds no maker, so the IDE reaches
+        // it only through the registry's containment.
+        var maker = type.Maker is { } given ? Makers.Register(given, reserved?.Id ?? origin.Id, origin) : null;
+        var contributed = new ContributedProjectType(type with { FileNames = names, GroupFileNames = groupNames, Maker = null },
             reserved?.Id ?? origin.Id, reserved?.Title ?? origin.Title) { FindFormFormat = FindFormFormat, OwnerId = origin.Id };
-        lock (_gate)
+        try
         {
-            foreach (var name in names.Concat(groupNames))
+            lock (_gate)
             {
-                // A reservation is its reader's, and only a first-party type of that reader's id may take it.
-                if (Reserved.FirstOrDefault(r => r.Patterns.Any(own => Overlaps(own, name))
-                        && !(origin.IsFirstParty && string.Equals(r.Owner, origin.Id, StringComparison.Ordinal))) is { } held)
-                    throw new InvalidOperationException(
-                        $"{origin.Title} contributes a project type for '{name}', which {held.Title} reads.");
-                if (_types.Any(known => known.Type.FileNames.Concat(known.Type.GroupFileNames).Any(other => Overlaps(other, name))))
-                    throw new InvalidOperationException(
-                        $"{origin.Title} contributes a project type for '{name}', which another project type reads already.");
+                foreach (var name in names.Concat(groupNames))
+                {
+                    // A reservation is its reader's, and only a first-party type of that reader's id may take it.
+                    if (Reserved.FirstOrDefault(r => r.Patterns.Any(own => Overlaps(own, name))
+                            && !(origin.IsFirstParty && string.Equals(r.Owner, origin.Id, StringComparison.Ordinal))) is { } held)
+                        throw new InvalidOperationException(
+                            $"{origin.Title} contributes a project type for '{name}', which {held.Title} reads.");
+                    if (_types.Any(known => known.Type.FileNames.Concat(known.Type.GroupFileNames).Any(other => Overlaps(other, name))))
+                        throw new InvalidOperationException(
+                            $"{origin.Title} contributes a project type for '{name}', which another project type reads already.");
+                }
+                _types.Add(contributed);
             }
-            _types.Add(contributed);
+        }
+        catch
+        {
+            maker?.Dispose();
+            throw;
         }
         var members = reserved is not null ? AddMembers(reserved, type.Format!) : null;
         if (reserved is not null)
@@ -445,6 +469,7 @@ public sealed partial class ContributedProjects
             bool removed;
             lock (_gate) removed = _types.Remove(contributed);
             if (!removed) return;
+            maker?.Dispose();
             members?.Dispose();
             contributed.Withdraw();
             TypeWithdrawn?.Invoke(contributed);
@@ -555,7 +580,9 @@ public sealed partial class ContributedProjects
             catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or ArgumentException)
             {
                 omitted = true;
-                problems.Add($"{member.Path}: {ex.Message}");
+                problems.Add(ex is NotARegularFileException
+                    ? string.Format(localization.GetString("Str.ContributedProject.NotARegularFile"), member.Path)
+                    : $"{member.Path}: {ex.Message}");
             }
         }
         if (omitted)
@@ -681,6 +708,14 @@ public sealed partial class ContributedProjects
         return module;
     }
 
+    /// <summary>
+    /// The share <paramref name="project"/> was opened from, such as <c>\\host\share</c>, or null for one on a local drive or
+    /// with no file. Its own paths have reached it already, so the guards below may expand a short name there, as they may
+    /// on this computer: a project on a share would otherwise have two spellings of one file pass as two (#6120).
+    /// </summary>
+    internal static string? ShareOf(ProjectDefinition? project) =>
+        LocalPath.ShareOf(project?.AbsolutePath is { } own ? Path.GetDirectoryName(own) : null);
+
     /// <summary>Whether <paramref name="path"/> is <paramref name="project"/>'s own file, which no member may be.</summary>
     internal static bool IsTheProjectFile(ProjectDefinition project, string path)
     {
@@ -688,7 +723,10 @@ public sealed partial class ContributedProjects
             return false;
         try
         {
-            return HostFilePath.Equals(Path.GetFullPath(path), Path.GetFullPath(own));
+            // By text, expanded only where the walk keeps it on this computer or the project's share: an add-in's path,
+            // asked before it is judged (#6120).
+            var share = ShareOf(project);
+            return HostFilePath.Comparer.Equals(LocalPath.Comparable(path, share), LocalPath.Comparable(own, share));
         }
         catch (Exception ex) when (ex is ArgumentException or NotSupportedException or PathTooLongException)
         {
@@ -701,10 +739,28 @@ public sealed partial class ContributedProjects
         new(encoding.CodePage, encoding.CodePage == 65001 && encoding.GetPreamble().Length > 0);
 
     /// <summary>The module, form or other file of <paramref name="project"/> at <paramref name="path"/>, or null.</summary>
-    internal static object? MemberAt(ProjectDefinition project, string path) =>
-        (object?)project.Modules.FirstOrDefault(module => module.AbsolutePath is { } at && HostFilePath.Equals(at, path))
-        ?? (object?)project.Forms.FirstOrDefault(form => form.AbsolutePath is { } at && HostFilePath.Equals(at, path))
-        ?? project.RelatedDocuments.FirstOrDefault(document => document.AbsolutePath is { } at && HostFilePath.Equals(at, path));
+    /// <remarks>
+    /// <paramref name="path"/> is an add-in's, so it is compared by text, expanded only where the walk keeps it on this
+    /// computer or the project's share (#6120).
+    /// </remarks>
+    internal static object? MemberAt(ProjectDefinition project, string path)
+    {
+        string full;
+        string? share;
+        try
+        {
+            share = ShareOf(project);
+            full = LocalPath.Comparable(path, share);
+        }
+        catch (Exception ex) when (ex is ArgumentException or NotSupportedException or PathTooLongException)
+        {
+            return null;
+        }
+        bool Is(string? at) => at is not null && HostFilePath.Comparer.Equals(LocalPath.Comparable(at, share), full);
+        return (object?)project.Modules.FirstOrDefault(module => Is(module.AbsolutePath))
+               ?? (object?)project.Forms.FirstOrDefault(form => Is(form.AbsolutePath))
+               ?? project.RelatedDocuments.FirstOrDefault(document => Is(document.AbsolutePath));
+    }
 
     /// <summary>
     /// Whether a file an add-in's project names may be opened (#5959), by the rule a .vbp's member lines follow (#5943):
@@ -716,13 +772,14 @@ public sealed partial class ContributedProjects
     {
         try
         {
-            var full = Path.GetFullPath(path);
+            // By text alone, here and in the relative path below, which makes both full first (#6115).
+            var full = LocalPath.FullPath(path);
             var owner = project.AbsolutePath is { } own ? Path.GetDirectoryName(own) ?? "" : "";
             // An add-in hands over full paths, with no text as a project file wrote them. One on the project folder's own
             // root is judged relative to that folder, as a .vbp's line would be written, so the root of a share the project
             // is on is left to the same-share rule. Any other is judged as given: outside Windows, GetFullPath reads
             // "//host/share" as "/host/share", which LocalPath refuses to trust (#5932).
-            var written = owner.Length > 0 && SameRoot(path, full, owner) ? Path.GetRelativePath(owner, full) : path;
+            var written = owner.Length > 0 && SameRoot(path, full, owner) ? LocalPath.RelativePath(owner, full) : path;
             return ProjectPathReach.MayOpen(written, full, owner);
         }
         catch (Exception ex) when (ex is ArgumentException or NotSupportedException or PathTooLongException)

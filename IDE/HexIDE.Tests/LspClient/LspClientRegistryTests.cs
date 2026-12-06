@@ -305,6 +305,23 @@ public class LspClientRegistryTests
         await absent.DidNotReceive().PrepareTypeHierarchyAsync(Arg.Any<string>(), Arg.Any<Position>(), Arg.Any<CancellationToken>());
     }
 
+    [Fact]
+    public async Task RunningClaimantsAreCheckedForTheCarriedFile()
+    {
+        const string claimed = "file:///project/notes.md";
+        const string unclaimed = "file:///project/notes.txt";
+        var server = FakeServer();
+        await using ILspClient sut = Registry(Registration("markdown", server, "markdown"));
+        var token = TestContext.Current.CancellationToken;
+        await sut.OpenDocumentAsync(claimed, "# Notes", isProjectMember: false, cancellationToken: token);
+        await sut.OpenDocumentAsync(unclaimed, "Notes", isProjectMember: false, cancellationToken: token);
+
+        sut.HasRunningClaimant(claimed).Should().BeTrue();
+        sut.HasRunningClaimant(unclaimed).Should().BeFalse();
+        server.IsRunning.Returns(false);
+        sut.HasRunningClaimant(claimed).Should().BeFalse();
+    }
+
     [Theory]
     [InlineData("true")]
     [InlineData("{}")]
@@ -794,7 +811,7 @@ public class LspClientRegistryTests
         var bundled = FakeServer();
         var providers = FakeServer();
         await using var sut = Registry(
-            Registration(LanguageServerDefaults.BundledVb6Id, bundled, priority: 100),
+            Registration(LanguageServerDefaults.BundledVb6Id, bundled, priority: 100) with { Bundled = true },
             Registration("provider", providers) with { AddinId = HexIDE.Addins.RegistrationGrants.BasicProvider });
         var uri = "untitled:Project1/Module1.bas";
         var token = TestContext.Current.CancellationToken;
@@ -827,7 +844,7 @@ public class LspClientRegistryTests
         var configured = FakeServer();
         await using var sut = Registry(
             Registration(LanguageServerDefaults.BundledVb6Id, bundled,
-                priority: LanguageServerRegistration.BundledPriority),
+                priority: LanguageServerRegistration.BundledPriority) with { Bundled = true },
             Registration("configured", configured, priority: priority) with
             {
                 Extensions = language == "latex" ? [".cls"] : [".bas", ".cls", ".frm"],
@@ -852,7 +869,7 @@ public class LspClientRegistryTests
         var configured = FakeServer();
         await using var sut = Registry(
             Registration(LanguageServerDefaults.BundledVb6Id, bundled,
-                priority: LanguageServerRegistration.BundledPriority),
+                priority: LanguageServerRegistration.BundledPriority) with { Bundled = true },
             Registration("configured", configured));
         const string uri = "untitled:Project1/Class1.cls";
         await sut.OpenDocumentAsync(uri, code, false, TestContext.Current.CancellationToken);
@@ -872,7 +889,7 @@ public class LspClientRegistryTests
         var configured = FakeServer();
         var contributed = FakeServer();
         await using var sut = Registry(
-            Registration(LanguageServerDefaults.BundledVb6Id, bundled, priority: 10),
+            Registration(LanguageServerDefaults.BundledVb6Id, bundled, priority: 10) with { Bundled = true },
             Registration("configured", configured),
             Registration("addin", contributed) with { AddinId = "owner" });
         await sut.OpenDocumentAsync(Vb6Doc, "code", true, TestContext.Current.CancellationToken,
@@ -885,6 +902,30 @@ public class LspClientRegistryTests
         }
         await contributed.Received(1).StartAsync(Arg.Any<CancellationToken>());
         await contributed.Received(1).OpenDocumentAsync(Vb6Doc, "code", Arg.Any<CancellationToken>());
+    }
+
+    // The add-in that owns VB6's projects will register the bundled server itself (#6215). The owner route must not take
+    // that server as the project's own, or no user's server could displace it on the add-in's own projects; an ordinary
+    // server of the owner's still takes the route, so the exemption is the bundled mark's, not the owner's.
+    [Theory]
+    [InlineData(true, 0, false, true)]
+    [InlineData(true, LanguageServerRegistration.BundledPriority - 1, true, true)]
+    [InlineData(false, 0, true, false)]
+    public async Task The_bundled_server_an_owner_registers_is_displaced_by_a_users_own_on_the_owners_projects(
+        bool marked, int userPriority, bool ownersReceives, bool usersReceives)
+    {
+        var owners = FakeServer();
+        var users = FakeServer();
+        await using var sut = Registry(
+            Registration(LanguageServerDefaults.BundledVb6Id, owners, priority: LanguageServerRegistration.BundledPriority)
+                with { Bundled = marked, AddinId = HexIDE.Addins.RegistrationGrants.BasicProvider },
+            Registration("users", users, priority: userPriority));
+
+        await sut.OpenDocumentAsync(Vb6Doc, "code", true, TestContext.Current.CancellationToken,
+            HexIDE.Addins.RegistrationGrants.BasicProvider);
+
+        await owners.Received(ownersReceives ? 1 : 0).OpenDocumentAsync(Vb6Doc, "code", Arg.Any<CancellationToken>());
+        await users.Received(usersReceives ? 1 : 0).OpenDocumentAsync(Vb6Doc, "code", Arg.Any<CancellationToken>());
     }
 
     [Fact]

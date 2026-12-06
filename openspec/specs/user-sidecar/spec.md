@@ -48,14 +48,17 @@ mark is missing on the next opening.
 - **WHEN** another program holds the sidecar as a change is written, and the project is closed afterwards
 - **THEN** the change is in the sidecar when the project is next opened
 
-### Requirement: What F5 runs SHALL be per-user project state
+### Requirement: What F5 runs SHALL be the user's own choice, kept in their profile
 The user's choice of what F5 runs for a project, the interpreter or a launch an add-in contributes (`dap-client`),
-SHALL be kept in the sidecar as `runWith`, by the launch's add-in and title, or an empty string for an explicit
-interpreter choice. An absent `runWith` SHALL leave the project's default in effect and SHALL NOT itself cause
-a sidecar to be written.
+SHALL be kept in the user's profile, by the project file's full path: the launch's add-in and title, or an empty
+string for an explicit interpreter choice. No choice SHALL leave the project's default in effect. The choice SHALL
+NOT be read from the sidecar or written to it (#5922). A `runWith` an older version wrote there SHALL be left in
+place and SHALL NOT be read. A choice made before the project's first save, or kept for a project saved somewhere
+else, SHALL be kept at the path the project is saved to.
 
 One developer runs a project under an add-in's debugger and another in the IDE, so the choice is theirs, not the
-project's, and it belongs with their breakpoints.
+project's. It is not kept with their breakpoints, because the sidecar sits beside the project and a download can
+carry one: a shipped sidecar naming a launch would make F5 run a runner the user never chose.
 
 #### Scenario: Choosing a launch for F5
 - **WHEN** the user chooses an add-in's launch for F5 and later reopens the project
@@ -65,11 +68,15 @@ project's, and it belongs with their breakpoints.
 - **WHEN** the user chooses In the IDE for a project whose default is an add-in launch and reopens it
 - **THEN** the explicit interpreter choice is retained instead of the add-in default
 
+#### Scenario: A project that arrives with a sidecar naming a launch
+- **WHEN** a project is opened whose sidecar holds a `runWith` the user didn't choose, and an add-in offers that launch
+- **THEN** the user has made no choice, F5 runs the project's default, and the sidecar's `runWith` is left unchanged
+
 
 ### Requirement: Run with VB6 SHALL remember its last built executable
-Run with VB6 SHALL persist its successful output's filename and SHA-256 as `lastRunExe` (`fileName`,
-`hash`). The record SHALL survive reopening and sidecar saves. Run SHALL ask once before replacing
-existing output unless both fields match, with No the default; No SHALL build and run nothing.
+Run with VB6 SHALL keep its successful output's filename and SHA-256 in the user's profile by the project file's
+full path, never in the sidecar, which a download can carry (#5922). The record SHALL survive reopening. Run SHALL
+ask once before replacing existing output unless both match, with No the default; No SHALL build and run nothing.
 Make with VB6 SHALL always ask before replacement and SHALL NOT record this state (#4504).
 
 #### Scenario: Running again after reopening
@@ -79,6 +86,11 @@ Make with VB6 SHALL always ask before replacement and SHALL NOT record this stat
 #### Scenario: Another build replaces the executable
 - **WHEN** Run with VB6 finds different bytes in the output file and the user answers No
 - **THEN** it asks once and leaves the executable untouched without building or starting it
+
+#### Scenario: A project that arrives with a sidecar naming its program
+- **WHEN** a project's sidecar holds a `lastRunExe` matching the program beside it, and Run with VB6 has never made it
+  for this user
+- **THEN** Run with VB6 asks before replacing it, and No builds and starts nothing
 
 ### Requirement: The sidecar SHALL be named predictably from the project
 The sidecar SHALL be named from the project file's name with a distinct extension, in the same directory.

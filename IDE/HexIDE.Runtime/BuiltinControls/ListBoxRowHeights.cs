@@ -21,4 +21,12 @@ internal static class ListBoxRowHeights
                 return row;
         return null;
     }
+
+    internal static double? DefaultHeightTwips(VBFont? font)
+    {
+        if (Find(font) is not { } row)
+            return null;
+        double rowTwips = row * VBScaleModeExtensions.PixelToTwips;
+        return 60 + Math.Max(1, Math.Floor(420 / rowTwips)) * rowTwips;
+    }
 }

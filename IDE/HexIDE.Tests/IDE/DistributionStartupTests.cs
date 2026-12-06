@@ -166,6 +166,30 @@ public sealed class DistributionStartupTests
     }
 
     [Theory]
+    [InlineData("")]
+    [InlineData("relative")]
+    [InlineData("C:relative")]
+    public void Logs_directory_requires_absolute_local_application_data(string localAppData)
+    {
+        var resolve = () => DistributionIdentity.Stock.LogsDirectoryFor(localAppData);
+
+        resolve.Should().Throw<InvalidOperationException>().WithMessage("*logs folder*");
+    }
+
+    [Fact]
+    public void Logs_directory_resolves_before_local_application_data_exists()
+    {
+        var localAppData = Path.Combine(Path.GetTempPath(), ".local", "share");
+        var identity = DistributionIdentity.Stock;
+
+        var directory = identity.ResolveLogsDirectory((folder, option) =>
+            folder == Environment.SpecialFolder.LocalApplicationData && option == Environment.SpecialFolderOption.DoNotVerify
+                ? localAppData : "");
+
+        directory.Should().Be(Path.Combine(localAppData, identity.StateDirectoryName, "logs"));
+    }
+
+    [Theory]
     [InlineData(true)]
     [InlineData(false)]
     public void Stock_and_two_brands_coexist_and_a_rename_keeps_every_root(bool windows)

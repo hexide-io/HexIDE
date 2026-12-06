@@ -1,4 +1,5 @@
 using Avalonia.Threading;
+using AwesomeAssertions.Execution;
 using HexIDE.Forms.ViewModels;
 using HexIDE.IDE;
 using HexIDE.Localization;
@@ -42,6 +43,41 @@ public class DiagnosticsToolViewModelTests
         await registry.ClearDiagnosticsFromAsync("server");
         Dispatcher.UIThread.RunJobs();
         vm.WarningCount.Should().Be(0);
+    }
+
+    [AvaloniaTheory]
+    [InlineData(new[] { 1 })]
+    [InlineData(new[] { 1, 2 })]
+    public async Task UnnecessaryHintsAreNeitherListedNorCounted(int[] tags)
+    {
+        await using var registry = Registry();
+        var vm = View(registry);
+        await registry.InjectDiagnosticsAsync(Uri, [Say(DiagnosticSeverity.Hint) with { Tags = tags }], "server");
+        Dispatcher.UIThread.RunJobs();
+
+        using var assertions = new AssertionScope();
+        vm.Rows.Should().BeEmpty();
+        vm.HintCount.Should().Be(0);
+        vm.Hints = false;
+        vm.Rows.Should().BeEmpty();
+        vm.HintCount.Should().Be(0);
+    }
+
+    [AvaloniaTheory]
+    [InlineData(DiagnosticSeverity.Hint, new[] { 2 }, 0, 0, 1)]
+    [InlineData(DiagnosticSeverity.Hint, null, 0, 0, 1)]
+    [InlineData(DiagnosticSeverity.Warning, new[] { 1 }, 0, 1, 0)]
+    [InlineData(null, new[] { 1 }, 1, 0, 0)]
+    public async Task OtherDiagnosticsAreListedAndCounted(DiagnosticSeverity? severity, int[]? tags,
+        int errors, int warnings, int hints)
+    {
+        await using var registry = Registry();
+        var diagnostic = Say(DiagnosticSeverity.Error) with { Severity = severity, Tags = tags };
+        await registry.InjectDiagnosticsAsync(Uri, [diagnostic], "server");
+        var vm = View(registry);
+
+        vm.Rows.Should().ContainSingle().Which.Diagnostic.Should().BeEquivalentTo(diagnostic);
+        new[] { vm.ErrorCount, vm.WarningCount, vm.HintCount }.Should().Equal(errors, warnings, hints);
     }
 
     [AvaloniaTheory]

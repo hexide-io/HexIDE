@@ -14,12 +14,19 @@ Undoing these operations is a separate capability (`form-designer-undo-redo`); t
 operations do.
 
 > **Known divergence.** "Copying a container SHALL copy what it holds" is still not met when a carried
-> block declares several controls and any name is taken, or when the target form does not declare the source's
-> libraries (case 2). Tracked in [#1458](https://github.com/hexide-io/HexIDE/issues/1458).
+> block declares several controls and any name is taken. Tracked in [#1458](https://github.com/hexide-io/HexIDE/issues/1458).
 > A single carried control whose name is taken now gets its class's next free default name, matching the
 > [measured No answer for ImageList](../../../docs/vb6-fidelity-oracle/the-tabindex-a-new-or-pasted-control-takes.md).
 > Applying the class's last segment to other carried classes is the naming decision recorded in #1458,
 > reasoned rather than measured. The control-array question remains unimplemented for modelled and carried controls.
+> A cross-form paste that includes a carried control can bring declarations for libraries it does not use.
+> HexIDE cannot map a carried class to its library without reading type libraries. VB6 writes declarations for
+> libraries the form uses ([#1103](../../../docs/vb6-fidelity-oracle/the-components-dialog-and-an-in-box-librarys-lines.md)).
+> VB6 loads a form with a declaration no control uses and drops it on its next save. It loads a control by the
+> project's `Object=` lines, not the form's (measured, oracle PR #6129). When the destination project lacks the
+> library, VB6 refuses the paste and asks the user to add the library through Project/Components. HexIDE adds
+> the reference so the pasted control will load, since the cut has already removed the control from its source
+> ([#6130](https://github.com/hexide-io/HexIDE/issues/6130)).
 
 The run-mode rows follow the [VB6 SP6 IDE measurements](../../../docs/vb6-fidelity-oracle/the-vb6-ides-own-windows-designer-tab-dialog-keys-and-run-mode.md#a-forms-designer-while-a-run-is-paused-2026-11-21-870-ide-sp6).
 The broader tab scope, state preservation, documents added during a run and external-session scope follow the
@@ -141,6 +148,23 @@ including TabIndex, as measured in [#1517](https://github.com/hexide-io/HexIDE/i
 - **THEN** the button block precedes the Label block, with their property lines unchanged
 - **AND** the same rule applies independently to nested containers
 
+### Requirement: An unselected Line takes a press near its segment
+
+The designer SHALL hit-test an unselected Line by the distance to its segment in designer pixels.
+The press is within reach when its distance is at most half the pen width plus 3 pixels, including
+past either endpoint. This rule fits the symmetric cases measured at 96 dpi in
+[#163](https://github.com/hexide-io/HexIDE/issues/163) and [oracle PR #6041](https://github.com/hexide-io/HexIDE/pull/6041).
+
+#### Scenario: A press near a Line extends beyond its preview
+
+- **WHEN** the developer presses 3 designer pixels above an unselected horizontal 1-pixel Line
+- **THEN** the Line takes the press
+
+#### Scenario: A press in the empty part of a Line's preview
+
+- **WHEN** the developer presses inside the preview box of an unselected diagonal Line, beyond the stroke's reach
+- **THEN** the press reaches whatever is underneath at that position
+
 ### Requirement: A control designer double-click writes its measured default event
 
 The designer SHALL use the declared default event independently of event-list order, matching the
@@ -155,7 +179,8 @@ The designer SHALL use the declared default event independently of event-list or
 | Controls | Event |
 |---|---|
 | PictureBox, Label, CommandButton, CheckBox, OptionButton, ListBox, Image | Click |
-| TextBox, ComboBox, HScrollBar, VScrollBar | Change |
+| FileListBox | Click ([VB6 SP6 measurement](../../../docs/vb6-fidelity-oracle/the-procedure-a-designer-double-click-writes-for-each-control.md)) |
+| TextBox, ComboBox, HScrollBar, VScrollBar, DriveListBox, DirListBox | Change ([VB6 SP6 measurement](../../../docs/vb6-fidelity-oracle/the-procedure-a-designer-double-click-writes-for-each-control.md)) |
 | Frame | DragDrop(Source As Control, X As Single, Y As Single) |
 | Timer | Timer |
 | Shape, Line | None: open code without creating a handler |
@@ -184,7 +209,7 @@ The designer SHALL use the declared default event independently of event-list or
 
 The Properties window and `add_control`, `move_control` and `set_control_property` SHALL refuse a
 negative Width or Height before changing any control, recording undo or saving. Zero and positive
-sizes SHALL retain existing behaviour. Negative Left and Top SHALL remain allowed.
+sizes SHALL retain existing behaviour within the typed position bounds below. Negative Left and Top SHALL remain allowed.
 
 #### Scenario: Refuse a negative size atomically
 - **WHEN** a designer edit supplies a negative Width or Height
@@ -192,6 +217,34 @@ sizes SHALL retain existing behaviour. Negative Left and Top SHALL remain allowe
 - **AND** the Properties window shows a localized "Invalid property value" refusal
 - **AND** an automation reply explains that VB6 cannot load a form holding a negative size, naming
   #589 where that was measured, and reports the control's unchanged state, or that no control was created
+
+### Requirement: Bound typed designer positions
+
+The Properties window and `set_control_property` SHALL check typed Left, Top, Width and Height as
+Single-precision twips. For non-twips scales, the check SHALL use the twips represented by the
+provider's converted pixels. Accepted values SHALL be converted using the registered scale rules and
+clamped in the model to −16384 through 16383 pixels for Left and Top, or 0 through 16383 pixels for
+Width and Height.
+
+#### Scenario: A position within Single and signed Long range exceeds the designer's pixel bounds
+
+- **GIVEN** a control on a twips form at 15 twips per pixel ([oracle PR #6133](https://github.com/hexide-io/HexIDE/pull/6133))
+- **WHEN** the control is given Width `300000` or Left `-300000`
+- **THEN** the designer stores the appropriate bound, 245745 twips for Width or −245760 twips for Left
+- **AND** the Properties window shows the clamped value without a dialog, and automation reports the clamp
+- **AND** a Left or Top whose Single is exactly −2³¹ clamps to −16384 pixels ([#5762](https://github.com/hexide-io/HexIDE/issues/5762))
+
+#### Scenario: The Single is outside the signed Long range
+
+- **WHEN** the Single is at least 2³¹ or below −2³¹
+- **THEN** the Properties window shows localized "Overflow", or automation reports "Overflow" and that nothing changed
+- **AND** the property, undo history and saved form remain unchanged
+
+#### Scenario: The twips value exceeds Single range
+
+- **WHEN** a numeric value cannot be represented as a finite Single
+- **THEN** the Properties window shows localized "Invalid property value", or automation reports "Invalid property value" and that nothing changed
+- **AND** the property, undo history and saved form remain unchanged
 
 
 ### Requirement: Properties window filter
@@ -227,7 +280,7 @@ or companion bytes. This is the presentation contract decided in [#158](https://
 - **THEN** its value is the localized binary marker, never the citation or binary bytes
 
 ### Requirement: PictureBox designer bitmap assignment honors AutoSize
-When a bitmap is assigned to a PictureBox with AutoSize True, the designer SHALL set Width and Height to the bitmap's pixel dimensions plus two pixels on each side for the default 3-D Fixed Single border, or no extra pixels with BorderStyle None. It SHALL record those dimensions with the picture edit as one undo step. This implements the measured bitmap cases in [#922's oracle](../../../docs/vb6-fidelity-oracle/autosize-on-a-label-and-a-picturebox.md); Label AutoSize remains pending at design time; runtime Label sizing is specified in [label-autosize](../label-autosize/spec.md); runtime bitmap sizing is specified in [container-controls](../container-controls/spec.md).
+When a bitmap is assigned to a PictureBox with AutoSize True, the designer SHALL set Width and Height to the bitmap's pixel dimensions plus two pixels on each side for the default 3-D Fixed Single border, or no extra pixels with BorderStyle None. It SHALL record those dimensions with the picture edit as one undo step. This implements the measured bitmap cases in [#922's oracle](../../../docs/vb6-fidelity-oracle/autosize-on-a-label-and-a-picturebox.md). See [label-autosize](../label-autosize/spec.md) for Label sizing in the designer and at runtime, and [container-controls](../container-controls/spec.md) for runtime bitmap sizing.
 
 #### Scenario: A 40 by 30 bitmap is assigned
 - **WHEN** the designer assigns a 40 by 30 pixel bitmap to an AutoSize PictureBox
@@ -444,33 +497,66 @@ developer for exactly one session, which is not when the accident happens.
 - **WHEN** a form saved with controls locked is reopened
 - **THEN** the controls are still locked
 
-### Requirement: Controls SHALL be copyable within the IDE, pasting offset and renamed
+### Requirement: Controls SHALL be copyable within the IDE and renamed on paste
 The designer SHALL support copying, cutting and pasting the selected controls, retaining their properties.
-Pasted controls SHALL be offset from the originals and SHALL take the next available name in their series.
-The clipboard SHALL be private to the IDE. Copying a container SHALL copy what it holds, and pasting SHALL
-place the copy where its position still means what it meant when it was copied.
+Pasted controls SHALL take the next available name in their series. The clipboard SHALL be private to the IDE.
+Copying a container SHALL copy what it holds and retain the contents' container-relative positions.
 
-Pasting exactly on top of the original produces a control the developer cannot see and did not obviously
-create — the offset is what makes the paste visible. Names have to be generated because two controls in one
-container cannot share one. Keeping the clipboard private matches VB6 and sidesteps the question of what a
-control means to any other application that might read the system clipboard.
+A paste of cut or copied controls that includes a carried control SHALL add the source form's missing
+`Object =` lines to the target form, as written, once per library GUID. An existing declaration with the same
+GUID SHALL count regardless of its version or spelling. A paste containing only modelled controls SHALL leave
+the header and project `Object=` lines alone. A paste that brings a carried control into another project SHALL
+add the source form's missing library references to the destination `.vbp`, once per GUID, and name the added
+components and destination project in one temporary status message. For a library listed in Components it SHALL
+use the library's project line. For other libraries it SHALL write the source declaration's identity and file as
+written, in `.vbp` spelling. A paste within a project SHALL leave its `Object=` lines alone. Undo and Redo SHALL
+remove and restore the added lines together with the pasted controls in one step, except that Undo SHALL keep a
+project line while another form of the project names its library, as Components keeps a library in use.
 
-Copying is where a position can silently change meaning. A control copied out of a container carries a
-position measured from that container; pasted onto the form, the same number means a distance from the form
-and the copy lands somewhere the developer did not point at. So the clipboard remembers which container the
-control came from: pasted back into it, the number still holds; pasted anywhere else, it is converted first.
+The designer SHALL paste into the form when the form or several controls are selected. With one control
+selected, it SHALL paste into that control if it is a container and did not supply the copy. Otherwise it
+SHALL paste into the container holding that control, or into the form if the control is on the form. A paste
+into an SSTab SHALL join the page showing. A control restored by a paste after cutting is a fresh instance.
+A paste of one top-level control SHALL select that control, including when it is a container with contents.
+
+The pasted group SHALL keep its spacing, with the smallest Left and Top at the target container's origin.
+A Line SHALL contribute the smaller X and smaller Y of its endpoints in the source container's scale and
+move both endpoints with the group.
+
+After cutting or deleting controls, the designer SHALL select the remaining control with the lowest TabIndex
+across the form and its containers, excluding the form and menus. If none has a TabIndex, it SHALL select the
+last remaining control in save order. If no controls remain, it SHALL select the form.
+[VB6 cut and Delete measurements](../../../docs/vb6-fidelity-oracle/what-vb6s-designer-selects-after-a-cut-or-a-delete.md).
+
+VB6 uses the target container's top-left as the paste origin, including on a repeated paste. The selection
+determines the target, and the copied positions determine the spacing within the group. Generated names keep
+the pasted controls distinct. The private clipboard holds designer controls for reuse within the IDE.
+[VB6 measurements](../../../docs/vb6-fidelity-oracle/the-tabindex-a-new-or-pasted-control-takes.md#renaming-a-control-to-a-name-in-use-and-pasting-a-copied-control-2026-11-21-1397-1480-design-time-ide-sp6),
+[#1480](https://github.com/hexide-io/HexIDE/issues/1480), [oracle PR #6058](https://github.com/hexide-io/HexIDE/pull/6058).
 
 #### Scenario: Copying and pasting a control
-- **WHEN** a control is copied and pasted
-- **THEN** a copy appears offset from the original, with its properties and a newly generated name
+- **WHEN** a control is copied and pasted with the form selected
+- **THEN** a copy appears at the form's top-left, with its properties and a newly generated name
+- **AND** the copy is selected
 
 #### Scenario: Pasting twice
-- **WHEN** the same copied control is pasted a second time
-- **THEN** the second copy is offset again rather than landing on the first
+- **WHEN** a button is pasted on the form and pasted again without changing the selection
+- **THEN** both copies land at the form's top-left
+
+#### Scenario: Pasting a container twice
+- **WHEN** a container with contents is pasted on the form
+- **THEN** the pasted container is selected
+- **AND** pasting again without changing the selection puts the second copy inside the first, at its top-left
+
+#### Scenario: Selecting a control after Cut or Delete
+- **WHEN** one or more controls are cut or deleted
+- **THEN** the remaining control with the lowest TabIndex is selected, even if it is inside a container
+- **AND** if none has a TabIndex, the last remaining control in save order is selected
+- **AND** if no controls remain, the form is selected
 
 #### Scenario: Cutting controls
-- **WHEN** controls are cut and then pasted
-- **THEN** they are removed from the form and reappear at the offset position
+- **WHEN** controls are cut and then pasted with the form selected
+- **THEN** they are removed and reappear with their group's top-left at the form's origin
 
 #### Scenario: Copying a container
 - **WHEN** a container is copied and pasted
@@ -481,17 +567,42 @@ control came from: pasted back into it, the number still holds; pasted anywhere 
 - **THEN** the pasted container holds that control, which is written back as it was read, with the companion records
   it cites
 
+#### Scenario: Pasting a carried control into another form
+- **WHEN** a container holding a carried control is cut or copied and pasted into another form lacking a source library declaration
+- **THEN** the pasted container holds that control with its companion records, and the target header gains the missing declaration
+- **AND** one Undo removes the container and the added declaration, and one Redo restores both
+
+#### Scenario: Pasting a carried control into a project that lacks its library
+- **WHEN** a container holding a carried control is cut or copied and pasted into a form of another project whose `.vbp` lacks its library
+- **THEN** the paste brings the carried control, adds the missing declarations to the destination form and project, and shows the added libraries and destination project in the status bar
+- **AND** saving the destination project writes the added `Object=` lines
+- **AND** one Undo removes the pasted container and the form and project lines the paste added
+- **AND** a project line stays while another form of the project names its library
+
 #### Scenario: A control's own properties HexIDE does not model
 - **WHEN** a control with properties HexIDE does not model is copied or cut, and pasted
 - **THEN** the pasted control has them, with the companion records they cite
 
 #### Scenario: Pasting a control back into the container it was copied from
-- **WHEN** a control copied out of a container is pasted while that container is still on the form
-- **THEN** the copy is placed inside that container, offset from the original
+- **WHEN** a control copied out of a container is pasted with that container or one of its non-container children selected
+- **THEN** the copy is placed at that container's top-left
 
 #### Scenario: Pasting a control where its container is not present
-- **WHEN** a control copied out of a container is pasted on a form that does not have that container
-- **THEN** the copy is placed on the form at the position it occupied on screen, not at the raw stored number
+- **WHEN** a control copied out of a container is pasted on another form with that form selected
+- **THEN** the copy is placed at that form's top-left
+
+#### Scenario: Pasting with several controls selected
+- **WHEN** controls are pasted while several controls are selected, even if the selection is entirely in one container
+- **THEN** the paste goes to the form
+
+#### Scenario: Pasting a group of controls
+- **WHEN** a group of controls is pasted into a container
+- **THEN** the smallest Left and Top of the group land at the container's origin and the controls keep their spacing
+- **AND** a Line's endpoints move with the group
+
+#### Scenario: Pasting a container with its source selected
+- **WHEN** a container is pasted with the source of the copy still selected
+- **THEN** the copy is placed at the top-left of the container that holds the source, or of the form if the source is on it
 
 ### Requirement: A control HexIDE does not model SHALL be shown where VB6 shows it, and SHALL NOT be editable
 The designer SHALL draw a box for each control it does not model, at the position and size VB6's IDE gives the box it
@@ -784,8 +895,8 @@ For a control that models `TabIndex`, the designer SHALL assign the next index a
 form when adding or pasting it, starting at 0 for a form with no indexed controls. A paste assigns a
 container's index before its children's. A Timer takes no index and uses none up, as measured in
 [#925](../../../docs/vb6-fidelity-oracle/the-tabindex-a-new-or-pasted-control-takes.md) on a densely numbered form.
-VB6 renumbers a form's indexes to 0..N−1 when it loads it, which HexIDE does not yet do
-([#4843](https://github.com/hexide-io/HexIDE/issues/4843)), so on a form saved with gaps the two can differ.
+HexIDE normalizes saved tab indexes on load ([#4843](https://github.com/hexide-io/HexIDE/issues/4843)).
+Cut and Delete leave gaps until the next load.
 
 #### Scenario: A ListView holds an index as property text
 
@@ -841,6 +952,100 @@ that is abandoned and let go where it began leaves its control where it was.
 - **WHEN** focus moves through the designer
 - **THEN** the form's minimize, maximize and close buttons never take it
 
+### Requirement: Move and resize selected controls from the keyboard
+
+With focus in the designer and Lock Controls off, arrows with the platform command modifier SHALL move
+selected controls, and Shift+arrows SHALL resize them. The step starts at the nearest whole designer
+pixel on the affected axis. A Line or a half-pixel tie uses the current value. The step is one pixel
+with Align Controls to Grid off, or the grid width or height for that axis with it on.
+
+#### Scenario: Move with the grid off
+
+- **GIVEN** Align Controls to Grid is off and a control is selected
+- **WHEN** the platform command modifier and an arrow key are pressed
+- **THEN** the control steps one pixel in that direction from its starting position in its container's coordinates, which can become negative
+- **AND** both endpoints of a selected Line move by that step
+
+#### Scenario: Move with the grid on
+
+- **GIVEN** Align Controls to Grid is on with a 4 × 8 pixel grid
+- **WHEN** the platform command modifier and Right, then Down, are pressed
+- **THEN** each selected control steps four pixels right and eight pixels down from its starting position on each axis
+- **AND** a control inside a Frame, PictureBox or SSTab moves in its container's coordinates
+- **AND** a selected child of a selected container moves with the container, retaining its relative position
+
+#### Scenario: Resize with the grid off
+
+- **GIVEN** Align Controls to Grid is off
+- **WHEN** Shift and an arrow key are pressed
+- **THEN** Right and Down add one pixel to the starting width and height respectively, and Left and Up subtract one pixel
+- **AND** a selected Line keeps its endpoints
+
+#### Scenario: Resize with the grid on
+
+- **GIVEN** Align Controls to Grid is on and selected controls have sizes between grid steps
+- **WHEN** Shift and an arrow key are pressed
+- **THEN** one grid width or height is added to or subtracted from the starting size on that axis after rounding
+- **AND** if any resulting size would be under one pixel in either dimension, the whole press leaves the selection and geometry intact
+
+#### Scenario: No control is available to edit
+
+- **GIVEN** the form itself is selected or Lock Controls is on
+- **WHEN** either shortcut is pressed
+- **THEN** the geometry stays unchanged
+
+#### Scenario: One undo step per effective press
+
+- **WHEN** a shortcut changes geometry
+- **THEN** one Undo reverses that press for all affected controls and one Redo restores it
+- **AND** a press that changes no geometry leaves the undo history intact
+
+VB6 records no keyboard move or resize for Undo. HexIDE deliberately records these edits as it does
+drags, so undoing and redoing an earlier drag cannot silently discard the intervening keyboard edit.
+
+[#6](https://github.com/hexide-io/HexIDE/issues/6), [#6080](https://github.com/hexide-io/HexIDE/issues/6080),
+[oracle PR #6058](https://github.com/hexide-io/HexIDE/pull/6058), [oracle PR #6079](https://github.com/hexide-io/HexIDE/pull/6079)
+
+### Requirement: Select the nearest control with a plain arrow key
+
+With focus and a selection in the designer, an unmodified arrow key SHALL be handled by the designer.
+It SHALL search selectable siblings of the last control added to the selection in the direction of the key.
+To qualify, a sibling's near edge SHALL be at or beyond the starting control's far edge, and its gap
+on the perpendicular axis SHALL be at most its gap in the arrow's direction. Overlap on the perpendicular
+axis counts as a gap of zero. The smallest gap in the arrow's direction wins, with ties resolved by the
+order the designer writes the controls to the file. Labels and Lines participate, and children on a
+designer page that is not showing are excluded. The key SHALL leave geometry and undo history intact.
+The measured rightward rule is mirrored for the other directions.
+[VB6 SP6 measurements for #6057](../../../docs/vb6-fidelity-oracle/what-vb6s-properties-window-shows-a-position-in.md#which-control-a-plain-arrow-key-selects-2026-12-01-6057-design-time-ide-sp6)
+
+#### Scenario: The nearer sibling is at a diagonal
+
+- **GIVEN** a sibling 600 twips to the right and 600 twips below the selected control, by their facing edges
+- **AND** an aligned sibling 1800 twips to the right
+- **WHEN** Right is pressed without modifiers
+- **THEN** the diagonal sibling alone is selected
+
+#### Scenario: Equal gaps in the arrow's direction
+
+- **GIVEN** two qualifying siblings equally far to the right of the selected control
+- **WHEN** Right is pressed without modifiers
+- **THEN** the sibling written first in the file is selected even if its TabIndex is higher
+
+#### Scenario: The selection contains several controls
+
+- **WHEN** a plain arrow reaches a sibling of the last control added to the selection
+- **THEN** the reached sibling alone is selected
+
+#### Scenario: No sibling qualifies or the form itself is selected
+
+- **WHEN** a plain arrow is pressed with no qualifying sibling in the starting control's container, or with the form selected
+- **THEN** the designer keeps the selection and consumes the key
+
+#### Scenario: A control is being dragged
+
+- **WHEN** a plain arrow is pressed during a move or resize drag
+- **THEN** the designer consumes the key and keeps the selection until the drag ends
+
 ### Requirement: Menu Editor name validation
 
 The Menu Editor SHALL validate applied rows when OK is pressed, keep the dialog open on a refusal,
@@ -883,7 +1088,13 @@ changes, undo and redo SHALL update the caption.
 
 The designer measurements are in [the caption oracle](../../../docs/vb6-fidelity-oracle/a-picture-in-the-properties-window-and-the-save-and-the-designers-caption-icon.md).
 The stand-ins and suppression for ControlBox False across styles are product decisions in #2716.
-The smaller tool-window caption and removal of the caption for BorderStyle None are deferred frame work.
+The designer SHALL use the title bar its root class supplies with the icon, defaulting to a window title bar.
+BorderStyle None SHALL draw the client alone. Fixed ToolWindow and Sizable ToolWindow SHALL draw a title bar
+with a 16 × 16 Close button only. Fixed Dialog SHALL draw only Close at its normal size beside the icon
+and caption. The frame SHALL be 3 pixels per side for fixed styles and 8 for sizable styles. Framed roots
+SHALL use one title row height of 23 pixels including the margin below the title bar. BorderStyle edits,
+undo and redo SHALL update the frame and title bar with the icon. The frame and button measurements are
+recorded in [#5304](https://github.com/hexide-io/HexIDE/issues/5304) and [oracle PR #6041](https://github.com/hexide-io/HexIDE/pull/6041).
 
 #### Scenario: Loading and undoing a form icon
 
@@ -898,6 +1109,39 @@ The smaller tool-window caption and removal of the caption for BorderStyle None 
 - **GIVEN** a form with an Icon of its own
 - **WHEN** its saved BorderStyle is Fixed ToolWindow or Sizable ToolWindow, or ControlBox is False
 - **THEN** its designer caption has no icon
+
+#### Scenario: A borderless form is drawn as its client
+
+- **GIVEN** a form with BorderStyle None
+- **WHEN** its designer is opened
+- **THEN** the client starts at the frame container's top-left, with no title bar, border or padding
+- **AND** the form can still be previewed and resized in the designer
+
+#### Scenario: A tool window has a Close button only
+
+- **GIVEN** a form whose BorderStyle is Fixed ToolWindow or Sizable ToolWindow
+- **WHEN** its designer is opened
+- **THEN** the title bar shows the caption and a 16 × 16 Close button only
+
+#### Scenario: The frame follows the form's BorderStyle
+
+- **GIVEN** a form with a 320 × 240 pixel client
+- **WHEN** the designer opens it as Fixed Single, Fixed Dialog or Fixed ToolWindow
+- **THEN** the frame is 3 pixels on each side and the window is 326 × 269
+- **WHEN** the designer opens it as Sizable or Sizable ToolWindow
+- **THEN** the frame is 8 pixels on each side and the window is 336 × 279 ([#6042](https://github.com/hexide-io/HexIDE/issues/6042), [oracle PR #6070](https://github.com/hexide-io/HexIDE/pull/6070))
+
+#### Scenario: Framed forms reserve the same height for the title row
+
+- **GIVEN** a form with any of the five framed BorderStyles
+- **WHEN** its designer is opened
+- **THEN** the client starts 23 pixels below the frame's inner top, including the margin below the title bar ([#6042](https://github.com/hexide-io/HexIDE/issues/6042), [oracle PR #6070](https://github.com/hexide-io/HexIDE/pull/6070))
+
+#### Scenario: A Fixed Dialog has a normal Close button only
+
+- **GIVEN** a form with BorderStyle Fixed Dialog
+- **WHEN** its designer is opened, regardless of MinButton and MaxButton
+- **THEN** the title bar shows the icon, caption and a Close button the same size as Fixed Single's ([#6071](https://github.com/hexide-io/HexIDE/issues/6071), [oracle PR #6070](https://github.com/hexide-io/HexIDE/pull/6070))
 
 ### Requirement: CommandButton Style selects its face
 

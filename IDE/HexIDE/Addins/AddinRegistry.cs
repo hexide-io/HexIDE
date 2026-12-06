@@ -28,6 +28,13 @@ internal sealed class AddinRegistry : IAddinRegistry, IAddinLoader
     private readonly List<AddinContext> _contexts = [];
     private readonly string _stateFilePath;
     private readonly string _addinsDirectory;
+    // How package folders are compared (#6048). On Linux, addins/A and addins/a are two packages, and neither one's status
+    // or choice is the other's. Windows and macOS file systems ignore case by default, so there two such folders can't
+    // both exist, and a choice saved under another spelling of a folder must still apply: a disabled add-in coming back
+    // on would be worse than the mix-up this prevents.
+    private static readonly StringComparer PackageFolders =
+        OperatingSystem.IsLinux() ? StringComparer.Ordinal : StringComparer.OrdinalIgnoreCase;
+
     private readonly HashSet<string> _disabled;
     private IHexIdeHost? _host;
     private bool _disposed;
@@ -84,7 +91,7 @@ internal sealed class AddinRegistry : IAddinRegistry, IAddinLoader
         _revocations = revocations;
         _stateFilePath = stateFilePath;
         _addinsDirectory = addinsDirectory;
-        _disabled = _recoveryMode ? new HashSet<string>(StringComparer.OrdinalIgnoreCase) : LoadDisabledSet();
+        _disabled = _recoveryMode ? new HashSet<string>(PackageFolders) : LoadDisabledSet();
     }
 
     // ── IAddinLoader ─────────────────────────────────────────────
@@ -580,13 +587,11 @@ internal sealed class AddinRegistry : IAddinRegistry, IAddinLoader
 
         foreach (var ctx in revoked)
         {
-            var withdrawn = new HashSet<object>(ReferenceEqualityComparer.Instance);
+            List<IDisposable> contributions;
             lock (_serverTrustGate)
-            {
-                if (_contributions.TryGetValue(new ContributionOwner(ctx.PackageDirectory, OwnerKind.Package), out var tracked))
-                    withdrawn.UnionWith(tracked);
-                RemoveContributions(ctx);
-            }
+                contributions = RemoveContributions(ctx) ?? [];
+            var withdrawn = new HashSet<object>(contributions, ReferenceEqualityComparer.Instance);
+            DisposeContributions(ctx, contributions);
             // What Initialize registered, newest first, as a failed Initialize is rolled back; a handle already taken out
             // above is skipped, since not every handle can be disposed twice.
             var undo = ctx.InitializationWithdrawals;
@@ -636,7 +641,7 @@ internal sealed class AddinRegistry : IAddinRegistry, IAddinLoader
     {
         var norm = Path.GetFullPath(assemblyPath);
         var ctx = _contexts.FirstOrDefault(c =>
-            string.Equals(c.Info.AssemblyPath, norm, StringComparison.OrdinalIgnoreCase));
+            PackageFolders.Equals(c.Info.AssemblyPath, norm));
         if (ctx is not null)
             return ctx.Status;
         return _disabled.Contains(norm) ? AddinStatus.Disabled : AddinStatus.Loaded;
@@ -644,6 +649,7 @@ internal sealed class AddinRegistry : IAddinRegistry, IAddinLoader
 
     public void SetEnabled(string assemblyPath, bool enabled)
     {
+        List<(AddinContext Addin, List<IDisposable> Contributions)> withdrawn = [];
         lock (_serverTrustGate)
         {
             var norm = Path.GetFullPath(assemblyPath);
@@ -653,13 +659,14 @@ internal sealed class AddinRegistry : IAddinRegistry, IAddinLoader
                 _disabled.Add(norm);
 
             if (!enabled)
-                foreach (var addin in _contexts.Where(c => string.Equals(c.Info.AssemblyPath, norm, StringComparison.OrdinalIgnoreCase)))
-                    RemoveContributions(addin);
+                foreach (var addin in _contexts.Where(c => PackageFolders.Equals(c.Info.AssemblyPath, norm)))
+                    if (RemoveContributions(addin) is { } contributions)
+                        withdrawn.Add((addin, contributions));
 
             SaveDisabledSet();
 
             var ctx = _contexts.FirstOrDefault(c =>
-                string.Equals(c.Info.AssemblyPath, norm, StringComparison.OrdinalIgnoreCase));
+                PackageFolders.Equals(c.Info.AssemblyPath, norm));
             // A revoked add-in stays Revoked, whether revoked at load or mid-session: toggling it records the choice for the
             // next start and changes nothing now (#5577).
             if (ctx is not null && ctx.Status != AddinStatus.Revoked && !ctx.RevokedMidSession)
@@ -667,10 +674,13 @@ internal sealed class AddinRegistry : IAddinRegistry, IAddinLoader
                     : ctx.Info.CompatibilityError is not null ? AddinStatus.Incompatible
                     : ctx.Info.LoadError is not null ? AddinStatus.Error : AddinStatus.Loaded;
         }
+        foreach (var (addin, contributions) in withdrawn)
+            DisposeContributions(addin, contributions);
     }
 
     public void RevokeConsent(string manifestHash)
     {
+        List<(AddinContext Addin, List<IDisposable> Contributions)> withdrawn = [];
         lock (_serverTrustGate)
         {
             if (_recoveryMode || string.IsNullOrEmpty(manifestHash))
@@ -678,11 +688,14 @@ internal sealed class AddinRegistry : IAddinRegistry, IAddinLoader
             _revokedConsent.Add(manifestHash);
             _consent.Revoke(manifestHash);
             foreach (var addin in _contexts.Where(c => c.Info.ManifestHash == manifestHash))
-                RemoveContributions(addin);
+                if (RemoveContributions(addin) is { } contributions)
+                    withdrawn.Add((addin, contributions));
             var ctx = _contexts.FirstOrDefault(c => c.Info.ManifestHash == manifestHash);
             Log.Information("AddinRegistry: consent revoked for {Title} — re-prompts next launch",
                 ctx?.Info.Title ?? manifestHash);
         }
+        foreach (var (addin, contributions) in withdrawn)
+            DisposeContributions(addin, contributions);
     }
 
     internal AddinFailureReport? GetReportedFailure(string id)
@@ -711,23 +724,27 @@ internal sealed class AddinRegistry : IAddinRegistry, IAddinLoader
     internal void CheckDebugLaunch(AddinOrigin owner) => CheckLaunch(owner, "Str.Addins.DebugLaunchRefused");
 
     // Whether an add-in may start what it contributed, now: it is enabled and consented to, and neither it nor its
-    // publisher is revoked. Throws the refusal, naming the add-in, otherwise. A composed owner has no package to ask.
+    // publisher is revoked. Throws the refusal, naming the add-in, otherwise.
+    //
+    // A composed owner has no package to ask, and is the only owner that starts without one: IsComposed is set only where
+    // the IDE composes the provider, on a type no add-in can make (#6215). Any other owner with no loaded package is
+    // refused, as an assembly outside every add-in's context is nothing the user consented to.
     private void CheckLaunch(AddinOrigin owner, string refusal)
     {
+        if (owner.IsComposed) return;
         lock (_serverTrustGate)
         {
             var ctx = PackageContext(owner);
-            if (ctx is null) return; // Host/test assemblies outside an add-in context retain their existing behaviour.
-            var info = ctx.Info;
-            var chain = info.Chain;
-            if (!_disposed && !_disabled.Contains(ctx.PackageDirectory)
+            var info = ctx?.Info;
+            var chain = info?.Chain;
+            if (ctx is not null && info is not null && !_disposed && !_disabled.Contains(ctx.PackageDirectory)
                 && !_revokedConsent.Contains(info.ManifestHash)
                 && (chain?.IsFirstParty == true || _consent.GetDecision(info.ManifestHash) == ConsentDecisions.Allow)
                 && _revocations.IsRevoked(info.ManifestHash, chain?.Publisher.Id, chain?.Intermediate.Id,
                     chain?.IsFirstParty == true, chain?.Publisher.KeyFingerprint, chain?.Intermediate.KeyFingerprint) is null)
                 return;
 
-            var title = string.IsNullOrWhiteSpace(info.Title) ? info.Id : info.Title;
+            var title = info is null ? owner.Title : string.IsNullOrWhiteSpace(info.Title) ? info.Id : info.Title;
             throw new InvalidOperationException(string.Format(_localization.GetString(refusal), title));
         }
     }
@@ -739,19 +756,20 @@ internal sealed class AddinRegistry : IAddinRegistry, IAddinLoader
         lock (_serverTrustGate)
         {
             var ctx = PackageContext(owner);
-            if (_disposed || ctx is not null && (_disabled.Contains(ctx.PackageDirectory)
-                || _revokedConsent.Contains(ctx.Info.ManifestHash) || ctx.RevokedMidSession))
+            var refused = _disposed || ctx is not null && (_disabled.Contains(ctx.PackageDirectory)
+                || _revokedConsent.Contains(ctx.Info.ManifestHash) || ctx.RevokedMidSession);
+            if (!refused)
             {
-                contribution.Dispose();
+                var key = owner.IsComposed ? new ContributionOwner(owner.Id, OwnerKind.Composed)
+                    : ctx is not null ? new ContributionOwner(ctx.PackageDirectory, OwnerKind.Package)
+                    : new ContributionOwner(owner.Id, OwnerKind.Unpackaged);
+                if (!_contributions.TryGetValue(key, out var contributions))
+                    _contributions[key] = contributions = [];
+                contributions.Add(contribution);
                 return;
             }
-            var key = owner.IsComposed ? new ContributionOwner(owner.Id, OwnerKind.Composed)
-                : ctx is not null ? new ContributionOwner(ctx.PackageDirectory, OwnerKind.Package)
-                : new ContributionOwner(owner.Id, OwnerKind.Unpackaged);
-            if (!_contributions.TryGetValue(key, out var contributions))
-                _contributions[key] = contributions = [];
-            contributions.Add(contribution);
         }
+        contribution.Dispose();
     }
 
     // The package an owner is: the one with its id, in any case, that wasn't refused at load. A refused row shares a loaded
@@ -762,11 +780,15 @@ internal sealed class AddinRegistry : IAddinRegistry, IAddinLoader
         : _contexts.FirstOrDefault(c => !c.RefusedAtLoad
             && string.Equals(c.Info.Id, owner.Id, StringComparison.OrdinalIgnoreCase));
 
-    // What the package in addin contributed, by its directory: a row refused at load is never an owner, so it has none. One
-    // contribution that fails to come out doesn't keep the rest in, as with Initialize's rollback (#5661).
-    private void RemoveContributions(AddinContext addin)
+    // What the package in addin contributed, by its directory: a row refused at load is never an owner, so it has none.
+    // Call under _serverTrustGate, then release it before disposing the handles, which can call other code (#5606).
+    private List<IDisposable>? RemoveContributions(AddinContext addin) =>
+        _contributions.Remove(new ContributionOwner(addin.PackageDirectory, OwnerKind.Package), out var contributions)
+            ? contributions : null;
+
+    // One contribution that fails to come out doesn't keep the rest in, as with Initialize's rollback (#5661).
+    private static void DisposeContributions(AddinContext addin, List<IDisposable> contributions)
     {
-        if (!_contributions.Remove(new ContributionOwner(addin.PackageDirectory, OwnerKind.Package), out var contributions)) return;
         foreach (var contribution in contributions)
         {
             try { contribution.Dispose(); }
@@ -804,16 +826,16 @@ internal sealed class AddinRegistry : IAddinRegistry, IAddinLoader
         try
         {
             if (!File.Exists(_stateFilePath))
-                return new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+                return new HashSet<string>(PackageFolders);
 
             var json = File.ReadAllText(_stateFilePath);
             var data = JsonSerializer.Deserialize<AddinStateData>(json);
-            return new HashSet<string>(data?.Disabled ?? [], StringComparer.OrdinalIgnoreCase);
+            return new HashSet<string>(data?.Disabled ?? [], PackageFolders);
         }
         catch (Exception ex)
         {
             Log.Warning(ex, "AddinRegistry: Failed to read {Path}, using defaults", _stateFilePath);
-            return new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+            return new HashSet<string>(PackageFolders);
         }
     }
 

@@ -25,13 +25,15 @@ internal sealed class DapFraming(Stream input, DapConnectionOptions options, Dap
     public async Task<(JsonElement Message, byte[] Bytes)> ReadAsync(CancellationToken token)
     {
         var header = new List<byte>();
+        var endOfOutput = false;
         while (true)
         {
             var value = await ReadByteAsync(token).ConfigureAwait(false);
             if (value < 0)
-                throw new EndOfStreamException(header.Count == 0
-                    ? "Debug adapter closed its output."
-                    : "Debug adapter closed its output inside a DAP header.");
+            {
+                endOfOutput = true;
+                break;
+            }
             if (value > 127) throw new InvalidDataException("DAP headers must be ASCII.");
             header.Add((byte)value);
             if (header.Count > options.MaximumHeaderBytes)
@@ -40,21 +42,7 @@ internal sealed class DapFraming(Stream input, DapConnectionOptions options, Dap
                 break;
         }
 
-        int? length = null;
-        foreach (var line in Encoding.ASCII.GetString(header.ToArray()).Split("\r\n", StringSplitOptions.None)[..^2])
-        {
-            var colon = line.IndexOf(':');
-            if (colon <= 0 || line.Contains('\r') || line.Contains('\n'))
-                throw new InvalidDataException("Malformed DAP header.");
-            if (!line[..colon].Equals("Content-Length", StringComparison.OrdinalIgnoreCase)) continue;
-            if (length is not null || !int.TryParse(line[(colon + 1)..].Trim(), NumberStyles.None,
-                    CultureInfo.InvariantCulture, out var parsed) || parsed <= 0 || parsed > options.MaximumMessageBytes)
-                throw new InvalidDataException("DAP Content-Length is duplicate, invalid, or exceeds the configured limit.");
-            length = parsed;
-        }
-        if (length is null) throw new InvalidDataException("DAP Content-Length is missing.");
-
-        var bytes = new byte[length.Value];
+        var bytes = new byte[ReadHeader(header, endOfOutput)];
         var copied = Math.Min(_count - _position, bytes.Length);
         _buffer.AsSpan(_position, copied).CopyTo(bytes);
         _position += copied;
@@ -74,6 +62,44 @@ internal sealed class DapFraming(Stream input, DapConnectionOptions options, Dap
             capture?.InvalidFrame(bytes);
             throw new InvalidDataException("Invalid DAP JSON message.", ex);
         }
+    }
+
+    private int ReadHeader(List<byte> header, bool endOfOutput)
+    {
+        if (endOfOutput && header.Count != 0 && header[^1] != 10)
+            throw new EndOfStreamException("Debug adapter closed its output inside a DAP header.");
+
+        var remaining = Encoding.ASCII.GetString(header.ToArray()).AsSpan();
+        if (!endOfOutput) remaining = remaining[..^2]; // Remove the terminating empty CRLF line.
+        int? length = null;
+        var invalidLength = false;
+        StringBuilder? skipped = null;
+        while (!remaining.IsEmpty)
+        {
+            var newline = remaining.IndexOf('\n');
+            var rawLine = remaining[..(newline + 1)];
+            var line = rawLine[..newline];
+            if (line.EndsWith("\r")) line = line[..^1];
+            remaining = remaining[(newline + 1)..];
+
+            var colon = line.IndexOf(':');
+            if (colon < 0 || !line[..colon].Equals("Content-Length", StringComparison.OrdinalIgnoreCase))
+            {
+                if (capture is not null) (skipped ??= new()).Append(rawLine);
+                continue;
+            }
+            if (endOfOutput) throw new EndOfStreamException("Debug adapter closed its output inside a DAP header.");
+            if (length is not null || !int.TryParse(line[(colon + 1)..].Trim(), NumberStyles.None,
+                    CultureInfo.InvariantCulture, out var parsed) || parsed <= 0 || parsed > options.MaximumMessageBytes)
+                invalidLength = true;
+            else
+                length = parsed;
+        }
+
+        if (skipped is not null) capture!.SkippedText(Encoding.ASCII.GetBytes(skipped.ToString()));
+        if (endOfOutput) throw new EndOfStreamException("Debug adapter closed its output.");
+        if (invalidLength) throw new InvalidDataException("DAP Content-Length is duplicate, invalid, or exceeds the configured limit.");
+        return length ?? throw new InvalidDataException("DAP Content-Length is missing.");
     }
 
     public static byte[] Serialize(Action<Utf8JsonWriter> write)

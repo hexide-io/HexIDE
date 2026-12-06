@@ -2,6 +2,7 @@ using System.Globalization;
 using System.IO;
 using System.Text.Json;
 using Avalonia;
+using Avalonia.Controls;
 using Avalonia.Media;
 using Avalonia.Platform;
 using HexIDE.IDE;
@@ -75,6 +76,65 @@ public class LocalizationServiceTests
 
         sut.GetString("Str.Menu.File.NewProject").Should().Be("_New Project");
         sut.ActiveLanguage.Should().Be("en");
+    }
+
+    [AvaloniaFact]
+    public void Apply_UserOverrides_OnlyPublishesStrKeysToResources()
+    {
+        const string brushKey = "VBSystemColor.Window";
+        const string textKey = "Str.Menu.File";
+        const string wrongCaseKey = "str.Menu.File";
+        var directory = Directory.CreateTempSubdirectory("hexide-localization-");
+        var resources = Application.Current!.Resources;
+        var brush = new SolidColorBrush(Colors.White);
+        var theme = new ResourceDictionary { [brushKey] = brush };
+        resources.MergedDictionaries.Add(theme);
+        ResourceDictionary? language = null;
+        try
+        {
+            var areas = new LanguagePackAreas();
+            var user = new UserTranslationsService(directory.FullName, areas);
+            user.SetOverride("en", brushKey, "Not a brush").Should().BeTrue();
+            user.SetOverride("en", wrongCaseKey, "Wrong prefix case").Should().BeTrue();
+            user.SetOverride("en", textKey, "Custom File").Should().BeTrue();
+            var sut = new LocalizationService(user) { Areas = areas };
+
+            sut.Apply("en");
+
+            language = (ResourceDictionary)resources.MergedDictionaries.Last();
+            language[textKey].Should().Be("Custom File");
+            sut.GetString(brushKey).Should().Be("Not a brush");
+            sut.GetStringFrom("en", brushKey).Should().Be("Not a brush");
+            language.ContainsKey(brushKey).Should().BeFalse();
+            language.ContainsKey(wrongCaseKey).Should().BeFalse();
+            resources.TryGetResource(brushKey, null, out var resolved).Should().BeTrue();
+            resolved.Should().BeSameAs(brush);
+        }
+        finally
+        {
+            if (language != null)
+                resources.MergedDictionaries.Remove(language);
+            resources.MergedDictionaries.Remove(theme);
+            directory.Delete(recursive: true);
+        }
+    }
+
+    [AvaloniaFact]
+    public void Apply_PublishesTheActiveDockDragPreviewText()
+    {
+        var sut = CreateSut();
+        sut.Apply("pseudo");
+
+        var resources = Application.Current!.Resources;
+        var language = (ResourceDictionary)resources.MergedDictionaries.Last();
+        try
+        {
+            var translated = sut.GetString("Str.Dock.DragPreviewControlDock");
+            translated.Should().NotBe(sut.GetStringFrom("en", "Str.Dock.DragPreviewControlDock"));
+            language["DragPreviewControlDockString"].Should().Be(translated);
+        }
+        // Pseudo text left in the application's resources would reach every later test in this process.
+        finally { resources.MergedDictionaries.Remove(language); }
     }
 
     [AvaloniaFact]

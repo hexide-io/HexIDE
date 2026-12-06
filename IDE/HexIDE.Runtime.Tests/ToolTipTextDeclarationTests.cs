@@ -1,4 +1,5 @@
 using HexIDE.Runtime.Components;
+using HexIDE.Runtime.Serialization;
 
 namespace HexIDE.Runtime.Tests;
 
@@ -35,5 +36,14 @@ public class ToolTipTextDeclarationTests
     public void ToolTipText_is_declared_on_the_controls_VB6_gives_it(ComponentBaseClass component, bool has)
     {
         component.Properties.Contains(VBProperties.ToolTipTextProperty).Should().Be(has, component.VBTypeName);
+    }
+
+    [Theory]
+    [InlineData("VB.DriveListBox")]
+    [InlineData("VB.DirListBox")]
+    public void A_filesystem_list_box_declares_ToolTipText(string type)
+    {
+        FormDeserializer.TryGetComponentClass(type, out var component).Should().BeTrue("{0} is a modelled class", type);
+        component!.Properties.Should().Contain(VBProperties.ToolTipTextProperty);
     }
 }

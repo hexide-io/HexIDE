@@ -115,6 +115,24 @@ public sealed record AddinProjectType(string Title)
     /// takes. Only a type with a format has any.
     /// </summary>
     public IReadOnlyList<string> GroupFileNames { get; init; } = [];
+
+    /// <summary>
+    /// What makes programs of this type's projects (#6188): File > Make, Make Project Group, and the type's own toolchain
+    /// where it has one. Without one, none of them is offered for its projects.
+    /// </summary>
+    /// <remarks>
+    /// <para>
+    /// <b>Only the owners HexIDE grants it may give one.</b> The grants are in HexIDE's own source, keyed by owner and type.
+    /// A type whose maker the owner's grant doesn't name is refused whole, with nothing registered and none of the maker's
+    /// code run, because a maker runs a toolchain and decides where a program is written. Today the only grant is the
+    /// Basic provider's, for VB6's type.
+    /// </para>
+    /// <para>
+    /// <b>One per type, and contained.</b> A member that throws is logged: a make reports failure, and a question gets the
+    /// answer it would with no maker. Taking the type out takes the maker out, and nothing asks it again.
+    /// </para>
+    /// </remarks>
+    public HexIDE.IDE.IProjectMaker? Maker { get; init; }
 }
 
 /// <summary>What a project file holds, as the add-in read it.</summary>

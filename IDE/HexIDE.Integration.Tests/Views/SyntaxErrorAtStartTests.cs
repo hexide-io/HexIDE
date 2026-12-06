@@ -1,12 +1,24 @@
 using System.Collections.Generic;
+using System.IO;
+using System.Reflection;
+using System.Text.Json;
+using Avalonia;
+using Avalonia.Controls;
+using Avalonia.Controls.ApplicationLifetimes;
+using Avalonia.Headless;
 using Avalonia.Headless.XUnit;
+using Avalonia.Input;
+using Avalonia.Threading;
 using HexIDE.Debugging;
+using HexIDE.Desktop.Server;
 using HexIDE.Events;
+using HexIDE.Forms.ViewModels;
 using HexIDE.IDE;
 using HexIDE.Localization;
 using HexIDE.Runtime.Debugging;
 using HexIDE.Runtime.ProjectElements;
 using HexIDE.Runtime.Serialization;
+using HexIDE.Tests.Infrastructure;
 
 namespace HexIDE.Integration.Tests.Views;
 
@@ -39,7 +51,8 @@ public class SyntaxErrorAtStartTests
       + "End Sub\r\n";
 
     private sealed record Harness(
-        ProjectRunnerService Runner, IWindowManager Windows, DebugController Controller, List<string> Reported);
+        ProjectRunnerService Runner, IWindowManager Windows, DebugController Controller,
+        List<(string Text, ErrorLocation? Where, string? ParserDetail)> Reported);
 
     private static Harness Runner(ProjectDefinition project)
     {
@@ -54,8 +67,9 @@ public class SyntaxErrorAtStartTests
         var runner = TestRunners.WithInterpreter(
             Substitute.For<IEventBus>(), windows, projects, localization, controller, Substitute.For<IBreakpointService>(),
             new WatchService(), new RunScope());
-        var reported = new List<string>();
-        runner.StartFailed += reported.Add;
+        var reported = new List<(string, ErrorLocation?, string?)>();
+        runner.StartFailed += message => reported.Add((message, runner.FailureLocation,
+            ((IProjectRunnerService)runner).ReportedFailure?.Failure.ParserDetail));
         return new Harness(runner, windows, controller, reported);
     }
 
@@ -83,7 +97,124 @@ public class SyntaxErrorAtStartTests
         h.Runner.IsRunning.Should().BeFalse();
         h.Runner.RunningProject.Should().BeNull("a project that never started must not stay claimed");
         h.Controller.IsSessionActive.Should().BeFalse();
-        return h.Reported.Should().ContainSingle("the failure is reported once, before the start call returns").Subject;
+        return h.Reported.Should().ContainSingle("the failure is reported once, before the start call returns").Subject.Text;
+    }
+
+    // F5 measurements in #5236: docs/vb6-fidelity-oracle/what-make-says-for-a-syntax-error-or-an-unbalanced-block.md.
+    [AvaloniaTheory]
+    [InlineData("If Then")]
+    [InlineData("x = 1 +")]
+    [InlineData("If x = 1")]
+    [InlineData("Dim y As")]
+    public void Malformed_Form_Load_reports_syntax_error_on_the_bad_line(string statement)
+    {
+        var folder = ResolvedTemp.CreateDirectory("HexIDE-syntax-start-");
+        try
+        {
+            var path = Path.Combine(folder, "Form1.frm");
+            File.WriteAllText(path, FormWithLoad($"    Debug.Print \"load\"\r\n    {statement}\r\n"));
+            var project = new ProjectDefinition(VBProjectType.EXE, "P");
+            var form = new FormDeserializer().Deserialize(project, File.ReadAllText(path), NullSink.Instance)!;
+            form.AbsolutePath = path;
+            project.AddForm(form);
+            var h = Runner(project);
+
+            h.Runner.RunProject(project);
+
+            AssertAStartThatNeverRan(h).ReplaceLineEndings("\n").Should().Be("Compile error:\n\nSyntax error");
+            h.Reported.Single().Where.Should().Be(new ErrorLocation("Form1", 10));
+        }
+        finally
+        {
+            Directory.Delete(folder, recursive: true);
+        }
+    }
+
+    // F5 dialog and current line measured in #5236, on the oracle page above.
+    [AvaloniaTheory]
+    [InlineData("frm", true, "x = = 1", "Form1", 9)]
+    [InlineData("bas", true, "x = = 1", "Broken", 3)]
+    [InlineData("bas", false, "x = = 1", "Broken", 3)]
+    [InlineData("bas", true, "x += 2", "Broken", 3)]
+    public async Task F5_shows_the_compile_error_after_revealing_its_line(
+        string kind, bool loaded, string statement, string module, int line)
+    {
+        await using var owned = new RealComposition();
+        var c = owned.Composition;
+        var root = c.Root;
+        c.LocalizationService.Apply("en");
+        var project = kind == "frm" ? FormProject($"    {statement}\r\n") : SubMainProject();
+        if (kind == "bas")
+            AddModule(project, module, ModuleKind.StandardModule, $"Sub Main()\r\n    {statement}\r\nEnd Sub\r\n");
+        if (loaded)
+            c.ProjectManager.AddProject(project);
+        else
+            c.ProjectManager.StartupProject = project;
+
+        using var context = new IdeContext(c.ProjectManager, c.DocumentDockService, c.LspClient, c.EditorService,
+            c.ProjectRunnerService, null!, null!, null!, null!, null!, root, null!, null!, null!, null!, null!, null!,
+            c.LocalizationService, null!);
+        var view = new MainView { DataContext = root, Focusable = true };
+        var window = new Window { Content = view, Width = 1000, Height = 700 };
+        var desktop = Substitute.For<IClassicDesktopStyleApplicationLifetime>();
+        desktop.MainWindow.Returns(window);
+        desktop.Windows.Returns([window]);
+        var app = Application.Current!;
+        var lifetime = typeof(Application).GetFields(BindingFlags.Instance | BindingFlags.NonPublic)
+            .Single(field => field.FieldType == typeof(IApplicationLifetime));
+        var previousLifetime = lifetime.GetValue(app);
+        var locator = new ViewLocator();
+        app.DataTemplates.Add(locator);
+        (string Module, int Line, string Text)? caret = null;
+        using var opened = Window.WindowOpenedEvent.AddClassHandler<Window>((dialog, _) =>
+        {
+            if (dialog.DataContext is not RuntimeErrorViewModel || root.ActiveCodeDocument is not { } editor)
+                return;
+            var current = editor.Document.GetLineByOffset(editor.CaretOffset);
+            caret = (editor.Identity.Name, current.LineNumber, editor.Document.GetText(current).Trim());
+        });
+        try
+        {
+            lifetime.SetValue(app, desktop);
+            window.Show();
+            view.Focus().Should().BeTrue();
+            window.KeyPress(Key.F5, RawInputModifiers.None, PhysicalKey.F5, null);
+            window.KeyRelease(Key.F5, RawInputModifiers.None, PhysicalKey.F5, null);
+            await Dispatcher.UIThread.InvokeAsync(() => { }, DispatcherPriority.Background);
+
+            var dialog = window.OwnedWindows.Single().DataContext.Should().BeOfType<RuntimeErrorViewModel>().Subject;
+            var result = await new HexIdeTools(context).GetLastRuntimeErrorAsync(TestContext.Current.CancellationToken);
+            using var json = JsonDocument.Parse(JsonSerializer.Serialize(result, ReplyJson.Options));
+            using var assertions = new AwesomeAssertions.Execution.AssertionScope();
+            var isParseFailure = statement == "x = = 1";
+            var message = isParseFailure ? "Syntax error" : "+= isn't part of VB6, VBA or VBScript, so this interpreter doesn't run it.";
+            var expected = $"Compile error:\n\n{message}";
+            if (loaded)
+                caret.Should().Be((module, line, statement));
+            else
+            {
+                caret.Should().BeNull();
+                expected += $"\nin {module}, line {line}";
+            }
+            dialog.ErrorText.ReplaceLineEndings("\n").Should().Be(expected);
+            result.Message!.ReplaceLineEndings("\n").Should().Be($"Compile error:\n\n{message}");
+            result.Module.Should().Be(module);
+            result.Line.Should().Be(line);
+            var hasDetail = json.RootElement.TryGetProperty("parserDetail", out var detail);
+            hasDetail.Should().Be(isParseFailure);
+            if (hasDetail && isParseFailure)
+                detail.GetString()!.ReplaceLineEndings("\n").Should().Be(
+                    $"Parser: no viable alternative at input 'x = =' in {module}, line {line}:8\nOffending symbol: =");
+        }
+        finally
+        {
+            foreach (var dialog in window.OwnedWindows.ToArray()) dialog.Close();
+            window.Close();
+            app.DataTemplates.Remove(locator);
+            lifetime.SetValue(app, previousLifetime);
+            c.ProjectManager.UnloadAllProjects();
+            c.ProjectManager.StartupProject = null;
+        }
     }
 
     // #3960: the same whole-file line the code window shows, through a real failed start.
@@ -103,17 +234,23 @@ public class SyntaxErrorAtStartTests
         if (kind == "cls")
             AddModule(project, "Entry", ModuleKind.StandardModule, "Sub Main()\r\nEnd Sub\r\n");
         var h = Runner(project);
-        ErrorLocation? seen = null;
-        h.Runner.StartFailed += _ => seen = h.Runner.FailureLocation;
+        var module = kind == "frm" ? "Form1" : "Broken";
 
         h.Runner.RunProject(project);
 
         var message = AssertAStartThatNeverRan(h).ReplaceLineEndings("\n");
         if (statement == "x += 2")
+        {
             message.Should().Be("Compile error:\n\n+= isn't part of VB6, VBA or VBScript, so this interpreter doesn't run it.");
+            h.Reported.Single().ParserDetail.Should().BeNull();
+        }
         else
-            message.Should().Be($"Compile error:\n\nSyntax error\nParser: no viable alternative at input 'x = =' in {(kind == "frm" ? "Form1" : "Broken")}, line {line}:8\nOffending symbol: =");
-        seen.Should().Be(new ErrorLocation(kind == "frm" ? "Form1" : "Broken", line));
+        {
+            message.Should().Be("Compile error:\n\nSyntax error");
+            h.Reported.Single().ParserDetail!.ReplaceLineEndings("\n").Should().Be(
+                $"Parser: no viable alternative at input 'x = =' in {module}, line {line}:8\nOffending symbol: =");
+        }
+        h.Reported.Single().Where.Should().Be(new ErrorLocation(module, line));
         h.Runner.FailureLocation.Should().BeNull("only available while reporting");
     }
 
@@ -125,7 +262,8 @@ public class SyntaxErrorAtStartTests
 
         h.Runner.RunProject(project);
 
-        AssertAStartThatNeverRan(h).Should().StartWith("Compile error:").And.Contain("in Form1, line ");
+        AssertAStartThatNeverRan(h).ReplaceLineEndings("\n").Should().Be("Compile error:\n\nSyntax error");
+        h.Reported.Single().Where.Should().Be(new ErrorLocation("Form1", 9));
     }
 
     [AvaloniaTheory]
@@ -180,7 +318,8 @@ public class SyntaxErrorAtStartTests
         h.Runner.RunProject(project);
 
         // Line 3 of the file: the module's Attribute VB_Name line is line 1, as the code window counts (#273).
-        AssertAStartThatNeverRan(h).Should().StartWith("Compile error:").And.Contain("in Helpers, line 3");
+        AssertAStartThatNeverRan(h).Should().StartWith("Compile error:");
+        h.Reported.Single().Where.Should().Be(new ErrorLocation("Helpers", 3));
     }
 
     [AvaloniaFact]
@@ -192,7 +331,8 @@ public class SyntaxErrorAtStartTests
 
         h.Runner.RunProject(project);
 
-        AssertAStartThatNeverRan(h).Should().StartWith("Compile error:").And.Contain("in Module1, line 3");
+        AssertAStartThatNeverRan(h).Should().StartWith("Compile error:");
+        h.Reported.Single().Where.Should().Be(new ErrorLocation("Module1", 3));
     }
 
     [AvaloniaFact]
@@ -207,7 +347,8 @@ public class SyntaxErrorAtStartTests
         h.Runner.RunProject(project);
 
         // Line 15 of the file: a class's header, VERSION through its five Attribute lines, is thirteen lines.
-        AssertAStartThatNeverRan(h).Should().Contain("in Widget, line 15");
+        AssertAStartThatNeverRan(h).Should().StartWith("Compile error:");
+        h.Reported.Single().Where.Should().Be(new ErrorLocation("Widget", 15));
     }
 
     [AvaloniaTheory]

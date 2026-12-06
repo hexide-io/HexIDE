@@ -187,3 +187,62 @@ order, `Picture1`, `imlIcons`, `lbl`, and were answered **Yes**, **No**, **No**.
 
 So each answer applies to its own control alone. A control array of containers can hold copies whose contents have
 names of their own: `Picture1(1)` holds `ImageList1` and `Label1`, where `Picture1(0)` holds `imlIcons` and `lbl`.
+
+## Where a paste lands with a control, several controls or nothing selected, and for a group, a Line and a cut (2026-12-01, #1480, design-time, IDE, SP6)
+
+**The question.** The paste section above measured a copy pasted with the form or a Frame selected. A designer that
+pastes as VB6 does must also decide what happens with a control that isn't a container selected, with several
+selected, with other containers, for several copied controls, for a Line, and after a cut.
+
+**The probe.** The rig of "Ctrl+arrow and Shift+arrow with Align Controls to Grid on and off" on
+[the designer's position page](what-vb6s-properties-window-shows-a-position-in.md), with the same form, Align
+Controls to Grid off. Each case copied with `Ctrl+C` (or cut with `Ctrl+X`), selected, pasted with `Ctrl+V`, answered
+**No** to each "create a control array?" question, and saved. Two cases added a PictureBox or an SSTab, and one a
+Check2 at 240, 960 inside Frame1. What VB6 had selected was read from the Properties window in the screenshots.
+
+| Copied | Selected before Ctrl+V | Where the copy landed |
+|---|---|---|
+| Command1 | Text1, on the form | the form, at 0, 0, as `Command4` |
+| Command1 | Check1, inside Frame1 | inside Frame1, at 0, 0 |
+| Command1 | Picture1, a PictureBox | inside Picture1, at 0, 0 |
+| Command1 | SSTab1, showing its first tab | inside SSTab1, at 0, 0, on that tab |
+| Command1 | Frame1, then Text1 by Ctrl+click | the form, at 0, 0 |
+| Command1 | Text1, then Frame1 by Ctrl+click, Frame1 primary | the form, at 0, 0 |
+| Command1 | Check1, then Check2 by Ctrl+click, both inside Frame1 | the form, at 0, 0 |
+| Command2 at 1680, 240 and Text1 at 2880, 1200 | the form | `Command4` at 0, 0 and `Text2` at 1200, 960 |
+| Command2 and Text1, as above | Frame1 | inside Frame1: `Command4` at 0, 0 and `Text2` at 1200, 960 |
+| Line1, 300, 3450 to 1500, 3450 | the form | `Line2`, 0, 0 to 1200, 0 |
+| Line1 and Command3 at 0, 2700 | the form | `Command4` at 0, 0, and `Line2` from 300, 750 to 1500, 750 |
+| Check1, cut from Frame1 | nothing clicked: VB6 had selected Command1 | the form, at 0, 0, still `Check1` |
+| Command1, cut | nothing clicked: VB6 had selected Command2 | the form, at 0, 0, still `Command1` |
+| Frame1, holding Check1 | Frame1 itself, still selected from the copy | the form, at 0, 0: `Frame2` holding `Check2` |
+| Frame1 | the form; then, pasted again, the copy `Frame2`, which the paste had selected | `Frame2` at the form's 0, 0; then `Frame3` inside `Frame2`, at 0, 0 |
+| Command1 | Command1 itself; then the copy, which the paste had selected | `Command4` and then `Command5`, both at the form's 0, 0 |
+| Frame1, cut | nothing clicked; then, pasted again, the restored `Frame1`, which the paste had selected | `Frame1` at the form's 0, 0; then `Frame2` inside it, at 0, 0 |
+
+- **One control selected decides where a paste goes.** A container selected takes the paste inside it, a Frame, a
+  PictureBox and an SSTab alike, unless the copy was made from that very container: then it goes to its container, so
+  a copied Frame pasted at once lands beside itself. Any other control sends the paste to its own container.
+- **A paste leaves its copy selected,** so a second paste of a container goes inside the first copy. A control
+  restored by pasting what was cut is a new control in this sense: a second paste went inside it too.
+- **With several controls selected, the paste goes to the form,** even when they're all inside one Frame, and
+  whichever is primary.
+- **The copy lands at the top-left of where it goes.** Several copied controls keep their spacing, with the group's
+  smallest Left and smallest Top at 0, 0. A Line counts by its endpoints: alone, its smaller X and smaller Y go to 0;
+  beside a button at 0, 2700, it kept its offset from the button.
+- **After a cut, VB6 selects another control,** never the form: Command1 after cutting Check1, Command2 after cutting
+  or deleting Command1. Both were on the form, so both pastes landed at its top-left, not back where the control was.
+  Each had TabIndex 0 at the time and was the last windowed control in the file, so which rule picks it wasn't
+  established.
+- **Seen in passing:**
+  - each copied control whose name was taken asked the array question once, so two copies asked twice;
+  - a cut renumbered the TabIndexes after it to close the gap, and the paste took the next after the highest;
+  - undoing a Delete brought Command1 back with the next TabIndex after the highest, not its old 0.
+
+### Not measured
+
+- **A paste into another form.**
+- **The Yes answer** for several copied controls.
+- **An SSTab showing a tab other than its first.**
+- **A selection that holds the form** and a control.
+- **Which control a cut or a Delete selects,** beyond the two cases above.

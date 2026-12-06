@@ -4,6 +4,7 @@ using System.Linq;
 using System.Text;
 using AvaloniaEdit.Document;
 using HexIDE.Forms.ViewModels;
+using HexIDE.IO;
 using HexIDE.Language;
 using HexIDE.Runtime.ProjectElements;
 using HexIDE.VisualDesigner;
@@ -37,14 +38,14 @@ internal sealed class FindProjectDocuments(IDocumentDockService dock, IProjectMa
             var own = ProjectFormats.Of(project);
             var reader = ProjectFormats.ReaderOf(project);
             foreach (var module in project.Modules)
-                result.Add(Lookup(module) ?? new UnopenedDocument(own.CodePrefix(module) + module.Code,
+                result.Add(Lookup(module) ?? new UnopenedDocument(module, own.CodePrefix(module) + module.Code,
                     own.CodePrefix(module).Length, () => { editors.EditCode(module); return Lookup(module); },
                     isReadOnly: () => !module.CanSaveFaithfully || module.FormPart is { CanSaveFaithfully: false },
                     regionReader: reader));
             foreach (var form in project.Forms)
             {
                 if (project.Modules.Any(module => module.FormPart == form)) continue;
-                result.Add(Lookup(form) ?? new UnopenedDocument(own.CodePrefix(form) + form.Code,
+                result.Add(Lookup(form) ?? new UnopenedDocument(form, own.CodePrefix(form) + form.Code,
                     own.CodePrefix(form).Length, () => { editors.EditCode(form); return Lookup(form); },
                     isReadOnly: () => !form.CanSaveFaithfully,
                     regionReader: reader));
@@ -56,7 +57,7 @@ internal sealed class FindProjectDocuments(IDocumentDockService dock, IProjectMa
                 if (related.AbsolutePath is not { } path || !File.Exists(path)) continue;
                 try
                 {
-                    var bytes = File.ReadAllBytes(path);
+                    var bytes = RegularFile.ReadAllBytes(path);
                     var marked = bytes.Length >= 3 && bytes[0] == 0xEF && bytes[1] == 0xBB && bytes[2] == 0xBF;
                     string text;
                     try { text = Vb6TextFile.Decode(bytes, Vb6TextEncoding.Utf8 with { Utf8Bom = marked }); }
@@ -64,7 +65,7 @@ internal sealed class FindProjectDocuments(IDocumentDockService dock, IProjectMa
                     {
                         text = Vb6TextFile.Decode(bytes, Vb6TextEncoding.Latin1 with { Utf8Bom = marked });
                     }
-                    result.Add(new UnopenedDocument(text, 0,
+                    result.Add(new UnopenedDocument(related, text, 0,
                         () => { editors.EditRelatedDocument(related); return Lookup(related); }, isCode: false));
                 }
                 catch (IOException) { /* The editor reports the read error if this file is opened. */ }
@@ -74,9 +75,19 @@ internal sealed class FindProjectDocuments(IDocumentDockService dock, IProjectMa
         return result;
     }
 
-    internal sealed class UnopenedDocument(string text, int prefixLength, Func<ISearchableDocument?> open,
+    internal static object SearchIdentity(ISearchableDocument document) => document switch
+    {
+        UnopenedDocument unopened => unopened.Definition,
+        CodeEditorViewModel { OpenDocument: { Module: { } module } } => module,
+        CodeEditorViewModel { OpenDocument: { Form: { } form } } => form,
+        RelatedDocumentEditorViewModel { RelatedDocument: { } related } => related,
+        _ => document
+    };
+
+    internal sealed class UnopenedDocument(object definition, string text, int prefixLength, Func<ISearchableDocument?> open,
         bool isCode = true, Func<bool>? isReadOnly = null, IReadOnlyRegionReader? regionReader = null) : ISearchableDocument
     {
+        internal object Definition { get; } = definition;
         public bool IsReadOnlyDocument => isReadOnly?.Invoke() == true;
         public TextDocument Document { get; } = new(text);
         public int CaretOffset { get; set; }

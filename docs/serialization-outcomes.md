@@ -36,45 +36,68 @@ be gone from your working tree.
 **Any finding in category 3 is a launch blocker regardless of how narrow it looks.** Issue #22 (menu
 shortcuts) is the canonical example: the form still opens perfectly in HexIDE.
 
-## Refused load errors
-
-A `VB.UserControl`, `VB.PropertyPage` or `VB.MDIForm` whose components nest deeper than 100 is refused
-before recursive component loading (outcome 0), naming the control, its depth and the limit. The root
-counts as depth 1. This remains HexIDE's safety bound from
-[#5937](https://github.com/hexide-io/HexIDE/issues/5937); VB6's rule for these roots is unmeasured
-([#6016](https://github.com/hexide-io/HexIDE/issues/6016)).
-
 ## Recovered load errors
 
 | Input | Load and run | Save |
 |---|---|---|
-| A `VB.Form` control at level 25 below the form | Drops that control and its entire subtree before validation or recursive loading. Logs `Line N: Maximum nesting level for controls exceeded with Name.` once per dropped control, in file order, at its first child's `Begin` or its own `End` after its properties. Level 24 loads without errors. | Requires Save As and preserves the original bytes and modification time. Only kept citations count towards the binary save gate. |
+| A control at level 25 below a `VB.Form`, `VB.UserControl`, `VB.PropertyPage` or `VB.MDIForm` | Drops that control and its entire subtree before TabStrip validation or recursive loading. Logs `Line N: Maximum nesting level for controls exceeded with Name.` once per dropped control, in file order, at its first child's `Begin` or its own `End` after its properties. Level 24 loads without nesting errors. | All four roots require a new file, preserving the original bytes and modification time. The binary save gate counts citations from the controls that will be written. For an MDIForm, that includes dropped controls because the writer uses its original designer header (#5313). |
 | A control's negative Width or Height | Reads 0, with `Line N: Property Width/Height in Control could not be set.` at the control's Begin line; the designer remains editable and F5 runs | Save, Save Project and Save Project Group ask for a new form path. Cancellation writes nothing; noninteractive in-place writes refuse. After Save As, normal saves resume. The original bytes and modification time stay unchanged. |
-| A readable property followed in the same component by an unreadable duplicate matching #4317's refusal shapes | Keeps the readable value and logs the existing invalid-value error; the form remains editable | Requires Save As, writing one line with the model's value and leaving the source bytes and modification time unchanged. |
+| A repeated modelled property with at least one readable line and an unreadable line matching #4317's refusal shapes | Logs each refused line and keeps the last readable value. The form remains editable. | Requires Save As and leaves the source bytes and modification time unchanged. A rewritten designer header contains the readable value. A `VB.MDIForm` writes its original designer header, including refused lines (#5313). |
 
 Measured in VB6 SP6's IDE: [oracle PR #4350](https://github.com/hexide-io/HexIDE/pull/4350),
 recorded in [#4179's revised decision](https://github.com/hexide-io/HexIDE/issues/4179).
 Zero and small sizes and negative positions retain their existing behaviour; size floors are separate.
 This recovery uses `FormDefinition.LoadedWithErrors`, independently of the read-only faithful-save gate.
+The same flag protects a UserControl or PropertyPage for any recovered load error. Save and Save As
+ask for a new path, warn if the original is chosen, and clear the flag after writing a new file.
+Noninteractive in-place writes refuse. Make still packages a temporary copy of each and retains
+the original's protection. Restoring a backup into the open designer module also retains that
+protection. [#6100](https://github.com/hexide-io/HexIDE/issues/6100)
 
-The form nesting boundary, diagnostic line and subtree drop follow the
+For a designer file that loaded with errors, the guard also treats a file link, directory link or
+junction to the original as the original. Windows short names are expanded only after the path is
+checked to stay local or on the original file's share. [#6109](https://github.com/hexide-io/HexIDE/issues/6109)
+
+The nesting boundary, diagnostic line and subtree drop for forms follow the
 [VB6 SP6 measurements](vb6-fidelity-oracle/how-deep-controls-nest-in-a-form.md)
-([#6004](https://github.com/hexide-io/HexIDE/issues/6004), completing #5948). The form itself is depth 1,
-so level 25 is depth 26. Applying the rule inside carried controls, reporting multiple drops and excluding
-dropped companion citations are reasoned recovery policies, not additional VB6 measurements. Tab-index
-normalization and dropped controls' event procedures retain their existing handling; VB6's behaviour for
-those is unmeasured ([#6016](https://github.com/hexide-io/HexIDE/issues/6016)).
+([#6004](https://github.com/hexide-io/HexIDE/issues/6004), completing #5948). Each root counts as depth 1,
+so the drop at level 25 bounds the walk before it can reach #5937's former depth-100 crash guard.
+VB6 SP6 applies the same limit to UserControl, PropertyPage and MDIForm. The follow-up probes also confirm
+carried-control drops, multiple drops in file order, companion records on Save As, tab order, preserved
+event code and the order of load errors. The supervisor ruled that all four roots check TabStrips after
+dropping controls, pending a VB6 TabStrip measurement. [#6016](https://github.com/hexide-io/HexIDE/issues/6016),
+[oracle PR #6082](https://github.com/hexide-io/HexIDE/pull/6082).
 
 Duplicate recovery follows [#4096's IDE measurement](https://github.com/hexide-io/HexIDE/issues/4096#issuecomment-6915523429)
-and [#4317's scoped decision](https://github.com/hexide-io/HexIDE/issues/4317), using the refused-text
-measurements in [oracle PR #4987](https://github.com/hexide-io/HexIDE/pull/4987). On non-string properties,
-quoted values and letter-leading text returned unrecognised by the parser qualify; on Single/Double
-properties, ampersand-leading text also qualifies. Extending the measured words to other unrecognised
-words and applying recovery across properties are reasoned generalisations, not further measurements.
-Recognised numeric words (`True`, `False`, `Infinity`, `NaN`), other unreadable shapes and values VB6
-accepts but HexIDE cannot read retain the read-only hold. A bad line before any readable one and
-all-unreadable duplicates remain held too. Later readable lines still win. Client-size pixel snapping
-is unchanged: HexIDE writes the model's 2000 twips where VB6 saved 1995.
+and [#4317's scoped decision](https://github.com/hexide-io/HexIDE/issues/4317). When a repeated property
+has a readable line, the loader skips each qualifying refused line in either order. On a twips `VB.Form`
+without outer geometry, two qualifying unreadable `ClientHeight` lines load the default client rectangle.
+Two such CommandButton `Height` lines load 480 twips. For each recovery the reader logs both invalid
+values, drops the raw lines and requires Save As. The remaining no-readable-line duplicates keep the
+read-only hold under #4317.
+[#6147](https://github.com/hexide-io/HexIDE/issues/6147), [#6152](https://github.com/hexide-io/HexIDE/issues/6152),
+[Oracle PR #6135](https://github.com/hexide-io/HexIDE/pull/6135),
+[Save As measurements in oracle PR #6145](https://github.com/hexide-io/HexIDE/pull/6145).
+
+Quoted values and unrecognised letter-leading text qualify on properties other than String and Boolean.
+Single and Double properties also recover ampersand-leading text. The refused words `True`, `False`,
+`NaN` and `Infinity` qualify without regard to case on properties other than String and Boolean.
+Extending the measured words to other unrecognised words and applying recovery across properties are
+reasoned generalisations. String and Boolean properties retain their existing handling. Other unreadable
+duplicates retain the read-only hold, including values VB6 accepts that HexIDE cannot read.
+[Refused-text measurements in oracle PR #4987](https://github.com/hexide-io/HexIDE/pull/4987),
+[oracle PR #6135](https://github.com/hexide-io/HexIDE/pull/6135).
+
+HexIDE continues to save an explicitly supplied client height of 2000 twips where VB6 snapped it to 1995.
+When either client dimension is missing on a sizable `VB.Form` (`BorderStyle` 2 or 5) with a title bar and no
+menu, the form loads and saves the whole default client rectangle, including on an MDI child. VB6 gave its other
+frames, a menu and a form with no title bar other values ([oracle PR #6247](https://github.com/hexide-io/HexIDE/pull/6247)),
+and those keep their existing handling, as does a checkbox ListBox (#6229). Intrinsic controls with measured defaults on such a form fill in
+each missing size independently even when the form's own size is present. These sizes are twips inside
+scaled containers too. Other roots, outer geometry,
+non-twips form scales, unmeasured control sizes and omitted position lines retain their existing handling.
+[VB6 IDE measurements in oracle PRs #6226](https://github.com/hexide-io/HexIDE/pull/6226),
+[#6236](https://github.com/hexide-io/HexIDE/pull/6236) and [#6244](https://github.com/hexide-io/HexIDE/pull/6244), [remaining cases #6229](https://github.com/hexide-io/HexIDE/issues/6229).
 
 ## Designer files declared as code modules
 

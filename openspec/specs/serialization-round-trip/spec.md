@@ -51,19 +51,19 @@ carries is read as UTF-8 or, where that fails, as Latin-1, and is saved in the e
 The module-name collection and save order follows [measurement #3777](../../../docs/vb6-fidelity-oracle/a-modules-name-line-below-the-top-of-its-file.md).
 
 The form nesting rule follows the [VB6 SP6 load and Save As measurements](../../../docs/vb6-fidelity-oracle/how-deep-controls-nest-in-a-form.md)
-([#6004](https://github.com/hexide-io/HexIDE/issues/6004), completing #5948). Multiple drops, carried
-controls and companion handling are reasoned recovery policies rather than further VB6 measurements
-([#6016](https://github.com/hexide-io/HexIDE/issues/6016)).
-Other roots retain [#5937's safety guard](https://github.com/hexide-io/HexIDE/issues/5937).
+([#6004](https://github.com/hexide-io/HexIDE/issues/6004), completing #5948). The same boundary and
+diagnostic apply to UserControl, PropertyPage and MDIForm, replacing #5937's depth-100 guard.
+[#6016](https://github.com/hexide-io/HexIDE/issues/6016), [oracle PR #6082](https://github.com/hexide-io/HexIDE/pull/6082).
 
 ## Requirements
 
 ### Requirement: Apply the form nesting limit before recursive loading
 
-For a `VB.Form` root, the reader SHALL drop each level-25 control with its subtree before validation or
-recursive loading, log VB6's diagnostic at the end of its properties, and require Save As. Citations
-made only by dropped controls SHALL NOT block the save. The original bytes and modification time
-SHALL remain unchanged.
+For a `VB.Form`, `VB.UserControl`, `VB.PropertyPage` or `VB.MDIForm` root, the reader SHALL drop each
+level-25 control with its subtree before TabStrip validation or recursive loading, log VB6's diagnostic
+at the end of its properties, and mark the load as having errors. Save SHALL require a new file for
+all four roots, preserving the original bytes and modification time. The binary save gate SHALL count
+citations from controls that will be written.
 
 #### Scenario: A form contains a control at level 25
 - **WHEN** a form contains 25 nested PictureBoxes and a CommandButton inside the last
@@ -76,22 +76,42 @@ SHALL remain unchanged.
 - **WHEN** a form's deepest PictureBox is at level 24, depth 25 counting the form
 - **THEN** all 25 components load without errors, save, reload and can be spawned at run time
 
-### Requirement: Refuse excessive component nesting before recursive loading
+#### Scenario: Another root contains a control at level 25
+- **WHEN** a UserControl, PropertyPage or MDIForm contains a chain of at least 25 PictureBoxes
+- **THEN** the root loads with only the first 24 PictureBoxes and one diagnostic naming PictureBox25
 
-For `VB.UserControl`, `VB.PropertyPage` and `VB.MDIForm` roots, the reader SHALL refuse depth greater
-than 100 before recursive loading, counting the root as depth 1. Its localized error SHALL name the
-control, its depth and the limit. This remains HexIDE's safety bound (#5937); VB6's rule for these
-roots is unmeasured (#6016).
+#### Scenario: A dropped control is a TabStrip
+- **WHEN** any root contains a level-25 TabStrip whose saved tabs would fail validation
+- **THEN** the nesting walk drops the TabStrip and validation checks the retained controls
 
-#### Scenario: Another root exceeds the crash guard
-- **WHEN** a UserControl, PropertyPage or MDIForm contains a control at depth 101
-- **THEN** loading returns no form and reports the control's name, depth 101 and limit 100
+### Requirement: Protect designer modules that loaded with errors
+
+For a UserControl or PropertyPage that loaded with errors, Save and Save As SHALL ask for a new
+file and reject the original path with a warning. A noninteractive write to the original SHALL
+refuse. A successful save to a new path SHALL clear the load-error flag.
+[#6100](https://github.com/hexide-io/HexIDE/issues/6100)
+
+#### Scenario: Make packages a designer module that loaded with errors
+- **WHEN** Make packages a UserControl or PropertyPage that loaded with errors
+- **THEN** it writes a temporary copy and restores the designer and module paths afterwards
+- **AND** the original remains protected when the developer next saves
+
+#### Scenario: Crash recovery restores a designer module that loaded with errors
+- **WHEN** a backup is restored into the open module's designer
+- **THEN** the original remains protected even if the backup loads without errors
+
+#### Scenario: A linked destination names the original designer file
+- **WHEN** a form, UserControl or PropertyPage loaded with errors and the chosen path reaches its original file through a file link, directory link or junction
+- **AND** both paths stay local or on the original file's share
+- **THEN** the save SHALL reject that destination, warn and ask for a new path
+- **AND** a noninteractive write to that original SHALL refuse
 
 ### Requirement: Loaded MDI forms retain their source
 
 A `VB.MDIForm` root SHALL load as a project form. At its current path, an unchanged file SHALL save
 byte for byte. Code edits SHALL preserve its original designer header; Save As SHALL retarget companion
-citations. Its designer and runtime SHALL refuse with #5313 until implemented.
+citations. The save gate SHALL count all citations from that header, including those on dropped controls.
+Its designer and runtime SHALL refuse with #5313 until implemented.
 
 #### Scenario: Load a measured MDI form
 - **WHEN** a project lists the VB6 SP6 MDI form recorded in [#5313](https://github.com/hexide-io/HexIDE/issues/5313)
@@ -102,6 +122,10 @@ citations. Its designer and runtime SHALL refuse with #5313 until implemented.
 - **WHEN** a project loads VB6 SP6's saved MDI form and its code is edited
 - **THEN** the saved file contains the original designer header followed by the edited code
 - **AND** opening its designer refuses without creating a designer document
+
+#### Scenario: Save As after an MDI form drops an over-deep control
+- **WHEN** the developer saves the recovered MDI form to a new file
+- **THEN** the saved designer header still contains the dropped control
 
 #### Scenario: Run a project that contains an MDI form
 - **WHEN** an MDI form is the startup form
@@ -1384,23 +1408,56 @@ and [VB6 IDE save measurements](https://github.com/hexide-io/HexIDE/pull/5916) f
 - **WHEN** the form is loaded and saved
 - **THEN** the position retains its existing handling
 
+### Requirement: Missing saved size lines use measured VB6 load defaults
+
+On a twips `VB.Form` without outer geometry, the reader and writer SHALL supply the measured
+intrinsic defaults for each omitted `Width` or `Height` in twips, including within scaled containers.
+If either client dimension is absent on a sizable form (`BorderStyle` 2 or 5) with a title bar and no menu, they
+SHALL supply the default client rectangle, including for an MDI child. Other frames, a menu, a form with no title
+bar and a checkbox ListBox, whose VB6 values differ, retain their existing handling.
+Unmeasured classes, roots and scales retain their existing handling. Present unreadable or refused
+size lines follow the next requirement.
+
+#### Scenario: A control has no saved height
+
+- **GIVEN** a CommandButton with `Width = 1710` and no `Height` line on a twips `VB.Form`
+- **WHEN** the form is loaded and saved
+- **THEN** the button holds 1710 by 480 twips and the save writes both dimensions
+
+#### Scenario: A form has no saved client width
+
+- **GIVEN** a twips `VB.Form` with `ClientLeft = 60`, `ClientTop = 345` and `ClientHeight = 2010`, and no `ClientWidth` or outer geometry
+- **WHEN** the form is loaded and saved
+- **THEN** the client rectangle holds and saves `ClientLeft = 120`, `ClientTop = 465`, `ClientWidth = 4560` and `ClientHeight = 3015`
+
+[VB6 IDE measurements in oracle PRs #6226](https://github.com/hexide-io/HexIDE/pull/6226),
+[#6236](https://github.com/hexide-io/HexIDE/pull/6236) and [#6244](https://github.com/hexide-io/HexIDE/pull/6244), [remaining cases #6229](https://github.com/hexide-io/HexIDE/issues/6229).
+
 ### Requirement: Damaged modelled property lines SHALL protect the original
 
 The reader SHALL apply repeated modelled designer properties in file order, comparing names without
-regard to case. Readable duplicates SHALL save as a single line holding the winning value. If a
-repeated property has an unreadable value, the reader SHALL keep the readable value. If a readable
-line precedes the failed line in the same component, names compared without regard to case, the reader
-SHALL recover with `LoadedWithErrors` when the raw value is quoted on a non-string property, starts
-with a letter and was returned unrecognised as text by the parser on a non-string property, or starts
-with `&` on a Single/Double property. For this recovery it SHALL retain the invalid-value diagnostic,
-omit the recovered property's raw lines, and require Save As while keeping the form editable. Other
-unreadable duplicates SHALL mark the form unfaithful to save with a cause naming the property;
-recovery SHALL NOT clear an earlier hold. Non-finite numeric words such as `NaN` and `Infinity` SHALL
-retain the unreadable-duplicate hold because VB6 recovery for those duplicates is unmeasured
-([#4988](https://github.com/hexide-io/HexIDE/issues/4988)). The recovery rule follows
-[#4317](https://github.com/hexide-io/HexIDE/issues/4317) and [the refused-text measurements in oracle PR #4987](https://github.com/hexide-io/HexIDE/pull/4987).
+regard to case. Readable duplicates SHALL save as a single line holding the winning value. For a
+repeated property of a type other than String or Boolean with at least one readable line, the reader
+SHALL recover with `LoadedWithErrors` when a failed line has a quoted value, unrecognised letter-leading
+text, or one of the words `True`, `False`, `NaN` or `Infinity`, compared without regard to case. A failed line
+beginning with `&` SHALL also recover on Single and Double properties. A qualifying line can occur
+anywhere among the duplicates. The reader SHALL retain the invalid-value diagnostic for each such
+line, omit the recovered property's raw lines, and keep the last readable value. A recovered form
+SHALL stay editable and require Save As. A `VB.MDIForm` SHALL write its original designer header,
+including the refused lines (#5313). On the measured `VB.Form` shapes, exactly two qualifying unreadable
+lines for `ClientHeight` or a CommandButton's `Height` SHALL also recover with `LoadedWithErrors`, each
+line's diagnostic and the default size above. The recovered lines SHALL be omitted. Other unreadable
+duplicates without a readable line SHALL retain the raw lines and mark the form unfaithful to save
+with a cause naming the property (#4317). Recovery SHALL NOT clear an earlier hold. String and Boolean
+properties retain their existing handling. [#6147](https://github.com/hexide-io/HexIDE/issues/6147),
+[#6152](https://github.com/hexide-io/HexIDE/issues/6152).
+
 Applying the measured shapes across properties and extending the measured words are reasoned
 generalisations. Client-size pixel snapping remains unchanged.
+[#4317](https://github.com/hexide-io/HexIDE/issues/4317),
+[refused texts in oracle PR #4987](https://github.com/hexide-io/HexIDE/pull/4987),
+[IDE load and refused words in oracle PR #6135](https://github.com/hexide-io/HexIDE/pull/6135),
+[Save As in oracle PR #6145](https://github.com/hexide-io/HexIDE/pull/6145).
 
 A twip measurement whose value converted to Single is at least 2^31 (except `Height` on a form's control),
 or a negative `Height` on anything but a control of a form, SHALL be
@@ -1415,17 +1472,38 @@ follows the next requirement instead (#4179, #4422).
 
 #### Scenario: A readable duplicate
 
-- **GIVEN** `ClientHeigHt = 3000` followed by `ClientHeight = 4000`
+- **GIVEN** a form with a readable `ClientWidth` and `ClientHeigHt = 3000` followed by `ClientHeight = 4000`
 - **WHEN** the form is loaded and saved twice
 - **THEN** its height holds 4000 twips and each save writes one `ClientHeight` line
 - **AND** the two saves are byte-identical
 
 #### Scenario: A failed line does not replace a readable value
 
-- **GIVEN** `ClientHeight = 2000` followed by `ClientHeight = abc`
+- **GIVEN** a form with a readable `ClientWidth` and `ClientHeight = 2000` followed by `ClientHeight = abc`
 - **WHEN** the form is loaded
 - **THEN** its height holds 2000 twips and the form is editable with load errors
 - **AND** Save asks for a new path, writes one `ClientHeight = 2000` line there and leaves the original bytes unchanged
+
+#### Scenario: A readable line follows a failed line
+
+- **GIVEN** a form with a readable `ClientWidth` and `ClientHeight = abc` followed by `ClientHeight = 2000`
+- **WHEN** the form is loaded
+- **THEN** the reader logs one invalid-value diagnostic and the form remains editable with a height of 2000 twips
+- **AND** Save asks for a new path, writes one `ClientHeight = 2000` line there and leaves the original bytes unchanged
+
+#### Scenario: Two unreadable size lines recover with Save As
+
+- **GIVEN** a twips `VB.Form` without outer geometry with `ClientHeight = abc` followed by `ClientHeight = xyz`, or with the same values on a CommandButton's `Height`
+- **WHEN** the form is loaded
+- **THEN** the reader logs both invalid-value diagnostics, drops both raw lines and keeps the form editable with load errors
+- **AND** Save asks for a new path, writes the default client rectangle or the button's `Height = 480` there and leaves the original bytes unchanged
+
+#### Scenario: No readable line for another repeated property
+
+- **GIVEN** a CommandButton with `TabIndex = True` followed by `TabIndex = False`
+- **WHEN** the form is loaded
+- **THEN** the reader logs both invalid-value diagnostics, retains both raw lines and marks the form unfaithful to save
+- **AND** the form is read-only and Save and Save As leave the original bytes unchanged
 
 #### Scenario: A measurement cannot be set
 

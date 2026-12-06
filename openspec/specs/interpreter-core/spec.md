@@ -338,7 +338,8 @@ a settings change SHALL apply to the next run. The legacy project key SHALL be i
 
 #### Scenario: A contributed RDCore project opens
 - **WHEN** a contributed project is opened from a path ending in `.rdproj` (#5404)
-- **THEN** the code window defaults to the external backend constants target
+- **THEN** its predefined constants follow the external backend target
+- **AND** its code windows show no view-as selector, because RDCore's language server greys their modules (#5813, #6263)
 - **AND** the project's run offers are unchanged
 
 #### Scenario: A portable pause avoids a Windows Declare
@@ -441,6 +442,11 @@ necessary. Unmeasured LongLong array bounds, For counters and UDT layouts SHALL 
 ### Requirement: Control event declarations are checked when a form starts
 
 Before a form's declarations or Initialize run, the interpreter SHALL compare its collected control event Subs with the control class's event argument counts, plus one for an array element. An element's first parameter SHALL be ByRef Integer by effective type, including suffixes and DefType. Names and the event's own argument types/passing SHALL NOT be checked.
+The same check SHALL cover `Click` on menus, which declares zero event arguments.
+A `Sub` whose body holds only whitespace and line breaks SHALL pass the check when its parameter count differs, and
+the interpreter SHALL then run nothing when that control's event is raised. A comment or `Rem` line SHALL count as
+content. [VB6 SP6 measurements](../../../docs/vb6-fidelity-oracle/control-arrays.md#when-f5-checks-an-event-procedures-declaration-an-empty-one-isnt-and-a-menus-click-is-2026-12-03-6284-ide-sp6),
+[and for blank lines, comments and `Rem`](../../../docs/vb6-fidelity-oracle/control-arrays.md#what-counts-as-an-empty-procedure-for-f5s-declaration-check-2026-12-04-6318-ide-sp6) (#6318).
 
 
 #### Scenario: An element retains a scalar handler
@@ -452,6 +458,15 @@ Measurements: [#4205](https://github.com/hexide-io/HexIDE/issues/4205), oracle P
 #### Scenario: A renamed or implicitly Integer index parameter
 - **WHEN** the element's Click handler takes `i As Integer`, `Index%`, or `Index` under `DefInt I`, by reference
 - **THEN** the handler accepts the event and receives Integer 0 when that element is clicked
+
+#### Scenario: A menu Click declaration has the wrong argument count
+Measurements: [#6284](https://github.com/hexide-io/HexIDE/issues/6284), oracle PR #6319.
+- **WHEN** execution enters a form with `Sub mnuFile_Click(X As Integer)` for a standalone menu or `Sub mnuItem_Click()` for a menu element with `Index = 0`, and the handler has a statement
+- **THEN** it raises the same compile error at the handler declaration before the form's own code runs
+
+#### Scenario: An empty handler has the wrong argument count
+- **WHEN** execution enters a form whose `Sub Text1_Change(X As Integer)` holds only an empty line, and `Text1`'s text then changes
+- **THEN** the form's own code runs, and no error is raised when Change fires
 
 
 ### Requirement: Source-class default members SHALL resolve at async value boundaries
@@ -953,6 +968,11 @@ by value will run such a program to completion while producing the wrong answer.
 - **WHEN** `Module2.Foo .Objs(0).Value, 1` appears inside `With x`, as built in the [#5832 probes](../../../docs/vb6-fidelity-oracle/five-constructs-vb6-builds-that-hexides-grammars-refused.md#the-probes)
 - **THEN** the interpreter calls `Module2.Foo` with the `Value` of `x.Objs(0)` and `1` as its two arguments
 
+#### Scenario: Single-argument calls and longer indexed With chains
+- **WHEN** `Module2.Bar .Objs(0).Value`, `Module2.Bar .Objs(0).Child.X` or `Module2.Foo .Objs(0).Child.X, 1` appears inside `With x`, as measured in [#5866](https://github.com/hexide-io/HexIDE/issues/5866)
+- **THEN** the interpreter calls the named procedure in `Module2`, passing the value the whole chain reads from `x.Objs(0)` as its first argument, and `1` as `Foo`'s second
+- **AND** a trailing comment or a colon followed by another statement leaves the preceding call's argument intact
+
 ### Requirement: Measured intrinsic named arguments
 
 The interpreter SHALL accept the intrinsic parameter names and required omissions measured in
@@ -1186,18 +1206,20 @@ The exception type SHALL remain unchanged. A compile error without a line SHALL 
 - **AND** `get_last_runtime_error` returns them in its `module` and `line` fields
 - **AND** the compile-error dialog still offers only End
 
-### Requirement: Parse failures retain parser detail below the VB6 message
-The interpreter and syntax checker SHALL lead parse failures with the VB6 message measured in
-[#4415](https://github.com/hexide-io/HexIDE/issues/4415), or `Syntax error` for unmeasured inputs.
-The next line SHALL start `Parser: ` and retain the previous parser detail and position. Pairing SHALL
-use block keywords within each procedure and ignore single-line If. Language-server diagnostics and
-non-parse compile errors SHALL remain unchanged.
+### Requirement: Parse failures report the classified message and carry parser detail separately
+After `Compile error:`, parse failures SHALL show the classified VB6 message, defaulting to `Syntax error`.
+`ParserDetail` and `get_last_runtime_error.parserDetail` SHALL retain the parser's explanation and position.
+For a located failed start, the IDE SHALL place the caret on the reported line before the dialog or name the module
+and line in the dialog. Block pairing SHALL use block keywords within each procedure and ignore single-line If.
+Language-server diagnostics SHALL stay unchanged.
 
 #### Scenario: An unclosed block If
 - **WHEN** parsing fails for a block If without End If
 - **THEN** the first diagnostic line is `Block If without End If`
+- **AND** the exception's `ParserDetail` retains the parser's own explanation and position
 - **AND** the reported line is the procedure's End Function
-- **AND** the next diagnostic line retains the parser's own explanation and position
+
+[VB6 measurements for #4415 and #830](../../../docs/vb6-fidelity-oracle/what-make-says-for-a-syntax-error-or-an-unbalanced-block.md).
 
 ### Requirement: Unimplemented language surface SHALL fail clearly
 Where the engine does not implement part of the language, it SHALL fail in a way that identifies what is
@@ -1345,6 +1367,20 @@ SHALL continue to accept a continuation between their words.
 #### Scenario: A multi-word keyword spans physical lines
 - **WHEN** `Select _` is followed by `Case n` on the next physical line
 - **THEN** the interpreter executes a Select Case statement
+
+### Requirement: Member access across a line continuation
+The interpreter and bundled language server SHALL accept a continuation after a member dot in a read
+or call, and after a dictionary bang on its own continued line. Indentation after the continuation
+SHALL preserve the access. A bang attached to the receiver name before a continuation SHALL retain its
+meaning as a Single type character, as measured in [#5871](https://github.com/hexide-io/HexIDE/issues/5871).
+
+#### Scenario: A Collection member call spans physical lines
+- **WHEN** a Collection containing two items receives `c. _` followed by `Add 3` on the next physical line
+- **THEN** reading `c.Count` returns 3
+
+#### Scenario: A dictionary selector spans physical lines
+- **WHEN** a call reads `c _`, then `! _`, then `k` on successive physical lines
+- **THEN** its argument is the Collection item keyed by `"k"`
 
 ### Requirement: A declaration's type character SHALL be its As clause
 A `Dim`, `Private`, `Public` or `Static` declaration, a parameter, or a Property Get written with `%`, `&`, `!`, `#`,
@@ -2213,11 +2249,27 @@ as not implemented.
 - **THEN** Print # writes "Error 5" and Write # writes "#ERROR 5#"
 - **AND** implicit string coercion still raises 13
 
+### Requirement: Timer, Line and empty Image defaults in Let assignments
+
+Let SHALL read a Timer's Enabled and a Line's Visible as Booleans, and an empty Image's Picture default as Long 0.
+These reads SHALL work directly and through As Object, with late-bound results wrapped as Variants.
+The rules are measured in [the intrinsic-control default oracle](../../../docs/vb6-fidelity-oracle/a-control-where-a-value-is-wanted-is-its-default-member.md#each-intrinsic-controls-default-member-2026-11-21-790-sp6).
+
+#### Scenario: Writing a Timer or Line default
+- **WHEN** Let assigns False to a Timer or to a Line through As Object
+- **THEN** the Timer's Enabled or the Line's Visible becomes False
+- **AND** the Timer's Interval or the Line's BorderStyle keeps its previous value
+
+#### Scenario: Unsupported Line and Image defaults
+- **WHEN** Let writes directly to a Line, writes to an Image, or reads the default of an Image holding a picture
+- **THEN** execution refuses with NotImplementedException naming #790
+
 ### Requirement: Intrinsic control defaults in output and concatenation
 
-`Print #`, `Debug.Print`, paused Immediate `?` and `&` SHALL read the intrinsic control default that a Let reads.
+`Print #`, `Debug.Print`, paused Immediate `?` and `&` SHALL read intrinsic control defaults supported in these contexts.
 `Write #` SHALL write a Boolean control default as a Boolean and other modeled control defaults as quoted Strings,
-using Let-to-String coercion. An intrinsic control with an unimplemented default SHALL refuse with #790.
+using Let-to-String coercion. An intrinsic control with an unimplemented default in these contexts SHALL refuse
+with #790, including Timer, Line and Image.
 The output rules are measured in [#5385](https://github.com/hexide-io/HexIDE/issues/5385).
 
 #### Scenario: Writing a numeric default and an explicit property
@@ -2229,7 +2281,7 @@ The output rules are measured in [#5385](https://github.com/hexide-io/HexIDE/iss
 
 `+ - * / \ Mod ^ = <> < > <= >= And Or Xor Eqv Imp Like Not` and unary `-`
 SHALL read modeled intrinsic control defaults, typed early-bound and Variant late-bound.
-Unmodeled defaults SHALL refuse with #790. `Is` SHALL compare references.
+Defaults unmodeled for operands SHALL refuse with #790, including Timer, Line and Image. `Is` SHALL compare references.
 Integer/Boolean `Mod` SHALL follow p-code. These rules are measured in
 [#5504](https://github.com/hexide-io/HexIDE/issues/5504).
 Conditions, loop bounds, Select Case and conversion functions are outside this change.
@@ -2949,12 +3001,12 @@ strings and decimal Long data. Loading SHALL retain saved order, including on So
 and set NewIndex/ListIndex to -1. Records outside load recovery SHALL remain verbatim for saving. Per
 [the #5127 measurements](https://github.com/hexide-io/HexIDE/issues/5127) (oracle PRs #5130 and #5155), List
 alone SHALL determine the items, with positional ItemData defaulting missing values to zero and
-ignoring extras. ItemData SHALL skip spaces, tabs, CRs and LFs, accept one plus or minus sign that
-the digits follow directly, and read decimal digits with 32-bit wrapping; anything else SHALL yield zero. Trailing record
-bytes SHALL be ignored.
-Code page 1252 SHALL decode undefined bytes as same-number characters. Unrecovered truncated ItemData,
-a vertical tab or form feed before an entry's digits, and undecodable bytes on other
-code pages SHALL refuse before population with NotImplementedException naming #5127. Unrecovered truncated List SHALL stop loading with
+ignoring extras. ItemData SHALL skip spaces, tabs, CRs, LFs, vertical tabs and form feeds
+(oracle PR #6134), accept one plus or minus sign that the digits follow directly, and read decimal digits
+with 32-bit wrapping; anything else SHALL yield zero. Trailing record bytes SHALL be ignored.
+Code page 1252 SHALL decode undefined bytes as same-number characters. Unrecovered truncated ItemData
+and undecodable bytes on other code pages SHALL refuse before population with NotImplementedException
+naming #5127. Unrecovered truncated List SHALL stop loading with
 `Property List in <control name> could not be set`. A Style 2 ComboBox without ItemData SHALL keep
 all saved items. That is a deliberate divergence: vb6.exe drops the first saved item there (measured,
 oracle PR #5131), which is a defect, and the Fidelity Principle keeps HexIDE from reproducing it.
@@ -3471,6 +3523,7 @@ coordinate system, with the state, syntax, pixels and refusals measured for
 #### Scenario: Paint follows measured visibility and growth changes
 - **WHEN** a form first shows
 - **THEN** Resize SHALL run once synchronously, followed by posted Activate, form Paint and visible PictureBox Paint
+- **AND** a native startup size report that only rounds the assigned dimensions by less than one device pixel per axis SHALL raise no second Resize ([#5512](https://github.com/hexide-io/HexIDE/issues/5512))
 - **WHEN** a form shows after Hide or restores from minimized
 - **THEN** form Paint and visible PictureBox Paint SHALL be posted, after Resize on restore
 - **WHEN** a form's client area grows by a native resize or code size assignment

@@ -71,6 +71,18 @@ public partial class FormEditViewModel : BaseEditorWindowViewModel
     public bool HasWindowFrame => formDefinition?.RootVBTypeName is not ("VB.UserControl" or "VB.PropertyPage");
 
     [Notify]
+    private bool hasDesignerFrame = true;
+
+    [Notify]
+    private bool hasToolWindowTitleBar;
+
+    [Notify]
+    private bool hasDialogTitleBar;
+
+    [Notify]
+    private Thickness designerFramePadding = new(2);
+
+    [Notify]
     private Bitmap? captionIcon;
 
     [Notify]
@@ -79,16 +91,31 @@ public partial class FormEditViewModel : BaseEditorWindowViewModel
     [Notify]
     private bool hasCaptionGlyph;
 
+    private DesignerCaption? appliedCaption;
+
     // Designer measurements and the two stand-ins: #2716. The root's class says what its title bar shows (#5633),
     // and the icon is decoded as a form's own pictures are, through the .frx decoder; one it can't read is left out.
     internal void RefreshCaptionIcon()
     {
+        var caption = DesignerClassCalls.CaptionOf(Form.Instance);
+        if (appliedCaption is { } applied
+            && applied.UseFormGlyph == caption.UseFormGlyph && applied.Visible == caption.Visible
+            && applied.TitleBar == caption.TitleBar && applied.FrameWidth == caption.FrameWidth
+            && (ReferenceEquals(applied.Image, caption.Image)
+                || (applied.Image is not null && caption.Image is not null && applied.Image.AsSpan().SequenceEqual(caption.Image))))
+            return;
+
         var previous = CaptionIcon;
-        var icon = DesignerClassCalls.CaptionOf(Form.Instance);
-        var image = icon.Image is { } bytes ? HexIDE.Imaging.FrxImageHelper.TryDecodeToAvaloniaBitmap(bytes, png: true) : null;
+        var image = caption.Image is { } bytes ? HexIDE.Imaging.FrxImageHelper.TryDecodeToAvaloniaBitmap(bytes, png: true) : null;
         CaptionIcon = image;
-        HasCaptionIcon = icon.Visible;
-        HasCaptionGlyph = icon.UseFormGlyph;
+        HasCaptionIcon = caption.Visible;
+        HasCaptionGlyph = caption.UseFormGlyph;
+        HasDesignerFrame = HasWindowFrame && caption.TitleBar != DesignerTitleBar.None;
+        HasToolWindowTitleBar = caption.TitleBar == DesignerTitleBar.ToolWindow;
+        HasDialogTitleBar = caption.TitleBar == DesignerTitleBar.Dialog;
+        // FormContainer draws a 2-pixel raised edge. Padding supplies the rest of a framed root's width.
+        DesignerFramePadding = HasDesignerFrame ? new Thickness(Math.Max(2, caption.FrameWidth) - 2) : default;
+        appliedCaption = caption;
         previous?.Dispose();
     }
 
@@ -1533,11 +1560,23 @@ public partial class FormEditViewModel : BaseEditorWindowViewModel
             Components.Remove(c);
             AllComponents.Remove(c);
         }
-        SelectedComponent = Form;
+        SelectAfterRemovingControls();
         var (desc, displayName) = entries.Count == 1
             ? ($"Delete: {entries[0].Item1.Name}", DesignerUndoName.Localized("Str.Designer.Undo.Delete", entries[0].Item1.Name))
             : ($"Delete: {entries.Count} controls", DesignerUndoName.Localized("Str.Designer.Undo.DeleteControls", entries.Count));
         UndoStack.Push(new RemoveControlsCommand(entries, desc, displayName));
+    }
+
+    private void SelectAfterRemovingControls()
+    {
+        var next = AllComponents.Where(c => c != Form && !IsMenu(c) && c.HasTabIndex).MinBy(c => c.TabIndex);
+        if (next is null)
+        {
+            var last = ComponentsAsSaved().Ordered.LastOrDefault(c => c != Form.Instance && c.BaseClass.Role != ComponentRole.Menu);
+            if (last is not null && TryGetViewModel(last, out var vm))
+                next = vm;
+        }
+        SelectedComponent = next ?? Form;
     }
 
     /// <summary>
@@ -1589,15 +1628,12 @@ public partial class FormEditViewModel : BaseEditorWindowViewModel
         }).ToList();
     }
 
-    private int _pasteOffset;
-
     public void CopySelectedControls()
     {
         var targets = SelectedComponents.Count > 0 ? SelectedComponents : (selectedComponent != null ? [selectedComponent] : (IReadOnlyList<ComponentInstanceViewModel>)[]);
         var toCopy = targets.Where(c => c != Form).ToList();
         if (toCopy.Count == 0) return;
         DesignerClipboard.Set(toCopy);
-        _pasteOffset = 0;
     }
 
     public void CutSelectedControls()
@@ -1606,14 +1642,13 @@ public partial class FormEditViewModel : BaseEditorWindowViewModel
         var toDelete = WithContents(targets.Where(c => c != Form));
         if (toDelete.Count == 0) return;
         var entries = toDelete.Select(c => (c, Components.IndexOf(c), AllComponents.IndexOf(c))).ToList();
-        DesignerClipboard.Set(toDelete);
-        _pasteOffset = 0;
+        DesignerClipboard.Set(toDelete, isCut: true);
         foreach (var c in toDelete)
         {
             Components.Remove(c);
             AllComponents.Remove(c);
         }
-        SelectedComponent = Form;
+        SelectAfterRemovingControls();
         var (desc, displayName) = entries.Count == 1
             ? ($"Cut: {entries[0].Item1.Name}", DesignerUndoName.Localized("Str.Designer.Undo.Cut", entries[0].Item1.Name))
             : ($"Cut: {entries.Count} controls", DesignerUndoName.Localized("Str.Designer.Undo.CutControls", entries.Count));
@@ -1624,43 +1659,29 @@ public partial class FormEditViewModel : BaseEditorWindowViewModel
     {
         if (DesignerClipboard.Contents is not { Count: > 0 } entries) return;
 
-        // A control HexIDE does not model is carried by its class name alone, so it goes only into a form declaring
-        // every library the form it came from did; anywhere else VB6 could not load it. A pasted one is numbered after
-        // every block already on the form.
-        var declared = new HashSet<string>(
-            DesignerClipboard.Declarations(formDefinition?.HeaderLines ?? []), StringComparer.OrdinalIgnoreCase);
-        var carriesControls = DesignerClipboard.SourceDeclarations.All(declared.Contains);
-
         // Plan the whole paste before editing the form. Names determine which carried blocks will actually be copied.
         var namesInUse = ComponentNaming.NamesInUse(AllComponents.Select(c => c.Instance));
         var planned = new Dictionary<DesignerClipboard.ClipboardEntry, (string Name, List<ComponentInstance.PreservedSubtree> Carried)>(
             ReferenceEqualityComparer.Instance);
-        var targets = entries.Select(entry => (Entry: entry, Target: TargetOf(entry))).ToList();
-        foreach (var (entry, target) in targets)
+        var target = PasteTarget();
+        var targetLevel = ControlLevel(target) + 1;
+        foreach (var entry in entries)
         {
-            if (!Plan(entry, ControlLevel(target) + 1))
+            if (!Plan(entry, targetLevel))
             {
                 RefusePlacement(entry.BaseClass);
                 return;
             }
         }
 
-        _pasteOffset++;
-        double offsetX = _pasteOffset * settingsService.GridWidth;
-        double offsetY = _pasteOffset * settingsService.GridHeight;
+        var origins = entries.Select(entry => entry.Origin).OfType<Point>().DefaultIfEmpty().ToArray();
+        var shiftTwips = new Vector(-origins.Min(origin => origin.X), -origins.Min(origin => origin.Y));
 
         var pasted = new List<ComponentInstanceViewModel>();
         var contentsOf = new Dictionary<ComponentInstanceViewModel, List<ComponentInstanceViewModel>>();
-        ComponentInstanceViewModel? lastAdded = null;
+        // A pasted carried block is numbered after every block already on the form.
         var documentOrder = AllComponents.SelectMany(c => c.Instance.PreservedChildSubtrees)
             .Select(block => block.DocumentOrder).DefaultIfEmpty(-1).Max() + 1;
-
-        ComponentInstance? TargetOf(DesignerClipboard.ClipboardEntry entry)
-        {
-            return entry.SourceContainer is { } source && AllComponents.Any(c => ReferenceEquals(c.Instance, source))
-                ? source
-                : null;
-        }
 
         bool Plan(DesignerClipboard.ClipboardEntry entry, int level)
         {
@@ -1670,49 +1691,39 @@ public partial class FormEditViewModel : BaseEditorWindowViewModel
             var newName = FreeName(entry.BaseClass, namesInUse);
             namesInUse.Add(newName);
             var carried = new List<ComponentInstance.PreservedSubtree>();
-            if (carriesControls)
+            foreach (var block in entry.PreservedChildren)
             {
-                foreach (var block in entry.PreservedChildren)
+                var text = block.Text;
+                var names = ComponentNaming.NamesDeclaredBy(text).ToList();
+                if (names.Any(namesInUse.Contains))
                 {
-                    var text = block.Text;
-                    var names = ComponentNaming.NamesDeclaredBy(text).ToList();
-                    if (names.Any(namesInUse.Contains))
-                    {
-                        if (ComponentNaming.RenameSingleCarriedControl(text, namesInUse) is not { } renamed)
-                            continue;
-                        text = renamed;
-                        names = ComponentNaming.NamesDeclaredBy(text).ToList();
-                    }
-                    if (level + PreservedControlText.NestingDepth(text) > FormNesting.MaxControlLevel)
-                        return false;
-                    carried.Add(block with { Text = text });
-                    namesInUse.UnionWith(names);
+                    if (ComponentNaming.RenameSingleCarriedControl(text, namesInUse) is not { } renamed)
+                        continue;
+                    text = renamed;
+                    names = ComponentNaming.NamesDeclaredBy(text).ToList();
                 }
+                if (level + PreservedControlText.NestingDepth(text) > FormNesting.MaxControlLevel)
+                    return false;
+                carried.Add(block with { Text = text });
+                namesInUse.UnionWith(names);
             }
             planned.Add(entry, (newName, carried));
             return entry.Children.All(child => Plan(child, level + 1));
         }
 
-        ComponentInstanceViewModel Build(DesignerClipboard.ClipboardEntry entry, ComponentInstance? container, double shiftX,
-            double shiftY)
+        ComponentInstanceViewModel Build(DesignerClipboard.ClipboardEntry entry, ComponentInstance? container)
         {
             var (newName, carried) = planned[entry];
             var newInstance = new ComponentInstance(entry.BaseClass, newName);
             foreach (var kvp in entry.Properties)
-            {
-                if (ReferenceEquals(kvp.Key, VBProperties.NameProperty)) continue;
-                if (ReferenceEquals(kvp.Key, VBProperties.LeftProperty))
-                    newInstance.SetUntypedProperty(kvp.Key, (kvp.Value is double l ? l : 0.0) + shiftX);
-                else if (ReferenceEquals(kvp.Key, VBProperties.TopProperty))
-                    newInstance.SetUntypedProperty(kvp.Key, (kvp.Value is double t ? t : 0.0) + shiftY);
-                else
+                if (!ReferenceEquals(kvp.Key, VBProperties.NameProperty))
                     newInstance.SetUntypedProperty(kvp.Key, kvp.Value);
-            }
             // Its own place in the tab order, not its source's, which would put two controls at one TabIndex (#925).
             if (HasTabIndex(entry.BaseClass))
                 newInstance.SetProperty(VBProperties.TabIndexProperty, NextTabIndex());
             if (container is not null)
                 newInstance.SetContainer(container);
+            PlacePastedControl(newInstance, entry, shiftTwips);
 
             // What HexIDE carries without modelling goes with the control, or a cut and paste loses it (#1453). Its
             // properties have no name to repeat, so a copy takes them too, as VB6 copies every property. A single
@@ -1726,11 +1737,10 @@ public partial class FormEditViewModel : BaseEditorWindowViewModel
             Components.Add(newVm);
             AllComponents.Add(newVm);
             pasted.Add(newVm);
-            lastAdded = newVm;
 
             // Contents keep their own container-relative coordinates and are re-linked into the copy, so a
             // pasted container arrives with its own children rather than sharing the original's.
-            contentsOf[newVm] = entry.Children.Select(child => Build(child, newInstance, 0, 0)).ToList();
+            contentsOf[newVm] = entry.Children.Select(child => Build(child, newInstance)).ToList();
 
             // Its contents stand against the carried controls it took as its source's did.
             var below = CarriedOrder.CarriedBelow(contentsOf[newVm].Count, newInstance.PreservedChildSubtrees);
@@ -1762,19 +1772,15 @@ public partial class FormEditViewModel : BaseEditorWindowViewModel
             top.CarriedBelow = CarriedBelowInPlane(container, IsWindowless(top.Instance.BaseClass), top: true, except: top);
         }
 
-        foreach (var (entry, target) in targets)
+        ComponentInstanceViewModel? lastTopLevel = null;
+        foreach (var entry in entries)
         {
-            // Paste back into the container it came from where that container is still on this form. Where it
-            // is not — a different form, or the container has since been deleted — the copy lands at form
-            // level, and the recorded Left/Top were relative to a container that is not here, so they are
-            // rebased to form coordinates. Without that the copy appears wherever the old container's offset
-            // happened to put it.
-            var rebase = target is null ? entry.SourceContainerOrigin : default;
-            Restack(Build(entry, target, offsetX + rebase.X, offsetY + rebase.Y), target ?? Form.Instance);
+            lastTopLevel = Build(entry, target);
+            Restack(lastTopLevel, target ?? Form.Instance);
         }
 
-        if (lastAdded != null)
-            SelectedComponent = lastAdded;
+        // VB6's selection after pasting several top-level controls is unmeasured (#6075).
+        SelectedComponent = entries.Count == 1 ? lastTopLevel : pasted[^1];
 
         var pastedEntries = pasted.Select(vm => (Vm: vm, ComponentsIdx: Components.IndexOf(vm), AllComponentsIdx: AllComponents.IndexOf(vm))).ToList();
         if (pastedEntries.Count > 0)
@@ -1782,8 +1788,125 @@ public partial class FormEditViewModel : BaseEditorWindowViewModel
             var (desc, displayName) = pastedEntries.Count == 1
                 ? ($"Paste: {pastedEntries[0].Vm.Name}", DesignerUndoName.Localized("Str.Designer.Undo.Paste", pastedEntries[0].Vm.Name))
                 : ($"Paste: {pastedEntries.Count} controls", DesignerUndoName.Localized("Str.Designer.Undo.PasteControls", pastedEntries.Count));
-            UndoStack.Push(new AddControlsCommand(pastedEntries, desc, displayName));
+            IDesignerCommand paste = new AddControlsCommand(pastedEntries, desc, displayName);
+            if (formDefinition is { } form && planned.Values.Any(p => p.Carried.Count > 0))
+                PushCarriedPaste(form, paste);
+            else
+                UndoStack.Push(paste);
         }
+    }
+
+    private void PushCarriedPaste(FormDefinition form, IDesignerCommand paste)
+    {
+        var commands = new List<IDesignerCommand>();
+        var references = MissingPasteProjectReferences(form.Owner);
+        if (references.Count > 0)
+        {
+            var project = new AddProjectObjectLinesCommand(form.Owner, references, paste.Description, paste.DisplayName);
+            project.Execute(this);
+            commands.Add(project);
+        }
+        if (MissingPasteDeclarations(form) is { Count: > 0 } lines)
+        {
+            var header = new AddFormHeaderLinesCommand(form, lines, paste.Description, paste.DisplayName);
+            header.Execute(this);
+            commands.Add(header);
+        }
+
+        if (commands.Count > 0)
+        {
+            commands.Add(paste);
+            paste = new BatchCommand(paste.Description, paste.DisplayName, commands);
+        }
+        UndoStack.Push(paste);
+
+        if (references.Count > 0)
+            eventBus.Publish(new StatusMessageEvent(string.Format(localization.GetString("Str.Designer.PasteAddedComponents"),
+                string.Join(", ", references.Select(reference => reference.File)), form.Owner.Name)));
+    }
+
+    // VB6 loads a carried control by the project's Object= lines (#6129). Add them on a cross-project paste
+    // so the cut control can still load in VB6 (#6130).
+    private List<(string Guid, string File, string Line)> MissingPasteProjectReferences(ProjectDefinition project)
+    {
+        if (DesignerClipboard.IsFromProject(project) || !project.Offers.SetsComponents)
+            return [];
+
+        var declared = project.ObjectReferences.Select(reference => reference.Guid).ToHashSet(StringComparer.OrdinalIgnoreCase);
+        var missing = new List<(string Guid, string File, string Line)>();
+        foreach (var line in DesignerClipboard.SourceDeclarations)
+        {
+            if (!ObjectReference.TryParse(line, out var reference) || !declared.Add(reference.Guid))
+                continue;
+            var library = ToolsBoxToolViewModel?.FindLibrary(reference);
+            var projectLine = library?.ProjectLine ?? ProjectLineOf(line);
+            missing.Add((reference.Guid, library?.File ?? reference.File, projectLine));
+        }
+        return missing;
+    }
+
+    // A form's Object line in the .vbp's spelling, its identity and file kept as written: Object = "{G}#v#l"; "F.OCX"
+    // becomes Object={G}#v#l; F.OCX. Called only on a line ObjectReference.TryParse read, so both parts are there.
+    private static string ProjectLineOf(string formLine)
+    {
+        var text = formLine.Trim()["Object".Length..].TrimStart()[1..];
+        var semicolon = text.IndexOf(';');
+        return $"Object={text[..semicolon].Trim().Trim('"')}; {text[(semicolon + 1)..].Trim().Trim('"')}";
+    }
+
+    // A carried control names only its class. Without reading type libraries, the paste brings every missing
+    // declaration from the source form when it brings a carried block (#1458).
+    private static List<string> MissingPasteDeclarations(FormDefinition form)
+    {
+        var declared = form.ObjectReferences.Select(reference => reference.Guid).ToHashSet(StringComparer.OrdinalIgnoreCase);
+        var missing = new List<string>();
+        foreach (var line in DesignerClipboard.SourceDeclarations)
+            if (ObjectReference.TryParse(line, out var reference) && declared.Add(reference.Guid))
+                missing.Add(line);
+        return missing;
+    }
+
+    private ComponentInstance? PasteTarget()
+    {
+        var selected = SelectedComponents.Count switch
+        {
+            0 => SelectedComponent,
+            1 => SelectedComponents[0],
+            _ => null
+        };
+        if (selected is null || selected == Form || !AllComponents.Contains(selected))
+            return null;
+
+        var instance = selected.Instance;
+        var target = instance.BaseClass.IsContainer && !DesignerClipboard.WasCopiedFrom(instance)
+            ? instance
+            : instance.Container;
+        return ReferenceEquals(target, Form.Instance) ? null : target;
+    }
+
+    private void PlacePastedControl(ComponentInstance instance, DesignerClipboard.ClipboardEntry entry, Vector shiftTwips)
+    {
+        if (entry.Origin is not { } origin)
+            return;
+
+        if (entry.LineTwipsPerUnit is { } source)
+        {
+            (double X, double Y) target = (1, 1);
+            if (formDefinition is { } form && !DesignerClassCalls.LineTwipsPerUnit(form, instance, out target))
+                return;
+
+            SetEndpoint(VBProperties.X1Property, source.X, target.X, shiftTwips.X);
+            SetEndpoint(VBProperties.X2Property, source.X, target.X, shiftTwips.X);
+            SetEndpoint(VBProperties.Y1Property, source.Y, target.Y, shiftTwips.Y);
+            SetEndpoint(VBProperties.Y2Property, source.Y, target.Y, shiftTwips.Y);
+            return;
+        }
+
+        instance.SetProperty(VBProperties.LeftProperty, (origin.X + shiftTwips.X) / VBScaleModeExtensions.PixelToTwips);
+        instance.SetProperty(VBProperties.TopProperty, (origin.Y + shiftTwips.Y) / VBScaleModeExtensions.PixelToTwips);
+
+        void SetEndpoint(PropertyClass<double> property, double from, double to, double delta) =>
+            instance.SetProperty(property, (instance.GetPropertyOrDefault(property) * from + delta) / to);
     }
 
     private readonly Dictionary<ComponentInstance, IDesignerCommand> joiningIndexChanges = new();
@@ -1863,15 +1986,70 @@ public partial class FormEditViewModel : BaseEditorWindowViewModel
         return baseClass.Name + index;
     }
 
+    internal bool NudgeSelection(bool horizontal, int direction, bool resize)
+    {
+        if (FormDefinition?.LockControls == true)
+            return false;
+
+        var selection = SelectedComponents.Count > 0 ? SelectedComponents
+            : SelectedComponent is { } selected ? [selected] : [];
+        var targets = selection.Where(c => c != Form).ToList();
+        if (targets.Count == 0)
+            return false;
+
+        // A pointer drag already owns the geometry snapshot until it ends.
+        if (IsDragging)
+            return true;
+
+        // The measured step starts from the current geometry, including between grid lines (#6, oracle PR #6058).
+        var gridStep = horizontal ? settingsService.GridWidth : settingsService.GridHeight;
+        var step = direction * (settingsService.AlignToGrid ? gridStep : 1);
+        if (resize)
+        {
+            targets.RemoveAll(c => c.IsLine);
+            if (targets.Count == 0 || targets.Any(c => horizontal
+                    ? RoundNudgePixel(c.Width) + step < 1 || c.Height < 1
+                    : c.Width < 1 || RoundNudgePixel(c.Height) + step < 1))
+                return true;
+        }
+
+        // VB6 rounds Left and Width to whole pixels before stepping (#6080, oracle PR #6079).
+        // Top and Height follow the same rule, with positions rounded in the control's container (reasoned, #6080).
+        foreach (var target in BeginDrag(targets, resize))
+        {
+            if (resize && horizontal)
+                target.Width = RoundNudgePixel(target.Width) + step;
+            else if (resize)
+                target.Height = RoundNudgePixel(target.Height) + step;
+            else if (horizontal)
+                target.Left = target.IsLine ? target.Left + step
+                    : RoundNudgePixel(target.RelativeLeft) + step + target.ContainerBounds.X;
+            else
+                target.Top = target.IsLine ? target.Top + step
+                    : RoundNudgePixel(target.RelativeTop) + step + target.ContainerBounds.Y;
+        }
+        EndDrag();
+        return true;
+
+        // Whole twips cannot land on a half pixel at 96 dpi. Keep the current start at an unmeasured tie (#6080).
+        static double RoundNudgePixel(double value) => Math.Abs(value % 1) == 0.5 ? value : Math.Round(value);
+    }
+
     public void BeginDrag(IReadOnlyList<ComponentInstanceViewModel> targets)
     {
-        IsDragging = true;
         // A control whose container is also being dragged is moved by that container, not in its own right —
         // recording it here would push a MoveResizeCommand whose before/after are both correct and whose undo
         // would then fight the container's.
-        _dragStartGeometry = WithoutRedundantDragTargets(targets).ToDictionary(
-            t => t,
-            MoveResizeCommand.Geometry.Capture);
+        BeginDrag(targets, includeSelectedDescendants: false);
+    }
+
+    private IReadOnlyList<ComponentInstanceViewModel> BeginDrag(IReadOnlyList<ComponentInstanceViewModel> targets,
+        bool includeSelectedDescendants)
+    {
+        IsDragging = true;
+        var dragTargets = includeSelectedDescendants ? targets : WithoutRedundantDragTargets(targets);
+        _dragStartGeometry = dragTargets.ToDictionary(t => t, MoveResizeCommand.Geometry.Capture);
+        return dragTargets;
     }
 
     public void EndDrag()

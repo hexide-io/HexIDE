@@ -9,6 +9,8 @@ public sealed class InterpreterConditionalCode : IConditionalCodeReader
     string? IConditionalCodeReader.DefaultTarget(ProjectDefinition project) => ProjectTargets.Of(project) == ProjectTarget.RDCore ? "rdcore" :
         project.VbaBitness switch { VbaBitness.Bit32 => "vba32", VbaBitness.Bit64 => "vba64", _ => null };
 
+    bool IConditionalCodeReader.ServerGreys(ProjectDefinition project) => ProjectTargets.IsContributedRdproj(project);
+
     public IReadOnlyList<LineRange> InactiveLines(string source, ConditionalConstants constants) =>
         InactiveLines(source, constants, host: null);
 

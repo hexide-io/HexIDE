@@ -100,6 +100,27 @@ public sealed class SharedFileSaveTests : IDisposable
     public static TheoryData<string, int> EachCopy => new() { { "bas", 0 }, { "bas", 1 }, { "cls", 0 }, { "cls", 1 }, { "frm", 0 }, { "frm", 1 } };
     public static TheoryData<string, bool> EachAnswer => new() { { "bas", false }, { "bas", true }, { "cls", false }, { "cls", true }, { "frm", false }, { "frm", true } };
 
+    public static bool NotOnWindows => !OperatingSystem.IsWindows();
+
+    [Fact(Skip = "Unix special files", SkipUnless = nameof(NotOnWindows))]
+    public async Task Irregular5974_Unreadable_shared_file_requires_overwrite_consent()
+    {
+        await Open("bas");
+        Edit(0, "edit");
+        answers.Enqueue(MessageBoxResult.No);
+        await using var fifo = await UnixFifo.Create(path);
+        await fifo.Run(async () =>
+        {
+            (await Save(0)).Should().BeFalse();
+            questions.Should().Contain(question => question.StartsWith("Str.Dialog.SharedFile.DiskChanged"));
+            Code(1).Should().Contain("'original");
+        });
+        manager.CurrentGroup!.Name.Should().Be("Together");
+        manager.LoadedProjects.Select(project => project.Name).Should().Equal("P1", "P2");
+        manager.StartupProject.Should().BeSameAs(manager.LoadedProjects[1]);
+        manager.CurrentGroup.AbsolutePath.Should().Be(Path.Join(root, "Together.vbg"));
+    }
+
     [Theory, MemberData(nameof(EachCopy))]
     public async Task Group_save_writes_only_the_changed_copy(string extension, int edited)
     {

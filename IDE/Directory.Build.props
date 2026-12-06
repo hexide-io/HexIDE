@@ -26,4 +26,20 @@
         <!-- Universal global usings — BCL namespaces not covered by ImplicitUsings=enable -->
         <Using Include="System.ComponentModel" />
     </ItemGroup>
+
+    <!-- Tests run VB code with the stack the IDE gives it (#6034). It looks removable, and it isn't.
+
+         The IDE runs a program on its UI thread, with a 64 MiB stack (HexIDE.Core/IDE/UiThread.cs, #3228). The test
+         projects ran programs on Avalonia's headless dispatcher and on the thread pool instead, whose stack the runtime
+         sizes: 1.5 MiB on Windows, 8 MiB on Linux (measured on #6034). So a program that runs in the IDE could raise
+         Error 28 in a Windows test and nowhere else. MinesweeperFormsDemoTests did, on its random fields whose flood
+         fill nests more than about 37 calls deep (#6034), and a DebuggerTests recursion did too (#5449).
+
+         System.Threading.DefaultStackSize is the size the runtime gives every thread created without one, the thread
+         pool's included (GetDefaultStackSizeSetting in coreclr's threads.cpp). Keep it equal to UiThread.StackBytes:
+         TestThreadStackTests measures it on a pool thread and on the headless dispatcher, on every OS, and fails if
+         this stops reaching them. -->
+    <ItemGroup Condition="$(MSBuildProjectName.EndsWith('.Tests'))">
+        <RuntimeHostConfigurationOption Include="System.Threading.DefaultStackSize" Value="0x4000000" />
+    </ItemGroup>
 </Project>

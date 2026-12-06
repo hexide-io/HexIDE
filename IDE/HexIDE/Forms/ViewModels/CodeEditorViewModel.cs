@@ -5,6 +5,7 @@ using System.Collections.ObjectModel;
 using System.Linq;
 using System.ComponentModel;
 using System.Text;
+using System.Text.RegularExpressions;
 using System.Threading;
 using System.Threading.Tasks;
 using Avalonia.Media.Imaging;
@@ -30,7 +31,7 @@ using Serilog;
 
 namespace HexIDE.Forms.ViewModels;
 
-public partial class CodeEditorViewModel : BaseEditorWindowViewModel, ISearchableDocument, IOutlineDocument, HexIDE.Forms.Views.IEditorDocumentQueries
+public partial class CodeEditorViewModel : BaseEditorWindowViewModel, ISearchableDocument, IOutlineDocument, HexIDE.Forms.Views.IEditorNavigationQueries
 {
     private readonly IWindowManager windowManager;
     private readonly HexIDE.Debugging.IRunScope runScope;
@@ -287,7 +288,7 @@ public partial class CodeEditorViewModel : BaseEditorWindowViewModel, ISearchabl
         Brackets = languageEditing?.BracketsFor(EditingLanguage);
         if (languageEditing is not null)
         {
-            // Raised where a registration arrives or goes, which can be under the add-in registry's lock on any thread: so
+            // Raised where a registration arrives or goes, on any thread, which the UI thread may be waiting on: so
             // this only posts, and the view reads the helpers again inside the posted job.
             var uiThread = Avalonia.Threading.Dispatcher.UIThread;
             Action onEditingChanged = () => uiThread.Post(() => EditingChanged?.Invoke(this, EventArgs.Empty));
@@ -786,6 +787,7 @@ public partial class CodeEditorViewModel : BaseEditorWindowViewModel, ISearchabl
     /// drops one (task 3.17), but an edit or a reload can still leave one there, because a breakpoint is a bare
     /// line number: text that moves under it, or a marked line that becomes part of the header or of a member's
     /// attribute run, puts it on a read-only line (debugger-vb6-divergences.md, D24).
+    /// A refusal from the run engine also returns false and shows a dialog (#5296).
     /// </remarks>
     public bool ToggleBreakpoint(int line)
     {
@@ -797,8 +799,16 @@ public partial class CodeEditorViewModel : BaseEditorWindowViewModel, ISearchabl
             statusBarService.SetTemporaryMessage(localization.GetString("Str.Debug.External.Unsupported"), TimeSpan.FromSeconds(6));
             return false;
         }
-        if (!breakpointService.IsBreakpoint(Identity, line) && RefuseMarkOn(line))
-            return false;
+        if (!breakpointService.IsBreakpoint(Identity, line))
+        {
+            if (RefuseMarkOn(line))
+                return false;
+            if (OwnerProject is { } project && runScope.RefusesBreakpoint(project, CodeWindowText.Text, line))
+            {
+                _ = windowManager.MessageBox(localization.GetString("Str.CodeEditor.Msg.BreakpointNotAllowed"), buttons: MessageBoxButtons.Ok);
+                return false;
+            }
+        }
         breakpointService.Toggle(Identity, line);
         return true;
     }
@@ -1292,15 +1302,24 @@ public partial class CodeEditorViewModel : BaseEditorWindowViewModel, ISearchabl
         // takes that return, and it still needs "(General)" selected rather than left null.
         SelectedObject = GeneralObject;
         if (formDefinition is null) return;
+        var isVbForm = formDefinition.Components.FirstOrDefault()?.BaseClass.VBTypeName == "VB.Form";
         var names = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        var componentNames = new List<string>();
         foreach (var component in formDefinition.Components)
         {
+            // VB6 SP6's Form Object box leaves out Line and Shape (#6283).
+            if (isVbForm && component.BaseClass.VBTypeName is "VB.Line" or "VB.Shape") continue;
             var name = ReferenceEquals(component, formDefinition.Components[0]) && RootEventPrefix is { } prefix
                 ? prefix
                 : component.GetPropertyOrDefault(VBProperties.NameProperty);
             if (name is { Length: > 0 } && names.Add(name))
-                ObjectNames.Add(name);
+                componentNames.Add(name);
         }
+
+        // VB6 SP6's Form Object box sorts Form among its controls, after (General) (#6321).
+        IEnumerable<string> orderedNames = isVbForm ? componentNames.Order(StringComparer.InvariantCultureIgnoreCase) : componentNames;
+        foreach (var name in orderedNames)
+            ObjectNames.Add(name);
     }
 
     /// <summary>
@@ -1581,6 +1600,45 @@ public partial class CodeEditorViewModel : BaseEditorWindowViewModel, ISearchabl
     private void OnSelectedObjectChanged(string? oldValue, string? newValue)
     {
         RefreshProcedureNames();
+        if (syncingFromCaret || newValue is null || newValue == GeneralObject ||
+            formDefinition?.Components.FirstOrDefault()?.BaseClass.VBTypeName != "VB.Form" ||
+            FindComponent(newValue) is not { } component ||
+            !component.BaseClass.VBTypeName.StartsWith("VB.", StringComparison.OrdinalIgnoreCase)) return;
+
+        string? eventName = null;
+        var handler = -1;
+        foreach (var ev in component.BaseClass.Events.OrderBy(e => e.Name, StringComparer.OrdinalIgnoreCase))
+        {
+            handler = FindEventHandler($"{newValue}_{ev.Name}");
+            if (handler < 0) continue;
+            if (component.IsControlArrayElement) return;
+            eventName = ev.Name;
+            break;
+        }
+
+        eventName ??= component.BaseClass.DesignerDoubleClickEvent;
+        if (eventName is null) return;
+
+        // Keep the user's selection during this caret move. The current symbols can predate the stub (#6261).
+        syncingFromCaret = true;
+        try
+        {
+            // The rebuilt list can retain the preceding object's event name (#6261). Handle the choice even then.
+            refreshingProcedureNames = true;
+            try { SelectedProcedure = eventName; }
+            finally { refreshingProcedureNames = false; }
+
+            if (handler >= 0)
+            {
+                this.NavigateToOffset(Document.GetLineByOffset(handler).EndOffset);
+                FocusWindowRequest?.Invoke();
+            }
+            else
+            {
+                InsertEventHandlerStub(newValue, eventName);
+            }
+        }
+        finally { syncingFromCaret = false; }
     }
 
     /// <summary>
@@ -2474,6 +2532,7 @@ public partial class CodeEditorViewModel : BaseEditorWindowViewModel, ISearchabl
 
     Task HexIDE.Forms.Views.IEditorDocumentQueries.FlushDocumentAsync(CancellationToken ct) => FlushDocumentAsync(ct);
     string? HexIDE.Forms.Views.IEditorDocumentQueries.DocumentUri => LiveDocumentUri;
+    string? HexIDE.Forms.Views.IEditorNavigationQueries.NavigationDocumentUri => GetDocumentUriPublic();
     public IReadOnlyList<string> SignatureHelpTriggerCharacters => LiveDocumentUri is { } uri
         ? lspClient.SignatureHelpTriggerCharacters(uri) : [];
 
@@ -2911,23 +2970,38 @@ public partial class CodeEditorViewModel : BaseEditorWindowViewModel, ISearchabl
         while (start < Document.TextLength)
         {
             var match = Document.IndexOf(searchText, start, Document.TextLength - start, StringComparison.OrdinalIgnoreCase);
-            if (match < 0 || !IsReadOnlyRegion(match, searchText.Length))
+            if (match < 0) break;
+            var end = match + searchText.Length;
+            if (!IsReadOnlyRegion(match, searchText.Length) && IsEventHandlerDeclaration(match, end))
                 return match;
-            start = match + searchText.Length;
+            start = end;
         }
         return -1;
     }
 
+    private bool IsEventHandlerDeclaration(int subOffset, int nameEnd)
+    {
+        var line = Document.GetLineByOffset(subOffset);
+        return (nameEnd == line.EndOffset ||
+                (nameEnd < line.EndOffset && Document.GetCharAt(nameEnd) is '(' or ' ' or '\t')) &&
+            EventHandlerDeclarationPrefix().IsMatch(Document.GetText(line.Offset, subOffset - line.Offset));
+    }
+
+    [GeneratedRegex(@"^\s*(?:(?:Private|Public|Friend)\s+)?(?:Static\s+)?$", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant)]
+    private static partial Regex EventHandlerDeclarationPrefix();
+
     private void InsertEventHandlerStub(string objectName, string eventName)
     {
+        if (RefuseWholeFileWrite()) return;
         var component = FindComponent(objectName);
         EventClass? ev = null;
         if (component is not null)
             foreach (var e in component.BaseClass.Events)
                 if (e.Name == eventName) { ev = e; break; }
 
+        var handlerName = $"{objectName}_{eventName}";
         var sb = new StringBuilder();
-        sb.Append($"Private Sub {objectName}_{eventName}(");
+        sb.Append($"Private Sub {handlerName}(");
         var element = component?.IsControlArrayElement == true;
         if (element) sb.Append("Index As Integer");
         if (ev is not null)
@@ -2941,8 +3015,80 @@ public partial class CodeEditorViewModel : BaseEditorWindowViewModel, ISearchabl
         sb.Append(")\n");
 
         // The shape a double-click gives, with the caret on the blank line inside (#1532).
-        InsertAtEnd(sb.ToString(), "\nEnd Sub\n");
+        var text = Document.Text;
+        var lineBreak = DocumentNewLines.Of(text);
+        var beginCode = TextUtilities.NormalizeNewLines(sb.ToString(), lineBreak);
+        var endCode = TextUtilities.NormalizeNewLines("\nEnd Sub\n", lineBreak);
+        var offset = FindEventStubInsertionOffset(handlerName);
+        if (offset < text.Length)
+        {
+            endCode += lineBreak;
+        }
+        else
+        {
+            var separator = text.Length == 0 || text.EndsWith('\n') || text.EndsWith('\r') ? "" : lineBreak;
+            var lastLine = Document.GetLineByNumber(Document.LineCount);
+            if (lastLine.Length == 0 && lastLine.PreviousLine is { } previous)
+                lastLine = previous;
+            if (PastReadOnlyRegion(0) < text.Length &&
+                !(text + separator).EndsWith(lineBreak + lineBreak, StringComparison.Ordinal) &&
+                !IsEventStubComment(lastLine))
+                separator += lineBreak;
+            beginCode = separator + beginCode;
+        }
+
+        Document.UndoStack.StartUndoGroup();
+        try
+        {
+            Document.Insert(offset, beginCode + endCode);
+            CaretOffset = offset + beginCode.Length;
+        }
+        finally
+        {
+            Document.UndoStack.EndUndoGroup();
+        }
+        FocusWindowRequest?.Invoke();
     }
+
+    private int FindEventStubInsertionOffset(string handlerName)
+    {
+        var eventNames = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        foreach (var entry in ObjectNames)
+        {
+            if (entry == GeneralObject || FindComponent(entry) is not { } component) continue;
+            foreach (var ev in component.BaseClass.Events)
+                eventNames.Add($"{entry}_{ev.Name}");
+        }
+
+        var start = CodeWindowText.LeadingRegion?.End ?? 0;
+        foreach (var line in Document.Lines)
+        {
+            if (line.Offset < start) continue;
+            const string sub = "Sub ";
+            var subOffset = Document.IndexOf(sub, line.Offset, line.Length, StringComparison.OrdinalIgnoreCase);
+            if (subOffset < 0) continue;
+            var nameStart = subOffset + sub.Length;
+            var name = Document.GetText(nameStart, line.EndOffset - nameStart);
+            var nameLength = name.AsSpan().IndexOfAny('(', ' ', '\t');
+            if (nameLength >= 0) name = name[..nameLength];
+            var nameEnd = nameStart + name.Length;
+            // #6320 measured placement with ordinary names. The Object box's comparer (#6332)
+            // also orders whole handler names here; case and other punctuation went unmeasured.
+            if (!eventNames.Contains(name) || StringComparer.InvariantCultureIgnoreCase.Compare(name, handlerName) <= 0 ||
+                IsReadOnlyRegion(subOffset, nameEnd - subOffset) || !IsEventHandlerDeclaration(subOffset, nameEnd))
+                continue;
+
+            var insertionLine = line;
+            while (insertionLine.PreviousLine is { } previous && previous.Offset >= start &&
+                !IsReadOnlyRegion(previous.Offset, previous.Length) && IsEventStubComment(previous))
+                insertionLine = previous;
+            return insertionLine.Offset;
+        }
+        return Document.TextLength;
+    }
+
+    // #6320 measured apostrophe comments. Keep the existing placement after Rem.
+    private bool IsEventStubComment(DocumentLine line) => Document.GetText(line).TrimStart().StartsWith('\'');
 
     public void SaveFormAs() => StartSave(() => SaveDocumentAsync(true));
 

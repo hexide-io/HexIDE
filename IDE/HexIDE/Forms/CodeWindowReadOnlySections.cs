@@ -48,6 +48,30 @@ namespace HexIDE.Forms;
 /// </remarks>
 internal sealed class CodeWindowReadOnlySections : TextSegmentReadOnlySectionProvider<TextSegment>
 {
+    /// <summary>The dialog's deliberate write through the protection, restricted to member runs (#62).</summary>
+    internal bool WriteMemberAttributes(string expectedText, int prefixLength, IReadOnlyList<TextChange> edits)
+    {
+        if (wholeDocumentReadOnly() || document.Text != expectedText) return false;
+        // The same prefix the dialog read the buffer with, so both see the same header and the same runs.
+        var memberRuns = ReadOnlyRegions.MemberRuns(expectedText, prefixLength);
+        var declarations = ReadOnlyRegions.MemberDeclarations(expectedText, prefixLength);
+        foreach (var edit in edits)
+        {
+            var run = memberRuns.FirstOrDefault(r => r.DescribesMember && r.Anchor == edit.Offset);
+            if (run is not null)
+            {
+                if (edit.Length != run.LastContentEnd - run.Anchor) return false;
+            }
+            else if (edit.Length != 0 || !declarations.Any(d =>
+                         ViewModels.ProcedureAttributesViewModel.DeclarationEnd(document, d.Name.Offset) == edit.Offset))
+                return false;
+        }
+        using (document.RunUpdate())
+            foreach (var edit in edits.OrderByDescending(e => e.Offset))
+                document.Replace(edit.Offset, edit.Length, edit.Text);
+        return true;
+    }
+
     private readonly TextDocument document;
     private readonly Func<bool> wholeDocumentReadOnly;
     private readonly Func<IReadOnlyList<TextRegion>> regions;

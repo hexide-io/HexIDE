@@ -45,16 +45,18 @@ public class SuiteLeakCheckTests
     [InlineData(0)]
     [InlineData(1)]
     [InlineData(2)]
-    public void Both_checks_are_tests_in_the_collection_ordered_last(int position)
+    public void All_checks_are_tests_in_the_collection_ordered_last(int position)
     {
         var assembly = typeof(WindowLeakGuard).Assembly;
         var checks = assembly.GetType("HexIDE.Integration.Tests.SuiteLeakChecks");
         checks.Should().NotBeNull("the leak checks must be ordinary tests");
         var methods = checks!.GetMethods().Where(method => method.GetCustomAttribute<FactAttribute>() != null).ToList();
-        methods.Should().HaveCount(2);
+        methods.Should().HaveCount(3);
         methods.Single(method => method.Name == "Every_window_was_closed")
             .GetCustomAttribute<Avalonia.Headless.XUnit.AvaloniaFactAttribute>().Should().NotBeNull();
         methods.Single(method => method.Name == "Every_language_server_was_stopped")
+            .GetCustomAttribute<FactAttribute>().Should().NotBeNull();
+        methods.Single(method => method.Name == "Every_program_output_handler_was_removed")
             .GetCustomAttribute<FactAttribute>().Should().NotBeNull();
         var collection = checks.GetCustomAttribute<CollectionAttribute>();
         collection.Should().NotBeNull();

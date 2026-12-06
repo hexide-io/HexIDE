@@ -1,3 +1,4 @@
+using HexIDE.Tests.Infrastructure;
 using System.Collections.Generic;
 using System.IO;
 using System.Text;
@@ -22,9 +23,11 @@ public partial class FindReplaceViewModelTests : IDisposable
     public void Dispose()
     {
         foreach (var editor in _findOpen) editor.Dispose();
+        RunningProgram.WrittenHandlers = _writtenHandlersBefore;
         GC.SuppressFinalize(this);
     }
 
+    private readonly Action<string>? _writtenHandlersBefore = RunningProgram.WrittenHandlers;
     private readonly IProjectManager _findProjects = Substitute.For<IProjectManager>();
     private readonly IEditorService _findEditors = Substitute.For<IEditorService>();
     private ProjectDefinition? _selectedFindProject;
@@ -38,6 +41,10 @@ public partial class FindReplaceViewModelTests : IDisposable
     {
         var localization = Substitute.For<ILocalizationService>();
         localization.GetString(Arg.Any<string>()).Returns(call => call.Arg<string>());
+        localization.GetString("Str.FindReplace.Msg.RegionSearchedOneReplacement")
+            .Returns("The specified region has been searched. 1 replacement was made.");
+        localization.GetString("Str.FindReplace.Msg.RegionSearchedReplacements")
+            .Returns("The specified region has been searched. {0} replacements were made.");
         localization.GetString("Str.FindReplace.Msg.ReplacementsWithFilesLeftOut").Returns("{0} replaced; {1} files left out.");
         localization.GetString("Str.FindReplace.Msg.ScopeCurrentProject").Returns("Current Project ({0})");
         _documentDockService.OpenDocuments.Returns(_findOpen);
@@ -71,6 +78,27 @@ public partial class FindReplaceViewModelTests : IDisposable
             SetActiveEditor(opened);
         });
         return module;
+    }
+
+    public static bool NotOnWindows => !OperatingSystem.IsWindows();
+
+    [Fact(Skip = "Unix special files", SkipUnless = nameof(NotOnWindows))]
+    public async Task Irregular5974_Project_find_skips_a_fifo_related_document()
+    {
+        var directory = Directory.CreateTempSubdirectory("hexide-find-fifo-").FullName;
+        try
+        {
+            var project = SearchProject("P");
+            project.AddRelatedDocument(new RelatedDocumentDefinition(project, "pipe.md", Path.Join(directory, "pipe.md")));
+            ProjectFind();
+            await using var fifo = await UnixFifo.Create(project.RelatedDocuments.Single().AbsolutePath!);
+            await fifo.Run(() =>
+            {
+                ProjectDocuments().GetDocuments(allProjects: true).Should().BeEmpty();
+                return Task.CompletedTask;
+            });
+        }
+        finally { Directory.Delete(directory, recursive: true); }
     }
 
     [AvaloniaFact]
@@ -197,7 +225,7 @@ public partial class FindReplaceViewModelTests : IDisposable
         var startup = SearchProject("Startup");
         var selected = SearchProject("Selected");
         var focused = SearchProject("Focused");
-        var form = new FormDefinition(focused, FormComponentClass.Instance, "Form1");
+        var form = new FormDefinition(focused, StandInFormClass.Instance, "Form1");
         using BaseEditorWindowViewModel editor = designerActive
             ? new FormEditViewModel(null!, Substitute.For<IEventBus>(), Substitute.For<IProjectService>(),
                 _findEditors, _windowManager, Substitute.For<ISettingsService>(),
@@ -233,6 +261,64 @@ public partial class FindReplaceViewModelTests : IDisposable
         _findProjects.CurrentGroup.Returns((ProjectGroupDefinition?)null);
         sut.RefreshScopes();
         sut.Scope.Should().Be(FindScope.CurrentProject);
+    }
+
+    // #6167, docs/vb6-fidelity-oracle/find-next-where-the-next-search-starts.md, A3 to A5.
+    // VB6 leaves the second match in Module3 when searching Up with a shorter replacement (A4).
+    [AvaloniaTheory]
+    [InlineData(FindDirection.Down, "X")]
+    [InlineData(FindDirection.Up, "X")]
+    [InlineData(FindDirection.Up, "cd")]
+    public async Task ReplaceAll_CurrentProject_AlsoReplacesTheFarSideMatchWhenSearchingUp(
+        FindDirection direction, string replacement)
+    {
+        var project = SearchProject("P");
+        var first = SearchModule(project, "Module1", "t = \"ab\"");
+        var second = SearchModule(project, "Module2", "u = \"ab\"");
+        var third = SearchModule(project, "Module3", "s = \"abab\"");
+        _findEditors.EditCode(third);
+        var active = _findOpen.OfType<CodeEditorViewModel>().Single();
+        active.CaretOffset = active.Document.Text.IndexOf("abab", StringComparison.Ordinal) + 2;
+        var sut = ProjectFind();
+        sut.ShowReplace = true;
+        sut.Scope = FindScope.CurrentProject;
+        sut.Direction = direction;
+        sut.SearchText = "ab";
+        sut.ReplaceText = replacement;
+
+        await sut.ReplaceAllAsync();
+
+        active.BufferBody.Should().Be($"s = \"{replacement}{replacement}\"");
+        _findOpen.OfType<CodeEditorViewModel>().Single(editor => editor.ModuleDefinition == first)
+            .BufferBody.Should().Be($"t = \"{replacement}\"");
+        _findOpen.OfType<CodeEditorViewModel>().Single(editor => editor.ModuleDefinition == second)
+            .BufferBody.Should().Be($"u = \"{replacement}\"");
+        await _windowManager.Received(1).MessageBox("The specified region has been searched. 4 replacements were made.",
+            null, MessageBoxButtons.Ok, MessageBoxIcon.Information);
+        await _windowManager.Received(1).MessageBox("Str.FindReplace.Msg.ConfirmAcrossFiles", sut.Title,
+            MessageBoxButtons.YesNo, MessageBoxIcon.Question);
+        _windowManager.ReceivedCalls().Should().HaveCount(2);
+    }
+
+    [AvaloniaFact]
+    public async Task ReplaceAll_AllProjects_ReportsOneReplacementInASiblingProject()
+    {
+        var first = SearchProject("First");
+        SearchModule(first, "Empty", "nothing");
+        var second = SearchProject("Second");
+        var module = SearchModule(second, "Hit", "needle");
+        _findProjects.CurrentGroup.Returns(new ProjectGroupDefinition("Group"));
+        var sut = ProjectFind();
+        sut.Scope = FindScope.AllProjects;
+        sut.ReplaceText = "changed";
+
+        await sut.ReplaceAllAsync();
+
+        _findOpen.OfType<CodeEditorViewModel>().Single(editor => editor.ModuleDefinition == module)
+            .BufferBody.Should().Be("changed");
+        await _windowManager.Received(1).MessageBox("The specified region has been searched. 1 replacement was made.",
+            null, MessageBoxButtons.Ok, MessageBoxIcon.Information);
+        _windowManager.ReceivedCalls().Should().ContainSingle();
     }
 
     [AvaloniaTheory]
@@ -271,12 +357,12 @@ public partial class FindReplaceViewModelTests : IDisposable
     {
         var project = SearchProject("P");
         var module = SearchModule(project, "M", "needle needle");
-        var form = new FormDefinition(project, FormComponentClass.Instance, "needle");
+        var form = new FormDefinition(project, StandInFormClass.Instance, "needle");
         form.UpdateCode("needle");
         form.MarkUnfaithfulToSave(UnfaithfulSaveCause.NestedContainers, "flattened menu");
         project.AddForm(form);
         // A held form with no match has nothing to leave out, so it isn't counted.
-        var quiet = new FormDefinition(project, FormComponentClass.Instance, "Quiet");
+        var quiet = new FormDefinition(project, StandInFormClass.Instance, "Quiet");
         quiet.UpdateCode("nothing to find");
         quiet.MarkUnfaithfulToSave(UnfaithfulSaveCause.NestedContainers, "flattened menu");
         project.AddForm(quiet);
@@ -307,7 +393,7 @@ public partial class FindReplaceViewModelTests : IDisposable
         form.Code.Should().Be("needle");
         _findEditors.DidNotReceive().EditCode(form);
         await _windowManager.Received(1).MessageBox("2 replaced; 1 files left out.",
-            Arg.Any<string>(), MessageBoxButtons.Ok, MessageBoxIcon.Information);
+            null, MessageBoxButtons.Ok, MessageBoxIcon.Information);
         await _windowManager.DidNotReceive().MessageBox(Arg.Any<string>(), Arg.Any<string>(),
             MessageBoxButtons.YesNo, MessageBoxIcon.Question);
     }
@@ -318,7 +404,7 @@ public partial class FindReplaceViewModelTests : IDisposable
     public async Task ProjectFindStillSearchesUnsaveableForms(bool opened)
     {
         var project = SearchProject("P");
-        var form = new FormDefinition(project, FormComponentClass.Instance, "F");
+        var form = new FormDefinition(project, StandInFormClass.Instance, "F");
         form.UpdateCode("needle");
         form.MarkUnfaithfulToSave(UnfaithfulSaveCause.NestedContainers, "flattened menu");
         project.AddForm(form);
@@ -408,7 +494,7 @@ public partial class FindReplaceViewModelTests : IDisposable
     public async Task ProjectScope_OpensAClosedFormAtItsCodeMatch()
     {
         var project = SearchProject("P");
-        var form = new FormDefinition(project, FormComponentClass.Instance, "Form1");
+        var form = new FormDefinition(project, StandInFormClass.Instance, "Form1");
         form.UpdateCode("needle");
         project.AddForm(form);
         _findEditors.When(service => service.EditCode(form)).Do(_ =>

@@ -1384,6 +1384,7 @@ public partial class BasicInterpreter : IAntlrErrorListener<IToken>, IAntlrError
         bool bailOnError = false, bool requireEnd = false, string? moduleName = null) => ParseStack.Run(() =>
     {
         ParseDepthGuard.CheckNesting(parser, moduleName);
+        parser.PredictArgumentListsInLl();
         parser.RemoveErrorListeners();
         parser.AddParseListener(new ParseDepthGuard(moduleName: moduleName));
         parser.Interpreter.PredictionMode = PredictionMode.SLL;
@@ -1943,7 +1944,7 @@ public partial class BasicInterpreter : IAntlrErrorListener<IToken>, IAntlrError
     /// </summary>
     public async Task RaiseFormEvent(VbObject instance, string name, IReadOnlyList<CallArg> callArgs)
     {
-        if (!instance.ClassDef.PrePass.Procedures.TryGetValue(name, out var proc))
+        if (instance.FindEventHandler(name) is not { } proc)
             return;
         try
         {
@@ -2876,14 +2877,21 @@ public partial class BasicInterpreter : IAntlrErrorListener<IToken>, IAntlrError
         string msg, RecognitionException e)
     {
         var diagnostic = ParseFailureMessage.Classify(recognizer, line, preprocessed: parsingModule is not null);
-        throw new VBCompileErrorException($"{diagnostic.Message}\nParser: {SyntaxErrorText.Of(msg)} {SyntaxErrorAt(line, charPositionInLine)}\nOffending symbol: {offendingSymbol.Text}")
-            { Line = diagnostic.Line };
+        throw new VBCompileErrorException(diagnostic.Message)
+        {
+            Line = diagnostic.Line,
+            ParserDetail = $"Parser: {SyntaxErrorText.Of(msg)} {SyntaxErrorAt(line, charPositionInLine)}\nOffending symbol: {offendingSymbol.Text}"
+        };
     }
 
     public void SyntaxError(TextWriter output, IRecognizer recognizer, int offendingSymbol, int line, int charPositionInLine,
         string msg, RecognitionException e)
     {
         var diagnostic = ParseFailureMessage.Classify(recognizer, line, preprocessed: parsingModule is not null);
-        throw new VBCompileErrorException($"{diagnostic.Message}\nParser: {SyntaxErrorText.Of(msg)} {SyntaxErrorAt(line, charPositionInLine)}") { Line = diagnostic.Line };
+        throw new VBCompileErrorException(diagnostic.Message)
+        {
+            Line = diagnostic.Line,
+            ParserDetail = $"Parser: {SyntaxErrorText.Of(msg)} {SyntaxErrorAt(line, charPositionInLine)}"
+        };
     }
 }

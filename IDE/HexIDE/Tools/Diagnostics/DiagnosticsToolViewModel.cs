@@ -88,6 +88,7 @@ public partial class DiagnosticsToolViewModel : Tool
         foreach (var item in registry.Diagnostics)
         {
             if (CurrentDocumentOnly && (currentUri is null || !LspDocumentUri.AreSame(currentUri, item.Uri))) continue;
+            if (item.Diagnostic.Severity == DiagnosticSeverity.Hint && item.Diagnostic.Tags?.Contains(1) == true) continue;
             var severity = item.Diagnostic.Severity ?? DiagnosticSeverity.Error;
             switch (severity)
             {

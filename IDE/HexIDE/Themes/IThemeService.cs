@@ -5,8 +5,9 @@ namespace HexIDE.Themes;
 
 /// <summary>
 /// Applies and tracks the active IDE chrome theme.
-/// The form designer canvas is locked to Light theme via a
-/// ThemeVariantScope in FormEditView.axaml and is not affected by this service.
+/// The form designer canvas is locked to the Light variant via a ThemeVariantScope in FormEditView.axaml, and a
+/// program's system colours, on the canvas and running, are the Basic provider's own keys, which no pack can set
+/// (#806). The canvas's title bar still takes the pack's colours (#6155).
 /// </summary>
 public interface IThemeService
 {
