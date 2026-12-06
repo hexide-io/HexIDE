@@ -3,6 +3,7 @@ using Avalonia;
 using Avalonia.Controls;
 using HexIDE.Runtime.BuiltinControls;
 using HexIDE.Runtime.BuiltinTypes;
+using static HexIDE.Runtime.Components.FormProperties;
 using static HexIDE.Runtime.Components.VBProperties;
 
 namespace HexIDE.Runtime.Components;
@@ -13,11 +14,7 @@ public class FormComponentClass : ComponentBaseClass, IComponentMemberTable, IDe
     /// The designer's title-bar icon (#2716), read as the running form reads its own: the form's Icon, its BorderStyle and
     /// ControlBox, and VB6's default icon when the form names none (#5633).
     /// </summary>
-    public DesignerCaption CaptionOf(ComponentInstance instance)
-    {
-        var (image, useFormGlyph, visible) = VBLoader.ReadDesignerCaptionIcon(instance);
-        return new DesignerCaption(image, useFormGlyph, visible);
-    }
+    public DesignerCaption CaptionOf(ComponentInstance instance) => VBLoader.ReadDesignerCaption(instance);
 
     public FormComponentClass() : base([CaptionProperty,
     FormBorderStyleProperty,
@@ -32,7 +29,7 @@ public class FormComponentClass : ComponentBaseClass, IComponentMemberTable, IDe
     StartUpPositionProperty,
     KeyPreviewProperty,
     MaxButtonProperty,
-    MinButtonProperty], [.. RootEvents, new EventClass("Load"), new EventClass("Resize"), AvaloniaInterop.RuntimePaint.PaintEvent])
+    MinButtonProperty], RootEvents)
     {
         Members = CreateMembers();
     }
@@ -180,7 +177,42 @@ public class FormComponentClass : ComponentBaseClass, IComponentMemberTable, IDe
     /// </summary>
     public override string DesignerDoubleClickEvent => "Load";
 
-    private static readonly EventClass[] RootEvents = [KeyDownEvent, KeyPressEvent, KeyUpEvent, ClickEvent, DblClickEvent, MouseDownEvent, MouseMoveEvent, MouseUpEvent];
+    // The Procedure box's order and stub arguments, measured in VB6 SP6 (#6341):
+    // docs/vb6-fidelity-oracle/a-forms-procedure-box.md.
+    private static readonly IReadOnlyList<EventClass> RootEvents =
+    [
+        new EventClass("Activate"),
+        ClickEvent,
+        DblClickEvent,
+        new EventClass("Deactivate"),
+        DesignerRootEvents.DragDropEvent,
+        DesignerRootEvents.DragOverEvent,
+        GotFocusEvent,
+        DesignerRootEvents.InitializeEvent,
+        KeyDownEvent,
+        KeyPressEvent,
+        KeyUpEvent,
+        new EventClass("LinkClose"),
+        new EventClass("LinkError", new EventClassArgument("LinkErr", "Integer")),
+        new EventClass("LinkExecute", new EventClassArgument("CmdStr", "String"), new EventClassArgument("Cancel", "Integer")),
+        new EventClass("LinkOpen", new EventClassArgument("Cancel", "Integer")),
+        new EventClass("Load"),
+        LostFocusEvent,
+        MouseDownEvent,
+        MouseMoveEvent,
+        MouseUpEvent,
+        DesignerRootEvents.OLECompleteDragEvent,
+        DesignerRootEvents.OLEDragDropEvent,
+        DesignerRootEvents.OLEDragOverEvent,
+        DesignerRootEvents.OLEGiveFeedbackEvent,
+        DesignerRootEvents.OLESetDataEvent,
+        DesignerRootEvents.OLEStartDragEvent,
+        AvaloniaInterop.RuntimePaint.PaintEvent,
+        new EventClass("QueryUnload", new EventClassArgument("Cancel", "Integer"), new EventClassArgument("UnloadMode", "Integer")),
+        AvaloniaInterop.RuntimePaint.ResizeEvent,
+        DesignerRootEvents.TerminateEvent,
+        new EventClass("Unload", new EventClassArgument("Cancel", "Integer"))
+    ];
 
     public override ComponentRole Role => ComponentRole.Form;
 

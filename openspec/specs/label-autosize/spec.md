@@ -1,16 +1,17 @@
 # label-autosize Specification
 
 ## Purpose
-Define runtime Label AutoSize: its triggers, caption measurement and placement, including the deliberate
-correction to VB6's repeated centered WordWrap growth. Designer sizing remains unmeasured and unchanged.
+Define Label AutoSize in the runtime and form designer, including its triggers, caption measurement, placement,
+and the designer's undo behavior. Centered WordWrap avoids VB6's repeated width growth.
 Sources: [#922](https://github.com/hexide-io/HexIDE/issues/922), the
 [oracle](../../../docs/vb6-fidelity-oracle/autosize-on-a-label-and-a-picturebox.md), and
-[measuring PR #4984](https://github.com/hexide-io/HexIDE/pull/4984).
+[measuring PR #4984](https://github.com/hexide-io/HexIDE/pull/4984) and
+[measuring PR #6136](https://github.com/hexide-io/HexIDE/pull/6136).
 
 ## Requirements
 
 ### Requirement: Runtime Label AutoSize responds to content changes
-A runtime Label with AutoSize True SHALL recompute its dimensions on a changed Caption or Font and when AutoSize becomes True. It SHALL retain saved dimensions on load and explicit Width/Height until a trigger.
+A runtime Label with AutoSize True SHALL recompute its dimensions on a changed Caption, Font, BorderStyle or WordWrap. It SHALL recompute on every assignment of AutoSize True, including when already True. It SHALL retain saved dimensions on load and explicit Width/Height until a trigger.
 
 #### Scenario: A changed caption fits and an identical assignment holds
 - **GIVEN** an AutoSize Label loaded at 3000 by 1000 twips with Caption Hello
@@ -19,6 +20,11 @@ A runtime Label with AutoSize True SHALL recompute its dimensions on a changed C
 - **WHEN** the program assigns Width 5000 and then Caption Hi again
 - **THEN** Width remains 5000
 
+#### Scenario: Adding a border refits the caption
+- **GIVEN** a running AutoSize Label on Windows in MS Sans Serif 8.25 with Caption Hello, 3-D Appearance, no border and saved dimensions of 3000 by 1000 twips
+- **WHEN** the program changes BorderStyle to Fixed Single
+- **THEN** Width is 420 and Height is 255 twips
+
 ### Requirement: Caption measurement uses the Label's own font
 On Windows, a runtime Label SHALL measure the drawn caption in its VBFont through GDI at 96 DPI. Elsewhere it SHALL approximate using whole-pixel glyph advances in the drawn font, without overhang. The extent SHALL include the border. CR, LF and CRLF SHALL delimit lines, including empty lines. WordWrap SHALL wrap at the old width less the border and widen only for a word needing more space.
 
@@ -26,6 +32,14 @@ On Windows, a runtime Label SHALL measure the drawn caption in its VBFont throug
 - **GIVEN** a running AutoSize Label on Windows in MS Sans Serif 8.25 with no border and Caption x
 - **WHEN** Caption becomes Hello
 - **THEN** Width is 360 and Height 195 twips
+
+### Requirement: Unwrapped break-only captions count pairs from the left
+A caption drawn as only CR and LF with WordWrap False SHALL use one pixel of text width and one line plus one more per break. Adjacent CR and LF in either order SHALL count as one break, paired from the left.
+
+#### Scenario: LF followed by CR is one break in a break-only caption
+- **GIVEN** a running AutoSize Label on Windows in MS Sans Serif 8.25 with WordWrap False and no border
+- **WHEN** Caption becomes vbLf & vbCr
+- **THEN** Width is 15 and Height is 390 twips
 
 ### Requirement: Placement preserves the alignment edge without centered WordWrap creep
 The Label SHALL round the old rectangle to whole pixels, keep the edge named by Alignment and grow downward. If the result equals the rounded old rectangle, it SHALL keep the original unsnapped values; otherwise it SHALL write all four whole-pixel values. With WordWrap and Center, content width equal to the old pixel width SHALL retain Left and Width to avoid VB6's repeated two-pixel growth.
@@ -41,16 +55,43 @@ The Label SHALL round the old rectangle to whole pixels, keep the edge named by 
 - **WHEN** its new rectangle equals its rounded old rectangle
 - **THEN** Width stays 1000 rather than snapping to 1005
 
-### Requirement: Unmeasured resize triggers retain existing behaviour
-Design-time AutoSize and resizing on Alignment, BorderStyle, WordWrap or UseMnemonic changes SHALL retain existing behaviour. Identical font assignments SHALL retain existing no-resize behaviour; this has not been measured in VB6.
+### Requirement: Other assignments and designer edits retain dimensions
+Alignment changes and identical Caption, Font, BorderStyle or WordWrap assignments SHALL retain existing dimensions. Identical BorderStyle and WordWrap assignments remain unmeasured in VB6. In the designer, changing the preview's Caption, BorderStyle or WordWrap SHALL retain its dimensions.
 
-#### Scenario: Designer editing and unmeasured assignments do not resize
-- **WHEN** Alignment, BorderStyle, WordWrap or UseMnemonic changes, an identical font is assigned, or the designer edits a caption
+#### Scenario: Changing BorderStyle or WordWrap on the designer preview
+- **WHEN** the designer preview changes the Label's BorderStyle or WordWrap
 - **THEN** AutoSize does not recompute dimensions
 
-### Requirement: Unmeasured captions consisting only of line breaks refuse sizing
-A runtime AutoSize Label given a caption consisting only of line breaks other than a single CRLF SHALL refuse with HexIDE's program-facing English not-implemented error naming #922.
+### Requirement: Designer Label AutoSize fits Properties edits as one undo step
+When a Properties edit changes Caption on a Label with AutoSize True or changes AutoSize to True, the designer SHALL use the runtime caption measurement and alignment rules to update Left, Width and Height as needed. The designer SHALL undo the edit and resize together, a deliberate divergence from VB6's [Properties window undo behavior](../../../docs/vb6-fidelity-oracle/autosize-on-a-label-and-a-picturebox.md#undo-after-vb6s-designer-resizes-an-autosize-label-2026-12-02-922-ide-sp6). Opening the form and editing BorderStyle, WordWrap or Font SHALL retain the existing dimensions.
 
-#### Scenario: A line-break-only caption has no measured width
-- **WHEN** a running AutoSize Label is given Caption vbLf
-- **THEN** it refuses as not implemented rather than guessing a width
+#### Scenario: A Caption edit fits an AutoSize Label
+- **GIVEN** a left-justified AutoSize Label in MS Sans Serif 8.25 on Windows, without a border, at Left 600 and 3000 by 1000 twips
+- **WHEN** Caption changes from Hello to Hello, world, a longer caption in Properties
+- **THEN** Left stays at 600 and Width and Height become 2055 and 195 twips
+- **AND** one Undo restores Hello and the saved dimensions
+
+#### Scenario: Enabling AutoSize fits the existing caption
+- **GIVEN** the same Label with AutoSize False and Caption Hello
+- **WHEN** AutoSize changes to True in Properties
+- **THEN** Width and Height become 360 and 195 twips
+- **AND** one Undo restores AutoSize False and the saved dimensions
+
+### Requirement: Runtime UseMnemonic applies without resizing
+A running Label SHALL allow reading and assigning UseMnemonic. The assignment SHALL retain existing dimensions, and subsequent resizes SHALL measure the caption as drawn with the current setting ([#6153](https://github.com/hexide-io/HexIDE/issues/6153)).
+
+#### Scenario: Changing UseMnemonic affects the next resize
+- **GIVEN** a running AutoSize Label in MS Sans Serif 8.25 with Caption `&File`, UseMnemonic True, no border and saved dimensions of 3000 by 1000 twips
+- **WHEN** the program assigns UseMnemonic False
+- **THEN** UseMnemonic reads False and the dimensions stay 3000 by 1000 twips
+- **WHEN** the program assigns AutoSize True
+- **THEN** on Windows the width is 330 twips, compared with 240 twips when UseMnemonic stays True
+
+### Requirement: Unmeasured captions consisting only of line breaks refuse sizing
+A runtime AutoSize Label with WordWrap True given a caption consisting only of line breaks other than a single CRLF SHALL refuse with HexIDE's program-facing English not-implemented error naming #922.
+The designer SHALL refuse and roll back a Properties edit that needs an unmeasured size for such a caption, using the localized not-implemented message.
+
+#### Scenario: A wrapped LF-only caption has no measured size
+- **GIVEN** a running AutoSize Label with WordWrap True
+- **WHEN** Caption becomes vbLf
+- **THEN** it refuses as not implemented

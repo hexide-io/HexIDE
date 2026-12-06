@@ -77,8 +77,42 @@ public sealed class LanguageServerContributions(
     /// </summary>
     public Func<string, ServerChatToolsPolicy?>? ChatToolsSetting { get; init; }
 
+    /// <summary>
+    /// The user's adjustments of the servers under reserved ids, from the configuration (#6215). Each is layered over the
+    /// server the id's grant holder registers, every time it registers, and noted as waiting while none is registered.
+    /// </summary>
+    public IReadOnlyDictionary<string, LanguageServerOverlay> Overlays { get; init; } =
+        new Dictionary<string, LanguageServerOverlay>(StringComparer.Ordinal);
+
+    /// <summary>Who registers the server under each reserved id, by id, as the waiting note names them.</summary>
+    public IReadOnlyDictionary<string, string> ReservedOwners { get; init; } =
+        new Dictionary<string, string>(StringComparer.Ordinal);
+
+    /// <summary>
+    /// Notes each adjustment whose server isn't registered, where the connections view shows a server's problems (#6215).
+    /// Its server's registration replaces the note, and withdrawing the server notes it again.
+    /// </summary>
+    public void ReportWaitingOverlays()
+    {
+        foreach (var id in Overlays.Keys)
+            if (!router.Knows(id)) ReportWaiting(id);
+    }
+
+    private void ReportWaiting(string id)
+    {
+        var owner = ReservedOwners.TryGetValue(id, out var named) ? named : "an add-in";
+        router.ReportContributionProblems(id, [new LanguageServerConfigProblem(id,
+            $"The configuration adjusts '{id}', the language server {owner} registers. It isn't registered, so the adjustment "
+            + "is waiting for it.", false).WithDetails("OverlayWaiting", id, owner)]);
+    }
+
+    /// <param name="holdsReservedId">
+    /// Whether the registering owner's grant reserves exactly this entry's id (#6215). Only then is the user's adjustment of
+    /// the id layered over the entry, and only then is a configuration that replaces or switches off the server a quiet
+    /// refusal rather than a problem: for anyone else, the id is taken as any configured one is.
+    /// </param>
     public AddinServerConnection Register(AddinLanguageServer server, string? origin, string? originId = null,
-        IReadOnlyList<string>? publisherNamespaces = null)
+        IReadOnlyList<string>? publisherNamespaces = null, bool holdsReservedId = false)
     {
         ArgumentNullException.ThrowIfNull(server);
         ArgumentNullException.ThrowIfNull(server.Entry);
@@ -97,6 +131,23 @@ public sealed class LanguageServerContributions(
 
         var entry = server.Entry;
         var problems = new List<LanguageServerConfigProblem>();
+
+        // The server under a reserved id, from the owner its grant reserves it for (#6215). The configuration replacing it is
+        // what the user chose, not a clash, so it's refused quietly, and before its command is announced, since it won't run.
+        var overlaid = false;
+        if (holdsReservedId && entry.Id is { } reserved)
+        {
+            if (configuredIds.Contains(reserved))
+                throw new InvalidOperationException(
+                    $"The configuration replaces '{reserved}', so the server {origin ?? "the add-in"} registers isn't added.");
+            // The user's adjustment, layered as over a default, then checked and announced below as any contributed entry is.
+            if (Overlays.TryGetValue(reserved, out var overlay))
+            {
+                entry = LanguageServerConfigLoader.Layer(entry, overlay, problems);
+                overlaid = true;
+            }
+        }
+
         if (!loader.ValidateContributed(entry, problems, seen, artifactProviders))
         {
             router.ReportContributionProblems(entry.Id ?? "", problems);
@@ -122,6 +173,9 @@ public sealed class LanguageServerContributions(
         if (factory.Create([entry]) is not [var made])
         {
             router.ReportContributionProblems(id, problems);
+            // Switched off by the user's adjustment, which their note says: not a fault in the server registered.
+            if (overlaid)
+                throw new InvalidOperationException($"The configuration switches off '{id}', so there is nothing to add.");
             throw new ArgumentException($"The language server '{id}' is switched off, so there is nothing to add.", nameof(server));
         }
 
@@ -170,7 +224,11 @@ public sealed class LanguageServerContributions(
         };
 
         logger.LogInformation("{Origin} contributes the language server '{Id}'.", origin ?? "An add-in", id);
-        var added = new AddinServerConnection(router.Add(registration), server.MessagePrefix, logger, settings, router, codeEditorActions, made.Settings);
+        var added = new AddinServerConnection(router.Add(registration), server.MessagePrefix, logger, settings, router, codeEditorActions, made.Settings)
+        {
+            // The adjustment outlives the server it was layered over, and waits for the next one (#6215).
+            Withdrawn = holdsReservedId && Overlays.ContainsKey(id) ? () => ReportWaiting(id) : null,
+        };
         connection.SetResult(added);
         return added;
     }
@@ -439,14 +497,29 @@ public sealed class AddinServerConnection : IAddinServerConnection, IAsyncDispos
             : throw new InvalidOperationException($"The language server '{Id}' is not running.");
     }
 
+    /// <summary>Runs once, when the server is taken out: a reserved id's adjustment is noted as waiting again (#6215).</summary>
+    internal Action? Withdrawn { get; init; }
+
+    private int _withdrawn;
+
+    private void OnWithdrawn()
+    {
+        if (Interlocked.Exchange(ref _withdrawn, 1) == 0) Withdrawn?.Invoke();
+    }
+
     /// <summary>Stops the server, if it is running, and takes it out; the taking out goes on after this returns.</summary>
     public void Dispose()
     {
         var removing = _contribution.DisposeAsync().AsTask();
         _ = removing.ContinueWith(t => _logger.LogWarning(t.Exception, "The language server '{Id}' could not be taken out.", Id),
             CancellationToken.None, TaskContinuationOptions.OnlyOnFaulted, TaskScheduler.Default);
+        OnWithdrawn();
     }
 
     /// <summary>Stops the server, if it is running, and takes it out.</summary>
-    public ValueTask DisposeAsync() => _contribution.DisposeAsync();
+    public async ValueTask DisposeAsync()
+    {
+        await _contribution.DisposeAsync();
+        OnWithdrawn();
+    }
 }

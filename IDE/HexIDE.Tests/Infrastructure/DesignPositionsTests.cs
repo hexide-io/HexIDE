@@ -287,6 +287,96 @@ public class DesignPositionsTests : IDisposable
         reply.Note.Should().Contain("Command1.Left is now 8.5 points.");
     }
 
+    // #5762, measured in https://github.com/hexide-io/HexIDE/pull/6133.
+    [AvaloniaTheory]
+    [InlineData("Left", "2147483648", "Overflow")]
+    [InlineData("Top", "2147483648", "Overflow")]
+    [InlineData("Width", "2147483648", "Overflow")]
+    [InlineData("Height", "2147483648", "Overflow")]
+    [InlineData("Left", "1e15", "Overflow")]
+    [InlineData("Left", "1E+39", "Invalid property value")]
+    [InlineData("Width", "-1", "Invalid property value")]
+    [InlineData("Height", "-1", "Invalid property value")]
+    // Single rounding to 2^31, measured at load in #4096.
+    [InlineData("Left", "2147483647", "Overflow")]
+    // Below -2^31: reasoned, not measured (#5762).
+    [InlineData("Left", "-1e15", "Overflow")]
+    public async Task Automation_refuses_a_position_without_changing_or_saving_the_form(
+        string property, string input, string message)
+    {
+        Open();
+        var before = new FormSerializer().Serialize(form, "Form1.frm").frmText;
+
+        var reply = await Tools().SetControlPropertyAsync("Form1", "Command1", property, input);
+
+        reply.Success.Should().BeFalse(reply.Note);
+        reply.Error.Should().Contain(message).And.Contain("Nothing was changed.");
+        new FormSerializer().Serialize(form, "Form1.frm").frmText.Should().Be(before);
+        await writer.DidNotReceive().SaveForm(form, false, interactive: false, rewrites: Arg.Any<SaveRewriteReport>());
+    }
+
+    // #5762, measured in https://github.com/hexide-io/HexIDE/pull/6133.
+    [AvaloniaTheory]
+    [InlineData("Left", "-1", -1, null)]
+    [InlineData("Left", "1000", 1000, null)]
+    [InlineData("Left", "99990", 99990, null)]
+    [InlineData("Left", "245745", 245745, null)]
+    [InlineData("Top", "-245760", -245760, null)]
+    [InlineData("Width", "300000", 245745, 16383)]
+    [InlineData("Height", "300000", 245745, 16383)]
+    [InlineData("Top", "300000", 245745, 16383)]
+    [InlineData("Left", "-300000", -245760, -16384)]
+    [InlineData("Left", "2147483520", 245745, 16383)]
+    // Chosen divergence from VB6: exactly -2^31 clamps to the lower bound (#5762).
+    [InlineData("Left", "-2147483649", -245760, -16384)]
+    public async Task Automation_saves_the_bounded_position(string property, string input, int twips, int? limit)
+    {
+        Open();
+        string? saved = null;
+        writer.SaveForm(form, false, interactive: false, rewrites: Arg.Any<SaveRewriteReport>()).Returns(_ =>
+        {
+            saved = new FormSerializer().Serialize(form, "Form1.frm").frmText;
+            return true;
+        });
+
+        var reply = await Tools().SetControlPropertyAsync("Form1", "Command1", property, input);
+
+        reply.Success.Should().BeTrue(reply.Error);
+        reply.Note.Should().Contain($"Command1.{property} is now {twips} twips");
+        if (limit is { } pixels)
+            reply.Note.Should().Contain($"clamped to {pixels} pixels, the VB6 designer's bound.");
+        else
+            reply.Note.Should().NotContain("clamped");
+        saved.Should().MatchRegex($@"(?m)^ +{property} += +{twips}\r?$");
+    }
+
+    // A non-twips scale is reasoned, not measured (#5762). 143165576 pixels is 2147483640 twips.
+    [AvaloniaTheory]
+    [InlineData("16384", 16383, null)]
+    [InlineData("143165576", 8, "Overflow")]
+    public async Task Automation_checks_a_pixel_scale_position_in_twips(string input, double pixels, string? message)
+    {
+        var pixelForm = PixelForm(form.Owner);
+        pixelForm.AbsolutePath = Path.Join(form.Owner.WorkingDirectory, "hexide-5762-" + Guid.NewGuid() + ".frm");
+        form.Owner.AddForm(pixelForm);
+        writer.SaveForm(pixelForm, false, interactive: false, rewrites: Arg.Any<SaveRewriteReport>()).Returns(true);
+        Open(pixelForm);
+
+        var reply = await Tools().SetControlPropertyAsync("Form2", "Text1", "Left", input);
+
+        if (message is null)
+        {
+            reply.Success.Should().BeTrue(reply.Error);
+            reply.Note.Should().Contain("Text1.Left is now 16383 pixels").And.Contain("clamped to 16383 pixels, the VB6 designer's bound.");
+        }
+        else
+        {
+            reply.Success.Should().BeFalse(reply.Note);
+            reply.Error.Should().Contain(message).And.Contain("Nothing was changed.");
+        }
+        Placed("Text1").Instance.GetPropertyOrDefault(VBProperties.LeftProperty).Should().Be(pixels);
+    }
+
     [AvaloniaFact]
     public void A_Line_is_laid_out_drawn_and_moved_in_the_rules_units()
     {

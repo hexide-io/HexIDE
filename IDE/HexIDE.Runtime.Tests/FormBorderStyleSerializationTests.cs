@@ -1,5 +1,6 @@
 using System;
 using System.Linq;
+using System.Reflection;
 using HexIDE.Runtime.Components;
 using HexIDE.Runtime.BuiltinTypes;
 using HexIDE.Runtime.ProjectElements;
@@ -15,12 +16,21 @@ public class FormBorderStyleSerializationTests
         public void LogError(string error) => throw new InvalidOperationException(error);
     }
 
+    // #6342: this provider enum leaves PropertyEnumBoxNamingTests' Core-only property scan.
+    [Fact]
+    public void Every_BorderStyle_value_has_a_Vb6Name()
+    {
+        foreach (var value in Enum.GetValues<VBFormBorderStyle>())
+            typeof(VBFormBorderStyle).GetField(value.ToString())!.GetCustomAttribute<Vb6NameAttribute>()
+                .Should().NotBeNull("every enum value the Properties window renders needs a [Vb6Name]");
+    }
+
     private static void Set(ComponentInstance form, int style)
     {
-        var before = form.GetPropertyOrDefault(VBProperties.FormBorderStyleProperty);
-        form.SetProperty(VBProperties.FormBorderStyleProperty, (VBFormBorderStyle)style);
+        var before = form.GetPropertyOrDefault(FormProperties.FormBorderStyleProperty);
+        form.SetProperty(FormProperties.FormBorderStyleProperty, (VBFormBorderStyle)style);
         if ((int)before != style)
-            form.BaseClass.ApplyDesignerConsequences(form, VBProperties.FormBorderStyleProperty);
+            form.BaseClass.ApplyDesignerConsequences(form, FormProperties.FormBorderStyleProperty);
     }
 
     private static void Saved(FormDefinition form, int style, bool min, bool max, bool taskbar)
@@ -95,7 +105,9 @@ public class FormBorderStyleSerializationTests
     {
         var value = isTrue ? "-1  'True" : "0   'False";
         var line = "   " + name.PadRight(16) + "=   " + value + "\r\n";
-        var source = "VERSION 5.00\r\nBegin VB.Form Form1 \r\n" + line
+        var source = "VERSION 5.00\r\nBegin VB.Form Form1 \r\n"
+            + "   ClientHeight    =   3015\r\n   ClientWidth     =   4560\r\n" + (name == "ShowInTaskbar" ? "" : line)
+            + "   ScaleHeight     =   3015\r\n   ScaleWidth      =   4560\r\n" + (name == "ShowInTaskbar" ? line : "")
             + "End\r\nAttribute VB_Name = \"Form1\"\r\n";
         var form = new FormDeserializer().Deserialize(new ProjectDefinition(VBProjectType.EXE, "P"), source, new Sink())!;
         var saved = new FormSerializer().Serialize(form, "Form1.frm").frmText;

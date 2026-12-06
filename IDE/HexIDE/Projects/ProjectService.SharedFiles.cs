@@ -39,7 +39,14 @@ public partial class ProjectService
         .Where(member => MemberPath(member) is { } memberPath && HostFilePath.Equals(memberPath, path))
         .ToList();
 
-    private bool MemberDirty(object member) => member is FormDefinition form ? IsDirty(form) : IsDirty((ModuleDefinition)member);
+    // A project's own file too, which a group save judges against the group file's folder (#5983). Every answer comes from
+    // what HexIDE holds and last wrote, so asking it reads nothing on disk.
+    private bool MemberDirty(object member) => member switch
+    {
+        FormDefinition form => IsDirty(form),
+        ProjectDefinition project => IsDirty(project),
+        _ => IsDirty((ModuleDefinition)member),
+    };
 
     internal bool ActivateOtherSharedCode(object member, IDocumentDockService dock)
     {
@@ -88,7 +95,7 @@ public partial class ProjectService
     // A path that leads to another computer than its project's, a linked companion's (#5946), is read as absent rather than
     // contacting its host.
     private static string? DiskHash(string path, string? ownerFolder) =>
-        CompanionReachable(path, ownerFolder) && File.Exists(path) ? FileHasher.Hash(File.ReadAllBytes(path)) : null;
+        CompanionReachable(path, ownerFolder) && File.Exists(path) ? FileHasher.Hash(RegularFile.ReadAllBytes(path)) : null;
 
     private bool CopyDiskChanged(object member, string path)
     {

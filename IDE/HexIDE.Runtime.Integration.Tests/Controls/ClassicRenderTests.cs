@@ -1,4 +1,5 @@
 using System.Runtime.InteropServices;
+using AwesomeAssertions.Execution;
 using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Controls.Primitives;
@@ -166,6 +167,47 @@ public class ClassicRenderTests
             }
         }
         finally { window.Close(); }
+    }
+
+    // Measured in docs/vb6-fidelity-oracle/a-labels-border.md (#1077).
+    [AvaloniaFact]
+    public void ThreeDLabel_EdgeUsesShippedColours()
+    {
+        var label = new VBLabel
+        {
+            BorderStyle = VBBorder.FixedSingle, Appearance = VBAppearance._3D, Width = 100, Height = 30,
+            HorizontalAlignment = Avalonia.Layout.HorizontalAlignment.Left,
+            VerticalAlignment = Avalonia.Layout.VerticalAlignment.Top,
+        };
+        using var frame = RenderOnce(label);
+        frame.Should().NotBeNull();
+        using var scope = new AssertionScope();
+        // The outer top and left use Button Shadow, Windows 10's A0A0A0 now that it's the program's own (#806).
+        Pixel(frame!, 50, 0).Should().Be(Color.Parse("#A0A0A0"), "the outer top band");
+        Pixel(frame!, 0, 15).Should().Be(Color.Parse("#A0A0A0"), "the outer left band");
+        Pixel(frame!, 50, 1).Should().Be(Color.Parse("#696969"), "the inner top band");
+        Pixel(frame!, 1, 15).Should().Be(Color.Parse("#696969"), "the inner left band");
+        Pixel(frame!, 50, 28).Should().Be(Color.Parse("#E3E3E3"), "the inner bottom band");
+        Pixel(frame!, 98, 15).Should().Be(Color.Parse("#E3E3E3"), "the inner right band");
+        Pixel(frame!, 50, 29).Should().Be(Colors.White, "the outer bottom band");
+        Pixel(frame!, 99, 15).Should().Be(Colors.White, "the outer right band");
+    }
+
+    // The right edge was measured in docs/vb6-fidelity-oracle/the-3-d-and-flat-edges-of-a-checkbox-optionbutton-textbox-and-commandbutton.md (#918).
+    [AvaloniaFact]
+    public void ThreeDTextBox_LightBandsUseShippedColours()
+    {
+        var box = new VBTextBox
+        {
+            Width = 100, Height = 30, Focusable = false,
+            HorizontalAlignment = Avalonia.Layout.HorizontalAlignment.Left,
+            VerticalAlignment = Avalonia.Layout.VerticalAlignment.Top,
+        };
+        using var frame = RenderOnce(box);
+        frame.Should().NotBeNull();
+        using var scope = new AssertionScope();
+        Pixel(frame!, 98, 15).Should().Be(Color.Parse("#E3E3E3"), "the inner right band");
+        Pixel(frame!, 99, 15).Should().Be(Colors.White, "the outer right band");
     }
 
     [AvaloniaTheory]

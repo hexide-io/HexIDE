@@ -36,6 +36,12 @@ public class Static
     public static bool CaptureLsp { get; set; }
 
     /// <summary>
+    /// The <c>lsp-servers.json</c> the session's configuration is read from in place of the user's own, or null for theirs.
+    /// A test seam only, which nothing at startup sets: a test composes the IDE over a file of its own (#6215).
+    /// </summary>
+    internal static string? LanguageServerConfigPath { get; set; }
+
+    /// <summary>
     /// Suppresses the save-changes prompt on the next window close, discarding unsaved work. Set only by
     /// automation (the <c>shutdown_ide</c> MCP tool), which would otherwise wedge on a modal dialog.
     /// Never set from a user-driven path.

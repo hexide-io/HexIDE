@@ -8,6 +8,7 @@ using System.Threading.Tasks;
 using Avalonia.Threading;
 using HexIDE.Forms.ViewModels;
 using HexIDE.Events;
+using HexIDE.IO;
 using HexIDE.Localization;
 using HexIDE.Projects;
 using HexIDE.Runtime.ProjectElements;
@@ -523,7 +524,7 @@ public sealed class FileWatcherService : IFileWatcherService
     }
 
     /// <summary>How the watcher reads a changed file; for tests, which record what is read (#5946).</summary>
-    internal static Func<string, byte[]> ReadBytes { get; set; } = File.ReadAllBytes;
+    internal static Func<string, byte[]> ReadBytes { get; set; } = RegularFile.ReadAllBytes;
 
     internal static bool TryReadAllBytes(string path, out byte[] bytes)
     {
@@ -531,7 +532,7 @@ public sealed class FileWatcherService : IFileWatcherService
         // Windows connect to the host (#5946). One that leads elsewhere is left unread, as a file that couldn't be read.
         // The watcher reports only paths inside folders it watches, so a path's own folder names the share being watched,
         // and a file on that share, which watching has already reached, is read as before.
-        var full = Path.GetFullPath(path);
+        var full = HexIDE.IO.LocalPath.FullPath(path);
         if (!HexIDE.IO.ProjectPathReach.MayRead(full, Path.GetDirectoryName(full)))
         {
             bytes = [];

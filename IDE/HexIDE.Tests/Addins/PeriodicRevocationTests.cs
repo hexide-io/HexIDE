@@ -193,7 +193,7 @@ public sealed class PeriodicRevocationTests : IAsyncDisposable
         var host = new HexIdeHost(menus, tools, new AddinEventService(projects, runner, new EventBus()), registry,
             new AddinEditorService(Substitute.For<IDocumentDockService>(), Substitute.For<IEditorService>(), projects),
             new AddinProjectService(projects), new AddinDiagnosticsService(router, projects), commands, templates,
-            options, InBoxRegistry.Create(), runner,
+            options, new ComponentRegistry(), runner,
             new LanguageServerContributions(Substitute.For<ISettingsService>(), router,
                 new LanguageServerRegistrationFactory(NullLoggerFactory.Instance),
                 new LanguageServerConfigLoader(NullLogger<LanguageServerConfigLoader>.Instance), [],
@@ -327,6 +327,22 @@ public sealed class PeriodicRevocationTests : IAsyncDisposable
         session.Registry.ApplyRevocations();
 
         EverythingIsTakenOut(session);
+    }
+
+    [Fact]
+    public void Mid_session_revocation_disposes_contributions_outside_the_trust_lock()
+    {
+        var session = Load(firstParty: false);
+        var contribution = Substitute.For<IDisposable>();
+        var lockWasFree = false;
+        contribution.When(handle => handle.Dispose()).Do(_ =>
+            lockWasFree = Task.Run(() => session.Registry.GetReportedFailure("probe")).Wait(TimeSpan.FromSeconds(5)));
+        session.Registry.TrackContribution(new AddinOrigin("probe", "Probe Add-in"), contribution);
+
+        Publish(session.Store, List("2099-01-01T00:00:00Z", ["probe-hash"]));
+        session.Registry.ApplyRevocations();
+
+        lockWasFree.Should().BeTrue("the other thread must acquire the trust lock before Dispose returns");
     }
 
     // The maintainer's choice, 2026-11-28: disabling or revoking consent takes these out at once too, whenever they were

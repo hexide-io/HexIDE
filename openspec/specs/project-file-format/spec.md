@@ -247,6 +247,9 @@ The code window SHALL colour parentheses from the bracket reader (`IBracketReade
 or a comment (#3572). The code window and the archive view SHALL grey the lines conditional compilation leaves out, as the
 conditional-code reader (`IConditionalCodeReader`) gives them, and that reader SHALL NOT run or change the module (#3559).
 A function call in an `#If` SHALL read as 0, and a block whose branch can't be decided SHALL NOT be greyed.
+For a project contributed from an `.rdproj` path, the code window SHALL NOT use the reader to grey inactive lines in its
+modules. The editor SHALL fade the ranges the project's language server reports as Hints tagged Unnecessary (#5813).
+Before the server's first answer for a module, and when the server can't start, none of the module's lines SHALL be greyed.
 
 #### Scenario: A parenthesis in a string
 - **WHEN** a line holds `MsgBox "(" & Len(x)`
@@ -255,6 +258,16 @@ A function call in an `#If` SHALL read as 0, and a block whose branch can't be d
 #### Scenario: An `#If` that can't be decided
 - **WHEN** an `#If` condition comes to Null
 - **THEN** neither of its branches is greyed
+
+#### Scenario: A module in a contributed `.rdproj`
+- **WHEN** a module opens in a project contributed from an `.rdproj` path
+- **THEN** its inactive branches are faded when the server reports them as Hints tagged Unnecessary
+- **AND** the reader supplies no greying, including while the first server answer is pending
+- **AND** no line is greyed when the server can't start
+
+#### Scenario: A `.vbp` selects the RDCore target
+- **WHEN** a module opens in a `.vbp` with `[HexIDE] Targets=RDCore`
+- **THEN** the code window greys the inactive lines the reader gives it
 
 ### Requirement: The form designer SHALL reach a control class and its picture through the designer's interfaces
 The form designer SHALL reach what it asks of a control class through `IDesignerComponentClass`, and SHALL NOT reach the
@@ -313,9 +326,9 @@ Root selection is reasoned behavior, not a measurement against `vb6.exe`.
 
 ### Requirement: A loaded rooted member SHALL retain its written path while its file stays put
 A form, module of any kind or explicit related document loaded from a rooted path SHALL retain that written path while its
-effective save path still names the loaded file (#5896). A moved member SHALL use the relative-path writer. Save As
-between different drive roots SHALL qualify a single-leading-separator path with the original drive, for loaded members
-and preserved lines alike. Two-leading-separator paths SHALL remain unchanged.
+effective save path still names the loaded file (#5896). A moved member SHALL use the relative-path writer. A Save As
+to another root SHALL qualify a single-leading-separator path with the original root, for loaded and kept lines (#6005).
+Two-leading-separator paths SHALL remain unchanged.
 
 #### Scenario: Save As on the same drive
 - **WHEN** a rooted member has not moved and its project is saved in another folder on the same drive
@@ -331,6 +344,11 @@ VB6's own same-drive save spelling is unmeasured; preserving the input avoids gu
 - **WHEN** a project in `C:\P` is saved in `D:\P` with a loaded or kept `\Shared\Util.bas` path
 - **THEN** it writes `C:\Shared\Util.bas`
 - **AND** a kept `\\host\share\x.bas` path stays unchanged
+
+#### Scenario: Save As between a share and a drive
+- **WHEN** a project in `\\host\share\P` is saved in `D:\P` with a loaded or kept `\Shared\Util.bas` path
+- **THEN** it writes `\\host\share\Shared\Util.bas`, which the next open refuses as a network path
+- **AND** saved the other way, from `D:\P` to `\\host\share\P`, it writes `D:\Shared\Util.bas`
 
 ### Requirement: A project SHALL open only members it may reach
 Loading a project SHALL judge each member path the project file names, a related document's included, before anything
@@ -467,3 +485,41 @@ contacts it and offers the signed-in account's credentials.
 #### Scenario: An automation caller writing outside this computer's own drives
 - **WHEN** a save from automation would write a member outside this computer's own drives
 - **THEN** it is refused before anything is written, naming the files
+
+### Requirement: A save SHALL ask before it writes a project file outside its group's folder
+A save SHALL NOT write a project's own file outside the folder of the group file that lists it without the developer's
+consent, judged as a member is against its project's folder (#5983). A Yes SHALL be kept in the user's profile for that
+group file and project file. A project file that leads outside this computer's own drives SHALL NOT be written or read,
+and nothing SHALL be asked, judged from where the project was opened.
+
+#### Scenario: Every project is inside the group's folder
+- **WHEN** a group whose projects all lie in its folder is saved
+- **THEN** nothing is asked
+
+#### Scenario: An edited project outside the group's folder
+- **WHEN** `G.vbg` lists `..\Other\O.vbp`, that project has changed, and the group or the project alone is saved
+- **THEN** the save asks, naming the file where it would land
+- **AND** a Yes writes it, and no later save of that group file asks about that file again, in this session or the next
+
+#### Scenario: The developer says No to a project file
+- **WHEN** the developer declines
+- **THEN** the project file is left exactly as it was, and the rest of the group is saved
+- **AND** the status bar names it, it stays unsaved, and a close that the save was for is cancelled
+
+#### Scenario: A project outside the group's folder that hasn't changed
+- **WHEN** the group is saved and a project outside its folder, with no consent kept, hasn't changed
+- **THEN** it isn't asked about and isn't written
+
+#### Scenario: A group saved to a file picked in that save
+- **WHEN** a group with no file yet is saved, and one of its projects lies outside the folder picked for it
+- **THEN** that project is asked about: picking where the group goes grants nothing for its projects
+- **AND** a project file picked in the same save isn't asked about
+
+#### Scenario: The project file tab
+- **WHEN** a project's file is edited in its own tab and saved, and the project lies outside its group's folder
+- **THEN** the tab asks first by the same rule, and a No writes nothing
+
+#### Scenario: A project file that leads off this computer
+- **WHEN** an edited project's file became a link to another computer after its group opened
+- **THEN** it isn't written or read, nothing is asked, kept consent changes nothing, and the status bar says why
+- **AND** a project the developer opened from a network share is asked about as any project outside the group's folder

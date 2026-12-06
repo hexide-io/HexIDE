@@ -1,8 +1,11 @@
 using System.Text.Json;
 using Avalonia;
+using Avalonia.Automation.Peers;
 using Avalonia.Controls;
 using Avalonia.Controls.Primitives;
+using Avalonia.Headless;
 using Avalonia.Headless.XUnit;
+using Avalonia.Input;
 using Avalonia.Platform;
 using Avalonia.Threading;
 using Avalonia.VisualTree;
@@ -85,6 +88,134 @@ public class CaptionAccessKeyTests
         .OfType<TextBlock>().Where(t => t.IsEffectivelyVisible)
         .Select(t => string.Concat(t.TextLayout.TextLines.SelectMany(line => line.TextRuns)
             .Select(run => run.Text.ToString())));
+
+    [AvaloniaFact]
+    public void ProcedureAttributes_help_context_key_focuses_the_input()
+    {
+        var view = CreateProcedureAttributesView();
+        var window = Open(view);
+        try
+        {
+            view.FindControl<TextBox>("DescriptionBox")!.Focus().Should().BeTrue();
+            window.KeyPress(Key.C, RawInputModifiers.Alt, PhysicalKey.C, "c");
+            window.KeyRelease(Key.C, RawInputModifiers.Alt, PhysicalKey.C, "c");
+            Dispatcher.UIThread.RunJobs();
+            view.FindControl<NumericUpDown>("HelpId")!.IsKeyboardFocusWithin.Should().BeTrue();
+        }
+        finally { window.Close(); }
+    }
+
+    [AvaloniaFact]
+    public void ProcedureAttributes_advanced_key_expands_the_section()
+    {
+        var view = CreateProcedureAttributesView();
+        var window = Open(view);
+        try
+        {
+            var expander = view.GetVisualDescendants().OfType<Expander>().Single();
+            expander.IsExpanded.Should().BeFalse();
+            view.FindControl<TextBox>("DescriptionBox")!.Focus().Should().BeTrue();
+            window.KeyPress(Key.V, RawInputModifiers.Alt, PhysicalKey.V, "v");
+            window.KeyRelease(Key.V, RawInputModifiers.Alt, PhysicalKey.V, "v");
+            Dispatcher.UIThread.RunJobs();
+            expander.IsExpanded.Should().BeTrue();
+            ((ProcedureAttributesViewModel)view.DataContext!).Advanced.Should().BeTrue();
+        }
+        finally { window.Close(); }
+    }
+
+    [AvaloniaFact]
+    public void ProcedureAttributes_captions_render_without_markers()
+    {
+        var view = CreateProcedureAttributesView();
+        ((ProcedureAttributesViewModel)view.DataContext!).Advanced = true;
+        var window = Open(view);
+        try
+        {
+            var text = VisibleText(view).ToArray();
+            text.Should().Contain(["Name:", "Description:", "Help Context ID:", "Advanced >>",
+                "Procedure ID:", "Hide this member", "User Interface Default", "Apply"]);
+            text.Should().OnlyContain(caption => !caption.Contains('_'));
+            var header = view.GetVisualDescendants().OfType<ToggleButton>()
+                .Single(button => button.TemplatedParent is Expander);
+            ControlAutomationPeer.CreatePeerForElement(header)!.GetName().Should().Be("Advanced >>");
+        }
+        finally { window.Close(); }
+    }
+
+    [AvaloniaTheory]
+    [InlineData(Key.B, PhysicalKey.B, "b", "PropertyPageBox")]
+    [InlineData(Key.G, PhysicalKey.G, "g", "PropertyCategoryBox")]
+    public void ProcedureAttributes_property_caption_keys_focus_their_inputs(Key key, PhysicalKey physicalKey,
+        string letter, string input)
+    {
+        var view = new ProcedureAttributesView
+        {
+            DataContext = new ProcedureAttributesViewModel("Public V As Long\r\n", 0, 0,
+                (_, _) => true, Substitute.For<ILocalizationService>(), [], _ => Task.FromResult(false))
+            {
+                Advanced = true
+            }
+        };
+        var window = Open(view);
+        try
+        {
+            var combo = view.FindControl<ComboBox>(input).Should().BeOfType<ComboBox>().Which;
+            var captionKeys = view.GetVisualDescendants().OfType<AccessText>()
+                .Where(c => c.IsEffectivelyVisible && !string.IsNullOrEmpty(c.AccessKey))
+                .Select(c => c.AccessKey!.ToUpperInvariant());
+            captionKeys.Should().OnlyHaveUniqueItems();
+            view.FindControl<TextBox>("DescriptionBox")!.Focus().Should().BeTrue();
+            window.KeyPress(key, RawInputModifiers.Alt, physicalKey, letter);
+            window.KeyRelease(key, RawInputModifiers.Alt, physicalKey, letter);
+            Dispatcher.UIThread.RunJobs();
+            combo.IsKeyboardFocusWithin.Should().BeTrue();
+        }
+        finally { window.Close(); }
+    }
+
+    [AvaloniaTheory]
+    [InlineData(Key.S, PhysicalKey.S, "s", "DontShowBox")]
+    [InlineData(Key.T, PhysicalKey.T, "t", "DataBoundBox")]
+    [InlineData(Key.F, PhysicalKey.F, "f", "DataFieldBox")]
+    [InlineData(Key.W, PhysicalKey.W, "w", "DataBindingsBox")]
+    [InlineData(Key.P, PhysicalKey.P, "p", "CallCanPropertyChangeBox")]
+    [InlineData(Key.E, PhysicalKey.E, "e", "UpdateImmediatelyBox")]
+    public void ProcedureAttributes_binding_caption_keys_focus_their_boxes(Key key, PhysicalKey physicalKey,
+        string letter, string input)
+    {
+        var view = new ProcedureAttributesView
+        {
+            DataContext = new ProcedureAttributesViewModel("Public V As Long\r\n", 0, 0,
+                (_, _) => true, Substitute.For<ILocalizationService>(), [], _ => Task.FromResult(false)) { Advanced = true }
+        };
+        var window = Open(view);
+        try
+        {
+            var box = view.FindControl<CheckBox>(input).Should().BeAssignableTo<CheckBox>().Which;
+            if (key is Key.F or Key.W or Key.P or Key.E)
+            {
+                box.IsEffectivelyEnabled.Should().BeFalse();
+                window.KeyPress(Key.T, RawInputModifiers.Alt, PhysicalKey.T, "t");
+                window.KeyRelease(Key.T, RawInputModifiers.Alt, PhysicalKey.T, "t");
+                Dispatcher.UIThread.RunJobs();
+            }
+            box.IsEffectivelyEnabled.Should().BeTrue();
+            view.FindControl<TextBox>("DescriptionBox")!.Focus().Should().BeTrue();
+            window.KeyPress(key, RawInputModifiers.Alt, physicalKey, letter);
+            window.KeyRelease(key, RawInputModifiers.Alt, physicalKey, letter);
+            Dispatcher.UIThread.RunJobs();
+            box.IsKeyboardFocusWithin.Should().BeTrue();
+            box.IsChecked.Should().BeTrue();
+        }
+        finally { window.Close(); }
+    }
+
+    private static ProcedureAttributesView CreateProcedureAttributesView() => new()
+    {
+        DataContext = new ProcedureAttributesViewModel("Public Sub ShowTotal()\r\nEnd Sub\r\n",
+            0, 0, (_, _) => true, Substitute.For<ILocalizationService>(), [], _ => Task.FromResult(false)),
+    };
 
     [AvaloniaFact]
     public void NewProject_keys_are_unique_in_every_shipped_pack()

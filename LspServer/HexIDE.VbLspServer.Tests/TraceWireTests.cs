@@ -205,6 +205,64 @@ public class TraceWireTests
             .Contain("ranged contentChange refused").And.Contain("evicted");
     }
 
+    [Theory]
+    [InlineData(false, false)]
+    [InlineData(true, false)]
+    [InlineData(false, true)]
+    [InlineData(true, true)]
+    public async Task A_pending_parse_holds_the_next_revision_even_after_reopen(bool traced, bool reopen)
+    {
+        var store = new BlockingDocumentStore();
+        await using var h = await StartAsync(trace: "off", store);
+        await h.Rpc.NotifyWithParameterObjectAsync("textDocument/didOpen",
+            new { textDocument = new { uri = Uri, languageId = "vb6", version = 1, text = BrokenDoc } });
+        var prior = (await h.NextDiagnosticsAsync()).GetProperty("diagnostics");
+        prior.GetArrayLength().Should().BeGreaterThan(0);
+
+        try
+        {
+            await ChangeAsync(h, 2, BlockingDocumentStore.BlockedSource);
+            (await h.NextDiagnosticsAsync()).GetProperty("diagnostics").GetRawText().Should().Be(prior.GetRawText());
+            if (traced)
+                await SetTraceAsync(h, "messages");
+
+            if (reopen)
+            {
+                await h.Rpc.NotifyWithParameterObjectAsync("textDocument/didClose", new { textDocument = new { uri = Uri } });
+                (await h.NextDiagnosticsAsync()).GetProperty("diagnostics").GetArrayLength().Should().Be(0);
+                await h.Rpc.NotifyWithParameterObjectAsync("textDocument/didOpen",
+                    new { textDocument = new { uri = Uri, languageId = "vb6", version = 1, text = BrokenDoc } });
+            }
+            else
+            {
+                await ChangeAsync(h, 3, CleanDoc);
+            }
+
+            var diagnostics = (await h.NextDiagnosticsAsync()).GetProperty("diagnostics");
+            diagnostics.GetRawText().Should().Be(reopen ? "[]" : prior.GetRawText());
+            if (traced)
+                Message(await h.NextTraceAsync()).Should()
+                    .Contain("parse budget exhausted").And.Contain("previous diagnostics kept");
+        }
+        finally { store.Release.TrySetResult(); }
+    }
+
+    private sealed class BlockingDocumentStore : DocumentStore
+    {
+        public const string BlockedSource = "Sub Blocked()\nEnd Sub\n";
+        public TaskCompletionSource Release { get; } = new(TaskCreationOptions.RunContinuationsAsynchronously);
+
+        protected override Task<(List<LspDiagnostic> Diagnostics, VisualBasic6Parser.StartRuleContext? Tree)?>
+            AnalyzeAsync(string source, VbCompilationContext? compilation, ParseSlot slot)
+            => source == BlockedSource
+                ? VbDiagnosticsProvider.RunWithin(() =>
+                {
+                    Release.Task.GetAwaiter().GetResult();
+                    return ([], null);
+                }, TimeSpan.FromMilliseconds(20), slot)
+                : base.AnalyzeAsync(source, compilation, slot);
+    }
+
     // ── harness ─────────────────────────────────────────────────────────────────────────────────
 
     /// <summary>
@@ -242,11 +300,18 @@ public class TraceWireTests
     private static Task SetTraceAsync(Harness h, string value) =>
         h.Rpc.NotifyWithParameterObjectAsync("$/setTrace", new { value });
 
+    private static Task ChangeAsync(Harness h, int version, string text) =>
+        h.Rpc.NotifyWithParameterObjectAsync("textDocument/didChange", new
+        {
+            textDocument = new { uri = Uri, version },
+            contentChanges = new[] { new { text } },
+        });
+
     private static string Message(JsonElement frame) => frame.GetProperty("message").GetString()!;
 
-    private static async Task<Harness> StartAsync(string? trace)
+    private static async Task<Harness> StartAsync(string? trace, DocumentStore? store = null)
     {
-        var h = new Harness();
+        var h = new Harness(store);
         object initParams = trace is null
             ? new { processId = (int?)null, rootUri = (string?)null, capabilities = new { } }
             : new { processId = (int?)null, rootUri = (string?)null, capabilities = new { }, trace };
@@ -269,11 +334,11 @@ public class TraceWireTests
         private readonly LanguageServer _server;
         private readonly Task _loop;
 
-        public Harness()
+        public Harness(DocumentStore? store = null)
         {
             var c2s = new Pipe();
             var s2c = new Pipe();
-            _server = LspServerHost.Create(c2s.Reader.AsStream(), s2c.Writer.AsStream());
+            _server = LspServerHost.Create(c2s.Reader.AsStream(), s2c.Writer.AsStream(), store ?? new DocumentStore());
             _loop = _server.Run();
 
             var handler = new HeaderDelimitedMessageHandler(

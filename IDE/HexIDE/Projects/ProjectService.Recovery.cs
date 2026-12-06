@@ -44,7 +44,9 @@ public partial class ProjectService
                 // In place, so an open designer's reference to it stays good, as a reload from disk does.
                 existing.UpdateCode(fresh.Code);
                 existing.UpdateComponents(fresh.Components);
+                var loadedWithErrors = existing.LoadedWithErrors;
                 existing.AdoptFidelityState(fresh);
+                existing.LoadedWithErrors |= loadedWithErrors;
             }
             else
             {

@@ -154,6 +154,44 @@ public class ExternalDebugServiceTests
     }
 
     [AvaloniaTheory]
+    [InlineData("disconnect-held", false, Serilog.Events.LogEventLevel.Warning,
+        "Debug adapter {Adapter} did not answer disconnect; its input was closed, and the debuggee's end was not confirmed.")]
+    [InlineData("disconnect-unframed", true, Serilog.Events.LogEventLevel.Information,
+        "Debug adapter {Adapter} did not answer disconnect; its input was closed.")]
+    public async Task Unanswered_disconnect_is_logged_at_the_level_for_its_termination_status(
+        string mode, bool terminate, Serilog.Events.LogEventLevel level, string template)
+    {
+        var directory = Path.Combine(Path.GetTempPath(), "hexide-disconnect-log-" + Guid.NewGuid());
+        Directory.CreateDirectory(directory);
+        await using var capture = new ConversationLog();
+        var service = new ExternalDebugService(capture);
+        var sink = new InspectionLog();
+        var previous = Serilog.Log.Logger;
+        using var logger = new Serilog.LoggerConfiguration().WriteTo.Sink(sink).CreateLogger();
+        Serilog.Log.Logger = logger;
+        Task? run = null;
+        try
+        {
+            run = service.StartAsync(await Configuration(directory, mode));
+            await WaitFor(service, () => service.CanEvaluate);
+            if (terminate) await service.CommandAsync("continue");
+            else await service.StopAsync().WaitAsync(Patience, Token);
+            await run.WaitAsync(Patience, Token);
+            var entry = sink.Events.Should().ContainSingle(item => item.MessageTemplate.Text == template).Subject;
+            entry.Level.Should().Be(level);
+            entry.Properties["Adapter"].Should().BeOfType<Serilog.Events.ScalarValue>().Which.Value.Should().Be("fixture");
+            sink.Events.Should().NotContain(item => item.MessageTemplate.Text == "Debug adapter did not answer End before the disconnect deadline.");
+        }
+        finally
+        {
+            await service.StopAsync();
+            if (run is not null) await run.WaitAsync(Patience, Token);
+            Serilog.Log.Logger = previous;
+            Directory.Delete(directory, true);
+        }
+    }
+
+    [AvaloniaTheory]
     [InlineData("conditions", true, true)]
     [InlineData("conditions", true, false)]
     [InlineData("breakpoints", false, true)]

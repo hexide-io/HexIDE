@@ -1,12 +1,112 @@
 using System.Reflection;
+using System.Runtime.Loader;
+using Avalonia.Controls;
 using AwesomeAssertions.Execution;
+using HexIDE.IO;
 using HexIDE.Language;
 using HexIDE.Runtime.Components;
+using HexIDE.Runtime.ProjectElements;
 
 namespace HexIDE.Runtime.Tests;
 
 public class BasicProviderCoreBoundaryTests
 {
+    // #6039 moves the CommandButton's Style property and enum to the Basic provider.
+    [Fact]
+    public void Core_declares_no_CommandButton_Style_enum()
+    {
+        typeof(VBProperties).Assembly.GetTypes().Should().NotContain(type => type.Name == "VBButtonStyle");
+    }
+
+    [Fact]
+    public void Core_declares_no_CommandButton_Style_property()
+    {
+        typeof(VBProperties).GetField("ButtonStyleProperty", BindingFlags.Static | BindingFlags.Public | BindingFlags.NonPublic)
+            .Should().BeNull();
+    }
+
+    [Fact]
+    public void CommandButton_Style_enum_belongs_to_the_Basic_provider()
+    {
+        typeof(VBLoader).Assembly.GetTypes().Should().ContainSingle(type => type.Name == "VBButtonStyle");
+    }
+
+    [Fact]
+    public void Building_a_CommandButton_registers_its_Style_property()
+    {
+        _ = CommandButtonComponentClass.Instance;
+        VBProperties.PropertiesByName["Style"].Should().Contain(CommandButtonProperties.ButtonStyleProperty);
+    }
+
+    // #6342 moves the Form's BorderStyle and the FileListBox's filters to the Basic provider.
+    [Fact]
+    public void Core_declares_no_Form_BorderStyle_enum()
+    {
+        typeof(VBProperties).Assembly.GetTypes().Should().NotContain(type => type.Name == "VBFormBorderStyle");
+    }
+
+    [Fact]
+    public void Form_BorderStyle_enum_belongs_to_the_Basic_provider()
+    {
+        typeof(VBLoader).Assembly.GetTypes().Should().ContainSingle(type => type.Name == "VBFormBorderStyle");
+    }
+
+    [Theory]
+    [InlineData("FormBorderStyleProperty")]
+    [InlineData("ArchiveProperty")]
+    [InlineData("HiddenProperty")]
+    [InlineData("NormalProperty")]
+    [InlineData("PatternProperty")]
+    [InlineData("ReadOnlyProperty")]
+    [InlineData("SystemProperty")]
+    public void Core_declares_no_Form_BorderStyle_or_FileListBox_filter_property(string fieldName)
+    {
+        typeof(VBProperties).GetField(fieldName, BindingFlags.Static | BindingFlags.Public | BindingFlags.NonPublic)
+            .Should().BeNull();
+    }
+
+    // Each #6039 walk needs its own static state: another test may already have initialised interop.
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task A_property_can_register_during_a_member_walk(bool writing)
+    {
+        var isolated = new AssemblyLoadContext(null, isCollectible: true);
+        try
+        {
+            var core = isolated.LoadFromAssemblyPath(typeof(VBProperties).Assembly.Location);
+            var provider = isolated.LoadFromAssemblyPath(typeof(VBLoader).Assembly.Location);
+            var properties = core.GetType(typeof(VBProperties).FullName!, throwOnError: true)!;
+            var names = (System.Collections.IDictionary)properties.GetProperty(nameof(VBProperties.PropertiesByName))!.GetValue(null)!;
+            var styles = (System.Collections.IList)names["Style"]!;
+            // Start with a nonmatching entry so both walks advance after interop registers the button property.
+            styles.Clear();
+            styles.Add(properties.GetField(nameof(VBProperties.ShapeProperty))!.GetValue(null));
+            var value = provider.GetType("HexIDE.Runtime.Interpreter.Vb6Value", throwOnError: true)!;
+            var receiver = value.GetConstructor([typeof(Control)])!.Invoke([new Control()]);
+            var members = provider.GetType("HexIDE.Runtime.Interpreter.ControlMembers", throwOnError: true)!;
+
+            if (writing)
+            {
+                members.GetMethod("TryWrite", BindingFlags.NonPublic | BindingFlags.Static)!
+                    .Invoke(null, [receiver, "Style", null, System.Activator.CreateInstance(value)])
+                    .Should().Be(false);
+            }
+            else
+            {
+                var read = (Task)members.GetMethod("Read", BindingFlags.NonPublic | BindingFlags.Static)!
+                    .Invoke(null, [receiver, "Style", null, null, null, null, false])!;
+                System.Func<Task> act = () => read;
+                (await act.Should().ThrowAsync<System.Exception>()).Which.GetType().FullName
+                    .Should().Be(typeof(HexIDE.Runtime.Interpreter.VBMethodOrDataMemberNotFoundException).FullName);
+            }
+        }
+        finally
+        {
+            isolated.Unload();
+        }
+    }
+
     // #6013 moves the run refusal to the Basic provider and exposes the shared tokenizer's entry points.
     [Fact]
     public void MDI_form_run_refusal_belongs_to_the_Basic_provider()
@@ -22,6 +122,57 @@ public class BasicProviderCoreBoundaryTests
     public void Read_only_region_helpers_are_public(string methodName)
     {
         typeof(ReadOnlyRegions).GetMethod(methodName, BindingFlags.Public | BindingFlags.Static)
+            .Should().NotBeNull();
+    }
+
+    // #6304 gives both callers a Core helper they can use without the internal grant.
+    [Fact]
+    public void New_form_client_rectangle_helper_is_public()
+    {
+        typeof(NewFormClientRectangle).IsPublic.Should().BeTrue();
+        typeof(NewFormClientRectangle).GetMethod(nameof(NewFormClientRectangle.Apply), BindingFlags.Public | BindingFlags.Static)
+            .Should().NotBeNull();
+    }
+
+    [Fact]
+    public void FormDefinition_declares_no_default_client_rectangle_method()
+    {
+        typeof(FormDefinition).GetMethod("SetDefaultClientRectangle", BindingFlags.Static | BindingFlags.Public | BindingFlags.NonPublic)
+            .Should().BeNull();
+    }
+
+    // #5810 exposes the confined-path helpers the Basic provider uses without Core's internal grant.
+    [Fact]
+    public void Confined_path_helper_is_public()
+    {
+        typeof(ConfinedPath).IsPublic.Should().BeTrue();
+    }
+
+    [Theory]
+    [InlineData(nameof(ConfinedPath.IsFileName))]
+    [InlineData(nameof(ConfinedPath.Join))]
+    public void Confined_path_members_used_by_the_Basic_provider_are_public(string methodName)
+    {
+        typeof(ConfinedPath).GetMethod(methodName, BindingFlags.Public | BindingFlags.Static)
+            .Should().NotBeNull();
+    }
+
+    // #6303 (part of #5810) exposes the Core members the Basic provider uses to read forms and projects.
+    [Fact]
+    public void Form_nesting_limit_is_public()
+    {
+        using var scope = new AssertionScope();
+        typeof(FormNesting).IsPublic.Should().BeTrue();
+        typeof(FormNesting).GetField(nameof(FormNesting.MaxControlLevel), BindingFlags.Public | BindingFlags.Static)
+            .Should().NotBeNull();
+    }
+
+    [Fact]
+    public void HexIDE_project_section_reader_is_public()
+    {
+        using var scope = new AssertionScope();
+        typeof(HexIdeProjectSection).IsPublic.Should().BeTrue();
+        typeof(HexIdeProjectSection).GetMethod(nameof(HexIdeProjectSection.Lines), BindingFlags.Public | BindingFlags.Static)
             .Should().NotBeNull();
     }
 }

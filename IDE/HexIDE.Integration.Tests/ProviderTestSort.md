@@ -70,6 +70,7 @@ A test that reaches the provider only at run time, through the application's com
 | `RealComposition.cs` | split |
 | `RegionStandInFormat.cs` | provider |
 | `Running/ImmediateFollowsRunEngineTests.cs` | split |
+| `Running/ProgramOutputHandlerTests.cs` | split |
 | `TestApp.cs` | split |
 | `TestFixturesOnlyFormat.cs` | provider |
 | `TestRunners.cs` | split |
@@ -108,6 +109,7 @@ A test that reaches the provider only at run time, through the application's com
 | `Views/DesignerContractTests.cs` | split |
 | `Views/DesignerInstantiationFailureTests.cs` | split |
 | `Views/DesignerKeyboardNavigationTests.cs` | split |
+| `Views/DesignerLineClickTests.cs` | split |
 | `Views/DesignerModifiedMarkerTests.cs` | split |
 | `Views/DesignerModuleReadOnlyTests.cs` | split |
 | `Views/DesignerPictureTests.cs` | split |
@@ -124,6 +126,7 @@ A test that reaches the provider only at run time, through the application's com
 | `Views/DrawIntoContainerTests.cs` | split |
 | `Views/EventOrderTests.cs` | split |
 | `Views/ExternalRunToCursorTests.cs` | split |
+| `Views/FileListBoxDesignerTests.cs` | split |
 | `Views/FileWatcherReloadTests.cs` | split |
 | `Views/FindReferencesTests.cs` | split |
 | `Views/FlatScrollBarFileTests.cs` | split |
@@ -160,6 +163,7 @@ A test that reaches the provider only at run time, through the application's com
 | `Views/MouseEventTests.cs` | split |
 | `Views/NewControlNameTests.cs` | split |
 | `Views/NoProjectTypeTests.cs` | split |
+| `Views/NoProviderTests.cs` | split |
 | `Views/ObjectBrowserBehaviourTests.cs` | split |
 | `Views/ObjectBrowserReloadTests.cs` | split |
 | `Views/ObjectBrowserViewIntegrationTests.cs` | split |
@@ -169,8 +173,10 @@ A test that reaches the provider only at run time, through the application's com
 | `Views/PictureBoxAutoSizeTests.cs` | split |
 | `Views/PictureLoadTests.cs` | split |
 | `Views/PositionRowsTests.cs` | split |
+| `Views/ProcedureAttributesDialogTests.cs` | split |
 | `Views/ProfileProjectOfferingsTests.cs` | split |
 | `Views/ProgramBoxCaptionTests.cs` | split |
+| `Views/ProgramSystemColourTests.cs` | split |
 | `Views/ProjectPropertiesViewIntegrationTests.cs` | split |
 | `Views/PropertiesObjectNamesTests.cs` | split |
 | `Views/RawPropertyRowsTests.cs` | split |

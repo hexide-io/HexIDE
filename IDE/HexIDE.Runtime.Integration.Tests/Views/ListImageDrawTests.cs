@@ -210,10 +210,10 @@ public class ListImageDrawTests
             Debug.Print Picture1.Point(120, 0)
             Debug.Print Picture1.Point(135, 0)
             """);
-        // HexIDE's runtime palette resolves Window to white and Highlight to navy (the guest used &HD77800).
+        // Window is white and Highlight is Windows 10's &HD77800, as the guest drew (#806).
         output.Select(v => Convert.ToInt64(v.Value)).Should().Equal(
             style == 1 ? 0xff0000 : 0xffffff,
-            style >= 2 ? 0x800000 : 255, 255);
+            style >= 2 ? 0xd77800 : 255, 255);
     }
 
     [AvaloniaTheory]
@@ -231,7 +231,7 @@ public class ListImageDrawTests
             Debug.Print Picture1.Point(1, 1)
             Debug.Print Picture1.Point(9, 0)
             """);
-        output.Select(v => Convert.ToInt64(v.Value)).Should().Equal(0x800000, 255, 0x800000, 0xffffff, 0xffff);
+        output.Select(v => Convert.ToInt64(v.Value)).Should().Equal(0xd77800, 255, 0xd77800, 0xffffff, 0xffff);
     }
 
     [AvaloniaTheory]

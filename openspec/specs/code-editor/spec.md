@@ -15,6 +15,167 @@ that the developer could not see them was a limitation of its code window, and t
 
 ## Requirements
 
+### Requirement: Procedure Attributes dialog
+
+Tools → Procedure Attributes SHALL be enabled for an editable VB6 code window. It SHALL list public
+procedures, properties once, events and variables in name order, initially selecting the caret's member or
+the first entry. It SHALL edit description, Help Context ID, Procedure ID, property page, property category,
+Hide and User Interface Default, preserving unsupported attribute data. Apply and a member
+selection change SHALL write pending values through the code window's protection as one undo step.
+Cancel SHALL discard pending values. The advanced fields SHALL be expandable, and User Interface Default
+SHALL be disabled for a `Sub` or `Function` and enabled for a variable, property or event in any module kind
+when its flags can be edited, as [measured in VB6](../../../docs/vb6-fidelity-oracle/member-attributes-where-vb6-attaches-them-and-what-its-ide-writes.md).
+A `Declare` is disabled by the same rule, and a UserControl's variable and event are enabled by it, as VB6
+does ([#6166](https://github.com/hexide-io/HexIDE/issues/6166)).
+
+Procedure ID SHALL offer the 22 entries in [VB6's dialog order](https://github.com/hexide-io/HexIDE/pull/6274).
+It SHALL accept those names ignoring case and plain decimal whole numbers from -2147483648 to 0. The
+dialog SHALL display a loaded ID by its listed name when available and by its stored number otherwise.
+Changing another field SHALL preserve the ID. When OK or Apply would assign an ID already held by
+a different member in the module, a modal OK/Cancel question SHALL name the holder. Confirming SHALL
+move the ID to the selected member and remove the holder's ID line from its run in one undo step.
+Cancelling the question SHALL leave the buffer and the dialog's pending values intact. Changing members
+SHALL wait for a pending move to be resolved by OK or Apply. An unchanged loaded ID SHALL require no
+confirmation. HexIDE's question offers OK and Cancel. VB6 also offers Help, for which HexIDE has no topic.
+See the measurements in [#6274](https://github.com/hexide-io/HexIDE/pull/6274) and
+[#6344](https://github.com/hexide-io/HexIDE/pull/6344).
+
+The advanced section SHALL enable the page and category fields for properties and public variables.
+It SHALL disable both fields for Subs, Functions, Declares and Events. The page list SHALL offer
+`(None)`, followed by the four measured standard pages and the project's pages in case-insensitive
+name order. The category field SHALL offer the measured standard categories and accept typed categories.
+The dialog SHALL refuse categories containing semicolons, quotation marks or control characters.
+
+When the member's flags are readable, the advanced section SHALL enable Don't show in Property Browser
+and Property is data bound for properties and public variables. Hide SHALL disable Don't show and keep its
+tick. The four Data Binding options SHALL be enabled while Property is data bound is ticked. Clearing
+Property is data bound SHALL clear those options. The dialog SHALL store the measured bits in
+`VB_MemberFlags` or `VB_VarMemberFlags`, preserve other bits and remove an emptied flags line.
+Ticking DataField when another member in the module holds it SHALL open a confirmation naming that
+member, with OK and Cancel. Cancel SHALL clear the DataField tick and leave Property is data bound
+ticked. After confirmation, Apply, OK or a member switch SHALL move DataField in one undo step and
+preserve the holder's other bits. Unticking DataField before the write SHALL discard the move.
+Apply or OK SHALL write concurrent DataField and confirmed Procedure ID moves in the same undo step.
+See [#6345](https://github.com/hexide-io/HexIDE/issues/6345) and the measurements in
+[#6274](https://github.com/hexide-io/HexIDE/pull/6274) and [#6346](https://github.com/hexide-io/HexIDE/pull/6346).
+A loaded assignment SHALL be allowed to remain ticked when another member already holds it. Binding
+options stored without Property is data bound SHALL be shown as stored and preserved. The dialog
+SHALL refuse edits to those binding flags and allow the other flag fields to be edited. See the
+saved-file measurements in
+[#6274](https://github.com/hexide-io/HexIDE/pull/6274),
+[#6305](https://github.com/hexide-io/HexIDE/issues/6305) and
+[#6309](https://github.com/hexide-io/HexIDE/issues/6309).
+
+A property SHALL store its page and category in `VB_ProcData.VB_Invoke_Property` as `"Page;Category"`,
+`"Page"`, or `";Category"`. A public variable SHALL use the same forms in `VB_VarProcData`.
+The dialog SHALL refuse an edit that would write a page on a public variable in a PropertyPage module,
+where the saved output is unmeasured ([#6356](https://github.com/hexide-io/HexIDE/issues/6356)). Loading SHALL split the stored value on the first semicolon.
+An unknown page SHALL display as `(None)` and be omitted when the category is changed.
+The dialog SHALL preserve stored metadata during unrelated edits and refuse page or category edits to a
+stored category containing a semicolon.
+See [the saved-file measurements](https://github.com/hexide-io/HexIDE/pull/6274) and
+[the follow-up measurements](https://github.com/hexide-io/HexIDE/pull/6285). Public variable pages were
+measured in [#6344](https://github.com/hexide-io/HexIDE/pull/6344) and
+[#6346](https://github.com/hexide-io/HexIDE/pull/6346) for [#6282](https://github.com/hexide-io/HexIDE/issues/6282).
+
+The English captions SHALL use the [measured VB6 access keys](../../../docs/vb6-fidelity-oracle/member-attributes-where-vb6-attaches-them-and-what-its-ide-writes.md#what-the-ide-writes).
+Access keys SHALL be unique among the dialog's captions in each shipped language and region.
+The Description box SHALL retain line breaks pasted into it. The platform's command modifier with Enter
+(Ctrl+Enter on Windows and Linux, Cmd+Enter on macOS) SHALL insert CR LF at the caret on every host,
+replacing any selection. Enter alone SHALL activate OK when enabled. See
+[VB6's measured Ctrl+Enter output](https://github.com/hexide-io/HexIDE/pull/6195).
+
+Output SHALL follow [the measured VB6 dialog output](../../../docs/vb6-fidelity-oracle/member-attributes-where-vb6-attaches-them-and-what-its-ide-writes.md#what-the-ide-writes):
+declared casing, doubled string quotes, a 254-character description limit, decimal IDs, lowercase hex flags,
+kind-specific order and declaration-order grouping. A description SHALL be cut before escaping. Backslash,
+CR and LF SHALL be written as `\\`, `\r` and `\n` respectively, and tabs SHALL be written raw. The dialog
+SHALL decode those escapes and doubled quotes on load. A changed Help Context ID SHALL be a whole number
+from 0 to 4294967295 and SHALL be written in decimal as the signed 32-bit value with the same bits. The dialog
+SHALL show a stored negative 32-bit Help Context ID as its unsigned value. The measurements cover
+`VB_HelpID`. HexIDE applies the same representation to `VB_VarHelpID` for the type library's unsigned
+help context. See [the measurements in #6195](https://github.com/hexide-io/HexIDE/pull/6195).
+
+Clearing a field SHALL remove its line. Existing runs SHALL stay under their accessor. A new run SHALL
+follow the declaration's last physical line, and a property with no run yet SHALL get its run under its
+first accessor in the file.
+
+This last rule diverges from VB6 on purpose. VB6's dialog puts Description and `(Default)` set together on a
+fresh Let-then-Get property under the Get. That is the oracle's p14d shape, whose compiled type library
+returned no help string by memid, though the dialog's own TarDD and Tariff were not compiled themselves. The
+first accessor gives p14a's shape, which VB6's dialog also writes by another route (TarVD) and which kept the
+description (the supervisor's ruling on #62, under the Fidelity Principle).
+
+On a fresh Let- or Set-first property, VB6 also writes `(Default)`, Hide and User Interface Default set alone
+under the Get. HexIDE uses the first accessor for these too. Either placement gives the same type library for
+those fields, and the first accessor keeps a description added later visible in the type library.
+([#6076](https://github.com/hexide-io/HexIDE/issues/6076), [#6195](https://github.com/hexide-io/HexIDE/pull/6195))
+
+The dialog SHALL refuse, as not implemented, a changed description with a control character other than tab,
+CR or LF, a changed description longer than 127 characters that contains any character outside ASCII, or a
+change to a loaded description that contains an unmeasured escape ([#6196](https://github.com/hexide-io/HexIDE/issues/6196)).
+It SHALL also refuse an unsupported qualifier and a change to flags it cannot read. A changed Help Context ID
+outside the unsigned whole-number range SHALL be refused. Existing unmeasured data SHALL remain intact when
+another field changes.
+
+The dialog SHALL name the field and reason for a refused value in the IDE's language. With no refused
+value, it SHALL explain why the flag fields are disabled if the member's flags cannot be read. Otherwise
+the refusal line SHALL be empty.
+
+#### Scenario: Describe a class member and undo
+- **WHEN** the developer opens Tools → Procedure Attributes on a public class member, sets a description and confirms
+- **THEN** the member's protected attribute run SHALL be updated in the open buffer
+- **AND** Undo SHALL restore the complete previous buffer in one step
+
+#### Scenario: Explain a refused description
+- **WHEN** the developer enters a description of 128 characters including an `é` for a public class member
+- **THEN** OK and Apply SHALL be disabled
+- **AND** the refusal line SHALL name Description and explain the character restriction in the IDE's language
+
+#### Scenario: Description layout at the dialog's minimum width
+- **WHEN** Procedure Attributes opens at its minimum width
+- **THEN** the Description box SHALL be as wide as the Name box, including when empty or holding short text
+- **AND** a long description SHALL wrap without widening the dialog ([#6259](https://github.com/hexide-io/HexIDE/issues/6259))
+
+#### Scenario: Preserve unsupported metadata
+- **WHEN** Hide is cleared on a member with `VB_MemberFlags = "127c"` and a ProcData line
+- **THEN** flags SHALL become `"123c"` and the ProcData line SHALL remain in its measured position
+
+#### Scenario: Assign a typed Procedure ID and property metadata
+- **WHEN** the developer types `caption` as a property's Procedure ID, selects `StandardColor` and sets the category to `Appearance`
+- **THEN** the property SHALL receive `VB_ProcData.VB_Invoke_Property = "StandardColor;Appearance"` followed by `VB_UserMemId = -518`
+- **AND** Undo SHALL restore the previous buffer in one step
+
+#### Scenario: Confirm a Procedure ID move after cancelling the question
+- **WHEN** the developer assigns Caption to a variable while a property holds that ID and presses Apply
+- **THEN** a question over the dialog SHALL name the property
+- **WHEN** the developer cancels the question
+- **THEN** the dialog SHALL stay open with Caption selected and the buffer unchanged
+- **WHEN** the developer presses OK in the dialog and confirms the question
+- **THEN** the variable SHALL receive `VB_VarUserMemId = -518`, the property SHALL lose its ID line, and the dialog SHALL close
+- **AND** undo SHALL restore both members in one step
+
+#### Scenario: Set and clear Data Binding options on a public property
+- **WHEN** the developer ticks Property is data bound and Show in DataBindings collection at design time and applies
+- **THEN** the property SHALL receive `VB_MemberFlags = "14"`
+- **WHEN** the developer clears Property is data bound and applies
+- **THEN** its four options SHALL clear and be disabled, and the flags line SHALL be removed
+
+#### Scenario: A fresh Let-then-Get property described and made the default
+- **WHEN** Description and Procedure ID `(Default)` are set together on a property with no run whose Let comes before its Get
+- **THEN** the run SHALL go under the Let, the first accessor, and not under the Get as VB6's dialog puts it
+
+#### Scenario: Focus Help Context ID with its English access key
+- **WHEN** the developer presses Alt+C in the English Procedure Attributes dialog
+- **THEN** the Help Context ID input SHALL receive focus
+
+#### Scenario: Expand Advanced with its English access key
+- **WHEN** the developer presses Alt+V while the Advanced section of the English dialog is collapsed
+- **THEN** the section SHALL expand
+
+#### Scenario: User Interface Default for a standard module's Sub Main
+- **WHEN** the developer opens Procedure Attributes for `Sub Main` in a standard module and expands Advanced
+- **THEN** User Interface Default SHALL be disabled
+
 ### Requirement: Inline debug values beside visible code
 The code window SHALL request server inline values for each pane's visible lines while the debugger is
 paused in that document's module and Show inline values while debugging is enabled (#5014). The setting
@@ -556,6 +717,17 @@ handler from being generated.
 - **WHEN** its handler is requested by double-click or by selecting Click in the Procedure box
 - **THEN** the caret goes to the existing handler below the header, or a new handler is generated if absent
 
+### Requirement: Event-handler searches match the full declaration name
+
+The Object box, Procedure box and designer double-click SHALL recognize an existing handler only when a `Sub`
+declaration's full name matches `<object>_<event>` ignoring case. [VB6 SP6 measurements](../../../docs/vb6-fidelity-oracle/the-procedure-a-designer-double-click-writes-for-each-control.md#what-the-code-window-counts-as-an-objects-event-procedure-2026-12-03-6297-6284-design-time-ide-sp6) (#6297).
+
+#### Scenario: A longer name or comment resembles a handler
+- **GIVEN** the form has `Private Sub Text1_ChangeColour()` or the comment `' Sub Text1_Change is gone`
+- **AND** `Text1_Change` has no declaration
+- **WHEN** the developer chooses `Text1` in the Object box or double-clicks it in the designer
+- **THEN** the code window creates `Private Sub Text1_Change()` and puts the caret on its blank body line
+
 ### Requirement: The Object box lists designer roots by kind
 
 The Object box SHALL list VB6 designer roots as `Form`, `UserControl`, `PropertyPage` or `MDIForm`,
@@ -565,6 +737,108 @@ Stubs for events offered by the root SHALL use that Object box entry as their pr
 #### Scenario: Choosing a PropertyPage event
 - **WHEN** the developer selects `PropertyPage` in the Object box and `SelectionChanged` in the Procedure box
 - **THEN** the code window generates `Private Sub PropertyPage_SelectionChanged()` if the handler is absent
+
+### Requirement: A form's Object box omits Lines and Shapes
+
+The Object box of a `VB.Form` code window SHALL omit `VB.Line` and `VB.Shape` components, including array elements
+and controls inside containers. [VB6 SP6 measurements for a form with one Line or Shape](../../../docs/vb6-fidelity-oracle/the-procedure-a-designer-double-click-writes-for-each-control.md#what-choosing-an-object-in-the-code-windows-object-box-writes-2026-12-03-6261-design-time-ide-sp6) (#6283).
+Other designer code windows keep listing them, as before, until VB6's are measured.
+
+#### Scenario: A Line is the form's only control
+- **WHEN** the developer opens the Object box in the form's code window
+- **THEN** it lists `(General)` and `Form` in that order
+
+#### Scenario: A Shape on a UserControl is still listed, pending measurement
+- **WHEN** the developer opens the Object box in the UserControl's code window
+- **THEN** it lists the Shape's name
+
+### Requirement: A form's Object box is sorted
+
+The Object box of a `VB.Form` code window SHALL list `(General)` first and then every other entry, `Form` among
+them, sorted by `StringComparer.InvariantCultureIgnoreCase`. A control array SHALL appear once, under its first
+element's spelling. [VB6 SP6 measurements](../../../docs/vb6-fidelity-oracle/the-procedure-a-designer-double-click-writes-for-each-control.md#the-object-boxs-order-a-new-stub-after-comments-and-a-designer-double-click-beside-a-longer-name-2026-12-04-6321-6320-6297-design-time-ide-sp6) (#6321). Other designer
+code windows SHALL keep component order until VB6's are measured.
+
+#### Scenario: Names that ordinal order would put elsewhere
+- **GIVEN** a form holding `Text9`, `B2`, `A_1`, `Text10`, `a1` and `AB`, in that order
+- **WHEN** the developer opens the Object box in the form's code window
+- **THEN** it lists `(General)`, `A_1`, `a1`, `AB`, `B2`, `Form`, `Text10`, `Text9`
+
+### Requirement: Choosing a form object opens an event procedure
+
+In a `VB.Form` code window, choosing the form or a VB-library control in the Object box SHALL open the first
+existing handler by event name, ignoring case, or write the designer double-click event's stub if there is no
+handler. The Procedure box SHALL select that event. [VB6 SP6 measurements](../../../docs/vb6-fidelity-oracle/the-procedure-a-designer-double-click-writes-for-each-control.md#what-choosing-an-object-in-the-code-windows-object-box-writes-2026-12-03-6261-design-time-ide-sp6).
+A menu SHALL offer `Click` as its only event, so the Object box opens or writes its handler too ([VB6 SP6 measurements](../../../docs/vb6-fidelity-oracle/the-procedure-a-designer-double-click-writes-for-each-control.md#what-the-code-window-counts-as-an-objects-event-procedure-2026-12-03-6297-6284-design-time-ide-sp6), #6284).
+
+#### Scenario: A Frame has no handler
+- **WHEN** the developer selects `Frame1` in the Object box
+- **THEN** the code window writes `Private Sub Frame1_DragDrop(Source As Control, X As Single, Y As Single)` with an empty body
+- **AND** the Procedure box shows `DragDrop` and the caret is on the blank body line
+
+#### Scenario: A TextBox has multiple handlers
+- **GIVEN** `Text1_KeyUp`, `Text1_Change` and `Text1_KeyDown` in that order in the file
+- **WHEN** the developer selects `Text1` in the Object box
+- **THEN** the Procedure box shows `Change`, the caret is at the end of the `Text1_Change` declaration line, and the text is unchanged
+
+#### Scenario: A menu has no handler
+- **WHEN** the developer selects `mnuFile` in the Object box
+- **THEN** the Procedure box shows `Click` and the code window writes `Private Sub mnuFile_Click()` with an empty body
+
+#### Scenario: A menu array element needs a Click handler
+- **WHEN** the developer chooses `Click` for `mnuItem` with `Index = 0`
+- **THEN** the code window writes `Private Sub mnuItem_Click(Index As Integer)` as measured in [#6284](https://github.com/hexide-io/HexIDE/issues/6284)
+
+#### Scenario: An unmeasured choice keeps today's behaviour (#6261)
+- **WHEN** the developer selects an array element with a handler, an object with no declared events, an ActiveX control,
+  or any object in a UserControl, PropertyPage or MDIForm code window
+- **THEN** the code window leaves the text and caret alone
+
+### Requirement: Down opens a closed Object or Procedure box
+
+When the code window's Object or Procedure box has focus and its list is closed, unmodified Down SHALL open
+the list without changing the choice. Unmodified Up SHALL leave the list closed and preserve the choice.
+[VB6 SP6 measurements](../../../docs/vb6-fidelity-oracle/the-procedure-a-designer-double-click-writes-for-each-control.md#down-and-up-in-the-code-windows-closed-object-and-procedure-boxes-2026-12-03-6298-design-time-ide-sp6) (#6298).
+
+#### Scenario: Moving through the open list
+- **WHEN** the developer uses the arrow keys in the open list
+- **THEN** the highlight moves and the code stays as it was
+- **AND** Enter or clicking an item commits a choice, while Escape closes the list and preserves the original choice
+
+### Requirement: A form's Procedure box lists its events as VB6 does
+
+With `Form` chosen in a `VB.Form` code window's Object box, the Procedure box SHALL list the form's 31 events in
+alphabetical order, from `Activate` to `Unload`, and choosing one SHALL write the procedure with the parameters
+VB6 writes. [VB6 SP6 measurements](../../../docs/vb6-fidelity-oracle/a-forms-procedure-box.md#a-forms-procedure-box-its-events-in-order-and-the-procedure-each-writes-2026-12-04-6341-design-time-ide-sp6) (#6341). Other designer roots
+SHALL keep their lists until VB6's are measured.
+
+#### Scenario: Choosing QueryUnload
+- **WHEN** the developer chooses `QueryUnload` for `Form` in the Procedure box
+- **THEN** the code window writes `Private Sub Form_QueryUnload(Cancel As Integer, UnloadMode As Integer)` with an empty body
+
+#### Scenario: The caret in Form_Unload
+- **WHEN** the caret is in the body of `Form_Unload`
+- **THEN** the boxes show `Form` and `Unload`
+
+### Requirement: A new event procedure goes where VB6 puts it
+
+When the Object box, the Procedure box or a designer double-click writes an event procedure, the code window SHALL
+insert it above the first event procedure, in file order, whose whole name sorts after the new one's, starting
+at any comment lines directly above that procedure, followed by one empty line. An event procedure is a `Sub`
+declaration named `<object>_<event>` for an Object box entry and one of its events; other procedures SHALL NOT
+count. With none, the code window SHALL append the procedure, with no empty line after a trailing comment line.
+[VB6 SP6 measurements](../../../docs/vb6-fidelity-oracle/the-procedure-a-designer-double-click-writes-for-each-control.md#where-a-new-event-procedure-goes-2026-12-04-6320-design-time-ide-sp6) (#6320). Add Procedure SHALL keep appending,
+being unmeasured.
+
+#### Scenario: A comment over the procedure that sorts after
+- **GIVEN** `Text1_Click`, then the comment line `' about KeyUp` directly above `Text1_KeyUp`
+- **WHEN** the developer chooses `KeyDown` for `Text1` in the Procedure box
+- **THEN** `Private Sub Text1_KeyDown(KeyCode As Integer, Shift As Integer)` is written between `Text1_Click` and the comment
+
+#### Scenario: A procedure of no object is passed over
+- **GIVEN** `Zed()`, then `Text1_KeyUp`
+- **WHEN** the developer chooses `Change` for `Text1` in the Procedure box
+- **THEN** `Text1_Change` is written between `Zed` and `Text1_KeyUp`
 
 ### Requirement: New event handlers SHALL keep the caret in their body
 Selecting an event without a handler in the Procedure box SHALL generate its stub and place the caret on the
@@ -640,7 +914,8 @@ forward deletion. Both the Delete key and the menu command SHALL arm the existin
 
 ### Requirement: Find SHALL wrap after searching other open documents
 Under All Open Documents, Find SHALL search the active document in the chosen direction without wrapping,
-then the other open documents, and only then wrap within the active document.
+then the other open documents, and only then take the active document's matches on the far side of the
+search start, as the requirement on Selected Text and multi-document searches says.
 
 #### Scenario: Find Up from the start of the active document
 - **WHEN** the caret is at offset 0 and both the active document and another open document contain the search text
@@ -873,6 +1148,16 @@ Replace All, including plain text, patterns, either direction and wrapping.
 - **WHEN** Find selects one match inside the original selected text
 - **THEN** the next search still covers the original span rather than only that match
 
+### Requirement: A new selection SHALL become the Selected Text span
+Under Selected Text, a non-empty selection that is not the match the search last selected SHALL become
+the span that the next Find, Replace or Replace All searches, whether the dialog stayed open or was
+reopened. An empty selection SHALL keep the current span.
+
+#### Scenario: The developer selects a new span inside the editor
+- **GIVEN** Selected Text has searched an earlier selection
+- **WHEN** the developer selects a different non-empty span and uses Find or Replace in the open or reopened dialog
+- **THEN** the operation searches within the new span ([#6199](https://github.com/hexide-io/HexIDE/issues/6199))
+
 ### Requirement: Module and procedure searches SHALL ask before wrapping
 In Current Module and Current Procedure, Find Next and Replace SHALL remember the caret at the first
 press as the search start. Before wrapping, a press with no further match SHALL ask whether to continue
@@ -880,14 +1165,16 @@ from the beginning (Down) or end (Up), using Yes/No and the Question icon with t
 No SHALL preserve the selection and search start. Yes SHALL wrap, accepting matches starting before
 that point Down or ending after it Up. Once those matches are exhausted, Find SHALL report
 "The specified region has been searched." with OK and the Warning icon, then end the search. If there
-are no searchable matches anywhere in scope, it SHALL instead retain the existing not-found or
-read-only-text message. Plain and pattern searches SHALL obey the same wrap rules.
+are no searchable matches anywhere in scope, Find SHALL report "Search text is not found" with OK,
+the Warning icon and the IDE's display name, or give the read-only-text message when only read-only
+text matches. Plain and pattern searches SHALL obey the same wrap rules.
 
 F3, the dialog's Find Next, Replace and caret movement SHALL retain the search start. Opening Find or
 Replace, changing Find What, direction, scope or any search check box, or pressing in another document
 SHALL start a new search. Completion SHALL also end the search so the next press starts anew.
-These rules are measured in [#5307](https://github.com/hexide-io/HexIDE/issues/5307); Selected Text and
-Current Project remain separate work on that issue.
+These rules are measured in [#5307](https://github.com/hexide-io/HexIDE/issues/5307). The
+[Find Next oracle](../../../docs/vb6-fidelity-oracle/find-next-where-the-next-search-starts.md) also
+records the Selected Text and Current Project sequences covered by the requirement below.
 
 #### Scenario: Continuing from the beginning
 - **GIVEN** a Down module search started at the second `ab` in `abab`
@@ -900,11 +1187,92 @@ Current Project remain separate work on that issue.
 - **THEN** the selection and original search start remain unchanged
 - **AND** another press at the same place asks again
 
+### Requirement: Replace All in a module or procedure SHALL ask before wrapping
+In Current Module and Current Procedure, Replace All SHALL replace from the caret, or from past a
+selection, to the scope edge, then ask Find Next's Yes/No prompt, even when nothing matches. Yes SHALL
+replace matches starting before (Down) or ending after (Up) the original start. No SHALL keep the first
+pass, and with nothing replaced SHALL give no message. Both passes SHALL form one undo step, and
+Replace All SHALL end the search.
+
+#### Scenario: Replace All continues from the beginning
+- **GIVEN** a Down Replace All for `ab` with `X` begins at the second `ab` in `abab`
+- **WHEN** the developer answers Yes to the wrap prompt
+- **THEN** the text becomes `XX`
+- **AND** Replace reports "The specified region has been searched. 2 replacements were made."
+
+#### Scenario: Replace All declines to continue from the beginning
+- **GIVEN** a Down Replace All for `ab` with `X` begins at the second `ab` in `abab`
+- **WHEN** the developer answers No to the wrap prompt
+- **THEN** the text becomes `abX`
+- **AND** Replace reports "The specified region has been searched. 1 replacement was made."
+
+#### Scenario: Replace All asks after replacing from the start of the module
+- **GIVEN** a Down Replace All for `ab` with `X` begins at the module's start and finds `abab`
+- **WHEN** the developer answers No to the wrap prompt
+- **THEN** the text becomes `XX`
+- **AND** Replace reports "The specified region has been searched. 2 replacements were made."
+
+#### Scenario: Replace All leaves a selected match for the wrap
+- **GIVEN** the second `ab` in `abab` is selected, with the caret at either end
+- **WHEN** a Down Replace All asks to continue and the developer answers No
+- **THEN** the text stays `abab` and no message follows
+
+#### Scenario: Replace All finds nothing in scope
+- **WHEN** the scope contains no writable match
+- **THEN** Replace All still asks to continue
+- **AND** Yes gives "Search text is not found" with OK, the Warning icon and the IDE's display name,
+  or the read-only-text message when only read-only text matches
+- **AND** No gives no message
+
+#### Scenario: Replace All reports the result
+- **WHEN** Replace All makes one or more replacements
+- **THEN** it reports the total with singular wording for one and plural wording for multiple
+- **AND** it uses the IDE's display name as the title, with OK and the Information icon
+- **AND** it retains the existing skipped-count message when matches were left in read-only text
+
+The measured module results are recorded in the
+[Find Next oracle](../../../docs/vb6-fidelity-oracle/find-next-where-the-next-search-starts.md#replace),
+rows R1 to R8 and B1 to B7.
+
+### Requirement: Selected Text and multi-document searches SHALL stop where they began without asking
+Selected Text SHALL search once from the selection's start (Down) or end (Up), regardless of the
+caret. In Current Project, All Open Documents and All Projects, Find SHALL search from the caret,
+then visit each other document once in scope order (Down) or reverse order (Up), wrapping as needed.
+It SHALL finish with matches in the starting document that start before (Down) or end after (Up) the
+initial caret. These scopes SHALL complete without a wrap prompt.
+
+#### Scenario: A project search ends where it began
+- **GIVEN** Module1, Module2 and Module3, where Module1 and Module2 each hold one `ab`, and a Down search starts in Module3 at the second `ab` of `abab`
+- **WHEN** Find Next is pressed four times
+- **THEN** it selects Module3's second `ab`, Module1's, Module2's, then Module3's first, with no prompt
+- **AND** the fifth press reports that the specified region has been searched
+
+#### Scenario: Selected Text searching Up starts at the selection's end
+- **GIVEN** two selected lines, `s = "abab"` and `s = "ab"`, with the caret at the selection's start
+- **WHEN** Find Next searches Up
+- **THEN** the second line's `ab` is selected
+
+#### Scenario: The search has no remaining matches
+- **WHEN** Find exhausts a scope that held searchable matches
+- **THEN** it reports "The specified region has been searched." with OK and the Warning icon
+- **AND** the following press starts a new search
+
+#### Scenario: No searchable text matches anywhere in scope
+- **WHEN** Find exhausts a scope without a searchable match
+- **THEN** it gives "Search text is not found" with OK, the Warning icon and the IDE's display name,
+  or the read-only-text message when only read-only text matches
+
+#### Scenario: A search continues across documents it activates
+- **WHEN** Find activates another document to select a match
+- **THEN** the following press continues the same search
+- **AND** a press in a different document or another reset condition from a module search starts a new search
+
 ### Requirement: Replace All SHALL confirm changes across files
-Before Replace All changes matches in more than one document, it SHALL ask for confirmation.
-Refusal SHALL leave every buffer unchanged and SHALL NOT open closed editors for replacement.
-Accepted replacement SHALL edit live editor buffers, leaving saving to the developer. All replacements
-in each window SHALL form one undo step; each window SHALL keep its own undo history.
+Replace All SHALL confirm before editing multiple documents. Refusal SHALL leave buffers unchanged
+and SHALL NOT open closed editors. Replacements SHALL edit live buffers for the developer to save,
+with one undo step per window and independent undo histories. Outside Current Module and Current
+Procedure, when all matches are replaced, Replace All SHALL report "The specified region has been
+searched." and the count, singular for one, in a box titled with the IDE's display name.
 
 #### Scenario: Undo after replacement across files
 - **WHEN** Replace All changes several matches in each of two windows
@@ -913,6 +1281,12 @@ in each window SHALL form one undo step; each window SHALL keep its own undo his
 #### Scenario: Cross-file replacement is cancelled
 - **WHEN** matches exist in multiple files and the developer refuses confirmation
 - **THEN** no file is opened or changed by replacement
+
+#### Scenario: Replace All reports the count in Selected Text
+- **GIVEN** the lines `s = "abab"` and `s = "ab"` are selected, with the caret at the selection's end
+- **WHEN** Replace All replaces `ab` with `X` in Selected Text, searching Down
+- **THEN** the lines become `s = "XX"` and `s = "X"`, with no wrap prompt
+- **AND** the box titled with the IDE's display name says "The specified region has been searched. 3 replacements were made." ([oracle row A1](../../../docs/vb6-fidelity-oracle/find-next-where-the-next-search-starts.md#selected-text-and-current-project))
 
 ### Requirement: Sticky scroll shows enclosing block headers
 The code window SHALL pin the headers of language-server folding ranges enclosing its top visible code
@@ -957,15 +1331,24 @@ was SHALL keep the greying until the next evaluation, and an edit that adds or r
 - **THEN** the greying stays as it is until the next evaluation, rather than flashing off with each keystroke
 
 ### Requirement: The view-as selector SHALL appear only with conditional compilation, and SHALL belong to its window
-A ComboBox after the Procedure box SHALL appear only while the module has an `#If` line. It SHALL offer
+A ComboBox after the Procedure box SHALL appear only while the module has an `#If` line and its project's language
+server is not responsible for reporting inactive lines. It SHALL be hidden for modules of contributed `.rdproj`
+projects when their server owns greying (#5813, #6263). If the conditional-code reader throws when asked whether
+the server is responsible, the window SHALL treat the answer as false. The selector SHALL offer
 VB6, VBA 32-bit, VBA 64-bit, twinBASIC 32-bit, twinBASIC 64-bit and the external backend target selected
 by `[HexIDE] Targets=RDCore` (#4821). The selection SHALL belong to the window and SHALL NOT be persisted,
 affect execution or LSP diagnostics, or send language-server requests or notifications.
 
+#### Scenario: The project's language server provides greying
+- **WHEN** a module of a contributed `.rdproj` project has an `#If` line
+- **THEN** the selector is hidden
+- **AND WHEN** a module of a `.vbp` with `[HexIDE] Targets=RDCore` has an `#If` line
+- **THEN** the selector is shown
+
 #### Scenario: Defaulting to the project's constants
-- **WHEN** a code window opens
+- **WHEN** a code window opens with the selector visible
 - **THEN** its default follows the project's constants target, then its VBA7 bitness, otherwise VB6
-- **AND** a contributed project whose opened path ends in `.rdproj` defaults to the external backend target (#5404)
+- **AND** a `.vbp` with `[HexIDE] Targets=RDCore` defaults to the external backend target (#4821)
 - **AND** saving a VB6 project under a `.rdproj` name preserves its default target
 - **AND** the external backend preview follows the IDE-wide `RDCoreWin64OnlySetOnWindows` setting, including when selected in the window; changing the setting SHALL re-grey open code windows ([#5036](https://github.com/hexide-io/HexIDE/issues/5036))
 - **AND** that target and the VBA previews share the host tables used by interpreter runs, as specified in interpreter-core, including its fallback for unmeasured host/bitness combinations

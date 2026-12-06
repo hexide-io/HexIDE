@@ -98,6 +98,12 @@ RDCore and twinBASIC targets, and two of its flags are twinBASIC's rules. Publis
 owner's grant where it's implemented, it only adds, it's tracked so a disabled owner's helpers are withdrawn, and a helper
 that throws is contained. Task 3.1 moves it onto `IHexIdeHost` (supervisor, 2026-11-25).
 
+**Moved in 3.1.2 (#6179).** `IHexIdeHost.RegisterLanguageEditing` is public and baselined: 131 lines, as measured. The grant still
+names only `hexide.basic`, and each answer is copied and checked before the IDE uses it. `ConditionalConstants` went out
+with the VB family's shape, documented as that family's inputs, and takes another shape when a second family's owner is
+granted language editing (supervisor, 2026-12-02). A helper that never returns still isn't contained, so a guard test
+keeps the grant to the Basic provider until #6180 gives helpers a time budget.
+
 **A second exception: the run engine's registration is internal in phase 2 too (#5616).** It's `IRunEngineRegistration` in Core,
 implemented by the owned host an add-in receives and refused by the IDE's own. On `IHexIdeHost` it would bring the
 whole engine and debugger contract into the SDK: 31 Core types and 418 baseline lines, measured on 2026-11-24, for an
@@ -105,6 +111,14 @@ engine only the composed provider registers. In every other way it's built as ad
 owner's grant where it's implemented, so reflection gains nothing. It's one at a time, and tracked, so a disabled
 owner's engine is withdrawn. Its code is contained. Task 3.1 moves it onto `IHexIdeHost` with that baseline, and #5619
 publishes the contract once a second engine, RDCore's, registers (supervisor, 2026-11-24).
+
+**Moved in 3.1.4 (#6206), in two parts** (supervisor, 2026-12-02). Part a put the 11 debugger and cursor types under the
+RS0016 guard, 162 baseline lines. Part b baselines the other 21, the engine and program-host contracts, in 247 lines, and
+moves `RegisterRunEngine` onto `IHexIdeHost`, so `IRunEngineRegistration` is gone. That's 32 types and 409 lines, as
+measured, against the 31 and 418 estimated. `RunningProgram` and `EmptyRunningProgram`, which the API doesn't reach, move
+out of the guarded `IRunningProgram.cs`. A guard test keeps the `RunEngine` grant to the Basic provider, naming what
+changes before another owner's: one engine serves every project, and its questions run on the UI thread with no time
+budget (#6180).
 
 **The designer asks the engine too (2.4e-2, #5633).** Previewing a form and saying which carried controls run are facts
 about the engine, so an engine answers them through `IDesignerRunEngine`, an optional contract beside `IRunEngine`. Like
@@ -118,6 +132,15 @@ receives, refused by the IDE's own, checked against the owner's grant where it's
 type, contained, and withdrawn without waiting. On `IHexIdeHost` it would add 6 types and 31 baseline lines, measured at
 `fe98ad6d3`, and 14 of those are VB6's toolchain. Task 3.1 moves it onto the project type's registration,
 `AddinProjectType`, which the provider registers VB6's type with (#5625), with that baseline (supervisor, 2026-11-25).
+
+**Moved in 3.1.3 (#6188).** A maker now comes on `AddinProjectType.Maker`, and `IProjectMakerRegistration` is gone. The
+registry decides the type a maker makes, from the owner's id or the identity its grant reserves, so `IProjectMaker` no
+longer names one. A type whose maker is refused is refused whole, and withdrawing the type withdraws its maker. The
+baseline grew by 115 lines, as measured, not 31: `IProjectToolchain.Diagnostics` reaches `Diagnostic` and three types
+beside it, which move unchanged into `AddinMessages.cs`. `IProjectToolchain` goes out with VB6's toolchain's shape. It
+takes another when a second type's owner is granted a maker, and that owner's captions then come from its own granted
+language-pack keys, never HexIDE's own (supervisor, 2026-12-02). Until then a guard test keeps the maker grant to the
+Basic provider. `--no-vb6` leaves VB6's maker out with its type.
 
 **Slice 2.7 builds it,** with resources as the first registration (`App.axaml`'s merge of the provider's dictionaries), and the other slices add theirs. That adds an `IHexIdeHost` member on the add-in trust boundary, so it's security work: built by a Claude session and reviewed by the supervisor before merge.
 

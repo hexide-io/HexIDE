@@ -76,8 +76,8 @@ public interface IProjectRunnerService : INotifyPropertyChanged
     string? CodeEditNote(bool edit = false);
 
     /// <summary>
-    /// A start that never became a run: a module the run loads has a syntax error (the text names the module), the
-    /// project has no startup form, a Sub Main project has no usable Main or two of them, the startup form could not
+    /// A start that never became a run: a module the run loads has a syntax error, the project has no startup
+    /// form, a Sub Main project has no usable Main or two of them, the startup form could not
     /// be built, or a Sub Main project's code could not be loaded. Raised synchronously, before the start call
     /// returns, with the text to show.
     /// Nothing is running afterwards.
@@ -107,10 +107,12 @@ public interface IProjectRunnerService : INotifyPropertyChanged
 
     /// <summary>
     /// Where the error that <see cref="StartFailed"/> or <see cref="RunFailed"/> is reporting was raised, for a handler to
-    /// read while it runs; null at any other time, and when no statement raised it, as for a syntax error found before
-    /// the run began (#955).
+    /// read while it runs; null at any other time, or when the error has no location (#955, #3960).
     /// </summary>
     ErrorLocation? FailureLocation => null;
+
+    // The runner has already released the project when it reports a failed start or an ended run.
+    internal (ProjectDefinition Project, RunFailure Failure)? ReportedFailure => null;
 
     /// <summary>The project currently running, or null when nothing is.</summary>
     ProjectDefinition? RunningProject { get; }

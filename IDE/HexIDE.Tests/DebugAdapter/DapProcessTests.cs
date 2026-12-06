@@ -100,6 +100,44 @@ public class DapProcessTests
         result.ForcedTermination.Should().BeFalse();
     }
 
+    [Theory]
+    [InlineData(true, DapDisconnectOutcome.UnansweredAfterTermination, DapSessionTests.UnansweredAfterNote)]
+    [InlineData(false, DapDisconnectOutcome.UnansweredBeforeTermination, DapSessionTests.UnansweredBeforeNote)]
+    public async Task Unframed_disconnect_output_is_captured_and_the_adapter_exits_on_eof(
+        bool terminate, DapDisconnectOutcome outcome, string note)
+    {
+        const string id = "dap:unframed";
+        await using var log = new ConversationLog();
+        log.Arm(id, true);
+        await using var session = DapSession.Start(Options("disconnect-unframed") with { Capture = new(log, id) });
+        await session.LaunchAsync("fixture", JsonSerializer.SerializeToElement(new { }), [], TestToken)
+            .WaitAsync(Patience, TestToken);
+        using var deadline = CancellationTokenSource.CreateLinkedTokenSource(TestToken);
+        deadline.CancelAfter(Patience);
+        DapSessionUpdate update;
+        do { update = await session.Updates.ReadAsync(deadline.Token); }
+        while (update.Event?.Event != "stopped");
+        if (terminate)
+        {
+            await session.ResumeAsync(update.Snapshot.Stop!, "continue", 1, deadline.Token);
+            do { update = await session.Updates.ReadAsync(deadline.Token); }
+            while (update.Event?.Event != "terminated");
+        }
+
+        await session.DisconnectAsync(deadline.Token);
+        session.DisconnectOutcome.Should().Be(outcome);
+        var result = await session.ProcessCompletion!.WaitAsync(deadline.Token);
+        result.ExitCode.Should().Be(0);
+        result.ForcedTermination.Should().BeFalse();
+        result.CleanupFailure.Should().BeNull();
+        await log.DrainAsync();
+        var entries = log.Snapshot(id);
+        var skipped = entries.Should().ContainSingle(e => e.Kind == ConversationEntryKind.Note &&
+            e.Detail == "Text outside a DAP frame was skipped.").Subject;
+        log.Body(id, skipped.Sequence)!.Head.Should().Equal(System.Text.Encoding.ASCII.GetBytes(DapConnectionTests.UnframedDisconnect));
+        entries.Should().ContainSingle(e => e.Kind == ConversationEntryKind.Lifecycle && e.Detail == note && !e.Fault);
+    }
+
     [Fact]
     public async Task Launch_preserves_argument_boundaries_working_directory_and_environment()
     {

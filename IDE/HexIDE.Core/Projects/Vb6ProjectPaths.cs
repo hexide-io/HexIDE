@@ -3,7 +3,7 @@ using System.IO;
 
 namespace HexIDE.Projects;
 
-internal static class Vb6ProjectPaths
+public static class Vb6ProjectPaths
 {
     public const string FormKey = "Form";
     public const string ModuleKey = "Module";
@@ -68,11 +68,11 @@ internal static class Vb6ProjectPaths
     /// and a colon not followed by a separator is an ordinary file name, which HexIDE itself can write (#6005), while
     /// <c>C:\x</c> stays rooted there so that a folder named <c>C:</c> inside the project never supplies it.
     /// </summary>
-    internal static bool IsRootedWritten(string written) =>
+    public static bool IsRootedWritten(string written) =>
         written.Length > 0 && (written[0] is '\\' or '/'
             || (written.Length >= 2 && written[1] == ':' && (OperatingSystem.IsWindows() || IsDrivePath(written))));
 
-    internal static string? ResolveMemberPath(string projectDirectory, string written)
+    public static string? ResolveMemberPath(string projectDirectory, string written)
     {
         if (written.Length >= 2 && char.IsAsciiLetter(written[0]) && written[1] == ':' && IsRootedWritten(written))
             return OperatingSystem.IsWindows() && IsDrivePath(written) ? ToHostPath(written) : null;
@@ -85,7 +85,7 @@ internal static class Vb6ProjectPaths
         return Path.Join(projectDirectory, ToHostPath(written));
     }
 
-    internal static bool IsOtherNetworkDrive(string resolved, string projectDirectory, Func<string, DriveType> driveType)
+    public static bool IsOtherNetworkDrive(string resolved, string projectDirectory, Func<string, DriveType> driveType)
     {
         if (!OperatingSystem.IsWindows() || !IsDrivePath(resolved))
             return false;
@@ -95,13 +95,22 @@ internal static class Vb6ProjectPaths
             && driveType(root) == DriveType.Network;
     }
 
-    internal static string QualifyRootRelativePath(string written, string fromDirectory, string toDirectory)
+    /// <summary>
+    /// A root-relative path (<c>\Shared\Util.bas</c>) written again for a project file moving from
+    /// <paramref name="fromDirectory"/> to <paramref name="toDirectory"/>. Where the two folders' roots differ, a drive or a
+    /// share, the old root is written in front, so the line still names the same file (#6005). Written unchanged, it would
+    /// name a file under the new root, and open that one silently if it exists. Qualified with a share, it is refused at
+    /// the next open, as every network path a project names is, which the developer sees.
+    /// </summary>
+    public static string QualifyRootRelativePath(string written, string fromDirectory, string toDirectory)
     {
+        // TrimEnd, not Path.TrimEndingDirectorySeparator, which keeps a root's own separator and would write "C:\\x".
         if (IsRootRelative(written)
-            && FolderRoot(fromDirectory) is { Length: 3 } fromRoot && IsDrivePath(fromRoot)
-            && FolderRoot(toDirectory) is { Length: 3 } toRoot && IsDrivePath(toRoot)
-            && !string.Equals(fromRoot, toRoot, StringComparison.OrdinalIgnoreCase))
-            return fromRoot[..2] + written;
+            && FolderRoot(fromDirectory)?.TrimEnd('\\', '/') is { Length: > 0 } fromRoot
+            && FolderRoot(toDirectory)?.TrimEnd('\\', '/') is { } toRoot
+            && !string.Equals(fromRoot, toRoot,
+                OperatingSystem.IsWindows() ? StringComparison.OrdinalIgnoreCase : StringComparison.Ordinal))
+            return fromRoot + written;
         return written;
     }
 

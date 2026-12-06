@@ -6,13 +6,14 @@ namespace HexIDE.IDE;
 /// <summary>
 /// What makes programs of one project type (#3411 slice 2.8, #5621): File > Make, Make Project Group, and the type's own
 /// toolchain where it has one, which for VB6's type is Make with VB6 and Run > Start with VB6. The owner whose grant names
-/// the type registers it through <see cref="IProjectMakerRegistration"/>, and with none registered, none of them is offered.
+/// the type gives it with the type, as <see cref="HexIDE.Addins.AddinProjectType.Maker"/>, and with none given, none of
+/// them is offered.
 /// </summary>
 /// <remarks>
 /// <para>
-/// <b>Internal for phase 2.</b> It has one implementation, the Basic provider's, and its toolchain half is VB6-shaped.
-/// Its natural public home is <c>AddinProjectType</c>, which the provider registers VB6's type with (#5625). tasks.md 3.1
-/// moves it there, with its PublicAPI baseline.
+/// <b>Given with its type</b> (#6188), through <see cref="HexIDE.Addins.IHexIdeHost.RegisterProjectType"/>, which refuses
+/// the whole type when the owner's grant doesn't name it for making. The type decides which projects it makes. It has one
+/// implementation, the Basic provider's, for VB6's type.
 /// </para>
 /// <para>
 /// <b>The IDE keeps what a user meets:</b> every dialog, the picker, the refusals, writing the sources through the type's
@@ -20,14 +21,8 @@ namespace HexIDE.IDE;
 /// a make reports failure, and a question gets the answer it would with no maker.
 /// </para>
 /// </remarks>
-internal interface IProjectMaker
+public interface IProjectMaker
 {
-    /// <summary>
-    /// The type it makes, as a project's <see cref="ProjectDefinition.ContributedBy"/> names it. A project of any other type
-    /// never reaches it.
-    /// </summary>
-    string ProjectTypeId { get; }
-
     /// <summary>
     /// The field that would put a program made with no picker outside its folder, and what it holds, or null when its
     /// name is a plain file name (#5622).
@@ -58,10 +53,10 @@ internal interface IProjectMaker
 /// Why a make can't start: one of the reasons the IDE knows how to say, with what it names. The IDE words the box and the
 /// make's outcome itself, from its own strings, so a maker never chooses what an IDE message says (#5621).
 /// </summary>
-internal sealed record MakeRefusal(MakeRefusalReason Reason, string Folder = "", string Runner = "");
+public sealed record MakeRefusal(MakeRefusalReason Reason, string Folder = "", string Runner = "");
 
 /// <summary>The reasons a maker can give for not making a program (#5621).</summary>
-internal enum MakeRefusalReason
+public enum MakeRefusalReason
 {
     /// <summary>The maker has nothing to make a program with on this platform.</summary>
     UnsupportedPlatform,
@@ -74,7 +69,18 @@ internal enum MakeRefusalReason
 /// A project type's own toolchain (#5621): for VB6's, <c>VB6.EXE /make</c>. The IDE asks the user, shows the compiler's
 /// diagnostics, and starts what it made; the toolchain finds its compiler and runs it.
 /// </summary>
-internal interface IProjectToolchain
+/// <remarks>
+/// <para>
+/// <b>This is VB6's toolchain's shape</b> (#6188). The IDE captions its menu items from its own keys, Make with VB6 and Start
+/// with VB6, whatever the type, so a toolchain can't word its own. It takes another shape when a second type's owner is
+/// granted a maker, which already needs a change to HexIDE's grants.
+/// </para>
+/// <para>
+/// When that shape gives an owner its own captions, they come from the language-pack keys that owner's grant names, never
+/// from the IDE's own, so no maker can label itself as HexIDE.
+/// </para>
+/// </remarks>
+public interface IProjectToolchain
 {
     /// <summary>
     /// Whether the compiler is installed. Where it is comes from the user's machine, never from a project: for VB6, the
@@ -96,23 +102,4 @@ internal interface IProjectToolchain
 /// <summary>What one build reported.</summary>
 /// <param name="ExitCode">Zero when the compiler produced a program.</param>
 /// <param name="Output">What it wrote, joined for <see cref="IProjectToolchain.Diagnostics"/>.</param>
-internal sealed record ToolchainBuild(int ExitCode, string Output);
-
-/// <summary>
-/// The host member a maker registers through (#5621). Internal for phase 2, as <see cref="IProjectMaker"/> is: the owned
-/// host an add-in is given implements it, and the IDE's own host refuses it.
-/// </summary>
-/// <remarks>
-/// Internal visibility isn't the security gate, since reflection reaches internals. The implementation checks the
-/// caller's grant itself, refuses a second maker for a type already served, and withdraws a maker when its owner is
-/// disabled.
-/// </remarks>
-internal interface IProjectMakerRegistration
-{
-    /// <summary>Registers <paramref name="maker"/> until the returned handle is disposed.</summary>
-    /// <exception cref="InvalidOperationException">
-    /// The caller's grant doesn't name the maker's type, another owner's maker serves it already, or this host isn't one
-    /// an add-in is given. The message names both owners where there are two.
-    /// </exception>
-    IDisposable RegisterProjectMaker(IProjectMaker maker);
-}
+public sealed record ToolchainBuild(int ExitCode, string Output);

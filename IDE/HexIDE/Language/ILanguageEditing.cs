@@ -24,8 +24,8 @@ public interface ILanguageEditing
     IDeclarationReader DeclarationsFor(string? languageId);
 
     /// <summary>
-    /// Raised when a registration arrives or is withdrawn, on whatever thread that happens. The add-in registry withdraws
-    /// registrations under its lock, so a handler only posts to the UI thread: it never invokes it or waits on it, and it
+    /// Raised when a registration arrives or is withdrawn, on whatever thread that happens. The UI thread may be waiting on
+    /// that thread, so a handler only posts to the UI thread: it never invokes it or waits on it, and it
     /// reads nothing again until the posted job runs.
     /// </summary>
     event Action? Changed;

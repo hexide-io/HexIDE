@@ -10,7 +10,7 @@ namespace HexIDE.Addins;
 // revoking, disabling or revoking consent takes them out at once, and one registered after that is taken out as it is made
 // (#5661).
 internal sealed class AddinOwnedHost(IHexIdeHost host, IToolWindowContributor tools, AddinOrigin origin, Func<bool>? withdrawn = null)
-    : IHexIdeHost, HexIDE.Language.ILanguageEditingRegistration, IRunEngineRegistration, HexIDE.IDE.IProjectMakerRegistration
+    : IHexIdeHost
 {
     private readonly Func<bool> _withdrawn = withdrawn ?? (() => false);
 
@@ -21,11 +21,6 @@ internal sealed class AddinOwnedHost(IHexIdeHost host, IToolWindowContributor to
         if (host.Registry is AddinRegistry addins) addins.TrackContribution(origin, handle);
         return handle;
     }
-
-    // Internal for phase 2 (#5621): only HexIDE's own host can check the owner's grant, so any other is refused.
-    public IDisposable RegisterProjectMaker(HexIDE.IDE.IProjectMaker maker) =>
-        host is HexIdeHost concrete ? concrete.RegisterProjectMaker(maker, origin)
-            : throw new InvalidOperationException("A project maker is registered only through the host HexIDE gives an add-in.");
 
     public IToolWindowContributor ToolWindows { get; } = new TrackedToolWindows(tools, handle => Track(host, origin, handle));
     public IMenuContributor Menus { get; } = new OwnedMenus(host.Menus, origin, withdrawn ?? (() => false),
@@ -191,15 +186,13 @@ internal sealed class AddinOwnedHost(IHexIdeHost host, IToolWindowContributor to
         host is HexIdeHost concrete ? concrete.RegisterDesignerPictures(pictures, origin) : host.RegisterDesignerPictures(pictures);
     public IDisposable RegisterDesignPositions(IDesignPositions positions) =>
         host is HexIdeHost concrete ? concrete.RegisterDesignPositions(positions, origin) : host.RegisterDesignPositions(positions);
-    // Internal while the Basic provider is the only owner (#5403); checked against the owner's grant where it's registered.
+    // Checked against the owner's grant where it's registered (#5403, #6179).
     public IDisposable RegisterLanguageEditing(HexIDE.Language.LanguageEditing editing) =>
-        host is HexIdeHost concrete ? concrete.RegisterLanguageEditing(editing, origin)
-            : throw new InvalidOperationException("A language's editing helpers are registered only through the host an add-in is given.");
+        host is HexIdeHost concrete ? concrete.RegisterLanguageEditing(editing, origin) : host.RegisterLanguageEditing(editing);
 
-    // Internal while the Basic provider is the only engine (#5616); checked against the owner's grant where it's registered.
+    // Checked against the owner's grant where it's registered (#5616, #6206).
     public IDisposable RegisterRunEngine(Func<RunEngineServices, IRunEngine> engine) =>
-        host is HexIdeHost concrete ? concrete.RegisterRunEngine(engine, origin)
-            : throw new InvalidOperationException("The run engine is registered only through the host an add-in is given.");
+        host is HexIdeHost concrete ? concrete.RegisterRunEngine(engine, origin) : host.RegisterRunEngine(engine);
     public bool RunProject() => host.RunProject();
     public bool StopProject() => host.StopProject();
 }

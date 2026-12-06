@@ -32,16 +32,17 @@ The examples use the release executable, `HexIDE` (`HexIDE.exe` on Windows); a b
 | `--ansi-code-page` | a Windows code page number, such as `932` | Reads and writes VB6 sources as a machine whose ANSI code page is that one would. **Debug builds only** — see below. |
 | `--dpi-unaware` | — | Runs the IDE at scale 1 on a Windows display scaled above 100%, so a layout can be checked as a 100% display shows it. Windows only. **Debug builds only** — see below. |
 | `--no-vb6` | — | Leaves VB6's type unregistered. **Debug builds only** — see below. |
+| `--no-provider` | — | Skips Basic provider composition, including VB6's project type, controls, toolbox items, control libraries, editing helpers, run engine, maker, themes, designer pictures, design positions and text. **Debug builds only** — see below. |
 | *(positional)* | a path to an existing project file | Opens through the same project-type lookup as File → Open Project, including add-in types, instead of showing the startup dialog; a `.twinproj` opens read-only. Absolute paths are accepted, including Unix paths beginning `/`; relative paths are relative to where you ran HexIDE from. |
 
 ## The ones that behave differently in a distributed build
 
 This asymmetry is deliberate and it is easy to read the wrong way round.
 
-**`--server-port`, `--session`, `--developer-mode`, `--ansi-code-page`, `--dpi-unaware` and `--no-vb6` are inert in a release build.** The automation
+**`--server-port`, `--session`, `--developer-mode`, `--ansi-code-page`, `--dpi-unaware`, `--no-vb6` and `--no-provider` are inert in a release build.** The automation
 server is compiled out entirely, and developer mode is hard-disabled, so a distributed binary opens no port
 and cannot be put into developer mode however it is launched. Nor can it be told to read files as another
-machine would: what a release reads a file as is what the machine it runs on reads it as. None of the six
+machine would: what a release reads a file as is what the machine it runs on reads it as. None of the seven
 errors; each simply does nothing.
 
 **`--capture-lsp` is not.** The protocol capture ships in release builds, because the people it is for are
@@ -72,6 +73,11 @@ format unregistered so the no-provider paths can be checked, while normal user l
 With it, `--newproject` and `--newproject-unsaved` explain that no installed project type makes a
 Standard EXE and leave the IDE running without a project. The New tab and the New Project flyout
 distinguish no installed templates from a profile that offers none of the registered templates.
+
+**`--no-provider` starts without composing the Basic provider.** The narrower `--no-vb6` keeps the provider
+running with VB6's project type left out. Both flags reach the same explanations in the New tab and when a
+default project is requested. Once phase 3 moves the Basic provider to a bundled add-in, `--no-provider`
+will skip loading `hexide.basic`.
 
 **`--user-data-dir` keeps a session away from your real settings.** Everything HexIDE stores per user
 lives in one directory — `settings.json`, the window layout, recent projects, [`lsp-servers.json`](language-servers.md),

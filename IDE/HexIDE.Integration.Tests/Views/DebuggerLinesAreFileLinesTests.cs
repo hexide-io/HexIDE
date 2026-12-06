@@ -68,12 +68,15 @@ public class DebuggerLinesAreFileLinesTests
             Substitute.For<ILocalizationService>(), new DebugController(), Substitute.For<IBreakpointService>(),
             new WatchService(), new RunScope());
         // A syntax error at start is a start that never became a run, reported through StartFailed (#759).
-        var reported = new List<string>();
-        runner.StartFailed += reported.Add;
+        var reported = new List<(ErrorLocation? Where, string? ParserDetail)>();
+        runner.StartFailed += _ => reported.Add((runner.FailureLocation,
+            ((IProjectRunnerService)runner).ReportedFailure?.Failure.ParserDetail));
 
         runner.RunProject(form.Owner);
 
-        reported.Should().ContainSingle().Which.Should().Contain("line 9:", "the incomplete assignment is on line 9 "
+        var failure = reported.Should().ContainSingle().Subject;
+        failure.Where.Should().Be(new ErrorLocation(form.Name, 9));
+        failure.ParserDetail.Should().Contain("line 9:", "the incomplete assignment is on line 9 "
             + "of the file; given the code section alone the parser called it line 3");
     }
 

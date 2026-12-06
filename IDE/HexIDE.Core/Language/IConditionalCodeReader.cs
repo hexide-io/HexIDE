@@ -16,9 +16,20 @@ public interface IConditionalCodeReader
 
     /// <summary>The target id a project's modules start on in the code window, or null for the reader's default.</summary>
     string? DefaultTarget(ProjectDefinition project) => null;
+
+    /// <summary>
+    /// Whether the project's language server reports the lines its <c>#If</c>s leave out, so the code window greys none
+    /// of its modules from this reader. False, the default, keeps the reader's greying.
+    /// </summary>
+    bool ServerGreys(ProjectDefinition project) => false;
 }
 
 /// <summary>What a module's <c>#If</c>s can name besides its own <c>#Const</c>s.</summary>
+/// <remarks>
+/// These are the VB family's inputs: Integer-valued project arguments, VBA's <c>Win64</c>, and twinBASIC's rules for a call
+/// and for Null in a condition. A reader for another language may ignore any of them. This takes another shape when a second
+/// family's owner is granted language editing, which already needs a change to HexIDE's grants (#6179).
+/// </remarks>
 /// <param name="Arguments">The project's Conditional Compilation Arguments, by name in any case.</param>
 public sealed record ConditionalConstants(IReadOnlyDictionary<string, short> Arguments)
 {

@@ -9,6 +9,7 @@ internal static class CommandDisplayNames
         ["ProductOnWebCommand"] = "Str.Menu.Help.ProductOnWeb",
         ["NYICommand"] = "Str.Shell.NotImplemented",
         ["AboutCommand"] = "Str.Menu.Help.About",
+        ["ProcedureAttributesCommand"] = "Str.Menu.Tools.ProcedureAttributes",
         ["AddProcedureCommand"] = "Str.Menu.Tools.AddProcedure",
         ["AddProjectCommand"] = "Str.Menu.File.AddProject",
         ["AddWatchCommand"] = "Str.Menu.Debug.AddWatch",

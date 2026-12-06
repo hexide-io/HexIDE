@@ -245,16 +245,18 @@ from the profile service. The flyout SHALL disable unsupported templates. With n
 surface SHALL show a localized explanation directing the user to open an existing project, and the
 dialog SHALL keep its New action disabled. Existing and Recent project opening SHALL remain available.
 Add-in templates SHALL retain their existing separate contribution to the New Project dialog.
+The IDE SHALL offer VB6's built-in templates only while VB6's project type is registered, including
+when a startup hook requests a default project.
 The empty-state explanation SHALL distinguish no registered first-party or add-in templates from
 registered templates excluded by the profile.
 
 #### Scenario: No project templates installed
-- **WHEN** neither a first-party project type nor an add-in has registered a template
+- **WHEN** no registered first-party project type or add-in offers a template
 - **THEN** the New tab and the New Project flyout explain that no installed project type makes new projects
 - **AND** they direct the user to open an existing project
 
 #### Scenario: Default project unavailable
-- **WHEN** a startup hook requests a default project and no registered first-party Standard EXE template exists
+- **WHEN** a startup hook requests a default project and no registered first-party project type offers Standard EXE
 - **THEN** the IDE shows a localized message naming the distribution and creates no project
 - **AND** both saved and unsaved default-project launch modes leave the IDE running with the existing workspace unchanged
 - **AND** an empty workspace remains empty; a restored group retains its name, project order, startup project and saved path
@@ -265,6 +267,6 @@ registered templates excluded by the profile.
 - **THEN** neither surface offers a built-in template and both explain how to continue
 
 #### Scenario: Full and intermediate profiles
-- **WHEN** VB6's templates are registered and the selected profile is `neutral` (including omission), `vb6` or `vbaode`
+- **WHEN** VB6's project type is registered and the selected profile is `neutral` (including omission), `vb6` or `vbaode`
 - **THEN** both surfaces offer respectively eight templates or Standard EXE only, in profile order
 - **AND** the flyout cannot invoke unsupported template entries

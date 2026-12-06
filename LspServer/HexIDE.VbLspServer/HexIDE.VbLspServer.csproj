@@ -26,6 +26,7 @@
   <ItemGroup>
     <Compile Include="..\..\IDE\HexIDE.Core\Language\VbFreeText.cs" Link="Shared\VbFreeText.cs" />
     <Compile Include="..\..\IDE\HexIDE.Core\Language\ConditionalCompilation.cs" Link="Shared\ConditionalCompilation.cs" />
+    <Compile Include="..\..\IDE\HexIDE.Core\Language\LineRange.cs" Link="Shared\LineRange.cs" />
   </ItemGroup>
 
   <ItemGroup>

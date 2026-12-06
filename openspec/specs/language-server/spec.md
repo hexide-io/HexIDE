@@ -209,6 +209,16 @@ the same text inside the same analysis.
 - **WHEN** a changed document's parse exceeds the parse budget
 - **THEN** no tree is kept for it, and the features that read a tree go on reading the previous one
 
+### Requirement: At most one parse per document URI
+The server SHALL run at most one parse at a time for each document URI. The wall-clock parse budget
+SHALL cover both waiting for a previous parse of that URI and running the new parse.
+
+#### Scenario: Another revision arrives while an abandoned parse is still running
+- **WHEN** the server receives a revision for a URI whose abandoned parse is still running, including
+  after a close and reopen
+- **THEN** the new analysis waits for that parse to finish within the new revision's budget
+- **AND** if the wait exhausts the budget, no new parse starts and any prior analysis results are kept
+
 ### Requirement: Option prefixes preserve procedure parsing on syntax errors
 The server SHALL retain the same procedure tree and syntax diagnostics for a malformed procedure preceded
 by Option lines as for the same source without those lines, with diagnostic positions shifted accordingly.
@@ -334,7 +344,7 @@ nobody.
 - **THEN** the trace names the fallback, which is why the analysis cost what it did
 
 #### Scenario: An analysis abandoned on the clock
-- **WHEN** a parse exceeds the wall-clock budget and previously published results are kept
+- **WHEN** analysis exhausts its wall-clock budget while waiting for a previous parse or running a new one
 - **THEN** the trace says so, rather than leaving an unchanged diagnostic set unexplained
 
 #### Scenario: A document refused rather than analysed

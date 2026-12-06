@@ -15,7 +15,10 @@ public sealed class AddinProjectService(IProjectManager projectManager) : IProje
 
     internal static AddinProjectInfo Describe(ProjectDefinition project) =>
         new(project.Name, project.AbsolutePath ?? string.Empty, FilesOf(project),
-            project.StartsAtSubMain ? "Sub Main" : project.StartupForm?.Name);
+            project.StartsAtSubMain ? "Sub Main" : project.StartupForm?.Name)
+        {
+            HexIdeSection = HexIdeProjectSection.Of(project),
+        };
 
     /// <summary>
     /// A project's documents, each naming the project it belongs to.

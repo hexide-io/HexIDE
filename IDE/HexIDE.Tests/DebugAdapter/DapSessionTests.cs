@@ -1,4 +1,5 @@
 using System.Text.Json;
+using HexIDE.Conversations;
 using HexIDE.Dap;
 using Peer = HexIDE.Tests.DebugAdapter.DapConnectionTests.Peer;
 
@@ -8,6 +9,8 @@ public class DapSessionTests
 {
     private static CancellationToken Token => TestContext.Current.CancellationToken;
     private static readonly TimeSpan Patience = TimeSpan.FromSeconds(10);
+    internal const string UnansweredAfterNote = "DAP disconnect was not answered; closing the adapter's input.";
+    internal const string UnansweredBeforeNote = UnansweredAfterNote + " The debuggee's end was not confirmed.";
     private static JsonElement Args => JsonSerializer.SerializeToElement(new { module = "Module1", entryPoint = "Main" });
 
     private static async Task<DapSessionUpdate> Until(DapSession session, Func<DapSessionUpdate, bool> predicate)
@@ -142,7 +145,7 @@ public class DapSessionTests
     {
         await using var peer = new Peer();
         await using var session = new DapSession(peer.Client);
-        var pending = session.LaunchAsync("external", Args, [new("/workspace/Module1.bas", [4])], Token);
+        var pending = session.LaunchAsync("external", Args, [new("/workspace/Module1.bas", [4, 2])], Token);
         await peer.Reply(await peer.Receive(), """{"supportsConfigurationDoneRequest":true,"exceptionBreakpointFilters":[{"filter":"unhandled","default":true},{"filter":"all","default":false}],"future":42}""");
         var launch = await peer.Receive();
         if (earlyLaunch) await peer.Reply(launch);
@@ -150,8 +153,9 @@ public class DapSessionTests
         var bp = await peer.Receive();
         bp.GetProperty("command").GetString().Should().Be("setBreakpoints");
         bp.GetProperty("arguments").GetProperty("source").GetProperty("path").GetString().Should().Be("/workspace/Module1.bas");
-        bp.GetProperty("arguments").GetProperty("breakpoints")[0].GetProperty("line").GetInt32().Should().Be(4);
-        await peer.Reply(bp, """{"breakpoints":[{"verified":false,"message":"No executable statement"}]}""");
+        bp.GetProperty("arguments").GetProperty("breakpoints").EnumerateArray().Select(item => item.GetProperty("line").GetInt32()).Should().Equal(4, 2);
+        bp.GetProperty("arguments").GetProperty("lines").EnumerateArray().Select(item => item.GetInt32()).Should().Equal(4, 2);
+        await peer.Reply(bp, """{"breakpoints":[{"verified":false,"message":"No executable statement"},{"verified":true,"line":2}]}""");
         var errors = await peer.Receive();
         errors.GetProperty("command").GetString().Should().Be("setExceptionBreakpoints");
         errors.GetProperty("arguments").GetProperty("filters").GetRawText().Should().Be("[\"unhandled\"]");
@@ -253,7 +257,7 @@ public class DapSessionTests
     public async Task Disconnect_discards_evaluation_reply_before_disconnect_is_acknowledged()
     {
         await using var peer = new Peer();
-        await using var session = new DapSession(peer.Client);
+        await using var session = new DapSession(peer.Client) { DisconnectReplyTimeout = Patience };
         await Launch(peer, session);
         var stop = await Stop(peer, session);
         var evaluation = session.EvaluateAsync(stop, 0, "wait", Token);
@@ -279,23 +283,29 @@ public class DapSessionTests
         }
     }
 
-    [Fact]
-    public async Task Breakpoint_replacement_is_valid_while_running_and_stopped_and_empty_means_clear()
+    [Theory]
+    [InlineData(null)]
+    [InlineData(3)]
+    public async Task Breakpoint_replacement_is_valid_while_running_and_stopped_and_empty_means_clear(int? temporaryLine)
     {
         await using var peer = new Peer();
         await using var session = new DapSession(peer.Client);
         await Launch(peer, session);
-        var pending = session.SetBreakpointsAsync("/workspace/source.bas", [5, 9], Token);
+        var pending = session.SetBreakpointsAsync("/workspace/source.bas", [5, 9], Token, temporaryLine: temporaryLine);
         var request = await peer.Receive();
         request.GetProperty("command").GetString().Should().Be("setBreakpoints");
         request.GetProperty("arguments").GetProperty("source").GetProperty("path").GetString().Should().Be("/workspace/source.bas");
-        request.GetProperty("arguments").GetProperty("breakpoints").GetArrayLength().Should().Be(2);
+        int[] expectedLines = temporaryLine is { } target ? [5, 9, target] : [5, 9];
+        var arguments = request.GetProperty("arguments");
+        arguments.GetProperty("breakpoints").EnumerateArray().Select(item => item.GetProperty("line").GetInt32()).Should().Equal(expectedLines);
+        arguments.GetProperty("lines").EnumerateArray().Select(item => item.GetInt32()).Should().Equal(expectedLines);
         await peer.Reply(request, """{"breakpoints":[{"verified":true,"line":6,"id":0},{"verified":false,"message":"no code"}]}""");
         (await pending).Body!.Value.GetProperty("breakpoints")[0].GetProperty("id").GetInt32().Should().Be(0);
         await Stop(peer, session);
         var clear = session.SetBreakpointsAsync("/workspace/source.bas", [], Token);
         var clearing = await peer.Receive();
         clearing.GetProperty("arguments").GetProperty("breakpoints").GetArrayLength().Should().Be(0);
+        clearing.GetProperty("arguments").GetProperty("lines").GetArrayLength().Should().Be(0);
         await peer.Reply(clearing, """{"breakpoints":[]}""");
         await clear;
     }
@@ -565,7 +575,7 @@ public class DapSessionTests
     public async Task Terminated_during_disconnect_keeps_stdin_open_until_the_response()
     {
         await using var peer = new Peer();
-        await using var session = new DapSession(peer.Client);
+        await using var session = new DapSession(peer.Client) { DisconnectReplyTimeout = Patience };
         await Launch(peer, session);
         var disconnect = session.DisconnectAsync(Token);
         var request = await peer.Receive();
@@ -580,6 +590,99 @@ public class DapSessionTests
         await peer.Reply(request);
         await disconnect.WaitAsync(Patience, Token);
         (await eof.WaitAsync(Patience, Token)).Should().Be(0);
+    }
+
+    [Theory]
+    [InlineData(true, DapDisconnectOutcome.UnansweredAfterTermination, UnansweredAfterNote)]
+    [InlineData(false, DapDisconnectOutcome.UnansweredAfterTermination, UnansweredAfterNote)]
+    [InlineData(null, DapDisconnectOutcome.UnansweredBeforeTermination, UnansweredBeforeNote)]
+    public async Task Unanswered_disconnect_closes_stdin_and_records_whether_termination_was_read(
+        bool? terminatedBeforeRequest, DapDisconnectOutcome outcome, string note)
+    {
+        const string id = "dap:unanswered";
+        await using var log = new ConversationLog();
+        await using var peer = new Peer(capture: new(log, id));
+        // A second of quiet leaves the false row's terminated event plenty of time to arrive inside the wait.
+        await using var session = new DapSession(peer.Client) { DisconnectReplyTimeout = TimeSpan.FromSeconds(1) };
+        await Launch(peer, session);
+        await Stop(peer, session);
+        async Task Terminate()
+        {
+            await peer.Send("""{"seq":12,"type":"event","event":"terminated"}""");
+            await Until(session, update => update.Event?.Event == "terminated");
+        }
+
+        if (terminatedBeforeRequest == true) await Terminate();
+        session.DisconnectOutcome.Should().BeNull();
+        var disconnect = session.DisconnectAsync(Token);
+        (await peer.Receive()).GetProperty("command").GetString().Should().Be("disconnect");
+        if (terminatedBeforeRequest == false) await Terminate();
+
+        await disconnect.WaitAsync(Patience, Token);
+        session.DisconnectOutcome.Should().Be(outcome);
+        session.Snapshot.State.Should().Be(DapSessionState.Ended);
+        (await peer.Input.ReadAsync(new byte[1], Token).AsTask().WaitAsync(Patience, Token)).Should().Be(0);
+        await log.DrainAsync();
+        var entries = log.Snapshot(id);
+        var request = entries.Should().ContainSingle(e => e.Kind == ConversationEntryKind.Request && e.Method == "disconnect").Subject;
+        request.Outcome.Should().Be(ConversationOutcome.Abandoned);
+        request.AnswerSequence.Should().BeNull();
+        entries.Should().ContainSingle(e => e.Kind == ConversationEntryKind.Lifecycle && e.Detail == note && !e.Fault);
+    }
+
+    [Fact]
+    public async Task Incoming_frames_extend_the_quiet_disconnect_wait()
+    {
+        await using var peer = new Peer();
+        // Frames 300 ms apart keep a 1 s wait going for 1.5 s: wide slack per gap, yet past the wait without restarts.
+        await using var session = new DapSession(peer.Client) { DisconnectReplyTimeout = TimeSpan.FromSeconds(1) };
+        var disconnect = session.DisconnectAsync(Token);
+        var request = await peer.Receive();
+        for (var i = 0; i < 5; i++)
+        {
+            await Task.Delay(300, Token);
+            disconnect.IsCompleted.Should().BeFalse("each incoming frame restarts the quiet wait");
+            await peer.Send("""{"seq":12,"type":"event","event":"output","body":{"output":"waiting\n"}}""");
+            await Until(session, update => update.Event?.Event == "output");
+        }
+        await peer.Reply(request);
+        await disconnect.WaitAsync(Patience, Token);
+        session.DisconnectOutcome.Should().Be(DapDisconnectOutcome.Answered);
+    }
+
+    [Fact]
+    public async Task Connection_request_deadline_also_ends_the_disconnect_reply_wait()
+    {
+        await using var peer = new Peer(new() { RequestTimeout = TimeSpan.FromMilliseconds(500) });
+        await using var session = new DapSession(peer.Client) { DisconnectReplyTimeout = Patience };
+        var disconnect = session.DisconnectAsync(Token);
+        (await peer.Receive()).GetProperty("command").GetString().Should().Be("disconnect");
+        await disconnect.WaitAsync(Patience, Token);
+        session.DisconnectOutcome.Should().Be(DapDisconnectOutcome.UnansweredBeforeTermination);
+    }
+
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task Disconnect_interrupted_before_its_reply_leaves_outcome_unset(bool cancel)
+    {
+        await using var peer = new Peer();
+        await using var session = new DapSession(peer.Client) { DisconnectReplyTimeout = Patience };
+        using var caller = CancellationTokenSource.CreateLinkedTokenSource(Token);
+        var disconnect = session.DisconnectAsync(caller.Token);
+        (await peer.Receive()).GetProperty("command").GetString().Should().Be("disconnect");
+        Func<Task> wait = () => disconnect.WaitAsync(Patience, Token);
+        if (cancel)
+        {
+            caller.Cancel();
+            await wait.Should().ThrowAsync<OperationCanceledException>();
+        }
+        else
+        {
+            peer.Output.Dispose();
+            await wait.Should().ThrowExactlyAsync<IOException>();
+        }
+        session.DisconnectOutcome.Should().BeNull();
     }
 
     [Fact]
@@ -600,6 +703,7 @@ public class DapSessionTests
         request.GetProperty("arguments").GetProperty("terminateDebuggee").GetBoolean().Should().BeTrue();
         await peer.Reply(request, success: false);
         await ((Func<Task>)(() => disconnect.WaitAsync(Patience, Token))).Should().ThrowExactlyAsync<DapRequestException>();
+        session.DisconnectOutcome.Should().Be(DapDisconnectOutcome.Answered);
         session.IsCurrent(stop).Should().BeFalse();
         peer.Client.Completion.IsCompleted.Should().BeTrue();
         await session.DisposeAsync();

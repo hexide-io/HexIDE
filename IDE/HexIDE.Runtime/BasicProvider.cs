@@ -32,6 +32,8 @@ public sealed class BasicProvider : IAddin
         new("avares://HexIDE.Runtime/BuiltinControls/VBTimer.axaml"),
         new("avares://HexIDE.Runtime/BuiltinControls/VBLabel.axaml"),
         new("avares://HexIDE.Runtime/BuiltinControls/Resources.axaml"),
+        // VB6's system colours, the program's own rather than the IDE theme's (#806). Last, so the indexes above stay put.
+        new("avares://HexIDE.Runtime/BuiltinControls/SystemColors.axaml"),
     ];
 
     /// <summary>
@@ -53,6 +55,9 @@ public sealed class BasicProvider : IAddin
         HScrollBarComponentClass.Instance,
         VScrollBarComponentClass.Instance,
         TimerComponentClass.Instance,
+        DriveListBoxComponentClass.Instance,
+        DirListBoxComponentClass.Instance,
+        FileListBoxComponentClass.Instance,
         ShapeComponentClass.Instance,
         ImageComponentClass.Instance,
     ];
@@ -72,6 +77,9 @@ public sealed class BasicProvider : IAddin
         (HScrollBarComponentClass.Instance, "Geo.Hscroll"),
         (VScrollBarComponentClass.Instance, "Geo.Vscroll"),
         (TimerComponentClass.Instance, "Geo.Timer"),
+        (DriveListBoxComponentClass.Instance, "Geo.Combo"),
+        (DirListBoxComponentClass.Instance, "Geo.Listbox"),
+        (FileListBoxComponentClass.Instance, "Geo.Listbox"),
         (ShapeComponentClass.Instance, "Geo.Shape"),
         (ImageComponentClass.Instance, "Geo.Image"),
     ];
@@ -125,24 +133,43 @@ public sealed class BasicProvider : IAddin
             registrations.Add(host.RegisterToolboxItem(component, iconKey));
         foreach (var library in Libraries)
             registrations.Add(host.RegisterControlLibrary(library, () => ControlsOf(library)));
-        // Internal until the registration is published (#5403): only the host HexIDE composes the provider with can take it.
-        if (host is ILanguageEditingRegistration editing)
-            registrations.Add(editing.RegisterLanguageEditing(LanguageEditing));
-        // VB6's projects, through the call any add-in uses; the grant gives the type VB6's identity (#5625).
-        registrations.Add(host.RegisterProjectType(Serialization.Vb6ProjectFileFormat.ProjectType()));
-        // File > Make, and Make with VB6, for VB6's projects (#5621). Internal for phase 2, so only a host HexIDE gives an
-        // add-in takes it; any other host, such as a test's, gets none and offers no Make.
-        if (host is IProjectMakerRegistration makers)
-            registrations.Add(makers.RegisterProjectMaker(new Making.Vb6ProjectMaker()));
-        // A refusal throws out of Initialize, so one here leaves the themes, text, controls, editing helpers, VB6's projects
-        // and maker registered, and the run engine below unregistered (#5642).
+        // The VB family's editing helpers (#5403), through the call any add-in makes; the grant lets only this owner make it (#6179).
+        registrations.Add(host.RegisterLanguageEditing(LanguageEditing));
+        // VB6's projects, through the call any add-in uses; the grant gives the type VB6's identity (#5625), and lets its
+        // maker, File > Make and Make with VB6, come with it (#5621, #6188).
+        registrations.Add(host.RegisterProjectType(
+            Serialization.Vb6ProjectFileFormat.ProjectType() with { Maker = new Making.Vb6ProjectMaker() }));
+        // A refusal throws out of Initialize, so one here leaves the themes, text, controls, editing helpers and VB6's
+        // projects with their maker registered, and the run engine below unregistered (#5642).
         registrations.Add(host.RegisterDesignerPictures(surface => new InProcessDesignerPictures(surface)));
         // VB6's scale rules for its forms' positions and its Lines' units (#5758).
         registrations.Add(host.RegisterDesignPositions(new AvaloniaInterop.ProviderDesignPositions()));
-        // Internal until a second engine registers (#5616): only the host HexIDE composes the provider with can take it.
-        if (host is IRunEngineRegistration engines)
-            registrations.Add(engines.RegisterRunEngine(services => new Running.InterpreterRunEngine(services)));
+        // The interpreter, as the engine that runs projects (#5616, #6206).
+        registrations.Add(host.RegisterRunEngine(services => new Running.InterpreterRunEngine(services)));
+        // VB6's language server, last and each on its own (#6215). The user's configuration may replace it or switch it
+        // off, which refuses it: that's their choice, and it leaves everything above registered.
+        foreach (var server in LanguageServers)
+        {
+            try
+            {
+                registrations.Add(host.RegisterLanguageServer(new AddinLanguageServer(server)));
+            }
+            catch (InvalidOperationException ex)
+            {
+                Serilog.Log.Information("The Basic provider's language server {Id} wasn't added: {Reason}", server.Id, ex.Message);
+            }
+            catch (ArgumentException ex)
+            {
+                Serilog.Log.Warning(ex, "The Basic provider's language server {Id} was refused", server.Id);
+            }
+        }
     }
+
+    /// <summary>
+    /// The language servers the provider registers, VB6's (#6215). Its composition finds them, since where the server is
+    /// installed is the IDE's to know until the provider is loaded as a package.
+    /// </summary>
+    public IReadOnlyList<HexIDE.Lsp.LanguageServerEntry> LanguageServers { get; init; } = [];
 
     public void Dispose()
     {

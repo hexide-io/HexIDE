@@ -32,7 +32,10 @@ public sealed class OutsideSaveConsent
     internal static string Key(string projectFile, string target)
     {
         var project = Path.GetFullPath(projectFile);
-        var file = Path.GetFullPath(target);
+        // The target is where a write would land, and for one that leaves this computer it is a link's target as written,
+        // a network path. Made full by text, expanded only where the walk keeps it local: expanding a short name in it would
+        // contact that host (#6120).
+        var file = HexIDE.IO.LocalPath.Comparable(target);
         if (OperatingSystem.IsWindows())
         {
             project = project.ToUpperInvariant();
@@ -52,6 +55,6 @@ public sealed class OutsideSaveConsent
         var key = Key(projectFile, target);
         if (!granted.Add(key) && store is null)
             return;
-        store?.Value.RecordWorkspace("save-outside", Path.GetFullPath(projectFile), key, Path.GetFullPath(target));
+        store?.Value.RecordWorkspace("save-outside", Path.GetFullPath(projectFile), key, HexIDE.IO.LocalPath.Comparable(target));
     }
 }

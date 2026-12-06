@@ -51,7 +51,7 @@ public class ParseReportTests
     [Fact]
     public void Oversized_input_is_reported_as_refused_rather_than_parsed()
     {
-        var huge = string.Concat(Enumerable.Repeat("Dim x As Integer\n", 30_000)); // ~510k chars
+        var huge = "'" + new string('x', VbDiagnosticsProvider.MaxParseInputChars);
 
         var (_, tree, report) = VbDiagnosticsProvider.GetDiagnosticsAndTreeReported(huge);
 

@@ -24,7 +24,7 @@ public partial class FileBrowserViewModel : ObservableObject
     private readonly ILocalizationService localization;
     [Notify] private string[] fileTypeFilters = [];
 
-    // The files the registered project types read (#3411 slice 10b), as whoever shows the browser says, or VB6's and the
+    // The files the registered project types read (#3411 slice 10b), as whoever shows the browser says, or the
     // containers' until it does.
     private string[] _projectPatterns = [];
     private static readonly string[] s_allPatterns = ["*.*"];
@@ -49,7 +49,7 @@ public partial class FileBrowserViewModel : ObservableObject
     public FileBrowserViewModel(ILocalizationService localization)
     {
         this.localization = localization;
-        OfferProjects(["*.vbp", "*.vbg", .. HexIDE.Projects.ArchiveProjectService.FilePatterns]);
+        OfferProjects(HexIDE.Projects.ArchiveProjectService.FilePatterns);
         // Start in Documents or user profile
         var startDir = Environment.GetFolderPath(Environment.SpecialFolder.MyDocuments);
         if (string.IsNullOrEmpty(startDir))

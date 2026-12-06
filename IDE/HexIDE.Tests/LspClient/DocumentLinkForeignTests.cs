@@ -1,5 +1,6 @@
 using HexIDE.Lsp;
 using HexIDE.Lsp.Messages;
+using HexIDE.Tests.Infrastructure;
 using Microsoft.Extensions.Logging;
 
 namespace HexIDE.Tests.LspClient;
@@ -40,8 +41,8 @@ public sealed class DocumentLinkForeignTests
         string? other, string? otherSource)
     {
         var token = TestContext.Current.CancellationToken;
-        var directory = Path.Combine(Path.GetTempPath(), "hexide-links-" + Guid.NewGuid().ToString("N"));
-        Directory.CreateDirectory(directory);
+        // Link-resolved, because clangd answers with the resolved spelling: /private/var/... on macOS (#5169).
+        var directory = ResolvedTemp.CreateDirectory("hexide-links-");
         try
         {
             var path = Path.Combine(directory, name);

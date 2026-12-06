@@ -245,15 +245,33 @@ public class SSTabDesignerTests : WindowTestFixture
         vm.SelectedComponent = vm.AllComponents.Single(c => c.Name == "Text1");
         vm.CutSelectedControls();
         vm.SwitchDesignerPage(new Point(40, 8)).Should().BeTrue();
+        vm.SelectedComponent = vm.AllComponents.Single(c => c.Name == "SSTab1");
         vm.PasteControls();
         vm.SwitchDesignerPage(new Point(150, 8)).Should().BeTrue();
         var child = vm.AllComponents.Single(c => c.Name == "Text1");
-        child.RelativeLeft.Should().Be(-4968);
+        child.RelativeLeft.Should().Be(-5000);
         vm.FlushComponentsToModel();
         var (text, _) = new FormSerializer().Serialize(vm.FormDefinition!, "Form1.frm");
         text.Should().Contain("Tab(0).Control(1)").And.Contain("Tab(1).ControlCount");
         vm.SwitchDesignerPage(new Point(40, 8)).Should().BeTrue();
-        child.RelativeLeft.Should().Be(32);
+        child.RelativeLeft.Should().Be(0);
+    }
+
+    [AvaloniaFact]
+    public void CutSSTabChildPastedWithTheFormSelectedGoesToTheForm()
+    {
+        var vm = Designer();
+        vm.SelectedComponent = vm.AllComponents.Single(c => c.Name == "Text1");
+        vm.CutSelectedControls();
+
+        vm.SelectedComponent = vm.Form;
+        vm.PasteControls();
+
+        var child = vm.AllComponents.Single(c => c.Name == "Text1");
+        var container = child.Instance.Container ?? vm.Form.Instance;
+        container.GetPropertyOrDefault(VBProperties.NameProperty).Should().Be(vm.Form.Name);
+        child.RelativeLeft.Should().Be(0);
+        child.RelativeTop.Should().Be(0);
     }
 
     [AvaloniaFact]

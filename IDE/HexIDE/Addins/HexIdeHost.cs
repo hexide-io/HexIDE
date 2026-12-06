@@ -23,8 +23,7 @@ internal sealed class HexIdeHost(
     HexIDE.Projects.ContributedProjects contributedProjects,
     AddinResourceService resources,
     AddinLanguagePackService languagePacks,
-    AddinLanguageEditingService languageEditing, AddinRunEngineService? runEngines = null) : IHexIdeHost,
-    HexIDE.Language.ILanguageEditingRegistration, IRunEngineRegistration, IProjectMakerRegistration
+    AddinLanguageEditingService languageEditing, AddinRunEngineService? runEngines = null) : IHexIdeHost
 {
     [System.Runtime.CompilerServices.MethodImpl(System.Runtime.CompilerServices.MethodImplOptions.NoInlining)]
     public void ReportFailure(string message, Exception? exception = null) =>
@@ -116,6 +115,10 @@ internal sealed class HexIdeHost(
     internal IAddinServerConnection RegisterLanguageServer(AddinLanguageServer server, AddinOrigin origin)
     {
         ArgumentNullException.ThrowIfNull(server);
+        // A bundled server's id and priority are a grant's, checked before the contributions see the entry (#6215). On a
+        // copy, so the entry checked is the entry used: the add-in keeps its own, and could change it from another thread.
+        if (server.Entry is { } entry) server = server with { Entry = entry.Snapshot() };
+        RegistrationGrants.CheckLanguageServer(server.Entry, origin);
         if (Registry is AddinRegistry addins)
         {
             var gate = server.BeforeLaunch;
@@ -129,7 +132,8 @@ internal sealed class HexIdeHost(
                 },
             };
         }
-        var connection = languageServers.Register(server, origin.Title, origin.Id, origin.PublisherNamespaces);
+        var connection = languageServers.Register(server, origin.Title, origin.Id, origin.PublisherNamespaces,
+            RegistrationGrants.HoldsLanguageServer(server.Entry, origin));
         optionsService.TrackServer(origin.Id, string.IsNullOrWhiteSpace(server.Entry.DisplayName) ? connection.Id : server.Entry.DisplayName, connection,
             origin.IsComposed);
         if (Registry is AddinRegistry owner) owner.TrackContribution(origin, connection);
@@ -233,13 +237,14 @@ internal sealed class HexIdeHost(
         return handle;
     }
 
-    // As the drawer: only an add-in's own host registers a language's editing helpers, with the add-in as their owner (#5403).
+    // As the drawer: only an add-in's own host registers a language's editing helpers, with the add-in as their owner (#5403),
+    // so a caller holding the IDE's host gains nothing by calling this.
     public IDisposable RegisterLanguageEditing(HexIDE.Language.LanguageEditing editing) =>
         throw new InvalidOperationException("A language's editing helpers are registered only through the host an add-in is given.");
 
     // Taken out, as the add-in's other contributions are, when it is disabled or its consent is revoked. The withdrawal only
     // takes them out of the table and tells the open code windows, which post their refresh, so it never waits on the UI
-    // thread while the add-in registry holds its lock.
+    // thread, which may itself be waiting on the thread doing the withdrawal.
     internal IDisposable RegisterLanguageEditing(HexIDE.Language.LanguageEditing editing, AddinOrigin origin)
     {
         var handle = languageEditing.Register(editing, origin);
@@ -253,26 +258,12 @@ internal sealed class HexIdeHost(
         throw new InvalidOperationException("The run engine is registered only through the host an add-in is given.");
 
     // Taken out, as the add-in's other contributions are, when it is disabled or its consent is revoked: the handle posts
-    // the withdrawal, so the registry's lock is never held while a program ends.
+    // the withdrawal, so it returns even if the UI thread is waiting on the thread that disposed the handle.
     internal IDisposable RegisterRunEngine(Func<RunEngineServices, IRunEngine> engine, AddinOrigin origin)
     {
         var engines = runEngines
             ?? throw new InvalidOperationException("This host has no run engines to register with.");
         var handle = engines.Register(engine, origin);
-        if (Registry is AddinRegistry addins) addins.TrackContribution(origin, handle);
-        AddinInitializationScope.Record(handle.Dispose);
-        return handle;
-    }
-
-    // As resources: only an add-in's own host registers a project maker, with the add-in as its owner (#5621).
-    public IDisposable RegisterProjectMaker(IProjectMaker maker) =>
-        throw new InvalidOperationException("A project maker is registered only through the host HexIDE gives an add-in.");
-
-    // The grant, one maker per type and the logging are the registry's own, so a caller reaching this by reflection gains
-    // nothing. Taken out, as the add-in's other contributions are, when it is disabled or its consent is revoked.
-    internal IDisposable RegisterProjectMaker(IProjectMaker maker, AddinOrigin origin)
-    {
-        var handle = contributedProjects.Makers.Register(maker, origin);
         if (Registry is AddinRegistry addins) addins.TrackContribution(origin, handle);
         AddinInitializationScope.Record(handle.Dispose);
         return handle;

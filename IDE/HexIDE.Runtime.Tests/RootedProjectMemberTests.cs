@@ -286,4 +286,17 @@ public sealed class RootedProjectMemberTests : IDisposable
         lines.Should().Contain("Class=Missing; " + drive + @"\Shared\Missing.cls");
         lines.Should().Contain(@"Module=Remote; \\host\share\x.bas");
     }
+
+    // #6005: a Save As that changes the root, between a share and a drive or two shares, keeps naming the same file.
+    // Written unchanged, the line would name a file under the new root. Only paths are compared: nothing is looked up.
+    [WindowsOnlyTheory]
+    [InlineData(@"\Shared\Util.bas", @"\\host\share\P", @"D:\P", @"\\host\share\Shared\Util.bas")]
+    [InlineData(@"\Shared\Util.bas", @"D:\P", @"\\host\share\P", @"D:\Shared\Util.bas")]
+    [InlineData(@"\Shared\Util.bas", @"\\host\share\P", @"\\other\share\P", @"\\host\share\Shared\Util.bas")]
+    [InlineData(@"\Shared\Util.bas", @"\\host\share\P", @"\\HOST\Share\Q", @"\Shared\Util.bas")]
+    [InlineData(@"\Shared\Util.bas", @"D:\P", @"d:\Q", @"\Shared\Util.bas")]
+    [InlineData(@"\\host\share\Util.bas", @"\\host\share\P", @"D:\P", @"\\host\share\Util.bas")]
+    public void A_root_relative_line_keeps_naming_its_file_when_a_Save_As_changes_the_root(
+        string written, string from, string to, string expected) =>
+        SerializedProject.RebasePath(written, from, to).Should().Be(expected);
 }

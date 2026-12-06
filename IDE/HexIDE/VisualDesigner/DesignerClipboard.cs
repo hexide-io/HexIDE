@@ -1,29 +1,23 @@
+using System;
 using System.Collections.Generic;
 using System.Linq;
 using Avalonia;
+using HexIDE.Runtime.BuiltinTypes;
 using HexIDE.Runtime.Components;
+using HexIDE.Runtime.ProjectElements;
 
 namespace HexIDE.VisualDesigner;
 
 internal static class DesignerClipboard
 {
     /// <summary>
-    /// A copied control, its contents, and where it was copied from.
-    ///
-    /// The container matters because copying is the one place a coordinate can silently change space. A
-    /// control inside a Frame records a Frame-relative Left; paste it onto the form and that number becomes
-    /// an absolute one, so the copy appears somewhere it was never put. Paste it back into the same Frame and
-    /// the number is still correct.
+    /// A copied control and its contents.
     /// </summary>
-    /// <param name="SourceContainer">
-    /// The model component this was copied out of — matched by reference, since four sibling controls can
-    /// share one name. Null when nothing had recorded a container, which is every control on a form the
-    /// designer built.
+    /// <param name="Origin">
+    /// The control's position in twips relative to its source container, using the smaller endpoints for a Line (#1480).
+    /// Only the roots of the copied selection contribute to the paste origin.
     /// </param>
-    /// <param name="SourceContainerOrigin">
-    /// That container's accumulated canvas origin, captured at copy time rather than looked up at paste time:
-    /// the clipboard outlives the form it was filled from, so by then the container may not exist to ask.
-    /// </param>
+    /// <param name="LineTwipsPerUnit">The source container's scale for a top-level Line, when supported.</param>
     /// <param name="UnknownProperties">
     /// Its properties HexIDE does not model, with the companion records they cite. Not in <paramref name="Properties"/>,
     /// which is only what the property bag holds, so a paste used to leave them behind (#1453).
@@ -35,29 +29,33 @@ internal static class DesignerClipboard
     internal record ClipboardEntry(
         IComponentClass BaseClass,
         IReadOnlyDictionary<PropertyClass, object?> Properties,
-        ComponentInstance? SourceContainer,
-        Point SourceContainerOrigin,
+        Point? Origin,
+        (double X, double Y)? LineTwipsPerUnit,
         IReadOnlyList<ClipboardEntry> Children,
         IReadOnlyList<ComponentInstance.UnknownRawProperty> UnknownProperties,
         IReadOnlyList<ComponentInstance.PreservedSubtree> PreservedChildren);
 
     private static IReadOnlyList<ClipboardEntry>? _contents;
+    private static IReadOnlyList<WeakReference<ComponentInstance>> _sources = [];
+    private static WeakReference<ProjectDefinition>? _sourceProject;
 
     public static IReadOnlyList<ClipboardEntry>? Contents => _contents;
 
+    // A name can be shared by several members of a control array, or reused by a pasted cut.
+    public static bool WasCopiedFrom(ComponentInstance instance) =>
+        _sources.Any(source => source.TryGetTarget(out var original) && ReferenceEquals(original, instance));
+
     /// <summary>
     /// The <c>Object =</c> lines of the form the contents came from: the libraries its controls are declared from. A
-    /// control HexIDE does not model names its class, not the OCX that holds it, so it can be pasted only into a form
-    /// that declares them too.
+    /// control HexIDE does not model names its class, not the OCX that holds it, so a paste that carries it brings the
+    /// source form's missing declarations as written (#1458).
     /// </summary>
     public static IReadOnlyList<string> SourceDeclarations { get; private set; } = [];
 
-    /// <summary>The <c>Object =</c> lines among a form's header lines.</summary>
-    public static IEnumerable<string> Declarations(IEnumerable<string> headerLines) =>
-        headerLines.Select(line => line.Trim())
-                   .Where(line => line.StartsWith("Object", System.StringComparison.OrdinalIgnoreCase));
+    public static bool IsFromProject(ProjectDefinition project) =>
+        _sourceProject is not null && _sourceProject.TryGetTarget(out var source) && ReferenceEquals(source, project);
 
-    public static void Set(IEnumerable<ComponentInstanceViewModel> components)
+    public static void Set(IEnumerable<ComponentInstanceViewModel> components, bool isCut = false)
     {
         var selection = components.ToList();
         var selected = new HashSet<ComponentInstance>(selection.Select(v => v.Instance));
@@ -72,27 +70,53 @@ internal static class DesignerClipboard
             return true;
         }
 
-        _contents = selection.Where(IsRoot).Select(Capture).ToList();
-        SourceDeclarations = selection.FirstOrDefault()?.Owner.FormDefinition is { } form
-            ? Declarations(form.HeaderLines).ToList()
+        _contents = selection.Where(IsRoot).Select(vm => Capture(vm, topLevel: true)).ToList();
+        _sources = isCut ? [] : selection.Select(vm => new WeakReference<ComponentInstance>(vm.Instance)).ToList();
+        var form = selection.FirstOrDefault()?.Owner.FormDefinition;
+        _sourceProject = form is null ? null : new WeakReference<ProjectDefinition>(form.Owner);
+        SourceDeclarations = form is not null
+            ? form.HeaderLines.Where(line => ObjectReference.TryParse(line, out _)).ToList()
             : [];
     }
 
-    private static ClipboardEntry Capture(ComponentInstanceViewModel vm)
+    private static ClipboardEntry Capture(ComponentInstanceViewModel vm, bool topLevel = false)
     {
         var children = new List<ClipboardEntry>();
         foreach (var child in vm.Instance.ContainedControls)
             if (vm.Owner.TryGetViewModel(child, out var childVm))
                 children.Add(Capture(childVm));
 
+        var instance = vm.Instance;
+        Point? origin = null;
+        (double X, double Y)? lineUnits = null;
+        if (topLevel && vm.IsLine)
+        {
+            (double X, double Y) units = (1, 1);
+            if (vm.Owner.FormDefinition is not { } form || DesignerClassCalls.LineTwipsPerUnit(form, instance, out units))
+            {
+                lineUnits = units;
+                origin = new Point(
+                    Math.Min(instance.GetPropertyOrDefault(VBProperties.X1Property),
+                        instance.GetPropertyOrDefault(VBProperties.X2Property)) * units.X,
+                    Math.Min(instance.GetPropertyOrDefault(VBProperties.Y1Property),
+                        instance.GetPropertyOrDefault(VBProperties.Y2Property)) * units.Y);
+            }
+        }
+        else if (topLevel && instance.BaseClass.Properties.Contains(VBProperties.LeftProperty)
+                          && instance.BaseClass.Properties.Contains(VBProperties.TopProperty))
+        {
+            origin = new Point(vm.RelativeLeft * VBScaleModeExtensions.PixelToTwips,
+                vm.RelativeTop * VBScaleModeExtensions.PixelToTwips);
+        }
+
         // A property snapshot rather than the instance: the copy is rebuilt from fresh instances at paste
         // time, which is also what stops a pasted container being handed the original's children by
         // reference.
         return new ClipboardEntry(
-            vm.Instance.BaseClass,
-            vm.Instance.GetAllSetProperties(),
-            vm.Instance.Container,
-            vm.ContainerBounds.Position,
+            instance.BaseClass,
+            instance.GetAllSetProperties(),
+            origin,
+            lineUnits,
             children,
             [.. vm.Instance.UnknownRawProperties],
             [.. vm.Instance.PreservedChildSubtrees]);
@@ -101,6 +125,8 @@ internal static class DesignerClipboard
     public static void Clear()
     {
         _contents = null;
+        _sources = [];
+        _sourceProject = null;
         SourceDeclarations = [];
     }
 }

@@ -107,6 +107,24 @@ public partial class FormEditView : UserControl
         if (DataContext is not FormEditViewModel vm)
             return;
 
+        if (e.Key is Key.Left or Key.Right or Key.Up or Key.Down)
+        {
+            var commandModifiers = Application.Current!.PlatformSettings!.HotkeyConfiguration.CommandModifiers;
+            var resize = e.KeyModifiers == KeyModifiers.Shift;
+            if (resize || e.KeyModifiers == commandModifiers)
+            {
+                var horizontal = e.Key is Key.Left or Key.Right;
+                var direction = e.Key is Key.Left or Key.Up ? -1 : 1;
+                e.Handled = vm.NudgeSelection(horizontal, direction, resize);
+            }
+            else if (e.KeyModifiers == KeyModifiers.None && vm.SelectedComponent is not null)
+            {
+                vm.SelectInArrowDirection(e.Key);
+                e.Handled = true;
+            }
+            return;
+        }
+
         // VB6's designer visits every indexed control, ignoring runtime properties and containment (#4211).
         var controls = vm.Components.Where(c => c.HasTabIndex).ToArray();
 
@@ -385,7 +403,7 @@ public partial class FormEditView : UserControl
                         var adorner = new ResizeAdorner { AllowedDirection = ResizeAdornerDirections.All & ~(ResizeAdornerDirections.Left | ResizeAdornerDirections.Top) };
                         // The handles sit on the frame, as VB6's do, and drag the frame's size. The form's Width and
                         // Height are its client's, so the frame's border, padding and caption row come off what is
-                        // dragged (#924). Measured at the start of each drag, since the caption row follows its font.
+                        // dragged (#924). Measured at the start of each drag, since BorderStyle changes the frame.
                         var chrome = new Size();
                         adorner.OnDragStarted = () =>
                         {

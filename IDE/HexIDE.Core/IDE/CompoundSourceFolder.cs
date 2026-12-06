@@ -451,6 +451,8 @@ internal sealed class CompoundSourceFolder(ICompoundFolderFormat format)
     private static byte[] ReadBounded(string path)
     {
         CheckAncestors(path);
+        // A FIFO would block in open, and a device be read until the limit (#6054).
+        HexIDE.IO.RegularFile.ThrowIfIrregular(path);
         using var stream = new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.Read);
         if (stream.Length > Limit) throw Conflict("File exceeds the synchronization byte limit", path);
         var bytes = new byte[checked((int)stream.Length)];

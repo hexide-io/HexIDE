@@ -166,6 +166,28 @@ its own hover, guarded formatting and format-on-save.
 - **WHEN** formatting is invoked on a read-only editor
 - **THEN** it refuses without editing the text and explains why
 
+### Requirement: Carried-file highlights and navigation
+
+A carried-file editor SHALL share the code window's document highlighting and navigation component.
+It SHALL request highlights, definitions and declarations only for an open language-server document
+and only when a claiming server advertises the corresponding capability.
+
+#### Scenario: Highlight occurrences in a carried file
+- **WHEN** the caret rests for 500 ms and a claiming server advertises document highlights
+- **THEN** the editor draws the returned ranges with the code window's renderer
+- **AND** moving the caret clears the highlights and cancels the previous request
+
+#### Scenario: Go to Definition or Go to Declaration
+- **WHEN** the developer invokes either command and a claiming server advertises its capability
+- **THEN** the editor uses the first returned location
+- **AND** it moves the caret, scrolls and focuses the editor for a location in the same file
+- **AND** it delegates other locations to the editor service to navigate within the loaded project files
+- **AND** the command works on read-only text without recording Last Position in the carried editor
+
+#### Scenario: No highlight or navigation providers
+- **WHEN** no claiming server advertises document highlights, definition or declaration
+- **THEN** the editor sends no highlight request and both Go to commands are disabled
+
 
 ### Requirement: Opt-in restart on project membership changes
 A server entry SHALL accept `restartOnProjectChange`, off by default. At the workspace-folder debounce,
@@ -591,15 +613,38 @@ is disposed. An absent `data` member SHALL remain absent when the diagnostic is 
 - **WHEN** a push or pull diagnostic carries an object, array, string, number, boolean or null as `data`
 - **THEN** serializing the retained diagnostic preserves the token's JSON spelling after the reply is disposed
 
+### Requirement: Pending diagnostics for carried files
+
+`get_diagnostics` SHALL name an open carried file by its document URI in the pending note when a running
+server claims it and the editor has received no diagnostics since it was opened or last edited (#6302).
+
+#### Scenario: A claimed carried file awaits a report
+- **GIVEN** a carried file opened in its editor with a running server that claims it
+- **WHEN** `get_diagnostics` is called before the first report arrives
+- **THEN** the pending note includes the file's URI
+- **WHEN** even an empty report arrives for that URI
+- **THEN** the file drops out of the pending note
+
+#### Scenario: No running server claims the carried file
+- **WHEN** `get_diagnostics` is called while a carried file is open without a running claimant
+- **THEN** the pending note omits its URI
+
 ### Requirement: Diagnostic tags style text
 The client SHALL advertise `publishDiagnostics.relatedInformation: true` and `tagSupport.valueSet: [1, 2]`.
 Unnecessary ranges SHALL have faded text and deprecated ranges SHALL have strikethrough text in the editor
 and diagnostics list messages. A Hint tagged Unnecessary SHALL have no editor squiggle (#5808).
 All other diagnostics SHALL keep their existing severity squiggle.
+The Diagnostics window SHALL NOT list or count a Hint tagged Unnecessary. `get_diagnostics` SHALL report it
+with its tags and say that the window leaves it out (#5813).
 
 #### Scenario: Both tags accompany a hint
 - **WHEN** a Hint diagnostic has tags 1 and 2
-- **THEN** its editor range and list message are faded and struck through, and it has no editor squiggle
+- **THEN** its editor range is faded and struck through with no squiggle, and the Diagnostics window omits it
+- **AND** `get_diagnostics` includes it with both tags and a note about the window
+
+#### Scenario: Both tags accompany a warning
+- **WHEN** a Warning diagnostic has tags 1 and 2
+- **THEN** its list message is faded and struck through, and the warning still counts in the Diagnostics window
 
 ### Requirement: Related diagnostic locations are navigable
 Diagnostic tooltips SHALL list each related location and message below the primary message. Locations

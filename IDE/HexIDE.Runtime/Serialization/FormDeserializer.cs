@@ -41,6 +41,9 @@ public class FormDeserializer
         ImageComponentClass.Instance,
         TextBoxComponentClass.Instance,
         TimerComponentClass.Instance,
+        DriveListBoxComponentClass.Instance,
+        DirListBoxComponentClass.Instance,
+        FileListBoxComponentClass.Instance,
         VScrollBarComponentClass.Instance,
         Components.InBox.TreeViewComponentClass.Instance,
     ];
@@ -151,8 +154,6 @@ public class FormDeserializer
         {
             var vb = new VbFrmFormatDeserializer();
             (rootComponent, code) = vb.Deserialize(source);
-            if (!rootComponent.Type.Equals("VB.Form", StringComparison.OrdinalIgnoreCase))
-                TabStripPersistence.Validate(rootComponent);
             headerLines = vb.HeaderLines;
             designerText = vb.DesignerText;
             // The parser no longer reports a raw Begin depth. It counted every Begin without knowing what
@@ -178,11 +179,10 @@ public class FormDeserializer
             rootComponent.OrderedRawProperties.Add(("PaletteMode", ["   PaletteMode     =   1  'UseZOrder"]));
 
         rootComponent.Type = rootType;
+        var useMissingSizes = UsesMeasuredMissingSizes(rootComponent);
 
-        // HexIDE's crash guard before recursive loading (#5937), not VB6's rule. For VB.Form, VB6 drops a control
-        // more than 24 levels below the form, depth 26 in this count (#5942, #5948, #6004). Other roots retain the
-        // guard: their VB6 limit is unmeasured (#6016). Count the form as 1, as LoadRecur does below.
-        const int maxComponentDepth = 100;
+        // VB6 drops a control more than 24 levels below every visual root (#5942, #5948, #6004, #6016).
+        // Count the root as 1, as LoadRecur does below, so level 25 is depth 26.
 
         // Nor is a form that holds another form, or a UserControl or PropertyPage block, which read as one. Loading it
         // put two forms in one model, and saving that threw (#1222). A stack rather than recursion: the nesting is the
@@ -194,18 +194,11 @@ public class FormDeserializer
         while (below.Count > 0)
         {
             var (child, parent, depth) = below.Pop();
-            if (rootComponent.Type == "VB.Form" && depth > FormNesting.MaxControlLevel + 1)
+            if (depth > FormNesting.MaxControlLevel + 1)
             {
                 parent.SubComponents.Remove(child);
                 dropped.Add(child);
                 continue;
-            }
-            if (depth > maxComponentDepth)
-            {
-                errorSink.LogError("Str.ProjectLoad.NestingTooDeep",
-                    "Control {0} is nested {1} levels deep. HexIDE loads forms nested at most {2} levels deep.",
-                    child.Name, depth, maxComponentDepth);
-                return null;
             }
             if ((componentsByTypeNames.TryGetValue(child.Type, out var childClass)
                     || extraComponents != null && extraComponents.TryGetValue(child.Type, out childClass))
@@ -218,17 +211,14 @@ public class FormDeserializer
                 below.Push((grandchild, child, depth + 1));
         }
 
-        if (rootComponent.Type == "VB.Form")
+        try
         {
-            try
-            {
-                TabStripPersistence.Validate(rootComponent);
-            }
-            catch (Exception ex)
-            {
-                errorSink.LogError("Str.ProjectLoad.ParseFailed", "Failed to parse form file: {0}", ex.Message);
-                return null;
-            }
+            TabStripPersistence.Validate(rootComponent);
+        }
+        catch (Exception ex)
+        {
+            errorSink.LogError("Str.ProjectLoad.ParseFailed", "Failed to parse form file: {0}", ex.Message);
+            return null;
         }
 
         dropped.Sort((left, right) => left.BeginLine.CompareTo(right.BeginLine));
@@ -436,6 +426,18 @@ public class FormDeserializer
             // Known properties whose value could not be read, kept as raw lines below.
             var unparsedKnownNames = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
             var readableNames = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+            List<string>? pendingDuplicateRecovery = null;
+            var recoveredTabIndex = false;
+
+            void KeepUnreadableProperty(string name, bool isDuplicate)
+            {
+                // Kept as written, so a save puts it back rather than losing it: for example,
+                // an invalid system colour outside &H80000000 to &H80000018.
+                unparsedKnownNames.Add(name);
+                if (isDuplicate)
+                    form.MarkUnfaithfulToSave(UnfaithfulSaveCause.UnreadableDuplicateProperty,
+                        $"Property {name} in {serializedComponent.Name} has an unreadable duplicate value.");
+            }
 
             var assignments = serializedComponent.PropertyAssignments.Count > 0
                 ? serializedComponent.PropertyAssignments
@@ -486,11 +488,7 @@ public class FormDeserializer
                     _ => null,
                 };
                 if (clientAxis is not null)
-                {
-                    if (parent is null && TryReadNumber(serializedProperty.Value, out var clientTwips))
-                        rootClientRect[clientAxis] = clientTwips;
                     propertyName = clientAxis;
-                }
                 else if (parent is null && propertyName is "Left" or "Top" or "Width" or "Height")
                 {
                     if (TryReadNumber(serializedProperty.Value, out var outerTwips))
@@ -538,8 +536,42 @@ public class FormDeserializer
                     continue; // unknown property — preserved verbatim by OrderedRawProperties loop below
 
                 var val = serializedProperty.Value;
+                var (rawText, sourceLine) = assignmentIndex < serializedComponent.PropertyValueTexts.Count
+                    ? serializedComponent.PropertyValueTexts[assignmentIndex] : default;
+                var isDuplicate = duplicatedNames.Contains(serializedProperty.Key);
+                var propertyType = propertyClass.PropertyType;
+                var refusedWord = isDuplicate && propertyType != typeof(string) && propertyType != typeof(bool)
+                    && IsRefusedDuplicateWord(rawText);
+                var readSuccessfully = true;
+                void InvalidValue()
+                {
+                    readSuccessfully = false;
+                    errorSink.LogError("Str.ProjectLoad.InvalidValue", "Property {0} in {1} had an invalid value.", serializedProperty.Key, serializedComponent.Name);
+                    // #4317 / oracle PR #4987 scopes the refused texts. Oracle PRs #6135 and #6145
+                    // cover failed lines in either order, duplicates with no readable line, and the four words.
+                    if (isDuplicate && !string.IsNullOrEmpty(rawText) && propertyType != typeof(string)
+                        && (propertyType != typeof(bool) || readableNames.Contains(serializedProperty.Key))
+                        && (refusedWord || rawText[0] == '"'
+                            || char.IsLetter(rawText[0]) && val is string text && !IsNonFiniteNumber(text)
+                            || rawText[0] == '&' && (propertyType == typeof(float) || propertyType == typeof(double))))
+                    {
+                        (pendingDuplicateRecovery ??= []).Add(serializedProperty.Key);
+                        recoveredTabIndex |= propertyClass == VBProperties.TabIndexProperty;
+                        return;
+                    }
+                    KeepUnreadableProperty(serializedProperty.Key, isDuplicate);
+                }
+                // ParseValue reads True and False as integers, which could reach geometry or an enum.
+                if (refusedWord)
+                {
+                    InvalidValue();
+                    continue;
+                }
+                if (clientAxis is not null && parent is null && TryReadNumber(val, out var clientTwips))
+                    rootClientRect[clientAxis] = clientTwips;
+
                 // Outside the measured six form styles, keep the raw line and its existing reader (#1596).
-                if (propertyClass == VBProperties.FormBorderStyleProperty && val is not (int and >= 0 and <= 5))
+                if (propertyClass == FormProperties.FormBorderStyleProperty && val is not (int and >= 0 and <= 5))
                 {
                     unparsedKnownNames.Add(propertyName);
                     continue;
@@ -553,32 +585,6 @@ public class FormDeserializer
                 {
                     val = 0;
                     LogPropertyNotSet(propertyName);
-                }
-                var (rawText, sourceLine) = assignmentIndex < serializedComponent.PropertyValueTexts.Count
-                    ? serializedComponent.PropertyValueTexts[assignmentIndex] : default;
-                var readSuccessfully = true;
-                void InvalidValue()
-                {
-                    readSuccessfully = false;
-                    errorSink.LogError("Str.ProjectLoad.InvalidValue", "Property {0} in {1} had an invalid value.", serializedProperty.Key, serializedComponent.Name);
-                    // #4317 / oracle PR #4987: recover only refused text after a readable line. VB6's
-                    // duplicate recovery for non-finite numeric words is unmeasured (#4988).
-                    if (readableNames.Contains(serializedProperty.Key) && !string.IsNullOrEmpty(rawText)
-                        && propertyClass.PropertyType != typeof(string)
-                        && (rawText[0] == '"'
-                            || char.IsLetter(rawText[0]) && val is string text && !IsNonFiniteNumber(text)
-                            || rawText[0] == '&' && (propertyClass.PropertyType == typeof(float)
-                                || propertyClass.PropertyType == typeof(double))))
-                    {
-                        form.LoadedWithErrors = true;
-                        return;
-                    }
-                    // Kept as written, so a save puts it back rather than losing it: for example,
-                    // an invalid system colour outside &H80000000 to &H80000018.
-                    unparsedKnownNames.Add(serializedProperty.Key);
-                    if (duplicatedNames.Contains(serializedProperty.Key))
-                        form.MarkUnfaithfulToSave(UnfaithfulSaveCause.UnreadableDuplicateProperty,
-                            $"Property {serializedProperty.Key} in {serializedComponent.Name} has an unreadable duplicate value.");
                 }
                 if (componentClass is MenuComponentClass
                     && (propertyClass == VBProperties.HelpContextIDProperty || propertyClass == MenuComponentClass.NegotiatePositionProperty))
@@ -798,6 +804,34 @@ public class FormDeserializer
                     readableNames.Add(serializedProperty.Key);
             }
 
+            bool ReadableOrMissing(string name) => readableNames.Contains(name) || !HasPropertyLine(serializedComponent, name);
+            var mayDefaultClientRectangle = useMissingSizes && parent is null && ReadableOrMissing("ClientWidth")
+                && ReadableOrMissing("ClientLeft") && ReadableOrMissing("ClientTop")
+                && ReadableOrMissing("BorderStyle") && HasMeasuredDefaultFrame(instance, serializedComponent);
+            var defaultHeightName = mayDefaultClientRectangle ? "ClientHeight"
+                : useMissingSizes && instance.Container is not null && componentClass is CommandButtonComponentClass ? "Height" : null;
+            var recoveredDefaultHeight = defaultHeightName is not null && pendingDuplicateRecovery is not null
+                && !readableNames.Contains(defaultHeightName)
+                && pendingDuplicateRecovery.Count(name => name.Equals(defaultHeightName, StringComparison.OrdinalIgnoreCase)) == 2
+                && serializedComponent.OrderedRawProperties.Count(p => p.Name.Equals(defaultHeightName, StringComparison.OrdinalIgnoreCase)) == 2;
+
+            // A later line can supply the value. Two unreadable ClientHeight or CommandButton Height lines
+            // can also recover with VB6's load defaults (#6147, #6152, oracle PR #6145). Other shapes keep the hold (#4317).
+            if (pendingDuplicateRecovery is not null)
+            {
+                foreach (var name in pendingDuplicateRecovery)
+                {
+                    if (readableNames.Contains(name) || recoveredDefaultHeight && name.Equals(defaultHeightName, StringComparison.OrdinalIgnoreCase))
+                        form.LoadedWithErrors = true;
+                    else
+                        KeepUnreadableProperty(name, isDuplicate: true);
+                }
+            }
+
+            if (mayDefaultClientRectangle && (recoveredDefaultHeight || ReadableOrMissing("ClientHeight")
+                && (!HasPropertyLine(serializedComponent, "ClientWidth") || !HasPropertyLine(serializedComponent, "ClientHeight"))))
+                NewFormClientRectangle.Apply(instance);
+
             // Style is known now even when it follows the record citations in the file.
             if (lastRecord is not null
                 && (componentClass is ListBoxComponentClass
@@ -931,6 +965,9 @@ public class FormDeserializer
                     instance.SetProperty(InheritedFontProperty, formFont);
             }
 
+            if (useMissingSizes && instance.Container is not null)
+                ApplyMissingControlSize(instance, serializedComponent, recoveredDefaultHeight);
+
             // The designer and runtime load the control's whole rows, and the next save writes that Height (#1655).
             if (componentClass is ComboBoxComponentClass
                 && instance.GetPropertyOrDefault(VBProperties.ComboStyleProperty) == VBComboStyle.SimpleCombo
@@ -939,12 +976,16 @@ public class FormDeserializer
                     SimpleComboHeights.Snap(instance.GetPropertyOrDefault(VBProperties.HeightProperty), comboMetrics));
 
             // Only saved lines participate: an absent TabIndex retains its class default (#4843).
+            // The parser's final entry can be a refused duplicate. The model then holds the last
+            // readable index, if the file had one.
             if (parent is not null
                 && (componentClass is not UserControlComponentClass userClass
                     || !userClass.Setting("InvisibleAtRuntime")
                     && (userClass.Setting("CanGetFocus", true) || userClass.Setting("ForwardFocus")))
-                && serializedComponent.Properties.Any(p =>
-                    p.Key.Equals("TabIndex", StringComparison.OrdinalIgnoreCase) && p.Value is int))
+                && (recoveredTabIndex
+                    ? instance.TryGetProperty(VBProperties.TabIndexProperty, out _)
+                    : serializedComponent.Properties.Any(p =>
+                        p.Key.Equals("TabIndex", StringComparison.OrdinalIgnoreCase) && p.Value is int)))
             {
                 if (componentClass.Properties.Contains(VBProperties.TabIndexProperty))
                     tabIndexes.Add((instance.GetPropertyOrDefault(VBProperties.TabIndexProperty),
@@ -1036,6 +1077,14 @@ public class FormDeserializer
         // where an out-of-range offset is filtered out of the blob dictionary AND fails to extract, so the
         // two counts used to agree at a number lower than the form actually cites.
         var citedBlobCount = citedOffsets.Length;
+        // MDI forms write the original designer header, so their dropped controls still cite records (#5313).
+        if (rootComponent.Type == "VB.MDIForm" && dropped.Count > 0)
+            foreach (var offset in FrxDeserializer.CitedOffsets(designerText).Except(citedOffsets))
+            {
+                citedBlobCount++;
+                if (frxBlobs?.TryGetValue(offset, out var blob) == true)
+                    capturedBlobs.Add(blob);
+            }
         // Kept on the model as well: the save path needs it to tell a companion this form referenced from
         // one it never did, and only the latter must survive a save that produces no blobs (#148).
         form.RecordCitedCompanionBlobCount(citedBlobCount);
@@ -1062,6 +1111,66 @@ public class FormDeserializer
         if (rootComponent.Type != "VB.Form")
             form.UpdateRootTypeName(rootComponent.Type);
         return form;
+    }
+
+    // VB6 SP6 IDE load and save measurements, oracle PRs #6226, #6236 and #6244 (#6152, #6147).
+    private static bool UsesMeasuredMissingSizes(VBSerializedComponent root)
+    {
+        if (root.Type != "VB.Form")
+            return false;
+
+        var scaleLines = 0;
+        foreach (var (name, _) in root.OrderedRawProperties)
+        {
+            switch (CanonicalPropertyName(name, FormComponentClass.Instance))
+            {
+                case "Left" or "Top" or "Width" or "Height":
+                    return false;
+                case "ScaleMode":
+                    scaleLines++;
+                    break;
+            }
+        }
+        return root.PropertyAssignments.Count(p => p.Key.Equals("ScaleMode", StringComparison.OrdinalIgnoreCase)
+            && TryReadNumber(p.Value, out var mode) && mode == (int)VBScaleMode.Twip) == scaleLines;
+    }
+
+    // VB6's 120, 465, 4560 and 3015 are a sizable frame's, with a title bar and no menu. Its other frames, a menu, and no
+    // title bar (no caption and no control box) gave other values (oracle PR #6247), which keep the existing handling (#6229).
+    private static bool HasMeasuredDefaultFrame(ComponentInstance root, VBSerializedComponent source) =>
+        root.GetPropertyOrDefault(FormProperties.FormBorderStyleProperty) is VBFormBorderStyle.Sizable or VBFormBorderStyle.SizableToolWindow
+        && !(string.IsNullOrEmpty(root.GetPropertyOrDefault(VBProperties.CaptionProperty))
+            && source.PropertyAssignments.Any(p => p.Key.Equals("ControlBox", StringComparison.OrdinalIgnoreCase)
+                && TryReadNumber(p.Value, out var controlBox) && controlBox == 0))
+        && !source.SubComponents.Any(child => child.Type.Equals("VB.Menu", StringComparison.OrdinalIgnoreCase));
+
+    private static bool HasPropertyLine(VBSerializedComponent source, string name) =>
+        source.OrderedRawProperties.Any(p => p.Name.Equals(name, StringComparison.OrdinalIgnoreCase));
+
+    private static void ApplyMissingControlSize(ComponentInstance instance, VBSerializedComponent source, bool recoveredHeight)
+    {
+        // Sizes in a loaded .frm are twips even inside a pixel PictureBox (#6226).
+        (double Width, double? Height)? defaults = instance.BaseClass switch
+        {
+            CommandButtonComponentClass or TextBoxComponentClass or FrameComponentClass or LabelComponentClass
+                or CheckBoxComponentClass or OptionButtonComponentClass or PictureBoxComponentClass
+                or ImageComponentClass or ShapeComponentClass => (1200, 480),
+            // A checkbox ListBox (Style 1) held other heights (oracle PR #6247); it keeps the existing handling (#6229).
+            ListBoxComponentClass when (VBLoader.RawNumber(instance, "Style") ?? 0) == 0 => (1200,
+                VBLoader.RawDouble(instance, "IntegralHeight") == 0 ? 480
+                    : ListBoxRowHeights.DefaultHeightTwips(instance.GetPropertyOrDefault(VBProperties.FontProperty))),
+            ComboBoxComponentClass when instance.GetPropertyOrDefault(VBProperties.ComboStyleProperty) == VBComboStyle.DropdownCombo => (1200, 315),
+            ComboBoxComponentClass when instance.GetPropertyOrDefault(VBProperties.ComboStyleProperty) == VBComboStyle.SimpleCombo => (1200, null),
+            HScrollBarComponentClass => (1275, 255),
+            VScrollBarComponentClass => (255, 1275),
+            _ => null,
+        };
+        if (defaults is not { } size)
+            return;
+        if (!HasPropertyLine(source, "Width"))
+            instance.SetProperty(VBProperties.WidthProperty, size.Width * TwipsToPixels);
+        if (size.Height is { } height && (recoveredHeight || !HasPropertyLine(source, "Height")))
+            instance.SetProperty(VBProperties.HeightProperty, height * TwipsToPixels);
     }
 
     /// <summary>
@@ -1100,6 +1209,18 @@ public class FormDeserializer
                 return spelling;
         }
         return componentClass.PropertiesByName.TryGetValue(name, out var property) ? property.Name : name;
+    }
+
+    private static bool IsRefusedDuplicateWord(string? rawText)
+    {
+        var word = rawText.AsSpan();
+        var comment = word.IndexOf('\'');
+        if (comment >= 0)
+            word = word[..comment].TrimEnd();
+        return word.Equals("True", StringComparison.OrdinalIgnoreCase)
+            || word.Equals("False", StringComparison.OrdinalIgnoreCase)
+            || word.Equals("NaN", StringComparison.OrdinalIgnoreCase)
+            || word.Equals("Infinity", StringComparison.OrdinalIgnoreCase);
     }
 
     private static bool IsNonFiniteNumber(string text)

@@ -1,13 +1,18 @@
 using System;
 using System.Collections.Generic;
 using System.Linq;
+using System.Reflection;
 using System.Threading;
+using Avalonia;
 using Avalonia.Controls;
+using Avalonia.Headless;
 using Avalonia.Interactivity;
 using Avalonia.LogicalTree;
+using Avalonia.Platform;
 using Avalonia.Threading;
 using HexIDE.Runtime;
 using HexIDE.Runtime.BuiltinControls;
+using HexIDE.Runtime.Debugging;
 using HexIDE.Runtime.Interpreter;
 using HexIDE.Runtime.ProjectElements;
 using HexIDE.Runtime.Serialization;
@@ -32,11 +37,11 @@ public class FormActivationTests
         public void LogError(string _) { }
     }
 
-    private static string Header(string name, bool controls = true) =>
+    private static string Header(string name, bool controls = true, int clientHeight = 3000) =>
         "VERSION 5.00\r\n"
       + $"Begin VB.Form {name} \r\n"
       + $"   Caption         =   \"{name}\"\r\n"
-      + "   ClientHeight    =   3000\r\n"
+      + $"   ClientHeight    =   {clientHeight}\r\n"
       + "   ClientWidth     =   4000\r\n"
       + (controls ? "   Begin VB.CommandButton Command1 \r\n"
       + "      Caption         =   \"Command1\"\r\n"
@@ -114,14 +119,15 @@ public class FormActivationTests
         }
     }
 
-    private static FormDefinition Form(ProjectDefinition project, string name, string code, bool controls = true) =>
-        new FormDeserializer().Deserialize(project, (Header(name, controls) + code).ReplaceLineEndings("\r\n"), new NullSink())!;
+    private static FormDefinition Form(ProjectDefinition project, string name, string code, bool controls = true, int clientHeight = 3000) =>
+        new FormDeserializer().Deserialize(project, (Header(name, controls, clientHeight) + code).ReplaceLineEndings("\r\n"), new NullSink())!;
 
     /// <summary>Run Form1, with Form2 in the project, as F5 does, and let its start run.</summary>
-    private static Run Start(string form1Code, bool logEvents = true, bool form2Controls = true)
+    private static Run Start(string form1Code, bool logEvents = true, bool form2Controls = true, int clientHeight = 3000,
+        Action<VBFormRuntime>? beforeShow = null)
     {
         var project = new ProjectDefinition(VBProjectType.EXE, "P");
-        var form1 = Form(project, "Form1", (logEvents ? Logged("f1") : "") + form1Code);
+        var form1 = Form(project, "Form1", (logEvents ? Logged("f1") : "") + form1Code, clientHeight: clientHeight);
         project.AddForm(form1);
         project.AddForm(Form(project, "Form2", Form2Code, form2Controls));
 
@@ -138,9 +144,11 @@ public class FormActivationTests
         VBWindowContext.CompileError += OnCompileError;
         var watch = Window.WindowOpenedEvent.AddClassHandler<VBFormRuntime>((w, _) => opened[w.Title ?? ""] = w);
         var cancel = new CancellationTokenSource();
-        _ = VBLoader.RunForm(form1, cancel.Token, out _);
+        var debugger = beforeShow is null ? null : new DebugController();
+        debugger?.Reset();
+        _ = VBLoader.RunForm(form1, cancel.Token, out var window, debugger);
         Pump();
-        return new Run
+        var run = new Run
         {
             Cancel = cancel,
             Printed = printed,
@@ -155,6 +163,23 @@ public class FormActivationTests
                 VBWindowContext.CompileError -= OnCompileError;
             },
         };
+        if (beforeShow is null)
+            return run;
+        try
+        {
+            debugger!.State.Should().Be(DebugState.Paused);
+            window.IsVisible.Should().BeFalse();
+            beforeShow(window);
+            debugger.Continue();
+            Pump();
+            return run;
+        }
+        catch
+        {
+            debugger!.Stop();
+            run.Dispose();
+            throw;
+        }
     }
 
     private static void Pump()
@@ -174,6 +199,66 @@ public class FormActivationTests
 
         run.Errors.Should().BeEmpty();
         run.Printed.Should().Equal(Started, "showing the window raises Resize once, as VB6 does, however the window settles");
+    }
+
+    // #5512 and the first Show in docs/vb6-fidelity-oracle/the-drawing-methods-line-pset-circle-cls-and-point.md.
+    // On the Windows desktop at 150%, both Resize handlers read the saved ScaleHeight of 3015 twips.
+    [AvaloniaFact]
+    public void A_scaled_startup_form_raises_one_Resize_when_the_platform_truncates_its_client_height()
+    {
+        using var run = StartScaledForm();
+        var window = run.Opened["Form1"];
+        run.Printed.Should().Equal("resize 3015", "activate");
+
+        ReportNativeHeight(window, 301, WindowResizeReason.Unspecified);
+        window.ExecuteSub("ProbeHeight");
+        Pump();
+
+        run.Errors.Should().BeEmpty();
+        run.Printed.Should().Equal("resize 3015", "activate", "height 3015");
+    }
+
+    private static Run StartScaledForm() => Start("""
+            Private Sub Form_Load()
+                Stop
+            End Sub
+            Private Sub Form_Resize()
+                Debug.Print "resize " & CStr(Me.ScaleHeight)
+            End Sub
+            Private Sub Form_Activate()
+                Debug.Print "activate"
+            End Sub
+            Private Sub ProbeHeight()
+                Debug.Print "height " & CStr(Me.ScaleHeight)
+            End Sub
+            """, logEvents: false, clientHeight: 3015, beforeShow: window => window.SetRenderScaling(1.5));
+
+    // #5512 asks to preserve native resizes. The one-device-pixel row records HexIDE's existing response;
+    // that drag has not been measured in VB6.
+    [AvaloniaTheory]
+    [InlineData(1)]
+    [InlineData(6)]
+    public void A_native_drag_after_scaled_startup_raises_one_Resize(int shrinkInDevicePixels)
+    {
+        using var run = StartScaledForm();
+        var window = run.Opened["Form1"];
+        ReportNativeHeight(window, 301, WindowResizeReason.Unspecified);
+        var before = run.Printed.Count;
+
+        ReportNativeHeight(window, 301 - shrinkInDevicePixels, WindowResizeReason.User);
+
+        run.Errors.Should().BeEmpty();
+        run.Since(before).Should().ContainSingle().Which.Should().StartWith("resize ");
+    }
+
+    private static void ReportNativeHeight(VBFormRuntime window, int devicePixels, WindowResizeReason reason)
+    {
+        var height = devicePixels / window.RenderScaling;
+        // Resize is internal in Avalonia 12; invoke the real headless platform implementation.
+        typeof(IWindowImpl).GetMethod("Resize", BindingFlags.Instance | BindingFlags.Public | BindingFlags.NonPublic)!
+            .Invoke(window.PlatformImpl, [new Size(window.ClientSize.Width, height), reason]);
+        Pump();
+        window.ClientSize.Height.Should().Be(height);
     }
 
     [AvaloniaFact]

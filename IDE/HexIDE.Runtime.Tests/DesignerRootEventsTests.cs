@@ -1,5 +1,6 @@
 using System.Linq;
 using HexIDE.Runtime.Components;
+using HexIDE.Runtime.Serialization;
 
 namespace HexIDE.Runtime.Tests;
 
@@ -13,8 +14,8 @@ namespace HexIDE.Runtime.Tests;
 public class DesignerRootEventsTests
 {
     // Each event as VB6's stub declares it, with the root's name before it, as the Procedure box writes it.
-    private static string[] Stubs(FormComponentClass root) =>
-        [.. root.Events.Select(e => $"Private Sub {root.Name}_{e.Name}("
+    private static string[] Stubs(ComponentBaseClass root, string? name = null) =>
+        [.. root.Events.Select(e => $"Private Sub {name ?? root.Name}_{e.Name}("
                                     + string.Join(", ", e.Arguments.Select(a => $"{a.DefaultName} As {a.Type}")) + ")")];
 
     [Fact]
@@ -86,6 +87,78 @@ public class DesignerRootEventsTests
         "Private Sub PropertyPage_Terminate()"
         );
 
+    // VB6 SP6 wrote these stubs in the code window (the oracle's "The VB library's FileListBox class").
+    [Fact]
+    public void A_FileListBox_has_VB6s_22_events_with_VB6s_arguments()
+        => Stubs(FileListBoxComponentClass.Instance, "File1").Should().Equal(
+            "Private Sub File1_Click()",
+            "Private Sub File1_DblClick()",
+            "Private Sub File1_DragDrop(Source As Control, X As Single, Y As Single)",
+            "Private Sub File1_DragOver(Source As Control, X As Single, Y As Single, State As Integer)",
+            "Private Sub File1_GotFocus()",
+            "Private Sub File1_KeyDown(KeyCode As Integer, Shift As Integer)",
+            "Private Sub File1_KeyPress(KeyAscii As Integer)",
+            "Private Sub File1_KeyUp(KeyCode As Integer, Shift As Integer)",
+            "Private Sub File1_LostFocus()",
+            "Private Sub File1_MouseDown(Button As Integer, Shift As Integer, X As Single, Y As Single)",
+            "Private Sub File1_MouseMove(Button As Integer, Shift As Integer, X As Single, Y As Single)",
+            "Private Sub File1_MouseUp(Button As Integer, Shift As Integer, X As Single, Y As Single)",
+            "Private Sub File1_OLECompleteDrag(Effect As Long)",
+            "Private Sub File1_OLEDragDrop(Data As DataObject, Effect As Long, Button As Integer, Shift As Integer, X As Single, Y As Single)",
+            "Private Sub File1_OLEDragOver(Data As DataObject, Effect As Long, Button As Integer, Shift As Integer, X As Single, Y As Single, State As Integer)",
+            "Private Sub File1_OLEGiveFeedback(Effect As Long, DefaultCursors As Boolean)",
+            "Private Sub File1_OLESetData(Data As DataObject, DataFormat As Integer)",
+            "Private Sub File1_OLEStartDrag(Data As DataObject, AllowedEffects As Long)",
+            "Private Sub File1_PathChange()",
+            "Private Sub File1_PatternChange()",
+            "Private Sub File1_Scroll()",
+            "Private Sub File1_Validate(Cancel As Boolean)");
+
+    // VB6 SP6 wrote these stubs in the code window (#164, oracle PR #6278).
+    [Fact]
+    public void A_DriveListBox_has_VB6s_16_events_with_VB6s_arguments()
+        => Stubs(Registered("VB.DriveListBox"), "Drive1").Should().Equal(
+            "Private Sub Drive1_Change()",
+            "Private Sub Drive1_DragDrop(Source As Control, X As Single, Y As Single)",
+            "Private Sub Drive1_DragOver(Source As Control, X As Single, Y As Single, State As Integer)",
+            "Private Sub Drive1_GotFocus()",
+            "Private Sub Drive1_KeyDown(KeyCode As Integer, Shift As Integer)",
+            "Private Sub Drive1_KeyPress(KeyAscii As Integer)",
+            "Private Sub Drive1_KeyUp(KeyCode As Integer, Shift As Integer)",
+            "Private Sub Drive1_LostFocus()",
+            "Private Sub Drive1_OLECompleteDrag(Effect As Long)",
+            "Private Sub Drive1_OLEDragDrop(Data As DataObject, Effect As Long, Button As Integer, Shift As Integer, X As Single, Y As Single)",
+            "Private Sub Drive1_OLEDragOver(Data As DataObject, Effect As Long, Button As Integer, Shift As Integer, X As Single, Y As Single, State As Integer)",
+            "Private Sub Drive1_OLEGiveFeedback(Effect As Long, DefaultCursors As Boolean)",
+            "Private Sub Drive1_OLESetData(Data As DataObject, DataFormat As Integer)",
+            "Private Sub Drive1_OLEStartDrag(Data As DataObject, AllowedEffects As Long)",
+            "Private Sub Drive1_Scroll()",
+            "Private Sub Drive1_Validate(Cancel As Boolean)");
+
+    [Fact]
+    public void A_DirListBox_has_VB6s_20_events_with_VB6s_arguments()
+        => Stubs(Registered("VB.DirListBox"), "Dir1").Should().Equal(
+            "Private Sub Dir1_Change()",
+            "Private Sub Dir1_Click()",
+            "Private Sub Dir1_DragDrop(Source As Control, X As Single, Y As Single)",
+            "Private Sub Dir1_DragOver(Source As Control, X As Single, Y As Single, State As Integer)",
+            "Private Sub Dir1_GotFocus()",
+            "Private Sub Dir1_KeyDown(KeyCode As Integer, Shift As Integer)",
+            "Private Sub Dir1_KeyPress(KeyAscii As Integer)",
+            "Private Sub Dir1_KeyUp(KeyCode As Integer, Shift As Integer)",
+            "Private Sub Dir1_LostFocus()",
+            "Private Sub Dir1_MouseDown(Button As Integer, Shift As Integer, X As Single, Y As Single)",
+            "Private Sub Dir1_MouseMove(Button As Integer, Shift As Integer, X As Single, Y As Single)",
+            "Private Sub Dir1_MouseUp(Button As Integer, Shift As Integer, X As Single, Y As Single)",
+            "Private Sub Dir1_OLECompleteDrag(Effect As Long)",
+            "Private Sub Dir1_OLEDragDrop(Data As DataObject, Effect As Long, Button As Integer, Shift As Integer, X As Single, Y As Single)",
+            "Private Sub Dir1_OLEDragOver(Data As DataObject, Effect As Long, Button As Integer, Shift As Integer, X As Single, Y As Single, State As Integer)",
+            "Private Sub Dir1_OLEGiveFeedback(Effect As Long, DefaultCursors As Boolean)",
+            "Private Sub Dir1_OLESetData(Data As DataObject, DataFormat As Integer)",
+            "Private Sub Dir1_OLEStartDrag(Data As DataObject, AllowedEffects As Long)",
+            "Private Sub Dir1_Scroll()",
+            "Private Sub Dir1_Validate(Cancel As Boolean)");
+
     [Fact]
     public void A_double_click_on_the_background_writes_the_roots_own_event()
     {
@@ -96,21 +169,30 @@ public class DesignerRootEventsTests
 
     // VB6 SP6 pointer measurements: oracle PR #4460, recorded in #4411.
     [Theory]
-    [InlineData(typeof(PictureBoxComponentClass), "Click")]
-    [InlineData(typeof(LabelComponentClass), "Click")]
-    [InlineData(typeof(CommandButtonComponentClass), "Click")]
-    [InlineData(typeof(CheckBoxComponentClass), "Click")]
-    [InlineData(typeof(OptionButtonComponentClass), "Click")]
-    [InlineData(typeof(ListBoxComponentClass), "Click")]
-    [InlineData(typeof(ImageComponentClass), "Click")]
-    [InlineData(typeof(TextBoxComponentClass), "Change")]
-    [InlineData(typeof(ComboBoxComponentClass), "Change")]
-    [InlineData(typeof(HScrollBarComponentClass), "Change")]
-    [InlineData(typeof(VScrollBarComponentClass), "Change")]
-    [InlineData(typeof(FrameComponentClass), "DragDrop")]
-    [InlineData(typeof(TimerComponentClass), "Timer")]
-    [InlineData(typeof(ShapeComponentClass), null)]
-    [InlineData(typeof(LineComponentClass), null)]
-    public void A_control_declares_its_measured_double_click_event(Type type, string? expected) =>
-        ((ComponentBaseClass)Activator.CreateInstance(type)!).DesignerDoubleClickEvent.Should().Be(expected);
+    [InlineData("VB.PictureBox", "Click")]
+    [InlineData("VB.Label", "Click")]
+    [InlineData("VB.CommandButton", "Click")]
+    [InlineData("VB.CheckBox", "Click")]
+    [InlineData("VB.OptionButton", "Click")]
+    [InlineData("VB.ListBox", "Click")]
+    [InlineData("VB.FileListBox", "Click")]
+    [InlineData("VB.Image", "Click")]
+    [InlineData("VB.TextBox", "Change")]
+    [InlineData("VB.ComboBox", "Change")]
+    [InlineData("VB.HScrollBar", "Change")]
+    [InlineData("VB.VScrollBar", "Change")]
+    [InlineData("VB.DriveListBox", "Change")]
+    [InlineData("VB.DirListBox", "Change")]
+    [InlineData("VB.Frame", "DragDrop")]
+    [InlineData("VB.Timer", "Timer")]
+    [InlineData("VB.Shape", null)]
+    [InlineData("VB.Line", null)]
+    public void A_control_declares_its_measured_double_click_event(string type, string? expected) =>
+        Registered(type).DesignerDoubleClickEvent.Should().Be(expected);
+
+    private static ComponentBaseClass Registered(string type)
+    {
+        FormDeserializer.TryGetComponentClass(type, out var component).Should().BeTrue("{0} is a modelled class", type);
+        return component!;
+    }
 }

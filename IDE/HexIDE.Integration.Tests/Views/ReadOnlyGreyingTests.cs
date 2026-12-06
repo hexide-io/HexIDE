@@ -439,6 +439,7 @@ public class ReadOnlyGreyingTests : IDisposable
         selector.SelectedIndex = 0;
         selector.SelectedIndex = rdcore ? 5 : 2;
         await WaitForConditionalEvaluation(view);
+        selector.IsVisible.Should().BeTrue();
         var windowsBranch = !rdcore || OperatingSystem.IsWindows() ||
             (OperatingSystem.IsMacOS() && !windowsOnly);
         var grey = ((ISolidColorBrush)view.FindResource("InactiveCodeTextBrush")!).Color;
@@ -448,6 +449,65 @@ public class ReadOnlyGreyingTests : IDisposable
             .Should().Contain(c => c != grey);
         ConditionalCompiler.Preprocess(vm.BufferBody, CompilationConstants.ForProject(project, windowsOnly)).InactiveLines
             .Should().Equal(windowsBranch ? new LineRange(4, 4) : new LineRange(2, 2));
+    }
+
+    [AvaloniaFact]
+    public async Task Contributed_rdproj_modules_wait_for_server_greying()
+    {
+        var themes = new ThemeService();
+        using var scope = TheIdesThemes(themes);
+        var project = new ProjectDefinition(VBProjectType.EXE, "P")
+        {
+            AbsolutePath = System.IO.Path.GetFullPath("P.rdproj"),
+            ContributedBy = "rdcore",
+        };
+        var module = new ModuleDefinition(project, "Module1", ModuleKind.StandardModule);
+        module.UpdateCode("#If False Then\nDebug.Print 1\n#Else\nDebug.Print 2\n#End If\n");
+        var editor = Show(MakeViewModel().Initialize(module));
+        var view = (CodeEditorView)windows.Last().Content!;
+        await WaitForConditionalEvaluation(view);
+
+        var grey = ((ISolidColorBrush)view.FindResource("InactiveCodeTextBrush")!).Color;
+        ColoursOn(editor, LineOf(editor, "Debug.Print 1")).Should().NotBeEmpty().And.NotContain(grey);
+    }
+
+    [AvaloniaFact]
+    public async Task Contributed_rdproj_modules_hide_the_conditional_selector()
+    {
+        var themes = new ThemeService();
+        using var scope = TheIdesThemes(themes);
+        var project = new ProjectDefinition(VBProjectType.EXE, "P")
+        {
+            AbsolutePath = System.IO.Path.GetFullPath("P.rdproj"),
+            ContributedBy = "rdcore",
+        };
+        var module = new ModuleDefinition(project, "Module1", ModuleKind.StandardModule);
+        module.UpdateCode("#If False Then\nDebug.Print 1\n#End If\n");
+        Show(MakeViewModel().Initialize(module));
+        var view = (CodeEditorView)windows.Last().Content!;
+        await WaitForConditionalEvaluation(view);
+
+        view.FindControl<ComboBox>("ConditionalTargetCombo")!.IsVisible.Should().BeFalse();
+    }
+
+    [AvaloniaFact]
+    public async Task VB6_projects_named_rdproj_keep_the_conditional_selector_and_greying()
+    {
+        var themes = new ThemeService();
+        using var scope = TheIdesThemes(themes);
+        var project = new ProjectDefinition(VBProjectType.EXE, "P")
+        {
+            AbsolutePath = System.IO.Path.GetFullPath("P.rdproj"),
+        };
+        var module = new ModuleDefinition(project, "Module1", ModuleKind.StandardModule);
+        module.UpdateCode("#If False Then\nDebug.Print 1\n#End If\n");
+        var editor = Show(MakeViewModel().Initialize(module));
+        var view = (CodeEditorView)windows.Last().Content!;
+        await WaitForConditionalEvaluation(view);
+
+        view.FindControl<ComboBox>("ConditionalTargetCombo")!.IsVisible.Should().BeTrue();
+        var grey = ((ISolidColorBrush)view.FindResource("InactiveCodeTextBrush")!).Color;
+        ColoursOn(editor, LineOf(editor, "Debug.Print 1")).Should().NotBeEmpty().And.OnlyContain(c => c == grey);
     }
 
     [AvaloniaTheory]

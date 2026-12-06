@@ -135,10 +135,12 @@ Two behaviours of RDCore's adapter affect these commands. Both were measured aga
   `disconnect` wait behind the request that runs the program. In a loop that ran for about 7 s, Break's
   `pause` was answered only when the loop finished. No `stopped` event followed, and the program ran to its
   end ([#2976](https://github.com/hexide-io/HexIDE/pull/2976)). End still ends a program that never
-  finishes. RDCore doesn't answer its `disconnect`, so HexIDE stops waiting after 5 s and closes the
-  connection, then ends the adapter's process tree if it hasn't exited 5 s later. With an endless loop, the
+  finishes. RDCore doesn't answer its `disconnect`. Before #6222, HexIDE stopped waiting after 5 s and closed
+  the connection, and ended the adapter's process tree if it hadn't exited 5 s later. With an endless loop, the
   adapter and its host process were gone 10.1 s after End
-  ([#2980](https://github.com/hexide-io/HexIDE/issues/2980)).
+  ([#2980](https://github.com/hexide-io/HexIDE/issues/2980)). HexIDE now stops waiting once 1 s passes with no
+  reply and no incoming message, still within End's 5 s
+  ([the DAP session lifetime](dap-client.md#asynchronous-sessions)). That hasn't been measured with RDCore.
 - **Set Next Statement can land somewhere other than the target line.** RDCore moves to the first statement
   of the stopped procedure at or after the target line. So it refuses a line below the stopped procedure,
   and moves a line above it to that procedure's first statement. RDCore's own probe, reported in #2964,
@@ -211,13 +213,18 @@ directory, environment, adapter id and `launch` arguments. Its executable and wo
 since there is no file for them to be relative to; the working directory is the executable's folder when none is given.
 
 The project is described to the add-in as `IProjectAccess` describes it, with its `StartupObject` too: `"Sub Main"`, the
-startup form's name, or null.
+startup form's name, or null. Its `HexIdeSection` is the project file's `[HexIDE]` section as it was read when the
+project loaded, each key with its value, so a launch can claim only the projects that name it, such as those with
+`Targets=RDCore` (#6223). The decision is the add-in's, as HexIDE acts on none of those values. They're the file's text,
+so whoever wrote the file chose them. Keys compare case-insensitively, a key written twice keeps its first value, and a
+project not read from a `.vbp` has none.
 
 Nothing runs because an add-in is installed or a project opens. Whether a launch runs the project is asked as the Run menu
 opens and when a run of it starts. For whether F5 can start an add-in project with its chosen or default launch, its answer is kept
 until what it is told of the project changes (its name, file, startup object, references, or its members and their names
-and files), so it is never asked at each edit. Its configuration is asked for only when a run of it starts. That is under
-the session's cancellation, and End before the session has started ends it even if the add-in never looks at its token.
+and files; its `[HexIDE]` section is read only as the project loads), so it is never asked at each edit. Its
+configuration is asked for only when a run of it starts. That is under the session's cancellation, and End before the
+session has started ends it even if the add-in never looks at its token.
 The session is then the same as a launch file's: one at a time, with the project's saved gutter marks, and conditions
 refused in the configuration.
 
@@ -228,11 +235,17 @@ the project, the status bar reports it once per project in the session and F5 us
 
 The usual default is the interpreter for projects it runs. For a project opened by an add-in, F5 defaults to
 that same add-in's first registered debug launch, when it offers one that runs the project (#4111).
+**The first F5 asks (#5917)** when the interpreter runs the project and a contributed launch says it runs it too. It
+lists In the IDE, chosen to begin with, and each such launch, as F5 Runs names them. The answer is kept as if it had
+been chosen under F5 Runs, so later F5s run it without asking. Cancel starts nothing and keeps nothing, so the next F5
+asks again. A profile's `defaultRunner` that runs the project answers in the question's place.
 The status bar names the default launch and points to Run > F5 Runs once per project in a session.
 **Run > F5 Runs** lists each contributed launch that runs the startup project, with the current choice checked.
 In the IDE appears if the IDE's own run engine can start the project or In the IDE is already its stored choice.
-The choice is per project and per user, kept in the `.user.hexproj` sidecar as `runWith` by the add-in's id and the
-launch's title. Choosing In the IDE records an empty `runWith` value. An absent `runWith` leaves the default in effect.
+The choice is per project and per user, kept in the user's profile by the project file's full path, as the add-in's id
+and the launch's title. Choosing In the IDE records an empty value, and no choice leaves the default in effect. It isn't
+kept in the `.user.hexproj` sidecar, which sits beside the project where a download can carry it: a shipped sidecar's
+`runWith` would choose F5's runner for the user (#5922). One an older version wrote there is left in place, unread.
 **Run > Start Once With** runs a launch once without changing what F5 runs, and is shown while an add-in offers a launch
 for the startup project. F5 Runs is also shown while the project has a choice whose launch is gone.
 

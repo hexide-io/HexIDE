@@ -94,9 +94,11 @@ internal static class FormFrame
     }
 
     // Win32 truncates DIPs to physical pixels; retain our assignment only inside that rounding margin (#4995).
-    public static double WindowSize(Window window, bool vertical)
+    public static double WindowSize(Window window, bool vertical) =>
+        WindowSize(window, vertical, vertical ? window.Height : window.Width);
+
+    internal static double WindowSize(Window window, bool vertical, double actual)
     {
-        var actual = vertical ? window.Height : window.Width;
         if (states.TryGetValue(window, out var state)
             && (vertical ? state.WindowHeight : state.WindowWidth) is { } recorded
             && Math.Abs(actual - recorded) * window.RenderScaling < 1)

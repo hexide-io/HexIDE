@@ -42,6 +42,7 @@ public class ViewLocator : IDataTemplate
         Register<ProjectToolViewModel, ProjectToolView>();
         Register<FormLayoutToolViewModel, FormLayoutToolView>();
         Register<PropertiesToolViewModel, PropertiesToolView>();
+        Register<ProcedureAttributesViewModel, ProcedureAttributesView>();
         Register<AddProcedureViewModel, AddProcedureView>();
         Register<LanguageRevertGateViewModel, LanguageRevertGateView>();
         Register<OptionsViewModel, OptionsView>();
@@ -59,6 +60,7 @@ public class ViewLocator : IDataTemplate
         Register<AddinConsentDialogViewModel, AddinConsentDialog>();
         Register<AddinRevokedNoticeViewModel, AddinRevokedNotice>();
         Register<LanguageServerLaunchViewModel, LanguageServerLaunchView>();
+        Register<ChooseRunnerViewModel, ChooseRunnerView>();
         Register<WorkspaceArtifactConsentViewModel, WorkspaceArtifactConsentView>();
         Register<WorkspaceArtifactPageViewModel, WorkspaceArtifactPageView>();
         Register<ServerChatToolsPageViewModel, ServerChatToolsPageView>();

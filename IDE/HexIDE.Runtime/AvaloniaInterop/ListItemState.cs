@@ -77,16 +77,14 @@ internal sealed class ListItemState
         return (items, values);
     }
 
-    // An ItemData entry, as vb6.exe reads it (part of #5127; SP6 native and p-code, oracle PRs #5130 and #5155):
-    // spaces, tabs, CRs and LFs are skipped, then at most one sign that the digits follow directly, then
-    // decimal digits up to the first character that isn't one, wrapping past a Long. Anything else reads 0: "abc",
-    // "", "&H10", "x5", "+ 8", "+-7" and "--9" all did.
+    // An ItemData entry, as vb6.exe reads it (part of #5127; SP6 native and p-code, oracle PRs #5130, #5155 and #6134):
+    // spaces, tabs, CRs, LFs, vertical tabs and form feeds are skipped, then at most one sign that the digits
+    // follow directly, then decimal digits up to the first character that isn't one, wrapping past a Long.
+    // Anything else reads 0: "abc", "", "&H10", "x5", "+ 8", "+-7" and "--9" all did.
     private static int ReadData(string text)
     {
         var at = 0;
-        while (at < text.Length && text[at] is ' ' or '\t' or '\r' or '\n') at++;
-        // A vertical tab or a form feed here wasn't measured.
-        if (at < text.Length && text[at] is '\v' or '\f') throw Refused();
+        while (at < text.Length && text[at] is ' ' or '\t' or '\r' or '\n' or '\v' or '\f') at++;
         var negative = false;
         if (at < text.Length && text[at] is '+' or '-')
             negative = text[at++] == '-';

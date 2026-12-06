@@ -147,6 +147,10 @@ leading-dot assignments to those fields inside `With`, with or without `Let`. Qu
 such as `s.Scale = 2.5` and `Let s.Scale = 2.5` are syntax errors, as is a field declared `PSet(2) As Byte`.
 See the [native and p-code measurements in #5873](https://github.com/hexide-io/HexIDE/issues/5873).
 
+Both grammars accept a continued line after a member dot in reads and calls, or after a dictionary
+bang on its own continued line. `L c! _` followed by `k` remains a syntax error because the attached
+bang is a Single type character. See the [native and p-code measurements in #5871](https://github.com/hexide-io/HexIDE/issues/5871).
+
 **VB6 source-limit warnings (#3203).** The bundled server warns on a logical line's 25th continuation,
 counting each additional 1,023-character piece of a long physical line as a continuation, and on every physical
 line over 1,023 characters. The notices explain VB6's refusal or piece-reading behaviour, including split-token
@@ -160,6 +164,13 @@ See the [measured edges](vb6-fidelity-oracle/long-lines-line-continuations-and-l
 The server parses VB6 source with the full ANTLR4 grammar on every change. Syntax errors surface as red
 wavy underlines. Hovering one shows its message, with any other message overlapping it
 ([#451](https://github.com/hexide-io/HexIDE/issues/451)); `get_diagnostics` reads them too.
+
+The server skips a parse when the input, after conditional compilation, exceeds 1,000,000 characters.
+It reports one diagnostic giving the input's character count and the cap. A code-dense input of
+1,000,145 characters took about 0.8 s against the 2 s budget, and one of 2,300,014 characters took
+about 2 s. [#5842 parse measurements](https://github.com/hexide-io/HexIDE/issues/5842#issuecomment-7352487979).
+Support for larger inputs is tracked in [#6193](https://github.com/hexide-io/HexIDE/issues/6193).
+A parse that outlasts the 2 s budget keeps running after the server abandons it, and the document's next revision waits for it rather than starting another ([#6192](https://github.com/hexide-io/HexIDE/issues/6192)).
 
 **What works:** precise error spans on the offending token; ANTLR messages prettified into VB6-style text
 by `VbErrorMessages.Prettify()`; squiggles cleared on close. A whole VB6 file is accepted, and nothing is
@@ -552,8 +563,16 @@ nothing. What only the server process knows is:
   when SLL bails — on a genuine syntax error, or on VB6's call-vs-array ambiguity. That fallback is the
   single largest determinant of how long an analysis took, and until this channel existed it was reported
   to nobody.
+  Within the SLL stage, the decisions that look ahead across a whole argument list are predicted in LL.
+  In pure SLL each level of call nesting multiplied their cost by about 15, so a call nested five deep took
+  minutes ([#6207](https://github.com/hexide-io/HexIDE/issues/6207)).
 - **Whether the wall-clock budget expired.** When it does, the previously published diagnostics are kept.
   On the wire that is an unchanged diagnostic set, which looks identical to a file nobody edited.
+  An abandoned parse runs on because ANTLR can't be stopped mid-parse. The document's next revision
+  waits for it within its own budget, so only one parse per document can run at a time (#6192). A revision
+  that still finds it running at the deadline isn't parsed later, even once typing stops, so its document
+  keeps an older text's diagnostics until the next edit. Parsing the newest revision once the slot frees is
+  [#6193](https://github.com/hexide-io/HexIDE/issues/6193)'s.
 - **A document refused rather than analysed** — a ranged content change against a server advertising Full
   sync is refused and the document evicted. On the wire, an empty diagnostic array; indistinguishable from
   a file with nothing wrong.

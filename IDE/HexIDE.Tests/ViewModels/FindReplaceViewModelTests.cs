@@ -27,20 +27,23 @@ public partial class FindReplaceViewModelTests
     private readonly IWindowManager _windowManager = Substitute.For<IWindowManager>();
     private readonly IDocumentDockService _documentDockService = Substitute.For<IDocumentDockService>();
 
-    private FindReplaceViewModel CreateSut()
+    private FindReplaceViewModel CreateSut(FindProjectDocuments? projects = null)
     {
         var localization = Substitute.For<ILocalizationService>();
         localization.GetString("Str.FindReplace.Msg.TitleFind").Returns("Find");
         localization.GetString("Str.FindReplace.Msg.TitleReplace").Returns("Replace");
         localization.GetString("Str.FindReplace.Msg.ScopeCurrentModule").Returns("Current Module");
         localization.GetString("Str.FindReplace.Msg.ScopeAllOpenDocuments").Returns("All Open Documents");
-        localization.GetString("Str.FindReplace.Msg.NotFound").Returns("The search text '{0}' was not found.");
+        localization.GetString("Str.FindReplace.Msg.SearchTextNotFound").Returns("Search text is not found");
         localization.GetString("Str.FindReplace.Msg.WrapDown")
             .Returns("End of search scope has been reached; do you want to continue from the beginning?");
         localization.GetString("Str.FindReplace.Msg.WrapUp")
             .Returns("Beginning of search scope has been reached; do you want to continue from the end?");
         localization.GetString("Str.FindReplace.Msg.RegionSearched").Returns("The specified region has been searched.");
-        localization.GetString("Str.FindReplace.Msg.ReplacementsMade").Returns("{0} replacement(s) made.");
+        localization.GetString("Str.FindReplace.Msg.RegionSearchedOneReplacement")
+            .Returns("The specified region has been searched. 1 replacement was made.");
+        localization.GetString("Str.FindReplace.Msg.RegionSearchedReplacements")
+            .Returns("The specified region has been searched. {0} replacements were made.");
         localization.GetString("Str.FindReplace.Msg.ReadOnlyTextOnly").Returns("Protected only: {0}");
         localization.GetString("Str.FindReplace.Msg.ReplacementsSkippingReadOnlyText").Returns("{0} replaced; {1} skipped.");
         localization.GetString("Str.FindReplace.Msg.InvalidPattern").Returns("Invalid pattern string");
@@ -49,7 +52,7 @@ public partial class FindReplaceViewModelTests
             .Returns("There is nothing here for Find to search.");
         _windowManager.MessageBox(Arg.Any<string>(), Arg.Any<string>(), MessageBoxButtons.YesNo,
             MessageBoxIcon.Question).Returns(MessageBoxResult.Yes);
-        return new(_windowManager, _documentDockService, localization);
+        return new(_windowManager, _documentDockService, localization, projects);
     }
 
     /// <summary>
@@ -168,9 +171,8 @@ public partial class FindReplaceViewModelTests
     }
 
     // Measured in VB6 IDE SP6: #704 and docs/vb6-fidelity-oracle/find-next-where-the-next-search-starts.md.
-    // The "aaa"/"aa" row is not VB6's second answer: no match starts at or past offset 2, so VB6 asks before
-    // wrapping a module search and stops a project search where it began (#5307). HexIDE wraps back to offset 0
-    // without either, and the row pins only that the second search never finds the overlapping match at offset 1.
+    // The "aaa"/"aa" row keeps the first match at offset 0 after the second press reports that the project
+    // search has ended (#5307). No match starts at or past offset 2, and the overlapping match at offset 1 is skipped.
     // Pattern matching uses VB6's wildcard syntax (#5312).
     [AvaloniaTheory]
     [InlineData("abab", "ab", false, 2)]
@@ -191,6 +193,9 @@ public partial class FindReplaceViewModelTests
 
         editor.SelectionStart.Should().Be(expected);
         editor.SelectionLength.Should().Be(pattern ? (search == "a" ? 1 : 2) : search.Length);
+        if (text == "aaa" && search == "aa")
+            _windowManager.Received(1).MessageBox("The specified region has been searched.", null,
+                MessageBoxButtons.Ok, MessageBoxIcon.Warning);
     }
 
     [AvaloniaTheory]
@@ -387,7 +392,7 @@ public partial class FindReplaceViewModelTests
         var codeStart = FormWithCommand1.IndexOf("Private Sub", StringComparison.Ordinal);
         editor.Document.Text.Should().Be(
             FormWithCommand1[..codeStart] + FormWithCommand1[codeStart..].Replace("Command1", "cmdOK"));
-        _windowManager.Received(1).MessageBox("2 replaced; 2 skipped.", "Replace",
+        _windowManager.Received(1).MessageBox("2 replaced; 2 skipped.", null,
             MessageBoxButtons.Ok, MessageBoxIcon.Information);
     }
 
@@ -430,7 +435,7 @@ public partial class FindReplaceViewModelTests
 
         sut.ReplaceAllCommand.Execute(null);
 
-        _windowManager.Received(1).MessageBox($"0 replaced; {(allDocuments ? 3 : 1)} skipped.", "Replace",
+        _windowManager.Received(1).MessageBox($"0 replaced; {(allDocuments ? 3 : 1)} skipped.", null,
             MessageBoxButtons.Ok, MessageBoxIcon.Information);
         editor.Document.Text.Should().Be(FormWithCommand1);
         other.Document.Text.Should().NotContain("Changed");
@@ -473,7 +478,7 @@ public partial class FindReplaceViewModelTests
 
         sut.ReplaceAllCommand.Execute(null);
 
-        _windowManager.Received(1).MessageBox(pattern ? "0 replaced; 2 skipped." : "0 replaced; 1 skipped.", "Replace",
+        _windowManager.Received(1).MessageBox(pattern ? "0 replaced; 2 skipped." : "0 replaced; 1 skipped.", null,
             MessageBoxButtons.Ok, MessageBoxIcon.Information);
     }
 
@@ -986,8 +991,8 @@ public partial class FindReplaceViewModelTests
         editor.SelectionStart.Should().Be(expected is null ? 0 : text.IndexOf(expected, StringComparison.Ordinal));
         editor.SelectionLength.Should().Be(expected?.Length ?? 0);
         if (expected is null)
-            _windowManager.Received().MessageBox("The search text '" + pattern + "' was not found.", "Find",
-                MessageBoxButtons.Ok, MessageBoxIcon.Information);
+            _windowManager.Received().MessageBox("Search text is not found", null,
+                MessageBoxButtons.Ok, MessageBoxIcon.Warning);
     }
 
     [AvaloniaTheory]
@@ -1265,11 +1270,8 @@ public partial class FindReplaceViewModelTests
         sut.FindNextCommand.Execute(null);
 
         other.SelectionLength.Should().Be(0);
-        _windowManager.Received(1).MessageBox(
-            Arg.Is<string>(s => s.Contains("needle")),
-            Arg.Any<string>(),
-            Arg.Any<MessageBoxButtons>(),
-            Arg.Any<MessageBoxIcon>());
+        _windowManager.Received(1).MessageBox("Search text is not found",
+            null, MessageBoxButtons.Ok, MessageBoxIcon.Warning);
     }
 
     [AvaloniaFact]
@@ -1288,10 +1290,25 @@ public partial class FindReplaceViewModelTests
         active.Document.Text.Should().Be("beta here");
         other.Document.Text.Should().Be("beta there, beta everywhere");
         _windowManager.Received(1).MessageBox(
-            "3 replacement(s) made.",
-            Arg.Any<string>(),
-            Arg.Any<MessageBoxButtons>(),
-            Arg.Any<MessageBoxIcon>());
+            "The specified region has been searched. 3 replacements were made.",
+            null, MessageBoxButtons.Ok, MessageBoxIcon.Information);
+    }
+
+    [AvaloniaFact]
+    public async Task ReplaceAll_AllOpenDocuments_NoMatchesUsesTheIdeTitle()
+    {
+        using var editor = CreateMockEditor("alpha");
+        SetOpenDocuments(editor);
+        var sut = CreateSut();
+        sut.Scope = FindScope.AllOpenDocuments;
+        sut.SearchText = "beta";
+        sut.ReplaceText = "gamma";
+
+        await sut.ReplaceAllAsync();
+
+        editor.Document.Text.Should().Be("alpha");
+        await _windowManager.Received(1).MessageBox("Search text is not found",
+            null, MessageBoxButtons.Ok, MessageBoxIcon.Warning);
     }
 
     [AvaloniaFact]
@@ -1323,20 +1340,22 @@ public partial class FindReplaceViewModelTests
     // --- Not found ---
 
     [AvaloniaFact]
-    public void FindNext_NotFound_ShowsMessageBox()
+    public async Task FindNext_NotFound_ShowsMessageBox()
     {
-        var editor = CreateMockEditor("Hello World");
+        using var editor = CreateMockEditor("Sub Main\n s = \"abab\"\nEnd Sub");
         SetActiveEditor(editor);
         var sut = CreateSut();
-        sut.SearchText = "xyz";
+        sut.Scope = FindScope.CurrentModule;
+        sut.SearchText = "zz";
 
-        sut.FindNextCommand.Execute(null);
+        await sut.FindNextAsync();
 
-        _windowManager.Received(1).MessageBox(
-            Arg.Is<string>(s => s.Contains("xyz")),
-            Arg.Any<string>(),
-            Arg.Any<MessageBoxButtons>(),
-            Arg.Any<MessageBoxIcon>());
+        await _windowManager.Received(1).MessageBox(
+            "End of search scope has been reached; do you want to continue from the beginning?",
+            null, MessageBoxButtons.YesNo, MessageBoxIcon.Question);
+        await _windowManager.Received(1).MessageBox("Search text is not found",
+            null, MessageBoxButtons.Ok, MessageBoxIcon.Warning);
+        _windowManager.ReceivedCalls().Should().HaveCount(2);
     }
 
     // --- MainViewViewModel delegation ---
@@ -1415,6 +1434,19 @@ public partial class FindReplaceViewModelTests
         // The case the old hard cast to CodeEditorViewModel refused outright.
         sut.FindInCodeCommand.CanExecute(null).Should().BeTrue();
         sut.FindNextInCodeCommand.CanExecute(null).Should().BeTrue();
+    }
+
+    [AvaloniaFact]
+    public void Find_replace_fixture_restores_the_program_output_handlers()
+    {
+        var before = RunningProgram.WrittenHandlers;
+        using (var fixture = new FindReplaceViewModelTests())
+        {
+            _ = CreateMainViewViewModel(Substitute.For<IFindReplaceService>());
+            RunningProgram.WrittenHandlers.Should().NotBeSameAs(before, "the main view subscribes to program output");
+        }
+
+        RunningProgram.WrittenHandlers.Should().BeSameAs(before);
     }
 
     private static MainViewViewModel CreateMainViewViewModel(IFindReplaceService findReplace)
@@ -1560,7 +1592,7 @@ public partial class FindReplaceViewModelTests
         localization.GetString("Str.FindReplace.Msg.WrapUp").Returns(up);
         localization.GetString("Str.FindReplace.Msg.RegionSearched").Returns(searched);
         localization.GetString("Str.FindReplace.Msg.TitleFind").Returns("Find");
-        localization.GetString("Str.FindReplace.Msg.NotFound").Returns("The search text '{0}' was not found.");
+        localization.GetString("Str.FindReplace.Msg.SearchTextNotFound").Returns("Search text is not found");
         var explorer = new ProjectToolViewModel(new HexIDE.Debugging.RunScope(), _findProjects, Substitute.For<IEventBus>(),
             Substitute.For<IProjectService>(), _findEditors, localization);
         FindReplaceViewModel? shown = null;
@@ -1638,7 +1670,8 @@ public partial class FindReplaceViewModelTests
                 document.SelectionStart.Should().Be(first + 5);
                 document.SelectionLength.Should().Be(0);
                 await _windowManager.Received(1).MessageBox(down, null, MessageBoxButtons.YesNo, MessageBoxIcon.Question);
-                await _windowManager.Received(1).MessageBox("The search text 'zz' was not found.", "Find", MessageBoxButtons.Ok, MessageBoxIcon.Information);
+                await _windowManager.Received(1).MessageBox("Search text is not found",
+                    null, MessageBoxButtons.Ok, MessageBoxIcon.Warning);
                 _windowManager.ReceivedCalls().Count(c => c.GetMethodInfo().Name == "MessageBox").Should().Be(2);
                 return;
             }
@@ -1719,6 +1752,336 @@ public partial class FindReplaceViewModelTests
             case 32: sut.UsePatternMatching = true; break;
         }
         await Press(row is 12 or 13 ? 3 : 2);
+    }
+
+    // #6167, docs/vb6-fidelity-oracle/find-next-where-the-next-search-starts.md, A1 and A2.
+    [AvaloniaTheory]
+    [InlineData(FindDirection.Down)]
+    [InlineData(FindDirection.Up)]
+    public async Task ReplaceAll_SelectedText_ReportsTheCountWithoutPrompting(FindDirection direction)
+    {
+        const string source = "s = \"abab\"\ns = \"ab\"";
+        var document = new SearchRangeDocument(source)
+        {
+            SelectionLength = source.Length,
+            CaretOffset = direction == FindDirection.Down ? source.Length : 0
+        };
+        SetActiveEditor(document);
+        var sut = CreateSut();
+        sut.ShowReplace = true;
+        sut.Scope = FindScope.SelectedText;
+        sut.Direction = direction;
+        sut.SearchText = "ab";
+        sut.ReplaceText = "X";
+
+        await sut.ReplaceAllAsync();
+
+        document.Document.Text.Should().Be("s = \"XX\"\ns = \"X\"");
+        await _windowManager.Received(1).MessageBox("The specified region has been searched. 3 replacements were made.",
+            null, MessageBoxButtons.Ok, MessageBoxIcon.Information);
+        _windowManager.ReceivedCalls().Should().ContainSingle();
+    }
+
+    // #6190, docs/vb6-fidelity-oracle/find-next-where-the-next-search-starts.md, N1.
+    [AvaloniaFact]
+    public async Task ReplaceAll_SelectedText_NoMatchesShowsOnlyNotFound()
+    {
+        const string source = "s = \"abab\"\ns = \"ab\"";
+        var document = new SearchRangeDocument(source)
+        {
+            SelectionLength = source.Length,
+            CaretOffset = source.Length
+        };
+        SetActiveEditor(document);
+        var sut = CreateSut();
+        sut.ShowReplace = true;
+        sut.Scope = FindScope.SelectedText;
+        sut.SearchText = "zz";
+        sut.ReplaceText = "X";
+
+        await sut.ReplaceAllAsync();
+
+        document.Document.Text.Should().Be(source);
+        await _windowManager.Received(1).MessageBox("Search text is not found",
+            null, MessageBoxButtons.Ok, MessageBoxIcon.Warning);
+        _windowManager.ReceivedCalls().Should().ContainSingle();
+    }
+
+    // #6190, docs/vb6-fidelity-oracle/find-next-where-the-next-search-starts.md, N2.
+    [AvaloniaFact]
+    public async Task ReplaceAll_CurrentProject_NoMatchesShowsOnlyNotFound()
+    {
+        var project = SearchProject("P");
+        const string source = "Sub Main\n s = \"abab\"\nEnd Sub";
+        using var editor = CreateMockEditor("").Initialize(SearchModule(project, "Module1", source));
+        SearchModule(project, "Module2", "'ab");
+        SearchModule(project, "Module3", "'ab");
+        SetOpenDocuments(editor);
+        var sut = CreateSut(ProjectDocuments());
+        sut.ShowReplace = true;
+        sut.Scope = FindScope.CurrentProject;
+        sut.SearchText = "zz";
+        sut.ReplaceText = "X";
+
+        await sut.ReplaceAllAsync();
+
+        editor.BufferBody.ReplaceLineEndings().Should().Be(source.ReplaceLineEndings());
+        await _windowManager.Received(1).MessageBox("Search text is not found",
+            null, MessageBoxButtons.Ok, MessageBoxIcon.Warning);
+        _windowManager.ReceivedCalls().Should().ContainSingle();
+    }
+
+    // #5307, docs/vb6-fidelity-oracle/find-next-where-the-next-search-starts.md, R1, R2, R4–R6.
+    [AvaloniaTheory]
+    [InlineData(1, FindDirection.Down, false, MessageBoxResult.Yes, "abX", "XX", "2 replacements were made.")]
+    [InlineData(2, FindDirection.Down, false, MessageBoxResult.No, "abX", "abX", "1 replacement was made.")]
+    [InlineData(4, FindDirection.Down, true, MessageBoxResult.Yes, "XX", "XX", "2 replacements were made.")]
+    [InlineData(5, FindDirection.Down, true, MessageBoxResult.No, "XX", "XX", "2 replacements were made.")]
+    [InlineData(6, FindDirection.Up, false, MessageBoxResult.Yes, "Xab", "XX", "2 replacements were made.")]
+    [InlineData(0, FindDirection.Up, false, MessageBoxResult.No, "Xab", "Xab", "1 replacement was made.")]
+    public async Task ReplaceAll_AsksAtScopeEnd(int row, FindDirection direction, bool moduleStart,
+        MessageBoxResult answer, string atPrompt, string after, string count)
+    {
+        const string source = "Sub Main\n s = \"abab\"\nEnd Sub";
+        var document = new SearchRangeDocument(source);
+        var sut = CreateSut();
+        SetActiveEditor(document);
+        sut.ShowReplace = true;
+        sut.Scope = FindScope.CurrentModule;
+        sut.Direction = direction;
+        sut.SearchText = "ab";
+        sut.ReplaceText = "X";
+        document.CaretOffset = moduleStart ? 0 : source.IndexOf("abab", StringComparison.Ordinal) + 2;
+        string? textAtPrompt = null;
+        _windowManager.MessageBox(Arg.Any<string>(), Arg.Any<string?>(), MessageBoxButtons.YesNo,
+            MessageBoxIcon.Question).Returns(_ =>
+        {
+            textAtPrompt = document.Document.Text;
+            return answer;
+        });
+
+        await sut.ReplaceAllAsync();
+
+        await _windowManager.Received(1).MessageBox(direction == FindDirection.Down
+                ? "End of search scope has been reached; do you want to continue from the beginning?"
+                : "Beginning of search scope has been reached; do you want to continue from the end?",
+            null, MessageBoxButtons.YesNo, MessageBoxIcon.Question);
+        textAtPrompt.Should().Be(source.Replace("abab", atPrompt), $"row {row}");
+        document.Document.Text.Should().Be(source.Replace("abab", after));
+        await _windowManager.Received(1).MessageBox($"The specified region has been searched. {count}",
+            null, MessageBoxButtons.Ok, MessageBoxIcon.Information);
+        _windowManager.ReceivedCalls().Count(c => c.GetMethodInfo().Name == "MessageBox").Should().Be(2);
+        if (answer == MessageBoxResult.Yes)
+        {
+            document.Document.UndoStack.Undo();
+            document.Document.Text.Should().Be(source);
+        }
+    }
+
+    // #6167, find-next-where-the-next-search-starts.md, B2 to B6: nothing replaced before the prompt. VB6 still asks,
+    // even with nothing in the module matching (B3, B4). No then gives no message at all, and Yes with nothing to
+    // replace gives the not-found message. A selected match is left for the wrap, whichever end holds the caret.
+    [AvaloniaTheory]
+    [InlineData(2, "ab", "end", MessageBoxResult.No, null)]
+    [InlineData(3, "zz", "at 2", MessageBoxResult.Yes, "Search text is not found")]
+    [InlineData(4, "zz", "at 2", MessageBoxResult.No, null)]
+    [InlineData(5, "ab", "selected, caret at its end", MessageBoxResult.No, null)]
+    [InlineData(6, "ab", "selected, caret at its start", MessageBoxResult.No, null)]
+    public async Task ReplaceAll_NothingReplacedBeforeThePrompt(int row, string searchText, string start,
+        MessageBoxResult answer, string? message)
+    {
+        const string source = "Sub Main\n s = \"abab\"\nEnd Sub";
+        var document = new SearchRangeDocument(source);
+        var at2 = source.IndexOf("abab", StringComparison.Ordinal) + 2;
+        switch (start)
+        {
+            case "end": document.CaretOffset = at2 + 2; break;
+            case "at 2": document.CaretOffset = at2; break;
+            case "selected, caret at its end":
+                document.SelectionStart = at2; document.SelectionLength = 2; document.CaretOffset = at2 + 2; break;
+            default:
+                document.SelectionStart = at2; document.SelectionLength = 2; document.CaretOffset = at2; break;
+        }
+        SetActiveEditor(document);
+        var sut = CreateSut();
+        sut.ShowReplace = true;
+        sut.Scope = FindScope.CurrentModule;
+        sut.SearchText = searchText;
+        sut.ReplaceText = "X";
+        _windowManager.MessageBox(Arg.Any<string>(), Arg.Any<string?>(), MessageBoxButtons.YesNo,
+            MessageBoxIcon.Question).Returns(answer);
+
+        await sut.ReplaceAllAsync();
+
+        document.Document.Text.Should().Be(source, $"row B{row}");
+        await _windowManager.Received(1).MessageBox(
+            "End of search scope has been reached; do you want to continue from the beginning?",
+            null, MessageBoxButtons.YesNo, MessageBoxIcon.Question);
+        var boxes = _windowManager.ReceivedCalls().Where(c => c.GetMethodInfo().Name == "MessageBox")
+            .Select(c => (string)c.GetArguments()[0]!).ToList();
+        boxes.Should().HaveCount(message is null ? 1 : 2, $"row B{row}");
+        if (message is not null)
+        {
+            boxes[1].Should().Be(message);
+            await _windowManager.Received(1).MessageBox(message, null, MessageBoxButtons.Ok, MessageBoxIcon.Warning);
+        }
+    }
+
+    // #6190, docs/vb6-fidelity-oracle/find-next-where-the-next-search-starts.md, C1 to C5: Replace All leaves the
+    // selected match for the wrap.
+    [AvaloniaTheory]
+    [InlineData(1, FindDirection.Up, true, MessageBoxResult.No, "Xab", "1 replacement was made.")]
+    [InlineData(2, FindDirection.Up, true, MessageBoxResult.Yes, "XX", "2 replacements were made.")]
+    [InlineData(3, FindDirection.Up, false, MessageBoxResult.No, "Xab", "1 replacement was made.")]
+    [InlineData(4, FindDirection.Down, true, MessageBoxResult.Yes, "XX", "2 replacements were made.")]
+    [InlineData(5, FindDirection.Down, false, MessageBoxResult.Yes, "XX", "2 replacements were made.")]
+    public async Task ReplaceAll_SelectedMatchIsLeftForTheWrap(int row, FindDirection direction, bool findNext,
+        MessageBoxResult answer, string after, string count)
+    {
+        const string source = "Sub Main\n s = \"abab\"\nEnd Sub";
+        var at2 = source.IndexOf("abab", StringComparison.Ordinal) + 2;
+        var document = new SearchRangeDocument(source)
+        {
+            CaretOffset = direction == FindDirection.Up ? at2 + 2 : at2
+        };
+        SetActiveEditor(document);
+        var sut = CreateSut();
+        sut.ShowReplace = true;
+        sut.Scope = FindScope.CurrentModule;
+        sut.Direction = direction;
+        sut.SearchText = "ab";
+        sut.ReplaceText = "X";
+        if (findNext)
+            await sut.FindNextAsync();
+        else
+        {
+            document.SelectionStart = at2;
+            document.SelectionLength = 2;
+        }
+        document.SelectionStart.Should().Be(at2, $"row C{row}");
+        document.SelectionLength.Should().Be(2, $"row C{row}");
+        string? textAtPrompt = null;
+        _windowManager.MessageBox(Arg.Any<string>(), Arg.Any<string?>(), MessageBoxButtons.YesNo,
+            MessageBoxIcon.Question).Returns(_ =>
+        {
+            textAtPrompt = document.Document.Text;
+            return answer;
+        });
+
+        await sut.ReplaceAllAsync();
+
+        await _windowManager.Received(1).MessageBox(direction == FindDirection.Up
+                ? "Beginning of search scope has been reached; do you want to continue from the end?"
+                : "End of search scope has been reached; do you want to continue from the beginning?",
+            null, MessageBoxButtons.YesNo, MessageBoxIcon.Question);
+        textAtPrompt.Should().Be(direction == FindDirection.Up ? source.Replace("abab", "Xab") : source, $"row C{row}");
+        document.Document.Text.Should().Be(source.Replace("abab", after), $"row C{row}");
+        await _windowManager.Received(1).MessageBox($"The specified region has been searched. {count}",
+            null, MessageBoxButtons.Ok, MessageBoxIcon.Information);
+        _windowManager.ReceivedCalls().Should().HaveCount(2);
+    }
+
+    // B5 and B6: Replace All leaves a selected match for the wrap, so only Yes replaces it. Up was measured
+    // in C1 and C3 (#6190).
+    [AvaloniaTheory]
+    [InlineData(FindDirection.Down, false)]
+    [InlineData(FindDirection.Up, true)]
+    public async Task ReplaceAll_CurrentProcedure_StaysInProcedureAndLeavesTheSelectedMatchForTheWrap(
+        FindDirection direction, bool pattern)
+    {
+        const string source = "Sub Main\n s = \"abab\"\nEnd Sub\nSub Other\n t = \"ab\"\nEnd Sub";
+        var document = new SearchRangeDocument(source);
+        var first = source.IndexOf("abab", StringComparison.Ordinal);
+        var range = new HexIDE.Lsp.Messages.Range(new(0, 0), new(2, 7));
+        document.Symbols = [new("Main", HexIDE.Lsp.Messages.SymbolKind.Method, range, range)];
+        document.CaretOffset = first + 2;
+        SetActiveEditor(document);
+        var sut = CreateSut();
+        sut.Scope = FindScope.CurrentProcedure;
+        sut.Direction = direction;
+        sut.UsePatternMatching = pattern;
+        sut.SearchText = pattern ? "[a]b" : "ab";
+        sut.ReplaceText = "LongReplacement";
+        await sut.FindNextAsync();
+        document.SelectionStart.Should().Be(direction == FindDirection.Down ? first + 2 : first);
+        document.SelectionLength.Should().Be(2);
+        var answer = new TaskCompletionSource<MessageBoxResult>();
+        _windowManager.MessageBox(Arg.Any<string>(), Arg.Any<string?>(), MessageBoxButtons.YesNo,
+            MessageBoxIcon.Question).Returns(answer.Task);
+
+        var replace = sut.ReplaceAllAsync();
+
+        const string atPrompt = "abab";
+        document.Document.Text.Should().Be(source.Replace("abab", atPrompt));
+        replace.IsCompleted.Should().BeFalse();
+        document.Document.IsInUpdate.Should().BeFalse();
+        answer.SetResult(MessageBoxResult.Yes);
+        await replace;
+
+        document.Document.Text.Should().Be(source.Replace("abab", "LongReplacementLongReplacement"));
+        document.Document.UndoStack.Undo();
+        document.Document.Text.Should().Be(source);
+    }
+
+    [AvaloniaFact]
+    public async Task ReplaceAll_EndsAnAlreadyWrappedSearch()
+    {
+        var document = new SearchRangeDocument("abab");
+        document.CaretOffset = 2;
+        SetActiveEditor(document);
+        var sut = CreateSut();
+        sut.Scope = FindScope.CurrentModule;
+        sut.SearchText = sut.ReplaceText = "ab";
+        await sut.FindNextAsync();
+        await sut.FindNextAsync();
+        document.SelectionStart.Should().Be(0);
+
+        await sut.ReplaceAllAsync();
+        _windowManager.ClearReceivedCalls();
+        await sut.FindNextAsync();
+
+        document.SelectionStart.Should().Be(2);
+        _windowManager.ReceivedCalls().Should().BeEmpty();
+    }
+
+    // #5307, docs/vb6-fidelity-oracle/find-next-where-the-next-search-starts.md, R7 and R8.
+    [AvaloniaTheory]
+    [InlineData(MessageBoxResult.Yes)]
+    [InlineData(MessageBoxResult.No)]
+    public async Task ReplaceOne_ReplacesBeforeAskingToWrap(MessageBoxResult answer)
+    {
+        const string source = "Sub Main\n s = \"abab\"\nEnd Sub";
+        var document = new SearchRangeDocument(source);
+        var first = source.IndexOf("abab", StringComparison.Ordinal);
+        document.CaretOffset = first + 2;
+        SetActiveEditor(document);
+        var sut = CreateSut();
+        sut.ShowReplace = true;
+        sut.Scope = FindScope.CurrentModule;
+        sut.SearchText = "ab";
+        sut.ReplaceText = "X";
+        string? textAtPrompt = null;
+        _windowManager.MessageBox(Arg.Any<string>(), Arg.Any<string?>(), MessageBoxButtons.YesNo,
+            MessageBoxIcon.Question).Returns(_ =>
+        {
+            textAtPrompt = document.Document.Text;
+            return answer;
+        });
+
+        await sut.FindNextAsync();
+        document.SelectionStart.Should().Be(first + 2);
+        document.SelectionLength.Should().Be(2);
+        await sut.ReplaceOneAsync();
+
+        var expected = source.Replace("abab", "abX");
+        textAtPrompt.Should().Be(expected);
+        document.Document.Text.Should().Be(expected);
+        document.SelectionStart.Should().Be(answer == MessageBoxResult.Yes ? first : first + 2);
+        document.SelectionLength.Should().Be(answer == MessageBoxResult.Yes ? 2 : 0);
+        await _windowManager.Received(1).MessageBox(
+            "End of search scope has been reached; do you want to continue from the beginning?",
+            null, MessageBoxButtons.YesNo, MessageBoxIcon.Question);
+        _windowManager.ReceivedCalls().Count(c => c.GetMethodInfo().Name == "MessageBox").Should().Be(1);
     }
 
     // Measured in docs/vb6-fidelity-oracle/find-next-where-the-next-search-starts.md:

@@ -7,6 +7,10 @@ library boundary, asynchronous launch/inspection sessions, and explicit JSON-con
 run-control routing and remote Locals/Call Stack presentation.
 Optional shared capture makes wire traffic and process diagnostics available to inspector and export consumers.
 
+> **Not yet met:** #696's decision has the first F5 ask which runner to use in any project two can run. Only the
+> slice where the interpreter would otherwise be F5's default is built (#5917). A project only add-ins run, which two
+> launches claim, still starts its own add-in's first launch without asking (#6238).
+
 ## Requirements
 
 ### Requirement: Schema-derived protocol coverage
@@ -29,15 +33,22 @@ availability. A checksum mismatch SHALL fail even when availability is optional.
 
 ### Requirement: DAP stream framing and envelopes
 
-The client SHALL send and receive UTF-8 DAP messages with Content-Length byte-stream framing. It SHALL
-reject malformed envelopes and invalid, duplicate, missing or oversized Content-Length headers, and SHALL
-bound the header size. It SHALL retain unknown response and event fields.
+The client SHALL send and receive UTF-8 DAP messages framed by Content-Length, bound the header size,
+reject malformed envelopes and invalid, duplicate, missing or oversized Content-Length, and retain
+unknown response and event fields. The reader SHALL accept LF or CRLF header lines. Only CRLF CRLF SHALL
+end a block. The reader SHALL skip lines other than Content-Length and capture them together, preserving
+line endings in retained bodies. Skipped text SHALL count toward the header cap.
 
 #### Scenario: A message arrives in fragments
 
 - **WHEN** a valid header or multibyte JSON body arrives in multiple reads
 - **THEN** the client assembles exactly one complete message before interpreting it
 - **AND** bytes belonging to a following message remain available to that message
+
+#### Scenario: An adapter writes plain text to its output
+
+- **WHEN** an adapter writes a line of plain text before a valid frame
+- **THEN** the client records the skipped text in the capture and delivers the frame
 
 #### Scenario: A new capability appears
 
@@ -222,6 +233,21 @@ failure or cancellation within a bounded startup deadline.
 - **THEN** the client configures breakpoints and completes the handshake without waiting for launch first
 - **AND** breakpoint verification responses remain available to the caller
 
+### Requirement: Source breakpoint line compatibility
+
+The client SHALL include the legacy `lines` array alongside `breakpoints` in every `setBreakpoints`
+request. Both arrays SHALL represent the same line numbers in the same order.
+
+#### Scenario: Run To Cursor adds a temporary line
+
+- **WHEN** a live replacement includes a temporary breakpoint
+- **THEN** both arrays end with its line
+
+#### Scenario: Clearing a source's breakpoints
+
+- **WHEN** a source's breakpoints are cleared
+- **THEN** both arrays are empty
+
 ### Requirement: Stop-scoped asynchronous inspection
 The session SHALL preserve remote thread/frame IDs, source information and variable references and SHALL
 reject inspection results belonging to a different session or expired stop. Consumers SHALL be able to
@@ -241,15 +267,20 @@ stop; an uncertain resume cancellation or timeout SHALL fault and release the se
 - **THEN** the session remains at that new stop after the response
 
 ### Requirement: Observable session lifetime
-The session SHALL expose bounded ordered updates and raw events, including output. A full update queue
-SHALL await room outside the snapshot lock, preserving order and backpressuring the connection. Consumers
-SHALL drain updates independently of DAP responses. Program termination SHALL remain distinct from adapter
-process completion. Disconnect SHALL request debuggee termination and release ownership even on failure,
-with process diagnostics retained.
+The session SHALL expose bounded, ordered updates and raw events, including output. A full queue SHALL
+await room outside the snapshot lock and backpressure the connection. Consumers SHALL drain updates
+independently of responses. Program termination and adapter process completion SHALL be distinct.
+Disconnect SHALL request debuggee termination, retain process diagnostics and release ownership even
+on failure. An unanswered disconnect SHALL end after a bounded quiet wait with a capture note.
 
 #### Scenario: Adapter remains alive after program termination
 - **WHEN** the program terminates but the adapter still awaits disconnect
 - **THEN** the session reports the program ended and can explicitly disconnect and await owned cleanup
+
+#### Scenario: An adapter never answers disconnect
+- **WHEN** the reply wait expires without a disconnect response
+- **THEN** the client abandons the request and closes the adapter's input through the usual cleanup path
+- **AND** the capture records the missing reply as a note and mentions any unconfirmed debuggee termination
 
 ### Requirement: Batched IDE updates
 The IDE SHALL apply waiting session updates in order in one UI dispatch per batch and join consecutive
@@ -283,8 +314,11 @@ F5 SHALL honor an explicit user choice, including the interpreter, first. Otherw
 `defaultRunner` when the named launch is registered and claims the project. If that profile launch is missing
 or does not claim the project, the status bar SHALL report it once per project in a session and F5 SHALL use the
 usual default. The usual default SHALL be the interpreter for projects it runs or, for a project whose type
-came from an add-in, that same add-in's first registered launch when it runs the project. Applying a profile default
-SHALL leave the user sidecar and project files untouched. The status bar SHALL name the default launch and direct
+came from an add-in, that same add-in's first registered launch when it runs the project. When the usual default would
+be the interpreter and a contributed launch also runs the project, the first F5 SHALL ask which to use instead (this
+slice of #696's decision; see the note under Purpose), listing In the IDE first, and SHALL keep the answer as the
+project's stored choice. Cancelling SHALL start nothing and keep nothing. Applying a profile default SHALL leave the
+user sidecar and project files untouched. The status bar SHALL name the default launch and direct
 the user to Run > F5 Runs once per project in a session. Run > F5 Runs SHALL list every contributed launch
 that runs the startup project, with the effective choice checked. It SHALL list In the IDE only if the IDE's
 own run engine can start the project or In the IDE is the project's stored choice. The choice SHALL be remembered
@@ -301,8 +335,14 @@ whether or not the add-in heeds its cancellation.
 
 #### Scenario: An add-in offers a launch
 - **GIVEN** the stock profile and an interpreter startup project with no stored choice
-- **WHEN** an add-in contributes a launch that runs the project
-- **THEN** F5 still runs the interpreter, and F5 Runs and Start Once With list the launch
+- **WHEN** an add-in contributes a launch that runs the project and the user presses F5
+- **THEN** F5 asks whether to run it in the IDE or with the launch, and F5 Runs and Start Once With list the launch
+- **AND** the answer is kept as the stored choice, and later F5s run it without asking
+
+#### Scenario: The first F5's question is cancelled
+- **GIVEN** an interpreter startup project with no stored choice that a contributed launch runs
+- **WHEN** the user cancels F5's question
+- **THEN** nothing starts, no choice is kept, and the next F5 asks again
 
 #### Scenario: A profile names an applicable launch
 - **GIVEN** a profile names a registered launch that claims the startup project and the project has no stored choice
@@ -588,7 +628,7 @@ Nonempty standard error SHALL follow as a separate block; empty standard error S
 Raw exit and forced-termination details SHALL remain in the log and protocol inspector (#2980).
 
 #### Scenario: Adapter does not answer End
-- **WHEN** the disconnect deadline expires and cleanup kills the adapter
+- **WHEN** cleanup kills the adapter after an unanswered disconnect
 - **THEN** Immediate reports the adapter name and wait once in the selected IDE language
 - **AND** the protocol inspector retains the exit code and forced-termination detail
 

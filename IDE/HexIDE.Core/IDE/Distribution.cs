@@ -86,10 +86,20 @@ public sealed class DistributionIdentity
     public string? WindowClass => IsStock ? null : Id;
 
     /// <summary>This distribution's log root. Bundled child processes are told it, so they log beside the host.</summary>
-    public string LogsDirectory => LogsDirectoryFor(
-        Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData));
+    public string LogsDirectory => ResolveLogsDirectory(Environment.GetFolderPath);
 
-    internal string LogsDirectoryFor(string localAppData) => Path.Combine(localAppData, StateDirectoryName, "logs");
+    internal string ResolveLogsDirectory(Func<Environment.SpecialFolder, Environment.SpecialFolderOption, string> getFolderPath) =>
+        LogsDirectoryFor(getFolderPath(Environment.SpecialFolder.LocalApplicationData, Environment.SpecialFolderOption.DoNotVerify));
+
+    internal string LogsDirectoryFor(string localAppData)
+    {
+        if (!Path.IsPathFullyQualified(localAppData))
+            throw new InvalidOperationException(
+                $"Cannot locate {Name}'s logs folder. LocalApplicationData resolved to '{localAppData}'. "
+                + "An absolute path is required.");
+
+        return Path.Combine(localAppData, StateDirectoryName, "logs");
+    }
 
     /// <summary>A new read-only stream over the validated logo, or null when the descriptor names none.</summary>
     public Stream? OpenLogo() => _logo is null ? null : new MemoryStream(_logo, writable: false);

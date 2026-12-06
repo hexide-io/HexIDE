@@ -27,7 +27,7 @@ using HexIDE.Tools.ProtocolInspector;
 
 namespace HexIDE.Tests.ViewModels;
 
-public class MainViewViewModelTests
+public class MainViewViewModelTests : IDisposable
 {
     private readonly IWindowManager _windowManager = Substitute.For<IWindowManager>();
     private readonly IProjectManager _projectManager = Substitute.For<IProjectManager>();
@@ -43,6 +43,7 @@ public class MainViewViewModelTests
     private readonly HexIDE.Runtime.Debugging.IDebugController _debugController = Substitute.For<HexIDE.Runtime.Debugging.IDebugController>();
     private readonly ILocalizationService _localization = Substitute.For<ILocalizationService>();
     private readonly IDeveloperModeService _developerMode = Substitute.For<IDeveloperModeService>();
+    private readonly Action<string>? _writtenHandlersBefore = RunningProgram.WrittenHandlers;
     private readonly MainViewViewModel _sut;
 
     public MainViewViewModelTests()
@@ -54,6 +55,12 @@ public class MainViewViewModelTests
         _projectService.CanMake(Arg.Any<ProjectDefinition?>()).Returns(true);
 
         _sut = Build(_runnerService);
+    }
+
+    public void Dispose()
+    {
+        RunningProgram.WrittenHandlers = _writtenHandlersBefore;
+        GC.SuppressFinalize(this);
     }
 
     [AvaloniaFact]
@@ -2155,12 +2162,13 @@ public class MainViewViewModelTests
         const string text = "Compile error:\n\n+= isn't part of VB6, VBA or VBScript, so this interpreter doesn't run it.";
         var at = new ErrorLocation("Module1", 3);
         _runnerService.FailureLocation.Returns(at);
+        _localization.GetString("Str.ProjectRunner.CompileErrorLocation").Returns("in {0}, line {1}");
 
         _runnerService.StartFailed += Raise.Event<System.Action<string>>(text);
 
         _sut.RuntimeErrors.Last!.Value.Where.Should().Be(at);
         _windowManager.Received(1).ShowDialog(
-            Arg.Is<HexIDE.Forms.ViewModels.RuntimeErrorViewModel>(vm => vm.ErrorText == text
+            Arg.Is<HexIDE.Forms.ViewModels.RuntimeErrorViewModel>(vm => vm.ErrorText == text + "\nin Module1, line 3"
                 && vm.CanEnd(null) && !vm.CanContinue(null) && !vm.CanDebug(null) && !vm.CanHelp(null)));
     }
 
@@ -2192,10 +2200,13 @@ public class MainViewViewModelTests
         runner.IsRunning.Should().BeFalse();
     }
 
+    // A directive's chain is refused by an explicit-stack check whatever the thread (#1930). A module Const's chain is
+    // evaluated, and raises Error 28 only where the stack would overflow: ExpressionDepthGuardTests covers that on a 1 MiB
+    // thread (#3243). Here, on the IDE's 64 MiB stack the tests now run programs with (#6034), F5 runs it, as the IDE does.
     [AvaloniaTheory]
-    [InlineData("#If {0} Then\n#End If\n")]
-    [InlineData("Const X = {0}\n")]
-    public void F5_on_a_long_chain_reports_failure_and_survives(string declaration)
+    [InlineData("#If {0} Then\n#End If\n", 1)]
+    [InlineData("Const X = {0}\n", 0)]
+    public void F5_on_a_long_chain_survives_and_reports_only_what_it_refuses(string declaration, int failureCount)
     {
         var project = new ProjectDefinition(VBProjectType.EXE, "P");
         var module = new ModuleDefinition(project, "Module1", ModuleKind.StandardModule);
@@ -2214,7 +2225,7 @@ public class MainViewViewModelTests
         runner.RunProject(project);
         Avalonia.Threading.Dispatcher.UIThread.RunJobs();
 
-        failures.Should().ContainSingle();
+        failures.Should().HaveCount(failureCount);
         runner.IsRunning.Should().BeFalse();
     }
 
@@ -2368,6 +2379,26 @@ public class MainViewViewModelTests
         sut.ToggleBreakpoint();
 
         breakpoints.GetBreakpoints(code.Identity).Should().BeEmpty("toggling again removes it");
+    }
+
+    [AvaloniaFact]
+    public async Task ToggleBreakpointDoesNotReachACarriedFile()
+    {
+        var project = new ProjectDefinition(VBProjectType.EXE, "P");
+        using var editor = new RelatedDocumentEditorViewModel(Substitute.For<ILspClient>(), _windowManager,
+            Substitute.For<ILocalizationService>(), _settingsService, editors: null)
+            .Initialize(new RelatedDocumentDefinition(project, "notes.txt"));
+        editor.Document.Text = "Sub Main()\n    Dim x As Long\nEnd Sub".ReplaceLineEndings();
+        var dock = Substitute.For<IDocumentDockService>();
+        dock.ActiveDocument.Returns(editor);
+        var breakpoints = Substitute.For<HexIDE.Debugging.IBreakpointService>();
+        var sut = Build(_runnerService, dock, breakpoints);
+
+        sut.ToggleBreakpointCommand.CanExecute(null).Should().BeFalse();
+        sut.ToggleBreakpoint();
+
+        breakpoints.DidNotReceiveWithAnyArgs().Toggle(default!, default);
+        await _windowManager.DidNotReceiveWithAnyArgs().MessageBox(default!);
     }
 
     [AvaloniaFact]

@@ -71,7 +71,7 @@ public sealed class CodeTrust
     /// </summary>
     public void Moved(string from, string to)
     {
-        if (HostFilePath.Equals(Full(from), Full(to)))
+        if (HostFilePath.Comparer.Equals(Full(from), Full(to)))
             return;
         if (IsMarked(from))
             lock (gate)
@@ -166,7 +166,9 @@ public sealed class CodeTrust
                 yield return Full(path);
     }
 
-    private static string Full(string path) => Path.GetFullPath(path);
+    // By text, expanded only where the walk keeps a path local: an add-in names the companions moved here, and expanding a
+    // short name in one would go through a link on the way to a network host (#6120).
+    private static string Full(string path) => HexIDE.IO.LocalPath.Comparable(path);
 
     // Office documents that can hold a VBA project, or name one: Word, Excel, PowerPoint, Access and Visio.
     private static readonly HashSet<string> OfficeExtensions = new(StringComparer.OrdinalIgnoreCase)

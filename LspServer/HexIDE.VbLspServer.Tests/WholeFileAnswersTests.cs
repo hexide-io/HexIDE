@@ -184,11 +184,12 @@ public class WholeFileAnswersTests
     {
         // The notice sits at (0,0), which is inside every header. It is about the file, not about line 0,
         // and filtering it would leave a developer with no diagnostics and no reason why.
+        var length = VbDiagnosticsProvider.MaxParseInputChars + 1;
         var huge = new StringBuilder(Form);
-        while (huge.Length <= 400_000)
+        while (huge.Length < length)
             huge.Append("' padding padding padding padding padding padding padding padding padding\r\n");
 
-        VbDiagnosticsProvider.GetDiagnostics(huge.ToString())
+        VbDiagnosticsProvider.GetDiagnostics(huge.ToString(0, length))
             .Should().ContainSingle(d => d.Message.Contains("too large", StringComparison.OrdinalIgnoreCase));
     }
 

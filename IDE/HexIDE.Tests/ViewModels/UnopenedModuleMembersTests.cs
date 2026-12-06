@@ -1,8 +1,10 @@
+using HexIDE.Language;
 using HexIDE.Localization;
 using HexIDE.Lsp;
 using HexIDE.Lsp.Messages;
 using HexIDE.Runtime.Components;
 using HexIDE.Tools.ObjectBrowser;
+using LspRange = HexIDE.Lsp.Messages.Range;
 
 namespace HexIDE.Tests.ViewModels;
 
@@ -27,11 +29,20 @@ public class UnopenedModuleMembersTests
         client.IsRunning.Returns(running);
         client.RequestDocumentSymbolsAsync(Arg.Any<string>(), Arg.Any<CancellationToken>()).Returns(Array.Empty<DocumentSymbol>());
         var editor = Substitute.For<IEditorService>();
+        var languageEditing = new AddinLanguageEditingService();
+        if (registered)
+        {
+            var editing = new LanguageEditing([DocumentLanguage.Vb6])
+            {
+                Declarations = new StandInDeclarationReader(module.OriginalHeader + module.Code),
+            };
+            languageEditing.Register(editing, new AddinOrigin(RegistrationGrants.BasicProvider, "HexIDE.Basic") { IsComposed = true });
+        }
         var browser = new ObjectBrowserToolViewModel(projects, client, editor,
             Substitute.For<IComponentRegistry>(), Substitute.For<ITypeLibraryService>(),
             Substitute.For<IFocusedProjectUtil>(), Substitute.For<ILocalizationService>(), Substitute.For<ILanguageConnectionRegistry>())
         {
-            LanguageEditing = registered ? InBoxRegistry.LanguageEditing() : new HexIDE.Addins.AddinLanguageEditingService(),
+            LanguageEditing = languageEditing,
         };
         browser.SelectedLibrary = browser.Libraries.Single(l => l.Name == "Project1");
         browser.SelectedClass = browser.SelectedLibrary.Classes.Single(c => c.Name == "Module2");
@@ -48,5 +59,29 @@ public class UnopenedModuleMembersTests
         browser.GoToDefinitionCommand.Execute(null);
         editor.Received(1).NavigateTo(DocumentWireName.For(module), 3, 5);
         if (running) _ = client.Received(1).RequestDocumentSymbolsAsync(Arg.Any<string>(), Arg.Any<CancellationToken>());
+    }
+
+    private sealed class StandInDeclarationReader(string expectedSource) : IDeclarationReader
+    {
+        public IReadOnlyList<DocumentSymbol> Declarations(string source)
+        {
+            if (source.ReplaceLineEndings("\n") != expectedSource.ReplaceLineEndings("\n")) return [];
+
+            // These are the declarations the provider reads from the module's whole-file text (VbFamilyDeclarationCollectorTests).
+            return
+            [
+                Symbol("Bump", SymbolKind.Method, 2, 4, 4),
+                Symbol("Twice", SymbolKind.Function, 4, 9, 5),
+                Symbol("Value (Get)", SymbolKind.Property, 6, 13, 5),
+                Symbol("Choices", SymbolKind.Enum, 8, 5, 7),
+                Symbol("Record", SymbolKind.Struct, 11, 5, 6),
+            ];
+        }
+
+        private static DocumentSymbol Symbol(string name, SymbolKind kind, int line, int column, int nameLength)
+        {
+            var selection = new LspRange(new Position(line, column), new Position(line, column + nameLength));
+            return new DocumentSymbol(name, kind, selection, selection);
+        }
     }
 }

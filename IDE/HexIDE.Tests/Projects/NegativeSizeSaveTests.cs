@@ -137,10 +137,19 @@ public class NegativeSizeSaveTests : IDisposable
     }
 
     // #4317 / #4096 issuecomment-6915523429: a refused duplicate recovers and protects its source.
-    [Fact]
-    public async Task A_refused_duplicate_saves_through_Save_As_and_preserves_the_original()
+    // Oracle PRs #6135 and #6145 cover an unreadable first line, no readable line and the refused words.
+    // This fixture omits ClientWidth, so it takes the measured default client rectangle (oracle PR #6226).
+    [Theory]
+    [InlineData("ClientHeight", "2000\r\nClientHeight = abc", false, "3015")]
+    [InlineData("ClientHeight", "abc\r\nClientHeight = 2000", false, "3015")]
+    [InlineData("ClientHeight", "abc\r\nClientHeight = xyz", false, "3015")]
+    [InlineData("BackColor", "&H8000000F&\r\nBackColor = True", true, "&H8000000F&")]
+    [InlineData("BackColor", "&H8000000F&\r\nBackColor = False", true, "&H8000000F&")]
+    [InlineData("BackColor", "&H8000000F&\r\nBackColor = Infinity", true, "&H8000000F&")]
+    public async Task A_refused_duplicate_saves_through_Save_As_and_preserves_the_original(
+        string property, string value, bool button, string expected)
     {
-        var (_, form, _) = Load("2000\r\nClientHeight = abc", "ClientHeight", button: false);
+        var (_, form, _) = Load(value, property, button);
         var path = form.AbsolutePath!;
         var bytes = File.ReadAllBytes(path);
         var time = File.GetLastWriteTimeUtc(path);
@@ -154,21 +163,16 @@ public class NegativeSizeSaveTests : IDisposable
         File.ReadAllBytes(path).Should().Equal(bytes);
         File.GetLastWriteTimeUtc(path).Should().Be(time);
         var lines = File.ReadAllText(copy).ReplaceLineEndings("\n").Split('\n')
-            .Where(line => line.TrimStart().StartsWith("ClientHeight ", StringComparison.OrdinalIgnoreCase)).ToArray();
-        lines.Should().ContainSingle();
-        double.Parse(lines[0].Split('=')[1].Trim(), System.Globalization.CultureInfo.InvariantCulture).Should().Be(2000);
+            .Where(line => line.TrimStart().StartsWith(property + " ", StringComparison.OrdinalIgnoreCase))
+            .Select(line => line.Split('=')[1].Split('\'')[0].Trim());
+        lines.Should().Equal(expected);
         form.LoadedWithErrors.Should().BeFalse();
     }
 
     // #4317: these unreadable shapes retain the existing hold, including Save As.
     [Theory]
-    [InlineData("ClientHeight", "abc\r\nClientHeight = 2000", false)]
-    [InlineData("ClientHeight", "abc\r\nClientHeight = xyz", false)]
     [InlineData("BackColor", "&H8000000F&\r\nBackColor = &H80000019&", true)]
     [InlineData("Height", "375\r\nHeight = --5", true)]
-    [InlineData("BackColor", "&H8000000F&\r\nBackColor = True", true)]
-    [InlineData("BackColor", "&H8000000F&\r\nBackColor = False", true)]
-    [InlineData("BackColor", "&H8000000F&\r\nBackColor = Infinity", true)]
     public async Task Held_duplicates_refuse_Save_and_Save_As(string property, string value, bool button)
     {
         var (_, form, _) = Load(value, property, button);

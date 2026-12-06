@@ -1,40 +1,42 @@
 <ResourceDictionary xmlns="https://github.com/avaloniaui"
-                    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
-                    xmlns:common="clr-namespace:Classic.CommonControls;assembly=Classic.CommonControls.Avalonia">
+                    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
 
     <!--
-        VB6's system colours, for a program the runtime runs outside the IDE: the Standalone runner, and so every made
-        program (#3695). VBColorExtensions.ToBrush looks a system colour up in the application's resources, and draws
-        DeepPink where nothing defines it.
+        VB6's 25 system colours, as a program reads them (#806): the keys VBColorExtensions.GetKey and the IDE's
+        VBColorBrushes name, and the ones the controls' themes draw their faces and edges from. A program run in the IDE,
+        the designer and a made program on the Standalone runner all take them from here.
 
-        Inside the IDE the IDE's theme defines the same keys, and its values are the ones a running program sees there
-        (#806 is about giving system colours a source of their own). These are the IDE's Classic values, so a program
-        looks the same made as it does run under Classic; SystemColourPaletteTests keeps the two tables equal.
+        They're the Basic provider's own keys, which its grant names (RegistrationGrants, VBSystemColor.*). The IDE's chrome
+        keeps Classic.CommonControls' SystemColors keys, which a theme pack restyles; no pack can name one of these, so a
+        theme changes the IDE and not the user's program.
+
+        Each is the value Windows 10's GetSysColor gives, read back with Point in vb6.exe (oracle PR #5501,
+        all-25-system-colours-on-windows-10.md). SystemColourPaletteTests holds them to that table.
     -->
-    <SolidColorBrush x:Key="{x:Static common:SystemColors.AppWorkspaceBrushKey}"        Color="#ABABAB" />
-    <SolidColorBrush x:Key="{x:Static common:SystemColors.WindowBrushKey}"              Color="#FFFFFF" />
-    <SolidColorBrush x:Key="{x:Static common:SystemColors.WindowTextBrushKey}"          Color="#000000" />
-    <SolidColorBrush x:Key="{x:Static common:SystemColors.ActiveCaptionTextBrushKey}"   Color="#FFFFFF" />
-    <SolidColorBrush x:Key="{x:Static common:SystemColors.ControlBrushKey}"             Color="#F0F0F0" />
-    <SolidColorBrush x:Key="{x:Static common:SystemColors.ControlTextBrushKey}"         Color="#000000" />
-    <SolidColorBrush x:Key="{x:Static common:SystemColors.ControlDarkBrushKey}"         Color="#808080" />
-    <SolidColorBrush x:Key="{x:Static common:SystemColors.ControlLightBrushKey}"        Color="#FFFFFF" />
-    <SolidColorBrush x:Key="{x:Static common:SystemColors.ControlLightLightBrushKey}"   Color="#FFFFFF" />
-    <SolidColorBrush x:Key="{x:Static common:SystemColors.ControlDarkDarkBrushKey}"     Color="#404040" />
-    <SolidColorBrush x:Key="{x:Static common:SystemColors.WindowFrameBrushKey}"         Color="#646464" />
-    <SolidColorBrush x:Key="{x:Static common:SystemColors.MenuBrushKey}"                Color="#F0F0F0" />
-    <SolidColorBrush x:Key="{x:Static common:SystemColors.MenuTextBrushKey}"            Color="#000000" />
-    <SolidColorBrush x:Key="{x:Static common:SystemColors.HighlightBrushKey}"           Color="#000080" />
-    <SolidColorBrush x:Key="{x:Static common:SystemColors.HighlightTextBrushKey}"       Color="#FFFFFF" />
-    <SolidColorBrush x:Key="{x:Static common:SystemColors.DesktopBrushKey}"             Color="#000000" />
-    <SolidColorBrush x:Key="{x:Static common:SystemColors.GrayTextBrushKey}"            Color="#808080" />
-    <SolidColorBrush x:Key="{x:Static common:SystemColors.InactiveCaptionBrushKey}"     Color="#ABABAB" />
-    <SolidColorBrush x:Key="{x:Static common:SystemColors.InactiveCaptionTextBrushKey}" Color="#666666" />
-    <SolidColorBrush x:Key="{x:Static common:SystemColors.ScrollBarBrushKey}"           Color="#C8C8C8" />
-    <SolidColorBrush x:Key="{x:Static common:SystemColors.ActiveCaptionBrushKey}"       Color="#99B4D1" />
-    <SolidColorBrush x:Key="{x:Static common:SystemColors.ActiveBorderBrushKey}"        Color="#B4B4B4" />
-    <SolidColorBrush x:Key="{x:Static common:SystemColors.InactiveBorderBrushKey}"      Color="#F4F7FC" />
-    <SolidColorBrush x:Key="{x:Static common:SystemColors.InfoTextBrushKey}"            Color="#000000" />
-    <SolidColorBrush x:Key="{x:Static common:SystemColors.InfoBrushKey}"                Color="#FFFFE1" />
+    <SolidColorBrush x:Key="VBSystemColor.Scrollbar"           Color="#C8C8C8" />
+    <SolidColorBrush x:Key="VBSystemColor.Desktop"             Color="#000000" />
+    <SolidColorBrush x:Key="VBSystemColor.Activecaption"       Color="#99B4D1" />
+    <SolidColorBrush x:Key="VBSystemColor.Inactivecaption"     Color="#BFCDDB" />
+    <SolidColorBrush x:Key="VBSystemColor.Menu"                Color="#F0F0F0" />
+    <SolidColorBrush x:Key="VBSystemColor.Window"              Color="#FFFFFF" />
+    <SolidColorBrush x:Key="VBSystemColor.Windowframe"         Color="#646464" />
+    <SolidColorBrush x:Key="VBSystemColor.Menutext"            Color="#000000" />
+    <SolidColorBrush x:Key="VBSystemColor.Windowtext"          Color="#000000" />
+    <SolidColorBrush x:Key="VBSystemColor.Captiontext"         Color="#000000" />
+    <SolidColorBrush x:Key="VBSystemColor.Activeborder"        Color="#B4B4B4" />
+    <SolidColorBrush x:Key="VBSystemColor.Inactiveborder"      Color="#F4F7FC" />
+    <SolidColorBrush x:Key="VBSystemColor.Appworkspace"        Color="#ABABAB" />
+    <SolidColorBrush x:Key="VBSystemColor.Highlight"           Color="#0078D7" />
+    <SolidColorBrush x:Key="VBSystemColor.Highlighttext"       Color="#FFFFFF" />
+    <SolidColorBrush x:Key="VBSystemColor.Btnface"             Color="#F0F0F0" />
+    <SolidColorBrush x:Key="VBSystemColor.Btnshadow"           Color="#A0A0A0" />
+    <SolidColorBrush x:Key="VBSystemColor.Graytext"            Color="#6D6D6D" />
+    <SolidColorBrush x:Key="VBSystemColor.Btntext"             Color="#000000" />
+    <SolidColorBrush x:Key="VBSystemColor.Inactivecaptiontext" Color="#000000" />
+    <SolidColorBrush x:Key="VBSystemColor.Btnhighlight"        Color="#FFFFFF" />
+    <SolidColorBrush x:Key="VBSystemColor._3DDKSHADOW"         Color="#696969" />
+    <SolidColorBrush x:Key="VBSystemColor._3DLIGHT"            Color="#E3E3E3" />
+    <SolidColorBrush x:Key="VBSystemColor.Infotext"            Color="#000000" />
+    <SolidColorBrush x:Key="VBSystemColor.Infobk"              Color="#FFFFE1" />
 
 </ResourceDictionary>

@@ -291,10 +291,12 @@ public class DrawIntoContainerTests
         using var vm = Designer(form, alignToGrid: true, events);
         var before = vm.AllComponents.ToArray();
         vm.SetSelectedComponents([before.Single(c => c.Instance == lone), before.Single(c => c.Instance == picture)]);
-        var selection = vm.SelectedComponent;
+        var selection = before.Single(c => c.Instance == lone);
         try
         {
             vm.CopySelectedControls();
+            vm.SelectedComponent = selection;
+            vm.SetSelectedComponents([selection]);
             vm.PasteControls();
 
             vm.AllComponents.Should().Equal(before);

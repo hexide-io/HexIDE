@@ -14,8 +14,8 @@ namespace HexIDE.Projects;
 /// <remarks>
 /// <para>
 /// <b>Deny by default.</b> An owner may register a maker only for a type its grant names
-/// (<see cref="RegistrationGrant.MakesProjectTypes"/>), checked here rather than at the host, so a caller that reaches
-/// the internal host member by reflection gains nothing. Today that's the Basic provider, for VB6's type.
+/// (<see cref="RegistrationGrant.MakesProjectTypes"/>), checked here when the type it's given with is registered, so a
+/// caller that reaches this by reflection gains nothing (#6188). Today that's the Basic provider, for VB6's type.
 /// </para>
 /// <para>
 /// <b>One per type.</b> While a maker serves a type, another for it is refused, naming both owners, so nothing replaces a
@@ -27,8 +27,8 @@ namespace HexIDE.Projects;
 /// and the IDE reports it as failed and stays usable.
 /// </para>
 /// <para>
-/// <b>Withdrawal never waits.</b> A handle is disposed when its owner is disabled or its consent revoked, under the add-in
-/// registry's lock, from whichever thread did that. Disposing only marks the maker withdrawn, so nothing asks it again,
+/// <b>Withdrawal never waits.</b> A handle is disposed when its owner is disabled or its consent revoked, from whichever
+/// thread did that, which the UI thread may be waiting on. Disposing only marks the maker withdrawn, so nothing asks it again,
 /// and posts the rest to the UI thread (<see cref="Withdraw"/>), as the run engine's does (#5616).
 /// </para>
 /// </remarks>
@@ -43,30 +43,21 @@ internal sealed class ProjectMakers
     /// <summary>A maker was registered or let go. Raised on the UI thread, never where the change happened.</summary>
     internal event Action? Changed;
 
-    /// <summary>Registers <paramref name="maker"/> for its type, on behalf of <paramref name="origin"/>.</summary>
+    /// <summary>
+    /// Registers <paramref name="maker"/> for <paramref name="type"/>, the id of the project type it was given with, on behalf
+    /// of <paramref name="origin"/> (#6188). Nothing of the maker's runs here: the type decides which projects it makes.
+    /// </summary>
     /// <exception cref="InvalidOperationException">
-    /// <paramref name="origin"/> holds no grant to make projects, the maker's type isn't one its grant names or can't be
-    /// read, or another owner's maker serves that type.
+    /// <paramref name="origin"/> holds no grant to make projects, <paramref name="type"/> isn't one its grant names, or
+    /// another owner's maker serves that type.
     /// </exception>
-    internal IDisposable Register(IProjectMaker maker, AddinOrigin origin)
+    internal IDisposable Register(IProjectMaker maker, string type, AddinOrigin origin)
     {
         ArgumentNullException.ThrowIfNull(maker);
-        // Before the maker is asked anything: a refused owner's code never runs.
         if (RegistrationGrants.For(origin, Grants) is not { MakesProjectTypes.Count: > 0 } grant)
         {
             Log.Warning("Project makers: refused {Addin} ({AddinId}): it holds no grant to make projects", origin.Title, origin.Id);
             throw new InvalidOperationException($"{origin.Title} isn't one HexIDE lets make projects.");
-        }
-
-        string type;
-        try
-        {
-            type = maker.ProjectTypeId;
-        }
-        catch (Exception ex)
-        {
-            Log.Error(ex, "Project makers: refused {Addin} ({AddinId}): its maker's project type couldn't be read", origin.Title, origin.Id);
-            throw new InvalidOperationException($"{origin.Title}'s maker didn't say which projects it makes.", ex);
         }
         if (string.IsNullOrEmpty(type) || !grant.MakesProjectType(type))
         {
@@ -200,7 +191,7 @@ internal sealed class ProjectMakers
                     return;
                 withdrawing = true;
             }
-            // Never waits: the registry disposes this under its lock, from whatever thread disables the owner.
+            // Never waits. The thread that disables the owner may be one the UI thread is waiting on.
             Dispatcher.UIThread.Post(() => makers.Withdraw(this));
         }
     }
@@ -209,8 +200,6 @@ internal sealed class ProjectMakers
     private sealed class ContainedMaker(Registration registration) : IProjectMaker
     {
         private IProjectMaker Inner => registration.Maker;
-
-        public string ProjectTypeId => registration.Type;
 
         public (string Field, string Value)? RefusedProgramName(ProjectDefinition project) =>
             Failing(registration, () => Inner.RefusedProgramName(project), nameof(RefusedProgramName));

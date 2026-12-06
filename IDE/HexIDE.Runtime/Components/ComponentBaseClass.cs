@@ -78,6 +78,12 @@ public abstract class ComponentBaseClass : IDesignerComponentClass
     // Unmeasured controls keep their first event until measured (#4411).
     public virtual string? DesignerDoubleClickEvent => Events.FirstOrDefault()?.Name;
 
+    /// <summary>
+    /// The issue tracking this class's run time, for a class HexIDE models only at design time. F5 refuses a form holding
+    /// one before anything is placed, and names the issue, as it does for a carried control (#164).
+    /// </summary>
+    public virtual int? RunTimeIssue => null;
+
     public abstract string Name { get; }
     public abstract string VBTypeName { get; }
     public string ClassName => VBTypeName[(VBTypeName.LastIndexOf('.') + 1)..];

@@ -1125,14 +1125,14 @@ public class WireContractTests
         public TaskCompletionSource Release { get; } = new(TaskCreationOptions.RunContinuationsAsynchronously);
 
         protected override async Task<(List<LspDiagnostic> Diagnostics, VisualBasic6Parser.StartRuleContext? Tree)?>
-            AnalyzeAsync(string source, VbCompilationContext? compilation)
+            AnalyzeAsync(string source, VbCompilationContext? compilation, ParseSlot slot)
         {
             if (Hold)
             {
                 Entered.TrySetResult();
                 await Release.Task;
             }
-            return await base.AnalyzeAsync(source, compilation);
+            return await base.AnalyzeAsync(source, compilation, slot);
         }
     }
 

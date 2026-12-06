@@ -28,9 +28,9 @@ internal static class TestRunners
         ILocalizationService localization, IDebugController debugController, IBreakpointService breakpointService,
         WatchService watchService, RunScope runScope, ExternalDebugService? externalDebugger = null,
         ArchiveProjectService? archives = null, DebugLaunchService? debugLaunches = null, IRunChoiceStore? runChoices = null,
-        IStatusBarService? statusBar = null, CodeTrust? trust = null) =>
+        IStatusBarService? statusBar = null, CodeTrust? trust = null, RunnerQuestion? runnerQuestion = null) =>
         new(eventBus, projectManager, localization, debugController, breakpointService, watchService, runScope, engine,
-            externalDebugger, archives, debugLaunches, runChoices, statusBar, trust);
+            externalDebugger, archives, debugLaunches, runChoices, statusBar, trust, runnerQuestion);
 
     /// <summary>What an engine a test makes directly is given (#5616), with the IDE's setting read from <paramref name="settings"/>.</summary>
     public static RunEngineServices Services(IProgramHost host, ISettingsService? settings = null,

@@ -625,7 +625,7 @@ calls them. So a trace pane that is empty against most servers is correct, and h
 ## Carried-file language features (#266)
 
 The code window and carried-file editor attach the same text-area component for completion,
-snippets, signature help, hover and formatting. It flushes pending edits before querying the document and cancels
+snippets, signature help, hover, formatting, document highlights and navigation. It flushes pending edits before querying the document and cancels
 requests, closes popups and ends snippet navigation when detached, including a dock move.
 
 A carried file asks its claiming servers only for advertised capabilities. Completion opens on a
@@ -649,9 +649,21 @@ formatting with an explanation. Archive and project-file views have
 no formatting commands. Carried files do not format on save. The code window retains its guarded
 formatting and format-on-save paths, diagnostic tips and debugger data tips.
 
-Definition navigation, highlights and rename in carried files remain later stages of #266. Headless
-coverage is in `CarriedFileCompletionTests` and `CarriedFileHoverFormattingTests`, with clangd coverage
-in `CarriedFileHoverFormattingForeignTests`; live IDE verification remains pending.
+A caret resting for 500 ms requests document highlights from a claiming server that advertises them.
+Moving the caret clears the highlights and cancels the previous request. Go to Definition and Go to
+Declaration each require an open language-server document and their corresponding advertised
+capability. They take the first location, focus and scroll to it in the same file, or open it in
+another loaded document. A location is in the same file when its URI is, or when both paths lead to one file once
+links are followed: clangd names a file by its real path, so one opened through a linked folder, as macOS's
+temporary folders are, came back under another name ([#6334](https://github.com/hexide-io/HexIDE/issues/6334)). The walk
+stops at any step that leaves this computer, touching nothing there. Both commands work in read-only text. Last Position remains a code-window
+feature. Rename and Find References in carried files remain stage 3b of #266.
+
+Headless coverage is in `CarriedFileCompletionTests`, `CarriedFileHoverFormattingTests` and
+`CarriedFileNavigationTests`, with clangd coverage in `CarriedFileHoverFormattingForeignTests` and
+`CarriedFileNavigationForeignTests`. Both stages were also checked on a running IDE on 2026-12-03, in a project carrying
+a clangd-claimed file. Stage 2's hover and formatting were checked on main ([#266](https://github.com/hexide-io/HexIDE/issues/266#issuecomment-7385713456)). Stage 3a's highlights,
+Go to commands and their gating were checked at #6275's head ([#6275](https://github.com/hexide-io/HexIDE/pull/6275#issuecomment-7385056765)).
 
 ## Capability negotiation
 
@@ -997,6 +1009,7 @@ retains the last editor while the panel has focus. Reports replace their publish
 withdrawals clear them without reopening the panel. Double-click a row to open the project document at
 its reported position, including carried files. Navigation uses the existing project resolver: a URI
 outside loaded projects cannot be opened by this panel. No additional diagnostic requests are issued.
+The list and Hint count exclude Hints tagged Unnecessary (#5813).
 
 ## Diagnostics have an owner
 
@@ -1034,6 +1047,10 @@ Diagnostic underlines and text colouring, and document-highlight boxes, are anch
 document. Replacing a designer header moves their ranges with the code before another server response
 arrives ([#512](https://github.com/hexide-io/HexIDE/issues/512)).
 
+`get_diagnostics` names an open carried file by its URI in the pending note when a running server claims
+it and no diagnostics have arrived since it was opened or last edited. An empty report clears the wait
+([#6302](https://github.com/hexide-io/HexIDE/issues/6302)).
+
 ### What a diagnostic carries
 
 `range`, `message`, `severity`, `source`, `code` and `codeDescription.href`. `code` is the rule that fired
@@ -1051,6 +1068,10 @@ Both inbound paths retain `tags` 1 (Unnecessary) and 2 (Deprecated), ignoring un
 and `relatedInformation` locations and messages, skipping malformed entries (#453). Unnecessary
 text is faded and deprecated text is struck through in the editor and diagnostics list. The editor omits
 the squiggle for a Hint tagged Unnecessary (#5808). All other diagnostics keep their severity squiggle.
+`get_diagnostics` returns each diagnostic's tags, Hints tagged Unnecessary included, and its note says why the window
+leaves those Hints out. A module in a contributed `.rdproj` project takes its `#If` greying from RDCore's pull diagnostics
+alone (#5813), so nothing is greyed before the server first answers, and nothing at all when it can't start.
+A `.vbp` with `[HexIDE] Targets=RDCore` keeps the reader's greying.
 The tooltip lists related messages below their diagnostic, with clickable locations
 labelled by loaded member name and one-based line, falling back to the URI. Links use the editor
 navigation service, and the tooltip stays open while the pointer moves into it. The client advertises

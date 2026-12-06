@@ -299,9 +299,10 @@ public class LongLongTests : BaseVBTestFixture
     {
         Use64BitProject();
         var act = () => Run($"Dim x As LongLong\nx = 3\nv = {expression}\n");
-        // VBA's "Syntax error" (#4383); parser detail is retained beneath it (#4415).
+        // VBA's "Syntax error" (#4383); parser detail is retained on the exception (#4415, #830).
         var error = (await act.Should().ThrowAsync<VBCompileErrorException>()).Which;
-        error.Message.ReplaceLineEndings("\n").Should().StartWith("Compile error:\n\nSyntax error\nParser: ");
+        error.Message.ReplaceLineEndings("\n").Should().Be("Compile error:\n\nSyntax error");
+        error.ParserDetail.Should().StartWith("Parser: ");
     }
 
     [Theory]

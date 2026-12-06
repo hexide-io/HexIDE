@@ -131,6 +131,85 @@ public class DesignRecordTests
                 .Select(m => m.Groups["name"].Value)]
             : [];
 
+    private static (int RequirementCount, IGrouping<string, int>[] Duplicates) DuplicateRequirementsIn(string path)
+    {
+        var requirements = File.ReadLines(path)
+            .Select((line, index) => (Heading: RequirementHeading.Match(line), Line: index + 1))
+            .Where(requirement => requirement.Heading.Success)
+            .ToArray();
+        var duplicates = requirements
+            .GroupBy(requirement => requirement.Heading.Groups["name"].Value,
+                requirement => requirement.Line, StringComparer.Ordinal)
+            .Where(group => group.Count() > 1)
+            .ToArray();
+        return (requirements.Length, duplicates);
+    }
+
+    [Theory]
+    [InlineData("Same name", new[] { 2, 5 })]
+    [InlineData("Different name", new int[] { })]
+    [InlineData("same name", new int[] { })]
+    public void DuplicateRequirementHeadingsReportEveryCopy(string secondName, int[] duplicateLines)
+    {
+        var path = Path.Combine(RepoRoot(), "artifacts", $"duplicate-requirements-{Guid.NewGuid():N}.md");
+        Directory.CreateDirectory(Path.GetDirectoryName(path)!);
+        try
+        {
+            File.WriteAllText(path, $"""
+                ## Requirements
+                ### Requirement: Same name
+                The system SHALL do something.
+
+                ### Requirement: {secondName}
+                The system SHALL do something else.
+                """);
+
+            var (requirementCount, duplicates) = DuplicateRequirementsIn(path);
+            requirementCount.Should().Be(2);
+            duplicates.SelectMany(group => group.Select(line => (group.Key, line)))
+                .Should().Equal(duplicateLines.Select(line => ("Same name", line)));
+        }
+        finally
+        {
+            File.Delete(path);
+        }
+    }
+
+    [Fact]
+    public void RequirementHeadingsAreUniqueWithinEachSpec()
+    {
+        // The #4782 merge with batch 386 kept an old interpreter-core requirement beside its replacement.
+        // openspec 1.14.3 detects duplicates, but strict validation also fails 49 of 65 live specs on
+        // requirement length (2026-12-01, #6113), and running the CLI in CI would require Node and openspec.
+        var root = RepoRoot();
+        var specs = Directory.GetFiles(Path.Combine(root, "openspec", "specs"),
+            "spec.md", SearchOption.AllDirectories);
+        specs.Should().NotBeEmpty("the live design record contains capability specs");
+
+        var changes = ChangesDirectory();
+        var deltas = Directory.EnumerateFiles(changes, "spec.md")
+            .Concat(Directory.EnumerateDirectories(changes)
+                .Where(change => Path.GetFileName(change) != "archive")
+                .SelectMany(change => Directory.EnumerateFiles(change, "spec.md", SearchOption.AllDirectories)));
+
+        var requirementCount = 0;
+        var duplicates = new List<string>();
+        foreach (var path in specs.Concat(deltas).Order(StringComparer.Ordinal))
+        {
+            var (count, repeated) = DuplicateRequirementsIn(path);
+            requirementCount += count;
+            foreach (var group in repeated)
+            {
+                foreach (var line in group)
+                    duplicates.Add($"{Path.GetRelativePath(root, path)}:{line}: ### Requirement: {group.Key}");
+            }
+        }
+
+        requirementCount.Should().BeGreaterThan(0, "the spec files contain requirement headings");
+        duplicates.Count.Should().Be(0, "requirement headings must be unique within each file (#5654){0}{1}",
+            Environment.NewLine, string.Join(Environment.NewLine, duplicates));
+    }
+
     [Fact]
     public void EverySpecRequirementIsInsideTheRequirementsSection()
     {

@@ -56,9 +56,7 @@ Nothing a provider registers SHALL replace a resource that the add-in consent an
 ### Requirement: A bundled provider registers as any add-in does
 A provider's registrations SHALL go through the same host interface that an add-in receives once it has passed
 consent. No registration point SHALL exist outside that interface. A first-party or bundled provider SHALL use the
-same calls, and meet the same checks, as a third-party one. The language editing registration and the run
-engine's internal registration are the two exceptions, while only the composed provider registers a language's
-editing helpers or an engine (#5403, #5616).
+same calls, and meet the same checks, as a third-party one (#5616, #6206).
 
 #### Scenario: The bundled Basic provider starts
 - **WHEN** the IDE starts the bundled Basic provider
@@ -183,14 +181,31 @@ the localization delta (#5453).
 - **THEN** the registration is refused and logged, naming the IDE as the holder
 
 ### Requirement: A language's editing helpers register only through the owned host
-A language's editing helpers SHALL be registered only through the host an add-in receives, by an owner the grant names
-for them, and the IDE's own host SHALL refuse them. While only the composed provider registers them, the registration
-MAY be internal to HexIDE's assemblies instead of a member of the host interface, and it SHALL then meet the same checks
-(#5403).
+A language's editing helpers SHALL be registered only through the host interface an add-in receives, by an owner the
+grant names for them, and the IDE's own host SHALL refuse them (#5403, #6179). While a helper the code window calls
+has no time budget, no owner but the Basic provider SHALL be granted them (#6180).
 
 #### Scenario: An owner the grant doesn't name registers editing helpers
-- **WHEN** an add-in the grant doesn't name registers editing helpers, through the internal registration
+- **WHEN** an add-in the grant doesn't name registers editing helpers, through the host interface
 - **THEN** the registration is refused and logged, and its helpers are never asked
+
+#### Scenario: A developer-unsigned package names itself the Basic provider
+- **WHEN** a developer-unsigned package whose id is `hexide.basic` registers editing helpers
+- **THEN** the registration is refused, whatever else its origin claims
+
+### Requirement: An editing helper's answer is checked before it's used
+The IDE SHALL copy each answer a registered editing helper gives before anything uses it, inside the same containment
+as a throw, and SHALL keep only what it can use: parentheses at offsets inside the text, in offset order; ranges of
+inactive lines that start inside the text, cut at its last line; and declarations with a name and both ranges inside
+the text, their children copied only as deep as a declaration tree is walked (#6179).
+
+#### Scenario: The bracket reader answers a parenthesis past the end of the text
+- **WHEN** the registered bracket reader answers a parenthesis at an offset past the end of the text, out of order
+- **THEN** that parenthesis is dropped, and the rest are coloured in offset order
+
+#### Scenario: A declaration tree holds itself
+- **WHEN** the registered declaration reader answers a symbol that is its own child
+- **THEN** the answer is copied to a fixed depth, and the Object Browser lists a finite tree
 
 ### Requirement: A language's editing helpers only add
 A registration naming a language id another owner already serves SHALL be refused whole and logged, naming both owners.
@@ -236,11 +251,11 @@ withdrawal returns.
 ### Requirement: The run engine registers only through the owned host
 The engine that runs projects SHALL be registered only through the host an add-in receives, by an owner the grant names
 for it. The IDE's own host SHALL refuse it, and a second engine SHALL be refused while one is registered, logged naming
-both owners. While only the composed provider registers an engine, the registration MAY be internal to HexIDE's
-assemblies instead of a member of the host interface, and it SHALL then meet the same checks (#5616, #5619).
+both owners. It SHALL be a member of the host interface (#5616, #6206). While one engine serves every project and its
+questions have no time budget, no owner but the Basic provider SHALL be granted it (#6180, #6206).
 
 #### Scenario: An owner the grant doesn't name registers an engine
-- **WHEN** an add-in the grant doesn't name registers a run engine, through the internal registration
+- **WHEN** an add-in the grant doesn't name registers a run engine, through the host interface
 - **THEN** the registration is refused and logged, and the add-in's factory never runs
 
 ### Requirement: A run engine's throw answers as no engine
@@ -302,12 +317,24 @@ SHALL NOT change who is trusted: disabling, consent and launches SHALL go by the
 - **WHEN** the IDE starts with `--no-vb6`
 - **THEN** the provider's registration of VB6's type registers nothing, and its other registrations go ahead
 
-### Requirement: A project type's maker registers only through the owned host
-What makes a project type's programs, File > Make's and Make with VB6's, SHALL be registered only through the host an
-add-in receives, and only for a project type the owner's grant names. The IDE's own host SHALL refuse it, and a second
-maker for a type one already serves SHALL be refused, logged naming both owners. While only the composed provider
-registers a maker, the registration MAY be internal to HexIDE's assemblies, and it SHALL then meet the same checks
-(#5621).
+### Requirement: A project type's maker comes only with its project type
+What makes a project type's programs, File > Make's and Make with VB6's, SHALL be given only on the project type it
+makes, by an owner whose grant names that type, and the registry SHALL decide which type that is. A type whose maker is
+refused SHALL be refused whole, with none of the maker's code run. A maker for a type one already serves SHALL be
+refused, logged naming both owners. Withdrawing the type SHALL withdraw its maker (#5621, #6188).
+
+#### Scenario: A type whose owner isn't granted its maker
+- **WHEN** an add-in whose grant names no maker for its type registers that type with a maker
+- **THEN** the type is refused and logged, nothing of it is registered, and its maker is never asked
+
+### Requirement: Only the Basic provider is granted a maker while the toolchain is VB6's
+While the toolchain contract has VB6's toolchain's shape and is captioned with HexIDE's own keys, no owner but the Basic
+provider SHALL be granted a maker. When that contract is reshaped for a second owner, its captions SHALL come from that
+owner's granted language-pack keys, never HexIDE's own (#6188).
+
+#### Scenario: A grant table naming another owner's maker
+- **WHEN** a build's grant table names a maker for an owner other than the Basic provider
+- **THEN** a test fails, naming the reshape the toolchain contract needs first
 
 #### Scenario: A second maker for VB6's projects
 - **WHEN** an owner whose grant names VB6's type registers a maker while another owner's maker serves it
@@ -341,3 +368,71 @@ install folders, and never from anything a project names.
 #### Scenario: A project names another program
 - **WHEN** a project's file names another program in any line
 - **THEN** Make with VB6 starts the compiler the user's machine names, and nothing the project named
+
+### Requirement: The bundled language server's id and priority are the grant's
+The grant SHALL be able to reserve a language server id for a server HexIDE bundles. No add-in SHALL register a server
+under a reserved id, compared without regard to case, except the grant's owner under exactly that id, giving the bundled
+priority. No add-in SHALL give any other server the bundled priority. A refusal SHALL come before the server is added,
+and SHALL name the add-in (#6215).
+
+#### Scenario: The grant table
+- **WHEN** the grant table is read while the provider is composed from `HexIDE.Desktop`
+- **THEN** only the provider's grant reserves a language server id, and the id is `hexide.vb6`
+
+#### Scenario: An add-in registers a server under the bundled id
+- **WHEN** an add-in the grant doesn't name registers a language server as `hexide.vb6`
+- **THEN** the registration is refused, naming the add-in, and no server is added
+
+#### Scenario: An add-in registers the bundled id in another case
+- **WHEN** an add-in registers a language server as `HEXIDE.VB6`
+- **THEN** the registration is refused, naming the add-in, as HexIDE's own package ids are refused in any case
+
+#### Scenario: An add-in gives its server the bundled priority
+- **WHEN** an add-in registers a language server under its own id with the bundled priority
+- **THEN** the registration is refused, naming the add-in
+
+### Requirement: The bundled server is told apart by its reserved id alone
+Routing SHALL treat a server as the one HexIDE bundles only when its id is one the grant reserves, compared exactly, and
+by no other name. A user's own server for that server's language, with a higher priority, SHALL displace it. It SHALL
+NOT be taken as an add-in's own project server, even on the projects of the add-in that registered it (#6215).
+
+#### Scenario: The user attaches their own VB6 server
+- **WHEN** the provider owns a VB6 project, has registered the bundled server, and the user has attached a VB6 server of
+  their own with a higher priority
+- **THEN** the project's modules go to the user's server, and the bundled server isn't started for them
+
+#### Scenario: A server under the bundled id in another case
+- **WHEN** a server's id differs from `hexide.vb6` only in case
+- **THEN** it's routed as any other server is, and gets none of the bundled server's treatment
+
+### Requirement: Only a composed owner starts what it contributed without a package
+A language server or debug adapter an add-in contributed SHALL start only while its owner's package is loaded, enabled
+and consented to, and neither it nor its publisher is revoked. Only an owner HexIDE composes itself, which no manifest
+can name, SHALL start one without a package. An owner with no loaded package, including one whose package was refused at
+load, SHALL be refused, naming it. A package under the provider's id SHALL be checked as any package is (#6215).
+
+#### Scenario: A package refused at load
+- **WHEN** a server whose owner's package was refused at load is about to start
+- **THEN** the start is refused, naming the owner, and the server's command never runs
+
+#### Scenario: A package named after the provider
+- **WHEN** a loaded package whose id is `hexide.basic` is disabled, unconsented or revoked, and its server is about to start
+- **THEN** the start is refused, as for any package
+
+#### Scenario: The composed provider
+- **WHEN** the provider, composed from `HexIDE.Desktop`, starts a server it registered
+- **THEN** the server starts
+
+### Requirement: The bundled language server is the provider's registration
+The VB6 language server HexIDE bundles SHALL be registered by the Basic provider, through the host an add-in receives,
+after everything else it registers, and the configuration SHALL hold no default for it. A refusal of the server SHALL
+NOT stop or undo the provider's other registrations. Until the provider is loaded as a package, its composition SHALL find
+the server as the Language Servers window does (#6215).
+
+#### Scenario: The user's configuration replaces the server
+- **WHEN** a complete user entry carries `hexide.vb6` and the provider starts
+- **THEN** the user's server runs, the provider's isn't added, and its run engine and the rest are registered
+
+#### Scenario: No provider
+- **WHEN** the IDE starts with `--no-provider`
+- **THEN** no VB6 language server is registered, and a user's adjustment of `hexide.vb6` is reported as waiting

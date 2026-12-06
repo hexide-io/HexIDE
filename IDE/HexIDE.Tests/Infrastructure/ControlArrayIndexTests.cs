@@ -306,6 +306,8 @@ public class ControlArrayIndexTests : IDisposable
     {
         const string source = "VERSION 5.00\r\n"
             + "Begin VB.Form Form1 \r\n"
+            + "   ClientHeight    =   3015\r\n   ClientWidth     =   4560\r\n"
+            + "   ScaleHeight     =   3015\r\n   ScaleWidth      =   4560\r\n"
             + "   Begin VB.Timer Timer1 \r\n"
             + "      Index           =   1\r\n"
             + "   End\r\n"
@@ -318,13 +320,7 @@ public class ControlArrayIndexTests : IDisposable
         var control = form.Components.Single(c => c.BaseClass is TimerComponentClass);
         if (edit != "untouched") control.SetUntypedProperty(VBProperties.DesignIndexProperty, "5");
         var output = new FormSerializer().Serialize(form, "Form1.frm").frmText;
-        const string edited = "VERSION 5.00\r\n"
-            + "Begin VB.Form Form1 \r\n"
-            + "   Begin VB.Timer Timer1 \r\n"
-            + "      Index           =   5\r\n"
-            + "   End\r\n"
-            + "End\r\n"
-            + "Attribute VB_Name = \"Form1\"\r\n";
+        var edited = source.Replace("Index           =   1", "Index           =   5", StringComparison.Ordinal);
         output.Should().Be(edit == "untouched" ? source : edited);
     }
 

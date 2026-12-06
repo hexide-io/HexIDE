@@ -7,6 +7,7 @@ using HexIDE.Localization;
 using HexIDE.Projects;
 using HexIDE.Runtime.ProjectElements;
 using HexIDE.Sidecar;
+using HexIDE.Tests.Infrastructure;
 
 namespace HexIDE.Tests.Projects;
 
@@ -20,7 +21,7 @@ namespace HexIDE.Tests.Projects;
 public sealed class SaveOutsideFolderTests : IDisposable
 {
     private const string Prompt = "Str.Dialog.SaveOutside.Prompt";
-    private readonly string root = Directory.CreateTempSubdirectory("hexide-outside-").FullName;
+    private readonly string root = ResolvedTemp.CreateDirectory("hexide-outside-");
     private readonly List<ProjectDefinition> loaded = [];
     private readonly IProjectManager projects = Substitute.For<IProjectManager>();
     private readonly IWindowManager windows = Substitute.For<IWindowManager>();
@@ -263,6 +264,33 @@ public sealed class SaveOutsideFolderTests : IDisposable
         HexIDE.IO.ConfinedPath.IsWithin(Folder, Path.Join(Folder, "New.bas")).Should().BeTrue();
         HexIDE.IO.ConfinedPath.IsWithin(Folder, Path.Join(Folder, "Sub", "New.bas")).Should().BeTrue("a folder a save would make is inside too");
         HexIDE.IO.ConfinedPath.IsWithin(Folder, Outside).Should().BeFalse();
+    }
+
+    public static bool NotOnWindows => !OperatingSystem.IsWindows();
+
+    // Elsewhere than Windows a backslash is part of a name, so "P\Util.bas" is a file beside the folder P, not in it (#6182).
+    [Fact(Skip = "A backslash is a separator on Windows", SkipUnless = nameof(NotOnWindows))]
+    public void A_file_beside_the_folder_whose_name_starts_with_the_folders_and_a_backslash_is_outside()
+    {
+        var beside = Folder + @"\Util.bas";
+
+        HexIDE.IO.ConfinedPath.Landing(Folder, beside).Should().Be(beside);
+        HexIDE.IO.ConfinedPath.Landing(Folder, Path.Join(Folder, "Util.bas")).Should().BeNull("a slash is still a separator");
+    }
+
+    [Fact(Skip = "A backslash is a separator on Windows", SkipUnless = nameof(NotOnWindows))]
+    public async Task A_save_to_a_file_beside_the_folder_whose_name_starts_with_the_folders_and_a_backslash_asks()
+    {
+        var (service, project) = await Opened();
+        var util = Module(project, "Util");
+        var beside = Folder + @"\Util.bas";
+        util.AbsolutePath = beside;
+        util.UpdateCode("'util, edited\r\n");
+
+        await service.SaveModule(util, saveAs: false);
+
+        asked.Should().ContainSingle().Which.Should().Contain(beside);
+        File.Exists(beside).Should().BeFalse("the No leaves it unwritten");
     }
 
     // The gate fails closed: a path whose components can't be read is outside, so the save asks rather than guess. Windows

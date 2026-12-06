@@ -167,9 +167,12 @@ public partial class ProjectService : IProjectService
         (project.ItemLinesDirectory ?? (project.AbsolutePath is { } projectPath ? Path.GetDirectoryName(projectPath) : null))
             is { } linesDirectory
         && KeptLinePath(line) is { } relative
+        // By text, and expanded only once the walk keeps each one local: a kept line is often one the reach check refused, and
+        // expanding a short name would go through a link on the way to a network host (#6120).
         && string.Equals(
-            Path.GetFullPath(Path.Join(linesDirectory, ToLocalRelativePath(relative))),
-            Path.GetFullPath(absolutePath),
+            LocalPath.ExpandedIfLocal(LocalPath.FullPath(Path.Join(linesDirectory, ToLocalRelativePath(relative))),
+                LocalPath.ShareOf(linesDirectory)),
+            LocalPath.ExpandedIfLocal(LocalPath.FullPath(absolutePath), LocalPath.ShareOf(linesDirectory)),
             OperatingSystem.IsWindows() ? StringComparison.OrdinalIgnoreCase : StringComparison.Ordinal);
 
     /// <summary>
@@ -193,7 +196,7 @@ public partial class ProjectService : IProjectService
     /// </summary>
     internal static Func<ContributedProjects> DefaultTypes { get; set; } = () => new ContributedProjects();
 
-    private ContributedProjectType? Vb6Type => contributed.Types.FirstOrDefault(t => t.AddinId == Vb6ProjectType.Id);
+    private ContributedProjectType? Vb6Type => contributed.Vb6Type;
 
     // The format a template makes its project for: VB6's, which RecordTemplateHeaders gives the project. A template is told
     // it up front, because RecordTemplateHeaders runs only once the template has returned it (#3411 slice 2.4f-2).
@@ -252,7 +255,9 @@ public partial class ProjectService : IProjectService
     // A service made without the IDE's templates, which only a test makes, takes VB6's, as the composition registers them.
     public async Task CreateDefaultProject()
     {
-        var template = templates is null ? Vb6ProjectType.StandardExe : templates.FirstPartyTemplate("standard-exe");
+        var template = Vb6Type is null
+            ? null
+            : templates is null ? Vb6ProjectType.StandardExe : templates.FirstPartyTemplate("standard-exe");
         if (template is null)
         {
             await windowManager.MessageBox(
@@ -820,14 +825,18 @@ public partial class ProjectService : IProjectService
         var refused = new List<string>();
         foreach (var relPath in serializedGroup.ProjectRelativePaths)
         {
-            var absPath = Path.GetFullPath(Path.Combine(groupDir, ToLocalRelativePath(relPath)));
+            // By text alone until it is judged: GetFullPath expanding a short name would go through any link on the way to
+            // a network host (#6115). Once passed, it may, and the project opens under the same path as before.
+            var absPath = LocalPath.FullPath(Path.Combine(groupDir, ToLocalRelativePath(relPath)));
             if (!MayOpenFromGroup(relPath, absPath, groupDir))
             {
                 Log.Warning("ProjectService: refused group project {Path} in {GroupPath}", relPath, groupPath);
                 refused.Add(relPath);
                 continue;
             }
+            absPath = Path.GetFullPath(absPath);
             OpeningGroupProject?.Invoke(absPath);
+            Listed(absPath, groupPath);
             await OpenProjectFile(absPath);
         }
         if (refused.Count > 0)
@@ -838,9 +847,11 @@ public partial class ProjectService : IProjectService
 
         if (serializedGroup.StartupProjectRelativePath != null)
         {
-            var startupAbs = Path.GetFullPath(
-                Path.Combine(groupDir, ToLocalRelativePath(serializedGroup.StartupProjectRelativePath)));
-            projectManager.StartupProject = projectManager.LoadedProjects
+            // Judged as each listed project is, before anything expands it (#6115). One that is refused names no project.
+            var startupRel = serializedGroup.StartupProjectRelativePath;
+            var startupFull = LocalPath.FullPath(Path.Combine(groupDir, ToLocalRelativePath(startupRel)));
+            var startupAbs = MayOpenFromGroup(startupRel, startupFull, groupDir) ? Path.GetFullPath(startupFull) : null;
+            projectManager.StartupProject = startupAbs is null ? null : projectManager.LoadedProjects
                 .FirstOrDefault(p => string.Equals(
                     p.AbsolutePath, startupAbs, StringComparison.OrdinalIgnoreCase));
         }
@@ -1211,8 +1222,16 @@ public partial class ProjectService : IProjectService
             DropUnapprovedOutside(destinations);
 
         foreach (var destination in destinations)
-            if (destination.Document is FormDefinition form)
-                RefuseLoadedFormOverwrite(form, destination.Path);
+        {
+            var designer = destination.Document switch
+            {
+                FormDefinition form => form,
+                ModuleDefinition module => DesignerPartOf(module),
+                _ => null
+            };
+            if (designer is not null)
+                RefuseLoadedFormOverwrite(designer, destination.Path);
+        }
 
         EnsureEveryMemberListed(destinations);
         EnsureNoMemberOverItsProjectFile(destinations);
@@ -1301,6 +1320,28 @@ public partial class ProjectService : IProjectService
                 // module has no designer half yet, or a fresh one with no unfaithful causes.
                 if (RefusesUnfaithful(module))
                     return null;
+                if (DesignerPartOf(module) is { LoadedWithErrors: true } designerPart && module.AbsolutePath is { } existingPath)
+                {
+                    if (!userSave && !saveAs)
+                    {
+                        // Make temporarily points the module at its staging copy.
+                        RefuseLoadedFormOverwrite(designerPart, existingPath);
+                    }
+                    else
+                    {
+                        var directory = IsScratchFile(module.Owner, existingPath)
+                            ? PickerDirectory(module.Owner, previousDirectory) : null;
+                        while (true)
+                        {
+                            var chosen = await ChooseModulePath(module, directory);
+                            if (!WouldOverwriteLoadedForm(designerPart, chosen))
+                                return new Destination(module, chosen, Chosen: true);
+                            await windowManager.MessageBox(
+                                string.Format(localization.GetString("Str.Dialog.SaveLoadedForm.ChooseNewFile"), module.Name),
+                                icon: MessageBoxIcon.Warning);
+                        }
+                    }
+                }
                 return module.AbsolutePath is { } modulePath && !saveAs && (!userSave || !IsScratchFile(module.Owner, modulePath))
                     ? new Destination(module, modulePath)
                     : new Destination(module, await ChooseModulePath(module, module.AbsolutePath is null || IsScratchFile(module.Owner, module.AbsolutePath) ? PickerDirectory(module.Owner, previousDirectory) : null), Chosen: true);
@@ -1537,8 +1578,11 @@ public partial class ProjectService : IProjectService
     {
         foreach (var destination in destinations.ToArray())
         {
+            // One that leads outside this computer's own drives is refused just after, and isn't read: reading it through a
+            // link to another computer would contact that computer (#5983, as #5998 for members).
             if (destination.Document is not ProjectDefinition project || !ChecksOutsideChanges(project)
                 || destination.Chosen || !IsItsOwnFile(project.AbsolutePath, destination.Path)
+                || NotLocal(destination, destinations)
                 || !File.Exists(destination.Path) || !ChangedOutside(destination.Path))
                 continue;
             if (!IsDirty(project))
@@ -1570,7 +1614,7 @@ public partial class ProjectService : IProjectService
     {
         try
         {
-            return baselineStore.TryGet(path) is not { } known || known.Hash != FileHasher.Hash(File.ReadAllBytes(path));
+            return baselineStore.TryGet(path) is not { } known || known.Hash != FileHasher.Hash(RegularFile.ReadAllBytes(path));
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
         {
@@ -1776,6 +1820,10 @@ public partial class ProjectService : IProjectService
                 var content = RenderGroup(group, destination.Path, pathOf: null);
                 AtomicWriteText(destination.Path, content, Vb6TextFile.EncodeDocument(group.Name, content, group.TextEncoding));
                 group.AbsolutePath = destination.Path;
+                // The group file now lists each loaded project, so each is judged against it after the group goes (#5983).
+                foreach (var listed in projectManager.LoadedProjects)
+                    if (listed.AbsolutePath is { } listedPath)
+                        Listed(listedPath, destination.Path);
                 if (destination.Chosen) group.Name = Path.GetFileNameWithoutExtension(destination.Path);
                 if (announceSave) eventBus.Publish(new ProjectFileSavedEvent(group));
                 Log.Information("ProjectService: Saved group {Path}", group.AbsolutePath);
@@ -1848,7 +1896,7 @@ public partial class ProjectService : IProjectService
         if (reader.CompanionPath(path) is { } companionPath && CompanionReachable(companionPath, ChosenFilesDirectory(project))
             && File.Exists(companionPath))
         {
-            companion = await File.ReadAllBytesAsync(companionPath);
+            companion = await RegularFile.ReadAllBytesAsync(companionPath);
             RecordRead(companionPath, companion);
         }
 
@@ -2192,6 +2240,8 @@ public partial class ProjectService : IProjectService
         // `Module1; ..\..\..\Users\me\Projects\Real\Module1.bas`. So the package both omitted every .bas,
         // .cls, .ctl and .pag and published the layout of the developer's source tree. (#149)
         var originalModulePaths = projectDefinition.Modules.Select(x => (x, x.AbsolutePath)).ToList();
+        var originalDesignerPaths = projectDefinition.Modules.Select(DesignerPartOf).OfType<FormDefinition>()
+            .Select(x => (x, x.AbsolutePath)).ToList();
 
         // try/finally because the restore below is not bookkeeping — it is the only thing putting the model
         // back after every form has been repointed into a temp directory. Any escape between here and there
@@ -2251,6 +2301,8 @@ public partial class ProjectService : IProjectService
                 form.AbsolutePath = original;
             foreach (var (module, original) in originalModulePaths)
                 module.AbsolutePath = original;
+            foreach (var (designer, original) in originalDesignerPaths)
+                designer.AbsolutePath = original;
 
             try { Directory.Delete(tempPath, true); } catch { /* best effort — the temp dir is disposable */ }
         }
@@ -2749,14 +2801,15 @@ public partial class ProjectService : IProjectService
                 .. changedFilesVm.SelectedFiles.Where(f => f.Project != null).Select(f => ((object)f.Project!, false))
             ]));
             // A close or reload follows this save. A declined shared save must not become an implicit discard, and nor
-            // must a member the developer declined to write outside its project's folder (#5920).
+            // must a member the developer declined to write outside its project's folder (#5920), or a project outside its
+            // group's (#5983).
             foreach (var file in changedFilesVm.SelectedFiles)
             {
                 var member = (object?)file.Form ?? file.Module;
                 if (member is not null && MemberPath(member) is { } path
                     && SharedCopies(path).Count > 1 && MemberDirty(member))
                     throw new OperationCanceledException();
-                if (member is not null && DeclinedOutside(member))
+                if ((member ?? file.Project) is { } saved && DeclinedOutside(saved))
                     throw new OperationCanceledException();
             }
         }
@@ -2860,7 +2913,18 @@ public partial class ProjectService : IProjectService
     }
 
     private static bool WouldOverwriteLoadedForm(FormDefinition form, string path) =>
-        form.LoadedWithErrors && IsItsOwnFile(form.AbsolutePath, path);
+        form.LoadedWithErrors && form.AbsolutePath is { } own
+        && (IsItsOwnFile(own, path) || ResolvesToOwnFile(own, path));
+
+    // Only the loaded-with-errors guard compares where links lead. A companion beside a file link can belong to a
+    // different document, so WriteCompanionBinary needs the name comparison alone (#6109).
+    private static bool ResolvesToOwnFile(string own, string path)
+    {
+        var share = LocalPath.ShareOf(Path.GetDirectoryName(own));
+        return LocalPath.Follow(LocalPath.FullPath(own), share) is { Stays: true } original
+            && LocalPath.Follow(LocalPath.FullPath(path), share) is { Stays: true } chosen
+            && HostFilePath.Comparer.Equals(LocalPath.ExpandedIfLocal(original.Path, share), LocalPath.ExpandedIfLocal(chosen.Path, share));
+    }
 
     /// <summary>
     /// Write a form's two halves — the designer text and its companion binary — or write neither.
@@ -3004,10 +3068,13 @@ public partial class ProjectService : IProjectService
     /// Whether <paramref name="path"/> is the file a document already lives at, <paramref name="own"/>, as the host's
     /// file system compares names: without case on Windows only. Never for a document with no file yet.
     /// </summary>
-    private static bool IsItsOwnFile(string? own, string path) =>
-        own is not null
-        && string.Equals(Path.GetFullPath(own), Path.GetFullPath(path),
-            OperatingSystem.IsWindows() ? StringComparison.OrdinalIgnoreCase : StringComparison.Ordinal);
+    internal static bool IsItsOwnFile(string? own, string path)
+    {
+        if (own is null)
+            return false;
+        var share = LocalPath.ShareOf(Path.GetDirectoryName(own));
+        return HostFilePath.Comparer.Equals(LocalPath.Comparable(own, share), LocalPath.Comparable(path, share));
+    }
 
     /// <summary>
     /// Write, replace, or remove a companion binary (.frx/.ctx/.pgx) beside <paramref name="sourcePath"/>.
@@ -3068,7 +3135,7 @@ public partial class ProjectService : IProjectService
     /// </summary>
     internal static bool CompanionReachable(string companionPath, string? ownerFolder)
     {
-        if (ProjectPathReach.MayRead(Path.GetFullPath(companionPath), ownerFolder))
+        if (ProjectPathReach.MayRead(LocalPath.FullPath(companionPath), ownerFolder))
             return true;
         Log.Warning("ProjectService: not reading {Path}, which leads to another computer", companionPath);
         return false;
@@ -3086,7 +3153,7 @@ public partial class ProjectService : IProjectService
             || !File.Exists(companionPath))
             return null;
 
-        return (companionPath, await File.ReadAllBytesAsync(companionPath));
+        return (companionPath, await RegularFile.ReadAllBytesAsync(companionPath));
     }
 
     // Instance (not static) so each atomic write records a baseline. Recording the just-written
@@ -3166,6 +3233,10 @@ public partial class ProjectService : IProjectService
     /// <param name="ownCommand">As <see cref="SaveFiles"/>'s: the module is written by its own Save or Save As.</param>
     private void WriteModule(ModuleDefinition module, string modulePath, bool adoptHeader, bool ownCommand, SaveRewriteReport? rewrites = null)
     {
+        var designerPart = DesignerPartOf(module);
+        if (designerPart is not null)
+            RefuseLoadedFormOverwrite(designerPart, modulePath);
+
         // Any save of a Control project's PropertyPage exposes it (#1661, oracle PR #5244).
         // Change the model before rendering, leaving absent attributes and all other header text alone.
         if (adoptHeader && module.Kind == ModuleKind.PropertyPage && module.Owner.ProjectType == VBProjectType.Control)
@@ -3187,18 +3258,22 @@ public partial class ProjectService : IProjectService
         var encodedText = Vb6TextFile.EncodeDocument(module.Name, text, module.TextEncoding);
         // Companion first — see SerializeFormToFile for why the order is the difference between a crash
         // leaving a laundered file and a crash leaving a refused one.
-        if (DesignerPartOf(module) is { } designerPart)
+        if (designerPart is not null)
             WriteCompanionBinary(modulePath, companion, designerPart);
         AtomicWriteText(modulePath, text, encodedText);
         if (adoptHeader) RememberCopy(module, modulePath, text, companion);
         Saved(module.AbsolutePath, modulePath);
         module.AbsolutePath = modulePath;
         // Both halves are the one file, as every load gives them (#474).
-        if (DesignerPartOf(module) is { } written)
+        if (designerPart is not null)
         {
-            written.AbsolutePath = modulePath;
-            if (adoptHeader && companion is not { Length: > 0 })
-                written.RecordCitedCompanionBlobCount(0);
+            designerPart.AbsolutePath = modulePath;
+            if (adoptHeader)
+            {
+                designerPart.LoadedWithErrors = false;
+                if (companion is not { Length: > 0 })
+                    designerPart.RecordCitedCompanionBlobCount(0);
+            }
         }
 
         // As SerializeFormToFile: the .ctl/.pag half of the same refresh trigger (#273 task 3.3a). The code here is
@@ -3208,7 +3283,7 @@ public partial class ProjectService : IProjectService
         // or .cls adopts the header the save put before its body as well.
         if (adoptHeader)
             headerRefresher.Saved(DocumentIdentity.For(module),
-                DesignerPartOf(module) is not null ? CodeBufferText.DesignerHalfOf(text, module.Code)
+                designerPart is not null ? CodeBufferText.DesignerHalfOf(text, module.Code)
                     : text.EndsWith(module.Code, StringComparison.Ordinal) ? text[..(text.Length - module.Code.Length)] : null);
     }
 

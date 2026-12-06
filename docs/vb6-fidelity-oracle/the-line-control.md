@@ -379,3 +379,64 @@ pixel. The steps: `Shift+F7` to view the designer, one left click at a screen po
 - a Line over another control;
 - a scale other than twips;
 - a DPI other than 96.
+
+## Clicks past a Line's ends, at a slope of 1:2 and with a 3-pixel pen (2026-12-01, #163, design-time, IDE, SP6)
+
+**The question.** The section above measured clicks beside a Line's stroke, at 0° and 45°. A designer that selects a
+Line near its stroke must also decide what happens past each end, at other angles, and for other pens.
+
+**The rig** is the one above: a 4800 × 3600-twip form holding one Line, a fresh vb6.exe at 96 dpi, `Shift+F7`, one left
+click, `Delete` and `Ctrl+S`. A save without the Line's block means the click had selected it.
+- **Positions here are client pixels:** from the form's client top-left, a twips value divided by 15. The client's
+  top-left was screen pixel (144, 197) in every case. The 11-30 diagonal from 300, 300 twips is drawn from screen
+  pixel (164, 217), which is client pixel (20, 20).
+- **The drawn pixels were read from a screenshot of each Line.**
+
+| Line | Endpoints, client pixels | Drawn |
+|---|---|---|
+| A: `X1 = 300`, `X2 = 3300`, `Y1 = Y2 = 1500`, `BorderWidth` 1 | (20, 100) to (220, 100) | row 100, x 20 to 219: the last point isn't drawn |
+| B: `X1, Y1 = 300, 300` to `X2, Y2 = 3300, 1800`, `BorderWidth` 1 | (20, 20) to (220, 120), a slope of 1:2 | (120, 70) among them |
+| C: as A, `BorderWidth` 3 | (20, 100) to (220, 100) | rows 99 to 101: x 20 to 220 on rows 99 and 101, x 19 to 221 on row 100 |
+
+**The clicks.** The distance is from the click to the segment between the two endpoints, in pixels.
+
+| Line | Clicked at | Distance | Selected the Line |
+|---|---|---|---|
+| A, past its end | (220, 100), (221, 100), (222, 100), (223, 100) | 0, 1, 2, 3 | yes |
+| A, past its end | (224, 100), (225, 100) | 4, 5 | no |
+| A, past its start | (19, 100), (18, 100), (17, 100) | 1, 2, 3 | yes |
+| A, past its start | (16, 100), (15, 100) | 4, 5 | no |
+| A, beside its end | (221, 102) | 2.24 | yes |
+| A, beside its end | (222, 103), (223, 102) | 3.61 | no |
+| B, down column 120 | (120, 67), (120, 73) | 2.68 | yes |
+| B, down column 120 | (120, 66), (120, 74) | 3.58 | no |
+| B, down column 120 | (120, 65), (120, 75) | 4.47 | no |
+| B, along row 70 | (113, 70), (127, 70) | 3.13 | yes |
+| B, along row 70 | (111, 70), (129, 70) | 4.02 | no |
+| C, down column 120 | (120, 96), (120, 104) | 4 | yes |
+| C, down column 120 | (120, 95), (120, 105) | 5 | no |
+| C, past its end | (224, 100) | 4 | yes |
+| C, past its end | (225, 100) | 5 | no |
+
+- **The ends are round.** Past an end, a click selects the Line within the same distance as beside it, measured to the
+  end point. (221, 102) at 2.24 px selected it, and (222, 103) and (223, 102) at 3.61 px didn't. A square end reaching
+  3 px past the point would have taken both.
+- **The end is the endpoint itself, not the last drawn pixel.** Past A's end, 223 selected and 224 didn't, 3 and 4 from
+  `X2`'s pixel, 220. Past its start, 17 selected and 16 didn't, 3 and 4 from 20. Measured from the last drawn pixel,
+  219, the end would have reached a pixel further than the start.
+- **At a slope of 1:2 the distance is still perpendicular.** Vertically, 3 rows off (2.68 px) selected and 4 (3.58 px)
+  didn't. Along the row, 7 columns off (3.13 px) selected and 9 (4.02 px) didn't. The 11-30 diagonal already ruled out
+  a purely vertical or horizontal distance: there 4 columns off, 2.83 px away, selected.
+- **A 3-pixel pen reaches 4.5 px.** C took 4 px beside and past its end, and refused 5. That's `BorderWidth`/2 + 3, as
+  the 1- and 5-pixel pens above gave.
+- **So every row here and above fits one rule:** the designer selects a Line when the click is within
+  `BorderWidth`/2 + 3 px of the segment from (`X1`, `Y1`) to (`X2`, `Y2`). The exceptions are the two 45° rows that
+  lean one pixel further left, −5 and −8 above, which still resist explanation. B's rows came out symmetric.
+
+### Not measured
+
+- angles other than 0°, 45° and a slope of 1:2;
+- `BorderWidth` 2 and 4;
+- a Line over another control, or inside a container;
+- a scale other than twips;
+- a DPI other than 96.

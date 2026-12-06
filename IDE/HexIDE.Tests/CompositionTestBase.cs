@@ -12,11 +12,15 @@ public abstract class CompositionTestBase : IAsyncDisposable
     private DISetup? composition;
     private IDisposable? engineRegistration;
     private readonly IRunningProgram programBefore = RunningProgram.Current;
+    private readonly Action<string>? writtenHandlersBefore = RunningProgram.WrittenHandlers;
 
     protected DISetup Composition => composition ??= Compose();
 
     /// <summary>The interpreter the Basic provider registers, as HexIDE.Desktop's composition registers it (#5616).</summary>
     protected InterpreterRunEngine? Engine { get; private set; }
+
+    /// <summary>Whether to add the provider's registrations before the test exercises startup.</summary>
+    protected virtual bool RegistersProvider => true;
 
     /// <summary>
     /// Whether the composition gets VB6's project type as the Basic provider registers it at start-up (#5625). A test of
@@ -24,16 +28,26 @@ public abstract class CompositionTestBase : IAsyncDisposable
     /// </summary>
     protected virtual bool RegistersVb6 => true;
 
+    /// <summary>Whether the composition gets VB6's language server as the provider registers it (#6215).</summary>
+    protected virtual bool RegistersLanguageServers => true;
+
     // The Basic provider's interpreter (#5616) and VB6's project type (#5625), through its owned host, as HexIDE.Desktop
     // registers them at start-up.
     private DISetup Compose()
     {
         var setup = new DISetup();
+        if (!RegistersProvider)
+            return setup;
+
         var provider = new AddinOrigin(RegistrationGrants.BasicProvider, "HexIDE.Basic") { IsComposed = true };
         var owned = new AddinOwnedHost(setup.HexIdeHost, null!, provider);
-        engineRegistration = ((IRunEngineRegistration)owned).RegisterRunEngine(services => Engine = new InterpreterRunEngine(services));
+        engineRegistration = owned.RegisterRunEngine(services => Engine = new InterpreterRunEngine(services));
         if (RegistersVb6)
             owned.RegisterProjectType(HexIDE.Runtime.Serialization.Vb6ProjectFileFormat.ProjectType());
+        // VB6's language server, which the provider registers now that the configuration has no default for it (#6215).
+        if (RegistersLanguageServers)
+            foreach (var server in HexIDE.Desktop.BasicProviderComposition.LanguageServers())
+                owned.RegisterLanguageServer(new AddinLanguageServer(server));
         return setup;
     }
 
@@ -43,6 +57,7 @@ public abstract class CompositionTestBase : IAsyncDisposable
             await composition.LspClient.DisposeAsync();
         engineRegistration?.Dispose();
         RunningProgram.Current = programBefore;
+        RunningProgram.WrittenHandlers = writtenHandlersBefore;
         GC.SuppressFinalize(this);
     }
 }

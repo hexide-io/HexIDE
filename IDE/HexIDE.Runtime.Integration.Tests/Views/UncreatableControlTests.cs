@@ -153,6 +153,22 @@ public class UncreatableControlTests
           + "HexIDE cannot create Slider1, inside Container1 (ThirdParty.Container), which isn't implemented yet (#1091).");
     }
 
+    // A class HexIDE models only at design time names its issue inside a block it can't create, too (#164).
+    [AvaloniaTheory]
+    [InlineData("File")]
+    [InlineData("Drive")]
+    [InlineData("Dir")]
+    public void A_filesystem_list_box_inside_a_block_names_its_issue(string name)
+    {
+        var container = Container1.Replace("VB.TextBox Text2", $"VB.{name}ListBox {name}1");
+
+        Action act = () => _ = VBLoader.RunForm(Project(Form("Form1", container)).StartupForm!, CancellationToken.None, out _);
+
+        act.Should().Throw<NotImplementedException>().WithMessage(
+            "HexIDE cannot create Container1 (ThirdParty.Container).\n"
+          + $"HexIDE cannot create {name}1, inside Container1 (ThirdParty.Container), which isn't implemented yet (#164).");
+    }
+
     [AvaloniaFact]
     public void Another_form_holding_one_stops_the_run_when_it_loads_and_On_Error_cannot_trap_it()
     {

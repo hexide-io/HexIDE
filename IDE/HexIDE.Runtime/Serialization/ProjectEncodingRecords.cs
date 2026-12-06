@@ -8,20 +8,17 @@ using HexIDE.Runtime.ProjectElements;
 
 namespace HexIDE.Runtime.Serialization;
 
-/// <summary>The trailing project section's source encoding records and targets (#4245, #4821).</summary>
+/// <summary>
+/// The trailing project section's source encoding records and targets (#4245, #4821), read through
+/// <see cref="HexIdeProjectSection"/>.
+/// </summary>
 internal static class ProjectEncodingRecords
 {
     public static VbaBitness ReadBitness(string? tail)
     {
-        var inSection = false;
-        using var reader = new StringReader(tail ?? "");
-        while (reader.ReadLine() is { } line)
-        {
-            if (line.StartsWith('['))
-                inSection = line.Equals("[HexIDE]", StringComparison.OrdinalIgnoreCase);
-            else if (inSection && KnownBitness(line) is { } bitness)
+        foreach (var line in HexIdeProjectSection.Lines(tail))
+            if (KnownBitness(line) is { } bitness)
                 return bitness;
-        }
         return VbaBitness.None;
     }
 
@@ -41,15 +38,9 @@ internal static class ProjectEncodingRecords
 
     public static ProjectTarget ReadTarget(string? tail)
     {
-        var inSection = false;
-        using var reader = new StringReader(tail ?? "");
-        while (reader.ReadLine() is { } line)
-        {
-            if (line.StartsWith('['))
-                inSection = line.Equals("[HexIDE]", StringComparison.OrdinalIgnoreCase);
-            else if (inSection && KnownTarget(line) is { } target)
+        foreach (var line in HexIdeProjectSection.Lines(tail))
+            if (KnownTarget(line) is { } target)
                 return target;
-        }
         return ProjectTarget.None;
     }
 
@@ -69,16 +60,9 @@ internal static class ProjectEncodingRecords
     private const string TargetsKey = "Targets";
     public static Vb6TextEncoding? Read(string? tail, string memberPath)
     {
-        var inSection = false;
-        using var reader = new StringReader(tail ?? "");
-        while (reader.ReadLine() is { } line)
-        {
-            if (line.StartsWith('['))
-                inSection = line.Equals("[HexIDE]", StringComparison.OrdinalIgnoreCase);
-            else if (inSection && TryRecord(line, out var path) &&
-                     path.Equals(memberPath, StringComparison.OrdinalIgnoreCase))
+        foreach (var line in HexIdeProjectSection.Lines(tail))
+            if (TryRecord(line, out var path) && path.Equals(memberPath, StringComparison.OrdinalIgnoreCase))
                 return Vb6TextEncoding.Utf8;
-        }
         return null;
     }
 

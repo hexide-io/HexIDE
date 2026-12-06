@@ -13,24 +13,30 @@ internal static class ControlMembers
 {
     // Part of #790: oracle/a-control-where-a-value-is-wanted-is-its-default-member.md,
     // "Each intrinsic control's default member". Both Let paths use the named property's dispatch.
-    internal static string? DefaultMember(Vb6Value value) => value.Value switch
+    internal static string? DefaultMember(Vb6Value value, bool inLet) => value.Value switch
     {
         VBTextBox or VBListBox or VBComboBox => "Text",
         VBLabel or VBFrame => "Caption",
         VBCommandButton or VBCheckBox or VBOptionButton or VBScrollBar => "Value",
         VBShape => "Shape",
+        VBTimer when inLet => "Enabled",
+        VBLine when inLet => "Visible",
         _ => null,
     };
 
     // Every operator operand passes through here, so anything but a control returns at once, with no state machine.
-    internal static ValueTask<Vb6Value> ReadDefaultValue(Vb6Value value, string expression, bool intrinsicOnly = true)
+    internal static ValueTask<Vb6Value> ReadDefaultValue(Vb6Value value, string expression, bool intrinsicOnly = true,
+        bool inLet = false)
     {
         if (value.Value is not Control control)
             return new(value);
         // #5549: an empty PictureBox's default reads its picture handle as Long zero.
         if (control is VBPictureBox { PictureData: not { Length: > 0 } })
             return new(WrapLateBoundDefault(value, new Vb6Value(0L)));
-        if (DefaultMember(value) is { } member)
+        // #790 implements the empty Image's measured Long zero for Let.
+        if (inLet && control is VBImage { Picture: not { Length: > 0 } })
+            return new(WrapLateBoundDefault(value, new Vb6Value(0L)));
+        if (DefaultMember(value, inLet) is { } member)
             return ReadDefaultMember(value, member);
         if (value.Type == Vb6Value.ValueType.Control
             && (!intrinsicOnly || ControlObjectType.IsIntrinsic(VB6BuiltIns.ControlTypeName(control))))
@@ -185,7 +191,8 @@ internal static class ControlMembers
             return rdcoreMember;
         var props = VBProperties.PropertiesByName.GetValueOrDefault(memberIdentifier, []);
 
-        foreach (var prop in props)
+        // A provider's property registers when its class first initialises, which can happen during this walk.
+        foreach (var prop in props.ToArray())
         {
             // Visible before the form is shown, #4520's TextBox among them, is VBVisibility's: windowed controls only (#4829).
             if (AvaloniaInteroperability.TryGet(control, prop, out var value))
@@ -275,7 +282,7 @@ internal static class ControlMembers
             return true;
         var props = VBProperties.PropertiesByName.GetValueOrDefault(memberIdentifier, []);
 
-        foreach (var prop in props)
+        foreach (var prop in props.ToArray())
         {
             if (AvaloniaInteroperability.TrySet(control, prop, value))
                 return true;

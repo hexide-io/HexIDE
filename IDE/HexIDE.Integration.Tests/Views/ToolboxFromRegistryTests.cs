@@ -27,10 +27,10 @@ public class ToolboxFromRegistryTests
 
         toolbox.Components.Select(tool => tool.Name).Should().Equal("Mouse",
             "Picture", "Label", "Text", "Frame", "Command", "Check", "Option", "Combo", "List",
-            "HScroll", "VScroll", "Timer", "Shape", "Image");
+            "HScroll", "VScroll", "Timer", "Drive", "Dir", "File", "Shape", "Image");
         toolbox.Components.Skip(1).Select(tool => tool.IconKey).Should().Equal(
             "Geo.Picture", "Geo.Label", "Geo.Textbox", "Geo.Groupbox", "Geo.Button", "Geo.Checkbox", "Geo.Radio", "Geo.Combo", "Geo.Listbox",
-            "Geo.Hscroll", "Geo.Vscroll", "Geo.Timer", "Geo.Shape", "Geo.Image");
+            "Geo.Hscroll", "Geo.Vscroll", "Geo.Timer", "Geo.Combo", "Geo.Listbox", "Geo.Listbox", "Geo.Shape", "Geo.Image");
     }
 
     // The IDE builds the toolbox before the Basic provider registers, so the provider's items arrive as an add-in's do, and
@@ -46,7 +46,7 @@ public class ToolboxFromRegistryTests
         toolbox.ShowProject(Referencing(ControlLibraries.MSComctlLib));
 
         string[] inBox = ["Mouse", "Picture", "Label", "Text", "Frame", "Command", "Check", "Option", "Combo", "List",
-            "HScroll", "VScroll", "Timer", "Shape", "Image"];
+            "HScroll", "VScroll", "Timer", "Drive", "Dir", "File", "Shape", "Image"];
         toolbox.Components.Take(inBox.Length).Select(tool => tool.Name).Should().Equal(inBox);
         toolbox.Components.Skip(1).Take(inBox.Length - 1).Select(tool => tool.IconKey).Should().Equal(
             BasicProvider.Toolbox.Select(item => item.IconKey));
@@ -68,9 +68,10 @@ public class ToolboxFromRegistryTests
         var registration = registry.Register(gauge, owner);
         registry.RegisterToolboxItem(gauge, null, owner);
 
-        toolbox.Components.Select(tool => tool.Name).Should().Equal([.. before.Take(15), "Gauge", .. before.Skip(15)]);
-        toolbox.Components[15].IconKey.Should().Be("Geo.Object");
-        toolbox.SelectedComponent = toolbox.Components[15];
+        var libraryStart = BasicProvider.Toolbox.Count + 1; // The Toolbox also has the pointer tool.
+        toolbox.Components.Select(tool => tool.Name).Should().Equal([.. before.Take(libraryStart), "Gauge", .. before.Skip(libraryStart)]);
+        toolbox.Components[libraryStart].IconKey.Should().Be("Geo.Object");
+        toolbox.SelectedComponent = toolbox.Components[libraryStart];
 
         registration.Dispose();
 

@@ -7,7 +7,7 @@ namespace HexIDE.IO;
 /// A file a project names, joined onto the folder it must stay in (#5622): a member's file in Make's staging folder, or a
 /// made program in its project's output folder. The name comes from the project, so a project from elsewhere chooses it.
 /// </summary>
-internal static class ConfinedPath
+public static class ConfinedPath
 {
     /// <summary>
     /// Whether <paramref name="name"/> is a plain file name: not empty, not <c>.</c> or <c>..</c>, not rooted, and holding
@@ -17,7 +17,7 @@ internal static class ConfinedPath
     /// A backslash is refused on every host, not only on Windows: VB6's files are Windows-native, so a project carried to
     /// Windows reads one as a separator. A colon names a drive (<c>C:x</c>) or a stream on Windows.
     /// </remarks>
-    internal static bool IsFileName(string? name) =>
+    public static bool IsFileName(string? name) =>
         !string.IsNullOrEmpty(name)
         && name is not "." and not ".."
         && name.IndexOfAny(['\\', '/', ':']) < 0
@@ -27,12 +27,14 @@ internal static class ConfinedPath
     /// <paramref name="fileName"/> in <paramref name="folder"/>, as a full path, or null when <paramref name="fileName"/>
     /// isn't a plain file name (<see cref="IsFileName"/>) or the full path would land anywhere but directly in the folder.
     /// </summary>
-    internal static string? Join(string folder, string fileName)
+    public static string? Join(string folder, string fileName)
     {
         if (!IsFileName(fileName))
             return null;
-        var inside = Path.GetFullPath(folder);
-        var full = Path.GetFullPath(Path.Join(inside, fileName));
+        // By text alone: the folder and the name can both come from a project, and GetFullPath expanding a short name would
+        // go through any link on the way to a network host (#6115).
+        var inside = LocalPath.FullPath(folder);
+        var full = LocalPath.FullPath(Path.Join(inside, fileName));
         return Path.GetDirectoryName(full) is { } parent
                && HostFilePath.Comparer.Equals(Path.TrimEndingDirectorySeparator(parent), Path.TrimEndingDirectorySeparator(inside))
             ? full
@@ -56,22 +58,36 @@ internal static class ConfinedPath
     /// </summary>
     internal static string? Landing(string folder, string path)
     {
-        var full = Path.GetFullPath(path);
-        var share = LocalPath.ShareOf(Path.GetFullPath(folder));
-        if (Resolve(Path.GetFullPath(folder), share) is not { Stays: true } inside)
-            return Resolve(full, share)?.Path ?? full;
+        // By text alone until the walk has passed them: GetFullPath expands a short name by asking the file system, which
+        // goes through any link on the way and can contact a network host (#6115).
+        var full = LocalPath.FullPath(path);
+        var inFolder = LocalPath.FullPath(folder);
+        var share = LocalPath.ShareOf(inFolder);
+        if (Resolve(inFolder, share) is not { Stays: true } inside)
+            return Resolve(full, share) is { } resolved ? Expanded(resolved) : full;
         if (Resolve(full, share) is not { } landing)
             return full;
         if (!landing.Stays)
             return landing.Path;
-        var within = Path.TrimEndingDirectorySeparator(inside.Path);
-        var target = Path.TrimEndingDirectorySeparator(landing.Path);
+        // Both stay on this computer or on the folder's share, so expanding their short names asks nothing anywhere else.
+        // Expanded, a folder and a file still compare as the same place when one was written with a short name.
+        var landed = Expanded(landing);
+        var within = Path.TrimEndingDirectorySeparator(Expanded(inside));
+        var target = Path.TrimEndingDirectorySeparator(landed);
         return HostFilePath.Comparer.Equals(target, within)
-               || target.Length > within.Length && target[within.Length] is '\\' or '/'
+               || target.Length > within.Length && IsSeparator(target[within.Length])
                                                 && HostFilePath.Comparer.Equals(target[..within.Length], within)
             ? null
-            : landing.Path;
+            : landed;
     }
+
+    // This host's separators only. Elsewhere than Windows a backslash is part of a name, so /p/proj\x is a file beside
+    // /p/proj, not in it (#6182).
+    private static bool IsSeparator(char c) => c == Path.DirectorySeparatorChar || c == Path.AltDirectorySeparatorChar;
+
+    // A walked path with its short names expanded once the walk has kept it local, or as written when it leaves.
+    private static string Expanded((string Path, bool Stays) walked) =>
+        walked.Stays ? Path.GetFullPath(walked.Path) : walked.Path;
 
     /// <summary>
     /// Whether <paramref name="path"/> leads outside this computer's own drives, other than onto the share
@@ -80,7 +96,7 @@ internal static class ConfinedPath
     /// for a path that can't be followed, which <see cref="Landing"/> already counts as outside, so it is asked about.
     /// </summary>
     internal static bool LeavesLocal(string folder, string path) =>
-        Resolve(Path.GetFullPath(path), LocalPath.ShareOf(Path.GetFullPath(folder))) is { Stays: false };
+        Resolve(LocalPath.FullPath(path), LocalPath.ShareOf(LocalPath.FullPath(folder))) is { Stays: false };
 
     /// <summary>
     /// <paramref name="full"/> with each link on the way followed, as <see cref="LocalPath.Follow"/> does, staying on this
