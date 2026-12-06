@@ -526,6 +526,19 @@ language and identify the broken rule without quoting the text; a translation re
 - **THEN** the empty `Text` field does not undergo the display-text check
 - **AND** the title resolves from the IDE's packs under the existing key-ownership rules
 
+### Requirement: A packaged add-in SHALL contribute settings to its own Options row
+The IDE SHALL associate a page registered through the add-in's host with its package directory and
+compare the directory paths case-sensitively. Options → Add-Ins SHALL show the control returned by
+the registered factory below that package's details.
+
+#### Scenario: Opening Options after a packaged add-in registers a page
+- **WHEN** the user opens Options after an add-in package registers a page through its host
+- **THEN** the package's row shows the contributed control
+
+#### Scenario: A refused duplicate has a separate Options row
+- **WHEN** a refused duplicate has the same add-in id as a package that contributed an Options page
+- **THEN** the contributed control appears only on the winning package's row, even if the folders differ only in case
+
 ### Requirement: Add-in Options details SHALL follow the active IDE language
 The add-in Options page SHALL localize publisher, fallback metadata, toggle, consent, trust reasons
 and status text. It SHALL refresh these properties and load messages when the IDE language changes and
@@ -581,6 +594,11 @@ disposing a registration SHALL take out that registration only.
 #### Scenario: A second drawer
 - **WHEN** a granted owner registers a drawer while another owner's is held
 - **THEN** it is refused, naming both owners, and the first drawer stays
+
+#### Scenario: A drawer withdrawn off the UI thread
+- **WHEN** an owner disposes its drawer's registration off the UI thread
+- **THEN** disposal returns without waiting for the UI thread and the designer stops asking that drawer (#6051)
+- **AND** a granted owner can register a replacement immediately, which the queued withdrawal leaves in place
 
 #### Scenario: The place a drawer is lent
 - **WHEN** a drawer asks the designer to hold an object that isn't a control, a control that has a parent, or a second control
