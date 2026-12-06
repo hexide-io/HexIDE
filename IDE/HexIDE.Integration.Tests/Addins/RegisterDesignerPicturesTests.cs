@@ -1,5 +1,6 @@
 using System;
 using Avalonia;
+using Avalonia.Threading;
 using HexIDE.Addins;
 using HexIDE.Runtime.Components;
 
@@ -79,6 +80,41 @@ public class RegisterDesignerPicturesTests
         earlier.Dispose();
 
         AddinDesignerPictureService.For(scope).Should().BeSameAs(later);
+    }
+
+    [AvaloniaFact]
+    public void Disposing_off_the_UI_thread_returns_and_withdraws_the_drawer_before_the_clear_runs()
+    {
+        var scope = new object();
+        var drawer = Drawer();
+        using var registration = Service(scope, Grant("a", pictures: true)).Register(drawer, Owner("a"));
+
+        DisposeWhileTheUIThreadWaits(registration);
+
+        AddinDesignerPictureService.For(scope).Should().BeNull();
+    }
+
+    [AvaloniaFact]
+    public void A_new_drawer_can_register_before_the_disposed_ones_posted_clear_runs()
+    {
+        var scope = new object();
+        var service = Service(scope, Grant("a", pictures: true), Grant("b", pictures: true));
+        using var earlier = service.Register(Drawer(), Owner("a"));
+
+        DisposeWhileTheUIThreadWaits(earlier);
+        var later = Drawer();
+        using var current = service.Register(later, Owner("b"));
+
+        Dispatcher.UIThread.RunJobs();
+        AddinDesignerPictureService.For(scope).Should().BeSameAs(later);
+    }
+
+    private static void DisposeWhileTheUIThreadWaits(IDisposable registration)
+    {
+        var finished = Task.Run(registration.Dispose).Wait(TimeSpan.FromSeconds(5));
+        if (!finished)
+            Dispatcher.UIThread.RunJobs(); // Release the worker even when the regression blocks it.
+        finished.Should().BeTrue("disposing the registration should only post to the UI thread");
     }
 
     [AvaloniaFact]
