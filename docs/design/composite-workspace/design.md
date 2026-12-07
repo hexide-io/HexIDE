@@ -5,6 +5,8 @@ This is a proposal for [#1207](https://github.com/hexide-io/HexIDE/issues/1207),
 for a draft with open questions, not accepted decisions or an implementation. Nothing here changes
 current behaviour. Recommendations inherited from the issue are identified below; the alternatives
 remain available for review. No implementation slice should treat the illustrative JSON as a settled format.
+Two questions have since been decided, and are marked where they apply: the descriptor's name and extension,
+and where personal state lives (the maintainer, 2026-12-07).
 
 ## Motivation and scope
 
@@ -150,7 +152,8 @@ move; repository identity travels but must not transfer trust to an unrelated ch
 provider configuration or widened root invalidate consent? What can happen before trust: static marker
 inspection only, or in-process adapters too? Are externally configured providers automatically allowed once
 a folder is trusted, or is provider-specific consent separate? The latter is more precise but adds prompts.
-Existing workspace-artefact consent must not accidentally become blanket execution trust.
+Existing workspace-artefact consent must not accidentally become blanket execution trust. Whatever the answers,
+the optional id an `.ideconfig` may carry is never a trust key (decided 2026-12-07, below).
 
 **Issue's settings test:** true for everyone who clones the folder. The candidate shared surface is
 ownership, ignores, roots, ANSI code page and personality. Honour `.gitignore` and `.editorconfig` rather
@@ -166,19 +169,53 @@ provider reads even though it is not an executable command.
 
 ## Name, format and illustrative schema
 
-**Issue recommendation:** `.hexide.json`, JSON and a published schema. JSON offers existing validation and
-editor support; `.folder` is less explicit about ownership and format. A generic name could aid interoperability
-but would need a separately agreed format. JSON comments/trailing commas are convenient for humans but
-would require a deliberate JSON-with-comments contract. Versioning could be an explicit integer or tied to
+**Decided 2026-12-07 by the maintainer:** the
+[proposal on #1206](https://github.com/hexide-io/HexIDE/issues/1206#issuecomment-7472956713), as written
+([decision](https://github.com/hexide-io/HexIDE/issues/1206#issuecomment-7472989879)).
+
+- **The descriptor is named `.ideconfig`.** It replaces the working name `.hexide.json`. HexIDE is meant to be
+  white-labelled (#2042), so a repository opened in HexIDE and in a rebranded build must find the same file, and no
+  brand's name belongs in users' repositories. The name describes the format rather than a product, and cascades
+  as `.editorconfig` does. The proposal's GitHub code search counts (approximate, read through the API on
+  2026-12-07, not rerun here) found about 30 files named `.ideconfig`. It found about 980 for `.projectconfig`,
+  about 90,500 for `.workspace` and about 560 paths for `.ide`. `.settings` is Eclipse's per-project settings
+  folder, about 11,800 matches for one file inside it, so a file of that name can't sit beside it.
+- **Personal state never goes in the repository.** Layout, open tabs and breakpoints live in the user's profile,
+  keyed by a fixed-length hash of the folder's canonical path. The path is never used as a folder name, so its
+  length doesn't matter. There is no `.hexide/` or `.ide/` folder. Shared launch or task settings, if they are
+  ever needed, become sections of `.ideconfig`, and anything that runs stays behind trust.
+- **A GUID written into `.ideconfig` as the state key was considered and rejected.** It would keep state across a
+  moved or renamed folder, but:
+  - every copy shares it, so two clones or worktrees on one machine would share state, and two IDEs would write
+    it at once;
+  - opening a folder would have to write the file into it, which dirties the working tree, fails on a read-only
+    checkout, and breaks discovery that needs no descriptor;
+  - two users who generate it before it's committed get different GUIDs, and their commits conflict;
+  - the repository's author controls it, so a hostile repository could copy a trusted one's GUID and inherit
+    anything keyed to it. Trust is stored per user, never in the folder (above).
+- **An optional id is allowed, for moves only.** `.ideconfig` may carry an id used only to offer "this looks like
+  a moved copy of X; bring its layout over?". It is never generated automatically and never used for trust.
+- **No extension, by design** (the maintainer, 2026-12-07,
+  [comment](https://github.com/hexide-io/HexIDE/issues/1206#issuecomment-7473033500)). `.ideconfig` isn't meant
+  to open in an editor straight away. It's a human-readable format, and people can associate it with JSON in
+  their editor if they like.
+
+**Not named by the decision, so left for the spec:** the hash, how the path is made canonical (letter case and
+links, for example), and the optional id's field name and format. The draft schema has no field for that id yet.
+
+**Format, from the issue:** JSON and a published schema. JSON offers existing validation and editor support.
+JSON comments/trailing commas are convenient for humans but would require a deliberate JSON-with-comments
+contract. Versioning could be an explicit integer or tied to
 the schema URI; an integer supports migration even when tools ignore `$schema`, at the cost of two version cues.
 
-**Questions:** Accept the name and strict JSON? Where will the schema be published, how is its stable URI
-versioned, and what is the unsupported-version policy? Do properties use the spellings below? No publication
+**Questions:** Strict JSON, or a JSON-with-comments contract? Where will the schema be published, how is its
+stable URI versioned, and what is the unsupported-version policy? Do properties use the spellings below? No publication
 URL is invented here. The local [draft schema](descriptor.schema.json) is only a review aid. Its list shapes,
 field names and validation constraints are provisional, not accepted policies. It cannot validate discovery,
 merge semantics, registered provider identities, trust, glob meaning or filesystem confinement.
 
-[Three examples](examples.json) each carry `$schema` pointing to that local draft. They illustrate VB6 plus
+[Three examples](examples.json) each carry `$schema` pointing to that local draft. Each is the content of one
+`.ideconfig` at the root of a hypothetical folder. They illustrate VB6 plus
 LaTeX documentation, a group with separate project roots, and a Japanese codebase using code page 932.
 The first hypothetical folder contains `App.vbp` and `docs/manual.tex`; project discovery supplies the VB6
 membership while the descriptor identifies the documentation provider. The second contains `Suite.vbg`,
