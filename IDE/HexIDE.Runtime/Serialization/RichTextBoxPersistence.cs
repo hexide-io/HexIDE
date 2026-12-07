@@ -145,7 +145,8 @@ public static class RichTextBoxPersistence
                 if (WholeNumber(raw) is { } number && double.IsFinite(number)
                     && (!BooleanProperties.Contains(name) || number is 0 or -1))
                 {
-                    if (BooleanProperties.Contains(name)) vb.WriteProperty(name, typeof(bool), number != 0);
+                    if (BooleanProperties.Contains(name))
+                        vb.WriteProperty(name, typeof(bool), number != 0, VbFrmFormatDeserializer.ReadPropertyComment(raw.Lines[0]));
                     else vb.WriteProperty(name, typeof(double), number);
                 }
                 else vb.WriteVerbatimProperty(name, raw.Lines.Select(line => citations.Cite(line, raw.Records)).ToList());

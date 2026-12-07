@@ -14,6 +14,14 @@ public class VBSerializedComponent
     public List<KeyValuePair<string, object>> PropertyAssignments { get; } = new();
     // Scalar text before ParseValue, aligned with PropertyAssignments; null for property blocks (#4317).
     internal List<(string? Value, string? Line)> PropertyValueTexts { get; } = new();
+
+    internal string? GetPropertyComment(string name)
+    {
+        var index = PropertyAssignments.FindLastIndex(assignment => assignment.Key == name);
+        return index >= 0 && index < PropertyValueTexts.Count
+            ? VbFrmFormatDeserializer.ReadPropertyComment(PropertyValueTexts[index].Line) : null;
+    }
+
     public List<VBSerializedComponent> SubComponents { get; } = new List<VBSerializedComponent>();
 
     // Raw lines for each property entry, in file order.
