@@ -109,7 +109,26 @@ public partial class ProjectService
     // Whether saving this destination would write outside this computer's own drives and its project's share. A path
     // picked in this save's own picker is the developer's choice, as it is for the question.
     private bool NotLocal(Destination destination, IReadOnlyList<Destination> destinations) =>
-        !destination.Chosen && OutsideTargets(destination.Document, destination.Path, destinations, out _).Any(target => target.Leaves);
+        !destination.Chosen && (OwnFileLeaves(destination)
+            || OutsideTargets(destination.Document, destination.Path, destinations, out _).Any(target => target.Leaves));
+
+    /// <summary>
+    /// Whether a project's or group's own file leads outside this computer's own drives, judged from its own folder, so one
+    /// opened from a share keeps it (#6024). A group save judges a project's file against the group's folder too
+    /// (<see cref="GroupOutsideTargets"/>), but with no group nothing did, and a lone project whose <c>.vbp</c> became a link
+    /// to <c>\\host\share\P.vbp</c> was read through it before it was written: the check for a change made outside HexIDE
+    /// and the project file tab's both followed the link, and Windows connected to that computer, offering it the signed-in
+    /// account's credentials. Nothing past the step that leaves is touched to find out.
+    /// </summary>
+    private static bool OwnFileLeaves(Destination destination) =>
+        destination.Document switch
+        {
+            ProjectDefinition project => project.Offers.WritesProjectFile,
+            ProjectGroupDefinition => true,
+            _ => false,
+        }
+        && Path.GetDirectoryName(LocalPath.FullPath(destination.Path)) is { } own
+        && ConfinedPath.LeavesLocal(own, destination.Path);
 
     // A companion counts only when it's there. That is asked only of one that stays on this computer or the project's
     // share, since asking it through a link to another computer would contact that computer (#5998). One that leads

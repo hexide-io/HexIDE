@@ -471,15 +471,21 @@ never in the sidecar or the project file, which can come with a download. A No S
 - **THEN** the save asks first, as for a member, and the answer is kept or not kept the same way (#6002)
 
 ### Requirement: A save SHALL NOT write a member outside this computer's own drives
-A save SHALL NOT write a member's file, or a form's companion, outside this computer's own drives, whatever consent says, as
-a load never reads one from there (#5998). That is another computer, other than the share the project was opened from, or a
-device or namespace path. It SHALL NOT ask first, and SHALL ask another computer nothing to judge where a path leads: asking
-contacts it and offers the signed-in account's credentials.
+A save SHALL NOT write a member's file, a form's companion, or a project's or group's own file outside this computer's own
+drives, whatever consent says, as a load never reads one from there (#5998, #6024). That is another computer, other than the
+share the project was opened from, or a device or namespace path. It SHALL NOT ask first, SHALL NOT read such a file to find
+whether it changed outside HexIDE, and SHALL ask another computer nothing to judge where a path leads: asking contacts it
+and offers the signed-in account's credentials.
 
 #### Scenario: A link in the folder to another computer
 - **WHEN** an edited member, its folder or a form's companion is a link to another computer, and the project wasn't opened from that computer's share
 - **THEN** the member isn't written, and nothing is asked
 - **AND** the status bar names it, it stays unsaved, and a close or unload that the save was for is cancelled
+
+#### Scenario: A project's or group's own file that became a link to another computer
+- **WHEN** a lone project's file, or a group's, became a link to another computer after it opened, and it wasn't opened from that computer's share
+- **THEN** neither the save nor the project file tab reads or writes it, and nothing is asked
+- **AND** the status bar names it, an edited project stays unsaved, and a group's projects are still saved (#6024)
 
 #### Scenario: A Yes or kept consent for other files
 - **WHEN** the same save asks about another file outside the folder and gets a Yes, or the profile holds consent for the file on the other computer
