@@ -114,6 +114,7 @@ A test that reaches the provider only at run time, through the application's com
 | `Projects/NewMemberFileInTheWayTests.cs` | split |
 | `Projects/NewRootsFromFormatTests.cs` | split |
 | `Projects/OfficeProjectBrowsingTests.cs` | split |
+| `Projects/OwnFileLinkSaveTests.cs` | split |
 | `Projects/ProjectFileClassifierFormatTests.cs` | provider |
 | `Projects/ProjectFileEditingTests.cs` | split |
 | `Projects/ProjectFileFormatSeamTests.cs` | split |

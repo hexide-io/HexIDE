@@ -40,11 +40,13 @@ public partial class ProjectService
         .ToList();
 
     // A project's own file too, which a group save judges against the group file's folder (#5983). Every answer comes from
-    // what HexIDE holds and last wrote, so asking it reads nothing on disk.
+    // what HexIDE holds and last wrote, so asking it reads nothing on disk. A group keeps no baseline, and its save always
+    // writes it, so a group counts as changed: refused for leading off this computer, it is named (#6024).
     private bool MemberDirty(object member) => member switch
     {
         FormDefinition form => IsDirty(form),
         ProjectDefinition project => IsDirty(project),
+        ProjectGroupDefinition => true,
         _ => IsDirty((ModuleDefinition)member),
     };
 

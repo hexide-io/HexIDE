@@ -2394,6 +2394,19 @@ Measured VB6 SP6, native and p-code: [#4640](https://github.com/hexide-io/HexIDE
 - **THEN** its own Initialize precedes Show's Load and Form2 initializes a separate default instance
 - **AND** the comparison reads False
 
+### Requirement: Load accepts an element of a module-level As New form array
+
+For a module-level array declared `As New` with a form type, `Load array(index)` SHALL load the selected
+form instance using the form lifecycle measured for #822. The caption round trip was measured in
+[#6403](https://github.com/hexide-io/HexIDE/issues/6403).
+
+#### Scenario: Loading an auto-instantiated array element
+
+- **GIVEN** a standard module declares `Public Others(3) As New Form2`
+- **WHEN** Form1 runs `Load Others(1)`
+- **THEN** the selected element's `Form_Load` runs once before the statement returns
+- **AND** assigning "second" to `Others(1).Caption` and reading it back gives "second"
+
 ### Requirement: Forms SHALL hold the program's loaded forms as VB6's does
 `Forms` SHALL be a program global, reached where nothing the program declares claims the name. It SHALL hold the loaded
 forms in the order they loaded, a form from the start of its own Load to the end of its own Unload. Its index SHALL be a
