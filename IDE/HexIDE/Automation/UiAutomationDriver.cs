@@ -1209,7 +1209,6 @@ public static class UiAutomationDriver
     }
 
     /// <summary>
-    /// <summary>
     /// Selects <paramref name="item"/> through its provider and reads the result back: null when it took, else the
     /// refusal saying so. The provider's Select does nothing for an item its list cannot place, and a list may put its
     /// selection back, so a select that reported success without looking once named a Call Stack frame as chosen while
@@ -1217,7 +1216,8 @@ public static class UiAutomationDriver
     /// nothing to read back; the selection took if the list announced it. A provider that cannot be read is read through
     /// its list instead, for a row the list still holds; with neither, the refusal says whether it took is not known
     /// (#1259). A list that puts its selection back on a later dispatcher pass is not seen: the read is made when Select
-    /// returns.
+    /// returns. If the list keeps the row for a different item and the row is no longer selected, the selection took
+    /// when the list announced the original item and still reports it as its <c>SelectedItem</c>.
     /// </summary>
     internal static InteractOutcome? SelectVerified(Control item, ISelectionItemProvider sip, string label)
     {
@@ -1237,7 +1237,8 @@ public static class UiAutomationDriver
                                        && owner.IndexFromContainer(item) >= 0;
         var selected = Safe<bool?>(() => sip.IsSelected, null)
                        ?? (listed ? item.GetValue(SelectingItemsControl.IsSelectedProperty) : null);
-        if (selected == true || announced && !listed)
+        if (selected == true || announced && (!listed || owner is not null
+            && Safe(() => !Equals(owner.ItemFromContainer(item), data) && Equals(owner.SelectedItem, data), false)))
             return null;
         var now = owner is ListBox list ? $"; {SelectionSummary(list)}" : "";
         if (selected is null)
