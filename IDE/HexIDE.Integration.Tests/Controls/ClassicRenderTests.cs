@@ -139,6 +139,55 @@ public class ClassicRenderTests
     private static ComponentInstance FindComponent(FormDefinition form, string name) =>
         form.Components.Single(c => c.GetPropertyOrDefault(VBProperties.NameProperty) == name);
 
+    // VB6 SP6 designer capture, oracle PR #5230 (the-ole-container-the-data-control-and-two-controls-with-one-name.md).
+    [AvaloniaFact]
+    public void Empty_OLE_designer_preview_is_a_white_box_with_a_sunken_two_pixel_edge()
+    {
+        var form = Deserialize("""
+            VERSION 5.00
+            Begin VB.Form Form1
+               Begin VB.OLE OLE1
+                  Height = 1335
+                  Left = 240
+                  TabIndex = 0
+                  Top = 240
+                  Width = 2175
+               End
+            End
+            Attribute VB_Name = "Form1"
+            """);
+        var component = form.Components.Single(c => c.BaseClass.VBTypeName == "VB.OLE");
+        var designer = new FormEditViewModel(null!, new EventBus(), null!, null!, null!, null!, Substitute.For<ILocalizationService>())
+            .Initialize(form);
+        var renderer = new ControlRenderer
+        {
+            Width = component.GetPropertyOrDefault(VBProperties.WidthProperty),
+            Height = component.GetPropertyOrDefault(VBProperties.HeightProperty),
+            Component = new ComponentInstanceViewModel(designer, component),
+        };
+        var window = BuildHost(renderer);
+        try
+        {
+            window.Show();
+            Dispatcher.UIThread.RunJobs();
+            using var bitmap = (Bitmap)((Image)renderer.Child!).Source!;
+            bitmap.PixelSize.Should().Be(new PixelSize(145, 89));
+
+            Color Of(VbSystemColor role) => ((ISolidColorBrush)VBColor.FromSystemColor(role).ToBrush()).Color;
+            Pixel(bitmap, 72, 0).Should().Be(Of(VbSystemColor.Btnshadow));
+            Pixel(bitmap, 72, 1).Should().Be(Of(VbSystemColor._3DDKSHADOW));
+            Pixel(bitmap, 72, 87).Should().Be(Of(VbSystemColor._3DLIGHT));
+            Pixel(bitmap, 72, 88).Should().Be(Of(VbSystemColor.Btnhighlight));
+            Pixel(bitmap, 0, 44).Should().Be(Of(VbSystemColor.Btnshadow));
+            Pixel(bitmap, 1, 44).Should().Be(Of(VbSystemColor._3DDKSHADOW));
+            Pixel(bitmap, 143, 44).Should().Be(Of(VbSystemColor._3DLIGHT));
+            Pixel(bitmap, 144, 44).Should().Be(Of(VbSystemColor.Btnhighlight));
+            Pixel(bitmap, 2, 2).Should().Be(Colors.White);
+            CaptionColours(bitmap, new PixelRect(2, 2, 141, 85)).Should().Be(1);
+        }
+        finally { window.Close(); }
+    }
+
     [AvaloniaFact]
     public void DesignerCommandCaption_HasAntialiasedPixels()
     {

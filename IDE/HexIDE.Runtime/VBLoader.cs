@@ -878,6 +878,9 @@ public class VBLoader
             : componentClass.Instantiate(component);
         if (control is VBImageList images)
             images.DrawingHandles = AvaloniaInterop.DrawingHandles.For(formCanvas);
+        // A missing companion may leave no OleObjectBlob on the instance (#858).
+        if (control is VBOLE ole && (form.UnfaithfulSaveCauses & UnfaithfulSaveCause.UnreproducibleBinaryContent) != 0)
+            ole.HasObjectState = true;
         var target = componentClass.IsVisual ? host : formCanvas;
 
         Canvas.SetLeft(control, component.GetPropertyOrDefault(VBProperties.LeftProperty));

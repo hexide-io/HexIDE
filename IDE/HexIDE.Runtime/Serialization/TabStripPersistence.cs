@@ -98,7 +98,8 @@ internal static class TabStripPersistence
         var properties = saved?.Properties ?? new Dictionary<string, object>();
         foreach (var (name, defaultValue, boolean) in Properties)
             if (properties.GetValueOrDefault(name) is int value && value != defaultValue)
-                vb.WriteProperty(name, boolean ? typeof(bool) : typeof(int), boolean ? value != 0 : value);
+                vb.WriteProperty(name, boolean ? typeof(bool) : typeof(int), boolean ? value != 0 : value,
+                    boolean ? saved?.GetPropertyComment(name) : null);
         if (properties.GetValueOrDefault("ImageList") is string imageList && imageList.Length > 0)
             vb.WriteProperty("ImageList", typeof(string), imageList);
         vb.WriteProperty("_Version", typeof(int), properties.GetValueOrDefault("_Version") ?? 393216);

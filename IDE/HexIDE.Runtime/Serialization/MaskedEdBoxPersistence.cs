@@ -40,7 +40,8 @@ internal static class MaskedEdBoxPersistence
         {
             var value = saved?.Properties.GetValueOrDefault(name) ?? fallback;
             if (fallback is bool && value is int number) value = number != 0;
-            if (!Equals(value, fallback)) vb.WriteProperty(name, fallback.GetType(), value);
+            if (!Equals(value, fallback))
+                vb.WriteProperty(name, fallback.GetType(), value, fallback is bool ? saved?.GetPropertyComment(name) : null);
         }
         foreach (var (name, fallback) in Scalars) Scalar(name, fallback);
         if (instance.UnknownRawProperties.FirstOrDefault(p => p.Name.Equals("Font", StringComparison.OrdinalIgnoreCase)) is { Lines: not null } font)

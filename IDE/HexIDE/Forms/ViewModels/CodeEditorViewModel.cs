@@ -1316,13 +1316,15 @@ public partial class CodeEditorViewModel : BaseEditorWindowViewModel, ISearchabl
             return;
         }
 
-        var isFormOrUserControl = formDefinition.Components.FirstOrDefault()?.BaseClass.VBTypeName is "VB.Form" or "VB.UserControl";
+        var rootType = formDefinition.Components.FirstOrDefault()?.BaseClass.VBTypeName;
+        var isFormOrUserControl = rootType is "VB.Form" or "VB.UserControl";
+        var omitLineAndShape = isFormOrUserControl || rootType == "VB.PropertyPage";
         var names = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
         var componentNames = new List<string>();
         foreach (var component in formDefinition.Components)
         {
             // VB6 SP6's Form Object box leaves out Line and Shape (#6283).
-            if (isFormOrUserControl && component.BaseClass.VBTypeName is "VB.Line" or "VB.Shape") continue;
+            if (omitLineAndShape && component.BaseClass.VBTypeName is "VB.Line" or "VB.Shape") continue;
             var name = ReferenceEquals(component, formDefinition.Components[0]) && RootEventPrefix is { } prefix
                 ? prefix
                 : component.GetPropertyOrDefault(VBProperties.NameProperty);
@@ -1633,9 +1635,11 @@ public partial class CodeEditorViewModel : BaseEditorWindowViewModel, ISearchabl
         RefreshProcedureNames();
         if (syncingFromCaret || newValue is null || newValue == GeneralObject ||
             formDefinition?.Components.FirstOrDefault() is not { } root ||
-            FindComponent(newValue) is not { } component ||
-            !component.BaseClass.VBTypeName.StartsWith("VB.", StringComparison.OrdinalIgnoreCase)) return;
-        if (root.BaseClass.VBTypeName is not ("VB.Form" or "VB.UserControl") &&
+            FindComponent(newValue) is not { } component) return;
+        // VB6's ListView Object box choice was measured for a single control (#6261).
+        if (!component.BaseClass.VBTypeName.StartsWith("VB.", StringComparison.OrdinalIgnoreCase) &&
+            !(component.BaseClass.VBTypeName == "MSComctlLib.ListView" && !component.IsControlArrayElement)) return;
+        if (root.BaseClass.VBTypeName is not ("VB.Form" or "VB.UserControl" or "VB.PropertyPage") &&
             !(root.BaseClass.VBTypeName == "VB.MDIForm" && ReferenceEquals(component, root))) return;
 
         string? eventName = null;

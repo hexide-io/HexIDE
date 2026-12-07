@@ -19,7 +19,15 @@ public class FormDeserializer
     internal static readonly PropertyClass<IReadOnlyDictionary<PropertyClass, LoadedPosition>?> LoadedPositionsProperty =
         new("(LoadedPositions)", "Control position lines and their whole twips at load.", PropertyCategory.Internal);
 
+    internal static readonly PropertyClass<(double? Width, double? Height)> LoadedClientSizeProperty =
+        new("(LoadedClientSize)", "A User form's client dimensions in twips at load.", PropertyCategory.Internal);
+
     internal readonly record struct LoadedPosition(double Twips, string Line, ComponentInstance Container);
+
+    internal static readonly PropertyClass<IReadOnlyDictionary<string, LoadedPropertyComment>?> LoadedPropertyCommentsProperty =
+        new("(LoadedPropertyComments)", "Comments on enum and Boolean values at load.", PropertyCategory.Internal);
+
+    internal readonly record struct LoadedPropertyComment(object? Value, string Text);
 
     internal const double TwipsToPixels = 1.0 / VBScaleModeExtensions.PixelToTwips;
 
@@ -35,6 +43,7 @@ public class FormDeserializer
         LineComponentClass.Instance,
         ListBoxComponentClass.Instance,
         MenuComponentClass.Instance,
+        OleComponentClass.Instance,
         OptionButtonComponentClass.Instance,
         PictureBoxComponentClass.Instance,
         ShapeComponentClass.Instance,
@@ -422,6 +431,16 @@ public class FormDeserializer
                 _ => null,
             };
             Dictionary<PropertyClass, LoadedPosition>? loadedPositions = null;
+            Dictionary<string, LoadedPropertyComment>? loadedComments = null;
+
+            void RememberComment(string name, object? value, string? line)
+            {
+                // A later readable assignment owns the comment, even if it has none (#6385).
+                if (VbFrmFormatDeserializer.ReadPropertyComment(line) is { } comment)
+                    (loadedComments ??= [])[name] = new(value, comment);
+                else
+                    loadedComments?.Remove(name);
+            }
 
             // Known properties whose value could not be read, kept as raw lines below.
             var unparsedKnownNames = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
@@ -448,6 +467,8 @@ public class FormDeserializer
             for (var assignmentIndex = 0; assignmentIndex < assignments.Count; assignmentIndex++)
             {
                 var serializedProperty = assignments[assignmentIndex];
+                var (rawText, sourceLine) = assignmentIndex < serializedComponent.PropertyValueTexts.Count
+                    ? serializedComponent.PropertyValueTexts[assignmentIndex] : default;
                 // One spelling, before anything compares it. VB6 reads a property name in any case: measured,
                 // `caption`, `TEXT` and `backcolor` on controls, and on a form's own root `clientwidth`,
                 // `scalewidth` and a Font block's `name` and `size`, all load. The special cases below compare
@@ -526,6 +547,8 @@ public class FormDeserializer
                     var lv = serializedProperty.Value;
                     if (lv is int li) form.LockControls = li != 0;
                     else if (lv is double ld) form.LockControls = (int)ld != 0;
+                    if (lv is int or double)
+                        RememberComment(propertyName, form.LockControls, sourceLine);
                     continue;
                 }
 
@@ -536,8 +559,6 @@ public class FormDeserializer
                     continue; // unknown property — preserved verbatim by OrderedRawProperties loop below
 
                 var val = serializedProperty.Value;
-                var (rawText, sourceLine) = assignmentIndex < serializedComponent.PropertyValueTexts.Count
-                    ? serializedComponent.PropertyValueTexts[assignmentIndex] : default;
                 var isDuplicate = duplicatedNames.Contains(serializedProperty.Key);
                 var propertyType = propertyClass.PropertyType;
                 var refusedWord = isDuplicate && propertyType != typeof(string) && propertyType != typeof(bool)
@@ -600,6 +621,8 @@ public class FormDeserializer
                     if (lines.Length == 1 && int.TryParse(numberText, out var number))
                     {
                         instance.SetUntypedProperty(propertyClass, number);
+                        if (propertyClass == MenuComponentClass.NegotiatePositionProperty)
+                            RememberComment(propertyClass.Name, number, lines[0]);
                         readableNames.Add(serializedProperty.Key);
                     }
                     else
@@ -801,7 +824,11 @@ public class FormDeserializer
                     instance.SetUntypedProperty(propertyClass, font);
                 }
                 if (readSuccessfully)
+                {
                     readableNames.Add(serializedProperty.Key);
+                    if (propertyType.IsEnum || propertyType == typeof(bool) || propertyClass == VBProperties.DrawModeProperty)
+                        RememberComment(propertyClass.Name, instance.GetBoxedPropertyOrDefault(propertyClass), sourceLine);
+                }
             }
 
             bool ReadableOrMissing(string name) => readableNames.Contains(name) || !HasPropertyLine(serializedComponent, name);
@@ -856,10 +883,18 @@ public class FormDeserializer
 
             if (loadedPositions is { Count: > 0 })
                 instance.SetProperty(LoadedPositionsProperty, loadedPositions);
+            if (loadedComments is { Count: > 0 })
+                instance.SetProperty(LoadedPropertyCommentsProperty, loadedComments);
 
             if (parent is null && (rootScaleMode is not null || rootScaleWidth is not null || rootScaleHeight is not null))
+            {
                 form.Scale = new RootScale(
                     rootScaleMode ?? (int)VBScaleMode.Twip, rootScaleWidth, rootScaleHeight);
+                if (rootComponent.Type == "VB.Form" && rootScaleMode == (int)VBScaleMode.User)
+                    instance.SetProperty(LoadedClientSizeProperty,
+                        (rootClientRect.TryGetValue("Width", out var clientWidth) ? clientWidth : null,
+                         rootClientRect.TryGetValue("Height", out var clientHeight) ? clientHeight : null));
+            }
 
             // Collect unknown raw property lines for round-trip preservation, and the lines of known properties whose
             // value could not be read. Dropping those lost them on the next save: a palette colour on a TextBox, the

@@ -6,15 +6,50 @@ namespace HexIDE.Runtime.Components.InBox;
 // The measured object model and text-only file loader (#1085).
 public sealed class ListViewComponentClass : InBoxComponentClass
 {
+    // VB6 SP6's Procedure box order and argument names, including lowercase x and y (#6261).
+    // See docs/vb6-fidelity-oracle/a-listviews-procedure-box-and-the-procedures-it-writes.md. ByVal awaits #6457.
     private ListViewComponentClass() : base([], [],
-        [KeyDownEvent, KeyUpEvent, new EventClass("ItemClick", new EventClassArgument("Item", "ListItem")),
-         new EventClass("ItemCheck", new EventClassArgument("Item", "ListItem")),
-         new EventClass("ColumnClick", new EventClassArgument("ColumnHeader", "ColumnHeader"))]) { }
+    [
+        new EventClass("AfterLabelEdit", new EventClassArgument("Cancel", "Integer"), new EventClassArgument("NewString", "String")),
+        new EventClass("BeforeLabelEdit", new EventClassArgument("Cancel", "Integer")),
+        ClickEvent,
+        new EventClass("ColumnClick", new EventClassArgument("ColumnHeader", "MSComctlLib.ColumnHeader")),
+        DblClickEvent,
+        new EventClass("DragDrop", new EventClassArgument("Source", "Control"),
+            new EventClassArgument("x", "Single"), new EventClassArgument("y", "Single")),
+        new EventClass("DragOver", new EventClassArgument("Source", "Control"),
+            new EventClassArgument("x", "Single"), new EventClassArgument("y", "Single"), new EventClassArgument("State", "Integer")),
+        GotFocusEvent,
+        new EventClass("ItemCheck", new EventClassArgument("Item", "MSComctlLib.ListItem")),
+        new EventClass("ItemClick", new EventClassArgument("Item", "MSComctlLib.ListItem")),
+        KeyDownEvent,
+        KeyPressEvent,
+        KeyUpEvent,
+        LostFocusEvent,
+        new EventClass("MouseDown", new EventClassArgument("Button", "Integer"), new EventClassArgument("Shift", "Integer"),
+            new EventClassArgument("x", "Single"), new EventClassArgument("y", "Single")),
+        new EventClass("MouseMove", new EventClassArgument("Button", "Integer"), new EventClassArgument("Shift", "Integer"),
+            new EventClassArgument("x", "Single"), new EventClassArgument("y", "Single")),
+        new EventClass("MouseUp", new EventClassArgument("Button", "Integer"), new EventClassArgument("Shift", "Integer"),
+            new EventClassArgument("x", "Single"), new EventClassArgument("y", "Single")),
+        DesignerRootEvents.OLECompleteDragEvent,
+        new EventClass("OLEDragDrop", new EventClassArgument("Data", "MSComctlLib.DataObject"), new EventClassArgument("Effect", "Long"),
+            new EventClassArgument("Button", "Integer"), new EventClassArgument("Shift", "Integer"),
+            new EventClassArgument("x", "Single"), new EventClassArgument("y", "Single")),
+        new EventClass("OLEDragOver", new EventClassArgument("Data", "MSComctlLib.DataObject"), new EventClassArgument("Effect", "Long"),
+            new EventClassArgument("Button", "Integer"), new EventClassArgument("Shift", "Integer"),
+            new EventClassArgument("x", "Single"), new EventClassArgument("y", "Single"), new EventClassArgument("State", "Integer")),
+        DesignerRootEvents.OLEGiveFeedbackEvent,
+        new EventClass("OLESetData", new EventClassArgument("Data", "MSComctlLib.DataObject"), new EventClassArgument("DataFormat", "Integer")),
+        new EventClass("OLEStartDrag", new EventClassArgument("Data", "MSComctlLib.DataObject"), new EventClassArgument("AllowedEffects", "Long")),
+        new EventClass("Validate", new EventClassArgument("Cancel", "Boolean"))
+    ]) { }
     public static ListViewComponentClass Instance { get; } = new();
     internal static readonly PropertyClass<VBSerializedComponent?> FilePropertiesProperty =
         new("(ListViewFile)", "The measured file properties, retained alongside their raw lines.", PropertyCategory.Internal);
     public override string Name => "ListView";
     public override string ControlClassName => "ListView";
+    public override string DesignerDoubleClickEvent => "BeforeLabelEdit";
     public override IEnumerable<RuntimeLibrary> Libraries => [ControlLibraries.MSComctlLib];
     public override (int X, int Y) DefaultExtent => (2646, 1323);
     public override IReadOnlyList<InBoxMember> Members { get; } =
