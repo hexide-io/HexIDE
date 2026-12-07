@@ -294,6 +294,7 @@ public partial class PropertiesToolViewModel : Tool
     /// The value a row shows: the object's own, except a position, which is shown as VB6's window shows it, in its
     /// container's ScaleMode, and a form's own size with its frame, in twips (#1636). The model holds pixels. The units come
     /// from the positions service the provider registered (#5758), and where it can't say, the row shows the model's value.
+    /// So does the spelling, such as VB6's exponent form for a large whole twip, which the provider gives as text (#6414).
     /// </summary>
     private object? Displayed(ComponentInstance instance, PropertyClass property)
     {
@@ -302,16 +303,7 @@ public partial class PropertiesToolViewModel : Tool
             || currentDocument?.FormDefinition is not { } form
             || DesignerClassCalls.ShownPosition(form, instance, property, pixels) is not { } shown)
             return current;
-
-        // The row rounds to three decimals. Use the writer's precision to check that the position is a whole twip.
-        var modelTwips = Math.Round(pixels * VBScaleModeExtensions.PixelToTwips, 6);
-        var wholeTwips = DesignerClassCalls.IsFormLeftOrTop(instance, property)
-            ? modelTwips == Math.Truncate(modelTwips)
-            : !ReferenceEquals(instance, form.Components[0]) && shown.Value == modelTwips;
-        if (shown.Unit == "twips" && wholeTwips
-            && ControlPositionText.FormatExponent(shown.Value) is { } exponent)
-            return exponent;
-        return shown.Value;
+        return shown.Text ?? (object)shown.Value;
     }
 
     private void OnSelectedPropertyChanged()

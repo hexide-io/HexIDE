@@ -1,3 +1,4 @@
+using System.Globalization;
 using System.Text.RegularExpressions;
 using Avalonia;
 using Avalonia.Headless.XUnit;
@@ -29,24 +30,28 @@ namespace HexIDE.Tests.Infrastructure;
 public class DesignPositionsTests : IDisposable
 {
     // Rules no real scale gives, so a site that ignores them shows it: a position shows half a point more than its pixels, a
-    // typed one is twice the pixels, and a Line's units are 30 twips across and 45 down. Each call is noted.
+    // typed one is twice the pixels, and a Line's units are 30 twips across and 45 down. Each call is noted. With Spelled,
+    // a position's text is its value in exponent form; with Text, every position answers that text instead.
     private sealed class NotingPositions : IDesignPositions
     {
         public List<string> Calls { get; } = [];
         public string? Failing { get; set; }
         public bool LineUnmeasured { get; set; }
+        public bool Spelled { get; set; }
+        public string? Text { get; set; }
 
-        public (double Value, string Unit) Shown(FormDefinition form, ComponentInstance component, PropertyClass property,
-            double pixels)
+        public (double Value, string Unit, string? Text) Shown(FormDefinition form, ComponentInstance component,
+            PropertyClass property, double pixels)
         {
             Calls.Add($"Shown {property.Name}");
             if (Failing == "throws")
                 throw new InvalidOperationException("thrown by the test");
+            var text = Text ?? (Spelled ? (pixels + 0.5).ToString("0.00e0", CultureInfo.InvariantCulture) : null);
             return Failing switch
             {
-                "unit" => (pixels + 0.5, "furlongs"),
-                "nan" => (double.NaN, "points"),
-                _ => (pixels + 0.5, "points"),
+                "unit" => (pixels + 0.5, "furlongs", text),
+                "nan" => (double.NaN, "points", text),
+                _ => (pixels + 0.5, "points", text),
             };
         }
 
@@ -264,6 +269,45 @@ public class DesignPositionsTests : IDisposable
         Button.GetPropertyOrDefault(VBProperties.LeftProperty).Should().Be(8);
         positions.Calls.Should().Contain("ToPixels Left 4");
         log.Reports().Should().BeEmpty();
+    }
+
+    // The window shows the rules' spelling of a position, not a VB6 rule of its own (#6414). Automation and the toolbar's
+    // readout keep the number: VB6 wasn't measured there.
+    [AvaloniaFact]
+    public async Task The_Properties_window_shows_the_rules_spelling_of_a_position()
+    {
+        positions.Spelled = true;
+        Use(positions);
+        Open();
+        var window = Window();
+
+        Row(window, "Left").Value.Should().Be("1.05e1");
+        Row(window, "Width").Value.Should().Be("8.05e1");
+        (await ToolRow("Left")).Value.Should().Be("10.5");
+        Readout().FocusedComponentPosition.Should().Be("10.5, 20.5");
+        log.Reports().Should().BeEmpty();
+    }
+
+    // A text that isn't the answer's value spelled another way is logged and dropped. The rest of the answer stands, so the
+    // row shows the value as a number, as for an answer with no text (#6414), not the model's pixels.
+    [AvaloniaTheory]
+    [InlineData("1.00e9")]
+    [InlineData(" 1.05e1")]
+    [InlineData("1.05e1 ")]
+    [InlineData("1,05e1")]
+    [InlineData("10.5 points")]
+    [InlineData("")]
+    [InlineData("NaN")]
+    [InlineData("0000000000000000000000000000010.5")]
+    public void A_text_that_doesnt_spell_its_value_is_dropped_and_the_value_shown(string text)
+    {
+        positions.Text = text;
+        Use(positions);
+        Open();
+
+        Row(Window(), "Left").Value.Should().Be(10.5d);
+        log.Reports().Should().NotBeEmpty();
+        log.Reports()[0].Should().Be(Serilog.Events.LogEventLevel.Warning);
     }
 
     [AvaloniaFact]
@@ -688,12 +732,40 @@ public class DesignPositionsTests : IDisposable
         ComponentInstance Named(string name) =>
             pixelForm.Components.Single(c => c.GetPropertyOrDefault(VBProperties.NameProperty) == name);
 
-        rules.Shown(pixelForm, text, VBProperties.LeftProperty, 8).Should().Be((8d, "pixels"));
+        rules.Shown(pixelForm, text, VBProperties.LeftProperty, 8).Should().Be((8d, "pixels", (string?)null));
         rules.ToPixels(pixelForm, text, VBProperties.LeftProperty, 10.5).Should().Be(158 / 15d);
         rules.ToPixels(pixelForm, text, VBProperties.LeftProperty, double.MaxValue).Should().BeNull();
         rules.LineTwipsPerUnit(pixelForm, Named("Line2")).Should().Be((15d, 15d));
         // A Line in a User-scale PictureBox is a scale HexIDE can't run yet (#4693).
         rules.LineTwipsPerUnit(pixelForm, Named("Line1")).Should().BeNull();
+    }
+
+    // The provider spells a control's whole twip from 100000 to 999999 in exponent form, as VB6's window does (#6141), and
+    // answers no text for anything else; the IDE applied this rule itself until #6414.
+    [AvaloniaTheory]
+    [InlineData("Left", 16383, 245745, "2.45745e5")]
+    [InlineData("Top", -16384, -245760, "-2.45760e5")]
+    [InlineData("Width", 16383, 245745, "2.45745e5")]
+    [InlineData("Left", 6666, 99990, null)]
+    [InlineData("Left", 6666.7, 100000.5, null)]
+    public void The_providers_rules_spell_a_large_whole_twip(string property, double pixels, double twips, string? spelled)
+    {
+        var rules = new ProviderDesignPositions();
+        var propertyClass = VBProperties.LeftProperty.Name == property ? VBProperties.LeftProperty
+            : VBProperties.TopProperty.Name == property ? VBProperties.TopProperty
+            : VBProperties.WidthProperty;
+
+        rules.Shown(form, Button, propertyClass, pixels).Should().Be((twips, "twips", spelled));
+    }
+
+    // The form's own size, shown with its frame, gets no text, as the IDE's rule gave it none before #6414.
+    [AvaloniaFact]
+    public void The_providers_rules_give_the_forms_own_size_no_text()
+    {
+        var shown = new ProviderDesignPositions().Shown(form, form.Components[0], VBProperties.WidthProperty, 16383);
+
+        shown.Unit.Should().Be("twips");
+        shown.Text.Should().BeNull();
     }
 
     [AvaloniaFact]

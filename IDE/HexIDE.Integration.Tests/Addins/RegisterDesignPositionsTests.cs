@@ -24,8 +24,8 @@ public class RegisterDesignPositionsTests
 
     private sealed class Rules : IDesignPositions
     {
-        public (double Value, string Unit) Shown(FormDefinition form, ComponentInstance component, PropertyClass property,
-            double pixels) => throw new NotSupportedException();
+        public (double Value, string Unit, string? Text) Shown(FormDefinition form, ComponentInstance component,
+            PropertyClass property, double pixels) => throw new NotSupportedException();
 
         public double? ToPixels(FormDefinition form, ComponentInstance component, PropertyClass property, double value) =>
             throw new NotSupportedException();

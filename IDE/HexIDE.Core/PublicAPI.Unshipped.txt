@@ -581,7 +581,7 @@ HexIDE.Runtime.Components.IControlLibraryContents
 HexIDE.Runtime.Components.IControlLibraryContents.Types.get -> System.Collections.Generic.IReadOnlyList<HexIDE.Runtime.Components.LibraryType!>!
 HexIDE.Runtime.Components.IDesignPositions
 HexIDE.Runtime.Components.IDesignPositions.LineTwipsPerUnit(HexIDE.Runtime.ProjectElements.FormDefinition! form, HexIDE.Runtime.Components.ComponentInstance! line) -> (double X, double Y)?
-HexIDE.Runtime.Components.IDesignPositions.Shown(HexIDE.Runtime.ProjectElements.FormDefinition! form, HexIDE.Runtime.Components.ComponentInstance! component, HexIDE.Runtime.Components.PropertyClass! property, double pixels) -> (double Value, string! Unit)
+HexIDE.Runtime.Components.IDesignPositions.Shown(HexIDE.Runtime.ProjectElements.FormDefinition! form, HexIDE.Runtime.Components.ComponentInstance! component, HexIDE.Runtime.Components.PropertyClass! property, double pixels) -> (double Value, string! Unit, string? Text)
 HexIDE.Runtime.Components.IDesignPositions.ToPixels(HexIDE.Runtime.ProjectElements.FormDefinition! form, HexIDE.Runtime.Components.ComponentInstance! component, HexIDE.Runtime.Components.PropertyClass! property, double value) -> double?
 HexIDE.Runtime.Components.IDesignerAddedPlacement
 HexIDE.Runtime.Components.IDesignerAddedPlacement.AddedBounds(double formWidth, double formHeight) -> HexIDE.Runtime.Components.DesignerBounds?
