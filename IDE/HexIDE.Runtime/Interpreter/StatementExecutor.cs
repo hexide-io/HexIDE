@@ -3752,7 +3752,10 @@ public partial class StatementExecutor : VB6Visitor<Task<ControlFlow>>, Debuggin
     public override async Task<ControlFlow> VisitLoadStmt(VB6Parser.LoadStmtContext context)
     {
         // A form, by its name (#822): its instance is made if it has none, then it loads, hidden (measured).
-        if (FindProcedureOrArrayCall(context.valueStmt()) is not { } indexedLoad || indexedLoad.argsCall().Length == 0)
+        // An indexed operand can also give a form instance, as in Load Others(1) (#6403).
+        var indexedLoad = FindProcedureOrArrayCall(context.valueStmt()) is { } call && call.argsCall().Length != 0
+            ? call : null;
+        if (indexedLoad == null || IndexesVariableArray(indexedLoad))
         {
             var target = await expressionExecutor.EvaluateValueFast(context.valueStmt());
             if (target.Value is VbObject { ClassDef.Kind: InterpreterModuleKind.Form } form)
@@ -3763,7 +3766,7 @@ public partial class StatementExecutor : VB6Visitor<Task<ControlFlow>>, Debuggin
                 return ControlFlow.Nothing;
             }
             // A menu that is not an element of a menu array can't be loaded: 361 (measured, #1126).
-            if (target.Value is BuiltinControls.VBMenu or BuiltinControls.VBMenuSeparator)
+            if (indexedLoad == null && target.Value is BuiltinControls.VBMenu or BuiltinControls.VBMenuSeparator)
                 throw new VBRunTimeException(context, VBStandardError.CantLoadOrUnloadThisObject);
         }
         // Otherwise a control-array element, Load Command1(i): the only other thing Load loads.
@@ -5078,6 +5081,14 @@ public partial class StatementExecutor : VB6Visitor<Task<ControlFlow>>, Debuggin
         call.ambiguousIdentifier() is { } name
         && interpreter.ExecutionContext.TryGetVariable(currentEnv, name.GetText(), out var named)
         && named.Value is ControlArrayGroup;
+
+    // Whether `name(i)` names a variable here that isn't a control array, such as a form array declared As New, whose
+    // element Load evaluates (#6403). A name that isn't a variable here, such as another form's control array written
+    // Form2.Text1(1), keeps the control-array path and its refusal: evaluating it would raise 340 for the element Load makes.
+    private bool IndexesVariableArray(VB6Parser.ICS_S_ProcedureOrArrayCallContext call) =>
+        call.ambiguousIdentifier() is { } name
+        && interpreter.ExecutionContext.TryGetVariable(currentEnv, name.GetText(), out var named)
+        && named.Value is not ControlArrayGroup;
 
     public override async Task<ControlFlow> VisitUnlockStmt(VB6Parser.UnlockStmtContext context)
     {
