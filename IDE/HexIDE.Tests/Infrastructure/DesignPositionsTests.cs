@@ -94,13 +94,15 @@ public class DesignPositionsTests : IDisposable
         public void Emit(Serilog.Events.LogEvent logEvent) { lock (Events) Events.Add(logEvent); }
         public void Dispose() => Serilog.Log.Logger = previous;
 
-        public List<Serilog.Events.LogEventLevel> Reports()
+        public List<Serilog.Events.LogEventLevel> Reports() => PositionReports().Select(e => e.Level).ToList();
+
+        public List<Serilog.Events.LogEvent> PositionReports()
         {
             lock (Events)
                 return Events.Where(e => e.MessageTemplate.Text.Contains("failed its", StringComparison.Ordinal)
                         && e.Properties.TryGetValue("Contract", out var contract)
                         && contract.ToString() == "\"IDesignPositions\"")
-                    .Select(e => e.Level).ToList();
+                    .ToList();
         }
     }
 
@@ -306,8 +308,11 @@ public class DesignPositionsTests : IDisposable
         Open();
 
         Row(Window(), "Left").Value.Should().Be(10.5d);
-        log.Reports().Should().NotBeEmpty();
-        log.Reports()[0].Should().Be(Serilog.Events.LogEventLevel.Warning);
+        var reports = log.PositionReports();
+        reports.Should().NotBeEmpty();
+        reports[0].Level.Should().Be(Serilog.Events.LogEventLevel.Warning);
+        reports[0].MessageTemplate.Text.Should().Contain("drops text that doesn't spell its value")
+            .And.Contain("shows the value as a number in its unit");
     }
 
     [AvaloniaFact]
@@ -707,6 +712,8 @@ public class DesignPositionsTests : IDisposable
         }
         log.Reports().Should().NotBeEmpty();
         log.Reports()[0].Should().Be(Serilog.Events.LogEventLevel.Warning);
+        if (failure == "unit")
+            log.PositionReports()[0].MessageTemplate.Text.Should().Contain("answers as though it had none");
     }
 
     // ── The provider's rules ─────────────────────────────────────────────────────────────────────────────────────

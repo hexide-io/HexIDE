@@ -255,7 +255,9 @@ internal static class DesignerClassCalls
             {
                 if (shown.Text is null || Spells(shown.Text, shown.Value))
                     return shown;
-                Failed(positions, nameof(IDesignPositions), null);
+                Failed(positions, nameof(IDesignPositions), null,
+                    "Designer: {Class} failed its {Contract}. The designer drops text that doesn't spell its value and "
+                    + "shows the value as a number in its unit. Later failures are logged at debug");
                 return (shown.Value, shown.Unit, null);
             }
             Failed(positions, nameof(IDesignPositions), null);
@@ -452,11 +454,12 @@ internal static class DesignerClassCalls
     private static bool Within(double pixels) =>
         double.IsFinite(pixels) && Math.Abs(pixels * VBScaleModeExtensions.PixelToTwips) <= int.MaxValue;
 
-    private static void Failed(object component, string contract, Exception? ex)
+    private static void Failed(object component, string contract, Exception? ex, string? warningTemplate = null)
     {
         var name = component is IComponentClass known ? known.VBTypeName : component.GetType().FullName;
         if (Reported.TryAdd((component.GetType(), contract), true))
-            Log.Warning(ex, "Designer: {Class} failed its {Contract}; the designer answers as though it had none, and later "
+            Log.Warning(ex, warningTemplate
+                ?? "Designer: {Class} failed its {Contract}; the designer answers as though it had none, and later "
                 + "failures are logged at debug", name, contract);
         else
             Log.Debug(ex, "Designer: {Class} failed its {Contract} again", name, contract);
