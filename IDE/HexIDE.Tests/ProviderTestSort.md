@@ -24,7 +24,6 @@ A test that reaches the provider only at run time, through the application's com
 | `Addins/RunEngineRegistrationTests.cs` | split |
 | `Components/PropertyTextTests.cs` | split |
 | `CompositionTestBase.cs` | split |
-| `Controls/Vb6FoldingAdapterTests.cs` | split |
 | `Converters/VBColorBrushesTests.cs` | split |
 | `Corpus/AddinRouteCorpusTests.cs` | split |
 | `Corpus/ProjectCorpusSmokeTests.cs` | split |
@@ -43,7 +42,6 @@ A test that reaches the provider only at run time, through the application's com
 | `IDE/DocumentContentTests.cs` | split |
 | `IDE/FileWatcherServiceTests.cs` | split |
 | `IDE/HeaderRefresherTests.cs` | split |
-| `IDE/MarkLineRulesTests.cs` | split |
 | `IDE/RecentlyClosedDocumentsTests.cs` | split |
 | `IDE/ToolDocumentAreaTests.cs` | split |
 | `IDE/UserFileWriteFailureTests.cs` | split |
