@@ -1,7 +1,6 @@
 using System.Runtime.CompilerServices;
 using Avalonia;
 using HexIDE.Runtime.BuiltinControls;
-using HexIDE.Runtime.Serialization;
 using static HexIDE.Runtime.Components.VBProperties;
 
 namespace HexIDE.Runtime.Components.InBox;
@@ -106,18 +105,7 @@ internal sealed class SSTabDesignerPages
         EnsureShownPicture();
         var properties = owner.GetPropertyOrDefault(SSTabSavedState.Property)?.CopyProperties()
             ?? new Dictionary<string, object>(StringComparer.OrdinalIgnoreCase);
-        void Set(string name, object value)
-        {
-            properties[name] = value;
-            owner.UnknownRawProperties.RemoveAll(p => p.Name.Equals(name, StringComparison.OrdinalIgnoreCase));
-            var writer = new VbFrmFormatSerializer(includeVersionHeader: false);
-            if (name.EndsWith(".Enabled", StringComparison.OrdinalIgnoreCase)
-                || name.EndsWith(".ControlEnabled", StringComparison.OrdinalIgnoreCase))
-                writer.WriteProperty(name, typeof(bool), (int)value == -1);
-            else
-                writer.WriteProperty(name, value.GetType(), value);
-            owner.UnknownRawProperties.Add(new(name, [writer.GetOutput().TrimEnd('\r', '\n')]));
-        }
+        void Set(string name, object value) => SSTabSavedState.SetPropertyLine(owner, properties, name, value);
         owner.UnknownRawProperties.RemoveAll(p => p.Name.StartsWith("Tab(", StringComparison.OrdinalIgnoreCase)
             && (p.Name.Contains(".Control(", StringComparison.OrdinalIgnoreCase)
                 || p.Name.EndsWith(".ControlCount", StringComparison.OrdinalIgnoreCase)));
