@@ -1222,7 +1222,11 @@ public class VBLoader
     /// </summary>
     /// <param name="startupWindow">The startup form's window, or null for a program that starts at Sub Main.</param>
     public static Task RunMadeProgram(ProjectDefinition project, CancellationToken token, out VBFormRuntime? startupWindow,
-        Debugging.IDebugGate? debugController = null)
+        Debugging.IDebugGate? debugController = null) =>
+        RunMadeProgram(project, token, out startupWindow, debugController, commandLine: null, waitForForms: true);
+
+    internal static Task RunMadeProgram(ProjectDefinition project, CancellationToken token, out VBFormRuntime? startupWindow,
+        Debugging.IDebugGate? debugController, string? commandLine, bool waitForForms)
     {
         if (!project.StartsAtSubMain)
         {
@@ -1237,8 +1241,10 @@ public class VBLoader
         startupWindow = null;
         var owner = new Window();
         var program = new VBProgram(project, new VBWindowContext(new StandaloneStandardLib(owner, "")), debugController, OpenWindow);
+        if (commandLine is not null)
+            program.Interpreter.BuiltIns.CommandLine = commandLine;
         program.Interpreter.FindStartupSubMain();
-        return RunThenClose(RunSubMain(program, token), owner);
+        return RunThenClose(RunSubMain(program, token, waitForForms), owner);
 
         static async Task RunThenClose(Task run, Window owner)
         {
@@ -1264,13 +1270,16 @@ public class VBLoader
     /// run was cancelled, by End, Stop or a fault, which closes every window. An error in Main is thrown, once every window
     /// it left has gone.
     /// </summary>
-    public static async Task RunSubMain(VBProgram program, CancellationToken token)
+    public static Task RunSubMain(VBProgram program, CancellationToken token) =>
+        RunSubMain(program, token, waitForForms: true);
+
+    private static async Task RunSubMain(VBProgram program, CancellationToken token, bool waitForForms)
     {
         await using var registration = token.Register(program.Abandon);
         try
         {
             await program.RunMainAsync();
-            if (!token.IsCancellationRequested)
+            if (waitForForms && !token.IsCancellationRequested)
                 await program.Ended;
         }
         finally

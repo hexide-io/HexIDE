@@ -255,8 +255,8 @@ HexIDE --help
 
 ## Linux display backend
 
-Desktop’s `--platform <name>` overrides `HEXIDE_PLATFORM`. Both Desktop and Standalone read that environment
-variable; unset, missing or unrecognised values select `x11`. Values are case-insensitive. Windows and
+Desktop’s `--platform <name>` overrides `HEXIDE_PLATFORM`. Desktop and windowed Standalone read that environment
+variable. Unset, missing or unrecognised values select `x11`. Values are case-insensitive. Windows and
 macOS keep their normal backend regardless of this choice.
 
 - `x11`: the existing X11 path, through XWayland in a Wayland session.
@@ -278,3 +278,30 @@ On native Wayland only, tooltips without their own placement open below their co
 anchor below the hovered word. This works around [AvaloniaUI/Avalonia#22780](https://github.com/AvaloniaUI/Avalonia/issues/22780),
 whose pointer placement omits the client-side decoration inset (#3604). Explicit placements such as the
 slider's remain unchanged. Context menus still use the affected pointer path; X11 and XWayland are unchanged.
+
+## Standalone: --headless
+
+```text
+HexIDE.Standalone --headless <project.vbp> [--command <text>]
+```
+
+Run a `Sub Main` project unattended, including on a machine with no display. The headless mode uses
+Avalonia's headless platform. Quote the value in `--command <text>` to pass it as one argument. `Command$`
+returns that argument verbatim, including spaces or an empty value. With the option omitted, `Command$`
+reads the project's `Command32` as in the windowed runner. [#6390](https://github.com/hexide-io/HexIDE/issues/6390)
+
+Read the program's results from the files it writes. Stdout stays empty, and `Debug.Print` produces no
+output, as in a [made VB6 program](vb6-fidelity-oracle/what-the-corpus-prints-not-just-whether-it-parses.md).
+Each failure writes one English line to stderr, with line breaks in the description replaced by spaces.
+
+| Exit | Outcome | Stderr |
+|---|---|---|
+| 0 | `Sub Main` returned or `End` ran | Empty |
+| 1 | Unhandled run-time error | `run-time <n>: <description>` |
+| 2 | Compile error | `compile: <message>` |
+| 3 | Project load failed | `load: <reason>` |
+| 4 | A window was needed | `window: <what>` |
+| 5 | HexIDE fault | `internal: <exception type>: <message>` |
+
+`<n>` is the number `Err.Number` would report. A startup form is refused before its code runs. Showing
+a form, `MsgBox` or `InputBox` also ends the run. The caller can impose a timeout by stopping the process.

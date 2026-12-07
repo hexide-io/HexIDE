@@ -45,6 +45,7 @@
         <PackageReference Include="Avalonia" />
         <PackageReference Include="Avalonia.Themes.Simple" />
         <PackageReference Include="Avalonia.Desktop" />
+        <PackageReference Include="Avalonia.Headless" />
         <PackageReference Include="Avalonia.Wayland" />
         <PackageReference Include="Classic.Avalonia.Theme" />
     </ItemGroup>
