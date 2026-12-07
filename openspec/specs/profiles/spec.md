@@ -240,10 +240,11 @@ flags and SHALL NOT claim to sandbox language servers.
 - **THEN** the startup hook still opens that project
 
 ### Requirement: Recovery loads the Basic provider's package
-A `--profile none` session SHALL load the Basic provider's own package, `hexide.basic`, when it is verified as
-signed with the first-party key, through the same revocation checks as any package, so VB6 projects still open
-where nothing composes the provider ([#6392](https://github.com/hexide-io/HexIDE/issues/6392)). Every other
-add-in SHALL be listed as disabled for the session, and a package that carries that id without the first-party
+A `--profile none` session SHALL load the Basic provider's own package from `addins/hexide.basic`, when it is
+verified as signed with the first-party key and carries that id, through the same revocation checks as any
+package, so VB6 projects still open where nothing composes the provider
+([#6392](https://github.com/hexide-io/HexIDE/issues/6392)). It SHALL NOT verify any other folder. Every other
+add-in SHALL be listed as disabled for the session, and a package carrying that id without the first-party
 signature, or unsigned, SHALL stay unloaded.
 
 #### Scenario: Recovery still opens VB6 projects

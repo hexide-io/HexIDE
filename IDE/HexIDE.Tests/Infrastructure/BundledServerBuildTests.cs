@@ -27,6 +27,7 @@ public class BundledServerBuildTests
                   <PropertyGroup><TargetFramework>net11.0</TargetFramework></PropertyGroup>
                   <Target Name="WriteDependency" AfterTargets="Build">
                     <WriteLinesToFile File="$(TargetDir)LanguageServer.Framework.dll" Lines="from referenced server" Overwrite="true" />
+                    <WriteLinesToFile File="$(TargetDir)Antlr4.Runtime.Standard.dll" Lines="from referenced server" Overwrite="true" />
                   </Target>
                 </Project>
                 """);
@@ -66,9 +67,10 @@ public class BundledServerBuildTests
             var buildOutput = artifactsLayout
                 ? Path.Combine(root, "outputs", "bin", "Desktop", "release")
                 : Path.Combine(client, "bin", "Release", "net11.0");
+            // Both are the server's own: its framework, and in Release, where no provider brings it, its parser runtime (#6392).
             foreach (var folder in new[] { buildOutput, Path.Combine(root, "published") })
-                File.ReadAllText(Path.Combine(folder, "LanguageServer.Framework.dll")).Trim()
-                    .Should().Be("from referenced server");
+            foreach (var dependency in new[] { "LanguageServer.Framework.dll", "Antlr4.Runtime.Standard.dll" })
+                File.ReadAllText(Path.Combine(folder, dependency)).Trim().Should().Be("from referenced server", dependency);
         }
         finally
         {

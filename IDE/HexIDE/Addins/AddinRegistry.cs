@@ -138,7 +138,11 @@ internal sealed class AddinRegistry : IAddinRegistry, IAddinLoader
                 var fullPath = Path.GetFullPath(packageDir);
                 if (_recoveryMode)
                 {
-                    if (_verifier.Verify(fullPath) is { IsVerified: true, IsFirstParty: true, Manifest.Id: RegistrationGrants.BasicProvider } provider)
+                    // Only the provider's own folder is even verified, so a broken or slow package can't reach a session
+                    // whose point is to bypass customization. The folder name only narrows what's looked at: what loads is
+                    // decided by the verified signature and id.
+                    if (PackageFolders.Equals(Path.GetFileName(fullPath), RegistrationGrants.BasicProvider)
+                        && _verifier.Verify(fullPath) is { IsVerified: true, IsFirstParty: true, Manifest.Id: RegistrationGrants.BasicProvider } provider)
                     {
                         packages.Add((fullPath, provider));
                         Log.Information("AddinRegistry: recovery session — loading only the Basic provider's package {Dir}", fullPath);

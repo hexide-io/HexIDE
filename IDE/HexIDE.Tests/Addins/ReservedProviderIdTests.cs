@@ -71,7 +71,7 @@ public sealed class ReservedProviderIdTests : IDisposable
     [AvaloniaFact]
     public async Task A_recovery_session_loads_the_first_party_provider_package_and_nothing_else()
     {
-        var provider = Package("basic", RegistrationGrants.BasicProvider, firstParty: true);
+        var provider = Package(RegistrationGrants.BasicProvider, RegistrationGrants.BasicProvider, firstParty: true);
         var firstParty = Package("aichat", "com.hexide.aichat", firstParty: true);
         var thirdParty = Package("acme", "com.example.acme", firstParty: false);
         using var registry = RecoveryRegistry();
@@ -80,7 +80,7 @@ public sealed class ReservedProviderIdTests : IDisposable
         await registry.PromptPendingConsentAsync();
 
         registry.GetStatus(provider).Should().Be(AddinStatus.Loaded);
-        host.Received(1).RegisterCommand("initialized", "basic", Arg.Any<Action>(), null, null);
+        host.Received(1).RegisterCommand("initialized", RegistrationGrants.BasicProvider, Arg.Any<Action>(), null, null);
         registry.GetStatus(firstParty).Should().Be(AddinStatus.Disabled);
         registry.GetStatus(thirdParty).Should().Be(AddinStatus.Disabled);
         host.DidNotReceive().RegisterCommand("initialized", "aichat", Arg.Any<Action>(), null, null);
@@ -92,7 +92,7 @@ public sealed class ReservedProviderIdTests : IDisposable
     [AvaloniaFact]
     public async Task A_recovery_session_leaves_a_package_that_only_claims_the_provider_s_id()
     {
-        var claimant = Package("claimant", RegistrationGrants.BasicProvider, firstParty: false);
+        var claimant = Package(RegistrationGrants.BasicProvider, RegistrationGrants.BasicProvider, firstParty: false);
         using var registry = RecoveryRegistry();
 
         registry.LoadAll(host);
@@ -102,11 +102,26 @@ public sealed class ReservedProviderIdTests : IDisposable
         host.DidNotReceive().RegisterCommand("initialized", Arg.Any<string>(), Arg.Any<Action>(), null, null);
     }
 
+    // Recovery verifies only the provider's own folder, addins/hexide.basic, where packing puts it: a signed provider package
+    // anywhere else isn't even verified, so no other folder costs a recovery session anything.
+    [AvaloniaFact]
+    public async Task A_recovery_session_looks_only_in_the_provider_s_folder()
+    {
+        var elsewhere = Package("elsewhere", RegistrationGrants.BasicProvider, firstParty: true);
+        using var registry = RecoveryRegistry();
+
+        registry.LoadAll(host);
+        await registry.PromptPendingConsentAsync();
+
+        registry.GetStatus(elsewhere).Should().Be(AddinStatus.Disabled);
+        verifier.DidNotReceive().Verify(elsewhere);
+    }
+
     // Nor an unsigned build of the provider: recovery never loads unsigned code, whatever developer mode says.
     [AvaloniaFact]
     public async Task A_recovery_session_leaves_an_unsigned_provider_package()
     {
-        var unsigned = Package("unsigned", RegistrationGrants.BasicProvider, firstParty: false);
+        var unsigned = Package(RegistrationGrants.BasicProvider, RegistrationGrants.BasicProvider, firstParty: false);
         verifier.Verify(unsigned).Returns(new PackageVerificationResult(PackageVerdict.Untrusted,
             new AddinManifest { Id = RegistrationGrants.BasicProvider, Title = "Probe unsigned", Entry = "DuplicateProbe.dll" },
             null, null, "not signed"));
