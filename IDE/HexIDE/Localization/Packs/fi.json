@@ -1257,6 +1257,7 @@
     "Str.Addins.DuplicateId": "Apuohjelmaa ei voi ladata: tunnus ”{0}” on jo pakettikansion ”{1}” käytössä.",
     "Str.Addins.ReservedId": "Apuohjelmaa ei voi ladata: tunnus ”{0}” on varattu HexIDE:n omille apuohjelmille.",
     "Str.Addins.ComposedHoldsId": "Ei ladattu paketistaan: '{0}' on sisäänrakennettu tähän HexIDE-koontiversioon.",
+    "Str.Addins.SharedEntryName": "Apuohjelmaa ei voi ladata: aloituskokoonpanon nimi ”{0}” on varattu HexIDE:n omille kokoonpanoille.",
     "Str.Addins.ChangedAfterVerification": "Lisäosaa ei voi ladata: paketti muuttui levyllä tarkistuksen jälkeen.",
     "Str.ScrollBar.LineUp": "Rivi ylös",
     "Str.ScrollBar.PageUp": "Sivu ylös",

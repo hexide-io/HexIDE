@@ -1266,6 +1266,7 @@
     "Str.Addins.DuplicateId": "Cannot load add-in: id '{0}' is already held by package folder '{1}'.",
     "Str.Addins.ReservedId": "Cannot load add-in: id '{0}' is reserved for HexIDE's own add-ins.",
     "Str.Addins.ComposedHoldsId": "Not loaded from its package: '{0}' is built into this build of HexIDE.",
+    "Str.Addins.SharedEntryName": "Cannot load add-in: the name of its entry assembly, '{0}', is reserved for HexIDE's own assemblies.",
     "Str.Addins.ChangedAfterVerification": "Cannot load add-in: the package changed on disk after it was verified.",
     "Str.ScrollBar.LineUp": "Line up",
     "Str.ScrollBar.PageUp": "Page up",

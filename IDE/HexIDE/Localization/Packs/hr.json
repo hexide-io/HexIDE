@@ -1299,6 +1299,7 @@
     "Str.Addins.DuplicateId": "Dodatak nije moguće učitati: identifikator „{0}” već koristi mapa paketa „{1}”.",
     "Str.Addins.ReservedId": "Dodatak nije moguće učitati: identifikator „{0}” rezerviran je za vlastite dodatke programa HexIDE.",
     "Str.Addins.ComposedHoldsId": "Nije učitano iz svog paketa: „{0}” ugrađen je u ovu verziju HexIDE-a.",
+    "Str.Addins.SharedEntryName": "Dodatak nije moguće učitati: naziv ulaznog sklopa „{0}” rezerviran je za vlastite sklopove programa HexIDE.",
     "Str.Addins.ChangedAfterVerification": "Dodatak nije moguće učitati: paket je promijenjen na disku nakon provjere.",
     "Str.ScrollBar.LineUp": "Redak gore",
     "Str.ScrollBar.PageUp": "Stranica gore",

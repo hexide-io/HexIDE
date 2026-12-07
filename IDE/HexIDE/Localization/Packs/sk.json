@@ -1262,6 +1262,7 @@
     "Str.Addins.DuplicateId": "Doplnok sa nedá načítať: identifikátor „{0}“ už používa priečinok balíka „{1}“.",
     "Str.Addins.ReservedId": "Doplnok sa nedá načítať: identifikátor „{0}“ je vyhradený pre vlastné doplnky HexIDE.",
     "Str.Addins.ComposedHoldsId": "Nenačítané z balíka: „{0}“ je súčasťou tejto zostavy HexIDE.",
+    "Str.Addins.SharedEntryName": "Doplnok sa nedá načítať: názov vstupného zostavenia „{0}“ je vyhradený pre vlastné zostavenia HexIDE.",
     "Str.Addins.ChangedAfterVerification": "Doplnok sa nedá načítať: balík sa po overení na disku zmenil.",
     "Str.ScrollBar.LineUp": "O riadok nahor",
     "Str.ScrollBar.PageUp": "O stránku nahor",

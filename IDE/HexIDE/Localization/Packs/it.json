@@ -1256,6 +1256,7 @@
     "Str.Addins.DuplicateId": "Impossibile caricare il componente aggiuntivo: l’ID «{0}» è già utilizzato dalla cartella del pacchetto «{1}».",
     "Str.Addins.ReservedId": "Impossibile caricare il componente aggiuntivo: l’ID «{0}» è riservato ai componenti aggiuntivi di HexIDE.",
     "Str.Addins.ComposedHoldsId": "Non caricato dal suo pacchetto: '{0}' è integrato in questa build di HexIDE.",
+    "Str.Addins.SharedEntryName": "Impossibile caricare il componente aggiuntivo: il nome dell’assembly di ingresso «{0}» è riservato agli assembly di HexIDE.",
     "Str.Addins.ChangedAfterVerification": "Impossibile caricare il componente aggiuntivo: il pacchetto è stato modificato sul disco dopo la verifica.",
     "Str.ScrollBar.LineUp": "Una riga verso l’alto",
     "Str.ScrollBar.PageUp": "Una pagina verso l’alto",

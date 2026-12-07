@@ -1232,6 +1232,7 @@
     "Str.Addins.DuplicateId": "Ezin da gehigarria kargatu: '{1}' pakete-karpetak dagoeneko erabiltzen du '{0}' identifikatzailea.",
     "Str.Addins.ReservedId": "Ezin da gehigarria kargatu: '{0}' identifikatzailea HexIDE-ren gehigarri propioetarako gordeta dago.",
     "Str.Addins.ComposedHoldsId": "Ez da bere paketetik kargatu: '{0}' HexIDEren konpilazio honetan integratuta dago.",
+    "Str.Addins.SharedEntryName": "Ezin da gehigarria kargatu: '{0}' sarrera-muntaiaren izena HexIDE-ren muntaia propioetarako gordeta dago.",
     "Str.Addins.ChangedAfterVerification": "Ezin da gehigarria kargatu: paketea diskoan aldatu da egiaztatu ondoren.",
     "Str.ScrollBar.LineUp": "Lerro bat gora",
     "Str.ScrollBar.PageUp": "Orrialde bat gora",

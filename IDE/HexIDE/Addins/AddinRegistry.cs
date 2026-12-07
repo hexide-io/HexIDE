@@ -202,6 +202,22 @@ internal sealed class AddinRegistry : IAddinRegistry, IAddinLoader
             return;
         }
 
+        // An entry whose name the host shares, HexIDE.*, Avalonia* or System.*, from anyone but HexIDE itself (#6392). Inside its
+        // own context such an entry is its own answer, and once a Release host no longer carries HexIDE.Runtime, a third party's
+        // HexIDE.Runtime would be the only one in the process for a lookup by name to find. Read from the manifest and the
+        // file's metadata, without loading it. HexIDE's own packages are exempt: the first-party key's, and a developer's
+        // unsigned build in a Debug build, where developer mode exists (DeveloperModeService.IsEnabled is false in Release).
+        if (result.Manifest is { } sharedManifest && SharedEntryName(packageDir, sharedManifest) is { } sharedName
+            && !(result.IsVerified && result.IsFirstParty)
+            && !(!result.IsVerified && allowUnsigned && DeveloperBuild))
+        {
+            var message = string.Format(_localization.GetString("Str.Addins.SharedEntryName"), sharedName);
+            info = info with { LoadError = new AddinMessage("Str.Addins.SharedEntryName", sharedName) };
+            _contexts.Add(new AddinContext(info) { RefusedAtLoad = true, Status = AddinStatus.Error, ErrorMessage = message, PackageDirectory = packageDir });
+            Log.Warning("AddinRegistry: {Message}", message);
+            return;
+        }
+
         // A Debug build composes the Basic provider, and one that holds the first-party key also packs it (#6392). The composed
         // provider holds the id by then, so its package is listed and left, rather than refused at each registration with a
         // second copy of its assembly loaded. Keyed on the composed owner holding the id, never on the package's name.
@@ -771,6 +787,33 @@ internal sealed class AddinRegistry : IAddinRegistry, IAddinLoader
 
     // Keeps what an add-in contributed, to take out when it is disabled or its consent is revoked; taken out at once when
     // it is already. A composed owner has no package to disable, so a package's state never reaches it (#5597).
+    /// <summary>
+    /// Whether this is a Debug build, the only one where developer mode exists, so a developer's unsigned package may have
+    /// an entry name the host shares (#6392). A test sets it to stand for a Release build.
+    /// </summary>
+    internal bool DeveloperBuild { get; init; } =
+#if DEBUG
+        true;
+#else
+        false;
+#endif
+
+    // The first name the package's entry goes by, its file's or its metadata's, that the host shares, or null (#6392).
+    private static string? SharedEntryName(string packageDir, AddinManifest manifest)
+    {
+        var names = new List<string> { Path.GetFileNameWithoutExtension(manifest.Entry) };
+        try
+        {
+            if (System.Reflection.AssemblyName.GetAssemblyName(Path.Combine(packageDir, manifest.Entry)).Name is { } metadata)
+                names.Add(metadata);
+        }
+        catch (Exception ex) when (ex is IOException or BadImageFormatException or UnauthorizedAccessException or ArgumentException)
+        {
+            // Not an assembly, or not there: loading it fails later with its own reason, and its file name is still checked.
+        }
+        return names.FirstOrDefault(name => name.Length > 0 && AddinLoadContext.MustShareWithHost(name));
+    }
+
     // Whether a composed owner has registered under this id: what a package with the same id would duplicate (#6392).
     private bool ComposedHolds(string id) => _contributions.ContainsKey(new ContributionOwner(id, OwnerKind.Composed));
 

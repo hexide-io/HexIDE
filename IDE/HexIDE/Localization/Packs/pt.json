@@ -1222,6 +1222,7 @@
     "Str.Addins.DuplicateId": "Não é possível carregar o suplemento: o identificador «{0}» já é utilizado pela pasta do pacote «{1}».",
     "Str.Addins.ReservedId": "Não é possível carregar o suplemento: o identificador «{0}» está reservado para os suplementos do próprio HexIDE.",
     "Str.Addins.ComposedHoldsId": "Não carregado a partir do pacote: '{0}' está integrado nesta compilação do HexIDE.",
+    "Str.Addins.SharedEntryName": "Não é possível carregar o suplemento: o nome do assembly de entrada «{0}» está reservado para os assemblies do próprio HexIDE.",
     "Str.Addins.ChangedAfterVerification": "Não é possível carregar o suplemento: o pacote foi alterado no disco após a verificação.",
     "Str.ScrollBar.LineUp": "Uma linha para cima",
     "Str.ScrollBar.PageUp": "Uma página para cima",

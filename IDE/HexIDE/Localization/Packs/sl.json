@@ -1262,6 +1262,7 @@
     "Str.Addins.DuplicateId": "Dodatka ni mogoče naložiti: identifikator »{0}« že uporablja mapa paketa »{1}«.",
     "Str.Addins.ReservedId": "Dodatka ni mogoče naložiti: identifikator »{0}« je rezerviran za lastne dodatke programa HexIDE.",
     "Str.Addins.ComposedHoldsId": "Ni naloženo iz paketa: »{0}« je vgrajen v to različico HexIDE.",
+    "Str.Addins.SharedEntryName": "Dodatka ni mogoče naložiti: ime vstopnega sklopa »{0}« je rezervirano za lastne sklope programa HexIDE.",
     "Str.Addins.ChangedAfterVerification": "Dodatka ni mogoče naložiti: paket na disku se je po preverjanju spremenil.",
     "Str.ScrollBar.LineUp": "Vrstico navzgor",
     "Str.ScrollBar.PageUp": "Stran navzgor",

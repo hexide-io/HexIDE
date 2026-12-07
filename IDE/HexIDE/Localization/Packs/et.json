@@ -1232,6 +1232,7 @@
     "Str.Addins.DuplicateId": "Lisandmoodulit ei saa laadida: tunnust „{0}” kasutab juba paketikaust „{1}”.",
     "Str.Addins.ReservedId": "Lisandmoodulit ei saa laadida: tunnus „{0}” on reserveeritud HexIDE enda lisandmoodulitele.",
     "Str.Addins.ComposedHoldsId": "Pole paketist laaditud: „{0}“ on sellesse HexIDE järku sisse ehitatud.",
+    "Str.Addins.SharedEntryName": "Lisandmoodulit ei saa laadida: sisendkoostu nimi „{0}” on reserveeritud HexIDE enda koostudele.",
     "Str.Addins.ChangedAfterVerification": "Lisandmoodulit ei saa laadida: pakett muutus kettal pärast kontrollimist.",
     "Str.ScrollBar.LineUp": "Rida üles",
     "Str.ScrollBar.PageUp": "Lehekülg üles",

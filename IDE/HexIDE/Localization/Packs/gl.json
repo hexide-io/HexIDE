@@ -1265,6 +1265,7 @@
     "Str.Addins.DuplicateId": "Non se pode cargar o complemento: o cartafol do paquete «{1}» xa utiliza o identificador «{0}».",
     "Str.Addins.ReservedId": "Non se pode cargar o complemento: o identificador «{0}» está reservado para os complementos propios de HexIDE.",
     "Str.Addins.ComposedHoldsId": "Non se cargou desde o seu paquete: «{0}» xa está integrado nesta compilación de HexIDE.",
+    "Str.Addins.SharedEntryName": "Non se pode cargar o complemento: o nome do ensamblado de entrada «{0}» está reservado para os ensamblados propios de HexIDE.",
     "Str.Addins.ChangedAfterVerification": "Non se pode cargar o complemento: o paquete cambiou no disco despois de verificalo.",
     "Str.ScrollBar.LineUp": "Liña arriba",
     "Str.ScrollBar.PageUp": "Páxina arriba",
