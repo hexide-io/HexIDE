@@ -187,6 +187,8 @@ public class DesignerRootEventsTests
     [InlineData("VB.Timer", "Timer")]
     [InlineData("VB.Shape", null)]
     [InlineData("VB.Line", null)]
+    // VB6 SP6 IDE measurement in docs/vb6-fidelity-oracle/a-listviews-procedure-box-and-the-procedures-it-writes.md.
+    [InlineData("MSComctlLib.ListView", "BeforeLabelEdit")]
     public void A_control_declares_its_measured_double_click_event(string type, string? expected) =>
         Registered(type).DesignerDoubleClickEvent.Should().Be(expected);
 

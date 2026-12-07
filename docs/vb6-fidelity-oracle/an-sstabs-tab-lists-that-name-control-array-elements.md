@@ -91,3 +91,65 @@ of its own. The rows above are from the corrected forms.
 - a list naming one element on two tabs;
 - an element on the page while it is listed on a hidden tab;
 - an unresolved name on the tab showing at load.
+
+## VB6's save of a tab list: an unresolved name beside names that resolve, and the order it writes (2026-12-07, #6456, the IDE's save, SP6)
+
+**The question.** In the section above, VB6's save dropped a list's only name when it resolved to nothing. What does
+it write when the unresolved name sits beside names that resolve, on the tab showing or on a hidden one? And in what
+order does it write the names it keeps?
+
+**The forms.** Each was written as text from form C above, with only the tab lists, and for G and H the TextBoxes,
+changed. Each was saved with tab 0 showing.
+
+| Form | Tab 0's list (showing) | Tab 1's list |
+|---|---|---|
+| **E** | `"Nothing1"`, `"Text1(0)"` | `"Text1(1)"` |
+| **F** | `"Text1(0)"` | `"Text1(1)"`, `"Text1(7)"`, `"Text1(2)"` |
+| **G** | `"Text1(0)"` | `"Text1(1)"`, `"Text1(3)"`, `"Text1(2)"`, `"Text1(4)"` |
+| **H** | `"Text1(0)"` | `"Text1(1)"`, `"Text1(3)"`, `"Text1(9)"`, `"Text1(2)"`, `"Text1(4)"` |
+
+E and F have form C's three TextBoxes, whose blocks come in the order `Text1(2)`, `Text1(1)`, `Text1(0)`, with TabIndex
+3, 2 and 1. G and H have five: `Text1(0)` on the page at Left 120, and `Text1(1)` to `Text1(4)` at Left -74880. Their
+blocks come in the order 1, 2, 4, 3, 0, with TabIndex 2, 4, 3, 5 and 1. These orders were chosen so that each rule
+below gives a different order for tab 1's four names in G:
+
+| Rule | Order it gives |
+|---|---|
+| the list as read | 1, 3, 2, 4 |
+| the list reversed | **4, 2, 3, 1** |
+| the blocks' order in the file | 1, 2, 4, 3 |
+| the blocks reversed | 3, 4, 2, 1 |
+| Index, up | 1, 2, 3, 4 |
+| Index, down | 4, 3, 2, 1 |
+| TabIndex, up | 1, 4, 2, 3 |
+| TabIndex, down | 3, 2, 4, 1 |
+
+**The save.** As in the section above: each form was opened in VB6's IDE as a one-form project, with its code window
+showing and its designer never opened. A comment line was typed into the code, and Ctrl+S saved the form. None of
+these forms was run. Their tab lines, each prefixed `Tab(n).` in the file:
+
+| Form | Tab 0's lines | Tab 1's lines |
+|---|---|---|
+| E | `Control(0) = "Text1(0)"`, `Control(0).Enabled = 0 'False`, `ControlCount = 1` | `Control(0) = "Text1(1)"`, `ControlCount = 1`, as read |
+| F | `Control(0) = "Text1(0)"`, `Control(0).Enabled = 0 'False`, `ControlCount = 1` | **`Control(0) = "Text1(2)"`, `Control(1) = "Text1(1)"`**, `ControlCount = 2` |
+| G | as F | **`"Text1(4)"`, `"Text1(2)"`, `"Text1(3)"`, `"Text1(1)"`** as `Control(0)` to `Control(3)`, `ControlCount = 4` |
+| H | as F | as G |
+
+As before, each save also dropped the `Tab = 0` line and wrote the `ControlEnabled` comments. The control blocks were
+written back in the order they were read.
+
+**Readings:**
+- **An unresolved name is dropped wherever it sits:** first in the list of the tab showing (E), or between names that
+  resolve on a hidden tab (F and H). The names after it move up, and `ControlCount` counts only the names written.
+- **VB6's save writes each list in the reverse of the order it read, whether or not it drops a name.** G's list, with
+  every name resolving, came back reversed. H's came back as G's, with the unresolved name gone. Of the eight rules
+  above, only the reversed list fits G and H. F fits it too, along with others. The section above found that a list's
+  order doesn't change which controls move (form B), so the reversal changes the file and not the program.
+- **`Tab(0).Control(0).Enabled = 0` appeared again for the showing tab's control only,** as in A, C and D. Still no
+  rule.
+
+**Not measured:**
+- a second save of the same form, which this would reverse again if the rule holds;
+- a form whose designer was opened before the save;
+- a name for a control that is on the form but isn't one of this SSTab's children, or that sits inside a nested
+  container.
