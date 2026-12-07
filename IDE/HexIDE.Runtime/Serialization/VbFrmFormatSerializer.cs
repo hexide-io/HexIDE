@@ -223,7 +223,7 @@ public class VbFrmFormatSerializer
                 case TypeCode.Boolean:
                     var boolVal = (bool)value ? -1 : 0;
                     Sink.WriteLine(
-                        $"{field}=   {WithComment(boolVal.ToString(), (bool)value ? "True" : "False", BooleanValueWidth)}");
+                        $"{field}=   {WithComment(boolVal.ToString(), comment ?? ((bool)value ? "True" : "False"), BooleanValueWidth)}");
                     break;
                 default:
                     if (type.IsEnum)
@@ -275,6 +275,9 @@ public class VbFrmFormatSerializer
             }
         });
     }
+
+    internal void WriteEnumProperty(string property, int value, string? comment) =>
+        WriteRawProperty(property, WithComment(value.ToString(CultureInfo.InvariantCulture), comment, EnumValueWidth));
 
     public void WriteRawProperty(string property, string rawValue) =>
         Collect(property, () =>

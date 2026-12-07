@@ -102,6 +102,143 @@ public class SerializationRoundTripTests
             .Be(input.Replace("VERSION 4.00", "VERSION 5.00"));
     }
 
+    // #6385's fixture in the writer's layout. English VB6 rewrites these comments on save
+    // (an-enum-comment-in-another-language-on-save.md, oracle PR #6443).
+    private static readonly string LocalizedCommentForm = """
+        VERSION 5.00
+        Begin VB.Form Form1
+           BorderStyle     =   1  'Fest Einfach
+           Caption         =   "Form1"
+           ClientHeight    =   1500
+           ClientLeft      =   60
+           ClientTop       =   360
+           ClientWidth     =   3000
+           LinkTopic       =   "Form1"
+           ScaleHeight     =   1500
+           ScaleWidth      =   3000
+           StartUpPosition =   3  'Windows-Standard
+        End
+        Attribute VB_Name = "Form1"
+        """.ReplaceLineEndings("\r\n").Replace("Begin VB.Form Form1\r\n", "Begin VB.Form Form1 \r\n");
+
+    [Fact]
+    public void FormRoundTrip_KeepsLocalizedEnumCommentsByteForByte()
+    {
+        var form = new FormDeserializer().Deserialize(MakeProject(), LocalizedCommentForm, NullSink.Instance)!;
+        new FormSerializer().Serialize(form, "Form1.frm").frmText.Should().Be(LocalizedCommentForm);
+    }
+
+    [Fact]
+    public void FormRoundTrip_ReplacesOnlyTheChangedEnumComment()
+    {
+        var form = new FormDeserializer().Deserialize(MakeProject(), LocalizedCommentForm, NullSink.Instance)!;
+        var root = form.Components[0];
+        root.SetProperty(FormProperties.FormBorderStyleProperty, VBFormBorderStyle.FixedDialog);
+        FormComponentClass.Instance.ApplyDesignerConsequences(root, FormProperties.FormBorderStyleProperty);
+
+        var (written, _) = new FormSerializer().Serialize(form, "Form1.frm");
+        written.Should().Contain("   BorderStyle     =   3  'Fixed Dialog\r\n");
+        written.Should().Contain("   StartUpPosition =   3  'Windows-Standard\r\n");
+        written.Should().Contain("   MaxButton       =   0   'False\r\n");
+    }
+
+    [Fact]
+    public void FormRoundTrip_ChangingAnEnumBackRestoresItsComment()
+    {
+        var form = new FormDeserializer().Deserialize(MakeProject(), LocalizedCommentForm, NullSink.Instance)!;
+        var root = form.Components[0];
+        root.SetProperty(FormProperties.FormBorderStyleProperty, VBFormBorderStyle.FixedDialog);
+        root.SetProperty(FormProperties.FormBorderStyleProperty, VBFormBorderStyle.FixedSingle);
+
+        new FormSerializer().Serialize(form, "Form1.frm").frmText.Should().Be(LocalizedCommentForm);
+    }
+
+    [Fact]
+    public void FormRoundTrip_KeepsAControlsEnumComment()
+    {
+        var input = Version4Form.Replace("VERSION 4.00", "VERSION 5.00")
+            .Replace("      Caption", "      Appearance      =   0  'Flach\r\n      Caption");
+        var form = new FormDeserializer().Deserialize(MakeProject(), input, NullSink.Instance)!;
+        new FormSerializer().Serialize(form, "F11.frm").frmText.Should().Be(input);
+    }
+
+    [Fact]
+    public void FormRoundTrip_KeepsAMenusBooleanCommentUntilItsValueChanges()
+    {
+        // Synthetic comment text exercises spaces, a second apostrophe and a non-ASCII character.
+        const string original = "      Checked         =   -1  ' Später's text  \r\n";
+        var input = LocalizedCommentForm.Replace("End\r\n", "   Begin VB.Menu Menu1 \r\n"
+            + "      Caption         =   \"Menu1\"\r\n" + original + "   End\r\nEnd\r\n");
+        var form = new FormDeserializer().Deserialize(MakeProject(), input, NullSink.Instance)!;
+
+        new FormSerializer().Serialize(form, "Form1.frm").frmText.Should().Contain(original);
+        form.Components[1].SetProperty(VBProperties.CheckedProperty, false);
+        new FormSerializer().Serialize(form, "Form1.frm").frmText.Should()
+            .Contain("      Checked         =   0   'False\r\n");
+    }
+
+    [Fact]
+    public void FormRoundTrip_KeepsAMenusNegotiatePositionComment()
+    {
+        const string original = "      NegotiatePosition=   1  'Links\r\n";
+        var input = LocalizedCommentForm.Replace("End\r\n", "   Begin VB.Menu Menu1 \r\n"
+            + "      Caption         =   \"Menu1\"\r\n" + original + "   End\r\nEnd\r\n");
+        var form = new FormDeserializer().Deserialize(MakeProject(), input, NullSink.Instance)!;
+        new FormSerializer().Serialize(form, "Form1.frm").frmText.Should().Contain(original);
+    }
+
+    [Fact]
+    public void FormRoundTrip_KeepsTheLockControlsComment()
+    {
+        const string original = "   LockControls    =   -1  'Locked\r\n";
+        var input = LocalizedCommentForm.Replace("   ScaleHeight", original + "   ScaleHeight");
+        var form = new FormDeserializer().Deserialize(MakeProject(), input, NullSink.Instance)!;
+        new FormSerializer().Serialize(form, "Form1.frm").frmText.Should().Contain(original);
+    }
+
+    [Fact]
+    public void FormRoundTrip_KeepsTheLineDrawModeComment()
+    {
+        const string original = "      DrawMode        =   7  'Custom text\r\n";
+        var input = LocalizedCommentForm.Replace("End\r\n",
+            "   Begin VB.Line Line1 \r\n" + original + "   End\r\nEnd\r\n");
+        var form = new FormDeserializer().Deserialize(MakeProject(), input, NullSink.Instance)!;
+        new FormSerializer().Serialize(form, "Form1.frm").frmText.Should().Contain(original);
+    }
+
+    [Theory]
+    [InlineData("MSComctlLib.TabStrip", "MultiRow", "-1  ")]
+    [InlineData("MSMask.MaskEdBox", "AllowPrompt", "-1  ")]
+    [InlineData("RichTextLib.RichTextBox", "Enabled", "0   ")]
+    public void FormRoundTrip_KeepsAnInBoxControlsBooleanComment(string type, string property, string value)
+    {
+        var original = $"      {property.PadRight(16)}=   {value}'Custom text\r\n";
+        const string dimensions = "      Height = 1500\r\n      Width = 3000\r\n"
+            + "      _ExtentX = 5292\r\n      _ExtentY = 2646\r\n";
+        var input = LocalizedCommentForm.Replace("End\r\n",
+            $"   Begin {type} Control1 \r\n" + dimensions + original + "   End\r\nEnd\r\n");
+        var form = new FormDeserializer().Deserialize(MakeProject(), input, NullSink.Instance)!;
+        new FormSerializer().Serialize(form, "Form1.frm").frmText.Should().Contain(original);
+    }
+
+    [Fact]
+    public void FormRoundTrip_KeepsEnglishEnumCommentsByteForByte()
+    {
+        var input = LocalizedCommentForm.Replace("Fest Einfach", "Fixed Single")
+            .Replace("Windows-Standard", "Windows Default");
+        var form = new FormDeserializer().Deserialize(MakeProject(), input, NullSink.Instance)!;
+        new FormSerializer().Serialize(form, "Form1.frm").frmText.Should().Be(input);
+    }
+
+    [Fact]
+    public void FormRoundTrip_UsesTheEnglishCommentWhenTheLastAssignmentHasNone()
+    {
+        var input = LocalizedCommentForm.Replace("'Fest Einfach\r\n", "'Fest Einfach\r\n   borderstyle = 1\r\n");
+        var form = new FormDeserializer().Deserialize(MakeProject(), input, NullSink.Instance)!;
+        new FormSerializer().Serialize(form, "Form1.frm").frmText.Should()
+            .Contain("   BorderStyle     =   1  'Fixed Single\r\n");
+    }
+
     // ── Helpers ──────────────────────────────────────────────────────────────
 
     // Use an OS-native temp directory so Path.GetDirectoryName / Path.GetRelativePath behave on every

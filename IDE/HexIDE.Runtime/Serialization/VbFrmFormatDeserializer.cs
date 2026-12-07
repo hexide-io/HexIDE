@@ -256,6 +256,19 @@ public class VbFrmFormatDeserializer
         serializedComponent.PropertyValueTexts.Add((valueText, rawLine));
     }
 
+    internal static string? ReadPropertyComment(string? sourceLine)
+    {
+        var equals = sourceLine?.IndexOf('=') ?? -1;
+        if (equals < 0)
+            return null;
+
+        var value = sourceLine.AsSpan(equals + 1).TrimStart();
+        if (value.IsEmpty || value[0] == '"')
+            return null;
+        var apostrophe = value.IndexOf('\'');
+        return apostrophe >= 0 ? value[(apostrophe + 1)..].ToString() : null;
+    }
+
     private object ParseValue(string valueText)
     {
         // Strip VB6 inline comments (e.g. "0  'Flat") — but not inside strings.

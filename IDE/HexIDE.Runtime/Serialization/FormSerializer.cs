@@ -89,7 +89,7 @@ public class FormSerializer
         vb.BeginSortedProperties();
         WriteAllProperties(vb, form, citations, isFormRoot: isForm);
         if (element.LockControls)
-            vb.WriteProperty("LockControls", typeof(bool), true);
+            vb.WriteProperty("LockControls", typeof(bool), true, LoadedComment(form, "LockControls", true));
         WriteFormMeasurements(vb, form, element.OuterRect, element.Scale, isForm);
         vb.EndSortedProperties();
 
@@ -339,6 +339,10 @@ public class FormSerializer
         "Copy Pen", "Merge Pen Not", "Merge Pen"
     ];
 
+    private static string? LoadedComment(ComponentInstance instance, string name, object? value) =>
+        instance.GetPropertyOrDefault(FormDeserializer.LoadedPropertyCommentsProperty) is { } comments
+        && comments.TryGetValue(name, out var loaded) && Equals(value, loaded.Value) ? loaded.Text : null;
+
     private void WriteAllProperties(VbFrmFormatSerializer vb, ComponentInstance instance, CompanionCitations citations,
         bool isSubMenu = false, bool isFormRoot = false, VBFont? formFont = null)
     {
@@ -369,8 +373,8 @@ public class FormSerializer
                 if (prop == MenuComponentClass.NegotiatePositionProperty)
                 {
                     if (value is int position && position != 0)
-                        vb.WriteRawProperty(prop.Name, position.ToString(CultureInfo.InvariantCulture)
-                            + (position is >= 1 and <= 3 ? "  '" + new[] { "", "Left", "Middle", "Right" }[position] : ""));
+                        vb.WriteEnumProperty(prop.Name, position, LoadedComment(instance, prop.Name, position)
+                            ?? (position is >= 1 and <= 3 ? new[] { "", "Left", "Middle", "Right" }[position] : null));
                     continue;
                 }
                 if (prop == VBProperties.WindowListProperty && isSubMenu)
@@ -466,9 +470,9 @@ public class FormSerializer
                     if (prop == VBProperties.DrawModeProperty && boxedValue is int drawMode)
                     {
                         if (drawMode != 13)
-                            vb.WriteRawProperty(prop.Name, drawMode.ToString(CultureInfo.InvariantCulture)
-                                + (drawMode >= 1 && drawMode <= LineDrawModeComments.Length
-                                    ? "  '" + LineDrawModeComments[drawMode - 1] : ""));
+                            vb.WriteEnumProperty(prop.Name, drawMode, LoadedComment(instance, prop.Name, drawMode)
+                                ?? (drawMode >= 1 && drawMode <= LineDrawModeComments.Length
+                                    ? LineDrawModeComments[drawMode - 1] : null));
                         continue;
                     }
 
@@ -488,7 +492,8 @@ public class FormSerializer
                     // null for anything it cannot name — an unattributed member, or a number outside the
                     // enum, which a designer file may perfectly well contain — and the writer then emits a
                     // bare value. A missing comment is a difference; a wrong one is a lie.
-                    vb.WriteProperty(prop.Name, prop.PropertyType, boxedValue, Vb6EnumNames.For(boxedValue));
+                    vb.WriteProperty(prop.Name, prop.PropertyType, boxedValue,
+                        LoadedComment(instance, prop.Name, boxedValue) ?? Vb6EnumNames.For(boxedValue));
                 }
             }
         }
@@ -734,7 +739,7 @@ public class FormSerializer
             {
                 var value = instance.GetBoxedPropertyOrDefault(property);
                 if (value is not null && !Equals(value, property.BoxedDefaultValue(inBox)))
-                    vb.WriteProperty(property.Name, property.PropertyType, value);
+                    vb.WriteProperty(property.Name, property.PropertyType, value, LoadedComment(instance, property.Name, value));
             }
         if (inBox is not ImageListComponentClass && Carried("_Version") is { } version)
             WriteCarried(version);
@@ -772,7 +777,7 @@ public class FormSerializer
                 WriteCarried(unread);
             else if (instance.GetBoxedPropertyOrDefault(property) is { } value
                 && (inBox.IsAlwaysWritten(property) || !Equals(value, property.BoxedDefaultValue(inBox))))
-                vb.WriteProperty(property.Name, property.PropertyType, value);
+                vb.WriteProperty(property.Name, property.PropertyType, value, LoadedComment(instance, property.Name, value));
             foreach (var (name, after) in inBox.CarriedOwnProperties)
                 if (ReferenceEquals(after, property) && Carried(name) is { } carried)
                     WriteCarried(carried);
