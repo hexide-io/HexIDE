@@ -738,9 +738,9 @@ Stubs for events offered by the root SHALL use that Object box entry as their pr
 - **WHEN** the developer selects `PropertyPage` in the Object box and `SelectionChanged` in the Procedure box
 - **THEN** the code window generates `Private Sub PropertyPage_SelectionChanged()` if the handler is absent
 
-### Requirement: The Object box omits Lines and Shapes on forms and UserControls
+### Requirement: The Object box omits Lines and Shapes on forms, UserControls and PropertyPages
 
-The Object box of a `VB.Form` or `VB.UserControl` code window SHALL omit `VB.Line` and `VB.Shape` components,
+The Object box of a `VB.Form`, `VB.UserControl` or `VB.PropertyPage` code window SHALL omit `VB.Line` and `VB.Shape` components,
 including array elements and controls inside containers.
 Other designer code windows keep listing them until those cases are measured.
 [VB6 SP6 form measurements](../../../docs/vb6-fidelity-oracle/the-procedure-a-designer-double-click-writes-for-each-control.md#what-choosing-an-object-in-the-code-windows-object-box-writes-2026-12-03-6261-design-time-ide-sp6) (#6283).
@@ -753,6 +753,11 @@ Other designer code windows keep listing them until those cases are measured.
 - **GIVEN** a UserControl holding `Text1`, `Line1` and `Shape1`
 - **WHEN** the developer opens the Object box in the UserControl's code window
 - **THEN** it lists `(General)`, `Text1` and `UserControl` in that order ([VB6 SP6 UserControl measurements](../../../docs/vb6-fidelity-oracle/code-window-boxes-wheel-and-other-roots.md#choosing-an-array-element-with-a-handler-an-activex-control-or-an-object-in-a-usercontrols-or-mdiforms-code-window-2026-12-07-6261-design-time-ide-sp6), #6261)
+
+#### Scenario: A PropertyPage holds a TextBox, a Line and a Shape
+- **GIVEN** a PropertyPage holding `Text1`, `Line1` and `Shape1`
+- **WHEN** the developer opens the Object box in the PropertyPage's code window
+- **THEN** it lists `(General)`, `PropertyPage` and `Text1` in that order ([VB6 SP6 PropertyPage measurements](../../../docs/vb6-fidelity-oracle/a-propertypages-code-window-object-box.md), #6261)
 
 ### Requirement: The Object box is sorted on forms and UserControls
 
@@ -786,13 +791,18 @@ It SHALL leave the code text and caret position unchanged.
 - **WHEN** the developer deletes `Text1` from the designer
 - **THEN** `Text1` drops out of the Object box and `(General)` is selected
 
-### Requirement: Choosing a form or UserControl object opens an event procedure
+### Requirement: Choosing an object on a form, UserControl or PropertyPage opens an event procedure
 
-In a `VB.Form` or `VB.UserControl` code window, choosing the root or a VB-library control in the Object box SHALL
-open the first existing handler by event name, ignoring case, or write the designer double-click event's stub if
-there is no handler. The Procedure box SHALL select that event. [VB6 SP6 form measurements](../../../docs/vb6-fidelity-oracle/the-procedure-a-designer-double-click-writes-for-each-control.md#what-choosing-an-object-in-the-code-windows-object-box-writes-2026-12-03-6261-design-time-ide-sp6)
-and [array and UserControl measurements](../../../docs/vb6-fidelity-oracle/code-window-boxes-wheel-and-other-roots.md#choosing-an-array-element-with-a-handler-an-activex-control-or-an-object-in-a-usercontrols-or-mdiforms-code-window-2026-12-07-6261-design-time-ide-sp6) (#6261).
+In a `VB.Form`, `VB.UserControl` or `VB.PropertyPage` code window, choosing the root, a VB-library control or a
+non-array `MSComctlLib.ListView` in the Object box SHALL open the first existing handler by event name, ignoring case, or
+write the designer double-click event's stub if there is no handler. The Procedure box SHALL select that event.
+[VB6 SP6 form measurements](../../../docs/vb6-fidelity-oracle/the-procedure-a-designer-double-click-writes-for-each-control.md#what-choosing-an-object-in-the-code-windows-object-box-writes-2026-12-03-6261-design-time-ide-sp6),
+[array and UserControl measurements](../../../docs/vb6-fidelity-oracle/code-window-boxes-wheel-and-other-roots.md#choosing-an-array-element-with-a-handler-an-activex-control-or-an-object-in-a-usercontrols-or-mdiforms-code-window-2026-12-07-6261-design-time-ide-sp6)
+and [PropertyPage measurements](../../../docs/vb6-fidelity-oracle/a-propertypages-code-window-object-box.md) (#6261).
 A menu SHALL offer `Click` as its only event, so the Object box opens or writes its handler too ([VB6 SP6 measurements](../../../docs/vb6-fidelity-oracle/the-procedure-a-designer-double-click-writes-for-each-control.md#what-the-code-window-counts-as-an-objects-event-procedure-2026-12-03-6297-6284-design-time-ide-sp6), #6284).
+The ListView SHALL offer all 24 measured events in alphabetical order and write their measured parameters.
+The stubs for `ItemClick`, `ItemCheck` and `ColumnClick` omit `ByVal` pending #6457.
+[VB6 SP6 ListView measurements](../../../docs/vb6-fidelity-oracle/a-listviews-procedure-box-and-the-procedures-it-writes.md) (#6261).
 
 #### Scenario: A Frame has no handler
 - **WHEN** the developer selects `Frame1` in the Object box
@@ -814,6 +824,15 @@ A menu SHALL offer `Click` as its only event, so the Object box opens or writes 
 - **THEN** the code window writes `Private Sub UserControl_Initialize()` with an empty body
 - **AND** the Procedure box shows `Initialize` and the caret is on the blank body line
 
+#### Scenario: A PropertyPage root has no handler
+- **WHEN** the developer chooses `PropertyPage` in the Object box of its code window
+- **THEN** the code window writes `Private Sub PropertyPage_SelectionChanged()` with an empty body
+- **AND** the Procedure box shows `SelectionChanged` and the caret is on the blank body line
+
+#### Scenario: A ListView has no handler
+- **WHEN** the developer selects `ListView1` in the Object box or double-clicks it in the designer
+- **THEN** the Procedure box shows `BeforeLabelEdit` and the code window writes `Private Sub ListView1_BeforeLabelEdit(Cancel As Integer)` with an empty body
+
 #### Scenario: A menu has no handler
 - **WHEN** the developer selects `mnuFile` in the Object box
 - **THEN** the Procedure box shows `Click` and the code window writes `Private Sub mnuFile_Click()` with an empty body
@@ -823,8 +842,8 @@ A menu SHALL offer `Click` as its only event, so the Object box opens or writes 
 - **THEN** the code window writes `Private Sub mnuItem_Click(Index As Integer)` as measured in [#6284](https://github.com/hexide-io/HexIDE/issues/6284)
 
 #### Scenario: A choice outside automatic event navigation (#6261)
-- **WHEN** the developer selects an object with no declared events, an ActiveX control,
-  any object in a PropertyPage code window, or a control in an MDIForm code window
+- **WHEN** the developer selects an object with no declared events, an ActiveX control other than a non-array ListView,
+  or a control in an MDIForm code window
 - **THEN** the code window leaves the text and caret alone
 
 ### Requirement: Down opens a closed Object or Procedure box

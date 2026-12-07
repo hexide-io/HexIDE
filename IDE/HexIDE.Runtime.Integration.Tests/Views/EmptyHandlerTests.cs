@@ -121,4 +121,42 @@ public class EmptyHandlerTests
         run.Errors.Should().BeEmpty();
         run.Printed.Select(s => s.Trim()).Should().Equal("initialize");
     }
+
+    private static string ListViewSource(string handler) => $$"""
+        VERSION 5.00
+        Begin VB.Form Form1
+           Begin MSComctlLib.ListView ListView1
+              Height = 2400
+              Width = 4000
+           End
+        End
+        Attribute VB_Name = "Form1"
+        Private Sub Form_Initialize()
+            Debug.Print "initialize"
+        End Sub
+        Private Sub {{handler}}
+            Debug.Print "handler"
+        End Sub
+        """;
+
+    // The ListView declarations were measured in VB6 SP6's IDE (#6261). These tests exercise HexIDE's count check.
+    [AvaloniaFact]
+    public void A_ListView_ItemClick_with_its_VB6_declaration_lets_the_form_run()
+    {
+        var run = Run(ListViewSource("ListView1_ItemClick(ByVal Item As MSComctlLib.ListItem)"));
+
+        run.Errors.Should().BeEmpty();
+        run.Printed.Select(s => s.Trim()).Should().Equal("initialize");
+    }
+
+    [AvaloniaFact]
+    public void A_nonempty_ListView_BeforeLabelEdit_with_an_extra_parameter_stops_the_form()
+    {
+        var run = Run(ListViewSource("ListView1_BeforeLabelEdit(Cancel As Integer, Extra As Integer)"));
+
+        var error = run.Errors.Should().ContainSingle().Subject.Should().BeOfType<VBCompileErrorException>().Subject;
+        error.Message.ReplaceLineEndings("\n").Should().Be(
+            "Compile error:\n\nProcedure declaration does not match description of event or procedure having the same name");
+        run.Printed.Should().BeEmpty();
+    }
 }
