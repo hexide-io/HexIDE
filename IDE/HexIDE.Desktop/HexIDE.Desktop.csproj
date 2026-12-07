@@ -46,12 +46,20 @@
   <!-- The MCP server implementation (Server/) is excluded from Release entirely. -->
   <ItemGroup Condition="'$(Configuration)' != 'Debug'">
     <Compile Remove="Server\**\*.cs" />
+    <!-- Release composes no provider: VB6 comes from the signed hexide.basic package (#6392). -->
+    <Compile Remove="BasicProviderComposition.cs" />
   </ItemGroup>
 
   <ItemGroup>
     <ProjectReference Include="..\HexIDE\HexIDE.csproj" />
-    <!-- The Basic provider, named only by BasicProviderComposition.cs until phase 3 loads it as an add-in (#3411, #5396). -->
-    <ProjectReference Include="..\HexIDE.Runtime\HexIDE.Runtime.csproj" />
+    <!-- The Basic provider. A Debug build composes it through BasicProviderComposition.cs, as a bridge for builds without the
+         first-party key, until 3.3 (#3411). A Release build has it only as the signed package hexide.basic (#6392): it
+         references the project to have it built for PackBasicProvider, and takes nothing of it into its output. -->
+    <ProjectReference Include="..\HexIDE.Runtime\HexIDE.Runtime.csproj" Condition="'$(Configuration)' == 'Debug'" />
+    <ProjectReference Include="..\HexIDE.Runtime\HexIDE.Runtime.csproj" Condition="'$(Configuration)' != 'Debug'">
+      <ReferenceOutputAssembly>false</ReferenceOutputAssembly>
+      <Private>false</Private>
+    </ProjectReference>
     <!-- Signing tool that packages the first-party add-ins: built first so the pack targets below can run it from its
          own bin, never shipped. As an executable, it adds its deps.json, runtimeconfig and apphost to whatever references
          it; Private=false keeps those out of this build's output and publish, which carried them until #5571. -->
@@ -87,6 +95,15 @@
                             Condition="'%(Content.Filename)' == 'HexIDE.VbLspServer'" />
       <Content Include="@(_BundledServerOutput->'%(RootDir)%(Directory)LanguageServer.Framework.dll')">
         <Link>LanguageServer.Framework.dll</Link>
+        <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
+        <Visible>false</Visible>
+      </Content>
+      <!-- The server's parser runtime. A Debug build has it through the composed provider, which uses it too; a Release build
+           carries no provider beside the IDE (#6392), so without this the server can't start there (measured: the only
+           runtime assembly its deps.json names that a Release output then lacked). -->
+      <Content Include="@(_BundledServerOutput->'%(RootDir)%(Directory)Antlr4.Runtime.Standard.dll')"
+               Condition="'$(Configuration)' != 'Debug'">
+        <Link>Antlr4.Runtime.Standard.dll</Link>
         <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
         <Visible>false</Visible>
       </Content>
@@ -139,15 +156,23 @@
     <Exec Command="dotnet &quot;$(AddinPacker)&quot; pack --src &quot;$(MSBuildProjectDirectory)/../HexIDE.AIChat/bin/$(Configuration)/net11.0&quot; --out &quot;$(OutDir)addins/com.hexide.aichat&quot; --trust &quot;$(AddinTrustDir)&quot; @(_AIChatPackArgument->'&quot;%(Identity)&quot;', ' ')" />
   </Target>
 
-  <!-- The Basic provider as the package hexide.basic (#6392, 3.1.6b), with its pack.args, as AI Chat is packed above. Its entry
-       is HexIDE.Runtime.dll, and the two libraries only it brings come along by its pack.args' include lines. Packed from this
-       project's own output, which holds HexIDE.Runtime and those libraries: a library's own bin holds no package it depends
-       on. A build that composes the provider too lists the package and leaves it (3.1.6a). -->
+  <!-- The Basic provider as the package hexide.basic (#6392), with its pack.args, as AI Chat is packed above. Its entry is
+       HexIDE.Runtime.dll, and the two libraries only it brings come along by its pack.args' include lines. Packed from
+       HexIDE.Runtime's own publish of the build the reference above made, NoBuild so nothing is compiled twice, as
+       publish.yml's addins job publishes it: a library's build output holds none of the packages it uses, and a Release
+       build of this project carries none of the provider. A build that composes the provider too, Debug's, lists the
+       package and leaves it (3.1.6a). -->
   <Target Name="PackBasicProvider" AfterTargets="Build" Condition="'$(TargetFramework)' != '' and Exists('$(AddinTrustDir)/firstparty.key')">
+    <PropertyGroup>
+      <_BasicProviderSource>$([MSBuild]::NormalizeDirectory('$(MSBuildProjectDirectory)', '$(IntermediateOutputPath)', 'hexide.basic'))</_BasicProviderSource>
+    </PropertyGroup>
+    <RemoveDir Directories="$(_BasicProviderSource)" />
+    <MSBuild Projects="$(MSBuildProjectDirectory)/../HexIDE.Runtime/HexIDE.Runtime.csproj" Targets="Publish"
+             Properties="NoBuild=true;Configuration=$(Configuration);TargetFramework=$(DotNetVersion);PublishDir=$(_BasicProviderSource)" />
     <ReadLinesFromFile File="$(MSBuildProjectDirectory)/../HexIDE.Runtime/pack.args">
       <Output TaskParameter="Lines" ItemName="_BasicProviderPackArgument" />
     </ReadLinesFromFile>
-    <Exec Command="dotnet &quot;$(AddinPacker)&quot; pack --src &quot;$(OutDir).&quot; --out &quot;$(OutDir)addins/hexide.basic&quot; --trust &quot;$(AddinTrustDir)&quot; @(_BasicProviderPackArgument->'&quot;%(Identity)&quot;', ' ')" />
+    <Exec Command="dotnet &quot;$(AddinPacker)&quot; pack --src &quot;$(_BasicProviderSource).&quot; --out &quot;$(OutDir)addins/hexide.basic&quot; --trust &quot;$(AddinTrustDir)&quot; @(_BasicProviderPackArgument->'&quot;%(Identity)&quot;', ' ')" />
   </Target>
 
   <Target Name="PackTestAddin" AfterTargets="Build" Condition="'$(TargetFramework)' != '' and '$(Configuration)' == 'Debug' and Exists('$(AddinTrustDir)/firstparty.key')">

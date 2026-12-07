@@ -14,11 +14,14 @@ namespace HexIDE.Desktop;
 
 internal static class DesktopStartup
 {
+#if DEBUG
     /// <summary>
     /// The provider the startup composed, kept only so tests can release what it registered (#5642). The product never
-    /// disposes it: its themes stay while windows close, as <see cref="BasicProviderComposition.Register"/> says.
+    /// disposes it: its themes stay while windows close, as <see cref="BasicProviderComposition.Register"/> says. Debug
+    /// only: a Release build has VB6 from the signed hexide.basic package and composes nothing (#6392).
     /// </summary>
     internal static HexIDE.Runtime.BasicProvider? ComposedProvider { get; set; }
+#endif
 
     public static void Register()
     {
@@ -70,8 +73,10 @@ internal static class DesktopStartup
 
         HexIDE.Static.DesktopStartupHook = (setup, desktop) =>
         {
-            // First, before add-ins load and before the startup project opens: the provider's themes are what the first
-            // designer draws with (#5396). In recovery sessions too, where VB6 projects still open.
+            // A Debug build composes the provider first, before add-ins load and before the startup project opens: the
+            // provider's themes are what the first designer draws with (#5396). In recovery sessions too, where VB6 projects
+            // still open. A Release build composes nothing: the signed hexide.basic package is the provider, loaded with the
+            // add-ins below, in recovery sessions as well (#6392).
 #if DEBUG
             if (ServerOptions.NoProvider)
             {
@@ -79,12 +84,12 @@ internal static class DesktopStartup
                 Serilog.Log.Information("Basic provider composition skipped (--no-provider)");
             }
             else
-#endif
             {
                 ComposedProvider = BasicProviderComposition.Register(setup.HexIdeHost);
             }
+#endif
 
-            // The registry also guards loading in recovery sessions.
+            // The registry also guards loading in recovery sessions, where it loads the provider's package and nothing else.
             var loader = setup.AddinLoader;
             loader.LoadAll(setup.HexIdeHost);
             loader.StartRevocationChecks();
