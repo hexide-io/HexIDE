@@ -1,5 +1,7 @@
 using System;
 using System.Collections.Concurrent;
+using Avalonia;
+using Avalonia.Controls.ApplicationLifetimes;
 using HexIDE.Runtime.BuiltinTypes;
 using HexIDE.Runtime.Components;
 using HexIDE.Runtime.ProjectElements;
@@ -236,10 +238,12 @@ internal static class DesignerClassCalls
 
     /// <summary>
     /// <paramref name="property"/>'s value and unit as the Properties window shows them, from the model's
-    /// <paramref name="pixels"/>. Null with no positions registered, after a throw, or for an answer that isn't a finite value
-    /// in one of <see cref="PositionUnits"/>: the caller then shows the model's value, as with no form.
+    /// <paramref name="pixels"/>, and the text it shows in place of the number, if any. Null with no positions registered,
+    /// after a throw, or for an answer that isn't a finite value in one of <see cref="PositionUnits"/>: the caller then shows
+    /// the model's value, as with no form. A text that doesn't spell the value is logged and dropped, and the rest of the
+    /// answer is kept, so the row shows the value as a number in its unit (#6414).
     /// </summary>
-    internal static (double Value, string Unit)? ShownPosition(FormDefinition form, ComponentInstance component,
+    internal static (double Value, string Unit, string? Text)? ShownPosition(FormDefinition form, ComponentInstance component,
         PropertyClass property, double pixels)
     {
         if (Positions is not { } positions)
@@ -248,7 +252,12 @@ internal static class DesignerClassCalls
         {
             var shown = positions.Shown(form, component, property, pixels);
             if (double.IsFinite(shown.Value) && PositionUnits.Contains(shown.Unit, StringComparer.Ordinal))
-                return shown;
+            {
+                if (shown.Text is null || Spells(shown.Text, shown.Value))
+                    return shown;
+                Failed(positions, nameof(IDesignPositions), null);
+                return (shown.Value, shown.Unit, null);
+            }
             Failed(positions, nameof(IDesignPositions), null);
         }
         catch (Exception ex)
@@ -257,6 +266,19 @@ internal static class DesignerClassCalls
         }
         return null;
     }
+
+    // Longer than any number the window shows needs, and short enough that a text can't crowd the row.
+    private const int MaxPositionText = 32;
+
+    // A provider's text goes into the Properties window, so it must be the same value spelled another way: a sign, digits, a
+    // decimal point and an exponent, read under the invariant culture, with no white space or group separators (#6414).
+    private static bool Spells(string text, double value) =>
+        text.Length is > 0 and <= MaxPositionText
+        && double.TryParse(text,
+            System.Globalization.NumberStyles.AllowLeadingSign | System.Globalization.NumberStyles.AllowDecimalPoint
+            | System.Globalization.NumberStyles.AllowExponent,
+            System.Globalization.CultureInfo.InvariantCulture, out var spelled)
+        && spelled == value;
 
     /// <summary>
     /// The model's pixels for <paramref name="value"/>, typed in the unit <paramref name="property"/> is shown in. Null for
@@ -299,8 +321,17 @@ internal static class DesignerClassCalls
         ConversionFailed,
     }
 
+    internal static (PixelSize Bounds, double Scaling)? PrimaryScreen()
+    {
+        var desktop = Application.Current?.ApplicationLifetime as IClassicDesktopStyleApplicationLifetime;
+        return desktop?.MainWindow?.Screens?.Primary is { } screen
+            ? (screen.Bounds.Size, screen.Scaling)
+            : null;
+    }
+
     internal static (double? Pixels, PositionRefusal Refusal, double? ClampedTo) BoundedPositionPixels(
-        FormDefinition form, ComponentInstance component, PropertyClass property, double value)
+        FormDefinition form, ComponentInstance component, PropertyClass property, double value,
+        Func<(PixelSize Bounds, double Scaling)?> primaryScreen)
     {
         if (!double.IsFinite(value))
             return (null, PositionRefusal.InvalidValue, null);
@@ -324,20 +355,29 @@ internal static class DesignerClassCalls
 
         // VB6 SP6 bounds the typed outer position before adding the frame (#6140).
         var boundOuterPosition = inTwips && IsFormLeftOrTop(component, property);
+        const double twipsPerPixel = VBScaleModeExtensions.PixelToTwips;
         double? outerBound = null;
         if (boundOuterPosition)
         {
-            const double twipsPerPixel = VBScaleModeExtensions.PixelToTwips;
             var boundedTwips = Math.Clamp(convertedValue, minPositionPixels * twipsPerPixel, maxPositionPixels * twipsPerPixel);
             if (boundedTwips != convertedValue)
                 outerBound = boundedTwips / twipsPerPixel;
             convertedValue = boundedTwips;
         }
 
+        // #6140: on the two measured screen sizes the form's typed outer size stops at the screen edge.
+        // A host without a screen keeps the previous client-size bound.
+        var outerSizeLimit = inTwips ? FormOuterSizeLimit(form, component, property, primaryScreen) : null;
+        if (outerSizeLimit is { } screenPixels && convertedValue > screenPixels * twipsPerPixel)
+        {
+            outerBound = screenPixels;
+            convertedValue = screenPixels * twipsPerPixel;
+        }
+
         if (PositionPixels(form, component, property, convertedValue, out var failed) is not { } pixels)
             return (null, failed ? PositionRefusal.ConversionFailed : PositionRefusal.NoPosition, null);
 
-        if (boundOuterPosition)
+        if (boundOuterPosition || outerSizeLimit.HasValue)
             return (pixels, PositionRefusal.None, outerBound);
 
         if (!inTwips)
@@ -349,6 +389,22 @@ internal static class DesignerClassCalls
 
         var bounded = Math.Clamp(pixels, IsSize(property) ? 0 : minPositionPixels, maxPositionPixels);
         return (bounded, PositionRefusal.None, bounded != pixels ? bounded : null);
+    }
+
+    private static double? FormOuterSizeLimit(FormDefinition form, ComponentInstance component, PropertyClass property,
+        Func<(PixelSize Bounds, double Scaling)?> primaryScreen)
+    {
+        if (component.BaseClass.VBTypeName != "VB.Form" || !IsSize(property)
+            || (form.Scale?.Mode ?? (int)VBScaleMode.Twip) != (int)VBScaleMode.Twip
+            || primaryScreen() is not { } screen)
+            return null;
+
+        // Whole device-independent pixels: VB6 isn't DPI-aware, and Windows gives such a program whole pixels at 175%
+        // too, so 1920 across is 1097 (reasoned, not measured).
+        var size = screen.Bounds.ToSize(screen.Scaling);
+        var limit = Math.Round(ReferenceEquals(property, VBProperties.WidthProperty) ? size.Width : size.Height,
+            MidpointRounding.AwayFromZero);
+        return double.IsFinite(limit) && limit > 0 ? limit : null;
     }
 
     private static PositionRefusal TwipsRefusal(float twips)

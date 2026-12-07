@@ -1,5 +1,8 @@
+using System.Globalization;
 using System.Text.RegularExpressions;
+using Avalonia;
 using Avalonia.Headless.XUnit;
+using AwesomeAssertions.Execution;
 using HexIDE.Addins;
 using HexIDE.Desktop.Server;
 using HexIDE.Events;
@@ -27,24 +30,28 @@ namespace HexIDE.Tests.Infrastructure;
 public class DesignPositionsTests : IDisposable
 {
     // Rules no real scale gives, so a site that ignores them shows it: a position shows half a point more than its pixels, a
-    // typed one is twice the pixels, and a Line's units are 30 twips across and 45 down. Each call is noted.
+    // typed one is twice the pixels, and a Line's units are 30 twips across and 45 down. Each call is noted. With Spelled,
+    // a position's text is its value in exponent form; with Text, every position answers that text instead.
     private sealed class NotingPositions : IDesignPositions
     {
         public List<string> Calls { get; } = [];
         public string? Failing { get; set; }
         public bool LineUnmeasured { get; set; }
+        public bool Spelled { get; set; }
+        public string? Text { get; set; }
 
-        public (double Value, string Unit) Shown(FormDefinition form, ComponentInstance component, PropertyClass property,
-            double pixels)
+        public (double Value, string Unit, string? Text) Shown(FormDefinition form, ComponentInstance component,
+            PropertyClass property, double pixels)
         {
             Calls.Add($"Shown {property.Name}");
             if (Failing == "throws")
                 throw new InvalidOperationException("thrown by the test");
+            var text = Text ?? (Spelled ? (pixels + 0.5).ToString("0.00e0", CultureInfo.InvariantCulture) : null);
             return Failing switch
             {
-                "unit" => (pixels + 0.5, "furlongs"),
-                "nan" => (double.NaN, "points"),
-                _ => (pixels + 0.5, "points"),
+                "unit" => (pixels + 0.5, "furlongs", text),
+                "nan" => (double.NaN, "points", text),
+                _ => (pixels + 0.5, "points", text),
             };
         }
 
@@ -197,7 +204,7 @@ public class DesignPositionsTests : IDisposable
         return focus;
     }
 
-    private HexIdeTools Tools()
+    private HexIdeTools Tools(Func<(PixelSize Bounds, double Scaling)?>? primaryScreen = null)
     {
         var projects = Substitute.For<IProjectManager>();
         projects.LoadedProjects.Returns([form.Owner]);
@@ -206,7 +213,10 @@ public class DesignPositionsTests : IDisposable
         var context = new IdeContext(projects, dock, Substitute.For<ILspClient>(),
             null!, Substitute.For<IProjectRunnerService>(), writer, new EventBus(), null!, null!, null!, null!, null!, null!, null!, null!, null!, null!, null!, null!);
         disposables.Add(context);
-        return new HexIdeTools(context);
+        return new HexIdeTools(context)
+        {
+            PrimaryScreen = primaryScreen ?? DesignerClassCalls.PrimaryScreen,
+        };
     }
 
     private async Task<PropertyRow> ToolRow(string name) =>
@@ -259,6 +269,45 @@ public class DesignPositionsTests : IDisposable
         Button.GetPropertyOrDefault(VBProperties.LeftProperty).Should().Be(8);
         positions.Calls.Should().Contain("ToPixels Left 4");
         log.Reports().Should().BeEmpty();
+    }
+
+    // The window shows the rules' spelling of a position, not a VB6 rule of its own (#6414). Automation and the toolbar's
+    // readout keep the number: VB6 wasn't measured there.
+    [AvaloniaFact]
+    public async Task The_Properties_window_shows_the_rules_spelling_of_a_position()
+    {
+        positions.Spelled = true;
+        Use(positions);
+        Open();
+        var window = Window();
+
+        Row(window, "Left").Value.Should().Be("1.05e1");
+        Row(window, "Width").Value.Should().Be("8.05e1");
+        (await ToolRow("Left")).Value.Should().Be("10.5");
+        Readout().FocusedComponentPosition.Should().Be("10.5, 20.5");
+        log.Reports().Should().BeEmpty();
+    }
+
+    // A text that isn't the answer's value spelled another way is logged and dropped. The rest of the answer stands, so the
+    // row shows the value as a number, as for an answer with no text (#6414), not the model's pixels.
+    [AvaloniaTheory]
+    [InlineData("1.00e9")]
+    [InlineData(" 1.05e1")]
+    [InlineData("1.05e1 ")]
+    [InlineData("1,05e1")]
+    [InlineData("10.5 points")]
+    [InlineData("")]
+    [InlineData("NaN")]
+    [InlineData("0000000000000000000000000000010.5")]
+    public void A_text_that_doesnt_spell_its_value_is_dropped_and_the_value_shown(string text)
+    {
+        positions.Text = text;
+        Use(positions);
+        Open();
+
+        Row(Window(), "Left").Value.Should().Be(10.5d);
+        log.Reports().Should().NotBeEmpty();
+        log.Reports()[0].Should().Be(Serilog.Events.LogEventLevel.Warning);
     }
 
     [AvaloniaFact]
@@ -378,6 +427,95 @@ public class DesignPositionsTests : IDisposable
             .And.Contain($"clamped to {limit} pixels, the VB6 designer's bound.");
         saved.Should().MatchRegex($@"(?m)^ +Client{property} += +{Regex.Escape(savedValue)}\r?$")
             .And.NotContain("StartUpPosition");
+    }
+
+    // #6140, measured on VB6 SP6 in the oracle's "A form's own Left, Top, Width and Height typed out of range"
+    // and "A form's Width and Height typed out of range on a second screen size".
+    [AvaloniaTheory]
+    [InlineData(1920, 1200, "Width", "6000", 6000, "5760", 5760, null)]
+    [InlineData(1920, 1200, "Width", "300000", 28800, "28560", 28560, 1920)]
+    [InlineData(1920, 1200, "Width", "2147483520", 28800, "28560", 28560, 1920)]
+    [InlineData(1920, 1200, "Width", "2147483648", null, "4560", 4560, null)]
+    [InlineData(1920, 1200, "Height", "4000", 4000, "3420", 3420, null)]
+    [InlineData(1920, 1200, "Height", "300000", 18000, "17415", 17415, 1200)]
+    [InlineData(1920, 1200, "Height", "2147483520", 18000, "17415", 17415, 1200)]
+    [InlineData(1920, 1200, "Height", "2147483648", null, "3015", 3015, null)]
+    [InlineData(1280, 1024, "Width", "6000", 6000, "5760", 5760, null)]
+    [InlineData(1280, 1024, "Width", "300000", 19200, "18960", 18960, 1280)]
+    [InlineData(1280, 1024, "Height", "4000", 4000, "3420", 3420, null)]
+    [InlineData(1280, 1024, "Height", "300000", 15360, "14775", 14775, 1024)]
+    // HexIDE's fallback for an unavailable screen, and its chosen DIP limit and exponent spelling at 150%.
+    [InlineData(0, 0, "Width", "300000", 245985, null, 245745, 16383)]
+    [InlineData(12000, 1800, "Width", "300000", 120000, "1.19760e5", 119760, 8000, 1.5)]
+    // At 175% a 1920-pixel screen is 1097.14 device-independent pixels; HexIDE bounds the size to 1097 whole ones.
+    [InlineData(1920, 1080, "Width", "300000", 16455, "16215", 16215, 1097, 1.75)]
+    public async Task Automation_saves_the_forms_outer_size_bounded_by_the_screen(
+        int width, int height, string property, string input, int? twips, string? client, int scale, int? limit,
+        double scaling = 1)
+    {
+        SetMeasuredFormGeometry();
+        if (property == "Height")
+            Open();
+        var serializer = new FormSerializer();
+        var before = serializer.Serialize(form, "Form1.frm").frmText;
+        string? saved = null;
+        writer.SaveForm(form, false, interactive: false, rewrites: Arg.Any<SaveRewriteReport>()).Returns(_ =>
+        {
+            saved = serializer.Serialize(form, "Form1.frm").frmText;
+            return true;
+        });
+
+        var reply = await Tools(() => width == 0 ? null : (new PixelSize(width, height), scaling))
+            .SetControlPropertyAsync("Form1", "Form1", property, input);
+
+        using var assertions = new AssertionScope();
+        if (twips is null)
+        {
+            reply.Success.Should().BeFalse(reply.Note);
+            reply.Error.Should().Contain("Overflow").And.Contain("Nothing was changed.");
+            saved.Should().BeNull();
+            saved = serializer.Serialize(form, "Form1.frm").frmText;
+            saved.Should().Be(before);
+        }
+        else
+        {
+            reply.Success.Should().BeTrue(reply.Error);
+            reply.Note.Should().Contain($"Form1.{property} is now {twips} twips");
+            if (limit is { } pixels)
+                reply.Note.Should().Contain($"clamped to {pixels} pixels, the VB6 designer's bound.");
+            else
+                reply.Note.Should().NotContain("clamped");
+        }
+        if (client is not null)
+            saved.Should().MatchRegex($@"(?m)^ +Client{property} += +{Regex.Escape(client)}\r?$");
+        saved.Should().MatchRegex($@"(?m)^ +Scale{property} += +{scale}\r?$")
+            .And.MatchRegex(@"(?m)^ +StartUpPosition += +3\b");
+    }
+
+    // #6140: the whole-pixel save follows the typed size through undo. Undoing a second typed Height puts back the
+    // first one's 3420, not the 3415 its fractional pixels would give, and undoing that puts back the file's 3015.
+    [AvaloniaFact]
+    public async Task Undoing_a_typed_form_height_saves_the_previous_client_height()
+    {
+        SetMeasuredFormGeometry();
+        var document = Open();
+        writer.SaveForm(form, false, interactive: false, rewrites: Arg.Any<SaveRewriteReport>()).Returns(true);
+        var serializer = new FormSerializer();
+        var before = serializer.Serialize(form, "Form1.frm").frmText;
+        var tools = Tools(() => (new PixelSize(1920, 1200), 1));
+        string ClientHeight() =>
+            Regex.Match(serializer.Serialize(form, "Form1.frm").frmText, @"(?m)^ +ClientHeight += +(\S+)\r?$").Groups[1].Value;
+
+        (await tools.SetControlPropertyAsync("Form1", "Form1", "Height", "4000")).Success.Should().BeTrue();
+        ClientHeight().Should().Be("3420");
+        (await tools.SetControlPropertyAsync("Form1", "Form1", "Height", "5000")).Success.Should().BeTrue();
+        ClientHeight().Should().Be("4410");
+
+        document.UndoStack.Undo();
+        ClientHeight().Should().Be("3420");
+        document.UndoStack.Undo();
+        serializer.Serialize(form, "Form1.frm").frmText.Should().Be(before);
+        ClientHeight().Should().Be("3015");
     }
 
     [AvaloniaTheory]
@@ -594,12 +732,40 @@ public class DesignPositionsTests : IDisposable
         ComponentInstance Named(string name) =>
             pixelForm.Components.Single(c => c.GetPropertyOrDefault(VBProperties.NameProperty) == name);
 
-        rules.Shown(pixelForm, text, VBProperties.LeftProperty, 8).Should().Be((8d, "pixels"));
+        rules.Shown(pixelForm, text, VBProperties.LeftProperty, 8).Should().Be((8d, "pixels", (string?)null));
         rules.ToPixels(pixelForm, text, VBProperties.LeftProperty, 10.5).Should().Be(158 / 15d);
         rules.ToPixels(pixelForm, text, VBProperties.LeftProperty, double.MaxValue).Should().BeNull();
         rules.LineTwipsPerUnit(pixelForm, Named("Line2")).Should().Be((15d, 15d));
         // A Line in a User-scale PictureBox is a scale HexIDE can't run yet (#4693).
         rules.LineTwipsPerUnit(pixelForm, Named("Line1")).Should().BeNull();
+    }
+
+    // The provider spells a control's whole twip from 100000 to 999999 in exponent form, as VB6's window does (#6141), and
+    // answers no text for anything else; the IDE applied this rule itself until #6414.
+    [AvaloniaTheory]
+    [InlineData("Left", 16383, 245745, "2.45745e5")]
+    [InlineData("Top", -16384, -245760, "-2.45760e5")]
+    [InlineData("Width", 16383, 245745, "2.45745e5")]
+    [InlineData("Left", 6666, 99990, null)]
+    [InlineData("Left", 6666.7, 100000.5, null)]
+    public void The_providers_rules_spell_a_large_whole_twip(string property, double pixels, double twips, string? spelled)
+    {
+        var rules = new ProviderDesignPositions();
+        var propertyClass = VBProperties.LeftProperty.Name == property ? VBProperties.LeftProperty
+            : VBProperties.TopProperty.Name == property ? VBProperties.TopProperty
+            : VBProperties.WidthProperty;
+
+        rules.Shown(form, Button, propertyClass, pixels).Should().Be((twips, "twips", spelled));
+    }
+
+    // The form's own size, shown with its frame, gets no text, as the IDE's rule gave it none before #6414.
+    [AvaloniaFact]
+    public void The_providers_rules_give_the_forms_own_size_no_text()
+    {
+        var shown = new ProviderDesignPositions().Shown(form, form.Components[0], VBProperties.WidthProperty, 16383);
+
+        shown.Unit.Should().Be("twips");
+        shown.Text.Should().BeNull();
     }
 
     [AvaloniaFact]

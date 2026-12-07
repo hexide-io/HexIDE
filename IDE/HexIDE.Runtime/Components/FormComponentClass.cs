@@ -10,6 +10,14 @@ namespace HexIDE.Runtime.Components;
 
 public class FormComponentClass : ComponentBaseClass, IComponentMemberTable, IDesignerCaption
 {
+    private static readonly PropertyClass<double?> TypedWidthProperty =
+        new("(TypedWidth)", "Client width of the last typed designer edit.", PropertyCategory.Internal);
+    private static readonly PropertyClass<double?> TypedHeightProperty =
+        new("(TypedHeight)", "Client height of the last typed designer edit.", PropertyCategory.Internal);
+
+    internal static PropertyClass<double?>? TypedSizeProperty(PropertyClass property) =>
+        property == WidthProperty ? TypedWidthProperty : property == HeightProperty ? TypedHeightProperty : null;
+
     /// <summary>
     /// The designer's title-bar icon (#2716), read as the running form reads its own: the form's Icon, its BorderStyle and
     /// ControlBox, and VB6's default icon when the form names none (#5633).
@@ -179,7 +187,7 @@ public class FormComponentClass : ComponentBaseClass, IComponentMemberTable, IDe
 
     // The Procedure box's order and stub arguments, measured in VB6 SP6 (#6341):
     // docs/vb6-fidelity-oracle/a-forms-procedure-box.md.
-    private static readonly IReadOnlyList<EventClass> RootEvents =
+    internal static readonly IReadOnlyList<EventClass> RootEvents =
     [
         new EventClass("Activate"),
         ClickEvent,
@@ -284,6 +292,18 @@ public class FormComponentClass : ComponentBaseClass, IComponentMemberTable, IDe
                 return [];
             instance.SetProperty(StartUpPositionProperty, VBStartupPosition.StartUpManual);
             return [new PropertyChange(StartUpPositionProperty, before, VBStartupPosition.StartUpManual)];
+        }
+
+        // #6140: the row keeps the entered size, but a Height of 4000 saves 3420 client twips. Remember which
+        // size was typed so the writer can save whole pixels and undo can restore the previous file value.
+        if (VBTypeName == "VB.Form" && TypedSizeProperty(property) is { } typedSize
+            && instance.GetBoxedPropertyOrDefault(property) is double pixels)
+        {
+            var before = instance.GetPropertyOrDefault(typedSize);
+            if (before == pixels)
+                return [];
+            instance.SetProperty(typedSize, pixels);
+            return [new PropertyChange(typedSize, before, pixels)];
         }
 
         if (!ReferenceEquals(property, FormBorderStyleProperty))

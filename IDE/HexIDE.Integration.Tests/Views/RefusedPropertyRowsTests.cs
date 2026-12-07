@@ -1,5 +1,6 @@
 using System.Linq;
 using System.Text.RegularExpressions;
+using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Headless;
 using Avalonia.Headless.XUnit;
@@ -78,6 +79,45 @@ public class RefusedPropertyRowsTests
         Enter_value(form, "Form1", property, input, 0d, shown, null);
     }
 
+    // #6140, measured on VB6 SP6 in the oracle's "A form's own Left, Top, Width and Height typed out of range"
+    // and "A form's Width and Height typed out of range on a second screen size".
+    [AvaloniaTheory]
+    [InlineData(1920, 1200, "Width", "6000", 6000, 5760)]
+    [InlineData(1920, 1200, "Width", "300000", 28800, 28560)]
+    [InlineData(1920, 1200, "Width", "2147483520", 28800, 28560)]
+    [InlineData(1920, 1200, "Width", "2147483648", 4800, 4560)]
+    [InlineData(1920, 1200, "Height", "4000", 4000, 3420)]
+    [InlineData(1920, 1200, "Height", "300000", 18000, 17415)]
+    [InlineData(1920, 1200, "Height", "2147483520", 18000, 17415)]
+    [InlineData(1920, 1200, "Height", "2147483648", 3600, 3015)]
+    [InlineData(1280, 1024, "Width", "6000", 6000, 5760)]
+    [InlineData(1280, 1024, "Width", "300000", 19200, 18960)]
+    [InlineData(1280, 1024, "Height", "4000", 4000, 3420)]
+    [InlineData(1280, 1024, "Height", "300000", 15360, 14775)]
+    public void Enter_shows_the_forms_outer_size_bounded_by_the_screen(
+        int width, int height, string property, string input, double shown, int client)
+    {
+        const string source = """
+            VERSION 5.00
+            Begin VB.Form Form1
+               ClientWidth = 4560
+               ClientHeight = 3015
+               ClientLeft = 120
+               ClientTop = 465
+               StartUpPosition = 3
+            End
+            Attribute VB_Name = "Form1"
+            """;
+        var form = new FormDeserializer().Deserialize(new ProjectDefinition(VBProjectType.EXE, "P"), source, new Sink())!;
+        var before = property == "Width" ? 4800d : 3600d;
+        var overflow = input == "2147483648";
+        Enter_value(form, "Form1", property, input, before, shown, null,
+            overflow ? "Str.Tool.Properties.Overflow" : null, MessageBoxIcon.Warning,
+            new PixelSize(width, height), saved => saved.Should().MatchRegex($@"(?m)^ +Client{property} += +{client}\r?$")
+                .And.MatchRegex($@"(?m)^ +Scale{property} += +{client}\r?$")
+                .And.MatchRegex(@"(?m)^ +StartUpPosition += +3\b"));
+    }
+
     private static void Enter_value(string property, string? input, object before, object shown, object stored,
         string? message = null, MessageBoxIcon icon = MessageBoxIcon.Error, string initialLeft = "150")
     {
@@ -98,7 +138,8 @@ public class RefusedPropertyRowsTests
     }
 
     private static void Enter_value(FormDefinition form, string componentName, string property, string? input, object before,
-        object shown, object? stored, string? message = null, MessageBoxIcon icon = MessageBoxIcon.Error)
+        object shown, object? stored, string? message = null, MessageBoxIcon icon = MessageBoxIcon.Error,
+        PixelSize? primaryScreenSize = null, System.Action<string>? assertSaved = null)
     {
         var loc = Substitute.For<ILocalizationService>();
         loc.GetString(Arg.Any<string>()).Returns(call => call.Arg<string>());
@@ -107,7 +148,10 @@ public class RefusedPropertyRowsTests
             null!, messages, Substitute.For<ISettingsService>(), loc).Initialize(form);
         var dock = Substitute.For<IDocumentDockService>();
         dock.ActiveDocument.Returns(designer);
-        var grid = new PropertiesToolViewModel(dock, Substitute.For<IEventBus>(), messages, loc);
+        var grid = new PropertiesToolViewModel(dock, Substitute.For<IEventBus>(), messages, loc)
+        {
+            PrimaryScreen = () => primaryScreenSize is { } size ? (size, 1) : null,
+        };
         designer.SelectedComponent = designer.AllComponents.Single(c => c.Name == componentName);
         grid.FilterText = property;
         var row = grid.Properties.OfType<PropertyViewModel>().Single(p => p.Name == property);
@@ -158,8 +202,12 @@ public class RefusedPropertyRowsTests
             if (message is not null)
                 messages.Received(1).MessageBox(message, icon: icon);
             else
-            {
                 messages.ReceivedCalls().Should().NotContain(call => call.GetMethodInfo().Name == nameof(IWindowManager.MessageBox));
+
+            if (assertSaved is not null)
+                assertSaved(new FormSerializer().Serialize(form, "Form1.frm").frmText);
+            else if (message is null)
+            {
                 var saved = new FormSerializer().Serialize(form, "Form1.frm").frmText;
                 if (componentName == form.Name)
                 {

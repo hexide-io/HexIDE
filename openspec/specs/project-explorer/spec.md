@@ -356,6 +356,12 @@ SHALL remain visible, and showing or activating it SHALL NOT load, edit or disca
   through a link to another computer (#5920)
 - **THEN** its entry appears with the missing-file marker, and nothing asks the file system about that path
 
+#### Scenario: A preserved line on a mapped network drive
+- **WHEN** on Windows a preserved line names a drive mapped to another computer, such as `Z:\x.bas` where Z: is mapped to
+  `\\host\share`, other than the drive the project was opened from (#6001)
+- **THEN** its entry appears with the missing-file marker, and nothing asks the file system about that path
+- **AND** a preserved line on the share or network drive the project was opened from is looked for, as a member there is
+
 ### Requirement: Selecting a module SHALL offer its name in the Properties window
 Selecting a standard module, class module, UserControl or PropertyPage SHALL show a single `(Name)` row.
 A rename SHALL apply the existing VB6 identifier and per-project document-name checks, excluding the document

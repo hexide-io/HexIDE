@@ -59,7 +59,6 @@ public sealed class MDIFormFileTests : IDisposable
         var mdi = project.Forms.First();
         mdi.RootVBTypeName.Should().Be("VB.MDIForm");
         mdi.Components.First().BaseClass.Name.Should().Be("MDIForm");
-        mdi.Components.First().BaseClass.Events.Should().BeEmpty("the event list is unmeasured in this slice");
         project.StartupForm.Should().BeSameAs(mdi);
     }
 

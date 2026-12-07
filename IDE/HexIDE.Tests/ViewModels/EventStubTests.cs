@@ -833,4 +833,69 @@ public class EventStubTests : IDisposable
         vm.SelectedProcedure = "ReadProperties";
         vm.Document.Text.Should().Contain("_ReadProperties(PropBag As PropertyBag)\r\n\r\nEnd Sub\r\n");
     }
+
+    private static FormDefinition ObjectBoxMDIForm(string procedures = "") =>
+        new FormDeserializer().Deserialize(Project,
+            "VERSION 5.00\r\nBegin VB.MDIForm MDIForm1\r\nEnd\r\n" +
+            Attributes.Replace("Form1", "MDIForm1") + "Option Explicit\r\n" + procedures, NullSink.Instance)!;
+
+    // VB6 SP6 IDE measurements in docs/vb6-fidelity-oracle/an-mdiforms-events-and-the-procedures-they-write.md (#6261).
+    [AvaloniaFact]
+    public void Choosing_MDIForm_in_the_Object_box_writes_its_Load_stub()
+    {
+        var vm = Open(ObjectBoxMDIForm());
+        var before = vm.Document.Text.ReplaceLineEndings("\n");
+
+        vm.SelectedObject = "MDIForm";
+
+        const string declaration = "Private Sub MDIForm_Load()";
+        vm.Document.Text.ReplaceLineEndings("\n").Should().Be(before + $"\n{declaration}\n\nEnd Sub\n");
+        vm.CaretOffset.Should().Be(BlankLineIn(vm, declaration + "\r\n"));
+        vm.SelectedProcedure.Should().Be("Load");
+    }
+
+    [AvaloniaFact]
+    public void Choosing_MDIForm_with_handlers_opens_the_first_by_name()
+    {
+        const string declaration = "Private Sub MDIForm_Click()";
+        var vm = Open(ObjectBoxMDIForm("\r\nPrivate Sub MDIForm_Resize()\r\nEnd Sub\r\n" +
+            $"\r\n{declaration}\r\n    ' Existing handler\r\nEnd Sub\r\n"));
+        var before = vm.Document.Text;
+
+        vm.SelectedObject = "MDIForm";
+
+        vm.Document.Text.Should().Be(before);
+        vm.CaretOffset.Should().Be(before.IndexOf(declaration, StringComparison.Ordinal) + declaration.Length);
+        vm.SelectedProcedure.Should().Be("Click");
+    }
+
+    [AvaloniaFact]
+    public void The_MDIForms_Procedure_box_lists_all_25_events_in_VB6_order()
+    {
+        var vm = Open(ObjectBoxMDIForm());
+
+        vm.SelectedObject = "MDIForm";
+
+        vm.ProcedureNames.Should().Equal(
+            "Activate", "Click", "DblClick", "Deactivate", "DragDrop", "DragOver", "Initialize", "LinkClose",
+            "LinkError", "LinkExecute", "LinkOpen", "Load", "MouseDown", "MouseMove", "MouseUp", "OLECompleteDrag",
+            "OLEDragDrop", "OLEDragOver", "OLEGiveFeedback", "OLESetData", "OLEStartDrag", "QueryUnload", "Resize",
+            "Terminate", "Unload");
+    }
+
+    [AvaloniaTheory]
+    [InlineData("OLEDragOver", "Data As DataObject, Effect As Long, Button As Integer, Shift As Integer, X As Single, Y As Single, State As Integer")]
+    [InlineData("LinkExecute", "CmdStr As String, Cancel As Integer")]
+    [InlineData("QueryUnload", "Cancel As Integer, UnloadMode As Integer")]
+    public void Choosing_an_MDIForm_event_writes_its_measured_declaration(string eventName, string arguments)
+    {
+        var vm = Open(ObjectBoxMDIForm());
+        vm.SelectedObject = "MDIForm";
+
+        vm.SelectedProcedure = eventName;
+
+        var declaration = $"Private Sub MDIForm_{eventName}({arguments})";
+        vm.Document.Text.ReplaceLineEndings("\n").Should().Contain(declaration + "\n\nEnd Sub\n");
+        vm.CaretOffset.Should().Be(BlankLineIn(vm, declaration + "\r\n"));
+    }
 }
