@@ -33,7 +33,14 @@ public class MadeProgramTests : IDisposable
     }
 
     [MadeProgramFact]
-    public async Task A_made_program_starts_and_runs_its_Sub_Main()
+    public Task A_made_program_starts_and_runs_its_Sub_Main() =>
+        MakeAndRun(OperatingSystem.IsWindows() ? "Made.exe" : "Made");
+
+    // The runner looked for My.App.exe's archive as My.dll, where Make had written My.App.dll, and never started (#6450).
+    [MadeProgramFact]
+    public Task A_made_program_whose_name_has_a_dot_starts() => MakeAndRun("My.App.exe");
+
+    private async Task MakeAndRun(string exeName)
     {
         var marker = Path.Join(dir, "marker.txt");
         File.WriteAllText(Path.Join(dir, "Module1.bas"),
@@ -41,7 +48,7 @@ public class MadeProgramTests : IDisposable
             + $"    Open \"{marker}\" For Output As #f\r\n    Print #f, \"made\"\r\n    Close #f\r\nEnd Sub\r\n");
         var vbp = Path.Join(dir, "Made.vbp");
         File.WriteAllText(vbp, "Type=Exe\r\nModule=Module1; Module1.bas\r\nStartup=\"Sub Main\"\r\nName=\"Made\"\r\n");
-        var exe = Path.Join(dir, "out", OperatingSystem.IsWindows() ? "Made.exe" : "Made");
+        var exe = Path.Join(dir, "out", exeName);
         Directory.CreateDirectory(Path.GetDirectoryName(exe)!);
 
         var service = Service();

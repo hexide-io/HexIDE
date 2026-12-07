@@ -18,17 +18,31 @@ internal static partial class MadeProgramLaunch
     /// <summary>
     /// Whether this process is the runner under its own name, which reads options, rather than a made program, which reads
     /// none. <paramref name="programName"/> is the program as .NET names it, <see cref="Environment.GetCommandLineArgs"/>'s
-    /// first: the single file the release ships, or the runner's own assembly under its Debug apphost or <c>dotnet</c>.
-    /// Anything else is a made program, so one whose archive is missing or broken still runs nothing its arguments name.
-    /// A program made under the runner's own name has its archive beside it, so it's a made program too.
+    /// first: the single file the release ships (<c>HexIDE.Standalone.exe</c> on Windows, <c>HexIDE.Standalone</c> with no
+    /// extension elsewhere), or the runner's own assembly under its Debug apphost or <c>dotnet</c>. Whoever starts the
+    /// process can choose that name, and so can already run what they like. Anything else is a made program, so one whose
+    /// archive is missing or broken still runs nothing its arguments name. A program made under the runner's own name has
+    /// its archive beside it, so it's a made program too.
     /// </summary>
     internal static bool IsRunner(string? programName, string? processPath) =>
-        string.Equals(Path.GetFileNameWithoutExtension(programName), RunnerName, StringComparison.OrdinalIgnoreCase)
+        IsRunnerName(Path.GetFileName(programName))
         && !(processPath is not null && HoldsProject(ArchiveOf(processPath)));
 
-    /// <summary>The archive a made program's project is in: beside the program and named for it.</summary>
-    internal static string ArchiveOf(string program) =>
-        Path.Join(Path.GetDirectoryName(program), Path.ChangeExtension(Path.GetFileNameWithoutExtension(program), "dll"));
+    // Only .exe and .dll come off: the name is dotted, so taking whatever follows its last dot would leave HexIDE (#6391).
+    private static bool IsRunnerName(string? name)
+    {
+        if (name is null)
+            return false;
+        if (name.EndsWith(".exe", StringComparison.OrdinalIgnoreCase) || name.EndsWith(".dll", StringComparison.OrdinalIgnoreCase))
+            name = name[..^4];
+        return string.Equals(name, RunnerName, StringComparison.OrdinalIgnoreCase);
+    }
+
+    /// <summary>
+    /// The archive Make writes a program's project into, beside the program: its name with <c>.dll</c> for <c>.exe</c>.
+    /// Not the name without its extension changed again, which made <c>My.App.exe</c>'s archive <c>My.dll</c> (#6450).
+    /// </summary>
+    internal static string ArchiveOf(string program) => Path.ChangeExtension(program, "dll");
 
     // A made program's archive holds the project named for it, which is what the runner loads from it. The runner's own
     // assembly, beside its Debug apphost under the same name, is no archive at all.

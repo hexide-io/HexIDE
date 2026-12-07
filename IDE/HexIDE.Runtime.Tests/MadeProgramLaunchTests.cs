@@ -52,32 +52,45 @@ public sealed class MadeProgramLaunchTests : IDisposable
     [Fact]
     public void The_runner_under_its_own_name_reads_options()
     {
-        // The release's single file, with nothing beside it.
-        var runner = Path.Join(dir, "HexIDE.Standalone.exe");
-        MadeProgramLaunch.IsRunner(runner, runner).Should().BeTrue();
-        // Under the Debug apphost, or the dotnet host, .NET names the runner's assembly. An assembly where the archive
-        // would be is no archive.
+        // The single file the release ships, with no extension on Linux and macOS, and nothing beside it. Its name is dotted,
+        // so only .exe and .dll may come off it.
+        foreach (var shipped in new[] { "HexIDE.Standalone.exe", "HexIDE.Standalone" })
+            MadeProgramLaunch.IsRunner(Path.Join(dir, shipped), Path.Join(dir, shipped)).Should().BeTrue(shipped);
+        // Under the Debug apphost, .NET names the runner's own assembly, which sits where a made program's archive would.
+        var apphost = Path.Join(dir, "HexIDE.Standalone.exe");
         var assembly = Path.Join(dir, "HexIDE.Standalone.dll");
         File.WriteAllBytes(assembly, [0x4D, 0x5A, 0x90, 0x00]);
-        File.WriteAllBytes(MadeProgramLaunch.ArchiveOf(runner), [0x4D, 0x5A, 0x90, 0x00]);
-        MadeProgramLaunch.IsRunner(assembly, runner).Should().BeTrue();
+        MadeProgramLaunch.IsRunner(assembly, apphost).Should().BeTrue();
+        // Under the dotnet host, the process is dotnet itself.
         MadeProgramLaunch.IsRunner(assembly, Path.Join(dir, "dotnet")).Should().BeTrue();
     }
 
-    [Fact]
-    public void A_made_program_reads_no_options_even_with_its_archive_missing()
+    [Theory]
+    [InlineData("Made.exe")]
+    [InlineData("Made")]
+    [InlineData("HexIDE")]
+    [InlineData("HexIDE.Standalone.exe.exe")]
+    public void A_made_program_reads_no_options_even_with_its_archive_missing(string name)
     {
-        var program = Path.Join(dir, "Made.exe");
-        MadeProgramLaunch.IsRunner(program, program).Should().BeFalse();
-        Archive(program);
+        var program = Path.Join(dir, name);
         MadeProgramLaunch.IsRunner(program, program).Should().BeFalse();
     }
 
+    [Fact]
+    public void A_made_program_with_its_archive_reads_no_options()
+    {
+        var program = Path.Join(dir, "Made.exe");
+        MakeArchive("Made.dll", "Made.vbp");
+        MadeProgramLaunch.IsRunner(program, program).Should().BeFalse();
+    }
+
+    // Laid out as Make lays it out: the archive is the program's name with .dll for .exe (Vb6ProjectMaker.WrittenBeside),
+    // and the project in it is that name, less .exe, with its extension changed (ProjectService.MakeProject).
     [Fact]
     public void A_program_made_under_the_runners_name_is_still_a_made_program()
     {
         var program = Path.Join(dir, "HexIDE.Standalone.exe");
-        Archive(program);
+        MakeArchive("HexIDE.Standalone.dll", "HexIDE.vbp");
         MadeProgramLaunch.IsRunner(program, program).Should().BeFalse();
     }
 
@@ -85,20 +98,23 @@ public sealed class MadeProgramLaunchTests : IDisposable
     public void An_archive_without_the_project_named_for_it_leaves_the_runner_the_runner()
     {
         var runner = Path.Join(dir, "HexIDE.Standalone.exe");
-        Archive(runner, "Other.vbp");
+        MakeArchive("HexIDE.Standalone.dll", "Other.vbp");
         MadeProgramLaunch.IsRunner(runner, runner).Should().BeTrue();
     }
 
-    [Fact]
-    public void A_made_programs_archive_is_beside_it_and_named_for_it() =>
-        MadeProgramLaunch.ArchiveOf(Path.Join(dir, "Made.exe")).Should().Be(Path.Join(dir, "Made.dll"));
-
-    // The archive Make writes beside a program, holding the project the runner loads from it, or another entry.
-    private static void Archive(string program, string? entry = null)
+    // #6450: the runner looked for My.App.exe's archive as My.dll, where Make had written My.App.dll.
+    [Theory]
+    [InlineData("Made.exe", "Made.dll")]
+    [InlineData("My.App.exe", "My.App.dll")]
+    public void A_made_programs_archive_is_where_Make_writes_it(string program, string archive)
     {
-        var archive = MadeProgramLaunch.ArchiveOf(program);
-        entry ??= Path.ChangeExtension(Path.GetFileNameWithoutExtension(archive), "vbp");
-        using var zip = ZipFile.Open(archive, ZipArchiveMode.Create);
+        MadeProgramLaunch.ArchiveOf(Path.Join(dir, program)).Should().Be(Path.Join(dir, archive));
+        new Vb6ProjectMaker().WrittenBeside(Path.Join(dir, program)).Should().Equal(Path.Join(dir, archive));
+    }
+
+    private void MakeArchive(string name, string entry)
+    {
+        using var zip = ZipFile.Open(Path.Join(dir, name), ZipArchiveMode.Create);
         using var writer = new StreamWriter(zip.CreateEntry(entry).Open());
         writer.Write("Type=Exe\r\n");
     }
