@@ -367,7 +367,7 @@ internal static class DesignerClassCalls
 
         // #6140: on the two measured screen sizes the form's typed outer size stops at the screen edge.
         // A host without a screen keeps the previous client-size bound.
-        var outerSizeLimit = inTwips ? FormOuterSizeLimit(form, component, property, primaryScreen) : null;
+        var outerSizeLimit = inTwips ? FormOuterSizeLimit(component, property, primaryScreen) : null;
         if (outerSizeLimit is { } screenPixels && convertedValue > screenPixels * twipsPerPixel)
         {
             outerBound = screenPixels;
@@ -391,12 +391,10 @@ internal static class DesignerClassCalls
         return (bounded, PositionRefusal.None, bounded != pixels ? bounded : null);
     }
 
-    private static double? FormOuterSizeLimit(FormDefinition form, ComponentInstance component, PropertyClass property,
+    private static double? FormOuterSizeLimit(ComponentInstance component, PropertyClass property,
         Func<(PixelSize Bounds, double Scaling)?> primaryScreen)
     {
-        if (component.BaseClass.VBTypeName != "VB.Form" || !IsSize(property)
-            || (form.Scale?.Mode ?? (int)VBScaleMode.Twip) != (int)VBScaleMode.Twip
-            || primaryScreen() is not { } screen)
+        if (component.BaseClass.VBTypeName != "VB.Form" || !IsSize(property) || primaryScreen() is not { } screen)
             return null;
 
         // Whole device-independent pixels: VB6 isn't DPI-aware, and Windows gives such a program whole pixels at 175%

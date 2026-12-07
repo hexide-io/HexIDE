@@ -263,18 +263,19 @@ public class FormSerializer
     {
         // ScaleWidth/ScaleHeight are in ScaleMode's units, not in twips. Deriving from the client
         // rectangle is what keeps them right across a resize, and it reproduces twenty of VB6's own
-        // twenty-two designer files exactly. The two it cannot are the ones declaring ScaleMode = 0 'User,
-        // where the pair is a coordinate system the developer chose rather than a measurement — those are
-        // written back as they were read, which is what VB6 itself does with them.
+        // twenty-two designer files exactly. The other two declare ScaleMode = 0 'User, where the pair
+        // is a coordinate system the developer chose. VB6 keeps those values while the client is unchanged.
+        // On resize it scales each changed axis in proportion to the client, keeping the unit's size (#6434, measured in
+        // a-forms-width-and-height-when-its-scalemode-is-pixel-or-user.md).
         var scaleMode = (VBScaleMode)(scale?.Mode ?? (int)VBScaleMode.Twip);
         var isUserScale = scaleMode == VBScaleMode.User;
-        var isTwipsForm = isForm && scaleMode == VBScaleMode.Twip;
         var (horizontalTwipsPerUnit, verticalTwipsPerUnit) = scaleMode.TwipsPerUnit();
+        var loadedClientSize = form.GetPropertyOrDefault(FormDeserializer.LoadedClientSizeProperty);
 
         if (form.TryGetProperty(VBProperties.WidthProperty, out var width))
-            WriteClientSize(VBProperties.WidthProperty, width, horizontalTwipsPerUnit, scale?.Width);
+            WriteClientSize(VBProperties.WidthProperty, width, horizontalTwipsPerUnit, scale?.Width, loadedClientSize.Width);
         if (form.TryGetProperty(VBProperties.HeightProperty, out var height))
-            WriteClientSize(VBProperties.HeightProperty, height, verticalTwipsPerUnit, scale?.Height);
+            WriteClientSize(VBProperties.HeightProperty, height, verticalTwipsPerUnit, scale?.Height, loadedClientSize.Height);
         if (form.TryGetProperty(VBProperties.TopProperty, out var top))
         {
             WriteClientPosition("ClientTop", top);
@@ -285,19 +286,31 @@ public class FormSerializer
         }
 
         bool IsTypedSize(PropertyClass property, double pixels) =>
-            isTwipsForm && FormComponentClass.TypedSizeProperty(property) is { } typedSize
+            isForm && FormComponentClass.TypedSizeProperty(property) is { } typedSize
             && form.GetPropertyOrDefault(typedSize) == pixels;
 
-        void WriteClientSize(PropertyClass<double> property, double pixels, double twipsPerUnit, double? declaredScale)
+        void WriteClientSize(PropertyClass<double> property, double pixels, double twipsPerUnit,
+            double? declaredScale, double? loadedClientTwips)
         {
             var twips = ToTwips(IsTypedSize(property, pixels) ? Math.Round(pixels) : pixels);
-            if (isTwipsForm)
+            if (isForm)
                 WritePosition(vb, "Client" + property.Name, property.PropertyType, twips);
             else
                 vb.WriteProperty("Client" + property.Name, property.PropertyType, twips);
             var scaleSize = isUserScale && declaredScale is { } declared
                 ? declared
                 : Math.Round(twips / twipsPerUnit, 6);
+            if (isUserScale && declaredScale.HasValue && loadedClientTwips is { } loaded && loaded != 0
+                && twips != loaded && pixels != loaded * FormDeserializer.TwipsToPixels)
+            {
+                var resizedScale = scaleSize * (twips / loaded);
+                if (double.IsFinite(resizedScale))
+                {
+                    // Round the value while leaving the existing number writer to choose its spelling.
+                    var culture = CultureInfo.InvariantCulture;
+                    scaleSize = double.Parse(resizedScale.ToString("G6", culture), culture);
+                }
+            }
             vb.WriteProperty("Scale" + property.Name, property.PropertyType, scaleSize);
         }
 
