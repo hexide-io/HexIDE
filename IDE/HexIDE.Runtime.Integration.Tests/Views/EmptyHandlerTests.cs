@@ -122,11 +122,12 @@ public class EmptyHandlerTests
         run.Printed.Select(s => s.Trim()).Should().Equal("initialize");
     }
 
-    private static string ListViewSource(string handler, string body = "Debug.Print \"handler\"") => $$"""
+    private static string ListViewSource(string handler, string body = "Debug.Print \"handler\"", string properties = "") =>
+        $$"""
         VERSION 5.00
         Begin VB.Form Form1
            Begin MSComctlLib.ListView ListView1
-              Height = 2400
+              {{properties}}Height = 2400
               Width = 4000
            End
         End
@@ -169,6 +170,27 @@ public class EmptyHandlerTests
         var line = text[..text.IndexOf($"Private Sub {handler}", StringComparison.Ordinal)].Count(c => c == '\n') + 1;
         error.Line.Should().Be(line);
         ErrorLocation.Of(error).Should().Be(new ErrorLocation("Form1", line));
+    }
+
+    // An array element's Index comes first, so the passing is compared one parameter on. VB6 wasn't measured with a
+    // ListView array; this follows from the element rows (#4205) and the ItemClick rows (#6457), reasoned.
+    [AvaloniaTheory]
+    [InlineData("ListView1_ItemClick(Index As Integer, ByVal Item As MSComctlLib.ListItem)", true)]
+    [InlineData("ListView1_ItemClick(Index As Integer, Item As MSComctlLib.ListItem)", false)]
+    public void A_ListView_array_elements_ItemClick_is_checked_after_its_Index(string handler, bool runs)
+    {
+        var run = Run(ListViewSource(handler, properties: "Index = 0\n"));
+
+        if (runs)
+        {
+            run.Errors.Should().BeEmpty();
+            run.Printed.Select(s => s.Trim()).Should().Equal("initialize");
+        }
+        else
+        {
+            run.Errors.Should().ContainSingle().Which.Should().BeOfType<VBCompileErrorException>();
+            run.Printed.Should().BeEmpty();
+        }
     }
 
     [AvaloniaFact]
