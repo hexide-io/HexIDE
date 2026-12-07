@@ -35,7 +35,7 @@ public sealed class ProjectLoader
     internal Func<string, bool> FileExists { get; init; } = File.Exists;
 
     /// <summary>The local mapping for a drive root, never a member path (#5896).</summary>
-    internal Func<string, DriveType> DriveTypeOf { get; init; } = root => new DriveInfo(root).DriveType;
+    internal Func<string, DriveType> DriveTypeOf { get; init; } = root => HexIDE.IO.LocalPath.DriveTypeOf(root);
 
     /// <summary>What a load produced.</summary>
     /// <param name="Project">The project, with every member that loaded.</param>

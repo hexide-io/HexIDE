@@ -13,7 +13,8 @@ public static class LocalPath
     /// Whether a file can be opened from this path without reaching another machine: fully qualified from a drive root
     /// (<c>X:\</c>) on Windows, or from <c>/</c> elsewhere. Any other root is refused, so not a UNC path
     /// (<c>\\host\share</c> or <c>//host/share</c>), which contacts that host as it opens and hands it the user's
-    /// credentials, nor a namespace path (<c>\\?\</c>, <c>\\.\</c>, <c>\??\</c>), which can name one. A link on the way is
+    /// credentials, nor a namespace path (<c>\\?\</c>, <c>\\.\</c>, <c>\??\</c>), which can name one. Nor is a drive mapped
+    /// to another computer, such as Z: to <c>\\host\share</c>, which has a drive root's shape (#6001). A link on the way is
     /// followed only as text, never opened, and must lead somewhere local too. Asked before anything touches the path,
     /// since even checking that a UNC path exists contacts its host.
     /// </summary>
@@ -41,16 +42,23 @@ public static class LocalPath
     /// component's attributes or a link's target can't be read, or when the links run more than 40 deep, as a loop does.
     /// </summary>
     /// <param name="path">A full path.</param>
-    /// <param name="share">A share root, such as <c>\\host\share</c>, that has already been reached; null for none.</param>
+    /// <param name="share">A share root, such as <c>\\host\share</c>, or a network drive's root, such as <c>Z:\</c>, that has
+    /// already been reached (<see cref="ShareOf"/>); null for none.</param>
     internal static (string Path, bool Stays)? Follow(string? path, string? share) => Follow(path, share, 0);
 
     /// <summary>
-    /// The share root that <paramref name="folder"/> is on, such as <c>\\host\share</c>, or null for a folder on a local
-    /// drive. Opening a file from that folder has already reached the share, so a path on it may be asked about.
+    /// The share root that <paramref name="folder"/> is on, such as <c>\\host\share</c>, or the root of the network drive it
+    /// is on, such as <c>Z:\</c> where Z: is mapped to a share (#6001); null for a folder on a local drive. Opening a file
+    /// from that folder has already reached the share, so a path on it may be asked about.
     /// </summary>
-    public static string? ShareOf(string? folder) =>
-        folder is null ? null
-        : Path.GetPathRoot(folder) is { Length: > 2 } root && root[0] is '\\' or '/' && root[1] is '\\' or '/' ? root : null;
+    public static string? ShareOf(string? folder)
+    {
+        if (folder is null || Path.GetPathRoot(folder) is not { Length: > 2 } root)
+            return null;
+        if (root[0] is '\\' or '/' && root[1] is '\\' or '/')
+            return root;
+        return OperatingSystem.IsWindows() && IsDriveRoot(root) && IsOtherComputers(root) ? DriveRoot(root) : null;
+    }
 
     /// <summary>
     /// The full path that <see cref="Path.GetFullPath(string, string)"/> gives, worked out from the text alone (#6115). On
@@ -139,17 +147,51 @@ public static class LocalPath
     /// </summary>
     internal static Func<string, FileAttributes> Attributes { get; set; } = File.GetAttributes;
 
-    // A drive root on Windows. Elsewhere a single "/": POSIX leaves a path that begins with exactly two slashes to the
-    // implementation, so one is refused rather than trusted to mean "/".
+    /// <summary>
+    /// How the walk asks what kind of drive a root such as <c>Z:\</c> is, before it asks anything on it (#6001); for tests,
+    /// which say which letters are mapped to another computer. It reads the drive table Windows keeps for the session and
+    /// asks no server: measured 2026-12-07, a letter defined onto <c>\\203.0.113.x\s</c>, as text the way subst does or as
+    /// <c>\Device\Mup\203.0.113.x\s</c>, answered Network in 0 to 4 ms with no connection to that address.
+    /// </summary>
+    internal static Func<string, DriveType> DriveTypeOf { get; set; } = root => new DriveInfo(root).DriveType;
+
+    // A drive root on Windows that isn't another computer's. Elsewhere a single "/": POSIX leaves a path that begins with
+    // exactly two slashes to the implementation, so one is refused rather than trusted to mean "/".
     private static bool HasLocalRoot(string path) =>
         OperatingSystem.IsWindows()
-            ? Path.GetPathRoot(path) is { Length: 3 } root && char.IsAsciiLetter(root[0]) && root[1] == ':' && root[2] is '\\' or '/'
+            ? Path.GetPathRoot(path) is { } root && IsDriveRoot(root) && !IsOtherComputers(root)
             : path[0] == '/' && (path.Length == 1 || path[1] != '/');
+
+    // A letter, a colon and a separator.
+    private static bool IsDriveRoot(string root) =>
+        root.Length == 3 && char.IsAsciiLetter(root[0]) && root[1] == ':' && root[2] is '\\' or '/';
+
+    // A drive root in the one spelling that the drive table and the share comparison use.
+    private static string DriveRoot(string root) => char.ToUpperInvariant(root[0]) + ":\\";
+
+    // A drive whose files are another computer's (#6001). One Windows reports as Network, such as Z: mapped to \\host\share,
+    // reaches that host whenever anything on it is asked, offering the signed-in account's credentials. A drive Windows can't
+    // type, or whose type can't be read, is counted with them. A letter nothing is mapped to stays local, since asking a path
+    // on it fails at once: measured 2026-12-07 for a letter remembered in the profile (HKCU\Network) but not reconnected,
+    // which answered NoRootDirectory, and reading a path on it failed in 17 ms with no connection.
+    private static bool IsOtherComputers(string root)
+    {
+        try { return DriveTypeOf(DriveRoot(root)) is DriveType.Network or DriveType.Unknown; }
+        catch (Exception) { return true; }
+    }
+
+    // Whether a path's root is the share already reached: the same share root, or the same network drive (ShareOf).
+    private static bool IsOn(string? root, string? share) =>
+        root is not null && share is not null
+        && (IsDriveRoot(root) && IsDriveRoot(share)
+            ? char.ToUpperInvariant(root[0]) == char.ToUpperInvariant(share[0])
+            : string.Equals(root, share, StringComparison.OrdinalIgnoreCase));
 
     private static (string Path, bool Stays)? Follow(string? path, string? share, int depth)
     {
         if (string.IsNullOrEmpty(path) || depth > 40 || !Path.IsPathFullyQualified(path)) return null;
-        if (!HasLocalRoot(path) && !(share is not null && string.Equals(Path.GetPathRoot(path), share, StringComparison.OrdinalIgnoreCase)))
+        // The share first: a network drive the project was opened from is asked nothing more than its files.
+        if (!IsOn(Path.GetPathRoot(path), share) && !HasLocalRoot(path))
             return (path, false);
         try
         {

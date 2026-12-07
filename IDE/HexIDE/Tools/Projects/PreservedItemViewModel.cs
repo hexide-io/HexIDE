@@ -47,9 +47,11 @@ public partial class PreservedItemViewModel : ObservableObject, IProjectFileNode
             var hostPath = Vb6ProjectPaths.ToHostPath(path);
             // By text alone: GetFullPath expanding a short name would go through any link on the way to a network host
             // (#6115). Judged on the text first, then where it resolves, links followed as text: neither touches a network path.
-            AbsolutePath = HexIDE.IO.LocalPath.FullPath(hostPath, HexIDE.IO.LocalPath.FullPath(directory));
-            mayTouch = HexIDE.IO.ProjectPathReach.Of(path) == HexIDE.IO.ProjectPathReach.Refusal.None
-                       && TypeLibrary.TypeLibReader.IsLocalPath(AbsolutePath);
+            // A path on the share or network drive the project was opened from may be touched, as its members are; one on
+            // any other network drive may not (#6001).
+            var folder = HexIDE.IO.LocalPath.FullPath(directory);
+            AbsolutePath = HexIDE.IO.LocalPath.FullPath(hostPath, folder);
+            mayTouch = HexIDE.IO.ProjectPathReach.MayOpen(path, AbsolutePath, folder);
         }
     }
 }
