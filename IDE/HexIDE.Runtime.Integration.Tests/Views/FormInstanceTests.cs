@@ -372,6 +372,96 @@ public class FormInstanceTests
             "unload 3", "terminate 3", "released 1");
     }
 
+    private static Run RunFormWithAsNewFormArray(string formCode, string otherFormCode = "")
+    {
+        var project = new ProjectDefinition(VBProjectType.EXE, "P");
+        project.AddForm(new FormDeserializer().Deserialize(project,
+            (FormHeader.Replace("Form1", "Form2") + otherFormCode).ReplaceLineEndings("\r\n"), new NullSink())!);
+        return RunFormIn(project, formCode,
+            ("Module1", ModuleKind.StandardModule, "Public Others(3) As New Form2"));
+    }
+
+    // Measured on VB6 6.00.9782: https://github.com/hexide-io/HexIDE/issues/6403
+    [AvaloniaFact]
+    public void Load_accepts_an_element_of_an_As_New_form_array()
+    {
+        var run = RunFormWithAsNewFormArray("""
+            Private Sub Form_Load()
+                Load Others(1)
+                Others(1).Caption = "second"
+                Debug.Print Others(1).Caption
+            End Sub
+            """);
+
+        run.Errors.Should().BeEmpty();
+        run.Printed.Should().Equal("second");
+    }
+
+    // #6403 uses the form-instance Load measured in #822.
+    [AvaloniaFact]
+    public void Load_runs_the_form_array_elements_Form_Load_once()
+    {
+        var run = RunFormWithAsNewFormArray("""
+            Private Sub Form_Load()
+                Load Others(1)
+                Debug.Print "returned"
+            End Sub
+            """, """
+            Private Sub Form_Load()
+                Debug.Print "loaded"
+            End Sub
+            """);
+
+        run.Errors.Should().BeEmpty();
+        run.Printed.Should().Equal("loaded", "returned");
+    }
+
+    // Another form's control array, reached through the form's name, keeps the refusal it had on main. Load makes the
+    // element, so evaluating Form2.Box1(1) first, as #6403's indexed path does, would raise a trappable 340 instead.
+    [AvaloniaFact]
+    public void Load_keeps_the_refusal_for_another_forms_control_array_element()
+    {
+        const string form2 = """
+            VERSION 5.00
+            Begin VB.Form Form2
+               Caption = "Form2"
+               ClientHeight = 3000
+               ClientWidth = 4000
+               Begin VB.TextBox Box1
+                  Height = 495
+                  Index = 0
+                  Left = 120
+                  Top = 120
+                  Width = 1215
+               End
+            End
+            Attribute VB_Name = "Form2"
+
+            """;
+        var project = new ProjectDefinition(VBProjectType.EXE, "P");
+        project.AddForm(new FormDeserializer().Deserialize(project, form2.ReplaceLineEndings("\r\n"), new NullSink())!);
+        var run = RunFormIn(project, """
+            Private Sub Form_Load()
+                On Error Resume Next
+                Load Form2.Box1(1)
+                Debug.Print "not reached " & Err.Number
+            End Sub
+            """);
+
+        run.Printed.Should().BeEmpty();
+        run.Errors.Should().ContainSingle().Which.Should().BeOfType<NotImplementedException>()
+            .Which.Message.Should().Be("Load is only supported for control arrays; 'Box1' is not one");
+    }
+
+    [AvaloniaFact]
+    public void Load_keeps_the_existing_refusal_for_a_non_form_array()
+    {
+        var run = RunFormLoad("Load Others(1)", ("Module1", ModuleKind.StandardModule, "Public Others(3) As Integer"));
+
+        run.Errors.Should().ContainSingle().Which.Should().BeOfType<NotImplementedException>()
+            .Which.Message.Should().Be("Load is only supported for control arrays; 'Others' is not one");
+    }
+
     // Measured on VB6 SP6, native and p-code agreeing (#4640's PR): a module's `Public g As New Form2` holds the new
     // instance while its Form_Initialize runs, so `g Is Me` there is True and no second instance is made. The same holds
     // after `Set g = Nothing`, for the next instance. A class's slot does the same (#4605).
