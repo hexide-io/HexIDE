@@ -102,7 +102,7 @@ public class ProjectSerializer
         {
             if ((pathOf?.Invoke(form) ?? form.AbsolutePath) is not { } formPath)
                 continue;
-            var relativePath = MemberPath(formPath, form.LoadedMemberPath);
+            var relativePath = MemberPath(formPath, LoadedMemberPaths.Of(form));
             AddKnownLine($"{SerializedProject.FormKey}={relativePath}");
             if (form.TextEncoding == Vb6TextEncoding.Utf8 &&
                 ProjectEncodingRecords.NeedsRecord(form.TextEncoding,
@@ -114,7 +114,7 @@ public class ProjectSerializer
         {
             if ((pathOf?.Invoke(module) ?? module.AbsolutePath) is not { } modulePath)
                 continue;
-            var relativePath = MemberPath(modulePath, module.LoadedMemberPath);
+            var relativePath = MemberPath(modulePath, LoadedMemberPaths.Of(module));
             if (module.TextEncoding == Vb6TextEncoding.Utf8)
             {
                 var text = module.Kind is ModuleKind.UserControl or ModuleKind.PropertyPage && module.FormPart is { } designer
@@ -161,7 +161,7 @@ public class ProjectSerializer
             }
             if (document.AbsolutePath == null)
                 continue;
-            var relativePath = MemberPath(document.AbsolutePath, document.LoadedMemberPath);
+            var relativePath = MemberPath(document.AbsolutePath, LoadedMemberPaths.Of(document));
             AddKnownLine($"{SerializedProject.RelatedDocKey}={relativePath}", omit: !includeRelatedDocuments);
         }
 
