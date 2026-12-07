@@ -232,3 +232,46 @@ variable can't take such a name.
 
 **Not measured:** a read of the empty name `[]`; a bracketed name holding `]`, a quote or a line continuation; and
 these names anywhere other than as an Enum member and its reads.
+
+## An enum and Long passed ByRef: one type to the compiler (2026-12-07, #6378, `/make`, native and p-code, SP6)
+
+**Asked because** an enum-typed variable is a Long at run time (above), but VB6's compile-time ByRef check might still
+see the declared enum type. If VB6 shares the caller's variable where HexIDE copies it, the callee's stores are lost
+(#6378).
+
+**The probe.** One Standard EXE per row, each a `Module1` with `Sub Main`, built with `/make` as native code and as
+p-code on a clone of the oracle guest (VB6.EXE 6.00.9782). Each build that succeeded was run, and wrote its line to a
+file. The module declared:
+- `Public Enum MyEnum` with `meA = 1` and `meB = 2`, `Public Enum EOne` with `e1A = 1`, `Public Enum ETwo` with `e2A = 1`;
+- `Public Type TRec` with one field, `f As MyEnum`;
+- `Sub P(e As MyEnum)`, `Sub Q(n As Long)`, `Sub R(e As EOne)` and `Sub S(n As Integer)`, each storing 42 into its
+  parameter.
+
+Each caller set its variable to 1 and printed it after the call: 42 if the variable was passed shared, 1 if copied.
+
+| Row | The call | Native | P-code |
+|---|---|---|---|
+| 0, the control | `Dim v As Long`, `Q v` | builds; `42` | builds; `42` |
+| 1 | `Dim v As Long`, `P v` | builds; `42` | builds; `42` |
+| 2 | `Dim v As MyEnum`, `Q v` | builds; `42` | builds; `42` |
+| 3 | `Dim v As ETwo`, `R v`, whose parameter is `EOne` | builds; `42` | builds; `42` |
+| 4 | `Dim v As MyEnum`, `S v`, whose parameter is `Integer` | "Compile Error ... ByRef argument type mismatch" | the same |
+| 5 | `P meA`, then print `meA` | builds; `1` | builds; `1` |
+| 6a | `Dim t As TRec`, `Q t.f` | builds; `42` | builds; `42` |
+| 6b | `Dim a(2) As MyEnum`, `Q a(1)` | builds; `42` | builds; `42` |
+| 7 | `Dim v As VbMsgBoxStyle`, `Q v` | builds; `42` | builds; `42` |
+| 8 | `Class1`'s `Public Enum CE`, its `Public Sub M(e As CE)`, called from `Module1` as `o.M v` with `Dim v As Long` | builds; `42` | builds; `42` |
+
+**What the rows settle:**
+- **To VB6's ByRef check, every enum type is Long.** A Long passed to an enum parameter, an enum to a Long parameter,
+  one enum to another, an in-box enum, a class's public enum, a Type field and an array element were all accepted,
+  and each was passed shared: the callee's store reached the caller.
+- **An enum to an Integer parameter is the same mismatch as a Long to an Integer** (row 4, as in
+  [a-declaration-written-with-a-type-character.md](a-declaration-written-with-a-type-character.md)).
+- **A member passed ByRef is a constant, so it's passed by a copy,** and keeps its value (row 5).
+- **Native and p-code agreed on every row.**
+
+**Not measured:** the IDE's own run, with F5; a `Variant` or `Object` parameter; an enum passed to a `Declare`d
+procedure.
+
+**In HexIDE.** #6378.
