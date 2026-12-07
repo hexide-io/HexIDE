@@ -110,6 +110,7 @@ A test that reaches the provider only at run time, through the application's com
 | `Projects/ModuleCloseSaveTests.cs` | split |
 | `Projects/NamedFormFormatTests.cs` | split |
 | `Projects/NegativeSizeSaveTests.cs` | split |
+| `Projects/NetworkOutputFolderTests.cs` | split |
 | `Projects/NewFormFileTests.cs` | split |
 | `Projects/NewMemberFileInTheWayTests.cs` | split |
 | `Projects/NewRootsFromFormatTests.cs` | split |

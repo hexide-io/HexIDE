@@ -1494,6 +1494,8 @@
     "Str.Dialog.SharedFile.DiskChanged": "Fișierul '{0}' s-a modificat pe disc de când copia proiectului {1} a fost încărcată sau salvată. Doriți să îl suprascrieți?",
     "Str.Dialog.SaveOutside.Prompt": "Salvarea {0} ar scrie aceste fișiere în afara folderului său, {1}:\n\n{2}\n\nLe scrieți? Un Da este reținut pentru acest proiect și aceste fișiere. Nu salvează restul și lasă aceste fișiere nesalvate.",
     "Str.Dialog.SaveOutside.More": "și încă {0}",
+    "Str.Dialog.NetworkOutput.Make": "Generarea {0} ar scrie programul său în {1}, un folder de pe alt computer. Scrierea acolo oferă acelui computer datele dvs. de conectare, iar oricine îl controlează poate modifica programul ulterior.\n\nÎl generați acolo? Un Da este reținut pentru acest proiect și acest folder.",
+    "Str.Dialog.NetworkOutput.Run": "Rularea {0} cu VB6 ar genera programul său în {1}, un folder de pe alt computer, și l-ar porni de acolo. Scrierea acolo oferă acelui computer datele dvs. de conectare, iar oricine îl controlează poate înlocui programul înainte ca acesta să pornească.\n\nÎl generați și îl porniți acolo? Un Da este reținut pentru acest proiect și acest folder.",
     "Str.ProjectLocalState.SidecarUnavailableFormat": "Semnele de carte, punctele de întrerupere și celelalte setări per utilizator pentru {0} nu vor fi încărcate și nici salvate în această sesiune.\n\n{1}",
     "Str.MDIForm.DesignerNotImplemented": "Proiectantul de formulare MDI nu este implementat (#5313).",
     "Str.MDIForm.RunNotImplemented": "Rularea unui formular MDI nu este implementată (#5313).",

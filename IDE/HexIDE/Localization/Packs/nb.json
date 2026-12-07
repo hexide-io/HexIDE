@@ -1499,6 +1499,8 @@
     "Str.Dialog.SharedFile.DiskChanged": "Filen '{0}' er endret på disken siden kopien i prosjekt {1} ble lastet inn eller lagret. Vil du overskrive den?",
     "Str.Dialog.SaveOutside.Prompt": "Hvis {0} lagres, skrives disse filene utenfor mappen, {1}:\n\n{2}\n\nSkal de skrives? Et Ja huskes for dette prosjektet og disse filene. Nei lagrer resten og lar disse filene være ulagret.",
     "Str.Dialog.SaveOutside.More": "og {0} til",
+    "Str.Dialog.NetworkOutput.Make": "Hvis {0} lages, skrives programmet til {1}, en mappe på en annen datamaskin. Når det skrives dit, tilbys den datamaskinen påloggingsinformasjonen din, og den som styrer den, kan endre programmet etterpå.\n\nSkal det lages der? Et Ja huskes for dette prosjektet og denne mappen.",
+    "Str.Dialog.NetworkOutput.Run": "Hvis {0} kjøres med VB6, lages programmet i {1}, en mappe på en annen datamaskin, og startes derfra. Når det skrives dit, tilbys den datamaskinen påloggingsinformasjonen din, og den som styrer den, kan erstatte programmet før det starter.\n\nSkal det lages og startes der? Et Ja huskes for dette prosjektet og denne mappen.",
     "Str.ProjectLocalState.SidecarUnavailableFormat": "Bokmerker, bruddpunkter og andre brukerspesifikke innstillinger for {0} blir verken lastet inn eller lagret i denne økten.\n\n{1}",
     "Str.MDIForm.DesignerNotImplemented": "MDI-skjemautformeren er ikke implementert (#5313).",
     "Str.MDIForm.RunNotImplemented": "Kjøring av et MDI-skjema er ikke implementert (#5313).",

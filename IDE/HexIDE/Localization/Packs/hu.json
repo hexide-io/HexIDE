@@ -1499,6 +1499,8 @@
     "Str.Dialog.SharedFile.DiskChanged": "A(z) '{0}' fájl megváltozott a lemezen a(z) {1} projekt példányának betöltése vagy mentése óta. Szeretné felülírni?",
     "Str.Dialog.SaveOutside.Prompt": "{0} mentése a mappáján ({1}) kívülre írná ezeket a fájlokat:\n\n{2}\n\nMegtörténjen az írás? Az Igen választ a program megjegyzi ehhez a projekthez és ezekhez a fájlokhoz. A Nem a többit menti, ezeket a fájlokat pedig mentetlenül hagyja.",
     "Str.Dialog.SaveOutside.More": "és még {0}",
+    "Str.Dialog.NetworkOutput.Make": "{0} készítése a programját a(z) {1} mappába írná, amely egy másik számítógépen található. Az oda írás felkínálja annak a számítógépnek az Ön bejelentkezési adatait, és aki azt a gépet irányítja, utólag módosíthatja a programot.\n\nElkészíti ott? Az Igen válasz ehhez a projekthez és ehhez a mappához megmarad.",
+    "Str.Dialog.NetworkOutput.Run": "{0} futtatása VB6-tal a programját a(z) {1} mappában készítené el, amely egy másik számítógépen található, és onnan indítaná el. Az oda írás felkínálja annak a számítógépnek az Ön bejelentkezési adatait, és aki azt a gépet irányítja, lecserélheti a programot, mielőtt az elindul.\n\nElkészíti és elindítja ott? Az Igen válasz ehhez a projekthez és ehhez a mappához megmarad.",
     "Str.ProjectLocalState.SidecarUnavailableFormat": "A(z) {0} könyvjelzői, töréspontjai és egyéb felhasználónkénti beállításai ebben a munkamenetben nem töltődnek be, és nem is mentődnek.\n\n{1}",
     "Str.MDIForm.DesignerNotImplemented": "Az MDI-űrlaptervező még nincs megvalósítva (#5313).",
     "Str.MDIForm.RunNotImplemented": "Az MDI-űrlap futtatása még nincs megvalósítva (#5313).",

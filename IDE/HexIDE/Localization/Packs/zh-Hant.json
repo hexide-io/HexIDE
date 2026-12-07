@@ -1529,6 +1529,8 @@
     "Str.Dialog.SharedFile.DiskChanged": "自專案 {1} 的複本載入或儲存以來，磁碟上的檔案「{0}」已變更。是否覆寫此檔案？",
     "Str.Dialog.SaveOutside.Prompt": "儲存 {0} 會將以下檔案寫到其資料夾 {1} 之外：\n\n{2}\n\n是否寫入？選擇「是」會針對此專案和這些檔案記住此答覆。選擇「否」會儲存其餘內容，這些檔案則不儲存。",
     "Str.Dialog.SaveOutside.More": "以及另外 {0} 個",
+    "Str.Dialog.NetworkOutput.Make": "建立 {0} 會將其程式寫入 {1}（另一部電腦上的資料夾）。寫入該處會向那部電腦提供您的登入認證，控制它的人之後可以變更該程式。\n\n是否在那裡建立？選擇「是」會針對此專案和此資料夾記住此答覆。",
+    "Str.Dialog.NetworkOutput.Run": "使用 VB6 執行 {0} 會在 {1}（另一部電腦上的資料夾）中建立其程式，並從該處啟動。寫入該處會向那部電腦提供您的登入認證，控制它的人可以在程式啟動前將其替換。\n\n是否在那裡建立並啟動？選擇「是」會針對此專案和此資料夾記住此答覆。",
     "Str.ProjectLocalState.SidecarUnavailableFormat": "{0} 的書籤、中斷點和其他使用者設定在此工作階段中不會載入或儲存。\n\n{1}",
     "Str.MDIForm.DesignerNotImplemented": "尚未實作 MDI 表單設計工具（#5313）。",
     "Str.MDIForm.RunNotImplemented": "尚未實作 MDI 表單的執行（#5313）。",

@@ -1499,6 +1499,8 @@
     "Str.Dialog.SharedFile.DiskChanged": "El fitxer '{0}' ha canviat al disc des que es va carregar o desar la còpia del projecte {1}. Voleu sobreescriure'l?",
     "Str.Dialog.SaveOutside.Prompt": "Desar {0} escriuria aquests fitxers fora de la seva carpeta, {1}:\n\n{2}\n\nVoleu escriure'ls? Un Sí es recorda per a aquest projecte i aquests fitxers. No desa la resta i deixa aquests fitxers sense desar.",
     "Str.Dialog.SaveOutside.More": "i {0} més",
+    "Str.Dialog.NetworkOutput.Make": "Generar {0} escriuria el seu programa a {1}, una carpeta d'un altre ordinador. Escriure-hi ofereix a aquell ordinador les vostres credencials d'inici de sessió, i qui el controli pot canviar el programa després.\n\nVoleu generar-lo allà? Un Sí es recorda per a aquest projecte i aquesta carpeta.",
+    "Str.Dialog.NetworkOutput.Run": "Executar {0} amb VB6 generaria el seu programa a {1}, una carpeta d'un altre ordinador, i l'iniciaria des d'allà. Escriure-hi ofereix a aquell ordinador les vostres credencials d'inici de sessió, i qui el controli pot substituir el programa abans que s'iniciï.\n\nVoleu generar-lo i iniciar-lo allà? Un Sí es recorda per a aquest projecte i aquesta carpeta.",
     "Str.ProjectLocalState.SidecarUnavailableFormat": "Els marcadors, els punts d’interrupció i la resta de configuració per usuari de {0} no es carregaran ni es desaran en aquesta sessió.\n\n{1}",
     "Str.MDIForm.DesignerNotImplemented": "El dissenyador de formularis MDI no està implementat (#5313).",
     "Str.MDIForm.RunNotImplemented": "L’execució d’un formulari MDI no està implementada (#5313).",

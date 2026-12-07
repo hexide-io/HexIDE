@@ -536,3 +536,28 @@ and nothing SHALL be asked, judged from where the project was opened.
 - **WHEN** an edited project's file became a link to another computer after its group opened
 - **THEN** it isn't written or read, nothing is asked, kept consent changes nothing, and the status bar says why
 - **AND** a project the developer opened from a network share is asked about as any project outside the group's folder
+
+### Requirement: Make and Run with VB6 SHALL ask before using a program folder on another computer
+A project's `Path32` names the folder its program is made in, relative or absolute, as VB6 allows (#5622). Where that
+folder, or a link on the way to it, leads outside this computer's own drives and the share the project was opened from,
+Make with VB6 and Make Project Group SHALL ask before anything touches it, and Run with VB6 SHALL ask before making the
+program there and starting it from there (#5930). A No SHALL make, start and touch nothing there. A Yes SHALL be kept in
+the user's profile for that project file, folder and use, never in the sidecar or the project file, which a download can
+carry. A Yes to Run covers Make; a Yes to Make SHALL NOT cover Run, since whoever controls the folder can replace the
+program after it is made. Judging the folder SHALL ask that computer nothing.
+
+#### Scenario: A downloaded project whose Path32 is a share
+- **WHEN** a project's `Path32` is `\\host\share\bin` and Make with VB6 is chosen
+- **THEN** it asks first, naming the folder, and a No makes nothing and asks nothing of that folder
+
+#### Scenario: Run after a Make there was agreed
+- **WHEN** Make there was agreed, and Run with VB6 is chosen
+- **THEN** Run asks whether to make and start the program there, and a No builds and starts nothing
+
+#### Scenario: A kept Yes
+- **WHEN** the developer said Yes for this project and folder, in this session or an earlier one
+- **THEN** the same use asks nothing, and a consent file shipped beside the project changes nothing
+
+#### Scenario: A local folder, or the project's own share
+- **WHEN** `Path32` names a folder on this computer, relative or absolute, or the project was opened from a share and `Path32` stays on it
+- **THEN** Make and Run with VB6 ask nothing new

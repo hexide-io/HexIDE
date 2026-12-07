@@ -1529,6 +1529,8 @@
     "Str.Dialog.SharedFile.DiskChanged": "Súbor '{0}' sa na disku zmenil od načítania alebo uloženia kópie projektu {1}. Chcete ho prepísať?",
     "Str.Dialog.SaveOutside.Prompt": "Uložením {0} by sa tieto súbory zapísali mimo jeho priečinka, {1}:\n\n{2}\n\nZapísať ich? Odpoveď Áno sa zapamätá pre tento projekt a tieto súbory. Nie uloží zvyšok a tieto súbory nechá neuložené.",
     "Str.Dialog.SaveOutside.More": "a ďalších {0}",
+    "Str.Dialog.NetworkOutput.Make": "Zostavením {0} by sa jeho program zapísal do {1}, priečinka na inom počítači. Zápisom tam tomu počítaču ponúknete svoje prihlasovacie údaje a ktokoľvek, kto ho ovláda, môže program neskôr zmeniť.\n\nZostaviť ho tam? Odpoveď Áno sa zapamätá pre tento projekt a tento priečinok.",
+    "Str.Dialog.NetworkOutput.Run": "Spustením {0} pomocou VB6 by sa jeho program zostavil v {1}, priečinku na inom počítači, a spustil by sa odtiaľ. Zápisom tam tomu počítaču ponúknete svoje prihlasovacie údaje a ktokoľvek, kto ho ovláda, môže program nahradiť skôr, ako sa spustí.\n\nZostaviť ho a spustiť tam? Odpoveď Áno sa zapamätá pre tento projekt a tento priečinok.",
     "Str.ProjectLocalState.SidecarUnavailableFormat": "Záložky, body prerušenia a ďalšie používateľské nastavenia pre {0} sa v tejto relácii nenačítajú ani neuložia.\n\n{1}",
     "Str.MDIForm.DesignerNotImplemented": "Návrhár formulárov MDI nie je implementovaný (#5313).",
     "Str.MDIForm.RunNotImplemented": "Spustenie formulára MDI nie je implementované (#5313).",

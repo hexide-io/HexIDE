@@ -1534,6 +1534,8 @@
     "Str.Dialog.SharedFile.DiskChanged": "Le fichier « {0} » a changé sur le disque depuis le chargement ou l’enregistrement de la copie du projet {1}. Voulez-vous l’écraser ?",
     "Str.Dialog.SaveOutside.Prompt": "Enregistrer {0} écrirait ces fichiers hors de son dossier, {1} :\n\n{2}\n\nLes écrire ? Un Oui est mémorisé pour ce projet et ces fichiers. Non enregistre le reste et laisse ces fichiers non enregistrés.",
     "Str.Dialog.SaveOutside.More": "et {0} de plus",
+    "Str.Dialog.NetworkOutput.Make": "Créer {0} écrirait son programme dans {1}, un dossier situé sur un autre ordinateur. Écrire à cet endroit présente vos identifiants de connexion à l'autre ordinateur, et quiconque le contrôle peut ensuite modifier le programme.\n\nLe créer là-bas ? Un Oui est mémorisé pour ce projet et ce dossier.",
+    "Str.Dialog.NetworkOutput.Run": "Exécuter {0} avec VB6 créerait son programme dans {1}, un dossier situé sur un autre ordinateur, et le lancerait depuis cet endroit. Écrire à cet endroit présente vos identifiants de connexion à l'autre ordinateur, et quiconque le contrôle peut remplacer le programme avant son lancement.\n\nLe créer et le lancer là-bas ? Un Oui est mémorisé pour ce projet et ce dossier.",
     "Str.ProjectLocalState.SidecarUnavailableFormat": "Les signets, les points d’arrêt et les autres paramètres propres à l’utilisateur de {0} ne seront ni chargés ni enregistrés pendant cette session.\n\n{1}",
     "Str.MDIForm.DesignerNotImplemented": "Le concepteur de formulaires MDI n’est pas implémenté (#5313).",
     "Str.MDIForm.RunNotImplemented": "L’exécution d’un formulaire MDI n’est pas implémentée (#5313).",

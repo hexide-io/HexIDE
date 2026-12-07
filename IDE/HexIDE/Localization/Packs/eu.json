@@ -1499,6 +1499,8 @@
     "Str.Dialog.SharedFile.DiskChanged": "'{0}' fitxategia diskoan aldatu da {1} proiektuaren kopia kargatu edo gorde zenetik. Gainidatzi nahi duzu?",
     "Str.Dialog.SaveOutside.Prompt": "{0} gordetzeak fitxategi hauek bere karpetatik kanpo idatziko lituzke, {1}:\n\n{2}\n\nIdatzi nahi dituzu? Bai erantzuna proiektu eta fitxategi hauetarako gogoratzen da. Ez aukerak gainerakoa gordetzen du eta fitxategi hauek gorde gabe uzten ditu.",
     "Str.Dialog.SaveOutside.More": "eta beste {0}",
+    "Str.Dialog.NetworkOutput.Make": "{0} eraikitzeak bere programa {1} karpetan idatziko luke, eta karpeta hori beste ordenagailu batean dago. Hor idazteak zure saio-hasierako kredentzialak eskaintzen dizkio ordenagailu horri, eta hura kontrolatzen duenak programa aldatu dezake gero.\n\nHor eraiki nahi duzu? Bai erantzuna proiektu eta karpeta honetarako gogoratzen da.",
+    "Str.Dialog.NetworkOutput.Run": "{0} VB6rekin exekutatzeak bere programa {1} karpetan eraiki eta handik abiaraziko luke; karpeta hori beste ordenagailu batean dago. Hor idazteak zure saio-hasierako kredentzialak eskaintzen dizkio ordenagailu horri, eta hura kontrolatzen duenak programa ordeztu dezake abiarazi aurretik.\n\nHor eraiki eta abiarazi nahi duzu? Bai erantzuna proiektu eta karpeta honetarako gogoratzen da.",
     "Str.ProjectLocalState.SidecarUnavailableFormat": "{0} proiektuaren laster-markak, eten-puntuak eta erabiltzailearen beste ezarpenak ez dira kargatuko ez gordeko saio honetan.\n\n{1}",
     "Str.MDIForm.DesignerNotImplemented": "MDI inprimakien diseinatzailea ez dago inplementatuta (#5313).",
     "Str.MDIForm.RunNotImplemented": "MDI inprimaki bat exekutatzea ez dago inplementatuta (#5313).",

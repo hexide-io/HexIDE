@@ -1499,6 +1499,8 @@
     "Str.Dialog.SharedFile.DiskChanged": "The file '{0}' has changed on disk since project {1}'s copy was loaded or saved. Would you like to overwrite it?",
     "Str.Dialog.SaveOutside.Prompt": "Saving {0} would write these files outside its folder, {1}:\n\n{2}\n\nWrite them? A Yes is remembered for this project and these files. No saves the rest and leaves these unsaved.",
     "Str.Dialog.SaveOutside.More": "and {0} more",
+    "Str.Dialog.NetworkOutput.Make": "Making {0} would write its program to {1}, a folder on another computer. Writing there offers that computer your sign-in, and whoever controls it can change the program afterwards.\n\nMake it there? A Yes is remembered for this project and folder.",
+    "Str.Dialog.NetworkOutput.Run": "Running {0} with VB6 would make its program in {1}, a folder on another computer, and start it from there. Writing there offers that computer your sign-in, and whoever controls it can replace the program before it starts.\n\nMake and start it there? A Yes is remembered for this project and folder.",
     "Str.ProjectLocalState.SidecarUnavailableFormat": "Bookmarks, breakpoints and other per-user settings for {0} won't be loaded or saved in this session.\n\n{1}",
     "Str.MDIForm.DesignerNotImplemented": "The MDI form designer is not implemented (#5313).",
     "Str.MDIForm.RunNotImplemented": "Running an MDI form is not implemented (#5313).",

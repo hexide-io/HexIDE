@@ -1499,6 +1499,8 @@
     "Str.Dialog.SharedFile.DiskChanged": "Plik '{0}' zmienił się na dysku od czasu wczytania lub zapisania kopii projektu {1}. Czy chcesz go zastąpić?",
     "Str.Dialog.SaveOutside.Prompt": "Zapisanie {0} spowodowałoby zapisanie tych plików poza jego folderem, {1}:\n\n{2}\n\nCzy je zapisać? Odpowiedź Tak zostanie zapamiętana dla tego projektu i tych plików. Nie zapisuje resztę i pozostawia te pliki niezapisane.",
     "Str.Dialog.SaveOutside.More": "i jeszcze {0}",
+    "Str.Dialog.NetworkOutput.Make": "Utworzenie {0} spowodowałoby zapisanie jego programu w {1}, folderze na innym komputerze. Zapis w tym miejscu przekazuje tamtemu komputerowi Twoje dane logowania, a każdy, kto go kontroluje, może później zmienić program.\n\nCzy utworzyć go tam? Odpowiedź Tak zostanie zapamiętana dla tego projektu i tego folderu.",
+    "Str.Dialog.NetworkOutput.Run": "Uruchomienie {0} za pomocą VB6 spowodowałoby utworzenie jego programu w {1}, folderze na innym komputerze, i uruchomienie go stamtąd. Zapis w tym miejscu przekazuje tamtemu komputerowi Twoje dane logowania, a każdy, kto go kontroluje, może podmienić program, zanim się uruchomi.\n\nCzy utworzyć go i uruchomić tam? Odpowiedź Tak zostanie zapamiętana dla tego projektu i tego folderu.",
     "Str.ProjectLocalState.SidecarUnavailableFormat": "Zakładki, punkty przerwania i inne ustawienia użytkownika dla {0} nie zostaną wczytane ani zapisane w tej sesji.\n\n{1}",
     "Str.MDIForm.DesignerNotImplemented": "Projektant formularzy MDI nie jest zaimplementowany (#5313).",
     "Str.MDIForm.RunNotImplemented": "Uruchamianie formularza MDI nie jest zaimplementowane (#5313).",

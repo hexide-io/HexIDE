@@ -1499,6 +1499,8 @@
     "Str.Dialog.SharedFile.DiskChanged": "O ficheiro '{0}' foi alterado no disco desde que a cópia do projeto {1} foi carregada ou guardada. Pretende substituí-lo?",
     "Str.Dialog.SaveOutside.Prompt": "Guardar {0} escreveria estes ficheiros fora da respetiva pasta, {1}:\n\n{2}\n\nEscrevê-los? Um Sim é memorizado para este projeto e estes ficheiros. Não guarda o resto e deixa estes ficheiros por guardar.",
     "Str.Dialog.SaveOutside.More": "e mais {0}",
+    "Str.Dialog.NetworkOutput.Make": "Criar {0} escreveria o respetivo programa em {1}, uma pasta noutro computador. Escrever aí oferece a esse computador as suas credenciais de início de sessão, e quem o controla pode alterar o programa depois.\n\nCriá-lo aí? Um Sim é memorizado para este projeto e esta pasta.",
+    "Str.Dialog.NetworkOutput.Run": "Executar {0} com VB6 criaria o respetivo programa em {1}, uma pasta noutro computador, e iniciá-lo-ia a partir daí. Escrever aí oferece a esse computador as suas credenciais de início de sessão, e quem o controla pode substituir o programa antes de este ser iniciado.\n\nCriá-lo e iniciá-lo aí? Um Sim é memorizado para este projeto e esta pasta.",
     "Str.ProjectLocalState.SidecarUnavailableFormat": "Os marcadores, os pontos de interrupção e as outras definições por utilizador de {0} não serão carregados nem guardados nesta sessão.\n\n{1}",
     "Str.MDIForm.DesignerNotImplemented": "O estruturador de formulários MDI não está implementado (#5313).",
     "Str.MDIForm.RunNotImplemented": "A execução de um formulário MDI não está implementada (#5313).",
