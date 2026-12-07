@@ -496,6 +496,8 @@
     "Str.Tool.ObjectBrowser.Vba.NoServer": "Encara no s'ha iniciat cap servidor de llenguatge. Obriu una finestra de codi per iniciar-ne un.",
     "Str.Tool.ObjectBrowser.Vba.NoProvider": "Cap servidor de llenguatge en execució ofereix símbols integrats.",
     "Str.Tool.ObjectBrowser.Vba.Empty": "El servidor de llenguatge no ha retornat cap símbol integrat.",
+    "Str.Tool.ObjectBrowser.Vba.NoAnswer": "Les funcions integrades de VBA no han arribat a temps. Torneu a triar la biblioteca per tornar-ho a provar.",
+    "Str.Tool.ObjectBrowser.Vba.Failed": "No s'han pogut llistar les funcions integrades de VBA: {0}",
     "Str.Tool.ObjectBrowser.Search.NoServer": "Encara no s'ha iniciat cap servidor de llenguatge. Obriu una finestra de codi per iniciar-ne un.",
     "Str.Tool.ObjectBrowser.Search.NoProvider": "Cap servidor de llenguatge en execució ofereix cerca a tot l'espai de treball.",
     "Str.Tool.ObjectBrowser.Search.NoMatches": "Res de l'espai de treball coincideix amb «{0}».",

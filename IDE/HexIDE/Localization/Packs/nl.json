@@ -539,6 +539,8 @@
     "Str.Tool.ObjectBrowser.Vba.NoServer": "Er is nog geen taalserver gestart. Open een codevenster om er een te starten.",
     "Str.Tool.ObjectBrowser.Vba.NoProvider": "Geen actieve taalserver biedt ingebouwde symbolen aan.",
     "Str.Tool.ObjectBrowser.Vba.Empty": "De taalserver heeft geen ingebouwde symbolen geretourneerd.",
+    "Str.Tool.ObjectBrowser.Vba.NoAnswer": "De ingebouwde functies van VBA zijn niet op tijd aangekomen. Kies de bibliotheek opnieuw om het nog eens te proberen.",
+    "Str.Tool.ObjectBrowser.Vba.Failed": "De ingebouwde functies van VBA konden niet worden weergegeven: {0}",
     "Str.Tool.ObjectBrowser.Search.NoServer": "Er is nog geen taalserver gestart. Open een codevenster om er een te starten.",
     "Str.Tool.ObjectBrowser.Search.NoProvider": "Geen enkele actieve taalserver biedt zoeken in de hele werkruimte.",
     "Str.Tool.ObjectBrowser.Search.NoMatches": "Niets in de werkruimte komt overeen met “{0}”.",

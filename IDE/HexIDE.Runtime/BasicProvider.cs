@@ -152,7 +152,9 @@ public sealed class BasicProvider : IAddin
         {
             try
             {
-                registrations.Add(host.RegisterLanguageServer(new AddinLanguageServer(server)));
+                var connection = host.RegisterLanguageServer(new AddinLanguageServer(server) { MessagePrefix = "vb/" });
+                registrations.Add(connection);
+                ListBuiltinFunctions(host, connection);
             }
             catch (InvalidOperationException ex)
             {
@@ -163,6 +165,45 @@ public sealed class BasicProvider : IAddin
                 Serilog.Log.Warning(ex, "The Basic provider's language server {Id} was refused", server.Id);
             }
         }
+    }
+
+    // VBA's built-in functions in the Object Browser, asked of this server under vb/ (#6215). A refusal leaves the server.
+    private void ListBuiltinFunctions(IHexIdeHost host, IAddinServerConnection connection)
+    {
+        try
+        {
+            registrations.Add(host.RegisterObjectBrowserLibrary(
+                new ObjectBrowserLibrary("VBA", cancellationToken => BuiltinFunctionsAsync(connection, cancellationToken))));
+        }
+        catch (InvalidOperationException ex)
+        {
+            Serilog.Log.Warning("The Basic provider's VBA library wasn't listed: {Reason}", ex.Message);
+        }
+    }
+
+    /// <summary>
+    /// VBA's built-in functions, from <c>vb/builtinSymbols</c> on the provider's own server (#6215): null while it isn't
+    /// running, so the Object Browser asks again later. An entry without a name is left out.
+    /// </summary>
+    internal static async Task<IReadOnlyList<LibraryMember>?> BuiltinFunctionsAsync(
+        IAddinServerConnection connection, CancellationToken cancellationToken)
+    {
+        if (!connection.IsRunning) return null;
+        var reply = await connection.RequestAsync("vb/builtinSymbols", null, null, cancellationToken);
+        if (reply is not { ValueKind: System.Text.Json.JsonValueKind.Array } list) return [];
+        var members = new List<LibraryMember>();
+        foreach (var entry in list.EnumerateArray())
+        {
+            if (entry.ValueKind != System.Text.Json.JsonValueKind.Object) continue;
+            var name = Text(entry, "name");
+            if (string.IsNullOrEmpty(name)) continue;
+            members.Add(new LibraryMember(name, Text(entry, "signature") ?? name, Text(entry, "documentation")));
+        }
+        return members;
+
+        static string? Text(System.Text.Json.JsonElement entry, string property) =>
+            entry.TryGetProperty(property, out var value) && value.ValueKind == System.Text.Json.JsonValueKind.String
+                ? value.GetString() : null;
     }
 
     /// <summary>

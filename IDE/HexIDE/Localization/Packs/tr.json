@@ -500,6 +500,8 @@
     "Str.Tool.ObjectBrowser.Vba.NoServer": "Henüz hiçbir dil sunucusu başlatılmadı. Başlatmak için bir kod penceresi açın.",
     "Str.Tool.ObjectBrowser.Vba.NoProvider": "Çalışan hiçbir dil sunucusu yerleşik semboller sunmuyor.",
     "Str.Tool.ObjectBrowser.Vba.Empty": "Dil sunucusu hiçbir yerleşik sembol döndürmedi.",
+    "Str.Tool.ObjectBrowser.Vba.NoAnswer": "VBA'nın yerleşik işlevleri zamanında gelmedi. Yeniden denemek için kitaplığı tekrar seçin.",
+    "Str.Tool.ObjectBrowser.Vba.Failed": "VBA'nın yerleşik işlevleri listelenemedi: {0}",
     "Str.Tool.ObjectBrowser.Search.NoServer": "Henüz hiçbir dil sunucusu başlatılmadı. Başlatmak için bir kod penceresi açın.",
     "Str.Tool.ObjectBrowser.Search.NoProvider": "Çalışan hiçbir dil sunucusu çalışma alanı genelinde arama sunmuyor.",
     "Str.Tool.ObjectBrowser.Search.NoMatches": "Çalışma alanında “{0}” ile eşleşen hiçbir şey yok.",

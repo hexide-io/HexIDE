@@ -152,8 +152,9 @@ public partial class DISetup
                 ctx.Inject<ILocalizationService>(out var localization);
                 ctx.Inject<HexIDE.Lsp.ILanguageConnectionRegistry>(out var connections);
                 ctx.Inject<HexIDE.Language.ILanguageEditing>(out var languageEditing);
+                ctx.Inject<AddinObjectBrowserLibraryService>(out var addinLibraries);
                 return new ObjectBrowserToolViewModel(projects, lsp, editors, components, typeLibraries, focused, localization,
-                    connections) { LanguageEditing = languageEditing };
+                    connections) { LanguageEditing = languageEditing, AddinLibraries = addinLibraries };
             })
             .Bind().As(Singleton).To<TranslationEditorViewModel>()
             .Bind().As(Singleton).To(ctx =>

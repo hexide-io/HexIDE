@@ -7,6 +7,7 @@ using System.Text.Json;
 using System.Threading;
 using System.Threading.Tasks;
 using Avalonia.Threading;
+using HexIDE.Addins;
 using HexIDE.IDE;
 using HexIDE.Language;
 using HexIDE.Localization;
@@ -295,52 +296,119 @@ public partial class ObjectBrowserToolViewModel : Document
         }
     }
 
+    private const string VbaLibraryName = "VBA";
+
+    private AddinObjectBrowserLibraryService? addinLibraries;
+
+    /// <summary>
+    /// The libraries add-ins list (#6215). VBA's built-in functions come through it from the Basic provider, which asks its
+    /// own language server. Without it, or with nothing registered as VBA, the library says no provider offers them.
+    /// </summary>
+    internal AddinObjectBrowserLibraryService? AddinLibraries
+    {
+        get => addinLibraries;
+        init
+        {
+            addinLibraries = value;
+            if (value is null) return;
+            value.Changed += OnAddinLibraryChanged;
+            // The constructor's eager load ran before this was set, and found no owner.
+            if (vbaLibrary is { IsLoaded: false } lib) LoadVbaLibraryAsync(lib).ListenErrors();
+        }
+    }
+
+    /// <summary>
+    /// How long the Object Browser waits for an add-in's member list before saying it didn't arrive (#6215). The add-in's
+    /// task is abandoned, not awaited, so a list that never comes can't hold the library loading.
+    /// </summary>
+    internal TimeSpan LibraryWait { get; init; } = TimeSpan.FromSeconds(15);
+
+    // Raised on the thread that registered or took the library out (#6215). Views are touched only on the UI thread.
+    private void OnAddinLibraryChanged(string name)
+    {
+        if (!string.Equals(name, VbaLibraryName, StringComparison.Ordinal)) return;
+        if (uiThread.CheckAccess()) Reload();
+        else uiThread.Post(Reload);
+
+        void Reload()
+        {
+            if (vbaLibrary is not { } lib) return;
+            lib.IsLoaded = false;
+            if (ReferenceEquals(SelectedLibrary, lib) || SelectedLibrary == allLibraries || lib.Classes.Any(c => c.IsStatus))
+                LoadVbaLibraryAsync(lib).ListenErrors();
+        }
+    }
+
     private async Task LoadVbaLibraryAsync(OBLibraryViewModel lib)
     {
         if (lib.IsLoaded) return;
-        var running = (connections.Connections ?? [])
-            .Where(c => c.State == LanguageConnectionState.Running).ToArray();
-        if (!running.Any(c => c.Capabilities is { ValueKind: JsonValueKind.Object } caps
-                && caps.TryGetProperty("experimental", out var experimental)
-                && experimental.ValueKind == JsonValueKind.Object
-                && experimental.TryGetProperty("vbBuiltinSymbols", out var flag)
-                && flag.ValueKind == JsonValueKind.True))
+        if (addinLibraries is not { } libraries || !libraries.Has(VbaLibraryName))
         {
-            lib.Classes.Clear();
-            var key = running.Length == 0 ? "Str.Tool.ObjectBrowser.Vba.NoServer" : "Str.Tool.ObjectBrowser.Vba.NoProvider";
-            lib.Classes.Add(new OBClassViewModel(localization.GetString(key), OBClassKind.Module, "VBA")
-                { IsStatus = true, NameKey = key });
+            ShowVbaStatus(lib, "Str.Tool.ObjectBrowser.Vba.NoProvider");
             return;
         }
         IsLoadingMembers = true;
+        using var abandon = new CancellationTokenSource();
         try
         {
-            var symbols = await lspClient.RequestBuiltinSymbolsAsync();
+            IReadOnlyList<LibraryMember>? members;
+            try
+            {
+                // Bounded whether or not the add-in honours the cancellation; a task that does finish later is ignored.
+                members = await libraries.MembersAsync(VbaLibraryName, abandon.Token).WaitAsync(LibraryWait);
+            }
+            catch (TimeoutException)
+            {
+                abandon.Cancel();
+                Log.Warning("ObjectBrowser: the VBA library's members didn't arrive within {Wait}", LibraryWait);
+                ShowVbaStatus(lib, "Str.Tool.ObjectBrowser.Vba.NoAnswer");
+                return;
+            }
+            catch (Exception ex)
+            {
+                // The owner's failure is the library's error, shown as text; the service has logged it with its owner.
+                ShowVbaStatus(lib, "Str.Tool.ObjectBrowser.Vba.Failed", ex.Message);
+                return;
+            }
+
+            if (members is null)
+            {
+                // The owner can't say now, as when its server hasn't started; it's asked again when the library is next chosen.
+                ShowVbaStatus(lib, "Str.Tool.ObjectBrowser.Vba.NoServer");
+                return;
+            }
+
             lib.Classes.Clear();
             lib.IsLoaded = true;
-
-            if (symbols.Length == 0)
+            if (members.Count == 0)
             {
-                lib.Classes.Add(new OBClassViewModel(localization.GetString("Str.Tool.ObjectBrowser.Vba.Empty"), OBClassKind.Module, "VBA")
+                lib.Classes.Add(new OBClassViewModel(localization.GetString("Str.Tool.ObjectBrowser.Vba.Empty"), OBClassKind.Module, VbaLibraryName)
                     { IsStatus = true, NameKey = "Str.Tool.ObjectBrowser.Vba.Empty" });
             }
             else
             {
-                var globalsClass = new OBClassViewModel(localization.GetString("Str.Tool.ObjectBrowser.Vba.Globals"), OBClassKind.Module, "VBA")
+                var globalsClass = new OBClassViewModel(localization.GetString("Str.Tool.ObjectBrowser.Vba.Globals"), OBClassKind.Module, VbaLibraryName)
                     { NameKey = "Str.Tool.ObjectBrowser.Vba.Globals" };
-                foreach (var sym in symbols)
-                    globalsClass.Members.Add(new OBMemberViewModel(sym.Name, OBMemberKind.Method, sym.Signature, sym.Documentation));
+                foreach (var member in members)
+                    globalsClass.Members.Add(new OBMemberViewModel(member.Name, OBMemberKind.Method, member.Signature, member.Documentation));
                 lib.Classes.Add(globalsClass);
             }
 
             if (ReferenceEquals(SelectedLibrary, lib) || SelectedLibrary == allLibraries)
                 RebuildFilteredClasses();
         }
-        catch (Exception ex)
-        {
-            Log.Warning(ex, "ObjectBrowser: failed to load VBA built-in symbols");
-        }
         finally { IsLoadingMembers = false; }
+    }
+
+    // A status in place of the library's classes. One with a detail keeps it as text, so it isn't re-read on a language switch.
+    private void ShowVbaStatus(OBLibraryViewModel lib, string key, string? detail = null)
+    {
+        lib.Classes.Clear();
+        var text = detail is null ? localization.GetString(key) : string.Format(localization.GetString(key), detail);
+        lib.Classes.Add(new OBClassViewModel(text, OBClassKind.Module, VbaLibraryName)
+            { IsStatus = true, NameKey = detail is null ? key : null });
+        if (ReferenceEquals(SelectedLibrary, lib) || SelectedLibrary == allLibraries)
+            RebuildFilteredClasses();
     }
 
     private void OnReloadStarted()

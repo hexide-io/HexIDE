@@ -505,6 +505,8 @@
     "Str.Tool.ObjectBrowser.Vba.NoServer": "Ainda não foi iniciado nenhum servidor de linguagem. Abra uma janela de código para iniciar um.",
     "Str.Tool.ObjectBrowser.Vba.NoProvider": "Nenhum servidor de linguagem em execução oferece símbolos internos.",
     "Str.Tool.ObjectBrowser.Vba.Empty": "O servidor de linguagem não devolveu símbolos internos.",
+    "Str.Tool.ObjectBrowser.Vba.NoAnswer": "As funções incorporadas do VBA não chegaram a tempo. Escolha a biblioteca novamente para tentar outra vez.",
+    "Str.Tool.ObjectBrowser.Vba.Failed": "Não foi possível listar as funções incorporadas do VBA: {0}",
     "Str.Tool.ObjectBrowser.Search.NoServer": "Ainda não foi iniciado nenhum servidor de linguagem. Abra uma janela de código para iniciar um.",
     "Str.Tool.ObjectBrowser.Search.NoProvider": "Nenhum servidor de linguagem em execução oferece pesquisa em todo o espaço de trabalho.",
     "Str.Tool.ObjectBrowser.Search.NoMatches": "Nada no espaço de trabalho corresponde a «{0}».",

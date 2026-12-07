@@ -539,6 +539,8 @@
     "Str.Tool.ObjectBrowser.Vba.NoServer": "Nessun server di linguaggio è ancora stato avviato. Apri una finestra del codice per avviarne uno.",
     "Str.Tool.ObjectBrowser.Vba.NoProvider": "Nessun server di linguaggio in esecuzione offre simboli incorporati.",
     "Str.Tool.ObjectBrowser.Vba.Empty": "Il server di linguaggio non ha restituito simboli incorporati.",
+    "Str.Tool.ObjectBrowser.Vba.NoAnswer": "Le funzioni predefinite di VBA non sono arrivate in tempo. Scegli di nuovo la libreria per riprovare.",
+    "Str.Tool.ObjectBrowser.Vba.Failed": "Impossibile elencare le funzioni predefinite di VBA: {0}",
     "Str.Tool.ObjectBrowser.Search.NoServer": "Nessun server di linguaggio è ancora stato avviato. Apri una finestra del codice per avviarne uno.",
     "Str.Tool.ObjectBrowser.Search.NoProvider": "Nessun server di linguaggio in esecuzione offre la ricerca nell'intera area di lavoro.",
     "Str.Tool.ObjectBrowser.Search.NoMatches": "Nessun elemento nell'area di lavoro corrisponde a «{0}».",

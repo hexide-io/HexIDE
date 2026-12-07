@@ -539,6 +539,8 @@
     "Str.Tool.ObjectBrowser.Vba.NoServer": "Ingen språkserver er startet ennå. Åpne et kodevindu for å starte en.",
     "Str.Tool.ObjectBrowser.Vba.NoProvider": "Ingen kjørende språkserver tilbyr innebygde symboler.",
     "Str.Tool.ObjectBrowser.Vba.Empty": "Språkserveren returnerte ingen innebygde symboler.",
+    "Str.Tool.ObjectBrowser.Vba.NoAnswer": "VBAs innebygde funksjoner kom ikke frem i tide. Velg biblioteket på nytt for å prøve igjen.",
+    "Str.Tool.ObjectBrowser.Vba.Failed": "VBAs innebygde funksjoner kunne ikke vises: {0}",
     "Str.Tool.ObjectBrowser.Search.NoServer": "Ingen språkserver er startet ennå. Åpne et kodevindu for å starte en.",
     "Str.Tool.ObjectBrowser.Search.NoProvider": "Ingen språkserver som kjører, tilbyr søk i hele arbeidsområdet.",
     "Str.Tool.ObjectBrowser.Search.NoMatches": "Ingenting i arbeidsområdet samsvarer med «{0}».",
