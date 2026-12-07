@@ -427,7 +427,7 @@ public sealed class ProjectLoader
         if (!FileExists(companionPath))
             return null;
 
-        if (RegularFile.IsKnownIrregular(companionPath))
+        if (RegularFileCheck.IsKnownIrregular(companionPath))
         {
             Log.Warning("Companion {CompanionPath} was not read because it is not a regular file", companionPath);
             return null;
