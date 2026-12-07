@@ -1499,6 +1499,8 @@
     "Str.Dialog.SharedFile.DiskChanged": "Failas „{0}“ diske pasikeitė po to, kai projekto {1} kopija buvo įkelta arba išsaugota. Ar norite jį perrašyti?",
     "Str.Dialog.SaveOutside.Prompt": "Įrašant {0} šie failai būtų įrašyti už jo aplanko {1} ribų:\n\n{2}\n\nAr juos įrašyti? Atsakymas Taip įsimenamas šiam projektui ir šiems failams. Ne įrašo likusius ir šiuos failus palieka neįrašytus.",
     "Str.Dialog.SaveOutside.More": "ir dar {0}",
+    "Str.Dialog.NetworkOutput.Make": "Kuriant {0} jo programa būtų įrašyta į aplanką {1}, kuris yra kitame kompiuteryje. Įrašant ten tam kompiuteriui pateikiami jūsų prisijungimo duomenys, o tas, kas jį valdo, vėliau gali programą pakeisti.\n\nAr ją ten sukurti? Atsakymas Taip įsimenamas šiam projektui ir šiam aplankui.",
+    "Str.Dialog.NetworkOutput.Run": "Vykdant {0} su VB6 jo programa būtų sukurta aplanke {1}, kuris yra kitame kompiuteryje, ir paleista iš ten. Įrašant ten tam kompiuteriui pateikiami jūsų prisijungimo duomenys, o tas, kas jį valdo, gali pakeisti programą kita, kol ji dar nepaleista.\n\nAr ją ten sukurti ir paleisti? Atsakymas Taip įsimenamas šiam projektui ir šiam aplankui.",
     "Str.ProjectLocalState.SidecarUnavailableFormat": "{0} žymelės, stabdos taškai ir kiti naudotojo nustatymai šioje sesijoje nebus nei įkelti, nei įrašyti.\n\n{1}",
     "Str.MDIForm.DesignerNotImplemented": "MDI formų rengyklė neįgyvendinta (#5313).",
     "Str.MDIForm.RunNotImplemented": "MDI formos vykdymas neįgyvendintas (#5313).",

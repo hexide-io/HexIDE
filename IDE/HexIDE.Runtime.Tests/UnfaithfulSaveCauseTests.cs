@@ -39,7 +39,10 @@ public class UnfaithfulSaveCauseTests
             Begin VB.Form Form1
                Begin TabDlg.SSTab SSTab1
                   Tab(0).ControlCount = 1
-                  Tab(0).Control(0) = "MissingChild"
+                  Tab(0).Control(0) = "Text1"
+                  Begin VB.TextBox Text1
+                     Index = 0
+                  End
                End
             End
             """, new Sink())!;

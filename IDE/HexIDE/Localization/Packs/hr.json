@@ -1499,6 +1499,8 @@
     "Str.Dialog.SharedFile.DiskChanged": "Datoteka '{0}' promijenjena je na disku otkad je kopija projekta {1} učitana ili spremljena. Želite li je prebrisati?",
     "Str.Dialog.SaveOutside.Prompt": "Spremanjem {0} ove bi se datoteke zapisale izvan njegove mape, {1}:\n\n{2}\n\nŽelite li ih zapisati? Odgovor Da pamti se za ovaj projekt i ove datoteke. Ne sprema ostatak i ove datoteke ostavlja nespremljenima.",
     "Str.Dialog.SaveOutside.More": "i još {0}",
+    "Str.Dialog.NetworkOutput.Make": "Izgradnjom {0} njegov bi se program zapisao u {1}, mapu na drugom računalu. Zapisivanjem onamo tom računalu nudite svoje podatke za prijavu, a tko god njime upravlja može poslije promijeniti program.\n\nŽelite li ga ondje izgraditi? Odgovor Da pamti se za ovaj projekt i ovu mapu.",
+    "Str.Dialog.NetworkOutput.Run": "Pokretanjem {0} uz VB6 njegov bi se program izgradio u {1}, mapi na drugom računalu, i odande pokrenuo. Zapisivanjem onamo tom računalu nudite svoje podatke za prijavu, a tko god njime upravlja može zamijeniti program prije nego što se pokrene.\n\nŽelite li ga ondje izgraditi i pokrenuti? Odgovor Da pamti se za ovaj projekt i ovu mapu.",
     "Str.ProjectLocalState.SidecarUnavailableFormat": "Knjižne oznake, točke prekida i ostale korisničke postavke za {0} neće se učitati ni spremiti u ovoj sesiji.\n\n{1}",
     "Str.MDIForm.DesignerNotImplemented": "Dizajner MDI obrazaca nije implementiran (#5313).",
     "Str.MDIForm.RunNotImplemented": "Pokretanje MDI obrasca nije implementirano (#5313).",

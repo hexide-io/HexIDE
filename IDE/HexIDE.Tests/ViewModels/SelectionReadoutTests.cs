@@ -172,8 +172,8 @@ public class SelectionReadoutTests
 
     private static FormEditViewModel OpenDesigner(string source, out FocusedProjectUtil focus)
     {
-        var form = new FormDeserializer().Deserialize(new ProjectDefinition(VBProjectType.EXE, "P"), source,
-            new NullSink())!;
+        var project = new ProjectDefinition(VBProjectType.EXE, "P");
+        var form = ProjectFormats.Of(project).ReadForm(project, source, null, new NullSink())!;
         var designer = new FormEditViewModel(null!, new EventBus(), Substitute.For<IProjectService>(),
             Substitute.For<IEditorService>(), Substitute.For<IWindowManager>(), Substitute.For<ISettingsService>(),
             Substitute.For<ILocalizationService>()).Initialize(form);

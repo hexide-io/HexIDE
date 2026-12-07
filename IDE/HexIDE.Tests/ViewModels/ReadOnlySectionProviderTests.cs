@@ -81,7 +81,7 @@ public class ReadOnlySectionProviderTests : IDisposable
         return vm;
     }
 
-    private static FormDefinition AForm() => new FormDeserializer().Deserialize(Project, Frm, NullSink.Instance)!;
+    private static FormDefinition AForm() => ProjectFormats.Of(Project).ReadForm(Project, Frm, null, NullSink.Instance)!;
 
     private CodeEditorViewModel OpenClass()
     {

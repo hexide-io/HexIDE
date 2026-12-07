@@ -1529,6 +1529,8 @@
     "Str.Dialog.SharedFile.DiskChanged": "自项目 {1} 的副本加载或保存以来，磁盘上的文件“{0}”已发生更改。是否覆盖此文件？",
     "Str.Dialog.SaveOutside.Prompt": "保存 {0} 会将以下文件写到其文件夹 {1} 之外：\n\n{2}\n\n是否写入？选择“是”会针对此项目和这些文件记住此答复。选择“否”会保存其余内容，这些文件则不保存。",
     "Str.Dialog.SaveOutside.More": "以及另外 {0} 个",
+    "Str.Dialog.NetworkOutput.Make": "生成 {0} 会将其程序写入 {1}（另一台计算机上的文件夹）。写入该位置会向那台计算机提供你的登录凭据，控制它的人之后可以更改该程序。\n\n是否在那里生成？选择“是”会针对此项目和此文件夹记住此答复。",
+    "Str.Dialog.NetworkOutput.Run": "使用 VB6 运行 {0} 会在 {1}（另一台计算机上的文件夹）中生成其程序，并从那里启动。写入该位置会向那台计算机提供你的登录凭据，控制它的人可以在程序启动前将其替换。\n\n是否在那里生成并启动？选择“是”会针对此项目和此文件夹记住此答复。",
     "Str.ProjectLocalState.SidecarUnavailableFormat": "{0} 的书签、断点和其他用户设置在本次会话中不会加载或保存。\n\n{1}",
     "Str.MDIForm.DesignerNotImplemented": "尚未实现 MDI 窗体设计器（#5313）。",
     "Str.MDIForm.RunNotImplemented": "尚未实现 MDI 窗体的运行（#5313）。",

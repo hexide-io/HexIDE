@@ -28,6 +28,9 @@ public sealed class StandaloneRun : IDisposable
 
     public bool IsReporting { get; private set; }
 
+    /// <summary>A made program's own command line, its <c>Command$</c>, or null to keep the project's Command32 (#6391).</summary>
+    public string? CommandLine { get; init; }
+
     public StandaloneRun(ProjectDefinition project, Func<Window, Task> show, Action exit, Func<string, string> text)
     {
         this.project = project;
@@ -48,7 +51,7 @@ public sealed class StandaloneRun : IDisposable
     {
         try
         {
-            await VBLoader.RunMadeProgram(project, token, out _, controller);
+            await VBLoader.RunMadeProgram(project, token, out _, controller, CommandLine, waitForForms: true);
         }
         catch (Exception e) when (e is not OperationCanceledException)
         {

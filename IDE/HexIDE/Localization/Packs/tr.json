@@ -1494,6 +1494,8 @@
     "Str.Dialog.SharedFile.DiskChanged": "'{0}' dosyası, {1} projesinin kopyası yüklendikten veya kaydedildikten sonra diskte değiştirildi. Üzerine yazmak ister misiniz?",
     "Str.Dialog.SaveOutside.Prompt": "{0} kaydedilirse bu dosyalar klasörünün ({1}) dışına yazılacak:\n\n{2}\n\nYazılsın mı? Evet yanıtı bu proje ve bu dosyalar için hatırlanır. Hayır, geri kalanını kaydeder ve bu dosyaları kaydedilmemiş bırakır.",
     "Str.Dialog.SaveOutside.More": "ve {0} tane daha",
+    "Str.Dialog.NetworkOutput.Make": "{0} oluşturulursa programı başka bir bilgisayardaki {1} klasörüne yazılacak. Oraya yazmak, oturum açma bilgilerinizi o bilgisayara sunar ve onu denetleyen kişi programı sonradan değiştirebilir.\n\nOrada oluşturulsun mu? Evet yanıtı bu proje ve bu klasör için hatırlanır.",
+    "Str.Dialog.NetworkOutput.Run": "{0} VB6 ile çalıştırılırsa programı başka bir bilgisayardaki {1} klasöründe oluşturulacak ve oradan başlatılacak. Oraya yazmak, oturum açma bilgilerinizi o bilgisayara sunar ve onu denetleyen kişi, program başlamadan önce onun yerine başka bir program koyabilir.\n\nOrada oluşturulup başlatılsın mı? Evet yanıtı bu proje ve bu klasör için hatırlanır.",
     "Str.ProjectLocalState.SidecarUnavailableFormat": "{0} için yer imleri, kesme noktaları ve kullanıcıya özgü diğer ayarlar bu oturumda yüklenmeyecek ve kaydedilmeyecek.\n\n{1}",
     "Str.MDIForm.DesignerNotImplemented": "MDI form tasarımcısı henüz uygulanmadı (#5313).",
     "Str.MDIForm.RunNotImplemented": "MDI formunun çalıştırılması henüz uygulanmadı (#5313).",

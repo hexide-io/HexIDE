@@ -26,9 +26,9 @@ public class SSTabDesignerTests : WindowTestFixture
         public void LogError(string message) => throw new InvalidOperationException(message);
     }
 
-    private static FormEditViewModel Designer()
+    private static FormEditViewModel Designer(string? source = null)
     {
-        var form = new FormDeserializer().Deserialize(new ProjectDefinition(VBProjectType.EXE, "Probe"), """
+        var form = new FormDeserializer().Deserialize(new ProjectDefinition(VBProjectType.EXE, "Probe"), source ?? """
             VERSION 5.00
             Begin VB.Form Form1
                ClientWidth = 6000
@@ -81,6 +81,100 @@ public class SSTabDesignerTests : WindowTestFixture
         var tab = vm.AllComponents.Single(c => c.Instance.BaseClass is SSTabComponentClass);
         vm.SwitchDesignerPage(new Point(tab.RelativeLeft + 10 + page * 40, tab.RelativeTop + 8))
             .Should().BeTrue();
+    }
+
+    // Form A: https://github.com/hexide-io/HexIDE/pull/6445
+    private static string ArrayForm(string pageOne = "Text1(1)") => $$"""
+        VERSION 5.00
+        Begin VB.Form Form1
+           ClientWidth = 6000
+           ClientHeight = 4000
+           Begin TabDlg.SSTab SSTab1
+              Width = 4995
+              Height = 3195
+              _ExtentX = 8811
+              _ExtentY = 5636
+              Tabs = 2
+              Tab(0).ControlEnabled = -1
+              Tab(0).Control(0) = "Text1(0)"
+              Tab(0).ControlCount = 1
+              Tab(1).ControlEnabled = 0
+              Tab(1).Control(0) = "{{pageOne}}"
+              Tab(1).ControlCount = 1
+              Begin VB.TextBox Text1
+                 Index = 0
+                 Left = 120
+                 Top = 600
+                 Width = 1215
+                 Height = 390
+              End
+              Begin VB.TextBox Text1
+                 Index = 1
+                 Left = -74880
+                 Top = 900
+                 Width = 1215
+                 Height = 390
+              End
+              Begin VB.TextBox Text1
+                 Index = 2
+                 Left = -74880
+                 Top = 1200
+                 Width = 1215
+                 Height = 390
+              End
+           End
+        End
+        Attribute VB_Name = "Form1"
+        """;
+
+    [AvaloniaFact]
+    public void DesignerSwitchesTheListedArrayElements()
+    {
+        using var vm = Designer(ArrayForm());
+        vm.IsReadOnly.Should().BeFalse();
+        var elements = vm.AllComponents.Where(c => c.Name == "Text1")
+            .OrderBy(c => PropertyText.ArrayIndexOf(c.Instance)).ToArray();
+        elements.Select(c => c.RelativeLeft * 15).Should().Equal(120, -74880, -74880);
+        vm.SwitchDesignerPage(new Point(150, 8)).Should().BeTrue();
+        elements.Select(c => c.RelativeLeft * 15).Should().Equal(-74880, 120, -74880);
+        vm.SwitchDesignerPage(new Point(40, 8)).Should().BeTrue();
+        elements.Select(c => c.RelativeLeft * 15).Should().Equal(120, -74880, -74880);
+    }
+
+    [AvaloniaFact]
+    public void RewritingListsSavesArrayIndexSpellings()
+    {
+        using var vm = Designer(ArrayForm());
+        var tab = vm.AllComponents.Single(c => c.Instance.BaseClass is SSTabComponentClass).Instance;
+        var saved = tab.GetPropertyOrDefault(SSTabSavedState.Property);
+        vm.FlushComponentsToModel();
+        tab.GetPropertyOrDefault(SSTabSavedState.Property).Should().BeSameAs(saved);
+
+        vm.SwitchDesignerPage(new Point(150, 8)).Should().BeTrue();
+        vm.FlushComponentsToModel();
+        var (text, _) = new FormSerializer().Serialize(vm.FormDefinition!, "Form1.frm");
+        text.ReplaceLineEndings("\n").Split('\n').Select(line => line.TrimStart())
+            .Where(line => line.StartsWith("Tab(", StringComparison.Ordinal) && line.Contains(".Control("))
+            .Should().Equal(
+                "Tab(0).Control(0)=   \"Text1(0)\"",
+                "Tab(0).Control(0).Enabled=   0   'False",
+                "Tab(1).Control(0)=   \"Text1(1)\"",
+                "Tab(1).Control(0).Enabled=   0   'False");
+    }
+
+    // Forms C and D: https://github.com/hexide-io/HexIDE/pull/6445
+    [AvaloniaTheory]
+    [InlineData("Text1(5)")]
+    [InlineData("Nothing1")]
+    public void DesignerIgnoresUnresolvedNamesWhenSwitchingPages(string name)
+    {
+        using var vm = Designer(ArrayForm(name));
+        vm.IsReadOnly.Should().BeFalse();
+        vm.SwitchDesignerPage(new Point(150, 8)).Should().BeTrue();
+        vm.AllComponents.Where(c => c.Name == "Text1").Select(c => c.RelativeLeft * 15)
+            .Should().OnlyContain(left => left == -74880);
+        var tab = vm.AllComponents.Single(c => c.Instance.BaseClass is SSTabComponentClass).Instance;
+        tab.GetPropertyOrDefault(SSTabSavedState.Property)!.Number("Tab(1).ControlCount", -1).Should().Be(0);
     }
 
     // VB6 SP6 saves 1, 2 and 4: docs/vb6-fidelity-oracle/in-box-controls-the-sstab.md (#5242).

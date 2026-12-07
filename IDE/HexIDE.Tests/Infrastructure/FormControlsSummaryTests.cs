@@ -104,8 +104,11 @@ public class FormControlsSummaryTests
 
     [AvaloniaTheory]
     [InlineData(false, "carried")]
+    [InlineData(false, "carriedindexed")]
     [InlineData(false, "array")]
     [InlineData(false, "indexedarray")]
+    [InlineData(false, "missingindex")]
+    [InlineData(false, "missingcontrol")]
     [InlineData(false, "readonly")]
     [InlineData(false, "order")]
     [InlineData(false, "membership")]
@@ -118,7 +121,7 @@ public class FormControlsSummaryTests
     {
         var project = new ProjectDefinition(VBProjectType.EXE, "Project1");
         project.WorkingDirectory = Path.GetTempPath();
-        var form = new FormDeserializer().Deserialize(project, """
+        var source = check is "indexedarray" or "missingindex" or "missingcontrol" ? SSTabArrayForm : """
             VERSION 5.00
             Begin VB.Form Form1
                Begin TabDlg.SSTab SSTab1
@@ -144,7 +147,14 @@ public class FormControlsSummaryTests
                End
             End
             Attribute VB_Name = "Form1"
-            """, Substitute.For<IDeserializeErrorSink>())!;
+            """;
+        source = check switch
+        {
+            "missingindex" => source.Replace("\"Text1(1)\"", "\"Text1(5)\"", StringComparison.Ordinal),
+            "missingcontrol" => source.Replace("\"Text1(1)\"", "\"Nothing1\"", StringComparison.Ordinal),
+            _ => source,
+        };
+        var form = new FormDeserializer().Deserialize(project, source, Substitute.For<IDeserializeErrorSink>())!;
         form.AbsolutePath = Path.Combine(project.WorkingDirectory, "hexide-2694-" + Guid.NewGuid() + ".frm");
         project.AddForm(form);
         var projects = Substitute.For<IProjectManager>();
@@ -160,25 +170,33 @@ public class FormControlsSummaryTests
         using var context = new IdeContext(projects, dock, Substitute.For<ILspClient>(),
             null!, Substitute.For<IProjectRunnerService>(), writer, events, null!, null!, null!, null!, null!, null!, null!, null!, null!, null!, null!, null!);
         var tools = new HexIdeTools(context);
-        if (check is "carried" or "array" or "indexedarray" or "readonly")
+        if (check is "carried" or "carriedindexed" or "array" or "readonly")
         {
             var tab = form.Components.Single(c => c.BaseClass is HexIDE.Runtime.Components.InBox.SSTabComponentClass);
             var saved = tab.GetPropertyOrDefault(HexIDE.Runtime.Components.InBox.SSTabSavedState.Property)!.CopyProperties();
-            saved["Tab(1).Control(0)"] = check == "indexedarray" ? "Text1(0)" : check == "array" ? "Text1" : "ImageCombo1";
+            saved["Tab(1).Control(0)"] = check switch
+            {
+                "array" => "Text1",
+                "carriedindexed" => "ImageCombo1(1)",
+                _ => "ImageCombo1",
+            };
             tab.SetProperty(HexIDE.Runtime.Components.InBox.SSTabSavedState.Property,
                 new HexIDE.Runtime.Components.InBox.SSTabSavedState(saved));
-            if (check is not ("array" or "indexedarray"))
-                tab.AddPreservedChildSubtree(1, 0, "Begin MSComctlLib.ImageCombo ImageCombo1\nEnd");
-            if (check is "array" or "indexedarray")
+            if (check == "array")
                 form.Components.Single(c => c.GetPropertyOrDefault(VBProperties.NameProperty) == "Text1")
                     .UnknownRawProperties.Add(new("Index", ["Index = 0"]));
+            else
+                tab.AddPreservedChildSubtree(1, 0, check == "carriedindexed"
+                    ? "Begin MSComctlLib.ImageCombo ImageCombo1\n   Index = 1\nEnd"
+                    : "Begin MSComctlLib.ImageCombo ImageCombo1\nEnd");
             if (check == "readonly")
                 form.MarkUnfaithfulToSave(UnfaithfulSaveCause.SSTabPageMetadata, "Test page reference");
             var before = form.Components.Select(c => c.GetPropertyOrDefault(VBProperties.LeftProperty)).ToArray();
             var reply = await tools.SetControlPropertyAsync("Form1", "SSTab1", "Tab", "0");
             reply.Success.Should().BeFalse();
             // An unsaveable form gets the same page refusal: the save verdict governs writing, not this tool's other properties.
-            reply.Error.Should().Contain("page 1").And.Contain(check is "array" or "indexedarray" ? "control array" : "ImageCombo1")
+            reply.Error.Should().Contain("page 1").And.Contain(check == "array"
+                ? "An SSTab tab list naming a control array without an index is not measured (#6402)" : "ImageCombo1")
                 .And.Contain("Nothing was changed");
             tab.GetPropertyOrDefault(HexIDE.Runtime.Components.InBox.SSTabSavedState.Property)!.Number("Tab", 0).Should().Be(1);
             form.Components.Select(c => c.GetPropertyOrDefault(VBProperties.LeftProperty)).Should().Equal(before);
@@ -189,6 +207,19 @@ public class FormControlsSummaryTests
                 var caption = await tools.SetControlPropertyAsync("Form1", "Command1", "Caption", "Go");
                 caption.Error.Should().NotBe(HexIDE.Forms.ViewModels.CodeEditorViewModel.ReadOnlyWriteRefusal);
             }
+        }
+        else if (check is "indexedarray" or "missingindex" or "missingcontrol")
+        {
+            var reply = await tools.GetFormControlsAsync("Form1");
+            reply.Error.Should().BeNull();
+            var elements = reply.Controls.Where(c => c.Name == "Text1").OrderBy(c => c.Index).ToArray();
+            elements.Select(c => c.Tab).Should().Equal(0, check == "indexedarray" ? 1 : (int?)null, null);
+
+            var switched = await tools.SetControlPropertyAsync("Form1", "SSTab1", "Tab", "1");
+            switched.Success.Should().BeTrue(switched.Error);
+            var after = await tools.GetFormControlsAsync("Form1");
+            after.Controls.Where(c => c.Name == "Text1").OrderBy(c => c.Index).Select(c => c.Left * 15)
+                .Should().Equal(-74880, check == "indexedarray" ? 120 : -74880, -74880);
         }
         else if (check == "order")
         {
@@ -239,6 +270,42 @@ public class FormControlsSummaryTests
                 .GetPropertyOrDefault(VBProperties.LeftProperty).Should().Be(-4968);
         }
     }
+
+    // Form A and its unresolved variants, forms C and D: https://github.com/hexide-io/HexIDE/pull/6445
+    private const string SSTabArrayForm = """
+        VERSION 5.00
+        Begin VB.Form Form1
+           Begin TabDlg.SSTab SSTab1
+              Width = 4995
+              Height = 3195
+              _ExtentX = 8811
+              _ExtentY = 5636
+              Tabs = 2
+              Tab(0).ControlEnabled = -1
+              Tab(0).Control(0) = "Text1(0)"
+              Tab(0).ControlCount = 1
+              Tab(1).ControlEnabled = 0
+              Tab(1).Control(0) = "Text1(1)"
+              Tab(1).ControlCount = 1
+              Begin VB.TextBox Text1
+                 Index = 0
+                 Left = 120
+                 Top = 600
+              End
+              Begin VB.TextBox Text1
+                 Index = 1
+                 Left = -74880
+                 Top = 900
+              End
+              Begin VB.TextBox Text1
+                 Index = 2
+                 Left = -74880
+                 Top = 1200
+              End
+           End
+        End
+        Attribute VB_Name = "Form1"
+        """;
 
     [AvaloniaTheory]
     [InlineData(false)]

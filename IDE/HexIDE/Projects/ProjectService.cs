@@ -61,12 +61,14 @@ public partial class ProjectService : IProjectService
         IDocumentDockService? documents = null,
         HexIDE.Addins.AddinProjectTemplateService? templates = null,
         CodeTrust? trust = null,
-        OutsideSaveConsent? outsideSaves = null)
+        OutsideSaveConsent? outsideSaves = null,
+        NetworkOutputConsent? networkOutput = null)
     {
         this.templates = templates;
         this.trust = trust;
         // Made without one only by a test, which then keeps consent for its own run and never touches a real profile.
         this.outsideSaves = outsideSaves ?? new OutsideSaveConsent();
+        this.networkOutput = networkOutput ?? new NetworkOutputConsent();
         this.documents = documents;
         if (documents is DocumentDockService dock) dock.SharedCodeClosing = SaveSharedCodeOnClose;
         // A ProjectService made without the IDE's project types, which only a test makes, has what DefaultTypes makes.
@@ -95,6 +97,7 @@ public partial class ProjectService : IProjectService
 
     private readonly CodeTrust? trust;
     private readonly OutsideSaveConsent outsideSaves;
+    private readonly NetworkOutputConsent networkOutput;
 
     // A file saved under a new name holds the code that came with the old one's mark, for this session (#1121).
     private void Saved(string? from, string to)
@@ -2066,6 +2069,16 @@ public partial class ProjectService : IProjectService
                         + "which isn't a file name, so nothing was written", true);
                     await windowManager.MessageBox(string.Format(localization.GetString("Str.Naming.Msg.NotAFileName"),
                         project.Name, name.Field, name.Value), icon: MessageBoxIcon.Information);
+                    return;
+                }
+                // Path32 can name a folder on another computer, and no picker shows that it does, so writing there is asked
+                // about first, as Make with VB6 asks (#5930). A No ends the group as a cancel does, with nothing touched.
+                if (exePath is not null
+                    && !await networkOutput.MayUseAsync(windowManager, localization, project, exePath, NetworkOutputUse.Make))
+                {
+                    MakeOutcomes.Begin().NotMade(
+                        $"{project.Name}'s program would be written to a folder on another computer, and the developer said No, "
+                        + "so nothing was written", false);
                     return;
                 }
             }

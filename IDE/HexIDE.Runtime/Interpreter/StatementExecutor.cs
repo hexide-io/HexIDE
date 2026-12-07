@@ -691,12 +691,12 @@ public partial class StatementExecutor : VB6Visitor<Task<ControlFlow>>, Debuggin
         // VB6 coerces the arg to a String path (a number → its text form), then changes directory; any failure
         // (bad/empty/nonexistent path, incl. a coerced number that isn't a real path) is Path Not Found (76) —
         // oracle-verified: valid→ok, bad→76, `ChDir 5`→76, `ChDir ""`→76. (VB6 changes the current dir without
-        // changing the default drive; HexIDE keeps one interpreter-local directory, shared with Open.)
+        // changing the default drive; the folder on the current drive is shared with Open, measured in #6424.)
         var path = VbDisplay.ToText(await expressionExecutor.EvaluateScalarFast(context.valueStmt()));
         try { interpreter.BuiltIns.Files.ChangeDirectory(path); }
         catch (Exception ex) when (ex is System.IO.DirectoryNotFoundException or System.IO.FileNotFoundException or ArgumentException or System.IO.IOException)
         { throw new VBRunTimeException(context, VBStandardError.PathNotFound); }
-        // The program's files resolve a relative path here from now on (#1145).
+        // The program's files resolve a relative path here when this is the current drive (#1145, #6424).
 
         return ControlFlow.Nothing;
     }
@@ -713,9 +713,8 @@ public partial class StatementExecutor : VB6Visitor<Task<ControlFlow>>, Debuggin
         var c = char.ToUpperInvariant(s[0]);
         if (c < 'A' || c > 'Z')
             throw new VBRunTimeException(context, VBStandardError.InvalidProcedureCall);   // Error 5
-        try { Environment.CurrentDirectory = c + ":\\"; }
-        catch (Exception ex) when (ex is System.IO.DirectoryNotFoundException or System.IO.FileNotFoundException or ArgumentException or System.IO.IOException)
-        { throw new VBRunTimeException(context, VBStandardError.DeviceUnavailable); }      // Error 68
+        if (!interpreter.BuiltIns.Files.TryChangeDrive(c))
+            throw new VBRunTimeException(context, VBStandardError.DeviceUnavailable);      // Error 68
         return ControlFlow.Nothing;
     }
 
@@ -1228,6 +1227,17 @@ public partial class StatementExecutor : VB6Visitor<Task<ControlFlow>>, Debuggin
         try
         {
             collection = await expressionExecutor.EvaluateValueFast(context.implicitCallStmt_InStmt());
+            // #6404: a form passed as Object enumerates its Controls collection.
+            if (collection.Value is VbObject { ClassDef.Kind: InterpreterModuleKind.Form } form)
+            {
+                var formControls = await interpreter.Loading(form, static f =>
+                {
+                    f.BuiltInMembersFor("Controls");
+                    return f.Controls;
+                });
+                if (formControls is not null)
+                    collection = new Vb6Value(formControls);
+            }
         }
         catch (VBRunTimeException ex) when (ResumesNext)
         {
@@ -1362,7 +1372,7 @@ public partial class StatementExecutor : VB6Visitor<Task<ControlFlow>>, Debuggin
                 VbCollectionEnumerator => new VBRunTimeException(context, VBStandardError.TypeMismatch),
                 null when collection.Type == Vb6Value.ValueType.Object => new VBRunTimeException(context, VBStandardError.ObjectRequired),
                 VbObject or Avalonia.Controls.Control or ICSharpProxy => throw new NotImplementedException(
-                    "For Each over this object, such as a control array, is not supported yet: only arrays, a Collection, a form's Controls and Forms are."),
+                    "For Each over this object is not supported yet: it walks arrays, a Collection, a control array, a form or its Controls, Forms, TabStrip Tabs, ImageList Images and a class's own enumerator."),
                 _ => new VBRunTimeException(context, VBStandardError.TypeMismatch),
             };
             // P-code and the IDE skip Next with a failed For Each over Nothing when it directly follows

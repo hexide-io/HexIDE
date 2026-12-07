@@ -1202,11 +1202,18 @@ public class VBLoader
         Debugging.IDebugGate? debugController = null) => RunForm(element, token, out window, debugController, false);
 
     public static Task RunForm(FormDefinition element, CancellationToken token, out VBFormRuntime window,
-        Debugging.IDebugGate? debugController, bool win64OnlySetOnWindows, OSPlatform? host = null)
+        Debugging.IDebugGate? debugController, bool win64OnlySetOnWindows, OSPlatform? host = null) =>
+        RunForm(element, token, out window, debugController, win64OnlySetOnWindows, host, commandLine: null);
+
+    private static Task RunForm(FormDefinition element, CancellationToken token, out VBFormRuntime window,
+        Debugging.IDebugGate? debugController, bool win64OnlySetOnWindows, OSPlatform? host, string? commandLine)
     {
         var shown = window = DesktopWindow(element);
         // Another form of the program gets a window of its own the same way (#822).
-        PrepareForm(element, shown.Context, content => shown.Content = content, debugController, OpenWindow, win64OnlySetOnWindows, host);
+        var program = PrepareForm(element, shown.Context, content => shown.Content = content, debugController, OpenWindow, win64OnlySetOnWindows, host);
+        // A made program's own command line, in place of the project's Command32 (#6391). Set before the form's Initialize.
+        if (commandLine is not null)
+            program.Interpreter.BuiltIns.CommandLine = commandLine;
 
         // The run lasts until the program ends, not until this window closes: the startup form can unload and leave
         // another form running (measured, #822).
@@ -1235,7 +1242,7 @@ public class VBLoader
         {
             startupWindow = null;
             var form = project.StartupForm ?? throw new VBCompileErrorException(BasicInterpreter.NoStartupObject);
-            var run = RunForm(form, token, out var window, debugController);
+            var run = RunForm(form, token, out var window, debugController, win64OnlySetOnWindows: false, host: null, commandLine);
             startupWindow = window;
             return run;
         }

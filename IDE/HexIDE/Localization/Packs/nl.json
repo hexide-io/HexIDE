@@ -1499,6 +1499,8 @@
     "Str.Dialog.SharedFile.DiskChanged": "Het bestand '{0}' is op schijf gewijzigd sinds de kopie van project {1} is geladen of opgeslagen. Wilt u het overschrijven?",
     "Str.Dialog.SaveOutside.Prompt": "Als {0} wordt opgeslagen, worden deze bestanden buiten de map {1} geschreven:\n\n{2}\n\nWilt u ze schrijven? Een Ja wordt onthouden voor dit project en deze bestanden. Nee slaat de rest op en laat deze bestanden niet opgeslagen.",
     "Str.Dialog.SaveOutside.More": "en nog {0}",
+    "Str.Dialog.NetworkOutput.Make": "Als {0} wordt gemaakt, wordt het programma geschreven naar {1}, een map op een andere computer. Door daar te schrijven, biedt u die computer uw aanmeldingsgegevens aan, en wie die computer beheert, kan het programma achteraf wijzigen.\n\nWilt u het daar maken? Een Ja wordt onthouden voor dit project en deze map.",
+    "Str.Dialog.NetworkOutput.Run": "Als {0} wordt uitgevoerd met VB6, wordt het programma gemaakt in {1}, een map op een andere computer, en van daaruit gestart. Door daar te schrijven, biedt u die computer uw aanmeldingsgegevens aan, en wie die computer beheert, kan het programma vervangen voordat het start.\n\nWilt u het daar maken en starten? Een Ja wordt onthouden voor dit project en deze map.",
     "Str.ProjectLocalState.SidecarUnavailableFormat": "Bladwijzers, onderbrekingspunten en andere gebruikersinstellingen voor {0} worden in deze sessie niet geladen of opgeslagen.\n\n{1}",
     "Str.MDIForm.DesignerNotImplemented": "De MDI-formulierontwerper is niet geïmplementeerd (#5313).",
     "Str.MDIForm.RunNotImplemented": "Het uitvoeren van een MDI-formulier is niet geïmplementeerd (#5313).",

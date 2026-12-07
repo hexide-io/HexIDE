@@ -1,3 +1,4 @@
+using System.IO;
 using HexIDE.Runtime.Interpreter;
 
 namespace HexIDE.Runtime.Tests;
@@ -28,6 +29,140 @@ public class StatementTests : BaseVBTestFixture
     {
         await Run("On Error Resume Next\nChDrive \"\"\nDebug.Print Err.Number\n");
         AssertDebugLog([new Vb6Value(0L)]);
+    }
+
+    // VB6 SP6 native and p-code, measured in #6424 (oracle PR #6441). Run the prefix for each row so that
+    // a failure in an earlier row's output cannot hide a later difference.
+    public static TheoryData<int, string, string> CurrentDriveRows => new()
+    {
+        { 0, "", @"0|C:\project|C:\project|Q:\" },
+        { 1, """ChDir "C:\a" """, @"0|C:\a|C:\a|Q:\" },
+        { 2, """ChDir "Q:\sub" """, @"0|C:\a|C:\a|Q:\sub" },
+        { 3, """ChDrive "C" """, @"0|C:\a|C:\a|Q:\sub" },
+        { 4, """ChDir "rel" """, @"0|C:\a\rel|C:\a\rel|Q:\sub" },
+        { 5, """ChDrive "Q" """, @"0|Q:\sub|C:\a\rel|Q:\sub" },
+        { 6, """ChDir "rel" """, @"0|Q:\sub\rel|C:\a\rel|Q:\sub\rel" },
+        { 7, """ChDrive "c:\no\such" """, @"0|C:\a\rel|C:\a\rel|Q:\sub\rel" },
+        { 8, """ChDrive "" """, @"0|C:\a\rel|C:\a\rel|Q:\sub\rel" },
+        { 9, """ChDrive "W" """, @"68|C:\a\rel|C:\a\rel|Q:\sub\rel" },
+    };
+
+    [WindowsOnlyTheory]
+    [MemberData(nameof(CurrentDriveRows))]
+    public async Task ChDir_ChDrive_and_CurDir_keep_one_folder_per_drive(int step, string statement, string expected)
+    {
+        var earlier = string.Join("\n", CurrentDriveRows.Take(step).Select(row => row.Data.Item2));
+        var program = DriveProgram($"""
+            On Error Resume Next
+            {earlier}
+            Err.Clear
+            {statement}
+            Debug.Print Err.Number & "|" & CurDir & "|" & CurDir("C") & "|" & CurDir("Q")
+            """, @"C:\project", new('C', @"C:\"), new('Q', @"Q:\"));
+        program.BuiltIns.Files.DirectoryExists = path => path is
+            @"C:\" or @"C:\project" or @"C:\a" or @"C:\a\rel" or @"Q:\" or @"Q:\sub" or @"Q:\sub\rel";
+
+        var before = Environment.CurrentDirectory;
+        try
+        {
+            await program.Execute();
+            AssertDebugLog([new Vb6Value(expected)]);
+        }
+        finally
+        {
+            if (Environment.CurrentDirectory != before)
+                Environment.CurrentDirectory = before;
+        }
+    }
+
+    [Fact]
+    public async Task ChDrive_and_ChDir_leave_the_process_folder_alone()
+    {
+        var folder = Directory.CreateTempSubdirectory("hexide-chdrive-").FullName;
+        var root = Path.GetPathRoot(folder)!;
+        var drive = OperatingSystem.IsWindows() ? char.ToUpperInvariant(root[0]) : 'C';
+        var program = DriveProgram($"""
+            ChDrive "{drive}"
+            ChDir "{folder}"
+            Debug.Print CurDir
+            """, folder, new FileSystemDrive(drive, OperatingSystem.IsWindows() ? root : folder));
+        var before = Environment.CurrentDirectory;
+        try
+        {
+            await program.Execute();
+            Environment.CurrentDirectory.Should().Be(before);
+            AssertDebugLog([new Vb6Value(folder)]);
+        }
+        finally
+        {
+            if (Environment.CurrentDirectory != before)
+                Environment.CurrentDirectory = before;
+            Directory.Delete(folder);
+        }
+    }
+
+    // The HexIDE path policy requested in #6424. VB6 drive-relative paths were not measured.
+    [WindowsOnlyFact]
+    public async Task ChDir_resolves_a_drive_relative_path_from_that_drives_folder()
+    {
+        var program = DriveProgram("""
+            ChDir "Q:\sub"
+            ChDir "Q:rel"
+            Debug.Print CurDir & "|" & CurDir("Q")
+            """, @"C:\project", new('C', @"C:\"), new('Q', @"Q:\"));
+        program.BuiltIns.Files.DirectoryExists = path => path is @"Q:\" or @"Q:\sub" or @"Q:\sub\rel";
+
+        await program.Execute();
+
+        AssertDebugLog([new Vb6Value(@"C:\project|Q:\sub\rel")]);
+    }
+
+    [Fact]
+    public async Task File_statements_use_the_selected_drives_folder()
+    {
+        var folder = Directory.CreateTempSubdirectory("hexide-drive-files-").FullName;
+        var before = Environment.CurrentDirectory;
+        try
+        {
+            var other = Directory.CreateDirectory(Path.Join(folder, "other")).FullName;
+            var sub = Directory.CreateDirectory(Path.Join(other, "sub")).FullName;
+            File.WriteAllText(Path.Join(folder, "keep.txt"), "keep");
+            var drives = new FileSystemDrive[] { new('C', folder), new('Q', other) };
+            await DriveProgram($"""
+                ChDir "{sub}"
+                ChDrive "Q"
+                Open "created.txt" For Output As #1
+                Print #1, "file"
+                Close #1
+                Debug.Print CurDir
+                Debug.Print Dir("created.txt")
+                Debug.Print Dir("{Path.Join(sub, "created.txt")}")
+                ChDrive "C"
+                Debug.Print Dir("keep.txt")
+                ChDrive "Q"
+                Kill "created.txt"
+                """, folder, drives).Execute();
+            await DriveProgram("""Debug.Print CurDir("Q")""", folder, drives).Execute();
+
+            AssertDebugLog([new Vb6Value(sub), new Vb6Value("created.txt"), new Vb6Value("created.txt"),
+                new Vb6Value("keep.txt"), new Vb6Value(other)]);
+            Directory.GetFiles(sub).Should().BeEmpty();
+            Directory.GetFiles(folder).Should().Equal(Path.Join(folder, "keep.txt"));
+        }
+        finally
+        {
+            if (Environment.CurrentDirectory != before)
+                Environment.CurrentDirectory = before;
+            Directory.Delete(folder, recursive: true);
+        }
+    }
+
+    private BasicInterpreter DriveProgram(string code, string projectFolder, params FileSystemDrive[] drives)
+    {
+        var program = new BasicInterpreter(new MockStdLib(debug, written, dialogs, SettingsStore), context, new(), code);
+        program.BuiltIns.Files.ProjectFolder = () => projectFolder;
+        program.BuiltIns.Files.ReadFileSystemDrives = () => drives;
+        return program;
     }
 
     public static TheoryData<int, int, int[], int> ForLoopData => new()

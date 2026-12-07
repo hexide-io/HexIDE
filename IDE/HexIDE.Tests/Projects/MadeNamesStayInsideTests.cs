@@ -235,7 +235,7 @@ public class MadeNamesStayInsideTests : IDisposable
         public StubbedVb6(IWindowManager windows, ILocalizationService localization, StubbedCompiler compiler)
             : base(Substitute.For<ILspClient>(), Substitute.For<IEventBus>(), windows, localization,
                 new CodeTrust(windows, localization, _ => false), new HexIDE.Debugging.ProjectRunRecords(),
-                TestMakers.Vb6WithMaker(Path.GetTempPath(), compiler)) =>
+                TestMakers.Vb6WithMaker(Path.GetTempPath(), compiler), new HexIDE.Projects.NetworkOutputConsent()) =>
             this.compiler = compiler;
 
         public int Builds => compiler.Builds;

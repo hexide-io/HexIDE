@@ -106,6 +106,7 @@ public sealed class MadeProgramTests : IDisposable
             Class=Class1; Class1.cls
             Startup="{startup}"
             Name="Made"
+            Command32="from-vbp"
 
             """);
         return (await new ProjectLoader().LoadAsync(Path.Combine(dir, "Made.vbp"), new NullSink())).Project;
@@ -131,7 +132,7 @@ public sealed class MadeProgramTests : IDisposable
         }
     }
 
-    private static Run Start(ProjectDefinition project)
+    private static Run Start(ProjectDefinition project, string? commandLine = null)
     {
         var printed = new List<string>();
         var errors = new List<Exception>();
@@ -146,7 +147,7 @@ public sealed class MadeProgramTests : IDisposable
         VBWindowContext.RunTimeError += OnRunTimeError;
         var watch = Window.WindowOpenedEvent.AddClassHandler<VBFormRuntime>((w, _) => opened[w.Title ?? ""] = w);
         var cancel = new CancellationTokenSource();
-        var task = VBLoader.RunMadeProgram(project, cancel.Token, out _);
+        var task = VBLoader.RunMadeProgram(project, cancel.Token, out _, null, commandLine, waitForForms: true);
         Pump();
         return new Run
         {
@@ -240,5 +241,38 @@ public sealed class MadeProgramTests : IDisposable
         Action start = () => VBLoader.RunMadeProgram(project, CancellationToken.None, out _);
 
         start.Should().Throw<VBCompileErrorException>().Which.Message.Should().Contain(BasicInterpreter.NoStartupObject);
+    }
+
+    // A made program's own command line is its Command$, in place of the project's Command32, from a startup form's
+    // Initialize on and in Sub Main alike (#6391). With none, Command32 stands, as the IDE's run gives it (#6446).
+    [AvaloniaTheory]
+    [InlineData("Form1", "abc  ", "abc  ")]
+    [InlineData("Form1", "", "")]
+    [InlineData("Form1", null, "from-vbp")]
+    [InlineData("Sub Main", "\"a b\"", "\"a b\"")]
+    [InlineData("Sub Main", null, "from-vbp")]
+    public async Task A_made_program_reads_its_own_command_line(string startup, string? commandLine, string command)
+    {
+        var project = await Load(startup, """
+            Private Sub Form_Initialize()
+                Debug.Print "initialize [" & Command$ & "]"
+            End Sub
+            Private Sub Form_Load()
+                Debug.Print "load [" & Command$ & "]"
+            End Sub
+
+            """, module1: """
+            Attribute VB_Name = "Module1"
+            Public Sub Main()
+                Debug.Print "main [" & Command$ & "]"
+            End Sub
+
+            """);
+        using var run = Start(project, commandLine);
+
+        run.Errors.Should().BeEmpty();
+        run.Printed.Should().Equal(startup == "Form1"
+            ? [$"initialize [{command}]", $"load [{command}]"]
+            : [$"main [{command}]"]);
     }
 }

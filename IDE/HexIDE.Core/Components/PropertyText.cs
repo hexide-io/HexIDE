@@ -222,18 +222,21 @@ public static partial class PropertyText
     /// The components <paramref name="name"/> names, without regard to case: one, or every element of a control
     /// array, or with an index, <c>lblTitle(1)</c>, the element whose Index is that (#923 review).
     /// </summary>
-    public static IReadOnlyList<ComponentInstance> Named(IEnumerable<ComponentInstance> components, string name)
+    public static IReadOnlyList<ComponentInstance> Named(IEnumerable<ComponentInstance> components, string name) =>
+        Named(components, name, c => c.GetPropertyOrDefault(VBProperties.NameProperty), ArrayIndexOf);
+
+    /// <summary>Finds controls by saved name and optional array index, including controls already placed at run time.</summary>
+    public static IReadOnlyList<T> Named<T>(IEnumerable<T> controls, string name, Func<T, string?> nameOf, Func<T, int?> indexOf)
     {
         var element = ArrayElement().Match(name);
         var wanted = element.Success ? element.Groups["name"].Value.Trim() : name;
-        var named = components.Where(c => string.Equals(c.GetPropertyOrDefault(VBProperties.NameProperty), wanted,
-            StringComparison.OrdinalIgnoreCase));
+        var named = controls.Where(c => string.Equals(nameOf(c), wanted, StringComparison.OrdinalIgnoreCase));
         if (element.Success)
         {
             // An index too big for an int names no element, rather than throwing.
             int? index = int.TryParse(element.Groups["index"].Value, NumberStyles.None, CultureInfo.InvariantCulture, out var i)
                 ? i : null;
-            named = named.Where(c => index is not null && ArrayIndexOf(c) == index);
+            named = named.Where(c => index is not null && indexOf(c) == index);
         }
         return named.ToList();
     }

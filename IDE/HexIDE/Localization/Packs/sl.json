@@ -1529,6 +1529,8 @@
     "Str.Dialog.SharedFile.DiskChanged": "Datoteka '{0}' se je na disku spremenila, odkar je bila kopija projekta {1} naložena ali shranjena. Ali jo želite prepisati?",
     "Str.Dialog.SaveOutside.Prompt": "Shranjevanje {0} bi te datoteke zapisalo zunaj njegove mape, {1}:\n\n{2}\n\nJih želite zapisati? Odgovor Da se zapomni za ta projekt in te datoteke. Ne shrani preostalo in te datoteke pusti neshranjene.",
     "Str.Dialog.SaveOutside.More": "in še {0}",
+    "Str.Dialog.NetworkOutput.Make": "Gradnja {0} bi njegov program zapisala v {1}, mapo na drugem računalniku. Pisanje tja drugemu računalniku ponudi vaše poverilnice za vpis, kdor ga nadzoruje, pa lahko program pozneje spremeni.\n\nGa želite zgraditi tam? Odgovor Da se zapomni za ta projekt in to mapo.",
+    "Str.Dialog.NetworkOutput.Run": "Zagon {0} z VB6 bi njegov program zgradil v {1}, mapi na drugem računalniku, in ga od tam zagnal. Pisanje tja drugemu računalniku ponudi vaše poverilnice za vpis, kdor ga nadzoruje, pa lahko program zamenja, preden se zažene.\n\nGa želite zgraditi in zagnati tam? Odgovor Da se zapomni za ta projekt in to mapo.",
     "Str.ProjectLocalState.SidecarUnavailableFormat": "Zaznamki, prekinitvene točke in druge uporabniške nastavitve za {0} v tej seji ne bodo naloženi niti shranjeni.\n\n{1}",
     "Str.MDIForm.DesignerNotImplemented": "Oblikovalnik obrazcev MDI ni implementiran (#5313).",
     "Str.MDIForm.RunNotImplemented": "Izvajanje obrazca MDI ni implementirano (#5313).",

@@ -103,7 +103,7 @@ public sealed class Vb6ToolchainReplacementTests : IDisposable
         public Build(IWindowManager windows, IEventBus events, ILocalizationService strings, ProjectRunRecords records,
             string exePath, Compiler compiler)
             : base(Substitute.For<ILspClient>(), events, windows, strings, new CodeTrust(windows, strings, _ => false), records,
-                TestMakers.Vb6WithMaker(Path.GetTempPath(), compiler))
+                TestMakers.Vb6WithMaker(Path.GetTempPath(), compiler), new HexIDE.Projects.NetworkOutputConsent())
         {
             this.compiler = compiler;
             this.exePath = exePath;

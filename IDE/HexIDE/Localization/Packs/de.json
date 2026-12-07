@@ -1534,6 +1534,8 @@
     "Str.Dialog.SharedFile.DiskChanged": "Die Datei '{0}' wurde auf dem Datenträger geändert, seit die Kopie des Projekts {1} geladen oder gespeichert wurde. Möchten Sie sie überschreiben?",
     "Str.Dialog.SaveOutside.Prompt": "Beim Speichern von {0} würden diese Dateien außerhalb seines Ordners {1} geschrieben:\n\n{2}\n\nSollen sie geschrieben werden? Ein Ja wird für dieses Projekt und diese Dateien gespeichert. Nein speichert den Rest und lässt diese Dateien ungespeichert.",
     "Str.Dialog.SaveOutside.More": "und {0} weitere",
+    "Str.Dialog.NetworkOutput.Make": "Beim Erstellen von {0} würde sein Programm in {1} geschrieben, einen Ordner auf einem anderen Computer. Beim Schreiben dorthin werden dem anderen Computer Ihre Anmeldedaten angeboten, und wer ihn kontrolliert, kann das Programm danach ändern.\n\nSoll es dort erstellt werden? Ein Ja wird für dieses Projekt und diesen Ordner gespeichert.",
+    "Str.Dialog.NetworkOutput.Run": "Beim Ausführen von {0} mit VB6 würde sein Programm in {1} erstellt, einem Ordner auf einem anderen Computer, und von dort gestartet. Beim Schreiben dorthin werden dem anderen Computer Ihre Anmeldedaten angeboten, und wer ihn kontrolliert, kann das Programm ersetzen, bevor es startet.\n\nSoll es dort erstellt und gestartet werden? Ein Ja wird für dieses Projekt und diesen Ordner gespeichert.",
     "Str.ProjectLocalState.SidecarUnavailableFormat": "Lesezeichen, Haltepunkte und andere benutzerspezifische Einstellungen für {0} werden in dieser Sitzung weder geladen noch gespeichert.\n\n{1}",
     "Str.MDIForm.DesignerNotImplemented": "Der MDI-Formulardesigner ist nicht implementiert (#5313).",
     "Str.MDIForm.RunNotImplemented": "Das Ausführen eines MDI-Formulars ist nicht implementiert (#5313).",
