@@ -1096,7 +1096,7 @@ public partial class CodeEditorViewModel : BaseEditorWindowViewModel, ISearchabl
         ClearUndoHistoryAfterLoad();
         PlaceCaretBelowHeader();
 
-        PopulateObjectNames();
+        InitializeObjectNames();
 
         OpenToLanguageLayer();
         if (recentEditHistory is not null) AutoDispose(recentEditHistory.Track(identity, Document));
@@ -1140,7 +1140,7 @@ public partial class CodeEditorViewModel : BaseEditorWindowViewModel, ISearchabl
 
         // A module with a designer half lists its controls like a form's editor does; one without falls
         // back to "(General)" alone, which is what this used to hardcode.
-        PopulateObjectNames();
+        InitializeObjectNames();
 
         OpenToLanguageLayer();
         if (recentEditHistory is not null) AutoDispose(recentEditHistory.Track(identity, Document));
@@ -1294,14 +1294,28 @@ public partial class CodeEditorViewModel : BaseEditorWindowViewModel, ISearchabl
         Document.UndoStack.ClearAll();
     }
 
+    private bool refreshingObjectNames;
+
+    private void InitializeObjectNames()
+    {
+        PopulateObjectNames();
+        if (formDefinition is { } form)
+            AutoDispose(form.ObservePropertyChanged(x => x.Components, pushCurrentValueOnSubscribe: false)
+                .Subscribe(_ => PopulateObjectNames()));
+    }
+
     private void PopulateObjectNames()
     {
-        ObjectNames.Clear();
-        ObjectNames.Add(GeneralObject);
-        // Selected before the early return, not after the loop: a .bas or .cls has no designer half and
-        // takes that return, and it still needs "(General)" selected rather than left null.
-        SelectedObject = GeneralObject;
-        if (formDefinition is null) return;
+        if (formDefinition is null)
+        {
+            ObjectNames.Clear();
+            ObjectNames.Add(GeneralObject);
+            // Selected before the early return, not after the loop: a .bas or .cls has no designer half and
+            // takes that return, and it still needs "(General)" selected rather than left null.
+            SelectedObject = GeneralObject;
+            return;
+        }
+
         var isFormOrUserControl = formDefinition.Components.FirstOrDefault()?.BaseClass.VBTypeName is "VB.Form" or "VB.UserControl";
         var names = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
         var componentNames = new List<string>();
@@ -1318,8 +1332,23 @@ public partial class CodeEditorViewModel : BaseEditorWindowViewModel, ISearchabl
 
         // VB6 SP6's Form Object box sorts Form among its controls, after (General) (#6321).
         IEnumerable<string> orderedNames = isFormOrUserControl ? componentNames.Order(StringComparer.InvariantCultureIgnoreCase) : componentNames;
-        foreach (var name in orderedNames)
-            ObjectNames.Add(name);
+        var updated = orderedNames.Prepend(GeneralObject).ToArray();
+        var current = SelectedObject;
+        refreshingObjectNames = true;
+        try
+        {
+            if (!ObjectNames.SequenceEqual(updated))
+            {
+                ObjectNames.Clear();
+                foreach (var name in updated)
+                    ObjectNames.Add(name);
+            }
+
+            SelectedObject = updated.FirstOrDefault(name => string.Equals(name, current, StringComparison.OrdinalIgnoreCase))
+                ?? GeneralObject;
+            RefreshProcedureNames();
+        }
+        finally { refreshingObjectNames = false; }
     }
 
     /// <summary>
@@ -1599,6 +1628,8 @@ public partial class CodeEditorViewModel : BaseEditorWindowViewModel, ISearchabl
 
     private void OnSelectedObjectChanged(string? oldValue, string? newValue)
     {
+        // Clearing and restoring the bound list can change selection without the developer choosing an object.
+        if (refreshingObjectNames) return;
         RefreshProcedureNames();
         if (syncingFromCaret || newValue is null || newValue == GeneralObject ||
             formDefinition?.Components.FirstOrDefault()?.BaseClass.VBTypeName is not ("VB.Form" or "VB.UserControl") ||

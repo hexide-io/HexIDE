@@ -63,7 +63,10 @@ public class EventStubTests : IDisposable
         "    Debug.Print 1\r\n" +
         "End Sub\r\n";
 
-    private CodeEditorViewModel Open(FormDefinition form, ILspClient? lspClient = null)
+    private CodeEditorViewModel Open(FormDefinition form, ILspClient? lspClient = null) =>
+        CreateEditor(lspClient).Initialize(form);
+
+    private CodeEditorViewModel CreateEditor(ILspClient? lspClient = null)
     {
         var eventBus = Substitute.For<IEventBus>();
         eventBus.Subscribe(Arg.Do<Action<CreateOrNavigateToSubEvent>>(a => navigate = a)).Returns(Substitute.For<IDisposable>());
@@ -77,7 +80,7 @@ public class EventStubTests : IDisposable
             Substitute.For<HexIDE.Runtime.Debugging.IDebugController>(),
             Substitute.For<HexIDE.Debugging.IRunScope>(), Substitute.For<ILocalizationService>());
         made.Add(vm);
-        return vm.Initialize(form);
+        return vm;
     }
 
     /// <summary>Where the blank line inside the procedure just added starts.</summary>
@@ -307,6 +310,84 @@ public class EventStubTests : IDisposable
             + "   Begin VB.TextBox B2\r\n   End\r\n"));
 
         vm.ObjectNames.Should().Equal("(General)", "B2", "Text9", "UserControl");
+    }
+
+    // VB6 SP6 IDE membership and order: the-object-box-after-a-control-is-added-or-deleted.md (#6406).
+    [AvaloniaFact]
+    public void The_open_Object_box_lists_a_new_control_and_keeps_its_choice()
+    {
+        var form = ObjectBoxForm(TextBox + "   Begin VB.CommandButton Command1\r\n   End\r\n",
+            "\r\nPrivate Sub Command1_Click()\r\nEnd Sub\r\n");
+        var vm = Open(form);
+        vm.SelectedObject = "Command1";
+        var before = vm.Document.Text;
+        var caret = vm.CaretOffset = vm.Document.TextLength;
+
+        form.UpdateComponents([form.Components[0], new ComponentInstance(TextBoxComponentClass.Instance, "Text2"),
+            .. form.Components.Skip(1)]);
+
+        vm.ObjectNames.Should().Equal("(General)", "Command1", "Form", "Text1", "Text2");
+        vm.SelectedObject.Should().Be("Command1");
+        vm.SelectedProcedure.Should().Be("Click");
+        vm.Document.Text.Should().Be(before);
+        vm.CaretOffset.Should().Be(caret);
+    }
+
+    [AvaloniaFact]
+    public void The_open_Object_box_drops_a_deleted_control_and_falls_back_to_General()
+    {
+        var form = ObjectBoxForm(TextBox + "   Begin VB.CommandButton Command1\r\n   End\r\n",
+            "\r\nPrivate Sub Text1_Change()\r\nEnd Sub\r\n");
+        var vm = Open(form);
+        vm.SelectedObject = "Text1";
+        var before = vm.Document.Text;
+        var caret = vm.CaretOffset = vm.Document.TextLength;
+
+        form.UpdateComponents([form.Components[0], form.Components[2]]);
+
+        vm.ObjectNames.Should().Equal("(General)", "Command1", "Form");
+        vm.SelectedObject.Should().Be("(General)");
+        vm.ProcedureNames.Should().Equal("(Declarations)");
+        vm.Document.Text.Should().Be(before);
+        vm.CaretOffset.Should().Be(caret);
+    }
+
+    [AvaloniaFact]
+    public void The_open_Object_box_lists_a_renamed_control_under_its_new_name()
+    {
+        var form = ObjectBoxForm(TextBox);
+        var vm = Open(form);
+        var before = vm.Document.Text;
+        var caret = vm.CaretOffset = vm.Document.TextLength;
+
+        form.Components[1].SetProperty(VBProperties.NameProperty, "RenamedText");
+        form.UpdateComponents([.. form.Components]);
+
+        vm.ObjectNames.Should().Equal("(General)", "Form", "RenamedText");
+        vm.SelectedObject.Should().Be("(General)");
+        vm.Document.Text.Should().Be(before);
+        vm.CaretOffset.Should().Be(caret);
+    }
+
+    [AvaloniaFact]
+    public void The_open_Object_box_lists_controls_added_to_a_UserControls_designer_half()
+    {
+        var module = ModuleDefinition.NewDesigner(Project, "UserControl1", ModuleKind.UserControl,
+            UserControlRootClass.Instance);
+        var form = module.FormPart!;
+        var vm = CreateEditor().Initialize(module);
+        vm.SelectedObject = "UserControl";
+        var before = vm.Document.Text;
+        var caret = vm.CaretOffset = vm.Document.TextLength;
+
+        form.UpdateComponents([form.Components[0], new ComponentInstance(TextBoxComponentClass.Instance, "Text1"),
+            new ComponentInstance(ShapeComponentClass.Instance, "Shape1")]);
+
+        // A UserControl's box leaves out the Shape and sorts its root among the controls (#6261).
+        vm.ObjectNames.Should().Equal("(General)", "Text1", "UserControl");
+        vm.SelectedObject.Should().Be("UserControl");
+        vm.Document.Text.Should().Be(before);
+        vm.CaretOffset.Should().Be(caret);
     }
 
     private static FormDefinition ObjectBoxForm(string controls, string procedures = "") =>
