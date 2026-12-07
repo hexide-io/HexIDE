@@ -114,7 +114,12 @@ public static class AttachedEvents
             if (!second || dblClick == DblClick.AfterMouseDown)
                 RaiseMouse(control, e, ComponentBaseClass.MouseDownEvent);
             if (second && raiseDoubleClick)
-                control.ExecuteSub(ComponentBaseClass.DblClickEvent);
+            {
+                if (control is not VBDirListBox directory)
+                    control.ExecuteSub(ComponentBaseClass.DblClickEvent);
+                else if (e.GetCurrentPoint(directory).Properties.PointerUpdateKind == PointerUpdateKind.LeftButtonPressed)
+                    directory.OpenFolder(directory.IndexAt(e.Source));
+            }
         }, handledEventsToo: true);
         InputElement.PointerReleasedEvent.AddClassHandler<T>((control, e) =>
         {

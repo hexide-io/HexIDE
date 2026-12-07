@@ -49,6 +49,8 @@ internal static class ListMembers
 {
     public static bool IsExtension(Control control, string name)
     {
+        if (FileSystemListMembers.IsFileSystemList(control))
+            return false;
         var component = control switch
         {
             ListBox => ListBoxComponentClass.Instance,
@@ -95,7 +97,8 @@ internal static class ListMembers
     public static bool TryGet(Control control, string member, out Vb6Value value, bool lateBound = false)
     {
         value = default;
-        if (control is not SelectingItemsControl list || !IsList(control))
+        if (control is not SelectingItemsControl list || !IsList(control)
+            || FileSystemListMembers.IsFileSystemList(control))
             return false;
         if (control is VBListBox savedList)
         {
@@ -151,7 +154,7 @@ internal static class ListMembers
 
     public static bool TrySet(Control control, string member, Vb6Value value, bool lateBound)
     {
-        if (!IsList(control))
+        if (!IsList(control) || FileSystemListMembers.IsFileSystemList(control))
             return false;
         if (control is VBListBox topList && member.Equals("TopIndex", StringComparison.OrdinalIgnoreCase))
         {
@@ -191,8 +194,11 @@ internal static class ListMembers
     {
         var list = (SelectingItemsControl)control;
         var index = Index(indexes, "List");
-        return new Vb6Value(index >= 0 && index < list.ItemCount ? list.Items[index] as string ?? "" : "");
+        return new Vb6Value(ItemText(list, index));
     }
+
+    internal static string ItemText(SelectingItemsControl list, int index) =>
+        index >= 0 && index < list.ItemCount ? list.Items[index] as string ?? "" : "";
 
     /// <summary><c>List(i) = text</c>: replaces item i, or appends at ListCount and -1.</summary>
     public static void WriteItem(Control control, IReadOnlyList<Vb6Value> indexes, Vb6Value value, bool lateBound)
@@ -324,6 +330,12 @@ internal static class ListMembers
         return max;
     }
 
+    /// <summary>
+    /// A sorted ListBox's or ComboBox's order, which a DirListBox and a FileListBox list their names in too (measured,
+    /// oracle: the-order-a-dirlistbox-and-a-filelistbox-list-names-in.md).
+    /// </summary>
+    internal static IComparer<string> SortedOrder { get; } = Comparer<string>.Create(CompareSorted);
+
     private static int CompareSorted(string first, string second)
     {
         // A leading '[' goes last: a list's own rule, separate from Windows' comparison.
@@ -351,7 +363,7 @@ internal static class ListMembers
             list.Items.RemoveAt(index);
     }
 
-    private static int Index(IReadOnlyList<Vb6Value> indexes, string member)
+    internal static int Index(IReadOnlyList<Vb6Value> indexes, string member)
     {
         if (indexes.Count != 1)
             throw new NotImplementedException($"{member} with {indexes.Count} indexes is not implemented");
@@ -359,10 +371,10 @@ internal static class ListMembers
     }
 
     // An index is an Integer: "1" is 1, 1.6 rounds to 2, past 32767 is 6, "q" is 13 and Null 94 (measured).
-    private static int Integer(Vb6Value value) =>
+    internal static int Integer(Vb6Value value) =>
         Convert.ToInt32(VbNumeric.CoerceOnStore(value, Vb6Value.ValueType.Integer, null).Value);
 
     // An item is a String, as CStr makes it; Null is 94 (measured).
-    private static string Text(Vb6Value value) =>
+    internal static string Text(Vb6Value value) =>
         (string)VbNumeric.CoerceOnStore(value, Vb6Value.ValueType.String, null).WithoutOddBytes("ListMembers text conversion").Value!;
 }

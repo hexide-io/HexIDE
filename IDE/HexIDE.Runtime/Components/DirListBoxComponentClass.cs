@@ -20,7 +20,6 @@ internal sealed class DirListBoxComponentClass : FileSystemListBoxComponentClass
     public override string VBTypeName => "VB.DirListBox";
     public override (int Width, int Height) AddedSize => (1215, 315);
     public override string DesignerDoubleClickEvent => "Change";
-    public override int? RunTimeIssue => 164;
 
     static DirListBoxComponentClass()
     {

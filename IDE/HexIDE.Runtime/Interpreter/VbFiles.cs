@@ -133,6 +133,10 @@ internal sealed partial class VbFiles
     /// <summary>The directory the program last changed to with ChDir, or null while it has not.</summary>
     public string? CurrentDirectory { get; set; }
 
+    internal Func<IReadOnlyList<FileSystemDrive>> ReadFileSystemDrives { get; set; } = FileSystemDrive.Enumerate;
+    internal IReadOnlyList<FileSystemDrive> FileSystemDrives => fileSystemDrives ??= ReadFileSystemDrives();
+    private IReadOnlyList<FileSystemDrive>? fileSystemDrives;
+
     /// <summary>
     /// The lowest number not open: from 1 to 255 for range 0, and from 256 to 511 for any other (measured: 1, then 256 for
     /// both 1 and 2). It stays the same until a file is opened on it.
@@ -722,13 +726,15 @@ internal sealed partial class VbFiles
 
     // A program's paths are Windows paths. Elsewhere a backslash is taken as the separator it means. A relative path is
     // resolved as the remarks say.
-    internal string FullPath(string path)
+    internal string FullPath(string path) => FullPath(path, null);
+
+    internal string FullPath(string path, string? relativeTo)
     {
         if (!OperatingSystem.IsWindows())
             path = path.Replace('\\', System.IO.Path.DirectorySeparatorChar);
         if (System.IO.Path.IsPathFullyQualified(path))
             return System.IO.Path.GetFullPath(path);
-        var baseDirectory = CurrentDirectory ?? ProjectFolder();
+        var baseDirectory = relativeTo ?? CurrentDirectory ?? ProjectFolder();
         // Rooted on no drive, as \x or /x is on Windows, a path is the current drive's root and needs no folder to resolve it.
         if (baseDirectory.Length == 0 && System.IO.Path.IsPathRooted(path))
             return System.IO.Path.GetFullPath(path);

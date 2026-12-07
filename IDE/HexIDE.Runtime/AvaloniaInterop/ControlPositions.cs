@@ -80,6 +80,8 @@ internal static class ControlPositions
             twips = 30;
         if (IsSize(property))
         {
+            if (control is VBDriveListBox && IsVertical(property))
+                throw new VBRunTimeException(VBStandardError.PropertySetCantBeUsedWithAReadOnlyProperty);
             if (control is VBComboBox combo && IsVertical(property))
             {
                 if (combo.IsSimpleCombo && SimpleComboHeights.Find(AttachedProperties.GetFont(combo) ?? VBFont.Default) is { } metrics)
@@ -154,6 +156,12 @@ internal static class ControlPositions
                 return vertical ? 330 : 120;
             case VBCheckBox or VBOptionButton:
                 return vertical ? 195 : 75;
+            case VBDriveListBox:
+                return 270;
+            case VBDirListBox:
+                return vertical ? 315 : 135;
+            case VBFileListBox:
+                return vertical ? 90 : 105;
             case VBComboBox:
                 return 390;
             case VBListBox:
