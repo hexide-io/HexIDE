@@ -153,6 +153,8 @@ internal static class ControlMembers
             throw new VBMethodOrDataMemberNotFoundException(memberIdentifier, variable.Type);
         // Every member of a control Controls.Remove took out is 735, its Name included (measured, #1556).
         VBProps.RefuseIfRemoved(control);
+        if (control is VBOLE ole && OleMembers.TryRead(ole, memberName, hasArgs, out var oleValue))
+            return oleValue;
         if (control is VBPictureBox && memberName.Equals("Image", StringComparison.OrdinalIgnoreCase))
             throw new NotImplementedException("PictureBox.Image is not implemented (#991, #992)");
         if (throughObject && (control is VBTextBox && RuntimeScale.IsConversion(memberName)
@@ -246,6 +248,8 @@ internal static class ControlMembers
             throw new VBRunTimeException(VBStandardError.TypeMismatch);
         if (control is ICSharpPropertyBag bag && bag.TrySetProperty(memberIdentifier, value)) return true;
         VBProps.RefuseIfRemoved(control);
+        if (control is VBOLE ole)
+            OleMembers.CheckWrite(ole, memberIdentifier, args, value);
         if (throughObject && control is VBUserControl && FormMembers.IsCoordinateMember(memberIdentifier))
             throw new VBRunTimeException(VBStandardError.ObjectDoesntSupportThisPropertyOrMethod);
         var fileSystemList = FileSystemListMembers.IsFileSystemList(control);

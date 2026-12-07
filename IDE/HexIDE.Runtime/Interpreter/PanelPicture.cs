@@ -18,6 +18,9 @@ internal sealed class PanelPicture : ICSharpProxy, ICSharpPropertyBag
 
     internal bool SaveLayoutUnmeasured { get; init; }
 
+    // Measured on an empty OLE container's DragIcon and MouseIcon (oracle PR #5333).
+    internal bool EmptyHandleMeasured { get; init; }
+
     /// <summary>The pixel size a PNG's IHDR declares, for one that doesn't decode (#4967); null for any other picture.</summary>
     private Avalonia.PixelSize? DeclaredSize { get; init; }
 
@@ -217,6 +220,11 @@ internal sealed class PanelPicture : ICSharpProxy, ICSharpPropertyBag
     public bool TryGetProperty(string name, out Vb6Value value)
     {
         value = default;
+        if (EmptyHandleMeasured && FileBytes.Length == 0 && name.Equals("Handle", StringComparison.OrdinalIgnoreCase))
+        {
+            value = new Vb6Value(0L);
+            return true;
+        }
         // Empty Type is measured by #3426; native handles remain refused (#2626).
         if (FileBytes.Length == 0 && name.Equals("Type", StringComparison.OrdinalIgnoreCase))
         {

@@ -80,6 +80,8 @@ public static class AvaloniaMethodsInteroperability
     private static Vb6Value Call(Control c, string method, IReadOnlyList<Vb6Value> args, Vb6Value? receiver)
     {
         VBProps.RefuseIfRemoved(c);
+        if (c is VBOLE ole)
+            return OleMembers.Call(ole, method, args);
         if (RuntimeDrawing.Of(c) is not null && RuntimeDrawing.IsMethod(method))
             return RuntimeDrawing.Call(c, method, args);
         if (c is not VBUserControl && RuntimeScale.Of(c) is not null && RuntimeScale.IsConversion(method))
