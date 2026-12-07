@@ -107,6 +107,18 @@ public class BasicProviderCoreBoundaryTests
         }
     }
 
+    // #5810 row 7: the path a project file wrote for a loaded member is the provider's (LoadedMemberPaths), not a
+    // settable property of Core's member types.
+    [Theory]
+    [InlineData(typeof(FormDefinition))]
+    [InlineData(typeof(ModuleDefinition))]
+    [InlineData(typeof(RelatedDocumentDefinition))]
+    public void Core_member_types_carry_no_loaded_member_path(Type type)
+    {
+        type.GetProperty("LoadedMemberPath", BindingFlags.Instance | BindingFlags.Public | BindingFlags.NonPublic)
+            .Should().BeNull();
+    }
+
     // #6013 moves the run refusal to the Basic provider and exposes the shared tokenizer's entry points.
     [Fact]
     public void MDI_form_run_refusal_belongs_to_the_Basic_provider()

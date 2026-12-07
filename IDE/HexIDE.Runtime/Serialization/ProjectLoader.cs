@@ -110,7 +110,7 @@ public sealed class ProjectLoader
                 }
                 var module = new ModuleDefinition(project, moduleName, moduleKind);
                 module.AbsolutePath = moduleAbsolutePath;
-                module.LoadedMemberPath = (modulePath, moduleAbsolutePath, projectDir);
+                LoadedMemberPaths.Remember(module, modulePath, moduleAbsolutePath, projectDir);
                 var (moduleSource, _, moduleEncoding, moduleByteForByte) = await ReadSourceAsync(moduleAbsolutePath, ProjectEncodingRecords.Read(serializedProject.ExtensionTail, modulePath));
                 module.TextEncoding = moduleEncoding;
                 var ctxBlobs = await LoadCompanionBlobs(moduleAbsolutePath, projectDir, errorSink, moduleSource);
@@ -182,7 +182,7 @@ public sealed class ProjectLoader
                 if (form != null)
                 {
                     form.AbsolutePath = formAbsolutePath;
-                    form.LoadedMemberPath = (formPath, formAbsolutePath, projectDir);
+                    LoadedMemberPaths.Remember(form, formPath, formAbsolutePath, projectDir);
                     form.TextEncoding = formEncoding;
                     project.AddForm(form);
                     if (formByteForByte)
@@ -231,12 +231,12 @@ public sealed class ProjectLoader
                         serializedProject.RelatedDocumentLineSlots[index]);
                     continue;
                 }
-                project.AddRelatedDocument(
-                    new RelatedDocumentDefinition(project, docName, absolute, originalItemLine)
-                    {
-                        LoadedMemberPath = (docPath, absolute, projectDir),
-                        OriginalItemSlot = originalItemLine is null ? null : serializedProject.RelatedDocumentLineSlots[index],
-                    });
+                var document = new RelatedDocumentDefinition(project, docName, absolute, originalItemLine)
+                {
+                    OriginalItemSlot = originalItemLine is null ? null : serializedProject.RelatedDocumentLineSlots[index],
+                };
+                LoadedMemberPaths.Remember(document, docPath, absolute, projectDir);
+                project.AddRelatedDocument(document);
             }
             catch (Exception ex)
             {
@@ -268,7 +268,7 @@ public sealed class ProjectLoader
                 }
                 var module = new ModuleDefinition(project, moduleName, moduleKind);
                 module.AbsolutePath = moduleAbsolutePath;
-                module.LoadedMemberPath = (modulePath, moduleAbsolutePath, projectDir);
+                LoadedMemberPaths.Remember(module, modulePath, moduleAbsolutePath, projectDir);
                 var (moduleSource, _, moduleEncoding, moduleByteForByte) = await ReadSourceAsync(moduleAbsolutePath, ProjectEncodingRecords.Read(serializedProject.ExtensionTail, modulePath));
                 module.TextEncoding = moduleEncoding;
                 // .bas/.cls: strip the VB6 header so Code is the body only (no-op for .pag/.ctl).
