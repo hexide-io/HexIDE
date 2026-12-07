@@ -202,6 +202,18 @@ internal sealed class AddinRegistry : IAddinRegistry, IAddinLoader
             return;
         }
 
+        // A Debug build composes the Basic provider, and one that holds the first-party key also packs it (#6392). The composed
+        // provider holds the id by then, so its package is listed and left, rather than refused at each registration with a
+        // second copy of its assembly loaded. Keyed on the composed owner holding the id, never on the package's name.
+        if (result.Manifest is { } heldManifest && result.IsFirstParty && ComposedHolds(heldManifest.Id))
+        {
+            var message = string.Format(_localization.GetString("Str.Addins.ComposedHoldsId"), heldManifest.Id);
+            info = info with { LoadError = new AddinMessage("Str.Addins.ComposedHoldsId", heldManifest.Id) };
+            _contexts.Add(new AddinContext(info) { RefusedAtLoad = true, Status = AddinStatus.Error, ErrorMessage = message, PackageDirectory = packageDir });
+            Log.Information("AddinRegistry: {Message}", message);
+            return;
+        }
+
         if (result.Manifest is { } duplicateManifest && owners.TryGetValue(duplicateManifest.Id, out var ownerDirectory))
         {
             var message = string.Format(_localization.GetString("Str.Addins.DuplicateId"), duplicateManifest.Id, ownerDirectory);
@@ -759,6 +771,9 @@ internal sealed class AddinRegistry : IAddinRegistry, IAddinLoader
 
     // Keeps what an add-in contributed, to take out when it is disabled or its consent is revoked; taken out at once when
     // it is already. A composed owner has no package to disable, so a package's state never reaches it (#5597).
+    // Whether a composed owner has registered under this id: what a package with the same id would duplicate (#6392).
+    private bool ComposedHolds(string id) => _contributions.ContainsKey(new ContributionOwner(id, OwnerKind.Composed));
+
     internal void TrackContribution(AddinOrigin owner, IDisposable contribution)
     {
         lock (_serverTrustGate)

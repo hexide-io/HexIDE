@@ -126,9 +126,9 @@ public sealed class AddinLanguagePackServiceTests
     }
 
     [Fact]
-    public void HexIDEs_own_grants_admit_only_the_composed_provider()
+    public void HexIDEs_own_grants_admit_only_the_provider_composed_or_signed()
     {
         RegistrationGrants.All.Where(grant => grant.LanguagePackKeys.Count > 0).Select(grant => (grant.OwnerId, grant.Composed))
-            .Should().Equal((RegistrationGrants.BasicProvider, true));
+            .Should().Equal((RegistrationGrants.BasicProvider, true), (RegistrationGrants.BasicProvider, false));
     }
 }
