@@ -12,6 +12,7 @@ using Avalonia.VisualTree;
 using HexIDE.Controls;
 using HexIDE.IDE;
 using HexIDE.Localization;
+using HexIDE.Runtime.BuiltinTypes;
 using HexIDE.Runtime.Components;
 using HexIDE.Runtime.ProjectElements;
 using HexIDE.Runtime.Serialization;
@@ -65,6 +66,18 @@ public class RefusedPropertyRowsTests
     public void Enter_on_unchanged_exponent_text_preserves_the_position() =>
         Enter_value("Left", null, "2.45745e5", "2.45745e5", 245745 / 15d, initialLeft: "2.45745e5");
 
+    // #6140, measured on VB6 SP6 in the oracle's "A form's own Left, Top, Width and Height typed out of range".
+    [AvaloniaTheory]
+    [InlineData("Left", "300000", "2.45745e5")]
+    [InlineData("Top", "-300000", "-2.45760e5")]
+    [InlineData("Left", "1000", 1000d)]
+    [InlineData("Top", "1000", 1000d)]
+    public void Enter_shows_the_forms_outer_position_and_sets_manual_startup(string property, string input, object shown)
+    {
+        var form = FormDefinition.NewForm(new ProjectDefinition(VBProjectType.EXE, "P"), FormComponentClass.Instance, "Form1");
+        Enter_value(form, "Form1", property, input, 0d, shown, null);
+    }
+
     private static void Enter_value(string property, string? input, object before, object shown, object stored,
         string? message = null, MessageBoxIcon icon = MessageBoxIcon.Error, string initialLeft = "150")
     {
@@ -81,6 +94,12 @@ public class RefusedPropertyRowsTests
             Attribute VB_Name = "Form1"
             """;
         var form = new FormDeserializer().Deserialize(new ProjectDefinition(VBProjectType.EXE, "P"), source, new Sink())!;
+        Enter_value(form, "Command1", property, input, before, shown, stored, message, icon);
+    }
+
+    private static void Enter_value(FormDefinition form, string componentName, string property, string? input, object before,
+        object shown, object? stored, string? message = null, MessageBoxIcon icon = MessageBoxIcon.Error)
+    {
         var loc = Substitute.For<ILocalizationService>();
         loc.GetString(Arg.Any<string>()).Returns(call => call.Arg<string>());
         var messages = Substitute.For<IWindowManager>();
@@ -89,7 +108,7 @@ public class RefusedPropertyRowsTests
         var dock = Substitute.For<IDocumentDockService>();
         dock.ActiveDocument.Returns(designer);
         var grid = new PropertiesToolViewModel(dock, Substitute.For<IEventBus>(), messages, loc);
-        designer.SelectedComponent = designer.AllComponents.Single(c => c.Name == "Command1");
+        designer.SelectedComponent = designer.AllComponents.Single(c => c.Name == componentName);
         grid.FilterText = property;
         var row = grid.Properties.OfType<PropertyViewModel>().Single(p => p.Name == property);
         var initialValue = row.Value;
@@ -130,7 +149,8 @@ public class RefusedPropertyRowsTests
             }
             window.KeyPress(Key.Enter, RawInputModifiers.None, PhysicalKey.Enter, null);
             Dispatcher.UIThread.RunJobs();
-            designer.SelectedComponent.Instance.GetBoxedPropertyOrDefault(row.PropertyClass).Should().Be(stored);
+            if (stored is not null)
+                designer.SelectedComponent.Instance.GetBoxedPropertyOrDefault(row.PropertyClass).Should().Be(stored);
             initialValue.Should().Be(before);
             initialText.Should().Be(before.ToString());
             row.Value.Should().Be(shown);
@@ -140,8 +160,21 @@ public class RefusedPropertyRowsTests
             else
             {
                 messages.ReceivedCalls().Should().NotContain(call => call.GetMethodInfo().Name == nameof(IWindowManager.MessageBox));
-                new FormSerializer().Serialize(form, "Form1.frm").frmText.Should().MatchRegex(
-                    $@"(?m)^ +{property} += +{Regex.Escape(shown.ToString()!)}\r?$");
+                var saved = new FormSerializer().Serialize(form, "Form1.frm").frmText;
+                if (componentName == form.Name)
+                {
+                    var root = form.Components[0];
+                    root.GetPropertyOrDefault(VBProperties.StartUpPositionProperty).Should().Be(VBStartupPosition.StartUpManual);
+                    saved.Should().NotContain("StartUpPosition");
+
+                    designer.UndoStack.Undo();
+                    row.Value.Should().Be(before);
+                    root.GetPropertyOrDefault(VBProperties.StartUpPositionProperty).Should().Be(VBStartupPosition.StartUpWindowsDefault);
+                }
+                else
+                {
+                    saved.Should().MatchRegex($@"(?m)^ +{property} += +{Regex.Escape(shown.ToString()!)}\r?$");
+                }
             }
         }
         finally { window.Close(); }

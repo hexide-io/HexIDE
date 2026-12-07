@@ -848,7 +848,7 @@ internal sealed class HexIdeTools(IdeContext ctx, IHttpContextAccessor? httpCont
             // twips (#1636). The model holds pixels, and the positions service converts (#5758).
             if (DesignerClassCalls.IsPosition(propClass) && parsed is double shownPosition)
             {
-                var (pixels, positionRefusal, clamped) = DesignerClassCalls.BoundedPositionPixels(form, control, propClass, shownPosition);
+                var (pixels, positionRefusal, clampedTo) = DesignerClassCalls.BoundedPositionPixels(form, control, propClass, shownPosition);
                 if (pixels is not { } positionPixels)
                 {
                     var reason = positionRefusal switch
@@ -865,8 +865,7 @@ internal sealed class HexIdeTools(IdeContext ctx, IHttpContextAccessor? httpCont
                     return (null, null, $"Cannot set '{propClass.Name}' to '{value}': {reason}");
                 }
                 parsed = positionPixels;
-                if (clamped)
-                    positionBound = positionPixels;
+                positionBound = clampedTo;
             }
 
             // Refused BEFORE the property is set, for the same reason as set_file_content. (#538)
@@ -909,7 +908,9 @@ internal sealed class HexIdeTools(IdeContext ctx, IHttpContextAccessor? httpCont
             // With what VB6's designer changes along with it, applied with a designer open or not (#1428).
             var consequences = designerVm is not null
                 ? designerVm.PushSetPropertyCommand(control, propClass, before, parsed)
-                : Equals(before, parsed) ? [] : control.BaseClass.ApplyDesignerConsequences(control, propClass);
+                : !Equals(before, parsed) || DesignerClassCalls.IsFormLeftOrTop(control, propClass)
+                    ? control.BaseClass.ApplyDesignerConsequences(control, propClass)
+                    : [];
 
             // The third path that bypasses the designer's undo stack (#273 task 3.3). With a designer open
             // the push above commits, flushes and announces; with none there is nothing to push to, so the

@@ -230,6 +230,10 @@ internal static class DesignerClassCalls
         ReferenceEquals(property, VBProperties.LeftProperty) || ReferenceEquals(property, VBProperties.TopProperty)
         || IsSize(property);
 
+    internal static bool IsFormLeftOrTop(ComponentInstance component, PropertyClass property) =>
+        component.BaseClass.VBTypeName == "VB.Form"
+        && (ReferenceEquals(property, VBProperties.LeftProperty) || ReferenceEquals(property, VBProperties.TopProperty));
+
     /// <summary>
     /// <paramref name="property"/>'s value and unit as the Properties window shows them, from the model's
     /// <paramref name="pixels"/>. Null with no positions registered, after a throw, or for an answer that isn't a finite value
@@ -295,11 +299,14 @@ internal static class DesignerClassCalls
         ConversionFailed,
     }
 
-    internal static (double? Pixels, PositionRefusal Refusal, bool Clamped) BoundedPositionPixels(
+    internal static (double? Pixels, PositionRefusal Refusal, double? ClampedTo) BoundedPositionPixels(
         FormDefinition form, ComponentInstance component, PropertyClass property, double value)
     {
         if (!double.IsFinite(value))
-            return (null, PositionRefusal.InvalidValue, false);
+            return (null, PositionRefusal.InvalidValue, null);
+
+        const int minPositionPixels = -16384;
+        const int maxPositionPixels = 16383;
 
         // #5762 / oracle PR #6133: check the typed Single in twips before the provider rounds to whole twips
         // or accounts for the form's frame. For other scales, check the twips the converted pixels represent.
@@ -311,22 +318,37 @@ internal static class DesignerClassCalls
             var single = (float)value;
             var refusal = TwipsRefusal(single);
             if (refusal != PositionRefusal.None)
-                return (null, refusal, false);
+                return (null, refusal, null);
             convertedValue = single;
         }
 
+        // VB6 SP6 bounds the typed outer position before adding the frame (#6140).
+        var boundOuterPosition = inTwips && IsFormLeftOrTop(component, property);
+        double? outerBound = null;
+        if (boundOuterPosition)
+        {
+            const double twipsPerPixel = VBScaleModeExtensions.PixelToTwips;
+            var boundedTwips = Math.Clamp(convertedValue, minPositionPixels * twipsPerPixel, maxPositionPixels * twipsPerPixel);
+            if (boundedTwips != convertedValue)
+                outerBound = boundedTwips / twipsPerPixel;
+            convertedValue = boundedTwips;
+        }
+
         if (PositionPixels(form, component, property, convertedValue, out var failed) is not { } pixels)
-            return (null, failed ? PositionRefusal.ConversionFailed : PositionRefusal.NoPosition, false);
+            return (null, failed ? PositionRefusal.ConversionFailed : PositionRefusal.NoPosition, null);
+
+        if (boundOuterPosition)
+            return (pixels, PositionRefusal.None, outerBound);
 
         if (!inTwips)
         {
             var refusal = TwipsRefusal((float)(pixels * VBScaleModeExtensions.PixelToTwips));
             if (refusal != PositionRefusal.None)
-                return (null, refusal, false);
+                return (null, refusal, null);
         }
 
-        var bounded = Math.Clamp(pixels, IsSize(property) ? 0 : -16384, 16383);
-        return (bounded, PositionRefusal.None, bounded != pixels);
+        var bounded = Math.Clamp(pixels, IsSize(property) ? 0 : minPositionPixels, maxPositionPixels);
+        return (bounded, PositionRefusal.None, bounded != pixels ? bounded : null);
     }
 
     private static PositionRefusal TwipsRefusal(float twips)
