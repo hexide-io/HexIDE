@@ -96,7 +96,6 @@ namespace HexIDE.Lsp;
 [JsonSerializable(typeof(DocumentRangeFormattingParams))]
 [JsonSerializable(typeof(DocumentOnTypeFormattingParams))]
 [JsonSerializable(typeof(FormattingOptions))]
-[JsonSerializable(typeof(VbaBuiltinSymbol[]))]
 [JsonSerializable(typeof(WorkspaceSymbolParams))]
 [JsonSerializable(typeof(SymbolInformation[]))]
 [JsonSerializable(typeof(ShowMessageRequestParams))]

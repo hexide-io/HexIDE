@@ -500,6 +500,8 @@
     "Str.Tool.ObjectBrowser.Vba.NoServer": "Ни один языковой сервер ещё не запущен. Откройте окно кода, чтобы запустить его.",
     "Str.Tool.ObjectBrowser.Vba.NoProvider": "Ни один работающий языковой сервер не предоставляет встроенные символы.",
     "Str.Tool.ObjectBrowser.Vba.Empty": "Языковой сервер не вернул встроенные символы.",
+    "Str.Tool.ObjectBrowser.Vba.NoAnswer": "Встроенные функции VBA не поступили вовремя. Выберите библиотеку снова, чтобы повторить попытку.",
+    "Str.Tool.ObjectBrowser.Vba.Failed": "Не удалось получить список встроенных функций VBA: {0}",
     "Str.Tool.ObjectBrowser.Search.NoServer": "Ни один языковой сервер ещё не запущен. Откройте окно кода, чтобы запустить его.",
     "Str.Tool.ObjectBrowser.Search.NoProvider": "Ни один из запущенных языковых серверов не поддерживает поиск во всей рабочей области.",
     "Str.Tool.ObjectBrowser.Search.NoMatches": "В рабочей области нет ничего, что соответствует «{0}».",

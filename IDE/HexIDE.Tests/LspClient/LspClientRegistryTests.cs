@@ -41,7 +41,6 @@ public class LspClientRegistryTests
             });
         c.RequestDocumentSymbolsAsync(Arg.Any<string>(), Arg.Any<CancellationToken>()).Returns([]);
         c.RequestFormattingAsync(Arg.Any<string>(), new FormattingOptions(4, true), Arg.Any<CancellationToken>()).Returns([]);
-        c.RequestBuiltinSymbolsAsync(Arg.Any<CancellationToken>()).Returns([]);
         return c;
     }
 
@@ -1271,23 +1270,6 @@ public class LspClientRegistryTests
         var hover = await sut.RequestHoverAsync(Vb6Doc, new Position(0, 0), TestContext.Current.CancellationToken);
 
         hover!.Contents.Value.Should().Be("hello");
-    }
-
-    [Fact]
-    public async Task BuiltinSymbolsRouteByAdvertisedCapabilityNotByLanguage()
-    {
-        // It has no document to route by, so the server that DECLARES it is the one that can answer.
-        var without = FakeServer(capabilitiesJson: """{"hoverProvider":true}""");
-        var with = FakeServer(capabilitiesJson: """{"experimental":{"vbBuiltinSymbols":true}}""");
-        with.RequestBuiltinSymbolsAsync(Arg.Any<CancellationToken>())
-            .Returns([new VbaBuiltinSymbol("Len", "Len(s)", "length")]);
-
-        var sut = Registry(Registration("without", without, priority: 10), Registration("with", with));
-        await sut.OpenDocumentAsync(Vb6Doc, "code", TestContext.Current.CancellationToken);
-
-        var symbols = await sut.RequestBuiltinSymbolsAsync(TestContext.Current.CancellationToken);
-
-        symbols.Should().ContainSingle().Which.Name.Should().Be("Len");
     }
 
     [Fact]

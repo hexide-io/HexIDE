@@ -112,6 +112,11 @@ internal sealed class HexIdeHost(
         return RegisterLanguageServer(server, origin);
     }
 
+    // A composed owner has no publisher record, so its grant names the namespaces its messages are under, written as a
+    // record's are (#6215). A package's are its record's alone, whatever any grant says.
+    internal static IReadOnlyList<string>? NamespacesOf(AddinOrigin origin) =>
+        origin.IsComposed ? origin.PublisherNamespaces ?? RegistrationGrants.For(origin)?.Namespaces : origin.PublisherNamespaces;
+
     internal IAddinServerConnection RegisterLanguageServer(AddinLanguageServer server, AddinOrigin origin)
     {
         ArgumentNullException.ThrowIfNull(server);
@@ -132,7 +137,7 @@ internal sealed class HexIdeHost(
                 },
             };
         }
-        var connection = languageServers.Register(server, origin.Title, origin.Id, origin.PublisherNamespaces,
+        var connection = languageServers.Register(server, origin.Title, origin.Id, NamespacesOf(origin),
             RegistrationGrants.HoldsLanguageServer(server.Entry, origin));
         optionsService.TrackServer(origin.Id, string.IsNullOrWhiteSpace(server.Entry.DisplayName) ? connection.Id : server.Entry.DisplayName, connection,
             origin.IsComposed);
@@ -216,6 +221,22 @@ internal sealed class HexIdeHost(
     internal IDisposable RegisterDesignerPictures(Func<IDesignerDrawingSurface, IDesignerPictures> pictures, AddinOrigin origin)
     {
         var handle = DesignerPictures.Register(pictures, origin);
+        if (Registry is AddinRegistry addins) addins.TrackContribution(origin, handle);
+        AddinInitializationScope.Record(handle.Dispose);
+        return handle;
+    }
+
+    /// <summary>The libraries add-ins list in the Object Browser (#6215), which the Object Browser reads.</summary>
+    internal AddinObjectBrowserLibraryService ObjectBrowserLibraries { get; init; } = new();
+
+    // As the drawer: only an add-in's own host registers a library, with the add-in as its owner (#6215).
+    public IDisposable RegisterObjectBrowserLibrary(ObjectBrowserLibrary library) =>
+        throw new InvalidOperationException("An Object Browser library is registered only through the host an add-in is given.");
+
+    // Taken out, as the add-in's other contributions are, when it is disabled or its consent is revoked.
+    internal IDisposable RegisterObjectBrowserLibrary(ObjectBrowserLibrary library, AddinOrigin origin)
+    {
+        var handle = ObjectBrowserLibraries.Register(library, origin);
         if (Registry is AddinRegistry addins) addins.TrackContribution(origin, handle);
         AddinInitializationScope.Record(handle.Dispose);
         return handle;

@@ -500,6 +500,8 @@
     "Str.Tool.ObjectBrowser.Vba.NoServer": "Ingen språkserver har startats ännu. Öppna ett kodfönster för att starta en.",
     "Str.Tool.ObjectBrowser.Vba.NoProvider": "Ingen språkserver som körs erbjuder inbyggda symboler.",
     "Str.Tool.ObjectBrowser.Vba.Empty": "Språkservern returnerade inga inbyggda symboler.",
+    "Str.Tool.ObjectBrowser.Vba.NoAnswer": "VBA:s inbyggda funktioner kom inte fram i tid. Välj biblioteket igen för att försöka igen.",
+    "Str.Tool.ObjectBrowser.Vba.Failed": "VBA:s inbyggda funktioner kunde inte listas: {0}",
     "Str.Tool.ObjectBrowser.Search.NoServer": "Ingen språkserver har startats ännu. Öppna ett kodfönster för att starta en.",
     "Str.Tool.ObjectBrowser.Search.NoProvider": "Ingen språkserver som körs erbjuder sökning i hela arbetsytan.",
     "Str.Tool.ObjectBrowser.Search.NoMatches": "Inget i arbetsytan matchar ”{0}”.",

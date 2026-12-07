@@ -182,6 +182,32 @@ public sealed class AddinServerTrustTests : IAsyncLifetime
         _router.Connections.Should().BeEmpty();
     }
 
+    // The composed provider has no publisher record, so its messages are under the namespaces its grant names, as a
+    // package's are under its record's (#6215): vb/ is its own, and anything else is refused.
+    [Theory]
+    [InlineData("vb/", true)]
+    [InlineData("rd/", false)]
+    public void TheComposedProvidersMessages_AreUnderItsGrantsNamespaces(string prefix, bool allowed)
+    {
+        var composed = new AddinOrigin(RegistrationGrants.BasicProvider, "HexIDE.Basic") { IsComposed = true };
+        var register = () => _host.RegisterLanguageServer(new AddinLanguageServer(ProbeEntry()) { MessagePrefix = prefix },
+            composed);
+
+        if (allowed)
+        {
+            using var connection = register();
+            _router.Connections.Should().ContainSingle();
+        }
+        else
+            register.Should().Throw<ArgumentException>().WithMessage("HexIDE.Basic's message prefix 'rd/' isn't under a namespace*'vb.'*");
+    }
+
+    [Fact]
+    public void TheIdesOwnHost_RegistersNoObjectBrowserLibrary() =>
+        FluentActions.Invoking(() => ((IHexIdeHost)_host).RegisterObjectBrowserLibrary(
+                new ObjectBrowserLibrary("VBA", _ => Task.FromResult<IReadOnlyList<LibraryMember>?>([]))))
+            .Should().Throw<InvalidOperationException>().WithMessage("*only through the host an add-in is given.");
+
     // The host checks and registers a copy (#6215). The add-in keeps the entry it passed, so without the copy it could change
     // the id or priority from another thread between the check and the registration being made from them.
     [Fact]

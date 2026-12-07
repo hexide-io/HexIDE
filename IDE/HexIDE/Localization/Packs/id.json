@@ -539,6 +539,8 @@
     "Str.Tool.ObjectBrowser.Vba.NoServer": "Belum ada server bahasa yang berjalan. Buka jendela kode untuk menjalankannya.",
     "Str.Tool.ObjectBrowser.Vba.NoProvider": "Tidak ada server bahasa yang berjalan yang menyediakan simbol bawaan.",
     "Str.Tool.ObjectBrowser.Vba.Empty": "Server bahasa tidak mengembalikan simbol bawaan.",
+    "Str.Tool.ObjectBrowser.Vba.NoAnswer": "Fungsi bawaan VBA tidak tiba tepat waktu. Pilih pustaka lagi untuk mencoba ulang.",
+    "Str.Tool.ObjectBrowser.Vba.Failed": "Fungsi bawaan VBA tidak dapat dicantumkan: {0}",
     "Str.Tool.ObjectBrowser.Search.NoServer": "Belum ada server bahasa yang berjalan. Buka jendela kode untuk menjalankannya.",
     "Str.Tool.ObjectBrowser.Search.NoProvider": "Tidak ada server bahasa yang berjalan yang menyediakan pencarian di seluruh ruang kerja.",
     "Str.Tool.ObjectBrowser.Search.NoMatches": "Tidak ada apa pun di ruang kerja yang cocok dengan “{0}”.",

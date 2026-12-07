@@ -538,6 +538,8 @@
     "Str.Tool.ObjectBrowser.Vba.NoServer": "Es wurde noch kein Sprachserver gestartet. Öffnen Sie ein Codefenster, um einen zu starten.",
     "Str.Tool.ObjectBrowser.Vba.NoProvider": "Kein laufender Sprachserver bietet integrierte Symbole an.",
     "Str.Tool.ObjectBrowser.Vba.Empty": "Der Sprachserver hat keine integrierten Symbole zurückgegeben.",
+    "Str.Tool.ObjectBrowser.Vba.NoAnswer": "Die integrierten Funktionen von VBA sind nicht rechtzeitig eingetroffen. Wählen Sie die Bibliothek erneut, um es noch einmal zu versuchen.",
+    "Str.Tool.ObjectBrowser.Vba.Failed": "Die integrierten Funktionen von VBA konnten nicht aufgelistet werden: {0}",
     "Str.Tool.ObjectBrowser.Search.NoServer": "Es wurde noch kein Sprachserver gestartet. Öffnen Sie ein Codefenster, um einen zu starten.",
     "Str.Tool.ObjectBrowser.Search.NoProvider": "Kein laufender Sprachserver bietet eine arbeitsbereichsweite Suche.",
     "Str.Tool.ObjectBrowser.Search.NoMatches": "Nichts im Arbeitsbereich entspricht „{0}“.",

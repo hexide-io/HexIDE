@@ -115,8 +115,8 @@ public partial class ConsumedCapabilitiesTests
                 pending.Enqueue(helper);
         }
 
-        // A container rather than a capability: the client reaches inside it through CanServeExperimental,
-        // and NoteHandshake skips it by name for the same reason.
+        // A container rather than a capability: what is inside it is read by name where it's used, and
+        // NoteHandshake skips it by name for the same reason.
         reads.Remove("experimental");
         return reads;
     }

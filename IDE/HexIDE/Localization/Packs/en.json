@@ -495,6 +495,8 @@
     "Str.Tool.ObjectBrowser.Vba.NoServer": "No language server has started yet. Open a code window to start one.",
     "Str.Tool.ObjectBrowser.Vba.NoProvider": "No running language server offers built-in symbols.",
     "Str.Tool.ObjectBrowser.Vba.Empty": "The language server returned no built-in symbols.",
+    "Str.Tool.ObjectBrowser.Vba.NoAnswer": "VBA's built-in functions didn't arrive in time. Choose the library again to retry.",
+    "Str.Tool.ObjectBrowser.Vba.Failed": "VBA's built-in functions couldn't be listed: {0}",
     "Str.Tool.ObjectBrowser.Search.NoServer": "No language server has started yet. Open a code window to start one.",
     "Str.Tool.ObjectBrowser.Search.NoProvider": "No running language server offers workspace-wide search.",
     "Str.Tool.ObjectBrowser.Search.NoMatches": "Nothing in the workspace matches “{0}”.",
