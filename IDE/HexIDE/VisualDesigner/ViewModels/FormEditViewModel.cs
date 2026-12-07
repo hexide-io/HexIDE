@@ -1942,7 +1942,8 @@ public partial class FormEditViewModel : BaseEditorWindowViewModel
     /// </summary>
     public IReadOnlyList<PropertyChange> PushSetPropertyCommand(ComponentInstance target, PropertyClass property, object? before, object? after)
     {
-        if (Equals(before, after))
+        var valueChanged = !Equals(before, after);
+        if (!valueChanged && !(after is double && DesignerClassCalls.IsFormLeftOrTop(target, property)))
             return [];
         var command = new Commands.SetPropertyCommand(target, property, before, after);
         IReadOnlyList<PropertyChange> consequences;
@@ -1958,12 +1959,13 @@ public partial class FormEditViewModel : BaseEditorWindowViewModel
         var indexChange = property == VBProperties.NameProperty && joiningIndexChanges.Remove(target, out var joined) ? joined : null;
         if (consequences.Count == 0 && indexChange is null)
         {
-            UndoStack.Push(command);
+            if (valueChanged)
+                UndoStack.Push(command);
             return consequences;
         }
         var inner = new List<IDesignerCommand>();
         if (indexChange is not null) inner.Add(indexChange);
-        inner.Add(command);
+        if (valueChanged) inner.Add(command);
         foreach (var change in consequences)
             inner.Add(new Commands.SetPropertyCommand(target, change.Property, change.Before, change.After));
         UndoStack.Push(new Commands.BatchCommand(command.Description, command.DisplayName, inner));

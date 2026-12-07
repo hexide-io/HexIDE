@@ -223,8 +223,9 @@ sizes SHALL retain existing behaviour within the typed position bounds below. Ne
 The Properties window and `set_control_property` SHALL check typed Left, Top, Width and Height as
 Single-precision twips. For non-twips scales, the check SHALL use the twips represented by the
 provider's converted pixels. Accepted values SHALL be converted using the registered scale rules and
-clamped in the model to −16384 through 16383 pixels for Left and Top, or 0 through 16383 pixels for
-Width and Height.
+clamped to −16384 through 16383 pixels for Left and Top, or 0 through 16383 pixels for Width and Height.
+For a form's own Left and Top the clamp SHALL apply to the typed outer position before the frame is added.
+A successful typed edit to either form property SHALL set StartUpPosition to Manual.
 
 For a control's position or size of 100000 through 999999 whole twips in magnitude, the designer
 SHALL save edited values with six significant digits, trailing zeros kept, and a lowercase `e5`.
@@ -232,6 +233,10 @@ The Properties window SHALL use the same spelling for rows in twips. An unchange
 retain its file spelling.
 The threshold is fitted between the measured saves of `99990` and `100005`.
 [Oracle PR #6133](https://github.com/hexide-io/HexIDE/pull/6133)
+
+The same exponent format SHALL apply to a form's own Left and Top rows and to its saved ClientLeft
+and ClientTop values. A form with Manual startup SHALL be saved without a StartUpPosition line.
+[VB6 SP6 measurements](../../../docs/vb6-fidelity-oracle/a-property-named-twice-and-a-measurement-vb6-cant-set-in-a-frm.md#a-forms-own-left-top-width-and-height-typed-out-of-range-2026-12-07-6140-design-time-ide-sp6) (#6140).
 
 #### Scenario: A position within Single and signed Long range exceeds the designer's pixel bounds
 
@@ -247,6 +252,13 @@ The threshold is fitted between the measured saves of `99990` and `100005`.
 - **WHEN** Width `300000` or Left `-300000` is entered in the Properties window and the form is saved
 - **THEN** the row and the saved property line show `2.45745e5` or `-2.45760e5`, respectively
 - **AND** pressing Enter again on the unchanged row keeps its value
+
+#### Scenario: A form's outer position exceeds the designer's pixel bounds
+
+- **GIVEN** a twips form with a frame of 120 twips at the left and 465 at the top, and StartUpPosition set to Windows Default
+- **WHEN** Left `300000` or Top `-300000` is entered and the form is saved
+- **THEN** the row shows `2.45745e5` for Left or `-2.45760e5` for Top
+- **AND** the save writes `ClientLeft = 2.45865e5` or `ClientTop = -2.45295e5`, respectively, and omits StartUpPosition
 
 #### Scenario: The Single is outside the signed Long range
 

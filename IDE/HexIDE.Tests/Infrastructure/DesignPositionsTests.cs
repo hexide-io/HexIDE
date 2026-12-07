@@ -9,6 +9,7 @@ using HexIDE.Localization;
 using HexIDE.Lsp;
 using HexIDE.Projects;
 using HexIDE.Runtime.AvaloniaInterop;
+using HexIDE.Runtime.BuiltinTypes;
 using HexIDE.Runtime.Components;
 using HexIDE.Runtime.ProjectElements;
 using HexIDE.Runtime.Serialization;
@@ -349,6 +350,58 @@ public class DesignPositionsTests : IDisposable
         else
             reply.Note.Should().NotContain("clamped");
         saved.Should().MatchRegex($@"(?m)^ +{property} += +{Regex.Escape(savedValue)}\r?$");
+    }
+
+    // #6140, measured on VB6 SP6 in the oracle's "A form's own Left, Top, Width and Height typed out of range".
+    [AvaloniaTheory]
+    [InlineData("Left", "300000", 245745, 16383, "2.45865e5", true)]
+    [InlineData("Left", "-300000", -245760, -16384, "-2.45640e5", false)]
+    [InlineData("Top", "300000", 245745, 16383, "2.46210e5", false)]
+    [InlineData("Top", "-300000", -245760, -16384, "-2.45295e5", true)]
+    public async Task Automation_saves_the_forms_bounded_outer_position(
+        string property, string input, int twips, int limit, string savedValue, bool designerOpen)
+    {
+        SetMeasuredFormGeometry();
+        if (designerOpen)
+            Open();
+        string? saved = null;
+        writer.SaveForm(form, false, interactive: false, rewrites: Arg.Any<SaveRewriteReport>()).Returns(_ =>
+        {
+            saved = new FormSerializer().Serialize(form, "Form1.frm").frmText;
+            return true;
+        });
+
+        var reply = await Tools().SetControlPropertyAsync("Form1", "Form1", property, input);
+
+        reply.Success.Should().BeTrue(reply.Error);
+        reply.Note.Should().Contain($"Form1.{property} is now {twips} twips")
+            .And.Contain($"clamped to {limit} pixels, the VB6 designer's bound.");
+        saved.Should().MatchRegex($@"(?m)^ +Client{property} += +{Regex.Escape(savedValue)}\r?$")
+            .And.NotContain("StartUpPosition");
+    }
+
+    [AvaloniaTheory]
+    [InlineData("Left")]
+    [InlineData("Top")]
+    public async Task Form_position_overflow_keeps_the_position_and_startup_mode(string property)
+    {
+        SetMeasuredFormGeometry();
+        Open();
+        var before = new FormSerializer().Serialize(form, "Form1.frm").frmText;
+
+        var reply = await Tools().SetControlPropertyAsync("Form1", "Form1", property, "2147483648");
+
+        reply.Success.Should().BeFalse(reply.Note);
+        reply.Error.Should().Contain("Overflow").And.Contain("Nothing was changed.");
+        new FormSerializer().Serialize(form, "Form1.frm").frmText.Should().Be(before);
+        await writer.DidNotReceive().SaveForm(form, false, interactive: false, rewrites: Arg.Any<SaveRewriteReport>());
+    }
+
+    private void SetMeasuredFormGeometry()
+    {
+        var root = form.Components[0];
+        NewFormClientRectangle.Apply(root);
+        root.SetProperty(VBProperties.StartUpPositionProperty, VBStartupPosition.StartUpWindowsDefault);
     }
 
     // A non-twips scale is reasoned, not measured (#5762). 143165576 pixels is 2147483640 twips.

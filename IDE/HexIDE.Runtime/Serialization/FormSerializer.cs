@@ -90,7 +90,7 @@ public class FormSerializer
         WriteAllProperties(vb, form, citations, isFormRoot: isForm);
         if (element.LockControls)
             vb.WriteProperty("LockControls", typeof(bool), true);
-        WriteFormMeasurements(vb, form, element.OuterRect, element.Scale);
+        WriteFormMeasurements(vb, form, element.OuterRect, element.Scale, isForm);
         vb.EndSortedProperties();
 
         // Its lines as they were read, but for any citation of the companion, which follows its record.
@@ -259,7 +259,7 @@ public class FormSerializer
     /// machine next opens the form.
     /// </summary>
     private void WriteFormMeasurements(VbFrmFormatSerializer vb, ComponentInstance form,
-        RootOuterRect? outerRect, RootScale? scale)
+        RootOuterRect? outerRect, RootScale? scale, bool isForm)
     {
         // ScaleWidth/ScaleHeight are in ScaleMode's units, not in twips. Deriving from the client
         // rectangle is what keeps them right across a resize, and it reproduces twenty of VB6's own
@@ -288,11 +288,20 @@ public class FormSerializer
         }
         if (form.TryGetProperty(VBProperties.TopProperty, out var top))
         {
-            vb.WriteProperty("ClientTop", VBProperties.TopProperty.PropertyType, ToTwips(top));
+            WriteClientPosition("ClientTop", top);
         }
         if (form.TryGetProperty(VBProperties.LeftProperty, out var left))
         {
-            vb.WriteProperty("ClientLeft", VBProperties.LeftProperty.PropertyType, ToTwips(left));
+            WriteClientPosition("ClientLeft", left);
+        }
+
+        void WriteClientPosition(string name, double pixels)
+        {
+            var twips = ToTwips(pixels);
+            if (isForm)
+                WritePosition(vb, name, typeof(double), twips);
+            else
+                vb.WriteProperty(name, typeof(double), twips);
         }
 
         if (outerRect is null)
@@ -403,6 +412,11 @@ public class FormSerializer
             if (isFormRoot && (prop == VBProperties.MinButtonProperty
                 || prop == VBProperties.MaxButtonProperty || prop == VBProperties.ShowInTaskbarProperty)
                 && Equals(instance.GetBoxedPropertyOrDefault(prop), true))
+                continue;
+
+            // VB6 omits Manual startup after a position edit (#6140).
+            if (isFormRoot && prop == VBProperties.StartUpPositionProperty
+                && instance.GetPropertyOrDefault(VBProperties.StartUpPositionProperty) == VBStartupPosition.StartUpManual)
                 continue;
 
             // VB6's designer never writes a Dropdown List's Text, and its run time ignores one (measured, #926).
@@ -540,10 +554,15 @@ public class FormSerializer
             savedTwips = Math.Round(twips, MidpointRounding.ToEven);
         }
         // The spelling follows the number written, which a loaded line rounds to whole twips (#6141).
+        WritePosition(vb, property.Name, property.PropertyType, savedTwips);
+    }
+
+    private static void WritePosition(VbFrmFormatSerializer vb, string name, Type type, double savedTwips)
+    {
         if (ControlPositionText.FormatExponent(savedTwips) is { } exponent)
-            vb.WriteRawProperty(property.Name, exponent);
+            vb.WriteRawProperty(name, exponent);
         else
-            vb.WriteProperty(property.Name, property.PropertyType, savedTwips);
+            vb.WriteProperty(name, type, savedTwips);
     }
 
     private static readonly string[] SSTabOwnOrder =
