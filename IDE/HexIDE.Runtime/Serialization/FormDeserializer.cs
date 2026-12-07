@@ -35,6 +35,7 @@ public class FormDeserializer
         LineComponentClass.Instance,
         ListBoxComponentClass.Instance,
         MenuComponentClass.Instance,
+        OleComponentClass.Instance,
         OptionButtonComponentClass.Instance,
         PictureBoxComponentClass.Instance,
         ShapeComponentClass.Instance,

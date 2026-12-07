@@ -61,6 +61,20 @@ public partial class BasicInterpreter
         }
 
         var control = (Control)receiver.Value!;
+        if (control is VBOLE)
+        {
+            if (kind != 2 || args.Count != 0) throw OleMembers.Refused(name);
+            try
+            {
+                return await ControlMembers.Read(receiver, name, null);
+            }
+            catch (VBRunTimeException ex) when (ex.Error.ErrNo == VBStandardError.NoObject.ErrNo
+                || ex.Error.ErrNo == VBStandardError.ObjectNotAnArray.ErrNo)
+            {
+                // Oracle PR #5333: these two errors keep their numbers through CallByName and lose their descriptions.
+                throw new VBRunTimeException(new VBStandardError(ex.Error.ErrNo, VbErrorMessages.ApplicationDefined));
+            }
+        }
         if (control is not (VBTextBox or VBListBox or VBComboBox or VBPictureBox or VBCommonDialog))
             throw new NotImplementedException("CallByName on this control is not implemented (#4520)");
         receiver = new Vb6Value(control).ViewedAs("Object");

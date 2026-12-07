@@ -26,6 +26,13 @@ public class InBoxToolboxTests
     private const string Comctl32Form = "Object = \"{6B7E6392-850A-101B-AFC0-4210102A8DA7}#1.3#0\"; \"COMCTL32.OCX\"";
     private const string MsComctlForm = "Object = \"{831FDD16-0C5C-11D2-A9FC-0000F8754DA1}#2.0#0\"; \"MSCOMCTL.OCX\"";
 
+    [AvaloniaFact]
+    public void OLE_stays_out_of_the_toolbox()
+    {
+        var (_, toolbox, _, _) = Designer();
+        toolbox.Components.Should().NotContain(c => c.VBTypeName == "VB.OLE");
+    }
+
     // #1083 issuecomment-6427015606: 38 px, centred in pixels without grid snapping.
     [AvaloniaFact]
     public void ImageList_is_offered_and_double_clicked_at_its_measured_size_and_position()
