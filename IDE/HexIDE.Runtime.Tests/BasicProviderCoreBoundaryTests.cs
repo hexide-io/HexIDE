@@ -175,4 +175,18 @@ public class BasicProviderCoreBoundaryTests
         typeof(HexIdeProjectSection).GetMethod(nameof(HexIdeProjectSection.Lines), BindingFlags.Public | BindingFlags.Static)
             .Should().NotBeNull();
     }
+
+    // #5810 row 6: a run engine reports the parser's wording through RunFailure's public contract, set only at
+    // construction. The IDE reads it as plain text (MainViewViewModel, get_last_runtime_error).
+    [Fact]
+    public void RunFailure_parser_detail_is_public_and_init_only()
+    {
+        var property = typeof(HexIDE.IDE.RunFailure).GetProperty(nameof(HexIDE.IDE.RunFailure.ParserDetail),
+            BindingFlags.Public | BindingFlags.Instance);
+        property.Should().NotBeNull();
+        property!.GetMethod!.IsPublic.Should().BeTrue();
+        property.SetMethod!.IsPublic.Should().BeTrue();
+        property.SetMethod.ReturnParameter.GetRequiredCustomModifiers()
+            .Should().Contain(typeof(System.Runtime.CompilerServices.IsExternalInit));
+    }
 }

@@ -204,6 +204,8 @@ HexIDE.IDE.RunFailure.Deconstruct(out string! Text, out HexIDE.IDE.ErrorLocation
 HexIDE.IDE.RunFailure.Equals(HexIDE.IDE.RunFailure? other) -> bool
 HexIDE.IDE.RunFailure.Location.get -> HexIDE.IDE.ErrorLocation?
 HexIDE.IDE.RunFailure.Location.init -> void
+HexIDE.IDE.RunFailure.ParserDetail.get -> string?
+HexIDE.IDE.RunFailure.ParserDetail.init -> void
 HexIDE.IDE.RunFailure.RunFailure(string! Text, HexIDE.IDE.ErrorLocation? Location) -> void
 HexIDE.IDE.RunFailure.Text.get -> string!
 HexIDE.IDE.RunFailure.Text.init -> void

@@ -623,6 +623,25 @@ UserControl (#6344), each wrote:
 So a variable's page is written the same way in every kind of module measured: a class, a form, a standard module and
 a UserControl.
 
+**And in a property page module (2026-12-07, #6356).** Same build, guest and driver. An ActiveX control project held
+`UserControl1` and the property page `ZPage`, whose code held `Public V01 As Long` and `Public V02 As Long`. The dialog
+was opened from `ZPage`'s code window. Each control's enabled state was read with `IsWindowEnabled`, each list was read
+from its combo box, and the saved `.pag` was read as text.
+- **The page box was enabled,** and listed `(None)`, the four standard pages and `ZPage` itself.
+- **What was written:**
+
+| Member | Page | Category | Written |
+|---|---|---|---|
+| `V01` | `StandardColor` | `(None)` | `VB_VarProcData = "StandardColor"` |
+| `V02` | `StandardFont` | `Appearance` | `VB_VarProcData = "StandardFont;Appearance"` |
+
+So a property page module is no exception: a variable's page is written there as in the other four kinds.
+
+**What this overturned.** #6356 left open whether the page box was even enabled in a property page module, since a
+page there would be a page about a page. VB6 enables it, and offers the module's own page in the list.
+
+**Not measured here:** `ZPage` chosen for a variable of `ZPage` itself, and what a property browser then shows.
+
 **Not measured here:** Help on the DataField box.
 
 **On a UserControl's variables and property, and Hide with Don't show** (2026-12-03, for #62's second slice). Same

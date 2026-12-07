@@ -198,6 +198,57 @@ driven by hand, its steps were replayed from the console agent's log.
 **Not measured again** (#1675): the IDE rows of other sections whose probes were not kept, beyond the spot check,
 #1675's interpreter rows above, and #273's save rows in the table; and #273's Procedure Attributes dialog rows.
 
+### Installing VB6 SP6 on Windows on Arm (2026-12-05)
+
+**VB6 6.0 SP6 installs and builds on Windows 11 on Arm, but only by running `acmsetup.exe` directly.** The usual route
+fails at both steps:
+- **The VB6 disc:** `SETUP.EXE` reported "error launching acmboot.exe", then Setup Error 544.
+- **SP6:** `setupsp6.exe` gave "not a valid application".
+
+Both `acmboot.exe` and `setupsp6.exe` are 16-bit NE executables, read from their headers. Windows on Arm has no NTVDM to
+run them: the guest has no `NtVdm64` registry key. Neither program does anything but start `acmsetup.exe`, with the
+command line in `acmboot.lst` or `setupsp6.lst`. `acmsetup.exe` is 32-bit, so Windows' x86 emulation runs it.
+
+**Where it was measured:** a Parallels Desktop Pro 27.1.0 guest on an Apple silicon Mac mini, running Windows 11
+Enterprise Arm64, build 26300.9974, with 4 vCPUs and 8 GB. The media were the VB6 Enterprise disc (`VB98ENT.STF`) and
+the Visual Studio 6.0 SP6 disc, each mounted as `D:` in turn.
+
+1. **VB6,** run interactively and elevated:
+
+   ```
+   D:\Setup\acmsetup.exe /Z bboard.dll /T VB98ENT.STF /S D:\
+   ```
+
+   Afterwards `VB6.EXE` read 6.00.8176 and `VBA6.DLL` 6.0.8169, the release build. `MSVBVM60.DLL` in SysWOW64 was
+   Windows' own 6.00.9848, and setup had put 31 OCXs there.
+2. **SP6,** silently. First extract VB6's package from the SP6 disc's folder for the base install's language: the disc
+   carries `de-de` and others beside `en-us`. Then run the package's own `acmsetup.exe`:
+
+   ```
+   <SP6 disc>\en-us\Vs6sp6B.exe /Q /T:C:\ODT\sp6 /C
+   C:\ODT\sp6\acmsetup.exe /T sp698vbo.stf /n "" /o "" /S C:\ODT\sp6 /Q1 /b1
+   ```
+
+   It ran as SYSTEM and took 6 seconds. Afterwards `VB6.EXE` and `VBA6.DLL` read 6.00.9782, the SP6 builds in the
+   table above. `HKLM\SOFTWARE\WOW6432Node\Microsoft\VisualStudio\6.0\ServicePacks` read `latest = 6`.
+
+**The smoke test:** a Standard EXE whose one module's `Sub Main` writes `App.EXEName`, `TypeName(1 + 1&)`, `Sqr(2)`,
+`0.1 + 0.2 = 0.3` and `CDbl("1.5") * 3` to a file. It was built with `VB6.EXE /make <vbp> /outdir <dir> /out <log>` and
+run as SYSTEM, in session 0.
+
+| Build | `/make` | The four values it wrote |
+|---|---|---|
+| Native code (`CompilationType=0`) | exit 0 in 1.6 s: "Build of 'native.exe' succeeded" | `Long`, `1.4142135623731`, `False`, `4.5`; the EXE exited 0 |
+| P-code (`CompilationType=-1`) | exit 0 in 0.2 s: succeeded | the same four |
+
+Everything in this chain is x86 code under emulation, and nothing is Arm-native. The guest is kept as the Parallels
+snapshot *vb6-sp6-2026-12-05*.
+
+**Not checked:**
+- The VB6 IDE used interactively, beyond setup.
+- HexIDE's Make and Run with VB6 from its `win-arm64` build.
+- Any oracle row. The rows in these pages were measured on the x64 guest. This guest has run only the smoke test.
+
 ### Reaching the VB6 *IDE*, not just the compiler (2026-09-20)
 
 Everything above answers "what does VB6 **accept**", which `VB6.EXE /make` can do with no desktop at all.
@@ -584,6 +635,7 @@ added afterwards.
 - [Enums (2026-09-03)](enums.md#enums-2026-09-03)
 - [An Enum member whose bracketed name holds a dot (2026-11-28, #5833, SP6)](enums.md#an-enum-member-whose-bracketed-name-holds-a-dot-2026-11-28-5833-sp6)
 - [What a bracketed Enum member holds, and what reading it gives (2026-11-30, #5833, SP6)](enums.md#what-a-bracketed-enum-member-holds-and-what-reading-it-gives-2026-11-30-5833-sp6)
+- [An enum and Long passed ByRef: one type to the compiler (2026-12-07, #6378, `/make`, native and p-code, SP6)](enums.md#an-enum-and-long-passed-byref-one-type-to-the-compiler-2026-12-07-6378-make-native-and-p-code-sp6)
 - [Module scope for Types and Enums (2026-09-03)](module-scope-for-types-and-enums.md#module-scope-for-types-and-enums-2026-09-03)
 - [What the corpus PRINTS, not just whether it parses (2026-09-03)](what-the-corpus-prints-not-just-whether-it-parses.md#what-the-corpus-prints-not-just-whether-it-parses-2026-09-03)
 - [`Select Case` layout — colons, blank lines, and continuations (2026-09-03)](select-case-layout--colons-blank-lines-and-continuations.md#select-case-layout--colons-blank-lines-and-continuations-2026-09-03)
@@ -744,6 +796,7 @@ added afterwards.
 - [A fractional position in twips, and in a container that isn't twips (2026-11-21, #4988, `/make`, SP6)](a-property-named-twice-and-a-measurement-vb6-cant-set-in-a-frm.md#a-fractional-position-in-twips-and-in-a-container-that-isnt-twips-2026-11-21-4988-make-sp6)
 - [What VB6's IDE saves for a fractional position (2026-11-30, #4988, IDE, SP6)](a-property-named-twice-and-a-measurement-vb6-cant-set-in-a-frm.md#what-vb6s-ide-saves-for-a-fractional-position-2026-11-30-4988-ide-sp6)
 - [What the Properties window does with a Left, Top, Width or Height out of range (2026-12-02, #5762, design-time, IDE, SP6)](a-property-named-twice-and-a-measurement-vb6-cant-set-in-a-frm.md#what-the-properties-window-does-with-a-left-top-width-or-height-out-of-range-2026-12-02-5762-design-time-ide-sp6)
+- [A form's own Left, Top, Width and Height typed out of range (2026-12-07, #6140, design-time, IDE, SP6)](a-property-named-twice-and-a-measurement-vb6-cant-set-in-a-frm.md#a-forms-own-left-top-width-and-height-typed-out-of-range-2026-12-07-6140-design-time-ide-sp6)
 - [A control or a form with a size line left out (2026-12-03, #6152 and #6147, IDE, SP6)](a-property-named-twice-and-a-measurement-vb6-cant-set-in-a-frm.md#a-control-or-a-form-with-a-size-line-left-out-2026-12-03-6152-and-6147-ide-sp6)
 - [How deep VB6 lets controls nest in a form (2026-11-30, #5942, `/make` and IDE, SP6)](how-deep-controls-nest-in-a-form.md#how-deep-vb6-lets-controls-nest-in-a-form-2026-11-30-5942-make-and-ide-sp6)
 - [Past level 24 in other roots, and what a drop leaves behind (2026-12-01, #6016, `/make` and IDE, SP6)](how-deep-controls-nest-in-a-form.md#past-level-24-in-other-roots-and-what-a-drop-leaves-behind-2026-12-01-6016-make-and-ide-sp6)
@@ -820,6 +873,8 @@ added afterwards.
 - [The Object box's order, a new stub after comments, and a designer double-click beside a longer name (2026-12-04, #6321, #6320, #6297, design-time, IDE, SP6)](the-procedure-a-designer-double-click-writes-for-each-control.md#the-object-boxs-order-a-new-stub-after-comments-and-a-designer-double-click-beside-a-longer-name-2026-12-04-6321-6320-6297-design-time-ide-sp6)
 - [Where a new event procedure goes (2026-12-04, #6320, design-time, IDE, SP6)](the-procedure-a-designer-double-click-writes-for-each-control.md#where-a-new-event-procedure-goes-2026-12-04-6320-design-time-ide-sp6)
 - [A form's Procedure box: its events, in order, and the procedure each writes (2026-12-04, #6341, design-time, IDE, SP6)](a-forms-procedure-box.md#a-forms-procedure-box-its-events-in-order-and-the-procedure-each-writes-2026-12-04-6341-design-time-ide-sp6)
+- [The mouse wheel over the code window's Object and Procedure boxes (2026-12-07, #6298, design-time, IDE, SP6)](code-window-boxes-wheel-and-other-roots.md#the-mouse-wheel-over-the-code-windows-object-and-procedure-boxes-2026-12-07-6298-design-time-ide-sp6)
+- [Choosing an array element with a handler, an ActiveX control, or an object in a UserControl's or MDIForm's code window (2026-12-07, #6261, design-time, IDE, SP6)](code-window-boxes-wheel-and-other-roots.md#choosing-an-array-element-with-a-handler-an-activex-control-or-an-object-in-a-usercontrols-or-mdiforms-code-window-2026-12-07-6261-design-time-ide-sp6)
 - [The Procedure box's entries for a property's accessors (2026-11-18, #4783, design-time, IDE, SP6)](the-procedure-boxs-entries-for-a-propertys-accessors.md#the-procedure-boxs-entries-for-a-propertys-accessors-2026-11-18-4783-design-time-ide-sp6)
 - [The code window's Object and Procedure boxes follow the caret (2026-11-21, #936, design-time, IDE, SP6)](the-object-and-procedure-boxes-follow-the-caret.md#the-code-windows-object-and-procedure-boxes-follow-the-caret-2026-11-21-936-design-time-ide-sp6)
 - [Loading an element of a UserControl array (2026-11-16, #4337, SP6)](loading-an-element-of-a-usercontrol-array.md#loading-an-element-of-a-usercontrol-array-2026-11-16-4337-sp6)
