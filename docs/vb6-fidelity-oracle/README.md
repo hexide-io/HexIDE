@@ -762,6 +762,7 @@ added afterwards.
 - [The designer's FileListBox lists files (2026-11-21, #164, SP6)](the-filesystem-controls-in-vb6s-designer.md#the-designers-filelistbox-lists-files-2026-11-21-164-sp6)
 - [The DriveListBox's and DirListBox's blocks with every property set (2026-12-03, #164, SP6)](the-filesystem-controls-in-vb6s-designer.md#the-drivelistboxs-and-dirlistboxs-blocks-with-every-property-set-2026-12-03-164-sp6)
 - [The filesystem controls at run time: what they hold, and what a program's assignments raise (2026-12-07, #164, `/make`, native and p-code, SP6)](the-filesystem-controls-at-run-time.md#the-filesystem-controls-at-run-time-what-they-hold-and-what-a-programs-assignments-raise-2026-12-07-164-make-native-and-p-code-sp6)
+- [The DriveListBox with a second drive: when Change is raised (2026-12-07, #164, `/make`, native and p-code, SP6)](the-drivelistbox-with-a-second-drive.md#the-drivelistbox-with-a-second-drive-when-change-is-raised-2026-12-07-164-make-native-and-p-code-sp6)
 - [What VB6's designer saves for a Line (2026-11-21, #163, SP6)](the-line-control.md#what-vb6s-designer-saves-for-a-line-2026-11-21-163-sp6)
 - [A Line's ends follow its container's current scale, whatever unit it was loaded in (2026-11-23, #5530, SP6)](the-line-control.md#a-lines-ends-follow-its-containers-current-scale-whatever-unit-it-was-loaded-in-2026-11-23-5530-sp6)
 - [A Line's ends add its container's origin (2026-11-23, #5530, SP6)](the-line-control.md#a-lines-ends-add-its-containers-origin-2026-11-23-5530-sp6)
