@@ -7,21 +7,22 @@ namespace HexIDE.Runtime.Components.InBox;
 public sealed class ListViewComponentClass : InBoxComponentClass
 {
     // VB6 SP6's Procedure box order and argument names, including lowercase x and y (#6261).
-    // See docs/vb6-fidelity-oracle/a-listviews-procedure-box-and-the-procedures-it-writes.md. ByVal awaits #6457.
+    // See docs/vb6-fidelity-oracle/a-listviews-procedure-box-and-the-procedures-it-writes.md. The ListItem and
+    // ColumnHeader are passed ByVal, as the type library says, and VB6 refuses a handler taking one by reference (#6457).
     private ListViewComponentClass() : base([], [],
     [
         new EventClass("AfterLabelEdit", new EventClassArgument("Cancel", "Integer"), new EventClassArgument("NewString", "String")),
         new EventClass("BeforeLabelEdit", new EventClassArgument("Cancel", "Integer")),
         ClickEvent,
-        new EventClass("ColumnClick", new EventClassArgument("ColumnHeader", "MSComctlLib.ColumnHeader")),
+        new EventClass("ColumnClick", new EventClassArgument("ColumnHeader", "MSComctlLib.ColumnHeader") { PassedByValue = true }),
         DblClickEvent,
         new EventClass("DragDrop", new EventClassArgument("Source", "Control"),
             new EventClassArgument("x", "Single"), new EventClassArgument("y", "Single")),
         new EventClass("DragOver", new EventClassArgument("Source", "Control"),
             new EventClassArgument("x", "Single"), new EventClassArgument("y", "Single"), new EventClassArgument("State", "Integer")),
         GotFocusEvent,
-        new EventClass("ItemCheck", new EventClassArgument("Item", "MSComctlLib.ListItem")),
-        new EventClass("ItemClick", new EventClassArgument("Item", "MSComctlLib.ListItem")),
+        new EventClass("ItemCheck", new EventClassArgument("Item", "MSComctlLib.ListItem") { PassedByValue = true }),
+        new EventClass("ItemClick", new EventClassArgument("Item", "MSComctlLib.ListItem") { PassedByValue = true }),
         KeyDownEvent,
         KeyPressEvent,
         KeyUpEvent,

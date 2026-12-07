@@ -801,7 +801,7 @@ write the designer double-click event's stub if there is no handler. The Procedu
 and [PropertyPage measurements](../../../docs/vb6-fidelity-oracle/a-propertypages-code-window-object-box.md) (#6261).
 A menu SHALL offer `Click` as its only event, so the Object box opens or writes its handler too ([VB6 SP6 measurements](../../../docs/vb6-fidelity-oracle/the-procedure-a-designer-double-click-writes-for-each-control.md#what-the-code-window-counts-as-an-objects-event-procedure-2026-12-03-6297-6284-design-time-ide-sp6), #6284).
 The ListView SHALL offer all 24 measured events in alphabetical order and write their measured parameters.
-The stubs for `ItemClick`, `ItemCheck` and `ColumnClick` omit `ByVal` pending #6457.
+The stubs for `ItemClick`, `ItemCheck` and `ColumnClick` SHALL pass their argument `ByVal`, as VB6's do (#6457).
 [VB6 SP6 ListView measurements](../../../docs/vb6-fidelity-oracle/a-listviews-procedure-box-and-the-procedures-it-writes.md) (#6261).
 
 #### Scenario: A Frame has no handler
@@ -832,6 +832,10 @@ The stubs for `ItemClick`, `ItemCheck` and `ColumnClick` omit `ByVal` pending #6
 #### Scenario: A ListView has no handler
 - **WHEN** the developer selects `ListView1` in the Object box or double-clicks it in the designer
 - **THEN** the Procedure box shows `BeforeLabelEdit` and the code window writes `Private Sub ListView1_BeforeLabelEdit(Cancel As Integer)` with an empty body
+
+#### Scenario: A ListView event passes its argument ByVal
+- **WHEN** the developer chooses `ItemClick` in the Procedure box with `ListView1` selected
+- **THEN** the code window writes `Private Sub ListView1_ItemClick(ByVal Item As MSComctlLib.ListItem)` with an empty body
 
 #### Scenario: A menu has no handler
 - **WHEN** the developer selects `mnuFile` in the Object box
