@@ -695,9 +695,11 @@ internal sealed class HexIdeTools(IdeContext ctx, IHttpContextAccessor? httpCont
                       + $"{PropertyText.ArrayIndexOf(control)?.ToString(System.Globalization.CultureInfo.InvariantCulture) ?? "unknown"}. "
                       + $"Name one as {controlName}(n) for another.";
                 // A position's row is in the unit the Properties window shows, from the positions service (#5758), or the
-                // model's pixels with no unit where it can't say.
+                // model's pixels with no unit where it can't say. The row keeps the number, not the window's spelling of it
+                // (#6414), since VB6 wasn't measured here.
                 var properties = PropertyText.Rows(control, (property, pixels) => DesignerClassCalls.IsPosition(property)
-                    ? DesignerClassCalls.ShownPosition(form, control, property, pixels)
+                    && DesignerClassCalls.ShownPosition(form, control, property, pixels) is { } shown
+                    ? (shown.Value, shown.Unit)
                     : null);
                 // A container with pages shows the page the designer shows, and how many there are (#5742).
                 if (DesignerClassCalls.ShownPage(control) is { } shownPage && DesignerClassCalls.PageCount(control) is { } pageCount)

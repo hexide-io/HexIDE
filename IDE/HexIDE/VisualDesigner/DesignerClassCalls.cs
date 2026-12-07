@@ -236,10 +236,12 @@ internal static class DesignerClassCalls
 
     /// <summary>
     /// <paramref name="property"/>'s value and unit as the Properties window shows them, from the model's
-    /// <paramref name="pixels"/>. Null with no positions registered, after a throw, or for an answer that isn't a finite value
-    /// in one of <see cref="PositionUnits"/>: the caller then shows the model's value, as with no form.
+    /// <paramref name="pixels"/>, and the text it shows in place of the number, if any. Null with no positions registered,
+    /// after a throw, or for an answer that isn't a finite value in one of <see cref="PositionUnits"/>: the caller then shows
+    /// the model's value, as with no form. A text that doesn't spell the value is logged and dropped, and the rest of the
+    /// answer is kept, so the row shows the value as a number in its unit (#6414).
     /// </summary>
-    internal static (double Value, string Unit)? ShownPosition(FormDefinition form, ComponentInstance component,
+    internal static (double Value, string Unit, string? Text)? ShownPosition(FormDefinition form, ComponentInstance component,
         PropertyClass property, double pixels)
     {
         if (Positions is not { } positions)
@@ -248,7 +250,12 @@ internal static class DesignerClassCalls
         {
             var shown = positions.Shown(form, component, property, pixels);
             if (double.IsFinite(shown.Value) && PositionUnits.Contains(shown.Unit, StringComparer.Ordinal))
-                return shown;
+            {
+                if (shown.Text is null || Spells(shown.Text, shown.Value))
+                    return shown;
+                Failed(positions, nameof(IDesignPositions), null);
+                return (shown.Value, shown.Unit, null);
+            }
             Failed(positions, nameof(IDesignPositions), null);
         }
         catch (Exception ex)
@@ -257,6 +264,19 @@ internal static class DesignerClassCalls
         }
         return null;
     }
+
+    // Longer than any number the window shows needs, and short enough that a text can't crowd the row.
+    private const int MaxPositionText = 32;
+
+    // A provider's text goes into the Properties window, so it must be the same value spelled another way: a sign, digits, a
+    // decimal point and an exponent, read under the invariant culture, with no white space or group separators (#6414).
+    private static bool Spells(string text, double value) =>
+        text.Length is > 0 and <= MaxPositionText
+        && double.TryParse(text,
+            System.Globalization.NumberStyles.AllowLeadingSign | System.Globalization.NumberStyles.AllowDecimalPoint
+            | System.Globalization.NumberStyles.AllowExponent,
+            System.Globalization.CultureInfo.InvariantCulture, out var spelled)
+        && spelled == value;
 
     /// <summary>
     /// The model's pixels for <paramref name="value"/>, typed in the unit <paramref name="property"/> is shown in. Null for
