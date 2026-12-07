@@ -68,8 +68,8 @@ saved-file measurements in
 
 A property SHALL store its page and category in `VB_ProcData.VB_Invoke_Property` as `"Page;Category"`,
 `"Page"`, or `";Category"`. A public variable SHALL use the same forms in `VB_VarProcData`.
-The dialog SHALL refuse an edit that would write a page on a public variable in a PropertyPage module,
-where the saved output is unmeasured ([#6356](https://github.com/hexide-io/HexIDE/issues/6356)). Loading SHALL split the stored value on the first semicolon.
+A public variable in a PropertyPage module SHALL take the same forms as in any other module kind
+([#6356](https://github.com/hexide-io/HexIDE/issues/6356)). Loading SHALL split the stored value on the first semicolon.
 An unknown page SHALL display as `(None)` and be omitted when the category is changed.
 The dialog SHALL preserve stored metadata during unrelated edits and refuse page or category edits to a
 stored category containing a semicolon.

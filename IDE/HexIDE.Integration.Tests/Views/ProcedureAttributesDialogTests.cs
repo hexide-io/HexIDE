@@ -80,7 +80,8 @@ public class ProcedureAttributesDialogTests
     }
 
     [AvaloniaFact]
-    public async Task A_variable_page_in_an_unmeasured_PropertyPage_module_leaves_the_buffer_unchanged()
+    // Measured in oracle PR #6375: a variable's page in a .pag is written as in every other module kind.
+    public async Task A_variable_page_in_a_PropertyPage_module_is_written_under_its_declaration()
     {
         IDialog? opened = null;
         var windows = Substitute.For<IWindowManager>();
@@ -107,10 +108,11 @@ public class ProcedureAttributesDialogTests
 
         var dialog = opened.Should().BeOfType<ProcedureAttributesViewModel>().Subject;
         dialog.PropertyPage = "StandardColor";
-        dialog.CanApply.Should().BeFalse();
-        dialog.Refusal.Should().NotBeEmpty();
+        dialog.CanApply.Should().BeTrue();
+        dialog.Refusal.Should().BeEmpty();
         await dialog.ApplyChanges();
-        editor.Document.Text.Should().Be(before);
+        editor.Document.Text.Should().Be(before.Replace("Public V As Long\r\n",
+            "Public V As Long\r\nAttribute V.VB_VarProcData = \"StandardColor\"\r\n"));
     }
 
     [AvaloniaTheory]
