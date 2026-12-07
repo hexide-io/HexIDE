@@ -12,7 +12,6 @@ removals; Release checks additions only because Desktop's automation server is D
 | kind | from | to |
 |---|---|---|
 | assembly | HexIDE.Desktop | HexIDE.Runtime |
-| internals | HexIDE.Core | HexIDE.Runtime |
 | internals | HexIDE.Core | HexIDE.Runtime.Integration.Tests |
 | internals | HexIDE.Core | HexIDE.Runtime.Tests |
 | internals | HexIDE.Runtime | HexIDE.Integration.Tests |

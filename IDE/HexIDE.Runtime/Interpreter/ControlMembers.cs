@@ -15,6 +15,9 @@ internal static class ControlMembers
     // "Each intrinsic control's default member". Both Let paths use the named property's dispatch.
     internal static string? DefaultMember(Vb6Value value, bool inLet) => value.Value switch
     {
+        VBDriveListBox => "Drive",
+        VBDirListBox => "Path",
+        VBFileListBox => "FileName",
         VBTextBox or VBListBox or VBComboBox => "Text",
         VBLabel or VBFrame => "Caption",
         VBCommandButton or VBCheckBox or VBOptionButton or VBScrollBar => "Value",
@@ -97,9 +100,10 @@ internal static class ControlMembers
         // A list's List(i) and ItemData(i), including a late-bound empty argument list (#5135).
         if (variable.Value is Control listControl && ListMembers.IsList(listControl))
         {
+            var fileSystemList = FileSystemListMembers.IsFileSystemList(listControl);
             var itemData = memberIdentifier.Equals("ItemData", StringComparison.OrdinalIgnoreCase);
             var item = memberIdentifier.Equals("List", StringComparison.OrdinalIgnoreCase);
-            if (itemData || item)
+            if (item || itemData && !fileSystemList)
             {
                 var indexes = await Arguments();
                 if (IsLateBoundListReference(variable) && indexes.Count == 0)
@@ -107,10 +111,19 @@ internal static class ControlMembers
                     VBProps.RefuseIfRemoved(listControl);
                     throw new VBRunTimeException(VBStandardError.NeedPropertyArrayIndex);
                 }
+                if (item && fileSystemList)
+                {
+                    if (!hasArgs)
+                        throw new VBCompileErrorException("Argument not optional");
+                    VBProps.RefuseIfRemoved(listControl);
+                    return FileSystemListMembers.ReadItem(listControl, indexes);
+                }
                 if (hasArgs)
                     return itemData ? ListMembers.ReadItemData(listControl, indexes) : ListMembers.ReadItem(listControl, indexes);
             }
-            if (hasArgs && listControl is VBListBox listBox && memberIdentifier.Equals("Selected", StringComparison.OrdinalIgnoreCase))
+            if (hasArgs && listControl is VBFileListBox && memberIdentifier.Equals("Selected", StringComparison.OrdinalIgnoreCase))
+                throw VBFileListBox.Unimplemented("Selected");
+            if (hasArgs && !fileSystemList && listControl is VBListBox listBox && memberIdentifier.Equals("Selected", StringComparison.OrdinalIgnoreCase))
                 return ListMembers.ReadSelected(listBox, await Arguments());
         }
 
@@ -189,6 +202,9 @@ internal static class ControlMembers
         // An Image's Opacity, in a run that takes RDCore's additions (#4967).
         if (RDCoreMembers.TryGet(control, memberIdentifier, out var rdcoreMember))
             return rdcoreMember;
+        if (FileSystemListMembers.IsFileSystemList(control)
+            && FileSystemListMembers.TryGet(control, memberIdentifier, out var fileSystemMember))
+            return fileSystemMember;
         var props = VBProperties.PropertiesByName.GetValueOrDefault(memberIdentifier, []);
 
         // A provider's property registers when its class first initialises, which can happen during this walk.
@@ -232,7 +248,10 @@ internal static class ControlMembers
         VBProps.RefuseIfRemoved(control);
         if (throughObject && control is VBUserControl && FormMembers.IsCoordinateMember(memberIdentifier))
             throw new VBRunTimeException(VBStandardError.ObjectDoesntSupportThisPropertyOrMethod);
-        if (ListMembers.IsList(control) && args is not null)
+        var fileSystemList = FileSystemListMembers.IsFileSystemList(control);
+        if (fileSystemList && FileSystemListMembers.TrySet(control, memberIdentifier, value))
+            return true;
+        if (!fileSystemList && ListMembers.IsList(control) && args is not null)
         {
             if (memberIdentifier.Equals("ItemData", StringComparison.OrdinalIgnoreCase))
             {

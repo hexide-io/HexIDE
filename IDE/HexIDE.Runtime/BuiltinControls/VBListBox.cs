@@ -945,7 +945,7 @@ public class VBListBox : ListBox
         this.ExecuteSub(ComponentBaseClass.ClickEvent);
     }
 
-    private void SelectFromCode(int index)
+    internal void SelectFromCode(int index)
     {
         SelectedIndex = index;
         if (index >= 0)
@@ -1044,7 +1044,7 @@ public class VBListBox : ListBox
     }
 
     // The index of the item a point or an event's source is on, or -1 for the empty area and anything outside the items.
-    private int IndexAt(object? source)
+    internal int IndexAt(object? source)
     {
         for (var visual = source as Visual; visual is not null && !ReferenceEquals(visual, this); visual = visual.GetVisualParent())
             if (visual is ListBoxItem item)

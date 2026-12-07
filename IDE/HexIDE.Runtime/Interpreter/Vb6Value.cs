@@ -495,6 +495,7 @@ public class VBArray
     public Vb6Value.ValueType? ElementType => elementType;
 
     internal string? DeclaredClass { get; set; }
+    internal string? DeclaredEnum { get; set; }
     internal int? FixedStringWidth { get; set; }
 
     internal AutoNew? AutoNew { get; set; }
@@ -542,6 +543,7 @@ public class VBArray
         elementDefault = elementDefault,
         FixedStringWidth = FixedStringWidth,
         DeclaredClass = DeclaredClass,
+        DeclaredEnum = DeclaredEnum,
         array = aliases is null ? CopyLevel(array, copyElement) : CopyAliases(copyElement),
     };
 
@@ -569,6 +571,7 @@ public class VBArray
             : new VBArray(elementType ?? Vb6Value.ValueType.EmptyVariant, newBounds, elementDefault);
         result.FixedStringWidth = FixedStringWidth;
         result.DeclaredClass = DeclaredClass;
+        result.DeclaredEnum = DeclaredEnum;
         result.AutoNew = AutoNew;
         return result;
     }

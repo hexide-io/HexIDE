@@ -1,0 +1,537 @@
+using System.IO;
+using System.Threading;
+using Avalonia;
+using Avalonia.Controls;
+using Avalonia.Headless;
+using Avalonia.Headless.XUnit;
+using Avalonia.Input;
+using Avalonia.Input.Raw;
+using Avalonia.Threading;
+using Avalonia.VisualTree;
+using HexIDE.Runtime.BuiltinControls;
+using HexIDE.Runtime.Interpreter;
+using HexIDE.Runtime.ProjectElements;
+using HexIDE.Runtime.Serialization;
+
+namespace HexIDE.Runtime.Integration.Tests.Views;
+
+// #164, measured on VB6 SP6, native and p-code (oracle PRs #6408 and #6409).
+public sealed class FileSystemListBoxTests : IDisposable
+{
+    private readonly string root = Directory.CreateTempSubdirectory("hexide-fs-list-").FullName;
+    private string Start => Path.Join(root, "start");
+    private string Other => Path.Join(root, "other");
+
+    public FileSystemListBoxTests()
+    {
+        Directory.CreateDirectory(Other);
+        Directory.CreateDirectory(Path.Join(Other, "x"));
+        foreach (var name in new[] { "beta", "Alpha", "gamma dir", "sysd" })
+            Directory.CreateDirectory(Path.Join(Start, name));
+        foreach (var name in new[] { "b.txt", "A.TXT", "c.frm", "d", "Long Name File.txt", "r.txt" })
+            File.WriteAllText(Path.Join(Start, name), "");
+        File.WriteAllText(Path.Join(Other, "o1.txt"), "");
+        File.WriteAllText(Path.Join(Other, "o2.frm"), "");
+    }
+
+    public void Dispose()
+    {
+        File.SetAttributes(Path.Join(Start, "r.txt"), FileAttributes.Normal);
+        Directory.Delete(root, recursive: true);
+    }
+
+    [AvaloniaTheory]
+    [InlineData("Dir1.Path", "{start}")]
+    [InlineData("Dir1.ListIndex & \"|\" & Dir1.ListCount", "-1|4")]
+    [InlineData("Dir1.List(-1) & \"|\" & Dir1.List(-2) & \"|\" & Dir1.List(-3)", "{start}|{root}|{parent}")]
+    [InlineData("Dir1.List(0) & \"|\" & Dir1.List(1) & \"|\" & Dir1.List(2) & \"|\" & Dir1.List(3)", "{alpha}|{beta}|{gamma}|{sysd}")]
+    [InlineData("File1.Path & \"|\" & File1.Pattern & \"|\" & File1.ListIndex & \"|\" & File1.ListCount & \"|\" & File1.FileName", "{start}|*.*|-1|6|")]
+    [InlineData("File1.List(0) & \"|\" & File1.List(1) & \"|\" & File1.List(2) & \"|\" & File1.List(3) & \"|\" & File1.List(4) & \"|\" & File1.List(5)",
+        "A.TXT|b.txt|c.frm|d|Long Name File.txt|r.txt")]
+    [InlineData("Dir1.List(-100) & \"|\" & Dir1.List(4) & \"|\" & File1.List(-1) & \"|\" & File1.List(6)", "|||")]
+    [InlineData("Dir1 & \"|\" & File1", "{start}|")]
+    [InlineData("TypeName(Dir1) & \"|\" & TypeName(File1) & \"|\" & TypeName(Drive1)", "DirListBox|FileListBox|DriveListBox")]
+    public async Task Reads_during_Load_and_after_Show_match(string expression, string expected)
+    {
+        var wanted = Expand(expected);
+        (await Run("Debug.Print " + expression, "Debug.Print Form1.ReadValue", extraCode: $"""
+            Public Function ReadValue() As String
+                ReadValue = {expression}
+            End Function
+            """)).Should().Equal(wanted, wanted);
+    }
+
+    [AvaloniaTheory]
+    [InlineData("", "Dir1.Path = \"{other}\"", "Dir1.ListCount & \"|\" & Dir1.List(0)", "dir {other}|-1\n1|{x}")]
+    [InlineData("Dir1.Path = \"{other}\"", "Dir1.Path = \"{other}\"", "Dir1.Path", "{other}")]
+    [InlineData("Dir1.Path = \"{other}\"", "Dir1.Path = \"..\\\"", "Dir1.Path & \"|\" & CurDir", "dir {root}|-1\n{root}|{start}")]
+    [InlineData("", "Dir1.Path = \"{missing}\"", "Err.Number & \"|\" & Dir1.Path", "76|{start}")]
+    [InlineData("Dir1.Path = \"{other}\"", "Dir1.Path = \"{start}\": Dir1.ListIndex = 1", "Dir1.Path", "dir {start}|-1\ndir click 1\n{start}")]
+    [InlineData("", "Dir1.ListIndex = -2", "Dir1.Path", "dir click -2\n{start}")]
+    [InlineData("", "Dir1.ListIndex = 99", "Err.Number & \"|\" & Dir1.ListIndex", "381|-1")]
+    [InlineData("", "Dir1.Path = \"{volume}\"", "Dir1.List(-1) & \"|\" & Dir1.List(-2)", "dir {volume}|-1\n{volume}|")]
+    public async Task DirListBox_path_and_selection(string setup, string statement, string read, string expected) =>
+        (await Assignment(setup, statement, read)).Should().Equal(Expand(expected).Split('\n'));
+
+    // The oracle's "The chain at run time" records ~MSSETUP.T first among the root's subfolders.
+    [AvaloniaFact]
+    public async Task DirListBox_orders_the_measured_tilde_name_before_letters()
+    {
+        var folder = Directory.CreateDirectory(Path.Join(Start, "~MSSETUP.T")).FullName;
+        (await Run("Debug.Print Dir1.List(0)")).Should().Equal(folder);
+    }
+
+    // Measured in VB6 SP6 on 2026-12-07 (the-order-a-dirlistbox-and-a-filelistbox-list-names-in.md): both lists take
+    // Windows' word sort, which skips a hyphen and an apostrophe. Elsewhere the host's ICU orders some of these otherwise.
+    [AvaloniaFact]
+    public async Task Both_lists_order_the_measured_names_as_VB6_does()
+    {
+        RequireWindows();
+        var folder = Path.Join(root, "sorted");
+        string[] measured = ["!x", "#n", "_u", "~t", "10", "9", "a b", "a_b", "ab", "a-c", "Alpha", "beta", "-h", "q", "'q", "Zed"];
+        for (var i = measured.Length - 1; i >= 0; i--)
+        {
+            Directory.CreateDirectory(Path.Join(folder, measured[i]));
+            File.WriteAllText(Path.Join(folder, measured[i] + ".txt"), "");
+        }
+        var printed = await Run($"""
+            Dir1.Path = "{folder}"
+            File1.Path = "{folder}"
+            Dim i As Integer
+            For i = 0 To Dir1.ListCount - 1
+                Debug.Print Dir1.List(i)
+            Next
+            For i = 0 To File1.ListCount - 1
+                Debug.Print File1.List(i)
+            Next
+            """, recordLoad: false);
+        printed.Should().Equal([.. measured.Select(name => Path.Join(folder, name)), .. measured.Select(name => name + ".txt")]);
+    }
+
+    [AvaloniaTheory]
+    [InlineData("", "File1.Path = \"{other}\"", "File1.List(0) & \"|\" & File1.List(1)", "path {other}\no1.txt|o2.frm")]
+    [InlineData("File1.Path = \"{other}\"", "File1.Path = \"{other}\"", "File1.Path", "{other}")]
+    [InlineData("File1.Path = \"{other}\"", "File1.Path = \"{start}\"", "File1.Path", "path {start}\n{start}")]
+    [InlineData("", "File1.Pattern = \"*.txt\"", "FileNames", "pattern *.txt\nA.TXT|b.txt|Long Name File.txt|r.txt")]
+    [InlineData("File1.Pattern = \"*.txt\"", "File1.Pattern = \"*.txt\"", "File1.Pattern", "*.txt")]
+    [InlineData("File1.Pattern = \"*.txt\"", "File1.Pattern = \"*.txt;*.frm\"", "FileNames", "pattern *.txt;*.frm\nA.TXT|b.txt|c.frm|Long Name File.txt|r.txt")]
+    [InlineData("", "File1.FileName = \"*.frm\"", "File1.Pattern & \"|\" & File1.Path & \"|\" & File1.FileName", "pattern *.frm\n*.frm|{start}|")]
+    [InlineData("", "File1.FileName = \"{other}\\*.txt\"", "File1.Path & \"|\" & File1.Pattern & \"|\" & File1.FileName", "path {other}\npattern *.txt\n{other}|*.txt|")]
+    [InlineData("File1.FileName = \"{other}\\*.txt\"", "File1.FileName = \"o1.txt\"", "File1.Pattern & \"|\" & File1.ListIndex & \"|\" & File1.FileName", "pattern o1.txt\no1.txt|0|o1.txt")]
+    [InlineData("File1.FileName = \"{other}\\o1.txt\"", "File1.ListIndex = 0", "File1.FileName", "o1.txt")]
+    [InlineData("File1.Path = \"{other}\"", "File1.Path = \"{missing}\"", "Err.Number & \"|\" & File1.Path", "76|{other}")]
+    [InlineData("", "File1.ListIndex = 1", "File1.FileName", "file click 1\nb.txt")]
+    [InlineData("File1.ListIndex = 1", "File1.ListIndex = -1", "File1.FileName", "file click -1\n")]
+    [InlineData("", "File1.ListIndex = 99", "Err.Number & \"|\" & File1.ListIndex", "381|-1")]
+    [InlineData("", "File1.Path = \"{volume}\"", "File1.Path", "path {volume}\n{volume}")]
+    public async Task FileListBox_path_pattern_and_selection(string setup, string statement, string read, string expected) =>
+        (await Assignment(setup, statement, read)).Should().Equal(Expand(expected).Split('\n'));
+
+    [AvaloniaTheory]
+    [InlineData("Dir", "dir {caseOther}|-1")]
+    [InlineData("File", "path {caseOther}")]
+    public async Task Windows_paths_keep_the_assigned_casing_and_drop_the_trailing_separator(string name, string notification)
+    {
+        RequireWindows();
+        (await Assignment($"{name}1.Path = \"{{other}}\"", $"{name}1.Path = \"{{caseOther}}\\\"", $"{name}1.Path"))
+            .Should().Equal(Expand(notification), Expand("{caseOther}"));
+    }
+
+    [AvaloniaFact]
+    public async Task Windows_DirListBox_resolves_parent_against_its_own_cased_path()
+    {
+        RequireWindows();
+        (await Assignment("Dir1.Path = \"{caseOther}\"", "Dir1.Path = \"..\"", "Dir1.Path & \"|\" & CurDir"))
+            .Should().Equal(Expand("dir {caseRoot}|-1"), Expand("{caseRoot}|{start}"));
+    }
+
+    [AvaloniaFact]
+    public async Task Windows_DirListBox_lists_System_but_omits_Hidden_folders()
+    {
+        RequireWindows();
+        MakeSpecialEntries();
+        (await Run("Debug.Print Dir1.ListCount & \"|\" & Dir1.List(3)")).Should().Equal(Expand("4|{sysd}"));
+    }
+
+    [AvaloniaTheory]
+    [InlineData("", "Debug.Print FileNames", "A.TXT|b.txt|c.frm|d|Long Name File.txt|r.txt")]
+    [InlineData("File1.Pattern = \"*.txt\"", "File1.Pattern = \"*.*\": File1.Hidden = True\nDebug.Print FileNames", "pattern *.*\nA.TXT|b.txt|c.frm|d|h.txt|Long Name File.txt|r.txt")]
+    [InlineData("File1.Hidden = True", "File1.Hidden = False: File1.FileName = \"*.frm\"\nDebug.Print File1.Pattern & \"|\" & File1.Path & \"|\" & File1.FileName", "pattern *.frm\n*.frm|{start}|")]
+    [InlineData("File1.Path = \"{other}\"", "File1.Path = \"{start}\": File1.System = True\nDebug.Print FileNames", "path {start}\nA.TXT|b.txt|c.frm|d|Long Name File.txt|r.txt|s.txt")]
+    [InlineData("File1.System = True", "File1.System = False: File1.ReadOnly = False\nDebug.Print FileNames", "A.TXT|b.txt|c.frm|d|Long Name File.txt|r.txt")]
+    public async Task Windows_FileListBox_attributes(string setup, string statements, string expected)
+    {
+        RequireWindows();
+        MakeSpecialEntries();
+        (await Run(Expand(setup + "\nRecording = True\n" + statements), recordLoad: false))
+            .Should().Equal(Expand(expected).Split('\n'));
+    }
+
+    [AvaloniaFact]
+    public async Task ReadOnly_False_leaves_the_read_only_file_listed_without_an_event()
+    {
+        var file = Path.Join(Start, "r.txt");
+        File.SetAttributes(file, File.GetAttributes(file) | FileAttributes.ReadOnly);
+        File.GetAttributes(file).Should().HaveFlag(FileAttributes.ReadOnly);
+        (await Assignment("", "File1.ReadOnly = False", "FileNames"))
+            .Should().Equal("A.TXT|b.txt|c.frm|d|Long Name File.txt|r.txt");
+    }
+
+    [AvaloniaFact]
+    public async Task Off_Windows_the_drive_list_is_empty_and_setting_Drive_is_68()
+    {
+        if (OperatingSystem.IsWindows()) throw Xunit.Sdk.SkipException.ForSkip("Requires a host without drive letters");
+        (await Assignment("", "Drive1.Drive = \"c:\"", "Err.Number & \"|\" & Drive1.Drive & \"|\" & Drive1.ListCount & \"|\" & Drive1.ListIndex"))
+            .Should().Equal("68||0|-1");
+    }
+
+    [AvaloniaTheory]
+    [InlineData("", "c:")]
+    [InlineData("PROBELBL", "c: [PROBELBL]")]
+    public async Task A_single_drive_reads_its_label_list_and_default_member_at_load_and_show(string label, string text)
+    {
+        const string read = """
+            Drive1.Drive & "|" & Drive1.ListIndex & "|" & Drive1.ListCount & "|" & Drive1.List(0) & "|" & Drive1.List(1) & "|" & Drive1
+            """;
+        var expected = $"{text}|0|1|{text}||{text}";
+        (await Run("Debug.Print " + read, "Debug.Print Form1.ReadDrive", extraCode: $"""
+            Public Function ReadDrive() As String
+                ReadDrive = {read}
+            End Function
+            """, drives: [new('C', root, label)])).Should().Equal(expected, expected);
+    }
+
+    [AvaloniaTheory]
+    [InlineData("", "c:", "0|c:|0")]
+    [InlineData("", "C:\\Windows", "0|c:|0")]
+    [InlineData("", "q:", "68|c:|0")]
+    [InlineData("PROBELBL", "c: [anything]", "0|c: [PROBELBL]|0")]
+    [InlineData("PROBELBL", "C", "0|c: [PROBELBL]|0")]
+    public async Task Assignments_with_one_drive_raise_no_event(string label, string target, string expected)
+    {
+        (await Assignment("", $"Drive1.Drive = \"{target}\"",
+            "Err.Number & \"|\" & Drive1.Drive & \"|\" & Drive1.ListIndex", [new('C', root, label)]))
+            .Should().Equal(expected);
+    }
+
+    [AvaloniaFact]
+    public async Task A_labelled_drive_given_to_DirListBox_resolves_the_programs_current_folder()
+    {
+        // In the Windows probe the drive prefix changes case. The injected root has no synthetic drive prefix.
+        var fromDrive = OperatingSystem.IsWindows() && Start.StartsWith("C:", StringComparison.Ordinal)
+            ? "c" + Start[1..] : Start;
+        var setup = fromDrive == Start ? "Dir1.Path = \"{other}\"" : "";
+        (await Assignment(setup, "Dir1.Path = Drive1.Drive", "Dir1.Path & \"|\" & CurDir", [new('C', root, "PROBELBL")]))
+            .Should().Equal($"dir {fromDrive}|-1", $"{fromDrive}|{Start}");
+    }
+
+    [AvaloniaTheory]
+    [InlineData("", "", "Drive1.ListCount & \"|\" & Drive1.List(1)", "2|q:")]
+    [InlineData("", "Drive1.Drive = \"q:\"", "Drive1.Drive & \"|\" & Drive1.ListIndex & \"|\" & CurDir & \"|\" & Dir1.Path", "drive q:\nq:|1|{start}|{start}")]
+    [InlineData("Drive1.Drive = \"q:\"", "Drive1.Drive = \"q:\"", "Drive1.Drive", "q:")]
+    [InlineData("Drive1.Drive = \"q:\"", "Drive1.ListIndex = 0", "Drive1.Drive & \"|\" & Drive1.ListIndex", "drive c:\nc:|0")]
+    [InlineData("", "Drive1.ListIndex = 0", "Drive1.Drive", "c:")]
+    [InlineData("", "Drive1.Drive = \"Q:\\x\"", "Drive1.Drive", "drive q:\nq:")]
+    [InlineData("Drive1.Drive = \"q:\"", "Dir1.Path = Drive1.Drive", "Dir1.Path", "dir {other}|-1\n{other}")]
+    [InlineData("Drive1.Drive = \"q:\"", "Drive1.ListIndex = -1", "Drive1.Drive & \"|\" & Drive1.ListIndex", "drive \n|-1")]
+    [InlineData("Drive1.ListIndex = -1", "Drive1.ListIndex = 5", "Err.Number & \"|\" & Drive1.ListIndex", "381|-1")]
+    public async Task Assignments_with_two_drives_raise_only_Change(string setup, string statement, string read, string expected) =>
+        (await Assignment(setup, statement, read, [new('C', root), new('Q', Other)]))
+            .Should().Equal(Expand(expected).Split('\n'));
+
+    [AvaloniaFact]
+    public async Task Windows_drive_list_includes_the_programs_drive()
+    {
+        RequireWindows();
+        var volume = Path.GetPathRoot(Start)!;
+        var label = new DriveInfo(volume).VolumeLabel;
+        var prefix = $"{char.ToLowerInvariant(volume[0])}:";
+        var expected = string.IsNullOrEmpty(label) ? prefix : $"{prefix} [{label}]";
+        (await Run("Debug.Print Drive1.Drive & \"|\" & Drive1.List(Drive1.ListIndex)"))
+            .Should().Equal($"{expected}|{expected}");
+    }
+
+    [AvaloniaTheory]
+    [InlineData("Drive1.Width = 7: Drive1.Height = 7", "Err.Number & \"|\" & Drive1.Width & \"|\" & Drive1.Height", "383|270|315")]
+    [InlineData("Dir1.Width = 7: Dir1.Height = 7", "Err.Number & \"|\" & Dir1.Width & \"|\" & Dir1.Height", "0|135|315")]
+    [InlineData("File1.Width = 7: File1.Height = 7", "Err.Number & \"|\" & File1.Width & \"|\" & File1.Height", "0|105|90")]
+    public async Task Sizes_use_the_measured_floors(string statement, string read, string expected) =>
+        (await Assignment("", statement, read)).Should().Equal(expected);
+
+    [AvaloniaTheory]
+    [InlineData("File1.Archive = False", "Archive")]
+    [InlineData("File1.Normal = False", "Normal")]
+    [InlineData("Debug.Print File1.Selected(0)", "Selected")]
+    [InlineData("File1.Selected(0) = True", "Selected")]
+    [InlineData("File1.List(0) = \"changed\"", "List property")]
+    [InlineData("File1.Path = \"..\"", "relative Path")]
+    public async Task Unmeasured_file_filters_and_selection_name_the_issue(string statement, string member)
+    {
+        Func<Task> run = () => Run(statement);
+        await run.Should().ThrowAsync<NotImplementedException>().WithMessage($"*{member}*#164*");
+    }
+
+    [AvaloniaFact]
+    public async Task Nonzero_saved_MultiSelect_names_the_issue()
+    {
+        Func<Task> run = () => Run("", savedFileProperties: "MultiSelect = 1");
+        await run.Should().ThrowAsync<NotImplementedException>().WithMessage("*MultiSelect*#164*");
+    }
+
+    [AvaloniaFact]
+    public async Task Loading_an_additional_array_element_names_the_issue()
+    {
+        Func<Task> run = () => Run("Load File1(1)", fileArray: true);
+        await run.Should().ThrowAsync<NotImplementedException>().WithMessage("*array element*#164*");
+    }
+
+    [AvaloniaFact]
+    public async Task An_unsaved_project_without_ChDir_has_no_program_folder()
+    {
+        Func<Task> run = () => Run("Debug.Print Dir1.Path", changeDirectory: false);
+        await run.Should().ThrowAsync<NotImplementedException>().WithMessage("*no current folder*#164*");
+    }
+
+    [AvaloniaTheory]
+    [InlineData(1.0)]
+    [InlineData(1.5)]
+    public async Task Double_clicking_a_directory_changes_Path_and_runs_the_FileListBox_chain(double scaling)
+    {
+        var printed = await Run("", interact: window =>
+        {
+            window.SetRenderScaling(scaling);
+            window.UpdateLayout();
+            var dir = window.GetVisualDescendants().OfType<VBListBox>().Single(c => VBProps.GetName(c) == "Dir1");
+            // The parent of start contains other and start, so select the parent first.
+            var point = AtRow(window, dir, dir.Items.Count - 6);
+            ClickAt(window, point);
+            ClickAt(window, point);
+        }, extraCode: """
+            Private Sub Dir1_Change()
+                Debug.Print "dir " & Dir1.Path & "|" & Dir1.ListIndex
+                File1.Path = Dir1.Path
+            End Sub
+            Private Sub Dir1_DblClick()
+                Debug.Print "unexpected DblClick"
+            End Sub
+            """, replaceDirChange: true);
+        printed.Should().Equal("dir click -2", $"dir {root}|-1", $"path {root}");
+    }
+
+    [AvaloniaFact]
+    public async Task Clicking_a_file_selects_it_and_the_second_press_raises_DblClick()
+    {
+        (await Run("", interact: window =>
+        {
+            var list = window.GetVisualDescendants().OfType<VBListBox>().Single(c => VBProps.GetName(c) == "File1");
+            var point = AtRow(window, list, 1);
+            ClickAt(window, point);
+            ClickAt(window, point);
+        })).Should().Equal("file click 1", "file double-click");
+    }
+
+    [AvaloniaFact]
+    public async Task Choosing_a_drive_in_the_dropdown_runs_the_chain_without_Click()
+    {
+        (await Run("", interact: window =>
+        {
+            var drive = window.GetVisualDescendants().OfType<ComboBox>().Single(c => VBProps.GetName(c) == "Drive1");
+            ClickAt(window, drive.TranslatePoint(new Point(drive.Bounds.Width - 5, drive.Bounds.Height / 2), window)!.Value);
+            drive.IsDropDownOpen.Should().BeTrue();
+            var item = drive.ContainerFromIndex(1)!;
+            var top = TopLevel.GetTopLevel(item)!;
+            ClickAt(top, item.TranslatePoint(new Point(item.Bounds.Width / 2, item.Bounds.Height / 2), top)!.Value);
+        }, extraCode: """
+            Private Sub Drive1_Click()
+                Debug.Print "unexpected Click"
+            End Sub
+            Private Sub Drive1_DropDown()
+                Debug.Print "unexpected DropDown"
+            End Sub
+            """, driveChange: "Dir1.Path = Drive1.Drive", drives: [new('C', root), new('Q', Other)]))
+            .Should().Equal("drive q:", $"dir {Other}|-1");
+    }
+
+    private static Point AtRow(Window window, VBListBox list, int index)
+    {
+        list.ScrollIntoView(index);
+        window.UpdateLayout();
+        var row = list.ContainerFromIndex(index)!;
+        return row.TranslatePoint(new Point(4, row.Bounds.Height / 2), window)!.Value;
+    }
+
+    private static void ClickAt(TopLevel window, Point point)
+    {
+        window.MouseDown(point, MouseButton.Left, RawInputModifiers.None);
+        window.MouseUp(point, MouseButton.Left, RawInputModifiers.None);
+        Dispatcher.UIThread.RunJobs();
+    }
+
+    private static void RequireWindows()
+    {
+        if (!OperatingSystem.IsWindows()) throw Xunit.Sdk.SkipException.ForSkip("Requires Windows casing or file attributes");
+    }
+
+    private void MakeSpecialEntries()
+    {
+        SetAttributes(Directory.CreateDirectory(Path.Join(Start, "hid")).FullName, FileAttributes.Hidden);
+        SetAttributes(Path.Join(Start, "sysd"), FileAttributes.System);
+        foreach (var (name, attribute) in new[] { ("h.txt", FileAttributes.Hidden), ("s.txt", FileAttributes.System), ("r.txt", FileAttributes.ReadOnly) })
+        {
+            var path = Path.Join(Start, name);
+            File.WriteAllText(path, "");
+            SetAttributes(path, attribute);
+        }
+
+        static void SetAttributes(string path, FileAttributes attribute) =>
+            File.SetAttributes(path, File.GetAttributes(path) | attribute);
+    }
+
+    private string Expand(string text)
+    {
+        var volume = Path.GetPathRoot(root)!;
+        string Cased(string path) => char.ToLowerInvariant(path[0]) + path[1..].ToUpperInvariant();
+        return text.Replace("{start}", Start).Replace("{other}", Other).Replace("{root}", root)
+            .Replace("{parent}", Path.GetDirectoryName(root)!)
+            .Replace("{x}", Path.Join(Other, "x")).Replace("{alpha}", Path.Join(Start, "Alpha"))
+            .Replace("{beta}", Path.Join(Start, "beta")).Replace("{gamma}", Path.Join(Start, "gamma dir"))
+            .Replace("{sysd}", Path.Join(Start, "sysd")).Replace("{missing}", Path.Join(root, "absent"))
+            .Replace("{volume}", volume).Replace("{caseOther}", Cased(Other)).Replace("{caseRoot}", Cased(root));
+    }
+
+    private Task<List<string>> Assignment(string setup, string statement, string read, IReadOnlyList<FileSystemDrive>? drives = null) =>
+        Run(Expand($"""
+            {setup}
+            Recording = True
+            {(read.Contains("Err.Number", StringComparison.Ordinal) ? "On Error Resume Next" : "")}
+            {statement}
+            Debug.Print {read}
+            """), recordLoad: false, drives: drives);
+
+    private async Task<List<string>> Run(string load, string afterShow = "", string extraCode = "",
+        string savedFileProperties = "", bool recordLoad = true, Action<VBFormRuntime>? interact = null,
+        bool replaceDirChange = false, string driveChange = "", IReadOnlyList<FileSystemDrive>? drives = null,
+        bool changeDirectory = true, bool fileArray = false)
+    {
+        var project = new ProjectDefinition(VBProjectType.EXE, "P") { StartsAtSubMain = true };
+        var fileEventArgs = fileArray ? "Index As Integer" : "";
+        var source = $$"""
+            VERSION 5.00
+            Begin VB.Form Form1
+               ClientWidth = 7800
+               ClientHeight = 5400
+               Begin VB.DriveListBox Drive1
+                  Width = 2400
+                  Height = 315
+               End
+               Begin VB.DirListBox Dir1
+                  Top = 480
+                  Width = 3600
+                  Height = 3900
+               End
+               Begin VB.FileListBox File1
+                  Left = 3900
+                  Top = 480
+                  Width = 3600
+                  Height = 3900
+                  {{savedFileProperties}}
+                  {{(fileArray ? "Index = 0" : "")}}
+               End
+            End
+            Attribute VB_Name = "Form1"
+            Dim Recording As Boolean
+            Private Sub Form_Load()
+                Recording = {{(recordLoad ? "True" : "False")}}
+                {{load}}
+            End Sub
+            {{(replaceDirChange ? "" : """
+            Private Sub Dir1_Change()
+                If Recording Then Debug.Print "dir " & Dir1.Path & "|" & Dir1.ListIndex
+            End Sub
+            """)}}
+            Private Sub Dir1_Click()
+                If Recording Then Debug.Print "dir click " & Dir1.ListIndex
+            End Sub
+            Private Sub File1_Click({{fileEventArgs}})
+                If Recording Then Debug.Print "file click " & File1.ListIndex
+            End Sub
+            Private Sub File1_DblClick({{fileEventArgs}})
+                If Recording Then Debug.Print "file double-click"
+            End Sub
+            Private Sub File1_PathChange({{fileEventArgs}})
+                If Recording Then Debug.Print "path " & File1.Path
+            End Sub
+            Private Sub File1_PatternChange({{fileEventArgs}})
+                If Recording Then Debug.Print "pattern " & File1.Pattern
+            End Sub
+            Private Sub Drive1_Change()
+                If Recording Then Debug.Print "drive " & Drive1.Drive
+                {{driveChange}}
+            End Sub
+            Private Function FileNames() As String
+                Dim i As Integer
+                For i = 0 To File1.ListCount - 1
+                    If i > 0 Then FileNames = FileNames & "|"
+                    FileNames = FileNames & File1.List(i)
+                Next
+            End Function
+            {{extraCode}}
+            """;
+        project.AddForm(new FormDeserializer().Deserialize(project, source.ReplaceLineEndings("\r\n"), new ErrorSink())!);
+        var module = new ModuleDefinition(project, "Module1", ModuleKind.StandardModule);
+        module.UpdateCode($"""
+            Sub Main()
+                {(changeDirectory ? $"ChDir \"{Start}\"" : "")}
+                Load Form1
+                Form1.Show
+                {afterShow}
+                {(interact is null ? "Unload Form1" : "")}
+            End Sub
+            """.ReplaceLineEndings("\r\n"));
+        project.AddModule(module);
+
+        var printed = new List<string>();
+        var faults = new List<Exception>();
+        void OnFault(VBWindowContext context, Exception error) => faults.Add(error);
+        using var cancel = new CancellationTokenSource();
+        var owner = new Window();
+        VBFormRuntime? window = null;
+        var program = new VBProgram(project, new VBWindowContext(new StandaloneStandardLib(owner, "")), null,
+            definition => window = (VBFormRuntime)VBLoader.OpenWindow(definition));
+        if (drives is not null)
+            program.Interpreter.BuiltIns.Files.ReadFileSystemDrives = () => drives;
+        VBDebugConsole.Output += printed.Add;
+        VBWindowContext.Faulted += OnFault;
+        VBWindowContext.CompileError += OnFault;
+        VBWindowContext.RunTimeError += OnFault;
+        try
+        {
+            var run = VBLoader.RunSubMain(program, cancel.Token);
+            Dispatcher.UIThread.RunJobs();
+            if (interact is not null && !run.IsCompleted)
+            {
+                window!.IsVisible.Should().BeTrue();
+                interact(window);
+                cancel.Cancel();
+            }
+            await run;
+            if (faults.FirstOrDefault() is { } fault)
+                throw fault;
+            return printed;
+        }
+        finally
+        {
+            VBDebugConsole.Output -= printed.Add;
+            VBWindowContext.Faulted -= OnFault;
+            VBWindowContext.CompileError -= OnFault;
+            VBWindowContext.RunTimeError -= OnFault;
+            cancel.Cancel();
+            owner.Close();
+        }
+    }
+
+    private sealed class ErrorSink : IDeserializeErrorSink
+    {
+        public void LogError(string message) => throw new InvalidOperationException(message);
+    }
+}

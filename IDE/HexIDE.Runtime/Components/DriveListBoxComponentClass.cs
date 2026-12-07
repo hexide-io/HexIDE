@@ -20,7 +20,6 @@ internal sealed class DriveListBoxComponentClass : FileSystemListBoxComponentCla
     public override string VBTypeName => "VB.DriveListBox";
     public override (int Width, int Height) AddedSize => (1215, 315);
     public override string DesignerDoubleClickEvent => "Change";
-    public override int? RunTimeIssue => 164;
 
     static DriveListBoxComponentClass()
     {

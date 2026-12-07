@@ -155,7 +155,7 @@ public class VBLoader
         }
 
         foreach (var component in TopLevelComponents(element))
-            PlaceComponentTree(component, canvas, canvas, element, OnPlaced);
+            PlaceComponentTree(component, canvas, canvas, element, OnPlaced, program?.Interpreter.BuiltIns.Files);
 
         foreach (var block in element.UnknownChildSubtreeTexts)
             if (RuntimeControlBlock(block, "MSComCtl2.UpDown") is { } upDownBlock)
@@ -868,10 +868,12 @@ public class VBLoader
     /// place inside a Frame's clipped host; the model still records the container so the file round-trips.
     /// </param>
     private static void PlaceComponentTree(ComponentInstance component, Canvas host, Canvas formCanvas, FormDefinition form,
-        Action<ComponentInstance, Control, Canvas>? onPlaced = null)
+        Action<ComponentInstance, Control, Canvas>? onPlaced = null, VbFiles? files = null)
     {
         var componentClass = (ComponentBaseClass)component.BaseClass;
-        var control = componentClass.Instantiate(component);
+        var control = componentClass is FileSystemListBoxComponentClass list && files is not null
+            ? list.InstantiateForRuntime(component, files)
+            : componentClass.Instantiate(component);
         if (control is VBImageList images)
             images.DrawingHandles = AvaloniaInterop.DrawingHandles.For(formCanvas);
         var target = componentClass.IsVisual ? host : formCanvas;
@@ -934,7 +936,7 @@ public class VBLoader
         }
 
         foreach (var child in component.ContainedControls)
-            PlaceComponentTree(child, childHost, formCanvas, form, onPlaced);
+            PlaceComponentTree(child, childHost, formCanvas, form, onPlaced, files);
         if (control is VBSSTab tab)
             component.GetPropertyOrDefault(Components.InBox.SSTabSavedState.Property)?.PlacePages(tab);
     }
@@ -1134,6 +1136,7 @@ public class VBLoader
 
     // The issue tracking a type HexIDE will model: an in-box ActiveX control's (#1082), or the run time of a class it models
     // only at design time, such as a FileListBox carried inside a block it can't create (#164).
+    // Since #164's runtime slice, a carried FileListBox still names its container but no longer names the issue.
     private static int? TrackingIssue(string typeName) =>
         Components.InBox.InBoxComponentClass.IssueFor(typeName)
         ?? BasicProvider.Components.OfType<ComponentBaseClass>()
