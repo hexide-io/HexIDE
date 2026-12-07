@@ -2050,7 +2050,7 @@ public partial class BasicInterpreter : IAntlrErrorListener<IToken>, IAntlrError
         if (await CallBuiltIn(name, flat, currentModule.PrePass.OptionCompareText) is { } result)
             return result.Value is LibraryObject && callerFrames is not null ? AdoptNewTemp(result, callerFrames) : result;
         if (!ignoreMissing)
-            throw new VBCompileErrorException("Sub or Function not defined (" + name + ')');
+            throw new VBSubOrFunctionNotDefinedException(name);
         return null;
     }
 

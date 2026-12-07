@@ -89,29 +89,53 @@ public class DeclareCallTests : BaseVBTestFixture
         AssertDebugLog([new Vb6Value(53L), new Vb6Value("File not found: hexide-nosuch.dll"), new Vb6Value(1L)]);
     }
 
+    // #6407: the corpus smoke runner uses the exception type to recognize a Declare refusal.
+    [Theory]
+    [InlineData("x = NoSuchProc(1)")]
+    [InlineData("NoSuchProc 1")]
+    [InlineData("Call NoSuchProc(1)")]
+    public async Task UndeclaredProcedure_ReportsSameCompileErrorForEachCallForm(string call)
+    {
+        var run = () => Run(call);
+        await run.Should().ThrowAsync<VBSubOrFunctionNotDefinedException>().WithMessage("*Sub or Function not defined (NoSuchProc)*");
+    }
+
     [Theory(Skip = "Off-Windows behavior", SkipWhen = nameof(Windows))]
-    [InlineData("native.dylib")]
-    [InlineData("native.DYLIB")]
-    [InlineData("native.so")]
-    [InlineData("native.SO.6")]
-    public async Task HostLibrary_KeepsRefusal(string library)
+    [InlineData("native.dylib", "NativeCall", "NativeCall")]
+    [InlineData("native.dylib", "Call NativeCall()", "NativeCall")]
+    [InlineData("native.dylib", "x = F()", "F")]
+    [InlineData("native.DYLIB", "NativeCall", "NativeCall")]
+    [InlineData("native.DYLIB", "Call NativeCall()", "NativeCall")]
+    [InlineData("native.DYLIB", "x = F()", "F")]
+    [InlineData("native.so", "NativeCall", "NativeCall")]
+    [InlineData("native.so", "Call NativeCall()", "NativeCall")]
+    [InlineData("native.so", "x = F()", "F")]
+    [InlineData("native.SO.6", "NativeCall", "NativeCall")]
+    [InlineData("native.SO.6", "Call NativeCall()", "NativeCall")]
+    [InlineData("native.SO.6", "x = F()", "F")]
+    public async Task HostLibrary_KeepsRefusal(string library, string call, string name)
     {
         var run = () => Run($"""
             Private Declare Sub NativeCall Lib "{library}" ()
+            Private Declare Function F Lib "{library}" () As Long
             On Error Resume Next
-            NativeCall
+            {call}
             """);
-        await run.Should().ThrowAsync<VBCompileErrorException>().WithMessage("*Sub or Function not defined (NativeCall)*");
+        await run.Should().ThrowAsync<VBSubOrFunctionNotDefinedException>().WithMessage($"*Sub or Function not defined ({name})*");
     }
 
-    [Fact(Skip = "Windows-only refusal", SkipUnless = nameof(Windows))]
-    public async Task Windows_KeepsRefusal()
+    [Theory(Skip = "Windows-only refusal", SkipUnless = nameof(Windows))]
+    [InlineData("Sleep 1", "Sleep")]
+    [InlineData("Call Sleep(1)", "Sleep")]
+    [InlineData("x = GetTickCount()", "GetTickCount")]
+    public async Task Windows_KeepsRefusal(string call, string name)
     {
-        var run = () => Run("""
+        var run = () => Run($"""
             Private Declare Sub Sleep Lib "kernel32" (ByVal milliseconds As Long)
+            Private Declare Function GetTickCount Lib "kernel32" () As Long
             On Error Resume Next
-            Sleep 1
+            {call}
             """);
-        await run.Should().ThrowAsync<VBCompileErrorException>().WithMessage("*Sub or Function not defined (Sleep)*");
+        await run.Should().ThrowAsync<VBSubOrFunctionNotDefinedException>().WithMessage($"*Sub or Function not defined ({name})*");
     }
 }
