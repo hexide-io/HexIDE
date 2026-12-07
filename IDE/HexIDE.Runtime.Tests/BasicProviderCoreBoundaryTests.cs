@@ -125,6 +125,38 @@ public class BasicProviderCoreBoundaryTests
             .Should().NotBeNull();
     }
 
+    // #5810 row 8: the path helpers the Basic provider calls are public in Core, and only those members.
+    [Theory]
+    [InlineData(typeof(LocalPath), nameof(LocalPath.ShareOf))]
+    [InlineData(typeof(LocalPath), nameof(LocalPath.FullPath))]
+    [InlineData(typeof(LocalPath), nameof(LocalPath.RelativePath))]
+    [InlineData(typeof(LocalPath), nameof(LocalPath.ExpandedIfLocal))]
+    [InlineData(typeof(ProjectPathReach), nameof(ProjectPathReach.MayOpen))]
+    [InlineData(typeof(ProjectPathReach), nameof(ProjectPathReach.MayRead))]
+    [InlineData(typeof(RegularFileCheck), nameof(RegularFileCheck.IsKnownIrregular))]
+    public void Path_helpers_the_Basic_provider_calls_are_public(Type type, string method)
+    {
+        type.IsPublic.Should().BeTrue();
+        type.GetMethod(method, BindingFlags.Public | BindingFlags.Static).Should().NotBeNull();
+    }
+
+    [Fact]
+    public void Not_a_regular_file_exception_is_public()
+    {
+        typeof(NotARegularFileException).IsPublic.Should().BeTrue();
+    }
+
+    // The walk reads LocalPath.Attributes, a test seam. LocalPath is public now, so the seam must stay settable only by
+    // Core and its grantees: no public getter or setter.
+    [Fact]
+    public void LocalPath_attributes_seam_is_not_public()
+    {
+        var seam = typeof(LocalPath).GetProperty("Attributes", BindingFlags.Static | BindingFlags.Public | BindingFlags.NonPublic);
+        seam.Should().NotBeNull();
+        seam!.GetMethod!.IsPublic.Should().BeFalse();
+        seam.SetMethod!.IsPublic.Should().BeFalse();
+    }
+
     // #6304 gives both callers a Core helper they can use without the internal grant.
     [Fact]
     public void New_form_client_rectangle_helper_is_public()
@@ -174,37 +206,5 @@ public class BasicProviderCoreBoundaryTests
         typeof(HexIdeProjectSection).IsPublic.Should().BeTrue();
         typeof(HexIdeProjectSection).GetMethod(nameof(HexIdeProjectSection.Lines), BindingFlags.Public | BindingFlags.Static)
             .Should().NotBeNull();
-    }
-
-    // #5810 row 8: the path helpers the Basic provider calls are public in Core, and only those members.
-    [Theory]
-    [InlineData(typeof(LocalPath), nameof(LocalPath.ShareOf))]
-    [InlineData(typeof(LocalPath), nameof(LocalPath.FullPath))]
-    [InlineData(typeof(LocalPath), nameof(LocalPath.RelativePath))]
-    [InlineData(typeof(LocalPath), nameof(LocalPath.ExpandedIfLocal))]
-    [InlineData(typeof(ProjectPathReach), nameof(ProjectPathReach.MayOpen))]
-    [InlineData(typeof(ProjectPathReach), nameof(ProjectPathReach.MayRead))]
-    [InlineData(typeof(RegularFileCheck), nameof(RegularFileCheck.IsKnownIrregular))]
-    public void Path_helpers_the_Basic_provider_calls_are_public(Type type, string method)
-    {
-        type.IsPublic.Should().BeTrue();
-        type.GetMethod(method, BindingFlags.Public | BindingFlags.Static).Should().NotBeNull();
-    }
-
-    [Fact]
-    public void Not_a_regular_file_exception_is_public()
-    {
-        typeof(NotARegularFileException).IsPublic.Should().BeTrue();
-    }
-
-    // The walk reads LocalPath.Attributes, a test seam. LocalPath is public now, so the seam must stay settable only by
-    // Core and its grantees: no public getter or setter.
-    [Fact]
-    public void LocalPath_attributes_seam_is_not_public()
-    {
-        var seam = typeof(LocalPath).GetProperty("Attributes", BindingFlags.Static | BindingFlags.Public | BindingFlags.NonPublic);
-        seam.Should().NotBeNull();
-        seam!.GetMethod!.IsPublic.Should().BeFalse();
-        seam.SetMethod!.IsPublic.Should().BeFalse();
     }
 }
