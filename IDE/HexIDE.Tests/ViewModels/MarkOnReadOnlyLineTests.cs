@@ -83,8 +83,11 @@ public class MarkOnReadOnlyLineTests : IDisposable
         return vm;
     }
 
-    private CodeEditorViewModel OpenForm() =>
-        NewEditor().Initialize(new FormDeserializer().Deserialize(new ProjectDefinition(VBProjectType.EXE, "P"), Frm, NullSink.Instance)!);
+    private CodeEditorViewModel OpenForm()
+    {
+        var project = new ProjectDefinition(VBProjectType.EXE, "P");
+        return NewEditor().Initialize(ProjectFormats.Of(project).ReadForm(project, Frm, null, NullSink.Instance)!);
+    }
 
     private CodeEditorViewModel OpenClass()
     {

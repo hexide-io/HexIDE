@@ -42,8 +42,11 @@ public class CodeWindowTextTests
         "    Total = 0\r\n" +
         "End Function\r\n";
 
-    private static DocumentIdentity Form() =>
-        DocumentIdentity.For(new FormDeserializer().Deserialize(new ProjectDefinition(VBProjectType.EXE, "P"), Frm, NullSink.Instance)!);
+    private static DocumentIdentity Form()
+    {
+        var project = new ProjectDefinition(VBProjectType.EXE, "P");
+        return DocumentIdentity.For(ProjectFormats.Of(project).ReadForm(project, Frm, null, NullSink.Instance)!);
+    }
 
     private static DocumentIdentity Class()
     {

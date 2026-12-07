@@ -140,15 +140,12 @@ A test that reaches the provider only at run time, through the application's com
 | `Projects/WriteAtSaveTests.cs` | split |
 | `Recovery/RecoveryOffersTests.cs` | split |
 | `Recovery/UnsavedWorkCaptureTests.cs` | split |
-| `Serialization/CodeWindowTextTests.cs` | split |
 | `Serialization/MenuPropertyPersistenceTests.cs` | split |
 | `Sidecar/SidecarMigrationTests.cs` | split |
-| `Sidecar/UserSidecarBreakpointTests.cs` | split |
 | `StartupCompositionTests.cs` | split |
 | `TestApp.cs` | split |
 | `TestHelpers.cs` | provider |
 | `TestRunners.cs` | split |
-| `ViewModels/ArrayElementRenameTests.cs` | split |
 | `ViewModels/CodeEditorViewModelTests.cs` | split |
 | `ViewModels/CodeWindowHoldsTheFileTests.cs` | split |
 | `ViewModels/ComponentClassNameTests.cs` | split |
@@ -161,14 +158,12 @@ A test that reaches the provider only at run time, through the application's com
 | `ViewModels/DockFactoryWiringTests.cs` | split |
 | `ViewModels/DocumentModifiedMarkerTests.cs` | split |
 | `ViewModels/EventStubTests.cs` | split |
-| `ViewModels/FindReplaceViewModelTests.cs` | split |
 | `ViewModels/FormProcedureBoxTests.cs` | split |
 | `ViewModels/GuardedFormattingTests.cs` | split |
 | `ViewModels/GuardedWritersTests.cs` | split |
 | `ViewModels/LastPositionTests.cs` | split |
 | `ViewModels/LineMoveUndoTests.cs` | split |
 | `ViewModels/MainViewViewModelTests.cs` | split |
-| `ViewModels/MarkOnReadOnlyLineTests.cs` | split |
 | `ViewModels/MemberAttributesFollowARenameTests.cs` | split |
 | `ViewModels/MenuEditorInteractionTests.cs` | split |
 | `ViewModels/MenuEditorViewModelTests.cs` | split |
@@ -184,5 +179,3 @@ A test that reaches the provider only at run time, through the application's com
 | `ViewModels/RawPropertyRowsTests.cs` | split |
 | `ViewModels/ReadOnlyRegionReaderSeamTests.cs` | split |
 | `ViewModels/ReadOnlyRegionWriterSeamTests.cs` | split |
-| `ViewModels/ReadOnlySectionProviderTests.cs` | split |
-| `ViewModels/SelectionReadoutTests.cs` | split |
