@@ -2,6 +2,7 @@ using Avalonia;
 using Avalonia.Automation;
 using Avalonia.Automation.Peers;
 using Avalonia.Controls;
+using HexIDE.Imaging;
 using HexIDE.Runtime.BuiltinTypes;
 
 namespace HexIDE.Runtime.BuiltinControls;
@@ -73,6 +74,14 @@ public class VBProps
         AvaloniaProperty.RegisterAttached<VBProps, Control, bool>("RDCoreAdditions", inherits: true);
     public static bool GetRDCoreAdditions(AvaloniaObject element) => element.GetValue(RDCoreAdditionsProperty);
     public static void SetRDCoreAdditions(AvaloniaObject element, bool value) => element.SetValue(RDCoreAdditionsProperty, value);
+
+    // The most pixels a control decodes a picture to (#5461). The tight preview limit everywhere, the designer included, and
+    // for a control nothing has placed yet. A running form's client area sets the run limit, which every control under it
+    // inherits. A control whose picture was too large under the preview limit decodes it again when it inherits more.
+    public static readonly AttachedProperty<long> PictureLimitProperty =
+        AvaloniaProperty.RegisterAttached<VBProps, Control, long>("PictureLimit", PictureLimits.Preview, inherits: true);
+    public static long GetPictureLimit(AvaloniaObject element) => element.GetValue(PictureLimitProperty);
+    public static void SetPictureLimit(AvaloniaObject element, long value) => element.SetValue(PictureLimitProperty, value);
 
     // The ScaleMode a container gives the controls on it: the unit a program reads and writes their Left, Top, Width and
     // Height in (#933). Set on the canvas they are placed on: the form's own, and a PictureBox's child host; a Frame has

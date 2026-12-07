@@ -10,6 +10,8 @@
 
     <ItemGroup>
         <PackageReference Include="Avalonia" />
+        <!-- For SkiaSharp's codec, which reads a picture's size from its header before anything is decoded (#5461). -->
+        <PackageReference Include="Avalonia.Skia" />
     </ItemGroup>
 
 </Project>

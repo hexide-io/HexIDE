@@ -44,8 +44,15 @@ internal sealed class ToolbarImage(VBToolbar bar, ToolbarItem item, Button butto
         return (ImageListPictureObject)picture.Value!;
     }
 
-    internal static WriteableBitmap Decode(ImageListPictureObject picture, VBImageList list)
+    /// <summary>
+    /// The picture, decoded, or null when its header claims more pixels than <paramref name="limit"/>, the limit of the
+    /// control drawing it (#5461). Nothing is allocated for such a picture's pixels.
+    /// </summary>
+    internal static WriteableBitmap? Decode(ImageListPictureObject picture, VBImageList list, long limit)
     {
+        if (HexIDE.Imaging.FrxImageHelper.DecodedSize(picture.Payload) is { } size
+            && HexIDE.Imaging.PictureLimits.Exceeds(size, limit))
+            return null;
         using var stream = new MemoryStream(picture.Payload);
         var bitmap = WriteableBitmap.Decode(stream);
         if (!list.useMaskColor) return bitmap;
@@ -89,7 +96,8 @@ internal sealed class ToolbarImage(VBToolbar bar, ToolbarItem item, Button butto
             context.DrawRectangle(shadow, null, new Rect(left + button.Width - 1, top, 1, button.Height));
         }
         if (SelectedPicture() is not { } picture) return;
-        using var bitmap = Decode(picture, SelectedList(button.IsPointerOver)!);
+        using var bitmap = Decode(picture, SelectedList(button.IsPointerOver)!, VBProps.GetPictureLimit(bar));
+        if (bitmap is null) return;
         item.TryGetProperty("Enabled", out var enabled);
         if (!(bool)enabled.Value! && bar.DisabledImageList is null)
         {

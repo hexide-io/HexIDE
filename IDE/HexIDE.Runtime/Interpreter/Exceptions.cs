@@ -240,6 +240,8 @@ public struct VBStandardError
     public static readonly VBStandardError DispatchWrongNumberOfArguments = new(-2147352562, "Wrong number of arguments or invalid property assignment");
     public static readonly VBStandardError DispatchTypeMismatch = new(-2147352571, "Type mismatch");
     public static readonly VBStandardError NoSuchInterfaceSupported = new(-2147467262, "System Error &H80004002 (-2147467262).   No such interface supported ");
+    // E_OUTOFMEMORY, not VB6's own 7: a list index below -1 (#5117), and a picture LoadPicture can't hold (#5461), measured.
+    public static readonly VBStandardError OutOfMemoryHResult = new(-2147024882, "Out of memory");
     public static readonly VBStandardError SearchTextNotFound = new(744, "Search text not found");
     public static readonly VBStandardError ReplacementsTooLong = new(746, "Replacements too long");
     public static readonly VBStandardError OutOfMemory2 = new(31001, "Out of memory");

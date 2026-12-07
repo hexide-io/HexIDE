@@ -353,8 +353,11 @@ public partial class PropertiesToolViewModel : Tool
             path = paths[0];
             var bytes = await File.ReadAllBytesAsync(path);
             var payload = FrxImageHelper.PicturePayload(bytes) ?? bytes;
-            using var bitmap = FrxImageHelper.TryDecodeToAvaloniaBitmap(payload);
-            if (bitmap == null) throw new InvalidDataException();
+            // A picture too large to preview is still a picture, as it is to VB6: it's set, and the designer shows a
+            // placeholder in its place (#5461).
+            var outcome = FrxImageHelper.Decode(payload, PictureLimits.Preview, out var bitmap);
+            bitmap?.Dispose();
+            if (outcome == PictureDecodeOutcome.Undecodable) throw new InvalidDataException();
 
             // The framing is measured in docs/vb6-fidelity-oracle/serialization--file-format-fidelity.md.
             using var stream = new MemoryStream();

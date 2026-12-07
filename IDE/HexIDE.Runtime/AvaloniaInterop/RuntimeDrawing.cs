@@ -579,7 +579,8 @@ internal sealed class RuntimeDrawing
         EnsureSurface();
         var left = Whole((double)xTwips / VBScaleModeExtensions.PixelToTwips);
         var top = Whole((double)yTwips / VBScaleModeExtensions.PixelToTwips);
-        using var image = ToolbarImage.Decode(picture, list);
+        using var image = ToolbarImage.Decode(picture, list, VBProps.GetPictureLimit(owner))
+            ?? throw new NotImplementedException("ListImage.Draw of a picture this large is not implemented (#5461)");
         using var buffer = image.Lock();
         if (buffer.Format != PixelFormat.Bgra8888 && buffer.Format != PixelFormat.Rgba8888)
             throw new NotImplementedException("ListImage.Draw with this pixel format is not implemented (#4915)");

@@ -109,11 +109,12 @@ public class PictureBoxComponentClass : ComponentBaseClass
             throw new NotImplementedException("PictureBox AutoSize for a non-bitmap picture is not measured (#922)");
         if (border is not (ClassicBorderStyle.None or ClassicBorderStyle.Sunken))
             throw new NotImplementedException("PictureBox AutoSize with a flat border is not measured (#922)");
-        using var bitmap = FrxImageHelper.TryDecodeToAvaloniaBitmap(data);
-        if (bitmap is null)
+        // The size a decode would give, read from the header without decoding, so a picture too large to preview still
+        // sizes the control as it does in VB6 (#5461).
+        if (FrxImageHelper.DecodedSize(payload) is not { } pixels)
             return null;
         var extra = border == ClassicBorderStyle.Sunken ? 4 : 0;
-        return new Size(bitmap.PixelSize.Width + extra, bitmap.PixelSize.Height + extra);
+        return new Size(pixels.Width + extra, pixels.Height + extra);
     }
 
     public override bool TryGetChildHost(Control control, [NotNullWhen(true)] out Canvas? host)

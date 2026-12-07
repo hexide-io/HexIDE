@@ -63,6 +63,8 @@ public class VBLoader
         var rdcoreAdditions = program?.Interpreter.RDCoreAdditions ?? false;
         if (rdcoreAdditions)
             VBProps.SetRDCoreAdditions(canvas, true);
+        // And the run's picture limit, looser than the designer's, since the person chose to run this code (#5461).
+        VBProps.SetPictureLimit(canvas, HexIDE.Imaging.PictureLimits.Run);
         // The form's ScaleMode is the unit its controls' positions are read and written in (#933). The .frm holds them
         // in twips whatever it is.
         VBProps.SetScaleMode(canvas, (VBScaleMode)(element.Scale?.Mode ?? (int)VBScaleMode.Twip));
