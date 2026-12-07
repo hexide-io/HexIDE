@@ -417,7 +417,7 @@ public sealed class UserSidecarBreakpointTests : IDisposable
         var projectManager = Substitute.For<IProjectManager>();
         projectManager.LoadedProjects.Returns(new List<ProjectDefinition>());
         var project = MakeSavedProject();
-        var form = new FormDeserializer().Deserialize(project, frm, NullSink.Instance)!;
+        var form = ProjectFormats.Of(project).ReadForm(project, frm, null, NullSink.Instance)!;
         project.AddForm(form);
         var lastOfCode = frm.Split("\r\n").Length - 1;
         lastOfCode.Should().BeGreaterThan(form.Code.Split("\r\n").Length, "the fixture must reach past the code section's count");

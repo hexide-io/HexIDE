@@ -517,8 +517,8 @@ public partial class FindReplaceViewModelTests
         // one the text alone misreads (FormWithCommand1AndABlankLine), so a window that stopped using its prefix
         // would let the replacement into the Begin line, and this test would say so.
         const string file = FormWithCommand1AndABlankLine;
-        var form = new HexIDE.Runtime.Serialization.FormDeserializer()
-            .Deserialize(new ProjectDefinition(VBProjectType.EXE, "P"), file, NullSink.Instance)!;
+        var project = new ProjectDefinition(VBProjectType.EXE, "P");
+        var form = ProjectFormats.Of(project).ReadForm(project, file, null, NullSink.Instance)!;
         var editor = CreateMockEditor("");
         editor.Initialize(form);
         editor.CaretOffset = 0;
