@@ -100,8 +100,13 @@ AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA/w==
 ```
 
 **The record's header, now on two samples.** The first 24 bytes here are
-`18 00 00 0A 00 00 A0 FA E1 59 5F 86 DD 01 80 65 3D 5E 5F 86 DD 01 00 00`, and a compound file (`D0 CF 11 E0 A1 B1 1A E1`)
+`18 00 00 0A 00 00 60 FF 4A 86 5F 86 DD 01 40 D4 BE 8A 5F 86 DD 01 00 00`, and a compound file (`D0 CF 11 E0 A1 B1 1A E1`)
 follows at 0x18.
+
+**Corrected, 2026-12-07.** This page's first version gave `18 00 00 0A 00 00 A0 FA E1 59 5F 86 DD 01 80 65 3D 5E 5F 86
+DD 01 00 00` here. Those are the header bytes of the discarded 15:26 run, not of the `.frx` above, and they sat beside
+this capture's times. A Codex lane's run for #858 found the mismatch by decoding the base64. The base64 and both
+SHA-256s were right throughout. The line above is read from the published bytes.
 
 | Bytes | First capture (#856) | This capture | Reading |
 |---|---|---|---|
@@ -131,6 +136,51 @@ the form saved with Ctrl+S. The `.frx` stayed 2584 bytes (SHA-256
 
 So no save of HexIDE's can match VB6's next save byte for byte, and a round-trip test can only ask for the record as
 read.
+
+**The empty container, saved whole.** #856's section prints only the container's block of its IDE save, so it can't be
+rebuilt as a file. This is VB6's own save of the same hand-written empty container, made earlier in the same session, before
+the embed.
+- **How it was made:** the project was opened in the IDE, with the code window showing and the designer never opened.
+  A comment line, `'probe`, was typed into the code, and the form was saved with Ctrl+S.
+- **What it wrote:** 915 bytes, CRLF, SHA-256 `2abefec58a5735294908f6e42ef1f7bbdb3a7ee93b1d2049e401a92d296b0b73`, and no
+  `.frx`. The folder held none before the save, and none after.
+- **The file:** below, verbatim. It ends with the typed comment and an empty line, and its two `Begin` lines end with a
+  space.
+
+```
+VERSION 5.00
+Begin VB.Form Form1 
+   Caption         =   "Form1"
+   ClientHeight    =   3195
+   ClientLeft      =   60
+   ClientTop       =   345
+   ClientWidth     =   4680
+   LinkTopic       =   "Form1"
+   ScaleHeight     =   3195
+   ScaleWidth      =   4680
+   StartUpPosition =   3  'Windows Default
+   Begin VB.OLE OLE1 
+      AutoActivate    =   0  'Manual
+      Class           =   "Package"
+      DisplayType     =   1  'Icon
+      Height          =   1335
+      Left            =   360
+      OLETypeAllowed  =   1  'Embedded
+      SizeMode        =   1  'Stretch
+      SourceDoc       =   "C:\ole\note.txt"
+      TabIndex        =   0
+      Top             =   240
+      Width           =   2175
+   End
+End
+Attribute VB_Name = "Form1"
+Attribute VB_GlobalNameSpace = False
+Attribute VB_Creatable = False
+Attribute VB_PredeclaredId = True
+Attribute VB_Exposed = False
+'probe
+
+```
 
 **Also seen:**
 - With the container selected, Shift+F10 opened the form's context menu (View Code, Menu Editor..., Lock Controls,
