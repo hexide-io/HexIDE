@@ -26,6 +26,7 @@ using HexIDE.Runtime.Components;
 using HexIDE.Runtime.Debugging;
 using HexIDE.Runtime.ProjectElements;
 using HexIDE.VisualDesigner;
+using HexIDE.Tests.Infrastructure;
 
 namespace HexIDE.Integration.Tests.Views;
 
@@ -174,7 +175,7 @@ public class ActiveFormSaveTests
             File.WriteAllText(path, "before");
             var vm = new RelatedDocumentEditorViewModel(Substitute.For<ILspClient>(), Substitute.For<IWindowManager>(),
                 Substitute.For<ILocalizationService>(), Substitute.For<HexIDE.IDE.ISettingsService>(), editors: null).Initialize(
-                new RelatedDocumentDefinition(new ProjectDefinition(VBProjectType.EXE, "P"), "notes.txt", path));
+                new RelatedDocumentDefinition(new ProjectDefinition(VBProjectType.EXE, "P"), "notes.txt", path)).WritingAnywhere();
             shell.Composition.DocumentDockService.OpenDocument(vm);
             var view = new RelatedDocumentEditorView { DataContext = vm };
             shell.Content.Children.Add(view);

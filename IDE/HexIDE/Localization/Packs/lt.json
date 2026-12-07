@@ -209,6 +209,7 @@
     "Str.Menu.Run.RunWith.Unavailable": "{0} (nepasiekiama)",
     "Str.Menu.Run.StartWith": "Pradėti _tik kartą su",
     "Str.Debug.External.Unsupported": "Ši komanda negalima išoriniame derinimo seanse.",
+    "Str.Dialog.CarriedFile.NoWriteGate": "Nieko neįrašyta. Failas {0} buvo atvertas be patikros, kuri nusprendžia, ar jį galima įrašyti toje vietoje, todėl HexIDE jo neįrašė. Pakeitimai tebėra atverti IDE.",
     "Str.Dialog.SourceEncoding.NothingWritten": "Nieko neįrašyta. {0} naudoja kodų lentelę {1}, kuri negali pateikti „{2}“ ({3}). Šis ženklas yra eilutėje:\n\n{4}\n\nHexIDE kiekvienam failui išlaiko kodų lentelę, kuria jis buvo perskaitytas arba sukurtas, užuot jį konvertavusi. Pakeiskite tekstą ženklais, kuriuos kodų lentelė gali pateikti, arba, jei eilutėje nurodytas failas ar aplankas, pasirinkite tinkamą pavadinimą. Tada bandykite dar kartą. Pakeitimai tebėra atverti IDE.",
     "Str.Dialog.UnsavedMembers.NothingWritten": "Nieko neįrašyta. Projekto {0} faile nebūtų šių failų, nes jie dar niekada nebuvo įrašyti:\n\n{1}\n\nProjekto faile galima nurodyti tik jau įrašytą failą. Įrašykite juos kartu su projektu arba palikite projektą neįrašytą. Pakeitimai tebėra atverti IDE.",
     "Str.Dialog.SourceEncoding.ReadByteForByte": "{0} nepavyko perskaityti šio kompiuterio kodų lentele ({1}), todėl jis atvertas baitas po baito kaip Vakarų Europos (Latin-1) tekstas. Įrašius be pakeitimų bus įrašyti tie patys baitai, tačiau negalima pridėti ženklų, nepriklausančių Latin-1. Kita kodų lentele įrašytas tekstas gali atrodyti iškraipytas.",

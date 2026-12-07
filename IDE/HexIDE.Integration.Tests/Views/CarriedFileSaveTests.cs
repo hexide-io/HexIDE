@@ -11,6 +11,7 @@ using HexIDE.Runtime.ProjectElements;
 using Serilog;
 using Serilog.Core;
 using Serilog.Events;
+using HexIDE.Tests.Infrastructure;
 
 namespace HexIDE.Integration.Tests.Views;
 
@@ -33,8 +34,10 @@ public class CarriedFileSaveTests : IDisposable
     {
         var path = Path.Combine(_dir, "carried.dsr");
         File.WriteAllBytes(path, bytes);
+        // Every case here is about how the editor writes, not where it may, so each lets every write through (#6015).
         return new RelatedDocumentEditorViewModel(Substitute.For<ILspClient>(), _windowManager, _localization, Substitute.For<HexIDE.IDE.ISettingsService>(), editors: null)
-            .Initialize(new RelatedDocumentDefinition(new ProjectDefinition(VBProjectType.EXE, "P"), "carried.dsr", path));
+            .Initialize(new RelatedDocumentDefinition(new ProjectDefinition(VBProjectType.EXE, "P"), "carried.dsr", path))
+            .WritingAnywhere();
     }
 
     private sealed class CapturedLog : ILogEventSink, IDisposable
