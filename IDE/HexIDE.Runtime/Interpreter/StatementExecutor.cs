@@ -3228,9 +3228,13 @@ public partial class StatementExecutor : VB6Visitor<Task<ControlFlow>>, Debuggin
                 throw new VBCompileErrorException("Can't assign or coerce array of fixed-length string or user-defined type to Variant");
             }
             var stored = IntoArray(context) ? interpreter.CopyDeclaredArrayForStore(value) : interpreter.CopyForStore(value);
-            if (IntoArray(context) && stored.Value is VBArray { ElementType: var storedElement } storedArray
-                && storedElement == Vb6Value.ValueType.Object)
-                storedArray.DeclaredClass = (oldLet.Value as VBArray)?.DeclaredClass;
+            if (IntoArray(context) && stored.Value is VBArray storedArray)
+            {
+                var previousArray = oldLet.Value as VBArray;
+                if (storedArray.ElementType == Vb6Value.ValueType.Object)
+                    storedArray.DeclaredClass = previousArray?.DeclaredClass;
+                storedArray.DeclaredEnum = previousArray?.DeclaredEnum;
+            }
             interpreter.ExecutionContext.TryUpdateVariable(currentEnv, identifier, stored);
             // Refcount (Phase 4.2): a Variant slot that held an object and is now overwritten by a scalar drops
             // that reference — release it (no-op unless the old value was an object). The new value is non-object
@@ -5130,10 +5134,15 @@ public partial class StatementExecutor : VB6Visitor<Task<ControlFlow>>, Debuggin
         return null;
     }
 
-    private Vb6Value.ValueType ExtractArrayType(VB6Parser.AsTypeClauseContext clause) =>
-        ObjectArrayClass(clause) is not null
+    private Vb6Value.ValueType ExtractArrayType(VB6Parser.AsTypeClauseContext clause, out string? enumName)
+    {
+        enumName = ArrayEnumName(clause);
+        if (enumName is not null)
+            return new Vb6Value.ValueType(Vb6Value.ValueType.Long, true);
+        return ObjectArrayClass(clause) is not null
             ? new Vb6Value.ValueType(Vb6Value.ValueType.Object, true)
             : ExtractType(clause, true, interpreter.VbaBitness);
+    }
 
     public override async Task<ControlFlow> VisitRedimStmt(VB6Parser.RedimStmtContext context)
     {
@@ -5149,14 +5158,15 @@ public partial class StatementExecutor : VB6Visitor<Task<ControlFlow>>, Debuggin
             if (varOrProcCall?.dictionaryCallStmt() != null)
                 throw new NotImplementedException();
             // `ReDim b(1) As New C1`, each element made on its first use (measured, #435), is an array of objects.
-            var autoNewClass = redim.asTypeClause() is { } newClause && newClause.NEW() != null
-                ? AutoNewClass(newClause) : null;
+            var asClause = redim.asTypeClause();
+            var autoNewClass = asClause?.NEW() != null ? AutoNewClass(asClause) : null;
 
             var variableName = varOrProcCall?.ambiguousIdentifier().CachedText() ?? fieldTarget!.Name;
             RefuseConstantTarget(variableName, "Expected array");
             if (fieldTarget is null)
                 RefuseParamArray(variableName);
 
+            string? enumName = null;
             Vb6Value value;
             if (fieldTarget is not null)
                 value = fieldTarget.Read();
@@ -5171,12 +5181,13 @@ public partial class StatementExecutor : VB6Visitor<Task<ControlFlow>>, Debuggin
                 // A plain ReDim declares a new procedure-local dynamic array, even under Option Explicit (#1495).
                 var elementType = varOrProcCall?.typeHint() is { } hint ? BaseTypeMapper.Map(hint)
                     : currentModule.PrePass.DefaultTypeOf(variableName) ?? Vb6Value.ValueType.EmptyVariant;
-                var arrayType = redim.asTypeClause() is { } clause ? ExtractArrayType(clause)
+                var arrayType = asClause is not null ? ExtractArrayType(asClause, out enumName)
                     : new Vb6Value.ValueType(elementType, true);
-                value = redim.asTypeClause()?.fieldLength() is { } initialLength
+                value = asClause?.fieldLength() is { } initialLength
                     ? new Vb6Value(arrayType).WithArray(FixedLengthString.Array(
                         FixedLengthString.Width(initialLength, currentEnv, interpreter.ExecutionContext.State), null))
                     : new Vb6Value(arrayType);
+                ((VBArray)value.Value!).DeclaredEnum = enumName;
                 interpreter.ExecutionContext.AllocVariable(currentEnv, variableName, value);
                 if (currentEnv.TryGetOwnVariableLocation(variableName, out var localLoc))
                 {
@@ -5207,12 +5218,16 @@ public partial class StatementExecutor : VB6Visitor<Task<ControlFlow>>, Debuggin
             if (varOrProcCall?.typeHint() is { } redimHint && declaredArray
                 && (value.Value as VBArray)?.ElementType != BaseTypeMapper.Map(redimHint))
                 throw new VBCompileErrorException("Type-declaration character does not match declared data type");
-            Vb6Value.ValueType type = redim.asTypeClause() != null ? ExtractArrayType(redim.asTypeClause())
+            var type = asClause is not null ? ExtractArrayType(asClause, out enumName)
                 : declaredArray || value.Type.IsArray ? value.Type
                 : new Vb6Value.ValueType(Vb6Value.ValueType.EmptyVariant, true);
+            var previousArray = value.Value as VBArray;
+            // Enum arrays store Longs, but ReDim As checks the declared enum name too (measured, #6400).
+            var changesElementType = asClause is not null && (type != value.Type
+                || !string.Equals(enumName, previousArray?.DeclaredEnum, StringComparison.OrdinalIgnoreCase));
 
             // A declared Variant array cannot become a String array; a scalar Variant can (#2938, measured).
-            if (!preserve && declaredArray && !variant && redim.asTypeClause() is not null && type != value.Type)
+            if (!preserve && declaredArray && !variant && changesElementType)
                 throw new VBCompileErrorException("Can't change data types of array elements");
 
             var requestedWidth = redim.asTypeClause()?.fieldLength() is { } redimLength
@@ -5246,8 +5261,10 @@ public partial class StatementExecutor : VB6Visitor<Task<ControlFlow>>, Debuggin
                     result = value.WithArray(previous.NewWithBounds(bounds));
                 else
                     result = bounds is null ? new Vb6Value(type) : new Vb6Value(type, bounds);
-                ((VBArray)result.Value!).DeclaredClass = objectClass;
-                ((VBArray)result.Value!).AutoNew = autoNewClass is not null
+                var array = (VBArray)result.Value!;
+                array.DeclaredClass = objectClass;
+                array.DeclaredEnum = asClause is null ? previousArray?.DeclaredEnum : enumName;
+                array.AutoNew = autoNewClass is not null
                     ? new AutoNew(autoNewClass, variableName) : (value.Value as VBArray)?.AutoNew;
                 return result;
             }
@@ -5281,7 +5298,7 @@ public partial class StatementExecutor : VB6Visitor<Task<ControlFlow>>, Debuggin
             if (preserve && redim.asTypeClause() is not null && value.Value is VBArray oldObjects
                 && !string.Equals(objectClass, oldObjects.DeclaredClass, StringComparison.OrdinalIgnoreCase))
                 throw new NotImplementedException("Changing an object array's declared class with ReDim Preserve is not implemented");
-            if (preserve && await TryPreserve(context, value, dimensions, redim.asTypeClause() != null ? type : null, variant))
+            if (preserve && await TryPreserve(context, value, dimensions, changesElementType, variant))
                 continue;
 
             // An upper bound below its lower raises 9, and an array is left erased, typed as it was. Measured: ReDim
@@ -5342,11 +5359,11 @@ public partial class StatementExecutor : VB6Visitor<Task<ControlFlow>>, Debuggin
     /// </list>
     /// </summary>
     private async Task<bool> TryPreserve(VB6Parser.RedimStmtContext context, Vb6Value value, List<(int, int)> dimensions,
-        Vb6Value.ValueType? asType, bool variant)
+        bool changesElementType, bool variant)
     {
         if (value.Value is not VBArray kept)
             throw new VBRunTimeException(context, VBStandardError.TypeMismatch);
-        if (asType is { } named && named != value.Type)
+        if (changesElementType)
         {
             if (variant)
                 throw new VBRunTimeException(context, VBStandardError.TypeMismatch);
@@ -5396,6 +5413,42 @@ public partial class StatementExecutor : VB6Visitor<Task<ControlFlow>>, Debuggin
         }
 
         return default;
+    }
+
+    private string? ArrayEnumName(VB6Parser.AsTypeClauseContext? clause)
+    {
+        if (clause?.type()?.complexType() is not { } element || clause.NEW() != null || clause.fieldLength() != null)
+            return null;
+        var (qualifier, name) = SplitTypeName(element.GetText());
+        var enumName = ResolveDeclaredEnumName(qualifier, name);
+        // ReDim and Dim both resolve a Type before allocating enum elements.
+        return enumName is not null && !interpreter.TryResolveType(name, currentModule, qualifier, out _) ? enumName : null;
+    }
+
+    private bool IsDeclaredEnumType(string? qualifier, string typeName) =>
+        ResolveDeclaredEnumName(qualifier, typeName) is not null;
+
+    private string? ResolveDeclaredEnumName(string? qualifier, string typeName)
+    {
+        if (qualifier is null && interpreter.TryResolveEnum(typeName, currentModule, out _))
+            return typeName;
+        // An IN-BOX enum is a type too: `Dim x As VbMsgBoxResult`, and — unlike a user enum,
+        // where a module-qualified type name is illegal — the LIBRARY may qualify it:
+        // `Dim x As VBA.VbMsgBoxResult` is measured legal. A constant MODULE is not a type,
+        // which is why this asks for an enum specifically: `Dim x As Constants` is illegal in
+        // VB6 ("Automation type not supported"), and falls through to the throw below.
+        if (qualifier is null
+            ? VB6InBoxLibraries.TryEnumType(typeName, out var container)
+            : VB6InBoxLibraries.TryEnumType(qualifier, typeName, out container))
+            return $"{container.Library}.{container.Name}";
+        // A referenced control library's enum is a type as well (#1082): `Dim s As ScrollingConstants`, and
+        // `As MSComctlLib.ScrollingConstants`. Without this the first was an object of a referenced library's
+        // type, Nothing, where VB6's is a Long.
+        foreach (var library in interpreter.BuiltIns.ControlLibraries)
+            if ((qualifier is null || library.Name.Equals(qualifier, StringComparison.OrdinalIgnoreCase))
+                && library.ContainerName(typeName) is { } name)
+                return $"{library.Name}.{name}";
+        return null;
     }
 
     /// <summary>
@@ -5466,6 +5519,15 @@ public partial class StatementExecutor : VB6Visitor<Task<ControlFlow>>, Debuggin
                     value = Vb6Value.Nothing;
                     declaredClass = autoNew;
                 }
+                else if (isArray && ArrayEnumName(asType) is { } enumName)
+                {
+                    // An enum array has Long elements, including after ReDim without an As clause (measured, #6400).
+                    var arrayType = new Vb6Value.ValueType(Vb6Value.ValueType.Long, true);
+                    value = dimensions != null ? new Vb6Value(arrayType, dimensions) : new Vb6Value(arrayType);
+                    var array = (VBArray)value.Value!;
+                    array.DeclaredEnum = enumName;
+                    if (dimensions != null) array.IsDynamic = false;
+                }
                 else if (asType?.type()?.complexType() is { } ct && (!isArray || ObjectArrayClass(asType) is not null) && asType.NEW() == null && asType.fieldLength() == null)
                 {
                     // `Dim e As Employee` — a fresh UDT instance; `Dim x As MyEnum` — a Long; `Dim c As Clock`
@@ -5489,21 +5551,7 @@ public partial class StatementExecutor : VB6Visitor<Task<ControlFlow>>, Debuggin
                         }
                         value = Vb6Value.NewUdt(interpreter.NewUdt(typeName, qualifier: qualifier, from: currentModule));
                     }
-                    else if (qualifier is null && interpreter.TryResolveEnum(typeName, currentModule, out _))
-                        value = new Vb6Value(0L);
-                    // An IN-BOX enum is a type too: `Dim x As VbMsgBoxResult`, and — unlike a user enum,
-                    // where a module-qualified type name is illegal — the LIBRARY may qualify it:
-                    // `Dim x As VBA.VbMsgBoxResult` is measured legal. A constant MODULE is not a type,
-                    // which is why this asks for an enum specifically: `Dim x As Constants` is illegal in
-                    // VB6 ("Automation type not supported"), and falls through to the throw below.
-                    else if (qualifier is null
-                             ? VB6InBoxLibraries.TryEnumType(typeName, out _)
-                             : VB6InBoxLibraries.TryEnumType(qualifier, typeName, out _))
-                        value = new Vb6Value(0L);
-                    // A referenced control library's enum is a type as well (#1082): `Dim s As ScrollingConstants`, and
-                    // `As MSComctlLib.ScrollingConstants`. Without this the first was an object of a referenced library's
-                    // type, Nothing, where VB6's is a Long.
-                    else if (IsControlLibraryEnum(qualifier, typeName))
+                    else if (IsDeclaredEnumType(qualifier, typeName))
                         value = new Vb6Value(0L);
                     else if (interpreter.ProjectClassFor(typeName) is { } classMod)
                     {
@@ -6432,15 +6480,6 @@ public partial class StatementExecutor : VB6Visitor<Task<ControlFlow>>, Debuggin
 
         var name = parts[^1];
         return i < parts.Length - 1 ? (parts[^2], name) : (null, name);
-    }
-
-    private bool IsControlLibraryEnum(string? qualifier, string typeName)
-    {
-        foreach (var library in interpreter.BuiltIns.ControlLibraries)
-            if ((qualifier is null || library.Name.Equals(qualifier, StringComparison.OrdinalIgnoreCase))
-                && library.ContainerName(typeName) is not null)
-                return true;
-        return false;
     }
 
     private static void CollectLineHeads(VB6Parser.BlockContext block, VB6Parser.BlockStmtContext[] stmts,

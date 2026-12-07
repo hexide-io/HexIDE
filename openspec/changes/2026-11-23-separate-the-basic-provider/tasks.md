@@ -34,8 +34,11 @@ Each slice removes its rows from the guard's list. Sizes and owners are in the p
   then becomes Debug-only, and goes at 3.3: since 3.1.5 the provider registers the server, but its composition still
   finds it in Desktop's output, which the reference fills with `HexIDE.VbLspServer`'s .exe, .dll, .deps.json and two
   runtimeconfig files (a Debug build, measured 2026-12-03; #6215). Core's internals
-  grant to `HexIDE.Runtime` goes in 3.1, after 2.12, as 2.12's note says; its grants to `HexIDE.Runtime.Tests` and
-  `HexIDE.Runtime.Integration.Tests` are expected to go with it, but that isn't measured. The IDE test projects'
+  grant to `HexIDE.Runtime` went in 3.1.7 (#6415), after 2.12, as 2.12's note says. Its grants to `HexIDE.Runtime.Tests`
+  and `HexIDE.Runtime.Integration.Tests` were expected to go with it. Measured on #6415's change: without its grant,
+  `HexIDE.Runtime.Integration.Tests` builds with no errors. `HexIDE.Runtime.Tests` gives 1 error, and then 63 naming five
+  more Core internals once that one is public; that probe stopped short of a fixed point. Whether either grant goes is a
+  separate decision. The IDE test projects'
   references into the provider, `HexIDE.Tests` and `HexIDE.Integration.Tests` to `HexIDE.Runtime` and
   `HexIDE.Standalone`, and the provider's internals grants to both, go in 3.1b. As first worded, "only the composition
   point's rows", it couldn't close in phase 2. Corrected on 2026-12-01 (#3411 issuecomment-7314177649; the bridge is

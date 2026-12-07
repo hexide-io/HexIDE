@@ -98,6 +98,9 @@ public sealed class ControlArrayGroup : ICSharpProxy, ICSharpPropertyBag
         if (template is not { } tmpl || !hosts.TryGetValue(templateIndex, out var parent))
             throw new VBRunTimeException(VBStandardError.CantLoadOrUnloadThisObject);      // 361 (defensive)
 
+        if (tmpl.BaseClass is FileSystemListBoxComponentClass)
+            throw new NotImplementedException("Load of a filesystem list box array element is not implemented (#164).");
+
         if (elements[templateIndex] is not (VBUserControl or VBLine))
         {
             var snapshot = new ComponentInstance(tmpl.BaseClass, Name);

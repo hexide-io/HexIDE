@@ -44,7 +44,8 @@ public static class AvaloniaMethodsInteroperability
 
     private static Method? ResolveMethod(Control control, string name)
     {
-        if (control is ItemsControl && ListMethods.TryGetValue(name, out var listMethod)) return listMethod;
+        if (control is ItemsControl && !FileSystemListMembers.IsFileSystemList(control)
+            && ListMethods.TryGetValue(name, out var listMethod)) return listMethod;
         if (CommonMethods.TryGetValue(name, out var method)
             && !(name.Equals("ZOrder", StringComparison.OrdinalIgnoreCase) && control is Window)
             && !(name.Equals("SetFocus", StringComparison.OrdinalIgnoreCase) && FormRoot.View(control) is null && !control.Focusable))
