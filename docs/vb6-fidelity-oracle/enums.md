@@ -275,3 +275,37 @@ Each caller set its variable to 1 and printed it after the call: 42 if the varia
 procedure.
 
 **In HexIDE.** #6378.
+
+## An array declared with an enum type is a Long array (2026-12-07, #6400, `/make`, native and p-code, SP6)
+
+**Asked because** HexIDE declared `Dim a(2) As MyEnum` as a Variant array, while row 6b above found that VB6 shares
+such an element with a `Long` parameter. A Variant element passed there would be "ByRef argument type mismatch", so
+VB6's element can't be a Variant. Its type, and what a store does, hadn't been read (#6400).
+
+**The probe.** As in the section above: one Standard EXE per row, each a `Module1` with `Sub Main` and the same
+declarations, built with `/make` as native code and as p-code on a clone of the oracle guest (VB6.EXE 6.00.9782). Each
+build was run and wrote its line to a file. `Sub P(e As MyEnum)` and `Sub Q(n As Long)` each store 42 into their
+parameter.
+
+| Row | The code | Native | P-code |
+|---|---|---|---|
+| X1 | `Dim a(2) As MyEnum`, then print `TypeName(a(1))`, `TypeName(a)` and `VarType(a(1))` | `Long Long() 3` | `Long Long() 3` |
+| X2 | `Dim a(2) As MyEnum`, `a(1) = 2.6`, then print `a(1)` and `TypeName(a(1))` | `3 Long` | `3 Long` |
+| X3 | `Dim a() As MyEnum`, `ReDim a(2)`, `a(1) = 1`, `Q a(1)`, then print `a(1)` and `TypeName(a)` | `42 Long()` | `42 Long()` |
+| X4 | `Dim a(2) As MyEnum`, `a(1) = 1`, `P a(1)`, then print `a(1)` | `42` | `42` |
+| X5 | `Dim a(2) As MyEnum`, `On Error Resume Next`, `a(1) = 3000000000#`, then print `Err.Number` and `a(1)` | `6 0` | `6 0` |
+
+Every row built, and native and p-code agreed on each.
+
+**What the rows settle:**
+- **An array declared with an enum type is a Long array.** Its elements' `TypeName` is `Long` and `VarType` 3, and the
+  array's `TypeName` is `Long()`. A dynamic array redimensioned with `ReDim` is the same.
+- **A store into an element converts as a store into a Long does:** 2.6 is rounded to 3, and 3000000000 raises error 6,
+  "Overflow", leaving the element at 0.
+- **An element is passed shared** to a `Long` parameter and to a parameter of its own enum type, so the callee's store
+  reaches it.
+
+**Not measured:** a module-level or `Public` array, a `Static` one, an array field of a `Type`, and `ReDim` with
+`As MyEnum`.
+
+**In HexIDE.** #6400.

@@ -636,6 +636,7 @@ added afterwards.
 - [An Enum member whose bracketed name holds a dot (2026-11-28, #5833, SP6)](enums.md#an-enum-member-whose-bracketed-name-holds-a-dot-2026-11-28-5833-sp6)
 - [What a bracketed Enum member holds, and what reading it gives (2026-11-30, #5833, SP6)](enums.md#what-a-bracketed-enum-member-holds-and-what-reading-it-gives-2026-11-30-5833-sp6)
 - [An enum and Long passed ByRef: one type to the compiler (2026-12-07, #6378, `/make`, native and p-code, SP6)](enums.md#an-enum-and-long-passed-byref-one-type-to-the-compiler-2026-12-07-6378-make-native-and-p-code-sp6)
+- [An array declared with an enum type is a Long array (2026-12-07, #6400, `/make`, native and p-code, SP6)](enums.md#an-array-declared-with-an-enum-type-is-a-long-array-2026-12-07-6400-make-native-and-p-code-sp6)
 - [Module scope for Types and Enums (2026-09-03)](module-scope-for-types-and-enums.md#module-scope-for-types-and-enums-2026-09-03)
 - [What the corpus PRINTS, not just whether it parses (2026-09-03)](what-the-corpus-prints-not-just-whether-it-parses.md#what-the-corpus-prints-not-just-whether-it-parses-2026-09-03)
 - [`Select Case` layout — colons, blank lines, and continuations (2026-09-03)](select-case-layout--colons-blank-lines-and-continuations.md#select-case-layout--colons-blank-lines-and-continuations-2026-09-03)
