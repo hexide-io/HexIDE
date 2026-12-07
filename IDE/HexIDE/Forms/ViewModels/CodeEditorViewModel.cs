@@ -1632,9 +1632,11 @@ public partial class CodeEditorViewModel : BaseEditorWindowViewModel, ISearchabl
         if (refreshingObjectNames) return;
         RefreshProcedureNames();
         if (syncingFromCaret || newValue is null || newValue == GeneralObject ||
-            formDefinition?.Components.FirstOrDefault()?.BaseClass.VBTypeName is not ("VB.Form" or "VB.UserControl") ||
+            formDefinition?.Components.FirstOrDefault() is not { } root ||
             FindComponent(newValue) is not { } component ||
             !component.BaseClass.VBTypeName.StartsWith("VB.", StringComparison.OrdinalIgnoreCase)) return;
+        if (root.BaseClass.VBTypeName is not ("VB.Form" or "VB.UserControl") &&
+            !(root.BaseClass.VBTypeName == "VB.MDIForm" && ReferenceEquals(component, root))) return;
 
         string? eventName = null;
         var handler = -1;

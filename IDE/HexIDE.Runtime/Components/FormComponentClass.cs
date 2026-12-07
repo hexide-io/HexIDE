@@ -187,7 +187,7 @@ public class FormComponentClass : ComponentBaseClass, IComponentMemberTable, IDe
 
     // The Procedure box's order and stub arguments, measured in VB6 SP6 (#6341):
     // docs/vb6-fidelity-oracle/a-forms-procedure-box.md.
-    private static readonly IReadOnlyList<EventClass> RootEvents =
+    internal static readonly IReadOnlyList<EventClass> RootEvents =
     [
         new EventClass("Activate"),
         ClickEvent,

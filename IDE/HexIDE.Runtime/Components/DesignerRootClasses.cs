@@ -114,7 +114,7 @@ public sealed class PropertyPageRootClass : FormComponentClass
 }
 
 /// <summary>
-/// An MDI form carried for code editing and lossless saving (#5313). Its designer, runtime and event list are not implemented.
+/// An MDI form carried for code editing and lossless saving (#5313). Its designer and runtime are not implemented.
 /// </summary>
 internal sealed class MDIFormRootClass : FormComponentClass
 {
@@ -123,7 +123,10 @@ internal sealed class MDIFormRootClass : FormComponentClass
     internal static readonly PropertyClass<SourceText?> Source =
         new("(MDISource)", "The preserved MDI header and the records its offsets address.", PropertyCategory.Internal);
 
-    private MDIFormRootClass() : base([], []) { }
+    // The Procedure box has the form's events minus six, in the same order (VB6 SP6, #6261).
+    // docs/vb6-fidelity-oracle/an-mdiforms-events-and-the-procedures-they-write.md.
+    private MDIFormRootClass() : base([], RootEvents.Where(ev =>
+        ev.Name is not ("GotFocus" or "KeyDown" or "KeyPress" or "KeyUp" or "LostFocus" or "Paint")).ToArray()) { }
 
     public override string Name => "MDIForm";
     public override string VBTypeName => "VB.MDIForm";

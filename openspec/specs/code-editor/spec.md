@@ -824,7 +824,7 @@ A menu SHALL offer `Click` as its only event, so the Object box opens or writes 
 
 #### Scenario: A choice outside automatic event navigation (#6261)
 - **WHEN** the developer selects an object with no declared events, an ActiveX control,
-  or any object in a PropertyPage or MDIForm code window
+  any object in a PropertyPage code window, or a control in an MDIForm code window
 - **THEN** the code window leaves the text and caret alone
 
 ### Requirement: Down opens a closed Object or Procedure box
@@ -1461,3 +1461,23 @@ document change, or text failing a supplied `wordPattern`, retaining edits alrea
 #### Scenario: Stop linking
 - **WHEN** the developer presses Escape or moves outside the linked ranges
 - **THEN** later typing changes only the edited occurrence
+
+### Requirement: The MDIForm root opens and writes event procedures
+
+With `MDIForm` chosen in a `VB.MDIForm` code window's Object box, the Procedure box SHALL list the 25 events
+in the measured order from `Activate` to `Unload`. Each Procedure box choice SHALL open its handler or use the
+shared stub writer with the measured parameters. [VB6 SP6 measurements](../../../docs/vb6-fidelity-oracle/an-mdiforms-events-and-the-procedures-they-write.md) (#6261).
+
+#### Scenario: The MDIForm root has no handler
+- **WHEN** the developer chooses `MDIForm` in the Object box
+- **THEN** the code window writes `Private Sub MDIForm_Load()` with an empty body
+- **AND** the Procedure box shows `Load` and the caret is on the blank body line
+
+#### Scenario: The MDIForm root has existing handlers
+- **WHEN** the developer chooses `MDIForm` in the Object box
+- **THEN** the code window selects the first existing handler by event name, ignoring case, without changing the text
+- **AND** the Procedure box shows that event and the caret is at the end of its declaration line
+
+#### Scenario: Choosing OLEDragOver
+- **WHEN** the developer chooses `OLEDragOver` for `MDIForm` in the Procedure box and its handler is absent
+- **THEN** the code window writes `Private Sub MDIForm_OLEDragOver(Data As DataObject, Effect As Long, Button As Integer, Shift As Integer, X As Single, Y As Single, State As Integer)` with an empty body
