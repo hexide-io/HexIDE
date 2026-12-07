@@ -168,13 +168,19 @@ public class FormControlsTests
         """;
 
     /// <summary>Run a program whose startup form is <paramref name="designer"/> with <paramref name="load"/> as its Form_Load.</summary>
-    private static (List<string> Printed, List<Exception> Errors) Run(string load, string designer = Designer)
+    private static (List<string> Printed, List<Exception> Errors) Run(string load, string designer = Designer, string? moduleCode = null)
     {
         var project = new ProjectDefinition(VBProjectType.EXE, "P");
         var code = "Option Explicit\r\nPrivate Sub Form_Load()\r\n" + load + "\r\nEnd Sub\r\n";
         var form1 = new FormDeserializer().Deserialize(project, (designer + code).ReplaceLineEndings("\r\n"), new NullSink())!;
         project.AddForm(form1);
         project.AddForm(new FormDeserializer().Deserialize(project, Form2.ReplaceLineEndings("\r\n"), new NullSink())!);
+        if (moduleCode is not null)
+        {
+            var module = new ModuleDefinition(project, "Module1", ModuleKind.StandardModule);
+            module.UpdateCode(moduleCode.ReplaceLineEndings("\r\n"));
+            project.AddModule(module);
+        }
 
         var printed = new List<string>();
         var errors = new List<Exception>();
@@ -219,9 +225,9 @@ public class FormControlsTests
             Dispatcher.UIThread.RunJobs();
     }
 
-    private static List<string> Printed(string load, string designer = Designer)
+    private static List<string> Printed(string load, string designer = Designer, string? moduleCode = null)
     {
-        var (printed, errors) = Run(load, designer);
+        var (printed, errors) = Run(load, designer, moduleCode);
         errors.Should().BeEmpty();
         return printed;
     }
@@ -307,6 +313,49 @@ public class FormControlsTests
             """);
 
         printed.Should().Equal("False");
+    }
+
+    // #6404: vb6.exe 6.00.9782 counts both TextBoxes when Me is passed as Object.
+    [AvaloniaFact]
+    public void For_Each_over_a_form_passed_as_Object_counts_its_controls()
+    {
+        const string designer = """
+            VERSION 5.00
+            Begin VB.Form Form1
+               Begin VB.TextBox Text1
+                  TabIndex        =   0
+               End
+               Begin VB.TextBox Text2
+                  TabIndex        =   1
+               End
+            End
+            Attribute VB_Name = "Form1"
+
+            """;
+        Printed("""
+            Debug.Print CStr(CountControls(Me))
+            Debug.Print CStr(Controls.Count)
+            """, designer, """
+            Public Function CountControls(ByVal target As Object) As Long
+                Dim item As Object
+                For Each item In target
+                    CountControls = CountControls + 1
+                Next
+            End Function
+            """).Should().Equal("2", "2");
+    }
+
+    [AvaloniaFact]
+    public void For_Each_over_a_single_control_reports_the_supported_collections()
+    {
+        var (_, errors) = Run("""
+            Dim c As Object
+            For Each c In Command1
+            Next
+            """);
+
+        errors.Should().ContainSingle().Which.Should().BeOfType<NotImplementedException>()
+            .Which.Message.Should().Be("For Each over this object is not supported yet: it walks arrays, a Collection, a control array, a form or its Controls, Forms, TabStrip Tabs, ImageList Images and a class's own enumerator.");
     }
 
     // ── Item ─────────────────────────────────────────────────────────────────────────────────────────────

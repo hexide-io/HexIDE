@@ -1227,6 +1227,17 @@ public partial class StatementExecutor : VB6Visitor<Task<ControlFlow>>, Debuggin
         try
         {
             collection = await expressionExecutor.EvaluateValueFast(context.implicitCallStmt_InStmt());
+            // #6404: a form passed as Object enumerates its Controls collection.
+            if (collection.Value is VbObject { ClassDef.Kind: InterpreterModuleKind.Form } form)
+            {
+                var formControls = await interpreter.Loading(form, static f =>
+                {
+                    f.BuiltInMembersFor("Controls");
+                    return f.Controls;
+                });
+                if (formControls is not null)
+                    collection = new Vb6Value(formControls);
+            }
         }
         catch (VBRunTimeException ex) when (ResumesNext)
         {
@@ -1361,7 +1372,7 @@ public partial class StatementExecutor : VB6Visitor<Task<ControlFlow>>, Debuggin
                 VbCollectionEnumerator => new VBRunTimeException(context, VBStandardError.TypeMismatch),
                 null when collection.Type == Vb6Value.ValueType.Object => new VBRunTimeException(context, VBStandardError.ObjectRequired),
                 VbObject or Avalonia.Controls.Control or ICSharpProxy => throw new NotImplementedException(
-                    "For Each over this object, such as a control array, is not supported yet: only arrays, a Collection, a form's Controls and Forms are."),
+                    "For Each over this object is not supported yet: it walks arrays, a Collection, a control array, a form or its Controls, Forms, TabStrip Tabs, ImageList Images and a class's own enumerator."),
                 _ => new VBRunTimeException(context, VBStandardError.TypeMismatch),
             };
             // P-code and the IDE skip Next with a failed For Each over Nothing when it directly follows
