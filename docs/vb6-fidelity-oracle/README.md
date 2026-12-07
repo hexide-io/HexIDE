@@ -1066,6 +1066,7 @@ added afterwards.
 - [What VB6's save writes for an SSTab drawn in the designer (2026-11-21, #2696, design-time, IDE, SP6)](in-box-controls-the-sstab.md#what-vb6s-save-writes-for-an-sstab-drawn-in-the-designer-2026-11-21-2696-design-time-ide-sp6)
 - [A control assigned to an SSTab's TabPicture (2026-11-16, #3426, SP6 native and p-code)](a-control-assigned-to-an-sstabs-tabpicture.md#a-control-assigned-to-an-sstabs-tabpicture-2026-11-16-3426-sp6-native-and-p-code)
 - [An SSTab's tab lists that name control-array elements (2026-12-07, #6402, SP6 native and p-code, and the IDE's save)](an-sstabs-tab-lists-that-name-control-array-elements.md#an-sstabs-tab-lists-that-name-control-array-elements-2026-12-07-6402-sp6-native-and-p-code-and-the-ides-save)
+- [VB6's save of a tab list: an unresolved name beside names that resolve, and the order it writes (2026-12-07, #6456, the IDE's save, SP6)](an-sstabs-tab-lists-that-name-control-array-elements.md#vb6s-save-of-a-tab-list-an-unresolved-name-beside-names-that-resolve-and-the-order-it-writes-2026-12-07-6456-the-ides-save-sp6)
 - [A control's Enabled inside a disabled container (2026-10-27)](a-controls-enabled-inside-a-disabled-container.md#a-controls-enabled-inside-a-disabled-container-2026-10-27)
 - [In-box controls: the MSFlexGrid (2026-10-27, #1099)](in-box-controls-the-msflexgrid.md#in-box-controls-the-msflexgrid-2026-10-27-1099)
 - [In-box controls: the RichTextBox (2026-10-27, #1100)](in-box-controls-the-richtextbox.md#in-box-controls-the-richtextbox-2026-10-27-1100)
