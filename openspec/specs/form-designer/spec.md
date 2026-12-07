@@ -223,9 +223,19 @@ sizes SHALL retain existing behaviour within the typed position bounds below. Ne
 The Properties window and `set_control_property` SHALL check typed Left, Top, Width and Height as
 Single-precision twips. For non-twips scales, the check SHALL use the twips represented by the
 provider's converted pixels. Accepted values SHALL be converted using the registered scale rules and
-clamped to −16384 through 16383 pixels for Left and Top, or 0 through 16383 pixels for Width and Height.
+clamped by default to −16384 through 16383 pixels for Left and Top, or 0 through 16383 pixels for Width and Height.
 For a form's own Left and Top the clamp SHALL apply to the typed outer position before the frame is added.
 A successful typed edit to either form property SHALL set StartUpPosition to Manual.
+
+For a twips form's own Width and Height, the upper bound SHALL apply to the typed outer size before subtracting the frame.
+The bound SHALL be the primary screen's width or height in whole device-independent pixels, at 15 twips per pixel.
+With no screen available, the designer SHALL retain the 16383-pixel bound on the client size.
+A form whose ScaleMode is not twips keeps that bound too, pending measurement (#6434).
+Neither edit SHALL change StartUpPosition. The row SHALL show the accepted outer size.
+The save SHALL write the corresponding whole-pixel client and scale measurements for typed edits on a twips form.
+The same exponent format as for ClientLeft and ClientTop SHALL apply to large ClientWidth and ClientHeight values on
+a twips form. Primary-screen selection, DPI handling, and that exponent spelling are HexIDE choices.
+[VB6 SP6 measurements on a second screen size](../../../docs/vb6-fidelity-oracle/a-forms-width-and-height-on-a-second-screen-size.md) (#6140).
 
 For a control's position or size of 100000 through 999999 whole twips in magnitude, the designer
 SHALL save edited values with six significant digits, trailing zeros kept, and a lowercase `e5`.
@@ -259,6 +269,30 @@ and ClientTop values. A form with Manual startup SHALL be saved without a StartU
 - **WHEN** Left `300000` or Top `-300000` is entered and the form is saved
 - **THEN** the row shows `2.45745e5` for Left or `-2.45760e5` for Top
 - **AND** the save writes `ClientLeft = 2.45865e5` or `ClientTop = -2.45295e5`, respectively, and omits StartUpPosition
+
+#### Scenario: A form's outer size exceeds a 1920 by 1200 screen
+
+- **GIVEN** a twips form with a frame of 240 twips across and 585 down, and StartUpPosition set to Windows Default
+- **AND** the primary screen is 1920 by 1200
+- **WHEN** Width or Height is entered as `300000` or `2147483520` and the form is saved
+- **THEN** the row shows `28800` for Width or `18000` for Height without a dialog
+- **AND** the save writes `ClientWidth = 28560` or `ClientHeight = 17415` with the corresponding scale measurement
+- **AND** the save retains StartUpPosition
+
+#### Scenario: A form's outer size exceeds a 1280 by 1024 screen
+
+- **GIVEN** a twips form with a frame of 240 twips across and 585 down, and StartUpPosition set to Windows Default
+- **AND** the primary screen is 1280 by 1024
+- **WHEN** Width or Height is entered as `300000` and the form is saved
+- **THEN** the row shows `19200` for Width or `15360` for Height without a dialog
+- **AND** the save writes `ClientWidth = 18960` or `ClientHeight = 14775` with the corresponding scale measurement
+- **AND** the save retains StartUpPosition
+
+#### Scenario: A form's accepted outer size is between whole pixels
+
+- **GIVEN** a twips form with a frame of 585 twips down
+- **WHEN** Height is entered as `4000` and the form is saved
+- **THEN** the row shows `4000` and the save writes `ClientHeight = 3420` with the corresponding scale measurement
 
 #### Scenario: The Single is outside the signed Long range
 

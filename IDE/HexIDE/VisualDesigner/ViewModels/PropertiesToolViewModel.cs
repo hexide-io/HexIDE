@@ -33,6 +33,8 @@ public partial class PropertiesToolViewModel : Tool
 {
     private sealed class PositionOverflowException(string message) : Exception(message);
 
+    internal Func<(PixelSize Bounds, double Scaling)?> PrimaryScreen { get; init; } = DesignerClassCalls.PrimaryScreen;
+
     public IEventBus EventBus { get; }
     private readonly IWindowManager windowManager;
     private readonly ILocalizationService localization;
@@ -557,7 +559,7 @@ public partial class PropertiesToolViewModel : Tool
         };
         if (units is not { } shown)
             return value;
-        var (pixels, refusal, bounded) = DesignerClassCalls.BoundedPositionPixels(form, instance, property, shown);
+        var (pixels, refusal, bounded) = DesignerClassCalls.BoundedPositionPixels(form, instance, property, shown, PrimaryScreen);
         clamped = bounded.HasValue;
         return refusal switch
         {

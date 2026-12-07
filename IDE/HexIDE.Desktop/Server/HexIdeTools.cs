@@ -25,6 +25,8 @@ namespace HexIDE.Desktop.Server;
 [McpServerToolType]
 internal sealed class HexIdeTools(IdeContext ctx, IHttpContextAccessor? httpContextAccessor = null)
 {
+    internal Func<(PixelSize Bounds, double Scaling)?> PrimaryScreen { get; init; } = DesignerClassCalls.PrimaryScreen;
+
     [McpServerTool(Name = "get_project_info")]
     [Description("Returns the startup project's name, path, and lists of forms, modules and carried files (RelatedDoc entries), and in 'projects' the same for every loaded project, each with 'isStartup'. With a project group open the top-level fields describe only the startup project, so read 'projects' for the rest; 'note' says when the top-level fields are not the whole picture, including when nothing is loaded or no startup project is set. It also names projects with no chosen home, even when a working-copy path exists: Save Project asks where to put them. Each project reports its own projectFile. Open archive projects are also in projects, with their container path and entries (folders and hidden entries included): /-separated, percent-escaped name segments, matched exactly by open_file. entryUris pairs each path with its opaque URI. Office documents also appear as read-only containers; their VBA modules reach language servers by export extension as project members. Project-backed .twin sources are editable; other archive entries are read-only. Available twinBASIC text previews reach servers claiming their extensions under opaque archive-entry: URIs; use the container path as project to disambiguate.")]
     public async Task<ProjectInfoResult> GetProjectInfoAsync(CancellationToken ct)
@@ -848,7 +850,8 @@ internal sealed class HexIdeTools(IdeContext ctx, IHttpContextAccessor? httpCont
             // twips (#1636). The model holds pixels, and the positions service converts (#5758).
             if (DesignerClassCalls.IsPosition(propClass) && parsed is double shownPosition)
             {
-                var (pixels, positionRefusal, clampedTo) = DesignerClassCalls.BoundedPositionPixels(form, control, propClass, shownPosition);
+                var (pixels, positionRefusal, clampedTo) = DesignerClassCalls.BoundedPositionPixels(
+                    form, control, propClass, shownPosition, PrimaryScreen);
                 if (pixels is not { } positionPixels)
                 {
                     var reason = positionRefusal switch
@@ -941,8 +944,12 @@ internal sealed class HexIdeTools(IdeContext ctx, IHttpContextAccessor? httpCont
                       + $"of array '{control.GetPropertyOrDefault(VBProperties.NameProperty)}'; address it as {PropertyText.AddressedName(control)}."
                     : $"'{PropertyText.AddressedName(control)}' is now a plain control (Index cleared).";
             foreach (var change in consequences)
+            {
+                if (change.Property.Category == PropertyCategory.Internal)
+                    continue;
                 stored += $" Its {change.Property.Name} is now {PropertyText.Display(change.After)}, was "
                           + $"{PropertyText.Display(change.Before)}, as VB6's designer changes it with {propClass.Name.Trim('(', ')')}.";
+            }
             if (leaves is { Others: > 0 } left && !string.Equals(before as string, parsed as string, StringComparison.OrdinalIgnoreCase))
                 stored += $" It was {before}({left.Index}), and has left that array, whose other {left.Others} "
                           + $"element{(left.Others == 1 ? "" : "s")} keep the name. It keeps Index {left.Index}, so naming it "
