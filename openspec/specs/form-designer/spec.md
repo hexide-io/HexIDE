@@ -227,15 +227,19 @@ clamped by default to −16384 through 16383 pixels for Left and Top, or 0 throu
 For a form's own Left and Top the clamp SHALL apply to the typed outer position before the frame is added.
 A successful typed edit to either form property SHALL set StartUpPosition to Manual.
 
-For a twips form's own Width and Height, the upper bound SHALL apply to the typed outer size before subtracting the frame.
+For a form's own Width and Height in any ScaleMode, the upper bound SHALL apply to the typed outer size before subtracting the frame.
 The bound SHALL be the primary screen's width or height in whole device-independent pixels, at 15 twips per pixel.
 With no screen available, the designer SHALL retain the 16383-pixel bound on the client size.
-A form whose ScaleMode is not twips keeps that bound too, pending measurement (#6434).
 Neither edit SHALL change StartUpPosition. The row SHALL show the accepted outer size.
-The save SHALL write the corresponding whole-pixel client and scale measurements for typed edits on a twips form.
-The same exponent format as for ClientLeft and ClientTop SHALL apply to large ClientWidth and ClientHeight values on
-a twips form. Primary-screen selection, DPI handling, and that exponent spelling are HexIDE choices.
+The save SHALL write the corresponding whole-pixel client and scale measurements for typed edits.
+The same exponent format as for ClientLeft and ClientTop SHALL apply to large ClientWidth and ClientHeight values.
+Primary-screen selection, DPI handling, and that exponent spelling are HexIDE choices.
 [VB6 SP6 measurements on a second screen size](../../../docs/vb6-fidelity-oracle/a-forms-width-and-height-on-a-second-screen-size.md) (#6140).
+
+For a User form with a declared scale value and a nonzero loaded client size on an axis, the save SHALL multiply the
+loaded scale value by the ratio of the saved client size to the loaded client size when that axis changes, and round
+the result to six significant digits. The scale value for an unchanged axis SHALL keep its loaded value.
+[VB6 SP6 measurements for Pixel and User forms](../../../docs/vb6-fidelity-oracle/a-forms-width-and-height-when-its-scalemode-is-pixel-or-user.md) (#6434).
 
 For a control's position or size of 100000 through 999999 whole twips in magnitude, the designer
 SHALL save edited values with six significant digits, trailing zeros kept, and a lowercase `e5`.
@@ -293,6 +297,15 @@ and ClientTop values. A form with Manual startup SHALL be saved without a StartU
 - **GIVEN** a twips form with a frame of 585 twips down
 - **WHEN** Height is entered as `4000` and the form is saved
 - **THEN** the row shows `4000` and the save writes `ClientHeight = 3420` with the corresponding scale measurement
+
+#### Scenario: A Pixel or User form's outer width exceeds the screen
+
+- **GIVEN** a 1920 by 1200 screen and a Pixel or User form with a 240-twip frame across and a loaded `ClientWidth = 4560`
+- **AND** the loaded `ScaleWidth` is `304` for Pixel or `100` for User
+- **WHEN** Width is entered as `300000` and the form is saved
+- **THEN** the row shows `28800` and the save writes `ClientWidth = 28560`
+- **AND** the save writes `ScaleWidth = 1904` for Pixel or `ScaleWidth = 626.316` for User
+- **AND** the save retains the loaded height measurements and StartUpPosition
 
 #### Scenario: The Single is outside the signed Long range
 

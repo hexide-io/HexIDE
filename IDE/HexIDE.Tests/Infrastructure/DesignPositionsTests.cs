@@ -492,6 +492,134 @@ public class DesignPositionsTests : IDisposable
             .And.MatchRegex(@"(?m)^ +StartUpPosition += +3\b");
     }
 
+    // VB6 SP6, a-forms-width-and-height-when-its-scalemode-is-pixel-or-user.md (#6434).
+    [AvaloniaTheory]
+    [InlineData(VBScaleMode.Pixel, "Width", "300000", 28800, "28560", "1904", 1920)]
+    [InlineData(VBScaleMode.Pixel, "Height", "4000", 4000, "3420", "228", null)]
+    [InlineData(VBScaleMode.Pixel, "Height", "300000", 18000, "17415", "1161", 1200)]
+    [InlineData(VBScaleMode.User, "Width", "300000", 28800, "28560", "626.316", 1920)]
+    [InlineData(VBScaleMode.User, "Height", "4000", 4000, "3420", "113.433", null)]
+    [InlineData(VBScaleMode.User, "Height", "300000", 18000, "17415", "577.612", 1200)]
+    public async Task Automation_saves_a_typed_outer_size_on_a_Pixel_or_User_form(
+        VBScaleMode mode, string property, string input, int twips, string client, string scale, int? limit)
+    {
+        var saves = new List<string>();
+        var scaled = LoadScaleForm(mode, saves);
+        if (property == "Height")
+            Open(scaled);
+
+        var reply = await Tools(() => (new PixelSize(1920, 1200), 1))
+            .SetControlPropertyAsync("Form2", "Form2", property, input);
+
+        var saved = saves.Should().ContainSingle().Which;
+        using var assertions = new AssertionScope();
+        reply.Success.Should().BeTrue(reply.Error);
+        reply.Note.Should().Contain($"Form2.{property} is now {twips} twips");
+        if (limit is { } pixels)
+            reply.Note.Should().Contain($"clamped to {pixels} pixels, the VB6 designer's bound.");
+        else
+            reply.Note.Should().NotContain("clamped");
+        Measurement(saved, "Client" + property).Should().Be(client);
+        Measurement(saved, "Scale" + property).Should().Be(scale);
+        var otherAxis = property == "Width" ? "Height" : "Width";
+        Measurement(saved, "Client" + otherAxis).Should().Be(otherAxis == "Width" ? "4560" : "3015");
+        Measurement(saved, "Scale" + otherAxis).Should().Be(mode == VBScaleMode.User ? "100"
+            : otherAxis == "Width" ? "304" : "201");
+        saved.Should().MatchRegex(@"(?m)^ +StartUpPosition += +3\b");
+    }
+
+    [AvaloniaFact]
+    public async Task A_second_typed_User_form_height_uses_the_loaded_scale()
+    {
+        var saves = new List<string>();
+        Open(LoadScaleForm(VBScaleMode.User, saves));
+        var tools = Tools(() => (new PixelSize(1920, 1200), 1));
+
+        (await tools.SetControlPropertyAsync("Form2", "Form2", "Height", "4000")).Success.Should().BeTrue();
+        (await tools.SetControlPropertyAsync("Form2", "Form2", "Height", "5000")).Success.Should().BeTrue();
+
+        saves.Select(saved => Measurement(saved, "ClientHeight")).Should().Equal("3420", "4410");
+        saves.Select(saved => Measurement(saved, "ScaleHeight")).Should().Equal("113.433", "146.269");
+    }
+
+    [AvaloniaFact]
+    public async Task Typing_the_current_User_form_height_preserves_its_declared_scale()
+    {
+        var saves = new List<string>();
+        Open(LoadScaleForm(VBScaleMode.User, saves));
+
+        (await Tools(() => (new PixelSize(1920, 1200), 1))
+            .SetControlPropertyAsync("Form2", "Form2", "Height", "3600")).Success.Should().BeTrue();
+
+        var saved = saves.Should().ContainSingle().Which;
+        Measurement(saved, "ClientHeight").Should().Be("3015");
+        Measurement(saved, "ScaleHeight").Should().Be("100");
+    }
+
+    [AvaloniaFact]
+    public async Task A_large_Pixel_form_client_size_uses_the_form_position_exponent_spelling()
+    {
+        var saves = new List<string>();
+        LoadScaleForm(VBScaleMode.Pixel, saves);
+
+        (await Tools(() => (new PixelSize(12000, 1800), 1.5))
+            .SetControlPropertyAsync("Form2", "Form2", "Width", "300000")).Success.Should().BeTrue();
+
+        Measurement(saves.Should().ContainSingle().Which, "ClientWidth").Should().Be("1.19760e5");
+    }
+
+    [AvaloniaFact]
+    public async Task Typing_a_User_forms_width_preserves_its_controls_saved_left()
+    {
+        var saves = new List<string>();
+        var scaled = LoadScaleForm(VBScaleMode.User, saves, """
+               Begin VB.CommandButton Command1
+                  Height = 495
+                  Left = 120
+                  Top = 120
+                  Width = 1215
+               End
+            """);
+        Open(scaled);
+        var before = new FormSerializer().Serialize(scaled, "Form2.frm").frmText;
+
+        (await Tools(() => (new PixelSize(1920, 1200), 1))
+            .SetControlPropertyAsync("Form2", "Form2", "Width", "300000")).Success.Should().BeTrue();
+
+        Measurement(before, "Left").Should().Be("120");
+        Measurement(saves.Should().ContainSingle().Which, "Left").Should().Be("120");
+    }
+
+    private FormDefinition LoadScaleForm(VBScaleMode mode, List<string> saves, string child = "")
+    {
+        var scaled = new FormDeserializer().Deserialize(form.Owner, $"""
+            VERSION 5.00
+            Begin VB.Form Form2
+               ClientHeight = 3015
+               ClientLeft = 120
+               ClientTop = 465
+               ClientWidth = 4560
+               ScaleHeight = {(mode == VBScaleMode.User ? 100 : 201)}
+               ScaleMode = {(int)mode}
+               ScaleWidth = {(mode == VBScaleMode.User ? 100 : 304)}
+               StartUpPosition = 3
+            {child}
+            End
+            Attribute VB_Name = "Form2"
+            """, new NullSink())!;
+        scaled.AbsolutePath = Path.Join(form.Owner.WorkingDirectory, "hexide-6434-" + Guid.NewGuid() + ".frm");
+        form.Owner.AddForm(scaled);
+        writer.SaveForm(scaled, false, interactive: false, rewrites: Arg.Any<SaveRewriteReport>()).Returns(_ =>
+        {
+            saves.Add(new FormSerializer().Serialize(scaled, "Form2.frm").frmText);
+            return true;
+        });
+        return scaled;
+    }
+
+    private static string Measurement(string saved, string property) =>
+        Regex.Match(saved, $@"(?m)^ +{property} += +(\S+)").Groups[1].Value;
+
     // #6140: the whole-pixel save follows the typed size through undo. Undoing a second typed Height puts back the
     // first one's 3420, not the 3415 its fractional pixels would give, and undoing that puts back the file's 3015.
     [AvaloniaFact]

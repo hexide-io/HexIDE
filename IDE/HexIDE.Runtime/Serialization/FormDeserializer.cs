@@ -19,6 +19,9 @@ public class FormDeserializer
     internal static readonly PropertyClass<IReadOnlyDictionary<PropertyClass, LoadedPosition>?> LoadedPositionsProperty =
         new("(LoadedPositions)", "Control position lines and their whole twips at load.", PropertyCategory.Internal);
 
+    internal static readonly PropertyClass<(double? Width, double? Height)> LoadedClientSizeProperty =
+        new("(LoadedClientSize)", "A User form's client dimensions in twips at load.", PropertyCategory.Internal);
+
     internal readonly record struct LoadedPosition(double Twips, string Line, ComponentInstance Container);
 
     internal const double TwipsToPixels = 1.0 / VBScaleModeExtensions.PixelToTwips;
@@ -858,8 +861,14 @@ public class FormDeserializer
                 instance.SetProperty(LoadedPositionsProperty, loadedPositions);
 
             if (parent is null && (rootScaleMode is not null || rootScaleWidth is not null || rootScaleHeight is not null))
+            {
                 form.Scale = new RootScale(
                     rootScaleMode ?? (int)VBScaleMode.Twip, rootScaleWidth, rootScaleHeight);
+                if (rootComponent.Type == "VB.Form" && rootScaleMode == (int)VBScaleMode.User)
+                    instance.SetProperty(LoadedClientSizeProperty,
+                        (rootClientRect.TryGetValue("Width", out var clientWidth) ? clientWidth : null,
+                         rootClientRect.TryGetValue("Height", out var clientHeight) ? clientHeight : null));
+            }
 
             // Collect unknown raw property lines for round-trip preservation, and the lines of known properties whose
             // value could not be read. Dropping those lost them on the next save: a palette colour on a TextBox, the
