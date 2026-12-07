@@ -311,8 +311,8 @@ a form, `MsgBox` or `InputBox` also ends the run. The caller can impose a timeou
 
 A program made with **File > Make** is the Standalone runner, renamed for the project, beside an archive of
 its sources. Every argument a made program is given is its own, as a made VB6 EXE's are. It reads no
-options: not `--headless`, not `--check`, and not a project to run in place of its own. Only the runner under
-its own name, `HexIDE.Standalone`, reads those. [#6391](https://github.com/hexide-io/HexIDE/issues/6391)
+options: not `--headless <project.vbp>`, not `--check <project.vbp>`, and not a project to run in place of
+its own. Only the runner under its own name, `HexIDE.Standalone`, reads those. [#6391](https://github.com/hexide-io/HexIDE/issues/6391)
 
 A made program's `Command$` is its own command line after its name, never the project's `Command32`, which is
 what a run in the IDE gives:
