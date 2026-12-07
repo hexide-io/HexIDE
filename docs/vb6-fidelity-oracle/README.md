@@ -930,6 +930,7 @@ added afterwards.
 - [A form's window icon: no Icon line, (None), and an icon of its own (2026-10-24, #1594, SP6)](a-forms-window-icon-no-icon-line.md#a-forms-window-icon-no-icon-line-none-and-an-icon-of-its-own-2026-10-24-1594-sp6)
 - [An Icon set at run time, and which image LoadPicture takes from an icon file (2026-11-18, #4603, SP6)](a-forms-window-icon-no-icon-line.md#an-icon-set-at-run-time-2026-11-18-4603-sp6)
 - [An icon file with no 32-by-32 image, and images without their mask (2026-11-18, #4748, SP6)](a-forms-window-icon-no-icon-line.md#an-icon-file-with-no-32-by-32-image-and-images-without-their-mask-2026-11-18-4748-sp6)
+- [A form's own MouseIcon set at run time, and LoadPicture of a cursor file (2026-12-07, #6401, `/make`, native and p-code, SP6)](a-forms-own-mouseicon-set-at-run-time.md#a-forms-own-mouseicon-set-at-run-time-2026-12-07-6401-make-native-and-p-code-sp6)
 - [A picture in the Properties window and the save, and the designer's caption icon (2026-11-21, #2715, #2716, #2872, design-time, IDE, SP6)](a-picture-in-the-properties-window-and-the-save-and-the-designers-caption-icon.md#a-picture-in-the-properties-window-and-the-save-and-the-designers-caption-icon-2026-11-21-2715-2716-2872-design-time-ide-sp6)
 - [A bitmap's record, and a copied picture saved twice (2026-11-21, #21, design-time, IDE, SP6)](a-picture-in-the-properties-window-and-the-save-and-the-designers-caption-icon.md#a-bitmaps-record-and-a-copied-picture-saved-twice-2026-11-21-21-design-time-ide-sp6)
 - [The designer's frame for BorderStyle None and the two tool windows (2026-12-01, #5304, design-time, IDE, SP6)](a-picture-in-the-properties-window-and-the-save-and-the-designers-caption-icon.md#the-designers-frame-for-borderstyle-none-and-the-two-tool-windows-2026-12-01-5304-design-time-ide-sp6)
@@ -1099,6 +1100,7 @@ added afterwards.
 - [In-box controls: the FlatScrollBar (2026-10-27, #1097)](in-box-controls-the-flatscrollbar.md#in-box-controls-the-flatscrollbar-2026-10-27-1097)
 - [The FlatScrollBar's conversions, MousePointer, `[_Value]` and Refresh (2026-11-23, #1097, SP6)](in-box-controls-the-flatscrollbar.md#the-flatscrollbars-conversions-mousepointer-_value-and-refresh-2026-11-23-1097-sp6)
 - [In-box controls: the Animation (2026-10-27, #1096)](in-box-controls-the-animation.md#in-box-controls-the-animation-2026-10-27-1096)
+- [An Animation's largest and malformed clips (2026-12-07, #6471, SP6)](an-animations-largest-and-malformed-clips.md#an-animations-largest-and-malformed-clips-2026-12-07-6471-sp6)
 - [The Forms collection (2026-10-28, #2496)](the-forms-collection.md#the-forms-collection-2026-10-28-2496)
 
 - [A compare argument, and when it is checked](compare-argument-validation.md) — #881, supplied SP6 native/p-code measurements.
