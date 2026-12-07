@@ -7,6 +7,7 @@ using Avalonia;
 using HexIDE.Startup;
 using Avalonia.Media.Fonts;
 using HexIDE.IDE;
+using HexIDE.Runtime.Making;
 using HexIDE.Runtime.ProjectElements;
 using HexIDE.Runtime.Serialization;
 using Classic.CommonControls;
@@ -18,6 +19,8 @@ public class Program
     /// <summary>The project the made program runs, every form and module of it, or null where it couldn't be loaded.</summary>
     public static ProjectDefinition? Project;
     public static string? Error;
+    /// <summary>A made program's own command line, its <c>Command$</c>, or null for the runner, which keeps the project's Command32 (#6391).</summary>
+    internal static string? CommandLine;
 
     // Initialization code. Don't use any Avalonia, third-party APIs or any
     // SynchronizationContext-reliant code before AppMain is called: things aren't initialized
@@ -25,19 +28,29 @@ public class Program
     [STAThread]
     public static void Main(string[] args)
     {
-        if (args.Length >= 2 && args[0] == "--check")
+        // A made program is this runner under its project's name, and every argument it's given is its own (#6391): none is
+        // an option, and none is a project to run in place of its own. Only the runner under its own name reads them.
+        var runner = MadeProgramLaunch.IsRunner(Environment.GetCommandLineArgs()[0], Environment.ProcessPath);
+        if (runner)
         {
-            Environment.Exit(RunCheck(args[1]));
-        }
+            if (args.Length >= 2 && args[0] == "--check")
+            {
+                Environment.Exit(RunCheck(args[1]));
+            }
 
-        if (args is ["--headless", ..])
+            if (args is ["--headless", ..])
+            {
+                Environment.Exit(HeadlessRun.Run(args));
+            }
+        }
+        else
         {
-            Environment.Exit(HeadlessRun.Run(args));
+            CommandLine = MadeProgramLaunch.CommandLine(args);
         }
 
         try
         {
-            LoadProject(args);
+            LoadProject(runner && args.Length > 0 ? args[0] : null);
         }
         catch (Exception e)
         {
@@ -185,11 +198,12 @@ public class Program
         return exitCode;
     }
 
-    private static void LoadProject(string[] args)
+    // The project the runner is given, or with none, the archive beside the program and named for it: a made program's own.
+    private static void LoadProject(string? given)
     {
         string? projectPath = null;
 
-        if (args.Length == 0)
+        if (given == null)
         {
             if (Environment.ProcessPath == null)
             {
@@ -197,14 +211,12 @@ public class Program
             }
             else
             {
-                var dir = Path.GetDirectoryName(Environment.ProcessPath);
-                var fileName = Path.GetFileNameWithoutExtension(Environment.ProcessPath);
-                projectPath = Path.Join(dir, Path.ChangeExtension(fileName, "dll"));
+                projectPath = MadeProgramLaunch.ArchiveOf(Environment.ProcessPath);
             }
         }
         else
         {
-            projectPath = args[0];
+            projectPath = given;
         }
 
         if (projectPath == null || !File.Exists(projectPath))

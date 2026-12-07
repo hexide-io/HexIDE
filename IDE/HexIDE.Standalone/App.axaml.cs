@@ -60,7 +60,10 @@ public partial class App : Application
                 {
                     // Every form with no Icon line uses the shared neutral window icon (#4187); own Icon and (None) stay as saved (#1594).
                     VBLoader.DefaultFormIcon = new WindowIcon(AssetLoader.Open(new Uri("avares://HexIDE.Runtime/form.ico")));
-                    runner = new StandaloneRun(Program.Project, ShowFatalError, () => Environment.Exit(Environment.ExitCode), ErrorString);
+                    runner = new StandaloneRun(Program.Project, ShowFatalError, () => Environment.Exit(Environment.ExitCode), ErrorString)
+                    {
+                        CommandLine = Program.CommandLine
+                    };
                     desktop.Exit += (_, _) => runner.Dispose();
                     run = runner.Run(default);
                     run.ContinueWith(_ => Dispatcher.UIThread.Post(() =>

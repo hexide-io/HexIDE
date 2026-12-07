@@ -56,7 +56,7 @@ internal sealed class Vb6ProjectMaker(IProjectToolchain? toolchain = null) : IPr
     }
 
     // The picker only confirms the executable; the interpreter's archive is a separate output (#2504).
-    public IReadOnlyList<string> WrittenBeside(string program) => [Path.ChangeExtension(program, "dll")];
+    public IReadOnlyList<string> WrittenBeside(string program) => [MadeProgramLaunch.ArchiveOf(program)];
 
     public void Make(ProjectDefinition project, string sources, string projectFile, string program)
     {
