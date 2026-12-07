@@ -1177,12 +1177,6 @@ public record SignatureHelp(
     [property: JsonPropertyName("activeParameter")]
     [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] int? ActiveParameter = null);
 
-/// <summary>One VBA built-in function entry returned by vb/builtinSymbols.</summary>
-public record VbaBuiltinSymbol(
-    [property: JsonPropertyName("name")]          string Name,
-    [property: JsonPropertyName("signature")]     string Signature,
-    [property: JsonPropertyName("documentation")] string? Documentation = null);
-
 // Cancellation IDs are a protocol union, represented by two scalar contracts for source generation.
 public sealed record CancelNumericRequestParams([property: JsonPropertyName("id")] long Id);
 public sealed record CancelStringRequestParams([property: JsonPropertyName("id")] string Id);

@@ -105,7 +105,7 @@ the production formatter and source-generated context to guard absence and prese
 | Actions | `codeLens/resolve`, `codeAction/resolve`, `callHierarchy/incomingCalls`, `callHierarchy/outgoingCalls`, `typeHierarchy/subtypes`, `typeHierarchy/supertypes`, `workspace/executeCommand` — see *Commands and lenses* |
 | Workspace | `workspace/symbol`, `didChangeWorkspaceFolders`, `didChangeConfiguration`, `didCreateFiles`, `didRenameFiles`, `didDeleteFiles` |
 | Protocol | `$/setTrace`, `$/cancelRequest` |
-| Custom | `vb/builtinSymbols` — see *Custom methods* |
+| Custom | None of its own since #6215: `vb/builtinSymbols` is sent by the Basic provider. See *Custom methods* |
 
 Initialize declares `textDocument.completion` with all 25 LSP completion kinds, `preselectSupport: true`,
 `documentationFormat: ["plaintext"]`, `snippetSupport: true`, `insertReplaceSupport: true`,
@@ -1747,9 +1747,16 @@ Obsolete replies cannot restore cleared values. The bundled server offers no inl
 
 ## Custom methods
 
-`vb/builtinSymbols` is HexIDE's own method, not an LSP one. It is gated on the server advertising it under
-`experimental` — where the protocol says to put a method it does not define, and therefore the only thing a
-client may legitimately gate a custom method on. A server that does not advertise it is never asked.
+`vb/builtinSymbols` is the VB family's own method, not an LSP one. Since #6215 the client doesn't send it. The Basic
+provider asks it of its own server, under the `vb/` message prefix its grant allows, and lists the answer in the Object
+Browser as the VBA library, through `IHexIdeHost.RegisterObjectBrowserLibrary`.
+- **What the server advertises:** the bundled server still advertises the method under `experimental.vbBuiltinSymbols`,
+  where the protocol says to put a method it doesn't define. The Protocol Inspector counts that capability as read.
+- **The provider can't see capabilities,** so it asks whenever its server is running. A configuration that replaces
+  the bundled server takes the provider's registration with it, and with that the library, so the Object Browser then
+  says no provider offers VBA's functions.
+- **A server that answers with an error** shows as the VBA library's error in the Object Browser. One that doesn't answer
+  within 15 seconds shows as not having arrived.
 
 ### Tools for AI Chat
 

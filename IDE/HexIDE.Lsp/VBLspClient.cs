@@ -2743,21 +2743,6 @@ public sealed class VBLspClient : ILspClient
         finally { _userCommands.TryRemove(running, out _); }
     }
 
-    public async Task<VbaBuiltinSymbol[]> RequestBuiltinSymbolsAsync(CancellationToken cancellationToken = default)
-    {
-        if (_rpc is null || !_initialized || !CanServeExperimental("vbBuiltinSymbols")) return [];
-        try
-        {
-            return await InvokeRequestAsync<VbaBuiltinSymbol[]>(_rpc,
-                "vb/builtinSymbols", EmptyParams.Instance, cancellationToken) ?? [];
-        }
-        catch (Exception ex)
-        {
-            WarnRequestFailedOnce("vb/builtinSymbols", ex, cancellationToken);
-            return [];
-        }
-    }
-
     public async Task<SymbolInformation[]> RequestWorkspaceSymbolsAsync(
         string query, CancellationToken cancellationToken = default)
     {
@@ -3416,6 +3401,7 @@ public sealed class VBLspClient : ILspClient
         // it gates every document notification this client sends, so reporting it unused is the most
         // misleading thing this list could get wrong.
         "textDocumentSync",
+        // Read by the Basic provider, which asks vb/builtinSymbols of its own server for the Object Browser (#6215).
         "vbBuiltinSymbols",
         "workspaceSymbolProvider",
     ];

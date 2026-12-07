@@ -10,8 +10,8 @@ namespace HexIDE.Addins;
 /// before a second owner is granted a library; the guard on the grant names that reshape.
 /// </para>
 /// <para>
-/// <b>Asked when the library is chosen</b>, with the Object Browser's own cancellation, and no time limit of its own: a
-/// member list that never comes leaves the library loading, as a request that never answers did.
+/// <b>Asked when the library is chosen</b>, with a cancellation the Object Browser triggers when it stops waiting. It waits
+/// a bounded time: a member list that hasn't come by then is abandoned, and the library says it didn't arrive.
 /// </para>
 /// </remarks>
 /// <param name="Name">The library's name in the Object Browser's list, as the owner's grant names it.</param>

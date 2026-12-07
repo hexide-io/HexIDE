@@ -82,6 +82,9 @@ public sealed class ObjectBrowserLibraryRegistrationTests
     }
 
     // The contract is VBA's globals' shape, a flat member list. Another owner's library would need classes and members.
+    // Before another owner is granted a library, MembersAsync also invokes the owner off the UI thread (Task.Run), inside the
+    // Object Browser's bound: today it's called on the UI thread, so a delegate that blocks before returning its task isn't
+    // bounded. Accepted while the only owner is our own composed provider (supervisor, #6215, 2026-12-07).
     [Fact]
     public void Only_the_Basic_provider_is_granted_a_library_while_the_contract_is_VB_shaped()
     {

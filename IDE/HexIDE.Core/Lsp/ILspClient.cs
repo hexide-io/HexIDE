@@ -432,9 +432,6 @@ public interface ILspClient : IAsyncDisposable
     Task ExecuteCodeLensCommandAsync(Command command, CancellationToken cancellationToken = default) =>
         ExecuteCommandAsync(command.CommandName, command.Arguments, cancellationToken);
 
-    /// <summary>Sends vb/builtinSymbols and returns all VBA built-in function signatures, or empty.</summary>
-    Task<VbaBuiltinSymbol[]> RequestBuiltinSymbolsAsync(CancellationToken cancellationToken = default);
-
     /// <summary>
     /// Symbols matching <paramref name="query"/> anywhere in the workspace, or empty.
     /// </summary>

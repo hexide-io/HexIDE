@@ -890,23 +890,6 @@ public sealed class LspClientRegistry : ILspClient, ILanguageConnectionRegistry
     }
 
     /// <summary>
-    /// Routed by advertised capability rather than by language, because it has no document to route by.
-    /// The server that declares <c>experimental.vbBuiltinSymbols</c> is the one that can answer it.
-    /// </summary>
-    public async Task<VbaBuiltinSymbol[]> RequestBuiltinSymbolsAsync(CancellationToken ct = default)
-    {
-        foreach (var e in _entries)
-        {
-            if (e.Client is not { IsRunning: true } client) continue;
-            if (client.AdvertisedCapabilities is not { } caps) continue;
-            if (!caps.TryGetProperty("experimental", out var experimental)) continue;
-            if (!experimental.TryGetProperty("vbBuiltinSymbols", out var flag) || !flag.ValueKind.Equals(JsonValueKind.True)) continue;
-            return await client.RequestBuiltinSymbolsAsync(ct);
-        }
-        return [];
-    }
-
-    /// <summary>
     /// Every capable server's matches for <paramref name="query"/>, concatenated.
     /// </summary>
     /// <remarks>
