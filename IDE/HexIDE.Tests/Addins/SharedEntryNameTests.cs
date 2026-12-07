@@ -3,6 +3,7 @@ using Microsoft.CodeAnalysis.CSharp;
 using HexIDE.Addins;
 using HexIDE.IDE;
 using HexIDE.Localization;
+using HexIDE.Tests.Infrastructure;
 
 namespace HexIDE.Tests.Addins;
 
@@ -81,6 +82,71 @@ public sealed class SharedEntryNameTests : IDisposable
 
         registry.GetStatus(Folder).Should().Be(status);
         if (!debugBuild) Refused(registry, "HexIDE.AIChat");
+    }
+
+    // The supervisor's review of #6411: an untrusted folder whose entry points outside it, as ..\ or a rooted path, is refused
+    // as untrusted, and the check never opens what the entry names. Verification refuses such an entry with its manifest kept.
+    [AvaloniaFact]
+    public void An_untrusted_package_whose_entry_leaves_it_is_listed_untrusted()
+    {
+        var outside = Path.Combine(_root, "outside");
+        Directory.CreateDirectory(outside);
+        Compile(Path.Combine(outside, "HexIDE.Something.dll"), "HexIDE.Something");
+        Directory.CreateDirectory(Folder);
+        var entry = @"..\..\outside\HexIDE.Something.dll";
+        var verifier = Substitute.For<IPackageVerifier>();
+        verifier.Verify(Folder).Returns(new PackageVerificationResult(PackageVerdict.Untrusted,
+            new AddinManifest { Id = "com.example.probe", Title = "Probe", Entry = entry }, null, null,
+            "entry path is not a safe package-relative path"));
+        _host.ToolWindows.Returns(new AddinToolWindowService(_localization));
+        using var registry = new AddinRegistry(verifier, Substitute.For<ISettingsService>(), Substitute.For<IDeveloperModeService>(),
+            Substitute.For<IWindowManager>(), _localization, new ConsentStore(Path.Combine(_root, "consent.json")),
+            new RevocationStore(null, Path.Combine(_root, "revocations")), Path.Combine(_root, "state.json"),
+            Path.Combine(_root, "addins"));
+        _host.Registry.Returns(registry);
+
+        registry.LoadAll(_host);
+
+        registry.GetStatus(Folder).Should().Be(AddinStatus.Untrusted);
+        (registry.GetAll().Single(info => info.AssemblyPath == Folder).LoadError?.Key ?? "")
+            .Should().NotBe("Str.Addins.SharedEntryName");
+    }
+
+    // The metadata is read only from a plain file inside the package. An assembly named HexIDE.Something sits outside it, in a
+    // file named Innocent.dll, so only a read of its metadata could find the shared name.
+    [Theory]
+    [InlineData("inside", "HexIDE.Something")]
+    [InlineData("parent", null)]
+    [InlineData("rooted", null)]
+    public void Only_an_entry_inside_the_package_has_its_metadata_read(string reach, string? expected)
+    {
+        var outside = Path.Combine(_root, "outside");
+        Directory.CreateDirectory(outside);
+        Directory.CreateDirectory(Folder);
+        Compile(Path.Combine(outside, "Innocent.dll"), "HexIDE.Something");
+        if (reach == "inside") File.Copy(Path.Combine(outside, "Innocent.dll"), Path.Combine(Folder, "Innocent.dll"));
+        var entry = reach switch
+        {
+            "inside" => "Innocent.dll",
+            "parent" => @"..\..\outside\Innocent.dll",
+            _ => Path.Combine(outside, "Innocent.dll"),
+        };
+
+        AddinRegistry.SharedEntryName(Folder, new AddinManifest { Id = "com.example.probe", Entry = entry }).Should().Be(expected);
+    }
+
+    public static bool CanCreateSymbolicLinks => SymbolicLinks.RunTests;
+
+    [Fact(Skip = SymbolicLinks.SkipReason, SkipUnless = nameof(CanCreateSymbolicLinks))]
+    public void An_entry_that_is_a_link_out_of_the_package_has_no_metadata_read()
+    {
+        var outside = Path.Combine(_root, "outside");
+        Directory.CreateDirectory(outside);
+        Directory.CreateDirectory(Folder);
+        Compile(Path.Combine(outside, "Innocent.dll"), "HexIDE.Something");
+        File.CreateSymbolicLink(Path.Combine(Folder, "Innocent.dll"), Path.Combine(outside, "Innocent.dll"));
+
+        AddinRegistry.SharedEntryName(Folder, new AddinManifest { Id = "com.example.probe", Entry = "Innocent.dll" }).Should().BeNull();
     }
 
     private void Refused(AddinRegistry registry, string name)

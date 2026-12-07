@@ -202,22 +202,6 @@ internal sealed class AddinRegistry : IAddinRegistry, IAddinLoader
             return;
         }
 
-        // An entry whose name the host shares, HexIDE.*, Avalonia* or System.*, from anyone but HexIDE itself (#6392). Inside its
-        // own context such an entry is its own answer, and once a Release host no longer carries HexIDE.Runtime, a third party's
-        // HexIDE.Runtime would be the only one in the process for a lookup by name to find. Read from the manifest and the
-        // file's metadata, without loading it. HexIDE's own packages are exempt: the first-party key's, and a developer's
-        // unsigned build in a Debug build, where developer mode exists (DeveloperModeService.IsEnabled is false in Release).
-        if (result.Manifest is { } sharedManifest && SharedEntryName(packageDir, sharedManifest) is { } sharedName
-            && !(result.IsVerified && result.IsFirstParty)
-            && !(!result.IsVerified && allowUnsigned && DeveloperBuild))
-        {
-            var message = string.Format(_localization.GetString("Str.Addins.SharedEntryName"), sharedName);
-            info = info with { LoadError = new AddinMessage("Str.Addins.SharedEntryName", sharedName) };
-            _contexts.Add(new AddinContext(info) { RefusedAtLoad = true, Status = AddinStatus.Error, ErrorMessage = message, PackageDirectory = packageDir });
-            Log.Warning("AddinRegistry: {Message}", message);
-            return;
-        }
-
         // A Debug build composes the Basic provider, and one that holds the first-party key also packs it (#6392). The composed
         // provider holds the id by then, so its package is listed and left, rather than refused at each registration with a
         // second copy of its assembly loaded. Keyed on the composed owner holding the id, never on the package's name.
@@ -251,6 +235,23 @@ internal sealed class AddinRegistry : IAddinRegistry, IAddinLoader
         {
             _contexts.Add(new AddinContext(info) { RefusedAtLoad = true, Status = AddinStatus.Error, ErrorMessage = result.Error ?? "no manifest", PackageDirectory = packageDir });
             Log.Warning("AddinRegistry: {Dir} has no usable manifest ({Reason}) — skipped", packageDir, result.Error);
+            return;
+        }
+
+        // An entry whose name the host shares, HexIDE.*, Avalonia* or System.*, from anyone but HexIDE itself (#6392). Inside its
+        // own context such an entry is its own answer, and once a Release host no longer carries HexIDE.Runtime, a third party's
+        // HexIDE.Runtime would be the only one in the process for a lookup by name to find. Checked only after the trust gate
+        // above, so an untrusted folder's entry is never opened, and read from the manifest and the file's metadata without
+        // loading it. HexIDE's own packages are exempt: the first-party key's, and a developer's unsigned build in a Debug
+        // build, where developer mode exists (DeveloperModeService.IsEnabled is false in Release).
+        if (SharedEntryName(packageDir, manifest) is { } sharedName
+            && !(result.IsVerified && result.IsFirstParty)
+            && !(!result.IsVerified && allowUnsigned && DeveloperBuild))
+        {
+            var message = string.Format(_localization.GetString("Str.Addins.SharedEntryName"), sharedName);
+            info = info with { LoadError = new AddinMessage("Str.Addins.SharedEntryName", sharedName) };
+            _contexts.Add(new AddinContext(info) { RefusedAtLoad = true, Status = AddinStatus.Error, ErrorMessage = message, PackageDirectory = packageDir });
+            Log.Warning("AddinRegistry: {Message}", message);
             return;
         }
 
@@ -798,13 +799,16 @@ internal sealed class AddinRegistry : IAddinRegistry, IAddinLoader
         false;
 #endif
 
-    // The first name the package's entry goes by, its file's or its metadata's, that the host shares, or null (#6392).
-    private static string? SharedEntryName(string packageDir, AddinManifest manifest)
+    // The first name the package's entry goes by, its file's or its metadata's, that the host shares, or null (#6392). The
+    // metadata is read only from a plain file inside the package, reached by a relative path with no "..": an entry such as
+    // ..\x, C:\x or \\host\share\x, or a link, is never opened here (supervisor's review of #6411). Its file name is still checked.
+    internal static string? SharedEntryName(string packageDir, AddinManifest manifest)
     {
-        var names = new List<string> { Path.GetFileNameWithoutExtension(manifest.Entry) };
+        var names = new List<string> { Path.GetFileNameWithoutExtension(manifest.Entry.Replace('\\', '/')) };
         try
         {
-            if (System.Reflection.AssemblyName.GetAssemblyName(Path.Combine(packageDir, manifest.Entry)).Name is { } metadata)
+            if (EntryInside(packageDir, manifest.Entry) is { } entryPath
+                && System.Reflection.AssemblyName.GetAssemblyName(entryPath).Name is { } metadata)
                 names.Add(metadata);
         }
         catch (Exception ex) when (ex is IOException or BadImageFormatException or UnauthorizedAccessException or ArgumentException)
@@ -812,6 +816,22 @@ internal sealed class AddinRegistry : IAddinRegistry, IAddinLoader
             // Not an assembly, or not there: loading it fails later with its own reason, and its file name is still checked.
         }
         return names.FirstOrDefault(name => name.Length > 0 && AddinLoadContext.MustShareWithHost(name));
+    }
+
+    // The entry's full path when it's a plain file inside the package, reached by a safe relative path; otherwise null. The
+    // same test as PackageVerification's IsSafeRelative, then the resolved path checked against the folder, then no link.
+    private static string? EntryInside(string packageDir, string entry)
+    {
+        var relative = entry.Replace('\\', '/');
+        if (relative.Length == 0 || relative.StartsWith('/') || relative.Contains(':') || Path.IsPathRooted(relative)
+            || relative.Split('/').Any(segment => segment == ".."))
+            return null;
+        var root = Path.TrimEndingDirectorySeparator(Path.GetFullPath(packageDir)) + Path.DirectorySeparatorChar;
+        var full = Path.GetFullPath(Path.Combine(root, relative));
+        if (!full.StartsWith(root, OperatingSystem.IsWindows() ? StringComparison.OrdinalIgnoreCase : StringComparison.Ordinal))
+            return null;
+        var file = new FileInfo(full);
+        return file.Exists && file.LinkTarget is null ? full : null;
     }
 
     // Whether a composed owner has registered under this id: what a package with the same id would duplicate (#6392).

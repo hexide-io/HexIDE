@@ -442,6 +442,12 @@ public sealed class AddinServerConnection : IAddinServerConnection, IAsyncDispos
 
     public string Id => _contribution.Id;
 
+    /// <summary>
+    /// Its name for people, from the entry as registered. For a bundled id that is the host's entry, which the holder names by
+    /// its id alone (#6392).
+    /// </summary>
+    public string DisplayName => _contribution.DisplayName;
+
     public bool IsRunning => _contribution.Client is { IsRunning: true };
 
     /// <summary>Completes when the documents that were open when the server was added have been opened on it.</summary>

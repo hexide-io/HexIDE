@@ -202,13 +202,15 @@ public sealed class BundledServerRegistrationTests : IDisposable
     {
         var (router, contributions) = Compose(null);
 
-        contributions.Register(new AddinLanguageServer(new LanguageServerEntry { Id = Vb6 }), "HexIDE.Basic",
+        using var connection = contributions.Register(new AddinLanguageServer(new LanguageServerEntry { Id = Vb6 }), "HexIDE.Basic",
             RegistrationGrants.BasicProvider, null, holdsReservedId: true);
 
         var registered = router.Connections.Should().ContainSingle().Subject;
         registered.Id.Should().Be(Vb6);
         registered.DisplayName.Should().Be(Bundled().DisplayName);
         registered.Priority.Should().Be(LanguageServerRegistration.BundledPriority);
+        // The name the add-in's page lists it by is the completed entry's too, not the holder's id (supervisor, #6411).
+        connection.DisplayName.Should().Be(Bundled().DisplayName);
     }
 
     // An installation without the server has no entry to complete it with, so nothing is registered, as nothing was before

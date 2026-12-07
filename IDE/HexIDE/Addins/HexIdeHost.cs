@@ -139,8 +139,8 @@ internal sealed class HexIdeHost(
         }
         var connection = languageServers.Register(server, origin.Title, origin.Id, NamespacesOf(origin),
             RegistrationGrants.HoldsLanguageServer(server.Entry, origin));
-        optionsService.TrackServer(origin.Id, string.IsNullOrWhiteSpace(server.Entry.DisplayName) ? connection.Id : server.Entry.DisplayName, connection,
-            origin.IsComposed);
+        // The registered entry's name, not the add-in's: for the bundled id the host completed the entry (#6392).
+        optionsService.TrackServer(origin.Id, connection.DisplayName, connection, origin.IsComposed);
         if (Registry is AddinRegistry owner) owner.TrackContribution(origin, connection);
         AddinInitializationScope.Record(connection.Dispose);
         return connection;
