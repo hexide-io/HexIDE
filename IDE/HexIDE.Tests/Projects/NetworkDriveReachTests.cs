@@ -1,5 +1,4 @@
 using HexIDE.IO;
-using HexIDE.Runtime.Serialization;
 using HexIDE.Tests.Infrastructure;
 using HexIDE.TypeLibrary;
 
@@ -50,11 +49,6 @@ public sealed class NetworkDriveReachTests : IDisposable
     private string OtherRoot => Other + @":\";
 
     private bool OnOther(string path) => path.Length > 0 && char.ToUpperInvariant(path[0]) == Other;
-
-    private string ProjectPath => Path.Combine(_dir, "P.vbp");
-
-    private Task<ProjectLoader.Result> Load(string text, Sink sink) =>
-        new ProjectLoader().LoadTextAsync(ProjectPath, $"Type=Exe\r\n{text}Name=\"P\"\r\n", new(1252), sink);
 
     [WindowsOnlyFact]
     public void A_path_on_a_network_drive_is_not_local_and_nothing_on_it_is_asked()
@@ -108,69 +102,38 @@ public sealed class NetworkDriveReachTests : IDisposable
     }
 
     // The case #6001 was filed for: a downloaded project whose folder holds a link to a mapped drive. The open refuses the
-    // member, and the save counts it as outside the folder, and neither asks anything on that drive.
+    // member, and the save counts it as outside the folder, and neither asks anything on that drive. The loader's own refusal
+    // is NetworkDriveLoadTests', beside the loader.
     [Fact(Skip = SymbolicLinks.SkipReason + ", on Windows", SkipUnless = nameof(OnWindowsWithLinks))]
-    public async Task A_link_in_a_projects_folder_to_a_network_drive_is_refused_at_open_and_is_outside_at_save()
+    public void A_link_in_a_projects_folder_to_a_network_drive_is_refused_at_open_and_is_outside_at_save()
     {
         _network.Add(Other);
         var target = OtherRoot + @"Shared\Util.bas";
         var link = Path.Combine(_dir, "Util.bas");
         File.CreateSymbolicLink(link, target);
-        var sink = new Sink();
 
-        var project = (await Load("Module=Util; Util.bas\r\n", sink)).Project;
-
-        sink.Keys.Should().Equal("Str.ProjectLoad.MemberRefused");
-        project.Modules.Should().BeEmpty();
         ProjectPathReach.MayOpen("Util.bas", link, _dir).Should().BeFalse();
         ConfinedPath.Landing(_dir, link).Should().Be(target, "a save through the link would write on that drive");
         ConfinedPath.LeavesLocal(_dir, link).Should().BeTrue();
         _asked.Where(OnOther).Should().BeEmpty();
     }
 
-    // The same for a folder link on the way, which the walk meets before the file.
-    [Fact(Skip = SymbolicLinks.SkipReason + ", on Windows", SkipUnless = nameof(OnWindowsWithLinks))]
-    public async Task A_folder_link_to_a_network_drive_is_refused_at_open()
-    {
-        _network.Add(Other);
-        Directory.CreateSymbolicLink(Path.Combine(_dir, "Shared"), OtherRoot + "Shared");
-        var sink = new Sink();
-
-        var project = (await Load(@"Module=Util; Shared\Util.bas" + "\r\n", sink)).Project;
-
-        sink.Keys.Should().Equal("Str.ProjectLoad.MemberRefused");
-        project.Modules.Should().BeEmpty();
-        _asked.Where(OnOther).Should().BeEmpty();
-    }
-
     // A project opened from a network drive still opens its members there, and saves them in its folder, as one opened from a
     // share does. The temp folder's own drive stands in for that drive. Another network drive is still refused.
     [WindowsOnlyFact]
-    public async Task A_project_opened_from_a_network_drive_opens_and_saves_its_members_there()
+    public void A_project_opened_from_a_network_drive_opens_and_saves_its_members_there()
     {
         var own = char.ToUpperInvariant(_dir[0]);
         _network.Add(own);
         _network.Add(Other);
         var member = Path.Combine(_dir, "Util.bas");
         File.WriteAllText(member, "Attribute VB_Name = \"Util\"\r\n");
-        var sink = new Sink();
 
-        var project = (await Load("Module=Util; Util.bas\r\n", sink)).Project;
-
-        sink.Keys.Should().BeEmpty();
-        project.Modules.Should().ContainSingle();
         LocalPath.ShareOf(_dir).Should().Be(own + @":\");
         ProjectPathReach.MayOpen("Util.bas", member, _dir).Should().BeTrue();
         ConfinedPath.Landing(_dir, member).Should().BeNull("a member saved in the project's own folder stays inside it");
         ProjectPathReach.MayOpen(OtherRoot + @"Shared\Util.bas", OtherRoot + @"Shared\Util.bas", _dir)
             .Should().BeFalse("another network drive is still another computer");
         _asked.Where(OnOther).Should().BeEmpty();
-    }
-
-    private sealed class Sink : IDeserializeErrorSink
-    {
-        public readonly List<string> Keys = [];
-        public void LogError(string error) { }
-        public void LogError(string key, string fallback, params object[] arguments) => Keys.Add(key);
     }
 }
