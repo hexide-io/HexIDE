@@ -1,5 +1,7 @@
 using System;
 using System.Collections.Concurrent;
+using Avalonia;
+using Avalonia.Controls.ApplicationLifetimes;
 using HexIDE.Runtime.BuiltinTypes;
 using HexIDE.Runtime.Components;
 using HexIDE.Runtime.ProjectElements;
@@ -299,8 +301,17 @@ internal static class DesignerClassCalls
         ConversionFailed,
     }
 
+    internal static (PixelSize Bounds, double Scaling)? PrimaryScreen()
+    {
+        var desktop = Application.Current?.ApplicationLifetime as IClassicDesktopStyleApplicationLifetime;
+        return desktop?.MainWindow?.Screens?.Primary is { } screen
+            ? (screen.Bounds.Size, screen.Scaling)
+            : null;
+    }
+
     internal static (double? Pixels, PositionRefusal Refusal, double? ClampedTo) BoundedPositionPixels(
-        FormDefinition form, ComponentInstance component, PropertyClass property, double value)
+        FormDefinition form, ComponentInstance component, PropertyClass property, double value,
+        Func<(PixelSize Bounds, double Scaling)?> primaryScreen)
     {
         if (!double.IsFinite(value))
             return (null, PositionRefusal.InvalidValue, null);
@@ -324,20 +335,29 @@ internal static class DesignerClassCalls
 
         // VB6 SP6 bounds the typed outer position before adding the frame (#6140).
         var boundOuterPosition = inTwips && IsFormLeftOrTop(component, property);
+        const double twipsPerPixel = VBScaleModeExtensions.PixelToTwips;
         double? outerBound = null;
         if (boundOuterPosition)
         {
-            const double twipsPerPixel = VBScaleModeExtensions.PixelToTwips;
             var boundedTwips = Math.Clamp(convertedValue, minPositionPixels * twipsPerPixel, maxPositionPixels * twipsPerPixel);
             if (boundedTwips != convertedValue)
                 outerBound = boundedTwips / twipsPerPixel;
             convertedValue = boundedTwips;
         }
 
+        // #6140: on the two measured screen sizes the form's typed outer size stops at the screen edge.
+        // A host without a screen keeps the previous client-size bound.
+        var outerSizeLimit = inTwips ? FormOuterSizeLimit(form, component, property, primaryScreen) : null;
+        if (outerSizeLimit is { } screenPixels && convertedValue > screenPixels * twipsPerPixel)
+        {
+            outerBound = screenPixels;
+            convertedValue = screenPixels * twipsPerPixel;
+        }
+
         if (PositionPixels(form, component, property, convertedValue, out var failed) is not { } pixels)
             return (null, failed ? PositionRefusal.ConversionFailed : PositionRefusal.NoPosition, null);
 
-        if (boundOuterPosition)
+        if (boundOuterPosition || outerSizeLimit.HasValue)
             return (pixels, PositionRefusal.None, outerBound);
 
         if (!inTwips)
@@ -349,6 +369,22 @@ internal static class DesignerClassCalls
 
         var bounded = Math.Clamp(pixels, IsSize(property) ? 0 : minPositionPixels, maxPositionPixels);
         return (bounded, PositionRefusal.None, bounded != pixels ? bounded : null);
+    }
+
+    private static double? FormOuterSizeLimit(FormDefinition form, ComponentInstance component, PropertyClass property,
+        Func<(PixelSize Bounds, double Scaling)?> primaryScreen)
+    {
+        if (component.BaseClass.VBTypeName != "VB.Form" || !IsSize(property)
+            || (form.Scale?.Mode ?? (int)VBScaleMode.Twip) != (int)VBScaleMode.Twip
+            || primaryScreen() is not { } screen)
+            return null;
+
+        // Whole device-independent pixels: VB6 isn't DPI-aware, and Windows gives such a program whole pixels at 175%
+        // too, so 1920 across is 1097 (reasoned, not measured).
+        var size = screen.Bounds.ToSize(screen.Scaling);
+        var limit = Math.Round(ReferenceEquals(property, VBProperties.WidthProperty) ? size.Width : size.Height,
+            MidpointRounding.AwayFromZero);
+        return double.IsFinite(limit) && limit > 0 ? limit : null;
     }
 
     private static PositionRefusal TwipsRefusal(float twips)

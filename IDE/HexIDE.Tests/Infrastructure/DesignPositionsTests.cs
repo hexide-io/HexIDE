@@ -1,5 +1,7 @@
 using System.Text.RegularExpressions;
+using Avalonia;
 using Avalonia.Headless.XUnit;
+using AwesomeAssertions.Execution;
 using HexIDE.Addins;
 using HexIDE.Desktop.Server;
 using HexIDE.Events;
@@ -197,7 +199,7 @@ public class DesignPositionsTests : IDisposable
         return focus;
     }
 
-    private HexIdeTools Tools()
+    private HexIdeTools Tools(Func<(PixelSize Bounds, double Scaling)?>? primaryScreen = null)
     {
         var projects = Substitute.For<IProjectManager>();
         projects.LoadedProjects.Returns([form.Owner]);
@@ -206,7 +208,10 @@ public class DesignPositionsTests : IDisposable
         var context = new IdeContext(projects, dock, Substitute.For<ILspClient>(),
             null!, Substitute.For<IProjectRunnerService>(), writer, new EventBus(), null!, null!, null!, null!, null!, null!, null!, null!, null!, null!, null!, null!);
         disposables.Add(context);
-        return new HexIdeTools(context);
+        return new HexIdeTools(context)
+        {
+            PrimaryScreen = primaryScreen ?? DesignerClassCalls.PrimaryScreen,
+        };
     }
 
     private async Task<PropertyRow> ToolRow(string name) =>
@@ -378,6 +383,95 @@ public class DesignPositionsTests : IDisposable
             .And.Contain($"clamped to {limit} pixels, the VB6 designer's bound.");
         saved.Should().MatchRegex($@"(?m)^ +Client{property} += +{Regex.Escape(savedValue)}\r?$")
             .And.NotContain("StartUpPosition");
+    }
+
+    // #6140, measured on VB6 SP6 in the oracle's "A form's own Left, Top, Width and Height typed out of range"
+    // and "A form's Width and Height typed out of range on a second screen size".
+    [AvaloniaTheory]
+    [InlineData(1920, 1200, "Width", "6000", 6000, "5760", 5760, null)]
+    [InlineData(1920, 1200, "Width", "300000", 28800, "28560", 28560, 1920)]
+    [InlineData(1920, 1200, "Width", "2147483520", 28800, "28560", 28560, 1920)]
+    [InlineData(1920, 1200, "Width", "2147483648", null, "4560", 4560, null)]
+    [InlineData(1920, 1200, "Height", "4000", 4000, "3420", 3420, null)]
+    [InlineData(1920, 1200, "Height", "300000", 18000, "17415", 17415, 1200)]
+    [InlineData(1920, 1200, "Height", "2147483520", 18000, "17415", 17415, 1200)]
+    [InlineData(1920, 1200, "Height", "2147483648", null, "3015", 3015, null)]
+    [InlineData(1280, 1024, "Width", "6000", 6000, "5760", 5760, null)]
+    [InlineData(1280, 1024, "Width", "300000", 19200, "18960", 18960, 1280)]
+    [InlineData(1280, 1024, "Height", "4000", 4000, "3420", 3420, null)]
+    [InlineData(1280, 1024, "Height", "300000", 15360, "14775", 14775, 1024)]
+    // HexIDE's fallback for an unavailable screen, and its chosen DIP limit and exponent spelling at 150%.
+    [InlineData(0, 0, "Width", "300000", 245985, null, 245745, 16383)]
+    [InlineData(12000, 1800, "Width", "300000", 120000, "1.19760e5", 119760, 8000, 1.5)]
+    // At 175% a 1920-pixel screen is 1097.14 device-independent pixels; HexIDE bounds the size to 1097 whole ones.
+    [InlineData(1920, 1080, "Width", "300000", 16455, "16215", 16215, 1097, 1.75)]
+    public async Task Automation_saves_the_forms_outer_size_bounded_by_the_screen(
+        int width, int height, string property, string input, int? twips, string? client, int scale, int? limit,
+        double scaling = 1)
+    {
+        SetMeasuredFormGeometry();
+        if (property == "Height")
+            Open();
+        var serializer = new FormSerializer();
+        var before = serializer.Serialize(form, "Form1.frm").frmText;
+        string? saved = null;
+        writer.SaveForm(form, false, interactive: false, rewrites: Arg.Any<SaveRewriteReport>()).Returns(_ =>
+        {
+            saved = serializer.Serialize(form, "Form1.frm").frmText;
+            return true;
+        });
+
+        var reply = await Tools(() => width == 0 ? null : (new PixelSize(width, height), scaling))
+            .SetControlPropertyAsync("Form1", "Form1", property, input);
+
+        using var assertions = new AssertionScope();
+        if (twips is null)
+        {
+            reply.Success.Should().BeFalse(reply.Note);
+            reply.Error.Should().Contain("Overflow").And.Contain("Nothing was changed.");
+            saved.Should().BeNull();
+            saved = serializer.Serialize(form, "Form1.frm").frmText;
+            saved.Should().Be(before);
+        }
+        else
+        {
+            reply.Success.Should().BeTrue(reply.Error);
+            reply.Note.Should().Contain($"Form1.{property} is now {twips} twips");
+            if (limit is { } pixels)
+                reply.Note.Should().Contain($"clamped to {pixels} pixels, the VB6 designer's bound.");
+            else
+                reply.Note.Should().NotContain("clamped");
+        }
+        if (client is not null)
+            saved.Should().MatchRegex($@"(?m)^ +Client{property} += +{Regex.Escape(client)}\r?$");
+        saved.Should().MatchRegex($@"(?m)^ +Scale{property} += +{scale}\r?$")
+            .And.MatchRegex(@"(?m)^ +StartUpPosition += +3\b");
+    }
+
+    // #6140: the whole-pixel save follows the typed size through undo. Undoing a second typed Height puts back the
+    // first one's 3420, not the 3415 its fractional pixels would give, and undoing that puts back the file's 3015.
+    [AvaloniaFact]
+    public async Task Undoing_a_typed_form_height_saves_the_previous_client_height()
+    {
+        SetMeasuredFormGeometry();
+        var document = Open();
+        writer.SaveForm(form, false, interactive: false, rewrites: Arg.Any<SaveRewriteReport>()).Returns(true);
+        var serializer = new FormSerializer();
+        var before = serializer.Serialize(form, "Form1.frm").frmText;
+        var tools = Tools(() => (new PixelSize(1920, 1200), 1));
+        string ClientHeight() =>
+            Regex.Match(serializer.Serialize(form, "Form1.frm").frmText, @"(?m)^ +ClientHeight += +(\S+)\r?$").Groups[1].Value;
+
+        (await tools.SetControlPropertyAsync("Form1", "Form1", "Height", "4000")).Success.Should().BeTrue();
+        ClientHeight().Should().Be("3420");
+        (await tools.SetControlPropertyAsync("Form1", "Form1", "Height", "5000")).Success.Should().BeTrue();
+        ClientHeight().Should().Be("4410");
+
+        document.UndoStack.Undo();
+        ClientHeight().Should().Be("3420");
+        document.UndoStack.Undo();
+        serializer.Serialize(form, "Form1.frm").frmText.Should().Be(before);
+        ClientHeight().Should().Be("3015");
     }
 
     [AvaloniaTheory]

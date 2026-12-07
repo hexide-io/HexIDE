@@ -268,24 +268,13 @@ public class FormSerializer
         // written back as they were read, which is what VB6 itself does with them.
         var scaleMode = (VBScaleMode)(scale?.Mode ?? (int)VBScaleMode.Twip);
         var isUserScale = scaleMode == VBScaleMode.User;
+        var isTwipsForm = isForm && scaleMode == VBScaleMode.Twip;
         var (horizontalTwipsPerUnit, verticalTwipsPerUnit) = scaleMode.TwipsPerUnit();
 
         if (form.TryGetProperty(VBProperties.WidthProperty, out var width))
-        {
-            vb.WriteProperty("ClientWidth", VBProperties.WidthProperty.PropertyType, ToTwips(width));
-            var scaleWidth = isUserScale && scale?.Width is { } declared
-                ? declared
-                : Math.Round(ToTwips(width) / horizontalTwipsPerUnit, 6);
-            vb.WriteProperty("ScaleWidth", VBProperties.WidthProperty.PropertyType, scaleWidth);
-        }
+            WriteClientSize(VBProperties.WidthProperty, width, horizontalTwipsPerUnit, scale?.Width);
         if (form.TryGetProperty(VBProperties.HeightProperty, out var height))
-        {
-            vb.WriteProperty("ClientHeight", VBProperties.HeightProperty.PropertyType, ToTwips(height));
-            var scaleHeight = isUserScale && scale?.Height is { } declared
-                ? declared
-                : Math.Round(ToTwips(height) / verticalTwipsPerUnit, 6);
-            vb.WriteProperty("ScaleHeight", VBProperties.HeightProperty.PropertyType, scaleHeight);
-        }
+            WriteClientSize(VBProperties.HeightProperty, height, verticalTwipsPerUnit, scale?.Height);
         if (form.TryGetProperty(VBProperties.TopProperty, out var top))
         {
             WriteClientPosition("ClientTop", top);
@@ -293,6 +282,23 @@ public class FormSerializer
         if (form.TryGetProperty(VBProperties.LeftProperty, out var left))
         {
             WriteClientPosition("ClientLeft", left);
+        }
+
+        bool IsTypedSize(PropertyClass property, double pixels) =>
+            isTwipsForm && FormComponentClass.TypedSizeProperty(property) is { } typedSize
+            && form.GetPropertyOrDefault(typedSize) == pixels;
+
+        void WriteClientSize(PropertyClass<double> property, double pixels, double twipsPerUnit, double? declaredScale)
+        {
+            var twips = ToTwips(IsTypedSize(property, pixels) ? Math.Round(pixels) : pixels);
+            if (isTwipsForm)
+                WritePosition(vb, "Client" + property.Name, property.PropertyType, twips);
+            else
+                vb.WriteProperty("Client" + property.Name, property.PropertyType, twips);
+            var scaleSize = isUserScale && declaredScale is { } declared
+                ? declared
+                : Math.Round(twips / twipsPerUnit, 6);
+            vb.WriteProperty("Scale" + property.Name, property.PropertyType, scaleSize);
         }
 
         void WriteClientPosition(string name, double pixels)
@@ -313,7 +319,10 @@ public class FormSerializer
         void WriteOuter(string name, PropertyClass<double> property, double offsetTwips)
         {
             if (form.TryGetProperty(property, out var clientPixels))
-                vb.WriteProperty(name, property.PropertyType, ToTwips(clientPixels) + offsetTwips);
+            {
+                var pixels = IsTypedSize(property, clientPixels) ? Math.Round(clientPixels) : clientPixels;
+                vb.WriteProperty(name, property.PropertyType, ToTwips(pixels) + offsetTwips);
+            }
         }
 
         WriteOuter("Height", VBProperties.HeightProperty, outerRect.HeightOffsetTwips);
