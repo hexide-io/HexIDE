@@ -1751,7 +1751,8 @@ Obsolete replies cannot restore cleared values. The bundled server offers no inl
 provider asks it of its own server, under the `vb/` message prefix its grant allows, and lists the answer in the Object
 Browser as the VBA library, through `IHexIdeHost.RegisterObjectBrowserLibrary`.
 - **What the server advertises:** the bundled server still advertises the method under `experimental.vbBuiltinSymbols`,
-  where the protocol says to put a method it doesn't define. The Protocol Inspector counts that capability as read.
+  where the protocol says to put a method it doesn't define. Like every entry under `experimental`, the Protocol
+  Inspector doesn't report it as unused.
 - **The provider can't see capabilities,** so it asks whenever its server is running. A configuration that replaces
   the bundled server takes the provider's registration with it, and with that the library, so the Object Browser then
   says no provider offers VBA's functions.
