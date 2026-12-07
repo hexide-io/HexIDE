@@ -239,6 +239,28 @@ public sealed class FileSystemListBoxTests : IDisposable
         (await Assignment(setup, statement, read, [new('C', root), new('Q', Other)]))
             .Should().Equal(Expand(expected).Split('\n'));
 
+    // Reasoned from #6424's program drive table. These drive roots are real folders on one volume.
+    [AvaloniaFact]
+    public async Task DriveListBox_starts_on_the_programs_current_drive()
+    {
+        (await Run("Debug.Print Drive1.Drive & \"|\" & Dir1.Path", drives: [new('C', root), new('Q', Other)],
+            beforeLoad: Expand("""ChDir "{x}" """))).Should().Equal(Expand("c:|{start}"));
+    }
+
+    [AvaloniaFact]
+    public async Task Assigning_Drive_to_DirListBox_uses_that_drives_remembered_folder()
+    {
+        (await Run("""
+            Drive1.Drive = "q:"
+            Dir1.Path = Drive1.Drive
+            Debug.Print Dir1.Path
+            """, recordLoad: false, drives: [new('C', root), new('Q', Other)],
+            beforeLoad: Expand("""
+                ChDir "{x}"
+                ChDir "{start}"
+                """))).Should().Equal(Expand("{x}"));
+    }
+
     [AvaloniaFact]
     public async Task Windows_drive_list_includes_the_programs_drive()
     {
@@ -411,7 +433,7 @@ public sealed class FileSystemListBoxTests : IDisposable
     private async Task<List<string>> Run(string load, string afterShow = "", string extraCode = "",
         string savedFileProperties = "", bool recordLoad = true, Action<VBFormRuntime>? interact = null,
         bool replaceDirChange = false, string driveChange = "", IReadOnlyList<FileSystemDrive>? drives = null,
-        bool changeDirectory = true, bool fileArray = false)
+        bool changeDirectory = true, bool fileArray = false, string beforeLoad = "")
     {
         var project = new ProjectDefinition(VBProjectType.EXE, "P") { StartsAtSubMain = true };
         var fileEventArgs = fileArray ? "Index As Integer" : "";
@@ -482,6 +504,7 @@ public sealed class FileSystemListBoxTests : IDisposable
         module.UpdateCode($"""
             Sub Main()
                 {(changeDirectory ? $"ChDir \"{Start}\"" : "")}
+                {beforeLoad}
                 Load Form1
                 Form1.Show
                 {afterShow}

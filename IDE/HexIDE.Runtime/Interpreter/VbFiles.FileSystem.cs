@@ -10,22 +10,101 @@ internal sealed partial class VbFiles
     private string[]? listing;
     private int listingIndex;
 
+    private readonly Dictionary<char, string> driveDirectories = new();
+    private FileSystemDrive? currentDrive;
+    private string? directoryWithoutDrive;
+
+    /// <summary>The run's current folder, initially the project folder or empty for an unsaved project.</summary>
+    internal string CurrentDirectory => currentDrive is { } drive ? DirectoryOnDrive(drive) : directoryWithoutDrive ?? ProjectFolder();
+    internal char? CurrentDrive => (currentDrive ?? DriveForDirectory(CurrentDirectory))?.Letter;
+
+    internal Func<IReadOnlyList<FileSystemDrive>>? ReadFileSystemDrives { get; set; }
+    internal IReadOnlyList<FileSystemDrive> FileSystemDrives => fileSystemDrives ??= ReadFileSystemDrives?.Invoke() ?? FileSystemDrive.Enumerate();
+    private IReadOnlyList<FileSystemDrive>? fileSystemDrives;
+    internal Func<string, bool> DirectoryExists { get; set; } = Directory.Exists;
+
     public string CurDir(string drive = "")
     {
-        var current = FullPath(".");
-        if (drive.Length == 0) return current;
+        if (drive.Length == 0 || CurrentDirectory.Length == 0) return FullPath(".");
         var letter = char.ToUpperInvariant(drive[0]);
         if (letter is < 'A' or > 'Z') Fail(VBStandardError.InvalidProcedureCall);
-        if (!OperatingSystem.IsWindows() || !Directory.Exists($"{letter}:\\")) Fail(VBStandardError.DeviceUnavailable);
-        return char.ToUpperInvariant(current[0]) == letter ? current : Path.GetFullPath($"{letter}:.");
+        if (AvailableDrive(letter) is not { } volume)
+            throw new VBRunTimeException(VBStandardError.DeviceUnavailable);
+        return Path.GetFullPath(".", DirectoryOnDrive(volume));
     }
 
     public void ChangeDirectory(string path)
     {
         if (path.Length == 0) Fail(VBStandardError.PathNotFound);
         var full = FullPath(path);
-        if (!Directory.Exists(full)) Fail(VBStandardError.PathNotFound);
-        CurrentDirectory = full;
+        if (!DirectoryExists(full)) Fail(VBStandardError.PathNotFound);
+
+        if (DriveForDirectory(full) is { } drive)
+        {
+            // An unsaved project without a current drive can start with an absolute ChDir.
+            if (CurrentDrive is null || CurrentDrive == drive.Letter)
+                currentDrive = drive;
+            driveDirectories[drive.Letter] = full;
+        }
+        else
+        {
+            currentDrive = null;
+            directoryWithoutDrive = full;
+        }
+    }
+
+    internal bool TryChangeDrive(char letter)
+    {
+        if (AvailableDrive(letter) is not { } drive)
+            return false;
+        currentDrive = drive;
+        return true;
+    }
+
+    internal string DirectoryOnDrive(FileSystemDrive drive)
+    {
+        if (driveDirectories.TryGetValue(drive.Letter, out var directory))
+            return directory;
+        var projectFolder = ProjectFolder();
+        return DriveForDirectory(projectFolder)?.Letter == drive.Letter ? projectFolder : drive.Root;
+    }
+
+    private FileSystemDrive? AvailableDrive(char letter) =>
+        FindDrive(letter) is { } drive && DirectoryExists(drive.Root) ? drive : null;
+
+    private FileSystemDrive? FindDrive(char letter)
+    {
+        if (ReadFileSystemDrives is not null)
+        {
+            var drives = FileSystemDrives;
+            var index = FileSystemDrive.IndexOfLetter(drives, letter);
+            if (index >= 0)
+                return drives[index];
+        }
+        return OperatingSystem.IsWindows() ? new FileSystemDrive(letter, $"{letter}:\\") : null;
+    }
+
+    private FileSystemDrive? DriveForDirectory(string path)
+    {
+        // An injected drive can use an ordinary folder as its root. Native paths supply their own
+        // drive letter without enumerating volumes, which can include disconnected network drives.
+        if (ReadFileSystemDrives is not null)
+        {
+            var drives = FileSystemDrives;
+            var index = FileSystemDrive.IndexOfDirectory(drives, path);
+            if (index >= 0)
+                return drives[index];
+        }
+        if (OperatingSystem.IsWindows())
+        {
+            var root = Path.GetPathRoot(path.AsSpan());
+            if (root.Length is 3 or 7 && root[^2] == ':' && char.IsAsciiLetter(root[^3]))
+            {
+                var letter = char.ToUpperInvariant(root[^3]);
+                return new FileSystemDrive(letter, $"{letter}:\\");
+            }
+        }
+        return null;
     }
 
     private static void Fail(VBStandardError error) => throw new VBRunTimeException(error);
