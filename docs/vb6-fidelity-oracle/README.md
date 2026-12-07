@@ -777,6 +777,7 @@ added afterwards.
 - [A font's FontSize, FontBold and the rest (2026-10-22, #1343, #915)](a-fonts-fontsize-fontbold-and-the-rest.md#a-fonts-fontsize-fontbold-and-the-rest-2026-10-22-1343-915)
 - [Underline and Strikethrough are drawn, on every control that draws text (2026-11-19, #4971, SP6)](a-fonts-fontsize-fontbold-and-the-rest.md#underline-and-strikethrough-are-drawn-on-every-control-that-draws-text-2026-11-19-4971-sp6)
 - [Command, and Left$ in a form's code (2026-10-17, #742)](command-and-left-in-a-forms-code.md#command-and-left-in-a-forms-code-2026-10-17-742)
+- [A made program's command line, and the .vbp's Command32 (2026-12-07, #6391, SP6 native and p-code, and the IDE)](a-made-programs-command-line-and-the-vbps-command32.md#a-made-programs-command-line-and-the-vbps-command32-2026-12-07-6391-sp6-native-and-p-code-and-the-ide)
 - [A TextBox's selection (2026-10-17, #1150)](a-textboxs-selection.md#a-textboxs-selection-2026-10-17-1150)
 - [A form's WindowState (2026-10-17, #1152)](a-forms-windowstate.md#a-forms-windowstate-2026-10-17-1152)
 - [File-number hashes and date literals (2026-10-17, #1146)](file-number-hashes-and-date-literals.md#file-number-hashes-and-date-literals-2026-10-17-1146)
