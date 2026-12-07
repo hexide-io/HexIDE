@@ -380,6 +380,13 @@ touches it, and SHALL NOT open one that reaches another computer, or on Windows 
 - **AND** a member or companion there that is a link leading off that share is refused, as one on a local disk is
   (#5946)
 
+#### Scenario: A link to a mapped network drive
+- **WHEN** on Windows a member, its folder or its companion is a link that leads to a drive mapped to another computer,
+  such as `Z:\x.bas` where Z: is mapped to `\\host\share` (#6001)
+- **THEN** it is refused as a link to that computer is, and nothing on that drive is asked
+- **AND** a project opened from a mapped network drive opens, and saves, its members on that drive, as one opened from a
+  share does
+
 ### Requirement: A project group SHALL open only projects it may reach
 Opening a project group SHALL judge each project path the group file names before anything touches it, and SHALL NOT
 open one that reaches another computer, or on Windows a device or a file stream (#5920, #5959). The person SHALL be told
@@ -408,8 +415,8 @@ it.
 
 #### Scenario: A path rooted anywhere but a drive
 - **WHEN** a project path resolves to a root other than a drive's (`X:\`) on Windows, or a single `/` elsewhere, as
-  `\??\UNC\host\share\x.vbp` does (#5932)
-- **THEN** it is refused before anything touches it, unless it is on the group's own share
+  `\??\UNC\host\share\x.vbp` does (#5932), or to a drive Windows reports as mapped to another computer (#6001)
+- **THEN** it is refused before anything touches it, unless it is on the group's own share or network drive
 
 #### Scenario: A group names a local project
 - **WHEN** a `.vbg` names a project by a relative path or an absolute local one

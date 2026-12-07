@@ -161,6 +161,66 @@ public class PreservedItemTreeTests
         finally { PreservedItemViewModel.FileExists = original; }
     }
 
+    // A kept member on a mapped network drive other than the project's own (#6001): shown missing, and nothing on that drive
+    // is asked, not even whether the file exists. Asking reaches the drive's server, as a UNC path's host is reached.
+    [WindowsOnlyFact]
+    public void A_kept_member_on_another_network_drive_is_never_touched()
+    {
+        var anchor = Path.Combine(Path.GetTempPath(), "hexide-reach-" + Guid.NewGuid());
+        var other = char.ToUpperInvariant(anchor[0]) == 'Y' ? 'X' : 'Y';
+        var asked = KeptMemberAsks(anchor, [other], $@"Module=Remote; {other}:\Shared\Remote.bas", out var node);
+
+        node.IsMissing.Should().BeTrue();
+        asked.Should().BeEmpty();
+    }
+
+    // A kept member on the network drive the project was opened from is looked for, as one on the share it was opened from
+    // is: opening the project reached that drive already (#6001). The temp folder's own drive stands in for it.
+    [WindowsOnlyFact]
+    public void A_kept_member_on_the_projects_own_network_drive_is_looked_for()
+    {
+        var anchor = Path.Combine(Path.GetTempPath(), "hexide-reach-" + Guid.NewGuid());
+        var asked = KeptMemberAsks(anchor, [char.ToUpperInvariant(anchor[0])], @"Module=Kept; Kept.bas", out var node);
+
+        node.IsMissing.Should().BeTrue();
+        asked.Should().Contain(Path.Combine(anchor, "Kept.bas"));
+    }
+
+    // Every path asked about while the letters given are network drives: whether the file exists, and any component's
+    // attributes on a network drive other than the project's own.
+    private static List<string> KeptMemberAsks(string anchor, char[] networkDrives, string line, out PreservedItemViewModel node)
+    {
+        var asked = new List<string>();
+        var (fileExists, driveTypeOf, attributes) =
+            (PreservedItemViewModel.FileExists, HexIDE.IO.LocalPath.DriveTypeOf, HexIDE.IO.LocalPath.Attributes);
+        PreservedItemViewModel.FileExists = path => { asked.Add(path); return false; };
+        HexIDE.IO.LocalPath.DriveTypeOf = root => networkDrives.Contains(char.ToUpperInvariant(root[0])) ? DriveType.Network : driveTypeOf(root);
+        HexIDE.IO.LocalPath.Attributes = path =>
+        {
+            var drive = char.ToUpperInvariant(path[0]);
+            if (!networkDrives.Contains(drive) || drive == char.ToUpperInvariant(anchor[0]))
+                return attributes(path);
+            asked.Add(path);
+            throw new DirectoryNotFoundException(path);
+        };
+        try
+        {
+            var definition = StandInForms.CreateProjectWithForm("P");
+            definition.AbsolutePath = Path.Combine(anchor, "P.vbp");
+            definition.PreservedItemLines.Add(line);
+            using var project = CreateNode(definition);
+            node = AllNodes(project.Elements).OfType<PreservedItemViewModel>().Should().ContainSingle().Subject;
+            _ = node.IsMissing;
+        }
+        finally
+        {
+            PreservedItemViewModel.FileExists = fileExists;
+            HexIDE.IO.LocalPath.DriveTypeOf = driveTypeOf;
+            HexIDE.IO.LocalPath.Attributes = attributes;
+        }
+        return asked;
+    }
+
     private static IEnumerable<object> AllNodes(IEnumerable<object> elements) =>
         elements.SelectMany(element => element is DirectoryViewModel directory
             ? AllNodes(directory.Children).Prepend(element)
