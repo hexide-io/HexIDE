@@ -74,7 +74,6 @@ internal partial class ProcedureAttributesViewModel : ObservableObject, IDialog
     public IReadOnlyList<string> PropertyCategories { get; }
     public string None => localization.GetString("Str.Dialog.ProcedureAttributes.None");
     public string Default => localization.GetString("Str.Dialog.ProcedureAttributes.Default");
-    internal bool IsPropertyPageModule { get; init; }
     public bool CanEditUiDefault { get; private set; }
     public bool CanEditFlags { get; private set; }
     public bool CanEditPropertyData { get; private set; }
@@ -413,10 +412,9 @@ internal partial class ProcedureAttributesViewModel : ObservableObject, IDialog
         }
         if (PropertyDataChanged)
         {
-            // #6344 and #6346 measured variable pages in .ctl, .cls, .frm and .bas. A .pag is still unmeasured (#6356).
+            // A variable's page is written as a property's in every module kind, a .pag included (#6344, #6346, #6375).
             if (hasOpaquePropertyData || !PropertyPages.Contains(PropertyPage)
-                || (PropertyPage != None && InvalidPropertyDataPart(PropertyPage))
-                || (IsPropertyPageModule && isVariable && PropertyPage != None))
+                || (PropertyPage != None && InvalidPropertyDataPart(PropertyPage)))
                 return new("Str.Dialog.ProcedureAttributes.Refused.PropertyData",
                     "Editing this Procedure Attributes page or stored property data is not implemented.");
             if (PropertyCategory != None && InvalidPropertyDataPart(PropertyCategory))
