@@ -898,4 +898,49 @@ public class EventStubTests : IDisposable
         vm.Document.Text.ReplaceLineEndings("\n").Should().Contain(declaration + "\n\nEnd Sub\n");
         vm.CaretOffset.Should().Be(BlankLineIn(vm, declaration + "\r\n"));
     }
+
+    private static FormDefinition ObjectBoxPropertyPage(string procedures = "") =>
+        new FormDeserializer().Deserialize(new ProjectDefinition(VBProjectType.Control, "Project1"),
+            "VERSION 5.00\r\nBegin VB.PropertyPage PropertyPage1\r\n" + TextBox + Line + Shape +
+            "End\r\nAttribute VB_Name = \"PropertyPage1\"\r\nOption Explicit\r\n" + procedures, NullSink.Instance)!;
+
+    // VB6 SP6 IDE measurements in docs/vb6-fidelity-oracle/a-propertypages-code-window-object-box.md (#6261).
+    [AvaloniaFact]
+    public void A_PropertyPages_Object_box_omits_Line_and_Shape()
+    {
+        var vm = Open(ObjectBoxPropertyPage());
+
+        vm.ObjectNames.Should().Equal("(General)", "PropertyPage", "Text1");
+    }
+
+    [AvaloniaTheory]
+    [InlineData("PropertyPage", "SelectionChanged")]
+    [InlineData("Text1", "Change")]
+    public void Choosing_an_object_in_a_PropertyPages_code_window_writes_its_default_event(string objectName, string eventName)
+    {
+        var vm = Open(ObjectBoxPropertyPage());
+        var before = vm.Document.Text.ReplaceLineEndings("\n");
+
+        vm.SelectedObject = objectName;
+
+        var declaration = $"Private Sub {objectName}_{eventName}()";
+        vm.Document.Text.ReplaceLineEndings("\n").Should().Be(before + $"\n{declaration}\n\nEnd Sub\n");
+        vm.CaretOffset.Should().Be(BlankLineIn(vm, declaration + "\r\n"));
+        vm.SelectedProcedure.Should().Be(eventName);
+    }
+
+    [AvaloniaFact]
+    public void Choosing_PropertyPage_with_handlers_opens_the_first_by_name()
+    {
+        const string declaration = "Private Sub PropertyPage_Click()";
+        var vm = Open(ObjectBoxPropertyPage("\r\nPrivate Sub PropertyPage_Paint()\r\n    ' Existing handler\r\nEnd Sub\r\n" +
+            $"\r\n{declaration}\r\n    ' Existing handler\r\nEnd Sub\r\n"));
+        var before = vm.Document.Text;
+
+        vm.SelectedObject = "PropertyPage";
+
+        vm.Document.Text.Should().Be(before);
+        vm.CaretOffset.Should().Be(before.IndexOf(declaration, StringComparison.Ordinal) + declaration.Length);
+        vm.SelectedProcedure.Should().Be("Click");
+    }
 }
