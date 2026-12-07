@@ -73,6 +73,93 @@ public class SSTabFileTests : WindowTestFixture
         values.Select(v => v.Value).Should().Equal((short)1, -74670f, false, 480f, true, 330f, true, -74520f, false);
     }
 
+    private static string ControlArrayForm(string pageZero, string pageOne, bool bothOnPageZero = false) => $$"""
+        VERSION 5.00
+        Object = "{BDC217C8-ED16-11CD-956C-0000C04E4C0A}#1.1#0"; "TABCTL32.OCX"
+        Begin VB.Form Form1
+           Begin TabDlg.SSTab SSTab1
+              Width = 4995
+              Height = 3195
+              Tabs = 2
+              TabCaption(0) = "Tab 0"
+              Tab(0).ControlEnabled = -1
+              Tab(0).Control(0) = "{{pageZero}}"
+              {{(bothOnPageZero ? """Tab(0).Control(1) = "Text1(0)" """ : "")}}
+              Tab(0).ControlCount = {{(bothOnPageZero ? 2 : 1)}}
+              TabCaption(1) = "Tab 1"
+              Tab(1).ControlEnabled = 0
+              {{(bothOnPageZero ? "" : $"Tab(1).Control(0) = \"{pageOne}\"")}}
+              Tab(1).ControlCount = {{(bothOnPageZero ? 0 : 1)}}
+              Begin VB.TextBox Text1
+                 Index = 1
+                 Left = {{(bothOnPageZero ? 120 : -74880)}}
+                 Top = {{(bothOnPageZero ? 600 : 900)}}
+                 Width = 1215
+                 Height = 390
+              End
+              Begin VB.TextBox Text1
+                 Index = 0
+                 Left = 120
+                 Top = {{(bothOnPageZero ? 1200 : 600)}}
+                 Width = 1215
+                 Height = 390
+              End
+              {{(bothOnPageZero ? "" : """
+              Begin VB.TextBox Text1
+                 Index = 2
+                 Left = -74880
+                 Top = 1200
+                 Width = 1215
+                 Height = 390
+              End
+              """)}}
+           End
+        End
+        Attribute VB_Name = "Form1"
+        """;
+
+    // Form A, VB6 SP6 native and p-code: https://github.com/hexide-io/HexIDE/pull/6445
+    [AvaloniaFact]
+    public async Task SavedArrayReferencesMoveOnlyTheirOwnElements()
+    {
+        var (_, _, ctx, env) = ContainerRuntimeHarness.Spawn(ControlArrayForm("Text1(0)", "Text1(1)"));
+        const string lefts = "Debug.Print Text1(0).Left\nDebug.Print Text1(1).Left\nDebug.Print Text1(2).Left";
+        var values = await ContainerRuntimeHarness.Run(ctx, env,
+            $"{lefts}\nSSTab1.Tab = 1\n{lefts}\nSSTab1.Tab = 0\n{lefts}\nSSTab1.Tab = 1\n{lefts}");
+        values.Select(v => v.Value).Should().Equal(
+            120f, -74880f, -74880f, -74880f, 120f, -74880f, 120f, -74880f, -74880f, -74880f, 120f, -74880f);
+    }
+
+    // Form B, the shape from #6402: https://github.com/hexide-io/HexIDE/pull/6445
+    [AvaloniaFact]
+    public async Task SavedArrayElementsOnTheSamePageBothMove()
+    {
+        var (_, _, ctx, env) = ContainerRuntimeHarness.Spawn(ControlArrayForm("Text1(1)", "", bothOnPageZero: true));
+        const string lefts = "Debug.Print Text1(0).Left\nDebug.Print Text1(1).Left";
+        var values = await ContainerRuntimeHarness.Run(ctx, env, $"{lefts}\nSSTab1.Tab = 1\n{lefts}\nSSTab1.Tab = 0\n{lefts}");
+        values.Select(v => v.Value).Should().Equal(120f, 120f, -74880f, -74880f, 120f, 120f);
+    }
+
+    // Forms C and D: https://github.com/hexide-io/HexIDE/pull/6445
+    [AvaloniaTheory]
+    [InlineData("Text1(5)")]
+    [InlineData("Nothing1")]
+    public async Task UnresolvedSavedPageNamesMoveNothing(string name)
+    {
+        var (_, _, ctx, env) = ContainerRuntimeHarness.Spawn(ControlArrayForm("Text1(0)", name));
+        const string lefts = "Debug.Print Text1(0).Left\nDebug.Print Text1(1).Left\nDebug.Print Text1(2).Left";
+        var values = await ContainerRuntimeHarness.Run(ctx, env, $"{lefts}\nSSTab1.Tab = 1\n{lefts}");
+        values.Select(v => v.Value).Should().Equal(120f, -74880f, -74880f, -74880f, -74880f, -74880f);
+    }
+
+    [AvaloniaFact]
+    public void SavedArrayNameWithoutAnIndexStillRefuses()
+    {
+        Action spawn = () => ContainerRuntimeHarness.Spawn(ControlArrayForm("Text1", "Text1(1)"));
+        spawn.Should().Throw<NotImplementedException>()
+            .WithMessage("An SSTab tab list naming a control array without an index is not measured (#6402)");
+    }
+
     [AvaloniaTheory]
     [InlineData("")]
     [InlineData("Tab(0).ControlEnabled = -1\nTab(1).ControlEnabled = 0")]

@@ -586,7 +586,7 @@ internal sealed class HexIdeTools(IdeContext ctx, IHttpContextAccessor? httpCont
                     PropertyText.ArrayIndexOf(c),
                     Note: isLine ? "A Line has no Left, Top, Width or Height, so these read 0. "
                         + "Its position is X1, Y1, X2 and Y2. Pass controlName to get_form_controls to read them." : null,
-                    Tab: c.Container is { } paged ? DesignerClassCalls.PageOf(paged, name) : null);
+                    Tab: c.Container is { } paged ? DesignerClassCalls.PageOf(paged, PropertyText.AddressedName(c)) : null);
             }
 
             var root = components.Single(c => c.BaseClass.Role == ComponentRole.Form);

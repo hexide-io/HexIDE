@@ -70,6 +70,6 @@ public partial class FormEditViewModel
             new(component.RelativeLeft, component.RelativeTop, component.Width, component.Height);
 
         static bool IsOnHiddenPage(ComponentInstanceViewModel child, ComponentInstance container, int? shownPage) =>
-            shownPage is { } page && DesignerClassCalls.PageOf(container, child.Name) is { } childPage && childPage != page;
+            shownPage is { } page && DesignerClassCalls.PageOf(container, PropertyText.AddressedName(child.Instance)) is { } childPage && childPage != page;
     }
 }

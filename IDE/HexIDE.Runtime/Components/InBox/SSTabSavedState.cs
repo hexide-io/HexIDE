@@ -1,4 +1,6 @@
 using Avalonia.Controls;
+using HexIDE.Runtime.Serialization;
+using static HexIDE.Runtime.Components.VBProperties;
 
 namespace HexIDE.Runtime.Components.InBox;
 
@@ -26,20 +28,80 @@ internal sealed class SSTabSavedState(IReadOnlyDictionary<string, object> proper
 
     internal Dictionary<string, object> CopyProperties() => new(properties, StringComparer.OrdinalIgnoreCase);
 
-    internal bool CanDesign(ComponentInstance instance)
+    internal bool CanDesign(ComponentInstance instance) =>
+        instance.PreservedChildSubtrees.Count == 0 && PageReferenceRefusal(instance) is null;
+
+    internal IEnumerable<string?> ControlNames(int page)
     {
-        if (instance.PreservedChildSubtrees.Count > 0)
-            return false;
+        for (var index = 0; index < Number($"Tab({page}).ControlCount", 0); index++)
+            yield return Value($"Tab({page}).Control({index})") as string;
+    }
+
+    private const string AmbiguousReference = "a saved control reference HexIDE cannot resolve to one modelled child";
+
+    internal (int Page, string? Name, string Reason)? PageReferenceRefusal(ComponentInstance instance)
+    {
         for (var page = 0; page < Number("Tabs", 3); page++)
-            for (var index = 0; index < Number($"Tab({page}).ControlCount", 0); index++)
+            foreach (var name in ControlNames(page))
             {
-                var name = Value($"Tab({page}).Control({index})") as string;
-                var matches = instance.ContainedControls.Where(c => string.Equals(
-                    c.GetPropertyOrDefault(VBProperties.NameProperty), name, StringComparison.OrdinalIgnoreCase)).ToArray();
-                if (matches.Length != 1 || PropertyText.ArrayIndexOf(matches[0]) is not null)
-                    return false;
+                var child = ResolveChild(instance, name, out var refusal);
+                if (refusal is not null)
+                    return (page, name, refusal);
+                if (child is null && name is not null && instance.PreservedChildSubtrees.Any(b => NamesCarriedControl(b.Text, name)))
+                    return (page, name, "a carried control HexIDE does not model");
             }
-        return true;
+        return null;
+    }
+
+    private static bool NamesCarriedControl(string text, string name)
+    {
+        if (UnmodelledControl.Read(text) is not { } carried)
+            return false;
+        if (string.Equals(carried.Name, name, StringComparison.OrdinalIgnoreCase))
+            return true;
+        if (!carried.InArray)
+            return false;
+
+        var (component, _) = new VbFrmFormatDeserializer().Deserialize(text);
+        return PropertyText.Named([component], name, c => c.Name, c => c.PropertyAssignments
+            .LastOrDefault(p => p.Key.Equals("Index", StringComparison.OrdinalIgnoreCase)).Value as int?).Count != 0;
+    }
+
+    internal static ComponentInstance? ResolveChild(ComponentInstance instance, string? name, out string? refusal)
+    {
+        if (name is null)
+        {
+            refusal = AmbiguousReference;
+            return null;
+        }
+        return ResolveChild(instance.ContainedControls, name, c => c.GetPropertyOrDefault(NameProperty),
+            PropertyText.ArrayIndexOf, out refusal);
+    }
+
+    // The saved address resolves within this SSTab's children, as measured in #6402 (oracle PR #6445).
+    private static T? ResolveChild<T>(IEnumerable<T> children, string name, Func<T, string?> nameOf,
+        Func<T, int?> indexOf, out string? refusal) where T : class
+    {
+        refusal = null;
+        var matches = PropertyText.Named(children, name, nameOf, indexOf);
+        if (matches.Count == 0)
+            return null;
+
+        // Named also returns every array element for a bare name. Page lists need an index for an array.
+        if (string.Equals(name, nameOf(matches[0]), StringComparison.OrdinalIgnoreCase))
+        {
+            matches = matches.Where(c => indexOf(c) is null).ToArray();
+            if (matches.Count == 0)
+            {
+                refusal = "An SSTab tab list naming a control array without an index is not measured (#6402)";
+                return null;
+            }
+        }
+
+        if (matches.Count == 1)
+            return matches[0];
+        refusal = AmbiguousReference;
+        return null;
     }
 
     internal void Apply(VBSSTab tab, bool forDesigner = false)
@@ -73,16 +135,15 @@ internal sealed class SSTabSavedState(IReadOnlyDictionary<string, object> proper
         for (var i = 0; i < tab.Tabs; i++)
         {
             var children = new List<Control>();
-            for (var j = 0; j < Number($"Tab({i}).ControlCount", 0); j++)
+            foreach (var name in ControlNames(i))
             {
-                var name = Value($"Tab({i}).Control({j})") as string;
                 if (name is null)
                     continue;
-                var matches = tab.ChildHost.Children.Where(c =>
-                    string.Equals(VBProps.GetName(c), name, StringComparison.OrdinalIgnoreCase)).ToArray();
-                if (matches.Length != 1 || VBProps.GetIndex(matches[0]) is not null)
-                    throw new NotImplementedException("SSTab array or unresolved saved control references are not measured");
-                children.Add(matches[0]);
+                var child = ResolveChild(tab.ChildHost.Children, name, VBProps.GetName, VBProps.GetIndex, out var refusal);
+                if (refusal is not null)
+                    throw new NotImplementedException(refusal);
+                if (child is not null)
+                    children.Add(child);
             }
             lists.Add(children);
             flags.Add(Flag($"Tab({i}).ControlEnabled", true));

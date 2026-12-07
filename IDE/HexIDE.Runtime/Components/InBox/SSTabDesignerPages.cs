@@ -25,14 +25,13 @@ internal sealed class SSTabDesignerPages
         for (var page = 0; page < (saved?.Number("Tabs", 3) ?? 3); page++)
         {
             var children = new List<ComponentInstance>();
-            for (var index = 0; index < (saved?.Number($"Tab({page}).ControlCount", 0) ?? 0); index++)
+            foreach (var name in saved?.ControlNames(page) ?? [])
             {
-                var name = saved?.Value($"Tab({page}).Control({index})") as string;
-                var matches = instance.ContainedControls.Where(c => string.Equals(c.GetPropertyOrDefault(NameProperty),
-                    name, StringComparison.OrdinalIgnoreCase)).ToArray();
-                if (matches.Length != 1 || PropertyText.ArrayIndexOf(matches[0]) is not null)
-                    throw new NotImplementedException("SSTab array or unresolved saved control references are not measured");
-                children.Add(matches[0]);
+                var child = SSTabSavedState.ResolveChild(instance, name, out var refusal);
+                if (refusal is not null)
+                    throw new NotImplementedException(refusal);
+                if (child is not null)
+                    children.Add(child);
             }
             pages.Add(children);
         }
@@ -74,9 +73,10 @@ internal sealed class SSTabDesignerPages
         var saved = owner.GetPropertyOrDefault(SSTabSavedState.Property);
         for (var page = 0; page < pages.Count; page++)
         {
-            var live = pages[page].Where(children.Contains).ToList();
-            for (var i = 0; i < live.Count; i++)
-                changed |= !Equals(saved?.Value($"Tab({page}).Control({i})"), live[i].GetPropertyOrDefault(NameProperty));
+            var liveNames = pages[page].Where(children.Contains).Select(PropertyText.AddressedName);
+            var savedNames = saved?.ControlNames(page)
+                .Where(name => SSTabSavedState.ResolveChild(owner, name, out _) is not null) ?? [];
+            changed |= !liveNames.SequenceEqual(savedNames);
         }
         if (!changed && saved is not null)
             return;
@@ -136,7 +136,7 @@ internal sealed class SSTabDesignerPages
             var live = pages[page].Where(children.Contains).ToList();
             for (var i = 0; i < live.Count; i++)
             {
-                Set($"Tab({page}).Control({i})", live[i].GetPropertyOrDefault(NameProperty)!);
+                Set($"Tab({page}).Control({i})", PropertyText.AddressedName(live[i]));
                 Set($"Tab({page}).Control({i}).Enabled", 0);
             }
             Set($"Tab({page}).ControlCount", live.Count);

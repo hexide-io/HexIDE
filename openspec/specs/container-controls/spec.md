@@ -307,8 +307,15 @@ Drawing and input are separate slices; this requirement does not define tab-stri
 ### Requirement: SSTab loads saved page metadata
 The runtime SHALL load SSTab page lists independently of child positions, suppress listed TabStops
 according to ControlEnabled, and interpret recorded HIMETRIC dimensions. Saved runtime-only flags SHALL
-be ignored. Unmeasured conversions and child references SHALL refuse explicitly. Designer edits SHALL maintain saved page membership.
-SSTabs with array or unresolved references, or carried child blocks, SHALL remain read-only in the designer.
+be ignored. Unmeasured conversions and plain names for control arrays SHALL refuse explicitly. Designer edits SHALL
+maintain saved page membership. SSTabs with plain names for arrays or carried child blocks SHALL remain read-only in
+the designer.
+
+#### Scenario: A saved page lists an array element
+- **GIVEN** a saved SSTab page that names an array element with `Name(Index)`
+- **WHEN** the runtime or designer loads the page lists
+- **THEN** the reference includes only the child with that name and index
+- **AND** a reference to a missing element or unknown control adds no member ([VB6 SP6 measurements](https://github.com/hexide-io/HexIDE/pull/6445))
 
 #### Scenario: Saved pages switch without position repair
 - **GIVEN** a saved SSTab with tab one showing and tab zero's ControlEnabled False
@@ -342,6 +349,10 @@ indentation, including for newly drawn SSTabs nested inside containers.
 - **AND** even flags triggering the tab-zero load quirk remain as read
 - **AND** designer membership edits regenerate control lists and counts
 
+#### Scenario: Rewrite the control lists
+- **WHEN** the designer rewrites the SSTab page lists
+- **THEN** it writes array elements as `Name(Index)` and omits unresolved references from the lists and counts
+- **AND** a save that preserves the lists retains unresolved references as read
 
 ### Requirement: SSTab draws its runtime tab strip
 The runtime SSTab SHALL draw a page and tab captions without insetting its child host. Style 0 SHALL
@@ -436,8 +447,9 @@ positions and page metadata unchanged. Design-time `.frx` TabPicture binding rem
 ### Requirement: SSTab designer pages maintain saved membership
 The designer SHALL switch pages when a caption is clicked, moving departing children left by 75000 twips
 and restoring arriving children by the same amount. Drawn children and controls cut and pasted within the
-SSTab SHALL join the current page. Saving SHALL write child names, Enabled suffixes of zero and counts
-in the measured page order. A page switch SHALL add no undo entry until VB6 designer undo is measured.
+SSTab SHALL join the current page. Saving SHALL write child names with indexes for array elements,
+Enabled suffixes of zero and counts in the measured page order. A page switch SHALL add no undo entry
+until VB6 designer undo is measured.
 
 #### Scenario: Draw on a page and save another page showing
 - **GIVEN** tab one is showing in the designer
