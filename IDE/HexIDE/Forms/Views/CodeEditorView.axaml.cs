@@ -215,6 +215,8 @@ public partial class CodeEditorView : UserControl
         InitializeComponent();
         ObjectCombo.AddHandler(KeyDownEvent, OnNavigationComboKeyDown, Avalonia.Interactivity.RoutingStrategies.Tunnel);
         ProcedureCombo.AddHandler(KeyDownEvent, OnNavigationComboKeyDown, Avalonia.Interactivity.RoutingStrategies.Tunnel);
+        ObjectCombo.AddHandler(PointerWheelChangedEvent, OnNavigationComboWheel, Avalonia.Interactivity.RoutingStrategies.Tunnel);
+        ProcedureCombo.AddHandler(PointerWheelChangedEvent, OnNavigationComboWheel, Avalonia.Interactivity.RoutingStrategies.Tunnel);
         InstallReadOnlySections();
         // Commands explicitly addressed to the code window use the same pane-local route as keys and menus.
         AddHandler(CommandManager.CanExecuteEvent, (_, args) =>
@@ -266,6 +268,13 @@ public partial class CodeEditorView : UserControl
         if (e.Key == Key.Down)
             combo.IsDropDownOpen = true;
         e.Handled = true;
+    }
+
+    private static void OnNavigationComboWheel(object? sender, PointerWheelEventArgs e)
+    {
+        // VB6 SP6 keeps the choice under vertical wheel notches while the list is closed (#6298).
+        if (sender is ComboBox { IsDropDownOpen: false } && e.Delta.Y != 0)
+            e.Handled = true;
     }
 
     private void ReplayUndo(bool redo)
