@@ -476,7 +476,7 @@ Measurements: [#6284](https://github.com/hexide-io/HexIDE/issues/6284), oracle P
 - **THEN** it raises the same compile error at the handler declaration before the form's own code runs
 
 #### Scenario: A handler takes by reference what the event passes ByVal
-Measurements: [#6457](https://github.com/hexide-io/HexIDE/issues/6457), oracle PR #6466.
+Measurements: [#6457](https://github.com/hexide-io/HexIDE/issues/6457), [VB6 SP6 measurements](../../../docs/vb6-fidelity-oracle/a-listview-handler-declared-without-byval.md#a-listviews-itemclick-handler-declared-without-byval-2026-12-07-6457-ide-and-make-sp6).
 - **WHEN** execution enters a form whose `Sub ListView1_ItemClick(Item As MSComctlLib.ListItem)` holds a statement
 - **THEN** it raises the same compile error at the handler declaration before the form's own code runs
 - **AND** the same handler with an empty body lets the form run
