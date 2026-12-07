@@ -30,7 +30,6 @@
         <!-- A project's target has moved to the Basic provider (#5404). One vendor's name and a single value
              are the wrong public shape for the plural Targets key (#4821). -->
         <InternalsVisibleTo Include="HexIDE" />
-        <InternalsVisibleTo Include="HexIDE.Runtime" />
         <InternalsVisibleTo Include="HexIDE.Runtime.Tests" />
     </ItemGroup>
 

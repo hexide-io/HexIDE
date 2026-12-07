@@ -233,4 +233,23 @@ public class BasicProviderCoreBoundaryTests
         property.SetMethod.ReturnParameter.GetRequiredCustomModifiers()
             .Should().Contain(typeof(System.Runtime.CompilerServices.IsExternalInit));
     }
+
+    // #5810 row 9: the .frm writer spells a large position through Core's helper, public for the provider only (#6414).
+    [Fact]
+    public void Control_position_text_helper_is_public()
+    {
+        typeof(ControlPositionText).IsPublic.Should().BeTrue();
+        typeof(ControlPositionText).GetMethod(nameof(ControlPositionText.FormatExponent), BindingFlags.Public | BindingFlags.Static)
+            .Should().NotBeNull();
+    }
+
+    // #6415: with the last row gone, Core grants the Basic provider no internals, so the compiler keeps it to Core's
+    // public surface. Core's grants to the provider's test projects are separate names, and stay.
+    [Fact]
+    public void Core_grants_the_Basic_provider_no_internals()
+    {
+        typeof(ControlPositionText).Assembly.GetCustomAttributes<System.Runtime.CompilerServices.InternalsVisibleToAttribute>()
+            .Select(grant => grant.AssemblyName)
+            .Should().NotContain(name => string.Equals(name, "HexIDE.Runtime", StringComparison.Ordinal));
+    }
 }
