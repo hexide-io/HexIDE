@@ -28,8 +28,8 @@ Build of 'p.exe' failed.
 ```
 
 **What the rows settle:**
-- **A missing `ByVal` is refused, as an extra one is.** VB6 compares how each parameter is passed, both ways: `ByVal`
-  where the event passes by reference is refused (#4205), and so is a reference where it passes `ByVal`.
+- **A missing `ByVal` is refused, as an extra one is.** Here `Item` was left by reference where the event passes it
+  `ByVal`, and #4205 refused an array element's `Index` declared `ByVal`, which the event passes by reference.
 - **`/make` refuses it too, in native code and p-code alike,** with F5's message. A project holding such a handler
   doesn't build. #4205 and #6284 measured F5 only.
 - **An empty handler passes both,** as #6284 found for F5
@@ -40,6 +40,9 @@ Build of 'p.exe' failed.
   that.
 - **Not measured:**
   - ItemCheck and ColumnClick, which VB6 also writes with `ByVal`;
+  - `ByVal` on an argument the event itself passes by reference, such as a KeyDown's `KeyCode`. #4205 varied only an
+    array element's `Index`;
+  - a handler holding only a comment;
   - another ActiveX control's events;
   - whether the empty mismatched handler is called when an item is clicked, in the IDE or the built program.
 
