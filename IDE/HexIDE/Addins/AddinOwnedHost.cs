@@ -193,6 +193,10 @@ internal sealed class AddinOwnedHost(IHexIdeHost host, IToolWindowContributor to
     // Checked against the owner's grant where it's registered (#5616, #6206).
     public IDisposable RegisterRunEngine(Func<RunEngineServices, IRunEngine> engine) =>
         host is HexIdeHost concrete ? concrete.RegisterRunEngine(engine, origin) : host.RegisterRunEngine(engine);
+
+    // Checked against the owner's grant where it's registered (#6215).
+    public IDisposable RegisterObjectBrowserLibrary(ObjectBrowserLibrary library) =>
+        host is HexIdeHost concrete ? concrete.RegisterObjectBrowserLibrary(library, origin) : host.RegisterObjectBrowserLibrary(library);
     public bool RunProject() => host.RunProject();
     public bool StopProject() => host.StopProject();
 }

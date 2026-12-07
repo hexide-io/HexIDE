@@ -496,6 +496,8 @@
     "Str.Tool.ObjectBrowser.Vba.NoServer": "Aínda non se iniciou ningún servidor de linguaxe. Abra unha xanela de código para iniciar un.",
     "Str.Tool.ObjectBrowser.Vba.NoProvider": "Ningún servidor de linguaxe en execución ofrece símbolos incorporados.",
     "Str.Tool.ObjectBrowser.Vba.Empty": "O servidor de linguaxe non devolveu símbolos incorporados.",
+    "Str.Tool.ObjectBrowser.Vba.NoAnswer": "As funcións integradas de VBA non chegaron a tempo. Escolle de novo a biblioteca para tentalo outra vez.",
+    "Str.Tool.ObjectBrowser.Vba.Failed": "Non se puideron listar as funcións integradas de VBA: {0}",
     "Str.Tool.ObjectBrowser.Search.NoServer": "Aínda non se iniciou ningún servidor de linguaxe. Abra unha xanela de código para iniciar un.",
     "Str.Tool.ObjectBrowser.Search.NoProvider": "Ningún servidor de linguaxe en execución ofrece buscas en todo o espazo de traballo.",
     "Str.Tool.ObjectBrowser.Search.NoMatches": "Non hai coincidencias con «{0}» no espazo de traballo.",

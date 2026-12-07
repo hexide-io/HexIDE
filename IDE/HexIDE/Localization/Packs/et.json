@@ -463,6 +463,8 @@
     "Str.Tool.ObjectBrowser.Vba.NoServer": "Ükski keeleserver pole veel käivitunud. Käivitamiseks ava koodiaken.",
     "Str.Tool.ObjectBrowser.Vba.NoProvider": "Ükski töötav keeleserver ei paku sisseehitatud sümboleid.",
     "Str.Tool.ObjectBrowser.Vba.Empty": "Keeleserver ei tagastanud sisseehitatud sümboleid.",
+    "Str.Tool.ObjectBrowser.Vba.NoAnswer": "VBA sisseehitatud funktsioonid ei saabunud õigeks ajaks. Uuesti proovimiseks valige teek uuesti.",
+    "Str.Tool.ObjectBrowser.Vba.Failed": "VBA sisseehitatud funktsioone ei õnnestunud loetleda: {0}",
     "Str.Tool.ObjectBrowser.Search.NoServer": "Ükski keeleserver pole veel käivitunud. Käivitamiseks ava koodiaken.",
     "Str.Tool.ObjectBrowser.Search.NoProvider": "Ükski töötav keeleserver ei paku kogu tööruumi otsingut.",
     "Str.Tool.ObjectBrowser.Search.NoMatches": "Tööruumis pole vasteid otsingule „{0}”.",

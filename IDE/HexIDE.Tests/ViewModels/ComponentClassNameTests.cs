@@ -16,7 +16,6 @@ public class ComponentClassNameTests
         var projects = Substitute.For<IProjectManager>();
         projects.LoadedProjects.Returns(new List<ProjectDefinition>());
         var client = Substitute.For<ILspClient>();
-        client.RequestBuiltinSymbolsAsync().Returns(Array.Empty<HexIDE.Lsp.Messages.VbaBuiltinSymbol>());
         localization ??= Substitute.For<ILocalizationService>();
         localization.GetString("Str.Tool.ObjectBrowser.MembersOf").Returns("Members of '{0}'");
         localization.GetString("Str.Tool.ObjectBrowser.MemberOf").Returns("Member of {0}.{1}");

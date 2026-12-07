@@ -28,10 +28,31 @@ HexIDE.Addins.IHexIdeHost.RegisterDesignPositions(HexIDE.Runtime.Components.IDes
 HexIDE.Addins.IHexIdeHost.RegisterDesignerPictures(System.Func<HexIDE.Runtime.Components.IDesignerDrawingSurface!, HexIDE.Runtime.Components.IDesignerPictures!>! pictures) -> System.IDisposable!
 HexIDE.Addins.IHexIdeHost.RegisterLanguageEditing(HexIDE.Language.LanguageEditing! editing) -> System.IDisposable!
 HexIDE.Addins.IHexIdeHost.RegisterLanguagePacks(System.Uri! folder) -> System.IDisposable!
+HexIDE.Addins.IHexIdeHost.RegisterObjectBrowserLibrary(HexIDE.Addins.ObjectBrowserLibrary! library) -> System.IDisposable!
 HexIDE.Addins.IHexIdeHost.RegisterResources(System.Uri! dictionary) -> System.IDisposable!
 HexIDE.Addins.IHexIdeHost.RegisterRunEngine(System.Func<HexIDE.IDE.RunEngineServices!, HexIDE.IDE.IRunEngine!>! engine) -> System.IDisposable!
 HexIDE.Addins.IHexIdeHost.RegisterToolboxItem(HexIDE.Runtime.Components.IComponentClass! component, string? iconKey = null) -> System.IDisposable!
 HexIDE.Addins.IHexIdeHost.ReportFailure(string! message, System.Exception? exception = null) -> void
+HexIDE.Addins.LibraryMember
+HexIDE.Addins.LibraryMember.<Clone>$() -> HexIDE.Addins.LibraryMember!
+HexIDE.Addins.LibraryMember.Deconstruct(out string! Name, out string! Signature, out string? Documentation) -> void
+HexIDE.Addins.LibraryMember.Documentation.get -> string?
+HexIDE.Addins.LibraryMember.Documentation.init -> void
+HexIDE.Addins.LibraryMember.Equals(HexIDE.Addins.LibraryMember? other) -> bool
+HexIDE.Addins.LibraryMember.LibraryMember(string! Name, string! Signature, string? Documentation = null) -> void
+HexIDE.Addins.LibraryMember.Name.get -> string!
+HexIDE.Addins.LibraryMember.Name.init -> void
+HexIDE.Addins.LibraryMember.Signature.get -> string!
+HexIDE.Addins.LibraryMember.Signature.init -> void
+HexIDE.Addins.ObjectBrowserLibrary
+HexIDE.Addins.ObjectBrowserLibrary.<Clone>$() -> HexIDE.Addins.ObjectBrowserLibrary!
+HexIDE.Addins.ObjectBrowserLibrary.Deconstruct(out string! Name, out System.Func<System.Threading.CancellationToken, System.Threading.Tasks.Task<System.Collections.Generic.IReadOnlyList<HexIDE.Addins.LibraryMember!>?>!>! Members) -> void
+HexIDE.Addins.ObjectBrowserLibrary.Equals(HexIDE.Addins.ObjectBrowserLibrary? other) -> bool
+HexIDE.Addins.ObjectBrowserLibrary.Members.get -> System.Func<System.Threading.CancellationToken, System.Threading.Tasks.Task<System.Collections.Generic.IReadOnlyList<HexIDE.Addins.LibraryMember!>?>!>!
+HexIDE.Addins.ObjectBrowserLibrary.Members.init -> void
+HexIDE.Addins.ObjectBrowserLibrary.Name.get -> string!
+HexIDE.Addins.ObjectBrowserLibrary.Name.init -> void
+HexIDE.Addins.ObjectBrowserLibrary.ObjectBrowserLibrary(string! Name, System.Func<System.Threading.CancellationToken, System.Threading.Tasks.Task<System.Collections.Generic.IReadOnlyList<HexIDE.Addins.LibraryMember!>?>!>! Members) -> void
 HexIDE.Addins.PackageVerificationResult.UnrecognisedRootFingerprint.get -> string?
 HexIDE.Addins.PackageVerificationResult.UnrecognisedRootFingerprint.init -> void
 HexIDE.Addins.RevokedSets.KeyFingerprints.get -> string![]!
@@ -718,6 +739,12 @@ HexIDE.Runtime.Debugging.WatchBreakSpec.Expression.init -> void
 HexIDE.Runtime.Debugging.WatchBreakSpec.WatchBreakSpec() -> void
 HexIDE.Runtime.Debugging.WatchBreakSpec.WatchBreakSpec(string! Expression, bool BreakOnChange) -> void
 const HexIDE.Addins.PackageVerification.PackageRootFile = "root.pub" -> string!
+override HexIDE.Addins.LibraryMember.Equals(object? obj) -> bool
+override HexIDE.Addins.LibraryMember.GetHashCode() -> int
+override HexIDE.Addins.LibraryMember.ToString() -> string!
+override HexIDE.Addins.ObjectBrowserLibrary.Equals(object? obj) -> bool
+override HexIDE.Addins.ObjectBrowserLibrary.GetHashCode() -> int
+override HexIDE.Addins.ObjectBrowserLibrary.ToString() -> string!
 override HexIDE.IDE.ErrorLocation.GetHashCode() -> int
 override HexIDE.IDE.HostedFormRequest.Equals(object? obj) -> bool
 override HexIDE.IDE.HostedFormRequest.GetHashCode() -> int
@@ -786,6 +813,10 @@ override HexIDE.Runtime.Debugging.DebugScope.GetHashCode() -> int
 override HexIDE.Runtime.Debugging.DebugScope.ToString() -> string!
 override HexIDE.Runtime.Debugging.StoppedInfo.GetHashCode() -> int
 override HexIDE.Runtime.Debugging.WatchBreakSpec.GetHashCode() -> int
+static HexIDE.Addins.LibraryMember.operator !=(HexIDE.Addins.LibraryMember? left, HexIDE.Addins.LibraryMember? right) -> bool
+static HexIDE.Addins.LibraryMember.operator ==(HexIDE.Addins.LibraryMember? left, HexIDE.Addins.LibraryMember? right) -> bool
+static HexIDE.Addins.ObjectBrowserLibrary.operator !=(HexIDE.Addins.ObjectBrowserLibrary? left, HexIDE.Addins.ObjectBrowserLibrary? right) -> bool
+static HexIDE.Addins.ObjectBrowserLibrary.operator ==(HexIDE.Addins.ObjectBrowserLibrary? left, HexIDE.Addins.ObjectBrowserLibrary? right) -> bool
 static HexIDE.Addins.RevocationCheck.IsKeyRevoked(HexIDE.Addins.RevocationList! list, string? keyFingerprint) -> bool
 static HexIDE.Addins.RevocationCheck.NormalizeKeyFingerprint(string? fingerprint) -> string?
 static HexIDE.Addins.RevocationCheck.Reason(HexIDE.Addins.RevocationList! list, string? manifestHash, string? publisherId, string? intermediateId, bool isFirstParty, string? publisherKeyFingerprint, string? intermediateKeyFingerprint) -> string?

@@ -530,6 +530,8 @@
     "Str.Tool.ObjectBrowser.Vba.NoServer": "Još nije pokrenut nijedan jezični poslužitelj. Otvorite prozor koda za pokretanje poslužitelja.",
     "Str.Tool.ObjectBrowser.Vba.NoProvider": "Nijedan pokrenuti jezični poslužitelj ne nudi ugrađene simbole.",
     "Str.Tool.ObjectBrowser.Vba.Empty": "Jezični poslužitelj nije vratio ugrađene simbole.",
+    "Str.Tool.ObjectBrowser.Vba.NoAnswer": "Ugrađene funkcije VBA-a nisu stigle na vrijeme. Ponovno odaberite biblioteku da biste pokušali ponovno.",
+    "Str.Tool.ObjectBrowser.Vba.Failed": "Ugrađene funkcije VBA-a nije bilo moguće navesti: {0}",
     "Str.Tool.ObjectBrowser.Search.NoServer": "Još nije pokrenut nijedan jezični poslužitelj. Otvorite prozor koda za pokretanje poslužitelja.",
     "Str.Tool.ObjectBrowser.Search.NoProvider": "Nijedan pokrenuti jezični poslužitelj ne nudi pretraživanje cijelog radnog prostora.",
     "Str.Tool.ObjectBrowser.Search.NoMatches": "Ništa u radnom prostoru ne odgovara upitu „{0}”.",

@@ -458,6 +458,8 @@
     "Str.Tool.ObjectBrowser.Vba.NoServer": "Niciun server de limbaj nu a pornit încă. Deschide o fereastră de cod pentru a porni unul.",
     "Str.Tool.ObjectBrowser.Vba.NoProvider": "Niciun server de limbaj pornit nu oferă simboluri încorporate.",
     "Str.Tool.ObjectBrowser.Vba.Empty": "Serverul de limbaj nu a returnat simboluri încorporate.",
+    "Str.Tool.ObjectBrowser.Vba.NoAnswer": "Funcțiile încorporate ale VBA nu au sosit la timp. Alegeți din nou biblioteca pentru a reîncerca.",
+    "Str.Tool.ObjectBrowser.Vba.Failed": "Funcțiile încorporate ale VBA nu au putut fi listate: {0}",
     "Str.Tool.ObjectBrowser.Search.NoServer": "Niciun server de limbaj nu a pornit încă. Deschide o fereastră de cod pentru a porni unul.",
     "Str.Tool.ObjectBrowser.Search.NoProvider": "Niciun server de limbaj pornit nu oferă căutare în întregul spațiu de lucru.",
     "Str.Tool.ObjectBrowser.Search.NoMatches": "Nimic din spațiul de lucru nu corespunde cu „{0}”.",

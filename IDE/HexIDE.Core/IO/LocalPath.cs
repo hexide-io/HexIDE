@@ -7,7 +7,7 @@ namespace HexIDE.IO;
 /// Whether a path can be opened without reaching another machine (#5920, #5932). In Core so that the project loader, a
 /// group's projects, the Project Explorer and the type-library readers all ask the same question.
 /// </summary>
-internal static class LocalPath
+public static class LocalPath
 {
     /// <summary>
     /// Whether a file can be opened from this path without reaching another machine: fully qualified from a drive root
@@ -48,7 +48,7 @@ internal static class LocalPath
     /// The share root that <paramref name="folder"/> is on, such as <c>\\host\share</c>, or null for a folder on a local
     /// drive. Opening a file from that folder has already reached the share, so a path on it may be asked about.
     /// </summary>
-    internal static string? ShareOf(string? folder) =>
+    public static string? ShareOf(string? folder) =>
         folder is null ? null
         : Path.GetPathRoot(folder) is { Length: > 2 } root && root[0] is '\\' or '/' && root[1] is '\\' or '/' ? root : null;
 
@@ -69,7 +69,7 @@ internal static class LocalPath
     /// <paramref name="basePath"/>, the path as written. Only the process's state could place that one, and the walk refuses
     /// a path that isn't fully qualified, so every check reads it as leading nowhere it can judge.</returns>
     /// <exception cref="ArgumentException">As GetFullPath throws it.</exception>
-    internal static string FullPath(string path, string? basePath = null)
+    public static string FullPath(string path, string? basePath = null)
     {
         if (!OperatingSystem.IsWindows())
             return basePath is null ? Path.GetFullPath(path) : Path.GetFullPath(path, basePath);
@@ -94,7 +94,7 @@ internal static class LocalPath
     /// <see cref="Path.GetRelativePath"/> worked out from the text alone, as <see cref="FullPath"/> is (#6115). GetRelativePath
     /// makes both paths full with GetFullPath before it compares them.
     /// </summary>
-    internal static string RelativePath(string relativeTo, string path)
+    public static string RelativePath(string relativeTo, string path)
     {
         if (!OperatingSystem.IsWindows())
             return Path.GetRelativePath(relativeTo, path);
@@ -109,7 +109,7 @@ internal static class LocalPath
     /// that leads anywhere else, or that can't be followed, comes back as given: nothing past the step that left is touched.
     /// With no <c>~</c> there is nothing to expand, and nothing is touched; off Windows there are no short names.
     /// </summary>
-    internal static string ExpandedIfLocal(string full, string? share = null) =>
+    public static string ExpandedIfLocal(string full, string? share = null) =>
         OperatingSystem.IsWindows() && full.Contains('~') && Follow(full, share) is { Stays: true } ? Path.GetFullPath(full) : full;
 
     /// <summary>

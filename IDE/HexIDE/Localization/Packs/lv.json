@@ -497,6 +497,8 @@
     "Str.Tool.ObjectBrowser.Vba.NoServer": "Vēl nav palaists neviens valodu serveris. Atveriet koda logu, lai to palaistu.",
     "Str.Tool.ObjectBrowser.Vba.NoProvider": "Neviens palaistais valodu serveris nepiedāvā iebūvētos simbolus.",
     "Str.Tool.ObjectBrowser.Vba.Empty": "Valodu serveris neatgrieza nevienu iebūvēto simbolu.",
+    "Str.Tool.ObjectBrowser.Vba.NoAnswer": "VBA iebūvētās funkcijas netika saņemtas laikā. Lai mēģinātu vēlreiz, vēlreiz izvēlieties bibliotēku.",
+    "Str.Tool.ObjectBrowser.Vba.Failed": "VBA iebūvētās funkcijas nevarēja uzskaitīt: {0}",
     "Str.Tool.ObjectBrowser.Search.NoServer": "Vēl nav palaists neviens valodu serveris. Atveriet koda logu, lai to palaistu.",
     "Str.Tool.ObjectBrowser.Search.NoProvider": "Neviens palaistais valodu serveris nepiedāvā meklēšanu visā darbvietā.",
     "Str.Tool.ObjectBrowser.Search.NoMatches": "Darbvietā nekas neatbilst “{0}”.",

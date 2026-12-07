@@ -49,13 +49,19 @@ public class ObjectBrowserBehaviourTests
         var projects = Substitute.For<IProjectManager>();
         projects.LoadedProjects.Returns(new List<ProjectDefinition>());
         var client = Substitute.For<ILspClient>();
-        client.RequestBuiltinSymbolsAsync(Arg.Any<CancellationToken>())
-            .Returns([new VbaBuiltinSymbol("Abs", "Function Abs(number)", "Absolute value")]);
         var registry = Substitute.For<ILanguageConnectionRegistry>();
         registry.Connections.Returns([]);
+        // The provider lists VBA from its own server (#6215): nothing until that server runs.
+        var started = false;
+        var libraries = new HexIDE.Addins.AddinObjectBrowserLibraryService();
+        libraries.Register(new HexIDE.Addins.ObjectBrowserLibrary("VBA", _ =>
+                Task.FromResult<IReadOnlyList<HexIDE.Addins.LibraryMember>?>(started
+                    ? [new HexIDE.Addins.LibraryMember("Abs", "Function Abs(number)", "Absolute value")] : null)),
+            new HexIDE.Addins.AddinOrigin(HexIDE.Addins.RegistrationGrants.BasicProvider, "HexIDE.Basic") { IsComposed = true });
         var vm = new ObjectBrowserToolViewModel(projects, client, Substitute.For<IEditorService>(),
             Substitute.For<IComponentRegistry>(), Substitute.For<ITypeLibraryService>(),
-            Substitute.For<IFocusedProjectUtil>(), Substitute.For<ILocalizationService>(), registry);
+            Substitute.For<IFocusedProjectUtil>(), Substitute.For<ILocalizationService>(), registry)
+            { AddinLibraries = libraries };
         var vba = vm.Libraries.Single(l => l.Name == "VBA");
         if (!allLibraries) vm.SelectedLibrary = vba;
         var selection = vm.SelectedLibrary;
@@ -66,6 +72,7 @@ public class ObjectBrowserBehaviourTests
         registry.Connections.Returns([new LanguageServerConnection("server", "Server",
             LanguageConnectionKind.LanguageServer, LanguageConnectionState.Running, [".bas"], "vb6",
             caps.RootElement.Clone())]);
+        started = true;
         await Task.Run(() => registry.ConnectionsChanged += Raise.Event());
         Avalonia.Threading.Dispatcher.UIThread.RunJobs();
 
@@ -145,7 +152,7 @@ public class ObjectBrowserBehaviourTests
 
         loc.LanguageChanged += Raise.Event<System.Action>();
 
-        cls.Name.Should().Be("New Str.Tool.ObjectBrowser.Vba.NoServer");
+        cls.Name.Should().Be("New Str.Tool.ObjectBrowser.Vba.NoProvider");
         vm.SelectedClass.Should().BeSameAs(cls);
         changedOnUiThread.Should().BeTrue();
     }

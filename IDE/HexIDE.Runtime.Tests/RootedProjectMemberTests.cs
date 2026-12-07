@@ -299,4 +299,21 @@ public sealed class RootedProjectMemberTests : IDisposable
     public void A_root_relative_line_keeps_naming_its_file_when_a_Save_As_changes_the_root(
         string written, string from, string to, string expected) =>
         SerializedProject.RebasePath(written, from, to).Should().Be(expected);
+
+    // #5810 row 7: the loaded path lives in the provider's table, keyed by the member. A member of the same file with no
+    // entry, as a new one has, saves its path relative to the project: never the rooted text, and never anywhere else.
+    [Fact]
+    public async Task A_member_with_no_loaded_path_saves_relative_to_the_project_as_a_new_one_does()
+    {
+        var path = WriteMember("Module");
+        var line = Line("Module", RootRelative(path));
+        var loaded = await Load(line, new Sink());
+        new ProjectSerializer().Serialize(loaded, ProjectPath).ReplaceLineEndings("\n").Split('\n').Should().Contain(line);
+
+        var fresh = new ProjectDefinition(VBProjectType.EXE, "P");
+        fresh.AddModule(new ModuleDefinition(fresh, "Util", ModuleKind.StandardModule) { AbsolutePath = path });
+
+        new ProjectSerializer().Serialize(fresh, ProjectPath).ReplaceLineEndings("\n").Split('\n')
+            .Should().Contain(@"Module=Util; ..\Util.bas").And.NotContain(line);
+    }
 }

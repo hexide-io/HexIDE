@@ -152,8 +152,9 @@ public partial class DISetup
                 ctx.Inject<ILocalizationService>(out var localization);
                 ctx.Inject<HexIDE.Lsp.ILanguageConnectionRegistry>(out var connections);
                 ctx.Inject<HexIDE.Language.ILanguageEditing>(out var languageEditing);
+                ctx.Inject<AddinObjectBrowserLibraryService>(out var addinLibraries);
                 return new ObjectBrowserToolViewModel(projects, lsp, editors, components, typeLibraries, focused, localization,
-                    connections) { LanguageEditing = languageEditing };
+                    connections) { LanguageEditing = languageEditing, AddinLibraries = addinLibraries };
             })
             .Bind().As(Singleton).To<TranslationEditorViewModel>()
             .Bind().As(Singleton).To(ctx =>
@@ -650,6 +651,7 @@ public partial class DISetup
             .Bind().As(Singleton).To<AddinOptionsService>()
             .Bind().As(Singleton).To<AddinResourceService>()
             .Bind().As(Singleton).To<AddinLanguagePackService>()
+            .Bind().As(Singleton).To<AddinObjectBrowserLibraryService>()
             .Bind<IPackageVerifier>().As(Singleton).To<PackageVerifier>()
             .Bind<IAddinRegistry, IAddinLoader>().As(Singleton).To(ctx =>
             {
@@ -684,9 +686,14 @@ public partial class DISetup
                 ctx.Inject<AddinLanguagePackService>(out var languagePacks);
                 ctx.Inject<AddinLanguageEditingService>(out var languageEditing);
                 ctx.Inject<AddinRunEngineService>(out var runEngines);
+                ctx.Inject<AddinObjectBrowserLibraryService>(out var libraries);
                 return new HexIdeHost(menus, toolWindows, events, registry, editor, project, diagnostics, commands, templates,
                     options, components, runner, languageServers, debugLaunches, contributedProjects, resources, languagePacks,
-                    languageEditing, runEngines);
+                    languageEditing, runEngines)
+                {
+                    // The Object Browser reads the same table (#6215).
+                    ObjectBrowserLibraries = libraries,
+                };
             })
             .Root<MainViewViewModel>("Root")
             .Root<ILspClient>("LspClient")

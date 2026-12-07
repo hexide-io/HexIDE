@@ -458,6 +458,8 @@
     "Str.Tool.ObjectBrowser.Vba.NoServer": "ยังไม่มีเซิร์ฟเวอร์ภาษาเริ่มทำงาน เปิดหน้าต่างโค้ดเพื่อเริ่มเซิร์ฟเวอร์",
     "Str.Tool.ObjectBrowser.Vba.NoProvider": "ไม่มีเซิร์ฟเวอร์ภาษาที่ทำงานอยู่ให้บริการสัญลักษณ์ในตัว",
     "Str.Tool.ObjectBrowser.Vba.Empty": "เซิร์ฟเวอร์ภาษาไม่ได้ส่งคืนสัญลักษณ์ในตัว",
+    "Str.Tool.ObjectBrowser.Vba.NoAnswer": "ฟังก์ชันในตัวของ VBA มาไม่ทันเวลา เลือกไลบรารีอีกครั้งเพื่อลองใหม่",
+    "Str.Tool.ObjectBrowser.Vba.Failed": "ไม่สามารถแสดงรายการฟังก์ชันในตัวของ VBA ได้: {0}",
     "Str.Tool.ObjectBrowser.Search.NoServer": "ยังไม่มีเซิร์ฟเวอร์ภาษาเริ่มทำงาน เปิดหน้าต่างโค้ดเพื่อเริ่มเซิร์ฟเวอร์",
     "Str.Tool.ObjectBrowser.Search.NoProvider": "ไม่มีเซิร์ฟเวอร์ภาษาที่ทำงานอยู่ให้บริการค้นหาทั่วพื้นที่ทำงาน",
     "Str.Tool.ObjectBrowser.Search.NoMatches": "ไม่มีรายการในพื้นที่ทำงานตรงกับ “{0}”",

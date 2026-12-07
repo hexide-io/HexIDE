@@ -107,6 +107,18 @@ public class BasicProviderCoreBoundaryTests
         }
     }
 
+    // #5810 row 7: the path a project file wrote for a loaded member is the provider's (LoadedMemberPaths), not a
+    // settable property of Core's member types.
+    [Theory]
+    [InlineData(typeof(FormDefinition))]
+    [InlineData(typeof(ModuleDefinition))]
+    [InlineData(typeof(RelatedDocumentDefinition))]
+    public void Core_member_types_carry_no_loaded_member_path(Type type)
+    {
+        type.GetProperty("LoadedMemberPath", BindingFlags.Instance | BindingFlags.Public | BindingFlags.NonPublic)
+            .Should().BeNull();
+    }
+
     // #6013 moves the run refusal to the Basic provider and exposes the shared tokenizer's entry points.
     [Fact]
     public void MDI_form_run_refusal_belongs_to_the_Basic_provider()
@@ -123,6 +135,38 @@ public class BasicProviderCoreBoundaryTests
     {
         typeof(ReadOnlyRegions).GetMethod(methodName, BindingFlags.Public | BindingFlags.Static)
             .Should().NotBeNull();
+    }
+
+    // #5810 row 8: the path helpers the Basic provider calls are public in Core, and only those members.
+    [Theory]
+    [InlineData(typeof(LocalPath), nameof(LocalPath.ShareOf))]
+    [InlineData(typeof(LocalPath), nameof(LocalPath.FullPath))]
+    [InlineData(typeof(LocalPath), nameof(LocalPath.RelativePath))]
+    [InlineData(typeof(LocalPath), nameof(LocalPath.ExpandedIfLocal))]
+    [InlineData(typeof(ProjectPathReach), nameof(ProjectPathReach.MayOpen))]
+    [InlineData(typeof(ProjectPathReach), nameof(ProjectPathReach.MayRead))]
+    [InlineData(typeof(RegularFileCheck), nameof(RegularFileCheck.IsKnownIrregular))]
+    public void Path_helpers_the_Basic_provider_calls_are_public(Type type, string method)
+    {
+        type.IsPublic.Should().BeTrue();
+        type.GetMethod(method, BindingFlags.Public | BindingFlags.Static).Should().NotBeNull();
+    }
+
+    [Fact]
+    public void Not_a_regular_file_exception_is_public()
+    {
+        typeof(NotARegularFileException).IsPublic.Should().BeTrue();
+    }
+
+    // The walk reads LocalPath.Attributes, a test seam. LocalPath is public now, so the seam must stay settable only by
+    // Core and its grantees: no public getter or setter.
+    [Fact]
+    public void LocalPath_attributes_seam_is_not_public()
+    {
+        var seam = typeof(LocalPath).GetProperty("Attributes", BindingFlags.Static | BindingFlags.Public | BindingFlags.NonPublic);
+        seam.Should().NotBeNull();
+        seam!.GetMethod!.IsPublic.Should().BeFalse();
+        seam.SetMethod!.IsPublic.Should().BeFalse();
     }
 
     // #6304 gives both callers a Core helper they can use without the internal grant.

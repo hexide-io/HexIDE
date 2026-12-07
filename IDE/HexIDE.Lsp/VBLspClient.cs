@@ -2743,21 +2743,6 @@ public sealed class VBLspClient : ILspClient
         finally { _userCommands.TryRemove(running, out _); }
     }
 
-    public async Task<VbaBuiltinSymbol[]> RequestBuiltinSymbolsAsync(CancellationToken cancellationToken = default)
-    {
-        if (_rpc is null || !_initialized || !CanServeExperimental("vbBuiltinSymbols")) return [];
-        try
-        {
-            return await InvokeRequestAsync<VbaBuiltinSymbol[]>(_rpc,
-                "vb/builtinSymbols", EmptyParams.Instance, cancellationToken) ?? [];
-        }
-        catch (Exception ex)
-        {
-            WarnRequestFailedOnce("vb/builtinSymbols", ex, cancellationToken);
-            return [];
-        }
-    }
-
     public async Task<SymbolInformation[]> RequestWorkspaceSymbolsAsync(
         string query, CancellationToken cancellationToken = default)
     {
@@ -3416,7 +3401,6 @@ public sealed class VBLspClient : ILspClient
         // it gates every document notification this client sends, so reporting it unused is the most
         // misleading thing this list could get wrong.
         "textDocumentSync",
-        "vbBuiltinSymbols",
         "workspaceSymbolProvider",
     ];
 
@@ -3446,10 +3430,11 @@ public sealed class VBLspClient : ILspClient
             if (advertised.Value.ValueKind == System.Text.Json.JsonValueKind.False) continue;
             if (ConsumedCapabilities.Contains(advertised.Name, StringComparer.Ordinal)) continue;
 
-            // `experimental` is a container rather than a capability, and this client does reach inside it
-            // for one method. Reporting the container as unused would be wrong; walking it and comparing
-            // its contents is not done, so an unused EXPERIMENTAL capability goes unreported. A stated
-            // limit rather than a silent one.
+            // `experimental` is a container rather than a capability, and what is inside it is read by name where
+            // it's used: by this client's readers, and by add-ins such as the Basic provider, which asks
+            // vb/builtinSymbols of its own server (#6215). Reporting the container as unused would be wrong;
+            // walking it and comparing its contents is not done, so an unused EXPERIMENTAL capability goes
+            // unreported. A stated limit rather than a silent one.
             if (advertised.Name == "experimental") continue;
 
             Note(ConversationDirection.Local, ConversationEntryKind.Unconsumed, null,
@@ -3483,13 +3468,6 @@ public sealed class VBLspClient : ILspClient
     /// </remarks>
     private bool CanServeQuietly(string capabilityName) =>
         ServerCapabilities.Supports(_capabilities?.Value, capabilityName);
-
-    private bool CanServeExperimental(string capabilityName)
-    {
-        if (ServerCapabilities.SupportsExperimental(_capabilities?.Value, capabilityName)) return true;
-        WarnUnavailableOnce("experimental." + capabilityName);
-        return false;
-    }
 
     /// <summary>Records an answer discarded by the registry's completion budget.</summary>
     public void NoteLateCompletion() =>

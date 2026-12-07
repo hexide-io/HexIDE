@@ -497,6 +497,8 @@
     "Str.Tool.ObjectBrowser.Vba.NoServer": "Dar nepaleistas nė vienas kalbos serveris. Atverkite kodo langą, kad jį paleistumėte.",
     "Str.Tool.ObjectBrowser.Vba.NoProvider": "Nė vienas veikiantis kalbos serveris neteikia įtaisytųjų simbolių.",
     "Str.Tool.ObjectBrowser.Vba.Empty": "Kalbos serveris negrąžino įtaisytųjų simbolių.",
+    "Str.Tool.ObjectBrowser.Vba.NoAnswer": "VBA įtaisytosios funkcijos neatėjo laiku. Norėdami bandyti dar kartą, vėl pasirinkite biblioteką.",
+    "Str.Tool.ObjectBrowser.Vba.Failed": "Nepavyko išvardyti VBA įtaisytųjų funkcijų: {0}",
     "Str.Tool.ObjectBrowser.Search.NoServer": "Dar nepaleistas nė vienas kalbos serveris. Atverkite kodo langą, kad jį paleistumėte.",
     "Str.Tool.ObjectBrowser.Search.NoProvider": "Nė vienas veikiantis kalbos serveris nesiūlo paieškos visoje darbo srityje.",
     "Str.Tool.ObjectBrowser.Search.NoMatches": "Darbo srityje niekas neatitinka „{0}“.",

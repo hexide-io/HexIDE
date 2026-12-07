@@ -95,4 +95,4 @@ internal static partial class RegularFile
     private static partial int Stat(string path, [Out] byte[] buffer);
 }
 
-internal sealed class NotARegularFileException(string path) : IOException(path);
+public sealed class NotARegularFileException(string path) : IOException(path);
