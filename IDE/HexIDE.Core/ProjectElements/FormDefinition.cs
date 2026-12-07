@@ -209,6 +209,7 @@ public partial class FormDefinition : INotifyPropertyChanged
         this.components.Clear();
         this.components.AddRange(components);
         NotifyRootPropertiesChanged();
+        OnPropertyChanged(nameof(Components));
     }
 
     /// <summary>
