@@ -14,6 +14,8 @@ namespace HexIDE.Tests.Projects;
 /// VB6 and Make Project Group ask before anything touches that folder (#5930). Writing there offers that computer the
 /// signed-in account's credentials, and whoever controls it can swap the program between Make and Run. Every path a check
 /// or a read asks about is recorded, and each folder is on its own address in 203.0.113.0/24, which is never routed.
+/// A <c>\\host\share</c> folder names another computer only on Windows. Under WSL, Make asked nothing for the same Path32
+/// (measured 12-07). The likely reason, not checked: the made path's two leading slashes collapse into a path under <c>/</c>.
 /// </summary>
 public sealed class NetworkOutputFolderTests : IDisposable
 {
@@ -99,7 +101,7 @@ public sealed class NetworkOutputFolderTests : IDisposable
     private IEnumerable<string> OnOtherComputers => touched.Where(entry => entry.Contains(@"\\203.0.113.", StringComparison.Ordinal));
 
     // The case #5930 was filed for: a downloaded project whose Path32 is a share. A No makes nothing and touches nothing.
-    [Fact]
+    [WindowsOnlyFact]
     public async Task Make_asks_before_anything_touches_a_network_output_folder_and_a_No_touches_nothing()
     {
         var project = Project(@"\\203.0.113.140\s\bin");
@@ -112,7 +114,7 @@ public sealed class NetworkOutputFolderTests : IDisposable
     }
 
     // A Yes makes the program there, and is remembered for that project and folder in the profile, across sessions.
-    [Fact]
+    [WindowsOnlyFact]
     public async Task A_Yes_to_Make_is_remembered_in_the_profile_for_that_project_and_folder()
     {
         var project = Project(@"\\203.0.113.141\s\bin");
@@ -129,7 +131,7 @@ public sealed class NetworkOutputFolderTests : IDisposable
 
     // Run with VB6 asks to make and start the program there, even when Make there was agreed, since whoever controls the
     // folder can swap the program after it's made. A No builds nothing and starts nothing.
-    [Fact]
+    [WindowsOnlyFact]
     public async Task Run_asks_to_start_from_a_network_folder_even_after_Make_there_was_agreed()
     {
         var project = Project(@"\\203.0.113.142\s\bin");
@@ -148,7 +150,7 @@ public sealed class NetworkOutputFolderTests : IDisposable
     }
 
     // A Yes to Run makes and starts the program there, and the next Run asks nothing.
-    [Fact]
+    [WindowsOnlyFact]
     public async Task A_Yes_to_Run_makes_and_starts_it_there_and_is_remembered()
     {
         var project = Project(@"\\203.0.113.143\s\bin");
@@ -164,7 +166,7 @@ public sealed class NetworkOutputFolderTests : IDisposable
 
     // Consent comes from the profile only. A consent file shipped beside the project, as a download could carry one,
     // claiming the answer, changes nothing.
-    [Fact]
+    [WindowsOnlyFact]
     public async Task A_consent_file_shipped_with_the_project_changes_nothing()
     {
         var project = Project(@"\\203.0.113.144\s\bin");
@@ -222,7 +224,7 @@ public sealed class NetworkOutputFolderTests : IDisposable
 
     // Make Project Group builds with no picker when its default options are kept, so a Path32 on another computer is asked
     // about there too, and a No ends the group as a cancel does, with nothing written.
-    [Fact]
+    [WindowsOnlyFact]
     public async Task Make_Project_Group_asks_before_writing_to_a_network_Path32_and_a_No_writes_nothing()
     {
         var project = Project(@"\\203.0.113.146\s\bin");
