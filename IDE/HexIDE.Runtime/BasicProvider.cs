@@ -185,11 +185,14 @@ public sealed class BasicProvider : IAddin
     /// VBA's built-in functions, from <c>vb/builtinSymbols</c> on the provider's own server (#6215): null while it isn't
     /// running, so the Object Browser asks again later. An entry without a name is left out.
     /// </summary>
+    private static readonly System.Text.Json.JsonElement EmptyObject = System.Text.Json.JsonDocument.Parse("{}").RootElement.Clone();
+
     internal static async Task<IReadOnlyList<LibraryMember>?> BuiltinFunctionsAsync(
         IAddinServerConnection connection, CancellationToken cancellationToken)
     {
         if (!connection.IsRunning) return null;
-        var reply = await connection.RequestAsync("vb/builtinSymbols", null, null, cancellationToken);
+        // With "params":{}, as the IDE's client sent it: the bundled server answers a request with no params with null.
+        var reply = await connection.RequestAsync("vb/builtinSymbols", EmptyObject, null, cancellationToken);
         if (reply is not { ValueKind: System.Text.Json.JsonValueKind.Array } list) return [];
         var members = new List<LibraryMember>();
         foreach (var entry in list.EnumerateArray())

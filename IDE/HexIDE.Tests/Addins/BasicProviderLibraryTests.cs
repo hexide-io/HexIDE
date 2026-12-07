@@ -11,7 +11,10 @@ public sealed class BasicProviderLibraryTests
     {
         var connection = Substitute.For<IAddinServerConnection>();
         connection.IsRunning.Returns(running);
-        connection.RequestAsync("vb/builtinSymbols", null, null, Arg.Any<CancellationToken>())
+        // With "params":{}: the bundled server answers a request with no params with null, which the live check found.
+        connection.RequestAsync("vb/builtinSymbols",
+                Arg.Is<JsonElement?>(p => p.HasValue && p.Value.ValueKind == JsonValueKind.Object && !p.Value.EnumerateObject().Any()),
+                null, Arg.Any<CancellationToken>())
             .Returns(reply is null ? (JsonElement?)null : JsonDocument.Parse(reply).RootElement.Clone());
         return connection;
     }
