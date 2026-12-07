@@ -17,8 +17,7 @@ internal sealed class VBDriveListBox : VBComboBox
     {
         drives = files.FileSystemDrives;
         ItemsSource = drives.Select(drive => drive.DisplayName).ToArray();
-        var directory = files.CurrentDirectory ?? files.ProjectFolder();
-        SelectedIndex = FileSystemDrive.IndexOfDirectory(drives, directory);
+        SelectedIndex = FileSystemDrive.IndexOfLetter(drives, files.CurrentDrive);
         SelectionChanged += (_, _) => this.ExecuteSub(TextBoxComponentClass.ChangeEvent);
     }
 
@@ -28,11 +27,10 @@ internal sealed class VBDriveListBox : VBComboBox
         set
         {
             var letter = value.Length == 0 ? '\0' : char.ToUpperInvariant(value[0]);
-            for (var i = 0; i < drives.Count; i++)
+            var index = FileSystemDrive.IndexOfLetter(drives, letter);
+            if (index >= 0)
             {
-                if (drives[i].Letter != letter)
-                    continue;
-                SelectedIndex = i;
+                SelectedIndex = index;
                 return;
             }
             throw new VBRunTimeException(VBStandardError.DeviceUnavailable);
@@ -50,7 +48,7 @@ internal abstract class VBFileSystemListBox(VbFiles files) : VBListBox
 
     protected void StartInCurrentFolder()
     {
-        if (!string.IsNullOrEmpty(Files.CurrentDirectory ?? Files.ProjectFolder()))
+        if (Files.CurrentDirectory.Length != 0)
             SetDirectory(Files.CurDir(), notify: false);
     }
 

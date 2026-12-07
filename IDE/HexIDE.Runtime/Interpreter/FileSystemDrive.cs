@@ -44,6 +44,14 @@ internal readonly record struct FileSystemDrive(char Letter, string Root, string
         return best;
     }
 
+    internal static int IndexOfLetter(IReadOnlyList<FileSystemDrive> drives, char? letter)
+    {
+        for (var i = 0; i < drives.Count; i++)
+            if (drives[i].Letter == letter)
+                return i;
+        return -1;
+    }
+
     // A bare letter with colon, including the text read from Drive, names that drive's current folder (#164).
     internal static string? ResolveCurrentDirectory(VbFiles files, string value)
     {
@@ -53,17 +61,12 @@ internal readonly record struct FileSystemDrive(char Letter, string Root, string
 
         var letter = char.ToUpperInvariant(value[0]);
         var drives = files.FileSystemDrives;
-        for (var i = 0; i < drives.Count; i++)
-        {
-            var drive = drives[i];
-            if (drive.Letter != letter)
-                continue;
-            var current = files.CurrentDirectory ?? files.ProjectFolder();
-            var directory = IndexOfDirectory(drives, current) == i ? current : drive.Root;
-            // Preserve the letter as the caller supplied it. Test roots can be ordinary folders.
-            return OperatingSystem.IsWindows() && directory.Length > 1 && directory[1] == ':'
-                && char.ToUpperInvariant(directory[0]) == letter ? value[0] + directory[1..] : directory;
-        }
-        return null;
+        var index = IndexOfLetter(drives, letter);
+        if (index < 0)
+            return null;
+        var directory = files.DirectoryOnDrive(drives[index]);
+        // Preserve the letter as the caller supplied it. Test roots can be ordinary folders.
+        return OperatingSystem.IsWindows() && directory.Length > 1 && directory[1] == ':'
+            && char.ToUpperInvariant(directory[0]) == letter ? value[0] + directory[1..] : directory;
     }
 }

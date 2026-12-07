@@ -1899,6 +1899,21 @@ The filesystem lists SHALL apply their measured floors. Assigning DriveListBox H
 - **THEN** the DriveListBox's Width reads 270 and setting Height raises 383
 - **AND** the DirListBox and FileListBox read 135 × 315 and 105 × 90 twips respectively
 
+### Requirement: A program's current folders
+
+On Windows, each run SHALL keep a current drive and a folder for each drive, with the process working
+directory untouched. A saved project starts in its own folder, and other drives start at their roots.
+`ChDir` SHALL update the resolved drive's folder and `ChDrive` SHALL select a drive. `CurDir` and relative
+file paths SHALL use the selected drive's folder. A drive argument to `CurDir` SHALL read that drive's folder.
+
+#### Scenario: A program changes the folder on another drive
+
+- **GIVEN** the program starts in the project folder on C
+- **WHEN** it runs `ChDir "Q:\sub"`
+- **THEN** `CurDir` still reads the project folder and `CurDir("Q")` reads `Q:\sub`
+- **WHEN** it runs `ChDrive "Q"`
+- **THEN** a relative path resolves from `Q:\sub`, as measured in [#6424](https://github.com/hexide-io/HexIDE/issues/6424) (`chdrive-chdir-and-curdir-on-two-drives.md` in the fidelity oracle)
+
 ### Requirement: Placed filesystem list controls
 
 A running form SHALL create the placed filesystem list controls before Form_Load. DirListBox and FileListBox
@@ -1914,6 +1929,11 @@ its Drive SHALL read an empty string, and setting Drive SHALL raise 68. The meas
 
 - **WHEN** setting Drive or ListIndex changes the selection
 - **THEN** Change runs with the new Drive, and both CurDir and the DirListBox's Path are preserved until the program changes them
+
+#### Scenario: A program assigns the selected drive to a DirListBox
+
+- **WHEN** the program assigns `Dir1.Path = Drive1.Drive`
+- **THEN** HexIDE uses the program's remembered folder for the selected drive ([#6424](https://github.com/hexide-io/HexIDE/issues/6424))
 
 #### Scenario: A program assigns a directory
 
