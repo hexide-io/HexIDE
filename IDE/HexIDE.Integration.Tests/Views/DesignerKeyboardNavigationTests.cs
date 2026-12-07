@@ -815,6 +815,51 @@ public class DesignerKeyboardNavigationTests
         AssertPlainArrow(frm, "Left", "S", "S");
     }
 
+    // #6402's review: a page list names an array element with its index, so the hidden-page check must too.
+    [AvaloniaFact]
+    public void A_plain_arrow_cannot_reach_an_array_element_on_another_designer_page()
+    {
+        var frm = ArrowForm("""
+            Begin TabDlg.SSTab SSTab1
+               Width = 6000
+               Height = 4500
+               _ExtentX = 10583
+               _ExtentY = 7938
+               Tab = 0
+               Tab(0).Control(0) = "Cmd(0)"
+               Tab(0).ControlCount = 1
+               Tab(1).Control(0) = "Cmd(1)"
+               Tab(1).ControlCount = 1
+               Begin VB.CommandButton Cmd
+                  Height = 300
+                  Index = 0
+                  Left = 2100
+                  TabIndex = 0
+                  Top = 2250
+                  Width = 600
+               End
+               Begin VB.CommandButton Cmd
+                  Height = 300
+                  Index = 1
+                  Left = -72900
+                  TabIndex = 1
+                  Top = 2250
+                  Width = 600
+               End
+            End
+            """);
+        var (vm, view, window) = Designed(frm);
+        try
+        {
+            var start = vm.Components.Single(c => c.Name == "Cmd" && PropertyText.ArrayIndexOf(c.Instance) == 0);
+            SelectForKeys(vm, view, start);
+            PressArrows(window, "Left");
+
+            vm.SelectedComponents.Should().ContainSingle().Which.Should().BeSameAs(start);
+        }
+        finally { window.Close(); }
+    }
+
     private static void AssertPlainArrow(string frm, string key, string expected, string from)
     {
         var (vm, view, window) = Designed(frm);

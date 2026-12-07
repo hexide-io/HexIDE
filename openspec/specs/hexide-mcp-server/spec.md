@@ -237,6 +237,7 @@ See [the Line measurements](../../../docs/vb6-fidelity-oracle/the-line-control.m
 `get_form_controls` SHALL report a zero-based `tab` for children of an SSTab, from its modelled
 page lists, with the designer open or closed, and omit it for other containers. `zOrder` SHALL
 compare children across the whole SSTab, rather than restarting on each tab, matching designer draw order.
+Page membership for an array element SHALL use its indexed name.
 For an SSTab named with `controlName`, inspection SHALL expose its selected `Tab` and `Tabs` count.
 `set_control_property` SHALL accept `Tab` as a whole-number page index, switch the designer preview
 and child positions through the existing page bookkeeping, and refuse indexes outside `0` to `Tabs - 1`
