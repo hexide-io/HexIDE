@@ -1,7 +1,7 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
-  "title": "Composite workspace descriptor — unaccepted review draft",
-  "description": "Illustrative syntax for issue #1207. Not a published or implemented format.",
+  "title": "Composite workspace descriptor (.ideconfig) — unaccepted review draft",
+  "description": "Illustrative syntax for issue #1207. The file is named .ideconfig (decided on #1206, 2026-12-07). Not a published or implemented format.",
   "type": "object",
   "additionalProperties": false,
   "properties": {
