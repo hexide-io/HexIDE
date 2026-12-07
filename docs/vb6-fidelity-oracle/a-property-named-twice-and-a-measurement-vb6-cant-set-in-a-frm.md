@@ -530,6 +530,52 @@ where.
 - `DesignPositions.ToPixels` refuses only twips that aren't finite (`IDE/HexIDE.Runtime/AvaloniaInterop/DesignPositions.cs:49`).
 - So a typed `1e15` is written to the form as it stands (#5762, measured there).
 
+### A form's own Left, Top, Width and Height typed out of range (2026-12-07, #6140, design-time, IDE, SP6)
+
+**Asked because** the section above measured a CommandButton, and a form is a top-level window, which Windows may bound
+differently (#6140).
+
+**The probe.** A clone of the oracle guest (VB6.EXE 6.00.9782), its screen 1920 by 1200 pixels. Each case was a
+Standard EXE whose `Form1` was twips, `ClientWidth` 4560, `ClientHeight` 3015, `ClientLeft` 120, `ClientTop` 465 and
+`StartUpPosition` 3, loaded from disk in a fresh vb6.exe.
+- **The keys:** Shift+F7 opened the designer with the form selected, and F4 the Properties window. Ctrl+Shift+W three
+  times reached Width, Ctrl+Shift+H twice Height, Ctrl+Shift+L once Left, and Ctrl+Shift+T twice Top. The value was typed
+  and Enter pressed, then Esc, then Ctrl+S.
+- **What was read:** the Properties window's edit box and any message box, by window text, and the saved `.frm`. The
+  in-range rows confirm each key sequence reached its row.
+
+| Property | Typed | Message box | The row then read | Saved |
+|---|---|---|---|---|
+| Width | `6000` | none | `6000` | `ClientWidth` 5760 |
+| Width | `300000`, `2147483520` | none | `28800` | `ClientWidth` 28560 |
+| Width | `2147483648` | "Overflow" | | `ClientWidth` 4560: unchanged |
+| Height | `4000` | none | `4000` | `ClientHeight` 3420 |
+| Height | `300000`, `2147483520` | none | `18000` | `ClientHeight` 17415 |
+| Height | `2147483648` | "Overflow" | | `ClientHeight` 3015: unchanged |
+| Left | `1000` | none | `1000` | `ClientLeft` 1125 |
+| Left | `300000` | none | `2.45745e5` | `ClientLeft` `2.45865e5` |
+| Left | `-300000` | none | `-2.45760e5` | `ClientLeft` `-2.45640e5` |
+| Top | `1000` | none | `1000` | `ClientTop` 1470 |
+| Top | `300000` | none | `2.45745e5` | `ClientTop` `2.46210e5` |
+| Top | `-300000` | none | `-2.45760e5` | `ClientTop` `-2.45295e5` |
+
+- **Each typed Left or Top dropped the `StartUpPosition` line from the save,** so the form went to Manual.
+- **The saved `Client` values differ from the typed ones by the window's frame,** read from the rows: Width by 240,
+  Height by 580 and 585, Left by 125 and 120, Top by 470 and 465. The 5-twip differences weren't looked into.
+
+**What the rows settle:**
+- **A form's Width and Height are bounded by the screen, not by a control's 16383 pixels.** 300000 twips became 28800
+  and 18000, which is 1920 and 1200 pixels, this guest's screen. Whether the bound follows a different screen wasn't
+  measured, so the rule "the screen's size" is reasoned from one screen.
+- **A form's Left and Top take a control's bounds:** 16383 and −16384 pixels, saved in the exponent form, as the section
+  above found for a CommandButton.
+- **2^31 twips is "Overflow" for a form, as for a control,** and leaves the value unchanged.
+
+**Not measured:** a screen of another size; a form whose ScaleMode isn't twips; Width or Height of `-1`; a form at run
+time.
+
+**In HexIDE.** #6140.
+
 ### A control or a form with a size line left out (2026-12-03, #6152 and #6147, IDE, SP6)
 
 **The question.** A `.frm` that VB6 writes always holds a control's `Width` and `Height`, and a form's four `Client`
