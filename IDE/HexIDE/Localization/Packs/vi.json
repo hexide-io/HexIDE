@@ -1494,6 +1494,8 @@
     "Str.Dialog.SharedFile.DiskChanged": "Tệp '{0}' đã thay đổi trên đĩa kể từ khi bản sao của dự án {1} được tải hoặc lưu. Bạn có muốn ghi đè tệp này không?",
     "Str.Dialog.SaveOutside.Prompt": "Lưu {0} sẽ ghi các tệp này ra ngoài thư mục của nó, {1}:\n\n{2}\n\nGhi các tệp này? Câu trả lời Có được ghi nhớ cho dự án này và các tệp này. Không sẽ lưu phần còn lại và để các tệp này chưa được lưu.",
     "Str.Dialog.SaveOutside.More": "và {0} tệp khác",
+    "Str.Dialog.NetworkOutput.Make": "Tạo {0} sẽ ghi chương trình của nó vào {1}, một thư mục trên máy tính khác. Việc ghi vào đó sẽ cung cấp thông tin đăng nhập của bạn cho máy tính đó, và bất kỳ ai kiểm soát máy tính đó đều có thể thay đổi chương trình sau này.\n\nTạo ở đó? Câu trả lời Có được ghi nhớ cho dự án này và thư mục này.",
+    "Str.Dialog.NetworkOutput.Run": "Chạy {0} bằng VB6 sẽ tạo chương trình của nó trong {1}, một thư mục trên máy tính khác, và khởi động nó từ đó. Việc ghi vào đó sẽ cung cấp thông tin đăng nhập của bạn cho máy tính đó, và bất kỳ ai kiểm soát máy tính đó đều có thể thay thế chương trình trước khi nó khởi động.\n\nTạo và khởi động ở đó? Câu trả lời Có được ghi nhớ cho dự án này và thư mục này.",
     "Str.ProjectLocalState.SidecarUnavailableFormat": "Dấu trang, điểm dừng và các thiết lập riêng của người dùng khác cho {0} sẽ không được tải hoặc lưu trong phiên này.\n\n{1}",
     "Str.MDIForm.DesignerNotImplemented": "Trình thiết kế biểu mẫu MDI chưa được triển khai (#5313).",
     "Str.MDIForm.RunNotImplemented": "Việc chạy biểu mẫu MDI chưa được triển khai (#5313).",

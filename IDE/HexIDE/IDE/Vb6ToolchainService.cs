@@ -32,11 +32,13 @@ public class Vb6ToolchainService : IVb6ToolchainService
     private readonly CodeTrust trust;
     private readonly ProjectRunRecords runRecords;
     private readonly ProjectMakers makers;
+    private readonly NetworkOutputConsent networkOutput;
 
     public Vb6ToolchainService(ILspClient lspClient, IEventBus eventBus, IWindowManager windowManager, ILocalizationService localization,
-        CodeTrust trust, ProjectRunRecords runRecords, ContributedProjects contributed)
+        CodeTrust trust, ProjectRunRecords runRecords, ContributedProjects contributed, NetworkOutputConsent networkOutput)
     {
         this.trust = trust;
+        this.networkOutput = networkOutput;
         this.runRecords = runRecords;
         this.lspClient = lspClient;
         this.eventBus = eventBus;
@@ -44,6 +46,12 @@ public class Vb6ToolchainService : IVb6ToolchainService
         _localization = localization;
         makers = contributed.Makers;
     }
+
+    /// <summary>Whether a file exists; for tests, which record every path asked about (#5930).</summary>
+    internal Func<string, bool> FileExists { get; init; } = File.Exists;
+
+    /// <summary>Opens a made program to hash it; for tests, which record every path touched (#5930).</summary>
+    internal Func<string, Stream> OpenRead { get; init; } = File.OpenRead;
 
     public bool IsAvailableFor(ProjectDefinition? project) => makers.InstalledToolchainFor(project) is not null;
 
@@ -87,7 +95,13 @@ public class Vb6ToolchainService : IVb6ToolchainService
             return await ReportThrownAsync(ex, project);
         }
 
-        if (File.Exists(exePath) && !(forRun && IsLastRunExe(project, exePath)))
+        // A Path32 can name a folder on another computer, and a download can carry the project, so writing there, or
+        // starting the program from there, is asked about before anything touches it (#5930). Run asks once, for both.
+        if (!await networkOutput.MayUseAsync(windowManager, _localization, project, exePath,
+                forRun ? NetworkOutputUse.Run : NetworkOutputUse.Make))
+            return false;
+
+        if (FileExists(exePath) && !(forRun && IsLastRunExe(project, exePath)))
         {
             if (await windowManager.MessageBox(
                     string.Format(_localization.GetString("Str.FilePicker.ReplaceExisting"), Path.GetFileName(exePath)),
@@ -204,7 +218,11 @@ public class Vb6ToolchainService : IVb6ToolchainService
             return;
         }
 
-        if (!File.Exists(exePath))
+        // Asked by the build already. Asked again in case the project changed where its program goes while it built.
+        if (!await networkOutput.MayUseAsync(windowManager, _localization, project, exePath, NetworkOutputUse.Run))
+            return;
+
+        if (!FileExists(exePath))
         {
             await windowManager.MessageBox(
                 string.Format(_localization.GetString("Str.Vb6Toolchain.ExeNotFound"), exePath),
@@ -228,11 +246,11 @@ public class Vb6ToolchainService : IVb6ToolchainService
         HexIDE.IO.HostFilePath.Comparer.Equals(previous.FileName, Path.GetFileName(exePath)) &&
         HashOf(exePath) is { } hash && hash == previous.Hash;
 
-    private static string? HashOf(string exePath)
+    private string? HashOf(string exePath)
     {
         try
         {
-            using var stream = File.OpenRead(exePath);
+            using var stream = OpenRead(exePath);
             return Convert.ToHexString(SHA256.HashData(stream));
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)

@@ -1534,6 +1534,8 @@
     "Str.Dialog.SharedFile.DiskChanged": "Tiedosto '{0}' on muuttunut levyllä sen jälkeen, kun projektin {1} kopio ladattiin tai tallennettiin. Haluatko korvata sen?",
     "Str.Dialog.SaveOutside.Prompt": "Kohteen {0} tallentaminen kirjoittaisi nämä tiedostot sen kansion {1} ulkopuolelle:\n\n{2}\n\nKirjoitetaanko ne? Kyllä-vastaus muistetaan tälle projektille ja näille tiedostoille. Ei tallentaa loput ja jättää nämä tiedostot tallentamatta.",
     "Str.Dialog.SaveOutside.More": "ja {0} muuta",
+    "Str.Dialog.NetworkOutput.Make": "Kohteen {0} tekeminen kirjoittaisi sen ohjelman kansioon {1}, joka on toisessa tietokoneessa. Sinne kirjoittaminen tarjoaa sille tietokoneelle kirjautumistietosi, ja kuka tahansa sitä hallitseva voi muuttaa ohjelmaa jälkeenpäin.\n\nTehdäänkö se sinne? Kyllä-vastaus muistetaan tälle projektille ja tälle kansiolle.",
+    "Str.Dialog.NetworkOutput.Run": "Kohteen {0} suorittaminen VB6:lla tekisi sen ohjelman kansioon {1}, joka on toisessa tietokoneessa, ja käynnistäisi sen sieltä. Sinne kirjoittaminen tarjoaa sille tietokoneelle kirjautumistietosi, ja kuka tahansa sitä hallitseva voi korvata ohjelman ennen kuin se käynnistyy.\n\nTehdäänkö se sinne ja käynnistetäänkö se sieltä? Kyllä-vastaus muistetaan tälle projektille ja tälle kansiolle.",
     "Str.ProjectLocalState.SidecarUnavailableFormat": "Kohteen {0} kirjanmerkkejä, keskeytyskohtia ja muita käyttäjäkohtaisia asetuksia ei ladata eikä tallenneta tämän istunnon aikana.\n\n{1}",
     "Str.MDIForm.DesignerNotImplemented": "MDI-lomakesuunnittelijaa ei ole toteutettu (#5313).",
     "Str.MDIForm.RunNotImplemented": "MDI-lomakkeen suorittamista ei ole toteutettu (#5313).",

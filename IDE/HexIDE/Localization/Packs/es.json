@@ -1534,6 +1534,8 @@
     "Str.Dialog.SharedFile.DiskChanged": "El archivo '{0}' ha cambiado en el disco desde que se cargó o guardó la copia del proyecto {1}. ¿Desea sobrescribirlo?",
     "Str.Dialog.SaveOutside.Prompt": "Guardar {0} escribiría estos archivos fuera de su carpeta, {1}:\n\n{2}\n\n¿Desea escribirlos? Un Sí se recuerda para este proyecto y estos archivos. No guarda el resto y deja estos archivos sin guardar.",
     "Str.Dialog.SaveOutside.More": "y {0} más",
+    "Str.Dialog.NetworkOutput.Make": "Generar {0} escribiría su programa en {1}, una carpeta de otro equipo. Escribir allí ofrece a ese equipo sus credenciales de inicio de sesión, y quien lo controle puede cambiar el programa después.\n\n¿Desea generarlo allí? Un Sí se recuerda para este proyecto y esta carpeta.",
+    "Str.Dialog.NetworkOutput.Run": "Ejecutar {0} con VB6 generaría su programa en {1}, una carpeta de otro equipo, y lo iniciaría desde allí. Escribir allí ofrece a ese equipo sus credenciales de inicio de sesión, y quien lo controle puede sustituir el programa antes de que se inicie.\n\n¿Desea generarlo e iniciarlo allí? Un Sí se recuerda para este proyecto y esta carpeta.",
     "Str.ProjectLocalState.SidecarUnavailableFormat": "Los marcadores, los puntos de interrupción y otros ajustes por usuario de {0} no se cargarán ni se guardarán en esta sesión.\n\n{1}",
     "Str.MDIForm.DesignerNotImplemented": "El diseñador de formularios MDI no está implementado (#5313).",
     "Str.MDIForm.RunNotImplemented": "La ejecución de un formulario MDI no está implementada (#5313).",

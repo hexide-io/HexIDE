@@ -1499,6 +1499,8 @@
     "Str.Dialog.SharedFile.DiskChanged": "Fail '{0}' on kettal muutunud pärast projekti {1} koopia laadimist või salvestamist. Kas soovite selle üle kirjutada?",
     "Str.Dialog.SaveOutside.Prompt": "{0} salvestamine kirjutaks need failid väljapoole selle kausta, {1}:\n\n{2}\n\nKas need kirjutada? Vastus Jah jäetakse selle projekti ja nende failide jaoks meelde. Ei salvestab ülejäänu ja jätab need failid salvestamata.",
     "Str.Dialog.SaveOutside.More": "ja veel {0}",
+    "Str.Dialog.NetworkOutput.Make": "{0} ehitamine kirjutaks selle programmi kausta {1}, mis asub teises arvutis. Sinna kirjutamine pakub teisele arvutile teie sisselogimisandmeid ja see, kes teist arvutit juhib, saab programmi hiljem muuta.\n\nKas ehitada see sinna? Vastus Jah jäetakse selle projekti ja selle kausta jaoks meelde.",
+    "Str.Dialog.NetworkOutput.Run": "{0} käivitamine VB6-ga ehitaks selle programmi kausta {1}, mis asub teises arvutis, ja käivitaks selle sealt. Sinna kirjutamine pakub teisele arvutile teie sisselogimisandmeid ja see, kes teist arvutit juhib, saab programmi enne selle käivitumist välja vahetada.\n\nKas ehitada see sinna ja käivitada sealt? Vastus Jah jäetakse selle projekti ja selle kausta jaoks meelde.",
     "Str.ProjectLocalState.SidecarUnavailableFormat": "Projekti {0} järjehoidjaid, katkestuspunkte ega muid kasutajapõhiseid sätteid selles seansis ei laadita ega salvestata.\n\n{1}",
     "Str.MDIForm.DesignerNotImplemented": "MDI-vormide kujundaja pole teostatud (#5313).",
     "Str.MDIForm.RunNotImplemented": "MDI-vormi käivitamine pole teostatud (#5313).",
