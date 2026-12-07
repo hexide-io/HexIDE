@@ -576,6 +576,14 @@ raise "Variable not defined" during execution. These behaviours are
 - **WHEN** a procedure executes ReDim on its module's `Dim mArr() As Long`
 - **THEN** it resizes that module array instead of declaring a local
 
+#### Scenario: ReDim As an enum
+- **WHEN** a procedure executes `ReDim a(2) As MyEnum` for a new local or after `Dim a() As MyEnum`
+- **THEN** the array SHALL hold Long elements, as measured in [#6400](https://github.com/hexide-io/HexIDE/issues/6400) (`redim-with-an-enum-type.md`)
+
+#### Scenario: ReDim As changes an enum declaration
+- **WHEN** an `As` clause changes a declared array's element type between an enum and Long or between distinct enum types
+- **THEN** it SHALL raise "Can't change data types of array elements", as measured in [#6400](https://github.com/hexide-io/HexIDE/issues/6400) (`redim-with-an-enum-type.md`)
+
 ### Requirement: Collection class enumeration
 
 The interpreter SHALL collect a Function or Property Get marked `VB_UserMemId = -4` and call it
