@@ -113,6 +113,20 @@ public class AnimationClipTests
         clip.Frame(1).ToArray().Should().Equal(0, 0, 255, 255, 0, 0, 255, 255);
     }
 
+    // A palette can be shorter than its depth allows (biClrUsed), and a chunk can name a colour past its end. That ends
+    // the frame's decode too, before anything is written for it. Here the palette has two entries, black and red.
+    [Theory]
+    [InlineData("an RLE run", 1, new byte[] { 1, 5, 0, 1 }, new byte[] { 0, 0, 0, 255, 0, 0, 0, 255 })]
+    [InlineData("an RLE literal", 1, new byte[] { 0, 3, 5, 1, 1, 0, 0, 1 }, new byte[] { 0, 0, 0, 255, 0, 0, 0, 255 })]
+    [InlineData("an uncompressed pixel", 0, new byte[] { 5, 0, 0, 0, 1, 0, 0, 0 }, new byte[] { 0, 0, 0, 0, 0, 0, 0, 0 })]
+    public void A_colour_past_a_short_palette_ends_its_frame_without_throwing(string _, int compression, byte[] chunk, byte[] frame)
+    {
+        var clip = AnimationClip.Read(Avi(8, compression, [chunk, compression == 1 ? [1, 1, 0, 0, 1, 1, 0, 1] : [1, 0, 0, 0, 1, 0, 0, 0]],
+            colours: 2));
+        clip.Frame(0).ToArray().Should().Equal(frame);
+        clip.Frame(1).ToArray().Should().Equal(0, 0, 255, 255, 0, 0, 255, 255);
+    }
+
     // A clip of random chunks, played forward and back: nothing a chunk holds makes a frame's decode throw.
     [Fact]
     public void Random_chunks_never_throw_from_a_frame()
@@ -127,7 +141,8 @@ public class AnimationClipTests
                 chunks[i] = new byte[random.Next(0, 40)];
                 random.NextBytes(chunks[i]);
             }
-            var clip = AnimationClip.Read(Avi(8, compression, chunks, width: width));
+            // Half the clips have a palette of 2 or 3 entries, so a random index often falls past it.
+            var clip = AnimationClip.Read(Avi(8, compression, chunks, width: width, colours: random.Next(2) == 0 ? random.Next(2, 4) : 0));
             for (int i = 0; i < clip.FrameCount; i++) clip.Frame(i);
             clip.Mark(random.Next(clip.FrameCount));
             for (int i = clip.FrameCount - 1; i >= 0; i--) clip.Frame(i).Length.Should().Be(width * 2 * 4);
@@ -175,14 +190,17 @@ public class AnimationClipTests
         read.Should().Throw<AnimationClipException>().Which.ErrorNumber.Should().Be(35752);
     }
 
-    private static byte[] Avi(int depth, int compression, byte[][] frames, int width = 1, bool audio = false, bool index = true)
+    private static byte[] Avi(int depth, int compression, byte[][] frames, int width = 1, bool audio = false, bool index = true,
+        int colours = 0)
     {
         byte[] header = new byte[56];
         Encoding.ASCII.GetBytes("vids").CopyTo(header, 0);
         Write(header, 20, 1);
         Write(header, 24, 25);
         Write(header, 32, frames.Length);
-        byte[] format = new byte[40 + (depth <= 8 ? (1 << depth) * 4 : 0)];
+        // A palette of colours entries when given (the header's biClrUsed), else the depth's whole palette.
+        byte[] format = new byte[40 + (depth <= 8 ? (colours > 0 ? colours : 1 << depth) * 4 : 0)];
+        if (colours > 0) Write(format, 32, colours);
         Write(format, 0, 40);
         Write(format, 4, width);
         Write(format, 8, 2);
