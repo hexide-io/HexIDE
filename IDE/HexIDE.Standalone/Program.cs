@@ -30,6 +30,11 @@ public class Program
             Environment.Exit(RunCheck(args[1]));
         }
 
+        if (args is ["--headless", ..])
+        {
+            Environment.Exit(HeadlessRun.Run(args));
+        }
+
         try
         {
             LoadProject(args);
