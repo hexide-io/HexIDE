@@ -1,0 +1,189 @@
+using System.Diagnostics;
+using HexIDE.Tests.Infrastructure;
+
+namespace HexIDE.Runtime.Integration.Tests.Standalone;
+
+// Process outcomes and Command$ inputs are specified in https://github.com/hexide-io/HexIDE/issues/6390.
+public sealed class HeadlessRunTests : IDisposable
+{
+    private readonly string directory = ResolvedTemp.CreateDirectory("hexide-headless-");
+
+    [Theory]
+    [InlineData("  a b  ", "  a b  ")]
+    [InlineData("", "")]
+    [InlineData(null, "from project")]
+    public async Task Main_writes_its_files_and_keeps_stdout_empty(string? command, string expected)
+    {
+        // A made program has no Debug.Print output (docs/vb6-fidelity-oracle/what-the-corpus-prints-not-just-whether-it-parses.md).
+        WriteProject("""
+            Debug.Print "quiet"
+            Open "result.txt" For Output As #1
+            Print #1, "[" & Command$ & "]";
+            Close #1
+            """);
+
+        await CheckExit(0, "", command);
+        File.ReadAllText(Path.Combine(directory, "result.txt")).Should().Be($"[{expected}]");
+    }
+
+    [Fact]
+    public async Task End_exits_successfully_before_the_next_statement()
+    {
+        // docs/vb6-fidelity-oracle/end-fires-no-class_terminate.md (#775).
+        WriteProject("Load Form1\r\nEnd\r\nErr.Raise 1234, , \"after End\"", formCode: "");
+
+        await CheckExit(0, "");
+    }
+
+    [Fact]
+    public async Task Main_returns_successfully_with_a_hidden_form_loaded()
+    {
+        WriteProject("Load Form1", formCode: "");
+
+        await CheckExit(0, "");
+    }
+
+    // Error 11: docs/vb6-fidelity-oracle/infinity-nan-and-division-by-zero.md.
+    [Theory]
+    [InlineData("Err.Raise 1234, , \"boom\"", "run-time 1234: boom")]
+    [InlineData("x = 1 / 0", "run-time 11: Division by zero")]
+    [InlineData("Err.Raise 1234, , \"first\" & Chr$(13) & Chr$(10) & \"second\"", "run-time 1234: first second")]
+    public async Task An_unhandled_run_time_error_reports_its_number_and_description(string code, string diagnostic)
+    {
+        WriteProject(code);
+
+        await CheckExit(1, diagnostic);
+    }
+
+    [Fact]
+    public async Task A_compile_error_at_execution_reports_the_compile_diagnostic()
+    {
+        // A host-library Declare keeps the interpreter's compile refusal on Linux as well as Windows (#4820).
+        WriteProject("x = NativeCall()", declarations: "Private Declare Function NativeCall Lib \"native.so\" () As Long");
+
+        await CheckExit(2, "compile: Sub or Function not defined (NativeCall)");
+    }
+
+    [Fact]
+    public async Task A_missing_project_reports_a_load_error()
+    {
+        await CheckExit(3, $"load: file not found: {ProjectPath}");
+    }
+
+    [Fact]
+    public async Task An_unreadable_member_reports_a_load_error_before_the_program_runs()
+    {
+        WriteProject("Err.Raise 1234, , \"Main ran\"", formCode: "");
+        File.Delete(Path.Combine(directory, "Source", "Form1.frm"));
+
+        await CheckExit(3, @"load: Project file not found: Source\Form1.frm");
+    }
+
+    [Theory]
+    [InlineData("MsgBox \"x\"", "MsgBox")]
+    [InlineData("x = InputBox(\"x\")", "InputBox")]
+    [InlineData("Form1.Show", "Form1")]
+    public async Task Opening_a_window_exits_without_waiting_for_it(string code, string window)
+    {
+        WriteProject(code, formCode: "");
+
+        await CheckExit(4, $"window: {window}");
+    }
+
+    [Fact]
+    public async Task A_startup_form_is_refused_before_its_code_runs()
+    {
+        WriteProject("", startup: "Form1", formCode: """
+            Private Sub Form_Load()
+                Open "loaded.txt" For Output As #1
+                Close #1
+            End Sub
+            """);
+
+        await CheckExit(4, "window: startup form Form1");
+        File.Exists(Path.Combine(directory, "loaded.txt")).Should().BeFalse();
+    }
+
+    [Fact]
+    public async Task A_fault_in_the_runner_reports_the_exception_type_and_message()
+    {
+        WriteProject("AppActivate \"x\"");
+
+        await CheckExit(5, "internal: NotImplementedException: AppActivate not implemented");
+    }
+
+    [Theory]
+    [InlineData("Err.Raise 1234, , \"boom\"", 1, "run-time 1234: boom")]
+    [InlineData("Call MissingProcedure()", 2, "compile: Sub or Function not defined (MissingProcedure)")]
+    [InlineData("AppActivate \"x\"", 5, "internal: NotImplementedException: AppActivate not implemented")]
+    public async Task A_fault_in_a_hidden_forms_load_event_ends_the_run(string code, int exitCode, string diagnostic)
+    {
+        WriteProject("Load Form1", formCode: $"Private Sub Form_Load()\r\n{code}\r\nEnd Sub");
+
+        await CheckExit(exitCode, diagnostic);
+    }
+
+    private string ProjectPath => Path.Combine(directory, "Test.vbp");
+
+    private void WriteProject(string main, string startup = "Sub Main", string declarations = "", string? formCode = null)
+    {
+        Directory.CreateDirectory(Path.Combine(directory, "Source"));
+        File.WriteAllText(ProjectPath, "Type=Exe\r\nModule=Module1; Source\\Module1.bas\r\n" +
+            (formCode is null ? "" : "Form=Source\\Form1.frm\r\n") +
+            $"Startup=\"{startup}\"\r\nName=\"Test\"\r\nCommand32=\"from project\"\r\n");
+        File.WriteAllText(Path.Combine(directory, "Source", "Module1.bas"),
+            $"Attribute VB_Name = \"Module1\"\r\n{declarations}\r\nSub Main()\r\n{main.ReplaceLineEndings("\r\n")}\r\nEnd Sub\r\n");
+        if (formCode is not null)
+            File.WriteAllText(Path.Combine(directory, "Source", "Form1.frm"),
+                "VERSION 5.00\r\nBegin VB.Form Form1\r\n   Caption = \"Test\"\r\nEnd\r\nAttribute VB_Name = \"Form1\"\r\n" +
+                formCode.ReplaceLineEndings("\r\n") + "\r\n");
+    }
+
+    private async Task CheckExit(int code, string diagnostic, string? command = null)
+    {
+        var info = new ProcessStartInfo(Environment.GetEnvironmentVariable("DOTNET_HOST_PATH") ?? "dotnet")
+        {
+            WorkingDirectory = directory,
+            RedirectStandardOutput = true,
+            RedirectStandardError = true,
+            UseShellExecute = false
+        };
+        info.ArgumentList.Add(typeof(HexIDE.Standalone.Program).Assembly.Location);
+        info.ArgumentList.Add("--headless");
+        info.ArgumentList.Add(ProjectPath);
+        if (command is not null)
+        {
+            info.ArgumentList.Add("--command");
+            info.ArgumentList.Add(command);
+        }
+        info.Environment.Remove("DISPLAY");
+        info.Environment.Remove("WAYLAND_DISPLAY");
+
+        using var process = Process.Start(info)!;
+        using var timeout = CancellationTokenSource.CreateLinkedTokenSource(TestContext.Current.CancellationToken);
+        timeout.CancelAfter(TimeSpan.FromSeconds(60));
+        try
+        {
+            var stdout = process.StandardOutput.ReadToEndAsync(timeout.Token);
+            var stderr = process.StandardError.ReadToEndAsync(timeout.Token);
+            await Task.WhenAll(process.WaitForExitAsync(timeout.Token), stdout, stderr);
+            process.ExitCode.Should().Be(code, "stderr was {0}", await stderr);
+            (await stderr).Should().Be(diagnostic.Length == 0 ? "" : diagnostic + Environment.NewLine);
+            (await stdout).Should().BeEmpty();
+        }
+        catch (OperationCanceledException) when (!TestContext.Current.CancellationToken.IsCancellationRequested)
+        {
+            throw new TimeoutException("HexIDE.Standalone --headless did not finish within 60 seconds.");
+        }
+        finally
+        {
+            if (!process.HasExited)
+            {
+                process.Kill(entireProcessTree: true);
+                await process.WaitForExitAsync(CancellationToken.None);
+            }
+        }
+    }
+
+    public void Dispose() => Directory.Delete(directory, recursive: true);
+}

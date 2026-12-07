@@ -45,7 +45,7 @@ path beginning `/`. Recognized slash-prefixed flags SHALL continue to take prece
 
 ### Requirement: Native Wayland is opt-in on Linux
 Desktop SHALL accept `--platform <name>` in Debug and Release, overriding `HEXIDE_PLATFORM`.
-Desktop and Standalone SHALL read that variable and use the same backend selection: `x11` (default)
+Desktop and windowed Standalone SHALL read that variable and use the same backend selection: `x11` (default)
 uses platform detection, `auto` tries Wayland with the detected backend as fallback, and `wayland`
 requires Wayland without fallback. If required Wayland initialization throws Avalonia’s Wayland exception
 on Linux, both launchers SHALL report one localized line on stderr, including Avalonia’s message,
@@ -73,3 +73,25 @@ SHALL be ignored.
 #### Scenario: A made program requires an unavailable Wayland display
 - **WHEN** Standalone starts on Linux with `HEXIDE_PLATFORM=wayland` and Wayland initialization throws Avalonia’s Wayland exception
 - **THEN** startup exits 2 with the environment-source diagnostic on stderr and creates no IDE log folder
+
+### Requirement: Standalone can run a Sub Main project without a display
+
+Standalone SHALL accept `--headless <project.vbp> [--command <text>]` and run the project on Avalonia's
+headless platform. `Command$` SHALL return the option's value verbatim if supplied and the project's
+`Command32` otherwise. Stdout SHALL stay empty, including when the program uses `Debug.Print`. The runner
+SHALL write one line to stderr for a failure and no stderr for success. [#6390](https://github.com/hexide-io/HexIDE/issues/6390)
+
+#### Scenario: The program finishes
+- **WHEN** `Sub Main` returns or the program executes `End`
+- **THEN** the runner exits 0
+
+#### Scenario: The program needs a window
+- **WHEN** the startup object is a form, or a form or dialog opens during the run
+- **THEN** the runner exits 4 with `window: <what>` on stderr
+- **AND** a startup form's code does not run
+
+#### Scenario: The run fails
+- **WHEN** the project fails to load, a compile error is raised, a run-time error goes unhandled, or HexIDE faults
+- **THEN** the runner reports `load: <reason>` and exits 3, `compile: <message>` and exits 2,
+  `run-time <n>: <description>` and exits 1, or `internal: <exception type>: <message>` and exits 5, respectively
+- **AND** the run-time error's number is the number exposed by `Err.Number`
