@@ -283,6 +283,24 @@ Measured source: [document save oracle](../../../docs/vb6-fidelity-oracle/when-a
 - **THEN** its next member and project pickers suggest that directory
 - **AND** a separate save operation does not inherit that choice
 
+### Requirement: Preserve comments on unchanged designer values
+
+When saving an enum or Boolean property read from a designer file, HexIDE SHALL keep the text
+after the apostrophe if the saved value equals the value loaded from the file. The writer SHALL
+use its usual spacing. When the value differs or the loaded value had no comment, the writer SHALL
+use its usual English comment where one is defined. This is a deliberate divergence from English
+VB6, which regenerates the comments on every save ([#6385](https://github.com/hexide-io/HexIDE/issues/6385),
+[VB6 SP6 measurements](../../../docs/vb6-fidelity-oracle/an-enum-comment-in-another-language-on-save.md)).
+
+#### Scenario: One of two commented properties changes
+- **GIVEN** a form loaded with `BorderStyle = 1 'Fest Einfach` and `StartUpPosition = 3 'Windows-Standard`
+- **WHEN** the user sets BorderStyle to 3 and saves
+- **THEN** the writer emits `3  'Fixed Dialog` for BorderStyle and keeps `'Windows-Standard` on StartUpPosition
+
+#### Scenario: An edited value returns to its loaded value
+- **WHEN** the user restores a property to its loaded value before saving
+- **THEN** the writer uses the loaded comment if the property is written
+
 ### Requirement: Content the IDE does not understand SHALL survive a round-trip
 Where a file contains content the IDE has no model for — a property, a property block, an entire component
 type, a project key, or a trailing extension section — that content SHALL be preserved and written back.
