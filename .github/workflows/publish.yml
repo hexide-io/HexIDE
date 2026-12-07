@@ -533,7 +533,8 @@ jobs:
           fail=0
           for flavour in fdd sc; do
             d="bin/$flavour"
-            for f in HexIDE.VbLspServer.dll standalone; do
+            # The VB6 language server's parser runtime, which only the composed provider used to bring along (#6392).
+            for f in HexIDE.VbLspServer.dll Antlr4.Runtime.Standard.dll standalone; do
               [ -e "$d/$f" ] || { echo "MISSING $d/$f"; fail=1; }
             done
             if [ -n "$SIGNED_ADDINS" ]; then

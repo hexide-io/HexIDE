@@ -98,8 +98,10 @@ internal sealed class AddinRegistry : IAddinRegistry, IAddinLoader
 
     public void LoadAll(IHexIdeHost host)
     {
-        if (_recoveryMode)
-            return;
+        // A recovery session (--profile none) loads no add-in but one: the Basic provider's own package, verified as signed
+        // with the first-party key and checked against the revocations as any package is, so VB6 projects still open when
+        // nothing is composed (#6392; Jen, 12-01: "Recovery loads the bundled VB6 provider only"). Every other folder is
+        // listed as disabled for the session.
         _host = host;   // retained for the post-window consent pass (late-loading consented add-ins)
 
         var dir = _addinsDirectory;
@@ -111,7 +113,7 @@ internal sealed class AddinRegistry : IAddinRegistry, IAddinLoader
 
         // Unsigned packages load only when BOTH the session is in developer mode AND the persisted
         // capability is on — neither alone is sufficient (the gate the developer-mode spec defines).
-        var allowUnsigned = _devMode.IsEnabled && _settings.LoadUnsignedAddins;
+        var allowUnsigned = !_recoveryMode && _devMode.IsEnabled && _settings.LoadUnsignedAddins;
         if (allowUnsigned)
             Log.Warning("AddinRegistry: developer mode + load-unsigned-add-ins is ON — unsigned add-ins will load");
 
@@ -134,6 +136,20 @@ internal sealed class AddinRegistry : IAddinRegistry, IAddinLoader
             try
             {
                 var fullPath = Path.GetFullPath(packageDir);
+                if (_recoveryMode)
+                {
+                    if (_verifier.Verify(fullPath) is { IsVerified: true, IsFirstParty: true, Manifest.Id: RegistrationGrants.BasicProvider } provider)
+                    {
+                        packages.Add((fullPath, provider));
+                        Log.Information("AddinRegistry: recovery session — loading only the Basic provider's package {Dir}", fullPath);
+                        continue;
+                    }
+                    // Disabled for this session only: a recovery session saves no add-in state.
+                    _disabled.Add(fullPath);
+                    _contexts.Add(new AddinContext(ShallowInfo(fullPath)) { Status = AddinStatus.Disabled, PackageDirectory = fullPath });
+                    Log.Debug("AddinRegistry: {Dir} is not loaded in a recovery session — skipped", fullPath);
+                    continue;
+                }
                 if (_disabled.Contains(fullPath))
                 {
                     _contexts.Add(new AddinContext(ShallowInfo(fullPath)) { Status = AddinStatus.Disabled, PackageDirectory = fullPath });

@@ -57,6 +57,68 @@ public sealed class ReservedProviderIdTests : IDisposable
         public void Dispose() => Disposed++;
     }
 
+    // A recovery session (--profile none) loads the Basic provider's own package and nothing else, so VB6 still opens once
+    // Release composes no provider (#6392; Jen, 12-01: "Recovery loads the bundled VB6 provider only"). Keyed on a package
+    // verified as signed with the first-party key AND carrying the provider's id, never the id alone (supervisor's ruling 4).
+    private AddinRegistry RecoveryRegistry()
+    {
+        var recovery = Static.IsRecoveryMode;
+        Static.IsRecoveryMode = true;
+        try { return Registry(); }
+        finally { Static.IsRecoveryMode = recovery; }
+    }
+
+    [AvaloniaFact]
+    public async Task A_recovery_session_loads_the_first_party_provider_package_and_nothing_else()
+    {
+        var provider = Package("basic", RegistrationGrants.BasicProvider, firstParty: true);
+        var firstParty = Package("aichat", "com.hexide.aichat", firstParty: true);
+        var thirdParty = Package("acme", "com.example.acme", firstParty: false);
+        using var registry = RecoveryRegistry();
+
+        registry.LoadAll(host);
+        await registry.PromptPendingConsentAsync();
+
+        registry.GetStatus(provider).Should().Be(AddinStatus.Loaded);
+        host.Received(1).RegisterCommand("initialized", "basic", Arg.Any<Action>(), null, null);
+        registry.GetStatus(firstParty).Should().Be(AddinStatus.Disabled);
+        registry.GetStatus(thirdParty).Should().Be(AddinStatus.Disabled);
+        host.DidNotReceive().RegisterCommand("initialized", "aichat", Arg.Any<Action>(), null, null);
+        host.DidNotReceive().RegisterCommand("initialized", "acme", Arg.Any<Action>(), null, null);
+    }
+
+    // A package that merely claims the id, signed by another publisher, stays disabled in recovery, as every package but
+    // the provider's own does.
+    [AvaloniaFact]
+    public async Task A_recovery_session_leaves_a_package_that_only_claims_the_provider_s_id()
+    {
+        var claimant = Package("claimant", RegistrationGrants.BasicProvider, firstParty: false);
+        using var registry = RecoveryRegistry();
+
+        registry.LoadAll(host);
+        await registry.PromptPendingConsentAsync();
+
+        registry.GetStatus(claimant).Should().Be(AddinStatus.Disabled);
+        host.DidNotReceive().RegisterCommand("initialized", Arg.Any<string>(), Arg.Any<Action>(), null, null);
+    }
+
+    // Nor an unsigned build of the provider: recovery never loads unsigned code, whatever developer mode says.
+    [AvaloniaFact]
+    public async Task A_recovery_session_leaves_an_unsigned_provider_package()
+    {
+        var unsigned = Package("unsigned", RegistrationGrants.BasicProvider, firstParty: false);
+        verifier.Verify(unsigned).Returns(new PackageVerificationResult(PackageVerdict.Untrusted,
+            new AddinManifest { Id = RegistrationGrants.BasicProvider, Title = "Probe unsigned", Entry = "DuplicateProbe.dll" },
+            null, null, "not signed"));
+        using var registry = RecoveryRegistry();
+
+        registry.LoadAll(host);
+        await registry.PromptPendingConsentAsync();
+
+        registry.GetStatus(unsigned).Should().Be(AddinStatus.Disabled);
+        host.DidNotReceive().RegisterCommand("initialized", Arg.Any<string>(), Arg.Any<Action>(), null, null);
+    }
+
     [AvaloniaTheory]
     [InlineData("hexide.basic")]
     [InlineData("HexIDE.Basic")]
