@@ -722,7 +722,7 @@ public class FormInstanceTests
             ("Module1", ModuleKind.StandardModule, "Sub CallIt()\n    Hello\nEnd Sub\n"));
 
         run.Printed.Should().BeEmpty();
-        run.Errors.Should().ContainSingle().Which.Should().BeOfType<VBCompileErrorException>()
+        run.Errors.Should().ContainSingle().Which.Should().BeOfType<VBSubOrFunctionNotDefinedException>()
             .Which.Message.Should().Contain("Sub or Function not defined");
     }
 

@@ -301,22 +301,23 @@ public class EventStubTests : IDisposable
     }
 
     [AvaloniaFact]
-    public void The_Object_box_keeps_a_UserControls_component_order()
+    public void The_Object_box_sorts_a_UserControls_component_names()
     {
-        var form = new FormDeserializer().Deserialize(Project,
-            "VERSION 5.00\r\nBegin VB.UserControl UserControl1\r\n"
-            + "   Begin VB.TextBox Text9\r\n   End\r\n"
-            + "   Begin VB.TextBox B2\r\n   End\r\n"
-            + "End\r\nAttribute VB_Name = \"UserControl1\"\r\n", NullSink.Instance)!;
-        var vm = Open(form);
+        var vm = Open(ObjectBoxUserControl("   Begin VB.TextBox Text9\r\n   End\r\n"
+            + "   Begin VB.TextBox B2\r\n   End\r\n"));
 
-        vm.ObjectNames.Should().Equal("(General)", "UserControl", "Text9", "B2");
+        vm.ObjectNames.Should().Equal("(General)", "B2", "Text9", "UserControl");
     }
 
     private static FormDefinition ObjectBoxForm(string controls, string procedures = "") =>
         new FormDeserializer().Deserialize(Project,
             "VERSION 5.00\r\nBegin VB.Form Form1\r\n" + controls + "End\r\n" + Attributes +
             "Option Explicit\r\n" + procedures, NullSink.Instance)!;
+
+    private static FormDefinition ObjectBoxUserControl(string controls) =>
+        new FormDeserializer().Deserialize(new ProjectDefinition(VBProjectType.Control, "Project1"),
+            "VERSION 5.00\r\nBegin VB.UserControl UserControl1\r\n" + controls +
+            "End\r\nAttribute VB_Name = \"UserControl1\"\r\n", NullSink.Instance)!;
 
     private const string TextBox = "   Begin VB.TextBox Text1\r\n   End\r\n";
     private const string TextBoxArrayElement = "   Begin VB.TextBox Text1\r\n      Index = 0\r\n   End\r\n";
@@ -544,45 +545,54 @@ public class EventStubTests : IDisposable
         vm.Document.Text.Should().Be(before);
     }
 
+    // VB6 SP6 IDE measurements in docs/vb6-fidelity-oracle/code-window-boxes-wheel-and-other-roots.md (#6261).
     [AvaloniaFact]
-    public void Choosing_an_array_element_that_has_a_handler_leaves_the_code_and_caret_alone()
+    public void Choosing_an_array_element_that_has_a_handler_opens_it()
     {
-        var vm = Open(ObjectBoxForm(TextBoxArrayElement,
-            "\r\nPrivate Sub Text1_KeyPress(Index As Integer, KeyAscii As Integer)\r\n    ' Existing handler\r\nEnd Sub\r\n"));
+        var controls = TextBox + "   Begin VB.CommandButton Command1\r\n      Index = 0\r\n   End\r\n" +
+            "   Begin VB.CommandButton Command1\r\n      Index = 1\r\n   End\r\n";
+        const string declaration = "Private Sub Command1_Click(Index As Integer)";
+        var vm = Open(ObjectBoxForm(controls, $"\r\n{declaration}\r\n    ' Existing handler\r\nEnd Sub\r\n"));
         var before = vm.Document.Text;
-        var caret = vm.CaretOffset;
 
-        vm.SelectedObject = "Text1";
+        vm.SelectedObject = "Command1";
 
         vm.Document.Text.Should().Be(before);
-        vm.CaretOffset.Should().Be(caret);
-        vm.SelectedProcedure.Should().BeNull();
+        vm.CaretOffset.Should().Be(before.IndexOf(declaration, StringComparison.Ordinal) + declaration.Length);
+        vm.SelectedProcedure.Should().Be("Click");
+    }
+
+    [AvaloniaTheory]
+    [InlineData("UserControl", "Initialize")]
+    [InlineData("Text1", "Change")]
+    public void Choosing_an_object_in_a_UserControls_code_window_writes_its_default_event(
+        string objectName, string eventName)
+    {
+        var vm = Open(ObjectBoxUserControl(TextBox + Line + Shape));
+        var before = vm.Document.Text.ReplaceLineEndings("\n");
+
+        vm.SelectedObject = objectName;
+
+        var declaration = $"Private Sub {objectName}_{eventName}()";
+        vm.Document.Text.ReplaceLineEndings("\n").Should().Be(before + $"{declaration}\n\nEnd Sub\n");
+        vm.CaretOffset.Should().Be(BlankLineIn(vm, declaration + "\r\n"));
+        vm.SelectedProcedure.Should().Be(eventName);
     }
 
     [AvaloniaFact]
-    public void Choosing_the_root_in_a_UserControls_code_window_leaves_the_code_and_caret_alone()
+    public void The_Object_box_omits_a_UserControls_Shape()
     {
-        var source = "VERSION 5.00\r\nBegin VB.UserControl UserControl1\r\nEnd\r\n" +
-            "Attribute VB_Name = \"UserControl1\"\r\nOption Explicit\r\n";
-        var vm = Open(new FormDeserializer().Deserialize(Project, source, NullSink.Instance)!);
-        var before = vm.Document.Text;
-        var caret = vm.CaretOffset;
+        var vm = Open(ObjectBoxUserControl(Shape));
 
-        vm.SelectedObject = "UserControl";
-
-        vm.Document.Text.Should().Be(before);
-        vm.CaretOffset.Should().Be(caret);
-        vm.SelectedProcedure.Should().BeNull();
+        vm.ObjectNames.Should().Equal("(General)", "UserControl");
     }
 
     [AvaloniaFact]
-    public void The_Object_box_lists_a_UserControls_Shape()
+    public void The_Object_box_lists_Text1_and_UserControl_when_Line_and_Shape_are_present()
     {
-        var source = "VERSION 5.00\r\nBegin VB.UserControl UserControl1\r\n" + Shape + "End\r\n" +
-            "Attribute VB_Name = \"UserControl1\"\r\nOption Explicit\r\n";
-        var vm = Open(new FormDeserializer().Deserialize(Project, source, NullSink.Instance)!);
+        var vm = Open(ObjectBoxUserControl(TextBox + Line + Shape));
 
-        vm.ObjectNames.Should().Contain("Shape1");
+        vm.ObjectNames.Should().Equal("(General)", "Text1", "UserControl");
     }
 
     [AvaloniaFact]

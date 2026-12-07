@@ -6357,7 +6357,7 @@ public partial class StatementExecutor : VB6Visitor<Task<ControlFlow>>, Debuggin
             if (await expressionExecutor.EvaluateFunction(subName, builtinArgs) is null)
                 throw VbIntrinsicNames.IsIntrinsic(subName)
                     ? new NotImplementedException(subName + " is a VB6 intrinsic that HexIDE does not implement yet")
-                    : new VBCompileErrorException("Sub or Function not defined (" + subName + ')');
+                    : new VBSubOrFunctionNotDefinedException(subName);
         }
         return ControlFlow.Nothing;
     }

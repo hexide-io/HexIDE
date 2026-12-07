@@ -302,8 +302,11 @@ public partial class PropertiesToolViewModel : Tool
             return current;
 
         // The row rounds to three decimals. Use the writer's precision to check that the position is a whole twip.
-        if (shown.Unit == "twips" && !ReferenceEquals(instance, form.Components[0])
-            && shown.Value == Math.Round(pixels * VBScaleModeExtensions.PixelToTwips, 6)
+        var modelTwips = Math.Round(pixels * VBScaleModeExtensions.PixelToTwips, 6);
+        var wholeTwips = DesignerClassCalls.IsFormLeftOrTop(instance, property)
+            ? modelTwips == Math.Truncate(modelTwips)
+            : !ReferenceEquals(instance, form.Components[0]) && shown.Value == modelTwips;
+        if (shown.Unit == "twips" && wholeTwips
             && ControlPositionText.FormatExponent(shown.Value) is { } exponent)
             return exponent;
         return shown.Value;
@@ -504,7 +507,7 @@ public partial class PropertiesToolViewModel : Tool
             windowManager.MessageBox(localization.GetString("Str.Tool.Properties.InvalidValue"), icon: MessageBoxIcon.Error).ListenErrors();
         }
 
-        if (committed && !Equals(before, after))
+        if (committed)
         {
             try
             {
@@ -555,7 +558,7 @@ public partial class PropertiesToolViewModel : Tool
         if (units is not { } shown)
             return value;
         var (pixels, refusal, bounded) = DesignerClassCalls.BoundedPositionPixels(form, instance, property, shown);
-        clamped = bounded;
+        clamped = bounded.HasValue;
         return refusal switch
         {
             DesignerClassCalls.PositionRefusal.Overflow =>

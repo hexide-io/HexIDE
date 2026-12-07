@@ -275,6 +275,17 @@ public class FormComponentClass : ComponentBaseClass, IComponentMemberTable, IDe
     // VB6 SP6's designer resets these on a different BorderStyle (#1596, oracle PR #5216).
     public override IReadOnlyList<PropertyChange> ApplyDesignerConsequences(ComponentInstance instance, PropertyClass property)
     {
+        // Typing a form's Left or Top sets its startup position to Manual (#6140).
+        if (VBTypeName == "VB.Form" && (ReferenceEquals(property, LeftProperty) || ReferenceEquals(property, TopProperty))
+            && instance.GetBoxedPropertyOrDefault(property) is double)
+        {
+            var before = instance.GetPropertyOrDefault(StartUpPositionProperty);
+            if (before == VBStartupPosition.StartUpManual)
+                return [];
+            instance.SetProperty(StartUpPositionProperty, VBStartupPosition.StartUpManual);
+            return [new PropertyChange(StartUpPositionProperty, before, VBStartupPosition.StartUpManual)];
+        }
+
         if (!ReferenceEquals(property, FormBorderStyleProperty))
             return [];
         var style = instance.GetPropertyOrDefault(FormBorderStyleProperty);
