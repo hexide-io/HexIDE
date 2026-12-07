@@ -288,7 +288,8 @@ HexIDE.Standalone --headless <project.vbp> [--command <text>]
 Run a `Sub Main` project unattended, including on a machine with no display. The headless mode uses
 Avalonia's headless platform. Quote the value in `--command <text>` to pass it as one argument. `Command$`
 returns that argument verbatim, including spaces or an empty value. With the option omitted, `Command$`
-reads the project's `Command32` as in the windowed runner. [#6390](https://github.com/hexide-io/HexIDE/issues/6390)
+reads the project's `Command32`, as it does when the windowed runner is given a project.
+[#6390](https://github.com/hexide-io/HexIDE/issues/6390)
 
 Read the program's results from the files it writes. Stdout stays empty, and `Debug.Print` produces no
 output, as in a [made VB6 program](vb6-fidelity-oracle/what-the-corpus-prints-not-just-whether-it-parses.md).
@@ -305,3 +306,22 @@ Each failure writes one English line to stderr, with line breaks in the descript
 
 `<n>` is the number `Err.Number` would report. A startup form is refused before its code runs. Showing
 a form, `MsgBox` or `InputBox` also ends the run. The caller can impose a timeout by stopping the process.
+
+## A made program's own arguments
+
+A program made with **File > Make** is the Standalone runner, renamed for the project, beside an archive of
+its sources. Every argument a made program is given is its own, as a made VB6 EXE's are. It reads no
+options: not `--headless`, not `--check`, and not a project to run in place of its own. Only the runner under
+its own name, `HexIDE.Standalone`, reads those. [#6391](https://github.com/hexide-io/HexIDE/issues/6391)
+
+A made program's `Command$` is its own command line after its name, never the project's `Command32`, which is
+what a run in the IDE gives:
+
+- **Windows:** the command line exactly as the program was started with it, after its name. The spaces before
+  the first argument are dropped; quotes, inner spaces and trailing spaces stay. Started as `Made.exe "a b"`,
+  it reads `"a b"`. These are VB6's own answers, measured in
+  [#6446](https://github.com/hexide-io/HexIDE/pull/6446).
+- **Linux and macOS:** the shell has already split the command line, so `Command$` joins the arguments with one
+  space, putting any that is empty or holds a space or tab in double quotes. VB6 has no build there to compare
+  with; this is HexIDE's choice.
+- **No arguments:** `Command$` is empty.

@@ -59,6 +59,58 @@ public class MadeProgramTests : IDisposable
         File.ReadAllText(marker).Trim().Should().Be("made");
     }
 
+    // A made program's arguments are its own (#6391), and Command$ reads them as a made VB6 EXE does (#6446). It used to
+    // take its first argument as the project to run: any other argument kept it from starting, and another project's path
+    // ran that project's code in place of its own.
+    [MadeProgramFact]
+    public async Task A_made_program_takes_every_argument_as_its_own()
+    {
+        var marker = Path.Join(dir, "marker.txt");
+        var otherMarker = Path.Join(dir, "other.txt");
+        File.WriteAllText(Path.Join(dir, "Module1.bas"),
+            "Attribute VB_Name = \"Module1\"\r\nPublic Sub Main()\r\n    Dim f As Integer\r\n    f = FreeFile\r\n"
+            + $"    Open \"{marker}\" For Output As #f\r\n    Print #f, \"[\" & Command$ & \"]\"\r\n    Close #f\r\nEnd Sub\r\n");
+        var vbp = Path.Join(dir, "Made.vbp");
+        File.WriteAllText(vbp, "Type=Exe\r\nModule=Module1; Module1.bas\r\nStartup=\"Sub Main\"\r\nName=\"Made\"\r\nCommand32=\"from-vbp\"\r\n");
+        var other = Directory.CreateDirectory(Path.Join(dir, "other")).FullName;
+        File.WriteAllText(Path.Join(other, "Module1.bas"),
+            "Attribute VB_Name = \"Module1\"\r\nPublic Sub Main()\r\n    Dim f As Integer\r\n    f = FreeFile\r\n"
+            + $"    Open \"{otherMarker}\" For Output As #f\r\n    Print #f, \"other\"\r\n    Close #f\r\nEnd Sub\r\n");
+        var otherVbp = Path.Join(other, "Other.vbp");
+        File.WriteAllText(otherVbp, "Type=Exe\r\nModule=Module1; Module1.bas\r\nStartup=\"Sub Main\"\r\nName=\"Other\"\r\n");
+        var exe = Path.Join(dir, "out", "Made.exe");
+        Directory.CreateDirectory(Path.GetDirectoryName(exe)!);
+
+        var service = Service();
+        service.WithMaker(MadeProgramFactAttribute.MakeRuntime);
+        windowManager.SaveFilePickerAsync(Arg.Any<FilePickerSaveOptions>()).Returns(exe);
+        await service.OpenProject(vbp);
+        await service.MakeProject(loaded.Single(p => p.Name == "Made"));
+
+        // Each row is the argument string after the program's quoted name, as Windows hands it over, and the Command$ VB6
+        // read for it. The last two name another project, which must not run.
+        (string Arguments, string Command)[] rows =
+        [
+            ("", ""), ("abc", "abc"), ("\"a b\"", "\"a b\""), ("x  ", "x  "), ("   y", "y"), ("a   b", "a   b"),
+            ($"\"{otherVbp}\"", $"\"{otherVbp}\""), ($"--headless \"{otherVbp}\"", $"--headless \"{otherVbp}\""),
+        ];
+        var results = new List<string>();
+        foreach (var (arguments, _) in rows)
+        {
+            File.Delete(marker);
+            // The argument string, not ArgumentList, which would quote it again.
+            using var program = Process.Start(new ProcessStartInfo(exe, arguments)
+                { UseShellExecute = false, WorkingDirectory = Path.GetDirectoryName(exe)! })!;
+            var exited = program.WaitForExit(TimeSpan.FromSeconds(30));
+            if (!exited) program.Kill(entireProcessTree: true);
+            results.Add(!exited ? "still running after 30 s"
+                : $"exit {program.ExitCode}: {(File.Exists(marker) ? File.ReadAllText(marker).TrimEnd('\r', '\n') : "(nothing written)")}");
+        }
+
+        results.Should().Equal(rows.Select(row => $"exit 0: [{row.Command}]"));
+        File.Exists(otherMarker).Should().BeFalse("a made program runs its own project, whatever its arguments name");
+    }
+
     [Fact]
     public void The_runner_is_present_where_the_build_requires_it()
     {

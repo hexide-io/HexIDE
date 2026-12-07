@@ -95,3 +95,32 @@ SHALL write one line to stderr for a failure and no stderr for success. [#6390](
 - **THEN** the runner reports `load: <reason>` and exits 3, `compile: <message>` and exits 2,
   `run-time <n>: <description>` and exits 1, or `internal: <exception type>: <message>` and exits 5, respectively
 - **AND** the run-time error's number is the number exposed by `Err.Number`
+
+### Requirement: A made program's arguments are its own
+
+A made program, the Standalone runner under its project's name, SHALL read no option and no project path from its
+arguments, and `Command$` SHALL return its command line after its name, never `Command32`. Only `HexIDE.Standalone`
+under its own name SHALL read options. Any other process SHALL count as a made program, even with its archive
+missing. [#6391](https://github.com/hexide-io/HexIDE/issues/6391)
+
+#### Scenario: A made program is given arguments on Windows
+- **WHEN** a made program is started on Windows as `Made.exe "a b"`, or as `Made.exe` followed by `   x  `
+- **THEN** it runs its own project, and `Command$` returns `"a b"`, quotes included, or `x  `: the raw command line
+  after the program's name, with only the spaces before the first argument removed
+
+#### Scenario: A made program is given arguments on Linux or macOS
+- **WHEN** a made program is started with the arguments `a b`, as one argument, and `c`
+- **THEN** `Command$` returns `"a b" c`: the arguments joined with one space, each that is empty or holds a space or
+  tab in double quotes
+
+#### Scenario: A made program is given another project's path
+- **WHEN** a made program is started with the path of another `.vbp`, or with `--headless` and such a path
+- **THEN** it runs its own project, and `Command$` returns those arguments
+
+#### Scenario: A made program is given no arguments
+- **WHEN** a made program whose project sets `Command32` is started with no arguments
+- **THEN** `Command$` returns an empty string
+
+#### Scenario: The runner is given a project
+- **WHEN** `HexIDE.Standalone` is started with a project's path
+- **THEN** it runs that project, and `Command$` returns the project's `Command32`
