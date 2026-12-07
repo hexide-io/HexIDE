@@ -11,6 +11,627 @@ there isn't one yet. Anything may change between 0.x releases.
 New entries are written one file per change in [`changelog.d/`](changelog.d/README.md), and gathered here at
 each release by `scripts/changelog-gather.sh` (#1375).
 
+## [0.9.0] — 2026-12-07
+
+### Added
+
+- **Procedure Attributes edits Data Binding and Don't show in Property Browser** for public properties
+  and variables (#6310, part of #62). Hide keeps an existing Don't show tick, and clearing Property is
+  data bound clears its four options. The dialog names the member that already binds to DataField if
+  another member is assigned to it. Measured in VB6 SP6
+  ([#6274](https://github.com/hexide-io/HexIDE/pull/6274),
+  [#6305](https://github.com/hexide-io/HexIDE/issues/6305),
+  [#6309](https://github.com/hexide-io/HexIDE/issues/6309)).
+
+- **An add-in's run launch can read the project's `[HexIDE]` settings** (#6223). `AddinProjectInfo.HexIdeSection` gives
+  the section's keys and values as the project file had them, so a launch can offer to run only the projects that ask for
+  it, such as those with `Targets=RDCore`.
+
+- **Ctrl+Enter (Cmd+Enter on macOS) types a line break in the Procedure Attributes dialog's Description box** (#6197).
+
+- **Debug builds can start without the Basic provider with `--no-provider`** (#6063). The IDE opens its
+  shell and tools without the provider, keeps Run and Make disabled when no project can use them, and
+  explains when VB6's project type is needed to open a file. New Project offers VB6 templates only
+  while that type is registered (#5733).
+
+- **Plain arrow keys select nearby controls in the form designer** (#6057). An arrow starts from the
+  last control selected and selects the nearest eligible control in that direction within the same
+  container, as in VB6. The controls stay where they are.
+
+- **Profiles can choose the default F5 runner** (#5918). A white-label profile can name an installed add-in
+  launch with `defaultRunner`. A stored project choice still wins, and F5 uses its usual default if the
+  named launch is unavailable for the project.
+
+- **A placed UserControl can read its saved Font through `PropBag.ReadProperty`** (#5533). The measured
+  Arial 12 Bold Italic block returns a Font object with the saved attributes for both `Font` and `FONT`.
+
+- **`hover` takes optional `modifiers`** (#5494). The pointer move carries the requested keys, such as
+  `Ctrl` or `Cmd` for a document link's hover look. The reply names the modifiers carried on the move.
+
+- **Follow server-provided document links in either editor** (#5446). Hold Ctrl (⌘ on Mac) over a link to underline it and see its tooltip, then click to open a loaded document at the target line. External web and mail links use the existing confirmation prompt; unloaded file targets are refused.
+
+- **Document highlights and navigation in carried files** (#266, stage 3a). Resting the caret
+  highlights occurrences from the language server. Go to Definition and Go to Declaration jump
+  within the file or to another loaded document, including from read-only text. Each feature
+  follows the claiming server's advertised capabilities.
+
+- **The VB6 designer offers a FileListBox** (Part of #164). The Properties window edits its seven own
+  properties, and saving writes the VB6 form block. Double-clicking the control opens its Click handler,
+  and the code window and Object Browser list all 22 VB6 events. The designer draws an empty list while
+  file enumeration is pending. Starting a form with a FileListBox in HexIDE's interpreter reports #164.
+- **The VB6 designer offers a DriveListBox and a DirListBox** (Part of #164). The Properties window edits
+  their modelled properties, and saving writes their VB6 form blocks. Double-clicking either control opens
+  its Change handler. The code window and Object Browser list all 16 DriveListBox and 20 DirListBox events.
+  Both controls draw empty boxes while the drive display and folder tree are pending. Starting a form with
+  either control in HexIDE's interpreter reports #164.
+
+- **Tools → Procedure Attributes** offers VB6's full Procedure ID list, accepts typed IDs, and edits a
+  member's property page and category. The page list includes the current project's property pages.
+  Assigning an ID already held by another member shows which member holds it (#62). See the
+  [dialog measurements in #6274](https://github.com/hexide-io/HexIDE/pull/6274) and
+  [#6285](https://github.com/hexide-io/HexIDE/pull/6285).
+
+- **Tools → Procedure Attributes** edits public members’ descriptions, Help Context IDs, default-member IDs, Hide and User Interface Default attributes. Apply and member changes update the open code buffer in one undo step while preserving unsupported attribute data (#62).
+
+- **Move and resize controls with the keyboard in the form designer** (#6). Use Ctrl+arrow (Cmd on macOS)
+  to move the selection and Shift+arrow to resize it. Each press steps by one pixel or one grid unit,
+  depending on Align Controls to Grid, and each change is individually undoable.
+
+### Changed
+
+- **Procedure Attributes asks before moving a DataField binding** ([#6345](https://github.com/hexide-io/HexIDE/issues/6345)).
+  Ticking DataField names the member that already holds it. OK keeps the tick and the next write moves
+  the binding in one undo step. Cancel clears the DataField tick and leaves Property is data bound
+  checked. The dialog follows the VB6 measurements in [#6274](https://github.com/hexide-io/HexIDE/pull/6274)
+  and [#6346](https://github.com/hexide-io/HexIDE/pull/6346).
+
+- **Procedure Attributes can set property pages on public variables** (#6282, part of #62).
+  The dialog saves the page and category in `VB_VarProcData` for classes, forms, standard modules,
+  and UserControls. Measured in VB6 SP6 (oracle PRs #6344 and #6346).
+
+- **Procedure Attributes asks before moving a Procedure ID another member already holds** (#6281).
+  Confirming moves the ID in one undo step. Cancelling keeps the dialog open with the pending edit.
+  Measured in VB6 SP6 (oracle PRs #6274 and #6344).
+
+- **The code window hides the view-as selector in modules of contributed `.rdproj` projects** (#6263).
+  RDCore's language server provides their `#If` greying.
+
+- **The bundled VB6 language server is registered by the Basic provider, not the configuration's defaults** (#6215).
+  An `lsp-servers.json` entry for `hexide.vb6` still adjusts or replaces it as before, and its command is announced
+  as before. While no provider has registered the server, Language & Debug Servers says the entry is waiting for
+  `hexide.basic`.
+
+- **The engine that runs projects registers through `IHexIdeHost.RegisterRunEngine`, now public add-in API** (#6206).
+  Only owners HexIDE grants it may call it, today the Basic provider alone. The engine, program-host and debugger
+  contracts it reaches are part of the baselined add-in API.
+
+- **A project type's maker now comes on `AddinProjectType.Maker`, public add-in API** (#6188). Only an owner granted a
+  maker for that type may give one, today the Basic provider alone. A type whose maker is refused is refused whole, and
+  withdrawing the type withdraws its maker.
+
+- **A language's editing helpers register through `IHexIdeHost.RegisterLanguageEditing`, now public add-in API** (#6179).
+  Only owners HexIDE grants it may call it, today the Basic provider alone. Each answer is copied and checked before the
+  code window, the Object Browser or the Watch dialog uses it.
+
+- **Procedure Attributes** names the field and explains why its value was refused in the IDE’s language (#6085).
+
+- **Form designer keyboard moves and resizes start at the nearest whole pixel** (#6080). Ctrl+arrow
+  (Cmd on macOS) rounds the starting position in the control's container and Shift+arrow rounds the
+  starting size on the affected axis before applying the usual pixel or grid step.
+
+- **Procedure Attributes accepts short non-ASCII descriptions, tabs, pasted line breaks and the full unsigned Help
+  Context ID range** (#6077). A fresh property whose Let or Set comes first can also receive attributes without
+  a description (#6076).
+
+- **The first F5 asks which runner to use when an add-in can run the project too** (#5917). A project the IDE runs, which
+  an add-in's launch also says it runs, now asks once whether F5 runs it in the IDE or with the launch, and keeps the
+  answer. Cancel starts nothing and asks again next time. Run > F5 Runs still changes the choice.
+
+- **`genkeys-release` takes `--firstparty-namespaces`, and refuses an option it doesn't take** (#5891). The first-party
+  record it makes can now issue namespaces, as `sign-publisher --namespaces` does for a publisher's, and an unknown or
+  repeated option stops it before it writes anything. Before, it dropped `--namespaces` without a word.
+
+- **The bundled VB6 language server raises its live analysis cap to 1,000,000 characters** (#5842).
+  When the text to parse exceeds the cap, the diagnostic gives its character count and the cap.
+
+- **RDCore's language server greys inactive `#If` branches in modules opened in a contributed `.rdproj` project** (#5813).
+  Nothing is greyed before the server first answers for a module, so nothing at all when the server can't start.
+  The Diagnostics window no longer lists or counts Hints tagged Unnecessary. Automation still returns them with their tags.
+
+### Removed
+
+- **The 32-bit Arm Linux download** (`hexide-linux-arm-*`). HexIDE supports 64-bit operating systems only (#5899).
+
+### Fixed
+
+- **A form's Procedure box lists all 31 events in VB6 order** (#6341). Choosing an event writes its VB6
+  procedure declaration, including the arguments for `QueryUnload` and `Unload`. The Object and Procedure
+  boxes recognise `Form_Unload` when the caret is in its body.
+
+- **Go to Definition and Go to Declaration stay in the file when the language server names it by its real path**
+  (#6334). clangd resolves links, so in a carried file opened through a linked folder, as macOS's temporary folders
+  are, its answer named another spelling of the same file, which was then treated as a different document.
+
+- **A form's code window lists its Object box entries alphabetically after `(General)`** (#6321),
+  with `Form` sorted among its controls, as measured in VB6 SP6.
+
+- **New event procedures go where VB6 puts them** ([#6320](https://github.com/hexide-io/HexIDE/issues/6320)).
+  The Object box, Procedure box and designer double-click insert a stub above the first event handler
+  whose name sorts after the new one, keeping its leading apostrophe comments with it. When the file
+  ends with an apostrophe comment, the stub starts on the next line.
+
+- **Forms start when a whitespace-only control event handler has the wrong number of parameters**
+  ([#6318](https://github.com/hexide-io/HexIDE/issues/6318)). Raising the event skips that handler.
+  A comment, a `Rem` line or a statement still makes the declaration mismatch a compile error.
+
+- **Down opens the code window's Object or Procedure list, as in VB6** (#6298). Up does nothing
+  while the list is closed. Moving through the open list leaves the code alone until you choose with
+  Enter or a click.
+
+- **The code window finds event handlers by their full procedure name** (#6297). The Object box,
+  Procedure box and designer double-click create the requested handler when the only matches are
+  longer procedure names or comments.
+
+- **VB6 menus offer `Click` in the code window** (#6284). Choosing a menu creates its `mnuX_Click` stub when
+  needed, with `Index As Integer` for a menu array element. F5 checks the handler declaration before the form runs.
+
+- **A form's code window leaves Line and Shape controls out of its Object box**, as VB6 does (#6283).
+
+- **The Object box in a form's code window can now create event stubs** (#6261). Choosing the form or a
+  VB-library control with a default event adds that event's stub when there is no handler. For the form and
+  controls outside an array, an existing handler opens by event name in alphabetical order.
+
+- **The Procedure Attributes dialog's Description box is as wide as the Name box at the dialog's minimum width**,
+  even when empty (#6259).
+
+- **The Catalan notice after F5 starts an add-in's runner names the menu path once** (#6241). It read "Executa Executa > F5 executa".
+
+- **HexIDE starts on Linux accounts without `~/.local/share`** (#6233). It creates its logs folder
+  under `~/.local/share/HexIDE/logs` when the default location is used.
+
+- **The debugger ends sessions cleanly with adapters that never answer `disconnect`** (#6222).
+  It also skips and captures plain text an adapter writes outside a DAP frame.
+
+- **Breakpoints work with debug adapters that read the older `lines` field** (#6219). The debugger
+  sends the line numbers in both fields so those adapters stop at the requested breakpoints.
+
+- **A call nested in another call's arguments no longer takes minutes to parse** (#6207). Each level of nesting
+  multiplied the parse time by about 15, so a line like `Pair(Pair(Pair(Pair(Pair(x, 1), 2), 3), 4), 5)` held F5 for
+  about three minutes and left its module without new diagnostics. The decisions that look ahead across an argument
+  list are now predicted in LL, and a call nested twelve deep parses in under a second.
+
+- **Find and Replace follow a new selection in Selected Text scope** (#6199). The next search uses
+  the text you selected, whether you kept the dialog open or reopened it.
+
+- **The bundled VB6 language server runs at most one live parse per document** (#6192). If a parse
+  outlasts its budget, the next revision waits for it within that revision's own budget.
+
+- **Find Next and Replace All show “Search text is not found” when there are no matches** (#6190).
+  The box uses the IDE's name as its title and shows OK and a warning icon.
+
+- **On Linux and macOS, paths can go through folders with backslashes in their names** (#6170).
+  HexIDE follows symbolic links beyond those folders and keeps the backslashes in paths to files that do not yet exist.
+
+- **Replace All uses the same count message in every scope** (#6167). In Selected Text, Current
+  Project, All Open Documents and All Projects, it reports "The specified region has been searched."
+  with the replacement count. The result box uses the IDE's name as its title.
+
+- **Language packs and translation overrides can no longer replace brushes or other application resources** (#6163).
+  The IDE copies only `Str.*` keys from translations into the application's resources.
+
+- **A Timer's `Interval` property is registered on the Timer, not the Label**
+  ([#6158](https://github.com/hexide-io/HexIDE/issues/6158)). Avalonia's property registry listed it under `VBLabel`.
+  Nothing a running program does changes.
+
+- **Running VB6 code can read and set a Label's `UseMnemonic`** (#6153). Changing it updates how
+  the caption is drawn and keeps the Label's size. The next AutoSize operation measures the caption
+  with the new setting.
+
+- **Forms with missing size lines load and save VB6's measured defaults** (#6152, #6147). Intrinsic
+  controls with measured defaults fill in each missing dimension, and a sizable form with a title bar
+  and no menu that is missing either client dimension loads the default client rectangle. Two unreadable `ClientHeight` lines on a form or
+  `Height` lines on a CommandButton log both errors and require Save As to protect the original.
+
+- **Large VB6 control positions and sizes use exponent notation** (#6141). The designer saves and
+  shows six-digit whole twip values such as `2.45745e5` in VB6's format. The Properties window's
+  Overflow dialog uses a warning icon.
+
+- **Carried controls pasted into another project bring their missing component references** (#6130). HexIDE
+  adds them to the destination `.vbp` so VB6 can load the form and shows the components and project in the
+  status bar. One Undo removes the pasted controls and the added form and project declarations, keeping a
+  project's reference while another of its forms uses the library.
+
+- **Disabled check boxes in IDE dialogs use the theme's disabled text colour for their captions** (#6127).
+
+- **Save As protects a designer file that loaded with errors when the chosen path links to the original** (#6109). For forms, UserControls and PropertyPages, choosing the original through a file link, directory link or junction warns and reopens the picker.
+
+- **Make restores UserControl and PropertyPage designer paths** (#6102). Their designers point back
+  to the original files after Make deletes its temporary copies.
+
+- **A UserControl or PropertyPage that loaded with errors now requires a new file on Save** (#6100).
+  This protects the original for any recovered load error, including a dropped control. Make still
+  packages a temporary copy, and crash recovery keeps the original protected.
+
+- **Procedure Attributes disables User Interface Default for Subs and Functions** (#6086). The option is
+  available for variables, properties and events with editable flags in any module kind.
+
+- **Procedure Attributes uses VB6's access keys in English** (#6084). Alt+C focuses Help Context ID,
+  Alt+V opens Advanced, and the dialog's access keys are distinct in every shipped language and region.
+
+- **Procedure Attributes escapes backslashes in descriptions** (#6077). A backslash was written unescaped,
+  so VB6 read it as the start of an escape.
+
+- **Withdrawing the form designer's scale rules returns without waiting for the UI thread** (#6065).
+  The designer stops using the withdrawn rules immediately, and another owner can register before the queued clear runs.
+
+- **Cut and Delete in the form designer select the remaining control with the lowest TabIndex** (#6059).
+  If no remaining control has a TabIndex, the designer selects the last control in save order, or the
+  form when it is empty.
+- **Pasting a single control selects the pasted control** (#6075). A pasted container stays selected
+  so the next paste goes inside it.
+
+- **A pipe or a device in a project's folder no longer hangs the twinBASIC folder sync or a save** (#6054). On Linux
+  and macOS, the folder sync now refuses one before reading it, and so does every save that keeps a recovery copy of
+  the file it replaces, the project-state marker's among them. Each reports the problem as it reports any file it
+  can't read.
+
+- **Withdrawing the form designer's picture drawer returns without waiting for the UI thread** (#6051).
+  The designer stops asking the withdrawn drawer immediately, and a replacement can register before the queued clear runs.
+
+- **An add-in's own settings leave its open Options page when it's taken out** (#6049). Turning the add-in off,
+  withdrawing its consent, or a revocation while Options is open now removes its controls at once, beside the note
+  saying it's gone, instead of leaving them usable until the dialog closes.
+
+- **On Linux, add-in folders whose names differ only in case are two packages** (#6048). An add-in refused as a duplicate
+  no longer shows the loaded one's status in Options, and turning its row off no longer turns the loaded one off. Windows
+  and macOS still ignore case in these folders, as they always did.
+
+- **The form designer draws the frame width for each BorderStyle** (#6042). Fixed forms have a
+  3-pixel frame and sizable forms have an 8-pixel frame, with the same title-bar height for both.
+  Fixed Dialog shows the form icon, caption and a single Close button (#6071).
+
+- **Foreign test fixture downloads retry when a GitHub release URL expires** (#6025). HTTP 618
+  (`jwt:expired`) gets the same retry budget as HTTP 5xx responses.
+
+- **UserControls, PropertyPages and MDIForms now load with VB6's 24-level control nesting limit** (#6016).
+  HexIDE logs and drops each level-25 control with its subtree before checking the remaining TabStrips.
+  An MDIForm's saved designer header still includes controls dropped during load.
+
+- **On Linux and macOS, a project line naming a missing member called something like `a:b.bas` moves with the project
+  on Save As** (#6005). A letter and a colon not followed by a separator is an ordinary file name there, so the line is
+  rewritten like any other relative path. On Windows it is still kept as written, as a drive-relative path.
+- **A Save As between a network share and a drive, or two shares, keeps a line like `\Shared\Util.bas` naming the
+  same file** (#6005). The line gains the old root, the drive or the share, as it already did between two drives.
+  Before, it was written unchanged and named a file under the new root, which opened silently if one existed there.
+  A share written this way is refused at the next open, as every network path in a project file is.
+
+- **Standalone VB6 PropertyBag reads follow a cursor** (#5978). Repeated reads cycle through
+  duplicate names in write order, wrapping around. Missing names leave the position unchanged;
+  assigning Contents resets it to the first entry.
+
+- **Three VB6 runtime error cases now match VB6 SP6** (#5977). `Set zz.O = New Collection` through an undeclared
+  receiver raises 424. An indexed assignment through an As Object record field holding an empty Collection raises 5.
+  `Err.Raise &H800A0000` continues with the existing Description and Source.
+
+- **Project-file reads refuse Unix devices and pipes before opening them** (#5974). On Linux and macOS, file watching, add-in projects, companion reloads and additions, save conflict checks, project-file tabs, related documents, recovery, user sidecars and archive/Office opens keep their existing unreadable-file handling instead of hanging on a pipe or reading a device indefinitely. An add-in project's member refused this way is reported once, by its path, in the IDE's language.
+
+- **`For Each` raises the measured VB6 error when it cannot walk a class or a held Collection enumerator.**
+  A class without a `NewEnum` marked `-4` raises 438, a marked member returning `Nothing` or the Collection
+  itself raises 451, and looping over an enumerator held as `IUnknown` raises 13. Under `On Error Resume Next`,
+  the body runs once before `Next` raises 92. Part of [#5973](https://github.com/hexide-io/HexIDE/issues/5973).
+
+- **A VB6 error handler can resume inside a block** (#5972). `Resume` retries the statement that raised and
+  `Resume Next` continues after it, preserving the selected branch, loop position and `With` object.
+
+- **Date arithmetic through a Variant can return a Double past the Date range** (#5969). Adding a Date held
+  in a Variant or subtracting a number from it returns the serial as a Double when it falls outside the
+  range. Assigning that Variant Double to a Date raises Type mismatch (13).
+
+- **A VB6 project member or companion that is a device or pipe no longer stalls opening on Linux and macOS**
+  (#5964). The loader checks the file type before opening it, following links: refused members are reported
+  and kept in the project file, and refused companions are treated as absent. Regular files and links to them
+  still load as before; Windows is unchanged.
+
+- **A project an add-in opens no longer reads a member on another computer, or on Windows a device or a file stream**
+  (#5959). The add-in
+  builds its members' paths from its project file, and a member at `\\host\share\Remote.bas` used to be read as the
+  project opened, which had Windows offer that host the signed-in account's credentials. Each member is now judged as a
+  `.vbp`'s member lines are before anything touches it, when the project opens and when the add-in reports one added or
+  moved. One that is refused is left out and named, and a form's companion that links to another computer is read as
+  absent. A project opened from a network share still opens its members on that share.
+
+- **Reading the calendar date of an out-of-range VB6 Date raises trappable error 5** (#5951). Programs
+  can still read the raw Date from a `PropertyBag`. The debugger shows its serial between `#` signs.
+
+- **The form designer respects VB6's 24-level control nesting limit** (part of #5948). Drawing,
+  placing or pasting controls beyond the limit leaves the form unchanged and explains why in the
+  status bar.
+- **The form designer no longer slows down on deeply nested forms** (part of #5948). Finding where a
+  container sits read each ancestor's position twice per level, so every level of nesting doubled the
+  work: in a headless test, drawing into a box 24 levels deep took nearly three minutes. It now reads
+  each ancestor once.
+
+- **Forms now load with VB6's 24-level control nesting limit** (#6004, completing #5948). A control at
+  level 25 and everything inside it are left out, with VB6's load diagnostic at the end of its properties.
+  Save asks for a new file, preserving the original; pictures cited only by dropped controls do not block it.
+
+- **A form's companion binary that links to another computer is no longer read** (#5946). A `.frx`, `.ctx` or `.pgx`
+  beside its form can be a link, and reading one that led to a network share had Windows connect to the host, offering
+  the signed-in account's credentials. The project load, a form's reload, adding a file, comparing a shared file and
+  the file watcher now leave such a companion unread, and the load says so. A project opened from a share still reads
+  its own companions there, and a member or companion on that share that links to another host is now refused too.
+
+- **`Debug.Print` reaches the Immediate window again** (#5945). Since v0.8.0 a program's output never appeared there. The
+  window subscribed to the running program as the IDE started, and the Basic run engine, registering just after, replaced
+  that program with its own. Output now reaches the window from whichever run engine is installed, however late it
+  registers.
+
+- **F5 Runs hides In the IDE for projects the IDE can't start** (#5944). A saved In the IDE choice still
+  appears checked alongside any offered launches so you can switch to one that runs the project.
+
+- **Deeply nested UserControls, PropertyPages and MDI forms are refused instead of crashing the process
+  that opens them** (#5937). HexIDE loads their component trees at most 100 levels deep, counting the
+  root as level 1. A load error names the control that exceeds this safety bound, its depth and the limit.
+
+- **A library path written as `\??\UNC\host\share\x.tlb` no longer reaches that host** (#5932). The check that keeps
+  `Reference=` library paths local refused the network prefixes it knew. .NET takes `\??\` as a fully qualified root, so
+  that prefix got past the check, and the Object Browser and the RDCore workspace connected to the host. The check now
+  accepts only a drive root on Windows, and a single `/` elsewhere. Project groups and the Project Explorer's kept
+  members use the same check.
+
+- **A project group no longer opens a project on another computer** (#5920). A `.vbg` line such as
+  `Project=\\host\share\x.vbp` made Windows connect to that host as the group opened, offering the user's credentials
+  to it. A group now refuses network and device-namespace paths, and on Windows device names and file streams, before
+  touching them, says which projects it didn't open, and keeps their lines in the group's file.
+- **The Project Explorer no longer looks for a kept member on another computer** (#5920). A member line HexIDE couldn't
+  load stays in the tree with a missing-file marker, and drawing it asked whether its file existed: for a line naming
+  a network share, that connected to the host. A line naming another computer, or on Windows a device or a file stream,
+  now shows as missing without being looked for.
+
+- **A project no longer opens a member on another computer, a device or a file stream** (#5920). A member line such as
+  `Module=Remote; \\host\share\Remote.bas` is refused on its text before anything touches it, and on Windows so is one
+  naming a device (`NUL.bas`) or a file stream (`Hidden.bas:secret`, which used to load). On Linux and macOS those are
+  ordinary names, and such members load (#5959). The load says which members weren't
+  opened, and keeps their lines, as it does a missing member's. A project opened from a network share still loads its
+  members on that share.
+
+- **VB6 bitwise operators accept Date and numeric text operands** (#5914). And, Or, Xor, Not, Eqv
+  and Imp round them half to even to Long. And, Or, Xor and Imp apply that conversion before their
+  Null rules. Numeric text that rounds outside the Long range raises Overflow.
+
+- **Rooted project members load and keep their written paths on save** (#5896). Forms, modules and explicit related
+  documents resolve from a local drive on Windows or the project folder's root for a single leading separator.
+  Save As across drives qualifies a root-relative path with its original drive; moving a member still writes its new
+  relative path. VB6's own same-drive save spelling is unmeasured, so the input text is preserved.
+- **Standalone `--check` applies the project member reach gate** (#5896). Network, device and stream paths, and members
+  on a different mapped network drive, are refused before a lookup and counted separately from missing members.
+  Drive paths off Windows and drive-relative paths are reported missing without a lookup.
+
+- **The code window lists PropertyPage and MDIForm roots by kind** (#5895). The Object box shows
+  `PropertyPage` and `MDIForm` as in VB6, and choosing a page's `SelectionChanged` event writes
+  `PropertyPage_SelectionChanged`.
+
+- **A profile can no longer change the workspace file consent's text** (#5890), where a language server asks to write a
+  file on your disk. Before, a profile could relabel its Allow, Deny and Allow Always buttons, or swap Allow and Deny.
+  Your own translations still apply, as they do for the add-in consent dialog.
+
+- **An invalid date in a conditional directive leaves an ordinary line, as VB6 does** (Closes #5884).
+  Inactive branches skip it; active code reports "Expected: expression" at module level or "Syntax error"
+  inside a procedure. It opens no conditional block, so a later orphaned directive is reported first.
+  Stray `#Else` and `#ElseIf` also report VB6's own messages in the interpreter and language server.
+
+- **Day-first date literals work in conditional compilation and running code** (Closes #5877).
+  `#31-12-1999#` reads as 31 December 1999. Years below 100 use the regional two-digit-year
+  window, so `#1/1/0099#` reads as 1 January 1999 under the measured settings. An invalid date
+  reports "Expected: expression" in a `#Const` and "Syntax error" in running code.
+  [#5877 measurements](https://github.com/hexide-io/HexIDE/issues/5877)
+
+- **VB6 logical operators handle Null at run time and in `#Const`** (Closes #5876). `And`, `Or`, `Xor`
+  and `Imp` now return the measured values and types. A `#Const` can hold Null, and a `#If` that reads
+  that Null raises “Invalid use of Null” at the condition.
+
+- **Chained bang access reads nested VB6 Collection items** (Closes #5875). Both parsers accept expressions such as
+  `c!x!y!z`, `c("x")!y!z`, and `c!x!y("z")`. The interpreter looks up each key in order and preserves object
+  results for `Set`.
+
+- **Empty `Do ... Loop Until` and `Do ... Loop While` loops run in the interpreter** (Closes #5874).
+  The closing `Loop` line can carry a line number.
+
+- **VB6 user-defined types can use `Scale`, `Circle` and `PSet` as scalar member names** (#5873).
+  The interpreter and bundled language server now accept the declarations, dotted reads and leading-dot
+  assignments inside `With`, including explicit `Let`. The interpreter also supports passing `s.Circle` ByRef.
+
+- **The VB6 interpreter runs more single-line If forms** (Closes #5872). It accepts empty Then and Else
+  branches and jumps to a bare line number after Then or Else. Statements after `Else:` run only when
+  the Else branch is selected, including after `Then:` or a Then line-number target. A statement after
+  `ElseIf … Then` starts that branch. The VB6 language server also accepts `If x Then: Else` with an
+  empty Else branch or statements after it.
+
+- **Member access can continue after a dot or bang** (#5871). The interpreter and bundled language
+  server accept continued member reads and calls, including a dot or dictionary bang on its own
+  continued line.
+
+- **Module-qualified VB6 calls inside `With` can pass longer indexed member chains and use them as sole arguments** (#5866).
+  The interpreter and bundled language server read `.Objs(0).Child.X` as an argument in calls such as
+  `Module2.Bar .Objs(0).Child.X`, including before a trailing comment or colon.
+
+- **The project smoke lane saves a project whose member sits in a sibling folder** (#5845), as
+  `Module=Util; ..\Shared\Util.bas` does. Its guard refused every member outside the project's own folder, though
+  the lane's scratch copy holds the whole corpus root. It now refuses only a member outside that copy, so the
+  original corpus is still never written.
+
+- **Saving a project keeps a UserControl's own properties in file order** (#5844). The form writes
+  them after the extender properties and extents, as measured in [VB6 SP6](https://github.com/hexide-io/HexIDE/issues/5844).
+
+- **Forms with TextBox text stored in their `.frx` can be saved** (#5843). HexIDE loads ASCII text
+  from the companion and saves non-empty multi-line text and single-line text of 131 characters
+  or more there, up to 65,535 bytes.
+
+- **The interpreter's whole-file grammar lane applies conditional compilation before it parses** (#5837), as the
+  interpreter does. It refused an `#If` block inside a `Type` and a `#Const` among a module's declarations, text
+  the interpreter never parses as written.
+
+- **VB6 Enum members can use bracketed names such as `[_]`, `[Ver1.5]`, `[a!b]` and `[a b]`** (#5833).
+  The interpreter resolves these names in bare and Enum-qualified reads, and the bundled language server accepts
+  the declarations and reads. Both also accept an Enum member declaration named `[]`.
+
+- **Packaged add-ins show their own settings in Options → Add-Ins** (#5819). Each registered page
+  appears only on its package's row, including when a duplicate's folder name differs only in case.
+
+- **Typed control positions and sizes stay within the designer's bounds** (#5762). The Properties
+  window and `set_control_property` clamp Left and Top to −16384 through 16383 pixels and Width
+  and Height to 0 through 16383 pixels. Values outside the accepted numeric range leave the form
+  unchanged, with an Overflow or Invalid property value message.
+
+- **HexIDE no longer holds its add-in lock while it takes out an add-in's parts** (#5606). That happens when an add-in
+  is turned off, its consent is withdrawn or it's revoked. A part that waited on another thread as it went could have
+  frozen HexIDE.
+
+- **A control just placed on a form can be clicked in the designer before its preview has drawn** (#5603).
+
+- **A VB6 form run in the desktop IDE raises `Form_Resize` once at startup on a scaled display** (#5512).
+  The window's initial device-pixel rounding no longer raises a second event after `Form_Activate`.
+
+- **VB6 controls use Windows 10's 3D Dark Shadow, 3D Light, Inactive Title Bar and Inactive Title Bar Text colours**
+  in the Classic designer and in programs run under Classic or built with HexIDE (#5410). The 3D edges use 3D Light
+  for the inner light band and white Button Highlight for the outer one. Button Shadow, Highlight, Gray Text and
+  Active Title Bar Text keep their previous colours pending #806. [Oracle PR #5501](https://github.com/hexide-io/HexIDE/pull/5501)
+
+- **Replace All asks before wrapping in Current Module and Current Procedure** (#5307). It replaces
+  from the caret in the chosen direction, then asks whether to continue from the other end. It
+  reports the total, and one Undo reverses both passes.
+
+- **Find Next stops at the end of a Selected Text or multi-document search** (part of #5307).
+  Selected Text starts at the selection's start when searching Down and at its end when searching Up.
+  Current Project, All Open Documents and All Projects visit the other documents in search order,
+  then finish at the original search position. These scopes report completion without a wrap prompt.
+
+- **The form designer draws borderless forms as the client alone** (#5304). Fixed and sizable tool
+  windows show just a 16 × 16 Close button beside the caption.
+
+- **The interpreter refuses new breakpoints on standalone `Dim` declarations inside procedures** (#5296).
+  F9, Debug ▸ Toggle Breakpoint and the gutter show “Breakpoint not allowed on this line”.
+
+- **Saved `ItemData` loads with leading vertical tabs and form feeds** (part of #5127). HexIDE skips
+  them before the sign or digits, as VB6 does.
+
+- **Fractional control positions load as whole twips** (part of #4988). Twips containers round through
+  Single and pixel or user-scale containers truncate. Saving preserves the original position lines
+  until edited, and runtime assignments in twips use Single before rounding.
+
+- **Standalone VB6 PropertyBags handle indexed Contents and persist StdPicture values** (part of #4741).
+  Early-bound indexing returns a Byte, and empty pictures and uncompressed 24-bit BMPs round-trip.
+  The bag also handles measured non-String names and default comparisons, and reports the VB6
+  compile error for a Private user-defined type passed to WriteProperty.
+
+- **Forms with a refused duplicate before a readable line remain editable and require Save As** (part of #4317). Duplicate `True`, `False`, `NaN` and `Infinity` values recover the same way on properties other than String and Boolean when a readable line supplies the value. A property with only refused lines still holds the form read-only.
+
+- **Pasted controls land at the top-left of the form or container picked by the selection** (#1480).
+  Groups keep their spacing, Lines move by their endpoints, and a control pasted into an SSTab joins its
+  current page.
+
+- **Pasting a container into another form keeps its carried controls** (#1458). Cut and copy both
+  bring along the source form's missing library declarations. One Undo removes the pasted
+  controls and the declarations added with them.
+
+- **SavePicture over an existing file rewrites it in place, or raises 75** (part of #992). A plain existing destination
+  is truncated and rewritten with the same bytes as a new file, keeping its creation time, as SP6 was measured doing. A
+  read-only one, and on Windows a hidden one, raises 75 "Path/File access error" naming the path as passed, and is left
+  as it was. It used to be refused as unmeasured.
+
+- **AutoSize Labels fit their captions in the form designer** (part of #922). Editing Caption with
+  AutoSize enabled or setting AutoSize to True resizes the Label. One Undo restores the property and
+  bounds together. Opening a form keeps the saved size.
+
+- **Runtime Label AutoSize refits after BorderStyle or WordWrap changes** (part of #922). Assigning
+  AutoSize True again also refits the caption. With WordWrap off, captions made only of line breaks
+  size to one pixel of text width and count CRLF and LFCR as one break each.
+
+- **A syntax error at the start of a run shows the VB6 message with the code window on the error line** (#830).
+  `If Then` reports `Syntax error`. The dialog gives the module and line if the IDE cannot reach the code.
+  The parser's explanation and position are available in `get_last_runtime_error` as `parserDetail`.
+- **Watches show the compile error raised while evaluating an expression** (#830).
+
+- **A VB6 system colour is the program's own, not the IDE theme's** (#806). `&H80000005&` and the other 24 now resolve
+  from keys the Basic provider owns, at Windows 10's values, in a running program, a made one, the controls and form body
+  on the design canvas, and the Properties window's swatches. A theme pack, Dark included, restyles the IDE and no longer
+  the user's program, and changing the theme leaves an open designer as it was. Four values change to Windows 10's:
+  Active Title Bar Text `000000`, Highlight `0078D7`, Button Shadow `A0A0A0` and Disabled Text `6D6D6D`.
+
+- **VB6 Let assignments use the default properties of Timer, Line and empty Image controls** (Part of #790).
+  A Timer reads or writes Enabled, a Line reads Visible and writes it through As Object, and an empty Image
+  reads as Long 0.
+
+- **An unselected Line takes a click only near its stroke in the form designer** (#163). A click
+  near the stroke can reach it beyond the preview box, and a click in an empty part of the box
+  reaches whatever is underneath.
+
+### Security
+
+- **`genkeys-release` checks the chain it wrote before it finishes** (#6225). It reads every file back. Each private
+  key must sign something its public key verifies, both records' signatures must verify, and each record must hold
+  the ids, names and namespaces asked for. If one doesn't, it removes what it wrote and names the file. A signature,
+  key file or record that came out wrong used to be found only when something later verified the chain.
+
+- **The bundled VB6 language server's id, `hexide.vb6`, and its priority are kept for the Basic provider** (#6215).
+  Another add-in registering a server under that id, in any case, or giving one that priority, is refused. Routing tells
+  the bundled server apart by that exact id alone, and a user's own VB6 server still displaces it.
+- **A language server or debug adapter whose add-in has no loaded package no longer starts** (#6215). Only the
+  provider HexIDE composes itself starts one without a package, and a package named after the provider is checked as
+  any package is.
+
+- **On Linux and macOS, a save beside a project's folder asks first, even when the file's name starts with the folder's
+  and a backslash** (#6182). Such a file, `P\Util.bas` beside the folder `P`, counted as inside it, so the outside-save
+  question was never asked.
+
+- **More of a project's paths are worked out by their text before anything touches them** (#6120). On Windows, turning a
+  path into a full path expands a short name in it, such as `a~1`, by asking the file system, which goes through links on
+  the way and can connect to a network host, offering your credentials. A `~` anywhere in the path is enough, including
+  in the project's own folder name. These no longer do that:
+  - the language server, as it reads a project file's lines and its reference to another project, and any project file
+    beside a document that is itself a link, which it now leaves unread;
+  - Save Project As to another folder, as it rewrites lines HexIDE keeps without opening their files;
+  - a save asking whether it may write outside the project's folder;
+  - paths an add-in's project hands over, as they are compared with the project's own.
+
+- **The checks that keep HexIDE from contacting another computer no longer contact one themselves** (#6115). On Windows,
+  turning a path into a full path expands any short name in it, such as `a~1`, by asking the file system, and that went
+  through links the checks hadn't judged yet. A `~` anywhere in the path was enough, including in the project's own
+  folder name. So a link in a project's folder to a network path could have Windows connect to that host as the project
+  opened, offering your credentials. The checks, and the Project Explorer as it places members they refused, now make
+  paths full by their text alone. Other readers of a project's paths, the language server among them, are #6120.
+
+- **A carried file outside its project's folder asks before it's saved** (#6002). A carried file is a project's
+  `RelatedDoc=` file, such as a README or notes, edited in its own editor. Its Save wrote the file wherever the project
+  named it, with none of the checks a module or form gets. A project from a download naming `..\..\anything` had that file
+  rewritten silently. Now it goes through the same question as a module outside the folder, and the answer is kept in your
+  profile the same way. A carried file that leads outside this computer's own drives isn't written at all.
+
+- **Saving a project group asks before it rewrites a project file outside the group's folder** (#5983). A group file
+  from a download can list a project anywhere, as `Project=..\..\elsewhere\P.vbp`, and Save Project Group rewrote that
+  project's `.vbp` with no question. Now it asks first, as it does for a module outside its project's folder, and the
+  answer is kept in your profile for that group. Saving the project on its own, or from its project file tab, asks the
+  same way. A project file that leads outside this computer's own drives isn't written at all.
+
+- **The release workflow checks its tag before any step reads it, and takes it only through the environment** (#5924).
+  A tag that isn't `v` and a version, such as `v0.9.0` or `v1.0.0-beta.1`, is refused before anything is built.
+  Two scripts used to paste the tag into their own source, where a quote in it would have run as shell. A test now
+  fails on any workflow script that pastes a dispatch's inputs, an event's text or a branch name.
+
+- **A project's sidecar can no longer choose what F5 runs, or let Run with VB6 replace a program unasked** (#5922).
+  What F5 runs and the program Run with VB6 last made are kept in your profile, by the project file's full path,
+  instead of in the `.user.hexproj` beside the project, which a download can carry. What an earlier version kept in the
+  sidecar isn't carried over: F5 runs the project's default until you choose again under Run > F5 Runs, and Run with
+  VB6 asks once more before replacing the program it last made.
+
+- **A save asks before it writes a member outside its project's folder** (#5920). VB6 writes members wherever the project
+  file says, so a project from a download naming `..\..\anything` had a save rewrite that file silently. The first save
+  that would write such a member now asks, naming the files. A Yes is kept in your profile for that project and those
+  files, never beside the project; a No saves the rest, leaves those members unsaved, and says so in the status bar. A link
+  inside the project's folder that leads elsewhere counts as outside it. A member that leads outside this computer's own
+  drives, such as through a link to another computer's share, is never written, and nothing is asked or contacted to find
+  that out (#5998).
+
 ## [0.8.0] — 2026-11-30
 
 ### Added
@@ -8121,7 +8742,8 @@ binary could not be identified.
   native payloads for every platform SkiaSharp ships, so the Windows archive carried Linux binaries and
   the download was six times larger than it needed to be.
 
-[Unreleased]: https://github.com/hexide-io/HexIDE/compare/v0.8.0...HEAD
+[Unreleased]: https://github.com/hexide-io/HexIDE/compare/v0.9.0...HEAD
+[0.9.0]: https://github.com/hexide-io/HexIDE/compare/v0.8.0...v0.9.0
 [0.8.0]: https://github.com/hexide-io/HexIDE/compare/v0.7.0...v0.8.0
 [0.7.0]: https://github.com/hexide-io/HexIDE/compare/v0.6.2...v0.7.0
 [0.6.2]: https://github.com/hexide-io/HexIDE/compare/v0.6.1...v0.6.2
