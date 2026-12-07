@@ -121,8 +121,17 @@ internal static class ProviderBoundary
     internal static ProjectKind Classify(string name) => Projects.TryGetValue(name, out var kind)
         ? kind : throw new InvalidOperationException($"Unclassified project: {name}. Classify it in ProviderBoundary.Projects.");
 
+    private const string ListingHeader = "| kind | from | to |";
+
     internal static string Listing(IEnumerable<Row> rows) =>
-        "| kind | from | to |\n|---|---|---|\n" + string.Join("\n", rows.Select(row => row.ToString()).Order(StringComparer.Ordinal)) + "\n";
+        ListingHeader + "\n|---|---|---|\n" + string.Join("\n", rows.Select(row => row.ToString()).Order(StringComparer.Ordinal)) + "\n";
+
+    internal static string ListingFile(string committedText, IEnumerable<Row> rows)
+    {
+        var text = committedText.ReplaceLineEndings("\n");
+        var header = text.IndexOf("\n" + ListingHeader + "\n", StringComparison.Ordinal);
+        return (header < 0 ? "" : text[..(header + 1)]) + Listing(rows);
+    }
 
     internal static IReadOnlySet<Row> ReadListing(string text) => text.ReplaceLineEndings("\n").Split('\n')
         .Where(line => line.StartsWith("| ", StringComparison.Ordinal) && !line.StartsWith("| kind |", StringComparison.Ordinal))
@@ -148,18 +157,28 @@ internal static class ProviderBoundary
 /// </summary>
 public class ProviderBoundaryTests
 {
+    private const string ListingName = "ProviderBoundary.md";
+
     [Fact]
     public void Product_references_match_the_committed_boundary()
     {
-        var rows = ProviderBoundary.ReadProjects(ProviderTestSort.Root()).ToHashSet();
+        var root = ProviderTestSort.Root();
+        var rows = ProviderBoundary.ReadProjects(root).ToHashSet();
         foreach (var project in ProviderBoundary.Projects.Where(project =>
                      project.Value == ProviderBoundary.ProjectKind.Product && project.Key != "HexIDE.Browser"))
         {
             using var stream = File.OpenRead(Path.Join(AppContext.BaseDirectory, project.Key + ".dll"));
             rows.UnionWith(ProviderBoundary.ReadAssembly(stream));
         }
-        var path = Path.Join(ProviderTestSort.Root(), "IDE", "HexIDE.Tests", "ProviderBoundary.md");
-        var listed = ProviderBoundary.ReadListing(File.Exists(path) ? File.ReadAllText(path) : "");
+        var path = CommittedListingPath(root);
+        var committedText = File.Exists(path) ? File.ReadAllText(path) : "";
+
+        var output = Path.Join(root, "artifacts", "provider-boundary");
+        Directory.CreateDirectory(output);
+        var written = Path.Join(output, ListingName);
+        File.WriteAllText(written, ProviderBoundary.ListingFile(committedText, rows));
+
+        var listed = ProviderBoundary.ReadListing(committedText);
 #if DEBUG
         const bool checkRemoved = true;
 #else
@@ -167,8 +186,36 @@ public class ProviderBoundaryTests
         const bool checkRemoved = false;
 #endif
         var message = ProviderBoundary.Compare(rows, listed, checkRemoved);
-        (message.Length == 0).Should().BeTrue("{0}", message);
+        (message.Length == 0).Should().BeTrue("{0}\nThe regenerated listing is at {1}.", message, written);
     }
+
+    [Fact]
+    public void Listing_file_round_trips_the_committed_text()
+    {
+        var committedText = File.ReadAllText(CommittedListingPath(ProviderTestSort.Root()));
+        var rows = ProviderBoundary.ReadListing(committedText);
+
+        ProviderBoundary.ListingFile(committedText, rows).ReplaceLineEndings("\n")
+            .Should().Be(committedText.ReplaceLineEndings("\n"));
+    }
+
+    [Fact]
+    public void Listing_file_keeps_the_format_with_a_row_added_and_removed()
+    {
+        const string prefix = "# Product references into the provider\n\n| kind | from | to |\n|---|---|---|\n";
+        const string committedText = prefix + "| type | Product | Example.Gone |\n| type | Product | Example.Kept |\n";
+        var rows = new HashSet<ProviderBoundary.Row>
+        {
+            new("type", "Product", "Example.Kept"),
+            new("type", "Product", "Example.New"),
+        };
+
+        var listing = ProviderBoundary.ListingFile(committedText.ReplaceLineEndings("\r\n"), rows);
+        ProviderBoundary.ReadListing(listing).Should().BeEquivalentTo(rows);
+        listing.ReplaceLineEndings("\n").Should().StartWith(prefix);
+    }
+
+    private static string CommittedListingPath(string root) => Path.Join(root, "IDE", "HexIDE.Tests", ListingName);
 
     [Fact]
     public void Metadata_follows_nested_types_to_the_provider_assembly()
