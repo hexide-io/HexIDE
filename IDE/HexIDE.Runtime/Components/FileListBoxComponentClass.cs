@@ -5,8 +5,8 @@ namespace HexIDE.Runtime.Components;
 
 internal sealed class FileListBoxComponentClass : FileSystemListBoxComponentClass
 {
-    private static readonly EventClass PathChangeEvent = new("PathChange");
-    private static readonly EventClass PatternChangeEvent = new("PatternChange");
+    internal static readonly EventClass PathChangeEvent = new("PathChange");
+    internal static readonly EventClass PatternChangeEvent = new("PatternChange");
     internal static readonly EventClass ValidateEvent = new("Validate", new EventClassArgument("Cancel", "Boolean"));
 
     // Properties and size measured in VB6 SP6 (#164). The events' declarations and stubs are in the oracle's
@@ -27,7 +27,6 @@ internal sealed class FileListBoxComponentClass : FileSystemListBoxComponentClas
     public override string VBTypeName => "VB.FileListBox";
     public override (int Width, int Height) AddedSize => (1215, 480);
     public override string DesignerDoubleClickEvent => "Click";
-    public override int? RunTimeIssue => 164;
 
     static FileListBoxComponentClass()
     {

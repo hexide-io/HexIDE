@@ -162,9 +162,10 @@ public abstract class ComponentBaseClass : IDesignerComponentClass
     /// </summary>
     public virtual Control InstantiateForDesigner(ComponentInstance instance) => Instantiate(instance);
 
-    public Control Instantiate(ComponentInstance instance)
+    public Control Instantiate(ComponentInstance instance) => ApplyInstanceProperties(instance, InstantiateInternal(instance));
+
+    internal static Control ApplyInstanceProperties(ComponentInstance instance, Control control)
     {
-        var control = InstantiateInternal(instance);
         if (instance.TryGetProperty(MousePointerProperty, out var mousePointer))
             AttachedProperties.SetMousePointer(control, mousePointer);
         // Disabled by its own Enabled, or by what it is: a UserControl whose .ctl saved Enabled = False is disabled wherever

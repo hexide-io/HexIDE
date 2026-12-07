@@ -1852,8 +1852,9 @@ unchanged until assignment. Negative CommandButton, Label or form Width or Heigh
 without changing the size; Move with a negative size SHALL raise 5 before changing any position or size.
 Other controls retain their existing floor comparison. Sizes above a floor SHALL remain unsnapped except for the measured Simple Combo rule below. TextBox and CommandButton floors SHALL use only the recorded
 font/border combinations, without extrapolating to other fonts. ComboBox Height assignments SHALL raise 383 except for the measured Simple Combo rule below.
-The form's desktop-dependent floor and the absent DriveListBox, DirListBox, FileListBox and Data runtime controls
-remain outside this implementation.
+The form's desktop-dependent floor and the absent Data runtime control remain outside this implementation.
+The filesystem lists SHALL apply their measured floors. Assigning DriveListBox Height SHALL raise 383
+([#164](https://github.com/hexide-io/HexIDE/issues/164)).
 
 #### Scenario: The default TextBox is assigned a tiny size
 
@@ -1883,6 +1884,45 @@ remain outside this implementation.
 - **THEN** their sizes read 75 × 195, 135 × 255, 30 × 30, or 15 × 15 respectively
 - **WHEN** a Dropdown Combo or Dropdown List is assigned Width 7 or Height 7
 - **THEN** its Width reads 390, and the Height assignment raises 383
+
+#### Scenario: A filesystem list receives a tiny size
+
+- **WHEN** Width 7 and Height 7 are assigned to a DriveListBox, DirListBox or FileListBox
+- **THEN** the DriveListBox's Width reads 270 and setting Height raises 383
+- **AND** the DirListBox and FileListBox read 135 × 315 and 105 × 90 twips respectively
+
+### Requirement: Placed filesystem list controls
+
+A running form SHALL create the placed filesystem list controls before Form_Load. DirListBox and FileListBox
+SHALL start in the program's current folder without raising change events. On Windows, DriveListBox SHALL list
+lowercase drive letters with their volume labels where present. On other platforms its list SHALL be empty,
+its Drive SHALL read an empty string, and setting Drive SHALL raise 68. The measured cases are in
+[the filesystem controls at run time](../../../docs/vb6-fidelity-oracle/the-filesystem-controls-at-run-time.md),
+[the DriveListBox with a second drive](../../../docs/vb6-fidelity-oracle/the-drivelistbox-with-a-second-drive.md) and
+[the chain at run time](../../../docs/vb6-fidelity-oracle/the-filesystem-controls-in-vb6s-designer.md#the-chain-at-run-time)
+([#164](https://github.com/hexide-io/HexIDE/issues/164)).
+
+#### Scenario: A drive changes
+
+- **WHEN** setting Drive or ListIndex changes the selection
+- **THEN** Change runs with the new Drive, and both CurDir and the DirListBox's Path are preserved until the program changes them
+
+#### Scenario: A program assigns a directory
+
+- **WHEN** the program assigns a different valid Path to a DirListBox
+- **THEN** the list contains the new folder's children and negative List indexes read the current folder and its ancestors
+- **AND** Change runs with the new Path and ListIndex −1
+
+#### Scenario: A program assigns a filename with a folder and pattern
+
+- **WHEN** FileName assigns a valid absolute folder and a different wildcard pattern
+- **THEN** PathChange runs before PatternChange, and the list holds filenames matching the new pattern
+
+#### Scenario: The lists order their names
+
+- **WHEN** a DirListBox or FileListBox lists names holding symbols, digits and letters
+- **THEN** both use the order a Sorted ListBox keeps ([the order a Sorted ListBox keeps](../../../docs/vb6-fidelity-oracle/the-order-a-sorted-listbox-or-combobox-keeps.md)),
+  as measured for these two lists in [#164](https://github.com/hexide-io/HexIDE/issues/164): on Windows, `ab` before `a-c`, and `_u` and `~t` before `10`
 
 ### Requirement: Simple Combo Height uses measured font metrics
 

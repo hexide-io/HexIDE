@@ -1,5 +1,6 @@
 using Avalonia;
 using Avalonia.Controls;
+using Avalonia.Controls.Primitives;
 using Avalonia.Media;
 using static HexIDE.Runtime.Components.VBProperties;
 
@@ -24,6 +25,20 @@ internal abstract class FileSystemListBoxComponentClass(
         // A disabled FileListBox still uses its ForeColor in the VB6 designer (#164).
         list.IsEnabled = true;
         return list;
+    }
+
+    internal Control InstantiateForRuntime(ComponentInstance instance, VbFiles files)
+    {
+        TemplatedControl list = this switch
+        {
+            DriveListBoxComponentClass => new VBDriveListBox(files),
+            DirListBoxComponentClass => new VBDirListBox(files),
+            _ => new VBFileListBox(files, instance),
+        };
+        AttachedProperties.SetBackColor(list, instance.GetPropertyOrDefault(BackColorProperty));
+        AttachedProperties.SetForeColor(list, instance.GetPropertyOrDefault(ForeColorProperty));
+        AttachedProperties.SetFont(list, instance.GetPropertyOrDefault(FontProperty));
+        return ApplyInstanceProperties(instance, list);
     }
 
     // File enumeration belongs to a later slice of #164. Draw the empty list using the program's border colours.

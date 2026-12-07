@@ -274,7 +274,7 @@ public class VBComboBox : ComboBox
             // A Simple Combo has nothing to drop, and raises no DropDown (measured, #1603).
             if (IsSimpleCombo)
                 SetCurrentValue(IsDropDownOpenProperty, false);
-            else
+            else if (this is not VBDriveListBox)
                 this.ExecuteSub(ComboBoxComponentClass.DropDownEvent);
         }
     }
@@ -326,6 +326,8 @@ public class VBComboBox : ComboBox
     // A choice puts the item's text in the edit box selected, so a key typed next replaces it (measured with the mouse).
     private void Picked()
     {
+        if (this is VBDriveListBox)
+            return;
         // A Simple Combo's pick leaves the focus in its edit box, as vb6.exe's does: what is typed next goes there.
         if (IsSimpleCombo && editBox is { IsFocused: false } box)
             box.Focus(NavigationMethod.Pointer);
