@@ -33,7 +33,7 @@ public sealed class ObjectBrowserLibraryRegistrationTests
     // than any other package does.
     [Theory]
     [InlineData("package", "VBA")]
-    [InlineData("package named as the provider", "VBA")]
+    [InlineData("unsigned build of the provider", "VBA")]
     [InlineData("provider", "vba")]
     [InlineData("provider", "Excel")]
     public void A_library_the_owners_grant_doesnt_name_is_refused(string owner, string name)
@@ -41,7 +41,9 @@ public sealed class ObjectBrowserLibraryRegistrationTests
         var origin = owner switch
         {
             "provider" => Provider,
-            "package named as the provider" => new AddinOrigin(RegistrationGrants.BasicProvider, "Impostor", IsFirstParty: true),
+            // A developer's unsigned build of the provider's id holds neither row (#6392).
+            "unsigned build of the provider" => new AddinOrigin(RegistrationGrants.BasicProvider, "Impostor", IsFirstParty: true,
+                IsDeveloperUnsigned: true),
             _ => new AddinOrigin("probe", "Probe Add-in"),
         };
         var service = new AddinObjectBrowserLibraryService();
@@ -84,13 +86,14 @@ public sealed class ObjectBrowserLibraryRegistrationTests
     // The contract is VBA's globals' shape, a flat member list. Another owner's library would need classes and members.
     // Before another owner is granted a library, MembersAsync also invokes the owner off the UI thread (Task.Run), inside the
     // Object Browser's bound: today it's called on the UI thread, so a delegate that blocks before returning its task isn't
-    // bounded. Accepted while the only owner is our own composed provider (supervisor, #6215, 2026-12-07).
+    // bounded. Accepted while the only owner is our own provider, composed or signed as hexide.basic (supervisor, #6215,
+    // 2026-12-07; #6392).
     [Fact]
     public void Only_the_Basic_provider_is_granted_a_library_while_the_contract_is_VB_shaped()
     {
         RegistrationGrants.All.Where(grant => grant.ObjectBrowserLibraries.Count > 0)
             .Select(grant => (grant.OwnerId, grant.Composed, Libraries: string.Join(",", grant.ObjectBrowserLibraries)))
-            .Should().Equal([(RegistrationGrants.BasicProvider, true, "VBA")],
+            .Should().Equal([(RegistrationGrants.BasicProvider, true, "VBA"), (RegistrationGrants.BasicProvider, false, "VBA")],
                 "ObjectBrowserLibrary is VB-shaped, a flat member list as VBA's globals are: reshape it into classes and "
                 + "their members before any other owner is granted a library");
     }

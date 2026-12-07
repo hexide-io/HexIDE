@@ -339,6 +339,20 @@ your own private key (currently named `firstparty.key` by the packer). Never sen
 [TRUST.md](TRUST.md#for-third-party-publishers) describes the request, accepted inputs and how users
 check who published an add-in.
 
+### A Release build from source has no VB6
+
+VB6 support is itself an add-in, the Basic provider, which a Release build carries only as the signed package
+`addins/hexide.basic` (#6392). A clone can't sign it, so a **Release** build from source opens no VB6, VBA or
+twinBASIC project. A **Debug** build is unaffected: it builds the provider in, as a bridge for exactly this case.
+
+To get VB6 back in a Release build you made, **use the signed package from the same release.** Copy the
+`addins/hexide.basic` folder from an official HexIDE build of the same version into your build's `addins/`
+folder. Your build has the same built-in trust root, so the package verifies. It's built against that
+version's IDE, so a package from another version may refuse to load.
+
+A white-label build takes the same package: it keeps HexIDE's root and first-party key, and has no root of
+its own ([docs/design/white-label.md](docs/design/white-label.md), decision 3).
+
 ### Driving the IDE from an AI coding agent
 
 A Debug build started with `--server-port 5123` runs an MCP server on localhost. It lets an agent open

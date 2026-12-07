@@ -57,6 +57,83 @@ public sealed class ReservedProviderIdTests : IDisposable
         public void Dispose() => Disposed++;
     }
 
+    // A recovery session (--profile none) loads the Basic provider's own package and nothing else, so VB6 still opens once
+    // Release composes no provider (#6392; Jen, 12-01: "Recovery loads the bundled VB6 provider only"). Keyed on a package
+    // verified as signed with the first-party key AND carrying the provider's id, never the id alone (supervisor's ruling 4).
+    private AddinRegistry RecoveryRegistry()
+    {
+        var recovery = Static.IsRecoveryMode;
+        Static.IsRecoveryMode = true;
+        try { return Registry(); }
+        finally { Static.IsRecoveryMode = recovery; }
+    }
+
+    [AvaloniaFact]
+    public async Task A_recovery_session_loads_the_first_party_provider_package_and_nothing_else()
+    {
+        var provider = Package(RegistrationGrants.BasicProvider, RegistrationGrants.BasicProvider, firstParty: true);
+        var firstParty = Package("aichat", "com.hexide.aichat", firstParty: true);
+        var thirdParty = Package("acme", "com.example.acme", firstParty: false);
+        using var registry = RecoveryRegistry();
+
+        registry.LoadAll(host);
+        await registry.PromptPendingConsentAsync();
+
+        registry.GetStatus(provider).Should().Be(AddinStatus.Loaded);
+        host.Received(1).RegisterCommand("initialized", RegistrationGrants.BasicProvider, Arg.Any<Action>(), null, null);
+        registry.GetStatus(firstParty).Should().Be(AddinStatus.Disabled);
+        registry.GetStatus(thirdParty).Should().Be(AddinStatus.Disabled);
+        host.DidNotReceive().RegisterCommand("initialized", "aichat", Arg.Any<Action>(), null, null);
+        host.DidNotReceive().RegisterCommand("initialized", "acme", Arg.Any<Action>(), null, null);
+    }
+
+    // A package that merely claims the id, signed by another publisher, stays disabled in recovery, as every package but
+    // the provider's own does.
+    [AvaloniaFact]
+    public async Task A_recovery_session_leaves_a_package_that_only_claims_the_provider_s_id()
+    {
+        var claimant = Package(RegistrationGrants.BasicProvider, RegistrationGrants.BasicProvider, firstParty: false);
+        using var registry = RecoveryRegistry();
+
+        registry.LoadAll(host);
+        await registry.PromptPendingConsentAsync();
+
+        registry.GetStatus(claimant).Should().Be(AddinStatus.Disabled);
+        host.DidNotReceive().RegisterCommand("initialized", Arg.Any<string>(), Arg.Any<Action>(), null, null);
+    }
+
+    // Recovery verifies only the provider's own folder, addins/hexide.basic, where packing puts it: a signed provider package
+    // anywhere else isn't even verified, so no other folder costs a recovery session anything.
+    [AvaloniaFact]
+    public async Task A_recovery_session_looks_only_in_the_provider_s_folder()
+    {
+        var elsewhere = Package("elsewhere", RegistrationGrants.BasicProvider, firstParty: true);
+        using var registry = RecoveryRegistry();
+
+        registry.LoadAll(host);
+        await registry.PromptPendingConsentAsync();
+
+        registry.GetStatus(elsewhere).Should().Be(AddinStatus.Disabled);
+        verifier.DidNotReceive().Verify(elsewhere);
+    }
+
+    // Nor an unsigned build of the provider: recovery never loads unsigned code, whatever developer mode says.
+    [AvaloniaFact]
+    public async Task A_recovery_session_leaves_an_unsigned_provider_package()
+    {
+        var unsigned = Package(RegistrationGrants.BasicProvider, RegistrationGrants.BasicProvider, firstParty: false);
+        verifier.Verify(unsigned).Returns(new PackageVerificationResult(PackageVerdict.Untrusted,
+            new AddinManifest { Id = RegistrationGrants.BasicProvider, Title = "Probe unsigned", Entry = "DuplicateProbe.dll" },
+            null, null, "not signed"));
+        using var registry = RecoveryRegistry();
+
+        registry.LoadAll(host);
+        await registry.PromptPendingConsentAsync();
+
+        registry.GetStatus(unsigned).Should().Be(AddinStatus.Disabled);
+        host.DidNotReceive().RegisterCommand("initialized", Arg.Any<string>(), Arg.Any<Action>(), null, null);
+    }
+
     [AvaloniaTheory]
     [InlineData("hexide.basic")]
     [InlineData("HexIDE.Basic")]
@@ -89,6 +166,39 @@ public sealed class ReservedProviderIdTests : IDisposable
 
         registry.GetStatus(package).Should().Be(AddinStatus.Loaded);
         host.Received(1).RegisterCommand("initialized", "bundled", Arg.Any<Action>(), null, null);
+    }
+
+    // A Debug build that holds the first-party key has both: the composed provider, registered first, and its signed package.
+    // The package is listed and left, so its assembly isn't loaded a second time (#6392).
+    [AvaloniaFact]
+    public async Task A_first_party_package_whose_id_the_composed_provider_holds_is_listed_and_not_loaded()
+    {
+        var package = Package("bundled", "hexide.basic", firstParty: true);
+        using var registry = Registry();
+        registry.TrackContribution(Provider, new Counted());
+
+        registry.LoadAll(host);
+        await registry.PromptPendingConsentAsync();
+
+        registry.GetStatus(package).Should().Be(AddinStatus.Error);
+        registry.GetAll().Single(addin => addin.AssemblyPath == package).LoadError
+            .Should().BeEquivalentTo(new AddinMessage("Str.Addins.ComposedHoldsId", "hexide.basic"));
+        localization.GetString("Str.Addins.ComposedHoldsId").Should().Contain("{0}");
+        host.DidNotReceive().RegisterCommand("initialized", Arg.Any<string>(), Arg.Any<Action>(), null, null);
+    }
+
+    // Keyed on the composed owner holding the id: a composed owner under another id leaves the package to load.
+    [AvaloniaFact]
+    public async Task A_composed_owner_under_another_id_leaves_the_package_to_load()
+    {
+        var package = Package("bundled", "hexide.basic", firstParty: true);
+        using var registry = Registry();
+        registry.TrackContribution(new AddinOrigin("hexide.other", "Other") { IsComposed = true }, new Counted());
+
+        registry.LoadAll(host);
+        await registry.PromptPendingConsentAsync();
+
+        registry.GetStatus(package).Should().Be(AddinStatus.Loaded);
     }
 
     [AvaloniaFact]

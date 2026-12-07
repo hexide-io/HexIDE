@@ -237,7 +237,7 @@ public class DesignPositionsTests : IDisposable
     [AvaloniaFact]
     public void The_provider_holds_the_only_grant()
     {
-        RegistrationGrants.All.Where(grant => grant.DesignPositions).Select(grant => grant.OwnerId)
+        RegistrationGrants.All.Where(grant => grant.DesignPositions).Select(grant => grant.OwnerId).Distinct()
             .Should().Equal(RegistrationGrants.BasicProvider);
     }
 

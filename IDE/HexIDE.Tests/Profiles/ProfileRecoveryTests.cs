@@ -126,11 +126,14 @@ public sealed class ProfileRecoveryTests : IDisposable
         else Directory.Exists(directory).Should().BeFalse();
     }
 
+    // Recovery loads the Basic provider's own package and nothing else (#6392), so it verifies only the folder that package
+    // lives in. Any other add-in is listed as disabled for the session without being verified, and nothing is saved.
     [Fact]
-    public void AddinLoadingDoesNotEvenVerifyPackagesOrPersistEnablement()
+    public void AddinLoadingVerifiesOnlyTheProvidersFolderAndPersistsNoEnablement()
     {
         var directory = Path.Combine(root, "addins");
-        Directory.CreateDirectory(Path.Combine(directory, "example"));
+        var example = Path.Combine(directory, "example");
+        Directory.CreateDirectory(example);
         var verifier = Substitute.For<IPackageVerifier>();
         var state = Path.Combine(root, "addins.json");
         using var registry = new AddinRegistry(verifier, Substitute.For<ISettingsService>(),
@@ -139,7 +142,7 @@ public sealed class ProfileRecoveryTests : IDisposable
             new RevocationStore(null, root), state, directory);
         registry.LoadAll(Substitute.For<IHexIdeHost>());
         verifier.DidNotReceiveWithAnyArgs().Verify(default!);
-        registry.GetAll().Should().BeEmpty();
+        registry.GetStatus(example).Should().Be(AddinStatus.Disabled);
         registry.SetEnabled(directory, false);
         File.Exists(state).Should().BeFalse();
     }

@@ -1226,6 +1226,8 @@
     "Str.Addins.Incompatible": "Nu se poate încărca programul de completare: necesită schema {0}, minimum HexIDE {1}; această versiune acceptă schema {2}, HexIDE {3}. Cerința de schemă sau versiune nu este acceptată ori este nevalidă.",
     "Str.Addins.DuplicateId": "Programul de completare nu poate fi încărcat: ID-ul „{0}” este deja utilizat de folderul pachetului „{1}”.",
     "Str.Addins.ReservedId": "Programul de completare nu poate fi încărcat: ID-ul „{0}” este rezervat pentru programele de completare proprii HexIDE.",
+    "Str.Addins.ComposedHoldsId": "Nu a fost încărcat din pachetul său: „{0}” este integrat în această versiune HexIDE.",
+    "Str.Addins.SharedEntryName": "Programul de completare nu poate fi încărcat: numele ansamblului de intrare „{0}” este rezervat pentru ansamblurile proprii HexIDE.",
     "Str.Addins.ChangedAfterVerification": "Programul de completare nu poate fi încărcat: pachetul a fost modificat pe disc după verificare.",
     "Str.ScrollBar.LineUp": "O linie în sus",
     "Str.ScrollBar.PageUp": "O pagină în sus",

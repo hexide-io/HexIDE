@@ -1,0 +1,26 @@
+--id
+hexide.basic
+--title
+HexIDE.Basic
+--description
+The VB6 language: its projects, forms, controls, run engine and language server
+--version
+1.0.0
+--author
+HexIDE
+--capability
+project.read
+--capability
+project.write
+--capability
+program.run
+--capability
+ui.contribute
+--capability
+languageServer.contribute
+--entry
+HexIDE.Runtime.dll
+--include
+LanguageExt.Core.dll
+--include
+Antlr4.Runtime.Standard.dll

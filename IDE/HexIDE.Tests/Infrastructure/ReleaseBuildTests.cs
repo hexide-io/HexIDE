@@ -182,19 +182,30 @@ public partial class ReleaseBuildTests
         }
     }
 
-    [Fact]
-    public void Release_and_Desktop_build_read_one_set_of_pack_arguments()
+    // Each first-party add-in is packed from one pack.args by both the Desktop build and the release's signing job, into a
+    // folder named for its id, and both the build and the release check it arrived (the Basic provider from #6392).
+    [Theory]
+    [InlineData("HexIDE.AIChat", "com.hexide.aichat")]
+    [InlineData("HexIDE.Runtime", "hexide.basic")]
+    public void Release_and_Desktop_build_read_one_set_of_pack_arguments(string project, string id)
     {
-        var arguments = File.ReadAllText(Path.Combine(RepoTree.Root(), "IDE", "HexIDE.AIChat", "pack.args"))
+        var arguments = File.ReadAllText(Path.Combine(RepoTree.Root(), "IDE", project, "pack.args"))
             .ReplaceLineEndings("\n");
         var desktop = File.ReadAllText(Path.Combine(RepoTree.Root(), "IDE", "HexIDE.Desktop", "HexIDE.Desktop.csproj"));
+        var build = File.ReadAllText(Path.Combine(RepoTree.Root(), ".github", "workflows", "build.yml"));
 
-        arguments.Should().StartWith("--id\ncom.hexide.aichat\n");
+        arguments.Should().StartWith($"--id\n{id}\n");
         arguments.Should().NotContain("--src").And.NotContain("--out").And.NotContain("--trust");
-        PublishJob("sign-addins").Should().Contain("done < IDE/HexIDE.AIChat/pack.args")
-            .And.Contain("--out \"$RUNNER_TEMP/addins-signed/com.hexide.aichat\"");
-        desktop.Should().Contain("<ReadLinesFromFile File=\"$(MSBuildProjectDirectory)/../HexIDE.AIChat/pack.args\">")
-            .And.Contain("--out &quot;$(OutDir)addins/com.hexide.aichat&quot;");
+        PublishJob("addins").Should().Contain($" IDE/{project} -f net11.0 -c Release")
+            .And.Contain($"\"$RUNNER_TEMP/addins-unsigned/{project}");
+        PublishJob("sign-addins").Should().Contain($"/IDE/{project}/pack.args")
+            .And.Contain($"\n          sign {project} {id}\n")
+            .And.Contain("done < \"IDE/$1/pack.args\"")
+            .And.Contain("--out \"$RUNNER_TEMP/addins-signed/$2\"");
+        PublishJob("build").Should().MatchRegex($@"for addin in [^\n]*\b{Regex.Escape(id)}\b");
+        desktop.Should().Contain($"<ReadLinesFromFile File=\"$(MSBuildProjectDirectory)/../{project}/pack.args\">")
+            .And.Contain($"--out &quot;$(OutDir)addins/{id}&quot;");
+        build.Should().Contain($"\"$debug/{id}\"").And.Contain($"\"$release/{id}\"");
     }
 
     public static bool IsLinux => OperatingSystem.IsLinux();

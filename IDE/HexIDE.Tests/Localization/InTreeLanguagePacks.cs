@@ -36,5 +36,5 @@ internal static class InTreeLanguagePacks
 
     private static IDisposable RegisterProvider(LanguagePackAreas areas) => areas
         .Register("hexide.basic", "Basic", new Uri("avares://HexIDE.Runtime/Localization/Packs/"),
-            HexIDE.Addins.RegistrationGrants.All.Single(g => g.OwnerId == "hexide.basic").CoversLanguagePackKey);
+            HexIDE.Addins.RegistrationGrants.All.Single(g => g.OwnerId == "hexide.basic" && g.Composed).CoversLanguagePackKey);
 }

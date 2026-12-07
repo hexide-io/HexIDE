@@ -214,7 +214,7 @@ settings or toolbar overrides. Profiles SHALL NOT change runtime functionality.
 
 ### Requirement: None is the recovery selection
 `--profile none` SHALL load no bundle, discovered user packs, user translations, saved settings/layout
-or add-ins. It SHALL use the host baseline, Default keymap, Classic theme and neutral English.
+or add-ins, save the one the next requirement names. It SHALL use the host baseline, Default keymap, Classic theme and neutral English.
 Configuration changes SHALL stay in memory and MUST NOT rewrite or delete saved settings/layout or
 translation overrides. Safe mode SHALL retain explicit project-opening arguments and new-project
 flags and SHALL NOT claim to sandbox language servers.
@@ -238,6 +238,19 @@ flags and SHALL NOT claim to sandbox language servers.
 #### Scenario: Opening a project during recovery
 - **WHEN** a recovery launch names an explicit project path
 - **THEN** the startup hook still opens that project
+
+### Requirement: Recovery loads the Basic provider's package
+A `--profile none` session SHALL load the Basic provider's own package from `addins/hexide.basic`, when it is
+verified as signed with the first-party key and carries that id, through the same revocation checks as any
+package, so VB6 projects still open where nothing composes the provider
+([#6392](https://github.com/hexide-io/HexIDE/issues/6392)). It SHALL NOT verify any other folder. Every other
+add-in SHALL be listed as disabled for the session, and a package carrying that id without the first-party
+signature, or unsigned, SHALL stay unloaded.
+
+#### Scenario: Recovery still opens VB6 projects
+- **WHEN** the user launches with `--profile none` and `addins/` holds the first-party `hexide.basic` beside other add-ins
+- **THEN** `hexide.basic` loads and every other add-in is listed as disabled for the session
+- **AND** a package that carries the id `hexide.basic` without the first-party signature stays unloaded
 
 ### Requirement: Project surfaces share profile offerings
 New Project and the toolbar Add Project flyout SHALL read the same ordered built-in template offerings

@@ -63,14 +63,13 @@ public sealed class BasicProviderLibraryTests
     public void The_provider_lists_VBA_beside_its_server_and_asks_under_vb()
     {
         var host = Substitute.For<IHexIdeHost>();
-        var provider = new BasicProvider
-        {
-            LanguageServers = [new HexIDE.Lsp.LanguageServerEntry { Id = "hexide.vb6", Command = "vb6-server" }],
-        };
+        var provider = new BasicProvider();
 
         provider.Initialize(host);
 
-        host.Received(1).RegisterLanguageServer(Arg.Is<AddinLanguageServer>(s => s.MessagePrefix == "vb/"));
+        // By id alone: the host completes the bundled server's entry (#6392).
+        host.Received(1).RegisterLanguageServer(Arg.Is<AddinLanguageServer>(s => s.MessagePrefix == "vb/"
+            && s.Entry.Id == HexIDE.Lsp.LanguageServerDefaults.BundledVb6Id && s.Entry.Command == null));
         host.Received(1).RegisterObjectBrowserLibrary(Arg.Is<ObjectBrowserLibrary>(l => l.Name == "VBA"));
     }
 
@@ -79,10 +78,7 @@ public sealed class BasicProviderLibraryTests
     {
         var host = Substitute.For<IHexIdeHost>();
         host.RegisterObjectBrowserLibrary(Arg.Any<ObjectBrowserLibrary>()).Returns(_ => throw new InvalidOperationException("no"));
-        var provider = new BasicProvider
-        {
-            LanguageServers = [new HexIDE.Lsp.LanguageServerEntry { Id = "hexide.vb6", Command = "vb6-server" }],
-        };
+        var provider = new BasicProvider();
 
         provider.Initialize(host);
 
