@@ -198,6 +198,57 @@ driven by hand, its steps were replayed from the console agent's log.
 **Not measured again** (#1675): the IDE rows of other sections whose probes were not kept, beyond the spot check,
 #1675's interpreter rows above, and #273's save rows in the table; and #273's Procedure Attributes dialog rows.
 
+### Installing VB6 SP6 on Windows on Arm (2026-12-05)
+
+**VB6 6.0 SP6 installs and builds on Windows 11 on Arm, but only by running `acmsetup.exe` directly.** The usual route
+fails at both steps:
+- **The VB6 disc:** `SETUP.EXE` reported "error launching acmboot.exe", then Setup Error 544.
+- **SP6:** `setupsp6.exe` gave "not a valid application".
+
+Both `acmboot.exe` and `setupsp6.exe` are 16-bit NE executables, read from their headers. Windows on Arm has no NTVDM to
+run them: the guest has no `NtVdm64` registry key. Neither program does anything but start `acmsetup.exe`, with the
+command line in `acmboot.lst` or `setupsp6.lst`. `acmsetup.exe` is 32-bit, so Windows' x86 emulation runs it.
+
+**Where it was measured:** a Parallels Desktop Pro 27.1.0 guest on an Apple silicon Mac mini, running Windows 11
+Enterprise Arm64, build 26300.9974, with 4 vCPUs and 8 GB. The media were the VB6 Enterprise disc (`VB98ENT.STF`) and
+the Visual Studio 6.0 SP6 disc, each mounted as `D:` in turn.
+
+1. **VB6,** run interactively and elevated:
+
+   ```
+   D:\Setup\acmsetup.exe /Z bboard.dll /T VB98ENT.STF /S D:\
+   ```
+
+   Afterwards `VB6.EXE` read 6.00.8176 and `VBA6.DLL` 6.0.8169, the release build. `MSVBVM60.DLL` in SysWOW64 was
+   Windows' own 6.00.9848, and setup had put 31 OCXs there.
+2. **SP6,** silently. First extract VB6's package from the SP6 disc's folder for the base install's language: the disc
+   carries `de-de` and others beside `en-us`. Then run the package's own `acmsetup.exe`:
+
+   ```
+   <SP6 disc>\en-us\Vs6sp6B.exe /Q /T:C:\ODT\sp6 /C
+   C:\ODT\sp6\acmsetup.exe /T sp698vbo.stf /n "" /o "" /S C:\ODT\sp6 /Q1 /b1
+   ```
+
+   It ran as SYSTEM and took 6 seconds. Afterwards `VB6.EXE` and `VBA6.DLL` read 6.00.9782, the SP6 builds in the
+   table above. `HKLM\SOFTWARE\WOW6432Node\Microsoft\VisualStudio\6.0\ServicePacks` read `latest = 6`.
+
+**The smoke test:** a Standard EXE whose one module's `Sub Main` writes `App.EXEName`, `TypeName(1 + 1&)`, `Sqr(2)`,
+`0.1 + 0.2 = 0.3` and `CDbl("1.5") * 3` to a file. It was built with `VB6.EXE /make <vbp> /outdir <dir> /out <log>` and
+run as SYSTEM, in session 0.
+
+| Build | `/make` | The four values it wrote |
+|---|---|---|
+| Native code (`CompilationType=0`) | exit 0 in 1.6 s: "Build of 'native.exe' succeeded" | `Long`, `1.4142135623731`, `False`, `4.5`; the EXE exited 0 |
+| P-code (`CompilationType=-1`) | exit 0 in 0.2 s: succeeded | the same four |
+
+Everything in this chain is x86 code under emulation, and nothing is Arm-native. The guest is kept as the Parallels
+snapshot *vb6-sp6-2026-12-05*.
+
+**Not checked:**
+- The VB6 IDE used interactively, beyond setup.
+- HexIDE's Make and Run with VB6 from its `win-arm64` build.
+- Any oracle row. The rows in these pages were measured on the x64 guest. This guest has run only the smoke test.
+
 ### Reaching the VB6 *IDE*, not just the compiler (2026-09-20)
 
 Everything above answers "what does VB6 **accept**", which `VB6.EXE /make` can do with no desktop at all.
