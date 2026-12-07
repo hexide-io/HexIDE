@@ -81,7 +81,11 @@ public interface IEngineRun
 /// <param name="Location">Where the error was raised, or null when no statement raised it.</param>
 public sealed record RunFailure(string Text, ErrorLocation? Location)
 {
-    internal string? ParserDetail { get; init; }
+    /// <summary>
+    /// The parser's own wording when the program failed to parse, or null. The IDE reads it as plain text: it decides
+    /// whether the error dialog names the failing line, and <c>get_last_runtime_error</c> returns it as a string.
+    /// </summary>
+    public string? ParserDetail { get; init; }
 }
 
 /// <summary>What <see cref="IRunEngine.Prepare"/> answers: a program ready to run, or why there is none.</summary>
