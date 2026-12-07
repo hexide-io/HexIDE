@@ -14,7 +14,7 @@ namespace HexIDE.IO;
 /// protects nothing while it breaks real projects (#5959). A drive-relative path (<c>C:x.vbp</c>) is none of these: it is
 /// local, and is left to the caller.
 /// </remarks>
-internal static class ProjectPathReach
+public static class ProjectPathReach
 {
     /// <summary>Why a path is refused, or <see cref="None"/>.</summary>
     internal enum Refusal
@@ -74,7 +74,7 @@ internal static class ProjectPathReach
     /// <param name="written">The path as the file wrote it.</param>
     /// <param name="resolved">The full path it resolves to on this host.</param>
     /// <param name="ownerFolder">The folder of the project or group file that names it.</param>
-    internal static bool MayOpen(string written, string resolved, string ownerFolder) =>
+    public static bool MayOpen(string written, string resolved, string ownerFolder) =>
         Of(written) == Refusal.None && MayRead(resolved, ownerFolder);
 
     /// <summary>
@@ -86,7 +86,7 @@ internal static class ProjectPathReach
     /// A path on that share is walked as a local one is, so a link there whose target leaves it is refused. Through #5929
     /// and #5943 the share was judged by the path's text alone, and a link on it to another host passed (#5946).
     /// </remarks>
-    internal static bool MayRead(string resolved, string? ownerFolder) =>
+    public static bool MayRead(string resolved, string? ownerFolder) =>
         LocalPath.IsLocalOrOn(resolved, LocalPath.ShareOf(ownerFolder));
 
     private static bool IsSeparator(char c) => c is '\\' or '/';
