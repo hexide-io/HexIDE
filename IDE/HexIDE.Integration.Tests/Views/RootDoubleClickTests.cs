@@ -1,8 +1,10 @@
+using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Input;
 using Avalonia.Threading;
 using Avalonia.VisualTree;
 using HexIDE.Controls;
+using HexIDE.Controls.TextEditing;
 using HexIDE.Automation;
 using Avalonia.Headless;
 using Avalonia.Headless.XUnit;
@@ -490,6 +492,77 @@ public class RootDoubleClickTests
             editor.Document.Text.Should().Be(before);
         }
         finally { window.Close(); }
+    }
+
+    private const string WheelControls = "Begin VB.TextBox Text1\r\nEnd\r\nBegin VB.CommandButton Command1\r\nEnd\r\n";
+
+    // VB6 SP6 measurements (#6298), docs/vb6-fidelity-oracle/code-window-boxes-wheel-and-other-roots.md.
+    [AvaloniaTheory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void Object_box_wheel_preserves_choices_when_closed(bool focused)
+    {
+        using var designer = Open("Form", "Form1", WheelControls);
+        using var editor = Editor(designer, new EventBus());
+        var view = new CodeEditorView { DataContext = editor };
+        var window = new Window { Content = view, Width = 800, Height = 600 };
+        try
+        {
+            window.Show();
+            window.UpdateLayout();
+            var combo = view.FindControl<ComboBox>("ObjectCombo")!;
+            view.FindControl<ComboBox>("ProcedureCombo")!.SetCurrentValue(ComboBox.SelectedItemProperty, "(Declarations)");
+            var focusTarget = focused ? (Control)combo : view.FindControl<TextEditor>("TextEditor")!.TextArea;
+            focusTarget.Focus().Should().BeTrue();
+            editor.SelectedObject.Should().Be("(General)");
+            editor.SelectedProcedure.Should().Be("(Declarations)");
+
+            AssertClosedBoxWheel(window, combo, editor, -1, -1, 1);
+        }
+        finally { window.Close(); }
+    }
+
+    [AvaloniaFact]
+    public void Procedure_box_wheel_preserves_choices_when_closed_and_focused()
+    {
+        using var designer = Open("Form", "Form1", WheelControls,
+            code: "Private Sub Text1_Change()\r\n    ' body\r\nEnd Sub\r\n");
+        using var editor = Editor(designer, new EventBus());
+        var view = new CodeEditorView { DataContext = editor };
+        var window = new Window { Content = view, Width = 800, Height = 600 };
+        try
+        {
+            window.Show();
+            window.UpdateLayout();
+            view.FindControl<ComboBox>("ObjectCombo")!.SetCurrentValue(ComboBox.SelectedItemProperty, "Text1");
+            editor.CaretOffset = editor.Document.Text.IndexOf("' body", StringComparison.Ordinal);
+            var combo = view.FindControl<ComboBox>("ProcedureCombo")!;
+            combo.Focus().Should().BeTrue();
+            editor.SelectedObject.Should().Be("Text1");
+            editor.SelectedProcedure.Should().Be("Change");
+
+            AssertClosedBoxWheel(window, combo, editor, -1, -1);
+        }
+        finally { window.Close(); }
+    }
+
+    private static void AssertClosedBoxWheel(Window window, ComboBox combo, CodeEditorViewModel editor, params int[] notches)
+    {
+        combo.IsDropDownOpen.Should().BeFalse();
+        var point = combo.TranslatePoint(new Point(combo.Bounds.Width / 2, combo.Bounds.Height / 2), window)!.Value;
+        var selectedObject = editor.SelectedObject;
+        var selectedProcedure = editor.SelectedProcedure;
+        var before = editor.Document.Text;
+
+        using var scope = new AwesomeAssertions.Execution.AssertionScope();
+        for (var i = 0; i < notches.Length; i++)
+        {
+            window.MouseWheel(point, new Vector(0, notches[i]));
+            combo.IsDropDownOpen.Should().BeFalse("the list should stay closed after notch {0}", i + 1);
+            editor.SelectedObject.Should().Be(selectedObject, "the object should stay selected after notch {0}", i + 1);
+            editor.SelectedProcedure.Should().Be(selectedProcedure, "the procedure should stay selected after notch {0}", i + 1);
+            editor.Document.Text.Should().Be(before, "the code should stay unchanged after notch {0}", i + 1);
+        }
     }
 
     private static void PressDropdownKey(Window window, Key key, PhysicalKey physicalKey,

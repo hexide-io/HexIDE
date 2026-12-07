@@ -1302,13 +1302,13 @@ public partial class CodeEditorViewModel : BaseEditorWindowViewModel, ISearchabl
         // takes that return, and it still needs "(General)" selected rather than left null.
         SelectedObject = GeneralObject;
         if (formDefinition is null) return;
-        var isVbForm = formDefinition.Components.FirstOrDefault()?.BaseClass.VBTypeName == "VB.Form";
+        var isFormOrUserControl = formDefinition.Components.FirstOrDefault()?.BaseClass.VBTypeName is "VB.Form" or "VB.UserControl";
         var names = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
         var componentNames = new List<string>();
         foreach (var component in formDefinition.Components)
         {
             // VB6 SP6's Form Object box leaves out Line and Shape (#6283).
-            if (isVbForm && component.BaseClass.VBTypeName is "VB.Line" or "VB.Shape") continue;
+            if (isFormOrUserControl && component.BaseClass.VBTypeName is "VB.Line" or "VB.Shape") continue;
             var name = ReferenceEquals(component, formDefinition.Components[0]) && RootEventPrefix is { } prefix
                 ? prefix
                 : component.GetPropertyOrDefault(VBProperties.NameProperty);
@@ -1317,7 +1317,7 @@ public partial class CodeEditorViewModel : BaseEditorWindowViewModel, ISearchabl
         }
 
         // VB6 SP6's Form Object box sorts Form among its controls, after (General) (#6321).
-        IEnumerable<string> orderedNames = isVbForm ? componentNames.Order(StringComparer.InvariantCultureIgnoreCase) : componentNames;
+        IEnumerable<string> orderedNames = isFormOrUserControl ? componentNames.Order(StringComparer.InvariantCultureIgnoreCase) : componentNames;
         foreach (var name in orderedNames)
             ObjectNames.Add(name);
     }
@@ -1601,7 +1601,7 @@ public partial class CodeEditorViewModel : BaseEditorWindowViewModel, ISearchabl
     {
         RefreshProcedureNames();
         if (syncingFromCaret || newValue is null || newValue == GeneralObject ||
-            formDefinition?.Components.FirstOrDefault()?.BaseClass.VBTypeName != "VB.Form" ||
+            formDefinition?.Components.FirstOrDefault()?.BaseClass.VBTypeName is not ("VB.Form" or "VB.UserControl") ||
             FindComponent(newValue) is not { } component ||
             !component.BaseClass.VBTypeName.StartsWith("VB.", StringComparison.OrdinalIgnoreCase)) return;
 
@@ -1611,7 +1611,6 @@ public partial class CodeEditorViewModel : BaseEditorWindowViewModel, ISearchabl
         {
             handler = FindEventHandler($"{newValue}_{ev.Name}");
             if (handler < 0) continue;
-            if (component.IsControlArrayElement) return;
             eventName = ev.Name;
             break;
         }

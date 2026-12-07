@@ -738,37 +738,43 @@ Stubs for events offered by the root SHALL use that Object box entry as their pr
 - **WHEN** the developer selects `PropertyPage` in the Object box and `SelectionChanged` in the Procedure box
 - **THEN** the code window generates `Private Sub PropertyPage_SelectionChanged()` if the handler is absent
 
-### Requirement: A form's Object box omits Lines and Shapes
+### Requirement: The Object box omits Lines and Shapes on forms and UserControls
 
-The Object box of a `VB.Form` code window SHALL omit `VB.Line` and `VB.Shape` components, including array elements
-and controls inside containers. [VB6 SP6 measurements for a form with one Line or Shape](../../../docs/vb6-fidelity-oracle/the-procedure-a-designer-double-click-writes-for-each-control.md#what-choosing-an-object-in-the-code-windows-object-box-writes-2026-12-03-6261-design-time-ide-sp6) (#6283).
-Other designer code windows keep listing them, as before, until VB6's are measured.
+The Object box of a `VB.Form` or `VB.UserControl` code window SHALL omit `VB.Line` and `VB.Shape` components,
+including array elements and controls inside containers.
+Other designer code windows keep listing them until those cases are measured.
+[VB6 SP6 form measurements](../../../docs/vb6-fidelity-oracle/the-procedure-a-designer-double-click-writes-for-each-control.md#what-choosing-an-object-in-the-code-windows-object-box-writes-2026-12-03-6261-design-time-ide-sp6) (#6283).
 
 #### Scenario: A Line is the form's only control
 - **WHEN** the developer opens the Object box in the form's code window
 - **THEN** it lists `(General)` and `Form` in that order
 
-#### Scenario: A Shape on a UserControl is still listed, pending measurement
+#### Scenario: A UserControl holds a TextBox, a Line and a Shape
+- **GIVEN** a UserControl holding `Text1`, `Line1` and `Shape1`
 - **WHEN** the developer opens the Object box in the UserControl's code window
-- **THEN** it lists the Shape's name
+- **THEN** it lists `(General)`, `Text1` and `UserControl` in that order ([VB6 SP6 UserControl measurements](../../../docs/vb6-fidelity-oracle/code-window-boxes-wheel-and-other-roots.md#choosing-an-array-element-with-a-handler-an-activex-control-or-an-object-in-a-usercontrols-or-mdiforms-code-window-2026-12-07-6261-design-time-ide-sp6), #6261)
 
-### Requirement: A form's Object box is sorted
+### Requirement: The Object box is sorted on forms and UserControls
 
-The Object box of a `VB.Form` code window SHALL list `(General)` first and then every other entry, `Form` among
-them, sorted by `StringComparer.InvariantCultureIgnoreCase`. A control array SHALL appear once, under its first
-element's spelling. [VB6 SP6 measurements](../../../docs/vb6-fidelity-oracle/the-procedure-a-designer-double-click-writes-for-each-control.md#the-object-boxs-order-a-new-stub-after-comments-and-a-designer-double-click-beside-a-longer-name-2026-12-04-6321-6320-6297-design-time-ide-sp6) (#6321). Other designer
-code windows SHALL keep component order until VB6's are measured.
+The Object box of a `VB.Form` or `VB.UserControl` code window SHALL list `(General)` first and then every other entry,
+including the root, sorted by `StringComparer.InvariantCultureIgnoreCase`. A control array SHALL appear once, under
+its first element's spelling. Other designer code windows SHALL keep component order until VB6's are measured.
+[VB6 SP6 form measurements](../../../docs/vb6-fidelity-oracle/the-procedure-a-designer-double-click-writes-for-each-control.md#the-object-boxs-order-a-new-stub-after-comments-and-a-designer-double-click-beside-a-longer-name-2026-12-04-6321-6320-6297-design-time-ide-sp6) (#6321).
+
+The shared sort agrees with the single UserControl reading, which is also consistent with listing the root last.
+[VB6 SP6 UserControl measurements](../../../docs/vb6-fidelity-oracle/code-window-boxes-wheel-and-other-roots.md#choosing-an-array-element-with-a-handler-an-activex-control-or-an-object-in-a-usercontrols-or-mdiforms-code-window-2026-12-07-6261-design-time-ide-sp6) (#6261).
 
 #### Scenario: Names that ordinal order would put elsewhere
 - **GIVEN** a form holding `Text9`, `B2`, `A_1`, `Text10`, `a1` and `AB`, in that order
 - **WHEN** the developer opens the Object box in the form's code window
 - **THEN** it lists `(General)`, `A_1`, `a1`, `AB`, `B2`, `Form`, `Text10`, `Text9`
 
-### Requirement: Choosing a form object opens an event procedure
+### Requirement: Choosing a form or UserControl object opens an event procedure
 
-In a `VB.Form` code window, choosing the form or a VB-library control in the Object box SHALL open the first
-existing handler by event name, ignoring case, or write the designer double-click event's stub if there is no
-handler. The Procedure box SHALL select that event. [VB6 SP6 measurements](../../../docs/vb6-fidelity-oracle/the-procedure-a-designer-double-click-writes-for-each-control.md#what-choosing-an-object-in-the-code-windows-object-box-writes-2026-12-03-6261-design-time-ide-sp6).
+In a `VB.Form` or `VB.UserControl` code window, choosing the root or a VB-library control in the Object box SHALL
+open the first existing handler by event name, ignoring case, or write the designer double-click event's stub if
+there is no handler. The Procedure box SHALL select that event. [VB6 SP6 form measurements](../../../docs/vb6-fidelity-oracle/the-procedure-a-designer-double-click-writes-for-each-control.md#what-choosing-an-object-in-the-code-windows-object-box-writes-2026-12-03-6261-design-time-ide-sp6)
+and [array and UserControl measurements](../../../docs/vb6-fidelity-oracle/code-window-boxes-wheel-and-other-roots.md#choosing-an-array-element-with-a-handler-an-activex-control-or-an-object-in-a-usercontrols-or-mdiforms-code-window-2026-12-07-6261-design-time-ide-sp6) (#6261).
 A menu SHALL offer `Click` as its only event, so the Object box opens or writes its handler too ([VB6 SP6 measurements](../../../docs/vb6-fidelity-oracle/the-procedure-a-designer-double-click-writes-for-each-control.md#what-the-code-window-counts-as-an-objects-event-procedure-2026-12-03-6297-6284-design-time-ide-sp6), #6284).
 
 #### Scenario: A Frame has no handler
@@ -781,6 +787,16 @@ A menu SHALL offer `Click` as its only event, so the Object box opens or writes 
 - **WHEN** the developer selects `Text1` in the Object box
 - **THEN** the Procedure box shows `Change`, the caret is at the end of the `Text1_Change` declaration line, and the text is unchanged
 
+#### Scenario: A control array has an existing handler
+- **GIVEN** `Command1(0)` and `Command1(1)` with an existing `Command1_Click(Index As Integer)` handler
+- **WHEN** the developer chooses `Command1` in the Object box
+- **THEN** the Procedure box shows `Click`, the caret is at the end of the handler's declaration line, and the text is unchanged
+
+#### Scenario: A UserControl root has no handler
+- **WHEN** the developer chooses `UserControl` in the Object box of its code window
+- **THEN** the code window writes `Private Sub UserControl_Initialize()` with an empty body
+- **AND** the Procedure box shows `Initialize` and the caret is on the blank body line
+
 #### Scenario: A menu has no handler
 - **WHEN** the developer selects `mnuFile` in the Object box
 - **THEN** the Procedure box shows `Click` and the code window writes `Private Sub mnuFile_Click()` with an empty body
@@ -789,9 +805,9 @@ A menu SHALL offer `Click` as its only event, so the Object box opens or writes 
 - **WHEN** the developer chooses `Click` for `mnuItem` with `Index = 0`
 - **THEN** the code window writes `Private Sub mnuItem_Click(Index As Integer)` as measured in [#6284](https://github.com/hexide-io/HexIDE/issues/6284)
 
-#### Scenario: An unmeasured choice keeps today's behaviour (#6261)
-- **WHEN** the developer selects an array element with a handler, an object with no declared events, an ActiveX control,
-  or any object in a UserControl, PropertyPage or MDIForm code window
+#### Scenario: A choice outside automatic event navigation (#6261)
+- **WHEN** the developer selects an object with no declared events, an ActiveX control,
+  or any object in a PropertyPage or MDIForm code window
 - **THEN** the code window leaves the text and caret alone
 
 ### Requirement: Down opens a closed Object or Procedure box
@@ -804,6 +820,10 @@ the list without changing the choice. Unmodified Up SHALL leave the list closed 
 - **WHEN** the developer uses the arrow keys in the open list
 - **THEN** the highlight moves and the code stays as it was
 - **AND** Enter or clicking an item commits a choice, while Escape closes the list and preserves the original choice
+
+#### Scenario: Turning the mouse wheel over a closed box
+- **WHEN** the developer turns the mouse wheel up or down over the closed Object or Procedure box
+- **THEN** both choices and the code stay as they were, whether the box has focus or not. [VB6 SP6 measurements](../../../docs/vb6-fidelity-oracle/code-window-boxes-wheel-and-other-roots.md#the-mouse-wheel-over-the-code-windows-object-and-procedure-boxes-2026-12-07-6298-design-time-ide-sp6) (#6298).
 
 ### Requirement: A form's Procedure box lists its events as VB6 does
 
