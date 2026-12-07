@@ -1,8 +1,6 @@
 #nullable enable
 HexIDE.Addins.AddinInfo.UnrecognisedRootFingerprint.get -> string?
 HexIDE.Addins.AddinInfo.UnrecognisedRootFingerprint.init -> void
-HexIDE.Addins.AddinLanguageServer.OwnerReadsCapabilities.get -> System.Collections.Generic.IReadOnlyList<string!>!
-HexIDE.Addins.AddinLanguageServer.OwnerReadsCapabilities.init -> void
 HexIDE.Addins.AddinProjectComponent
 HexIDE.Addins.AddinProjectComponent.AddinProjectComponent() -> void
 HexIDE.Addins.AddinProjectComponent.FileName.get -> string!
