@@ -1059,6 +1059,7 @@ added afterwards.
 - [Ambient, at design time and at run time (2026-11-16, #4149, design-time, IDE, SP6)](a-usercontrols-own-properties-at-run-time.md#ambient-at-design-time-and-at-run-time-2026-11-16-4149-design-time-ide-sp6)
 - [AmbientChanged when a form's colours or font change at run time (2026-11-18, #4448, SP6)](a-usercontrols-own-properties-at-run-time.md#ambientchanged-when-a-forms-colours-or-font-change-at-run-time-2026-11-18-4448-sp6)
 - [A UserControl's own properties in the designer and the files (2026-10-26, #1631, design-time, IDE)](a-usercontrols-own-properties-in-the-designer-and-the-files.md#a-usercontrols-own-properties-in-the-designer-and-the-files-2026-10-26-1631-design-time-ide)
+- [An InvisibleAtRuntime UserControl keeps its own properties on re-save (2026-12-08, #6564, IDE, SP6)](an-invisible-usercontrols-own-properties-on-re-save.md#an-invisibleatruntime-usercontrol-keeps-its-own-properties-on-re-save-2026-12-08-6564-ide-sp6)
 - [In-box controls: the ImageList (2026-10-26, #1083)](in-box-controls-the-imagelist.md#in-box-controls-the-imagelist-2026-10-26-1083)
 - [In-box controls: the StatusBar (2026-10-26, #1087)](in-box-controls-the-statusbar.md#in-box-controls-the-statusbar-2026-10-26-1087)
 - [StatusBar: Panels: argument counts, keys by case, conversions, Tag, Picture, a removed panel and lengths (2026-11-19, #4882)](in-box-controls-the-statusbar.md#panels-argument-counts-keys-by-case-conversions-tag-picture-a-removed-panel-and-lengths-2026-11-19-4882)
