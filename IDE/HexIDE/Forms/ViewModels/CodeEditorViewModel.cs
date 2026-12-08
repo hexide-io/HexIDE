@@ -3045,6 +3045,7 @@ public partial class CodeEditorViewModel : BaseEditorWindowViewModel, ISearchabl
             for (int i = 0; i < ev.Arguments.Length; i++)
             {
                 if (i > 0 || element) sb.Append(", ");
+                if (ev.Arguments[i].PassedByValue) sb.Append("ByVal ");
                 sb.Append($"{ev.Arguments[i].DefaultName} As {ev.Arguments[i].Type}");
             }
         }

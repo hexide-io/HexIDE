@@ -55,6 +55,41 @@ public sealed class OutsideSaveConsent
         var key = Key(projectFile, target);
         if (!granted.Add(key) && store is null)
             return;
-        store?.Value.RecordWorkspace("save-outside", Path.GetFullPath(projectFile), key, HexIDE.IO.LocalPath.Comparable(target));
+        store?.Value.RecordWorkspace(Kind, Path.GetFullPath(projectFile), key, HexIDE.IO.LocalPath.Comparable(target));
     }
+
+    /// <summary>
+    /// The IDE's own, kept in the profile. The project service asks it, and Options lists and forgets its grants, so a
+    /// grant forgotten there asks again at the next save, with no restart (#5984). A second instance over the same file
+    /// would keep its own copy, allow what was forgotten, and write it back at its next grant.
+    /// </summary>
+    internal static OutsideSaveConsent Profile { get; } = InProfile();
+
+    /// <summary>
+    /// The grants kept in the profile, each with the project or group file it was given for and the file it may write, as
+    /// the consent file holds them. A grant held for this process only isn't listed: only a test holds one.
+    /// </summary>
+    internal IReadOnlyList<KeptConsent> Kept() =>
+        store is null
+            ? []
+            : store.Value.Records
+                .Where(record => record.Id == Kind && record.Decision == ConsentDecisions.Allow)
+                .Select(record => new KeptConsent(KeptConsentKind.Save, record.WorkspaceRoot ?? "", record.ArtifactPath ?? "",
+                    [record.ManifestHash]))
+                .OrderBy(kept => kept.Owner, StringComparer.OrdinalIgnoreCase)
+                .ThenBy(kept => kept.Target, StringComparer.OrdinalIgnoreCase)
+                .ToList();
+
+    /// <summary>Forgets the grants <paramref name="keys"/> name, for this process and in the profile, so the next save that
+    /// would write there asks again (#5984).</summary>
+    internal void Forget(IEnumerable<string> keys)
+    {
+        foreach (var key in keys)
+        {
+            granted.Remove(key);
+            store?.Value.Revoke(key);
+        }
+    }
+
+    private const string Kind = "save-outside";
 }

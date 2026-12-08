@@ -22,6 +22,9 @@ public class FormDeserializer
     internal static readonly PropertyClass<(double? Width, double? Height)> LoadedClientSizeProperty =
         new("(LoadedClientSize)", "A User form's client dimensions in twips at load.", PropertyCategory.Internal);
 
+    internal static readonly PropertyClass<bool> SavedMouseIconLineProperty =
+        new("(SavedMouseIconLine)", "The form's file declares MouseIcon.", PropertyCategory.Internal);
+
     internal readonly record struct LoadedPosition(double Twips, string Line, ComponentInstance Container);
 
     internal static readonly PropertyClass<IReadOnlyDictionary<string, LoadedPropertyComment>?> LoadedPropertyCommentsProperty =
@@ -350,6 +353,11 @@ public class FormDeserializer
             }
 
             var instance = new ComponentInstance(componentClass, serializedComponent.Name);
+            // A missing companion record drops the raw property below. The runtime still has to refuse a read of it, on a
+            // Form or an MDIForm (#6401, #6489).
+            if (parent is null
+                && serializedComponent.OrderedRawProperties.Any(p => p.Name.Equals("MouseIcon", StringComparison.OrdinalIgnoreCase)))
+                instance.SetProperty(SavedMouseIconLineProperty, true);
             if (componentClass is Components.InBox.StatusBarComponentClass)
             {
                 instance.SetProperty(Components.InBox.StatusBarComponentClass.SavedPanelsProperty, serializedComponent);
@@ -1009,6 +1017,22 @@ public class FormDeserializer
                 && SimpleComboHeights.Find(instance.GetPropertyOrDefault(VBProperties.FontProperty)) is { } comboMetrics)
                 instance.SetProperty(VBProperties.HeightProperty,
                     SimpleComboHeights.Snap(instance.GetPropertyOrDefault(VBProperties.HeightProperty), comboMetrics));
+
+            bool ZeroOrMissing(string name) => VBLoader.RawDouble(instance, name) == 0 || !HasPropertyLine(serializedComponent, name);
+
+            // Snap only the plain, form-level ListBox shape measured in #6227.
+            if (componentClass is ListBoxComponentClass && rootComponent.Type == "VB.Form" && ReferenceEquals(parent, components[0])
+                && readableNames.Contains("Height") && instance.GetPropertyOrDefault(VBProperties.HeightProperty) is >= 10 and var listHeight
+                && TryReadNumber(serializedComponent.PropertyAssignments.FindLast(p => p.Key.Equals("Height", StringComparison.OrdinalIgnoreCase)).Value, out var savedHeight)
+                && savedHeight == Math.Truncate(savedHeight)
+                && ZeroOrMissing("Style") && ZeroOrMissing("Columns")
+                && (!HasPropertyLine(serializedComponent, "IntegralHeight")
+                    || VBLoader.RawDouble(instance, "IntegralHeight") is { } integralHeight && double.IsFinite(integralHeight) && integralHeight != 0)
+                && ReadableOrMissing("Appearance") && instance.GetPropertyOrDefault(VBProperties.AppearanceProperty) == VBAppearance._3D
+                && ReadableOrMissing("MultiSelect") && instance.GetPropertyOrDefault(VBProperties.MultiSelectProperty) == VBMultiSelect.None
+                && ReadableOrMissing("Font") && instance.GetPropertyOrDefault(VBProperties.FontProperty) is { Weight: VBFont.NormalWeight, Italic: false } listFont
+                && ListBoxRowHeights.Find(listFont) is { } row)
+                instance.SetProperty(VBProperties.HeightProperty, ListBoxRowHeights.SnapLoadedHeight(listHeight, row));
 
             // Only saved lines participate: an absent TabIndex retains its class default (#4843).
             // The parser's final entry can be a refused duplicate. The model then holds the last

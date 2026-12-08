@@ -562,6 +562,8 @@ HexIDE.Runtime.Components.DesignerTitleBar.Dialog = 3 -> HexIDE.Runtime.Componen
 HexIDE.Runtime.Components.DesignerTitleBar.None = 2 -> HexIDE.Runtime.Components.DesignerTitleBar
 HexIDE.Runtime.Components.DesignerTitleBar.ToolWindow = 1 -> HexIDE.Runtime.Components.DesignerTitleBar
 HexIDE.Runtime.Components.DesignerTitleBar.Window = 0 -> HexIDE.Runtime.Components.DesignerTitleBar
+HexIDE.Runtime.Components.EventClassArgument.PassedByValue.get -> bool
+HexIDE.Runtime.Components.EventClassArgument.PassedByValue.init -> void
 HexIDE.Runtime.Components.IComponentClass.IsContainer.get -> bool
 HexIDE.Runtime.Components.IComponentClass.Role.get -> HexIDE.Runtime.Components.ComponentRole
 HexIDE.Runtime.Components.IComponentMemberTable

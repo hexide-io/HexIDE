@@ -122,11 +122,12 @@ public class EmptyHandlerTests
         run.Printed.Select(s => s.Trim()).Should().Equal("initialize");
     }
 
-    private static string ListViewSource(string handler) => $$"""
+    private static string ListViewSource(string handler, string body = "Debug.Print \"handler\"", string properties = "") =>
+        $$"""
         VERSION 5.00
         Begin VB.Form Form1
            Begin MSComctlLib.ListView ListView1
-              Height = 2400
+              {{properties}}Height = 2400
               Width = 4000
            End
         End
@@ -135,7 +136,7 @@ public class EmptyHandlerTests
             Debug.Print "initialize"
         End Sub
         Private Sub {{handler}}
-            Debug.Print "handler"
+            {{body}}
         End Sub
         """;
 
@@ -147,6 +148,105 @@ public class EmptyHandlerTests
 
         run.Errors.Should().BeEmpty();
         run.Printed.Select(s => s.Trim()).Should().Equal("initialize");
+    }
+
+    // VB6 SP6 refused ItemClick without ByVal at F5 and /make, and ran it with an empty body
+    // (docs/vb6-fidelity-oracle/a-listview-handler-declared-without-byval.md, #6457). ItemCheck and ColumnClick follow
+    // from the ByVal VB6's own stubs give them (#6261), not from a measurement of their own.
+    [AvaloniaTheory]
+    [InlineData("ListView1_ItemClick(Item As MSComctlLib.ListItem)")]
+    [InlineData("ListView1_ItemCheck(Item As MSComctlLib.ListItem)")]
+    [InlineData("ListView1_ColumnClick(ColumnHeader As MSComctlLib.ColumnHeader)")]
+    public void A_nonempty_ListView_handler_taking_by_reference_what_the_event_passes_ByVal_stops_the_form(string handler)
+    {
+        var source = ListViewSource(handler);
+        var run = Run(source);
+
+        run.Printed.Should().BeEmpty();
+        var error = run.Errors.Should().ContainSingle().Subject.Should().BeOfType<VBCompileErrorException>().Subject;
+        error.Message.ReplaceLineEndings("\n").Should().Be(
+            "Compile error:\n\nProcedure declaration does not match description of event or procedure having the same name");
+        var text = source.ReplaceLineEndings("\n");
+        var line = text[..text.IndexOf($"Private Sub {handler}", StringComparison.Ordinal)].Count(c => c == '\n') + 1;
+        error.Line.Should().Be(line);
+        ErrorLocation.Of(error).Should().Be(new ErrorLocation("Form1", line));
+    }
+
+    // An array element's Index comes first, so the passing is compared one parameter on. VB6 wasn't measured with a
+    // ListView array; this follows from the element rows (#4205) and the ItemClick rows (#6457), reasoned.
+    [AvaloniaTheory]
+    [InlineData("ListView1_ItemClick(Index As Integer, ByVal Item As MSComctlLib.ListItem)", true)]
+    [InlineData("ListView1_ItemClick(Index As Integer, Item As MSComctlLib.ListItem)", false)]
+    public void A_ListView_array_elements_ItemClick_is_checked_after_its_Index(string handler, bool runs)
+    {
+        var run = Run(ListViewSource(handler, properties: "Index = 0\n"));
+
+        if (runs)
+        {
+            run.Errors.Should().BeEmpty();
+            run.Printed.Select(s => s.Trim()).Should().Equal("initialize");
+        }
+        else
+        {
+            run.Errors.Should().ContainSingle().Which.Should().BeOfType<VBCompileErrorException>();
+            run.Printed.Should().BeEmpty();
+        }
+    }
+
+    [AvaloniaFact]
+    public void An_empty_ListView_ItemClick_without_ByVal_lets_the_form_run()
+    {
+        var run = Run(ListViewSource("ListView1_ItemClick(Item As MSComctlLib.ListItem)", body: ""));
+
+        run.Errors.Should().BeEmpty();
+        run.Printed.Select(s => s.Trim()).Should().Equal("initialize");
+    }
+
+    // ByVal on an argument the event itself passes by reference isn't measured (#4205 varied only an element's Index),
+    // so it isn't checked.
+    [AvaloniaFact]
+    public void A_ListView_BeforeLabelEdit_taking_Cancel_ByVal_lets_the_form_run()
+    {
+        var run = Run(ListViewSource("ListView1_BeforeLabelEdit(ByVal Cancel As Integer)"));
+
+        run.Errors.Should().BeEmpty();
+        run.Printed.Select(s => s.Trim()).Should().Equal("initialize");
+    }
+
+    [AvaloniaFact]
+    public void A_ListView_ItemClick_declared_as_VB6_writes_it_runs_and_reads_its_Item()
+    {
+        const string source = """
+            VERSION 5.00
+            Begin VB.Form Form1
+               Begin MSComctlLib.ListView ListView1
+                  Height = 2400
+                  Width = 4000
+               End
+            End
+            Attribute VB_Name = "Form1"
+            Private Sub Form_Initialize()
+                Debug.Print "initialize"
+            End Sub
+            Private Sub Form_Load()
+                ListView1.ListItems.Add , , "one"
+                ListView1.ListItems.Add , , "two"
+            End Sub
+            Private Sub ListView1_ItemClick(ByVal Item As MSComctlLib.ListItem)
+                Debug.Print "clicked " & Item.Text
+            End Sub
+            """;
+        var run = Run(source, window =>
+        {
+            var list = window.Context.FormInstance!.Controls!.All.OfType<VBListView>().Single();
+            list.RaiseEvent(new Avalonia.Input.KeyEventArgs
+            {
+                RoutedEvent = Avalonia.Input.InputElement.KeyDownEvent, Key = Avalonia.Input.Key.Down,
+            });
+        });
+
+        run.Errors.Should().BeEmpty();
+        run.Printed.Select(s => s.Trim()).Should().Equal("initialize", "clicked two");
     }
 
     [AvaloniaFact]

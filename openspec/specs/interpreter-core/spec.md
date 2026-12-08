@@ -451,10 +451,11 @@ necessary. Unmeasured LongLong array bounds, For counters and UDT layouts SHALL 
 
 ### Requirement: Control event declarations are checked when a form starts
 
-Before a form's declarations or Initialize run, the interpreter SHALL compare its collected control event Subs with the control class's event argument counts, plus one for an array element. An element's first parameter SHALL be ByRef Integer by effective type, including suffixes and DefType. Names and the event's own argument types/passing SHALL NOT be checked.
+Before a form's declarations or Initialize run, the interpreter SHALL compare its collected control event Subs with the control class's event argument counts, plus one for an array element. An element's first parameter SHALL be ByRef Integer by effective type, including suffixes and DefType. A parameter declared by reference where the event passes the argument `ByVal` SHALL fail the check (#6457). Names, the event's own argument types, and `ByVal` on an event argument passed by reference SHALL NOT be checked; that last is measured only for an element's Index.
 The same check SHALL cover `Click` on menus, which declares zero event arguments.
-A `Sub` whose body holds only whitespace and line breaks SHALL pass the check when its parameter count differs, and
-the interpreter SHALL then run nothing when that control's event is raised. A comment or `Rem` line SHALL count as
+A `Sub` whose body holds only whitespace and line breaks SHALL pass the check when its parameter count differs, or
+when it takes by reference an argument the event passes `ByVal`, and the interpreter SHALL then run nothing when that
+control's event is raised. A comment or `Rem` line SHALL count as
 content. [VB6 SP6 measurements](../../../docs/vb6-fidelity-oracle/control-arrays.md#when-f5-checks-an-event-procedures-declaration-an-empty-one-isnt-and-a-menus-click-is-2026-12-03-6284-ide-sp6),
 [and for blank lines, comments and `Rem`](../../../docs/vb6-fidelity-oracle/control-arrays.md#what-counts-as-an-empty-procedure-for-f5s-declaration-check-2026-12-04-6318-ide-sp6) (#6318).
 
@@ -473,6 +474,12 @@ Measurements: [#4205](https://github.com/hexide-io/HexIDE/issues/4205), oracle P
 Measurements: [#6284](https://github.com/hexide-io/HexIDE/issues/6284), oracle PR #6319.
 - **WHEN** execution enters a form with `Sub mnuFile_Click(X As Integer)` for a standalone menu or `Sub mnuItem_Click()` for a menu element with `Index = 0`, and the handler has a statement
 - **THEN** it raises the same compile error at the handler declaration before the form's own code runs
+
+#### Scenario: A handler takes by reference what the event passes ByVal
+Measurements: [#6457](https://github.com/hexide-io/HexIDE/issues/6457), [VB6 SP6 measurements](../../../docs/vb6-fidelity-oracle/a-listview-handler-declared-without-byval.md#a-listviews-itemclick-handler-declared-without-byval-2026-12-07-6457-ide-and-make-sp6).
+- **WHEN** execution enters a form whose `Sub ListView1_ItemClick(Item As MSComctlLib.ListItem)` holds a statement
+- **THEN** it raises the same compile error at the handler declaration before the form's own code runs
+- **AND** the same handler with an empty body lets the form run
 
 #### Scenario: An empty handler has the wrong argument count
 - **WHEN** execution enters a form whose `Sub Text1_Change(X As Integer)` holds only an empty line, and `Text1`'s text then changes
@@ -1996,6 +2003,25 @@ SHALL retain existing behaviour, without inferring metrics for another dpi.
 
 - **WHEN** a Simple Combo in Arial 12 receives Height 1500, then Height 300, then Height 0
 - **THEN** its Height reads 1260 after each assignment, without error
+
+### Requirement: Loaded ListBox Height fits whole rows
+
+A plain ListBox directly on a form SHALL load and save its recorded Height according to the
+whole-row rule measured in VB6 SP6's IDE in [#6227](https://github.com/hexide-io/HexIDE/issues/6227).
+The rule applies to whole-twip heights of 150 or more with IntegralHeight enabled, 3D Appearance,
+zero Columns and MultiSelect, and a known font metric at normal weight without italics.
+
+#### Scenario: The rounded height does not fit whole rows
+
+- **WHEN** a qualifying ListBox loads a Height whose nearest whole pixel count (15 twips per pixel),
+  less four border pixels, does not fit a whole number of rows of at least one
+- **THEN** the loaded height is four pixels plus the whole rows that fit, with a minimum of one row
+- **AND** `Form_Load` reads that height and the next save writes it, as with 765 twips becoming 645 in MS Sans Serif 8.25
+
+#### Scenario: The rounded height fits whole rows
+
+- **WHEN** the rounded height less four border pixels fits exactly one or more whole rows
+- **THEN** `Form_Load` reads the original twips and the next save writes those exact twips, as with 254 in MS Sans Serif 8.25
 
 ### Requirement: Object array stores SHALL distinguish declarations from Variant values
 A Function returning Object(), Collection() or a project class array SHALL accept an array of objects through a
