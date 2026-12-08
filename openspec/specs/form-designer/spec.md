@@ -601,6 +601,14 @@ across the form and its containers, excluding the form and menus. If none has a 
 last remaining control in save order. If no controls remain, it SHALL select the form.
 [VB6 cut and Delete measurements](../../../docs/vb6-fidelity-oracle/what-vb6s-designer-selects-after-a-cut-or-a-delete.md).
 
+Cut and Delete SHALL lower each remaining TabIndex by one for every removed TabIndex below it, including
+TabIndexes of controls inside a removed container. A removed control with no TabIndex uses up no number.
+The same rule applies to removing a child from a container that stays and to removing multiple selected
+controls, extending the measured rule to those cases. Undo SHALL restore the original TabIndexes and
+stacking positions, and Redo SHALL close the gaps again. VB6's Undo of a Delete assigns the restored
+control a new TabIndex and stacks it as a paste would. [#6520](https://github.com/hexide-io/HexIDE/issues/6520),
+[oracle PR #6537](https://github.com/hexide-io/HexIDE/pull/6537).
+
 VB6 uses the target container's top-left as the paste origin, including on a repeated paste. The selection
 determines the target, and the copied positions determine the spacing within the group. Generated names keep
 the pasted controls distinct. The private clipboard holds designer controls for reuse within the IDE.
@@ -626,6 +634,10 @@ the pasted controls distinct. The private clipboard holds designer controls for 
 - **THEN** the remaining control with the lowest TabIndex is selected, even if it is inside a container
 - **AND** if none has a TabIndex, the last remaining control in save order is selected
 - **AND** if no controls remain, the form is selected
+
+#### Scenario: Deleting a control in the middle of the tab order
+- **WHEN** a form holds Command1 at TabIndex 0, RichTextBox1 at 1 and Command2 at 2, and RichTextBox1 is deleted
+- **THEN** saving the form writes Command1 at TabIndex 0 and Command2 at TabIndex 1
 
 #### Scenario: Cutting controls
 - **WHEN** controls are cut and then pasted with the form selected
@@ -969,7 +981,6 @@ form when adding or pasting it, starting at 0 for a form with no indexed control
 container's index before its children's. A Timer takes no index and uses none up, as measured in
 [#925](../../../docs/vb6-fidelity-oracle/the-tabindex-a-new-or-pasted-control-takes.md) on a densely numbered form.
 HexIDE normalizes saved tab indexes on load ([#4843](https://github.com/hexide-io/HexIDE/issues/4843)).
-Cut and Delete leave gaps until the next load.
 
 #### Scenario: A ListView holds an index as property text
 

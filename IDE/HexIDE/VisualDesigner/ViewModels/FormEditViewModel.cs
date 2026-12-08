@@ -1037,24 +1037,36 @@ public partial class FormEditViewModel : BaseEditorWindowViewModel
 
     private static bool HasTabIndex(IComponentClass type) => type.Properties.Contains(VBProperties.TabIndexProperty);
 
-    private static IEnumerable<int> RawTabIndexes(ComponentInstance instance)
+    private static IEnumerable<int> RawTabIndexes(ComponentInstance instance) =>
+        RawTabIndexEntries(instance).Select(entry => entry.TabIndex);
+
+    private static IEnumerable<(int Index, int TabIndex, string Text, Range Number)> RawTabIndexEntries(ComponentInstance instance)
     {
-        foreach (var raw in instance.UnknownRawProperties)
+        for (var i = 0; i < instance.UnknownRawProperties.Count; i++)
         {
+            var raw = instance.UnknownRawProperties[i];
             if (!raw.Name.Equals(VBProperties.TabIndexProperty.Name, StringComparison.OrdinalIgnoreCase))
                 continue;
 
-            var value = raw.EditedValue;
-            if (value is null && raw.Lines is [var line] && line.IndexOf('=') is var equals && equals >= 0)
-                value = line[(equals + 1)..];
-            if (value is null)
-                continue;
+            var text = raw.EditedValue;
+            var start = 0;
+            if (text is null)
+            {
+                if (raw.Lines is not [var line])
+                    continue;
+                start = line.IndexOf('=') + 1;
+                if (start == 0)
+                    continue;
+                text = line;
+            }
 
-            var comment = value.IndexOf('\'');
-            if (comment >= 0)
-                value = value[..comment];
-            if (int.TryParse(value, NumberStyles.Integer, CultureInfo.InvariantCulture, out var tabIndex))
-                yield return tabIndex;
+            var comment = text.IndexOf('\'', start);
+            var value = text.AsSpan(start, (comment < 0 ? text.Length : comment) - start);
+            if (!int.TryParse(value, NumberStyles.Integer, CultureInfo.InvariantCulture, out var tabIndex))
+                continue;
+            var number = value.TrimStart();
+            start += value.Length - number.Length;
+            yield return (i, tabIndex, text, start..(start + number.TrimEnd().Length));
         }
     }
 
@@ -1560,11 +1572,87 @@ public partial class FormEditViewModel : BaseEditorWindowViewModel
             Components.Remove(c);
             AllComponents.Remove(c);
         }
-        SelectAfterRemovingControls();
+        var tabIndexChanges = CloseTabIndexGaps(toDelete);
         var (desc, displayName) = entries.Count == 1
             ? ($"Delete: {entries[0].Item1.Name}", DesignerUndoName.Localized("Str.Designer.Undo.Delete", entries[0].Item1.Name))
             : ($"Delete: {entries.Count} controls", DesignerUndoName.Localized("Str.Designer.Undo.DeleteControls", entries.Count));
-        UndoStack.Push(new RemoveControlsCommand(entries, desc, displayName));
+        var command = new RemoveControlsCommand(entries, tabIndexChanges, desc, displayName);
+        command.DetachFromKeptContainers();
+        SelectAfterRemovingControls();
+        UndoStack.Push(command);
+    }
+
+    private List<(Action Restore, Action Apply)> CloseTabIndexGaps(IReadOnlyList<ComponentInstanceViewModel> removed)
+    {
+        var removedIndexes = removed.SelectMany(c => c.HasTabIndex ? new[] { c.TabIndex } : RawTabIndexes(c.Instance))
+            .Concat(removed.SelectMany(c => c.Instance.PreservedChildSubtrees)
+                .SelectMany(block => PreservedControlText.TabIndexes(block.Text)))
+            .ToList();
+        var changes = new List<(Action Restore, Action Apply)>();
+        if (removedIndexes.Count == 0)
+            return changes;
+
+        // A cut or Delete closes each gap across the form, including the numbers of a removed container's
+        // contents (VB6 SP6, #6520 and oracle PR #6537).
+        int CloseGap(int index) => index - removedIndexes.Count(removedIndex => removedIndex < index);
+
+        void Record<T>(Action<T> write, T before, T after)
+        {
+            changes.Add((() => write(before), () => write(after)));
+            write(after);
+        }
+
+        var property = VBProperties.TabIndexProperty;
+        foreach (var component in AllComponents)
+        {
+            var instance = component.Instance;
+            if (component.HasTabIndex)
+            {
+                var before = component.TabIndex;
+                var after = CloseGap(before);
+                if (after != before)
+                    Record(value => instance.SetProperty(property, value), before, after);
+            }
+            else
+            {
+                var hasLoadedIndex = instance.TryGetProperty(property, out var loadedIndex);
+                void ReplaceRaw(ComponentInstance.UnknownRawProperty from, ComponentInstance.UnknownRawProperty to) =>
+                    instance.UnknownRawProperties[instance.UnknownRawProperties.IndexOf(from)] = to;
+
+                foreach (var (index, before, text, number) in RawTabIndexEntries(instance))
+                {
+                    var after = CloseGap(before);
+                    if (after == before)
+                        continue;
+                    var raw = instance.UnknownRawProperties[index];
+                    var updated = text[..number.Start] + after.ToString(CultureInfo.InvariantCulture) + text[number.End..];
+                    var changed = raw.EditedValue is null ? raw with { Lines = [updated] } : raw with { EditedValue = updated };
+                    changes.Add((() => ReplaceRaw(changed, raw), () => ReplaceRaw(raw, changed)));
+                    instance.UnknownRawProperties[index] = changed;
+                    // The loader also stores the raw value for controls that read it from the property bag at run time.
+                    if (hasLoadedIndex && loadedIndex == before)
+                        Record(value => instance.SetProperty(property, value), before, after);
+                }
+            }
+
+            for (var i = 0; i < instance.PreservedChildSubtrees.Count; i++)
+            {
+                var before = instance.PreservedChildSubtrees[i].Text;
+                var after = before;
+                var indexes = PreservedControlText.TabIndexes(before).ToArray();
+                for (var ordinal = indexes.Length - 1; ordinal >= 0; ordinal--)
+                {
+                    var index = indexes[ordinal];
+                    var newIndex = CloseGap(index);
+                    if (newIndex != index)
+                        after = PreservedControlText.WithTabIndex(after, ordinal, newIndex);
+                }
+                var blockIndex = i;
+                if (after != before)
+                    Record(value => instance.SetPreservedChildText(blockIndex, value), before, after);
+            }
+        }
+        return changes;
     }
 
     private void SelectAfterRemovingControls()
@@ -1648,11 +1736,14 @@ public partial class FormEditViewModel : BaseEditorWindowViewModel
             Components.Remove(c);
             AllComponents.Remove(c);
         }
-        SelectAfterRemovingControls();
+        var tabIndexChanges = CloseTabIndexGaps(toDelete);
         var (desc, displayName) = entries.Count == 1
             ? ($"Cut: {entries[0].Item1.Name}", DesignerUndoName.Localized("Str.Designer.Undo.Cut", entries[0].Item1.Name))
             : ($"Cut: {entries.Count} controls", DesignerUndoName.Localized("Str.Designer.Undo.CutControls", entries.Count));
-        UndoStack.Push(new RemoveControlsCommand(entries, desc, displayName));
+        var command = new RemoveControlsCommand(entries, tabIndexChanges, desc, displayName);
+        command.DetachFromKeptContainers();
+        SelectAfterRemovingControls();
+        UndoStack.Push(command);
     }
 
     public void PasteControls()
