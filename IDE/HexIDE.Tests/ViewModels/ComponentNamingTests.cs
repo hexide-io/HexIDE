@@ -27,8 +27,8 @@ public class ComponentNamingTests
         project.AddModule(new ModuleDefinition(project, "Module1", ModuleKind.StandardModule));
         var form = project.Forms[0];
         var root = form.Components[0];
-        var command1 = new ComponentInstance(CommandButtonComponentClass.Instance, "Command1");
-        var command2 = new ComponentInstance(CommandButtonComponentClass.Instance, "Command2");
+        var command1 = new ComponentInstance(StandInControlClass.Instance, "Command1");
+        var command2 = new ComponentInstance(StandInControlClass.Instance, "Command2");
         form.UpdateComponents([root, command1, command2]);
         return (project, form, root, command1, command2);
     }
