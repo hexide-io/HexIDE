@@ -849,6 +849,7 @@ public partial class BasicInterpreter : IAntlrErrorListener<IToken>, IAntlrError
                 throw new NotImplementedException($"New {className} requires a forms program (#4598).");
             return await Forms.MakeInstance(classDef, publish);
         }
+        await ResolveObjectModuleEnums(classDef);
         var instanceEnv = classDef.ModuleEnv.Clone();
         await RunDeclarationItems(classDef, instanceEnv);
         var instance = new VbObject(classDef, instanceEnv) { Interpreter = this };
@@ -1094,6 +1095,22 @@ public partial class BasicInterpreter : IAntlrErrorListener<IToken>, IAntlrError
         InterpreterModuleKind primaryKind = InterpreterModuleKind.Standard,
         IReadOnlyList<(string Name, string Code)>? formModules = null,
         CompilationConstants? compilationConstants = null)
+        : this(stdLib, executionContext, rootEnv, code, primaryName, additionalModules, classModules, primaryKind,
+            formModules, compilationConstants, hostedControls: null)
+    {
+    }
+
+    internal BasicInterpreter(IBasicStandardLibrary stdLib,
+        ModuleExecutionContext executionContext,
+        ExecutionEnvironment rootEnv,
+        string code,
+        string primaryName,
+        IReadOnlyList<(string Name, string Code)>? additionalModules,
+        IReadOnlyList<(string Name, string Code)>? classModules,
+        InterpreterModuleKind primaryKind,
+        IReadOnlyList<(string Name, string Code)>? formModules,
+        CompilationConstants? compilationConstants,
+        IReadOnlyList<(string Name, string Code)>? hostedControls)
     {
         Err = new VbErr(() => ProjectName);
         ExecutionContext = executionContext;
@@ -1135,9 +1152,13 @@ public partial class BasicInterpreter : IAntlrErrorListener<IToken>, IAntlrError
 
         // Class modules are TEMPLATES, not singletons — registered so `New`/`Dim As`/`TypeOf` resolve the name,
         // but instantiated only on use (each instance gets its own field env), never run at program start.
+        // Their deferred Enum values are resolved separately from instance declarations (#6510).
         if (classModules != null)
             foreach (var (name, modCode) in classModules)
                 Modules.Add(BuildModule(name, InterpreterModuleKind.Class, modCode, new ExecutionEnvironment()));
+        if (hostedControls != null)
+            foreach (var (name, modCode) in hostedControls)
+                Modules.Add(BuildModule(name, InterpreterModuleKind.Class, modCode, new ExecutionEnvironment(), hostedControl: true));
 
         // The project's other forms are templates too (#822): each running form is an instance of one, made where the
         // form's name is first used.
@@ -1192,11 +1213,22 @@ public partial class BasicInterpreter : IAntlrErrorListener<IToken>, IAntlrError
                         if (!namedModule && !namedEnum) continue;
                         var hasTypeName = owner.PrePass.Enums.ContainsKey(member) || owner.PrePass.Types.ContainsKey(member);
                         var missingModuleMember = namedModule && owner.PrePass.ModuleName(member) is null && !hasTypeName;
+                        var publicConst = namedModule && owner.PrePass.ModuleConsts.TryGetValue(member, out var projectConst)
+                            && projectConst.Public;
+                        var publicEnumQualifier = !namedModule && standard && !owner.PrePass.PrivateEnums.Contains(lead)
+                            && TryResolveQualifier(lead, out var qualifier)
+                            && ReferenceEquals(qualifier.EnumMembers, owner.PrePass.Enums[lead]);
                         if (!standardReader)
                         {
                             if (module.Kind == InterpreterModuleKind.Class && inBoxContainer && missingModuleMember)
                                 throw new VBCompileErrorException("Method or data member not found");
-                            throw Unsupported();
+                            // #6510, Q2c/Q2f and Q7/FQ7: a standard module's Public Const or Public Enum member.
+                            if (module.HostedControl || !inBoxContainer
+                                || !(publicConst || publicEnumQualifier && owner.PrePass.Enums[lead].ContainsKey(member)))
+                                throw Unsupported();
+                            module.PrePass.DeferEnum(read.Enum, read.Member);
+                            deferredToProject = true;
+                            break;
                         }
                         // SP6 native/p-code measurements in #4762 (oracle PR #4818).
                         if (namedModule && lead.Equals("VBA", StringComparison.OrdinalIgnoreCase)
@@ -1214,7 +1246,7 @@ public partial class BasicInterpreter : IAntlrErrorListener<IToken>, IAntlrError
                         var hasProjectValue = false;
                         if (namedModule)
                         {
-                            hasProjectValue = owner.PrePass.ModuleConsts.TryGetValue(member, out var projectConst) && projectConst.Public;
+                            hasProjectValue = publicConst;
                             if (owner.PrePass.Procedures.TryGetValue(member, out var procedure)
                                 && !procedure.IsPrivate && procedure.Parameters.Count == 0)
                                 throw new VBCompileErrorException(procedure.IsFunction
@@ -1225,9 +1257,7 @@ public partial class BasicInterpreter : IAntlrErrorListener<IToken>, IAntlrError
                                     && owner.PrePass.EnumMemberNames(name).Contains(member, StringComparer.OrdinalIgnoreCase)))
                                 throw new VBCompileErrorException("Method or data member not found");
                         }
-                        else if (standard && !owner.PrePass.PrivateEnums.Contains(lead)
-                            && TryResolveQualifier(lead, out var qualifier)
-                            && ReferenceEquals(qualifier.EnumMembers, owner.PrePass.Enums[lead]))
+                        else if (publicEnumQualifier)
                         {
                             hasProjectValue = owner.PrePass.Enums[lead].ContainsKey(member);
                             if (!hasProjectValue && !owner.PrePass.EnumMemberNames(lead).Contains(member, StringComparer.OrdinalIgnoreCase))
@@ -1253,10 +1283,9 @@ public partial class BasicInterpreter : IAntlrErrorListener<IToken>, IAntlrError
                     {
                         if (own && constant.Declaration.Start.TokenIndex >= module.PrePass.EnumDeclaredAt[read.Enum])
                             throw new VBCompileErrorException("Constant expression required");
-                        if (standardReader)
-                            module.PrePass.DeferEnum(read.Enum, read.Member);
-                        else
+                        if (module.HostedControl)
                             throw Unsupported();
+                        module.PrePass.DeferEnum(read.Enum, read.Member);
                         continue;
                     }
                     if (own && kind is not null
@@ -1306,13 +1335,11 @@ public partial class BasicInterpreter : IAntlrErrorListener<IToken>, IAntlrError
                     foreach (var (name, members) in other.PrePass.Enums)
                         if (members.ContainsKey(read.Name))
                         {
-                            if (!own && standardReader && other.Kind == InterpreterModuleKind.Standard)
-                            {
-                                if (!other.PrePass.PrivateEnums.Contains(name))
-                                    module.PrePass.DeferEnum(read.Enum, read.Member);
-                            }
-                            else
+                            var isPrivate = other.PrePass.PrivateEnums.Contains(name);
+                            if (own || other.Kind != InterpreterModuleKind.Standard || module.HostedControl || isPrivate && !standardReader)
                                 throw Unsupported();
+                            if (!isPrivate)
+                                module.PrePass.DeferEnum(read.Enum, read.Member);
                         }
                 }
                 if (read.Refusal is { } refusal) throw refusal;
@@ -1407,16 +1434,18 @@ public partial class BasicInterpreter : IAntlrErrorListener<IToken>, IAntlrError
     // Each module's conditional compilation is applied before it is parsed, so an inactive branch is never parsed, as in
     // vb6.exe, and a directive's error stops the program as it loads (#1112). The text is the parser's alone: the code
     // window and every save keep the module as written.
-    private ModuleInfo BuildModule(string name, InterpreterModuleKind kind, string moduleCode, ExecutionEnvironment env) => ParseStack.Run(() =>
+    private ModuleInfo BuildModule(string name, InterpreterModuleKind kind, string moduleCode, ExecutionEnvironment env,
+        bool hostedControl = false) => ParseStack.Run(() =>
     {
         var pp = new PrePass(env, ExecutionContext.State, allowIndexedLet: kind is InterpreterModuleKind.Standard or InterpreterModuleKind.Class,
             allowIndexedSet: kind == InterpreterModuleKind.Class)
         {
             ObjectModule = kind != InterpreterModuleKind.Standard,
+            HostedControl = hostedControl,
             VbaBitness = compilationConstants.VbaBitness
         };
         pp.Visit(Parse(ConditionalCompiler.Preprocess(moduleCode, compilationConstants, name).Text, name));
-        return new ModuleInfo(name, kind, pp, env);
+        return new ModuleInfo(name, kind, pp, env) { HostedControl = hostedControl };
     });
 
     // The module being parsed, named in a syntax error's message so the person fixes the right file (#759).
@@ -1593,7 +1622,11 @@ public partial class BasicInterpreter : IAntlrErrorListener<IToken>, IAntlrError
             foreach (var m in Modules.All)
                 if (!ReferenceEquals(m, primaryModule) && m.Kind == InterpreterModuleKind.Standard)
                     await RunModuleDeclarations(m);
-            await RunModuleDeclarations(primaryModule);
+            if (primaryModule.Kind == InterpreterModuleKind.Standard)
+                await RunModuleDeclarations(primaryModule);
+            await ResolveObjectModuleEnums();
+            if (primaryModule.Kind != InterpreterModuleKind.Standard)
+                await RunModuleDeclarations(primaryModule);
 
             var statementExecutor = new StatementExecutor(this, rootEnv, primaryModule);
             topLevelExecutor = statementExecutor;
@@ -1693,6 +1726,7 @@ public partial class BasicInterpreter : IAntlrErrorListener<IToken>, IAntlrError
     /// module's Consts are then filled and its arrays sized, so a form reads a module's Public Const as VB6 does, not as
     /// Empty. A form module's declarations are its instance's, and run when the instance is made
     /// (<see cref="RunFormDeclarations"/>); a class's run per instance at New.
+    /// Deferred class and form Enum values belong to the project and are resolved here too (#6510).
     /// </summary>
     public async Task RunModuleDeclarations()
     {
@@ -1705,6 +1739,7 @@ public partial class BasicInterpreter : IAntlrErrorListener<IToken>, IAntlrError
             foreach (var m in Modules.All)
                 if (m.Kind == InterpreterModuleKind.Standard)
                     await RunModuleDeclarations(m);
+            await ResolveObjectModuleEnums();
         }
         finally
         {
@@ -1746,6 +1781,49 @@ public partial class BasicInterpreter : IAntlrErrorListener<IToken>, IAntlrError
         {
             await RunDeclarationItems(module, module.ModuleEnv, moduleDeclarations: true);
             module.DeclarationsRun = true;
+        }
+        finally
+        {
+            module.DeclarationsRunning = false;
+            RunningDeclarations = wasRunning;
+        }
+    }
+
+    private async Task ResolveObjectModuleEnums()
+    {
+        foreach (var module in Modules.All)
+            if (module.Kind != InterpreterModuleKind.Standard)
+                await ResolveObjectModuleEnums(module);
+    }
+
+    // A class's or form's Enum belongs to the project before any instance exists (#6510).
+    internal async Task ResolveObjectModuleEnums(ModuleInfo module)
+    {
+        if (module.PrePass.DeferredEnums.Count == 0)
+            return;
+        if (module.DeclarationsRunning)
+            throw new VBCompileErrorException("Circular dependencies between modules");
+        module.DeclarationsRunning = true;
+        var wasRunning = RunningDeclarations;
+        RunningDeclarations = true;
+        try
+        {
+            var executor = new StatementExecutor(this, module.ModuleEnv, module);
+            foreach (var item in module.PrePass.DeclarationItems)
+            {
+                if (item is VB6Parser.BlockContext block)
+                {
+                    foreach (var statement in block.blockStmt())
+                        if (statement.constStmt() is { } constant)
+                            await executor.VisitConstStmt(constant);
+                }
+                else if (item is VB6Parser.EnumerationStmtContext enumeration)
+                {
+                    await executor.ResolveEnumValues(enumeration);
+                    if (module.PrePass.DeferredEnums.Count == 0)
+                        break;
+                }
+            }
         }
         finally
         {
@@ -1994,6 +2072,7 @@ public partial class BasicInterpreter : IAntlrErrorListener<IToken>, IAntlrError
         RunningDeclarations = true;
         try
         {
+            await ResolveObjectModuleEnums(instance.ClassDef);
             await RunDeclarationItems(instance.ClassDef, instance.InstanceEnv);
             instance.ClassDef.DeclarationsRun = true;
         }

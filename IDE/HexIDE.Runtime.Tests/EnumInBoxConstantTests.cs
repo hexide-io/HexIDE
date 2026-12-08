@@ -270,6 +270,52 @@ public class EnumInBoxConstantTests : BaseVBTestFixture
             .ReplaceLineEndings("\n").Should().Be("Compile error:\n\n" + expected);
     }
 
+    // Measured with vb6.exe SP6 /make, native and p-code, in #6510 and oracle PRs #6509, #6514, #6528 and #6549.
+    [Theory]
+    [InlineData("Q6", "Module2.vbRed", "", "Module2", "Public Const vbRed = 3\n", 3L)]
+    [InlineData("C1", "vbRed", "Private Const vbRed = 3\n", "Module2", "", 3L)]
+    [InlineData("C2", "vbRed", "", "Module2", "Public Const vbRed = 3\n", 3L)]
+    [InlineData("E4", "vbRed", "", "Module2", "Public Enum O\nvbRed = 3\nEnd Enum\n", 3L)]
+    [InlineData("Q7", "VbCompareMethod.vbDatabaseCompare", "", "Module2", "Public Enum VbCompareMethod\nvbDatabaseCompare = 9\nEnd Enum\n", 9L)]
+    [InlineData("Q2c", "VbCompareMethod.vbDatabaseCompare", "", "VbCompareMethod", "Public Const vbDatabaseCompare = 7\n", 7L)]
+    public async Task Class_project_collision_value(string row, string expression, string before, string module, string source, long expected)
+    {
+        await RunModulesAndClasses("Dim obj As Class1\nSet obj = New Class1\nobj.Report\n", [(module, source)],
+            [("Class1", before + Declaration(expression) + "Public Sub Report()\nDebug.Print M, TypeName(M)\nEnd Sub\n")]);
+        debug.Should().Equal([new Vb6Value(expected), new Vb6Value("Long")], row);
+    }
+
+    [Theory]
+    [InlineData("FQ6", "Module2.vbRed", "", "Module2", "Public Const vbRed = 3\n", 3L)]
+    [InlineData("F15", "vbRed", "Private Const vbRed = 3\n", "Module2", "", 3L)]
+    [InlineData("C3", "vbRed", "", "Module2", "Public Const vbRed = 3\n", 3L)]
+    [InlineData("E6", "vbRed", "", "Module2", "Public Enum O\nvbRed = 3\nEnd Enum\n", 3L)]
+    [InlineData("FQ7", "VbCompareMethod.vbDatabaseCompare", "", "Module2", "Public Enum VbCompareMethod\nvbDatabaseCompare = 9\nEnd Enum\n", 9L)]
+    [InlineData("Q2f", "VbCompareMethod.vbDatabaseCompare", "", "VbCompareMethod", "Public Const vbDatabaseCompare = 7\n", 7L)]
+    public async Task Form_project_collision_value(string row, string expression, string before, string module, string source, long expected)
+    {
+        var vb = new BasicInterpreter(new MockStdLib(debug), context, rootEnv,
+            before + Declaration(expression) + "Public Sub Report()\nDebug.Print M, TypeName(M)\nEnd Sub\n",
+            primaryName: "Form1", primaryKind: InterpreterModuleKind.Form, additionalModules: [(module, source)]);
+        var form = vb.NewFormInstance(vb.PrimaryModule);
+        await vb.RunFormDeclarations(form);
+        await vb.RunProcedure(form.ClassDef, form.ClassDef.PrePass.Procedures["Report"], [],
+            form.InstanceEnv, Vb6Value.NewObject(form));
+        debug.Should().Equal([new Vb6Value(expected), new Vb6Value("Long")], row);
+    }
+
+    // Q9 was measured with a standard-module reader only (#4914).
+    [Fact]
+    public async Task Unmeasured_class_qualified_function_stays_refused()
+    {
+        const string expression = "VbCompareMethod.vbDatabaseCompare";
+        var act = () => RunModulesAndClasses("",
+            [("VbCompareMethod", "Public Function vbDatabaseCompare() As Long\nEnd Function\n")],
+            [("Class1", Declaration(expression))]);
+        (await act.Should().ThrowAsync<NotImplementedException>()).Which.Message
+            .Should().Be($"Enum E, member 'M': project name '{expression}' is not implemented (#4914)");
+    }
+
     [Theory]
     [InlineData("Q8", "Module2.vbRed", "Module2", "Public Const vbRed = 3\n", 3L)]
     [InlineData("Q2", "VbCompareMethod.vbDatabaseCompare", "VbCompareMethod", "Public Const vbDatabaseCompare = 7\n", 7L)]

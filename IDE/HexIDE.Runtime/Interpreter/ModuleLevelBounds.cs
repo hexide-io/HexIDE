@@ -184,10 +184,19 @@ internal sealed class ModuleLevelBounds
         // ambiguous, as a bare read anywhere is (ProjectNames).
         // Another module's Public Enum member is a constant too, a class's included (measured, #889: Module2's `colMax` makes
         // `Const K = colMax + 1` 3 and `Dim d(colMax)` 0 To 2, and Class1's `clsA = 40` sizes `Dim d(clsA)` 0 To 40).
+        // A form's Public Enum member is visible too, even before the form is loaded (measured, #6510).
         foreach (var owner in interpreter.Modules.All)
-            if (!ReferenceEquals(owner, module) && owner.Kind == InterpreterModuleKind.Standard
-                && owner.PrePass.HasPendingEnumMember(name))
+        {
+            if (ReferenceEquals(owner, module))
+                continue;
+            var standard = owner.Kind == InterpreterModuleKind.Standard;
+            if (!owner.PrePass.HasPendingEnumMember(name, publicOnly: !standard))
+                continue;
+            if (standard)
                 await interpreter.RunModuleDeclarations(owner);
+            else
+                await interpreter.ResolveObjectModuleEnums(owner);
+        }
         ModuleInfo? exporter = null;
         var isConst = false;
         long? exported = null;
@@ -196,10 +205,9 @@ internal sealed class ModuleLevelBounds
             if (ReferenceEquals(other, module))
                 continue;
             long? theirMember = null;
-            if (other.Kind is InterpreterModuleKind.Standard or InterpreterModuleKind.Class)
-                foreach (var (enumName, members) in other.PrePass.Enums)
-                    if (!other.PrePass.PrivateEnums.Contains(enumName) && members.TryGetValue(name, out var value))
-                        theirMember = theirMember is null ? value : throw new VBCompileErrorException("Ambiguous name detected: " + name);
+            foreach (var (enumName, members) in other.PrePass.Enums)
+                if (!other.PrePass.PrivateEnums.Contains(enumName) && members.TryGetValue(name, out var value))
+                    theirMember = theirMember is null ? value : throw new VBCompileErrorException("Ambiguous name detected: " + name);
             var standard = other.Kind == InterpreterModuleKind.Standard;
             var theirConst = standard && other.PrePass.ModuleConsts.TryGetValue(name, out var theirs) && theirs.Public;
             if (theirMember is null && !theirConst && !(standard && other.PrePass.PublicVariables.Contains(name))
