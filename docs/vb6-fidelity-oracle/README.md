@@ -855,6 +855,7 @@ added afterwards.
 - [A file that lists a windowless control first, saved by VB6's IDE (2026-11-17, #1517, IDE, SP6)](where-vb6s-designer-puts-a-controls-block.md#a-file-that-lists-a-windowless-control-first-saved-by-vb6s-ide-2026-11-17-1517-ide-sp6)
 - [A control VB6 knows and HexIDE carries stacks with the rest (2026-10-23, #1498, design-time, IDE, release build)](a-control-vb6-knows-and-hexide-carries-stacks-with-the-rest.md#a-control-vb6-knows-and-hexide-carries-stacks-with-the-rest-2026-10-23-1498-design-time-ide-release-build)
 - [Where VB6 puts a pasted OCX control: at the back (2026-12-08, #6515, design-time, IDE, SP6)](where-vb6-puts-a-pasted-ocx-control.md#where-vb6-puts-a-pasted-ocx-control-at-the-back-2026-12-08-6515-design-time-ide-sp6)
+- [What a Delete, a cut and an Undo do to the TabIndexes, and where an undone control goes (2026-12-08, #6520, design-time, IDE, SP6)](what-a-delete-a-cut-and-an-undo-do-to-tabindexes.md#what-a-delete-a-cut-and-an-undo-do-to-the-tabindexes-and-where-an-undone-control-goes-2026-12-08-6520-design-time-ide-sp6)
 - [Static (2026-10-23, #1491)](static.md#static-2026-10-23-1491)
 - [A Let into an object variable (2026-10-23, #1493)](a-let-into-an-object-variable.md#a-let-into-an-object-variable-2026-10-23-1493)
 - [An unset Function of an object type returns Nothing (2026-11-18, #4622, SP6)](a-let-into-an-object-variable.md#an-unset-function-of-an-object-type-returns-nothing-2026-11-18-4622-sp6)
