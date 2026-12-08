@@ -252,6 +252,9 @@ text came from is unknown.
 **The rule these rows fit:**
 - six significant digits, with trailing zeros dropped;
 - exponent form when the value is below 0.001, or 1,000,000 or more, and fixed otherwise;
+  - **Corrected 2026-12-08 (#6570):** "fixed otherwise" doesn't hold from 100,000 up. VB6 writes `Max = 100000` as
+    `1.00000e5`, and 99999.2 as `9.99992e4`. The notation follows the value rounded to five digits. See
+    [How VB6's save writes a large Single](how-vb6s-save-writes-a-large-single.md#how-vb6s-save-writes-a-large-single-the-notation-follows-five-digits-the-mantissa-six-2026-12-08-6570-ide-sp6).
 - the exponent written with a lowercase `e`, a minus sign when it's negative, and no plus sign or leading zeros.
 
 That isn't C's `%g`, which writes 0.0005 as `0.0005` and an exponent with a sign and two digits, as `1e+06`.
