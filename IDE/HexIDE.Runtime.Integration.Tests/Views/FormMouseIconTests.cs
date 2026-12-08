@@ -194,21 +194,313 @@ public class FormMouseIconTests
         RunForm("Set MouseIcon = LoadPicture()").Errors.Should().BeEmpty();
 
     [AvaloniaFact]
-    public void A_saved_MouseIcon_can_be_replaced_by_the_program()
+    public void A_saved_MouseIcon_can_be_replaced_by_the_program_without_changing_the_saved_record()
     {
+        var record = PictureRecord(File.ReadAllBytes(PicturePath("x.ico")));
         var run = RunForm("Set MouseIcon = LoadPicture(): Debug.Print MouseIcon.Type & \"|\" & MouseIcon.Handle",
-            savedMouseIcon: true);
+            savedMouseIcon: true, savedRecord: record);
         run.Errors.Should().BeEmpty();
         run.Printed.Should().Equal("0|0");
+        var (text, companion) = new FormSerializer().Serialize(run.Form, "Form1.frm");
+        text.Should().MatchRegex("""(?m)^ +MouseIcon *= *"Form1\.frx":0000\r?$""");
+        companion.Should().Equal(record);
+    }
+
+    // VB6 SP6 native/p-code: https://github.com/hexide-io/HexIDE/pull/6524 (S1, S3).
+    [AvaloniaTheory]
+    [InlineData(null)]
+    [InlineData("128:1,96:1,64:1,48:1,32:1")]
+    public void A_saved_MouseIcon_reads_as_one_icon_picture(string? cursor)
+    {
+        var run = RunForm("""
+            Debug.Print MouseIcon.Type & "|" & MouseIcon.Width & "|" & MouseIcon.Height
+            Debug.Print MouseIcon Is MouseIcon
+            """, savedMouseIcon: true, savedImage: cursor is null ? null : LoadPictureFileTests.Cursor(cursor));
+        run.Errors.Should().BeEmpty();
+        run.Printed.Should().Equal("3|847|847", "True");
+    }
+
+    // S2 was measured in #6524. HexIDE still refuses its 4-bit cursor via LoadPicture (#6525).
+    [AvaloniaFact]
+    public void A_saved_colour_cursor_keeps_the_LoadPicture_refusal()
+    {
+        var run = RunForm("Debug.Print MouseIcon.Type", savedMouseIcon: true, savedImage: LoadPictureFileTests.Cursor("32:4"));
+        run.Errors.Should().ContainSingle().Which.Should().BeOfType<NotImplementedException>()
+            .Which.Message.Should().Be("This LoadPicture cursor image is not implemented (#6525)");
+    }
+
+    [AvaloniaFact]
+    public void A_saved_MousePointer_reads_99_before_any_MouseIcon_assignment()
+    {
+        var run = RunForm("Debug.Print CStr(MousePointer)", savedMouseIcon: true);
+        run.Errors.Should().BeEmpty();
+        run.Printed.Should().Equal("99");
     }
 
     [AvaloniaTheory]
-    [InlineData(false)]
     [InlineData(true)]
+    [InlineData(false)]
     public void Reading_a_saved_MouseIcon_before_assignment_stays_refused(bool missingCompanion) =>
-        RunForm("Debug.Print MouseIcon.Type", savedMouseIcon: true, missingCompanion: missingCompanion).Errors.Should().ContainSingle()
+        RunForm("Debug.Print MouseIcon.Type", savedMouseIcon: true, missingCompanion: missingCompanion, savedRecord: [1, 0, 0, 0, 1])
+            .Errors.Should().ContainSingle()
             .Which.Should().BeOfType<NotImplementedException>().Which.Message
-            .Should().Match("Reading Form1's *MouseIcon* is not implemented*");
+            .Should().Be("Reading Form1's saved MouseIcon is not implemented before the program sets it (#6489)");
+
+    [AvaloniaFact]
+    public void A_saved_bitmap_record_stays_refused() =>
+        RunForm("Debug.Print MouseIcon.Type", savedMouseIcon: true, savedImage: File.ReadAllBytes(PicturePath("x24.bmp")))
+            .Errors.Should().ContainSingle().Which.Should().BeOfType<NotImplementedException>()
+            .Which.Message.Should().Contain("#6489");
+
+    // Oracle PR #6524 measured these on a Form only. An MDIForm's MouseIcon was measured for an empty picture, an icon,
+    // a bitmap and Nothing (oracle PR #6569), so its saved read and the other assignments stay refused (#5313).
+    [AvaloniaFact]
+    public void An_MDI_forms_saved_MouseIcon_stays_refused() =>
+        RunForm("Debug.Print MouseIcon.Type", savedMouseIcon: true, mdi: true)
+            .Errors.Should().ContainSingle()
+            .Which.Should().BeOfType<NotImplementedException>().Which.Message
+            .Should().Be("Reading Form1's saved MouseIcon is not implemented before the program sets it (#6489)");
+
+    [AvaloniaTheory]
+    [InlineData("MouseIcon = \"abc\"")]
+    [InlineData("Dim v As Variant: v = 5: MouseIcon = v")]
+    public void An_MDI_forms_unmeasured_MouseIcon_assignment_stays_refused(string assignment) =>
+        RunForm(assignment, mdi: true)
+            .Errors.Should().ContainSingle()
+            .Which.Should().BeOfType<NotImplementedException>().Which.Message
+            .Should().Be("This Form.MouseIcon assignment is unmeasured (#6489)");
+
+    // VB6 SP6 native/p-code: https://github.com/hexide-io/HexIDE/pull/6524 (V1, V2).
+    [AvaloniaTheory]
+    [InlineData("Set MouseIcon")]
+    [InlineData("MouseIcon")]
+    public void A_PictureBox_gives_MouseIcon_a_new_icon_picture(string target)
+    {
+        var run = RunForm($"""
+            Dim p As Picture, p2 As Picture
+            Set p = LoadPicture($ICON$)
+            Set p2 = LoadPicture($ICON$)
+            Set MouseIcon = p
+            Set Picture1.Picture = p2
+            {target} = Picture1
+            Debug.Print MouseIcon.Type & "|" & MouseIcon.Width & "|" & MouseIcon.Height
+            Debug.Print (MouseIcon Is p) & "|" & (MouseIcon Is p2) & "|" & (MouseIcon Is Picture1.Picture)
+            """);
+        run.Errors.Should().BeEmpty();
+        run.Printed.Should().Equal("3|847|847", "False|False|False");
+    }
+
+    // W1, W2, W5 in oracle PR #6524. Native Handle is unavailable on nonempty pictures (#2626).
+    [AvaloniaTheory]
+    [InlineData("Set MouseIcon", "Picture1")]
+    [InlineData("MouseIcon", "Picture1")]
+    [InlineData("Set MouseIcon", "Image1")]
+    public void A_picture_control_gives_MouseIcon_a_new_cursor_picture(string target, string control)
+    {
+        using var files = new LoadPictureFileTests.Pictures();
+        var cursor = CursorPath(files);
+        var run = RunForm($"""
+            Dim p As Picture
+            Set p = LoadPicture($ICON$)
+            Set MouseIcon = p
+            Set {control}.Picture = LoadPicture({cursor})
+            {target} = {control}
+            Debug.Print MouseIcon.Type & "|" & MouseIcon.Width & "|" & MouseIcon.Height
+            Debug.Print (MouseIcon Is p) & "|" & (MouseIcon Is {control}.Picture)
+            """);
+        run.Errors.Should().BeEmpty();
+        run.Printed.Should().Equal("3|1270|1270", "False|False");
+    }
+
+    // Oracle PR #6524, W3.
+    [AvaloniaFact]
+    public void A_PictureBox_with_a_bitmap_raises_380_and_keeps_the_icon()
+    {
+        var run = RunForm("""
+            Dim p As Picture
+            Set p = LoadPicture($ICON$)
+            Set MouseIcon = p
+            Set Picture1.Picture = LoadPicture($BITMAP$)
+            On Error Resume Next
+            Set MouseIcon = Picture1
+            Debug.Print Err.Number & "|" & Err.Description
+            Debug.Print MouseIcon Is p
+            """);
+        run.Errors.Should().BeEmpty();
+        run.Printed.Should().Equal("380|Invalid property value", "True");
+    }
+
+    // Oracle PR #6524, W4.
+    [AvaloniaFact]
+    public void A_PictureBox_with_an_empty_picture_gives_MouseIcon_a_new_empty_picture()
+    {
+        var run = RunForm("""
+            Set MouseIcon = LoadPicture($ICON$)
+            Set Picture1.Picture = LoadPicture()
+            Set MouseIcon = Picture1
+            Debug.Print MouseIcon.Type & "|" & MouseIcon.Handle & "|" & (MouseIcon Is Picture1.Picture)
+            """);
+        run.Errors.Should().BeEmpty();
+        run.Printed.Should().Equal("0|0|False");
+    }
+
+    [AvaloniaFact]
+    public void A_cursor_picture_copied_to_MouseIcon_keeps_its_SavePicture_refusal()
+    {
+        using var files = new LoadPictureFileTests.Pictures();
+        var output = files.PathFor("saved.ico");
+        var run = RunForm($"""
+            Set Picture1.Picture = LoadPicture({CursorPath(files)})
+            Set MouseIcon = Picture1
+            SavePicture MouseIcon, {LoadPictureFileTests.Literal(output)}
+            """);
+        run.Errors.Should().ContainSingle().Which.Should().BeOfType<NotImplementedException>()
+            .Which.Message.Should().Be(PictureWriter.Unmeasured().Message);
+        File.Exists(output).Should().BeFalse();
+    }
+
+    // Oracle PR #6524, W6, V4, W7 and W8.
+    [AvaloniaTheory]
+    [InlineData("Set MouseIcon = Command1", null, false)]
+    [InlineData("MouseIcon = Command1", null, false)] // #6489 applies W6's result to Let too.
+    [InlineData("Set MouseIcon = x", "Class1", false)]
+    [InlineData("Set MouseIcon = x", "Class2", true)]
+    [InlineData("MouseIcon = x", "Class2", true)]
+    public void A_CommandButton_or_project_class_raises_13_without_reading_a_default_member(
+        string assignment, string? className, bool hasDefault)
+    {
+        using var files = new LoadPictureFileTests.Pictures();
+        var run = RunForm($"""
+            Dim p As Picture
+            Set p = LoadPicture($ICON$)
+            Set MouseIcon = p
+            {(className is null ? "" : $"Dim x As New {className}")}
+            On Error Resume Next
+            {assignment}
+            Debug.Print Err.Number & "|" & Err.Description
+            Debug.Print MouseIcon Is p
+            """, className: className, classCode: hasDefault ? $"""
+                Public Property Get Pic() As Picture
+                Attribute Pic.VB_UserMemId = 0
+                    Debug.Print "Default member read"
+                    Set Pic = LoadPicture({CursorPath(files)})
+                End Property
+                """ : "");
+        run.Errors.Should().BeEmpty();
+        run.Printed.Should().Equal("13|Type mismatch", "True");
+    }
+
+    // Oracle PR #6524, V5, V6, V11 and V12.
+    [AvaloniaTheory]
+    [InlineData("\"abc\"")]
+    [InlineData("5")]
+    [InlineData("Empty")]
+    [InlineData("Null")]
+    public void A_scalar_Variant_raises_424_and_keeps_the_icon(string value)
+    {
+        var run = RunForm($"""
+            Dim p As Picture, v As Variant
+            Set p = LoadPicture($ICON$)
+            Set MouseIcon = p
+            v = {value}
+            On Error Resume Next
+            MouseIcon = v
+            Debug.Print Err.Number & "|" & Err.Description
+            Debug.Print MouseIcon Is p
+            """);
+        run.Errors.Should().BeEmpty();
+        run.Printed.Should().Equal("424|Object required", "True");
+    }
+
+    // Oracle PR #6524, the four compile checks.
+    [AvaloniaTheory]
+    [InlineData("\"abc\"")]
+    [InlineData("5")]
+    [InlineData("s")]
+    [InlineData("n")]
+    public void A_literal_or_typed_scalar_reports_the_compile_error(string value)
+    {
+        var run = RunForm($"""
+            Dim s As String, n As Long
+            Set MouseIcon = LoadPicture($ICON$)
+            On Error Resume Next
+            MouseIcon = {value}
+            Debug.Print "Continued"
+            """);
+        run.Errors.Should().ContainSingle().Which.Should().BeOfType<VBCompileErrorException>()
+            .Which.Message.ReplaceLineEndings("\n").Should().Be("Compile error:\n\nType mismatch");
+        run.Printed.Should().BeEmpty();
+    }
+
+    // Oracle PR #6524, V13.
+    [AvaloniaFact]
+    public void A_Variant_holding_a_picture_keeps_its_reference()
+    {
+        using var files = new LoadPictureFileTests.Pictures();
+        var run = RunForm($"""
+            Dim p As Picture, v As Variant
+            Set MouseIcon = LoadPicture($ICON$)
+            Set p = LoadPicture({CursorPath(files)})
+            Set v = p
+            MouseIcon = v
+            Debug.Print MouseIcon.Type & "|" & MouseIcon.Width & "|" & MouseIcon.Height
+            Debug.Print MouseIcon Is p
+            """);
+        run.Errors.Should().BeEmpty();
+        run.Printed.Should().Equal("3|1270|1270", "True");
+    }
+
+    // Oracle PR #6524, V7 and V8.
+    [AvaloniaTheory]
+    [InlineData("x.jpg")]
+    [InlineData("x.gif")]
+    public void A_JPEG_or_GIF_raises_380_and_keeps_the_icon(string file)
+    {
+        var run = RunForm($"""
+            Dim p As Picture
+            Set p = LoadPicture($ICON$)
+            Set MouseIcon = p
+            On Error Resume Next
+            Set MouseIcon = LoadPicture({LoadPictureFileTests.Literal(PicturePath(file))})
+            Debug.Print Err.Number & "|" & Err.Description
+            Debug.Print MouseIcon Is p
+            """);
+        run.Errors.Should().BeEmpty();
+        run.Printed.Should().Equal("380|Invalid property value", "True");
+    }
+
+    [AvaloniaTheory]
+    [InlineData("n + 1")]
+    [InlineData("x.Number()")]
+    [InlineData("x.Anything()")]
+    [InlineData("v")]
+    public void Unmeasured_scalar_expressions_and_Variant_arrays_stay_refused(string value)
+    {
+        var run = RunForm($"""
+            Dim n As Long, x As New Class1, v As Variant
+            v = Array(5)
+            MouseIcon = {value}
+            """, className: "Class1", classCode: """
+                Public Function Number() As Long
+                    Number = 5
+                End Function
+
+                Public Function Anything() As Variant
+                    Anything = 5
+                End Function
+                """);
+        run.Errors.Should().ContainSingle().Which.Should().BeOfType<NotImplementedException>()
+            .Which.Message.Should().Be("This Form.MouseIcon assignment is unmeasured (#6489)");
+    }
+
+    private static string CursorPath(LoadPictureFileTests.Pictures files) =>
+        LoadPictureFileTests.Literal(files.Write("image.cur", LoadPictureFileTests.Cursor("48:1,64:1")));
+
+    private static string PicturePath(string name) =>
+        Path.Combine(RepoTree.Root(), "IDE", "HexIDE.Runtime.Integration.Tests", "TestData", "SavePicture", name);
+
+    private static byte[] PictureRecord(byte[] image) =>
+        [.. BitConverter.GetBytes(image.Length + 8), 0x6C, 0x74, 0, 0, .. BitConverter.GetBytes(image.Length), .. image];
 
     [AvaloniaFact]
     public void Set_Picture_on_the_form_stays_refused() =>
@@ -221,46 +513,68 @@ public class FormMouseIconTests
         public void LogError(string _) { }
     }
 
-    private sealed record FormRun(List<string> Printed, List<Exception> Errors);
+    private sealed record FormRun(FormDefinition Form, List<string> Printed, List<Exception> Errors);
 
-    private static FormRun RunForm(string body, string? form2Body = null, bool savedMouseIcon = false, bool missingCompanion = false)
+    private static FormRun RunForm(string body, string? form2Body = null, bool savedMouseIcon = false,
+        bool missingCompanion = false, byte[]? savedImage = null, byte[]? savedRecord = null,
+        string? className = null, string classCode = "", bool mdi = false)
     {
         var project = new ProjectDefinition(VBProjectType.EXE, "P");
-        var pictures = Path.Combine(RepoTree.Root(), "IDE", "HexIDE.Runtime.Integration.Tests", "TestData", "SavePicture");
-        string Literal(string name) => "\"" + Path.Combine(pictures, name).Replace("\"", "\"\"") + "\"";
-        FormDefinition AddForm(string name, string code, bool saveMouseIcon = false)
+        if (className is not null)
         {
-            var savedProperty = saveMouseIcon ? """MouseIcon = "Form1.frx":0000""" : "";
+            var module = new ModuleDefinition(project, className, ModuleKind.ClassModule);
+            module.UpdateCode(classCode.ReplaceLineEndings("\r\n"));
+            project.AddModule(module);
+        }
+        string Literal(string name) => LoadPictureFileTests.Literal(PicturePath(name));
+        FormDefinition AddForm(string name, string code, bool saveMouseIcon = false, bool mdiForm = false)
+        {
+            var savedProperties = saveMouseIcon ? """
+                MouseIcon = "Form1.frx":0000
+                   MousePointer = 99
+                """ : "";
+            // An MDIForm holds no Image or CommandButton, and #5313 refuses one saved with controls.
+            var controls = mdiForm ? "" : """
+                   Begin VB.PictureBox Picture1
+                      Width = 600
+                      Height = 600
+                   End
+                   Begin VB.Image Image1
+                      Width = 600
+                      Height = 600
+                   End
+                   Begin VB.CommandButton Command1
+                      Width = 600
+                      Height = 375
+                   End
+                """;
             var source = $"""
                 VERSION 5.00
-                Begin VB.Form {name}
+                Begin VB.{(mdiForm ? "MDIForm" : "Form")} {name}
                    Caption = "{name}"
                    ClientWidth = 3000
                    ClientHeight = 1500
-                   {savedProperty}
+                   {savedProperties}
+                {controls}
                 End
                 Attribute VB_Name = "{name}"
                 Option Explicit
-                Private Sub Form_Load()
+                Private Sub {(mdiForm ? "MDIForm" : "Form")}_Load()
                 {code}
                 End Sub
                 """;
             Dictionary<int, byte[]>? records = null;
             if (saveMouseIcon && !missingCompanion)
-            {
-                var icon = File.ReadAllBytes(Path.Combine(pictures, "x.ico"));
-                records = new() { [0] = [.. BitConverter.GetBytes(icon.Length + 8), 0x6C, 0x74, 0, 0,
-                    .. BitConverter.GetBytes(icon.Length), .. icon] };
-            }
+                records = new() { [0] = savedRecord ?? PictureRecord(savedImage ?? File.ReadAllBytes(PicturePath("x.ico"))) };
             var form = new FormDeserializer().Deserialize(project, source.ReplaceLineEndings("\r\n"), new NullSink(), records)!;
             project.AddForm(form);
             return form;
         }
         if (form2Body is not null)
             AddForm("Form2", form2Body);
-        var form1 = AddForm("Form1", body.Replace("$ICON$", Literal("x.ico")).Replace("$BITMAP$", Literal("x24.bmp")), savedMouseIcon);
+        var form1 = AddForm("Form1", body.Replace("$ICON$", Literal("x.ico")).Replace("$BITMAP$", Literal("x24.bmp")), savedMouseIcon, mdi);
 
-        var run = new FormRun([], []);
+        var run = new FormRun(form1, [], []);
         void Faulted(VBWindowContext _, Exception e) => run.Errors.Add(e);
         void RuntimeError(VBWindowContext _, VBRunTimeException e) => run.Errors.Add(e);
         void CompileError(VBWindowContext _, VBCompileErrorException e) => run.Errors.Add(e);
