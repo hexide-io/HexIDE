@@ -11,6 +11,7 @@ internal sealed class PanelPicture : ICSharpProxy, ICSharpPropertyBag
     internal static ReadOnlySpan<byte> PersistenceClsid => [0x04, 0x52, 0xe3, 0x0b, 0x91, 0x8f, 0xce, 0x11,
         0x9d, 0xe3, 0x00, 0xaa, 0x00, 0x4b, 0xb8, 0x51];
     internal const uint PersistenceTag = 0x746c;
+    internal const string UnimplementedCursorImage = "This LoadPicture cursor image is not implemented (#6525)";
 
     private readonly Lazy<Bitmap?> bitmap;
 
@@ -50,6 +51,9 @@ internal sealed class PanelPicture : ICSharpProxy, ICSharpPropertyBag
             using (decoded) return decoded.CreateScaledBitmap(new Avalonia.PixelSize(32, 32));
         });
     }
+
+    // Give another owner its own Picture identity and flags while sharing the same image.
+    internal PanelPicture Copy() => (PanelPicture)MemberwiseClone();
 
     internal static PanelPicture FromRecord(byte[] record)
     {
@@ -146,7 +150,7 @@ internal sealed class PanelPicture : ICSharpProxy, ICSharpPropertyBag
 
     private static byte[] LoadPictureIcon(byte[] file, bool cursor)
     {
-        static NotImplementedException UnsupportedCursor() => new("This LoadPicture cursor image is not implemented (#6525)");
+        static NotImplementedException UnsupportedCursor() => new(UnimplementedCursorImage);
         var selected = SelectIconEntry(file);
         if (selected < 0) return cursor ? throw UnsupportedCursor() : file;
         var size = (int)BitConverter.ToUInt32(file, selected + 8);

@@ -2710,6 +2710,21 @@ public partial class StatementExecutor : VB6Visitor<Task<ControlFlow>>, Debuggin
         return false;
     }
 
+    // Fixed and Variant typing can propagate through expressions. #6489 measures literals and variable reads here.
+    private bool IsDirectMouseIconOperand(string name, VB6Parser.ValueStmtContext expression)
+    {
+        if (!FormMembers.IsMouseIcon(name))
+            return false;
+        if (expression is VB6Parser.VsLiteralContext)
+            return true;
+        var state = interpreter.ExecutionContext.State;
+        return expression is VB6Parser.VsICSContext call
+            && call.implicitCallStmt_InStmt().iCS_S_VariableOrProcedureCall() is { } variable
+            && variable.dictionaryCallStmt() is null
+            && currentEnv.TryGetVariableLocation(variable.ambiguousIdentifier().CachedText(), out var slot)
+            && !state.IsConstant(slot) && !state.IsReadOnly(slot);
+    }
+
     // These panel puts have their own conversion rules, before the general Let-value coercion (#4882).
     private async Task<bool> TryStorePanelLet(VB6Parser.LetStmtContext context, Vb6Value value)
     {
@@ -3169,8 +3184,9 @@ public partial class StatementExecutor : VB6Visitor<Task<ControlFlow>>, Debuggin
                 if (FormMembers.TryBare(interpreter.ExecutionContext, currentEnv, identifier, out var form, out var formMember)
                     && !formMember.IsMethod)
                 {
-                    await interpreter.Loading((Form: form, Name: identifier, Member: formMember, Value: value),
-                        static s => FormMembers.Write(s.Form, s.Name, s.Member, s.Value));
+                    var direct = IsDirectMouseIconOperand(identifier, context.valueStmt());
+                    await interpreter.Loading((Form: form, Name: identifier, Member: formMember, Value: value, Direct: direct),
+                        static s => FormMembers.Write(s.Form, s.Name, s.Member, s.Value, s.Direct));
                     return default;
                 }
                 // VB6 creates an undeclared variable on first use — a procedure-local Variant, Empty, fresh
@@ -3442,8 +3458,9 @@ public partial class StatementExecutor : VB6Visitor<Task<ControlFlow>>, Debuggin
                 if (vobj.ClassDef.Kind == InterpreterModuleKind.Form && FormMembers.IsMember(vobj, fieldName, out var formMember)
                     && !formMember.IsMethod)
                 {
-                    await interpreter.Loading((Form: vobj, Name: fieldName, Member: formMember, Value: value),
-                        static s => FormMembers.Write(s.Form, s.Name, s.Member, s.Value));
+                    var direct = IsDirectMouseIconOperand(fieldName, context.valueStmt());
+                    await interpreter.Loading((Form: vobj, Name: fieldName, Member: formMember, Value: value, Direct: direct),
+                        static s => FormMembers.Write(s.Form, s.Name, s.Member, s.Value, s.Direct));
                     return default;
                 }
                 if (vobj.ClassDef.Kind == InterpreterModuleKind.Form
@@ -4628,8 +4645,9 @@ public partial class StatementExecutor : VB6Visitor<Task<ControlFlow>>, Debuggin
                     }
                     if (FormMembers.IsIconProperty(id))
                     {
-                        await interpreter.Loading((Form: form, Name: id, Value: value),
-                            static s => FormMembers.WriteIconProperty(s.Form, s.Name, s.Value));
+                        var direct = IsDirectMouseIconOperand(id, context.valueStmt());
+                        await interpreter.Loading((Form: form, Name: id, Value: value, Direct: direct),
+                            static s => FormMembers.WriteIconProperty(s.Form, s.Name, s.Value, s.Direct));
                         return default;
                     }
                     if (id.Equals("ActiveControl", StringComparison.OrdinalIgnoreCase))
@@ -4985,8 +5003,9 @@ public partial class StatementExecutor : VB6Visitor<Task<ControlFlow>>, Debuggin
             {
                 if (targetObj.ClassDef.Kind == InterpreterModuleKind.Form && FormMembers.IsIconProperty(fieldName))
                 {
-                    await interpreter.Loading((Form: targetObj, Name: fieldName, Value: value),
-                        static s => FormMembers.WriteIconProperty(s.Form, s.Name, s.Value));
+                    var direct = IsDirectMouseIconOperand(fieldName, context.valueStmt());
+                    await interpreter.Loading((Form: targetObj, Name: fieldName, Value: value, Direct: direct),
+                        static s => FormMembers.WriteIconProperty(s.Form, s.Name, s.Value, s.Direct));
                     return default;
                 }
                 // #4448 supplies Set Me.Font from a shared font. Other built-in object properties

@@ -692,14 +692,32 @@ the first image at its own dimensions, following [#4748](https://github.com/hexi
 and [the measurements in PR #4837](https://github.com/hexide-io/HexIDE/pull/4837). A selected PNG image or
 a BITMAPINFOHEADER image missing its AND mask at any depth SHALL raise trappable 481 regardless of
 image-size/resolution header fields. Only the selected image SHALL undergo these checks.
-Saved pictures, SSTab pictures and resource groups SHALL retain their existing decoding paths.
+Saved pictures other than a form's `MouseIcon`, SSTab pictures and resource groups SHALL retain their
+existing decoding paths.
 
 For CUR files, `LoadPicture` SHALL take the first 32×32 directory entry, or the first entry when none is
 32×32. A selected 1-bit DIB SHALL return a Type 3 icon picture at the image's own dimensions, following
 [the VB6 SP6 measurements in PR #6524](https://github.com/hexide-io/HexIDE/pull/6524). Colour and PNG
-cursor images, cursor pictures in saved records and `SavePicture` of a cursor picture SHALL refuse as
-not implemented (#6525). So SHALL a selected 1-bit image shorter than its header says, where VB6's answer is
-unmeasured. An animated cursor file SHALL raise trappable 481.
+cursor images, cursor pictures in saved records other than a form's `MouseIcon`, and `SavePicture` of a
+cursor picture SHALL refuse as not implemented (#6525). So SHALL a selected 1-bit image shorter than its
+header says, where VB6's answer is unmeasured. An animated cursor file SHALL raise trappable 481.
+
+A form's saved `MouseIcon` SHALL read an ICO or CUR held whole in a length-prefixed StdPicture record
+using the `LoadPicture` decoding path (#6489, [VB6 SP6 measurements in PR #6524](https://github.com/hexide-io/HexIDE/pull/6524)).
+The form SHALL keep the returned icon picture for subsequent reads. A missing record, another record
+layout or a non-icon picture SHALL refuse as not implemented (#6489). The cursor refusal SHALL keep #6525.
+
+#### Scenario: A form reads its saved icon before assignment
+
+- **WHEN** a form's saved MouseIcon holds a 32×32 icon in the measured record layout (S1)
+- **THEN** MouseIcon reports Type 3 and Width and Height 847 HiMetric
+- **AND** `MouseIcon Is MouseIcon` is True
+
+#### Scenario: A form reads its saved 1-bit cursor before assignment
+
+- **WHEN** a form's saved MouseIcon holds a CUR with several 1-bit images including a 32×32 image (S3)
+- **THEN** MouseIcon reports Type 3 and Width and Height 847 HiMetric for the selected 32×32 image
+- **AND** `MouseIcon Is MouseIcon` is True
 
 #### Scenario: A cursor contains two 1-bit images and neither is 32×32
 

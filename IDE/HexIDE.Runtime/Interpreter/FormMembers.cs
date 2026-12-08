@@ -1,5 +1,7 @@
 using System;
 using System.Collections.Generic;
+using System.Linq;
+using HexIDE.Imaging;
 using HexIDE.Runtime.AvaloniaInterop;
 using HexIDE.Runtime.Components;
 using HexIDE.Runtime.Running;
@@ -115,9 +117,10 @@ internal static class FormMembers
             // can't be read here, refuse rather than guess.
             if (FormRoot.View(window)?.Context.FormDefinition is not { } definition)
                 throw new NotImplementedException($"Reading {form.ClassName}'s MouseIcon is not implemented without its form file (#6489)");
-            if (VBLoader.FormComponentOf(definition).GetPropertyOrDefault(FormDeserializer.SavedMouseIconLineProperty))
-                throw new NotImplementedException($"Reading {form.ClassName}'s saved MouseIcon is not implemented before the program sets it (#6489)");
-            return new Vb6Value(form.FormMouseIconPicture ??= new PanelPicture([]) { EmptyHandleMeasured = true });
+            var root = VBLoader.FormComponentOf(definition);
+            return new Vb6Value(form.FormMouseIconPicture = root.GetPropertyOrDefault(FormDeserializer.SavedMouseIconLineProperty)
+                ? ReadSavedMouseIcon(form, root)
+                : new PanelPicture([]) { EmptyHandleMeasured = true });
         }
         // A form's Name is its module's, read-only at run time: no property of the window holds it.
         if (IsName(name))
@@ -144,7 +147,8 @@ internal static class FormMembers
     /// Assign a property of the form: VB6's compile error where the member has no let, and not implemented where VB6 can
     /// set it and HexIDE can't.
     /// </summary>
-    public static void Write(VbObject form, string name, VB6FormMembers.Member member, Vb6Value value)
+    public static void Write(VbObject form, string name, VB6FormMembers.Member member, Vb6Value value,
+        bool directMouseIconOperand = false)
     {
         // VB6 raises 382 for it through an Object, the only way a program it compiles can assign it; early-bound, it refuses
         // the statement at compile time (measured, #1431).
@@ -159,7 +163,7 @@ internal static class FormMembers
             return;
         if (IsIconProperty(name))
         {
-            WriteIconProperty(form, name, value);
+            WriteIconProperty(form, name, value, directMouseIconOperand);
             return;
         }
         if (RuntimeScale.TrySet(window, name, value))
@@ -196,14 +200,14 @@ internal static class FormMembers
 
     internal static bool IsIcon(string name) => string.Equals(name, "Icon", StringComparison.OrdinalIgnoreCase);
 
-    private static bool IsMouseIcon(string name) => string.Equals(name, "MouseIcon", StringComparison.OrdinalIgnoreCase);
+    internal static bool IsMouseIcon(string name) => string.Equals(name, "MouseIcon", StringComparison.OrdinalIgnoreCase);
 
     internal static bool IsIconProperty(string name) => IsIcon(name) || IsMouseIcon(name);
 
-    internal static void WriteIconProperty(VbObject form, string name, Vb6Value value)
+    internal static void WriteIconProperty(VbObject form, string name, Vb6Value value, bool directMouseIconOperand = false)
     {
         if (IsMouseIcon(name))
-            WriteMouseIcon(form, value);
+            WriteMouseIcon(form, value, directMouseIconOperand);
         else
             WriteIcon(form, value);
     }
@@ -224,7 +228,29 @@ internal static class FormMembers
         form.FormIconPicture = picture;
     }
 
-    private static void WriteMouseIcon(VbObject form, Vb6Value value)
+    private static PanelPicture ReadSavedMouseIcon(VbObject form, ComponentInstance root)
+    {
+        NotImplementedException Refused() =>
+            new($"Reading {form.ClassName}'s saved MouseIcon is not implemented before the program sets it (#6489)");
+
+        var raw = root.UnknownRawProperties.FirstOrDefault(p => IsMouseIcon(p.Name));
+        // S1–S3 (oracle PR #6524) use a length-prefixed StdPicture containing the whole icon or cursor file.
+        if (raw.Records is not { Count: 1 } records || FrxImageHelper.PicturePayload(records.Values.Single()) is not { } file)
+            throw Refused();
+        if (FrxImageHelper.DetectKind(file) is not (FrxImageHelper.FrxBlobKind.Icon or FrxImageHelper.FrxBlobKind.Cursor))
+            throw Refused();
+        try
+        {
+            return PanelPicture.FromFile(file, loadPicture: true);
+        }
+        catch (Exception e) when (e is VBRunTimeException
+            || e is NotImplementedException && e.Message != PanelPicture.UnimplementedCursorImage)
+        {
+            throw Refused();
+        }
+    }
+
+    private static void WriteMouseIcon(VbObject form, Vb6Value value, bool directOperand)
     {
         if (form.BuiltInMembersFor("MouseIcon") is null)
             throw new NotImplementedException("Setting a form's MouseIcon without a window is not implemented (#6489)");
@@ -232,8 +258,25 @@ internal static class FormMembers
         if (value.Value is VbCollection or VbObject { ClassDef.Kind: InterpreterModuleKind.Form })
             throw new VBRunTimeException(VBStandardError.TypeMismatch);
         var nothing = value.Type == Vb6Value.ValueType.Object && value.Value is null;
-        var picture = nothing ? new PanelPicture([]) : value.Value as PanelPicture
-            ?? throw new NotImplementedException("This Form.MouseIcon assignment is unmeasured (#6489)");
+        var picture = nothing ? new PanelPicture([]) : value.Value as PanelPicture;
+        if (picture is null && directOperand)
+        {
+            // Oracle PR #6524: picture controls supply a copy of Picture. CommandButton and project classes
+            // raise 13, even if a class's default member returns a picture.
+            if (value.Value is VBCommandButton or VbObject { ClassDef: { Kind: InterpreterModuleKind.Class, HostedControl: false } })
+                throw new VBRunTimeException(VBStandardError.TypeMismatch);
+            if (value.Value is Avalonia.Controls.Control control && control is VBPictureBox or VBImage
+                && AvaloniaInteroperability.TryGet(control, VBProperties.PictureProperty, out var source)
+                && source.Value is PanelPicture controlPicture)
+                picture = controlPicture.Copy();
+            if (value.HeldAsVariant && !value.Type.IsArray && value.Type != Vb6Value.ValueType.Object
+                && value.Type != Vb6Value.ValueType.Control && value.Type != Vb6Value.ValueType.CSharpProxyObject)
+                throw new VBRunTimeException(VBStandardError.ObjectRequired);
+            if (value.HasFixedType && (value.Type == Vb6Value.ValueType.String || VbNumeric.IsCoreNumeric(value.Type)))
+                throw new VBCompileErrorException("Type mismatch");
+        }
+        if (picture is null)
+            throw new NotImplementedException("This Form.MouseIcon assignment is unmeasured (#6489)");
         RequireIconOrEmpty(picture);
         if (picture.FileBytes.Length == 0)
             picture.EmptyHandleMeasured = true;
@@ -243,7 +286,7 @@ internal static class FormMembers
     private static void RequireIconOrEmpty(PanelPicture picture)
     {
         if (picture.FileBytes.Length != 0
-            && HexIDE.Imaging.FrxImageHelper.DetectKind(picture.FileBytes) != HexIDE.Imaging.FrxImageHelper.FrxBlobKind.Icon)
+            && FrxImageHelper.DetectKind(picture.FileBytes) != FrxImageHelper.FrxBlobKind.Icon)
             throw new VBRunTimeException(VBStandardError.InvalidPropertyValue);
     }
 
