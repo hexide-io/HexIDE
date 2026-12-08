@@ -2,6 +2,7 @@ using System;
 using System.IO;
 using System.Linq;
 using System.Runtime.InteropServices;
+using System.Threading.Tasks;
 using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Headless;
@@ -10,6 +11,7 @@ using Avalonia.Input;
 using Avalonia.Media;
 using Avalonia.Media.Imaging;
 using Avalonia.Platform;
+using Avalonia.Threading;
 using HexIDE.Runtime.BuiltinControls;
 using HexIDE.Runtime.Interpreter;
 using HexIDE.Integration.Tests;
@@ -87,7 +89,7 @@ public class AnimationDrawingTests : WindowTestFixture
     [InlineData(false, 1)]
     [InlineData(true, 0)]
     [InlineData(true, 1)]
-    public void Draws_background_foreground_and_centered_bands(bool center, int backStyle)
+    public async Task Draws_background_foreground_and_centered_bands(bool center, int backStyle)
     {
         var animation = new VBAnimation { Width = 6, Height = 4 };
         animation.LoadProperties([("Center", new Vb6Value(center)), ("BackStyle", new Vb6Value((long)backStyle)),
@@ -97,6 +99,7 @@ public class AnimationDrawingTests : WindowTestFixture
         {
             animation.Call("Open", [new Vb6Value(path)]);
             animation.Call("Play", [new Vb6Value(1L), new Vb6Value(0L), new Vb6Value(0L)]);
+            await animation.Seeking;
             animation.Measure(new Size(6, 4));
             animation.Arrange(new Rect(0, 0, 6, 4));
             var pixels = Draw(animation, 6, 4);
@@ -110,7 +113,7 @@ public class AnimationDrawingTests : WindowTestFixture
     }
 
     [AvaloniaFact]
-    public void Center_clips_a_larger_frame_without_scaling_it()
+    public async Task Center_clips_a_larger_frame_without_scaling_it()
     {
         var animation = new VBAnimation { Width = 2, Height = 2 };
         animation.LoadProperties([("Center", new Vb6Value(true)), ("BackStyle", new Vb6Value(1L))]);
@@ -119,6 +122,7 @@ public class AnimationDrawingTests : WindowTestFixture
         {
             animation.Call("Open", [new Vb6Value(path)]);
             animation.Call("Play", [new Vb6Value(1L), new Vb6Value(0L), new Vb6Value(0L)]);
+            await animation.Seeking;
             animation.Measure(new Size(2, 2));
             animation.Arrange(new Rect(0, 0, 2, 2));
             Draw(animation, 4, 2).Take(4).Should().Equal(Colors.Red, Colors.Magenta,
@@ -127,37 +131,181 @@ public class AnimationDrawingTests : WindowTestFixture
         finally { animation.Call("Close", []); File.Delete(path); }
     }
 
+    // See "Which frame is left showing" in docs/vb6-fidelity-oracle/in-box-controls-the-animation.md.
     [AvaloniaFact]
-    public void Rendered_frame_follows_Play_ranges_ticks_and_Stop()
+    public async Task Rendered_frame_follows_Play_ranges_ticks_and_Stop()
     {
         var animation = new VBAnimation { Width = 1, Height = 2 };
         animation.LoadProperties([("BackStyle", new Vb6Value(1L))]);
-        var path = Path.Combine(Path.GetTempPath(), Guid.NewGuid() + ".avi");
-        File.WriteAllBytes(path, AnimationRuntimeTests.Avi(24, 0,
-            Enumerable.Range(0, 10).Select(n => new byte[] { (byte)(n * 20), 0, 255, 0, (byte)(n * 20), 0, 255, 0 }).ToArray()));
+        var path = NumberedClip();
         try
         {
             animation.Call("Open", [new Vb6Value(path)]);
             animation.Measure(new Size(1, 2));
             animation.Arrange(new Rect(0, 0, 1, 2));
-            void Play(long count, long start, long end) => animation.Call("Play",
-                [new Vb6Value(count), new Vb6Value(start), new Vb6Value(end)]);
-            void Frame(int index) => Draw(animation, 1, 2)[0].Should().Be(Color.FromRgb(255, 0, (byte)(index * 20)));
-            Play(1, 3, 3); Frame(3);
-            Play(1, 9, 9); Frame(9);
-            Play(1, 20, 20); Frame(9);
-            Play(1, 5, 2); animation.AdvanceFrame(); Frame(5);
-            Play(1, 0, -1);
+            async Task PlayRange(long count, long start, long end)
+            {
+                Play(animation, count, start, end);
+                await animation.Seeking;
+            }
+            void Frame(int index) => Draw(animation, 1, 2)[0].Should().Be(FrameColor(index));
+            await PlayRange(1, 3, 3); Frame(3);
+            await PlayRange(1, 9, 9); Frame(9);
+            await PlayRange(1, 20, 20); Frame(9);
+            await PlayRange(1, 5, 2); animation.AdvanceFrame(); Frame(5);
+            await PlayRange(1, 0, -1);
             for (int i = 0; i < 10; i++) animation.AdvanceFrame();
             Frame(9);
-            Play(2, 7, 9);
+            await PlayRange(2, 7, 9);
             for (int i = 0; i < 6; i++) animation.AdvanceFrame();
             Frame(9);
-            Play(-1, 0, -1); animation.AdvanceFrame(); Frame(1);
+            await PlayRange(-1, 0, -1); animation.AdvanceFrame(); Frame(1);
             animation.Call("Stop", []); animation.AdvanceFrame(); Frame(1);
         }
         finally { animation.Call("Close", []); File.Delete(path); }
     }
+
+    // #6476 keeps the previously drawn frame until the seek lands. What VB6 shows meanwhile is unmeasured.
+    [AvaloniaFact]
+    public Task Play_returns_before_showing_its_start_frame() => WithNumberedClip(async animation =>
+    {
+        Play(animation, 1, 3, 3);
+        await animation.Seeking;
+
+        Play(animation, -1, 5, 9);
+        Draw(animation, 1, 2)[0].Should().Be(FrameColor(3));
+        animation.IsPlaying.Should().BeFalse();
+
+        await animation.Seeking;
+        Draw(animation, 1, 2)[0].Should().Be(FrameColor(5));
+        animation.IsPlaying.Should().BeTrue();
+    });
+
+    [AvaloniaFact]
+    public Task Stop_before_the_seek_lands_keeps_the_start_frame() => WithNumberedClip(async animation =>
+    {
+        Play(animation, -1, 5, 9);
+        animation.Call("Stop", []);
+        await animation.Seeking;
+
+        Draw(animation, 1, 2)[0].Should().Be(FrameColor(5));
+        animation.IsPlaying.Should().BeFalse();
+    });
+
+    [AvaloniaFact]
+    public Task Open_before_the_seek_lands_keeps_the_replacement_blank() => WithNumberedClip(async animation =>
+    {
+        var replacement = Clip(1);
+        try
+        {
+            Play(animation, -1, 5, 9);
+            animation.Call("Open", [new Vb6Value(replacement)]);
+            await animation.Seeking;
+
+            Draw(animation, 1, 2)[0].Should().Be(Colors.Lime);
+            animation.IsPlaying.Should().BeFalse();
+        }
+        finally { File.Delete(replacement); }
+    });
+
+    [AvaloniaFact]
+    public Task A_second_Play_leaves_its_own_start_frame() => WithNumberedClip(async animation =>
+    {
+        Play(animation, -1, 7, 9);
+        Play(animation, 1, 3, 3);
+        await animation.Seeking;
+
+        Draw(animation, 1, 2)[0].Should().Be(FrameColor(3));
+        animation.IsPlaying.Should().BeFalse();
+    });
+
+    [AvaloniaFact]
+    public Task Close_before_the_seek_lands_keeps_playback_stopped() => WithNumberedClip(async animation =>
+    {
+        Play(animation, -1, 5, 9);
+        animation.Call("Close", []);
+        await animation.Seeking;
+
+        animation.LoadedClip.Should().BeNull();
+        animation.IsPlaying.Should().BeFalse();
+    });
+
+    // A decode's exception lands in a posted callback with no VB code on the stack, where escaping would end the IDE
+    // (#6502). The landing logs it and shows no frame.
+    [AvaloniaFact]
+    public Task A_seek_that_throws_shows_no_frame_and_keeps_the_exception_in() => WithNumberedClip(async animation =>
+    {
+        Play(animation, 1, 3, 3);
+        await animation.Seeking;
+        Draw(animation, 1, 2)[0].Should().Be(FrameColor(3));
+        animation.SeekDecode = (_, _, _, _) => throw new InvalidOperationException("a decode that fails");
+        Exception? escaped = null;
+        void OnUnhandled(object? sender, DispatcherUnhandledExceptionEventArgs args)
+        {
+            escaped = args.Exception;
+            args.Handled = true;
+        }
+        Dispatcher.UIThread.UnhandledException += OnUnhandled;
+        try
+        {
+            Play(animation, -1, 5, 9);
+            await animation.Seeking;
+        }
+        finally { Dispatcher.UIThread.UnhandledException -= OnUnhandled; }
+
+        escaped.Should().BeNull();
+        Draw(animation, 1, 2)[0].Should().Be(Colors.Lime);
+        animation.IsPlaying.Should().BeFalse();
+    });
+
+    [AvaloniaFact]
+    public async Task Detaching_before_the_seek_lands_keeps_the_start_frame()
+    {
+        var (canvas, _, _, _) = ContainerRuntimeHarness.Laid(Form);
+        var animation = (VBAnimation)ContainerRuntimeHarness.Child(canvas, "Animation1");
+        animation.LoadProperties([("BackStyle", new Vb6Value(1L)), ("BackColor", new Vb6Value(65280L))]);
+        var path = NumberedClip();
+        try
+        {
+            animation.Call("Open", [new Vb6Value(path)]);
+            canvas.UpdateLayout();
+            Play(animation, -1, 5, 9);
+            canvas.Children.Remove(animation).Should().BeTrue();
+            await animation.Seeking;
+
+            Draw(animation, 1, 2)[0].Should().Be(FrameColor(5));
+            animation.IsPlaying.Should().BeFalse();
+        }
+        finally { animation.Call("Close", []); File.Delete(path); }
+    }
+
+    private static async Task WithNumberedClip(Func<VBAnimation, Task> check)
+    {
+        var animation = new VBAnimation { Width = 1, Height = 2 };
+        animation.LoadProperties([("BackStyle", new Vb6Value(1L)), ("BackColor", new Vb6Value(65280L))]);
+        var path = NumberedClip();
+        try
+        {
+            animation.Call("Open", [new Vb6Value(path)]);
+            animation.Measure(new Size(1, 2));
+            animation.Arrange(new Rect(0, 0, 1, 2));
+            await check(animation);
+        }
+        finally { animation.Call("Close", []); File.Delete(path); }
+    }
+
+    private static string NumberedClip()
+    {
+        var path = Path.Combine(Path.GetTempPath(), Guid.NewGuid() + ".avi");
+        File.WriteAllBytes(path, AnimationRuntimeTests.Avi(24, 0,
+            Enumerable.Range(0, 10).Select(n => new byte[] { (byte)(n * 20), 0, 255, 0, (byte)(n * 20), 0, 255, 0 }).ToArray()));
+        return path;
+    }
+
+    private static void Play(VBAnimation animation, long count, long start, long end) =>
+        animation.Call("Play", [new Vb6Value(count), new Vb6Value(start), new Vb6Value(end)]);
+
+    private static Color FrameColor(int index) => Color.FromRgb(255, 0, (byte)(index * 20));
 
     private static Color[] Draw(VBAnimation animation, int width, int height)
     {
