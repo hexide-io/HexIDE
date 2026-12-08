@@ -67,11 +67,11 @@ it again. These rows use new instances of it:
   its Icon.
 - **LoadPicture took both cursor files without an error** (R9, R10). What it returned wasn't read directly. The
   MouseIcon read back afterwards can't be told from the icon set before it, which is also Type 3 and 847 wide, so
-  these rows don't show the cursor picture's Type or size. HexIDE refuses a cursor file in `LoadPicture` as
-  unmeasured, today naming #4597, which is closed; #6478 tracks it.
+  these rows don't show the cursor picture's Type or size. HexIDE's `LoadPicture` loads `arrow_m.cur`, whose image is
+  1-bit, as an icon picture (#6478). It refuses `4WAY01.CUR`, whose image is 4-bit, as not implemented (#6525).
   - **Corrected 2026-12-08.** This bullet first said "LoadPicture loaded both cursor files as Type 3 pictures, 847
-    wide". R9 and R10 can't support that, for the reason above. Reading `LoadPicture`'s result directly is #6478's
-    first step. It was measured on 2026-12-08, on
+    wide". R9 and R10 can't support that, for the reason above. `LoadPicture`'s result was read directly for #6478,
+    measured on 2026-12-08, on
     [LoadPicture of a cursor file, and the rest of a form's MouseIcon](loadpicture-of-a-cursor-file-and-the-rest-of-a-forms-mouseicon.md).
 
 **Not measured:**

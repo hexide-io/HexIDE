@@ -170,7 +170,9 @@ each build failed with the compile error "Type mismatch":
 `MouseIcon = "abc"` in Form1 failed the first build the same way, native and p-code alike.
 
 **What the rows show:**
-- **A PictureBox or an Image is taken for its Picture** (V1 to V3, W1, W2, W5). The MouseIcon becomes a new Picture
+- **A PictureBox or an Image is taken for its Picture** (W1, W2, W5). V1 to V3 agree, but don't show it on their own:
+  the control's Picture there was 847 wide, as was the icon set before it, so their readback can't tell the two apart.
+  W1, W2 and W5 used `c48`, 1270 wide. The MouseIcon becomes a new Picture
   object with the same Handle as the control's Picture, not that Picture itself, with Set or without it. A bitmap in it
   is 380 (W3), and an empty picture gives an empty picture (W4).
 - **A CommandButton and an instance of a project's class are 13** (W6, V4), even a class whose default member returns a
