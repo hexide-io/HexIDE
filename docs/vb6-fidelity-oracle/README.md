@@ -694,6 +694,7 @@ added afterwards.
 - [vbMsgBoxRight and vbMsgBoxRtlReading: the box's layout (2026-11-14, #3014)](rgb-qbcolor-and-msgboxs-style.md#vbmsgboxright-and-vbmsgboxrtlreading-the-boxs-layout-2026-11-14-3014)
 - [Enter, Escape and the default-button bits (2026-11-21, #827, SP6)](rgb-qbcolor-and-msgboxs-style.md#enter-escape-and-the-default-button-bits-2026-11-21-827-sp6)
 - [Identifier case (2026-10-12, #811)](identifier-case.md#identifier-case-2026-10-12-811)
+- [A name holding a Windows-1252 letter (2026-12-08, #6599, `/make`, native and p-code, SP6)](a-name-holding-a-windows-1252-letter.md#a-name-holding-a-windows-1252-letter-2026-12-08-6599-make-native-and-p-code-sp6)
 - [Member attributes: where VB6 attaches them, and what its IDE writes (2026-10-13, #273)](member-attributes-where-vb6-attaches-them-and-what-its-ide-writes.md#member-attributes-where-vb6-attaches-them-and-what-its-ide-writes-2026-10-13-273)
 - [On SP6: the load-and-save shapes and which saves write a module (2026-11-21, #1675, IDE, SP6)](member-attributes-where-vb6-attaches-them-and-what-its-ide-writes.md#on-sp6-the-load-and-save-shapes-and-which-saves-write-a-module-2026-11-21-1675-ide-sp6)
 - [Procedure Attributes: a description on code page 932, and the escapes the dialog reads (2026-12-08, #6196, IDE, SP6)](procedure-attributes-a-description-on-code-page-932-and-the-escapes-the-dialog-reads.md#procedure-attributes-a-description-on-code-page-932-and-the-escapes-the-dialog-reads-2026-12-08-6196-ide-sp6)
