@@ -174,6 +174,7 @@ A test that reaches the provider only at run time, through the application's com
 | `Views/PictureLoadTests.cs` | split |
 | `Views/PositionRowsTests.cs` | split |
 | `Views/ProcedureAttributesDialogTests.cs` | split |
+| `Views/ProcedureBoxChoiceTests.cs` | split |
 | `Views/ProfileProjectOfferingsTests.cs` | split |
 | `Views/ProgramBoxCaptionTests.cs` | split |
 | `Views/ProgramSystemColourTests.cs` | split |

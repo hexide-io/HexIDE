@@ -3073,15 +3073,26 @@ public partial class CodeEditorViewModel : BaseEditorWindowViewModel, ISearchabl
             beginCode = separator + beginCode;
         }
 
+        // The server's symbols predate the stub, so the boxes can't follow the caret through them: a stub written
+        // above a handler lands on lines they still give that handler, and the boxes showed it, or (General) (#6468).
+        // They show the stub's own object and event instead, and follow the caret again once the server has the stub.
+        var wasSyncing = syncingFromCaret;
+        syncingFromCaret = true;
         Document.UndoStack.StartUndoGroup();
         try
         {
             Document.Insert(offset, beginCode + endCode);
             CaretOffset = offset + beginCode.Length;
+            if (ObjectNames.FirstOrDefault(n => string.Equals(n, objectName, StringComparison.OrdinalIgnoreCase)) is { } shown)
+            {
+                if (SelectedObject != shown) SelectedObject = shown;
+                if (ProcedureNames.Contains(eventName) && SelectedProcedure != eventName) SelectedProcedure = eventName;
+            }
         }
         finally
         {
             Document.UndoStack.EndUndoGroup();
+            syncingFromCaret = wasSyncing;
         }
         FocusWindowRequest?.Invoke();
     }

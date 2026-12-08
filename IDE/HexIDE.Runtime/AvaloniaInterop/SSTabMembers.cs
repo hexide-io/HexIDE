@@ -92,20 +92,21 @@ internal static class SSTabMembers
         if (value.Value is PanelPicture picture) return picture;
         if (value.Type == Vb6Value.ValueType.Object && value.Value is null) return new PanelPicture([]);
         // #3426 / #4297: controls supply a separate Picture object, not their identity.
-        if (value.Value is VBPictureBox box) return ControlPicture(box.PictureData);
-        if (value.Value is VBImage image) return ControlPicture(image.Picture);
+        if (value.Value is VBPictureBox box) return ControlPicture(box.PictureData, limit: VBProps.GetPictureLimit(box));
+        if (value.Value is VBImage image) return ControlPicture(image.Picture, limit: VBProps.GetPictureLimit(image));
         if (value.Value is Control and not (VBTextBox or VBLabel or IFormView))
             throw new NotImplementedException("SSTab picture assignment from this control is unmeasured (#3426)");
         throw new VBRunTimeException(VBStandardError.TypeMismatch);
     }
 
     /// <param name="png">Whether a PNG reads back, which is for a control in a run that takes RDCore's additions (#4967).</param>
-    internal static PanelPicture ControlPicture(byte[]? bytes, bool png = false)
+    /// <param name="limit">The most pixels the picture decodes to: the limit of the control it comes from (#5461).</param>
+    internal static PanelPicture ControlPicture(byte[]? bytes, bool png = false, long limit = HexIDE.Imaging.PictureLimits.Preview)
     {
         if (bytes is not { Length: > 0 }) return new PanelPicture([]);
         var offset = Serialization.FrxDeserializer.PayloadOffset(bytes);
         offset += VBImage.StdPictureHeaderLength(bytes, offset);
-        return PanelPicture.FromFile(bytes[offset..], png: png);
+        return PanelPicture.FromFile(bytes[offset..], png: png, limit: limit);
     }
 
     private static int Index(VBSSTab tab, string name, IReadOnlyList<Vb6Value> args)

@@ -74,7 +74,7 @@ internal readonly partial record struct FormIcon(FormIconKind Kind, byte[]? Imag
             var image = Image;
             Pictures.Add(window, new Lazy<Interpreter.PanelPicture>(() =>
             {
-                if (image is not null) return Interpreter.PanelPicture.FromFile(image);
+                if (image is not null) return Interpreter.PanelPicture.FromFile(image, limit: HexIDE.Imaging.PictureLimits.Run);
                 using var source = Avalonia.Platform.AssetLoader.Open(new Uri("avares://HexIDE.Runtime/form.ico"));
                 using var bytes = new MemoryStream();
                 source.CopyTo(bytes);
@@ -88,7 +88,11 @@ internal readonly partial record struct FormIcon(FormIconKind Kind, byte[]? Imag
             case FormIconKind.Own:
                 try
                 {
-                    window.Icon = new WindowIcon(new MemoryStream(Image!, writable: false));
+                    // A running form's icon takes the run's picture limit, like its other pictures, and one whose size can't
+                    // be read isn't decoded either (#5461).
+                    if (HexIDE.Imaging.FrxImageHelper.DecodedSize(Image!) is { } size
+                        && !HexIDE.Imaging.PictureLimits.Exceeds(size, HexIDE.Imaging.PictureLimits.Run))
+                        window.Icon = new WindowIcon(new MemoryStream(Image!, writable: false));
                 }
                 catch (Exception)
                 {

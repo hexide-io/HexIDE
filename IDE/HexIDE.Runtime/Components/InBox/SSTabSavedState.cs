@@ -37,6 +37,74 @@ internal sealed class SSTabSavedState(IReadOnlyDictionary<string, object> proper
             yield return Value($"Tab({page}).Control({index})") as string;
     }
 
+    internal static void DropUnresolvedControlNames(IReadOnlyList<ComponentInstance> components)
+    {
+        if (components.Any(c => c.PreservedChildSubtrees.Count != 0))
+            return;
+
+        foreach (var instance in components)
+        {
+            if (instance.GetPropertyOrDefault(Property) is not { } saved || saved.PageReferenceRefusal(instance) is not null)
+                continue;
+
+            Dictionary<string, object>? rewritten = null;
+            for (var page = 0; page < saved.Number("Tabs", 3); page++)
+            {
+                var prefix = $"Tab({page}).Control";
+                if (instance.UnknownRawProperties.Any(p => p.Name.StartsWith(prefix + "(", StringComparison.OrdinalIgnoreCase)
+                    && p.Name.EndsWith(").Enabled", StringComparison.OrdinalIgnoreCase)))
+                    continue;
+
+                // PageReferenceRefusal has already ruled out null names. Search the whole form before dropping one (#6456).
+                var names = saved.ControlNames(page).OfType<string>().ToArray();
+                var kept = 0;
+                for (var index = 0; index < names.Length; index++)
+                {
+                    var name = names[index];
+                    var keep = PropertyText.Named(components, name).Count != 0;
+                    if (!keep || kept != index)
+                    {
+                        rewritten ??= saved.CopyForLoadRewrite();
+                        var key = $"{prefix}({index})";
+                        rewritten.Remove(key);
+                        instance.UnknownRawProperties.RemoveAll(p => p.Name.Equals(key, StringComparison.OrdinalIgnoreCase));
+                        if (keep)
+                            SetPropertyLine(instance, rewritten, $"{prefix}({kept})", name);
+                    }
+                    if (keep)
+                        kept++;
+                }
+                if (kept != names.Length)
+                    SetPropertyLine(instance, rewritten!, prefix + "Count", kept);
+            }
+            if (rewritten is not null)
+                instance.SetProperty(Property, new SSTabSavedState(rewritten));
+        }
+    }
+
+    private Dictionary<string, object> CopyForLoadRewrite()
+    {
+        // Match Value's first case-insensitive key when the form has differently cased duplicates.
+        var copy = new Dictionary<string, object>(properties.Count, StringComparer.OrdinalIgnoreCase);
+        foreach (var (key, value) in properties)
+            copy.TryAdd(key, value);
+        return copy;
+    }
+
+    internal static void SetPropertyLine(ComponentInstance owner, Dictionary<string, object> properties,
+        string name, object value)
+    {
+        properties[name] = value;
+        owner.UnknownRawProperties.RemoveAll(p => p.Name.Equals(name, StringComparison.OrdinalIgnoreCase));
+        var writer = new VbFrmFormatSerializer(includeVersionHeader: false);
+        if (name.EndsWith(".Enabled", StringComparison.OrdinalIgnoreCase)
+            || name.EndsWith(".ControlEnabled", StringComparison.OrdinalIgnoreCase))
+            writer.WriteProperty(name, typeof(bool), (int)value == -1);
+        else
+            writer.WriteProperty(name, value.GetType(), value);
+        owner.UnknownRawProperties.Add(new(name, [writer.GetOutput().TrimEnd('\r', '\n')]));
+    }
+
     private const string AmbiguousReference = "a saved control reference HexIDE cannot resolve to one modelled child";
 
     internal (int Page, string? Name, string Reason)? PageReferenceRefusal(ComponentInstance instance)

@@ -18,7 +18,8 @@ public class PropertyFilterTests
         var bus = new EventBus();
         var dock = Substitute.For<IDocumentDockService>();
         var loc = Substitute.For<ILocalizationService>();
-        var project = TestHelpers.CreateProjectWithForm("P", "Form1");
+        var project = TestHelpers.CreateProject("P");
+        project.AddForm(new FormDefinition(project, ProjectFormats.Of(project).NewRootClass("VB.Form")!, "Form1"));
         using var designer = new FormEditViewModel(null!, bus, Substitute.For<IProjectService>(),
             Substitute.For<IEditorService>(), Substitute.For<IWindowManager>(), Substitute.For<ISettingsService>(), loc)
             .Initialize(project.Forms.First());

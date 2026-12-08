@@ -80,7 +80,7 @@ public class RelatedDocumentEditorViewModelTests : IDisposable
     [AvaloniaFact]
     public async Task ModifiedMarker_FollowsEditsRevertAndSave()
     {
-        var vm = Open(Carried("note.txt", "original"));
+        var vm = Open(Carried("note.txt", "original")).WritingAnywhere();
         vm.Document.Text = "edited";
         vm.IsModified.Should().BeTrue();
         vm.Document.Text = "original";
@@ -124,6 +124,66 @@ public class RelatedDocumentEditorViewModelTests : IDisposable
         File.ReadAllText(path).Should().Be("edited");
         opened.IsModified.Should().BeFalse();
         await projects.Received(2).MayWriteCarriedFile(document, path, true);
+    }
+
+    // An editor built with no write gate has nothing to judge where its file leads, so Save writes nothing, keeps the edit,
+    // and says why (#6015). Before, it skipped the check and wrote.
+    [AvaloniaFact]
+    public async Task An_editor_with_no_write_gate_writes_nothing_keeps_the_edit_and_says_why()
+    {
+        var document = Carried("note.txt", "original");
+        var windows = Substitute.For<IWindowManager>();
+        var vm = new RelatedDocumentEditorViewModel(_lspClient, windows, Strings(), Substitute.For<ISettingsService>(),
+            editors: null).Initialize(document);
+        _created.Add(vm);
+        vm.WriteGate.Should().BeNull();
+        vm.Document.Text = "edited";
+
+        await vm.SaveAsync();
+
+        File.ReadAllText(document.AbsolutePath!).Should().Be("original", "nothing decided the file may be written there");
+        vm.IsModified.Should().BeTrue("the edit is kept");
+        await windows.Received(1).MessageBox("no write gate | note.txt", Arg.Any<string?>(), MessageBoxButtons.Ok,
+            MessageBoxIcon.Warning, Arg.Any<Avalonia.Controls.Window?>(), Arg.Any<MessageBoxLayout>());
+    }
+
+    // The editor service gives an editor its gate only from the project service. One built without that service opens
+    // editors that write nothing (#6015), rather than editors that write by no rule.
+    [AvaloniaFact]
+    public async Task An_editor_service_with_no_project_service_opens_editors_that_write_nothing()
+    {
+        var document = Carried("note.txt", "original");
+        var dock = Substitute.For<IDocumentDockService>();
+        RelatedDocumentEditorViewModel? opened = null;
+        dock.When(d => d.OpenDocument(Arg.Any<BaseEditorWindowViewModel>(), Arg.Any<bool>()))
+            .Do(call => opened = call.Arg<BaseEditorWindowViewModel>() as RelatedDocumentEditorViewModel);
+        var windows = Substitute.For<IWindowManager>();
+        var editors = new EditorService(Substitute.For<IWindowManager>(), new HexIDE.Debugging.RunScope(), dock,
+            () => throw new InvalidOperationException("not a code editor"),
+            () => new RelatedDocumentEditorViewModel(_lspClient, windows, Strings(), Substitute.For<ISettingsService>(),
+                editors: null),
+            () => throw new InvalidOperationException("not a project document"),
+            () => throw new InvalidOperationException("not a designer"),
+            () => Substitute.For<IProjectManager>(), Substitute.For<ILocalizationService>());
+
+        editors.EditRelatedDocument(document);
+        opened.Should().NotBeNull();
+        _created.Add(opened!);
+        opened!.Document.Text = "edited";
+
+        await opened.SaveAsync();
+
+        File.ReadAllText(document.AbsolutePath!).Should().Be("original");
+        opened.IsModified.Should().BeTrue();
+        await windows.Received(1).MessageBox("no write gate | note.txt", Arg.Any<string?>(), MessageBoxButtons.Ok,
+            MessageBoxIcon.Warning, Arg.Any<Avalonia.Controls.Window?>(), Arg.Any<MessageBoxLayout>());
+    }
+
+    private static ILocalizationService Strings()
+    {
+        var strings = Substitute.For<ILocalizationService>();
+        strings.GetString("Str.Dialog.CarriedFile.NoWriteGate").Returns("no write gate | {0}");
+        return strings;
     }
 
     private string? OpenedUri()

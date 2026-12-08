@@ -9,6 +9,10 @@ HexIDE when the provider moves out, and the provider consumes it as it consumes 
 - **`SafeImageDecoder`** decodes a small PNG with a byte cap and a dimension cap, read from the header before anything
   is allocated. It never throws.
 - **`FrxImageHelper`** reads a `.frx` picture record's framing and decodes its payload.
+- **`PictureLimits`** caps how many pixels a picture decodes to (#5461): 2^26 for the designer and every IDE preview,
+  2^30 for a running program. `FrxImageHelper` reads the size from the header first, through SkiaSharp's codec, the one
+  the decode uses, so a picture over the limit allocates nothing. Every decode of untrusted picture bytes goes through
+  it, with the tight limit unless the caller asks for the run's.
 
 ## A fix here reaches a made program only when it's made again
 

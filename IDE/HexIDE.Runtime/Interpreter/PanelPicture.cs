@@ -32,13 +32,19 @@ internal sealed class PanelPicture : ICSharpProxy, ICSharpPropertyBag
                 (int)System.Buffers.Binary.BinaryPrimitives.ReadUInt32BigEndian(file.AsSpan(20)))
             : null;
 
+    /// <summary>
+    /// The most pixels this picture decodes to (#5461): the tight preview limit, unless whoever made it gave the run's,
+    /// as <c>LoadPicture</c> and a running control's own picture do.
+    /// </summary>
+    internal long Limit { get; init; } = PictureLimits.Preview;
+
     internal PanelPicture(byte[] file, bool resourceIcon = false)
     {
         FileBytes = file;
         bitmap = new(() =>
         {
             // A picture holding a PNG was let in by FromFile's png, so it is drawn (#4967).
-            var decoded = FrxImageHelper.TryDecodeToAvaloniaBitmap(file, png: true);
+            var decoded = FrxImageHelper.TryDecodeToAvaloniaBitmap(file, png: true, maxPixels: Limit);
             if (!resourceIcon || decoded is null || decoded.PixelSize == new Avalonia.PixelSize(32, 32)) return decoded;
             using (decoded) return decoded.CreateScaledBitmap(new Avalonia.PixelSize(32, 32));
         });
@@ -59,19 +65,30 @@ internal sealed class PanelPicture : ICSharpProxy, ICSharpPropertyBag
     /// refuses PNG with 481 (measured). So only a run that takes RDCore's additions sets this: for its
     /// <c>LoadPicture</c>, and to read back the picture a control was given. A Panel's record never does.
     /// </param>
-    internal static PanelPicture FromFile(byte[] file, bool loadPicture = false, bool png = false)
+    /// <param name="limit">
+    /// The most pixels the picture decodes to (#5461). <c>LoadPicture</c> always takes the run's, and refuses a larger
+    /// picture before decoding it.
+    /// </param>
+    internal static PanelPicture FromFile(byte[] file, bool loadPicture = false, bool png = false,
+        long limit = PictureLimits.Preview)
     {
         var kind = FrxImageHelper.DetectKind(file);
+        if (loadPicture)
+        {
+            limit = PictureLimits.Run;
+            if (FrxImageHelper.DecodedSize(file) is { } size && TooLargeToLoad(kind, size))
+                throw new VBRunTimeException(VBStandardError.OutOfMemoryHResult);
+        }
         if (png && kind == FrxImageHelper.FrxBlobKind.Png)
         {
-            var decoded = new PanelPicture(file);
+            var decoded = new PanelPicture(file) { Limit = limit };
             if (decoded.Bitmap is not null)
                 return decoded;
             // RDC reads a PNG cut short by its header (measured, #4967): with its signature and a whole IHDR it is a
             // picture of the size IHDR declares, with no error; cut into IHDR it is 481. What such a picture draws is
-            // unmeasured, and here it draws nothing (reasoned).
+            // unmeasured, and here it draws nothing (reasoned). A PNG over the limit is the same: its size and no drawing.
             return PngDeclaredSize(file) is { } declared
-                ? new PanelPicture(file) { DeclaredSize = declared }
+                ? new PanelPicture(file) { DeclaredSize = declared, Limit = limit }
                 : throw new VBRunTimeException(VBStandardError.InvalidPicture);
         }
         // Metafiles and cursors have no LoadPicture measurements (#4597).
@@ -89,11 +106,23 @@ internal sealed class PanelPicture : ICSharpProxy, ICSharpPropertyBag
             && (file.Length < 22 || BitConverter.ToUInt16(file, 4) != 1 || file[6] != 32 || file[7] != 32);
         if (loadPicture && kind == FrxImageHelper.FrxBlobKind.Icon)
             file = LoadPictureIcon(file);
-        var picture = new PanelPicture(file) { SaveLayoutUnmeasured = saveLayoutUnmeasured };
+        var picture = new PanelPicture(file) { SaveLayoutUnmeasured = saveLayoutUnmeasured, Limit = limit };
         if (picture.Bitmap == null)
-            throw new NotImplementedException("This Panel.Picture image is not implemented (#4882)");
+            throw FrxImageHelper.DecodedSize(file) is { } decoded && PictureLimits.Exceeds(decoded, limit)
+                ? new NotImplementedException("A picture this large is not implemented here (#5461)")
+                : new NotImplementedException("This Panel.Picture image is not implemented (#4882)");
         return picture;
     }
+
+    // VB6's LoadPicture holds a picture whole at its own depth, and refuses one that needs more than about 1.75 GB before
+    // decoding it. That's measured for JPEG, which it holds at 24 bits whatever the file's own depth. A GIF, at 8 bits or
+    // fewer, reaches HexIDE's own limit first, which refuses a GIF VB6 loads past 2^30 pixels. BMP, ICO and CUR are
+    // unmeasured, so only HexIDE's limit applies to them (#5461, the-largest-picture-loadpicture-loads.md).
+    private const long Vb6LoadPictureBytes = 7L << 28;
+
+    internal static bool TooLargeToLoad(FrxImageHelper.FrxBlobKind kind, Avalonia.PixelSize size) =>
+        (kind == FrxImageHelper.FrxBlobKind.Jpeg && (size.Width * 24L + 31) / 32 * 4 * size.Height > Vb6LoadPictureBytes)
+        || PictureLimits.Exceeds(size, PictureLimits.Run);
 
     private static byte[] LoadPictureIcon(byte[] file)
     {
@@ -151,7 +180,8 @@ internal sealed class PanelPicture : ICSharpProxy, ICSharpPropertyBag
         writer.Write(0);
         writer.Write(54);
         writer.Write(dib);
-        return FromFile(stream.ToArray());
+        // LoadResPicture runs in a program, so it takes the run's limit (#5461).
+        return FromFile(stream.ToArray(), limit: PictureLimits.Run);
     }
 
     internal static PanelPicture FromResourceGroup(byte[] group, bool cursor, Func<ushort, byte[]?> image)

@@ -35,7 +35,7 @@ public class ModuleRenameTests
     {
         var module = kind is ModuleKind.UserControl or ModuleKind.PropertyPage
             ? ModuleDefinition.NewDesigner(project, "Original", kind,
-                FormComponentClass.ForRoot(kind == ModuleKind.UserControl ? "VB.UserControl" : "VB.PropertyPage"))
+                ProjectFormats.Of(project).NewRootClass(kind == ModuleKind.UserControl ? "VB.UserControl" : "VB.PropertyPage")!)
             : new ModuleDefinition(project, "Original", kind);
         project.AddModule(module);
         return module;

@@ -108,6 +108,13 @@ public class VBPictureBox : TemplatedControl, IVBContainerControl
     protected override void OnPropertyChanged(AvaloniaPropertyChangedEventArgs change)
     {
         base.OnPropertyChanged(change);
+        // A picture is decoded as it's set, before the control is placed, so under the preview limit. Placed on a running
+        // form, the control inherits the run's limit and decodes again a picture that was too large before (#5461).
+        if (change.Property == VBProps.PictureLimitProperty && PictureOutcome == PictureDecodeOutcome.TooLarge)
+        {
+            OnPictureDataChanged();
+            return;
+        }
         if ((change.Property != WidthProperty && change.Property != HeightProperty)
             || RuntimePaint.Form(this) is not { IsShown: true })
             return;
@@ -116,10 +123,14 @@ public class VBPictureBox : TemplatedControl, IVBContainerControl
             RuntimePaint.Post(this);
     }
 
+    /// <summary>What became of the picture's last decode: too large for the limit this control has, for one (#5461).</summary>
+    internal PictureDecodeOutcome PictureOutcome { get; private set; } = PictureDecodeOutcome.Undecodable;
+
     private void OnPictureDataChanged()
     {
         // A PNG comes only from RDCore's LoadPicture, in a run that takes its additions (#4967).
-        Bitmap? bmp = FrxImageHelper.TryDecodeToAvaloniaBitmap(PictureData, png: VBProps.GetRDCoreAdditions(this));
-        SetValue(PictureProperty, bmp);
+        PictureOutcome = FrxImageHelper.Decode(PictureData, VBProps.GetPictureLimit(this), out var bmp,
+            png: VBProps.GetRDCoreAdditions(this));
+        SetValue(PictureProperty, PictureOutcome == PictureDecodeOutcome.TooLarge ? TooLargePicture.Instance : bmp);
     }
 }

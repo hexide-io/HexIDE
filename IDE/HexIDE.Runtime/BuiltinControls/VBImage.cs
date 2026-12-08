@@ -1,10 +1,10 @@
 using System;
-using System.IO;
 using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Media;
 using Avalonia.Media.Imaging;
 using Avalonia.Rendering;
+using HexIDE.Imaging;
 using HexIDE.Runtime.Serialization;
 using HexIDE.Runtime.BuiltinTypes;
 using HexIDE.Runtime.Interpreter;
@@ -28,7 +28,7 @@ public class VBImage : Control, ICustomHitTest
 
     static VBImage()
     {
-        AffectsRender<VBImage>(PictureProperty, StretchProperty);
+        AffectsRender<VBImage>(PictureProperty, StretchProperty, VBProps.PictureLimitProperty);
         // Before Click, so MouseUp comes first, as for a Label (#974, #861).
         AttachedEvents.AttachMouse<VBImage>(AttachedEvents.DblClick.InPlaceOfMouseDown);
         AttachedEvents.AttachClick<VBImage>(AttachedEvents.ClickRelease.OverTheControl);
@@ -89,7 +89,11 @@ public class VBImage : Control, ICustomHitTest
     }
 
     private byte[]? decodedFrom;
+    private long decodedLimit;
     private Bitmap? decoded;
+
+    /// <summary>What became of the picture's last decode: too large for the limit this control has, for one (#5461).</summary>
+    internal PictureDecodeOutcome PictureOutcome { get; private set; } = PictureDecodeOutcome.Undecodable;
 
     /// <summary>
     /// Decodes the blob to something renderable, or returns null when it cannot.
@@ -101,31 +105,34 @@ public class VBImage : Control, ICustomHitTest
     /// Anything else is passed through unchanged: a caller may reasonably hand over raw image bytes, and a
     /// blob that is neither is a picture HexIDE cannot show — which draws nothing rather than throwing,
     /// because a form must still open.
+    ///
+    /// A picture whose header claims more pixels than this control's limit isn't decoded at all (#5461): the
+    /// designer's limit is tight, a running form's looser.
     /// </summary>
     private Bitmap? Decode()
     {
         var bytes = Picture;
-        if (bytes is null || bytes.Length == 0) return null;
-        if (ReferenceEquals(bytes, decodedFrom)) return decoded;
+        if (bytes is null || bytes.Length == 0)
+        {
+            PictureOutcome = PictureDecodeOutcome.Undecodable;
+            return null;
+        }
+        var limit = VBProps.GetPictureLimit(this);
+        if (ReferenceEquals(bytes, decodedFrom) && limit == decodedLimit) return decoded;
 
         decodedFrom = bytes;
+        decodedLimit = limit;
         decoded = null;
-        try
-        {
-            // Two layers to step over, in order: the .frx record's own framing, then the StdPicture
-            // preamble inside it. The bytes are held as the record verbatim so the writer can put them
-            // back untouched, which means a reader has to peel both.
-            var offset = FrxDeserializer.PayloadOffset(bytes);
-            offset += StdPictureHeaderLength(bytes, offset);
-            if (offset >= bytes.Length) return null;
-            using var stream = new MemoryStream(bytes, offset, bytes.Length - offset, writable: false);
-            decoded = new Bitmap(stream);
-        }
-        catch (Exception)
-        {
-            // An unsupported codec (VB6 files carry .ico and .wmf freely) or a malformed blob. The picture
-            // is missing, not the form.
-        }
+        // Two layers to step over, in order: the .frx record's own framing, then the StdPicture
+        // preamble inside it. The bytes are held as the record verbatim so the writer can put them
+        // back untouched, which means a reader has to peel both.
+        var offset = FrxDeserializer.PayloadOffset(bytes);
+        offset += StdPictureHeaderLength(bytes, offset);
+        // An unsupported codec (VB6 files carry .ico and .wmf freely) or a malformed blob is Undecodable: the picture
+        // is missing, not the form.
+        PictureOutcome = offset >= bytes.Length
+            ? PictureDecodeOutcome.Undecodable
+            : FrxImageHelper.DecodeImage(bytes[offset..], limit, out decoded);
         return decoded;
     }
 
@@ -140,6 +147,11 @@ public class VBImage : Control, ICustomHitTest
         base.Render(context);
         if (Decode() is not { } bitmap)
         {
+            if (PictureOutcome == PictureDecodeOutcome.TooLarge)
+            {
+                TooLargePicture.Draw(context, default);
+                return;
+            }
             // VB6 SP6's empty Image: oracle PR #5225 (#860). Invalid pictures keep their existing behaviour.
             if (IsDesignerPreview && (Picture is null || Picture.Length == 0) && Bounds.Width >= 1 && Bounds.Height >= 1)
             {

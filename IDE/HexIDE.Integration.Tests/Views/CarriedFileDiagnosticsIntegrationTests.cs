@@ -19,6 +19,7 @@ using HexIDE.Lsp.Messages;
 using HexIDE.Runtime.Components;
 using HexIDE.Runtime.ProjectElements;
 using LspRange = HexIDE.Lsp.Messages.Range;
+using HexIDE.Tests.Infrastructure;
 
 namespace HexIDE.Integration.Tests.Views;
 
@@ -182,7 +183,7 @@ public class CarriedFileDiagnosticsIntegrationTests : IDisposable
         // synchronization context, and on an arbitrary pool thread without one. Reading the editor buffer
         // from there throws, which is a fact about the test host and not about the code. Under
         // [AvaloniaFact] there is a real context, so this exercises the production arrangement.
-        var vm = OpenCarried("README.md", "# hello");
+        var vm = OpenCarried("README.md", "# hello").WritingAnywhere();
         Show(vm);
         vm.Document.Text = "# edited";
 
@@ -201,7 +202,7 @@ public class CarriedFileDiagnosticsIntegrationTests : IDisposable
         File.WriteAllText(path, "# hello");
         var project = new ProjectDefinition(VBProjectType.EXE, "P");
         var vm = Owned(new RelatedDocumentEditorViewModel(_lspClient, Substitute.For<IWindowManager>(), Substitute.For<ILocalizationService>(), Substitute.For<HexIDE.IDE.ISettingsService>(), editors: null)
-            .Initialize(new RelatedDocumentDefinition(project, "README.md", path)));
+            .Initialize(new RelatedDocumentDefinition(project, "README.md", path)).WritingAnywhere());
         Show(vm);
         vm.Document.Text = "# edited";
 

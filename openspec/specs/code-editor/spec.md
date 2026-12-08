@@ -943,6 +943,14 @@ navigating, requesting focus or generating stubs. Selections and blank/comment o
 - **THEN** the boxes show `(General)` / `Foo` without moving the caret or changing the text
 - **AND** choosing `Command1` / `Click` navigates back to the existing handler
 
+#### Scenario: A stub the server hasn't reported yet
+- **GIVEN** `Text1_KeyUp` in the code, and the server's symbols from before the next edit
+- **WHEN** choosing `Text1` / `Change`, or a designer double-click on `Text1`, writes `Text1_Change` above `Text1_KeyUp`
+- **THEN** the boxes show `Text1` / `Change`, not the handler the server's previous symbols place at the caret ([#6468](https://github.com/hexide-io/HexIDE/issues/6468))
+- **AND** they follow the caret again once the server's symbols include the stub
+- **AND** choosing an event whose stub lands on lines those symbols give another object's handler neither throws nor
+  shows that object
+
 ### Requirement: Procedure entries distinguish property accessors
 
 Under General, the Procedure box SHALL display Property symbols with case-insensitive `Property Get`,
