@@ -1,3 +1,4 @@
+using Avalonia.Automation.Peers;
 using Avalonia.Automation.Provider;
 using Avalonia.Controls;
 using Avalonia.Headless.XUnit;
@@ -71,6 +72,32 @@ public class SelectUnreadTests : WindowTestFixture
         var refused = UiAutomationDriver.SelectVerified(row, Throwing(() => list.SelectedIndex = 0), "Beta");
 
         refused!.Error.Should().StartWith("'Beta' was not selected");
+    }
+
+    [AvaloniaFact]
+    public void A_selection_is_read_from_the_list_when_it_reuses_the_row_for_another_item()
+    {
+        var list = new ListBox { ItemsSource = new[] { "Beta" } };
+        var window = new Window { Width = 300, Height = 300, Content = list };
+        window.Show();
+        window.UpdateLayout();
+        var row = list.ContainerFromIndex(0)!;
+        var provider = (ISelectionItemProvider)ControlAutomationPeer.CreatePeerForElement(row);
+        list.SelectionChanged += (_, e) =>
+        {
+            if (list.Items.Count != 1 || !e.AddedItems.Contains("Beta")) return;
+            list.ItemsSource = new[] { "Gamma", "Beta" };
+            list.SelectedIndex = 1;
+            window.UpdateLayout();
+        };
+
+        var refused = UiAutomationDriver.SelectVerified(row, provider, "Beta");
+
+        list.IndexFromContainer(row).Should().Be(0);
+        list.ItemFromContainer(row).Should().Be("Gamma");
+        provider.IsSelected.Should().BeFalse();
+        list.SelectedItem.Should().Be("Beta");
+        refused.Should().BeNull();
     }
 
     [AvaloniaFact]
