@@ -8,7 +8,10 @@ namespace HexIDE.Runtime.Interpreter;
 /// the listener's <c>{VarName}_Foo</c> method (run on the listener instance). Not a counted reference — the
 /// counted direction is the listener's <c>WithEvents</c> field holding the source; keeping the back-edge
 /// uncounted stops events from manufacturing an uncollectable cycle.</summary>
-public readonly record struct EventSink(Vb6Value Listener, string VarName);
+public readonly record struct EventSink(Vb6Value Listener, string VarName)
+{
+    internal int? ControlIndex { get; init; }
+}
 
 /// <summary>
 /// A class-module <em>instance</em> — a REFERENCE type (the inverse of <see cref="VbUdt"/>). It carries the
