@@ -26,7 +26,7 @@ public class AnimationClipTests
         clip.Height.Should().Be(2);
         clip.FrameDuration.Should().Be(TimeSpan.FromSeconds(1.0 / 25));
         clip.FrameCount.Should().Be(1);
-        clip.Frame(0).ToArray().Should().Equal(0, 0, 0, 255, 0, 0, 255, 255);
+        clip.Frame(0, TestContext.Current.CancellationToken).ToArray().Should().Equal(0, 0, 0, 255, 0, 0, 255, 255);
     }
 
     [Fact]
@@ -35,21 +35,21 @@ public class AnimationClipTests
         var clip = AnimationClip.Read(Avi(8, 1,
             [[0, 3, 1, 0, 1, 0, 0, 0, 3, 1, 0, 1], [0, 2, 1, 0, 1, 1, 0, 1]], width: 3));
         clip.FrameCount.Should().Be(2);
-        clip.Frame(0).ToArray().Should().Equal(
+        clip.Frame(0, TestContext.Current.CancellationToken).ToArray().Should().Equal(
             0, 0, 255, 255, 0, 0, 255, 255, 0, 0, 255, 255,
             0, 0, 255, 255, 0, 0, 0, 255, 0, 0, 255, 255);
-        clip.Frame(1).ToArray().Should().Equal(
+        clip.Frame(1, TestContext.Current.CancellationToken).ToArray().Should().Equal(
             0, 0, 255, 255, 0, 0, 255, 255, 0, 0, 255, 255,
             0, 0, 255, 255, 0, 0, 255, 255, 0, 0, 255, 255);
         var sparse = AnimationClip.Read(Avi(8, 1, [[0, 2, 0, 1, 1, 1, 0, 1]]));
-        sparse.Frame(0).ToArray().Should().Equal(0, 0, 255, 255, 0, 0, 0, 255);
+        sparse.Frame(0, TestContext.Current.CancellationToken).ToArray().Should().Equal(0, 0, 255, 255, 0, 0, 0, 255);
     }
 
     [Fact]
     public void AudioStreamBeforeVideo_IsIgnored()
     {
         var clip = AnimationClip.Read(Avi(8, 0, [[1, 0, 0, 0, 0, 0, 0, 0]], audio: true));
-        clip.Frame(0).ToArray().Should().Equal(0, 0, 0, 255, 0, 0, 255, 255);
+        clip.Frame(0, TestContext.Current.CancellationToken).ToArray().Should().Equal(0, 0, 0, 255, 0, 0, 255, 255);
     }
 
     [Theory]
@@ -108,9 +108,9 @@ public class AnimationClipTests
     public void A_malformed_chunk_ends_its_frame_without_throwing(string _, int compression, byte[] chunk, byte[] frame)
     {
         var clip = AnimationClip.Read(Avi(8, compression, [chunk, compression == 1 ? [1, 1, 0, 0, 1, 1, 0, 1] : [1, 0, 0, 0, 1, 0, 0, 0]]));
-        clip.Frame(0).ToArray().Should().Equal(frame);
+        clip.Frame(0, TestContext.Current.CancellationToken).ToArray().Should().Equal(frame);
         // The frame after it decodes as it would have anyway.
-        clip.Frame(1).ToArray().Should().Equal(0, 0, 255, 255, 0, 0, 255, 255);
+        clip.Frame(1, TestContext.Current.CancellationToken).ToArray().Should().Equal(0, 0, 255, 255, 0, 0, 255, 255);
     }
 
     // A palette can be shorter than its depth allows (biClrUsed), and a chunk can name a colour past its end. That ends
@@ -123,8 +123,8 @@ public class AnimationClipTests
     {
         var clip = AnimationClip.Read(Avi(8, compression, [chunk, compression == 1 ? [1, 1, 0, 0, 1, 1, 0, 1] : [1, 0, 0, 0, 1, 0, 0, 0]],
             colours: 2));
-        clip.Frame(0).ToArray().Should().Equal(frame);
-        clip.Frame(1).ToArray().Should().Equal(0, 0, 255, 255, 0, 0, 255, 255);
+        clip.Frame(0, TestContext.Current.CancellationToken).ToArray().Should().Equal(frame);
+        clip.Frame(1, TestContext.Current.CancellationToken).ToArray().Should().Equal(0, 0, 255, 255, 0, 0, 255, 255);
     }
 
     // A clip of random chunks, played forward and back: nothing a chunk holds makes a frame's decode throw.
@@ -132,6 +132,7 @@ public class AnimationClipTests
     public void Random_chunks_never_throw_from_a_frame()
     {
         var random = new Random(6471);
+        var cancel = TestContext.Current.CancellationToken;
         for (int run = 0; run < 3000; run++)
         {
             int compression = random.Next(2), width = random.Next(1, 9);
@@ -143,9 +144,9 @@ public class AnimationClipTests
             }
             // Half the clips have a palette of 2 or 3 entries, so a random index often falls past it.
             var clip = AnimationClip.Read(Avi(8, compression, chunks, width: width, colours: random.Next(2) == 0 ? random.Next(2, 4) : 0));
-            for (int i = 0; i < clip.FrameCount; i++) clip.Frame(i);
-            clip.Mark(random.Next(clip.FrameCount));
-            for (int i = clip.FrameCount - 1; i >= 0; i--) clip.Frame(i).Length.Should().Be(width * 2 * 4);
+            for (int i = 0; i < clip.FrameCount; i++) clip.Frame(i, cancel);
+            clip.Mark(random.Next(clip.FrameCount), cancel);
+            for (int i = clip.FrameCount - 1; i >= 0; i--) clip.Frame(i, cancel).Length.Should().Be(width * 2 * 4);
         }
     }
 
@@ -159,8 +160,8 @@ public class AnimationClipTests
         for (int i = 1; i < chunks.Length; i++) chunks[i] = [];
         var clip = AnimationClip.Read(Avi(8, 1, chunks));
         clip.FrameCount.Should().Be(1001);
-        clip.Frame(1000).ToArray().Should().Equal(0, 0, 255, 255, 0, 0, 0, 255);
-        clip.Frame(0).ToArray().Should().Equal(0, 0, 255, 255, 0, 0, 0, 255);
+        clip.Frame(1000, TestContext.Current.CancellationToken).ToArray().Should().Equal(0, 0, 255, 255, 0, 0, 0, 255);
+        clip.Frame(0, TestContext.Current.CancellationToken).ToArray().Should().Equal(0, 0, 255, 255, 0, 0, 0, 255);
     }
 
     // A frame is decoded forward from the one held, so a seek back starts again from frame 0, or from the mark a
@@ -176,9 +177,24 @@ public class AnimationClipTests
             [0, 0, 0, 255, 0, 0, 255, 255], [0, 0, 255, 255, 0, 0, 255, 255],
             [0, 0, 255, 255, 0, 0, 0, 255], [0, 0, 0, 255, 0, 0, 0, 255],
         ];
-        foreach (int i in new[] { 3, 1, 2, 0, 3, 2 }) clip.Frame(i).ToArray().Should().Equal(expected[i], $"frame {i}");
-        clip.Mark(2);
-        foreach (int i in new[] { 3, 2, 3, 1, 2, 0 }) clip.Frame(i).ToArray().Should().Equal(expected[i], $"frame {i}, marked 2");
+        var cancel = TestContext.Current.CancellationToken;
+        foreach (int i in new[] { 3, 1, 2, 0, 3, 2 }) clip.Frame(i, cancel).ToArray().Should().Equal(expected[i], $"frame {i}");
+        clip.Mark(2, cancel);
+        foreach (int i in new[] { 3, 2, 3, 1, 2, 0 }) clip.Frame(i, cancel).ToArray().Should().Equal(expected[i], $"frame {i}, marked 2");
+    }
+
+    // The decoder observes cancellation after applying a chunk (#6476).
+    [Fact]
+    public void A_cancelled_seek_leaves_the_clip_at_the_chunk_it_applied()
+    {
+        byte[][] chunks = [[1, 1, 0, 1], [0, 0, 1, 1, 0, 1], [1, 0, 0, 1], [1, 0, 0, 0, 1, 0, 0, 1]];
+        var clip = AnimationClip.Read(Avi(8, 1, chunks));
+        var cancelled = new CancellationToken(canceled: true);
+
+        Action seek = () => clip.Frame(3, cancelled);
+        seek.Should().Throw<OperationCanceledException>();
+        clip.Frame(0, TestContext.Current.CancellationToken).ToArray().Should().Equal(0, 0, 0, 255, 0, 0, 255, 255);
+        clip.Frame(3, TestContext.Current.CancellationToken).ToArray().Should().Equal(0, 0, 0, 255, 0, 0, 0, 255);
     }
 
     // HexIDE's own limit on a frame, 2^28 pixels; VB6 plays one of 46000 by 46000 (#6471, measured). The header is

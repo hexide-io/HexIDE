@@ -27,11 +27,16 @@ public sealed class VBAnimation : Control, ICSharpPropertyBag, ICustomHitTest
     private long backColor = unchecked((int)0x8000000F);
     private int endFrame, firstFrame;
     private double repeats;
+    private Task decoding = Task.CompletedTask;
+    private CancellationTokenSource? seekCancellation;
+    private int seekGeneration;
+    private bool playAfterSeek;
     private InputElement? pointerParent;
     internal int CurrentFrame { get; private set; }
     internal bool IsPlaying => timer.IsEnabled;
     internal TimeSpan FrameDuration => timer.Interval;
     internal AnimationClip? LoadedClip => clip;
+    internal Task Seeking { get; private set; } = Task.CompletedTask;
 
     static VBAnimation()
     {
@@ -136,7 +141,7 @@ public sealed class VBAnimation : Control, ICSharpPropertyBag, ICustomHitTest
     {
         pointerParent?.RemoveHandler(PointerPressedEvent, BeforePointerFocus);
         pointerParent = null;
-        timer.Stop();
+        Stop();
         base.OnDetachedFromVisualTree(e);
     }
 
@@ -151,11 +156,12 @@ public sealed class VBAnimation : Control, ICSharpPropertyBag, ICustomHitTest
             case "play": Play(args); break;
             case "stop":
                 if (args.Count != 0) throw Unimplemented("Stop arguments");
-                timer.Stop();
+                Stop();
                 break;
             case "close":
                 if (args.Count != 0) throw Unimplemented("Close arguments");
                 timer.Stop();
+                CancelSeek();
                 if (clip is not null)
                 {
                     Width = Height = 0;
@@ -173,6 +179,7 @@ public sealed class VBAnimation : Control, ICSharpPropertyBag, ICustomHitTest
     private void Open(string filename)
     {
         timer.Stop();
+        CancelSeek();
         ClearFrame();
         var replacing = clip is not null;
         clip = null;
@@ -209,11 +216,67 @@ public sealed class VBAnimation : Control, ICSharpPropertyBag, ICustomHitTest
         firstFrame = (int)Math.Min(start, clip.FrameCount - 1);
         endFrame = end == -1 ? clip.FrameCount - 1 : (int)Math.Min(end, clip.FrameCount - 1);
         CurrentFrame = firstFrame;
-        // A range that repeats comes back to its first frame each time: keep a copy, rather than decode up to it again.
-        if (count != 1 && firstFrame < endFrame) clip.Mark(firstFrame);
-        ShowFrame();
         repeats = count;
-        if (firstFrame < endFrame) timer.Start();
+        Seek(clip, firstFrame, count != 1 && firstFrame < endFrame);
+    }
+
+    private void Stop()
+    {
+        playAfterSeek = false;
+        timer.Stop();
+    }
+
+    // Open and Close needn't wait for a seek's decode: it holds its own reference to its clip, and nothing frees or
+    // reuses a clip's buffers. They drop the field, and the bumped counter drops the seek's landing.
+    private void CancelSeek()
+    {
+        seekGeneration++;
+        seekCancellation?.Cancel();
+        seekCancellation = null;
+    }
+
+    private void Seek(AnimationClip clip, int start, bool markFirstFrame)
+    {
+        CancelSeek();
+        playAfterSeek = true;
+        var cancellation = seekCancellation = new CancellationTokenSource();
+        var token = cancellation.Token;
+        var previous = decoding;
+        decoding = Task.Run(async () =>
+        {
+            // The previous seek owns the clip until its background step ends.
+            await previous.ConfigureAwait(ConfigureAwaitOptions.SuppressThrowing);
+            try
+            {
+                token.ThrowIfCancellationRequested();
+                // A range that repeats comes back to its first frame each time: keep a copy, rather than decode up to it again.
+                if (markFirstFrame) clip.Mark(start, token);
+                clip.Frame(start, token);
+            }
+            catch (OperationCanceledException) { }
+        });
+        var landed = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        Seeking = landed.Task;
+        _ = PostSeekLanding(decoding, cancellation, seekGeneration, landed);
+    }
+
+    private async Task PostSeekLanding(Task decode, CancellationTokenSource cancellation, int generation,
+        TaskCompletionSource landed)
+    {
+        await decode.ConfigureAwait(ConfigureAwaitOptions.SuppressThrowing);
+        Dispatcher.UIThread.Post(() =>
+        {
+            try
+            {
+                cancellation.Dispose();
+                if (generation != seekGeneration) return;
+                seekCancellation = null;
+                decode.GetAwaiter().GetResult();
+                ShowFrame();
+                if (playAfterSeek && firstFrame < endFrame) timer.Start();
+            }
+            finally { landed.SetResult(); }
+        });
     }
 
     private static double Number(IReadOnlyList<Vb6Value> args, int index, double fallback)
