@@ -1,4 +1,5 @@
 using System.Linq;
+using Avalonia;
 using Avalonia.Headless;
 using Avalonia.Input;
 using Avalonia.Threading;
@@ -7,6 +8,7 @@ using HexIDE.IDE;
 using Avalonia.Controls;
 using Avalonia.Headless.XUnit;
 using Avalonia.LogicalTree;
+using Avalonia.VisualTree;
 using HexIDE.Forms.ViewModels;
 using HexIDE.Forms.Views;
 
@@ -39,15 +41,83 @@ public class RuntimeErrorViewIntegrationTests
     }
 
     // Measured in docs/vb6-fidelity-oracle/closing-the-run-time-error-dialog.md (#607).
-    private static DialogWindow ShowError(Window owner)
+    private static DialogWindow ShowError(Window owner, string errorText = "Run-time error '5'",
+        SizeToContent sizeToContent = SizeToContent.Manual)
     {
-        var vm = new RuntimeErrorViewModel("Run-time error '5'", canDebug: true);
-        var dialog = new DialogWindow { DataContext = vm, Content = vm };
+        var vm = new RuntimeErrorViewModel(errorText, canDebug: true);
+        var dialog = new DialogWindow { DataContext = vm, Content = vm, SizeToContent = sizeToContent };
         dialog.DataTemplates.Add(new ViewLocator());
         _ = dialog.ShowDialog<bool>(owner);
         Dispatcher.UIThread.RunJobs();
         return dialog;
     }
+
+    [AvaloniaFact]
+    public void A_short_message_keeps_the_original_size()
+    {
+        var owner = new Window();
+        owner.Show();
+        var dialog = ShowError(owner, "Run-time error '5':\n\nInvalid procedure call or argument",
+            SizeToContent.WidthAndHeight);
+        try
+        {
+            var view = dialog.GetVisualDescendants().OfType<RuntimeErrorView>().Single();
+
+            view.Bounds.Size.Should().Be(new Size(365, 176));
+        }
+        finally { dialog.Close(); owner.Close(); }
+    }
+
+    [AvaloniaFact]
+    public void A_long_message_grows_the_dialog_to_fit_the_text()
+    {
+        var message = LongMessage(10);
+        var owner = new Window();
+        owner.Show();
+        var dialog = ShowError(owner, message, SizeToContent.WidthAndHeight);
+        try
+        {
+            var view = dialog.GetVisualDescendants().OfType<RuntimeErrorView>().Single();
+            var text = view.GetVisualDescendants().OfType<TextBlock>().Single(block => block.Text == message);
+            var unboundedText = new TextBlock
+            {
+                Text = text.Text,
+                FontFamily = text.FontFamily,
+                FontSize = text.FontSize,
+                TextWrapping = text.TextWrapping,
+            };
+            unboundedText.Measure(new Size(text.Bounds.Width, double.PositiveInfinity));
+
+            text.Bounds.Height.Should().BeGreaterThanOrEqualTo(unboundedText.DesiredSize.Height);
+            view.Bounds.Height.Should().BeGreaterThan(176).And.BeLessThanOrEqualTo(480);
+        }
+        finally { dialog.Close(); owner.Close(); }
+    }
+
+    [AvaloniaFact]
+    public void A_message_exceeding_the_height_limit_scrolls_to_the_end()
+    {
+        var owner = new Window();
+        owner.Show();
+        var dialog = ShowError(owner, LongMessage(60), SizeToContent.WidthAndHeight);
+        try
+        {
+            var view = dialog.GetVisualDescendants().OfType<RuntimeErrorView>().Single();
+
+            view.Bounds.Height.Should().Be(480);
+            var scroll = view.GetVisualDescendants().OfType<ScrollViewer>().Single();
+            scroll.Extent.Height.Should().BeGreaterThan(scroll.Viewport.Height);
+
+            scroll.ScrollToEnd();
+            dialog.UpdateLayout();
+
+            (scroll.Offset.Y + scroll.Viewport.Height).Should().Be(scroll.Extent.Height);
+        }
+        finally { dialog.Close(); owner.Close(); }
+    }
+
+    private static string LongMessage(int sentenceCount) => "Run-time error '5':\n\n" + string.Join("\n",
+        Enumerable.Range(1, sentenceCount).Select(i => $"Sentence {i} of a long message that a person needs to read."));
 
     [AvaloniaFact]
     public void A_person_s_close_is_refused()
