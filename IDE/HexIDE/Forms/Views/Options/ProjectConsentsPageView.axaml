@@ -3,6 +3,8 @@
              xmlns:vm="clr-namespace:HexIDE.Forms.ViewModels.Options"
              x:DataType="vm:ProjectConsentsPageViewModel"
              x:Class="HexIDE.Forms.Views.Options.ProjectConsentsPageView">
+    <!-- A profile can keep many grants, each three lines and a button: the page scrolls, as the dialog's pane doesn't. -->
+    <ScrollViewer HorizontalScrollBarVisibility="Disabled">
     <StackPanel Spacing="12">
         <TextBlock Text="{DynamicResource Str.ProjectConsents.Intro}" TextWrapping="Wrap" />
         <TextBlock Text="{DynamicResource Str.ProjectConsents.None}" Opacity="0.75"
@@ -24,4 +26,5 @@
             </ItemsControl.ItemTemplate>
         </ItemsControl>
     </StackPanel>
+    </ScrollViewer>
 </UserControl>
