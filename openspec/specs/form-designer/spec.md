@@ -140,6 +140,11 @@ write windowed blocks before windowless blocks, preserving each plane's order an
 including TabIndex, as measured in [#1517](https://github.com/hexide-io/HexIDE/issues/1517) and
 [oracle PR #4518](https://github.com/hexide-io/HexIDE/pull/4518).
 
+In a container without carried controls, Timer, ImageList and CommonDialog SHALL count as windowed siblings
+in the designer's draw order and the form's save order. [#6536](https://github.com/hexide-io/HexIDE/issues/6536) records the save
+measurements in [oracle PR #6538](https://github.com/hexide-io/HexIDE/pull/6538) and the Timer's
+stacking measurements in [oracle PR #6548](https://github.com/hexide-io/HexIDE/pull/6548).
+
 #### Scenario: A Label precedes a button in a hand-edited form
 
 - **WHEN** the form opens with a Label block before a CommandButton block in the same container
@@ -147,6 +152,13 @@ including TabIndex, as measured in [#1517](https://github.com/hexide-io/HexIDE/i
 - **WHEN** the developer edits the code and saves
 - **THEN** the button block precedes the Label block, with their property lines unchanged
 - **AND** the same rule applies independently to nested containers
+
+#### Scenario: A Timer follows a Label between two buttons
+
+- **WHEN** a hand-edited form opens with Command1, Label1, Timer1 and Command2 in that block order
+- **THEN** from top to bottom the designer stacks Command1, Timer1, Command2 and Label1, and the form stays clean
+- **WHEN** the developer edits the code and saves
+- **THEN** the file lists Command1, Timer1, Command2 and Label1 in that order, with their property lines unchanged
 
 ### Requirement: An unselected Line takes a press near its segment
 
