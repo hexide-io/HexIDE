@@ -1006,7 +1006,8 @@ public class FormDeserializer
                 components[0].TryGetProperty(VBProperties.FontProperty, out var formFont))
             {
                 instance.SetProperty(VBProperties.FontProperty, formFont);
-                if (componentClass is not (Components.InBox.InBoxComponentClass or UserControlComponentClass))
+                if (componentClass is Components.InBox.StatusBarComponentClass
+                    || componentClass is not (Components.InBox.InBoxComponentClass or UserControlComponentClass))
                     instance.SetProperty(InheritedFontProperty, formFont);
             }
 

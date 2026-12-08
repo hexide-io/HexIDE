@@ -159,7 +159,7 @@ public class FormSerializer
             if (component.BaseClass is RichTextBoxComponentClass)
                 RichTextBoxPersistence.Write(vb, component, citations);
             else if (inBox is not null)
-                WriteOwnProperties(vb, component, inBox, citations);
+                WriteOwnProperties(vb, component, inBox, citations, formFont);
             // A project UserControl's own properties follow its extents, in the order the file had them (#5844).
             foreach (var raw in UserControlOwnRun(component))
                 WriteCarriedProperty(vb, raw, citations);
@@ -356,6 +356,9 @@ public class FormSerializer
         instance.GetPropertyOrDefault(FormDeserializer.LoadedPropertyCommentsProperty) is { } comments
         && comments.TryGetValue(name, out var loaded) && Equals(value, loaded.Value) ? loaded.Text : null;
 
+    private static bool IsUnchangedInheritedFont(ComponentInstance instance, VBFont controlFont, VBFont? formFont) =>
+        controlFont == formFont && controlFont == instance.GetPropertyOrDefault(FormDeserializer.InheritedFontProperty);
+
     private void WriteAllProperties(VbFrmFormatSerializer vb, ComponentInstance instance, CompanionCitations citations,
         bool isSubMenu = false, bool isFormRoot = false, VBFont? formFont = null)
     {
@@ -476,8 +479,7 @@ public class FormSerializer
                 {
                     // Keep the inherited font implicit only while both values match the load-time copy (#5836).
                     if (prop == VBProperties.FontProperty && boxedValue is VBFont controlFont
-                        && controlFont == formFont
-                        && controlFont == instance.GetPropertyOrDefault(FormDeserializer.InheritedFontProperty))
+                        && IsUnchangedInheritedFont(instance, controlFont, formFont))
                         continue;
 
                     if (prop == VBProperties.DrawModeProperty && boxedValue is int drawMode)
@@ -678,7 +680,7 @@ public class FormSerializer
     /// differs from the control's default but for the one it always writes, a Boolean with its comment and an enum without.
     /// </summary>
     private static void WriteOwnProperties(VbFrmFormatSerializer vb, ComponentInstance instance, InBoxComponentClass inBox,
-        CompanionCitations citations)
+        CompanionCitations citations, VBFont? formFont)
     {
         if (inBox is ListViewComponentClass)
         {
@@ -778,10 +780,16 @@ public class FormSerializer
             if (Carried(name) is { } raw && inBox.WriteCarriedProperty(raw))
                 WriteCarried(raw);
 
+        VBFont? loadedStatusBarFont = inBox is StatusBarComponentClass
+            && instance.GetPropertyOrDefault(InBoxComponentClass.LoadedTypeNameProperty) is not null
+            && instance.TryGetBoxedProperty(VBProperties.FontProperty, out var boxedFont)
+            && boxedFont is VBFont statusBarFont ? statusBarFont : null;
         foreach (var property in inBox.OwnProperties)
         {
             if (inBox is StatusBarComponentClass && (property == StatusBarComponentClass.StyleProperty
                 || property == StatusBarComponentClass.SimpleTextProperty || property == StatusBarComponentClass.ShowTipsProperty))
+                continue;
+            if (loadedStatusBarFont.HasValue && property == VBProperties.FontProperty)
                 continue;
             // A saved value HexIDE couldn't read stays as the file wrote it, in its place, until something sets the
             // property. Writing the default beside it put the property in the block twice, and the next save kept only
@@ -799,6 +807,9 @@ public class FormSerializer
         // panel edits do not mutate the designer instance, just as with other control properties.
         if (inBox is StatusBarComponentClass && Carried("Panels") is { } panels)
             WriteCarried(panels);
+        // VB6 writes an explicit StatusBar Font after Panels, even at the default (#6554, oracle PR #6560).
+        if (loadedStatusBarFont is { } font && !IsUnchangedInheritedFont(instance, font, formFont))
+            vb.WriteFontProperty("Font", font, "{0BE35203-8F91-11CE-9DE3-00AA004BB851}");
         if (inBox is ImageListComponentClass)
         {
             if (Carried("_Version") is { } imageVersion) WriteCarried(imageVersion);

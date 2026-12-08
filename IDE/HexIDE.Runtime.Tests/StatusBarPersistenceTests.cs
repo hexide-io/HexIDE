@@ -1,7 +1,12 @@
 using System;
 using System.Collections.Generic;
+using System.Globalization;
 using System.IO;
+using System.Linq;
 using System.Text;
+using HexIDE.Runtime.BuiltinTypes;
+using HexIDE.Runtime.Components;
+using HexIDE.Runtime.Components.InBox;
 using HexIDE.Runtime.ProjectElements;
 using HexIDE.Runtime.Serialization;
 
@@ -43,5 +48,112 @@ public class StatusBarPersistenceTests
         Encoding.UTF8.GetBytes(text).Should().Equal(bytes);
         if (originalFrx == null) frx.Should().BeNull();
         else frx.Should().Equal(originalFrx);
+    }
+
+    // s0–s4 recreate the VB6 SP6 saves described in #6554 (oracle PR #6560).
+    internal static string FontForm(VBFont? formFont = null, VBFont? barFont = null)
+    {
+        static string Block(VBFont? font, string indent, string guid) => font is { } value
+            ? $"""
+                {indent}BeginProperty Font {guid}
+                {indent}   Name            =   "{value.FontFamilyName}"
+                {indent}   Size            =   {value.Size.ToString(CultureInfo.InvariantCulture)}
+                {indent}   Charset         =   0
+                {indent}   Weight          =   400
+                {indent}   Underline       =   0   'False
+                {indent}   Italic          =   0   'False
+                {indent}   Strikethrough   =   0   'False
+                {indent}EndProperty
+
+                """
+            : "";
+
+        return $$"""
+            VERSION 5.00
+            Object = "{831FDD16-0C5C-11D2-A9FC-0000F8754DA1}#2.0#0"; "MSCOMCTL.OCX"
+            Begin VB.Form Form1{{" "}}
+               Caption         =   "Form1"
+               ClientHeight    =   4500
+               ClientLeft      =   60
+               ClientTop       =   345
+               ClientWidth     =   6000
+            {{Block(formFont, "   ", "")}}   LinkTopic       =   "Form1"
+               ScaleHeight     =   4500
+               ScaleWidth      =   6000
+               StartUpPosition =   3  'Windows Default
+               Begin VB.CommandButton Command1{{" "}}
+                  Caption         =   "Command1"
+                  Height          =   375
+                  Left            =   120
+                  TabIndex        =   0
+                  Top             =   120
+                  Width           =   1215
+               End
+               Begin MSComctlLib.StatusBar StatusBar1{{" "}}
+                  Align           =   2  'Align Bottom
+                  Height          =   375
+                  Left            =   0
+                  TabIndex        =   1
+                  Top             =   4125
+                  Width           =   6000
+                  _ExtentX        =   10583
+                  _ExtentY        =   661
+                  _Version        =   393216
+                  BeginProperty Panels {8E3867A5-8586-11D1-B16A-00C0F0283628}{{" "}}
+                     NumPanels       =   1
+                     BeginProperty Panel1 {8E3867AB-8586-11D1-B16A-00C0F0283628}{{" "}}
+                     EndProperty
+                  EndProperty
+            {{Block(barFont, "      ", "{0BE35203-8F91-11CE-9DE3-00AA004BB851} ")}}   End
+            End
+            Attribute VB_Name = "Form1"
+            Attribute VB_GlobalNameSpace = False
+            Attribute VB_Creatable = False
+            Attribute VB_PredeclaredId = True
+            Attribute VB_Exposed = False
+            Option Explicit
+
+            """.ReplaceLineEndings("\r\n");
+    }
+
+    private static FormDefinition Load(string source) =>
+        new FormDeserializer().Deserialize(new ProjectDefinition(VBProjectType.EXE, "Probe"), source, new Sink())!;
+
+    private static ComponentInstance Bar(FormDefinition form) =>
+        form.Components.Single(c => c.BaseClass is StatusBarComponentClass);
+
+    [Fact]
+    public void With_the_default_form_font_an_absent_StatusBar_Font_stays_absent()
+    {
+        var source = FontForm();
+        var (text, _) = new FormSerializer().Serialize(Load(source), "Form1.frm");
+        var (saved, _) = new VbFrmFormatDeserializer().Deserialize(text);
+        saved.SubComponents.Single(c => c.Name == "StatusBar1").Properties.Should().NotContainKey("Font");
+    }
+
+    [Theory]
+    [InlineData("Courier New", 9.75, "MS Sans Serif", 8.25)] // s2
+    [InlineData(null, 0, "Arial", 9.75)] // s3
+    [InlineData("Tahoma", 8.25, "Tahoma", 8.25)] // s4
+    public void Explicit_StatusBar_fonts_round_trip_after_Panels(string? formName, double formSize, string barName, double barSize)
+    {
+        var barFont = new VBFont(barName, barSize);
+        var source = FontForm(formName is null ? null : new VBFont(formName, formSize), barFont);
+        var (text, frx) = new FormSerializer().Serialize(Load(source), "Form1.frm");
+        Encoding.ASCII.GetBytes(text).Should().Equal(Encoding.ASCII.GetBytes(source));
+        frx.Should().BeNull();
+        Bar(Load(text)).GetPropertyOrDefault(VBProperties.FontProperty).Should().Be(barFont);
+    }
+
+    [Fact]
+    public void A_designer_Font_edit_writes_the_StatusBar_Font_after_Panels()
+    {
+        var formFont = new VBFont("Tahoma", 8.25);
+        var editedFont = new VBFont("Arial", 9.75);
+        var form = Load(FontForm(formFont));
+        Bar(form).SetProperty(VBProperties.FontProperty, editedFont);
+
+        var (text, _) = new FormSerializer().Serialize(form, "Form1.frm");
+        text.Should().Be(FontForm(formFont, editedFont));
     }
 }
