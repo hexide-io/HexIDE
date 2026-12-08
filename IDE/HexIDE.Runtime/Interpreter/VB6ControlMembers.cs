@@ -18,6 +18,8 @@ internal static class VB6ControlMembers
               || string.Equals(receiver.DeclaredAs, "Control", StringComparison.OrdinalIgnoreCase))
             || receiver.Value is not Control control)
             return;
+        if (PlacedUserControlMembers.IsUnexposed(receiver, name))
+            throw new VBRunTimeException(VBStandardError.ObjectDoesntSupportThisPropertyOrMethod);
         var className = VB6BuiltIns.ControlTypeName(control);
         if (!members.Value.TryGetValue(className, out var names)) return;
         if (!names.Contains(name))

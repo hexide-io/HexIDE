@@ -44,6 +44,8 @@ public sealed record ProcedureInfo(
 
     public Antlr4.Runtime.ParserRuleContext? Declaration { get; init; }
 
+    internal bool IsFriend { get; init; }
+
     /// <summary>
     /// <c>Get</c>, <c>Let</c> or <c>Set</c> for a Property procedure, null for a Sub or Function. Each accessor is a
     /// context of its own: VB6's Add Watch lists them as <c>X(Get)</c> and <c>X(Let)</c>, and a watch scoped to one reads
