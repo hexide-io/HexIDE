@@ -24,18 +24,16 @@ public partial class OBClassViewModel
 
     public List<OBMemberViewModel> Members { get; } = new();
 
-    private static IImage? formIcon, moduleIcon, classIcon, enumIcon, genericIcon;
-
     public IImage KindIcon => IconFor(Kind);
 
-    public static IImage IconFor(OBClassKind kind) => kind switch
+    public static IImage IconFor(OBClassKind kind) => IconFactory.CachedThemed(kind switch
     {
-        OBClassKind.Form        => formIcon ??= IconFactory.Themed("Geo.Form"),
-        OBClassKind.Module      => moduleIcon ??= IconFactory.Themed("Geo.Addmodule"),
-        OBClassKind.ClassModule => classIcon ??= IconFactory.Themed("Geo.Addclassmodule"),
-        OBClassKind.Enum        => enumIcon ??= IconFactory.Themed("Geo.Listconstants"),
-        _                       => genericIcon ??= IconFactory.Themed("Geo.Generic")
-    };
+        OBClassKind.Form        => "Geo.Form",
+        OBClassKind.Module      => "Geo.Addmodule",
+        OBClassKind.ClassModule => "Geo.Addclassmodule",
+        OBClassKind.Enum        => "Geo.Listconstants",
+        _                       => "Geo.Generic"
+    });
 
     // Text form retained for completion lists.
     public static string GlyphFor(OBClassKind kind) => kind switch
