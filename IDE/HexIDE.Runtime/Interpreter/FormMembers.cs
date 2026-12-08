@@ -233,6 +233,9 @@ internal static class FormMembers
         NotImplementedException Refused() =>
             new($"Reading {form.ClassName}'s saved MouseIcon is not implemented before the program sets it (#6489)");
 
+        // Oracle PR #6524 read a Form's saved MouseIcon. An MDIForm's was not measured (#5313).
+        if (form.ClassDef.IsMdiForm)
+            throw Refused();
         var raw = root.UnknownRawProperties.FirstOrDefault(p => IsMouseIcon(p.Name));
         // S1–S3 (oracle PR #6524) use a length-prefixed StdPicture containing the whole icon or cursor file.
         if (raw.Records is not { Count: 1 } records || FrxImageHelper.PicturePayload(records.Values.Single()) is not { } file)
@@ -259,7 +262,8 @@ internal static class FormMembers
             throw new VBRunTimeException(VBStandardError.TypeMismatch);
         var nothing = value.Type == Vb6Value.ValueType.Object && value.Value is null;
         var picture = nothing ? new PanelPicture([]) : value.Value as PanelPicture;
-        if (picture is null && directOperand)
+        // Oracle PR #6569 measured an MDIForm's MouseIcon only with a Picture or Nothing (#5313).
+        if (picture is null && directOperand && !form.ClassDef.IsMdiForm)
         {
             // Oracle PR #6524: picture controls supply a copy of Picture. CommandButton and project classes
             // raise 13, even if a class's default member returns a picture.

@@ -706,6 +706,8 @@ A form's saved `MouseIcon` SHALL read an ICO or CUR held whole in a length-prefi
 using the `LoadPicture` decoding path (#6489, [VB6 SP6 measurements in PR #6524](https://github.com/hexide-io/HexIDE/pull/6524)).
 The form SHALL keep the returned icon picture for subsequent reads. A missing record, another record
 layout or a non-icon picture SHALL refuse as not implemented (#6489). The cursor refusal SHALL keep #6525.
+An MDIForm's saved `MouseIcon`, and an assignment to an MDIForm's `MouseIcon` of anything but a Picture or
+`Nothing`, SHALL refuse as not implemented, because VB6 measured those on a form only (#5313).
 
 #### Scenario: A form reads its saved icon before assignment
 

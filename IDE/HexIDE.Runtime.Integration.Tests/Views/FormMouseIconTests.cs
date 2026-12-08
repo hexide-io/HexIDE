@@ -252,6 +252,24 @@ public class FormMouseIconTests
             .Errors.Should().ContainSingle().Which.Should().BeOfType<NotImplementedException>()
             .Which.Message.Should().Contain("#6489");
 
+    // Oracle PR #6524 measured these on a Form only. An MDIForm's MouseIcon was measured for an empty picture, an icon,
+    // a bitmap and Nothing (oracle PR #6569), so its saved read and the other assignments stay refused (#5313).
+    [AvaloniaFact]
+    public void An_MDI_forms_saved_MouseIcon_stays_refused() =>
+        RunForm("Debug.Print MouseIcon.Type", savedMouseIcon: true, mdi: true)
+            .Errors.Should().ContainSingle()
+            .Which.Should().BeOfType<NotImplementedException>().Which.Message
+            .Should().Be("Reading Form1's saved MouseIcon is not implemented before the program sets it (#6489)");
+
+    [AvaloniaTheory]
+    [InlineData("MouseIcon = \"abc\"")]
+    [InlineData("Dim v As Variant: v = 5: MouseIcon = v")]
+    public void An_MDI_forms_unmeasured_MouseIcon_assignment_stays_refused(string assignment) =>
+        RunForm(assignment, mdi: true)
+            .Errors.Should().ContainSingle()
+            .Which.Should().BeOfType<NotImplementedException>().Which.Message
+            .Should().Be("This Form.MouseIcon assignment is unmeasured (#6489)");
+
     // VB6 SP6 native/p-code: https://github.com/hexide-io/HexIDE/pull/6524 (V1, V2).
     [AvaloniaTheory]
     [InlineData("Set MouseIcon")]
@@ -499,7 +517,7 @@ public class FormMouseIconTests
 
     private static FormRun RunForm(string body, string? form2Body = null, bool savedMouseIcon = false,
         bool missingCompanion = false, byte[]? savedImage = null, byte[]? savedRecord = null,
-        string? className = null, string classCode = "")
+        string? className = null, string classCode = "", bool mdi = false)
     {
         var project = new ProjectDefinition(VBProjectType.EXE, "P");
         if (className is not null)
@@ -509,19 +527,14 @@ public class FormMouseIconTests
             project.AddModule(module);
         }
         string Literal(string name) => LoadPictureFileTests.Literal(PicturePath(name));
-        FormDefinition AddForm(string name, string code, bool saveMouseIcon = false)
+        FormDefinition AddForm(string name, string code, bool saveMouseIcon = false, bool mdiForm = false)
         {
             var savedProperties = saveMouseIcon ? """
                 MouseIcon = "Form1.frx":0000
                    MousePointer = 99
                 """ : "";
-            var source = $"""
-                VERSION 5.00
-                Begin VB.Form {name}
-                   Caption = "{name}"
-                   ClientWidth = 3000
-                   ClientHeight = 1500
-                   {savedProperties}
+            // An MDIForm holds no Image or CommandButton, and #5313 refuses one saved with controls.
+            var controls = mdiForm ? "" : """
                    Begin VB.PictureBox Picture1
                       Width = 600
                       Height = 600
@@ -534,10 +547,19 @@ public class FormMouseIconTests
                       Width = 600
                       Height = 375
                    End
+                """;
+            var source = $"""
+                VERSION 5.00
+                Begin VB.{(mdiForm ? "MDIForm" : "Form")} {name}
+                   Caption = "{name}"
+                   ClientWidth = 3000
+                   ClientHeight = 1500
+                   {savedProperties}
+                {controls}
                 End
                 Attribute VB_Name = "{name}"
                 Option Explicit
-                Private Sub Form_Load()
+                Private Sub {(mdiForm ? "MDIForm" : "Form")}_Load()
                 {code}
                 End Sub
                 """;
@@ -550,7 +572,7 @@ public class FormMouseIconTests
         }
         if (form2Body is not null)
             AddForm("Form2", form2Body);
-        var form1 = AddForm("Form1", body.Replace("$ICON$", Literal("x.ico")).Replace("$BITMAP$", Literal("x24.bmp")), savedMouseIcon);
+        var form1 = AddForm("Form1", body.Replace("$ICON$", Literal("x.ico")).Replace("$BITMAP$", Literal("x24.bmp")), savedMouseIcon, mdi);
 
         var run = new FormRun(form1, [], []);
         void Faulted(VBWindowContext _, Exception e) => run.Errors.Add(e);
