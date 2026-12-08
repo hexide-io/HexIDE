@@ -101,6 +101,79 @@ such name. An Enum and a Const agree on every row.
 - **The obvious guess was that a name the project declares as a Sub would be passed over,** so the library's 255 would be used. It isn't: the project's Sub is found and refused.
 
 **Not measured:** `Sub vbRed` declared `Private` in another module; another Enum's member `vbRed` in the Enum's own module.
+The next section measures both (#4914).
+
+### The collisions #4762 left: classes and forms, other names, other qualifiers (2026-12-08, #4914)
+
+**The probe.**
+- **Build:** the same as #4762's. Every project was built with vb6.exe 6.00.9782 `/make`, as native code and as p-code, in session 0 on the Win10 guest, and each EXE was run. **Native and p-code agreed on every row.**
+- **One project per row.**
+- **The Enum:** `Enum E` with `M = …`, above every procedure, in the module the row names. A standard module's `Sub Main` logs `M` and `TypeName(M)`. Where the Enum is in `Class1` or `Form1`, a `Report` method there logs them, and `Sub Main` calls it.
+- **The logger** is in a module of its own.
+- **Cross-checks:** two of #4762's rows were repeated first. `M = vbRed` alone gave 255, and with `Public Enum O` holding `vbRed = 3` in `Module2` it gave 3, as #4762 found.
+- **Every value below is a Long.** `/make` reported each compile error at the line of `Enum E`, not the member's.
+
+**Another Enum's member named `vbRed`, set to 3:**
+
+| Where that Enum is | Where `Enum E` is | VB6 |
+|---|---|---|
+| `Enum O`, above `Enum E` | the same standard module | 3 |
+| `Private Enum O`, above `Enum E` | the same standard module | 3 |
+| `Enum O`, below `Enum E` | the same standard module | "Constant expression required" |
+| `Private Enum O`, in `Module2` | `Module1` | **255: the library's** |
+| `Public Enum O`, in `Module2` | `Class1` | 3 |
+
+**A project Const `vbRed = 3`, read by a class's or a form's Enum:**
+
+| Where the Const is | Where `Enum E` is | VB6 |
+|---|---|---|
+| `Private Const`, above the Enum | `Class1` | 3 |
+| `Public Const`, in `Module2` | `Class1` | 3 |
+| `Public Const`, in `Module2` | `Form1` | 3 |
+
+**Other things the project names `vbRed`:**
+
+| The project has | Where `Enum E` is | VB6 |
+|---|---|---|
+| `Function vbRed() As Long`, in the Enum's module | `Module1` | "Constant expression required" |
+| `Public Function vbRed() As Long`, in `Module2` | `Module1` | "Constant expression required" |
+| `Public Property Get vbRed() As Long`, in `Module2` | `Module1` | "Constant expression required" |
+| `Private Declare Function vbRed Lib … () As Long`, in the Enum's module | `Module1` | "Constant expression required" |
+| `Private Declare Sub vbRed Lib … ()`, in the Enum's module | `Module1` | "Expected Function or variable" |
+| `Private Declare Sub vbRed Lib … (ByVal ms As Long)`, in the Enum's module | `Module1` | **"Argument not optional"** |
+| `Private Declare Sub vbRed Lib … ()`, in the Enum's module | `Class1` | "Expected Function or variable" |
+| `Public Sub vbRed()`, in `Module2` | `Class1` | "Expected Function or variable" |
+| `Private Sub vbRed()`, in `Module2` | `Module1` | **255: the library's** |
+| `Public Type vbRed`, in `Module2` | `Module1` | **255: the library's** |
+| `Private Type vbRed`, in the Enum's module | `Module1` | **255: the library's** |
+| `Public Function vbRed() As Long`, in the Enum's module | `Class1` | **"Circular dependencies between modules"** |
+| `Public Sub vbRed()`, in the Enum's module | `Class1` | **"Circular dependencies between modules"** |
+| `Public Function`, `Public Sub` or `Private Function vbRed`, in the Enum's module, with `Private Enum E` | `Class1` | **"Circular dependencies between modules"** |
+| `Public Function vbRed() As Long`, in the Enum's module | `Form1` | **"Circular dependencies between modules"** |
+
+**Qualified names:**
+
+| `M = …` | The project also has | Where `Enum E` is | VB6 |
+|---|---|---|---|
+| `VbCompareMethod.vbDatabaseCompare` | a module named `VbCompareMethod`, without that member | `Class1` | "Method or data member not found", as in a standard module (#4762) |
+| `VbCompareMethod.vbDatabaseCompare` | a module named `VbCompareMethod` holding `Public Const vbDatabaseCompare = 7` | `Module1` | **7** |
+| `VbCompareMethod.vbDatabaseCompare` | `Public Enum VbCompareMethod` with `vbDatabaseCompare = 9`, in `Module2` | `Module1` | **9** |
+| `VbCompareMethod.vbDatabaseCompare` | the same Enum | `Class1` | **9** |
+| `ColorConstants.vbRed` | `Public Enum ColorConstants` with `vbRed = 4`, in `Module2` | `Module1` | **4** |
+| `VBRUN.vbRed` | a module named `VBRUN` | `Module1` | the project won't load: "Name conflicts with existing module, project, or object library", with no file or line |
+| `Module2.vbRed` | `Public Const vbRed = 3`, in `Module2` | `Module1` | 3 |
+| `Module2.vbRed` | the same Const | `Class1` | 3 |
+
+**What the rows say:**
+- **A class's or a form's Enum reads the project's names as a standard module's does,** with one exception: its own module's procedures. Consts, other modules' Enum members and qualified names give the same answers.
+- **Only a name the Enum can see hides the library's constant.** Another module's `Private` Enum or `Private Sub` leaves `vbRed` as the library's 255. A Type of that name never hides it, `Public` or `Private`, in the Enum's own module or not: a Type's name doesn't compete with a constant's.
+- **An Enum member above `Enum E` in the same module gives its value, `Private` or not. One below is "Constant expression required"**, as a Const below is (#4594).
+- **How a hiding name fails depends on its kind.** A Function, a Property Get or a Declare Function is "Constant expression required", and a Sub or a Declare Sub is "Expected Function or variable", as #4762 found for a Sub. A Declare Sub that takes an argument is "Argument not optional". So VB6 checks the call's arguments before it decides the name isn't a constant.
+- **A project module or Enum named like a library container is what the qualifier means.** `VbCompareMethod.vbDatabaseCompare` gives the module's Const (7) or the project Enum's member (9), and `ColorConstants.vbRed` the project Enum's 4. Where the module lacks the member, it's "Method or data member not found" (#4762), never a fall back to the library.
+- **A module can't be named `VBRUN`,** any more than `VBA` (#4762).
+- **The obvious guess for a class's own Function was "Constant expression required", as in a standard module. It's "Circular dependencies between modules":** for a Function or a Sub, `Public` or `Private`, under a `Public` or a `Private` Enum, in a class and in a form. A Declare Sub in the class's own module is still "Expected Function or variable", like a standard module's. This was measured, but I have no rule I'd defend for why an object module's own procedure, and only that, gives this error.
+
+**Not measured:** a form's own Sub, Declare or Const (its own Function gave the class's answer); a UserControl or PropertyPage.
 
 ### A Type's array bounds
 
