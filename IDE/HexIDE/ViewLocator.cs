@@ -63,6 +63,7 @@ public class ViewLocator : IDataTemplate
         Register<ChooseRunnerViewModel, ChooseRunnerView>();
         Register<WorkspaceArtifactConsentViewModel, WorkspaceArtifactConsentView>();
         Register<WorkspaceArtifactPageViewModel, WorkspaceArtifactPageView>();
+        Register<ProjectConsentsPageViewModel, ProjectConsentsPageView>();
         Register<ServerChatToolsPageViewModel, ServerChatToolsPageView>();
         Register<ExportPreviewDialogViewModel, ExportPreviewDialog>();
         Register<AddWatchDialogViewModel, AddWatchDialog>();

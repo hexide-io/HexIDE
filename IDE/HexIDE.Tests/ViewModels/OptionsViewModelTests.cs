@@ -186,7 +186,7 @@ public class OptionsViewModelTests
         // server's transport became a property of its entry in the configuration file (#255). An empty
         // group is worse than no group.
         sut.RootNodes.Select(n => n.Title)
-            .Should().Equal("Environment", "Editor", "Form Designer", "Workspace files", "Add-Ins");
+            .Should().Equal("Environment", "Editor", "Form Designer", "Workspace files", "Outside project folders", "Add-Ins");
     }
 
     [AvaloniaFact]

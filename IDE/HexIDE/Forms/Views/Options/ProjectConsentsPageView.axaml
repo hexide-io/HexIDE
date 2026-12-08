@@ -1,0 +1,27 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:vm="clr-namespace:HexIDE.Forms.ViewModels.Options"
+             x:DataType="vm:ProjectConsentsPageViewModel"
+             x:Class="HexIDE.Forms.Views.Options.ProjectConsentsPageView">
+    <StackPanel Spacing="12">
+        <TextBlock Text="{DynamicResource Str.ProjectConsents.Intro}" TextWrapping="Wrap" />
+        <TextBlock Text="{DynamicResource Str.ProjectConsents.None}" Opacity="0.75"
+                   IsVisible="{CompiledBinding IsEmpty}" />
+        <ItemsControl ItemsSource="{CompiledBinding Grants}">
+            <ItemsControl.ItemTemplate>
+                <DataTemplate x:DataType="vm:ProjectConsentGrant">
+                    <StackPanel Margin="0,4" Spacing="4">
+                        <TextBlock Text="{CompiledBinding Use}" FontWeight="Bold" TextWrapping="Wrap" />
+                        <!-- The paths are the consent file's text: shown as they are, never looked up. -->
+                        <TextBlock Text="{CompiledBinding Target}" TextWrapping="Wrap" />
+                        <TextBlock Text="{CompiledBinding Owner}" TextWrapping="Wrap" Opacity="0.75" />
+                        <Button Content="{DynamicResource Str.ProjectConsents.Forget}"
+                                AutomationProperties.Name="{CompiledBinding ForgetName}"
+                                Command="{CompiledBinding $parent[ItemsControl].((vm:ProjectConsentsPageViewModel)DataContext).ForgetCommand}"
+                                CommandParameter="{CompiledBinding}" HorizontalAlignment="Left" />
+                    </StackPanel>
+                </DataTemplate>
+            </ItemsControl.ItemTemplate>
+        </ItemsControl>
+    </StackPanel>
+</UserControl>

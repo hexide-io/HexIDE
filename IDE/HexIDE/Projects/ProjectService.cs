@@ -99,6 +99,12 @@ public partial class ProjectService : IProjectService
     private readonly OutsideSaveConsent outsideSaves;
     private readonly NetworkOutputConsent networkOutput;
 
+    /// <summary>The consents this service asks, which Options forgets in place (#5984, #6486). For the composition's test.</summary>
+    internal OutsideSaveConsent OutsideSaves => outsideSaves;
+
+    /// <inheritdoc cref="OutsideSaves"/>
+    internal NetworkOutputConsent NetworkOutput => networkOutput;
+
     // A file saved under a new name holds the code that came with the old one's mark, for this session (#1121).
     private void Saved(string? from, string to)
     {

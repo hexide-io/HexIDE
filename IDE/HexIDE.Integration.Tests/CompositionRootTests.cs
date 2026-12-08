@@ -79,4 +79,19 @@ public class CompositionRootTests
             Directory.Delete(directory, recursive: true);
         }
     }
+
+    // #5984, #6486: Options lists and forgets consents through OutsideSaveConsent.Profile and NetworkOutputConsent.Profile.
+    // A project service the composition gave other instances would keep allowing what Options forgot, until a restart, and
+    // write it back into the profile at its next grant.
+    [AvaloniaFact]
+    public async Task The_project_service_asks_the_consents_options_forgets()
+    {
+        await using var owned = new RealComposition();
+
+        var service = owned.Composition.ProjectService.Should().BeOfType<HexIDE.Projects.ProjectService>().Subject;
+        var page = new HexIDE.Forms.ViewModels.Options.ProjectConsentsPageViewModel(owned.Composition.LocalizationService);
+
+        page.Saves.Should().BeSameAs(service.OutsideSaves);
+        page.Programs.Should().BeSameAs(service.NetworkOutput);
+    }
 }
