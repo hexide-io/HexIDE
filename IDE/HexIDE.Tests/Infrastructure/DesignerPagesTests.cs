@@ -16,15 +16,24 @@ namespace HexIDE.Tests.Infrastructure;
 public class DesignerPagesTests : IDisposable
 {
     // A Frame whose class has pages, and notes each question the IDE asks it.
-    private sealed class PagedFrame : FrameComponentClass, IDesignerPages
+    private sealed class PagedFrame : IComponentClass, IDesignerPages
     {
+        public string Name => "Frame";
+        public string VBTypeName => "VB.Frame";
+        public string ClassName => "Frame";
+        public bool IsVisual => true;
+        public IReadOnlyList<PropertyClass> Properties => [];
+        public IReadOnlyDictionary<string, PropertyClass> PropertiesByName => new Dictionary<string, PropertyClass>();
+        public IReadOnlyList<EventClass> Events => [];
+        public IReadOnlyList<PropertyChange> ApplyDesignerConsequences(ComponentInstance instance, PropertyClass property) => [];
+
         public List<string> Calls { get; } = [];
         public string? Throwing { get; set; }
         public int Shown { get; set; } = 1;
         public string? Refusal { get; set; }
         public bool TabUnderClick { get; set; } = true;
         public bool Container { get; set; } = true;
-        public override bool IsContainer => Container;
+        public bool IsContainer => Container;
 
         private void Ask(string call)
         {
@@ -114,9 +123,9 @@ public class DesignerPagesTests : IDisposable
         frame.SetProperty(VBProperties.TopProperty, 20);
         frame.SetProperty(VBProperties.WidthProperty, 200);
         frame.SetProperty(VBProperties.HeightProperty, 100);
-        var button = new ComponentInstance(CommandButtonComponentClass.Instance, "Command1");
+        var button = new ComponentInstance(StandInControlClass.Instance, "Command1");
         button.SetContainer(frame);
-        form = new FormDefinition(project, [new ComponentInstance(FormComponentClass.Instance, "Form1"), frame, button], "")
+        form = new FormDefinition(project, [new ComponentInstance(ProjectFormats.Of(project).NewRootClass("VB.Form")!, "Form1"), frame, button], "")
         {
             AbsolutePath = Path.Join(project.WorkingDirectory, "hexide-5742-" + Guid.NewGuid() + ".frm"),
         };
