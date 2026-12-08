@@ -18,6 +18,22 @@ internal sealed class StandInFormClass : IComponentClass
     public IReadOnlyList<PropertyChange> ApplyDesignerConsequences(ComponentInstance instance, PropertyClass property) => [];
 }
 
+// A control from Core types only, in place of a provider control class such as CommandButtonComponentClass, for tests
+// that need a control on a form but none of its properties (#3663).
+internal sealed class StandInControlClass : IComponentClass
+{
+    public static readonly StandInControlClass Instance = new();
+    public string Name => "CommandButton";
+    public string VBTypeName => "VB.CommandButton";
+    public string ClassName => "CommandButton";
+    public ComponentRole Role => ComponentRole.Control;
+    public bool IsVisual => true;
+    public IReadOnlyList<PropertyClass> Properties => [];
+    public IReadOnlyDictionary<string, PropertyClass> PropertiesByName => new Dictionary<string, PropertyClass>();
+    public IReadOnlyList<EventClass> Events => [];
+    public IReadOnlyList<PropertyChange> ApplyDesignerConsequences(ComponentInstance instance, PropertyClass property) => [];
+}
+
 internal static class StandInForms
 {
     public static ProjectDefinition CreateProjectWithForm(
