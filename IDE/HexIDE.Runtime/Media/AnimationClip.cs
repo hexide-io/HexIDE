@@ -72,7 +72,7 @@ internal sealed class AnimationClip
     /// A frame's pixels, top-down BGRA, good until the next call. A later frame is decoded forward from the one held;
     /// an earlier one from frame 0, or from the mark when it's at or before it.
     /// </summary>
-    internal ReadOnlySpan<byte> Frame(int index)
+    internal ReadOnlySpan<byte> Frame(int index, CancellationToken cancel = default)
     {
         if (index < 0 || index >= FrameCount) throw new ArgumentOutOfRangeException(nameof(index));
         if (index < currentFrame)
@@ -85,14 +85,19 @@ internal sealed class AnimationClip
             }
             else Reset();
         }
-        for (; nextChunk < chunkFrames.Length && chunkFrames[nextChunk] <= index; nextChunk++)
+        while (nextChunk < chunkFrames.Length && chunkFrames[nextChunk] <= index)
+        {
             Decode(chunkOffsets[nextChunk]);
+            currentFrame = chunkFrames[nextChunk];
+            nextChunk++;
+            cancel.ThrowIfCancellationRequested();
+        }
         currentFrame = index;
         return current;
     }
 
     /// <summary>Keeps a copy of a frame, so a seek back to it is a copy: the start of a repeating Play range.</summary>
-    internal void Mark(int index)
+    internal void Mark(int index, CancellationToken cancel = default)
     {
         if (index == 0)
         {
@@ -101,7 +106,7 @@ internal sealed class AnimationClip
             markFrame = -1;
             return;
         }
-        Frame(index);
+        Frame(index, cancel);
         mark ??= new byte[current.Length];
         current.CopyTo(mark, 0);
         markFrame = index;

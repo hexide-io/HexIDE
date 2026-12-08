@@ -141,7 +141,7 @@ public class AnimationRuntimeTests
     }
 
     [AvaloniaFact]
-    public void Playback_uses_header_rate_and_Stop_freezes_the_current_frame()
+    public async Task Playback_uses_header_rate_and_Stop_freezes_the_current_frame()
     {
         var (_, canvas, _, _) = ContainerRuntimeHarness.Spawn(Form);
         var animation = (VBAnimation)ContainerRuntimeHarness.Child(canvas, "Animation1");
@@ -152,6 +152,7 @@ public class AnimationRuntimeTests
             animation.Call("Open", [new Vb6Value(path)]);
             animation.FrameDuration.Should().Be(TimeSpan.FromSeconds(1.0 / 25));
             animation.Call("Play", [new Vb6Value(2L), new Vb6Value(1L), new Vb6Value(3L)]);
+            await animation.Seeking;
             animation.CurrentFrame.Should().Be(1);
             animation.AdvanceFrame();
             animation.CurrentFrame.Should().Be(2);
@@ -160,6 +161,7 @@ public class AnimationRuntimeTests
             animation.AdvanceFrame();
             animation.CurrentFrame.Should().Be(2);
             animation.Call("Play", [new Vb6Value(2L), new Vb6Value(1L), new Vb6Value(3L)]);
+            await animation.Seeking;
             for (var tick = 0; tick < 6; tick++) animation.AdvanceFrame();
             animation.CurrentFrame.Should().Be(3);
             animation.IsPlaying.Should().BeFalse();
@@ -170,7 +172,7 @@ public class AnimationRuntimeTests
     }
 
     [AvaloniaFact]
-    public void AutoPlay_Open_replacement_and_missing_index_recovery()
+    public async Task AutoPlay_Open_replacement_and_missing_index_recovery()
     {
         var (_, canvas, _, _) = ContainerRuntimeHarness.Spawn(Form);
         var animation = (VBAnimation)ContainerRuntimeHarness.Child(canvas, "Animation1");
@@ -181,6 +183,7 @@ public class AnimationRuntimeTests
         {
             animation.TrySetProperty("AutoPlay", new Vb6Value(true));
             animation.Call("Open", [new Vb6Value(path)]);
+            await animation.Seeking;
             animation.IsPlaying.Should().BeTrue();
             animation.TrySetProperty("AutoPlay", new Vb6Value(false));
             animation.IsPlaying.Should().BeTrue();
@@ -198,6 +201,7 @@ public class AnimationRuntimeTests
             play.Should().Throw<VBRunTimeException>().Which.Error.ErrNo.Should().Be(35755);
             File.WriteAllBytes(path, valid);
             animation.Call("Open", [new Vb6Value(path)]);
+            await animation.Seeking;
             animation.IsPlaying.Should().BeTrue();
         }
         finally { animation.Call("Close", []); File.Delete(path); }
