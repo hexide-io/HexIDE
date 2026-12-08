@@ -1091,6 +1091,7 @@ added afterwards.
 - [The buddy's Change comes first wherever Value is assigned (2026-11-21, #2458, SP6)](in-box-controls-the-updown.md#the-buddys-change-comes-first-wherever-value-is-assigned-2026-11-21-2458-sp6)
 - [In-box controls: the DTPicker (2026-10-27, #1094)](in-box-controls-the-dtpicker.md#in-box-controls-the-dtpicker-2026-10-27-1094)
 - [What a Timer has at run time (2026-10-27, #801)](what-a-timer-has-at-run-time.md#what-a-timer-has-at-run-time-2026-10-27-801)
+- [Where a Timer's icon draws in the designer, over or under a CommandButton (2026-12-08, #6536, design-time, IDE, SP6)](where-a-timers-icon-draws-in-the-designer.md#where-a-timers-icon-draws-in-the-designer-over-or-under-a-commandbutton-2026-12-08-6536-design-time-ide-sp6)
 - [A watch and its context, in the IDE's Watches window (2026-10-27, #2290)](a-watch-and-its-context.md#a-watch-and-its-context-in-the-ides-watches-window-2026-10-27-2290)
 - [View > Last Position (2026-11-21, #69, design-time, IDE, SP6)](view-last-position.md#view--last-position-2026-11-21-69-design-time-ide-sp6)
 - [A closed code window, and a run (2026-11-21, #69, SP6)](view-last-position.md#a-closed-code-window-and-a-run-2026-11-21-69-sp6)
