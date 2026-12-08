@@ -610,6 +610,7 @@ added afterwards.
 - [A Columns ListBox in VB6's designer and in a run (2026-11-21, #5133, SP6)](a-lists-saved-items-in-the-designer-and-at-load.md#a-columns-listbox-in-vb6s-designer-and-in-a-run-2026-11-21-5133-sp6)
 - [A ListBox's loaded Height, in whole rows (2026-12-07, #6227, IDE, SP6)](a-listboxs-loaded-height-in-whole-rows.md#a-listboxs-loaded-height-in-whole-rows-2026-12-07-6227-ide-sp6)
 - [A checkbox ListBox's row height, and a list loaded under one row (2026-12-08, #6493, IDE, SP6)](a-checkbox-listboxs-row-height.md#a-checkbox-listboxs-row-height-and-a-list-loaded-under-one-row-2026-12-08-6493-ide-sp6)
+- [VB6's own Mover ListBox template loads its lists at whole rows (2026-12-08, #6551, IDE, SP6)](vb6s-mover-listbox-template-loads-at-whole-rows.md#vb6s-own-mover-listbox-template-loads-its-lists-at-whole-rows-2026-12-08-6551-ide-sp6)
 - [A ComboBox's Text, at each Style, from code (2026-10-22, #926)](a-comboboxs-text-at-each-style-from-code.md#a-comboboxs-text-at-each-style-from-code-2026-10-22-926)
 - [A ComboBox's Click, Change and DropDown, with real input (2026-10-22, #1429)](a-comboboxs-click-change-and-dropdown-with-real-input.md#a-comboboxs-click-change-and-dropdown-with-real-input-2026-10-22-1429)
 - [A Simple Combo's list, drawn and clicked (2026-10-23, #1603)](a-simple-combos-list-drawn-and-clicked.md#a-simple-combos-list-drawn-and-clicked-2026-10-23-1603)

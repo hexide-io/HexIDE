@@ -592,6 +592,12 @@ SHALL paste into the container holding that control, or into the form if the con
 into an SSTab SHALL join the page showing. A control restored by a paste after cutting is a fresh instance.
 A paste of one top-level control SHALL select that control, including when it is a container with contents.
 
+Each top-level control pasted from a copy or cut SHALL stack in the destination container according to its class.
+An intrinsic control SHALL go on top of its plane. An ActiveX control, including a project UserControl, SHALL go to
+the bottom of the windowed plane. VB6 SP6 measurements cover single controls pasted on a form. The designer applies
+the same rule inside containers and to each top-level control in a mixed paste, both unmeasured
+([#6515](https://github.com/hexide-io/HexIDE/issues/6515), oracle PRs #6519 and #6534).
+
 The pasted group SHALL keep its spacing, with the smallest Left and Top at the target container's origin.
 A Line SHALL contribute the smaller X and smaller Y of its endpoints in the source container's scale and
 move both endpoints with the group.
@@ -611,6 +617,11 @@ the pasted controls distinct. The private clipboard holds designer controls for 
 - **WHEN** a control is copied and pasted with the form selected
 - **THEN** a copy appears at the form's top-left, with its properties and a newly generated name
 - **AND** the copy is selected
+
+#### Scenario: Pasting a RichTextBox on a form with windowed and windowless controls
+- **GIVEN** a form read with blocks `Command1`, `Label1`, `RichTextBox1`, `Command2` in that order
+- **WHEN** `RichTextBox1` is copied, pasted and the form is saved
+- **THEN** the form writes `Command1`, `RichTextBox1`, `Command2`, `RichTextBox2`, `Label1` in that order
 
 #### Scenario: Pasting twice
 - **WHEN** a button is pasted on the form and pasted again without changing the selection
@@ -971,12 +982,23 @@ container's index before its children's. A Timer takes no index and uses none up
 HexIDE normalizes saved tab indexes on load ([#4843](https://github.com/hexide-io/HexIDE/issues/4843)).
 Cut and Delete leave gaps until the next load.
 
+When a pasted control holds its `TabIndex` only as a raw property line, the designer SHALL assign
+the next index by the same rule and update that line in place. A pasted control with neither a
+modelled index nor a raw line SHALL remain without a `TabIndex` line, a choice rather than a measurement.
+
 #### Scenario: A ListView holds an index as property text
 
 - **GIVEN** a form with a TextBox whose `TabIndex` is 0 and, after it, a ListView whose saved `TabIndex` is 1
 - **WHEN** a CommandButton is added or the TextBox is copied and pasted
 - **THEN** the designer assigns the new control `TabIndex` 2, counting the ListView's preserved property
   ([#4825](https://github.com/hexide-io/HexIDE/issues/4825))
+
+#### Scenario: Pasting a project UserControl with a raw TabIndex
+
+- **GIVEN** Command1, UserControl11 and Command2 with indexes 0, 1 and 2
+- **WHEN** UserControl11 is copied, pasted as UserControl12 and the form is saved
+- **THEN** UserControl12 saves index 3 and UserControl11 keeps index 1
+  ([#6535](https://github.com/hexide-io/HexIDE/issues/6535), q9 in [oracle PR #6534](https://github.com/hexide-io/HexIDE/pull/6534))
 
 ### Requirement: Designer keyboard selection follows measured tab order
 

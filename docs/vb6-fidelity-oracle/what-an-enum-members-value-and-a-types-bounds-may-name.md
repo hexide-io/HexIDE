@@ -238,6 +238,40 @@ The probe was the same, with the cross-check `M = vbRed` alone again giving 255.
 
 **What the rows say:** the member is a constant of the project, not of an instance. Another module reads the value the class itself reads, before any instance exists, in a procedure and in a module-level `Const` or bound, and every instance reads the same value.
 
+#### The same reads in a form, and a qualifier module's Const read from a class or a form (2026-12-08, #6510)
+
+The probe was the same, with the cross-check `M = vbRed` alone again giving 255. **Native and p-code agreed on every row.** Every value is a Long.
+
+**`Enum E` in `Form1`, read in a method of `Form1`:**
+
+| `M = …` | The project has | VB6 |
+|---|---|---|
+| `K` | `Private Const K = 5`, above the Enum, in `Form1` | 5 |
+| `Module2.K` | `Public Const K = 5`, in `Module2` | 5 |
+| `K` | the same | 5 |
+| `O.K` | `Public Enum O` with `K = 5`, in `Module2` | 5 |
+| `Module2.vbRed` | `Public Const vbRed = 3`, in `Module2` | 3 |
+| `VbCompareMethod.vbDatabaseCompare` | `Public Enum VbCompareMethod` with `vbDatabaseCompare = 9`, in `Module2` | 9 |
+
+**`Form1` has `Enum E` with `M = K`, and `Module2` has `Public Const K = 5`. `Module1` reads the member, and `Form1` is never loaded:**
+
+| What `Module1` does | VB6 |
+|---|---|
+| reads `E.M` | 5 |
+| declares `Const C = M + 1` at module level, then reads `C` | 6 |
+| declares `Dim d(M) As Long` at module level | `d` is 0 To 5 |
+
+**A module named like a library Enum, read through that name.** `M = VbCompareMethod.vbDatabaseCompare`, and a standard module named `VbCompareMethod` has `Public Const vbDatabaseCompare = 7`:
+
+| `Enum E` in | VB6 |
+|---|---|
+| `Class1` | 7 |
+| `Form1` | 7 |
+
+**What the rows say:**
+- **A form's Enum answers as a class's does** in every row here. Counting the earlier sections, that is 17 rows measured in both, with the same answer each time.
+- **The reader's module doesn't change the last read.** A standard module's Enum gives the same 7 (the `Public Const vbDatabaseCompare = 7` row in #4914's section above).
+
 ### A Type's array bounds
 
 | Field, in `Type T` in `Module1` | `LBound`, `UBound` |
