@@ -47,6 +47,15 @@ public class ListBoxLoadedHeightTests
     [InlineData("MS Sans Serif", 8.25, 1, 15)]
     [InlineData("Arial", 12, 0, 18)]
     [InlineData("Arial", 12, 1, 20)]
+    // #6540 uses the design-time row metrics from oracle PR #6518 for drawing individual rows.
+    [InlineData("Small Fonts", 6.75, 0, 11)]
+    [InlineData("Small Fonts", 5.25, 0, 8)]
+    [InlineData("Small Fonts", 3.75, 0, 6)]
+    [InlineData("Times New Roman", 18, 0, 27)]
+    [InlineData("Small Fonts", 6.75, 1, 13)]
+    [InlineData("Small Fonts", 5.25, 1, 13)]
+    [InlineData("Small Fonts", 3.75, 1, 13)]
+    [InlineData("Times New Roman", 18, 1, 29)]
     public void Running_list_uses_the_integral_row_height(string font, double size, int style, int expected)
     {
         var form = LoadForm(font, size, 1000, style, "List1.AddItem \"first\"");

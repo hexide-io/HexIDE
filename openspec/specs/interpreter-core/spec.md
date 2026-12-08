@@ -2036,6 +2036,8 @@ whole-row rule measured in VB6 SP6's IDE in [#6227](https://github.com/hexide-io
 and [#6493](https://github.com/hexide-io/HexIDE/issues/6493). The rule applies to whole-twip heights
 of 120 or more with IntegralHeight enabled, 3D Appearance, zero Columns and MultiSelect, and a known
 font metric at normal weight without italics.
+The known metrics include Small Fonts 6.75, 5.25 and 3.75 and Times New Roman 18 for a supplied Height
+([#6540](https://github.com/hexide-io/HexIDE/issues/6540), [oracle](../../../docs/vb6-fidelity-oracle/a-checkbox-listboxs-row-height.md)).
 
 #### Scenario: The rounded height does not fit whole rows
 
@@ -2047,7 +2049,7 @@ font metric at normal weight without italics.
 #### Scenario: A checkbox list fits the whole rows it can hold
 
 - **WHEN** a qualifying checkbox ListBox loads a Height that does not fit exactly one or more whole rows
-- **THEN** the loaded height is four border pixels plus the whole rows that fit, each two pixels taller than the plain row
+- **THEN** the loaded height is four border pixels plus the whole rows that fit, each two pixels taller than the plain row with a minimum row height of 13 pixels
 - **AND** a height too small for one row becomes the four-pixel border
 - **AND** `Form_Load` reads that height and the next save writes it, as with 765 twips becoming 735 and 120 becoming 60 in MS Sans Serif 8.25
 
@@ -3034,8 +3036,11 @@ while items remain, or -1 when empty. Clear SHALL empty the list and checks and 
 The measured saved Sorted insertions SHALL keep the position and move checks with their items.
 AddItem, RemoveItem and Clear SHALL raise no events. These rules are measured in
 [#4209's round 2 comment](https://github.com/hexide-io/HexIDE/issues/4209), SP6 native and p-code, 2026-11-20.
-A running checkbox row SHALL be two pixels taller than the plain row in each of the fourteen table fonts
-([#6493](https://github.com/hexide-io/HexIDE/issues/6493), measured in oracle PR #6533).
+A running checkbox row in a table font SHALL use the plain row height plus two pixels, with a minimum of 13 pixels.
+Oracle PR #6533 measured runtime rows in six of the original table fonts for
+[#6493](https://github.com/hexide-io/HexIDE/issues/6493). The Small Fonts and Times New Roman 18 entries use the
+[loaded-height measurements](../../../docs/vb6-fidelity-oracle/a-checkbox-listboxs-row-height.md) for drawing rows
+([#6540](https://github.com/hexide-io/HexIDE/issues/6540)).
 Columns above zero SHALL arrange items down each column then across. TopIndex SHALL snap
 to a column start and clamp to the last page. Measured navigation SHALL raise Click then
 Scroll when the top changes; code selection SHALL scroll without Scroll.
