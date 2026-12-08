@@ -50,7 +50,7 @@ folders are not created. Auto-incrementing Standard EXEs and other project types
 in place with a flushed copy of the previous output: a failed or stopped build restores
 it for an auto-incrementing Standard EXE, and keeps it beside the output with a notice
 for every other type (#4952). A crash or power cut during an in-place build still
-requires manual recovery (#2503).
+requires manual recovery (#6572).
 The twinBASIC compiler is not inspected or executed by this work; its existing preparation
 copies are disposable workspace files.
 
