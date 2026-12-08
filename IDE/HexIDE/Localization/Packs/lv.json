@@ -1565,7 +1565,7 @@
     "Str.SystemColor.Infotext": "Rīka padoma teksts",
     "Str.SystemColor.Infobk": "Rīka padoms",
     "Str.Dialog.ProcedureAttributes.Refused.Name": "Nosaukums: vēl nevar saglabāt tāda dalībnieka atribūtus, kura nosaukums nav vienkāršs identifikators.",
-    "Str.Dialog.ProcedureAttributes.Refused.DescriptionControl": "Apraksts: vadības rakstzīmes, izņemot tabulācijas rakstzīmes un rindu pārtraukumus, vēl netiek atbalstītas.",
+    "Str.Dialog.ProcedureAttributes.Refused.DescriptionControl": "Apraksts: šī vadības rakstzīme vēl netiek atbalstīta.",
     "Str.Dialog.ProcedureAttributes.Refused.DescriptionDoubleByte": "Apraksts: apraksts, kas ir garāks par 127 rakstzīmēm un satur rakstzīmes ārpus ASCII kopas, vēl netiek atbalstīts.",
     "Str.Dialog.ProcedureAttributes.Refused.DescriptionEscape": "Apraksts: šajā aprakstā ir ekranēšanas secība, kuras nozīme vēl nav pārbaudīta, tāpēc aprakstu pagaidām nevar mainīt.",
     "Str.Dialog.ProcedureAttributes.Refused.ProcedureId": "Procedūras ID: ievadiet nosaukumu no saraksta vai veselu skaitli no -2147483648 līdz 0 bez atstarpēm un pluszīmes.",

@@ -26,6 +26,7 @@ using HexIDE.Menus;
 using HexIDE.Projects;
 using HexIDE.Runtime.Debugging;
 using HexIDE.Runtime.ProjectElements;
+using HexIDE.Tests.Infrastructure;
 using RoutedCommand = Avalonia.Labs.Input.RoutedCommand;
 
 namespace HexIDE.Integration.Tests.Views;
@@ -146,7 +147,8 @@ public class ProcedureAttributesDialogTests
             Substitute.For<IProjectService>(), Substitute.For<IEventBus>(), Substitute.For<ILspClient>(), settings,
             Substitute.For<IStatusBarService>(), new BookmarkService(), new BreakpointService(),
             Substitute.For<IDebugController>(), new RunScope(), localization);
-        var module = new ModuleDefinition(new ProjectDefinition(VBProjectType.EXE, "P"), "Ledger", kind);
+        var module = new ModuleDefinition(new ProjectDefinition(VBProjectType.EXE, "P"), "Ledger", kind)
+            { TextEncoding = new Vb6TextEncoding(936) };
         if (pageName is not null)
         {
             module.Owner.AddModule(new ModuleDefinition(module.Owner, pageName, ModuleKind.PropertyPage));
@@ -340,6 +342,59 @@ public class ProcedureAttributesDialogTests
                 "Public V01 As String\nAttribute V01.VB_VarUserMemId = -518\nPublic Property Get A09() As String\nEnd Property\n");
             vm.Document.UndoStack.Undo();
             vm.Document.Text.Should().Be(before);
+        }
+        finally
+        {
+            foreach (var dialog in window.OwnedWindows.ToArray()) dialog.Close();
+            window.Close();
+            lifetimeField.SetValue(app, previousLifetime);
+            app.DataTemplates.Remove(locator);
+        }
+    }
+
+    [AvaloniaFact]
+    public async Task Procedure_Attributes_uses_the_modules_code_page_for_the_description_cut()
+    {
+        await using var owned = new RealComposition();
+        var localization = owned.Composition.LocalizationService;
+        localization.Apply("en");
+        var window = new Window();
+        var desktop = Substitute.For<IClassicDesktopStyleApplicationLifetime>();
+        desktop.MainWindow.Returns(window);
+        desktop.Windows.Returns(_ => new[] { window }.Concat(window.OwnedWindows).ToArray());
+        var manager = new WindowManager(localization);
+        var settings = Substitute.For<ISettingsService>();
+        settings.TabWidth.Returns(4);
+        using var vm = new CodeEditorViewModel(manager, Substitute.For<IEditorService>(),
+            Substitute.For<IProjectService>(), Substitute.For<IEventBus>(), Substitute.For<ILspClient>(), settings,
+            Substitute.For<IStatusBarService>(), new BookmarkService(), new BreakpointService(),
+            Substitute.For<IDebugController>(), new RunScope(), localization);
+        var module = new ModuleDefinition(new ProjectDefinition(VBProjectType.EXE, "P"), "Ledger", ModuleKind.ClassModule)
+            { TextEncoding = new Vb6TextEncoding(932) };
+        module.UpdateCode("Public Sub Total()\r\nEnd Sub\r\n");
+        vm.Initialize(module);
+        vm.CaretOffset = vm.Document.Text.IndexOf("Total", StringComparison.Ordinal);
+        var app = Application.Current!;
+        var previousLifetime = app.ApplicationLifetime;
+        var lifetimeField = typeof(Application).GetFields(BindingFlags.Instance | BindingFlags.NonPublic)
+            .Single(field => field.FieldType == typeof(IApplicationLifetime));
+        var locator = new ViewLocator();
+        app.DataTemplates.Add(locator);
+        lifetimeField.SetValue(app, desktop);
+        try
+        {
+            window.Show();
+            vm.ProcedureAttributesDialogCommand.Execute(null);
+            Pump();
+            var dialog = window.OwnedWindows.Should().ContainSingle().Which;
+            var view = dialog.GetVisualDescendants().OfType<ProcedureAttributesView>().Single();
+            view.FindControl<TextBox>("DescriptionBox")!.Focus().Should().BeTrue();
+            var sequence = ProcedureDescriptionOracle.CodePage932Characters;
+            dialog.KeyTextInput("x" + sequence[..299]);
+            Pump();
+            PressButton(dialog, view.FindControl<Button>("ApplyButton")!);
+            vm.Document.Text.ReplaceLineEndings("\n").Should().EndWith(
+                $"Public Sub Total()\nAttribute Total.VB_Description = \"x{sequence[..126]}\u30fb\"\nEnd Sub\n");
         }
         finally
         {

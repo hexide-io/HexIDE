@@ -110,9 +110,18 @@ under the Get. HexIDE uses the first accessor for these too. Either placement gi
 those fields, and the first accessor keeps a description added later visible in the type library.
 ([#6076](https://github.com/hexide-io/HexIDE/issues/6076), [#6195](https://github.com/hexide-io/HexIDE/pull/6195))
 
-The dialog SHALL refuse, as not implemented, a changed description with a control character other than tab,
-CR or LF, a changed description longer than 127 characters that contains any character outside ASCII, or a
-change to a loaded description that contains an unmeasured escape ([#6196](https://github.com/hexide-io/HexIDE/issues/6196)).
+On code page 932 and on single-byte code pages the dialog SHALL cut a description at 254 bytes before
+escaping. On 932, if the cut falls inside a two-byte character, the dialog SHALL replace that character with
+`・` (U+30FB). On these code pages, a backslash outside a recognized escape SHALL be discarded when the
+description is read, and U+0001 to U+001F except tab, CR and LF, and U+007F SHALL be written raw.
+(VB6 measurements: [the cut and the escapes](../../../docs/vb6-fidelity-oracle/procedure-attributes-a-description-on-code-page-932-and-the-escapes-the-dialog-reads.md),
+[every control and more split characters](../../../docs/vb6-fidelity-oracle/procedure-attributes-every-control-character-and-the-escapes-and-split-characters-on-code-page-932.md))
+
+The dialog SHALL refuse, as not implemented, a changed description containing U+0000 or U+0080 to U+009F
+on any code page. On other multibyte code pages it SHALL also refuse a changed description with a control
+character other than tab, CR or LF, a changed description longer than 127 characters that contains any
+character outside ASCII, or a change to a loaded description that contains an unmeasured escape.
+([#6506](https://github.com/hexide-io/HexIDE/issues/6506))
 It SHALL also refuse an unsupported qualifier and a change to flags it cannot read. A changed Help Context ID
 outside the unsigned whole-number range SHALL be refused. Existing unmeasured data SHALL remain intact when
 another field changes.

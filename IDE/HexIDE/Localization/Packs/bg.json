@@ -1565,7 +1565,7 @@
     "Str.SystemColor.Infotext": "Текст на пояснение",
     "Str.SystemColor.Infobk": "Пояснение",
     "Str.Dialog.ProcedureAttributes.Refused.Name": "Име: атрибутите на член, чието име не е обикновен идентификатор, все още не могат да се записват.",
-    "Str.Dialog.ProcedureAttributes.Refused.DescriptionControl": "Описание: управлящите знаци, с изключение на табулациите и знаците за нов ред, все още не се поддържат.",
+    "Str.Dialog.ProcedureAttributes.Refused.DescriptionControl": "Описание: този управляващ знак все още не се поддържа.",
     "Str.Dialog.ProcedureAttributes.Refused.DescriptionDoubleByte": "Описание: описания с повече от 127 знака, които съдържат знаци извън ASCII, все още не се поддържат.",
     "Str.Dialog.ProcedureAttributes.Refused.DescriptionEscape": "Описание: този текст съдържа екранираща последователност, чието значение още не е проверено, затова засега не може да се променя.",
     "Str.Dialog.ProcedureAttributes.Refused.ProcedureId": "Идентификатор на процедурата: въведете име от списъка или цяло число от -2147483648 до 0 без интервали или знак плюс.",

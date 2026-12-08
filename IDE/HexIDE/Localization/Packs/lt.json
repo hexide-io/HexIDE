@@ -1565,7 +1565,7 @@
     "Str.SystemColor.Infotext": "Patarimo tekstas",
     "Str.SystemColor.Infobk": "Patarimas",
     "Str.Dialog.ProcedureAttributes.Refused.Name": "Pavadinimas: nario, kurio pavadinimas nėra paprastas identifikatorius, atributų dar negalima įrašyti.",
-    "Str.Dialog.ProcedureAttributes.Refused.DescriptionControl": "Aprašas: valdymo simboliai, išskyrus tabuliavimo simbolius ir eilučių lūžius, dar nepalaikomi.",
+    "Str.Dialog.ProcedureAttributes.Refused.DescriptionControl": "Aprašas: šis valdymo simbolis dar nepalaikomas.",
     "Str.Dialog.ProcedureAttributes.Refused.DescriptionDoubleByte": "Aprašas: ilgesnis nei 127 simbolių aprašas, kuriame yra ASCII rinkiniui nepriklausančių simbolių, dar nepalaikomas.",
     "Str.Dialog.ProcedureAttributes.Refused.DescriptionEscape": "Aprašas: šiame apraše yra kaitos seka, kurios reikšmė dar nepatikrinta, todėl aprašo kol kas pakeisti negalima.",
     "Str.Dialog.ProcedureAttributes.Refused.ProcedureId": "Procedūros ID: įveskite pavadinimą iš sąrašo arba sveikąjį skaičių nuo -2147483648 iki 0 be tarpų ir pliuso ženklo.",

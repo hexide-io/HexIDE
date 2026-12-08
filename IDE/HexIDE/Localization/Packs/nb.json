@@ -1565,7 +1565,7 @@
     "Str.SystemColor.Infotext": "Verktøytipstekst",
     "Str.SystemColor.Infobk": "Verktøytips",
     "Str.Dialog.ProcedureAttributes.Refused.Name": "Navn: Attributter kan foreløpig ikke skrives for et medlem hvis navn ikke er en enkel identifikator.",
-    "Str.Dialog.ProcedureAttributes.Refused.DescriptionControl": "Beskrivelse: Andre kontrolltegn enn tabulatorer og linjeskift støttes foreløpig ikke.",
+    "Str.Dialog.ProcedureAttributes.Refused.DescriptionControl": "Beskrivelse: Dette kontrolltegnet støttes foreløpig ikke.",
     "Str.Dialog.ProcedureAttributes.Refused.DescriptionDoubleByte": "Beskrivelse: Beskrivelser på over 127 tegn som inneholder tegn utenfor ASCII, støttes foreløpig ikke.",
     "Str.Dialog.ProcedureAttributes.Refused.DescriptionEscape": "Beskrivelse: Denne beskrivelsen inneholder en escape-sekvens med en betydning som ennå ikke er fastslått. Derfor kan beskrivelsen foreløpig ikke endres.",
     "Str.Dialog.ProcedureAttributes.Refused.ProcedureId": "Prosedyre-ID: Skriv inn et navn fra listen eller et heltall fra -2147483648 til 0 uten mellomrom eller plusstegn.",

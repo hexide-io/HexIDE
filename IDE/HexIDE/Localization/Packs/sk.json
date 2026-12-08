@@ -748,7 +748,7 @@
     "Str.Dialog.AddProcedure.Cancel": "_Zrušiť",
     "Str.Dialog.AddProcedure.Title": "Pridať procedúru",
     "Str.Dialog.ProcedureAttributes.Refused.Name": "Názov: atribúty člena, ktorého názov nie je jednoduchý identifikátor, zatiaľ nemožno zapísať.",
-    "Str.Dialog.ProcedureAttributes.Refused.DescriptionControl": "Popis: iné riadiace znaky než tabulátory a zalomenia riadkov zatiaľ nie sú podporované.",
+    "Str.Dialog.ProcedureAttributes.Refused.DescriptionControl": "Popis: tento riadiaci znak zatiaľ nie je podporovaný.",
     "Str.Dialog.ProcedureAttributes.Refused.DescriptionDoubleByte": "Popis: popis dlhší než 127 znakov, ktorý obsahuje znaky mimo ASCII, zatiaľ nie je podporovaný.",
     "Str.Dialog.ProcedureAttributes.Refused.DescriptionEscape": "Popis: tento popis obsahuje únikovú sekvenciu, ktorej význam ešte nebol overený, preto ho zatiaľ nemožno zmeniť.",
     "Str.Dialog.ProcedureAttributes.Refused.ProcedureId": "ID procedúry: zadajte názov zo zoznamu alebo celé číslo od -2147483648 do 0 bez medzier či znamienka plus.",

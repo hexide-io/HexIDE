@@ -748,7 +748,7 @@
     "Str.Dialog.AddProcedure.Cancel": "_Peruuta",
     "Str.Dialog.AddProcedure.Title": "Lisää proseduuri",
     "Str.Dialog.ProcedureAttributes.Refused.Name": "Nimi: Jäsenen määritteitä ei voi vielä kirjoittaa, jos sen nimi ei ole yksinkertainen tunniste.",
-    "Str.Dialog.ProcedureAttributes.Refused.DescriptionControl": "Kuvaus: Muita ohjausmerkkejä kuin sarkaimia ja rivinvaihtoja ei vielä tueta.",
+    "Str.Dialog.ProcedureAttributes.Refused.DescriptionControl": "Kuvaus: Tätä ohjausmerkkiä ei vielä tueta.",
     "Str.Dialog.ProcedureAttributes.Refused.DescriptionDoubleByte": "Kuvaus: Yli 127 merkin kuvausta, jossa on ASCII-merkistön ulkopuolisia merkkejä, ei vielä tueta.",
     "Str.Dialog.ProcedureAttributes.Refused.DescriptionEscape": "Kuvaus: Kuvaus sisältää escape-sekvenssin, jonka merkitystä ei ole vielä varmistettu. Siksi kuvausta ei voi vielä muuttaa.",
     "Str.Dialog.ProcedureAttributes.Refused.ProcedureId": "Proseduurin ID: Syötä luettelossa oleva nimi tai kokonaisluku väliltä -2147483648–0 ilman välilyöntejä tai plusmerkkiä.",

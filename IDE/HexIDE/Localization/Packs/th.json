@@ -1565,7 +1565,7 @@
     "Str.SystemColor.Infotext": "ข้อความคำแนะนำเครื่องมือ",
     "Str.SystemColor.Infobk": "คำแนะนำเครื่องมือ",
     "Str.Dialog.ProcedureAttributes.Refused.Name": "ชื่อ: ยังเขียนแอตทริบิวต์ให้สมาชิกที่ชื่อไม่ใช่ตัวระบุแบบธรรมดาไม่ได้",
-    "Str.Dialog.ProcedureAttributes.Refused.DescriptionControl": "คำอธิบาย: ยังไม่รองรับอักขระควบคุมอื่นนอกจากแท็บและการขึ้นบรรทัดใหม่",
+    "Str.Dialog.ProcedureAttributes.Refused.DescriptionControl": "คำอธิบาย: ยังไม่รองรับอักขระควบคุมนี้",
     "Str.Dialog.ProcedureAttributes.Refused.DescriptionDoubleByte": "คำอธิบาย: ยังไม่รองรับคำอธิบายที่ยาวเกิน 127 อักขระและมีอักขระนอกชุด ASCII",
     "Str.Dialog.ProcedureAttributes.Refused.DescriptionEscape": "คำอธิบาย: คำอธิบายนี้มีลำดับอักขระหลีกที่ยังไม่ได้ตรวจสอบความหมาย จึงยังเปลี่ยนไม่ได้",
     "Str.Dialog.ProcedureAttributes.Refused.ProcedureId": "รหัสโพรซีเยอร์: ป้อนชื่อจากรายการหรือจำนวนเต็มตั้งแต่ -2147483648 ถึง 0 โดยไม่ใส่ช่องว่างหรือเครื่องหมายบวก",

@@ -1565,7 +1565,7 @@
     "Str.SystemColor.Infotext": "ToolTip Text",
     "Str.SystemColor.Infobk": "ToolTip",
     "Str.Dialog.ProcedureAttributes.Refused.Name": "Name: attributes can't be written yet for a member whose name isn't a plain identifier.",
-    "Str.Dialog.ProcedureAttributes.Refused.DescriptionControl": "Description: control characters other than tabs and line breaks aren't supported yet.",
+    "Str.Dialog.ProcedureAttributes.Refused.DescriptionControl": "Description: this control character isn't supported yet.",
     "Str.Dialog.ProcedureAttributes.Refused.DescriptionDoubleByte": "Description: a description longer than 127 characters that holds characters outside ASCII isn't supported yet.",
     "Str.Dialog.ProcedureAttributes.Refused.DescriptionEscape": "Description: this description holds an escape whose meaning hasn't been measured, so it can't be changed yet.",
     "Str.Dialog.ProcedureAttributes.Refused.ProcedureId": "Procedure ID: enter a listed name or a whole number from -2147483648 to 0 without spaces or a plus sign.",

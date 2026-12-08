@@ -1565,7 +1565,7 @@
     "Str.SystemColor.Infotext": "Verktygstipsets text",
     "Str.SystemColor.Infobk": "Verktygstips",
     "Str.Dialog.ProcedureAttributes.Refused.Name": "Namn: Det går ännu inte att skriva attribut för en medlem vars namn inte är en enkel identifierare.",
-    "Str.Dialog.ProcedureAttributes.Refused.DescriptionControl": "Beskrivning: Andra styrtecken än tabbar och radbrytningar stöds ännu inte.",
+    "Str.Dialog.ProcedureAttributes.Refused.DescriptionControl": "Beskrivning: Det här styrtecknet stöds ännu inte.",
     "Str.Dialog.ProcedureAttributes.Refused.DescriptionDoubleByte": "Beskrivning: Beskrivningar som är längre än 127 tecken och innehåller tecken utanför ASCII stöds ännu inte.",
     "Str.Dialog.ProcedureAttributes.Refused.DescriptionEscape": "Beskrivning: Den här beskrivningen innehåller en escape-sekvens vars betydelse ännu inte har fastställts. Därför går beskrivningen inte att ändra ännu.",
     "Str.Dialog.ProcedureAttributes.Refused.ProcedureId": "Procedur-ID: Ange ett namn i listan eller ett heltal från -2147483648 till 0 utan blanksteg eller plustecken.",

@@ -1565,7 +1565,7 @@
     "Str.SystemColor.Infotext": "טקסט תיאור כלי",
     "Str.SystemColor.Infobk": "תיאור כלי",
     "Str.Dialog.ProcedureAttributes.Refused.Name": "שם: עדיין אי אפשר לכתוב תכונות לחבר ששמו אינו מזהה פשוט.",
-    "Str.Dialog.ProcedureAttributes.Refused.DescriptionControl": "תיאור: תווי בקרה מלבד טאבים ומעברי שורה עדיין אינם נתמכים.",
+    "Str.Dialog.ProcedureAttributes.Refused.DescriptionControl": "תיאור: תו בקרה זה עדיין אינו נתמך.",
     "Str.Dialog.ProcedureAttributes.Refused.DescriptionDoubleByte": "תיאור: תיאור שאורכו עולה על 127 תווים ומכיל תווים מחוץ ל־ASCII עדיין אינו נתמך.",
     "Str.Dialog.ProcedureAttributes.Refused.DescriptionEscape": "תיאור: התיאור מכיל רצף מילוט שמשמעותו עדיין לא נבדקה, ולכן אי אפשר לשנות אותו כרגע.",
     "Str.Dialog.ProcedureAttributes.Refused.ProcedureId": "מזהה הליך: יש להזין שם מהרשימה או מספר שלם בין -2147483648 ל־0, ללא רווחים או סימן פלוס.",
