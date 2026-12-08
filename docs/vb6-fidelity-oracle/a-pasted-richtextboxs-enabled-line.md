@@ -34,4 +34,6 @@ copy's at `0082`, and the cut box's at `0000`.
 
 **Not measured:** a paste into another form or project, into a control array, or of a box that already had `TextRTF`.
 
-**In HexIDE.** #6384.
+**In HexIDE.** HexIDE chooses not to follow case 1's original row. It keeps a loaded box's missing `Enabled` line
+missing (#6384), so after a paste the original still saves with no `Enabled` line. VB6 adds the line at any save,
+not only after a paste. Both files load the box as enabled. The pasted copies follow the rows above.
