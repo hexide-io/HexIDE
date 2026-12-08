@@ -4591,14 +4591,19 @@ public partial class StatementExecutor : VB6Visitor<Task<ControlFlow>>, Debuggin
     public override async Task<ControlFlow> VisitSetStmt(VB6Parser.SetStmtContext context)
     {
         var value = await expressionExecutor.EvaluateValueFast(context.valueStmt());
+        var assignment = context.implicitCallStmt_InStmt();
         // Only Set of the bare base-class name is measured (#4693, oracle PR #5514).
         if (currentModule.HostedControl && value.Value is VBUserControl.RootObject
             && context.valueStmt().GetText().Equals("UserControl", StringComparison.OrdinalIgnoreCase))
             throw new VBCompileErrorException("Invalid use of base class name");
         // Set requires an object (a class instance, control, or proxy) or Nothing on the RHS. (Object type
         // covers both a live instance and Nothing, whose Value is null.)
-        if (value.Type != Vb6Value.ValueType.Object && value.Type != Vb6Value.ValueType.Control
-            && value.Type != Vb6Value.ValueType.CSharpProxyObject)
+        var objectValue = value.Type == Vb6Value.ValueType.Object || value.Type == Vb6Value.ValueType.Control
+            || value.Type == Vb6Value.ValueType.CSharpProxyObject;
+        // The DragIcon refusal also covers a Variant without an object. Resolve its receiver before refusing it.
+        if (!objectValue && !((value.HeldAsVariant || value.Type == Vb6Value.ValueType.EmptyVariant || value.IsNull)
+            && assignment.iCS_S_MembersCall()?.iCS_S_MemberCall() is { Length: 1 } dragMembers
+            && IsDragIcon(dragMembers[0])))
             throw new VBRunTimeException(context, VBStandardError.ObjectRequired);
 
         if (await TryStoreBareModuleProperty(context.implicitCallStmt_InStmt(), value, true, context))
@@ -4720,7 +4725,7 @@ public partial class StatementExecutor : VB6Visitor<Task<ControlFlow>>, Debuggin
             Vb6Value target;
             if (leadPart is not null)
             {
-                if (await TryStoreModuleMember(membersCall, value, true, context))
+                if (objectValue && await TryStoreModuleMember(membersCall, value, true, context))
                     return default;
                 var identifier = leadPart.GetText();
                 if (!interpreter.TryReadNow(currentEnv, identifier, out setLead, out target, out var setLeadNeed))
@@ -4755,6 +4760,12 @@ public partial class StatementExecutor : VB6Visitor<Task<ControlFlow>>, Debuggin
             }
             else
                 target = WithTargetOrError(context);
+            if (setLead && target.Value is VBPictureBox or VBImage
+                && membersCall.iCS_S_MemberCall() is { Length: 1 } iconMembers && IsDragIcon(iconMembers[0])
+                && ControlDragIcon.TrySet((Control)target.Value, value))
+                return default;
+            if (!objectValue)
+                throw new VBRunTimeException(context, VBStandardError.ObjectRequired);
             if (setLead && target.Value is VBListView or ListViewItem or ListViewTextObject
                 && membersCall.iCS_S_MemberCall().Length == 1
                 && !MemberHasArgs(membersCall.iCS_S_MemberCall()[0])
@@ -4821,7 +4832,7 @@ public partial class StatementExecutor : VB6Visitor<Task<ControlFlow>>, Debuggin
                 UserControlMembers.Check(target, member);
                 if (setControl is VBPictureBox or VBImage && member.Equals("Picture", StringComparison.OrdinalIgnoreCase))
                 {
-                    AvaloniaInteroperability.TrySet(setControl, VBProperties.PictureProperty, value);
+                    AvaloniaInteroperability.TrySet(setControl, VBProperties.PictureProperty, value, byReference: true);
                     return ControlFlow.Nothing;
                 }
                 if (UserControlContainers.TrySet(setControl, member, value))
@@ -5048,6 +5059,9 @@ public partial class StatementExecutor : VB6Visitor<Task<ControlFlow>>, Debuggin
 
         throw new NotImplementedException("Set to this target is not yet supported");
     }
+
+    private static bool IsDragIcon(VB6Parser.ICS_S_MemberCallContext member) =>
+        !MemberHasArgs(member) && UdtFieldName(member).Equals("DragIcon", StringComparison.OrdinalIgnoreCase);
 
     public override async Task<ControlFlow> VisitStopStmt(VB6Parser.StopStmtContext context)
     {

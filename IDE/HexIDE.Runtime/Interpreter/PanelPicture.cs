@@ -18,6 +18,9 @@ internal sealed class PanelPicture : ICSharpProxy, ICSharpPropertyBag
 
     internal bool SaveLayoutUnmeasured { get; init; }
 
+    // The LoadPicture sources measured for PictureBox.Picture and Image.Picture (oracle PR #6578).
+    internal bool ControlPictureIdentityMeasured { get; init; }
+
     // Measured on an empty OLE container's DragIcon and MouseIcon (oracle PR #5333).
     // Also measured on a form's empty MouseIcon, including after assignment (oracle PR #6477).
     internal bool EmptyHandleMeasured { get; set; }
@@ -108,7 +111,13 @@ internal sealed class PanelPicture : ICSharpProxy, ICSharpPropertyBag
             && (file.Length < 22 || BitConverter.ToUInt16(file, 4) != 1 || file[6] != 32 || file[7] != 32);
         if (loadPicture && kind is FrxImageHelper.FrxBlobKind.Icon or FrxImageHelper.FrxBlobKind.Cursor)
             file = LoadPictureIcon(file, cursor);
-        var picture = new PanelPicture(file) { SaveLayoutUnmeasured = saveLayoutUnmeasured, Limit = limit };
+        var picture = new PanelPicture(file)
+        {
+            SaveLayoutUnmeasured = saveLayoutUnmeasured,
+            Limit = limit,
+            ControlPictureIdentityMeasured = loadPicture && kind is FrxImageHelper.FrxBlobKind.Bitmap
+                or FrxImageHelper.FrxBlobKind.Icon or FrxImageHelper.FrxBlobKind.Cursor or FrxImageHelper.FrxBlobKind.Jpeg,
+        };
         if (picture.Bitmap == null)
             throw FrxImageHelper.DecodedSize(file) is { } decoded && PictureLimits.Exceeds(decoded, limit)
                 ? new NotImplementedException("A picture this large is not implemented here (#5461)")
@@ -249,7 +258,7 @@ internal sealed class PanelPicture : ICSharpProxy, ICSharpPropertyBag
     {
         // Clearing with LoadPicture() keeps an AutoSize PictureBox's dimensions (#922).
         if (args.Count == 0)
-            return new Vb6Value(new PanelPicture([]));
+            return new Vb6Value(new PanelPicture([]) { ControlPictureIdentityMeasured = true });
         if (args.Count != 1 || args[0].Type != Vb6Value.ValueType.String || args[0].Value is not string { Length: > 0 } path)
             throw new NotImplementedException("This LoadPicture argument combination is unmeasured (#4882)");
         try

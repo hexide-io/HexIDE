@@ -16,6 +16,7 @@ using Avalonia.Controls.Primitives;
 using Avalonia.Styling;
 using Avalonia.LogicalTree;
 using Avalonia.VisualTree;
+using HexIDE.Runtime.AvaloniaInterop;
 using HexIDE.Runtime.Serialization;
 using HexIDE.Runtime.BuiltinControls;
 using HexIDE.Runtime.Components;
@@ -881,6 +882,8 @@ public class VBLoader
         // A missing companion may leave no OleObjectBlob on the instance (#858).
         if (control is VBOLE ole && (form.UnfaithfulSaveCauses & UnfaithfulSaveCause.UnreproducibleBinaryContent) != 0)
             ole.HasObjectState = true;
+        if (component.GetPropertyOrDefault(FormDeserializer.SavedDragIconLineProperty))
+            ControlDragIcon.MarkSaved(control);
         var target = componentClass.IsVisual ? host : formCanvas;
 
         Canvas.SetLeft(control, component.GetPropertyOrDefault(VBProperties.LeftProperty));
