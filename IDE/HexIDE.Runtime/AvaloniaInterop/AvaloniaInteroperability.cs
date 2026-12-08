@@ -33,9 +33,16 @@ public static class AvaloniaInteroperability
         return held.Value.Picture!;
     }
 
-    // A control's separate Picture object must retain a LoadPicture icon's original save restriction (#992).
-    private static void RememberSaveLayout(Control control, byte[]? bytes, PanelPicture? picture)
+    private static void RememberPicture(Control control, byte[]? bytes, Vb6Value value, bool byReference)
     {
+        var picture = value.Value as PanelPicture;
+        if (byReference && !value.HeldAsVariant && picture?.ControlPictureIdentityMeasured == true)
+        {
+            controlPictures.GetOrCreateValue(control).Value = (bytes, picture);
+            return;
+        }
+
+        // A control's separate Picture object must retain a LoadPicture icon's original save restriction (#992).
         if (picture?.SaveLayoutUnmeasured != true) return;
         var held = controlPictures.GetOrCreateValue(control);
         if (!ReferenceEquals(held.Value.Bytes, bytes) || held.Value.Picture?.SaveLayoutUnmeasured != true)
@@ -309,7 +316,10 @@ public static class AvaloniaInteroperability
         }, (w, v) => w.SetValue(avaloniaProperty, propertyToAva(v)));
     }
 
-    public static bool TrySet(Control control, PropertyClass property, Vb6Value value)
+    public static bool TrySet(Control control, PropertyClass property, Vb6Value value) =>
+        TrySet(control, property, value, byReference: false);
+
+    internal static bool TrySet(Control control, PropertyClass property, Vb6Value value, bool byReference)
     {
         VBProps.RefuseIfRemoved(control);
         if (control is VBTimer && !TimerMembers.HasProperty(property.Name))
@@ -328,7 +338,7 @@ public static class AvaloniaInteroperability
             && (value.Value is PanelPicture || value == Vb6Value.Nothing))
         {
             image.SetRuntimePicture(value.Value as PanelPicture);
-            RememberSaveLayout(image, image.Picture, value.Value as PanelPicture);
+            RememberPicture(image, image.Picture, value, byReference);
             return true;
         }
         if (control is VBPictureBox box && ReferenceEquals(property, VBProperties.PictureProperty))
@@ -336,7 +346,7 @@ public static class AvaloniaInteroperability
             if (value.Value is not PanelPicture picture)
                 throw UnmeasuredAssignment(property, value);
             box.PictureData = picture.FileBytes;
-            RememberSaveLayout(box, box.PictureData, picture);
+            RememberPicture(box, box.PictureData, value, byReference);
             return true;
         }
         if (ReferenceEquals(property, VBProperties.FontProperty) && ControlFont.AppliesTo(control))
@@ -593,6 +603,11 @@ public static class AvaloniaInteroperability
         if (ReferenceEquals(property, VBProperties.PictureProperty) && c is VBPictureBox or VBImage)
         {
             value = new Vb6Value(PictureOf(c, c is VBPictureBox box ? box.PictureData : ((VBImage)c).Picture));
+            return true;
+        }
+        if (ReferenceEquals(property, VBProperties.DragIconProperty) && c is VBPictureBox or VBImage)
+        {
+            value = new Vb6Value(ControlDragIcon.Read(c));
             return true;
         }
         // Only the read is measured for Shape (#2070); keep its unmeasured assignment behaviour unchanged.

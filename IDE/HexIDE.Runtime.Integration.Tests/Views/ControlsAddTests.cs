@@ -667,6 +667,22 @@ public class ControlsAddTests
             "").Should().Equal(run.Select(m => m.Row));
     }
 
+    // #6540 measures a supplied Height. Small Fonts is nameable even on hosts that draw it in a substitute font.
+    [AvaloniaFact]
+    public void Added_ListBox_in_Small_Fonts_still_refuses_the_unmeasured_default_height()
+    {
+        var (_, errors) = Run("""
+            Dim lb As Object
+            Me.FontName = "Small Fonts"
+            Me.FontSize = 6.75
+            Set lb = Controls.Add("VB.ListBox", "lb")
+            """, "");
+
+        errors.Should().ContainSingle().Which.Should().BeOfType<NotImplementedException>().Which.Message.Should().Be(
+            $"Controls.Add of a ListBox in Small Fonts {6.75} is not implemented: its height follows its font, " +
+            "and was measured for fourteen fonts, not this one (#1556)");
+    }
+
     // A control added at 0, 0 in its container. Where each landed is read from the form's tree: a control's Container isn't
     // implemented at run time.
     [AvaloniaFact]

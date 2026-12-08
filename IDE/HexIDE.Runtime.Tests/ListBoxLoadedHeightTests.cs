@@ -44,6 +44,11 @@ public class ListBoxLoadedHeightTests
     [InlineData("Times New Roman", 12, 120, 345)]
     [InlineData("Courier New", 9.75, 120, 300)]
     [InlineData("Segoe UI", 9, 120, 285)]
+    // #6540 adds the other four fonts measured in oracle PR #6518.
+    [InlineData("Small Fonts", 6.75, 120, 225)]
+    [InlineData("Small Fonts", 5.25, 120, 180)]
+    [InlineData("Small Fonts", 3.75, 120, 150)]
+    [InlineData("Times New Roman", 18, 120, 465)]
     public void Plain_list_loads_and_saves_the_measured_height(string font, double size, int loaded, int expected)
     {
         CheckHeight(loaded, expected, Font(font, size));
@@ -70,6 +75,13 @@ public class ListBoxLoadedHeightTests
     [InlineData("Tahoma", 8.25, 120, 60)]
     [InlineData("Arial", 12, 120, 60)]
     [InlineData("Courier New", 9.75, 120, 60)]
+    // #6540 adds the other checkbox heights measured in oracle PR #6518.
+    [InlineData("Small Fonts", 6.75, 1000, 840)]
+    [InlineData("Small Fonts", 5.25, 1000, 840)]
+    [InlineData("Small Fonts", 3.75, 1000, 840)]
+    [InlineData("Times New Roman", 18, 1000, 930)]
+    [InlineData("Small Fonts", 6.75, 120, 60)]
+    [InlineData("Times New Roman", 18, 120, 60)]
     // The 765- and 740-twip rows were measured in #6227 (oracle PR #6484).
     [InlineData("MS Sans Serif", 8.25, 765, 735)]
     [InlineData("MS Sans Serif", 8.25, 740, 740)]

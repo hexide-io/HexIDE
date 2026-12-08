@@ -25,6 +25,9 @@ public class FormDeserializer
     internal static readonly PropertyClass<bool> SavedMouseIconLineProperty =
         new("(SavedMouseIconLine)", "The form's file declares MouseIcon.", PropertyCategory.Internal);
 
+    internal static readonly PropertyClass<bool> SavedDragIconLineProperty =
+        new("(SavedDragIconLine)", "The control's block declares DragIcon.", PropertyCategory.Internal);
+
     internal readonly record struct LoadedPosition(double Twips, string Line, ComponentInstance Container);
 
     internal static readonly PropertyClass<IReadOnlyDictionary<string, LoadedPropertyComment>?> LoadedPropertyCommentsProperty =
@@ -358,6 +361,9 @@ public class FormDeserializer
             if (parent is null
                 && serializedComponent.OrderedRawProperties.Any(p => p.Name.Equals("MouseIcon", StringComparison.OrdinalIgnoreCase)))
                 instance.SetProperty(SavedMouseIconLineProperty, true);
+            // A missing companion record must still leave the runtime refusal in place (#6531).
+            if (componentClass is PictureBoxComponentClass or ImageComponentClass && HasPropertyLine(serializedComponent, "DragIcon"))
+                instance.SetProperty(SavedDragIconLineProperty, true);
             if (componentClass is Components.InBox.StatusBarComponentClass)
             {
                 instance.SetProperty(Components.InBox.StatusBarComponentClass.SavedPanelsProperty, serializedComponent);

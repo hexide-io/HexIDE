@@ -88,6 +88,20 @@ public class SavePictureTests : WindowTestFixture, IDisposable
     }
 
     [AvaloniaTheory]
+    [InlineData("x.jpg")]
+    [InlineData("x.ico")]
+    public async Task PictureBoxPictureWritesMeasuredFile(string source)
+    {
+        var output = Path.Combine(folder, "saved.out");
+        var (_, _, ctx, env) = ContainerRuntimeHarness.Spawn(Form);
+        await ContainerRuntimeHarness.Run(ctx, env, $"""
+            Set Picture1.Picture = LoadPicture({Literal(Path.Combine(Data, source))})
+            SavePicture Picture1.Picture, {Literal(output)}
+            """);
+        File.ReadAllBytes(output).Should().Equal(Fixture("o_" + source + ".out"));
+    }
+
+    [AvaloniaTheory]
     [InlineData("LoadPicture()")]
     [InlineData("Picture1.Picture")]
     public async Task EmptyPictureRaises380WithoutWriting(string expression)

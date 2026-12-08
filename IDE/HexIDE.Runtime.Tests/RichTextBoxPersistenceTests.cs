@@ -42,6 +42,46 @@ public class RichTextBoxPersistenceTests
         text.Should().Contain("      ReadOnly        =   -1  'True\r\n      TextRTF").And.NotContain("Enabled");
     }
 
+    // VB6 SP6 IDE saves measured in #6570 (oracle PR #6576).
+    [Theory]
+    [InlineData("1234.56", "1234.56")]
+    [InlineData("10000.5", "10000.5")]
+    [InlineData("12345.5", "12345.5")]
+    [InlineData("50000.5", "50000.5")]
+    [InlineData("90000.5", "90000.5")]
+    [InlineData("95000.5", "95000.5")]
+    [InlineData("99990.5", "99990.5")]
+    [InlineData("99995.5", "99995.5")]
+    [InlineData("99998.5", "99998.5")]
+    [InlineData("99999", "99999")]
+    [InlineData("99999.01", "9.9999e4")]
+    [InlineData("99999.1", "9.99991e4")]
+    [InlineData("99999.2", "9.99992e4")]
+    [InlineData("99999.4", "9.99994e4")]
+    [InlineData("99999.5", "9.99995e4")]
+    [InlineData("99999.9", "9.99999e4")]
+    [InlineData("100000", "1.00000e5")]
+    [InlineData("123456", "1.23456e5")]
+    [InlineData("123456.7", "1.23457e5")]
+    [InlineData("150000", "1.50000e5")]
+    [InlineData("200000", "2.00000e5")]
+    [InlineData("2.00000e5", "2.00000e5")]
+    [InlineData("300000", "3.00000e5")]
+    [InlineData("999999", "9.99999e5")]
+    [InlineData("999999.7", "1e6")]
+    [InlineData("1000000", "1e6")]
+    [InlineData("1234567", "1.23457e6")]
+    [InlineData("1500000", "1.5e6")]
+    [InlineData("10000000", "1e7")]
+    [InlineData("1e7", "1e7")]
+    [InlineData("20000000", "2e7")]
+    public void Saved_RightMargin_uses_VB6s_number_text(string input, string expected)
+    {
+        var (text, _) = new FormSerializer().Serialize(Load(Source($"      RightMargin = {input}")), "Form1.frm");
+
+        text.Should().Contain($"      RightMargin     =   {expected}\r\n");
+    }
+
     [Theory]
     [InlineData("      HideSelection   =   -1   529992")]
     [InlineData("      ScrollBars      =0  3")]
