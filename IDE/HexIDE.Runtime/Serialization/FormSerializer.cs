@@ -114,12 +114,12 @@ public class FormSerializer
             {
                 // #1517 / oracle PR #4518. Rendering uses the saved plane order even before a designer opens,
                 // so the load-time render baseline stays clean when that designer later flushes its order.
-                // Nonvisual icons and menus keep their slots; carried blocks retain their ordinal-based placement.
-                var visual = children.Where(c => c.BaseClass.IsVisual && c.BaseClass is not MenuComponentClass)
-                    .OrderBy(c => c.BaseClass is ComponentBaseClass { IsWindowless: true }).ToArray();
+                // Nonvisual controls count as windowed (#6536, oracle PR #6538), as in FormEditViewModel.DrawOrder.
+                // Menus keep their slots. Carried blocks retain their ordinal-based placement.
+                var controls = children.Where(c => c.BaseClass is not MenuComponentClass)
+                    .OrderBy(c => c.BaseClass is IDesignerComponent { IsWindowless: true }).ToArray();
                 var at = 0;
-                children = children.Select(c => c.BaseClass.IsVisual && c.BaseClass is not MenuComponentClass
-                    ? visual[at++] : c).ToList();
+                children = children.Select(c => c.BaseClass is MenuComponentClass ? c : controls[at++]).ToList();
             }
             var preserved = container.PreservedChildSubtrees;
             var before = CarriedOrder.ChildrenBefore(children.Count, preserved);
