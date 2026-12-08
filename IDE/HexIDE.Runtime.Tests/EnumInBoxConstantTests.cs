@@ -3,6 +3,7 @@ using HexIDE.Runtime.Interpreter;
 namespace HexIDE.Runtime.Tests;
 
 // Measured with vb6.exe SP6 /make, native and p-code, 2026-11-18: #4594's body and supervisor comment.
+// Measured again on 2026-12-08 for the project collisions: oracle PRs #6509 and #6514 (#4914).
 public class EnumInBoxConstantTests : BaseVBTestFixture
 {
     private static string Declaration(string expression) => $"Enum E\nM = {expression}\nEnd Enum\n";
@@ -194,6 +195,7 @@ public class EnumInBoxConstantTests : BaseVBTestFixture
             .ReplaceLineEndings("\n").Should().Be("Compile error:\n\nExpected Function or variable");
     }
 
+    // Row X2 in #4914 repeats this #4762 measurement.
     [Fact]
     public async Task Public_Enum_member_hides_library()
     {
@@ -203,24 +205,104 @@ public class EnumInBoxConstantTests : BaseVBTestFixture
     }
 
     [Theory]
-    [InlineData("VbCompareMethod.vbDatabaseCompare", "VbCompareMethod", "Public Const vbDatabaseCompare As Long = 3\n")]
-    // A module named after a library, not a library Enum: VB6's answer is unmeasured.
-    [InlineData("VBRUN.vbRed", "VBRUN", "")]
-    public async Task Unmeasured_qualifier_member_stays_refused(string expression, string module, string source)
+    [InlineData("X1", "", "", 255L)]
+    [InlineData("E1", "Enum O\nvbRed = 3\nEnd Enum\n", "", 3L)]
+    [InlineData("E5", "Private Enum O\nvbRed = 3\nEnd Enum\n", "", 3L)]
+    [InlineData("E3", "", "Private Enum O\nvbRed = 3\nEnd Enum\n", 255L)]
+    [InlineData("F4", "", "Public Type vbRed\nValue As Long\nEnd Type\n", 255L)]
+    [InlineData("F9", "Private Type vbRed\nValue As Long\nEnd Type\n", "", 255L)]
+    [InlineData("F7", "", "Private Sub vbRed()\nEnd Sub\n", 255L)]
+    public async Task Unqualified_project_collision_value(string row, string before, string other, long expected)
+    {
+        await RunModules(before + Declaration("vbRed") + "Debug.Print M\nDebug.Print TypeName(M)\n", ("Module2", other));
+        debug.Should().Equal([new Vb6Value(expected), new Vb6Value("Long")], row);
+    }
+
+    [Theory]
+    [InlineData("E2", true, "Enum O\nvbRed = 3\nEnd Enum\n", "Constant expression required")]
+    [InlineData("F1", true, "Function vbRed() As Long\nEnd Function\n", "Constant expression required")]
+    [InlineData("A4", true, "Function vbRed(Optional ByVal x As Long) As Long\nEnd Function\n", "Constant expression required")]
+    [InlineData("F2", false, "Public Function vbRed() As Long\nEnd Function\n", "Constant expression required")]
+    [InlineData("F3", false, "Public Property Get vbRed() As Long\nEnd Property\n", "Constant expression required")]
+    [InlineData("F6", true, "Private Declare Function vbRed Lib \"x\" () As Long\n", "Constant expression required")]
+    [InlineData("F5", true, "Private Declare Sub vbRed Lib \"x\" ()\n", "Expected Function or variable")]
+    [InlineData("A1", true, "Function vbRed(ByVal x As Long) As Long\nEnd Function\n", "Argument not optional")]
+    [InlineData("A2", false, "Public Function vbRed(ByVal x As Long) As Long\nEnd Function\n", "Argument not optional")]
+    [InlineData("A3", true, "Sub vbRed(ByVal x As Long)\nEnd Sub\n", "Argument not optional")]
+    [InlineData("A5", false, "Public Sub vbRed(ByVal x As Long)\nEnd Sub\n", "Argument not optional")]
+    [InlineData("F5b", true, "Private Declare Sub vbRed Lib \"x\" (ByVal ms As Long)\n", "Argument not optional")]
+    public async Task Unqualified_project_collision_error(string row, bool own, string source, string expected)
+    {
+        var act = () => RunModules(Declaration("vbRed") + (own ? source : ""), ("Module2", own ? "" : source));
+        (await act.Should().ThrowAsync<VBCompileErrorException>(row)).Which.Message
+            .ReplaceLineEndings("\n").Should().Be("Compile error:\n\n" + expected);
+    }
+
+    [Theory]
+    [InlineData("F8", "Enum E\nM = vbRed\nEnd Enum\n", "Module2", "Public Sub vbRed()\nEnd Sub\n", "Expected Function or variable")]
+    [InlineData("F14", "Enum E\nM = vbRed\nEnd Enum\nPrivate Declare Sub vbRed Lib \"x\" ()\n", "Module2", "", "Expected Function or variable")]
+    [InlineData("F10", "Enum E\nM = vbRed\nEnd Enum\nPublic Function vbRed() As Long\nEnd Function\n", "Module2", "", "Circular dependencies between modules")]
+    [InlineData("F11", "Enum E\nM = vbRed\nEnd Enum\nPublic Sub vbRed()\nEnd Sub\n", "Module2", "", "Circular dependencies between modules")]
+    [InlineData("F12", "Private Enum E\nM = vbRed\nEnd Enum\nPrivate Function vbRed() As Long\nEnd Function\n", "Module2", "", "Circular dependencies between modules")]
+    [InlineData("F12, Public Function", "Private Enum E\nM = vbRed\nEnd Enum\nPublic Function vbRed() As Long\nEnd Function\n", "Module2", "", "Circular dependencies between modules")]
+    [InlineData("F12, Public Sub", "Private Enum E\nM = vbRed\nEnd Enum\nPublic Sub vbRed()\nEnd Sub\n", "Module2", "", "Circular dependencies between modules")]
+    [InlineData("Q1", "Enum E\nM = VbCompareMethod.vbDatabaseCompare\nEnd Enum\n", "VbCompareMethod", "", "Method or data member not found")]
+    public async Task Class_project_collision_error(string row, string source, string otherModule, string other, string expected)
+    {
+        var act = () => RunModulesAndClasses("", [(otherModule, other)], [("Class1", source)]);
+        (await act.Should().ThrowAsync<VBCompileErrorException>(row)).Which.Message
+            .ReplaceLineEndings("\n").Should().Be("Compile error:\n\n" + expected);
+    }
+
+    [Theory]
+    [InlineData("F13", "Public Function vbRed() As Long\nEnd Function\n", "Circular dependencies between modules")]
+    [InlineData("F16", "Public Sub vbRed()\nEnd Sub\n", "Circular dependencies between modules")]
+    [InlineData("F17", "Private Declare Sub vbRed Lib \"x\" ()\n", "Expected Function or variable")]
+    public async Task Form_project_collision_error(string row, string source, string expected)
+    {
+        var act = async () =>
+        {
+            var vb = new BasicInterpreter(new MockStdLib(debug), context, rootEnv, Declaration("vbRed") + source,
+                primaryName: "Form1", primaryKind: InterpreterModuleKind.Form);
+            await vb.RunFormDeclarations(vb.NewFormInstance(vb.PrimaryModule));
+        };
+        (await act.Should().ThrowAsync<VBCompileErrorException>(row)).Which.Message
+            .ReplaceLineEndings("\n").Should().Be("Compile error:\n\n" + expected);
+    }
+
+    [Theory]
+    [InlineData("Q8", "Module2.vbRed", "Module2", "Public Const vbRed = 3\n", 3L)]
+    [InlineData("Q2", "VbCompareMethod.vbDatabaseCompare", "VbCompareMethod", "Public Const vbDatabaseCompare = 7\n", 7L)]
+    [InlineData("Q2, typed Const", "VbCompareMethod.vbDatabaseCompare", "VbCompareMethod", "Public Const vbDatabaseCompare As Long = 3\n", 3L)]
+    [InlineData("Q3", "VbCompareMethod.vbDatabaseCompare", "Module2", "Public Enum VbCompareMethod\nvbDatabaseCompare = 9\nEnd Enum\n", 9L)]
+    [InlineData("Q4", "ColorConstants.vbRed", "Module2", "Public Enum ColorConstants\nvbRed = 4\nEnd Enum\n", 4L)]
+    public async Task Qualified_project_collision_value(string row, string expression, string module, string source, long expected)
+    {
+        await RunModules(Declaration(expression) + "Debug.Print M\nDebug.Print TypeName(M)\n", (module, source));
+        debug.Should().Equal([new Vb6Value(expected), new Vb6Value("Long")], row);
+    }
+
+    [Theory]
+    [InlineData("Q5", "VBRUN.vbRed", "VBRUN", "", "Name conflicts with existing module, project, or object library")]
+    [InlineData("Q9", "VbCompareMethod.vbDatabaseCompare", "VbCompareMethod", "Public Function vbDatabaseCompare() As Long\nEnd Function\n", "Constant expression required")]
+    [InlineData("Q10", "VbCompareMethod.vbDatabaseCompare", "VbCompareMethod", "Public Sub vbDatabaseCompare()\nEnd Sub\n", "Expected Function or variable")]
+    [InlineData("Q12", "VbCompareMethod.vbDatabaseCompare", "VbCompareMethod", "Private Const vbDatabaseCompare = 7\n", "Method or data member not found")]
+    [InlineData("Q11", "VbCompareMethod.vbDatabaseCompare", "Module2", "Public Enum VbCompareMethod\nOther = 1\nEnd Enum\n", "Method or data member not found")]
+    public async Task Qualified_project_collision_error(string row, string expression, string module, string source, string expected)
     {
         var act = () => RunModules(Declaration(expression), (module, source));
-        (await act.Should().ThrowAsync<NotImplementedException>()).Which.Message.Should().Contain("#4914");
+        (await act.Should().ThrowAsync<VBCompileErrorException>(row)).Which.Message
+            .ReplaceLineEndings("\n").Should().Be("Compile error:\n\n" + expected);
     }
 
     // Explicit HexIDE refusals; these are not VB6 measurements.
     [Theory]
-    [InlineData(true, "Declare Sub vbRed Lib \"x\" ()\n")]
-    [InlineData(true, "Public Enum O\nvbRed = 3\nEnd Enum\n")]
-    [InlineData(false, "Public Function vbRed() As Long\nEnd Function\n")]
-    [InlineData(false, "Private Enum O\nvbRed = 3\nEnd Enum\n")]
-    public async Task Unmeasured_project_names_stay_refused(bool own, string source)
+    [InlineData("VbCompareMethod.vbDatabaseCompare", "VbCompareMethod", "Public vbDatabaseCompare As Long\n")]
+    [InlineData("vbRed", "Module2", "Public Property Get vbRed(ByVal x As Long) As Long\nEnd Property\n")]
+    public async Task Unmeasured_project_collisions_stay_refused(string expression, string module, string source)
     {
-        var act = () => RunModules(Declaration("vbRed") + (own ? source : ""), ("Module2", own ? "" : source));
-        (await act.Should().ThrowAsync<NotImplementedException>()).Which.Message.Should().Contain("#4914").And.Contain("M");
+        var act = () => RunModules(Declaration(expression), (module, source));
+        (await act.Should().ThrowAsync<NotImplementedException>()).Which.Message
+            .Should().Be($"Enum E, member 'M': project name '{expression}' is not implemented (#4914)");
     }
 }

@@ -1565,7 +1565,7 @@
     "Str.SystemColor.Infotext": "ツールヒントの文字",
     "Str.SystemColor.Infobk": "ツールヒント",
     "Str.Dialog.ProcedureAttributes.Refused.Name": "名前: 名前が単純な識別子ではないメンバーには、まだ属性を書き込めません。",
-    "Str.Dialog.ProcedureAttributes.Refused.DescriptionControl": "説明: タブと改行以外の制御文字にはまだ対応していません。",
+    "Str.Dialog.ProcedureAttributes.Refused.DescriptionControl": "説明: この制御文字にはまだ対応していません。",
     "Str.Dialog.ProcedureAttributes.Refused.DescriptionDoubleByte": "説明: 127 文字を超え、ASCII の範囲外の文字を含む説明にはまだ対応していません。",
     "Str.Dialog.ProcedureAttributes.Refused.DescriptionEscape": "説明: この説明には意味が未確認のエスケープ シーケンスが含まれているため、まだ変更できません。",
     "Str.Dialog.ProcedureAttributes.Refused.ProcedureId": "プロシージャ ID: 一覧にある名前か、-2147483648 から 0 までの整数を入力してください。空白やプラス記号は入力できません。",

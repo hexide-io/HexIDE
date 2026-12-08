@@ -1565,7 +1565,7 @@
     "Str.SystemColor.Infotext": "Teks tips alat",
     "Str.SystemColor.Infobk": "Tips alat",
     "Str.Dialog.ProcedureAttributes.Refused.Name": "Nama: atribut anggota yang namanya bukan pengenal sederhana belum dapat ditulis.",
-    "Str.Dialog.ProcedureAttributes.Refused.DescriptionControl": "Deskripsi: karakter kontrol selain tab dan pemisah baris belum didukung.",
+    "Str.Dialog.ProcedureAttributes.Refused.DescriptionControl": "Deskripsi: karakter kontrol ini belum didukung.",
     "Str.Dialog.ProcedureAttributes.Refused.DescriptionDoubleByte": "Deskripsi: deskripsi yang panjangnya lebih dari 127 karakter dan memuat karakter di luar ASCII belum didukung.",
     "Str.Dialog.ProcedureAttributes.Refused.DescriptionEscape": "Deskripsi: deskripsi ini memuat sekuens escape yang maknanya belum diverifikasi, sehingga belum dapat diubah.",
     "Str.Dialog.ProcedureAttributes.Refused.ProcedureId": "ID Prosedur: masukkan nama dari daftar atau bilangan bulat dari -2147483648 hingga 0 tanpa spasi atau tanda plus.",

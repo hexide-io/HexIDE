@@ -1565,7 +1565,7 @@
     "Str.SystemColor.Infotext": "Knopinfotekst",
     "Str.SystemColor.Infobk": "Knopinfo",
     "Str.Dialog.ProcedureAttributes.Refused.Name": "Naam: voor een lid waarvan de naam geen eenvoudige identifier is, kunnen nog geen kenmerken worden geschreven.",
-    "Str.Dialog.ProcedureAttributes.Refused.DescriptionControl": "Beschrijving: andere besturingstekens dan tabs en regeleinden worden nog niet ondersteund.",
+    "Str.Dialog.ProcedureAttributes.Refused.DescriptionControl": "Beschrijving: dit besturingsteken wordt nog niet ondersteund.",
     "Str.Dialog.ProcedureAttributes.Refused.DescriptionDoubleByte": "Beschrijving: beschrijvingen van meer dan 127 tekens die tekens buiten ASCII bevatten, worden nog niet ondersteund.",
     "Str.Dialog.ProcedureAttributes.Refused.DescriptionEscape": "Beschrijving: deze beschrijving bevat een escape-reeks waarvan de betekenis nog niet is vastgesteld. Daarom kan de beschrijving nog niet worden gewijzigd.",
     "Str.Dialog.ProcedureAttributes.Refused.ProcedureId": "Procedure-id: voer een naam uit de lijst of een geheel getal tussen -2147483648 en 0 in, zonder spaties of plusteken.",

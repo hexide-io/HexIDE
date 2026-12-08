@@ -7,6 +7,7 @@ using HexIDE.Forms.ViewModels;
 using HexIDE.IDE;
 using HexIDE.Language;
 using HexIDE.Localization;
+using HexIDE.Tests.Infrastructure;
 using HexIDE.Tests.Localization;
 
 namespace HexIDE.Tests.ViewModels;
@@ -1063,17 +1064,84 @@ public class ProcedureAttributesViewModelTests
     }
 
     [AvaloniaTheory]
-    [InlineData("\0", "DescriptionControl")]
-    [InlineData("\u001f", "DescriptionControl")]
-    [InlineData("\u00e9", "DescriptionDoubleByte")]
-    public void Unmeasured_description_serialization_is_refused(string value, string reason)
+    [InlineData(1252, "\0", "DescriptionControl")]
+    [InlineData(1252, "\u0085", "DescriptionControl")]
+    [InlineData(936, "\u001f", "DescriptionControl")]
+    [InlineData(936, "\u4e2d", "DescriptionDoubleByte")]
+    public void Unmeasured_description_serialization_is_refused(int codePage, string value, string reason)
     {
-        var d = new Dialog(Source);
+        var d = new Dialog(Source, encoding: new Vb6TextEncoding(codePage));
         d.Description = reason == "DescriptionDoubleByte" ? new string('a', 127) + value : value;
         d.CanApply.Should().BeFalse();
         d.ShowsRefusal("Str.Dialog.ProcedureAttributes.Refused." + reason);
         d.Apply();
         d.Text.Should().Be(Source);
+    }
+
+    // VB6 6.00.9782 reads these literals and rewrites them after typing z (oracle PRs #6505 and #6507).
+    [AvaloniaTheory]
+    [InlineData(1252, @"a\tb", "atb", "atbz")]
+    [InlineData(1252, @"c\qd", "cqd", "cqdz")]
+    [InlineData(1252, """e\""f""", "e\"f", "e\"\"fz")]
+    [InlineData(1252, @"g\Rh", "gRh", "gRhz")]
+    [InlineData(1252, @"i\", "i", "iz")]
+    [InlineData(1252, @"j\0k", "j0k", "j0kz")]
+    [InlineData(932, @"a\tb", "atb", "atbz")]
+    [InlineData(932, @"c\qd", "cqd", "cqdz")]
+    [InlineData(932, """e\""f""", "e\"f", "e\"\"fz")]
+    [InlineData(932, @"g\Rh", "gRh", "gRhz")]
+    [InlineData(932, @"i\", "i", "iz")]
+    [InlineData(932, @"j\0k", "j0k", "j0kz")]
+    public void A_measured_description_escape_is_decoded_and_written_without_its_backslash(
+        int codePage, string stored, string shown, string written)
+    {
+        var source = InsertAfterFirstLine(Source, $"Attribute Total.VB_Description = \"{stored}\"\n");
+        var d = new Dialog(source, encoding: new Vb6TextEncoding(codePage));
+        d.Description.Should().Be(shown);
+        d.Description = shown + "z";
+        d.Apply();
+        d.Text.Should().Be(InsertAfterFirstLine(Source, $"Attribute Total.VB_Description = \"{written}\"\n"));
+    }
+
+    // The pasted controls were written raw on 1252 and 932 (oracle PR #6507).
+    [AvaloniaTheory]
+    [InlineData(1252)]
+    [InlineData(932)]
+    public void Measured_description_control_characters_are_written_raw(int codePage)
+    {
+        var controls = Enumerable.Range(1, 31).Select(value => (char)value)
+            .Where(c => c is not ('\t' or '\n' or '\r')).Append('\u007f');
+        var value = "a" + string.Concat(controls) + "b";
+        var d = new Dialog(Source, encoding: new Vb6TextEncoding(codePage)) { Description = value };
+        d.Apply();
+        d.Text.Should().Be(InsertAfterFirstLine(Source, $"Attribute Total.VB_Description = \"{value}\"\n"));
+    }
+
+    [AvaloniaFact]
+    public void Code_page_1252_description_is_cut_at_254_characters()
+    {
+        var value = new string('\u00e9', 300);
+        var d = new Dialog(Source, encoding: new Vb6TextEncoding(1252)) { Description = value };
+        d.Apply();
+        d.Text.Should().Be(InsertAfterFirstLine(Source, $"Attribute Total.VB_Description = \"{value[..254]}\"\n"));
+    }
+
+    // The 932 byte budget and split character were measured in oracle PRs #6505 and #6507.
+    [AvaloniaTheory]
+    [InlineData(120, false, false, 120, false)]
+    [InlineData(300, false, false, 127, false)]
+    [InlineData(299, true, false, 126, true)]
+    [InlineData(200, true, true, 126, true)]
+    public void Code_page_932_description_is_cut_at_254_bytes(
+        int length, bool asciiPrefix, bool splitKanji, int kept, bool replaced)
+    {
+        var sequence = ProcedureDescriptionOracle.CodePage932Characters;
+        var prefix = asciiPrefix ? "x" : "";
+        var value = splitKanji ? prefix + sequence[..126] + "\u4e00" + sequence[126..length] : prefix + sequence[..length];
+        var expected = prefix + sequence[..kept] + (replaced ? "\u30fb" : "");
+        var d = new Dialog(Source, encoding: new Vb6TextEncoding(932)) { Description = value };
+        d.Apply();
+        d.Text.Should().Be(InsertAfterFirstLine(Source, $"Attribute Total.VB_Description = \"{expected}\"\n"));
     }
 
     // A backslash VB6 never writes unescaped: before a character it doesn't escape, or last in the string (#6196).
@@ -1084,7 +1152,7 @@ public class ProcedureAttributesViewModelTests
     {
         var descriptionLine = $"Attribute Total.VB_Description = \"{stored}\"\n";
         var source = InsertAfterFirstLine(Source, descriptionLine);
-        var d = new Dialog(source);
+        var d = new Dialog(source, encoding: new Vb6TextEncoding(936));
         d.Description.Should().Be(stored, "an escape that wasn't measured is shown as it is stored");
         d.Description = "Changed";
         d.CanApply.Should().BeFalse();
@@ -1132,7 +1200,7 @@ public class ProcedureAttributesViewModelTests
     [AvaloniaFact]
     public void A_refused_member_switch_keeps_the_Name_box_on_the_member_being_edited()
     {
-        var d = new Dialog("Public A As Long\nPublic B As Long\n");
+        var d = new Dialog("Public A As Long\nPublic B As Long\n", encoding: new Vb6TextEncoding(936));
         var view = new ViewLocator().Build(d.Model)!;
         view.DataContext = d.Model;
         var names = view.FindControl<ComboBox>("MemberName")!;
@@ -1246,7 +1314,7 @@ public class ProcedureAttributesViewModelTests
         private readonly Func<string, IReadOnlyList<TextChange>, bool> write;
         public int WriteCount { get; private set; }
         public Dialog(string source, int caret = 0, int prefixLength = 0, string[]? propertyPages = null,
-            Func<string, Task<bool>>? confirm = null)
+            Func<string, Task<bool>>? confirm = null, Vb6TextEncoding? encoding = null)
         {
             Document = new TextDocument(source);
             var localization = Substitute.For<ILocalizationService>();
@@ -1267,12 +1335,14 @@ public class ProcedureAttributesViewModelTests
                 return (bool)typeof(CodeWindowReadOnlySections).GetMethod("WriteMemberAttributes", BindingFlags.Instance | BindingFlags.NonPublic)!
                     .Invoke(protection, [expected, prefixLength, edits])!;
             };
-            var arguments = new object[] { source, prefixLength, caret, write, localization };
+            var arguments = new object?[] { source, prefixLength, caret, write, localization };
             var parameterCount = type!.GetConstructors().Single().GetParameters().Length;
             if (parameterCount >= 6)
                 arguments = [.. arguments, propertyPages ?? []];
-            if (parameterCount == 7)
+            if (parameterCount >= 7)
                 arguments = [.. arguments, confirm ?? (_ => Task.FromResult(false))];
+            if (parameterCount >= 8)
+                arguments = [.. arguments, encoding];
             vm = Activator.CreateInstance(type, arguments)!;
         }
         public bool Write(string expected, IReadOnlyList<TextChange> edits) => write(expected, edits);

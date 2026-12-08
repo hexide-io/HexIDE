@@ -277,7 +277,7 @@
     "Str.StatusBar.SaveOutside.NotSaved": "Não salvos, por estarem fora da pasta do projeto: {0}",
     "Str.StatusBar.SaveOutside.GroupNotSaved": "Não salvos, por estarem fora da pasta do grupo de projetos: {0}",
     "Str.StatusBar.SaveOutside.NotLocal": "Não salvos, por levarem para fora das unidades deste computador: {0}",
-    "Str.Dialog.ProcedureAttributes.Refused.DescriptionControl": "Descrição: caracteres de controle, exceto tabulações e quebras de linha, ainda não são aceitos.",
+    "Str.Dialog.ProcedureAttributes.Refused.DescriptionControl": "Descrição: este caractere de controle ainda não é aceito.",
     "Str.Dialog.ProcedureAttributes.Refused.DescriptionDoubleByte": "Descrição: uma descrição com mais de 127 caracteres que contenha caracteres fora do conjunto ASCII ainda não é aceita.",
     "Str.Dialog.ProcedureAttributes.Refused.DescriptionEscape": "Descrição: esta descrição contém uma sequência de escape cujo significado ainda não foi verificado, por isso ainda não pode ser alterada.",
     "Str.Dialog.ProcedureAttributes.Refused.ProcedureId": "ID do procedimento: digite um nome da lista ou um número inteiro entre -2147483648 e 0, sem espaços nem sinal de mais.",

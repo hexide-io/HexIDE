@@ -1565,7 +1565,7 @@
     "Str.SystemColor.Infotext": "Texto da axuda emerxente",
     "Str.SystemColor.Infobk": "Axuda emerxente",
     "Str.Dialog.ProcedureAttributes.Refused.Name": "Nome: aínda non se poden escribir atributos para un membro cuxo nome non sexa un identificador simple.",
-    "Str.Dialog.ProcedureAttributes.Refused.DescriptionControl": "Descrición: aínda non se admiten caracteres de control distintos das tabulacións e dos saltos de liña.",
+    "Str.Dialog.ProcedureAttributes.Refused.DescriptionControl": "Descrición: aínda non se admite este carácter de control.",
     "Str.Dialog.ProcedureAttributes.Refused.DescriptionDoubleByte": "Descrición: aínda non se admiten descricións de máis de 127 caracteres que conteñan caracteres fóra de ASCII.",
     "Str.Dialog.ProcedureAttributes.Refused.DescriptionEscape": "Descrición: esta descrición contén unha secuencia de escape cuxo significado aínda non se comprobou, polo que non se pode modificar.",
     "Str.Dialog.ProcedureAttributes.Refused.ProcedureId": "ID do procedemento: introduce un nome da lista ou un número enteiro entre -2147483648 e 0, sen espazos nin signo máis.",

@@ -1565,7 +1565,7 @@
     "Str.SystemColor.Infotext": "Argibidearen testua",
     "Str.SystemColor.Infobk": "Argibidea",
     "Str.Dialog.ProcedureAttributes.Refused.Name": "Izena: oraindik ezin dira idatzi identifikatzaile soil bat ez den izena duen kidearen atributuak.",
-    "Str.Dialog.ProcedureAttributes.Refused.DescriptionControl": "Deskribapena: tabulazioak eta lerro-jauziak ez diren kontrol-karaktereak ez dira oraindik onartzen.",
+    "Str.Dialog.ProcedureAttributes.Refused.DescriptionControl": "Deskribapena: kontrol-karaktere hau ez da oraindik onartzen.",
     "Str.Dialog.ProcedureAttributes.Refused.DescriptionDoubleByte": "Deskribapena: 127 karaktere baino gehiago dituen eta ASCII multzotik kanpoko karaktereak dituen deskribapena ez da oraindik onartzen.",
     "Str.Dialog.ProcedureAttributes.Refused.DescriptionEscape": "Deskribapena: deskribapen honek oraindik egiaztatu gabeko esanahia duen ihes-sekuentzia bat dauka. Horregatik, oraindik ezin da aldatu.",
     "Str.Dialog.ProcedureAttributes.Refused.ProcedureId": "Prozeduraren IDa: idatzi zerrendako izen bat edo -2147483648 eta 0 arteko zenbaki oso bat, zuriunerik eta gehi zeinurik gabe.",

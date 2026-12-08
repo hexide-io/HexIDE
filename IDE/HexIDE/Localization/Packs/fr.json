@@ -781,7 +781,7 @@
     "Str.Dialog.AddProcedure.Cancel": "A_nnuler",
     "Str.Dialog.AddProcedure.Title": "Ajouter une procédure",
     "Str.Dialog.ProcedureAttributes.Refused.Name": "Nom : l’écriture d’attributs n’est pas encore prise en charge pour les membres dont le nom n’est pas un identificateur simple.",
-    "Str.Dialog.ProcedureAttributes.Refused.DescriptionControl": "Description : les caractères de contrôle autres que les tabulations et les sauts de ligne ne sont pas encore pris en charge.",
+    "Str.Dialog.ProcedureAttributes.Refused.DescriptionControl": "Description : ce caractère de contrôle n’est pas encore pris en charge.",
     "Str.Dialog.ProcedureAttributes.Refused.DescriptionDoubleByte": "Description : les descriptions de plus de 127 caractères contenant des caractères hors ASCII ne sont pas encore prises en charge.",
     "Str.Dialog.ProcedureAttributes.Refused.DescriptionEscape": "Description : cette description contient une séquence d’échappement dont la signification n’a pas encore été vérifiée. Elle ne peut donc pas encore être modifiée.",
     "Str.Dialog.ProcedureAttributes.Refused.ProcedureId": "ID de procédure : saisissez un nom de la liste ou un entier compris entre -2147483648 et 0, sans espace ni signe plus.",

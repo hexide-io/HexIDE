@@ -1565,7 +1565,7 @@
     "Str.SystemColor.Infotext": "Elemleírás szövege",
     "Str.SystemColor.Infobk": "Elemleírás",
     "Str.Dialog.ProcedureAttributes.Refused.Name": "Név: még nem írhatók olyan tag attribútumai, amelynek neve nem egyszerű azonosító.",
-    "Str.Dialog.ProcedureAttributes.Refused.DescriptionControl": "Leírás: a tabulátorjeleken és a sortöréseken kívüli vezérlőkarakterek még nem támogatottak.",
+    "Str.Dialog.ProcedureAttributes.Refused.DescriptionControl": "Leírás: ez a vezérlőkarakter még nem támogatott.",
     "Str.Dialog.ProcedureAttributes.Refused.DescriptionDoubleByte": "Leírás: a 127 karakternél hosszabb, ASCII-készleten kívüli karaktereket tartalmazó leírások még nem támogatottak.",
     "Str.Dialog.ProcedureAttributes.Refused.DescriptionEscape": "Leírás: ez a leírás olyan escape-szekvenciát tartalmaz, amelynek a jelentését még nem ellenőriztük, ezért a leírás egyelőre nem módosítható.",
     "Str.Dialog.ProcedureAttributes.Refused.ProcedureId": "Eljárásazonosító: adjon meg egy nevet a listából vagy egy egész számot -2147483648 és 0 között, szóköz és pluszjel nélkül.",

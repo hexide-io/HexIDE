@@ -1565,7 +1565,7 @@
     "Str.SystemColor.Infotext": "도구 설명 텍스트",
     "Str.SystemColor.Infobk": "도구 설명",
     "Str.Dialog.ProcedureAttributes.Refused.Name": "이름: 이름이 일반 식별자가 아닌 멤버의 특성은 아직 쓸 수 없습니다.",
-    "Str.Dialog.ProcedureAttributes.Refused.DescriptionControl": "설명: 탭과 줄바꿈을 제외한 제어 문자는 아직 지원되지 않습니다.",
+    "Str.Dialog.ProcedureAttributes.Refused.DescriptionControl": "설명: 이 제어 문자는 아직 지원되지 않습니다.",
     "Str.Dialog.ProcedureAttributes.Refused.DescriptionDoubleByte": "설명: 127자를 초과하고 ASCII 범위 밖의 문자가 포함된 설명은 아직 지원되지 않습니다.",
     "Str.Dialog.ProcedureAttributes.Refused.DescriptionEscape": "설명: 의미가 아직 확인되지 않은 이스케이프 시퀀스가 포함되어 있어 이 설명을 변경할 수 없습니다.",
     "Str.Dialog.ProcedureAttributes.Refused.ProcedureId": "프로시저 ID: 목록에 있는 이름이나 -2147483648부터 0까지의 정수를 입력하세요. 공백이나 더하기 기호는 사용할 수 없습니다.",

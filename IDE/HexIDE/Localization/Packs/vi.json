@@ -1565,7 +1565,7 @@
     "Str.SystemColor.Infotext": "Văn bản chú giải công cụ",
     "Str.SystemColor.Infobk": "Chú giải công cụ",
     "Str.Dialog.ProcedureAttributes.Refused.Name": "Tên: Chưa thể ghi thuộc tính cho thành viên có tên không phải là một định danh đơn giản.",
-    "Str.Dialog.ProcedureAttributes.Refused.DescriptionControl": "Mô tả: Chưa hỗ trợ các ký tự điều khiển ngoài tab và ngắt dòng.",
+    "Str.Dialog.ProcedureAttributes.Refused.DescriptionControl": "Mô tả: Chưa hỗ trợ ký tự điều khiển này.",
     "Str.Dialog.ProcedureAttributes.Refused.DescriptionDoubleByte": "Mô tả: Chưa hỗ trợ mô tả dài hơn 127 ký tự có chứa ký tự ngoài bảng mã ASCII.",
     "Str.Dialog.ProcedureAttributes.Refused.DescriptionEscape": "Mô tả: Mô tả này chứa chuỗi ký tự thoát chưa được xác minh ý nghĩa, nên chưa thể thay đổi.",
     "Str.Dialog.ProcedureAttributes.Refused.ProcedureId": "ID thủ tục: Nhập tên có trong danh sách hoặc số nguyên từ -2147483648 đến 0, không có khoảng trắng hoặc dấu cộng.",
