@@ -29,4 +29,13 @@ internal static class ListBoxRowHeights
         double rowTwips = row * VBScaleModeExtensions.PixelToTwips;
         return 60 + Math.Max(1, Math.Floor(420 / rowTwips)) * rowTwips;
     }
+
+    // VB6 SP6 IDE load and save measurements in #6227 (oracle PR #6484).
+    internal static double SnapLoadedHeight(double pixels, int row)
+    {
+        const int border = 4;
+        var inside = Math.Round(pixels) - border;
+        var rows = Math.Floor(inside / row);
+        return rows >= 1 && inside == rows * row ? pixels : border + Math.Max(1, rows) * row;
+    }
 }
