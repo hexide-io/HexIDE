@@ -168,12 +168,59 @@ The next section measures both (#4914).
 - **A class's or a form's Enum reads the project's names as a standard module's does,** with one exception: its own module's procedures. Consts, other modules' Enum members and qualified names give the same answers.
 - **Only a name the Enum can see hides the library's constant.** Another module's `Private` Enum or `Private Sub` leaves `vbRed` as the library's 255. A Type of that name never hides it, `Public` or `Private`, in the Enum's own module or not: a Type's name doesn't compete with a constant's.
 - **An Enum member above `Enum E` in the same module gives its value, `Private` or not. One below is "Constant expression required"**, as a Const below is (#4594).
-- **How a hiding name fails depends on its kind.** A Function, a Property Get or a Declare Function is "Constant expression required", and a Sub or a Declare Sub is "Expected Function or variable", as #4762 found for a Sub. A Declare Sub that takes an argument is "Argument not optional". So VB6 checks the call's arguments before it decides the name isn't a constant.
+- **How a hiding name fails depends on its kind.** A Function, a Property Get or a Declare Function is "Constant expression required", and a Sub or a Declare Sub is "Expected Function or variable", as #4762 found for a Sub. A Declare Sub that takes an argument is "Argument not optional". So VB6 checks the call's arguments before it decides the name isn't a constant. All of these procedures took no arguments except that Declare Sub. The later rows below show that a required parameter decides first, for any procedure.
 - **A project module or Enum named like a library container is what the qualifier means.** `VbCompareMethod.vbDatabaseCompare` gives the module's Const (7) or the project Enum's member (9), and `ColorConstants.vbRed` the project Enum's 4. Where the module lacks the member, it's "Method or data member not found" (#4762), never a fall back to the library.
 - **A module can't be named `VBRUN`,** any more than `VBA` (#4762).
 - **The obvious guess for a class's own Function was "Constant expression required", as in a standard module. It's "Circular dependencies between modules":** for a Function or a Sub, `Public` or `Private`, under a `Public` or a `Private` Enum, in a class and in a form. A Declare Sub in the class's own module is still "Expected Function or variable", like a standard module's. This was measured, but I have no rule I'd defend for why an object module's own procedure, and only that, gives this error.
 
-**Not measured:** a form's own Sub, Declare or Const (its own Function gave the class's answer); a UserControl or PropertyPage.
+#### Later rows: parameters, more qualifiers, forms, and plain names in a class (2026-12-08, #4914, #6510)
+
+The probe was the same as above: one project per row, built native and p-code and run. Each of the two rounds included the cross-check `M = vbRed` alone, which gave 255 both times. **Native and p-code agreed on every row.** Every value is a Long.
+
+**A procedure named `vbRed` that takes a parameter, with `Enum E` (`M = vbRed`) in `Module1`:**
+
+| The project has | VB6 |
+|---|---|
+| `Function vbRed(ByVal x As Long) As Long`, in `Module1` | **"Argument not optional"** |
+| `Public Function vbRed(ByVal x As Long) As Long`, in `Module2` | **"Argument not optional"** |
+| `Sub vbRed(ByVal x As Long)`, in `Module1` | **"Argument not optional"** |
+| `Public Sub vbRed(ByVal x As Long)`, in `Module2` | **"Argument not optional"** |
+| `Function vbRed(Optional ByVal x As Long) As Long`, in `Module1` | "Constant expression required" |
+
+**More qualifiers, `M = VbCompareMethod.vbDatabaseCompare` in `Module1`:**
+
+| The project also has | VB6 |
+|---|---|
+| a module named `VbCompareMethod` with `Public Function vbDatabaseCompare() As Long` | "Constant expression required" |
+| a module named `VbCompareMethod` with `Public Sub vbDatabaseCompare()` | "Expected Function or variable" |
+| a module named `VbCompareMethod` with `Private Const vbDatabaseCompare = 7`, and nothing public of that name | **"Method or data member not found"** |
+| `Public Enum VbCompareMethod` with only `Other = 1`, in `Module2` | "Method or data member not found" |
+
+**`Enum E` (`M = vbRed`) in `Form1`:**
+
+| The project also has | VB6 |
+|---|---|
+| `Private Const vbRed = 3`, above the Enum, in `Form1` | 3 |
+| `Public Sub vbRed()`, in `Form1` | "Circular dependencies between modules" |
+| `Private Declare Sub vbRed Lib … ()`, in `Form1` | "Expected Function or variable" |
+| `Public Enum O` with `vbRed = 3`, in `Module2` | 3 |
+
+**Plain names, not a library's, read by `Enum E` in `Class1`:**
+
+| `M = …` | The project has | VB6 |
+|---|---|---|
+| `K` | `Private Const K = 5`, above the Enum, in `Class1` | 5 |
+| `Module2.K` | `Public Const K = 5`, in `Module2` | 5 |
+| `K` | the same | 5 |
+| `O.K` | `Public Enum O` with `K = 5`, in `Module2` | 5 |
+
+**What the rows say:**
+- **A required parameter decides the error first.** A Function or a Sub with one gives "Argument not optional", in the Enum's own module or another, and so does a Declare Sub in the Enum's own module (above). With only `Optional` parameters, a Function is "Constant expression required", as one with none is.
+- **A qualifier module's member must be `Public`.** A `Private` Const there is "Method or data member not found", the same answer as no member at all. A project Enum named like the qualifier that lacks the member gives the same error. A Function there is "Constant expression required", and a Sub "Expected Function or variable", as they are unqualified.
+- **A form answers as a class does** in every row measured in both.
+- **A class's Enum takes a member's value from a project Const or another module's Enum member, bare or qualified, whatever the name.** The `vbRed` rows above weren't special. In HexIDE at `9bfb43d86`, all four plain-name rows were the compile error "Constant expression required", which VB6 doesn't give (#6510).
+
+**Not measured:** a Property Get or a Declare Function that takes a parameter; another module's Declare Sub that takes one; a parameterised procedure in a class's or a form's own module; a UserControl or PropertyPage.
 
 ### A Type's array bounds
 
