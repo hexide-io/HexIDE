@@ -117,6 +117,22 @@ public class FormIconWindowTests
         run.Printed.Should().Equal("True|3");
     }
 
+    // https://github.com/hexide-io/HexIDE/pull/6524 (A4 used a colour cursor).
+    [AvaloniaFact]
+    public void Runtime_Icon_keeps_the_cursor_picture_reference()
+    {
+        using var files = new LoadPictureFileTests.Pictures();
+        var path = files.Write("image.cur", LoadPictureFileTests.Cursor("32:1"));
+        var run = RunIcon($"""
+            Dim p As Picture
+            Set p = LoadPicture({LoadPictureFileTests.Literal(path)})
+            Set Icon = p
+            Debug.Print (Icon Is p) & "|" & Icon.Type
+            """);
+        run.Errors.Should().BeEmpty();
+        run.Printed.Should().Equal("True|3");
+    }
+
     [AvaloniaTheory]
     [InlineData("Me.Icon")]
     [InlineData("Form2.Icon")]

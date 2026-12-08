@@ -680,8 +680,8 @@ PNG, empty files and unknown content SHALL raise trappable 481, `Invalid picture
 Missing files in existing folders SHALL raise 53, missing folders 76 and directory paths 75, with descriptions
 `File not found: '<path>'`, `Path not found: '<path>'` and `Path/File access error: '<path>'` respectively.
 The description SHALL preserve the passed path; relative-path spelling remains unmeasured.
-Metafiles and file cursors SHALL refuse as unmeasured, and recognised but undecodable images and other I/O
-failures SHALL retain their not-implemented refusals. No-argument clearing and other argument refusals remain unchanged.
+Metafiles SHALL refuse as not implemented (#6526). Recognised but undecodable images and other I/O failures
+SHALL retain their not-implemented refusals. No-argument clearing and other argument refusals remain unchanged.
 An empty Picture SHALL report Integer Type 0 and Long Width and Height 0, as measured in
 [#992](../../../docs/vb6-fidelity-oracle/loadpicture-file-kinds-and-file-errors.md#an-empty-picture-and-what-savepicture-writes-2026-11-21-992-sp6).
 
@@ -693,6 +693,23 @@ and [the measurements in PR #4837](https://github.com/hexide-io/HexIDE/pull/4837
 a BITMAPINFOHEADER image missing its AND mask at any depth SHALL raise trappable 481 regardless of
 image-size/resolution header fields. Only the selected image SHALL undergo these checks.
 Saved pictures, SSTab pictures and resource groups SHALL retain their existing decoding paths.
+
+For CUR files, `LoadPicture` SHALL take the first 32×32 directory entry, or the first entry when none is
+32×32. A selected 1-bit DIB SHALL return a Type 3 icon picture at the image's own dimensions, following
+[the VB6 SP6 measurements in PR #6524](https://github.com/hexide-io/HexIDE/pull/6524). Colour and PNG
+cursor images, cursor pictures in saved records and `SavePicture` of a cursor picture SHALL refuse as
+not implemented (#6525). So SHALL a selected 1-bit image shorter than its header says, where VB6's answer is
+unmeasured. An animated cursor file SHALL raise trappable 481.
+
+#### Scenario: A cursor contains two 1-bit images and neither is 32×32
+
+- **WHEN** LoadPicture reads a CUR with a 64×64 image followed by a 48×48 image
+- **THEN** the Picture reports Type 3 and Width and Height 1693 HiMetric
+
+#### Scenario: A 32×32 1-bit cursor draws as its icon twin
+
+- **WHEN** LoadPicture reads a CUR whose selected image is a 32×32 1-bit DIB
+- **THEN** the picture draws the same pixels as an ICO holding the same image
 
 #### Scenario: An icon contains a larger PNG beside a 32×32 bitmap
 

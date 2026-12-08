@@ -92,21 +92,22 @@ internal sealed class PanelPicture : ICSharpProxy, ICSharpPropertyBag
                 ? new PanelPicture(file) { DeclaredSize = declared, Limit = limit }
                 : throw new VBRunTimeException(VBStandardError.InvalidPicture);
         }
-        // Metafiles and cursors have no LoadPicture measurements (#4597).
-        if (kind == FrxImageHelper.FrxBlobKind.Cursor
-            || file.AsSpan().StartsWith(new byte[] { 0xd7, 0xcd, 0xc6, 0x9a })
+        var cursor = kind == FrxImageHelper.FrxBlobKind.Cursor;
+        if (cursor && !loadPicture)
+            throw new NotImplementedException("Cursor pictures outside LoadPicture are not implemented (#6525)");
+        if (file.AsSpan().StartsWith(new byte[] { 0xd7, 0xcd, 0xc6, 0x9a })
             || file.AsSpan().StartsWith(new byte[] { 1, 0, 9, 0 })
             || file.AsSpan().StartsWith(new byte[] { 2, 0, 9, 0 })
             || (file.Length >= 44 && file.AsSpan().StartsWith(new byte[] { 1, 0, 0, 0 })
                 && file.AsSpan(40, 4).SequenceEqual(" EMF"u8)))
-            throw new NotImplementedException("LoadPicture metafiles and cursors are unmeasured (#4597)");
+            throw new NotImplementedException("LoadPicture metafiles are not implemented (#6526)");
         if (kind is not (FrxImageHelper.FrxBlobKind.Bitmap or FrxImageHelper.FrxBlobKind.Icon
-            or FrxImageHelper.FrxBlobKind.Jpeg or FrxImageHelper.FrxBlobKind.Gif))
+            or FrxImageHelper.FrxBlobKind.Cursor or FrxImageHelper.FrxBlobKind.Jpeg or FrxImageHelper.FrxBlobKind.Gif))
             throw new VBRunTimeException(VBStandardError.InvalidPicture);
-        var saveLayoutUnmeasured = kind == FrxImageHelper.FrxBlobKind.Icon
+        var saveLayoutUnmeasured = cursor || kind == FrxImageHelper.FrxBlobKind.Icon
             && (file.Length < 22 || BitConverter.ToUInt16(file, 4) != 1 || file[6] != 32 || file[7] != 32);
-        if (loadPicture && kind == FrxImageHelper.FrxBlobKind.Icon)
-            file = LoadPictureIcon(file);
+        if (loadPicture && kind is FrxImageHelper.FrxBlobKind.Icon or FrxImageHelper.FrxBlobKind.Cursor)
+            file = LoadPictureIcon(file, cursor);
         var picture = new PanelPicture(file) { SaveLayoutUnmeasured = saveLayoutUnmeasured, Limit = limit };
         if (picture.Bitmap == null)
             throw FrxImageHelper.DecodedSize(file) is { } decoded && PictureLimits.Exceeds(decoded, limit)
@@ -125,29 +126,41 @@ internal sealed class PanelPicture : ICSharpProxy, ICSharpPropertyBag
         (kind == FrxImageHelper.FrxBlobKind.Jpeg && (size.Width * 24L + 31) / 32 * 4 * size.Height > Vb6LoadPictureBytes)
         || PictureLimits.Exceeds(size, PictureLimits.Run);
 
-    private static byte[] LoadPictureIcon(byte[] file)
+    private static int SelectIconEntry(byte[] file)
     {
         // #4623 / #4748: SP6 takes the first 32-by-32 image, or the first image if none is 32-by-32.
-        if (file.Length < 6) return file;
+        if (file.Length < 6) return -1;
         var count = BitConverter.ToUInt16(file, 4);
-        if (count == 0 || file.Length < 6 + count * 16) return file;
+        if (count == 0 || file.Length < 6 + count * 16) return -1;
         var selected = -1;
         for (var entry = 6; entry < 6 + count * 16; entry += 16)
         {
             var length = BitConverter.ToUInt32(file, entry + 8);
             var offset = BitConverter.ToUInt32(file, entry + 12);
-            if ((ulong)offset + length > (ulong)file.Length) return file;
+            if ((ulong)offset + length > (ulong)file.Length) return -1;
             if (count == 1 || (selected < 0 && file[entry] == 32 && file[entry + 1] == 32))
                 selected = entry;
         }
-        if (selected < 0)
-            selected = 6;
+        return selected < 0 ? 6 : selected;
+    }
+
+    private static byte[] LoadPictureIcon(byte[] file, bool cursor)
+    {
+        static NotImplementedException UnsupportedCursor() => new("This LoadPicture cursor image is not implemented (#6525)");
+        var selected = SelectIconEntry(file);
+        if (selected < 0) return cursor ? throw UnsupportedCursor() : file;
         var size = (int)BitConverter.ToUInt32(file, selected + 8);
         var start = (int)BitConverter.ToUInt32(file, selected + 12);
         var image = file.AsSpan(start, size);
+        var dib = image.Length >= 40 && BitConverter.ToUInt32(image) == 40;
+        // #6478 (oracle PR #6524): a 1-bit cursor draws as an icon of the selected image. The CUR entry's words are
+        // hotspot coordinates, so the icon gets its planes and depth from the DIB.
+        if (cursor && (!dib || BitConverter.ToUInt16(image[12..]) != 1 || BitConverter.ToUInt16(image[14..]) != 1
+            || BitConverter.ToInt32(image[16..]) != 0))
+            throw UnsupportedCursor();
         if (image.StartsWith(new byte[] { 0x89, 0x50, 0x4e, 0x47 }))
             throw new VBRunTimeException(VBStandardError.InvalidPicture);
-        if (image.Length >= 40 && BitConverter.ToUInt32(image) == 40)
+        if (dib)
         {
             var width = Math.Abs((long)BitConverter.ToInt32(image[4..]));
             var height = Math.Abs((long)BitConverter.ToInt32(image[8..])) / 2;
@@ -157,9 +170,10 @@ internal sealed class PanelPicture : ICSharpProxy, ICSharpPropertyBag
             var xor = (width * depth + 31) / 32 * 4 * (decimal)height;
             var and = (width + 31) / 32 * 4 * height;
             if (image.Length < 40 + palette + xor + and)
-                throw new VBRunTimeException(VBStandardError.InvalidPicture);
+                throw cursor ? UnsupportedCursor() : new VBRunTimeException(VBStandardError.InvalidPicture);
         }
-        if (count == 1) return file;
+        if (cursor) return SingleImageIcon(image);
+        if (BitConverter.ToUInt16(file, 4) == 1) return file;
         using var stream = new MemoryStream();
         using var writer = new BinaryWriter(stream);
         writer.Write((ushort)0); writer.Write((ushort)1); writer.Write((ushort)1);
@@ -208,17 +222,22 @@ internal sealed class PanelPicture : ICSharpProxy, ICSharpPropertyBag
         if (data.Length < 40 || BitConverter.ToInt32(data, 0) != 40
             || BitConverter.ToUInt16(data, 12) != 1 || BitConverter.ToUInt16(data, 14) != (cursor ? 1 : 32)
             || BitConverter.ToInt32(data, 16) != 0) throw Unsupported();
+        var picture = new PanelPicture(SingleImageIcon(data), resourceIcon: true);
+        if (picture.Bitmap is null) throw Unsupported();
+        return picture;
+    }
+
+    private static byte[] SingleImageIcon(ReadOnlySpan<byte> data)
+    {
         using var stream = new MemoryStream();
         using var writer = new BinaryWriter(stream);
         writer.Write((ushort)0); writer.Write((ushort)1); writer.Write((ushort)1);
-        var width = BitConverter.ToInt32(data, 4);
-        var height = BitConverter.ToInt32(data, 8) / 2;
+        var width = BitConverter.ToInt32(data[4..]);
+        var height = BitConverter.ToInt32(data[8..]) / 2;
         writer.Write((byte)width); writer.Write((byte)height); writer.Write((ushort)0);
-        writer.Write(BitConverter.ToUInt16(data, 12)); writer.Write(BitConverter.ToUInt16(data, 14));
+        writer.Write(BitConverter.ToUInt16(data[12..])); writer.Write(BitConverter.ToUInt16(data[14..]));
         writer.Write(data.Length); writer.Write(22); writer.Write(data);
-        var picture = new PanelPicture(stream.ToArray(), resourceIcon: true);
-        if (picture.Bitmap is null) throw Unsupported();
-        return picture;
+        return stream.ToArray();
     }
 
     internal Bitmap? Bitmap => bitmap.Value;

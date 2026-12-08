@@ -21,6 +21,10 @@ public class LoadPictureFileTests : WindowTestFixture
     private const string Form = """
         VERSION 5.00
         Begin VB.Form Form1
+           Begin VB.PictureBox Picture1
+              Width = 1200
+              Height = 600
+           End
            Begin VB.Image Image1
               Width = 1200
               Height = 600
@@ -34,7 +38,7 @@ public class LoadPictureFileTests : WindowTestFixture
     private const string Gif = "R0lGODdhFAAKAIEAAP8AAAAAAAAAAAAAACwAAAAAFAAKAAAIGQABCBxIsKDBgwgTKlzIsKHDhxAjSpyoMCAAOw==";
     private const string Png = "iVBORw0KGgoAAAANSUhEUgAAABQAAAAKCAIAAAA7N+mxAAAAFUlEQVR4nGP8z0A+YKJA76jmEaIZAHjzARO1LQhGAAAAAElFTkSuQmCC";
 
-    private sealed class Pictures : IDisposable
+    internal sealed class Pictures : IDisposable
     {
         private readonly string folder = Path.Combine(Path.GetTempPath(), Guid.NewGuid().ToString());
         public Pictures() => Directory.CreateDirectory(folder);
@@ -158,6 +162,123 @@ public class LoadPictureFileTests : WindowTestFixture
         values.Select(v => v.Value).Should().Equal(error == 0 ? new object[] { 0L, (long)width } : new object[] { (long)error });
     }
 
+    // VB6 SP6 native/p-code: https://github.com/hexide-io/HexIDE/pull/6524 (L2, L3, L5, L6).
+    [AvaloniaTheory]
+    [InlineData("32:1", 847)]
+    [InlineData("128:1,96:1,64:1,48:1,32:1", 847)]
+    [InlineData("64:1,48:1", 1693)]
+    [InlineData("48:1,64:1", 1270)]
+    public async Task LoadPictureKeepsTheSelectedCursorImageSize(string images, long extent)
+    {
+        using var files = new Pictures();
+        var path = files.Write("image.cur", Cursor(images));
+        var (_, _, ctx, env) = ContainerRuntimeHarness.Spawn(Form);
+        var values = await ContainerRuntimeHarness.Run(ctx, env, $"""
+            Dim p As Picture
+            Set p = LoadPicture({Literal(path)})
+            Debug.Print p.Type
+            Debug.Print p.Width
+            Debug.Print p.Height
+            """);
+        values.Select(v => v.Value).Should().Equal((short)3, extent, extent);
+    }
+
+    // D3 and D5 compare the selected 1-bit image against an ICO with the same DIB.
+    [AvaloniaTheory]
+    [InlineData("32:1")]
+    [InlineData("128:1,96:1,64:1,48:1,32:1")]
+    public void CursorAndIconWithTheSameImageDecodeToTheSamePixels(string images)
+    {
+        var cursor = PanelPicture.FromFile(Cursor(images), loadPicture: true);
+        cursor.FileBytes.AsSpan(10, 4).ToArray().Should().Equal(1, 0, 1, 0);
+        var icon = PanelPicture.FromFile(Icon("32:1"), loadPicture: true);
+        using var cursorBitmap = cursor.Bitmap!;
+        using var iconBitmap = icon.Bitmap!;
+        cursorBitmap.PixelSize.Should().Be(iconBitmap.PixelSize);
+        cursorBitmap.Format.Should().Be(iconBitmap.Format);
+        Pixels(cursorBitmap).Should().Equal(Pixels(iconBitmap));
+
+        static byte[] Pixels(Avalonia.Media.Imaging.Bitmap bitmap)
+        {
+            var pixels = new byte[32 * 32 * 4];
+            var pin = GCHandle.Alloc(pixels, GCHandleType.Pinned);
+            try { bitmap.CopyPixels(new PixelRect(0, 0, 32, 32), pin.AddrOfPinnedObject(), pixels.Length, 32 * 4); }
+            finally { pin.Free(); }
+            return pixels;
+        }
+    }
+
+    // A1 and A2 used a colour cursor. Exercise the same assignments with the implemented 1-bit picture.
+    [AvaloniaTheory]
+    [InlineData("Picture1.Picture")]
+    [InlineData("Image1.Picture")]
+    public async Task ControlPictureAcceptsTheCursorPicture(string target)
+    {
+        using var files = new Pictures();
+        var path = files.Write("image.cur", Cursor("32:1"));
+        var (_, _, ctx, env) = ContainerRuntimeHarness.Spawn(Form);
+        var values = await ContainerRuntimeHarness.Run(ctx, env, $"""
+            Set {target} = LoadPicture({Literal(path)})
+            Debug.Print {target}.Type
+            Debug.Print {target}.Width
+            """);
+        values.Select(v => v.Value).Should().Equal((short)3, 847L);
+    }
+
+    // L1, L4, D4 and D6: colour cursors load in VB6 but draw differently from the icon holding the same image.
+    [AvaloniaTheory]
+    [InlineData("32:4")]
+    [InlineData("128:32,96:32,64:32,48:32,32:32")]
+    [InlineData("32:png")]
+    public void UnimplementedCursorImagesRefuse(string images)
+    {
+        var load = () => PanelPicture.FromFile(Cursor(images), loadPicture: true);
+        load.Should().Throw<NotImplementedException>().WithMessage("*cursor*(#6525)");
+    }
+
+    [AvaloniaFact]
+    public async Task SavePictureRefusesACursorPicture()
+    {
+        using var files = new Pictures();
+        var path = files.Write("image.cur", Cursor("32:1"));
+        var output = files.PathFor("saved.ico");
+        var (_, _, ctx, env) = ContainerRuntimeHarness.Spawn(Form);
+        var save = () => ContainerRuntimeHarness.Run(ctx, env, $"""
+            Dim p As Picture
+            Set p = LoadPicture({Literal(path)})
+            SavePicture p, {Literal(output)}
+            """);
+        (await save.Should().ThrowAsync<NotImplementedException>()).WithMessage(PictureWriter.Unmeasured().Message);
+        File.Exists(output).Should().BeFalse();
+    }
+
+    // L7: an animated cursor raises 481 and leaves the variable Nothing.
+    [AvaloniaFact]
+    public async Task AnimatedCursorRaisesInvalidPicture()
+    {
+        using var stream = new MemoryStream();
+        using var writer = new BinaryWriter(stream);
+        var frame = Cursor("32:1");
+        writer.Write("RIFF"u8); writer.Write(76 + 2 * frame.Length); writer.Write("ACONanih"u8);
+        writer.Write(36); writer.Write(36); writer.Write(2); writer.Write(2);
+        writer.Write(new byte[16]); writer.Write(6); writer.Write(1);
+        writer.Write("LIST"u8); writer.Write(20 + 2 * frame.Length); writer.Write("fram"u8);
+        writer.Write("icon"u8); writer.Write(frame.Length); writer.Write(frame);
+        writer.Write("icon"u8); writer.Write(frame.Length); writer.Write(frame);
+        using var files = new Pictures();
+        var path = files.Write("animated.ani", stream.ToArray());
+        var (_, _, ctx, env) = ContainerRuntimeHarness.Spawn(Form);
+        var values = await ContainerRuntimeHarness.Run(ctx, env, $"""
+            Dim p As Picture
+            On Error Resume Next
+            Set p = LoadPicture({Literal(path)})
+            Debug.Print Err.Number
+            Debug.Print Err.Description
+            Debug.Print p Is Nothing
+            """);
+        values.Select(v => v.Value).Should().Equal(481L, "Invalid picture", true);
+    }
+
     [AvaloniaTheory]
     [InlineData("32:png", 847)]
     [InlineData("48:4,16:4", 1270)]
@@ -169,7 +290,9 @@ public class LoadPictureFileTests : WindowTestFixture
         width.Value.Should().Be(expectedWidth);
     }
 
-    private static byte[] Icon(string description)
+    internal static byte[] Cursor(string description) => Icon(description, cursor: true);
+
+    private static byte[] Icon(string description, bool cursor = false)
     {
         var entries = description.Split(',').Select((entry, index) =>
         {
@@ -181,12 +304,12 @@ public class LoadPictureFileTests : WindowTestFixture
         }).ToArray();
         using var stream = new MemoryStream();
         using var writer = new BinaryWriter(stream);
-        writer.Write((ushort)0); writer.Write((ushort)1); writer.Write((ushort)entries.Length);
+        writer.Write((ushort)0); writer.Write((ushort)(cursor ? 2 : 1)); writer.Write((ushort)entries.Length);
         var offset = 6 + 16 * entries.Length;
         foreach (var entry in entries)
         {
             writer.Write((byte)entry.size); writer.Write((byte)entry.size); writer.Write((ushort)0);
-            writer.Write((ushort)1); writer.Write((ushort)entry.depth);
+            writer.Write((ushort)(cursor ? 5 : 1)); writer.Write((ushort)(cursor ? 7 : entry.depth));
             writer.Write(entry.data.Length); writer.Write(offset);
             offset += entry.data.Length;
         }
@@ -206,16 +329,27 @@ public class LoadPictureFileTests : WindowTestFixture
         writer.Write(0); writer.Write(0);
         var rgb = new byte[] { 0, 0, 0, 255 };
         rgb[2 - colour % 3] = 255;
-        if (depth <= 8)
+        if (depth == 1)
+        {
+            writer.Write(0);
+            writer.Write(0x00ffffff);
+        }
+        else if (depth <= 8)
             for (var i = 0; i < 1 << depth; i++) writer.Write(rgb);
         for (var y = 0; y < size; y++)
         {
             var row = new byte[stride];
             if (depth > 8)
                 for (var x = 0; x < size; x++) Array.Copy(rgb, 0, row, x * (depth / 8), depth / 8);
+            if (depth == 1) row[0] = 0x80;
             writer.Write(row);
         }
-        if (mask) writer.Write(new byte[(size + 31) / 32 * 4 * size]);
+        if (mask)
+        {
+            var and = new byte[(size + 31) / 32 * 4 * size];
+            if (depth == 1) and[0] = 0x40;
+            writer.Write(and);
+        }
         return stream.ToArray();
     }
 
@@ -249,7 +383,7 @@ public class LoadPictureFileTests : WindowTestFixture
         return stream.ToArray();
     }
 
-    private static string Literal(string path) => "\"" + path.Replace("\"", "\"\"") + "\"";
+    internal static string Literal(string path) => "\"" + path.Replace("\"", "\"\"") + "\"";
 
     [AvaloniaTheory]
     [InlineData("bmp")]
@@ -453,15 +587,26 @@ public class LoadPictureFileTests : WindowTestFixture
     }
 
     [AvaloniaTheory]
-    [InlineData("D7CD C69A")]
-    [InlineData("0100 0900")]
-    [InlineData("0200 0900")]
-    [InlineData("0000 0200")]
-    [InlineData("0100 0000 000000000000000000000000000000000000000000000000000000000000000000000000 20454D46")]
-    public void UnmeasuredMetafilesAndCursorsRefuse(string signature)
+    [InlineData("D7CD C69A", false)]
+    [InlineData("0100 0900", false)]
+    [InlineData("0200 0900", false)]
+    [InlineData("0000 0200", true)]
+    [InlineData("0100 0000 000000000000000000000000000000000000000000000000000000000000000000000000 20454D46", false)]
+    public void UnmeasuredMetafilesAndCursorsRefuse(string signature, bool cursor)
     {
         var load = () => PanelPicture.FromFile(Convert.FromHexString(signature.Replace(" ", "")));
-        load.Should().Throw<NotImplementedException>().WithMessage("*(#4597)");
+        load.Should().Throw<NotImplementedException>()
+            .WithMessage(cursor ? "*cursor*(#6525)" : "*metafile*(#6526)");
+    }
+
+    [AvaloniaFact]
+    public void SavedCursorPictureStillRefuses()
+    {
+        var cursor = Cursor("32:1");
+        byte[] record = [.. BitConverter.GetBytes(24 + cursor.Length), .. PanelPicture.PersistenceClsid,
+            .. BitConverter.GetBytes(PanelPicture.PersistenceTag), .. BitConverter.GetBytes(cursor.Length), .. cursor];
+        var load = () => PanelPicture.FromRecord(record);
+        load.Should().Throw<NotImplementedException>().WithMessage("*cursor*(#6525)");
     }
 
     [AvaloniaTheory]
