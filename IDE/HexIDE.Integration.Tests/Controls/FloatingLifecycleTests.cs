@@ -18,11 +18,8 @@ public class FloatingLifecycleTests : IDisposable
 
     private MainViewViewModel Root(RealComposition owned)
     {
-        var vm = owned.Composition.Root;
         // NamedLayouts keeps the original service, so the tests remove their named layouts separately.
-        typeof(MainViewViewModel).GetField("windowStateService", BindingFlags.Instance | BindingFlags.NonPublic)!
-            .SetValue(vm, WindowStateService.ForDirectory(Substitute.For<ISettingsService>(), layoutDirectory.FullName));
-        return vm;
+        return LayoutSaveRedirect.ToDirectory(owned, layoutDirectory);
     }
 
     public void Dispose() => layoutDirectory.Delete(recursive: true);

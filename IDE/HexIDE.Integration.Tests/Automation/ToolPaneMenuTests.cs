@@ -23,8 +23,8 @@ public class ToolPaneMenuTests
         // #4521 failed in, so start from that state rather than from whatever ran before.
         using var layout = new ImmediateOpenLayout();
         await using var owned = new RealComposition();
-        // DISetup's Root is transient: every read builds a new MainViewViewModel, whose layout adopts the singleton panes
-        // it lists, the Immediate pane among them. So read it once, and find the chrome by the dock built here (#4521).
+        // DISetup binds Root as a singleton per composition (#4587), and its layout adopts the singleton panes it lists, the
+        // Immediate pane among them. Find the chrome by the dock built here (#4521).
         var main = owned.Composition.Root;
         var window = ToolbarAutomationNameTests.ShowMainView();
         var app = new App();

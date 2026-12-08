@@ -1,6 +1,8 @@
 using System;
+using System.IO;
 using System.Linq;
 using System.Reflection;
+using System.Threading;
 using System.Threading.Tasks;
 using Avalonia;
 using Avalonia.Controls;
@@ -20,13 +22,19 @@ using System.Text.Json;
 
 namespace HexIDE.Integration.Tests.Controls;
 
-public class ToolFloatingTests
+public class ToolFloatingTests : IDisposable
 {
+    private readonly DirectoryInfo layoutDirectory = Directory.CreateTempSubdirectory("hexide-floating-layout-");
+
+    private MainViewViewModel Root(RealComposition owned) => LayoutSaveRedirect.ToDirectory(owned, layoutDirectory);
+
+    public void Dispose() => layoutDirectory.Delete(recursive: true);
+
     [AvaloniaFact]
     public async Task Float_Immediate_shows_owned_host_and_can_dock_back()
     {
         await using var owned = new RealComposition();
-        var vm = owned.Composition.Root;
+        var vm = Root(owned);
         vm.ResetWindowLayout();
         var factory = (MainViewViewModel.DockFactory)typeof(MainViewViewModel)
             .GetField("dockFactory", BindingFlags.Instance | BindingFlags.NonPublic)!.GetValue(vm)!;
@@ -123,6 +131,33 @@ public class ToolFloatingTests
         }, scaling);
 
     [AvaloniaFact]
+    public Task Debounced_save_keeps_floating_tool_out_of_shared_profile() => WithWorkspace((vm, factory, _, _) =>
+    {
+        factory.FloatDockable(vm.Immediate);
+        vm.ScheduleLayoutSave();
+        // Hold the dispatcher past the 400 ms debounce, as in the #6546 probe.
+        Thread.Sleep(600);
+        Dispatcher.UIThread.RunJobs();
+
+        var path = Path.Combine(layoutDirectory.FullName, "dock-layout.json");
+        LayoutManifest? savedLayout = null;
+        SpinWait.SpinUntil(() =>
+        {
+            if (!File.Exists(path)) return false;
+            // Setup may already have saved a docked layout. Allow the atomic replacement while reading it.
+            using var stream = File.Open(path, FileMode.Open, FileAccess.Read, FileShare.Read | FileShare.Delete);
+            using var reader = new StreamReader(stream);
+            savedLayout = LayoutManifestJson.Deserialize(reader.ReadToEnd());
+            return savedLayout?.Floating.Count > 0;
+        }, TimeSpan.FromSeconds(5)).Should().BeTrue("the debounced save should write the floating layout to the test's file");
+        savedLayout!.Floating.Should().ContainSingle().Subject.Tools.Should().Equal("immediate");
+
+        var sharedPath = UserDataPath.For("dock-layout.json");
+        var sharedLayout = File.Exists(sharedPath) ? LayoutManifestJson.Deserialize(File.ReadAllText(sharedPath)) : null;
+        (sharedLayout?.Floating ?? []).Should().BeEmpty();
+    }, scaling: 1.5);
+
+    [AvaloniaFact]
     public Task Floating_title_follows_language_switch() => WithWorkspace((vm, factory, _, composition) =>
     {
         var strings = composition.LocalizationService;
@@ -189,7 +224,7 @@ public class ToolFloatingTests
     public Task Three_restored_floating_tabs_return_in_saved_order(int cycle) =>
         CheckThreeTabReturn(cycle, restore: true);
 
-    private static async Task CheckThreeTabReturn(int cycle, bool restore)
+    private async Task CheckThreeTabReturn(int cycle, bool restore)
     {
         await using var restoredOwned = new RealComposition();
         await WithWorkspace((vm, factory, window, _) =>
@@ -213,7 +248,7 @@ public class ToolFloatingTests
             {
                 var manifest = LayoutManifestJson.Deserialize(LayoutManifestJson.Serialize(factory.CaptureManifest(layout)))!;
                 FloatingHost(vm).Close();
-                vm = restoredOwned.Composition.Root;
+                vm = Root(restoredOwned);
                 factory = GetFactory(vm);
                 layout = factory.ApplyLayout(manifest);
                 factory.InitLayout(layout);
@@ -265,7 +300,7 @@ public class ToolFloatingTests
             using var document = JsonDocument.Parse(json);
             document.RootElement.GetProperty("floating").GetArrayLength().Should().Be(1);
             host.Close();
-            var restoredVm = restoredOwned.Composition.Root;
+            var restoredVm = Root(restoredOwned);
             var restoredFactory = GetFactory(restoredVm);
             var restored = restoredFactory.ApplyLayout(LayoutManifestJson.Deserialize(json)!);
             restoredFactory.InitLayout(restored);
@@ -710,11 +745,11 @@ public class ToolFloatingTests
     private static HostWindow FloatingHost(MainViewViewModel vm) =>
         (HostWindow)((IRootDock)vm.Layout).Windows!.Single().Host!;
 
-    private static async Task WithWorkspace(Action<MainViewViewModel, MainViewViewModel.DockFactory, Window, DISetup> check,
+    private async Task WithWorkspace(Action<MainViewViewModel, MainViewViewModel.DockFactory, Window, DISetup> check,
         double scaling = 1, bool mainView = false)
     {
         await using var owned = new RealComposition();
-        var vm = owned.Composition.Root;
+        var vm = Root(owned);
         vm.ResetWindowLayout();
         var factory = (MainViewViewModel.DockFactory)typeof(MainViewViewModel)
             .GetField("dockFactory", BindingFlags.Instance | BindingFlags.NonPublic)!.GetValue(vm)!;
