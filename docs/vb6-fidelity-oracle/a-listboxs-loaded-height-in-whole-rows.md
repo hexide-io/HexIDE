@@ -1,0 +1,71 @@
+## A ListBox's loaded Height, in whole rows (2026-12-07, #6227, IDE, SP6)
+
+**Asked because** a ListBox loaded from `Height = 765` held and saved 645 in VB6, three whole rows in MS Sans Serif
+8.25 ([A control or a form with a size line left out](a-property-named-twice-and-a-measurement-vb6-cant-set-in-a-frm.md#a-control-or-a-form-with-a-size-line-left-out-2026-12-03-6152-and-6147-ide-sp6),
+"Found along the way"). HexIDE keeps the file's 765 (#6227). One height doesn't say how VB6 picks the rows: whether
+it rounds or truncates, what a height under one row does, and whether a height already on a row is kept.
+
+**The probe.** VB6 SP6 (VB6.EXE 6.00.9782) in a clone of the oracle guest, at 15 twips a pixel.
+- **The forms:** two twips forms of ListBoxes, each box 1500 wide and given a `Height` line. The form's font is MS Sans
+  Serif 8.25, and so is each box's unless the row says Arial 12, which the box's own Font block gave it.
+- **The run:** each form was loaded from disk in a fresh vb6.exe in the guest's console session. F5 ran a
+  `Form_Load` that wrote each box's `Height` and font to a file, then unloaded the form. Ctrl+S then saved the form in
+  place, and the saved file was read.
+- **Row heights,** from the earlier measurements: 13 pixels (195 twips) in MS Sans Serif 8.25 and 18 (270) in Arial 12
+  for a plain list, and 15 (225) in MS Sans Serif 8.25 for a checkbox list
+  ([A control or a form with a size line left out](a-property-named-twice-and-a-measurement-vb6-cant-set-in-a-frm.md#a-control-or-a-form-with-a-size-line-left-out-2026-12-03-6152-and-6147-ide-sp6)).
+
+| The ListBox | Font | `Height` in the file | In pixels | Read at run time, and saved |
+|---|---|---|---|---|
+| plain | MS Sans Serif 8.25 | 150 | 10 | **255** |
+| plain | MS Sans Serif 8.25 | 248 | 16.53 | 248 |
+| plain | MS Sans Serif 8.25 | 254 | 16.93 | 254 |
+| plain | MS Sans Serif 8.25 | 260 | 17.33 | 260 |
+| plain | MS Sans Serif 8.25 | 640 | 42.67 | 640 |
+| plain | MS Sans Serif 8.25 | 645 | 43 | 645 |
+| plain | MS Sans Serif 8.25 | 652 | 43.47 | 652 |
+| plain | MS Sans Serif 8.25 | 658 | 43.87 | **645** |
+| plain | MS Sans Serif 8.25 | 1000 | 66.67 | **840** |
+| plain | Arial 12 | 200 | 13.33 | **330** |
+| plain | Arial 12 | 335 | 22.33 | 335 |
+| plain | Arial 12 | 765 | 51 | **600** |
+| plain | Arial 12 | 1100 | 73.33 | **870** |
+| `IntegralHeight = False` | MS Sans Serif 8.25 | 150 | 10 | 150 |
+| `IntegralHeight = False` | MS Sans Serif 8.25 | 765 | 51 | 765 |
+| `Style = 1` (Checkbox) | MS Sans Serif 8.25 | 740 | 49.33 | 740 |
+| `Style = 1` (Checkbox) | MS Sans Serif 8.25 | 765 | 51 | **735** |
+
+The run read the value the save wrote, in all 17 rows.
+
+**The rule every row fits.** Reasoned from these 17 rows; nothing here reads how Windows or VB6 computes it.
+1. **The height is rounded to whole pixels.** 248 twips is 16.53 pixels and counts as 17.
+2. **Four of those pixels are the border,** 60 twips, as in the rows measured with no `Height` line. The rest is the
+   list's inside.
+3. **If the inside holds a whole number of rows, at least one, the file's height is kept,** even where it isn't whole
+   pixels: 254 is 17 pixels, 13 inside, one row of 13, and stayed 254.
+4. **Otherwise the list keeps the whole rows that fit, and at least one,** and its height becomes 4 pixels plus those
+   rows: 765 is 51 pixels, 47 inside, three rows of 13, so 43 pixels, 645 twips. Under one row, it grows to one: 150
+   became 255.
+
+The checkbox list follows the same rule with its 15-pixel row: 740 is 49 pixels, 45 inside, three rows, and stayed. So
+do the rows with no `Height` line, applied to 480: 32 pixels, 28 inside, two rows of 13 (450), or one of 18 in Arial 12
+(330).
+
+**What was overturned.**
+- **The obvious guess was whole rows in twips:** 60 plus `(Height − 60) \ 195` rows of 195, at least one. It fits 765
+  and 1000, but it gives 255 for 254 and 450 for 640, and 645 for 652. VB6 kept all three.
+- **Truncating to pixels instead of rounding** would make 248 16 pixels and 640 42, which snap to 255 and 450. VB6 kept
+  both, so it rounds.
+
+**`IntegralHeight = False`** kept the file's height, under one row too.
+
+**Not measured:**
+- a height whose pixels end in exactly a half: no whole number of twips does at 15 twips a pixel (reasoned);
+- another DPI, where a pixel isn't 15 twips;
+- `Appearance = 0` or `BorderStyle = 0`, whose border may not be 4 pixels;
+- a ListBox in a Frame or PictureBox, with `Columns`, or with `MultiSelect`;
+- fonts other than MS Sans Serif 8.25 and Arial 12, and a checkbox list in Arial 12;
+- `Height` set from code at run time, and resizing in VB6's designer.
+
+**In HexIDE,** read at main `3d3eb79d1`, not run: `FormDeserializer` snaps only a Simple Combo's loaded `Height` to
+whole rows (#1655). A ListBox keeps the file's height (#6227).
