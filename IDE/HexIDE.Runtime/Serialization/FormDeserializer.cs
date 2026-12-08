@@ -1020,19 +1020,20 @@ public class FormDeserializer
 
             bool ZeroOrMissing(string name) => VBLoader.RawDouble(instance, name) == 0 || !HasPropertyLine(serializedComponent, name);
 
-            // Snap only the plain, form-level ListBox shape measured in #6227.
+            // Snap the form-level ListBox shapes measured in #6227 and #6493.
             if (componentClass is ListBoxComponentClass && rootComponent.Type == "VB.Form" && ReferenceEquals(parent, components[0])
-                && readableNames.Contains("Height") && instance.GetPropertyOrDefault(VBProperties.HeightProperty) is >= 10 and var listHeight
+                && readableNames.Contains("Height") && instance.GetPropertyOrDefault(VBProperties.HeightProperty) is >= 8 and var listHeight
                 && TryReadNumber(serializedComponent.PropertyAssignments.FindLast(p => p.Key.Equals("Height", StringComparison.OrdinalIgnoreCase)).Value, out var savedHeight)
                 && savedHeight == Math.Truncate(savedHeight)
-                && ZeroOrMissing("Style") && ZeroOrMissing("Columns")
+                && (HasPropertyLine(serializedComponent, "Style") ? VBLoader.RawDouble(instance, "Style") : 0) is (0 or 1) and var listStyle
+                && ZeroOrMissing("Columns")
                 && (!HasPropertyLine(serializedComponent, "IntegralHeight")
                     || VBLoader.RawDouble(instance, "IntegralHeight") is { } integralHeight && double.IsFinite(integralHeight) && integralHeight != 0)
                 && ReadableOrMissing("Appearance") && instance.GetPropertyOrDefault(VBProperties.AppearanceProperty) == VBAppearance._3D
                 && ReadableOrMissing("MultiSelect") && instance.GetPropertyOrDefault(VBProperties.MultiSelectProperty) == VBMultiSelect.None
                 && ReadableOrMissing("Font") && instance.GetPropertyOrDefault(VBProperties.FontProperty) is { Weight: VBFont.NormalWeight, Italic: false } listFont
                 && ListBoxRowHeights.Find(listFont) is { } row)
-                instance.SetProperty(VBProperties.HeightProperty, ListBoxRowHeights.SnapLoadedHeight(listHeight, row));
+                instance.SetProperty(VBProperties.HeightProperty, ListBoxRowHeights.SnapLoadedHeight(listHeight, row, listStyle == 1));
 
             // Only saved lines participate: an absent TabIndex retains its class default (#4843).
             // The parser's final entry can be a refused duplicate. The model then holds the last

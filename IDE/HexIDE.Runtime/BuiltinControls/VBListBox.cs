@@ -435,9 +435,7 @@ public class VBListBox : ListBox
             ApplyRowHeight(container);
     }
 
-    // Only the default-font checkbox box has measured page capacity (#4209); other fonts keep their old rows.
-    private double MeasuredRowHeight(double height) =>
-        HasChecks && AttachedProperties.GetFont(this) == VBFont.Default ? 16 : height;
+    private int MeasuredRowHeight(int height) => HasChecks ? ListBoxRowHeights.CheckboxRowHeight(height) : height;
 
     private void ApplyRowHeight(Control container)
     {

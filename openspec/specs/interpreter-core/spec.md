@@ -2006,17 +2006,25 @@ SHALL retain existing behaviour, without inferring metrics for another dpi.
 
 ### Requirement: Loaded ListBox Height fits whole rows
 
-A plain ListBox directly on a form SHALL load and save its recorded Height according to the
-whole-row rule measured in VB6 SP6's IDE in [#6227](https://github.com/hexide-io/HexIDE/issues/6227).
-The rule applies to whole-twip heights of 150 or more with IntegralHeight enabled, 3D Appearance,
-zero Columns and MultiSelect, and a known font metric at normal weight without italics.
+A plain or checkbox ListBox directly on a form SHALL load and save its recorded Height according to the
+whole-row rule measured in VB6 SP6's IDE in [#6227](https://github.com/hexide-io/HexIDE/issues/6227)
+and [#6493](https://github.com/hexide-io/HexIDE/issues/6493). The rule applies to whole-twip heights
+of 120 or more with IntegralHeight enabled, 3D Appearance, zero Columns and MultiSelect, and a known
+font metric at normal weight without italics.
 
 #### Scenario: The rounded height does not fit whole rows
 
-- **WHEN** a qualifying ListBox loads a Height whose nearest whole pixel count (15 twips per pixel),
+- **WHEN** a qualifying plain ListBox loads a Height whose nearest whole pixel count (15 twips per pixel),
   less four border pixels, does not fit a whole number of rows of at least one
 - **THEN** the loaded height is four pixels plus the whole rows that fit, with a minimum of one row
 - **AND** `Form_Load` reads that height and the next save writes it, as with 765 twips becoming 645 in MS Sans Serif 8.25
+
+#### Scenario: A checkbox list fits the whole rows it can hold
+
+- **WHEN** a qualifying checkbox ListBox loads a Height that does not fit exactly one or more whole rows
+- **THEN** the loaded height is four border pixels plus the whole rows that fit, each two pixels taller than the plain row
+- **AND** a height too small for one row becomes the four-pixel border
+- **AND** `Form_Load` reads that height and the next save writes it, as with 765 twips becoming 735 and 120 becoming 60 in MS Sans Serif 8.25
 
 #### Scenario: The rounded height fits whole rows
 
@@ -3001,7 +3009,8 @@ while items remain, or -1 when empty. Clear SHALL empty the list and checks and 
 The measured saved Sorted insertions SHALL keep the position and move checks with their items.
 AddItem, RemoveItem and Clear SHALL raise no events. These rules are measured in
 [#4209's round 2 comment](https://github.com/hexide-io/HexIDE/issues/4209), SP6 native and p-code, 2026-11-20.
-Checkbox fonts beyond the measured default SHALL retain their existing row heights.
+A running checkbox row SHALL be two pixels taller than the plain row in each of the fourteen table fonts
+([#6493](https://github.com/hexide-io/HexIDE/issues/6493), measured in oracle PR #6533).
 Columns above zero SHALL arrange items down each column then across. TopIndex SHALL snap
 to a column start and clamp to the last page. Measured navigation SHALL raise Click then
 Scroll when the top changes; code selection SHALL scroll without Scroll.
