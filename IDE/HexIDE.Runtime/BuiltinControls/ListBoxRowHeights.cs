@@ -30,12 +30,17 @@ internal static class ListBoxRowHeights
         return 60 + Math.Max(1, Math.Floor(420 / rowTwips)) * rowTwips;
     }
 
+    // VB6 adds two pixels with a minimum of 13 (oracle PR #6518). Every table row is already at least 13.
+    internal static int CheckboxRowHeight(int row) => row + 2;
+
     // VB6 SP6 IDE load and save measurements in #6227 (oracle PR #6484).
-    internal static double SnapLoadedHeight(double pixels, int row)
+    internal static double SnapLoadedHeight(double pixels, int row, bool checkbox)
     {
         const int border = 4;
+        if (checkbox)
+            row = CheckboxRowHeight(row);
         var inside = Math.Round(pixels) - border;
         var rows = Math.Floor(inside / row);
-        return rows >= 1 && inside == rows * row ? pixels : border + Math.Max(1, rows) * row;
+        return rows >= 1 && inside == rows * row ? pixels : border + Math.Max(checkbox ? 0 : 1, rows) * row;
     }
 }

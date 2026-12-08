@@ -29,9 +29,53 @@ public class ListBoxLoadedHeightTests
     [InlineData("Arial", 12, 335, 335)]
     [InlineData("Arial", 12, 765, 600)]
     [InlineData("Arial", 12, 1100, 870)]
+    // The 120-twip rows are measured in #6493 (oracle PR #6518).
+    [InlineData("MS Sans Serif", 8.25, 120, 255)]
+    [InlineData("MS Sans Serif", 9.75, 120, 300)]
+    [InlineData("MS Sans Serif", 12, 120, 360)]
+    [InlineData("MS Sans Serif", 13.5, 120, 420)]
+    [InlineData("Microsoft Sans Serif", 8.25, 120, 255)]
+    [InlineData("Tahoma", 8.25, 120, 255)]
+    [InlineData("Tahoma", 9.75, 120, 300)]
+    [InlineData("Verdana", 8.25, 120, 255)]
+    [InlineData("Arial", 8.25, 120, 270)]
+    [InlineData("Arial", 9.75, 120, 300)]
+    [InlineData("Arial", 12, 120, 330)]
+    [InlineData("Times New Roman", 12, 120, 345)]
+    [InlineData("Courier New", 9.75, 120, 300)]
+    [InlineData("Segoe UI", 9, 120, 285)]
     public void Plain_list_loads_and_saves_the_measured_height(string font, double size, int loaded, int expected)
     {
         CheckHeight(loaded, expected, Font(font, size));
+    }
+
+    // VB6 SP6 IDE load and Ctrl+S measurements in #6493 (oracle PR #6518).
+    [Theory]
+    [InlineData("MS Sans Serif", 8.25, 1000, 960)]
+    [InlineData("MS Sans Serif", 9.75, 1000, 870)]
+    [InlineData("MS Sans Serif", 12, 1000, 720)]
+    [InlineData("MS Sans Serif", 13.5, 1000, 840)]
+    [InlineData("Microsoft Sans Serif", 8.25, 1000, 960)]
+    [InlineData("Tahoma", 8.25, 1000, 960)]
+    [InlineData("Tahoma", 9.75, 1000, 870)]
+    [InlineData("Verdana", 8.25, 1000, 960)]
+    [InlineData("Arial", 8.25, 1000, 780)]
+    [InlineData("Arial", 9.75, 1000, 870)]
+    [InlineData("Arial", 12, 1000, 960)]
+    [InlineData("Times New Roman", 12, 1000, 1000)]
+    [InlineData("Courier New", 9.75, 1000, 870)]
+    [InlineData("Segoe UI", 9, 1000, 825)]
+    [InlineData("MS Sans Serif", 8.25, 120, 60)]
+    [InlineData("Arial", 8.25, 120, 60)]
+    [InlineData("Tahoma", 8.25, 120, 60)]
+    [InlineData("Arial", 12, 120, 60)]
+    [InlineData("Courier New", 9.75, 120, 60)]
+    // The 765- and 740-twip rows were measured in #6227 (oracle PR #6484).
+    [InlineData("MS Sans Serif", 8.25, 765, 735)]
+    [InlineData("MS Sans Serif", 8.25, 740, 740)]
+    public void Checkbox_list_loads_and_saves_the_measured_height(string font, double size, int loaded, int expected)
+    {
+        CheckHeight(loaded, expected, "Style = 1\n" + Font(font, size));
     }
 
     [Theory]
@@ -47,9 +91,6 @@ public class ListBoxLoadedHeightTests
     [InlineData(765, "Columns = 2")]
     [InlineData(765, "MultiSelect = 1")]
     [InlineData(100, "")]
-    // A checkbox list stays outside the plain ListBox rule in #6227. VB6 kept 740 too; its 765 became 735, which waits
-    // on a checkbox row per font (#6493), so that row isn't pinned here.
-    [InlineData(740, "Style = 1")]
     public void Excluded_list_loads_and_saves_the_file_height(int height, string properties)
     {
         CheckHeight(height, height, properties);
