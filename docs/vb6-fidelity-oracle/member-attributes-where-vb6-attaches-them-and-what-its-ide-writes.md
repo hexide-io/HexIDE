@@ -1607,8 +1607,9 @@ bits. Anything else is refused with that one message, and the dialog stays open.
 #### Not measured
 
 - A DBCS code page: the guest's is 1252, where a character is a byte, so whether the cut counts characters or bytes
-  is still open there.
-- Whether the dialog, rather than the compiler, reads `\t` or any escape other than `\r`, `\n` and `\\`.
+  is still open there. **Measured since (#6196):** on code page 932 it counts bytes ([on its own page](procedure-attributes-a-description-on-code-page-932-and-the-escapes-the-dialog-reads.md#procedure-attributes-a-description-on-code-page-932-and-the-escapes-the-dialog-reads-2026-12-08-6196-ide-sp6)).
+- Whether the dialog, rather than the compiler, reads `\t` or any escape other than `\r`, `\n` and `\\`. **Measured since
+  (#6196):** it reads a backslash before any other character as nothing ([on the same page](procedure-attributes-a-description-on-code-page-932-and-the-escapes-the-dialog-reads.md#procedure-attributes-a-description-on-code-page-932-and-the-escapes-the-dialog-reads-2026-12-08-6196-ide-sp6)).
 - Help Context ID set together with `(Default)` or a flag, on a fresh property.
 - A description with a line break on a variable (`VB_VarDescription`), and a negative `VB_VarHelpID` other than
   `WithEvents`' `-1` opened in the dialog.
