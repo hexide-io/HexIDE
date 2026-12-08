@@ -1,5 +1,4 @@
 using System;
-using System.IO;
 using System.Linq;
 using System.Reflection;
 using System.Threading.Tasks;
@@ -14,15 +13,15 @@ namespace HexIDE.Integration.Tests.Controls;
 
 public class FloatingLifecycleTests : IDisposable
 {
-    private readonly DirectoryInfo layoutDirectory = Directory.CreateTempSubdirectory("hexide-floating-layout-");
+    private readonly LayoutSaveRedirect layouts = new();
 
     private MainViewViewModel Root(RealComposition owned)
     {
         // NamedLayouts keeps the original service, so the tests remove their named layouts separately.
-        return LayoutSaveRedirect.ToDirectory(owned, layoutDirectory);
+        return layouts.Root(owned);
     }
 
-    public void Dispose() => layoutDirectory.Delete(recursive: true);
+    public void Dispose() => layouts.Dispose();
 
     private static MainViewViewModel.DockFactory Factory(MainViewViewModel vm) =>
         (MainViewViewModel.DockFactory)typeof(MainViewViewModel)

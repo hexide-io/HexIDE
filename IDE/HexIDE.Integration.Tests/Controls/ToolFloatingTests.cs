@@ -24,11 +24,11 @@ namespace HexIDE.Integration.Tests.Controls;
 
 public class ToolFloatingTests : IDisposable
 {
-    private readonly DirectoryInfo layoutDirectory = Directory.CreateTempSubdirectory("hexide-floating-layout-");
+    private readonly LayoutSaveRedirect layouts = new();
 
-    private MainViewViewModel Root(RealComposition owned) => LayoutSaveRedirect.ToDirectory(owned, layoutDirectory);
+    private MainViewViewModel Root(RealComposition owned) => layouts.Root(owned);
 
-    public void Dispose() => layoutDirectory.Delete(recursive: true);
+    public void Dispose() => layouts.Dispose();
 
     [AvaloniaFact]
     public async Task Float_Immediate_shows_owned_host_and_can_dock_back()
@@ -139,7 +139,7 @@ public class ToolFloatingTests : IDisposable
         Thread.Sleep(600);
         Dispatcher.UIThread.RunJobs();
 
-        var path = Path.Combine(layoutDirectory.FullName, "dock-layout.json");
+        var path = Path.Combine(layouts.Folder.FullName, "dock-layout.json");
         LayoutManifest? savedLayout = null;
         SpinWait.SpinUntil(() =>
         {
