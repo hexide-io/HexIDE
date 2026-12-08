@@ -99,6 +99,7 @@ public class ProgressBarSerializationTests
     }
 
     // Max: docs/vb6-fidelity-oracle/in-box-controls-the-progressbar.md (#5838, IDE, SP6).
+    // #6570 (oracle PR #6576) measured 99999.5 and 100000 on Max and the other nearby values on RightMargin.
     // Min: https://github.com/hexide-io/HexIDE/issues/5838 (oracle PR #5862).
     [Theory]
     [InlineData("Max", "5e-3", "0.005")]
@@ -113,6 +114,14 @@ public class ProgressBarSerializationTests
     [InlineData("Max", "0.0001", "1e-4")]
     [InlineData("Max", "1e-4", "1e-4")]
     [InlineData("Max", "2.5e-7", "2.5e-7")]
+    [InlineData("Max", "90000.5", "90000.5")]
+    [InlineData("Max", "99998.5", "99998.5")]
+    [InlineData("Max", "99999", "99999")]
+    [InlineData("Max", "99999.01", "9.9999e4")]
+    [InlineData("Max", "99999.2", "9.99992e4")]
+    [InlineData("Max", "99999.5", "9.99995e4")]
+    [InlineData("Max", "100000", "1.00000e5")]
+    [InlineData("Max", "150000", "1.50000e5")]
     [InlineData("Max", "1000000", "1e6")]
     [InlineData("Max", "10000000", "1e7")]
     [InlineData("Max", "1e8", "1e8")]
@@ -189,7 +198,8 @@ public class ProgressBarSerializationTests
         saved.Should().Contain(Line("Max", "0.005"));
     }
 
-    // The notation at a rounding carry is the policy in #5838. VB6's choice there is unmeasured.
+    // The upper carry (999999.7) was measured on RightMargin in #6570 (oracle PR #6576).
+    // The lower carry (0.0009999997) still follows the policy in #5838. VB6's choice there is unmeasured.
     [Theory]
     [InlineData("999999.7", "1e6")]
     [InlineData("0.0009999997", "0.001")]

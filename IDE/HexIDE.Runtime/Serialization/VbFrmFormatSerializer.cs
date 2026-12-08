@@ -168,13 +168,22 @@ public class VbFrmFormatSerializer
         if (value < 0 || !float.IsFinite(value))
             return value.ToString(culture);
 
-        // #5838: round to six significant digits. Use the rounded exponent for the notation choice,
-        // including when a carry crosses either threshold. VB6's choice on a carry is unmeasured.
+        // The six-significant-digit rounding and the rounded exponent at the lower cutoff follow #5838.
+        // VB6's choice on a carry there is unmeasured. #6570 (oracle PR #6576) measured exponent form
+        // above 99999, including the upper carry. Keep every digit when shifting fixed output.
         var scientific = value.ToString("e5", culture);
         var separator = scientific.IndexOf('e');
         var exponent = int.Parse(scientific.AsSpan(separator + 1), culture);
         if (exponent is >= -3 and < 6)
-            return value.ToString("G6", culture);
+        {
+            var fixedText = value.ToString("G6", culture);
+            if (value <= 99999)
+                return fixedText;
+
+            var point = fixedText.IndexOf('.');
+            var digits = point < 0 ? fixedText : fixedText.Remove(point, 1);
+            return $"{digits.Insert(1, ".")}e{exponent.ToString(culture)}";
+        }
 
         var mantissa = scientific[..separator].TrimEnd('0').TrimEnd('.');
         return $"{mantissa}e{exponent.ToString(culture)}";

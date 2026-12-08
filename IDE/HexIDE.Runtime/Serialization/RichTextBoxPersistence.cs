@@ -153,7 +153,15 @@ public static class RichTextBoxPersistence
                 {
                     if (BooleanProperties.Contains(name))
                         vb.WriteProperty(name, typeof(bool), number != 0, VbFrmFormatDeserializer.ReadPropertyComment(raw.Lines[0]));
-                    else vb.WriteProperty(name, typeof(double), number);
+                    else
+                    {
+                        var margin = (float)number;
+                        // RightMargin saves as a Single (#6570, oracle PR #6576). Preserve the old write
+                        // if narrowing a finite, nonzero value would turn it into infinity or zero.
+                        if (name == "RightMargin" && float.IsFinite(margin) && margin != 0)
+                            vb.WriteProperty(name, typeof(float), margin);
+                        else vb.WriteProperty(name, typeof(double), number);
+                    }
                 }
                 else vb.WriteVerbatimProperty(name, raw.Lines.Select(line => citations.Cite(line, raw.Records)).ToList());
             }
