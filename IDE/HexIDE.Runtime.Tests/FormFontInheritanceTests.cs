@@ -122,16 +122,16 @@ public class FormFontInheritanceTests
         text.Should().Be(withExplicitFont);
     }
 
+    // s1, measured in VB6 SP6 (#6554, oracle PR #6560).
     [Fact]
-    public void The_in_box_StatusBar_still_saves_its_copied_font()
+    public void StatusBar_without_a_Font_block_reinherits_the_forms_font_after_save()
     {
-        var source = File.ReadAllText(StatusBarPersistenceTests.Corpus("statusbar")).ReplaceLineEndings("\r\n")
-            .Replace("   LinkTopic", "   " + Font("Arial", 8.25, 700).ReplaceLineEndings("\r\n") + "\r\n   LinkTopic");
+        var source = StatusBarPersistenceTests.FontForm(new VBFont("Tahoma", 8.25));
         var (text, _) = new FormSerializer().Serialize(Load(source), "Form1.frm");
         var (saved, _) = new VbFrmFormatDeserializer().Deserialize(text);
-        saved.SubComponents.Single(c => c.Name == "StatusBar1").Properties.Should().ContainKey("Font");
+        saved.SubComponents.Single(c => c.Name == "StatusBar1").Properties.Should().NotContainKey("Font");
         Load(text).Components.Single(c => c.GetPropertyOrDefault(NameProperty) == "StatusBar1")
-            .GetPropertyOrDefault(FontProperty).Should().Be(new VBFont("Arial", 8.25, bold: true));
+            .GetPropertyOrDefault(FontProperty).Should().Be(new VBFont("Tahoma", 8.25));
     }
 
     // The save after an edit is a guard for HexIDE's existing behavior.

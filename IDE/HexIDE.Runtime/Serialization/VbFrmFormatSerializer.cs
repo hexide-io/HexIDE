@@ -244,37 +244,42 @@ public class VbFrmFormatSerializer
         if (value == null)
             throw new NotImplementedException("I don't know if VB has a concept of null, please confirm");
 
+        if (type == typeof(VBFont))
+        {
+            WriteFontProperty(property, (VBFont)value, null);
+            return;
+        }
+
+        Collect(property, () => WriteSimpleType(property, type, value, comment));
+    }
+
+    internal void WriteFontProperty(string property, VBFont font, string? guid) =>
         Collect(property, () =>
         {
-            if (type == typeof(VBFont))
+            if (guid is null)
             {
                 WriteIndent();
                 Sink.WriteLine($"BeginProperty {property} ");
                 indentLevel++;
-                var font = (VBFont)value;
-                // NOT alphabetical, and not an oversight: VB6 writes a Font block's members in this fixed
-                // order, unchanged in every one of them across the corpus. Only the block itself takes its
-                // place in the enclosing component's name order, under "Font".
-                // Every value comes from the font now. Charset was a hardcoded 2, Underline and
-                // Strikethrough hardcoded false, and Weight derived from a bool — so a save rewrote three
-                // fields it had never read and rounded a fourth.
-                WriteSimpleType("Name", typeof(string), font.FontFamilyName);
-                WriteSimpleType("Size", typeof(double), font.Size);
-                WriteSimpleType("Charset", typeof(int), font.Charset);
-                WriteSimpleType("Weight", typeof(int), font.Weight);
-                WriteSimpleType("Underline", typeof(bool), font.Underline);
-                WriteSimpleType("Italic", typeof(bool), font.Italic);
-                WriteSimpleType("Strikethrough", typeof(bool), font.Strikethrough);
-                indentLevel--;
-                WriteIndent();
-                Sink.WriteLine($"EndProperty");
             }
             else
-            {
-                WriteSimpleType(property, type, value, comment);
-            }
+                BeginProperty(property, guid);
+
+            // NOT alphabetical, and not an oversight: VB6 writes a Font block's members in this fixed
+            // order, unchanged in every one of them across the corpus. Only the block itself takes its
+            // place in the enclosing component's name order, under "Font".
+            // Every value comes from the font now. Charset was a hardcoded 2, Underline and
+            // Strikethrough hardcoded false, and Weight derived from a bool — so a save rewrote three
+            // fields it had never read and rounded a fourth.
+            WriteSimpleType("Name", typeof(string), font.FontFamilyName);
+            WriteSimpleType("Size", typeof(double), font.Size);
+            WriteSimpleType("Charset", typeof(int), font.Charset);
+            WriteSimpleType("Weight", typeof(int), font.Weight);
+            WriteSimpleType("Underline", typeof(bool), font.Underline);
+            WriteSimpleType("Italic", typeof(bool), font.Italic);
+            WriteSimpleType("Strikethrough", typeof(bool), font.Strikethrough);
+            EndProperty();
         });
-    }
 
     internal void WriteEnumProperty(string property, int value, string? comment) =>
         WriteRawProperty(property, WithComment(value.ToString(CultureInfo.InvariantCulture), comment, EnumValueWidth));
