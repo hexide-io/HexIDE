@@ -470,6 +470,10 @@ never in the sidecar or the project file, which can come with a download. A No S
 - **WHEN** a carried file the project names at `..\Common\Notes.txt` is edited in its own editor and saved
 - **THEN** the save asks first, as for a member, and the answer is kept or not kept the same way (#6002)
 
+#### Scenario: A carried file's editor with nothing to judge where it leads
+- **WHEN** a carried file's editor was opened with no write gate, so nothing decides whether its file may be written there, and it is saved
+- **THEN** nothing is written, the edit stays unsaved, and the developer is told why (#6015)
+
 ### Requirement: A save SHALL NOT write a member outside this computer's own drives
 A save SHALL NOT write a member's file, a form's companion, or a project's or group's own file outside this computer's own
 drives, whatever consent says, as a load never reads one from there (#5998, #6024). That is another computer, other than the

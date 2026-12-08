@@ -209,6 +209,7 @@
     "Str.Menu.Run.RunWith.Unavailable": "{0} (nav pieejams)",
     "Str.Menu.Run.StartWith": "Sākt vi_enreiz ar",
     "Str.Debug.External.Unsupported": "Šī komanda ārējā atkļūdošanas sesijā nav pieejama.",
+    "Str.Dialog.CarriedFile.NoWriteGate": "Nekas netika ierakstīts. Fails {0} tika atvērts bez pārbaudes, kas nosaka, vai to drīkst ierakstīt šajā vietā, tāpēc HexIDE to nesaglabāja. Jūsu izmaiņas joprojām ir atvērtas IDE.",
     "Str.Dialog.SourceEncoding.NothingWritten": "Nekas netika ierakstīts. {0} tiek glabāts kodu lapā {1}, kurā nevar attēlot '{2}' ({3}). Tas ir šajā rindā:\n\n{4}\n\nHexIDE saglabā katru failu tajā kodu lapā, kurā tas nolasīts vai izveidots, to nepārveidojot. Mainiet tekstu uz rakstzīmēm, kuras kodu lapa atbalsta, vai, ja rindā norādīts fails vai mape, izvēlieties atbalstītu nosaukumu. Tad mēģiniet vēlreiz. Jūsu izmaiņas joprojām ir atvērtas IDE.",
     "Str.Dialog.UnsavedMembers.NothingWritten": "Nekas netika saglabāts. Projekta {0} failā netiktu iekļauti šie faili, jo tie nekad nav saglabāti:\n\n{1}\n\nProjekta failā var norādīt tikai jau saglabātu failu. Saglabājiet tos kopā ar projektu vai atstājiet projektu nesaglabātu. Jūsu izmaiņas joprojām ir atvērtas IDE.",
     "Str.Dialog.SourceEncoding.ReadByteForByte": "{0} nevarēja nolasīt šī datora kodu lapā ({1}), tāpēc tas tika atvērts baitu pa baitam kā Rietumeiropas (Latin-1) teksts. Saglabājot to bez izmaiņām, tiek ierakstīti tie paši baiti, taču nevar pievienot rakstzīmes ārpus Latin-1. Citā kodu lapā rakstīts teksts var izskatīties izkropļots.",

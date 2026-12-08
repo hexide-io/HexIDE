@@ -134,7 +134,7 @@ public sealed class DocumentTabsModifiedTests : IDisposable
     {
         var designer = Designer();
         var code = Code();
-        var carried = Carried("original");
+        var carried = Carried("original").WritingAnywhere();
         Tabs(designer, code, carried);
         (await TabsAsync()).EnumerateArray().Select(Modified).Should().Equal(false, false, false);
 
