@@ -12,6 +12,7 @@ using HexIDE.IDE;
 using HexIDE.Localization;
 using HexIDE.Projects;
 using HexIDE.Runtime.Components;
+using HexIDE.Runtime.Components.InBox;
 using HexIDE.Runtime.ProjectElements;
 using HexIDE.Runtime.Serialization;
 using HexIDE.VisualDesigner;
@@ -28,6 +29,7 @@ namespace HexIDE.Integration.Tests.Views;
 /// controls first, then windowless ones (Label, Shape, Line, Image), which are drawn under every windowed control. A new
 /// or pasted control goes first in its plane's run, and Bring to Front and Send to Back move a block to the start or the
 /// end of its plane's run, with what it holds. TabIndex is not touched.
+/// The paste measurements in #1481 cover intrinsic controls. ActiveX paste order was measured for #6515.
 /// </para>
 /// <para>
 /// HexIDE drew the last block on top and wrote a new control's block last, so a control added in HexIDE was the bottom
@@ -78,6 +80,8 @@ public class BeginOrderTests
     [
         ("Picture", "VB.PictureBox"), ("Frame", "VB.Frame"), ("Command", "VB.CommandButton"), ("Label", "VB.Label"),
         ("Shape", "VB.Shape"), ("Image", "VB.Image"), ("Line", "VB.Line"), ("Timer", "VB.Timer"), ("mnu", "VB.Menu"),
+        ("Text", "VB.TextBox"), ("RichTextBox", "RichTextLib.RichTextBox"), ("ProgressBar", "MSComctlLib.ProgressBar"),
+        ("CommonDialog", "MSComDlg.CommonDialog"), ("UserControl", "Project1.UserControl1"),
         // Carried classes (#1498), using an unregistered ImageList stand-in since #1083 models MSComctlLib.ImageList.
         ("tb", "MSComctlLib.Toolbar"), ("brw", "SHDocVwCtl.WebBrowser"), ("iml", "NoSuchLib.ImageList"),
     ];
@@ -85,10 +89,12 @@ public class BeginOrderTests
     // Every control at its own place, so a copy can be told from its source's sibling by where it is.
     // vb6Indexes writes TabIndexes as VB6 saves them, 0 to N-1 and none on a Shape or Image, so a load leaves them
     // alone (#4843); otherwise each control's TabIndex is its 1-based place among all the nodes.
-    private static string Frm(string spec, bool vb6Indexes = false)
+    private static string Frm(string spec, bool vb6Indexes = false, RuntimeLibrary? library = null)
     {
-        var text = new StringBuilder(
-            "VERSION 5.00\r\nBegin VB.Form Form1 \r\n   Caption         =   \"Form1\"\r\n" +
+        var text = new StringBuilder("VERSION 5.00\r\n");
+        if (library is not null)
+            text.Append(library.FormLine).Append("\r\n");
+        text.Append("Begin VB.Form Form1 \r\n   Caption         =   \"Form1\"\r\n" +
             "   ClientHeight    =   4500\r\n   ClientWidth     =   6000\r\n");
         var n = 0;
         var tabIndex = 0;
@@ -110,6 +116,7 @@ public class BeginOrderTests
                         text.Append($"{p}Y1              =   {120 * n}\r\n{p}Y2              =   {120 * n}\r\n");
                         break;
                     case "VB.Timer":
+                    case "MSComDlg.CommonDialog":
                         text.Append($"{p}Left            =   {120 * n}\r\n{p}Top             =   {120 * n}\r\n");
                         break;
                     default:
@@ -131,10 +138,14 @@ public class BeginOrderTests
         return text.Append("End\r\nAttribute VB_Name = \"Form1\"\r\n").ToString();
     }
 
-    private static (FormEditViewModel Vm, FormDefinition Form) Open(string spec, IWindowManager? windows = null)
+    private static (FormEditViewModel Vm, FormDefinition Form) Open(string spec, IWindowManager? windows = null,
+        RuntimeLibrary? library = null, ProjectDefinition? project = null)
     {
-        var project = new ProjectDefinition(VBProjectType.EXE, "P");
-        var form = new FormDeserializer().Deserialize(project, Frm(spec), new NullSink())!;
+        project ??= new ProjectDefinition(VBProjectType.EXE, "P");
+        if (library is not null)
+            project.AddObjectLine(library.ProjectLine);
+        var form = new FormDeserializer().Deserialize(project, Frm(spec, library: library), new NullSink(),
+            extraComponents: ProjectLoader.BuildUserControlRegistry(project))!;
         project.AddForm(form);
         var toolbox = new ToolBoxToolViewModel(Substitute.For<IDocumentDockService>(),
             InBoxRegistry.Create(), Substitute.For<ILocalizationService>());
@@ -402,6 +413,118 @@ public class BeginOrderTests
         var label = CopyAndPaste(vm, "Label1").Single().Name;
 
         Saved(vm, form).Should().Be($"{picture},Command1,Picture1,{label},Label1");
+    }
+
+    // VB6 SP6 save order measured for #6515 in https://github.com/hexide-io/HexIDE/pull/6519
+    // and https://github.com/hexide-io/HexIDE/pull/6534.
+    [AvaloniaTheory]
+    [InlineData("Command1,RichTextBox1,Command2", "RichTextBox1", "RichTextLib", "Command1,RichTextBox1,Command2,RichTextBox2")]
+    [InlineData("Command1,Label1,RichTextBox1,Command2", "RichTextBox1", "RichTextLib", "Command1,RichTextBox1,Command2,RichTextBox2,Label1")]
+    [InlineData("ProgressBar1", "ProgressBar1", "MSComctlLib", "ProgressBar1,ProgressBar2")]
+    [InlineData("Command1,CommonDialog1,Command2", "CommonDialog1", "MSComDlg", "Command1,CommonDialog1,Command2,CommonDialog2")]
+    public void A_pasted_OCX_control_is_written_at_the_bottom_of_the_windowed_plane(
+        string input, string source, string libraryName, string saved)
+    {
+        var library = ControlLibraries.All.Single(l => l.Name == libraryName);
+        var (vm, form) = Open(input, library: library);
+
+        CopyAndPaste(vm, source).Should().ContainSingle();
+
+        Saved(vm, form).Should().Be(saved);
+    }
+
+    [AvaloniaFact]
+    public void A_cut_OCX_control_is_pasted_at_the_bottom_of_the_windowed_plane()
+    {
+        var (vm, form) = Open("Command1,RichTextBox1,Command2", library: ControlLibraries.RichTextLib);
+        vm.SelectedComponent = Find(vm, "RichTextBox1");
+
+        vm.CutSelectedControls();
+        vm.PasteControls();
+
+        Saved(vm, form).Should().Be("Command1,Command2,RichTextBox1");
+    }
+
+    [AvaloniaFact]
+    public void A_pasted_project_UserControl_is_written_at_the_bottom_of_the_windowed_plane()
+    {
+        var project = new ProjectDefinition(VBProjectType.EXE, "Project1");
+        var module = new ModuleDefinition(project, "UserControl1", ModuleKind.UserControl);
+        module.UpdateFormPart(new FormDeserializer().Deserialize(project,
+            "VERSION 5.00\r\nBegin VB.UserControl UserControl1\r\nEnd\r\n", new NullSink()));
+        project.AddModule(module);
+        var (vm, form) = Open("Command1,UserControl11,Command2", project: project);
+
+        CopyAndPaste(vm, "UserControl11").Should().ContainSingle();
+
+        Saved(vm, form).Should().Be("Command1,UserControl11,Command2,UserControl12");
+    }
+
+    [AvaloniaTheory]
+    [InlineData("Command1", "Command1", "Command2,Command1")]
+    [InlineData("Command1,Timer1,Command2", "Timer1", "Timer2,Command1,Timer1,Command2")]
+    [InlineData("Command1,Text1,Command2", "Text1", "Text2,Command1,Text1,Command2")]
+    [InlineData("Command1,Label1,Command2", "Label1", "Command1,Command2,Label2,Label1")]
+    public void A_pasted_intrinsic_control_is_written_first_in_its_plane(string input, string source, string saved)
+    {
+        var (vm, form) = Open(input);
+
+        CopyAndPaste(vm, source).Should().ContainSingle();
+
+        Saved(vm, form).Should().Be(saved);
+    }
+
+    [AvaloniaTheory]
+    [InlineData(true, "RichTextBox1,Command1,Command2")]
+    [InlineData(false, "Command3,Command1,Command2")]
+    public void A_control_drawn_from_the_toolbox_is_written_first(bool activeX, string saved)
+    {
+        var library = activeX ? ControlLibraries.RichTextLib : null;
+        var (vm, form) = Open("Command1,Command2", library: library);
+        ComponentBaseClass type = activeX ? RichTextBoxComponentClass.Instance : CommandButtonComponentClass.Instance;
+
+        vm.SpawnControlAt(type, new Rect(20, 20, 50, 30), pressedAt: new Point(20, 20), library: library);
+
+        Saved(vm, form).Should().Be(saved);
+    }
+
+    [AvaloniaFact]
+    public void Redo_restores_a_pasted_OCX_control_at_the_bottom_of_the_windowed_plane()
+    {
+        var (vm, form) = Open("Command1,RichTextBox1,Command2", library: ControlLibraries.RichTextLib);
+        CopyAndPaste(vm, "RichTextBox1");
+        vm.UndoStack.Undo();
+        Saved(vm, form).Should().Be("Command1,RichTextBox1,Command2");
+
+        vm.UndoStack.Redo();
+
+        Drawn(vm).Should().Be("RichTextBox2,Command2,RichTextBox1,Command1");
+        Saved(vm, form).Should().Be("Command1,RichTextBox1,Command2,RichTextBox2");
+    }
+
+    // These exercise the designer's placement rule beyond the measured single-control pastes on a form (#6515).
+    [AvaloniaTheory]
+    [InlineData("Picture1(Command1,RichTextBox1,Command2,Label1)", "Picture1(Command1,RichTextBox1,Command2,RichTextBox2,Label1)")]
+    [InlineData("Command1,RichTextBox1,tbToolBar,Label1,imlIcons", "Command1,RichTextBox1,tbToolBar,RichTextBox2,Label1,imlIcons")]
+    public void An_OCX_paste_uses_the_destination_plane_including_carried_controls(string input, string saved)
+    {
+        var (vm, form) = Open(input, library: ControlLibraries.RichTextLib);
+
+        CopyAndPaste(vm, "RichTextBox1").Should().ContainSingle();
+
+        Saved(vm, form).Should().Be(saved);
+    }
+
+    [AvaloniaFact]
+    public void A_mixed_paste_places_each_top_level_control_by_its_class()
+    {
+        var (vm, form) = Open("Command1,RichTextBox1,Command2,Label1", library: ControlLibraries.RichTextLib);
+        vm.SetSelectedComponents([Find(vm, "Command1"), Find(vm, "RichTextBox1"), Find(vm, "Label1")]);
+        vm.CopySelectedControls();
+
+        vm.PasteControls();
+
+        Saved(vm, form).Should().Be("Command3,Command1,RichTextBox1,Command2,RichTextBox2,Label2,Label1");
     }
 
     // VB6 pastes a container's contents one at a time, each on top, so its copy of this Frame holds them the other way up

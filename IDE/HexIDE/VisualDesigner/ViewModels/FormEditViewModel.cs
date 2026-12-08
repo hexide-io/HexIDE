@@ -1751,8 +1751,8 @@ public partial class FormEditViewModel : BaseEditorWindowViewModel
 
         // The copy is drawn as its source was, its contents stacked as theirs were, where VB6 pastes them one at a time,
         // each on top, and so stacks a Frame's copy the other way up (measured, #1481). Names and TabIndexes still follow
-        // the source's order, as VB6's do. The copy goes on top of its plane in the container it lands in, as a control
-        // added there.
+        // the source's order, as VB6's do. An intrinsic copy goes on top of its plane in the container it lands in, as a
+        // control added there. An ActiveX copy goes to the bottom of the windowed plane (measured on the form, #6515).
         void Restack(ComponentInstanceViewModel top, ComponentInstance container)
         {
             var stack = new List<ComponentInstanceViewModel>();
@@ -1766,10 +1766,14 @@ public partial class FormEditViewModel : BaseEditorWindowViewModel
             Add(top);
             foreach (var vm in stack)
                 Components.Remove(vm);
-            var at = TopOfPlane(Components, container, IsWindowless(top.Instance.BaseClass));
+            var type = top.Instance.BaseClass;
+            var intrinsic = type.VBTypeName.StartsWith("VB.", StringComparison.OrdinalIgnoreCase);
+            var windowless = intrinsic && IsWindowless(type);
+            var at = intrinsic ? TopOfPlane(Components, container, windowless)
+                : BottomOfPlane(Components, container, windowless: false);
             for (var i = 0; i < stack.Count; i++)
                 Components.Insert(at + i, stack[i]);
-            top.CarriedBelow = CarriedBelowInPlane(container, IsWindowless(top.Instance.BaseClass), top: true, except: top);
+            top.CarriedBelow = CarriedBelowInPlane(container, windowless, top: intrinsic, except: top);
         }
 
         ComponentInstanceViewModel? lastTopLevel = null;
