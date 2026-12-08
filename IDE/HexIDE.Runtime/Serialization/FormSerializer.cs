@@ -362,10 +362,12 @@ public class FormSerializer
         var inBox = instance.BaseClass as InBoxComponentClass;
         var userControl = instance.BaseClass as UserControlComponentClass;
         // StandardSize is a designer choice, never a .pag line (#1631, issuecomment-6426450412).
+        // UCInvis1 (#1631) drops Height, Width and TabIndex. The invisible extender has no Visible.
+        // Case u3 keeps Index and Tag, and u1 and u3 keep the control's own lines (#6564, oracle PR #6565).
         bool Omit(string name) => (instance.BaseClass is PropertyPageRootClass
             && name.Equals("StandardSize", StringComparison.OrdinalIgnoreCase)) || userControl is not null &&
             (userControl.Setting("InvisibleAtRuntime")
-                ? name.ToLowerInvariant() is not ("left" or "top" or "_extentx" or "_extenty")
+                ? name.ToLowerInvariant() is "height" or "width" or "tabindex" or "visible"
                 : name.Equals("TabIndex", StringComparison.OrdinalIgnoreCase) && !userControl.Setting("CanGetFocus", true)
                     && !userControl.Setting("ForwardFocus"));
         foreach (var prop in instance.BaseClass.Properties)
@@ -543,11 +545,11 @@ public class FormSerializer
 
     // A project UserControl's own run: the unedited lines after _ExtentY, as VB6 writes them after the extender's sorted
     // run and its extents (#5844). Until the control's bag can run WriteProperties (#4741), the order is the file's.
-    // An edited line, a line for a property HexIDE models, TabIndex, which the sorted run may omit, and a control that is
-    // invisible at run time, whose instance keeps only Left, Top and its extents, stay as the sorted run treats them.
+    // An edited line, a line for a property HexIDE models, and TabIndex, which the sorted run may omit,
+    // stay as the sorted run treats them.
     private static List<ComponentInstance.UnknownRawProperty> UserControlOwnRun(ComponentInstance instance)
     {
-        if (instance.BaseClass is not UserControlComponentClass userControl || userControl.Setting("InvisibleAtRuntime"))
+        if (instance.BaseClass is not UserControlComponentClass)
             return [];
         var extentY = instance.UnknownRawProperties.FindIndex(
             raw => raw.Name.Equals("_ExtentY", StringComparison.OrdinalIgnoreCase));
