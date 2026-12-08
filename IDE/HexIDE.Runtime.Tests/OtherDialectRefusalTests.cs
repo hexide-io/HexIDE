@@ -1,3 +1,4 @@
+using HexIDE.Runtime;
 using HexIDE.Runtime.Interpreter;
 
 namespace HexIDE.Runtime.Tests;
@@ -58,6 +59,45 @@ public class OtherDialectRefusalTests : BaseVBTestFixture
                 Debug.Print "Return 2 << (Of T)"
             """);
         AssertDebugLog([new Vb6Value(6L), "Return 2 << (Of T)"]);
+    }
+
+    // #6600 reports a VB6-built project with this header shape and the 10 and 30 results in HexIDE without Public.
+    [Theory]
+    [InlineData("")]
+    [InlineData("Public ")]
+    [InlineData("Private ")]
+    [InlineData("Static ")]
+    public async Task PropertyGetAcceptsAnOptionalParameterDefault(string modifier)
+    {
+        var form = new VBWindowContext(new MockStdLib(debug));
+        form.SetCode($"""
+            {modifier}Property Get P(Optional ByVal n As Long = 1) As Long
+                P = n * 10
+            End Property
+            Private Sub Form_Load()
+                Debug.Print P, P(3)
+            End Sub
+            """, "Form1");
+
+        await form.StartAsync();
+
+        AssertDebugLog([new Vb6Value(10L), new Vb6Value(30L)]);
+    }
+
+    // #6600 leaves the form's indexed mutators at their existing interpreter refusal.
+    [Theory]
+    [InlineData("Let", "Long")]
+    [InlineData("Set", "Object")]
+    public void PropertyMutatorWithAnOptionalDefaultReachesTheParameterizedPropertyRefusal(string accessor, string valueType)
+    {
+        var form = new VBWindowContext(new MockStdLib(debug));
+        var load = () => form.SetCode($"""
+            Public Property {accessor} P(Optional ByVal i As Long = 0, ByVal v As {valueType})
+            End Property
+            """, "Form1");
+
+        load.Should().Throw<NotImplementedException>().WithMessage(
+            $"Property {accessor} 'P' must take exactly one (value) parameter — parameterized properties are not supported");
     }
 
     // Classic shapes that sit next to the list: a Long type suffix against its name before `=`, and a variable named Of.
