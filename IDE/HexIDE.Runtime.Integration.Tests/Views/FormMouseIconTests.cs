@@ -55,6 +55,22 @@ public class FormMouseIconTests
         run.Printed.Should().Equal("True|3|0");
     }
 
+    // https://github.com/hexide-io/HexIDE/pull/6524 (A6 used a colour cursor).
+    [AvaloniaFact]
+    public void Set_keeps_the_cursor_picture_reference()
+    {
+        using var files = new LoadPictureFileTests.Pictures();
+        var path = files.Write("image.cur", LoadPictureFileTests.Cursor("32:1"));
+        var run = RunForm($"""
+            Dim p As Picture
+            Set p = LoadPicture({LoadPictureFileTests.Literal(path)})
+            Set MouseIcon = p
+            Debug.Print (MouseIcon Is p) & "|" & MouseIcon.Type
+            """);
+        run.Errors.Should().BeEmpty();
+        run.Printed.Should().Equal("True|3");
+    }
+
     [AvaloniaTheory]
     [InlineData("Set Me.MouseIcon")]
     [InlineData("MouseIcon")]
