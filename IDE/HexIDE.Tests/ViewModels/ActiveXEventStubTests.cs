@@ -50,6 +50,9 @@ public class ActiveXEventStubTests
 
     [AvaloniaTheory]
     [InlineData("AfterLabelEdit", "Cancel As Integer, NewString As String")]
+    [InlineData("ColumnClick", "ByVal ColumnHeader As MSComctlLib.ColumnHeader")]
+    [InlineData("ItemCheck", "ByVal Item As MSComctlLib.ListItem")]
+    [InlineData("ItemClick", "ByVal Item As MSComctlLib.ListItem")]
     [InlineData("DragDrop", "Source As Control, x As Single, y As Single")]
     [InlineData("MouseDown", "Button As Integer, Shift As Integer, x As Single, y As Single")]
     [InlineData("OLEDragDrop", "Data As MSComctlLib.DataObject, Effect As Long, Button As Integer, Shift As Integer, x As Single, y As Single")]

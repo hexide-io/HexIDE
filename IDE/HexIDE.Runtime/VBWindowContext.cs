@@ -641,13 +641,16 @@ public class VBWindowContext : IModuleExecutionRoot
                     continue;
                 var element = component.IsControlArrayElement;
                 var parameters = procedure.Parameters;
-                var expectedCount = ev.Arguments.Length + (element ? 1 : 0);
-                if (parameters.Count == expectedCount
-                    && (!element || parameters[0].DeclaredType == Vb6Value.ValueType.Integer && parameters[0].ByRef))
+                var offset = element ? 1 : 0;
+                var countMatches = parameters.Count == ev.Arguments.Length + offset;
+                var indexMatches = !element
+                    || parameters.Count > 0 && parameters[0].DeclaredType == Vb6Value.ValueType.Integer && parameters[0].ByRef;
+                if (countMatches && indexMatches && !TakesByReferenceWhatIsPassedByValue(ev, parameters, offset))
                     continue;
-                // A whitespace-only Sub with the wrong argument count lets the form run and is skipped when the
-                // event is raised (#6318).
-                if (parameters.Count != expectedCount && IsEmptyHandler(procedure))
+                // A whitespace-only Sub with the wrong argument count (#6318), or with the right one but taking by
+                // reference an argument the event passes ByVal (#6457), lets the form run and is skipped when the event
+                // is raised. An element's mismatched Index isn't measured with an empty body, so it stays refused.
+                if ((!countMatches || indexMatches) && IsEmptyHandler(procedure))
                 {
                     (ignoredHandlers ??= new(ReferenceEqualityComparer.Instance)).Add(procedure);
                     continue;
@@ -662,6 +665,18 @@ public class VBWindowContext : IModuleExecutionRoot
         }
         form.IgnoredControlHandlers = ignoredHandlers;
         handlersChecked = true;
+    }
+
+    // VB6 refuses a parameter taken by reference where the event passes the argument ByVal (measured, #6457). The
+    // reverse, ByVal where the event passes by reference, is measured only for an element's Index (#4205), so an event's
+    // own arguments aren't checked for it.
+    private static bool TakesByReferenceWhatIsPassedByValue(
+        Components.EventClass ev, IReadOnlyList<ParamInfo> parameters, int offset)
+    {
+        for (var i = 0; i < ev.Arguments.Length; i++)
+            if (ev.Arguments[i].PassedByValue && parameters[offset + i].ByRef)
+                return true;
+        return false;
     }
 
     private bool IsEmptyHandler(ProcedureInfo procedure)
