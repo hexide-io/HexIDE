@@ -20,10 +20,12 @@
 |---|---|---|---|
 | u1 | `InvisibleAtRuntime = -1 'True` | `Left`, `Top`, `_ExtentX`, `_ExtentY`, `Shade = 4` | the same five lines |
 | u2 | not set | `Height`, `Left`, `TabIndex`, `Top`, `Width`, the extents, `Shade = 4` | the same nine lines |
+| u3 | `InvisibleAtRuntime = -1 'True` | `Index = 0`, `Left`, `Tag = "t"`, `Top`, the extents, `Shade = 4` | the same seven lines |
 
 **What the rows show:**
 - **An InvisibleAtRuntime control keeps its own lines.** VB6 drops only the extender's lines such a control has no use
   for; what `WriteProperties` writes stays.
+- **It keeps `Index` and `Tag` too** (u3): the extender properties its Properties window lists, beside `Left` and `Top`.
 - **The control's line still follows `_ExtentY`,** as for a visible control.
 
 **Not measured:**
