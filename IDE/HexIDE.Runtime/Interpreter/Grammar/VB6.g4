@@ -1621,7 +1621,7 @@ COMMENT
 // with LETTERORDIGIT by hand — ANTLR cannot negate a fragment reference, so the set has to be repeated.
 fragment REMTAIL
    : LINE_CONTINUATION
-   | ~ [a-zA-Z0-9_äöüÄÖÜáéíóúÁÉÍÓÚâêîôûÂÊÎÔÛàèìòùÀÈÌÒÙãẽĩõũÃẼĨÕŨçÇ\r\n]
+   | ~ [a-zA-Z0-9_ƒˆŠŒŽšœžŸªµºÀ-ÖØ-öø-ÿẽĩũẼĨŨ\r\n]
    ;
 
 // keywords
@@ -2911,12 +2911,12 @@ WS
 // Removing it only works alongside NEWLINE giving up its trailing whitespace; see the note there. On its
 // own it converts two legal cases into false rejections, which is why an earlier attempt was reverted.
 fragment LETTER
-   : [a-zA-ZäöüÄÖÜáéíóúÁÉÍÓÚâêîôûÂÊÎÔÛàèìòùÀÈÌÒÙãẽĩõũÃẼĨÕŨçÇ]
+   : [a-zA-ZƒˆŠŒŽšœžŸªµºÀ-ÖØ-öø-ÿẽĩũẼĨŨ]
    ;
 
 
 fragment LETTERORDIGIT
-   : [a-zA-Z0-9_äöüÄÖÜáéíóúÁÉÍÓÚâêîôûÂÊÎÔÛàèìòùÀÈÌÒÙãẽĩõũÃẼĨÕŨçÇ]
+   : [a-zA-Z0-9_ƒˆŠŒŽšœžŸªµºÀ-ÖØ-öø-ÿẽĩũẼĨŨ]
    ;
 
 // case insensitive chars

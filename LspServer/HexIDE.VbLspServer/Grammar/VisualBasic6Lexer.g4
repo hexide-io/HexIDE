@@ -63,7 +63,9 @@ COMMENT:
 
 // The first character of a Rem comment's text: anything that cannot continue an identifier. Kept in step
 // with LETTERORDIGIT by hand — ANTLR cannot negate a fragment reference.
-fragment REMTAIL: LINE_CONTINUATION | ~ [A-Z0-9_ÄÖÜÁÉÍÓÚÂÊÎÔÛÀÈÌÒÙÃẼĨÕŨÇ\r\n];
+fragment REMTAIL options { caseInsensitive = false; }:
+    LINE_CONTINUATION | ~ [a-zA-Z0-9_ƒˆŠŒŽšœžŸªµºÀ-ÖØ-öø-ÿẽĩũẼĨŨ\r\n]
+;
 
 // keywords
 
@@ -622,6 +624,7 @@ WS: [ \t]+;
 // one, and `_` alone is not a name at all. Keeping it here is what let `x = 1 +_` parse: the malformed
 // continuation completed as arithmetic against a variable named `_` instead of failing. Only safe
 // alongside the NEWLINE change above; see the note there. Mirrored from the interpreter's grammar.
-fragment LETTER: [A-ZÄÖÜÁÉÍÓÚÂÊÎÔÛÀÈÌÒÙÃẼĨÕŨÇ];
+// List both cases explicitly so ANTLR cannot fold a measured letter outside Windows-1252 (e.g. µ to Μ).
+fragment LETTER options { caseInsensitive = false; }: [a-zA-ZƒˆŠŒŽšœžŸªµºÀ-ÖØ-öø-ÿẽĩũẼĨŨ];
 
-fragment LETTERORDIGIT: [A-Z0-9_ÄÖÜÁÉÍÓÚÂÊÎÔÛÀÈÌÒÙÃẼĨÕŨÇ];
+fragment LETTERORDIGIT options { caseInsensitive = false; }: [a-zA-Z0-9_ƒˆŠŒŽšœžŸªµºÀ-ÖØ-öø-ÿẽĩũẼĨŨ];
