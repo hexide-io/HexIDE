@@ -8,6 +8,8 @@ namespace HexIDE.Projects;
 public class ProjectTemplate : IProjectTemplate
 {
     private readonly Func<string, IProjectFileFormat?, ProjectDefinition> creator;
+    private readonly string iconGeometryKey;
+    private IImage? icon;
 
     public ProjectTemplate(string name,
         string iconName,
@@ -32,7 +34,7 @@ public class ProjectTemplate : IProjectTemplate
         Supported = supported;
         Name = name;
         NameKey = nameKey;
-        Icon = IconFactory.Themed(iconName switch
+        iconGeometryKey = iconName switch
         {
             "standard_exe" => "Geo.Standardexe16",
             "activex_exe" => "Geo.Activexexe16",
@@ -40,14 +42,18 @@ public class ProjectTemplate : IProjectTemplate
             "activex_control" => "Geo.Activexcontrol16",
             "wizard" => "Geo.Wizard",
             _ => "Geo.Generic",
-        });
+        };
     }
 
     public string Name { get; set; }
 
     public string? NameKey { get; }
 
-    public IImage Icon { get; set; }
+    public IImage Icon
+    {
+        get => icon ?? IconFactory.CachedThemed(iconGeometryKey);
+        set => icon = value;
+    }
 
     public bool Supported { get; set; }
 
