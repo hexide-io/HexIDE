@@ -61,13 +61,17 @@ it again. These rows use new instances of it:
   form's Icon. (scope: the rows above)
 - **A bitmap is refused with 380, and a Collection or a form with 13.** The MouseIcon keeps the picture it had
   (R8, R14, R15).
-- **Setting MouseIcon left MousePointer as it was** (R4, R9, R12, R13). MousePointer 99 was accepted with a cursor set
+- **Setting MouseIcon left MousePointer as it was** (R4, R9, R12, R13). MousePointer 99 was accepted after R10's Set
   (R11), and an empty picture and Nothing were accepted at 99 (R12, R13). (scope: the rows above)
 - **A set or a read of a form's MouseIcon loads a form not yet loaded** (R19, R20), as #4603 measured a Set of
   its Icon.
-- **LoadPicture loaded both cursor files as Type 3 pictures, 847 wide** (R9, R10). The MouseIcon read back alone
-  can't tell either from the icon set before them, which is also Type 3 and 847 wide. HexIDE refuses a cursor
-  file in `LoadPicture` as unmeasured, today naming the closed #4597.
+- **LoadPicture took both cursor files without an error** (R9, R10). What it returned wasn't read directly. The
+  MouseIcon read back afterwards can't be told from the icon set before it, which is also Type 3 and 847 wide, so
+  these rows don't show the cursor picture's Type or size. HexIDE refuses a cursor file in `LoadPicture` as
+  unmeasured, today naming #4597, which is closed; #6478 tracks it.
+  - **Corrected 2026-12-08.** This bullet first said "LoadPicture loaded both cursor files as Type 3 pictures, 847
+    wide". R9 and R10 can't support that, for the reason above. Reading `LoadPicture`'s result directly is #6478's
+    first step.
 
 **Not measured:**
 - what Windows draws over the form at MousePointer 99, with an icon, a cursor or an empty picture as the MouseIcon;
