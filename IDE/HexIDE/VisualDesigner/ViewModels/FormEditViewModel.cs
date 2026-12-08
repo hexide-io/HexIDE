@@ -1718,8 +1718,9 @@ public partial class FormEditViewModel : BaseEditorWindowViewModel
             foreach (var kvp in entry.Properties)
                 if (!ReferenceEquals(kvp.Key, VBProperties.NameProperty))
                     newInstance.SetUntypedProperty(kvp.Key, kvp.Value);
+            var hasTabIndex = HasTabIndex(entry.BaseClass);
             // Its own place in the tab order, not its source's, which would put two controls at one TabIndex (#925).
-            if (HasTabIndex(entry.BaseClass))
+            if (hasTabIndex)
                 newInstance.SetProperty(VBProperties.TabIndexProperty, NextTabIndex());
             if (container is not null)
                 newInstance.SetContainer(container);
@@ -1730,6 +1731,27 @@ public partial class FormEditViewModel : BaseEditorWindowViewModel
             // carried control whose name is taken gets the next default name (#1458's measured No answer for ImageList).
             // Blocks declaring several controls still go only where every name is free.
             newInstance.UnknownRawProperties.AddRange(entry.UnknownProperties);
+            // A project UserControl keeps its TabIndex as property text (#6535, oracle PR #6534).
+            if (!hasTabIndex)
+            {
+                var rawProperties = newInstance.UnknownRawProperties;
+                var rawIndex = rawProperties.FindIndex(raw =>
+                    raw.Name.Equals(VBProperties.TabIndexProperty.Name, StringComparison.OrdinalIgnoreCase)
+                    && raw.Lines is [var rawLine] && rawLine.Contains('='));
+                if (rawIndex >= 0)
+                {
+                    var raw = rawProperties[rawIndex];
+                    var line = raw.Lines[0];
+                    var oldValue = line.AsSpan(line.IndexOf('=') + 1).TrimStart();
+                    var comment = oldValue.IndexOf('\'');
+                    var number = comment < 0 ? oldValue : oldValue[..comment];
+                    var valueStart = line.Length - oldValue.Length;
+                    var valueEnd = valueStart + number.TrimEnd().Length;
+                    var value = NextTabIndex().ToString(CultureInfo.InvariantCulture) + line[valueEnd..];
+                    // The Properties window reads the line itself. The edited value is written at the copy's depth.
+                    rawProperties[rawIndex] = raw with { Lines = [line[..valueStart] + value], EditedValue = value };
+                }
+            }
             foreach (var block in carried)
                 newInstance.AddPreservedChildSubtree(block.Ordinal, documentOrder++, block.Text, block.Records);
 
