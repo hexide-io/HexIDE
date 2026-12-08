@@ -22,7 +22,10 @@ internal static class RuntimePaint
         if (RuntimeDrawing.Of(control) is not { AutoRedraw: false })
             return;
         if (FormRoot.View(control) is { } view)
-            view.Context.ExecuteSub("Form_Paint");
+        {
+            if (!view.Context.IsMdiForm)
+                view.Context.ExecuteSub("Form_Paint");
+        }
         else
             control.ExecuteSub(PaintEvent);
     }

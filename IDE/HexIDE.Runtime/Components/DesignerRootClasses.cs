@@ -114,7 +114,7 @@ public sealed class PropertyPageRootClass : FormComponentClass
 }
 
 /// <summary>
-/// An MDI form carried for code editing and lossless saving (#5313). Its designer and runtime are not implemented.
+/// An MDI form carried for code editing and lossless saving (#5313). Its designer is not implemented.
 /// </summary>
 internal sealed class MDIFormRootClass : FormComponentClass
 {
@@ -122,6 +122,21 @@ internal sealed class MDIFormRootClass : FormComponentClass
 
     internal static readonly PropertyClass<SourceText?> Source =
         new("(MDISource)", "The preserved MDI header and the records its offsets address.", PropertyCategory.Internal);
+
+    internal static readonly PropertyClass<bool> UnsupportedAutoShowChildren =
+        new("(MDIAutoShowChildren)", "The file sets AutoShowChildren to a value other than True.", PropertyCategory.Internal);
+
+    // Read these through the form loader without adding rows to the designer's property list.
+    internal static readonly IReadOnlyDictionary<string, PropertyClass> RuntimeProperties =
+        new Dictionary<string, PropertyClass>(StringComparer.OrdinalIgnoreCase)
+        {
+            [CaptionProperty.Name] = CaptionProperty,
+            [BackColorProperty.Name] = BackColorProperty,
+            [StartUpPositionProperty.Name] = StartUpPositionProperty,
+        };
+
+    internal static bool IsRoot(string vbTypeName) =>
+        vbTypeName.Equals("VB.MDIForm", StringComparison.OrdinalIgnoreCase);
 
     // The Procedure box has the form's events minus six, in the same order (VB6 SP6, #6261).
     // docs/vb6-fidelity-oracle/an-mdiforms-events-and-the-procedures-they-write.md.

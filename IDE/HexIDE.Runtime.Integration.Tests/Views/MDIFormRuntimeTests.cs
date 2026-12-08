@@ -1,0 +1,377 @@
+using System;
+using System.Collections.Generic;
+using System.IO;
+using System.Threading;
+using Avalonia;
+using Avalonia.Headless;
+using Avalonia.Input;
+using Avalonia.Input.Raw;
+using Avalonia.Threading;
+using HexIDE.Integration.Tests;
+using HexIDE.Runtime.Interpreter;
+using HexIDE.Runtime.ProjectElements;
+using HexIDE.Runtime.Serialization;
+
+namespace HexIDE.Runtime.Integration.Tests.Views;
+
+// VB6 SP6, native and p-code: https://github.com/hexide-io/HexIDE/pull/6569.
+public class MDIFormRuntimeTests
+{
+    [AvaloniaFact]
+    public void Load_initializes_then_loads_the_form_hidden()
+    {
+        var run = Run("Load MDIForm1", """
+            Private Sub MDIForm_Initialize()
+                Debug.Print "Initialize"
+            End Sub
+            Private Sub MDIForm_Load()
+                Debug.Print "Load|" & Me.Visible
+            End Sub
+            """);
+        run.Errors.Should().BeEmpty();
+        run.Printed.Should().Equal("Initialize", "Load|False");
+    }
+
+    [AvaloniaFact]
+    public void The_loaded_form_reads_its_saved_geometry_and_default_members()
+    {
+        var run = Run("""
+            Load MDIForm1
+            Debug.Print Forms.Count & "|" & Forms(0).Name
+            With MDIForm1
+                Debug.Print .Visible & "|" & .Caption & "|" & .Width & "|" & .Height
+                Debug.Print .ScaleWidth & "|" & .ScaleHeight & "|" & Hex$(.BackColor) & "|" & .WindowState
+                Debug.Print TypeName(MDIForm1) & "|" & .AutoShowChildren & "|" & (.ActiveForm Is Nothing)
+            End With
+            """);
+        run.Errors.Should().BeEmpty();
+        run.Printed.Should().Equal("1|MDIForm1", "False|MDIForm1|4800|3600", "4500|2955|8000000C|0",
+            "MDIForm1|True|True");
+    }
+
+    [AvaloniaTheory]
+    [InlineData("")]
+    [InlineData("Load MDIForm1")]
+    public void Show_raises_Resize_inside_the_statement_and_Activate_afterwards(string load)
+    {
+        var run = Run($"""
+            {load}
+            Debug.Print "before Show"
+            MDIForm1.Show
+            Debug.Print "after Show"
+            DoEvents
+            Debug.Print "visible|" & MDIForm1.Visible & "|no child|" & (MDIForm1.ActiveForm Is Nothing)
+            Unload MDIForm1
+            """, """
+            Private Sub MDIForm_Resize()
+                Debug.Print "Resize|" & ScaleWidth & "|" & ScaleHeight
+            End Sub
+            Private Sub MDIForm_Activate()
+                Debug.Print "Activate"
+            End Sub
+            Private Sub Form_GotFocus()
+                Debug.Print "unexpected focus"
+            End Sub
+            Private Sub Form_Paint()
+                Debug.Print "unexpected paint"
+            End Sub
+            """);
+        run.Errors.Should().BeEmpty();
+        run.Printed.Should().Equal("before Show", "Resize|4500|2955", "after Show", "Activate", "visible|True|no child|True");
+    }
+
+    [AvaloniaFact]
+    public void Unload_drops_the_form_from_Forms_and_release_terminates_it()
+    {
+        var run = Run("""
+            Load MDIForm1
+            Unload MDIForm1
+            Debug.Print "count|" & Forms.Count
+            Set MDIForm1 = Nothing
+            Debug.Print "released"
+            """, UnloadEvents);
+        run.Errors.Should().BeEmpty();
+        run.Printed.Should().Equal("QueryUnload|1", "Unload", "count|0", "Terminate", "released");
+    }
+
+    [AvaloniaFact]
+    public void The_startup_form_can_unload_in_Activate_and_terminate_after_the_handler()
+    {
+        var run = Run(null, """
+            Private Sub MDIForm_Initialize()
+                Debug.Print "Initialize"
+            End Sub
+            Private Sub MDIForm_Load()
+                Debug.Print "Load|" & Me.Visible
+            End Sub
+            Private Sub MDIForm_Resize()
+                Debug.Print "Resize"
+            End Sub
+            Private Sub MDIForm_Activate()
+                Debug.Print "Activate|" & Me.Visible
+                Unload Me
+                Debug.Print "after Unload"
+            End Sub
+            """ + "\r\n" + UnloadEvents);
+        run.Errors.Should().BeEmpty();
+        run.Printed.Should().Equal("Initialize", "Load|False", "Resize", "Activate|True", "QueryUnload|1",
+            "Unload", "after Unload", "Terminate");
+    }
+
+    // The MDIForm procedure list includes Click and omits the keyboard, focus and Paint events (#6261).
+    [AvaloniaFact]
+    public void Input_routes_the_workspace_click_and_raises_no_form_key_events()
+    {
+        var run = Run(null, """
+            Private Sub MDIForm_Click()
+                Debug.Print "Click"
+            End Sub
+            Private Sub Form_Click()
+                Debug.Print "unexpected Form_Click"
+            End Sub
+            Private Sub Form_KeyDown(KeyCode As Integer, Shift As Integer)
+                Debug.Print "unexpected KeyDown"
+            End Sub
+            Private Sub Form_KeyPress(KeyAscii As Integer)
+                Debug.Print "unexpected KeyPress"
+            End Sub
+            Private Sub Form_KeyUp(KeyCode As Integer, Shift As Integer)
+                Debug.Print "unexpected KeyUp"
+            End Sub
+            """, afterShow: window =>
+        {
+            window.KeyPress(Key.Enter, RawInputModifiers.None, PhysicalKey.Enter, null);
+            window.KeyRelease(Key.Enter, RawInputModifiers.None, PhysicalKey.Enter, null);
+            var workspace = new Point(50, 50);
+            window.MouseDown(workspace, MouseButton.Left);
+            window.MouseUp(workspace, MouseButton.Left);
+        });
+        run.Errors.Should().BeEmpty();
+        run.Printed.Should().Equal("Click");
+    }
+
+    [AvaloniaTheory]
+    [InlineData("Debug.Print MDIForm1.Caption", "MDIForm1")]
+    [InlineData("Set MDIForm1.MouseIcon = Nothing: Debug.Print CStr(MDIForm1.MouseIcon.Type)", "0")]
+    public void First_use_of_a_form_member_loads_the_window(string statement, string result)
+    {
+        var run = Run(statement + "\r\nUnload MDIForm1", """
+            Private Sub MDIForm_Initialize()
+                Debug.Print "Initialize"
+            End Sub
+            Private Sub MDIForm_Load()
+                Debug.Print "Load|" & Me.Visible
+            End Sub
+            """);
+        run.Errors.Should().BeEmpty();
+        run.Printed.Should().Equal("Initialize", "Load|False", result);
+    }
+
+    // M1–M4: https://github.com/hexide-io/HexIDE/pull/6524.
+    [AvaloniaTheory]
+    [InlineData("""
+        With MDIForm1.MouseIcon
+            Debug.Print .Type & "|" & .Handle & "|" & .Width & "|" & .Height
+        End With
+        Debug.Print (MDIForm1.MouseIcon Is Nothing) & "|" & MDIForm1.MousePointer
+        """, "0|0|0|0", "False|0")]
+    [InlineData("""
+        Dim p As Picture
+        Set p = LoadPicture($ICON$)
+        Set MDIForm1.MouseIcon = p
+        Debug.Print MDIForm1.MouseIcon.Type & "|" & MDIForm1.MouseIcon.Width & "|" & MDIForm1.MouseIcon.Height
+        Debug.Print MDIForm1.MouseIcon Is p
+        """, "3|847|847", "True")]
+    [InlineData("""
+        Dim p As Picture, q As Picture
+        Set p = LoadPicture($ICON$)
+        Set q = LoadPicture($BITMAP$)
+        Set MDIForm1.MouseIcon = p
+        On Error Resume Next
+        Set MDIForm1.MouseIcon = q
+        Debug.Print Err.Number & "|" & Err.Description
+        Debug.Print MDIForm1.MouseIcon Is p
+        """, "380|Invalid property value", "True")]
+    [InlineData("""
+        Set MDIForm1.MouseIcon = LoadPicture($ICON$)
+        Set MDIForm1.MouseIcon = Nothing
+        Debug.Print MDIForm1.MouseIcon.Type & "|" & MDIForm1.MouseIcon.Handle
+        Debug.Print MDIForm1.MouseIcon Is Nothing
+        """, "0|0", "False")]
+    public void MouseIcon_uses_the_form_picture_members(string statement, string first, string second)
+    {
+        var pictures = Path.Combine(RepoTree.Root(), "IDE", "HexIDE.Runtime.Integration.Tests", "TestData", "SavePicture");
+        string Literal(string file) => LoadPictureFileTests.Literal(Path.Combine(pictures, file));
+        var run = Run("Load MDIForm1\r\n" + statement.Replace("$ICON$", Literal("x.ico")).Replace("$BITMAP$", Literal("x24.bmp"))
+            + "\r\nUnload MDIForm1");
+        run.Errors.Should().BeEmpty();
+        run.Printed.Should().Equal(first, second);
+    }
+
+    [AvaloniaTheory]
+    [InlineData("Load Form1")]
+    [InlineData("Form1.Show")]
+    [InlineData("Debug.Print Form1.Caption")]
+    public void An_MDI_child_is_refused_before_its_Initialize(string statement)
+    {
+        var run = Run("Debug.Print \"before\"\r\n" + statement + "\r\nDebug.Print \"after\"", child: true);
+        run.Errors.Should().ContainSingle().Which.Should().BeAssignableTo<NotImplementedException>()
+            .Which.Message.Should().Contain("MDI child").And.Contain("#5313");
+        run.Printed.Should().Equal("before");
+    }
+
+    [AvaloniaTheory]
+    [InlineData("   Begin VB.PictureBox Picture1\r\n      Align = 1\r\n   End")]
+    [InlineData("   Begin VB.Menu mnuFile\r\n      Caption = \"File\"\r\n   End")]
+    public void Saved_controls_and_menus_are_refused_before_Initialize(string block)
+    {
+        var run = Run("Load MDIForm1", InitializeMarker, designerLines: block);
+        run.Errors.Should().ContainSingle().Which.Should().BeAssignableTo<NotImplementedException>()
+            .Which.Message.Should().Contain("controls and menus").And.Contain("#5313");
+        run.Printed.Should().BeEmpty();
+    }
+
+    [AvaloniaFact]
+    public void Saved_AutoShowChildren_False_is_refused_before_Initialize()
+    {
+        var run = Run("Load MDIForm1", InitializeMarker, designerLines: "   AutoShowChildren = 0");
+        run.Errors.Should().ContainSingle().Which.Should().BeAssignableTo<NotImplementedException>()
+            .Which.Message.Should().Contain("AutoShowChildren").And.Contain("#5313");
+        run.Printed.Should().BeEmpty();
+    }
+
+    [AvaloniaFact]
+    public void Setting_AutoShowChildren_is_refused()
+    {
+        var run = Run("""
+            Load MDIForm1
+            Debug.Print "loaded"
+            MDIForm1.AutoShowChildren = False
+            """);
+        run.Errors.Should().ContainSingle().Which.Should().BeAssignableTo<NotImplementedException>()
+            .Which.Message.Should().Contain("AutoShowChildren").And.Contain("#5313");
+        run.Printed.Should().Equal("loaded");
+    }
+
+    private const string InitializeMarker = """
+        Private Sub MDIForm_Initialize()
+            Debug.Print "unexpected initialize"
+        End Sub
+        """;
+
+    private const string UnloadEvents = """
+        Private Sub MDIForm_QueryUnload(Cancel As Integer, UnloadMode As Integer)
+            Debug.Print "QueryUnload|" & UnloadMode
+        End Sub
+        Private Sub MDIForm_Unload(Cancel As Integer)
+            Debug.Print "Unload"
+        End Sub
+        Private Sub MDIForm_Terminate()
+            Debug.Print "Terminate"
+        End Sub
+        """;
+
+    private sealed class Sink : IDeserializeErrorSink
+    {
+        public void LogError(string message) => throw new InvalidOperationException(message);
+    }
+
+    private sealed record FormRun(List<string> Printed, List<Exception> Errors);
+
+    private static FormRun Run(string? main, string events = "", string? designerLines = null, bool child = false,
+        Action<VBFormRuntime>? afterShow = null)
+    {
+        var project = new ProjectDefinition(VBProjectType.EXE, "P") { StartsAtSubMain = main is not null };
+        var source = """
+            VERSION 5.00
+            Begin VB.MDIForm MDIForm1
+               BackColor       =   &H8000000C&
+               Caption         =   "MDIForm1"
+               ClientHeight    =   3015
+               ClientLeft      =   120
+               ClientTop       =   465
+               ClientWidth     =   4560
+               LinkTopic       =   "MDIForm1"
+               StartUpPosition =   3  'Windows Default
+            End
+            Attribute VB_Name = "MDIForm1"
+            Attribute VB_GlobalNameSpace = False
+            Attribute VB_Creatable = False
+            Attribute VB_PredeclaredId = True
+            Attribute VB_Exposed = False
+            """.ReplaceLineEndings("\r\n");
+        if (designerLines is not null)
+            source = source.Replace("\r\nEnd\r\n", "\r\n" + designerLines + "\r\nEnd\r\n");
+        AddForm(source + "\r\n" + events);
+        if (child)
+            AddForm("""
+                VERSION 5.00
+                Begin VB.Form Form1
+                   Caption = "Form1"
+                   ClientWidth = 3000
+                   ClientHeight = 2000
+                   MDIChild = -1  'True
+                End
+                Attribute VB_Name = "Form1"
+                Private Sub Form_Initialize()
+                    Debug.Print "child Initialize"
+                End Sub
+                Private Sub Form_Load()
+                    Debug.Print "child Load"
+                End Sub
+                """);
+        if (main is not null)
+        {
+            var module = new ModuleDefinition(project, "Module1", ModuleKind.StandardModule);
+            module.UpdateCode(("Sub Main()\r\n" + main + "\r\nEnd Sub\r\n").ReplaceLineEndings("\r\n"));
+            project.AddModule(module);
+        }
+        else
+            project.StartupForm = project.Forms[0];
+
+        var run = new FormRun([], []);
+        void Faulted(VBWindowContext _, Exception error) => run.Errors.Add(error);
+        void RuntimeError(VBWindowContext _, VBRunTimeException error) => run.Errors.Add(error);
+        void CompileError(VBWindowContext _, VBCompileErrorException error) => run.Errors.Add(error);
+        VBDebugConsole.Output += run.Printed.Add;
+        VBWindowContext.Faulted += Faulted;
+        VBWindowContext.RunTimeError += RuntimeError;
+        VBWindowContext.CompileError += CompileError;
+        using var cancellation = new CancellationTokenSource();
+        try
+        {
+            var task = VBLoader.RunMadeProgram(project, cancellation.Token, out var window, null, commandLine: null, waitForForms: false);
+            Dispatcher.UIThread.RunJobs();
+            if (afterShow is not null)
+            {
+                afterShow(window!);
+                Dispatcher.UIThread.RunJobs();
+                cancellation.Cancel();
+                Dispatcher.UIThread.RunJobs();
+            }
+            task.IsCompleted.Should().BeTrue("the dispatcher has completed the fixture's run");
+            task.GetAwaiter().GetResult();
+        }
+        catch (NotImplementedException error)
+        {
+            run.Errors.Add(error);
+        }
+        finally
+        {
+            cancellation.Cancel();
+            Dispatcher.UIThread.RunJobs();
+            VBDebugConsole.Output -= run.Printed.Add;
+            VBWindowContext.Faulted -= Faulted;
+            VBWindowContext.RunTimeError -= RuntimeError;
+            VBWindowContext.CompileError -= CompileError;
+        }
+        return run;
+
+        void AddForm(string text)
+        {
+            var form = new FormDeserializer().Deserialize(project, text.ReplaceLineEndings("\r\n"), new Sink());
+            form.Should().NotBeNull();
+            project.AddForm(form!);
+        }
+    }
+}

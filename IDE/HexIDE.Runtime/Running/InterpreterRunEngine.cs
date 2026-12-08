@@ -341,8 +341,8 @@ public sealed class InterpreterRunEngine : IRunEngine, IDesignerRunEngine, IDisp
     };
 
     private string DescribeFault(Exception e) =>
-        RunErrorText.ForFault(e is MDIFormRunRefusal
-            ? new NotImplementedException(programHost.MDIFormNotImplemented, e)
+        RunErrorText.ForFault(e is MDIFormRunRefusal mdi
+            ? new NotImplementedException(mdi.Feature is { } feature ? $"{feature} (#5313)" : programHost.MDIFormNotImplemented, e)
             : e, programHost.NotImplementedYet);
 
     private sealed class Run(Func<Task<RunFailure?>> toEnd, Action end) : IEngineRun
