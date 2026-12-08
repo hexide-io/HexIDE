@@ -442,6 +442,35 @@ public sealed class Vb6ToolchainReplacementTests : IDisposable
         Directory.GetDirectories(directory).Should().BeEmpty();
     }
 
+    // The toolchain builds the project file it's given, which the IDE may write as a copy holding work not yet saved (#749),
+    // and leaves the project's own file alone.
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task The_toolchain_builds_and_repairs_the_project_file_it_is_given(bool dll)
+    {
+        if (dll) project.ProjectType = VBProjectType.OleDll;
+        var own = File.ReadAllBytes(project.AbsolutePath!);
+        var copy = Path.Combine(directory, "Copy.vbp");
+        File.WriteAllText(copy, "Type=Exe\r\nExeName32=\"Output.exe\"\r\n");
+        var compiler = new Compiler(ExePath);
+        string? built = null;
+        compiler.DuringBuild = path =>
+        {
+            built = path;
+            File.WriteAllText(path, "Type=Exe\r\nExeName32=\"Output.exe\"\r\nPath32=\"..\\x\"\r\n");
+        };
+
+        (await compiler.BuildAsync(project, copy, ExePath, _ => { }))!.ExitCode.Should().Be(0);
+
+        built.Should().Be(copy);
+        File.ReadAllBytes(project.AbsolutePath!).Should().Equal(own);
+        File.ReadAllText(ExePath).Should().Be("built by RunVb6Async 1");
+        // A staged build takes back the Path32 VB6 wrote into the file it built; one in place leaves it as VB6 wrote it.
+        File.ReadAllText(copy).Contains("Path32").Should().Be(dll);
+        Directory.GetDirectories(directory).Should().BeEmpty();
+    }
+
     [Fact]
     public async Task Staged_swap_failure_reports_error_and_cleans_up()
     {

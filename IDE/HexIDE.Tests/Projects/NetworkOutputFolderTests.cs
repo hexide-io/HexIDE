@@ -44,9 +44,9 @@ public sealed class NetworkOutputFolderTests : IDisposable
         });
         windows.ShowDialog(Arg.Any<IDialog>()).Returns(true);
         toolchain.IsInstalled.Returns(true);
-        toolchain.BuildAsync(Arg.Any<ProjectDefinition>(), Arg.Any<string>(), Arg.Any<Action<string>>()).Returns(call =>
+        toolchain.BuildAsync(Arg.Any<ProjectDefinition>(), Arg.Any<string>(), Arg.Any<string>(), Arg.Any<Action<string>>()).Returns(call =>
         {
-            touched.Add("build " + call.ArgAt<string>(1));
+            touched.Add("build " + call.ArgAt<string>(2));
             return Task.FromResult<ToolchainBuild?>(new ToolchainBuild(0, ""));
         });
         // The walk's reads. One on a test address is recorded and refused, so a walk that asked contacts nothing.

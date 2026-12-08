@@ -151,7 +151,7 @@ HexIDE.IDE.IProjectMaker.Toolchain.get -> HexIDE.IDE.IProjectToolchain?
 HexIDE.IDE.IProjectMaker.Unavailable(string! program) -> HexIDE.IDE.MakeRefusal?
 HexIDE.IDE.IProjectMaker.WrittenBeside(string! program) -> System.Collections.Generic.IReadOnlyList<string!>!
 HexIDE.IDE.IProjectToolchain
-HexIDE.IDE.IProjectToolchain.BuildAsync(HexIDE.Runtime.ProjectElements.ProjectDefinition! project, string! program, System.Action<string!>! keepRecovery) -> System.Threading.Tasks.Task<HexIDE.IDE.ToolchainBuild?>!
+HexIDE.IDE.IProjectToolchain.BuildAsync(HexIDE.Runtime.ProjectElements.ProjectDefinition! project, string! projectFile, string! program, System.Action<string!>! keepRecovery) -> System.Threading.Tasks.Task<HexIDE.IDE.ToolchainBuild?>!
 HexIDE.IDE.IProjectToolchain.Diagnostics(string! output, HexIDE.Runtime.ProjectElements.ProjectDefinition! project) -> System.Collections.Generic.IReadOnlyList<(string! Uri, HexIDE.Lsp.Messages.Diagnostic! Diagnostic)>!
 HexIDE.IDE.IProjectToolchain.IsInstalled.get -> bool
 HexIDE.IDE.IRunEngine
