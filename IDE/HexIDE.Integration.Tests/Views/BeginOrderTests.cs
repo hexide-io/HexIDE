@@ -6,7 +6,12 @@ using System.Text;
 using System.Text.RegularExpressions;
 using System.Threading.Tasks;
 using Avalonia;
+using Avalonia.Controls;
+using Avalonia.Headless;
 using Avalonia.Headless.XUnit;
+using Avalonia.Input;
+using Avalonia.Threading;
+using HexIDE.Controls;
 using HexIDE.Events;
 using HexIDE.IDE;
 using HexIDE.Localization;
@@ -79,6 +84,7 @@ public class BeginOrderTests
     private static readonly (string Prefix, string VbType)[] Classes =
     [
         ("Picture", "VB.PictureBox"), ("Frame", "VB.Frame"), ("Command", "VB.CommandButton"), ("Label", "VB.Label"),
+        ("ImageList", "MSComctlLib.ImageList"),
         ("Shape", "VB.Shape"), ("Image", "VB.Image"), ("Line", "VB.Line"), ("Timer", "VB.Timer"), ("mnu", "VB.Menu"),
         ("Text", "VB.TextBox"), ("RichTextBox", "RichTextLib.RichTextBox"), ("ProgressBar", "MSComctlLib.ProgressBar"),
         ("CommonDialog", "MSComDlg.CommonDialog"), ("UserControl", "Project1.UserControl1"),
@@ -116,8 +122,20 @@ public class BeginOrderTests
                         text.Append($"{p}Y1              =   {120 * n}\r\n{p}Y2              =   {120 * n}\r\n");
                         break;
                     case "VB.Timer":
+                    case "MSComctlLib.ImageList":
                     case "MSComDlg.CommonDialog":
                         text.Append($"{p}Left            =   {120 * n}\r\n{p}Top             =   {120 * n}\r\n");
+                        if (vbType == "MSComctlLib.ImageList")
+                        {
+                            text.Append($"{p}_ExtentX        =   1005\r\n{p}_ExtentY        =   1005\r\n");
+                            text.Append($"{p}BackColor       =   -2147483643\r\n{p}MaskColor       =   12632256\r\n");
+                            text.Append($"{p}_Version        =   393216\r\n");
+                        }
+                        else if (vbType == "MSComDlg.CommonDialog")
+                        {
+                            text.Append($"{p}_ExtentX        =   847\r\n{p}_ExtentY        =   847\r\n");
+                            text.Append($"{p}_Version        =   393216\r\n");
+                        }
                         break;
                     default:
                         if (vbType is not "VB.PictureBox")
@@ -215,11 +233,12 @@ public class BeginOrderTests
     [AvaloniaTheory]
     [InlineData("Picture1,Picture2,Frame1(Picture3,Picture4)")]
     [InlineData("Frame2(Picture6,Picture5,Command3),Command1,Picture2,Picture1,Frame1(Command2,Picture4,Picture3),Label2,Label1")]
-    [InlineData("Command1,Line1,Line2,Timer1")]
     [InlineData("Command1,Label1,mnuFile(mnuOpen,mnuExit),mnuHelp")]
     [InlineData("tbToolBar,brwWebBrowser,Timer1,Picture1(Label1),imlIcons")]
     [InlineData("Picture1(tbToolBar,Command1,imlIcons),Label1,imlOther")]
     [InlineData("Command1,imlIcons,mnuFile(mnuOpen),tbToolBar,mnuHelp")]
+    // #6536 did not measure carried siblings. Keep the original slots so a flush leaves this form clean.
+    [InlineData("Command1,Label1,Timer1,tbToolBar")]
     public void A_loaded_form_is_saved_in_the_order_it_was_read(string spec)
     {
         var (vm, form) = Open(spec);
@@ -233,9 +252,35 @@ public class BeginOrderTests
     [InlineData("LabelFirst,Command1,Command2,Frame1(Label2,Command3)", "LabelFirst,Frame1,Label2,Command3,Command2,Command1")]
     [InlineData("LabelA,Command1,LabelB,Command2,Shape1", "Shape1,LabelB,LabelA,Command2,Command1")]
     [InlineData("Line1,Image1,Command1", "Image1,Line1,Command1")]
-    public void Hand_ordered_controls_draw_in_separate_planes(string spec, string drawn)
+    // #6536, oracle PR #6548, i1–i3. Click where the Timer icon and button overlap.
+    [InlineData("Timer1,Command1", "Command1,Timer1", "Timer1")]
+    [InlineData("Command1,Timer1", "Timer1,Command1", "Command1")]
+    [InlineData("LabelA,Timer1,Command1", "LabelA,Command1,Timer1", "Timer1")]
+    public void Hand_ordered_controls_draw_in_separate_planes(string spec, string drawn, string? selectedAtTimer = null)
     {
-        var (vm, _) = Open(spec);
+        using var vm = Open(spec).Vm;
+
+        if (selectedAtTimer is not null)
+        {
+            var view = new FormEditView { DataContext = vm };
+            var window = new Window { Width = 800, Height = 600, Content = view };
+            window.Show();
+            try
+            {
+                Dispatcher.UIThread.RunJobs();
+                window.UpdateLayout();
+                AvaloniaHeadlessPlatform.ForceRenderTimerTick();
+                Dispatcher.UIThread.RunJobs();
+
+                var controls = view.FindControl<ControlsContainer>("ControlsContainer")!;
+                var timer = (ControlItem)controls.ContainerFromIndex(controls.Items.IndexOf(Find(vm, "Timer1")))!;
+                var point = timer.TranslatePoint(new Rect(timer.Bounds.Size).Center, window)!.Value;
+                window.MouseDown(point, MouseButton.Left);
+                window.MouseUp(point, MouseButton.Left);
+                vm.SelectedComponent?.Name.Should().Be(selectedAtTimer);
+            }
+            finally { window.Close(); }
+        }
 
         Drawn(vm).Should().Be(drawn);
     }
@@ -243,8 +288,16 @@ public class BeginOrderTests
     [AvaloniaTheory]
     [InlineData("LabelFirst,Command1,Command2,Frame1(Label2,Command3)", "Command1,Command2,Frame1(Command3,Label2),LabelFirst")]
     [InlineData("LabelA,Command1,LabelB,Command2,Shape1", "Command1,Command2,LabelA,LabelB,Shape1")]
-    [InlineData("Command1,Command2,Frame1(Command3,Label2),LabelFirst", "Command1,Command2,Frame1(Command3,Label2),LabelFirst")]
-    public async Task Hand_ordered_forms_stay_clean_until_a_code_edit_and_save_in_VB6_order(string spec, string saved)
+    [InlineData("Command1,Command2,Frame1(Command3,Label2),LabelFirst", "Command1,Command2,Frame1(Command3,Label2),LabelFirst",
+        null, "LabelFirst,Frame1,Label2,Command3,Command2,Command1")]
+    // #6536, oracle PR #6538, o1–o3, with the pasted Command3 set aside.
+    [InlineData("Command1,Label1,Timer1,Command2", "Command1,Timer1,Command2,Label1")]
+    [InlineData("Command1,Label1,ImageList1,Command2", "Command1,ImageList1,Command2,Label1", nameof(ControlLibraries.MSComctlLib))]
+    [InlineData("Command1,Label1,CommonDialog1,Command2", "Command1,CommonDialog1,Command2,Label1", nameof(ControlLibraries.MSComDlg))]
+    // Reasoned from o1: the Timer goes before Lines because Lines share the Label's windowless plane.
+    [InlineData("Command1,Line1,Line2,Timer1", "Command1,Timer1,Line1,Line2", null, "Line2,Line1,Timer1,Command1")]
+    public async Task Hand_ordered_forms_stay_clean_until_a_code_edit_and_save_in_VB6_order(
+        string spec, string saved, string? libraryName = null, string? drawn = null)
     {
         var dir = Path.Combine(Path.GetTempPath(), "hexide-begin-order-" + Guid.NewGuid().ToString("N"));
         Directory.CreateDirectory(dir);
@@ -253,9 +306,16 @@ public class BeginOrderTests
             var path = Path.Combine(dir, "Form1.frm");
             var source = Frm(spec, vb6Indexes: true).Replace("   ClientWidth     =   6000\r\n",
                 "   ClientWidth     =   6000\r\n   ScaleHeight     =   4500\r\n   ScaleWidth      =   6000\r\n");
+            var library = libraryName is null ? null : ControlLibraries.All.Single(l => l.Name == libraryName);
+            if (library is not null)
+                source = source.Replace("VERSION 5.00\r\n", $"VERSION 5.00\r\n{library.FormLine}\r\n");
             File.WriteAllText(path, source);
+            var original = File.ReadAllBytes(path);
             var projectPath = Path.Combine(dir, "P.vbp");
-            File.WriteAllText(projectPath, "Type=Exe\r\nForm=Form1.frm\r\nName=\"P\"\r\n");
+            var projectSource = "Type=Exe\r\nForm=Form1.frm\r\nName=\"P\"\r\n";
+            if (library is not null)
+                projectSource += library.ProjectLine + "\r\n";
+            File.WriteAllText(projectPath, projectSource);
             await using var owned = new RealComposition();
             var composition = owned.Composition;
             await composition.ProjectService.OpenProject(projectPath);
@@ -265,12 +325,12 @@ public class BeginOrderTests
 
             vm.HasComponentsNotInModel.Should().BeFalse();
             vm.IsModified.Should().BeFalse();
-            if (spec == saved)
-                Drawn(vm).Should().Be("LabelFirst,Frame1,Label2,Command3,Command2,Command1");
+            if (drawn is not null)
+                Drawn(vm).Should().Be(drawn);
             composition.EventBus.Publish(new ApplyAllUnsavedChangesEvent());
             composition.ProjectService.HasUnsavedChanges(form).Should().BeFalse();
             await composition.ProjectService.UnloadAllProjects();
-            File.ReadAllText(path).Should().Be(source, "closing an unedited form must not rewrite it");
+            File.ReadAllBytes(path).Should().Equal(original, "closing an unedited form must not rewrite it");
             await composition.ProjectService.OpenProject(projectPath);
             form = composition.ProjectManager.LoadedProjects.Single().Forms.Single();
             vm.Initialize(form);

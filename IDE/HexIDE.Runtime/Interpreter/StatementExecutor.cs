@@ -3439,7 +3439,7 @@ public partial class StatementExecutor : VB6Visitor<Task<ControlFlow>>, Debuggin
                 // A form's built-in property is its window's: `Me.Caption = "x"` (#822). One VB6's Form has is set as the bare
                 // name is, so a read-only one is VB6's compile error and one HexIDE lacks is not implemented (#995). Any
                 // other is set below, as a control's is.
-                if (vobj.ClassDef.Kind == InterpreterModuleKind.Form && FormMembers.IsMember(fieldName, out var formMember)
+                if (vobj.ClassDef.Kind == InterpreterModuleKind.Form && FormMembers.IsMember(vobj, fieldName, out var formMember)
                     && !formMember.IsMethod)
                 {
                     await interpreter.Loading((Form: vobj, Name: fieldName, Member: formMember, Value: value),
@@ -3448,7 +3448,7 @@ public partial class StatementExecutor : VB6Visitor<Task<ControlFlow>>, Debuggin
                 }
                 if (vobj.ClassDef.Kind == InterpreterModuleKind.Form
                     && string.Equals(variable.DeclaredAs, "Object", StringComparison.OrdinalIgnoreCase)
-                    && !FormMembers.IsMember(fieldName, out _))
+                    && !FormMembers.IsMember(vobj, fieldName, out _))
                     throw new VBRunTimeException(context, VBStandardError.ObjectDoesntSupportThisPropertyOrMethod);
                 variable = await interpreter.Loading((Form: vobj, Member: fieldName), static s => s.Form.BuiltInMembersFor(s.Member)) is { } formWindow
                     ? new Vb6Value(formWindow)
@@ -4159,8 +4159,13 @@ public partial class StatementExecutor : VB6Visitor<Task<ControlFlow>>, Debuggin
                 if (sink.Listener.Value is not VbObject listener || listener.Terminated)
                     continue;
                 if (listener.ClassDef.PrePass.Procedures.TryGetValue(sink.VarName + "_" + eventName, out var handler))
-                    await interpreter.RunProcedure(listener.ClassDef, handler, args, listener.InstanceEnv, sink.Listener, stmtFrames,
+                {
+                    IReadOnlyList<CallArg> handlerArgs = sink.ControlIndex is { } index
+                        ? [new CallArg(new Vb6Value(index), null), .. args]
+                        : args;
+                    await interpreter.RunProcedure(listener.ClassDef, handler, handlerArgs, listener.InstanceEnv, sink.Listener, stmtFrames,
                         isEntry: true);
+                }
             }
         }
         finally

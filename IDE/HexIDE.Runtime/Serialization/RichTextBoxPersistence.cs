@@ -24,7 +24,7 @@ public static class RichTextBoxPersistence
     [
         "BackColor", "BorderStyle", "Enabled", "HideSelection", "MultiLine", "ReadOnly", "ScrollBars", "MousePointer",
         "DisableNoScroll", "MaxLength", "BulletIndent", "Appearance", "RightMargin", "AutoVerbMenu", "OLEDragMode",
-        "OLEDropMode", "TextRTF", "Font"
+        "OLEDropMode", "TextRTF", "MouseIcon", "Font"
     ];
 
     // Saved own properties are carried, not offered as editable designer properties until modelled faithfully.

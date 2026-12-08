@@ -78,6 +78,13 @@ internal sealed class VBUserControl : Decorator, IModuleExecutionRoot
         await context.ControlEvent("UserControl_ReadProperties", [new Vb6Value(new UserControlPropertyBag(SavedProperties))]);
     }
 
+    // #6556: Initialize, ReadProperties and Resize raises are lost during load (oracle PR #6559).
+    internal void ConnectContainerEvents()
+    {
+        if (ambientForm is { } form && Context?.FormInstance is { } source)
+            source.AddSink(new EventSink(Vb6Value.NewObject(form), ambientName) { ControlIndex = VBProps.GetIndex(this) });
+    }
+
     private bool watchLoadedVisibility;
     internal bool LoadedAtRunTime => watchLoadedVisibility;
     internal void WatchLoadedVisibility() => watchLoadedVisibility = true;

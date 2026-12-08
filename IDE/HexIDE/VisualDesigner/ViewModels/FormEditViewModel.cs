@@ -516,10 +516,17 @@ public partial class FormEditViewModel : BaseEditorWindowViewModel
         {
             if (!contents.TryGetValue(container, out var list))
                 return;
-            // Nonvisual designer icons keep their slots: their plane is not measured by #1517.
-            var visual = list.Where(c => c.BaseClass.IsVisual).OrderBy(c => IsWindowless(c.BaseClass)).ToArray();
-            var at = 0;
-            var siblings = list.Select(c => c.BaseClass.IsVisual ? visual[at++] : c).ToArray();
+            // Nonvisual controls count as windowed (#6536, oracle PR #6538 for saves and #6548 for Timer stacking).
+            // Use the same stable plane order as FormSerializer.WriteChildren before reversing it for the canvas.
+            var siblings = list.OrderBy(c => IsWindowless(c.BaseClass)).ToArray();
+            if (container.PreservedChildSubtrees.Count > 0)
+            {
+                // Keep the previous slots beside carried blocks. The writer uses their file ordinals, and
+                // #6536 did not measure a hand-ordered form with carried siblings in that container.
+                var visual = siblings.Where(c => c.BaseClass.IsVisual).ToArray();
+                var at = 0;
+                siblings = list.Select(c => c.BaseClass.IsVisual ? visual[at++] : c).ToArray();
+            }
             foreach (var component in siblings.Reverse())
             {
                 if (!drawn.Add(component))

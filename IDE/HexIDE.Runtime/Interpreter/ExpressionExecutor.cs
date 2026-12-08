@@ -2095,7 +2095,7 @@ public partial class ExpressionExecutor : VB6Visitor<Task<object?>>
                 throw new VBRunTimeException(VBStandardError.ObjectDoesntSupportThisPropertyOrMethod);
             if (vobj.ClassDef.Kind == InterpreterModuleKind.Form
                 && string.Equals(variable.DeclaredAs, "Object", StringComparison.OrdinalIgnoreCase)
-                && !FormMembers.IsMember(memberName, out _))
+                && !FormMembers.IsMember(vobj, memberName, out _))
                 throw new VBRunTimeException(ctx, VBStandardError.ObjectDoesntSupportThisPropertyOrMethod);
             // A form's built-in members are its window's: `Me.Caption`, `Form1.Width` (#822). They come after the form's
             // own members, which VB6 refuses to let clash with them. Using one loads the form, as a control does.
@@ -2103,7 +2103,7 @@ public partial class ExpressionExecutor : VB6Visitor<Task<object?>>
             {
                 // A VB6 Form member HexIDE can't read is refused as not implemented: 438 is what VB6 says of a member the
                 // Form doesn't have, which this one does (#995). A method is the window's to call.
-                if (vobj.ClassDef.Kind == InterpreterModuleKind.Form && FormMembers.IsMember(memberName, out var formMember))
+                if (vobj.ClassDef.Kind == InterpreterModuleKind.Form && FormMembers.IsMember(vobj, memberName, out var formMember))
                 {
                     if (formMember.IsMethod)
                         return FormMembers.Call(vobj, memberName, await EvaluateMemberArgs(variable, memberName, MemberArgs(member)), RuntimeScale.IsLateBound(variable));

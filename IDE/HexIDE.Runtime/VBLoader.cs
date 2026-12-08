@@ -71,7 +71,7 @@ public class VBLoader
         // The form's own mouse events come from its client area, which is hit-tested only where it has a background: a
         // transparent one shows the form's BackColor through it (#974).
         canvas.Background = Avalonia.Media.Brushes.Transparent;
-        AttachedEvents.AttachFormMouse(canvas);
+        AttachedEvents.AttachFormMouse(canvas, windowContext);
         if (form is not null)
             AvaloniaInterop.ContainerMembers.Register(canvas, Vb6Value.NewObject(form));
         Menu menu = form?.FormWindow is Control ? new VBMenuBar() : new Menu();
@@ -493,15 +493,22 @@ public class VBLoader
     private static bool HasInWindowMenuBar(FormDefinition element, bool nativeMenus) =>
         HasMenuBar(element) && !nativeMenus;
 
-    internal static void RefuseMDIForm(FormDefinition definition)
+    internal static void CheckFormCanRun(FormDefinition definition)
     {
-        if (definition.RootVBTypeName == "VB.MDIForm")
-            throw new MDIFormRunRefusal();
+        if (AvaloniaInterop.MenuMembers.IsMdiChild(definition))
+            throw MDIFormRunRefusal.Child();
+        if (!MDIFormRootClass.IsRoot(definition.RootVBTypeName))
+            return;
+        var root = FormComponentOf(definition);
+        if (definition.Components.Count > 1 || root.PreservedChildSubtrees.Count > 0)
+            throw MDIFormRunRefusal.ControlsAndMenus();
+        if (root.GetPropertyOrDefault(MDIFormRootClass.UnsupportedAutoShowChildren))
+            throw MDIFormRunRefusal.AutoShowChildren();
     }
 
     private static VBFormRuntime DesktopWindow(FormDefinition definition)
     {
-        RefuseMDIForm(definition);
+        CheckFormCanRun(definition);
         var nativeMenus = FormNativeMenu.UseSystemMenuBar;
         var component = FormComponentOf(definition);
         var window = ((FormComponentClass)component.BaseClass).InstantiateWindow(component,
@@ -1329,7 +1336,6 @@ public class VBLoader
     public static VBProgram PrepareForm(FormDefinition element, VBWindowContext context, Action<Control> setContent,
         Debugging.IDebugGate? debugController, Func<FormDefinition, IFormView>? openForm, bool win64OnlySetOnWindows, OSPlatform? host = null)
     {
-        RefuseMDIForm(element);
         var program = new VBProgram(element, context, debugController, openForm, win64OnlySetOnWindows, host);
         setContent(SpawnComponents(element, context.ExecutionContext, context.InstanceEnv, context.StandardLibrary,
             context.FormInstance, program, context));

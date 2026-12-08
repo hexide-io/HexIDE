@@ -153,7 +153,10 @@ public sealed class ControlArrayGroup : ICSharpProxy, ICSharpPropertyBag
         if (control.Parent is null)
             parent.Children.Add(control);
         if (control is VBUserControl loaded)
+        {
             loaded.WatchLoadedVisibility();
+            loaded.ConnectContainerEvents();
+        }
     }
 
     // A new element of a menu control array, copied from the first as it stands, and placed in its menu after the

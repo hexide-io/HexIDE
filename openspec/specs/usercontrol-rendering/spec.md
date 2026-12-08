@@ -192,6 +192,27 @@ per control. InvisibleAtRuntime instances SHALL raise only Initialize, ReadPrope
 - **THEN** Initialize and ReadProperties run before Form_Load and Terminate runs on unload
 - **AND** Resize, Show and Hide do not run
 
+### Requirement: Placed UserControls SHALL deliver their own events to the form
+
+A placed project UserControl SHALL deliver its own events synchronously to its form's
+`<name>_<event>` handler from Form_Load on. An array element SHALL pass its Integer Index first.
+Raises during Initialize, ReadProperties or Resize as the control loads SHALL be lost, including
+during Load of an array element. Measured in VB6 SP6 native and p-code in
+[oracle PR #6559](https://github.com/hexide-io/HexIDE/pull/6559).
+
+#### Scenario: A placed UserControl raises an event as its form loads
+- **WHEN** the control raises its own event in Initialize, ReadProperties or Resize during load
+- **THEN** the form's handler does not run
+
+#### Scenario: Placed UserControls raise an event in Show
+- **WHEN** single controls and two array elements raise their own events in Show after Form_Load
+- **THEN** the form's handlers run synchronously in Show order before Form_Activate
+- **AND** the array handler receives each element's Index first
+
+#### Scenario: An array element raises an event after Load
+- **WHEN** a new array element raises its own event after Load has returned
+- **THEN** the form's handler runs synchronously with the new element's Index first
+
 ### Requirement: Form-hosted Ambient reads
 
 A running form-hosted UserControl SHALL read its container's BackColor, ForeColor and Font object,

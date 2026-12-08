@@ -47,7 +47,7 @@ public class PictureExportTests
     public void Clearing_a_picture_is_one_undoable_edit()
     {
         var form = StandInForms.CreateProjectWithForm("Project1").Forms[0];
-        var picture = new ComponentInstance(PictureBoxComponentClass.Instance, "Picture1");
+        var picture = new ComponentInstance(PictureHolderClass.Instance, "Picture1");
         form.UpdateComponents([..form.Components, picture]);
         var property = VBProperties.PictureProperty;
         var record = Record([0x42, 0x4d]);
@@ -211,5 +211,21 @@ public class PictureExportTests
         using var framed = FrxImageHelper.TryDecodeToAvaloniaBitmap(Record(bmp));
         framed.Should().NotBeNull();
         framed!.PixelSize.Should().Be(raw!.PixelSize);
+    }
+
+    // A control whose one property is Picture, in place of the provider's PictureBoxComponentClass (#3663).
+    private sealed class PictureHolderClass : IComponentClass
+    {
+        public static readonly PictureHolderClass Instance = new();
+        public string Name => "PictureBox";
+        public string VBTypeName => "VB.PictureBox";
+        public string ClassName => "PictureBox";
+        public ComponentRole Role => ComponentRole.Control;
+        public bool IsVisual => true;
+        public IReadOnlyList<PropertyClass> Properties { get; } = [VBProperties.PictureProperty];
+        public IReadOnlyDictionary<string, PropertyClass> PropertiesByName { get; } =
+            new Dictionary<string, PropertyClass>(StringComparer.OrdinalIgnoreCase) { [VBProperties.PictureProperty.Name] = VBProperties.PictureProperty };
+        public IReadOnlyList<EventClass> Events => [];
+        public IReadOnlyList<PropertyChange> ApplyDesignerConsequences(ComponentInstance instance, PropertyClass property) => [];
     }
 }

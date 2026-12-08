@@ -114,12 +114,12 @@ public class FormSerializer
             {
                 // #1517 / oracle PR #4518. Rendering uses the saved plane order even before a designer opens,
                 // so the load-time render baseline stays clean when that designer later flushes its order.
-                // Nonvisual icons and menus keep their slots; carried blocks retain their ordinal-based placement.
-                var visual = children.Where(c => c.BaseClass.IsVisual && c.BaseClass is not MenuComponentClass)
-                    .OrderBy(c => c.BaseClass is ComponentBaseClass { IsWindowless: true }).ToArray();
+                // Nonvisual controls count as windowed (#6536, oracle PR #6538), as in FormEditViewModel.DrawOrder.
+                // Menus keep their slots. Carried blocks retain their ordinal-based placement.
+                var controls = children.Where(c => c.BaseClass is not MenuComponentClass)
+                    .OrderBy(c => c.BaseClass is IDesignerComponent { IsWindowless: true }).ToArray();
                 var at = 0;
-                children = children.Select(c => c.BaseClass.IsVisual && c.BaseClass is not MenuComponentClass
-                    ? visual[at++] : c).ToList();
+                children = children.Select(c => c.BaseClass is MenuComponentClass ? c : controls[at++]).ToList();
             }
             var preserved = container.PreservedChildSubtrees;
             var before = CarriedOrder.ChildrenBefore(children.Count, preserved);
@@ -365,10 +365,12 @@ public class FormSerializer
         var inBox = instance.BaseClass as InBoxComponentClass;
         var userControl = instance.BaseClass as UserControlComponentClass;
         // StandardSize is a designer choice, never a .pag line (#1631, issuecomment-6426450412).
+        // UCInvis1 (#1631) drops Height, Width and TabIndex. The invisible extender has no Visible.
+        // Case u3 keeps Index and Tag, and u1 and u3 keep the control's own lines (#6564, oracle PR #6565).
         bool Omit(string name) => (instance.BaseClass is PropertyPageRootClass
             && name.Equals("StandardSize", StringComparison.OrdinalIgnoreCase)) || userControl is not null &&
             (userControl.Setting("InvisibleAtRuntime")
-                ? name.ToLowerInvariant() is not ("left" or "top" or "_extentx" or "_extenty")
+                ? name.ToLowerInvariant() is "height" or "width" or "tabindex" or "visible"
                 : name.Equals("TabIndex", StringComparison.OrdinalIgnoreCase) && !userControl.Setting("CanGetFocus", true)
                     && !userControl.Setting("ForwardFocus"));
         foreach (var prop in instance.BaseClass.Properties)
@@ -545,11 +547,11 @@ public class FormSerializer
 
     // A project UserControl's own run: the unedited lines after _ExtentY, as VB6 writes them after the extender's sorted
     // run and its extents (#5844). Until the control's bag can run WriteProperties (#4741), the order is the file's.
-    // An edited line, a line for a property HexIDE models, TabIndex, which the sorted run may omit, and a control that is
-    // invisible at run time, whose instance keeps only Left, Top and its extents, stay as the sorted run treats them.
+    // An edited line, a line for a property HexIDE models, and TabIndex, which the sorted run may omit,
+    // stay as the sorted run treats them.
     private static List<ComponentInstance.UnknownRawProperty> UserControlOwnRun(ComponentInstance instance)
     {
-        if (instance.BaseClass is not UserControlComponentClass userControl || userControl.Setting("InvisibleAtRuntime"))
+        if (instance.BaseClass is not UserControlComponentClass)
             return [];
         var extentY = instance.UnknownRawProperties.FindIndex(
             raw => raw.Name.Equals("_ExtentY", StringComparison.OrdinalIgnoreCase));

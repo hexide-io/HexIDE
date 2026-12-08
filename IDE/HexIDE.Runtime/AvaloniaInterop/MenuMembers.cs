@@ -179,7 +179,7 @@ internal static class MenuMembers
         string? caption = null, Control? added = null, int position = -1) =>
         ChangeBar(bar, bar.RowCount(changed, visible, caption, added, position));
 
-    private static bool IsMdiChild(ProjectElements.FormDefinition definition)
+    internal static bool IsMdiChild(ProjectElements.FormDefinition definition)
     {
         foreach (var property in VBLoader.FormComponentOf(definition).UnknownRawProperties)
         {
