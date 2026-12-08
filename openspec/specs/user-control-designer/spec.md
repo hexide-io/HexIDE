@@ -83,12 +83,20 @@ makes the command feel like it did something.
 ### Requirement: Placed UserControl file properties follow the control's settings
 
 Saving a form containing UserControls SHALL omit TabIndex for a CanGetFocus=False instance unless
-ForwardFocus=True. An InvisibleAtRuntime instance SHALL save only Left, Top, _ExtentX and _ExtentY.
+ForwardFocus=True. An InvisibleAtRuntime instance SHALL omit the extender's Height, Width, TabIndex
+and Visible, and retain its saved Index, Left, Tag, Top and extents. The control's own property lines
+SHALL follow the extents in their saved order
+([#6564](https://github.com/hexide-io/HexIDE/issues/6564), [oracle PR #6565](https://github.com/hexide-io/HexIDE/pull/6565)).
 Windowless siblings SHALL follow windowed siblings, retaining their relative order.
 
 #### Scenario: Saving an invisible instance
 - **WHEN** a loaded instance has InvisibleAtRuntime=True and saved extents
 - **THEN** its position and extents survive the save without Height, Width or TabIndex
+
+#### Scenario: Saving an invisible instance with an Index, Tag and own property
+- **WHEN** an InvisibleAtRuntime instance has `Index = 0` and `Tag = "t"` in the extender's lines
+  and `Shade = 4` after the extents
+- **THEN** saving retains Index and Tag in the extender's lines and Shade after the extents, as in case u3
 
 #### Scenario: Saving a windowless instance
 - **WHEN** a form containing a windowless UserControl is saved
