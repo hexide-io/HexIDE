@@ -70,11 +70,10 @@ public class OutlineToolViewModelTests
     public async Task Control_OpensDesignerWithResolvedComponentAndKeepsCaret(string name, bool array)
     {
         var form = StandInForms.CreateForm();
-        var control = new ComponentInstance(array ? OptionButtonComponentClass.Instance : CommandButtonComponentClass.Instance,
-            array ? "Option1" : "Command1");
+        var control = new ComponentInstance(StandInControlClass.Instance, array ? "Option1" : "Command1");
         if (array)
         {
-            var higher = new ComponentInstance(OptionButtonComponentClass.Instance, "Option1")
+            var higher = new ComponentInstance(StandInControlClass.Instance, "Option1")
                 .SetProperty(VBProperties.DesignIndexProperty, "2");
             control.SetProperty(VBProperties.DesignIndexProperty, "0");
             form.UpdateComponents([..form.Components, higher, control]);

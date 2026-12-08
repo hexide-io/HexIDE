@@ -171,8 +171,6 @@ A test that reaches the provider only at run time, through the application's com
 | `ViewModels/ObjectBrowserComponentLibraryTests.cs` | split |
 | `ViewModels/ObjectBrowserExtensionTests.cs` | split |
 | `ViewModels/ObjectBrowserInBoxMembersTests.cs` | split |
-| `ViewModels/OutlineToolViewModelTests.cs` | split |
-| `ViewModels/PictureExportTests.cs` | split |
 | `ViewModels/ProjectToolViewModelTests.cs` | split |
 | `ViewModels/RawPropertyRowsTests.cs` | split |
 | `ViewModels/ReadOnlyRegionReaderSeamTests.cs` | split |
