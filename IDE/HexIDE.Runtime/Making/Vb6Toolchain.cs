@@ -67,13 +67,14 @@ internal class Vb6Toolchain : IProjectToolchain
             : DefaultPaths.FirstOrDefault(File.Exists);
     }
 
-    public Task<ToolchainBuild?> BuildAsync(ProjectDefinition project, string program, Action<string> keepRecovery) =>
-        BuildAndPublishAsync(project, program, keepRecovery);
+    public Task<ToolchainBuild?> BuildAsync(ProjectDefinition project, string projectFile, string program,
+        Action<string> keepRecovery) =>
+        BuildAndPublishAsync(project, projectFile, program, keepRecovery);
 
     public IReadOnlyList<(string Uri, Diagnostic Diagnostic)> Diagnostics(string output, ProjectDefinition project) =>
         [.. ParseVb6Errors(output, project)];
 
-    private async Task<ToolchainBuild?> BuildAndPublishAsync(ProjectDefinition project, string destination,
+    private async Task<ToolchainBuild?> BuildAndPublishAsync(ProjectDefinition project, string projectFile, string destination,
         Action<string> keepRecovery)
     {
         string? staging = null;
@@ -81,25 +82,25 @@ internal class Vb6Toolchain : IProjectToolchain
         {
             var folder = Path.GetDirectoryName(destination)!;
             if (project.ProjectType != VBProjectType.EXE || !Directory.Exists(folder))
-                return await BuildInPlaceAsync(project, destination, keepRecovery);
+                return await BuildInPlaceAsync(project, projectFile, destination, keepRecovery);
 
-            var original = File.ReadAllBytes(project.AbsolutePath!);
+            var original = File.ReadAllBytes(projectFile);
             // /outdir writes AutoIncrementVer projects back and ActiveX outputs register in place
             // (oracle PR #4756, issue #4757). Those must keep building at their final location.
             if (Regex.IsMatch(System.Text.Encoding.Latin1.GetString(original),
                     @"^[\t ]*AutoIncrementVer[\t ]*=[\t ]*1[\t ]*\r?$", RegexOptions.Multiline | RegexOptions.IgnoreCase))
-                return await BuildInPlaceAsync(project, destination, keepRecovery);
+                return await BuildInPlaceAsync(project, projectFile, destination, keepRecovery);
 
             staging = Path.Combine(folder, ".hexide-vb6make-" + Guid.NewGuid().ToString("N"));
             Directory.CreateDirectory(staging);
             ToolchainBuild? outcome;
             try
             {
-                outcome = await RunVb6Async(project.AbsolutePath!, staging);
+                outcome = await RunVb6Async(projectFile, staging);
             }
             finally
             {
-                RestoreMakePath(project.AbsolutePath!, original);
+                RestoreMakePath(projectFile, original);
             }
             if (outcome?.ExitCode == 0)
             {
@@ -136,7 +137,7 @@ internal class Vb6Toolchain : IProjectToolchain
         }
     }
 
-    private async Task<ToolchainBuild?> BuildInPlaceAsync(ProjectDefinition project, string destination,
+    private async Task<ToolchainBuild?> BuildInPlaceAsync(ProjectDefinition project, string projectFile, string destination,
         Action<string> keepRecovery)
     {
         string? recovery = null;
@@ -162,7 +163,7 @@ internal class Vb6Toolchain : IProjectToolchain
         ToolchainBuild? outcome;
         try
         {
-            outcome = await RunVb6Async(project.AbsolutePath!, null);
+            outcome = await RunVb6Async(projectFile, null);
         }
         catch
         {

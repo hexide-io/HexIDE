@@ -169,10 +169,10 @@ public sealed class VBProgram : IFormProgram
         ExecutionContext = rootContext.ExecutionContext;
         // The project's Conditional Compilation Arguments, or vb6.exe's refusal of them before anything runs (#1112).
         var compilation = project is null ? null : CompilationConstants.ForProject(project, host, win64OnlySetOnWindows);
+        var hostedControls = project?.Modules.Where(m => m.Kind == ModuleKind.UserControl && m.FormPart is not null)
+            .Select(m => (m.Name, FormCodeText.WholeFile(m))).ToList();
         interpreter = new BasicInterpreter(rootContext.StandardLibrary, ExecutionContext, rootContext.RootEnv,
-            primaryCode, primaryName, additional, classModules.Concat(project?.Modules
-                .Where(m => m.Kind == ModuleKind.UserControl && m.FormPart is not null)
-                .Select(m => (m.Name, FormCodeText.WholeFile(m))) ?? []).ToList(), primaryKind, others, compilation)
+            primaryCode, primaryName, additional, classModules, primaryKind, others, compilation, hostedControls)
         {
             DebugController = debugController,
             Events = Events,
@@ -180,12 +180,7 @@ public sealed class VBProgram : IFormProgram
         };
         interpreter.BuiltIns.HoldFormsForMessageBox = () => new Dialogs.MessageBoxFormHold(loaded);
         if (project is not null)
-        {
             interpreter.SetAppInfo(AppInfo.FromProject(project));
-            foreach (var module in project.Modules.Where(m => m.Kind == ModuleKind.UserControl && m.FormPart is not null))
-                if (interpreter.Modules.TryGet(module.Name, out var controlTemplate))
-                    controlTemplate.HostedControl = true;
-        }
         VBLoader.DescribeProject(interpreter, project);
         interpreter.SeedFormNames();
         if (startup is null)

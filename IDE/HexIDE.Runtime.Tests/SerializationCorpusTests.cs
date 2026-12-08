@@ -288,7 +288,7 @@ public class SerializationCorpusTests
                     }
                 }
 
-                var diff = Differences(original, rendered);
+                var diff = Differences(ExpectedFormSave(original, label), rendered);
                 if (diff is null)
                 {
                     if (!failures.Contains(path)) report.AppendLine($"OK        {label}");
@@ -790,6 +790,57 @@ public class SerializationCorpusTests
     private static string TemplateRoot() => Environment.GetEnvironmentVariable("VB6_TEMPLATES")
         ?? @"C:\Program Files (x86)\Microsoft Visual Studio\VB98\Template";
 
+    private const string MoverListBoxLabel = "Controls/Mover ListBox.frm";
+
+    // VB6 SP6 at 96 dpi loads and saves both lists at 1230 twips (#6551, oracle PR #6552).
+    private static readonly Dictionary<string, (string Block, string Before, string After)[]> FormSaveExpectations =
+        new(StringComparer.Ordinal)
+        {
+            [MoverListBoxLabel] = [("lstAll", "1392", "1230"), ("lstSelected", "1392", "1230")],
+        };
+
+    private static string ExpectedFormSave(string source, string label)
+    {
+        if (!FormSaveExpectations.TryGetValue(label, out var expectations)) return source;
+
+        // Leave each line's original CR in place, so joining restores both LF and CRLF.
+        var lines = source.Split('\n');
+        foreach (var (block, before, after) in expectations)
+        {
+            var header = $@"^[ \t]*Begin[ \t]+VB\.ListBox[ \t]+{Regex.Escape(block)}[ \t]*\r?$";
+            var blocks = Enumerable.Range(0, lines.Length).Where(i => Regex.IsMatch(lines[i], header)).ToArray();
+            var location = $"{label}, VB.ListBox {block}";
+            if (blocks.Length != 1)
+                throw new InvalidOperationException($"Expected exactly one block for {location}, found {blocks.Length}.");
+
+            var depth = 1;
+            var heightLine = -1;
+            Group? height = null;
+            for (var i = blocks[0] + 1; i < lines.Length && depth > 0; i++)
+            {
+                var line = lines[i].Trim();
+                if (Regex.IsMatch(line, @"^Begin(?:Property)?[ \t]")) depth++;
+                else if (line is "End" or "EndProperty") depth--;
+                else if (depth == 1)
+                {
+                    var match = Regex.Match(lines[i], @"^[ \t]*Height[ \t]*=[ \t]*(?<value>[^\r]*?)[ \t]*\r?$");
+                    if (!match.Success) continue;
+                    if (height is not null)
+                        throw new InvalidOperationException($"Found more than one Height line in {location}.");
+
+                    heightLine = i;
+                    height = match.Groups["value"];
+                }
+            }
+
+            if (depth != 0 || height is null || height.Value != before)
+                throw new InvalidOperationException($"Expected a complete block with Height = {before} in {location}.");
+
+            lines[heightLine] = lines[heightLine].Remove(height.Index, height.Length).Insert(height.Index, after);
+        }
+        return string.Join('\n', lines);
+    }
+
     // #2459: the measured ActiveX EXE template save adds only this line. Keep the
     // expectation separate from the writer, so the corpus still detects any other change.
     private static string ExpectedProjectSave(string source)
@@ -799,6 +850,55 @@ public class SerializationCorpusTests
             return source;
         return source.Replace("Unattended=0\r\nThreadPerObject=0\r\n",
             "Unattended=0\r\nRetained=0\r\nThreadPerObject=0\r\n");
+    }
+
+    private static string MoverListBoxSource(string allHeight = "1392", string selectedHeight = "1392") => $"""
+        Begin VB.Form Probe
+           Begin VB.ListBox lstAll
+              Height      =  {allHeight}
+              BeginProperty Example
+                 Height = 1392
+              EndProperty
+           End
+           Begin VB.ListBox lstSelected
+              Height={selectedHeight}
+           End
+           Begin VB.ListBox lstOther
+              Height = 1392
+           End
+        End
+        """;
+
+    [Theory]
+    [InlineData("\n")]
+    [InlineData("\r\n")]
+    public void Expected_form_save_changes_only_the_measured_list_heights(string lineEnding)
+    {
+        var original = MoverListBoxSource().ReplaceLineEndings(lineEnding);
+        var expected = MoverListBoxSource("1230", "1230").ReplaceLineEndings(lineEnding);
+
+        ExpectedFormSave(original, MoverListBoxLabel).Should().Be(expected);
+    }
+
+    [Fact]
+    public void Expected_form_save_leaves_other_files_unchanged()
+    {
+        var original = MoverListBoxSource().ReplaceLineEndings("\r\n");
+
+        ExpectedFormSave(original, "Forms/Mover ListBox.frm").Should().Be(original);
+    }
+
+    [Theory]
+    [InlineData("Begin VB.ListBox lstSelected", "Begin VB.ListBox lstMissing")]
+    [InlineData("Begin VB.ListBox lstOther", "Begin VB.ListBox lstSelected")]
+    [InlineData("Height=1392", "Height=1230")]
+    [InlineData("Height=1392", "Height=1392\n      Height=1392")]
+    public void Expected_form_save_rejects_a_changed_template(string line, string replacement)
+    {
+        var original = MoverListBoxSource().ReplaceLineEndings("\n").Replace(line, replacement, StringComparison.Ordinal);
+        Action compare = () => ExpectedFormSave(original, MoverListBoxLabel);
+
+        compare.Should().Throw<InvalidOperationException>().WithMessage("*Controls/Mover ListBox.frm*lstSelected*");
     }
 
     [Fact]

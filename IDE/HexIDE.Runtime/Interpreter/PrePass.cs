@@ -35,6 +35,8 @@ public class PrePass : VB6BaseVisitor<object?>
 
     /// <summary>True for a class or a form: an object module, where VB6 refuses some Public members outright.</summary>
     public bool ObjectModule { get; init; }
+    /// <summary>True for a UserControl the program hosts. Its Enum still refuses a project value: no row measured one (#6510).</summary>
+    internal bool HostedControl { get; init; }
 
     public VbaBitness VbaBitness { get; init; }
 
@@ -68,8 +70,9 @@ public class PrePass : VB6BaseVisitor<object?>
             yield return member.ambiguousIdentifier().GetText();
     }
 
-    internal bool HasPendingEnumMember(string name) => DeferredEnums.Values.Any(p =>
-        p.Statement.enumerationStmt_Constant().Skip(p.First).Any(m => m.ambiguousIdentifier().GetText().Equals(name, StringComparison.OrdinalIgnoreCase)));
+    internal bool HasPendingEnumMember(string name, bool publicOnly = false) => DeferredEnums.Any(p =>
+        (!publicOnly || !PrivateEnums.Contains(p.Key)) && p.Value.Statement.enumerationStmt_Constant().Skip(p.Value.First)
+            .Any(m => m.ambiguousIdentifier().GetText().Equals(name, StringComparison.OrdinalIgnoreCase)));
 
     internal void DeferEnum(string enumName, string memberName)
     {
@@ -600,7 +603,8 @@ public class PrePass : VB6BaseVisitor<object?>
         // Evaluation is a SINGLE FORWARD WALK, and that is measured rather than convenient: VB6 refuses a
         // member that references a later member, and one that references a later Const, both with
         // "Constant expression required". Values naming project Consts complete that forward walk with
-        // the module's declarations, in the same source order.
+        // the module's declarations, in the same source order. A class's or a form's complete once, at the program's start,
+        // because VB6 reads them as constants of the project before any instance exists (#6510).
         var enumName = context.ambiguousIdentifier().GetText();
         DeclareModuleTypeName(enumName);
         var members = new Dictionary<string, long>(StringComparer.OrdinalIgnoreCase);
@@ -620,7 +624,7 @@ public class PrePass : VB6BaseVisitor<object?>
                     foldingMember = constName;
                     if (!TryFoldEnumValue(vs, enumName, members, out value))
                     {
-                        if (!ObjectModule && NamesProjectConstant(vs, enumName))
+                        if (!HostedControl && NamesProjectConstant(vs, enumName))
                             firstDeferred = memberIndex;
                         else
                             throw new VBCompileErrorException(

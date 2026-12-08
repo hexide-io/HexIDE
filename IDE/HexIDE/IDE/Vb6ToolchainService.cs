@@ -67,7 +67,7 @@ public class Vb6ToolchainService : IVb6ToolchainService
             return false;
         }
 
-        if (project.AbsolutePath is null)
+        if (project.AbsolutePath is not { } projectFile)
         {
             await windowManager.MessageBox(
                 _localization.GetString("Str.Vb6Toolchain.ProjectNotSaved"),
@@ -119,7 +119,7 @@ public class Vb6ToolchainService : IVb6ToolchainService
         IReadOnlyList<(string Uri, HexIDE.Lsp.Messages.Diagnostic Diagnostic)> diagnostics;
         try
         {
-            outcome = await toolchain.BuildAsync(project, exePath, path => recovery = path);
+            outcome = await toolchain.BuildAsync(project, projectFile, exePath, path => recovery = path);
             diagnostics = outcome is { ExitCode: not 0 } ? toolchain.Diagnostics(outcome.Output, project) : [];
         }
         catch (Exception ex)
