@@ -19,7 +19,8 @@ internal sealed class PanelPicture : ICSharpProxy, ICSharpPropertyBag
     internal bool SaveLayoutUnmeasured { get; init; }
 
     // Measured on an empty OLE container's DragIcon and MouseIcon (oracle PR #5333).
-    internal bool EmptyHandleMeasured { get; init; }
+    // Also measured on a form's empty MouseIcon, including after assignment (oracle PR #6477).
+    internal bool EmptyHandleMeasured { get; set; }
 
     /// <summary>The pixel size a PNG's IHDR declares, for one that doesn't decode (#4967); null for any other picture.</summary>
     private Avalonia.PixelSize? DeclaredSize { get; init; }

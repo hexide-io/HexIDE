@@ -2690,19 +2690,22 @@ public partial class StatementExecutor : VB6Visitor<Task<ControlFlow>>, Debuggin
     private async Task<bool> IsFormIconLet(VB6Parser.ImplicitCallStmt_InStmtContext target)
     {
         if (target.iCS_S_VariableOrProcedureCall() is { } bare)
-            return FormMembers.IsIcon(bare.GetText())
+            return FormMembers.IsIconProperty(bare.GetText())
                 && !interpreter.ExecutionContext.TryInspectVariable(currentEnv, bare.GetText(), out _)
                 && !currentModule.PrePass.Properties.ContainsKey(bare.GetText())
                 && FormMembers.TryBare(interpreter.ExecutionContext, currentEnv, bare.GetText(), out _, out _);
         if (target.iCS_S_MembersCall() is { } call
             && call.iCS_S_VariableOrProcedureCall() is { } lead
             && call.iCS_S_MemberCall() is [var member]
-            && !MemberHasArgs(member) && FormMembers.IsIcon(UdtFieldName(member)))
+            && !MemberHasArgs(member))
         {
+            var name = UdtFieldName(member);
+            if (!FormMembers.IsIconProperty(name))
+                return false;
             var (_, value) = await interpreter.ReadVariable(currentEnv, lead.GetText());
             return value.Value is VbObject { ClassDef.Kind: InterpreterModuleKind.Form } form
-                && !form.ClassDef.PrePass.Properties.ContainsKey("Icon")
-                && !form.InstanceEnv.TryGetVariableLocation("Icon", out _);
+                && !form.ClassDef.PrePass.Properties.ContainsKey(name)
+                && !form.InstanceEnv.TryGetVariableLocation(name, out _);
         }
         return false;
     }
@@ -2765,6 +2768,7 @@ public partial class StatementExecutor : VB6Visitor<Task<ControlFlow>>, Debuggin
             return value;   // ArrayStore refuses it
 
         // Form.Icon accepts a picture reference through Let too (#4603), without reading its native Handle.
+        // Form.MouseIcon takes the same path (#6401).
         if (await IsFormIconLet(context.implicitCallStmt_InStmt()))
             return value;
 
@@ -4617,9 +4621,10 @@ public partial class StatementExecutor : VB6Visitor<Task<ControlFlow>>, Debuggin
                             static s => ControlFont.Set(s.Form.BuiltInMembersFor("Font")!, s.Value));
                         return default;
                     }
-                    if (FormMembers.IsIcon(id))
+                    if (FormMembers.IsIconProperty(id))
                     {
-                        await interpreter.Loading((Form: form, Value: value), static s => FormMembers.WriteIcon(s.Form, s.Value));
+                        await interpreter.Loading((Form: form, Name: id, Value: value),
+                            static s => FormMembers.WriteIconProperty(s.Form, s.Name, s.Value));
                         return default;
                     }
                     if (id.Equals("ActiveControl", StringComparison.OrdinalIgnoreCase))
@@ -4973,9 +4978,10 @@ public partial class StatementExecutor : VB6Visitor<Task<ControlFlow>>, Debuggin
                 (setField, oldField) = await interpreter.ReadVariableAfter(targetObj.InstanceEnv, fieldName, setFieldNeed!);
             if (!setField)
             {
-                if (targetObj.ClassDef.Kind == InterpreterModuleKind.Form && FormMembers.IsIcon(fieldName))
+                if (targetObj.ClassDef.Kind == InterpreterModuleKind.Form && FormMembers.IsIconProperty(fieldName))
                 {
-                    await interpreter.Loading((Form: targetObj, Value: value), static s => FormMembers.WriteIcon(s.Form, s.Value));
+                    await interpreter.Loading((Form: targetObj, Name: fieldName, Value: value),
+                        static s => FormMembers.WriteIconProperty(s.Form, s.Name, s.Value));
                     return default;
                 }
                 // #4448 supplies Set Me.Font from a shared font. Other built-in object properties

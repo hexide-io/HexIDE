@@ -22,6 +22,9 @@ public class FormDeserializer
     internal static readonly PropertyClass<(double? Width, double? Height)> LoadedClientSizeProperty =
         new("(LoadedClientSize)", "A User form's client dimensions in twips at load.", PropertyCategory.Internal);
 
+    internal static readonly PropertyClass<bool> SavedMouseIconLineProperty =
+        new("(SavedMouseIconLine)", "The form's file declares MouseIcon.", PropertyCategory.Internal);
+
     internal readonly record struct LoadedPosition(double Twips, string Line, ComponentInstance Container);
 
     internal static readonly PropertyClass<IReadOnlyDictionary<string, LoadedPropertyComment>?> LoadedPropertyCommentsProperty =
@@ -350,6 +353,11 @@ public class FormDeserializer
             }
 
             var instance = new ComponentInstance(componentClass, serializedComponent.Name);
+            // A missing companion record drops the raw property below. The runtime still has to refuse a read of it, on a
+            // Form or an MDIForm (#6401, #6489).
+            if (parent is null
+                && serializedComponent.OrderedRawProperties.Any(p => p.Name.Equals("MouseIcon", StringComparison.OrdinalIgnoreCase)))
+                instance.SetProperty(SavedMouseIconLineProperty, true);
             if (componentClass is Components.InBox.StatusBarComponentClass)
             {
                 instance.SetProperty(Components.InBox.StatusBarComponentClass.SavedPanelsProperty, serializedComponent);
