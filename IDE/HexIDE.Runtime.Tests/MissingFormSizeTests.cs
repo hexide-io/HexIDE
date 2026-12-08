@@ -104,6 +104,11 @@ public class MissingFormSizeTests
     [InlineData("Segoe UI", 9, false, true, 285)]
     [InlineData(null, 8.25, false, false, 480)]
     [InlineData("Unlisted Font", 12, false, true, null)]
+    // #6540 records the row heights. The default Height in these fonts retains HexIDE's existing fallback.
+    [InlineData("Small Fonts", 6.75, false, true, null)]
+    [InlineData("Small Fonts", 5.25, false, true, null)]
+    [InlineData("Small Fonts", 3.75, false, true, null)]
+    [InlineData("Times New Roman", 18, false, true, null)]
     public void Missing_list_box_height_uses_its_effective_font_and_integral_height(
         string? family, double size, bool inherited, bool integral, int? height)
     {
