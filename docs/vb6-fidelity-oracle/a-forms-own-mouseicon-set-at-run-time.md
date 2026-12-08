@@ -71,7 +71,8 @@ it again. These rows use new instances of it:
   unmeasured, today naming #4597, which is closed; #6478 tracks it.
   - **Corrected 2026-12-08.** This bullet first said "LoadPicture loaded both cursor files as Type 3 pictures, 847
     wide". R9 and R10 can't support that, for the reason above. Reading `LoadPicture`'s result directly is #6478's
-    first step.
+    first step. It was measured on 2026-12-08, on
+    [LoadPicture of a cursor file, and the rest of a form's MouseIcon](loadpicture-of-a-cursor-file-and-the-rest-of-a-forms-mouseicon.md).
 
 **Not measured:**
 - what Windows draws over the form at MousePointer 99, with an icon, a cursor or an empty picture as the MouseIcon;
