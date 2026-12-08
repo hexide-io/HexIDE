@@ -487,3 +487,27 @@ A running AutoSize PictureBox SHALL fit an assigned bitmap plus its measured bor
 #### Scenario: Turning AutoSize on with a picture already present
 - **WHEN** code enables AutoSize with a picture already present
 - **THEN** the runtime refuses the unmeasured transition as not implemented before changing AutoSize
+
+### Requirement: Runtime Picture and DragIcon retain assigned Picture objects
+A PictureBox and an Image SHALL return the retained Picture object on each read for the cases below.
+The accepted kinds and DragIcon defaults are measured in [oracle PR #6578](https://github.com/hexide-io/HexIDE/pull/6578).
+
+#### Scenario: Setting Picture
+- **GIVEN** an Image or a PictureBox with AutoSize off
+- **WHEN** code sets Picture to a BMP, ICO, 1-bit cursor, JPEG or empty Picture from LoadPicture
+- **THEN** Picture returns the assigned object on consecutive reads
+- **AND** SavePicture observes the assigned object's existing save restrictions
+
+#### Scenario: Reading an untouched DragIcon
+- **GIVEN** the form file specifies no DragIcon for the control
+- **THEN** consecutive reads return the same empty Picture with Type, Width, Height and Handle all zero
+
+#### Scenario: Setting DragIcon
+- **WHEN** code sets DragIcon to an ICO, 1-bit cursor or empty Picture from LoadPicture
+- **THEN** consecutive reads return the assigned object
+- **AND** a BMP or JPEG assignment raises error 380 and keeps the previous object
+
+#### Scenario: Unmeasured DragIcon cases
+- **WHEN** code reads a DragIcon specified in the form file before a runtime assignment
+- **OR** code sets DragIcon to Nothing, a control, a class instance or a Variant
+- **THEN** the runtime refuses as not implemented and names #6531
