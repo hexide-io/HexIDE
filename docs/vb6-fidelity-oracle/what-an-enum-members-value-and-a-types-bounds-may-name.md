@@ -222,6 +222,22 @@ The probe was the same as above: one project per row, built native and p-code an
 
 **Not measured:** a Property Get or a Declare Function that takes a parameter; another module's Declare Sub that takes one; a parameterised procedure in a class's or a form's own module; a UserControl or PropertyPage.
 
+#### Another module reading a class's or a form's Enum (2026-12-08, #6510)
+
+The probe was the same, with the cross-check `M = vbRed` alone again giving 255. **Native and p-code agreed on every row.** `Class1` has `Enum E` with `M = K`, and `Module2` has `Public Const K = 5`. `Module1`'s `Sub Main` reads the member, and no `Class1` is made unless the row says so. Every value is a Long.
+
+| What `Module1` does | VB6 |
+|---|---|
+| reads `M` | 5 |
+| reads `E.M` | 5 |
+| declares `Const C = M + 1` at module level, then reads `C` | 6 |
+| declares `Dim d(M) As Long` at module level | `d` is 0 To 5 |
+| reads `M`, with `Enum E` in `Form1` instead, and `Form1` never loaded | 5 |
+| reads `M`, with `Class1`'s member `M = vbRed` and `Module2`'s `Public Const vbRed = 3` | 3 |
+| makes two `Class1`s, has each read `M` in a method, then reads `M` itself | 5, 5, 5 |
+
+**What the rows say:** the member is a constant of the project, not of an instance. Another module reads the value the class itself reads, before any instance exists, in a procedure and in a module-level `Const` or bound, and every instance reads the same value.
+
 ### A Type's array bounds
 
 | Field, in `Type T` in `Module1` | `LBound`, `UBound` |
