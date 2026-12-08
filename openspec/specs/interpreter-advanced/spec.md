@@ -104,6 +104,13 @@ surface is not advertised as compatible, and no part of it appears as planned wo
 - **THEN** the engine SHALL refuse it at load with the construct as typed and its line
 - **AND** the message reads `<construct> isn't part of VB6, VBA or VBScript, so this interpreter doesn't run it.`
 
+#### Scenario: An Optional parameter has a default in a procedure header
+- **WHEN** a typed `Optional` parameter has an explicit default in a procedure header, including `Property Get`,
+  `Property Let` and `Property Set`
+- **THEN** the variable initialiser check SHALL allow the default through to parsing
+
+The corpus report and interpreter reproduction are in [#6600](https://github.com/hexide-io/HexIDE/issues/6600).
+
 #### Scenario: Describing what the interpreter supports
 - **WHEN** the interpreter's language support is described
 - **THEN** it claims only the classic dialect family, and lists no extended-surface feature as planned
