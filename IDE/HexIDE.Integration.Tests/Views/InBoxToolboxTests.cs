@@ -169,7 +169,9 @@ public class InBoxToolboxTests
         box.BaseClass.Properties.Should().NotContain(p => p.Name == "TextRTF" || p.Name == "Font" || p.Name == "MultiLine" || p.Name == "Locked",
             "saved own properties are carried until their designer editing is faithful");
         var (text, bytes) = new FormSerializer().Serialize(form, "Form1.frm");
-        text.Should().Contain("Begin RichTextLib.RichTextBox RichTextBox1").And.NotContain("Text            =");
+        // The toolbox placement writes True in the saved block (in-box-controls-the-richtextbox.md).
+        text.Should().Contain("Begin RichTextLib.RichTextBox RichTextBox1").And.NotContain("Text            =")
+            .And.Contain("Enabled         =   -1  'True");
         System.Text.Encoding.ASCII.GetString(bytes!, 4, bytes!.Length - 4).Should().Be(
             "{\\rtf1\\ansi\\deff0{\\fonttbl{\\f0\\fnil\\fcharset0 MS Sans Serif;}}\r\n\\viewkind4\\uc1\\pard\\lang1033\\f0\\fs17 RichTextBox1\r\n\\par }\r\n");
     }

@@ -1,5 +1,6 @@
 using System.Buffers.Binary;
 using System.Globalization;
+using System.Runtime.CompilerServices;
 using System.Text;
 using HexIDE.Runtime.BuiltinTypes;
 using HexIDE.Runtime.Components;
@@ -12,6 +13,9 @@ public static class RichTextBoxPersistence
 {
     private static readonly Encoding Ansi = CodePagesEncodingProvider.Instance.GetEncoding(1252)!;
     private static readonly PropertyClass<string?> SeedRtf = new("(RichTextRTF)", "", PropertyCategory.Internal);
+    // Rebuilding a loaded box as a new instance, as paste does, drops this entry. The new box then saves
+    // VB6 SP6's default Enabled = -1 'True', which agrees with the value an omitted line loads as (#6384).
+    private static readonly ConditionalWeakTable<ComponentInstance, object> LoadedWithoutEnabled = new();
     private static readonly HashSet<string> BooleanProperties = new(StringComparer.OrdinalIgnoreCase)
     {
         "Enabled", "HideSelection", "MultiLine", "ReadOnly", "DisableNoScroll", "AutoVerbMenu"
@@ -28,6 +32,8 @@ public static class RichTextBoxPersistence
         || name.Equals("Locked", StringComparison.OrdinalIgnoreCase);
 
     public static void Seed(ComponentInstance instance, string text) => instance.SetProperty(SeedRtf, RtfDocument.FromText(text).Write());
+
+    internal static void MarkLoadedWithoutEnabled(ComponentInstance instance) => LoadedWithoutEnabled.Add(instance, new object());
 
     private static ComponentInstance.UnknownRawProperty? Raw(ComponentInstance instance, string name) =>
         instance.UnknownRawProperties.FirstOrDefault(p => p.Name.Equals(name, StringComparison.OrdinalIgnoreCase)) is
@@ -151,7 +157,7 @@ public static class RichTextBoxPersistence
                 }
                 else vb.WriteVerbatimProperty(name, raw.Lines.Select(line => citations.Cite(line, raw.Records)).ToList());
             }
-            else if (name == "Enabled")
+            else if (name == "Enabled" && !LoadedWithoutEnabled.TryGetValue(instance, out _))
                 vb.WriteProperty(name, typeof(bool), true);
         }
     }

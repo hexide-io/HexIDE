@@ -111,6 +111,18 @@ public class CarriedPasteTests
         "End\r\n" +
         "Attribute VB_Name = \"Form2\"\r\n";
 
+    private static string RichTextBoxForm(string enabled = "") =>
+        "VERSION 5.00\r\n" +
+        "Object = \"{3B7C8863-D78F-101B-B9B5-04021C009402}#1.2#0\"; \"RICHTX32.OCX\"\r\n" +
+        "Begin VB.Form Form1 \r\n" +
+        "   Begin RichTextLib.RichTextBox RichTextBox1 \r\n" +
+        "      Height          =   750\r\n" +
+        "      Width           =   1500\r\n" +
+        enabled +
+        "   End\r\n" +
+        "End\r\n" +
+        "Attribute VB_Name = \"Form1\"\r\n";
+
     private sealed class NullSink : IDeserializeErrorSink { public void LogError(string _) { } }
 
     private static (FormEditViewModel Vm, FormDefinition Form) Open(string source, byte[]? companion = null,
@@ -173,6 +185,13 @@ public class CarriedPasteTests
 
     private static int Count(string text, string what) => text.Split(what).Length - 1;
 
+    private static string SavedRichTextBox(string text, string name)
+    {
+        var parts = text.ReplaceLineEndings("\n").Split($"\n   Begin RichTextLib.RichTextBox {name} \n");
+        parts.Should().HaveCount(2);
+        return parts[1].Split("\n   End\n")[0];
+    }
+
     // The record each citation of the saved companion names, by the property citing it.
     private static List<(string Property, byte[] Record)> Cited(string text, byte[] companion)
     {
@@ -227,6 +246,51 @@ public class CarriedPasteTests
             "only the Begin line's name changes; Left, Top and Images stay as read");
         Cited(text, companion).Where(c => c.Property == "Picture").Should().HaveCount(2)
             .And.AllSatisfy(c => c.Record.Should().Equal(ListImageRecord));
+    }
+
+    [AvaloniaFact]
+    public void A_copied_RichTextBox_with_no_Enabled_line_writes_True_only_in_the_copy()
+    {
+        var (vm, form) = Open(RichTextBoxForm());
+        Select(vm, "RichTextBox1");
+        vm.CopySelectedControls();
+        vm.PasteControls();
+
+        var (text, _) = Save(vm, form, "Form1.frm");
+
+        SavedRichTextBox(text, "RichTextBox2").Should().Contain("Enabled         =   -1  'True"); // Oracle PR #6504, case 1.
+        // VB6 SP6 also writes True in the original. HexIDE keeps its missing line missing (#6384).
+        SavedRichTextBox(text, "RichTextBox1").Should().NotContain("Enabled");
+    }
+
+    [AvaloniaFact]
+    public void A_copied_disabled_RichTextBox_writes_False_in_both_boxes()
+    {
+        const string enabled = "      Enabled         =   0   'False";
+        var (vm, form) = Open(RichTextBoxForm(enabled + "\r\n"));
+        Select(vm, "RichTextBox1");
+        vm.CopySelectedControls();
+        vm.PasteControls();
+
+        var (text, _) = Save(vm, form, "Form1.frm");
+
+        // Both boxes keep the disabled value measured in oracle PR #6504, case 2.
+        SavedRichTextBox(text, "RichTextBox1").Should().Contain(enabled);
+        SavedRichTextBox(text, "RichTextBox2").Should().Contain(enabled);
+    }
+
+    [AvaloniaFact]
+    public void A_cut_RichTextBox_with_no_Enabled_line_writes_True_when_pasted()
+    {
+        var (vm, form) = Open(RichTextBoxForm());
+        Select(vm, "RichTextBox1");
+        vm.CutSelectedControls();
+        vm.PasteControls();
+
+        var (text, _) = Save(vm, form, "Form1.frm");
+
+        Count(text, "Begin RichTextLib.RichTextBox").Should().Be(1);
+        SavedRichTextBox(text, "RichTextBox1").Should().Contain("Enabled         =   -1  'True"); // Oracle PR #6504, case 3.
     }
 
     [AvaloniaFact]
