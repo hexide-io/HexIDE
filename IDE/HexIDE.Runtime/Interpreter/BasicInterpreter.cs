@@ -1176,30 +1176,69 @@ public partial class BasicInterpreter : IAntlrErrorListener<IToken>, IAntlrError
             {
                 NotImplementedException Unsupported() => new(
                     $"Enum {read.Enum}, member '{read.Member}': project name '{read.Name}' is not implemented (#4914)");
+                var standardReader = module.Kind == InterpreterModuleKind.Standard;
                 if (read.Qualified)
                 {
                     var parts = read.Name.Split('.');
                     var lead = parts[0];
+                    var member = parts[1];
+                    var inBoxContainer = parts.Length == 2 && VB6InBoxLibraries.IsContainer(lead);
+                    var deferredToProject = false;
                     foreach (var owner in Modules.All)
                     {
                         var standard = owner.Kind == InterpreterModuleKind.Standard;
                         var namedModule = standard && owner.Name.Equals(lead, StringComparison.OrdinalIgnoreCase);
                         var namedEnum = owner.PrePass.Enums.ContainsKey(lead);
                         if (!namedModule && !namedEnum) continue;
-                        if (module.Kind != InterpreterModuleKind.Standard) throw Unsupported();
+                        var hasTypeName = owner.PrePass.Enums.ContainsKey(member) || owner.PrePass.Types.ContainsKey(member);
+                        var missingModuleMember = namedModule && owner.PrePass.ModuleName(member) is null && !hasTypeName;
+                        if (!standardReader)
+                        {
+                            if (module.Kind == InterpreterModuleKind.Class && inBoxContainer && missingModuleMember)
+                                throw new VBCompileErrorException("Method or data member not found");
+                            throw Unsupported();
+                        }
                         // SP6 native/p-code measurements in #4762 (oracle PR #4818).
                         if (namedModule && lead.Equals("VBA", StringComparison.OrdinalIgnoreCase)
                             || namedEnum && lead.Equals("VBRUN", StringComparison.OrdinalIgnoreCase))
                             throw new VBCompileErrorException("Name conflicts with existing module, project, or object library");
-                        // Only a module named after a library Enum (VbCompareMethod) was measured. One named after another
-                        // library, such as VBRUN, is most likely VBA's name conflict too, but it isn't measured: refuse it.
-                        if (namedModule && !lead.Equals("VBRUN", StringComparison.OrdinalIgnoreCase)
-                            && owner.PrePass.ModuleName(parts[1]) is null
-                            && !owner.PrePass.Enums.ContainsKey(parts[1]) && !owner.PrePass.Types.ContainsKey(parts[1]))
+                        // From here on, SP6 native/p-code measurements in #4914 (oracle PRs #6509 and #6514).
+                        // A standard module named VBRUN is VBA's name conflict too (row Q5).
+                        if (namedModule && lead.Equals("VBRUN", StringComparison.OrdinalIgnoreCase))
+                            throw new VBCompileErrorException("Name conflicts with existing module, project, or object library");
+                        if (missingModuleMember)
                             throw new VBCompileErrorException("Method or data member not found");
-                        throw Unsupported();
+
+                        if (!inBoxContainer || ReferenceEquals(owner, module))
+                            throw Unsupported();
+                        var hasProjectValue = false;
+                        if (namedModule)
+                        {
+                            hasProjectValue = owner.PrePass.ModuleConsts.TryGetValue(member, out var projectConst) && projectConst.Public;
+                            if (owner.PrePass.Procedures.TryGetValue(member, out var procedure)
+                                && !procedure.IsPrivate && procedure.Parameters.Count == 0)
+                                throw new VBCompileErrorException(procedure.IsFunction
+                                    ? "Constant expression required" : "Expected Function or variable");
+                            if (!hasProjectValue && !hasTypeName && !owner.PrePass.PublicVariables.Contains(member)
+                                && !owner.PrePass.HasOtherModuleName(member)
+                                && !owner.PrePass.Enums.Keys.Any(name => !owner.PrePass.PrivateEnums.Contains(name)
+                                    && owner.PrePass.EnumMemberNames(name).Contains(member, StringComparer.OrdinalIgnoreCase)))
+                                throw new VBCompileErrorException("Method or data member not found");
+                        }
+                        else if (standard && !owner.PrePass.PrivateEnums.Contains(lead)
+                            && TryResolveQualifier(lead, out var qualifier)
+                            && ReferenceEquals(qualifier.EnumMembers, owner.PrePass.Enums[lead]))
+                        {
+                            hasProjectValue = owner.PrePass.Enums[lead].ContainsKey(member);
+                            if (!hasProjectValue && !owner.PrePass.EnumMemberNames(lead).Contains(member, StringComparer.OrdinalIgnoreCase))
+                                throw new VBCompileErrorException("Method or data member not found");
+                        }
+                        if (!hasProjectValue) throw Unsupported();
+                        module.PrePass.DeferEnum(read.Enum, read.Member);
+                        deferredToProject = true;
+                        break;
                     }
-                    if (read.Refusal is { } qualifiedRefusal) throw qualifiedRefusal;
+                    if (!deferredToProject && read.Refusal is { } qualifiedRefusal) throw qualifiedRefusal;
                     continue;
                 }
                 foreach (var other in Modules.All)
@@ -1214,7 +1253,7 @@ public partial class BasicInterpreter : IAntlrErrorListener<IToken>, IAntlrError
                     {
                         if (own && constant.Declaration.Start.TokenIndex >= module.PrePass.EnumDeclaredAt[read.Enum])
                             throw new VBCompileErrorException("Constant expression required");
-                        if (module.Kind == InterpreterModuleKind.Standard)
+                        if (standardReader)
                             module.PrePass.DeferEnum(read.Enum, read.Member);
                         else
                             throw Unsupported();
@@ -1223,18 +1262,55 @@ public partial class BasicInterpreter : IAntlrErrorListener<IToken>, IAntlrError
                     if (own && kind is not null
                         || !own && other.Kind == InterpreterModuleKind.Standard && other.PrePass.HasOtherModuleName(read.Name))
                     {
-                        if (module.Kind == InterpreterModuleKind.Standard
-                            && (other.PrePass.Procedures.TryGetValue(read.Name, out var procedure) && !procedure.IsFunction
-                                || !own && other.PrePass.DeclareSubs.Contains(read.Name)))
+                        if (standardReader && !own && other.PrePass.DeclareSubs.Contains(read.Name))
                             throw new VBCompileErrorException("Expected Function or variable");
+                        if (other.PrePass.Procedures.TryGetValue(read.Name, out var procedure))
+                        {
+                            if (standardReader)
+                            {
+                                if (HasRequiredParameter(procedure))
+                                    throw new VBCompileErrorException("Argument not optional");
+                                if (!procedure.IsFunction)
+                                    throw new VBCompileErrorException("Expected Function or variable");
+                                if (procedure.Parameters.All(p => p.Optional))
+                                    throw new VBCompileErrorException("Constant expression required");
+                            }
+                            else if (procedure.Parameters.Count == 0)
+                            {
+                                if (own)
+                                    throw new VBCompileErrorException("Circular dependencies between modules");
+                                if (module.Kind == InterpreterModuleKind.Class && !procedure.IsFunction)
+                                    throw new VBCompileErrorException("Expected Function or variable");
+                            }
+                        }
+                        if (own && other.PrePass.Declares.TryGetValue(read.Name, out var declare))
+                        {
+                            if (!declare.IsFunction && (standardReader || declare.Parameters.Count == 0))
+                                throw new VBCompileErrorException(HasRequiredParameter(declare)
+                                    ? "Argument not optional" : "Expected Function or variable");
+                            if (standardReader && declare.IsFunction && declare.Parameters.All(p => p.Optional))
+                                throw new VBCompileErrorException("Constant expression required");
+                        }
+                        if (standardReader)
+                        {
+                            if (!own && other.PrePass.Properties.TryGetValue(read.Name, out var property)
+                                && property.Get is { IsPrivate: false } getter && getter.Parameters.All(p => p.Optional))
+                                throw new VBCompileErrorException("Constant expression required");
+                            if (own && other.PrePass.Enums.Keys.Any(name =>
+                                other.PrePass.EnumDeclaredAt[name] > module.PrePass.EnumDeclaredAt[read.Enum]
+                                && other.PrePass.EnumMemberNames(name).Contains(read.Name, StringComparer.OrdinalIgnoreCase)))
+                                throw new VBCompileErrorException("Constant expression required");
+                        }
                         throw Unsupported();
                     }
                     foreach (var (name, members) in other.PrePass.Enums)
                         if (members.ContainsKey(read.Name))
                         {
-                            if (!own && module.Kind == InterpreterModuleKind.Standard
-                                && other.Kind == InterpreterModuleKind.Standard && !other.PrePass.PrivateEnums.Contains(name))
-                                module.PrePass.DeferEnum(read.Enum, read.Member);
+                            if (!own && standardReader && other.Kind == InterpreterModuleKind.Standard)
+                            {
+                                if (!other.PrePass.PrivateEnums.Contains(name))
+                                    module.PrePass.DeferEnum(read.Enum, read.Member);
+                            }
                             else
                                 throw Unsupported();
                         }
@@ -1266,6 +1342,9 @@ public partial class BasicInterpreter : IAntlrErrorListener<IToken>, IAntlrError
         foreach (var m in Modules.All)
             m.ModuleEnv.ProjectNames = ProjectNames.For(m, Modules.All);
     }
+
+    private static bool HasRequiredParameter(ProcedureInfo procedure) =>
+        procedure.Parameters.Any(p => !p.Optional && !p.ParamArray);
 
     /// <summary>The program-global <c>App</c> object, describing the project this program came from.</summary>
     public VbApp App { get; private set; } = new(AppInfo.None);
