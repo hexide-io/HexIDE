@@ -242,6 +242,7 @@ public sealed class VBAnimation : Control, ICSharpPropertyBag, ICustomHitTest
         var cancellation = seekCancellation = new CancellationTokenSource();
         var token = cancellation.Token;
         var previous = decoding;
+        var decodeTo = SeekDecode;
         decoding = Task.Run(async () =>
         {
             // The previous seek owns the clip until its background step ends.
@@ -249,15 +250,23 @@ public sealed class VBAnimation : Control, ICSharpPropertyBag, ICustomHitTest
             try
             {
                 token.ThrowIfCancellationRequested();
-                // A range that repeats comes back to its first frame each time: keep a copy, rather than decode up to it again.
-                if (markFirstFrame) clip.Mark(start, token);
-                clip.Frame(start, token);
+                decodeTo(clip, start, markFirstFrame, token);
             }
             catch (OperationCanceledException) { }
         });
         var landed = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
         Seeking = landed.Task;
         _ = PostSeekLanding(decoding, cancellation, seekGeneration, landed);
+    }
+
+    /// <summary>A seek's background step. Tests swap it for one that throws (#6502).</summary>
+    internal Action<AnimationClip, int, bool, CancellationToken> SeekDecode { get; set; } = DecodeTo;
+
+    private static void DecodeTo(AnimationClip clip, int start, bool markFirstFrame, CancellationToken cancel)
+    {
+        // A range that repeats comes back to its first frame each time: keep a copy, rather than decode up to it again.
+        if (markFirstFrame) clip.Mark(start, cancel);
+        clip.Frame(start, cancel);
     }
 
     private async Task PostSeekLanding(Task decode, CancellationTokenSource cancellation, int generation,
@@ -269,9 +278,17 @@ public sealed class VBAnimation : Control, ICSharpPropertyBag, ICustomHitTest
             try
             {
                 cancellation.Dispose();
+                // No VB code is on the stack here, so a decode's exception mustn't escape: thrown from a posted callback,
+                // it would end the IDE (#643). Log it, and show no frame (#6502).
+                var failure = decode.Exception?.GetBaseException();
+                if (failure is not null) Serilog.Log.Error(failure, "An Animation's seek to its start frame failed");
                 if (generation != seekGeneration) return;
                 seekCancellation = null;
-                decode.GetAwaiter().GetResult();
+                if (failure is not null)
+                {
+                    ClearFrame();
+                    return;
+                }
                 ShowFrame();
                 if (playAfterSeek && firstFrame < endFrame) timer.Start();
             }

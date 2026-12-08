@@ -11,6 +11,7 @@ using Avalonia.Input;
 using Avalonia.Media;
 using Avalonia.Media.Imaging;
 using Avalonia.Platform;
+using Avalonia.Threading;
 using HexIDE.Runtime.BuiltinControls;
 using HexIDE.Runtime.Interpreter;
 using HexIDE.Integration.Tests;
@@ -226,6 +227,34 @@ public class AnimationDrawingTests : WindowTestFixture
         await animation.Seeking;
 
         animation.LoadedClip.Should().BeNull();
+        animation.IsPlaying.Should().BeFalse();
+    });
+
+    // A decode's exception lands in a posted callback with no VB code on the stack, where escaping would end the IDE
+    // (#6502). The landing logs it and shows no frame.
+    [AvaloniaFact]
+    public Task A_seek_that_throws_shows_no_frame_and_keeps_the_exception_in() => WithNumberedClip(async animation =>
+    {
+        Play(animation, 1, 3, 3);
+        await animation.Seeking;
+        Draw(animation, 1, 2)[0].Should().Be(FrameColor(3));
+        animation.SeekDecode = (_, _, _, _) => throw new InvalidOperationException("a decode that fails");
+        Exception? escaped = null;
+        void OnUnhandled(object? sender, DispatcherUnhandledExceptionEventArgs args)
+        {
+            escaped = args.Exception;
+            args.Handled = true;
+        }
+        Dispatcher.UIThread.UnhandledException += OnUnhandled;
+        try
+        {
+            Play(animation, -1, 5, 9);
+            await animation.Seeking;
+        }
+        finally { Dispatcher.UIThread.UnhandledException -= OnUnhandled; }
+
+        escaped.Should().BeNull();
+        Draw(animation, 1, 2)[0].Should().Be(Colors.Lime);
         animation.IsPlaying.Should().BeFalse();
     });
 
