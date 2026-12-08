@@ -65,7 +65,8 @@ public sealed partial class VBListView
             return;
         var image = (ImageListImage)images.Images.Item(selector).Value!;
         image.TryGetProperty("Picture", out var picture);
-        using var bitmap = ToolbarImage.Decode((ImageListPictureObject)picture.Value!, images);
+        using var bitmap = ToolbarImage.Decode((ImageListPictureObject)picture.Value!, images, VBProps.GetPictureLimit(this));
+        if (bitmap is null) return;
         if (selected || ghosted)
         {
             using var buffer = bitmap.Lock();

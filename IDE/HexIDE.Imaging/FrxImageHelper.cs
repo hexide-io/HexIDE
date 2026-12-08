@@ -1,6 +1,8 @@
 using System;
 using System.IO;
+using Avalonia;
 using Avalonia.Media.Imaging;
+using SkiaSharp;
 
 namespace HexIDE.Imaging;
 
@@ -87,27 +89,81 @@ public static class FrxImageHelper
 
     /// <summary>
     /// Attempts to decode a blob as an Avalonia Bitmap.
-    /// Returns null for unknown/OLE blobs or on decoding failure.
+    /// Returns null for unknown/OLE blobs, on decoding failure, and for a picture with more than
+    /// <paramref name="maxPixels"/> pixels (#5461).
     /// </summary>
     /// <param name="png">
     /// Decode a PNG too. Only a picture in a run that takes RDCore's additions asks (#4967): the designer's own Load
     /// Picture refuses PNG, as VB6's does.
     /// </param>
-    public static Bitmap? TryDecodeToAvaloniaBitmap(byte[]? blob, bool png = false)
+    /// <param name="maxPixels">The most pixels to decode. The tight <see cref="PictureLimits.Preview"/> unless the caller asks.</param>
+    public static Bitmap? TryDecodeToAvaloniaBitmap(byte[]? blob, bool png = false, long maxPixels = PictureLimits.Preview) =>
+        Decode(blob, maxPixels, out var bitmap, png) == PictureDecodeOutcome.Decoded ? bitmap : null;
+
+    /// <summary>
+    /// Decodes a .frx picture record, or a bare picture, unless its header claims more than <paramref name="maxPixels"/>
+    /// pixels. Never throws.
+    /// </summary>
+    /// <param name="png">As for <see cref="TryDecodeToAvaloniaBitmap"/>.</param>
+    public static PictureDecodeOutcome Decode(byte[]? blob, long maxPixels, out Bitmap? bitmap, bool png = false)
     {
+        bitmap = null;
         if (blob == null || blob.Length == 0)
-            return null;
+            return PictureDecodeOutcome.Undecodable;
 
         var payload = PicturePayload(blob) ?? blob;
         var kind = DetectKind(payload);
         if (kind is not (FrxBlobKind.Bitmap or FrxBlobKind.Icon or FrxBlobKind.Jpeg or FrxBlobKind.Gif)
             && !(png && kind == FrxBlobKind.Png))
-            return null;
+            return PictureDecodeOutcome.Undecodable;
+        return DecodeImage(payload, maxPixels, out bitmap);
+    }
 
+    /// <summary>
+    /// Decodes image bytes, with no framing to peel and no check of their kind, unless their header claims more than
+    /// <paramref name="maxPixels"/> pixels. Never throws.
+    /// </summary>
+    public static PictureDecodeOutcome DecodeImage(byte[] image, long maxPixels, out Bitmap? bitmap)
+    {
+        bitmap = null;
+        // The size first, read from the header, so a picture over the limit is refused before any of its pixels are
+        // allocated. A small file can claim a huge picture, and a truncated one is still decoded at its full size (#5461).
+        if (DecodedSize(image) is not { } size)
+            return PictureDecodeOutcome.Undecodable;
+        if (PictureLimits.Exceeds(size, maxPixels))
+            return PictureDecodeOutcome.TooLarge;
         try
         {
-            using var stream = new MemoryStream(payload);
-            return new Bitmap(stream);
+            using var stream = new MemoryStream(image, writable: false);
+            bitmap = new Bitmap(stream);
+            return PictureDecodeOutcome.Decoded;
+        }
+        catch (Exception)
+        {
+            return PictureDecodeOutcome.Undecodable;
+        }
+    }
+
+    /// <summary>
+    /// The pixel size a decode of <paramref name="image"/> gives, or null when it can't be decoded. Nothing is allocated for
+    /// its pixels.
+    /// </summary>
+    /// <remarks>
+    /// The size comes from SkiaSharp's codec, the one Avalonia's <see cref="Bitmap"/> decodes with, which reads only the
+    /// header. So it can't differ from the size a decode allocates. A parser of our own could: a GIF's first frame, for
+    /// one, enlarges the picture past its logical screen.
+    /// </remarks>
+    public static PixelSize? DecodedSize(byte[] image)
+    {
+        if (image.Length == 0)
+            return null;
+        try
+        {
+            using var data = SKData.CreateCopy(image);
+            using var codec = SKCodec.Create(data);
+            return codec is null || codec.Info.Width <= 0 || codec.Info.Height <= 0
+                ? null
+                : new PixelSize(codec.Info.Width, codec.Info.Height);
         }
         catch (Exception)
         {

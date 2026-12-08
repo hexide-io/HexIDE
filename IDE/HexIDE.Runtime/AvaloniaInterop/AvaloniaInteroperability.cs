@@ -28,7 +28,8 @@ public static class AvaloniaInteroperability
     {
         var held = controlPictures.GetOrCreateValue(control);
         if (held.Value.Picture is null || !ReferenceEquals(held.Value.Bytes, bytes))
-            held.Value = (bytes, SSTabMembers.ControlPicture(bytes, png: VBProps.GetRDCoreAdditions(control)));
+            held.Value = (bytes, SSTabMembers.ControlPicture(bytes, png: VBProps.GetRDCoreAdditions(control),
+                limit: VBProps.GetPictureLimit(control)));
         return held.Value.Picture!;
     }
 
@@ -38,7 +39,7 @@ public static class AvaloniaInteroperability
         if (picture?.SaveLayoutUnmeasured != true) return;
         var held = controlPictures.GetOrCreateValue(control);
         if (!ReferenceEquals(held.Value.Bytes, bytes) || held.Value.Picture?.SaveLayoutUnmeasured != true)
-            held.Value = (bytes, new PanelPicture(picture.FileBytes) { SaveLayoutUnmeasured = true });
+            held.Value = (bytes, new PanelPicture(picture.FileBytes) { SaveLayoutUnmeasured = true, Limit = picture.Limit });
     }
 
     private static Dictionary<PropertyClass, List<IAvaloniaBinding>> bindingsByProperty = new();

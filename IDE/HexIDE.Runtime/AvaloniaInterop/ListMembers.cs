@@ -90,7 +90,7 @@ internal static class ListMembers
     private const string AssignToReadOnly = "Can't assign to read-only property";
 
     // What VB6 raises for a List(i) write below -1: E_OUTOFMEMORY, presumably the window refusing the insert.
-    private static readonly VBStandardError OutOfMemoryHResult = new(-2147024882, "Out of memory");
+    private static readonly VBStandardError OutOfMemoryHResult = VBStandardError.OutOfMemoryHResult;
 
     public static bool IsList(Control control) => control is ListBox or ComboBox;
 
