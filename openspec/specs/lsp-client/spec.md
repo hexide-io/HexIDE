@@ -2352,6 +2352,11 @@ anyway, so it is recorded rather than defended.
 - **AND** a decision covers only the declaration it was asked for: a changed artefact path or provider asks again
 - **AND** persistent grants are listed and resettable in Options
 
+#### Scenario: Reaching a grant below the Options viewport
+- **WHEN** the grants in Tools → Options → Workspace files extend below the viewport
+- **THEN** the page SHALL scroll vertically, including by mouse wheel, so every Reset button can be reached
+- **AND** the content SHALL stay within the pane's width so long workspace paths can wrap
+
 #### Scenario: Path and ownership protection
 - **WHEN** a declaration is absolute, drive-qualified, escapes via parent segments, or resolves outside the root through links
 - **THEN** the client refuses the write
