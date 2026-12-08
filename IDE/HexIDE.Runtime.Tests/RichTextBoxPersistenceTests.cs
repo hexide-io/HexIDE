@@ -38,7 +38,7 @@ public class RichTextBoxPersistenceTests
         var form = Load(Source("      MultiLine = -1\n      BorderStyle = 1\n      OLEDropMode = 2\n      ReadOnly = -1  'True\n      HideSelection = -1\n      BackColor = &H80000005&\n      BeginProperty Font {0BE35203-8F91-11CE-9DE3-00AA004BB851}\n         Name = \"MS Sans Serif\"\n         Size = 8.25\n         Charset = 0\n         Weight = 400\n         Underline = 0\n         Italic = 0\n         Strikethrough = 0\n      EndProperty"));
         var (text, _) = new FormSerializer().Serialize(form, "Form1.frm");
         text.Should().NotContain("MultiLine").And.NotContain("BorderStyle").And.NotContain("OLEDropMode").And.NotContain("HideSelection").And.NotContain("BackColor").And.NotContain("BeginProperty Font");
-        text.Should().Contain("      Enabled         =   -1  'True\r\n      ReadOnly        =   -1  'True\r\n      TextRTF");
+        text.Should().Contain("      ReadOnly        =   -1  'True\r\n      TextRTF").And.NotContain("Enabled");
     }
 
     [Theory]
@@ -72,12 +72,35 @@ public class RichTextBoxPersistenceTests
     }
 
     [Fact]
-    public void Minimal_block_writes_empty_RTF_and_Enabled_even_at_defaults()
+    public void Minimal_block_writes_empty_RTF_and_keeps_Enabled_absent()
     {
         var (text, companion) = new FormSerializer().Serialize(Load(Source("")), "Form1.frm");
-        text.Should().Contain("      Enabled         =   -1  'True\r\n      TextRTF         =   $\"Form1.frx\":0000\r\n");
+        // VB6 SP6 writes Enabled here (in-box-controls-the-richtextbox.md). HexIDE keeps the file's choice (#6384).
+        text.Should().Contain("      TextRTF         =   $\"Form1.frx\":0000\r\n").And.NotContain("Enabled");
         var expected = System.Text.Encoding.ASCII.GetBytes("{\\rtf1\\ansi\\ansicpg1252\\deff0\\deflang1033{\\fonttbl{\\f0\\fnil\\fcharset0 MS Sans Serif;}}\r\n\\viewkind4\\uc1\\pard\\f0\\fs17 \r\n\\par }\r\n");
         companion.Should().Equal([.. BitConverter.GetBytes(expected.Length), .. expected]);
+    }
+
+    [Fact]
+    public void A_box_loaded_without_Enabled_saves_the_same_text_twice_without_it()
+    {
+        var (first, companion) = new FormSerializer().Serialize(Load(Source("")), "Form1.frm");
+        var (second, _) = new FormSerializer().Serialize(Load(first, companion), "Form1.frm");
+
+        first.Should().NotContain("Enabled");
+        second.Should().Be(first);
+    }
+
+    [Theory]
+    [InlineData("-1  'True")]
+    [InlineData("0   'False")]
+    public void A_box_loaded_with_Enabled_keeps_its_line(string value)
+    {
+        // These are the explicit True and False rows recorded in #6384.
+        var line = "      Enabled         =   " + value;
+        var (text, _) = new FormSerializer().Serialize(Load(Source(line)), "Form1.frm");
+
+        text.Should().Contain(line + "\r\n");
     }
 
     [Fact]

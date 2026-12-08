@@ -1552,9 +1552,17 @@ RTF output, single-line TextRTF and selection paragraph insertion SHALL refuse.
 
 #### Scenario: Save a RichTextBox form
 - **WHEN** the recorded RichTextBox form is saved
-- **THEN** extents are recomputed and own properties follow the measured order, with Enabled and TextRTF always written
+- **THEN** extents are recomputed and own properties follow the measured order, with TextRTF always written and Enabled written unless the box was loaded without it
 - **AND** handwritten Locked is ignored; ReadOnly is the persisted spelling
 - **AND** TextRTF is a dollar-prefixed companion citation of a four-byte little-endian length and RTF bytes without a terminator
+
+#### Scenario: Re-save a RichTextBox loaded without Enabled
+- **WHEN** a form is saved with a RichTextBox loaded from a block that omitted Enabled
+- **THEN** the saved block omits Enabled, preserving the source file's choice ([#6384](https://github.com/hexide-io/HexIDE/issues/6384))
+
+#### Scenario: Save a pasted RichTextBox
+- **WHEN** a form is saved with a RichTextBox pasted from a copy or cut
+- **THEN** the pasted block writes the source's Enabled value, or True if the source block had no Enabled line ([#6384](https://github.com/hexide-io/HexIDE/issues/6384))
 
 #### Scenario: Load single-line text
 - **WHEN** a saved RichTextBox has MultiLine False and TextRTF containing several paragraphs
