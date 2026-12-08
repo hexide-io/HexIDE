@@ -904,6 +904,7 @@ added afterwards.
 - [The Procedure box's entries for a property's accessors (2026-11-18, #4783, design-time, IDE, SP6)](the-procedure-boxs-entries-for-a-propertys-accessors.md#the-procedure-boxs-entries-for-a-propertys-accessors-2026-11-18-4783-design-time-ide-sp6)
 - [The code window's Object and Procedure boxes follow the caret (2026-11-21, #936, design-time, IDE, SP6)](the-object-and-procedure-boxes-follow-the-caret.md#the-code-windows-object-and-procedure-boxes-follow-the-caret-2026-11-21-936-design-time-ide-sp6)
 - [Loading an element of a UserControl array (2026-11-16, #4337, SP6)](loading-an-element-of-a-usercontrol-array.md#loading-an-element-of-a-usercontrol-array-2026-11-16-4337-sp6)
+- [A form using a project UserControl's own members and events (2026-12-08, #6555, #6556, SP6)](a-form-using-a-project-usercontrols-own-members-and-events.md#a-form-using-a-project-usercontrols-own-members-and-events-2026-12-08-6555-6556-sp6)
 - [Write # and Input # (2026-10-23, #1521)](write--and-input.md#write--and-input--2026-10-23-1521)
 - [Make Project Group (2026-10-23, #746, design-time, IDE, release build)](make-project-group.md#make-project-group-2026-10-23-746-design-time-ide-release-build)
 - [What Make Project Group's Build writes (2026-11-21, #1515, IDE, SP6)](make-project-group.md#what-make-project-groups-build-writes-2026-11-21-1515-ide-sp6)
