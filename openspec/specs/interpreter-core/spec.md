@@ -1997,6 +1997,25 @@ SHALL retain existing behaviour, without inferring metrics for another dpi.
 - **WHEN** a Simple Combo in Arial 12 receives Height 1500, then Height 300, then Height 0
 - **THEN** its Height reads 1260 after each assignment, without error
 
+### Requirement: Loaded ListBox Height fits whole rows
+
+A plain ListBox directly on a form SHALL load and save its recorded Height according to the
+whole-row rule measured in VB6 SP6's IDE in [#6227](https://github.com/hexide-io/HexIDE/issues/6227).
+The rule applies to whole-twip heights of 150 or more with IntegralHeight enabled, 3D Appearance,
+zero Columns and MultiSelect, and a known font metric at normal weight without italics.
+
+#### Scenario: The rounded height does not fit whole rows
+
+- **WHEN** a qualifying ListBox loads a Height whose nearest whole pixel count (15 twips per pixel),
+  less four border pixels, does not fit a whole number of rows of at least one
+- **THEN** the loaded height is four pixels plus the whole rows that fit, with a minimum of one row
+- **AND** `Form_Load` reads that height and the next save writes it, as with 765 twips becoming 645 in MS Sans Serif 8.25
+
+#### Scenario: The rounded height fits whole rows
+
+- **WHEN** the rounded height less four border pixels fits exactly one or more whole rows
+- **THEN** `Form_Load` reads the original twips and the next save writes those exact twips, as with 254 in MS Sans Serif 8.25
+
 ### Requirement: Object array stores SHALL distinguish declarations from Variant values
 A Function returning Object(), Collection() or a project class array SHALL accept an array of objects through a
 Variant without inspecting the elements' classes. A Variant array such as `Array(1, 2)` SHALL raise error 13 at the
