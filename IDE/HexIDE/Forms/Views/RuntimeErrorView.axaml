@@ -6,7 +6,8 @@
              mc:Ignorable="d" d:DesignWidth="800" d:DesignHeight="450"
              x:DataType="viewModels:RuntimeErrorViewModel"
              Width="365"
-             Height="176"
+             MinHeight="176"
+             MaxHeight="480"
              Padding="11,18,11,11"
              x:Class="HexIDE.Forms.Views.RuntimeErrorView">
 
@@ -20,7 +21,9 @@
             <Button Grid.Column="6" Command="{CompiledBinding Help}" Content="{DynamicResource Str.Dialog.RuntimeError.Button.Help}" />
 
         </Grid>
-        <TextBlock TextWrapping="WrapWithOverflow" Text="{CompiledBinding ErrorText}" />
+        <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
+            <TextBlock TextWrapping="WrapWithOverflow" Text="{CompiledBinding ErrorText}" />
+        </ScrollViewer>
 
     </DockPanel>
 
