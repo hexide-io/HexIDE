@@ -73,17 +73,20 @@ public sealed class VBAnimation : Control, ICSharpPropertyBag, ICustomHitTest
         if (clip is null) return;
         frameBitmap ??= new WriteableBitmap(new PixelSize(clip.Width, clip.Height), new Vector(96, 96),
             PixelFormat.Bgra8888, AlphaFormat.Unpremul);
-        var pixels = (byte[])clip.Frames[CurrentFrame].Clone();
-        if (backStyle == 0)
-        {
-            var background = clip.Frames[0];
-            for (int i = 0; i < pixels.Length; i += 4)
-                if (pixels[i] == background[0] && pixels[i + 1] == background[1] && pixels[i + 2] == background[2])
-                    pixels[i + 3] = 0;
-        }
+        // A row at a time through one row's buffer, so showing a frame holds no second copy of it (#6471).
+        var pixels = clip.Frame(CurrentFrame);
+        var key = clip.BackgroundKey;
+        var row = new byte[clip.Width * 4];
         using (var buffer = frameBitmap.Lock())
-            for (int row = 0; row < clip.Height; row++)
-                Marshal.Copy(pixels, row * clip.Width * 4, buffer.Address + row * buffer.RowBytes, clip.Width * 4);
+            for (int y = 0; y < clip.Height; y++)
+            {
+                pixels.Slice(y * row.Length, row.Length).CopyTo(row);
+                if (backStyle == 0)
+                    for (int i = 0; i < row.Length; i += 4)
+                        if (row[i] == key.Blue && row[i + 1] == key.Green && row[i + 2] == key.Red)
+                            row[i + 3] = 0;
+                Marshal.Copy(row, 0, buffer.Address + y * buffer.RowBytes, row.Length);
+            }
         InvalidateVisual();
     }
 
@@ -203,9 +206,11 @@ public sealed class VBAnimation : Control, ICSharpPropertyBag, ICustomHitTest
         if (start != Math.Truncate(start) || end != Math.Truncate(end)) throw Unimplemented("fractional frame conversion");
         if (count < 0 && count != -1 || end < -1) throw Unimplemented("Play range");
         timer.Stop();
-        firstFrame = (int)Math.Min(start, clip.Frames.Count - 1);
-        endFrame = end == -1 ? clip.Frames.Count - 1 : (int)Math.Min(end, clip.Frames.Count - 1);
+        firstFrame = (int)Math.Min(start, clip.FrameCount - 1);
+        endFrame = end == -1 ? clip.FrameCount - 1 : (int)Math.Min(end, clip.FrameCount - 1);
         CurrentFrame = firstFrame;
+        // A range that repeats comes back to its first frame each time: keep a copy, rather than decode up to it again.
+        if (count != 1 && firstFrame < endFrame) clip.Mark(firstFrame);
         ShowFrame();
         repeats = count;
         if (firstFrame < endFrame) timer.Start();
