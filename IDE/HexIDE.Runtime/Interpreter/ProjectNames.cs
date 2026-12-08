@@ -25,6 +25,7 @@ namespace HexIDE.Runtime.Interpreter;
 /// <item>A member of another module's Public Enum reads as its Long, a class's Enum included, and from a class's and a
 /// form's code. A Private Enum's is not visible. Two modules' members of one name are ambiguous bare, and so is a member
 /// beside another module's Public variable. Assigning one is "Assignment to constant not permitted" (#889).</item>
+/// <item>A form's Public Enum member is visible before the form is loaded (#6510).</item>
 /// </list>
 /// <para>This is collection, not binding: the table is built from the pre-pass's lists of each module's Public names, and
 /// a name is related to its declaration only when the walk reads it, through the owner's own environment.</para>
@@ -55,9 +56,10 @@ internal sealed class ProjectNames
         }
         // A Public Enum's members, a class's as well as a standard module's (measured, #889). Each is the read-only slot its
         // module's pre-pass hoisted it into.
+        // This includes form modules (#6510).
         foreach (var owner in modules)
         {
-            if (ReferenceEquals(owner, reader) || owner.Kind is not (InterpreterModuleKind.Standard or InterpreterModuleKind.Class))
+            if (ReferenceEquals(owner, reader))
                 continue;
             foreach (var (enumName, members) in owner.PrePass.Enums)
                 if (!owner.PrePass.PrivateEnums.Contains(enumName))

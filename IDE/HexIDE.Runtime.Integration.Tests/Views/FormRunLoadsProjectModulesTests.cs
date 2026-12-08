@@ -122,6 +122,27 @@ public class FormRunLoadsProjectModulesTests
                 .EndWith("Cannot define a Public user-defined type within a private object module");
     }
 
+    // #6510 measured classes and forms. Hosted UserControls still take the existing refusals.
+    [AvaloniaTheory]
+    [InlineData("K", typeof(VBCompileErrorException), "Constant expression required (Enum E, member 'M': 'K')")]
+    [InlineData("vbRed", typeof(NotImplementedException), "Enum E, member 'M': project name 'vbRed' is not implemented (#4914)")]
+    public void A_UserControls_unmeasured_enum_reads_stay_refused(string expression, Type error, string message)
+    {
+        var form = ProjectWithForm(("Gauge", ModuleKind.UserControl));
+        var project = form.Owner;
+        var control = project.Modules.Single(m => m.Name == "Gauge");
+        control.UpdateFormPart(new FormDeserializer().Deserialize(project,
+            "VERSION 5.00\r\nBegin VB.UserControl Gauge\r\nClientWidth = 1200\r\nEnd\r\nAttribute VB_Name = \"Gauge\"\r\n",
+            NullSink.Instance)!);
+        control.UpdateCode("Private Const K = 5\r\nPrivate Const vbRed = 3\r\n"
+            + $"Private Enum E\r\nM = {expression}\r\nEnd Enum\r\n");
+
+        var load = () => new VBProgram(form, new VBWindowContext(new UserControlKeyTests.Library()), null, null);
+        var thrown = load.Should().Throw<Exception>().Which;
+        thrown.Should().BeOfType(error);
+        thrown.Message.Should().EndWith(message);
+    }
+
     [AvaloniaFact]
     public void AFormWithNoOtherModulesStillRuns()
     {
