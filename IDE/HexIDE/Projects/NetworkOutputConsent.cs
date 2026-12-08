@@ -65,7 +65,7 @@ public sealed class NetworkOutputConsent
             project = project.ToUpperInvariant();
             target = target.ToUpperInvariant();
         }
-        var kind = use == NetworkOutputUse.Run ? "network-output-run" : "network-output-make";
+        var kind = use == NetworkOutputUse.Run ? RunKind : MakeKind;
         return Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(string.Join("\0", kind, project, target))));
     }
 
@@ -79,7 +79,7 @@ public sealed class NetworkOutputConsent
         var key = Key(projectFile, folder, use);
         if (!granted.Add(key) && store is null)
             return;
-        store?.Value.RecordWorkspace(use == NetworkOutputUse.Run ? "network-output-run" : "network-output-make",
+        store?.Value.RecordWorkspace(use == NetworkOutputUse.Run ? RunKind : MakeKind,
             HexIDE.IO.LocalPath.FullPath(projectFile), key, HexIDE.IO.LocalPath.FullPath(folder));
     }
 
@@ -104,4 +104,49 @@ public sealed class NetworkOutputConsent
     }
 
     private bool Has(string key) => granted.Contains(key) || store?.Value.GetDecision(key) == ConsentDecisions.Allow;
+
+    /// <summary>
+    /// The IDE's own, kept in the profile. Make and Run with VB6 ask it, and Options lists and forgets its grants, so a
+    /// grant forgotten there asks again at the next Make or Run, with no restart (#6486). A second instance over the same
+    /// file would keep its own copy, allow what was forgotten, and write it back at its next grant.
+    /// </summary>
+    internal static NetworkOutputConsent Profile { get; } = InProfile();
+
+    /// <summary>
+    /// The grants kept in the profile, one for each project and folder, as the consent file holds them. A Yes to Run covers
+    /// Make, so a folder with both is listed once, as Run, and forgetting it forgets both. A grant held for this process
+    /// only isn't listed: only a test holds one.
+    /// </summary>
+    internal IReadOnlyList<KeptConsent> Kept()
+    {
+        if (store is null)
+            return [];
+        // Grouped by the paths' text alone, made comparable as Key makes them: nothing here asks where a folder leads.
+        string Comparable(string path) =>
+            OperatingSystem.IsWindows() ? Path.TrimEndingDirectorySeparator(path).ToUpperInvariant() : Path.TrimEndingDirectorySeparator(path);
+        return store.Value.Records
+            .Where(record => record.Decision == ConsentDecisions.Allow && record.Id is RunKind or MakeKind)
+            .GroupBy(record => (Project: Comparable(record.WorkspaceRoot ?? ""), Folder: Comparable(record.ArtifactPath ?? "")))
+            .Select(uses => new KeptConsent(
+                uses.Any(record => record.Id == RunKind) ? KeptConsentKind.Run : KeptConsentKind.Make,
+                uses.First().WorkspaceRoot ?? "", uses.First().ArtifactPath ?? "",
+                uses.Select(record => record.ManifestHash).ToList()))
+            .OrderBy(kept => kept.Owner, StringComparer.OrdinalIgnoreCase)
+            .ThenBy(kept => kept.Target, StringComparer.OrdinalIgnoreCase)
+            .ToList();
+    }
+
+    /// <summary>Forgets the grants <paramref name="keys"/> name, for this process and in the profile, so the next Make or
+    /// Run there asks again (#6486).</summary>
+    internal void Forget(IEnumerable<string> keys)
+    {
+        foreach (var key in keys)
+        {
+            granted.Remove(key);
+            store?.Value.Revoke(key);
+        }
+    }
+
+    private const string RunKind = "network-output-run";
+    private const string MakeKind = "network-output-make";
 }

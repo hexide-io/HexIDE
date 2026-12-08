@@ -120,6 +120,8 @@ public partial class OptionsViewModel : ObservableObject, IDialog
 
         // A leaf like any other page, so a reset there is committed on OK and forgotten on Cancel (#2073).
         RootNodes.Add(Leaf(new WorkspaceArtifactPageViewModel(_localization), "Str.LspArtifact.Title"));
+        // Beside it, what projects were allowed to do outside their folders, each forgettable the same way (#5984, #6486).
+        RootNodes.Add(Leaf(new ProjectConsentsPageViewModel(_localization), "Str.ProjectConsents.Title"));
         // Whether AI Chat may use each language server's tools, over the server's own entry (#4257).
         if (_serverChatTools is { } servers)
             RootNodes.Add(Leaf(new ServerChatToolsPageViewModel(_settings, servers, _localization), "Str.Options.Node.ServerChatTools"));

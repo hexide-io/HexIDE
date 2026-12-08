@@ -73,7 +73,7 @@ public sealed class SaveOutsideFolderTests : IDisposable
         try { Directory.Delete(root, recursive: true); } catch (IOException) { }
     }
 
-    private ProjectService Service(IUserSidecarService? sidecar = null)
+    private ProjectService Service(IUserSidecarService? sidecar = null, OutsideSaveConsent? consent = null)
     {
         var strings = Substitute.For<ILocalizationService>();
         strings.GetString(Arg.Any<string>()).Returns(call => call.Arg<string>() + " {0}");
@@ -87,7 +87,7 @@ public sealed class SaveOutsideFolderTests : IDisposable
         return new ProjectService(() => throw new InvalidOperationException("no new-project dialog"), windows, events, projects,
             Substitute.For<IRecentProjectsService>(), Substitute.For<IReferenceLibraryService>(), sidecar, new FileBaselineStore(),
             strings, Substitute.For<IHeaderRefresher>(), InBoxRegistry.Create(),
-            outsideSaves: new OutsideSaveConsent(() => new ConsentStore(ConsentFile)));
+            outsideSaves: consent ?? new OutsideSaveConsent(() => new ConsentStore(ConsentFile)));
     }
 
     private async Task<(ProjectService Service, ProjectDefinition Project)> Opened(IUserSidecarService? sidecar = null)
@@ -142,6 +142,36 @@ public sealed class SaveOutsideFolderTests : IDisposable
         await later.SaveProject(reopened, saveAs: false);
         asked.Should().ContainSingle();
         File.ReadAllText(Outside).Should().Contain("'util, third");
+    }
+
+    // #5984: Options forgets a kept Yes through the consent the service asks, so the next save asks again in this session,
+    // with no restart, and a grant for another file is untouched.
+    [Fact]
+    public async Task A_yes_forgotten_in_options_asks_again_at_the_next_save_and_leaves_other_grants()
+    {
+        var consent = new OutsideSaveConsent(() => new ConsentStore(ConsentFile));
+        var other = Path.Join(Common, "Other.bas");
+        consent.Grant(Path.GetFullPath(ProjectFile), other);
+        loaded.Clear();
+        var service = Service(consent: consent);
+        await service.OpenProject(ProjectFile);
+        var project = loaded.Single();
+        Module(project, "Util").UpdateCode("'util, first\r\n");
+        answers.Enqueue(MessageBoxResult.Yes);
+        await service.SaveProject(project, saveAs: false);
+        asked.Should().ContainSingle();
+
+        var page = new HexIDE.Forms.ViewModels.Options.ProjectConsentsPageViewModel(consent, new NetworkOutputConsent());
+        page.Grants.Should().HaveCount(2);
+        page.ForgetCommand.Execute(page.Grants.Single(grant => grant.Target.EndsWith("Util.bas", StringComparison.Ordinal)));
+        page.SaveToSettings();
+
+        Module(project, "Util").UpdateCode("'util, second\r\n");
+        await service.SaveProject(project, saveAs: false);
+
+        asked.Should().HaveCount(2, "the forgotten Yes is asked for again, in the same session");
+        File.ReadAllText(Outside).Should().Contain("'util, first", "the No this time leaves the file as it was");
+        consent.Allows(Path.GetFullPath(ProjectFile), other).Should().BeTrue("another file's grant is untouched");
     }
 
     // #5896: loading an absolute member must still use #5920's ordinary save consent path.

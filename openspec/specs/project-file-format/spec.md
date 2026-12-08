@@ -425,7 +425,9 @@ it.
 ### Requirement: A save SHALL ask before it writes a member outside its project's folder
 A save SHALL NOT write a member's file outside its project file's folder without the developer's consent, judged where each
 path leads once its links are followed (#5920). It SHALL ask, naming the files. A Yes SHALL be kept in the user's profile,
-never in the sidecar or the project file, which can come with a download. A No SHALL NOT be kept.
+never in the sidecar or the project file, which can come with a download. A No SHALL NOT be kept. Options SHALL list each
+kept Yes, with the project or group file it was given for and the file it covers, and the developer SHALL be able to
+forget it there, after which the next save of that file asks again (#5984).
 
 #### Scenario: Every member is inside the folder
 - **WHEN** a project whose members all lie in its folder is saved
@@ -473,6 +475,11 @@ never in the sidecar or the project file, which can come with a download. A No S
 #### Scenario: A carried file's editor with nothing to judge where it leads
 - **WHEN** a carried file's editor was opened with no write gate, so nothing decides whether its file may be written there, and it is saved
 - **THEN** nothing is written, the edit stays unsaved, and the developer is told why (#6015)
+
+#### Scenario: A kept Yes forgotten in Options
+- **WHEN** the developer forgets a kept Yes in Tools > Options > Outside project folders and chooses OK
+- **THEN** the next save that would write that file asks again, in the same session, and the other files' answers stay kept
+- **AND** choosing Cancel instead forgets nothing
 
 ### Requirement: A save SHALL NOT write a member outside this computer's own drives
 A save SHALL NOT write a member's file, a form's companion, or a project's or group's own file outside this computer's own
@@ -548,7 +555,9 @@ Make with VB6 and Make Project Group SHALL ask before anything touches it, and R
 program there and starting it from there (#5930). A No SHALL make, start and touch nothing there. A Yes SHALL be kept in
 the user's profile for that project file, folder and use, never in the sidecar or the project file, which a download can
 carry. A Yes to Run covers Make; a Yes to Make SHALL NOT cover Run, since whoever controls the folder can replace the
-program after it is made. Judging the folder SHALL ask that computer nothing.
+program after it is made. Judging the folder SHALL ask that computer nothing. Options SHALL list each kept Yes, one for
+each project and folder, and the developer SHALL be able to forget it there, after which Make and Run there ask again
+(#6486).
 
 #### Scenario: A downloaded project whose Path32 is a share
 - **WHEN** a project's `Path32` is `\\host\share\bin` and Make with VB6 is chosen
@@ -565,3 +574,8 @@ program after it is made. Judging the folder SHALL ask that computer nothing.
 #### Scenario: A local folder, or the project's own share
 - **WHEN** `Path32` names a folder on this computer, relative or absolute, or the project was opened from a share and `Path32` stays on it
 - **THEN** Make and Run with VB6 ask nothing new
+
+#### Scenario: A kept Yes forgotten in Options
+- **WHEN** the developer forgets a project's program folder in Tools > Options > Outside project folders and chooses OK
+- **THEN** the next Make with VB6 and the next Run with VB6 there ask again, in the same session, and other folders' answers stay kept
+- **AND** listing or forgetting it asks that folder's computer nothing
