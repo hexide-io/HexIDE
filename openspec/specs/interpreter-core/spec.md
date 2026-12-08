@@ -1573,6 +1573,11 @@ RTF output, single-line TextRTF and selection paragraph insertion SHALL refuse.
 - **AND** handwritten Locked is ignored; ReadOnly is the persisted spelling
 - **AND** TextRTF is a dollar-prefixed companion citation of a four-byte little-endian length and RTF bytes without a terminator
 
+#### Scenario: Save a RichTextBox carrying MouseIcon
+- **WHEN** a form is saved with a RichTextBox carrying a MouseIcon line
+- **THEN** the saved block SHALL write MouseIcon after TextRTF and before any Font block
+- **AND** the companion SHALL carry the MouseIcon record unchanged after the TextRTF record ([oracle PR #6577](https://github.com/hexide-io/HexIDE/pull/6577))
+
 #### Scenario: Re-save a RichTextBox loaded without Enabled
 - **WHEN** a form is saved with a RichTextBox loaded from a block that omitted Enabled
 - **THEN** the saved block omits Enabled, preserving the source file's choice ([#6384](https://github.com/hexide-io/HexIDE/issues/6384))
