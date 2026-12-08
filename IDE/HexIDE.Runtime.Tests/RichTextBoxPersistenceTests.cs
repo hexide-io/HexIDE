@@ -1,4 +1,5 @@
 using System.IO;
+using System.Text;
 using HexIDE.Runtime.Components;
 using HexIDE.Runtime.ProjectElements;
 using HexIDE.Runtime.Serialization;
@@ -69,6 +70,53 @@ public class RichTextBoxPersistenceTests
         var (text, companion) = new FormSerializer().Serialize(form, "Form1.frm");
         text.Should().Be(source);
         companion.Should().Equal(bytes);
+    }
+
+    // VB6 SP6 re-save cases m1, m2 and m3 in oracle PR #6577, recorded in #6571.
+    [Theory]
+    [InlineData("MousePointer TextRTF MouseIcon", true)]
+    [InlineData("MouseIcon MousePointer TextRTF", false)]
+    [InlineData("MouseIcon MousePointer Font TextRTF", false)]
+    public void MouseIcon_saves_after_TextRTF_and_before_Font(string inputOrder, bool textRecordFirst)
+    {
+        const string mousePointer = "      MousePointer    =   99";
+        const string font = "      BeginProperty Font {0BE35203-8F91-11CE-9DE3-00AA004BB851}\n"
+            + "         Name            =   \"Arial\"\n      EndProperty";
+        static string TextRtf(int offset) => $"      TextRTF         =   $\"Form1.frx\":{offset:X4}";
+        static string MouseIcon(int offset) => $"      MouseIcon       =   \"Form1.frx\":{offset:X4}";
+
+        var rtf = Encoding.ASCII.GetBytes("{\\rtf1\\ansi{\\fonttbl{\\f0 Arial;}}\\f0\\fs20 Text\\par}");
+        byte[] rtfRecord = [.. BitConverter.GetBytes(rtf.Length), .. rtf];
+        var iconRecord = MouseIconRecord();
+        var properties = new Dictionary<string, string>
+        {
+            ["MousePointer"] = mousePointer,
+            ["TextRTF"] = TextRtf(textRecordFirst ? 0 : iconRecord.Length),
+            ["MouseIcon"] = MouseIcon(textRecordFirst ? rtfRecord.Length : 0),
+            ["Font"] = font
+        };
+        var names = inputOrder.Split(' ');
+        var source = Source(string.Join("\n", names.Select(name => properties[name])));
+        byte[] inputCompanion = textRecordFirst ? [.. rtfRecord, .. iconRecord] : [.. iconRecord, .. rtfRecord];
+
+        var (text, companion) = new FormSerializer().Serialize(Load(source, inputCompanion), "Form1.frm");
+
+        var afterIcon = names.Contains("Font") ? font : "   End";
+        text.ReplaceLineEndings("\n").Should().Contain($"{mousePointer}\n{TextRtf(0)}\n{MouseIcon(rtfRecord.Length)}\n{afterIcon}\n");
+        companion.Should().Equal([.. rtfRecord, .. iconRecord]);
+    }
+
+    private static byte[] MouseIconRecord()
+    {
+        var icon = Convert.FromHexString(
+            "000001000100"                         // ICO header: one image
+            + "02021000010004007800000016000000"    // Entry: 2 by 2, 16 colours, 4 bits per pixel
+            + "28000000020000000400000001000400"    // Bitmap header: height includes the mask
+            + "000000000800000000000000000000001000000000000000"
+            + "00000000FFFFFF00" + new string('0', 14 * 8) // Palette: black and white, then unused entries
+            + "01000000100000000000000000000000"); // Pixel rows, then the opaque mask
+        return [.. BitConverter.GetBytes(24 + icon.Length), .. new Guid("0BE35204-8F91-11CE-9DE3-00AA004BB851").ToByteArray(),
+            .. "lt\0\0"u8, .. BitConverter.GetBytes(icon.Length), .. icon];
     }
 
     [Fact]
