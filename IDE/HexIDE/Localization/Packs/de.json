@@ -768,7 +768,7 @@
     "Str.Dialog.AddinRevoked.Later": "Später",
     "Str.Dialog.AddinConsent.Allow": "Zulassen",
     "Str.Dialog.ProcedureAttributes.Refused.Name": "Name: Für ein Mitglied, dessen Name kein einfacher Bezeichner ist, können noch keine Attribute geschrieben werden.",
-    "Str.Dialog.ProcedureAttributes.Refused.DescriptionControl": "Beschreibung: Außer Tabulatoren und Zeilenumbrüchen werden Steuerzeichen noch nicht unterstützt.",
+    "Str.Dialog.ProcedureAttributes.Refused.DescriptionControl": "Beschreibung: Dieses Steuerzeichen wird noch nicht unterstützt.",
     "Str.Dialog.ProcedureAttributes.Refused.DescriptionDoubleByte": "Beschreibung: Beschreibungen mit mehr als 127 Zeichen werden noch nicht unterstützt, wenn sie Zeichen außerhalb des ASCII-Zeichensatzes enthalten.",
     "Str.Dialog.ProcedureAttributes.Refused.DescriptionEscape": "Beschreibung: Diese Beschreibung enthält eine Escape-Sequenz, deren Bedeutung noch nicht durch Messungen geklärt ist. Sie kann daher noch nicht geändert werden.",
     "Str.Dialog.ProcedureAttributes.Refused.ProcedureId": "Prozedur-ID: Geben Sie einen Namen aus der Liste oder eine ganze Zahl von -2147483648 bis 0 ohne Leerzeichen oder Pluszeichen ein.",

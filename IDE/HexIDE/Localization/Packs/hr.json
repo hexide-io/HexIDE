@@ -1565,7 +1565,7 @@
     "Str.SystemColor.Infotext": "Tekst opisa alata",
     "Str.SystemColor.Infobk": "Opis alata",
     "Str.Dialog.ProcedureAttributes.Refused.Name": "Naziv: još nije moguće zapisati atribute člana čiji naziv nije jednostavan identifikator.",
-    "Str.Dialog.ProcedureAttributes.Refused.DescriptionControl": "Opis: kontrolni znakovi osim tabulatora i prijeloma redaka još nisu podržani.",
+    "Str.Dialog.ProcedureAttributes.Refused.DescriptionControl": "Opis: ovaj kontrolni znak još nije podržan.",
     "Str.Dialog.ProcedureAttributes.Refused.DescriptionDoubleByte": "Opis: opis dulji od 127 znakova koji sadrži znakove izvan skupa ASCII još nije podržan.",
     "Str.Dialog.ProcedureAttributes.Refused.DescriptionEscape": "Opis: ovaj opis sadrži izlazni niz čije značenje još nije provjereno, pa se zasad ne može promijeniti.",
     "Str.Dialog.ProcedureAttributes.Refused.ProcedureId": "ID procedure: unesite naziv s popisa ili cijeli broj od -2147483648 do 0 bez razmaka ili znaka plus.",

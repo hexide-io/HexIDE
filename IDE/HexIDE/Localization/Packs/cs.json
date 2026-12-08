@@ -1565,7 +1565,7 @@
     "Str.SystemColor.Infotext": "Text popisku",
     "Str.SystemColor.Infobk": "Popisek",
     "Str.Dialog.ProcedureAttributes.Refused.Name": "Název: atributy členu, jehož název není jednoduchý identifikátor, zatím nelze zapsat.",
-    "Str.Dialog.ProcedureAttributes.Refused.DescriptionControl": "Popis: jiné řídicí znaky než tabulátory a zalomení řádků zatím nejsou podporovány.",
+    "Str.Dialog.ProcedureAttributes.Refused.DescriptionControl": "Popis: tento řídicí znak zatím není podporován.",
     "Str.Dialog.ProcedureAttributes.Refused.DescriptionDoubleByte": "Popis: popis delší než 127 znaků, který obsahuje znaky mimo ASCII, zatím není podporován.",
     "Str.Dialog.ProcedureAttributes.Refused.DescriptionEscape": "Popis: tento popis obsahuje escape sekvenci, jejíž význam ještě nebyl ověřen, takže jej zatím nelze změnit.",
     "Str.Dialog.ProcedureAttributes.Refused.ProcedureId": "ID procedury: zadejte název ze seznamu nebo celé číslo od -2147483648 do 0 bez mezer a znaménka plus.",

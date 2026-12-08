@@ -776,7 +776,7 @@
     "Str.Dialog.AddProcedure.Cancel": "取消(_C)",
     "Str.Dialog.AddProcedure.Title": "新增程序",
     "Str.Dialog.ProcedureAttributes.Refused.Name": "名稱：目前還無法為名稱並非簡單識別碼的成員寫入屬性。",
-    "Str.Dialog.ProcedureAttributes.Refused.DescriptionControl": "描述：目前還不支援定位字元和換行字元以外的控制字元。",
+    "Str.Dialog.ProcedureAttributes.Refused.DescriptionControl": "描述：目前還不支援此控制字元。",
     "Str.Dialog.ProcedureAttributes.Refused.DescriptionDoubleByte": "描述：目前還不支援超過 127 個字元且含有非 ASCII 字元的描述。",
     "Str.Dialog.ProcedureAttributes.Refused.DescriptionEscape": "描述：此描述包含含義尚未驗證的逸出序列，因此目前無法變更。",
     "Str.Dialog.ProcedureAttributes.Refused.ProcedureId": "程序識別碼：請輸入清單中的名稱，或輸入 -2147483648 到 0 之間的整數。請勿輸入空格或加號。",

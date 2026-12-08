@@ -781,7 +781,7 @@
     "Str.Dialog.AddProcedure.Cancel": "إلغاء",
     "Str.Dialog.AddProcedure.Title": "إضافة إجراء",
     "Str.Dialog.ProcedureAttributes.Refused.Name": "الاسم: لا يمكن بعد كتابة سمات عضو اسمه ليس معرّفًا بسيطًا.",
-    "Str.Dialog.ProcedureAttributes.Refused.DescriptionControl": "الوصف: محارف التحكم غير علامات الجدولة وفواصل الأسطر غير مدعومة بعد.",
+    "Str.Dialog.ProcedureAttributes.Refused.DescriptionControl": "الوصف: محرف التحكم هذا غير مدعوم بعد.",
     "Str.Dialog.ProcedureAttributes.Refused.DescriptionDoubleByte": "الوصف: لا يُدعم بعد وصف يزيد طوله على 127 محرفًا ويتضمن محارف خارج نطاق ASCII.",
     "Str.Dialog.ProcedureAttributes.Refused.DescriptionEscape": "الوصف: يتضمن هذا الوصف تسلسل هروب لم يُختبر معناه بعد، لذا لا يمكن تغييره حاليًا.",
     "Str.Dialog.ProcedureAttributes.Refused.ProcedureId": "معرّف الإجراء: أدخل اسمًا من القائمة أو عددًا صحيحًا من -2147483648 إلى 0، من دون مسافات أو علامة الجمع.",

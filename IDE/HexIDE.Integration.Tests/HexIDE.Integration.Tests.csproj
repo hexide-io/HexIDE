@@ -25,6 +25,7 @@
     </ItemGroup>
     <ItemGroup>
         <Compile Include="..\HexIDE.Tests\Infrastructure\ProviderTestSort.cs" Link="Infrastructure\ProviderTestSort.cs" />
+        <Compile Include="..\HexIDE.Tests\Infrastructure\ProcedureDescriptionOracle.cs" Link="Infrastructure\ProcedureDescriptionOracle.cs" />
     </ItemGroup>
 
     <ItemGroup>

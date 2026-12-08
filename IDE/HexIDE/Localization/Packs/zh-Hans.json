@@ -776,7 +776,7 @@
     "Str.Dialog.AddProcedure.Cancel": "取消(_C)",
     "Str.Dialog.AddProcedure.Title": "添加过程",
     "Str.Dialog.ProcedureAttributes.Refused.Name": "名称：尚不能为名称不是简单标识符的成员写入属性。",
-    "Str.Dialog.ProcedureAttributes.Refused.DescriptionControl": "说明：暂不支持制表符和换行符以外的控制字符。",
+    "Str.Dialog.ProcedureAttributes.Refused.DescriptionControl": "说明：暂不支持此控制字符。",
     "Str.Dialog.ProcedureAttributes.Refused.DescriptionDoubleByte": "说明：暂不支持超过 127 个字符且含有非 ASCII 字符的说明。",
     "Str.Dialog.ProcedureAttributes.Refused.DescriptionEscape": "说明：此说明包含含义尚未验证的转义序列，因此暂时无法修改。",
     "Str.Dialog.ProcedureAttributes.Refused.ProcedureId": "过程 ID：请输入列表中的名称，或输入 -2147483648 到 0 之间的整数。请勿输入空格或加号。",

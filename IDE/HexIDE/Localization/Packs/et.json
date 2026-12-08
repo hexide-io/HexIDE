@@ -1565,7 +1565,7 @@
     "Str.SystemColor.Infotext": "Kohtspikri tekst",
     "Str.SystemColor.Infobk": "Kohtspikker",
     "Str.Dialog.ProcedureAttributes.Refused.Name": "Nimi: veel ei saa kirjutada sellise liikme atribuute, mille nimi pole lihtne identifikaator.",
-    "Str.Dialog.ProcedureAttributes.Refused.DescriptionControl": "Kirjeldus: muid juhtmärke peale tabeldusmärkide ja reavahetuste veel ei toetata.",
+    "Str.Dialog.ProcedureAttributes.Refused.DescriptionControl": "Kirjeldus: seda juhtmärki veel ei toetata.",
     "Str.Dialog.ProcedureAttributes.Refused.DescriptionDoubleByte": "Kirjeldus: üle 127 märgi pikkust kirjeldust, mis sisaldab ASCII-väliseid märke, veel ei toetata.",
     "Str.Dialog.ProcedureAttributes.Refused.DescriptionEscape": "Kirjeldus: kirjeldus sisaldab paojada, mille tähendust pole veel kontrollitud, seega ei saa seda praegu muuta.",
     "Str.Dialog.ProcedureAttributes.Refused.ProcedureId": "Protseduuri ID: sisesta loendis olev nimi või täisarv vahemikus -2147483648 kuni 0 ilma tühikute või plussmärgita.",

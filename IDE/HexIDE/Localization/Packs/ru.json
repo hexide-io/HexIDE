@@ -1565,7 +1565,7 @@
     "Str.SystemColor.Infotext": "Текст подсказки",
     "Str.SystemColor.Infobk": "Подсказка",
     "Str.Dialog.ProcedureAttributes.Refused.Name": "Имя: запись атрибутов члена пока недоступна, если его имя не является простым идентификатором.",
-    "Str.Dialog.ProcedureAttributes.Refused.DescriptionControl": "Описание: управляющие символы, кроме символов табуляции и переноса строки, пока не поддерживаются.",
+    "Str.Dialog.ProcedureAttributes.Refused.DescriptionControl": "Описание: этот управляющий символ пока не поддерживается.",
     "Str.Dialog.ProcedureAttributes.Refused.DescriptionDoubleByte": "Описание: описание длиннее 127 символов, содержащее символы вне ASCII, пока не поддерживается.",
     "Str.Dialog.ProcedureAttributes.Refused.DescriptionEscape": "Описание: это описание содержит escape-последовательность, значение которой ещё не проверено, поэтому его пока нельзя изменить.",
     "Str.Dialog.ProcedureAttributes.Refused.ProcedureId": "Идентификатор процедуры: введите имя из списка или целое число от -2147483648 до 0 без пробелов и знака плюс.",

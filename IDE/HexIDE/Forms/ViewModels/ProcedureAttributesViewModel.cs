@@ -44,6 +44,8 @@ internal partial class ProcedureAttributesViewModel : ObservableObject, IDialog
     private static readonly string[] StandardCategories =
         ["Appearance", "Behavior", "Data", "DDE", "Font", "List", "Misc", "Position", "Scale", "Text"];
     private static readonly string[] MemberValueKeys = ["Description", "HelpID", "UserMemId", "MemberFlags", "ProcData"];
+    private static readonly Encoding CodePage932 = CodePagesEncodingProvider.Instance.GetEncoding(932,
+        EncoderFallback.ReplacementFallback, DecoderFallback.ReplacementFallback)!;
 
     private sealed record RefusedValue(string Key, string Message);
     private sealed record ProcedureIdAssignment(MemberRun Run, AttributeLine Line, string Name);
@@ -53,6 +55,8 @@ internal partial class ProcedureAttributesViewModel : ObservableObject, IDialog
     private readonly Func<string, IReadOnlyList<TextChange>, bool> write;
     private readonly Func<string, Task<bool>> confirmMove;
     private readonly ILocalizationService localization;
+    private readonly Vb6TextEncoding encoding;
+    private readonly bool measuredDescriptionCodePage;
     private string text;
     private string? selectedName;
     private readonly IReadOnlyList<MemberDeclaration> declarations;
@@ -124,13 +128,15 @@ internal partial class ProcedureAttributesViewModel : ObservableObject, IDialog
 
     public ProcedureAttributesViewModel(string text, int prefixLength, int caret,
         Func<string, IReadOnlyList<TextChange>, bool> write, ILocalizationService localization,
-        IEnumerable<string> projectPropertyPages, Func<string, Task<bool>> confirmMove)
+        IEnumerable<string> projectPropertyPages, Func<string, Task<bool>> confirmMove, Vb6TextEncoding? encoding = null)
     {
         this.text = text;
         this.prefixLength = prefixLength;
         this.write = write;
         this.confirmMove = confirmMove;
         this.localization = localization;
+        this.encoding = encoding ?? Vb6TextEncoding.Ansi;
+        measuredDescriptionCodePage = this.encoding.CodePage == 932 || this.encoding.GetEncoding().IsSingleByte;
         OkCommand = new DelegateCommand(Ok);
         ApplyCommand = new DelegateCommand(ApplyChanges);
         ProcedureIds = [None, Default, .. StandardProcedureIds.Select(entry => entry.Name)];
@@ -384,19 +390,20 @@ internal partial class ProcedureAttributesViewModel : ObservableObject, IDialog
             || selectedName.Any(c => !(char.IsLetterOrDigit(c) || c == '_')))
             return new("Str.Dialog.ProcedureAttributes.Refused.Name",
                 "This declaration's attribute qualifier encoding is not implemented.");
-        // The refusals of unmeasured values are lifted by #6077's measurements.
-        // Other control characters and escapes, and the cut on double-byte code pages, await #6196.
+        // #6196 measured raw controls and other escapes on 1252 and 932, and the byte cut on 932.
+        // The remaining controls, and other multibyte code pages, await #6506.
         if (Description != loaded.Description)
         {
-            if (Description.Any(c => char.IsControl(c) && c is not ('\t' or '\r' or '\n')))
+            if (Description.Any(c => c is '\0' or (>= '\u0080' and <= '\u009f')
+                || (!measuredDescriptionCodePage && char.IsControl(c) && c is not ('\t' or '\r' or '\n'))))
                 return new("Str.Dialog.ProcedureAttributes.Refused.DescriptionControl",
-                    "Procedure Attributes descriptions containing control characters other than tabs and line breaks are not implemented (#6196).");
-            if (Description.Length > 127 && Description.Any(c => c > 127))
+                    "This control character in a Procedure Attributes description is not implemented (#6506).");
+            if (!measuredDescriptionCodePage && Description.Length > 127 && Description.Any(c => c > 127))
                 return new("Str.Dialog.ProcedureAttributes.Refused.DescriptionDoubleByte",
-                    "Procedure Attributes descriptions longer than 127 characters containing non-ASCII characters are not implemented (#6196).");
-            if (hasUnknownDescriptionEscape)
+                    "Procedure Attributes descriptions longer than 127 characters containing non-ASCII characters are not implemented (#6506).");
+            if (!measuredDescriptionCodePage && hasUnknownDescriptionEscape)
                 return new("Str.Dialog.ProcedureAttributes.Refused.DescriptionEscape",
-                    "Editing a Procedure Attributes description with an unmeasured escape is not implemented (#6196).");
+                    "Editing a Procedure Attributes description with an unmeasured escape is not implemented (#6506).");
         }
         if (ProcedureId != loaded.Id)
         {
@@ -494,7 +501,7 @@ internal partial class ProcedureAttributesViewModel : ObservableObject, IDialog
         }
         var changed = new Dictionary<string, string?>
         {
-            ["Description"] = Description.Length == 0 ? null : QuoteDescription(Description[..Math.Min(254, Description.Length)]),
+            ["Description"] = Description.Length == 0 ? null : QuoteDescription(CutDescription(Description)),
             ["MemberFlags"] = FormatFlags(flags)
         };
         if (Description == loaded.Description) changed.Remove("Description");
@@ -579,12 +586,32 @@ internal partial class ProcedureAttributesViewModel : ObservableObject, IDialog
 
     private static string AttributeName(string key, bool variable) =>
         !variable && key == "ProcData" ? "VB_ProcData.VB_Invoke_Property" : (variable ? "VB_Var" : "VB_") + key;
+
+    private string CutDescription(string value)
+    {
+        const int limit = 254;
+        if (encoding.CodePage != 932) return value[..Math.Min(limit, value.Length)];
+
+        // Count before escaping. The 932 cut replaces a split character with 81 45 (・), making 255 bytes
+        // in that case (oracle PRs #6505 and #6507). Unencodable text counts with replacement here and
+        // remains subject to the strict file encoding on save.
+        var bytes = 0;
+        for (var i = 0; i < value.Length; i++)
+        {
+            var characterBytes = CodePage932.GetByteCount(value.AsSpan(i, 1));
+            if (bytes + characterBytes > limit)
+                return bytes == limit - 1 && characterBytes == 2 ? value[..i] + '\u30fb' : value[..i];
+            bytes += characterBytes;
+        }
+        return value;
+    }
+
     private static string Quote(string value) => "\"" + value.Replace("\"", "\"\"") + "\"";
     private static string QuoteDescription(string value) => Quote(value.Replace("\\", "\\\\").Replace("\r", "\\r").Replace("\n", "\\n"));
     private static string ReadString(string? value) => value is { Length: >= 2 } && value[0] == '"' && value[^1] == '"'
         ? value[1..^1].Replace("\"\"", "\"") : "";
 
-    private static string ReadDescription(string? value, out bool unknownEscape)
+    private string ReadDescription(string? value, out bool unknownEscape)
     {
         unknownEscape = false;
         if (value is not { Length: >= 2 } || value[0] != '"' || value[^1] != '"') return "";
@@ -593,26 +620,21 @@ internal partial class ProcedureAttributesViewModel : ObservableObject, IDialog
         for (var i = 1; i < end; i++)
         {
             var current = value[i];
-            // A backslash last in the string escapes nothing, which VB6 never writes either.
-            if (current == '\\' && i + 1 == end)
-                unknownEscape = true;
-            if (i + 1 < end)
+            if (current == '\\')
             {
-                var next = value[i + 1];
-                if (current == '\\')
+                // A backslash last in the string escapes nothing, which VB6 never writes either.
+                char? decoded = i + 1 == end ? null : value[i + 1] switch { '\\' => '\\', 'r' => '\r', 'n' => '\n', _ => null };
+                if (decoded is { } character)
                 {
-                    var decoded = next switch { '\\' => '\\', 'r' => '\r', 'n' => '\n', _ => (char?)null };
-                    if (decoded is { } character)
-                    {
-                        description.Append(character);
-                        i++;
-                        continue;
-                    }
-                    unknownEscape = true;
-                }
-                else if (current == '"' && next == '"')
+                    description.Append(character);
                     i++;
+                    continue;
+                }
+                if (measuredDescriptionCodePage) continue;
+                unknownEscape = true;
             }
+            else if (current == '"' && i + 1 < end && value[i + 1] == '"')
+                i++;
             description.Append(current);
         }
         return description.ToString();

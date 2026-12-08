@@ -1565,7 +1565,7 @@
     "Str.SystemColor.Infotext": "Tekst opisa alatke",
     "Str.SystemColor.Infobk": "Opis alatke",
     "Str.Dialog.ProcedureAttributes.Refused.Name": "Ime: upis atributa člana čije ime nije običan identifikator još nije podržan.",
-    "Str.Dialog.ProcedureAttributes.Refused.DescriptionControl": "Opis: kontrolni znakovi, osim tabulatora i preloma redova, još nisu podržani.",
+    "Str.Dialog.ProcedureAttributes.Refused.DescriptionControl": "Opis: ovaj kontrolni znak još nije podržan.",
     "Str.Dialog.ProcedureAttributes.Refused.DescriptionDoubleByte": "Opis: opis duži od 127 znakova koji sadrži znakove izvan skupa ASCII još nije podržan.",
     "Str.Dialog.ProcedureAttributes.Refused.DescriptionEscape": "Opis: ovaj opis sadrži izlaznu sekvencu čije značenje još nije provereno, pa zasad ne može da se promeni.",
     "Str.Dialog.ProcedureAttributes.Refused.ProcedureId": "ID procedure: unesite naziv sa liste ili ceo broj od -2147483648 do 0 bez razmaka ili znaka plus.",

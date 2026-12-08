@@ -1565,7 +1565,7 @@
     "Str.SystemColor.Infotext": "Κείμενο συμβουλής εργαλείου",
     "Str.SystemColor.Infobk": "Συμβουλή εργαλείου",
     "Str.Dialog.ProcedureAttributes.Refused.Name": "Όνομα: Δεν υποστηρίζεται ακόμη η εγγραφή χαρακτηριστικών για μέλος του οποίου το όνομα δεν είναι απλό αναγνωριστικό.",
-    "Str.Dialog.ProcedureAttributes.Refused.DescriptionControl": "Περιγραφή: Οι χαρακτήρες ελέγχου εκτός από τους στηλοθέτες και τις αλλαγές γραμμής δεν υποστηρίζονται ακόμη.",
+    "Str.Dialog.ProcedureAttributes.Refused.DescriptionControl": "Περιγραφή: Αυτός ο χαρακτήρας ελέγχου δεν υποστηρίζεται ακόμη.",
     "Str.Dialog.ProcedureAttributes.Refused.DescriptionDoubleByte": "Περιγραφή: Περιγραφές με περισσότερους από 127 χαρακτήρες που περιέχουν χαρακτήρες εκτός ASCII δεν υποστηρίζονται ακόμη.",
     "Str.Dialog.ProcedureAttributes.Refused.DescriptionEscape": "Περιγραφή: Η περιγραφή περιέχει μια ακολουθία διαφυγής της οποίας η σημασία δεν έχει εξακριβωθεί ακόμη. Γι’ αυτό δεν μπορεί ακόμη να αλλάξει.",
     "Str.Dialog.ProcedureAttributes.Refused.ProcedureId": "Αναγνωριστικό διαδικασίας: εισαγάγετε ένα όνομα από τη λίστα ή έναν ακέραιο από -2147483648 έως 0 χωρίς κενά ή σύμβολο συν.",

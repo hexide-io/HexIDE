@@ -781,7 +781,7 @@
     "Str.Dialog.AddProcedure.Cancel": "_Cancelar",
     "Str.Dialog.AddProcedure.Title": "Agregar Procedimiento",
     "Str.Dialog.ProcedureAttributes.Refused.Name": "Nombre: aún no se pueden escribir atributos para un miembro cuyo nombre no sea un identificador simple.",
-    "Str.Dialog.ProcedureAttributes.Refused.DescriptionControl": "Descripción: aún no se admiten caracteres de control distintos de las tabulaciones y los saltos de línea.",
+    "Str.Dialog.ProcedureAttributes.Refused.DescriptionControl": "Descripción: aún no se admite este carácter de control.",
     "Str.Dialog.ProcedureAttributes.Refused.DescriptionDoubleByte": "Descripción: aún no se admiten descripciones de más de 127 caracteres que contengan caracteres ajenos a ASCII.",
     "Str.Dialog.ProcedureAttributes.Refused.DescriptionEscape": "Descripción: esta descripción contiene una secuencia de escape cuyo significado aún no se ha comprobado, por lo que todavía no se puede modificar.",
     "Str.Dialog.ProcedureAttributes.Refused.ProcedureId": "ID de procedimiento: introduce un nombre de la lista o un número entero entre -2147483648 y 0, sin espacios ni signo más.",

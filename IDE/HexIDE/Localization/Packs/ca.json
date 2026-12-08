@@ -1565,7 +1565,7 @@
     "Str.SystemColor.Infotext": "Text del consell d’eina",
     "Str.SystemColor.Infobk": "Consell d’eina",
     "Str.Dialog.ProcedureAttributes.Refused.Name": "Nom: encara no es poden escriure atributs per a un membre el nom del qual no sigui un identificador simple.",
-    "Str.Dialog.ProcedureAttributes.Refused.DescriptionControl": "Descripció: encara no s’admeten caràcters de control que no siguin tabulacions o salts de línia.",
+    "Str.Dialog.ProcedureAttributes.Refused.DescriptionControl": "Descripció: encara no s’admet aquest caràcter de control.",
     "Str.Dialog.ProcedureAttributes.Refused.DescriptionDoubleByte": "Descripció: encara no s’admeten descripcions de més de 127 caràcters que continguin caràcters fora d’ASCII.",
     "Str.Dialog.ProcedureAttributes.Refused.DescriptionEscape": "Descripció: aquesta descripció conté una seqüència d’escapament de la qual encara no s’ha comprovat el significat i, per tant, no es pot modificar.",
     "Str.Dialog.ProcedureAttributes.Refused.ProcedureId": "ID del procediment: escriu un nom de la llista o un nombre enter entre -2147483648 i 0, sense espais ni signe de suma.",

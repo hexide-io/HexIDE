@@ -1565,7 +1565,7 @@
     "Str.SystemColor.Infotext": "Textul sfatului ecran",
     "Str.SystemColor.Infobk": "Sfat ecran",
     "Str.Dialog.ProcedureAttributes.Refused.Name": "Nume: atributele unui membru al cărui nume nu este un identificator simplu nu pot fi încă scrise.",
-    "Str.Dialog.ProcedureAttributes.Refused.DescriptionControl": "Descriere: caracterele de control, cu excepția caracterelor de tabulare și a sfârșiturilor de linie, nu sunt încă acceptate.",
+    "Str.Dialog.ProcedureAttributes.Refused.DescriptionControl": "Descriere: acest caracter de control nu este încă acceptat.",
     "Str.Dialog.ProcedureAttributes.Refused.DescriptionDoubleByte": "Descriere: o descriere de peste 127 de caractere care conține caractere din afara setului ASCII nu este încă acceptată.",
     "Str.Dialog.ProcedureAttributes.Refused.DescriptionEscape": "Descriere: această descriere conține o secvență escape a cărei semnificație nu a fost încă verificată, așa că deocamdată nu poate fi modificată.",
     "Str.Dialog.ProcedureAttributes.Refused.ProcedureId": "ID procedură: introdu un nume din listă sau un număr întreg de la -2147483648 la 0, fără spații sau semnul plus.",
