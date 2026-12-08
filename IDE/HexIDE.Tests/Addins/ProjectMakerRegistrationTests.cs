@@ -100,7 +100,8 @@ public sealed class ProjectMakerRegistrationTests : CompositionTestBase
     {
         public bool IsInstalled => installed();
 
-        public Task<ToolchainBuild?> BuildAsync(ProjectDefinition project, string program, Action<string> keepRecovery) =>
+        public Task<ToolchainBuild?> BuildAsync(ProjectDefinition project, string projectFile, string program,
+            Action<string> keepRecovery) =>
             Task.FromResult<ToolchainBuild?>(new ToolchainBuild(0, ""));
 
         public IReadOnlyList<(string Uri, Diagnostic Diagnostic)> Diagnostics(string output, ProjectDefinition project) => [];

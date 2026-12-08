@@ -226,11 +226,12 @@ internal sealed class ProjectMakers
     {
         public bool IsInstalled => Call(registration, () => inner.IsInstalled, false, "Toolchain.IsInstalled");
 
-        public async Task<ToolchainBuild?> BuildAsync(ProjectDefinition project, string program, Action<string> keepRecovery)
+        public async Task<ToolchainBuild?> BuildAsync(ProjectDefinition project, string projectFile, string program,
+            Action<string> keepRecovery)
         {
             try
             {
-                return await inner.BuildAsync(project, program, keepRecovery);
+                return await inner.BuildAsync(project, projectFile, program, keepRecovery);
             }
             catch (Exception ex)
             {

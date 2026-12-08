@@ -89,11 +89,16 @@ public interface IProjectToolchain
     bool IsInstalled { get; }
 
     /// <summary>
-    /// Builds <paramref name="project"/> into <paramref name="program"/>, or returns null when the build was stopped for
-    /// running too long. <paramref name="keepRecovery"/> is told the path of a copy of the previous program the build
-    /// kept, when it couldn't put it back.
+    /// Builds <paramref name="project"/> from <paramref name="projectFile"/> into <paramref name="program"/>, or returns
+    /// null when the build was stopped for running too long. <paramref name="keepRecovery"/> is told the path of a copy of
+    /// the previous program the build kept, when it couldn't put it back.
     /// </summary>
-    Task<ToolchainBuild?> BuildAsync(ProjectDefinition project, string program, Action<string> keepRecovery);
+    /// <param name="projectFile">
+    /// The project file the compiler reads: the project's own, or a copy the IDE wrote beside it holding work not yet saved
+    /// (#749). The project's members keep pointing at their own files, so the build never moves them, and a save made while
+    /// it runs goes where it always goes.
+    /// </param>
+    Task<ToolchainBuild?> BuildAsync(ProjectDefinition project, string projectFile, string program, Action<string> keepRecovery);
 
     /// <summary>The diagnostics a build's output reports, each with the document it's in.</summary>
     IReadOnlyList<(string Uri, Diagnostic Diagnostic)> Diagnostics(string output, ProjectDefinition project);
