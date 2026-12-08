@@ -937,6 +937,8 @@ public class FormDeserializer
             }
             if (componentClass is RichTextBoxComponentClass)
             {
+                if (!HasPropertyLine(serializedComponent, "Enabled"))
+                    RichTextBoxPersistence.MarkLoadedWithoutEnabled(instance);
                 try { _ = RichTextBoxPersistence.RtfToWrite(instance); }
                 catch (NotImplementedException ex)
                 {
