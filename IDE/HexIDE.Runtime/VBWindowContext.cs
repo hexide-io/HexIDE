@@ -27,6 +27,10 @@ public class VBWindowContext : IModuleExecutionRoot
     private VbObject? instance;
     private bool formDeclarationsRun;
     internal ProjectElements.FormDefinition? FormDefinition { get; set; }
+    internal bool IsMdiForm => template?.IsMdiForm == true;
+    internal string FormEventName(string eventName) =>
+        (template ?? interpreter?.PrimaryModule)?.FormEventName(eventName) ?? $"Form_{eventName}";
+    internal void ExecuteFormEvent(string eventName) => ExecuteSub(FormEventName(eventName));
     private bool handlersChecked;
 
     // Set once StartAsync begins. A started form's declarations run there and nowhere else, so an event can never run
@@ -207,7 +211,7 @@ public class VBWindowContext : IModuleExecutionRoot
         var form = EnsureInstance();
         started = true;
         await EnsureDeclarations();
-        await interpreter!.RaiseFormEvent(form, "Form_Initialize");
+        await interpreter!.RaiseFormEvent(form, FormEventName("Initialize"));
     }
 
     /// <summary>
@@ -236,7 +240,7 @@ public class VBWindowContext : IModuleExecutionRoot
         Loading = true;
         try
         {
-            await interpreter!.RaiseFormEvent(form, "Form_Load");
+            await interpreter!.RaiseFormEvent(form, FormEventName("Load"));
         }
         finally
         {
@@ -262,7 +266,7 @@ public class VBWindowContext : IModuleExecutionRoot
 
     internal void FocusFormWithoutControl()
     {
-        if (Window is null || Window.GetLogicalDescendants().OfType<Control>().Any(c =>
+        if (IsMdiForm || Window is null || Window.GetLogicalDescendants().OfType<Control>().Any(c =>
                 c is { Focusable: true, IsEffectivelyVisible: true, IsEffectivelyEnabled: true }
                 && FormControls.TryOf(c, out _)))
             return;
@@ -356,7 +360,7 @@ public class VBWindowContext : IModuleExecutionRoot
         resizedAt = view.Extent;
         var startupShow = startupShowPending;
         startupShowPending = false;
-        Raise("Form_Resize", () => null, startupShowResize: startupShow);
+        Raise(FormEventName("Resize"), () => null, startupShowResize: startupShow);
     }
 
     /// <summary>
@@ -378,7 +382,7 @@ public class VBWindowContext : IModuleExecutionRoot
             && (now.Size.Width > resizedAt.Size.Width || now.Size.Height > resizedAt.Size.Height);
         var restored = resizedAt.State == WindowState.Minimized && now.State != WindowState.Minimized;
         resizedAt = now;
-        ExecuteSub("Form_Resize");
+        ExecuteFormEvent("Resize");
         if (shownSinceLoad && (restored || grew && (paintGrowth || sizeSet)))
             RuntimePaint.PostForm(this, includePictures: restored);
     }
@@ -450,7 +454,7 @@ public class VBWindowContext : IModuleExecutionRoot
         unloading = true;
         try
         {
-            if (await Cancelled(form, "Form_QueryUnload", mode) || await Cancelled(form, "Form_Unload", null))
+            if (await Cancelled(form, FormEventName("QueryUnload"), mode) || await Cancelled(form, FormEventName("Unload"), null))
                 return false;
         }
         finally
@@ -535,7 +539,7 @@ public class VBWindowContext : IModuleExecutionRoot
         if (!instance.FormLoaded)
             return false;
         var form = instance;
-        Events.Raise("Form_QueryUnload", async () =>
+        Events.Raise(FormEventName("QueryUnload"), async () =>
         {
             // A second press, queued behind the first, finds the form gone or going, and asks nothing.
             if (form.FormUnloaded || unloading)
@@ -572,7 +576,7 @@ public class VBWindowContext : IModuleExecutionRoot
         var form = EnsureInstance();
         started = true;
         // The start holds the gate as any handler does, so an event that comes during Load waits for it (#766).
-        return await Events.Run("Form_Load", async () =>
+        return await Events.Run(FormEventName("Load"), async () =>
         {
             var session = interpreter.DebugController?.Session;
             var wasStartupDispatch = interpreter.InStartupDispatch;
@@ -582,7 +586,7 @@ public class VBWindowContext : IModuleExecutionRoot
             {
                 if (await Report(EnsureDeclarations) != Outcome.Completed)
                     return false;
-                if (await Report(() => interpreter.RaiseFormEvent(form, "Form_Initialize")) == Outcome.Over || RunIsOver())
+                if (await Report(() => interpreter.RaiseFormEvent(form, FormEventName("Initialize"))) == Outcome.Over || RunIsOver())
                     return false;
                 // A control or built-in member used in Initialize loaded the form there, and Load isn't raised again
                 // (measured, #822).
@@ -705,6 +709,11 @@ public class VBWindowContext : IModuleExecutionRoot
 
     public void ExecuteKeyboardEvent(string name, IReadOnlyList<Vb6Value> args, int writable, Action<int> completed)
     {
+        if (IsMdiForm && name.StartsWith("Form_", StringComparison.OrdinalIgnoreCase))
+        {
+            completed(Convert.ToInt32(args[writable].Value));
+            return;
+        }
         Events.Raise(name, async () =>
         {
             if (interpreter is null || RunIsOver() || EnsureInstance().FormUnloaded)

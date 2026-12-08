@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using HexIDE.Runtime.AvaloniaInterop;
 using HexIDE.Runtime.Components;
+using HexIDE.Runtime.Running;
 using HexIDE.Runtime.Serialization;
 
 namespace HexIDE.Runtime.Interpreter;
@@ -42,7 +43,7 @@ internal static class FormMembers
             || me.Value is not VbObject owner
             || !(owner is { ClassDef.Kind: InterpreterModuleKind.Form, FormWindow: not null }
                  || owner is { ClassDef.HostedControl: true, UserControlHost: not null } && IsCoordinateMember(name))
-            || !VB6FormMembers.TryGet(name, out member))
+            || !IsMember(owner, name, out member))
             return false;
         form = owner;
         owner.Interpreter?.NoteMemberAccess(owner, name);
@@ -67,10 +68,38 @@ internal static class FormMembers
     /// <summary>Whether VB6's Form has a member of this name.</summary>
     public static bool IsMember(string name, out VB6FormMembers.Member member) => VB6FormMembers.TryGet(name, out member);
 
+    private static readonly VB6FormMembers.Member autoShowChildren = new("AutoShowChildren", false, true, true, false, 0, 0);
+    private static readonly VB6FormMembers.Member activeForm = new("ActiveForm", false, true, false, false, 0, 0);
+
+    internal static bool IsMember(VbObject form, string name, out VB6FormMembers.Member member)
+    {
+        if (form.ClassDef.IsMdiForm)
+        {
+            if (name.Equals(autoShowChildren.Name, StringComparison.OrdinalIgnoreCase))
+            {
+                member = autoShowChildren;
+                return true;
+            }
+            if (name.Equals(activeForm.Name, StringComparison.OrdinalIgnoreCase))
+            {
+                member = activeForm;
+                return true;
+            }
+        }
+        return IsMember(name, out member);
+    }
+
     /// <summary>Read a property of the form, or refuse it as not implemented where VB6 has it and HexIDE doesn't.</summary>
     public static Vb6Value Read(VbObject form, string name)
     {
         var window = Owner(form, name);
+        if (form.ClassDef.IsMdiForm)
+        {
+            if (name.Equals(autoShowChildren.Name, StringComparison.OrdinalIgnoreCase))
+                return new Vb6Value(true);
+            if (name.Equals(activeForm.Name, StringComparison.OrdinalIgnoreCase))
+                return Vb6Value.Nothing;
+        }
         if (IsIcon(name))
         {
             if (form.FormIconPicture is { } icon)
@@ -124,6 +153,8 @@ internal static class FormMembers
         if (!member.CanLet)
             throw new VBCompileErrorException(AssignToReadOnly);
         var window = Owner(form, name);
+        if (form.ClassDef.IsMdiForm && name.Equals(autoShowChildren.Name, StringComparison.OrdinalIgnoreCase))
+            throw MDIFormRunRefusal.AutoShowChildren();
         if (RuntimeDrawing.TrySet(window, name, value))
             return;
         if (IsIconProperty(name))

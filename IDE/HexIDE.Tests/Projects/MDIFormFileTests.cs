@@ -123,36 +123,37 @@ public sealed class MDIFormFileTests : IDisposable
     }
 
     [AvaloniaFact]
-    public async Task A_startup_MDI_form_is_refused_before_its_code_runs()
+    public async Task A_startup_MDI_form_with_a_menu_is_refused_before_its_code_runs()
     {
         await Open();
-        foreach (var mdi in project.Forms.Where(form => form.Name == "MDIForm1"))
-            mdi.UpdateCode("Private Sub Form_Initialize()\r\nError 5\r\nEnd Sub\r\n");
+        var mdi = project.StartupForm!;
+        mdi.UpdateCode("Private Sub MDIForm_Initialize()\r\nError 5\r\nEnd Sub\r\n");
+        mdi.UpdateComponents([.. mdi.Components, new HexIDE.Runtime.Components.ComponentInstance(
+            HexIDE.Runtime.Components.MenuComponentClass.Instance, "mnuFile")]);
         var localization = Substitute.For<ILocalizationService>();
-        localization.GetString("Str.ProjectRunner.NotImplementedYet").Returns("Not implemented: {0}");
+        localization.GetString("Str.ProjectRunner.NotImplementedYet").Returns("Localized refusal ({0})");
         localization.GetString("Str.ProjectRunner.StartupFormFailedToLoad").Returns("{0}: {1}");
-        localization.GetString("Str.MDIForm.RunNotImplemented").Returns("Localized MDI refusal (#5313)");
         var host = new ProgramHost(windows, localization);
-        var engine = new InterpreterRunEngine(TestRunners.Services(host), new DebugController());
+        using var engine = new InterpreterRunEngine(TestRunners.Services(host), new DebugController());
         engine.RefusesToStart(project).Should().BeNull("the startup object exists");
         var start = engine.Prepare(project);
         try
         {
             start.Run.Should().BeNull();
-            start.Failure!.Text.Should().Contain("Localized MDI refusal (#5313)");
+            start.Failure!.Text.Should().Contain("Localized refusal (MDIForm (Control, Menu) (#5313))");
         }
         finally { start.Run?.End(); }
     }
 
     [Theory]
-    [InlineData("Load MDIForm1")]
-    [InlineData("MDIForm1.Show")]
-    public async Task A_run_refuses_the_MDI_statement_after_prior_code(string statement)
+    [InlineData("Load Form1")]
+    [InlineData("Form1.Show")]
+    public async Task A_run_refuses_the_MDI_child_statement_after_prior_code(string statement)
     {
         await Open();
         project.StartsAtSubMain = true;
-        foreach (var mdi in project.Forms.Where(form => form.Name == "MDIForm1"))
-            mdi.UpdateCode("Private Sub Form_Initialize()\r\nError 5\r\nEnd Sub\r\n");
+        project.Forms.Single(form => form.Name == "Form1")
+            .UpdateCode("Private Sub Form_Initialize()\r\nError 5\r\nEnd Sub\r\n");
         var module = new ModuleDefinition(project, "Module1", ModuleKind.StandardModule);
         module.UpdateCode($"Public marker As Integer\r\nSub Main()\r\nmarker = 1\r\n{statement}\r\nmarker = 2\r\nEnd Sub\r\n");
         project.AddModule(module);
@@ -161,7 +162,7 @@ public sealed class MDIFormFileTests : IDisposable
         try
         {
             var run = () => program.RunMainAsync();
-            await run.Should().ThrowAsync<NotImplementedException>().WithMessage("*#5313*");
+            await run.Should().ThrowAsync<NotImplementedException>().WithMessage("*MDI child*#5313*");
             program.ExecutionContext.TryGetVariable(program.Interpreter.PrimaryModule.ModuleEnv, "marker", out var value).Should().BeTrue();
             value.Value.Should().Be((short)1);
         }

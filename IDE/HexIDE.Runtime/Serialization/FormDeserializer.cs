@@ -563,6 +563,8 @@ public class FormDeserializer
                 // A UserControl's or PropertyPage's root lists no Left or Top, as VB6's Properties window gives it none
                 // (#1585), but its file's ClientLeft and ClientTop are its geometry all the same, as a form's are.
                 if (!componentClass.PropertiesByName.TryGetValue(propertyName, out var propertyClass)
+                    && !(parent is null && componentClass is MDIFormRootClass
+                        && MDIFormRootClass.RuntimeProperties.TryGetValue(propertyName, out propertyClass))
                     && !(clientAxis is not null && parent is null && RootClientAxes.TryGetValue(propertyName, out propertyClass)))
                     continue; // unknown property — preserved verbatim by OrderedRawProperties loop below
 
@@ -1092,8 +1094,14 @@ public class FormDeserializer
         LoadRecur(rootComponent, null, 1, 0);
         Components.InBox.SSTabSavedState.DropUnresolvedControlNames(components);
         if (rootComponent.Type == "VB.MDIForm")
+        {
             components[0].SetProperty(MDIFormRootClass.Source,
                 new MDIFormRootClass.SourceText(rootComponent.Name, designerText, frxBlobs));
+            var autoShowChildren = rootComponent.PropertyAssignments.FindLastIndex(property =>
+                property.Key.Equals("AutoShowChildren", StringComparison.OrdinalIgnoreCase));
+            if (autoShowChildren >= 0 && rootComponent.PropertyAssignments[autoShowChildren].Value is not -1)
+                components[0].SetProperty(MDIFormRootClass.UnsupportedAutoShowChildren, true);
+        }
         if (normalizeTabIndexes)
         {
             var normalized = SavedTabIndexes.Normalize(tabIndexes.Select(entry => entry.Saved).ToArray());

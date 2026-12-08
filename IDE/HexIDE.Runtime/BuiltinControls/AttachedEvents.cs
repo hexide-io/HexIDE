@@ -194,8 +194,12 @@ public static class AttachedEvents
     /// (#1031).</item>
     /// </list>
     /// </remarks>
-    public static void AttachFormMouse(Canvas client)
+    public static void AttachFormMouse(Canvas client) => AttachFormMouse(client, null);
+
+    internal static void AttachFormMouse(Canvas client, VBWindowContext? context)
     {
+        string EventName(string name) => context?.FormEventName(name) ?? $"Form_{name}";
+
         bool OverTheForm(object? source)
         {
             if (MessageBoxFormHold.IsInputHeld(client))
@@ -208,7 +212,7 @@ public static class AttachedEvents
         void Handler(PointerEventArgs e, EventClass eventClass)
         {
             if (OverTheForm(e.Source) && client.FindLogicalAncestorOfType<IModuleExecutionRoot>() is { } root)
-                Raise(e, eventClass, [new ControlEvents.Handler(root, $"Form_{eventClass.Name}", true)], index: null, origin: client,
+                Raise(e, eventClass, [new ControlEvents.Handler(root, EventName(eventClass.Name), true)], index: null, origin: client,
                     VBProps.GetScaleMode(client), inset: 0);
         }
         // Whether the press that a release ends began on the form, and was the first click of a double click or a lone one.
@@ -219,8 +223,8 @@ public static class AttachedEvents
             if (e.ClickCount % 2 == 1)
                 Handler(e, ComponentBaseClass.MouseDownEvent);
             else if (OverTheForm(e.Source) && IsVbButton(e.GetCurrentPoint(client))
-                     && client.FindLogicalAncestorOfType<IModuleExecutionRoot>() is { } root && root.Handles("Form_DblClick"))
-                root.ExecuteSub("Form_DblClick");
+                     && client.FindLogicalAncestorOfType<IModuleExecutionRoot>() is { } root && root.Handles(EventName("DblClick")))
+                root.ExecuteSub(EventName("DblClick"));
         }, handledEventsToo: true);
         client.AddHandler(InputElement.PointerReleasedEvent, (_, e) =>
         {
@@ -230,8 +234,8 @@ public static class AttachedEvents
                         && OverTheForm(client.InputHitTest(e.GetPosition(client)));
             var single = clicking;
             clicking = false;
-            if (click && client.FindLogicalAncestorOfType<IModuleExecutionRoot>() is { } root && root.Handles("Form_Click"))
-                root.ExecuteSub("Form_Click");
+            if (click && client.FindLogicalAncestorOfType<IModuleExecutionRoot>() is { } root && root.Handles(EventName("Click")))
+                root.ExecuteSub(EventName("Click"));
             // Real-input oracle #2417: only these left-release cases were measured. Hit-test after
             // MouseUp/Click, since capture still points at the pressed control in the routed event.
             Control? NamedControl(object? source)
@@ -253,7 +257,7 @@ public static class AttachedEvents
                 else if (target is null && OverTheForm(hit)
                          && client.FindLogicalAncestorOfType<IModuleExecutionRoot>() is { } moveRoot)
                     Raise(e, ComponentBaseClass.MouseMoveEvent,
-                        [new ControlEvents.Handler(moveRoot, "Form_MouseMove", true)], null, client,
+                        [new ControlEvents.Handler(moveRoot, EventName("MouseMove"), true)], null, client,
                         VBProps.GetScaleMode(client), inset: 0, when: () => client.IsEffectivelyVisible);
             }
         }, handledEventsToo: true);

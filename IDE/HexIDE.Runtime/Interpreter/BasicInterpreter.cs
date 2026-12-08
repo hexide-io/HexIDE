@@ -993,7 +993,7 @@ public partial class BasicInterpreter : IAntlrErrorListener<IToken>, IAntlrError
             return;
         o.Terminated = true;
         // A form's hook is its own Form_Terminate, raised once it has unloaded and is released (#973).
-        var hook = o.ClassDef.Kind == InterpreterModuleKind.Form ? "Form_Terminate" : "Class_Terminate";
+        var hook = o.ClassDef.Kind == InterpreterModuleKind.Form ? o.ClassDef.FormEventName("Terminate") : "Class_Terminate";
         if (o.ClassDef.PrePass.Procedures.TryGetValue(hook, out var term))
         {
             var previous = terminatingInstance.Value;
@@ -2381,8 +2381,8 @@ public partial class BasicInterpreter : IAntlrErrorListener<IToken>, IAntlrError
                             stepEntry: !isEntry && owner.Kind == InterpreterModuleKind.Standard ||
                                 isEntry && (me is null ||
                                 !(InStartupDispatch && owner.Kind != InterpreterModuleKind.Form) &&
-                                (proc.Name.Equals("Form_Load", StringComparison.OrdinalIgnoreCase) ||
-                                 proc.Name.Equals("Form_Initialize", StringComparison.OrdinalIgnoreCase))));
+                                (proc.Name.Equals(owner.FormEventName("Load"), StringComparison.OrdinalIgnoreCase) ||
+                                 proc.Name.Equals(owner.FormEventName("Initialize"), StringComparison.OrdinalIgnoreCase))));
                     if (proc.Body is { } procedureBody)
                         await executor.Execute(procedureBody);
                     // A handler the last statement raised finishes inside the call, as it does in VB6, before the caller

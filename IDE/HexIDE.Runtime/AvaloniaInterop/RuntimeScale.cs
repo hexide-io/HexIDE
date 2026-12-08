@@ -17,6 +17,7 @@ internal sealed class RuntimeScale
     private static readonly ConditionalWeakTable<Control, RuntimeScale> scales = new();
     private readonly Control owner;
     private readonly Canvas host;
+    private readonly double clientInsetTwips;
     private VBScaleMode mode;
     private DesignPositions.Scale mapping;
     private bool missingMapping;
@@ -29,10 +30,11 @@ internal sealed class RuntimeScale
     internal const double TwipsPerCentimetre = 566.928588867188;
 
     private RuntimeScale(Control owner, Canvas host, int mode, double left, double top, double? width, double? height,
-        double clientWidth, double clientHeight)
+        double clientWidth, double clientHeight, double clientInsetTwips = 0)
     {
         this.owner = owner;
         this.host = host;
+        this.clientInsetTwips = clientInsetTwips;
         this.mode = (VBScaleMode)mode;
         missingMapping = mode == 0 && (width is null or 0 || height is null or 0)
             && !(owner is (Window or VBPictureBox or VBUserControl) && width is null && height is null && left == 0 && top == 0);
@@ -45,11 +47,14 @@ internal sealed class RuntimeScale
     public static void Initialize(Window window, Canvas host, FormDefinition form)
     {
         var root = VBLoader.FormComponentOf(form);
+        // #5313, oracle PR #6569: the MDI workspace is 60 twips smaller on each axis than the saved client rectangle.
+        var mdi = MDIFormRootClass.IsRoot(form.RootVBTypeName);
         _ = new RuntimeScale(window, host, form.Scale?.Mode ?? 1,
             VBLoader.RawDouble(root, "ScaleLeft") ?? 0, VBLoader.RawDouble(root, "ScaleTop") ?? 0,
             form.Scale?.Width, form.Scale?.Height,
             root.GetPropertyOrDefault(VBProperties.WidthProperty) * VBScaleModeExtensions.PixelToTwips,
-            root.GetPropertyOrDefault(VBProperties.HeightProperty) * VBScaleModeExtensions.PixelToTwips);
+            root.GetPropertyOrDefault(VBProperties.HeightProperty) * VBScaleModeExtensions.PixelToTwips,
+            clientInsetTwips: mdi ? 60 : 0);
     }
 
     public static void Initialize(VBPictureBox box, ComponentInstance component)
@@ -105,7 +110,7 @@ internal sealed class RuntimeScale
             : mapping.TwipsPerUnit(vertical)
         : Unit(mode, vertical);
 
-    private double Size(bool vertical) => ClientTwips(owner, vertical) / TwipsPerUnit(vertical);
+    private double Size(bool vertical) => (ClientTwips(owner, vertical) - clientInsetTwips) / TwipsPerUnit(vertical);
 
     internal static double Unit(VBScaleMode mode, bool vertical) => mode switch
     {

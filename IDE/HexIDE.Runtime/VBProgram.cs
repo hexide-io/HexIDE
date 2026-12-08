@@ -133,7 +133,7 @@ public sealed class VBProgram : IFormProgram
         Debugging.IDebugGate? debugController, Func<FormDefinition, IFormView>? openForm, bool win64OnlySetOnWindows, OSPlatform? host)
     {
         if (startup is not null)
-            VBLoader.RefuseMDIForm(startup);
+            VBLoader.CheckFormCanRun(startup);
         this.openForm = openForm;
         if (project is not null)
             foreach (var form in project.Forms)
@@ -182,6 +182,9 @@ public sealed class VBProgram : IFormProgram
         if (project is not null)
             interpreter.SetAppInfo(AppInfo.FromProject(project));
         VBLoader.DescribeProject(interpreter, project);
+        foreach (var (name, definition) in definitions)
+            if (MDIFormRootClass.IsRoot(definition.RootVBTypeName) && interpreter.Modules.TryGet(name, out var form))
+                form.IsMdiForm = true;
         interpreter.SeedFormNames();
         if (startup is null)
             return;
@@ -347,7 +350,7 @@ public sealed class VBProgram : IFormProgram
     {
         if (!definitions.TryGetValue(form.Name, out var definition))
             throw new NotImplementedException($"{form.Name} has no form definition to run (#822).");
-        VBLoader.RefuseMDIForm(definition);
+        VBLoader.CheckFormCanRun(definition);
         if (openForm is null)
             throw new NotImplementedException(existing is null
                 ? $"{form.Name} is another form, and this host runs only the startup form so far (#822)."
@@ -519,9 +522,9 @@ public sealed class VBProgram : IFormProgram
         // Own both ends of the control focus switch: native focus can arrive before or after activation (#3932).
         (previous?.Window as VBFormRuntime)?.BlurControl();
         previous?.BlurForm();
-        previous?.ExecuteSub("Form_Deactivate");
+        previous?.ExecuteFormEvent("Deactivate");
         context.ShowControls();
-        context.ExecuteSub("Form_Activate");
+        context.ExecuteFormEvent("Activate");
         context.FocusFirstControl();
         (context.Window as VBFormRuntime)?.RestoreControlFocus();
         context.FocusFormWithoutControl();

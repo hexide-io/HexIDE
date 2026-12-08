@@ -428,18 +428,13 @@ public class FormOuterSizeTests : System.IDisposable
         run.Printed.Select(line => line.Trim()).Should().Equal("3420", "True", "0", "3720", "True", "1", "3720");
     }
 
-    [AvaloniaTheory]
-    [InlineData(false, true)]
-    public void MDI_child_bar_changes_stay_refused(bool hidden, bool shown)
+    [AvaloniaFact]
+    public void An_MDI_child_with_a_menu_is_refused_before_the_menu_bar_can_change()
     {
         var frm = Form(Style(1), "Form1", menu: true)
             .Replace("   BorderStyle", "   MDIChild = -1\r\n   BorderStyle");
-        if (hidden)
-            frm = frm.Replace("mnuFile \r\n", "mnuFile \r\n      Visible = 0\r\n");
-        var run = RunLoad(frm, (shown ? "Me.Show\nDoEvents\n" : "")
-            + "mnuFile.Visible = Not mnuFile.Visible\nDoEvents");
-        run.Errors.Should().ContainSingle().Which.Should().BeOfType<System.NotImplementedException>()
-            .Which.Message.Should().Contain("#4946");
+        var start = () => RunLoad(frm, "Me.Show\nDoEvents\nmnuFile.Visible = Not mnuFile.Visible\nDoEvents");
+        start.Should().Throw<System.NotImplementedException>().WithMessage("*MDI child*#5313*");
     }
     // Issue #4946's final comment records the native/p-code measurements from oracle PR #4977.
     [AvaloniaTheory]

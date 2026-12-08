@@ -3928,3 +3928,30 @@ paint the button-face system colour regardless of stored BackColor; Graphical SH
 CallByName remains outside this requirement (#4520). Authority:
 [Style measurements](../../../docs/vb6-fidelity-oracle/a-commandbuttons-style-assigned-from-code-and-painted-in-the-designer.md)
 and [loaded runtime paint](../../../docs/vb6-fidelity-oracle/a-form-based-games-runtime-surface.md).
+
+### Requirement: A standalone MDI form runs as a form
+
+A `VB.MDIForm` SHALL run as a top-level form when it is the startup object or when a statement loads it.
+The interpreter SHALL use `MDIForm_` for its form events and include it in `Forms` while loaded. Its
+outer dimensions SHALL include the sizable form's frame, and its scale dimensions SHALL be 60 twips
+less than the client dimensions. The default `AutoShowChildren` SHALL read True, and `ActiveForm`
+SHALL read Nothing. Assigning `AutoShowChildren` or loading a file that sets it to False SHALL refuse
+with #5313. An MDI child or an MDI form with saved controls or menus SHALL refuse before its Initialize
+event, naming #5313. [VB6 SP6 measurements, oracle PR #6569](https://github.com/hexide-io/HexIDE/pull/6569).
+
+#### Scenario: Load a standalone MDI form from Sub Main
+
+- **WHEN** the program executes `Load MDIForm1` for the first time
+- **THEN** `MDIForm_Initialize` runs before `MDIForm_Load`
+- **AND** `Me.Visible` reads False during Load
+
+#### Scenario: Show the loaded MDI form
+
+- **WHEN** the program executes `MDIForm1.Show` on the measured form with client dimensions 4560 by 3015 twips
+- **THEN** `MDIForm_Resize` runs during the statement and reads scale dimensions 4500 by 2955
+- **AND** `MDIForm_Activate` runs after the statement returns
+
+#### Scenario: Refuse an MDI child
+
+- **WHEN** a statement tries to load or show a form saved with `MDIChild = -1`
+- **THEN** the statement reports the MDI child refusal naming #5313 before its Initialize runs
