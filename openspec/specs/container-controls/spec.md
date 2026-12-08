@@ -332,8 +332,8 @@ the designer.
 
 ### Requirement: SSTab writes saved page metadata
 The writer SHALL emit extenders, extents and version, then SSTab own properties and page metadata in
-measured order. It SHALL retain saved HIMETRIC lengths, page lists, ControlEnabled flags and optional
-companion pictures. It SHALL always write TabHeight (520 when absent) and SHALL omit runtime-only
+measured order. It SHALL retain saved HIMETRIC lengths, the loaded page lists, ControlEnabled flags and
+optional companion pictures. It SHALL always write TabHeight (520 when absent) and SHALL omit runtime-only
 TabEnabled and TabVisible. Own properties and page metadata SHALL use the current block’s property
 indentation, including for newly drawn SSTabs nested inside containers.
 
@@ -352,7 +352,13 @@ indentation, including for newly drawn SSTabs nested inside containers.
 #### Scenario: Rewrite the control lists
 - **WHEN** the designer rewrites the SSTab page lists
 - **THEN** it writes array elements as `Name(Index)` and omits unresolved references from the lists and counts
-- **AND** a save that preserves the lists retains unresolved references as read
+
+#### Scenario: A saved tab list names a missing control or array element
+- **GIVEN** every control on the form is modelled, the SSTab's references can be loaded, and the tab has no per-control Enabled line
+- **WHEN** the form loads and a listed name resolves to no control anywhere on that form
+- **THEN** the loaded list omits that entry, compacts the remaining indexes in the order read, and lowers ControlCount for the next save ([VB6 SP6 saves](https://github.com/hexide-io/HexIDE/pull/6445), [later saves](https://github.com/hexide-io/HexIDE/pull/6467), [HexIDE order decision](https://github.com/hexide-io/HexIDE/issues/6456))
+- **AND** references to existing controls elsewhere on the form keep their membership text
+- **AND** forms carrying unmodelled controls, SSTabs with refused lists, and tabs with per-control Enabled lines keep the affected lists as read
 
 ### Requirement: SSTab draws its runtime tab strip
 The runtime SSTab SHALL draw a page and tab captions without insetting its child host. Style 0 SHALL
