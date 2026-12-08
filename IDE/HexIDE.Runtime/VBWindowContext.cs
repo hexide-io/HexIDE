@@ -305,6 +305,7 @@ public class VBWindowContext : IModuleExecutionRoot
             await context.ControlEvent("UserControl_ReadProperties", [new Vb6Value(new UserControlPropertyBag(control.SavedProperties))]);
             if (!AvaloniaInterop.UserControlMembers.Invisible(control))
                 await context.ControlEvent("UserControl_Resize");
+            control.ConnectContainerEvents();
         }
     }
 

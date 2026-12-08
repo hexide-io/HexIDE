@@ -4159,8 +4159,13 @@ public partial class StatementExecutor : VB6Visitor<Task<ControlFlow>>, Debuggin
                 if (sink.Listener.Value is not VbObject listener || listener.Terminated)
                     continue;
                 if (listener.ClassDef.PrePass.Procedures.TryGetValue(sink.VarName + "_" + eventName, out var handler))
-                    await interpreter.RunProcedure(listener.ClassDef, handler, args, listener.InstanceEnv, sink.Listener, stmtFrames,
+                {
+                    IReadOnlyList<CallArg> handlerArgs = sink.ControlIndex is { } index
+                        ? [new CallArg(new Vb6Value(index), null), .. args]
+                        : args;
+                    await interpreter.RunProcedure(listener.ClassDef, handler, handlerArgs, listener.InstanceEnv, sink.Listener, stmtFrames,
                         isEntry: true);
+                }
             }
         }
         finally
