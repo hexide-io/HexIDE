@@ -849,6 +849,7 @@ added afterwards.
 - [Pasting a container whose OCX control's name is taken (2026-11-21, #1458, design-time, IDE, SP6)](the-tabindex-a-new-or-pasted-control-takes.md#pasting-a-container-whose-ocx-controls-name-is-taken-2026-11-21-1458-design-time-ide-sp6)
 - [Mixed answers to the control-array questions (2026-11-21, #1458, design-time, IDE, SP6)](the-tabindex-a-new-or-pasted-control-takes.md#mixed-answers-to-the-control-array-questions-2026-11-21-1458-design-time-ide-sp6)
 - [Where a paste lands with a control, several controls or nothing selected, and for a group, a Line and a cut (2026-12-01, #1480, design-time, IDE, SP6)](the-tabindex-a-new-or-pasted-control-takes.md#where-a-paste-lands-with-a-control-several-controls-or-nothing-selected-and-for-a-group-a-line-and-a-cut-2026-12-01-1480-design-time-ide-sp6)
+- [Which pasted controls go to the back, and where a drawn one goes (2026-12-08, #6515, design-time, IDE, SP6)](which-pasted-controls-go-to-the-back.md#which-pasted-controls-go-to-the-back-and-where-a-drawn-one-goes-2026-12-08-6515-design-time-ide-sp6)
 - [Drawing a control into a Frame or PictureBox (2026-10-26, #2039, design-time)](drawing-a-control-into-a-frame-or-picturebox.md#drawing-a-control-into-a-frame-or-picturebox-2026-10-26-2039-design-time)
 - [Collection (2026-10-22, #1471)](collection.md#collection-2026-10-22-1471)
 - [As New (2026-10-22 and 23, #435)](as-new.md#as-new-2026-10-22-and-23-435)
