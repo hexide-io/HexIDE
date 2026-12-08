@@ -1062,6 +1062,7 @@ added afterwards.
 - [In-box controls: the ImageList (2026-10-26, #1083)](in-box-controls-the-imagelist.md#in-box-controls-the-imagelist-2026-10-26-1083)
 - [In-box controls: the StatusBar (2026-10-26, #1087)](in-box-controls-the-statusbar.md#in-box-controls-the-statusbar-2026-10-26-1087)
 - [StatusBar: Panels: argument counts, keys by case, conversions, Tag, Picture, a removed panel and lengths (2026-11-19, #4882)](in-box-controls-the-statusbar.md#panels-argument-counts-keys-by-case-conversions-tag-picture-a-removed-panel-and-lengths-2026-11-19-4882)
+- [A StatusBar's Font on re-save: absent stays absent, and a block keeps its GUID (2026-12-08, #6554, IDE, SP6)](a-statusbars-font-on-re-save.md#a-statusbars-font-on-re-save-absent-stays-absent-and-a-block-keeps-its-guid-2026-12-08-6554-ide-sp6)
 - [In-box controls: the Toolbar (2026-10-26, #1088)](in-box-controls-the-toolbar.md#in-box-controls-the-toolbar-2026-10-26-1088)
 - [A Buttons bag in another order (2026-11-21, #21, design-time, IDE, SP6)](in-box-controls-the-toolbar.md#a-buttons-bag-in-another-order-2026-11-21-21-design-time-ide-sp6)
 - [Toolbar: A button's Image from other types, keys by case, and the Hot and Disabled lists (2026-11-16, #4147)](in-box-controls-the-toolbar.md#a-buttons-image-from-other-types-keys-by-case-and-the-hot-and-disabled-lists-2026-11-16-4147)
