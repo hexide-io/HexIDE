@@ -34,7 +34,7 @@ public class DocumentModifiedMarkerTests
     public void DesignerModifiedMarker_FollowsDeletionAndMatchingSave()
     {
         var form = StandInForms.CreateForm(name: "Form1");
-        form.UpdateComponents([..form.Components, new ComponentInstance(CommandButtonComponentClass.Instance, "Command1")]);
+        form.UpdateComponents([..form.Components, new ComponentInstance(StandInControlClass.Instance, "Command1")]);
         var service = Substitute.For<IProjectService>();
         var bus = new EventBus();
         using var vm = new FormEditViewModel(null!, bus, service, null!, null!,
