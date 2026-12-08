@@ -1,4 +1,3 @@
-using System;
 using Avalonia.Media;
 using HexIDE.Addins;
 using HexIDE.Localization;
@@ -10,8 +9,6 @@ namespace HexIDE.Forms.ViewModels;
 
 public class ProjectTemplateViewModel : ObservableObject
 {
-    private static readonly Lazy<IImage> FallbackIcon = new(() => IconFactory.Themed("Geo.Object"));
-
     private readonly IAddinProjectTemplate _template;
     private readonly IImage _icon;
 
@@ -35,7 +32,7 @@ public class ProjectTemplateViewModel : ObservableObject
     public ProjectTemplateViewModel(IAddinProjectTemplate template)
     {
         _template = template;
-        _icon = FallbackIcon.Value;
+        _icon = IconFactory.CachedThemed("Geo.Object");
         DisplayName = template.Name;
     }
 }
