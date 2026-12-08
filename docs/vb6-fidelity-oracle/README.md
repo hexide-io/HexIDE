@@ -727,6 +727,7 @@ added afterwards.
 - [A ListBox's Page Up, Selected and Text, checkboxes and columns (2026-11-16, #3986)](a-listboxs-page-up-checkboxes-and-columns.md#a-listboxs-page-up-selected-and-text-checkboxes-and-columns-2026-11-16-3986)
 - [A ListBox's selected and focused items, drawn (2026-11-23, #5473, SP6)](a-listboxs-selected-and-focused-items-drawn.md#a-listboxs-selected-and-focused-items-drawn-2026-11-23-5473-sp6)
 - [A checkbox list's SelCount, Selected and ListIndex through AddItem and RemoveItem (2026-11-20, #4209's review)](a-listboxs-page-up-checkboxes-and-columns.md#a-checkbox-lists-selcount-selected-and-listindex-through-additem-and-removeitem-2026-11-20-4209s-review)
+- [A checkbox ListBox's rows per page at run time (2026-12-08, #6493, IDE, SP6)](a-checkbox-listboxs-rows-per-page.md#a-checkbox-listboxs-rows-per-page-at-run-time-2026-12-08-6493-ide-sp6)
 - [Selected on a MultiSelect ListBox scrolls the item into view (2026-11-16, #4229, SP6 native and p-code)](selected-on-a-multiselect-listbox-scrolls-the-item-into-view.md#selected-on-a-multiselect-listbox-scrolls-the-item-into-view-2026-11-16-4229-sp6-native-and-p-code)
 - [A list member's error called directly or through As Object (2026-11-20, #5117, SP6)](a-lists-members-listcount-list.md#called-directly-or-through-as-object-2026-11-20-5117-sp6)
 - [Other ways in: a Collection item, a function's result and CallByName (2026-11-21, #5135, SP6)](a-lists-members-listcount-list.md#other-ways-in-a-collection-item-a-functions-result-and-callbyname-2026-11-21-5135-sp6)
