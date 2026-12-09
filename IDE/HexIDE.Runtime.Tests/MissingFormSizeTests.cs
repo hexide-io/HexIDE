@@ -6,7 +6,7 @@ using HexIDE.Runtime.Serialization;
 
 namespace HexIDE.Runtime.Tests;
 
-// VB6 SP6 IDE measurements in oracle PRs #6226 and #6236 (#6152, #6147).
+// VB6 SP6 IDE measurements in oracle PRs #6226, #6236 and #6628 (#6152, #6147, #6229).
 public class MissingFormSizeTests
 {
     private const string Client = "ClientHeight = 2010\r\nClientLeft = 60\r\nClientTop = 345\r\nClientWidth = 4800\r\n";
@@ -104,11 +104,11 @@ public class MissingFormSizeTests
     [InlineData("Segoe UI", 9, false, true, 285)]
     [InlineData(null, 8.25, false, false, 480)]
     [InlineData("Unlisted Font", 12, false, true, null)]
-    // #6540 records the row heights. The default Height in these fonts retains HexIDE's existing fallback.
-    [InlineData("Small Fonts", 6.75, false, true, null)]
-    [InlineData("Small Fonts", 5.25, false, true, null)]
-    [InlineData("Small Fonts", 3.75, false, true, null)]
-    [InlineData("Times New Roman", 18, false, true, null)]
+    // #6540 records the row heights. Oracle PR #6628 measured the omitted Height in these fonts.
+    [InlineData("Small Fonts", 6.75, false, true, 390)]
+    [InlineData("Small Fonts", 5.25, false, true, 420)]
+    [InlineData("Small Fonts", 3.75, false, true, 420)]
+    [InlineData("Times New Roman", 18, false, true, 465)]
     public void Missing_list_box_height_uses_its_effective_font_and_integral_height(
         string? family, double size, bool inherited, bool integral, int? height)
     {
@@ -125,13 +125,52 @@ public class MissingFormSizeTests
     [InlineData(0, "MS Sans Serif", 8.25, 315)]
     [InlineData(0, "Arial", 12, 315)]
     [InlineData(1, "MS Sans Serif", 8.25, 315)]
-    // Not measured: a Simple Combo in Arial 12 keeps main's whole-rows snap (#1655).
+    // Oracle PR #6628 measured 390 for a Simple Combo in Arial 12: the whole-rows snap gives it (#1655).
     [InlineData(1, "Arial", 12, 390)]
     public void Missing_combo_box_height_uses_the_measured_default_or_existing_snap(
         int style, string family, double size, int height)
     {
         var form = Load(Client + Control("ComboBox", $"Width = 1710\r\nStyle = {style}\r\n" + Font(family, size)));
         Size(form.Components[1], Save(form), 1710, height);
+    }
+
+    [Theory]
+    [InlineData("Width = 1710\r\n", 1710)]
+    [InlineData("", null)]
+    public void Missing_dropdown_list_height_uses_the_measured_default(string properties, int? width)
+    {
+        var form = Load(Client + Control("ComboBox", "Style = 2\r\n" + properties));
+        Size(form.Components[1], Save(form), width, 315);
+    }
+
+    [Theory]
+    [InlineData("Height = 765\r\n", 765)]
+    [InlineData("BeginProperty Font\r\nName = \"MS Sans Serif\"\r\nSize = 8.25\r\nWeight = 700\r\nItalic = 0\r\nEndProperty\r\n", null)]
+    [InlineData("BeginProperty Font\r\nName = \"MS Sans Serif\"\r\nSize = 8.25\r\nWeight = 400\r\nItalic = -1\r\nEndProperty\r\n", null)]
+    public void Dropdown_list_retains_supplied_height_and_unmeasured_font_handling(string properties, int? height)
+    {
+        var form = Load(Client + Control("ComboBox", "Width = 1710\r\nStyle = 2\r\n" + properties));
+        Size(form.Components[1], Save(form), 1710, height);
+    }
+
+    [Theory]
+    [InlineData("DriveListBox")]
+    [InlineData("DirListBox")]
+    [InlineData("FileListBox")]
+    public void Missing_filesystem_list_size_loads_and_saves_the_measured_default(string type)
+    {
+        var form = Load(Client + Control(type, ""));
+        Size(form.Components[1], Save(form), 1200, 480);
+    }
+
+    [Theory]
+    [InlineData("DriveListBox", "Width = 1710\r\n", 1710, null)]
+    [InlineData("DirListBox", "Height = 765\r\n", null, 765)]
+    [InlineData("FileListBox", "", null, null)]
+    public void Filesystem_lists_retain_unmeasured_missing_size_handling(string type, string properties, int? width, int? height)
+    {
+        var form = Load(Client + (properties.Length == 0 ? Font("Arial", 12) : "") + Control(type, properties));
+        Size(form.Components[1], Save(form), width, height);
     }
 
     [Theory]
@@ -200,10 +239,9 @@ public class MissingFormSizeTests
 
     [Theory]
     [InlineData("Timer", "", 28)]
-    [InlineData("ComboBox", "Style = 2\r\n", 0)]
     // A checkbox ListBox held 285 in MS Sans Serif 8.25 (oracle PR #6247), not the row rule's 450 (#6229).
     [InlineData("ListBox", "Style = 1\r\n", 0)]
-    public void Timer_and_dropdown_list_keep_their_existing_size(string type, string properties, int pixels)
+    public void Timer_and_checkbox_list_keep_their_existing_size(string type, string properties, int pixels)
     {
         var form = Load(Client + Control(type, properties));
         var control = form.Components[1];
