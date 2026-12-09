@@ -306,6 +306,7 @@ public class VBWindowContext : IModuleExecutionRoot
             if (control.Context is not { } context)
                 continue;
             await context.ControlEvent("UserControl_Initialize");
+            await context.StartControls();
             await context.ControlEvent("UserControl_ReadProperties", [new Vb6Value(new UserControlPropertyBag(control.SavedProperties))]);
             if (!AvaloniaInterop.UserControlMembers.Invisible(control))
                 await context.ControlEvent("UserControl_Resize");
@@ -320,18 +321,25 @@ public class VBWindowContext : IModuleExecutionRoot
         controlsShown = true;
         foreach (var control in OrderedUserControls)
             if ((!control.LoadedAtRunTime || control.IsVisible) && !AvaloniaInterop.UserControlMembers.Invisible(control))
+            {
+                control.Context?.ShowControls();
                 control.ExecuteSub("UserControl_Show");
+            }
     }
 
-    private async Task StopControls()
+    private async Task StopControls(bool nested = false)
     {
         foreach (var control in OrderedUserControls)
         {
             if (control.Context is not { } context)
                 continue;
-            if (!AvaloniaInterop.UserControlMembers.Invisible(control))
+            // #6584 measured inner Terminate order. Inner Hide and raises from Terminate remain unmeasured.
+            if (nested)
+                control.DisconnectContainerEvents();
+            else if (!AvaloniaInterop.UserControlMembers.Invisible(control))
                 await context.ControlEvent("UserControl_Hide");
             await context.ControlEvent("UserControl_Terminate");
+            await context.StopControls(nested: true);
         }
         controlsStarted = false;
         controlsShown = false;

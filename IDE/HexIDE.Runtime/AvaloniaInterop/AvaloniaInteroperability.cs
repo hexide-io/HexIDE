@@ -133,6 +133,7 @@ public static class AvaloniaInteroperability
             (w, value) => FormPosition.Write(w, true, value));
         Register<Control, double>(VBProperties.LeftProperty, w => Canvas.GetLeft(w).OrZero(), Canvas.SetLeft);
         Register<Control, double>(VBProperties.TopProperty, w => Canvas.GetTop(w).OrZero(), Canvas.SetTop);
+        Register<VBUserControl, double>(VBProperties.WidthProperty, c => c.Width, (c, width) => c.SetRuntimeWidth(width));
         Register<Control, double>(VBProperties.WidthProperty, Layoutable.WidthProperty);
         Register<VBLabel, bool>(VBProperties.AutoSizeProperty, LabelAutoSize.Get, LabelAutoSize.Set);
         Register<VBPictureBox, bool>(VBProperties.AutoSizeProperty, box => box.AutoSize, (box, value) => box.AutoSize = value);

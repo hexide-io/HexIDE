@@ -236,6 +236,33 @@ during Load of an array element. Measured in VB6 SP6 native and p-code in
 - **WHEN** a new array element raises its own event after Load has returned
 - **THEN** the form's handler runs synchronously with the new element's Index first
 
+### Requirement: A project UserControl SHALL run the placed UserControls it contains
+
+At run time, a UserControl with resolved project UserControls inside it SHALL start them after its
+Initialize and before its ReadProperties. Each inner control SHALL run Initialize, ReadProperties and
+Resize before its events connect to the outer instance. The outer control SHALL receive subsequent
+events synchronously in its `<name>_<event>` handlers, with an array element's Integer Index first.
+Measured in VB6 SP6 native and p-code in [#6584](https://github.com/hexide-io/HexIDE/issues/6584).
+
+#### Scenario: The outer control loads and shows
+- **WHEN** the outer control calls an inner control from ReadProperties
+- **THEN** the inner control's saved properties have been read and its events reach the outer handler
+- **AND** the inner controls' Show events run before the outer control's Show, after Form_Load and before Form_Activate
+
+#### Scenario: The outer control loads and resizes inner controls
+- **WHEN** the outer control loads an inner array element that contains no project UserControls
+- **THEN** the element's Initialize, ReadProperties and Resize run during Load and their raises do not reach the outer handler
+- **AND** subsequent raises reach the outer handler with the new element's Index
+- **AND** changing a placed inner control's Width raises its Resize during the assignment
+
+#### Scenario: The form unloads
+- **WHEN** the form unloads with placed and runtime-loaded inner controls
+- **THEN** the outer control's Terminate runs before the inner controls' Terminates
+
+#### Scenario: Loading an array element that contains project UserControls
+- **WHEN** a program uses Load to create an array element that itself contains placed project UserControls
+- **THEN** the runtime SHALL refuse it as unimplemented pending measurement
+
 ### Requirement: Form-hosted Ambient reads
 
 A running form-hosted UserControl SHALL read its container's BackColor, ForeColor and Font object,

@@ -100,6 +100,8 @@ public sealed class ControlArrayGroup : ICSharpProxy, ICSharpPropertyBag
 
         if (tmpl.BaseClass is FileSystemListBoxComponentClass)
             throw new NotImplementedException("Load of a filesystem list box array element is not implemented (#164).");
+        if (elements[templateIndex] is VBUserControl { HasPlacedUserControls: true })
+            throw new NotImplementedException("Load of a UserControl array element containing project UserControls is not implemented (#6584).");
 
         if (elements[templateIndex] is not (VBUserControl or VBLine))
         {
@@ -137,7 +139,7 @@ public sealed class ControlArrayGroup : ICSharpProxy, ICSharpPropertyBag
             if (elements.TryGetValue(templateIndex, out var templateElement) && templateElement is VBUserControl attachedTemplate)
                 userControl.AttachLike(attachedTemplate, program, tmpl.BaseClass.ClassName);
             else
-                userControl.Attach(program, tmpl.BaseClass.ClassName, null, Name, false);
+                userControl.Attach(program, tmpl.BaseClass.ClassName, null, null, Name, false);
             parent.Children.Add(control);
             await userControl.StartLoaded();
         }
