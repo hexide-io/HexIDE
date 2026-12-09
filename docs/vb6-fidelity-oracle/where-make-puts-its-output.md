@@ -22,7 +22,7 @@ two, to decide whether Make can build into a staging folder and then swap the re
 | `ExeName32="m1.exe"`, `Path32="out"`, `out` there | succeeded | `out\m1.exe` under the `.vbp`'s folder, and nothing else |
 | the same, `out` missing | `Path not found`, failed | nothing, and no folder is made |
 | `Path32` absolute, the folder there | succeeded | the exe in that folder |
-| `Path32="out"`, `out` there, **no `ExeName32`** | succeeded | **`m3b.exe` beside the `.vbp`**, named after the project's `Name`. `out` stayed empty |
+| `Path32="out"`, `out` there, **no `ExeName32`** | succeeded | **`m3b.exe` beside the `.vbp`**, named after the project's `Name`. `out` stayed empty. **Overturned 2026-12-09:** the name is the project file's, which this row can't tell from `Name` ([below](#what-names-the-program-and-a-copy-of-the-project-file-beside-it-2026-12-09-6647-749-sp6)) |
 | `ExeName32` and `Path32="out"`, with `/outdir` an existing folder | succeeded | the exe in the `/outdir` folder only; `out` stayed empty |
 | no `Path32`, `/outdir` an existing folder; p-code, then native | succeeded | the exe in the `/outdir` folder: 12288 bytes, and 16384 native. Nothing else is left, native included |
 | `/outdir` a folder that doesn't exist | `Path not found`, failed | nothing |
@@ -45,7 +45,7 @@ back thirty:
 
 **What it shows:**
 - **`Path32` is the exe's folder only when `ExeName32` names the exe.** A relative `Path32` is resolved against the
-  `.vbp`'s folder, not the working folder. Without `ExeName32`, `/make` ignores `Path32` and writes `<Name>.exe` beside
+  `.vbp`'s folder, not the working folder. Without `ExeName32`, `/make` ignores `Path32` and writes `<Name>.exe` (the project file's name, as corrected [below](#what-names-the-program-and-a-copy-of-the-project-file-beside-it-2026-12-09-6647-749-sp6)) beside
   the `.vbp`. That fits [What Save Project As does to the paths in a project file](what-save-project-as-does-to-the-paths-in-a-project-file.md),
   where Save Project As drops a `Path32` that has no `ExeName32`.
 - **`/make` makes no folder.** A missing `Path32` or `/outdir` folder fails the build with "Path not found".
@@ -98,3 +98,47 @@ folder the project names, relative or absolute.
 
 **Not measured:** what VB6's own Make dialog writes to `ExeName32` and `Path32`, which is reasoned to keep the folder
 in `Path32`; and an `ExeName32` holding a path for an ActiveX DLL, which registers where it's built.
+
+### What names the program, and a copy of the project file beside it (2026-12-09, #6647, #749, SP6)
+
+**The question.** #749 has Make with VB6 build a copy of the project file, written beside the developer's, when something
+is unsaved. The copy is named `.hexide-vb6build-<guid>.vbp` and hidden, and it names each unsaved member in a hidden
+folder of the same name. Does `/make` accept those names, which name does the program get, and how does the log print an
+error in a member in that folder?
+
+**The probe.**
+- **The projects:** a Standard EXE, `P.vbp` with `Name="Pnm"` and no `ExeName32`, holding `Module1.bas` and
+  `Module2.bas`, with `Startup="Sub Main"`. The copy, `.hexide-vb6build-0123456789abcdef0123456789abcdef.vbp`, was
+  `P.vbp` with `Module2`'s line naming `.hexide-vb6build-0123456789abcdef0123456789abcdef\Module2.bas`. Both the copy and
+  that folder were hidden. An ActiveX DLL, `Q.vbp` with `Name="Qnm"`, no `ExeName32`, one `MultiUse` class and
+  `Startup="(None)"`.
+- **The runs:** in an oracle clone of the Win10 guest (Win10-D, VB6 6.00.9782), in session 0 through PowerShell Direct,
+  as `/make "<project>" /out "<log>"`, adding `/outdir "<folder>"` where a row says so. vb6.exe's working folder was an
+  empty folder elsewhere. p-code.
+- **What was compared:** every file under the probe's root was hashed before and after each build.
+
+| Project file and command line | `/make` | The log | What the build wrote |
+|---|---|---|---|
+| `P.vbp`, in place | succeeded | `Build of 'P.exe' succeeded.` | **`P.exe`**, not `Pnm.exe` |
+| the copy, `/outdir` a hidden-named folder beside it | succeeded | **no log file at all** | `.hexide-vb6build-<guid>.exe` in the `/outdir` folder |
+| the copy, in place | succeeded | `Build of '.hexide-vb6build-<guid>.exe' succeeded.` | **`.hexide-vb6build-<guid>.exe`** beside it |
+| the copy, `Module2` in its folder holding `x = 1` under `Option Explicit`, `/outdir` | failed | `Compile Error in File 'C:\p749\proj\.hexide-vb6build-<guid>\Module2.bas', Line 2 : Variable not defined` | nothing |
+| the same, with the copy's line spelling the folder in capitals and the file as `module2.BAS` | failed | `Compile Error in File 'C:\p749\proj\.HEXIDE-VB6BUILD-<GUID>\module2.BAS', Line 2 : ...` | nothing |
+| `Q.vbp`, ActiveX DLL, in place | succeeded | `Build of 'Q.dll' succeeded.` | **`Q.dll`**, `Q.exp` and `Q.lib` |
+
+In the table, `<guid>` stands for the 32 digits in the names above. The DLL was unregistered afterwards with `regsvr32 /u`,
+and its ProgID was then gone.
+
+**What it shows:**
+- **With no `ExeName32`, the program is named after the project file, not `Name`:** `P.vbp` gave `P.exe`, and `Q.vbp`
+  gave `Q.dll`. The extension follows the project's type. This overturns the `m3b.exe` row above, whose project file isn't
+  recorded. HexIDE expected `<Name>.exe` (#6647).
+- **A leading dot and the hidden attribute stop nothing.** `/make` builds a hidden `.hexide-…vbp`, and reads a member from a
+  hidden folder whose name starts with a dot.
+- **The log prints a member's path as the project file spells it,** joined to the project file's folder as the command
+  line gave it: capitals where the line has them, and the long name. The folder's short name, `HEXIDE~1`, wasn't printed.
+- **A build that succeeds under `/outdir` can leave no log.** The same copy in place wrote one. Why isn't known.
+
+**Not measured:** an ActiveX EXE's or an ActiveX control's extension with no `ExeName32`; whether VB6's Save Project As
+keeps `Name`; and whether any setting makes `/make` write back into a copy it was given, as `AutoIncrementVer=1` writes
+back into the project file.
