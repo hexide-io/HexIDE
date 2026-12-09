@@ -26,6 +26,9 @@ or of a disabled one, wasn't measured.
 - **A paste copies the box's Enabled.** A disabled box's copy is disabled (case 2).
 - **A box with no `Enabled` line is saved with `Enabled = -1 'True`,** the original and its copy alike (cases 1 and 3),
   as every save of a RichTextBox writes it.
+  - **Corrected 2026-12-09 (#6582):** not every save. Each box here was read without an `Enabled` line, which is
+    when VB6 writes it. A box read with `Enabled = -1 'True` is saved without the line, so the line alternates. See
+    [A RichTextBox's Enabled line alternates](a-richtextboxs-enabled-line-alternates.md#a-richtextboxs-enabled-line-alternates-from-save-to-save-2026-12-09-6582-ide-sp6).
 - **A cut and paste keeps the box's name** and asks nothing, since no other control holds the name (case 3).
 
 **Also seen:** each pasted box landed at `Left = 0` and `Top = 0`. A copy took the next `TabIndex`, 1, and the cut
