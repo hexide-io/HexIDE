@@ -3977,6 +3977,9 @@ SHALL read Nothing. Assigning `AutoShowChildren` or loading a file that sets it 
 with #5313. An MDI child or an MDI form with saved controls or menus SHALL refuse before its Initialize
 event, naming #5313. [VB6 SP6 measurements, oracle PR #6569](https://github.com/hexide-io/HexIDE/pull/6569).
 
+Built-in member lookup SHALL use the measured `_MDIForm` member table for an MDI form. A Form-only
+name in its module SHALL follow ordinary bare-name lookup. [VB6 SP6 member measurements, oracle PR #6626](https://github.com/hexide-io/HexIDE/pull/6626).
+
 #### Scenario: Load a standalone MDI form from Sub Main
 
 - **WHEN** the program executes `Load MDIForm1` for the first time
@@ -3993,3 +3996,15 @@ event, naming #5313. [VB6 SP6 measurements, oracle PR #6569](https://github.com/
 
 - **WHEN** a statement tries to load or show a form saved with `MDIChild = -1`
 - **THEN** the statement reports the MDI child refusal naming #5313 before its Initialize runs
+
+#### Scenario: Use a member a plain Form has and an MDI form lacks
+
+- **WHEN** the program probes a Form-only member with `CallByName` on an MDI form, or makes one of the measured direct accesses through an `Object` holding that form
+- **THEN** the member access raises run-time error 438
+- **AND** the measured early-bound accesses report the compile error "Method or data member not found" when the statement executes
+
+#### Scenario: Assign an MDI form's ScaleWidth
+
+- **WHEN** the program assigns `ScaleWidth` through an `Object` holding the MDI form, directly or with `CallByName` and `VbLet`
+- **THEN** the assignment raises run-time error 383 and preserves the previous value
+- **AND** an early-bound assignment reports the restricted-function compile error when the statement executes

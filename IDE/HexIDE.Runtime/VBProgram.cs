@@ -184,7 +184,11 @@ public sealed class VBProgram : IFormProgram
         VBLoader.DescribeProject(interpreter, project);
         foreach (var (name, definition) in definitions)
             if (MDIFormRootClass.IsRoot(definition.RootVBTypeName) && interpreter.Modules.TryGet(name, out var form))
+            {
                 form.IsMdiForm = true;
+                // The interpreter built this lookup before the form was marked MDI.
+                form.ModuleEnv.ProjectNames = ProjectNames.For(form, interpreter.Modules.All);
+            }
         interpreter.SeedFormNames();
         if (startup is null)
             return;

@@ -96,7 +96,8 @@ internal sealed class ProjectNames
                 return true;
         // A form's own members come before the project's globals: its Caption beats a module's Public Caption (L2,
         // measured). They are looked up after the environment, so a Public of the name must not be found here.
-        return reader.Kind == InterpreterModuleKind.Form && VB6FormMembers.TryGet(name, out _);
+        return reader.Kind == InterpreterModuleKind.Form
+            && (reader.IsMdiForm ? VB6FormMembers.TryGetMdiForm(name, out _) : VB6FormMembers.TryGet(name, out _));
     }
 
     /// <summary>

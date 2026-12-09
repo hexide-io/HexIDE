@@ -70,25 +70,15 @@ internal static class FormMembers
     /// <summary>Whether VB6's Form has a member of this name.</summary>
     public static bool IsMember(string name, out VB6FormMembers.Member member) => VB6FormMembers.TryGet(name, out member);
 
-    private static readonly VB6FormMembers.Member autoShowChildren = new("AutoShowChildren", false, true, true, false, 0, 0);
-    private static readonly VB6FormMembers.Member activeForm = new("ActiveForm", false, true, false, false, 0, 0);
+    internal static bool IsMember(VbObject form, string name, out VB6FormMembers.Member member) => form.ClassDef.IsMdiForm
+        ? VB6FormMembers.TryGetMdiForm(name, out member)
+        : IsMember(name, out member);
 
-    internal static bool IsMember(VbObject form, string name, out VB6FormMembers.Member member)
+    internal static void RefuseEarlyBoundFormOnlyMember(VbObject form, string name, Vb6Value receiver)
     {
-        if (form.ClassDef.IsMdiForm)
-        {
-            if (name.Equals(autoShowChildren.Name, StringComparison.OrdinalIgnoreCase))
-            {
-                member = autoShowChildren;
-                return true;
-            }
-            if (name.Equals(activeForm.Name, StringComparison.OrdinalIgnoreCase))
-            {
-                member = activeForm;
-                return true;
-            }
-        }
-        return IsMember(name, out member);
+        if (form.ClassDef.IsMdiForm && !RuntimeScale.IsLateBound(receiver)
+            && VB6FormMembers.TryGet(name, out _) && !VB6FormMembers.TryGetMdiForm(name, out _))
+            throw new VBMethodOrDataMemberNotFoundException(name, receiver.Type);
     }
 
     /// <summary>Read a property of the form, or refuse it as not implemented where VB6 has it and HexIDE doesn't.</summary>
@@ -97,9 +87,9 @@ internal static class FormMembers
         var window = Owner(form, name);
         if (form.ClassDef.IsMdiForm)
         {
-            if (name.Equals(autoShowChildren.Name, StringComparison.OrdinalIgnoreCase))
+            if (name.Equals("AutoShowChildren", StringComparison.OrdinalIgnoreCase))
                 return new Vb6Value(true);
-            if (name.Equals(activeForm.Name, StringComparison.OrdinalIgnoreCase))
+            if (name.Equals("ActiveForm", StringComparison.OrdinalIgnoreCase))
                 return Vb6Value.Nothing;
         }
         if (IsIcon(name))
@@ -148,16 +138,25 @@ internal static class FormMembers
     /// set it and HexIDE can't.
     /// </summary>
     public static void Write(VbObject form, string name, VB6FormMembers.Member member, Vb6Value value,
-        bool directMouseIconOperand = false)
+        bool directMouseIconOperand = false, bool lateBound = false)
     {
         // VB6 raises 382 for it through an Object, the only way a program it compiles can assign it; early-bound, it refuses
         // the statement at compile time (measured, #1431).
         if (IsName(name))
             throw IdentityMembers.ReadOnlyAtRunTime("Name");
         if (!member.CanLet)
+        {
+            if (form.ClassDef.IsMdiForm)
+            {
+                if (name.Equals("ScaleHeight", StringComparison.OrdinalIgnoreCase))
+                    throw new NotImplementedException("Assigning an MDI form's ScaleHeight is not implemented (#6590)");
+                if (lateBound && name.Equals("ScaleWidth", StringComparison.OrdinalIgnoreCase))
+                    throw new VBRunTimeException(VBStandardError.PropertySetCantBeUsedWithAReadOnlyProperty);
+            }
             throw new VBCompileErrorException(AssignToReadOnly);
+        }
         var window = Owner(form, name);
-        if (form.ClassDef.IsMdiForm && name.Equals(autoShowChildren.Name, StringComparison.OrdinalIgnoreCase))
+        if (form.ClassDef.IsMdiForm && name.Equals("AutoShowChildren", StringComparison.OrdinalIgnoreCase))
             throw MDIFormRunRefusal.AutoShowChildren();
         if (RuntimeDrawing.TrySet(window, name, value))
             return;

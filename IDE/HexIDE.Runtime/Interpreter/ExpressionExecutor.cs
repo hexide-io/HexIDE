@@ -2099,6 +2099,7 @@ public partial class ExpressionExecutor : VB6Visitor<Task<object?>>
                 && string.Equals(variable.DeclaredAs, "Object", StringComparison.OrdinalIgnoreCase)
                 && !FormMembers.IsMember(vobj, memberName, out _))
                 throw new VBRunTimeException(ctx, VBStandardError.ObjectDoesntSupportThisPropertyOrMethod);
+            FormMembers.RefuseEarlyBoundFormOnlyMember(vobj, memberName, variable);
             // A form's built-in members are its window's: `Me.Caption`, `Form1.Width` (#822). They come after the form's
             // own members, which VB6 refuses to let clash with them. Using one loads the form, as a control does.
             if (await interpreter.Loading((Form: vobj, Member: memberName), static s => s.Form.BuiltInMembersFor(s.Member)) is { } formWindow)

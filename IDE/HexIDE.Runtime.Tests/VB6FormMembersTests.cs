@@ -16,6 +16,29 @@ public class VB6FormMembersTests
         VB6FormMembers.All.Should().HaveCount(87);
     }
 
+    // VB6 SP6, native and p-code: #6590, https://github.com/hexide-io/HexIDE/pull/6626.
+    [Fact]
+    public void The_MDIForm_table_holds_forty_four_members()
+    {
+        VB6FormMembers.AllMdiForm.Should().HaveCount(44);
+    }
+
+    [Theory]
+    [InlineData("ActiveForm", false, true, false)]
+    [InlineData("Arrange", true, false, false)]
+    [InlineData("AutoShowChildren", false, true, true)]
+    [InlineData("ScrollBars", false, true, false)]
+    [InlineData("ScaleHeight", false, true, false)]
+    [InlineData("ScaleWidth", false, true, false)]
+    public void An_MDIForm_member_reads_as_the_type_library_declares_it(string name, bool isMethod, bool canGet, bool canLet)
+    {
+        VB6FormMembers.TryGetMdiForm(name, out var member).Should().BeTrue();
+
+        member.IsMethod.Should().Be(isMethod);
+        member.CanGet.Should().Be(canGet);
+        member.CanLet.Should().Be(canLet);
+    }
+
     [Theory]
     [InlineData("Caption", false, true, true)]
     [InlineData("Left", false, true, true)]
