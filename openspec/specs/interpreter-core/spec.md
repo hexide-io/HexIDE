@@ -1589,7 +1589,7 @@ RTF output, single-line TextRTF and selection paragraph insertion SHALL refuse.
 
 #### Scenario: Save a RichTextBox form
 - **WHEN** the recorded RichTextBox form is saved
-- **THEN** extents are recomputed and own properties follow the measured order, with TextRTF always written and Enabled written unless the box was loaded without it
+- **THEN** extents are recomputed and own properties follow the measured order, with TextRTF always written
 - **AND** handwritten Locked is ignored; ReadOnly is the persisted spelling
 - **AND** TextRTF is a dollar-prefixed companion citation of a four-byte little-endian length and RTF bytes without a terminator
 
@@ -1598,13 +1598,14 @@ RTF output, single-line TextRTF and selection paragraph insertion SHALL refuse.
 - **THEN** the saved block SHALL write MouseIcon after TextRTF and before any Font block
 - **AND** the companion SHALL carry the MouseIcon record unchanged after the TextRTF record ([oracle PR #6577](https://github.com/hexide-io/HexIDE/pull/6577))
 
-#### Scenario: Re-save a RichTextBox loaded without Enabled
-- **WHEN** a form is saved with a RichTextBox loaded from a block that omitted Enabled
-- **THEN** the saved block omits Enabled, preserving the source file's choice ([#6384](https://github.com/hexide-io/HexIDE/issues/6384))
+#### Scenario: Re-save a RichTextBox loaded from a form
+- **WHEN** a form is saved with a RichTextBox that was loaded from a saved block
+- **THEN** the saved block keeps its Enabled line as read, including its absence ([#6384](https://github.com/hexide-io/HexIDE/issues/6384))
 
 #### Scenario: Save a pasted RichTextBox
 - **WHEN** a form is saved with a RichTextBox pasted from a copy or cut
-- **THEN** the pasted block writes the source's Enabled value, or True if the source block had no Enabled line ([#6384](https://github.com/hexide-io/HexIDE/issues/6384))
+- **THEN** the pasted block omits Enabled if the source line reads as `-1`, as measured in cases e2 and e4 ([oracle PR #6625](https://github.com/hexide-io/HexIDE/pull/6625), [oracle PR #6641](https://github.com/hexide-io/HexIDE/pull/6641))
+- **AND** the pasted block writes `Enabled = -1 'True` if the source block had no Enabled line, and otherwise writes any other carried Enabled value ([#6384](https://github.com/hexide-io/HexIDE/issues/6384))
 
 #### Scenario: Load single-line text
 - **WHEN** a saved RichTextBox has MultiLine False and TextRTF containing several paragraphs
@@ -1621,6 +1622,7 @@ RTF edits with a nonzero MaxLength SHALL refuse until their truncation semantics
 #### Scenario: Place a RichTextBox
 - **WHEN** a developer places a RichTextBox from the toolbox
 - **THEN** its form declares RICHTX32.OCX, its size is 1500 by 750 twips, and its RTF contains its own name as text
+- **AND** saving the form writes `Enabled = -1 'True` for that box ([#6384](https://github.com/hexide-io/HexIDE/issues/6384))
 
 ### Requirement: RichTextBox typing and character drawing
 

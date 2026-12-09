@@ -14,8 +14,9 @@ public static class RichTextBoxPersistence
     private static readonly Encoding Ansi = CodePagesEncodingProvider.Instance.GetEncoding(1252)!;
     private static readonly PropertyClass<string?> SeedRtf = new("(RichTextRTF)", "", PropertyCategory.Internal);
     // Rebuilding a loaded box as a new instance, as paste does, drops this entry. The new box then saves
-    // VB6 SP6's default Enabled = -1 'True', which agrees with the value an omitted line loads as (#6384).
-    private static readonly ConditionalWeakTable<ComponentInstance, object> LoadedWithoutEnabled = new();
+    // VB6 SP6's default Enabled = -1 'True' when the source had no line, which agrees with the value an omitted
+    // line loads as (#6384). If the source carried True, the new box omits the line (#6582).
+    private static readonly ConditionalWeakTable<ComponentInstance, LoadedState> LoadedBoxes = new();
     private static readonly HashSet<string> BooleanProperties = new(StringComparer.OrdinalIgnoreCase)
     {
         "Enabled", "HideSelection", "MultiLine", "ReadOnly", "DisableNoScroll", "AutoVerbMenu"
@@ -33,7 +34,8 @@ public static class RichTextBoxPersistence
 
     public static void Seed(ComponentInstance instance, string text) => instance.SetProperty(SeedRtf, RtfDocument.FromText(text).Write());
 
-    internal static void MarkLoadedWithoutEnabled(ComponentInstance instance) => LoadedWithoutEnabled.Add(instance, new object());
+    internal static void MarkLoaded(ComponentInstance instance, bool hasEnabledLine) =>
+        LoadedBoxes.Add(instance, new LoadedState(hasEnabledLine));
 
     private static ComponentInstance.UnknownRawProperty? Raw(ComponentInstance instance, string name) =>
         instance.UnknownRawProperties.FirstOrDefault(p => p.Name.Equals(name, StringComparison.OrdinalIgnoreCase)) is
@@ -122,6 +124,7 @@ public static class RichTextBoxPersistence
 
     internal static void Write(VbFrmFormatSerializer vb, ComponentInstance instance, CompanionCitations citations)
     {
+        LoadedBoxes.TryGetValue(instance, out var loaded);
         vb.WriteProperty("_ExtentX", typeof(int), InBoxComponentClass.Extent((int)Math.Round(instance.GetPropertyOrDefault(VBProperties.WidthProperty))));
         vb.WriteProperty("_ExtentY", typeof(int), InBoxComponentClass.Extent((int)Math.Round(instance.GetPropertyOrDefault(VBProperties.HeightProperty))));
         vb.WriteProperty("_Version", typeof(int), 393217);
@@ -151,6 +154,8 @@ public static class RichTextBoxPersistence
                 if (WholeNumber(raw) is { } number && double.IsFinite(number)
                     && (!BooleanProperties.Contains(name) || number is 0 or -1))
                 {
+                    if (name == "Enabled" && loaded is null && number == -1)
+                        continue;
                     if (BooleanProperties.Contains(name))
                         vb.WriteProperty(name, typeof(bool), number != 0, VbFrmFormatDeserializer.ReadPropertyComment(raw.Lines[0]));
                     else
@@ -165,8 +170,10 @@ public static class RichTextBoxPersistence
                 }
                 else vb.WriteVerbatimProperty(name, raw.Lines.Select(line => citations.Cite(line, raw.Records)).ToList());
             }
-            else if (name == "Enabled" && !LoadedWithoutEnabled.TryGetValue(instance, out _))
+            else if (name == "Enabled" && loaded?.HasEnabledLine != false)
                 vb.WriteProperty(name, typeof(bool), true);
         }
     }
+
+    private sealed record LoadedState(bool HasEnabledLine);
 }
