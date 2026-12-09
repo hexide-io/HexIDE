@@ -1,6 +1,7 @@
 using System;
 using System.Linq;
 using System.Reflection;
+using System.Threading;
 using System.Threading.Tasks;
 using Avalonia.Controls;
 using Avalonia.Threading;
@@ -27,6 +28,35 @@ public class FloatingLifecycleTests : IDisposable
         (MainViewViewModel.DockFactory)typeof(MainViewViewModel)
             .GetField("dockFactory", BindingFlags.Instance | BindingFlags.NonPublic)!.GetValue(vm)!;
 
+    private static void SetViewModelLayout(MainViewViewModel vm, IRootDock layout) =>
+        typeof(MainViewViewModel).GetProperty(nameof(MainViewViewModel.Layout))!.SetValue(vm, layout);
+
+    private static void ShowLayout(MainViewViewModel vm, MainView view, IRootDock layout)
+    {
+        SetViewModelLayout(vm, layout);
+        view.FindControl<DockControl>("DockControl")!.Layout = layout;
+    }
+
+    private static async Task RunDebouncedSave(MainViewViewModel vm)
+    {
+        var timer = (DispatcherTimer)typeof(MainViewViewModel)
+            .GetField("_layoutSaveTimer", BindingFlags.Instance | BindingFlags.NonPublic)!.GetValue(vm)!;
+        var tick = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        void OnTick(object? sender, EventArgs e) => tick.TrySetResult();
+        timer.Tick += OnTick;
+        try
+        {
+            var cancellationToken = TestContext.Current.CancellationToken;
+            vm.ScheduleLayoutSave();
+            // Hold the dispatcher past the 400 ms debounce, as in the #6546 probe.
+            Thread.Sleep(600);
+            Dispatcher.UIThread.RunJobs();
+            // The headless dispatcher may still be waiting to queue the tick.
+            await tick.Task.WaitAsync(TimeSpan.FromSeconds(5), cancellationToken);
+        }
+        finally { timer.Tick -= OnTick; }
+    }
+
     [AvaloniaTheory]
     [InlineData(false, 0)]
     [InlineData(true, 0)]
@@ -34,11 +64,33 @@ public class FloatingLifecycleTests : IDisposable
     [InlineData(true, 1)]
     [InlineData(false, 2)]
     [InlineData(true, 2)]
-    public async Task Fully_floating_region_keeps_home_proportions(bool grouped, int damage)
+    public Task Fully_floating_region_keeps_home_proportions(bool grouped, int damage) =>
+        CheckFloatingHomeProportions(grouped, damage, saveBeforeCaptures: false);
+
+    [AvaloniaFact]
+    public Task Debounced_save_preserves_floating_home_proportions() =>
+        CheckFloatingHomeProportions(grouped: false, damage: 0, saveBeforeCaptures: true);
+
+    private async Task CheckFloatingHomeProportions(bool grouped, int damage, bool saveBeforeCaptures)
     {
         await using var owned = new RealComposition();
         var vm = Root(owned);
         var factory = Factory(vm);
+        if (saveBeforeCaptures)
+        {
+            // Seed a different startup layout in memory so a stale save can overwrite the floating homes (#6586).
+            var docked = factory.ApplyLayout(LayoutManifest.Default with
+            {
+                Tools = LayoutManifest.Default.Tools.Select(t => t.Key switch
+                {
+                    "locals" => t with { Open = true, Proportion = 0.24 },
+                    "callStack" => t with { Open = true, Proportion = 0.18 },
+                    _ => t,
+                }).ToArray(),
+            });
+            factory.InitLayout(docked);
+            SetViewModelLayout(vm, docked);
+        }
         var keys = new[] { "immediate", "locals", "watches", "callStack" };
         var proportions = new[] { 0.10, 0.14, 0.22, 0.19 };
         var saved = LayoutManifest.Default with
@@ -54,20 +106,22 @@ public class FloatingLifecycleTests : IDisposable
         var layout = factory.ApplyLayout(saved);
         factory.InitLayout(layout);
         var view = new MainView();
-        view.FindControl<DockControl>("DockControl")!.Layout = layout;
+        ShowLayout(vm, view, layout);
         var window = new Window { Content = view, Width = 1000, Height = 700 };
         try
         {
             window.Show();
             Dispatcher.UIThread.RunJobs();
+            if (saveBeforeCaptures) await RunDebouncedSave(vm);
             var captured = factory.CaptureManifest(layout);
             if (damage == 0)
                 captured.Tools.Where(t => keys.Contains(t.Key)).Select(t => t.Proportion)
                     .Should().Equal(proportions.Select(p => (double?)p));
             layout = factory.ApplyLayout(LayoutManifestJson.Deserialize(LayoutManifestJson.Serialize(captured))!);
             factory.InitLayout(layout);
-            view.FindControl<DockControl>("DockControl")!.Layout = layout;
+            ShowLayout(vm, view, layout);
             Dispatcher.UIThread.RunJobs();
+            if (saveBeforeCaptures) await RunDebouncedSave(vm);
             captured = factory.CaptureManifest(layout);
             if (damage == 0)
                 captured.Tools.Where(t => keys.Contains(t.Key)).Select(t => t.Proportion)
@@ -369,7 +423,7 @@ public class FloatingLifecycleTests : IDisposable
         if (throwOnShow)
             ((Window)layout.Windows!.Single().Host!).Opened += (_, _) => throw new InvalidOperationException("Cannot present host");
         var view = new MainView();
-        view.FindControl<DockControl>("DockControl")!.Layout = layout;
+        ShowLayout(vm, view, layout);
         var window = new Window { Content = view, Width = 1000, Height = 700 };
         try
         {
