@@ -932,7 +932,7 @@ public class PrePass : VB6BaseVisitor<object?>
         GetOrAddProperty(name).Get = CheckedLocals(new ProcedureInfo(name, true, args,
             returnUdt != null && !returnType.IsArray ? Vb6Value.ValueType.UserDefinedType : returnType,
             context.block(), IsPrivate(context.visibility()), returnUdt, CheckedArrayReturnOf(context.asTypeClause()),
-            returnsVariant, returnsObject) { Declaration = context, Accessor = "Get" });
+            returnsVariant, returnsObject) { Declaration = context, Accessor = "Get", IsFriend = context.visibility()?.FRIEND() != null });
         NoteDefaultMember(context.block(), DefaultMemberKind.Property, enumeration: true);
         return default;
     }
@@ -971,7 +971,7 @@ public class PrePass : VB6BaseVisitor<object?>
             throw new NotImplementedException(
                 $"Property {kind} '{name}' must take exactly one (value) parameter — parameterized properties are not supported");
         return CheckedLocals(new ProcedureInfo(name, false, args, Vb6Value.ValueType.EmptyVariant, block, IsPrivate(visibility))
-            { Accessor = kind });
+            { Accessor = kind, IsFriend = visibility?.FRIEND() != null });
     }
 
     public override object? VisitTypeStmt(VB6Parser.TypeStmtContext context)
@@ -1066,7 +1066,7 @@ public class PrePass : VB6BaseVisitor<object?>
         Procedures[name] = CheckedLocals(new ProcedureInfo(name, true, ParseParams(context.argList()),
             returnUdt != null && !returnType.IsArray ? Vb6Value.ValueType.UserDefinedType : returnType,
             context.block(), IsPrivate(context.visibility()), returnUdt, CheckedArrayReturnOf(context.asTypeClause()),
-            returnsVariant, returnsObject) { Declaration = context });
+            returnsVariant, returnsObject) { Declaration = context, IsFriend = context.visibility()?.FRIEND() != null });
         NoteDefaultMember(context.block(), DefaultMemberKind.Function, enumeration: true);
         return default;
     }
@@ -1085,7 +1085,8 @@ public class PrePass : VB6BaseVisitor<object?>
             throw new VBCompileErrorException("Expected: identifier");
         DeclareModuleName(name, exported: !IsPrivate(context.visibility()));
         Procedures[name] = CheckedLocals(new ProcedureInfo(name, false, ParseParams(context.argList()),
-            Vb6Value.ValueType.EmptyVariant, context.block(), IsPrivate(context.visibility())) { Declaration = context });
+            Vb6Value.ValueType.EmptyVariant, context.block(), IsPrivate(context.visibility()))
+            { Declaration = context, IsFriend = context.visibility()?.FRIEND() != null });
         NoteDefaultMember(context.block(), DefaultMemberKind.Sub);
         return default;
     }
