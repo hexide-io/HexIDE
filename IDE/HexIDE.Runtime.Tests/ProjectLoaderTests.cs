@@ -173,6 +173,45 @@ public sealed class ProjectLoaderTests : BaseVBTestFixture, IDisposable
         read.Should().BeEquivalentTo(["Form1.frm", "Form2.frm", "Module1.bas", "Class1.cls"]);
     }
 
+    // The VB6 SP6 repros in #6605 write "42" and "frm eof" when the startup form loads.
+    [Theory]
+    [InlineData(false, "42")]
+    [InlineData(true, "frm eof")]
+    public async Task A_form_loads_when_the_last_procedure_has_a_comment(bool commentOnForm, string expected)
+    {
+        Write("Made.vbp", "Type=Exe\r\nForm=Form1.frm\r\nModule=Module1; Module1.bas\r\n"
+            + "Module=Output; Output.bas\r\nStartup=\"Form1\"\r\nName=\"Made\"\r\n");
+        Write("Module1.bas", "Attribute VB_Name = \"Module1\"\r\nOption Explicit\r\n\r\n"
+            + "Public Function Answer() As Long\r\n    Answer = 42\r\nEnd Function"
+            + (commentOnForm ? "" : " ' the last one") + "\r\n");
+        var argument = commentOnForm ? "\"frm eof\"" : "CStr(Answer())";
+        Write("Form1.frm", "VERSION 5.00\r\nBegin VB.Form Form1\r\n   Caption = \"Form1\"\r\nEnd\r\n"
+            + "Attribute VB_Name = \"Form1\"\r\nPrivate Sub Form_Load()\r\n    SaveResult " + argument
+            + "\r\nEnd Sub" + (commentOnForm ? " ' the last one" : "") + "\r\n");
+        Write("Output.bas", $"""
+            Attribute VB_Name = "Output"
+            Public Sub SaveResult(ByVal result As String)
+                Open "{Path.Combine(dir, "out.txt")}" For Output As #1
+                Print #1, result;
+                Close #1
+            End Sub
+
+            """);
+        var sink = new Sink();
+        var project = (await new ProjectLoader().LoadAsync(Path.Combine(dir, "Made.vbp"), sink)).Project;
+        sink.Errors.Should().BeEmpty();
+        var form = project.StartupForm!;
+        form.Should().NotBeNull();
+        var (standard, classes) = VBLoader.InterpreterModules(project);
+        var window = new VBWindowContext(new MockStdLib(debug, written, dialogs, SettingsStore));
+        window.SetCode(FormCodeText.WholeFile(form), form.Name,
+            additionalModules: standard, classModules: classes);
+
+        await window.StartAsync();
+
+        File.ReadAllText(Path.Combine(dir, "out.txt")).Should().Be(expected);
+    }
+
     [Fact]
     public async Task A_form_whose_file_is_missing_costs_only_itself_and_its_line_is_kept()
     {

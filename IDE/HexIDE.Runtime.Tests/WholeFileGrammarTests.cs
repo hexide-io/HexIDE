@@ -135,6 +135,55 @@ public class WholeFileGrammarTests
                     .OrderBy(f => f, StringComparer.OrdinalIgnoreCase).ToList();
     }
 
+    // Whole-file parser coverage for the EOF comments in #6605 and the related terminators.
+    public static TheoryData<string, string> FinalCommentRows()
+    {
+        const string header = "Attribute VB_Name = \"M\"\r\nOption Explicit\r\n\r\n";
+        const string classHeader = "VERSION 1.0 CLASS\r\nBEGIN\r\n  MultiUse = -1  'True\r\nEND\r\n";
+        var rows = new TheoryData<string, string>();
+        foreach (var source in new[]
+        {
+            header + "Public Sub Go()\r\nEnd Sub ' c",
+            header + "Public Function Answer() As Long\r\nAnswer = 42\r\nEnd Function ' c",
+            classHeader + header + "Public Property Get Answer() As Long\r\nAnswer = 42\r\nEnd Property ' c",
+            header + "Public Sub Go()\r\nEnd Sub: Rem c",
+            header + "Public Sub Go()\r\nEnd Sub : ' c",
+            header + "Private Type TRecord\r\n    Value As Long\r\nEnd Type ' c",
+            header + "Private Enum EKind\r\n    First = 1\r\nEnd Enum ' c",
+        })
+            foreach (var ending in new[] { "", "\r\n", "\r\n\r\n" })
+                rows.Add(source, ending);
+        return rows;
+    }
+
+    [Theory]
+    [MemberData(nameof(FinalCommentRows))]
+    public void A_comment_can_follow_the_last_terminator(string source, string ending)
+    {
+        var error = Parse(source + ending);
+
+        error.Should().BeNull(error?.Message);
+    }
+
+    [Theory]
+    [InlineData(" ' c\r\n\r\nPublic Sub Later()\r\nEnd Sub\r\n")]
+    [InlineData("\r\n")]
+    [InlineData("")]
+    public void An_ordinary_procedure_separator_or_file_ending_still_parses(string ending)
+    {
+        var error = Parse("Public Sub Go()\r\nEnd Sub" + ending);
+
+        error.Should().BeNull(error?.Message);
+    }
+
+    [Theory]
+    [InlineData(":")]
+    [InlineData(" : \r\n")]
+    public void A_bare_colon_after_the_last_procedure_still_reports_a_syntax_error(string ending)
+    {
+        Parse("Public Sub Go()\r\nEnd Sub" + ending).Should().NotBeNull();
+    }
+
     // The interpreter parses each module with its conditional compilation applied (BasicInterpreter.BuildModule, #1112),
     // so the lane parses that text too. Both shapes compile in vb6.exe and pass the language server's lane, and failed
     // here only as raw text (#5837). The Type's Win64 branch also shows that an inactive branch is never parsed: VB6 has
