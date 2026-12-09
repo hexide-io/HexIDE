@@ -80,6 +80,11 @@ public partial class MainViewViewModel : ObservableObject
     // live manifest, dedupes against the last write, and writes off the UI thread (Phase 5).
     private readonly DispatcherTimer _layoutSaveTimer;
     private string? _lastSavedLayoutJson;
+    private readonly object _layoutWriteLock = new();
+    private long _layoutGeneration; // advanced only on the UI thread
+    private long _lastWrittenLayoutGeneration;
+
+    internal Action<Action> QueueLayoutWrite { get; set; } = write => Task.Run(write);
 
     public IWindowManager WindowManager => windowManager;
 
@@ -2959,10 +2964,10 @@ public partial class MainViewViewModel : ObservableObject
     {
         _layoutSaveTimer.Stop();
         if (!CanSaveLayout()) return;
-        var json = LayoutManifestJson.Serialize(dockFactory.CaptureManifest(Layout));
+        var (json, generation) = (LayoutManifestJson.Serialize(dockFactory.CaptureManifest(Layout)), ++_layoutGeneration);
         if (json == _lastSavedLayoutJson) return; // nothing actually changed since the last write
         _lastSavedLayoutJson = json;
-        Task.Run(() => windowStateService.SaveLayoutManifestJson(json)); // atomic write off the UI thread
+        QueueLayoutWrite(() => WriteLayoutSnapshot(json, generation)); // atomic write off the UI thread
     }
 
     /// <summary>Capture and persist the current dock layout synchronously (called on window close).
@@ -2973,9 +2978,19 @@ public partial class MainViewViewModel : ObservableObject
             editorService.SaveOpenDocuments(project);
         _layoutSaveTimer.Stop();
         if (!CanSaveLayout()) return;
-        var json = LayoutManifestJson.Serialize(dockFactory.CaptureManifest(Layout));
+        var (json, generation) = (LayoutManifestJson.Serialize(dockFactory.CaptureManifest(Layout)), ++_layoutGeneration);
         _lastSavedLayoutJson = json;
-        windowStateService.SaveLayoutManifestJson(json);
+        WriteLayoutSnapshot(json, generation);
+    }
+
+    private void WriteLayoutSnapshot(string json, long generation)
+    {
+        lock (_layoutWriteLock)
+        {
+            if (generation <= _lastWrittenLayoutGeneration) return;
+            windowStateService.SaveLayoutManifestJson(json);
+            _lastWrittenLayoutGeneration = generation;
+        }
     }
 
     private void RegisterAddinTool(AddinToolWindowViewModel tool)
@@ -3061,6 +3076,9 @@ public partial class MainViewViewModel : ObservableObject
     public void ResetWindowLayout()
     {
         _layoutSaveTimer.Stop();
+        // Let any active write finish and invalidate queued snapshots before the manifest is deleted.
+        lock (_layoutWriteLock)
+            _lastWrittenLayoutGeneration = ++_layoutGeneration;
         var fresh = dockFactory.ResetLayout(Layout);
         dockFactory.InitLayout(fresh);
         Layout = fresh;
