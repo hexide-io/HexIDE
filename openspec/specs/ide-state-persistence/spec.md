@@ -126,6 +126,11 @@ they can read it.
 - **WHEN** tool windows are docked, resized, opened or closed and the IDE is restarted
 - **THEN** the same arrangement is restored
 
+#### Scenario: A debounced layout save overlaps a later save
+- **WHEN** a newer layout snapshot is saved while an earlier debounced save is queued or in progress,
+  including during close or after a layout switch
+- **THEN** the older snapshot SHALL be written first or skipped, so the newer snapshot is restored on restart
+
 #### Scenario: Reopening split docks
 - **WHEN** tool docks are arranged side by side or stacked, including nested splits, and the IDE restarts
 - **THEN** their split orientations, proportions, tab groups and active tool tabs are restored
@@ -249,3 +254,4 @@ recovery copy SHALL leave the active file untouched. See the
 #### Scenario: Resetting a saved layout
 - **WHEN** the user resets a persisted layout
 - **THEN** the active layout file is removed while its previous bytes remain in a recovery sibling
+- **AND** any write in progress SHALL finish before removal, and snapshots queued before the reset SHALL be skipped
