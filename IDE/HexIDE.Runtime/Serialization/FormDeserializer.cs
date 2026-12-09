@@ -1046,6 +1046,25 @@ public class FormDeserializer
                 && ListBoxRowHeights.Find(listFont) is { } row)
                 instance.SetProperty(VBProperties.HeightProperty, ListBoxRowHeights.SnapLoadedHeight(listHeight, row, listStyle == 1));
 
+            // VB6 compares whole pixels but keeps the saved twips when the rounded width reaches the minimum (#6649, oracle PR #6664).
+            if (componentClass is ListBoxComponentClass && rootComponent.Type == "VB.Form" && ReferenceEquals(parent, components[0])
+                && readableNames.Contains("Width")
+                && TryReadNumber(serializedComponent.PropertyAssignments.FindLast(p => p.Key.Equals("Width", StringComparison.OrdinalIgnoreCase)).Value, out var savedWidth)
+                && double.IsFinite(savedWidth) && savedWidth >= 0 && savedWidth == Math.Truncate(savedWidth)
+                && (!HasPropertyLine(serializedComponent, "IntegralHeight")
+                    || VBLoader.RawDouble(instance, "IntegralHeight") is { } widthIntegralHeight && double.IsFinite(widthIntegralHeight) && widthIntegralHeight != 0)
+                && ReadableOrMissing("Appearance")
+                && ReadableOrMissing("Font") && instance.GetPropertyOrDefault(VBProperties.FontProperty) is { Weight: VBFont.NormalWeight, Italic: false } widthFont
+                && (HasPropertyLine(serializedComponent, "Style") ? VBLoader.RawDouble(instance, "Style") : 0) is (0 or 1) and var widthStyle
+                // Style, Columns, MultiSelect and Sorted were measured with the default font's 3-D border only.
+                && (widthFont.Size == VBFont.Default.Size && string.Equals(widthFont.FontFamilyName, VBFont.Default.FontFamilyName, StringComparison.OrdinalIgnoreCase)
+                        && instance.GetPropertyOrDefault(VBProperties.AppearanceProperty) == VBAppearance._3D
+                    || widthStyle == 0 && ZeroOrMissing("Columns") && ZeroOrMissing("Sorted")
+                        && ReadableOrMissing("MultiSelect") && instance.GetPropertyOrDefault(VBProperties.MultiSelectProperty) == VBMultiSelect.None)
+                && ListBoxRowHeights.FindNarrowestWidth(widthFont, instance.GetPropertyOrDefault(VBProperties.AppearanceProperty)) is { } narrowestWidth
+                && Math.Round(instance.GetPropertyOrDefault(VBProperties.WidthProperty)) < narrowestWidth)
+                instance.SetProperty(VBProperties.WidthProperty, narrowestWidth);
+
             // Only saved lines participate: an absent TabIndex retains its class default (#4843).
             // The parser's final entry can be a refused duplicate. The model then holds the last
             // readable index, if the file had one.
