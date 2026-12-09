@@ -2799,6 +2799,10 @@ public partial class BasicInterpreter : IAntlrErrorListener<IToken>, IAntlrError
     private async Task BindParameters(ProcedureInfo proc, IReadOnlyList<CallArg> args, ExecutionEnvironment callee, ModuleInfo owner,
         List<int> ownedSlots, List<int> refSlots, List<(int Slot, IByRefTarget Target)> fixedStringCopies)
     {
+        // With the index left out, the sole argument is the assigned value (#6616).
+        if (args.Count == 1 && proc.SupportsSingleOptionalPropertyIndex(owner))
+            args = [new CallArg(Vb6Value.Missing, null), args[0]];
+
         foreach (var arg in args) arg.Value.RefuseOddBytes("Argument to " + proc.Name);
         for (int i = 0; i < proc.Parameters.Count; i++)
         {

@@ -2231,6 +2231,19 @@ its indexes through that binder. The measured cases are recorded in [#177](https
 - **WHEN** o is declared As Object and o.Item(3) = "late" executes
 - **THEN** o.Item(3) returns "late"
 
+### Requirement: Property stores with one Optional index
+For a class Property Let or Set, or a standard-module Property Let, with one Optional index, a required
+value parameter and no Property Get of the same name, the interpreter SHALL bind the assigned value to
+the last parameter. An omitted index SHALL take its declared default or be Missing for a Variant index
+without a default. Measured on VB6 SP6 in native code and p-code. [#6616](https://github.com/hexide-io/HexIDE/issues/6616)
+
+#### Scenario: Storing with an omitted or supplied index
+- **GIVEN** a class declares Property Let Item(Optional ByVal i As Long = 7, ByVal v As Long)
+- **WHEN** a caller executes o.Item = 5 through a class-typed or Object variable, or calls CallByName with VbLet and value 5
+- **THEN** Let receives i = 7 and v = 5
+- **WHEN** a caller executes o.Item(2) = 5 through either variable
+- **THEN** Let receives i = 2 and v = 5
+
 ### Requirement: Err help properties
 
 Err SHALL expose writable HelpFile and HelpContext and read-only LastDllError. Fresh Err and Clear
