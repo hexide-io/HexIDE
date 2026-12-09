@@ -98,6 +98,177 @@ and between red and yellow. How VB6 measures distance between colours farther fr
 - **The icon kept its colours,** re-indexed into that palette.
 - **Native and p-code wrote the same bytes.**
 
+**The bytes**, so a test can pin them. The inputs are the generated files. The outputs are VB6's, the same from native
+code and p-code.
+
+<details><summary>C1INV.CUR, the input, 326 bytes</summary>
+
+```
+00 00 02 00 01 00 20 20 02 00 00 00 00 00 30 01 00 00 16 00 00 00 28 00 00 00 20 00 00 00 40 00
+00 00 01 00 01 00 00 00 00 00 00 01 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00
+00 00 ff ff ff 00 0f 0f 0f 0f 0f 0f 0f 0f 0f 0f 0f 0f 0f 0f 0f 0f 0f 0f 0f 0f 0f 0f 0f 0f 0f 0f
+0f 0f 0f 0f 0f 0f 0f 0f 0f 0f 0f 0f 0f 0f 0f 0f 0f 0f 0f 0f 0f 0f 0f 0f 0f 0f 0f 0f 0f 0f 0f 0f
+0f 0f 0f 0f 0f 0f 0f 0f 0f 0f 0f 0f 0f 0f 0f 0f 0f 0f 0f 0f 0f 0f 0f 0f 0f 0f 0f 0f 0f 0f 0f 0f
+0f 0f 0f 0f 0f 0f 0f 0f 0f 0f 0f 0f 0f 0f 0f 0f 0f 0f 0f 0f 0f 0f 0f 0f 0f 0f 0f 0f 0f 0f 0f 0f
+0f 0f 0f 0f 0f 0f 00 ff 00 ff 00 ff 00 ff 00 ff 00 ff 00 ff 00 ff 00 ff 00 ff 00 ff 00 ff 00 ff
+00 ff 00 ff 00 ff 00 ff 00 ff 00 ff 00 ff 00 ff 00 ff 00 ff 00 ff 00 ff 00 ff 00 ff 00 ff 00 ff
+00 ff 00 ff 00 ff 00 ff 00 ff 00 ff 00 ff 00 ff 00 ff 00 ff 00 ff 00 ff 00 ff 00 ff 00 ff 00 ff
+00 ff 00 ff 00 ff 00 ff 00 ff 00 ff 00 ff 00 ff 00 ff 00 ff 00 ff 00 ff 00 ff 00 ff 00 ff 00 ff
+00 ff 00 ff 00 ff
+```
+
+</details>
+<details><summary>P1, what SavePicture wrote for it, 766 bytes</summary>
+
+```
+00 00 01 00 01 00 20 20 10 00 00 00 00 00 e8 02 00 00 16 00 00 00 28 00 00 00 20 00 00 00 40 00
+00 00 01 00 04 00 00 00 00 00 80 02 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00
+00 00 00 00 80 00 00 80 00 00 00 80 80 00 80 00 00 00 80 00 80 00 80 80 00 00 80 80 80 00 c0 c0
+c0 00 00 00 ff 00 00 ff 00 00 00 ff ff 00 ff 00 00 00 ff 00 ff 00 ff ff 00 00 ff ff ff 00 00 00
+ff ff 00 00 ff ff 00 00 ff ff 00 00 ff ff 00 00 ff ff 00 00 ff ff 00 00 ff ff 00 00 ff ff 00 00
+ff ff 00 00 ff ff 00 00 ff ff 00 00 ff ff 00 00 ff ff 00 00 ff ff 00 00 ff ff 00 00 ff ff 00 00
+ff ff 00 00 ff ff 00 00 ff ff 00 00 ff ff 00 00 ff ff 00 00 ff ff 00 00 ff ff 00 00 ff ff 00 00
+ff ff 00 00 ff ff 00 00 ff ff 00 00 ff ff 00 00 ff ff 00 00 ff ff 00 00 ff ff 00 00 ff ff 00 00
+ff ff 00 00 ff ff 00 00 ff ff 00 00 ff ff 00 00 ff ff 00 00 ff ff 00 00 ff ff 00 00 ff ff 00 00
+ff ff 00 00 ff ff 00 00 ff ff 00 00 ff ff 00 00 ff ff 00 00 ff ff 00 00 ff ff 00 00 ff ff 00 00
+ff ff 00 00 ff ff 00 00 ff ff 00 00 ff ff 00 00 ff ff 00 00 ff ff 00 00 ff ff 00 00 ff ff 00 00
+ff ff 00 00 ff ff 00 00 ff ff 00 00 ff ff 00 00 ff ff 00 00 ff ff 00 00 ff ff 00 00 ff ff 00 00
+ff ff 00 00 ff ff 00 00 ff ff 00 00 ff ff 00 00 ff ff 00 00 ff ff 00 00 ff ff 00 00 ff ff 00 00
+ff ff 00 00 ff ff 00 00 ff ff 00 00 ff ff 00 00 ff ff 00 00 ff ff 00 00 ff ff 00 00 ff ff 00 00
+ff ff 00 00 ff ff 00 00 ff ff 00 00 ff ff 00 00 ff ff 00 00 ff ff 00 00 ff ff 00 00 ff ff 00 00
+ff ff 00 00 ff ff 00 00 ff ff 00 00 ff ff 00 00 ff ff 00 00 ff ff 00 00 ff ff 00 00 ff ff 00 00
+ff ff 00 00 ff ff 00 00 ff ff 00 00 ff ff 00 00 ff ff 00 00 ff ff 00 00 ff ff 00 00 ff ff 00 00
+ff ff 00 00 ff ff 00 00 ff ff 00 00 ff ff 00 00 ff ff 00 00 ff ff 00 00 ff ff 00 00 ff ff 00 00
+ff ff 00 00 ff ff 00 00 ff ff 00 00 ff ff 00 00 ff ff 00 00 ff ff 00 00 ff ff 00 00 ff ff 00 00
+ff ff 00 00 ff ff 00 00 ff ff 00 00 ff ff 00 00 ff ff 00 00 ff ff 00 00 ff ff 00 00 ff ff 00 ff
+00 ff 00 ff 00 ff 00 ff 00 ff 00 ff 00 ff 00 ff 00 ff 00 ff 00 ff 00 ff 00 ff 00 ff 00 ff 00 ff
+00 ff 00 ff 00 ff 00 ff 00 ff 00 ff 00 ff 00 ff 00 ff 00 ff 00 ff 00 ff 00 ff 00 ff 00 ff 00 ff
+00 ff 00 ff 00 ff 00 ff 00 ff 00 ff 00 ff 00 ff 00 ff 00 ff 00 ff 00 ff 00 ff 00 ff 00 ff 00 ff
+00 ff 00 ff 00 ff 00 ff 00 ff 00 ff 00 ff 00 ff 00 ff 00 ff 00 ff 00 ff 00 ff 00 ff 00 ff
+```
+
+</details>
+<details><summary>C4A.CUR, the input, 766 bytes</summary>
+
+```
+00 00 02 00 01 00 20 20 10 00 00 00 00 00 e8 02 00 00 16 00 00 00 28 00 00 00 20 00 00 00 40 00
+00 00 01 00 04 00 00 00 00 00 80 02 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00
+00 00 00 00 80 00 00 80 00 00 00 80 80 00 80 00 00 00 80 00 80 00 80 80 00 00 c0 c0 c0 00 80 80
+80 00 00 00 ff 00 00 ff 00 00 00 ff ff 00 ff 00 00 00 ff 00 ff 00 ff ff 00 00 ff ff ff 00 00 00
+ff ff 88 88 99 99 cc cc bb bb ff ff 00 00 00 00 ff ff 88 88 99 99 cc cc bb bb ff ff 00 00 00 00
+ff ff 88 88 99 99 cc cc bb bb ff ff 00 00 00 00 ff ff 88 88 99 99 cc cc bb bb ff ff 00 00 00 00
+11 11 22 22 33 33 44 44 55 55 66 66 77 77 00 00 11 11 22 22 33 33 44 44 55 55 66 66 77 77 00 00
+11 11 22 22 33 33 44 44 55 55 66 66 77 77 00 00 11 11 22 22 33 33 44 44 55 55 66 66 77 77 88 88
+99 99 aa aa bb bb cc cc dd dd ee ee ff ff 88 88 99 99 aa aa bb bb cc cc dd dd ee ee ff ff 88 88
+99 99 aa aa bb bb cc cc dd dd ee ee ff ff 88 88 99 99 aa aa bb bb cc cc dd dd ee ee ff ff 00 00
+11 11 22 22 33 33 44 44 55 55 66 66 77 77 00 00 11 11 22 22 33 33 44 44 55 55 66 66 77 77 00 00
+11 11 22 22 33 33 44 44 55 55 66 66 77 77 00 00 11 11 22 22 33 33 44 44 55 55 66 66 77 77 88 88
+99 99 aa aa bb bb cc cc dd dd ee ee ff ff 88 88 99 99 aa aa bb bb cc cc dd dd ee ee ff ff 88 88
+99 99 aa aa bb bb cc cc dd dd ee ee ff ff 88 88 99 99 aa aa bb bb cc cc dd dd ee ee ff ff 00 00
+11 11 22 22 33 33 44 44 55 55 66 66 77 77 00 00 11 11 22 22 33 33 44 44 55 55 66 66 77 77 00 00
+11 11 22 22 33 33 44 44 55 55 66 66 77 77 00 00 11 11 22 22 33 33 44 44 55 55 66 66 77 77 88 88
+99 99 aa aa bb bb cc cc dd dd ee ee ff ff 88 88 99 99 aa aa bb bb cc cc dd dd ee ee ff ff 88 88
+99 99 aa aa bb bb cc cc dd dd ee ee ff ff 88 88 99 99 aa aa bb bb cc cc dd dd ee ee ff ff 00 00
+11 11 22 22 33 33 44 44 55 55 66 66 77 77 00 00 11 11 22 22 33 33 44 44 55 55 66 66 77 77 00 00
+11 11 22 22 33 33 44 44 55 55 66 66 77 77 00 00 11 11 22 22 33 33 44 44 55 55 66 66 77 77 ff ff
+ff 00 ff ff ff 00 ff ff ff 00 ff ff ff 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00
+00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00
+00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00
+00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00
+```
+
+</details>
+<details><summary>P2, what SavePicture wrote for it, 766 bytes</summary>
+
+```
+00 00 01 00 01 00 20 20 10 00 00 00 00 00 e8 02 00 00 16 00 00 00 28 00 00 00 20 00 00 00 40 00
+00 00 01 00 04 00 00 00 00 00 80 02 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00
+00 00 00 00 80 00 00 80 00 00 00 80 80 00 80 00 00 00 80 00 80 00 80 80 00 00 80 80 80 00 c0 c0
+c0 00 00 00 ff 00 00 ff 00 00 00 ff ff 00 ff 00 00 00 ff 00 ff 00 ff ff 00 00 ff ff ff 00 00 00
+ff ff 00 00 00 00 00 00 00 00 ff ff 00 00 00 00 ff ff 00 00 00 00 00 00 00 00 ff ff 00 00 00 00
+ff ff 00 00 00 00 00 00 00 00 ff ff 00 00 00 00 ff ff 00 00 00 00 00 00 00 00 ff ff 00 00 00 00
+00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00
+00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00
+00 00 00 00 00 00 00 00 00 00 00 00 ff ff 00 00 00 00 00 00 00 00 00 00 00 00 00 00 ff ff 00 00
+00 00 00 00 00 00 00 00 00 00 00 00 ff ff 00 00 00 00 00 00 00 00 00 00 00 00 00 00 ff ff 00 00
+00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00
+00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00
+00 00 00 00 00 00 00 00 00 00 00 00 ff ff 00 00 00 00 00 00 00 00 00 00 00 00 00 00 ff ff 00 00
+00 00 00 00 00 00 00 00 00 00 00 00 ff ff 00 00 00 00 00 00 00 00 00 00 00 00 00 00 ff ff 00 00
+00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00
+00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00
+00 00 00 00 00 00 00 00 00 00 00 00 ff ff 00 00 00 00 00 00 00 00 00 00 00 00 00 00 ff ff 00 00
+00 00 00 00 00 00 00 00 00 00 00 00 ff ff 00 00 00 00 00 00 00 00 00 00 00 00 00 00 ff ff 00 00
+00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00
+00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 ff ff
+ff 00 ff ff ff 00 ff ff ff 00 ff ff ff 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00
+00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00
+00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00
+00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00
+```
+
+</details>
+<details><summary>TC4A.ICO, the input, 766 bytes</summary>
+
+```
+00 00 01 00 01 00 20 20 10 00 01 00 04 00 e8 02 00 00 16 00 00 00 28 00 00 00 20 00 00 00 40 00
+00 00 01 00 04 00 00 00 00 00 80 02 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00
+00 00 00 00 80 00 00 80 00 00 00 80 80 00 80 00 00 00 80 00 80 00 80 80 00 00 c0 c0 c0 00 80 80
+80 00 00 00 ff 00 00 ff 00 00 00 ff ff 00 ff 00 00 00 ff 00 ff 00 ff ff 00 00 ff ff ff 00 00 00
+ff ff 88 88 99 99 cc cc bb bb ff ff 00 00 00 00 ff ff 88 88 99 99 cc cc bb bb ff ff 00 00 00 00
+ff ff 88 88 99 99 cc cc bb bb ff ff 00 00 00 00 ff ff 88 88 99 99 cc cc bb bb ff ff 00 00 00 00
+11 11 22 22 33 33 44 44 55 55 66 66 77 77 00 00 11 11 22 22 33 33 44 44 55 55 66 66 77 77 00 00
+11 11 22 22 33 33 44 44 55 55 66 66 77 77 00 00 11 11 22 22 33 33 44 44 55 55 66 66 77 77 88 88
+99 99 aa aa bb bb cc cc dd dd ee ee ff ff 88 88 99 99 aa aa bb bb cc cc dd dd ee ee ff ff 88 88
+99 99 aa aa bb bb cc cc dd dd ee ee ff ff 88 88 99 99 aa aa bb bb cc cc dd dd ee ee ff ff 00 00
+11 11 22 22 33 33 44 44 55 55 66 66 77 77 00 00 11 11 22 22 33 33 44 44 55 55 66 66 77 77 00 00
+11 11 22 22 33 33 44 44 55 55 66 66 77 77 00 00 11 11 22 22 33 33 44 44 55 55 66 66 77 77 88 88
+99 99 aa aa bb bb cc cc dd dd ee ee ff ff 88 88 99 99 aa aa bb bb cc cc dd dd ee ee ff ff 88 88
+99 99 aa aa bb bb cc cc dd dd ee ee ff ff 88 88 99 99 aa aa bb bb cc cc dd dd ee ee ff ff 00 00
+11 11 22 22 33 33 44 44 55 55 66 66 77 77 00 00 11 11 22 22 33 33 44 44 55 55 66 66 77 77 00 00
+11 11 22 22 33 33 44 44 55 55 66 66 77 77 00 00 11 11 22 22 33 33 44 44 55 55 66 66 77 77 88 88
+99 99 aa aa bb bb cc cc dd dd ee ee ff ff 88 88 99 99 aa aa bb bb cc cc dd dd ee ee ff ff 88 88
+99 99 aa aa bb bb cc cc dd dd ee ee ff ff 88 88 99 99 aa aa bb bb cc cc dd dd ee ee ff ff 00 00
+11 11 22 22 33 33 44 44 55 55 66 66 77 77 00 00 11 11 22 22 33 33 44 44 55 55 66 66 77 77 00 00
+11 11 22 22 33 33 44 44 55 55 66 66 77 77 00 00 11 11 22 22 33 33 44 44 55 55 66 66 77 77 ff ff
+ff 00 ff ff ff 00 ff ff ff 00 ff ff ff 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00
+00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00
+00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00
+00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00
+```
+
+</details>
+<details><summary>P6, what SavePicture wrote for it, 766 bytes</summary>
+
+```
+00 00 01 00 01 00 20 20 10 00 00 00 00 00 e8 02 00 00 16 00 00 00 28 00 00 00 20 00 00 00 40 00
+00 00 01 00 04 00 00 00 00 00 80 02 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00
+00 00 00 00 80 00 00 80 00 00 00 80 80 00 80 00 00 00 80 00 80 00 80 80 00 00 80 80 80 00 c0 c0
+c0 00 00 00 ff 00 00 ff 00 00 00 ff ff 00 ff 00 00 00 ff 00 ff 00 ff ff 00 00 ff ff ff 00 00 00
+ff ff 77 77 99 99 cc cc bb bb ff ff 00 00 00 00 ff ff 77 77 99 99 cc cc bb bb ff ff 00 00 00 00
+ff ff 77 77 99 99 cc cc bb bb ff ff 00 00 00 00 ff ff 77 77 99 99 cc cc bb bb ff ff 00 00 00 00
+11 11 22 22 33 33 44 44 55 55 66 66 88 88 00 00 11 11 22 22 33 33 44 44 55 55 66 66 88 88 00 00
+11 11 22 22 33 33 44 44 55 55 66 66 88 88 00 00 11 11 22 22 33 33 44 44 55 55 66 66 88 88 77 77
+99 99 aa aa bb bb cc cc dd dd ee ee ff ff 77 77 99 99 aa aa bb bb cc cc dd dd ee ee ff ff 77 77
+99 99 aa aa bb bb cc cc dd dd ee ee ff ff 77 77 99 99 aa aa bb bb cc cc dd dd ee ee ff ff 00 00
+11 11 22 22 33 33 44 44 55 55 66 66 88 88 00 00 11 11 22 22 33 33 44 44 55 55 66 66 88 88 00 00
+11 11 22 22 33 33 44 44 55 55 66 66 88 88 00 00 11 11 22 22 33 33 44 44 55 55 66 66 88 88 77 77
+99 99 aa aa bb bb cc cc dd dd ee ee ff ff 77 77 99 99 aa aa bb bb cc cc dd dd ee ee ff ff 77 77
+99 99 aa aa bb bb cc cc dd dd ee ee ff ff 77 77 99 99 aa aa bb bb cc cc dd dd ee ee ff ff 00 00
+11 11 22 22 33 33 44 44 55 55 66 66 88 88 00 00 11 11 22 22 33 33 44 44 55 55 66 66 88 88 00 00
+11 11 22 22 33 33 44 44 55 55 66 66 88 88 00 00 11 11 22 22 33 33 44 44 55 55 66 66 88 88 77 77
+99 99 aa aa bb bb cc cc dd dd ee ee ff ff 77 77 99 99 aa aa bb bb cc cc dd dd ee ee ff ff 77 77
+99 99 aa aa bb bb cc cc dd dd ee ee ff ff 77 77 99 99 aa aa bb bb cc cc dd dd ee ee ff ff 00 00
+11 11 22 22 33 33 44 44 55 55 66 66 88 88 00 00 11 11 22 22 33 33 44 44 55 55 66 66 88 88 00 00
+11 11 22 22 33 33 44 44 55 55 66 66 88 88 00 00 11 11 22 22 33 33 44 44 55 55 66 66 88 88 ff ff
+ff 00 ff ff ff 00 ff ff ff 00 ff ff ff 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00
+00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00
+00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00
+00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00
+```
+
+</details>
+
 ### A cursor file cut short
 
 | Row | File | `LoadPicture` |
