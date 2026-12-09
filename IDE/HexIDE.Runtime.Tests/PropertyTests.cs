@@ -29,6 +29,121 @@ public class PropertyTests : BaseVBTestFixture
         End Property
         """;
 
+    // VB6 SP6, native and p-code: https://github.com/hexide-io/HexIDE/issues/6616 (oracle PR #6629).
+    private const string OptionalIndexedItem = """
+        Public Property Let Item(Optional ByVal i As Long = 7, ByVal v As Long)
+            Debug.Print i
+            Debug.Print v
+        End Property
+        """;
+
+    private const string OptionalIndexedItemWithGetter = OptionalIndexedItem + "\n" + """
+        Public Property Get Item(Optional ByVal i As Long = 7) As Long
+            Item = i
+        End Property
+        """;
+
+    [Theory]
+    [InlineData("o.Item = 5", 7)]
+    [InlineData("o.Item(2) = 5", 2)]
+    [InlineData("x.Item = 5", 7)]
+    [InlineData("x.Item(2) = 5", 2)]
+    public async Task IndexedPropertyLet_BindsOptionalIndex(string statement, long expectedIndex)
+    {
+        await RunClasses($$"""
+            Dim o As New CItem
+            Dim x As Object
+            Set x = o
+            {{statement}}
+            """, ("CItem", OptionalIndexedItem));
+        AssertDebugLog([new Vb6Value(expectedIndex), new Vb6Value(5L)]);
+    }
+
+    [Fact]
+    public async Task CallByNameLet_BindsOptionalIndex()
+    {
+        await RunClasses("""
+            Dim o As New CItem
+            Dim x As Object
+            Set x = o
+            CallByName x, "Item", VbLet, 5
+            """, ("CItem", OptionalIndexedItem));
+        AssertDebugLog([new Vb6Value(7L), new Vb6Value(5L)]);
+    }
+
+    [Theory]
+    [InlineData("o.Item2 = 5", true)]
+    [InlineData("o.Item2(2) = 5", false)]
+    public async Task IndexedPropertyLet_OmittedVariantIndexIsMissing(string statement, bool missing)
+    {
+        await RunClasses("Dim o As New CItem\n" + statement, ("CItem", """
+            Public Property Let Item2(Optional i As Variant, ByVal v As Long)
+                Debug.Print IsMissing(i)
+                Debug.Print v
+            End Property
+            """));
+        AssertDebugLog([missing, new Vb6Value(5L)]);
+    }
+
+    [Theory]
+    [InlineData("Set o.Obj = Nothing", 7)]
+    [InlineData("Set o.Obj(2) = Nothing", 2)]
+    public async Task IndexedPropertySet_BindsOptionalIndex(string statement, long expectedIndex)
+    {
+        await RunClasses("Dim o As New CItem\n" + statement, ("CItem", """
+            Public Property Set Obj(Optional ByVal i As Long = 7, ByVal v As Object)
+                Debug.Print i
+                Debug.Print v Is Nothing
+            End Property
+            """));
+        AssertDebugLog([new Vb6Value(expectedIndex), true]);
+    }
+
+    [Fact]
+    public async Task IndexedPropertyLet_OmittedRequiredIndexKeepsExistingError()
+    {
+        var run = () => RunClasses("Dim o As New CItem\no.R = 5", ("CItem", """
+            Public Property Let R(ByVal i As Long, ByVal v As Long)
+                Debug.Print i
+                Debug.Print v
+            End Property
+            """));
+        (await run.Should().ThrowAsync<VBCompileErrorException>()).Which.Message.Should().Contain("Argument not optional: 'v'");
+        AssertDebugLog([]);
+    }
+
+    [Theory]
+    [InlineData("Let", "ByVal i As Long, Optional ByVal j As Long = 7", "o.Item(1, 2) = 5", "Long")]
+    [InlineData("Set", "ByVal i As Long, Optional ByVal j As Long = 7", "Set o.Item(1, 2) = Nothing", "Object")]
+    [InlineData("Let", "ParamArray i() As Variant", "o.Item(2) = 5", "Long")]
+    [InlineData("Set", "ParamArray i() As Variant", "Set o.Item(2) = Nothing", "Object")]
+    public async Task IndexedPropertyStore_OtherOptionalOrParamArrayShapesStillRefuse(
+        string accessor, string indices, string statement, string valueType)
+    {
+        var run = () => RunClasses("Dim o As New CItem\n" + statement, ("CItem", $$"""
+            Public Property {{accessor}} Item({{indices}}, ByVal v As {{valueType}})
+            End Property
+            """));
+        (await run.Should().ThrowAsync<NotImplementedException>())
+            .WithMessage($"This indexed Property {accessor} assignment is not implemented (#177)");
+    }
+
+    [Fact]
+    public async Task IndexedPropertyLet_WithMatchingGetStillRefuses()
+    {
+        var run = () => RunClasses("Dim o As New CItem\no.Item(2) = 5", ("CItem", OptionalIndexedItemWithGetter));
+        (await run.Should().ThrowAsync<NotImplementedException>())
+            .WithMessage("This indexed Property Let assignment is not implemented (#177)");
+    }
+
+    [Fact]
+    public async Task IndexedPropertyLet_WithMatchingGetAndOmittedIndexKeepsExistingError()
+    {
+        var run = () => RunClasses("Dim o As New CItem\no.Item = 5", ("CItem", OptionalIndexedItemWithGetter));
+        (await run.Should().ThrowAsync<VBCompileErrorException>()).Which.Message.Should().Contain("Argument not optional: 'v'");
+        AssertDebugLog([]);
+    }
+
     [Theory]
     [InlineData("CItem")]
     [InlineData("Object")]
