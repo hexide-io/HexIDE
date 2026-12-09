@@ -47,6 +47,25 @@ public class ModulePropertyStoreTests : BaseVBTestFixture
         AssertDebugLog(["3", "100"]);
     }
 
+    // VB6 SP6, native and p-code: https://github.com/hexide-io/HexIDE/issues/6616 (oracle PR #6629).
+    [Theory]
+    [InlineData("MItem = 5", 7)]
+    [InlineData("MItem(2) = 5", 2)]
+    public async Task IndexedLet_BindsOptionalIndex(string statement, long expectedIndex)
+    {
+        await RunModules($$"""
+            Option Explicit
+
+            Public Property Let MItem(Optional ByVal i As Long = 7, ByVal v As Long)
+                Debug.Print i
+                Debug.Print v
+            End Property
+
+            {{statement}}
+            """);
+        AssertDebugLog([new Vb6Value(expectedIndex), new Vb6Value(5L)]);
+    }
+
     [Fact]
     public async Task ObjectSet()
     {

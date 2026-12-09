@@ -351,8 +351,11 @@ Now **Deferred**, with the real work named. None needs a bound AST; each is unim
   ([#177 measurements](https://github.com/hexide-io/HexIDE/issues/177), native and p-code; oracle PR #4042).
   Standard-module indexed Let dispatches through the procedure binder (#977); standard-module indexed Set
   remains unmeasured and refused. Mismatched accessor signatures run here but are refused at compile time
-  by VB6; the consistency diagnostic requires binding and is not implemented. Optional/ParamArray indexes
-  remain refused; parameterized default-member reads and writes run separately (#4606). A class's parameterized `Property Get` now
+  by VB6; the consistency diagnostic requires binding and is not implemented. One Optional index without
+  a matching Get runs on class stores and standard-module Let. An omitted index takes its default or is
+  Missing for a Variant without a default ([#6616 measurements](https://github.com/hexide-io/HexIDE/issues/6616)).
+  Class stores with a ParamArray index or multiple indexes including an Optional one remain refused.
+  Parameterized default-member reads and writes run separately (#4606). A class's parameterized `Property Get` now
   passes its index arguments through the ordinary procedure binder (#741), including the surplus-argument
   compile error. A Collection's `Item` is separately implemented as an in-box object's member (#1471).
 - **Fixed-length strings** (`Dim s As String * n`) — scalar module/local/Static slots now initialise to N NULs

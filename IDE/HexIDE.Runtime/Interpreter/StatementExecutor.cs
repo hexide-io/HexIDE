@@ -3405,7 +3405,8 @@ public partial class StatementExecutor : VB6Visitor<Task<ControlFlow>>, Debuggin
                             return default;
                         }
                         if (indexedProperty.Let is not { } indexedLetter
-                            || indexedLetter.Parameters.SkipLast(1).Any(p => p.Optional || p.ParamArray)
+                            || (indexedLetter.Parameters.SkipLast(1).Any(p => p.Optional || p.ParamArray)
+                                && !indexedLetter.SupportsSingleOptionalPropertyIndex(vobj.ClassDef))
                             || members[0].iCS_S_ProcedureOrArrayCall() is not { } propertyCall
                             || propertyCall.argsCall().Length != 1)
                             throw new NotImplementedException("This indexed Property Let assignment is not implemented (#177)");
@@ -5009,7 +5010,8 @@ public partial class StatementExecutor : VB6Visitor<Task<ControlFlow>>, Debuggin
                 if (propertyName is null
                     || !targetObj.ClassDef.PrePass.Properties.TryGetValue(propertyName, out var indexedProperty)
                     || indexedProperty.Set is not { } indexedSetter
-                    || indexedSetter.Parameters.SkipLast(1).Any(p => p.Optional || p.ParamArray)
+                    || (indexedSetter.Parameters.SkipLast(1).Any(p => p.Optional || p.ParamArray)
+                        && !indexedSetter.SupportsSingleOptionalPropertyIndex(targetObj.ClassDef))
                     || setMember.iCS_S_ProcedureOrArrayCall() is not { } propertyCall
                     || propertyCall.argsCall().Length != 1)
                     throw new NotImplementedException("This indexed Property Set assignment is not implemented (#177)");

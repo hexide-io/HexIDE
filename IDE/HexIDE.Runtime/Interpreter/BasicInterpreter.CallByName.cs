@@ -79,11 +79,15 @@ public partial class BasicInterpreter
             else
                 throw new VBRunTimeException(VBStandardError.ObjectDoesntSupportThisPropertyOrMethod);
 
+            // For VbLet, the binder supplies the omitted Optional index (#6616).
+            var suppliedParameterCount = memberArgs.Count;
+            if (kind == 4 && suppliedParameterCount == 1 && procedure.SupportsSingleOptionalPropertyIndex(obj.ClassDef))
+                suppliedParameterCount++;
             for (var i = 0; i < procedure.Parameters.Count; i++)
             {
                 var parameter = procedure.Parameters[i];
                 if (parameter.ParamArray) break;
-                if (i >= memberArgs.Count && !parameter.Optional)
+                if (i >= suppliedParameterCount && !parameter.Optional)
                     throw new VBRunTimeException(VBStandardError.ArgumentNotOptionalOrInvalidPropertyAssignment);
             }
             if (memberArgs.Count > procedure.Parameters.Count && !procedure.Parameters.Any(p => p.ParamArray))

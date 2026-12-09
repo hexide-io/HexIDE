@@ -53,6 +53,12 @@ public sealed record ProcedureInfo(
     /// </summary>
     public string? Accessor { get; init; }
 
+    // #6616 measured a single Optional index on a write-only property.
+    internal bool SupportsSingleOptionalPropertyIndex(ModuleInfo owner) =>
+        Accessor is "Let" or "Set"
+        && Parameters is [{ Optional: true, ParamArray: false }, { Optional: false, ParamArray: false }]
+        && owner.PrePass.Properties.TryGetValue(Name, out var property) && property.Get is null;
+
     private IReadOnlyList<VB6Parser.VariableSubStmtContext>? declaredLocals;
 
     /// <summary>
