@@ -2770,8 +2770,9 @@ DOUBLELITERAL
    ;
 
 
+// A variable can carry its type character, as in `Open ... As #f%` (#6606).
 FILENUMBER
-   : HASH LETTERORDIGIT +
+   : HASH (LETTER LETTERORDIGIT* (PERCENT | AMPERSAND | EXCLAMATIONMARK | HASH | AT | DOLLAR) | LETTERORDIGIT+)
    ;
 
 OCTALLITERAL

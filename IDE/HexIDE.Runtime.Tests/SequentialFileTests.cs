@@ -377,6 +377,49 @@ public class SequentialFileTests : BaseVBTestFixture, IDisposable
     }
 
     [Fact]
+    public async Task A_file_number_can_be_a_variable_with_a_type_character()
+    {
+        // #6606: the Form_Load probe wrote "suffix ok" in VB6 SP6.
+        var vb = new BasicInterpreter(new MockStdLib(debug), context, rootEnv, """
+            Dim f%
+            f% = FreeFile
+            Open App.Path & "\out.txt" For Output As #f%
+            Print #f%, "suffix ok"
+            Close #f%
+            """);
+        vb.SetAppInfo(new AppInfo(Title: "Suffix", ExeName: "Suffix", Path: dir));
+        await vb.Execute();
+
+        File.ReadAllLines(PathOf("out.txt")).Should().Equal("suffix ok");
+    }
+
+    [Fact]
+    public async Task A_file_number_checks_its_type_character_against_the_declared_type()
+    {
+        // #6606 follows the interpreter's ordinary variable read on a mismatch (#742).
+        var run = () => Run("""
+            Dim f As Integer
+            f = FreeFile
+            Close #f&
+            """);
+
+        (await run.Should().ThrowAsync<VBCompileErrorException>())
+            .WithMessage("*Type-declaration character does not match declared data type*");
+    }
+
+    [Fact]
+    public async Task A_suffixed_file_number_is_still_a_syntax_error_as_a_general_value()
+    {
+        var run = () => Run("""
+            Dim f%
+            f% = FreeFile
+            Debug.Print #f%
+            """);
+
+        (await run.Should().ThrowAsync<VBCompileErrorException>()).WithMessage("*Syntax error*");
+    }
+
+    [Fact]
     public async Task A_relative_path_lands_in_the_project_s_folder()
     {
         var vb = new BasicInterpreter(new MockStdLib(debug), context, rootEnv, """
