@@ -818,6 +818,7 @@ added afterwards.
 - [A control or a form with a size line left out (2026-12-03, #6152 and #6147, IDE, SP6)](a-property-named-twice-and-a-measurement-vb6-cant-set-in-a-frm.md#a-control-or-a-form-with-a-size-line-left-out-2026-12-03-6152-and-6147-ide-sp6)
 - [A size line left out: more controls, list fonts and forms (2026-12-09, #6229, IDE, SP6)](a-size-line-left-out-more-controls-list-fonts-and-forms.md#a-size-line-left-out-more-controls-list-fonts-and-forms-2026-12-09-6229-ide-sp6)
 - [A size line left out: controls on a pixel form and on a form with outer lines (2026-12-09, #6229, IDE, SP6)](a-size-line-left-out-controls-on-a-pixel-form-and-a-form-with-outer-lines.md#a-size-line-left-out-controls-on-a-pixel-form-and-on-a-form-with-outer-lines-2026-12-09-6229-ide-sp6)
+- [A ListBox's narrowest width (2026-12-09, #6649, IDE and `/make`, SP6)](a-listboxs-narrowest-width.md#a-listboxs-narrowest-width-2026-12-09-6649-ide-and-make-sp6)
 - [How deep VB6 lets controls nest in a form (2026-11-30, #5942, `/make` and IDE, SP6)](how-deep-controls-nest-in-a-form.md#how-deep-vb6-lets-controls-nest-in-a-form-2026-11-30-5942-make-and-ide-sp6)
 - [Past level 24 in other roots, and what a drop leaves behind (2026-12-01, #6016, `/make` and IDE, SP6)](how-deep-controls-nest-in-a-form.md#past-level-24-in-other-roots-and-what-a-drop-leaves-behind-2026-12-01-6016-make-and-ide-sp6)
 - [ToolTipText: which controls have it (2026-10-23, #1403)](tooltiptext-which-controls-have-it.md#tooltiptext-which-controls-have-it-2026-10-23-1403)
