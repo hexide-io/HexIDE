@@ -31,4 +31,13 @@ internal static class TestMakers
         types.Makers.Register(new Vb6ProjectMaker(toolchain) { RuntimeDirectory = runtimeDirectory }, Vb6ProjectMaker.Vb6ProjectTypeId, BasicProvider);
         return types;
     }
+
+    /// <summary>Builds every project from its own file, as a project with nothing unsaved is built (#749).</summary>
+    internal static IVb6BuildSources OwnFiles { get; } = new OwnFileSources();
+
+    private sealed class OwnFileSources : IVb6BuildSources
+    {
+        public Task<Vb6BuildSource?> PrepareVb6BuildAsync(HexIDE.Runtime.ProjectElements.ProjectDefinition project) =>
+            Task.FromResult<Vb6BuildSource?>(Vb6BuildSource.ProjectsOwn(project.AbsolutePath!));
+    }
 }

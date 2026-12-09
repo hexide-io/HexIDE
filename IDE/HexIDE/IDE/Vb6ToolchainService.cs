@@ -33,10 +33,13 @@ public class Vb6ToolchainService : IVb6ToolchainService
     private readonly ProjectRunRecords runRecords;
     private readonly ProjectMakers makers;
     private readonly NetworkOutputConsent networkOutput;
+    private readonly IVb6BuildSources sources;
 
     public Vb6ToolchainService(ILspClient lspClient, IEventBus eventBus, IWindowManager windowManager, ILocalizationService localization,
-        CodeTrust trust, ProjectRunRecords runRecords, ContributedProjects contributed, NetworkOutputConsent networkOutput)
+        CodeTrust trust, ProjectRunRecords runRecords, ContributedProjects contributed, NetworkOutputConsent networkOutput,
+        IVb6BuildSources sources)
     {
+        this.sources = sources;
         this.trust = trust;
         this.networkOutput = networkOutput;
         this.runRecords = runRecords;
@@ -67,7 +70,7 @@ public class Vb6ToolchainService : IVb6ToolchainService
             return false;
         }
 
-        if (project.AbsolutePath is not { } projectFile)
+        if (project.AbsolutePath is null)
         {
             await windowManager.MessageBox(
                 _localization.GetString("Str.Vb6Toolchain.ProjectNotSaved"),
@@ -110,17 +113,34 @@ public class Vb6ToolchainService : IVb6ToolchainService
                 return false;
         }
 
-        // Flush any pending in-memory changes to disk.
+        // Open editors' text goes into the model, so what's unsaved can be told apart from what's saved.
         eventBus.Publish(new ApplyAllUnsavedChangesEvent());
         await Task.Delay(150);
 
+        // The project's own file, or a copy beside it holding what isn't saved (#749). Null when something refused the build,
+        // which has said why.
+        Vb6BuildSource? source;
+        try
+        {
+            source = await sources.PrepareVb6BuildAsync(project);
+        }
+        catch (Exception ex)
+        {
+            return await ReportThrownAsync(ex, project);
+        }
+        if (source is null)
+            return false;
+
         string? recovery = null;
         ToolchainBuild? outcome;
+        string output;
         IReadOnlyList<(string Uri, HexIDE.Lsp.Messages.Diagnostic Diagnostic)> diagnostics;
         try
         {
-            outcome = await toolchain.BuildAsync(project, projectFile, exePath, path => recovery = path);
-            diagnostics = outcome is { ExitCode: not 0 } ? toolchain.Diagnostics(outcome.Output, project) : [];
+            outcome = await toolchain.BuildAsync(project, source.ProjectFile, exePath, path => recovery = path);
+            // An error in a copied member names the copy's file, so it's put back to the member's own first.
+            output = source.MapOutput(outcome?.Output ?? "");
+            diagnostics = outcome is { ExitCode: not 0 } ? toolchain.Diagnostics(output, project) : [];
         }
         catch (Exception ex)
         {
@@ -130,6 +150,11 @@ public class Vb6ToolchainService : IVb6ToolchainService
             // where, as after a failed build.
             await ReportRecoveryAsync();
             return false;
+        }
+        finally
+        {
+            // Gone once vb6.exe is: a timeout has killed it by now (#749).
+            source.Dispose();
         }
 
         // The previous build's errors expire here, whatever this one did — including a timeout, which used
@@ -165,9 +190,9 @@ public class Vb6ToolchainService : IVb6ToolchainService
             // If we couldn't parse any structured errors, surface the raw output.
             if (byUri.Count == 0)
             {
-                var msg = string.IsNullOrWhiteSpace(outcome.Output)
+                var msg = string.IsNullOrWhiteSpace(output)
                     ? _localization.GetString("Str.Vb6Toolchain.CompilationFailedNoOutput")
-                    : string.Format(_localization.GetString("Str.Vb6Toolchain.CompilationFailed"), outcome.Output);
+                    : string.Format(_localization.GetString("Str.Vb6Toolchain.CompilationFailed"), output);
                 await windowManager.MessageBox(msg, _localization.GetString("Str.Vb6Toolchain.BuildFailedTitle"), MessageBoxButtons.Ok, MessageBoxIcon.Error);
             }
         }

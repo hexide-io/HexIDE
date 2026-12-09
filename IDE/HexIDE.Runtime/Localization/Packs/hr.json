@@ -108,6 +108,7 @@
     "Str.Vb6Toolchain.PreviousOutputKept": "{0} je možda oštećen. Prethodna verzija sačuvana je kao {1}.",
     "Str.Vb6Toolchain.Vb6NotFound": "VB6.EXE nije pronađen. Instalirajte VB6 na zadano mjesto ili postavite varijablu okruženja VB6_EXE.",
     "Str.Vb6Toolchain.BuildFailedTitle": "Izgradnja nije uspjela",
+    "Str.Vb6Toolchain.AutoIncrementBuildsSaved": "{0} povećava broj verzije pri svakoj izgradnji, pa ga VB6 gradi iz spremljenih datoteka, bez ovih nespremljenih promjena: {1}\n\nIzgraditi iz spremljenih datoteka?",
     "Str.Vb6Toolchain.ProjectNotSaved": "Projekt mora biti spremljen na disk prije prevođenja pomoću VB6.",
     "Str.Vb6Toolchain.CompilationFailedNoOutput": "Prevođenje pomoću VB6 nije uspjelo bez izlaznih podataka. Provjerite valjanost projektne datoteke.",
     "Str.Vb6Toolchain.CompilationTimedOut": "HexIDE je zaustavio prevođenje VB6 nakon 180 sekundi. vb6.exe je možda čekao dijaloški okvir.",

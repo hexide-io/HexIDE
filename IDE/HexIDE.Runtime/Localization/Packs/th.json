@@ -108,6 +108,7 @@
     "Str.Vb6Toolchain.PreviousOutputKept": "{0} อาจเสียหาย เวอร์ชันก่อนหน้าถูกเก็บไว้ที่ {1}",
     "Str.Vb6Toolchain.Vb6NotFound": "ไม่พบ VB6.EXE ติดตั้ง VB6 ในตำแหน่งเริ่มต้น หรือตั้งค่าตัวแปรสภาพแวดล้อม VB6_EXE",
     "Str.Vb6Toolchain.BuildFailedTitle": "สร้างไม่สำเร็จ",
+    "Str.Vb6Toolchain.AutoIncrementBuildsSaved": "{0} จะเพิ่มหมายเลขเวอร์ชันทุกครั้งที่สร้าง VB6 จึงสร้างจากไฟล์ที่บันทึกไว้ โดยไม่รวมการเปลี่ยนแปลงที่ยังไม่ได้บันทึกเหล่านี้: {1}\n\nสร้างจากไฟล์ที่บันทึกไว้หรือไม่",
     "Str.Vb6Toolchain.ProjectNotSaved": "ต้องบันทึกโครงการลงดิสก์ก่อนจึงจะคอมไพล์ด้วย VB6 ได้",
     "Str.Vb6Toolchain.CompilationFailedNoOutput": "คอมไพล์ด้วย VB6 ไม่สำเร็จโดยไม่มีเอาต์พุต ตรวจสอบว่าไฟล์โครงการถูกต้อง",
     "Str.Vb6Toolchain.CompilationTimedOut": "HexIDE หยุดการสร้าง VB6 หลังจาก 180 วินาที vb6.exe อาจกำลังรอกล่องโต้ตอบอยู่",

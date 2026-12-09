@@ -108,6 +108,7 @@
     "Str.Vb6Toolchain.PreviousOutputKept": "{0} gali būti sugadintas. Ankstesnė versija išsaugota kaip {1}.",
     "Str.Vb6Toolchain.Vb6NotFound": "VB6.EXE nerastas. Įdiekite VB6 numatytojoje vietoje arba nustatykite aplinkos kintamąjį VB6_EXE.",
     "Str.Vb6Toolchain.BuildFailedTitle": "Sukurti nepavyko",
+    "Str.Vb6Toolchain.AutoIncrementBuildsSaved": "{0} kiekvieną kartą kuriant padidina savo versijos numerį, todėl VB6 jį sukuria iš įrašytų failų, be šių neįrašytų pakeitimų: {1}\n\nKurti iš įrašytų failų?",
     "Str.Vb6Toolchain.ProjectNotSaved": "Prieš kompiliuojant su VB6, projektą būtina įrašyti į diską.",
     "Str.Vb6Toolchain.CompilationFailedNoOutput": "VB6 kompiliavimas nepavyko be išvesties. Patikrinkite, ar projekto failas tinkamas.",
     "Str.Vb6Toolchain.CompilationTimedOut": "HexIDE sustabdė VB6 kompiliavimą po 180 sekundžių. Gali būti, kad vb6.exe laukė dialogo lango.",

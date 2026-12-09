@@ -1,0 +1,268 @@
+using System.Text.RegularExpressions;
+using HexIDE.Events;
+using HexIDE.IO;
+using HexIDE.Runtime.ProjectElements;
+using HexIDE.Runtime.Serialization;
+using Serilog;
+
+namespace HexIDE.Projects;
+
+// Make and Run with VB6 build what the IDE shows (#749). With something unsaved, the project file is copied beside its own,
+// naming each unsaved form and module in a folder beside it, and vb6.exe builds the copy. The developer's files are never
+// written, and no document is repointed: vb6.exe runs for up to 180 s, and a save made in that time goes where it always does.
+public partial class ProjectService : IVb6BuildSources
+{
+    /// <summary>How old a copy must be before a later build removes it: well over the build's 180 s limit.</summary>
+    private static readonly TimeSpan LeftCopyAge = TimeSpan.FromMinutes(10);
+
+    private static readonly Regex AutoIncrements = new(@"^[\t ]*AutoIncrementVer[\t ]*=[\t ]*1[\t ]*\r?$",
+        RegexOptions.Multiline | RegexOptions.IgnoreCase | RegexOptions.CultureInvariant);
+
+    private static readonly Regex ProgramNameLine = new(@"^[\t ]*ExeName32[\t ]*=",
+        RegexOptions.Multiline | RegexOptions.IgnoreCase | RegexOptions.CultureInvariant);
+
+    private static readonly Regex ProgramFolderLine = new(@"^[\t ]*Path32[\t ]*=[^\r\n]*(?:\r\n|\r|\n|$)",
+        RegexOptions.Multiline | RegexOptions.IgnoreCase | RegexOptions.CultureInvariant);
+
+    /// <inheritdoc/>
+    /// <remarks>
+    /// <para>
+    /// Every file is checked, as a save checks it, before any is written: a form or module HexIDE can't reproduce, a name that
+    /// isn't a file name, a path that leads off this computer or outside the project's folder without consent, and a
+    /// character the file's code page can't hold. Nothing is asked: a copy that would need a question refuses the build.
+    /// Nothing is awaited between deciding what's unsaved and the last write.
+    /// </para>
+    /// <para>
+    /// An <c>AutoIncrementVer=1</c> project with something unsaved builds its saved files, as before, once the developer says
+    /// OK: VB6 writes the new revision back into the project file it built, which for a copy is then removed, and what its
+    /// own IDE does there isn't measured yet (#749's third slice).
+    /// </para>
+    /// </remarks>
+    public async Task<Vb6BuildSource?> PrepareVb6BuildAsync(ProjectDefinition project)
+    {
+        var own = project.AbsolutePath ?? throw new InvalidOperationException($"{project.Name} has no project file to build.");
+        eventBus.Publish(new ApplyAllUnsavedChangesEvent());
+
+        var unsaved = UnsavedMembers(project);
+        var projectChanged = IsDirty(project);
+        if (unsaved.Count == 0 && !projectChanged)
+            return Vb6BuildSource.ProjectsOwn(own);
+
+        var folder = Path.GetDirectoryName(LocalPath.FullPath(own))!;
+        var name = Vb6BuildSource.CopyPrefix + Guid.NewGuid().ToString("N");
+        var copyFile = ConfinedPath.Join(folder, name + ".vbp")!;
+        var copyFolder = ConfinedPath.Join(folder, name)!;
+
+        // Each unsaved member's file is named after it, as a save names it, so a project from elsewhere picks the name, and
+        // one that isn't a plain file name would land outside the folder (#5622).
+        var going = new Dictionary<object, string>(ReferenceEqualityComparer.Instance);
+        foreach (var member in unsaved)
+        {
+            if (ConfinedPath.Join(copyFolder, CopyFileNameOf(member)) is not { } path
+                || going.Values.Contains(path, HostFilePath.Comparer))
+            {
+                Log.Warning("Not building {Project} with VB6: {Member}'s file would land outside its build folder", project.Name,
+                    MemberName(member));
+                await windowManager.MessageBox(string.Format(localization.GetString("Str.Naming.Msg.NotAFileName"),
+                    project.Name, "VB_Name", MemberName(member)), icon: MessageBoxIcon.Information);
+                return null;
+            }
+            going[member] = path;
+        }
+        string? PathOf(object member) => going.GetValueOrDefault(member);
+
+        // Judged from the copy as it would be written, so an unsaved change to the setting counts as VB6 would read it.
+        if (AutoIncrements.IsMatch(RenderProjectFile(project, copyFile, PathOf)))
+            return await BuildSavedFiles(project, unsaved, projectChanged) ? Vb6BuildSource.ProjectsOwn(own) : null;
+
+        if (unsaved.Where(RefusesUnfaithful).ToList() is { Count: > 0 })
+        {
+            await ReportRefusedSaves();
+            return null;
+        }
+
+        if (!MayWriteCopy(project, own, copyFile, going))
+            return null;
+
+        try
+        {
+            return await WithSaveRefusals(() => Task.FromResult(WriteCopy(project, copyFile, copyFolder, going, PathOf)));
+        }
+        catch (SourceEncodingRefusal)
+        {
+            // Said already, and nothing was written.
+            return null;
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            Log.Warning(ex, "Not building {Project} with VB6: its unsaved work couldn't be written beside it", project.Name);
+            await windowManager.MessageBox(
+                string.Format(localization.GetString("Str.Vb6Toolchain.CompilationFailed"), ex.Message),
+                localization.GetString("Str.Vb6Toolchain.BuildFailedTitle"), MessageBoxButtons.Ok, MessageBoxIcon.Error);
+            return null;
+        }
+    }
+
+    /// <summary>The forms and modules with work a build of their saved files would leave out: unsaved, or never saved.</summary>
+    private List<object> UnsavedMembers(ProjectDefinition project) =>
+    [
+        // A UserControl's or PropertyPage's designer half is its module's file, so the module stands for it.
+        .. project.Forms.Where(form => form.OwningModule is not { } module || DesignerPartOf(module) is null).Where(IsDirty),
+        .. project.Modules.Where(IsDirty),
+    ];
+
+    private static string CopyFileNameOf(object member) => member switch
+    {
+        FormDefinition form => form.Name + "." + ProjectFormats.Of(form.Owner).FormExtension,
+        ModuleDefinition module => module.Name + "." + ProjectFormats.Of(module.Owner).MemberExtension(module.Kind),
+        _ => throw new ArgumentException($"A VB6 build copies forms and modules, not a {member.GetType().Name}.", nameof(member)),
+    };
+
+    // AutoIncrementVer=1 with something unsaved: the saved files are built, as before, when the developer says OK.
+    private async Task<bool> BuildSavedFiles(ProjectDefinition project, IReadOnlyList<object> unsaved, bool projectChanged)
+    {
+        var names = unsaved.Select(member => Shown(MemberName(member))).ToList();
+        if (projectChanged)
+            names.Add(Shown(Path.GetFileName(project.AbsolutePath!)));
+        Log.Information("{Project} increments its version at each build, so VB6 builds its saved files, leaving out {Unsaved}",
+            project.Name, string.Join(", ", names));
+        return await windowManager.MessageBox(
+            string.Format(localization.GetString("Str.Vb6Toolchain.AutoIncrementBuildsSaved"), project.Name, string.Join(", ", names)),
+            HexIDE.IDE.Distribution.DisplayName, MessageBoxButtons.OkCancel, MessageBoxIcon.Warning) == MessageBoxResult.Ok;
+    }
+
+    /// <summary>
+    /// Whether the copy may be written, by the gates a save passes, with no question asked: nothing may lead off this computer
+    /// (#5998, #6001, #6024), and nothing may land outside the project's folder, or outside its group's, without consent
+    /// already given (#5920, #5983). The project's own file is judged for its group: the copy has a name of its own, which no
+    /// consent ever names. When one may not, the status bar says so, naming the developer's files.
+    /// </summary>
+    private bool MayWriteCopy(ProjectDefinition project, string own, string copyFile, Dictionary<object, string> going)
+    {
+        List<Destination> destinations = [.. going.Select(entry => new Destination(entry.Key, entry.Value)), new Destination(project, copyFile)];
+        List<Destination> itsOwn = [new(project, own)];
+        var notLocal = destinations.Where(destination => NotLocal(destination, destinations)).ToList();
+        var outside = destinations.Where(destination => destination.Document is not ProjectDefinition
+                && Unapproved(destination, destinations, out _).Count > 0).ToList();
+        var projectOutside = Unapproved(itsOwn[0], itsOwn, out _).Count > 0;
+        if (notLocal.Count == 0 && outside.Count == 0 && !projectOutside)
+            return true;
+
+        var (key, refused) = notLocal.Count > 0
+            ? ("Str.StatusBar.SaveOutside.NotLocal", notLocal)
+            : ("Str.StatusBar.SaveOutside.NotSaved", projectOutside ? [.. outside, itsOwn[0]] : outside);
+        var names = string.Join(", ", refused.Select(destination => Shown(destination.Document is ProjectDefinition
+            ? Path.GetFileName(own) : MemberName(destination.Document))));
+        Log.Warning("Not building {Project} with VB6: its unsaved work would be written where a save may not write ({Files})",
+            project.Name, names);
+        eventBus.Publish(new StatusMessageEvent(string.Format(localization.GetString(key), names)));
+        return false;
+    }
+
+    // Renders and encodes every file before writing any, then writes them, with nothing awaited. Not through a save's writers,
+    // which repoint the document and record what they wrote as its baseline: the copy is no document's file.
+    private Vb6BuildSource WriteCopy(ProjectDefinition project, string copyFile, string copyFolder,
+        Dictionary<object, string> going, Func<object, string?> pathOf)
+    {
+        var files = new List<(string Path, byte[] Bytes)>();
+        var mapped = new List<(string Copy, string Own)>();
+        foreach (var (member, path) in going)
+        {
+            var (document, rendered, encoding) = member switch
+            {
+                FormDefinition form => (form.Name, RenderForm(form, path), form.TextEncoding),
+                ModuleDefinition module => (module.Name, RenderModule(module, path), module.TextEncoding),
+                _ => throw new ArgumentException($"A VB6 build copies forms and modules, not a {member.GetType().Name}."),
+            };
+            var text = Requalified(member, path, rendered.Text);
+            if (rendered.Companion is { Length: > 0 } companion && CompanionPathOf(project, path) is { } companionPath)
+                files.Add((companionPath, companion));
+            files.Add((path, Vb6TextFile.EncodeDocument(document, text, encoding)));
+            if (MemberPath(member) is { } ownPath)
+                mapped.Add((path, ownPath));
+        }
+        var projectText = NamesItsProgram(project, RenderProjectFile(project, copyFile, pathOf));
+        files.Add((copyFile, Vb6TextFile.EncodeDocument(project.Name, projectText, project.TextEncoding)));
+
+        // A fresh name, so nothing is there; one that is was put there by something else, and isn't written over.
+        if (Path.Exists(copyFile) || Path.Exists(copyFolder))
+            throw new IOException($"{Path.GetFileName(copyFile)} is already in {Path.GetDirectoryName(copyFile)}.");
+        Vb6BuildSource.Sweep(Path.GetDirectoryName(copyFile)!, LeftCopyAge);
+
+        var source = Vb6BuildSource.Copy(copyFile, copyFolder, mapped);
+        try
+        {
+            // A change to the project alone copies no member, so needs no folder.
+            if (going.Count > 0)
+            {
+                Directory.CreateDirectory(copyFolder);
+                Hide(copyFolder);
+            }
+            foreach (var (path, bytes) in files)
+                AtomicFileWriter.WriteAllBytes(path, bytes);
+            Hide(copyFile);
+        }
+        catch
+        {
+            source.Dispose();
+            throw;
+        }
+        Log.Information("Building {Project} with VB6 from {Copy}, which holds its unsaved work", project.Name, copyFile);
+        return source;
+    }
+
+    private static void Hide(string path)
+    {
+        if (OperatingSystem.IsWindows())
+            File.SetAttributes(path, File.GetAttributes(path) | FileAttributes.Hidden);
+    }
+
+    /// <summary>
+    /// The member's text with the attribute qualifiers a save of it would write (#273 task 4.4), which VB6's own File > Make
+    /// builds with (measured on #749, 2026-11-22). Applied to the code at the end of the rendered text, so the member, its
+    /// buffer and its header stay as they are. A save gates the rewrite on the member being unsaved, which every copied one
+    /// is.
+    /// </summary>
+    private string Requalified(object member, string path, string rendered)
+    {
+        var (owner, code) = member switch
+        {
+            FormDefinition form => (form.Owner, form.Code),
+            ModuleDefinition module => (module.Owner, module.Code),
+            _ => throw new ArgumentException($"A VB6 build copies forms and modules, not a {member.GetType().Name}."),
+        };
+        var prefix = member is FormDefinition f ? FormatOf(owner).CodePrefix(f) : FormatOf(owner).CodePrefix((ModuleDefinition)member);
+        if (RewrittenQualifiers(member, MemberPath(member) ?? path, ownCommand: false, prefix, code, rewrites: null) is not { } requalified)
+            return rendered;
+        if (code.Length > 0 && rendered.EndsWith(code, StringComparison.Ordinal))
+            return rendered[..^code.Length] + requalified;
+        Log.Warning("{Member}'s rendered file doesn't end with its code, so its build copy keeps the qualifiers as they are",
+            MemberName(member));
+        return rendered;
+    }
+
+    /// <summary>
+    /// <paramref name="text"/>, the copy's project file, naming the program its own file would build. With no <c>ExeName32</c>,
+    /// <c>vb6.exe</c> names the program after the project file (measured, oracle PR #6650), which for the copy would be
+    /// <c>.hexide-vb6build-…exe</c>. So the copy names it: after the project's own file, with its type's extension, as
+    /// <c>P.vbp</c> builds <c>P.exe</c> and an ActiveX DLL <c>P.dll</c>. Its <c>Path32</c> goes, as VB6 ignores one with no
+    /// <c>ExeName32</c>. A project with <c>ExeName32</c> is left as it is. Where HexIDE then looks for the program is #6647's.
+    /// </summary>
+    private static string NamesItsProgram(ProjectDefinition project, string text)
+    {
+        if (ProgramNameLine.IsMatch(text))
+            return text;
+        var extension = project.ProjectType switch
+        {
+            VBProjectType.OleDll => ".dll",
+            // Neither measured: an ActiveX control's and an ActiveX EXE's, by what each type makes.
+            VBProjectType.Control => ".ocx",
+            _ => ".exe",
+        };
+        var line = $"ExeName32=\"{Path.GetFileNameWithoutExtension(project.AbsolutePath!)}{extension}\"\r\n";
+        text = ProgramFolderLine.Replace(text, "");
+        // In the top section, before the first named one.
+        var section = Regex.Match(text, @"^\[", RegexOptions.Multiline);
+        return section.Success ? text.Insert(section.Index, line) : text + (text.EndsWith('\n') ? "" : "\r\n") + line;
+    }
+}

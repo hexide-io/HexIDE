@@ -108,6 +108,7 @@
     "Str.Vb6Toolchain.PreviousOutputKept": "ייתכן ש־{0} פגום. הגרסה הקודמת שלו נשמרת בתור {1}.",
     "Str.Vb6Toolchain.Vb6NotFound": "VB6.EXE לא נמצא. התקן את VB6 במיקום ברירת המחדל או הגדר את משתנה הסביבה VB6_EXE.",
     "Str.Vb6Toolchain.BuildFailedTitle": "הבנייה נכשלה",
+    "Str.Vb6Toolchain.AutoIncrementBuildsSaved": "{0} מגדיל את מספר הגרסה שלו בכל בנייה, ולכן VB6 בונה אותו מהקבצים השמורים, בלי השינויים האלה שלא נשמרו: {1}\n\nלבנות מהקבצים השמורים?",
     "Str.Vb6Toolchain.ProjectNotSaved": "יש לשמור את הפרויקט בדיסק לפני שניתן יהיה לקמפל אותו עם VB6.",
     "Str.Vb6Toolchain.CompilationFailedNoOutput": "הקומפילציה של VB6 נכשלה ללא פלט. ודא שקובץ הפרויקט תקין.",
     "Str.Vb6Toolchain.CompilationTimedOut": "HexIDE עצר את בניית VB6 לאחר 180 שניות. ייתכן ש־vb6.exe המתין לתיבת דו־שיח.",

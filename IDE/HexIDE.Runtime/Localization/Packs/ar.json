@@ -108,6 +108,7 @@
     "Str.Vb6Toolchain.PreviousOutputKept": "قد يكون {0} تالفًا. حُفظ الإصدار السابق في {1}.",
     "Str.Vb6Toolchain.Vb6NotFound": "لم يتم العثور على VB6.EXE. ثبّت VB6 في الموقع الافتراضي أو عيّن متغيّر البيئة VB6_EXE.",
     "Str.Vb6Toolchain.BuildFailedTitle": "فشل الإنشاء",
+    "Str.Vb6Toolchain.AutoIncrementBuildsSaved": "يزيد {0} رقم إصداره مع كل إنشاء، لذا ينشئه VB6 من ملفاته المحفوظة دون هذه التغييرات غير المحفوظة: {1}\n\nهل تريد الإنشاء من الملفات المحفوظة؟",
     "Str.Vb6Toolchain.ProjectNotSaved": "يجب حفظ المشروع على القرص قبل أن يمكن ترجمته باستخدام VB6.",
     "Str.Vb6Toolchain.CompilationFailedNoOutput": "فشلت ترجمة VB6 دون أي مُخرَجات. تأكّد من أنّ ملف المشروع صالح.",
     "Str.Vb6Toolchain.CompilationTimedOut": "أوقف HexIDE بناء VB6 بعد 180 ثانية. ربما كان vb6.exe ينتظر مربع حوار.",

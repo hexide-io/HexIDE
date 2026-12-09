@@ -1,0 +1,165 @@
+using System.Text.RegularExpressions;
+using HexIDE.Runtime.ProjectElements;
+using Serilog;
+
+namespace HexIDE.Projects;
+
+/// <summary>
+/// Where Make and Run with VB6 get the project file they build (#749): the project's own, or a copy written beside it holding
+/// the work not yet saved.
+/// </summary>
+public interface IVb6BuildSources
+{
+    /// <summary>
+    /// The project file a VB6 build of <paramref name="project"/> reads. With nothing unsaved it's the project's own file,
+    /// and nothing is written. Otherwise it's a copy beside it, naming each unsaved form and module in a folder beside it
+    /// too, which disposing the result removes. Null when the build mustn't go ahead, which has been said already.
+    /// </summary>
+    Task<Vb6BuildSource?> PrepareVb6BuildAsync(ProjectDefinition project);
+}
+
+/// <summary>
+/// The project file one VB6 build reads, from <see cref="IVb6BuildSources.PrepareVb6BuildAsync"/>. Dispose it once the build
+/// is over, to remove a copy.
+/// </summary>
+public sealed class Vb6BuildSource : IDisposable
+{
+    /// <summary>What a copy's names start with, in the project's folder: <c>.hexide-vb6build-</c> and 32 hex digits.</summary>
+    internal const string CopyPrefix = ".hexide-vb6build-";
+
+    // A copy's two names, the project file and the folder beside it, and nothing else: the sweep and the removal below delete
+    // only what matches, in a folder a download may have filled.
+    private static readonly Regex CopyName = new(@"\A\.hexide-vb6build-[0-9a-f]{32}(?:\.vbp)?\z",
+        RegexOptions.IgnoreCase | RegexOptions.CultureInvariant);
+
+    private readonly string? folder;
+    private readonly IReadOnlyList<(string Copy, string Own)> members;
+    private bool disposed;
+
+    private Vb6BuildSource(string projectFile, string? folder, IReadOnlyList<(string Copy, string Own)> members)
+    {
+        ProjectFile = projectFile;
+        this.folder = folder;
+        this.members = members;
+    }
+
+    /// <summary>The project's own file, which a build reads as it is.</summary>
+    public static Vb6BuildSource ProjectsOwn(string projectFile) => new(projectFile, null, []);
+
+    /// <summary>A copy at <paramref name="projectFile"/>, with its members' files in <paramref name="folder"/>.</summary>
+    /// <param name="members">Each copied member's file, and the member's own file where it has one.</param>
+    internal static Vb6BuildSource Copy(string projectFile, string folder, IReadOnlyList<(string Copy, string Own)> members) =>
+        new(projectFile, folder, members);
+
+    /// <summary>The project file to build.</summary>
+    public string ProjectFile { get; }
+
+    /// <summary>Whether <see cref="ProjectFile"/> is a copy written for this build.</summary>
+    public bool IsCopy => folder is not null;
+
+    /// <summary>
+    /// The compiler's output with each copied member's path put back to the member's own, so an error in it marks the
+    /// document. <c>vb6.exe</c> prints a member's path as the project file spells it, so the copy's paths appear as written,
+    /// apart from case (measured, oracle PR #6650). A member with no file of its own keeps the copy's path.
+    /// </summary>
+    public string MapOutput(string output)
+    {
+        foreach (var (copy, own) in members)
+            output = output.Replace(copy, own, StringComparison.OrdinalIgnoreCase);
+        return output;
+    }
+
+    /// <summary>Removes the copy, if this is one. What can't be removed now goes at a later build (<see cref="Sweep"/>).</summary>
+    public void Dispose()
+    {
+        if (disposed || folder is null)
+            return;
+        disposed = true;
+        Remove(ProjectFile);
+        Remove(folder);
+    }
+
+    /// <summary>
+    /// Removes copies an earlier build left in <paramref name="projectFolder"/>, as HexIDE closing mid-build does: no
+    /// <c>finally</c> runs then, and <c>vb6.exe</c> goes on building. Only one older than <paramref name="age"/> goes, which is
+    /// well over the build's limit, so another IDE's build in progress keeps its copy.
+    /// </summary>
+    internal static void Sweep(string projectFolder, TimeSpan age)
+    {
+        string[] entries;
+        try
+        {
+            entries = Directory.GetFileSystemEntries(projectFolder, CopyPrefix + "*");
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            Log.Warning(ex, "Vb6BuildSource: couldn't look for earlier build copies in {Folder}", projectFolder);
+            return;
+        }
+        foreach (var entry in entries)
+        {
+            if (!CopyName.IsMatch(Path.GetFileName(entry)))
+                continue;
+            try
+            {
+                // The entry's own time: a link's, not its target's.
+                if (DateTime.UtcNow - File.GetLastWriteTimeUtc(entry) < age)
+                    continue;
+            }
+            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+            {
+                continue;
+            }
+            Remove(entry);
+        }
+    }
+
+    // One copy's project file or folder, never through a link: a link is removed as a link, and a folder is emptied of its
+    // files and of links, never recursively, so a folder in it stays, and so does the folder holding it.
+    private static void Remove(string path)
+    {
+        try
+        {
+            FileAttributes attributes;
+            try
+            {
+                attributes = File.GetAttributes(path);
+            }
+            catch (Exception ex) when (ex is FileNotFoundException or DirectoryNotFoundException)
+            {
+                return;
+            }
+            if ((attributes & FileAttributes.Directory) == 0 || (attributes & FileAttributes.ReparsePoint) != 0)
+            {
+                RemoveEntry(path, attributes);
+                return;
+            }
+            foreach (var entry in Directory.GetFileSystemEntries(path))
+            {
+                var inner = File.GetAttributes(entry);
+                if ((inner & FileAttributes.Directory) != 0 && (inner & FileAttributes.ReparsePoint) == 0)
+                    continue;
+                RemoveEntry(entry, inner);
+            }
+            Directory.Delete(path, recursive: false);
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            Log.Warning(ex, "Vb6BuildSource: couldn't remove {Path}, so a later build will", path);
+        }
+    }
+
+    // A file, or a link of either kind, which removes the link and nothing it leads to.
+    private static void RemoveEntry(string path, FileAttributes attributes)
+    {
+        if ((attributes & FileAttributes.Directory) != 0)
+            Directory.Delete(path, recursive: false);
+        else
+        {
+            // A read-only file, as VB6 can leave one. Never a link's attributes: setting them could reach its target.
+            if ((attributes & (FileAttributes.ReadOnly | FileAttributes.ReparsePoint)) == FileAttributes.ReadOnly)
+                File.SetAttributes(path, attributes & ~FileAttributes.ReadOnly);
+            File.Delete(path);
+        }
+    }
+}

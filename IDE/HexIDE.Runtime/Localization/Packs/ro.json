@@ -108,6 +108,7 @@
     "Str.Vb6Toolchain.PreviousOutputKept": "{0} poate fi deteriorat. Versiunea anterioară este păstrată ca {1}.",
     "Str.Vb6Toolchain.Vb6NotFound": "VB6.EXE nu a fost găsit. Instalează VB6 în locația implicită sau setează variabila de mediu VB6_EXE.",
     "Str.Vb6Toolchain.BuildFailedTitle": "Compilare eșuată",
+    "Str.Vb6Toolchain.AutoIncrementBuildsSaved": "{0} își mărește numărul versiunii la fiecare compilare, așa că VB6 îl compilează din fișierele salvate, fără aceste modificări nesalvate: {1}\n\nCompilați din fișierele salvate?",
     "Str.Vb6Toolchain.ProjectNotSaved": "Proiectul trebuie salvat pe disc înainte de a putea fi compilat cu VB6.",
     "Str.Vb6Toolchain.CompilationFailedNoOutput": "Compilarea VB6 a eșuat fără a produce mesaje. Verifică dacă fișierul de proiect este valid.",
     "Str.Vb6Toolchain.CompilationTimedOut": "HexIDE a oprit compilarea VB6 după 180 de secunde. Este posibil ca vb6.exe să fi așteptat o casetă de dialog.",

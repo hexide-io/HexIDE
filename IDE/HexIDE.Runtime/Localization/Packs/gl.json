@@ -108,6 +108,7 @@
     "Str.Vb6Toolchain.PreviousOutputKept": "{0} pode estar danado. A súa versión anterior consérvase como {1}.",
     "Str.Vb6Toolchain.Vb6NotFound": "Non se atopou VB6.EXE. Instale VB6 na localización predeterminada ou estableza a variable de contorno VB6_EXE.",
     "Str.Vb6Toolchain.BuildFailedTitle": "Fallou a compilación",
+    "Str.Vb6Toolchain.AutoIncrementBuildsSaved": "{0} incrementa o seu número de versión en cada compilación, así que VB6 compílao a partir dos ficheiros gardados, sen estes cambios sen gardar: {1}\n\nQuere compilar a partir dos ficheiros gardados?",
     "Str.Vb6Toolchain.ProjectNotSaved": "Debe gardar o proxecto no disco antes de compilalo con VB6.",
     "Str.Vb6Toolchain.CompilationFailedNoOutput": "A compilación con VB6 fallou sen producir ningunha saída. Comprobe que o ficheiro do proxecto é válido.",
     "Str.Vb6Toolchain.CompilationTimedOut": "HexIDE detivo a compilación de VB6 tras 180 segundos. É posible que vb6.exe estivese agardando por un cadro de diálogo.",

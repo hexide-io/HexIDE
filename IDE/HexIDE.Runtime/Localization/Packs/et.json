@@ -108,6 +108,7 @@
     "Str.Vb6Toolchain.PreviousOutputKept": "{0} võib olla kahjustatud. Selle eelmine versioon on säilitatud kui {1}.",
     "Str.Vb6Toolchain.Vb6NotFound": "VB6.EXE-d ei leitud. Paigalda VB6 vaikeasukohta või määra keskkonnamuutuja VB6_EXE.",
     "Str.Vb6Toolchain.BuildFailedTitle": "Ehitamine nurjus",
+    "Str.Vb6Toolchain.AutoIncrementBuildsSaved": "{0} suurendab iga ehitamisega oma versiooninumbrit, seega ehitab VB6 selle salvestatud failidest, ilma nende salvestamata muudatusteta: {1}\n\nKas ehitada salvestatud failidest?",
     "Str.Vb6Toolchain.ProjectNotSaved": "Projekt peab enne VB6-ga kompileerimist olema kettale salvestatud.",
     "Str.Vb6Toolchain.CompilationFailedNoOutput": "VB6 kompileerimine nurjus ilma väljundita. Kontrolli projektifaili kehtivust.",
     "Str.Vb6Toolchain.CompilationTimedOut": "HexIDE peatas VB6 kompileerimise 180 sekundi järel. vb6.exe võis oodata dialoogiakent.",

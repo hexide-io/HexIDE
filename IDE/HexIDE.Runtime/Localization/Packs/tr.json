@@ -108,6 +108,7 @@
     "Str.Vb6Toolchain.PreviousOutputKept": "{0} hasar görmüş olabilir. Önceki sürümü {1} olarak saklanıyor.",
     "Str.Vb6Toolchain.Vb6NotFound": "VB6.EXE bulunamadı. VB6'yı varsayılan konuma yükleyin veya VB6_EXE ortam değişkenini ayarlayın.",
     "Str.Vb6Toolchain.BuildFailedTitle": "Derleme Başarısız",
+    "Str.Vb6Toolchain.AutoIncrementBuildsSaved": "{0} her derlemede sürüm numarasını artırır, bu nedenle VB6 onu kaydedilmiş dosyalarından, kaydedilmemiş şu değişiklikler olmadan derler: {1}\n\nKaydedilmiş dosyalardan derlensin mi?",
     "Str.Vb6Toolchain.ProjectNotSaved": "Proje, VB6 ile derlenmeden önce diske kaydedilmelidir.",
     "Str.Vb6Toolchain.CompilationFailedNoOutput": "VB6 derlemesi çıktı üretmeden başarısız oldu. Proje dosyasının geçerli olduğundan emin olun.",
     "Str.Vb6Toolchain.CompilationTimedOut": "HexIDE, VB6 derlemesini 180 saniye sonra durdurdu. vb6.exe bir iletişim kutusunu bekliyor olabilir.",

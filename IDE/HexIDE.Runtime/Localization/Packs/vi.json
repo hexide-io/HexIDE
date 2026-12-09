@@ -108,6 +108,7 @@
     "Str.Vb6Toolchain.PreviousOutputKept": "{0} có thể bị hỏng. Phiên bản trước được giữ tại {1}.",
     "Str.Vb6Toolchain.Vb6NotFound": "Không tìm thấy VB6.EXE. Hãy cài đặt VB6 ở vị trí mặc định hoặc đặt biến môi trường VB6_EXE.",
     "Str.Vb6Toolchain.BuildFailedTitle": "Biên dịch thất bại",
+    "Str.Vb6Toolchain.AutoIncrementBuildsSaved": "{0} tăng số phiên bản mỗi lần biên dịch, nên VB6 biên dịch từ các tệp đã lưu, không gồm những thay đổi chưa lưu sau: {1}\n\nBiên dịch từ các tệp đã lưu?",
     "Str.Vb6Toolchain.ProjectNotSaved": "Dự án phải được lưu vào đĩa trước khi có thể biên dịch bằng VB6.",
     "Str.Vb6Toolchain.CompilationFailedNoOutput": "Biên dịch VB6 thất bại và không có kết quả xuất ra. Hãy kiểm tra xem tệp dự án có hợp lệ không.",
     "Str.Vb6Toolchain.CompilationTimedOut": "HexIDE đã dừng bản dựng VB6 sau 180 giây. Có thể vb6.exe đang chờ một hộp thoại.",
