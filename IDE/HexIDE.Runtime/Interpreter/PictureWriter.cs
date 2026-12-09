@@ -16,9 +16,12 @@ internal static class PictureWriter
             throw Unmeasured();
         if (picture.FileBytes.Length == 0)
             throw new VBRunTimeException(VBStandardError.InvalidPropertyValue);
+        if (picture.IsMetafile && !picture.IsEnhancedMetafile)
+            throw new NotImplementedException("SavePicture of a WMF is not implemented (#6526)");
         if (picture.SaveLayoutUnmeasured) throw Unmeasured();
         byte[] bytes;
-        try { bytes = Encode(picture.FileBytes); }
+        // VB6 SP6 writes the original EMF bytes (P5, oracle PR #6643).
+        try { bytes = picture.IsEnhancedMetafile ? picture.FileBytes : Encode(picture.FileBytes); }
         catch (EndOfStreamException) { throw Unmeasured(); }
         catch (OverflowException) { throw Unmeasured(); }
         string? temporary = null;

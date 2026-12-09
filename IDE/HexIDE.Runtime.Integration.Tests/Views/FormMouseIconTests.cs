@@ -508,6 +508,43 @@ public class FormMouseIconTests
             .Which.Should().BeOfType<NotImplementedException>().Which.Message
             .Should().Be("Set on Form1's own Picture is not implemented");
 
+    // W1 and E1 were assigned over an icon in VB6 SP6, native and p-code (oracle PR #6643).
+    [AvaloniaTheory]
+    [InlineData("Icon", false)]
+    [InlineData("Icon", true)]
+    [InlineData("MouseIcon", false)]
+    [InlineData("MouseIcon", true)]
+    public void MetafileRaises380AndKeepsTheFormsIcon(string target, bool enhanced)
+    {
+        using var files = new LoadPictureFileTests.Pictures();
+        var input = files.Write("metafile.dat", LoadPictureMetafileTests.Metafile(enhanced));
+        var run = RunForm($"""
+            Dim p As Picture
+            Set p = LoadPicture($ICON$)
+            Set {target} = p
+            On Error Resume Next
+            Set {target} = LoadPicture({LoadPictureFileTests.Literal(input)})
+            Debug.Print Err.Number & "|" & Err.Description
+            Debug.Print ({target} Is p) & "|" & {target}.Type
+            """);
+        run.Errors.Should().BeEmpty();
+        run.Printed.Should().Equal("380|Invalid property value", "True|3");
+    }
+
+    [AvaloniaTheory]
+    [InlineData("Picture", false)]
+    [InlineData("Picture", true)]
+    [InlineData("Me.Picture", false)]
+    [InlineData("Me.Picture", true)]
+    public void FormPictureRefusesMetafileDrawing(string target, bool enhanced)
+    {
+        using var files = new LoadPictureFileTests.Pictures();
+        var input = files.Write("metafile.dat", LoadPictureMetafileTests.Metafile(enhanced));
+        RunForm($"Set {target} = LoadPicture({LoadPictureFileTests.Literal(input)})")
+            .Errors.Should().ContainSingle().Which.Should().BeOfType<NotImplementedException>()
+            .Which.Message.Should().Be("Drawing a metafile picture is not implemented (#6526)");
+    }
+
     private sealed class NullSink : IDeserializeErrorSink
     {
         public void LogError(string _) { }

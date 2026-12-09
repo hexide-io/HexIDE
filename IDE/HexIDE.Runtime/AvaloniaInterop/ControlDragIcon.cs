@@ -42,7 +42,7 @@ internal static class ControlDragIcon
         else
         {
             var kind = FrxImageHelper.DetectKind(picture.FileBytes);
-            if (kind is FrxImageHelper.FrxBlobKind.Bitmap or FrxImageHelper.FrxBlobKind.Jpeg)
+            if (picture.IsMetafile || kind is FrxImageHelper.FrxBlobKind.Bitmap or FrxImageHelper.FrxBlobKind.Jpeg)
                 throw new VBRunTimeException(VBStandardError.InvalidPropertyValue);
             if (kind != FrxImageHelper.FrxBlobKind.Icon)
                 return false;

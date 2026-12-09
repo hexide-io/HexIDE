@@ -338,7 +338,9 @@ public static class AvaloniaInteroperability
         if (control is VBImage image && ReferenceEquals(property, VBProperties.PictureProperty)
             && (value.Value is PanelPicture || value == Vb6Value.Nothing))
         {
-            image.SetRuntimePicture(value.Value as PanelPicture);
+            var picture = value.Value as PanelPicture;
+            picture?.RefuseMetafileDrawing();
+            image.SetRuntimePicture(picture);
             RememberPicture(image, image.Picture, value, byReference);
             return true;
         }
@@ -346,6 +348,7 @@ public static class AvaloniaInteroperability
         {
             if (value.Value is not PanelPicture picture)
                 throw UnmeasuredAssignment(property, value);
+            picture.RefuseMetafileDrawing();
             box.PictureData = picture.FileBytes;
             RememberPicture(box, box.PictureData, value, byReference);
             return true;
