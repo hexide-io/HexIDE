@@ -24,8 +24,12 @@ internal sealed class VBUserControl : Decorator, IModuleExecutionRoot
     private readonly FormDefinition definition;
     internal IReadOnlyList<Components.ComponentInstance.UnknownRawProperty> SavedProperties { get; }
     private VbObject? ambientForm;
+    private VbObject? eventContainer;
     private string ambientName = "";
     private bool ambientRightToLeft;
+    private bool containerEventsConnected;
+
+    internal bool HasPlacedUserControls => definition.Components.Any(c => c.BaseClass is Components.UserControlComponentClass);
 
     internal VBUserControl(Control contents, string accessKeys, FormDefinition definition, IReadOnlyList<Components.ComponentInstance.UnknownRawProperty> savedProperties)
     {
@@ -44,13 +48,14 @@ internal sealed class VBUserControl : Decorator, IModuleExecutionRoot
     /// right-to-left, since it sits in the template's container. Ambient.DisplayName reads the element's own index.
     /// </summary>
     internal void AttachLike(VBUserControl template, VBProgram program, string moduleName) =>
-        Attach(program, moduleName, template.ambientForm, template.ambientName, template.ambientRightToLeft);
+        Attach(program, moduleName, template.ambientForm, template.eventContainer, template.ambientName, template.ambientRightToLeft);
 
-    internal void Attach(VBProgram program, string moduleName, VbObject? form, string name, bool rightToLeft)
+    internal void Attach(VBProgram program, string moduleName, VbObject? form, VbObject? eventContainer, string name, bool rightToLeft)
     {
         if (!program.Interpreter.Modules.TryGet(moduleName, out var module))
             return;
         ambientForm = form;
+        this.eventContainer = eventContainer;
         ambientName = name;
         ambientRightToLeft = rightToLeft;
         Context = new VBWindowContext(program.StandardLibrary);
@@ -81,8 +86,27 @@ internal sealed class VBUserControl : Decorator, IModuleExecutionRoot
     // #6556: Initialize, ReadProperties and Resize raises are lost during load (oracle PR #6559).
     internal void ConnectContainerEvents()
     {
-        if (ambientForm is { } form && Context?.FormInstance is { } source)
-            source.AddSink(new EventSink(Vb6Value.NewObject(form), ambientName) { ControlIndex = VBProps.GetIndex(this) });
+        if (eventContainer is { } container && Context?.FormInstance is { } source)
+        {
+            source.AddSink(new EventSink(Vb6Value.NewObject(container), ambientName) { ControlIndex = VBProps.GetIndex(this) });
+            containerEventsConnected = true;
+        }
+    }
+
+    internal void DisconnectContainerEvents()
+    {
+        if (eventContainer is { } container && Context?.FormInstance is { } source)
+            source.RemoveSink(container, ambientName);
+        containerEventsConnected = false;
+    }
+
+    // #6584: a Width change raises Resize inside the assignment once the nested control has loaded.
+    internal void SetRuntimeWidth(double width)
+    {
+        var previous = Width;
+        Width = width;
+        if (containerEventsConnected && eventContainer?.UserControlHost is not null && !Width.Equals(previous))
+            ExecuteSub("UserControl_Resize");
     }
 
     private bool watchLoadedVisibility;

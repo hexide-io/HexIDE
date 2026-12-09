@@ -131,6 +131,7 @@ public class VBLoader
             if (control is VBUserControl userControl && program is not null)
                 userControl.Attach(program, component.BaseClass.ClassName,
                     element.RootVBTypeName == "VB.Form" ? form : null,
+                    element.RootVBTypeName is "VB.Form" or "VB.UserControl" ? form : null,
                     component.GetPropertyOrDefault(VBProperties.NameProperty) ?? "",
                     RawDouble(FormComponentOf(element), "RightToLeft") is { } rtl && rtl != 0);
             AvaloniaInterop.RDCoreMembers.ApplyFormFile(control, component, rdcoreAdditions);
