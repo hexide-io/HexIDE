@@ -10,6 +10,10 @@ namespace HexIDE.Projects;
 // Make and Run with VB6 build what the IDE shows (#749). With something unsaved, the project file is copied beside its own,
 // naming each unsaved form and module in a folder beside it, and vb6.exe builds the copy. The developer's files are never
 // written, and no document is repointed: vb6.exe runs for up to 180 s, and a save made in that time goes where it always does.
+//
+// Two things known and not settled: a setting other than AutoIncrementVer=1 that makes /make write back into the project file
+// would write into the copy, and be lost with it (#6680); and the VB6 project-file rules the copy applies here belong behind
+// the VB6 type's toolchain, not in the shell (#6681, part of #3411).
 public partial class ProjectService : IVb6BuildSources
 {
     /// <summary>How old a copy must be before a later build removes it: well over the build's 180 s limit.</summary>
@@ -244,7 +248,8 @@ public partial class ProjectService : IVb6BuildSources
     /// <c>vb6.exe</c> names the program after the project file (measured, oracle PR #6650), which for the copy would be
     /// <c>.hexide-vb6build-…exe</c>. So the copy names it: after the project's own file, with its type's extension, as
     /// <c>P.vbp</c> builds <c>P.exe</c> and an ActiveX DLL <c>P.dll</c>. Its <c>Path32</c> goes, as VB6 ignores one with no
-    /// <c>ExeName32</c>. A project with <c>ExeName32</c> is left as it is. Where HexIDE then looks for the program is #6647's.
+    /// <c>ExeName32</c>. A project with <c>ExeName32</c> is left as it is. Where HexIDE then looks for the program is #6647's,
+    /// and an ActiveX DLL's or control's extension #6654's. A VB6 rule in the shell, to move behind the type's toolchain (#6681).
     /// </summary>
     private static string NamesItsProgram(ProjectDefinition project, string text)
     {
