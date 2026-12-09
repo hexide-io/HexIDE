@@ -15,7 +15,11 @@ public interface IVb6BuildSources
     /// and nothing is written. Otherwise it's a copy beside it, naming each unsaved form and module in a folder beside it
     /// too, which disposing the result removes. Null when the build mustn't go ahead, which has been said already.
     /// </summary>
-    Task<Vb6BuildSource?> PrepareVb6BuildAsync(ProjectDefinition project);
+    /// <param name="buildSavedFiles">
+    /// Asked when <paramref name="project"/> increases its version at each build and something is unsaved, with the unsaved
+    /// documents' names joined: true builds the project's own file, as before, and false builds nothing.
+    /// </param>
+    Task<Vb6BuildSource?> PrepareVb6BuildAsync(ProjectDefinition project, Func<string, Task<bool>> buildSavedFiles);
 }
 
 /// <summary>

@@ -83,6 +83,15 @@ public sealed class Vb6BuildCopyTests : IDisposable
         return (service, manager.LoadedProjects.Should().ContainSingle().Subject);
     }
 
+    // The question an AutoIncrementVer=1 project with unsaved work is asked, which the caller words; answered with 'answer'.
+    private readonly List<string> asked = [];
+
+    private Task<bool> Ask(string unsaved)
+    {
+        asked.Add(unsaved);
+        return Task.FromResult(answer == MessageBoxResult.Ok);
+    }
+
     private static ModuleDefinition Module(ProjectDefinition project, string name = "M") => project.Modules.Single(m => m.Name == name);
 
     private static void Edit(ModuleDefinition module, string line = "' edited") => module.UpdateCode(module.Code + line + "\r\n");
@@ -103,7 +112,7 @@ public sealed class Vb6BuildCopyTests : IDisposable
         var (service, _) = await Opened();
         var before = FolderNames();
 
-        using var source = await service.PrepareVb6BuildAsync(manager.LoadedProjects[0]);
+        using var source = await service.PrepareVb6BuildAsync(manager.LoadedProjects[0], Ask);
 
         source!.ProjectFile.Should().Be(ProjectFile);
         source.IsCopy.Should().BeFalse();
@@ -121,7 +130,7 @@ public sealed class Vb6BuildCopyTests : IDisposable
         var module = Module(project);
         Edit(module);
 
-        using (var source = await service.PrepareVb6BuildAsync(project))
+        using (var source = await service.PrepareVb6BuildAsync(project, Ask))
         {
             source!.IsCopy.Should().BeTrue();
             Path.GetDirectoryName(source.ProjectFile).Should().Be(Folder);
@@ -155,7 +164,7 @@ public sealed class Vb6BuildCopyTests : IDisposable
         added.UpdateCode("Option Explicit\r\n");
         project.AddModule(added);
 
-        using var source = await service.PrepareVb6BuildAsync(project);
+        using var source = await service.PrepareVb6BuildAsync(project, Ask);
 
         var folder = Path.GetFileNameWithoutExtension(source!.ProjectFile);
         Lines(source.ProjectFile).Should().Contain($"Module=Added; {folder}\\Added.bas").And.Contain("Module=M; M.bas");
@@ -170,7 +179,7 @@ public sealed class Vb6BuildCopyTests : IDisposable
         var (service, project) = await Opened();
         project.UnknownPreSectionLines.Add((project.UnknownPreSectionLines.Count, "HelpFile=\"Made.hlp\""));
 
-        using var source = await service.PrepareVb6BuildAsync(project);
+        using var source = await service.PrepareVb6BuildAsync(project, Ask);
 
         source!.IsCopy.Should().BeTrue();
         Lines(source.ProjectFile).Should().Contain("HelpFile=\"Made.hlp\"").And.Contain("Module=M; M.bas");
@@ -185,7 +194,7 @@ public sealed class Vb6BuildCopyTests : IDisposable
         var (service, project) = await Opened();
         Edit(Module(project));
 
-        using var source = await service.PrepareVb6BuildAsync(project);
+        using var source = await service.PrepareVb6BuildAsync(project, Ask);
 
         Lines(source!.ProjectFile).Should().Contain("ExeName32=\"Made.exe\"").And.Contain("Path32=\"out\"")
             .And.NotContain(line => line.StartsWith("ExeName32=\"P", StringComparison.Ordinal));
@@ -199,7 +208,7 @@ public sealed class Vb6BuildCopyTests : IDisposable
         var (service, project) = await Opened();
         Edit(Module(project));
 
-        using var source = await service.PrepareVb6BuildAsync(project);
+        using var source = await service.PrepareVb6BuildAsync(project, Ask);
 
         Lines(source!.ProjectFile).Should().Contain("ExeName32=\"P.exe\"")
             .And.NotContain(line => line.StartsWith("Path32", StringComparison.OrdinalIgnoreCase));
@@ -211,7 +220,7 @@ public sealed class Vb6BuildCopyTests : IDisposable
         var (service, project) = await Opened();
         Edit(Module(project));
 
-        using var source = await service.PrepareVb6BuildAsync(project);
+        using var source = await service.PrepareVb6BuildAsync(project, Ask);
 
         // As the oracle's log printed one, in capitals where the copy's line had them.
         var printed = Path.Join(Folder, Path.GetFileNameWithoutExtension(source!.ProjectFile).ToUpperInvariant(), "m.BAS");
@@ -230,7 +239,7 @@ public sealed class Vb6BuildCopyTests : IDisposable
         module.Name = name;
         var before = Directory.GetFileSystemEntries(root, "*", SearchOption.AllDirectories);
 
-        var source = await service.PrepareVb6BuildAsync(project);
+        var source = await service.PrepareVb6BuildAsync(project, Ask);
 
         source.Should().BeNull();
         shown.Should().ContainSingle().Which.Should().StartWith("Str.Naming.Msg.NotAFileName");
@@ -250,13 +259,13 @@ public sealed class Vb6BuildCopyTests : IDisposable
         var project = manager.LoadedProjects.Single(loaded => loaded.Name == "Pnm");
         Edit(Module(project));
 
-        (await service.PrepareVb6BuildAsync(project)).Should().BeNull();
+        (await service.PrepareVb6BuildAsync(project, Ask)).Should().BeNull();
         status.Should().ContainSingle().Which.Should().Be("Str.StatusBar.SaveOutside.NotSaved | P.vbp");
         FolderNames().Should().Equal("M.bas", "P.vbp");
         shown.Should().BeEmpty("nothing is asked");
 
         service.OutsideSaves.Grant(Path.GetFullPath(group), Path.GetFullPath(ProjectFile));
-        using var source = await service.PrepareVb6BuildAsync(project);
+        using var source = await service.PrepareVb6BuildAsync(project, Ask);
         source!.IsCopy.Should().BeTrue();
     }
 
@@ -268,12 +277,12 @@ public sealed class Vb6BuildCopyTests : IDisposable
         Edit(Module(project));
 
         answer = MessageBoxResult.Cancel;
-        (await service.PrepareVb6BuildAsync(project)).Should().BeNull();
-        shown.Should().ContainSingle().Which.Should().Be($"{AutoIncrementKey} | Pnm | M");
+        (await service.PrepareVb6BuildAsync(project, Ask)).Should().BeNull();
+        asked.Should().Equal("M");
         FolderNames().Should().Equal("M.bas", "P.vbp");
 
         answer = MessageBoxResult.Ok;
-        using var source = await service.PrepareVb6BuildAsync(project);
+        using var source = await service.PrepareVb6BuildAsync(project, Ask);
         source!.IsCopy.Should().BeFalse();
         source.ProjectFile.Should().Be(ProjectFile);
         FolderNames().Should().Equal("M.bas", "P.vbp");
@@ -288,10 +297,10 @@ public sealed class Vb6BuildCopyTests : IDisposable
         var at = project.UnknownPreSectionLines.FindIndex(line => line.Item2.StartsWith("AutoIncrementVer", StringComparison.Ordinal));
         project.UnknownPreSectionLines[at] = (project.UnknownPreSectionLines[at].Item1, "AutoIncrementVer=0");
 
-        using var source = await service.PrepareVb6BuildAsync(project);
+        using var source = await service.PrepareVb6BuildAsync(project, Ask);
 
         source!.IsCopy.Should().BeTrue();
-        shown.Should().BeEmpty();
+        asked.Should().BeEmpty();
     }
 
     [Fact]
@@ -308,14 +317,14 @@ public sealed class Vb6BuildCopyTests : IDisposable
         form.MarkUnfaithfulToSave(UnfaithfulSaveCause.NestedContainers, "a menu was flattened");
         Edit(Module(project));
 
-        using (var source = await service.PrepareVb6BuildAsync(project))
+        using (var source = await service.PrepareVb6BuildAsync(project, Ask))
         {
             Lines(source!.ProjectFile).Should().Contain("Form=Form1.frm", "an unchanged form builds from its own file");
             shown.Should().BeEmpty();
         }
 
         form.UpdateCode(form.Code + "' edited\r\n");
-        (await service.PrepareVb6BuildAsync(project)).Should().BeNull();
+        (await service.PrepareVb6BuildAsync(project, Ask)).Should().BeNull();
         shown.Should().ContainSingle();
         FolderNames().Should().Equal("Form1.frm", "M.bas", "P.vbp");
     }
@@ -335,7 +344,7 @@ public sealed class Vb6BuildCopyTests : IDisposable
         cls.UpdateCode(cls.Code.Replace("Public Count As Long", "Public Tally As Long", StringComparison.Ordinal));
         var code = cls.Code;
 
-        using var source = await service.PrepareVb6BuildAsync(project);
+        using var source = await service.PrepareVb6BuildAsync(project, Ask);
 
         var copied = File.ReadAllText(Path.Join(Folder, Path.GetFileNameWithoutExtension(source!.ProjectFile), "C.cls"));
         copied.Should().Contain("Attribute Tally.VB_VarDescription = \"Described.\"").And.NotContain("Attribute Count.");
@@ -362,7 +371,7 @@ public sealed class Vb6BuildCopyTests : IDisposable
         var (service, project) = await Opened();
         Edit(Module(project));
 
-        using var source = await service.PrepareVb6BuildAsync(project);
+        using var source = await service.PrepareVb6BuildAsync(project, Ask);
 
         Path.Exists(old).Should().BeFalse();
         Path.Exists(old + ".vbp").Should().BeFalse();
@@ -450,6 +459,22 @@ public sealed class Vb6BuildCopyTests : IDisposable
         File.ReadAllText(Path.Join(Folder, "Made.exe")).Should().Be("built");
         FolderNames().Should().Equal("M.bas", "Made.exe", "P.vbp");
         File.ReadAllText(ModuleFile).Should().NotContain("' only in the editor");
+    }
+
+    [Fact]
+    public async Task Make_with_VB6_asks_before_building_the_saved_files_of_an_AutoIncrementVer_project_and_Cancel_starts_nothing()
+    {
+        WriteProject("ExeName32=\"Made.exe\"\r\nAutoIncrementVer=1\r\n");
+        var (service, project) = await Opened();
+        Edit(Module(project));
+        var (build, compiler, _) = Toolchain(service);
+        answer = MessageBoxResult.Cancel;
+
+        (await build.MakeWithVb6Async(project)).Should().BeFalse();
+
+        shown.Should().ContainSingle().Which.Should().Be($"{AutoIncrementKey} | Pnm | M");
+        compiler.Built.Should().BeNull();
+        FolderNames().Should().Equal("M.bas", "P.vbp");
     }
 
     [Fact]

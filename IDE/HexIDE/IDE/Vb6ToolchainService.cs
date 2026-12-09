@@ -122,7 +122,7 @@ public class Vb6ToolchainService : IVb6ToolchainService
         Vb6BuildSource? source;
         try
         {
-            source = await sources.PrepareVb6BuildAsync(project);
+            source = await sources.PrepareVb6BuildAsync(project, unsaved => BuildSavedFilesAsync(project, unsaved));
         }
         catch (Exception ex)
         {
@@ -208,6 +208,13 @@ public class Vb6ToolchainService : IVb6ToolchainService
                     _localization.GetString("Str.Vb6Toolchain.BuildFailedTitle"), MessageBoxButtons.Ok, MessageBoxIcon.Warning);
         }
     }
+
+    // An AutoIncrementVer=1 project with something unsaved builds its saved files once the developer says OK (#749): VB6 writes
+    // the new revision back into the project file it builds, and what its own IDE does with unsaved work isn't measured yet.
+    private async Task<bool> BuildSavedFilesAsync(ProjectDefinition project, string unsaved) =>
+        await windowManager.MessageBox(
+            string.Format(_localization.GetString("Str.Vb6Toolchain.AutoIncrementBuildsSaved"), project.Name, unsaved),
+            Distribution.DisplayName, MessageBoxButtons.OkCancel, MessageBoxIcon.Warning) == MessageBoxResult.Ok;
 
     // A maker that throws is a failed build: the IDE says so and stays usable, and nothing is started (#5621).
     private async Task<bool> ReportThrownAsync(Exception ex, ProjectDefinition project)

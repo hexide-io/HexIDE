@@ -37,7 +37,8 @@ internal static class TestMakers
 
     private sealed class OwnFileSources : IVb6BuildSources
     {
-        public Task<Vb6BuildSource?> PrepareVb6BuildAsync(HexIDE.Runtime.ProjectElements.ProjectDefinition project) =>
+        public Task<Vb6BuildSource?> PrepareVb6BuildAsync(HexIDE.Runtime.ProjectElements.ProjectDefinition project,
+            Func<string, Task<bool>> buildSavedFiles) =>
             Task.FromResult<Vb6BuildSource?>(Vb6BuildSource.ProjectsOwn(project.AbsolutePath!));
     }
 }

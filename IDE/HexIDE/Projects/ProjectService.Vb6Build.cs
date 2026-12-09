@@ -38,7 +38,7 @@ public partial class ProjectService : IVb6BuildSources
     /// own IDE does there isn't measured yet (#749's third slice).
     /// </para>
     /// </remarks>
-    public async Task<Vb6BuildSource?> PrepareVb6BuildAsync(ProjectDefinition project)
+    public async Task<Vb6BuildSource?> PrepareVb6BuildAsync(ProjectDefinition project, Func<string, Task<bool>> buildSavedFiles)
     {
         var own = project.AbsolutePath ?? throw new InvalidOperationException($"{project.Name} has no project file to build.");
         eventBus.Publish(new ApplyAllUnsavedChangesEvent());
@@ -73,7 +73,7 @@ public partial class ProjectService : IVb6BuildSources
 
         // Judged from the copy as it would be written, so an unsaved change to the setting counts as VB6 would read it.
         if (AutoIncrements.IsMatch(RenderProjectFile(project, copyFile, PathOf)))
-            return await BuildSavedFiles(project, unsaved, projectChanged) ? Vb6BuildSource.ProjectsOwn(own) : null;
+            return await BuildSavedFiles(project, unsaved, projectChanged, buildSavedFiles) ? Vb6BuildSource.ProjectsOwn(own) : null;
 
         if (unsaved.Where(RefusesUnfaithful).ToList() is { Count: > 0 })
         {
@@ -95,11 +95,9 @@ public partial class ProjectService : IVb6BuildSources
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
         {
+            // The build's own failure report says it, in the provider's words, which the shell doesn't read here.
             Log.Warning(ex, "Not building {Project} with VB6: its unsaved work couldn't be written beside it", project.Name);
-            await windowManager.MessageBox(
-                string.Format(localization.GetString("Str.Vb6Toolchain.CompilationFailed"), ex.Message),
-                localization.GetString("Str.Vb6Toolchain.BuildFailedTitle"), MessageBoxButtons.Ok, MessageBoxIcon.Error);
-            return null;
+            throw;
         }
     }
 
@@ -118,17 +116,17 @@ public partial class ProjectService : IVb6BuildSources
         _ => throw new ArgumentException($"A VB6 build copies forms and modules, not a {member.GetType().Name}.", nameof(member)),
     };
 
-    // AutoIncrementVer=1 with something unsaved: the saved files are built, as before, when the developer says OK.
-    private async Task<bool> BuildSavedFiles(ProjectDefinition project, IReadOnlyList<object> unsaved, bool projectChanged)
+    // AutoIncrementVer=1 with something unsaved: the saved files are built, as before, when the developer says so. Asked by
+    // the caller, in the provider's words.
+    private static async Task<bool> BuildSavedFiles(ProjectDefinition project, IReadOnlyList<object> unsaved, bool projectChanged,
+        Func<string, Task<bool>> ask)
     {
         var names = unsaved.Select(member => Shown(MemberName(member))).ToList();
         if (projectChanged)
             names.Add(Shown(Path.GetFileName(project.AbsolutePath!)));
         Log.Information("{Project} increments its version at each build, so VB6 builds its saved files, leaving out {Unsaved}",
             project.Name, string.Join(", ", names));
-        return await windowManager.MessageBox(
-            string.Format(localization.GetString("Str.Vb6Toolchain.AutoIncrementBuildsSaved"), project.Name, string.Join(", ", names)),
-            HexIDE.IDE.Distribution.DisplayName, MessageBoxButtons.OkCancel, MessageBoxIcon.Warning) == MessageBoxResult.Ok;
+        return await ask(string.Join(", ", names));
     }
 
     /// <summary>
