@@ -31,7 +31,7 @@ public partial class BasicInterpreter
             }
             if (found || form.ClassDef.PrePass.Procedures.ContainsKey(name) || form.ClassDef.PrePass.Properties.ContainsKey(name))
                 throw new NotImplementedException("CallByName on a form's user-defined member is not implemented (#4520)");
-            if (!FormMembers.IsMember(name, out var member)) throw CallByNameMissingMember();
+            if (!FormMembers.IsMember(form, name, out var member)) throw CallByNameMissingMember();
             await Loading((Form: form, Member: name), static s => s.Form.BuiltInMembersFor(s.Member));
             if (member.IsMethod)
             {
@@ -56,7 +56,8 @@ public partial class BasicInterpreter
             }
             else
                 FormMembers.Write(form, name, member, kind == 4
-                    ? ObjectAsValue.Scalar(await ResolveDefaultMember(args[0], callerFrames: callerFrames), null) : args[0]);
+                    ? ObjectAsValue.Scalar(await ResolveDefaultMember(args[0], callerFrames: callerFrames), null) : args[0],
+                    lateBound: true);
             return new Vb6Value(Vb6Value.ValueType.EmptyVariant);
         }
 

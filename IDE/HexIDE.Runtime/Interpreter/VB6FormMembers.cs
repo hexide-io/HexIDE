@@ -6,9 +6,9 @@ using System.Text.Json;
 namespace HexIDE.Runtime.Interpreter;
 
 /// <summary>
-/// The members VB6's Form class declares: every property and method of its <c>_Form</c> interface, as the type library
-/// has them. Read from <c>Interpreter/Data/vb6-form-members.json</c>, which <c>scripts/dump-typelib-members.ps1</c>
-/// generates from VB98\VB6.OLB on the oracle VM.
+/// The members VB6's Form and MDIForm classes declare: every property and method of their <c>_Form</c> and
+/// <c>_MDIForm</c> interfaces, as the type library has them. Read from <c>Interpreter/Data/vb6-form-members.json</c>,
+/// which <c>scripts/dump-typelib-members.ps1 -Class 'Form,MDIForm'</c> generates from VB98\VB6.OLB on the oracle VM.
 /// </summary>
 /// <remarks>
 /// A bare name in a form module is looked up on the form before the project's globals (measured, #822 and #995). This
@@ -25,7 +25,8 @@ internal static class VB6FormMembers
     /// </summary>
     internal sealed record Member(string Name, bool IsMethod, bool CanGet, bool CanLet, bool CanSet, int RequiredArgs, int MaxArgs);
 
-    private static readonly Lazy<IReadOnlyDictionary<string, Member>> members = new(Build, isThreadSafe: true);
+    private static readonly Lazy<IReadOnlyDictionary<string, Member>> members = new(() => Build("Form"), isThreadSafe: true);
+    private static readonly Lazy<IReadOnlyDictionary<string, Member>> mdiFormMembers = new(() => Build("MDIForm"), isThreadSafe: true);
 
     /// <summary>The Form member named <paramref name="name"/>, in any case, or false when VB6's Form has none.</summary>
     public static bool TryGet(string name, out Member member) => members.Value.TryGetValue(name, out member!);
@@ -33,7 +34,11 @@ internal static class VB6FormMembers
     /// <summary>Every member, for a test that checks the table against what the interpreter implements.</summary>
     internal static IReadOnlyList<Member> All => members.Value.Values.ToList();
 
-    private static IReadOnlyDictionary<string, Member> Build()
+    internal static bool TryGetMdiForm(string name, out Member member) => mdiFormMembers.Value.TryGetValue(name, out member!);
+
+    internal static IReadOnlyList<Member> AllMdiForm => mdiFormMembers.Value.Values.ToList();
+
+    private static IReadOnlyDictionary<string, Member> Build(string className)
     {
         var asm = typeof(VB6FormMembers).Assembly;
         var resource = asm.GetManifestResourceNames().Single(n => n.EndsWith("vb6-form-members.json", StringComparison.Ordinal));
@@ -41,7 +46,7 @@ internal static class VB6FormMembers
         using var doc = JsonDocument.Parse(stream);
 
         var byName = new Dictionary<string, Member>(StringComparer.OrdinalIgnoreCase);
-        foreach (var entry in doc.RootElement.GetProperty("classes").GetProperty("Form").GetProperty("members").EnumerateArray())
+        foreach (var entry in doc.RootElement.GetProperty("classes").GetProperty(className).GetProperty("members").EnumerateArray())
         {
             var name = entry.GetProperty("name").GetString()!;
             var invoke = entry.GetProperty("invoke").GetString()!;

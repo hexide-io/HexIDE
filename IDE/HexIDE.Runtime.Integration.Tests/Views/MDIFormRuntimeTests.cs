@@ -253,6 +253,242 @@ public class MDIFormRuntimeTests
         run.Printed.Should().Equal("loaded");
     }
 
+    // VB6 SP6, native and p-code: #6590, https://github.com/hexide-io/HexIDE/pull/6626.
+    [AvaloniaTheory]
+    [InlineData("AutoRedraw", false)]
+    [InlineData("BorderStyle", false)]
+    [InlineData("Circle", true)]
+    [InlineData("ClipControls", false)]
+    [InlineData("Cls", true)]
+    [InlineData("ControlBox", false)]
+    [InlineData("CurrentX", false)]
+    [InlineData("CurrentY", false)]
+    [InlineData("DrawMode", false)]
+    [InlineData("DrawStyle", false)]
+    [InlineData("DrawWidth", false)]
+    [InlineData("FillColor", false)]
+    [InlineData("FillStyle", false)]
+    [InlineData("Font", false)]
+    [InlineData("FontBold", false)]
+    [InlineData("FontItalic", false)]
+    [InlineData("FontName", false)]
+    [InlineData("FontSize", false)]
+    [InlineData("FontStrikethru", false)]
+    [InlineData("FontTransparent", false)]
+    [InlineData("FontUnderline", false)]
+    [InlineData("ForeColor", false)]
+    [InlineData("HasDC", false)]
+    [InlineData("hDC", false)]
+    [InlineData("Image", false)]
+    [InlineData("KeyPreview", false)]
+    [InlineData("Line", true)]
+    [InlineData("MaxButton", false)]
+    [InlineData("MDIChild", false)]
+    [InlineData("MinButton", false)]
+    [InlineData("PaintPicture", true)]
+    [InlineData("Palette", false)]
+    [InlineData("PaletteMode", false)]
+    [InlineData("Point", true)]
+    [InlineData("PrintForm", true)]
+    [InlineData("PSet", true)]
+    [InlineData("Refresh", true)]
+    [InlineData("Scale", true)]
+    [InlineData("ScaleLeft", false)]
+    [InlineData("ScaleMode", false)]
+    [InlineData("ScaleTop", false)]
+    [InlineData("ScaleX", true)]
+    [InlineData("ScaleY", true)]
+    [InlineData("ShowInTaskbar", false)]
+    [InlineData("TextHeight", true)]
+    [InlineData("TextWidth", true)]
+    [InlineData("WhatsThisButton", false)]
+    public void CallByName_on_an_MDI_form_refuses_Form_only_members(string member, bool method)
+    {
+        var run = RunWithObject("MDIForm1", CallByNameProbe(member, method));
+        run.Errors.Should().BeEmpty();
+        run.Printed.Should().Equal("438");
+    }
+
+    [AvaloniaTheory]
+    [InlineData("o.Cls")]
+    [InlineData("Call o.Cls")]
+    [InlineData("o.PSet (1, 1)")]
+    [InlineData("o.Line (0, 0)-(10, 10)")]
+    [InlineData("o.Circle (5, 5), 3")]
+    [InlineData("o.KeyPreview = True")]
+    [InlineData("v = o.KeyPreview")]
+    public void Late_bound_Form_only_members_raise_438(string statement)
+    {
+        var run = RunWithObject("MDIForm1", statement);
+        run.Errors.Should().BeEmpty();
+        run.Printed.Should().Equal("438");
+    }
+
+    [AvaloniaTheory]
+    [InlineData("o.ScaleWidth = 100")]
+    [InlineData("""CallByName o, "ScaleWidth", VbLet, 100""")]
+    public void Late_bound_ScaleWidth_assignment_raises_383_and_keeps_its_value(string statement)
+    {
+        var run = RunWithObject("MDIForm1", statement, """Debug.Print o.ScaleWidth & "|" & MDIForm1.ScaleWidth""");
+        run.Errors.Should().BeEmpty();
+        run.Printed.Should().Equal("383", "4500|4500");
+    }
+
+    [AvaloniaTheory]
+    [InlineData("Me.Cls", "Method or data member not found")]
+    [InlineData("Call Me.Cls", "Method or data member not found")]
+    [InlineData("Me.KeyPreview = True", "Method or data member not found")]
+    [InlineData("Debug.Print Me.KeyPreview", "Method or data member not found")]
+    [InlineData("Me.ScaleWidth = 100", "Function or interface marked as restricted, or the function uses an Automation type not supported in Visual Basic")]
+    [InlineData("Cls", "Sub or Function not defined")]
+    public void Early_bound_form_errors_stop_the_run_even_under_On_Error_Resume_Next(string statement, string message)
+    {
+        var run = Run("Load MDIForm1", $"""
+            Option Explicit
+            Private Sub MDIForm_Load()
+                On Error Resume Next
+                {statement}
+                Debug.Print "continued"
+            End Sub
+            """);
+        run.Errors.Should().ContainSingle().Which.Should().BeAssignableTo<VBCompileErrorException>()
+            .Which.Message.Should().Contain(message);
+        run.Printed.Should().BeEmpty();
+    }
+
+    [AvaloniaTheory]
+    [InlineData("Me.PSet (1, 1)", "PSet")]
+    [InlineData("Me.Line (0, 0)-(10, 10)", "Line")]
+    [InlineData("Me.Circle (5, 5), 3", "Circle")]
+    public void Unmeasured_early_bound_drawing_is_refused(string statement, string method)
+    {
+        var run = Run("Load MDIForm1", $"""
+            Private Sub MDIForm_Load()
+                {statement}
+                Debug.Print "continued"
+            End Sub
+            """);
+        run.Errors.Should().ContainSingle().Which.Should().BeAssignableTo<NotImplementedException>()
+            .Which.Message.Should().Contain(method).And.Contain("#6590");
+        run.Printed.Should().BeEmpty();
+    }
+
+    [AvaloniaFact]
+    public void A_bare_Form_only_name_can_be_an_implicit_variable()
+    {
+        var run = Run("Load MDIForm1", """
+            Private Sub MDIForm_Load()
+                KeyPreview = "abc"
+                Debug.Print TypeName(KeyPreview) & "|" & KeyPreview
+            End Sub
+            """);
+        run.Errors.Should().BeEmpty();
+        run.Printed.Should().Equal("String|abc");
+    }
+
+    [AvaloniaFact]
+    public void Only_MDIForm_members_hide_project_globals_in_its_module()
+    {
+        // #6590 leaves absent names to ordinary lookup, including the project globals measured in #880.
+        var run = Run("""
+            KeyPreview = "global"
+            AutoShowChildren = "shadowed"
+            Load MDIForm1
+            Debug.Print KeyPreview & "|" & AutoShowChildren
+            """, """
+            Private Sub MDIForm_Load()
+                Debug.Print KeyPreview & "|" & CStr(AutoShowChildren)
+                KeyPreview = "changed"
+            End Sub
+            """, moduleDeclarations: """
+            Public KeyPreview As String
+            Public AutoShowChildren As String
+            """);
+        run.Errors.Should().BeEmpty();
+        run.Printed.Should().Equal("global|True", "changed|shadowed");
+    }
+
+    [AvaloniaTheory]
+    [InlineData("ActiveForm", false)]
+    [InlineData("Arrange", true)]
+    [InlineData("AutoShowChildren", false)]
+    [InlineData("ScrollBars", false)]
+    public void CallByName_on_a_plain_form_refuses_MDIForm_only_members(string member, bool method)
+    {
+        var run = RunWithObject("Form1", CallByNameProbe(member, method));
+        run.Errors.Should().BeEmpty();
+        run.Printed.Should().Equal("438");
+    }
+
+    [AvaloniaFact]
+    public void A_plain_form_still_answers_KeyPreview()
+    {
+        var run = RunWithObject("Form1", "o.KeyPreview = True", "Debug.Print CStr(o.KeyPreview)");
+        run.Errors.Should().BeEmpty();
+        run.Printed.Should().Equal("0", "True");
+    }
+
+    [AvaloniaFact]
+    public void An_MDI_form_still_answers_its_own_Caption_and_AutoShowChildren()
+    {
+        var run = Run("Load MDIForm1", """
+            Private Sub MDIForm_Load()
+                Caption = "abc"
+                Debug.Print Me.Caption
+                Me.Caption = "x"
+                Debug.Print Me.Caption & "|" & Me.AutoShowChildren
+            End Sub
+            """);
+        run.Errors.Should().BeEmpty();
+        run.Printed.Should().Equal("abc", "x|True");
+    }
+
+    [AvaloniaTheory]
+    [InlineData("MDIForm1.ScaleHeight = 100")]
+    [InlineData("o.ScaleHeight = 100")]
+    [InlineData("""CallByName o, "ScaleHeight", VbLet, 100""")]
+    public void An_unmeasured_ScaleHeight_assignment_is_refused(string statement)
+    {
+        var run = RunWithObject("MDIForm1", statement);
+        run.Errors.Should().ContainSingle().Which.Should().BeAssignableTo<NotImplementedException>()
+            .Which.Message.Should().Contain("ScaleHeight").And.Contain("#6590");
+        run.Printed.Should().BeEmpty();
+    }
+
+    [AvaloniaFact]
+    public void ScrollBars_is_recognized_and_refused_as_unimplemented()
+    {
+        var run = RunWithObject("MDIForm1", CallByNameProbe("ScrollBars", false));
+        run.Errors.Should().ContainSingle().Which.Should().BeAssignableTo<NotImplementedException>()
+            .Which.Message.Should().Contain("Reading MDIForm1's ScrollBars is not implemented");
+        run.Printed.Should().BeEmpty();
+    }
+
+    [AvaloniaFact]
+    public void Arrange_keeps_its_existing_refusal()
+    {
+        var run = Run("Load MDIForm1\r\nMDIForm1.Arrange 0");
+        run.Errors.Should().ContainSingle().Which.Should().BeAssignableTo<NotImplementedException>()
+            .Which.Message.Should().Contain("The Arrange method is not implemented");
+        run.Printed.Should().BeEmpty();
+    }
+
+    private static string CallByNameProbe(string member, bool method) => method
+        // The oracle passes 16 arguments so a method that exists refuses the count before running.
+        ? $"""v = CallByName(o, "{member}", VbMethod, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16)"""
+        : $"""v = CallByName(o, "{member}", VbGet)""";
+
+    private static FormRun RunWithObject(string form, string statement, string readBack = "") => Run($"""
+        Load {form}
+        Dim o As Object, v As Variant
+        Set o = {form}
+        On Error Resume Next
+        {statement}
+        Debug.Print CStr(Err.Number)
+        On Error GoTo 0
+        {readBack}
+        """, plainForm: form == "Form1");
+
     private const string InitializeMarker = """
         Private Sub MDIForm_Initialize()
             Debug.Print "unexpected initialize"
@@ -279,7 +515,7 @@ public class MDIFormRuntimeTests
     private sealed record FormRun(List<string> Printed, List<Exception> Errors);
 
     private static FormRun Run(string? main, string events = "", string? designerLines = null, bool child = false,
-        Action<VBFormRuntime>? afterShow = null)
+        Action<VBFormRuntime>? afterShow = null, bool plainForm = false, string moduleDeclarations = "")
     {
         var project = new ProjectDefinition(VBProjectType.EXE, "P") { StartsAtSubMain = main is not null };
         var source = """
@@ -320,10 +556,20 @@ public class MDIFormRuntimeTests
                     Debug.Print "child Load"
                 End Sub
                 """);
+        if (plainForm)
+            AddForm("""
+                VERSION 5.00
+                Begin VB.Form Form1
+                   Caption = "Form1"
+                   ClientWidth = 3000
+                   ClientHeight = 2000
+                End
+                Attribute VB_Name = "Form1"
+                """);
         if (main is not null)
         {
             var module = new ModuleDefinition(project, "Module1", ModuleKind.StandardModule);
-            module.UpdateCode(("Sub Main()\r\n" + main + "\r\nEnd Sub\r\n").ReplaceLineEndings("\r\n"));
+            module.UpdateCode((moduleDeclarations + "\r\nSub Main()\r\n" + main + "\r\nEnd Sub\r\n").ReplaceLineEndings("\r\n"));
             project.AddModule(module);
         }
         else
