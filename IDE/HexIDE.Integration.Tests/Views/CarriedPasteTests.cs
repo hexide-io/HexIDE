@@ -264,6 +264,21 @@ public class CarriedPasteTests
     }
 
     [AvaloniaFact]
+    public void A_copied_RichTextBox_with_an_Enabled_True_line_omits_it_only_in_the_copy()
+    {
+        const string enabled = "      Enabled         =   -1  'True";
+        var (vm, form) = Open(RichTextBoxForm(enabled + "\r\n"));
+        Select(vm, "RichTextBox1");
+        vm.CopySelectedControls();
+        vm.PasteControls();
+
+        var (text, _) = Save(vm, form, "Form1.frm");
+
+        SavedRichTextBox(text, "RichTextBox1").Should().Contain(enabled);
+        SavedRichTextBox(text, "RichTextBox2").Should().NotContain("Enabled"); // Oracle PR #6625, case e2.
+    }
+
+    [AvaloniaFact]
     public void A_copied_disabled_RichTextBox_writes_False_in_both_boxes()
     {
         const string enabled = "      Enabled         =   0   'False";
@@ -291,6 +306,20 @@ public class CarriedPasteTests
 
         Count(text, "Begin RichTextLib.RichTextBox").Should().Be(1);
         SavedRichTextBox(text, "RichTextBox1").Should().Contain("Enabled         =   -1  'True"); // Oracle PR #6504, case 3.
+    }
+
+    [AvaloniaFact]
+    public void A_cut_RichTextBox_with_an_Enabled_True_line_omits_it_when_pasted()
+    {
+        var (vm, form) = Open(RichTextBoxForm("      Enabled         =   -1  'True\r\n"));
+        Select(vm, "RichTextBox1");
+        vm.CutSelectedControls();
+        vm.PasteControls();
+
+        var (text, _) = Save(vm, form, "Form1.frm");
+
+        Count(text, "Begin RichTextLib.RichTextBox").Should().Be(1);
+        SavedRichTextBox(text, "RichTextBox1").Should().NotContain("Enabled"); // Oracle PR #6641, case e4.
     }
 
     [AvaloniaFact]
