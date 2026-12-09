@@ -319,14 +319,19 @@ public sealed class ProjectLoader
             }
         }
 
-        // Decide after every member has loaded: a later module can collide too. Collisions are unmeasured
-        // (#3774), so keep the project-line name for those rather than choosing a winner by load order.
+        // Decide after every member has loaded: a later module can collide too. For the collision left
+        // unmeasured in #3774, VB6 SP6's IDE keeps the .vbp name and drops the .bas code (oracle PR #6651).
+        // HexIDE keeps the project-line name and the code by design, without choosing a winner by load order.
         var names = project.Modules.Select(m => (Module: m, Original: m.Name,
             Loaded: ModuleFileFormat.HandlesHeader(m.Kind)
                 ? ModuleFileFormat.ModuleNameFor(m.Name,
                     m.UnfaithfulSaveCauses.HasFlag(UnfaithfulSaveCause.DesignerFileAsModule) ? m.Code : m.OriginalHeader) : m.Name)).ToArray();
         foreach (var item in names)
         {
+            // VB6 SP6's IDE keeps a legal project-line name when the .bas header name is illegal (oracle PR #6651).
+            if (item.Module.Kind == ModuleKind.StandardModule && !ProjectNaming.IsValidName(item.Loaded) &&
+                ProjectNaming.IsValidName(item.Original))
+                continue;
             if (names.Any(other => other.Module != item.Module &&
                     (string.Equals(other.Original, item.Loaded, StringComparison.OrdinalIgnoreCase) ||
                      string.Equals(other.Loaded, item.Loaded, StringComparison.OrdinalIgnoreCase))) ||
