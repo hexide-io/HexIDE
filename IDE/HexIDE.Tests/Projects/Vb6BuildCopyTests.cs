@@ -188,6 +188,28 @@ public sealed class Vb6BuildCopyTests : IDisposable
     }
 
     [Fact]
+    public async Task An_unsaved_form_is_copied_with_its_companion_which_it_cites_by_file_name()
+    {
+        byte[] icon = [4, 0, 0, 0, 1, 2, 3, 4];
+        File.WriteAllText(Path.Join(Folder, "Form1.frm"),
+            "VERSION 5.00\r\nBegin VB.Form Form1\r\n   Caption = \"Form1\"\r\n   Icon = \"Form1.frx\":0000\r\nEnd\r\n"
+            + "Attribute VB_Name = \"Form1\"\r\n");
+        File.WriteAllBytes(Path.Join(Folder, "Form1.frx"), icon);
+        File.WriteAllText(ProjectFile, "Type=Exe\r\nForm=Form1.frm\r\nModule=M; M.bas\r\nStartup=\"Sub Main\"\r\nName=\"Pnm\"\r\n");
+        var (service, project) = await Opened();
+        var form = project.Forms.Single();
+        form.UpdateCode(form.Code + "' edited\r\n");
+
+        using var source = await service.PrepareVb6BuildAsync(project, Ask);
+
+        var folder = Path.Join(Folder, Path.GetFileNameWithoutExtension(source!.ProjectFile));
+        File.ReadAllBytes(Path.Join(folder, "Form1.frx")).Should().Equal(icon);
+        File.ReadAllText(Path.Join(folder, "Form1.frm")).Should().Contain("\"Form1.frx\":0000").And.EndWith("' edited\r\n");
+        File.ReadAllBytes(Path.Join(Folder, "Form1.frx")).Should().Equal(icon);
+        form.AbsolutePath.Should().Be(Path.Join(Folder, "Form1.frm"));
+    }
+
+    [Fact]
     public async Task A_project_with_ExeName32_keeps_its_program_lines_in_the_copy()
     {
         WriteProject("ExeName32=\"Made.exe\"\r\nPath32=\"out\"\r\n");
@@ -304,6 +326,22 @@ public sealed class Vb6BuildCopyTests : IDisposable
     }
 
     [Fact]
+    public async Task AutoIncrementVer_turned_on_without_a_save_asks_as_the_copy_would_increment()
+    {
+        // Saved as 0 and changed to 1 without a save: the copy VB6 would read increments, so the question is asked.
+        WriteProject("AutoIncrementVer=0\r\n");
+        var (service, project) = await Opened();
+        var at = project.UnknownPreSectionLines.FindIndex(line => line.Item2.StartsWith("AutoIncrementVer", StringComparison.Ordinal));
+        project.UnknownPreSectionLines[at] = (project.UnknownPreSectionLines[at].Item1, "AutoIncrementVer=1");
+        answer = MessageBoxResult.Cancel;
+
+        (await service.PrepareVb6BuildAsync(project, Ask)).Should().BeNull();
+
+        asked.Should().Equal("P.vbp");
+        FolderNames().Should().Equal("M.bas", "P.vbp");
+    }
+
+    [Fact]
     public async Task An_unsaved_form_HexIDE_cant_reproduce_refuses_the_build_and_a_saved_one_builds_from_its_own_file()
     {
         File.WriteAllText(Path.Join(Folder, "Form1.frm"),
@@ -364,6 +402,10 @@ public sealed class Vb6BuildCopyTests : IDisposable
         foreach (var path in new[] { Path.Join(old, "M.bas"), old + ".vbp" })
             File.SetLastWriteTimeUtc(path, DateTime.UtcNow.AddHours(-1));
         Directory.SetLastWriteTimeUtc(old, DateTime.UtcNow.AddHours(-1));
+        // Hidden, as a build leaves them.
+        if (OperatingSystem.IsWindows())
+            foreach (var path in new[] { Path.Join(old, "M.bas"), old, old + ".vbp", recent, recent + ".vbp" })
+                File.SetAttributes(path, File.GetAttributes(path) | FileAttributes.Hidden);
         // Not a copy's name, so never touched, however old.
         var other = Path.Join(Folder, ".hexide-vb6build-notacopy.vbp");
         File.WriteAllText(other, "other");
