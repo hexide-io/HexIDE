@@ -104,6 +104,44 @@ public class AddExistingFileTests : IDisposable
             File.ReadAllText(memberPath).Should().StartWith("Attribute VB_Name = \"WName\"");
     }
 
+    // #5623; measured in VB6 SP6's IDE in oracle PR #6651.
+    [Theory]
+    [InlineData(@"..\x")]
+    [InlineData("x y")]
+    [InlineData("1x")]
+    public async Task A_loaded_standard_module_with_an_illegal_name_keeps_its_project_line_name(string vbName)
+    {
+        const string body = "Public Sub Hello()\r\nEnd Sub\r\n";
+        var memberPath = Stage("Odd.bas", $"Attribute VB_Name = \"{vbName}\"\r\n{body}");
+        var projectPath = Stage("Made.vbp", "Type=Exe\r\nModule=WName; Odd.bas\r\nName=\"Made\"\r\n");
+        var service = MakeService();
+        await service.OpenProject(projectPath);
+        var project = loaded.Single();
+        var module = project.Modules.Single();
+
+        module.Name.Should().Be("WName");
+        module.Code.ReplaceLineEndings("\n").Should().Contain(body.ReplaceLineEndings("\n"));
+
+        module.UpdateCode(module.Code + "' dirty\r\n");
+        await service.SaveProject(project, saveAs: false);
+
+        File.ReadLines(projectPath).Should().Contain("Module=WName; Odd.bas");
+        File.ReadLines(memberPath).First().Should().Be("Attribute VB_Name = \"WName\"");
+    }
+
+    [Fact]
+    public async Task A_loaded_standard_module_can_take_a_41_character_name_from_its_file()
+    {
+        // VB6 SP6's IDE loaded this name in oracle PR #6651.
+        var name = "L" + new string('a', 40);
+        Stage("Odd.bas", $"Attribute VB_Name = \"{name}\"\r\nPublic Counter As Long\r\n");
+        var projectPath = Stage("Made.vbp", "Type=Exe\r\nModule=WName; Odd.bas\r\nName=\"Made\"\r\n");
+
+        await MakeService().OpenProject(projectPath);
+
+        loaded.Single().Modules.Single().Name.Should().Be(name);
+    }
+
     [Fact]
     public async Task AnAdoptedModuleTakesItsNameFromVbNameNotTheFilename()
     {
