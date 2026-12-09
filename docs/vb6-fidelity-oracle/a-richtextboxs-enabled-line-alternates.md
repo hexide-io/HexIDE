@@ -30,17 +30,31 @@
 
 In e3 the click landed on `Command2`, which e1's paste had put at `Left = 0`, `Top = 0`, over that point.
 
+**Two more cases, later the same day,** with the same rig. In e4 the box was cut with Ctrl+X rather than copied.
+
+| Case | `RichTextBox1` as read | Control selected | Steps | `RichTextBox1`'s saved `Enabled` line |
+|---|---|---|---|---|
+| e4 | `Enabled = -1 'True` | `RichTextBox1` | Ctrl+X, Ctrl+V | none |
+| e5 | `Enabled = 0 'False` | `Command1` | Ctrl+C, Ctrl+V, No | `Enabled         =   0   'False` |
+
+- **e4:** no dialog appeared after the paste.
+  - The box came back as `RichTextBox1`, at `Left = 0`, `Top = 0`.
+  - It took `TabIndex = 1`, and `Command1`, read at 1, was saved at 0.
+- **e5:** `Command2` was pasted at `Left = 0`, `Top = 0`, and the box was left alone.
+
 **The rule these rows fit,** with the 40 earlier boxes:
 1. **A box read without an `Enabled` line is saved with `Enabled = -1 'True`** (e1, and the 6 earlier boxes).
-2. **A box read with `Enabled = -1 'True` is saved with no `Enabled` line** (e2, e3, and the 34 earlier boxes).
+2. **A box read with `Enabled = -1 'True` is saved with no `Enabled` line** (e2, e3, e4, and the 34 earlier boxes).
 3. **A pasted copy follows its source:** a copy of a box read with the line was saved without it (e2), and a copy of
    one read without it was saved with it ([#6384's case 1](a-pasted-richtextboxs-enabled-line.md)).
+   - **A cut box follows it too:** one read with the line was saved without it (e4), and one read without it was
+     saved with it (#6384's case 3).
 4. **So VB6's own re-saves alternate.** e1's file gained the line, and the same file, loaded again, lost it (e3).
    Whether the box was copied made no difference.
 
 **Also:**
-- **A box read with `Enabled = 0 'False` kept it** in #6384's case 2, where it was also copied. It isn't measured
-  uncopied.
+- **A box read with `Enabled = 0 'False` kept it** in #6384's case 2, where it was also copied. The first run didn't
+  measure it uncopied; e5 did, and the box kept it there too.
 - **Every saved box gained a `TextRTF` citation** into a new `Form1.frx`, whether or not its line changed. In e3,
   where the file already had one, it stayed at `0000`.
 
@@ -56,7 +70,7 @@ load as an enabled box. The rows show the alternation, and no rule I'd defend sa
 
 **Not measured:**
 - `Enabled = -1 'True` elsewhere among the box's own lines (it was after `_Version` in every case);
-- `Enabled = 0 'False` on a box that isn't copied;
+- a cut box read with `Enabled = 0 'False` (this list first named an uncopied one, which e5 measured);
 - a RichTextBox on a UserControl, or in a control array.
 
 **In HexIDE,** read at main `0d051025f`, not run:
@@ -65,3 +79,5 @@ load as an enabled box. The rows show the alternation, and no rule I'd defend sa
   - a box read with `Enabled = -1 'True` saves with it, where VB6 drops it.
 - **A pasted copy saves its source's value,** or True if the source had no line. For a copy of a box read with
   `Enabled = -1 'True`, VB6 writes no line. #6582 tracks that row.
+  - **A cut box is rebuilt the same way** when it's pasted (`FormEditViewModel.PasteControls`, read at main
+    `7f6fff745`). So e4's box saves its line, where VB6 drops it, and #6582 tracks that row too.
