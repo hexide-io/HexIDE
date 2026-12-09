@@ -1091,6 +1091,7 @@ added afterwards.
 - [In-box controls: the MSFlexGrid (2026-10-27, #1099)](in-box-controls-the-msflexgrid.md#in-box-controls-the-msflexgrid-2026-10-27-1099)
 - [In-box controls: the RichTextBox (2026-10-27, #1100)](in-box-controls-the-richtextbox.md#in-box-controls-the-richtextbox-2026-10-27-1100)
 - [A pasted RichTextBox's Enabled line on save (2026-12-08, #6384, design-time, IDE, SP6)](a-pasted-richtextboxs-enabled-line.md#a-pasted-richtextboxs-enabled-line-on-save-2026-12-08-6384-design-time-ide-sp6)
+- [A RichTextBox's Enabled line alternates from save to save (2026-12-09, #6582, IDE, SP6)](a-richtextboxs-enabled-line-alternates.md#a-richtextboxs-enabled-line-alternates-from-save-to-save-2026-12-09-6582-ide-sp6)
 - [Where a RichTextBox writes its MouseIcon: after TextRTF, before Font (2026-12-08, #6571, IDE, SP6)](where-a-richtextbox-writes-its-mouseicon.md#where-a-richtextbox-writes-its-mouseicon-after-textrtf-before-font-2026-12-08-6571-ide-sp6)
 - [In-box controls: the TabStrip (2026-10-27, #1089)](in-box-controls-the-tabstrip.md#in-box-controls-the-tabstrip-2026-10-27-1089)
 - [In-box classes: a bare name binds to the first library (2026-10-27, #2265)](in-box-classes-a-bare-name-binds-to-the-first-library.md#in-box-classes-a-bare-name-binds-to-the-first-library-2026-10-27-2265)
