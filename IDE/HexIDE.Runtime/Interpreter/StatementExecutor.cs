@@ -4684,7 +4684,7 @@ public partial class StatementExecutor : VB6Visitor<Task<ControlFlow>>, Debuggin
                     }
                     if (id.Equals("ActiveControl", StringComparison.OrdinalIgnoreCase))
                         throw new VBRunTimeException(context, new VBStandardError(383, "'ActiveControl' property is read-only"));
-                    FormMembers.RefuseMetafilePicture(id, value);
+                    FormMembers.RefuseUndrawablePicture(id, value);
                     throw new NotImplementedException($"Set on {form.ClassName}'s own {id} is not implemented");
                 }
                 // An undeclared name is made on its first use, as a Let makes it (#171), a Variant or the DefType's type
@@ -5063,7 +5063,7 @@ public partial class StatementExecutor : VB6Visitor<Task<ControlFlow>>, Debuggin
                         ControlFont.Set(formWindow, value);
                         return default;
                     }
-                    FormMembers.RefuseMetafilePicture(fieldName, value);
+                    FormMembers.RefuseUndrawablePicture(fieldName, value);
                     throw new NotImplementedException($"Set on a form's own {fieldName} is not implemented");
                 }
                 throw new VBRunTimeException(context, VBStandardError.MethodOrDataMemberNotFound, fieldName);

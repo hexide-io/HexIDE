@@ -48,6 +48,7 @@ internal static class ControlDragIcon
                 return false;
         }
 
+        picture.RequireDrawable();
         icons.GetOrCreateValue(control).Picture = picture;
         return true;
     }

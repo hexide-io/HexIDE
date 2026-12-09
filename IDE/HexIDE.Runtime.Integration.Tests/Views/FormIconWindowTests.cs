@@ -133,6 +133,27 @@ public class FormIconWindowTests
         run.Printed.Should().Equal("True|3");
     }
 
+    // #6525 round 2, using C1INV from oracle PR #6642.
+    [AvaloniaFact]
+    public void Runtime_Icon_refuses_an_inverting_cursor_and_keeps_its_window_icon()
+    {
+        using var files = new LoadPictureFileTests.Pictures();
+        var cursor = files.Write("c1inv.cur", SavePictureTests.Fixture("c1inv.cur"));
+        var run = RunIcon($"""
+            Set Form2.Icon = LoadPicture("$ICON$")
+            Dim p As Picture
+            Set p = LoadPicture({LoadPictureFileTests.Literal(cursor)})
+            Debug.Print "loaded"
+            Set Form2.Icon = p
+            """, captureIconOnFault: true);
+        run.Printed.Should().Equal("loaded");
+        run.Errors.Should().ContainSingle().Which.Should().BeOfType<NotImplementedException>()
+            .Which.Message.Should().Be(PanelPicture.UnimplementedCursorImage);
+        run.Icons.Should().HaveCount(2);
+        run.Icons[0].Should().NotBeNull();
+        run.Icons[1].Should().BeSameAs(run.Icons[0]);
+    }
+
     [AvaloniaTheory]
     [InlineData("Me.Icon")]
     [InlineData("Form2.Icon")]
@@ -213,7 +234,7 @@ public class FormIconWindowTests
 
     private sealed record IconRun(List<string> Printed, List<Exception> Errors, List<WindowIcon?> Icons);
 
-    private static IconRun RunIcon(string body, int border = 2, string initial = "default")
+    private static IconRun RunIcon(string body, int border = 2, string initial = "default", bool captureIconOnFault = false)
     {
         var folder = Path.Combine(Path.GetTempPath(), "hexide-icon-" + Guid.NewGuid().ToString("N"));
         Directory.CreateDirectory(folder);
@@ -250,7 +271,11 @@ public class FormIconWindowTests
             result.Printed.Add(text);
             result.Icons.Add(windows.Last(w => w.Title == "Form2").Icon);
         }
-        void Faulted(VBWindowContext _, Exception e) => result.Errors.Add(e);
+        void Faulted(VBWindowContext _, Exception e)
+        {
+            result.Errors.Add(e);
+            if (captureIconOnFault) result.Icons.Add(windows.Last(w => w.Title == "Form2").Icon);
+        }
         void RuntimeError(VBWindowContext _, VBRunTimeException e) => result.Errors.Add(e);
         void CompileError(VBWindowContext _, VBCompileErrorException e) => result.Errors.Add(e);
         VBDebugConsole.Output += Printed;

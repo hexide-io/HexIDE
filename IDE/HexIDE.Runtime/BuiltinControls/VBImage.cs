@@ -68,8 +68,9 @@ public class VBImage : Control, ICustomHitTest
 
     internal void SetRuntimePicture(PanelPicture? picture)
     {
+        var bytes = picture?.DrawingBytes;
         runtimePictureSize = picture?.PixelSize;
-        Picture = picture?.FileBytes;
+        Picture = bytes;
         FitRuntimePicture();
     }
 

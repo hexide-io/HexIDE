@@ -251,4 +251,5 @@ public struct VBStandardError
     public static readonly VBStandardError UnableToCreateEmbeddedObject = new(31032, "Unable to create embedded object");
     public static readonly VBStandardError ErrorSavingToFile = new(31036, "Error saving to file");
     public static readonly VBStandardError ErrorLoadingFromFile = new(31037, "Error loading from file");
+    internal static readonly VBStandardError UnexpectedError = new(50003, "Unexpected error");
 }

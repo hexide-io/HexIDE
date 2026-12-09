@@ -203,10 +203,10 @@ internal static class FormMembers
 
     internal static bool IsIconProperty(string name) => IsIcon(name) || IsMouseIcon(name);
 
-    internal static void RefuseMetafilePicture(string name, Vb6Value value)
+    internal static void RefuseUndrawablePicture(string name, Vb6Value value)
     {
         if (name.Equals("Picture", StringComparison.OrdinalIgnoreCase) && value.Value is PanelPicture picture)
-            picture.RefuseMetafileDrawing();
+            picture.RequireDrawable();
     }
 
     internal static void WriteIconProperty(VbObject form, string name, Vb6Value value, bool directMouseIconOperand = false)
@@ -226,8 +226,9 @@ internal static class FormMembers
             ?? throw new NotImplementedException("This Form.Icon assignment is unmeasured (#4603)");
         // #4603's SP6 measurements: a bitmap is 380; an empty picture leaves the window alone, Nothing clears it.
         RequireIconOrEmpty(picture);
-        if (picture.FileBytes.Length != 0)
-            new FormIcon(FormIconKind.Own, picture.FileBytes).Apply(window);
+        var bytes = picture.DrawingBytes;
+        if (bytes.Length != 0)
+            new FormIcon(FormIconKind.Own, bytes).Apply(window);
         else if (nothing)
             new FormIcon(FormIconKind.None, null).Apply(window);
         form.FormIconPicture = picture;

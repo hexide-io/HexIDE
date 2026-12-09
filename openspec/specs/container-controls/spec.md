@@ -491,10 +491,12 @@ A running AutoSize PictureBox SHALL fit an assigned bitmap plus its measured bor
 ### Requirement: Runtime Picture and DragIcon retain assigned Picture objects
 A PictureBox and an Image SHALL return the retained Picture object on each read for the cases below.
 The accepted kinds and DragIcon defaults are measured in [oracle PR #6578](https://github.com/hexide-io/HexIDE/pull/6578).
+An assignment of a loaded cursor with inverting pixels SHALL refuse before replacing either property.
+[Issue #6662](https://github.com/hexide-io/HexIDE/issues/6662) tracks drawing those pixels.
 
 #### Scenario: Setting Picture
 - **GIVEN** an Image or a PictureBox with AutoSize off
-- **WHEN** code sets Picture to a BMP, ICO, 1-bit cursor, JPEG or empty Picture from LoadPicture
+- **WHEN** code sets Picture to a BMP, ICO, 1-bit cursor without inverting pixels, JPEG or empty Picture from LoadPicture
 - **THEN** Picture returns the assigned object on consecutive reads
 - **AND** SavePicture observes the assigned object's existing save restrictions
 
@@ -503,7 +505,7 @@ The accepted kinds and DragIcon defaults are measured in [oracle PR #6578](https
 - **THEN** consecutive reads return the same empty Picture with Type, Width, Height and Handle all zero
 
 #### Scenario: Setting DragIcon
-- **WHEN** code sets DragIcon to an ICO, 1-bit cursor or empty Picture from LoadPicture
+- **WHEN** code sets DragIcon to an ICO, 1-bit cursor without inverting pixels or empty Picture from LoadPicture
 - **THEN** consecutive reads return the assigned object
 - **AND** a BMP or JPEG assignment raises error 380 and keeps the previous object
 

@@ -383,7 +383,7 @@ public sealed class StatusBarPanel(StatusBarPanels panels) : ICSharpProxy, ICSha
     {
         if (value.Value is PanelPicture assigned)
         {
-            assigned.RefuseMetafileDrawing();
+            assigned.RequireDrawable();
             picture = assigned;
         }
         else if (value.Type == Vb6Value.Nothing.Type && value.Value == null) picture = null;
