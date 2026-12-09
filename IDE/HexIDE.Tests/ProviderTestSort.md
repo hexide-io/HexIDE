@@ -23,7 +23,6 @@ A test that reaches the provider only at run time, through the application's com
 | `Addins/RegisterControlLibraryTests.cs` | split |
 | `Addins/RegisterLanguageEditingTests.cs` | split |
 | `Addins/RunEngineRegistrationTests.cs` | split |
-| `Components/PropertyTextTests.cs` | split |
 | `CompositionTestBase.cs` | split |
 | `Converters/VBColorBrushesTests.cs` | split |
 | `Corpus/AddinRouteCorpusTests.cs` | split |
