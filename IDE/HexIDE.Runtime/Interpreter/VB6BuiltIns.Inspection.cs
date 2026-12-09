@@ -18,7 +18,7 @@ public partial class VB6BuiltIns
     {
         d["TypeName"]  = (_, a, _) => a[0].Type == VT.AutomationUnsignedLong
             ? throw new VBRunTimeException(VBStandardError.VariableUsesATypeNotSupportedInVisualBasic)
-            : new Vb6Value(TypeNameOf(a[0]));
+            : new Vb6Value(TypeNameOf(a[0], useProjectControlName: true));
         // Measured: VarType is LONG, despite every vbXxx code fitting an Integer — the comment here used to
         // say Integer and was wrong. Fixed declared return type, so not the magnitude rule. (#193)
         d["VarType"]   = (_, a, _) => new Vb6Value((long)TypeInfo(a[0]).code);
@@ -51,12 +51,13 @@ public partial class VB6BuiltIns
 
     // TypeName returns an object's class name ("TextBox", "Form1", ...); we approximate from the runtime type
     // (best-effort — VB6 returns the declared VB class). Everything else routes through the primitive map.
-    private static string TypeNameOf(Vb6Value v)
+    private static string TypeNameOf(Vb6Value v, bool useProjectControlName = false)
     {
         if (v.Value is DebugProxy) throw new VBCompileErrorException("Syntax error");
         if (!v.Type.IsArray)
         {
-            if (v.Value is Control ctrl) return ControlTypeName(ctrl);
+            if (v.Value is Control ctrl)
+                return (useProjectControlName ? PlacedUserControlMembers.Instance(v)?.ClassName : null) ?? ControlTypeName(ctrl);
             if (v.Value is ICSharpProxy px) return InBoxTypeName(px);
         }
         return TypeInfo(v).name;

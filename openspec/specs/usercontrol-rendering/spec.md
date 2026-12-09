@@ -107,12 +107,12 @@ Both orders of the control's own properties were measured in [VB6 SP6](../../../
 ### Requirement: A placed UserControl SHALL expose its configured extender members
 At run time a placed UserControl SHALL refuse TabIndex, TabStop, SetFocus, CausesValidation and
 HelpContextID when its `.ctl` sets CanGetFocus False, except that ForwardFocus True retains TabIndex.
-ForwardFocus True SHALL remove TabStop, SetFocus, CausesValidation and HelpContextID. Enabled and Data* members SHALL be absent regardless
-of that setting. An early-bound refusal SHALL use the interpreter's existing method-or-data-member
+ForwardFocus True SHALL remove TabStop, SetFocus, CausesValidation and HelpContextID. Enabled and Data*
+SHALL be absent from the extender regardless of that setting. An early-bound refusal SHALL use the interpreter's existing method-or-data-member
 compile-error path; a late-bound missing member SHALL raise 438.
 
 InvisibleAtRuntime True SHALL leave Name, Index, Parent and Object as members; Left and Top reads SHALL
-raise 393, and other members SHALL be absent. A windowed hWnd SHALL be explicitly unimplemented, with
+raise 393, and other extender members SHALL be absent. A windowed hWnd SHALL be explicitly unimplemented, with
 no fabricated value; a windowless hWnd SHALL be absent, per #1631's supervisor decision. Recognised
 members without runtime bindings (Parent, Object, Container, CausesValidation and HelpContextID) SHALL
 be explicitly refused as unimplemented rather than reported as missing.
@@ -133,6 +133,29 @@ property editing remains separate work.
 - **WHEN** a program reads hWnd on a windowed UserControl
 - **THEN** HexIDE refuses the operation as not implemented
 - **AND** a windowless UserControl instead refuses hWnd as a missing member
+
+
+### Requirement: A placed project UserControl SHALL expose its Public members to its container
+
+The interpreter SHALL resolve the extender's names first. Other Public properties, procedures and
+module-level variables, including a control's own Enabled, SHALL run on the particular placed instance.
+Private and Friend members SHALL be hidden from the container. The container SHALL be able to reach
+the Public members by the control's name, through Object, Control or the declared UserControl type,
+and on an element of a control array. The caller SHALL receive errors raised by those members with
+their original number and description. TypeName SHALL return the UserControl's module name.
+[VB6 SP6 measurements in oracle PR #6559](https://github.com/hexide-io/HexIDE/pull/6559).
+
+#### Scenario: Saved properties are read from separate instances
+- **WHEN** Form_Load reads Shade from two instances saved with Shade 4 and 9
+- **THEN** it reads 4 and 9 respectively
+
+#### Scenario: The extender answers Tag
+- **WHEN** a control declares a Public Tag getter and the placed instance has Tag saved as "saved"
+- **THEN** reading Tag by the control's name or through an Object returns "saved"
+
+#### Scenario: A late-bound member is missing or hidden
+- **WHEN** an Object holding a placed project UserControl reads a missing, Private or Friend member
+- **THEN** the interpreter raises 438, "Object doesn't support this property or method"
 
 
 ### Requirement: A placed UserControl SHALL receive and forward focus keys

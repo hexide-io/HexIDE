@@ -124,7 +124,12 @@ internal sealed class VBUserControl : Decorator, IModuleExecutionRoot
     internal sealed class RootObject(VBUserControl owner) : ICSharpProxy, ICSharpPropertyBag
     {
         internal VBUserControl Owner => owner;
-        public void Call(string method, List<Vb6Value> args) => throw new NotImplementedException($"UserControl.{method} is not implemented (#1631)");
+        public void Call(string method, List<Vb6Value> args)
+        {
+            // #6555 applies the measured bare PropertyChanged no-op (#4741) to the qualified call.
+            if (!method.Equals("PropertyChanged", StringComparison.OrdinalIgnoreCase) || args.Count > 1)
+                throw new NotImplementedException($"UserControl.{method} is not implemented (#1631)");
+        }
         public bool TryGetProperty(string name, out Vb6Value value)
         {
             if (RuntimeScale.TryGet(owner, name, out value))

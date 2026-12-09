@@ -218,12 +218,11 @@ public partial class UserControlKeyTests
     }
 
     // These are HexIDE's existing results, not claimed VB6 measurements. Part B must leave them alone.
+    // #6555 measured TypeName separately (oracle PR #6559). New remains unmeasured.
     [AvaloniaFact]
-    public async Task Unmeasured_TypeName_and_New_behaviour_is_preserved()
+    public async Task Unmeasured_New_behaviour_is_preserved()
     {
         using var run = new Run("");
-        await run.Code("Debug.Print TypeName(uc1)\n");
-        run.Lib.Printed.Should().Equal(new Vb6Value("Canvas"));
         var act = () => run.Context.Interpreter!.NewObject("Dial");
         await act.Should().ThrowAsync<VBCompileErrorException>().WithMessage("*User-defined type not defined*");
     }
