@@ -352,3 +352,100 @@ brings is no exception. Ctrl+Z changed nothing in either case.
 **In HexIDE,** main `ecb17dcaa`, read from the code, not run: a Properties-window change is an undo step of its own
 (`PropertiesToolViewModel.UpdateValue` pushes it), which VB6 doesn't offer. The designer doesn't
 resize an AutoSize Label yet (`LabelAutoSizeDesignerTests`).
+
+### An AutoSize PictureBox at load, with a flat border, a GIF or a JPEG, and with AutoSize set True (2026-12-09, #922, SP6)
+
+**The question.** The first section measured a PictureBox fitting a bitmap when it's given one, with a 3-D border or
+none. What does VB6 do:
+- with a flat border, or with a GIF or a JPEG;
+- when AutoSize is set True on a box that already has a picture;
+- when a form loads a box saved with AutoSize and a size that doesn't fit its picture;
+- around those: clearing the picture, assigning a size, turning AutoSize off, a container in pixels, Align, a
+  BorderStyle change, and the Resize events?
+
+**The probe.**
+- **The software:** VB6 SP6 (VB6.EXE 6.00.9782), in the Win10 oracle guest at 96 dpi, 15 twips a pixel.
+- **The pictures:** 24-bit bitmaps of 32 × 16 and 100 × 50 pixels at 96 dpi, and the 32 × 16 one as a GIF and a JPEG.
+- **The run:** a twips form of PictureBoxes, each saved at 1575 × 1215 twips.
+  - `Form_Load` logged Width, Height, ScaleWidth, ScaleHeight and a count of each box's Resize events after each
+    step, then ended.
+  - Built with `/make` as native code and as p-code, and run in the guest's session 0. Both logged the same 50 lines.
+- **The load:** three boxes saved with `AutoSize = -1`, the 32 × 16 bitmap as their `Picture` in `Form1.frx`, and
+  1575 × 1215, their lines in VB6's own order.
+  - Run as p-code.
+  - Opened in VB6's IDE, which saved the form after a copy and paste of another control, answered No.
+  - The first run's form held a fourth, with its lines in another order. It loaded the same way.
+
+**Given a picture or AutoSize at run time,** read in twips:
+
+| Step | Width × Height | ScaleWidth × ScaleHeight | Resize events |
+|---|---|---|---|
+| 3-D Fixed Single, the default: the 32 × 16 bitmap, then AutoSize True | **540 × 300** | 480 × 240 | 1 |
+| the same, BorderStyle 0 | **480 × 240** | 480 × 240 | 1 |
+| the same, flat Fixed Single (`Appearance = 0`) | **510 × 270** | 480 × 240 | 1 |
+| the same, flat and BorderStyle 0 | 480 × 240 | 480 × 240 | 1 |
+| 3-D, the 100 × 50 bitmap | 1560 × 810 | 1500 × 750 | 1 |
+| 3-D, the 32 × 16 GIF | 540 × 300 | 480 × 240 | 1 |
+| 3-D, the 32 × 16 JPEG, in the load's run | 540 × 300 | 480 × 240 | not counted |
+| AutoSize True with no picture | 1575 × 1215, unchanged | 1515 × 1155 | 0 |
+| then given the 32 × 16 bitmap | 540 × 300 | 480 × 240 | 1 |
+| a fitted box: AutoSize set True again | unchanged | unchanged | none more |
+| a fitted box: `Set Picture = Nothing`, with no error | unchanged | unchanged | none more |
+| then the 100 × 50 bitmap | 1560 × 810 | 1500 × 750 | 1 more |
+| then `Set Picture = LoadPicture()` | unchanged | unchanged | none more |
+| a fitted box: `Width = 3000` | 3000 × 300 | 2940 × 240 | 1 more |
+| then `Height = 2000` | 3000 × 2000 | 2940 × 1935 | 1 more |
+| then `Move 9000, 6000, 2500, 1500` | 2500 × 1500 | 2445 × 1440 | 1 more |
+| a fitted box: AutoSize False, then the 100 × 50 bitmap | 540 × 300, unchanged | unchanged | none more |
+| then AutoSize True | 1560 × 810 | 1500 × 750 | 1 more |
+| no AutoSize, the bitmap from the `.frx`, then AutoSize True | 540 × 300 | 480 × 240 | 1 |
+| 3-D, its own `ScaleMode = 3` | 540 × 300 | **32 × 16** | 1 |
+| 3-D, inside a `ScaleMode = 3` PictureBox, saved 101 × 61 twips | **36 × 20**, its container's pixels | 480 × 240 | 1 |
+| 3-D, `Align = 1` (Top), loaded at 12015 × 1215 on a form 12000 wide | **12000 × 300** | 11940 × 240 | 2 |
+| a fitted box: BorderStyle set 0, then 1 | 480 × 240, then 540 × 300 | 480 × 240 both | 2 each |
+
+**Loaded with AutoSize and the 32 × 16 bitmap, saved at 1575 × 1215:**
+
+| The box | `Form_Load` read | VB6's IDE saved |
+|---|---|---|
+| 3-D Fixed Single | 540 × 300 | `Width = 540`, `Height = 300` |
+| BorderStyle 0 | 480 × 240 | `Width = 480`, `Height = 240` |
+| flat Fixed Single | 510 × 270 | `Width = 510`, `Height = 270` |
+| the same picture with no AutoSize line, for comparison | 1575 × 1215 | not in that form |
+
+The loaded box's Resize count read 0 in `Form_Load`.
+
+**What it says.**
+- **A PictureBox fits its picture plus its border, whatever the border:** 2 pixels a side for 3-D Fixed Single, 1 for
+  flat, and none without. A GIF and a JPEG fit as a bitmap does.
+- **For a PictureBox, AutoSize acts at load too.** **Overturned:** the first section concluded that AutoSize acts when
+  the content changes, not when the form loads, and that the size the `.frm` saved is what loads. That was measured on
+  Labels. A PictureBox saved with AutoSize and a picture loads at the picture's size, in a run and in the IDE, and the
+  IDE saves that size.
+- **Setting AutoSize True fits the picture the box has.** Setting it again changes nothing. Turned off, it leaves the
+  size, and a picture given then doesn't resize the box.
+- **Clearing the picture leaves the size,** by `Set Picture = Nothing` as by `LoadPicture()`.
+- **An assignment to Width, Height or `Move` holds** until the next picture.
+- **A fit raised one Resize,** and none when the size didn't change. A BorderStyle change on an AutoSize box resized it
+  with two.
+- **An aligned box fits only its height:** with Align Top it kept the form's width.
+
+**What resisted explanation:** the Align Top box loaded 12015 twips wide on a form whose ScaleWidth was 12000, and was
+12000 wide after AutoSize. Not looked into.
+
+**Not measured:**
+- icons, metafiles and cursors;
+- Align 2, 3 and 4;
+- a box on a UserControl or a PropertyPage;
+- what VB6's designer does when given a picture in the Properties window;
+- a form whose own ScaleMode isn't twips, other dpi settings, and the Resize events on a shown form;
+- what the Picture property holds after `Set Picture = Nothing`.
+
+**In HexIDE,** main `b621f05b1`, read from the code, not run:
+- `PictureBoxComponentClass.AutoSizePixels` refuses a flat border and any picture but a bitmap as unmeasured
+  (`IDE/HexIDE.Runtime/Components/PictureBoxComponentClass.cs:103-111`).
+- Setting AutoSize True on a box with a picture refuses (`IDE/HexIDE.Runtime/AvaloniaInterop/AvaloniaInteroperability.cs:334-337`).
+- A loaded box keeps its saved size: the control is given its picture before AutoSize (`PictureBoxComponentClass.cs:54-57`,
+  `IDE/HexIDE.Runtime/BuiltinControls/VBPictureBox.cs:79`), and nothing fits it in the model.
+- `Set Picture = Nothing` on a PictureBox refuses (`AvaloniaInteroperability.cs:347-348`).
+- A PictureBox raises Resize for each of Width and Height, and only once its form is shown (`VBPictureBox.cs:118-121`).
