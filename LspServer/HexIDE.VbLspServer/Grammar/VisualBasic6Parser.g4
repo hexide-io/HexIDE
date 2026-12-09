@@ -172,6 +172,7 @@ options {
     private bool MemberContinuationBefore(int offset)
     {
         var next = TokenStream.LT(offset);
+        if (next.Type == WS && next.Text.Contains('_')) return true;
         var previous = PreviousMemberToken(offset);
         var before = next.StartIndex - 1;
         return previous != null && before > previous.StopIndex && next.InputStream is { } source

@@ -14,6 +14,8 @@ public class MemberAccessContinuationGrammarTests
     [InlineData("x = c. _\n    Count\n    L x")]
     [InlineData("c. _\n    Add 3\n    L c.Count")]
     [InlineData("L c _\n    .Count")]
+    [InlineData("Debug _\n.Print \"LEADDOT\"")] // Measured in corpus/conformance/results.json.
+    [InlineData("L c _\n!k")] // Preserve the existing HexIDE parse.
     [InlineData("With c\n        L (! _\nk)\n    End With")] // Preserve the existing HexIDE parse.
     public void MemberAccessAcrossAContinuationProducesNoDiagnostic(string statement)
     {

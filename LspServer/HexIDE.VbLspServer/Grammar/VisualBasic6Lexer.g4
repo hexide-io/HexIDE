@@ -9,21 +9,27 @@ options {
 }
 
 @members {
+    private int previousTokenType;
+
     public override IToken NextToken()
     {
+        if (InputStream.Index == 0) previousTokenType = TokenConstants.InvalidType;
         if (Interpreter is not PhysicalLineSimulator)
             Interpreter = new PhysicalLineSimulator(this);
-        return base.NextToken();
+        var token = base.NextToken();
+        previousTokenType = token.Type;
+        return token;
     }
 
-    // Whether the character just before the current token ends a word: a letter, a digit or an underscore. Called
-    // only from the predicate at the right edge of IDENTIFIER_CONTINUATION, after the whole token has matched.
-    private bool WordEndsBeforeToken()
+    // Keep a column-0 member selector or qualified name adjacent as before. A leading decimal
+    // point is part of a number, and can need the separating WS (#6603).
+    private void EmitContinuationWhitespace()
     {
-        var before = TokenStartCharIndex - 1;
-        if (before < 0) return false;
-        var c = InputStream.LA(before - InputStream.Index);
-        return char.IsLetterOrDigit((char)c) || c == '_';
+        if (InputStream.LA(-1) is '\r' or '\n' && (previousTokenType == DOT || InputStream.LA(1) == '!'
+            || InputStream.LA(1) == '.' && !char.IsAsciiDigit((char)InputStream.LA(2))))
+            Skip();
+        else
+            Type = WS;
     }
 
     // ANTLR counts only LF itself. Count a lone CR too, including in skipped continuations/comments.
@@ -581,11 +587,10 @@ IDENTIFIER: LETTER LETTERORDIGIT*;
 fragment LINE_END: '\r' '\n'? | '\n';
 
 // A continuation between word fragments must separate names rather than concatenate them (#224).
-// Other continuations retain their existing handling, including KWSEP inside multi-word keywords.
-// Both checks sit at the RIGHT edge; the interpreter's grammar says why (#2676).
-IDENTIFIER_CONTINUATION
-   : [ \t]+ '_' [ \t]* LINE_END [ \t]*
-     {WordEndsBeforeToken() && char.IsLetterOrDigit((char)InputStream.LA(1))}? -> type(WS)
+// The old word-boundary checks sat at the RIGHT edge; the interpreter's grammar says why (#2676).
+// #6603: fold consecutive continuations and the next line's indentation into a single WS token.
+CONTINUATION_WHITESPACE
+   : LINE_CONTINUATION+ [ \t]* {EmitContinuationWhitespace();}
    ;
 
 // A whitespace RUN before the underscore, and any whitespace after it — mirrored from the interpreter's
@@ -593,12 +598,12 @@ IDENTIFIER_CONTINUATION
 // the multi-space alignment real VB6 is full of. Kept identical on purpose: GrammarParityTests exists
 // because the two halves disagreeing about what VB6 is reaches users as an editor that accepts what the
 // interpreter refuses, or the reverse.
-LINE_CONTINUATION: [ \t]+ '_' [ \t]* LINE_END -> skip;
+fragment LINE_CONTINUATION: [ \t]+ '_' [ \t]* LINE_END;
 
 // The separator INSIDE a multi-word keyword. Mirrored from the interpreter's grammar: a single literal
 // space refused both an aligning run of spaces and a line continuation between the two words, and
-// `End _` / `Sub` is legal VB6. A continuation cannot do the separating from outside, because by the
-// time the parser sees the tokens it has been skipped — so the keyword token has to absorb it itself.
+// `End _` / `Sub` is legal VB6. The keyword token still absorbs the continuation itself, as it did
+// when a continuation outside it would have been skipped.
 fragment KWSEP: ([ \t] | LINE_CONTINUATION)+;
 
 // A newline only. The colon alternative moved to the parser rule `blockSep` — see the note there. It
