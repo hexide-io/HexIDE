@@ -67,30 +67,30 @@ public partial class UserControlKeyTests
         internal readonly List<VBCompileErrorException> CompileErrors = [];
         internal readonly List<VBRunTimeException> RunTimeErrors = [];
         internal Control Named(string name) => Window.GetLogicalDescendants().OfType<Control>().Single(c => VBProps.GetName(c) == name);
-        internal Run(string settings, string formCode = "", string controlCode = "", string child = "", bool plain = false, string? blocks = null, bool activate = false, string formSettings = "", IReadOnlyDictionary<int, byte[]>? frxBlobs = null)
+        internal Run(string settings, string formCode = "", string controlCode = "", string child = "", bool plain = false, string? blocks = null, bool activate = false, string formSettings = "", IReadOnlyDictionary<int, byte[]>? frxBlobs = null, string controlName = "Dial", string? innerCode = null)
         {
             var project = new ProjectDefinition(VBProjectType.EXE, "P");
-            var ctl = new FormDeserializer().Deserialize(project,
-                $"VERSION 5.00\nBegin VB.UserControl Dial\nClientWidth = 1200\n{settings}\nEnd\nAttribute VB_Name = \"Dial\"\n{controlCode}", new Sink())!;
-            var module = new ModuleDefinition(project, "Dial", ModuleKind.UserControl);
-            module.UpdateCode($"Attribute VB_Name = \"Dial\"\n{controlCode}");
-            module.UpdateFormPart(ctl);
-            project.AddModule(module);
             var registry = new Dictionary<string, ComponentBaseClass>();
-            registry["P.Dial"] = UserControlComponentClass.ForModule("P.Dial", ctl, registry);
-            if (plain)
+            void AddControl(string name, string settings, string code)
             {
-                var plainDefinition = new FormDeserializer().Deserialize(project,
-                    $"VERSION 5.00\nBegin VB.UserControl Plain\nClientWidth = 1200\nEnd\nAttribute VB_Name = \"Plain\"\n{controlCode}", new Sink())!;
-                var plainModule = new ModuleDefinition(project, "Plain", ModuleKind.UserControl);
-                plainModule.UpdateCode($"Attribute VB_Name = \"Plain\"\n{controlCode}");
-                plainModule.UpdateFormPart(plainDefinition);
-                project.AddModule(plainModule);
-                registry["P.Plain"] = UserControlComponentClass.ForModule("P.Plain", plainDefinition, registry);
+                var source = $"Attribute VB_Name = \"{name}\"\n{code}";
+                var definition = new FormDeserializer().Deserialize(project,
+                    $"VERSION 5.00\nBegin VB.UserControl {name}\nClientWidth = 1200\n{settings}\nEnd\n{source}",
+                    new Sink(), extraComponents: registry)!;
+                var module = new ModuleDefinition(project, name, ModuleKind.UserControl);
+                module.UpdateCode(source);
+                module.UpdateFormPart(definition);
+                project.AddModule(module);
+                registry[$"P.{name}"] = UserControlComponentClass.ForModule($"P.{name}", definition, registry);
             }
+            if (innerCode is not null)
+                AddControl("Inner", "", innerCode);
+            AddControl(controlName, settings, controlCode);
+            if (plain)
+                AddControl("Plain", "", controlCode);
             var form = new FormDeserializer().Deserialize(project,
                 "VERSION 5.00\nBegin VB.Form Form1\nClientWidth = 6000\nClientHeight = 4000\n"
-                + formSettings + (blocks ?? (Block("VB.TextBox", "Text1", 0) + Block("P.Dial", "uc1", 1, child)
+                + formSettings + (blocks ?? (Block("VB.TextBox", "Text1", 0) + Block($"P.{controlName}", "uc1", 1, child)
                 + (plain ? Block("P.Plain", "ucPlain", 4) : "")
                 + Block("VB.CommandButton", "Command1", 2) + Block("VB.Label", "Label1", 3, extra: "Caption = \"&T\"")))
                 + "End\nAttribute VB_Name = \"Form1\"\n" + formCode, new Sink(), frxBlobs: frxBlobs, extraComponents: registry)!;

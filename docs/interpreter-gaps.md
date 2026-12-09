@@ -34,6 +34,10 @@
   with measured Initialize/Resize/ReadProperties, deferred Show, and index-ordered form teardown;
   UserControl bags read saved template values (#4741); standalone element Unload and missing saved custom
   properties have no additional measured semantics.
+  [#6584](https://github.com/hexide-io/HexIDE/issues/6584) runs the lifecycle of resolved nested project
+  UserControls and delivers their events to the outer UserControl. Loading a new array element that itself
+  contains project UserControls remains unimplemented pending measurement. Project loading still preserves
+  unresolved nested `.ctl` placements as raw blocks.
 - **Coordinate-system limits** ([#4693](https://github.com/hexide-io/HexIDE/issues/4693), final measurements in oracle PR #5514):
   saved UserControl User scales without origins or extents now use one twip per unit. Scale members through an Object holding Me
   or the extender raise 438; Set of the bare UserControl base-class name raises its
