@@ -38,6 +38,8 @@ HexIDE gives VB6's values only for the shapes measured there.
 - **The Simple Combo's 390** compares with the 315 it took in MS Sans Serif 8.25 in #6152's probe.
   - Each is 8 pixels more than a ListBox row in that font, 13 and 18 pixels.
   - That's two fonts, so it isn't a rule yet.
+  - **Both are the edit box heights** [A Simple Combo's Height, by font](a-simple-combos-height-by-font.md) measured
+    in those fonts, 21 and 26 pixels. A Simple Combo saved at 400 loaded at that height in both.
 - **The Dropdown List's 315** is the Dropdown Combo's, in the same font.
 - **The file-system controls took 1200 by 480,** the size most intrinsic classes took in #6152's probe.
 
@@ -72,10 +74,15 @@ HexIDE gives VB6's values only for the shapes measured there.
 - a run of any of these.
 
 **In HexIDE,** read at main `0d051025f`, not run:
-- **The controls:** `FormDeserializer.ApplyMissingControlSize` gives none of z1's values. A missing line leaves the
-  class's own default.
-  - It has no row for the Dropdown List, the file-system controls or the Data control.
-  - It sets the Simple Combo's `Width` but not its `Height`.
+- **The controls:** `FormDeserializer.ApplyMissingControlSize` gives none of z1's values but the Simple Combo's.
+  - It has no row for the Dropdown List or the file-system controls.
+  - **The Data control isn't modelled.** Its block is carried as the text it was read as, so a missing line stays
+    missing.
+  - **The Simple Combo:** it sets the `Width` but not the `Height`. The whole-rows snap that follows (#1655) then takes
+    the missing `Height` to the edit box, 26 pixels, which is VB6's 390. `MissingFormSizeTests` pins that row.
+  - **Corrected 2026-12-09,** read at main `7f6fff745`: this section first said HexIDE gave none of z1's values,
+    reading `ApplyMissingControlSize` alone. That missed the Simple Combo's snap after it, and that the Data control
+    never reaches it.
   - `ListBoxRowHeights.DefaultHeightTwips` declines the four fonts. Their rows came from loaded heights, and their
     defaults weren't measured until now.
 - **The forms:** `UsesMeasuredMissingSizes` is false for a form with a `ScaleMode` other than twips, or with an outer
