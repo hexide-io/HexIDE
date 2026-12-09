@@ -1063,7 +1063,14 @@ public partial class StatementExecutor : VB6Visitor<Task<ControlFlow>>, Debuggin
         var target = qualifier is not null
             ? await expressionExecutor.EvaluateValueFast(qualifier)
             : interpreter.ExecutionContext.TryInspectVariable(currentEnv, "Me", out var me) ? me : Vb6Value.Nothing;
-        if (target.HeldAsVariant || string.Equals(target.DeclaredAs, "Object", StringComparison.OrdinalIgnoreCase))
+        var lateBound = RuntimeScale.IsLateBound(target);
+        if (target.Value is VbObject { ClassDef.IsMdiForm: true } mdiForm && !FormMembers.IsMember(mdiForm, method, out _))
+        {
+            if (lateBound)
+                throw new VBRunTimeException(VBStandardError.ObjectDoesntSupportThisPropertyOrMethod);
+            throw new NotImplementedException($"{method} on an early-bound MDI form is not implemented (#6590)");
+        }
+        if (lateBound)
             throw RuntimeDrawing.Refused("Late-bound " + method);
         if (target.Value is VbObject { ClassDef.Kind: InterpreterModuleKind.Form } form)
             return await interpreter.Loading(() => form.BuiltInMembersFor(method)!);
@@ -1186,8 +1193,9 @@ public partial class StatementExecutor : VB6Visitor<Task<ControlFlow>>, Debuggin
             }
             if (vobj.ClassDef.Kind == InterpreterModuleKind.Form
                 && string.Equals(value.DeclaredAs, "Object", StringComparison.OrdinalIgnoreCase)
-                && !FormMembers.IsMember(identifier, out _))
+                && !FormMembers.IsMember(vobj, identifier, out _))
                 throw new VBRunTimeException(context, VBStandardError.ObjectDoesntSupportThisPropertyOrMethod);
+            FormMembers.RefuseEarlyBoundFormOnlyMember(vobj, identifier, value);
             interpreter.NoteMemberAccess(vobj, identifier, currentModule.Name, context.Start.Line);
             // A form's built-in method is its window's: `Call Me.Move 0, 0` (#822).
             value = await interpreter.Loading((Form: vobj, Member: identifier), static s => s.Form.BuiltInMembersFor(s.Member)) is { } formWindow
@@ -3475,14 +3483,16 @@ public partial class StatementExecutor : VB6Visitor<Task<ControlFlow>>, Debuggin
                     && !formMember.IsMethod)
                 {
                     var direct = IsDirectMouseIconOperand(fieldName, context.valueStmt());
-                    await interpreter.Loading((Form: vobj, Name: fieldName, Member: formMember, Value: value, Direct: direct),
-                        static s => FormMembers.Write(s.Form, s.Name, s.Member, s.Value, s.Direct));
+                    var lateBound = RuntimeScale.IsLateBound(variable);
+                    await interpreter.Loading((Form: vobj, Name: fieldName, Member: formMember, Value: value, Direct: direct, LateBound: lateBound),
+                        static s => FormMembers.Write(s.Form, s.Name, s.Member, s.Value, s.Direct, s.LateBound));
                     return default;
                 }
                 if (vobj.ClassDef.Kind == InterpreterModuleKind.Form
                     && string.Equals(variable.DeclaredAs, "Object", StringComparison.OrdinalIgnoreCase)
                     && !FormMembers.IsMember(vobj, fieldName, out _))
                     throw new VBRunTimeException(context, VBStandardError.ObjectDoesntSupportThisPropertyOrMethod);
+                FormMembers.RefuseEarlyBoundFormOnlyMember(vobj, fieldName, variable);
                 variable = await interpreter.Loading((Form: vobj, Member: fieldName), static s => s.Form.BuiltInMembersFor(s.Member)) is { } formWindow
                     ? new Vb6Value(formWindow)
                     : throw new VBRunTimeException(context, VBStandardError.MethodOrDataMemberNotFound, fieldName);
@@ -6337,8 +6347,9 @@ public partial class StatementExecutor : VB6Visitor<Task<ControlFlow>>, Debuggin
             }
             if (vobj.ClassDef.Kind == InterpreterModuleKind.Form
                 && string.Equals(value.DeclaredAs, "Object", StringComparison.OrdinalIgnoreCase)
-                && !FormMembers.IsMember(identifier, out _))
+                && !FormMembers.IsMember(vobj, identifier, out _))
                 throw new VBRunTimeException(context, VBStandardError.ObjectDoesntSupportThisPropertyOrMethod);
+            FormMembers.RefuseEarlyBoundFormOnlyMember(vobj, identifier, value);
             interpreter.NoteMemberAccess(vobj, identifier, currentModule.Name, context.Start.Line);
             // A form's built-in method is its window's: `Me.Hide`, `Form1.Move 0, 0` (#822).
             value = await interpreter.Loading((Form: vobj, Member: identifier), static s => s.Form.BuiltInMembersFor(s.Member)) is { } formWindow
