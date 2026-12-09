@@ -108,6 +108,7 @@
     "Str.Vb6Toolchain.PreviousOutputKept": "{0} може бути пошкоджено. Попередню версію збережено як {1}.",
     "Str.Vb6Toolchain.Vb6NotFound": "VB6.EXE не знайдено. Установіть VB6 у типовому розташуванні або задайте змінну середовища VB6_EXE.",
     "Str.Vb6Toolchain.BuildFailedTitle": "Збірку не виконано",
+    "Str.Vb6Toolchain.AutoIncrementBuildsSaved": "{0} збільшує номер версії під час кожної збірки, тому VB6 збирає його зі збережених файлів, без цих незбережених змін: {1}\n\nЗібрати зі збережених файлів?",
     "Str.Vb6Toolchain.ProjectNotSaved": "Проєкт потрібно зберегти на диск, перш ніж його можна буде скомпілювати за допомогою VB6.",
     "Str.Vb6Toolchain.CompilationFailedNoOutput": "Компіляцію VB6 не виконано без виведення. Перевірте, що файл проєкту дійсний.",
     "Str.Vb6Toolchain.CompilationTimedOut": "HexIDE зупинив збірку VB6 через 180 секунд. Можливо, vb6.exe очікував відповіді в діалоговому вікні.",

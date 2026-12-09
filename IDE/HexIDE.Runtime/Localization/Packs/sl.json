@@ -108,6 +108,7 @@
     "Str.Vb6Toolchain.PreviousOutputKept": "{0} je morda poškodovan. Prejšnja različica je shranjena kot {1}.",
     "Str.Vb6Toolchain.Vb6NotFound": "VB6.EXE ni bil najden. Namestite VB6 na privzeto mesto ali nastavite okoljsko spremenljivko VB6_EXE.",
     "Str.Vb6Toolchain.BuildFailedTitle": "Gradnja ni uspela",
+    "Str.Vb6Toolchain.AutoIncrementBuildsSaved": "{0} pri vsaki gradnji poveča številko različice, zato ga VB6 zgradi iz shranjenih datotek, brez teh neshranjenih sprememb: {1}\n\nŽelite graditi iz shranjenih datotek?",
     "Str.Vb6Toolchain.ProjectNotSaved": "Projekt mora biti shranjen na disk, preden ga je mogoče prevesti z VB6.",
     "Str.Vb6Toolchain.CompilationFailedNoOutput": "Prevajanje z VB6 ni uspelo in ni vrnilo izhoda. Preverite veljavnost projektne datoteke.",
     "Str.Vb6Toolchain.CompilationTimedOut": "HexIDE je ustavil prevajanje VB6 po 180 sekundah. vb6.exe je morda čakal na pogovorno okno.",

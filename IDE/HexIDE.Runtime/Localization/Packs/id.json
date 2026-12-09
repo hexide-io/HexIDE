@@ -108,6 +108,7 @@
     "Str.Vb6Toolchain.PreviousOutputKept": "{0} mungkin rusak. Versi sebelumnya disimpan sebagai {1}.",
     "Str.Vb6Toolchain.Vb6NotFound": "VB6.EXE tidak ditemukan. Instal VB6 di lokasi default atau atur variabel lingkungan VB6_EXE.",
     "Str.Vb6Toolchain.BuildFailedTitle": "Build Gagal",
+    "Str.Vb6Toolchain.AutoIncrementBuildsSaved": "{0} menaikkan nomor versinya setiap kali di-build, jadi VB6 mem-build-nya dari file yang tersimpan, tanpa perubahan yang belum disimpan ini: {1}\n\nBuild dari file yang tersimpan?",
     "Str.Vb6Toolchain.ProjectNotSaved": "Proyek harus disimpan ke disk sebelum dapat dikompilasi dengan VB6.",
     "Str.Vb6Toolchain.CompilationFailedNoOutput": "Kompilasi VB6 gagal tanpa keluaran. Periksa apakah berkas proyek valid.",
     "Str.Vb6Toolchain.CompilationTimedOut": "HexIDE menghentikan build VB6 setelah 180 detik. vb6.exe mungkin sedang menunggu kotak dialog.",

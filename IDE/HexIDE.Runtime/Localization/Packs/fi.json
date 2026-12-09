@@ -108,6 +108,7 @@
     "Str.Vb6Toolchain.PreviousOutputKept": "{0} saattaa olla vioittunut. Sen edellinen versio säilytetään nimellä {1}.",
     "Str.Vb6Toolchain.Vb6NotFound": "VB6.EXE-tiedostoa ei löytynyt. Asenna VB6 oletussijaintiin tai aseta VB6_EXE-ympäristömuuttuja.",
     "Str.Vb6Toolchain.BuildFailedTitle": "Koonti epäonnistui",
+    "Str.Vb6Toolchain.AutoIncrementBuildsSaved": "{0} kasvattaa versionumeroaan jokaisessa koonnissa, joten VB6 kokoaa sen tallennetuista tiedostoista ilman näitä tallentamattomia muutoksia: {1}\n\nKootaanko tallennetuista tiedostoista?",
     "Str.Vb6Toolchain.ProjectNotSaved": "Projekti on tallennettava levylle ennen kuin sen voi kääntää VB6:lla.",
     "Str.Vb6Toolchain.CompilationFailedNoOutput": "VB6-käännös epäonnistui ilman tulostetta. Tarkista, että projektitiedosto on kelvollinen.",
     "Str.Vb6Toolchain.CompilationTimedOut": "HexIDE pysäytti VB6-käännöksen 180 sekunnin jälkeen. vb6.exe on saattanut odottaa valintaikkunaa.",

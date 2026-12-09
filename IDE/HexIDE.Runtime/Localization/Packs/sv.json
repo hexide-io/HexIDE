@@ -108,6 +108,7 @@
     "Str.Vb6Toolchain.PreviousOutputKept": "{0} kan vara skadad. Den föregående versionen sparas som {1}.",
     "Str.Vb6Toolchain.Vb6NotFound": "VB6.EXE hittades inte. Installera VB6 på standardplatsen eller ange miljövariabeln VB6_EXE.",
     "Str.Vb6Toolchain.BuildFailedTitle": "Bygget misslyckades",
+    "Str.Vb6Toolchain.AutoIncrementBuildsSaved": "{0} ökar sitt versionsnummer vid varje bygge, så VB6 bygger det från de sparade filerna, utan dessa osparade ändringar: {1}\n\nVill du bygga från de sparade filerna?",
     "Str.Vb6Toolchain.ProjectNotSaved": "Projektet måste sparas till disk innan det kan kompileras med VB6.",
     "Str.Vb6Toolchain.CompilationFailedNoOutput": "VB6-kompileringen misslyckades utan utdata. Kontrollera att projektfilen är giltig.",
     "Str.Vb6Toolchain.CompilationTimedOut": "HexIDE stoppade VB6-bygget efter 180 sekunder. vb6.exe kan ha väntat på en dialogruta.",

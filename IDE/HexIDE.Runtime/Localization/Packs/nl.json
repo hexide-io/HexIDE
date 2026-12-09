@@ -108,6 +108,7 @@
     "Str.Vb6Toolchain.PreviousOutputKept": "{0} is mogelijk beschadigd. De vorige versie wordt bewaard als {1}.",
     "Str.Vb6Toolchain.Vb6NotFound": "VB6.EXE is niet gevonden. Installeer VB6 op de standaardlocatie of stel de omgevingsvariabele VB6_EXE in.",
     "Str.Vb6Toolchain.BuildFailedTitle": "Bouwen mislukt",
+    "Str.Vb6Toolchain.AutoIncrementBuildsSaved": "{0} verhoogt bij elke build het versienummer, dus VB6 bouwt het uit de opgeslagen bestanden, zonder deze niet-opgeslagen wijzigingen: {1}\n\nBouwen uit de opgeslagen bestanden?",
     "Str.Vb6Toolchain.ProjectNotSaved": "Het project moet op schijf worden opgeslagen voordat het met VB6 kan worden gecompileerd.",
     "Str.Vb6Toolchain.CompilationFailedNoOutput": "VB6-compilatie mislukt zonder uitvoer. Controleer of het projectbestand geldig is.",
     "Str.Vb6Toolchain.CompilationTimedOut": "HexIDE heeft de VB6-build na 180 seconden gestopt. vb6.exe wachtte mogelijk op een dialoogvenster.",

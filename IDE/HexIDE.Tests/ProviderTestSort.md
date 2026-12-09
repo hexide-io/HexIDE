@@ -131,6 +131,7 @@ A test that reaches the provider only at run time, through the application's com
 | `Projects/UnsavedChangesPromptTests.cs` | split |
 | `Projects/UnsavedMemberRefusalTests.cs` | split |
 | `Projects/UserControlSaveRoundTripTests.cs` | split |
+| `Projects/Vb6BuildCopyTests.cs` | split |
 | `Projects/Vb6ProjectTemplatesTests.cs` | split |
 | `Projects/Vb6ProjectTypeRegistrationTests.cs` | split |
 | `Projects/Vb6ProjectTypeTests.cs` | split |

@@ -108,6 +108,7 @@
     "Str.Vb6Toolchain.PreviousOutputKept": "{0} 可能已損壞。其先前版本保存在 {1}。",
     "Str.Vb6Toolchain.Vb6NotFound": "找不到 VB6.EXE。請將 VB6 安裝在預設位置，或設定 VB6_EXE 環境變數。",
     "Str.Vb6Toolchain.BuildFailedTitle": "建置失敗",
+    "Str.Vb6Toolchain.AutoIncrementBuildsSaved": "{0} 每次建置都會增加版本號碼，因此 VB6 會從已儲存的檔案建置，不包含下列未儲存的變更：{1}\n\n是否從已儲存的檔案建置？",
     "Str.Vb6Toolchain.ProjectNotSaved": "專案必須先儲存到磁碟，才能使用 VB6 編譯。",
     "Str.Vb6Toolchain.CompilationFailedNoOutput": "VB6 編譯失敗且沒有輸出。請確認專案檔是否有效。",
     "Str.Vb6Toolchain.CompilationTimedOut": "HexIDE 在 180 秒後停止了 VB6 建置。vb6.exe 可能一直在等待對話方塊。",

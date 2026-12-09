@@ -108,6 +108,7 @@
     "Str.Vb6Toolchain.PreviousOutputKept": "{0} môže byť poškodený. Jeho predchádzajúca verzia je uchovaná ako {1}.",
     "Str.Vb6Toolchain.Vb6NotFound": "VB6.EXE sa nenašiel. Nainštalujte VB6 do predvoleného umiestnenia alebo nastavte premennú prostredia VB6_EXE.",
     "Str.Vb6Toolchain.BuildFailedTitle": "Zostavenie zlyhalo",
+    "Str.Vb6Toolchain.AutoIncrementBuildsSaved": "{0} zvyšuje číslo verzie pri každom zostavení, preto ho VB6 zostaví z uložených súborov, bez týchto neuložených zmien: {1}\n\nZostaviť z uložených súborov?",
     "Str.Vb6Toolchain.ProjectNotSaved": "Projekt musí byť pred kompiláciou pomocou VB6 uložený na disk.",
     "Str.Vb6Toolchain.CompilationFailedNoOutput": "Kompilácia VB6 zlyhala bez výstupu. Skontrolujte platnosť súboru projektu.",
     "Str.Vb6Toolchain.CompilationTimedOut": "HexIDE zastavilo zostavovanie VB6 po 180 sekundách. vb6.exe možno čakalo na dialógové okno.",

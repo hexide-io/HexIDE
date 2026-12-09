@@ -97,7 +97,8 @@ public class Vb6ToolchainDiagnosticsTests
         private StubbedBuild(ILspClient lsp, IWindowManager windows, ILocalizationService localization, StubbedCompiler compiler,
             CodeTrust? trust)
             : base(lsp, Substitute.For<IEventBus>(), windows, localization, trust ?? new CodeTrust(windows, localization, _ => false),
-                new HexIDE.Debugging.ProjectRunRecords(), TestMakers.Vb6WithMaker(Path.GetTempPath(), compiler), new HexIDE.Projects.NetworkOutputConsent()) =>
+                new HexIDE.Debugging.ProjectRunRecords(), TestMakers.Vb6WithMaker(Path.GetTempPath(), compiler), new HexIDE.Projects.NetworkOutputConsent(),
+                TestMakers.OwnFiles) =>
             this.compiler = compiler;
 
         /// <summary>How many times vb6.exe would have been started.</summary>

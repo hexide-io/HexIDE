@@ -37,7 +37,8 @@ As of `upstream/main` at 7ae689d. The code is `IDE/HexIDE/IDE/Vb6ToolchainServic
 - **Finding VB6:** the `VB6_EXE` environment variable, else the first of four standard install paths. There is
   no setting in the UI.
 - **Running it:** always `/make "<project>.vbp" /out "<temp log>"`, with a 180-second limit after which the
-  process tree is killed. It builds the files as last saved, not the editor's contents (#749).
+  process tree is killed. With anything unsaved, it builds a copy of the project file written beside it, holding
+  the editor's contents, except for an `AutoIncrementVer=1` project, which builds the saved files (#749).
 - **On success:** nothing is shown. VB6's "Build of 'x.exe' succeeded." is discarded.
 - **On failure:** the parser expects the Visual C++ shape `path(N) : error …`, but VB6 writes
   `Compile Error in File '<path>', Line <N> : <message>` (#477). So every failure used to fall through to a modal
@@ -234,7 +235,7 @@ It replaces executables in Program Files that every VB6 build runs, so it must:
 - #48: the disabled Project Properties tabs.
 - #477, #376, #968: parsing VB6's compile errors.
 - #451: nowhere to read a diagnostic's message.
-- #749: builds use the last saved files.
+- #749: an `AutoIncrementVer=1` project with unsaved work still builds its saved files.
 - #842: the oracle builds native code where the IDE runs p-code.
 
 ## Sources

@@ -108,6 +108,7 @@
     "Str.Vb6Toolchain.PreviousOutputKept": "{0} ist möglicherweise beschädigt. Die vorherige Version wird als {1} aufbewahrt.",
     "Str.Vb6Toolchain.Vb6NotFound": "VB6.EXE wurde nicht gefunden. Installieren Sie VB6 am Standardspeicherort oder legen Sie die Umgebungsvariable VB6_EXE fest.",
     "Str.Vb6Toolchain.BuildFailedTitle": "Erstellung fehlgeschlagen",
+    "Str.Vb6Toolchain.AutoIncrementBuildsSaved": "{0} erhöht bei jeder Erstellung seine Versionsnummer, daher erstellt VB6 es aus den gespeicherten Dateien, ohne diese nicht gespeicherten Änderungen: {1}\n\nAus den gespeicherten Dateien erstellen?",
     "Str.Vb6Toolchain.ProjectNotSaved": "Das Projekt muss auf der Festplatte gespeichert werden, bevor es mit VB6 kompiliert werden kann.",
     "Str.Vb6Toolchain.CompilationFailedNoOutput": "VB6-Kompilierung fehlgeschlagen ohne Ausgabe. Prüfen Sie, ob die Projektdatei gültig ist.",
     "Str.Vb6Toolchain.CompilationTimedOut": "HexIDE hat den VB6-Build nach 180 Sekunden gestoppt. vb6.exe hat möglicherweise auf einen Dialog gewartet.",

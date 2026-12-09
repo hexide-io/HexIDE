@@ -108,6 +108,7 @@
     "Str.Vb6Toolchain.PreviousOutputKept": "A(z) {0} sérült lehet. Az előző verzió {1} néven van megőrizve.",
     "Str.Vb6Toolchain.Vb6NotFound": "A VB6.EXE nem található. Telepítse a VB6-ot az alapértelmezett helyre, vagy állítsa be a VB6_EXE környezeti változót.",
     "Str.Vb6Toolchain.BuildFailedTitle": "Sikertelen fordítás",
+    "Str.Vb6Toolchain.AutoIncrementBuildsSaved": "A(z) {0} minden fordításkor növeli a verziószámát, ezért a VB6 a mentett fájlokból fordítja, a következő nem mentett módosítások nélkül: {1}\n\nFordítás a mentett fájlokból?",
     "Str.Vb6Toolchain.ProjectNotSaved": "A VB6-tal történő fordítás előtt a projektet lemezre kell menteni.",
     "Str.Vb6Toolchain.CompilationFailedNoOutput": "A VB6-fordítás kimenet nélkül meghiúsult. Ellenőrizze a projektfájl érvényességét.",
     "Str.Vb6Toolchain.CompilationTimedOut": "A HexIDE 180 másodperc után leállította a VB6 fordítását. Lehet, hogy a vb6.exe egy párbeszédablakra várt.",
