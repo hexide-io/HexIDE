@@ -5,7 +5,7 @@ using HexIDE;
 
 namespace HexIDE.Tests.ViewModels;
 
-public class DockFactoryWiringTests : CompositionTestBase
+public class DockFactoryWiringTests : IdeCompositionTestBase
 {
     [Fact]
     public void ApplicationComposition_RegistersEveryLayoutToolByIdentity()

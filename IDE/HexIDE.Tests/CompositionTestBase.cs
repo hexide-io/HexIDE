@@ -61,3 +61,31 @@ public abstract class CompositionTestBase : IAsyncDisposable
         GC.SuppressFinalize(this);
     }
 }
+
+/// <summary>
+/// The IDE composed as HexIDE.Desktop composes it with no provider installed (#6088): no run engine, project type or
+/// language server of the Basic provider's. A test of the IDE alone derives from this, not from
+/// <see cref="CompositionTestBase"/>, which adds the provider (#3663).
+/// </summary>
+/// <remarks>
+/// A sibling of <see cref="CompositionTestBase"/>, not its base: <c>ProviderTestSortTests</c> doesn't follow a virtual
+/// override, so a base whose <c>Composition</c> the provider's class overrode would hide the provider from the sort.
+/// xUnit awaits it after each test, as it does <see cref="CompositionTestBase"/> (#2588).
+/// </remarks>
+public abstract class IdeCompositionTestBase : IAsyncDisposable
+{
+    private DISetup? composition;
+    private readonly IRunningProgram programBefore = RunningProgram.Current;
+    private readonly Action<string>? writtenHandlersBefore = RunningProgram.WrittenHandlers;
+
+    protected DISetup Composition => composition ??= new DISetup();
+
+    public virtual async ValueTask DisposeAsync()
+    {
+        if (composition is not null)
+            await composition.LspClient.DisposeAsync();
+        RunningProgram.Current = programBefore;
+        RunningProgram.WrittenHandlers = writtenHandlersBefore;
+        GC.SuppressFinalize(this);
+    }
+}

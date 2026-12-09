@@ -14,7 +14,7 @@ namespace HexIDE.Tests.DebugAdapter;
 /// Runs, until the project has a choice. The menu lists each launch and the interpreter when offered, with what F5 runs
 /// checked. Built only as the Run menu opens.
 /// </summary>
-public class RunWithMenuTests : CompositionTestBase
+public class RunWithMenuTests : IdeCompositionTestBase
 {
     private static AddinDebugLaunch Launch(string title, Func<AddinProjectInfo, bool>? claims = null) => new(title)
     {
