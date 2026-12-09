@@ -99,6 +99,41 @@ A WMF (W1) and an EMF (E1) were each assigned over an icon picture.
 
 So a saved WMF's header carries its size in twips, the intermediate the size rule uses.
 
+**The bytes**, so a test can pin them. VB6's output was the same from native code and p-code.
+
+<details><summary>W1.WMF, the input, 126 bytes</summary>
+
+```
+d7 cd c6 9a 00 00 00 00 00 00 e8 03 f4 01 e8 03 00 00 00 00 e5 56 01 00 09 00 00 03 34 00 00 00
+02 00 08 00 00 00 00 00 05 00 00 00 0b 02 00 00 00 00 05 00 00 00 0c 02 f4 01 e8 03 07 00 00 00
+fc 02 00 00 ff 00 00 00 00 00 08 00 00 00 fa 02 05 00 00 00 00 00 00 00 00 00 04 00 00 00 2d 01
+00 00 04 00 00 00 2d 01 01 00 07 00 00 00 1b 04 f4 01 e8 03 00 00 00 00 03 00 00 00 00 00
+```
+
+</details>
+<details><summary>P4, what SavePicture wrote for it, 126 bytes</summary>
+
+```
+d7 cd c6 9a 00 00 00 00 00 00 a0 05 d0 02 a0 05 00 00 00 00 c1 55 01 00 09 00 00 03 34 00 00 00
+02 00 08 00 00 00 00 00 05 00 00 00 0b 02 00 00 00 00 05 00 00 00 0c 02 f4 01 e8 03 07 00 00 00
+fc 02 00 00 ff 00 00 00 00 00 08 00 00 00 fa 02 05 00 00 00 00 00 00 00 00 00 04 00 00 00 2d 01
+00 00 04 00 00 00 2d 01 01 00 07 00 00 00 1b 04 f4 01 e8 03 00 00 00 00 03 00 00 00 00 00
+```
+
+</details>
+<details><summary>E1.EMF, the input, which SavePicture wrote back unchanged, 180 bytes</summary>
+
+```
+01 00 00 00 58 00 00 00 00 00 00 00 00 00 00 00 50 00 00 00 28 00 00 00 00 00 00 00 00 00 00 00
+ec 09 00 00 f6 04 00 00 20 45 4d 46 00 00 01 00 b4 00 00 00 06 00 00 00 02 00 00 00 00 00 00 00
+00 00 00 00 00 00 00 00 00 04 00 00 00 03 00 00 40 01 00 00 f0 00 00 00 27 00 00 00 18 00 00 00
+01 00 00 00 00 00 00 00 ff 00 00 00 00 00 00 00 25 00 00 00 0c 00 00 00 01 00 00 00 25 00 00 00
+0c 00 00 00 08 00 00 80 2b 00 00 00 18 00 00 00 00 00 00 00 00 00 00 00 51 00 00 00 29 00 00 00
+0e 00 00 00 14 00 00 00 00 00 00 00 10 00 00 00 14 00 00 00
+```
+
+</details>
+
 ### What a metafile picture draws: measured, not explained
 
 Each picture was given to the `Picture` of a borderless 200-by-200-pixel AutoRedraw PictureBox, white, ScaleMode
