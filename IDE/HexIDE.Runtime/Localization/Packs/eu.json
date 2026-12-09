@@ -130,6 +130,8 @@
     "Str.ProjectLoad.FormFailedWithReason": "Ezin izan da {0} inprimakia kargatu: {1}",
     "Str.ProjectLoad.ParseFailed": "Ezin izan da inprimaki-fitxategia analizatu: {0}",
     "Str.ProjectLoad.InvalidForm": "Hau ez da baliozko inprimaki-fitxategia",
+    "Str.ProjectLoad.UserControlNestingLimit": "{0} ({1}) kontrolak HexIDEren UserControl habiaratze-muga gainditzen du ({2} maila). Hedapen-muga {3:N0} kontrol da.",
+    "Str.ProjectLoad.UserControlExpansionLimit": "{0} ({1}) kontrolak HexIDEren UserControl hedapen-muga gainditzen du ({3:N0} kontrol). Habiaratze-muga {2} maila da.",
     "Str.ProjectLoad.UnknownControl": "{1} kontrolaren {0} klasea ez da onartutako kontrol-klasea: ezezagun gisa mantendu da.",
     "Str.ProjectLoad.InvalidValue": "{1} fitxategiko {0} propietateak balio baliogabea zuen.",
     "Str.ProjectLoad.MissingOffset": "{1} fitxategiko {0} propietatea: ez da .frx desplazamendua aurkitu.",

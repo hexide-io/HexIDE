@@ -125,6 +125,8 @@
     "Str.ProjectLoad.FormFailedWithReason": "Impossible de charger la feuille {0} : {1}",
     "Str.ProjectLoad.ParseFailed": "Impossible d'analyser le fichier de feuille : {0}",
     "Str.ProjectLoad.InvalidForm": "Ce fichier n'est pas un fichier de feuille valide",
+    "Str.ProjectLoad.UserControlNestingLimit": "Le contrôle {0} ({1}) dépasse la limite d’imbrication des UserControl dans HexIDE, fixée à {2} niveaux. La limite d’expansion est de {3:N0} contrôles.",
+    "Str.ProjectLoad.UserControlExpansionLimit": "Le contrôle {0} ({1}) dépasse la limite d’expansion des UserControl dans HexIDE, fixée à {3:N0} contrôles. La limite d’imbrication est de {2} niveaux.",
     "Str.ProjectLoad.UnknownControl": "La classe {0} du contrôle {1} n'est pas une classe de contrôle prise en charge — conservée comme inconnue.",
     "Str.ProjectLoad.InvalidValue": "La propriété {0} dans {1} avait une valeur non valide.",
     "Str.ProjectLoad.MissingOffset": "Propriété {0} dans {1} : décalage dans le fichier .frx introuvable.",

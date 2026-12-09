@@ -16,6 +16,10 @@ public interface IFormFileReader
     /// <summary>The designer half of a UserControl's or PropertyPage's file, read as <see cref="ReadForm"/> reads a form.</summary>
     FormDefinition? ReadDesignerPart(ProjectDefinition project, string text, byte[]? companion, IDeserializeErrorSink problems);
 
+    /// <summary>Reread an existing module's designer when its identity matters to the format.</summary>
+    FormDefinition? ReadDesignerPart(ModuleDefinition module, string text, byte[]? companion, IDeserializeErrorSink problems) =>
+        ReadDesignerPart(module.Owner, text, companion, problems);
+
     /// <summary>The companion file that goes with this form's file, or null when a form of this kind has none.</summary>
     string? CompanionPath(string path);
 }

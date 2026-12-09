@@ -1,7 +1,9 @@
+using System;
 using System.Collections.Generic;
 using Avalonia.Controls;
 using HexIDE.Runtime.BuiltinControls;
 using HexIDE.Runtime.ProjectElements;
+using HexIDE.Runtime.Serialization;
 
 namespace HexIDE.Runtime.Components;
 
@@ -26,6 +28,27 @@ public class UserControlComponentClass : ComponentBaseClass
 
     public override string VBTypeName => _typeName;
 
+    internal FormDefinition Definition => _formPart;
+
+    internal bool ContainsDefinition(string typeName, FormDefinition? existing)
+    {
+        var visited = new HashSet<FormDefinition>(ReferenceEqualityComparer.Instance);
+        var pending = new Stack<UserControlComponentClass>();
+        pending.Push(this);
+        while (pending.TryPop(out var control))
+        {
+            if (control.VBTypeName.Equals(typeName, StringComparison.OrdinalIgnoreCase)
+                || ReferenceEquals(control._formPart, existing))
+                return true;
+            if (!visited.Add(control._formPart))
+                continue;
+            foreach (var component in control._formPart.Components)
+                if (component.BaseClass is UserControlComponentClass child)
+                    pending.Push(child);
+        }
+        return false;
+    }
+
     internal bool Setting(string name, bool fallback = false) =>
         AvaloniaInterop.UserControlMembers.Setting(
             _formPart.Components.First(c => c.BaseClass is FormComponentClass), name, fallback);
@@ -33,7 +56,13 @@ public class UserControlComponentClass : ComponentBaseClass
 
     // A UserControl whose .ctl saves Enabled = False is disabled where it is placed, and so is what it holds (measured,
     // #1101).
-    protected override Control InstantiateInternal(ComponentInstance instance)
+    protected override Control InstantiateInternal(ComponentInstance instance) => Instantiate(instance, showDefinition: true);
+
+    // Attach builds the running contents. Building designer contents first would expand the same controls twice.
+    internal Control InstantiateForRuntime(ComponentInstance instance) =>
+        ApplyInstanceProperties(instance, Instantiate(instance, showDefinition: false));
+
+    private Control Instantiate(ComponentInstance instance, bool showDefinition)
     {
         var root = _formPart.Components.First(c => c.BaseClass is FormComponentClass);
         var keys = root.UnknownRawProperties.FirstOrDefault(p => p.Name.Equals("AccessKeys", System.StringComparison.OrdinalIgnoreCase));
@@ -41,7 +70,10 @@ public class UserControlComponentClass : ComponentBaseClass
         var first = line.IndexOf('"');
         var last = line.LastIndexOf('"');
         var accessKeys = first >= 0 && last > first ? line[(first + 1)..last] : "";
-        var control = new VBUserControl(VBLoader.SpawnComponentsForDesigner(_formPart, _registry), accessKeys, _formPart, instance.UnknownRawProperties.ToArray());
+        var contents = showDefinition && !root.GetPropertyOrDefault(FormDeserializer.UserControlExpansionBlockedOnRereadProperty)
+            ? VBLoader.SpawnComponentsForDesigner(_formPart, _registry)
+            : new Canvas { ClipToBounds = true };
+        var control = new VBUserControl(contents, accessKeys, _formPart, instance.UnknownRawProperties.ToArray());
         control.IsEnabled = root.GetPropertyOrDefault(VBProperties.EnabledProperty);
         AvaloniaInterop.UserControlMembers.Register(control, root);
         return control;

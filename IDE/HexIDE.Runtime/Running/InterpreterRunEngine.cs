@@ -108,7 +108,7 @@ public sealed class InterpreterRunEngine : IRunEngine, IDesignerRunEngine, IDisp
         catch (NotImplementedException e)
         {
             preview?.Close();
-            return e.Message;
+            return e is UserControlExpansion.RunRefusal limit ? limit.Localized(programHost) : e.Message;
         }
         catch
         {
@@ -340,8 +340,9 @@ public sealed class InterpreterRunEngine : IRunEngine, IDesignerRunEngine, IDisp
         _ => DescribeFault(e),
     };
 
-    private string DescribeFault(Exception e) =>
-        RunErrorText.ForFault(e is MDIFormRunRefusal mdi
+    private string DescribeFault(Exception e) => e is UserControlExpansion.RunRefusal limit
+        ? RunErrorText.ForFault(e, programHost.NotImplementedYet, limit.Localized(programHost))
+        : RunErrorText.ForFault(e is MDIFormRunRefusal mdi
             ? new NotImplementedException(mdi.Feature is { } feature ? $"{feature} (#5313)" : programHost.MDIFormNotImplemented, e)
             : e, programHost.NotImplementedYet);
 

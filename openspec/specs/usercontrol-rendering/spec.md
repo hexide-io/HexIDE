@@ -238,11 +238,26 @@ during Load of an array element. Measured in VB6 SP6 native and p-code in
 
 ### Requirement: A project UserControl SHALL run the placed UserControls it contains
 
-At run time, a UserControl with resolved project UserControls inside it SHALL start them after its
+At run time, a UserControl containing project UserControls SHALL start them after its
 Initialize and before its ReadProperties. Each inner control SHALL run Initialize, ReadProperties and
 Resize before its events connect to the outer instance. The outer control SHALL receive subsequent
 events synchronously in its `<name>_<event>` handlers, with an array element's Integer Index first.
 Measured in VB6 SP6 native and p-code in [#6584](https://github.com/hexide-io/HexIDE/issues/6584).
+
+#### Scenario: A saved project contains nested UserControls
+- **WHEN** the project is opened, or the outer `.ctl` is read again in the IDE
+- **THEN** the placement SHALL use the inner control's definition regardless of `.vbp` order
+- **AND** a placement that would close a cycle SHALL be carried for save and refused at run time
+
+#### Scenario: A saved placement exceeds HexIDE's cross-file limits
+- **WHEN** a form or UserControl is read or reread
+- **THEN** a UserControl type SHALL be at most 24 UserControl levels tall, including its own level
+- **AND** each form or UserControl SHALL admit at most 10,000 controls made by expanding project UserControls, counting each copy and the controls it contains
+- **AND** rereading a `.ctl` in place SHALL account for its placements in already loaded forms and UserControls
+- **AND** each placement beyond either limit SHALL be carried for save and refused at run time
+- **AND** when a reread's ordinary controls alone exceed the budget of an existing ancestor, the reread SHALL keep those controls and the runtime SHALL refuse the oversized expansion
+
+These are HexIDE's limits. VB6's limits across files are unmeasured ([#6584](https://github.com/hexide-io/HexIDE/issues/6584)).
 
 #### Scenario: The outer control loads and shows
 - **WHEN** the outer control calls an inner control from ReadProperties

@@ -125,6 +125,8 @@
     "Str.ProjectLoad.FormFailedWithReason": "폼 {0}을(를) 불러오지 못했습니다: {1}",
     "Str.ProjectLoad.ParseFailed": "폼 파일을 구문 분석하지 못했습니다: {0}",
     "Str.ProjectLoad.InvalidForm": "유효한 폼 파일이 아닙니다",
+    "Str.ProjectLoad.UserControlNestingLimit": "컨트롤 {0}({1})이(가) HexIDE의 UserControl 중첩 한도인 {2}단계를 초과합니다. 확장 한도는 컨트롤 {3:N0}개입니다.",
+    "Str.ProjectLoad.UserControlExpansionLimit": "컨트롤 {0}({1})이(가) HexIDE의 UserControl 확장 한도인 컨트롤 {3:N0}개를 초과합니다. 중첩 한도는 {2}단계입니다.",
     "Str.ProjectLoad.UnknownControl": "컨트롤 {1}의 클래스 {0}은(는) 지원되는 컨트롤 클래스가 아닙니다 — 알 수 없는 클래스로 보존되었습니다.",
     "Str.ProjectLoad.InvalidValue": "{1}의 속성 {0}에 잘못된 값이 있었습니다.",
     "Str.ProjectLoad.MissingOffset": "{1}의 속성 {0}: .frx 오프셋을 찾을 수 없습니다.",

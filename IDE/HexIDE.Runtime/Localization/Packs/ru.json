@@ -125,6 +125,8 @@
     "Str.ProjectLoad.FormFailedWithReason": "Не удалось загрузить форму {0}: {1}",
     "Str.ProjectLoad.ParseFailed": "Не удалось разобрать файл формы: {0}",
     "Str.ProjectLoad.InvalidForm": "Этот файл не является допустимым файлом формы",
+    "Str.ProjectLoad.UserControlNestingLimit": "Элемент управления {0} ({1}) превышает установленный в HexIDE предел вложенности UserControl ({2} уровня). Предел развёртывания — {3:N0} элементов управления.",
+    "Str.ProjectLoad.UserControlExpansionLimit": "Элемент управления {0} ({1}) превышает установленный в HexIDE предел развёртывания UserControl ({3:N0} элементов управления). Предел вложенности — {2} уровня.",
     "Str.ProjectLoad.UnknownControl": "Класс {0} элемента управления {1} не поддерживается — сохранён как неизвестный.",
     "Str.ProjectLoad.InvalidValue": "Свойство {0} в {1} имело недопустимое значение.",
     "Str.ProjectLoad.MissingOffset": "Свойство {0} в {1}: смещение в .frx не найдено.",

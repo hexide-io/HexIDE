@@ -125,6 +125,8 @@
     "Str.ProjectLoad.FormFailedWithReason": "Lomakkeen {0} lataaminen epäonnistui: {1}",
     "Str.ProjectLoad.ParseFailed": "Lomaketiedoston jäsentäminen epäonnistui: {0}",
     "Str.ProjectLoad.InvalidForm": "Tämä ei ole kelvollinen lomaketiedosto",
+    "Str.ProjectLoad.UserControlNestingLimit": "Ohjausobjekti {0} ({1}) ylittää HexIDEn UserControl-ohjausobjektien sisäkkäisyysrajan ({2} tasoa). Laajennusraja on {3:N0} ohjausobjektia.",
+    "Str.ProjectLoad.UserControlExpansionLimit": "Ohjausobjekti {0} ({1}) ylittää HexIDEn UserControl-ohjausobjektien laajennusrajan ({3:N0} ohjausobjektia). Sisäkkäisyysraja on {2} tasoa.",
     "Str.ProjectLoad.UnknownControl": "Ohjausobjektin {1} luokka {0} ei ole tuettu ohjausobjektiluokka — säilytetty tuntemattomana.",
     "Str.ProjectLoad.InvalidValue": "Ominaisuuden {0} arvo kohteessa {1} oli virheellinen.",
     "Str.ProjectLoad.MissingOffset": "Ominaisuus {0} kohteessa {1}: siirtymää .frx-tiedostossa ei löytynyt.",

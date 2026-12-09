@@ -73,7 +73,7 @@ public sealed class ProjectLoader
         Vb6TextEncoding projectEncoding, bool projectByteForByte, IDeserializeErrorSink errorSink)
     {
         var projectDeserializer = new ProjectDeserializer();
-        var formDeserializer = new FormDeserializer();
+        var formDeserializer = new FormDeserializer(new UserControlExpansion());
         var readByteForByte = new List<string>();
         var projectDir = Path.GetDirectoryName(projectPath)!;
 
@@ -88,66 +88,7 @@ public sealed class ProjectLoader
         project.TextEncoding = projectEncoding;
 
         // Pass 1: .ctl files — load UserControls first so FormParts are available when building the registry
-        for (var index = 0; index < serializedProject.RelativeModulePaths.Count; index++)
-        {
-            var (moduleName, modulePath, moduleKind) = serializedProject.RelativeModulePaths[index];
-            if (moduleKind != ModuleKind.UserControl)
-                continue;
-
-            try
-            {
-                var moduleAbsolutePath = Vb6ProjectPaths.ResolveMemberPath(projectDir, modulePath);
-                if (moduleAbsolutePath is not null && Refused(modulePath, moduleAbsolutePath, projectDir, errorSink))
-                {
-                    project.PreserveItemLine(ItemLineFor(moduleKind, moduleName, modulePath), serializedProject.ModuleLineSlots[index]);
-                    continue;
-                }
-                if (moduleAbsolutePath is null || !FileExists(moduleAbsolutePath))
-                {
-                    errorSink.LogError("Str.ProjectLoad.MemberNotFound", "Project file not found: {0}", modulePath);
-                    project.PreserveItemLine(ItemLineFor(moduleKind, moduleName, modulePath), serializedProject.ModuleLineSlots[index]);
-                    continue;
-                }
-                var module = new ModuleDefinition(project, moduleName, moduleKind);
-                module.AbsolutePath = moduleAbsolutePath;
-                LoadedMemberPaths.Remember(module, modulePath, moduleAbsolutePath, projectDir);
-                var (moduleSource, _, moduleEncoding, moduleByteForByte) = await ReadSourceAsync(moduleAbsolutePath, ProjectEncodingRecords.Read(serializedProject.ExtensionTail, modulePath));
-                module.TextEncoding = moduleEncoding;
-                var ctxBlobs = await LoadCompanionBlobs(moduleAbsolutePath, projectDir, errorSink, moduleSource);
-                var formPart = formDeserializer.Deserialize(project, moduleSource, errorSink, ctxBlobs);
-                if (formPart != null)
-                {
-                    formPart.AbsolutePath = moduleAbsolutePath;
-                    module.UpdateFormPart(formPart);
-                    TakeDesignerName(module, formPart);
-                    // Body only. FormSerializer regenerates the Begin..End header and then appends Code
-                    // verbatim, so storing the whole file here emits the header twice on every save.
-                    module.UpdateCode(formPart.Code);
-                }
-                else
-                {
-                    // Unparseable .ctl: keep it verbatim so a save round-trips it unchanged (SaveModule
-                    // falls through to the header-less branch when FormPart is null).
-                    module.UpdateCode(moduleSource);
-                }
-                project.AddModule(module);
-                // Only once it has joined: a notice that the file will save back unchanged is untrue of a
-                // member that then failed to load.
-                if (moduleByteForByte)
-                    readByteForByte.Add(modulePath);
-            }
-            catch (Exception ex)
-            {
-                Log.Error(ex, "Failed to load module {ModulePath}", modulePath);
-                if (ex is NotARegularFileException)
-                    errorSink.LogError("Str.ProjectLoad.NotARegularFile", "{0} wasn't opened, because it isn't an ordinary file: it's a device, a pipe or the like.", modulePath);
-                else
-                    errorSink.LogError("Str.ProjectLoad.ModuleFailed", "Failed to load module {0}: {1}", modulePath, ex.Message);
-                // Kept, as a missing file's line is. Not loaded, so a save cannot write its file; dropping the
-                // line would have the next Save Project remove the member from the project instead.
-                project.PreserveItemLine(ItemLineFor(moduleKind, moduleName, modulePath), serializedProject.ModuleLineSlots[index]);
-            }
-        }
+        await LoadUserControls(project, serializedProject, projectDir, errorSink, readByteForByte, formDeserializer);
 
         var userControlRegistry = BuildUserControlRegistry(project);
 
@@ -366,6 +307,140 @@ public sealed class ProjectLoader
         project.VbaBitness = ProjectEncodingRecords.ReadBitness(serializedProject.ExtensionTail);
 
         return new Result(project, serializedProject, readByteForByte, projectBytes);
+    }
+
+    private sealed record UserControlFile(int Index, ModuleDefinition Module, string TypeName, string Source,
+        FormDeserializer.ParsedForm? Parsed, IReadOnlyDictionary<int, byte[]>? Companion, bool ByteForByte);
+
+    private async Task LoadUserControls(ProjectDefinition project, SerializedProject serializedProject, string projectDir,
+        IDeserializeErrorSink errorSink, List<string> readByteForByte, FormDeserializer formDeserializer)
+    {
+        var files = new List<UserControlFile>();
+        var byType = new Dictionary<string, UserControlFile>(StringComparer.OrdinalIgnoreCase);
+        for (var index = 0; index < serializedProject.RelativeModulePaths.Count; index++)
+        {
+            var (moduleName, modulePath, moduleKind) = serializedProject.RelativeModulePaths[index];
+            if (moduleKind != ModuleKind.UserControl)
+                continue;
+
+            try
+            {
+                var moduleAbsolutePath = Vb6ProjectPaths.ResolveMemberPath(projectDir, modulePath);
+                if (moduleAbsolutePath is not null && Refused(modulePath, moduleAbsolutePath, projectDir, errorSink))
+                {
+                    project.PreserveItemLine(ItemLineFor(moduleKind, moduleName, modulePath), serializedProject.ModuleLineSlots[index]);
+                    continue;
+                }
+                if (moduleAbsolutePath is null || !FileExists(moduleAbsolutePath))
+                {
+                    errorSink.LogError("Str.ProjectLoad.MemberNotFound", "Project file not found: {0}", modulePath);
+                    project.PreserveItemLine(ItemLineFor(moduleKind, moduleName, modulePath), serializedProject.ModuleLineSlots[index]);
+                    continue;
+                }
+                var module = new ModuleDefinition(project, moduleName, moduleKind);
+                module.AbsolutePath = moduleAbsolutePath;
+                LoadedMemberPaths.Remember(module, modulePath, moduleAbsolutePath, projectDir);
+                var (moduleSource, _, moduleEncoding, moduleByteForByte) = await ReadSourceAsync(moduleAbsolutePath, ProjectEncodingRecords.Read(serializedProject.ExtensionTail, modulePath));
+                module.TextEncoding = moduleEncoding;
+                var ctxBlobs = await LoadCompanionBlobs(moduleAbsolutePath, projectDir, errorSink, moduleSource);
+                var parsed = FormDeserializer.Parse(moduleSource, errorSink);
+                var typeName = $"{project.Name}.{parsed?.Root.Name ?? module.Name}";
+                var file = new UserControlFile(index, module, typeName, moduleSource, parsed, ctxBlobs, moduleByteForByte);
+                files.Add(file);
+                if (parsed is not null)
+                    byType[typeName] = file;
+            }
+            catch (Exception ex)
+            {
+                KeepFailedModule(index, ex);
+            }
+        }
+
+        // Read each definition on demand, keeping an explicit stack for chains chosen by the file.
+        // A dependency already being read has no class in the registry yet, so its placement is carried.
+        var registry = new Dictionary<string, ComponentBaseClass>(StringComparer.OrdinalIgnoreCase);
+        var started = new HashSet<int>();
+        var loaded = new HashSet<int>();
+        var pending = new Stack<(UserControlFile File, bool Build)>();
+        foreach (var file in files)
+        {
+            pending.Push((file, false));
+            while (pending.TryPop(out var item))
+            {
+                var member = item.File;
+                if (item.Build)
+                {
+                    Build(member);
+                    continue;
+                }
+                if (!started.Add(member.Index))
+                    continue;
+
+                pending.Push((member, true));
+                if (member.Parsed is { RootType: "VB.UserControl" } parsed)
+                    foreach (var dependency in FormDeserializer.PlacedProjectControlTypes(parsed, byType.ContainsKey).Reverse())
+                        pending.Push((byType[dependency], false));
+            }
+        }
+
+        // The project model and its writer still see the .vbp's order.
+        foreach (var file in files)
+        {
+            if (!loaded.Contains(file.Index))
+                continue;
+            project.AddModule(file.Module);
+            // Only once it has joined: a notice that the file will save back unchanged is untrue of a
+            // member that then failed to load.
+            if (file.ByteForByte)
+                readByteForByte.Add(serializedProject.RelativeModulePaths[file.Index].Path);
+        }
+
+        void Build(UserControlFile file)
+        {
+            var module = file.Module;
+            try
+            {
+                var formPart = file.Parsed is { } parsed
+                    ? formDeserializer.Deserialize(project, parsed, file.Source, errorSink, file.Companion,
+                        parsed.RootType == "VB.UserControl" ? registry : null)
+                    : null;
+                if (formPart != null)
+                {
+                    formPart.AbsolutePath = module.AbsolutePath;
+                    module.UpdateFormPart(formPart);
+                    TakeDesignerName(module, formPart);
+                    // Body only. FormSerializer regenerates the Begin..End header and then appends Code
+                    // verbatim, so storing the whole file here emits the header twice on every save.
+                    module.UpdateCode(formPart.Code);
+                }
+                else
+                {
+                    // Unparseable .ctl: keep it verbatim so a save round-trips it unchanged (SaveModule
+                    // falls through to the header-less branch when FormPart is null).
+                    module.UpdateCode(file.Source);
+                }
+                if (formPart is not null && ReferenceEquals(byType[file.TypeName], file))
+                    registry[file.TypeName] = UserControlComponentClass.ForModule(file.TypeName, formPart, registry);
+                loaded.Add(file.Index);
+            }
+            catch (Exception ex)
+            {
+                KeepFailedModule(file.Index, ex);
+            }
+        }
+
+        void KeepFailedModule(int index, Exception ex)
+        {
+            var (moduleName, modulePath, moduleKind) = serializedProject.RelativeModulePaths[index];
+            Log.Error(ex, "Failed to load module {ModulePath}", modulePath);
+            if (ex is NotARegularFileException)
+                errorSink.LogError("Str.ProjectLoad.NotARegularFile", "{0} wasn't opened, because it isn't an ordinary file: it's a device, a pipe or the like.", modulePath);
+            else
+                errorSink.LogError("Str.ProjectLoad.ModuleFailed", "Failed to load module {0}: {1}", modulePath, ex.Message);
+            // Kept, as a missing file's line is. Not loaded, so a save cannot write its file; dropping the
+            // line would have the next Save Project remove the member from the project instead.
+            project.PreserveItemLine(ItemLineFor(moduleKind, moduleName, modulePath), serializedProject.ModuleLineSlots[index]);
+        }
     }
 
     private async Task<(string Text, byte[] Bytes, Vb6TextEncoding Encoding, bool ByteForByte)> ReadSourceAsync(string path, Vb6TextEncoding? recorded)

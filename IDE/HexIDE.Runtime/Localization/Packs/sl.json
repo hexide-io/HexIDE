@@ -130,6 +130,8 @@
     "Str.ProjectLoad.FormFailedWithReason": "Obrazca {0} ni bilo mogoče naložiti: {1}",
     "Str.ProjectLoad.ParseFailed": "Datoteke obrazca ni bilo mogoče razčleniti: {0}",
     "Str.ProjectLoad.InvalidForm": "To ni veljavna datoteka obrazca",
+    "Str.ProjectLoad.UserControlNestingLimit": "Kontrolnik {0} ({1}) presega omejitev gnezdenja kontrolnikov UserControl v HexIDE ({2} ravni). Omejitev razširitve je {3:N0} kontrolnikov.",
+    "Str.ProjectLoad.UserControlExpansionLimit": "Kontrolnik {0} ({1}) presega omejitev razširitve kontrolnikov UserControl v HexIDE ({3:N0} kontrolnikov). Omejitev gnezdenja je {2} ravni.",
     "Str.ProjectLoad.UnknownControl": "Razred {0} kontrolnika {1} ni podprt razred kontrolnikov — ohranjen kot neznan.",
     "Str.ProjectLoad.InvalidValue": "Lastnost {0} v {1} je imela neveljavno vrednost.",
     "Str.ProjectLoad.MissingOffset": "Lastnost {0} v {1}: odmik v .frx ni bil najden.",

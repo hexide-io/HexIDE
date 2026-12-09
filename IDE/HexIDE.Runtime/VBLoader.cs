@@ -159,7 +159,7 @@ public class VBLoader
         }
 
         foreach (var component in TopLevelComponents(element))
-            PlaceComponentTree(component, canvas, canvas, element, OnPlaced, program?.Interpreter.BuiltIns.Files);
+            PlaceComponentTree(component, canvas, canvas, element, OnPlaced, program?.Interpreter.BuiltIns.Files, program);
 
         foreach (var block in element.UnknownChildSubtreeTexts)
             if (RuntimeControlBlock(block, "MSComCtl2.UpDown") is { } upDownBlock)
@@ -879,12 +879,16 @@ public class VBLoader
     /// place inside a Frame's clipped host; the model still records the container so the file round-trips.
     /// </param>
     private static void PlaceComponentTree(ComponentInstance component, Canvas host, Canvas formCanvas, FormDefinition form,
-        Action<ComponentInstance, Control, Canvas>? onPlaced = null, VbFiles? files = null)
+        Action<ComponentInstance, Control, Canvas>? onPlaced = null, VbFiles? files = null, VBProgram? program = null)
     {
         var componentClass = (ComponentBaseClass)component.BaseClass;
-        var control = componentClass is FileSystemListBoxComponentClass list && files is not null
-            ? list.InstantiateForRuntime(component, files)
-            : componentClass.Instantiate(component);
+        var control = componentClass switch
+        {
+            FileSystemListBoxComponentClass list when files is not null => list.InstantiateForRuntime(component, files),
+            UserControlComponentClass userControl when program is not null && program.Interpreter.Modules.TryGet(userControl.ClassName, out _) =>
+                userControl.InstantiateForRuntime(component),
+            _ => componentClass.Instantiate(component),
+        };
         if (control is VBImageList images)
             images.DrawingHandles = AvaloniaInterop.DrawingHandles.For(formCanvas);
         // A missing companion may leave no OleObjectBlob on the instance (#858).
@@ -952,7 +956,7 @@ public class VBLoader
         }
 
         foreach (var child in component.ContainedControls)
-            PlaceComponentTree(child, childHost, formCanvas, form, onPlaced, files);
+            PlaceComponentTree(child, childHost, formCanvas, form, onPlaced, files, program);
         if (control is VBSSTab tab)
             component.GetPropertyOrDefault(Components.InBox.SSTabSavedState.Property)?.PlacePages(tab);
     }
@@ -1040,18 +1044,28 @@ public class VBLoader
     /// </summary>
     private static void RefuseUnsupportedControls(FormDefinition element, ICollection<string> runtimeBlocks)
     {
-        var lines = new List<string>();
-        foreach (var block in element.UnknownChildSubtreeTexts)
-            if (!runtimeBlocks.Contains(block) && RuntimeControlBlock(block, "MSComCtl2.UpDown") is null
-                && RuntimeControlBlock(block, "MSComCtl2.FlatScrollBar") is null
-                && RuntimeControlBlock(block, "MSComCtl2.Animation") is null
-                && RuntimeControlBlock(block, "MSComCtl2.DTPicker") is null)
-                DescribeUncreatable(block, lines);
+        var lines = new List<(string Text, UserControlExpansion.Refusal? Expansion)>();
+        var carried = element.Components.SelectMany(component =>
+        {
+            var blocked = component.GetPropertyOrDefault(FormDeserializer.OverLimitUserControlBlocksProperty);
+            return component.PreservedChildSubtrees.Select(block => (Block: block,
+                Limit: blocked is not null && blocked.TryGetValue(block.DocumentOrder, out var reason) ? (UserControlExpansion.Limit?)reason : null));
+        }).OrderBy(item => item.Block.DocumentOrder);
+        foreach (var (block, limit) in carried)
+            // An over-limit project control is refused even when its type name matches an in-box runtime reader.
+            if (limit is not null || !runtimeBlocks.Contains(block.Text) && RuntimeControlBlock(block.Text, "MSComCtl2.UpDown") is null
+                && RuntimeControlBlock(block.Text, "MSComCtl2.FlatScrollBar") is null
+                && RuntimeControlBlock(block.Text, "MSComCtl2.Animation") is null
+                && RuntimeControlBlock(block.Text, "MSComCtl2.DTPicker") is null)
+                DescribeUncreatable(block.Text, lines, limit);
+        // A loaded .ctl can change in place. Recheck the current graph once at the form, before any recursive instantiation.
+        if (element.RootVBTypeName != "VB.UserControl" && new UserControlExpansion().FirstOverLimitPlacement(element) is { } refusal)
+            lines.Add((refusal.English, refusal));
         foreach (var component in element.Components)
         {
             if (component.BaseClass is ComponentBaseClass { RunTimeIssue: { } issue })
             {
-                lines.Add(UncreatableControl(component.BaseClass.VBTypeName, component.GetPropertyOrDefault(VBProperties.NameProperty), issue));
+                lines.Add((UncreatableControl(component.BaseClass.VBTypeName, component.GetPropertyOrDefault(VBProperties.NameProperty), issue), null));
                 continue;
             }
             foreach (var property in component.UnknownRawProperties)
@@ -1060,11 +1074,13 @@ public class VBLoader
                     var line = property.Lines.FirstOrDefault() ?? "";
                     var source = DesignTimeValue(line[(line.IndexOf('=') + 1)..].Trim());
                     var name = component.GetPropertyOrDefault(VBProperties.NameProperty);
-                    lines.Add($"HexIDE does not implement data binding: {name} has DataSource {source.Value}.");
+                    lines.Add(($"HexIDE does not implement data binding: {name} has DataSource {source.Value}.", null));
                 }
         }
+        if (lines.Any(line => line.Expansion is not null))
+            throw new UserControlExpansion.RunRefusal(lines);
         if (lines.Count > 0)
-            throw new NotImplementedException(string.Join("\n", lines.Distinct()));
+            throw new NotImplementedException(string.Join("\n", lines.Select(line => line.Text).Distinct()));
     }
 
     private static VBSerializedComponent? ImageComboBlock(string block)
@@ -1133,7 +1149,8 @@ public class VBLoader
     // Every control in a preserved block, from its Begin lines: the block's own, then each nested one. A control nested in
     // one can't be created either, even one HexIDE models, because the block is carried as text and nothing in it is read.
     // A control array's elements share a name, so they are named once.
-    private static void DescribeUncreatable(string block, List<string> lines)
+    private static void DescribeUncreatable(string block, List<(string Text, UserControlExpansion.Refusal? Expansion)> lines,
+        UserControlExpansion.Limit? limit)
     {
         (string Type, string Name)? outer = null;
         foreach (var raw in block.Split('\n'))
@@ -1145,7 +1162,13 @@ public class VBLoader
             var parts = line.Split(' ', StringSplitOptions.RemoveEmptyEntries);
             if (parts.Length < 3)
                 continue;
-            lines.Add(UncreatableControl(parts[1], parts[2], TrackingIssue(parts[1]), outer));
+            if (outer is null && limit is { } reason)
+            {
+                var refusal = new UserControlExpansion.Refusal(parts[2], parts[1], reason);
+                lines.Add((refusal.English, refusal));
+            }
+            else
+                lines.Add((UncreatableControl(parts[1], parts[2], TrackingIssue(parts[1]), outer), null));
             outer ??= (parts[1], parts[2]);
         }
     }
