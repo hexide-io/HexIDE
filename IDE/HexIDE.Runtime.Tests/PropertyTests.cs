@@ -43,6 +43,15 @@ public class PropertyTests : BaseVBTestFixture
         End Property
         """;
 
+    private const string OptionalVariantIndexedItemWithGetter = """
+        Public Property Get Item2(Optional i As Variant) As Long
+            Debug.Print IsMissing(i)
+        End Property
+        Public Property Let Item2(Optional i As Variant, ByVal v As Long)
+            Debug.Print IsMissing(i)
+        End Property
+        """;
+
     [Theory]
     [InlineData("o.Item = 5", 7)]
     [InlineData("o.Item(2) = 5", 2)]
@@ -128,21 +137,126 @@ public class PropertyTests : BaseVBTestFixture
             .WithMessage($"This indexed Property {accessor} assignment is not implemented (#177)");
     }
 
-    [Fact]
-    public async Task IndexedPropertyLet_WithMatchingGetStillRefuses()
+    // VB6 SP6 /make, late-bound rows in native code and p-code: https://github.com/hexide-io/HexIDE/issues/6633
+    // (oracle PR #6645).
+    [Theory]
+    [InlineData("o.Item(2) = 5")]
+    [InlineData("x.Item(2) = 5")]
+    [InlineData("CallByName x, \"Item\", VbLet, 2, 5")]
+    public async Task IndexedPropertyLet_WithMatchingGetBindsSuppliedIndex(string statement)
     {
-        var run = () => RunClasses("Dim o As New CItem\no.Item(2) = 5", ("CItem", OptionalIndexedItemWithGetter));
-        (await run.Should().ThrowAsync<NotImplementedException>())
-            .WithMessage("This indexed Property Let assignment is not implemented (#177)");
+        await RunItemAccess(statement, OptionalIndexedItemWithGetter);
+        AssertDebugLog([new Vb6Value(2L), new Vb6Value(5L)]);
+    }
+
+    [Theory]
+    [InlineData("o.Item = 5")]
+    [InlineData("x.Item = 5")]
+    [InlineData("CallByName x, \"Item\", VbLet, 5")]
+    public async Task IndexedPropertyLet_WithMatchingGetBindsOmittedIndex(string statement)
+    {
+        await RunItemAccess(statement, OptionalIndexedItemWithGetter);
+        AssertDebugLog([new Vb6Value(7L), new Vb6Value(5L)]);
+    }
+
+    [Theory]
+    [InlineData("o.Item", 7)]
+    [InlineData("x.Item", 7)]
+    [InlineData("CallByName(x, \"Item\", VbGet)", 7)]
+    [InlineData("o.Item(2)", 2)]
+    [InlineData("x.Item(2)", 2)]
+    public async Task IndexedPropertyGet_WithMatchingLetBindsItsOwnIndex(string expression, long expectedIndex)
+    {
+        await RunItemAccess($"Dim k As Long\nk = {expression}\nDebug.Print k", OptionalIndexedItemWithGetter);
+        AssertDebugLog([new Vb6Value(expectedIndex)]);
+    }
+
+    [Theory]
+    [InlineData("o.Item2 = 5", true)]
+    [InlineData("x.Item2 = 5", true)]
+    [InlineData("o.Item2(3) = 5", false)]
+    public async Task IndexedPropertyLet_WithMatchingGetBindsVariantIndex(string statement, bool missing)
+    {
+        await RunItemAccess(statement, OptionalVariantIndexedItemWithGetter);
+        AssertDebugLog([missing]);
     }
 
     [Fact]
-    public async Task IndexedPropertyLet_WithMatchingGetAndOmittedIndexKeepsExistingError()
+    public async Task IndexedPropertyGet_WithMatchingLetSeesMissingVariantIndex()
     {
-        var run = () => RunClasses("Dim o As New CItem\no.Item = 5", ("CItem", OptionalIndexedItemWithGetter));
-        (await run.Should().ThrowAsync<VBCompileErrorException>()).Which.Message.Should().Contain("Argument not optional: 'v'");
+        await RunItemAccess("Dim k As Long\nk = x.Item2", OptionalVariantIndexedItemWithGetter);
+        AssertDebugLog([true]);
+    }
+
+    [Theory]
+    [InlineData("Optional ByVal i As Long = 3", "Optional ByVal i As Long = 7", "o.Item = 5", 7)]
+    [InlineData("Optional ByVal i As Long", "Optional ByVal i As Long = 7", "o.Item = 5", 7)]
+    [InlineData("ByVal i As Long", "Optional ByVal i As Long = 7", "o.Item = 5", 7)]
+    [InlineData("ByVal i As Long", "Optional ByVal i As Long = 7", "o.Item(2) = 5", 2)]
+    [InlineData("Optional ByVal i As Long = 7", "ByVal i As Long", "o.Item(2) = 5", 2)]
+    public async Task IndexedPropertyLet_BindsItsOwnIndexWhenGetDiffers(
+        string getIndex, string letIndex, string statement, long expectedIndex)
+    {
+        await RunItemAccess(statement, ItemWithAccessors(getIndex, letIndex));
+        AssertDebugLog([new Vb6Value(expectedIndex)]);
+    }
+
+    [Fact]
+    public async Task IndexedPropertyGet_UsesItsOwnDefaultWhenLetDiffers()
+    {
+        await RunItemAccess("Dim k As Long\nk = o.Item\nDebug.Print k",
+            ItemWithAccessors("Optional ByVal i As Long = 3", "Optional ByVal i As Long = 7"));
+        AssertDebugLog([new Vb6Value(3L)]);
+    }
+
+    [Theory]
+    [InlineData("Optional ByVal i As Long = 7", "ByVal i As Long", "o.Item = 5", "v")]
+    [InlineData("ByVal i As Long", "Optional ByVal i As Long = 7", "Dim k As Long\nk = o.Item", "i")]
+    public async Task IndexedPropertyAccess_OmittedRequiredIndexKeepsExistingError(
+        string getIndex, string letIndex, string statement, string missingParameter)
+    {
+        var run = () => RunItemAccess(statement, ItemWithAccessors(getIndex, letIndex));
+        (await run.Should().ThrowAsync<VBCompileErrorException>()).Which.Message.Should()
+            .Contain($"Argument not optional: '{missingParameter}'");
         AssertDebugLog([]);
     }
+
+    [Fact]
+    public async Task IndexedPropertySet_WithMatchingGetKeepsExistingRefusals()
+    {
+        // #6633 leaves this unmeasured pair on HexIDE's existing paths.
+        const string accessors = """
+            Public Property Get Obj(Optional ByVal i As Long = 7) As Object
+            End Property
+            Public Property Set Obj(Optional ByVal i As Long = 7, ByVal v As Object)
+                Debug.Print i
+            End Property
+            """;
+        var withIndex = () => RunClasses("Dim o As New CItem\nSet o.Obj(2) = Nothing", ("CItem", accessors));
+        (await withIndex.Should().ThrowAsync<NotImplementedException>())
+            .WithMessage("This indexed Property Set assignment is not implemented (#177)");
+
+        var withoutIndex = () => RunClasses("Dim o As New CItem\nSet o.Obj = Nothing", ("CItem", accessors));
+        (await withoutIndex.Should().ThrowAsync<VBCompileErrorException>()).Which.Message.Should()
+            .Contain("Argument not optional: 'v'");
+        AssertDebugLog([]);
+    }
+
+    private Task RunItemAccess(string statement, string accessors) => RunClasses($$"""
+        Dim o As New CItem
+        Dim x As Object
+        Set x = o
+        {{statement}}
+        """, ("CItem", accessors));
+
+    private static string ItemWithAccessors(string getIndex, string letIndex) => $$"""
+        Public Property Get Item({{getIndex}}) As Long
+            Item = i
+        End Property
+        Public Property Let Item({{letIndex}}, ByVal v As Long)
+            Debug.Print i
+        End Property
+        """;
 
     [Theory]
     [InlineData("CItem")]

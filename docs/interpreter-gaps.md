@@ -280,8 +280,9 @@ translation: raise VB6's error number at run time instead of before it.
 - **Exposing a `Private Type` through a `Public` signature** — VB6 rejects at compile time a `Public`
   procedure whose parameter or return type is a `Private Type`. Deciding it means binding a signature to a
   declaration in another module without running either. The clearest true wall here.
-- **`Property Let`/`Set` agreeing with `Property Get`** — VB6 checks the accessors' parameter lists match.
-  Relates two declarations to each other; needs neither to execute.
+- **`Property Let`/`Set` declaration consistency with `Property Get`** — Checking index counts, index types
+  and value/return types relates two declarations to each other and needs neither to execute. The measured
+  class Get/Let pairs can differ in the index's Optional modifier or default ([#6633](https://github.com/hexide-io/HexIDE/issues/6633)).
 - **Interface conformance** (`Implements IFoo`) — **RESOLVED 2026-09-02 (#186); the reasoning below is why.**
   Deciding it *before the program runs* needs binding. **Checking it at all does not.** Both member tables are
   already collected by `PrePass`, so comparing them when a class is first instantiated is ordinary execution,
@@ -354,10 +355,14 @@ Now **Deferred**, with the real work named. None needs a bound AST; each is unim
 - **Parameterized `Property Let`/`Set`** dispatch on class instances with indexes before the assigned value
   ([#177 measurements](https://github.com/hexide-io/HexIDE/issues/177), native and p-code; oracle PR #4042).
   Standard-module indexed Let dispatches through the procedure binder (#977); standard-module indexed Set
-  remains unmeasured and refused. Mismatched accessor signatures run here but are refused at compile time
-  by VB6; the consistency diagnostic requires binding and is not implemented. One Optional index without
-  a matching Get runs on class stores and standard-module Let. An omitted index takes its default or is
+  remains unmeasured and refused. VB6 refuses the measured mismatches in index count, index type or value/return
+  type at compile time. HexIDE runs them because the consistency diagnostic requires binding. One Optional index
+  without a matching Get runs on class stores and standard-module Let. An omitted index takes its default or is
   Missing for a Variant without a default ([#6616 measurements](https://github.com/hexide-io/HexIDE/issues/6616)).
+  Class Let also runs beside a Get of the same name, with each accessor using its own index declaration, including
+  when their defaults or Optional modifiers differ ([#6633 measurements](https://github.com/hexide-io/HexIDE/issues/6633),
+  oracle PR #6645). Omitting a required index on an early-bound read or store raises the existing run-time
+  diagnostic. The corresponding late-bound errors and a class Set with an Optional index beside a Get are unmeasured.
   Class stores with a ParamArray index or multiple indexes including an Optional one remain refused.
   Parameterized default-member reads and writes run separately (#4606). A class's parameterized `Property Get` now
   passes its index arguments through the ordinary procedure binder (#741), including the surplus-argument
