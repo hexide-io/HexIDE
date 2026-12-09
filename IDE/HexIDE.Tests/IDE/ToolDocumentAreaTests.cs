@@ -3,7 +3,7 @@ using Dock.Model.Mvvm.Controls;
 
 namespace HexIDE.Tests.IDE;
 
-public class ToolDocumentAreaTests : CompositionTestBase
+public class ToolDocumentAreaTests : IdeCompositionTestBase
 {
     [AvaloniaTheory]
     [InlineData(0, false)]

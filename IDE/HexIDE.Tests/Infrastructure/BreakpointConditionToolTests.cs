@@ -9,7 +9,7 @@ using HexIDE.Runtime.Serialization;
 
 namespace HexIDE.Tests.Infrastructure;
 
-public class BreakpointConditionToolTests : CompositionTestBase
+public class BreakpointConditionToolTests : IdeCompositionTestBase
 {
     private sealed class Fixture : IDisposable
     {
