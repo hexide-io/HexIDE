@@ -368,6 +368,9 @@ OLEDropMode, TextRTF, the Font block
 
 - **Enabled and TextRTF are always written,** Enabled even at its default, True. The rest are written only when off
   their defaults. There is no `Text` line.
+  - **Corrected 2026-12-09 (#6582):** not `Enabled` on every save. VB6 writes `Enabled = -1 'True` for a box read
+    without the line, and drops it for a box read with it, so the line alternates between saves. See
+    [A RichTextBox's Enabled line alternates](a-richtextboxs-enabled-line-alternates.md#a-richtextboxs-enabled-line-alternates-from-save-to-save-2026-12-09-6582-ide-sp6).
 - **TextRTF goes to the `.frx`,** as `TextRTF = $"Form1.frx":0101`. The `$` marks a string held there. Each entry is a
   4-byte little-endian length and then the RTF's bytes, with no terminator.
 - **A TextRTF written inline,** as a quoted string, was read. VB6 moved it to the `.frx` when it saved.
