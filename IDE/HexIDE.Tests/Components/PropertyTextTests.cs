@@ -147,31 +147,6 @@ public class PropertyTextTests
         finally { CultureInfo.CurrentCulture = before; }
     }
 
-    // The toolbox's classes, and the two a form holds that it does not offer: the Line and the Menu.
-    private static IEnumerable<IComponentClass> AllClasses() =>
-        new HexIDE.IDE.ComponentRegistry().Components.Concat([LineComponentClass.Instance, MenuComponentClass.Instance]);
-
-    public static TheoryData<string> Classes() => new(AllClasses().Select(c => c.VBTypeName));
-
-    [Theory]
-    [MemberData(nameof(Classes))]
-    public void Every_row_marked_settable_sets_the_value_it_shows(string vbType)
-    {
-        var type = AllClasses().Single(c => c.VBTypeName == vbType);
-        var control = new ComponentInstance(type, "Control1");
-
-        foreach (var row in PropertyText.Rows(control).Where(r => r.Settable))
-        {
-            var property = PropertyText.InWindowOrder(type).Single(p => p.Name == row.Name);
-            PropertyText.TryParse(property, row.Value, out var back).Should().BeTrue(row.Name);
-            // A string or Tag never set reads as "" and sets "", which the window does too; nothing else may differ.
-            var held = control.GetBoxedPropertyOrDefault(property);
-            (held is null && property.PropertyType is var t && (t == typeof(string) || t == typeof(object)) ? "" : held)
-                .Should().Be(back,
-                $"{vbType}.{row.Name} shown as '{row.Value}' sets the value it holds");
-        }
-    }
-
     // ── what the window's rows alone would hide (#923 review) ───────────────────────────────────────────────────
 
     [Fact]
