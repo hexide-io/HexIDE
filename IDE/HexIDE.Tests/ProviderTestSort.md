@@ -36,7 +36,6 @@ A test that reaches the provider only at run time, through the application's com
 | `DebugAdapter/DebuggerCompositionTests.cs` | split |
 | `DebugAdapter/RunEngineSeamTests.cs` | split |
 | `DebugAdapter/RunFormIconTests.cs` | split |
-| `DebugAdapter/RunWithMenuTests.cs` | split |
 | `DebugAdapter/RunWithTests.cs` | split |
 | `IDE/CodePrefixEquivalenceTests.cs` | split |
 | `IDE/CodeTrustTests.cs` | split |
@@ -44,13 +43,11 @@ A test that reaches the provider only at run time, through the application's com
 | `IDE/FileWatcherServiceTests.cs` | split |
 | `IDE/HeaderRefresherTests.cs` | split |
 | `IDE/RecentlyClosedDocumentsTests.cs` | split |
-| `IDE/ToolDocumentAreaTests.cs` | split |
 | `IDE/UserFileWriteFailureTests.cs` | split |
 | `IDE/Vb6ToolchainDiagnosticsTests.cs` | split |
 | `IDE/Vb6ToolchainReplacementTests.cs` | split |
 | `InBoxRegistry.cs` | split |
 | `Infrastructure/ArchiveFileToolsTests.cs` | split |
-| `Infrastructure/BreakpointConditionToolTests.cs` | split |
 | `Infrastructure/ControlArrayIndexTests.cs` | split |
 | `Infrastructure/DesignPositionsTests.cs` | split |
 | `Infrastructure/DesignerLineMoveTests.cs` | split |
@@ -156,7 +153,6 @@ A test that reaches the provider only at run time, through the application's com
 | `ViewModels/DesignerLibraryControlTests.cs` | split |
 | `ViewModels/DesignerUndoLocalizationTests.cs` | split |
 | `ViewModels/DockFactoryTests.cs` | split |
-| `ViewModels/DockFactoryWiringTests.cs` | split |
 | `ViewModels/EventStubTests.cs` | split |
 | `ViewModels/FormProcedureBoxTests.cs` | split |
 | `ViewModels/GuardedFormattingTests.cs` | split |
