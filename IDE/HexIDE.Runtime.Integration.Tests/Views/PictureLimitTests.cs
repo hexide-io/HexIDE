@@ -280,7 +280,7 @@ public class PictureLimitTests
     }
 
     /// <summary>A picture as a .frx record holds it: a length, the StdPicture preamble, the image's length, the image.</summary>
-    private static byte[] Record(byte[] image) =>
+    internal static byte[] Record(byte[] image) =>
         [.. Le32(image.Length + 8), .. Le32(0x746c), .. Le32(image.Length), .. image];
 
     private static byte[] ImageListRecord(byte[] image) =>
@@ -311,7 +311,7 @@ public class PictureLimitTests
         return png;
     }
 
-    private static byte[] Jpeg(int width, int height)
+    internal static byte[] Jpeg(int width, int height)
     {
         var jpeg = Encoded(SKEncodedImageFormat.Jpeg);
         for (var i = 2; i < jpeg.Length - 9; i++)
@@ -325,7 +325,7 @@ public class PictureLimitTests
     }
 
     /// <summary>A GIF with a two-colour table and one frame of the given size at the screen's origin.</summary>
-    private static byte[] Gif(int screenWidth, int screenHeight, int frameWidth, int frameHeight) =>
+    internal static byte[] Gif(int screenWidth, int screenHeight, int frameWidth, int frameHeight) =>
     [
         .. "GIF89a"u8.ToArray(), .. Le16(screenWidth), .. Le16(screenHeight), 0x80, 0, 0, 0, 0, 0, 255, 255, 255,
         0x2C, .. Le16(0), .. Le16(0), .. Le16(frameWidth), .. Le16(frameHeight), 0,

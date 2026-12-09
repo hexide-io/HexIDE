@@ -79,12 +79,23 @@ public class VBPictureBox : TemplatedControl, IVBContainerControl
             // Validate before replacing the picture. Initial loading sets AutoSize afterwards (#922).
             var size = AutoSize ? PictureBoxComponentClass.AutoSizePixels(value, ClientBorderStyle) : null;
             SetValue(PictureDataProperty, value);
-            if (size is { } fitted)
-            {
-                Width = fitted.Width;
-                Height = fitted.Height;
-            }
+            ApplyAutoSize(size);
         }
+    }
+
+    internal void SetRuntimeAutoSize(bool value)
+    {
+        var size = value && !AutoSize ? PictureBoxComponentClass.AutoSizePixels(PictureData, ClientBorderStyle) : null;
+        AutoSize = value;
+        ApplyAutoSize(size);
+    }
+
+    private void ApplyAutoSize(Size? size)
+    {
+        if (size is not { } fitted)
+            return;
+        Width = fitted.Width;
+        Height = fitted.Height;
     }
 
     public IImage? Picture
