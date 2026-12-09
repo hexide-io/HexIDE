@@ -1443,7 +1443,12 @@ and [VB6 IDE save measurements](https://github.com/hexide-io/HexIDE/pull/5916) f
 ### Requirement: Missing saved size lines use measured VB6 load defaults
 
 On a twips `VB.Form` without outer geometry, the reader and writer SHALL supply the measured
-intrinsic defaults for each omitted `Width` or `Height` in twips, including within scaled containers.
+intrinsic defaults for omitted `Width` or `Height` lines in twips, including within scaled containers.
+For a Dropdown List ComboBox in MS Sans Serif 8.25 at normal weight without italics, they SHALL supply an
+omitted `Height` of 315 twips.
+For a DriveListBox, DirListBox or FileListBox in that font, they SHALL supply 1200 by 480 twips when both
+size lines are omitted. A plain, integral-height ListBox with an omitted `Height` SHALL also take its
+measured default in Small Fonts 6.75, 5.25 or 3.75, or Times New Roman 18.
 If either client dimension is absent on a sizable form (`BorderStyle` 2 or 5) with a title bar and no menu, they
 SHALL supply the default client rectangle, including for an MDI child. Other frames, a menu, a form with no title
 bar and a checkbox ListBox, whose VB6 values differ, retain their existing handling.
@@ -1463,7 +1468,8 @@ size lines follow the next requirement.
 - **THEN** the client rectangle holds and saves `ClientLeft = 120`, `ClientTop = 465`, `ClientWidth = 4560` and `ClientHeight = 3015`
 
 [VB6 IDE measurements in oracle PRs #6226](https://github.com/hexide-io/HexIDE/pull/6226),
-[#6236](https://github.com/hexide-io/HexIDE/pull/6236) and [#6244](https://github.com/hexide-io/HexIDE/pull/6244), [remaining cases #6229](https://github.com/hexide-io/HexIDE/issues/6229).
+[#6236](https://github.com/hexide-io/HexIDE/pull/6236), [#6244](https://github.com/hexide-io/HexIDE/pull/6244)
+and [#6628](https://github.com/hexide-io/HexIDE/pull/6628), [remaining cases #6229](https://github.com/hexide-io/HexIDE/issues/6229).
 
 ### Requirement: Damaged modelled property lines SHALL protect the original
 

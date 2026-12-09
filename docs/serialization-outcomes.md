@@ -93,11 +93,17 @@ When either client dimension is missing on a sizable `VB.Form` (`BorderStyle` 2 
 menu, the form loads and saves the whole default client rectangle, including on an MDI child. VB6 gave its other
 frames, a menu and a form with no title bar other values ([oracle PR #6247](https://github.com/hexide-io/HexIDE/pull/6247)),
 and those keep their existing handling, as does a checkbox ListBox (#6229). Intrinsic controls with measured defaults on such a form fill in
-each missing size independently even when the form's own size is present. These sizes are twips inside
+their measured missing sizes even when the form's own size is present. These sizes are twips inside
 scaled containers too. Other roots, outer geometry,
 non-twips form scales, unmeasured control sizes and omitted position lines retain their existing handling.
 [VB6 IDE measurements in oracle PRs #6226](https://github.com/hexide-io/HexIDE/pull/6226),
 [#6236](https://github.com/hexide-io/HexIDE/pull/6236) and [#6244](https://github.com/hexide-io/HexIDE/pull/6244), [remaining cases #6229](https://github.com/hexide-io/HexIDE/issues/6229).
+
+In MS Sans Serif 8.25 at normal weight without italics, a Dropdown List loads and saves an omitted `Height` as 315 twips.
+DriveListBox, DirListBox and FileListBox load and save 1200 by 480 twips in that font when both dimensions
+are omitted. The plain, integral-height ListBox now also fills an omitted `Height` in Small Fonts 6.75,
+5.25 and 3.75, and Times New Roman 18. [Oracle PR #6628](https://github.com/hexide-io/HexIDE/pull/6628),
+[correction #6644](https://github.com/hexide-io/HexIDE/pull/6644).
 
 ## Designer files declared as code modules
 

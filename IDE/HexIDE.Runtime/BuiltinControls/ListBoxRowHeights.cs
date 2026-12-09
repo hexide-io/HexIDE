@@ -5,32 +5,40 @@ namespace HexIDE.Runtime.BuiltinControls;
 
 internal static class ListBoxRowHeights
 {
+    private readonly record struct Metrics(string Font, double Size, int Row, bool HasMeasuredMissingHeight, bool HasMeasuredAddedHeight);
+
     // Inferred from measured Controls.Add heights: docs/vb6-fidelity-oracle/controls-add-and-controls-remove.md.
-    private static readonly (string Font, double Size, int Row, bool HasMeasuredDefaultHeight)[] Rows =
+    private static readonly Metrics[] Rows =
     [
-        ("MS Sans Serif", 8.25, 13, true), ("MS Sans Serif", 9.75, 16, true), ("MS Sans Serif", 12, 20, true), ("MS Sans Serif", 13.5, 24, true),
-        ("Microsoft Sans Serif", 8.25, 13, true), ("Tahoma", 8.25, 13, true), ("Tahoma", 9.75, 16, true), ("Verdana", 8.25, 13, true),
-        ("Arial", 8.25, 14, true), ("Arial", 9.75, 16, true), ("Arial", 12, 18, true), ("Times New Roman", 12, 19, true),
-        ("Courier New", 9.75, 16, true), ("Segoe UI", 9, 15, true),
-        // #6540 (oracle PR #6518) measured a supplied Height. Defaults for an omitted Height or Controls.Add are unmeasured.
-        ("Small Fonts", 6.75, 11, false), ("Small Fonts", 5.25, 8, false), ("Small Fonts", 3.75, 6, false),
-        ("Times New Roman", 18, 27, false),
+        new("MS Sans Serif", 8.25, 13, true, true), new("MS Sans Serif", 9.75, 16, true, true),
+        new("MS Sans Serif", 12, 20, true, true), new("MS Sans Serif", 13.5, 24, true, true),
+        new("Microsoft Sans Serif", 8.25, 13, true, true), new("Tahoma", 8.25, 13, true, true),
+        new("Tahoma", 9.75, 16, true, true), new("Verdana", 8.25, 13, true, true),
+        new("Arial", 8.25, 14, true, true), new("Arial", 9.75, 16, true, true),
+        new("Arial", 12, 18, true, true), new("Times New Roman", 12, 19, true, true),
+        new("Courier New", 9.75, 16, true, true), new("Segoe UI", 9, 15, true, true),
+        // #6540 (oracle PR #6518) measured a supplied Height. Oracle PR #6628 measured an omitted Height. Controls.Add is unmeasured.
+        new("Small Fonts", 6.75, 11, true, false), new("Small Fonts", 5.25, 8, true, false), new("Small Fonts", 3.75, 6, true, false),
+        new("Times New Roman", 18, 27, true, false),
     ];
 
-    internal static int? Find(VBFont? font, bool requireMeasuredDefaultHeight = false)
+    internal static int? Find(VBFont? font) => FindMetrics(font)?.Row;
+
+    private static Metrics? FindMetrics(VBFont? font)
     {
-        foreach (var (name, size, row, hasMeasuredDefaultHeight) in Rows)
-            if ((!requireMeasuredDefaultHeight || hasMeasuredDefaultHeight) && font is { } f
-                && string.Equals(f.FontFamilyName, name, StringComparison.OrdinalIgnoreCase) && Math.Abs(f.Size - size) < 0.01)
-                return row;
+        foreach (var metrics in Rows)
+            if (font is { } f && string.Equals(f.FontFamilyName, metrics.Font, StringComparison.OrdinalIgnoreCase)
+                && Math.Abs(f.Size - metrics.Size) < 0.01)
+                return metrics;
         return null;
     }
 
-    internal static double? DefaultHeightTwips(VBFont? font)
+    internal static double? DefaultHeightTwips(VBFont? font, bool forControlsAdd)
     {
-        if (Find(font, requireMeasuredDefaultHeight: true) is not { } row)
+        if (FindMetrics(font) is not { } metrics
+            || !(forControlsAdd ? metrics.HasMeasuredAddedHeight : metrics.HasMeasuredMissingHeight))
             return null;
-        double rowTwips = row * VBScaleModeExtensions.PixelToTwips;
+        double rowTwips = metrics.Row * VBScaleModeExtensions.PixelToTwips;
         return 60 + Math.Max(1, Math.Floor(420 / rowTwips)) * rowTwips;
     }
 
