@@ -91,8 +91,9 @@ internal static class OtherDialectRefusal
             if (text == "=" && (Is(start, "Dim") || Is(start, "Private") || Is(start, "Public")
                 || Is(start, "Static") || Is(start, "Global"))
                 && declarationType
-                && !tokens.Skip(start).Take(i - start).Any(t => new[] { "Const", "Sub", "Function", "Property", "Declare", "Event" }
-                    .Contains(t.Text, StringComparer.OrdinalIgnoreCase)))
+                && !tokens.Skip(start).Take(i - start).Any(t => t.Type is VB6Lexer.SUB or VB6Lexer.FUNCTION
+                    or VB6Lexer.PROPERTY_GET or VB6Lexer.PROPERTY_LET or VB6Lexer.PROPERTY_SET
+                    or VB6Lexer.CONST or VB6Lexer.DECLARE or VB6Lexer.EVENT))
                 Refuse(text, token);
         }
         stream.Seek(0);
