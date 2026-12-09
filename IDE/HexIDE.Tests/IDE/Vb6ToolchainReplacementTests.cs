@@ -342,19 +342,40 @@ public sealed class Vb6ToolchainReplacementTests : IDisposable
         records.LastRunExe(project.AbsolutePath!).Should().BeNull();
     }
 
+    // With no ExeName32, VB6 writes the .vbp file's stem as the program's name (#6647, oracle PR #6650).
     [Fact]
-    public async Task Path32_without_ExeName32_Make_and_Run_use_the_project_name_beside_the_project()
+    public async Task Make_and_Run_without_ExeName32_use_the_project_files_name()
     {
+        project.Name = "Pnm";
+        project.UnknownPreSectionLines.Clear();
+        File.WriteAllText(project.AbsolutePath!, "Type=Exe\r\nName=\"Pnm\"\r\n");
+        var output = Path.Combine(directory, "Test.exe");
+        var compiler = NewBuild(records, output);
+
+        (await compiler.MakeWithVb6Async(project)).Should().BeTrue();
+        compiler.OutputDirectory.Should().NotBeNull();
+        File.ReadAllText(output).Should().Be("built by RunVb6Async 1");
+
+        await compiler.RunWithVb6Async(project);
+
+        compiler.Starts.Should().Be(1);
+    }
+
+    [Fact]
+    public async Task Path32_without_ExeName32_Make_and_Run_use_the_project_files_name_beside_the_project()
+    {
+        project.Name = "Pnm";
         project.UnknownPreSectionLines.Clear();
         project.UnknownPreSectionLines.Add((0, "Path32=\"out\""));
-        var output = Path.Combine(directory, project.Name + ".exe");
+        File.WriteAllText(project.AbsolutePath!, "Type=Exe\r\nName=\"Pnm\"\r\nPath32=\"out\"\r\n");
+        var output = Path.Combine(directory, "Test.exe");
         File.WriteAllText(output, "original");
         var compiler = NewBuild(records, output);
         (await compiler.MakeWithVb6Async(project)).Should().BeTrue();
         await compiler.RunWithVb6Async(project);
         compiler.Starts.Should().Be(1);
         await windows.Received(2).MessageBox(
-            project.Name + ".exe already exists. Do you want to replace it?", null,
+            "Test.exe already exists. Do you want to replace it?", null,
             MessageBoxButtons.YesNo, MessageBoxIcon.Warning, null, MessageBoxLayout.SecondButtonDefault);
         Directory.Exists(Path.Combine(directory, "out")).Should().BeFalse();
     }
