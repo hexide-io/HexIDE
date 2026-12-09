@@ -1206,6 +1206,7 @@ added afterwards.
 - [Currency and Decimal overflow is error 6 (2026-11-16, #434)](currency-and-decimal-overflow-is-error-6.md#currency-and-decimal-overflow-is-error-6-2026-11-16-434)
 - [Indexed Property Get, Let and Set on a class (2026-11-16, #177)](indexed-property-get-let-and-set-on-a-class.md#indexed-property-get-let-and-set-on-a-class-2026-11-16-177)
 - [An Optional index before a Property Let's or Set's value (2026-12-09, #6616, `/make`, native and p-code, SP6)](an-optional-index-before-a-property-lets-value.md#an-optional-index-before-a-property-lets-or-sets-value-2026-12-09-6616-make-native-and-p-code-sp6)
+- [A Property Get and Let sharing an Optional index (2026-12-09, #6633, `/make`, native and p-code, SP6)](a-property-get-and-let-sharing-an-optional-index.md#a-property-get-and-let-sharing-an-optional-index-2026-12-09-6633-make-native-and-p-code-sp6)
 - [SaveSetting from an IDE run, read by the made EXE, and back (2026-11-16, #4070)](savesetting-from-an-ide-run-read-by-the-made-exe.md#savesetting-from-an-ide-run-read-by-the-made-exe-and-back-2026-11-16-4070)
 - [The Properties window's Font dialog: its controls, typed sizes and effects (2026-11-16, #4153, design-time, IDE, SP6)](the-properties-windows-font-dialog.md#the-properties-windows-font-dialog-its-controls-typed-sizes-and-effects-2026-11-16-4153-design-time-ide-sp6)
 - [The Object Browser's library list: its order (2026-11-16, #4113, design-time, IDE, SP6)](the-object-browsers-library-list.md#the-object-browsers-library-list-its-order-2026-11-16-4113-design-time-ide-sp6)
