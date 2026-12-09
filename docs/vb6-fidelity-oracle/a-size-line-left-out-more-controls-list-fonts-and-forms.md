@@ -52,7 +52,10 @@ HexIDE gives VB6's values only for the shapes measured there.
 | z3 | `Left = 1200`, `Top = 1200`, `Width = 6000`, `Height = 5000` | 1320, 1665, 5760, 4410 |
 
 - **A pixel form takes a twips form's values** (z2). Its `Scale` lines are the same area in pixels: 304 × 15 = 4560,
-  and 201 × 15 = 3015. `Command1` kept its pixel lines.
+  and 201 × 15 = 3015. `Command1` kept its lines.
+  - **Corrected 2026-12-09:** they weren't pixel lines. A `.frm` holds a control's lines in twips whatever the
+    form's `ScaleMode`, so `Command1` was 145 by 89 twips at 24, 16, which is why the click missed it. See
+    [the controls on these two form shapes](a-size-line-left-out-controls-on-a-pixel-form-and-a-form-with-outer-lines.md#a-size-line-left-out-controls-on-a-pixel-form-and-on-a-form-with-outer-lines-2026-12-09-6229-ide-sp6).
 - **The outer lines set the window, and the client area is that window less its frame** (z3).
   - **The frame:** 120 at each side and the bottom, and 465 at the top: the sizable frame from the *Other window shapes* rows in #6152's section.
   - **The arithmetic:**
