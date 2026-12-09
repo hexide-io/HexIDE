@@ -592,11 +592,23 @@ public class LoadPictureFileTests : WindowTestFixture
     [InlineData("0200 0900", false)]
     [InlineData("0000 0200", true)]
     [InlineData("0100 0000 000000000000000000000000000000000000000000000000000000000000000000000000 20454D46", false)]
-    public void UnmeasuredMetafilesAndCursorsRefuse(string signature, bool cursor)
+    public void MetafilesAndCursorsOutsideLoadPictureRefuse(string signature, bool cursor)
     {
         var load = () => PanelPicture.FromFile(Convert.FromHexString(signature.Replace(" ", "")));
         load.Should().Throw<NotImplementedException>()
             .WithMessage(cursor ? "*cursor*(#6525)" : "*metafile*(#6526)");
+    }
+
+    [AvaloniaTheory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void SavedMetafilePictureStillRefuses(bool enhanced)
+    {
+        var metafile = LoadPictureMetafileTests.Metafile(enhanced);
+        byte[] record = [.. BitConverter.GetBytes(24 + metafile.Length), .. PanelPicture.PersistenceClsid,
+            .. BitConverter.GetBytes(PanelPicture.PersistenceTag), .. BitConverter.GetBytes(metafile.Length), .. metafile];
+        var load = () => PanelPicture.FromRecord(record);
+        load.Should().Throw<NotImplementedException>().WithMessage("*metafile*(#6526)");
     }
 
     [AvaloniaFact]
