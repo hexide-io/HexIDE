@@ -125,6 +125,8 @@
     "Str.ProjectLoad.FormFailedWithReason": "Kan formulier {0} niet laden: {1}",
     "Str.ProjectLoad.ParseFailed": "Kan formulierbestand niet parseren: {0}",
     "Str.ProjectLoad.InvalidForm": "Dit is geen geldig formulierbestand",
+    "Str.ProjectLoad.UserControlNestingLimit": "Besturingselement {0} ({1}) overschrijdt de HexIDE-limiet van {2} nestingsniveaus voor UserControl. De uitbreidingslimiet is {3:N0} besturingselementen.",
+    "Str.ProjectLoad.UserControlExpansionLimit": "Besturingselement {0} ({1}) overschrijdt de HexIDE-limiet van {3:N0} besturingselementen bij het uitbreiden van UserControl. De nestingslimiet is {2} niveaus.",
     "Str.ProjectLoad.UnknownControl": "Klasse {0} van besturingselement {1} is geen ondersteunde klasse van besturingselementen — bewaard als onbekend.",
     "Str.ProjectLoad.InvalidValue": "Eigenschap {0} in {1} had een ongeldige waarde.",
     "Str.ProjectLoad.MissingOffset": "Eigenschap {0} in {1}: .frx-offset niet gevonden.",

@@ -125,6 +125,8 @@
     "Str.ProjectLoad.FormFailedWithReason": "无法加载窗体 {0}：{1}",
     "Str.ProjectLoad.ParseFailed": "无法解析窗体文件：{0}",
     "Str.ProjectLoad.InvalidForm": "这不是有效的窗体文件",
+    "Str.ProjectLoad.UserControlNestingLimit": "控件 {0}（{1}）超出了 HexIDE 的 UserControl 嵌套上限（{2} 层）。展开上限为 {3:N0} 个控件。",
+    "Str.ProjectLoad.UserControlExpansionLimit": "控件 {0}（{1}）超出了 HexIDE 的 UserControl 展开上限（{3:N0} 个控件）。嵌套上限为 {2} 层。",
     "Str.ProjectLoad.UnknownControl": "控件 {1} 的类 {0} 不是受支持的控件类 — 已作为未知控件保留。",
     "Str.ProjectLoad.InvalidValue": "{1} 中的属性 {0} 的值无效。",
     "Str.ProjectLoad.MissingOffset": "{1} 中的属性 {0}：未找到 .frx 偏移量。",

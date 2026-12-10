@@ -125,6 +125,8 @@
     "Str.ProjectLoad.FormFailedWithReason": "{0} formu yüklenemedi: {1}",
     "Str.ProjectLoad.ParseFailed": "Form dosyası ayrıştırılamadı: {0}",
     "Str.ProjectLoad.InvalidForm": "Bu, geçerli bir form dosyası değil",
+    "Str.ProjectLoad.UserControlNestingLimit": "{0} ({1}) denetimi, HexIDE'nin UserControl için {2} düzeylik iç içe geçme sınırını aşıyor. Genişletme sınırı {3:N0} denetimdir.",
+    "Str.ProjectLoad.UserControlExpansionLimit": "{0} ({1}) denetimi, HexIDE'nin UserControl için {3:N0} denetimlik genişletme sınırını aşıyor. İç içe geçme sınırı {2} düzeydir.",
     "Str.ProjectLoad.UnknownControl": "{1} denetiminin {0} sınıfı desteklenen bir denetim sınıfı değil — bilinmeyen olarak korundu.",
     "Str.ProjectLoad.InvalidValue": "{1} içindeki {0} özelliğinin değeri geçersizdi.",
     "Str.ProjectLoad.MissingOffset": "{1} içindeki {0} özelliği: .frx uzaklığı bulunamadı.",

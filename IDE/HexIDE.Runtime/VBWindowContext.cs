@@ -333,7 +333,7 @@ public class VBWindowContext : IModuleExecutionRoot
         {
             if (control.Context is not { } context)
                 continue;
-            // #6584 measured inner Terminate order. Inner Hide and raises from Terminate remain unmeasured.
+            // #6584 measured inner Terminate order. Inner Hide and raises from Terminate remain unmeasured (#6685).
             if (nested)
                 control.DisconnectContainerEvents();
             else if (!AvaloniaInterop.UserControlMembers.Invisible(control))

@@ -34,10 +34,16 @@
   with measured Initialize/Resize/ReadProperties, deferred Show, and index-ordered form teardown;
   UserControl bags read saved template values (#4741); standalone element Unload and missing saved custom
   properties have no additional measured semantics.
-  [#6584](https://github.com/hexide-io/HexIDE/issues/6584) runs the lifecycle of resolved nested project
-  UserControls and delivers their events to the outer UserControl. Loading a new array element that itself
-  contains project UserControls remains unimplemented pending measurement. Project loading still preserves
-  unresolved nested `.ctl` placements as raw blocks.
+  [#6584](https://github.com/hexide-io/HexIDE/issues/6584) resolves nested project UserControls on project open
+  and `.ctl` rereads. They start, show and terminate in the measured order and deliver events to the outer
+  UserControl ([oracle](vb6-fidelity-oracle/a-usercontrol-inside-another-and-its-events.md)). Cyclic placements
+  are carried at the back edge and refuse at run time. HexIDE limits nesting across files to 24 UserControl
+  levels and to 10,000 controls made by expanding project UserControls per form or UserControl. Each copy counts
+  its own ordinary controls and its nested copies. Rereads also count the affected placements already loaded in
+  the project. A placement beyond either limit is carried for save and refused at run time. When a reread's
+  ordinary controls alone exceed an ancestor's budget, the edited definition keeps them and the oversized
+  expansion refuses at run time. VB6's limits across files are unmeasured. Loading a new array element
+  that itself contains project UserControls remains unimplemented pending measurement.
 - **Coordinate-system limits** ([#4693](https://github.com/hexide-io/HexIDE/issues/4693), final measurements in oracle PR #5514):
   saved UserControl User scales without origins or extents now use one twip per unit. Scale members through an Object holding Me
   or the extender raise 438; Set of the bare UserControl base-class name raises its

@@ -125,6 +125,8 @@
     "Str.ProjectLoad.FormFailedWithReason": "טעינת הטופס {0} נכשלה: {1}",
     "Str.ProjectLoad.ParseFailed": "פענוח קובץ הטופס נכשל: {0}",
     "Str.ProjectLoad.InvalidForm": "זה אינו קובץ טופס תקין",
+    "Str.ProjectLoad.UserControlNestingLimit": "הפקד {0} ({1}) חורג ממגבלת הקינון של UserControl ב־HexIDE, שהיא {2} רמות. מגבלת ההרחבה היא {3:N0} פקדים.",
+    "Str.ProjectLoad.UserControlExpansionLimit": "הפקד {0} ({1}) חורג ממגבלת ההרחבה של UserControl ב־HexIDE, שהיא {3:N0} פקדים. מגבלת הקינון היא {2} רמות.",
     "Str.ProjectLoad.UnknownControl": "המחלקה {0} של הפקד {1} אינה מחלקת פקדים נתמכת — נשמרה כלא מוכרת.",
     "Str.ProjectLoad.InvalidValue": "למאפיין {0} בתוך {1} היה ערך לא תקין.",
     "Str.ProjectLoad.MissingOffset": "מאפיין {0} בתוך {1}: ההיסט בקובץ .frx לא נמצא.",

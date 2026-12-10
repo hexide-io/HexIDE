@@ -125,6 +125,8 @@
     "Str.ProjectLoad.FormFailedWithReason": "Kunne ikke indlæse formularen {0}: {1}",
     "Str.ProjectLoad.ParseFailed": "Kunne ikke fortolke formularfilen: {0}",
     "Str.ProjectLoad.InvalidForm": "Dette er ikke en gyldig formularfil",
+    "Str.ProjectLoad.UserControlNestingLimit": "Kontrolelementet {0} ({1}) overskrider HexIDE's grænse på {2} indlejringsniveauer for UserControl. Grænsen for udvidelse er {3:N0} kontrolelementer.",
+    "Str.ProjectLoad.UserControlExpansionLimit": "Kontrolelementet {0} ({1}) overskrider HexIDE's grænse på {3:N0} kontrolelementer ved udvidelse af UserControl. Grænsen for indlejring er {2} niveauer.",
     "Str.ProjectLoad.UnknownControl": "Klassen {0} for kontrolelementet {1} er ikke en understøttet kontrolelementklasse — bevaret som ukendt.",
     "Str.ProjectLoad.InvalidValue": "Egenskaben {0} i {1} havde en ugyldig værdi.",
     "Str.ProjectLoad.MissingOffset": "Egenskaben {0} i {1}: forskydningen i .frx blev ikke fundet.",

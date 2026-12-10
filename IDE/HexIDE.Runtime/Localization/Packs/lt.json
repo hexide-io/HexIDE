@@ -130,6 +130,8 @@
     "Str.ProjectLoad.FormFailedWithReason": "Nepavyko įkelti formos {0}: {1}",
     "Str.ProjectLoad.ParseFailed": "Nepavyko išanalizuoti formos failo: {0}",
     "Str.ProjectLoad.InvalidForm": "Tai netinkamas formos failas",
+    "Str.ProjectLoad.UserControlNestingLimit": "Valdiklis {0} ({1}) viršija HexIDE nustatytą UserControl įdėjimo ribą ({2} lygiai). Išskleidimo riba yra {3:N0} valdiklių.",
+    "Str.ProjectLoad.UserControlExpansionLimit": "Valdiklis {0} ({1}) viršija HexIDE nustatytą UserControl išskleidimo ribą ({3:N0} valdiklių). Įdėjimo riba yra {2} lygiai.",
     "Str.ProjectLoad.UnknownControl": "Valdiklio {1} klasė {0} nepalaikoma — išsaugota kaip nežinoma.",
     "Str.ProjectLoad.InvalidValue": "Savybės {0} objekte {1} reikšmė buvo netinkama.",
     "Str.ProjectLoad.MissingOffset": "Savybė {0} objekte {1}: .frx poslinkis nerastas.",

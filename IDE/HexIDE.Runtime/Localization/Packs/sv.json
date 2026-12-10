@@ -125,6 +125,8 @@
     "Str.ProjectLoad.FormFailedWithReason": "Det gick inte att läsa in formuläret {0}: {1}",
     "Str.ProjectLoad.ParseFailed": "Kunde inte tolka formulärfilen: {0}",
     "Str.ProjectLoad.InvalidForm": "Detta är inte en giltig formulärfil",
+    "Str.ProjectLoad.UserControlNestingLimit": "Kontrollen {0} ({1}) överskrider gränsen på {2} kapslingsnivåer för UserControl i HexIDE. Gränsen vid expansion är {3:N0} kontroller.",
+    "Str.ProjectLoad.UserControlExpansionLimit": "Kontrollen {0} ({1}) överskrider gränsen på {3:N0} kontroller när UserControl expanderas i HexIDE. Kapslingsgränsen är {2} nivåer.",
     "Str.ProjectLoad.UnknownControl": "Klassen {0} för kontrollen {1} är inte en kontrollklass som stöds — bevaras som okänd.",
     "Str.ProjectLoad.InvalidValue": "Egenskapen {0} i {1} hade ett ogiltigt värde.",
     "Str.ProjectLoad.MissingOffset": "Egenskapen {0} i {1}: positionen i .frx hittades inte.",

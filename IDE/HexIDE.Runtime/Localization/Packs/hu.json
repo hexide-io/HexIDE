@@ -130,6 +130,8 @@
     "Str.ProjectLoad.FormFailedWithReason": "A(z) {0} űrlap betöltése sikertelen: {1}",
     "Str.ProjectLoad.ParseFailed": "Az űrlapfájl elemzése sikertelen: {0}",
     "Str.ProjectLoad.InvalidForm": "Ez nem érvényes űrlapfájl",
+    "Str.ProjectLoad.UserControlNestingLimit": "A(z) {0} ({1}) vezérlő túllépi a UserControl vezérlők HexIDE-ben megengedett {2} beágyazási szintjét. A kibontási korlát {3:N0} vezérlő.",
+    "Str.ProjectLoad.UserControlExpansionLimit": "A(z) {0} ({1}) vezérlő túllépi a UserControl vezérlők kibontásakor a HexIDE-ben megengedett {3:N0} vezérlőt. A beágyazási korlát {2} szint.",
     "Str.ProjectLoad.UnknownControl": "A(z) {1} vezérlő {0} osztálya nem támogatott vezérlőosztály — ismeretlenként megőrizve.",
     "Str.ProjectLoad.InvalidValue": "A(z) {1} elem {0} tulajdonságának értéke érvénytelen volt.",
     "Str.ProjectLoad.MissingOffset": "A(z) {1} elem {0} tulajdonsága: az .frx eltolás nem található.",

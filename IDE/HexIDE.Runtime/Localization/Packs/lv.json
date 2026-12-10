@@ -130,6 +130,8 @@
     "Str.ProjectLoad.FormFailedWithReason": "Neizdevās ielādēt formu {0}: {1}",
     "Str.ProjectLoad.ParseFailed": "Neizdevās parsēt formas failu: {0}",
     "Str.ProjectLoad.InvalidForm": "Šis nav derīgs formas fails",
+    "Str.ProjectLoad.UserControlNestingLimit": "Vadīkla {0} ({1}) pārsniedz HexIDE UserControl ligzdošanas ierobežojumu ({2} līmeņi). Izvēršanas ierobežojums ir {3:N0} vadīklu.",
+    "Str.ProjectLoad.UserControlExpansionLimit": "Vadīkla {0} ({1}) pārsniedz HexIDE UserControl izvēršanas ierobežojumu ({3:N0} vadīklu). Ligzdošanas ierobežojums ir {2} līmeņi.",
     "Str.ProjectLoad.UnknownControl": "Vadīklas {1} klase {0} nav atbalstīta vadīklu klase — saglabāta kā nezināma.",
     "Str.ProjectLoad.InvalidValue": "Īpašībai {0} objektā {1} bija nederīga vērtība.",
     "Str.ProjectLoad.MissingOffset": "Īpašība {0} objektā {1}: .frx nobīde nav atrasta.",

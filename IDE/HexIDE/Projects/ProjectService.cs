@@ -1950,7 +1950,7 @@ public partial class ProjectService : IProjectService
             var companion = await ReadCompanion(path, reader, ChosenFilesDirectory(module.Owner));
             if (companion is { } readCompanion)
                 RecordRead(readCompanion.Path, readCompanion.Bytes);
-            var fresh = reader.ReadDesignerPart(module.Owner, source, companion?.Bytes, errorSink);
+            var fresh = reader.ReadDesignerPart(module, source, companion?.Bytes, errorSink);
             if (fresh != null)
             {
                 // StripHeader above is a no-op for these kinds, so Code still holds the whole file.

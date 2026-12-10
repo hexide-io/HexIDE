@@ -130,6 +130,8 @@
     "Str.ProjectLoad.FormFailedWithReason": "Nije uspjelo učitavanje obrasca {0}: {1}",
     "Str.ProjectLoad.ParseFailed": "Nije uspjelo raščlanjivanje datoteke obrasca: {0}",
     "Str.ProjectLoad.InvalidForm": "Ovo nije valjana datoteka obrasca",
+    "Str.ProjectLoad.UserControlNestingLimit": "Kontrola {0} ({1}) premašuje HexIDE-ovo ograničenje ugnježđivanja kontrola UserControl od {2} razine. Ograničenje proširivanja iznosi {3:N0} kontrola.",
+    "Str.ProjectLoad.UserControlExpansionLimit": "Kontrola {0} ({1}) premašuje HexIDE-ovo ograničenje proširivanja kontrola UserControl od {3:N0} kontrola. Ograničenje ugnježđivanja iznosi {2} razine.",
     "Str.ProjectLoad.UnknownControl": "Klasa {0} kontrole {1} nije podržana klasa kontrole — sačuvana je kao nepoznata.",
     "Str.ProjectLoad.InvalidValue": "Svojstvo {0} u {1} imalo je nevaljanu vrijednost.",
     "Str.ProjectLoad.MissingOffset": "Svojstvo {0} u {1}: pomak u .frx nije pronađen.",

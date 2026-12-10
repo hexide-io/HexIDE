@@ -37,4 +37,7 @@ public interface IProgramHost
 
     /// <summary>The IDE's refusal to run an MDI form until its runtime is implemented (#5313).</summary>
     string MDIFormNotImplemented { get; }
+
+    /// <summary>The IDE's refusal to expand a project UserControl past a limit, or null to use the engine's text.</summary>
+    string? UserControlLimitExceeded(string controlName, string controlType, bool nesting, int maxLevels, int maxControls) => null;
 }
