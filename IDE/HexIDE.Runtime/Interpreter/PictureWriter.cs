@@ -1,3 +1,4 @@
+using System.Buffers.Binary;
 using System.IO;
 using HexIDE.Imaging;
 using HexIDE.Runtime.Serialization;
@@ -8,6 +9,13 @@ namespace HexIDE.Runtime.Interpreter;
 // VB6 SP6 bytes: #992, issuecomment-7094565387. Unsupported layouts must not be decoded and silently flattened.
 internal static class PictureWriter
 {
+    // The RGBQUADs VB6 writes for 4-bit icons, in output index order (oracle PR #6642).
+    private static ReadOnlySpan<int> FourBitIconPalette =>
+    [
+        0x000000, 0x800000, 0x008000, 0x808000, 0x000080, 0x800080, 0x008080, 0x808080,
+        0xc0c0c0, 0xff0000, 0x00ff00, 0xffff00, 0x0000ff, 0xff00ff, 0x00ffff, 0xffffff,
+    ];
+
     internal static NotImplementedException Unmeasured() => new("SavePicture for this picture or destination is not implemented (#992)");
 
     internal static void Save(IReadOnlyList<Vb6Value> args, VbFiles files)
@@ -20,8 +28,9 @@ internal static class PictureWriter
             throw new NotImplementedException("SavePicture of a WMF is not implemented (#6526)");
         if (picture.SaveLayoutUnmeasured) throw Unmeasured();
         byte[] bytes;
-        // VB6 SP6 writes the original EMF bytes (P5, oracle PR #6643).
-        try { bytes = picture.IsEnhancedMetafile ? picture.FileBytes : Encode(picture.FileBytes); }
+        // VB6 SP6 writes the original EMF bytes (P5, oracle PR #6643), and a cursor picture as a 4-bit icon (#6525).
+        try { bytes = picture.IsEnhancedMetafile ? picture.FileBytes
+                : picture.FromCursor ? SaveCursor(picture.FileBytes) : Encode(picture.FileBytes); }
         catch (EndOfStreamException) { throw Unmeasured(); }
         catch (OverflowException) { throw Unmeasured(); }
         string? temporary = null;
@@ -79,12 +88,7 @@ internal static class PictureWriter
         {
             case FrxImageHelper.FrxBlobKind.Bitmap: return Bitmap(source);
             case FrxImageHelper.FrxBlobKind.Gif: return Gif(source);
-            case FrxImageHelper.FrxBlobKind.Icon:
-                if (source.Length < 22 || BitConverter.ToUInt16(source, 4) != 1 || source[6] != 32 || source[7] != 32)
-                    throw Unmeasured();
-                var icon = (byte[])source.Clone();
-                icon[9] = 0;
-                return icon;
+            case FrxImageHelper.FrxBlobKind.Icon: return SaveIcon(source);
             case FrxImageHelper.FrxBlobKind.Jpeg:
                 using (var image = SKBitmap.Decode(source))
                 {
@@ -105,6 +109,64 @@ internal static class PictureWriter
                 }
             default: throw Unmeasured();
         }
+    }
+
+    private static byte[] SaveIcon(byte[] source)
+    {
+        if (source.Length < 22 || BitConverter.ToUInt16(source, 4) != 1 || source[6] != 32 || source[7] != 32)
+            throw Unmeasured();
+        var icon = (byte[])source.Clone();
+        icon[9] = 0;
+        var start = BitConverter.ToInt32(icon, 18);
+        if (start >= 22 && start <= icon.Length - 40 && BitConverter.ToInt32(icon, start) == 40
+            && BitConverter.ToUInt16(icon, start + 14) == 4)
+        {
+            var length = BitConverter.ToInt32(icon, 14);
+            if (length < 744 || length > icon.Length - start || BitConverter.ToInt32(icon, start + 4) != 32
+                || BitConverter.ToInt32(icon, start + 8) != 64 || BitConverter.ToUInt16(icon, start + 12) != 1
+                || BitConverter.ToInt32(icon, start + 16) != 0 || BitConverter.ToInt32(icon, start + 32) is not (0 or 16))
+                throw Unmeasured();
+            var palette = icon.AsSpan(start + 40, 64);
+            Span<int> indexes = stackalloc int[16];
+            for (var i = 0; i < indexes.Length; i++)
+                indexes[i] = FourBitIconPalette.IndexOf(BitConverter.ToInt32(palette[(i * 4)..]) & 0xffffff);
+
+            var xor = icon.AsSpan(start + 104, 512);
+            for (var i = 0; i < xor.Length; i++)
+            {
+                var high = indexes[xor[i] >> 4];
+                var low = indexes[xor[i] & 15];
+                if (high < 0 || low < 0) throw Unmeasured();
+                xor[i] = (byte)((high << 4) | low);
+            }
+            for (var i = 0; i < indexes.Length; i++)
+                BinaryPrimitives.WriteInt32LittleEndian(palette[(i * 4)..], FourBitIconPalette[i]);
+            icon[8] = 16;
+            icon.AsSpan(10, 4).Clear();
+        }
+        return icon;
+    }
+
+    private static byte[] SaveCursor(byte[] source)
+    {
+        // The cursor is held as a single 1-bit icon. Only the 32-by-32 save layout was measured (#6525).
+        if (source[6] != 32 || source[7] != 32) throw Unmeasured();
+        using var stream = new MemoryStream();
+        using var writer = new BinaryWriter(stream);
+        writer.Write((ushort)0); writer.Write((ushort)1); writer.Write((ushort)1);
+        writer.Write((byte)32); writer.Write((byte)32); writer.Write((ushort)16);
+        writer.Write(0); writer.Write(744); writer.Write(22);
+        writer.Write(40); writer.Write(32); writer.Write(64); writer.Write((ushort)1); writer.Write((ushort)4);
+        writer.Write(0); writer.Write(640); writer.Write(new byte[16]);
+        foreach (var colour in FourBitIconPalette) writer.Write(colour);
+        foreach (var bits in source.AsSpan(70, 128))
+            for (var shift = 6; shift >= 0; shift -= 2)
+            {
+                var pair = (bits >> shift) & 3;
+                writer.Write((byte)(((pair & 2) != 0 ? 0xf0 : 0) | ((pair & 1) != 0 ? 0x0f : 0)));
+            }
+        writer.Write(source.AsSpan(198, 128));
+        return stream.ToArray();
     }
 
     private static byte[] Bitmap(byte[] source)

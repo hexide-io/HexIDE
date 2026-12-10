@@ -702,11 +702,19 @@ Saved pictures other than a form's `MouseIcon`, SSTab pictures and resource grou
 existing decoding paths.
 
 For CUR files, `LoadPicture` SHALL take the first 32×32 directory entry, or the first entry when none is
-32×32. A selected 1-bit DIB SHALL return a Type 3 icon picture at the image's own dimensions, following
-[the VB6 SP6 measurements in PR #6524](https://github.com/hexide-io/HexIDE/pull/6524). Colour and PNG
-cursor images, cursor pictures in saved records other than a form's `MouseIcon`, and `SavePicture` of a
-cursor picture SHALL refuse as not implemented (#6525). So SHALL a selected 1-bit image shorter than its
-header says, where VB6's answer is unmeasured. An animated cursor file SHALL raise trappable 481.
+32×32. It SHALL return a Type 3 icon picture at the selected image's dimensions, following
+[the VB6 SP6 measurements in PR #6524](https://github.com/hexide-io/HexIDE/pull/6524).
+An uncompressed 1-, 4-, 8-, 24- or 32-bit cursor DIB SHALL be converted to monochrome with its AND mask.
+The white value SHALL be the first palette index nearest white for indexed depths, exactly RGB white for
+24-bit, and RGB white with a zero fourth byte for 32-bit. PNG cursor images and cursor pictures in saved
+records other than a form's `MouseIcon` SHALL refuse as not implemented (#6525).
+Cursor pixels with AND 1 and monochrome XOR 1 SHALL survive loading and saving. The picture SHALL remain
+usable as a variable or a form's `MouseIcon`, including when read from its saved record. An assignment that
+would draw the cursor SHALL refuse as not implemented before replacing the existing picture.
+Drawing the inverting pixels of cursors and icons is tracked by [#6662](https://github.com/hexide-io/HexIDE/issues/6662).
+A selected 1-bit XOR bitmap or AND mask cut short SHALL raise trappable 50003, “Unexpected error”.
+[VB6 SP6 measurements in PR #6642](https://github.com/hexide-io/HexIDE/pull/6642).
+An animated cursor file SHALL raise trappable 481.
 
 For metafiles, `LoadPicture` SHALL retain the file bytes and expose the Integer Type and Long HiMetric
 Width and Height measured in [PR #6643](https://github.com/hexide-io/HexIDE/pull/6643) for #6526.
@@ -758,10 +766,23 @@ An MDIForm's saved `MouseIcon`, and an assignment to an MDIForm's `MouseIcon` of
 - **WHEN** LoadPicture reads a CUR with a 64×64 image followed by a 48×48 image
 - **THEN** the Picture reports Type 3 and Width and Height 1693 HiMetric
 
-#### Scenario: A 32×32 1-bit cursor draws as its icon twin
+#### Scenario: A 32×32 black-and-white 1-bit cursor draws as its icon twin
 
-- **WHEN** LoadPicture reads a CUR whose selected image is a 32×32 1-bit DIB
+- **WHEN** LoadPicture reads a CUR whose selected image is a 32×32 black-and-white 1-bit DIB with opaque or transparent pixels
 - **THEN** the picture draws the same pixels as an ICO holding the same image
+
+#### Scenario: A colour cursor draws in a PictureBox
+
+- **WHEN** a program assigns a 4-bit cursor picture with no inverting pixels to an AutoRedraw PictureBox
+- **THEN** the selected white palette index draws white and other indexes draw black
+- **AND** the AND mask leaves the background visible at transparent pixels
+
+#### Scenario: An inverting cursor can be held and saved
+
+- **WHEN** a program loads C1INV into a Picture variable and assigns it to the form's MouseIcon
+- **THEN** the picture reports Type 3 and Width and Height 847 HiMetric
+- **AND** MouseIcon holds the same picture, which SavePicture can write including the inverting pixels
+- **AND** assigning the picture to a PictureBox refuses before replacing its Picture
 
 #### Scenario: An icon contains a larger PNG beside a 32×32 bitmap
 
@@ -3996,7 +4017,8 @@ implementation scope: [#5065](https://github.com/hexide-io/HexIDE/issues/5065).
 ### Requirement: SavePicture writes measured picture layouts
 
 The interpreter SHALL execute positional and named `SavePicture Picture, FileName` statements for the
-VB6 SP6 layouts recorded in [#992](https://github.com/hexide-io/HexIDE/issues/992#issuecomment-7094565387).
+VB6 SP6 layouts recorded in [#992](https://github.com/hexide-io/HexIDE/issues/992#issuecomment-7094565387)
+and [oracle PR #6642](https://github.com/hexide-io/HexIDE/pull/6642).
 The picture SHALL choose the output format regardless of the destination extension. Unmeasured picture
 layouts, conversions and unmeasured write failures SHALL raise a not-implemented refusal naming #992,
 with the WMF refusal tracked under #6526.
@@ -4016,7 +4038,9 @@ with the WMF refusal tracked under #6526.
 
 #### Scenario: Saving an icon
 - **WHEN** the source is an icon containing one 32 by 32 image
-- **THEN** SavePicture writes its bytes with the directory entry's reserved byte cleared
+- **THEN** SavePicture clears the directory entry's reserved byte
+- **AND** for a 4-bit DIB it clears the directory planes and bit count, writes Windows' measured 16-colour palette and re-indexes the pixels by exact colour
+- **AND** a 4-bit pixel using a colour outside that palette makes the save refuse before writing
 - **AND** selecting one image while loading a multi-image icon does not make that source a supported save layout
 
 #### Scenario: Saving a metafile
@@ -4024,6 +4048,10 @@ with the WMF refusal tracked under #6526.
 - **THEN** it writes the original bytes as measured in [PR #6643](https://github.com/hexide-io/HexIDE/pull/6643)
 - **WHEN** it receives a WMF
 - **THEN** it refuses before writing the destination (#6526)
+
+#### Scenario: Saving a cursor picture
+- **WHEN** the picture came from a supported cursor whose selected image is 32×32
+- **THEN** SavePicture writes a 766-byte 4-bit icon with Windows' measured 16-colour palette, zero directory planes and bit count, and the monochrome pixels and AND mask
 
 #### Scenario: Empty picture and missing folder
 - **WHEN** an empty picture is saved

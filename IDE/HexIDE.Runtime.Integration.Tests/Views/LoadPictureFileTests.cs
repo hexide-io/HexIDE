@@ -6,6 +6,8 @@ using System.Runtime.InteropServices;
 using System.Linq;
 using System.Threading.Tasks;
 using Avalonia;
+using Avalonia.Headless;
+using Avalonia.Threading;
 using HexIDE.Integration.Tests;
 using HexIDE.Integration.Tests.Views;
 using HexIDE.Runtime.BuiltinControls;
@@ -225,31 +227,214 @@ public class LoadPictureFileTests : WindowTestFixture
         values.Select(v => v.Value).Should().Equal((short)3, 847L);
     }
 
-    // L1, L4, D4 and D6: colour cursors load in VB6 but draw differently from the icon holding the same image.
     [AvaloniaTheory]
-    [InlineData("32:4")]
-    [InlineData("128:32,96:32,64:32,48:32,32:32")]
     [InlineData("32:png")]
+    [InlineData("32:4:n")]
     public void UnimplementedCursorImagesRefuse(string images)
     {
         var load = () => PanelPicture.FromFile(Cursor(images), loadPicture: true);
         load.Should().Throw<NotImplementedException>().WithMessage("*cursor*(#6525)");
     }
 
-    [AvaloniaFact]
-    public async Task SavePictureRefusesACursorPicture()
+    // L1, L4, D4 and D6: colour cursors load in VB6 but draw differently from the icon holding the same image.
+    // PR #6524, https://github.com/hexide-io/HexIDE/pull/6524.
+    [AvaloniaTheory]
+    [InlineData("32:4")]
+    [InlineData("128:32,96:32,64:32,48:32,32:32")]
+    public async Task ColourCursorKeepsTypeAndDimensions(string images)
     {
         using var files = new Pictures();
-        var path = files.Write("image.cur", Cursor("32:1"));
-        var output = files.PathFor("saved.ico");
+        var path = files.Write("image.cur", Cursor(images));
         var (_, _, ctx, env) = ContainerRuntimeHarness.Spawn(Form);
-        var save = () => ContainerRuntimeHarness.Run(ctx, env, $"""
+        var values = await ContainerRuntimeHarness.Run(ctx, env, $"""
             Dim p As Picture
             Set p = LoadPicture({Literal(path)})
-            SavePicture p, {Literal(output)}
+            Debug.Print p.Type
+            Debug.Print p.Width
+            Debug.Print p.Height
             """);
-        (await save.Should().ThrowAsync<NotImplementedException>()).WithMessage(PictureWriter.Unmeasured().Message);
-        File.Exists(output).Should().BeFalse();
+        values.Select(v => v.Value).Should().Equal((short)3, 847L, 847L);
+    }
+
+    // Swatches from the SP6 native/p-code probe in https://github.com/hexide-io/HexIDE/pull/6642.
+    // The last swatch has AND 1 and an XOR value that is black after conversion.
+    [AvaloniaTheory]
+    [InlineData("C1W", 1, new[] { 0xffffff, 0 }, new[] { 0, 1, 0, 1 }, "WBWT")]
+    [InlineData("C1PAL", 1, new[] { 0xff0000, 0xffff00 }, new[] { 0, 1, 1, 0 }, "BWWT")]
+    [InlineData("C4B", 4, new[] { 0xffffff, 0xfefefe, 0xffffff, 0xff0000 }, new[] { 0, 1, 2, 3 }, "WBBT")]
+    [InlineData("C4N", 4, new[] { 0xfefefe, 0xfffffe, 0xff0000 }, new[] { 0, 1, 0, 2 }, "BWBT")]
+    [InlineData("C8N", 8, new[] { 0xfefefe, 0xfffffe, 0xfffffe, 0xfeffff, 0xfffeff }, new[] { 0, 1, 2, 3, 4 }, "BWBBT")]
+    [InlineData("C24", 24, new int[0], new[] { 0xffffff, 0xfefefe, 0xfffffe, 0xfa5a00 }, "WBBT")]
+    [InlineData("C32MIX", 32, new int[0], new[] { 0xffffff, 0x1ffffff, 0x7fffffff, unchecked((int)0xffffffff), 0xfefefe, 0xff0000, 0x1ffffff }, "WBBBBBT")]
+    public async Task CursorDrawsMeasuredMonochromeSwatches(string row, int depth, int[] palette, int[] swatches, string expected)
+    {
+        using var files = new Pictures();
+        var path = files.Write(row + ".cur", SwatchCursor(depth, palette, swatches));
+        var form = Form.Replace("Begin VB.PictureBox Picture1", """
+            Begin VB.PictureBox Picture1
+                  BorderStyle = 0
+                  BackColor = &H00C0C0C0&
+                  AutoRedraw = -1
+            """);
+        var (canvas, window, ctx, env) = ContainerRuntimeHarness.Laid(form);
+        await ContainerRuntimeHarness.Run(ctx, env, $"Set Picture1.Picture = LoadPicture({Literal(path)})");
+        Dispatcher.UIThread.RunJobs();
+        using var frame = window.CaptureRenderedFrame() ?? throw new InvalidOperationException("no frame was rendered");
+        using var pixels = frame.Lock();
+        var box = ContainerRuntimeHarness.Child(canvas, "Picture1");
+        for (var i = 0; i < expected.Length; i++)
+        {
+            var point = box.TranslatePoint(new Point(i * 4 + 1, 1), window)!.Value;
+            var offset = (int)point.Y * pixels.RowBytes + (int)point.X * 4;
+            var shade = expected[i] switch { 'W' => 255, 'B' => 0, _ => 192 };
+            for (var channel = 0; channel < 3; channel++)
+                Marshal.ReadByte(pixels.Address, offset + channel).Should().Be((byte)shade, $"{row} swatch {i}");
+        }
+    }
+
+    private static byte[] SwatchCursor(int depth, int[] palette, int[] swatches)
+    {
+        var file = Cursor($"32:{depth}");
+        var paletteBytes = depth <= 8 ? 4 << depth : 0;
+        file.AsSpan(62, paletteBytes).Clear();
+        for (var i = 0; i < palette.Length; i++)
+            BinaryPrimitives.WriteInt32LittleEndian(file.AsSpan(62 + i * 4), palette[i]);
+        var stride = 4 * depth;
+        var xor = file.AsSpan(62 + paletteBytes, stride * 32);
+        xor.Clear();
+        var and = file.AsSpan(file.Length - 128);
+        and.Clear();
+        for (var y = 28; y < 32; y++)
+        {
+            for (var x = 0; x < swatches.Length * 4; x++)
+            {
+                var value = swatches[x / 4];
+                var row = xor.Slice(y * stride, stride);
+                if (depth <= 8)
+                    row[x * depth / 8] |= (byte)(value << (8 - depth - x * depth % 8));
+                else
+                    for (var b = 0; b < depth / 8; b++)
+                        row[x * (depth / 8) + b] = (byte)(value >> (8 * b));
+                if (x / 4 == swatches.Length - 1)
+                    and[y * 4 + x / 8] |= (byte)(0x80 >> (x % 8));
+            }
+        }
+        return file;
+    }
+
+    // C1INV and C4A contain swatches where VB6 inverts the background (#6642).
+    [AvaloniaTheory]
+    [InlineData("c1inv.cur")]
+    [InlineData("c4a.cur")]
+    public async Task InvertingCursorLoadsAsAPicture(string source)
+    {
+        using var files = new Pictures();
+        var path = files.Write(source, SavePictureTests.Fixture(source));
+        var (_, _, ctx, env) = ContainerRuntimeHarness.Spawn(Form);
+        var values = await ContainerRuntimeHarness.Run(ctx, env, $"""
+            Dim p As Picture, q As Picture
+            Set p = LoadPicture({Literal(path)})
+            Set q = p
+            Debug.Print p.Type
+            Debug.Print p.Width
+            Debug.Print p.Height
+            Debug.Print q Is p
+            """);
+        values.Select(v => v.Value).Should().Equal((short)3, 847L, 847L, true);
+    }
+
+    // #6525 round 2: record a completed load so a refusal during LoadPicture cannot pass this test.
+    [AvaloniaTheory]
+    [InlineData("Picture1.Picture", "c1inv.cur")]
+    [InlineData("Picture1.Picture", "c4a.cur")]
+    [InlineData("Image1.Picture", "c1inv.cur")]
+    [InlineData("Picture1.DragIcon", "c1inv.cur")]
+    [InlineData("Image1.DragIcon", "c1inv.cur")]
+    [InlineData("SSTab1.Picture", "c1inv.cur")]
+    [InlineData("SSTab1.TabPicture(0)", "c1inv.cur")]
+    [InlineData("StatusBar1.Panels(1).Picture", "c1inv.cur")]
+    public async Task DrawnPictureAssignmentRefusesInvertingCursorAndKeepsOldPicture(string target, string source)
+    {
+        using var files = new Pictures();
+        var path = files.Write(source, SavePictureTests.Fixture(source));
+        var icon = files.Write("old.ico", SavePictureTests.Fixture("x.ico"));
+        var form = Form.Replace("Begin VB.PictureBox Picture1", """
+            Begin TabDlg.SSTab SSTab1
+               Width = 1200
+               Height = 600
+            End
+            Begin MSComctlLib.StatusBar StatusBar1
+               Width = 1200
+               Height = 375
+            End
+            Begin VB.PictureBox Picture1
+            """);
+        var (_, _, ctx, env) = ContainerRuntimeHarness.Spawn(form);
+        await ContainerRuntimeHarness.Run(ctx, env, $"""
+            Set {target} = LoadPicture({Literal(icon)})
+            Set oldPicture = {target}
+            """);
+        var assign = () => ContainerRuntimeHarness.Run(ctx, env, $"""
+            Dim candidate As Picture
+            Set candidate = LoadPicture({Literal(path)})
+            loaded = True
+            Set {target} = candidate
+            """);
+        await assign.Should().ThrowAsync<NotImplementedException>().WithMessage(PanelPicture.UnimplementedCursorImage);
+        var values = await ContainerRuntimeHarness.Run(ctx, env, $"""
+            Debug.Print loaded
+            Debug.Print {target} Is oldPicture
+            """);
+        values.Select(v => v.Value).Should().Equal(true, true);
+    }
+
+    [AvaloniaFact]
+    public async Task PanelsAddRefusesInvertingCursorWithoutAddingAPanel()
+    {
+        using var files = new Pictures();
+        var path = files.Write("c1inv.cur", SavePictureTests.Fixture("c1inv.cur"));
+        var (_, _, ctx, env) = ContainerRuntimeHarness.Spawn(StatusBarRuntimeTests.Form);
+        await ContainerRuntimeHarness.Run(ctx, env, $"Set candidate = LoadPicture({Literal(path)})");
+        var add = () => ContainerRuntimeHarness.Run(ctx, env, "StatusBar1.Panels.Add , , , , candidate");
+        await add.Should().ThrowAsync<NotImplementedException>().WithMessage(PanelPicture.UnimplementedCursorImage);
+        var values = await ContainerRuntimeHarness.Run(ctx, env, "Debug.Print StatusBar1.Panels.Count");
+        values.Select(v => v.Value).Should().Equal(1L);
+    }
+
+    // These paths already refuse every picture. The cursor must reach that refusal after it loads.
+    [AvaloniaTheory]
+    [InlineData("Picture1.PaintPicture candidate, 0, 0", "*PaintPicture*not implemented*")]
+    [InlineData("Clipboard.SetData candidate", "Clipboard.SetData is not implemented (#4682)")]
+    public async Task InvertingCursorReachesExistingPictureMethodRefusals(string statement, string message)
+    {
+        using var files = new Pictures();
+        var path = files.Write("c1inv.cur", SavePictureTests.Fixture("c1inv.cur"));
+        var (_, _, ctx, env) = ContainerRuntimeHarness.Spawn(Form);
+        var run = () => ContainerRuntimeHarness.Run(ctx, env, $"""
+            Dim candidate As Picture
+            Set candidate = LoadPicture({Literal(path)})
+            {statement}
+            """);
+        await run.Should().ThrowAsync<NotImplementedException>().WithMessage(message);
+    }
+
+    // X1 and X2 in oracle PR #6642 retain the directory length when the AND or XOR data is cut.
+    [AvaloniaTheory]
+    [InlineData(262)]
+    [InlineData(134)]
+    public async Task TruncatedMonochromeCursorRaisesUnexpectedError(int length)
+    {
+        using var files = new Pictures();
+        var path = files.Write("truncated.cur", SavePictureTests.Fixture("c1inv.cur")[..length]);
+        var (_, _, ctx, env) = ContainerRuntimeHarness.Spawn(Form);
+        var values = await ContainerRuntimeHarness.Run(ctx, env, $"""
+            Dim p As Picture
+            On Error Resume Next
+            Set p = LoadPicture({Literal(path)})
+            Debug.Print Err.Number
+            Debug.Print Err.Description
+            """);
+        values.Select(v => v.Value).Should().Equal(50003L, "Unexpected error");
     }
 
     // L7: an animated cursor raises 481 and leaves the variable Nothing.
