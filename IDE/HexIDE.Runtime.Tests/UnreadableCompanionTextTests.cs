@@ -1,0 +1,112 @@
+using System;
+using System.Collections.Generic;
+using System.Linq;
+using AwesomeAssertions.Execution;
+using HexIDE.Runtime.Components;
+using HexIDE.Runtime.ProjectElements;
+using HexIDE.Runtime.Serialization;
+
+namespace HexIDE.Runtime.Tests;
+
+public class UnreadableCompanionTextTests
+{
+    private const string Citation = "\"Form1.frx\":0000";
+    private const string LineBreakRecord = "0600000061620D0A6364";
+
+    private sealed class Sink : IDeserializeErrorSink
+    {
+        public List<string> Errors { get; } = [];
+        public void LogError(string error) => Errors.Add(error);
+    }
+
+    private static FormDefinition Load(string source, Sink sink, byte[]? record = null) =>
+        new FormDeserializer().Deserialize(new ProjectDefinition(VBProjectType.EXE, "P"), source, sink,
+            record is null ? null : FrxDeserializer.Read(record, source))!;
+
+    private static string Form(string type, string properties) =>
+        "VERSION 5.00\r\n"
+        + "Begin VB.Form Form1 \r\n"
+        + "   ClientHeight    =   3300\r\n"
+        + "   ClientWidth     =   4000\r\n"
+        + $"   Begin VB.{type} Ctl1 \r\n"
+        + properties
+        + "   End\r\nEnd\r\nAttribute VB_Name = \"Form1\"\r\n";
+
+    private static ComponentInstance Control(FormDefinition form) =>
+        form.Components.Single(c => c.GetPropertyOrDefault(VBProperties.NameProperty) == "Ctl1");
+
+    // #6731's five measured HexIDE rows and its Dropdown List exception (VB6 oracle #926).
+    [Theory]
+    [InlineData("TextBox", "Text", "$", "040000006162E963")]
+    [InlineData("CommandButton", "ToolTipText", "$", LineBreakRecord)]
+    [InlineData("ComboBox", "Text", "$", LineBreakRecord)]
+    [InlineData("Label", "Caption", "", "0661620D0A6364")]
+    [InlineData("Label", "Tag", "", "0661620D0A6364")]
+    [InlineData("ComboBox", "Text", "$", LineBreakRecord, "      Style = 2\r\n")]
+    public void An_unreadable_citation_is_left_unset_and_marked(
+        string type, string property, string marker, string record, string otherProperties = "")
+    {
+        var sink = new Sink();
+        var form = Load(Form(type, $"      {property} = {marker}{Citation}\r\n" + otherProperties), sink,
+            Convert.FromHexString(record));
+        var control = Control(form);
+        var propertyClass = control.BaseClass.PropertiesByName[property];
+
+        using var scope = new AssertionScope();
+        control.TryGetBoxedProperty(propertyClass, out var value).Should().BeFalse("the form held {0}", value);
+        control.GetPropertyOrDefault(FormDeserializer.UnreadableCompanionPropertiesProperty).Should().Equal(property);
+        control.UnknownRawProperties.Should().NotContain(raw => raw.Name == property);
+        sink.Errors.Should().BeEmpty();
+        form.CanSaveFaithfully.Should().BeFalse();
+        form.UnfaithfulSaveCauses.Should().HaveFlag(UnfaithfulSaveCause.UnreproducibleBinaryContent);
+    }
+
+    [Theory]
+    [InlineData("Caption", "      Caption         =   $")]
+    [InlineData("Tag", "      Tag             =   $")]
+    public void Dollar_prefixed_Label_properties_still_carry_the_line_and_record(string property, string prefix)
+    {
+        var sink = new Sink();
+        var line = prefix + Citation;
+        var record = Convert.FromHexString(LineBreakRecord);
+        var form = Load(Form("Label", line + "\r\n"), sink, record);
+        var control = Control(form);
+
+        control.TryGetBoxedProperty(control.BaseClass.PropertiesByName[property], out _).Should().BeFalse();
+        control.GetPropertyOrDefault(FormDeserializer.UnreadableCompanionPropertiesProperty).Should().BeNull();
+        sink.Errors.Should().Equal($"Property {property} in Ctl1 had an invalid value.");
+        form.CanSaveFaithfully.Should().BeTrue(form.UnfaithfulSaveReason);
+        var (text, binary) = new FormSerializer().Serialize(form, "Form1.frm");
+        text.ReplaceLineEndings("\n").Split('\n').Should().Contain(line);
+        binary.Should().Equal(record);
+    }
+
+    // Review of #6731: a record a carried line also cites counts as captured, so the count alone kept such a form
+    // saveable, and its save dropped the marked property's line.
+    [Theory]
+    [InlineData("Caption")]
+    [InlineData("Tag")]
+    public void A_marked_property_holds_the_form_unsaveable_when_a_carried_line_cites_the_same_record(string property)
+    {
+        var sink = new Sink();
+        var form = Load(Form("Label", $"      {property} = {Citation}\r\n      Mystery = {Citation}\r\n"), sink,
+            Convert.FromHexString("0661620D0A6364"));
+        var control = Control(form);
+
+        control.GetPropertyOrDefault(FormDeserializer.UnreadableCompanionPropertiesProperty).Should().Equal(property);
+        form.CanSaveFaithfully.Should().BeFalse();
+        form.UnfaithfulSaveCauses.Should().HaveFlag(UnfaithfulSaveCause.UnreproducibleBinaryContent);
+    }
+
+    [Fact]
+    public void A_menu_shortcut_and_quoted_Tag_still_load()
+    {
+        var sink = new Sink();
+        var menu = Control(Load(Form("Menu", "      Shortcut = ^A\r\n      Tag = \"2407\"\r\n"), sink));
+
+        menu.GetPropertyOrDefault(MenuComponentClass.ShortcutProperty).Should().Be("^A");
+        menu.GetPropertyOrDefault(VBProperties.TagProperty).Should().Be("2407");
+        menu.GetPropertyOrDefault(FormDeserializer.UnreadableCompanionPropertiesProperty).Should().BeNull();
+        sink.Errors.Should().BeEmpty();
+    }
+}

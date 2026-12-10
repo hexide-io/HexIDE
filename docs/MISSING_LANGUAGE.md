@@ -1382,7 +1382,7 @@ Each running form and PictureBox owns a bitmap behind all its controls. Drawing 
 
 | Surface | Status | Detail |
 |---|---|---|
-| `TextBox.Text` companion records | Partial | ASCII text loads from the short, extended and dollar-prefixed records. Through the supported 65,535-byte limit, saves cite non-empty multi-line text and single-line text from 131 characters or holding a CR or LF ([#5843](https://github.com/hexide-io/HexIDE/issues/5843), [#6686](https://github.com/hexide-io/HexIDE/pull/6686)). Non-ASCII record encoding is unmeasured and unimplemented. A reference to such a record keeps the form unsaveable. Non-ASCII text and text of 65,536 bytes or more keep the existing quoted save path ([#6687](https://github.com/hexide-io/HexIDE/issues/6687)). |
+| `TextBox.Text` companion records | Partial | ASCII text loads from the short, extended and dollar-prefixed records. Through the supported 65,535-byte limit, saves cite non-empty multi-line text and single-line text from 131 characters or holding a CR or LF ([#5843](https://github.com/hexide-io/HexIDE/issues/5843), [#6686](https://github.com/hexide-io/HexIDE/pull/6686)). Non-ASCII record encoding is unmeasured and unimplemented. An unreadable citation leaves Text unset and keeps the form unsaveable. The run refuses at form load and names the control and property ([#6731](https://github.com/hexide-io/HexIDE/issues/6731)). Non-ASCII text and text of 65,536 bytes or more keep the existing quoted save path ([#6687](https://github.com/hexide-io/HexIDE/issues/6687)). |
 
 ## Not yet enumerated
 

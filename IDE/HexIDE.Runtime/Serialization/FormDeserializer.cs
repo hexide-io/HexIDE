@@ -26,6 +26,9 @@ public class FormDeserializer
     internal static readonly PropertyClass<IReadOnlyDictionary<PropertyClass, LoadedPosition>?> LoadedPositionsProperty =
         new("(LoadedPositions)", "Control position lines and their whole twips at load.", PropertyCategory.Internal);
 
+    internal static readonly PropertyClass<IReadOnlySet<string>?> UnreadableCompanionPropertiesProperty =
+        new("(UnreadableCompanionProperties)", "Properties whose companion record could not be read.", PropertyCategory.Internal);
+
     internal static readonly PropertyClass<(double? Width, double? Height)> LoadedClientSizeProperty =
         new("(LoadedClientSize)", "A User form's client dimensions in twips at load.", PropertyCategory.Internal);
 
@@ -511,6 +514,7 @@ public class FormDeserializer
             };
             Dictionary<PropertyClass, LoadedPosition>? loadedPositions = null;
             Dictionary<string, LoadedPropertyComment>? loadedComments = null;
+            HashSet<string>? unreadableCompanionProperties = null;
 
             void RememberComment(string name, object? value, string? line)
             {
@@ -721,19 +725,23 @@ public class FormDeserializer
                         InvalidValue();
                         continue;
                     }
-                    if (componentClass is TextBoxComponentClass && propertyClass == VBProperties.TextProperty
-                        && rawText is not null && FrxDeserializer.Citation(rawText) is { } citation
-                        && citation.Start == (rawText.StartsWith('$') ? 1 : 0)
-                        && citation.Start + citation.Length == rawText.Length)
+                    if (WholeCompanionCitation(rawText) is { } citation)
                     {
-                        if (frxBlobs is not null && frxBlobs.TryGetValue(citation.Offset, out var record)
+                        var isTextBoxText = componentClass is TextBoxComponentClass && propertyClass == VBProperties.TextProperty;
+                        if (isTextBoxText && frxBlobs is not null && frxBlobs.TryGetValue(citation.Offset, out var record)
                             && TextBoxTextPersistence.Decode(record, citation.Start == 1) is { } decoded)
                         {
                             val = decoded;
                             capturedBlobs.Add(record);
                         }
                         else
+                        {
+                            // Marked here, not left to the citation count: a record another line also cites counts
+                            // as captured, and the save would then drop this property's line (#6731).
                             form.MarkUnmodelledBinaryProperty();
+                            (unreadableCompanionProperties ??= []).Add(propertyClass.Name);
+                            continue;
+                        }
                     }
                     instance.SetUntypedProperty(propertyClass, propertyClass == MenuComponentClass.ShortcutProperty
                         ? VBMenuShortcut.Canonicalize((string)val) : val);
@@ -859,6 +867,12 @@ public class FormDeserializer
                         InvalidValue();
                         continue;
                     }
+                    if (WholeCompanionCitation(rawText) is not null)
+                    {
+                        form.MarkUnmodelledBinaryProperty();
+                        (unreadableCompanionProperties ??= []).Add(propertyClass.Name);
+                        continue;
+                    }
                     // A Variant-typed property — Tag, which ComponentBaseClass puts on EVERY component.
                     // There was no branch for it here, so the value fell through every arm of this switch
                     // and was silently discarded: `Tag = "2407"` in VB6's own Mover ListBox.frm went in and
@@ -981,6 +995,8 @@ public class FormDeserializer
 
             if (loadedPositions is { Count: > 0 })
                 instance.SetProperty(LoadedPositionsProperty, loadedPositions);
+            if (unreadableCompanionProperties is not null)
+                instance.SetProperty(UnreadableCompanionPropertiesProperty, unreadableCompanionProperties);
             if (loadedComments is { Count: > 0 })
                 instance.SetProperty(LoadedPropertyCommentsProperty, loadedComments);
 
@@ -1315,6 +1331,11 @@ public class FormDeserializer
             form.UpdateRootTypeName(rootComponent.Type);
         return form;
     }
+
+    private static (int Start, int Length, int Offset)? WholeCompanionCitation(string? text) =>
+        text is not null && FrxDeserializer.Citation(text) is { } citation
+        && citation.Start == (text.StartsWith('$') ? 1 : 0)
+        && citation.Start + citation.Length == text.Length ? citation : null;
 
     // VB6 SP6 IDE load and save measurements, oracle PRs #6226, #6236 and #6244 (#6152, #6147).
     private static bool UsesMeasuredMissingSizes(VBSerializedComponent root) =>

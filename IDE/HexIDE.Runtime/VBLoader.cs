@@ -1063,6 +1063,17 @@ public class VBLoader
             lines.Add((refusal.English, refusal));
         foreach (var component in element.Components)
         {
+            if (component.GetPropertyOrDefault(FormDeserializer.UnreadableCompanionPropertiesProperty) is { } unreadable)
+            {
+                var name = component.GetPropertyOrDefault(VBProperties.NameProperty);
+                foreach (var property in unreadable)
+                {
+                    if (property == VBProperties.TextProperty.Name && component.BaseClass is ComboBoxComponentClass
+                        && ComboBoxComponentClass.IsDropdownList(component))
+                        continue;
+                    lines.Add(($"HexIDE can't read {name}'s {property} from the form's .frx file (#6731).", null));
+                }
+            }
             if (component.BaseClass is ComponentBaseClass { RunTimeIssue: { } issue })
             {
                 lines.Add((UncreatableControl(component.BaseClass.VBTypeName, component.GetPropertyOrDefault(VBProperties.NameProperty), issue), null));
