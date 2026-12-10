@@ -89,6 +89,83 @@ public class DeclareCallTests : BaseVBTestFixture
         AssertDebugLog([new Vb6Value(53L), new Vb6Value("File not found: hexide-nosuch.dll"), new Vb6Value(1L)]);
     }
 
+    // VB6 SP6 accepts both spellings (#6601); a missing Lib raises 53 (see the #4820 oracle).
+    [Theory(Skip = "Off-Windows behavior", SkipWhen = nameof(Windows))]
+    [InlineData("Option Explicit", "GetCurrentProcessId")]
+    [InlineData("Option Explicit", "GetCurrentProcessId()")]
+    [InlineData("", "GetCurrentProcessId")]
+    [InlineData("", "GetCurrentProcessId()")]
+    public async Task ParameterlessFunction_MissingLibrary_IsTrappable(string option, string call)
+    {
+        await Run($"""
+            {option}
+            Private Declare Function GetCurrentProcessId Lib "hexide-nosuch.dll" () As Long
+            Dim p As Long
+            On Error Resume Next
+            p = {call}
+            Debug.Print Err.Number
+            Debug.Print Err.Description
+            Debug.Print p
+            """);
+        AssertDebugLog([new Vb6Value(53L), new Vb6Value("File not found: hexide-nosuch.dll"), new Vb6Value(0L)]);
+    }
+
+    // #6601 uses the same visibility and refusal for both forms of the expression call.
+    [Theory]
+    [InlineData("F", true)]
+    [InlineData("F()", true)]
+    [InlineData("NativeModule.F", true)]
+    [InlineData("NativeModule.F()", true)]
+    [InlineData("F", false)]
+    public async Task ParameterlessFunction_UsesStandardModuleVisibility(string call, bool exported)
+    {
+        var visibility = exported ? "Public" : "Private";
+        var run = () => RunModules($"""
+            Option Explicit
+            Dim p As Long
+            p = {call}
+            """, ("NativeModule", $"""{visibility} Declare Function F Lib "native.so" () As Long"""));
+        if (exported)
+            await run.Should().ThrowAsync<VBSubOrFunctionNotDefinedException>().WithMessage("*Sub or Function not defined (F)*");
+        else
+            await run.Should().ThrowAsync<VBVariableNotDefinedException>().WithMessage("*Variable not defined (F)*");
+    }
+
+    // Exercise the separate member receiver lookup. The native call is refused before any member is read.
+    [Theory]
+    [InlineData("F.Member")]
+    [InlineData("F().Member")]
+    public async Task ParameterlessFunction_AsMemberReceiver_ReachesDeclareRefusal(string call)
+    {
+        var run = () => Run($"""
+            Option Explicit
+            Private Declare Function F Lib "native.so" () As Long
+            Dim p As Long
+            p = {call}
+            """);
+        await run.Should().ThrowAsync<VBSubOrFunctionNotDefinedException>().WithMessage("*Sub or Function not defined (F)*");
+    }
+
+    [Fact]
+    public async Task UserFunction_WithoutParentheses_IsCalled()
+    {
+        await Run("""
+            Option Explicit
+            Function F() As Long
+                F = 42
+            End Function
+            Debug.Print F
+            """);
+        AssertDebugLog([new Vb6Value(42L)]);
+    }
+
+    [Fact]
+    public async Task UndeclaredName_WithoutOptionExplicit_IsEmpty()
+    {
+        await Run("Debug.Print IsEmpty(UndeclaredName)");
+        AssertDebugLog([new Vb6Value(true)]);
+    }
+
     // #6407: the corpus smoke runner uses the exception type to recognize a Declare refusal.
     [Theory]
     [InlineData("x = NoSuchProc(1)")]
@@ -104,15 +181,19 @@ public class DeclareCallTests : BaseVBTestFixture
     [InlineData("native.dylib", "NativeCall", "NativeCall")]
     [InlineData("native.dylib", "Call NativeCall()", "NativeCall")]
     [InlineData("native.dylib", "x = F()", "F")]
+    [InlineData("native.dylib", "x = F", "F")]
     [InlineData("native.DYLIB", "NativeCall", "NativeCall")]
     [InlineData("native.DYLIB", "Call NativeCall()", "NativeCall")]
     [InlineData("native.DYLIB", "x = F()", "F")]
+    [InlineData("native.DYLIB", "x = F", "F")]
     [InlineData("native.so", "NativeCall", "NativeCall")]
     [InlineData("native.so", "Call NativeCall()", "NativeCall")]
     [InlineData("native.so", "x = F()", "F")]
+    [InlineData("native.so", "x = F", "F")]
     [InlineData("native.SO.6", "NativeCall", "NativeCall")]
     [InlineData("native.SO.6", "Call NativeCall()", "NativeCall")]
     [InlineData("native.SO.6", "x = F()", "F")]
+    [InlineData("native.SO.6", "x = F", "F")]
     public async Task HostLibrary_KeepsRefusal(string library, string call, string name)
     {
         var run = () => Run($"""
@@ -128,6 +209,7 @@ public class DeclareCallTests : BaseVBTestFixture
     [InlineData("Sleep 1", "Sleep")]
     [InlineData("Call Sleep(1)", "Sleep")]
     [InlineData("x = GetTickCount()", "GetTickCount")]
+    [InlineData("x = GetTickCount", "GetTickCount")]
     public async Task Windows_KeepsRefusal(string call, string name)
     {
         var run = () => Run($"""

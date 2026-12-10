@@ -49,6 +49,39 @@ public class ProjectSmokeRunnerTests
         SmokeStage.FromException(error).Status.Should().Be("crashed", "with no declared libraries");
     }
 
+    // #6601 measured both spellings in Form_Load. Use a host-library name to exercise the refusal on every platform.
+    [Theory]
+    [InlineData("GetCurrentProcessId")]
+    [InlineData("GetCurrentProcessId()")]
+    public async Task A_parameterless_declare_in_form_load_is_reported_as_a_refusal(string call)
+    {
+        var directory = Directory.CreateTempSubdirectory("hexide-startup-declare-").FullName;
+        try
+        {
+            var project = Path.Join(directory, "Test.vbp");
+            File.WriteAllText(project, "Type=Exe\r\nForm=Form1.frm\r\nStartup=\"Form1\"\r\nName=\"Test\"\r\n");
+            File.WriteAllText(Path.Join(directory, "Form1.frm"), $"""
+                VERSION 5.00
+                Begin VB.Form Form1
+                   Caption = "Test"
+                End
+                Attribute VB_Name = "Form1"
+                Option Explicit
+                Private Declare Function GetCurrentProcessId Lib "native.so" () As Long
+
+                Private Sub Form_Load()
+                    Dim p As Long
+                    p = {call}
+                End Sub
+                """.ReplaceLineEndings("\r\n") + "\r\n");
+
+            var result = await ProjectSmokeRunner.Run(project);
+            result.Status.Should().Be("refused", result.Detail);
+            result.Detail.Should().Contain("Sub or Function not defined (GetCurrentProcessId)");
+        }
+        finally { Directory.Delete(directory, true); }
+    }
+
     [Fact]
     public void Slow_host_does_not_spend_the_workers_preparation_budget()
     {
