@@ -6,10 +6,12 @@ using HexIDE.Runtime.Serialization;
 
 namespace HexIDE.Runtime.Tests;
 
-// VB6 SP6 IDE measurements in oracle PRs #6226, #6236 and #6628 (#6152, #6147, #6229).
+// VB6 SP6 IDE measurements in oracle PRs #6226, #6236, #6628 and #6648 (#6152, #6147, #6229).
 public class MissingFormSizeTests
 {
     private const string Client = "ClientHeight = 2010\r\nClientLeft = 60\r\nClientTop = 345\r\nClientWidth = 4800\r\n";
+    private const string PixelClient = "ClientHeight = 4500\r\nClientLeft = 60\r\nClientTop = 345\r\nClientWidth = 7200\r\n";
+    private const string PixelScale = "ScaleMode = 3\r\nScaleHeight = 300\r\nScaleWidth = 480\r\n";
 
     private sealed class Sink : IDeserializeErrorSink
     {
@@ -188,6 +190,102 @@ public class MissingFormSizeTests
             .TakeWhile(line => line.Trim() != "End").ToArray();
         Measurement(block, "Width", 1200);
         Measurement(block, "Height", 480);
+    }
+
+    // Pixel forms z4 and z6 in oracle PR #6648.
+    [Theory]
+    [InlineData("CommandButton", 1200, 480)]
+    [InlineData("CheckBox", 1200, 480)]
+    [InlineData("TextBox", 1200, 480)]
+    [InlineData("Frame", 1200, 480)]
+    [InlineData("Label", 1200, 480)]
+    [InlineData("OptionButton", 1200, 480)]
+    [InlineData("PictureBox", 1200, 480)]
+    [InlineData("Image", 1200, 480)]
+    [InlineData("Shape", 1200, 480)]
+    [InlineData("DriveListBox", 1200, 480)]
+    [InlineData("DirListBox", 1200, 480)]
+    [InlineData("FileListBox", 1200, 480)]
+    [InlineData("HScrollBar", 1275, 255)]
+    [InlineData("VScrollBar", 255, 1275)]
+    public void Missing_size_on_a_pixel_form_loads_and_saves_in_twips(string type, int width, int height)
+    {
+        var form = Load(PixelClient + PixelScale + Control(type, ""));
+        Size(form.Components[1], Save(form), width, height);
+    }
+
+    [Theory]
+    [InlineData("ListBox", "", 1200, 450)]
+    [InlineData("ComboBox", "Style = 0\r\n", 114, 315)]
+    [InlineData("ComboBox", "Style = 1\r\n", 1710, 315)]
+    [InlineData("ComboBox", "Style = 2\r\n", 1710, 315)]
+    public void Missing_height_on_a_pixel_form_loads_and_saves_in_twips(string type, string properties, int width, int height)
+    {
+        var form = Load(PixelClient + PixelScale + Control(type, $"Width = {width}\r\n" + properties));
+        Size(form.Components[1], Save(form), width, height);
+    }
+
+    [Theory]
+    [InlineData(145, 89)]
+    [InlineData(600, 360)]
+    public void Pixel_form_saves_its_client_and_scale_lines_and_keeps_supplied_control_sizes(int width, int height)
+    {
+        var form = Load(PixelClient + PixelScale + Control("CommandButton", $"Width = {width}\r\nHeight = {height}\r\n"));
+        var saved = Save(form);
+        Size(form.Components[1], saved, width, height);
+        Measurement(saved, "ClientHeight", 4500);
+        Measurement(saved, "ClientLeft", 60);
+        Measurement(saved, "ClientTop", 345);
+        Measurement(saved, "ClientWidth", 7200);
+        Measurement(saved, "ScaleMode", 3);
+        Measurement(saved, "ScaleHeight", 300);
+        Measurement(saved, "ScaleWidth", 480);
+    }
+
+    [Fact]
+    public void Nested_control_on_a_pixel_form_keeps_its_missing_size()
+    {
+        var form = Load(PixelClient + PixelScale + Control("Frame",
+            "Width = 1710\r\nHeight = 765\r\n" + Control("CheckBox", "")));
+        var check = form.Components[2];
+        check.Container.Should().BeSameAs(form.Components[1]);
+        var block = Save(form).SkipWhile(line => !line.Contains("Begin VB.CheckBox", StringComparison.Ordinal))
+            .TakeWhile(line => line.Trim() != "End").ToArray();
+        Size(check, block, null, null);
+    }
+
+    [Theory]
+    [InlineData("")]
+    [InlineData("ClientWidth =\r\n")]
+    public void Pixel_form_without_a_readable_client_width_keeps_its_client_rectangle_and_control_size(string clientWidth)
+    {
+        var form = Load(PixelClient.Replace("ClientWidth = 7200\r\n", "", StringComparison.Ordinal) +
+            clientWidth + PixelScale + Control("CommandButton", ""));
+        var root = form.Components[0];
+        root.GetPropertyOrDefault(VBProperties.LeftProperty).Should().Be(4);
+        root.GetPropertyOrDefault(VBProperties.TopProperty).Should().Be(23);
+        root.GetPropertyOrDefault(VBProperties.WidthProperty).Should().Be(0);
+        root.GetPropertyOrDefault(VBProperties.HeightProperty).Should().Be(300);
+        var saved = Save(form);
+        Size(form.Components[1], saved, null, null);
+        Measurement(saved, "ClientLeft", 60);
+        Measurement(saved, "ClientTop", 345);
+        Measurement(saved, "ClientWidth", null);
+        Measurement(saved, "ClientHeight", 4500);
+    }
+
+    [Theory]
+    [InlineData("ScaleMode = 2\r\n")]
+    [InlineData("ScaleMode = 2\r\nScaleMode = 3\r\n")]
+    [InlineData("ScaleMode =\r\nScaleMode = 3\r\n")]
+    [InlineData("ScaleMode = 3\r\nLeft = 60\r\n")]
+    [InlineData("ScaleMode = 3\r\nClientWidth =\r\n")]
+    public void Ineligible_root_lines_keep_the_missing_control_size(string properties)
+    {
+        var form = Load(PixelClient + properties + Control("CommandButton", ""));
+        var block = Save(form).SkipWhile(line => !line.Contains("Begin VB.CommandButton", StringComparison.Ordinal))
+            .TakeWhile(line => line.Trim() != "End").ToArray();
+        Size(form.Components[1], block, null, null);
     }
 
     [Theory]
