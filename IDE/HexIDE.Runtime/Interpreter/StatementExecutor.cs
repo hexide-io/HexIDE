@@ -6515,7 +6515,7 @@ public partial class StatementExecutor : VB6Visitor<Task<ControlFlow>>, Debuggin
 
     public override async Task<ControlFlow> VisitICS_B_ProcedureCall(VB6Parser.ICS_B_ProcedureCallContext context)
     {
-        var subName = context.certainIdentifier().CachedText();
+        var subName = context.keyword?.Text ?? context.certainIdentifier().CachedText();
         RefuseModulePropertyStatement(subName);
         if (await TryUserControlPropertyChanged(subName, context.argsCall()))
             return ControlFlow.Nothing;

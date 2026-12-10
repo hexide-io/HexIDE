@@ -875,7 +875,7 @@ putStmt
     ;
 
 raiseEventStmt
-    : RAISEEVENT WS ambiguousIdentifier (WS? LPAREN WS? (argsCall WS?)? RPAREN)?
+    : RAISEEVENT WS ambiguousIdentifier DOLLAR? (WS? LPAREN WS? (argsCall WS?)? RPAREN)?
     ;
 
 randomizeStmt
@@ -1126,6 +1126,9 @@ implicitCallStmt_InBlock
 // instead of ambiguousIdentifier for preventing ambiguity with statement keywords
 iCS_B_ProcedureCall
     : {OrdinaryLineCallAhead()}? certainIdentifier (WS argsCall)?
+    // Measured keyword calls (#6602). Bare Beep belongs to beepStmt.
+    | keyword=(ACCESS | TEXT) (WS argsCall)?
+    | keyword=BEEP WS argsCall
     ;
 
 // Without WS, only a parenthesised argument is admitted; keep the parentheses as an expression (#1064).
@@ -1308,6 +1311,7 @@ lineLabel
 labelName
     : IDENTIFIER
     | BEEP
+    | BEGIN
     | ERROR
     | KILL
     | LINE
