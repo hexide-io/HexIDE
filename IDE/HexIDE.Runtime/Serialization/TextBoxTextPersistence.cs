@@ -26,7 +26,9 @@ internal static class TextBoxTextPersistence
             _ => BinaryPrimitives.ReadUInt32LittleEndian(record),
         };
         var payload = record[prefixLength..];
-        return length == payload.Length && Ascii.IsValid(payload) ? Encoding.ASCII.GetString(payload) : null;
+        return length <= ushort.MaxValue && length == payload.Length && Ascii.IsValid(payload)
+            ? Encoding.ASCII.GetString(payload)
+            : null;
     }
 
     internal static byte[]? Encode(string text, bool multiLine)
