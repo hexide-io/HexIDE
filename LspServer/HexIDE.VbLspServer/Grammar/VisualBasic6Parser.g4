@@ -35,6 +35,14 @@ options {
             argumentListDecisions ??= HexIDE.VbLspServer.ArgumentListPrediction.Decisions(_ATN,
                 RULE_valueStmt, RULE_argsCall, RULE_iCS_S_ProcedureOrArrayCall));
 
+    private bool LetterLedFrxOffsetAhead()
+    {
+        if (TokenStream.LT(2).Text is not { Length: >= 4 } offset) return false;
+        foreach (var digit in offset)
+            if (!char.IsAsciiHexDigit(digit)) return false;
+        return true;
+    }
+
     // #5833: keep extended bracket text in Enum declarations and expression reads. Only declarations admit [].
     private bool BracketedEnumTextAhead(ParserRuleContext context)
     {
@@ -398,7 +406,9 @@ cp_Properties
 // The trailing WS? is the designer-block half of the same thing moduleConfigElement documents:
 // `Enabled = 0   'False` leaves whitespace in front of a hidden comment.
 cp_SingleProperty
-    : WS? (DESIGNER_KEY | implicitCallStmt_InStmt) WS? EQ WS? '$'? cp_PropertyValue FRX_OFFSET? WS? NEWLINE+
+    // A letter-led offset lexes as COLON followed by IDENTIFIER or the keyword DEFDEC (#6382).
+    : WS? (DESIGNER_KEY | implicitCallStmt_InStmt) WS? EQ WS? '$'? cp_PropertyValue
+      (FRX_OFFSET | {LetterLedFrxOffsetAhead()}? COLON (IDENTIFIER | DEFDEC))? WS? NEWLINE+
     ;
 
 cp_PropertyName

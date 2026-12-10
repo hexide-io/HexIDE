@@ -2867,10 +2867,10 @@ BRACKETED_UNDERSCORE
    ;
 
 
-// Narrowed to the shape VB6 actually writes: a leading DIGIT and at least four hex digits in total, which
-// is what zero-padding guarantees. `:Debug`, `:b` and `:1a` no longer match; `:0000` and `:1A2B` still do.
-// The residual risk is an offset into a .frx large enough to start with A-F (0xA0000 bytes and up); the
-// round-trip corpus gate would catch that, and it is a far rarer shape than a colon before an identifier.
+// Narrowed to a leading DIGIT and at least four hex digits in total. VB6's zero-padding guarantees the
+// length. `:Debug`, `:b` and `:1a` no longer match; `:0000` and `:1A2B` still do.
+// Letter-led offsets begin at 0xA000 (#6382). In a designer property, cp_SingleProperty accepts the
+// colon and the following token as saved text for the form reader.
 FRX_OFFSET
 	: COLON [0-9] [0-9A-F] [0-9A-F] [0-9A-F]+
 	;
