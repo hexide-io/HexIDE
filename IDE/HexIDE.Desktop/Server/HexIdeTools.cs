@@ -440,14 +440,14 @@ internal sealed class HexIdeTools(IdeContext ctx, IHttpContextAccessor? httpCont
     /// <see cref="OperationCanceledException"/>, and an exception of that kind need not leave
     /// <c>Dispatcher.InvokeAsync</c> as itself.
     /// </remarks>
-    private static Task<(bool Written, SourceEncodingRefusal? Refused)> SaveQuietlyAsync(Func<Task<bool>> save) =>
+    private static Task<(bool Written, OperationCanceledException? Refused)> SaveQuietlyAsync(Func<Task<bool>> save) =>
         Dispatcher.UIThread.InvokeAsync(async () =>
         {
             try
             {
-                return (await save(), (SourceEncodingRefusal?)null);
+                return (await save(), (OperationCanceledException?)null);
             }
-            catch (SourceEncodingRefusal refusal)
+            catch (OperationCanceledException refusal) when (refusal is SourceEncodingRefusal or HexIDE.Projects.OuterLineResizeRefusal)
             {
                 return (false, refusal);
             }
@@ -2040,9 +2040,10 @@ internal sealed class HexIdeTools(IdeContext ctx, IHttpContextAccessor? httpCont
                 return spawned with
                 {
                     Success = false, Form = null, Note = null,
-                    Error = cancel.After($"'{spawned.ControlName}' was added to the designer, but the file was NOT written. {refused.Message} "
-                            + "Once that text is changed, set_control_property or set_file_content writes the file, "
-                            + $"'{spawned.ControlName}' included."),
+                    Error = cancel.After($"'{spawned.ControlName}' was added to the designer, but the file was NOT written. {refused.Message}"
+                            + (refused is SourceEncodingRefusal
+                                ? $" Once that text is changed, set_control_property or set_file_content writes the file, '{spawned.ControlName}' included."
+                                : "")),
                 };
 
             // A refusal must not come back as success. (#147) The control is real and in the designer --

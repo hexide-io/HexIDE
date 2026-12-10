@@ -744,6 +744,9 @@ HexIDE.Runtime.Debugging.WatchBreakSpec.WatchBreakSpec() -> void
 HexIDE.Runtime.Debugging.WatchBreakSpec.WatchBreakSpec(string! Expression, bool BreakOnChange) -> void
 HexIDE.Runtime.ProjectElements.FormDefinition.HasOuterRectangleOnDisk.get -> bool
 HexIDE.Runtime.ProjectElements.FormDefinition.HasOuterRectangleOnDisk.set -> void
+HexIDE.Runtime.ProjectElements.FormDefinition.HeldOuterLines.get -> (string? Left, string? Top, string? Width, string? Height, string? ScaleWidth, string? ScaleHeight)
+HexIDE.Runtime.ProjectElements.FormDefinition.HeldOuterLines.set -> void
+HexIDE.Runtime.ProjectElements.FormDefinition.IsOuterAxisUntouched(HexIDE.Runtime.Components.PropertyClass<double>! axis) -> bool
 const HexIDE.Addins.PackageVerification.PackageRootFile = "root.pub" -> string!
 override HexIDE.Addins.LibraryMember.Equals(object? obj) -> bool
 override HexIDE.Addins.LibraryMember.GetHashCode() -> int

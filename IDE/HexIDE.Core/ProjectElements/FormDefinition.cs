@@ -360,6 +360,25 @@ public partial class FormDefinition : INotifyPropertyChanged
     /// </summary>
     public RootOuterRect? OuterRect { get; set; }
 
+    /// <summary>Source lines for outer axes without client measurements, and the scale lines on those axes (#6736).</summary>
+    public (string? Left, string? Top, string? Width, string? Height, string? ScaleWidth, string? ScaleHeight) HeldOuterLines { get; set; }
+
+    /// <summary>Whether an axis left unset at load still has its original value. Undo can set that default explicitly (#6736).</summary>
+    public bool IsOuterAxisUntouched(PropertyClass<double> axis)
+    {
+        var root = Components[0];
+        return !root.TryGetProperty(axis, out var value) || value == axis.DefaultValue(root.BaseClass);
+    }
+
+    internal bool HasChangedHeldOuterAxis()
+    {
+        var lines = HeldOuterLines;
+        return (lines.Left is not null && !IsOuterAxisUntouched(VBProperties.LeftProperty))
+            || (lines.Top is not null && !IsOuterAxisUntouched(VBProperties.TopProperty))
+            || (lines.Width is not null && !IsOuterAxisUntouched(VBProperties.WidthProperty))
+            || (lines.Height is not null && !IsOuterAxisUntouched(VBProperties.HeightProperty));
+    }
+
     /// <summary>Whether the form's file still holds the outer lines used to derive its client rectangle (#6229).</summary>
     public bool HasOuterRectangleOnDisk { get; set; }
 
@@ -403,6 +422,7 @@ public partial class FormDefinition : INotifyPropertyChanged
         HasUnmodelledBinaryProperties = fresh.HasUnmodelledBinaryProperties;
         LoadedCompanionBlobCount = fresh.LoadedCompanionBlobCount;
         OuterRect = fresh.OuterRect;
+        HeldOuterLines = fresh.HeldOuterLines;
         HasOuterRectangleOnDisk = fresh.HasOuterRectangleOnDisk;
         Scale = fresh.Scale;
 
