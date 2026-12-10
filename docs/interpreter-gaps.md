@@ -443,13 +443,15 @@ Now **Deferred**, with the real work named. None needs a bound AST; each is unim
 
 ## Partial
 
-- **Intrinsic control missing members** ([#1433](https://github.com/hexide-io/HexIDE/issues/1433)):
-  reads, writes and calls through Object, Control or Variant reaching the shared unresolved-member fallback use the
+- **Intrinsic control missing members** ([#1433](https://github.com/hexide-io/HexIDE/issues/1433),
+  [#6607](https://github.com/hexide-io/HexIDE/issues/6607)):
+  reads, Let assignments and calls reaching the shared unresolved-member fallback use the
   21 intrinsic controls' measured member inventory, embedded directly from
   `corpus/inbox-controls/typelib/VB6-members.jsonl` (oracle PR #5193).
-  An absent name raises trappable 438; a known but unimplemented member such as TextBox.LinkItem refuses
-  untrappably with its class and member name. Existing resolved members retain their dispatch, including hidden
-  AddItem. Early-bound reads keep the compile error. Forms, classes, UserControls, OCX controls and CallByName
+  An absent name raises the missing-member compile error early-bound and trappable 438 through Object, Control
+  or Variant. Known but unimplemented members, such as TextBox.LinkItem and hWnd on Frame and TextBox, refuse
+  untrappably with their class and member name. Existing resolved members retain their dispatch, including hidden
+  AddItem. Set assignments, forms, classes, UserControls, OCX controls and CallByName
   keep their existing paths. Earlier specialized refusals, including TimerMembers refusing Timer.Foo before
   the shared fallback, are unchanged under the issue's three-site scope; runtime GetIDsOfNames acceptance beyond
   the recorded probes remains unmeasured.

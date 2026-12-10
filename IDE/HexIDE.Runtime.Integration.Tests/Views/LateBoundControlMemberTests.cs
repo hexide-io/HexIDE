@@ -1,9 +1,13 @@
 using System;
 using System.Collections.Generic;
 using System.Linq;
+using System.Threading;
 using System.Threading.Tasks;
+using Avalonia.Threading;
 using HexIDE.Integration.Tests.Views;
 using HexIDE.Runtime.Interpreter;
+using HexIDE.Runtime.ProjectElements;
+using HexIDE.Runtime.Serialization;
 
 namespace HexIDE.Runtime.Integration.Tests.Views;
 
@@ -53,14 +57,18 @@ public class LateBoundControlMemberTests
         result.Single().Value?.ToString().Should().Be("438");
     }
 
-    [AvaloniaFact]
-    public async Task Early_bound_read_keeps_compile_error()
+    [AvaloniaTheory]
+    [InlineData("v = Text1.NoSuchMember")]
+    [InlineData("Text1.NoSuchMember = 1")]
+    public async Task Early_bound_absent_member_reports_compile_error(string statement)
     {
-        var act = () => Run("On Error Resume Next\nDim v\nv = Text1.Foo\nDebug.Print Err.Number");
-        await act.Should().ThrowAsync<VBMethodOrDataMemberNotFoundException>();
+        var act = () => Run($"On Error Resume Next\nDim v\n{statement}\nDebug.Print Err.Number");
+        await act.Should().ThrowAsync<VBMethodOrDataMemberNotFoundException>()
+            .WithMessage("*Method or data member not found (NoSuchMember)");
     }
 
     [AvaloniaTheory]
+    [InlineData("v = o.hWnd", "hWnd")]
     [InlineData("v = o.LinkItem", "LinkItem")]
     [InlineData("o.LinkItem = 1", "LinkItem")]
     [InlineData("o.LinkItem", "LinkItem")]
@@ -71,6 +79,78 @@ public class LateBoundControlMemberTests
     {
         var act = () => Run($"Dim o As Object, v\nSet o = Text1\nOn Error Resume Next\n{statement}\nDebug.Print Err.Number");
         await act.Should().ThrowAsync<NotImplementedException>().WithMessage($"TextBox.{member} is not implemented (#1433)");
+    }
+
+    // The VB6.OLB inventory records the TextBox's LinkItem setter and OLEDrag method (oracle PR #5193).
+    [AvaloniaTheory]
+    [InlineData("Text1.LinkItem = \"item\"", "LinkItem")]
+    [InlineData("Text1.OLEDrag", "OLEDrag")]
+    [InlineData("Call Text1.OLEDrag()", "OLEDrag")]
+    public async Task Early_bound_known_write_or_call_refuses_with_member_name(string statement, string member)
+    {
+        var act = () => Run($"On Error Resume Next\n{statement}");
+        await act.Should().ThrowAsync<NotImplementedException>().WithMessage($"TextBox.{member} is not implemented (#1433)");
+    }
+
+    private sealed class NullSink : IDeserializeErrorSink
+    {
+        public void LogError(string _) { }
+    }
+
+    // #6607: VB6 SP6 /make runs each Form_Load and reads a nonzero Long, including through Module1's typed parameter.
+    [AvaloniaTheory]
+    [InlineData("Frame1.hWnd", "Frame.hWnd")]
+    [InlineData("Text1.hWnd", "TextBox.hWnd")]
+    [InlineData("HandleOf(Text1)", "TextBox.hWnd")]
+    [InlineData("Text1.hwnd", "TextBox.hwnd")]
+    public void Early_bound_handle_read_refuses_with_member_name(string expression, string member)
+    {
+        var project = new ProjectDefinition(VBProjectType.EXE, "Probe");
+        var form = new FormDeserializer().Deserialize(project, $$"""
+            VERSION 5.00
+            Begin VB.Form Form1
+               Begin VB.Frame Frame1
+                  Height = 600
+               End
+               Begin VB.TextBox Text1
+                  Height = 285
+               End
+            End
+            Attribute VB_Name = "Form1"
+            Private Sub Form_Load()
+                Debug.Print CStr({{expression}} <> 0)
+                Unload Me
+            End Sub
+            """.ReplaceLineEndings("\r\n"), new NullSink())!;
+        project.AddForm(form);
+        var module = new ModuleDefinition(project, "Module1", ModuleKind.StandardModule);
+        module.UpdateCode("""
+            Public Function HandleOf(t As TextBox) As Long
+                HandleOf = t.hWnd
+            End Function
+            """);
+        project.AddModule(module);
+
+        using var cancel = new CancellationTokenSource();
+        var errors = new List<Exception>();
+        void OnError(VBWindowContext _, Exception error) => errors.Add(error);
+        VBWindowContext.Faulted += OnError;
+        VBWindowContext.CompileError += OnError;
+        try
+        {
+            VBLoader.RunForm(form, cancel.Token, out _, null);
+            Dispatcher.UIThread.RunJobs();
+        }
+        finally
+        {
+            VBWindowContext.Faulted -= OnError;
+            VBWindowContext.CompileError -= OnError;
+            cancel.Cancel();
+            Dispatcher.UIThread.RunJobs();
+        }
+
+        errors.Should().ContainSingle().Which.Should().BeOfType<NotImplementedException>()
+            .Which.Message.Should().Be($"{member} is not implemented (#1433)");
     }
 
     [AvaloniaFact]

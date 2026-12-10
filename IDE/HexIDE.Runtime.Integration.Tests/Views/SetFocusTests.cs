@@ -127,9 +127,11 @@ public class SetFocusTests
         Action<string> print = printed.Add;
         void OnFaulted(VBWindowContext _, Exception e) => errors.Add(e);
         void OnRunTimeError(VBWindowContext _, VBRunTimeException e) => errors.Add(e);
+        void OnCompileError(VBWindowContext _, VBCompileErrorException e) => errors.Add(e);
         VBDebugConsole.Output += print;
         VBWindowContext.Faulted += OnFaulted;
         VBWindowContext.RunTimeError += OnRunTimeError;
+        VBWindowContext.CompileError += OnCompileError;
         var watch = Window.WindowOpenedEvent.AddClassHandler<VBFormRuntime>((w, _) => opened[w.Title ?? ""] = w);
         var cancel = new CancellationTokenSource();
         if (modal)
@@ -155,6 +157,7 @@ public class SetFocusTests
                 VBDebugConsole.Output -= print;
                 VBWindowContext.Faulted -= OnFaulted;
                 VBWindowContext.RunTimeError -= OnRunTimeError;
+                VBWindowContext.CompileError -= OnCompileError;
             },
         };
     }
@@ -334,8 +337,9 @@ public class SetFocusTests
         VBProps.GetName(run.Focused("Form2")).Should().Be("Text1");
     }
 
+    // #6607: Label has no SetFocus in the VB6.OLB inventory (oracle PR #5193).
     [AvaloniaFact]
-    public void A_Label_has_no_SetFocus_and_is_refused_as_not_implemented()
+    public void A_Label_has_no_SetFocus_and_reports_the_missing_member()
     {
         using var run = Start("""
             Private Sub Command1_Click()
@@ -346,8 +350,8 @@ public class SetFocusTests
         run.Click();
         Pump();
 
-        run.Errors.Should().ContainSingle().Which.Should().BeOfType<NotImplementedException>()
-            .Which.Message.Should().Be("The SetFocus method is not implemented for Label1");
+        run.Errors.Should().ContainSingle().Which.Should().BeOfType<VBMethodOrDataMemberNotFoundException>()
+            .Which.Message.Should().EndWith("Method or data member not found (SetFocus)");
     }
     // #2436: the issue's console measurements, native and p-code agreeing.
     [AvaloniaTheory]

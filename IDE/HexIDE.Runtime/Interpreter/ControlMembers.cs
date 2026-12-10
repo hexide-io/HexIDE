@@ -233,7 +233,7 @@ internal static class ControlMembers
         if (IdentityMembers.TryGet(control, memberIdentifier, out var identityMember))
             return identityMember;
 
-        if (classifyMissing) VB6ControlMembers.RefuseUnresolved(variable, memberName);
+        if (classifyMissing) VB6ControlMembers.RefuseUnresolved(variable, memberName, memberIdentifier);
         throw new VBMethodOrDataMemberNotFoundException(memberIdentifier, variable.Type);
     }
 
