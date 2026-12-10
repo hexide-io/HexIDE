@@ -64,20 +64,35 @@ public class TextBoxCompanionTextTests
     [InlineData(false, 256, "00010000")]
     [InlineData(false, 300, "2C010000")]
     public void Model_text_saves_in_the_measured_record_shape(bool multiLine, int length, string? prefix)
+        => AssertModelTextSave(multiLine, length == 5 ? "Hello" : new string('A', length), prefix);
+
+    // VB6 SP6 saves in oracle PR https://github.com/hexide-io/HexIDE/pull/6686 and the #6683 repro.
+    [Theory]
+    [InlineData(false, "ab\r\ncd", "06000000")]
+    [InlineData(false, "ab\ncd", "05000000")]
+    [InlineData(false, "ab\rcd", "05000000")]
+    [InlineData(false, "First line\nSecond line", "16000000")]
+    [InlineData(false, "ab\tcd", null)]
+    [InlineData(false, "abcd", null)]
+    [InlineData(true, "ab\r\ncd", "06")]
+    public void Short_model_text_saves_in_the_measured_record_shape(bool multiLine, string value, string? prefix)
+        => AssertModelTextSave(multiLine, value, prefix);
+
+    private static void AssertModelTextSave(bool multiLine, string value, string? prefix)
     {
         var form = Load(File.ReadAllText(Fixture).Replace(Citation, "\"\"").Replace(MultiLine, multiLine ? MultiLine : ""));
-        var value = length == 5 ? "Hello" : new string('A', length);
         Box(form).SetProperty(VBProperties.TextProperty, value);
         var (text, binary) = new FormSerializer().Serialize(form, "Form4.frm");
+        var lines = text.ReplaceLineEndings("\n").Split('\n');
 
         if (prefix is null)
         {
-            text.Should().Contain(TextLine + "\"" + value + "\"\r\n");
+            lines.Should().Contain(TextLine + "\"" + value + "\"");
             binary.Should().BeNull();
         }
         else
         {
-            text.Should().Contain(TextLine + (multiLine ? "" : "$") + Citation + "\r\n");
+            lines.Should().Contain(TextLine + (multiLine ? "" : "$") + Citation);
             binary.Should().Equal(Convert.FromHexString(prefix).Concat(Encoding.ASCII.GetBytes(value)));
         }
     }
@@ -86,6 +101,7 @@ public class TextBoxCompanionTextTests
     [InlineData(true, "Hello\r\nWorld", "0C")]
     [InlineData(true, null, "FFFF00")]
     [InlineData(false, null, "FF000000")]
+    [InlineData(false, "ab\r\ncd", "06000000")] // VB6 SP6, oracle PR #6686.
     public void Cited_text_loads_without_losing_characters_and_writes_the_same_record(
         bool multiLine, string? value, string prefix)
     {
