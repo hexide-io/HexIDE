@@ -299,8 +299,7 @@ line, and `Command1`. The steps were Shift+F7 then Ctrl+S, and the saved `.frm` 
 screenshot was taken.
 
 z7's window has whole-pixel edges at 80, 80, 613 and 413 by #6698's rounding, so it's 7995 by 4995 twips. The frame
-columns take each saved value from that window. These cases have one window each, so they can't test the rounding
-itself.
+columns take each saved value from that window.
 
 | Case | Changed from z7 | `ClientLeft`, `ClientTop`, `ClientWidth`, `ClientHeight` saved | Frame: left, top, width, height |
 |---|---|---|---|
@@ -314,6 +313,27 @@ itself.
 | f8 | a `VB.Menu` with `Caption = "File"` | **225, 870**, 7755, 4410 | the size as z7's; the position isn't |
 | f9 | `ClientWidth = 4800` added | 1320, 1665, **7755**, 4410 | 120, 465, 240, 585 |
 
+**A second window, g0 to g7,** for each frame from f0 to f7 but the menu: r1's lines from the section above, `Left = 1207`,
+`Top = 1207`, `Width = 8001` and `Height = 5011`, with no `Client` line. Its edges fall off whole pixels, at 80.47,
+80.47, 613.87 and 414.53. Rounded, they're 80, 80, 614 and 415, so the window is 8010 by 5025 twips. A frame taken off
+`Width` itself, unrounded, would give a different width: 7911 for `BorderStyle = 1`.
+
+| Case | Frame as | `ClientLeft`, `ClientTop`, `ClientWidth`, `ClientHeight` saved | Predicted by the rounded edges less f's frame |
+|---|---|---|---|
+| g0 | f0, `BorderStyle = 0` | 1200, 1200, 8010, 5025 | the same |
+| g1 | f1, `BorderStyle = 1` | 1245, 1590, 7920, 4590 | the same |
+| g3 | f3, `BorderStyle = 3` | 1245, 1590, 7920, 4590 | the same |
+| g4 | f4, `BorderStyle = 4` | 1245, 1590, 7920, 4590 | the same |
+| g5 | f5, `BorderStyle = 5` | 1320, 1665, 7770, 4440 | the same, and r1's own |
+| g6 | f6, `Caption = ""` | 1320, 1665, 7770, 4440 | the same, and r1's own |
+| g7 | f7, `Caption = ""`, `ControlBox = 0` | 1320, 1320, 7770, 4785 | the same |
+
+- **#6698's rule holds in every frame measured here:** round each outer edge to a whole pixel, then take off the frame.
+  The frames, in twips for left, top, width and height:
+  - `BorderStyle = 0`: none;
+  - `BorderStyle` 1, 3 and 4: 45, 390, 90 and 435;
+  - `BorderStyle = 5`, or an empty `Caption`: 120, 465, 240 and 585, z7's;
+  - an empty `Caption` with `ControlBox = 0`: 120, 120, 240 and 240.
 - **Every case saved `ScaleWidth` and `ScaleHeight` equal to the client size, and no outer line,** as z7 did.
 - **The fixed frames match each other:** `BorderStyle` 1, 3 and 4 each took 3 pixels a side and a 26-pixel top. The
   Fixed ToolWindow saved the same values as Fixed Single.
@@ -326,7 +346,7 @@ itself.
   lines, o3 and o4 above kept the client lines as read.
 
 **Not measured:**
-- other windows in these frames, so the rounding;
+- a third window, or one at another screen position;
 - a fixed frame with no title bar, or with a menu;
 - a menu's effect on the position, beyond f8;
 - `ClientHeight` without `ClientWidth`;
@@ -338,4 +358,4 @@ itself.
   z7's frame only. It refuses `BorderStyle` 0, 1, 3, 4 and 5, an empty `Caption`, a menu and a `ClientWidth` line. So
   f0 to f9 all keep the offsets, and lose their size on a save (#6736).
 - **#6736's first slice,** queued, writes those outer lines back as read. Its second is to refuse a run of such a form.
-  For f0 to f7 and f9, these rows give the frame instead.
+  For f0 to f7 and f9, these rows give the frame instead, each frame but f9's at two windows.
