@@ -28,7 +28,7 @@ namespace HexIDE.Tests.LspClient;
 /// asking is safe. The bug was never a wrong directory; it was that the question could not be asked.
 /// </para>
 /// </summary>
-public class LspWorkspaceWiringTests : CompositionTestBase
+public class LspWorkspaceWiringTests : IdeCompositionTestBase
 {
     /// <summary>
     /// The composition as the application builds it: <c>Root</c> first, then the question.

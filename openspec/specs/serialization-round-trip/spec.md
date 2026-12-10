@@ -1459,6 +1459,9 @@ omitted `Height` of 315 twips.
 For a DriveListBox, DirListBox or FileListBox in that font, they SHALL supply 1200 by 480 twips when both
 size lines are omitted. A plain, integral-height ListBox with an omitted `Height` SHALL also take its
 measured default in Small Fonts 6.75, 5.25 or 3.75, or Times New Roman 18.
+A control directly on a pixel `VB.Form` SHALL use the same twip defaults when the form has no outer
+geometry, every `ScaleMode` line reads as 3, and all four client rectangle lines are present and
+readable. The client rectangle default and duplicate-height recovery apply only to the twips form.
 If either client dimension is absent on a sizable form (`BorderStyle` 2 or 5) with a title bar and no menu, they
 SHALL supply the default client rectangle, including for an MDI child. Other frames, a menu, a form with no title
 bar and a checkbox ListBox, whose VB6 values differ, retain their existing handling.
@@ -1471,6 +1474,13 @@ size lines follow the next requirement.
 - **WHEN** the form is loaded and saved
 - **THEN** the button holds 1710 by 480 twips and the save writes both dimensions
 
+#### Scenario: A control on a pixel form has no saved size
+
+- **GIVEN** a pixel `VB.Form` with all four readable `Client` lines and no outer geometry, and a CommandButton directly on it with neither size line
+- **WHEN** the form is loaded and saved
+- **THEN** the button holds 1200 by 480 twips and the save writes both dimensions
+- **AND** the form keeps its client and scale lines
+
 #### Scenario: A form has no saved client width
 
 - **GIVEN** a twips `VB.Form` with `ClientLeft = 60`, `ClientTop = 345` and `ClientHeight = 2010`, and no `ClientWidth` or outer geometry
@@ -1479,7 +1489,8 @@ size lines follow the next requirement.
 
 [VB6 IDE measurements in oracle PRs #6226](https://github.com/hexide-io/HexIDE/pull/6226),
 [#6236](https://github.com/hexide-io/HexIDE/pull/6236), [#6244](https://github.com/hexide-io/HexIDE/pull/6244)
-and [#6628](https://github.com/hexide-io/HexIDE/pull/6628), [remaining cases #6229](https://github.com/hexide-io/HexIDE/issues/6229).
+[#6628](https://github.com/hexide-io/HexIDE/pull/6628) and [#6648](https://github.com/hexide-io/HexIDE/pull/6648),
+[remaining cases #6229](https://github.com/hexide-io/HexIDE/issues/6229).
 
 ### Requirement: Damaged modelled property lines SHALL protect the original
 

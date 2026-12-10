@@ -43,10 +43,19 @@ public static class AvaloniaInteroperability
         }
 
         // A control's separate Picture object must retain a LoadPicture icon's original save restriction (#992).
-        if (picture?.SaveLayoutUnmeasured != true) return;
+        // It also needs the cursor's save layout even though the control draws it from an icon (#6525).
+        if (picture is not { SaveLayoutUnmeasured: true } and not { FromCursor: true }) return;
         var held = controlPictures.GetOrCreateValue(control);
-        if (!ReferenceEquals(held.Value.Bytes, bytes) || held.Value.Picture?.SaveLayoutUnmeasured != true)
-            held.Value = (bytes, new PanelPicture(picture.FileBytes) { SaveLayoutUnmeasured = true, Limit = picture.Limit });
+        if (!ReferenceEquals(held.Value.Bytes, bytes) || held.Value.Picture?.SaveLayoutUnmeasured != picture.SaveLayoutUnmeasured
+            || held.Value.Picture?.FromCursor != picture.FromCursor
+            || held.Value.Picture?.HasInvertingPixels != picture.HasInvertingPixels)
+            held.Value = (bytes, new PanelPicture(picture.FileBytes)
+            {
+                SaveLayoutUnmeasured = picture.SaveLayoutUnmeasured,
+                FromCursor = picture.FromCursor,
+                HasInvertingPixels = picture.HasInvertingPixels,
+                Limit = picture.Limit,
+            });
     }
 
     private static Dictionary<PropertyClass, List<IAvaloniaBinding>> bindingsByProperty = new();
@@ -335,7 +344,7 @@ public static class AvaloniaInteroperability
             && (value.Value is PanelPicture || value == Vb6Value.Nothing))
         {
             var picture = value.Value as PanelPicture;
-            picture?.RefuseMetafileDrawing();
+            picture?.RequireDrawable();
             image.SetRuntimePicture(picture);
             RememberPicture(image, image.Picture, value, byReference);
             return true;
@@ -344,8 +353,7 @@ public static class AvaloniaInteroperability
         {
             if (value.Value is not PanelPicture picture)
                 throw UnmeasuredAssignment(property, value);
-            picture.RefuseMetafileDrawing();
-            box.PictureData = picture.FileBytes;
+            box.PictureData = picture.DrawingBytes;
             RememberPicture(box, box.PictureData, value, byReference);
             return true;
         }

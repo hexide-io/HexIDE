@@ -23,7 +23,7 @@ namespace HexIDE.Tests.Projects;
 /// VB6 reader could take, and the stand-in's renders are nothing a VB6 writer would produce, so each assertion can only pass
 /// by way of the interface.
 /// </summary>
-public class ProjectFileFormatSeamTests : CompositionTestBase
+public class ProjectFileFormatSeamTests : IdeCompositionTestBase
 {
     private readonly string _dir = Path.Join(Path.GetTempPath(), "hexide-format-" + Guid.NewGuid().ToString("N"));
     private readonly List<ProjectDefinition> _loaded = [];

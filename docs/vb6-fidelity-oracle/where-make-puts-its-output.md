@@ -142,3 +142,44 @@ and its ProgID was then gone.
 **Not measured:** an ActiveX EXE's or an ActiveX control's extension with no `ExeName32`; whether VB6's Save Project As
 keeps `Name`; and whether any setting makes `/make` write back into a copy it was given, as `AutoIncrementVer=1` writes
 back into the project file.
+
+### Whether a rebuild of the same source changes the program's bytes (2026-12-10, #6666, SP6)
+
+**The question.** #6666 makes HexIDE's Run with VB6 start the program only if the build changed it, judged by its bytes. If
+`/make` gave the same bytes for the same source, every Run after the first would then refuse. Does it?
+
+**The probe.**
+- **The project:** a Standard EXE, `P.vbp`, holding one module with an empty `Sub Main`, with `Startup="Sub Main"`, built
+  once with `CompilationType=0` (native) and once with `CompilationType=-1` (p-code).
+- **The runs:** Win10-D (VB6 6.00.9782), in session 0 through PowerShell Direct. Three builds of each, about 2 s apart:
+  two in place, as `/make "<project>" /out "<log>"`, then one adding `/outdir` to an empty folder. vb6.exe's working
+  folder was an empty folder elsewhere. Each program was hashed with SHA-256, and its PE header's `TimeDateStamp` read.
+
+| Build | Native: PE stamp | Native: same bytes as build 1 | p-code: PE stamp | p-code: same bytes as build 1 |
+|---|---|---|---|---|
+| 1, in place | `6B19F70F` | - | `6B19F719` | - |
+| 2, in place | `6B19F713` | no | `6B19F71C` | no |
+| 3, `/outdir` | `6B19F716` | no | `6B19F71F` | no |
+
+**What it shows:**
+- **A rebuild of the same source gives different bytes,** native and p-code, in place and under `/outdir`. So Run after
+  Run still starts the program, under #6666's rule.
+- **The PE header's time stamp moved with each build,** 3 to 4 s apart, as far apart as the builds were. That fits it being
+  the build's time, which would also account for the different bytes. No byte-by-byte comparison was made, so whether
+  anything else differs isn't known.
+
+**Not measured:** two builds within one second, which this reading suggests could give the same bytes. Each build here
+took about 3 s.
+
+### Copies HexIDE wrote, built by real `vb6.exe` (2026-12-09, #749, SP6)
+
+**The probe.** HexIDE's draft for #749 had a stand-in compiler capture each copy it wrote, hidden files included, so real
+`vb6.exe` could build it with the arguments HexIDE passed, in the same guest as above (Win10-D, VB6 6.00.9782):
+- a Standard EXE with an unsaved form, holding a picture in its `.frx`, and a module never saved, under `/outdir`:
+  `Build of 'Project1.exe' succeeded.`, and only `Project1.exe` was added;
+- an ActiveX DLL, `Q.vbp` with `Name="Qnm"` and no `ExeName32`, in place: `Build of 'Q.dll' succeeded.`, adding `Q.dll`,
+  `Q.exp` and `Q.lib`.
+
+Once the copies were removed, nothing named after them was left in either folder. **This `/outdir` build did write its
+log,** where the copy above, built under `/outdir` into a dot-named folder, wrote none. This folder's name had a leading
+dot too. Why the two differ isn't known.

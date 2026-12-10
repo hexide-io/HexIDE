@@ -2556,11 +2556,16 @@ public partial class BasicInterpreter : IAntlrErrorListener<IToken>, IAntlrError
     // A module's procedure by name, or the Get of its property. A module's own properties are its names whatever its kind,
     // so a class's or form's own wins over a standard module's Public one; another module's are reached only in a standard
     // module (measured, #977).
-    internal static bool TryGetModuleProcedure(ModuleInfo module, string name, out ProcedureInfo procedure, bool own = false)
+    internal static bool TryGetModuleProcedure(ModuleInfo module, string name, out ProcedureInfo procedure, bool own,
+        bool includeParameterlessDeclares)
     {
         if (module.PrePass.Procedures.TryGetValue(name, out procedure!))
             return true;
-        if (module.PrePass.Declares.TryGetValue(name, out procedure!) && procedure.HasMissingDeclareLibrary)
+        // A parameterless Declare Function claims its name in an expression, with or without () (#6601).
+        // RunProcedure still decides whether the call can run.
+        if (module.PrePass.Declares.TryGetValue(name, out procedure!)
+            && (procedure.HasMissingDeclareLibrary
+                || includeParameterlessDeclares && procedure.IsFunction && procedure.Parameters.Count == 0))
             return true;
         if ((own || module.Kind == InterpreterModuleKind.Standard)
             && module.PrePass.Properties.TryGetValue(name, out var property) && property.Get is { } getter)
@@ -2584,8 +2589,12 @@ public partial class BasicInterpreter : IAntlrErrorListener<IToken>, IAntlrError
     /// raise "Ambiguous name detected" (VB6 catches this at compile time; being CST-only we surface it at the
     /// call). Returns false when no user procedure matches, so the caller falls through to builtins.</summary>
     public bool TryResolveProcedure(string name, ModuleInfo currentModule, out ModuleInfo owner, out ProcedureInfo proc)
+        => TryResolveProcedure(name, currentModule, out owner, out proc, includeParameterlessDeclares: false);
+
+    internal bool TryResolveProcedure(string name, ModuleInfo currentModule, out ModuleInfo owner, out ProcedureInfo proc,
+        bool includeParameterlessDeclares)
     {
-        if (TryGetModuleProcedure(currentModule, name, out proc!, own: true))
+        if (TryGetModuleProcedure(currentModule, name, out proc!, own: true, includeParameterlessDeclares))
         {
             owner = currentModule;
             return true;
@@ -2599,7 +2608,7 @@ public partial class BasicInterpreter : IAntlrErrorListener<IToken>, IAntlrError
         {
             if (ReferenceEquals(m, currentModule) || m.Kind != InterpreterModuleKind.Standard)
                 continue;
-            if (TryGetModuleProcedure(m, name, out var p) && !p.IsPrivate)
+            if (TryGetModuleProcedure(m, name, out var p, own: false, includeParameterlessDeclares) && !p.IsPrivate)
             {
                 if (found != null)
                     throw new VBCompileErrorException("Ambiguous name detected: " + name);

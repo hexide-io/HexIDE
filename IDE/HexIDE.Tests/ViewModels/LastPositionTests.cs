@@ -9,40 +9,32 @@ using HexIDE.Runtime.ProjectElements;
 
 namespace HexIDE.Tests.ViewModels;
 
-// Measurements: docs/vb6-fidelity-oracle/view-last-position.md and https://github.com/hexide-io/HexIDE/pull/5426.
-public class LastPositionTests : CompositionTestBase
+// The steps both classes below take, over whichever composition each has. Running a project needs the Basic provider's
+// interpreter, so the one test that runs composes it; the rest compose the IDE alone (#3663).
+internal static class LastPositionSteps
 {
-    public override async ValueTask DisposeAsync()
-    {
-        try
-        {
-            await Dispatcher.UIThread.InvokeAsync(() => Composition.ProjectManager.UnloadAllProjects());
-        }
-        finally { await base.DisposeAsync(); }
-    }
-
-    private MainViewViewModel Root => Composition.Root;
     // Reflection keeps these behavior tests runnable against main's disabled placeholder.
-    private ICommand? Command => Root.GetType().GetProperty("LastPositionCommand")?.GetValue(Root) as ICommand;
-    private CodeEditorViewModel Active => (CodeEditorViewModel)Composition.DocumentDockService.ActiveDocument!;
-    private void Press() => Command?.Execute(null);
-    private static int Line(CodeEditorViewModel vm) => vm.Document.GetLineByOffset(vm.CaretOffset).LineNumber;
-    private static void Move(CodeEditorViewModel vm, int line, int column = 1) =>
+    public static ICommand? Command(DISetup composition) =>
+        composition.Root.GetType().GetProperty("LastPositionCommand")?.GetValue(composition.Root) as ICommand;
+    public static CodeEditorViewModel Active(DISetup composition) => (CodeEditorViewModel)composition.DocumentDockService.ActiveDocument!;
+    public static void Press(DISetup composition) => Command(composition)?.Execute(null);
+    public static int Line(CodeEditorViewModel vm) => vm.Document.GetLineByOffset(vm.CaretOffset).LineNumber;
+    public static void Move(CodeEditorViewModel vm, int line, int column = 1) =>
         vm.CaretOffset = vm.Document.GetLineByNumber(line).Offset + column - 1;
 
-    private CodeEditorViewModel Open(string name = "Module1", ProjectDefinition? project = null)
+    public static CodeEditorViewModel Open(DISetup composition, string name = "Module1", ProjectDefinition? project = null)
     {
-        _ = Root;
+        _ = composition.Root;
         project ??= TestHelpers.CreateProject();
-        if (!Composition.ProjectManager.LoadedProjects.Contains(project)) Composition.ProjectManager.AddProject(project);
+        if (!composition.ProjectManager.LoadedProjects.Contains(project)) composition.ProjectManager.AddProject(project);
         var module = TestHelpers.CreateModule(project, name);
         module.UpdateCode("Option Explicit\nSub Main()\n    Foo\n    Bar\nEnd Sub\n\nSub Foo()\n    Debug.Print 1\nEnd Sub\n\nSub Bar()\n    Debug.Print 2\nEnd Sub\n");
         project.AddModule(module);
-        Composition.EditorService.EditCode(module);
-        return Active;
+        composition.EditorService.EditCode(module);
+        return Active(composition);
     }
 
-    private static void Edit(CodeEditorViewModel vm, int line, bool leave = true)
+    public static void Edit(CodeEditorViewModel vm, int line, bool leave = true)
     {
         Move(vm, line);
         vm.CaretOffset = vm.Document.GetLineByNumber(line).EndOffset;
@@ -53,6 +45,32 @@ public class LastPositionTests : CompositionTestBase
             ?.Invoke(vm, [" ' a"]);
         if (leave) Move(vm, 1);
     }
+
+    public static async Task Unload(DISetup composition) =>
+        await Dispatcher.UIThread.InvokeAsync(() => composition.ProjectManager.UnloadAllProjects());
+}
+
+// Measurements: docs/vb6-fidelity-oracle/view-last-position.md and https://github.com/hexide-io/HexIDE/pull/5426.
+public class LastPositionTests : IdeCompositionTestBase
+{
+    public override async ValueTask DisposeAsync()
+    {
+        try
+        {
+            await LastPositionSteps.Unload(Composition);
+        }
+        finally { await base.DisposeAsync(); }
+    }
+
+    private MainViewViewModel Root => Composition.Root;
+    private ICommand? Command => LastPositionSteps.Command(Composition);
+    private CodeEditorViewModel Active => LastPositionSteps.Active(Composition);
+    private void Press() => LastPositionSteps.Press(Composition);
+    private static int Line(CodeEditorViewModel vm) => LastPositionSteps.Line(vm);
+    private static void Move(CodeEditorViewModel vm, int line, int column = 1) => LastPositionSteps.Move(vm, line, column);
+    private CodeEditorViewModel Open(string name = "Module1", ProjectDefinition? project = null) =>
+        LastPositionSteps.Open(Composition, name, project);
+    private static void Edit(CodeEditorViewModel vm, int line, bool leave = true) => LastPositionSteps.Edit(vm, line, leave);
 
     [AvaloniaFact]
     public void FreshHistoryIsDisabled()
@@ -221,28 +239,6 @@ public class LastPositionTests : CompositionTestBase
         (Command?.CanExecute(null) ?? false).Should().BeFalse();
     }
 
-    [AvaloniaTheory]
-    [InlineData(false)]
-    [InlineData(true)]
-    public void RunAddsCaretLineAndControlKeepsOnlyEdit(bool run)
-    {
-        var vm = Open();
-        // Output is unrelated to RunStarting; earlier roots retain Immediate listeners on the global program.
-        vm.Document.Text = vm.Document.Text.Replace("Debug.Print", "' Debug.Print");
-        vm.Identity.Project.StartsAtSubMain = true;
-        Edit(vm, 4);
-        Move(vm, 12, 10);
-        if (run)
-        {
-            Composition.ProjectRunnerService.RunStartupProject();
-            Avalonia.Threading.Dispatcher.UIThread.RunJobs();
-            Composition.ProjectRunnerService.IsRunning.Should().BeFalse();
-        }
-        var landed = new List<int>();
-        for (var j = 0; j < 3; j++) { Press(); landed.Add(Line(vm)); }
-        landed.Should().Equal(run ? new[] { 12, 4, 12 } : new[] { 4, 4, 4 });
-    }
-
     [AvaloniaFact]
     public void FindAndEditsShareEightEntries()
     {
@@ -256,5 +252,43 @@ public class LastPositionTests : CompositionTestBase
         var landed = new List<int>();
         for (var i = 0; i < 10; i++) { Press(); landed.Add(Line(vm)); }
         landed.Should().Equal(1, 23, 20, 17, 14, 11, 8, 5, 1, 23);
+    }
+}
+
+/// <summary>
+/// <see cref="LastPositionTests"/>' one test that runs the project, which needs the Basic provider's interpreter, so it
+/// composes it (#3663). Its <c>run: false</c> row is the control for <c>run: true</c>, and stays beside it.
+/// </summary>
+public class LastPositionRunTests : CompositionTestBase
+{
+    public override async ValueTask DisposeAsync()
+    {
+        try
+        {
+            await LastPositionSteps.Unload(Composition);
+        }
+        finally { await base.DisposeAsync(); }
+    }
+
+    [AvaloniaTheory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void RunAddsCaretLineAndControlKeepsOnlyEdit(bool run)
+    {
+        var vm = LastPositionSteps.Open(Composition);
+        // Output is unrelated to RunStarting; earlier roots retain Immediate listeners on the global program.
+        vm.Document.Text = vm.Document.Text.Replace("Debug.Print", "' Debug.Print");
+        vm.Identity.Project.StartsAtSubMain = true;
+        LastPositionSteps.Edit(vm, 4);
+        LastPositionSteps.Move(vm, 12, 10);
+        if (run)
+        {
+            Composition.ProjectRunnerService.RunStartupProject();
+            Avalonia.Threading.Dispatcher.UIThread.RunJobs();
+            Composition.ProjectRunnerService.IsRunning.Should().BeFalse();
+        }
+        var landed = new List<int>();
+        for (var j = 0; j < 3; j++) { LastPositionSteps.Press(Composition); landed.Add(LastPositionSteps.Line(vm)); }
+        landed.Should().Equal(run ? new[] { 12, 4, 12 } : new[] { 4, 4, 4 });
     }
 }

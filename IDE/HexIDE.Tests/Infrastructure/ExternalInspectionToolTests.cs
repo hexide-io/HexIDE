@@ -9,7 +9,7 @@ using HexIDE.Tests.DebugAdapter;
 
 namespace HexIDE.Tests.Infrastructure;
 
-public class ExternalInspectionToolTests : CompositionTestBase
+public class ExternalInspectionToolTests : IdeCompositionTestBase
 {
     [AvaloniaTheory]
     [InlineData("stack", false)]

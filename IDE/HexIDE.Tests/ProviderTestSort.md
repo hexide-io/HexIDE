@@ -51,7 +51,6 @@ A test that reaches the provider only at run time, through the application's com
 | `Infrastructure/DesignPositionsTests.cs` | split |
 | `Infrastructure/DesignerLineMoveTests.cs` | split |
 | `Infrastructure/DesignerSizeTests.cs` | split |
-| `Infrastructure/ExternalInspectionToolTests.cs` | split |
 | `Infrastructure/ExternalRunControlTests.cs` | split |
 | `Infrastructure/FormControlsSummaryTests.cs` | split |
 | `Infrastructure/FormatSelectionTests.cs` | split |
@@ -70,7 +69,6 @@ A test that reaches the provider only at run time, through the application's com
 | `LspClient/DocumentWireNameTests.cs` | split |
 | `LspClient/FileOperationWireTests.cs` | split |
 | `LspClient/LspClientRegistryTests.cs` | split |
-| `LspClient/LspWorkspaceWiringTests.cs` | split |
 | `LspClient/WorkspaceAndPriorityTests.cs` | split |
 | `LspClient/WorkspaceArtifactProjectTests.cs` | split |
 | `Profiles/ProfileRecoveryTests.cs` | split |

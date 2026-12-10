@@ -18,7 +18,7 @@ namespace HexIDE.Tests.Addins;
 /// <remarks>
 /// A maker comes only on the project type it makes (#6188). The makers here are written out, so each records what it's asked.
 /// </remarks>
-public sealed class ProjectMakerRegistrationTests : CompositionTestBase
+public sealed class ProjectMakerRegistrationTests : IdeCompositionTestBase
 {
     private const string Vb6 = "hexide.vb6";
 

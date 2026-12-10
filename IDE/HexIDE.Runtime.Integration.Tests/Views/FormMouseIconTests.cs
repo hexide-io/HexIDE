@@ -71,6 +71,22 @@ public class FormMouseIconTests
         run.Printed.Should().Equal("True|3");
     }
 
+    // #6525 round 2, using C1INV from oracle PR #6642.
+    [AvaloniaFact]
+    public void Set_keeps_an_inverting_cursor_as_MouseIcon()
+    {
+        var run = RunForm($"""
+            Dim p As Picture
+            Set p = LoadPicture({LoadPictureFileTests.Literal(PicturePath("c1inv.cur"))})
+            Set MouseIcon = p
+            MousePointer = 99
+            Debug.Print MouseIcon.Type & "|" & MouseIcon.Width & "|" & MouseIcon.Height
+            Debug.Print MouseIcon Is p
+            """);
+        run.Errors.Should().BeEmpty();
+        run.Printed.Should().Equal("3|847|847", "True");
+    }
+
     [AvaloniaTheory]
     [InlineData("Set Me.MouseIcon")]
     [InlineData("MouseIcon")]
@@ -220,13 +236,27 @@ public class FormMouseIconTests
         run.Printed.Should().Equal("3|847|847", "True");
     }
 
-    // S2 was measured in #6524. HexIDE still refuses its 4-bit cursor via LoadPicture (#6525).
+    // S2 was measured in #6524: https://github.com/hexide-io/HexIDE/pull/6524.
     [AvaloniaFact]
-    public void A_saved_colour_cursor_keeps_the_LoadPicture_refusal()
+    public void A_saved_colour_cursor_reads_as_one_icon_picture()
     {
-        var run = RunForm("Debug.Print MouseIcon.Type", savedMouseIcon: true, savedImage: LoadPictureFileTests.Cursor("32:4"));
-        run.Errors.Should().ContainSingle().Which.Should().BeOfType<NotImplementedException>()
-            .Which.Message.Should().Be("This LoadPicture cursor image is not implemented (#6525)");
+        var run = RunForm("""
+            Debug.Print MouseIcon.Type & "|" & MouseIcon.Width & "|" & MouseIcon.Height
+            Debug.Print MouseIcon Is MouseIcon
+            """, savedMouseIcon: true, savedImage: LoadPictureFileTests.Cursor("32:4"));
+        run.Errors.Should().BeEmpty();
+        run.Printed.Should().Equal("3|847|847", "True");
+    }
+
+    [AvaloniaFact]
+    public void A_saved_inverting_cursor_reads_as_one_icon_picture()
+    {
+        var run = RunForm("""
+            Debug.Print MouseIcon.Type & "|" & MouseIcon.Width & "|" & MouseIcon.Height
+            Debug.Print MouseIcon Is MouseIcon
+            """, savedMouseIcon: true, savedImage: SavePictureTests.Fixture("c1inv.cur"));
+        run.Errors.Should().BeEmpty();
+        run.Printed.Should().Equal("3|847|847", "True");
     }
 
     [AvaloniaFact]
@@ -344,8 +374,9 @@ public class FormMouseIconTests
         run.Printed.Should().Equal("0|0|False");
     }
 
+    // Oracle PR #6642 measured the 32×32 save layout. CursorPath selects a 48×48 image.
     [AvaloniaFact]
-    public void A_cursor_picture_copied_to_MouseIcon_keeps_its_SavePicture_refusal()
+    public void A_48_pixel_cursor_copied_to_MouseIcon_still_refuses_to_save()
     {
         using var files = new LoadPictureFileTests.Pictures();
         var output = files.PathFor("saved.ico");
@@ -544,6 +575,12 @@ public class FormMouseIconTests
             .Errors.Should().ContainSingle().Which.Should().BeOfType<NotImplementedException>()
             .Which.Message.Should().Be("Drawing a metafile picture is not implemented (#6526)");
     }
+
+    [AvaloniaFact]
+    public void Set_form_Picture_refuses_an_inverting_cursor_where_it_would_draw() =>
+        RunForm($"Set Picture = LoadPicture({LoadPictureFileTests.Literal(PicturePath("c1inv.cur"))})")
+            .Errors.Should().ContainSingle().Which.Should().BeOfType<NotImplementedException>().Which.Message
+            .Should().Be(PanelPicture.UnimplementedCursorImage);
 
     private sealed class NullSink : IDeserializeErrorSink
     {

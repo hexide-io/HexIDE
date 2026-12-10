@@ -281,7 +281,7 @@ public sealed class VBSSTab : Decorator, IVBContainerControl
     internal void TabPicture(int index, PanelPicture value)
     {
         CheckIndex(index);
-        value.RefuseMetafileDrawing();
+        value.RequireDrawable();
         pictures[index] = value;
         strip.Refresh();
     }
