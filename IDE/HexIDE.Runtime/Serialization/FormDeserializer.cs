@@ -195,6 +195,7 @@ public class FormDeserializer
 
         rootComponent.Type = rootType;
         var useMissingSizes = UsesMeasuredMissingSizes(rootComponent);
+        var usePixelControlMissingSizes = false;
 
         // VB6 drops a control more than 24 levels below every visual root (#5942, #5948, #6004, #6016).
         // Count the root as 1, as LoadRecur does below, so level 25 is depth 26.
@@ -430,6 +431,7 @@ public class FormDeserializer
             // added back on save. Empty for every component that is not the root.
             var rootClientRect = new Dictionary<string, double>(StringComparer.Ordinal);
             var rootOuterRect = new Dictionary<string, double>(StringComparer.Ordinal);
+            var readableClientLines = 0;
 
             // The root's declared scale, likewise gathered as the properties go past. ScaleMode defaults to
             // Twip when the file omits it, which is what VB6 omitting a default-valued property means.
@@ -605,7 +607,10 @@ public class FormDeserializer
                     continue;
                 }
                 if (clientAxis is not null && parent is null && TryReadNumber(val, out var clientTwips))
+                {
                     rootClientRect[clientAxis] = clientTwips;
+                    readableClientLines++;
+                }
 
                 // Outside the measured six form styles, keep the raw line and its existing reader (#1596).
                 if (propertyClass == FormProperties.FormBorderStyleProperty && val is not (int and >= 0 and <= 5))
@@ -875,6 +880,9 @@ public class FormDeserializer
                 && (!HasPropertyLine(serializedComponent, "ClientWidth") || !HasPropertyLine(serializedComponent, "ClientHeight"))))
                 NewFormClientRectangle.Apply(instance);
 
+            if (parent is null && rootClientRect.Count == RootClientAxes.Count)
+                usePixelControlMissingSizes = UsesMeasuredPixelControlSizes(rootComponent, readableClientLines);
+
             // Style is known now even when it follows the record citations in the file.
             if (lastRecord is not null
                 && (componentClass is ListBoxComponentClass
@@ -1018,7 +1026,7 @@ public class FormDeserializer
                     instance.SetProperty(InheritedFontProperty, formFont);
             }
 
-            if (useMissingSizes && instance.Container is not null)
+            if (instance.Container is not null && (useMissingSizes || usePixelControlMissingSizes && depth == 2))
                 ApplyMissingControlSize(instance, serializedComponent, recoveredDefaultHeight);
 
             // The designer and runtime load the control's whole rows, and the next save writes that Height (#1655).
@@ -1191,7 +1199,16 @@ public class FormDeserializer
     }
 
     // VB6 SP6 IDE load and save measurements, oracle PRs #6226, #6236 and #6244 (#6152, #6147).
-    private static bool UsesMeasuredMissingSizes(VBSerializedComponent root)
+    private static bool UsesMeasuredMissingSizes(VBSerializedComponent root) =>
+        HasScaleWithoutOuterGeometry(root, VBScaleMode.Twip);
+
+    // Oracle PR #6648 measured controls directly on a pixel form with a complete client rectangle.
+    private static bool UsesMeasuredPixelControlSizes(VBSerializedComponent root, int readableClientLines) =>
+        HasScaleWithoutOuterGeometry(root, VBScaleMode.Pixel)
+        && root.OrderedRawProperties.Count(p => CanonicalPropertyName(p.Name, FormComponentClass.Instance)
+            is "ClientLeft" or "ClientTop" or "ClientWidth" or "ClientHeight") == readableClientLines;
+
+    private static bool HasScaleWithoutOuterGeometry(VBSerializedComponent root, VBScaleMode scale)
     {
         if (root.Type != "VB.Form")
             return false;
@@ -1208,8 +1225,9 @@ public class FormDeserializer
                     break;
             }
         }
-        return root.PropertyAssignments.Count(p => p.Key.Equals("ScaleMode", StringComparison.OrdinalIgnoreCase)
-            && TryReadNumber(p.Value, out var mode) && mode == (int)VBScaleMode.Twip) == scaleLines;
+        return (scale == VBScaleMode.Twip || scaleLines > 0)
+            && root.PropertyAssignments.Count(p => p.Key.Equals("ScaleMode", StringComparison.OrdinalIgnoreCase)
+                && TryReadNumber(p.Value, out var mode) && mode == (int)scale) == scaleLines;
     }
 
     // VB6's 120, 465, 4560 and 3015 are a sizable frame's, with a title bar and no menu. Its other frames, a menu, and no
