@@ -93,6 +93,7 @@ HexIDE.IDE.HostedFormState.Normal = 0 -> HexIDE.IDE.HostedFormState
 HexIDE.IDE.IEngineRun
 HexIDE.IDE.IEngineRun.End() -> void
 HexIDE.IDE.IEngineRun.RunToEndAsync() -> System.Threading.Tasks.Task<HexIDE.IDE.RunFailure?>!
+HexIDE.IDE.IFormFileReader.ReadDesignerPart(HexIDE.Runtime.ProjectElements.ModuleDefinition! module, string! text, byte[]? companion, HexIDE.Runtime.Serialization.IDeserializeErrorSink! problems) -> HexIDE.Runtime.ProjectElements.FormDefinition?
 HexIDE.IDE.IHostedForm
 HexIDE.IDE.IHostedForm.Activate() -> void
 HexIDE.IDE.IHostedForm.Activated -> System.Action?
@@ -138,6 +139,7 @@ HexIDE.IDE.IProgramHost.MDIFormNotImplemented.get -> string!
 HexIDE.IDE.IProgramHost.NotImplementedYet.get -> string!
 HexIDE.IDE.IProgramHost.PrintDialog() -> System.Threading.Tasks.Task<bool>!
 HexIDE.IDE.IProgramHost.StartupFormFailedToLoad(string! formName, string! description) -> string!
+HexIDE.IDE.IProgramHost.UserControlLimitExceeded(string! controlName, string! controlType, bool nesting, int maxLevels, int maxControls) -> string?
 HexIDE.IDE.IProjectFileFormat.AttributeBlock(string! code) -> string!
 HexIDE.IDE.IProjectFileFormat.IsDesignerFile(string! text) -> bool
 HexIDE.IDE.IProjectFileFormat.ModuleNameFor(string! fallbackName, string? header) -> string!

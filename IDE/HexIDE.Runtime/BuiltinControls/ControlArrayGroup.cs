@@ -101,7 +101,7 @@ public sealed class ControlArrayGroup : ICSharpProxy, ICSharpPropertyBag
         if (tmpl.BaseClass is FileSystemListBoxComponentClass)
             throw new NotImplementedException("Load of a filesystem list box array element is not implemented (#164).");
         if (elements[templateIndex] is VBUserControl { HasPlacedUserControls: true })
-            throw new NotImplementedException("Load of a UserControl array element containing project UserControls is not implemented (#6584).");
+            throw new NotImplementedException("Load of a UserControl array element containing project UserControls is not implemented (#6685).");
 
         if (elements[templateIndex] is not (VBUserControl or VBLine))
         {

@@ -1166,6 +1166,8 @@ public partial class BasicInterpreter : IAntlrErrorListener<IToken>, IAntlrError
             foreach (var (name, modCode) in formModules)
                 Modules.Add(BuildModule(name, InterpreterModuleKind.Form, modCode, new ExecutionEnvironment()));
 
+        CheckKeywordProcedureCalls();
+
         // Aggregate every module's UDT/Enum definitions into one program-wide table.
         //
         // This table is now a FALLBACK, not the authority. It is what a lookup with no module context can
@@ -1447,6 +1449,30 @@ public partial class BasicInterpreter : IAntlrErrorListener<IToken>, IAntlrError
         pp.Visit(Parse(ConditionalCompiler.Preprocess(moduleCode, compilationConstants, name).Text, name));
         return new ModuleInfo(name, kind, pp, env) { HostedControl = hostedControl };
     });
+
+    private void CheckKeywordProcedureCalls()
+    {
+        // These call forms were syntax errors without a declaration (#6602). Check names once every module's
+        // declarations are available. The statement walker still resolves and executes the actual call.
+        foreach (var module in Modules.All)
+        foreach (var keyword in module.PrePass.KeywordProcedureCalls.OrderBy(token => token.TokenIndex))
+        {
+            var name = keyword.Text;
+            if (HasProcedure(module, name, publicOnly: false)
+                || Modules.All.Any(other => other.Kind == InterpreterModuleKind.Standard
+                    && HasProcedure(other, name, publicOnly: true)))
+                continue;
+
+            var error = new VBCompileErrorException("Syntax error") { Line = keyword.Line };
+            ErrorLocation.Note(error, module.Name, keyword.Line);
+            throw error;
+        }
+
+        static bool HasProcedure(ModuleInfo module, string name, bool publicOnly) =>
+            (module.PrePass.Procedures.TryGetValue(name, out var procedure)
+                || module.PrePass.Declares.TryGetValue(name, out procedure))
+            && (!publicOnly || !procedure.IsPrivate);
+    }
 
     // The module being parsed, named in a syntax error's message so the person fixes the right file (#759).
     private string? parsingModule;

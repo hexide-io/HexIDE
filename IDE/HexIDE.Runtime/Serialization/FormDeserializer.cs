@@ -13,6 +13,13 @@ namespace HexIDE.Runtime.Serialization;
 
 public class FormDeserializer
 {
+    private readonly UserControlExpansion? projectControlExpansion;
+
+    public FormDeserializer() { }
+
+    internal FormDeserializer(UserControlExpansion projectControlExpansion) =>
+        this.projectControlExpansion = projectControlExpansion;
+
     internal static readonly PropertyClass<VBFont?> InheritedFontProperty =
         new("(InheritedFont)", "The font copied from the form at load.", PropertyCategory.Internal);
 
@@ -27,6 +34,15 @@ public class FormDeserializer
 
     internal static readonly PropertyClass<bool> SavedDragIconLineProperty =
         new("(SavedDragIconLine)", "The control's block declares DragIcon.", PropertyCategory.Internal);
+
+    internal static readonly PropertyClass<Dictionary<int, UserControlExpansion.Limit>?> OverLimitUserControlBlocksProperty =
+        new("(OverLimitUserControlBlocks)", "The document order of placements carried for exceeding an expansion limit.", PropertyCategory.Internal);
+
+    internal static readonly PropertyClass<bool> UserControlExpansionBlockedOnRereadProperty =
+        new("(UserControlExpansionBlockedOnReread)", "The definition's own controls exceed the budget for its existing placements.", PropertyCategory.Internal);
+
+    internal static readonly PropertyClass<int> CarriedRuntimeControlCountProperty =
+        new("(CarriedRuntimeControlCount)", "The number of carried children that create controls at run time.", PropertyCategory.Internal);
 
     internal readonly record struct LoadedPosition(double Twips, string Line, ComponentInstance Container);
 
@@ -160,6 +176,13 @@ public class FormDeserializer
     internal FormDefinition? Deserialize(ProjectDefinition owner, string source, IDeserializeErrorSink errorSink,
         IReadOnlyDictionary<int, byte[]>? frxBlobs,
         IReadOnlyDictionary<string, ComponentBaseClass>? extraComponents, bool normalizeTabIndexes)
+        => Parse(source, errorSink) is { } parsed
+            ? Deserialize(owner, parsed, source, errorSink, frxBlobs, extraComponents, normalizeTabIndexes)
+            : null;
+
+    internal sealed record ParsedForm(VBSerializedComponent Root, string RootType, string Code, List<string> HeaderLines, string DesignerText);
+
+    internal static ParsedForm? Parse(string source, IDeserializeErrorSink errorSink)
     {
         VBSerializedComponent rootComponent;
         string code;
@@ -186,6 +209,14 @@ public class FormDeserializer
             errorSink.LogError("Str.ProjectLoad.InvalidForm", "This is not a valid form file");
             return null;
         }
+        return new ParsedForm(rootComponent, rootType, code, headerLines, designerText);
+    }
+
+    internal FormDefinition? Deserialize(ProjectDefinition owner, ParsedForm parsed, string source, IDeserializeErrorSink errorSink,
+        IReadOnlyDictionary<int, byte[]>? frxBlobs, IReadOnlyDictionary<string, ComponentBaseClass>? extraComponents,
+        bool normalizeTabIndexes = true, UserControlExpansion.Limits? expansionLimits = null)
+    {
+        var (rootComponent, rootType, code, headerLines, designerText) = parsed;
 
         // VB6's 4.00 form upgrade preserves UseZOrder (#5274; file-format fidelity oracle, Q11).
         using var sourceLines = new System.IO.StringReader(source);
@@ -277,6 +308,16 @@ public class FormDeserializer
         // own order for the flat view.
         var preservedSubtreesSeen = 0;
         var tabIndexes = new List<(int Saved, Action<int>? Write)>();
+        var expansion = projectControlExpansion;
+        var limits = expansionLimits ?? UserControlExpansion.DefaultLimits(rootType);
+        var remainingControls = limits.Controls;
+        var expandedCopyBlocked = false;
+        if (limits.RereadCopyControls is { } copyBudget)
+        {
+            var ownControls = CountLocalControls(rootComponent, extraComponents);
+            expandedCopyBlocked = ownControls > copyBudget;
+            remainingControls = Math.Min(remainingControls, copyBudget - ownControls);
+        }
 
         // depth: the form itself is 1, its direct children 2, and so on — the same counting the
         // unfaithful-save gate uses. parent is null only for the form.
@@ -291,14 +332,19 @@ public class FormDeserializer
                     serializedComponent.BeginLine, propertyName, serializedComponent.Name);
             }
 
-            var known = componentsByTypeNames.TryGetValue(serializedComponent.Type, out var componentClass)
-                || extraComponents != null && extraComponents.TryGetValue(serializedComponent.Type, out componentClass);
-            // The designer carries Toolbar and MonthView blocks verbatim; the runtime reads their property bags.
-            if (!known || componentClass is null || componentClass is Components.InBox.FlatScrollBarComponentClass && !Components.InBox.FlatScrollBarComponentClass.CanModel(serializedComponent)
-                || componentClass is (Components.InBox.ToolbarComponentClass or Components.InBox.MonthViewComponentClass)
-                && (extraComponents is null || !extraComponents.ContainsKey(serializedComponent.Type)
-                    || serializedComponent.SubComponents.Count != 0
-                    || serializedComponent.Properties.Keys.Any(name => name.Equals("Index", StringComparison.OrdinalIgnoreCase))))
+            var componentClass = ModelledClass(serializedComponent, extraComponents);
+            UserControlExpansion.Limit? exceededLimit = null;
+            if (componentClass is UserControlComponentClass userControl)
+            {
+                var size = (expansion ??= new UserControlExpansion()).Measure(userControl);
+                if (size.Height > limits.PlacedHeight)
+                    exceededLimit = UserControlExpansion.Limit.Nesting;
+                else if (size.Controls > remainingControls)
+                    exceededLimit = UserControlExpansion.Limit.Expansion;
+                else
+                    remainingControls -= size.Controls;
+            }
+            if (componentClass is null || exceededLimit is not null)
             {
                 // Unknown component type — reconstruct raw text and preserve for round-trip.
                 //
@@ -317,12 +363,23 @@ public class FormDeserializer
                 // A record it cites is not in the companion, so a save could not put it back.
                 if (!everyCitationResolved)
                     form.MarkUnmodelledBinaryProperty();
+                var documentOrder = preservedSubtreesSeen++;
                 // Recorded on the component it was read from, so the writer can put it back inside that
                 // container rather than just inside the root's closing End. The root is always a modelled
                 // class — VisualRootTypes is checked above and every member of it maps to
                 // FormComponentClass — so parent is never null here.
-                parent!.AddPreservedChildSubtree(ordinal, preservedSubtreesSeen++, string.Join("\r\n", subtreeLines),
+                parent!.AddPreservedChildSubtree(ordinal, documentOrder, string.Join("\r\n", subtreeLines),
                     subtreeRecords.Count > 0 ? subtreeRecords : null);
+                if (exceededLimit is { } reason)
+                {
+                    var blocked = parent.GetPropertyOrDefault(OverLimitUserControlBlocksProperty);
+                    if (blocked is null)
+                    {
+                        blocked = [];
+                        parent.SetProperty(OverLimitUserControlBlocksProperty, blocked);
+                    }
+                    blocked.Add(documentOrder, reason);
+                }
                 // Each TabIndex line in the block takes its number by the load's rule, as any control's does, and only
                 // that number is rewritten (#4884). VB6 saves an OCX's control with its new number too (the SSTab page).
                 var carriedParent = parent;
@@ -337,8 +394,12 @@ public class FormDeserializer
 
                 // A control HexIDE runs is kept the same way and saves byte for byte, so there is nothing to warn of: the
                 // warning used to tell the user, as the project opened, that a control which works did not (#1084, #2327).
-                if (!RunsWhenCarried(serializedComponent.Type, serializedComponent.SubComponents.Count != 0,
-                        serializedComponent.Properties.Keys.Any(name => name.Equals("Index", StringComparison.OrdinalIgnoreCase))))
+                if (exceededLimit is { } limit)
+                    new UserControlExpansion.Refusal(serializedComponent.Name, serializedComponent.Type, limit).Log(errorSink);
+                else if (RunsWhenCarried(serializedComponent))
+                    parent.SetProperty(CarriedRuntimeControlCountProperty,
+                        UserControlExpansion.AddControls(parent.GetPropertyOrDefault(CarriedRuntimeControlCountProperty), 1));
+                else
                     errorSink.LogError("Str.ProjectLoad.UnknownControl", "Class {0} of control {1} is not a supported control class — preserved as unknown.", serializedComponent.Type, serializedComponent.Name);
 
                 // No depth contribution. The block is recorded on the component it was read from, indented
@@ -1137,6 +1198,8 @@ public class FormDeserializer
         }
 
         LoadRecur(rootComponent, null, 1, 0);
+        if (expandedCopyBlocked)
+            components[0].SetProperty(UserControlExpansionBlockedOnRereadProperty, true);
         Components.InBox.SSTabSavedState.DropUnresolvedControlNames(components);
         if (rootComponent.Type == "VB.MDIForm")
         {
@@ -1270,6 +1333,81 @@ public class FormDeserializer
             && source.PropertyAssignments.Any(p => p.Key.Equals("ControlBox", StringComparison.OrdinalIgnoreCase)
                 && TryReadNumber(p.Value, out var controlBox) && controlBox == 0))
         && !source.SubComponents.Any(child => child.Type.Equals("VB.Menu", StringComparison.OrdinalIgnoreCase));
+
+    private static ComponentBaseClass? ModelledClass(VBSerializedComponent serializedComponent,
+        IReadOnlyDictionary<string, ComponentBaseClass>? extraComponents)
+    {
+        var known = componentsByTypeNames.TryGetValue(serializedComponent.Type, out var componentClass)
+            || extraComponents != null && extraComponents.TryGetValue(serializedComponent.Type, out componentClass);
+        // The designer carries Toolbar and MonthView blocks verbatim; the runtime reads their property bags.
+        if (!known || componentClass is null || componentClass is Components.InBox.FlatScrollBarComponentClass && !Components.InBox.FlatScrollBarComponentClass.CanModel(serializedComponent)
+            || componentClass is (Components.InBox.ToolbarComponentClass or Components.InBox.MonthViewComponentClass)
+            && (extraComponents is null || !extraComponents.ContainsKey(serializedComponent.Type)
+                || serializedComponent.SubComponents.Count != 0
+                || serializedComponent.Properties.Keys.Any(name => name.Equals("Index", StringComparison.OrdinalIgnoreCase))))
+            return null;
+        return componentClass;
+    }
+
+    private static bool RunsWhenCarried(VBSerializedComponent component) =>
+        RunsWhenCarried(component.Type, component.SubComponents.Count != 0,
+            component.Properties.Keys.Any(name => name.Equals("Index", StringComparison.OrdinalIgnoreCase)));
+
+    private static int CountLocalControls(VBSerializedComponent root, IReadOnlyDictionary<string, ComponentBaseClass>? extraComponents)
+    {
+        // Reserve space for the reread definition's own controls before spending any ancestor's budget on placements.
+        var count = 0;
+        var pending = new Stack<VBSerializedComponent>();
+        pending.Push(root);
+        while (pending.TryPop(out var component))
+        {
+            var componentClass = ModelledClass(component, extraComponents);
+            if (componentClass is null)
+            {
+                if (RunsWhenCarried(component))
+                    count = UserControlExpansion.AddControls(count, 1);
+                continue;
+            }
+            if (componentClass is not UserControlComponentClass)
+                count = UserControlExpansion.AddControls(count, 1);
+            foreach (var child in component.SubComponents)
+                pending.Push(child);
+        }
+        return count;
+    }
+
+    internal static IEnumerable<string> PlacedProjectControlTypes(ParsedForm form, Func<string, bool> isProjectControl)
+    {
+        // Children of a carried block are carried with it. They do not make the file depend on another .ctl.
+        var pending = new Stack<(VBSerializedComponent Control, int Level)>();
+        PushChildren(form.Root, 1);
+        while (pending.TryPop(out var item))
+        {
+            var (control, level) = item;
+            if (componentsByTypeNames.ContainsKey(control.Type))
+            {
+                if (ModelledClass(control, null) is null or FormComponentClass)
+                    continue;
+            }
+            else if (isProjectControl(control.Type))
+            {
+                yield return control.Type;
+            }
+            else
+            {
+                continue;
+            }
+
+            if (level < FormNesting.MaxControlLevel)
+                PushChildren(control, level + 1);
+        }
+
+        void PushChildren(VBSerializedComponent parent, int level)
+        {
+            for (var i = parent.SubComponents.Count - 1; i >= 0; i--)
+                pending.Push((parent.SubComponents[i], level));
+        }
+    }
 
     private static bool HasPropertyLine(VBSerializedComponent source, string name) =>
         source.OrderedRawProperties.Any(p => p.Name.Equals(name, StringComparison.OrdinalIgnoreCase));

@@ -68,6 +68,12 @@ public partial class UserControlKeyTests
         internal readonly List<VBRunTimeException> RunTimeErrors = [];
         internal Control Named(string name) => Window.GetLogicalDescendants().OfType<Control>().Single(c => VBProps.GetName(c) == name);
         internal Run(string settings, string formCode = "", string controlCode = "", string child = "", bool plain = false, string? blocks = null, bool activate = false, string formSettings = "", IReadOnlyDictionary<int, byte[]>? frxBlobs = null, string controlName = "Dial", string? innerCode = null)
+            : this(BuildForm(settings, formCode, controlCode, child, plain, blocks, formSettings, frxBlobs, controlName, innerCode), activate)
+        {
+        }
+
+        private static FormDefinition BuildForm(string settings, string formCode, string controlCode, string child, bool plain,
+            string? blocks, string formSettings, IReadOnlyDictionary<int, byte[]>? frxBlobs, string controlName, string? innerCode)
         {
             var project = new ProjectDefinition(VBProjectType.EXE, "P");
             var registry = new Dictionary<string, ComponentBaseClass>();
@@ -95,16 +101,21 @@ public partial class UserControlKeyTests
                 + Block("VB.CommandButton", "Command1", 2) + Block("VB.Label", "Label1", 3, extra: "Caption = \"&T\"")))
                 + "End\nAttribute VB_Name = \"Form1\"\n" + formCode, new Sink(), frxBlobs: frxBlobs, extraComponents: registry)!;
             project.AddForm(form);
+            return form;
+        }
+
+        internal Run(FormDefinition form, bool activate = false)
+        {
             Context = new VBWindowContext(Lib) { Window = Window };
-            VBWindowContext.Faulted += OnFaulted;
-            VBWindowContext.CompileError += OnCompileError;
-            VBWindowContext.RunTimeError += OnRunTimeError;
             var root = VBLoader.FormComponentOf(form);
             AttachedProperties.SetBackColor(Window, root.GetPropertyOrDefault(VBProperties.BackColorProperty));
             AttachedProperties.SetForeColor(Window, root.GetPropertyOrDefault(VBProperties.ForeColorProperty));
             AttachedProperties.SetFont(Window, root.GetPropertyOrDefault(VBProperties.FontProperty));
             Window.Context = Context;
             VBLoader.PrepareForm(form, Context, content => Window.Content = content, null);
+            VBWindowContext.Faulted += OnFaulted;
+            VBWindowContext.CompileError += OnCompileError;
+            VBWindowContext.RunTimeError += OnRunTimeError;
             ContainerRuntimeHarness.MergeAppResources(Window);
             var started = Context.StartAsync().GetAwaiter().GetResult();
             if (Faults.Count == 0)

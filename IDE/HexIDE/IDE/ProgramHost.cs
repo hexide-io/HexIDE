@@ -144,6 +144,11 @@ public sealed class ProgramHost(IWindowManager windowManager, ILocalizationServi
 
     public string NotImplementedYet => localization.GetString("Str.ProjectRunner.NotImplementedYet");
 
+    public string UserControlLimitExceeded(string controlName, string controlType, bool nesting, int maxLevels, int maxControls) =>
+        string.Format(nesting ? localization.GetString("Str.ProjectLoad.UserControlNestingLimit")
+                              : localization.GetString("Str.ProjectLoad.UserControlExpansionLimit"),
+            controlName, controlType, maxLevels, maxControls);
+
     public async Task<VbFileDialogAnswer?> FileDialog(VbFileDialogRequest request)
     {
 #if DEBUG

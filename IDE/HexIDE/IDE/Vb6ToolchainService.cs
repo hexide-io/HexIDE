@@ -55,16 +55,25 @@ public class Vb6ToolchainService : IVb6ToolchainService
 
     public bool IsAvailableFor(ProjectDefinition? project) => makers.InstalledToolchainFor(project) is not null;
 
-    public Task<bool> MakeWithVb6Async(ProjectDefinition project) => BuildAsync(project, forRun: false);
+    public async Task<bool> MakeWithVb6Async(ProjectDefinition project) => await BuildAsync(project, forRun: false) is not null;
 
-    private async Task<bool> BuildAsync(ProjectDefinition project, bool forRun)
+    /// <summary>
+    /// What was at the program's path just before VB6 started. Run with VB6 starts the program only if the build changed it,
+    /// so a file left there earlier, or planted, is never started on the strength of a build that didn't write it (#6666).
+    /// </summary>
+    private sealed record ProgramBefore(bool Existed, string? Hash);
+
+    /// <summary>A build that succeeded: the program's path, and what was there before it.</summary>
+    private sealed record Built(string Program, ProgramBefore Before);
+
+    private async Task<Built?> BuildAsync(ProjectDefinition project, bool forRun)
     {
         if (makers.For(project) is not { } maker || makers.InstalledToolchainFor(project) is not { } toolchain)
         {
             await windowManager.MessageBox(
                 _localization.GetString("Str.Vb6Toolchain.Vb6NotFound"),
                 _localization.GetString("Str.Vb6Toolchain.BuildFailedTitle"), MessageBoxButtons.Ok, MessageBoxIcon.Error);
-            return false;
+            return null;
         }
 
         if (project.AbsolutePath is not { } projectFile)
@@ -72,7 +81,7 @@ public class Vb6ToolchainService : IVb6ToolchainService
             await windowManager.MessageBox(
                 _localization.GetString("Str.Vb6Toolchain.ProjectNotSaved"),
                 _localization.GetString("Str.Vb6Toolchain.BuildFailedTitle"), MessageBoxButtons.Ok, MessageBoxIcon.Warning);
-            return false;
+            return null;
         }
 
         // The program's name comes from the project. VB6 writes it where a path there points when it builds in place, and
@@ -86,20 +95,21 @@ public class Vb6ToolchainService : IVb6ToolchainService
                 await windowManager.MessageBox(
                     string.Format(_localization.GetString("Str.Naming.Msg.NotAFileName"), project.Name, refused.Field, refused.Value),
                     _localization.GetString("Str.Vb6Toolchain.BuildFailedTitle"), MessageBoxButtons.Ok, MessageBoxIcon.Warning);
-                return false;
+                return null;
             }
             exePath = maker.ProgramPath(project);
         }
         catch (Exception ex)
         {
-            return await ReportThrownAsync(ex, project);
+            await ReportThrownAsync(ex, project);
+            return null;
         }
 
         // A Path32 can name a folder on another computer, and a download can carry the project, so writing there, or
         // starting the program from there, is asked about before anything touches it (#5930). Run asks once, for both.
         if (!await networkOutput.MayUseAsync(windowManager, _localization, project, exePath,
                 forRun ? NetworkOutputUse.Run : NetworkOutputUse.Make))
-            return false;
+            return null;
 
         if (FileExists(exePath) && !(forRun && IsLastRunExe(project, exePath)))
         {
@@ -107,12 +117,15 @@ public class Vb6ToolchainService : IVb6ToolchainService
                     string.Format(_localization.GetString("Str.FilePicker.ReplaceExisting"), Path.GetFileName(exePath)),
                     buttons: MessageBoxButtons.YesNo, icon: MessageBoxIcon.Warning,
                     layout: MessageBoxLayout.SecondButtonDefault) != MessageBoxResult.Yes)
-                return false;
+                return null;
         }
 
         // Flush any pending in-memory changes to disk.
         eventBus.Publish(new ApplyAllUnsavedChangesEvent());
         await Task.Delay(150);
+
+        // Read last, just before VB6 starts, so nothing the IDE does first can put a file there unseen.
+        var before = FileExists(exePath) ? new ProgramBefore(true, HashOf(exePath)) : new ProgramBefore(false, null);
 
         string? recovery = null;
         ToolchainBuild? outcome;
@@ -129,7 +142,7 @@ public class Vb6ToolchainService : IVb6ToolchainService
             // A build that threw after VB6 began writing in place has kept the program it replaced, so the user is told
             // where, as after a failed build.
             await ReportRecoveryAsync();
-            return false;
+            return null;
         }
 
         // The previous build's errors expire here, whatever this one did — including a timeout, which used
@@ -150,7 +163,7 @@ public class Vb6ToolchainService : IVb6ToolchainService
                 _localization.GetString("Str.Vb6Toolchain.CompilationTimedOut"),
                 _localization.GetString("Str.Vb6Toolchain.BuildFailedTitle"), MessageBoxButtons.Ok, MessageBoxIcon.Error);
             await ReportRecoveryAsync();
-            return false;
+            return null;
         }
 
         if (outcome.ExitCode != 0)
@@ -173,7 +186,7 @@ public class Vb6ToolchainService : IVb6ToolchainService
         }
 
         await ReportRecoveryAsync();
-        return outcome.ExitCode == 0;
+        return outcome.ExitCode == 0 ? new Built(exePath, before) : null;
 
         async Task ReportRecoveryAsync()
         {
@@ -197,12 +210,21 @@ public class Vb6ToolchainService : IVb6ToolchainService
 
     public async Task RunWithVb6Async(ProjectDefinition project)
     {
+        // An ActiveX DLL's or control's build makes a component, not a program, so there is nothing to start. Refused
+        // before anything builds, rather than left to the check below: what Run with VB6 should do for them is #6654's.
+        if (project.ProjectType is VBProjectType.OleDll or VBProjectType.Control)
+        {
+            await windowManager.MessageBox(
+                string.Format(_localization.GetString("Str.Vb6Toolchain.RunNotAProgram"), project.Name),
+                _localization.GetString("Str.Vb6Toolchain.RunFailedTitle"), MessageBoxButtons.Ok, MessageBoxIcon.Warning);
+            return;
+        }
+
         // VB6 runs the code it makes, so code from outside this computer is asked about first, as F5 asks (#1121). Asked
         // here, before anything of the toolchain's runs.
         if (trust.Unapproved(project) is { Count: > 0 } files && !await trust.AskAsync(project.Name, files))
             return;
-        var success = await BuildAsync(project, forRun: true);
-        if (!success)
+        if (await BuildAsync(project, forRun: true) is not { } built)
             return;
 
         // /make uses Path32 only with ExeName32; otherwise the EXE sits beside the .vbp (#4538). The build just refused a
@@ -230,8 +252,26 @@ public class Vb6ToolchainService : IVb6ToolchainService
             return;
         }
 
-        // Guarded as IsLastRunExe is: a project without a path here records nothing, rather than throwing after its build.
-        if (project.AbsolutePath is { } projectFile && HashOf(exePath) is { } hash)
+        // A build that reports success has not necessarily written the program: VB6 names it by its own rules, which can
+        // differ from where HexIDE looks (#6647, #6654), and a staged build that made the same bytes leaves the file as it
+        // was. So the program is started only if this build changed it: the same path the build watched, readable now, and
+        // either new or different from what was there before (#6666). Equal bytes are refused too, since a build that
+        // wrote nothing and one that wrote the same bytes look alike from here, and a file planted there could be either.
+        var hash = HashOf(exePath);
+        if (!HexIDE.IO.HostFilePath.Comparer.Equals(exePath, built.Program) || hash is null ||
+            built.Before.Existed && (built.Before.Hash is null || built.Before.Hash == hash))
+        {
+            Log.Warning("Vb6ToolchainService: {Project}'s build reported success but didn't change {Path}, so it wasn't started",
+                project.Name, exePath);
+            await windowManager.MessageBox(
+                string.Format(_localization.GetString("Str.Vb6Toolchain.RunNotBuilt"), project.Name, exePath),
+                _localization.GetString("Str.Vb6Toolchain.RunFailedTitle"), MessageBoxButtons.Ok, MessageBoxIcon.Warning);
+            return;
+        }
+
+        // Recorded only now, once the build is known to have written it, so the exemption from the replace question is
+        // never earned by a file this build didn't make (#6666).
+        if (project.AbsolutePath is { } projectFile)
             runRecords.RecordLastRunExe(projectFile, new LastRunExe(Path.GetFileName(exePath), hash));
         StartExe(exePath);
     }

@@ -35,7 +35,7 @@ public partial class ProjectService
     {
         if (module.Kind is ModuleKind.UserControl or ModuleKind.PropertyPage)
         {
-            var fresh = FormFormatOf(module.Owner).ReadDesignerPart(module.Owner, content.Text, CompanionOf(content), new DeserializeErrorSink(localization));
+            var fresh = FormFormatOf(module.Owner).ReadDesignerPart(module, content.Text, CompanionOf(content), new DeserializeErrorSink(localization));
             if (fresh is null)
                 return false;
             module.UpdateCode(fresh.Code);

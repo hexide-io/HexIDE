@@ -43,10 +43,12 @@ public static class RunErrorText
     /// </remarks>
     /// <param name="e">What stopped the program.</param>
     /// <param name="notImplementedFormat">The words for a construct HexIDE does not implement, with <c>{0}</c> for which.</param>
-    public static string ForFault(Exception e, string notImplementedFormat)
+    public static string ForFault(Exception e, string notImplementedFormat) => ForFault(e, notImplementedFormat, e.Message);
+
+    internal static string ForFault(Exception e, string notImplementedFormat, string description)
     {
         if (e is NotImplementedException)
-            return string.Format(notImplementedFormat, e.Message)
+            return string.Format(notImplementedFormat, description)
                  + (ErrorLocation.StatementOf(e) is { } statement ? "\n\nat " + statement : "");
 
         var internalError = VBStandardError.InternalError;

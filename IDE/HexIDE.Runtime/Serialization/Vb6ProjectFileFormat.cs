@@ -112,13 +112,40 @@ public sealed class Vb6ProjectFileFormat : IProjectFileFormat
     public SerializedProjectGroup ReadGroup(string text) => new GroupDeserializer().Deserialize(text);
 
     /// <inheritdoc/>
-    /// <remarks>A form can hold the project's UserControls, so they are known to the read. A designer part's read does not.</remarks>
+    /// <remarks>A form can hold the project's UserControls, so they are known to the read.</remarks>
     public FormDefinition? ReadForm(ProjectDefinition project, string text, byte[]? companion, IDeserializeErrorSink problems) =>
         new FormDeserializer().Deserialize(project, text, problems, Records(companion, text), ProjectLoader.BuildUserControlRegistry(project));
 
     /// <inheritdoc/>
     public FormDefinition? ReadDesignerPart(ProjectDefinition project, string text, byte[]? companion, IDeserializeErrorSink problems) =>
-        new FormDeserializer().Deserialize(project, text, problems, Records(companion, text));
+        ReadDesignerPart(project, text, companion, problems, null);
+
+    FormDefinition? IFormFileReader.ReadDesignerPart(ModuleDefinition module, string text, byte[]? companion,
+        IDeserializeErrorSink problems) => ReadDesignerPart(module.Owner, text, companion, problems, module);
+
+    private static FormDefinition? ReadDesignerPart(ProjectDefinition project, string text, byte[]? companion,
+        IDeserializeErrorSink problems, ModuleDefinition? module)
+    {
+        var records = Records(companion, text);
+        if (FormDeserializer.Parse(text, problems) is not { } parsed)
+            return null;
+        Dictionary<string, ComponentBaseClass>? extraComponents = null;
+        UserControlExpansion.Limits? limits = null;
+        if (parsed.RootType == "VB.UserControl" && module?.Kind != ModuleKind.PropertyPage)
+        {
+            var registry = ProjectLoader.BuildUserControlRegistry(project);
+            var typeName = $"{project.Name}.{parsed.Root.Name}";
+            extraComponents = new(StringComparer.OrdinalIgnoreCase);
+            // A reload or recovery updates the existing definition in place. A dependency on it would close a cycle,
+            // even if the edited file now has a different Begin name.
+            foreach (var type in FormDeserializer.PlacedProjectControlTypes(parsed, registry.ContainsKey).Distinct(StringComparer.OrdinalIgnoreCase))
+                if (registry[type] is UserControlComponentClass control && !control.ContainsDefinition(typeName, module?.FormPart))
+                    extraComponents.Add(type, control);
+            if (module?.FormPart is { } existing)
+                limits = UserControlExpansion.LimitsForReread(project, existing);
+        }
+        return new FormDeserializer().Deserialize(project, parsed, text, problems, records, extraComponents, expansionLimits: limits);
+    }
 
     // The designer file's cited offsets are what partition the companion into records.
     private static IReadOnlyDictionary<int, byte[]>? Records(byte[]? companion, string text) =>

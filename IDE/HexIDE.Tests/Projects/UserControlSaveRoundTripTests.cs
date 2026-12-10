@@ -178,6 +178,64 @@ public class UserControlSaveRoundTripTests : IDisposable
     }
 
     [Fact]
+    public async Task Reloading_a_UserControl_models_its_placed_project_UserControl()
+    {
+        // #6584: the class name comes from Inner's Begin line, even when the .ctl filename differs.
+        File.WriteAllText(Path.Join(dir, "ControlFile.ctl"),
+            "VERSION 5.00\r\nBegin VB.UserControl Inner \r\nEnd\r\nAttribute VB_Name = \"Inner\"\r\n");
+        File.WriteAllText(Path.Join(dir, "Outer.ctl"), """
+            VERSION 5.00
+            Begin VB.UserControl Outer
+               Begin P.Inner Inner1
+               End
+            End
+            Attribute VB_Name = "Outer"
+            """.ReplaceLineEndings("\r\n"));
+        var vbp = Path.Join(dir, "Test.vbp");
+        File.WriteAllText(vbp, "Type=Exe\r\nUserControl=Outer.ctl\r\nUserControl=ControlFile.ctl\r\nName=\"P\"\r\n");
+        var svc = MakeService(out var project);
+        await svc.OpenProject(vbp);
+        var outer = project().Modules.Single(m => m.Name == "Outer");
+
+        (await svc.ReloadModuleFromDisk(outer)).Should().BeTrue();
+
+        outer.FormPart!.Components.Should().Contain(c => c.BaseClass is UserControlComponentClass && c.BaseClass.VBTypeName == "P.Inner");
+        outer.FormPart.UnknownChildSubtreeTexts.Should().BeEmpty();
+    }
+
+    [Fact]
+    public async Task Reloading_a_renamed_UserControl_keeps_a_back_edge_carried()
+    {
+        var innerPath = Path.Join(dir, "Inner.ctl");
+        File.WriteAllText(innerPath, "VERSION 5.00\r\nBegin VB.UserControl Inner \r\nEnd\r\nAttribute VB_Name = \"Inner\"\r\n");
+        File.WriteAllText(Path.Join(dir, "Outer.ctl"), """
+            VERSION 5.00
+            Begin VB.UserControl Outer
+               Begin P.Inner Inner1
+               End
+            End
+            Attribute VB_Name = "Outer"
+            """.ReplaceLineEndings("\r\n"));
+        var vbp = Path.Join(dir, "Test.vbp");
+        File.WriteAllText(vbp, "Type=Exe\r\nUserControl=Outer.ctl\r\nUserControl=Inner.ctl\r\nName=\"P\"\r\n");
+        var svc = MakeService(out var project);
+        await svc.OpenProject(vbp);
+        var inner = project().Modules.Single(m => m.Name == "Inner");
+        File.WriteAllText(innerPath, """
+            VERSION 5.00
+            Begin VB.UserControl Renamed
+               Begin P.Outer Outer1
+               End
+            End
+            Attribute VB_Name = "Renamed"
+            """.ReplaceLineEndings("\r\n"));
+
+        (await svc.ReloadModuleFromDisk(inner)).Should().BeTrue();
+
+        inner.FormPart!.UnknownChildSubtreeTexts.Should().ContainSingle().Which.Should().Contain("Begin P.Outer Outer1");
+    }
+
+    [Fact]
     public async Task Project_save_keeps_the_measured_ProgressBar_form()
     {
         var path = Path.Join(dir, "Form1.frm");
