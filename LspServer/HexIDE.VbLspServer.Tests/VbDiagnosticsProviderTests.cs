@@ -71,6 +71,16 @@ public class VbDiagnosticsProviderTests
         diagnostics.Should().BeEmpty();
     }
 
+    [Theory]
+    [InlineData(" ' the last one\r\n\r\n")]
+    [InlineData(": Rem the last one\r\n\r\n")]
+    [InlineData(": Rem the last one")]
+    public void ACommentOnTheLastEndSubProducesNoDiagnostics(string ending)
+    {
+        VbDiagnosticsProvider.GetDiagnostics("Private Sub Form_Load()\r\nEnd Sub" + ending)
+            .Should().BeEmpty();
+    }
+
     [Fact]
     public void BareSubCall_InsideProcedure_ProducesNoDiagnostics()
     {

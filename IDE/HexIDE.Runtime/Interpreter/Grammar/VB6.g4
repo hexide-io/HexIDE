@@ -326,6 +326,23 @@ grammar VB6;
         }
         return head && TokenStream.LA(i) is END_IF or ELSEIF or ELSE;
     }
+
+    // A colon before an apostrophe or a spaced Rem stays visible. Only take it at the module's end
+    // if the lexer consumed a comment between it and the newline or EOF (#6605).
+    private bool ModuleEndCommentAfterColon()
+    {
+        var offset = TokenStream.LA(2) == WS ? 3 : 2;
+        var next = TokenStream.LT(offset);
+        var beforeComment = TokenStream.LT(offset - 1);
+        if (next.Type is not (NEWLINE or TokenConstants.EOF) || beforeComment.InputStream is not { } source)
+            return false;
+        var start = beforeComment.StopIndex + 1;
+        var end = next.Type == TokenConstants.EOF ? source.Size : next.StartIndex;
+        if (start >= end)
+            return false;
+        var prefix = source.GetText(new Antlr4.Runtime.Misc.Interval(start, Math.Min(start + 2, end - 1)));
+        return prefix[0] == '\'' || prefix.Equals("Rem", StringComparison.OrdinalIgnoreCase);
+    }
 }
 
 // module ----------------------------------
@@ -335,7 +352,8 @@ startRule
    ;
 
 module
-   : WS? NEWLINE* (moduleHeader NEWLINE +)? moduleReferences? NEWLINE* controlProperties? NEWLINE* moduleConfig? NEWLINE* moduleAttributes? NEWLINE* moduleOptions? NEWLINE* moduleBody? NEWLINE* WS?
+   : WS? NEWLINE* (moduleHeader NEWLINE +)? moduleReferences? NEWLINE* controlProperties? NEWLINE* moduleConfig? NEWLINE* moduleAttributes? NEWLINE* moduleOptions? NEWLINE*
+     (moduleBody (WS? {ModuleEndCommentAfterColon()}? COLON)?)? (WS? NEWLINE)* WS?
    ;
 
 moduleReferences
