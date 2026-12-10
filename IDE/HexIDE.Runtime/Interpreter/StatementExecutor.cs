@@ -1125,15 +1125,26 @@ public partial class StatementExecutor : VB6Visitor<Task<ControlFlow>>, Debuggin
         return ControlFlow.Nothing;
     }
 
+    // #6637 follows the measured CallByName result. The early-bound Scale and Set Font statements remain unmeasured (#6734).
+    private static void RefuseMdiFormStatement(Vb6Value target, string member)
+    {
+        if (target.Value is not VbObject { ClassDef.IsMdiForm: true } form || FormMembers.IsMember(form, member, out _))
+            return;
+        if (RuntimeScale.IsLateBound(target))
+            throw new VBRunTimeException(VBStandardError.ObjectDoesntSupportThisPropertyOrMethod);
+        throw new NotImplementedException($"{member} on an early-bound MDI form is not implemented (#6734)");
+    }
+
     public override async Task<ControlFlow> VisitScaleStmt(VB6Parser.ScaleStmtContext context)
     {
         var target = context.implicitCallStmt_InStmt() is { } qualifier
             ? await expressionExecutor.EvaluateValueFast(qualifier)
             : interpreter.ExecutionContext.TryInspectVariable(currentEnv, "Me", out var me) ? me : Vb6Value.Nothing;
+        RefuseMdiFormStatement(target, "Scale");
         var points = new List<Vb6Value>();
         foreach (var point in context.valueStmt())
             points.Add(await expressionExecutor.EvaluateScalarFast(point));
-        var late = target.HeldAsVariant || string.Equals(target.DeclaredAs, "Object", StringComparison.OrdinalIgnoreCase);
+        var late = RuntimeScale.IsLateBound(target);
         if (late && target.Value is (VBTextBox or VBUserControl or VbObject { ClassDef.HostedControl: true }))
             throw new VBRunTimeException(VBStandardError.ObjectDoesntSupportThisPropertyOrMethod);
         if (late && target.Value is not (VbObject { ClassDef.Kind: InterpreterModuleKind.Form } or VBPictureBox))
@@ -5097,11 +5108,14 @@ public partial class StatementExecutor : VB6Visitor<Task<ControlFlow>>, Debuggin
                         static s => FormMembers.WriteIconProperty(s.Form, s.Name, s.Value, s.Direct));
                     return default;
                 }
+                var isFont = fieldName.Equals("Font", StringComparison.OrdinalIgnoreCase);
+                if (isFont)
+                    RefuseMdiFormStatement(target, "Font");
                 // #4448 supplies Set Me.Font from a shared font. Other built-in object properties
                 // retain their refusal, rather than raising a trappable 438 VB6 would not (#822).
                 if (await interpreter.Loading((Form: targetObj, Member: fieldName), static s => s.Form.BuiltInMembersFor(s.Member)) is { } formWindow)
                 {
-                    if (fieldName.Equals("Font", StringComparison.OrdinalIgnoreCase) && value.Value is ControlFont)
+                    if (isFont && value.Value is ControlFont)
                     {
                         ControlFont.Set(formWindow, value);
                         return default;
