@@ -115,7 +115,7 @@
     "Str.Vb6Toolchain.ExeNotFound": "Ehitamine õnnestus, kuid käivitatavat faili ei leitud asukohast:\n{0}",
     "Str.Vb6Toolchain.RunFailedTitle": "Käivitamine nurjus",
     "Str.Vb6Toolchain.RunNotAProgram": "{0} on ActiveX DLL-i või ActiveX-juhtelemendi projekt. Selle ehitamine ei loo käivitatavat programmi, seega ei käivita VB6-ga käivitamine midagi. VB6-ga ehitamine ehitab selle (#6654).",
-    "Str.Vb6Toolchain.RunNotBuilt": "VB6 teatas, et {0} ehitati, kuid HexIDE ei saanud kinnitada, et ehitamine kirjutas {1}, seega jäi see käivitamata. VB6-ga käivitamine käivitab ainult programmi, mille selle ehitamine äsja kirjutas.",
+    "Str.Vb6Toolchain.RunNotBuilt": "VB6 teatas, et {0} ehitati, kuid HexIDE ei saanud kinnitada, et ehitamine kirjutas selle programmi, seega jäi see käivitamata. VB6-ga käivitamine käivitab ainult programmi, mille selle ehitamine äsja kirjutas.\n\n{1}",
     "Str.ProjectRunner.NotImplementedYet": "HexIDE ei toeta seda veel:\n\n{0}",
     "Str.MakeProject.NoStartup": "Käivitusprojekti ei leitud.",
     "Str.MakeProject.Browser": "Programmi ehitamine pole brauseris saadaval. Kasuta HexIDE töölauaversiooni.",

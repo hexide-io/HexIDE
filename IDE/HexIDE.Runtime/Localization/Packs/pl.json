@@ -115,7 +115,7 @@
     "Str.Vb6Toolchain.ExeNotFound": "Kompilacja powiodła się, ale nie znaleziono pliku wykonywalnego w lokalizacji:\n{0}",
     "Str.Vb6Toolchain.RunFailedTitle": "Uruchomienie nie powiodło się",
     "Str.Vb6Toolchain.RunNotAProgram": "{0} to projekt biblioteki ActiveX DLL lub kontrolki ActiveX. Jego tworzenie nie daje programu do uruchomienia, więc uruchamianie za pomocą VB6 niczego nie uruchamia. Tworzenie za pomocą VB6 go kompiluje (#6654).",
-    "Str.Vb6Toolchain.RunNotBuilt": "VB6 zgłosił, że {0} został utworzony, ale HexIDE nie mógł potwierdzić, że tworzenie zapisało {1}, więc go nie uruchomił. Uruchamianie za pomocą VB6 uruchamia tylko program, który jego tworzenie właśnie zapisało.",
+    "Str.Vb6Toolchain.RunNotBuilt": "VB6 zgłosił, że {0} został utworzony, ale HexIDE nie mógł potwierdzić, że tworzenie zapisało jego program, więc go nie uruchomił. Uruchamianie za pomocą VB6 uruchamia tylko program, który jego tworzenie właśnie zapisało.\n\n{1}",
     "Str.ProjectRunner.NotImplementedYet": "HexIDE jeszcze tego nie obsługuje:\n\n{0}",
     "Str.ProjectLoad.ModuleFailed": "Nie udało się wczytać modułu {0}: {1}",
     "Str.ProjectLoad.NotARegularFile": "Nie otwarto {0}, ponieważ nie jest zwykłym plikiem: to urządzenie, potok lub podobny obiekt.",

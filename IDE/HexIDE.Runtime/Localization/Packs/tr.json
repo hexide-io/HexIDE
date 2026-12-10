@@ -115,7 +115,7 @@
     "Str.Vb6Toolchain.ExeNotFound": "Derleme başarılı oldu ancak yürütülebilir dosya şurada bulunamadı:\n{0}",
     "Str.Vb6Toolchain.RunFailedTitle": "Çalıştırma Başarısız",
     "Str.Vb6Toolchain.RunNotAProgram": "{0} bir ActiveX DLL veya ActiveX denetimi projesidir. Oluşturulması çalıştırılacak bir program üretmez, bu nedenle VB6 ile çalıştırma hiçbir şey başlatmaz. VB6 ile oluşturma onu derler (#6654).",
-    "Str.Vb6Toolchain.RunNotBuilt": "VB6, {0} öğesinin oluşturulduğunu bildirdi, ancak HexIDE oluşturmanın {1} dosyasını yazdığını doğrulayamadığı için onu başlatmadı. VB6 ile çalıştırma yalnızca oluşturmasının az önce yazdığı bir programı başlatır.",
+    "Str.Vb6Toolchain.RunNotBuilt": "VB6, {0} öğesinin oluşturulduğunu bildirdi, ancak HexIDE oluşturmanın programını yazdığını doğrulayamadığı için onu başlatmadı. VB6 ile çalıştırma yalnızca oluşturmasının az önce yazdığı bir programı başlatır.\n\n{1}",
     "Str.ProjectRunner.NotImplementedYet": "HexIDE şunu henüz desteklemiyor:\n\n{0}",
     "Str.ProjectLoad.ModuleFailed": "{0} modülü yüklenemedi: {1}",
     "Str.ProjectLoad.NotARegularFile": "{0} sıradan bir dosya olmadığı için açılmadı: bir aygıt, boru veya benzeri bir nesne.",

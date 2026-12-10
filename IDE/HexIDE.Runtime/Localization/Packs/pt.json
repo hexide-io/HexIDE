@@ -115,7 +115,7 @@
     "Str.Vb6Toolchain.ExeNotFound": "A compilação foi bem-sucedida mas o executável não foi encontrado em:\n{0}",
     "Str.Vb6Toolchain.RunFailedTitle": "A Execução Falhou",
     "Str.Vb6Toolchain.RunNotAProgram": "{0} é um projeto de DLL ActiveX ou de controlo ActiveX. A sua criação não produz nenhum programa para executar, pelo que Executar com VB6 não inicia nada. Criar com VB6 compila-o (#6654).",
-    "Str.Vb6Toolchain.RunNotBuilt": "O VB6 indicou que {0} foi criado, mas o HexIDE não conseguiu confirmar que a criação escreveu {1}, pelo que não o iniciou. Executar com VB6 só inicia um programa que a sua criação acabou de escrever.",
+    "Str.Vb6Toolchain.RunNotBuilt": "O VB6 indicou que {0} foi criado, mas o HexIDE não conseguiu confirmar que a criação escreveu o seu programa, pelo que não o iniciou. Executar com VB6 só inicia um programa que a sua criação acabou de escrever.\n\n{1}",
     "Str.ProjectRunner.NotImplementedYet": "O HexIDE ainda não implementa isto:\n\n{0}",
     "Str.ProjectLoad.ModuleFailed": "Não foi possível carregar o módulo {0}: {1}",
     "Str.ProjectLoad.NotARegularFile": "{0} não foi aberto porque não é um ficheiro normal: é um dispositivo, um canal ou algo semelhante.",

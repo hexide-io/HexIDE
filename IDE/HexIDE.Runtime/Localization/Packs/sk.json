@@ -115,7 +115,7 @@
     "Str.Vb6Toolchain.ExeNotFound": "Zostavenie bolo úspešné, ale spustiteľný súbor sa nenašiel v:\n{0}",
     "Str.Vb6Toolchain.RunFailedTitle": "Spustenie zlyhalo",
     "Str.Vb6Toolchain.RunNotAProgram": "{0} je projekt knižnice ActiveX DLL alebo ovládacieho prvku ActiveX. Jeho zostavenie nevytvára žiadny program na spustenie, takže spustenie pomocou VB6 nič nespustí. Zostavenie pomocou VB6 ho vytvorí (#6654).",
-    "Str.Vb6Toolchain.RunNotBuilt": "VB6 oznámil, že {0} bol zostavený, ale HexIDE nedokázal overiť, že zostavenie zapísalo {1}, a preto ho nespustil. Spustenie pomocou VB6 spúšťa len program, ktorý jeho zostavenie práve zapísalo.",
+    "Str.Vb6Toolchain.RunNotBuilt": "VB6 oznámil, že {0} bol zostavený, ale HexIDE nedokázal overiť, že zostavenie zapísalo jeho program, a preto ho nespustil. Spustenie pomocou VB6 spúšťa len program, ktorý jeho zostavenie práve zapísalo.\n\n{1}",
     "Str.ProjectRunner.NotImplementedYet": "HexIDE toto zatiaľ neimplementuje:\n\n{0}",
     "Str.MakeProject.NoStartup": "Nenašiel sa žiadny spúšťací projekt.",
     "Str.MakeProject.Browser": "Zostavenie programu nie je dostupné v prehliadači. Použite počítačovú verziu HexIDE.",

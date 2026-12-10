@@ -115,7 +115,7 @@
     "Str.Vb6Toolchain.ExeNotFound": "הבנייה הצליחה אך קובץ ההפעלה לא נמצא ב:\n{0}",
     "Str.Vb6Toolchain.RunFailedTitle": "ההרצה נכשלה",
     "Str.Vb6Toolchain.RunNotAProgram": "{0} הוא פרויקט של ActiveX DLL או של פקד ActiveX. היצירה שלו אינה מפיקה תוכנית להפעלה, ולכן הפעלה עם VB6 אינה מפעילה דבר. יצירה עם VB6 בונה אותו (#6654).",
-    "Str.Vb6Toolchain.RunNotBuilt": "VB6 דיווח ש-{0} נבנה, אבל HexIDE לא הצליח לאשר שהבנייה כתבה את {1}, ולכן לא הפעיל אותו. הפעלה עם VB6 מפעילה רק תוכנית שהבנייה שלה כתבה זה עתה.",
+    "Str.Vb6Toolchain.RunNotBuilt": "VB6 דיווח ש-{0} נבנה, אבל HexIDE לא הצליח לאשר שהבנייה כתבה את התוכנית שלו, ולכן לא הפעיל אותה. הפעלה עם VB6 מפעילה רק תוכנית שהבנייה שלה כתבה זה עתה.\n\n{1}",
     "Str.ProjectRunner.NotImplementedYet": "הדבר הבא עדיין אינו ממומש ב-HexIDE:\n\n{0}",
     "Str.ProjectLoad.ModuleFailed": "טעינת המודול {0} נכשלה: {1}",
     "Str.ProjectLoad.NotARegularFile": "{0} לא נפתח כי הוא אינו קובץ רגיל: זהו התקן, צינור או פריט דומה.",
