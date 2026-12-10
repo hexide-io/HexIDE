@@ -26,6 +26,7 @@ public sealed class ProjectWriteSafetyTests
         finally { ScriptedFileDialogs.Clear(); }
     }
 
+    [Vb6Format]
     [Theory]
     [InlineData(".frm", ".frx")]
     [InlineData(".ctl", ".ctx")]
@@ -55,6 +56,7 @@ public sealed class ProjectWriteSafetyTests
         finally { Directory.Delete(directory, recursive: true); }
     }
 
+    [Vb6Format]
     [Fact]
     public void Keeps_only_the_newest_recovery_files_for_a_document()
     {
@@ -82,6 +84,7 @@ public sealed class ProjectWriteSafetyTests
 
     public static bool CanCreateSymbolicLinks => SymbolicLinks.RunTests;
 
+    [Vb6Format]
     [Fact(Skip = SymbolicLinks.SkipReason, SkipUnless = nameof(CanCreateSymbolicLinks))]
     public void A_link_above_the_project_folder_is_not_refused_but_one_inside_it_is()
     {
@@ -105,6 +108,7 @@ public sealed class ProjectWriteSafetyTests
         finally { Directory.Delete(directory, recursive: true); }
     }
 
+    [Vb6Format]
     [Theory(Skip = SymbolicLinks.SkipReason, SkipUnless = nameof(CanCreateSymbolicLinks))]
     [InlineData(false)]
     [InlineData(true)]
@@ -132,6 +136,7 @@ public sealed class ProjectWriteSafetyTests
     // Tidying runs after the write, so a recovery copy it can't remove must not fail the call. Windows refuses to
     // delete a file another handle holds without FileShare.Delete; Linux deletes it anyway, so the lock proves
     // nothing there.
+    [Vb6Format]
     [WindowsOnlyFact]
     public void A_copy_that_cannot_be_removed_is_kept_and_named()
     {

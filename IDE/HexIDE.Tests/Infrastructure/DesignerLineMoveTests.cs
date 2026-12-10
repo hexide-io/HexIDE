@@ -43,6 +43,7 @@ public class DesignerLineMoveTests
         designer.IsModified.Should().Be(modified);
     }
 
+    [Vb6Format]
     [AvaloniaFact]
     public async Task Set_control_property_can_set_a_Line_endpoint()
     {

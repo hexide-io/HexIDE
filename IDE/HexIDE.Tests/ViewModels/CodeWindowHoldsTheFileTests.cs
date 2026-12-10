@@ -245,6 +245,7 @@ public sealed class CodeWindowHoldsTheFileTests : IDisposable
         return form;
     }
 
+    [Vb6Format]
     [AvaloniaFact]
     public async Task OpeningAFormAndSavingItUnchanged()
     {
@@ -279,6 +280,7 @@ public sealed class CodeWindowHoldsTheFileTests : IDisposable
     /// </summary>
     public static TheoryData<string> RenderStable => new() { "rendered", "bill-of-fare" };
 
+    [Vb6Format]
     [AvaloniaTheory]
     [MemberData(nameof(RenderStable))]
     public async Task AnUnchangedSaveWritesTheBuffer(string fixture)

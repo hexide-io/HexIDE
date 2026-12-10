@@ -10,7 +10,7 @@ using LspRange = HexIDE.Lsp.Messages.Range;
 
 namespace HexIDE.Tests.ViewModels;
 
-public class FindReferencesToolViewModelTests
+public class FindReferencesToolViewModelTests : IClassFixture<Vb6FormatFixture>
 {
     private readonly ILspClient client = Substitute.For<ILspClient>();
     private readonly IEditorService editors = Substitute.For<IEditorService>();

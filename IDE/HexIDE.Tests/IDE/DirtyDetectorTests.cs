@@ -22,6 +22,7 @@ public class DirtyDetectorTests
         return module;
     }
 
+    [Vb6Format]
     [AvaloniaTheory]
     [InlineData(false)]
     [InlineData(true)]
@@ -46,6 +47,7 @@ public class DirtyDetectorTests
             .Should().Be(ReloadDecision.Conflict);
     }
 
+    [Vb6Format]
     [Fact]
     public void NotOpenModule_ModelMatchesBaseline_IsCleanReload()
     {
@@ -61,6 +63,7 @@ public class DirtyDetectorTests
             .Should().Be(ReloadDecision.CleanReload);
     }
 
+    [Vb6Format]
     [Theory]
     [InlineData(ModuleKind.StandardModule, 1252, false, "café")]
     [InlineData(ModuleKind.ClassModule, 1252, false, "café")]
@@ -106,6 +109,7 @@ public class DirtyDetectorTests
             .Should().Be(dirty ? ReloadDecision.Conflict : ReloadDecision.CleanReload);
     }
 
+    [Vb6Format]
     [Fact]
     public void NotOpenModule_ModelDiffersFromBaseline_IsConflict()
     {

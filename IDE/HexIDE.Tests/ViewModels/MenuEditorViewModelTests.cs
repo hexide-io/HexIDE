@@ -144,6 +144,7 @@ public class MenuEditorViewModelTests
     }
 
     // m10: the earlier element's own submenu does not interrupt consecutive siblings (#5428).
+    [Vb6Format]
     [AvaloniaFact]
     public async Task OK_accepts_a_menu_array_with_an_elements_own_submenu_between_elements()
     {
@@ -183,6 +184,7 @@ public class MenuEditorViewModelTests
             .Select(PropertyText.ArrayIndexOf).Should().Equal(0, null, 1);
     }
 
+    [Vb6Format]
     [AvaloniaTheory]
     [InlineData("Print", false)]
     [InlineData("If", false)]
@@ -291,6 +293,7 @@ public class MenuEditorViewModelTests
         Rows(editor, ["&File", "&Open", "&Save", ""], [0, 1, 0, 0], 3);
     }
 
+    [Vb6Format]
     [AvaloniaTheory]
     [InlineData(false)]
     [InlineData(true)]

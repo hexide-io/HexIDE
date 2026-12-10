@@ -161,6 +161,7 @@ public class BundledServerRespectsTheIdesRegionsTests : IAsyncDisposable
         failures.Should().BeEmpty();
     }
 
+    [Vb6Format]
     [BundledServerFact]
     public async Task RenamingAWordTheLayoutAlsoUsesEditsNothingTheIdeHoldsExceptTheMembersOwnQualifier()
     {

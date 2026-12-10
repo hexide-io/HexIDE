@@ -59,6 +59,7 @@ public class CodeWindowTextTests
     private static int LineOf(CodeWindowText text, string start) =>
         text.Text.Replace("\r\n", "\n").Split('\n').ToList().FindIndex(l => l.StartsWith(start, StringComparison.Ordinal)) + 1;
 
+    [Vb6Format]
     [Fact]
     public void AFormIsItsWholeFile()
     {
@@ -69,6 +70,7 @@ public class CodeWindowTextTests
         text.HeaderLineCount.Should().Be(9);
     }
 
+    [Vb6Format]
     [Fact]
     public void AClassCountsItsGeneratedHeader()
     {
@@ -83,6 +85,7 @@ public class CodeWindowTextTests
         text.Text.Should().EndWith(ClassCode);
     }
 
+    [Vb6Format]
     [Theory]
     [InlineData(1)]
     [InlineData(5)]
@@ -92,6 +95,7 @@ public class CodeWindowTextTests
     public void EveryLineOfAFormsHeaderIsReadOnly(int line) =>
         DocumentContent.TextOf(Form(), null).IsReadOnlyLine(line).Should().BeTrue();
 
+    [Vb6Format]
     [Theory]
     [InlineData(10)]
     [InlineData(11)]
@@ -101,6 +105,7 @@ public class CodeWindowTextTests
     public void AFormsCodeIsNot(int line) =>
         DocumentContent.TextOf(Form(), null).IsReadOnlyLine(line).Should().BeFalse();
 
+    [Vb6Format]
     [Fact]
     public void AMembersAttributeLineIsReadOnlyAndTheDeclarationItDescribesIsNot()
     {
@@ -114,6 +119,7 @@ public class CodeWindowTextTests
         text.IsReadOnlyLine(declaration + 2).Should().BeFalse();
     }
 
+    [Vb6Format]
     [Theory]
     [InlineData(0)]
     [InlineData(-1)]

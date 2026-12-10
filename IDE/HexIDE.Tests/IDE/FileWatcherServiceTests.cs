@@ -166,6 +166,7 @@ public class FileWatcherServiceTests : IDisposable
         Substitute.For<IUserSidecarService>(), new FileBaselineStore(),
         Substitute.For<ILocalizationService>(), Substitute.For<IHeaderRefresher>(), InBoxRegistry.Create());
 
+    [Vb6Format]
     [Fact]
     public async Task FirstSavePaths_StartWatching()
     {
@@ -188,6 +189,7 @@ public class FileWatcherServiceTests : IDisposable
         Change(path);
     }
 
+    [Vb6Format]
     [Fact]
     public async Task SaveProjectToAnotherDirectory_MovesWatchers()
     {

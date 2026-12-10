@@ -162,6 +162,7 @@ public sealed class WorkspaceArtifactProjectTests
         sut.Dispose();
     }
 
+    [Vb6Format]
     [AvaloniaFact]
     public async Task ProjectTextTracksUnsavedSettingsAndMembershipWithoutWritingTheProject()
     {

@@ -8,7 +8,7 @@ using HexIDE.Runtime.ProjectElements;
 
 namespace HexIDE.Tests.Infrastructure;
 
-public class FormControlsSummaryTests
+public class FormControlsSummaryTests : IClassFixture<Vb6FormatFixture>
 {
     [AvaloniaTheory]
     [InlineData("add")]

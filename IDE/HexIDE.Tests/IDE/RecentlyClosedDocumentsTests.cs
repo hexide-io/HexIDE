@@ -51,6 +51,7 @@ public class RecentlyClosedDocumentsTests : IdeCompositionTestBase
         history.Entries.Select(e => e.Title).Should().Equal(Enumerable.Range(1, 20).Reverse().Select(i => i.ToString()));
     }
 
+    [Vb6Format]
     [AvaloniaFact]
     public void CodeReopensWithCaretAndDesignerReopensAsDesigner()
     {
@@ -90,6 +91,7 @@ public class RecentlyClosedDocumentsTests : IdeCompositionTestBase
         Unload(project);
     }
 
+    [Vb6Format]
     [AvaloniaFact]
     public void RemovingDocumentPrunesItsCodeAndDesignerImmediately()
     {
@@ -107,6 +109,7 @@ public class RecentlyClosedDocumentsTests : IdeCompositionTestBase
         Unload(project);
     }
 
+    [Vb6Format]
     [AvaloniaTheory]
     [InlineData(false)]
     [InlineData(true)]
@@ -128,6 +131,7 @@ public class RecentlyClosedDocumentsTests : IdeCompositionTestBase
         Unload(project);
     }
 
+    [Vb6Format]
     [AvaloniaFact]
     public void UnloadingProjectPrunesItsHistoryAndDoesNotRecordItsClosingTabs()
     {

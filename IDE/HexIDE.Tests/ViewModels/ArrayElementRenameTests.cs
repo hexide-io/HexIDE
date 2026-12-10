@@ -10,7 +10,7 @@ namespace HexIDE.Tests.ViewModels;
 /// VB6 allows: its names are unique by name and Index together (#1276). The rule refused every name already held, so
 /// <c>optSize(0)</c> renamed to <c>optBoard</c> could never become <c>optSize(0)</c> again.
 /// </summary>
-public class ArrayElementRenameTests
+public class ArrayElementRenameTests : IClassFixture<Vb6FormatFixture>
 {
     private const string Frm = """
         VERSION 5.00

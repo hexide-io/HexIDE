@@ -11,7 +11,7 @@ using HexIDE.Runtime.ProjectElements;
 
 namespace HexIDE.Tests.ViewModels;
 
-public class WorkspaceRenameTests : IDisposable
+public class WorkspaceRenameTests : IDisposable, IClassFixture<Vb6FormatFixture>
 {
     private readonly ILspClient client = Substitute.For<ILspClient>();
     private readonly IProjectService projects = Substitute.For<IProjectService>();

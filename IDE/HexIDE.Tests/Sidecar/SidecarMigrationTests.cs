@@ -1105,6 +1105,7 @@ public sealed class SidecarMigrationTests : IDisposable
     /// An entry for a name the project did not have when it opened is carried, and goes with the project when it
     /// is saved elsewhere, in both formats.
     /// </summary>
+    [Vb6Format]
     [Fact]
     public async Task AnEntryForANameTheProjectDidNotHaveGoesWithItWhenSavedElsewhere()
     {
@@ -1136,6 +1137,7 @@ public sealed class SidecarMigrationTests : IDisposable
     /// opens, so a name it owned is never carried, and the only way this session can leave an entry under the old
     /// name for a newcomer to inherit is the first failure: the renamed document's old entry kept.
     /// </remarks>
+    [Vb6Format]
     [Fact]
     public async Task OnlyNamesTheProjectLackedWhenItOpenedAreCarried()
     {

@@ -39,6 +39,7 @@ public class ControlArrayIndexTests : IDisposable
     }
 
     // #1397 / oracle PR #5234: the tool cannot ask a question; it names the two-call route instead.
+    [Vb6Format]
     [AvaloniaTheory]
     [InlineData(false)]
     [InlineData(true)]
@@ -95,6 +96,7 @@ public class ControlArrayIndexTests : IDisposable
             .Select(PropertyText.ArrayIndexOf).Should().BeEquivalentTo(new int?[] { 0, 1, 2 });
     }
 
+    [Vb6Format]
     [AvaloniaTheory]
     [InlineData(false, "0")]
     [InlineData(false, "3")]
@@ -201,6 +203,7 @@ public class ControlArrayIndexTests : IDisposable
         }
     }
 
+    [Vb6Format]
     [AvaloniaFact]
     public void Properties_window_edits_Index_and_undo_restores_it()
     {
@@ -236,6 +239,7 @@ public class ControlArrayIndexTests : IDisposable
         row.Value.Should().Be("");
         addressed.Should().Equal("Timer1(3)", "Timer1");
     }
+    [Vb6Format]
     [AvaloniaTheory]
     [InlineData("0")]
     [InlineData("3")]

@@ -2,7 +2,7 @@
 
 The sort of this project's tests for #3411, the move of the interpreter and forms engine to an optional provider. `ProviderTestSortTests` writes it and fails when it and the build disagree. Don't edit the rows by hand: run the test, and copy `artifacts/provider-test-sort/HexIDE.Tests.md` over this file. The same run writes `HexIDE.Tests-detail.md` beside it, with each file's counts and provider types.
 
-A file is listed when something in it binds a symbol from a provider assembly, `HexIDE.Runtime` or `HexIDE.Standalone`. A symbol counts for the assembly it comes from, and so does every type in its signature. `HexIDE.Core` counts for neither side, so a namespace decides nothing: Core declares `HexIDE.Runtime.*` namespaces of its own. Every other `HexIDE*` assembly is the IDE's. A test counts what its class's setup and the helpers it calls bind, followed through the test project to a fixed point.
+A file is listed when something in it, or the setup of a class it declares, binds a symbol from a provider assembly, `HexIDE.Runtime` or `HexIDE.Standalone`. A symbol counts for the assembly it comes from, and so does every type in its signature. `HexIDE.Core` counts for neither side, so a namespace decides nothing: Core declares `HexIDE.Runtime.*` namespaces of its own. Every other `HexIDE*` assembly is the IDE's. A test counts what its class's setup and the helpers it calls bind, followed through the test project to a fixed point.
 
 - **provider:** its tests bind provider symbols and no IDE symbols. A file with no tests is judged on what it declares.
 - **split:** some of its tests bind a provider symbol, and some bind an IDE symbol.
@@ -14,6 +14,7 @@ A test that reaches the provider only at run time, through the application's com
 
 | File | Label |
 |---|---|
+| `Addins/AddinEditorGuardTests.cs` | split |
 | `Addins/AddinWholeFileTests.cs` | split |
 | `Addins/BasicProviderLibraryTests.cs` | provider |
 | `Addins/BundledServerGrantTests.cs` | split |
@@ -24,6 +25,7 @@ A test that reaches the provider only at run time, through the application's com
 | `Addins/RegisterLanguageEditingTests.cs` | split |
 | `Addins/RunEngineRegistrationTests.cs` | split |
 | `CompositionTestBase.cs` | split |
+| `Controls/Vb6FoldingAdapterTests.cs` | split |
 | `Converters/VBColorBrushesTests.cs` | split |
 | `Corpus/AddinRouteCorpusTests.cs` | split |
 | `Corpus/ProjectCorpusSmokeTests.cs` | split |
@@ -38,36 +40,49 @@ A test that reaches the provider only at run time, through the application's com
 | `DebugAdapter/RunWithTests.cs` | split |
 | `IDE/CodePrefixEquivalenceTests.cs` | split |
 | `IDE/CodeTrustTests.cs` | split |
+| `IDE/DirtyDetectorTests.cs` | split |
 | `IDE/DocumentContentTests.cs` | split |
+| `IDE/EditorServiceNavigationTests.cs` | split |
 | `IDE/FileWatcherServiceTests.cs` | split |
 | `IDE/HeaderRefresherTests.cs` | split |
+| `IDE/MarkLineRulesTests.cs` | split |
 | `IDE/RecentlyClosedDocumentsTests.cs` | split |
 | `IDE/UserFileWriteFailureTests.cs` | split |
 | `IDE/Vb6ToolchainDiagnosticsTests.cs` | split |
 | `IDE/Vb6ToolchainReplacementTests.cs` | split |
 | `InBoxRegistry.cs` | split |
 | `Infrastructure/ArchiveFileToolsTests.cs` | split |
+| `Infrastructure/BreakpointConditionToolTests.cs` | split |
 | `Infrastructure/ControlArrayIndexTests.cs` | split |
 | `Infrastructure/DesignPositionsTests.cs` | split |
 | `Infrastructure/DesignerLineMoveTests.cs` | split |
+| `Infrastructure/DesignerPagesTests.cs` | split |
 | `Infrastructure/DesignerSizeTests.cs` | split |
+| `Infrastructure/DocumentTabsModifiedTests.cs` | split |
+| `Infrastructure/ExternalInspectionToolTests.cs` | split |
 | `Infrastructure/ExternalRunControlTests.cs` | split |
 | `Infrastructure/FormControlsSummaryTests.cs` | split |
 | `Infrastructure/FormatSelectionTests.cs` | split |
+| `Infrastructure/ImplicitDocumentNamingTests.cs` | split |
 | `Infrastructure/InterpreterSeamTests.cs` | split |
 | `Infrastructure/NoProjectTypeLaunchTests.cs` | split |
 | `Infrastructure/NoProviderLaunchTests.cs` | split |
 | `Infrastructure/NoRunEngineReplyTests.cs` | split |
 | `Infrastructure/NoVb6LaunchTests.cs` | split |
+| `Infrastructure/ProjectWriteSafetyTests.cs` | split |
 | `Infrastructure/RegionStandInFormat.cs` | provider |
 | `Infrastructure/SetLockKeyTests.cs` | split |
-| `Infrastructure/TestFixturesOnlyFormat.cs` | provider |
+| `Infrastructure/Vb6FormatAttribute.cs` | provider |
+| `Infrastructure/Vb6FormatFixture.cs` | provider |
 | `Infrastructure/Vb6Types.cs` | split |
 | `Infrastructure/WaylandStartupTests.cs` | split |
 | `Infrastructure/WorkingCopyReplyTests.cs` | split |
 | `LspClient/BundledServerOverlayCompositionTests.cs` | split |
+| `LspClient/BundledServerRespectsTheIdesRegionsTests.cs` | split |
+| `LspClient/DocumentVersionOnTheWireTests.cs` | split |
 | `LspClient/DocumentWireNameTests.cs` | split |
 | `LspClient/FileOperationWireTests.cs` | split |
+| `LspClient/LineSeparatorPositionTests.cs` | split |
 | `LspClient/LspClientRegistryTests.cs` | split |
 | `LspClient/WorkspaceAndPriorityTests.cs` | split |
 | `LspClient/WorkspaceArtifactProjectTests.cs` | split |
@@ -137,13 +152,20 @@ A test that reaches the provider only at run time, through the application's com
 | `Projects/WriteAtSaveTests.cs` | split |
 | `Recovery/RecoveryOffersTests.cs` | split |
 | `Recovery/UnsavedWorkCaptureTests.cs` | split |
+| `Serialization/CodeWindowTextTests.cs` | split |
 | `Serialization/MenuPropertyPersistenceTests.cs` | split |
 | `Sidecar/SidecarMigrationTests.cs` | split |
+| `Sidecar/UserSidecarBreakpointTests.cs` | split |
+| `Sidecar/UserSidecarSaveTests.cs` | split |
 | `StartupCompositionTests.cs` | split |
 | `TestApp.cs` | split |
 | `TestHelpers.cs` | provider |
 | `TestRunners.cs` | split |
 | `ViewModels/ActiveXEventStubTests.cs` | split |
+| `ViewModels/ArrayElementRenameTests.cs` | split |
+| `ViewModels/BookmarkEditTests.cs` | split |
+| `ViewModels/BreakpointEditTests.cs` | split |
+| `ViewModels/CodeEditorUndoTests.cs` | split |
 | `ViewModels/CodeEditorViewModelTests.cs` | split |
 | `ViewModels/CodeWindowHoldsTheFileTests.cs` | split |
 | `ViewModels/ComponentClassNameTests.cs` | split |
@@ -152,21 +174,39 @@ A test that reaches the provider only at run time, through the application's com
 | `ViewModels/DesignerLibraryControlTests.cs` | split |
 | `ViewModels/DesignerUndoLocalizationTests.cs` | split |
 | `ViewModels/DockFactoryTests.cs` | split |
+| `ViewModels/DocumentSessionTests.cs` | split |
+| `ViewModels/EventStubPlacementTests.cs` | split |
 | `ViewModels/EventStubTests.cs` | split |
+| `ViewModels/FindProjectScopeTests.cs` | split |
+| `ViewModels/FindReferencesToolViewModelTests.cs` | split |
+| `ViewModels/FindReplaceViewModelTests.cs` | split |
+| `ViewModels/FindScopeEndTests.cs` | split |
 | `ViewModels/FormProcedureBoxTests.cs` | split |
 | `ViewModels/GuardedFormattingTests.cs` | split |
 | `ViewModels/GuardedWritersTests.cs` | split |
 | `ViewModels/LastPositionTests.cs` | split |
 | `ViewModels/LineMoveUndoTests.cs` | split |
 | `ViewModels/MainViewViewModelTests.cs` | split |
+| `ViewModels/MarkOnReadOnlyLineTests.cs` | split |
 | `ViewModels/MemberAttributesFollowARenameTests.cs` | split |
+| `ViewModels/MemberRunFollowsItsLineTests.cs` | split |
 | `ViewModels/MenuEditorInteractionTests.cs` | split |
 | `ViewModels/MenuEditorViewModelTests.cs` | split |
 | `ViewModels/MenuPropertyNamesTests.cs` | split |
+| `ViewModels/ModuleRenameTests.cs` | split |
 | `ViewModels/ObjectBrowserComponentLibraryTests.cs` | split |
 | `ViewModels/ObjectBrowserExtensionTests.cs` | split |
 | `ViewModels/ObjectBrowserInBoxMembersTests.cs` | split |
+| `ViewModels/OutlineToolViewModelTests.cs` | split |
+| `ViewModels/PictureExportTests.cs` | split |
 | `ViewModels/ProjectToolViewModelTests.cs` | split |
+| `ViewModels/PropertyFilterTests.cs` | split |
 | `ViewModels/RawPropertyRowsTests.cs` | split |
 | `ViewModels/ReadOnlyRegionReaderSeamTests.cs` | split |
 | `ViewModels/ReadOnlyRegionWriterSeamTests.cs` | split |
+| `ViewModels/ReadOnlySectionProviderTests.cs` | split |
+| `ViewModels/ReferencesViewModelTests.cs` | split |
+| `ViewModels/SelectionReadoutTests.cs` | split |
+| `ViewModels/ServerApplyEditTests.cs` | split |
+| `ViewModels/UnopenedModuleMembersTests.cs` | split |
+| `ViewModels/WorkspaceRenameTests.cs` | split |

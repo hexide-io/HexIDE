@@ -180,6 +180,7 @@ public class HeaderRefresherTests
         breakpoints.GetBreakpoints(document).Should().Equal(13);
     }
 
+    [Vb6Format]
     [AvaloniaTheory]
     [InlineData(false)]
     [InlineData(true)]
@@ -238,6 +239,7 @@ public class HeaderRefresherTests
         form.DesignerText.Should().Be(asRead, "the buffer keeps showing the file the save refusal protects");
     }
 
+    [Vb6Format]
     [Fact]
     public void AFormWithNoFileRendersTheHeaderItsFirstSaveWillWrite()
     {
@@ -256,6 +258,7 @@ public class HeaderRefresherTests
         FormCodeText.WholeFile(form).Should().Be(form.DesignerText + form.Code);
     }
 
+    [Vb6Format]
     [Fact]
     public void AndItsCompanionCitationNamesTheFileThatSaveWillCreate()
     {
@@ -272,6 +275,7 @@ public class HeaderRefresherTests
             "the citation names the companion the form's first save will write beside it");
     }
 
+    [Vb6Format]
     [Fact]
     public void AFirstHeaderMovesTheMarksByItsWholeHeight()
     {
@@ -319,6 +323,7 @@ public class HeaderRefresherTests
 
     // -- End to end, with nothing open -------------------------------------------------------------
 
+    [Vb6Format]
     [Fact]
     public void ACommitReRendersTheHeaderAndMovesTheMarksWithNoCodeWindowOpen()
     {
@@ -346,6 +351,7 @@ public class HeaderRefresherTests
         bookmarks.GetBookmarks(document).Should().Equal(firstBodyLine + grewBy);
     }
 
+    [Vb6Format]
     [AvaloniaFact]
     public void AddingAControlBelowABreakpoint()
     {
@@ -376,6 +382,7 @@ public class HeaderRefresherTests
         static string LineAt(string text, int line) => text.Replace("\r\n", "\n").Split('\n')[line - 1];
     }
 
+    [Vb6Format]
     [Fact]
     public void TheNotificationOnTheBusIsWhatDrivesIt()
     {
@@ -394,6 +401,7 @@ public class HeaderRefresherTests
         form.DesignerText.Should().Contain("Command1");
     }
 
+    [Vb6Format]
     [Fact]
     public void TheRenderedHeaderIsTheDesignerHalfAndStopsAtTheRootEnd()
     {
@@ -416,6 +424,7 @@ public class HeaderRefresherTests
 
     // -- With a window open ------------------------------------------------------------------------
 
+    [Vb6Format]
     [Fact]
     public void ANewHeaderIsRecordedEvenWhenItIsTheOnlyThingThatChanged()
     {
@@ -430,6 +439,7 @@ public class HeaderRefresherTests
         form.DesignerText.Should().Be("VERSION 5.00\r\nBegin VB.Form Form1\r\nEnd\r\n");
     }
 
+    [Vb6Format]
     [AvaloniaFact]
     public void AnOpenCodeWindowIsReHeadedWhereItStands()
     {
@@ -448,6 +458,7 @@ public class HeaderRefresherTests
         editor.Dispose();
     }
 
+    [Vb6Format]
     [AvaloniaFact]
     public void AWindowShowingAnOlderHeaderThanTheModelIsBroughtBackIntoLine()
     {
@@ -491,6 +502,7 @@ public class HeaderRefresherTests
         form.Components.Single(c => c.BaseClass.VBTypeName == "VB.Form")
             .SetProperty(VBProperties.NameProperty, name);
 
+    [Vb6Format]
     [Fact]
     public void ARenamedFormsFileNamesOneFormNotTwo()
     {
@@ -507,6 +519,7 @@ public class HeaderRefresherTests
         frm.Should().NotContain("\"Form1\"");
     }
 
+    [Vb6Format]
     [Fact]
     public void OnlyTheNameMovesAndTheOtherFourAttributesAreLeftAsTheyWere()
     {
@@ -521,6 +534,7 @@ public class HeaderRefresherTests
         form.Code.Should().Be(asRead.Replace("\"Form1\"", "\"frmOrders\""));
     }
 
+    [Vb6Format]
     [Fact]
     public void AFormHexIdeCreatedGainsNoAttributeBlock()
     {
@@ -550,6 +564,7 @@ public class HeaderRefresherTests
         form.Code.Should().Be(asRead);
     }
 
+    [Vb6Format]
     [Fact]
     public void AUserControlFollowsItsModulesName()
     {
@@ -564,6 +579,7 @@ public class HeaderRefresherTests
         module.Code.Should().Be("Attribute VB_Name = \"ucDial\"\r\n");
     }
 
+    [Vb6Format]
     [AvaloniaFact]
     public void AnOpenWindowFollowsTooAndTheBufferIsStillTheFile()
     {
@@ -583,6 +599,7 @@ public class HeaderRefresherTests
         editor.Dispose();
     }
 
+    [Vb6Format]
     [AvaloniaFact]
     public void AStandardModulesOpenWindowIsReHeadedOnARename()
     {
@@ -603,6 +620,7 @@ public class HeaderRefresherTests
         editor.Dispose();
     }
 
+    [Vb6Format]
     [AvaloniaFact]
     public void ACommitThatRenamesNothingPushesNothing()
     {
@@ -620,6 +638,7 @@ public class HeaderRefresherTests
         editor.Document.UndoStack.CanUndo.Should().BeFalse();
     }
 
+    [Vb6Format]
     [AvaloniaFact]
     public void ARenameIsOneUndoEntryWhateverUndoesIt()
     {
@@ -642,6 +661,7 @@ public class HeaderRefresherTests
         editor.Document.UndoStack.CanUndo.Should().BeFalse("the rename was one entry, not two");
     }
 
+    [Vb6Format]
     [AvaloniaFact]
     public void UndoInTheCodeWindowAfterARenameUndoesTheEditAndKeepsTheNewName()
     {
@@ -668,6 +688,7 @@ public class HeaderRefresherTests
         editor.Dispose();
     }
 
+    [Vb6Format]
     [AvaloniaFact]
     public void AVbNameWriteWithNoHeaderWriteBesideItIsStillTheIdesOwn()
     {
@@ -691,6 +712,7 @@ public class HeaderRefresherTests
         editor.Dispose();
     }
 
+    [Vb6Format]
     [AvaloniaFact]
     public void TheCaretBelowTheRenamedLineStaysOnTheTextItWasOn()
     {
@@ -711,6 +733,7 @@ public class HeaderRefresherTests
     }
 
     // #3777 measures these file shapes and the two editor paths reaching an unsplit name.
+    [Vb6Format]
     [AvaloniaTheory]
     [InlineData(false, false)]
     [InlineData(true, false)]
@@ -755,6 +778,7 @@ public class HeaderRefresherTests
         }
     }
 
+    [Vb6Format]
     [AvaloniaFact]
     public void DeletingTheCommentThenClosingStillRenamesTheSavedName()
     {
@@ -773,6 +797,7 @@ public class HeaderRefresherTests
         SaveAndRead(module).Should().Be("Attribute VB_Name = \"QRenamed\"\r\nPublic X As Long\r\n");
     }
 
+    [Vb6Format]
     [Fact]
     public void AClassWithAttributesBelowACommentSavesItsRenamedHeader()
     {
@@ -787,6 +812,7 @@ public class HeaderRefresherTests
         SaveAndRead(module).Should().Be(ModuleFileFormat.Header("QRenamed", module.Kind) + "' c\r\nOption Explicit\r\n");
     }
 
+    [Vb6Format]
     [AvaloniaTheory]
     [InlineData(ModuleKind.StandardModule)]
     [InlineData(ModuleKind.ClassModule)]
@@ -817,6 +843,7 @@ public class HeaderRefresherTests
         finally { File.Delete(path); }
     }
 
+    [Vb6Format]
     [AvaloniaTheory]
     [InlineData(false, false)]
     [InlineData(true, false)]

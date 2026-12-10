@@ -10,7 +10,7 @@ using HexIDE.Projects;
 
 namespace HexIDE.Tests.ViewModels;
 
-public class BreakpointEditTests
+public class BreakpointEditTests : IClassFixture<Vb6FormatFixture>
 {
     // Measured program and edits: docs/vb6-fidelity-oracle/a-breakpoint-through-edits-above-it.md.
     internal const string Program = "Option Explicit\r\nDim n As Integer\r\n\r\nSub Main()\r\n    L \"one\"\r\n    L \"two\"\r\n    L \"three\"\r\n    L \"four\"\r\nEnd Sub";

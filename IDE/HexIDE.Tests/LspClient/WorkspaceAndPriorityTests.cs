@@ -158,6 +158,7 @@ public class WorkspaceAndPriorityTests : IAsyncDisposable
         return client;
     }
 
+    [Vb6Format]
     [Theory]
     [InlineData("saveAs")]
     [InlineData("firstSave")]
@@ -246,6 +247,7 @@ public class WorkspaceAndPriorityTests : IAsyncDisposable
         finally { Directory.Delete(directory, recursive: true); }
     }
 
+    [Vb6Format]
     [Fact]
     public async Task WaitingForTheFirstSaveStartsWithoutAnotherOpen()
     {

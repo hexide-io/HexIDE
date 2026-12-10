@@ -21,7 +21,7 @@ namespace HexIDE.Tests.ViewModels;
 /// column zero, and <c>\n</c> throughout. Applied as sent, that edit cost a form its attribute block and the
 /// first sixteen lines of its code on a plain Ctrl+S.
 /// </remarks>
-public class GuardedFormattingTests : IDisposable
+public class GuardedFormattingTests : IDisposable, IClassFixture<Vb6FormatFixture>
 {
     private readonly List<CodeEditorViewModel> made = [];
 

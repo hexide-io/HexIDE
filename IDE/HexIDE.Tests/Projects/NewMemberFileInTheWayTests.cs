@@ -21,7 +21,7 @@ namespace HexIDE.Tests.Projects;
 /// its bytes afterwards.
 /// </para>
 /// </summary>
-public class NewMemberFileInTheWayTests : IDisposable
+public class NewMemberFileInTheWayTests : IDisposable, IClassFixture<Vb6FormatFixture>
 {
     private readonly string dir = Path.Join(Path.GetTempPath(), "hexide-inthe-way-" + Guid.NewGuid().ToString("N"));
     private readonly List<ProjectDefinition> loaded = new();

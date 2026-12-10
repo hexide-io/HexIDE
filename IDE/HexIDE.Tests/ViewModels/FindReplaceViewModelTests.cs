@@ -376,6 +376,7 @@ public partial class FindReplaceViewModelTests
         "    Command1.Enabled = False\r\n" +
         "End Sub\r\n";
 
+    [Vb6Format]
     [AvaloniaFact]
     public void ReplaceAll_ReplacingTextThatAlsoAppearsInTheHeader()
     {
@@ -396,6 +397,7 @@ public partial class FindReplaceViewModelTests
             MessageBoxButtons.Ok, MessageBoxIcon.Information);
     }
 
+    [Vb6Format]
     [AvaloniaTheory]
     [InlineData(false, false)]
     [InlineData(true, false)]
@@ -416,6 +418,7 @@ public partial class FindReplaceViewModelTests
         editor.SelectionLength.Should().Be(0);
     }
 
+    [Vb6Format]
     [AvaloniaTheory]
     [InlineData(false, false)]
     [InlineData(true, false)]
@@ -441,6 +444,7 @@ public partial class FindReplaceViewModelTests
         other.Document.Text.Should().NotContain("Changed");
     }
 
+    [Vb6Format]
     [AvaloniaTheory]
     [InlineData(false)]
     [InlineData(true)]
@@ -462,6 +466,7 @@ public partial class FindReplaceViewModelTests
         other.SelectionLength.Should().Be(0);
     }
 
+    [Vb6Format]
     [AvaloniaTheory]
     [InlineData(false)]
     [InlineData(true)]
@@ -507,6 +512,7 @@ public partial class FindReplaceViewModelTests
         "    Command1.Enabled = False\r\n" +
         "End Sub\r\n";
 
+    [Vb6Format]
     [AvaloniaFact]
     public void ReplaceAllDoesNotTouchAControlsBeginLine()
     {
@@ -539,6 +545,7 @@ public partial class FindReplaceViewModelTests
         editor.Dispose();
     }
 
+    [Vb6Format]
     [AvaloniaFact]
     public void ReplaceOne_WithAMatchSelectedInTheHeader_LeavesItAlone()
     {
@@ -582,6 +589,7 @@ public partial class FindReplaceViewModelTests
 
     private CodeEditorViewModel ActiveEditor => (CodeEditorViewModel)_documentDockService.ActiveDocument!;
 
+    [Vb6Format]
     [AvaloniaTheory]
     [InlineData(false)]
     [InlineData(true)]
@@ -596,6 +604,7 @@ public partial class FindReplaceViewModelTests
         ActiveEditor.SelectionLength.Should().Be("Command1".Length);
     }
 
+    [Vb6Format]
     [AvaloniaTheory]
     [InlineData(false)]
     [InlineData(true)]
@@ -620,6 +629,7 @@ public partial class FindReplaceViewModelTests
         ActiveEditor.SelectionStart.Should().Be(FirstCodeMatch);
     }
 
+    [Vb6Format]
     [AvaloniaTheory]
     [InlineData(false)]
     [InlineData(true)]
@@ -634,6 +644,7 @@ public partial class FindReplaceViewModelTests
         ActiveEditor.SelectionStart.Should().Be(LastCodeMatch);
     }
 
+    [Vb6Format]
     [AvaloniaTheory]
     [InlineData(false)]
     [InlineData(true)]
@@ -664,6 +675,7 @@ public partial class FindReplaceViewModelTests
             "the attribute line's Total is the last in the file and is passed over");
     }
 
+    [Vb6Format]
     [AvaloniaFact]
     public void AllOpenDocuments_TheFinalWrapIntoTheActiveDocumentPassesOverItsHeader()
     {
@@ -681,6 +693,7 @@ public partial class FindReplaceViewModelTests
         form.SelectionStart.Should().Be(FirstCodeMatch);
     }
 
+    [Vb6Format]
     [AvaloniaTheory]
     [InlineData(false)]
     [InlineData(true)]
@@ -695,6 +708,7 @@ public partial class FindReplaceViewModelTests
             MessageBoxButtons.Ok, MessageBoxIcon.Information);
     }
 
+    [Vb6Format]
     [AvaloniaFact]
     public void SearchingForAMembersName_PassesOverItsAttributeLines()
     {
@@ -721,6 +735,7 @@ public partial class FindReplaceViewModelTests
             "a member's attribute run is a read-only region as much as the header is");
     }
 
+    [Vb6Format]
     [AvaloniaFact]
     public void AllOpenDocuments_SearchesAnotherDocumentOutsideItsOwnRegions()
     {
@@ -737,6 +752,7 @@ public partial class FindReplaceViewModelTests
             "each document is searched against its own regions, not the active one's");
     }
 
+    [Vb6Format]
     [AvaloniaFact]
     public void ReplaceAll_WithPatternMatching_LeavesTheHeaderAlone()
     {
@@ -812,6 +828,7 @@ public partial class FindReplaceViewModelTests
         "    Total = 0\r\n" +
         "End Function\r\n";
 
+    [Vb6Format]
     [AvaloniaTheory]
     [InlineData(false, false)]
     [InlineData(true, false)]
@@ -851,6 +868,7 @@ public partial class FindReplaceViewModelTests
         editor.Document.Text.Should().Be(code.Replace(declaration, sut.ReplaceText));
     }
 
+    [Vb6Format]
     [AvaloniaFact]
     public void ReplaceOne_NeverJoinsAMembersAttributeLineOntoItsDeclaration()
     {
@@ -1808,6 +1826,7 @@ public partial class FindReplaceViewModelTests
     }
 
     // #6190, docs/vb6-fidelity-oracle/find-next-where-the-next-search-starts.md, N2.
+    [Vb6Format]
     [AvaloniaFact]
     public async Task ReplaceAll_CurrentProject_NoMatchesShowsOnlyNotFound()
     {

@@ -67,6 +67,7 @@ public class CodeEditorViewModelTests : IDisposable
 
     private const string BreakpointProbe = "Sub Main()\n    Dim x As Long\nEnd Sub";
 
+    [Vb6Format]
     [AvaloniaFact]
     public async Task ToggleBreakpointShowsTheEngineRefusal()
     {
@@ -84,6 +85,7 @@ public class CodeEditorViewModelTests : IDisposable
         await _windowManager.Received(1).MessageBox(message, null, MessageBoxButtons.Ok);
     }
 
+    [Vb6Format]
     [AvaloniaFact]
     public async Task ToggleBreakpointRemovesAHeldBreakpointWithoutAskingTheEngine()
     {
@@ -101,6 +103,7 @@ public class CodeEditorViewModelTests : IDisposable
         await _windowManager.DidNotReceiveWithAnyArgs().MessageBox(default!);
     }
 
+    [Vb6Format]
     [AvaloniaFact]
     public async Task ToggleBreakpointDuringExternalDebuggingDoesNotAskTheRunScope()
     {
@@ -159,6 +162,7 @@ public class CodeEditorViewModelTests : IDisposable
         return editor;
     }
 
+    [Vb6Format]
     [AvaloniaTheory]
     [InlineData(1, "(General)", "(Declarations)")]
     [InlineData(2, "(General)", "(Declarations)")]
@@ -193,6 +197,7 @@ public class CodeEditorViewModelTests : IDisposable
         focus.Should().Be(0);
     }
 
+    [Vb6Format]
     [AvaloniaFact]
     public async Task CaretSelectionUpdatesWhenSymbolsArrive()
     {
@@ -213,6 +218,7 @@ public class CodeEditorViewModelTests : IDisposable
         focus.Should().Be(0);
     }
 
+    [Vb6Format]
     [AvaloniaFact]
     public async Task CaretMovingAwayAllowsPickingEarlierHandlerAgain()
     {
@@ -227,6 +233,7 @@ public class CodeEditorViewModelTests : IDisposable
             editor.Document.Text.IndexOf("Private Sub Command1_Click", StringComparison.Ordinal)).EndOffset);
     }
 
+    [Vb6Format]
     [AvaloniaFact]
     public async Task CaretInBasSelectsGeneralProcedure()
     {
@@ -247,6 +254,7 @@ public class CodeEditorViewModelTests : IDisposable
         editor.SelectedProcedure.Should().Be("Foo");
     }
 
+    [Vb6Format]
     [AvaloniaTheory]
     [InlineData("Command1_Name_Click", null, SymbolKind.Method, "Command1_Name", "Click")]
     [InlineData("Command1_NotAnEvent", null, SymbolKind.Method, "(General)", "Command1_NotAnEvent")]
@@ -274,6 +282,7 @@ public class CodeEditorViewModelTests : IDisposable
         editor.ProcedureNames.Should().Contain(procedure);
     }
 
+    [Vb6Format]
     [AvaloniaTheory]
     [InlineData(false)]
     [InlineData(true)]
@@ -301,6 +310,7 @@ public class CodeEditorViewModelTests : IDisposable
         await _lspClient.DidNotReceive().RequestDocumentSymbolsAsync(Arg.Any<string>(), Arg.Any<CancellationToken>());
     }
 
+    [Vb6Format]
     [AvaloniaFact]
     public async Task WatchListsEachAccessorApartAndSortsTheList()
     {
@@ -322,6 +332,7 @@ public class CodeEditorViewModelTests : IDisposable
         result.Modules.Single().Procedures.Should().Equal("Bump", "Value(Get)", "Value(Let)", "Value(Set)");
     }
 
+    [Vb6Format]
     [AvaloniaTheory]
     [InlineData(false)]
     [InlineData(true)]
@@ -366,6 +377,7 @@ public class CodeEditorViewModelTests : IDisposable
         editor.ProcedureNames.Should().Equal("(Declarations)", "Bump", "Form", "Form_Load", "Value", "ZeroWidth");
     }
 
+    [Vb6Format]
     [AvaloniaTheory]
     [InlineData(null)]
     [InlineData(ModuleKind.StandardModule)]
@@ -390,6 +402,7 @@ public class CodeEditorViewModelTests : IDisposable
         editor.ProcedureNames.Should().Equal("(Declarations)", "Bump", "Value [PropertyGet]", "Value [PropertyLet]", "Value [PropertySet]");
     }
 
+    [Vb6Format]
     [AvaloniaFact]
     public async Task GeneralProceduresDistinguishRdcoreAccessorsAndKeepSelection()
     {
@@ -417,6 +430,7 @@ public class CodeEditorViewModelTests : IDisposable
         editor.CaretOffset.Should().Be(editor.Document.GetLineByNumber(3).Offset);
     }
 
+    [Vb6Format]
     [AvaloniaTheory]
     [InlineData(SymbolKind.Property, "Value", "pRoPeRtY lEt", "Value [PropertyLet]")]
     [InlineData(SymbolKind.Property, "Value (Set)", "Property Get", "Value (Set) [PropertyGet]")]
@@ -436,6 +450,7 @@ public class CodeEditorViewModelTests : IDisposable
         editor.ProcedureNames.Should().Equal("(Declarations)", expected);
     }
 
+    [Vb6Format]
     [AvaloniaFact]
     public async Task DuplicateProcedureTextNavigatesToFirstSymbol()
     {
@@ -454,6 +469,7 @@ public class CodeEditorViewModelTests : IDisposable
         editor.CaretOffset.Should().Be(editor.Document.GetLineByNumber(2).Offset);
     }
 
+    [Vb6Format]
     [AvaloniaFact]
     public async Task GeneralProceduresMatchMeasuredVb6Order()
     {
@@ -536,6 +552,7 @@ public class CodeEditorViewModelTests : IDisposable
     }
 
     // #4245: each new code window starts with the project's target, for both member kinds.
+    [Vb6Format]
     [AvaloniaTheory]
     [InlineData(VbaBitness.None, 0)]
     [InlineData(VbaBitness.Bit32, 1)]
@@ -553,6 +570,7 @@ public class CodeEditorViewModelTests : IDisposable
     }
 
     // #4821: the constants target takes precedence over the bitness default, for forms and modules.
+    [Vb6Format]
     [AvaloniaTheory]
     [InlineData(VbaBitness.None)]
     [InlineData(VbaBitness.Bit32)]
@@ -572,6 +590,7 @@ public class CodeEditorViewModelTests : IDisposable
     }
 
     // #4890: RDCore.SDK PredefinedConditionalConstants.cs (Of), SDK 0.1.11-alpha.
+    [Vb6Format]
     [AvaloniaTheory]
     [InlineData("WINDOWS", false, "0,1,1,0,0,1,1,1")]
     [InlineData("WINDOWS", true, "0,1,1,0,0,1,1,1")]
@@ -618,6 +637,7 @@ public class CodeEditorViewModelTests : IDisposable
             constants, OSPlatform.OSX).Should().Equal(new LineRange(4, 4));
     }
 
+    [Vb6Format]
     [AvaloniaTheory]
     [InlineData(false)]
     [InlineData(true)]
@@ -638,6 +658,7 @@ public class CodeEditorViewModelTests : IDisposable
             constants, OSPlatform.OSX).Should().Equal(new LineRange(windowsOnly ? 2 : 4, windowsOnly ? 2 : 4));
     }
 
+    [Vb6Format]
     [AvaloniaFact]
     public async Task AddWatchInDeclarationsDefaultsToActiveModule()
     {
@@ -689,6 +710,7 @@ public class CodeEditorViewModelTests : IDisposable
         watches.Rows.Single(row => row.Watch == watches.Service.Watches.Last()).Context.Should().BeEmpty();
     }
 
+    [Vb6Format]
     [AvaloniaFact]
     public async Task ClosingADirtyCodeWindowKeepsItsProjectTextOnTheLanguageLayer()
     {
@@ -705,6 +727,7 @@ public class CodeEditorViewModelTests : IDisposable
         ProjectLspDocument.Reopened(_lspClient, vm.Identity); // release the test's project holder
     }
 
+    [Vb6Format]
     [AvaloniaTheory]
     [InlineData("i = 3")]
     [InlineData("")]
@@ -724,6 +747,7 @@ public class CodeEditorViewModelTests : IDisposable
         else _breakpointService.Received().SetCondition(vm.Identity, 9, answer);
     }
 
+    [Vb6Format]
     [AvaloniaFact]
     public async Task InlineValuesResolveAllKindsAtLineEndsAndIgnoreMissingLocals()
     {
@@ -766,6 +790,7 @@ public class CodeEditorViewModelTests : IDisposable
         _debugController.GetLocals()!.Locals[0].Value.Should().Be("7", "a server expression must not assign to x");
     }
 
+    [Vb6Format]
     [AvaloniaTheory]
     [InlineData(false, "Module1", HexIDE.Runtime.Debugging.DebugState.Paused)]
     [InlineData(true, "Other", HexIDE.Runtime.Debugging.DebugState.Paused)]
@@ -784,6 +809,7 @@ public class CodeEditorViewModelTests : IDisposable
             Arg.Any<InlineValueContext>(), Arg.Any<CancellationToken>());
     }
 
+    [Vb6Format]
     [AvaloniaFact]
     public async Task InlineValueSessionRequestsOnStopsRefreshesAndScrollingAndClearsOnContinue()
     {
@@ -831,6 +857,7 @@ public class CodeEditorViewModelTests : IDisposable
             Arg.Any<InlineValueContext>(), Arg.Any<CancellationToken>());
     }
 
+    [Vb6Format]
     [AvaloniaTheory]
     [InlineData(false)]
     [InlineData(true)]
@@ -882,6 +909,7 @@ public class CodeEditorViewModelTests : IDisposable
         done().Should().BeTrue();
     }
 
+    [Vb6Format]
     [AvaloniaFact]
     public async Task InlayHintsUseTheWholeDocumentAndRespectTheToggle()
     {
@@ -902,6 +930,7 @@ public class CodeEditorViewModelTests : IDisposable
             Arg.Any<HexIDE.Lsp.Messages.Range>(), Arg.Any<CancellationToken>());
     }
 
+    [Vb6Format]
     [AvaloniaFact]
     public void Removing_a_module_closes_only_its_code_editor()
     {
@@ -924,6 +953,7 @@ public class CodeEditorViewModelTests : IDisposable
         closes.Should().Be(1);
     }
 
+    [Vb6Format]
     [AvaloniaFact]
     public void RecentEdits_RecordsModuleEditsAfterInitialization()
     {
@@ -937,6 +967,7 @@ public class CodeEditorViewModelTests : IDisposable
         recentEdits.Entries[0].Line.Should().Be(vm.Document.LineCount);
     }
 
+    [Vb6Format]
     [AvaloniaFact]
     public void RecentEdits_RecordsFormEditsAfterInitialization()
     {
@@ -950,6 +981,7 @@ public class CodeEditorViewModelTests : IDisposable
         recentEdits.Entries[0].Preview.Should().EndWith("' edited");
     }
 
+    [Vb6Format]
     [AvaloniaFact]
     public void ModifiedMarker_FollowsCodeEditsAndRevertWithoutRenderingModel()
     {
@@ -963,6 +995,7 @@ public class CodeEditorViewModelTests : IDisposable
         vm.IsModified.Should().BeFalse();
     }
 
+    [Vb6Format]
     [AvaloniaFact]
     public void ModifiedMarker_FollowsFlushAndMatchingSave()
     {
@@ -1019,6 +1052,7 @@ public class CodeEditorViewModelTests : IDisposable
 
     // ── Initialization — Form ────────────────────────────────────────
 
+    [Vb6Format]
     [AvaloniaTheory]
     [InlineData(false, "Form")]
     [InlineData(true, "UserControl")]
@@ -1035,6 +1069,7 @@ public class CodeEditorViewModelTests : IDisposable
         vm.BufferBody.Should().Contain($"Private Sub {prefix}_Click()");
     }
 
+    [Vb6Format]
     [AvaloniaTheory]
     [InlineData("Load")]
     [InlineData("Resize")]
@@ -1048,6 +1083,7 @@ public class CodeEditorViewModelTests : IDisposable
         vm.BufferBody.Should().Contain($"Private Sub Form_{eventName}()");
     }
 
+    [Vb6Format]
     [AvaloniaFact]
     public void FormLoadEntry_NavigatesToExistingHandler()
     {
@@ -1064,6 +1100,7 @@ public class CodeEditorViewModelTests : IDisposable
         vm.ProcedureNames.Should().Contain("Load");
     }
 
+    [Vb6Format]
     [AvaloniaFact]
     public void Initialize_Form_SetsFormDefinition()
     {
@@ -1073,6 +1110,7 @@ public class CodeEditorViewModelTests : IDisposable
         vm.FormDefinition.Should().BeSameAs(form);
     }
 
+    [Vb6Format]
     [AvaloniaFact]
     public void Initialize_Form_SetsDocumentTextFromFormCode()
     {
@@ -1082,6 +1120,7 @@ public class CodeEditorViewModelTests : IDisposable
         vm.Document.Text.Should().Be(form.Code);
     }
 
+    [Vb6Format]
     [AvaloniaFact]
     public void Initialize_Form_ObjectNamesContainsGeneral()
     {
@@ -1091,6 +1130,7 @@ public class CodeEditorViewModelTests : IDisposable
         vm.ObjectNames.Should().Contain("(General)");
     }
 
+    [Vb6Format]
     [AvaloniaFact]
     public void Initialize_Form_TitleContainsFormAndProjectName()
     {
@@ -1104,6 +1144,7 @@ public class CodeEditorViewModelTests : IDisposable
 
     // ── Initialization — Module ──────────────────────────────────────
 
+    [Vb6Format]
     [AvaloniaFact]
     public void Initialize_Module_SetsModuleDefinition()
     {
@@ -1113,6 +1154,7 @@ public class CodeEditorViewModelTests : IDisposable
         vm.ModuleDefinition.Should().BeSameAs(module);
     }
 
+    [Vb6Format]
     [AvaloniaFact]
     public void Initialize_Module_SetsDocumentTextToTheWholeFile()
     {
@@ -1127,6 +1169,7 @@ public class CodeEditorViewModelTests : IDisposable
         vm.BufferBody.Should().Be(module.Code, "the split has to invert the composition exactly");
     }
 
+    [Vb6Format]
     [AvaloniaFact]
     public void Initialize_Form_ShowsItsDesignerHalfInFrontOfItsCode()
     {
@@ -1140,6 +1183,7 @@ public class CodeEditorViewModelTests : IDisposable
         vm.BufferBody.Should().Be(form.Code);
     }
 
+    [Vb6Format]
     [AvaloniaFact]
     public void AFormWithNoFileShowsItsCodeAlone()
     {
@@ -1150,6 +1194,7 @@ public class CodeEditorViewModelTests : IDisposable
         vm.BufferBody.Should().Be(form.Code);
     }
 
+    [Vb6Format]
     [AvaloniaFact]
     public void AModuleWhoseHeaderWasNotRecognisedGetsNoPrefix()
     {
@@ -1166,6 +1211,7 @@ public class CodeEditorViewModelTests : IDisposable
         vm.BufferBody.Should().Be(module.Code);
     }
 
+    [Vb6Format]
     [AvaloniaFact]
     public void Initialize_Module_ObjectNamesContainsOnlyGeneral()
     {
@@ -1176,6 +1222,7 @@ public class CodeEditorViewModelTests : IDisposable
             .Which.Should().Be("(General)");
     }
 
+    [Vb6Format]
     [AvaloniaFact]
     public void Initialize_Module_TitleContainsModuleAndProjectName()
     {
@@ -1191,6 +1238,7 @@ public class CodeEditorViewModelTests : IDisposable
 
     private const string SomeCode = "Private Sub Foo()\r\n    Debug.Print 1\r\nEnd Sub\r\n";
 
+    [Vb6Format]
     [AvaloniaFact]
     public void OpeningAModuleLeavesNothingToUndo()
     {
@@ -1201,6 +1249,7 @@ public class CodeEditorViewModelTests : IDisposable
         vm.Document.UndoStack.CanUndo.Should().BeFalse("loading the code is not an edit the developer can undo");
     }
 
+    [Vb6Format]
     [AvaloniaFact]
     public void OpeningAFormLeavesNothingToUndo()
     {
@@ -1211,6 +1260,7 @@ public class CodeEditorViewModelTests : IDisposable
         vm.Document.UndoStack.CanUndo.Should().BeFalse("loading the code is not an edit the developer can undo");
     }
 
+    [Vb6Format]
     [AvaloniaFact]
     public void UndoingOneEditMoreThanWasMadeCannotEmptyTheWindow()
     {
@@ -1231,6 +1281,7 @@ public class CodeEditorViewModelTests : IDisposable
         vm.Document.TextLength.Should().BeGreaterThan(0, "undoing past the load must not empty the window");
     }
 
+    [Vb6Format]
     [AvaloniaFact]
     public void AReloadFromDiskLeavesNothingToUndo()
     {
@@ -1248,6 +1299,7 @@ public class CodeEditorViewModelTests : IDisposable
 
     // ── Document URI ─────────────────────────────────────────────────
 
+    [Vb6Format]
     [AvaloniaFact]
     public void GetDocumentUri_AFormWithNoFile_IsNamedUntitledUnderItsProject()
     {
@@ -1257,6 +1309,7 @@ public class CodeEditorViewModelTests : IDisposable
         vm.GetDocumentUriPublic().Should().Be("untitled:TestProject/Form1.frm");
     }
 
+    [Vb6Format]
     [AvaloniaFact]
     public void GetDocumentUri_AModuleWithNoFile_IsNamedUntitledUnderItsProject()
     {
@@ -1268,6 +1321,7 @@ public class CodeEditorViewModelTests : IDisposable
 
     // ── LSP open on init ─────────────────────────────────────────────
 
+    [Vb6Format]
     [AvaloniaFact]
     public void Initialize_Form_WhenLspRunning_CallsOpenDocument()
     {
@@ -1283,6 +1337,7 @@ public class CodeEditorViewModelTests : IDisposable
             Arg.Any<CancellationToken>());
     }
 
+    [Vb6Format]
     [AvaloniaFact]
     public void Initialize_Form_TellsTheClientEvenWhenNoServerIsRunning()
     {
@@ -1301,6 +1356,7 @@ public class CodeEditorViewModelTests : IDisposable
             "untitled:TestProject/Form1.frm", form.Code, true, Arg.Any<CancellationToken>());
     }
 
+    [Vb6Format]
     [AvaloniaFact]
     public void Initialize_Module_WhenLspRunning_CallsOpenDocument()
     {
@@ -1317,6 +1373,7 @@ public class CodeEditorViewModelTests : IDisposable
             Arg.Any<CancellationToken>());
     }
 
+    [Vb6Format]
     [AvaloniaFact]
     public void Initialize_Module_TellsTheClientEvenWhenNoServerIsRunning()
     {
@@ -1341,6 +1398,7 @@ public class CodeEditorViewModelTests : IDisposable
 
     // ── Dirty detection follows the split (#273 task 3.2a) ───────────
 
+    [Vb6Format]
     [AvaloniaFact]
     public void AnUneditedOpenDocumentIsACleanReloadRatherThanAConflict()
     {
@@ -1359,6 +1417,7 @@ public class CodeEditorViewModelTests : IDisposable
             .Should().Be(ReloadDecision.CleanReload);
     }
 
+    [Vb6Format]
     [AvaloniaFact]
     public void AnEditedOpenDocumentIsStillAConflict()
     {
@@ -1377,6 +1436,7 @@ public class CodeEditorViewModelTests : IDisposable
             .Should().Be(ReloadDecision.Conflict);
     }
 
+    [Vb6Format]
     [AvaloniaFact]
     public void EditingTheBodyFlushesTheBodyAloneBackToTheModel()
     {
@@ -1394,6 +1454,7 @@ public class CodeEditorViewModelTests : IDisposable
         module.Code.Should().NotContain("Attribute VB_Name");
     }
 
+    [Vb6Format]
     [AvaloniaFact]
     public void ReplacingTheBodyLeavesTheHeaderStanding()
     {
@@ -1413,6 +1474,7 @@ public class CodeEditorViewModelTests : IDisposable
 
     // -- The header is refreshed in place (#273 tasks 3.3/3.3a) -------
 
+    [Vb6Format]
     [AvaloniaFact]
     public void ARefreshedHeaderReplacesTheHeaderAndLeavesTheBodyWhereItWas()
     {
@@ -1427,6 +1489,7 @@ public class CodeEditorViewModelTests : IDisposable
         vm.BufferBody.Should().Be("Option Explicit\r\nDim x As Long\r\n");
     }
 
+    [Vb6Format]
     [AvaloniaFact]
     public void ARefreshedHeaderCarriesTheCaretWithTheLineItWasOn()
     {
@@ -1446,6 +1509,7 @@ public class CodeEditorViewModelTests : IDisposable
         vm.Document.GetText(vm.CaretOffset - 5, 5).Should().Be("Dim x");
     }
 
+    [Vb6Format]
     [AvaloniaFact]
     public void AnUnchangedHeaderIsNotWrittenAtAll()
     {
@@ -1463,6 +1527,7 @@ public class CodeEditorViewModelTests : IDisposable
         changed.Should().Be(0);
     }
 
+    [Vb6Format]
     [AvaloniaFact]
     public void AReloadReplacesBOTHHalvesSoTheNextFlushDoesNotCutIntoTheBody()
     {
@@ -1485,6 +1550,7 @@ public class CodeEditorViewModelTests : IDisposable
         module.Code.Should().Be("Public Sub Main()\r\n    Debug.Print 1\r\nEnd Sub\r\n");
     }
 
+    [Vb6Format]
     [AvaloniaFact]
     public void AReloadThatChangesTheHeaderFollowsIt()
     {
@@ -1503,6 +1569,7 @@ public class CodeEditorViewModelTests : IDisposable
         vm.BufferBody.Should().Be("Option Explicit\r\n");
     }
 
+    [Vb6Format]
     [AvaloniaFact]
     public void AReloadThatGrowsTheHeaderKeepsTheCaretInTheCode()
     {
@@ -1521,6 +1588,7 @@ public class CodeEditorViewModelTests : IDisposable
         vm.CaretOffset.Should().Be(vm.BufferPrefixLength + "Option".Length, "the caret is where it was in the code");
     }
 
+    [Vb6Format]
     [AvaloniaFact]
     public void AReloadThatShrinksTheHeaderKeepsTheCaretInTheCode()
     {
@@ -1539,6 +1607,7 @@ public class CodeEditorViewModelTests : IDisposable
 
     // ── LSP delegation ───────────────────────────────────────────────
 
+    [Vb6Format]
     [AvaloniaFact]
     public async Task RequestHoverAsync_DelegatesToLspClient()
     {
@@ -1554,6 +1623,7 @@ public class CodeEditorViewModelTests : IDisposable
         result.Should().BeSameAs(expected);
     }
 
+    [Vb6Format]
     [AvaloniaFact]
     public async Task RequestFoldingRangesAsync_DelegatesToLspClient()
     {
@@ -1568,6 +1638,7 @@ public class CodeEditorViewModelTests : IDisposable
         result.Should().BeSameAs(expected);
     }
 
+    [Vb6Format]
     [AvaloniaFact]
     public async Task RequestCompletionAsync_DelegatesToLspClient()
     {
@@ -1583,6 +1654,7 @@ public class CodeEditorViewModelTests : IDisposable
         result.Should().BeSameAs(expected);
     }
 
+    [Vb6Format]
     [AvaloniaFact]
     public async Task RequestSignatureHelpAsync_DelegatesToLspClient()
     {
@@ -1599,6 +1671,7 @@ public class CodeEditorViewModelTests : IDisposable
         result.Should().BeSameAs(expected);
     }
 
+    [Vb6Format]
     [AvaloniaFact]
     public async Task RequestDefinitionAsync_DelegatesToLspClient()
     {
@@ -1614,6 +1687,7 @@ public class CodeEditorViewModelTests : IDisposable
         result.Should().BeSameAs(expected);
     }
 
+    [Vb6Format]
     [AvaloniaFact]
     public async Task RequestDocumentHighlightAsync_DelegatesToLspClient()
     {
@@ -1632,6 +1706,7 @@ public class CodeEditorViewModelTests : IDisposable
         result.Should().BeSameAs(expected);
     }
 
+    [Vb6Format]
     [AvaloniaFact]
     public async Task RequestRenameAsync_DelegatesToLspClient()
     {
@@ -1647,6 +1722,7 @@ public class CodeEditorViewModelTests : IDisposable
             "untitled:TestProject/Form1.frm", pos, "newName", Arg.Any<CancellationToken>());
     }
 
+    [Vb6Format]
     [AvaloniaTheory]
     [InlineData(true, false)]
     [InlineData(false, false)]
@@ -1674,6 +1750,7 @@ public class CodeEditorViewModelTests : IDisposable
         vm.Document.Text.Should().Be(before);
     }
 
+    [Vb6Format]
     [AvaloniaFact]
     public void RenameWithEmptyOtherEdits_AppliesOwnEditsAsOneUndoStep()
     {
@@ -1692,6 +1769,7 @@ public class CodeEditorViewModelTests : IDisposable
         vm.Document.Text.Should().Be(before);
     }
 
+    [Vb6Format]
     [AvaloniaFact]
     public async Task RenameViewAppliesDocumentChangesWithoutChangesDictionary()
     {
@@ -1712,6 +1790,7 @@ public class CodeEditorViewModelTests : IDisposable
         vm.Document.Text.Should().Be(before);
     }
 
+    [Vb6Format]
     [AvaloniaTheory]
     [InlineData(null)]
     [InlineData("Server refuses")]
@@ -1725,6 +1804,7 @@ public class CodeEditorViewModelTests : IDisposable
         if (reason is not null) await _windowManager.Received(1).MessageBox(reason, icon: MessageBoxIcon.Information);
     }
 
+    [Vb6Format]
     [AvaloniaFact]
     public async Task PreparationRangeStartsThePrompt()
     {
@@ -1739,6 +1819,7 @@ public class CodeEditorViewModelTests : IDisposable
         await _windowManager.Received(1).InputBox("New name:", "Rename", expected);
     }
 
+    [Vb6Format]
     [AvaloniaFact]
     public async Task PreparationPlaceholderStartsThePrompt()
     {
@@ -1751,6 +1832,7 @@ public class CodeEditorViewModelTests : IDisposable
         await _windowManager.Received(1).InputBox("New name:", "Rename", "From server");
     }
 
+    [Vb6Format]
     [AvaloniaFact]
     public async Task RenameShowsTheServersRefusal()
     {
@@ -1767,6 +1849,7 @@ public class CodeEditorViewModelTests : IDisposable
         await _windowManager.Received(1).MessageBox("Long is a keyword", icon: MessageBoxIcon.Information);
     }
 
+    [Vb6Format]
     [AvaloniaTheory]
     [InlineData(2)]
     [InlineData(8)]
@@ -1788,6 +1871,7 @@ public class CodeEditorViewModelTests : IDisposable
 
     // ── Dispose ──────────────────────────────────────────────────────
 
+    [Vb6Format]
     [AvaloniaFact]
     public void Dispose_CallsCloseDocumentAsync()
     {
@@ -1800,6 +1884,7 @@ public class CodeEditorViewModelTests : IDisposable
         _lspClient.Received(1).CloseDocumentAsync("untitled:TestProject/Form1.frm", Arg.Any<CancellationToken>());
     }
 
+    [Vb6Format]
     [AvaloniaFact]
     public void Dispose_UpdatesFormCodeFromDocument()
     {
@@ -1813,6 +1898,7 @@ public class CodeEditorViewModelTests : IDisposable
         form.Code.Should().Be("Dim x As Integer");
     }
 
+    [Vb6Format]
     [AvaloniaFact]
     public void Dispose_WritesTheBufferBackBeforeClosingTheDocument()
     {
@@ -1842,6 +1928,7 @@ public class CodeEditorViewModelTests : IDisposable
 
     // ── Announcing a save to the language layer ──────────────────────────────
 
+    [Vb6Format]
     [AvaloniaFact]
     public async Task ASavedModuleIsAnnouncedToItsServers()
     {
@@ -1857,6 +1944,7 @@ public class CodeEditorViewModelTests : IDisposable
         await _lspClient.Received(1).SaveDocumentAsync("untitled:TestProject/Module1.bas", Arg.Any<CancellationToken>());
     }
 
+    [Vb6Format]
     [AvaloniaTheory]
     [InlineData(false)]
     [InlineData(true)]
@@ -1888,6 +1976,7 @@ public class CodeEditorViewModelTests : IDisposable
         if (closed) ProjectLspDocument.Reopened(_lspClient, vm.Identity); // release the test's project holder
     }
 
+    [Vb6Format]
     [AvaloniaFact]
     public async Task AFormWhoseFileMovedIsRenamedOnTheWire()
     {
@@ -1909,6 +1998,7 @@ public class CodeEditorViewModelTests : IDisposable
             Arg.Any<CancellationToken>());
     }
 
+    [Vb6Format]
     [AvaloniaFact]
     public void AFormMadeReadOnlyOutsideAReloadTellsItsCodeWindow()
     {
@@ -1926,6 +2016,7 @@ public class CodeEditorViewModelTests : IDisposable
         raised.Should().Contain(nameof(vm.IsReadOnly));
     }
 
+    [Vb6Format]
     [AvaloniaFact]
     public async Task ASaveOfSomeOtherDocumentIsIgnored()
     {
@@ -1942,6 +2033,7 @@ public class CodeEditorViewModelTests : IDisposable
         await _lspClient.DidNotReceive().SaveDocumentAsync(Arg.Any<string>(), Arg.Any<CancellationToken>());
     }
 
+    [Vb6Format]
     [AvaloniaTheory]
     [InlineData(ModuleKind.StandardModule, false)]
     [InlineData(ModuleKind.StandardModule, true)]
@@ -1963,6 +2055,7 @@ public class CodeEditorViewModelTests : IDisposable
         await _projectService.DidNotReceiveWithAnyArgs().SaveForm(default!, default);
     }
 
+    [Vb6Format]
     [AvaloniaTheory]
     [InlineData(false)]
     [InlineData(true)]
@@ -1978,6 +2071,7 @@ public class CodeEditorViewModelTests : IDisposable
         await _projectService.DidNotReceiveWithAnyArgs().SaveModule(default!, default);
     }
 
+    [Vb6Format]
     [AvaloniaFact]
     public async Task AUserControlIsAnnouncedOnceUnderItsModuleUri()
     {
@@ -2010,6 +2104,7 @@ public class CodeEditorViewModelTests : IDisposable
             "untitled:P/UserControl1.ctl", Arg.Any<CancellationToken>());
     }
 
+    [Vb6Format]
     [AvaloniaFact]
     public void Dispose_UpdatesModuleCodeFromDocument()
     {
@@ -2023,6 +2118,7 @@ public class CodeEditorViewModelTests : IDisposable
         module.Code.Should().Be("Public Sub Hello()\nEnd Sub");
     }
 
+    [Vb6Format]
     [AvaloniaFact]
     public void Dispose_UnsubscribesFromDiagnosticsPublished()
     {
@@ -2039,6 +2135,7 @@ public class CodeEditorViewModelTests : IDisposable
 
     // ── A name change is announced, not assumed ──────────────────────
 
+    [Vb6Format]
     [AvaloniaFact]
     public async Task AFirstSaveReopensTheDocumentUnderItsFileName()
     {
@@ -2067,6 +2164,7 @@ public class CodeEditorViewModelTests : IDisposable
         });
     }
 
+    [Vb6Format]
     [AvaloniaFact]
     public async Task AFirstSaveOfAPathlessFormReopensItUnderItsFrmFile()
     {
@@ -2100,6 +2198,7 @@ public class CodeEditorViewModelTests : IDisposable
         });
     }
 
+    [Vb6Format]
     [AvaloniaFact]
     public async Task TheSaveIsAnnouncedUnderTheNewNameNotTheOld()
     {
@@ -2123,6 +2222,7 @@ public class CodeEditorViewModelTests : IDisposable
             "untitled:TestProject/Module1.bas", Arg.Any<CancellationToken>());
     }
 
+    [Vb6Format]
     [AvaloniaFact]
     public async Task AnOrdinarySaveThatChangesNoNameDoesNotReopenAnything()
     {
@@ -2143,6 +2243,7 @@ public class CodeEditorViewModelTests : IDisposable
         await _lspClient.Received(1).SaveDocumentAsync(Arg.Any<string>(), Arg.Any<CancellationToken>());
     }
 
+    [Vb6Format]
     [AvaloniaFact]
     public void RenamingAPathlessDocumentReopensItWithNoSaveInvolved()
     {
@@ -2161,6 +2262,7 @@ public class CodeEditorViewModelTests : IDisposable
             "untitled:TestProject/Utilities.bas", Arg.Any<string>(), true, Arg.Any<CancellationToken>());
     }
 
+    [Vb6Format]
     [AvaloniaFact]
     public void RenamingTheProjectReopensItsPathlessDocuments()
     {
@@ -2180,6 +2282,7 @@ public class CodeEditorViewModelTests : IDisposable
             "untitled:Renamed/Module1.bas", Arg.Any<string>(), true, Arg.Any<CancellationToken>());
     }
 
+    [Vb6Format]
     [AvaloniaFact]
     public void ABuildSaysNothingAtAllAlthoughItRepointsEveryPath()
     {
@@ -2218,6 +2321,7 @@ public class CodeEditorViewModelTests : IDisposable
 
     // ── The name a request goes out under ────────────────────────────
 
+    [Vb6Format]
     [AvaloniaFact]
     public async Task ARequestAfterAFirstSaveStillNamesTheDocumentTheSessionOpened()
     {
@@ -2243,6 +2347,7 @@ public class CodeEditorViewModelTests : IDisposable
             Arg.Is<string>(u => u.StartsWith("file:")), Arg.Any<Position>(), Arg.Any<CancellationToken>());
     }
 
+    [Vb6Format]
     [AvaloniaFact]
     public async Task NoRequestIsSentOnceTheSessionHasClosed()
     {
@@ -2269,6 +2374,7 @@ public class CodeEditorViewModelTests : IDisposable
 
     // ── LSP delegation with Module URI ───────────────────────────────
 
+    [Vb6Format]
     [AvaloniaFact]
     public async Task RequestHoverAsync_Module_UsesModuleUri()
     {
@@ -2282,6 +2388,7 @@ public class CodeEditorViewModelTests : IDisposable
             "untitled:TestProject/Utils.bas", pos, Arg.Any<CancellationToken>());
     }
 
+    [Vb6Format]
     [AvaloniaFact]
     public async Task RequestCompletionAsync_Module_UsesModuleUri()
     {
@@ -2308,6 +2415,7 @@ public class CodeEditorViewModelTests : IDisposable
 
     // ── The flush must survive being published off the UI thread (#334) ──────────────
 
+    [Vb6Format]
     [AvaloniaFact]
     public async Task ApplyAllUnsavedChanges_PublishedOffTheUiThread_StillFlushesTheEditorIntoTheModel()
     {
@@ -2363,6 +2471,7 @@ public class CodeEditorViewModelTests : IDisposable
 
     // ── Initialize returns self (fluent) ─────────────────────────────
 
+    [Vb6Format]
     [AvaloniaFact]
     public void Initialize_Form_ReturnsSelf()
     {
@@ -2374,6 +2483,7 @@ public class CodeEditorViewModelTests : IDisposable
         result.Should().BeSameAs(vm);
     }
 
+    [Vb6Format]
     [AvaloniaFact]
     public void Initialize_Module_ReturnsSelf()
     {
@@ -2401,6 +2511,7 @@ public class CodeEditorViewModelTests : IDisposable
         return form;
     }
 
+    [Vb6Format]
     [AvaloniaFact]
     public void IsReadOnly_IsTrue_ForAFormThatCannotBeSavedFaithfully()
     {
@@ -2411,6 +2522,7 @@ public class CodeEditorViewModelTests : IDisposable
         vm.ReadOnlyReason.Should().Contain("companion binary content");
     }
 
+    [Vb6Format]
     [AvaloniaFact]
     public void IsReadOnly_IsFalse_ForAnOrdinaryForm()
     {
@@ -2421,6 +2533,7 @@ public class CodeEditorViewModelTests : IDisposable
         vm.ReadOnlyReason.Should().BeNull();
     }
 
+    [Vb6Format]
     [AvaloniaFact]
     public void IsReadOnly_IsFalse_ForAStandaloneModule()
     {
@@ -2449,6 +2562,7 @@ public class CodeEditorViewModelTests : IDisposable
         return module;
     }
 
+    [Vb6Format]
     [AvaloniaFact]
     public void Initialize_Module_WithADesignerHalf_AdoptsIt()
     {
@@ -2462,6 +2576,7 @@ public class CodeEditorViewModelTests : IDisposable
         vm.FormDefinition.Should().BeSameAs(module.FormPart, "a UserControl's editor holds both halves");
     }
 
+    [Vb6Format]
     [AvaloniaFact]
     public void Initialize_Module_WithADesignerHalf_ListsItsControls()
     {
@@ -2474,6 +2589,7 @@ public class CodeEditorViewModelTests : IDisposable
         vm.SelectedObject.Should().Be("(General)");
     }
 
+    [Vb6Format]
     [AvaloniaFact]
     public void Initialize_Module_WithoutADesignerHalf_LeavesTheFormNull()
     {
@@ -2488,6 +2604,7 @@ public class CodeEditorViewModelTests : IDisposable
         vm.IsReadOnly.Should().BeFalse();
     }
 
+    [Vb6Format]
     [AvaloniaFact]
     public void Initialize_Module_WithAnUnfaithfulDesignerHalf_IsReadOnly()
     {
@@ -2501,6 +2618,7 @@ public class CodeEditorViewModelTests : IDisposable
         vm.ReadOnlyReason.Should().NotBeNullOrEmpty();
     }
 
+    [Vb6Format]
     [AvaloniaFact]
     public void FlushingAUserControlsEditor_UpdatesBothHalves()
     {

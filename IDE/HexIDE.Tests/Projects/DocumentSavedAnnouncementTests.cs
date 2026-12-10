@@ -95,6 +95,7 @@ public class DocumentSavedAnnouncementTests : IDisposable
         return form;
     }
 
+    [Vb6Format]
     [Fact]
     public async Task SavesReportCompletedDiskChangesDirectly()
     {
@@ -109,6 +110,7 @@ public class DocumentSavedAnnouncementTests : IDisposable
         calls[1].GetArguments().Should().Equal(module.AbsolutePath, 2);
     }
 
+    [Vb6Format]
     [Theory]
     [InlineData(ModuleKind.StandardModule)]
     [InlineData(ModuleKind.ClassModule)]
@@ -134,6 +136,7 @@ public class DocumentSavedAnnouncementTests : IDisposable
             Arg.Any<CancellationToken>());
     }
 
+    [Vb6Format]
     [Fact]
     public async Task FirstFormWriteReportsCreation()
     {
@@ -144,6 +147,7 @@ public class DocumentSavedAnnouncementTests : IDisposable
             Arg.Any<CancellationToken>());
     }
 
+    [Vb6Format]
     [Fact]
     public async Task SaveAsReportsTheNewFileAndKeepsTheOldFile()
     {
@@ -163,6 +167,7 @@ public class DocumentSavedAnnouncementTests : IDisposable
         await _lsp.DidNotReceive().DidRenameFilesAsync(Arg.Any<HexIDE.Lsp.Messages.FileRename[]>(), Arg.Any<CancellationToken>());
     }
 
+    [Vb6Format]
     [Fact]
     public async Task SavingToDirectoryReportsEveryNewFile()
     {
@@ -178,6 +183,7 @@ public class DocumentSavedAnnouncementTests : IDisposable
         }
     }
 
+    [Vb6Format]
     [Fact]
     public async Task ExplorerRemoveLeavesTheFileAndReportsNoDeletion()
     {
@@ -197,6 +203,7 @@ public class DocumentSavedAnnouncementTests : IDisposable
         await _lsp.DidNotReceive().DidDeleteFilesAsync(Arg.Any<string[]>(), Arg.Any<CancellationToken>());
     }
 
+    [Vb6Format]
     [Fact]
     public async Task TemporaryCopiesDoNotReportCreation()
     {
@@ -206,6 +213,7 @@ public class DocumentSavedAnnouncementTests : IDisposable
         await _lsp.DidNotReceive().DidCreateFilesAsync(Arg.Any<string[]>(), Arg.Any<CancellationToken>());
     }
 
+    [Vb6Format]
     [Fact]
     public async Task FailedWriteDoesNotReportCreation()
     {
@@ -219,6 +227,7 @@ public class DocumentSavedAnnouncementTests : IDisposable
 
     // ── What counts ───────────────────────────────────────────────────────────────────────────────────
 
+    [Vb6Format]
     [Fact]
     public async Task SavingAFormAnnouncesIt()
     {
@@ -232,6 +241,7 @@ public class DocumentSavedAnnouncementTests : IDisposable
         saved.Module.Should().BeNull();
     }
 
+    [Vb6Format]
     [Fact]
     public async Task SavingAModuleAnnouncesIt()
     {
@@ -243,6 +253,7 @@ public class DocumentSavedAnnouncementTests : IDisposable
             .Which.Module.Should().BeSameAs(project.Modules[0]);
     }
 
+    [Vb6Format]
     [Fact]
     public async Task SavingTheWholeProjectAnnouncesEveryModule()
     {
@@ -257,6 +268,7 @@ public class DocumentSavedAnnouncementTests : IDisposable
             .Should().BeEquivalentTo(["Form1", "Module1", "Module2", "Module3"]);
     }
 
+    [Vb6Format]
     [Fact]
     public async Task EachSaveIsAnnouncedOnceNotOncePerCall()
     {
@@ -304,6 +316,7 @@ public class DocumentSavedAnnouncementTests : IDisposable
         _announced.Should().BeEmpty();
     }
 
+    [Vb6Format]
     [Fact]
     public async Task WritingACopyElsewhereIsNotAnnounced()
     {
@@ -323,6 +336,7 @@ public class DocumentSavedAnnouncementTests : IDisposable
         _announced.Should().BeEmpty();
     }
 
+    [Vb6Format]
     [Fact]
     public async Task SavingTheProjectToANewDirectoryStillAnnounces()
     {
@@ -343,6 +357,7 @@ public class DocumentSavedAnnouncementTests : IDisposable
         _announced.Select(e => e.Module?.Name ?? e.Form!.Name).Should().BeEquivalentTo(["Form1", "Module1", "Module2"]);
     }
 
+    [Vb6Format]
     [Fact]
     public async Task SavingTheProjectToANewDirectoryAnnouncesItsFormsToo()
     {

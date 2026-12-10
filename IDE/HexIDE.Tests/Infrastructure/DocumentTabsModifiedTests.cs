@@ -94,6 +94,7 @@ public sealed class DocumentTabsModifiedTests : IDisposable
     private static bool? Modified(JsonElement tab) =>
         tab.TryGetProperty("isModified", out var value) ? value.GetBoolean() : null;
 
+    [Vb6Format]
     [AvaloniaFact]
     public async Task Each_tab_that_can_be_saved_says_whether_it_has_unsaved_changes()
     {
@@ -129,6 +130,7 @@ public sealed class DocumentTabsModifiedTests : IDisposable
         tabs[1].TryGetProperty("isModified", out _).Should().BeFalse("the project view is read-only");
     }
 
+    [Vb6Format]
     [AvaloniaFact]
     public async Task The_answer_follows_an_edit_and_a_save()
     {

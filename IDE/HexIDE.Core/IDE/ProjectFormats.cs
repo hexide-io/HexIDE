@@ -20,9 +20,10 @@ namespace HexIDE.IDE;
 public static class ProjectFormats
 {
     /// <summary>
-    /// The format of a project nothing set one on, <b>for test fixtures only</b>, which build projects by hand. Set by a module
-    /// initializer in each test assembly that needs it. The product never sets it: there, a project with no format is a defect
-    /// that throws.
+    /// The format of a project nothing set one on, <b>for test fixtures only</b>, which build projects by hand. A test that
+    /// needs it sets it and puts back what it found: in <c>HexIDE.Tests</c> each such test or class says so, so the provider
+    /// test sort for #3411 sees it (#3663). <c>HexIDE.Integration.Tests</c> still sets it for every test from a module
+    /// initializer. The product never sets it: there, a project with no format is a defect that throws.
     /// </summary>
     internal static IProjectFileFormat? TestFixturesOnlyFallback { get; set; }
 

@@ -47,6 +47,7 @@ public sealed class UserSidecarSaveTests : IDisposable
         });
     }
 
+    [Vb6Format]
     [Fact]
     public async Task A_marked_brand_sidecar_is_loaded_and_saved_by_stock_without_a_second_file()
     {
@@ -65,6 +66,7 @@ public sealed class UserSidecarSaveTests : IDisposable
         Lines(Read(path), "codeBookmarks", "Module1").Should().Equal(4);
     }
 
+    [Vb6Format]
     [Fact]
     public async Task Saves_add_the_cross_distribution_marker_and_recovery_copies_remain_distinct()
     {
@@ -84,6 +86,7 @@ public sealed class UserSidecarSaveTests : IDisposable
         Read(SidecarOf(project))["kind"]!.GetValue<string>().Should().Be("hexide.user-sidecar");
     }
 
+    [Vb6Format]
     [Fact]
     public async Task A_brand_reuses_the_stock_sidecar_without_creating_its_own()
     {
@@ -103,6 +106,7 @@ public sealed class UserSidecarSaveTests : IDisposable
         File.Exists(SidecarOf(project).Replace(".user.hexproj", ".user.rdproj")).Should().BeFalse();
     }
 
+    [Vb6Format]
     [Fact]
     public async Task Two_sidecars_load_and_write_nothing_until_the_session_choice_completes()
     {
@@ -143,6 +147,7 @@ public sealed class UserSidecarSaveTests : IDisposable
         prompts.Should().Be(1, "the choice lasts for the session, including reopening the project");
     }
 
+    [Vb6Format]
     [Fact]
     public async Task An_adopted_sidecar_stays_the_destination_when_its_marker_is_removed_externally()
     {
@@ -160,6 +165,7 @@ public sealed class UserSidecarSaveTests : IDisposable
         Read(brand)["kind"]!.GetValue<string>().Should().Be("hexide.user-sidecar");
     }
 
+    [Vb6Format]
     [Fact]
     public async Task A_brand_creates_only_its_own_marked_sidecar_when_none_exists()
     {
@@ -356,6 +362,7 @@ public sealed class UserSidecarSaveTests : IDisposable
 
     // ── A. A save rewrites the sidecar; it does not rebuild it ───────────────────────────────────────────
 
+    [Vb6Format]
     [Fact]
     public async Task SavingRetainsPreviousSidecarBytesForRecovery()
     {
@@ -406,6 +413,7 @@ public sealed class UserSidecarSaveTests : IDisposable
         again.Get(reopened).Should().Be("RDCore for HexIDE/RDCore", "the user's own choice survives a reopen");
     }
 
+    [Vb6Format]
     [Fact]
     public async Task AShippedSidecarsRunWithAndLastRunExe_AreLeftInPlace_Unread()
     {
@@ -473,6 +481,7 @@ public sealed class UserSidecarSaveTests : IDisposable
         again.Get(reopened).Should().Be("RDCore for HexIDE/RDCore");
     }
 
+    [Vb6Format]
     [Fact]
     public async Task SavingPreservesFileAtOldStagingName()
     {
@@ -489,6 +498,7 @@ public sealed class UserSidecarSaveTests : IDisposable
         File.ReadAllText(SidecarOf(project) + ".tmp").Should().Be("user file");
     }
 
+    [Vb6Format]
     [Fact]
     public async Task ContentThisVersionDoesNotRecogniseSurvivesASave()
     {
@@ -511,6 +521,7 @@ public sealed class UserSidecarSaveTests : IDisposable
         Lines(written, "codeBookmarks", "Form1").Should().Equal(1, 3);
     }
 
+    [Vb6Format]
     [Fact]
     public async Task ASidecarFromANewerVersionKeepsItsVersionAndItsContent()
     {
@@ -532,6 +543,7 @@ public sealed class UserSidecarSaveTests : IDisposable
         Lines(written, "codeBookmarks", "Form1").Should().Equal(2);
     }
 
+    [Vb6Format]
     [Fact]
     public async Task ContentAnotherVersionWroteWhileTheProjectWasOpenSurvivesASave()
     {
@@ -553,6 +565,7 @@ public sealed class UserSidecarSaveTests : IDisposable
         Lines(written, "codeBookmarks", "Form1").Should().Equal([1, 4], "for this build's own keys, this session wins");
     }
 
+    [Vb6Format]
     [Fact]
     public async Task ASidecarThatAppearsWhileTheProjectIsOpenIsKeptAsTheProjectsOwn()
     {
@@ -571,6 +584,7 @@ public sealed class UserSidecarSaveTests : IDisposable
         Lines(written, "codeBookmarks", "Form1").Should().Equal(2);
     }
 
+    [Vb6Format]
     [Fact]
     public async Task ASidecarWithNoVersionIsWrittenAsThisVersion()
     {
@@ -598,6 +612,7 @@ public sealed class UserSidecarSaveTests : IDisposable
         File.Exists(SidecarOf(project)).Should().BeFalse("the sidecar is created only when there is state to record");
     }
 
+    [Vb6Format]
     [Fact]
     public async Task RemovingTheLastMarkRewritesTheSidecarRatherThanDeletingIt()
     {
@@ -616,6 +631,7 @@ public sealed class UserSidecarSaveTests : IDisposable
         Read(SidecarOf(project)).Select(p => p.Key).Should().BeEquivalentTo("kind", "version", "watches");
     }
 
+    [Vb6Format]
     [Fact]
     public async Task RemovingTheLastMarkFromASidecarHoldingNothingElseKeepsTheFile()
     {
@@ -744,6 +760,7 @@ public sealed class UserSidecarSaveTests : IDisposable
         File.ReadAllText(SidecarOf(project)).Should().Be(conflicted);
     }
 
+    [Vb6Format]
     [Fact]
     public async Task ASidecarThatCanNoLongerBeReadIsReportedOnce()
     {
@@ -764,6 +781,7 @@ public sealed class UserSidecarSaveTests : IDisposable
         log.Messages.Count(m => m.Contains("can no longer be read")).Should().Be(1);
     }
 
+    [Vb6Format]
     [Fact]
     public async Task ASidecarDeletedWhileTheProjectIsOpenIsNotRecreatedWithWhatItHeld()
     {
@@ -785,6 +803,7 @@ public sealed class UserSidecarSaveTests : IDisposable
         written["version"]!.GetValue<int>().Should().Be(3);
     }
 
+    [Vb6Format]
     [Fact]
     public async Task TwoKeysNamingOneDocumentAreUnited()
     {
@@ -802,6 +821,7 @@ public sealed class UserSidecarSaveTests : IDisposable
 
     // ── A project saved elsewhere ─────────────────────────────────────────────────────────────────────────
 
+    [Vb6Format]
     [Fact]
     public async Task ASidecarsContentMovesWithAProjectSavedElsewhere()
     {
@@ -818,6 +838,7 @@ public sealed class UserSidecarSaveTests : IDisposable
         Lines(written, "codeBookmarks", "Form1").Should().Equal(1);
     }
 
+    [Vb6Format]
     [Fact]
     public async Task ASidecarHoldingOnlyContentThisVersionDoesNotUnderstandMovesWithTheProjectToo()
     {
@@ -836,6 +857,7 @@ public sealed class UserSidecarSaveTests : IDisposable
         Same(written["marks"], """{"Form1":{"bookmarks":[9]}}""").Should().BeTrue();
     }
 
+    [Vb6Format]
     [Fact]
     public async Task ASidecarAlreadyWhereAProjectIsSavedIsReplacedByTheProjectsOwn()
     {
@@ -857,6 +879,7 @@ public sealed class UserSidecarSaveTests : IDisposable
         Lines(written, "codeBookmarks", "Form1").Should().Equal(1);
     }
 
+    [Vb6Format]
     [Fact]
     public async Task ANewProjectsFirstSaveReplacesAStaleSidecarRatherThanTakingItsContent()
     {
@@ -879,6 +902,7 @@ public sealed class UserSidecarSaveTests : IDisposable
         bookmarks.GetBookmarks(Form1(project)).Should().BeEmpty();
     }
 
+    [Vb6Format]
     [Fact]
     public async Task AWriteThatFailsAtANewPlaceDoesNotMakeItTheProjectsOwn()
     {
@@ -902,6 +926,7 @@ public sealed class UserSidecarSaveTests : IDisposable
         Lines(written, "codeBookmarks", "Form1").Should().Equal(1);
     }
 
+    [Vb6Format]
     [Fact]
     public async Task AWriteThatFailsAtANewPlaceIsMadeAgainWhenTheProjectCloses()
     {
@@ -962,6 +987,7 @@ public sealed class UserSidecarSaveTests : IDisposable
         File.ReadAllText(SidecarOf(project)).Should().Be(damaged);
     }
 
+    [Vb6Format]
     [Fact]
     public async Task AnUnreadableSidecarDoesNotStopAProjectSavedElsewhereFromWritingOne()
     {
@@ -981,6 +1007,7 @@ public sealed class UserSidecarSaveTests : IDisposable
 
     // ── B. Every project's last change reaches its own file ──────────────────────────────────────────────
 
+    [Vb6Format]
     [Fact]
     public async Task AChangeIsWrittenOnceTheDebounceElapses()
     {
@@ -996,6 +1023,7 @@ public sealed class UserSidecarSaveTests : IDisposable
         Lines(Read(SidecarOf(project)), "codeBookmarks", "Form1").Should().Equal(3);
     }
 
+    [Vb6Format]
     [Fact]
     public async Task ALaterChangeSupersedesTheWaitingOne_AndBothAreWritten()
     {
@@ -1013,6 +1041,7 @@ public sealed class UserSidecarSaveTests : IDisposable
         Lines(written, "codeBookmarks", "Module1").Should().Equal(3);
     }
 
+    [Vb6Format]
     [Fact]
     public async Task AChangeInOneProjectDoesNotCancelAnothersWaitingSave()
     {
@@ -1032,6 +1061,7 @@ public sealed class UserSidecarSaveTests : IDisposable
         Lines(Read(SidecarOf(b)), "codeBookmarks", "Form1").Should().Equal(2);
     }
 
+    [Vb6Format]
     [Fact]
     public async Task ClosingOneProjectDoesNotCancelAnothersWaitingSave()
     {
@@ -1048,6 +1078,7 @@ public sealed class UserSidecarSaveTests : IDisposable
         File.Exists(SidecarOf(b)).Should().BeFalse("B had nothing to record");
     }
 
+    [Vb6Format]
     [Fact]
     public async Task ClosingAProjectStraightAfterAChangeWritesThatChange_ThenClearsIt()
     {
@@ -1072,6 +1103,7 @@ public sealed class UserSidecarSaveTests : IDisposable
         Lines(Read(SidecarOf(project)), "codeBookmarks", "Form1").Should().Equal(3);
     }
 
+    [Vb6Format]
     [Fact]
     public async Task AWaitingSaveThatWakesAfterItsProjectClosedWritesNothing()
     {
@@ -1120,6 +1152,7 @@ public sealed class UserSidecarSaveTests : IDisposable
         }
     }
 
+    [Vb6Format]
     [Fact]
     public async Task AWriteThatFailsIsMadeAgainWhenTheProjectCloses()
     {
@@ -1141,6 +1174,7 @@ public sealed class UserSidecarSaveTests : IDisposable
         Lines(Read(SidecarOf(project)), "codeBookmarks", "Form1").Should().Equal(3);
     }
 
+    [Vb6Format]
     [Fact]
     public async Task ClosingTheIdeWithoutClosingItsProjectsWritesWhatIsOwed()
     {
@@ -1161,6 +1195,7 @@ public sealed class UserSidecarSaveTests : IDisposable
         await sidecar.SettledAsync();
     }
 
+    [Vb6Format]
     [Fact]
     public async Task AnExplicitSaveSupersedesTheWaitingOne()
     {
@@ -1192,6 +1227,7 @@ public sealed class UserSidecarSaveTests : IDisposable
         File.ReadAllText(SidecarOf(project)).Should().Be(sidecarText);
     }
 
+    [Vb6Format]
     [Fact]
     public async Task LoadingOneProjectDoesNotSilenceAnothersChanges()
     {
@@ -1213,6 +1249,7 @@ public sealed class UserSidecarSaveTests : IDisposable
         Lines(Read(SidecarOf(a)), "codeBookmarks", "Form1").Should().Equal(4);
     }
 
+    [Vb6Format]
     [Fact]
     public async Task AChangeMadeWhileTheSidecarIsReadWaitsForIt()
     {
@@ -1241,6 +1278,7 @@ public sealed class UserSidecarSaveTests : IDisposable
         written.ContainsKey("breakpoints").Should().BeFalse("the entry it migrated is not written back as it was");
     }
 
+    [Vb6Format]
     [Fact]
     public async Task ClearAllBreakpointsWritesBothProjectsSidecarsAfterTheDebounce()
     {
@@ -1286,6 +1324,7 @@ public sealed class UserSidecarSaveTests : IDisposable
         File.ReadAllText(SidecarOf(project)).Should().Be(sidecarText);
     }
 
+    [Vb6Format]
     [Fact]
     public async Task AFormAndAModuleOfOneNameShareTheirEntry_AndTheSidecarIsStillWritten()
     {
@@ -1310,6 +1349,7 @@ public sealed class UserSidecarSaveTests : IDisposable
         Lines(Read(SidecarOf(project)), "codeBookmarks", "Form1").Should().Equal(0, 1, 5);
     }
 
+    [Vb6Format]
     [Fact]
     public async Task ASaveThatWouldChangeNothingLeavesTheFileAlone()
     {
@@ -1333,6 +1373,7 @@ public sealed class UserSidecarSaveTests : IDisposable
     /// saved. The next run is honoured by the same lookup: the runner reads each document's marks by identity and
     /// names them to the interpreter by the document's current name (<c>ProjectRunnerService</c>).
     /// </summary>
+    [Vb6Format]
     [Fact]
     public async Task RenamingADocumentWithBreakpointsOnIt()
     {

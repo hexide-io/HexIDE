@@ -15,7 +15,7 @@ using HexIDE.Runtime.Making;
 namespace HexIDE.Tests.Projects;
 
 // VB6 SP6 measurements and the deliberate orphan-companion divergence: hexide-io/HexIDE#4505, oracle PR #4501.
-public sealed class SaveReplacementTests : IDisposable
+public sealed class SaveReplacementTests : IDisposable, IClassFixture<Vb6FormatFixture>
 {
     private readonly string root = Directory.CreateTempSubdirectory("hexide-replace-").FullName;
     private readonly IWindowManager windows = Substitute.For<IWindowManager>();

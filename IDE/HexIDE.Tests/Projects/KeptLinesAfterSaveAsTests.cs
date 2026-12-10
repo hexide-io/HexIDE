@@ -10,7 +10,7 @@ namespace HexIDE.Tests.Projects;
 /// which file that line names (#737). The line was written as it was read, so the new project file named a file
 /// beside itself, and the project went on reading the line from its new folder.
 /// </summary>
-public class KeptLinesAfterSaveAsTests : IDisposable
+public class KeptLinesAfterSaveAsTests : IDisposable, IClassFixture<Vb6FormatFixture>
 {
     private readonly string dir = Path.Join(Path.GetTempPath(), "hexide-kept-saveas-" + Guid.NewGuid().ToString("N"));
     private readonly List<ProjectDefinition> loaded = new();

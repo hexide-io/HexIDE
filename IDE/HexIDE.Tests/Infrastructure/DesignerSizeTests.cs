@@ -9,7 +9,7 @@ using HexIDE.VisualDesigner;
 
 namespace HexIDE.Tests.Infrastructure;
 
-public class DesignerSizeTests
+public class DesignerSizeTests : IClassFixture<Vb6FormatFixture>
 {
     [AvaloniaFact]
     public async Task Add_control_at_level_25_reports_a_refusal_and_names_no_control()
