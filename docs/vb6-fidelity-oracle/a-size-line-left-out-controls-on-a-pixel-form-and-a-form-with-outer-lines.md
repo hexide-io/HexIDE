@@ -217,3 +217,71 @@ table's.
 - **No FileListBox `Height` is snapped at load.** `Height = 1000` loads and saves as 1000.
 - **p1's two heights** are what #6696, not merged, would give: `ListBoxRowHeights.DefaultHeightTwips` makes 60 + 405
   and 60 + 2 × 165.
+
+## The outer-line form with other form lines, and Save Project with it untouched (2026-12-10, #6229, #6711, IDE, SP6)
+
+**Asked because** the sections above measured each outer-line form with `StartUpPosition = 3` and no other form line.
+A form from VB4 or earlier carries no `StartUpPosition` line, and HexIDE gives a form only what was measured. Also,
+nothing showed whether VB6's Save Project writes an untouched `.frm`
+([member attributes, *Not measured*](member-attributes-where-vb6-attaches-them-and-what-its-ide-writes.md#not-measured)).
+That decides whether HexIDE may leave such a form's file alone (#6711).
+
+**The probe.** The same guest and VB6 (6.00.9782), a screen of 1920 by 1200 at 96 DPI, and a fresh vb6.exe for each case.
+- **Cases s0 to sc:** z7's form, with one line changed or added. z7's form is twips with `Caption = "Form1"`,
+  `ClientLeft = 60`, `ClientTop = 345`, `Left = 1200`, `Top = 1200`, `Width = 8000` and `Height = 5000`, no `ClientWidth`
+  or `ClientHeight` line, and `Command1`. The steps were Shift+F7 then Ctrl+S, and the saved `.frm` was read.
+- **Case u1:** a Standard EXE of three files:
+  - `Form1`, z7's form with `StartUpPosition = 3`;
+  - `Form2`, a twips form with all four `Client` lines (4560 by 3015 at 120, 465);
+  - `Module1.bas`.
+
+  VB6 opened `Module1`'s code window. `'probe` and Enter were typed at its top, then Alt+F, V (File > Save Project).
+  Nothing else was opened: neither form's designer, nor a code window for either form. Each file's size, modification
+  time and SHA-256 were read in the guest before and after.
+
+| Case | Changed from z7 | `ClientLeft`, `ClientTop`, `ClientWidth`, `ClientHeight` saved | Other form lines saved |
+|---|---|---|---|
+| s0 | no `StartUpPosition` line | 1320, 1665, 7755, 4410 | no `StartUpPosition` line |
+| s1 | `StartUpPosition = 0 'Manual` | 1320, 1665, 7755, 4410 | **no `StartUpPosition` line** |
+| s2 | `StartUpPosition = 1 'CenterOwner` | 1320, 1665, 7755, 4410 | `StartUpPosition = 1` |
+| s3 | `StartUpPosition = 2 'CenterScreen` | 1320, 1665, 7755, 4410 | `StartUpPosition = 2` |
+| w2 | `WindowState = 2 'Maximized` | 1320, 1665, 7755, 4410 | `StartUpPosition = 3`, `WindowState = 2` |
+| cb0 | `ControlBox = 0 'False` | 1320, 1665, 7755, 4410 | `ControlBox = 0`, `StartUpPosition = 3` |
+| sc | `ScaleHeight = 4000`, `ScaleWidth = 7000` | 1320, 1665, 7755, 4410 | `StartUpPosition = 3` |
+
+- **None of these lines changed the client rectangle.** All seven saved what z5 and z7 did. So the rule in the section
+  above holds with `StartUpPosition` absent or 0 to 3, with a maximized `WindowState`, with no control box, and with
+  `Scale` lines beside the outer lines.
+- **Every case saved `ScaleHeight = 4410` and `ScaleWidth = 7755`, and no outer line.** sc's own `Scale` lines gave way
+  to the client size, as on any twips form.
+- **s1's `StartUpPosition = 0` wasn't written back,** and s0, with no line, wrote none.
+
+| u1's file | Before | After File > Save Project |
+|---|---|---|
+| `Form1.frm`, the outer-line form, untouched | 720 bytes, 05:39:16.953Z | **the same bytes, time and hash** |
+| `Form2.frm`, untouched | 485 bytes, 05:39:16.966Z | **the same bytes, time and hash** |
+| `Module1.bas`, `'probe` typed | 48 bytes, 05:39:16.967Z | 56 bytes, 05:42:51.671Z, `'probe` above `Option Explicit` |
+| `Project1.vbp` | 214 bytes, 05:39:16.946Z | 601 bytes, 05:42:51.718Z, with the lines VB6 adds to a project file it writes |
+
+- **VB6's Save Project left both untouched forms alone,** their bytes and modification times, as Q1 in the page on
+  member attributes found for modules. The edited module and the project file were written, so the keys reached
+  Save Project.
+- **That includes the outer-line form,** although its own save writes a different file (s0 to sc, and z5). So VB6
+  doesn't count the conversion it makes at load as a change to the form.
+
+**Not measured:**
+- Save Project with an untouched form open in its designer or its code window;
+- Save Project with nothing edited at all, and Save Project Group;
+- an untouched `.ctl`;
+- an outer-line form with `MDIChild = -1`, which needs an MDI form in the project;
+- the outer-line form with another border style, no title bar, or a menu, still open from the section above.
+
+**In HexIDE,** read at main `b942ae8b0`, not run:
+- **The outer lines are kept beside the model,** as offsets from the client rectangle (`FormDeserializer.cs:571-594` and
+  `:954-967`), and written back as client plus offset (`FormSerializer.cs:261-344`). VB6 writes none.
+- **Save Project and Save All write every form, changed or not** (#6711). `FilesOf`
+  (`IDE/HexIDE/Projects/ProjectService.cs:2387-2392`) lists every form for `SaveProject` (`:2369`) and
+  `SaveAllProjects` (`:2892`), and `SaveFiles`' write loop (`:1248`) writes each one without asking whether it changed.
+  So u1's `Form1.frm` and `Form2.frm` would both be rewritten.
+- **#6229's next run** is to give this form VB6's client rectangle at load, and its client lines at its own save.
+  A project's or group's save will leave the form alone while it's unchanged.
