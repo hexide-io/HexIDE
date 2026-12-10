@@ -1149,7 +1149,9 @@ qualifier against the line above, the first draft's rule, and was rebuilt to the
   not seen.
 - Whether Save Project writes an untouched module that **is open** in a code window but not edited. In Q1 only
   `Touched`'s window was open.
-- A `.frm` member, untouched, through Save Project, its own Save, or Save As; and a `.ctl`.
+- A `.frm` member, untouched, through its own Save or Save As; and a `.ctl`. Save Project of an untouched `.frm` is in
+  [the outer-line form with other form lines](a-size-line-left-out-controls-on-a-pixel-form-and-a-form-with-outer-lines.md#the-outer-line-form-with-other-form-lines-and-save-project-with-it-untouched-2026-12-10-6229-6711-ide-sp6):
+  it left the file alone.
 - A Save As of an untouched module whose file had not already been rewritten, in a `.bas`: `Untouched.bas`'s was
   confounded by Q2's save before it, so Q3 rests on two classes.
 - ActiveX DLL, OCX and group projects, and `VB_Exposed = True` classes, in the IDE: every IDE probe was a Standard
