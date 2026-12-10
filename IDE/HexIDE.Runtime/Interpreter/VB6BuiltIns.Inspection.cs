@@ -16,9 +16,15 @@ public partial class VB6BuiltIns
 {
     private static void RegisterInspection(Dictionary<string, BuiltinFn> d)
     {
-        d["TypeName"]  = (_, a, _) => a[0].Type == VT.AutomationUnsignedLong
-            ? throw new VBRunTimeException(VBStandardError.VariableUsesATypeNotSupportedInVisualBasic)
-            : new Vb6Value(TypeNameOf(a[0], useProjectControlName: true));
+        d["TypeName"]  = (_, a, _) =>
+        {
+            var value = a[0];
+            if (value.Value is BuiltinControls.VBUserControl.Extender)
+                throw BuiltinControls.VBUserControl.Extender.Refused("TypeName(Extender)");
+            if (value.Type == VT.AutomationUnsignedLong)
+                throw new VBRunTimeException(VBStandardError.VariableUsesATypeNotSupportedInVisualBasic);
+            return new Vb6Value(TypeNameOf(value, useProjectControlName: true));
+        };
         // Measured: VarType is LONG, despite every vbXxx code fitting an Integer — the comment here used to
         // say Integer and was wrong. Fixed declared return type, so not the magnitude rule. (#193)
         d["VarType"]   = (_, a, _) => new Vb6Value((long)TypeInfo(a[0]).code);
