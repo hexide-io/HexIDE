@@ -114,6 +114,8 @@
     "Str.Vb6Toolchain.CompilationFailed": "VB6 kompilēšana neizdevās:\n\n{0}",
     "Str.Vb6Toolchain.ExeNotFound": "Būvēšana izdevās, bet izpildāmais fails netika atrasts šeit:\n{0}",
     "Str.Vb6Toolchain.RunFailedTitle": "Palaišana neizdevās",
+    "Str.Vb6Toolchain.RunNotAProgram": "{0} ir ActiveX DLL vai ActiveX vadīklas projekts. Tā veidošana nerada palaižamu programmu, tāpēc palaišana ar VB6 neko nepalaiž. Veidošana ar VB6 to izveido (#6654).",
+    "Str.Vb6Toolchain.RunNotBuilt": "VB6 ziņoja, ka {0} ir izveidots, taču HexIDE nevarēja apstiprināt, ka veidošana ierakstīja {1}, tāpēc to nepalaida. Palaišana ar VB6 palaiž tikai programmu, ko tās veidošana tikko ierakstīja.",
     "Str.ProjectRunner.NotImplementedYet": "HexIDE to vēl neīsteno:\n\n{0}",
     "Str.MakeProject.NoStartup": "Nav atrasts starta projekts.",
     "Str.MakeProject.Browser": "Programmas izveide pārlūkā nav pieejama. Lietojiet HexIDE darbvirsmas versiju.",

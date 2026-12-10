@@ -114,6 +114,8 @@
     "Str.Vb6Toolchain.CompilationFailed": "La compilation VB6 a échoué :\n\n{0}",
     "Str.Vb6Toolchain.ExeNotFound": "La génération a réussi mais l'exécutable est introuvable à :\n{0}",
     "Str.Vb6Toolchain.RunFailedTitle": "Échec de l'exécution",
+    "Str.Vb6Toolchain.RunNotAProgram": "{0} est un projet de DLL ActiveX ou de contrôle ActiveX. Sa création ne produit aucun programme à exécuter, donc Exécuter avec VB6 ne démarre rien. Créer avec VB6 le génère (#6654).",
+    "Str.Vb6Toolchain.RunNotBuilt": "VB6 a signalé que {0} a été créé, mais HexIDE n'a pas pu confirmer que la création a écrit {1}, il ne l'a donc pas démarré. Exécuter avec VB6 ne démarre qu'un programme que sa création vient d'écrire.",
     "Str.ProjectRunner.NotImplementedYet": "HexIDE ne prend pas encore en charge ceci :\n\n{0}",
     "Str.ProjectLoad.ModuleFailed": "Impossible de charger le module {0} : {1}",
     "Str.ProjectLoad.NotARegularFile": "{0} n'a pas été ouvert, car ce n'est pas un fichier ordinaire : il s'agit d'un périphérique, d'un tube ou d'un objet similaire.",

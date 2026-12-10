@@ -114,6 +114,8 @@
     "Str.Vb6Toolchain.CompilationFailed": "VB6 kompiliavimas nepavyko:\n\n{0}",
     "Str.Vb6Toolchain.ExeNotFound": "Programa sukurta, tačiau vykdomasis failas nerastas vietoje:\n{0}",
     "Str.Vb6Toolchain.RunFailedTitle": "Paleisti nepavyko",
+    "Str.Vb6Toolchain.RunNotAProgram": "{0} yra ActiveX DLL arba ActiveX valdiklio projektas. Jį kuriant nesukuriama paleidžiama programa, todėl vykdymas su VB6 nieko nepaleidžia. Kūrimas su VB6 jį sukuria (#6654).",
+    "Str.Vb6Toolchain.RunNotBuilt": "VB6 pranešė, kad {0} sukurtas, bet HexIDE negalėjo patvirtinti, kad kūrimas įrašė {1}, todėl jo nepaleido. Vykdymas su VB6 paleidžia tik programą, kurią jo kūrimas ką tik įrašė.",
     "Str.ProjectRunner.NotImplementedYet": "HexIDE to dar neįgyvendina:\n\n{0}",
     "Str.MakeProject.NoStartup": "Nerastas pradinis projektas.",
     "Str.MakeProject.Browser": "Naršyklėje programos kurti negalima. Naudokite darbalaukiui skirtą HexIDE versiją.",

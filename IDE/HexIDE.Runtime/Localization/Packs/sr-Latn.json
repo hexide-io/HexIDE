@@ -114,6 +114,8 @@
     "Str.Vb6Toolchain.CompilationFailed": "VB6 prevođenje nije uspelo:\n\n{0}",
     "Str.Vb6Toolchain.ExeNotFound": "Izrada je uspela, ali izvršna datoteka nije pronađena na lokaciji:\n{0}",
     "Str.Vb6Toolchain.RunFailedTitle": "Pokretanje nije uspelo",
+    "Str.Vb6Toolchain.RunNotAProgram": "{0} je projekat ActiveX DLL-a ili ActiveX kontrole. Njegova izrada ne pravi program za pokretanje, pa pokretanje pomoću VB6 ništa ne pokreće. Izrada pomoću VB6 ga pravi (#6654).",
+    "Str.Vb6Toolchain.RunNotBuilt": "VB6 je javio da je {0} izrađen, ali HexIDE nije mogao da potvrdi da je izrada zapisala {1}, pa ga nije pokrenuo. Pokretanje pomoću VB6 pokreće samo program koji je njegova izrada upravo zapisala.",
     "Str.ProjectRunner.NotImplementedYet": "HexIDE još ne implementira sledeće:\n\n{0}",
     "Str.MakeProject.NoStartup": "Početni projekat nije pronađen.",
     "Str.MakeProject.Browser": "Izrada programa nije dostupna u pregledaču. Koristite desktop verziju HexIDE-a.",

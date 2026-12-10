@@ -114,6 +114,8 @@
     "Str.Vb6Toolchain.CompilationFailed": "VB6-kompileringen mislyktes:\n\n{0}",
     "Str.Vb6Toolchain.ExeNotFound": "Bygget lyktes, men kjørbar fil ble ikke funnet på:\n{0}",
     "Str.Vb6Toolchain.RunFailedTitle": "Kjøring mislyktes",
+    "Str.Vb6Toolchain.RunNotAProgram": "{0} er et ActiveX DLL- eller ActiveX-kontrollprosjekt. Det lager ikke noe program å kjøre, så Kjør med VB6 starter ingenting. Lag med VB6 bygger det (#6654).",
+    "Str.Vb6Toolchain.RunNotBuilt": "VB6 meldte at {0} ble bygget, men HexIDE kunne ikke bekrefte at byggingen skrev {1}, så det ble ikke startet. Kjør med VB6 starter bare et program som byggingen nettopp har skrevet.",
     "Str.ProjectRunner.NotImplementedYet": "HexIDE implementerer ikke dette ennå:\n\n{0}",
     "Str.ProjectLoad.ModuleFailed": "Kunne ikke laste modulen {0}: {1}",
     "Str.ProjectLoad.NotARegularFile": "{0} ble ikke åpnet fordi det ikke er en vanlig fil: det er en enhet, et rør eller lignende.",

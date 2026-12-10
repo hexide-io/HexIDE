@@ -114,6 +114,8 @@
     "Str.Vb6Toolchain.CompilationFailed": "VB6 のコンパイルに失敗しました:\n\n{0}",
     "Str.Vb6Toolchain.ExeNotFound": "ビルドは成功しましたが、実行ファイルが次の場所に見つかりませんでした:\n{0}",
     "Str.Vb6Toolchain.RunFailedTitle": "実行に失敗しました",
+    "Str.Vb6Toolchain.RunNotAProgram": "{0} は ActiveX DLL または ActiveX コントロールのプロジェクトです。作成しても実行するプログラムはできないため、VB6 で実行しても何も起動しません。VB6 で作成するとビルドされます (#6654)。",
+    "Str.Vb6Toolchain.RunNotBuilt": "VB6 は {0} のビルドが成功したと報告しましたが、ビルドが {1} を書き込んだことを HexIDE で確認できなかったため、起動しませんでした。VB6 で実行では、そのビルドが書き込んだばかりのプログラムだけを起動します。",
     "Str.ProjectRunner.NotImplementedYet": "次の機能は HexIDE にまだ実装されていません:\n\n{0}",
     "Str.ProjectLoad.ModuleFailed": "モジュール {0} を読み込めませんでした: {1}",
     "Str.ProjectLoad.NotARegularFile": "{0} は通常のファイルではないため、開かれませんでした。デバイス、パイプなどです。",

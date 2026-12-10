@@ -114,6 +114,8 @@
     "Str.Vb6Toolchain.CompilationFailed": "Kompilace VB6 selhala:\n\n{0}",
     "Str.Vb6Toolchain.ExeNotFound": "Sestavení proběhlo úspěšně, ale spustitelný soubor nebyl nalezen na:\n{0}",
     "Str.Vb6Toolchain.RunFailedTitle": "Spuštění selhalo",
+    "Str.Vb6Toolchain.RunNotAProgram": "{0} je projekt knihovny ActiveX DLL nebo ovládacího prvku ActiveX. Jeho vytvoření nevytváří žádný program ke spuštění, takže spuštění pomocí VB6 nic nespustí. Vytvoření pomocí VB6 jej sestaví (#6654).",
+    "Str.Vb6Toolchain.RunNotBuilt": "VB6 ohlásil, že {0} byl vytvořen, ale HexIDE nedokázal ověřit, že vytvoření zapsalo {1}, a proto jej nespustil. Spuštění pomocí VB6 spouští jen program, který jeho vytvoření právě zapsalo.",
     "Str.ProjectRunner.NotImplementedYet": "HexIDE toto zatím neimplementuje:\n\n{0}",
     "Str.ProjectLoad.ModuleFailed": "Nepodařilo se načíst modul {0}: {1}",
     "Str.ProjectLoad.NotARegularFile": "{0} nebyl otevřen, protože nejde o běžný soubor: je to zařízení, roura nebo podobný objekt.",

@@ -114,6 +114,8 @@
     "Str.Vb6Toolchain.CompilationFailed": "Fallou a compilación con VB6:\n\n{0}",
     "Str.Vb6Toolchain.ExeNotFound": "A compilación rematou correctamente, pero non se atopou o executable en:\n{0}",
     "Str.Vb6Toolchain.RunFailedTitle": "Fallou a execución",
+    "Str.Vb6Toolchain.RunNotAProgram": "{0} é un proxecto de DLL ActiveX ou de control ActiveX. A súa creación non produce ningún programa para executar, así que Executar con VB6 non inicia nada. Crear con VB6 xérao (#6654).",
+    "Str.Vb6Toolchain.RunNotBuilt": "VB6 informou de que {0} se creou, pero HexIDE non puido confirmar que a creación escribise {1}, así que non o iniciou. Executar con VB6 só inicia un programa que a súa creación acaba de escribir.",
     "Str.ProjectRunner.NotImplementedYet": "HexIDE aínda non implementa isto:\n\n{0}",
     "Str.MakeProject.NoStartup": "Non se atopou ningún proxecto de inicio.",
     "Str.MakeProject.Browser": "Non se pode crear un programa nun navegador. Use a versión de escritorio de HexIDE.",

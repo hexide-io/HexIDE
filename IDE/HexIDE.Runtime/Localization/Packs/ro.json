@@ -114,6 +114,8 @@
     "Str.Vb6Toolchain.CompilationFailed": "Compilarea VB6 a eșuat:\n\n{0}",
     "Str.Vb6Toolchain.ExeNotFound": "Compilarea a reușit, dar executabilul nu a fost găsit la:\n{0}",
     "Str.Vb6Toolchain.RunFailedTitle": "Executare eșuată",
+    "Str.Vb6Toolchain.RunNotAProgram": "{0} este un proiect de DLL ActiveX sau de control ActiveX. Generarea sa nu produce niciun program de rulat, așa că Rularea cu VB6 nu pornește nimic. Generarea cu VB6 îl construiește (#6654).",
+    "Str.Vb6Toolchain.RunNotBuilt": "VB6 a raportat că {0} a fost generat, dar HexIDE nu a putut confirma că generarea a scris {1}, așa că nu l-a pornit. Rularea cu VB6 pornește doar un program pe care generarea sa tocmai l-a scris.",
     "Str.ProjectRunner.NotImplementedYet": "HexIDE nu implementează încă această funcționalitate:\n\n{0}",
     "Str.MakeProject.NoStartup": "Nu s-a găsit un proiect de pornire.",
     "Str.MakeProject.Browser": "Generarea unui program nu este disponibilă într-un browser. Folosește versiunea desktop de HexIDE.",
