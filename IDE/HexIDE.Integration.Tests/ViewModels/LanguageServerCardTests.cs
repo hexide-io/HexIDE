@@ -1,5 +1,7 @@
 using System;
+using System.Diagnostics;
 using System.Linq;
+using System.Threading;
 using System.Threading.Tasks;
 using Avalonia.Controls;
 using Avalonia.Headless.XUnit;
@@ -55,7 +57,7 @@ public class LanguageServerCardTests
                 DispatcherPriority.Background);
             var row = vm.Groups.Single().Rows.Single();
             var state = view.GetVisualDescendants().OfType<TextBlock>().Single(t => t.Text == row.State);
-            var age = view.GetVisualDescendants().OfType<TextBlock>().Single(t => t.Text == row.Age);
+            var age = FindAgeTextBlock(state);
             var output = view.GetVisualDescendants().OfType<TextBox>().Single(t => t.Text == row.OutputText);
             double LabelWidth() => view.GetVisualDescendants().OfType<TextBlock>()
                 .First(t => t.Classes.Contains("label") && t.IsEffectivelyVisible).Bounds.Width;
@@ -69,7 +71,8 @@ public class LanguageServerCardTests
                 state.Text.Should().Be(loc.GetString("Str.Tool.LanguageServers.Vm.State.Running"));
                 var stage = view.GetVisualDescendants().OfType<TextBlock>()
                     .Single(t => t.DataContext is LanguageServerStepViewModel && Grid.GetColumn(t) == 1);
-                age.Text.Should().Be(row.Age);
+                // The rendered duration is sampled when the view refreshes.
+                age.Text.Should().Match(string.Format(loc.GetString("Str.Tool.LanguageServers.Vm.For"), "?*"));
                 output.Text.Should().Be(row.OutputText);
                 stage.Text.Should().Be(loc.GetString("Str.Tool.LanguageServers.Vm.Stage.Connecting"));
                 if (language == "bg") LabelWidth().Should().BeGreaterThan(englishWidth);
@@ -140,9 +143,10 @@ public class LanguageServerCardTests
         window.Show();
         try
         {
-            var age = view.GetVisualDescendants().OfType<TextBlock>().Single(t => t.Text == row.Age);
+            var state = view.GetVisualDescendants().OfType<TextBlock>().Single(t => t.Text == row.State);
+            var age = FindAgeTextBlock(state);
             var before = age.Text;
-            await Task.Delay(1500, TestContext.Current.CancellationToken);
+            await WaitUntil(() => age.Text != before);
             changes.Should().BeGreaterThan(0);
             age.Text.Should().NotBe(before);
             view.IsVisible = false;
@@ -150,13 +154,36 @@ public class LanguageServerCardTests
             await Task.Delay(1500, TestContext.Current.CancellationToken);
             changes.Should().Be(hidden);
             view.IsVisible = true;
-            await Task.Delay(1500, TestContext.Current.CancellationToken);
-            changes.Should().BeGreaterThan(hidden);
+            RunJobsKeepingContext();
+            var shown = changes;
+            shown.Should().BeGreaterThan(hidden);
+            await WaitUntil(() => changes > shown);
+            changes.Should().BeGreaterThan(shown);
             window.Content = null;
             var detached = changes;
             await Task.Delay(1500, TestContext.Current.CancellationToken);
             changes.Should().Be(detached);
         }
         finally { window.Close(); }
+    }
+
+    private static TextBlock FindAgeTextBlock(TextBlock state) =>
+        ((StackPanel)state.Parent!).Children.OfType<TextBlock>().Single(t => t != state);
+
+    private static async Task WaitUntil(Func<bool> done)
+    {
+        var elapsed = Stopwatch.StartNew();
+        while (!done() && elapsed.Elapsed < TimeSpan.FromSeconds(10))
+        {
+            RunJobsKeepingContext();
+            await Task.Delay(10, TestContext.Current.CancellationToken);
+        }
+    }
+
+    private static void RunJobsKeepingContext()
+    {
+        var context = ExecutionContext.Capture();
+        try { Dispatcher.UIThread.RunJobs(); }
+        finally { if (context is not null) ExecutionContext.Restore(context); }
     }
 }
