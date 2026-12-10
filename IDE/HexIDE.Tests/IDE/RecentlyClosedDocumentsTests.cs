@@ -9,7 +9,7 @@ using HexIDE.Localization;
 
 namespace HexIDE.Tests.IDE;
 
-public class RecentlyClosedDocumentsTests : CompositionTestBase
+public class RecentlyClosedDocumentsTests : IdeCompositionTestBase
 {
     private (DISetup composition, IDocumentDockService dock, IEditorService editors, MainViewViewModel root) Shell()
     {

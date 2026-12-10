@@ -9,7 +9,7 @@ using HexIDE.Tests.DebugAdapter;
 
 namespace HexIDE.Tests.Infrastructure;
 
-public class ExternalRunControlTests : CompositionTestBase
+public class ExternalRunControlTests : IdeCompositionTestBase
 {
     // Before #870 the bindings targeted methods without predicates. Read both shapes so this external-session
     // regression guard also runs against that baseline, where it passes.
