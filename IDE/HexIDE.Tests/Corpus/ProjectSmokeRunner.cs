@@ -234,13 +234,15 @@ internal static class ProjectSmokeRunner
             bool Ended() => process.HasExited || File.Exists(result);
             // A startup form is watched from when its window opens. Building it and running its Load can take longer
             // than the window on a cold runner, and a Timer that Load sets going arms only then (#4774). A Load that
-            // never ends is given up on at showSeconds, and reported as running to the time limit, as it was.
+            // never ends is given up on at showSeconds, and reported as did not show (#6532).
             if (File.Exists(form))
             {
                 while (!Ended() && !File.Exists(shown) && clock.Elapsed < TimeSpan.FromSeconds(showSeconds))
                     await Task.Delay(20, CancellationToken.None);
                 if (File.Exists(shown))
                     clock.Restart();
+                else if (!Ended())
+                    return new("did not show", Watched());
             }
             else
             {
@@ -249,6 +251,8 @@ internal static class ProjectSmokeRunner
                     await Task.Delay(20, CancellationToken.None);
                 if (File.Exists(main))
                     clock.Restart();
+                else if (!Ended())
+                    return new("Sub Main did not start", Watched());
             }
             while (!Ended() && clock.Elapsed < TimeSpan.FromSeconds(startupSeconds))
                 await Task.Delay(20, CancellationToken.None);
