@@ -630,7 +630,10 @@ public partial class ExpressionExecutor : VB6Visitor<Task<object?>>
         Vb6Value value;
         if (text.StartsWith('#'))
         {
-            var name = text[1..];
+            // Only the file-number token can carry the variable's type character (#6606).
+            var characterType = valueStmt is VB6Parser.VsLiteralContext file && file.literal().FILENUMBER() is not null
+                ? BaseTypeMapper.MapTypeCharacter(text[^1]) : null;
+            var name = characterType is null ? text[1..] : text[1..^1];
             if (int.TryParse(name, System.Globalization.NumberStyles.None, System.Globalization.CultureInfo.InvariantCulture, out var literal))
                 return literal;
             if (!interpreter.TryReadNow(env, name, out var found, out value, out var need))
@@ -642,6 +645,8 @@ public partial class ExpressionExecutor : VB6Visitor<Task<object?>>
                     throw new VBVariableNotDefinedException(name);
                 value = new Vb6Value(0);
             }
+            else if (characterType is { } type && env.TryGetVariableLocation(name, out var location))
+                RefuseMismatchedVariableCharacter(location, value, type);
         }
         else
             value = await EvaluateValueFast(valueStmt);
@@ -1497,7 +1502,12 @@ public partial class ExpressionExecutor : VB6Visitor<Task<object?>>
     {
         if (hint.LONGLONGCHAR() != null && CharacterTypeOf(location, value) != Vb6Value.ValueType.LongLong)
             throw new NotImplementedException("A LongLong character on a name of another type is unmeasured (#1548)");
-        if (CharacterTypeOf(location, value) != BaseTypeMapper.Map(hint))
+        RefuseMismatchedVariableCharacter(location, value, BaseTypeMapper.Map(hint));
+    }
+
+    private void RefuseMismatchedVariableCharacter(int location, Vb6Value value, Vb6Value.ValueType characterType)
+    {
+        if (CharacterTypeOf(location, value) != characterType)
             throw new VBCompileErrorException(TypeCharacterMismatch);
     }
 

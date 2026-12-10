@@ -31,6 +31,23 @@ public class RecordFileTests : BaseVBTestFixture, IDisposable
     // The guest's locale, which its dates were printed and read in: CDate("1/2/2003") is 1 February.
     private static readonly CultureInfo EnGb = CultureInfo.GetCultureInfo("en-GB");
 
+    [Fact]
+    public async Task Get_reads_through_a_file_number_with_a_type_character()
+    {
+        // #6606 reported Get #f% in the corpus. Read a known byte through the existing Binary Get path (#1646).
+        File.WriteAllBytes(PathOf("suffix.bin"), [42]);
+        await Run($$"""
+            Dim f%, b As Byte
+            f% = FreeFile
+            Open "{{PathOf("suffix.bin")}}" For Binary As #f
+            Get #f%, 1, b
+            Close #f
+            Debug.Print b
+            """);
+
+        AssertDebugLog([new Vb6Value((byte)42)]);
+    }
+
     // vb6.exe SP6 native/p-code measurements: hexide-io/HexIDE#4925, case 3.
     [Theory]
     [InlineData("", false)]
