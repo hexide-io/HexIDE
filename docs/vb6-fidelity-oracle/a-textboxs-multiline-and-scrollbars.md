@@ -113,3 +113,58 @@ limit counts the text, or the whole line with its indent, isn't measured.
 **Two multi-line TextBoxes' records sit end to end, in the order of their controls.** `Text4` held `Hello` and `Text5`
 held `World!`, both quoted in the input. VB6 wrote `Text = "Form4.frx":0000` for `Text4` and `"Form4.frx":0006` for
 `Text5`. The `.frx` was 13 bytes, `05 48 65 6C 6C 6F 06 57 6F 72 6C 64 21`, with no padding between the records.
+
+### A single-line TextBox whose Text holds a line break, and a line break inside a quoted value (2026-12-09, #6683, IDE and /make, SP6)
+
+**The question.** #6683: HexIDE wrote a single-line TextBox's `Text` with a line break into the `.frm` as a raw line
+break inside the quoted value. Where does VB6's save put such a text, and what does VB6 make of HexIDE's line?
+
+**The rig.** VB6.EXE 6.00.9782 (SP6) in the Win10 oracle VM.
+- **The form:** one Standard EXE form with `Command1` and seven TextBoxes. Each `Text` came from the `.frx`, in the
+  record shape its line cites, or was quoted in the `.frm`. Text1 to Text5 and Text7 had no `MultiLine` line.
+- **The IDE save:** in a fresh vb6.exe, Shift+F7 opened the designer. `Command1` was copied and pasted, answering No to
+  the control array, then Ctrl+S. VB6 opened the form with no message and wrote the pasted `Command2` into the saved
+  `.frm`.
+- **The run:** the same form, built as p-code with `/make` and run. `Form_Load` wrote each box's `MultiLine`,
+  `Len(Text)` and the character code of each character.
+
+| Box | `Text` as read | The run read | `Text` line VB6's IDE wrote | `.frx` record VB6 wrote |
+|---|---|---|---|---|
+| Text1, single-line | `$` record: `ab`, CR LF, `cd` | `MultiLine False`, 6: 97 98 13 10 99 100 | `$"Form1.frx":0000` | `06 00 00 00`, then the 6 bytes |
+| Text2, single-line | `$` record: `ab`, LF, `cd` | 5: 97 98 10 99 100 | `$"Form1.frx":000A` | `05 00 00 00`, then the 5 bytes |
+| Text3, single-line | `$` record: `ab`, CR, `cd` | 5: 97 98 13 99 100 | `$"Form1.frx":0013` | `05 00 00 00`, then the 5 bytes |
+| Text4, single-line | `$` record: `ab`, tab, `cd` | 5: 97 98 9 99 100 | `"ab`, a tab, `cd"`, quoted | none |
+| Text5, single-line | `$` record: `abcd` | 4: 97 98 99 100 | `"abcd"`, quoted | none |
+| Text6, `MultiLine = -1` | one-byte record: `ab`, CR LF, `cd` | `MultiLine True`, 6: 97 98 13 10 99 100 | `"Form1.frx":001C` | `06`, then the 6 bytes |
+| Text7, single-line | `"plain"` | 5: 112 108 97 105 110 | `"plain"`, unchanged | none |
+
+The `.frx` VB6 wrote was 35 bytes: Text1's, Text2's, Text3's and Text6's records end to end, in the order of their
+controls.
+
+**A single-line TextBox's text that holds a CR or an LF goes to the `.frx` at any length,** as a `$` citation and a
+four-byte length. Text1 to Text3 were 5 and 6 characters, far below the 131 at which a single-line text moves for its
+length alone (above). A run reads the text back with its line break, CR LF, LF or CR alone, as stored.
+
+**A tab doesn't move it.** Text4's tab came back to the `.frm`, raw, inside the quotes. Text5, four characters with no
+line break, came back quoted too. So VB6's save decides afresh where each text goes, and a `$` record as read doesn't
+keep a short text in the `.frx`.
+
+**VB6 can't load the line HexIDE wrote.** A second form held #6683's shape:
+
+```text
+      Text            =   "First line
+Second line"
+```
+
+`/make` stopped with "Errors during load", the form "could not be loaded", and the build failed. Its `Form1.log` read:
+
+```text
+Line 24: Property Text in Text1 could not be loaded.
+Line 25: Syntax error: property Second in Text1 was missing an '='.
+```
+
+**Not measured:**
+- a line break typed in the Properties window, for a single-line or a multi-line box;
+- text outside ASCII, with or without a line break;
+- a line break in another control's text, such as a Label's or a CommandButton's `Caption`, or a ComboBox's `Text`;
+- other control characters than the tab.
