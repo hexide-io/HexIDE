@@ -143,7 +143,7 @@ and its ProgID was then gone.
 keeps `Name`; and whether any setting makes `/make` write back into a copy it was given, as `AutoIncrementVer=1` writes
 back into the project file.
 
-### Whether a rebuild of the same source changes the program's bytes (2026-12-10, #6666, #749, SP6)
+### Whether a rebuild of the same source changes the program's bytes (2026-12-10, #6666, SP6)
 
 **The question.** #6666 makes HexIDE's Run with VB6 start the program only if the build changed it, judged by its bytes. If
 `/make` gave the same bytes for the same source, every Run after the first would then refuse. Does it?
@@ -171,8 +171,10 @@ back into the project file.
 **Not measured:** two builds within one second, which this reading suggests could give the same bytes. Each build here
 took about 3 s.
 
-**Copies HexIDE wrote, built by real `vb6.exe`** (2026-12-09, #749, the same guest). HexIDE's draft for #749 had a
-stand-in compiler capture each copy it wrote, so real `vb6.exe` could build it with the arguments HexIDE passed:
+### Copies HexIDE wrote, built by real `vb6.exe` (2026-12-09, #749, SP6)
+
+**The probe.** HexIDE's draft for #749 had a stand-in compiler capture each copy it wrote, hidden files included, so real
+`vb6.exe` could build it with the arguments HexIDE passed, in the same guest as above (Win10-D, VB6 6.00.9782):
 - a Standard EXE with an unsaved form, holding a picture in its `.frx`, and a module never saved, under `/outdir`:
   `Build of 'Project1.exe' succeeded.`, and only `Project1.exe` was added;
 - an ActiveX DLL, `Q.vbp` with `Name="Qnm"` and no `ExeName32`, in place: `Build of 'Q.dll' succeeded.`, adding `Q.dll`,
