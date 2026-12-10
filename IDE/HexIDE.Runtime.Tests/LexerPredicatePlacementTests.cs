@@ -10,8 +10,8 @@ namespace HexIDE.Runtime.Tests;
 /// which the editor re-lexes on every edit for bracket colouring (#2676). A predicate at the right edge runs only once
 /// its alternative has matched, so it costs nothing on ordinary tokens, unless a loop comes straight before it: it then
 /// runs at every iteration. One placed after a string's characters made string-heavy source lex about 78 times slower
-/// (#4741's review), and this test cannot see that (#5537), so keep such a loop to text as rare as IDENTIFIER_CONTINUATION's
-/// trailing blanks. This reads the grammars rather than timing them, so it cannot be flaky.
+/// (#4741's review), which <see cref="LexerPredicateCostTests"/> guards in both suites, so keep such a loop to text
+/// as rare as IDENTIFIER_CONTINUATION's trailing blanks. This reads the grammars rather than timing them, so it cannot be flaky.
 /// </summary>
 public class LexerPredicatePlacementTests
 {
