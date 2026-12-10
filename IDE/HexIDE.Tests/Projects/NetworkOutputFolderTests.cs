@@ -93,7 +93,14 @@ public sealed class NetworkOutputFolderTests : IDisposable
         new(this, consent ?? InProfile())
         {
             FileExists = path => { touched.Add("exists " + path); return exists?.Invoke(path) ?? false; },
-            OpenRead = path => { touched.Add("read " + path); return new MemoryStream([1, 2, 3]); },
+            // Each build makes new bytes, as VB6's rebuilds do (oracle PR #6692): Run starts only a program its build changed
+            // (#6666), so a fake whose program never changes would be refused its second Run.
+            OpenRead = path =>
+            {
+                touched.Add("read " + path);
+                return new MemoryStream(System.Text.Encoding.UTF8.GetBytes(
+                    "built " + touched.Count(entry => entry.StartsWith("build ", StringComparison.Ordinal))));
+            },
         };
 
     private bool Built(string exePath) => touched.Contains("build " + exePath);
