@@ -93,6 +93,8 @@ internal static class ProjectSmokeRunner
             process.Kill(entireProcessTree: true);
     };
 
+    internal static Action<string> DeleteMarker { get; set; } = File.Delete;
+
     // The worker's marker files beside the result, each written once (#4774): the startup is a form; its window opened; a
     // Timer armed; a Timer event finished; Sub Main entered (#4863).
     internal const string StartupFormMarker = ".form";
@@ -201,8 +203,31 @@ internal static class ProjectSmokeRunner
             }
             finally
             {
+                var retryBudget = TimeSpan.FromSeconds(2);
+                var retryDelay = TimeSpan.FromMilliseconds(20);
+                var deleteClock = Stopwatch.StartNew();
                 foreach (var marker in new[] { result, ready, started, form, shown, armed, ticked, main })
-                    File.Delete(marker);
+                {
+                    while (true)
+                    {
+                        try
+                        {
+                            DeleteMarker(marker);
+                            break;
+                        }
+                        catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
+                        {
+                            if (deleteClock.Elapsed + retryDelay < retryBudget)
+                            {
+                                await Task.Delay(retryDelay, CancellationToken.None);
+                                if (deleteClock.Elapsed < retryBudget)
+                                    continue;
+                            }
+                            cleanupNotes.Add($"Could not delete {Path.GetFileName(marker)}. {exception.Message}");
+                            break;
+                        }
+                    }
+                }
             }
         }
 

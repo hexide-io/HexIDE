@@ -125,6 +125,8 @@ limit. MsgBox chooses its first offered button;
 InputBox accepts its default text. These are scripted smoke inputs, not VB6 fidelity expectations.
 The worker uses the scratch project directory as its working directory and is killed after reporting or
 timing out. This is process isolation, not a security sandbox: only run trusted corpus programs.
+A marker the runner cannot delete within its shared two-second deletion budget is named in the run's
+detail, and the run keeps its status ([#6610](https://github.com/hexide-io/HexIDE/issues/6610)).
 
 Make then uses `ProjectService.MakeProject`, writing its runner and project archive under
 `smoke-output/` in the scratch project directory. It finds a published runner under

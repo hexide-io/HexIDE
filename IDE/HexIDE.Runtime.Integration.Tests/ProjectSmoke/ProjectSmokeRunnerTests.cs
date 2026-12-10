@@ -179,6 +179,58 @@ public class ProjectSmokeRunnerTests
         }
     }
 
+    [Theory]
+    [InlineData(typeof(UnauthorizedAccessException), false)]
+    [InlineData(typeof(IOException), false)]
+    [InlineData(typeof(UnauthorizedAccessException), true)]
+    [InlineData(typeof(IOException), true)]
+    public async Task A_held_marker_keeps_the_reported_startup_result(Type exceptionType, bool heldThroughout)
+    {
+        var directory = Directory.CreateTempSubdirectory("hexide-startup-marker-").FullName;
+        var delete = ProjectSmokeRunner.DeleteMarker;
+        const string message = "Marker is held.";
+        Exception failure = exceptionType == typeof(UnauthorizedAccessException)
+            ? new UnauthorizedAccessException(message) : new IOException(message);
+        var readyAttempts = 0;
+        var deleted = new List<string>();
+        try
+        {
+            var project = WriteSubMainProject(directory, "");
+            ProjectSmokeRunner.DeleteMarker = path =>
+            {
+                if (path.EndsWith(".smoke-result.json.ready", StringComparison.Ordinal))
+                {
+                    readyAttempts++;
+                    if (heldThroughout || readyAttempts <= 2)
+                        throw failure;
+                }
+                File.Delete(path);
+                deleted.Add(Path.GetFileName(path));
+            };
+            var result = await ProjectSmokeHarness.Check(directory, project,
+                _ => Task.FromResult<Func<Task<string?>>>(() => Task.FromResult<string?>(null)),
+                run: path => ProjectSmokeRunner.Run(path, startupSeconds: 30));
+
+            result.Run.Status.Should().Be("ran to completion", result.Run.Detail);
+            deleted.Should().Contain("Test.vbp.smoke-result.json.main");
+            if (heldThroughout)
+            {
+                readyAttempts.Should().BeGreaterThan(1);
+                result.Run.Detail.Should().Contain($"Could not delete Test.vbp.smoke-result.json.ready. {message}");
+            }
+            else
+            {
+                readyAttempts.Should().Be(3);
+                (result.Run.Detail ?? "").Should().NotContain("Could not delete");
+            }
+        }
+        finally
+        {
+            ProjectSmokeRunner.DeleteMarker = delete;
+            Directory.Delete(directory, true);
+        }
+    }
+
     [Fact]
     public async Task A_surviving_worker_cannot_hold_cleanup_open()
     {
