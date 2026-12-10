@@ -301,10 +301,6 @@ public class CorpusConformanceTests
         // with `al = 5` as its argument. Retain that existing permissive acceptance.
         ["continuation-vs-identifier/continuation-splits-identifier"] = "SPLIT-NAME-CALL-AS-STATEMENT",
 
-        // A continuation before a type character still has today's hidden-token handling; #224 only
-        // separates word fragments, and does not change this refusal gap.
-        ["gap-fill/continuation-splits-identifier-from-type-character"] = "HIDDEN-CONTINUATION-FAKES-ADJACENCY",
-
         // COLON-ENDS-THE-THEN-LINE (2)
         //   A colon after `Then` counts as "something other than a comment on the same line", so VB6
         //   commits to the SINGLE-LINE If form with an empty body; a later `End If` then has no block to

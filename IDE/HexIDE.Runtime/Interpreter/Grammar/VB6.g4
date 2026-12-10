@@ -22,8 +22,28 @@
 grammar VB6;
 
 @lexer::members {
+    private int previousTokenType;
+
+    public override IToken NextToken()
+    {
+        if (InputStream.Index == 0) previousTokenType = TokenConstants.InvalidType;
+        var token = base.NextToken();
+        previousTokenType = token.Type;
+        return token;
+    }
+
+    // Keep a column-0 member selector or qualified name adjacent as before. A leading decimal
+    // point is part of a number, and can need the separating WS (#6603).
+    private void EmitContinuationWhitespace()
+    {
+        if (InputStream.LA(-1) is '\r' or '\n' && (previousTokenType == DOT || InputStream.LA(1) == '!'
+            || InputStream.LA(1) == '.' && !char.IsAsciiDigit((char)InputStream.LA(2))))
+            Channel = TokenConstants.HiddenChannel;
+        Type = WS;
+    }
+
     // Whether the character just before the current token ends a word: a letter, a digit or an underscore. Called
-    // from right-edge predicates after the whole token has matched (IDENTIFIER_CONTINUATION and LONGLONGCHAR).
+    // from a right-edge predicate after the whole LONGLONGCHAR token has matched.
     private bool WordEndsBeforeToken()
     {
         var before = TokenStartCharIndex - 1;
@@ -215,6 +235,7 @@ grammar VB6;
     private bool MemberContinuationBefore(int offset)
     {
         var next = TokenStream.LT(offset);
+        if (next.Type == WS && next.Text.Contains('_')) return true;
         var previous = PreviousMemberToken(offset);
         var before = next.StartIndex - 1;
         return previous != null && before > previous.StopIndex && next.InputStream is { } source
@@ -2880,13 +2901,13 @@ IDENTIFIER
 // whitespace, line breaks, comments, ...
 
 // A continuation between word fragments must separate names rather than concatenate them (#224).
-// Other continuations retain their existing handling, including KWSEP inside multi-word keywords.
-// Both checks sit at the RIGHT edge. ANTLR evaluates a predicate at a lexer rule's left edge at the start of
+// The old word-boundary checks sat at the RIGHT edge. ANTLR evaluates a predicate at a lexer rule's left edge at the start of
 // every token, and caches no DFA edge it computed through one, so the first check, once written there, made the
 // whole lexer about 350 times slower (#2676).
-IDENTIFIER_CONTINUATION
-   : [ \t]+ '_' [ \t]* ('\r'? '\n' | '\r') [ \t]*
-     {WordEndsBeforeToken() && char.IsLetterOrDigit((char)InputStream.LA(1))}? -> type(WS)
+// #6603: a continuation can supply required whitespace after punctuation too, as in `) _` / `As Long`.
+// Fold consecutive continuations and the next line's indentation into a single WS token.
+CONTINUATION_WHITESPACE
+   : LINE_CONTINUATION+ [ \t]* {EmitContinuationWhitespace();}
    ;
 
 // A whitespace RUN before the underscore, and any whitespace after it. This used to demand exactly one
@@ -2895,8 +2916,8 @@ IDENTIFIER_CONTINUATION
 // continuation is not a lost statement, it is a lost MODULE, which made this among the most damaging gaps
 // the conformance corpus found. At least one space is still required: an underscore with none before it
 // is a syntax error in VB6 too. Measured against vb6.exe; see corpus/continuation-and-separator.
-LINE_CONTINUATION
-   : [ \t]+ '_' [ \t]* ('\r'? '\n' | '\r') -> channel(HIDDEN)
+fragment LINE_CONTINUATION
+   : [ \t]+ '_' [ \t]* ('\r'? '\n' | '\r')
    ;
 
 // The separator INSIDE a multi-word keyword: End Sub, Exit For, On Error, Option Explicit.
@@ -2905,9 +2926,8 @@ LINE_CONTINUATION
 // between the words, and a LINE CONTINUATION between them. `End _` / `Sub` is legal VB6 and was a
 // parse failure here, which costs the whole module rather than one statement.
 //
-// The continuation is on the hidden channel, so it cannot separate the words from the parser's side;
-// it has to be part of the token. Referencing LINE_CONTINUATION from inside another lexer rule
-// matches its text without applying its channel command, which is exactly what is wanted.
+// The two words have to be part of one token. Referencing LINE_CONTINUATION here keeps its text
+// inside the keyword, just as when the continuation was on the hidden channel.
 fragment KWSEP
    : ( [ \t] | LINE_CONTINUATION ) +
    ;

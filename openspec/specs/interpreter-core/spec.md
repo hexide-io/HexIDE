@@ -1456,6 +1456,16 @@ SHALL continue to accept a continuation between their words.
 - **WHEN** `Select _` is followed by `Case n` on the next physical line
 - **THEN** the interpreter executes a Select Case statement
 
+### Requirement: A line continuation supplies required whitespace
+The interpreter and bundled language server SHALL accept a line continuation where a declaration
+needs separating whitespace, even when the next line starts in column 0. [#6603 measurements](https://github.com/hexide-io/HexIDE/issues/6603)
+
+#### Scenario: A Function's return type or a Declare's alias starts in column 0
+- **WHEN** a Function header continues from its closing parenthesis to `As Long`, or a Declare header
+  continues from its library string to `Alias`, with no indentation on the continued line
+- **THEN** the declaration parses and the interpreter can run the code that uses the Function or leaves
+  the Declare uncalled
+
 ### Requirement: Member access across a line continuation
 The interpreter and bundled language server SHALL accept a continuation after a member dot in a read
 or call, and after a dictionary bang on its own continued line. Indentation after the continuation
