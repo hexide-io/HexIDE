@@ -5,8 +5,9 @@ using HexIDE.Projects;
 
 namespace HexIDE.Tests.ViewModels;
 
-public class NewProjectViewModelTests
+public class NewProjectViewModelTests : IDisposable
 {
+    private readonly DirectoryInfo _directory = Directory.CreateTempSubdirectory("hexide-new-project-");
     private readonly IWindowManager _windowManager = Substitute.For<IWindowManager>();
     private readonly IRecentProjectsService _recentProjects = Substitute.For<IRecentProjectsService>();
     private readonly ISettingsService _settingsService = Substitute.For<ISettingsService>();
@@ -24,7 +25,10 @@ public class NewProjectViewModelTests
         _localization.GetString("Str.NewProject.Msg.ProjectNoLongerExists").Returns("The project file no longer exists:\n{0}");
     }
 
-    private NewProjectViewModel CreateSut() => new(_windowManager, _recentProjects, _settingsService, _profile, _localization);
+    private NewProjectViewModel CreateSut() => new(_windowManager, _recentProjects, _settingsService, _profile,
+        _localization, null, new FileBrowserViewModel(_localization, _directory.FullName));
+
+    public void Dispose() => _directory.Delete(recursive: true);
 
     [AvaloniaFact]
     public void Title_ShouldBeNewProject()
@@ -170,6 +174,23 @@ public class NewProjectViewModelTests
 
         sut.FileBrowser.Should().NotBeNull();
         sut.FileBrowser.Entries.Should().NotBeNull();
+    }
+
+    [AvaloniaFact]
+    public void FileBrowser_ListsEntriesOnlyWhenExistingTabIsSelected()
+    {
+        _directory.CreateSubdirectory("subfolder");
+        var sut = CreateSut();
+        sut.FileBrowser.Entries.Should().BeEmpty();
+
+        sut.SelectedTabIndex = 2;
+        sut.FileBrowser.Entries.Should().BeEmpty();
+        sut.SelectedTabIndex = 0;
+        sut.FileBrowser.Entries.Should().BeEmpty();
+
+        sut.SelectedTabIndex = 1;
+
+        sut.FileBrowser.Entries.Select(entry => entry.Name).Should().Equal("subfolder");
     }
 
     [AvaloniaFact]

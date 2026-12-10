@@ -8,59 +8,42 @@ using HexIDE.Runtime.ProjectElements;
 
 namespace HexIDE.Tests.Infrastructure;
 
-/// <summary>
-/// What a tool that needs a run engine says when none runs the startup project (#3514). A project an add-in read is the
-/// case that exists today: the IDE's own engine answers no for it, and no fake is needed.
-/// </summary>
-public class NoRunEngineReplyTests : CompositionTestBase
+// Both sets of tests use these steps with their own composition.
+internal static class NoRunEngineReplySteps
 {
-    private const string NoEngine = "No run engine in this IDE runs 'Ledger'";
+    public const string NoEngine = "No run engine in this IDE runs 'Ledger'";
 
-    private static CancellationToken Ct => TestContext.Current.CancellationToken;
+    public static CancellationToken Ct => TestContext.Current.CancellationToken;
 
-    private HexIdeTools ToolsOver(IProjectRunnerService runner, IProjectManager projects) =>
+    public static HexIdeTools ToolsOver(DISetup composition, IProjectRunnerService runner, IProjectManager projects) =>
         new(new IdeContext(projects, Substitute.For<IDocumentDockService>(), Substitute.For<ILspClient>(), null!, runner, null!,
-            null!, null!, null!, Composition.DebugController, Composition.Root, null!, null!, null!, null!, Composition.Capture,
-            null!, Composition.LocalizationService, null!));
+            null!, null!, null!, composition.DebugController, composition.Root, null!, null!, null!, null!, composition.Capture,
+            null!, composition.LocalizationService, null!));
 
-    private HexIdeTools Tools() => ToolsOver(Composition.ProjectRunnerService, Composition.ProjectManager);
+    public static HexIdeTools Tools(DISetup composition) =>
+        ToolsOver(composition, composition.ProjectRunnerService, composition.ProjectManager);
 
-    private ProjectDefinition AnAddInsProjectAtStartup()
+    public static ProjectDefinition AnAddInsProjectAtStartup(DISetup composition)
     {
         var project = new ProjectDefinition(VBProjectType.EXE, "Ledger") { Offers = ProjectOffers.Nothing, ContributedBy = "rdcore", ContributorTitle = "RDCore" };
-        Composition.ProjectManager.AddProject(project);
-        Composition.ProjectManager.StartupProject = project;
+        composition.ProjectManager.AddProject(project);
+        composition.ProjectManager.StartupProject = project;
         return project;
     }
+}
 
-    // https://github.com/hexide-io/HexIDE/issues/3960: metadata survives F5 and the dialog.
-    [AvaloniaTheory]
-    [InlineData("x += 2")]
-    [InlineData("x = = 1")]
-    public async Task A_parse_failure_reaches_the_last_runtime_error_reply(string statement)
-    {
-        var project = new ProjectDefinition(VBProjectType.EXE, "Broken") { StartsAtSubMain = true };
-        var module = new ModuleDefinition(project, "Module1", ModuleKind.StandardModule);
-        module.UpdateCode("Sub Main()\r\n    " + statement + "\r\nEnd Sub\r\n");
-        project.AddModule(module);
-        Composition.ProjectManager.AddProject(project);
-        Composition.ProjectManager.StartupProject = project;
-
-        try
-        {
-            var tools = Tools();
-            Composition.ProjectRunnerService.RunProject(project);
-            var reply = await tools.GetLastRuntimeErrorAsync(Ct);
-
-            reply.Raised.Should().BeTrue();
-            reply.Module.Should().Be("Module1");
-            reply.Line.Should().Be(3);
-        }
-        finally
-        {
-            Composition.ProjectManager.UnloadProject(project);
-        }
-    }
+/// <summary>
+/// What a tool that needs a run engine says when none runs the startup project (#3514). This class composes no engine,
+/// so none runs any project. <see cref="NoRunEngineReplyInterpreterTests"/> uses the provider's interpreter to check
+/// that the note appears only for a project no engine runs.
+/// </summary>
+public class NoRunEngineReplyTests : IdeCompositionTestBase
+{
+    private const string NoEngine = NoRunEngineReplySteps.NoEngine;
+    private static CancellationToken Ct => NoRunEngineReplySteps.Ct;
+    private HexIdeTools ToolsOver(IProjectRunnerService runner, IProjectManager projects) => NoRunEngineReplySteps.ToolsOver(Composition, runner, projects);
+    private HexIdeTools Tools() => NoRunEngineReplySteps.Tools(Composition);
+    private ProjectDefinition AnAddInsProjectAtStartup() => NoRunEngineReplySteps.AnAddInsProjectAtStartup(Composition);
 
     private static AddinDebugLaunch Launch(string title) => new(title)
     {
@@ -223,21 +206,6 @@ public class NoRunEngineReplyTests : CompositionTestBase
         (await tools.GetLastRuntimeErrorAsync(Ct)).Note.Should().Contain(NoEngine);
     }
 
-    [AvaloniaFact]
-    public async Task A_project_the_engine_runs_keeps_its_replies()
-    {
-        Composition.ProjectManager.AddProject(TestHelpers.CreateProject("Invoices"));
-        var tools = Tools();
-
-        (await tools.GetLocalsAsync(ct: Ct)).Error.Should().Contain("then run_project");
-        (await tools.BreakProgramAsync(Ct)).Error.Should().Be("No project is running");
-        (await tools.ContinueProgramAsync(Ct)).Error.Should().Be("Project is not paused");
-        (await tools.StopProjectAsync(Ct)).Error.Should().Be("No project is currently running");
-        (await tools.GetDebugStateAsync(Ct)).Note.Should().BeNull();
-        (await tools.GetWatchesAsync(Ct)).Note.Should().BeNull();
-        (await tools.GetLastRuntimeErrorAsync(Ct)).Note.Should().BeNull();
-    }
-
     [AvaloniaTheory]
     [InlineData("run_project", "No project loaded")]
     [InlineData("step_into", "No project to step — load a project first")]
@@ -263,6 +231,60 @@ public class NoRunEngineReplyTests : CompositionTestBase
 
         runner.IsRunning.Returns(true);
         (await tools.RunProjectAsync(Ct)).Error.Should().Be("Project is already running");
+    }
+}
+
+/// <summary>
+/// The control for <see cref="NoRunEngineReplyTests"/>, with the provider's interpreter registered.
+/// </summary>
+public class NoRunEngineReplyInterpreterTests : CompositionTestBase
+{
+    private static CancellationToken Ct => NoRunEngineReplySteps.Ct;
+    private HexIdeTools Tools() => NoRunEngineReplySteps.Tools(Composition);
+    private ProjectDefinition AnAddInsProjectAtStartup() => NoRunEngineReplySteps.AnAddInsProjectAtStartup(Composition);
+
+    // https://github.com/hexide-io/HexIDE/issues/3960: metadata survives F5 and the dialog.
+    [AvaloniaTheory]
+    [InlineData("x += 2")]
+    [InlineData("x = = 1")]
+    public async Task A_parse_failure_reaches_the_last_runtime_error_reply(string statement)
+    {
+        var project = new ProjectDefinition(VBProjectType.EXE, "Broken") { StartsAtSubMain = true };
+        var module = new ModuleDefinition(project, "Module1", ModuleKind.StandardModule);
+        module.UpdateCode("Sub Main()\r\n    " + statement + "\r\nEnd Sub\r\n");
+        project.AddModule(module);
+        Composition.ProjectManager.AddProject(project);
+        Composition.ProjectManager.StartupProject = project;
+
+        try
+        {
+            var tools = Tools();
+            Composition.ProjectRunnerService.RunProject(project);
+            var reply = await tools.GetLastRuntimeErrorAsync(Ct);
+
+            reply.Raised.Should().BeTrue();
+            reply.Module.Should().Be("Module1");
+            reply.Line.Should().Be(3);
+        }
+        finally
+        {
+            Composition.ProjectManager.UnloadProject(project);
+        }
+    }
+
+    [AvaloniaFact]
+    public async Task A_project_the_engine_runs_keeps_its_replies()
+    {
+        Composition.ProjectManager.AddProject(TestHelpers.CreateProject("Invoices"));
+        var tools = Tools();
+
+        (await tools.GetLocalsAsync(ct: Ct)).Error.Should().Contain("then run_project");
+        (await tools.BreakProgramAsync(Ct)).Error.Should().Be("No project is running");
+        (await tools.ContinueProgramAsync(Ct)).Error.Should().Be("Project is not paused");
+        (await tools.StopProjectAsync(Ct)).Error.Should().Be("No project is currently running");
+        (await tools.GetDebugStateAsync(Ct)).Note.Should().BeNull();
+        (await tools.GetWatchesAsync(Ct)).Note.Should().BeNull();
+        (await tools.GetLastRuntimeErrorAsync(Ct)).Note.Should().BeNull();
     }
 
     [AvaloniaFact]

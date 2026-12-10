@@ -56,8 +56,9 @@ its encoding, so the same bytes read differently on a Japanese and a Western Win
 code page cannot read is opened byte for byte instead, with a notice. On a Western machine every byte
 decodes, so that path cannot otherwise be reached there. `--ansi-code-page 932` makes it reachable without
 changing the machine's own settings. A value that is not a code page this platform has a table for stops
-HexIDE starting, with exit code 2, rather than run as this machine and look as though it had worked. That
-includes 65001: what VB6 does on a Windows set to UTF-8 is not settled.
+HexIDE starting, with exit code 2, rather than run as this machine and look as though it had worked. This
+includes 65001, since the provider has no table for it. On Windows set to UTF-8, HexIDE reads VB6 sources in
+the user locale's ANSI code page ([#845](https://github.com/hexide-io/HexIDE/issues/845)).
 
 **`--dpi-unaware` shows the IDE as a 100% display would.** On a display scaled to 150%, HexIDE renders at scale
 1.5, and `take_snapshot` returns 1.5 image pixels for every device-independent one. With this flag Windows tells HexIDE

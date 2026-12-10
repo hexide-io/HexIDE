@@ -43,7 +43,14 @@ public class StartupCompositionTests : CompositionTestBase
         }
         finally { settings.ErrorTrapping = saved; }
     }
+}
 
+/// <summary>
+/// Composes the IDE alone, as the app does when it resolves the initial roots, before the startup hook registers the
+/// provider.
+/// </summary>
+public class IdeStartupCompositionTests : IdeCompositionTestBase
+{
     [AvaloniaFact]
     public void DesignerFactoryUsesRuntimeConstructorAndSharedToolbox()
     {

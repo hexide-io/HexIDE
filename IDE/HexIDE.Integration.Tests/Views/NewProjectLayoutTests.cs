@@ -18,17 +18,18 @@ namespace HexIDE.Integration.Tests.Views;
 
 public class NewProjectLayoutTests
 {
-    private static Window Open()
+    private static Window Open(FileBrowserViewModel? browser = null)
     {
         var app = new App();
         app.LoadMarkup();
         var resources = app.Resources;
         app.Resources = new ResourceDictionary();
+        var localization = Substitute.For<ILocalizationService>();
         var view = new NewProjectView
         {
             DataContext = new NewProjectViewModel(Substitute.For<IWindowManager>(),
                 Substitute.For<IRecentProjectsService>(), Substitute.For<ISettingsService>(),
-                new ProfileService(), Substitute.For<ILocalizationService>()),
+                new ProfileService(), localization, null, browser ?? new FileBrowserViewModel(localization)),
         };
         var window = new DialogWindow
         {
@@ -51,6 +52,39 @@ public class NewProjectLayoutTests
         Dispatcher.UIThread.RunJobs();
         view.Bounds.Size.Should().Be(new Size(470, 400));
         return window;
+    }
+
+    [AvaloniaFact]
+    public void ClickingExistingListsProjects()
+    {
+        var directory = Directory.CreateTempSubdirectory("hexide-new-project-");
+        try
+        {
+            directory.CreateSubdirectory("subfolder");
+            File.WriteAllText(Path.Combine(directory.FullName, "a.vbp"), "");
+            var browser = new FileBrowserViewModel(Substitute.For<ILocalizationService>(), directory.FullName);
+            browser.OfferProjects(["*.vbp"]);
+            var window = Open(browser);
+            try
+            {
+                var tabs = window.GetVisualDescendants().OfType<TabControl>().Single();
+                tabs.SelectedIndex.Should().Be(0);
+                browser.Entries.Should().BeEmpty();
+
+                var existing = (TabItem)tabs.Items[1]!;
+                var point = existing.TranslatePoint(new Rect(existing.Bounds.Size).Center, window)!.Value;
+                window.MouseDown(point, MouseButton.Left);
+                window.MouseUp(point, MouseButton.Left);
+                Dispatcher.UIThread.RunJobs();
+                window.UpdateLayout();
+
+                tabs.SelectedIndex.Should().Be(1);
+                var list = window.GetVisualDescendants().OfType<ListBox>().Single(control => control.IsEffectivelyVisible);
+                list.Items.Cast<FileSystemEntryViewModel>().Select(entry => entry.Name).Should().Equal("subfolder", "a.vbp");
+            }
+            finally { window.Close(); }
+        }
+        finally { directory.Delete(recursive: true); }
     }
 
     [AvaloniaFact]

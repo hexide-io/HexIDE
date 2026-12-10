@@ -93,7 +93,7 @@ public partial class ProjectService : IProjectService
     /// The code page a file without a byte-order mark is read in. The host's, except under test: on a
     /// Western host every byte decodes, so a file the code page cannot read is only reachable by setting it.
     /// </summary>
-    internal Vb6TextEncoding HostAnsi { get; set; } = Vb6TextEncoding.Ansi;
+    internal Vb6TextEncoding HostAnsi { get; set; } = Vb6TextEncoding.Source;
 
     private readonly CodeTrust? trust;
     private readonly OutsideSaveConsent outsideSaves;

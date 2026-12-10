@@ -18,10 +18,10 @@ namespace HexIDE.Tests.DebugAdapter;
 /// What F5 runs: the interpreter or the project's own add-in's default launch, overridden by the user's choice,
 /// and the interpreter again, said so, when a chosen launch is gone.
 /// </summary>
-public class RunWithTests : CompositionTestBase
+public class RunWithTests : IdeCompositionTestBase
 {
     private const string Key = "com.rdcore.hexide/RDCore";
-    private const string ProfileRunner = "rdcore/RDCore";
+    internal const string ProfileRunner = "rdcore/RDCore";
 
     private readonly ConversationLog _log = new();
     private readonly ProjectDefinition _project = TestHelpers.CreateProject("Invoices");
@@ -501,40 +501,6 @@ public class RunWithTests : CompositionTestBase
         _status.Received(2).SetTemporaryMessage(notice, Arg.Any<TimeSpan>());
     }
 
-    [AvaloniaFact]
-    public void An_unavailable_profile_runner_is_visible_after_the_interpreter_starts()
-    {
-        var directory = ResolvedTemp.CreateDirectory("hexide-run-profile-");
-        var previousProfile = Static.Profile;
-        try
-        {
-            File.WriteAllText(Path.Combine(directory, "profile.json"),
-                """{"schemaVersion":1,"id":"custom","defaultRunner":"rdcore/RDCore"}""");
-            Static.Profile = new HexIDE.Profiles.ProfileResolver(directory, directory).Resolve(directory);
-            var project = TestHelpers.CreateProjectWithForm("Invoices");
-            project.StartupForm = project.Forms.Single();
-            Composition.ProjectManager.StartupProject = project;
-            var root = Composition.Root;
-
-            try
-            {
-                root.StartDefaultProjectCommand.Execute(null);
-
-                Composition.ProjectRunnerService.IsRunning.Should().BeTrue();
-                root.StatusBar.Message.Should().Contain(ProfileRunner);
-            }
-            finally
-            {
-                Composition.ProjectRunnerService.EndProject();
-            }
-        }
-        finally
-        {
-            Static.Profile = previousProfile;
-            Directory.Delete(directory, recursive: true);
-        }
-    }
-
     [AvaloniaTheory]
     [InlineData(false)]
     [InlineData(true)]
@@ -759,5 +725,45 @@ public class RunWithTests : CompositionTestBase
 
         changed.Should().Equal(Enumerable.Repeat(nameof(ProjectRunnerService.CanStartDefaultProject), 3),
             "the launch came, was chosen and went");
+    }
+}
+
+/// <summary>
+/// Starts the provider's interpreter to check the notice when the profile's runner is unavailable.
+/// </summary>
+public class RunWithInterpreterTests : CompositionTestBase
+{
+    [AvaloniaFact]
+    public void An_unavailable_profile_runner_is_visible_after_the_interpreter_starts()
+    {
+        var directory = ResolvedTemp.CreateDirectory("hexide-run-profile-");
+        var previousProfile = Static.Profile;
+        try
+        {
+            File.WriteAllText(Path.Combine(directory, "profile.json"),
+                """{"schemaVersion":1,"id":"custom","defaultRunner":"rdcore/RDCore"}""");
+            Static.Profile = new HexIDE.Profiles.ProfileResolver(directory, directory).Resolve(directory);
+            var project = TestHelpers.CreateProjectWithForm("Invoices");
+            project.StartupForm = project.Forms.Single();
+            Composition.ProjectManager.StartupProject = project;
+            var root = Composition.Root;
+
+            try
+            {
+                root.StartDefaultProjectCommand.Execute(null);
+
+                Composition.ProjectRunnerService.IsRunning.Should().BeTrue();
+                root.StatusBar.Message.Should().Contain(RunWithTests.ProfileRunner);
+            }
+            finally
+            {
+                Composition.ProjectRunnerService.EndProject();
+            }
+        }
+        finally
+        {
+            Static.Profile = previousProfile;
+            Directory.Delete(directory, recursive: true);
+        }
     }
 }

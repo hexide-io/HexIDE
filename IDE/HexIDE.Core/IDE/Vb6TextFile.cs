@@ -1,6 +1,8 @@
 using System;
+using System.Globalization;
 using System.IO;
 using System.Linq;
+using System.Runtime.InteropServices;
 using System.Text;
 using System.Threading.Tasks;
 using HexIDE.IO;
@@ -18,14 +20,22 @@ namespace HexIDE.IDE;
 /// With any other code page only for a file whose mark does not match its contents: the mark is kept in
 /// front of whatever code page reads the rest, so the file's bytes survive and its first line still parses.
 /// </param>
-public sealed record Vb6TextEncoding(int CodePage, bool Utf8Bom = false)
+public sealed partial record Vb6TextEncoding(int CodePage, bool Utf8Bom = false)
 {
+    private static readonly int? ProviderCodePage = OperatingSystem.IsWindows()
+        ? CodePagesEncodingProvider.Instance.GetEncoding(0)?.CodePage
+        : null;
+
+    private static readonly Vb6TextEncoding HostSource = new(OperatingSystem.IsWindows()
+        ? SelectSourceCodePage(ProviderCodePage, HasSourceTable(ProviderCodePage) ? null : ReadUserLocaleName())
+        : 1252);
+
     // VB6 uses the Windows ANSI code page, not the console/OEM code page or the UI language.
     // Other hosts have no Windows ACP; use Windows-1252 as the deterministic default there.
-    public static Vb6TextEncoding Ansi { get; private set; } = new(
-        OperatingSystem.IsWindows()
-            ? CodePagesEncodingProvider.Instance.GetEncoding(0)?.CodePage ?? 1252
-            : 1252);
+    public static Vb6TextEncoding Ansi { get; private set; } = new(ProviderCodePage ?? 1252);
+
+    /// <summary>The default code page for VB6 sources. On UTF-8 Windows it follows the user locale (#845).</summary>
+    public static Vb6TextEncoding Source { get; private set; } = HostSource;
 
 #if DEBUG
     /// <summary>
@@ -38,7 +48,17 @@ public sealed record Vb6TextEncoding(int CodePage, bool Utf8Bom = false)
     /// decodes, so the byte-for-byte path and its notice cannot be reached there at all, and a developer on
     /// one has no other way to see them.
     /// </remarks>
-    public static void SimulateHostCodePage(int codePage) => Ansi = new(codePage);
+    public static void SimulateHostCodePage(int codePage)
+    {
+        Ansi = new(codePage);
+        Source = Ansi;
+    }
+
+    internal static void ResetHostCodePage()
+    {
+        Ansi = new(ProviderCodePage ?? 1252);
+        Source = HostSource;
+    }
 #endif
 
     /// <summary>
@@ -48,6 +68,38 @@ public sealed record Vb6TextEncoding(int CodePage, bool Utf8Bom = false)
     /// </summary>
     public static bool HasTable(int codePage) =>
         CodePagesEncodingProvider.Instance.GetEncoding(codePage) is { } table && table.CodePage == codePage;
+
+    private static bool HasSourceTable(int? codePage) =>
+        codePage is int page && page is not (0 or 65001) && HasTable(page);
+
+    internal static int SelectSourceCodePage(int? providerCodePage, string? userLocaleName)
+    {
+        if (providerCodePage is int providerPage && HasSourceTable(providerPage))
+            return providerPage;
+        if (string.IsNullOrEmpty(userLocaleName))
+            return 1252;
+
+        try
+        {
+            var codePage = CultureInfo.GetCultureInfo(userLocaleName).TextInfo.ANSICodePage;
+            return HasSourceTable(codePage) ? codePage : 1252;
+        }
+        catch (CultureNotFoundException)
+        {
+            return 1252;
+        }
+    }
+
+    private static string? ReadUserLocaleName()
+    {
+        var name = new char[85];
+        var length = GetUserDefaultLocaleName(name, name.Length);
+        return length > 0 ? new string(name, 0, length - 1) : null;
+    }
+
+    [LibraryImport("kernel32.dll", StringMarshalling = StringMarshalling.Utf16)]
+    private static partial int GetUserDefaultLocaleName(
+        [Out, MarshalAs(UnmanagedType.LPArray, SizeParamIndex = 1)] char[] localeName, int count);
 
     public static Vb6TextEncoding Utf8 { get; } = new(65001);
     public static Vb6TextEncoding Utf8WithBom { get; } = new(65001, true);
@@ -82,7 +134,7 @@ public static class Vb6TextFile
     public static Vb6TextEncoding DetectEncoding(byte[] bytes, Vb6TextEncoding? fallback = null) =>
         bytes.AsSpan().StartsWith(Utf8Bom)
             ? Vb6TextEncoding.Utf8WithBom
-            : fallback is { Utf8Bom: true } ? fallback with { Utf8Bom = false } : fallback ?? Vb6TextEncoding.Ansi;
+            : fallback is { Utf8Bom: true } ? fallback with { Utf8Bom = false } : fallback ?? Vb6TextEncoding.Source;
 
     public static string Decode(byte[] bytes, Vb6TextEncoding? encoding = null)
     {
@@ -102,7 +154,7 @@ public static class Vb6TextFile
 
     public static byte[] Encode(string content, Vb6TextEncoding? encoding = null)
     {
-        encoding ??= Vb6TextEncoding.Ansi;
+        encoding ??= Vb6TextEncoding.Source;
         var bytes = encoding.GetEncoding().GetBytes(content);
         return encoding.Utf8Bom ? Utf8Bom.Concat(bytes).ToArray() : bytes;
     }
@@ -171,7 +223,7 @@ public static class Vb6TextFile
         if (recorded is not null && TryDecode(bytes, recorded with { Utf8Bom = marked }, out text))
             return (text, recorded with { Utf8Bom = marked }, false);
 
-        var host = (ansi ?? Vb6TextEncoding.Ansi) with { Utf8Bom = marked };
+        var host = (ansi ?? Vb6TextEncoding.Source) with { Utf8Bom = marked };
         if (TryDecode(bytes, host, out text))
             return (text, host, false);
 

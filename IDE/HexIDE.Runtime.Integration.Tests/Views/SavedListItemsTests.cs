@@ -192,7 +192,6 @@ public class SavedListItemsTests
     [AvaloniaFact]
     public async Task Saved_1252_text_keeps_undefined_bytes_as_same_number_characters()
     {
-        var oldPage = Vb6TextEncoding.Ansi.CodePage;
         try
         {
             Vb6TextEncoding.SimulateHostCodePage(1252);
@@ -207,7 +206,7 @@ public class SavedListItemsTests
         }
         finally
         {
-            Vb6TextEncoding.SimulateHostCodePage(oldPage);
+            Vb6TextEncoding.ResetHostCodePage();
         }
     }
 

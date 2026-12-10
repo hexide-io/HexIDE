@@ -11,7 +11,7 @@ namespace HexIDE.Runtime.ProjectElements;
 
 public partial class FormDefinition : INotifyPropertyChanged
 {
-    private Vb6TextEncoding textEncoding = Vb6TextEncoding.Ansi;
+    private Vb6TextEncoding textEncoding = Vb6TextEncoding.Source;
 
     /// <summary>Source encoding retained through saves and path changes.</summary>
     /// <remarks>

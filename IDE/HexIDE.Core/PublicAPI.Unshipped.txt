@@ -843,6 +843,7 @@ static HexIDE.IDE.RunningForm.operator !=(HexIDE.IDE.RunningForm? left, HexIDE.I
 static HexIDE.IDE.RunningForm.operator ==(HexIDE.IDE.RunningForm? left, HexIDE.IDE.RunningForm? right) -> bool
 static HexIDE.IDE.ToolchainBuild.operator !=(HexIDE.IDE.ToolchainBuild? left, HexIDE.IDE.ToolchainBuild? right) -> bool
 static HexIDE.IDE.ToolchainBuild.operator ==(HexIDE.IDE.ToolchainBuild? left, HexIDE.IDE.ToolchainBuild? right) -> bool
+static HexIDE.IDE.Vb6TextEncoding.Source.get -> HexIDE.IDE.Vb6TextEncoding!
 static HexIDE.IDE.VbFileDialogAnswer.operator !=(HexIDE.IDE.VbFileDialogAnswer? left, HexIDE.IDE.VbFileDialogAnswer? right) -> bool
 static HexIDE.IDE.VbFileDialogAnswer.operator ==(HexIDE.IDE.VbFileDialogAnswer? left, HexIDE.IDE.VbFileDialogAnswer? right) -> bool
 static HexIDE.IDE.VbFileDialogRequest.operator !=(HexIDE.IDE.VbFileDialogRequest? left, HexIDE.IDE.VbFileDialogRequest? right) -> bool
