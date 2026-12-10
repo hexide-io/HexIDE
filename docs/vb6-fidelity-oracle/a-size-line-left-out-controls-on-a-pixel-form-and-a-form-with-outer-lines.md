@@ -95,8 +95,8 @@ Two rows from other pages were needed beside them:
 **The probe.** The rig above:
 - **VB6:** VB6.EXE 6.00.9782 (SP6), a fresh vb6.exe for each case, the project loaded from disk.
 - **The guest's screen:** 1920 by 1200 at 96 DPI.
-- **Round 4, cases o1 to o6, p1 and f1:** Shift+F7, a click at screen 237, 256, Ctrl+C, Ctrl+V, then Ctrl+S. A code
-  window from the guest's last session lay over the designer, so the click missed and nothing was pasted. No dialog
+- **Round 4, cases o1 to o6, p1 and f1:** Shift+F7, a click at screen 237, 256, Ctrl+C, Ctrl+V, then Ctrl+S. The click
+  missed: o1's log puts `Command1`, 600 by 360, at screen 168 to 208 across and 213 to 237 down. Nothing was pasted, no dialog
   appeared, and Ctrl+S still rewrote each file, as z4's did above.
 - **Round 5, cases r1 and r2:** only Shift+F7 and Ctrl+S, which also rewrote each file.
 - **What was read:** each saved `.frm`. Nothing was run.
@@ -112,7 +112,7 @@ Two rows from other pages were needed beside them:
 | o5 | `ClientLeft = 60`, `ClientTop = 345`, `Left = 1200`, `Top = 1200`, `Width = 1800`, `Height = 1200` | 1320, 1665, 1560, 615 |
 | o6 | `ClientLeft = 60`, `ClientTop = 345`, `Left = 1200`, `Top = 1200`, `Width = 30000`, `Height = 20000` | 1320, 1665, **28560**, **17415** |
 | o3 | `Height = 5000`, `Left = 1200`, `Top = 1200`, `Width = 8000`, then `ClientHeight = 2010`, `ClientLeft = 60`, `ClientTop = 345`, `ClientWidth = 4800`, `ScaleHeight = 2010`, `ScaleWidth = 4800` | **60, 345, 4800, 2010** |
-| o4 | the same ten lines in alphabetical order, as VB4 and VB5 wrote them | **60, 345, 4800, 2010** |
+| o4 | the same ten lines in alphabetical order | **60, 345, 4800, 2010** |
 
 - **Every save wrote `ScaleWidth` and `ScaleHeight` equal to its client size,** and none kept an outer `Left`, `Top`,
   `Width` or `Height` line.
