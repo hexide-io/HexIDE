@@ -1,7 +1,9 @@
 using HexIDE.Runtime.Serialization;
 using System.Linq;
+using System.Collections.Concurrent;
 using System.Collections.Generic;
 using System.Runtime.CompilerServices;
+using System.Threading;
 using System.Threading.Tasks;
 using Avalonia.Controls;
 using Avalonia.Input;
@@ -929,6 +931,104 @@ public class MainViewViewModelTests : IDisposable
         LayoutManifestJson.Deserialize(json)!.Tools.Single(t => t.Key == "addin:addin:5:owner:output")
             .Should().Be(new ToolLayoutState("addin:addin:5:owner:output", true, DockRegion.Bottom, 0, 0.4));
     }
+
+    [AvaloniaTheory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task QueuedLayoutWrite_CannotOverwriteCloseOrNamedLayoutSave(bool switchLayout)
+    {
+        var state = Substitute.For<IWindowStateService>();
+        var writes = new List<string>();
+        state.When(s => s.SaveLayoutManifestJson(Arg.Any<string>())).Do(call => writes.Add(call.Arg<string>()));
+        var sut = Build(_runnerService, windowState: state);
+        var write = await QueueLayoutSave(sut);
+        if (switchLayout)
+        {
+            sut.NamedLayouts.Save("Debugging", LayoutManifest.Default with
+            {
+                Tools = LayoutManifest.Default.Tools.Select(t => t.Key is "immediate" or "locals" ? t with { Open = true } : t).ToArray(),
+            });
+            sut.SwitchNamedLayout("Debugging");
+        }
+        else
+        {
+            sut.OpenLocalsTool();
+            sut.SaveLayout();
+        }
+        write();
+
+        writes.Select(LayoutHasLocals).Should().Equal(true);
+    }
+
+    [AvaloniaFact]
+    public async Task LayoutWriteInProgress_FinishesBeforeCloseSave()
+    {
+        var state = Substitute.For<IWindowStateService>();
+        var writes = new ConcurrentQueue<string>();
+        using var started = new ManualResetEventSlim();
+        using var release = new ManualResetEventSlim();
+        var token = TestContext.Current.CancellationToken;
+        state.When(s => s.SaveLayoutManifestJson(Arg.Any<string>())).Do(call =>
+        {
+            var json = call.Arg<string>();
+            if (!LayoutHasLocals(json))
+            {
+                started.Set();
+                release.Wait(TimeSpan.FromSeconds(15), token).Should().BeTrue();
+            }
+            writes.Enqueue(json);
+        });
+        var sut = Build(_runnerService, windowState: state);
+        var write = await QueueLayoutSave(sut);
+        var inProgress = Task.Run(write, token);
+        var finishWrite = Task.CompletedTask;
+        try
+        {
+            started.Wait(TimeSpan.FromSeconds(15), token).Should().BeTrue();
+            sut.OpenLocalsTool();
+            finishWrite = Task.Run(async () =>
+            {
+                await Task.Delay(300, token);
+                release.Set();
+            }, token);
+            sut.SaveLayout();
+        }
+        finally
+        {
+            release.Set();
+            await Task.WhenAll(inProgress, finishWrite);
+        }
+
+        writes.Select(LayoutHasLocals).Should().Equal(false, true);
+    }
+
+    [AvaloniaFact]
+    public async Task QueuedLayoutWrite_CannotRestoreResetLayout()
+    {
+        var state = Substitute.For<IWindowStateService>();
+        var writes = new List<string>();
+        state.When(s => s.SaveLayoutManifestJson(Arg.Any<string>())).Do(call => writes.Add(call.Arg<string>()));
+        var sut = Build(_runnerService, windowState: state);
+        var write = await QueueLayoutSave(sut);
+        sut.OpenLocalsTool();
+        sut.ResetWindowLayout();
+        state.Received(1).ResetLayoutManifest();
+        write();
+
+        writes.Should().BeEmpty();
+    }
+
+    private static async Task<Action> QueueLayoutSave(MainViewViewModel sut)
+    {
+        ArrangeDocuments(sut.Layout);
+        var queued = new TaskCompletionSource<Action>(TaskCreationOptions.RunContinuationsAsynchronously);
+        sut.QueueLayoutWrite = write => queued.SetResult(write);
+        sut.OpenImmediateTool();
+        return await queued.Task.WaitAsync(TimeSpan.FromSeconds(15), TestContext.Current.CancellationToken);
+    }
+
+    private static bool LayoutHasLocals(string json) =>
+        LayoutManifestJson.Deserialize(json)!.Tools.Single(t => t.Key == "locals").Open;
 
 
     [AvaloniaTheory]

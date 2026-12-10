@@ -1,3 +1,4 @@
+using System.Buffers.Binary;
 using System.IO;
 using Avalonia.Media.Imaging;
 using HexIDE.Runtime.Serialization;
@@ -28,6 +29,10 @@ internal sealed class PanelPicture : ICSharpProxy, ICSharpPropertyBag
 
     /// <summary>The pixel size a PNG's IHDR declares, for one that doesn't decode (#4967); null for any other picture.</summary>
     private Avalonia.PixelSize? DeclaredSize { get; init; }
+
+    private (short Type, int Width, int Height)? Metafile { get; init; }
+    internal bool IsMetafile => Metafile.HasValue;
+    internal bool IsEnhancedMetafile => Metafile is { Type: 4 };
 
     // The size in a PNG's IHDR, which follows its 8-byte signature as the first chunk: a 4-byte length, "IHDR", then the
     // width and height, big-endian. Null unless the whole chunk is there, 33 bytes in all.
@@ -102,12 +107,17 @@ internal sealed class PanelPicture : ICSharpProxy, ICSharpPropertyBag
         var cursor = kind == FrxImageHelper.FrxBlobKind.Cursor;
         if (cursor && !loadPicture)
             throw new NotImplementedException("Cursor pictures outside LoadPicture are not implemented (#6525)");
-        if (file.AsSpan().StartsWith(new byte[] { 0xd7, 0xcd, 0xc6, 0x9a })
-            || file.AsSpan().StartsWith(new byte[] { 1, 0, 9, 0 })
-            || file.AsSpan().StartsWith(new byte[] { 2, 0, 9, 0 })
-            || (file.Length >= 44 && file.AsSpan().StartsWith(new byte[] { 1, 0, 0, 0 })
-                && file.AsSpan(40, 4).SequenceEqual(" EMF"u8)))
-            throw new NotImplementedException("LoadPicture metafiles are not implemented (#6526)");
+        var placeableWmf = file.AsSpan().StartsWith(new byte[] { 0xd7, 0xcd, 0xc6, 0x9a });
+        var standardWmf = IsStandardWmf(file);
+        var emf = file.Length >= 44 && file.AsSpan().StartsWith(new byte[] { 1, 0, 0, 0 })
+            && file.AsSpan(40, 4).SequenceEqual(" EMF"u8);
+        if (placeableWmf || standardWmf || emf)
+        {
+            if (!loadPicture) throw UnmeasuredMetafile();
+            if (placeableWmf) return LoadPlaceableWmf(file);
+            if (emf) return LoadEmf(file);
+            throw new VBRunTimeException(VBStandardError.InvalidPicture);
+        }
         if (kind is not (FrxImageHelper.FrxBlobKind.Bitmap or FrxImageHelper.FrxBlobKind.Icon
             or FrxImageHelper.FrxBlobKind.Cursor or FrxImageHelper.FrxBlobKind.Jpeg or FrxImageHelper.FrxBlobKind.Gif))
             throw new VBRunTimeException(VBStandardError.InvalidPicture);
@@ -127,6 +137,45 @@ internal sealed class PanelPicture : ICSharpProxy, ICSharpPropertyBag
                 ? new NotImplementedException("A picture this large is not implemented here (#5461)")
                 : new NotImplementedException("This Panel.Picture image is not implemented (#4882)");
         return picture;
+    }
+
+    private static bool IsStandardWmf(ReadOnlySpan<byte> file) =>
+        file.Length >= 4 && file[0] is 1 or 2 && file[1] == 0 && file[2] == 9 && file[3] == 0;
+
+    private static NotImplementedException UnmeasuredMetafile() =>
+        new("This metafile picture layout is not implemented (#6526)");
+
+    private static PanelPicture LoadPlaceableWmf(byte[] file)
+    {
+        if (file.Length < 46 || !IsStandardWmf(file.AsSpan(22))) throw UnmeasuredMetafile();
+        var width = BinaryPrimitives.ReadInt16LittleEndian(file.AsSpan(10)) - BinaryPrimitives.ReadInt16LittleEndian(file.AsSpan(6));
+        var height = BinaryPrimitives.ReadInt16LittleEndian(file.AsSpan(12)) - BinaryPrimitives.ReadInt16LittleEndian(file.AsSpan(8));
+        if (width < 0 || height < 0) throw new VBRunTimeException(VBStandardError.InvalidPicture);
+
+        // VB6 SP6 truncates to whole twips before rounding to HiMetric, even for inch zero and a bad checksum
+        // (oracle PR #6643, W1–W10 and all 86 shipped WMFs).
+        var inch = BinaryPrimitives.ReadUInt16LittleEndian(file.AsSpan(14));
+        var unitsPerInch = inch == 0 ? 1440 : inch;
+        var widthTwips = width * 1440 / unitsPerInch;
+        var heightTwips = height * 1440 / unitsPerInch;
+        if (widthTwips == 0 && heightTwips == 0) throw new VBRunTimeException(VBStandardError.InvalidPicture);
+        if (widthTwips == 0 || heightTwips == 0)
+            throw new NotImplementedException("A WMF with one zero dimension in twips is not implemented (#6526)");
+        static int Himetric(int twips) => (int)Math.Round(twips * 2540d / 1440, MidpointRounding.AwayFromZero);
+        return new PanelPicture(file) { Metafile = (2, Himetric(widthTwips), Himetric(heightTwips)) };
+    }
+
+    private static PanelPicture LoadEmf(byte[] file)
+    {
+        // PR #6643 measured an 88-byte EMR_HEADER without a description. Only rclFrame gives the size.
+        int Read(int offset) => BinaryPrimitives.ReadInt32LittleEndian(file.AsSpan(offset));
+        if (file.Length < 108 || Read(4) != 88 || Read(48) != file.Length || Read(60) != 0)
+            throw UnmeasuredMetafile();
+        var width = (long)Read(32) - Read(24);
+        var height = (long)Read(36) - Read(28);
+        if (width is < int.MinValue or > int.MaxValue || height is < int.MinValue or > int.MaxValue)
+            throw UnmeasuredMetafile();
+        return new PanelPicture(file) { Metafile = (4, (int)width, (int)height) };
     }
 
     // VB6's LoadPicture holds a picture whole at its own depth, and refuses one that needs more than about 1.75 GB before
@@ -253,7 +302,20 @@ internal sealed class PanelPicture : ICSharpProxy, ICSharpPropertyBag
         return stream.ToArray();
     }
 
-    internal Bitmap? Bitmap => bitmap.Value;
+    internal void RefuseMetafileDrawing()
+    {
+        if (IsMetafile)
+            throw new NotImplementedException("Drawing a metafile picture is not implemented (#6526)");
+    }
+
+    internal Bitmap? Bitmap
+    {
+        get
+        {
+            RefuseMetafileDrawing();
+            return bitmap.Value;
+        }
+    }
 
     internal Avalonia.PixelSize? PixelSize => Bitmap?.PixelSize ?? DeclaredSize;
 
@@ -299,6 +361,17 @@ internal sealed class PanelPicture : ICSharpProxy, ICSharpPropertyBag
             || name.Equals("Height", StringComparison.OrdinalIgnoreCase)))
         {
             value = new Vb6Value(0L);
+            return true;
+        }
+        if (Metafile is { } metafile)
+        {
+            if (name.Equals("Type", StringComparison.OrdinalIgnoreCase))
+                value = new Vb6Value(metafile.Type);
+            else if (name.Equals("Width", StringComparison.OrdinalIgnoreCase))
+                value = new Vb6Value((long)metafile.Width);
+            else if (name.Equals("Height", StringComparison.OrdinalIgnoreCase))
+                value = new Vb6Value((long)metafile.Height);
+            else throw new NotImplementedException($"Panel.Picture.{name} is not implemented (#4882)");
             return true;
         }
         if (PixelSize is { } size)

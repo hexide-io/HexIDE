@@ -860,7 +860,7 @@ public class VBLoader
 
     private static double AddedListBoxHeight(VBFont? font)
     {
-        if (ListBoxRowHeights.DefaultHeightTwips(font) is { } height)
+        if (ListBoxRowHeights.DefaultHeightTwips(font, forControlsAdd: true) is { } height)
             return height;
         throw new NotImplementedException(
             $"Controls.Add of a ListBox in {font?.FontFamilyName} {font?.Size} is not implemented: its height follows its font, " +

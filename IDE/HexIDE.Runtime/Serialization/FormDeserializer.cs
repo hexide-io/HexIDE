@@ -945,8 +945,7 @@ public class FormDeserializer
             }
             if (componentClass is RichTextBoxComponentClass)
             {
-                if (!HasPropertyLine(serializedComponent, "Enabled"))
-                    RichTextBoxPersistence.MarkLoadedWithoutEnabled(instance);
+                RichTextBoxPersistence.MarkLoaded(instance, HasPropertyLine(serializedComponent, "Enabled"));
                 try { _ = RichTextBoxPersistence.RtfToWrite(instance); }
                 catch (NotImplementedException ex)
                 {
@@ -1228,7 +1227,7 @@ public class FormDeserializer
     private static void ApplyMissingControlSize(ComponentInstance instance, VBSerializedComponent source, bool recoveredHeight)
     {
         // Sizes in a loaded .frm are twips even inside a pixel PictureBox (#6226).
-        (double Width, double? Height)? defaults = instance.BaseClass switch
+        (double? Width, double? Height)? defaults = instance.BaseClass switch
         {
             CommandButtonComponentClass or TextBoxComponentClass or FrameComponentClass or LabelComponentClass
                 or CheckBoxComponentClass or OptionButtonComponentClass or PictureBoxComponentClass
@@ -1236,20 +1235,29 @@ public class FormDeserializer
             // A checkbox ListBox (Style 1) held other heights (oracle PR #6247); it keeps the existing handling (#6229).
             ListBoxComponentClass when (VBLoader.RawNumber(instance, "Style") ?? 0) == 0 => (1200,
                 VBLoader.RawDouble(instance, "IntegralHeight") == 0 ? 480
-                    : ListBoxRowHeights.DefaultHeightTwips(instance.GetPropertyOrDefault(VBProperties.FontProperty))),
+                    : ListBoxRowHeights.DefaultHeightTwips(instance.GetPropertyOrDefault(VBProperties.FontProperty), forControlsAdd: false)),
             ComboBoxComponentClass when instance.GetPropertyOrDefault(VBProperties.ComboStyleProperty) == VBComboStyle.DropdownCombo => (1200, 315),
             ComboBoxComponentClass when instance.GetPropertyOrDefault(VBProperties.ComboStyleProperty) == VBComboStyle.SimpleCombo => (1200, null),
+            // Oracle PR #6628 (corrected in #6644) measured an omitted Dropdown List Height and both file-system dimensions omitted.
+            ComboBoxComponentClass when ComboBoxComponentClass.IsDropdownList(instance) && UsesMeasuredDefaultControlFont(instance) => (null, 315),
+            DriveListBoxComponentClass or DirListBoxComponentClass or FileListBoxComponentClass
+                when !HasPropertyLine(source, "Width") && !HasPropertyLine(source, "Height") && UsesMeasuredDefaultControlFont(instance) => (1200, 480),
             HScrollBarComponentClass => (1275, 255),
             VScrollBarComponentClass => (255, 1275),
             _ => null,
         };
         if (defaults is not { } size)
             return;
-        if (!HasPropertyLine(source, "Width"))
-            instance.SetProperty(VBProperties.WidthProperty, size.Width * TwipsToPixels);
+        if (size.Width is { } width && !HasPropertyLine(source, "Width"))
+            instance.SetProperty(VBProperties.WidthProperty, width * TwipsToPixels);
         if (size.Height is { } height && (recoveredHeight || !HasPropertyLine(source, "Height")))
             instance.SetProperty(VBProperties.HeightProperty, height * TwipsToPixels);
     }
+
+    private static bool UsesMeasuredDefaultControlFont(ComponentInstance instance) =>
+        instance.GetPropertyOrDefault(VBProperties.FontProperty) is { Weight: VBFont.NormalWeight, Italic: false } font
+        && string.Equals(font.FontFamilyName, VBFont.Default.FontFamilyName, StringComparison.OrdinalIgnoreCase)
+        && font.Size == VBFont.Default.Size;
 
     /// <summary>
     /// Property names this component does not need preserving verbatim, because the model already carries

@@ -278,7 +278,13 @@ public sealed class VBSSTab : Decorator, IVBContainerControl
     }
 
     internal PanelPicture TabPicture(int index) { CheckIndex(index); return pictures[index]; }
-    internal void TabPicture(int index, PanelPicture value) { CheckIndex(index); pictures[index] = value; strip.Refresh(); }
+    internal void TabPicture(int index, PanelPicture value)
+    {
+        CheckIndex(index);
+        value.RefuseMetafileDrawing();
+        pictures[index] = value;
+        strip.Refresh();
+    }
 
     public string Caption(int index) { CheckIndex(index); return captions[index]; }
     public void Caption(int index, string value) { CheckIndex(index); captions[index] = value; strip.Refresh(); }

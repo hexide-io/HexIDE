@@ -381,7 +381,11 @@ public sealed class StatusBarPanel(StatusBarPanels panels) : ICSharpProxy, ICSha
 
     internal void SetPicture(Vb6Value value, bool adding = false)
     {
-        if (value.Value is PanelPicture assigned) picture = assigned;
+        if (value.Value is PanelPicture assigned)
+        {
+            assigned.RefuseMetafileDrawing();
+            picture = assigned;
+        }
         else if (value.Type == Vb6Value.Nothing.Type && value.Value == null) picture = null;
         else if (adding) throw new NotImplementedException("This Panel.Picture assignment is unmeasured (#4882)");
         else throw StatusBarPanels.Error(13);

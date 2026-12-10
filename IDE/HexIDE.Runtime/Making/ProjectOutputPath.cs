@@ -16,8 +16,9 @@ internal static class ProjectOutputPath
         RegexOptions.Multiline | RegexOptions.IgnoreCase | RegexOptions.Compiled);
 
     /// <summary>
-    /// The field that would put the made program outside its folder, and what it holds, or null when the program's name is
-    /// a plain file name (#5622). <c>ExeName32</c> names the program; with none, the project's <c>Name</c> does.
+    /// The field that fails the file-name check, and what it holds, or null when the check passes (#5622).
+    /// <c>ExeName32</c> names the program. Without it the <c>.vbp</c> file names the program, and the guard
+    /// still checks the project's <c>Name</c> (#6647).
     /// </summary>
     /// <remarks>
     /// <c>ExeName32</c> is taken as a file name only. <c>VB6.EXE /make</c> accepts a path there when it builds in place,
@@ -31,8 +32,9 @@ internal static class ProjectOutputPath
             : ConfinedPath.IsFileName(project.Name + ".exe") ? null : ("Name", project.Name);
 
     /// <summary>
-    /// Where the made program goes: the project's folder, or the folder <c>Path32</c> names, and in it the file
-    /// <c>ExeName32</c> names, or the project's name. Ask <see cref="RefusedName"/> first: this throws for a name it refuses.
+    /// The made program's path. With <c>ExeName32</c>, the file goes beside the project or in the folder <c>Path32</c> names.
+    /// Without it, the <c>.vbp</c> file's stem with <c>.exe</c> goes beside the project. Ask <see cref="RefusedName"/>
+    /// first. This throws if the output name fails confinement.
     /// </summary>
     internal static string OutputExePath(ProjectDefinition project)
     {
@@ -52,14 +54,14 @@ internal static class ProjectOutputPath
                 break;
             }
         }
-        var fileName = name ?? project.Name + ".exe";
+        var fileName = name ?? Path.GetFileNameWithoutExtension(project.AbsolutePath!) + ".exe";
         return ConfinedPath.Join(directory, fileName)
                ?? throw new InvalidOperationException(
                    $"{project.Name}'s program would be written outside {directory}: \"{fileName}\" isn't a file name.");
     }
 
-    // The compiled EXE's file name: a .vbp may specify ExeName32="Foo.exe"; otherwise VB6 names the
-    // output after the project. ExeName32 is a top-level .vbp key, preserved verbatim among the unparsed
+    // A .vbp may specify ExeName32="Foo.exe". Otherwise VB6 names the output after the .vbp file (#6647).
+    // ExeName32 is a top-level .vbp key, preserved verbatim among the unparsed
     // lines (and, defensively, scanned in the preserved section tail too).
     private static string? ResolveOutputExeName(ProjectDefinition project)
     {

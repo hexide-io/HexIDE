@@ -83,6 +83,33 @@ public class MakeProjectGroupTests : IDisposable
         await windows.DidNotReceiveWithAnyArgs().SaveFilePickerAsync(default!);
     }
 
+    // VB6 output naming measured in #6647 and oracle PR #6650.
+    [Theory]
+    [InlineData(null, "P.exe")]
+    [InlineData("Made.exe", "Made.exe")]
+    public void Output_path_uses_ExeName32_or_the_project_files_name(string? exeName32, string expected)
+    {
+        var project = new ProjectDefinition(VBProjectType.EXE, "Pnm") { AbsolutePath = Path.Join(root, "P.vbp") };
+        if (exeName32 is not null)
+            project.UnknownPreSectionLines.Add((0, $"ExeName32=\"{exeName32}\""));
+
+        ProjectOutputPath.OutputExePath(project).Should().Be(Path.Join(root, expected));
+    }
+
+    [Fact]
+    public async Task Default_options_use_the_project_files_name_for_both_program_and_archive()
+    {
+        projects[0].Name = "Pnm";
+        projects[0].UnknownPreSectionLines.Clear();
+
+        await service.MakeProjectGroup();
+
+        File.ReadAllText(Path.Join(root, "P1", "P1.exe")).Should().Be("runner");
+        using var archive = ZipFile.OpenRead(Path.Join(root, "P1", "P1.dll"));
+        archive.GetEntry("P1.vbp").Should().NotBeNull();
+        File.Exists(Path.Join(root, "P1", "Pnm.exe")).Should().BeFalse();
+    }
+
     [Fact]
     public async Task Nondefault_options_ask_for_each_project_in_order_in_its_folder()
     {

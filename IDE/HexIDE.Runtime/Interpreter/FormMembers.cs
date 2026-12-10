@@ -203,6 +203,12 @@ internal static class FormMembers
 
     internal static bool IsIconProperty(string name) => IsIcon(name) || IsMouseIcon(name);
 
+    internal static void RefuseMetafilePicture(string name, Vb6Value value)
+    {
+        if (name.Equals("Picture", StringComparison.OrdinalIgnoreCase) && value.Value is PanelPicture picture)
+            picture.RefuseMetafileDrawing();
+    }
+
     internal static void WriteIconProperty(VbObject form, string name, Vb6Value value, bool directMouseIconOperand = false)
     {
         if (IsMouseIcon(name))

@@ -680,7 +680,7 @@ PNG, empty files and unknown content SHALL raise trappable 481, `Invalid picture
 Missing files in existing folders SHALL raise 53, missing folders 76 and directory paths 75, with descriptions
 `File not found: '<path>'`, `Path not found: '<path>'` and `Path/File access error: '<path>'` respectively.
 The description SHALL preserve the passed path; relative-path spelling remains unmeasured.
-Metafiles SHALL refuse as not implemented (#6526). Recognised but undecodable images and other I/O failures
+Recognised but undecodable images and other I/O failures
 SHALL retain their not-implemented refusals. No-argument clearing and other argument refusals remain unchanged.
 An empty Picture SHALL report Integer Type 0 and Long Width and Height 0, as measured in
 [#992](../../../docs/vb6-fidelity-oracle/loadpicture-file-kinds-and-file-errors.md#an-empty-picture-and-what-savepicture-writes-2026-11-21-992-sp6).
@@ -701,6 +701,32 @@ For CUR files, `LoadPicture` SHALL take the first 32×32 directory entry, or the
 cursor images, cursor pictures in saved records other than a form's `MouseIcon`, and `SavePicture` of a
 cursor picture SHALL refuse as not implemented (#6525). So SHALL a selected 1-bit image shorter than its
 header says, where VB6's answer is unmeasured. An animated cursor file SHALL raise trappable 481.
+
+For metafiles, `LoadPicture` SHALL retain the file bytes and expose the Integer Type and Long HiMetric
+Width and Height measured in [PR #6643](https://github.com/hexide-io/HexIDE/pull/6643) for #6526.
+
+#### Scenario: A placeable WMF supplies a bounding box and inch
+
+- **WHEN** a placeable WMF loads
+- **THEN** it has Type 2 and each bounding-box extent is converted to whole twips by truncation using the
+  header's inch, with inch 0 treated as 1440
+- **AND** the twip extents convert to HiMetric with halves rounded away from zero
+- **AND** the checksum is ignored
+- **AND** a reversed box, two zero-twip dimensions or a WMF without a placeable header raises 481
+- **AND** a box with just one zero-twip dimension refuses as not implemented (#6526)
+
+#### Scenario: An EMF supplies a frame
+
+- **WHEN** an EMF in the measured header layout loads
+- **THEN** it has Type 4 and its dimensions are the right minus the left and the bottom minus the top,
+  including zero and negative results
+
+#### Scenario: A program assigns a metafile to a picture property
+
+- **WHEN** the target is a PictureBox's DragIcon or a form's Icon or MouseIcon
+- **THEN** it raises 380 and preserves the previous picture
+- **WHEN** the target is a PictureBox's, Image's or form's Picture
+- **THEN** it refuses to draw the metafile before replacing the previous picture (#6526)
 
 A form's saved `MouseIcon` SHALL read an ICO or CUR held whole in a length-prefixed StdPicture record
 using the `LoadPicture` decoding path (#6489, [VB6 SP6 measurements in PR #6524](https://github.com/hexide-io/HexIDE/pull/6524)).
@@ -1589,7 +1615,7 @@ RTF output, single-line TextRTF and selection paragraph insertion SHALL refuse.
 
 #### Scenario: Save a RichTextBox form
 - **WHEN** the recorded RichTextBox form is saved
-- **THEN** extents are recomputed and own properties follow the measured order, with TextRTF always written and Enabled written unless the box was loaded without it
+- **THEN** extents are recomputed and own properties follow the measured order, with TextRTF always written
 - **AND** handwritten Locked is ignored; ReadOnly is the persisted spelling
 - **AND** TextRTF is a dollar-prefixed companion citation of a four-byte little-endian length and RTF bytes without a terminator
 
@@ -1598,13 +1624,14 @@ RTF output, single-line TextRTF and selection paragraph insertion SHALL refuse.
 - **THEN** the saved block SHALL write MouseIcon after TextRTF and before any Font block
 - **AND** the companion SHALL carry the MouseIcon record unchanged after the TextRTF record ([oracle PR #6577](https://github.com/hexide-io/HexIDE/pull/6577))
 
-#### Scenario: Re-save a RichTextBox loaded without Enabled
-- **WHEN** a form is saved with a RichTextBox loaded from a block that omitted Enabled
-- **THEN** the saved block omits Enabled, preserving the source file's choice ([#6384](https://github.com/hexide-io/HexIDE/issues/6384))
+#### Scenario: Re-save a RichTextBox loaded from a form
+- **WHEN** a form is saved with a RichTextBox that was loaded from a saved block
+- **THEN** the saved block keeps its Enabled line as read, including its absence ([#6384](https://github.com/hexide-io/HexIDE/issues/6384))
 
 #### Scenario: Save a pasted RichTextBox
 - **WHEN** a form is saved with a RichTextBox pasted from a copy or cut
-- **THEN** the pasted block writes the source's Enabled value, or True if the source block had no Enabled line ([#6384](https://github.com/hexide-io/HexIDE/issues/6384))
+- **THEN** the pasted block omits Enabled if the source line reads as `-1`, as measured in cases e2 and e4 ([oracle PR #6625](https://github.com/hexide-io/HexIDE/pull/6625), [oracle PR #6641](https://github.com/hexide-io/HexIDE/pull/6641))
+- **AND** the pasted block writes `Enabled = -1 'True` if the source block had no Enabled line, and otherwise writes any other carried Enabled value ([#6384](https://github.com/hexide-io/HexIDE/issues/6384))
 
 #### Scenario: Load single-line text
 - **WHEN** a saved RichTextBox has MultiLine False and TextRTF containing several paragraphs
@@ -1621,6 +1648,7 @@ RTF edits with a nonzero MaxLength SHALL refuse until their truncation semantics
 #### Scenario: Place a RichTextBox
 - **WHEN** a developer places a RichTextBox from the toolbox
 - **THEN** its form declares RICHTX32.OCX, its size is 1500 by 750 twips, and its RTF contains its own name as text
+- **AND** saving the form writes `Enabled = -1 'True` for that box ([#6384](https://github.com/hexide-io/HexIDE/issues/6384))
 
 ### Requirement: RichTextBox typing and character drawing
 
@@ -3902,7 +3930,8 @@ implementation scope: [#5065](https://github.com/hexide-io/HexIDE/issues/5065).
 The interpreter SHALL execute positional and named `SavePicture Picture, FileName` statements for the
 VB6 SP6 layouts recorded in [#992](https://github.com/hexide-io/HexIDE/issues/992#issuecomment-7094565387).
 The picture SHALL choose the output format regardless of the destination extension. Unmeasured picture
-layouts, conversions and unmeasured write failures SHALL raise a not-implemented refusal naming #992.
+layouts, conversions and unmeasured write failures SHALL raise a not-implemented refusal naming #992,
+with the WMF refusal tracked under #6526.
 
 #### Scenario: Saving a bitmap or JPEG
 - **WHEN** SavePicture receives an uncompressed bottom-up 8-, 24- or 32-bit BMP with a 40-byte DIB header and a full 256-entry table for 8-bit
@@ -3921,6 +3950,12 @@ layouts, conversions and unmeasured write failures SHALL raise a not-implemented
 - **WHEN** the source is an icon containing one 32 by 32 image
 - **THEN** SavePicture writes its bytes with the directory entry's reserved byte cleared
 - **AND** selecting one image while loading a multi-image icon does not make that source a supported save layout
+
+#### Scenario: Saving a metafile
+- **WHEN** SavePicture receives an EMF loaded in the measured layout
+- **THEN** it writes the original bytes as measured in [PR #6643](https://github.com/hexide-io/HexIDE/pull/6643)
+- **WHEN** it receives a WMF
+- **THEN** it refuses before writing the destination (#6526)
 
 #### Scenario: Empty picture and missing folder
 - **WHEN** an empty picture is saved
