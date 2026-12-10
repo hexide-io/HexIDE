@@ -93,6 +93,8 @@ internal static class ProjectSmokeRunner
             process.Kill(entireProcessTree: true);
     };
 
+    internal static Action<string> DeleteMarker { get; set; } = File.Delete;
+
     // The worker's marker files beside the result, each written once (#4774): the startup is a form; its window opened; a
     // Timer armed; a Timer event finished; Sub Main entered (#4863).
     internal const string StartupFormMarker = ".form";
@@ -201,8 +203,31 @@ internal static class ProjectSmokeRunner
             }
             finally
             {
+                var retryBudget = TimeSpan.FromSeconds(2);
+                var retryDelay = TimeSpan.FromMilliseconds(20);
+                var deleteClock = Stopwatch.StartNew();
                 foreach (var marker in new[] { result, ready, started, form, shown, armed, ticked, main })
-                    File.Delete(marker);
+                {
+                    while (true)
+                    {
+                        try
+                        {
+                            DeleteMarker(marker);
+                            break;
+                        }
+                        catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
+                        {
+                            if (deleteClock.Elapsed + retryDelay < retryBudget)
+                            {
+                                await Task.Delay(retryDelay, CancellationToken.None);
+                                if (deleteClock.Elapsed < retryBudget)
+                                    continue;
+                            }
+                            cleanupNotes.Add($"Could not delete {Path.GetFileName(marker)}. {exception.Message}");
+                            break;
+                        }
+                    }
+                }
             }
         }
 
@@ -234,13 +259,15 @@ internal static class ProjectSmokeRunner
             bool Ended() => process.HasExited || File.Exists(result);
             // A startup form is watched from when its window opens. Building it and running its Load can take longer
             // than the window on a cold runner, and a Timer that Load sets going arms only then (#4774). A Load that
-            // never ends is given up on at showSeconds, and reported as running to the time limit, as it was.
+            // never ends is given up on at showSeconds, and reported as did not show (#6532).
             if (File.Exists(form))
             {
                 while (!Ended() && !File.Exists(shown) && clock.Elapsed < TimeSpan.FromSeconds(showSeconds))
                     await Task.Delay(20, CancellationToken.None);
                 if (File.Exists(shown))
                     clock.Restart();
+                else if (!Ended())
+                    return new("did not show", Watched());
             }
             else
             {
@@ -249,6 +276,8 @@ internal static class ProjectSmokeRunner
                     await Task.Delay(20, CancellationToken.None);
                 if (File.Exists(main))
                     clock.Restart();
+                else if (!Ended())
+                    return new("Sub Main did not start", Watched());
             }
             while (!Ended() && clock.Elapsed < TimeSpan.FromSeconds(startupSeconds))
                 await Task.Delay(20, CancellationToken.None);

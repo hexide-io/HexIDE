@@ -188,6 +188,11 @@ answers. A header the grammar can read stays in the tree, and no file in the cor
 Designer picture references such as `"Form1.frx":A000` parse in the form header, including letter-led offsets
 of four or more hexadecimal digits. Colons still separate statements in code. [#6382](https://github.com/hexide-io/HexIDE/issues/6382).
 
+The form header parser accepts menu `Shortcut` values such as `^{F9}`. A key name can be braced on its own,
+or one or more `^`, `+` and `%` modifiers can precede a braced or bare key name.
+See [#6542](https://github.com/hexide-io/HexIDE/issues/6542) and the
+[measured VB6 save spellings](vb6-fidelity-oracle/what-vb6-writes-for-a-menu-in-a-frm.md).
+
 Option lines directly before a malformed first procedure no longer make the module-level prediction
 fail with an empty procedure tree (#939). That procedure and its symbol survive, with the same syntax
 diagnostics as without the Option lines. Recovery inside the procedure is still partial, as the statement-level

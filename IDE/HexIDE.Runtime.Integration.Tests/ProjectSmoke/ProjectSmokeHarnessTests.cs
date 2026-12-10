@@ -21,6 +21,8 @@ public class ProjectSmokeHarnessTests : IDisposable
     [Theory]
     [InlineData("ran to completion", "made", false)]
     [InlineData("ran to the time limit", "refused", false)]
+    [InlineData("did not show", "made", false)]
+    [InlineData("Sub Main did not start", "made", false)]
     [InlineData("timer did not fire", "made", false)]
     [InlineData("crashed", "made", true)]
     [InlineData("refused", "crashed", true)]

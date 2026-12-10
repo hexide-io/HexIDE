@@ -179,6 +179,58 @@ public class ProjectSmokeRunnerTests
         }
     }
 
+    [Theory]
+    [InlineData(typeof(UnauthorizedAccessException), false)]
+    [InlineData(typeof(IOException), false)]
+    [InlineData(typeof(UnauthorizedAccessException), true)]
+    [InlineData(typeof(IOException), true)]
+    public async Task A_held_marker_keeps_the_reported_startup_result(Type exceptionType, bool heldThroughout)
+    {
+        var directory = Directory.CreateTempSubdirectory("hexide-startup-marker-").FullName;
+        var delete = ProjectSmokeRunner.DeleteMarker;
+        const string message = "Marker is held.";
+        Exception failure = exceptionType == typeof(UnauthorizedAccessException)
+            ? new UnauthorizedAccessException(message) : new IOException(message);
+        var readyAttempts = 0;
+        var deleted = new List<string>();
+        try
+        {
+            var project = WriteSubMainProject(directory, "");
+            ProjectSmokeRunner.DeleteMarker = path =>
+            {
+                if (path.EndsWith(".smoke-result.json.ready", StringComparison.Ordinal))
+                {
+                    readyAttempts++;
+                    if (heldThroughout || readyAttempts <= 2)
+                        throw failure;
+                }
+                File.Delete(path);
+                deleted.Add(Path.GetFileName(path));
+            };
+            var result = await ProjectSmokeHarness.Check(directory, project,
+                _ => Task.FromResult<Func<Task<string?>>>(() => Task.FromResult<string?>(null)),
+                run: path => ProjectSmokeRunner.Run(path, startupSeconds: 30));
+
+            result.Run.Status.Should().Be("ran to completion", result.Run.Detail);
+            deleted.Should().Contain("Test.vbp.smoke-result.json.main");
+            if (heldThroughout)
+            {
+                readyAttempts.Should().BeGreaterThan(1);
+                result.Run.Detail.Should().Contain($"Could not delete Test.vbp.smoke-result.json.ready. {message}");
+            }
+            else
+            {
+                readyAttempts.Should().Be(3);
+                (result.Run.Detail ?? "").Should().NotContain("Could not delete");
+            }
+        }
+        finally
+        {
+            ProjectSmokeRunner.DeleteMarker = delete;
+            Directory.Delete(directory, true);
+        }
+    }
+
     [Fact]
     public async Task A_surviving_worker_cannot_hold_cleanup_open()
     {
@@ -221,17 +273,22 @@ public class ProjectSmokeRunnerTests
 
     // #4863: preparation after .ready must not spend Sub Main's window. Err.Raise 5 is measured in
     // docs/vb6-fidelity-oracle/when-err-is-cleared-and-what-a-running-handler-traps.md (#877).
+    // #5697: 30 seconds for the crash result mitigates the late report. The four-second delay in the Do loop
+    // row carries #4863's check that the watch waits for Main to start.
     [Theory]
-    [InlineData("Err.Raise 5", 4000, "crashed", "Run-time error '5'")]
-    [InlineData("Do\r\nLoop", 0, "ran to the time limit", "Sub Main started.")]
+    [InlineData("Err.Raise 5", 4000, 30, 30, "crashed", "Run-time error '5'")]
+    [InlineData("Do\r\nLoop", 0, 3, 30, "ran to the time limit", "Sub Main started.")]
+    [InlineData("Do\r\nLoop", 4000, 3, 30, "ran to the time limit", "Sub Main started.")]
+    [InlineData("Do\r\nLoop", 30000, 3, 2, "Sub Main did not start", "Sub Main did not start within 2 seconds.")]
     public async Task Sub_Main_is_watched_from_when_it_starts(string code, int preparationDelayMilliseconds,
-        string expected, string detail)
+        int startupSeconds, int showSeconds, string expected, string detail)
     {
         var directory = Directory.CreateTempSubdirectory("hexide-startup-main-").FullName;
         try
         {
             var project = WriteSubMainProject(directory, code);
-            var result = await ProjectSmokeRunner.Run(project, preparationDelayMilliseconds: preparationDelayMilliseconds);
+            var result = await ProjectSmokeRunner.Run(project, startupSeconds, showSeconds,
+                preparationDelayMilliseconds: preparationDelayMilliseconds);
             result.Status.Should().Be(expected, result.Detail);
             result.Detail.Should().Contain(detail);
         }
@@ -252,7 +309,7 @@ public class ProjectSmokeRunnerTests
         "crashed", null)]
     [InlineData(true, "Timer1.Interval = 60000", "Err.Raise 5", "timer did not fire",
         "the startup form showed; a Timer armed; none of its events finished within 5 seconds of the form showing.")]
-    [InlineData(true, "Do\r\nLoop", "Err.Raise 5", "ran to the time limit", "the startup form did not show within 5 seconds.")]
+    [InlineData(true, "Do\r\nLoop", "Err.Raise 5", "did not show", "the startup form did not show within 5 seconds.")]
     [InlineData(true, "Timer1.Interval = 100", null, "ran to the time limit", "the startup form showed.")]
     public async Task A_startup_Timer_is_watched_until_one_of_its_events_finishes(bool savedEnabled, string load, string? tick,
         string expected, string? watched)
