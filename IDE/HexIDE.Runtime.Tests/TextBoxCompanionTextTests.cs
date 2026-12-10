@@ -172,7 +172,9 @@ public class TextBoxCompanionTextTests
         var source = File.ReadAllText(Fixture).Replace(Citation, marker + Citation);
         var form = Load(source, Convert.FromHexString(hex));
 
-        Box(form).GetPropertyOrDefault(VBProperties.TextProperty).Should().Be(marker + Citation);
+        var box = Box(form);
+        box.TryGetBoxedProperty(VBProperties.TextProperty, out _).Should().BeFalse();
+        box.GetPropertyOrDefault(FormDeserializer.UnreadableCompanionPropertiesProperty).Should().Equal("Text");
         form.CanSaveFaithfully.Should().BeFalse();
         form.UnfaithfulSaveCauses.Should().HaveFlag(UnfaithfulSaveCause.UnreproducibleBinaryContent);
     }

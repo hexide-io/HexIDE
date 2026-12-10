@@ -113,6 +113,68 @@ public class UncreatableControlTests
         }
     }
 
+    private static ProjectDefinition ProjectWithCompanion(string type, string properties, string record)
+    {
+        var source = Form("Form1", $"   Begin VB.{type} Ctl1\r\n" + properties
+            + "      Height = 375\r\n      Width = 1215\r\n   End\r\n");
+        var project = new ProjectDefinition(VBProjectType.EXE, "P");
+        var blobs = FrxDeserializer.Read(Convert.FromHexString(record), source);
+        project.AddForm(new FormDeserializer().Deserialize(project, source, NullSink.Instance, blobs)!);
+        return project;
+    }
+
+    // The unreadable property cases in #6731. These are HexIDE load refusals.
+    [AvaloniaTheory]
+    [InlineData("TextBox", "Text", "$", "040000006162E963")]
+    [InlineData("CommandButton", "ToolTipText", "$", "0600000061620D0A6364")]
+    [InlineData("ComboBox", "Text", "$", "0600000061620D0A6364")]
+    [InlineData("Label", "Caption", "", "0661620D0A6364")]
+    [InlineData("Label", "Tag", "", "0661620D0A6364")]
+    public void A_made_program_refuses_an_unreadable_companion_property(
+        string type, string property, string marker, string record)
+    {
+        var project = ProjectWithCompanion(type, $"      {property} = {marker}\"Form1.frx\":0000\r\n", record);
+        using var cancel = new CancellationTokenSource();
+        try
+        {
+            Action start = () => _ = VBLoader.RunMadeProgram(project, cancel.Token, out _);
+
+            start.Should().Throw<NotImplementedException>()
+                .WithMessage($"HexIDE can't read Ctl1's {property} from the form's .frx file (#6731).");
+        }
+        finally
+        {
+            cancel.Cancel();
+            Pump();
+        }
+    }
+
+    // The two carried Label rows in #6731, and a Dropdown List, which ignores saved Text (VB6 oracle #926).
+    [AvaloniaTheory]
+    [InlineData("Label", "Caption")]
+    [InlineData("Label", "Tag")]
+    [InlineData("ComboBox", "Text", "      Style = 2\r\n")]
+    public void A_made_program_runs_with_a_carried_or_ignored_companion_property(
+        string type, string property, string otherProperties = "")
+    {
+        var project = ProjectWithCompanion(type, $"      {property} = $\"Form1.frx\":0000\r\n" + otherProperties,
+            "0600000061620D0A6364");
+        using var cancel = new CancellationTokenSource();
+        try
+        {
+            var run = VBLoader.RunMadeProgram(project, cancel.Token, out var window);
+            Pump();
+
+            window.Should().NotBeNull();
+            run.IsFaulted.Should().BeFalse();
+        }
+        finally
+        {
+            cancel.Cancel();
+            Pump();
+        }
+    }
+
     [AvaloniaFact]
     public void Every_control_a_block_holds_is_named_even_one_HexIDE_models()
     {
