@@ -579,3 +579,22 @@ each project and folder, and the developer SHALL be able to forget it there, aft
 - **WHEN** the developer forgets a project's program folder in Tools > Options > Outside project folders and chooses OK
 - **THEN** the next Make with VB6 and the next Run with VB6 there ask again, in the same session, and other folders' answers stay kept
 - **AND** listing or forgetting it asks that folder's computer nothing
+
+### Requirement: Run with VB6 SHALL start only a program its build has just written
+Run with VB6 SHALL start a program only if a build that succeeded changed it: at the path the build watched, readable,
+and either new or with different bytes from just before VB6 started (#6666). Otherwise it SHALL say so and start
+nothing. A write time SHALL play no part, and equal bytes, or earlier bytes that couldn't be read, SHALL be refused. An
+ActiveX DLL or ActiveX control project SHALL be refused before building, since its build makes no program (#6654).
+
+#### Scenario: A program planted beside an ActiveX DLL project
+- **WHEN** an ActiveX DLL project `Q.vbp` arrives with a `Q.exe` beside it, dated after any build could run, and Run with VB6 is chosen
+- **THEN** it says the project makes no program to run, and builds and starts nothing
+- **AND** that holds whatever the file is: VB6 names the DLL's program `Q.dll` (oracle PR #6650)
+
+#### Scenario: A build that leaves the program as it was
+- **WHEN** a Standard EXE's build reports success but leaves the file at the program's path with the bytes it had before
+- **THEN** Run with VB6 says it couldn't confirm the build wrote the program, starts nothing, and records nothing as its last build
+
+#### Scenario: Running again after a rebuild
+- **WHEN** Run with VB6 builds a project whose program it built before, and the build writes it again
+- **THEN** it starts the new program, since a rebuild of the same source gives different bytes, natively and as p-code (oracle PR #6692)
