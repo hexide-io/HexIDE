@@ -1,4 +1,5 @@
 using System;
+using System.Diagnostics;
 using System.IO;
 using System.Threading.Tasks;
 using Avalonia;
@@ -25,7 +26,8 @@ public class WindowStatePersistenceTests
             window.Position = new PixelPoint(0, 0);
             window.Width = 860;
             window.Height = 640;
-            await Task.Delay(700, TestContext.Current.CancellationToken);
+            await WaitUntil(() => settings.Window == new WindowData("Normal", 0, 0, 860, 640),
+                "the settled normal bounds should be saved");
             settings.Window.Should().Be(new WindowData("Normal", 0, 0, 860, 640));
         });
     }
@@ -39,7 +41,8 @@ public class WindowStatePersistenceTests
             window.Position = new PixelPoint(-11, -11);
             window.Width = 1280;
             window.Height = 649;
-            await Task.Delay(700, TestContext.Current.CancellationToken);
+            await WaitUntil(() => window.WindowState == WindowState.Maximized && window.ClientSize == new Size(1280, 649),
+                "the maximized window should reach its new size before saving");
             service.SaveWindowState(window);
             settings.Window.Should().Be(new WindowData("Maximized", 120, 80, 800, 600));
         });
@@ -51,7 +54,8 @@ public class WindowStatePersistenceTests
         await Check(async (window, settings, path, service) =>
         {
             window.Position = new PixelPoint(240, 160);
-            await Task.Delay(700, TestContext.Current.CancellationToken);
+            await WaitUntil(() => new SettingsService(path).Window == new WindowData("Normal", 240, 160, 800, 600),
+                "the moved bounds should be saved to disk");
             new SettingsService(path).Window.Should()
                 .Be(new WindowData("Normal", 240, 160, 800, 600));
         });
@@ -65,7 +69,8 @@ public class WindowStatePersistenceTests
             window.SetRenderScaling(1.5);
             settings.Window = new WindowData("Maximized", 240, 160, 860, 640);
             service.RestoreWindowState(window);
-            await Task.Delay(700, TestContext.Current.CancellationToken);
+            await WaitUntil(() => window.WindowState == WindowState.Maximized,
+                "the restored window should maximize");
             window.WindowState.Should().Be(WindowState.Maximized);
             (window.Width, window.Height, window.Position).Should().Be((860, 640, new PixelPoint(240, 160)));
         });
@@ -88,7 +93,8 @@ public class WindowStatePersistenceTests
             await Dispatcher.UIThread.InvokeAsync(() => window.WindowState = WindowState.Maximized,
                 DispatcherPriority.Background);
             resizedWhileNormal.Should().BeTrue();
-            await Task.Delay(700, TestContext.Current.CancellationToken);
+            await WaitUntil(() => new SettingsService(path).Window == new WindowData("Maximized", 120, 80, 800, 600),
+                "maximizing should save the normal bounds to disk");
             new SettingsService(path).Window.Should()
                 .Be(new WindowData("Maximized", 120, 80, 800, 600));
         });
@@ -109,14 +115,16 @@ public class WindowStatePersistenceTests
             settings.Window = new WindowData("Maximized", 240, 160, 860, 640);
             service.RestoreWindowState(window);
             service.TrackWindowState(window);
-            await Task.Delay(700, TestContext.Current.CancellationToken);
+            await WaitUntil(() => sizeAtMaximize.HasValue,
+                "the maximize request should capture the client size");
             // Headless has no native restore rectangle: observe the client size at the maximize request.
             sizeAtMaximize.Should().Be(new Size(860, 640));
             settings.Window.Should().Be(new WindowData("Maximized", 240, 160, 860, 640));
             window.WindowState = WindowState.Normal;
             window.UpdateLayout();
             window.ClientSize.Should().Be(new Size(860, 640));
-            await Task.Delay(700, TestContext.Current.CancellationToken);
+            await WaitUntil(() => new SettingsService(path).Window == new WindowData("Normal", 240, 160, 860, 640),
+                "the unmaximized bounds should be saved to disk");
             new SettingsService(path).Window.Should()
                 .Be(new WindowData("Normal", 240, 160, 860, 640));
         }, track: false);
@@ -149,7 +157,8 @@ public class WindowStatePersistenceTests
             window.MinHeight = 480;
             settings.Window = fresh ? WindowData.Default : new WindowData("Maximized", x, y, width, height);
             service.RestoreWindowState(window, new PixelRect(0, 0, 1920, 1080), 1.5);
-            await Task.Delay(700, TestContext.Current.CancellationToken);
+            await WaitUntil(() => window.WindowState == WindowState.Maximized,
+                "the restored window should maximize");
             window.WindowState.Should().Be(WindowState.Maximized);
             window.WindowState = WindowState.Normal;
             window.UpdateLayout();
@@ -179,6 +188,17 @@ public class WindowStatePersistenceTests
                 (window.Position.Y + (window.Height + 32) * 1.5).Should().Be(1008);
             return Task.CompletedTask;
         }, track: false);
+    }
+
+    private static async Task WaitUntil(Func<bool> condition, string what)
+    {
+        var deadline = Stopwatch.StartNew();
+        while (deadline.Elapsed < TimeSpan.FromSeconds(10))
+        {
+            if (condition()) return;
+            await Task.Delay(10, TestContext.Current.CancellationToken);
+        }
+        condition().Should().BeTrue(what);
     }
 
     private static async Task Check(Func<Window, SettingsService, string, WindowStateService, Task> check, bool track = true)
