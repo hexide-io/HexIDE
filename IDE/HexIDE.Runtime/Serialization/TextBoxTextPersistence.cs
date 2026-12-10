@@ -31,8 +31,8 @@ internal static class TextBoxTextPersistence
 
     internal static byte[]? Encode(string text, bool multiLine)
     {
-        if (text.Length < (multiLine ? 1 : SingleLineCompanionThreshold)
-            || text.Length > ushort.MaxValue || !Ascii.IsValid(text))
+        if (text.Length == 0 || text.Length > ushort.MaxValue || !Ascii.IsValid(text)
+            || (!multiLine && text.Length < SingleLineCompanionThreshold && !text.AsSpan().ContainsAny('\r', '\n')))
             return null;
 
         var prefixLength = !multiLine ? 4 : text.Length < ExtendedLengthMarker ? 1 : 3;
