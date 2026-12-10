@@ -1476,12 +1476,19 @@ On a twips `VB.Form` without outer geometry, the reader and writer SHALL supply 
 intrinsic defaults for omitted `Width` or `Height` lines in twips, including within scaled containers.
 For a Dropdown List ComboBox in MS Sans Serif 8.25 at normal weight without italics, they SHALL supply an
 omitted `Height` of 315 twips.
-For a DriveListBox, DirListBox or FileListBox in that font, they SHALL supply 1200 by 480 twips when both
-size lines are omitted. A plain, integral-height ListBox with an omitted `Height` SHALL also take its
+For a DriveListBox, DirListBox or FileListBox in that font, the defaults are 1200 twips for an omitted
+`Width` and 480 twips for an omitted `Height`. On a twips form with a complete, readable client rectangle
+and no outer geometry, the reader and writer SHALL fill each omitted line for these controls directly on
+the form. On the other covered form shapes, these lists SHALL use the defaults when both size lines are
+omitted. A plain, integral-height ListBox with an omitted `Height` SHALL also take its
 measured default in Small Fonts 6.75, 5.25 or 3.75, or Times New Roman 18.
 A control directly on a pixel `VB.Form` SHALL use the same twip defaults when the form has no outer
 geometry, every `ScaleMode` line reads as 3, and all four client rectangle lines are present and
-readable. The client rectangle default and duplicate-height recovery apply only to the twips form.
+readable. A control directly on a twips `VB.Form` with outer geometry SHALL also use those defaults when
+`ScaleMode` is absent or every `ScaleMode` line reads as 1, all four outer lines occur once and are readable, and
+either all four `Client` lines occur once and are readable, or both client size lines are absent and
+any client position lines are readable. The client rectangle default and duplicate-height recovery
+apply only to the twips form without outer geometry.
 If either client dimension is absent on a sizable form (`BorderStyle` 2 or 5) with a title bar and no menu, they
 SHALL supply the default client rectangle, including for an MDI child. Other frames, a menu, a form with no title
 bar and a checkbox ListBox, whose VB6 values differ, retain their existing handling.
@@ -1501,6 +1508,13 @@ size lines follow the next requirement.
 - **THEN** the button holds 1200 by 480 twips and the save writes both dimensions
 - **AND** the form keeps its client and scale lines
 
+#### Scenario: A control on a twips form with outer geometry has no saved size
+
+- **GIVEN** a twips `VB.Form` with four readable outer lines and a complete readable client rectangle, and a CheckBox directly on it with neither size line
+- **WHEN** the form is loaded and saved
+- **THEN** the CheckBox holds 1200 by 480 twips and the save writes both dimensions
+- **AND** the form retains its existing rectangle handling
+
 #### Scenario: A form has no saved client width
 
 - **GIVEN** a twips `VB.Form` with `ClientLeft = 60`, `ClientTop = 345` and `ClientHeight = 2010`, and no `ClientWidth` or outer geometry
@@ -1509,7 +1523,8 @@ size lines follow the next requirement.
 
 [VB6 IDE measurements in oracle PRs #6226](https://github.com/hexide-io/HexIDE/pull/6226),
 [#6236](https://github.com/hexide-io/HexIDE/pull/6236), [#6244](https://github.com/hexide-io/HexIDE/pull/6244)
-[#6628](https://github.com/hexide-io/HexIDE/pull/6628) and [#6648](https://github.com/hexide-io/HexIDE/pull/6648),
+[#6628](https://github.com/hexide-io/HexIDE/pull/6628), [#6648](https://github.com/hexide-io/HexIDE/pull/6648) and
+[#6698](https://github.com/hexide-io/HexIDE/pull/6698),
 [remaining cases #6229](https://github.com/hexide-io/HexIDE/issues/6229).
 
 ### Requirement: Damaged modelled property lines SHALL protect the original
