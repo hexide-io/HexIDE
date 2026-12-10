@@ -499,6 +499,7 @@ public class FormDeserializer
             // added back on save. Empty for every component that is not the root.
             var rootClientRect = new Dictionary<string, double>(StringComparer.Ordinal);
             var rootOuterRect = new Dictionary<string, double>(StringComparer.Ordinal);
+            Dictionary<string, string>? rootMeasurementLines = null;
             var readableClientLines = 0;
 
             // The root's declared scale, likewise gathered as the properties go past. ScaleMode defaults to
@@ -598,7 +599,11 @@ public class FormDeserializer
                 else if (parent is null && propertyName is "Left" or "Top" or "Width" or "Height")
                 {
                     if (TryReadNumber(serializedProperty.Value, out var outerTwips))
+                    {
                         rootOuterRect[propertyName] = outerTwips;
+                        if (sourceLine is not null)
+                            (rootMeasurementLines ??= [])[propertyName] = sourceLine;
+                    }
                     continue;
                 }
                 // ScaleMode is captured but NOT consumed: it falls through to be preserved as a raw line,
@@ -622,6 +627,8 @@ public class FormDeserializer
                     {
                         if (propertyName == "ScaleWidth") rootScaleWidth = scale;
                         else rootScaleHeight = scale;
+                        if (sourceLine is not null)
+                            (rootMeasurementLines ??= [])[propertyName] = sourceLine;
                     }
                     continue;
                 }
@@ -996,6 +1003,18 @@ public class FormDeserializer
 
                 form.OuterRect = new RootOuterRect(
                     Offset("Left"), Offset("Top"), Offset("Width"), Offset("Height"));
+
+                if (rootType == "VB.Form" && rootMeasurementLines is not null)
+                {
+                    string? Hold(string axis) => HasPropertyLine(rootComponent, "Client" + axis)
+                        ? null : rootMeasurementLines.GetValueOrDefault(axis);
+
+                    var width = Hold("Width");
+                    var height = Hold("Height");
+                    form.HeldOuterLines = (Hold("Left"), Hold("Top"), width, height,
+                        width is null ? null : rootMeasurementLines.GetValueOrDefault("ScaleWidth"),
+                        height is null ? null : rootMeasurementLines.GetValueOrDefault("ScaleHeight"));
+                }
             }
 
             if (loadedPositions is { Count: > 0 })

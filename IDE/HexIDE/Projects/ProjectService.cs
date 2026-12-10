@@ -1124,6 +1124,16 @@ public partial class ProjectService : IProjectService
                     HexIDE.IDE.Distribution.DisplayName, MessageBoxButtons.Ok, MessageBoxIcon.Warning);
             throw;
         }
+        catch (OuterLineResizeRefusal refusal)
+        {
+            Log.Warning("Not saving: {Reason}", refusal.Message);
+            refusing?.Invoke(refusal.Message, interactive);
+            if (interactive)
+                await windowManager.MessageBox(
+                    string.Format(localization.GetString("Str.Dialog.Save.OuterLineResizeRefused"), refusal.Forms),
+                    HexIDE.IDE.Distribution.DisplayName, MessageBoxButtons.Ok, MessageBoxIcon.Warning);
+            throw;
+        }
         catch (UnsavedMemberRefusal refusal)
         {
             Log.Warning("Not saving {Project}: its project file would leave out {Members}, which have no file",
@@ -1249,6 +1259,7 @@ public partial class ProjectService : IProjectService
         if (announceSave && !ownCommand)
             destinations.RemoveAll(destination => destination.Document is FormDefinition { HasOuterRectangleOnDisk: true } form
                 && IsItsOwnFile(form.AbsolutePath, destination.Path) && !IsDirty(form));
+        EnsureHeldOuterAxesUnchanged(destinations);
         EnsureEncodable(destinations);
         var written = new List<Destination>();
         foreach (var destination in destinations)
@@ -1686,6 +1697,22 @@ public partial class ProjectService : IProjectService
         .. project.Modules.Where(module => module.AbsolutePath is null && !writtenWithIt(module))
             .Select(module => module.Name),
     ];
+
+    private static void EnsureHeldOuterAxesUnchanged(IEnumerable<Destination> destinations)
+    {
+        var resized = destinations.Select(destination => destination.Document switch
+            {
+                FormDefinition form => form,
+                ModuleDefinition module => DesignerPartOf(module),
+                _ => null
+            }).OfType<FormDefinition>().Where(form => form.HasChangedHeldOuterAxis()).ToArray();
+        if (resized.Length > 0)
+        {
+            var names = resized.GroupBy(form => form.Name, StringComparer.OrdinalIgnoreCase)
+                .SelectMany(group => group.Count() == 1 ? [group.Key] : group.Select(form => $"{form.Owner.Name}.{form.Name}"));
+            throw new OuterLineResizeRefusal(string.Join(", ", names));
+        }
+    }
 
     /// <summary>
     /// Refuses, with a <see cref="SourceEncodingRefusal"/> for the first file in order, unless every file
@@ -2467,6 +2494,7 @@ public partial class ProjectService : IProjectService
                 buttons: MessageBoxButtons.YesNo, icon: MessageBoxIcon.Warning) != MessageBoxResult.Yes)
             throw new OperationCanceledException();
         await ResolveSharedSaves(files, interactive: true);
+        EnsureHeldOuterAxesUnchanged(files);
         Directory.CreateDirectory(directory);
         var sharedWritten = new List<Destination>();
         // Not each member's own Save: a member written to a file other than its own has its attribute qualifiers
@@ -2992,6 +3020,9 @@ public partial class ProjectService : IProjectService
             return false;
         }
 
+        if (form.HasChangedHeldOuterAxis())
+            throw new OuterLineResizeRefusal(form.Name);
+
         // Before the render, because the qualifiers have to reach the file (#273 task 4.4). A copy leaves the
         // model alone, as it leaves the header. Before the repointing below, too, which is what lets the rewrite
         // tell a write to the form's own file from a write somewhere else.
@@ -3262,7 +3293,11 @@ public partial class ProjectService : IProjectService
     {
         var designerPart = DesignerPartOf(module);
         if (designerPart is not null)
+        {
             RefuseLoadedFormOverwrite(designerPart, modulePath);
+            if (designerPart.HasChangedHeldOuterAxis())
+                throw new OuterLineResizeRefusal(designerPart.Name);
+        }
 
         // Any save of a Control project's PropertyPage exposes it (#1661, oracle PR #5244).
         // Change the model before rendering, leaving absent attributes and all other header text alone.

@@ -35,11 +35,27 @@ public class DesignerClientSizeTests
         Attribute VB_Name = "Form1"
         """;
 
+    // The no-Caption form from #6736, outside #6229's measured frame.
+    internal const string OuterLineFrm = """
+        VERSION 5.00
+        Begin VB.Form Form1
+           ClientLeft      =   60
+           ClientTop       =   345
+           Height          =   5000
+           Left            =   1200
+           Top             =   1200
+           Width           =   8000
+           Begin VB.CommandButton Command1
+           End
+        End
+        Attribute VB_Name = "Form1"
+        """;
+
     private sealed class NullSink : IDeserializeErrorSink { public void LogError(string _) { } }
 
-    private static (FormEditViewModel vm, FormEditView view, Window window) Designed()
+    private static (FormEditViewModel vm, FormEditView view, Window window) Designed(string source = Frm)
     {
-        var form = new FormDeserializer().Deserialize(new ProjectDefinition(VBProjectType.EXE, "P"), Frm, new NullSink())!;
+        var form = new FormDeserializer().Deserialize(new ProjectDefinition(VBProjectType.EXE, "P"), source, new NullSink())!;
         var vm = new FormEditViewModel(null!, Substitute.For<IEventBus>(), Substitute.For<HexIDE.Projects.IProjectService>(),
             null!, null!, Substitute.For<ISettingsService>(), Substitute.For<ILocalizationService>()).Initialize(form);
         var view = new FormEditView { DataContext = vm };
@@ -50,6 +66,21 @@ public class DesignerClientSizeTests
     }
 
     private static Size ClientOf(FormEditView view) => view.FindControl<DockPanel>("FormClient")!.Bounds.Size;
+
+    [AvaloniaFact]
+    public void Opening_an_outer_line_form_preserves_its_unset_client_size()
+    {
+        var (vm, _, window) = Designed(OuterLineFrm);
+        try
+        {
+            var root = vm.Form.Instance;
+            root.GetPropertyOrDefault(VBProperties.WidthProperty).Should().Be(0);
+            root.GetPropertyOrDefault(VBProperties.HeightProperty).Should().Be(0);
+            root.TryGetProperty(VBProperties.WidthProperty, out _).Should().BeFalse();
+            root.TryGetProperty(VBProperties.HeightProperty, out _).Should().BeFalse();
+        }
+        finally { window.Close(); }
+    }
 
     [AvaloniaFact]
     public void The_designed_area_is_the_forms_client_size()

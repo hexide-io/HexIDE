@@ -90,7 +90,7 @@ public class FormSerializer
         WriteAllProperties(vb, form, citations, isFormRoot: isForm);
         if (element.LockControls)
             vb.WriteProperty("LockControls", typeof(bool), true, LoadedComment(form, "LockControls", true));
-        WriteFormMeasurements(vb, form, element.OuterRect, element.Scale, isForm);
+        WriteFormMeasurements(vb, form, element.OuterRect, element, isForm);
         vb.EndSortedProperties();
 
         // Its lines as they were read, but for any citation of the companion, which follows its record.
@@ -259,7 +259,7 @@ public class FormSerializer
     /// machine next opens the form.
     /// </summary>
     private void WriteFormMeasurements(VbFrmFormatSerializer vb, ComponentInstance form,
-        RootOuterRect? outerRect, RootScale? scale, bool isForm)
+        RootOuterRect? outerRect, FormDefinition element, bool isForm)
     {
         // ScaleWidth/ScaleHeight are in ScaleMode's units, not in twips. Deriving from the client
         // rectangle is what keeps them right across a resize, and it reproduces twenty of VB6's own
@@ -267,20 +267,29 @@ public class FormSerializer
         // is a coordinate system the developer chose. VB6 keeps those values while the client is unchanged.
         // On resize it scales each changed axis in proportion to the client, keeping the unit's size (#6434, measured in
         // a-forms-width-and-height-when-its-scalemode-is-pixel-or-user.md).
+        var scale = element.Scale;
+        var held = element.HeldOuterLines;
         var scaleMode = (VBScaleMode)(scale?.Mode ?? (int)VBScaleMode.Twip);
         var isUserScale = scaleMode == VBScaleMode.User;
         var (horizontalTwipsPerUnit, verticalTwipsPerUnit) = scaleMode.TwipsPerUnit();
         var loadedClientSize = form.GetPropertyOrDefault(FormDeserializer.LoadedClientSizeProperty);
 
-        if (form.TryGetProperty(VBProperties.WidthProperty, out var width))
+        bool WriteClient(PropertyClass<double> axis, string? outerLine) =>
+            outerLine is null || !element.IsOuterAxisUntouched(axis);
+
+        if (WriteClient(VBProperties.WidthProperty, held.Width) && form.TryGetProperty(VBProperties.WidthProperty, out var width))
             WriteClientSize(VBProperties.WidthProperty, width, horizontalTwipsPerUnit, scale?.Width, loadedClientSize.Width);
-        if (form.TryGetProperty(VBProperties.HeightProperty, out var height))
+        else if (held.ScaleWidth is { } scaleWidth)
+            vb.WriteVerbatimProperty("ScaleWidth", [scaleWidth]);
+        if (WriteClient(VBProperties.HeightProperty, held.Height) && form.TryGetProperty(VBProperties.HeightProperty, out var height))
             WriteClientSize(VBProperties.HeightProperty, height, verticalTwipsPerUnit, scale?.Height, loadedClientSize.Height);
-        if (form.TryGetProperty(VBProperties.TopProperty, out var top))
+        else if (held.ScaleHeight is { } scaleHeight)
+            vb.WriteVerbatimProperty("ScaleHeight", [scaleHeight]);
+        if (WriteClient(VBProperties.TopProperty, held.Top) && form.TryGetProperty(VBProperties.TopProperty, out var top))
         {
             WriteClientPosition("ClientTop", top);
         }
-        if (form.TryGetProperty(VBProperties.LeftProperty, out var left))
+        if (WriteClient(VBProperties.LeftProperty, held.Left) && form.TryGetProperty(VBProperties.LeftProperty, out var left))
         {
             WriteClientPosition("ClientLeft", left);
         }
@@ -329,19 +338,24 @@ public class FormSerializer
         // Client plus the offset the file itself recorded, rather than client plus a frame HexIDE
         // computed. A resize in the designer therefore moves both rectangles together and keeps the
         // frame the author saved, on a machine whose window metrics may be nothing like theirs.
-        void WriteOuter(string name, PropertyClass<double> property, double offsetTwips)
+        void WriteOuter(string name, PropertyClass<double> property, double offsetTwips, string? heldLine)
         {
-            if (form.TryGetProperty(property, out var clientPixels))
+            if (heldLine is not null)
+            {
+                if (element.IsOuterAxisUntouched(property))
+                    vb.WriteVerbatimProperty(name, [heldLine]);
+            }
+            else if (form.TryGetProperty(property, out var clientPixels))
             {
                 var pixels = IsTypedSize(property, clientPixels) ? Math.Round(clientPixels) : clientPixels;
                 vb.WriteProperty(name, property.PropertyType, ToTwips(pixels) + offsetTwips);
             }
         }
 
-        WriteOuter("Height", VBProperties.HeightProperty, outerRect.HeightOffsetTwips);
-        WriteOuter("Left", VBProperties.LeftProperty, outerRect.LeftOffsetTwips);
-        WriteOuter("Top", VBProperties.TopProperty, outerRect.TopOffsetTwips);
-        WriteOuter("Width", VBProperties.WidthProperty, outerRect.WidthOffsetTwips);
+        WriteOuter("Height", VBProperties.HeightProperty, outerRect.HeightOffsetTwips, held.Height);
+        WriteOuter("Left", VBProperties.LeftProperty, outerRect.LeftOffsetTwips, held.Left);
+        WriteOuter("Top", VBProperties.TopProperty, outerRect.TopOffsetTwips, held.Top);
+        WriteOuter("Width", VBProperties.WidthProperty, outerRect.WidthOffsetTwips, held.Width);
     }
 
     // VB6's saved Line DrawMode comments are shifted by one (the-line-control.md, #5263).

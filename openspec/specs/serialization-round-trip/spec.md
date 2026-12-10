@@ -1568,10 +1568,38 @@ reader's measurement limit.
 
 - **GIVEN** the same outer lines on a twips form with `BorderStyle = 5`
 - **WHEN** the form is loaded and saved
-- **THEN** the form retains its existing offset-based handling
+- **THEN** axes with client lines retain offset-based handling and the remaining axes follow the requirement below
 
 [Oracle PR #6648](https://github.com/hexide-io/HexIDE/pull/6648),
 [#6698](https://github.com/hexide-io/HexIDE/pull/6698) and [#6712](https://github.com/hexide-io/HexIDE/pull/6712).
+
+### Requirement: Save preserves outer axes whose client measurements are absent
+
+For a `VB.Form` outside the measured frame, save SHALL preserve a readable outer line without a matching
+`Client` line and any corresponding scale line while that axis is at its load-time value. Axes with
+both lines SHALL keep their offset. After a change to a held axis, Save and Make SHALL refuse the
+operation, name the affected forms and ask the user to undo the size change.
+
+#### Scenario: Save Project includes a form with held outer dimensions
+
+- **GIVEN** a form without a caption, with `Width = 8000` and `Height = 5000` and no client dimensions
+- **WHEN** the developer saves the project
+- **THEN** the form still has `Width = 8000` and `Height = 5000` and has no client dimension lines
+
+#### Scenario: A held axis changes before a save
+
+- **GIVEN** the developer resized a held axis in a form
+- **WHEN** the developer saves the project
+- **THEN** no destination is written and the warning names the form and #6736 and asks the developer to undo the size change
+- **AND** the IDE's in-memory render shows the changed client measurement without that axis's outer line
+
+#### Scenario: Undo restores a held axis
+
+- **GIVEN** the developer undid a resize and the axis again equals its load-time default
+- **WHEN** the developer saves the project
+- **THEN** the save writes the original outer line and any declared scale line for the axis
+
+[#6736](https://github.com/hexide-io/HexIDE/issues/6736).
 
 ### Requirement: Damaged modelled property lines SHALL protect the original
 
