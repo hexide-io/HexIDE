@@ -196,6 +196,8 @@ public class FormDeserializer
         rootComponent.Type = rootType;
         var useMissingSizes = UsesMeasuredMissingSizes(rootComponent);
         var usePixelControlMissingSizes = false;
+        var useOuterControlMissingSizes = false;
+        var useSingleFilesystemListMissingSize = false;
 
         // VB6 drops a control more than 24 levels below every visual root (#5942, #5948, #6004, #6016).
         // Count the root as 1, as LoadRecur does below, so level 25 is depth 26.
@@ -880,8 +882,19 @@ public class FormDeserializer
                 && (!HasPropertyLine(serializedComponent, "ClientWidth") || !HasPropertyLine(serializedComponent, "ClientHeight"))))
                 NewFormClientRectangle.Apply(instance);
 
-            if (parent is null && rootClientRect.Count == RootClientAxes.Count)
-                usePixelControlMissingSizes = UsesMeasuredPixelControlSizes(rootComponent, readableClientLines);
+            if (parent is null)
+            {
+                var hasCompleteClientRect = rootClientRect.Count == RootClientAxes.Count;
+                if (hasCompleteClientRect)
+                {
+                    usePixelControlMissingSizes = UsesMeasuredPixelControlSizes(rootComponent, readableClientLines);
+                    // Oracle PR #6698 measured a single omitted file-system dimension on a twips form with all four Client lines.
+                    useSingleFilesystemListMissingSize = useMissingSizes && readableClientLines == RootClientAxes.Count
+                        && AllClientLinesReadable(rootComponent, readableClientLines);
+                }
+                useOuterControlMissingSizes = rootOuterRect.Count == RootClientAxes.Count
+                    && UsesMeasuredOuterControlSizes(rootComponent, hasCompleteClientRect, readableClientLines);
+            }
 
             // Style is known now even when it follows the record citations in the file.
             if (lastRecord is not null
@@ -1026,8 +1039,8 @@ public class FormDeserializer
                     instance.SetProperty(InheritedFontProperty, formFont);
             }
 
-            if (instance.Container is not null && (useMissingSizes || usePixelControlMissingSizes && depth == 2))
-                ApplyMissingControlSize(instance, serializedComponent, recoveredDefaultHeight);
+            if (instance.Container is not null && (useMissingSizes || (usePixelControlMissingSizes || useOuterControlMissingSizes) && depth == 2))
+                ApplyMissingControlSize(instance, serializedComponent, recoveredDefaultHeight, useSingleFilesystemListMissingSize && depth == 2);
 
             // Fit the form-level PictureBox shapes measured in oracle PR #6663 (#922).
             if (componentClass is PictureBoxComponentClass && rootComponent.Type == "VB.Form" && ReferenceEquals(parent, components[0])
@@ -1237,26 +1250,51 @@ public class FormDeserializer
     // Oracle PR #6648 measured controls directly on a pixel form with a complete client rectangle.
     private static bool UsesMeasuredPixelControlSizes(VBSerializedComponent root, int readableClientLines) =>
         HasScaleWithoutOuterGeometry(root, VBScaleMode.Pixel)
-        && root.OrderedRawProperties.Count(p => CanonicalPropertyName(p.Name, FormComponentClass.Instance)
+        && AllClientLinesReadable(root, readableClientLines);
+
+    private static bool AllClientLinesReadable(VBSerializedComponent root, int readableClientLines) =>
+        root.OrderedRawProperties.Count(p => CanonicalPropertyName(p.Name, FormComponentClass.Instance)
             is "ClientLeft" or "ClientTop" or "ClientWidth" or "ClientHeight") == readableClientLines;
 
-    private static bool HasScaleWithoutOuterGeometry(VBSerializedComponent root, VBScaleMode scale)
+    // Oracle PRs #6648 and #6698 measured the control defaults with and without the client rectangle alongside the outer lines.
+    private static bool UsesMeasuredOuterControlSizes(VBSerializedComponent root, bool hasCompleteClientRect, int readableClientLines)
     {
-        if (root.Type != "VB.Form")
+        if (!HasScale(root, VBScaleMode.Twip))
             return false;
 
-        var scaleLines = 0;
+        var outerLines = 0;
+        var clientLines = 0;
+        var clientSizeLines = 0;
         foreach (var (name, _) in root.OrderedRawProperties)
         {
             switch (CanonicalPropertyName(name, FormComponentClass.Instance))
             {
                 case "Left" or "Top" or "Width" or "Height":
-                    return false;
-                case "ScaleMode":
-                    scaleLines++;
+                    outerLines++;
+                    break;
+                case "ClientWidth" or "ClientHeight":
+                    clientSizeLines++;
+                    clientLines++;
+                    break;
+                case "ClientLeft" or "ClientTop":
+                    clientLines++;
                     break;
             }
         }
+        return outerLines == RootClientAxes.Count && clientLines == readableClientLines
+            && (clientSizeLines == 0 || hasCompleteClientRect && clientLines == RootClientAxes.Count);
+    }
+
+    private static bool HasScaleWithoutOuterGeometry(VBSerializedComponent root, VBScaleMode scale) =>
+        HasScale(root, scale) && !root.OrderedRawProperties.Any(p => CanonicalPropertyName(p.Name, FormComponentClass.Instance)
+            is "Left" or "Top" or "Width" or "Height");
+
+    private static bool HasScale(VBSerializedComponent root, VBScaleMode scale)
+    {
+        if (root.Type != "VB.Form")
+            return false;
+
+        var scaleLines = root.OrderedRawProperties.Count(p => p.Name.Equals("ScaleMode", StringComparison.OrdinalIgnoreCase));
         return (scale == VBScaleMode.Twip || scaleLines > 0)
             && root.PropertyAssignments.Count(p => p.Key.Equals("ScaleMode", StringComparison.OrdinalIgnoreCase)
                 && TryReadNumber(p.Value, out var mode) && mode == (int)scale) == scaleLines;
@@ -1274,7 +1312,8 @@ public class FormDeserializer
     private static bool HasPropertyLine(VBSerializedComponent source, string name) =>
         source.OrderedRawProperties.Any(p => p.Name.Equals(name, StringComparison.OrdinalIgnoreCase));
 
-    private static void ApplyMissingControlSize(ComponentInstance instance, VBSerializedComponent source, bool recoveredHeight)
+    private static void ApplyMissingControlSize(ComponentInstance instance, VBSerializedComponent source, bool recoveredHeight,
+        bool useSingleFilesystemListMissingSize)
     {
         // Sizes in a loaded .frm are twips even inside a pixel PictureBox (#6226).
         (double? Width, double? Height)? defaults = instance.BaseClass switch
@@ -1291,7 +1330,8 @@ public class FormDeserializer
             // Oracle PR #6628 (corrected in #6644) measured an omitted Dropdown List Height and both file-system dimensions omitted.
             ComboBoxComponentClass when ComboBoxComponentClass.IsDropdownList(instance) && UsesMeasuredDefaultControlFont(instance) => (null, 315),
             DriveListBoxComponentClass or DirListBoxComponentClass or FileListBoxComponentClass
-                when !HasPropertyLine(source, "Width") && !HasPropertyLine(source, "Height") && UsesMeasuredDefaultControlFont(instance) => (1200, 480),
+                when UsesMeasuredDefaultControlFont(instance)
+                && (useSingleFilesystemListMissingSize || !HasPropertyLine(source, "Width") && !HasPropertyLine(source, "Height")) => (1200, 480),
             HScrollBarComponentClass => (1275, 255),
             VScrollBarComponentClass => (255, 1275),
             _ => null,

@@ -12,6 +12,8 @@ public class MissingFormSizeTests
     private const string Client = "ClientHeight = 2010\r\nClientLeft = 60\r\nClientTop = 345\r\nClientWidth = 4800\r\n";
     private const string PixelClient = "ClientHeight = 4500\r\nClientLeft = 60\r\nClientTop = 345\r\nClientWidth = 7200\r\n";
     private const string PixelScale = "ScaleMode = 3\r\nScaleHeight = 300\r\nScaleWidth = 480\r\n";
+    private const string Outer = "Height = 5000\r\nLeft = 1200\r\nTop = 1200\r\nWidth = 8000\r\n";
+    private const string OuterWithClientPosition = "ClientLeft = 60\r\nClientTop = 345\r\n" + Outer;
 
     private sealed class Sink : IDeserializeErrorSink
     {
@@ -165,14 +167,43 @@ public class MissingFormSizeTests
         Size(form.Components[1], Save(form), 1200, 480);
     }
 
+    // Oracle PR #6698, case f1. FileListBox uses a whole-row Height here so only the missing Width is tested.
     [Theory]
-    [InlineData("DriveListBox", "Width = 1710\r\n", 1710, null)]
-    [InlineData("DirListBox", "Height = 765\r\n", null, 765)]
+    [InlineData("DirListBox", "Width = 2000\r\n", 2000, 480)]
+    [InlineData("FileListBox", "Width = 2000\r\n", 2000, 480)]
+    [InlineData("DriveListBox", "Width = 2000\r\n", 2000, 480)]
+    [InlineData("DriveListBox", "Height = 1000\r\n", 1200, 1000)]
+    [InlineData("DirListBox", "Height = 1000\r\n", 1200, 1000)]
+    [InlineData("FileListBox", "Height = 870\r\n", 1200, 870)]
+    [InlineData("DriveListBox", "Width = 1710\r\n", 1710, 480)]
+    [InlineData("DirListBox", "Height = 765\r\n", 1200, 765)]
+    public void Missing_filesystem_list_axis_loads_and_saves_the_measured_default(
+        string type, string properties, int width, int height)
+    {
+        var form = Load(Client + Control(type, properties));
+        Size(form.Components[1], Save(form), width, height);
+    }
+
+    [Theory]
     [InlineData("FileListBox", "", null, null)]
     public void Filesystem_lists_retain_unmeasured_missing_size_handling(string type, string properties, int? width, int? height)
     {
         var form = Load(Client + (properties.Length == 0 ? Font("Arial", 12) : "") + Control(type, properties));
         Size(form.Components[1], Save(form), width, height);
+    }
+
+    [Theory]
+    [InlineData("", false)]
+    [InlineData(PixelClient + PixelScale, false)]
+    [InlineData(OuterWithClientPosition, false)]
+    [InlineData(Client, true)]
+    public void A_filesystem_list_with_one_size_line_keeps_an_unmeasured_forms_handling(string properties, bool nested)
+    {
+        var list = Control("FileListBox", "Width = 2000\r\n");
+        var form = Load(properties + (nested ? Control("Frame", "Width = 3000\r\nHeight = 765\r\n" + list) : list));
+        var block = Save(form).SkipWhile(line => !line.Contains("Begin VB.FileListBox", StringComparison.Ordinal))
+            .TakeWhile(line => line.Trim() != "End").ToArray();
+        Size(form.Components[^1], block, 2000, null);
     }
 
     [Theory]
@@ -286,6 +317,105 @@ public class MissingFormSizeTests
         var block = Save(form).SkipWhile(line => !line.Contains("Begin VB.CommandButton", StringComparison.Ordinal))
             .TakeWhile(line => line.Trim() != "End").ToArray();
         Size(form.Components[1], block, null, null);
+    }
+
+    // Twips forms z5 and z7 in oracle PR #6648.
+    [Theory]
+    [InlineData("CommandButton", 1200, 480)]
+    [InlineData("CheckBox", 1200, 480)]
+    [InlineData("TextBox", 1200, 480)]
+    [InlineData("Frame", 1200, 480)]
+    [InlineData("Label", 1200, 480)]
+    [InlineData("OptionButton", 1200, 480)]
+    [InlineData("PictureBox", 1200, 480)]
+    [InlineData("Image", 1200, 480)]
+    [InlineData("Shape", 1200, 480)]
+    [InlineData("DriveListBox", 1200, 480)]
+    [InlineData("DirListBox", 1200, 480)]
+    [InlineData("FileListBox", 1200, 480)]
+    [InlineData("HScrollBar", 1275, 255)]
+    [InlineData("VScrollBar", 255, 1275)]
+    public void Missing_size_on_a_twips_form_with_outer_lines_loads_and_saves_in_twips(string type, int width, int height)
+    {
+        var form = Load(OuterWithClientPosition + Control(type, ""));
+        Size(form.Components[1], Save(form), width, height);
+    }
+
+    [Theory]
+    [InlineData("ListBox", "Width = 1200\r\n", 1200, 450)]
+    [InlineData("ComboBox", "Style = 0\r\nWidth = 1710\r\n", 1710, 315)]
+    [InlineData("ComboBox", "Style = 2\r\nWidth = 1710\r\n", 1710, 315)]
+    // The Simple Combo's whole-rows snap already supplies this height (#1655).
+    [InlineData("ComboBox", "Style = 1\r\nWidth = 1710\r\n", 1710, 315)]
+    public void Missing_height_on_a_twips_form_with_outer_lines_loads_and_saves_in_twips(
+        string type, string properties, int width, int height)
+    {
+        var form = Load(OuterWithClientPosition + Control(type, properties));
+        Size(form.Components[1], Save(form), width, height);
+    }
+
+    // Oracle PR #6698, cases o3 and o4.
+    [Theory]
+    [InlineData(Outer + Client + "ScaleHeight = 2010\r\nScaleWidth = 4800\r\n")]
+    [InlineData(Client + "Height = 5000\r\nLeft = 1200\r\nScaleHeight = 2010\r\nScaleWidth = 4800\r\nTop = 1200\r\nWidth = 8000\r\n")]
+    public void Missing_control_size_with_both_form_rectangles_loads_and_saves_in_twips(string properties)
+    {
+        var form = Load(properties + Control("CheckBox", ""));
+        var block = Save(form).SkipWhile(line => !line.Contains("Begin VB.CheckBox", StringComparison.Ordinal))
+            .TakeWhile(line => line.Trim() != "End").ToArray();
+        Size(form.Components[1], block, 1200, 480);
+    }
+
+    [Fact]
+    public void Nested_control_on_a_twips_form_with_outer_lines_keeps_its_missing_size()
+    {
+        var form = Load(OuterWithClientPosition + Control("Frame",
+            "Width = 1710\r\nHeight = 765\r\n" + Control("CheckBox", "")));
+        var check = form.Components[2];
+        check.Container.Should().BeSameAs(form.Components[1]);
+        var block = Save(form).SkipWhile(line => !line.Contains("Begin VB.CheckBox", StringComparison.Ordinal))
+            .TakeWhile(line => line.Trim() != "End").ToArray();
+        Size(check, block, null, null);
+    }
+
+    [Theory]
+    [InlineData("Width = 8000\r\nHeight = 5000\r\n")]
+    [InlineData(OuterWithClientPosition + "ClientWidth = 7200\r\n")]
+    [InlineData(OuterWithClientPosition + "ScaleMode = 2\r\nScaleMode = 1\r\n")]
+    [InlineData(OuterWithClientPosition + "ScaleMode =\r\nScaleMode = 1\r\n")]
+    [InlineData(OuterWithClientPosition + "left = 1200\r\n")]
+    [InlineData(OuterWithClientPosition + "width =\r\n")]
+    [InlineData(Outer + "ClientLeft =\r\n")]
+    [InlineData(Outer + Client + "clientheight = 2010\r\n")]
+    public void Ineligible_outer_or_client_lines_keep_the_missing_control_size(string properties)
+    {
+        var form = Load(properties + Control("CommandButton", ""));
+        var block = Save(form).SkipWhile(line => !line.Contains("Begin VB.CommandButton", StringComparison.Ordinal))
+            .TakeWhile(line => line.Trim() != "End").ToArray();
+        Size(form.Components[1], block, null, null);
+    }
+
+    [Fact]
+    public void Twips_form_with_outer_lines_keeps_its_client_and_outer_rectangles()
+    {
+        var form = Load(OuterWithClientPosition + Control("CommandButton", ""));
+        var root = form.Components[0];
+        root.GetPropertyOrDefault(VBProperties.LeftProperty).Should().Be(4);
+        root.GetPropertyOrDefault(VBProperties.TopProperty).Should().Be(23);
+        root.GetPropertyOrDefault(VBProperties.WidthProperty).Should().Be(0);
+        root.GetPropertyOrDefault(VBProperties.HeightProperty).Should().Be(0);
+        form.OuterRect.Should().Be(new RootOuterRect(1140, 855, 0, 0));
+        var header = Save(form).TakeWhile(line => !line.Contains("Begin VB.CommandButton", StringComparison.Ordinal)).ToArray();
+        Measurement(header, "ClientLeft", 60);
+        Measurement(header, "ClientTop", 345);
+        Measurement(header, "ClientWidth", null);
+        Measurement(header, "ClientHeight", null);
+        Measurement(header, "Left", 1200);
+        Measurement(header, "Top", 1200);
+        Measurement(header, "Width", null);
+        Measurement(header, "Height", null);
+        Measurement(header, "ScaleWidth", null);
+        Measurement(header, "ScaleHeight", null);
     }
 
     [Theory]
