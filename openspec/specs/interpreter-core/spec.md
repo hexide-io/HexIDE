@@ -104,6 +104,12 @@ The interpreter SHALL collect Declare names, parameter lists, Lib strings and Su
 - **THEN** the argument is placed by name and runs once before error 53 with Err.Description `File not found: ` plus the Lib string, as measured in [#4869](https://github.com/hexide-io/HexIDE/issues/4869)
 - **AND** an uncalled declaration still loads
 
+#### Scenario: A parameterless Declare Function used without parentheses
+
+- **WHEN** an expression names a parameterless Declare Function visible to the calling module
+- **THEN** the interpreter SHALL resolve it as the same call with empty parentheses, following the VB6 SP6 measurements in [#6601](https://github.com/hexide-io/HexIDE/issues/6601)
+- **AND** both forms reach the same missing-library error or native-call refusal
+
 ### Requirement: For Each over a form uses its Controls collection
 
 The interpreter SHALL use a form's `Controls` collection when `For Each` receives the form through an `Object`

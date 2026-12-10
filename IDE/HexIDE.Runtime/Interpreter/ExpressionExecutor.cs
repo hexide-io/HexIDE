@@ -1172,12 +1172,9 @@ public partial class ExpressionExecutor : VB6Visitor<Task<object?>>
         if (await BareFormMember(identifier) is { } formMember)
             return formMember;
         // A Property Get by its name: a standard module's, or the class's or form's own, which is implicit Me (#977).
-        if (interpreter.TryResolveProcedure(identifier, currentModule, out _, out var getter)
-            && getter.Declaration is VB6Parser.PropertyGetStmtContext
-            && await interpreter.CallProcedure(identifier, [], currentModule, callerEnv: env, callerFrames: stmtFrames) is { } propertyResult)
-            return propertyResult;
-        if (interpreter.TryResolveProcedure(identifier, currentModule, out _, out var function) && function.IsFunction
-            && await interpreter.CallProcedure(identifier, [], currentModule, callerEnv: env, callerFrames: stmtFrames) is { } functionResult)
+        if (interpreter.TryResolveProcedure(identifier, currentModule, out var owner, out var function, includeParameterlessDeclares: true)
+            && function.IsFunction
+            && await interpreter.RunNamed(owner, function, [], env, stmtFrames) is { } functionResult)
             return functionResult;
         if (identifier.Equals("Clipboard", StringComparison.OrdinalIgnoreCase))
         {
@@ -1306,8 +1303,9 @@ public partial class ExpressionExecutor : VB6Visitor<Task<object?>>
                     return builtInConst;
                 // A bare name in an expression may be a zero-argument (or all-optional) Function call — this
                 // module's, or another module's Public Function (via the cross-module resolver).
-                if (interpreter.TryResolveProcedure(identifier, currentModule, out _, out var proc) && proc.IsFunction
-                    && await interpreter.CallProcedure(identifier, [], currentModule, callerEnv: env, callerFrames: stmtFrames) is { } fnResult)
+                if (interpreter.TryResolveProcedure(identifier, currentModule, out var owner, out var proc, includeParameterlessDeclares: true)
+                    && proc.IsFunction
+                    && await interpreter.RunNamed(owner, proc, [], env, stmtFrames) is { } fnResult)
                     return fnResult;
                 if (interpreter.GlobalMember(identifier) is { } global)
                     return await interpreter.CallLibraryMember(global, identifier, [])
@@ -1880,7 +1878,8 @@ public partial class ExpressionExecutor : VB6Visitor<Task<object?>>
                 return dollar ? DollarResult(vbaResult, procOrArrayCall) : vbaResult;
             throw new NotImplementedException($"{form.ClassName}'s {name} with arguments is not implemented{FormMembers.TrackedBy(name)}");
         }
-        if (interpreter.TryResolveProcedure(name, currentModule, out _, out var procedure))
+        if (interpreter.TryResolveProcedure(name, currentModule, out var owner, out var procedure,
+                includeParameterlessDeclares: argsCtx is null && procOrArrayCall.typeHint() is null))
         {
             // The program's own Trim answers Trim$, and only a String Function matches the `$`: a Variant one, declared
             // with no As clause, is the mismatch (measured, TU_01 and TV_01).
@@ -1891,12 +1890,12 @@ public partial class ExpressionExecutor : VB6Visitor<Task<object?>>
             if (IndexesItsResult(procedure, argsCtx))
             {
                 var index = await EvaluateCallArgs(argsCtx, beforeLast);
-                var whole = await interpreter.CallProcedure(name, [], currentModule, callerEnv: env, callerFrames: stmtFrames)
+                var whole = await interpreter.RunNamed(owner, procedure, [], env, stmtFrames)
                     ?? throw new VBSubOrFunctionNotDefinedException(name);
                 return await IndexResult(whole, index, procOrArrayCall);
             }
             var callArgs = await ResolveCallArgs(argsCtx, beforeLast);
-            if (await interpreter.CallProcedure(name, callArgs, currentModule, callerEnv: env, callerFrames: stmtFrames) is { } fnResult)
+            if (await interpreter.RunNamed(owner, procedure, callArgs, env, stmtFrames) is { } fnResult)
                 return fnResult;
             throw new VBSubOrFunctionNotDefinedException(name); // a Sub used where a value is required
         }
@@ -2314,7 +2313,8 @@ public partial class ExpressionExecutor : VB6Visitor<Task<object?>>
         // A character on the member, `Module2.pS$`, is checked as it is on the bare name (measured, #742).
         var module = qualifier.Module!;
         var memberHint = member.iCS_S_VariableOrProcedureCall()?.typeHint() ?? member.iCS_S_ProcedureOrArrayCall()?.typeHint();
-        if (BasicInterpreter.TryGetModuleProcedure(module, memberName, out var proc)
+        if (BasicInterpreter.TryGetModuleProcedure(module, memberName, out var proc, own: false,
+                includeParameterlessDeclares: argsCtx is null && memberHint is null)
             && (!proc.IsPrivate || ReferenceEquals(module, currentModule)))
         {
             if (memberHint is not null)
