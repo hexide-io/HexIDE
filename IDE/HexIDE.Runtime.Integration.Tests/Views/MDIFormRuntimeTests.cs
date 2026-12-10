@@ -8,6 +8,8 @@ using Avalonia.Input;
 using Avalonia.Input.Raw;
 using Avalonia.Threading;
 using HexIDE.Integration.Tests;
+using HexIDE.Runtime.AvaloniaInterop;
+using HexIDE.Runtime.BuiltinControls;
 using HexIDE.Runtime.Interpreter;
 using HexIDE.Runtime.ProjectElements;
 using HexIDE.Runtime.Serialization;
@@ -373,6 +375,120 @@ public class MDIFormRuntimeTests
         run.Printed.Should().BeEmpty();
     }
 
+    // #6637 follows the CallByName results in docs/vb6-fidelity-oracle/which-of-a-forms-members-an-mdi-form-has.md.
+    [AvaloniaTheory]
+    [InlineData("Object", "o.Scale (0, 0)-(100, 100)")]
+    [InlineData("Variant", "o.Scale (0, 0)-(100, 100)")]
+    [InlineData("Object", "o.Scale")]
+    [InlineData("Variant", "o.Scale")]
+    public void Late_bound_MDI_Scale_raises_438_and_keeps_the_scale(string type, string statement)
+    {
+        var run = Run($"""
+            Load MDIForm1
+            Dim o As {type}
+            Set o = MDIForm1
+            On Error Resume Next
+            {statement}
+            Debug.Print CStr(Err.Number)
+            On Error GoTo 0
+            Debug.Print o.ScaleWidth & "|" & o.ScaleHeight
+            """);
+        run.Errors.Should().BeEmpty();
+        run.Printed.Should().Equal("438", "4500|2955");
+    }
+
+    [AvaloniaTheory]
+    [InlineData("Object")]
+    [InlineData("Variant")]
+    public void Late_bound_MDI_Set_Font_raises_438_and_keeps_the_font(string type)
+    {
+        var run = RunMdiClick($"""
+            Dim f As New StdFont, o As {type}
+            f.Bold = True
+            Set o = Me
+            On Error Resume Next
+            Set o.Font = f
+            Debug.Print CStr(Err.Number)
+            """, out var windowUnchanged);
+        run.Errors.Should().BeEmpty();
+        run.Printed.Should().Equal("438");
+        windowUnchanged.Should().BeTrue();
+    }
+
+    // The early-bound statements are unmeasured, so they refuse until #6734 measures them.
+    [AvaloniaTheory]
+    [InlineData("Me.Scale (0, 0)-(100, 100)", "Scale")]
+    [InlineData("MDIForm1.Scale (0, 0)-(100, 100)", "Scale")]
+    [InlineData("Scale (0, 0)-(100, 100)", "Scale")]
+    [InlineData("Set Me.Font = f", "Font")]
+    [InlineData("Set MDIForm1.Font = f", "Font")]
+    public void Unmeasured_early_bound_MDI_statements_refuse_before_changing_the_window(string statement, string member)
+    {
+        var run = RunMdiClick($"""
+            Dim f As New StdFont
+            f.Bold = True
+            On Error Resume Next
+            {statement}
+            Debug.Print "continued"
+            """, out var windowUnchanged);
+        run.Errors.Should().ContainSingle().Which.Should().BeAssignableTo<NotImplementedException>()
+            .Which.Message.Should().Contain(member).And.Contain("#6734");
+        run.Printed.Should().BeEmpty();
+        windowUnchanged.Should().BeTrue();
+    }
+
+    // Plain Form guards for #6637. See docs/vb6-fidelity-oracle/the-coordinate-system-scalemode-scale-scalex-and-scaley.md.
+    [AvaloniaTheory]
+    [InlineData("Me", null)]
+    [InlineData("o", "Object")]
+    [InlineData("o", "Variant")]
+    public void A_plain_form_still_sets_and_resets_its_scale(string target, string? type)
+    {
+        var reference = type is null ? "" : $"Dim o As {type}: Set o = Me";
+        var run = Run("Load Form1", plainForm: true, plainFormCode: $"""
+            Private Sub Form_Load()
+                {reference}
+                Dim initial As String
+                initial = Me.ScaleWidth & "|" & Me.ScaleHeight
+                {target}.Scale (0, 100)-(10, 0)
+                Debug.Print {target}.ScaleMode & "|" & {target}.ScaleWidth & "|" & {target}.ScaleHeight
+                {target}.Scale
+                Debug.Print {target}.ScaleMode & "|" & CStr(({target}.ScaleWidth & "|" & {target}.ScaleHeight) = initial)
+            End Sub
+            """);
+        run.Errors.Should().BeEmpty();
+        run.Printed.Should().Equal("0|10|-100", "1|True");
+    }
+
+    // Font reference rows: docs/vb6-fidelity-oracle/a-controls-font-object.md.
+    [AvaloniaTheory]
+    [InlineData("Me", null)]
+    [InlineData("o", "Object")]
+    [InlineData("o", "Variant")]
+    public void A_plain_form_still_accepts_Set_Font(string target, string? type)
+    {
+        var reference = type is null ? "" : $"Dim o As {type}: Set o = Me";
+        var run = Run("Load Form1", plainForm: true, plainFormCode: $"""
+            Private Sub Form_Load()
+                {reference}
+                Dim f As New StdFont
+                f.Bold = True
+                Set {target}.Font = f
+                Debug.Print CStr(Me.Font Is f) & "|" & CStr(Me.Font.Bold)
+            End Sub
+            """);
+        run.Errors.Should().BeEmpty();
+        run.Printed.Should().Equal("True|True");
+    }
+
+    [AvaloniaFact]
+    public void An_MDI_form_still_reads_its_scale_dimensions_through_an_Object()
+    {
+        var run = RunWithObject("MDIForm1", "Debug.Print o.ScaleWidth & \"|\" & o.ScaleHeight");
+        run.Errors.Should().BeEmpty();
+        run.Printed.Should().Equal("4500|2955", "0");
+    }
+
     [AvaloniaFact]
     public void A_bare_Form_only_name_can_be_an_implicit_variable()
     {
@@ -489,6 +605,25 @@ public class MDIFormRuntimeTests
         {readBack}
         """, plainForm: form == "Form1");
 
+    private static FormRun RunMdiClick(string code, out bool windowUnchanged)
+    {
+        var unchanged = false;
+        var run = Run(null, $"""
+            Private Sub MDIForm_Click()
+                {code}
+            End Sub
+            """, afterShow: window =>
+        {
+            var scale = RuntimeScale.Of(window)!;
+            var before = (scale.CurrentMode, AttachedProperties.GetFont(window));
+            window.Context.ExecuteFormEvent("Click");
+            Dispatcher.UIThread.RunJobs();
+            unchanged = before == (scale.CurrentMode, AttachedProperties.GetFont(window));
+        });
+        windowUnchanged = unchanged;
+        return run;
+    }
+
     private const string InitializeMarker = """
         Private Sub MDIForm_Initialize()
             Debug.Print "unexpected initialize"
@@ -515,7 +650,7 @@ public class MDIFormRuntimeTests
     private sealed record FormRun(List<string> Printed, List<Exception> Errors);
 
     private static FormRun Run(string? main, string events = "", string? designerLines = null, bool child = false,
-        Action<VBFormRuntime>? afterShow = null, bool plainForm = false, string moduleDeclarations = "")
+        Action<VBFormRuntime>? afterShow = null, bool plainForm = false, string moduleDeclarations = "", string plainFormCode = "")
     {
         var project = new ProjectDefinition(VBProjectType.EXE, "P") { StartsAtSubMain = main is not null };
         var source = """
@@ -557,7 +692,7 @@ public class MDIFormRuntimeTests
                 End Sub
                 """);
         if (plainForm)
-            AddForm("""
+            AddForm($"""
                 VERSION 5.00
                 Begin VB.Form Form1
                    Caption = "Form1"
@@ -565,6 +700,7 @@ public class MDIFormRuntimeTests
                    ClientHeight = 2000
                 End
                 Attribute VB_Name = "Form1"
+                {plainFormCode}
                 """);
         if (main is not null)
         {
