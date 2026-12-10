@@ -44,6 +44,7 @@ shortcuts) is the canonical example: the form still opens perfectly in HexIDE.
 | A control's negative Width or Height | Reads 0, with `Line N: Property Width/Height in Control could not be set.` at the control's Begin line; the designer remains editable and F5 runs | Save, Save Project and Save Project Group ask for a new form path. Cancellation writes nothing; noninteractive in-place writes refuse. After Save As, normal saves resume. The original bytes and modification time stay unchanged. |
 | A repeated modelled property with at least one readable line and an unreadable line matching #4317's refusal shapes | Logs each refused line and keeps the last readable value. The form remains editable. | Requires Save As and leaves the source bytes and modification time unchanged. A rewritten designer header contains the readable value. A `VB.MDIForm` writes its original designer header, including refused lines (#5313). |
 | A string or `Tag` value that is a whole `.frx` citation HexIDE can't decode ([#6731](https://github.com/hexide-io/HexIDE/issues/6731)) | Leaves the property unset. The run refuses at form load and names the control, property and #6731. A Dropdown List ignores its saved `Text` at run time. | The existing binary save gate refuses Save and Save As when it holds the form unsaveable. |
+| A TextBox `Text` companion record over 65,535 characters ([#6724](https://github.com/hexide-io/HexIDE/issues/6724)) | Leaves `Text` unset, as for any citation HexIDE can't decode ([#6731](https://github.com/hexide-io/HexIDE/issues/6731)). The run refuses at form load. | The faithful-save guard refuses Save and Save As, leaving the original files unchanged. VB6 rejects raw line breaks inside quoted values ([oracle PR #6686](https://github.com/hexide-io/HexIDE/pull/6686)). |
 
 The unreadable-citation rule uses the existing binary save gate. Dollar-prefixed Label `Caption` and `Tag`
 values still log an invalid value and carry the original line and record. The Dropdown List exception follows
@@ -99,10 +100,24 @@ menu, the form loads and saves the whole default client rectangle, including on 
 frames, a menu and a form with no title bar other values ([oracle PR #6247](https://github.com/hexide-io/HexIDE/pull/6247)),
 and those keep their existing handling, as does a checkbox ListBox (#6229). Intrinsic controls with measured defaults on such a form fill in
 their measured missing sizes even when the form's own size is present. These sizes are twips inside
-scaled containers too. Other roots, outer geometry,
+scaled containers too. Other roots, outer geometry outside the shape below,
 non-twips form scales, unmeasured control sizes and omitted position lines retain their existing handling.
 [VB6 IDE measurements in oracle PRs #6226](https://github.com/hexide-io/HexIDE/pull/6226),
 [#6236](https://github.com/hexide-io/HexIDE/pull/6236) and [#6244](https://github.com/hexide-io/HexIDE/pull/6244), [remaining cases #6229](https://github.com/hexide-io/HexIDE/issues/6229).
+
+| Input | Load and run | Save |
+|---|---|---|
+| A twips `VB.Form` with one readable, whole-twip line for each of `Left`, `Top`, `Width` and `Height`, and no `ClientWidth` or `ClientHeight`. The form has a caption, the sizable frame (omitted `BorderStyle` or 2), no menu and no true `MDIChild`. The position is nonnegative and the size is 1800–28800 by 1200–18000 twips. Any client position lines must be readable. | Rounds the four outer edges to pixels at the measured 96 DPI (15 twips per pixel), then subtracts the measured frame to derive the client rectangle. The reader ignores the input's `ClientLeft` and `ClientTop`. | The form's Save, Save As or a save after an edit writes the four `Client` lines and matching `ScaleWidth` and `ScaleHeight`, without outer lines (outcome 2). The corpus reports this as an expected normalisation. A project or group save leaves a clean form's `.frm` and `.frx` bytes and modification times intact. |
+
+Forms outside this gate retain their existing handling, including the offset-based outer geometry
+and its size loss where a client dimension is absent. This also covers extreme positions whose
+derived client coordinates would exceed the reader's measurement limit. Forms with all eight lines (including
+`Dialog.frm`), forms with only `Client` lines and forms using pixel or user scale keep their
+existing rectangle handling. Project and group saves still write unflagged forms.
+The VB6 SP6 Save Project probe edited a module and left both untouched forms alone.
+[Oracle PR #6648](https://github.com/hexide-io/HexIDE/pull/6648),
+[#6698](https://github.com/hexide-io/HexIDE/pull/6698), [#6712](https://github.com/hexide-io/HexIDE/pull/6712),
+[#6711](https://github.com/hexide-io/HexIDE/issues/6711), [#6736](https://github.com/hexide-io/HexIDE/issues/6736).
 
 In MS Sans Serif 8.25 at normal weight without italics, a Dropdown List loads and saves an omitted `Height` as 315 twips.
 DriveListBox, DirListBox and FileListBox load and save 1200 by 480 twips in that font when both dimensions

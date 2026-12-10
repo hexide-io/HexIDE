@@ -360,6 +360,9 @@ public partial class FormDefinition : INotifyPropertyChanged
     /// </summary>
     public RootOuterRect? OuterRect { get; set; }
 
+    /// <summary>Whether the form's file still holds the outer lines used to derive its client rectangle (#6229).</summary>
+    public bool HasOuterRectangleOnDisk { get; set; }
+
     /// <summary>
     /// The designer root's coordinate scale, as its file declared it. Null when the file declared none.
     ///
@@ -400,6 +403,7 @@ public partial class FormDefinition : INotifyPropertyChanged
         HasUnmodelledBinaryProperties = fresh.HasUnmodelledBinaryProperties;
         LoadedCompanionBlobCount = fresh.LoadedCompanionBlobCount;
         OuterRect = fresh.OuterRect;
+        HasOuterRectangleOnDisk = fresh.HasOuterRectangleOnDisk;
         Scale = fresh.Scale;
 
         // The OCX declarations between VERSION and the root Begin. Not fidelity as such, but read from the

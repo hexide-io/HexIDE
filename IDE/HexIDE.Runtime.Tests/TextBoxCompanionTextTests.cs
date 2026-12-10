@@ -1,4 +1,5 @@
 using System;
+using System.Buffers.Binary;
 using System.IO;
 using System.Linq;
 using System.Text;
@@ -119,6 +120,56 @@ public class TextBoxCompanionTextTests
         binary.Should().Equal(companion);
     }
 
+    // #6724 pins HexIDE's writer limit. Oracle PR #6686 measured that VB6 rejects a raw line break in quoted text.
+    [Fact]
+    public void An_oversized_single_line_TextBox_record_keeps_the_form_unsaveable()
+    {
+        var value = new string('A', 65533) + "\r\nB";
+        var form = Load(SingleLineCitationSource(), DollarRecord(value));
+
+        form.CanSaveFaithfully.Should().BeFalse();
+        form.UnfaithfulSaveCauses.Should().HaveFlag(UnfaithfulSaveCause.UnreproducibleBinaryContent);
+        form.UnfaithfulSaveReason.Should().Contain("it references companion binary content HexIDE cannot re-emit");
+        // Since #6731 such a record also leaves Text unset and refuses the run at load.
+        Box(form).TryGetBoxedProperty(VBProperties.TextProperty, out var held).Should().BeFalse("the form held {0}", held);
+        Box(form).GetPropertyOrDefault(FormDeserializer.UnreadableCompanionPropertiesProperty).Should().Equal("Text");
+    }
+
+    [Fact]
+    public void Decode_refuses_a_dollar_record_of_65536_characters()
+    {
+        var record = DollarRecord(new string('A', 65536));
+
+        TextBoxTextPersistence.Decode(record, dollarPrefixed: true).Should().BeNull();
+    }
+
+    [Fact]
+    public void A_single_line_TextBox_record_of_65535_characters_still_loads_and_saves()
+    {
+        var value = new string('A', 65532) + "\r\nB";
+        var form = Load(SingleLineCitationSource(), DollarRecord(value));
+
+        form.CanSaveFaithfully.Should().BeTrue(form.UnfaithfulSaveReason);
+        var decoded = Box(form).GetPropertyOrDefault(VBProperties.TextProperty);
+        decoded.Should().Be(value);
+        (TextBoxTextPersistence.Encode(decoded, multiLine: false) is not null || !decoded.AsSpan().ContainsAny('\r', '\n'))
+            .Should().BeTrue("decoded text containing a line break must save to a companion record");
+        var (written, binary) = new FormSerializer().Serialize(form, "Form4.frm");
+        written.ReplaceLineEndings("\n").Split('\n').Should().Contain(TextLine + "$" + Citation);
+        binary.Should().HaveCount(65539);
+    }
+
+    private static string SingleLineCitationSource() => File.ReadAllText(Fixture).ReplaceLineEndings("\r\n")
+        .Replace(MultiLine, "").Replace(Citation, "$" + Citation);
+
+    private static byte[] DollarRecord(string text)
+    {
+        var record = new byte[4 + text.Length];
+        BinaryPrimitives.WriteUInt32LittleEndian(record, (uint)text.Length);
+        Encoding.ASCII.GetBytes(text, record.AsSpan(4));
+        return record;
+    }
+
     [Fact]
     public void Two_boxes_write_consecutive_records_in_control_order_and_read_them_back()
     {
@@ -167,6 +218,7 @@ public class TextBoxCompanionTextTests
     [InlineData("", "FF01")]
     [InlineData("$", "050000")]
     [InlineData("$", "FFFFFFFF48656C6C6F")]
+    [InlineData("$", "0400000061628063")] // Non-ASCII guard from #6724.
     public void Unreadable_records_do_not_reach_the_model(string marker, string hex)
     {
         var source = File.ReadAllText(Fixture).Replace(Citation, marker + Citation);

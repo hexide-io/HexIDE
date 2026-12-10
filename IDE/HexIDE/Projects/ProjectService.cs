@@ -1244,6 +1244,11 @@ public partial class ProjectService : IProjectService
 
         EnsureEveryMemberListed(destinations);
         EnsureNoMemberOverItsProjectFile(destinations);
+        // Loading an outer-line form derives its client size. A project save leaves the original pair alone
+        // until the form is edited or saved by its own command (#6229, oracle PR #6712).
+        if (announceSave && !ownCommand)
+            destinations.RemoveAll(destination => destination.Document is FormDefinition { HasOuterRectangleOnDisk: true } form
+                && IsItsOwnFile(form.AbsolutePath, destination.Path) && !IsDirty(form));
         EnsureEncodable(destinations);
         var written = new List<Destination>();
         foreach (var destination in destinations)
@@ -3020,7 +3025,10 @@ public partial class ProjectService : IProjectService
         Saved(form.AbsolutePath, formPath);
         form.AbsolutePath = formPath;
         if (adoptHeader)
+        {
             form.LoadedWithErrors = false;
+            form.HasOuterRectangleOnDisk = false;
+        }
         if (adoptHeader && frxContent is not { Length: > 0 })
             form.RecordCitedCompanionBlobCount(0);
 
