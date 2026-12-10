@@ -2133,6 +2133,24 @@ of whether the file supplies Height. [#6649](https://github.com/hexide-io/HexIDE
 - **WHEN** the same kind of ListBox loads Width 128 twips, which rounds to 9 pixels
 - **THEN** `Form_Load` reads Width 128 in twips and the next save writes Width 128
 
+### Requirement: Loaded FileListBox Height fits whole rows
+
+A 3D FileListBox directly on a `VB.Form`, in MS Sans Serif 8.25 at normal weight without italics,
+SHALL round a readable whole-twip Height to the nearest pixel and fit six border pixels plus the whole
+13-pixel rows. It keeps the original twips if fewer than two rows fit or the rounded height already fits
+whole rows. The rule applies across ScaleModes because the control size in the file is in twips (oracle PR #6648).
+
+#### Scenario: A FileListBox height snaps on load
+
+- **WHEN** a qualifying FileListBox loads Height 1000 twips
+- **THEN** the designer and runtime use a height of 58 pixels and the next save writes Height 870 twips
+  ([#6700](https://github.com/hexide-io/HexIDE/issues/6700), [oracle PR #6698](https://github.com/hexide-io/HexIDE/pull/6698), [oracle PR #6664](https://github.com/hexide-io/HexIDE/pull/6664))
+
+#### Scenario: A FileListBox height already fits whole rows
+
+- **WHEN** a qualifying FileListBox loads Height 870 twips, which fits four rows and the border
+- **THEN** the loaded height and the next save keep that value
+
 ### Requirement: Object array stores SHALL distinguish declarations from Variant values
 A Function returning Object(), Collection() or a project class array SHALL accept an array of objects through a
 Variant without inspecting the elements' classes. A Variant array such as `Array(1, 2)` SHALL raise error 13 at the

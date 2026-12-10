@@ -56,6 +56,16 @@ internal static class ListBoxRowHeights
         return rows >= 1 && inside == rows * row ? pixels : border + Math.Max(checkbox ? 0 : 1, rows) * row;
     }
 
+    // VB6 SP6 IDE load and save measurements in #6700 (oracle PR #6698), in MS Sans Serif 8.25.
+    internal static double SnapLoadedFileListBoxHeight(double pixels)
+    {
+        const int border = 6;
+        const int row = 13;
+        var inside = Math.Round(pixels) - border;
+        var rows = Math.Floor(inside / row);
+        return rows >= 2 && inside != rows * row ? border + rows * row : pixels;
+    }
+
     // VB6 SP6 IDE load and save and /make measurements in #6649 (oracle PR #6664), in pixels.
     private static readonly (string Font, double Size, int ThreeD, int? Flat)[] NarrowestWidths =
     [

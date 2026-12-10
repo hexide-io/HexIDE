@@ -1058,6 +1058,16 @@ public class FormDeserializer
                 && ListBoxRowHeights.Find(listFont) is { } row)
                 instance.SetProperty(VBProperties.HeightProperty, ListBoxRowHeights.SnapLoadedHeight(listHeight, row, listStyle == 1));
 
+            // Snap the form-level FileListBox in its own pixels (#6700, oracle PR #6698).
+            if (componentClass is FileListBoxComponentClass && rootComponent.Type == "VB.Form" && ReferenceEquals(parent, components[0])
+                && readableNames.Contains("Height")
+                && TryReadNumber(serializedComponent.PropertyAssignments.FindLast(p => p.Key.Equals("Height", StringComparison.OrdinalIgnoreCase)).Value, out var fileSavedHeight)
+                && double.IsFinite(fileSavedHeight) && fileSavedHeight == Math.Truncate(fileSavedHeight)
+                && ReadableOrMissing("Appearance") && instance.GetPropertyOrDefault(VBProperties.AppearanceProperty) == VBAppearance._3D
+                && ReadableOrMissing("Font") && UsesMeasuredDefaultControlFont(instance))
+                instance.SetProperty(VBProperties.HeightProperty,
+                    ListBoxRowHeights.SnapLoadedFileListBoxHeight(instance.GetPropertyOrDefault(VBProperties.HeightProperty)));
+
             // VB6 compares whole pixels but keeps the saved twips when the rounded width reaches the minimum (#6649, oracle PR #6664).
             if (componentClass is ListBoxComponentClass && rootComponent.Type == "VB.Form" && ReferenceEquals(parent, components[0])
                 && readableNames.Contains("Width")
