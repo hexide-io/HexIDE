@@ -5,6 +5,7 @@ using System.Linq;
 using System.Text;
 using System.Text.RegularExpressions;
 using HexIDE.IDE;
+using HexIDE.Language;
 using HexIDE.Runtime.Components;
 using HexIDE.Runtime.ProjectElements;
 using HexIDE.Runtime.Serialization;
@@ -230,6 +231,7 @@ public class SerializationCorpusTests
         // them as passes. That is how this lane reported "3/3 round-tripped" for three demo forms it
         // had never actually compared, in the same run that printed zero OK lines.
         var failures = new List<string>();
+        var normalized = new List<string>();
 
         foreach (var path in files)
         {
@@ -288,10 +290,16 @@ public class SerializationCorpusTests
                     }
                 }
 
-                var diff = Differences(ExpectedFormSave(original, label), rendered);
+                var expected = ExpectedFormSave(original, label);
+                var diff = Differences(expected, rendered);
                 if (diff is null)
                 {
                     if (!failures.Contains(path)) report.AppendLine($"OK        {label}");
+                }
+                else if (!failures.Contains(path) && IsExpectedOuterRectangleSave(form, expected, rendered))
+                {
+                    normalized.Add(path);
+                    report.AppendLine($"NORMALIZED {label}: measured outer geometry saved as client and scale lines (#6229)");
                 }
                 else
                 {
@@ -310,11 +318,13 @@ public class SerializationCorpusTests
 
         var vb6Authored = files.Where(f => !IsHexIdeAuthored(f)).ToList();
         var vb6Failures = failures.Count(f => !IsHexIdeAuthored(f));
+        var vb6Normalized = normalized.Count(f => !IsHexIdeAuthored(f));
 
         report.AppendLine(new string('=', 78));
-        report.AppendLine($"VB6-authored:    {vb6Authored.Count - vb6Failures}/{vb6Authored.Count} round-tripped");
-        report.AppendLine($"HexIDE-authored: {files.Count - vb6Authored.Count - (failures.Count - vb6Failures)}"
+        report.AppendLine($"VB6-authored:    {vb6Authored.Count - vb6Failures - vb6Normalized}/{vb6Authored.Count} round-tripped");
+        report.AppendLine($"HexIDE-authored: {files.Count - vb6Authored.Count - (failures.Count - vb6Failures) - (normalized.Count - vb6Normalized)}"
                         + $"/{files.Count - vb6Authored.Count} round-tripped (proves nothing — same code both ends)");
+        report.AppendLine($"Expected outer-rectangle normalisations: {vb6Normalized} VB6-authored, {normalized.Count - vb6Normalized} HexIDE-authored");
         // Diagnostics only — writing the report is best effort.
 
         try { File.WriteAllText(ReportPath, report.ToString()); } catch { /* best effort */ }
@@ -791,6 +801,57 @@ public class SerializationCorpusTests
         ?? @"C:\Program Files (x86)\Microsoft Visual Studio\VB98\Template";
 
     private const string MoverListBoxLabel = "Controls/Mover ListBox.frm";
+
+    private static bool IsExpectedOuterRectangleSave(FormDefinition form, string original, string rendered)
+    {
+        if (!form.HasOuterRectangleOnDisk || WithoutRootRectangle(original) != WithoutRootRectangle(rendered))
+            return false;
+
+        var (saved, _) = new VbFrmFormatDeserializer().Deserialize(rendered);
+        var root = form.Components[0];
+        var width = root.GetPropertyOrDefault(VBProperties.WidthProperty) * 15;
+        var height = root.GetPropertyOrDefault(VBProperties.HeightProperty) * 15;
+        (string Name, double Twips)[] expected =
+        [
+            ("ClientLeft", root.GetPropertyOrDefault(VBProperties.LeftProperty) * 15),
+            ("ClientTop", root.GetPropertyOrDefault(VBProperties.TopProperty) * 15),
+            ("ClientWidth", width), ("ClientHeight", height),
+            ("ScaleWidth", width), ("ScaleHeight", height),
+        ];
+        return saved.OrderedRawProperties.Count(p => IsRootRectangleName(p.Name)) == expected.Length
+            && expected.All(line => saved.Properties.TryGetValue(line.Name, out var value)
+                && (value is int integer && integer == line.Twips || value is double number && number == line.Twips));
+    }
+
+    // #6229, oracle PRs #6648 and #6698. Allow changes only to the root's scalar geometry lines.
+    // Keep the original terminators and everything in control blocks, property bags and code.
+    private static string WithoutRootRectangle(string source)
+    {
+        var result = new StringBuilder();
+        var depth = 0;
+        for (var start = 0; start < source.Length;)
+        {
+            var (end, next) = SourceLines.LineAt(source, start);
+            var line = source.AsSpan(start, end - start).Trim();
+            var equals = line.IndexOf('=');
+            var geometry = depth == 1 && equals > 0 && IsRootRectangleName(line[..equals].TrimEnd().ToString());
+            if (!geometry)
+                result.Append(source.AsSpan(start, next - start));
+            if (line.StartsWith("Begin ", StringComparison.Ordinal) || line.StartsWith("BeginProperty ", StringComparison.Ordinal))
+                depth++;
+            else if (line is "End" or "EndProperty" && --depth == 0)
+            {
+                result.Append(source.AsSpan(next));
+                break;
+            }
+            start = next;
+        }
+        return result.ToString();
+    }
+
+    private static bool IsRootRectangleName(string name) => name.ToUpperInvariant() is
+        "LEFT" or "TOP" or "WIDTH" or "HEIGHT" or "CLIENTLEFT" or "CLIENTTOP" or "CLIENTWIDTH" or "CLIENTHEIGHT"
+        or "SCALEWIDTH" or "SCALEHEIGHT";
 
     // VB6 SP6 at 96 dpi loads and saves both lists at 1230 twips (#6551, oracle PR #6552).
     private static readonly Dictionary<string, (string Block, string Before, string After)[]> FormSaveExpectations =

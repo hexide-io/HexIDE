@@ -418,6 +418,93 @@ public class MissingFormSizeTests
         Measurement(header, "ScaleHeight", null);
     }
 
+    // VB6 SP6 at 96 DPI, oracle PRs #6648 (z7), #6698 (o1, o2, r1, o5) and #6712 (round 6).
+    [Theory]
+    [InlineData("z7", OuterWithClientPosition + "StartUpPosition = 3\r\n", 1320, 1665, 7755, 4410)]
+    [InlineData("o2", Outer + "StartUpPosition = 3\r\n", 1320, 1665, 7755, 4410)]
+    [InlineData("o1", "ClientLeft = 60\r\nClientTop = 345\r\nLeft = 1204\r\nTop = 1209\r\nWidth = 8008\r\nHeight = 5003\r\nStartUpPosition = 3\r\n", 1320, 1680, 7770, 4410)]
+    [InlineData("r1", "Left = 1207\r\nTop = 1207\r\nWidth = 8001\r\nHeight = 5011\r\nStartUpPosition = 3\r\n", 1320, 1665, 7770, 4440)]
+    [InlineData("o5", "ClientLeft = 60\r\nClientTop = 345\r\nLeft = 1200\r\nTop = 1200\r\nWidth = 1800\r\nHeight = 1200\r\nStartUpPosition = 3\r\n", 1320, 1665, 1560, 615)]
+    [InlineData("s0", OuterWithClientPosition, 1320, 1665, 7755, 4410)]
+    [InlineData("s1", OuterWithClientPosition + "StartUpPosition = 0\r\n", 1320, 1665, 7755, 4410)]
+    [InlineData("s2", OuterWithClientPosition + "StartUpPosition = 1\r\n", 1320, 1665, 7755, 4410)]
+    [InlineData("s3", OuterWithClientPosition + "StartUpPosition = 2\r\n", 1320, 1665, 7755, 4410)]
+    [InlineData("w2", OuterWithClientPosition + "StartUpPosition = 3\r\nWindowState = 2\r\n", 1320, 1665, 7755, 4410)]
+    [InlineData("cb0", OuterWithClientPosition + "StartUpPosition = 3\r\nControlBox = 0\r\n", 1320, 1665, 7755, 4410)]
+    [InlineData("sc", OuterWithClientPosition + "StartUpPosition = 3\r\nScaleHeight = 4000\r\nScaleWidth = 7000\r\n", 1320, 1665, 7755, 4410)]
+    [InlineData("z7 with explicit defaults", OuterWithClientPosition + "BorderStyle = 2\r\nScaleMode = 1\r\nScaleMode = 1\r\n", 1320, 1665, 7755, 4410)]
+    public void Outer_line_form_loads_and_saves_the_measured_client_rectangle(
+        string probe, string properties, int left, int top, int width, int height)
+    {
+        var form = Load("Caption = \"Form1\"\r\n" + properties);
+        var root = form.Components[0];
+        root.GetPropertyOrDefault(VBProperties.LeftProperty).Should().Be(left / 15d, probe);
+        root.GetPropertyOrDefault(VBProperties.TopProperty).Should().Be(top / 15d);
+        root.GetPropertyOrDefault(VBProperties.WidthProperty).Should().Be(width / 15d);
+        root.GetPropertyOrDefault(VBProperties.HeightProperty).Should().Be(height / 15d);
+        form.OuterRect.Should().BeNull();
+        var saved = Save(form);
+        Measurement(saved, "ClientLeft", left);
+        Measurement(saved, "ClientTop", top);
+        Measurement(saved, "ClientWidth", width);
+        Measurement(saved, "ClientHeight", height);
+        Measurement(saved, "ScaleWidth", width);
+        Measurement(saved, "ScaleHeight", height);
+        foreach (var axis in new[] { "Left", "Top", "Width", "Height" })
+            Measurement(saved, axis, null);
+    }
+
+    // Shapes outside #6229's measured frame and window keep the existing offsets (#6736).
+    [Theory]
+    [InlineData("BorderStyle = 1\r\n")]
+    [InlineData("BorderStyle = 3\r\n")]
+    [InlineData("BorderStyle = 5\r\n")]
+    [InlineData("BorderStyle = 2\r\nBorderStyle = 2\r\n")]
+    [InlineData("Caption = \"\"\r\n")]
+    [InlineData("Begin VB.Menu Menu1\r\nCaption = \"File\"\r\nEnd\r\n")]
+    [InlineData("MDIChild = -1\r\n")]
+    [InlineData("ScaleMode = 3\r\n")]
+    [InlineData("ScaleMode = 0\r\n")]
+    [InlineData("ClientWidth = 7200\r\n", 7200)]
+    [InlineData("Width = 8000\r\n")]
+    public void Ineligible_frame_or_client_lines_keep_the_existing_rectangle(string properties, int? width = null)
+    {
+        var form = Load((properties.StartsWith("Caption", StringComparison.Ordinal) ? "" : "Caption = \"Form1\"\r\n")
+            + OuterWithClientPosition + properties);
+
+        form.OuterRect.Should().Be(new RootOuterRect(1140, 855, width is int clientWidth ? 8000 - clientWidth : 0, 0));
+        var saved = Save(form);
+        Measurement(saved, "ClientLeft", 60);
+        Measurement(saved, "ClientTop", 345);
+        Measurement(saved, "ClientWidth", width);
+        Measurement(saved, "ClientHeight", null);
+        Measurement(saved, "Left", 1200);
+        Measurement(saved, "Top", 1200);
+        Measurement(saved, "Width", width is null ? null : 8000);
+        Measurement(saved, "Height", null);
+    }
+
+    [Theory]
+    [InlineData("Left = 1200\r\n", "", 0)]
+    [InlineData("Left = 1200", "Left = 1200.5", 1140.5)]
+    [InlineData("Left = 1200", "Left = -15", -75)]
+    [InlineData("Left = 1200", "Left = 2147483520", 2147483460)]
+    [InlineData("Width = 8000", "Width = 1785", 1140)]
+    [InlineData("Width = 8000", "Width = 30000", 1140)]
+    [InlineData("Height = 5000", "Height = 20000", 1140)]
+    [InlineData(Outer, "Height = 20000\r\nLeft = 1200\r\nTop = 1200\r\nWidth = 30000\r\n", 1140)]
+    public void Outer_lines_outside_the_gate_keep_the_existing_rectangle(string line, string replacement, double leftOffset)
+    {
+        var form = Load("Caption = \"Form1\"\r\n" + OuterWithClientPosition.Replace(line, replacement, StringComparison.Ordinal));
+
+        form.OuterRect.Should().Be(new RootOuterRect(leftOffset, 855, 0, 0));
+        var saved = Save(form);
+        Measurement(saved, "ClientLeft", 60);
+        Measurement(saved, "ClientTop", 345);
+        Measurement(saved, "ClientWidth", null);
+        Measurement(saved, "ClientHeight", null);
+    }
+
     [Theory]
     [InlineData("ClientHeight = 2010\r\nClientLeft = 60\r\nClientTop = 345\r\n")]
     [InlineData("ClientWidth = 4800\r\nClientLeft = 60\r\nClientTop = 345\r\n")]
