@@ -320,7 +320,8 @@ internal class Vb6Toolchain : IProjectToolchain
             // -- and the path is how a diagnostic finds its document, so every error in that project would
             // be dropped in silence. Vb6TextFile.Decode covers Latin-1 with no new dependency; a true ANSI
             // codepage would need System.Text.Encoding.CodePages, a package, and a licence row for it.
-            var text = Vb6TextFile.Decode(File.ReadAllBytes(logPath));
+            var bytes = File.ReadAllBytes(logPath);
+            var text = Vb6TextFile.Decode(bytes, Vb6TextFile.DetectEncoding(bytes, Vb6TextEncoding.Ansi));
             File.Delete(logPath);
             return text;
         }

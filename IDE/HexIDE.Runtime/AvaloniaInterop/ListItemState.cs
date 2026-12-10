@@ -172,7 +172,7 @@ internal sealed class ListItemState
         if (record is null) return null;
         if (!TryReadHeader(record, out var count, out var at)) throw truncated();
         var items = new string[count];
-        var encoding = Vb6TextEncoding.Ansi.GetEncoding();
+        var encoding = Vb6TextEncoding.Source.GetEncoding();
         for (var i = 0; i < count; i++)
         {
             if (!TryReadEntry(record, at, out var length)) throw truncated();

@@ -9,7 +9,7 @@ namespace HexIDE.Runtime.ProjectElements;
 public partial class ModuleDefinition : INotifyPropertyChanged
 {
     /// <summary>Source encoding retained through saves and path changes.</summary>
-    public Vb6TextEncoding TextEncoding { get; set; } = Vb6TextEncoding.Ansi;
+    public Vb6TextEncoding TextEncoding { get; set; } = Vb6TextEncoding.Source;
 
     public string? UnfaithfulSaveReason { get; private set; }
     public UnfaithfulSaveCause UnfaithfulSaveCauses { get; private set; }

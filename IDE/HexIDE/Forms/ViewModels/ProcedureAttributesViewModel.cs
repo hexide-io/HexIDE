@@ -135,7 +135,7 @@ internal partial class ProcedureAttributesViewModel : ObservableObject, IDialog
         this.write = write;
         this.confirmMove = confirmMove;
         this.localization = localization;
-        this.encoding = encoding ?? Vb6TextEncoding.Ansi;
+        this.encoding = encoding ?? Vb6TextEncoding.Source;
         measuredDescriptionCodePage = this.encoding.CodePage == 932 || this.encoding.GetEncoding().IsSingleByte;
         OkCommand = new DelegateCommand(Ok);
         ApplyCommand = new DelegateCommand(ApplyChanges);
