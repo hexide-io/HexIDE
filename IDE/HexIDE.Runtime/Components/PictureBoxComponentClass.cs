@@ -88,7 +88,7 @@ public class PictureBoxComponentClass : ComponentBaseClass
             return [];
         var size = AutoSizePixels(instance.GetPropertyOrDefault(PictureProperty),
             ClientBorder(instance.GetPropertyOrDefault(BorderStyleProperty),
-                instance.GetPropertyOrDefault(AppearanceProperty)).Style);
+                instance.GetPropertyOrDefault(AppearanceProperty)).Style, AutoSizeContext.Designer);
         if (size is not { } fitted)
             return [];
         var width = fitted.Width;
@@ -100,20 +100,39 @@ public class PictureBoxComponentClass : ComponentBaseClass
         return [new PropertyChange(WidthProperty, oldWidth, width), new PropertyChange(HeightProperty, oldHeight, height)];
     }
 
-    internal static Size? AutoSizePixels(byte[]? data, ClassicBorderStyle border)
+    internal enum AutoSizeContext { Runtime, Designer, Load }
+
+    internal static Size? AutoSizePixels(byte[]? data, ClassicBorderStyle border, AutoSizeContext context = AutoSizeContext.Runtime)
     {
         if (data is null || data.Length == 0)
             return null;
         var payload = FrxImageHelper.PicturePayload(data) ?? data;
-        if (FrxImageHelper.DetectKind(payload) != FrxImageHelper.FrxBlobKind.Bitmap)
+        var kind = FrxImageHelper.DetectKind(payload);
+        // Runtime and load sizing for GIF, JPEG and flat borders was measured in oracle PR #6663.
+        if (kind != FrxImageHelper.FrxBlobKind.Bitmap &&
+            (context == AutoSizeContext.Designer || kind is not (FrxImageHelper.FrxBlobKind.Gif or FrxImageHelper.FrxBlobKind.Jpeg)))
+        {
+            if (context == AutoSizeContext.Load)
+                return null;
             throw new NotImplementedException("PictureBox AutoSize for a non-bitmap picture is not measured (#922)");
-        if (border is not (ClassicBorderStyle.None or ClassicBorderStyle.Sunken))
+        }
+        if (border is not (ClassicBorderStyle.None or ClassicBorderStyle.Sunken) &&
+            (context == AutoSizeContext.Designer || border != ClassicBorderStyle.Thin))
+        {
+            if (context == AutoSizeContext.Load)
+                return null;
             throw new NotImplementedException("PictureBox AutoSize with a flat border is not measured (#922)");
+        }
         // The size a decode would give, read from the header without decoding, so a picture too large to preview still
         // sizes the control as it does in VB6 (#5461).
         if (FrxImageHelper.DecodedSize(payload) is not { } pixels)
             return null;
-        var extra = border == ClassicBorderStyle.Sunken ? 4 : 0;
+        var extra = border switch
+        {
+            ClassicBorderStyle.Sunken => 4d,
+            ClassicBorderStyle.Thin => 2d,
+            _ => 0d,
+        };
         return new Size(pixels.Width + extra, pixels.Height + extra);
     }
 

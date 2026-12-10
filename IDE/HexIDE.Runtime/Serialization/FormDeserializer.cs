@@ -1021,6 +1021,19 @@ public class FormDeserializer
             if (useMissingSizes && instance.Container is not null)
                 ApplyMissingControlSize(instance, serializedComponent, recoveredDefaultHeight);
 
+            // Fit the form-level PictureBox shapes measured in oracle PR #6663 (#922).
+            if (componentClass is PictureBoxComponentClass && rootComponent.Type == "VB.Form" && ReferenceEquals(parent, components[0])
+                && instance.GetPropertyOrDefault(VBProperties.AutoSizeProperty)
+                && ReadableOrMissing("Align") && instance.GetPropertyOrDefault(VBProperties.AlignProperty) == VBAlign.vbNone
+                && ReadableOrMissing("BorderStyle") && instance.GetPropertyOrDefault(VBProperties.BorderStyleProperty) is (VBBorder.None or VBBorder.FixedSingle) and var border
+                && ReadableOrMissing("Appearance") && instance.GetPropertyOrDefault(VBProperties.AppearanceProperty) is (VBAppearance.Flat or VBAppearance._3D) and var appearance
+                && PictureBoxComponentClass.AutoSizePixels(instance.GetPropertyOrDefault(VBProperties.PictureProperty),
+                    PictureBoxComponentClass.ClientBorder(border, appearance).Style, PictureBoxComponentClass.AutoSizeContext.Load) is { } fitted)
+            {
+                instance.SetProperty(VBProperties.WidthProperty, fitted.Width);
+                instance.SetProperty(VBProperties.HeightProperty, fitted.Height);
+            }
+
             // The designer and runtime load the control's whole rows, and the next save writes that Height (#1655).
             if (componentClass is ComboBoxComponentClass
                 && instance.GetPropertyOrDefault(VBProperties.ComboStyleProperty) == VBComboStyle.SimpleCombo
