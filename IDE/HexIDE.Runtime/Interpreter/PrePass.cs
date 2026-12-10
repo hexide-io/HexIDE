@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using Antlr4.Runtime;
 
 namespace HexIDE.Runtime.Interpreter;
 
@@ -17,6 +18,7 @@ public class PrePass : VB6BaseVisitor<object?>
     public Dictionary<string, ProcedureInfo> Procedures = new(StringComparer.OrdinalIgnoreCase);
     internal Dictionary<string, ProcedureInfo> Declares { get; } = new(StringComparer.OrdinalIgnoreCase);
     internal HashSet<string> DeclareSubs { get; } = new(StringComparer.OrdinalIgnoreCase);
+    internal List<IToken> KeywordProcedureCalls { get; } = new();
     // `Property Get/Let/Set` accessors, keyed by property name (each name owns up to three accessors).
     public Dictionary<string, PropertyInfo> Properties = new(StringComparer.OrdinalIgnoreCase);
     // Names this (class) module declares as `Public Event Foo(...)` — Phase 5. Recorded for completeness; dispatch
@@ -153,7 +155,7 @@ public class PrePass : VB6BaseVisitor<object?>
     // is one of them, since it holds the return; a Sub's is not (measured: `Dim S` in `Sub S` compiles). Refused as the
     // module loads, as vb6.exe refuses the build; the second declaration was skipped, so the first one's type won, and a Dim
     // beside a Static made an ordinary local.
-    private static ProcedureInfo CheckedLocals(ProcedureInfo procedure)
+    private ProcedureInfo CheckedLocals(ProcedureInfo procedure)
     {
         var names = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
         if (procedure.IsFunction)
@@ -176,6 +178,8 @@ public class PrePass : VB6BaseVisitor<object?>
             pending.Push(tree);
             while (pending.TryPop(out var node))
             {
+                if (node is VB6Parser.ICS_B_ProcedureCallContext { keyword: { } keyword })
+                    KeywordProcedureCalls.Add(keyword);
                 // Bare Exit parses as an implicit procedure call; VB6 refuses it at compile time (#5064).
                 if (node is VB6Parser.BlockStmtContext statement
                     && statement.implicitCallStmt_InBlock()?.iCS_B_ProcedureCall() is { } call
@@ -344,6 +348,13 @@ public class PrePass : VB6BaseVisitor<object?>
         DeclarationItems.Add(context.block());
         Visit(context.block());
         NoteDefaultMember(context.block(), DefaultMemberKind.Variable);   // a Public variable's VB_VarUserMemId follows it here
+        return default;
+    }
+
+    public override object? VisitICS_B_ProcedureCall(VB6Parser.ICS_B_ProcedureCallContext context)
+    {
+        if (context.keyword is { } keyword)
+            KeywordProcedureCalls.Add(keyword);
         return default;
     }
 
