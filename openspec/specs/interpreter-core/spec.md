@@ -1456,6 +1456,16 @@ SHALL continue to accept a continuation between their words.
 - **WHEN** `Select _` is followed by `Case n` on the next physical line
 - **THEN** the interpreter executes a Select Case statement
 
+### Requirement: A line continuation supplies required whitespace
+The interpreter and bundled language server SHALL accept a line continuation where a declaration
+needs separating whitespace, even when the next line starts in column 0. [#6603 measurements](https://github.com/hexide-io/HexIDE/issues/6603)
+
+#### Scenario: A Function's return type or a Declare's alias starts in column 0
+- **WHEN** a Function header continues from its closing parenthesis to `As Long`, or a Declare header
+  continues from its library string to `Alias`, with no indentation on the continued line
+- **THEN** the declaration parses and the interpreter can run the code that uses the Function or leaves
+  the Declare uncalled
+
 ### Requirement: Member access across a line continuation
 The interpreter and bundled language server SHALL accept a continuation after a member dot in a read
 or call, and after a dictionary bang on its own continued line. Indentation after the continuation
@@ -1469,6 +1479,24 @@ meaning as a Single type character, as measured in [#5871](https://github.com/he
 #### Scenario: A dictionary selector spans physical lines
 - **WHEN** a call reads `c _`, then `! _`, then `k` on successive physical lines
 - **THEN** its argument is the Collection item keyed by `"k"`
+
+### Requirement: With-relative counters, call arguments and form controls
+
+Both grammars SHALL accept the With-relative statements measured in
+[#6604](https://github.com/hexide-io/HexIDE/issues/6604). The interpreter SHALL resolve each relative reference
+against the current With target.
+
+#### Scenario: A record member is the For counter
+- **WHEN** `For .X = 1 To 3` is followed by a bare `Next` inside a With block on a record whose `X` is a Long
+- **THEN** the counter reads and writes the record's field, and summing `.X` over the loop gives 6
+
+#### Scenario: A member call passes With-relative arguments
+- **WHEN** `With Me` on the measured form runs `.Picture1.Move .Text1.Left, .Text1.Top + 400`
+- **THEN** the space after `Move` starts its arguments, and the picture box moves to Left 120 and Top 1600
+
+#### Scenario: A form control is named by a bang selector
+- **WHEN** `!Text1.Text = "bang"` runs inside `With Me` on a form, or the form runs `Me!Text1.Text = "bang"`
+- **THEN** the bang selector resolves `Text1` through the form's Controls collection and its Text reads back as `"bang"`
 
 ### Requirement: A declaration's type character SHALL be its As clause
 A `Dim`, `Private`, `Public` or `Static` declaration, a parameter, or a Property Get written with `%`, `&`, `!`, `#`,
@@ -2282,10 +2310,11 @@ its indexes through that binder. The measured cases are recorded in [#177](https
 - **THEN** o.Item(3) returns "late"
 
 ### Requirement: Property stores with one Optional index
-For a class Property Let or Set, or a standard-module Property Let, with one Optional index, a required
-value parameter and no Property Get of the same name, the interpreter SHALL bind the assigned value to
-the last parameter. An omitted index SHALL take its declared default or be Missing for a Variant index
-without a default. Measured on VB6 SP6 in native code and p-code. [#6616](https://github.com/hexide-io/HexIDE/issues/6616)
+The interpreter SHALL bind the assigned value to the last parameter of a class Property Let with one
+Optional index and a required value. If a Property Get shares the name, each accessor SHALL use its
+own index declaration. A class Property Set or standard-module Property Let of the same shape SHALL
+bind the same way when it has no matching Get. An omitted Optional index SHALL take its declared default
+or be Missing for a Variant index without a default.
 
 #### Scenario: Storing with an omitted or supplied index
 - **GIVEN** a class declares Property Let Item(Optional ByVal i As Long = 7, ByVal v As Long)
@@ -2293,6 +2322,17 @@ without a default. Measured on VB6 SP6 in native code and p-code. [#6616](https:
 - **THEN** Let receives i = 7 and v = 5
 - **WHEN** a caller executes o.Item(2) = 5 through either variable
 - **THEN** Let receives i = 2 and v = 5
+
+Measured on VB6 SP6 in native code and p-code. [#6616](https://github.com/hexide-io/HexIDE/issues/6616)
+
+#### Scenario: Class property accessors use their own defaults
+- **GIVEN** the class declares Property Get Item(Optional ByVal i As Long = 3) and Property Let Item(Optional ByVal i As Long = 7, ByVal v As Long)
+- **WHEN** a caller executes o.Item = 5 through a class-typed variable
+- **THEN** Let receives i = 7 and v = 5
+- **WHEN** the caller executes k = o.Item through that variable
+- **THEN** Get receives i = 3
+
+Measured on VB6 SP6 with `/make` in oracle PR #6645. [#6633](https://github.com/hexide-io/HexIDE/issues/6633)
 
 ### Requirement: Err help properties
 

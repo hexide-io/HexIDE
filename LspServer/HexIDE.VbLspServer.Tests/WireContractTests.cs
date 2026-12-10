@@ -68,6 +68,7 @@ public class WireContractTests
     [InlineData("Sub Foo()\nDo While x > 1\nLoop\nEnd Sub\n", 2, "' Do While x > 1")]
     [InlineData("Sub Foo()\nDo\nLoop Until x > 1\nEnd Sub\n", 2, "' Do")]
     [InlineData("Sub Foo()\nFor i = 1 To 3\nNext\nEnd Sub\n", 2, "' For i")]
+    [InlineData("Sub Foo()\nWith p\nFor .X = 1 To 3\nNext\nEnd With\nEnd Sub\n", 3, "' For .X")]
     [InlineData("Sub Foo()\nFor Each item In items\nNext\nEnd Sub\n", 2, "' For Each item")]
     [InlineData("Sub Foo()\nWhile x > 1\nWend\nEnd Sub\n", 2, "' While x > 1")]
     [InlineData("Sub Foo()\nSelect Case x\nEnd Select\nEnd Sub\n", 2, "' Select Case x")]
