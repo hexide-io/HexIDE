@@ -9,50 +9,8 @@ using HexIDE.Tools;
 
 namespace HexIDE.Tests.ViewModels;
 
-public class ProjectToolViewModelTests : CompositionTestBase
+public class ProjectToolViewModelTests
 {
-    [AvaloniaTheory]
-    [InlineData(false)]
-    [InlineData(true)]
-    public async Task Designer_commands_are_disabled_during_an_in_box_run(bool paused)
-    {
-        var setup = Composition;
-        try
-        {
-            var root = setup.Root;
-            var project = new ProjectDefinition(VBProjectType.EXE, "P");
-            var form = new FormDefinition(project, FormComponentClass.Instance, "Form1");
-            project.AddForm(form);
-            form.UpdateCode(form.Code + "\r\nPrivate Sub Form_Load()\r\nDim n As Long\r\nn = 0\r\nEnd Sub\r\n");
-            setup.ProjectManager.AddProject(project);
-            var explorer = root.ProjectExplorer;
-            explorer.SelectedForm = new FormViewModel(explorer.LoadedProjects.Single(), form);
-            explorer.ViewObjectCommand.CanExecute(null).Should().BeTrue();
-            explorer.FormPropertiesCommand.CanExecute(null).Should().BeTrue();
-            var changes = 0;
-            explorer.ViewObjectCommand.CanExecuteChanged += (_, _) => changes++;
-            setup.ProjectRunnerService.RunProject(project, stepInto: paused);
-            await Task.Yield();
-            setup.ProjectRunnerService.RunningProject.Should().BeSameAs(project);
-            setup.DebugController.State.Should().Be(paused
-                ? HexIDE.Runtime.Debugging.DebugState.Paused : HexIDE.Runtime.Debugging.DebugState.Running);
-            explorer.ViewObjectCommand.CanExecute(null).Should().BeFalse();
-            explorer.FormPropertiesCommand.CanExecute(null).Should().BeFalse();
-            explorer.ViewCodeCommand.CanExecute(null).Should().BeTrue();
-            changes.Should().BeGreaterThan(0);
-            setup.ProjectRunnerService.EndProject();
-            await Task.Yield();
-            explorer.ViewObjectCommand.CanExecute(null).Should().BeTrue();
-            explorer.FormPropertiesCommand.CanExecute(null).Should().BeTrue();
-        }
-        finally
-        {
-            setup.ProjectRunnerService.EndProject();
-            await Task.Yield();
-            setup.ProjectManager.UnloadAllProjects();
-        }
-    }
-
     private readonly IProjectManager projectManager;
     private readonly IEventBus eventBus;
     private readonly IProjectService projectService;
@@ -781,5 +739,54 @@ otes.md"));
                     if (child is RelatedDocViewModel nested) return nested;
         }
         return null;
+    }
+}
+
+/// <summary>
+/// The project explorer's designer commands while a project runs in the IDE. Running it needs the Basic provider's
+/// interpreter, so this test composes it (#3663). The rest of <see cref="ProjectToolViewModelTests"/> composes nothing.
+/// </summary>
+public class ProjectToolViewModelInBoxRunTests : CompositionTestBase
+{
+    [AvaloniaTheory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task Designer_commands_are_disabled_during_an_in_box_run(bool paused)
+    {
+        var setup = Composition;
+        try
+        {
+            var root = setup.Root;
+            var project = new ProjectDefinition(VBProjectType.EXE, "P");
+            var form = new FormDefinition(project, FormComponentClass.Instance, "Form1");
+            project.AddForm(form);
+            form.UpdateCode(form.Code + "\r\nPrivate Sub Form_Load()\r\nDim n As Long\r\nn = 0\r\nEnd Sub\r\n");
+            setup.ProjectManager.AddProject(project);
+            var explorer = root.ProjectExplorer;
+            explorer.SelectedForm = new FormViewModel(explorer.LoadedProjects.Single(), form);
+            explorer.ViewObjectCommand.CanExecute(null).Should().BeTrue();
+            explorer.FormPropertiesCommand.CanExecute(null).Should().BeTrue();
+            var changes = 0;
+            explorer.ViewObjectCommand.CanExecuteChanged += (_, _) => changes++;
+            setup.ProjectRunnerService.RunProject(project, stepInto: paused);
+            await Task.Yield();
+            setup.ProjectRunnerService.RunningProject.Should().BeSameAs(project);
+            setup.DebugController.State.Should().Be(paused
+                ? HexIDE.Runtime.Debugging.DebugState.Paused : HexIDE.Runtime.Debugging.DebugState.Running);
+            explorer.ViewObjectCommand.CanExecute(null).Should().BeFalse();
+            explorer.FormPropertiesCommand.CanExecute(null).Should().BeFalse();
+            explorer.ViewCodeCommand.CanExecute(null).Should().BeTrue();
+            changes.Should().BeGreaterThan(0);
+            setup.ProjectRunnerService.EndProject();
+            await Task.Yield();
+            explorer.ViewObjectCommand.CanExecute(null).Should().BeTrue();
+            explorer.FormPropertiesCommand.CanExecute(null).Should().BeTrue();
+        }
+        finally
+        {
+            setup.ProjectRunnerService.EndProject();
+            await Task.Yield();
+            setup.ProjectManager.UnloadAllProjects();
+        }
     }
 }
