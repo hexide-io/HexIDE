@@ -798,6 +798,7 @@ added afterwards.
 - [Where VB6's save keeps a TextBox's Text, and the `.frx` record it writes (2026-11-28, #5843, IDE, SP6)](a-textboxs-multiline-and-scrollbars.md#where-vb6s-save-keeps-a-textboxs-text-and-the-frx-record-it-writes-2026-11-28-5843-ide-sp6)
 - [Where a single-line text moves, and two text records in one `.frx` (2026-11-29, #5843, IDE, SP6)](a-textboxs-multiline-and-scrollbars.md#where-a-single-line-text-moves-and-two-text-records-in-one-frx-2026-11-29-5843-ide-sp6)
 - [A single-line TextBox whose Text holds a line break, and a line break inside a quoted value (2026-12-09, #6683, IDE and /make, SP6)](a-textboxs-multiline-and-scrollbars.md#a-single-line-textbox-whose-text-holds-a-line-break-and-a-line-break-inside-a-quoted-value-2026-12-09-6683-ide-and-make-sp6)
+- [A Caption, Tag, ToolTipText or ComboBox Text in the .frx (2026-12-10, #6687, IDE, SP6)](a-caption-tag-tooltiptext-or-combobox-text-in-the-frx.md#a-caption-tag-tooltiptext-or-combobox-text-in-the-frx-2026-12-10-6687-ide-sp6)
 - [A TextBox's MaxLength and Locked (2026-11-22, #5300, SP6)](a-textboxs-maxlength-and-locked.md#a-textboxs-maxlength-and-locked-2026-11-22-5300-sp6)
 - [A TextBox's MaxLength: its range (2026-11-22, #5300, SP6)](a-textboxs-maxlength-and-locked.md#maxlengths-range-2026-11-22-5300-sp6)
 - [The reset prompt: which edits raise it, and which windows it holds (2026-10-22, #1329)](the-reset-prompt-which-edits-raise-it-and-which-windows-it-holds.md#the-reset-prompt-which-edits-raise-it-and-which-windows-it-holds-2026-10-22-1329)
