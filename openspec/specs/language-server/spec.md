@@ -417,6 +417,11 @@ whole file, the code's real errors included, and give no reason why.
 - **WHEN** a form's whole file is opened, designer block and all
 - **THEN** no diagnostic is reported against any line of the header
 
+#### Scenario: Opening a form with a letter-led companion offset
+- **GIVEN** a form or control property with a companion offset of four or more hexadecimal digits beginning with a letter, such as `"Form1.frx":A000`
+- **WHEN** the form's whole file is opened
+- **THEN** the server accepts the property as part of the designer block
+
 #### Scenario: Opening a form whose designer block cannot be parsed
 - **GIVEN** a form with a designer line the server cannot parse, and a syntax error in its code
 - **WHEN** the form's whole file is opened
