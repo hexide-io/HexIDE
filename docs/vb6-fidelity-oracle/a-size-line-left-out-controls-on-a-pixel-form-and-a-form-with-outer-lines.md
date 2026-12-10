@@ -285,3 +285,77 @@ That decides whether HexIDE may leave such a form's file alone (#6711).
   So u1's `Form1.frm` and `Form2.frm` would both be rewritten.
 - **#6229's next run** is to give this form VB6's client rectangle at load, and its client lines at its own save.
   A project's or group's save will leave the form alone while it's unchanged.
+
+## The outer-line form in other frames, with a menu, and with ClientWidth alone (2026-12-10, #6736, IDE, SP6)
+
+**Asked because** the sections above measured the outer-line form in one frame only: sizable, titled, no menu. #6229
+derives VB6's client rectangle there and nowhere else. Every other outer-line form keeps HexIDE's offsets, and #6736 is
+to refuse to run one until its frame is measured.
+
+**The probe.** The same guest and VB6 (6.00.9782), a screen of 1920 by 1200 at 96 DPI, and a fresh vb6.exe for each
+case. Each case was z7's form with one change: twips, `Caption = "Form1"`, `ClientLeft = 60`, `ClientTop = 345`,
+`Left = 1200`, `Top = 1200`, `Width = 8000`, `Height = 5000`, `StartUpPosition = 3`, no `ClientWidth` or `ClientHeight`
+line, and `Command1`. The steps were Shift+F7 then Ctrl+S, and the saved `.frm` was read. Nothing was run, and no
+screenshot was taken.
+
+z7's window has whole-pixel edges at 80, 80, 613 and 413 by #6698's rounding, so it's 7995 by 4995 twips. The frame
+columns take each saved value from that window.
+
+| Case | Changed from z7 | `ClientLeft`, `ClientTop`, `ClientWidth`, `ClientHeight` saved | Frame: left, top, width, height |
+|---|---|---|---|
+| f0 | `BorderStyle = 0 'None` | 1200, 1200, 7995, 4995 | 0, 0, 0, 0 |
+| f1 | `BorderStyle = 1 'Fixed Single` | 1245, 1590, 7905, 4560 | 45, 390, 90, 435 |
+| f3 | `BorderStyle = 3 'Fixed Dialog` | 1245, 1590, 7905, 4560 | 45, 390, 90, 435 |
+| f4 | `BorderStyle = 4 'Fixed ToolWindow` | 1245, 1590, 7905, 4560 | 45, 390, 90, 435 |
+| f5 | `BorderStyle = 5 'Sizable ToolWindow` | 1320, 1665, 7755, 4410 | 120, 465, 240, 585 |
+| f6 | `Caption = ""` | 1320, 1665, 7755, 4410 | 120, 465, 240, 585 |
+| f7 | `Caption = ""`, `ControlBox = 0 'False` | 1320, 1320, 7755, 4755 | **120, 120, 240, 240** |
+| f8 | a `VB.Menu` with `Caption = "File"` | **225, 870**, 7755, 4410 | the size as z7's; the position isn't |
+| f9 | `ClientWidth = 4800` added | 1320, 1665, **7755**, 4410 | 120, 465, 240, 585 |
+
+**A second window, g0 to g7,** for each frame from f0 to f7 but the menu: r1's lines from the section above, `Left = 1207`,
+`Top = 1207`, `Width = 8001` and `Height = 5011`, with no `Client` line. Its edges fall off whole pixels, at 80.47,
+80.47, 613.87 and 414.53. Rounded, they're 80, 80, 614 and 415, so the window is 8010 by 5025 twips. A frame taken off
+`Width` itself, unrounded, would give a different width: 7911 for `BorderStyle = 1`.
+
+| Case | Frame as | `ClientLeft`, `ClientTop`, `ClientWidth`, `ClientHeight` saved | Predicted by the rounded edges less f's frame |
+|---|---|---|---|
+| g0 | f0, `BorderStyle = 0` | 1200, 1200, 8010, 5025 | the same |
+| g1 | f1, `BorderStyle = 1` | 1245, 1590, 7920, 4590 | the same |
+| g3 | f3, `BorderStyle = 3` | 1245, 1590, 7920, 4590 | the same |
+| g4 | f4, `BorderStyle = 4` | 1245, 1590, 7920, 4590 | the same |
+| g5 | f5, `BorderStyle = 5` | 1320, 1665, 7770, 4440 | the same, and r1's own |
+| g6 | f6, `Caption = ""` | 1320, 1665, 7770, 4440 | the same, and r1's own |
+| g7 | f7, `Caption = ""`, `ControlBox = 0` | 1320, 1320, 7770, 4785 | the same |
+
+- **#6698's rule holds in every frame measured here:** round each outer edge to a whole pixel, then take off the frame.
+  The frames, in twips for left, top, width and height:
+  - `BorderStyle = 0`: none;
+  - `BorderStyle` 1, 3 and 4: 45, 390, 90 and 435;
+  - `BorderStyle = 5`, or an empty `Caption`: 120, 465, 240 and 585, z7's;
+  - an empty `Caption` with `ControlBox = 0`: 120, 120, 240 and 240.
+- **Every case saved `ScaleWidth` and `ScaleHeight` equal to the client size, and no outer line,** as z7 did.
+- **The fixed frames match each other:** `BorderStyle` 1, 3 and 4 each took 3 pixels a side and a 26-pixel top. The
+  Fixed ToolWindow saved the same values as Fixed Single.
+- **A sizable ToolWindow and an empty `Caption`** took the sizable titled frame (z7's).
+- **With no title bar** (f7) the top took 8 pixels, as the other sides.
+- **f6 and f7 saved no `Caption` line.**
+- **A menu** (f8) left the size as z7's but saved the form at 225 and 870, not 1320 and 1665. One case shows no rule for
+  that position, and none is offered here.
+- **A `ClientWidth` line without `ClientHeight`** (f9) was ignored: the outer lines gave 7755, not 4800. With all eight
+  lines, o3 and o4 above kept the client lines as read.
+
+**Not measured:**
+- a third window, or one at another screen position;
+- a fixed frame with no title bar, or with a menu;
+- a menu's effect on the position, beyond f8;
+- `ClientHeight` without `ClientWidth`;
+- `MDIChild = -1`;
+- a run.
+
+**In HexIDE,** read at main `e548ae7c5`, not run:
+- **#6229's gate** (`IDE/HexIDE.Runtime/Serialization/FormDeserializer.cs:972-976`) derives the client rectangle for
+  z7's frame only. It refuses `BorderStyle` 0, 1, 3, 4 and 5, an empty `Caption`, a menu and a `ClientWidth` line. So
+  f0 to f9 all keep the offsets, and lose their size on a save (#6736).
+- **#6736's first slice,** queued, writes those outer lines back as read. Its second is to refuse a run of such a form.
+  For f0 to f7 and f9, these rows give the frame instead, each frame but f9's at two windows.
