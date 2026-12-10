@@ -2310,10 +2310,11 @@ its indexes through that binder. The measured cases are recorded in [#177](https
 - **THEN** o.Item(3) returns "late"
 
 ### Requirement: Property stores with one Optional index
-For a class Property Let or Set, or a standard-module Property Let, with one Optional index, a required
-value parameter and no Property Get of the same name, the interpreter SHALL bind the assigned value to
-the last parameter. An omitted index SHALL take its declared default or be Missing for a Variant index
-without a default. Measured on VB6 SP6 in native code and p-code. [#6616](https://github.com/hexide-io/HexIDE/issues/6616)
+The interpreter SHALL bind the assigned value to the last parameter of a class Property Let with one
+Optional index and a required value. If a Property Get shares the name, each accessor SHALL use its
+own index declaration. A class Property Set or standard-module Property Let of the same shape SHALL
+bind the same way when it has no matching Get. An omitted Optional index SHALL take its declared default
+or be Missing for a Variant index without a default.
 
 #### Scenario: Storing with an omitted or supplied index
 - **GIVEN** a class declares Property Let Item(Optional ByVal i As Long = 7, ByVal v As Long)
@@ -2321,6 +2322,17 @@ without a default. Measured on VB6 SP6 in native code and p-code. [#6616](https:
 - **THEN** Let receives i = 7 and v = 5
 - **WHEN** a caller executes o.Item(2) = 5 through either variable
 - **THEN** Let receives i = 2 and v = 5
+
+Measured on VB6 SP6 in native code and p-code. [#6616](https://github.com/hexide-io/HexIDE/issues/6616)
+
+#### Scenario: Class property accessors use their own defaults
+- **GIVEN** the class declares Property Get Item(Optional ByVal i As Long = 3) and Property Let Item(Optional ByVal i As Long = 7, ByVal v As Long)
+- **WHEN** a caller executes o.Item = 5 through a class-typed variable
+- **THEN** Let receives i = 7 and v = 5
+- **WHEN** the caller executes k = o.Item through that variable
+- **THEN** Get receives i = 3
+
+Measured on VB6 SP6 with `/make` in oracle PR #6645. [#6633](https://github.com/hexide-io/HexIDE/issues/6633)
 
 ### Requirement: Err help properties
 
