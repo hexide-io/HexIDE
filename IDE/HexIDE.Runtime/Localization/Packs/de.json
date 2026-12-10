@@ -114,6 +114,8 @@
     "Str.Vb6Toolchain.CompilationFailed": "VB6-Kompilierung fehlgeschlagen:\n\n{0}",
     "Str.Vb6Toolchain.ExeNotFound": "Erstellung erfolgreich, aber die ausführbare Datei wurde nicht gefunden unter:\n{0}",
     "Str.Vb6Toolchain.RunFailedTitle": "Ausführung fehlgeschlagen",
+    "Str.Vb6Toolchain.RunNotAProgram": "{0} ist ein ActiveX-DLL- oder ActiveX-Steuerelementprojekt. Seine Erstellung erzeugt kein ausführbares Programm, daher startet Ausführen mit VB6 nichts. Erstellen mit VB6 erstellt es (#6654).",
+    "Str.Vb6Toolchain.RunNotBuilt": "VB6 hat gemeldet, dass {0} erstellt wurde, aber HexIDE konnte nicht bestätigen, dass die Erstellung sein Programm geschrieben hat, und hat es daher nicht gestartet. Ausführen mit VB6 startet nur ein Programm, das seine Erstellung gerade geschrieben hat.\n\n{1}",
     "Str.ProjectRunner.NotImplementedYet": "HexIDE implementiert dies noch nicht:\n\n{0}",
     "Str.ProjectLoad.ModuleFailed": "Modul {0} konnte nicht geladen werden: {1}",
     "Str.ProjectLoad.NotARegularFile": "{0} wurde nicht geöffnet, weil es keine gewöhnliche Datei ist: Es handelt sich um ein Gerät, eine Pipe oder Ähnliches.",

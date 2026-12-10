@@ -114,6 +114,8 @@
     "Str.Vb6Toolchain.CompilationFailed": "A VB6-fordítás sikertelen:\n\n{0}",
     "Str.Vb6Toolchain.ExeNotFound": "A fordítás sikerült, de a végrehajtható fájl nem található itt:\n{0}",
     "Str.Vb6Toolchain.RunFailedTitle": "Sikertelen futtatás",
+    "Str.Vb6Toolchain.RunNotAProgram": "A(z) {0} ActiveX DLL- vagy ActiveX-vezérlőprojekt. A készítése nem hoz létre futtatható programot, így a VB6-tal való futtatás semmit sem indít el. A VB6-tal való készítés lefordítja (#6654).",
+    "Str.Vb6Toolchain.RunNotBuilt": "A VB6 azt jelezte, hogy a(z) {0} elkészült, de a HexIDE nem tudta megerősíteni, hogy a készítés megírta a programját, ezért nem indította el. A VB6-tal való futtatás csak olyan programot indít el, amelyet a készítése éppen most írt meg.\n\n{1}",
     "Str.ProjectRunner.NotImplementedYet": "A HexIDE ezt még nem valósítja meg:\n\n{0}",
     "Str.MakeProject.NoStartup": "Nem található indítási projekt.",
     "Str.MakeProject.Browser": "Böngészőben nem érhető el programkészítés. Használja a HexIDE asztali verzióját.",

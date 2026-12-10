@@ -114,6 +114,8 @@
     "Str.Vb6Toolchain.CompilationFailed": "VB6-compilatie mislukt:\n\n{0}",
     "Str.Vb6Toolchain.ExeNotFound": "Build geslaagd, maar het uitvoerbare bestand is niet gevonden op:\n{0}",
     "Str.Vb6Toolchain.RunFailedTitle": "Uitvoeren mislukt",
+    "Str.Vb6Toolchain.RunNotAProgram": "{0} is een ActiveX DLL- of ActiveX-besturingselementproject. Het maken ervan levert geen uitvoerbaar programma op, dus Uitvoeren met VB6 start niets. Maken met VB6 bouwt het (#6654).",
+    "Str.Vb6Toolchain.RunNotBuilt": "VB6 meldde dat {0} is gebouwd, maar HexIDE kon niet bevestigen dat de build het programma heeft geschreven en heeft het daarom niet gestart. Uitvoeren met VB6 start alleen een programma dat de build zojuist heeft geschreven.\n\n{1}",
     "Str.ProjectRunner.NotImplementedYet": "HexIDE implementeert dit nog niet:\n\n{0}",
     "Str.ProjectLoad.ModuleFailed": "Kan module {0} niet laden: {1}",
     "Str.ProjectLoad.NotARegularFile": "{0} is niet geopend, omdat het geen gewoon bestand is: het is een apparaat, een pijp of iets dergelijks.",

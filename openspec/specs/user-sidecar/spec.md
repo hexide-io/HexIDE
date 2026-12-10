@@ -92,6 +92,10 @@ Make with VB6 SHALL always ask before replacement and SHALL NOT record this stat
   for this user
 - **THEN** Run with VB6 asks before replacing it, and No builds and starts nothing
 
+#### Scenario: A build that leaves the program as it was
+- **WHEN** Run with VB6's build reports success but leaves the program's bytes as they were, so Run starts nothing (#6666)
+- **THEN** nothing is recorded, and the next Run asks again before replacing that file
+
 ### Requirement: The sidecar SHALL be named predictably from the project
 The sidecar SHALL be named from the project file's name with a distinct extension, in the same directory.
 

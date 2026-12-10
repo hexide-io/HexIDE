@@ -114,6 +114,8 @@
     "Str.Vb6Toolchain.CompilationFailed": "VB6 compilation failed:\n\n{0}",
     "Str.Vb6Toolchain.ExeNotFound": "Build succeeded but the executable was not found at:\n{0}",
     "Str.Vb6Toolchain.RunFailedTitle": "Run Failed",
+    "Str.Vb6Toolchain.RunNotAProgram": "{0} is an ActiveX DLL or ActiveX control project. Its build makes no program to run, so Run with VB6 doesn't start anything. Make with VB6 builds it (#6654).",
+    "Str.Vb6Toolchain.RunNotBuilt": "VB6 reported that {0} built, but HexIDE couldn't confirm that the build wrote its program, so it didn't start it. Run with VB6 starts only a program its build has just written.\n\n{1}",
     "Str.ProjectRunner.NotImplementedYet": "HexIDE does not implement this yet:\n\n{0}",
     "Str.MakeProject.NoStartup": "No startup project found.",
     "Str.MakeProject.Browser": "Making a program is unavailable in a browser. Use the desktop version of HexIDE.",

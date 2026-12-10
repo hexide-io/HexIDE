@@ -80,14 +80,17 @@ public sealed class Vb6ToolchainReplacementTests : IDisposable
         public string? OutputDirectory { get; private set; }
         public Action<string>? DuringBuild { get; set; }
         public Action? AfterBuild { get; set; }
+        // What the build writes, and whether it writes at all: a build can report success and leave the program as it was.
+        public string? Text { get; set; }
+        public bool Writes { get; set; } = true;
         internal override Task<ToolchainBuild?> RunVb6Async(string projectPath, string? outputDirectory)
         {
             Builds++;
             OutputDirectory = outputDirectory;
             DuringBuild?.Invoke(projectPath);
-            if (ExitCode == 0 || WriteOnFailure)
+            if (Writes && (ExitCode == 0 || WriteOnFailure))
                 File.WriteAllText(outputDirectory is null ? exePath : Path.Combine(outputDirectory, Path.GetFileName(exePath)),
-                    "built by RunVb6Async " + Builds);
+                    Text ?? "built by RunVb6Async " + Builds);
             AfterBuild?.Invoke();
             if (Timeout) return Task.FromResult<ToolchainBuild?>(null);
             return Task.FromResult<ToolchainBuild?>(new(ExitCode, ""));
@@ -107,7 +110,13 @@ public sealed class Vb6ToolchainReplacementTests : IDisposable
         {
             this.compiler = compiler;
             this.exePath = exePath;
+            OpenRead = path => Locked ? throw new IOException("locked") : File.OpenRead(path);
         }
+
+        /// <summary>While set, the program can't be read, as one another process holds open.</summary>
+        public bool Locked { get; set; }
+        public string? Text { get => compiler.Text; set => compiler.Text = value; }
+        public bool Writes { get => compiler.Writes; set => compiler.Writes = value; }
 
         public int Builds => compiler.Builds;
         public int Starts { get; private set; }
@@ -193,7 +202,9 @@ public sealed class Vb6ToolchainReplacementTests : IDisposable
         File.Exists(SidecarPath).Should().BeFalse("the record is kept in the user's profile, not beside the project (#5922)");
         projects.ProjectUnloaded += Raise.Event<Action<ProjectDefinition>>(project);
         var reopened = Project();
+        // A rebuild writes new bytes, as VB6's does: Run starts only a program its build changed (#6666).
         var next = NewBuild(new ProjectRunRecords(profile));
+        next.Text = "rebuilt after reopening";
         await next.RunWithVb6Async(reopened);
         await Asked(0);
         next.Starts.Should().Be(1);
@@ -651,6 +662,125 @@ public sealed class Vb6ToolchainReplacementTests : IDisposable
             kept.Should().BeEmpty();
             File.ReadAllText(ExePath).Should().Be("original");
         }
+    }
+
+    // Run with VB6 starts only a program its build wrote (#6666). An ActiveX DLL's or control's build writes no .exe at all:
+    // vb6.exe names Q.vbp's program Q.dll (oracle PR #6650). So a Q.exe beside it is someone else's, even one stamped with a
+    // write time after any build could run, and Run refuses before building anything.
+    [Theory]
+    [InlineData(VBProjectType.OleDll)]
+    [InlineData(VBProjectType.Control)]
+    public async Task Run_of_a_DLL_or_control_refuses_and_never_starts_a_planted_exe(VBProjectType type)
+    {
+        var component = StandInForms.CreateProjectWithForm();
+        component.AbsolutePath = Path.Combine(directory, "Q.vbp");
+        component.ProjectType = type;
+        File.WriteAllText(component.AbsolutePath, type == VBProjectType.Control ? "Type=Control\r\n" : "Type=OleDll\r\n");
+        var planted = Path.Combine(directory, "Q.exe");
+        File.WriteAllText(planted, "planted");
+        File.SetLastWriteTimeUtc(planted, DateTime.UtcNow.AddYears(1));
+
+        await build.RunWithVb6Async(component);
+
+        build.Builds.Should().Be(0);
+        build.Starts.Should().Be(0);
+        await windows.Received(1).MessageBox("Str.Vb6Toolchain.RunNotAProgram", "Str.Vb6Toolchain.RunFailedTitle",
+            MessageBoxButtons.Ok, MessageBoxIcon.Warning, Arg.Any<Avalonia.Controls.Window?>(), Arg.Any<MessageBoxLayout>());
+        records.LastRunExe(component.AbsolutePath).Should().BeNull();
+        File.ReadAllText(planted).Should().Be("planted");
+    }
+
+    // A Standard EXE's build can report success and leave a program planted at its path as it was: built in place, by
+    // writing nothing or the same bytes, or staged, by making the same bytes, which aren't then copied. (A staged build that
+    // makes nothing fails already, at the copy.) Either way that file isn't the build's, so it isn't started, and it never
+    // earns the last-run exemption, so the next Run asks before replacing it again (#6666).
+    [Theory]
+    [InlineData(false, true)]
+    [InlineData(true, false)]
+    [InlineData(true, true)]
+    public async Task Run_whose_build_leaves_a_planted_program_unchanged_starts_nothing(bool inPlace, bool sameBytes)
+    {
+        if (inPlace) InPlace(dll: false);
+        File.WriteAllText(ExePath, "planted");
+        File.SetLastWriteTimeUtc(ExePath, DateTime.UtcNow.AddYears(1));
+        if (sameBytes) build.Text = "planted";
+        else build.Writes = false;
+
+        await build.RunWithVb6Async(project);
+        await build.RunWithVb6Async(project);
+
+        build.Builds.Should().Be(2);
+        build.Starts.Should().Be(0);
+        await Asked(2);
+        await windows.Received(2).MessageBox("Str.Vb6Toolchain.RunNotBuilt", "Str.Vb6Toolchain.RunFailedTitle",
+            MessageBoxButtons.Ok, MessageBoxIcon.Warning, Arg.Any<Avalonia.Controls.Window?>(), Arg.Any<MessageBoxLayout>());
+        records.LastRunExe(project.AbsolutePath!).Should().BeNull();
+        File.ReadAllText(ExePath).Should().Be("planted");
+    }
+
+    // What was there before couldn't be read, so a change can't be shown, and the program isn't started even though the
+    // build wrote new bytes.
+    [Fact]
+    public async Task Run_starts_nothing_when_the_program_before_the_build_could_not_be_read()
+    {
+        File.WriteAllText(ExePath, "planted");
+        build.Locked = true;
+        build.DuringBuild = _ => build.Locked = false;
+
+        await build.RunWithVb6Async(project);
+
+        build.Builds.Should().Be(1);
+        build.Starts.Should().Be(0);
+        await windows.Received(1).MessageBox("Str.Vb6Toolchain.RunNotBuilt", "Str.Vb6Toolchain.RunFailedTitle",
+            MessageBoxButtons.Ok, MessageBoxIcon.Warning, Arg.Any<Avalonia.Controls.Window?>(), Arg.Any<MessageBoxLayout>());
+        records.LastRunExe(project.AbsolutePath!).Should().BeNull();
+    }
+
+    // The project named another program while it built. That file's state before the build was never read, so whatever is
+    // there now isn't started.
+    [Fact]
+    public async Task Run_starts_nothing_when_the_project_names_another_program_during_the_build()
+    {
+        var other = Path.Combine(directory, "Other.exe");
+        build.DuringBuild = _ =>
+        {
+            var line = project.UnknownPreSectionLines.FindIndex(l => l.RawLine.StartsWith("ExeName32=", StringComparison.Ordinal));
+            project.UnknownPreSectionLines[line] = (project.UnknownPreSectionLines[line].PositionHint, "ExeName32=\"Other.exe\"");
+            File.WriteAllText(other, "written while Output.exe built");
+        };
+
+        await build.RunWithVb6Async(project);
+
+        build.Builds.Should().Be(1);
+        build.Starts.Should().Be(0);
+        await windows.Received(1).MessageBox("Str.Vb6Toolchain.RunNotBuilt", "Str.Vb6Toolchain.RunFailedTitle",
+            MessageBoxButtons.Ok, MessageBoxIcon.Warning, Arg.Any<Avalonia.Controls.Window?>(), Arg.Any<MessageBoxLayout>());
+    }
+
+    [Fact]
+    public async Task Run_whose_build_fails_starts_nothing_even_when_the_build_wrote_the_program()
+    {
+        File.WriteAllText(ExePath, "planted");
+        build.ExitCode = 1;
+        build.WriteOnFailure = true;
+
+        await build.RunWithVb6Async(project);
+
+        build.Builds.Should().Be(1);
+        build.Starts.Should().Be(0);
+        records.LastRunExe(project.AbsolutePath!).Should().BeNull();
+    }
+
+    // The ordinary case still runs: a new program, and a rebuild over the last one, are both changed by the build.
+    [Fact]
+    public async Task Run_starts_a_program_its_build_wrote_new_or_changed()
+    {
+        await build.RunWithVb6Async(project);
+        build.Starts.Should().Be(1);
+        await build.RunWithVb6Async(project);
+        build.Starts.Should().Be(2);
+        await windows.DidNotReceive().MessageBox("Str.Vb6Toolchain.RunNotBuilt", Arg.Any<string?>(),
+            Arg.Any<MessageBoxButtons>(), Arg.Any<MessageBoxIcon>(), Arg.Any<Avalonia.Controls.Window?>(), Arg.Any<MessageBoxLayout>());
     }
 
     public void Dispose()

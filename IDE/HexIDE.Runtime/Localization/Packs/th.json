@@ -114,6 +114,8 @@
     "Str.Vb6Toolchain.CompilationFailed": "คอมไพล์ด้วย VB6 ไม่สำเร็จ:\n\n{0}",
     "Str.Vb6Toolchain.ExeNotFound": "สร้างสำเร็จ แต่ไม่พบไฟล์ปฏิบัติการที่:\n{0}",
     "Str.Vb6Toolchain.RunFailedTitle": "เรียกใช้ไม่สำเร็จ",
+    "Str.Vb6Toolchain.RunNotAProgram": "{0} เป็นโปรเจกต์ ActiveX DLL หรือตัวควบคุม ActiveX การสร้างโปรเจกต์นี้ไม่ได้ให้โปรแกรมที่เรียกใช้ได้ การเรียกใช้ด้วย VB6 จึงไม่เริ่มสิ่งใด การสร้างด้วย VB6 จะสร้างโปรเจกต์นี้ (#6654)",
+    "Str.Vb6Toolchain.RunNotBuilt": "VB6 รายงานว่า {0} สร้างสำเร็จ แต่ HexIDE ยืนยันไม่ได้ว่าการสร้างได้เขียนโปรแกรมของโปรเจกต์นี้ จึงไม่ได้เริ่มโปรแกรมนั้น การเรียกใช้ด้วย VB6 จะเริ่มเฉพาะโปรแกรมที่การสร้างเพิ่งเขียนเท่านั้น\n\n{1}",
     "Str.ProjectRunner.NotImplementedYet": "HexIDE ยังไม่ได้พัฒนาส่วนนี้:\n\n{0}",
     "Str.MakeProject.NoStartup": "ไม่พบโครงการเริ่มต้น",
     "Str.MakeProject.Browser": "ไม่สามารถสร้างโปรแกรมในเบราว์เซอร์ได้ ใช้ HexIDE รุ่นเดสก์ท็อป",

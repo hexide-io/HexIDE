@@ -114,6 +114,8 @@
     "Str.Vb6Toolchain.CompilationFailed": "VB6 编译失败：\n\n{0}",
     "Str.Vb6Toolchain.ExeNotFound": "生成成功，但未在以下位置找到可执行文件：\n{0}",
     "Str.Vb6Toolchain.RunFailedTitle": "运行失败",
+    "Str.Vb6Toolchain.RunNotAProgram": "{0} 是 ActiveX DLL 或 ActiveX 控件项目。生成它不会产生可运行的程序，因此使用 VB6 运行不会启动任何内容。使用 VB6 生成可构建它 (#6654)。",
+    "Str.Vb6Toolchain.RunNotBuilt": "VB6 报告 {0} 已生成，但 HexIDE 无法确认此次生成写入了其程序，因此未启动它。使用 VB6 运行只会启动其生成刚刚写入的程序。\n\n{1}",
     "Str.ProjectRunner.NotImplementedYet": "HexIDE 尚未实现此功能：\n\n{0}",
     "Str.ProjectLoad.ModuleFailed": "无法加载模块 {0}：{1}",
     "Str.ProjectLoad.NotARegularFile": "未打开 {0}，因为它不是普通文件，而是设备、管道或类似对象。",
