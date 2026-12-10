@@ -505,6 +505,17 @@ public class FormSerializer
                         }
                     }
 
+                    // VB6 uses the same rule for a Label's Caption (oracle PR #6699). Keep unmeasured characters
+                    // on the quoted path so this writer does not create a record the reader will leave unset (#6687).
+                    if (prop == VBProperties.CaptionProperty && instance.BaseClass is LabelComponentClass
+                        && boxedValue is string caption
+                        && FormDeserializer.HasSupportedLabelCaptionCharacters(caption)
+                        && TextBoxTextPersistence.Encode(caption, multiLine: false) is { } captionRecord)
+                    {
+                        vb.WriteRawProperty(prop.Name, "$" + citations.Cite(captionRecord));
+                        continue;
+                    }
+
                     // Enums carry VB6's own name for the value as a trailing comment. Vb6EnumNames returns
                     // null for anything it cannot name — an unattributed member, or a number outside the
                     // enum, which a designer file may perfectly well contain — and the writer then emits a

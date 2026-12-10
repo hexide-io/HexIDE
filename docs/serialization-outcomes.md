@@ -46,9 +46,14 @@ shortcuts) is the canonical example: the form still opens perfectly in HexIDE.
 | A string or `Tag` value that is a whole `.frx` citation HexIDE can't decode ([#6731](https://github.com/hexide-io/HexIDE/issues/6731)) | Leaves the property unset. The run refuses at form load and names the control, property and #6731. A Dropdown List ignores its saved `Text` at run time. | The existing binary save gate refuses Save and Save As when it holds the form unsaveable. |
 | A TextBox `Text` companion record over 65,535 characters ([#6724](https://github.com/hexide-io/HexIDE/issues/6724)) | Leaves `Text` unset, as for any citation HexIDE can't decode ([#6731](https://github.com/hexide-io/HexIDE/issues/6731)). The run refuses at form load. | The faithful-save guard refuses Save and Save As, leaving the original files unchanged. VB6 rejects raw line breaks inside quoted values ([oracle PR #6686](https://github.com/hexide-io/HexIDE/pull/6686)). |
 
-The unreadable-citation rule uses the existing binary save gate. Dollar-prefixed Label `Caption` and `Tag`
-values still log an invalid value and carry the original line and record. The Dropdown List exception follows
-the measured handling of saved `Text`. [ComboBox text oracle](vb6-fidelity-oracle/a-comboboxs-text-at-each-style-from-code.md)
+The unreadable-citation rule uses the existing binary save gate. A Label's whole dollar-prefixed `Caption`
+citation loads printable ASCII, CR and LF within the codec's 65,535-byte limit. Saves cite a record for a supported
+caption holding CR or LF or at least 131 characters, and quote a short printable caption. Other dollar-prefixed
+Label `Caption` records and dollar-prefixed `Tag` values log an invalid value and carry the original line and
+record. [#6687](https://github.com/hexide-io/HexIDE/issues/6687), [oracle PR #6699](https://github.com/hexide-io/HexIDE/pull/6699)
+
+The Dropdown List exception follows the measured handling of saved `Text`.
+[ComboBox text oracle](vb6-fidelity-oracle/a-comboboxs-text-at-each-style-from-code.md)
 
 Measured in VB6 SP6's IDE: [oracle PR #4350](https://github.com/hexide-io/HexIDE/pull/4350),
 recorded in [#4179's revised decision](https://github.com/hexide-io/HexIDE/issues/4179).

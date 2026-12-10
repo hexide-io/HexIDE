@@ -721,13 +721,24 @@ public class FormDeserializer
                 }
                 if (propertyClass.PropertyType == typeof(string))
                 {
-                    if (val is not string || propertyClass == VBProperties.CaptionProperty
+                    // A Label's $ caption follows the single-line TextBox rule (oracle PR #6699).
+                    // Carry unmeasured control characters in their original record (#6687).
+                    if (propertyClass == VBProperties.CaptionProperty && componentClass is LabelComponentClass
+                        && WholeCompanionCitation(rawText) is { Start: 1 } captionCitation
+                        && frxBlobs is not null && frxBlobs.TryGetValue(captionCitation.Offset, out var captionRecord)
+                        && TextBoxTextPersistence.Decode(captionRecord, dollarPrefixed: true) is { } caption
+                        && HasSupportedLabelCaptionCharacters(caption))
+                    {
+                        val = caption;
+                        capturedBlobs.Add(captionRecord);
+                    }
+                    else if (val is not string || propertyClass == VBProperties.CaptionProperty
                         && (string.IsNullOrEmpty(rawText) || rawText[0] != '"'))
                     {
                         InvalidValue();
                         continue;
                     }
-                    if (WholeCompanionCitation(rawText) is { } citation)
+                    else if (WholeCompanionCitation(rawText) is { } citation)
                     {
                         var isTextBoxText = componentClass is TextBoxComponentClass && propertyClass == VBProperties.TextProperty;
                         if (isTextBoxText && frxBlobs is not null && frxBlobs.TryGetValue(citation.Offset, out var record)
@@ -1341,6 +1352,9 @@ public class FormDeserializer
         text is not null && FrxDeserializer.Citation(text) is { } citation
         && citation.Start == (text.StartsWith('$') ? 1 : 0)
         && citation.Start + citation.Length == text.Length ? citation : null;
+
+    internal static bool HasSupportedLabelCaptionCharacters(string text) =>
+        text.All(c => c is (>= ' ' and <= '~') or '\r' or '\n');
 
     // VB6 SP6 IDE load and save measurements, oracle PRs #6226, #6236 and #6244 (#6152, #6147).
     private static bool UsesMeasuredMissingSizes(VBSerializedComponent root) =>

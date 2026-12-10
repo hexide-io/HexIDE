@@ -151,14 +151,13 @@ public class UncreatableControlTests
 
     // The two carried Label rows in #6731, and a Dropdown List, which ignores saved Text (VB6 oracle #926).
     [AvaloniaTheory]
-    [InlineData("Label", "Caption")]
+    [InlineData("Label", "Caption", "", "01000000E9")]
     [InlineData("Label", "Tag")]
     [InlineData("ComboBox", "Text", "      Style = 2\r\n")]
     public void A_made_program_runs_with_a_carried_or_ignored_companion_property(
-        string type, string property, string otherProperties = "")
+        string type, string property, string otherProperties = "", string record = "0600000061620D0A6364")
     {
-        var project = ProjectWithCompanion(type, $"      {property} = $\"Form1.frx\":0000\r\n" + otherProperties,
-            "0600000061620D0A6364");
+        var project = ProjectWithCompanion(type, $"      {property} = $\"Form1.frx\":0000\r\n" + otherProperties, record);
         using var cancel = new CancellationTokenSource();
         try
         {

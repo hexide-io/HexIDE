@@ -61,20 +61,18 @@ public class UnreadableCompanionTextTests
         form.UnfaithfulSaveCauses.Should().HaveFlag(UnfaithfulSaveCause.UnreproducibleBinaryContent);
     }
 
-    [Theory]
-    [InlineData("Caption", "      Caption         =   $")]
-    [InlineData("Tag", "      Tag             =   $")]
-    public void Dollar_prefixed_Label_properties_still_carry_the_line_and_record(string property, string prefix)
+    [Fact]
+    public void A_dollar_prefixed_Label_Tag_still_carries_the_line_and_record()
     {
         var sink = new Sink();
-        var line = prefix + Citation;
+        var line = "      Tag             =   $" + Citation;
         var record = Convert.FromHexString(LineBreakRecord);
         var form = Load(Form("Label", line + "\r\n"), sink, record);
         var control = Control(form);
 
-        control.TryGetBoxedProperty(control.BaseClass.PropertiesByName[property], out _).Should().BeFalse();
+        control.TryGetBoxedProperty(VBProperties.TagProperty, out _).Should().BeFalse();
         control.GetPropertyOrDefault(FormDeserializer.UnreadableCompanionPropertiesProperty).Should().BeNull();
-        sink.Errors.Should().Equal($"Property {property} in Ctl1 had an invalid value.");
+        sink.Errors.Should().Equal("Property Tag in Ctl1 had an invalid value.");
         form.CanSaveFaithfully.Should().BeTrue(form.UnfaithfulSaveReason);
         var (text, binary) = new FormSerializer().Serialize(form, "Form1.frm");
         text.ReplaceLineEndings("\n").Split('\n').Should().Contain(line);

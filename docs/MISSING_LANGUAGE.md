@@ -1378,11 +1378,12 @@ Each running form and PictureBox owns a bitmap behind all its controls. Drawing 
 | Saved FillColor outside representable OLE colours | Dies | Explicitly refused with #988 instead of silently substituting black. Palette colours now retain their OLE Long and paint their low RGB bytes, including saved colours (#786; [measurement](vb6-fidelity-oracle/assigning-to-a-control-property.md#what-a-palette-colour-paints-as-2026-11-21-786-sp6)). Unrepresentable saved colours still refuse. |
 | Cls used as a value; Cls/Point argument counts outside 0/2 | Dies | Unmeasured; explicitly refuse with #988. |
 
-## Saved TextBox text (outside the named inventory)
+## Saved control text (outside the named inventory)
 
 | Surface | Status | Detail |
 |---|---|---|
 | `TextBox.Text` companion records | Partial | ASCII text up to 65,535 characters loads from the short, extended and dollar-prefixed records. Through the supported 65,535-byte limit, saves cite non-empty multi-line text and single-line text from 131 characters or holding a CR or LF ([#5843](https://github.com/hexide-io/HexIDE/issues/5843), [#6686](https://github.com/hexide-io/HexIDE/pull/6686)). Non-ASCII record encoding is unmeasured and unimplemented. An unreadable citation, a record over 65,535 characters included ([#6724](https://github.com/hexide-io/HexIDE/issues/6724)), leaves Text unset and keeps the form unsaveable. The run refuses at form load and names the control and property ([#6731](https://github.com/hexide-io/HexIDE/issues/6731)). Non-ASCII text and text of 65,536 bytes or more in the model keep the existing quoted save path ([#6687](https://github.com/hexide-io/HexIDE/issues/6687)). |
+| `Label.Caption` companion records | Partial | Whole `$` citations load printable ASCII, CR and LF up to 65,535 bytes. Saves use a `$` record for supported captions with CR or LF or at least 131 characters, and quote a short printable caption. Unsupported `$` records are carried with their raw lines. Plain citations leave `Caption` unset and keep the form unsaveable. A caption set in HexIDE with a line break the codec cannot encode still takes the quoted path ([#6687](https://github.com/hexide-io/HexIDE/issues/6687), oracle PRs [#6686](https://github.com/hexide-io/HexIDE/pull/6686) and [#6699](https://github.com/hexide-io/HexIDE/pull/6699)). |
 
 ## Not yet enumerated
 
