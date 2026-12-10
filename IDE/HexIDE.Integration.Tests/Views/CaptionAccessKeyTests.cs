@@ -55,15 +55,18 @@ public class CaptionAccessKeyTests
     [AvaloniaFact]
     public void NewProject_captions_render_without_markers_and_focus_their_boxes()
     {
-        var view = new NewProjectView
-        {
-            DataContext = new NewProjectViewModel(Substitute.For<IWindowManager>(),
-                Substitute.For<IRecentProjectsService>(), Substitute.For<ISettingsService>(),
-                new ProfileService(), Substitute.For<ILocalizationService>()),
-        };
-        var window = Open(view);
+        var directory = Directory.CreateTempSubdirectory("hexide-new-project-");
+        Window? window = null;
         try
         {
+            var localization = Substitute.For<ILocalizationService>();
+            var view = new NewProjectView
+            {
+                DataContext = new NewProjectViewModel(Substitute.For<IWindowManager>(),
+                    Substitute.For<IRecentProjectsService>(), Substitute.For<ISettingsService>(),
+                    new ProfileService(), localization, null, new FileBrowserViewModel(localization, directory.FullName)),
+            };
+            window = Open(view);
             var tabs = view.GetVisualDescendants().OfType<TabControl>().Single();
             tabs.SelectedIndex = 1;
             Dispatcher.UIThread.RunJobs();
@@ -81,7 +84,11 @@ public class CaptionAccessKeyTests
             }
             VisibleText(window).Should().OnlyContain(text => !text.Contains('_'));
         }
-        finally { window.Close(); }
+        finally
+        {
+            window?.Close();
+            directory.Delete(recursive: true);
+        }
     }
 
     private static IEnumerable<string> VisibleText(Control root) => root.GetVisualDescendants()

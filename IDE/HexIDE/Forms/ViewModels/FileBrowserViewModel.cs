@@ -13,6 +13,7 @@ namespace HexIDE.Forms.ViewModels;
 public partial class FileBrowserViewModel : ObservableObject
 {
     private readonly Stack<string> _backStack = new();
+    private bool _hasBeenShown;
 
     [Notify] private string currentDirectory;
     [Notify] private string fileName = "";
@@ -39,7 +40,7 @@ public partial class FileBrowserViewModel : ObservableObject
             $"{localization.GetString("Str.Office.AllFiles")} (*.*)"
         ];
         // Not while the constructor sets the first patterns, before it has a folder to list.
-        if (currentDirectory is not null)
+        if (_hasBeenShown)
             RefreshEntries();
     }
 
@@ -47,14 +48,15 @@ public partial class FileBrowserViewModel : ObservableObject
     public DelegateCommand NavigateBackCommand { get; }
 
     public FileBrowserViewModel(ILocalizationService localization)
+        : this(localization, GetStartDirectory())
+    {
+    }
+
+    internal FileBrowserViewModel(ILocalizationService localization, string startDirectory)
     {
         this.localization = localization;
         OfferProjects(HexIDE.Projects.ArchiveProjectService.FilePatterns);
-        // Start in Documents or user profile
-        var startDir = Environment.GetFolderPath(Environment.SpecialFolder.MyDocuments);
-        if (string.IsNullOrEmpty(startDir))
-            startDir = Environment.GetFolderPath(Environment.SpecialFolder.UserProfile);
-        currentDirectory = startDir;
+        currentDirectory = startDirectory;
 
         NavigateUpCommand = new DelegateCommand(NavigateUp, () =>
         {
@@ -62,7 +64,23 @@ public partial class FileBrowserViewModel : ObservableObject
             return parent != null;
         });
         NavigateBackCommand = new DelegateCommand(NavigateBack, () => _backStack.Count > 0);
+    }
 
+    private static string GetStartDirectory()
+    {
+        // Start in Documents or user profile
+        var startDir = Environment.GetFolderPath(Environment.SpecialFolder.MyDocuments);
+        if (string.IsNullOrEmpty(startDir))
+            startDir = Environment.GetFolderPath(Environment.SpecialFolder.UserProfile);
+        return startDir;
+    }
+
+    public void Show()
+    {
+        if (_hasBeenShown)
+            return;
+
+        _hasBeenShown = true;
         RefreshEntries();
     }
 
@@ -104,7 +122,8 @@ public partial class FileBrowserViewModel : ObservableObject
 
     private void OnSelectedFilterIndexChanged()
     {
-        RefreshEntries();
+        if (_hasBeenShown)
+            RefreshEntries();
     }
 
     private void OnSelectedEntryChanged()

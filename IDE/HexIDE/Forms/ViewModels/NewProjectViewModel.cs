@@ -47,11 +47,19 @@ public partial class NewProjectViewModel : ObservableObject, IDialog
     public DelegateCommand Cancel { get; }
 
     public NewProjectViewModel(IWindowManager windowManager, IRecentProjectsService recentProjectsService, ISettingsService settingsService, IProfileService profileService, ILocalizationService localization, AddinProjectTemplateService? addinProjectTemplateService = null)
+        : this(windowManager, recentProjectsService, settingsService, profileService, localization,
+            addinProjectTemplateService, new FileBrowserViewModel(localization))
+    {
+    }
+
+    internal NewProjectViewModel(IWindowManager windowManager, IRecentProjectsService recentProjectsService,
+        ISettingsService settingsService, IProfileService profileService, ILocalizationService localization,
+        AddinProjectTemplateService? addinProjectTemplateService, FileBrowserViewModel fileBrowser)
     {
         _recentProjectsService = recentProjectsService;
         _settingsService = settingsService;
         _localization = localization;
-        FileBrowser = new FileBrowserViewModel(localization);
+        FileBrowser = fileBrowser;
         HasNoInstalledTemplates = addinProjectTemplateService is { HasTemplates: false };
         DontShowOnStartup = !settingsService.PromptForProjectOnStartup;
         // New tab
@@ -118,6 +126,12 @@ public partial class NewProjectViewModel : ObservableObject, IDialog
     private void OnSelectedTemplateChanged()
     {
         OkNew.RaiseCanExecutedChanged();
+    }
+
+    private void OnSelectedTabIndexChanged()
+    {
+        if (SelectedTabIndex == 1)
+            FileBrowser.Show();
     }
 
     private void OnSelectedRecentProjectChanged()
