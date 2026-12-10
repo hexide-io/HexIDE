@@ -574,6 +574,7 @@ BRACKETED_UNDERSCORE: '_' {InputStream.LA(-2) == '[' && InputStream.LA(1) == ']'
 // which was live in ordinary code and — because A-F are hex digits — lexed the `:D` of
 // `Debug.Print "A":Debug.Print "B"` as an offset, swallowing the statement separator. Mirrored from the
 // interpreter's grammar; see the fuller note there.
+// Letter-led offsets begin at 0xA000. The parser accepts them only in designer property lines (#6382).
 FRX_OFFSET: COLON [0-9] [0-9A-F] [0-9A-F] [0-9A-F]+;
 
 GUID: LBRACE [0-9A-F]+ MINUS [0-9A-F]+ MINUS [0-9A-F]+ MINUS [0-9A-F]+ MINUS [0-9A-F]+ RBRACE;

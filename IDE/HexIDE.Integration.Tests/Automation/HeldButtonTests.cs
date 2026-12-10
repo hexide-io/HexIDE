@@ -232,10 +232,8 @@ public class HeldButtonTests : IDisposable
     }
 
     [AvaloniaFact]
-    public async Task A_held_dock_drag_released_over_another_dock_docks_there()
-    {
-        var layout = DragDockTests.Shown();
-        try
+    public Task A_held_dock_drag_released_over_another_dock_docks_there() =>
+        DragDockTests.WithIdeFactory(async layout =>
         {
             var from = DragDockTests.ChromeOf(layout, layout.Right);
             var onto = DragDockTests.ChromeOf(layout, layout.Left);
@@ -249,9 +247,7 @@ public class HeldButtonTests : IDisposable
             released.Success.Should().BeTrue(released.Error);
             layout.Left.VisibleDockables.Should().Contain(layout.Beta);
             released.Detail.Should().EndWith("; Dock moved 'Beta' from a dock of its own to the dock with 'Alpha'");
-        }
-        finally { layout.Window.Close(); }
-    }
+        });
 
     [AvaloniaFact]
     public async Task With_no_call_for_the_idle_limit_the_hold_is_abandoned_and_a_call_in_time_keeps_it()

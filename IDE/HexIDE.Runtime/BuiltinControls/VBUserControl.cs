@@ -21,6 +21,9 @@ internal sealed class VBUserControl : Decorator, IModuleExecutionRoot
     internal string AccessKeys { get; private set; } = "";
     internal bool DisplayAsDefault { get; private set; }
     private readonly Ambient ambient;
+    private readonly Extender extender;
+    private int extenderSlot;
+    private bool resizingAtCreation;
     private readonly FormDefinition definition;
     internal IReadOnlyList<Components.ComponentInstance.UnknownRawProperty> SavedProperties { get; }
     private VbObject? ambientForm;
@@ -41,6 +44,7 @@ internal sealed class VBUserControl : Decorator, IModuleExecutionRoot
         backStyle = VBLoader.RawNumber(root, "BackStyle") == 0 ? BackStyles.Transparent : BackStyles.Opaque;
         AccessKeys = accessKeys;
         ambient = new Ambient(this);
+        extender = new Extender(this);
     }
 
     /// <summary>
@@ -72,14 +76,41 @@ internal sealed class VBUserControl : Decorator, IModuleExecutionRoot
         var value = new Vb6Value(new RootObject(this));
         Context.ExecutionContext.AllocVariable(Context.InstanceEnv, "UserControl", value);
         Context.ExecutionContext.AllocVariable(Context.InstanceEnv, "Ambient", new Vb6Value(ambient));
+        var state = Context.ExecutionContext.State;
+        extenderSlot = state.Alloc(new Vb6Value(extender));
+        Context.InstanceEnv.DefineVariable("Extender", extenderSlot);
+        state.MarkReadOnly(extenderSlot);
+        state.RefuseUntilAssigned(extenderSlot, Extender.BeforeSiting);
+    }
+
+    internal async Task InitializeInstance(VBWindowContext context)
+    {
+        // #4337's Initialize runs before siting, even when the host already knows the name and index.
+        var state = context.ExecutionContext.State;
+        state.RefuseUntilAssigned(extenderSlot, Extender.BeforeSiting);
+        await context.ControlEvent("UserControl_Initialize");
+        state[extenderSlot] = new Vb6Value(extender);
+    }
+
+    internal async Task ResizeAtCreation(VBWindowContext context)
+    {
+        resizingAtCreation = true;
+        try
+        {
+            await context.ControlEvent("UserControl_Resize");
+        }
+        finally
+        {
+            resizingAtCreation = false;
+        }
     }
 
     internal async Task StartLoaded()
     {
         if (Context is not { } context)
             return;
-        await context.ControlEvent("UserControl_Initialize");
-        await context.ControlEvent("UserControl_Resize");
+        await InitializeInstance(context);
+        await ResizeAtCreation(context);
         await context.ControlEvent("UserControl_ReadProperties", [new Vb6Value(new UserControlPropertyBag(SavedProperties))]);
     }
 
@@ -150,6 +181,8 @@ internal sealed class VBUserControl : Decorator, IModuleExecutionRoot
         internal VBUserControl Owner => owner;
         public void Call(string method, List<Vb6Value> args)
         {
+            if (method.Equals("Extender", StringComparison.OrdinalIgnoreCase))
+                throw Extender.Refused("Extender as a method");
             // #6555 applies the measured bare PropertyChanged no-op (#4741) to the qualified call.
             if (!method.Equals("PropertyChanged", StringComparison.OrdinalIgnoreCase) || args.Count > 1)
                 throw new NotImplementedException($"UserControl.{method} is not implemented (#1631)");
@@ -163,6 +196,7 @@ internal sealed class VBUserControl : Decorator, IModuleExecutionRoot
                 "containedcontrols" => new Vb6Value(new ContainedControls(owner)),
                 "accesskeys" => new Vb6Value(owner.AccessKeys),
                 "ambient" => new Vb6Value(owner.ambient),
+                "extender" => owner.Context!.ExecutionContext.State[owner.extenderSlot],
                 _ => throw new NotImplementedException($"UserControl.{name} is not implemented (#1631)"),
             };
             return true;
@@ -171,6 +205,8 @@ internal sealed class VBUserControl : Decorator, IModuleExecutionRoot
         {
             if (RuntimeScale.TrySet(owner, name, value))
                 return true;
+            if (name.Equals("Extender", StringComparison.OrdinalIgnoreCase))
+                throw Extender.Refused("Assignment to Extender");
             if (name.Equals("BackStyle", StringComparison.OrdinalIgnoreCase))
             {
                 var style = Convert.ToInt16(VB6BuiltIns.NarrowNum(value, Vb6Value.ValueType.Integer).Value);
@@ -198,6 +234,27 @@ internal sealed class VBUserControl : Decorator, IModuleExecutionRoot
             return true;
         }
         public bool TrySetProperty(string name, Vb6Value value) => throw new NotImplementedException($"ContainedControls.{name}");
+    }
+
+    internal sealed class Extender(VBUserControl owner) : ICSharpProxy, ICSharpPropertyBag
+    {
+        internal const string BeforeSiting = "Extender before the UserControl is sited is not implemented (#6701)";
+        internal static NotImplementedException Refused(string use) => new($"{use} is not implemented (#6701)");
+
+        public void Call(string method, List<Vb6Value> args) => throw Refused($"Extender.{method}");
+        public bool TryGetProperty(string name, out Vb6Value value)
+        {
+            // Name is measured in #6608. #4337 measured Index and Width in the creation Resize.
+            value = name.ToLowerInvariant() switch
+            {
+                "name" when VBProps.GetName(owner) is { } placedName => new Vb6Value(placedName),
+                "index" when VBProps.GetIndex(owner) is { } index => new Vb6Value(index),
+                "width" when owner.resizingAtCreation => ControlPositions.Read(owner, VBProperties.WidthProperty, owner.Width),
+                _ => throw Refused($"Extender.{name}"),
+            };
+            return true;
+        }
+        public bool TrySetProperty(string name, Vb6Value value) => throw Refused($"Assignment to Extender.{name}");
     }
 
     private sealed class Ambient(VBUserControl owner) : ICSharpProxy, ICSharpPropertyBag

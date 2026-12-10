@@ -185,6 +185,9 @@ published nothing at all for that form, with no reason given. So when an error l
 the file is parsed again with the protected lines emptied and their line breaks kept, and that parse
 answers. A header the grammar can read stays in the tree, and no file in the corpus pays for a second parse.
 
+Designer picture references such as `"Form1.frx":A000` parse in the form header, including letter-led offsets
+of four or more hexadecimal digits. Colons still separate statements in code. [#6382](https://github.com/hexide-io/HexIDE/issues/6382).
+
 Option lines directly before a malformed first procedure no longer make the module-level prediction
 fail with an empty procedure tree (#939). That procedure and its symbol survive, with the same syntax
 diagnostics as without the Option lines. Recovery inside the procedure is still partial, as the statement-level

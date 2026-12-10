@@ -32,7 +32,11 @@ public class ModuleExecutionContext
             // is not going to happen and a coercion error would name the wrong problem. A statement VB6 refuses with
             // another message checks first (StatementExecutor.RefuseConstantTarget): For, For Each, Mid, ReDim and Erase.
             if (state.IsReadOnly(loc) || state.IsConstant(loc) && !fillingConstant)
+            {
+                if (state.TryRead(loc, out var binding) && binding.Value is BuiltinControls.VBUserControl.Extender)
+                    throw BuiltinControls.VBUserControl.Extender.Refused("Assignment to Extender");
                 throw new VBCompileErrorException($"Assignment to constant not permitted ({name})");
+            }
 
             // A variable holding an array one of whose elements a running call holds ByRef is locked: `d = e`, and `v = 5` for a
             // Variant holding the array, raise 10 and leave it as it was (measured, #1455).
