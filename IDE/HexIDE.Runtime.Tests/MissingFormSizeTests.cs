@@ -36,12 +36,12 @@ public class MissingFormSizeTests
         return new FormSerializer().Serialize(form, "Form1.frm").frmText.ReplaceLineEndings("\n").Split('\n');
     }
 
-    private static void Measurement(string[] saved, string name, int? expected)
+    private static void Measurement(string[] saved, string name, double? expected)
     {
         var values = saved.Select(line => line.TrimStart())
             .Where(line => line.StartsWith(name + " ", StringComparison.Ordinal))
             .Select(line => line.Split('=')[1].Split('\'')[0].Trim());
-        if (expected is int twips)
+        if (expected is double twips)
             values.Should().Equal(twips.ToString(CultureInfo.InvariantCulture));
         else
             values.Should().BeEmpty();
@@ -54,6 +54,10 @@ public class MissingFormSizeTests
         Measurement(saved, "Width", width);
         Measurement(saved, "Height", height);
     }
+
+    private static string[] SavedControl(FormDefinition form, string type) => Save(form)
+        .SkipWhile(line => !line.Contains($"Begin VB.{type} ", StringComparison.Ordinal))
+        .TakeWhile(line => line.Trim() != "End").ToArray();
 
     public static TheoryData<string, string, int, int> ControlSizes()
     {
@@ -338,7 +342,7 @@ public class MissingFormSizeTests
     public void Missing_size_on_a_twips_form_with_outer_lines_loads_and_saves_in_twips(string type, int width, int height)
     {
         var form = Load(OuterWithClientPosition + Control(type, ""));
-        Size(form.Components[1], Save(form), width, height);
+        Size(form.Components[1], SavedControl(form, type), width, height);
     }
 
     [Theory]
@@ -351,7 +355,7 @@ public class MissingFormSizeTests
         string type, string properties, int width, int height)
     {
         var form = Load(OuterWithClientPosition + Control(type, properties));
-        Size(form.Components[1], Save(form), width, height);
+        Size(form.Components[1], SavedControl(form, type), width, height);
     }
 
     // Oracle PR #6698, cases o3 and o4.
@@ -398,7 +402,12 @@ public class MissingFormSizeTests
     [Fact]
     public void Twips_form_with_outer_lines_keeps_its_client_and_outer_rectangles()
     {
-        var form = Load(OuterWithClientPosition + Control("CommandButton", ""));
+        const string source = "VERSION 5.00\r\nBegin VB.Form Form1 \r\n"
+            + "   ClientLeft      =   60\r\n   ClientTop       =   345\r\n"
+            + "   Height          =   5000\r\n   Left            =   1200\r\n   Top             =   1200\r\n   Width           =   8000\r\n"
+            + "   Begin VB.CommandButton Command1 \r\n      Height          =   480\r\n      Width           =   1200\r\n"
+            + "   End\r\nEnd\r\nAttribute VB_Name = \"Form1\"\r\n";
+        var form = ReadAndCheckOuterLineForm(source);
         var root = form.Components[0];
         root.GetPropertyOrDefault(VBProperties.LeftProperty).Should().Be(4);
         root.GetPropertyOrDefault(VBProperties.TopProperty).Should().Be(23);
@@ -412,10 +421,56 @@ public class MissingFormSizeTests
         Measurement(header, "ClientHeight", null);
         Measurement(header, "Left", 1200);
         Measurement(header, "Top", 1200);
-        Measurement(header, "Width", null);
-        Measurement(header, "Height", null);
+        Measurement(header, "Width", 8000);
+        Measurement(header, "Height", 5000);
         Measurement(header, "ScaleWidth", null);
         Measurement(header, "ScaleHeight", null);
+    }
+
+    // #6736 preserves the input outside the measured frame, including any declared Scale sizes.
+    [Theory]
+    [InlineData("", "8000")]
+    [InlineData("", "8000.5")]
+    [InlineData("   ScaleHeight     =   4000\r\n   ScaleWidth      =   7000\r\n", "8000")]
+    public void Outer_only_form_saves_as_read(string scale, string width)
+    {
+        var source = "VERSION 5.00\r\nBegin VB.Form Form1 \r\n"
+            + "   BorderStyle     =   1  'Fixed Single\r\n   Caption         =   \"Form1\"\r\n"
+            + "   Height          =   5000\r\n   Left            =   1200\r\n" + scale
+            + $"   Top             =   1200\r\n   Width           =   {width}\r\nEnd\r\nAttribute VB_Name = \"Form1\"\r\n";
+        if (scale.Length > 0)
+        {
+            var saved = Save(ReadOuterLineForm(source));
+            Measurement(saved, "ScaleHeight", 4000);
+            Measurement(saved, "ScaleWidth", 7000);
+        }
+        ReadAndCheckOuterLineForm(source);
+    }
+
+    private static FormDefinition ReadOuterLineForm(string source) =>
+        new FormDeserializer().Deserialize(new ProjectDefinition(VBProjectType.EXE, "P"), source, new Sink())!;
+
+    private static FormDefinition ReadAndCheckOuterLineForm(string source)
+    {
+        var form = ReadOuterLineForm(source);
+        new FormSerializer().Serialize(form, "Form1.frm").frmText.ReplaceLineEndings("\n")
+            .Should().Be(source.ReplaceLineEndings("\n"));
+        return form;
+    }
+
+    [Fact]
+    public void A_changed_held_axis_renders_the_new_client_size_and_omits_its_outer_line()
+    {
+        var form = Load(OuterWithClientPosition + "ScaleHeight = 4000\r\nScaleWidth = 7000\r\n");
+        form.Components[0].SetProperty(VBProperties.WidthProperty, 320d);
+
+        var saved = Save(form);
+        Measurement(saved, "ClientWidth", 4800);
+        Measurement(saved, "ScaleWidth", 4800);
+        Measurement(saved, "Width", null);
+        Measurement(saved, "ClientHeight", null);
+        Measurement(saved, "ScaleHeight", 4000);
+        Measurement(saved, "Height", 5000);
     }
 
     // VB6 SP6 at 96 DPI, oracle PRs #6648 (z7), #6698 (o1, o2, r1, o5) and #6712 (round 6).
@@ -480,20 +535,21 @@ public class MissingFormSizeTests
         Measurement(saved, "ClientHeight", null);
         Measurement(saved, "Left", 1200);
         Measurement(saved, "Top", 1200);
-        Measurement(saved, "Width", width is null ? null : 8000);
-        Measurement(saved, "Height", null);
+        Measurement(saved, "Width", 8000);
+        Measurement(saved, "Height", 5000);
     }
 
     [Theory]
-    [InlineData("Left = 1200\r\n", "", 0)]
-    [InlineData("Left = 1200", "Left = 1200.5", 1140.5)]
-    [InlineData("Left = 1200", "Left = -15", -75)]
-    [InlineData("Left = 1200", "Left = 2147483520", 2147483460)]
-    [InlineData("Width = 8000", "Width = 1785", 1140)]
-    [InlineData("Width = 8000", "Width = 30000", 1140)]
-    [InlineData("Height = 5000", "Height = 20000", 1140)]
-    [InlineData(Outer, "Height = 20000\r\nLeft = 1200\r\nTop = 1200\r\nWidth = 30000\r\n", 1140)]
-    public void Outer_lines_outside_the_gate_keep_the_existing_rectangle(string line, string replacement, double leftOffset)
+    [InlineData("Left = 1200\r\n", "", 0, 8000, 5000)]
+    [InlineData("Left = 1200", "Left = 1200.5", 1140.5, 8000, 5000)]
+    [InlineData("Left = 1200", "Left = -15", -75, 8000, 5000)]
+    [InlineData("Left = 1200", "Left = 2147483520", 2147483460, 8000, 5000)]
+    [InlineData("Width = 8000", "Width = 1785", 1140, 1785, 5000)]
+    [InlineData("Width = 8000", "Width = 30000", 1140, 30000, 5000)]
+    [InlineData("Height = 5000", "Height = 20000", 1140, 8000, 20000)]
+    [InlineData(Outer, "Height = 20000\r\nLeft = 1200\r\nTop = 1200\r\nWidth = 30000\r\n", 1140, 30000, 20000)]
+    public void Outer_lines_outside_the_gate_keep_the_existing_rectangle(
+        string line, string replacement, double leftOffset, int width, int height)
     {
         var form = Load("Caption = \"Form1\"\r\n" + OuterWithClientPosition.Replace(line, replacement, StringComparison.Ordinal));
 
@@ -503,6 +559,10 @@ public class MissingFormSizeTests
         Measurement(saved, "ClientTop", 345);
         Measurement(saved, "ClientWidth", null);
         Measurement(saved, "ClientHeight", null);
+        Measurement(saved, "Left", 60 + leftOffset);
+        Measurement(saved, "Top", 1200);
+        Measurement(saved, "Width", width);
+        Measurement(saved, "Height", height);
     }
 
     [Theory]

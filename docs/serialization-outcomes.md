@@ -109,11 +109,12 @@ non-twips form scales, unmeasured control sizes and omitted position lines retai
 |---|---|---|
 | A twips `VB.Form` with one readable, whole-twip line for each of `Left`, `Top`, `Width` and `Height`, and no `ClientWidth` or `ClientHeight`. The form has a caption, the sizable frame (omitted `BorderStyle` or 2), no menu and no true `MDIChild`. The position is nonnegative and the size is 1800–28800 by 1200–18000 twips. Any client position lines must be readable. | Rounds the four outer edges to pixels at the measured 96 DPI (15 twips per pixel), then subtracts the measured frame to derive the client rectangle. The reader ignores the input's `ClientLeft` and `ClientTop`. | The form's Save, Save As or a save after an edit writes the four `Client` lines and matching `ScaleWidth` and `ScaleHeight`, without outer lines (outcome 2). The corpus reports this as an expected normalisation. A project or group save leaves a clean form's `.frm` and `.frx` bytes and modification times intact. |
 
-Forms outside this gate retain their existing handling, including the offset-based outer geometry
-and its size loss where a client dimension is absent. This also covers extreme positions whose
-derived client coordinates would exceed the reader's measurement limit. Forms with all eight lines (including
-`Dialog.frm`), forms with only `Client` lines and forms using pixel or user scale keep their
-existing rectangle handling. Project and group saves still write unflagged forms.
+For a `VB.Form` outside this gate, an axis with a readable outer line and no matching `Client` line
+keeps that outer line on save, along with any readable `ScaleWidth` or `ScaleHeight` on the held axis.
+The model keeps its existing client value and the reader derives no frame. Axes with a `Client` line
+still use the offset-based outer geometry. Project and group saves still write these forms. If a held
+axis's client value changes, the save refuses the whole operation before writing any files (outcome 0).
+Undo restores the original lines and makes the form saveable again.
 The VB6 SP6 Save Project probe edited a module and left both untouched forms alone.
 [Oracle PR #6648](https://github.com/hexide-io/HexIDE/pull/6648),
 [#6698](https://github.com/hexide-io/HexIDE/pull/6698), [#6712](https://github.com/hexide-io/HexIDE/pull/6712),
