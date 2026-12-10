@@ -305,11 +305,11 @@ public class VBWindowContext : IModuleExecutionRoot
         {
             if (control.Context is not { } context)
                 continue;
-            await context.ControlEvent("UserControl_Initialize");
+            await control.InitializeInstance(context);
             await context.StartControls();
             await context.ControlEvent("UserControl_ReadProperties", [new Vb6Value(new UserControlPropertyBag(control.SavedProperties))]);
             if (!AvaloniaInterop.UserControlMembers.Invisible(control))
-                await context.ControlEvent("UserControl_Resize");
+                await control.ResizeAtCreation(context);
             control.ConnectContainerEvents();
         }
     }

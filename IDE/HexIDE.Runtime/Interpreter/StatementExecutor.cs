@@ -1678,6 +1678,7 @@ public partial class StatementExecutor : VB6Visitor<Task<ControlFlow>>, Debuggin
                 $"`{target} = …` assigns the default member of the {withDefault.ClassName} it holds, which is not implemented "
                 + "for a class yet (#174). Name the member instead."),
             VbObject or VbCollection => new VBRunTimeException(context, VBStandardError.ObjectDoesntSupportThisPropertyOrMethod),
+            VBUserControl.Extender => VBUserControl.Extender.Refused("Assignment to Extender's default member"),
             _ => new NotImplementedException(
                 $"`{target} = …` assigns the default member of the object it holds, which is not implemented (#790). "
                 + "Name the property instead."),
@@ -5050,6 +5051,10 @@ public partial class StatementExecutor : VB6Visitor<Task<ControlFlow>>, Debuggin
             }
             if (setLead && chainMembers.Length > 1)
                 target = PlacedUserControlMembers.Resolve(target, UdtFieldName(chainMembers[^1]), PlacedUserControlMembers.Access.Set);
+            if (setLead && target.Value is VBUserControl.Extender extender)
+                extender.TrySetProperty(UdtFieldName(chainMembers[^1]), value);
+            if (setLead && target.Value is VBUserControl.RootObject && UdtFieldName(chainMembers[^1]).Equals("Extender", StringComparison.OrdinalIgnoreCase))
+                throw VBUserControl.Extender.Refused("Assignment to Extender");
             if (!setLead || target.Value is not VbObject targetObj)
                 throw new VBRunTimeException(context, VBStandardError.ObjectVariableOrWithBlockVariableNotSet);
             var setMember = chainMembers[^1];

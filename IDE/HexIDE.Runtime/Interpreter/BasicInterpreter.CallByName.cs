@@ -22,6 +22,8 @@ public partial class BasicInterpreter
         if (callArgs.Count < 3)
             throw new NotImplementedException("CallByName with fewer than three arguments is not implemented (#4520)");
         var receiver = callArgs[0].Value;
+        if (receiver.Value is BuiltinControls.VBUserControl.Extender)
+            throw BuiltinControls.VBUserControl.Extender.Refused("CallByName on Extender");
         if (receiver.Type == Vb6Value.ValueType.Object && receiver.Value is null)
             throw new VBRunTimeException(VBStandardError.InvalidProcedureCall);
         if (receiver.Value is not (VbObject or VbCollection or VbErr)
