@@ -3710,7 +3710,7 @@ unmeasured unsigned numeric uses. CallByName SHALL use this same late-bound path
 ### Requirement: A running form and PictureBox own their coordinate system
 
 The interpreter SHALL expose ScaleMode as Integer and ScaleLeft, ScaleTop, ScaleWidth and ScaleHeight as
-Single on each running form and PictureBox, initialized from the saved scale. Setting an origin or extent
+Single on each running plain form and PictureBox, initialized from the saved scale. Setting an origin or extent
 SHALL select User mode; selecting mode 0 SHALL retain the current mapping, and modes 1–7 SHALL map the
 client area in the chosen unit. Child positions SHALL use their container’s mapping, with assigned positions
 retained as whole twips rounded half to even. Left and Top SHALL use the signed unit and origin; Width and
@@ -3734,7 +3734,7 @@ The measured metric factor and its accepted last-place precision difference are 
 [#990](https://github.com/hexide-io/HexIDE/issues/990); the other values come from the
 [coordinate oracle](../../../docs/vb6-fidelity-oracle/the-coordinate-system-scalemode-scale-scalex-and-scaley.md).
 
-Late-bound Scale, ScaleX and ScaleY SHALL use a form's or PictureBox's mapping; TextBox and UserControl
+Late-bound Scale, ScaleX and ScaleY SHALL use a plain form's or PictureBox's mapping; TextBox and UserControl
 extenders SHALL raise 438. Other objects SHALL retain their existing behaviour. Zero conversion arguments
 SHALL raise "Argument not optional" early-bound; four or more on either axis SHALL raise "Wrong number of
 arguments or invalid property assignment" as execution reaches the statement. Late-bound invalid counts
@@ -4151,6 +4151,13 @@ name in its module SHALL follow ordinary bare-name lookup. [VB6 SP6 member measu
 - **WHEN** the program probes a Form-only member with `CallByName` on an MDI form, or makes one of the measured direct accesses through an `Object` holding that form
 - **THEN** the member access raises run-time error 438
 - **AND** the measured early-bound accesses report the compile error "Method or data member not found" when the statement executes
+
+#### Scenario: Execute Scale or Set Font on an MDI form
+
+- **WHEN** code executes a qualified `Scale` statement or member `Set … .Font = …` through an Object or Variant holding an MDI form
+- **THEN** the interpreter SHALL raise run-time error 438, following the [CallByName measurements](../../../docs/vb6-fidelity-oracle/which-of-a-forms-members-an-mdi-form-has.md#late-bound-project-l)
+- **AND** the interpreter SHALL refuse the unmeasured early-bound statements, including bare `Scale` in the MDI form's module, naming [#6734](https://github.com/hexide-io/HexIDE/issues/6734)
+- **AND** the scale and font SHALL retain their previous values
 
 #### Scenario: Assign an MDI form's ScaleWidth
 
