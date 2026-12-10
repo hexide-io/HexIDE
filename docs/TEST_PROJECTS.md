@@ -29,8 +29,10 @@ To run the corpus tests locally:
 cd IDE && dotnet test --project HexIDE.Runtime.Tests/HexIDE.Runtime.Tests.csproj -- --filter-class "*SerializationCorpusTests"
 ```
 
-There is no test category or trait to filter on — `[Trait]` is not used anywhere in `IDE/`, so filter by
-type name.
+Few tests carry a trait, so filter by type name. The exceptions are `Category=ToolDescription`, which
+`[ToolDescription]` puts on the classes that pin a tool's description
+(`IDE/HexIDE.Tests/Infrastructure/ToolDescriptionAttribute.cs`), and one `Timing` and one `Fast` test
+(`X87MathFastTests`, `McpRestartTests`).
 
 The corpus is discovered rather than configured. `corpus/designer` and `corpus/member-attributes` are
 required even with `HEXIDE_ROUNDTRIP_CORPUS` (a `;`-separated list of directories). That variable replaces
@@ -41,6 +43,9 @@ both `demo/` and `corpus/designer`, even with an explicit corpus.
 The interpreter's whole-file grammar lane parses what the interpreter parses: each file with its conditional
 compilation applied, under VB6's constants and no project arguments, so only the file's own `#Const` lines count
 (#5837). An inactive branch is never parsed there, as in the interpreter (#1112).
+
+Both whole-file grammar lanes follow the project loader's decoding for a fresh read without a recorded
+encoding, using host ANSI unless UTF-8 is declared or detected, with Latin-1 as the final fallback (#6611).
 
 Tests that read named Template files instead go through `Vb6Template` (#1440): `VB6_TEMPLATES` may name
 the `Template` folder or the one above it. A set variable under which a test's file is not found fails the
