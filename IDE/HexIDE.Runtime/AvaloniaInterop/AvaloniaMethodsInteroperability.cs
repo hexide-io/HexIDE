@@ -179,6 +179,7 @@ public static class AvaloniaMethodsInteroperability
         // it says so, and it is never trappable: On Error Resume Next stepping over a Move that never happened
         // would leave the program believing the control had moved (#754). Intrinsic controls reached late-bound
         // distinguish a member VB6 itself lacks (438) using the measured inventory (#1433).
+        // The same inventory distinguishes an absent member early-bound (#6607).
         if (receiver is { } reference) VB6ControlMembers.RefuseUnresolved(reference, method);
         var target = VBProps.GetName(c) ?? c.GetType().Name;
         throw new NotImplementedException($"The {method} method is not implemented for {target}");
@@ -196,8 +197,9 @@ public static class AvaloniaMethodsInteroperability
     /// <item>after Me.Show in Form_Load, the focus events run inside Load instead (#2436, measured);</item>
     /// <item>it raises no Validate, and on the control that already has the focus it raises nothing.</item>
     /// </list>
-    /// A control that can't take the focus, such as a Label, has no SetFocus in VB6, and is refused as not implemented
-    /// before this is reached.
+    /// A control that can't take the focus, such as a Label, has no SetFocus in VB6. Parsed Label calls get the
+    /// missing-member error from the inventory before this is reached (#6607). Calls without a VB receiver still
+    /// use the generic not-implemented refusal.
     /// </summary>
     private static Vb6Value SetFocus(Control c)
     {
