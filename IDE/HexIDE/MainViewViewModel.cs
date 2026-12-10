@@ -834,7 +834,7 @@ public partial class MainViewViewModel : ObservableObject
             }
         }
 
-        public override void CloseDockable(IDockable dockable)
+        public override void CloseDockable(IDockable? dockable)
         {
             if (!skipSharedQuestion && dockable is CodeEditorViewModel code && SharedCodeClosing is not null)
             {
