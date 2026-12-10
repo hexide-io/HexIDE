@@ -1709,12 +1709,14 @@ public partial class StatementExecutor : VB6Visitor<Task<ControlFlow>>, Debuggin
     public override async Task<ControlFlow> VisitForNextStmt(VB6Parser.ForNextStmtContext context)
     {
         var counter = context.iCS_S_VariableOrProcedureCall();
-        var variable = counter.GetText();
+        var field = context.withForCounter() is { } withCounter ? WithForCounter(withCounter) : null;
+        var variable = field?.Name ?? counter.GetText();
         // `For i% = …` and `Next i%` name the variable `i`, a local, a module's or another module's Public, checked against
         // its declared type; an undeclared one is declared with the character's type (measured for % & ! # @, #739).
-        if (counter.typeHint() is { } counterHint)
+        if (counter?.typeHint() is { } counterHint)
             variable = TypedCounter(counter.ambiguousIdentifier().CachedText(), counterHint, declare: true);
-        RefuseConstantTarget(variable, VariableRequired);
+        if (field is null)
+            RefuseConstantTarget(variable, VariableRequired);
         foreach (var hint in context.typeHint())
         {
             if (context.NEXT().Symbol.TokenIndex > hint.Start.TokenIndex || context.ambiguousIdentifier() is not { } next)
@@ -1727,9 +1729,9 @@ public partial class StatementExecutor : VB6Visitor<Task<ControlFlow>>, Debuggin
         // that raises, an overflow among them, stops the rest (measured: a Byte counter's `Step -1` is 6, and `1 To 2.5`
         // is `1 To 2` for an Integer one). The limit and step are kept as this activation's loop state (forState). With
         // no Step clause the step is 1, and is kept as if it had been evaluated.
-        var counterType = currentEnv.TryGetVariableLocation(variable, out var counterLoc)
+        var counterType = field?.DeclaredType ?? (currentEnv.TryGetVariableLocation(variable, out var counterLoc)
             ? interpreter.ExecutionContext.State.DeclaredTypeOf(counterLoc)
-            : null;
+            : null);
         if (counterType == Vb6Value.ValueType.String || counterType == Vb6Value.ValueType.Boolean)
             throw new VBCompileErrorException("Type mismatch");
         if (counterType == Vb6Value.ValueType.LongLong)
@@ -1749,15 +1751,15 @@ public partial class StatementExecutor : VB6Visitor<Task<ControlFlow>>, Debuggin
         catch (VBRunTimeException ex) when (ResumesNext)
         {
             CaptureError(ex);
-            return await RunForAfterHeaderFault(context, variable, counterType, state);
+            return await RunForAfterHeaderFault(context, variable, counterType, state, field);
         }
         catch (VBRunTimeException ex) when (TrapsWithLabel)
         {
-            await RecordResume(ex, new HeaderResumeFrame(() => RunForAfterHeaderFault(context, variable, counterType, state)));
+            await RecordResume(ex, new HeaderResumeFrame(() => RunForAfterHeaderFault(context, variable, counterType, state, field)));
             throw;
         }
 
-        if (!interpreter.ExecutionContext.TryInspectVariable(currentEnv, variable, out _))
+        if (field is null && !interpreter.ExecutionContext.TryInspectVariable(currentEnv, variable, out _))
             AllocImplicitVariant(variable);
 
         if (counterType is null || SteppedInItsType(counterType))
@@ -1777,21 +1779,29 @@ public partial class StatementExecutor : VB6Visitor<Task<ControlFlow>>, Debuggin
         // (equality never terminates when the step doesn't land exactly on `to`, e.g. `0 To 10 Step 3` → 0,3,6,9,…
         // forever). The counter is left one step PAST the limit — the value that failed the test — matching the
         // oracle (0 To 10 Step 3 → 12; empty 1 To 3 → 4). An empty body still counts.
-        interpreter.ExecutionContext.TryUpdateVariable(currentEnv, variable, ForCounterValue(fromL));
-        return await RunIntegralFor(context, variable, fromL, toL, stepL, atBody: false);
+        StoreIntegralForCounter(variable, field, fromL);
+        return await RunIntegralFor(context, variable, field, fromL, toL, stepL, atBody: false);
     }
 
-    private async Task<ControlFlow> RunIntegralFor(VB6Parser.ForNextStmtContext context, string variable,
+    private UdtFieldRef WithForCounter(VB6Parser.WithForCounterContext context)
+    {
+        var name = context.ambiguousIdentifier().CachedText();
+        if (WithTargetOrError(context).Value is VbUdt bag && bag.DeclaredTypeOf(name) == Vb6Value.ValueType.Long)
+            return new UdtFieldRef(bag, name);
+        throw new NotImplementedException("A With-relative For counter is implemented only for a Long field of a user-defined type (#6679)");
+    }
+
+    private async Task<ControlFlow> RunIntegralFor(VB6Parser.ForNextStmtContext context, string variable, UdtFieldRef? field,
         long i, long limit, long step, bool atBody)
     {
         var block = context.block();
-        Func<Task<ControlFlow>> resumeLoop = () => RunIntegralFor(context, variable, i, limit, step, atBody: true);
+        Func<Task<ControlFlow>> resumeLoop = () => RunIntegralFor(context, variable, field, i, limit, step, atBody: true);
         while (atBody || (step >= 0 ? i <= limit : i >= limit))
         {
             atBody = false;
             if (await RunLoopBodyOnce(block, context.NEXT(), resumeLoop) is { } left)
                 return left;
-            i = AdvanceForCounter(context, variable, step, i);
+            i = AdvanceForCounter(context, variable, step, i, field);
         }
         return default;
     }
@@ -1985,8 +1995,10 @@ public partial class StatementExecutor : VB6Visitor<Task<ControlFlow>>, Debuggin
             + "whole numbers are.");
 
     private Task<ControlFlow> RunForAfterHeaderFault(VB6Parser.ForNextStmtContext context, string variable,
-        Vb6Value.ValueType? counterType, (double Limit, double Step) state)
+        Vb6Value.ValueType? counterType, (double Limit, double Step) state, UdtFieldRef? field)
     {
+        if (field is not null)
+            throw new NotImplementedException("Resuming a For header with a With-relative counter is unmeasured (#6679)");
         // In p-code a header that raised still steps by 1 when there is no Step clause, but only for an Integer or
         // Long counter. Every other type steps by the step it last evaluated, 0 before it has (measured).
         var impliedStep = context.valueStmt(2) is null
@@ -2066,9 +2078,14 @@ public partial class StatementExecutor : VB6Visitor<Task<ControlFlow>>, Debuggin
 
     // Next reads the counter as the body left it (#841). Unmeasured non-integral/nonnumeric body stores
     // keep the normal loop's previous advancement; a raised-header loop keeps its existing refusal.
-    private long AdvanceForCounter(VB6Parser.ForNextStmtContext context, string counter, long step, long? previous = null)
+    private long AdvanceForCounter(VB6Parser.ForNextStmtContext context, string counter, long step, long? previous = null,
+        UdtFieldRef? field = null)
     {
-        interpreter.ExecutionContext.TryGetVariable(currentEnv, counter, out var current);
+        Vb6Value current;
+        if (field is not null)
+            current = field.Read();
+        else
+            interpreter.ExecutionContext.TryGetVariable(currentEnv, counter, out current);
         long value;
         if ((previous is null || VbNumeric.IsCoreNumeric(current.Type)) && expressionExecutor.TryUnpack(current, out double c)
             && c == Math.Truncate(c))
@@ -2078,8 +2095,16 @@ public partial class StatementExecutor : VB6Visitor<Task<ControlFlow>>, Debuggin
         else
             throw FractionalForRefused();
         var next = value + step;
-        interpreter.ExecutionContext.TryUpdateVariable(currentEnv, counter, ForCounterValue(next), context);
+        StoreIntegralForCounter(counter, field, next, context);
         return next;
+    }
+
+    private void StoreIntegralForCounter(string variable, UdtFieldRef? field, long value, ParserRuleContext? context = null)
+    {
+        if (field is not null)
+            field.Bag.TrySet(field.Name, ForCounterValue(value), context);
+        else
+            interpreter.ExecutionContext.TryUpdateVariable(currentEnv, variable, ForCounterValue(value), context);
     }
 
     /// <summary>
@@ -3319,7 +3344,15 @@ public partial class StatementExecutor : VB6Visitor<Task<ControlFlow>>, Debuggin
             {
                 identifier = leadPart.GetText();
                 bool leadFound;
-                if (members.Length > 1
+                if (leadPart.dictionaryCallStmt() is { } bang && leadPart.typeHint() is null
+                    && leadPart.ambiguousIdentifier().CachedText().Equals("Me", StringComparison.OrdinalIgnoreCase)
+                    && interpreter.ExecutionContext.TryInspectVariable(currentEnv, "Me", out var formReceiver)
+                    && formReceiver.Value is VbObject { ClassDef.Kind: InterpreterModuleKind.Form })
+                {
+                    variable = await expressionExecutor.Bang(formReceiver, bang);
+                    leadFound = true;
+                }
+                else if (members.Length > 1
                     && !interpreter.ExecutionContext.TryInspectVariable(currentEnv, identifier, out _)
                     && interpreter.TryResolveQualifier(identifier, out var qualifier)
                     && qualifier.Kind == BasicInterpreter.QualifierKind.Module
@@ -3349,6 +3382,11 @@ public partial class StatementExecutor : VB6Visitor<Task<ControlFlow>>, Debuggin
                 // the element control, then set the member on it below (Err 340 if the element doesn't exist).
                 identifier = leadProcOrArray.ambiguousIdentifier()?.GetText() ?? "<indexed>";
                 variable = (Vb6Value)(await expressionExecutor.EvaluateProcedureOrArrayCall(leadProcOrArray))!;
+            }
+            else if (membersCall.iCS_S_DictionaryCall() is { } withBang)
+            {
+                identifier = "<With>";
+                variable = await expressionExecutor.ReadWithFormBang(withBang);
             }
             else
             {
@@ -6333,6 +6371,8 @@ public partial class StatementExecutor : VB6Visitor<Task<ControlFlow>>, Debuggin
         var value = context.implicitCallStmt_InStmt() is { } baseExpr
             ? await expressionExecutor.EvaluateValueFast(baseExpr)
             : WithTargetOrError(context);
+        if (context.iCS_S_MemberCall() is { } withReceiver)
+            value = await expressionExecutor.ResolveMemberChain(value, [withReceiver], 0, context);
 
         // A user class-instance method call (`obj.Method args`) — dispatch into the interpreter on the instance
         // (Me bound, args by-ref-capable). Nothing → Error 91.

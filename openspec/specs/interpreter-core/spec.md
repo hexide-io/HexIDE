@@ -1470,6 +1470,24 @@ meaning as a Single type character, as measured in [#5871](https://github.com/he
 - **WHEN** a call reads `c _`, then `! _`, then `k` on successive physical lines
 - **THEN** its argument is the Collection item keyed by `"k"`
 
+### Requirement: With-relative counters, call arguments and form controls
+
+Both grammars SHALL accept the With-relative statements measured in
+[#6604](https://github.com/hexide-io/HexIDE/issues/6604). The interpreter SHALL resolve each relative reference
+against the current With target.
+
+#### Scenario: A record member is the For counter
+- **WHEN** `For .X = 1 To 3` is followed by a bare `Next` inside a With block on a record whose `X` is a Long
+- **THEN** the counter reads and writes the record's field, and summing `.X` over the loop gives 6
+
+#### Scenario: A member call passes With-relative arguments
+- **WHEN** `With Me` on the measured form runs `.Picture1.Move .Text1.Left, .Text1.Top + 400`
+- **THEN** the space after `Move` starts its arguments, and the picture box moves to Left 120 and Top 1600
+
+#### Scenario: A form control is named by a bang selector
+- **WHEN** `!Text1.Text = "bang"` runs inside `With Me` on a form, or the form runs `Me!Text1.Text = "bang"`
+- **THEN** the bang selector resolves `Text1` through the form's Controls collection and its Text reads back as `"bang"`
+
 ### Requirement: A declaration's type character SHALL be its As clause
 A `Dim`, `Private`, `Public` or `Static` declaration, a parameter, or a Property Get written with `%`, `&`, `!`, `#`,
 `@` or `$` after its name SHALL declare Integer, Long, Single, Double, Currency or String, as the As clause the

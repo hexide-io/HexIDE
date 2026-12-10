@@ -396,6 +396,66 @@ public class FormControlsTests
             """).Should().Equal("True", "True");
     }
 
+    private const string WithDesigner = """
+        VERSION 5.00
+        Begin VB.Form Form1
+           ClientHeight = 3015
+           ClientWidth = 4560
+           Begin VB.PictureBox Picture1
+              Height = 600
+              Left = 0
+              Top = 0
+              Width = 1200
+           End
+           Begin VB.TextBox Text1
+              Height = 300
+              Left = 120
+              Top = 1200
+              Width = 1200
+           End
+        End
+        Attribute VB_Name = "Form1"
+
+        """;
+
+    // VB6 SP6 /make and run, https://github.com/hexide-io/HexIDE/issues/6604.
+    [AvaloniaTheory]
+    [InlineData(".Picture1.Move .Text1.Left, .Text1.Top + 400")]
+    [InlineData(".Picture1.Move Text1.Left, Text1.Top + 400")]
+    [InlineData("Call .Picture1.Move(.Text1.Left, .Text1.Top + 400)")]
+    public void With_member_statement_moves_the_picture_box(string call)
+    {
+        Printed($"""
+            With Me
+                {call}
+            End With
+            Debug.Print Picture1.Left & " " & Picture1.Top
+            """, WithDesigner).Should().Equal("120 1600");
+    }
+
+    // #6604 measured both stores.
+    [AvaloniaTheory]
+    [InlineData("With Me\n    !Text1.Text = \"bang\"\nEnd With")]
+    [InlineData("Me!Text1.Text = \"bang\"")]
+    public void Form_bang_assigns_through_the_named_control(string statement)
+    {
+        Printed(statement + "\nDebug.Print Text1.Text", WithDesigner).Should().Equal("bang");
+    }
+
+    // The form's bang lookup through Controls was measured in the oracle's "Bang access on the form" (#2066).
+    [AvaloniaFact]
+    public void With_bang_reads_through_the_named_control()
+    {
+        Printed("""
+            Dim result As String
+            With Me
+                Text1.Text = "bang"
+                result = !Text1.Text
+            End With
+            Debug.Print result
+            """, WithDesigner).Should().Equal("bang");
+    }
+
     // A number is an index as CInt makes one, so 2.5 is 2. A String is an index only when it starts with a digit: VB6 reads
     // "1e0" as 1 and "-1" as the name of a control.
     [AvaloniaTheory]

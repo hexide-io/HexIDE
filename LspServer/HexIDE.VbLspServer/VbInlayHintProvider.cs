@@ -30,7 +30,8 @@ internal static class VbInlayHintProvider
                     VisualBasic6Parser.PropertySetStmtContext c => (c.END_PROPERTY(), "Property Set " + c.ambiguousIdentifier().GetText()),
                     VisualBasic6Parser.BlockIfThenElseContext c => (c.END_IF(), "If " + Text(c.ifBlockStmt().ifConditionStmt())),
                     VisualBasic6Parser.DoLoopStmtContext c => (c.LOOP(), Header(c)),
-                    VisualBasic6Parser.ForNextStmtContext c => (c.NEXT(), "For " + Text(c.iCS_S_VariableOrProcedureCall())),
+                    VisualBasic6Parser.ForNextStmtContext c => (c.NEXT(), "For " + Text(
+                        (ParserRuleContext?)c.withForCounter() ?? c.iCS_S_VariableOrProcedureCall())),
                     VisualBasic6Parser.ForEachStmtContext c => (c.NEXT(), "For Each " + c.ambiguousIdentifier(0).GetText()),
                     VisualBasic6Parser.WhileWendStmtContext c => (c.WEND(), "While " + Text(c.valueStmt())),
                     VisualBasic6Parser.SelectCaseStmtContext c => (c.END_SELECT(), "Select Case " + Text(c.valueStmt())),

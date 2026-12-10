@@ -1383,6 +1383,8 @@ public partial class ExpressionExecutor : VB6Visitor<Task<object?>>
                 // `Command1(i).Caption` — the lead is an indexed call (a control-array element or an array); resolve
                 // it to the element value, then read the member off it below.
                 variable = (Vb6Value)(await EvaluateProcedureOrArrayCall(leadProcOrArray))!;
+            else if (membersCall.iCS_S_DictionaryCall() is { } withBangLead)
+                variable = await ReadWithFormBang(withBangLead);
             else
                 variable = withTargets.Count > 0
                     ? withTargets.Peek()
@@ -1453,7 +1455,7 @@ public partial class ExpressionExecutor : VB6Visitor<Task<object?>>
     /// <c>c!key</c> as <c>c("key")</c> and <c>c![key]</c> the same (measured, #1471). On a form it is Controls' Item
     /// (measured, #2066). Other objects are refused.
     /// </summary>
-    private async Task<Vb6Value> Bang(Vb6Value target, VB6Parser.DictionaryCallStmtContext bang)
+    internal async Task<Vb6Value> Bang(Vb6Value target, VB6Parser.DictionaryCallStmtContext bang)
     {
         var key = BangKey(bang);
         return target.Value switch
@@ -1470,6 +1472,14 @@ public partial class ExpressionExecutor : VB6Visitor<Task<object?>>
                 => throw new VBRunTimeException(bang, VBStandardError.ObjectVariableOrWithBlockVariableNotSet),
             _ => throw new NotImplementedException($"`!{key}` is supported only on a Collection and a form's Controls"),
         };
+    }
+
+    // A leading bang followed by a dot member was measured on a form (#6604).
+    internal Task<Vb6Value> ReadWithFormBang(VB6Parser.ICS_S_DictionaryCallContext bang)
+    {
+        if (!withTargets.TryPeek(out var target) || target.Value is not VbObject { ClassDef.Kind: InterpreterModuleKind.Form })
+            throw new VBCompileErrorException("Syntax error");
+        return Bang(target, bang.dictionaryCallStmt());
     }
 
     /// <summary>The name after <c>!</c>, as the String the default member is given: <c>![a key]</c> without its brackets.</summary>

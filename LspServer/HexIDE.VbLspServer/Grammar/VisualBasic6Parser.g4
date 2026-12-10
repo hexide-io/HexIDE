@@ -146,6 +146,24 @@ options {
         return false;
     }
 
+    // In `.Picture1.Move .Text1.Left, ...`, the space starts the arguments, not another receiver member (#6604).
+    private bool WithRelativeCallReceiverAhead(ParserRuleContext context) =>
+        TokenStream.LA(1) == DOT && TokenStream.LA(3) == DOT && TokenStream.LA(4) != PRINT
+        && TokenStream.LA(5) == WS && TokenStream.LA(6) == DOT && InsideWith(context);
+
+    private static bool InsideWith(ParserRuleContext context)
+    {
+        for (var parent = context.Parent as ParserRuleContext; parent != null; parent = parent.Parent as ParserRuleContext)
+            if (parent is WithStmtContext) return true;
+        return false;
+    }
+
+    // Keep the existing adjacent-item parse for a bare `!key.Member` in an output list.
+    private static bool WithBangMemberAhead(ParserRuleContext context) =>
+        context.Parent is ImplicitCallStmt_InStmtContext
+            { Parent: LetStmtContext or VsICSContext { Parent: not OutputList_ExpressionContext } }
+        && InsideWith(context);
+
     // Prefer a complete simple call in SLL, but leave a following member/dictionary selector attached.
     private bool StandaloneCallAhead()
     {
@@ -659,9 +677,13 @@ forEachStmt
     ;
 
 forNextStmt
-    : FOR WS iCS_S_VariableOrProcedureCall typeHint? (WS asTypeClause)? WS? EQ WS? valueStmt WS TO WS valueStmt (
-        WS STEP WS valueStmt
-    )? blockSep (block blockSep)? NEXT (WS ambiguousIdentifier typeHint?)?
+    : FOR WS (iCS_S_VariableOrProcedureCall typeHint? (WS asTypeClause)? | withForCounter)
+        WS? EQ WS? valueStmt WS TO WS valueStmt (WS STEP WS valueStmt)? blockSep (block blockSep)?
+        NEXT ({$ctx.withForCounter() == null}? WS ambiguousIdentifier typeHint?)?
+    ;
+
+withForCounter
+    : {InsideWith($ctx)}? DOT ambiguousIdentifier
     ;
 
 functionStmt
@@ -1107,7 +1129,7 @@ iCS_B_ProcedureCall
 
 // Without WS, only a parenthesised argument is admitted; keep the parentheses as an expression (#1064).
 iCS_B_MemberProcedureCall
-    : implicitCallStmt_InStmt? DOT continuedMemberWhitespace?
+    : ({WithRelativeCallReceiverAhead($ctx)}? iCS_S_MemberCall | implicitCallStmt_InStmt)? DOT continuedMemberWhitespace?
         (PRINT (WS? outputList)?
         | {TokenStream.LA(1) != PRINT && OrdinaryLineCallAhead()}? ambiguousIdentifier typeHint? ((WS | {TokenStream.LA(1) == LPAREN}?) argsCall)? dictionaryCallStmt?)
     ;
@@ -1116,10 +1138,10 @@ iCS_B_MemberProcedureCall
 implicitCallStmt_InStmt
     : {MemberPrintReceiverAhead($ctx) || MemberCallWithIndexedArgumentAhead($ctx) || OutputBareNameAhead(true)}? iCS_S_VariableOrProcedureCall
     | {StandaloneCallAhead()}? iCS_S_ProcedureOrArrayCall
+    | iCS_S_DictionaryCall
     | iCS_S_MembersCall
     | iCS_S_VariableOrProcedureCall
     | iCS_S_ProcedureOrArrayCall
-    | iCS_S_DictionaryCall
     ;
 
 iCS_S_VariableOrProcedureCall
@@ -1141,6 +1163,7 @@ iCS_S_NestedProcedureCall
 
 iCS_S_MembersCall
     : (iCS_S_VariableOrProcedureCall | iCS_S_ProcedureOrArrayCall)? iCS_S_MemberCall+ dictionaryCallStmt?
+    | {WithBangMemberAhead($ctx)}? iCS_S_DictionaryCall {TokenStream.LA(1) == DOT}? iCS_S_MemberCall+
     ;
 
 iCS_S_MemberCall
