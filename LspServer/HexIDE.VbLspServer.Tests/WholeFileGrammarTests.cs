@@ -119,6 +119,31 @@ public class WholeFileGrammarTests
     }
 
     [Fact]
+    public void WholeFileWithAccentedIdentifiersParses()
+    {
+        var source = """
+            Attribute VB_Name = "Tally"
+            Option Explicit
+
+            Public Sub Zähle()
+                Dim Bär As Long
+                Bär = 1
+            End Sub
+            """.ReplaceLineEndings("\r\n") + "\r\n";
+
+        var encodings = new[] { new UTF8Encoding(true), CodePagesEncodingProvider.Instance.GetEncoding(1252)! };
+        foreach (var encoding in encodings)
+        {
+            byte[] bytes = [.. encoding.GetPreamble(), .. encoding.GetBytes(source)];
+            var (diagnostics, tree) = VbDiagnosticsProvider.GetDiagnosticsAndTreeIncludingProtectedLines(DecodeSource(bytes, 1252));
+
+            tree.Should().NotBeNull("a null tree would make an empty diagnostic list meaningless");
+            diagnostics.Should().BeEmpty($"{encoding.WebName} source should parse, but reported "
+                + string.Join(", ", diagnostics.Select(d => $"line {d.Range.Start.Line + 1} ({d.Message})")));
+        }
+    }
+
+    [Fact]
     public void WholeFilesParseThroughTheServerGrammar()
     {
         var files = CorpusFiles();
@@ -137,7 +162,7 @@ public class WholeFileGrammarTests
             var ext = Path.GetExtension(path);
             counts[ext] = counts.TryGetValue(ext, out var n) ? n + 1 : 1;
 
-            var whole = File.ReadAllText(path);
+            var whole = DecodeSource(File.ReadAllBytes(path));
             var prefixLines = PrefixLineCount(path, whole);
 
             var (wholeDiagnostics, wholeTree) = VbDiagnosticsProvider.GetDiagnosticsAndTreeIncludingProtectedLines(whole);
@@ -183,6 +208,40 @@ public class WholeFileGrammarTests
             "a file in this repository whose body this grammar cannot parse is a grammar gap — add it to "
             + nameof(KnownBodyFailures) + " with an issue number once it is filed, or fix it.\n"
             + string.Join("\n", newRepoFailures));
+    }
+
+    // Re-derived from Vb6TextFile.ReadDocument (IDE/HexIDE.Core/IDE/Vb6TextFile.cs) for a fresh read
+    // without a project encoding. Unmarked non-ASCII bytes that form valid UTF-8 with all characters
+    // through U+00FF go through ANSI.
+    private static string DecodeSource(byte[] bytes, int? codePage = null)
+    {
+        ReadOnlySpan<byte> bom = [0xEF, 0xBB, 0xBF];
+        var marked = bytes.AsSpan().StartsWith(bom);
+        var content = bytes.AsSpan(marked ? bom.Length : 0);
+        var utf8 = new UTF8Encoding(false, true);
+        var text = TryDecode(content, utf8);
+        if (text is not null && (marked || text.Any(c => c > '\u00FF')))
+            return text;
+
+        var page = codePage ?? (OperatingSystem.IsWindows()
+            ? CodePagesEncodingProvider.Instance.GetEncoding(0)?.CodePage ?? 1252
+            : 1252);
+        var ansi = page == 65001 ? utf8 : CodePagesEncodingProvider.Instance.GetEncoding(
+            page, EncoderFallback.ExceptionFallback, DecoderFallback.ExceptionFallback)
+            ?? Encoding.GetEncoding(page, EncoderFallback.ExceptionFallback, DecoderFallback.ExceptionFallback);
+        return TryDecode(content, ansi) ?? Encoding.Latin1.GetString(content);
+
+        static string? TryDecode(ReadOnlySpan<byte> source, Encoding encoding)
+        {
+            try
+            {
+                return encoding.GetString(source);
+            }
+            catch (DecoderFallbackException)
+            {
+                return null;
+            }
+        }
     }
 
     private static string[] SplitLines(string text) => text.Replace("\r\n", "\n").Split('\n');

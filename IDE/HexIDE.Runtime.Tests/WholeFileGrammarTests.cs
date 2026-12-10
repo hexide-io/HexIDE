@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.IO;
 using System.Linq;
 using System.Text;
+using HexIDE.IDE;
 using HexIDE.Runtime.Interpreter;
 using HexIDE.Runtime.Interpreter.ConditionalCompilation;
 using HexIDE.Runtime.ProjectElements;
@@ -216,6 +217,29 @@ public class WholeFileGrammarTests
     }
 
     [Fact]
+    public void WholeFileWithAccentedIdentifiersParses()
+    {
+        var source = """
+            Attribute VB_Name = "Tally"
+            Option Explicit
+
+            Public Sub Zähle()
+                Dim Bär As Long
+                Bär = 1
+            End Sub
+            """.ReplaceLineEndings("\r\n") + "\r\n";
+
+        var encodings = new[] { new UTF8Encoding(true), CodePagesEncodingProvider.Instance.GetEncoding(1252)! };
+        foreach (var encoding in encodings)
+        {
+            byte[] bytes = [.. encoding.GetPreamble(), .. encoding.GetBytes(source)];
+            var error = Parse(DecodeSource(bytes, 1252));
+
+            error.Should().BeNull($"{encoding.WebName} source should parse, but line {error?.Line} reported {error?.Message}");
+        }
+    }
+
+    [Fact]
     public void WholeFilesParseThroughTheInterpreterGrammar()
     {
         var files = CorpusFiles();
@@ -235,7 +259,7 @@ public class WholeFileGrammarTests
             var ext = Path.GetExtension(path);
             counts[ext] = counts.TryGetValue(ext, out var n) ? n + 1 : 1;
 
-            var whole = File.ReadAllText(path);
+            var whole = DecodeSource(File.ReadAllBytes(path));
             var (prefix, body, split) = SplitAsLoadDoes(path, whole);
             if (!split)
                 unsplittable.Add(path);
@@ -313,6 +337,11 @@ public class WholeFileGrammarTests
             return ("", whole, false);
         }
     }
+
+    // Match ProjectLoader's source read (#6611). A file read here has no project encoding or earlier read.
+    // Unmarked non-ASCII bytes that form valid UTF-8 with all characters through U+00FF go through ANSI.
+    private static string DecodeSource(byte[] bytes, int? codePage = null) =>
+        Vb6TextFile.ReadDocument(bytes, null, codePage is { } page ? new Vb6TextEncoding(page) : null).Text;
 
     /// <summary>
     /// The interpreter's own syntax check — the production path, error listeners and depth guard included,
