@@ -4,7 +4,7 @@ using HexIDE.Runtime.Components;
 
 namespace HexIDE.Tests.Infrastructure;
 
-public class NoVb6LaunchTests : CompositionTestBase
+public class NoVb6LaunchTests
 {
     [Theory]
     [InlineData("--no-vb6")]
@@ -39,7 +39,13 @@ public class NoVb6LaunchTests : CompositionTestBase
             source.LastIndexOf("#endif", at, StringComparison.Ordinal), "a release build leaves the flag inert");
         source.Split(apply).Should().HaveCount(2, "there is only one startup assignment");
     }
+}
 
+/// <summary>
+/// The <c>withoutVb6: true</c> row needs the provider to check that the host leaves out its VB6 project type.
+/// </summary>
+public class NoVb6CompositionTests : CompositionTestBase
+{
     [AvaloniaTheory]
     [InlineData(true)]
     [InlineData(false)]
