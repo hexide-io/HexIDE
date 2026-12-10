@@ -1,5 +1,6 @@
 using System.Diagnostics;
 using System.Reflection;
+using System.Text;
 using System.Text.RegularExpressions;
 using Microsoft.CodeAnalysis;
 using Microsoft.CodeAnalysis.CSharp;
@@ -294,20 +295,77 @@ public class AddinPublicApiTests
         }
     }
 
-    private static async Task<(int ExitCode, string Output)> Build(string directory, string configuration = "Debug")
+    // The time limit mitigates #6739. The cause of the macOS build hang is still unknown.
+    private static async Task<(int ExitCode, string Output)> Build(
+        string directory, string configuration = "Debug", TimeSpan? timeLimit = null)
     {
+        var limit = timeLimit ?? TimeSpan.FromMinutes(10);
+        var testToken = TestContext.Current.CancellationToken;
+        using var buildTimeout = CancellationTokenSource.CreateLinkedTokenSource(testToken);
+        buildTimeout.CancelAfter(limit);
+
         var start = new ProcessStartInfo("dotnet")
         {
             WorkingDirectory = directory,
             RedirectStandardOutput = true,
             RedirectStandardError = true,
-            ArgumentList = { "build", "HexIDE.Core.csproj", "--no-incremental", "-c", configuration, "-m:1", "-p:NuGetAudit=false" }
+            ArgumentList =
+            {
+                "build", "HexIDE.Core.csproj", "--no-incremental", "--disable-build-servers",
+                "-c", configuration, "-m:1", "-p:NuGetAudit=false"
+            }
         };
         start.Environment["UseSharedCompilation"] = "false";
         using var process = Process.Start(start)!;
-        var output = process.StandardOutput.ReadToEndAsync(TestContext.Current.CancellationToken);
-        var error = process.StandardError.ReadToEndAsync(TestContext.Current.CancellationToken);
-        await process.WaitForExitAsync(TestContext.Current.CancellationToken);
-        return (process.ExitCode, await output + await error);
+        var output = new StringBuilder();
+        void AppendOutput(string? line)
+        {
+            if (line is null)
+                return;
+            lock (output)
+                output.AppendLine(line);
+        }
+
+        process.OutputDataReceived += (_, args) => AppendOutput(args.Data);
+        process.ErrorDataReceived += (_, args) => AppendOutput(args.Data);
+        process.BeginOutputReadLine();
+        process.BeginErrorReadLine();
+        try
+        {
+            // This also waits for both redirected streams to reach EOF with the same token.
+            await process.WaitForExitAsync(buildTimeout.Token);
+        }
+        catch (OperationCanceledException) when (!testToken.IsCancellationRequested)
+        {
+            try
+            {
+                process.Kill(entireProcessTree: true);
+            }
+            catch (InvalidOperationException) when (process.HasExited)
+            {
+                // The build can exit while a descendant still holds an output pipe open.
+            }
+            catch (Exception error) when (error is InvalidOperationException or Win32Exception or AggregateException)
+            {
+                AppendOutput($"Could not kill the build process tree: {error.Message}");
+            }
+
+            using var exitTimeout = new CancellationTokenSource(TimeSpan.FromSeconds(10));
+            try
+            {
+                await process.WaitForExitAsync(exitTimeout.Token);
+            }
+            catch (OperationCanceledException) when (exitTimeout.IsCancellationRequested)
+            {
+                AppendOutput("Timed out after 10 seconds waiting for the build process and its output streams to close.");
+            }
+
+            lock (output)
+                throw new TimeoutException(
+                    $"dotnet build exceeded its {limit} limit ({configuration}) in {directory}.{Environment.NewLine}{output}");
+        }
+
+        lock (output)
+            return (process.ExitCode, output.ToString());
     }
 }
