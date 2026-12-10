@@ -2,6 +2,7 @@ using System;
 using Avalonia;
 using Avalonia.Headless;
 using Avalonia.Markup.Xaml.Styling;
+using Avalonia.Media;
 using Avalonia.Styling;
 using Avalonia.Themes.Simple;
 using HexIDE.Runtime.Components;
@@ -140,5 +141,8 @@ public class TestApp : Application
             // UseHeadlessDrawing = false enables the real (Skia) drawing path so render tests can capture
             // an actual rendered frame (CaptureRenderedFrame), not a no-op headless surface.
             .UseHeadless(new AvaloniaHeadlessPlatformOptions { UseHeadlessDrawing = false })
-            .UseSkia();
+            .UseSkia()
+            // Work around AvaloniaUI/Avalonia#23023 (#4199). Remove once Avalonia's Skia backend
+            // uses a SkiaSharp release with mono/SkiaSharp#4080.
+            .With(new FontManagerOptions { DefaultFamilyName = HeadlessFontWarmUp.DefaultFamilyName });
 }

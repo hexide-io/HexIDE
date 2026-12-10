@@ -2,6 +2,7 @@ using System;
 using Avalonia;
 using Avalonia.Headless;
 using Avalonia.Markup.Xaml.Styling;
+using Avalonia.Media;
 using Avalonia.Styling;
 using Avalonia.Themes.Simple;
 
@@ -14,10 +15,11 @@ namespace HexIDE.Runtime.Integration.Tests;
 /// <c>App.axaml</c> merges, and nothing of the IDE's. <see cref="TestAppTests"/> keeps the list equal to the runner's.
 /// </summary>
 /// <remarks>
-/// Two things differ from the runner, both for the tests' sake:
+/// Three things differ from the runner, all for the tests' sake:
 /// <list type="bullet">
 /// <item>The theme variant is Light where the runner follows the host, so a drawing doesn't change with dark mode.</item>
 /// <item>Drawing is real, under Skia, so a test can read the pixels a control drew.</item>
+/// <item>The font manager is given the default family's name, so each test avoids the Skia read in AvaloniaUI/Avalonia#23023.</item>
 /// </list>
 /// </remarks>
 public class TestApp : Application
@@ -48,5 +50,8 @@ public class TestApp : Application
     public static AppBuilder BuildAvaloniaApp() =>
         AppBuilder.Configure<TestApp>()
             .UseHeadless(new AvaloniaHeadlessPlatformOptions { UseHeadlessDrawing = false })
-            .UseSkia();
+            .UseSkia()
+            // Work around AvaloniaUI/Avalonia#23023 (#4199). Remove once Avalonia's Skia backend
+            // uses a SkiaSharp release with mono/SkiaSharp#4080.
+            .With(new FontManagerOptions { DefaultFamilyName = HexIDE.Integration.Tests.HeadlessFontWarmUp.DefaultFamilyName });
 }
