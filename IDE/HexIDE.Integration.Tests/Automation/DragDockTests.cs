@@ -1,3 +1,4 @@
+using System;
 using System.Linq;
 using System.Threading.Tasks;
 using Avalonia;
@@ -11,6 +12,7 @@ using Dock.Model.Core;
 using Dock.Model.Mvvm;
 using Dock.Model.Mvvm.Controls;
 using HexIDE.Automation;
+using HexIDE.IDE;
 
 namespace HexIDE.Integration.Tests.Automation;
 
@@ -23,9 +25,9 @@ public class DragDockTests
 {
     internal sealed record Layout(Window Window, DockControl Host, ToolDock Left, ToolDock Right, Tool Alpha, Tool Beta);
 
-    internal static Layout Shown(System.Action<Tool, Tool>? configure = null)
+    internal static Layout Shown(Action<Tool, Tool>? configure = null, IFactory? factory = null)
     {
-        var factory = new Factory();
+        factory ??= new Factory();
         var alpha = new Tool { Id = "Alpha", Title = "Alpha" };
         var beta = new Tool { Id = "Beta", Title = "Beta" };
         configure?.Invoke(alpha, beta);
@@ -60,11 +62,29 @@ public class DragDockTests
     internal static ToolChromeControl ChromeOf(Layout layout, ToolDock dock) =>
         layout.Host.GetVisualDescendants().OfType<ToolChromeControl>().Single(c => ReferenceEquals(c.DataContext, dock));
 
-    [AvaloniaFact]
-    public async Task A_tool_dragged_by_its_title_onto_another_dock_moves_there()
+    internal static async Task WithIdeFactory(Func<Layout, Task> test)
     {
-        var layout = Shown();
+        var programBefore = RunningProgram.Current;
+        var writtenHandlersBefore = RunningProgram.WrittenHandlers;
+        var composition = new DISetup();
+        await using var client = composition.LspClient;
         try
+        {
+            var factory = composition.Root.Layout.Factory.Should().BeOfType<MainViewViewModel.DockFactory>().Subject;
+            var layout = Shown(factory: factory);
+            try { await test(layout); }
+            finally { layout.Window.Close(); }
+        }
+        finally
+        {
+            RunningProgram.Current = programBefore;
+            RunningProgram.WrittenHandlers = writtenHandlersBefore;
+        }
+    }
+
+    [AvaloniaFact]
+    public Task A_tool_dragged_by_its_title_onto_another_dock_moves_there() =>
+        WithIdeFactory(async layout =>
         {
             var from = ChromeOf(layout, layout.Right);
             var onto = ChromeOf(layout, layout.Left);
@@ -77,16 +97,12 @@ public class DragDockTests
             outcome.Success.Should().BeTrue(outcome.Error);
             layout.Left.VisibleDockables.Should().Contain(layout.Beta);
             outcome.Detail.Should().EndWith("; Dock moved 'Beta' from a dock of its own to the dock with 'Alpha'");
-        }
-        finally { layout.Window.Close(); }
-    }
+        });
 
     // A drop that docks nothing says so: it read the same as one that docked.
     [AvaloniaFact]
-    public async Task A_drag_that_docks_nothing_says_the_layout_is_unchanged()
-    {
-        var layout = Shown();
-        try
+    public Task A_drag_that_docks_nothing_says_the_layout_is_unchanged() =>
+        WithIdeFactory(async layout =>
         {
             var from = ChromeOf(layout, layout.Right);
 
@@ -97,9 +113,7 @@ public class DragDockTests
             layout.Right.VisibleDockables.Should().Contain(layout.Beta);
             outcome.Detail.Should().EndWith("; Dock's layout is unchanged, so nothing was docked: the release was not over one "
                                             + "of Dock's drop targets, or dropped what it dragged where it was");
-        }
-        finally { layout.Window.Close(); }
-    }
+        });
 
     // A drag pressed in Dock's layout but not on a tab or title strip, as every designer drag is, could not have docked,
     // so the reply leaves Dock out: "nothing was docked" on all of them read as the drag having failed (#2232).
