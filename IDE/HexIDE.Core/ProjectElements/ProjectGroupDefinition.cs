@@ -8,7 +8,7 @@ namespace HexIDE.Runtime.ProjectElements;
 public class ProjectGroupDefinition : INotifyPropertyChanged
 {
     /// <summary>Source encoding retained through saves and path changes.</summary>
-    public Vb6TextEncoding TextEncoding { get; set; } = Vb6TextEncoding.Ansi;
+    public Vb6TextEncoding TextEncoding { get; set; } = Vb6TextEncoding.Source;
 
     private string name;
     private string? absolutePath;

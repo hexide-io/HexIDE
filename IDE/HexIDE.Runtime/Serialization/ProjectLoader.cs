@@ -26,7 +26,7 @@ namespace HexIDE.Runtime.Serialization;
 public sealed class ProjectLoader
 {
     /// <summary>The code page a file without a byte-order mark is read in.</summary>
-    public Vb6TextEncoding HostAnsi { get; init; } = Vb6TextEncoding.Ansi;
+    public Vb6TextEncoding HostAnsi { get; init; } = Vb6TextEncoding.Source;
 
     /// <summary>Each member file read, and each companion binary, with its bytes as they were on disk. Not the project file.</summary>
     public Action<string, byte[]>? FileRead { get; init; }

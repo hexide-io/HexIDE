@@ -11,7 +11,7 @@ namespace HexIDE.Runtime.ProjectElements;
 public partial class ProjectDefinition : INotifyPropertyChanged
 {
     /// <summary>Source encoding retained through saves and path changes.</summary>
-    public Vb6TextEncoding TextEncoding { get; set; } = Vb6TextEncoding.Ansi;
+    public Vb6TextEncoding TextEncoding { get; set; } = Vb6TextEncoding.Source;
 
     /// <summary>The project's VBA7 target, independent of the engine or IDE profile (#4245).</summary>
     public VbaBitness VbaBitness { get; set; }

@@ -74,7 +74,6 @@ public class FixedLengthArrayFileTests : BaseVBTestFixture, IDisposable
     {
         var path = PathOf("ansi.dat");
 #if DEBUG
-        var codePage = HexIDE.IDE.Vb6TextEncoding.Ansi.CodePage;
         HexIDE.IDE.Vb6TextEncoding.SimulateHostCodePage(1252);
 #endif
         try
@@ -85,7 +84,7 @@ public class FixedLengthArrayFileTests : BaseVBTestFixture, IDisposable
         finally
         {
 #if DEBUG
-            HexIDE.IDE.Vb6TextEncoding.SimulateHostCodePage(codePage);
+            HexIDE.IDE.Vb6TextEncoding.ResetHostCodePage();
 #endif
         }
     }
@@ -159,14 +158,13 @@ public class FixedLengthArrayFileTests : BaseVBTestFixture, IDisposable
     public async Task Double_byte_array_records_stay_explicitly_refused(string statement)
     {
         var path = PathOf("double-byte.dat");
-        var codePage = HexIDE.IDE.Vb6TextEncoding.Ansi.CodePage;
         HexIDE.IDE.Vb6TextEncoding.SimulateHostCodePage(932);
         try
         {
             var run = () => Execute($"Dim a(2) As String * 3\nOpen \"{path}\" For Binary As #1\n{statement} #1, 1, a");
             (await run.Should().ThrowAsync<NotImplementedException>()).Which.Message.Should().Contain("#179");
         }
-        finally { HexIDE.IDE.Vb6TextEncoding.SimulateHostCodePage(codePage); }
+        finally { HexIDE.IDE.Vb6TextEncoding.ResetHostCodePage(); }
     }
 #endif
 }

@@ -3326,7 +3326,9 @@ Indexes below -3 SHALL retain their existing error pending measurement.
 
 The runtime SHALL decode List and ItemData records using
 [#5106 / #5114's measurements](https://github.com/hexide-io/HexIDE/issues/5106): counted ANSI
-strings and decimal Long data. Loading SHALL retain saved order, including on Sorted controls,
+strings and decimal Long data. The ANSI code page for these records SHALL be the
+[VB6 source code page](../serialization-round-trip/spec.md#requirement-on-windows-set-to-utf-8-sources-shall-use-the-user-locales-ansi-code-page).
+Loading SHALL retain saved order, including on Sorted controls,
 and set NewIndex/ListIndex to -1. Records outside load recovery SHALL remain verbatim for saving. Per
 [the #5127 measurements](https://github.com/hexide-io/HexIDE/issues/5127) (oracle PRs #5130 and #5155), List
 alone SHALL determine the items, with positional ItemData defaulting missing values to zero and
