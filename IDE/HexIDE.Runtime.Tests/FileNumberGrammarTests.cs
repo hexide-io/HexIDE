@@ -7,6 +7,43 @@ namespace HexIDE.Runtime.Tests;
 // Mirrored on both parsers so editor diagnostics and execution agree.
 public class FileNumberGrammarTests
 {
+    // #6606: vb6.exe ran Open, Print # and Close with #f%.
+    [Theory]
+    [InlineData("#f%")]
+    [InlineData("#file_2&")]
+    [InlineData("#f!")]
+    [InlineData("#f#")]
+    [InlineData("#f@")]
+    [InlineData("#f$")]
+    [InlineData("#f")]
+    [InlineData("#1")]
+    public void File_number_token_includes_a_names_type_character(string file)
+    {
+        var tokens = new CommonTokenStream(new VB6Lexer(new AntlrInputStream(file)));
+        tokens.Fill();
+        tokens.GetTokens().Where(t => t.Type == VB6Lexer.FILENUMBER).Select(t => t.Text).Should().Equal(file);
+    }
+
+    [Fact]
+    public void A_digit_file_number_keeps_a_percent_character_separate()
+    {
+        var tokens = new CommonTokenStream(new VB6Lexer(new AntlrInputStream("#1%")));
+        tokens.Fill();
+        tokens.GetTokens().Take(2).Select(t => (t.Type, t.Text))
+            .Should().Equal((VB6Lexer.FILENUMBER, "#1"), (VB6Lexer.PERCENT, "%"));
+    }
+
+    [Theory]
+    [InlineData("#If True Then", VB6Lexer.MACRO_IF)]
+    [InlineData("#ElseIf True Then", VB6Lexer.MACRO_ELSEIF)]
+    [InlineData("#Else", VB6Lexer.MACRO_ELSE)]
+    [InlineData("#End If", VB6Lexer.MACRO_END_IF)]
+    public void Conditional_compilation_directives_keep_their_token(string directive, int type)
+    {
+        var lexer = new VB6Lexer(new AntlrInputStream(directive));
+        lexer.NextToken().Type.Should().Be(type);
+    }
+
     [Theory]
     [InlineData("Line Input #1, s: Print #2, s", 2, 0)]
     [InlineData("Print #1, \"a\";: Close #1", 2, 0)]

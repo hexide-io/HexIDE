@@ -1021,6 +1021,19 @@ public class FormDeserializer
             if (useMissingSizes && instance.Container is not null)
                 ApplyMissingControlSize(instance, serializedComponent, recoveredDefaultHeight);
 
+            // Fit the form-level PictureBox shapes measured in oracle PR #6663 (#922).
+            if (componentClass is PictureBoxComponentClass && rootComponent.Type == "VB.Form" && ReferenceEquals(parent, components[0])
+                && instance.GetPropertyOrDefault(VBProperties.AutoSizeProperty)
+                && ReadableOrMissing("Align") && instance.GetPropertyOrDefault(VBProperties.AlignProperty) == VBAlign.vbNone
+                && ReadableOrMissing("BorderStyle") && instance.GetPropertyOrDefault(VBProperties.BorderStyleProperty) is (VBBorder.None or VBBorder.FixedSingle) and var border
+                && ReadableOrMissing("Appearance") && instance.GetPropertyOrDefault(VBProperties.AppearanceProperty) is (VBAppearance.Flat or VBAppearance._3D) and var appearance
+                && PictureBoxComponentClass.AutoSizePixels(instance.GetPropertyOrDefault(VBProperties.PictureProperty),
+                    PictureBoxComponentClass.ClientBorder(border, appearance).Style, PictureBoxComponentClass.AutoSizeContext.Load) is { } fitted)
+            {
+                instance.SetProperty(VBProperties.WidthProperty, fitted.Width);
+                instance.SetProperty(VBProperties.HeightProperty, fitted.Height);
+            }
+
             // The designer and runtime load the control's whole rows, and the next save writes that Height (#1655).
             if (componentClass is ComboBoxComponentClass
                 && instance.GetPropertyOrDefault(VBProperties.ComboStyleProperty) == VBComboStyle.SimpleCombo
@@ -1044,6 +1057,25 @@ public class FormDeserializer
                 && ReadableOrMissing("Font") && instance.GetPropertyOrDefault(VBProperties.FontProperty) is { Weight: VBFont.NormalWeight, Italic: false } listFont
                 && ListBoxRowHeights.Find(listFont) is { } row)
                 instance.SetProperty(VBProperties.HeightProperty, ListBoxRowHeights.SnapLoadedHeight(listHeight, row, listStyle == 1));
+
+            // VB6 compares whole pixels but keeps the saved twips when the rounded width reaches the minimum (#6649, oracle PR #6664).
+            if (componentClass is ListBoxComponentClass && rootComponent.Type == "VB.Form" && ReferenceEquals(parent, components[0])
+                && readableNames.Contains("Width")
+                && TryReadNumber(serializedComponent.PropertyAssignments.FindLast(p => p.Key.Equals("Width", StringComparison.OrdinalIgnoreCase)).Value, out var savedWidth)
+                && double.IsFinite(savedWidth) && savedWidth >= 0 && savedWidth == Math.Truncate(savedWidth)
+                && (!HasPropertyLine(serializedComponent, "IntegralHeight")
+                    || VBLoader.RawDouble(instance, "IntegralHeight") is { } widthIntegralHeight && double.IsFinite(widthIntegralHeight) && widthIntegralHeight != 0)
+                && ReadableOrMissing("Appearance")
+                && ReadableOrMissing("Font") && instance.GetPropertyOrDefault(VBProperties.FontProperty) is { Weight: VBFont.NormalWeight, Italic: false } widthFont
+                && (HasPropertyLine(serializedComponent, "Style") ? VBLoader.RawDouble(instance, "Style") : 0) is (0 or 1) and var widthStyle
+                // Style, Columns, MultiSelect and Sorted were measured with the default font's 3-D border only.
+                && (widthFont.Size == VBFont.Default.Size && string.Equals(widthFont.FontFamilyName, VBFont.Default.FontFamilyName, StringComparison.OrdinalIgnoreCase)
+                        && instance.GetPropertyOrDefault(VBProperties.AppearanceProperty) == VBAppearance._3D
+                    || widthStyle == 0 && ZeroOrMissing("Columns") && ZeroOrMissing("Sorted")
+                        && ReadableOrMissing("MultiSelect") && instance.GetPropertyOrDefault(VBProperties.MultiSelectProperty) == VBMultiSelect.None)
+                && ListBoxRowHeights.FindNarrowestWidth(widthFont, instance.GetPropertyOrDefault(VBProperties.AppearanceProperty)) is { } narrowestWidth
+                && Math.Round(instance.GetPropertyOrDefault(VBProperties.WidthProperty)) < narrowestWidth)
+                instance.SetProperty(VBProperties.WidthProperty, narrowestWidth);
 
             // Only saved lines participate: an absent TabIndex retains its class default (#4843).
             // The parser's final entry can be a refused duplicate. The model then holds the last

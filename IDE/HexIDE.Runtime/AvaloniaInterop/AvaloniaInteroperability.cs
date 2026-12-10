@@ -136,7 +136,7 @@ public static class AvaloniaInteroperability
         Register<VBUserControl, double>(VBProperties.WidthProperty, c => c.Width, (c, width) => c.SetRuntimeWidth(width));
         Register<Control, double>(VBProperties.WidthProperty, Layoutable.WidthProperty);
         Register<VBLabel, bool>(VBProperties.AutoSizeProperty, LabelAutoSize.Get, LabelAutoSize.Set);
-        Register<VBPictureBox, bool>(VBProperties.AutoSizeProperty, box => box.AutoSize, (box, value) => box.AutoSize = value);
+        Register<VBPictureBox, bool>(VBProperties.AutoSizeProperty, box => box.AutoSize, (box, value) => box.SetRuntimeAutoSize(value));
         Register<VBImage, bool>(VBProperties.StretchProperty, image => image.Stretch, (image, value) => image.SetRuntimeStretch(value));
         Register<Control, VBCursorType>(VBProperties.MousePointerProperty, AttachedProperties.GetMousePointer, (control, value) =>
         {
@@ -331,10 +331,6 @@ public static class AvaloniaInteroperability
         RefuseUnmeasuredColour(control, property);
         if (control is VBTimer && ControlPositions.IsPosition(property))
             throw IdentityMembers.ReadOnlyAtRunTime(property.Name);
-        if (control is VBPictureBox { PictureData.Length: > 0 } pictureBox
-            && !pictureBox.AutoSize && ReferenceEquals(property, VBProperties.AutoSizeProperty)
-            && ConvertForAssignment(property, value) is true)
-            throw UnmeasuredAssignment(property, value);
         if (control is VBImage image && ReferenceEquals(property, VBProperties.PictureProperty)
             && (value.Value is PanelPicture || value == Vb6Value.Nothing))
         {

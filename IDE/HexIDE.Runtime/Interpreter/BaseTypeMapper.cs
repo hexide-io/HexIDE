@@ -37,14 +37,19 @@ public static class BaseTypeMapper
     /// The type a type-declaration character declares, as the <c>As</c> clause it stands for would: <c>%</c> Integer,
     /// <c>&amp;</c> Long, <c>!</c> Single, <c>#</c> Double, <c>@</c> Currency and <c>$</c> String (measured for a Const, #1614).
     /// </summary>
-    public static Vb6Value.ValueType Map(VB6Parser.TypeHintContext typeHint) => typeHint switch
+    public static Vb6Value.ValueType Map(VB6Parser.TypeHintContext typeHint) =>
+        typeHint.LONGLONGCHAR() != null ? Vb6Value.ValueType.LongLong
+        : typeHint.Start.Text is { Length: 1 } text ? MapTypeCharacter(text[0]) ?? Vb6Value.ValueType.String
+        : Vb6Value.ValueType.String;
+
+    internal static Vb6Value.ValueType? MapTypeCharacter(char character) => character switch
     {
-        _ when typeHint.LONGLONGCHAR() != null => Vb6Value.ValueType.LongLong,
-        _ when typeHint.PERCENT() != null => Vb6Value.ValueType.Integer,
-        _ when typeHint.AMPERSAND() != null => Vb6Value.ValueType.Long,
-        _ when typeHint.EXCLAMATIONMARK() != null => Vb6Value.ValueType.Single,
-        _ when typeHint.HASH() != null => Vb6Value.ValueType.Double,
-        _ when typeHint.AT() != null => Vb6Value.ValueType.Currency,
-        _ => Vb6Value.ValueType.String,
+        '%' => Vb6Value.ValueType.Integer,
+        '&' => Vb6Value.ValueType.Long,
+        '!' => Vb6Value.ValueType.Single,
+        '#' => Vb6Value.ValueType.Double,
+        '@' => Vb6Value.ValueType.Currency,
+        '$' => Vb6Value.ValueType.String,
+        _ => null,
     };
 }

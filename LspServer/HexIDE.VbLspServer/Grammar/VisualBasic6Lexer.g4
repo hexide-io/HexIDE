@@ -550,7 +550,8 @@ DOUBLELITERAL:
     ([0-9]+ DOT [0-9]* | DOT [0-9]+) (('E' | 'D') (PLUS | MINUS)? [0-9]+)* (HASH | AMPERSAND | EXCLAMATIONMARK | AT)?
 ;
 
-FILENUMBER: HASH LETTERORDIGIT+;
+// A variable can carry its type character, as in `Open ... As #f%` (#6606).
+FILENUMBER: HASH (LETTER LETTERORDIGIT* (PERCENT | AMPERSAND | EXCLAMATIONMARK | HASH | AT | DOLLAR) | LETTERORDIGIT+);
 
 OCTALLITERAL: '&O' [0-7]+ ( AMPERSAND | PERCENT | POW {InputStream.LA(1) < '0' || InputStream.LA(1) > '9'}? )?;
 

@@ -55,4 +55,27 @@ internal static class ListBoxRowHeights
         var rows = Math.Floor(inside / row);
         return rows >= 1 && inside == rows * row ? pixels : border + Math.Max(checkbox ? 0 : 1, rows) * row;
     }
+
+    // VB6 SP6 IDE load and save and /make measurements in #6649 (oracle PR #6664), in pixels.
+    private static readonly (string Font, double Size, int ThreeD, int? Flat)[] NarrowestWidths =
+    [
+        ("MS Sans Serif", 8.25, 9, 7),
+        ("Arial", 12, 11, null),
+        ("MS Sans Serif", 12, 12, null),
+        ("Small Fonts", 6.75, 9, null),
+        ("Times New Roman", 18, 14, null),
+    ];
+
+    internal static int? FindNarrowestWidth(VBFont font, VBAppearance appearance)
+    {
+        foreach (var (name, size, threeD, flat) in NarrowestWidths)
+            if (font.Size == size && string.Equals(font.FontFamilyName, name, StringComparison.OrdinalIgnoreCase))
+                return appearance switch
+                {
+                    VBAppearance._3D => threeD,
+                    VBAppearance.Flat => flat,
+                    _ => null,
+                };
+        return null;
+    }
 }

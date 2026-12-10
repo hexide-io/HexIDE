@@ -468,8 +468,10 @@ until VB6 designer undo is measured.
 - **THEN** it belongs to tab zero and follows tab zero on subsequent switches
 - **AND** saving removes its old reference and writes its new reference
 
-### Requirement: Runtime PictureBox bitmap assignment honors AutoSize
-A running AutoSize PictureBox SHALL fit an assigned bitmap plus its measured border. It SHALL retain dimensions on load, when cleared with LoadPicture(), and when AutoSize is enabled without a picture. Explicit Width SHALL hold until the next picture assignment. [Measurements](../../../docs/vb6-fidelity-oracle/autosize-on-a-label-and-a-picturebox.md).
+### Requirement: PictureBox AutoSize at runtime and load
+A running AutoSize PictureBox SHALL fit an assigned bitmap, GIF or JPEG plus two pixels per side for a 3-D Fixed Single border, one per side for a flat Fixed Single border, or zero for BorderStyle None. The same fit SHALL apply when code turns AutoSize on with a supported picture already present. Clearing with LoadPicture(), enabling AutoSize without a picture and assigning True again SHALL keep the dimensions. Explicit Width, Height and Move assignments SHALL hold until the next fit. [Original measurements](../../../docs/vb6-fidelity-oracle/autosize-on-a-label-and-a-picturebox.md), [oracle PR #6663](https://github.com/hexide-io/HexIDE/pull/6663).
+
+At load, a PictureBox directly on a VB.Form SHALL fit its saved picture in the model when AutoSize is True, Align is zero or omitted and its picture and border support fitting. Other cases SHALL retain their saved dimensions.
 
 #### Scenario: Assigning and clearing a bitmap
 - **GIVEN** an AutoSize PictureBox with the default border
@@ -480,13 +482,19 @@ A running AutoSize PictureBox SHALL fit an assigned bitmap plus its measured bor
 - **THEN** Width remains 3000 and Height stays unchanged
 
 #### Scenario: An unmeasured sizing case
-- **WHEN** AutoSize would fit a non-bitmap picture or a flat Fixed Single border
-- **THEN** the runtime refuses as not implemented before replacing the picture
+- **WHEN** AutoSize would fit an unsupported kind such as an icon or cursor
+- **THEN** the runtime refuses as not implemented before replacing the picture or enabling AutoSize
 - **AND** other unmeasured Picture assignment conversions refuse as not implemented
 
 #### Scenario: Turning AutoSize on with a picture already present
-- **WHEN** code enables AutoSize with a picture already present
-- **THEN** the runtime refuses the unmeasured transition as not implemented before changing AutoSize
+- **GIVEN** a 32 by 16 pixel bitmap in a flat Fixed Single PictureBox with AutoSize False
+- **WHEN** code enables AutoSize
+- **THEN** Width reads 510 twips and Height reads 270 twips
+
+#### Scenario: Loading from a form file
+- **GIVEN** an undocked AutoSize PictureBox directly on a VB.Form with a 32 by 16 pixel bitmap and the default border
+- **WHEN** the form loads with a saved size of 1575 by 1215 twips
+- **THEN** the designer and runtime receive the fitted size and the next save writes 540 by 300 twips
 
 ### Requirement: Runtime Picture and DragIcon retain assigned Picture objects
 A PictureBox and an Image SHALL return the retained Picture object on each read for the cases below.

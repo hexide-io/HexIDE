@@ -384,7 +384,7 @@ public static class VbDiagnosticsProvider
             try
             {
                 // SLL success ⇒ tree identical to LL's (Adaptive LL(*) guarantee).
-                var tree = TimedParse(parser, "SLL");
+                var tree = ParseStage("SLL");
                 // After the call, not before: a bail or a depth abort must not be recorded as an SLL answer.
                 if (report is not null) report.Prediction = ParsePrediction.Sll;
                 // The lexer's errors still count here, though SLL itself reports none.
@@ -408,7 +408,7 @@ public static class VbDiagnosticsProvider
                 parser.Interpreter.PredictionMode = PredictionMode.LL;
                 if (errorListener is not null)
                     parser.AddErrorListener(errorListener);
-                var tree = TimedParse(parser, "LL");
+                var tree = ParseStage("LL");
                 leftOutAnError = errorListener?.LeftOutAny == true;
                 return tree;
             }
@@ -421,6 +421,14 @@ public static class VbDiagnosticsProvider
                 2));
             if (report is not null) report.Outcome = ParseOutcome.NestingTooDeep;
             return null;
+        }
+
+        VisualBasic6Parser.StartRuleContext ParseStage(string stage)
+        {
+            var tree = TimedParse(parser, stage);
+            if (diagnostics is not null)
+                VbFileNumberSyntax.Check(tree, tokenStream.GetTokens(), diagnostics, protectedRegions);
+            return tree;
         }
     }
 

@@ -2111,6 +2111,28 @@ The known metrics include Small Fonts 6.75, 5.25 and 3.75 and Times New Roman 18
 - **WHEN** the rounded height less four border pixels fits exactly one or more whole rows
 - **THEN** `Form_Load` reads the original twips and the next save writes those exact twips, as with 254 in MS Sans Serif 8.25
 
+### Requirement: Loaded ListBox Width keeps VB6's narrowest width
+
+A ListBox directly on a `VB.Form`, with IntegralHeight enabled and a readable nonnegative whole-twip Width,
+SHALL load and save at the measured minimum when its Width rounds to fewer whole pixels at 15 twips per pixel.
+Matching or exceeding the minimum preserves the original twips. At normal weight without italics, the measured
+3D/flat minimums in pixels are 9/7 for MS Sans Serif 8.25. The measured 3D minimums for the other fonts are
+11 for Arial 12, 12 for MS Sans Serif 12, 9 for Small Fonts 6.75, and 14 for Times New Roman 18.
+For MS Sans Serif 8.25 with a 3D border the rule covers plain and checkbox lists, including Columns, MultiSelect
+and Sorted. Otherwise it covers plain lists with Style 0 and zero Columns, MultiSelect and Sorted. The rule is independent
+of whether the file supplies Height. [#6649](https://github.com/hexide-io/HexIDE/issues/6649),
+[oracle PR #6664](https://github.com/hexide-io/HexIDE/pull/6664).
+
+#### Scenario: A narrow ListBox widens on load
+
+- **WHEN** a qualifying 3D ListBox in MS Sans Serif 8.25 loads Width 114 twips
+- **THEN** the designer and `Form_Load` see a width of 9 pixels and the next save writes Width 135 twips
+
+#### Scenario: A ListBox keeps the original twips at the rounded minimum
+
+- **WHEN** the same kind of ListBox loads Width 128 twips, which rounds to 9 pixels
+- **THEN** `Form_Load` reads Width 128 in twips and the next save writes Width 128
+
 ### Requirement: Object array stores SHALL distinguish declarations from Variant values
 A Function returning Object(), Collection() or a project class array SHALL accept an array of objects through a
 Variant without inspecting the elements' classes. A Variant array such as `Array(1, 2)` SHALL raise error 13 at the

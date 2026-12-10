@@ -365,7 +365,7 @@ or companion bytes. This is the presentation contract decided in [#158](https://
 - **THEN** its value is the localized binary marker, never the citation or binary bytes
 
 ### Requirement: PictureBox designer bitmap assignment honors AutoSize
-When a bitmap is assigned to a PictureBox with AutoSize True, the designer SHALL set Width and Height to the bitmap's pixel dimensions plus two pixels on each side for the default 3-D Fixed Single border, or no extra pixels with BorderStyle None. It SHALL record those dimensions with the picture edit as one undo step. This implements the measured bitmap cases in [#922's oracle](../../../docs/vb6-fidelity-oracle/autosize-on-a-label-and-a-picturebox.md). See [label-autosize](../label-autosize/spec.md) for Label sizing in the designer and at runtime, and [container-controls](../container-controls/spec.md) for runtime bitmap sizing.
+When a bitmap is assigned to a PictureBox with AutoSize True, the designer SHALL set Width and Height to the bitmap's pixel dimensions plus two pixels on each side for the default 3-D Fixed Single border, or no extra pixels with BorderStyle None. It SHALL record those dimensions with the picture edit as one undo step. This implements the measured bitmap cases in [#922's oracle](../../../docs/vb6-fidelity-oracle/autosize-on-a-label-and-a-picturebox.md). See [label-autosize](../label-autosize/spec.md) for Label sizing in the designer and at runtime, and [container-controls](../container-controls/spec.md) for PictureBox sizing at runtime and on form load.
 
 #### Scenario: A 40 by 30 bitmap is assigned
 - **WHEN** the designer assigns a 40 by 30 pixel bitmap to an AutoSize PictureBox
@@ -373,8 +373,8 @@ When a bitmap is assigned to a PictureBox with AutoSize True, the designer SHALL
 - **AND** saving writes 660 by 510 twips with the default border, or 600 by 450 with none
 - **AND** undo restores the picture and both previous dimensions together
 
-#### Scenario: Stored dimensions and explicit assignments hold
-- **WHEN** a form loads, the picture is cleared, or Width is assigned explicitly
+#### Scenario: Clearing the picture and explicit assignments keep dimensions
+- **WHEN** the picture is cleared or Width is assigned explicitly
 - **THEN** AutoSize does not recompute the dimensions
 
 #### Scenario: An unmeasured picture or border is used
