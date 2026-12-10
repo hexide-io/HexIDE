@@ -74,6 +74,32 @@ public class ControlPositionTests
         return run;
     }
 
+    // z7, VB6 SP6 at 96 DPI (oracle PRs #6648 and #6698, #6229).
+    [AvaloniaFact]
+    public void An_outer_line_form_runs_with_the_derived_client_size()
+    {
+        var frm = """
+            VERSION 5.00
+            Begin VB.Form Form1
+               Caption = "Form1"
+               ClientLeft = 60
+               ClientTop = 345
+               Height = 5000
+               Left = 1200
+               StartUpPosition = 3
+               Top = 1200
+               Width = 8000
+            End
+            Attribute VB_Name = "Form1"
+            """;
+
+        var run = RunLoad(frm.ReplaceLineEndings("\r\n") + "\r\n",
+            "Debug.Print CStr(Me.ScaleWidth)\nDebug.Print CStr(Me.ScaleHeight)");
+
+        run.Errors.Should().BeEmpty();
+        run.Printed.Should().Equal("7755", "4410");
+    }
+
     // #4071 / oracle PR #4095: measured at 96 dpi, MS Sans Serif 24 pt.
     [AvaloniaTheory]
     [InlineData("Width", 240)]

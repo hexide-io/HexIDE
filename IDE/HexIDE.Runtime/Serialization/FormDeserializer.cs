@@ -237,12 +237,14 @@ public class FormDeserializer
         // put two forms in one model, and saving that threw (#1222). A stack rather than recursion: the nesting is the
         // file's to choose.
         var dropped = new List<VBSerializedComponent>();
+        var hasMenu = false;
         var below = new Stack<(VBSerializedComponent Component, VBSerializedComponent Parent, int Depth)>();
         foreach (var child in rootComponent.SubComponents)
             below.Push((child, rootComponent, 2));
         while (below.Count > 0)
         {
             var (child, parent, depth) = below.Pop();
+            hasMenu |= child.Type.Equals("VB.Menu", StringComparison.OrdinalIgnoreCase);
             if (depth > FormNesting.MaxControlLevel + 1)
             {
                 parent.SubComponents.Remove(child);
@@ -955,6 +957,9 @@ public class FormDeserializer
                 }
                 useOuterControlMissingSizes = rootOuterRect.Count == RootClientAxes.Count
                     && UsesMeasuredOuterControlSizes(rootComponent, hasCompleteClientRect, readableClientLines);
+                form.HasOuterRectangleOnDisk = rootOuterRect.Count == RootClientAxes.Count
+                    && TryApplyMeasuredOuterClientRectangle(instance, rootComponent, rootOuterRect, readableClientLines,
+                        ReadableOrMissing("BorderStyle"), hasMenu);
             }
 
             // Style is known now even when it follows the record citations in the file.
@@ -968,7 +973,7 @@ public class FormDeserializer
             // the file declared an outer rectangle at all — nineteen of VB6's twenty-two designer files
             // declare none, and a save must not invent one for them. An axis the file left out of either
             // rectangle offsets by zero, which reproduces the outer number it did write.
-            if (parent is null && rootOuterRect.Count > 0)
+            if (parent is null && rootOuterRect.Count > 0 && !form.HasOuterRectangleOnDisk)
             {
                 double Offset(string axis) =>
                     rootOuterRect.TryGetValue(axis, out var outer)
@@ -1371,6 +1376,53 @@ public class FormDeserializer
         return (scale == VBScaleMode.Twip || scaleLines > 0)
             && root.PropertyAssignments.Count(p => p.Key.Equals("ScaleMode", StringComparison.OrdinalIgnoreCase)
                 && TryReadNumber(p.Value, out var mode) && mode == (int)scale) == scaleLines;
+    }
+
+    // Oracle PRs #6648, #6698 and #6712 measured this sizable, captioned frame at 96 DPI on a 1920 x 1200 screen.
+    private static bool TryApplyMeasuredOuterClientRectangle(ComponentInstance instance, VBSerializedComponent root,
+        Dictionary<string, double> outer, int readableClientLines, bool readableOrMissingBorderStyle, bool hasMenu)
+    {
+        if (!HasScale(root, VBScaleMode.Twip)
+            || root.OrderedRawProperties.Count(p => CanonicalPropertyName(p.Name, FormComponentClass.Instance)
+                is "Left" or "Top" or "Width" or "Height") != RootClientAxes.Count
+            || HasPropertyLine(root, "ClientWidth") || HasPropertyLine(root, "ClientHeight")
+            || !AllClientLinesReadable(root, readableClientLines)
+            || !readableOrMissingBorderStyle
+            || root.OrderedRawProperties.Count(p => p.Name.Equals("BorderStyle", StringComparison.OrdinalIgnoreCase)) > 1
+            || instance.GetPropertyOrDefault(FormProperties.FormBorderStyleProperty) != VBFormBorderStyle.Sizable
+            || string.IsNullOrEmpty(instance.GetPropertyOrDefault(VBProperties.CaptionProperty))
+            || hasMenu
+            || root.PropertyAssignments.Any(p => p.Key.Equals("MDIChild", StringComparison.OrdinalIgnoreCase)
+                && TryReadNumber(p.Value, out var child) && child != 0))
+            return false;
+
+        var left = outer["Left"];
+        var top = outer["Top"];
+        var width = outer["Width"];
+        var height = outer["Height"];
+        if (left < 0 || top < 0 || width is < 1800 or > 28800 || height is < 1200 or > 18000
+            || outer.Values.Any(value => value != Math.Truncate(value)))
+            return false;
+
+        const int twipsPerPixel = 15;
+        var leftEdge = Math.Round(left / twipsPerPixel);
+        var topEdge = Math.Round(top / twipsPerPixel);
+        var rightEdge = Math.Round((left + width) / twipsPerPixel);
+        var bottomEdge = Math.Round((top + height) / twipsPerPixel);
+        var clientLeft = leftEdge * twipsPerPixel + 120;
+        var clientTop = topEdge * twipsPerPixel + 465;
+        var clientWidth = (rightEdge - leftEdge) * twipsPerPixel - 240;
+        var clientHeight = (bottomEdge - topEdge) * twipsPerPixel - 585;
+
+        // Keep the source handling if the derived position would write a line the reader refuses.
+        if ((float)clientLeft >= 2147483648f || (float)clientTop >= 2147483648f)
+            return false;
+
+        instance.SetProperty(VBProperties.LeftProperty, clientLeft / twipsPerPixel);
+        instance.SetProperty(VBProperties.TopProperty, clientTop / twipsPerPixel);
+        instance.SetProperty(VBProperties.WidthProperty, clientWidth / twipsPerPixel);
+        instance.SetProperty(VBProperties.HeightProperty, clientHeight / twipsPerPixel);
+        return true;
     }
 
     // VB6's 120, 465, 4560 and 3015 are a sizable frame's, with a title bar and no menu. Its other frames, a menu, and no

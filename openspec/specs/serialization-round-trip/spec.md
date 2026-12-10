@@ -1527,6 +1527,45 @@ size lines follow the next requirement.
 [#6698](https://github.com/hexide-io/HexIDE/pull/6698),
 [remaining cases #6229](https://github.com/hexide-io/HexIDE/issues/6229).
 
+### Requirement: A measured outer window rectangle supplies the missing client rectangle
+
+The VB6 form reader SHALL derive the client rectangle when a `VB.Form` has an absent `ScaleMode` or
+every `ScaleMode` line reads as 1, each outer edge has one readable whole-twip line
+(`Left`, `Top`, `Width` and `Height`), both client size lines are absent and all client
+position lines are readable. The frame SHALL be sizable with a non-empty caption, no menu
+and no `MDIChild` line read as true. `BorderStyle` SHALL be absent or occur once and read as 2.
+The measured window bounds are nonnegative `Left` and `Top`, a width of 1800 through 28800 twips and
+a height of 1200 through 18000 twips. The reader SHALL round each outer edge to a whole pixel at
+15 twips per pixel (96 DPI), add 120 and 465 twips to the rounded left and top, and deduct 240 and
+585 twips from the rounded width and height. The rectangle takes precedence over any client
+position lines. A save of the form SHALL write its `Client` and twip `Scale` dimensions without
+outer geometry. A project or group save SHALL skip writing either file of a qualifying unchanged
+form to its existing path, using the same dirty check as the close prompt.
+The reader SHALL retain the existing offset handling if a derived client position exceeds the
+reader's measurement limit.
+
+#### Scenario: A twips form has only outer dimensions
+
+- **GIVEN** a captioned sizable twips form with no menu, no client dimensions and outer `Left = 1200`, `Top = 1200`, `Width = 8000` and `Height = 5000`
+- **WHEN** the form is loaded and saved from its own editor or designer
+- **THEN** the client rectangle holds and saves `ClientLeft = 1320`, `ClientTop = 1665`, `ClientWidth = 7755` and `ClientHeight = 4410`
+- **AND** the save writes `ScaleWidth = 7755`, `ScaleHeight = 4410` and no outer lines
+
+#### Scenario: Save Project includes a clean outer-line form
+
+- **GIVEN** a qualifying form whose file still has outer lines and whose model matches its render baseline
+- **WHEN** its project or group is saved in place
+- **THEN** the project's other save destinations proceed as usual and the form and its companion keep their bytes and modification times
+
+#### Scenario: An outer-line form has an unmeasured frame
+
+- **GIVEN** the same outer lines on a twips form with `BorderStyle = 5`
+- **WHEN** the form is loaded and saved
+- **THEN** the form retains its existing offset-based handling
+
+[Oracle PR #6648](https://github.com/hexide-io/HexIDE/pull/6648),
+[#6698](https://github.com/hexide-io/HexIDE/pull/6698) and [#6712](https://github.com/hexide-io/HexIDE/pull/6712).
+
 ### Requirement: Damaged modelled property lines SHALL protect the original
 
 The reader SHALL apply repeated modelled designer properties in file order, comparing names without
