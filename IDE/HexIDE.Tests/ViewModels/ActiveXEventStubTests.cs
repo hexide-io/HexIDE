@@ -11,7 +11,7 @@ using HexIDE.Runtime.Serialization;
 namespace HexIDE.Tests.ViewModels;
 
 // VB6 SP6 IDE measurements: docs/vb6-fidelity-oracle/a-listviews-procedure-box-and-the-procedures-it-writes.md (#6261).
-public class ActiveXEventStubTests
+public class ActiveXEventStubTests : IClassFixture<Vb6FormatFixture>
 {
     private const string BeforeLabelEdit = "Private Sub ListView1_BeforeLabelEdit(Cancel As Integer)";
 

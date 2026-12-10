@@ -114,6 +114,7 @@ public class Vb6FoldingAdapterTests
 
     private static int EndOf(string text, string line) => text.IndexOf(line, StringComparison.Ordinal) + line.Length;
 
+    [Vb6Format]
     [Fact]
     public void ARunsFoldRunsFromTheEndOfTheLineItDescribesToTheEndOfItsLastLine()
     {
@@ -135,6 +136,7 @@ public class Vb6FoldingAdapterTests
             .Should().BeEmpty();
     }
 
+    [Vb6Format]
     [Fact]
     public void EachRunOfAPropertyHasItsOwnFold()
     {
@@ -146,6 +148,7 @@ public class Vb6FoldingAdapterTests
             (EndOf(text, "(ByVal Value As Long)"), EndOf(text, "\"Sets it\"")));
     }
 
+    [Vb6Format]
     [Fact]
     public void AVariablesRunFoldsFromTheEndOfItsDeclaration()
     {
@@ -155,6 +158,7 @@ public class Vb6FoldingAdapterTests
             (EndOf(text, "Public Total As Long"), EndOf(text, "\"The total\"")));
     }
 
+    [Vb6Format]
     [Fact]
     public void ARunUnderAContinuedDeclarationFoldsFromTheEndOfTheDeclarationsLastPhysicalLine()
     {
@@ -165,6 +169,7 @@ public class Vb6FoldingAdapterTests
         RunFoldsOf(text).Select(f => f.StartOffset).Should().Equal(EndOf(text, "ByVal Rate As Double) As Double"));
     }
 
+    [Vb6Format]
     [AvaloniaFact]
     public void ARunsFoldNestsInsideAServersFoldOfTheProcedureAndOneCrossingItIsDropped()
     {

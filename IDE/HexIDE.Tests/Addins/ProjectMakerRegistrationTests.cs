@@ -379,6 +379,7 @@ public sealed class ProjectMakerRegistrationTests : IdeCompositionTestBase
         return project;
     }
 
+    [Vb6Format]
     [AvaloniaFact]
     public async Task A_maker_that_throws_while_making_fails_the_Make_which_is_never_reported_as_made()
     {

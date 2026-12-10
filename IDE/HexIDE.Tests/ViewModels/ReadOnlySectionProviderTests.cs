@@ -21,7 +21,7 @@ namespace HexIDE.Tests.ViewModels;
 /// whole</em>, which refuses typing but must leave breakpoints and Find working, so it never makes a line
 /// part of a region.
 /// </remarks>
-public class ReadOnlySectionProviderTests : IDisposable
+public class ReadOnlySectionProviderTests : IDisposable, IClassFixture<Vb6FormatFixture>
 {
     private readonly List<CodeEditorViewModel> made = [];
 

@@ -252,6 +252,7 @@ public class DocumentVersionOnTheWireTests : IAsyncDisposable
 
     private static async Task Settle() => await Task.Delay(250, TestContext.Current.CancellationToken);
 
+    [Vb6Format]
     [AvaloniaFact]
     public async Task ClosingADirtyWindowKeepsItsPendingTextAndTheServerDocument()
     {

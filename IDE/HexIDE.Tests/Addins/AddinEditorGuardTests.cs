@@ -16,7 +16,7 @@ namespace HexIDE.Tests.Addins;
 /// (hexide-io/HexIDE#273 task 3.9). The rules themselves are tested on the view model, in
 /// <c>GuardedWritersTests</c>; this is the add-in's own surface, which is what an add-in author sees.
 /// </summary>
-public class AddinEditorGuardTests : IDisposable
+public class AddinEditorGuardTests : IDisposable, IClassFixture<Vb6FormatFixture>
 {
     private readonly IDocumentDockService dock = Substitute.For<IDocumentDockService>();
     private readonly IProjectManager projects = Substitute.For<IProjectManager>();

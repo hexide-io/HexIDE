@@ -2,7 +2,7 @@
 
 The sort of this project's tests for #3411, the move of the interpreter and forms engine to an optional provider. `ProviderTestSortTests` writes it and fails when it and the build disagree. Don't edit the rows by hand: run the test, and copy `artifacts/provider-test-sort/HexIDE.Integration.Tests.md` over this file. The same run writes `HexIDE.Integration.Tests-detail.md` beside it, with each file's counts and provider types.
 
-A file is listed when something in it binds a symbol from a provider assembly, `HexIDE.Runtime` or `HexIDE.Standalone`. A symbol counts for the assembly it comes from, and so does every type in its signature. `HexIDE.Core` counts for neither side, so a namespace decides nothing: Core declares `HexIDE.Runtime.*` namespaces of its own. Every other `HexIDE*` assembly is the IDE's. A test counts what its class's setup and the helpers it calls bind, followed through the test project to a fixed point.
+A file is listed when something in it, or the setup of a class it declares, binds a symbol from a provider assembly, `HexIDE.Runtime` or `HexIDE.Standalone`. A symbol counts for the assembly it comes from, and so does every type in its signature. `HexIDE.Core` counts for neither side, so a namespace decides nothing: Core declares `HexIDE.Runtime.*` namespaces of its own. Every other `HexIDE*` assembly is the IDE's. A test counts what its class's setup and the helpers it calls bind, followed through the test project to a fixed point.
 
 - **provider:** its tests bind provider symbols and no IDE symbols. A file with no tests is judged on what it declares.
 - **split:** some of its tests bind a provider symbol, and some bind an IDE symbol.

@@ -142,6 +142,7 @@ public class AddExistingFileTests : IDisposable
         loaded.Single().Modules.Single().Name.Should().Be(name);
     }
 
+    [Vb6Format]
     [Fact]
     public async Task AnAdoptedModuleTakesItsNameFromVbNameNotTheFilename()
     {
@@ -157,6 +158,7 @@ public class AddExistingFileTests : IDisposable
         module.AbsolutePath.Should().Be(path, "the file joins where it lies; nothing is copied or moved");
     }
 
+    [Vb6Format]
     [Fact]
     public async Task AnAdoptedModuleHoldsItsBodyWithoutTheHeader()
     {
@@ -170,6 +172,7 @@ public class AddExistingFileTests : IDisposable
                 "the editor shows the body; leaving the header in Code emits it twice on the next save");
     }
 
+    [Vb6Format]
     [Fact]
     public async Task SavingAnAdoptedModuleLeavesItByteIdentical()
     {
@@ -233,6 +236,7 @@ public class AddExistingFileTests : IDisposable
             "the .vbp is written when the developer saves, not as a side effect of adding");
     }
 
+    [Vb6Format]
     [Fact]
     public async Task AnAdoptedClassKeepsItsHeaderAttributes()
     {
@@ -261,6 +265,7 @@ public class AddExistingFileTests : IDisposable
           + "adoption verbatim");
     }
 
+    [Vb6Format]
     [Fact]
     public async Task AFormThatWillNotParseAddsNothing()
     {
@@ -278,6 +283,7 @@ public class AddExistingFileTests : IDisposable
         baselines.TryGet(companion).Should().BeNull();
     }
 
+    [Vb6Format]
     [Fact]
     public async Task AnAdoptedFormJoinsTheProject()
     {
@@ -302,6 +308,7 @@ public class AddExistingFileTests : IDisposable
         baselines.Matches(companion, File.ReadAllBytes(companion)).Should().BeTrue();
     }
 
+    [Vb6Format]
     [Fact]
     public async Task AFormNamedLikeOneTheProjectAlreadyHasLeavesNoCompanionBaseline()
     {
@@ -321,6 +328,7 @@ public class AddExistingFileTests : IDisposable
     /// A file whose own name a project already uses does not join it. VB6 refuses to build such a project
     /// at all -- forms and modules share one namespace -- so refusing the add is the recoverable answer.
     /// </summary>
+    [Vb6Format]
     [Fact]
     public async Task AModuleNamedLikeOneTheProjectAlreadyHasIsRefused()
     {
@@ -340,6 +348,7 @@ public class AddExistingFileTests : IDisposable
     /// The cross-kind half of the same rule: a form and a standard module of one project may not share a
     /// name either, which is measured against the real compiler rather than assumed.
     /// </summary>
+    [Vb6Format]
     [Fact]
     public async Task AModuleNamedLikeAFormTheProjectAlreadyHasIsRefused()
     {
@@ -353,6 +362,7 @@ public class AddExistingFileTests : IDisposable
         project.Modules.Should().BeEmpty();
     }
 
+    [Vb6Format]
     [Fact]
     public async Task AModuleWhoseDeclaredNameIsNotAVb6NameIsRefused()
     {

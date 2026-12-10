@@ -83,6 +83,7 @@ public class DesignerHalfSaveTests : IDisposable
 
     // A new UserControl's or PropertyPage's root is its kind's class, whose Properties window lists VB6's properties for
     // it, not a form's (#1585).
+    [Vb6Format]
     [Theory]
     [InlineData("UserControl", "VB.UserControl")]
     [InlineData("PropertyPage", "VB.PropertyPage")]
@@ -95,6 +96,7 @@ public class DesignerHalfSaveTests : IDisposable
         root.BaseClass.PropertiesByName.Should().NotContainKeys("Icon", "Left", "Top", "Visible");
     }
 
+    [Vb6Format]
     [Theory]
     [InlineData("UserControl", "UserControl1.ctl", "Begin VB.UserControl UserControl1 ")]
     [InlineData("PropertyPage", "PropertyPage1.pag", "Begin VB.PropertyPage PropertyPage1 ")]
@@ -112,6 +114,7 @@ public class DesignerHalfSaveTests : IDisposable
         module.FormPart!.AbsolutePath.Should().Be(Path.Join(dir, file), "both halves are one file, as a load gives them");
     }
 
+    [Vb6Format]
     [Theory]
     [InlineData("UserControl")]
     [InlineData("PropertyPage")]
@@ -166,6 +169,7 @@ public class DesignerHalfSaveTests : IDisposable
     }
 
     // #1661 decides the first-save rule; Add Property Page itself remains unmeasured in a Control project.
+    [Vb6Format]
     [Fact]
     public async Task A_new_Control_PropertyPage_keeps_its_default_until_its_first_save()
     {
@@ -181,6 +185,7 @@ public class DesignerHalfSaveTests : IDisposable
         File.ReadAllText(module.AbsolutePath!).Should().Contain("Attribute VB_Exposed = True");
     }
 
+    [Vb6Format]
     [AvaloniaTheory]
     [InlineData(false)]
     [InlineData(true)]
@@ -213,6 +218,7 @@ public class DesignerHalfSaveTests : IDisposable
         editor.Document.Text.Should().Be(File.ReadAllText(module.AbsolutePath!));
     }
 
+    [Vb6Format]
     [Fact]
     public async Task Save_As_from_a_designer_half_asks_for_a_ctl()
     {

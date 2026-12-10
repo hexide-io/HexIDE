@@ -181,6 +181,7 @@ public class NoRunEngineReplyTests : IdeCompositionTestBase
         refusals.Should().AllSatisfy(error => error.Should().Contain(NoEngine));
     }
 
+    [Vb6Format]
     [AvaloniaFact]
     public async Task Set_next_statement_says_no_engine_runs_it()
     {

@@ -106,6 +106,7 @@ public class LineSeparatorPositionTests : IAsyncDisposable
         document.GetOffset(3 + 1, 4 + 1).Should().Be(offset);
     }
 
+    [Vb6Format]
     [AvaloniaFact]
     public async Task WirePositionsAndPrepareRenameUseTheEditorsLineModel()
     {

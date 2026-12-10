@@ -13,7 +13,7 @@ namespace HexIDE.Tests.Infrastructure;
 /// contained: a throw is logged, and that call answers as a container without pages would. A switch that automation
 /// asks for is refused, and not saved, when the class fails it.
 /// </summary>
-public class DesignerPagesTests : IDisposable
+public class DesignerPagesTests : IDisposable, IClassFixture<Vb6FormatFixture>
 {
     // A Frame whose class has pages, and notes each question the IDE asks it.
     private sealed class PagedFrame : IComponentClass, IDesignerPages

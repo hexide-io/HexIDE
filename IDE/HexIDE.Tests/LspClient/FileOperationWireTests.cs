@@ -61,6 +61,7 @@ public class FileOperationWireTests : IAsyncDisposable
         return _client;
     }
 
+    [Vb6Format]
     [Fact]
     public async Task FailedModuleWriteSendsNoCreationFrame()
     {

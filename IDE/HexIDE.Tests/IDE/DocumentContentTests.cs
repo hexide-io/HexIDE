@@ -91,6 +91,7 @@ public class DocumentContentTests : IDisposable
         return vm;
     }
 
+    [Vb6Format]
     [AvaloniaTheory]
     [InlineData(false, "\r\n", "\n")]
     [InlineData(true, "\r\n", "\n")]
@@ -271,6 +272,7 @@ public class DocumentContentTests : IDisposable
             "the form is unchanged but for the qualifier, which names its member as the form's own Save writes it");
     }
 
+    [Vb6Format]
     [Theory]
     [InlineData(false)]
     [InlineData(true)]
@@ -296,6 +298,7 @@ public class DocumentContentTests : IDisposable
         report.Note.Should().Be(" The save wrote Total's Attribute lines with its name (they said Gone), as VB6's own Save does.");
     }
 
+    [Vb6Format]
     [AvaloniaFact]
     public void ReadingAndWritingBackAFormWithItsCodeWindowOpen()
     {
@@ -359,6 +362,7 @@ public class DocumentContentTests : IDisposable
         _ => DocumentIdentity.For(NewModule(ModuleKind.StandardModule)),
     };
 
+    [Vb6Format]
     [Theory]
     [MemberData(nameof(Kinds))]
     public void AClosedDocumentReadsAsTheTextItsLineNumbersCountIn(string kind)
@@ -373,6 +377,7 @@ public class DocumentContentTests : IDisposable
         read.Length.Should().BeGreaterThan((document.Module?.Code ?? document.Form!.Code).Length, "the header comes first");
     }
 
+    [Vb6Format]
     [AvaloniaTheory]
     [MemberData(nameof(Kinds))]
     public void AnOpenDocumentReadsAsItsBuffer(string kind)
@@ -384,6 +389,7 @@ public class DocumentContentTests : IDisposable
             .And.Be(DocumentContent.TextOf(document, null).Text, "open or not, the read is the same file");
     }
 
+    [Vb6Format]
     [Fact]
     public void AClassReadsWithItsHeaderSoItsFirstLineOfCodeIsNotLineOne()
     {
@@ -397,6 +403,7 @@ public class DocumentContentTests : IDisposable
 
     // ── hasUnsavedChanges stays a question about the code ──────────────────────────────────────────────
 
+    [Vb6Format]
     [AvaloniaFact]
     public void AnUntouchedOpenDocumentHasNoCodeAheadOfItsModel()
     {
@@ -410,6 +417,7 @@ public class DocumentContentTests : IDisposable
         DocumentContent.CodeAheadOfModel(document, vm).Should().BeFalse();
     }
 
+    [Vb6Format]
     [AvaloniaFact]
     public void CodeTypedInAnOpenDocumentIsAheadOfItsModel()
     {
@@ -428,6 +436,7 @@ public class DocumentContentTests : IDisposable
 
     // ── What the write accepts and refuses ─────────────────────────────────────────────────────────────
 
+    [Vb6Format]
     [Fact]
     public void AWholeFormWithItsDesignerBlockUnchangedIsAccepted()
     {
@@ -443,6 +452,7 @@ public class DocumentContentTests : IDisposable
         form.DesignerText.Should().Be(designer);
     }
 
+    [Vb6Format]
     [Theory]
     [InlineData("\"Orders\"", "\"Sales\"")]
     [InlineData("Begin VB.Form frmOrders", "Begin VB.Form frmInvoices")]
@@ -460,6 +470,7 @@ public class DocumentContentTests : IDisposable
         form.DesignerText.Should().Be(designer);
     }
 
+    [Vb6Format]
     [Fact]
     public void AClosedModulesMemberAttributeLinesAreTheGuardsWithNoWindowOpen()
     {
@@ -479,6 +490,7 @@ public class DocumentContentTests : IDisposable
         module.Code.Should().Be(code.Replace("Total", "Amount"));
     }
 
+    [Vb6Format]
     [Theory]
     [InlineData("changed")]
     [InlineData("added")]
@@ -510,6 +522,7 @@ public class DocumentContentTests : IDisposable
         DocumentContent.Read(document, editor: null).Should().Be(before);
     }
 
+    [Vb6Format]
     [AvaloniaFact]
     public void AWholeFormWithADifferentHeaderIsRefusedInAnOpenWindowToo()
     {
@@ -522,6 +535,7 @@ public class DocumentContentTests : IDisposable
         vm.Document.Text.Should().Be(Frm);
     }
 
+    [Vb6Format]
     [Fact]
     public void TheCodeAloneIsAcceptedAndTheHeaderKept()
     {
@@ -535,6 +549,7 @@ public class DocumentContentTests : IDisposable
             "Attribute VB_PredeclaredId = True\r\n" + body, "the form's Attribute lines are kept in front of the code");
     }
 
+    [Vb6Format]
     [Fact]
     public void AModulesCodeAloneIsAcceptedAndItsWholeFileToo()
     {
@@ -550,6 +565,7 @@ public class DocumentContentTests : IDisposable
 
     // ── What the reply reports ─────────────────────────────────────────────────────────────────────────
 
+    [Vb6Format]
     [Fact]
     public void CodeThatLeavesOutAFormsAttributeLinesIsReported()
     {
@@ -562,6 +578,7 @@ public class DocumentContentTests : IDisposable
             "a module's header is kept without remark; the report exists for a form's identity");
     }
 
+    [Vb6Format]
     [Theory]
     [MemberData(nameof(Kinds))]
     public void TheLinesAWriteReportsAreTheRangeTheMarkToolsAccept(string kind)

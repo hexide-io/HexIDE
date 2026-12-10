@@ -13,7 +13,7 @@ using HexIDE.VisualDesigner;
 
 namespace HexIDE.Tests.ViewModels;
 
-public class FormProcedureBoxTests
+public class FormProcedureBoxTests : IClassFixture<Vb6FormatFixture>
 {
     private const string UnloadDeclaration = "Private Sub Form_Unload(Cancel As Integer)";
     private const string UnloadBody = "    ' Existing handler";

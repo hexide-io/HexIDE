@@ -669,6 +669,7 @@ public class MainViewViewModelTests : IDisposable
         return (System.Windows.Input.ICommand)property!.GetValue(sut)!;
     }
 
+    [Vb6Format]
     [AvaloniaTheory]
     [InlineData("ToggleBreakpoint")]
     [InlineData("RunToCursor")]
@@ -701,6 +702,7 @@ public class MainViewViewModelTests : IDisposable
         requery.ShouldHaveRefreshed();
     }
 
+    [Vb6Format]
     [AvaloniaTheory]
     [InlineData("ShowNextStatement")]
     [InlineData("SetNextStatement")]
@@ -1200,6 +1202,7 @@ public class MainViewViewModelTests : IDisposable
                 ? nameof(IProjectService.AddExistingForm) : nameof(IProjectService.AddExistingRelatedDocument));
     }
 
+    [Vb6Format]
     [AvaloniaFact]
     public void Add_File_warns_when_the_file_joined_read_byte_for_byte()
     {
@@ -2360,6 +2363,7 @@ public class MainViewViewModelTests : IDisposable
         return code.Initialize(form);
     }
 
+    [Vb6Format]
     [AvaloniaTheory]
     [InlineData(ModuleKind.StandardModule)]
     [InlineData(ModuleKind.ClassModule)]
@@ -2385,6 +2389,7 @@ public class MainViewViewModelTests : IDisposable
         focus.FocusedForm.Should().BeSameAs(code.FormDefinition);
     }
 
+    [Vb6Format]
     [AvaloniaFact]
     public void AddModule_FromModuleCodeWindowAddsToItsOwningProject()
     {
@@ -2413,6 +2418,7 @@ public class MainViewViewModelTests : IDisposable
         startup.Modules.Should().BeEmpty();
     }
 
+    [Vb6Format]
     [AvaloniaTheory]
     [InlineData(false)]
     [InlineData(true)]
@@ -2437,6 +2443,7 @@ public class MainViewViewModelTests : IDisposable
             Arg.Any<MessageBoxButtons>(), MessageBoxIcon.Information);
     }
 
+    [Vb6Format]
     [AvaloniaFact]
     public void SetNextStatement_passes_the_running_documents_name_and_caret_line()
     {
@@ -2456,6 +2463,7 @@ public class MainViewViewModelTests : IDisposable
         _windowManager.DidNotReceiveWithAnyArgs().MessageBox(default!, default, default, default);
     }
 
+    [Vb6Format]
     [AvaloniaFact]
     public void TogglingABreakpointOnTheCaretLine()
     {
@@ -2501,6 +2509,7 @@ public class MainViewViewModelTests : IDisposable
         await _windowManager.DidNotReceiveWithAnyArgs().MessageBox(default!);
     }
 
+    [Vb6Format]
     [AvaloniaFact]
     public void ClearingEveryBreakpointInTheProject()
     {

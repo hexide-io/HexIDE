@@ -55,6 +55,7 @@ public class WorkingCopyReplyTests
             .And.Contain("recovery file").And.Contain("how to restore");
     }
 
+    [Vb6Format]
     [AvaloniaTheory]
     [InlineData(true, "property", false)]
     [InlineData(false, "property", false)]
@@ -158,6 +159,7 @@ public class WorkingCopyReplyTests
         finally { Directory.Delete(directory, recursive: true); }
     }
 
+    [Vb6Format]
     [AvaloniaTheory]
     [InlineData("property")]
     [InlineData("source")]
@@ -221,6 +223,7 @@ public class WorkingCopyReplyTests
         finally { Directory.Delete(directory, recursive: true); }
     }
 
+    [Vb6Format]
     [AvaloniaTheory]
     [InlineData("source", "outside")]
     [InlineData("source", "locked")]
@@ -242,6 +245,7 @@ public class WorkingCopyReplyTests
 
     public static bool CanCreateSymbolicLinks => SymbolicLinks.RunTests;
 
+    [Vb6Format]
     [AvaloniaTheory(Skip = SymbolicLinks.SkipReason, SkipUnless = nameof(CanCreateSymbolicLinks))]
     [InlineData("source")]
     [InlineData("property")]

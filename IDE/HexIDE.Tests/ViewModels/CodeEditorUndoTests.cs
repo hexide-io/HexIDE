@@ -29,7 +29,7 @@ namespace HexIDE.Tests.ViewModels;
 /// where the header ends.
 /// </para>
 /// </remarks>
-public class CodeEditorUndoTests : IDisposable
+public class CodeEditorUndoTests : IDisposable, IClassFixture<Vb6FormatFixture>
 {
     private readonly List<CodeEditorViewModel> made = [];
 

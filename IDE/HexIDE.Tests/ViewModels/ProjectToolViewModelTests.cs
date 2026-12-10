@@ -746,7 +746,7 @@ otes.md"));
 /// The project explorer's designer commands while a project runs in the IDE. Running it needs the Basic provider's
 /// interpreter, so this test composes it (#3663). The rest of <see cref="ProjectToolViewModelTests"/> composes nothing.
 /// </summary>
-public class ProjectToolViewModelInBoxRunTests : CompositionTestBase
+public class ProjectToolViewModelInBoxRunTests : CompositionTestBase, IClassFixture<Vb6FormatFixture>
 {
     [AvaloniaTheory]
     [InlineData(false)]

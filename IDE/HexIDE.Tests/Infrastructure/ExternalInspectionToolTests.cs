@@ -9,7 +9,7 @@ using HexIDE.Tests.DebugAdapter;
 
 namespace HexIDE.Tests.Infrastructure;
 
-public class ExternalInspectionToolTests : IdeCompositionTestBase
+public class ExternalInspectionToolTests : IdeCompositionTestBase, IClassFixture<Vb6FormatFixture>
 {
     [AvaloniaTheory]
     [InlineData("stack", false)]

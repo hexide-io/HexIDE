@@ -41,6 +41,7 @@ public class ModuleRenameTests
         return module;
     }
 
+    [Vb6Format]
     [AvaloniaTheory]
     [InlineData(ModuleKind.StandardModule)]
     [InlineData(ModuleKind.ClassModule)]
@@ -121,6 +122,7 @@ public class ModuleRenameTests
         windows.DidNotReceiveWithAnyArgs().MessageBox(default!);
     }
 
+    [Vb6Format]
     [AvaloniaTheory]
     [InlineData(ModuleKind.UserControl)]
     [InlineData(ModuleKind.PropertyPage)]

@@ -12,7 +12,7 @@ namespace HexIDE.Tests.Sidecar;
 /// sidecar beside the .vbp (the same file + mechanism as bookmarks), so they survive across service instances and
 /// the user can choose to commit or ignore that file.
 /// </summary>
-public sealed class UserSidecarBreakpointTests : IDisposable
+public sealed class UserSidecarBreakpointTests : IDisposable, IClassFixture<Vb6FormatFixture>
 {
     private readonly string _dir = Path.Combine(
         Path.GetTempPath(), "HexIDE.Tests.Sidecar", Guid.NewGuid().ToString("N"));

@@ -94,6 +94,7 @@ public class SaveRecordsTheHeaderTests : IDisposable
       + "Attribute VB_Name = \"Form1\"\r\n"
       + "Option Explicit\r\n";
 
+    [Vb6Format]
     [Fact]
     public async Task TheHeaderTheSaveWroteBecomesTheHeaderTheBufferShows()
     {
@@ -167,6 +168,7 @@ public class SaveRecordsTheHeaderTests : IDisposable
         }
     }
 
+    [Vb6Format]
     [Fact]
     public async Task ANewUserControlsBufferMatchesTheFileItsFirstSaveWrites()
     {
@@ -187,6 +189,7 @@ public class SaveRecordsTheHeaderTests : IDisposable
         FormCodeText.WholeFile(module).Should().Be(onDisk);
     }
 
+    [Vb6Format]
     [Fact]
     public async Task AUserControlsHeaderFollowsASubsequentSaveToo()
     {
@@ -208,6 +211,7 @@ public class SaveRecordsTheHeaderTests : IDisposable
             "the slice takes the module's code off the render, so the code must not end up in the header");
     }
 
+    [Vb6Format]
     [Fact]
     public void AWriteThatIsOnlyACopyDoesNotBecomeTheDocumentsHeader()
     {
@@ -231,6 +235,7 @@ public class SaveRecordsTheHeaderTests : IDisposable
         form.DesignerText.Should().Be(asRead);
     }
 
+    [Vb6Format]
     [Fact]
     public void AndTheSameWriteWithAdoptionOnDoesBecomeIt()
     {
@@ -248,6 +253,7 @@ public class SaveRecordsTheHeaderTests : IDisposable
         form.DesignerText.Should().NotBe(asRead);
     }
 
+    [Vb6Format]
     [Fact]
     public async Task AUserControlWrittenAsACopyDoesNotAdoptTheHeaderItWroteThere()
     {

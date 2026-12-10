@@ -78,6 +78,7 @@ public sealed class DocumentSessionTests : IDisposable
         return project;
     }
 
+    [Vb6Format]
     [AvaloniaFact]
     public void ProjectCloseAndFreshOpenRestoreCodeAndDesignerInOrderAndActiveTab()
     {
@@ -127,6 +128,7 @@ public sealed class DocumentSessionTests : IDisposable
         tabs[2].Should().BeOfType<FormEditViewModel>().Which.FormDefinition.Should().BeSameAs(form);
     }
 
+    [Vb6Format]
     [AvaloniaFact]
     public void ExplicitlyClosedTabsAndOtherProjectsAreNotRecorded()
     {

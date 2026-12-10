@@ -412,6 +412,7 @@ public sealed class RecoveryOffersTests : IDisposable
             "a file added since the last save is added back from where it is");
     }
 
+    [Vb6Format]
     [Fact]
     public async Task A_document_a_contributed_project_no_longer_lists_is_not_added_back()
     {
@@ -448,6 +449,7 @@ public sealed class RecoveryOffersTests : IDisposable
         await second.Windows.DidNotReceiveWithAnyArgs().MessageBox(default!);
     }
 
+    [Vb6Format]
     [Fact]
     public async Task A_never_saved_project_is_offered_at_start_and_restored_without_a_file()
     {
@@ -475,6 +477,7 @@ public sealed class RecoveryOffersTests : IDisposable
         Directory.Exists(run).Should().BeFalse();
     }
 
+    [Vb6Format]
     [Fact]
     public async Task A_never_saved_backup_waits_until_its_type_is_registered_again()
     {
@@ -837,6 +840,7 @@ public sealed class RecoveryOffersTests : IDisposable
         messages.Should().ContainSingle(m => m.StartsWith("Str.Dialog.Recovery.Nothing"));
     }
 
+    [Vb6Format]
     [Fact]
     public async Task A_restore_that_cannot_be_made_keeps_the_work_and_says_so()
     {
@@ -887,6 +891,7 @@ public sealed class RecoveryOffersTests : IDisposable
         File.Exists(Path.Join(dir, "Form1.frx")).Should().BeFalse("only a save writes the companion");
     }
 
+    [Vb6Format]
     [Fact]
     public async Task A_never_saved_form_s_companion_comes_back_with_it()
     {

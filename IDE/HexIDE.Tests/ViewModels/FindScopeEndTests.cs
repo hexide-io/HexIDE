@@ -91,6 +91,7 @@ public partial class FindReplaceViewModelTests
     }
 
     // SP6, rows P1 and P2 in docs/vb6-fidelity-oracle/find-next-where-the-next-search-starts.md.
+    [Vb6Format]
     [AvaloniaTheory]
     [InlineData(FindDirection.Down, false)]
     [InlineData(FindDirection.Up, false)]
@@ -182,6 +183,7 @@ public partial class FindReplaceViewModelTests
     // A new search resumes past a selected match, as one going on does. Down starts at the selection's end
     // (find-next-where-the-next-search-starts.md, the first Readings), and Up resumes before it (#5308), whichever
     // end holds the caret. The search start is still the caret.
+    [Vb6Format]
     [AvaloniaTheory]
     [InlineData(FindDirection.Down, 3, 6)]
     [InlineData(FindDirection.Up, 5, 0)]
@@ -204,6 +206,7 @@ public partial class FindReplaceViewModelTests
         AssertAbSelected(editor, at + expected);
     }
 
+    [Vb6Format]
     [AvaloniaTheory]
     [InlineData(FindScope.AllOpenDocuments)]
     [InlineData(FindScope.AllProjects)]
@@ -233,6 +236,7 @@ public partial class FindReplaceViewModelTests
         AssertScopeSearched();
     }
 
+    [Vb6Format]
     [AvaloniaFact]
     public async Task ProjectScope_FindingInADifferentEditorStartsAtThatEditorsCaret()
     {

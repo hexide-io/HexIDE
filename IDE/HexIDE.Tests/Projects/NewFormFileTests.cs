@@ -66,6 +66,7 @@ public class NewFormFileTests : IDisposable
         return project;
     }
 
+    [Vb6Format]
     [Fact]
     public async Task Add_Form_writes_a_form_in_VB6s_shape()
     {
@@ -98,6 +99,7 @@ public class NewFormFileTests : IDisposable
             .Should().Be(HexIDE.Runtime.BuiltinTypes.VBStartupPosition.StartUpWindowsDefault);
     }
 
+    [Vb6Format]
     [Theory]
     [InlineData("UserControl")]
     [InlineData("PropertyPage")]
