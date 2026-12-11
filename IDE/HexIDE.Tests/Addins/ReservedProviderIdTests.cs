@@ -91,6 +91,39 @@ public sealed class ReservedProviderIdTests : IDisposable
         host.Received(1).RegisterCommand("initialized", "bundled", Arg.Any<Action>(), null, null);
     }
 
+    // A Debug build that holds the first-party key has both: the composed provider, registered first, and its signed package.
+    // The package is listed and left, so its assembly isn't loaded a second time (#6392).
+    [AvaloniaFact]
+    public async Task A_first_party_package_whose_id_the_composed_provider_holds_is_listed_and_not_loaded()
+    {
+        var package = Package("bundled", "hexide.basic", firstParty: true);
+        using var registry = Registry();
+        registry.TrackContribution(Provider, new Counted());
+
+        registry.LoadAll(host);
+        await registry.PromptPendingConsentAsync();
+
+        registry.GetStatus(package).Should().Be(AddinStatus.Error);
+        registry.GetAll().Single(addin => addin.AssemblyPath == package).LoadError
+            .Should().BeEquivalentTo(new AddinMessage("Str.Addins.ComposedHoldsId", "hexide.basic"));
+        localization.GetString("Str.Addins.ComposedHoldsId").Should().Contain("{0}");
+        host.DidNotReceive().RegisterCommand("initialized", Arg.Any<string>(), Arg.Any<Action>(), null, null);
+    }
+
+    // Keyed on the composed owner holding the id: a composed owner under another id leaves the package to load.
+    [AvaloniaFact]
+    public async Task A_composed_owner_under_another_id_leaves_the_package_to_load()
+    {
+        var package = Package("bundled", "hexide.basic", firstParty: true);
+        using var registry = Registry();
+        registry.TrackContribution(new AddinOrigin("hexide.other", "Other") { IsComposed = true }, new Counted());
+
+        registry.LoadAll(host);
+        await registry.PromptPendingConsentAsync();
+
+        registry.GetStatus(package).Should().Be(AddinStatus.Loaded);
+    }
+
     [AvaloniaFact]
     public async Task Disabling_or_revoking_a_package_with_the_provider_s_id_leaves_the_provider_s_registrations()
     {

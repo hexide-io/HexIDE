@@ -45,9 +45,18 @@ public abstract class CompositionTestBase : IAsyncDisposable
         if (RegistersVb6)
             owned.RegisterProjectType(HexIDE.Runtime.Serialization.Vb6ProjectFileFormat.ProjectType());
         // VB6's language server, which the provider registers now that the configuration has no default for it (#6215).
+        // By id alone, as the provider names it, and the host completes the entry; a build without the server has none (#6392).
         if (RegistersLanguageServers)
-            foreach (var server in HexIDE.Desktop.BasicProviderComposition.LanguageServers())
-                owned.RegisterLanguageServer(new AddinLanguageServer(server));
+        {
+            try
+            {
+                owned.RegisterLanguageServer(new AddinLanguageServer(
+                    new HexIDE.Lsp.LanguageServerEntry { Id = HexIDE.Lsp.LanguageServerDefaults.BundledVb6Id }));
+            }
+            catch (InvalidOperationException)
+            {
+            }
+        }
         return setup;
     }
 

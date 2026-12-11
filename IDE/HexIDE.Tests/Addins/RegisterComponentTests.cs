@@ -56,7 +56,8 @@ public class RegisterComponentTests
     public void A_package_that_names_itself_after_the_provider_is_refused_a_form()
     {
         var registry = new ComponentRegistry();
-        var impostor = new AddinOrigin(RegistrationGrants.BasicProvider, "Impostor", IsFirstParty: true);
+        // Without the first-party signature: a first-party hexide.basic is the provider, and holds its grant (#6392).
+        var impostor = new AddinOrigin(RegistrationGrants.BasicProvider, "Impostor");
 
         FluentActions.Invoking(() => Host(registry, impostor).RegisterComponent(new Probe("Impostor.Form", ComponentRole.Form)))
             .Should().Throw<InvalidOperationException>().WithMessage("Impostor isn't one HexIDE lets register*");

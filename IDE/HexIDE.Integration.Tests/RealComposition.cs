@@ -41,8 +41,15 @@ internal sealed class RealComposition : IAsyncDisposable
         // VB6's projects, as the provider registers them (#5625).
         host.RegisterProjectType(HexIDE.Runtime.Serialization.Vb6ProjectFileFormat.ProjectType());
         // And VB6's language server, which the configuration no longer holds a default for (#6215).
-        foreach (var server in HexIDE.Desktop.BasicProviderComposition.LanguageServers())
-            host.RegisterLanguageServer(new HexIDE.Addins.AddinLanguageServer(server));
+        // By id alone, as the provider names it, and the host completes the entry; a build without the server has none (#6392).
+        try
+        {
+            host.RegisterLanguageServer(new HexIDE.Addins.AddinLanguageServer(
+                new HexIDE.Lsp.LanguageServerEntry { Id = HexIDE.Lsp.LanguageServerDefaults.BundledVb6Id }));
+        }
+        catch (InvalidOperationException)
+        {
+        }
     }
 
     private readonly IDisposable engineRegistration;

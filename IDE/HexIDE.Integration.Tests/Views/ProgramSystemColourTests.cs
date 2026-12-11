@@ -200,7 +200,7 @@ public sealed class ProgramSystemColourTests : IDisposable
         ColorKeyMapping.Table.Values.Select(entry => entry.Key).OfType<string>()
             .Should().NotContain(key => key.StartsWith("VBSystemColor.", StringComparison.Ordinal), "a theme pack styles the IDE");
         foreach (var colour in Enum.GetValues<VbSystemColor>())
-            HexIDE.Addins.RegistrationGrants.All.Where(grant => grant.CoversResourceKey(colour.GetKey())).Select(grant => grant.OwnerId)
+            HexIDE.Addins.RegistrationGrants.All.Where(grant => grant.CoversResourceKey(colour.GetKey())).Select(grant => grant.OwnerId).Distinct()
                 .Should().Equal([HexIDE.Addins.RegistrationGrants.BasicProvider], "{0} is the Basic provider's", colour);
     }
 

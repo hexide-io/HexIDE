@@ -98,6 +98,19 @@ public sealed class AddinLanguageServerTests : IDisposable
         _options.ServersFor("HexIDE.Basic").Should().BeEmpty();
     }
 
+    // The page lists a server by its registered name, and by its id where its entry names none (#6392).
+    [Fact]
+    public void A_server_with_no_display_name_is_listed_on_its_owner_s_page_by_its_id()
+    {
+        var owned = new AddinOwnedHost(_host, new AddinToolWindowService().ForOwner("com.example.owner"),
+            new AddinOrigin("com.example.owner", "Owner Add-in"));
+        var probe = Probe();
+        probe.Entry.DisplayName = null;
+        using var connection = owned.RegisterLanguageServer(probe);
+
+        _options.ServersFor("com.example.owner").Should().ContainSingle().Which.Name.Should().Be("probe");
+    }
+
     [Fact]
     [Trait("Issue", "4307")]
     public void OwnedHost_KeepsTheManifestOriginForEveryNewContribution()

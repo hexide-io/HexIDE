@@ -572,6 +572,7 @@ public partial class DISetup
                 ctx.Inject<ISettingsService>(out var settings);
                 ctx.Inject<Func<IEditorService>>(out var editors);
                 ctx.Inject<IEventBus>(out var events);
+                ctx.Inject<ILspServerLocator>(out var bundledLocator);
                 var contributions = new LanguageServerContributions(settings,
                     (LspClientRegistry)router, factory,
                     new LanguageServerConfigLoader(loggerFactory.CreateLogger<LanguageServerConfigLoader>()),
@@ -583,9 +584,15 @@ public partial class DISetup
                     ChatToolsSetting = ServerChatToolsSetting.FromUserSettings(settings),
                     // The user's adjustments of the bundled server, layered over it when its provider registers it (#6215).
                     Overlays = configuration.Overlays,
+                    // Distinct: the Basic provider holds its server under two rows, composed and signed (#6392).
                     ReservedOwners = HexIDE.Addins.RegistrationGrants.All
                         .SelectMany(grant => grant.BundledLanguageServers.Select(id => (id, grant.OwnerId)))
+                        .Distinct()
                         .ToDictionary(pair => pair.id, pair => pair.OwnerId, StringComparer.Ordinal),
+                    // The bundled servers' entries, as the IDE has always built them: the host ships their binaries until 3.3,
+                    // so it says how they launch, and their grant holder names them by id (#6392).
+                    BundledEntries = () => LanguageServerDefaults.For(bundledLocator,
+                        loggerFactory.CreateLogger(typeof(LanguageServerDefaults).FullName!)),
                 };
                 // Until the provider registers its server, which replaces the note; for good with no provider at all.
                 contributions.ReportWaitingOverlays();
