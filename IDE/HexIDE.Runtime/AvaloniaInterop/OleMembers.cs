@@ -15,6 +15,8 @@ internal static class OleMembers
     internal static bool TryRead(VBOLE ole, string member, bool hasArgs, out Vb6Value value)
     {
         if (hasArgs) throw Refused(member);
+        if (member.Equals(TagProperty.Name, StringComparison.OrdinalIgnoreCase))
+            AttachedProperties.RefuseUnreadableCompanionProperty(ole, TagProperty.Name);
         foreach (var raw in ole.Definition.UnknownRawProperties)
             if (raw.Name.Equals(member, StringComparison.OrdinalIgnoreCase))
                 throw Refused(member);

@@ -26,8 +26,24 @@ public class FormDeserializer
     internal static readonly PropertyClass<IReadOnlyDictionary<PropertyClass, LoadedPosition>?> LoadedPositionsProperty =
         new("(LoadedPositions)", "Control position lines and their whole twips at load.", PropertyCategory.Internal);
 
-    internal static readonly PropertyClass<IReadOnlySet<string>?> UnreadableCompanionPropertiesProperty =
+    internal static readonly PropertyClass<IReadOnlyDictionary<string, string>?> UnreadableCompanionPropertiesProperty =
         new("(UnreadableCompanionProperties)", "Properties whose companion record could not be read.", PropertyCategory.Internal);
+
+    internal static readonly PropertyClass<IReadOnlyDictionary<string, string>?> CarriedUnreadableCompanionPropertiesProperty =
+        new("(CarriedUnreadableCompanionProperties)", "Carried companion records that cannot be used at run time.", PropertyCategory.Internal);
+
+    internal static IEnumerable<KeyValuePair<string, string>> UnreadableCompanionProperties(ComponentInstance instance)
+    {
+        if (instance.GetPropertyOrDefault(UnreadableCompanionPropertiesProperty) is { } unreadable)
+            foreach (var property in unreadable)
+                yield return property;
+        if (instance.GetPropertyOrDefault(CarriedUnreadableCompanionPropertiesProperty) is { } carried)
+            foreach (var property in carried)
+                yield return property;
+    }
+
+    internal static string UnreadableCompanionMessage(string? name, string property, string cause) =>
+        $"HexIDE can't read {name}'s {property} from the form's .frx file: {cause}.";
 
     internal static readonly PropertyClass<(double? Width, double? Height)> LoadedClientSizeProperty =
         new("(LoadedClientSize)", "A User form's client dimensions in twips at load.", PropertyCategory.Internal);
@@ -520,7 +536,8 @@ public class FormDeserializer
             };
             Dictionary<PropertyClass, LoadedPosition>? loadedPositions = null;
             Dictionary<string, LoadedPropertyComment>? loadedComments = null;
-            HashSet<string>? unreadableCompanionProperties = null;
+            Dictionary<string, string>? unreadableCompanionProperties = null;
+            Dictionary<string, string>? carriedUnreadableCompanionProperties = null;
 
             void RememberComment(string name, object? value, string? line)
             {
@@ -732,33 +749,45 @@ public class FormDeserializer
                 var isTextBoxText = componentClass is TextBoxComponentClass && propertyClass == VBProperties.TextProperty;
                 var companionCitation = propertyType == typeof(string) || propertyType == typeof(object)
                     ? WholeCompanionCitation(rawText) : null;
+                string? companionRefusal = null;
                 // A Label's $ caption follows the single-line TextBox rule (oracle PR #6699).
                 // Oracle PR #6747 measured the same rule for other captions, tooltips, tags and ComboBox text.
-                if (companionCitation is { } citation && frxBlobs is not null
-                    && (isTextBoxText || citation.Start == 1 && IsSingleLineCompanionText(componentClass, propertyClass)
-                        && (componentClass is not ComboBoxComponentClass || propertyClass != VBProperties.TextProperty
-                            || !HasSavedDropdownListStyle(serializedComponent, assignments, duplicatedNames.Contains("Style"))))
-                    && frxBlobs.TryGetValue(citation.Offset, out var record)
-                    && TextBoxTextPersistence.Decode(record, citation.Start == 1) is { } decoded
-                    && TextBoxTextPersistence.CanSaveDecodedText(decoded, isTextBoxText && HasSavedMultiLine(serializedComponent)))
+                if (companionCitation is { } citation)
                 {
-                    instance.SetUntypedProperty(propertyClass, decoded);
-                    capturedBlobs.Add(record);
+                    if (!isTextBoxText && (citation.Start != 1 || !IsSingleLineCompanionText(componentClass, propertyClass)
+                        || componentClass is ComboBoxComponentClass && propertyClass == VBProperties.TextProperty
+                            && HasSavedDropdownListStyle(serializedComponent, assignments, duplicatedNames.Contains("Style"))))
+                        companionRefusal = "HexIDE doesn't read this property from a record (#6731)";
+                    else if (frxBlobs is null || !frxBlobs.TryGetValue(citation.Offset, out var record))
+                        companionRefusal = "the .frx file has no record there (#6731)";
+                    else if (TextBoxTextPersistence.Decode(record, citation.Start == 1, out companionRefusal) is { } decoded)
+                    {
+                        if (TextBoxTextPersistence.CanSaveDecodedText(decoded, isTextBoxText && HasSavedMultiLine(serializedComponent)))
+                        {
+                            instance.SetUntypedProperty(propertyClass, decoded);
+                            capturedBlobs.Add(record);
+                            readableNames.Add(serializedProperty.Key);
+                            continue;
+                        }
+                        companionRefusal = "its text holds a NUL HexIDE can't save (#6731)";
+                    }
                 }
-                else if (propertyClass.PropertyType == typeof(string))
+                if (propertyClass.PropertyType == typeof(string))
                 {
                     if (val is not string || propertyClass == VBProperties.CaptionProperty
                         && (string.IsNullOrEmpty(rawText) || rawText[0] != '"'))
                     {
                         InvalidValue();
+                        if (companionRefusal is not null && propertyClass == VBProperties.CaptionProperty)
+                            (carriedUnreadableCompanionProperties ??= [])[propertyClass.Name] = companionRefusal;
                         continue;
                     }
-                    else if (companionCitation is not null)
+                    else if (companionRefusal is not null)
                     {
                         // Marked here, not left to the citation count: a record another line also cites counts
                         // as captured, and the save would then drop this property's line (#6731).
                         form.MarkUnmodelledBinaryProperty();
-                        (unreadableCompanionProperties ??= []).Add(propertyClass.Name);
+                        (unreadableCompanionProperties ??= [])[propertyClass.Name] = companionRefusal;
                         continue;
                     }
                     instance.SetUntypedProperty(propertyClass, propertyClass == MenuComponentClass.ShortcutProperty
@@ -883,12 +912,14 @@ public class FormDeserializer
                     if (propertyClass == VBProperties.TagProperty && (string.IsNullOrEmpty(rawText) || rawText[0] != '"'))
                     {
                         InvalidValue();
+                        if (companionRefusal is not null)
+                            (carriedUnreadableCompanionProperties ??= [])[propertyClass.Name] = companionRefusal;
                         continue;
                     }
-                    if (companionCitation is not null)
+                    if (companionRefusal is not null)
                     {
                         form.MarkUnmodelledBinaryProperty();
-                        (unreadableCompanionProperties ??= []).Add(propertyClass.Name);
+                        (unreadableCompanionProperties ??= [])[propertyClass.Name] = companionRefusal;
                         continue;
                     }
                     // A Variant-typed property — Tag, which ComponentBaseClass puts on EVERY component.
@@ -1038,6 +1069,8 @@ public class FormDeserializer
                 instance.SetProperty(LoadedPositionsProperty, loadedPositions);
             if (unreadableCompanionProperties is not null)
                 instance.SetProperty(UnreadableCompanionPropertiesProperty, unreadableCompanionProperties);
+            if (carriedUnreadableCompanionProperties is not null)
+                instance.SetProperty(CarriedUnreadableCompanionPropertiesProperty, carriedUnreadableCompanionProperties);
             if (loadedComments is { Count: > 0 })
                 instance.SetProperty(LoadedPropertyCommentsProperty, loadedComments);
 

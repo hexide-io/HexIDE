@@ -417,6 +417,7 @@ public static class AvaloniaInteroperability
                 using (control is VBFormRuntime runtime && (ReferenceEquals(property, VBProperties.WidthProperty)
                     || ReferenceEquals(property, VBProperties.HeightProperty)) ? runtime.ResizeOnce() : null)
                 {
+                    AttachedProperties.ClearUnreadableCompanionProperty(control, property.Name);
                     prop.SetUntyped(control, converted);
                     ControlPositions.EnforceOtherDimension(control, property);
                 }
@@ -592,6 +593,7 @@ public static class AvaloniaInteroperability
     public static bool TryGet(Control c, PropertyClass property, out Vb6Value value)
     {
         VBProps.RefuseIfRemoved(c);
+        AttachedProperties.RefuseUnreadableCompanionProperty(c, property.Name);
         if (c is VBTimer && !TimerMembers.HasProperty(property.Name))
         {
             value = default;

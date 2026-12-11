@@ -358,7 +358,10 @@ public class VBLoader
         {
             form.Controls = controls;
             if (form.FormWindow is { } formWindow)
+            {
                 AvaloniaInterop.FormAmbients.Register(formWindow, controls);
+                ComponentBaseClass.ApplyUnreadableCompanionProperties(FormComponentOf(element), formWindow);
+            }
         }
 
         var root = new DockPanel()
@@ -610,11 +613,12 @@ public class VBLoader
         {
             var separator = NewMenuSeparator();
             separator.IsVisible = component.GetPropertyOrDefault(VBProperties.VisibleProperty);
+            ComponentBaseClass.ApplyUnreadableCompanionProperties(component, separator);
             built.Add((component, separator, parent));
             return separator;
         }
 
-        var item = (VBMenu)((ComponentBaseClass)component.BaseClass).Instantiate(component);
+        var item = (VBMenu)((ComponentBaseClass)component.BaseClass).InstantiateForRun(component);
         built.Add((component, item, parent));
 
         var name = component.GetPropertyOrDefault(VBProperties.NameProperty);
@@ -710,8 +714,12 @@ public class VBLoader
     private static Control NewMenuLike(ComponentInstance component, Control live, Menu menu)
     {
         if (live is not VBMenu first)
-            return new VBMenuSeparator { IsVisible = live.IsVisible };
-        var item = (VBMenu)((ComponentBaseClass)component.BaseClass).Instantiate(component);
+        {
+            var separator = new VBMenuSeparator { IsVisible = live.IsVisible };
+            ComponentBaseClass.ApplyUnreadableCompanionProperties(component, separator);
+            return separator;
+        }
+        var item = (VBMenu)((ComponentBaseClass)component.BaseClass).InstantiateForRun(component);
         item.Header = first.Header;
         item.Checked = first.Checked;
         item.IsEnabled = first.IsEnabled;
@@ -879,7 +887,8 @@ public class VBLoader
     /// place inside a Frame's clipped host; the model still records the container so the file round-trips.
     /// </param>
     private static void PlaceComponentTree(ComponentInstance component, Canvas host, Canvas formCanvas, FormDefinition form,
-        Action<ComponentInstance, Control, Canvas>? onPlaced = null, VbFiles? files = null, VBProgram? program = null)
+        Action<ComponentInstance, Control, Canvas>? onPlaced = null, VbFiles? files = null, VBProgram? program = null,
+        bool forRun = true)
     {
         var componentClass = (ComponentBaseClass)component.BaseClass;
         var control = componentClass switch
@@ -887,7 +896,7 @@ public class VBLoader
             FileSystemListBoxComponentClass list when files is not null => list.InstantiateForRuntime(component, files),
             UserControlComponentClass userControl when program is not null && program.Interpreter.Modules.TryGet(userControl.ClassName, out _) =>
                 userControl.InstantiateForRuntime(component),
-            _ => componentClass.Instantiate(component),
+            _ => forRun ? componentClass.InstantiateForRun(component) : componentClass.Instantiate(component),
         };
         if (control is VBImageList images)
             images.DrawingHandles = AvaloniaInterop.DrawingHandles.For(formCanvas);
@@ -956,7 +965,7 @@ public class VBLoader
         }
 
         foreach (var child in component.ContainedControls)
-            PlaceComponentTree(child, childHost, formCanvas, form, onPlaced, files, program);
+            PlaceComponentTree(child, childHost, formCanvas, form, onPlaced, files, program, forRun);
         if (control is VBSSTab tab)
             component.GetPropertyOrDefault(Components.InBox.SSTabSavedState.Property)?.PlacePages(tab);
     }
@@ -1074,16 +1083,15 @@ public class VBLoader
             lines.Add((refusal.English, refusal));
         foreach (var component in element.Components)
         {
-            if (component.GetPropertyOrDefault(FormDeserializer.UnreadableCompanionPropertiesProperty) is { } unreadable)
+            foreach (var (property, cause) in FormDeserializer.UnreadableCompanionProperties(component))
             {
+                if (property == VBProperties.TagProperty.Name || property == VBProperties.ToolTipTextProperty.Name)
+                    continue;
+                if (property == VBProperties.TextProperty.Name && component.BaseClass is ComboBoxComponentClass
+                    && ComboBoxComponentClass.IsDropdownList(component))
+                    continue;
                 var name = component.GetPropertyOrDefault(VBProperties.NameProperty);
-                foreach (var property in unreadable)
-                {
-                    if (property == VBProperties.TextProperty.Name && component.BaseClass is ComboBoxComponentClass
-                        && ComboBoxComponentClass.IsDropdownList(component))
-                        continue;
-                    lines.Add(($"HexIDE can't read {name}'s {property} from the form's .frx file (#6731).", null));
-                }
+                lines.Add((FormDeserializer.UnreadableCompanionMessage(name, property, cause), null));
             }
             if (component.BaseClass is ComponentBaseClass { RunTimeIssue: { } issue })
             {
@@ -1218,7 +1226,7 @@ public class VBLoader
     {
         var canvas = new Canvas { ClipToBounds = true };
         foreach (var component in TopLevelComponents(formDef))
-            PlaceComponentTree(component, canvas, canvas, formDef);
+            PlaceComponentTree(component, canvas, canvas, formDef, forRun: false);
         return canvas;
     }
 

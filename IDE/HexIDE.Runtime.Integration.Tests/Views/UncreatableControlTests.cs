@@ -2,11 +2,15 @@ using System;
 using System.Collections.Generic;
 using System.Linq;
 using System.Threading;
+using System.Threading.Tasks;
+using Avalonia;
 using Avalonia.Controls;
+using Avalonia.Headless;
 using Avalonia.Headless.XUnit;
 using Avalonia.Threading;
 using Avalonia.VisualTree;
 using HexIDE.Runtime;
+using HexIDE.Runtime.AvaloniaInterop;
 using HexIDE.Runtime.BuiltinControls;
 using HexIDE.Runtime.Components;
 using HexIDE.Runtime.Interpreter;
@@ -118,10 +122,23 @@ public class UncreatableControlTests
         }
     }
 
-    private static ProjectDefinition ProjectWithCompanion(string type, string properties, string record)
+    private const string OutsideAscii = "its text is outside ASCII (#6771)";
+    private const string Unsupported = "HexIDE doesn't read this property from a record (#6731)";
+
+    private static string Refusal(string property, string cause) =>
+        $"HexIDE can't read Ctl1's {property} from the form's .frx file: {cause}.";
+
+    private static ProjectDefinition ProjectWithCompanion(string type, string properties, string record, string code = "")
     {
-        var source = Form("Form1", $"   Begin VB.{type} Ctl1\r\n" + properties
-            + "      Height = 375\r\n      Width = 1215\r\n   End\r\n");
+        if (!type.Contains('.'))
+            type = "VB." + type;
+        var source = Form("Form1", $"   Begin {type} Ctl1\r\n" + properties
+            + "      Height = 375\r\n      Width = 1215\r\n   End\r\n", code);
+        return ReadWithCompanion(source, record);
+    }
+
+    private static ProjectDefinition ReadWithCompanion(string source, string record)
+    {
         var project = new ProjectDefinition(VBProjectType.EXE, "P");
         var blobs = FrxDeserializer.Read(Convert.FromHexString(record), source);
         project.AddForm(new FormDeserializer().Deserialize(project, source, NullSink.Instance, blobs)!);
@@ -130,12 +147,13 @@ public class UncreatableControlTests
 
     // The unreadable property cases in #6731. These are HexIDE load refusals.
     [AvaloniaTheory]
-    [InlineData("TextBox", "Text", "$", "040000006162E963")]
-    [InlineData("TextBox", "Text", "$", "03000000610062")] // #6750
-    [InlineData("Label", "Caption", "", "0661620D0A6364")]
-    [InlineData("Label", "Tag", "", "0661620D0A6364")]
+    [InlineData("TextBox", "Text", "$", "040000006162E963", OutsideAscii)]
+    [InlineData("TextBox", "Text", "$", "03000000610062", "its text holds a NUL HexIDE can't save (#6731)")] // #6750
+    [InlineData("Label", "Caption", "", "0661620D0A6364", Unsupported)]
+    [InlineData("Label", "Caption", "$", "01000000E9", OutsideAscii)]
+    [InlineData("ComboBox", "Text", "$", "01000000E9", OutsideAscii)]
     public void A_made_program_refuses_an_unreadable_companion_property(
-        string type, string property, string marker, string record)
+        string type, string property, string marker, string record, string cause)
     {
         var project = ProjectWithCompanion(type, $"      {property} = {marker}\"Form1.frx\":0000\r\n", record);
         using var cancel = new CancellationTokenSource();
@@ -144,7 +162,7 @@ public class UncreatableControlTests
             Action start = () => _ = VBLoader.RunMadeProgram(project, cancel.Token, out _);
 
             start.Should().Throw<NotImplementedException>()
-                .WithMessage($"HexIDE can't read Ctl1's {property} from the form's .frx file (#6731).");
+                .WithMessage(Refusal(property, cause));
         }
         finally
         {
@@ -240,9 +258,10 @@ public class UncreatableControlTests
         }
     }
 
-    // The two carried Label rows in #6731, and a Dropdown List, which ignores saved Text (VB6 oracle #926).
+    // A carried Label Tag from #6731, a Tag record HexIDE decodes, and a Dropdown List, which ignores saved Text
+    // (VB6 oracle #926). A carried Tag refuses only where it's read.
     [AvaloniaTheory]
-    [InlineData("Label", "Caption", "", "01000000E9")]
+    [InlineData("Label", "Tag", "", "01000000E9")]
     [InlineData("Label", "Tag")]
     [InlineData("ComboBox", "Text", "      Style = 2\r\n")]
     public void A_made_program_runs_with_a_carried_or_ignored_companion_property(
@@ -263,6 +282,225 @@ public class UncreatableControlTests
             cancel.Cancel();
             Pump();
         }
+    }
+
+    private static ProjectDefinition WithUnreadableProperty(string type, string property, string marker = "$",
+        string load = "", string otherProperties = "") =>
+        ProjectWithCompanion(type, $"      {property} = {marker}\"Form1.frx\":0000\r\n" + otherProperties,
+            marker == "$" ? "01000000E9" : "01E9",
+            $"Private Sub Form_Load()\n{load}\nEnd Sub\n");
+
+    private sealed class RunOutput : IDisposable
+    {
+        public List<string> Printed { get; } = [];
+        public List<Exception> Errors { get; } = [];
+        private readonly CancellationTokenSource cancel = new();
+
+        public RunOutput()
+        {
+            VBDebugConsole.Output += Printed.Add;
+            VBWindowContext.Faulted += OnFault;
+            VBWindowContext.CompileError += OnFault;
+            VBWindowContext.RunTimeError += OnFault;
+        }
+
+        private void OnFault(VBWindowContext _, Exception error) => Errors.Add(error);
+
+        public VBFormRuntime Start(ProjectDefinition project)
+        {
+            _ = VBLoader.RunMadeProgram(project, cancel.Token, out var window);
+            Pump();
+            return window!;
+        }
+
+        public void Dispose()
+        {
+            cancel.Cancel();
+            Pump();
+            VBDebugConsole.Output -= Printed.Add;
+            VBWindowContext.Faulted -= OnFault;
+            VBWindowContext.CompileError -= OnFault;
+            VBWindowContext.RunTimeError -= OnFault;
+            cancel.Dispose();
+        }
+    }
+
+    private static Control Named(VBFormRuntime window) =>
+        window.GetVisualDescendants().OfType<Control>().Single(c => VBProps.GetName(c) == "Ctl1");
+
+    // #6731 defers refusal to the property read, even under On Error Resume Next.
+    [AvaloniaTheory]
+    [InlineData("Label", "Tag", "", Unsupported, false)]
+    [InlineData("Label", "Tag", "", Unsupported, true)]
+    [InlineData("Label", "Tag", "$", OutsideAscii, false)]
+    [InlineData("Label", "Tag", "$", OutsideAscii, true)]
+    [InlineData("CommandButton", "ToolTipText", "$", OutsideAscii, false)]
+    [InlineData("CommandButton", "ToolTipText", "$", OutsideAscii, true)]
+    [InlineData("OLE", "Tag", "$", OutsideAscii, false)]
+    public void A_read_in_Form_Load_refuses_the_unreadable_property(
+        string type, string property, string marker, string cause, bool resumeNext)
+    {
+        var handler = resumeNext ? "On Error Resume Next\n" : "";
+        using var output = new RunOutput();
+        output.Start(WithUnreadableProperty(type, property, marker,
+            load: $"Debug.Print \"started\"\n{handler}Debug.Print Ctl1.{property}\nDebug.Print \"continued\""));
+
+        output.Printed.Should().Equal("started");
+        output.Errors.Should().ContainSingle().Which.Should().BeOfType<NotImplementedException>()
+            .Which.Message.Should().Be(Refusal(property, cause));
+    }
+
+    [AvaloniaTheory]
+    [InlineData("Label", "Tag", "")]
+    [InlineData("Label", "Tag", "$")]
+    [InlineData("CommandButton", "ToolTipText", "$")]
+    public void An_assignment_before_the_read_clears_the_mark(string type, string property, string marker)
+    {
+        using var output = new RunOutput();
+        var window = output.Start(WithUnreadableProperty(type, property, marker,
+            load: $"Ctl1.{property} = \"x\"\nDebug.Print Ctl1.{property}"));
+
+        output.Errors.Should().BeEmpty();
+        output.Printed.Should().Equal("x");
+        window.IsVisible.Should().BeTrue();
+    }
+
+    [AvaloniaFact]
+    public async Task A_pointer_hover_refuses_an_unreadable_tip_without_opening_it()
+    {
+        using var output = new RunOutput();
+        var window = output.Start(WithUnreadableProperty("CommandButton", "ToolTipText"));
+        var control = Named(window);
+        ToolTip.SetShowDelay(control, 0);
+        window.MouseMove(control.TranslatePoint(new Point(10, 10), window)!.Value);
+
+        // Watch the input route and the tip. Handled alone still lets Avalonia open it (#6731).
+        await WaitForTipOrFault(control, output);
+        ToolTip.GetIsOpen(control).Should().BeFalse();
+        output.Errors.Should().ContainSingle().Which.Should().BeOfType<NotImplementedException>()
+            .Which.Message.Should().Be(Refusal("ToolTipText", OutsideAscii));
+    }
+
+    [AvaloniaFact]
+    public async Task A_pointer_hover_after_assignment_opens_the_new_tip()
+    {
+        using var output = new RunOutput();
+        var window = output.Start(WithUnreadableProperty("CommandButton", "ToolTipText", load: "Ctl1.ToolTipText = \"x\""));
+        var control = Named(window);
+        ToolTip.SetShowDelay(control, 0);
+        window.MouseMove(control.TranslatePoint(new Point(10, 10), window)!.Value);
+
+        await WaitForTipOrFault(control, output);
+        ToolTip.GetIsOpen(control).Should().BeTrue();
+        ToolTip.GetTip(control).Should().Be("x");
+        output.Errors.Should().BeEmpty();
+    }
+
+    private static async Task WaitForTipOrFault(Control control, RunOutput output)
+    {
+        var deadline = System.Diagnostics.Stopwatch.StartNew();
+        while (!ToolTip.GetIsOpen(control) && output.Errors.Count == 0 && deadline.Elapsed < TimeSpan.FromSeconds(2))
+            await Task.Delay(10, TestContext.Current.CancellationToken);
+    }
+
+    // Load snapshots live values for a Label, but takes a Line's and a menu's Tag from the design instance.
+    [AvaloniaTheory]
+    [InlineData("Label", false, true)]
+    [InlineData("Label", true, false)]
+    [InlineData("Line", false, true)]
+    [InlineData("Line", true, true)]
+    [InlineData("Menu", false, true)]
+    [InlineData("Menu", true, true)]
+    public void A_loaded_element_uses_the_mark_from_the_source_of_its_Tag(string type, bool assign, bool refuses)
+    {
+        const string marker = "";
+        var assignment = assign ? "Ctl1(0).Tag = \"x\"\n" : "";
+        using var output = new RunOutput();
+        output.Start(WithUnreadableProperty(type, "Tag", marker,
+            load: assignment + "Load Ctl1(1)\nDebug.Print \"loaded\"\nDebug.Print Ctl1(1).Tag",
+            otherProperties: "      Index = 0\r\n" + (type == "Menu" ? "      Caption = \"File\"\r\n" : "")));
+
+        if (refuses)
+        {
+            output.Printed.Should().Equal("loaded");
+            output.Errors.Should().ContainSingle().Which.Should().BeOfType<NotImplementedException>()
+                .Which.Message.Should().Be(Refusal("Tag", Unsupported));
+        }
+        else
+        {
+            output.Errors.Should().BeEmpty();
+            output.Printed.Should().Equal("loaded", "x");
+        }
+    }
+
+    [AvaloniaFact]
+    public void A_read_in_Form_Load_refuses_the_forms_unreadable_Tag()
+    {
+        var source = Form("Form1", "   Tag = $\"Form1.frx\":0000\n",
+            "Private Sub Form_Load()\nDebug.Print \"started\"\nDebug.Print Me.Tag\nEnd Sub");
+        using var output = new RunOutput();
+        output.Start(ReadWithCompanion(source, "01000000E9"));
+
+        output.Printed.Should().Equal("started");
+        output.Errors.Should().ContainSingle().Which.Should().BeOfType<NotImplementedException>()
+            .Which.Message.Should().Be($"HexIDE can't read Form1's Tag from the form's .frx file: {OutsideAscii}.");
+    }
+
+    [AvaloniaFact]
+    public async Task A_slider_drag_tip_is_independent_of_the_unreadable_hover_tip()
+    {
+        using var output = new RunOutput();
+        var window = output.Start(WithUnreadableProperty("MSComctlLib.Slider", "ToolTipText",
+            load: "Ctl1.Text = \"drag tip\""));
+        var slider = (VBSlider)Named(window);
+        var thumb = slider.TranslatePoint(new Point(10, slider.Bounds.Height / 2), window)!.Value;
+
+        window.MouseDown(thumb, Avalonia.Input.MouseButton.Left);
+        ToolTip.GetIsOpen(slider).Should().BeTrue();
+        ToolTip.GetTip(slider).Should().Be("drag tip");
+        output.Errors.Should().BeEmpty();
+        window.MouseUp(thumb, Avalonia.Input.MouseButton.Left);
+        ToolTip.GetIsOpen(slider).Should().BeFalse();
+
+        window.MouseMove(new Point(window.Bounds.Width / 2, window.Bounds.Height / 2));
+        ToolTip.SetShowDelay(slider, 0);
+        window.MouseMove(thumb);
+        await WaitForTipOrFault(slider, output);
+        ToolTip.GetIsOpen(slider).Should().BeFalse();
+        output.Errors.Should().ContainSingle().Which.Message.Should().Be(Refusal("ToolTipText", OutsideAscii));
+    }
+
+    [AvaloniaFact]
+    public void Locals_lists_the_unreadable_property_as_an_error()
+    {
+        using var output = new RunOutput();
+        var window = output.Start(WithUnreadableProperty("Label", "Tag"));
+
+        var row = AvaloniaInteroperability.ReadProperties(Named(window)).Single(row => row.Name == "Tag");
+        row.Error.Should().Be(Refusal("Tag", OutsideAscii));
+        row.Value.Should().Be(default(Vb6Value));
+        output.Errors.Should().BeEmpty();
+        window.IsVisible.Should().BeTrue();
+    }
+
+    [AvaloniaFact]
+    public void An_unmarked_unset_Tag_still_reads_as_an_empty_string()
+    {
+        using var output = new RunOutput();
+        output.Start(Project(Form("Form1", Command1,
+            "Private Sub Form_Load()\nDebug.Print \"[\" & Command1.Tag & \"]\"\nEnd Sub")));
+
+        output.Errors.Should().BeEmpty();
+        output.Printed.Should().Equal("[]");
+    }
+
+    [AvaloniaFact]
+    public void The_designer_instantiates_a_control_with_an_unreadable_tip_without_a_tip()
+    {
+        var form = WithUnreadableProperty("CommandButton", "ToolTipText").StartupForm!;
+        var component = form.Components.Single(c => c.GetPropertyOrDefault(VBProperties.NameProperty) == "Ctl1");
+
+        ToolTip.GetTip(((ComponentBaseClass)component.BaseClass).InstantiateForDesigner(component)).Should().BeNull();
     }
 
     // Oracle PRs #6699 and #6747 measured the VB6 designer saves. This checks the HexIDE runtime.
