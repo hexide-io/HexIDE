@@ -4,6 +4,7 @@ using System.Threading;
 using Avalonia.Headless.XUnit;
 using Avalonia.Threading;
 using HexIDE.Runtime;
+using HexIDE.Runtime.Components;
 using HexIDE.Runtime.Interpreter;
 using HexIDE.Runtime.ProjectElements;
 using HexIDE.Runtime.Serialization;
@@ -141,6 +142,93 @@ public class UncreatableControlTests
 
             start.Should().Throw<NotImplementedException>()
                 .WithMessage($"HexIDE can't read Ctl1's {property} from the form's .frx file (#6731).");
+        }
+        finally
+        {
+            cancel.Cancel();
+            Pump();
+        }
+    }
+
+    private const string OuterWindow = "Left = 1200\r\nTop = 1200\r\nWidth = 8000\r\nHeight = 5000\r\n";
+    private const string ClientPosition = "ClientLeft = 60\r\nClientTop = 345\r\n";
+    private const string ClientSize = "ClientWidth = 4800\r\nClientHeight = 2010\r\n";
+    private const string Titled = "Caption = \"OuterForm\"\r\n";
+
+    private static ProjectDefinition OuterLineProject(string properties) =>
+        Project("VERSION 5.00\r\nBegin VB.Form OuterForm\r\n" + OuterWindow + properties
+            + Command1 + "End\r\nAttribute VB_Name = \"OuterForm\"\r\n");
+
+    // #6736 refuses an unknown client size. Oracle PR #6748 measured the menu once and left the other combinations open.
+    [AvaloniaTheory]
+    [InlineData(Titled + ClientPosition + "Begin VB.Menu Menu1\r\nCaption = \"File\"\r\nEnd\r\n", "a menu")]
+    [InlineData(Titled + ClientPosition + "ClientHeight = 2010\r\n", "ClientHeight without ClientWidth")]
+    [InlineData(ClientPosition + "BorderStyle = 1\r\n", "BorderStyle = 1 with no Caption")]
+    [InlineData(ClientPosition + "BorderStyle = 1\r\n", "BorderStyle = 1 with no Caption", true)]
+    public void A_made_program_refuses_a_form_with_an_unknown_client_size(string properties, string reason, bool resize = false)
+    {
+        var project = OuterLineProject(properties);
+        if (resize)
+        {
+            var root = project.StartupForm!.Components[0];
+            root.SetProperty(VBProperties.WidthProperty, 517d);
+            root.SetProperty(VBProperties.HeightProperty, 294d);
+        }
+
+        using var cancel = new CancellationTokenSource();
+        try
+        {
+            Action start = () => _ = VBLoader.RunMadeProgram(project, cancel.Token, out _);
+            start.Should().Throw<NotImplementedException>()
+                .WithMessage($"HexIDE can't size OuterForm from its outer window lines: VB6 hasn't been measured with {reason} (#6736).");
+        }
+        finally
+        {
+            cancel.Cancel();
+            Pump();
+        }
+    }
+
+    // An MDI child can't run whatever its size (#5313), so its refusal stays #5313's. The reader still records the reason.
+    [AvaloniaFact]
+    public void A_made_program_refuses_an_mdi_child_with_an_unknown_client_size_as_an_mdi_child()
+    {
+        var project = OuterLineProject(Titled + ClientPosition + "MDIChild = -1\r\n");
+        project.StartupForm!.OuterSizeUnmeasuredReason.Should().Be("an MDIChild line set to true");
+
+        using var cancel = new CancellationTokenSource();
+        try
+        {
+            Action start = () => _ = VBLoader.RunMadeProgram(project, cancel.Token, out _);
+            start.Should().Throw<NotImplementedException>()
+                .WithMessage("Running an MDI child form is not implemented (#5313).");
+        }
+        finally
+        {
+            cancel.Cancel();
+            Pump();
+        }
+    }
+
+    // o3/o4 keep the client dimensions (oracle PR #6698). A held position alone gives no #6736 run refusal.
+    [AvaloniaTheory]
+    [InlineData(Titled + ClientPosition + ClientSize, false)]
+    [InlineData(Titled + ClientSize, true)]
+    public void A_made_program_runs_when_its_client_size_is_known(string properties, bool holdsPosition)
+    {
+        var project = OuterLineProject(properties);
+        var held = project.StartupForm!.HeldOuterLines;
+        (held.Width, held.Height).Should().Be((null, null));
+        (held.Left is not null, held.Top is not null).Should().Be((holdsPosition, holdsPosition));
+
+        using var cancel = new CancellationTokenSource();
+        try
+        {
+            var run = VBLoader.RunMadeProgram(project, cancel.Token, out var window);
+            Pump();
+
+            window.Should().NotBeNull();
+            run.IsFaulted.Should().BeFalse();
         }
         finally
         {

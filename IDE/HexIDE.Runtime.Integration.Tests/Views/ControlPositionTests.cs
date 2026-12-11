@@ -75,8 +75,11 @@ public class ControlPositionTests
     }
 
     // z7, VB6 SP6 at 96 DPI (oracle PRs #6648 and #6698, #6229).
-    [AvaloniaFact]
-    public void An_outer_line_form_runs_with_the_derived_client_size()
+    // f1 uses the client rectangle saved by VB6 (oracle PR #6748, #6736).
+    [AvaloniaTheory]
+    [InlineData("", "7755", "4410")]
+    [InlineData("   BorderStyle = 1  'Fixed Single\r\n", "7905", "4560")]
+    public void An_outer_line_form_runs_with_the_derived_client_size(string borderStyle, string width, string height)
     {
         var frm = """
             VERSION 5.00
@@ -93,11 +96,12 @@ public class ControlPositionTests
             Attribute VB_Name = "Form1"
             """;
 
-        var run = RunLoad(frm.ReplaceLineEndings("\r\n") + "\r\n",
+        frm = frm.ReplaceLineEndings("\r\n").Replace("   Caption", borderStyle + "   Caption");
+        var run = RunLoad(frm + "\r\n",
             "Debug.Print CStr(Me.ScaleWidth)\nDebug.Print CStr(Me.ScaleHeight)");
 
         run.Errors.Should().BeEmpty();
-        run.Printed.Should().Equal("7755", "4410");
+        run.Printed.Should().Equal(width, height);
     }
 
     // #4071 / oracle PR #4095: measured at 96 dpi, MS Sans Serif 24 pt.
