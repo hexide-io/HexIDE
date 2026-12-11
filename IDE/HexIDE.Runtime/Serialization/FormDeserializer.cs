@@ -38,6 +38,9 @@ public class FormDeserializer
     internal static readonly PropertyClass<bool> SavedDragIconLineProperty =
         new("(SavedDragIconLine)", "The control's block declares DragIcon.", PropertyCategory.Internal);
 
+    internal static readonly PropertyClass<bool> OmitEmptyOuterFrameCaptionProperty =
+        new("(OmitEmptyOuterFrameCaption)", "The outer-line form loaded a measured frame with an empty caption.", PropertyCategory.Internal);
+
     internal static readonly PropertyClass<Dictionary<int, UserControlExpansion.Limit>?> OverLimitUserControlBlocksProperty =
         new("(OverLimitUserControlBlocks)", "The document order of placements carried for exceeding an expansion limit.", PropertyCategory.Internal);
 
@@ -966,6 +969,7 @@ public class FormDeserializer
                 && (!HasPropertyLine(serializedComponent, "ClientWidth") || !HasPropertyLine(serializedComponent, "ClientHeight"))))
                 NewFormClientRectangle.Apply(instance);
 
+            string? outerSizeReason = null;
             if (parent is null)
             {
                 var hasCompleteClientRect = rootClientRect.Count == RootClientAxes.Count;
@@ -978,9 +982,12 @@ public class FormDeserializer
                 }
                 useOuterControlMissingSizes = rootOuterRect.Count == RootClientAxes.Count
                     && UsesMeasuredOuterControlSizes(rootComponent, hasCompleteClientRect, readableClientLines);
-                form.HasOuterRectangleOnDisk = rootOuterRect.Count == RootClientAxes.Count
-                    && TryApplyMeasuredOuterClientRectangle(instance, rootComponent, rootOuterRect, readableClientLines,
-                        ReadableOrMissing("BorderStyle"), hasMenu);
+                if (rootType == "VB.Form" && rootOuterRect.Count > 0)
+                {
+                    outerSizeReason = ApplyMeasuredOuterClientRectangle(instance, rootComponent, rootOuterRect, readableClientLines,
+                        ReadableOrMissing("BorderStyle"), ReadableOrMissing("Caption") && !unparsedKnownNames.Contains("Caption"), hasMenu);
+                    form.HasOuterRectangleOnDisk = outerSizeReason is null;
+                }
             }
 
             // Style is known now even when it follows the record citations in the file.
@@ -1009,11 +1016,15 @@ public class FormDeserializer
                     string? Hold(string axis) => HasPropertyLine(rootComponent, "Client" + axis)
                         ? null : rootMeasurementLines.GetValueOrDefault(axis);
 
+                    var left = Hold("Left");
+                    var top = Hold("Top");
                     var width = Hold("Width");
                     var height = Hold("Height");
-                    form.HeldOuterLines = (Hold("Left"), Hold("Top"), width, height,
+                    form.HeldOuterLines = (left, top, width, height,
                         width is null ? null : rootMeasurementLines.GetValueOrDefault("ScaleWidth"),
                         height is null ? null : rootMeasurementLines.GetValueOrDefault("ScaleHeight"));
+                    if (left is not null || top is not null || width is not null || height is not null)
+                        form.OuterSizeUnmeasuredReason = outerSizeReason;
                 }
             }
 
@@ -1419,22 +1430,68 @@ public class FormDeserializer
     }
 
     // Oracle PRs #6648, #6698 and #6712 measured this sizable, captioned frame at 96 DPI on a 1920 x 1200 screen.
-    private static bool TryApplyMeasuredOuterClientRectangle(ComponentInstance instance, VBSerializedComponent root,
-        Dictionary<string, double> outer, int readableClientLines, bool readableOrMissingBorderStyle, bool hasMenu)
+    // Oracle PR #6748 measured the additional frames at two windows. The return value explains why a frame was not applied.
+    private static string? ApplyMeasuredOuterClientRectangle(ComponentInstance instance, VBSerializedComponent root,
+        Dictionary<string, double> outer, int readableClientLines, bool readableOrMissingBorderStyle,
+        bool readableOrMissingCaption, bool hasMenu)
     {
-        if (!HasScale(root, VBScaleMode.Twip)
+        const string sizeLines = "these window size lines";
+        if (hasMenu)
+            return "a menu";
+        if (root.PropertyAssignments.Any(p => p.Key.Equals("MDIChild", StringComparison.OrdinalIgnoreCase)
+            && TryReadNumber(p.Value, out var child) && child != 0))
+            return "an MDIChild line set to true";
+
+        var clientWidthLines = root.OrderedRawProperties.Count(p => p.Name.Equals("ClientWidth", StringComparison.OrdinalIgnoreCase));
+        var hasClientHeight = HasPropertyLine(root, "ClientHeight");
+        if (hasClientHeight && clientWidthLines == 0)
+            return "ClientHeight without ClientWidth";
+
+        var style = instance.GetPropertyOrDefault(FormProperties.FormBorderStyleProperty);
+        var titled = !string.IsNullOrEmpty(instance.GetPropertyOrDefault(VBProperties.CaptionProperty));
+        var readableStyle = readableOrMissingBorderStyle
+            && root.OrderedRawProperties.Count(p => p.Name.Equals("BorderStyle", StringComparison.OrdinalIgnoreCase)) <= 1;
+        var controlBoxLines = root.OrderedRawProperties.Count(p => p.Name.Equals("ControlBox", StringComparison.OrdinalIgnoreCase));
+        double controlBox = -1;
+        var readableControlBox = controlBoxLines == 0 || controlBoxLines == 1
+            && root.PropertyAssignments.Any(p => p.Key.Equals("ControlBox", StringComparison.OrdinalIgnoreCase)
+                && TryReadNumber(p.Value, out controlBox));
+        // #6229's captioned sizable frame is the same at any ControlBox (cb0), so only the other frames read it.
+        var readableFrame = readableStyle && readableOrMissingCaption
+            && (readableControlBox || titled && style == VBFormBorderStyle.Sizable);
+        if (!hasClientHeight && clientWidthLines > 0 && !(readableFrame && titled && style == VBFormBorderStyle.Sizable))
+            return "ClientWidth without ClientHeight in this frame";
+        if (readableStyle && style != VBFormBorderStyle.Sizable)
+        {
+            if (readableOrMissingCaption && !titled)
+                return $"BorderStyle = {(int)style} with no Caption";
+            if (readableControlBox && controlBox == 0)
+                return $"ControlBox = 0 with BorderStyle = {(int)style}";
+        }
+        var twips = HasScale(root, VBScaleMode.Twip);
+        if (!twips && root.PropertyAssignments.Any(p =>
+            p.Key.Equals("ScaleMode", StringComparison.OrdinalIgnoreCase) && TryReadNumber(p.Value, out var mode)
+            && mode != (int)VBScaleMode.Twip))
+            return "a ScaleMode other than twips";
+
+        if (outer.Count != RootClientAxes.Count
             || root.OrderedRawProperties.Count(p => CanonicalPropertyName(p.Name, FormComponentClass.Instance)
                 is "Left" or "Top" or "Width" or "Height") != RootClientAxes.Count
-            || HasPropertyLine(root, "ClientWidth") || HasPropertyLine(root, "ClientHeight")
+            || hasClientHeight || clientWidthLines > 1
             || !AllClientLinesReadable(root, readableClientLines)
-            || !readableOrMissingBorderStyle
-            || root.OrderedRawProperties.Count(p => p.Name.Equals("BorderStyle", StringComparison.OrdinalIgnoreCase)) > 1
-            || instance.GetPropertyOrDefault(FormProperties.FormBorderStyleProperty) != VBFormBorderStyle.Sizable
-            || string.IsNullOrEmpty(instance.GetPropertyOrDefault(VBProperties.CaptionProperty))
-            || hasMenu
-            || root.PropertyAssignments.Any(p => p.Key.Equals("MDIChild", StringComparison.OrdinalIgnoreCase)
-                && TryReadNumber(p.Value, out var child) && child != 0))
-            return false;
+            || !readableFrame || !twips)
+            return sizeLines;
+
+        (int Left, int Top, int Width, int Height)? frame = style switch
+        {
+            VBFormBorderStyle.Sizable when !titled && controlBox == 0 => (120, 120, 240, 240),
+            VBFormBorderStyle.Sizable or VBFormBorderStyle.SizableToolWindow => (120, 465, 240, 585),
+            VBFormBorderStyle.FixedSingle or VBFormBorderStyle.FixedDialog or VBFormBorderStyle.FixedToolWindow => (45, 390, 90, 435),
+            VBFormBorderStyle.None => (0, 0, 0, 0),
+            _ => null,
+        };
+        if (frame is not { } insets)
+            return sizeLines;
 
         var left = outer["Left"];
         var top = outer["Top"];
@@ -1442,27 +1499,29 @@ public class FormDeserializer
         var height = outer["Height"];
         if (left < 0 || top < 0 || width is < 1800 or > 28800 || height is < 1200 or > 18000
             || outer.Values.Any(value => value != Math.Truncate(value)))
-            return false;
+            return sizeLines;
 
         const int twipsPerPixel = 15;
         var leftEdge = Math.Round(left / twipsPerPixel);
         var topEdge = Math.Round(top / twipsPerPixel);
         var rightEdge = Math.Round((left + width) / twipsPerPixel);
         var bottomEdge = Math.Round((top + height) / twipsPerPixel);
-        var clientLeft = leftEdge * twipsPerPixel + 120;
-        var clientTop = topEdge * twipsPerPixel + 465;
-        var clientWidth = (rightEdge - leftEdge) * twipsPerPixel - 240;
-        var clientHeight = (bottomEdge - topEdge) * twipsPerPixel - 585;
+        var clientLeft = leftEdge * twipsPerPixel + insets.Left;
+        var clientTop = topEdge * twipsPerPixel + insets.Top;
+        var clientWidth = (rightEdge - leftEdge) * twipsPerPixel - insets.Width;
+        var clientHeight = (bottomEdge - topEdge) * twipsPerPixel - insets.Height;
 
         // Keep the source handling if the derived position would write a line the reader refuses.
         if ((float)clientLeft >= 2147483648f || (float)clientTop >= 2147483648f)
-            return false;
+            return sizeLines;
 
         instance.SetProperty(VBProperties.LeftProperty, clientLeft / twipsPerPixel);
         instance.SetProperty(VBProperties.TopProperty, clientTop / twipsPerPixel);
         instance.SetProperty(VBProperties.WidthProperty, clientWidth / twipsPerPixel);
         instance.SetProperty(VBProperties.HeightProperty, clientHeight / twipsPerPixel);
-        return true;
+        if (!titled)
+            instance.SetProperty(OmitEmptyOuterFrameCaptionProperty, true);
+        return null;
     }
 
     // VB6's 120, 465, 4560 and 3015 are a sizable frame's, with a title bar and no menu. Its other frames, a menu, and no

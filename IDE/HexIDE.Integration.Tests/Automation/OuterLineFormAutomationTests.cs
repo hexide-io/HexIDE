@@ -20,7 +20,7 @@ public class OuterLineFormAutomationTests
             var projectPath = Path.Join(directory.FullName, "P.vbp");
             var formPath = Path.Join(directory.FullName, "Form1.frm");
             File.WriteAllText(projectPath, "Type=Exe\r\nForm=Form1.frm\r\nStartup=\"Form1\"\r\nName=\"P\"\r\n");
-            File.WriteAllText(formPath, DesignerClientSizeTests.OuterLineFrm);
+            File.WriteAllText(formPath, DesignerClientSizeTests.HeldOuterLineFrm);
             var original = File.ReadAllBytes(formPath);
             await setup.ProjectService.OpenProject(projectPath);
             var form = setup.ProjectManager.LoadedProjects.Single().Forms.Single();

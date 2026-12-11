@@ -14,6 +14,8 @@ public class MissingFormSizeTests
     private const string PixelScale = "ScaleMode = 3\r\nScaleHeight = 300\r\nScaleWidth = 480\r\n";
     private const string Outer = "Height = 5000\r\nLeft = 1200\r\nTop = 1200\r\nWidth = 8000\r\n";
     private const string OuterWithClientPosition = "ClientLeft = 60\r\nClientTop = 345\r\n" + Outer;
+    private const string Z7Window = OuterWithClientPosition + "StartUpPosition = 3\r\n";
+    private const string R1Window = "Left = 1207\r\nTop = 1207\r\nWidth = 8001\r\nHeight = 5011\r\nStartUpPosition = 3\r\n";
 
     private sealed class Sink : IDeserializeErrorSink
     {
@@ -400,31 +402,18 @@ public class MissingFormSizeTests
     }
 
     [Fact]
-    public void Twips_form_with_outer_lines_keeps_its_client_and_outer_rectangles()
+    public void A_sizable_form_without_a_caption_derives_its_client_rectangle()
     {
         const string source = "VERSION 5.00\r\nBegin VB.Form Form1 \r\n"
             + "   ClientLeft      =   60\r\n   ClientTop       =   345\r\n"
             + "   Height          =   5000\r\n   Left            =   1200\r\n   Top             =   1200\r\n   Width           =   8000\r\n"
             + "   Begin VB.CommandButton Command1 \r\n      Height          =   480\r\n      Width           =   1200\r\n"
             + "   End\r\nEnd\r\nAttribute VB_Name = \"Form1\"\r\n";
-        var form = ReadAndCheckOuterLineForm(source);
-        var root = form.Components[0];
-        root.GetPropertyOrDefault(VBProperties.LeftProperty).Should().Be(4);
-        root.GetPropertyOrDefault(VBProperties.TopProperty).Should().Be(23);
-        root.GetPropertyOrDefault(VBProperties.WidthProperty).Should().Be(0);
-        root.GetPropertyOrDefault(VBProperties.HeightProperty).Should().Be(0);
-        form.OuterRect.Should().Be(new RootOuterRect(1140, 855, 0, 0));
-        var header = Save(form).TakeWhile(line => !line.Contains("Begin VB.CommandButton", StringComparison.Ordinal)).ToArray();
-        Measurement(header, "ClientLeft", 60);
-        Measurement(header, "ClientTop", 345);
-        Measurement(header, "ClientWidth", null);
-        Measurement(header, "ClientHeight", null);
-        Measurement(header, "Left", 1200);
-        Measurement(header, "Top", 1200);
-        Measurement(header, "Width", 8000);
-        Measurement(header, "Height", 5000);
-        Measurement(header, "ScaleWidth", null);
-        Measurement(header, "ScaleHeight", null);
+        // An absent Caption is empty, as in f6 (oracle PR #6748).
+        var form = ReadOuterLineForm(source);
+        var saved = Save(form).TakeWhile(line => !line.Contains("Begin VB.CommandButton", StringComparison.Ordinal)).ToArray();
+        CheckDerivedRectangle(form, saved, "f6 without a Caption line", 1320, 1665, 7755, 4410);
+        Measurement(saved, "Caption", null);
     }
 
     // #6736 preserves the input outside the measured frame, including any declared Scale sizes.
@@ -435,7 +424,7 @@ public class MissingFormSizeTests
     public void Outer_only_form_saves_as_read(string scale, string width)
     {
         var source = "VERSION 5.00\r\nBegin VB.Form Form1 \r\n"
-            + "   BorderStyle     =   1  'Fixed Single\r\n   Caption         =   \"Form1\"\r\n"
+            + "   BorderStyle     =   1  'Fixed Single\r\n"
             + "   Height          =   5000\r\n   Left            =   1200\r\n" + scale
             + $"   Top             =   1200\r\n   Width           =   {width}\r\nEnd\r\nAttribute VB_Name = \"Form1\"\r\n";
         if (scale.Length > 0)
@@ -461,7 +450,7 @@ public class MissingFormSizeTests
     [Fact]
     public void A_changed_held_axis_renders_the_new_client_size_and_omits_its_outer_line()
     {
-        var form = Load(OuterWithClientPosition + "ScaleHeight = 4000\r\nScaleWidth = 7000\r\n");
+        var form = Load(OuterWithClientPosition + "BorderStyle = 1\r\nScaleHeight = 4000\r\nScaleWidth = 7000\r\n");
         form.Components[0].SetProperty(VBProperties.WidthProperty, 320d);
 
         var saved = Save(form);
@@ -492,13 +481,52 @@ public class MissingFormSizeTests
         string probe, string properties, int left, int top, int width, int height)
     {
         var form = Load("Caption = \"Form1\"\r\n" + properties);
+        CheckDerivedRectangle(form, Save(form), probe, left, top, width, height);
+    }
+
+    // VB6 SP6 saves at 96 DPI, oracle PR #6748 (#6736). The g rows discriminate rounding the edges from rounding the size.
+    [Theory]
+    [InlineData("f0", Z7Window, "BorderStyle = 0\r\n", 1200, 1200, 7995, 4995)]
+    [InlineData("g0", R1Window, "BorderStyle = 0\r\n", 1200, 1200, 8010, 5025)]
+    [InlineData("f1", Z7Window, "BorderStyle = 1\r\n", 1245, 1590, 7905, 4560)]
+    [InlineData("g1", R1Window, "BorderStyle = 1\r\n", 1245, 1590, 7920, 4590)]
+    [InlineData("f3", Z7Window, "BorderStyle = 3\r\n", 1245, 1590, 7905, 4560)]
+    [InlineData("g3", R1Window, "BorderStyle = 3\r\n", 1245, 1590, 7920, 4590)]
+    [InlineData("f4", Z7Window, "BorderStyle = 4\r\n", 1245, 1590, 7905, 4560)]
+    [InlineData("g4", R1Window, "BorderStyle = 4\r\n", 1245, 1590, 7920, 4590)]
+    [InlineData("f5", Z7Window, "BorderStyle = 5\r\n", 1320, 1665, 7755, 4410)]
+    [InlineData("g5", R1Window, "BorderStyle = 5\r\n", 1320, 1665, 7770, 4440)]
+    [InlineData("f6", Z7Window, "Caption = \"\"\r\n", 1320, 1665, 7755, 4410)]
+    [InlineData("g6", R1Window, "Caption = \"\"\r\n", 1320, 1665, 7770, 4440)]
+    [InlineData("f7", Z7Window, "Caption = \"\"\r\nControlBox = 0\r\n", 1320, 1320, 7755, 4755)]
+    [InlineData("g7", R1Window, "Caption = \"\"\r\nControlBox = 0\r\n", 1320, 1320, 7770, 4785)]
+    [InlineData("f9", Z7Window, "ClientWidth = 4800\r\n", 1320, 1665, 7755, 4410)]
+    public void Other_measured_frames_supply_the_client_rectangle(
+        string probe, string window, string properties, int left, int top, int width, int height)
+    {
+        var emptyCaption = properties.StartsWith("Caption", StringComparison.Ordinal);
+        var form = Load((emptyCaption ? "" : "Caption = \"Form1\"\r\n") + window + properties
+            + Control("CommandButton", "Height = 480\r\nWidth = 1200\r\n"));
+        var saved = Save(form).TakeWhile(line => !line.Contains("Begin VB.CommandButton", StringComparison.Ordinal)).ToArray();
+        CheckDerivedRectangle(form, saved, probe, left, top, width, height);
+        if (emptyCaption)
+        {
+            Measurement(saved, "Caption", null);
+            form.HasOuterRectangleOnDisk = false; // An explicit save has replaced the outer lines.
+            Measurement(Save(form), "Caption", null);
+        }
+    }
+
+    private static void CheckDerivedRectangle(FormDefinition form, string[] saved,
+        string probe, int left, int top, int width, int height)
+    {
         var root = form.Components[0];
         root.GetPropertyOrDefault(VBProperties.LeftProperty).Should().Be(left / 15d, probe);
         root.GetPropertyOrDefault(VBProperties.TopProperty).Should().Be(top / 15d);
         root.GetPropertyOrDefault(VBProperties.WidthProperty).Should().Be(width / 15d);
         root.GetPropertyOrDefault(VBProperties.HeightProperty).Should().Be(height / 15d);
         form.OuterRect.Should().BeNull();
-        var saved = Save(form);
+        form.HasOuterRectangleOnDisk.Should().BeTrue();
         Measurement(saved, "ClientLeft", left);
         Measurement(saved, "ClientTop", top);
         Measurement(saved, "ClientWidth", width);
@@ -511,16 +539,12 @@ public class MissingFormSizeTests
 
     // Shapes outside #6229's measured frame and window keep the existing offsets (#6736).
     [Theory]
-    [InlineData("BorderStyle = 1\r\n")]
-    [InlineData("BorderStyle = 3\r\n")]
-    [InlineData("BorderStyle = 5\r\n")]
     [InlineData("BorderStyle = 2\r\nBorderStyle = 2\r\n")]
-    [InlineData("Caption = \"\"\r\n")]
     [InlineData("Begin VB.Menu Menu1\r\nCaption = \"File\"\r\nEnd\r\n")]
     [InlineData("MDIChild = -1\r\n")]
     [InlineData("ScaleMode = 3\r\n")]
     [InlineData("ScaleMode = 0\r\n")]
-    [InlineData("ClientWidth = 7200\r\n", 7200)]
+    [InlineData("BorderStyle = 1\r\nClientWidth = 4800\r\n", 4800)]
     [InlineData("Width = 8000\r\n")]
     public void Ineligible_frame_or_client_lines_keep_the_existing_rectangle(string properties, int? width = null)
     {
@@ -537,6 +561,98 @@ public class MissingFormSizeTests
         Measurement(saved, "Top", 1200);
         Measurement(saved, "Width", 8000);
         Measurement(saved, "Height", 5000);
+    }
+
+    [Theory]
+    [InlineData(0)]
+    [InlineData(1)]
+    [InlineData(3)]
+    [InlineData(4)]
+    [InlineData(5)]
+    public void An_untitled_non_sizable_frame_keeps_its_outer_lines(int style)
+    {
+        var form = Load(OuterWithClientPosition + $"BorderStyle = {style}\r\nCaption = \"\"\r\n");
+        CheckHeldSize(form);
+    }
+
+    [Fact]
+    public void A_fixed_frame_with_no_control_box_keeps_its_outer_lines()
+    {
+        var form = Load(OuterWithClientPosition + "BorderStyle = 1\r\nCaption = \"Form1\"\r\nControlBox = 0\r\n");
+        CheckHeldSize(form);
+    }
+
+    [Theory]
+    [InlineData("Caption = \"\"\r\nControlBox = unreadable\r\n", false)]
+    [InlineData("Caption = \"\"\r\nControlBox = 0\r\ncontrolbox = -1\r\n", false)]
+    [InlineData("Caption = Form1\r\nControlBox = 0\r\n", true)]
+    public void An_invalid_caption_or_an_unreadable_or_repeated_control_box_does_not_supply_a_frame(
+        string properties, bool invalidCaption)
+    {
+        var sink = new CollectingSink();
+        var form = new FormDeserializer().Deserialize(new ProjectDefinition(VBProjectType.EXE, "P"),
+            "VERSION 5.00\r\nBegin VB.Form Form1\r\n" + OuterWithClientPosition + properties
+            + "End\r\nAttribute VB_Name = \"Form1\"\r\n", sink)!;
+        if (invalidCaption)
+            sink.Errors.Should().ContainSingle().Which.Should().Contain("had an invalid value");
+        CheckHeldSize(form);
+    }
+
+    // #6229's captioned sizable frame doesn't read ControlBox, since cb0 gave it the same frame (oracle PR #6698).
+    [Theory]
+    [InlineData("ControlBox = unreadable\r\n")]
+    [InlineData("ControlBox = 0\r\ncontrolbox = -1\r\n")]
+    public void An_unreadable_or_repeated_control_box_keeps_the_captioned_sizable_frame(string properties)
+    {
+        var form = new FormDeserializer().Deserialize(new ProjectDefinition(VBProjectType.EXE, "P"),
+            "VERSION 5.00\r\nBegin VB.Form Form1\r\nCaption = \"Form1\"\r\n" + OuterWithClientPosition + properties
+            + "End\r\nAttribute VB_Name = \"Form1\"\r\n", new CollectingSink())!;
+        form.HasOuterRectangleOnDisk.Should().BeTrue();
+        var root = form.Components[0];
+        root.GetPropertyOrDefault(VBProperties.LeftProperty).Should().Be(1320 / 15d);
+        root.GetPropertyOrDefault(VBProperties.TopProperty).Should().Be(1665 / 15d);
+        root.GetPropertyOrDefault(VBProperties.WidthProperty).Should().Be(7755 / 15d);
+        root.GetPropertyOrDefault(VBProperties.HeightProperty).Should().Be(4410 / 15d);
+        form.HeldOuterLines.Width.Should().BeNull();
+        form.HeldOuterLines.Height.Should().BeNull();
+    }
+
+    private sealed class CollectingSink : IDeserializeErrorSink
+    {
+        public List<string> Errors { get; } = [];
+        public void LogError(string error) => Errors.Add(error);
+    }
+
+    private static void CheckHeldSize(FormDefinition form)
+    {
+        form.HasOuterRectangleOnDisk.Should().BeFalse();
+        form.HeldOuterLines.Width.Should().Be("Width = 8000");
+        form.HeldOuterLines.Height.Should().Be("Height = 5000");
+        var saved = new FormSerializer().Serialize(form, "Form1.frm").frmText.ReplaceLineEndings("\n").Split('\n');
+        Measurement(saved, "ClientWidth", null);
+        Measurement(saved, "ClientHeight", null);
+        Measurement(saved, "Width", 8000);
+        Measurement(saved, "Height", 5000);
+    }
+
+    [Theory]
+    [InlineData(OuterWithClientPosition + "MDIChild = -1\r\nBegin VB.Menu Menu1\r\nCaption = \"File\"\r\nEnd\r\n", "a menu")]
+    [InlineData(OuterWithClientPosition + "MDIChild = -1\r\nClientHeight = 2010\r\n", "an MDIChild line set to true")]
+    [InlineData(OuterWithClientPosition + "ClientHeight = 2010\r\nBorderStyle = 1\r\n", "ClientHeight without ClientWidth")]
+    [InlineData(OuterWithClientPosition + "ClientWidth = 4800\r\nBorderStyle = 1\r\n", "ClientWidth without ClientHeight in this frame")]
+    [InlineData(OuterWithClientPosition + "BorderStyle = 1\r\nScaleMode = 3\r\n", "BorderStyle = 1 with no Caption")]
+    [InlineData(OuterWithClientPosition + "BorderStyle = 1\r\nCaption = \"Form1\"\r\nControlBox = 0\r\n", "ControlBox = 0 with BorderStyle = 1")]
+    [InlineData(OuterWithClientPosition + "Caption = \"Form1\"\r\nScaleMode = 3\r\nWidth = 8000\r\n", "a ScaleMode other than twips")]
+    [InlineData("Width = 8000\r\n", "these window size lines")]
+    public void An_underived_rectangle_records_the_first_unmeasured_case(string properties, string reason)
+    {
+        var form = Load(properties);
+        form.OuterSizeUnmeasuredReason.Should().Be(reason);
+        var reloaded = Load(Client);
+        reloaded.AdoptFidelityState(form);
+        reloaded.OuterSizeUnmeasuredReason.Should().Be(reason);
+        reloaded.AdoptFidelityState(Load(Client));
+        reloaded.OuterSizeUnmeasuredReason.Should().BeNull();
     }
 
     [Theory]

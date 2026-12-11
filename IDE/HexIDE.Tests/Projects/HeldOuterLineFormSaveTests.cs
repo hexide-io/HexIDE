@@ -22,6 +22,7 @@ namespace HexIDE.Tests.Projects;
 public sealed class HeldOuterLineFormSaveTests : IDisposable
 {
     private const string Source = "VERSION 5.00\r\nBegin VB.Form Form1 \r\n"
+        + "   BorderStyle     =   1  'Fixed Single\r\n"
         + "   ClientLeft      =   60\r\n   ClientTop       =   345\r\n"
         + "   Height          =   5000\r\n   Left            =   1200\r\n   Top             =   1200\r\n   Width           =   8000\r\n"
         + "   Begin VB.CommandButton Command1 \r\n      Height          =   480\r\n      Width           =   1200\r\n"

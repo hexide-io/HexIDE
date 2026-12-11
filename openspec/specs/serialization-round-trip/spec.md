@@ -1538,13 +1538,26 @@ size lines follow the next requirement.
 
 The VB6 form reader SHALL derive the client rectangle when a `VB.Form` has an absent `ScaleMode` or
 every `ScaleMode` line reads as 1, each outer edge has one readable whole-twip line
-(`Left`, `Top`, `Width` and `Height`), both client size lines are absent and all client
-position lines are readable. The frame SHALL be sizable with a non-empty caption, no menu
-and no `MDIChild` line read as true. `BorderStyle` SHALL be absent or occur once and read as 2.
+(`Left`, `Top`, `Width` and `Height`), and all client position lines are readable.
+The form SHALL have no menu and no `MDIChild` line read as true. The reader SHALL select the
+frame below. An absent or readable empty `Caption` counts as empty. An unreadable `Caption`,
+or an unreadable or repeated `BorderStyle`, supplies no frame. So does an unreadable or repeated
+`ControlBox` in every row but the first, which does not read it.
+
+| `BorderStyle` | `Caption` | `ControlBox` | Left and top insets, width and height deductions (twips) |
+|---|---|---|---|
+| Absent or 2 | Nonempty | Not read | 120, 465, 240, 585 |
+| Absent or 2 | Empty | Nonzero or absent | 120, 465, 240, 585 |
+| Absent or 2 | Empty | 0 | 120, 120, 240, 240 |
+| 5 | Nonempty | Nonzero or absent | 120, 465, 240, 585 |
+| 1, 3 or 4 | Nonempty | Nonzero or absent | 45, 390, 90, 435 |
+| 0 | Nonempty | Nonzero or absent | 0, 0, 0, 0 |
+
+Both client size lines SHALL be absent, except that the first row also accepts and ignores
+one readable `ClientWidth` line when `ClientHeight` is absent.
 The measured window bounds are nonnegative `Left` and `Top`, a width of 1800 through 28800 twips and
 a height of 1200 through 18000 twips. The reader SHALL round each outer edge to a whole pixel at
-15 twips per pixel (96 DPI), add 120 and 465 twips to the rounded left and top, and deduct 240 and
-585 twips from the rounded width and height. The rectangle takes precedence over any client
+15 twips per pixel (96 DPI) and apply the insets and deductions in the table. The rectangle takes precedence over any client
 position lines. A save of the form SHALL write its `Client` and twip `Scale` dimensions without
 outer geometry. A project or group save SHALL skip writing either file of a qualifying unchanged
 form to its existing path, using the same dirty check as the close prompt.
@@ -1564,38 +1577,58 @@ reader's measurement limit.
 - **WHEN** its project or group is saved in place
 - **THEN** the project's other save destinations proceed as usual and the form and its companion keep their bytes and modification times
 
+#### Scenario: A fixed single frame has outer edges between pixels
+
+- **GIVEN** a captioned form with `BorderStyle = 1`, outer position 1207 by 1207 twips and outer size 8001 by 5011 twips
+- **WHEN** the reader derives the client rectangle
+- **THEN** the rectangle is 1245, 1590, 7920, 4590 twips, and the form's Save writes matching client and scale dimensions
+
+#### Scenario: A sizable form has no title bar
+
+- **GIVEN** the first scenario's outer lines on a sizable form with an empty caption and `ControlBox = 0`
+- **WHEN** the form is loaded and saved
+- **THEN** the rectangle is 1320, 1320, 7755, 4755 twips, and the save omits the `Caption` line
+
+#### Scenario: A captioned sizable form has only ClientWidth beside its outer lines
+
+- **GIVEN** the first scenario's form with the added line `ClientWidth = 4800`
+- **WHEN** the form is loaded and saved
+- **THEN** the reader uses the outer lines to derive 7755 by 4410 twips, and the form's Save writes those client and scale dimensions
+
 #### Scenario: An outer-line form has an unmeasured frame
 
-- **GIVEN** the same outer lines on a twips form with `BorderStyle = 5`
-- **WHEN** the form is loaded and saved
-- **THEN** axes with client lines retain offset-based handling and the remaining axes follow the requirement below
+- **GIVEN** a form with outer size lines, no client size lines and no applicable frame, such as a form with a menu
+- **WHEN** the interpreter loads the form to run it
+- **THEN** it SHALL refuse the run before loading the form's controls, naming the form, the unmeasured input and #6736
+- **AND** resizing a held dimension SHALL keep the refusal, while a form holding only position lines SHALL remain runnable under the existing checks
 
 [Oracle PR #6648](https://github.com/hexide-io/HexIDE/pull/6648),
-[#6698](https://github.com/hexide-io/HexIDE/pull/6698) and [#6712](https://github.com/hexide-io/HexIDE/pull/6712).
+[#6698](https://github.com/hexide-io/HexIDE/pull/6698), [#6712](https://github.com/hexide-io/HexIDE/pull/6712)
+and [#6748](https://github.com/hexide-io/HexIDE/pull/6748).
 
 ### Requirement: Save preserves outer axes whose client measurements are absent
 
-For a `VB.Form` outside the measured frame, save SHALL preserve a readable outer line without a matching
+For a `VB.Form` outside the measured frames, save SHALL preserve a readable outer line without a matching
 `Client` line and any corresponding scale line while that axis is at its load-time value. Axes with
 both lines SHALL keep their offset. After a change to a held axis, Save and Make SHALL refuse the
 operation, name the affected forms and ask the user to undo the size change.
 
 #### Scenario: Save Project includes a form with held outer dimensions
 
-- **GIVEN** a form without a caption, with `Width = 8000` and `Height = 5000` and no client dimensions
+- **GIVEN** a form with `BorderStyle = 1`, no caption, outer `Width = 8000` and `Height = 5000` and no client dimensions
 - **WHEN** the developer saves the project
 - **THEN** the form still has `Width = 8000` and `Height = 5000` and has no client dimension lines
 
 #### Scenario: A held axis changes before a save
 
-- **GIVEN** the developer resized a held axis in a form
+- **GIVEN** the developer resized a held axis in the untitled `BorderStyle = 1` form
 - **WHEN** the developer saves the project
 - **THEN** no destination is written and the warning names the form and #6736 and asks the developer to undo the size change
 - **AND** the IDE's in-memory render shows the changed client measurement without that axis's outer line
 
 #### Scenario: Undo restores a held axis
 
-- **GIVEN** the developer undid a resize and the axis again equals its load-time default
+- **GIVEN** the developer undid a resize in the untitled `BorderStyle = 1` form and the axis again equals its load-time default
 - **WHEN** the developer saves the project
 - **THEN** the save writes the original outer line and any declared scale line for the axis
 

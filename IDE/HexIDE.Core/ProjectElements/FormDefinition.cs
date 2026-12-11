@@ -363,6 +363,9 @@ public partial class FormDefinition : INotifyPropertyChanged
     /// <summary>Source lines for outer axes without client measurements, and the scale lines on those axes (#6736).</summary>
     public (string? Left, string? Top, string? Width, string? Height, string? ScaleWidth, string? ScaleHeight) HeldOuterLines { get; set; }
 
+    /// <summary>The source condition that prevented derivation of a client rectangle for held outer lines (#6736).</summary>
+    public string? OuterSizeUnmeasuredReason { get; set; }
+
     /// <summary>Whether an axis left unset at load still has its original value. Undo can set that default explicitly (#6736).</summary>
     public bool IsOuterAxisUntouched(PropertyClass<double> axis)
     {
@@ -423,6 +426,7 @@ public partial class FormDefinition : INotifyPropertyChanged
         LoadedCompanionBlobCount = fresh.LoadedCompanionBlobCount;
         OuterRect = fresh.OuterRect;
         HeldOuterLines = fresh.HeldOuterLines;
+        OuterSizeUnmeasuredReason = fresh.OuterSizeUnmeasuredReason;
         HasOuterRectangleOnDisk = fresh.HasOuterRectangleOnDisk;
         Scale = fresh.Scale;
 

@@ -1036,6 +1036,11 @@ public class VBLoader
         return null;
     }
 
+    private static string? UnknownClientSize(FormDefinition form) =>
+        form.RootVBTypeName == "VB.Form" && (form.HeldOuterLines.Width is not null || form.HeldOuterLines.Height is not null)
+            ? $"HexIDE can't size {form.Name} from its outer window lines: VB6 hasn't been measured with {form.OuterSizeUnmeasuredReason ?? "these window size lines"} (#6736)."
+            : null;
+
     /// <summary>
     /// A form holding a control HexIDE cannot create, or a data-bound control, is refused before placement (#857, #859).
     /// Left out, the control made the form a different program: code naming it read Empty, was told the name was not defined, or skipped a call
@@ -1045,6 +1050,8 @@ public class VBLoader
     private static void RefuseUnsupportedControls(FormDefinition element, ICollection<string> runtimeBlocks)
     {
         var lines = new List<(string Text, UserControlExpansion.Refusal? Expansion)>();
+        if (UnknownClientSize(element) is { } sizeRefusal)
+            lines.Add((sizeRefusal, null));
         var carried = element.Components.SelectMany(component =>
         {
             var blocked = component.GetPropertyOrDefault(FormDeserializer.OverLimitUserControlBlocksProperty);
