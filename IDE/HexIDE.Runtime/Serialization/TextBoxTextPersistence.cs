@@ -31,6 +31,10 @@ internal static class TextBoxTextPersistence
             : null;
     }
 
+    // A decoded value that would be quoted cannot put a NUL in the designer text (#6750).
+    internal static bool CanSaveDecodedText(string text, bool multiLine) =>
+        !text.Contains('\0') || Encode(text, multiLine) is not null;
+
     internal static byte[]? Encode(string text, bool multiLine)
     {
         if (text.Length == 0 || text.Length > ushort.MaxValue || !Ascii.IsValid(text)

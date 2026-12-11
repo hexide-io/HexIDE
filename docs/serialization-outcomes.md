@@ -45,12 +45,18 @@ shortcuts) is the canonical example: the form still opens perfectly in HexIDE.
 | A repeated modelled property with at least one readable line and an unreadable line matching #4317's refusal shapes | Logs each refused line and keeps the last readable value. The form remains editable. | Requires Save As and leaves the source bytes and modification time unchanged. A rewritten designer header contains the readable value. A `VB.MDIForm` writes its original designer header, including refused lines (#5313). |
 | A string or `Tag` value that is a whole `.frx` citation HexIDE can't decode ([#6731](https://github.com/hexide-io/HexIDE/issues/6731)) | Leaves the property unset. The run refuses at form load and names the control, property and #6731. A Dropdown List ignores its saved `Text` at run time. | The existing binary save gate refuses Save and Save As when it holds the form unsaveable. |
 | A TextBox `Text` companion record over 65,535 characters ([#6724](https://github.com/hexide-io/HexIDE/issues/6724)) | Leaves `Text` unset, as for any citation HexIDE can't decode ([#6731](https://github.com/hexide-io/HexIDE/issues/6731)). The run refuses at form load. | The faithful-save guard refuses Save and Save As, leaving the original files unchanged. VB6 rejects raw line breaks inside quoted values ([oracle PR #6686](https://github.com/hexide-io/HexIDE/pull/6686)). |
+| A TextBox `Text` companion record whose decoded text would save quoted with a NUL ([#6750](https://github.com/hexide-io/HexIDE/issues/6750)) | Leaves `Text` unset. The run refuses at form load under the same unreadable-citation rule. | The faithful-save guard refuses Save and Save As, leaving the original files unchanged. |
 
-The unreadable-citation rule uses the existing binary save gate. A Label's whole dollar-prefixed `Caption`
-citation loads printable ASCII, CR and LF within the codec's 65,535-byte limit. Saves cite a record for a supported
-caption holding CR or LF or at least 131 characters, and quote a short printable caption. Other dollar-prefixed
-Label `Caption` records and dollar-prefixed `Tag` values log an invalid value and carry the original line and
-record. [#6687](https://github.com/hexide-io/HexIDE/issues/6687), [oracle PR #6699](https://github.com/hexide-io/HexIDE/pull/6699)
+Whole dollar-prefixed citations load as text for captions on forms, Labels, CommandButtons, Frames, CheckBoxes
+and OptionButtons, modelled tooltips, tags outside menus, and editable ComboBox text. The ASCII record must
+decode and the text must save as a record or quote without a NUL. Saves cite a record for encodable values
+holding CR or LF or at least 131 characters, and quote short values. Unreadable dollar-prefixed `Caption` and
+`Tag` values log an invalid value and carry the original line and record. Unreadable tooltips, ComboBox text
+and plain citations on these properties leave the property unset and use the existing binary save gate.
+VB6's saves ground the encoding for the measured owners and values. HexIDE applies the same encoding to
+the other supported owners, line-break combinations and in-range ASCII control characters.
+[#6687](https://github.com/hexide-io/HexIDE/issues/6687), [oracle PR #6699](https://github.com/hexide-io/HexIDE/pull/6699),
+[oracle PR #6747](https://github.com/hexide-io/HexIDE/pull/6747)
 
 The Dropdown List exception follows the measured handling of saved `Text`.
 [ComboBox text oracle](vb6-fidelity-oracle/a-comboboxs-text-at-each-style-from-code.md)

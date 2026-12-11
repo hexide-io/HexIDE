@@ -380,6 +380,8 @@ A `VB.TextBox` SHALL load up to 65,535 characters of ASCII `Text` from a compani
 length accounts for all of it: a one-byte length, `FF` and a two-byte length, or, after `$`, a four-byte
 length, little-endian. A longer or otherwise unreadable record SHALL leave `Text` unset and keep the form
 unsaveable, including on Save As ([#6724](https://github.com/hexide-io/HexIDE/issues/6724)).
+The reader SHALL also leave `Text` unset and keep the form unsaveable when saving the decoded value
+would write a NUL into the designer text ([#6750](https://github.com/hexide-io/HexIDE/issues/6750)).
 
 Saves of ASCII text up to 65,535 bytes SHALL follow the forms measured in
 [#5843](https://github.com/hexide-io/HexIDE/issues/5843) and
@@ -404,32 +406,43 @@ Saves of ASCII text up to 65,535 bytes SHALL follow the forms measured in
 - **WHEN** a run loads a form whose TextBox cites a companion record HexIDE cannot decode
 - **THEN** form loading refuses and names the TextBox, its `Text` property and [#6731](https://github.com/hexide-io/HexIDE/issues/6731)
 
-### Requirement: Label captions in a form companion
+### Requirement: Captions, tags, tooltips and ComboBox text in a form companion
 
-A `VB.Label` SHALL load `Caption` from a whole dollar-prefixed citation whose record contains a
-four-byte little-endian length and exactly that many bytes of printable ASCII (`20` through `7E`), CR or LF,
-up to 65,535 bytes. Saves SHALL use the single-line TextBox encoding for supported captions. Captions in
-the model with other characters keep the quoted save path.
-[Oracle PR #6699](https://github.com/hexide-io/HexIDE/pull/6699), [oracle PR #6686](https://github.com/hexide-io/HexIDE/pull/6686)
+Whole dollar-prefixed citations for `Caption` on forms, Labels, CommandButtons, Frames, CheckBoxes and
+OptionButtons, modelled `ToolTipText`, non-menu `Tag` and editable ComboBox `Text` SHALL load up to
+65,535 bytes of ASCII text when the record is well-formed and the text can be saved without quoting a NUL.
+Saves SHALL use the single-line TextBox encoding for these strings.
+
+#### Scenario: Loading text stored in a companion
+- **WHEN** a supported property cites a whole dollar-prefixed record with a four-byte little-endian length and exactly that many supported ASCII bytes
+- **THEN** the property holds the decoded text. [Oracle PR #6699](https://github.com/hexide-io/HexIDE/pull/6699), [oracle PR #6747](https://github.com/hexide-io/HexIDE/pull/6747)
 
 #### Scenario: Round-tripping a cited line break
-- **WHEN** a Label's dollar-prefixed record holds printable ASCII with CR LF, LF alone or CR alone
-- **THEN** the Label's `Caption` holds the decoded text, including the line break
+- **WHEN** a supported property's dollar-prefixed record holds ASCII with CR LF, LF alone or CR alone
+- **THEN** the property holds the decoded text, including the line break
 - **AND** the save writes a dollar-prefixed citation and a four-byte length followed by the original text bytes
 
-#### Scenario: Saving a single-line caption at the threshold
-- **WHEN** a Label caption has 131 or more printable ASCII characters and fits the supported range
+#### Scenario: Saving a single-line value at the threshold
+- **WHEN** a supported string value has 131 or more ASCII characters and fits the supported range
 - **THEN** the save writes a dollar-prefixed citation and a four-byte length followed by the text bytes
-- **WHEN** the caption has 130 characters of printable ASCII
+- **WHEN** the value has 130 ASCII characters with neither CR nor LF
 - **THEN** the save quotes it in the form
 
-#### Scenario: A short cited caption saves quoted
-- **WHEN** a Label loads a dollar-prefixed record holding `abcd`
-- **THEN** the Label's `Caption` holds `abcd` and the save writes it quoted in the form with no record for it
+#### Scenario: A short cited value saves quoted
+- **WHEN** a supported property loads a dollar-prefixed record holding `abcd`
+- **THEN** the property holds `abcd` and the save writes it quoted in the form with no record for it
 
-#### Scenario: An unsupported dollar-prefixed record is carried
-- **WHEN** a Label's dollar-prefixed citation names a record with an invalid length, a non-ASCII byte or an ASCII control character other than CR or LF
-- **THEN** the reader logs an invalid value, leaves `Caption` unset and carries the raw line and its record through save
+#### Scenario: Accepting a decoded record that can be saved
+- **WHEN** the writer can encode the decoded ASCII text as a companion record or quote it with no NUL
+- **THEN** the reader loads the text
+- **WHEN** the record cannot be decoded or when quoting the decoded text would write a NUL
+- **THEN** a dollar-prefixed `Caption` or `Tag` stays unset and its line and record are carried through save
+- **AND** an unreadable `ToolTipText` or ComboBox `Text` stays unset and keeps the form unsaveable
+
+#### Scenario: A cited Dropdown List's Text
+- **WHEN** a ComboBox with `Style = 2` cites a companion record for its `Text`
+- **THEN** `Text` stays unset and the form is unsaveable, even when the style line follows the citation
+- **AND** the running Dropdown List ignores the saved `Text`, as for quoted text in [#926](https://github.com/hexide-io/HexIDE/issues/926)
 
 ### Requirement: A save SHALL NOT be able to destroy the previous version
 Writing a file SHALL be arranged so that the previous content survives intact until the new content is

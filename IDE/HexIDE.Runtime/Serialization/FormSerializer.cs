@@ -525,14 +525,12 @@ public class FormSerializer
                         }
                     }
 
-                    // VB6 uses the same rule for a Label's Caption (oracle PR #6699). Keep unmeasured characters
-                    // on the quoted path so this writer does not create a record the reader will leave unset (#6687).
-                    if (prop == VBProperties.CaptionProperty && instance.BaseClass is LabelComponentClass
-                        && boxedValue is string caption
-                        && FormDeserializer.HasSupportedLabelCaptionCharacters(caption)
-                        && TextBoxTextPersistence.Encode(caption, multiLine: false) is { } captionRecord)
+                    // VB6 uses the same rule for a Label's Caption (oracle PR #6699).
+                    // Oracle PR #6747 measured it for other captions, tooltips, tags and ComboBox text.
+                    if (boxedValue is string companionText && FormDeserializer.IsSingleLineCompanionText(instance.BaseClass, prop)
+                        && TextBoxTextPersistence.Encode(companionText, multiLine: false) is { } textRecord)
                     {
-                        vb.WriteRawProperty(prop.Name, "$" + citations.Cite(captionRecord));
+                        vb.WriteRawProperty(prop.Name, "$" + citations.Cite(textRecord));
                         continue;
                     }
 
