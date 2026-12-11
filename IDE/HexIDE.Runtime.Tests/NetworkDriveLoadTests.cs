@@ -10,6 +10,7 @@ namespace HexIDE.Runtime.Tests;
 /// network drives, and every attribute the walk reads is recorded, so nothing here reaches a network, and a read on a
 /// network drive shows in the record.
 /// </summary>
+[Collection<LocalPathSeamCollection>]
 public sealed class NetworkDriveLoadTests : IDisposable
 {
     private readonly Func<string, DriveType> _driveTypeOf = LocalPath.DriveTypeOf;
