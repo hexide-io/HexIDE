@@ -64,7 +64,7 @@ and a ComboBox's `Text`, and the `Caption` of a form, a CommandButton, a Frame, 
 
 **In HexIDE,** since #6765, every property measured on this page is read and written by this rule. The "In HexIDE" lines of
 [the section below](#other-controls-captions-tag-tooltiptext-and-combobox-text-at-131-characters-2026-12-10-6687-ide-sp6)
-say how, read at main `ad8c4403d`.
+say how, read at main `83425b552`.
 
 ## Other controls' captions, Tag, ToolTipText and ComboBox Text at 131 characters (2026-12-10, #6687, IDE, SP6)
 
@@ -119,16 +119,28 @@ then the text, and each quoted value of 130 or 131 characters was that many `A`.
   [VB6 on Windows set to code page 65001](vb6-on-windows-set-to-code-page-65001.md);
 - what a run reads back.
 
-**In HexIDE,** read at main `ad8c4403d`, not run. #6765 and #6774 were tested and live-checked before they merged.
+**In HexIDE,** read at main `83425b552`, not run. #6765, #6774 and #6783 were tested and live-checked before they merged.
 - **Each property measured here is read from a `$` record and written by this rule:** `Caption` on a form, a Label, a
   CommandButton, a Frame, a CheckBox and an OptionButton; `ToolTipText`; `Tag` on anything but a menu; and a ComboBox's
-  `Text`, unless its own lines make it a Dropdown List (`IDE/HexIDE.Runtime/Serialization/FormDeserializer.cs:732-747`,
-  `:1381-1387`; `IDE/HexIDE.Runtime/Serialization/FormSerializer.cs:537-544`).
+  `Text`, unless its own lines make it a Dropdown List (`IDE/HexIDE.Runtime/Serialization/FormDeserializer.cs:749-774`,
+  `:1414-1420`; `IDE/HexIDE.Runtime/Serialization/FormSerializer.cs:537-544`).
 - **A record loads only where its text can be saved again:** the writer would put it back in a record, or it holds no
-  NUL (`IDE/HexIDE.Runtime/Serialization/TextBoxTextPersistence.cs:35-36`, #6750).
-- **A record that fails that, or that HexIDE can't decode,** such as text outside ASCII, keeps its old path. A `$`
-  `Caption` or `Tag` is carried as a raw line with its record. Any other property is left unset and the form held
-  unsaveable (#6731).
+  NUL (`IDE/HexIDE.Runtime/Serialization/TextBoxTextPersistence.cs:47-48`, #6750).
+- **A record that fails that, or that HexIDE can't decode,** such as text outside ASCII, leaves the property unset. A `$`
+  `Caption` or `Tag` is carried as a raw line with its record, so the form still saves byte for byte. Any other property
+  holds the form unsaveable (#6731).
+- **A run refuses such a property rather than run without it** (#6783). A `Caption` or a ComboBox's `Text` stops the run
+  at form load. `Tag` and `ToolTipText` stop it when the program reads them, and `ToolTipText` also when its tip would
+  show; an assignment first clears the refusal. A Dropdown List ignores its saved `Text`, as VB6 does in
+  [a ComboBox's Text at each style](a-comboboxs-text-at-each-style-from-code.md). Each refusal names the control, the
+  property and the cause: HexIDE doesn't read that property from a record, the `.frx` has no record at that offset, the
+  record is malformed, its text is over 65,535 characters, its text is outside ASCII (#6771), or it holds a NUL HexIDE
+  can't save (`IDE/HexIDE.Runtime/Serialization/FormDeserializer.cs:755-791`, `:912-924`;
+  `IDE/HexIDE.Runtime/Serialization/TextBoxTextPersistence.cs:16-43`; `IDE/HexIDE.Runtime/VBLoader.cs:1084-1095`;
+  `IDE/HexIDE.Runtime/BuiltinControls/AttachedProperties.cs:21-60`;
+  `IDE/HexIDE.Runtime/AvaloniaInterop/AvaloniaInteroperability.cs:420`, `:596`).
+- **Before #6783,** a carried `$` `Caption` or `Tag` ran with the property unset. Every other such property, a Dropdown
+  List's `Text` aside, stopped the run at load without naming the cause.
 - **Reasoned, not measured:** the same rule for `ToolTipText` and `Tag` on other controls, for a line break in a
   form's, a CheckBox's or an OptionButton's `Caption`, and for a TAB or another control character.
 - **A value the writer would quote, holding a CR, an LF or a NUL, refuses the save** (#6774). Save, Save As, project
