@@ -63,7 +63,7 @@ public class OutlineToolViewModelTests
         OutlineToolViewModel.FindAt(roots, new Position(4, 0)).Should().BeNull();
     }
 
-    [Vb6Format]
+    [StandInProjectFormat]
     [AvaloniaTheory]
     [InlineData("Command1", false)]
     [InlineData("command1", false)]
@@ -97,7 +97,7 @@ public class OutlineToolViewModelTests
         editor.ProcedureNames.Should().NotContain(name, "the Procedure box and Outline recognise the same control");
     }
 
-    [Vb6Format]
+    [StandInProjectFormat]
     [AvaloniaTheory]
     [InlineData(SymbolKind.Property, 0, 0)]
     [InlineData(SymbolKind.Method, 0, 0)]
@@ -121,7 +121,7 @@ public class OutlineToolViewModelTests
         service.DidNotReceive().EditForm(Arg.Any<FormDefinition>(), Arg.Any<ComponentInstance>());
     }
 
-    [Vb6Format]
+    [StandInProjectFormat]
     [AvaloniaTheory]
     [InlineData(SymbolKind.Method, null)]
     [InlineData(SymbolKind.Property, ModuleKind.ClassModule)]
@@ -165,7 +165,7 @@ public class OutlineToolViewModelTests
         return outline;
     }
 
-    [Vb6Format]
+    [StandInProjectFormat]
     [AvaloniaFact]
     public async Task OpenDiagnostics_FillsProcedureListAndOutlineWithoutSendingChanges()
     {
@@ -195,7 +195,7 @@ public class OutlineToolViewModelTests
         outline.Roots.Select(n => n.Name).Should().Equal("Run");
     }
 
-    [Vb6Format]
+    [StandInProjectFormat]
     [AvaloniaFact]
     public async Task Refresh_FlushesUnsentEditBeforeSymbolsAndDoesNotResendIt()
     {
@@ -232,7 +232,7 @@ public class OutlineToolViewModelTests
             : editor.Initialize(form ?? StandInForms.CreateForm());
     }
 
-    [Vb6Format]
+    [StandInProjectFormat]
     [AvaloniaFact]
     public async Task ActiveDocument_RefreshesFollowsCaretNavigatesAndClears()
     {
