@@ -62,14 +62,9 @@ Each form was twips, with no Font block. Each `$` record read was a four-byte le
 **Measured since,** in [the section below](#other-controls-captions-tag-tooltiptext-and-combobox-text-at-131-characters-2026-12-10-6687-ide-sp6): the threshold, and a CR or an LF alone, in `Tag`, `ToolTipText`
 and a ComboBox's `Text`, and the `Caption` of a form, a CommandButton, a Frame, a CheckBox and an OptionButton.
 
-**In HexIDE,** read at main `b7bdfcc91`, not run:
-- **Only a TextBox's `Text` decodes a record** (`IDE/HexIDE.Runtime/Serialization/FormDeserializer.cs:656-669`).
-- **A cited `Caption` is refused** (`:648-653`), since it doesn't start with a quote. It's logged, left unset and
-  carried as a raw line with its record (`:918-937`). So such a Label loads with no caption, and a save puts the
-  citation and record back.
-- **How a cited `Tag`, `ToolTipText` or ComboBox `Text` loads** wasn't traced.
-- **A string property set with a line break, or 131 characters or more,** is written quoted, a line break included,
-  except a TextBox's `Text` (#6683). That's #6687.
+**In HexIDE,** since #6765, every property measured on this page is read and written by this rule. The "In HexIDE" lines of
+[the section below](#other-controls-captions-tag-tooltiptext-and-combobox-text-at-131-characters-2026-12-10-6687-ide-sp6)
+say how, read at main `15ede404a`.
 
 ## Other controls' captions, Tag, ToolTipText and ComboBox Text at 131 characters (2026-12-10, #6687, IDE, SP6)
 
@@ -124,13 +119,17 @@ then the text, and each quoted value of 130 or 131 characters was that many `A`.
   [VB6 on Windows set to code page 65001](vb6-on-windows-set-to-code-page-65001.md);
 - what a run reads back.
 
-**In HexIDE,** read at main `e548ae7c5`, not run:
-- **Only a TextBox's `Text` is read from a `$` record and written by this rule.** #6687's next run, queued, adds a
-  Label's `Caption` only.
-- **A `$` citation on any other `Caption`, or on `Tag`,** is logged as an invalid value and carried as a raw line with
-  its record (`IDE/HexIDE.Runtime/Serialization/FormDeserializer.cs:724-728`, `:867-871`). It loads blank and saves back
-  as read.
-- **A `$` citation on `ToolTipText` or a ComboBox's `Text`** is left unset, the form is held unsaveable, and the run
-  refuses (`:730-746`, #6731).
-- **Any of them set in HexIDE with a line break, or 131 characters or more,** is written quoted, the line break included.
-  That's #6687.
+**In HexIDE,** read at main `15ede404a`, not run. #6765 was tested and live-checked at its head.
+- **Each property measured here is read from a `$` record and written by this rule:** `Caption` on a form, a Label, a
+  CommandButton, a Frame, a CheckBox and an OptionButton; `ToolTipText`; `Tag` on anything but a menu; and a ComboBox's
+  `Text`, unless its own lines make it a Dropdown List (`IDE/HexIDE.Runtime/Serialization/FormDeserializer.cs:732-747`,
+  `:1381-1387`; `IDE/HexIDE.Runtime/Serialization/FormSerializer.cs:528-535`).
+- **A record loads only where its text can be saved again:** the writer would put it back in a record, or it holds no
+  NUL (`IDE/HexIDE.Runtime/Serialization/TextBoxTextPersistence.cs:35-36`, #6750).
+- **A record that fails that, or that HexIDE can't decode,** such as text outside ASCII, keeps its old path. A `$`
+  `Caption` or `Tag` is carried as a raw line with its record. Any other property is left unset and the form held
+  unsaveable (#6731).
+- **Reasoned, not measured:** the same rule for `ToolTipText` and `Tag` on other controls, for a line break in a
+  form's, a CheckBox's or an OptionButton's `Caption`, and for a TAB or another control character.
+- **A value the writer still quotes, holding a line break or a NUL, is written raw.** That covers text outside ASCII
+  (#6771), a menu's `Caption`, and a short text holding a NUL. That's #6687.
