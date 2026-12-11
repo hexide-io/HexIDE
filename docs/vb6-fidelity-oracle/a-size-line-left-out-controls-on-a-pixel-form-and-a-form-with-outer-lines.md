@@ -353,9 +353,13 @@ columns take each saved value from that window.
 - `MDIChild = -1`;
 - a run.
 
-**In HexIDE,** read at main `e548ae7c5`, not run:
-- **#6229's gate** (`IDE/HexIDE.Runtime/Serialization/FormDeserializer.cs:972-976`) derives the client rectangle for
-  z7's frame only. It refuses `BorderStyle` 0, 1, 3, 4 and 5, an empty `Caption`, a menu and a `ClientWidth` line. So
-  f0 to f9 all keep the offsets, and lose their size on a save (#6736).
-- **#6736's first slice,** queued, writes those outer lines back as read. Its second is to refuse a run of such a form.
-  For f0 to f7 and f9, these rows give the frame instead, each frame but f9's at two windows.
+**In HexIDE,** read at main `fb40d7a88`, not run:
+- **#6736 derives each frame measured here** (`IDE/HexIDE.Runtime/Serialization/FormDeserializer.cs:1448-1539`). A twips
+  `VB.Form` with outer lines and no `Client` line rounds each outer edge to a whole pixel, then takes off the frame its
+  `BorderStyle`, `Caption` and `ControlBox` pick (`:1499-1506`). That gives f0 to f7 and f9, and g0 to g7, as VB6 saved
+  them. An untitled form's save leaves out `Caption`, as f6 and f7 did.
+- **A form outside those frames keeps its outer lines as read,** and writes them back while its size is untouched
+  (#6752). A run of one stops at load, naming the form and why: "HexIDE can't size Form1 from its outer window lines:
+  VB6 hasn't been measured with a menu (#6736)." (`IDE/HexIDE.Runtime/VBLoader.cs:1039-1042`). That covers a menu (f8),
+  `ClientHeight` without `ClientWidth`, a lone `ClientWidth` outside z7's frame, and a fixed frame or `BorderStyle = 5`
+  with an empty `Caption` or `ControlBox = 0`. An `MDIChild = -1` form keeps #5313's refusal of a run.
