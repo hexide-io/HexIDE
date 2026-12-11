@@ -401,11 +401,12 @@ public class DockFactoryTests
     [InlineData("properties", true)]
     public void ReopenedTool_HasVisibleBoundsInItsLastColumn(string key, bool resized)
     {
-        // #895: tree membership alone missed a pane that reopened with zero bounds.
+        // #895: tree membership alone missed a pane that reopened with zero bounds. The bounds are the dock's, so the toolbox
+        // needs no controls in it (#3663).
         Avalonia.Application.Current!.Styles.Add(new Avalonia.Themes.Simple.SimpleTheme());
         Avalonia.Application.Current.Styles.Add(new Dock.Avalonia.Themes.Simple.DockSimpleTheme());
         var toolbox = new ToolBoxToolViewModel(Substitute.For<IDocumentDockService>(),
-            InBoxRegistry.Create(), Substitute.For<ILocalizationService>());
+            new ComponentRegistry(), Substitute.For<ILocalizationService>());
         var (factory, _) = CreateFactory(toolbox: toolbox);
         var root = factory.CreateLayout();
         factory.InitLayout(root);
