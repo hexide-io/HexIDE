@@ -139,6 +139,17 @@
     <Exec Command="dotnet &quot;$(AddinPacker)&quot; pack --src &quot;$(MSBuildProjectDirectory)/../HexIDE.AIChat/bin/$(Configuration)/net11.0&quot; --out &quot;$(OutDir)addins/com.hexide.aichat&quot; --trust &quot;$(AddinTrustDir)&quot; @(_AIChatPackArgument->'&quot;%(Identity)&quot;', ' ')" />
   </Target>
 
+  <!-- The Basic provider as the package hexide.basic (#6392, 3.1.6b), with its pack.args, as AI Chat is packed above. Its entry
+       is HexIDE.Runtime.dll, and the two libraries only it brings come along by its pack.args' include lines. Packed from this
+       project's own output, which holds HexIDE.Runtime and those libraries: a library's own bin holds no package it depends
+       on. A build that composes the provider too lists the package and leaves it (3.1.6a). -->
+  <Target Name="PackBasicProvider" AfterTargets="Build" Condition="'$(TargetFramework)' != '' and Exists('$(AddinTrustDir)/firstparty.key')">
+    <ReadLinesFromFile File="$(MSBuildProjectDirectory)/../HexIDE.Runtime/pack.args">
+      <Output TaskParameter="Lines" ItemName="_BasicProviderPackArgument" />
+    </ReadLinesFromFile>
+    <Exec Command="dotnet &quot;$(AddinPacker)&quot; pack --src &quot;$(OutDir).&quot; --out &quot;$(OutDir)addins/hexide.basic&quot; --trust &quot;$(AddinTrustDir)&quot; @(_BasicProviderPackArgument->'&quot;%(Identity)&quot;', ' ')" />
+  </Target>
+
   <Target Name="PackTestAddin" AfterTargets="Build" Condition="'$(TargetFramework)' != '' and '$(Configuration)' == 'Debug' and Exists('$(AddinTrustDir)/firstparty.key')">
     <Exec Command="dotnet &quot;$(AddinPacker)&quot; pack --src &quot;$(MSBuildProjectDirectory)/../HexIDE.TestAddin/bin/$(Configuration)/net11.0&quot; --out &quot;$(OutDir)addins/com.hexide.testaddin&quot; --id com.hexide.testaddin --title TestAddin --description &quot;Phase 4 verification add-in&quot; --version 4.0.0 --author HexIDE --capability project.read --capability ui.contribute --entry HexIDE.TestAddin.dll --logo logo.png --trust &quot;$(AddinTrustDir)&quot;" />
   </Target>

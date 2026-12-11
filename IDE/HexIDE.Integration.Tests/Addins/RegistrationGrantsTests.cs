@@ -105,14 +105,18 @@ public partial class RegistrationGrantsTests
     }
 
     [Fact]
-    public void Only_the_composed_provider_holds_its_grant()
+    public void Only_the_provider_composed_or_signed_first_party_holds_its_grant()
     {
         var composed = new AddinOrigin(RegistrationGrants.BasicProvider, "HexIDE.Basic") { IsComposed = true };
         RegistrationGrants.For(composed).Should().NotBeNull();
+        // The provider as the package the first-party key signed holds the grant's second row (#6392).
+        var signed = new AddinOrigin(RegistrationGrants.BasicProvider, "HexIDE.Basic", IsFirstParty: true);
+        RegistrationGrants.For(signed).Should().NotBeNull();
 
-        // A package that names itself after the provider, signed or not, is not the provider.
+        // A package that names itself after the provider without the first-party signature is not the provider, nor is an
+        // unsigned developer build of either.
         RegistrationGrants.For(new AddinOrigin(RegistrationGrants.BasicProvider, "HexIDE.Basic")).Should().BeNull();
-        RegistrationGrants.For(new AddinOrigin(RegistrationGrants.BasicProvider, "HexIDE.Basic", IsFirstParty: true)).Should().BeNull();
+        RegistrationGrants.For(signed with { IsDeveloperUnsigned = true }).Should().BeNull();
         RegistrationGrants.For(composed with { IsDeveloperUnsigned = true }).Should().BeNull();
         RegistrationGrants.For(new AddinOrigin("someone.else", "Someone") { IsComposed = true }).Should().BeNull();
     }

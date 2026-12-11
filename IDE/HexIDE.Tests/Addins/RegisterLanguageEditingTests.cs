@@ -120,13 +120,12 @@ public sealed class RegisterLanguageEditingTests
     }
 
     // The grant's name alone isn't enough: a package naming itself hexide.basic is neither composed nor signed first-party, and
-    // a developer-unsigned one is refused whatever else it claims. The table's grant is the composed provider's, so a
-    // first-party-signed hexide.basic is refused too until 3.1.6 grants that origin (#3411).
+    // a developer-unsigned one is refused whatever else it claims. A first-party-signed hexide.basic holds the grant's second
+    // row since 3.1.6 (#6392), so it isn't among these.
     [Theory]
     [InlineData(false, false, false)]
     [InlineData(true, false, true)]
     [InlineData(false, true, true)]
-    [InlineData(false, true, false)]
     public void A_package_naming_itself_the_Basic_provider_is_refused(bool composed, bool firstParty, bool developerUnsigned)
     {
         var editing = new AddinLanguageEditingService();

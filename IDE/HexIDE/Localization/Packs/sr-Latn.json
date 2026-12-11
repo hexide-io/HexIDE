@@ -1238,6 +1238,8 @@
     "Str.Addins.Incompatible": "Nije moguće učitati dodatak: potrebna šema {0}, najmanja verzija HexIDE-a {1}; ova verzija podržava šemu {2}, HexIDE {3}. Zahtev za šemu ili verziju nije podržan ili nije važeći.",
     "Str.Addins.DuplicateId": "Nije moguće učitati dodatak: identifikator „{0}” već koristi fascikla paketa „{1}”.",
     "Str.Addins.ReservedId": "Nije moguće učitati dodatak: identifikator „{0}” je rezervisan za sopstvene dodatke programa HexIDE.",
+    "Str.Addins.ComposedHoldsId": "Nije učitano iz svog paketa: „{0}” je ugrađen u ovu verziju HexIDE-a.",
+    "Str.Addins.SharedEntryName": "Nije moguće učitati dodatak: naziv ulaznog sklopa „{0}” je rezervisan za sopstvene sklopove programa HexIDE.",
     "Str.Addins.ChangedAfterVerification": "Nije moguće učitati dodatak: paket na disku je promenjen nakon provere.",
     "Str.ScrollBar.LineUp": "Red nagore",
     "Str.ScrollBar.PageUp": "Stranica nagore",

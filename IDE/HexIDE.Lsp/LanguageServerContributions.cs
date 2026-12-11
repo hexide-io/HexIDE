@@ -84,6 +84,13 @@ public sealed class LanguageServerContributions(
     public IReadOnlyDictionary<string, LanguageServerOverlay> Overlays { get; init; } =
         new Dictionary<string, LanguageServerOverlay>(StringComparer.Ordinal);
 
+    /// <summary>
+    /// The entries of the servers HexIDE bundles, as the host builds them (#6392). The holder of a reserved id names its
+    /// server by the id alone, and is given this entry: the binary is the host's until 3.3, so the host says how it launches.
+    /// Asked on each such registration, so an installation without the server answers then, as it would have at startup.
+    /// </summary>
+    public Func<IReadOnlyList<LanguageServerEntry>> BundledEntries { get; init; } = static () => [];
+
     /// <summary>Who registers the server under each reserved id, by id, as the waiting note names them.</summary>
     public IReadOnlyDictionary<string, string> ReservedOwners { get; init; } =
         new Dictionary<string, string>(StringComparer.Ordinal);
@@ -130,6 +137,15 @@ public sealed class LanguageServerContributions(
                 nameof(server));
 
         var entry = server.Entry;
+
+        // The server its grant reserves, completed with the host's own entry (#6392). The grant check refused an entry that
+        // gave anything but the id, so nothing of the holder's is merged into it.
+        if (holdsReservedId && entry.Id is { } bundledId)
+        {
+            entry = BundledEntries().FirstOrDefault(candidate => string.Equals(candidate.Id, bundledId, StringComparison.Ordinal))
+                ?? throw new InvalidOperationException($"The server HexIDE bundles as '{bundledId}' isn't in this installation.");
+            server = server with { Entry = entry };
+        }
         var problems = new List<LanguageServerConfigProblem>();
 
         // The server under a reserved id, from the owner its grant reserves it for (#6215). The configuration replacing it is
@@ -425,6 +441,12 @@ public sealed class AddinServerConnection : IAddinServerConnection, IAsyncDispos
     }
 
     public string Id => _contribution.Id;
+
+    /// <summary>
+    /// Its name for people, from the entry as registered. For a bundled id that is the host's entry, which the holder names by
+    /// its id alone (#6392).
+    /// </summary>
+    public string DisplayName => _contribution.DisplayName;
 
     public bool IsRunning => _contribution.Client is { IsRunning: true };
 

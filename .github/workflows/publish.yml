@@ -185,15 +185,26 @@ jobs:
       - uses: actions/setup-dotnet@v6
         with:
           dotnet-version: '11.0.x'
-      # As the Desktop publish used to build it for packing: Release, with no runtime identifier, stamped with the commit.
+      # As the Desktop publish used to build them for packing: Release, with no runtime identifier, stamped with the commit.
       - name: Build AI Chat
         shell: bash
         run: dotnet build IDE/HexIDE.AIChat -f net11.0 -c Release -p:SourceRevisionId="$(git rev-parse --short HEAD)"
+      # One folder per add-in, named for the project, which the signing job packs each from. The Basic provider, packed as
+      # hexide.basic (#6392), is published rather than built: a library's build output holds none of the packages it uses,
+      # and its package carries two of them.
+      - name: Stage the unsigned add-ins
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p "$RUNNER_TEMP/addins-unsigned/HexIDE.AIChat"
+          cp -R IDE/HexIDE.AIChat/bin/Release/net11.0/. "$RUNNER_TEMP/addins-unsigned/HexIDE.AIChat/"
+          dotnet publish IDE/HexIDE.Runtime -f net11.0 -c Release -p:SourceRevisionId="$(git rev-parse --short HEAD)" \
+            -o "$RUNNER_TEMP/addins-unsigned/HexIDE.Runtime"
       - id: upload
         uses: actions/upload-artifact@v7
         with:
           name: addins-unsigned
-          path: IDE/HexIDE.AIChat/bin/Release/net11.0/
+          path: ${{ runner.temp }}/addins-unsigned/
           if-no-files-found: error
           retention-days: 1
 
@@ -227,6 +238,7 @@ jobs:
           sparse-checkout: |
             /IDE/HexIDE.AddinPacker/firstparty/
             /IDE/HexIDE.AIChat/pack.args
+            /IDE/HexIDE.Runtime/pack.args
           sparse-checkout-cone-mode: false
       - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
@@ -236,7 +248,7 @@ jobs:
         with:
           artifact-ids: ${{ needs.addins.outputs.artifact-id }}
           path: ${{ runner.temp }}/addins-unsigned
-      - name: Sign AI Chat
+      - name: Sign the first-party add-ins
         id: sign
         shell: bash
         env:
@@ -244,8 +256,8 @@ jobs:
         run: |
           set -euo pipefail
           if [ -z "$HEXIDE_FIRSTPARTY_KEY" ]; then
-            # A release from this repository without AI Chat would be a mistake, such as a secret set under another
-            # name. A fork may have no key, and its release goes out without first-party add-ins, as before.
+            # A release from this repository without AI Chat and the Basic provider would be a mistake, such as a secret set
+            # under another name. A fork may have no key, and its release goes out without first-party add-ins, as before.
             if [ "$GITHUB_REPOSITORY" = hexide-io/HexIDE ]; then
               echo "::error::the addin-signing environment has no HEXIDE_FIRSTPARTY_KEY, so this release would ship without its first-party add-ins"
               exit 1
@@ -260,17 +272,26 @@ jobs:
           # ReleaseBuildTests packs from a folder laid out by this line, so a file pack starts to need fails there (#5893).
           cp IDE/HexIDE.AddinPacker/firstparty/{intermediate,publisher}.{json,sig} IDE/HexIDE.AddinPacker/firstparty/hexide-root.pub "$trust/"
           printf '%s' "$HEXIDE_FIRSTPARTY_KEY" > "$trust/firstparty.key"
-          # One argument per line, read as HexIDE.Desktop.csproj reads them. The paths go first, and the packer takes
-          # the first value of a repeated option.
-          args=()
-          while IFS= read -r line || [ -n "$line" ]; do
-            line=${line%$'\r'}
-            if [ -n "$line" ]; then args+=("$line"); fi
-          done < IDE/HexIDE.AIChat/pack.args
           packer="$RUNNER_TEMP/addin-packer/HexIDE.AddinPacker"
           chmod +x "$packer"   # an artifact doesn't keep the execute bit
-          "$packer" pack --src "$RUNNER_TEMP/addins-unsigned" --out "$RUNNER_TEMP/addins-signed/com.hexide.aichat" \
-            --trust "$trust" "${args[@]}"
+          # sign <project> <package id>: the project's pack.args, one argument per line, read as HexIDE.Desktop.csproj
+          # reads them. The paths go first, and the packer takes the first value of a repeated option. The id is checked
+          # against the file's own, so the folder a package goes in is the id it carries.
+          sign() {
+            local args=() line
+            while IFS= read -r line || [ -n "$line" ]; do
+              line=${line%$'\r'}
+              if [ -n "$line" ]; then args+=("$line"); fi
+            done < "IDE/$1/pack.args"
+            if [ "${args[0]-}" != --id ] || [ "${args[1]-}" != "$2" ]; then
+              echo "::error::IDE/$1/pack.args doesn't start with --id $2"
+              exit 1
+            fi
+            "$packer" pack --src "$RUNNER_TEMP/addins-unsigned/$1" --out "$RUNNER_TEMP/addins-signed/$2" \
+              --trust "$trust" "${args[@]}"
+          }
+          sign HexIDE.AIChat com.hexide.aichat
+          sign HexIDE.Runtime hexide.basic
           echo "signed=true" >> "$GITHUB_OUTPUT"
       - name: Delete the key
         if: always()
@@ -515,9 +536,10 @@ jobs:
             for f in HexIDE.VbLspServer.dll standalone; do
               [ -e "$d/$f" ] || { echo "MISSING $d/$f"; fail=1; }
             done
-            if [ -n "$SIGNED_ADDINS" ] && [ ! -e "$d/addins/com.hexide.aichat/addin.sig" ]; then
-              echo "MISSING $d/addins/com.hexide.aichat/addin.sig"
-              fail=1
+            if [ -n "$SIGNED_ADDINS" ]; then
+              for addin in com.hexide.aichat hexide.basic; do
+                [ -e "$d/addins/$addin/addin.sig" ] || { echo "MISSING $d/addins/$addin/addin.sig"; fail=1; }
+              done
             fi
             if [ "${{ matrix.os }}" != "win" ]; then
               # Guards the regression class this pipeline exists to close.

@@ -17,7 +17,7 @@ public class ProviderPackOwnershipTests
     public void Areas_never_overlap_and_the_provider_stays_inside_its_grant()
     {
         var keys = new HashSet<string>();
-        var grant = RegistrationGrants.All.Single(g => g.OwnerId == RegistrationGrants.BasicProvider);
+        var grant = RegistrationGrants.All.Single(g => g.OwnerId == RegistrationGrants.BasicProvider && g.Composed);
         foreach (var area in InTreeLanguagePacks.Areas)
         foreach (var key in InTreeLanguagePacks.Read(Path.Combine(area, "en.json")).Keys)
         {
