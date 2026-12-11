@@ -38,7 +38,7 @@ internal abstract class FileSystemListBoxComponentClass(
         AttachedProperties.SetBackColor(list, instance.GetPropertyOrDefault(BackColorProperty));
         AttachedProperties.SetForeColor(list, instance.GetPropertyOrDefault(ForeColorProperty));
         AttachedProperties.SetFont(list, instance.GetPropertyOrDefault(FontProperty));
-        return ApplyInstanceProperties(instance, list);
+        return ApplyInstanceProperties(instance, list, forRun: true);
     }
 
     // File enumeration belongs to a later slice of #164. Draw the empty list using the program's border colours.

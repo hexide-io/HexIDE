@@ -5,6 +5,7 @@ using System.Linq;
 using Avalonia.Controls;
 using Avalonia.Input;
 using HexIDE.Runtime.BuiltinControls;
+using HexIDE.Runtime.Serialization;
 using static HexIDE.Runtime.Components.VBProperties;
 
 namespace HexIDE.Runtime.Components;
@@ -164,7 +165,10 @@ public abstract class ComponentBaseClass : IDesignerComponentClass
 
     public Control Instantiate(ComponentInstance instance) => ApplyInstanceProperties(instance, InstantiateInternal(instance));
 
-    internal static Control ApplyInstanceProperties(ComponentInstance instance, Control control)
+    internal Control InstantiateForRun(ComponentInstance instance) =>
+        ApplyInstanceProperties(instance, InstantiateInternal(instance), forRun: true);
+
+    internal static Control ApplyInstanceProperties(ComponentInstance instance, Control control, bool forRun = false)
     {
         if (instance.TryGetProperty(MousePointerProperty, out var mousePointer))
             AttachedProperties.SetMousePointer(control, mousePointer);
@@ -178,7 +182,19 @@ public abstract class ComponentBaseClass : IDesignerComponentClass
         KeyboardNavigation.SetTabIndex(control, instance.GetPropertyOrDefault(TabIndexProperty));
         KeyboardNavigation.SetIsTabStop(control, instance.GetPropertyOrDefault(TabStopProperty));
         VBProps.SetName(control, instance.GetPropertyOrDefault(NameProperty));
+        if (forRun)
+            ApplyUnreadableCompanionProperties(instance, control);
         return control;
+    }
+
+    internal static void ApplyUnreadableCompanionProperties(ComponentInstance instance, Control control)
+    {
+        Dictionary<string, string>? unreadable = null;
+        foreach (var (property, cause) in FormDeserializer.UnreadableCompanionProperties(instance))
+            if (property == TagProperty.Name || property == ToolTipTextProperty.Name)
+                (unreadable ??= [])[property] = cause;
+        if (unreadable is not null)
+            AttachedProperties.SetUnreadableCompanionProperties(control, unreadable);
     }
 
     public static EventClass ClickEvent = new EventClass("Click");

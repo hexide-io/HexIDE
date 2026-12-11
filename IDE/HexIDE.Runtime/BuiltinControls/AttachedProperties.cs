@@ -2,13 +2,63 @@ using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Controls.Documents;
 using Avalonia.Controls.Primitives;
+using Avalonia.Interactivity;
+using Avalonia.LogicalTree;
 using Avalonia.Media;
 using HexIDE.Runtime.BuiltinTypes;
+using HexIDE.Runtime.Serialization;
 
 namespace HexIDE.Runtime.BuiltinControls;
 
 public class AttachedProperties
 {
+    private static readonly AttachedProperty<Dictionary<string, string>?> UnreadableCompanionPropertiesProperty =
+        AvaloniaProperty.RegisterAttached<VBProps, Control, Dictionary<string, string>?>("UnreadableCompanionProperties");
+
+    internal static IReadOnlyDictionary<string, string>? GetUnreadableCompanionProperties(Control control) =>
+        control.GetValue(UnreadableCompanionPropertiesProperty);
+
+    internal static void SetUnreadableCompanionProperties(Control control, Dictionary<string, string> properties)
+    {
+        control.SetValue(UnreadableCompanionPropertiesProperty, properties);
+        if (properties.ContainsKey(VBProperties.ToolTipTextProperty.Name))
+        {
+            // A non-null tip makes Avalonia raise ToolTipOpening. An empty string also has no declared text for automation.
+            ToolTip.SetTip(control, string.Empty);
+            ToolTip.AddToolTipOpeningHandler(control, RefuseUnreadableTip);
+        }
+    }
+
+    internal static void ClearUnreadableCompanionProperty(Control control, string property) =>
+        control.GetValue(UnreadableCompanionPropertiesProperty)?.Remove(property);
+
+    internal static void RefuseUnreadableCompanionProperty(Control control, string property)
+    {
+        if (GetUnreadableCompanionProperties(control)?.GetValueOrDefault(property) is { } cause)
+            throw new NotImplementedException(FormDeserializer.UnreadableCompanionMessage(VBProps.GetName(control), property, cause));
+    }
+
+    private static void RefuseUnreadableTip(object? sender, CancelRoutedEventArgs e)
+    {
+        var control = (Control)sender!;
+        var property = VBProperties.ToolTipTextProperty.Name;
+        if (ToolTip.GetTip(control) is not "" || GetUnreadableCompanionProperties(control)?.GetValueOrDefault(property) is not { } cause)
+            return;
+
+        e.Cancel = true;
+        var context = (control as IModuleExecutionRoot ?? control.FindLogicalAncestorOfType<IModuleExecutionRoot>()) switch
+        {
+            IFormView form => form.Context,
+            VBUserControl userControl => userControl.Context,
+            _ => null,
+        };
+        if (context is not null)
+        {
+            var error = new NotImplementedException(FormDeserializer.UnreadableCompanionMessage(VBProps.GetName(control), property, cause));
+            context.Events.Raise("ToolTipText input", () => context.DispatchInput(() => Task.FromException(error)));
+        }
+    }
+
     public static readonly AttachedProperty<bool> KeyPreviewProperty = AvaloniaProperty.RegisterAttached<VBProps, Control, bool>("KeyPreview");
     public static bool GetKeyPreview(AvaloniaObject element) => element.GetValue(KeyPreviewProperty);
     public static void SetKeyPreview(AvaloniaObject element, bool value) => element.SetValue(KeyPreviewProperty, value);

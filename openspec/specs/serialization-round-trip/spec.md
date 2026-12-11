@@ -404,7 +404,7 @@ Saves of ASCII text up to 65,535 bytes SHALL follow the forms measured in
 
 #### Scenario: Loading a form with an unreadable TextBox record at run time
 - **WHEN** a run loads a form whose TextBox cites a companion record HexIDE cannot decode
-- **THEN** form loading refuses and names the TextBox, its `Text` property and [#6731](https://github.com/hexide-io/HexIDE/issues/6731)
+- **THEN** form loading refuses and names the TextBox, its `Text` property and the cause, with [#6771](https://github.com/hexide-io/HexIDE/issues/6771) for text outside ASCII and [#6731](https://github.com/hexide-io/HexIDE/issues/6731) for other causes
 
 ### Requirement: Captions, tags, tooltips and ComboBox text in a form companion
 
@@ -438,6 +438,20 @@ Saves SHALL use the single-line TextBox encoding for these strings.
 - **WHEN** the record cannot be decoded or when quoting the decoded text would write a NUL
 - **THEN** a dollar-prefixed `Caption` or `Tag` stays unset and its line and record are carried through save
 - **AND** an unreadable `ToolTipText` or ComboBox `Text` stays unset and keeps the form unsaveable
+- **AND** a run refuses an unreadable `Caption` or editable ComboBox `Text` during form load and names the cause ([#6731](https://github.com/hexide-io/HexIDE/issues/6731))
+
+#### Scenario: Reading a Tag from an unreadable citation
+- **WHEN** a run loads a form whose `Tag` cites a record HexIDE cannot decode, including a carried dollar-prefixed record
+- **THEN** the form loads and the read refuses with the control, property and cause, even under `On Error Resume Next`
+- **AND** a Locals read shows the refusal as that property's error and leaves the run going
+
+#### Scenario: Assigning a value before reading it
+- **WHEN** a running program assigns `Tag` or `ToolTipText` before using the property with an unreadable citation
+- **THEN** the assignment clears the mark and later reads or hovers use the assigned value
+
+#### Scenario: Hovering over a control whose ToolTipText has an unreadable citation
+- **WHEN** a pointer hover would show a marked `ToolTipText` in a running form
+- **THEN** the run reports the same refusal as a property read and the tooltip stays closed
 
 #### Scenario: A cited Dropdown List's Text
 - **WHEN** a ComboBox with `Style = 2` cites a companion record for its `Text`

@@ -10,14 +10,24 @@ internal static class TextBoxTextPersistence
     private const byte ExtendedLengthMarker = 0xFF;
     private const int SingleLineCompanionThreshold = 131;
 
-    internal static string? Decode(ReadOnlySpan<byte> record, bool dollarPrefixed)
+    internal static string? Decode(ReadOnlySpan<byte> record, bool dollarPrefixed) =>
+        Decode(record, dollarPrefixed, out _);
+
+    internal static string? Decode(ReadOnlySpan<byte> record, bool dollarPrefixed, out string? refusal)
     {
+        const string malformed = "the record is malformed (#6731)";
         if (record.IsEmpty)
+        {
+            refusal = malformed;
             return null;
+        }
 
         var prefixLength = dollarPrefixed ? 4 : record[0] == ExtendedLengthMarker ? 3 : 1;
         if (record.Length < prefixLength)
+        {
+            refusal = malformed;
             return null;
+        }
 
         uint length = prefixLength switch
         {
@@ -26,9 +36,11 @@ internal static class TextBoxTextPersistence
             _ => BinaryPrimitives.ReadUInt32LittleEndian(record),
         };
         var payload = record[prefixLength..];
-        return length <= ushort.MaxValue && length == payload.Length && Ascii.IsValid(payload)
-            ? Encoding.ASCII.GetString(payload)
+        refusal = length != payload.Length ? malformed
+            : length > ushort.MaxValue ? "its text is over 65,535 characters (#6731)"
+            : !Ascii.IsValid(payload) ? "its text is outside ASCII (#6771)"
             : null;
+        return refusal is null ? Encoding.ASCII.GetString(payload) : null;
     }
 
     // A decoded value that would be quoted cannot put a NUL in the designer text (#6750).
