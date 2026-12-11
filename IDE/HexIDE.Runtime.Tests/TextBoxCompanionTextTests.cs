@@ -132,7 +132,7 @@ public class TextBoxCompanionTextTests
         form.UnfaithfulSaveReason.Should().Contain("it references companion binary content HexIDE cannot re-emit");
         // Since #6731 such a record also leaves Text unset and refuses the run at load.
         Box(form).TryGetBoxedProperty(VBProperties.TextProperty, out var held).Should().BeFalse("the form held {0}", held);
-        Box(form).GetPropertyOrDefault(FormDeserializer.UnreadableCompanionPropertiesProperty).Should().Equal("Text");
+        Box(form).GetPropertyOrDefault(FormDeserializer.UnreadableCompanionPropertiesProperty).Should().ContainSingle().Which.Key.Should().Be("Text");
     }
 
     [Fact]
@@ -226,7 +226,7 @@ public class TextBoxCompanionTextTests
 
         var box = Box(form);
         box.TryGetBoxedProperty(VBProperties.TextProperty, out _).Should().BeFalse();
-        box.GetPropertyOrDefault(FormDeserializer.UnreadableCompanionPropertiesProperty).Should().Equal("Text");
+        box.GetPropertyOrDefault(FormDeserializer.UnreadableCompanionPropertiesProperty).Should().ContainSingle().Which.Key.Should().Be("Text");
         form.CanSaveFaithfully.Should().BeFalse();
         form.UnfaithfulSaveCauses.Should().HaveFlag(UnfaithfulSaveCause.UnreproducibleBinaryContent);
     }

@@ -4,6 +4,7 @@ using System.Threading.Tasks;
 using Avalonia.Controls;
 using HexIDE.Runtime.Components;
 using HexIDE.Runtime.Interpreter;
+using HexIDE.Runtime.Serialization;
 
 namespace HexIDE.Runtime.BuiltinControls;
 
@@ -103,22 +104,27 @@ public sealed class ControlArrayGroup : ICSharpProxy, ICSharpPropertyBag
         if (elements[templateIndex] is VBUserControl { HasPlacedUserControls: true })
             throw new NotImplementedException("Load of a UserControl array element containing project UserControls is not implemented (#6685).");
 
-        if (elements[templateIndex] is not (VBUserControl or VBLine))
+        var templateControl = elements[templateIndex];
+        if (templateControl is not (VBUserControl or VBLine))
         {
             var snapshot = new ComponentInstance(tmpl.BaseClass, Name);
             foreach (var (property, value) in tmpl.GetAllSetProperties())
                 snapshot.SetUntypedProperty(property, value);
             snapshot.UnknownRawProperties.AddRange(tmpl.UnknownRawProperties);
             foreach (var property in tmpl.BaseClass.Properties)
-                if (AvaloniaInterop.AvaloniaInteroperability.TryGetForInstantiation(elements[templateIndex], property, out var value))
+                if (AvaloniaInterop.AvaloniaInteroperability.TryGetForInstantiation(templateControl, property, out var value))
                     snapshot.SetUntypedProperty(property, value);
+            // These values come from the live template, including whether it can supply them (#6731).
+            snapshot.SetProperty(FormDeserializer.UnreadableCompanionPropertiesProperty,
+                AttachedProperties.GetUnreadableCompanionProperties(templateControl));
+            snapshot.SetProperty(FormDeserializer.CarriedUnreadableCompanionPropertiesProperty, null);
             tmpl = snapshot;
         }
 
         // The clone is the control alone: if the template is itself a container, its contents are NOT
         // cloned with it. Pinned as a test rather than asserted as correct — what VB6 does when you Load a
         // new element of a Frame array is an open oracle question (see the change's open list).
-        var control = ((ComponentBaseClass)tmpl.BaseClass).Instantiate(tmpl);
+        var control = ((ComponentBaseClass)tmpl.BaseClass).InstantiateForRun(tmpl);
         // Its form file's RDCore members, as the template had them when it was placed (#4967).
         AvaloniaInterop.RDCoreMembers.ApplyFormFile(control, tmpl, VBProps.GetRDCoreAdditions(parent));
         if (control is VBCommonDialog dialog && elements[templateIndex] is VBCommonDialog sourceDialog)

@@ -60,7 +60,7 @@ public class UserControlComponentClass : ComponentBaseClass
 
     // Attach builds the running contents. Building designer contents first would expand the same controls twice.
     internal Control InstantiateForRuntime(ComponentInstance instance) =>
-        ApplyInstanceProperties(instance, Instantiate(instance, showDefinition: false));
+        ApplyInstanceProperties(instance, Instantiate(instance, showDefinition: false), forRun: true);
 
     private Control Instantiate(ComponentInstance instance, bool showDefinition)
     {

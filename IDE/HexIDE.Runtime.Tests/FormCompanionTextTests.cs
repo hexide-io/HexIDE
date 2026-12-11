@@ -180,7 +180,7 @@ public class FormCompanionTextTests
 
         using var scope = new AssertionScope();
         box.TryGetBoxedProperty(VBProperties.TextProperty, out _).Should().BeFalse();
-        box.GetPropertyOrDefault(FormDeserializer.UnreadableCompanionPropertiesProperty).Should().Equal("Text");
+        box.GetPropertyOrDefault(FormDeserializer.UnreadableCompanionPropertiesProperty).Should().ContainSingle().Which.Key.Should().Be("Text");
         form.CanSaveFaithfully.Should().BeFalse();
         form.UnfaithfulSaveCauses.Should().HaveFlag(UnfaithfulSaveCause.UnreproducibleBinaryContent);
         // The normal save uses the gate above. Even a direct render should not throw or contain a raw NUL.
@@ -249,7 +249,7 @@ public class FormCompanionTextTests
         else
         {
             sink.Errors.Should().BeEmpty();
-            component.GetPropertyOrDefault(FormDeserializer.UnreadableCompanionPropertiesProperty).Should().Equal(property);
+            component.GetPropertyOrDefault(FormDeserializer.UnreadableCompanionPropertiesProperty).Should().ContainSingle().Which.Key.Should().Be(property);
             form.CanSaveFaithfully.Should().BeFalse();
             form.UnfaithfulSaveCauses.Should().HaveFlag(UnfaithfulSaveCause.UnreproducibleBinaryContent);
         }

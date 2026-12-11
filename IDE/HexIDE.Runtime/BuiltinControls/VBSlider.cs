@@ -24,6 +24,7 @@ public sealed class VBSlider : Control
     private Point pointer;
     private int pageDirection;
     private object? restingTip;
+    private bool restingTipWasUnreadable;
     private PlacementMode restingPlacement;
     private double restingOffset;
     private readonly DispatcherTimer repeat;
@@ -69,7 +70,8 @@ public sealed class VBSlider : Control
         if (dragging)
         {
             Scroll();
-            restingTip = ToolTip.GetTip(this);
+            restingTipWasUnreadable = HasUnreadableToolTip();
+            restingTip = restingTipWasUnreadable ? null : ToolTip.GetTip(this);
             restingPlacement = ToolTip.GetPlacement(this);
             restingOffset = ToolTip.GetHorizontalOffset(this);
             ToolTip.SetTip(this, Text);
@@ -133,12 +135,18 @@ public sealed class VBSlider : Control
         if (dragging)
         {
             ToolTip.SetIsOpen(this, false);
-            ToolTip.SetTip(this, restingTip);
+            if (!restingTipWasUnreadable)
+                ToolTip.SetTip(this, restingTip);
+            else if (HasUnreadableToolTip())
+                ToolTip.SetTip(this, string.Empty);
             ToolTip.SetPlacement(this, restingPlacement);
             ToolTip.SetHorizontalOffset(this, restingOffset);
         }
         pressed = dragging = false;
     }
+
+    private bool HasUnreadableToolTip() =>
+        AttachedProperties.GetUnreadableCompanionProperties(this)?.ContainsKey(VBProperties.ToolTipTextProperty.Name) == true;
 
     private static int KeyCode(Key key) => key switch
     {
