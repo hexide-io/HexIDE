@@ -42,6 +42,7 @@ public class MakeProjectMessageTests
         await windows.Received().MessageBox("localized not made: failure detail", icon: MessageBoxIcon.Error);
     }
 
+    [Vb6Format]
     [Fact]
     public async Task A_missing_runtime_names_the_folder_looked_in_and_the_runner_not_found()
     {

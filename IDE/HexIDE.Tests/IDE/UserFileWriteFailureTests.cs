@@ -65,6 +65,7 @@ public sealed class UserFileWriteFailureTests : IDisposable
         }
     }
 
+    [Vb6Format]
     [Theory]
     [InlineData("Form1.frm", MessageBoxResult.Yes)]
     [InlineData("Form1.frm", MessageBoxResult.No)]
@@ -153,6 +154,7 @@ public sealed class UserFileWriteFailureTests : IDisposable
             buttons: MessageBoxButtons.YesNo, icon: MessageBoxIcon.Warning);
     }
 
+    [Vb6Format]
     [Theory]
     [InlineData("Form1.frm")]
     [InlineData("Form1.frx")]
@@ -182,6 +184,7 @@ public sealed class UserFileWriteFailureTests : IDisposable
         File.ReadAllText(target).Should().NotBe("old bytes");
     }
 
+    [Vb6Format]
     [Theory]
     [InlineData("Form1.frm")]
     [InlineData("Module1.bas")]
@@ -223,6 +226,7 @@ public sealed class UserFileWriteFailureTests : IDisposable
         Preserved(target);
     }
 
+    [Vb6Format]
     [Theory]
     [InlineData("Made.dll")]
     [InlineData("Made.exe")]
@@ -247,6 +251,7 @@ public sealed class UserFileWriteFailureTests : IDisposable
         await windows.ReceivedWithAnyArgs().MessageBox(default!);
     }
 
+    [Vb6Format]
     [Theory]
     [InlineData(MessageBoxResult.Yes)]
     [InlineData(MessageBoxResult.No)]
@@ -289,6 +294,7 @@ public sealed class UserFileWriteFailureTests : IDisposable
             buttons: MessageBoxButtons.YesNo, icon: MessageBoxIcon.Warning);
     }
 
+    [Vb6Format]
     [Fact]
     public async Task MakeWritesAReadableArchiveAndPreservesRunnerPermissions()
     {
@@ -375,6 +381,7 @@ public sealed class UserFileWriteFailureTests : IDisposable
         Directory.GetFiles(root, name + ".*.tmp", SearchOption.AllDirectories).Should().BeEmpty();
     }
 
+    [Vb6Format]
     [Fact]
     public async Task SidecarPreservesTargetAndRetriesOnPartialWrite()
     {

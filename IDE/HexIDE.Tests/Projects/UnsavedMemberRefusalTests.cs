@@ -113,6 +113,7 @@ public class UnsavedMemberRefusalTests : IDisposable
         MessagesShown().Should().ContainSingle().Which.Should().Contain("Project1").And.Contain("Form1");
     }
 
+    [Vb6Format]
     [Fact]
     public async Task An_unsaved_form_that_is_not_the_startup_form_is_refused_as_well()
     {
@@ -134,6 +135,7 @@ public class UnsavedMemberRefusalTests : IDisposable
         projectManager.DidNotReceive().UnloadAllProjects();
     }
 
+    [Vb6Format]
     [Fact]
     public async Task A_module_that_has_never_been_saved_is_refused_as_a_form_is()
     {
@@ -160,6 +162,7 @@ public class UnsavedMemberRefusalTests : IDisposable
         projectManager.DidNotReceive().UnloadProject(project);
     }
 
+    [Vb6Format]
     [Fact]
     public async Task Ticking_the_form_as_well_saves_both_and_closes()
     {

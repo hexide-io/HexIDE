@@ -9,7 +9,7 @@ using LspRange = HexIDE.Lsp.Messages.Range;
 namespace HexIDE.Tests.ViewModels;
 
 /// <summary>Declaration-list contracts from hexide-io/HexIDE#4401, matching the bundled server.</summary>
-public class UnopenedModuleMembersTests
+public class UnopenedModuleMembersTests : IClassFixture<Vb6FormatFixture>
 {
     [Theory]
     [InlineData(false, true)]

@@ -251,6 +251,7 @@ public class SourceEncodingPersistenceTests : IDisposable
         module.TextEncoding.CodePage.Should().Be(1252);
     }
 
+    [Vb6Format]
     [Fact]
     public async Task An_adopted_module_keeps_its_UTF8_encoding()
     {
@@ -1237,6 +1238,7 @@ public class SourceEncodingPersistenceTests : IDisposable
             _ => svc.AddNewPropertyPage(project, name, interactive),
         };
 
+    [Vb6Format]
     [Theory]
     [InlineData("Form")]
     [InlineData("Module")]
@@ -1259,6 +1261,7 @@ public class SourceEncodingPersistenceTests : IDisposable
         MessagesShown().Should().BeEmpty();
     }
 
+    [Vb6Format]
     [Fact]
     public async Task A_new_member_the_project_file_cannot_name_is_refused_in_the_project_files_name()
     {
@@ -1276,6 +1279,7 @@ public class SourceEncodingPersistenceTests : IDisposable
         project.WorkingDirectory.Should().BeNull();
     }
 
+    [Vb6Format]
     [Fact]
     public async Task A_new_member_added_from_the_IDE_is_refused_with_the_source_encoding_warning()
     {
@@ -1290,6 +1294,7 @@ public class SourceEncodingPersistenceTests : IDisposable
         project.Modules.Should().BeEmpty();
     }
 
+    [Vb6Format]
     [Fact]
     public async Task A_new_member_takes_the_host_code_page()
     {

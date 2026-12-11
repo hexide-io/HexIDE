@@ -43,6 +43,7 @@ public class PictureExportTests
         PropertiesToolViewModel.FormatPictureValue(value).Should().Be(expected);
     }
 
+    [Vb6Format]
     [AvaloniaFact]
     public void Clearing_a_picture_is_one_undoable_edit()
     {

@@ -121,6 +121,7 @@ public class ReferencesViewModelTests
         Dialog(project).Title.Should().Be("References - Other.vbp");
     }
 
+    [Vb6Format]
     [Theory]
     [InlineData(false)]
     [InlineData(true)]

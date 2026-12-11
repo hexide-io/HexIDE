@@ -56,6 +56,7 @@ public class MakeProjectGroupTests : IDisposable
         windows.ShowDialog(Arg.Any<IDialog>()).Returns(true);
     }
 
+    [Vb6Format]
     [Fact]
     public async Task Default_options_build_both_at_the_shared_paths_without_a_picker_or_saving_sources()
     {
@@ -96,6 +97,7 @@ public class MakeProjectGroupTests : IDisposable
         ProjectOutputPath.OutputExePath(project).Should().Be(Path.Join(root, expected));
     }
 
+    [Vb6Format]
     [Fact]
     public async Task Default_options_use_the_project_files_name_for_both_program_and_archive()
     {
@@ -110,6 +112,7 @@ public class MakeProjectGroupTests : IDisposable
         File.Exists(Path.Join(root, "P1", "Pnm.exe")).Should().BeFalse();
     }
 
+    [Vb6Format]
     [Fact]
     public async Task Nondefault_options_ask_for_each_project_in_order_in_its_folder()
     {
@@ -134,6 +137,7 @@ public class MakeProjectGroupTests : IDisposable
         File.Exists(Path.Join(root, "P2.exe")).Should().BeTrue();
     }
 
+    [Vb6Format]
     [Fact]
     public async Task Cancel_on_the_first_picker_stops_without_writing_any_output()
     {
@@ -152,6 +156,7 @@ public class MakeProjectGroupTests : IDisposable
         File.Exists(ProjectOutputPath.OutputExePath(projects[1])).Should().BeFalse();
     }
 
+    [Vb6Format]
     [Fact]
     public async Task Deselecting_a_project_leaves_it_out()
     {
@@ -169,6 +174,7 @@ public class MakeProjectGroupTests : IDisposable
     }
 
     // A maker is offered only for its own type (#5621), so a project nothing loaded makes isn't in the group's list.
+    [Vb6Format]
     [Fact]
     public async Task A_project_whose_type_has_no_maker_is_not_offered()
     {
@@ -198,6 +204,7 @@ public class MakeProjectGroupTests : IDisposable
         File.Exists(ProjectOutputPath.OutputExePath(projects[1])).Should().BeFalse();
     }
 
+    [Vb6Format]
     [Fact]
     public async Task Unsaved_project_uses_the_picker_even_with_default_options()
     {
@@ -212,6 +219,7 @@ public class MakeProjectGroupTests : IDisposable
         File.Exists(ProjectOutputPath.OutputExePath(projects[1])).Should().BeTrue();
     }
 
+    [Vb6Format]
     [Fact]
     public async Task Default_options_keep_the_existing_archive_question_and_stop_if_declined()
     {

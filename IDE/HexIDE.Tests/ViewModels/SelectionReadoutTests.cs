@@ -40,6 +40,7 @@ public class SelectionReadoutTests
 
     // Measured rows: #1641 and docs/vb6-fidelity-oracle/what-vb6s-properties-window-shows-a-position-in.md (#5233).
     // The fractional height deliberately follows the Properties window's 25.533, rather than the readout's 25.53.
+    [Vb6Format]
     [AvaloniaTheory]
     [InlineData(1, "CommandButton", 240, 240, 1215, 495, "Control1", "240, 240", "1215 x 495")]
     [InlineData(3, "CommandButton", 255, 255, 1215, 495, "Control1", "17, 17", "81 x 33")]
@@ -74,6 +75,7 @@ public class SelectionReadoutTests
         focus.FocusedComponentSize.Should().Be(size);
     }
 
+    [Vb6Format]
     [AvaloniaFact]
     public void Changing_a_previously_selected_control_leaves_the_readouts_on_the_current_selection()
     {
@@ -89,6 +91,7 @@ public class SelectionReadoutTests
 
     // The report's own sequence (#5806): one Line dragged, another selected, then Undo and Redo of the drag. Main read
     // the dragged Line's box, 198, 218 and 165 x 5, while Line1 stayed selected.
+    [Vb6Format]
     [AvaloniaFact]
     public void Undoing_and_redoing_another_controls_move_leaves_the_readouts_on_the_current_selection()
     {
@@ -131,6 +134,7 @@ public class SelectionReadoutTests
         shown.Should().Be(("18, 28", "105 x 5"));
     }
 
+    [Vb6Format]
     [AvaloniaFact]
     public void Reselecting_a_control_shows_its_current_position_and_size()
     {
@@ -146,6 +150,7 @@ public class SelectionReadoutTests
         focus.FocusedComponentSize.Should().Be("1275 x 495");
     }
 
+    [Vb6Format]
     [AvaloniaFact]
     public void Moving_and_resizing_the_selected_control_updates_the_readouts()
     {

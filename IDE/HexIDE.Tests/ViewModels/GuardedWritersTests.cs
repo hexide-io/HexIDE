@@ -107,6 +107,7 @@ public class GuardedWritersTests : IDisposable
         return NewEditor().Initialize(form);
     }
 
+    [Vb6Format]
     [AvaloniaFact]
     public async Task WholeFileReadOnlyRefusesAddProcedureBeforeItsDialog()
     {
@@ -122,6 +123,7 @@ public class GuardedWritersTests : IDisposable
             Arg.Any<MessageBoxButtons>(), MessageBoxIcon.Information);
     }
 
+    [Vb6Format]
     [AvaloniaFact]
     public async Task WholeFileReadOnlyRefusesAnEventStub()
     {
@@ -137,6 +139,7 @@ public class GuardedWritersTests : IDisposable
             Arg.Any<MessageBoxButtons>(), MessageBoxIcon.Information);
     }
 
+    [Vb6Format]
     [AvaloniaTheory]
     [InlineData(false)]
     [InlineData(true)]
@@ -167,6 +170,7 @@ public class GuardedWritersTests : IDisposable
             Arg.Any<MessageBoxButtons>(), MessageBoxIcon.Information);
     }
 
+    [Vb6Format]
     [AvaloniaFact]
     public void WholeFileReadOnlyRefusesFormattingFromDocumentOrSave()
     {
@@ -186,6 +190,7 @@ public class GuardedWritersTests : IDisposable
             Arg.Any<MessageBoxButtons>(), MessageBoxIcon.Information);
     }
 
+    [Vb6Format]
     [AvaloniaFact]
     public async Task WholeFileReadOnlyRefusesInsertFile()
     {
@@ -218,6 +223,7 @@ public class GuardedWritersTests : IDisposable
         return NewEditor().Initialize(module);
     }
 
+    [Vb6Format]
     [AvaloniaTheory]
     [InlineData(false)]
     [InlineData(true)]
@@ -286,6 +292,7 @@ public class GuardedWritersTests : IDisposable
 
     // ── Server rename: refused as a whole if it touches the header ─────────────────────────────────────
 
+    [Vb6Format]
     [AvaloniaFact]
     public void RenamingALocalThatAlsoNamesADesignerPropertyIsRefusedAsAWhole()
     {
@@ -303,6 +310,7 @@ public class GuardedWritersTests : IDisposable
         vm.Document.UndoStack.CanUndo.Should().BeFalse();
     }
 
+    [Vb6Format]
     [AvaloniaFact]
     public void ARenameInTheCodeAloneIsAppliedAsOneUndoStep()
     {
@@ -317,6 +325,7 @@ public class GuardedWritersTests : IDisposable
         vm.Document.Text.Should().Be(before);
     }
 
+    [Vb6Format]
     [AvaloniaFact]
     public void ARenameTakesTheProceduresOwnQualifierAlong()
     {
@@ -373,6 +382,7 @@ public class GuardedWritersTests : IDisposable
             new Position(start.Line - 1, start.Column - 1), new Position(end.Line - 1, end.Column - 1)), text);
     }
 
+    [Vb6Format]
     [AvaloniaFact]
     public void ARenameMayRewriteTheQualifierOfAProcedureItRenamesWhateverTheQualifierSaid()
     {
@@ -389,6 +399,7 @@ public class GuardedWritersTests : IDisposable
         vm.Document.Text.Should().Contain("Attribute Grand.VB_Description = \"The order total\"");
     }
 
+    [Vb6Format]
     [AvaloniaFact]
     public void ARenameIsRefusedWhenItWritesIntoTheRunOfAMemberItDoesNotRename()
     {
@@ -405,6 +416,7 @@ public class GuardedWritersTests : IDisposable
         vm.Document.Text.Should().Be(before);
     }
 
+    [Vb6Format]
     [AvaloniaFact]
     public void AQualifierEditIsRefusedWhenTheAnswerDoesNotRenameTheMembersDeclaration()
     {
@@ -423,6 +435,7 @@ public class GuardedWritersTests : IDisposable
         vm.Document.Text.Should().Be(before);
     }
 
+    [Vb6Format]
     [AvaloniaFact]
     public void ARenameOfADescribedVariableTakesItsQualifierAlong()
     {
@@ -435,6 +448,7 @@ public class GuardedWritersTests : IDisposable
         vm.Document.Text.Should().Contain("Public Rate As Currency, Tally As Long\r\nAttribute Tally.VB_VarDescription");
     }
 
+    [Vb6Format]
     [AvaloniaFact]
     public void ARenameOfALinesSecondDeclaratorTakesThatDeclaratorsQualifierAlong()
     {
@@ -457,6 +471,7 @@ public class GuardedWritersTests : IDisposable
         vm.Document.Text.Should().Contain("Public A As Long, C As Long\r\nAttribute A.VB_VarHelpID = 5\r\nAttribute C.VB_VarDescription");
     }
 
+    [Vb6Format]
     [AvaloniaFact]
     public void AVariablesQualifierIsTheVariablesEvenWithAProcedureOfTheSameNameOnItsLine()
     {
@@ -477,6 +492,7 @@ public class GuardedWritersTests : IDisposable
         vm.Document.Text.Should().Contain("Public Grand As Long: Public Event Total()\r\nAttribute Grand.VB_VarDescription");
     }
 
+    [Vb6Format]
     [AvaloniaFact]
     public void ARenameMayNotRewriteAVariablesQualifierForAnotherDeclaratorOfItsLine()
     {
@@ -491,6 +507,7 @@ public class GuardedWritersTests : IDisposable
 
     // ── A new name VB6 would not accept: refused before the request ───────────────────────────────────
 
+    [Vb6Format]
     [AvaloniaTheory]
     [InlineData("")]
     [InlineData(" ")]
@@ -510,6 +527,7 @@ public class GuardedWritersTests : IDisposable
         OpenClass().NewNameRefusal(newName).Should().Be($"'{newName}' is not a VB6 name");
     }
 
+    [Vb6Format]
     [AvaloniaTheory]
     [InlineData("Rem")]
     [InlineData("rem")]
@@ -532,6 +550,7 @@ public class GuardedWritersTests : IDisposable
         OpenClass().NewNameRefusal(newName).Should().Be($"'{newName}' is reserved");
     }
 
+    [Vb6Format]
     [AvaloniaTheory]
     [InlineData("GrandTotal")]
     [InlineData("Grand_Total")]
@@ -548,6 +567,7 @@ public class GuardedWritersTests : IDisposable
         OpenClass().NewNameRefusal(newName).Should().BeNull();
     }
 
+    [Vb6Format]
     [AvaloniaFact]
     public void ARenameFromAReadOnlyLineIsRefusedBeforeANameIsAskedFor()
     {
@@ -570,6 +590,7 @@ public class GuardedWritersTests : IDisposable
             .Should().BeNull();
     }
 
+    [Vb6Format]
     [AvaloniaFact]
     public void RenamingAControlFromItsCodeIsRefused()
     {
@@ -586,6 +607,7 @@ public class GuardedWritersTests : IDisposable
             .Should().BeNull();
     }
 
+    [Vb6Format]
     [AvaloniaFact]
     public void ARenameEditToAnAttributeLineThatIsNotTheQualifierIsRefused()
     {
@@ -606,6 +628,7 @@ public class GuardedWritersTests : IDisposable
 
     // ── Add-in ApplyEdits: all or nothing ───────────────────────────────────────────────────────────────
 
+    [Vb6Format]
     [AvaloniaFact]
     public void EditsOneOfWhichTouchesTheHeaderAreAllRefused()
     {
@@ -620,6 +643,7 @@ public class GuardedWritersTests : IDisposable
         vm.Document.Text.Should().Be(before, "applying the rest would leave the add-in's change half made");
     }
 
+    [Vb6Format]
     [AvaloniaFact]
     public void EditsOutsideEveryRegionAreAppliedAsOneUndoStep()
     {
@@ -636,6 +660,7 @@ public class GuardedWritersTests : IDisposable
         vm.Document.Text.Should().Be(before);
     }
 
+    [Vb6Format]
     [AvaloniaFact]
     public void AnEditRemovingTheLineBreakAnAttributeRunHangsFromIsRefused()
     {
@@ -649,6 +674,7 @@ public class GuardedWritersTests : IDisposable
         vm.Document.Text.Should().Be(before);
     }
 
+    [Vb6Format]
     [AvaloniaFact]
     public void ARenameEditRemovingTheLineBreakAnAttributeRunHangsFromIsRefused()
     {
@@ -666,6 +692,7 @@ public class GuardedWritersTests : IDisposable
         vm.Document.Text.Should().Be(before);
     }
 
+    [Vb6Format]
     [AvaloniaTheory]
     [InlineData(2, "A and B")]
     [InlineData(3, "A, B and C")]
@@ -683,6 +710,7 @@ public class GuardedWritersTests : IDisposable
         vm.Document.Text.Should().Be(before);
     }
 
+    [Vb6Format]
     [AvaloniaFact]
     public void ALineBreakBeforeAMembersRunUsesTheFormatsWords()
     {
@@ -693,6 +721,7 @@ public class GuardedWritersTests : IDisposable
             .Contain("in the line above the Attribute lines describing Total");
     }
 
+    [Vb6Format]
     [AvaloniaFact]
     public void AnEditInsideAMembersAttributeLineIsRefused()
     {
@@ -706,6 +735,7 @@ public class GuardedWritersTests : IDisposable
         vm.Document.Text.Should().Be(before);
     }
 
+    [Vb6Format]
     [AvaloniaFact]
     public void AnEditJoiningAMembersAttributeLineOntoItsDeclarationIsRefusedNamingTheMember()
     {
@@ -716,6 +746,7 @@ public class GuardedWritersTests : IDisposable
         vm.ApplyEdits([new TextChange(anchor, 2, " ")]).Should().Contain("the Attribute lines describing Total");
     }
 
+    [Vb6Format]
     [AvaloniaFact]
     public void AnEditReachingTheHeaderAndAMembersRunIsRefusedForTheHeader()
     {
@@ -726,6 +757,7 @@ public class GuardedWritersTests : IDisposable
             .And.NotContain("describing Total");
     }
 
+    [Vb6Format]
     [AvaloniaFact]
     public void AWholeReplacementChangingAMembersAttributeLineIsRefusedNamingTheMember()
     {
@@ -739,6 +771,7 @@ public class GuardedWritersTests : IDisposable
     }
 
     // #3687: these already-fixed paths must stay English even with a real German pack active.
+    [Vb6Format]
     [AvaloniaTheory]
     [InlineData("whole file")]
     [InlineData("range findings")]
@@ -784,6 +817,7 @@ public class GuardedWritersTests : IDisposable
         }
     }
 
+    [Vb6Format]
     [AvaloniaFact]
     public void WholeFileReadOnlyRefusesContentReplacement()
     {
@@ -797,6 +831,7 @@ public class GuardedWritersTests : IDisposable
         vm.Document.UndoStack.CanUndo.Should().BeFalse();
     }
 
+    [Vb6Format]
     [AvaloniaFact]
     public void WholeFileReadOnlyRefusesRangeEdits()
     {
@@ -813,6 +848,7 @@ public class GuardedWritersTests : IDisposable
 
     // ── Add-in SetContent and automation set_file_content: whole file with its header, or code alone ────
 
+    [Vb6Format]
     [AvaloniaFact]
     public void ApplyingABlockOfCodeAlone()
     {
@@ -825,6 +861,7 @@ public class GuardedWritersTests : IDisposable
         vm.Document.Text.Should().Be(header + "Option Explicit\r\n");
     }
 
+    [Vb6Format]
     [AvaloniaFact]
     public void RewritingAFormAndKeepingItsHeader()
     {
@@ -836,6 +873,7 @@ public class GuardedWritersTests : IDisposable
         vm.Document.Text.Should().Be(whole);
     }
 
+    [Vb6Format]
     [AvaloniaFact]
     public void AnAddinReplacesADocumentsContentWithADifferentHeader()
     {
@@ -851,6 +889,7 @@ public class GuardedWritersTests : IDisposable
 
     // ── Insert File: after the region, replacing nothing ────────────────────────────────────────────────
 
+    [Vb6Format]
     [AvaloniaFact]
     public void AFileInsertedWithTheCaretInTheHeaderGoesAfterIt()
     {
@@ -864,6 +903,7 @@ public class GuardedWritersTests : IDisposable
         caret.Should().Be(headerEnd + "Dim x As Long\r\n".Length);
     }
 
+    [Vb6Format]
     [AvaloniaFact]
     public void AFileInsertedOverASelectionReachingIntoTheHeaderReplacesNothing()
     {
@@ -878,6 +918,7 @@ public class GuardedWritersTests : IDisposable
         vm.Document.Text.Should().Be(before[..headerEnd] + "' inserted\r\n" + before[headerEnd..]);
     }
 
+    [Vb6Format]
     [AvaloniaFact]
     public void AFileInsertedInTheCodeIsLeftToTheEditor()
     {
@@ -890,6 +931,7 @@ public class GuardedWritersTests : IDisposable
         vm.Document.Text.Should().Be(before);
     }
 
+    [Vb6Format]
     [AvaloniaFact]
     public void AFileInsertedAfterAHeaderWithNoFinalLineBreakStartsALineOfItsOwn()
     {
@@ -904,6 +946,7 @@ public class GuardedWritersTests : IDisposable
         vm.Document.Text.Should().Be(before + "\r\nSub Main()\r\nEnd Sub\r\n");
     }
 
+    [Vb6Format]
     [AvaloniaFact]
     public async Task InsertFileAsksTheWindowManagerForTheFile()
     {
@@ -930,6 +973,7 @@ public class GuardedWritersTests : IDisposable
         }
     }
 
+    [Vb6Format]
     [AvaloniaFact]
     public async Task InsertFileCancelledWritesNothing()
     {
@@ -945,6 +989,7 @@ public class GuardedWritersTests : IDisposable
 
     // ── Completion commit: never into a region ───────────────────────────────────────────────────────────
 
+    [Vb6Format]
     [AvaloniaFact]
     public void ACompletionCommittedInsideTheHeaderWritesNothing()
     {
@@ -959,6 +1004,7 @@ public class GuardedWritersTests : IDisposable
         vm.Document.Text.Should().Be(before);
     }
 
+    [Vb6Format]
     [AvaloniaFact]
     public void ACompletionCommittedInTheCodeIsApplied()
     {
@@ -972,6 +1018,7 @@ public class GuardedWritersTests : IDisposable
         vm.Document.Text.Should().Contain("Command1.Visible = False");
     }
 
+    [Vb6Format]
     [AvaloniaFact]
     public void ACompletionCommittedInAFileHeldReadOnlyAsAWholeWritesNothing()
     {

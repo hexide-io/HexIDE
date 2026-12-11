@@ -82,6 +82,7 @@ public partial class FindReplaceViewModelTests : IDisposable
 
     public static bool NotOnWindows => !OperatingSystem.IsWindows();
 
+    [Vb6Format]
     [Fact(Skip = "Unix special files", SkipUnless = nameof(NotOnWindows))]
     public async Task Irregular5974_Project_find_skips_a_fifo_related_document()
     {
@@ -119,6 +120,7 @@ public partial class FindReplaceViewModelTests : IDisposable
         document.Document.GetText(document.SelectionStart, document.SelectionLength).Should().Be("needle");
     }
 
+    [Vb6Format]
     [AvaloniaFact]
     public async Task ProjectScope_UsesUnsavedBufferWithoutFlushing()
     {
@@ -139,6 +141,7 @@ public partial class FindReplaceViewModelTests : IDisposable
         _findEditors.DidNotReceive().EditCode(Arg.Any<ModuleDefinition>());
     }
 
+    [Vb6Format]
     [AvaloniaFact]
     public async Task ProjectScope_DoesNotFindTextDeletedFromUnsavedBuffer()
     {
@@ -160,6 +163,7 @@ public partial class FindReplaceViewModelTests : IDisposable
         module.Code.Should().Be("needle");
     }
 
+    [Vb6Format]
     [AvaloniaTheory]
     [InlineData(false)]
     [InlineData(true)]
@@ -183,6 +187,7 @@ public partial class FindReplaceViewModelTests : IDisposable
         _findEditors.Received(1).EditCode(closed);
     }
 
+    [Vb6Format]
     [AvaloniaFact]
     public async Task ProjectScope_DoesNotOpenNonMatchingFilesOrSearchTheirHeaders()
     {
@@ -198,6 +203,7 @@ public partial class FindReplaceViewModelTests : IDisposable
             Arg.Any<string>(), MessageBoxButtons.Ok, MessageBoxIcon.Information);
     }
 
+    [Vb6Format]
     [AvaloniaFact]
     public async Task ProjectScope_TargetsActiveDocumentsProjectRatherThanStartup()
     {
@@ -217,6 +223,7 @@ public partial class FindReplaceViewModelTests : IDisposable
         _findEditors.DidNotReceive().EditCode(Arg.Any<ModuleDefinition>());
     }
 
+    [Vb6Format]
     [AvaloniaTheory]
     [InlineData(false)]
     [InlineData(true)]
@@ -241,6 +248,7 @@ public partial class FindReplaceViewModelTests : IDisposable
         documents.CurrentProject.Should().Be(startup);
     }
 
+    [Vb6Format]
     [AvaloniaFact]
     public async Task AllProjects_SearchesSiblingAndAppearsOnlyForGroup()
     {
@@ -265,6 +273,7 @@ public partial class FindReplaceViewModelTests : IDisposable
 
     // #6167, docs/vb6-fidelity-oracle/find-next-where-the-next-search-starts.md, A3 to A5.
     // VB6 leaves the second match in Module3 when searching Up with a shorter replacement (A4).
+    [Vb6Format]
     [AvaloniaTheory]
     [InlineData(FindDirection.Down, "X")]
     [InlineData(FindDirection.Up, "X")]
@@ -300,6 +309,7 @@ public partial class FindReplaceViewModelTests : IDisposable
         _windowManager.ReceivedCalls().Should().HaveCount(2);
     }
 
+    [Vb6Format]
     [AvaloniaFact]
     public async Task ReplaceAll_AllProjects_ReportsOneReplacementInASiblingProject()
     {
@@ -321,6 +331,7 @@ public partial class FindReplaceViewModelTests : IDisposable
         _windowManager.ReceivedCalls().Should().ContainSingle();
     }
 
+    [Vb6Format]
     [AvaloniaTheory]
     [InlineData(false)]
     [InlineData(true)]
@@ -349,6 +360,7 @@ public partial class FindReplaceViewModelTests : IDisposable
             _findOpen.OfType<CodeEditorViewModel>().Should().OnlyContain(editor => editor.Document.Text.Contains("changed"));
     }
 
+    [Vb6Format]
     [AvaloniaTheory]
     [InlineData(false, false)]
     [InlineData(true, false)]
@@ -398,6 +410,7 @@ public partial class FindReplaceViewModelTests : IDisposable
             MessageBoxButtons.YesNo, MessageBoxIcon.Question);
     }
 
+    [Vb6Format]
     [AvaloniaTheory]
     [InlineData(false)]
     [InlineData(true)]
@@ -490,6 +503,7 @@ public partial class FindReplaceViewModelTests : IDisposable
         document.SelectionLength.Should().Be(0);
     }
 
+    [Vb6Format]
     [AvaloniaFact]
     public async Task ProjectScope_OpensAClosedFormAtItsCodeMatch()
     {
@@ -512,6 +526,7 @@ public partial class FindReplaceViewModelTests : IDisposable
         opened.Document.GetText(opened.SelectionStart, opened.SelectionLength).Should().Be("needle");
     }
 
+    [Vb6Format]
     [AvaloniaTheory]
     [InlineData(false)]
     [InlineData(true)]

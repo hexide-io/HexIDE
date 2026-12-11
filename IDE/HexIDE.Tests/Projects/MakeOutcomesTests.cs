@@ -57,6 +57,7 @@ public class MakeOutcomesTests : IDisposable
     private static async Task<MakeOutcomes.Outcome> Ended(MakeOutcomes.Make make) =>
         await make.Ended.WaitAsync(TimeSpan.FromSeconds(10), TestContext.Current.CancellationToken);
 
+    [Vb6Format]
     [Fact]
     public async Task A_made_program_is_reported_with_its_path_and_size_and_whether_it_wrote_over_one()
     {
@@ -84,6 +85,7 @@ public class MakeOutcomesTests : IDisposable
 
     // The second Make finds the first's archive and asks before replacing it. A No is its own reason, not a cancelled save
     // dialog, which it used to be reported as (#2718).
+    [Vb6Format]
     [Fact]
     public async Task A_No_to_replacing_the_archive_is_reported_as_that_with_no_box()
     {
@@ -107,6 +109,7 @@ public class MakeOutcomesTests : IDisposable
 
     // While the question is open the reply says Make waits on it, at once, rather than waiting out its limit and saying
     // Make is still writing (#2718).
+    [Vb6Format]
     [Fact]
     public async Task A_replace_question_nobody_answers_is_reported_as_where_Make_waits()
     {
@@ -130,6 +133,7 @@ public class MakeOutcomesTests : IDisposable
             .Should().StartWith($"Made {Path.Join(ide, "Made.exe")} (").And.Contain("writing over the file that was there");
     }
 
+    [Vb6Format]
     [Fact]
     public async Task A_missing_runner_is_reported_while_its_box_is_still_open()
     {
@@ -146,6 +150,7 @@ public class MakeOutcomesTests : IDisposable
             "which the save dialog gave. A message box saying so is open, and Make waits on it: answer it with interact.");
     }
 
+    [Vb6Format]
     [Fact]
     public async Task A_cancelled_save_dialog_is_reported_with_no_box()
     {
@@ -173,6 +178,7 @@ public class MakeOutcomesTests : IDisposable
 
     // A save dialog nothing answered stays open, and nothing in the tree reaches it, so the reply says so rather than
     // waiting out its limit.
+    [Vb6Format]
     [Fact]
     public async Task A_save_dialog_nobody_answers_is_reported_as_where_Make_waits()
     {
@@ -186,6 +192,7 @@ public class MakeOutcomesTests : IDisposable
         reply.Should().Be(MakeReply.AtPicker);
     }
 
+    [Vb6Format]
     [Fact]
     public async Task Each_Make_is_numbered_so_a_caller_can_tell_its_own_from_an_earlier_one()
     {

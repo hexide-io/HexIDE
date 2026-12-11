@@ -300,6 +300,7 @@ public sealed class ContributedProjectTests : IDisposable
     {
         // Its members get the format registered for their kind, VB6's (#3411 slice 10b-3). With the test fixtures' fallback
         // taken away, nothing else could serve them: a project with no format throws.
+        var previous = ProjectFormats.TestFixturesOnlyFallback;
         ProjectFormats.TestFixturesOnlyFallback = null;
         try
         {
@@ -321,13 +322,14 @@ public sealed class ContributedProjectTests : IDisposable
         }
         finally
         {
-            HexIDE.Tests.Infrastructure.TestFixturesOnlyFormat.Set();
+            ProjectFormats.TestFixturesOnlyFallback = previous;
         }
     }
 
     [AvaloniaFact]
     public async Task A_project_no_registered_format_reads_has_none_and_asking_for_it_says_which()
     {
+        var previous = ProjectFormats.TestFixturesOnlyFallback;
         ProjectFormats.TestFixturesOnlyFallback = null;
         try
         {
@@ -338,7 +340,7 @@ public sealed class ContributedProjectTests : IDisposable
         }
         finally
         {
-            HexIDE.Tests.Infrastructure.TestFixturesOnlyFormat.Set();
+            ProjectFormats.TestFixturesOnlyFallback = previous;
         }
     }
 

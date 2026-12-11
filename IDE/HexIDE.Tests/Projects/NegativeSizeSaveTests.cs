@@ -117,6 +117,7 @@ public class NegativeSizeSaveTests : IDisposable
     // #4096's measured Height = -1 on a form's button takes this recovery too, not #4096's read-only hold: both
     // measurements have VB6 read 0 and open Save As (#4096 issuecomment-6915523429, oracle PR #4350).
     // Too-large values: #4422, measured in #4096 issuecomment-6915523429.
+    [Vb6Format]
     [Theory]
     [InlineData("-1")]
     [InlineData("2147483584")]
@@ -139,6 +140,7 @@ public class NegativeSizeSaveTests : IDisposable
     // #4317 / #4096 issuecomment-6915523429: a refused duplicate recovers and protects its source.
     // Oracle PRs #6135 and #6145 cover an unreadable first line, no readable line and the refused words.
     // This fixture omits ClientWidth, so it takes the measured default client rectangle (oracle PR #6226).
+    [Vb6Format]
     [Theory]
     [InlineData("ClientHeight", "2000\r\nClientHeight = abc", false, "3015")]
     [InlineData("ClientHeight", "abc\r\nClientHeight = 2000", false, "3015")]
@@ -189,6 +191,7 @@ public class NegativeSizeSaveTests : IDisposable
         Directory.GetFiles(dir).Should().Equal(path);
     }
 
+    [Vb6Format]
     [Theory]
     [InlineData(0)]
     [InlineData(1)]
@@ -229,6 +232,7 @@ public class NegativeSizeSaveTests : IDisposable
         await picker.DidNotReceive().SaveFilePickerAsync(Arg.Any<FilePickerSaveOptions>(), Arg.Any<string?>());
     }
 
+    [Vb6Format]
     [Fact]
     public async Task Cancellation_writes_nothing()
     {
@@ -243,6 +247,7 @@ public class NegativeSizeSaveTests : IDisposable
         form.LoadedWithErrors.Should().BeTrue();
     }
 
+    [Vb6Format]
     [Fact]
     public async Task Restoring_a_normalized_backup_keeps_the_original_protected()
     {
@@ -255,6 +260,7 @@ public class NegativeSizeSaveTests : IDisposable
         File.ReadAllText(form.AbsolutePath!).Should().Be(original);
     }
 
+    [Vb6Format]
     [Fact]
     public void Packaging_a_copy_does_not_clear_the_originals_save_restriction()
     {
@@ -290,6 +296,7 @@ public class NegativeSizeSaveTests : IDisposable
         File.GetLastWriteTimeUtc(form.AbsolutePath!).Should().Be(time);
     }
 
+    [Vb6Format]
     [Fact]
     public async Task Clean_form_saves_in_place_without_a_picker()
     {
@@ -301,6 +308,7 @@ public class NegativeSizeSaveTests : IDisposable
         await picker.DidNotReceive().SaveFilePickerAsync(Arg.Any<FilePickerSaveOptions>(), Arg.Any<string?>());
     }
 
+    [Vb6Format]
     [Fact]
     public async Task Explicit_automation_Save_As_can_choose_a_new_file()
     {
@@ -316,6 +324,7 @@ public class NegativeSizeSaveTests : IDisposable
         form.LoadedWithErrors.Should().BeFalse();
     }
 
+    [Vb6Format]
     [Fact]
     public async Task Choosing_the_original_asks_again_until_a_new_path_is_chosen()
     {
@@ -341,6 +350,7 @@ public class NegativeSizeSaveTests : IDisposable
         File.Exists(copy).Should().BeTrue();
     }
 
+    [Vb6Format]
     [Fact]
     public async Task Choosing_a_new_path_shows_no_warning()
     {
@@ -359,6 +369,7 @@ public class NegativeSizeSaveTests : IDisposable
         File.Exists(copy).Should().BeTrue();
     }
 
+    [Vb6Format]
     [Fact]
     public async Task Cancelling_the_picker_shows_no_warning_and_writes_nothing()
     {

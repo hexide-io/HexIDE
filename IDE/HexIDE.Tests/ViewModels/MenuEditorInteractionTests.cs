@@ -118,6 +118,7 @@ public class MenuEditorInteractionTests
     }
 
     // #5457: collection changes must survive the real two-way ListBox selection binding.
+    [Vb6Format]
     [AvaloniaTheory]
     [InlineData(false)]
     [InlineData(true)]
@@ -130,6 +131,7 @@ public class MenuEditorInteractionTests
         }, saved => saved.Should().Contain("Begin VB.Menu mnuFile").And.NotContain("Begin VB.Menu " + (submenu ? "mnuOpen" : "mnuHelp")));
     }
 
+    [Vb6Format]
     [AvaloniaTheory]
     [InlineData(true)]
     [InlineData(false)]

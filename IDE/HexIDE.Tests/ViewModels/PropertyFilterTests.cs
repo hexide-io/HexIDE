@@ -8,7 +8,7 @@ using HexIDE.VisualDesigner;
 
 namespace HexIDE.Tests.ViewModels;
 
-public class PropertyFilterTests
+public class PropertyFilterTests : IClassFixture<Vb6FormatFixture>
 {
     [AvaloniaTheory]
     [InlineData("cAp")]

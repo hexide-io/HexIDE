@@ -106,6 +106,7 @@ public class DocumentWireNameTests
             .Should().NotBe(DocumentWireName.For(Module(Project("Beta"), "Module1")));
     }
 
+    [Vb6Format]
     [Fact]
     public async Task AModuleInAProjectNotYetSaved()
     {

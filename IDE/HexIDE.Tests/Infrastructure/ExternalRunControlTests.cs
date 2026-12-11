@@ -69,6 +69,7 @@ public class ExternalRunControlTests : IdeCompositionTestBase
         return target is null ? resolved : ResolvePath(target.FullName);
     }
 
+    [Vb6Format]
     [AvaloniaTheory]
     [InlineData("goto")]
     [InlineData("disconnect-held")]
@@ -155,6 +156,7 @@ public class ExternalRunControlTests : IdeCompositionTestBase
         }
     }
 
+    [Vb6Format]
     [AvaloniaTheory]
     [InlineData("cursor", 19, false)]
     [InlineData("cursor-first", 19, false)]
@@ -252,6 +254,7 @@ public class ExternalRunControlTests : IdeCompositionTestBase
         }
     }
 
+    [Vb6Format]
     [AvaloniaTheory]
     [InlineData("step_into", "stepIn", "run-control")]
     [InlineData("step_into", "stepIn", "run-control-delayed")]

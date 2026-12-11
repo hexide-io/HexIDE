@@ -275,6 +275,7 @@ public class DesignPositionsTests : IDisposable
 
     // The window shows the rules' spelling of a position, not a VB6 rule of its own (#6414). Automation and the toolbar's
     // readout keep the number: VB6 wasn't measured there.
+    [Vb6Format]
     [AvaloniaFact]
     public async Task The_Properties_window_shows_the_rules_spelling_of_a_position()
     {
@@ -327,6 +328,7 @@ public class DesignPositionsTests : IDisposable
         focus.FocusedComponentSize.Should().Be("80.5 x 30.5");
     }
 
+    [Vb6Format]
     [AvaloniaFact]
     public async Task Automation_reads_sets_and_reads_back_a_position_in_the_rules_units()
     {
@@ -372,6 +374,7 @@ public class DesignPositionsTests : IDisposable
     }
 
     // #5762, measured in https://github.com/hexide-io/HexIDE/pull/6133.
+    [Vb6Format]
     [AvaloniaTheory]
     [InlineData("Left", "-1", -1, null, "-1")]
     [InlineData("Left", "1000", 1000, null, "1000")]
@@ -407,6 +410,7 @@ public class DesignPositionsTests : IDisposable
     }
 
     // #6140, measured on VB6 SP6 in the oracle's "A form's own Left, Top, Width and Height typed out of range".
+    [Vb6Format]
     [AvaloniaTheory]
     [InlineData("Left", "300000", 245745, 16383, "2.45865e5", true)]
     [InlineData("Left", "-300000", -245760, -16384, "-2.45640e5", false)]
@@ -436,6 +440,7 @@ public class DesignPositionsTests : IDisposable
 
     // #6140, measured on VB6 SP6 in the oracle's "A form's own Left, Top, Width and Height typed out of range"
     // and "A form's Width and Height typed out of range on a second screen size".
+    [Vb6Format]
     [AvaloniaTheory]
     [InlineData(1920, 1200, "Width", "6000", 6000, "5760", 5760, null)]
     [InlineData(1920, 1200, "Width", "300000", 28800, "28560", 28560, 1920)]
@@ -498,6 +503,7 @@ public class DesignPositionsTests : IDisposable
     }
 
     // VB6 SP6, a-forms-width-and-height-when-its-scalemode-is-pixel-or-user.md (#6434).
+    [Vb6Format]
     [AvaloniaTheory]
     [InlineData(VBScaleMode.Pixel, "Width", "300000", 28800, "28560", "1904", 1920)]
     [InlineData(VBScaleMode.Pixel, "Height", "4000", 4000, "3420", "228", null)]
@@ -533,6 +539,7 @@ public class DesignPositionsTests : IDisposable
         saved.Should().MatchRegex(@"(?m)^ +StartUpPosition += +3\b");
     }
 
+    [Vb6Format]
     [AvaloniaFact]
     public async Task A_second_typed_User_form_height_uses_the_loaded_scale()
     {
@@ -547,6 +554,7 @@ public class DesignPositionsTests : IDisposable
         saves.Select(saved => Measurement(saved, "ScaleHeight")).Should().Equal("113.433", "146.269");
     }
 
+    [Vb6Format]
     [AvaloniaFact]
     public async Task Typing_the_current_User_form_height_preserves_its_declared_scale()
     {
@@ -561,6 +569,7 @@ public class DesignPositionsTests : IDisposable
         Measurement(saved, "ScaleHeight").Should().Be("100");
     }
 
+    [Vb6Format]
     [AvaloniaFact]
     public async Task A_large_Pixel_form_client_size_uses_the_form_position_exponent_spelling()
     {
@@ -573,6 +582,7 @@ public class DesignPositionsTests : IDisposable
         Measurement(saves.Should().ContainSingle().Which, "ClientWidth").Should().Be("1.19760e5");
     }
 
+    [Vb6Format]
     [AvaloniaFact]
     public async Task Typing_a_User_forms_width_preserves_its_controls_saved_left()
     {
@@ -627,6 +637,7 @@ public class DesignPositionsTests : IDisposable
 
     // #6140: the whole-pixel save follows the typed size through undo. Undoing a second typed Height puts back the
     // first one's 3420, not the 3415 its fractional pixels would give, and undoing that puts back the file's 3015.
+    [Vb6Format]
     [AvaloniaFact]
     public async Task Undoing_a_typed_form_height_saves_the_previous_client_height()
     {
@@ -676,6 +687,7 @@ public class DesignPositionsTests : IDisposable
     }
 
     // A non-twips scale is reasoned, not measured (#5762). 143165576 pixels is 2147483640 twips.
+    [Vb6Format]
     [AvaloniaTheory]
     [InlineData("16384", 16383, null)]
     [InlineData("143165576", 8, "Overflow")]
@@ -767,6 +779,7 @@ public class DesignPositionsTests : IDisposable
     // Rules that throw, or that aren't registered at all: each position is shown as the model holds it, in pixels with no
     // unit, a typed one is refused with nothing changed, and a Line is laid out in twips but not moved. A throw is logged
     // as a warning the first time and at debug after that.
+    [Vb6Format]
     [AvaloniaTheory]
     [InlineData("throws")]
     [InlineData("none")]
@@ -805,6 +818,7 @@ public class DesignPositionsTests : IDisposable
 
     // An answer the IDE can't use is no answer, and logged: a unit VB6 doesn't show, a value or pixels that aren't finite,
     // a Width below zero, and a Line unit that isn't finite and above zero.
+    [Vb6Format]
     [AvaloniaTheory]
     [InlineData("unit")]
     [InlineData("nan")]

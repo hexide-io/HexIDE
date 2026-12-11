@@ -5,7 +5,7 @@ using HexIDE.Runtime.Serialization;
 namespace HexIDE.Tests.IDE;
 
 /// <summary>Today's VB6 answers before moving their callers behind the format and reader (#3731).</summary>
-public class CodePrefixEquivalenceTests
+public class CodePrefixEquivalenceTests : IClassFixture<Vb6FormatFixture>
 {
     public static TheoryData<string> Kinds => new()
     {

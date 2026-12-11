@@ -164,6 +164,7 @@ public sealed class UnsavedWorkCaptureTests : IDisposable
             "a save lists the new form, and a project file without it would lose it on restore");
     }
 
+    [Vb6Format]
     [Fact]
     public void A_project_that_was_never_saved_is_captured_whole()
     {

@@ -86,6 +86,7 @@ public class WriteAtSaveTests : IDisposable
         };
 
     // Measured in #498 and the oracle's when-a-document-gets-a-file-and-what-a-dangling-startup-does page.
+    [Vb6Format]
     [Theory]
     [InlineData("Form")]
     [InlineData("Module")]
@@ -103,6 +104,7 @@ public class WriteAtSaveTests : IDisposable
             dir);
     }
 
+    [Vb6Format]
     [Theory]
     [InlineData(false)]
     [InlineData(true)]
@@ -142,6 +144,7 @@ public class WriteAtSaveTests : IDisposable
         calls[0].Should().Be(("Form2.frm", null));
     }
 
+    [Vb6Format]
     [Fact]
     public async Task SavingPreservesFilesAtOldStagingNames()
     {
@@ -162,6 +165,7 @@ public class WriteAtSaveTests : IDisposable
         }
     }
 
+    [Vb6Format]
     [Theory]
     [InlineData("Form")]
     [InlineData("Module")]
@@ -180,6 +184,7 @@ public class WriteAtSaveTests : IDisposable
         DocumentLookup.DocumentsOf(project).Should().Contain(added);
     }
 
+    [Vb6Format]
     [Theory]
     [InlineData("Form")]
     [InlineData("Module")]
@@ -196,6 +201,7 @@ public class WriteAtSaveTests : IDisposable
         Directory.GetFiles(dir).Should().BeEmpty("VB6 writes neither the new file nor the project file until it is saved");
     }
 
+    [Vb6Format]
     [Theory]
     [InlineData("Form", false)]
     [InlineData("Module", false)]
@@ -229,6 +235,7 @@ public class WriteAtSaveTests : IDisposable
         HasUnsavedChanges().Should().BeFalse();
     }
 
+    [Vb6Format]
     [Theory]
     [InlineData("Form", "VERSION 5.00\r\nBegin VB.Form Form1 ")]
     [InlineData("UserControl", "VERSION 5.00\r\nBegin VB.UserControl UserControl1 ")]
@@ -246,6 +253,7 @@ public class WriteAtSaveTests : IDisposable
         designer.Should().StartWith(opening);
     }
 
+    [Vb6Format]
     [Fact]
     public async Task Saving_an_unsaved_project_puts_every_new_member_beside_its_project_file()
     {
@@ -298,6 +306,7 @@ public class WriteAtSaveTests : IDisposable
         File.ReadAllText(destination).Should().NotContain("Targets=");
     }
 
+    [Vb6Format]
     [Fact]
     public async Task A_new_member_is_saved_with_the_header_it_was_created_with()
     {
@@ -332,6 +341,7 @@ public class WriteAtSaveTests : IDisposable
             .Should().Equal(Vb6TextFile.Encode(header!, form.TextEncoding));
     }
 
+    [Vb6Format]
     [AvaloniaFact]
     public async Task Template_marks_set_before_first_save_reopen_on_the_same_statement()
     {
@@ -412,6 +422,7 @@ public class WriteAtSaveTests : IDisposable
     }
 
     // #2678: --newproject writes the initial project into its recorded scratch folder.
+    [Vb6Format]
     [Theory]
     [InlineData(false)]
     [InlineData(true)]
@@ -446,6 +457,7 @@ public class WriteAtSaveTests : IDisposable
         finally { Directory.Delete(scratch, recursive: true); }
     }
 
+    [Vb6Format]
     [Theory]
     [InlineData("Form")]
     [InlineData("Module")]
@@ -482,6 +494,7 @@ public class WriteAtSaveTests : IDisposable
         finally { Directory.Delete(scratch, recursive: true); }
     }
 
+    [Vb6Format]
     [Fact]
     public async Task Scratch_members_do_not_read_as_saved()
     {
@@ -500,6 +513,7 @@ public class WriteAtSaveTests : IDisposable
         finally { Directory.Delete(scratch, recursive: true); }
     }
 
+    [Vb6Format]
     [Theory]
     [InlineData(false, 1)]
     [InlineData(true, 1)]

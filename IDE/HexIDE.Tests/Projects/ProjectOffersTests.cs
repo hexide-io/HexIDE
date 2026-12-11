@@ -126,6 +126,7 @@ public class ProjectOffersTests : IDisposable
         await _windows.Received(3).ShowDialog(Arg.Any<IDialog>());
     }
 
+    [Vb6Format]
     [AvaloniaFact]
     public async Task An_add_is_refused_by_what_the_type_offers_not_by_who_opened_it()
     {
@@ -140,6 +141,7 @@ public class ProjectOffersTests : IDisposable
         allowed.Modules.Should().HaveCount(2);
     }
 
+    [Vb6Format]
     [AvaloniaFact]
     public async Task Removing_a_member_asks_what_the_type_offers()
     {
@@ -156,6 +158,7 @@ public class ProjectOffersTests : IDisposable
         await WasNotTold("Str.ContributedProject.MembershipReadOnly");
     }
 
+    [Vb6Format]
     [AvaloniaTheory]
     [InlineData(false)]
     [InlineData(true)]
@@ -169,6 +172,7 @@ public class ProjectOffersTests : IDisposable
         (added is not null).Should().Be(offered);
     }
 
+    [Vb6Format]
     [AvaloniaTheory]
     [InlineData(false)]
     [InlineData(true)]

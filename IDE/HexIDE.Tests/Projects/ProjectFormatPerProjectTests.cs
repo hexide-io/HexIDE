@@ -31,11 +31,13 @@ public sealed class ProjectFormatPerProjectTests : IDisposable
     private readonly StandInFormat _standIn = new() { CarriesName = false };
     private readonly ProjectDefinition _vbProject;
     private readonly ProjectDefinition _standInProject;
+    private readonly IProjectFileFormat? _previous;
 
     public ProjectFormatPerProjectTests()
     {
         // Nothing is injected any more (#3411 slice 10b-3). What a project with no format of its own would get is the test
         // fixtures' fallback, so it throws here: anything that reached past a project's own format fails.
+        _previous = ProjectFormats.TestFixturesOnlyFallback;
         ProjectFormats.TestFixturesOnlyFallback = new ThrowingFormat();
         Directory.CreateDirectory(_dir);
         _standIn.Regions = new FormatRegions(_standInReader, _standInWriter, new NoRules());
@@ -46,7 +48,7 @@ public sealed class ProjectFormatPerProjectTests : IDisposable
 
     public void Dispose()
     {
-        HexIDE.Tests.Infrastructure.TestFixturesOnlyFormat.Set();
+        ProjectFormats.TestFixturesOnlyFallback = _previous;
         try { Directory.Delete(_dir, recursive: true); } catch (IOException) { /* best effort */ }
     }
 

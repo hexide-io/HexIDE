@@ -98,6 +98,7 @@ public class EditorServiceNavigationTests
         }
     }
 
+    [Vb6Format]
     [AvaloniaFact]
     public void Exact_navigation_matches_win_even_in_a_later_project()
     {
@@ -159,6 +160,7 @@ public class EditorServiceNavigationTests
         finally { File.Delete(path); }
     }
 
+    [Vb6Format]
     [AvaloniaTheory]
     [InlineData(true)]
     [InlineData(false)]
@@ -195,6 +197,7 @@ public class EditorServiceNavigationTests
 
     // NavigateTo opens a module reached through a link (#5111), so the selection has to find the same editor: the
     // exact spelling first, as NavigateTo chose it, and only then the linked one.
+    [Vb6Format]
     [AvaloniaTheory]
     [InlineData(false)]
     [InlineData(true)]

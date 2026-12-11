@@ -76,6 +76,7 @@ public class MadeNamesStayInsideTests : IDisposable
 
     // --- File > Make: a member's name is its file's in the package ---
 
+    [Vb6Format]
     [Theory]
     [InlineData("..\\{0}")]
     [InlineData("../{0}")]
@@ -99,6 +100,7 @@ public class MadeNamesStayInsideTests : IDisposable
         File.Exists(exe).Should().BeFalse();
     }
 
+    [Vb6Format]
     [Fact]
     public async Task Make_refuses_a_form_whose_name_would_put_its_file_outside_the_package()
     {
@@ -202,6 +204,7 @@ public class MadeNamesStayInsideTests : IDisposable
 
     // Path32 is the folder the project names for its program, relative or absolute, as VB6 allows. Only the file name in
     // it is confined.
+    [Vb6Format]
     [Fact]
     public async Task Make_Project_Group_still_builds_into_a_Path32_above_the_projects_folder()
     {
@@ -281,6 +284,7 @@ public class MadeNamesStayInsideTests : IDisposable
 
     // --- Writing a project to a folder, as --newproject does ---
 
+    [Vb6Format]
     [Fact]
     public async Task Writing_a_project_to_a_folder_refuses_a_member_whose_file_would_land_outside_it()
     {
@@ -296,6 +300,7 @@ public class MadeNamesStayInsideTests : IDisposable
 
     // --- A picker's suggestion is only what the user confirms, but it shouldn't point outside either ---
 
+    [Vb6Format]
     [Fact]
     public async Task Save_As_suggests_no_name_for_a_module_whose_name_isnt_a_file_name()
     {
@@ -311,6 +316,7 @@ public class MadeNamesStayInsideTests : IDisposable
         asked!.SuggestedFileName.Should().BeNull();
     }
 
+    [Vb6Format]
     [Fact]
     public async Task Save_As_still_suggests_a_modules_own_name()
     {

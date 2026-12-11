@@ -11,7 +11,7 @@ using HexIDE.VisualDesigner;
 
 namespace HexIDE.Tests.ViewModels;
 
-public class RawPropertyRowsTests
+public class RawPropertyRowsTests : IClassFixture<Vb6FormatFixture>
 {
     private sealed class Sink : IDeserializeErrorSink
     {

@@ -17,7 +17,7 @@ namespace HexIDE.Tests.ViewModels;
 /// of the section provider and the view model; <c>MemberRunFollowsItsLineTests</c> in the integration tests drives
 /// the keys, the clipboard and automation through a rendered editor.
 /// </summary>
-public class MemberRunFollowsItsLineTests : IDisposable
+public class MemberRunFollowsItsLineTests : IDisposable, IClassFixture<Vb6FormatFixture>
 {
     private readonly List<CodeEditorViewModel> made = [];
     private readonly IWindowManager windowManager = Substitute.For<IWindowManager>();

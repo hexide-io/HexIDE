@@ -41,6 +41,7 @@ public class BreakpointConditionToolTests : IdeCompositionTestBase
         return await (Task<MutateResult>)method.Invoke(f.Tools, method.GetParameters().Select(p => values[p.Name!]).ToArray())!;
     }
 
+    [Vb6Format]
     [AvaloniaFact]
     public async Task Set_stores_a_condition_and_reports_the_conditional_line()
     {
@@ -66,6 +67,7 @@ public class BreakpointConditionToolTests : IdeCompositionTestBase
         result.GetProperty("note").GetString().Should().Be("Conditional breakpoint lines: 2.");
     }
 
+    [Vb6Format]
     [AvaloniaFact]
     public async Task Set_without_conditions_keeps_an_existing_condition()
     {
@@ -79,6 +81,7 @@ public class BreakpointConditionToolTests : IdeCompositionTestBase
         result.GetProperty("lines").EnumerateArray().Select(x => x.GetInt32()).Should().Equal(2);
     }
 
+    [Vb6Format]
     [AvaloniaTheory]
     [InlineData("")]
     [InlineData("   ")]
@@ -94,6 +97,7 @@ public class BreakpointConditionToolTests : IdeCompositionTestBase
         result.Note.Should().Contain("Cleared line 2's condition \"i = 3\"");
     }
 
+    [Vb6Format]
     [AvaloniaFact]
     public async Task A_condition_outside_the_requested_breakpoints_refuses_every_change()
     {
@@ -107,6 +111,7 @@ public class BreakpointConditionToolTests : IdeCompositionTestBase
         f.Marks.GetCondition(f.Document, 3).Should().Be("old");
     }
 
+    [Vb6Format]
     [AvaloniaTheory]
     [InlineData(false)]
     [InlineData(true)]

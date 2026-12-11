@@ -14,7 +14,7 @@ namespace HexIDE.Tests.ViewModels;
 
 // VB6 SP6 IDE measurements: docs/vb6-fidelity-oracle/the-procedure-a-designer-double-click-writes-for-each-control.md
 // ("Where a new event procedure goes" and "The Object box's order, a new stub after comments", #6320).
-public class EventStubPlacementTests
+public class EventStubPlacementTests : IClassFixture<Vb6FormatFixture>
 {
     private Action<CreateOrNavigateToSubEvent>? navigate;
 

@@ -19,6 +19,7 @@ namespace HexIDE.Tests.Infrastructure;
 /// side of the assembly its symbol comes from, and so does every type in its signature. A test reached through a helper
 /// in the test project counts what the helper binds, followed to a fixed point, and constructing one of the project's
 /// own classes counts everything that class declares, since whatever is handed the object can call any of it.
+/// A file also counts the setup of the classes it declares, including setup declared in another file.
 /// </remarks>
 internal static class ProviderTestSort
 {
@@ -123,7 +124,8 @@ internal static class ProviderTestSort
                 .OfType<Key>()
                 .Distinct()
                 .ToList();
-            var whole = graph.Reach(declared);
+            var whole = graph.Reach(declared.Concat(declared.Where(key => key.Kind == Kind.TypeHeader)
+                .SelectMany(key => graph.Setup(key.Symbol as INamedTypeSymbol))));
             if (whole.ProviderTypes.Count == 0)
                 continue;
             var tests = declared.Where(key => key.Kind == Kind.Member && key.Symbol is IMethodSymbol method && IsTest(method))
@@ -167,7 +169,8 @@ internal static class ProviderTestSort
         text.Append("`ProviderTestSortTests` writes it and fails when it and the build disagree. Don't edit the rows by hand: run the test, ");
         text.Append($"and copy `artifacts/provider-test-sort/{project}.md` over this file. ");
         text.Append($"The same run writes `{project}-detail.md` beside it, with each file's counts and provider types.\n\n");
-        text.Append("A file is listed when something in it binds a symbol from a provider assembly, `HexIDE.Runtime` or `HexIDE.Standalone`. ");
+        text.Append("A file is listed when something in it, or the setup of a class it declares, binds a symbol from a provider assembly, ");
+        text.Append("`HexIDE.Runtime` or `HexIDE.Standalone`. ");
         text.Append("A symbol counts for the assembly it comes from, and so does every type in its signature. `HexIDE.Core` counts for neither side, ");
         text.Append("so a namespace decides nothing: Core declares `HexIDE.Runtime.*` namespaces of its own. Every other `HexIDE*` assembly is the IDE's. ");
         text.Append("A test counts what its class's setup and the helpers it calls bind, followed through the test project to a fixed point.\n\n");
@@ -757,6 +760,34 @@ public class ProviderTestSortTests
         var tree = CSharpSyntaxTree.ParseText(source, path: Path.Join(folder, "Case.cs"), cancellationToken: cancel);
         var usings = CSharpSyntaxTree.ParseText("global using System; global using Xunit;", cancellationToken: cancel);
         var compilation = CSharpCompilation.Create("Case", [tree, usings], ProviderTestSort.References.Value,
+            new CSharpCompilationOptions(OutputKind.DynamicallyLinkedLibrary));
+
+        var (sort, errors) = ProviderTestSort.Sort(compilation, [tree], folder, cancel);
+
+        errors.Should().BeEmpty();
+        var labels = sort.Select(file => file.Label).ToList();
+        labels.Should().Equal(expected is null ? [] : [expected]);
+    }
+
+    // Setup in another source file still counts for the test file (#3663).
+    [Theory]
+    [InlineData("class T : IClassFixture<F> { [Fact] public void A() { } }",
+        "class F { public F() { var b = new HexIDE.Runtime.Interpreter.InterpreterBrackets(); } }", "provider")]
+    [InlineData("class T : Base { [Fact] public void A() { } }",
+        "class Base { protected Base() { var b = new HexIDE.Runtime.Interpreter.InterpreterBrackets(); } }", "provider")]
+    [InlineData("class T { [Fact, Setup] public void A() { } }",
+        "class SetupAttribute : Attribute { public void Before() { var b = new HexIDE.Runtime.Interpreter.InterpreterBrackets(); } }",
+        "provider")]
+    [InlineData("class T : Base { [Fact] public void A() { } }",
+        "class Base { static object Unused() => new HexIDE.Runtime.Interpreter.InterpreterBrackets(); }", null)]
+    public void A_file_counts_its_tests_setup_declared_in_another_file(string source, string setup, string? expected)
+    {
+        var cancel = TestContext.Current.CancellationToken;
+        var folder = Path.GetTempPath();
+        var tree = CSharpSyntaxTree.ParseText(source, path: Path.Join(folder, "Case.cs"), cancellationToken: cancel);
+        var other = CSharpSyntaxTree.ParseText(setup, path: Path.Join(folder, "Setup.cs"), cancellationToken: cancel);
+        var usings = CSharpSyntaxTree.ParseText("global using System; global using Xunit;", cancellationToken: cancel);
+        var compilation = CSharpCompilation.Create("Case", [tree, other, usings], ProviderTestSort.References.Value,
             new CSharpCompilationOptions(OutputKind.DynamicallyLinkedLibrary));
 
         var (sort, errors) = ProviderTestSort.Sort(compilation, [tree], folder, cancel);

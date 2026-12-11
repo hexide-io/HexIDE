@@ -17,7 +17,7 @@ namespace HexIDE.Tests.ViewModels;
 /// the two methods tested here; the gutters' wiring is tested against a rendered editor in
 /// <c>MarkGutterOnReadOnlyLineTests</c>.
 /// </summary>
-public class MarkOnReadOnlyLineTests : IDisposable
+public class MarkOnReadOnlyLineTests : IDisposable, IClassFixture<Vb6FormatFixture>
 {
     private readonly List<CodeEditorViewModel> made = [];
     private readonly ILocalizationService localization = Substitute.For<ILocalizationService>();

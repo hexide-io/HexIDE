@@ -22,7 +22,7 @@ namespace HexIDE.Tests.ViewModels;
 /// blank line below it, and the caret is on the blank line inside (docs/vb6-fidelity-oracle/what-vb6s-add-form-saves.md, "What VB6's Add Form
 /// saves"). Since a new form no longer starts with a <c>Form_Load</c>, this is how every new form gets one.
 /// </remarks>
-public class EventStubTests : IDisposable
+public class EventStubTests : IDisposable, IClassFixture<Vb6FormatFixture>
 {
     private readonly List<CodeEditorViewModel> made = [];
     private Action<CreateOrNavigateToSubEvent>? navigate;

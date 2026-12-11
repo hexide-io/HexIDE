@@ -198,6 +198,7 @@ public class ImplicitDocumentNamingTests
         result.Document.Should().Be("Form1");
     }
 
+    [Vb6Format]
     [AvaloniaTheory]
     [InlineData(false)]
     [InlineData(true)]
@@ -278,6 +279,7 @@ public class ImplicitDocumentNamingTests
             .And.Contain("`name` is the parameter for a document");
     }
 
+    [Vb6Format]
     [AvaloniaTheory]
     [InlineData(false)]
     [InlineData(true)]

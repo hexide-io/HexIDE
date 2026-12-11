@@ -150,6 +150,7 @@ public class AddinWholeFileTests : IDisposable
         return editor;
     }
 
+    [Vb6Format]
     [AvaloniaFact]
     public async Task ReadingByNameUsesTheBackgroundBufferWithoutMovingTheCaret()
     {
@@ -168,6 +169,7 @@ public class AddinWholeFileTests : IDisposable
         background.CaretOffset.Should().Be(caret);
     }
 
+    [Vb6Format]
     [AvaloniaFact]
     public async Task ReadingAClosedDocumentReturnsItsWholeFileWithoutOpeningIt()
     {
@@ -184,6 +186,7 @@ public class AddinWholeFileTests : IDisposable
         active.Should().BeNull();
     }
 
+    [Vb6Format]
     [AvaloniaFact]
     public async Task ReadingAnAmbiguousNameSaysWhichProjectsHaveIt()
     {
@@ -210,6 +213,7 @@ public class AddinWholeFileTests : IDisposable
 
     // ── The addin-system delta's scenarios ───────────────────────────────────────────────────────────────────
 
+    [Vb6Format]
     [AvaloniaFact]
     public void ReadingAForm()
     {
@@ -222,6 +226,7 @@ public class AddinWholeFileTests : IDisposable
         content.Should().Be(editor.Document.Text);
     }
 
+    [Vb6Format]
     [AvaloniaFact]
     public void ALineFoundByReadingTheContentIsTheLineTheSurfaceCounts()
     {
@@ -236,6 +241,7 @@ public class AddinWholeFileTests : IDisposable
         line.Should().Be(13, "the designer block and attribute run are lines 1-9, and the code counts on from them");
     }
 
+    [Vb6Format]
     [AvaloniaFact]
     public async Task RewritingAModuleAndKeepingItsHeader()
     {
@@ -253,6 +259,7 @@ public class AddinWholeFileTests : IDisposable
         editor.Document.Text.Should().StartWith(header);
     }
 
+    [Vb6Format]
     [AvaloniaFact]
     public async Task ApplyingABlockOfCodeAlone()
     {
@@ -267,6 +274,7 @@ public class AddinWholeFileTests : IDisposable
         editor.Document.Text.Should().Be(header + block);
     }
 
+    [Vb6Format]
     [AvaloniaFact]
     public async Task TwoProjectsWithADocumentOfTheSameName()
     {
@@ -308,6 +316,7 @@ public class AddinWholeFileTests : IDisposable
         dock.ActiveDocument.Should().BeSameAs(first, "the move brings the named project's document to the front");
     }
 
+    [Vb6Format]
     [AvaloniaFact]
     public async Task NavigatingToADocumentOpenBehindAnotherBringsItToTheFront()
     {
@@ -324,6 +333,7 @@ public class AddinWholeFileTests : IDisposable
         behind.Document.GetLocation(behind.CaretOffset).Line.Should().Be(line);
     }
 
+    [Vb6Format]
     [AvaloniaFact]
     public async Task NavigatingToADocumentThatCannotComeToTheFrontSaysSo()
     {
@@ -340,6 +350,7 @@ public class AddinWholeFileTests : IDisposable
 
     // ── Refusals reach the add-in, with their reason (task 3.21's extra case) ───────────────────────────────
 
+    [Vb6Format]
     [AvaloniaFact]
     public async Task AnAddinReplacementThatChangesTheHeaderIsRefused()
     {
@@ -353,6 +364,7 @@ public class AddinWholeFileTests : IDisposable
         editor.Document.Text.Should().Be(Frm, "nothing is written when the replacement is refused");
     }
 
+    [Vb6Format]
     [AvaloniaFact]
     public async Task AnAddinReplacesADocumentsContentChangingAMembersAttributeLines()
     {
@@ -370,6 +382,7 @@ public class AddinWholeFileTests : IDisposable
             .BeFalse("the members that answer true or false refuse it too");
     }
 
+    [Vb6Format]
     [AvaloniaFact]
     public async Task AnAddinThatRenamesAMemberByReplacingTheContentTakesItsAttributeLinesAlong()
     {
@@ -382,6 +395,7 @@ public class AddinWholeFileTests : IDisposable
         editor.Document.Text.Should().Be(renamed);
     }
 
+    [Vb6Format]
     [AvaloniaFact]
     public async Task AnEditToAMembersAttributeLineIsRefusedAndTheReasonNamesTheMember()
     {
@@ -397,6 +411,7 @@ public class AddinWholeFileTests : IDisposable
         editor.Document.Text.Should().Be(before);
     }
 
+    [Vb6Format]
     [AvaloniaTheory]
     [InlineData("Public Sub Pause()\r\nEnd Sub\r\n", "End Sub", "Attribute Pause.VB_UserMemId = 0\r\n", "Pause")]
     [InlineData(DescribedClassCode, "    Total = 0", "Attribute Total.VB_UserMemId = 0\r\n", "Total")]
@@ -415,6 +430,7 @@ public class AddinWholeFileTests : IDisposable
         editor.Document.Text.Should().Be(before);
     }
 
+    [Vb6Format]
     [AvaloniaFact]
     public async Task DeletingTheBlankLineAboveAnOrphanCannotPromoteIt()
     {
@@ -430,6 +446,7 @@ public class AddinWholeFileTests : IDisposable
         editor.Document.Text.Should().Be(before);
     }
 
+    [Vb6Format]
     [AvaloniaFact]
     public async Task UncommentingADeclarationCannotPromoteItsOrphan()
     {
@@ -445,6 +462,7 @@ public class AddinWholeFileTests : IDisposable
         editor.Document.Text.Should().Be(before);
     }
 
+    [Vb6Format]
     [AvaloniaFact]
     public async Task TheResultOfTheWholeEditSetNamesEveryAffectedMember()
     {
@@ -465,6 +483,7 @@ public class AddinWholeFileTests : IDisposable
         editor.Document.Text.Should().Be(before);
     }
 
+    [Vb6Format]
     [AvaloniaFact]
     public async Task AnEditReachingTheHeaderIsRefusedAndTheReasonNamesItsLineAndColumn()
     {
@@ -480,6 +499,7 @@ public class AddinWholeFileTests : IDisposable
         editor.Document.Text.Should().Be(Frm, "all or nothing: the edit in the code is not applied either");
     }
 
+    [Vb6Format]
     [AvaloniaFact]
     public async Task ARefusedEditIsNamedAsTheAddinSentIt()
     {
@@ -501,6 +521,7 @@ public class AddinWholeFileTests : IDisposable
         editor.Document.Text.Should().Be(Frm);
     }
 
+    [Vb6Format]
     [AvaloniaFact]
     public async Task AnEditThatEndsBeforeItStartsIsRefused()
     {
@@ -515,6 +536,7 @@ public class AddinWholeFileTests : IDisposable
         editor.Document.Text.Should().Be(Frm);
     }
 
+    [Vb6Format]
     [AvaloniaFact]
     public async Task APositionTheDocumentDoesNotHaveIsRefusedRatherThanThrown()
     {
@@ -531,6 +553,7 @@ public class AddinWholeFileTests : IDisposable
         editor.Document.Text.Should().Be(Frm);
     }
 
+    [Vb6Format]
     [AvaloniaFact]
     public void NavigatingToALineTheDocumentDoesNotHaveMovesNothingAndDoesNotThrow()
     {
@@ -544,6 +567,7 @@ public class AddinWholeFileTests : IDisposable
         editor.CaretOffset.Should().Be(caret);
     }
 
+    [Vb6Format]
     [AvaloniaFact]
     public async Task NavigatingToALineMovesTheCaretThereCountedFromTheTopOfTheFile()
     {

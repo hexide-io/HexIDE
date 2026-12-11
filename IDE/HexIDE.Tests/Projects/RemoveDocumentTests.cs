@@ -12,7 +12,7 @@ using HexIDE.Sidecar;
 
 namespace HexIDE.Tests.Projects;
 
-public class RemoveDocumentTests : IDisposable
+public class RemoveDocumentTests : IDisposable, IClassFixture<Vb6FormatFixture>
 {
     private readonly string dir = Path.Join(Path.GetTempPath(), "hexide-remove-" + Guid.NewGuid().ToString("N"));
     private readonly IWindowManager windows = Substitute.For<IWindowManager>();

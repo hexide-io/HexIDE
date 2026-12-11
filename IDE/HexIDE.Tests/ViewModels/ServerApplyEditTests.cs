@@ -156,6 +156,7 @@ public class ServerApplyEditTests : IAsyncDisposable
         await peer.Rpc.InvokeWithParameterObjectAsync<JsonElement>("workspace/applyEdit",
             new ApplyWorkspaceEditParams(edit), timeout.Token);
 
+    [Vb6Format]
     [AvaloniaTheory]
     [InlineData("lens")]
     [InlineData("codeAction")]
@@ -231,6 +232,7 @@ public class ServerApplyEditTests : IAsyncDisposable
         status.Received().SetTemporaryMessage(Arg.Is<string>(message => message.Contains("Aucun éditeur d’espace de travail n’est disponible.")), TimeSpan.FromSeconds(10));
     }
 
+    [Vb6Format]
     [AvaloniaFact]
     public async Task ChangedTargetRetainsTheSelectedLanguage()
     {
@@ -262,6 +264,7 @@ public class ServerApplyEditTests : IAsyncDisposable
         workspace.GetProperty("workspaceEdit").GetProperty("documentChanges").GetBoolean().Should().BeTrue();
     }
 
+    [Vb6Format]
     [AvaloniaFact]
     public async Task LensInSecondWindowKeepsThatWindowActiveAfterEdit()
     {
@@ -284,6 +287,7 @@ public class ServerApplyEditTests : IAsyncDisposable
         active.Should().BeSameAs(b);
     }
 
+    [Vb6Format]
     [AvaloniaTheory]
     [InlineData(true)]
     [InlineData(false)]
@@ -310,6 +314,7 @@ public class ServerApplyEditTests : IAsyncDisposable
         b.Document.Text.Should().Be(beforeB);
     }
 
+    [Vb6Format]
     [AvaloniaTheory]
     [InlineData(false)]
     [InlineData(true)]
@@ -337,6 +342,7 @@ public class ServerApplyEditTests : IAsyncDisposable
         }
     }
 
+    [Vb6Format]
     [AvaloniaTheory]
     [InlineData(false)]
     [InlineData(true)]
@@ -361,6 +367,7 @@ public class ServerApplyEditTests : IAsyncDisposable
         b.Document.Text.Should().Contain("' typed during command");
     }
 
+    [Vb6Format]
     [AvaloniaTheory]
     [InlineData(false)]
     [InlineData(true)]
@@ -389,6 +396,7 @@ public class ServerApplyEditTests : IAsyncDisposable
         b.Document.Text.Should().Contain("' typed during command");
     }
 
+    [Vb6Format]
     [AvaloniaFact]
     public async Task OverlappingCommandsUseOldestSnapshot()
     {
@@ -414,6 +422,7 @@ public class ServerApplyEditTests : IAsyncDisposable
         b.Document.Text.Should().Contain("Sub Greet()");
     }
 
+    [Vb6Format]
     [AvaloniaFact]
     public async Task UnsolicitedUnversionedEditRefusesDirtyTarget()
     {
@@ -427,6 +436,7 @@ public class ServerApplyEditTests : IAsyncDisposable
         b.Document.Text.Should().Be(before);
     }
 
+    [Vb6Format]
     [AvaloniaTheory]
     [InlineData(false)]
     [InlineData(true)]
@@ -460,6 +470,7 @@ public class ServerApplyEditTests : IAsyncDisposable
         else b.Document.Text.Should().Contain("' typed during request");
     }
 
+    [Vb6Format]
     [AvaloniaFact]
     public async Task VersionedRenameStillUsesLatestSentVersion()
     {
@@ -491,6 +502,7 @@ public class ServerApplyEditTests : IAsyncDisposable
             : new(new() { [UriOf(second)] = [edit] });
     }
 
+    [Vb6Format]
     [AvaloniaTheory]
     [InlineData(false)]
     [InlineData(true)]
@@ -509,6 +521,7 @@ public class ServerApplyEditTests : IAsyncDisposable
         b.Document.Text.Should().Be(beforeB);
     }
 
+    [Vb6Format]
     [AvaloniaFact]
     public async Task StaleEditDuringLensCommandReturnsAppliersRefusalWithoutPartialWrite()
     {
@@ -529,6 +542,7 @@ public class ServerApplyEditTests : IAsyncDisposable
         b.Document.Text.Should().Be(beforeB);
     }
 
+    [Vb6Format]
     [AvaloniaFact]
     public async Task AnotherServersCommandDoesNotAuthorizeEdits()
     {
@@ -577,6 +591,7 @@ public class ServerApplyEditTests : IAsyncDisposable
         document.Text.Should().Be(before.Replace("Greet", "Welcome"));
     }
 
+    [Vb6Format]
     [AvaloniaFact]
     public async Task ServerEditOfOpenCodeIsModifiedAndOneUndoStepWithRedo()
     {
@@ -591,6 +606,7 @@ public class ServerApplyEditTests : IAsyncDisposable
         a.IsModified.Should().BeTrue();
     }
 
+    [Vb6Format]
     [AvaloniaTheory]
     [InlineData(false, false)]
     [InlineData(false, true)]
@@ -632,6 +648,7 @@ public class ServerApplyEditTests : IAsyncDisposable
         finally { File.Delete(path); }
     }
 
+    [Vb6Format]
     [AvaloniaTheory]
     [InlineData("stale")]
     [InlineData("range")]
@@ -685,6 +702,7 @@ public class ServerApplyEditTests : IAsyncDisposable
         finally { File.Delete(path); }
     }
 
+    [Vb6Format]
     [AvaloniaFact]
     public async Task ServerEditOpensClosedCodeUnsavedWithoutWritingDisk()
     {
@@ -704,6 +722,7 @@ public class ServerApplyEditTests : IAsyncDisposable
         finally { File.Delete(path); }
     }
 
+    [Vb6Format]
     [AvaloniaFact]
     public async Task ServerEditReachingHeaderRefusesTheWholeEditWithWireReason()
     {
@@ -718,6 +737,7 @@ public class ServerApplyEditTests : IAsyncDisposable
         a.Document.UndoStack.CanUndo.Should().BeFalse();
     }
 
+    [Vb6Format]
     [AvaloniaFact]
     public async Task ServerEditOfSeveralDocumentsHasOneIndependentStepEach()
     {
@@ -738,6 +758,7 @@ public class ServerApplyEditTests : IAsyncDisposable
         b.IsModified.Should().BeTrue();
     }
 
+    [Vb6Format]
     [AvaloniaTheory]
     [InlineData(false, false)]
     [InlineData(true, false)]
@@ -792,6 +813,7 @@ public class ServerApplyEditTests : IAsyncDisposable
         outside.FailureReason.Should().Contain("command the user started");
     }
 
+    [Vb6Format]
     [AvaloniaTheory]
     [InlineData(false)]
     [InlineData(true)]
