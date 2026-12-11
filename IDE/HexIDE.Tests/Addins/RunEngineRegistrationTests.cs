@@ -396,24 +396,39 @@ public sealed class RunEngineRegistrationTests : IDisposable
 
 /// <summary>
 /// The engine registered through the IDE's composed host is the one its runner and debugger reach (#5616): the host and the
-/// forwarders share one registration, which the host's factory binding gives it.
+/// forwarders share one registration, which the host's factory binding gives it. The engine is a stand-in, since what this
+/// checks is the IDE's whatever engine registers (#3663).
 /// </summary>
-public sealed class RunEngineCompositionTests : CompositionTestBase
+public sealed class RunEngineCompositionTests : IdeCompositionTestBase
 {
+    private readonly StandInRunEngine _engine = new();
+    private IDisposable? _registration;
+
+    public override async ValueTask DisposeAsync()
+    {
+        _registration?.Dispose();
+        await base.DisposeAsync();
+    }
+
     [AvaloniaFact]
     public void The_composed_host_registers_the_engine_the_IDEs_debugger_forwards_to()
     {
-        // The base registers the provider's engine through the composed host, as HexIDE.Desktop does.
-        var composition = Composition;
-        Engine.Should().NotBeNull("the composed host has run engines to register with");
-        var engine = Engine!;
-        RunningProgram.Current.Should().BeSameAs(engine.Program);
-        engine.Debugger.Pause();
-        composition.DebugController.State.Should().Be(engine.Debugger.State);
+        // Through an owned host under the grant the Basic provider's interpreter holds, as CompositionTestBase registers it
+        // and HexIDE.Desktop does.
+        var owner = new AddinOrigin(RegistrationGrants.BasicProvider, "Stand-in engine") { IsComposed = true };
+        _registration = new AddinOwnedHost(Composition.HexIdeHost, null!, owner).RegisterRunEngine(_ => _engine);
+        RunningProgram.Current.Should().BeSameAs(_engine.Program);
+        // The stand-in's debugger reports Paused once paused, so the forwarder's own answer with no engine, Running, can't
+        // pass for it.
+        var paused = false;
+        _engine.Debugger.When(debugger => debugger.Pause()).Do(_ => paused = true);
+        _engine.Debugger.State.Returns(_ => paused ? DebugState.Paused : DebugState.Running);
+        _engine.Debugger.Pause();
+        Composition.DebugController.State.Should().Be(DebugState.Paused);
 
         var provider = new AddinOrigin(RegistrationGrants.BasicProvider, "HexIDE.Basic") { IsComposed = true };
         FluentActions.Invoking(() => new AddinOwnedHost(Composition.HexIdeHost, null!, provider)
                 .RegisterRunEngine(_ => RunEngineRegistrationTests.Engine()))
-            .Should().Throw<InvalidOperationException>().WithMessage("*HexIDE.Basic (hexide.basic) runs them already.");
+            .Should().Throw<InvalidOperationException>().WithMessage("*Stand-in engine (hexide.basic) runs them already.");
     }
 }
