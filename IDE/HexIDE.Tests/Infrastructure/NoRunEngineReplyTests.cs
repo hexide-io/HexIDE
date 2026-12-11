@@ -34,8 +34,8 @@ internal static class NoRunEngineReplySteps
 
 /// <summary>
 /// What a tool that needs a run engine says when none runs the startup project (#3514). This class composes no engine,
-/// so none runs any project. <see cref="NoRunEngineReplyInterpreterTests"/> uses the provider's interpreter to check
-/// that the note appears only for a project no engine runs.
+/// so none runs any project. <see cref="NoRunEngineReplyEngineTests"/> registers a stand-in engine to check that the
+/// note appears only for a project no engine runs.
 /// </summary>
 public class NoRunEngineReplyTests : IdeCompositionTestBase
 {
@@ -236,13 +236,73 @@ public class NoRunEngineReplyTests : IdeCompositionTestBase
 }
 
 /// <summary>
-/// The control for <see cref="NoRunEngineReplyTests"/>, with the provider's interpreter registered.
+/// The control for <see cref="NoRunEngineReplyTests"/>: with an engine registered, the note appears only for a project
+/// the engine doesn't run, and the IDE's own replies come back for one it does (#3663). The engine is a stand-in, since
+/// these replies are the IDE's whatever runs the project.
+/// </summary>
+public class NoRunEngineReplyEngineTests : IdeCompositionTestBase
+{
+    private readonly StandInRunEngine _engine = new();
+    private IDisposable? _registration;
+
+    private static CancellationToken Ct => NoRunEngineReplySteps.Ct;
+    private HexIdeTools Tools() => NoRunEngineReplySteps.Tools(Composition);
+    private ProjectDefinition AnAddInsProjectAtStartup() => NoRunEngineReplySteps.AnAddInsProjectAtStartup(Composition);
+
+    // Through an owned host under the grant the Basic provider's interpreter holds, as CompositionTestBase registers it:
+    // the IDE takes an engine only from an owner whose grant lets it run projects.
+    private void RegisterTheEngine()
+    {
+        var owner = new AddinOrigin(RegistrationGrants.BasicProvider, "Stand-in engine") { IsComposed = true };
+        _registration = new AddinOwnedHost(Composition.HexIdeHost, null!, owner).RegisterRunEngine(_ => _engine);
+    }
+
+    public override async ValueTask DisposeAsync()
+    {
+        _registration?.Dispose();
+        await base.DisposeAsync();
+    }
+
+    [AvaloniaFact]
+    public async Task A_project_the_engine_runs_keeps_its_replies()
+    {
+        RegisterTheEngine();
+        Composition.ProjectManager.AddProject(TestHelpers.CreateProject("Invoices"));
+        var tools = Tools();
+
+        (await tools.GetLocalsAsync(ct: Ct)).Error.Should().Contain("then run_project");
+        (await tools.BreakProgramAsync(Ct)).Error.Should().Be("No project is running");
+        (await tools.ContinueProgramAsync(Ct)).Error.Should().Be("Project is not paused");
+        (await tools.StopProjectAsync(Ct)).Error.Should().Be("No project is currently running");
+        (await tools.GetDebugStateAsync(Ct)).Note.Should().BeNull();
+        (await tools.GetWatchesAsync(Ct)).Note.Should().BeNull();
+        (await tools.GetLastRuntimeErrorAsync(Ct)).Note.Should().BeNull();
+    }
+
+    [AvaloniaFact]
+    public void The_runner_names_a_startup_project_only_while_nothing_can_run_it()
+    {
+        RegisterTheEngine();
+        var runner = Composition.ProjectRunnerService;
+        runner.StartupWithNoEngine.Should().BeNull("there is no project at all");
+
+        Composition.ProjectManager.AddProject(TestHelpers.CreateProject("Invoices"));
+        runner.StartupWithNoEngine.Should().BeNull("the engine runs a project HexIDE read");
+
+        var ledger = AnAddInsProjectAtStartup();
+        runner.StartupWithNoEngine!.Project.Should().BeSameAs(ledger);
+        runner.StartupWithNoEngine!.Launches.Should().BeEmpty();
+    }
+}
+
+/// <summary>
+/// What the last runtime error reply says after the provider's interpreter fails to parse the program it was given
+/// (#3960). It runs a real program, so it keeps the provider.
 /// </summary>
 public class NoRunEngineReplyInterpreterTests : CompositionTestBase
 {
     private static CancellationToken Ct => NoRunEngineReplySteps.Ct;
     private HexIdeTools Tools() => NoRunEngineReplySteps.Tools(Composition);
-    private ProjectDefinition AnAddInsProjectAtStartup() => NoRunEngineReplySteps.AnAddInsProjectAtStartup(Composition);
 
     // https://github.com/hexide-io/HexIDE/issues/3960: metadata survives F5 and the dialog.
     [AvaloniaTheory]
@@ -271,34 +331,5 @@ public class NoRunEngineReplyInterpreterTests : CompositionTestBase
         {
             Composition.ProjectManager.UnloadProject(project);
         }
-    }
-
-    [AvaloniaFact]
-    public async Task A_project_the_engine_runs_keeps_its_replies()
-    {
-        Composition.ProjectManager.AddProject(TestHelpers.CreateProject("Invoices"));
-        var tools = Tools();
-
-        (await tools.GetLocalsAsync(ct: Ct)).Error.Should().Contain("then run_project");
-        (await tools.BreakProgramAsync(Ct)).Error.Should().Be("No project is running");
-        (await tools.ContinueProgramAsync(Ct)).Error.Should().Be("Project is not paused");
-        (await tools.StopProjectAsync(Ct)).Error.Should().Be("No project is currently running");
-        (await tools.GetDebugStateAsync(Ct)).Note.Should().BeNull();
-        (await tools.GetWatchesAsync(Ct)).Note.Should().BeNull();
-        (await tools.GetLastRuntimeErrorAsync(Ct)).Note.Should().BeNull();
-    }
-
-    [AvaloniaFact]
-    public void The_runner_names_a_startup_project_only_while_nothing_can_run_it()
-    {
-        var runner = Composition.ProjectRunnerService;
-        runner.StartupWithNoEngine.Should().BeNull("there is no project at all");
-
-        Composition.ProjectManager.AddProject(TestHelpers.CreateProject("Invoices"));
-        runner.StartupWithNoEngine.Should().BeNull("the engine runs a project HexIDE read");
-
-        var ledger = AnAddInsProjectAtStartup();
-        runner.StartupWithNoEngine!.Project.Should().BeSameAs(ledger);
-        runner.StartupWithNoEngine!.Launches.Should().BeEmpty();
     }
 }
