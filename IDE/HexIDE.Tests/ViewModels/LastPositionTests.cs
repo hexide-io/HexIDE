@@ -6,11 +6,13 @@ using HexIDE.Forms.ViewModels;
 using HexIDE.IDE;
 using HexIDE.Localization;
 using HexIDE.Runtime.ProjectElements;
+using HexIDE.Tests.Projects;
 
 namespace HexIDE.Tests.ViewModels;
 
 // The steps both classes below take, over whichever composition each has. Running a project needs the Basic provider's
-// interpreter, so the one test that runs composes it; the rest compose the IDE alone (#3663).
+// interpreter, so the one test that runs composes it, with VB6's format; the rest compose the IDE alone, and their projects
+// have a stand-in format (#3663).
 internal static class LastPositionSteps
 {
     // Reflection keeps these behavior tests runnable against main's disabled placeholder.
@@ -68,8 +70,15 @@ public class LastPositionTests : IdeCompositionTestBase
     private void Press() => LastPositionSteps.Press(Composition);
     private static int Line(CodeEditorViewModel vm) => LastPositionSteps.Line(vm);
     private static void Move(CodeEditorViewModel vm, int line, int column = 1) => LastPositionSteps.Move(vm, line, column);
-    private CodeEditorViewModel Open(string name = "Module1", ProjectDefinition? project = null) =>
-        LastPositionSteps.Open(Composition, name, project);
+    // The command is the IDE's whatever format a project has, so every project here shares one stand-in (#3663).
+    private readonly StandInFormat _format = new();
+
+    private CodeEditorViewModel Open(string name = "Module1", ProjectDefinition? project = null)
+    {
+        project ??= TestHelpers.CreateProject();
+        project.Format ??= _format;
+        return LastPositionSteps.Open(Composition, name, project);
+    }
     private static void Edit(CodeEditorViewModel vm, int line, bool leave = true) => LastPositionSteps.Edit(vm, line, leave);
 
     [AvaloniaFact]
@@ -79,7 +88,6 @@ public class LastPositionTests : IdeCompositionTestBase
         (Command?.CanExecute(null) ?? false).Should().BeFalse();
     }
 
-    [Vb6Format]
     [AvaloniaFact]
     public void EditedLineEnablesCommandAndLandsAtColumnOne()
     {
@@ -90,7 +98,6 @@ public class LastPositionTests : IdeCompositionTestBase
         vm.CaretOffset.Should().Be(vm.Document.GetLineByNumber(4).Offset);
     }
 
-    [Vb6Format]
     [AvaloniaFact]
     public void ThreeEditsCycleNewestFirstWithoutRecordingPresses()
     {
@@ -101,7 +108,6 @@ public class LastPositionTests : IdeCompositionTestBase
         landed.Should().Equal(13, 9, 4, 13);
     }
 
-    [Vb6Format]
     [AvaloniaFact]
     public void TenEditsKeepEightEntries()
     {
@@ -113,7 +119,6 @@ public class LastPositionTests : IdeCompositionTestBase
         landed.Should().Equal(29, 26, 23, 20, 17, 14, 11, 8, 29, 26, 23, 20);
     }
 
-    [Vb6Format]
     [AvaloniaTheory]
     [InlineData(false)]
     [InlineData(true)]
@@ -130,7 +135,6 @@ public class LastPositionTests : IdeCompositionTestBase
         vm.CaretOffset.Should().Be(vm.Document.GetLineByNumber(4).Offset);
     }
 
-    [Vb6Format]
     [AvaloniaTheory]
     [InlineData(1)]
     [InlineData(-1)]
@@ -146,7 +150,6 @@ public class LastPositionTests : IdeCompositionTestBase
         vm.CaretOffset.Should().Be(vm.Document.GetLineByNumber(13).Offset);
     }
 
-    [Vb6Format]
     [AvaloniaFact]
     public void PastEndGoesToLastLine()
     {
@@ -159,7 +162,6 @@ public class LastPositionTests : IdeCompositionTestBase
         vm.CaretOffset.Should().Be(vm.Document.GetLineByNumber(vm.Document.LineCount).Offset);
     }
 
-    [Vb6Format]
     [AvaloniaFact]
     public void PressLeavingEditedLineUsesOldEntryThenNewEntry()
     {
@@ -171,7 +173,6 @@ public class LastPositionTests : IdeCompositionTestBase
         landed.Should().Equal(13, 4, 13);
     }
 
-    [Vb6Format]
     [AvaloniaFact]
     public void ConsecutiveEditsOnSameLineCoalesce()
     {
@@ -182,7 +183,6 @@ public class LastPositionTests : IdeCompositionTestBase
         landed.Should().Equal(9, 4, 9);
     }
 
-    [Vb6Format]
     [AvaloniaFact]
     public void NewEntryRestartsCycle()
     {
@@ -194,7 +194,6 @@ public class LastPositionTests : IdeCompositionTestBase
         Line(vm).Should().Be(5);
     }
 
-    [Vb6Format]
     [AvaloniaTheory]
     [InlineData(false)]
     [InlineData(true)]
@@ -223,7 +222,6 @@ public class LastPositionTests : IdeCompositionTestBase
         Composition.ProjectManager.StartupProject.Should().BeSameAs(identity.Project);
     }
 
-    [Vb6Format]
     [AvaloniaFact]
     public void RemovedModuleEntriesAreDropped()
     {
@@ -237,7 +235,6 @@ public class LastPositionTests : IdeCompositionTestBase
         Active.Should().BeSameAs(second);
     }
 
-    [Vb6Format]
     [AvaloniaFact]
     public void UnloadedProjectDoesNotKeepHistoryWhenReopened()
     {
@@ -251,7 +248,6 @@ public class LastPositionTests : IdeCompositionTestBase
         (Command?.CanExecute(null) ?? false).Should().BeFalse();
     }
 
-    [Vb6Format]
     [AvaloniaFact]
     public void FindAndEditsShareEightEntries()
     {
@@ -270,7 +266,8 @@ public class LastPositionTests : IdeCompositionTestBase
 
 /// <summary>
 /// <see cref="LastPositionTests"/>' one test that runs the project, which needs the Basic provider's interpreter, so it
-/// composes it (#3663). Its <c>run: false</c> row is the control for <c>run: true</c>, and stays beside it.
+/// composes it, with VB6's format as its projects' fallback (#3663). Its <c>run: false</c> row is the control for
+/// <c>run: true</c>, and stays beside it.
 /// </summary>
 public class LastPositionRunTests : CompositionTestBase, IClassFixture<Vb6FormatFixture>
 {
