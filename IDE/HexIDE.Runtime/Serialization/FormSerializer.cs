@@ -44,7 +44,15 @@ public class FormSerializer
     public string SerializeDesignerText(FormDefinition element, string formFileName)
         => SerializeCore(element, "", formFileName).frmText;
 
-    private (string frmText, byte[]? frxContent) SerializeCore(FormDefinition element, string code, string formFileName)
+    internal IReadOnlyList<string> UnwritableQuotedProperties(FormDefinition element, string formFileName)
+    {
+        var places = new List<string>();
+        SerializeCore(element, "", formFileName, places);
+        return places;
+    }
+
+    private (string frmText, byte[]? frxContent) SerializeCore(FormDefinition element, string code, string formFileName,
+        List<string>? unwritableQuotedProperties = null)
     {
         // Every citation goes out as a placeholder, and the companion is laid out from the finished text, in the
         // order it cites its records (#60). Collecting the records up front instead had to repeat the order the
@@ -70,7 +78,7 @@ public class FormSerializer
             return (header + code, companion);
         }
 
-        VbFrmFormatSerializer vb = new VbFrmFormatSerializer();
+        VbFrmFormatSerializer vb = new VbFrmFormatSerializer { UnwritableQuotedProperties = unwritableQuotedProperties };
 
         var form = element.Components.Single(x => x.BaseClass is FormComponentClass);
         var isForm = element.RootVBTypeName == "VB.Form";
@@ -152,7 +160,8 @@ public class FormSerializer
                   + "component claimed by two parents. Refusing to write a corrupted .frm.");
 
             var inBox = component.BaseClass as InBoxComponentClass;
-            vb.Begin(inBox?.TypeNameOf(component) ?? component.BaseClass.VBTypeName, component.GetPropertyOrDefault(VBProperties.NameProperty)!);
+            vb.Begin(inBox?.TypeNameOf(component) ?? component.BaseClass.VBTypeName, component.GetPropertyOrDefault(VBProperties.NameProperty)!,
+                unwritableQuotedProperties is null ? null : PropertyText.AddressedName(component));
             vb.BeginSortedProperties();
             WriteAllProperties(vb, component, citations, isSubMenu, formFont: formFont);
             vb.EndSortedProperties();
@@ -187,7 +196,7 @@ public class FormSerializer
         vb.End();
 
         // Resolved before the code goes after it, so nothing in the code can be read as a placeholder.
-        var (designer, frxContent) = citations.Resolve(vb.GetOutput(), frxName);
+        var (designer, frxContent) = citations.Resolve(vb.GetOutput(), frxName, vb.QuotedNulOffsets);
         return (designer + code, frxContent);
     }
 

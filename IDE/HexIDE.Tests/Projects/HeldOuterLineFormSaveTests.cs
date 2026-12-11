@@ -9,6 +9,7 @@ using HexIDE.Debugging;
 using HexIDE.Events;
 using HexIDE.Forms.ViewModels;
 using HexIDE.Localization;
+using HexIDE.Lsp;
 using HexIDE.Runtime.Components;
 using HexIDE.Runtime.Making;
 using HexIDE.Runtime.Serialization;
@@ -55,6 +56,17 @@ public sealed class HeldOuterLineFormSaveTests : IDisposable
         File.WriteAllText(ProjectPath, "Type=Exe\r\nForm=Form2.frm\r\nForm=Form1.frm\r\n"
             + (withDesignerModule ? "PropertyPage=Page1.pag\r\n" : "") + "Startup=\"Form1\"\r\nName=\"P\"\r\n");
 
+        localization.GetString(Arg.Any<string>()).Returns(ci => ci.Arg<string>());
+        localization.GetString("Str.Dialog.Save.OuterLineResizeRefused").Returns("Nothing was saved. Undo the size change in {0} before saving (#6736).");
+        var (service, manager, _) = CreateService(windows, localization, events);
+        await service.OpenProject(ProjectPath);
+        var project = manager.LoadedProjects.Single();
+        return (service, project, project.Forms.Single(form => form.Name == "Form1"));
+    }
+
+    internal static (ProjectService Service, IProjectManager Manager, IDocumentDockService Dock) CreateService(
+        IWindowManager windows, ILocalizationService localization, IEventBus events, ILspClient? lsp = null)
+    {
         var loaded = new List<ProjectDefinition>();
         var manager = Substitute.For<IProjectManager>();
         manager.LoadedProjects.Returns(loaded);
@@ -64,29 +76,26 @@ public sealed class HeldOuterLineFormSaveTests : IDisposable
         sidecar.SaveAsync(Arg.Any<ProjectDefinition>()).Returns(Task.CompletedTask);
         var dock = Substitute.For<IDocumentDockService>();
         dock.OpenDocuments.Returns(new List<BaseEditorWindowViewModel>());
-        localization.GetString(Arg.Any<string>()).Returns(ci => ci.Arg<string>());
-        localization.GetString("Str.Dialog.Save.OuterLineResizeRefused").Returns("Nothing was saved. Undo the size change in {0} before saving (#6736).");
         var service = new ProjectService(
             () => throw new InvalidOperationException("new-project dialog must not be reached"),
             windows, events, manager, Substitute.For<IRecentProjectsService>(), Substitute.For<IReferenceLibraryService>(),
             sidecar, new FileBaselineStore(), localization,
-            new HeaderRefresher(events, dock, new BreakpointService(), new BookmarkService()), InBoxRegistry.Create());
+            new HeaderRefresher(events, dock, new BreakpointService(), new BookmarkService()), InBoxRegistry.Create(),
+            lspClient: lsp is null ? null : () => lsp);
 
-        await service.OpenProject(ProjectPath);
-        var project = loaded.Single();
-        return (service, project, project.Forms.Single(form => form.Name == "Form1"));
+        return (service, manager, dock);
     }
 
     private (string Path, byte[] Bytes, DateTime Time)[] SnapshotFiles() =>
         [Snapshot(PlainPath), Snapshot(FormPath), Snapshot(ProjectPath)];
 
-    private static (string Path, byte[] Bytes, DateTime Time) Snapshot(string path)
+    internal static (string Path, byte[] Bytes, DateTime Time) Snapshot(string path)
     {
         File.SetLastWriteTimeUtc(path, new DateTime(2000, 1, 1, 0, 0, 0, DateTimeKind.Utc));
         return (path, File.ReadAllBytes(path), File.GetLastWriteTimeUtc(path));
     }
 
-    private static void CheckUnwritten((string Path, byte[] Bytes, DateTime Time)[] files)
+    internal static void CheckUnwritten((string Path, byte[] Bytes, DateTime Time)[] files)
     {
         foreach (var (path, bytes, time) in files)
         {

@@ -12,8 +12,13 @@ public class VbFrmFormatSerializer
 {
     private readonly StringWriter builder = new StringWriter();
     private readonly Stack<string> elementStack = new Stack<string>();
+    private readonly Stack<string> propertyStack = new();
+    private readonly HashSet<int> quotedNulOffsets = [];
     private readonly int indentSize;
     private int indentLevel = 0;
+
+    internal List<string>? UnwritableQuotedProperties { get; init; }
+    internal IReadOnlySet<int> QuotedNulOffsets => quotedNulOffsets;
 
     /// <summary>
     /// VB6 writes the property name in a sixteen-character field, then <c>=</c>, then three spaces —
@@ -60,12 +65,13 @@ public class VbFrmFormatSerializer
     ///
     /// Null when no component's property block is open, in which case writes go straight out.
     /// </summary>
-    private List<(string Name, string Text)>? pendingProperties;
+    private List<(string Name, string Text, List<int>? QuotedNuls)>? pendingProperties;
 
     /// <summary>Where one property's text accumulates while it is being captured for the sort.</summary>
     private StringWriter? capture;
+    private List<int>? capturedQuotedNuls;
 
-    private TextWriter Sink => capture ?? (TextWriter)builder;
+    private StringWriter Sink => capture ?? builder;
 
     public VbFrmFormatSerializer(int indentSize = 3, bool includeVersionHeader = true)
     {
@@ -88,11 +94,13 @@ public class VbFrmFormatSerializer
     /// decoration — it is what VB6 writes, so omitting it differs from the original on the second line of
     /// every designer file and on every nested control after that.
     /// </summary>
-    public void Begin(string type, string name)
+    public void Begin(string type, string name) => Begin(type, name, null);
+
+    internal void Begin(string type, string name, string? addressedName)
     {
         WriteIndent();
         builder.WriteLine($"Begin {type} {name} ");
-        elementStack.Push(name);
+        elementStack.Push(addressedName ?? name);
         indentLevel++;
     }
 
@@ -131,8 +139,16 @@ public class VbFrmFormatSerializer
         if (pendingProperties is null)
             throw new InvalidOperationException("No property block is open.");
 
-        foreach (var (_, text) in pendingProperties.OrderBy(p => p.Name, StringComparer.Ordinal))
+        foreach (var (_, text, quotedNuls) in pendingProperties.OrderBy(p => p.Name, StringComparer.Ordinal))
+        {
+            if (quotedNuls is not null)
+            {
+                var start = builder.GetStringBuilder().Length;
+                foreach (var offset in quotedNuls)
+                    quotedNulOffsets.Add(start + offset);
+            }
             builder.Write(text);
+        }
 
         pendingProperties = null;
     }
@@ -150,11 +166,12 @@ public class VbFrmFormatSerializer
         try
         {
             write();
-            pendingProperties.Add((name, capture.ToString()));
+            pendingProperties.Add((name, capture.ToString(), capturedQuotedNuls));
         }
         finally
         {
             capture = null;
+            capturedQuotedNuls = null;
         }
     }
 
@@ -213,7 +230,27 @@ public class VbFrmFormatSerializer
                 case TypeCode.String:
                     // A quote inside the string is written doubled, as VB6 writes it. Written single, it ends the
                     // string early, and vb6.exe refuses the whole form (#218, measured).
-                    Sink.WriteLine($"{field}=   \"{((string)value).Replace("\"", "\"\"")}\"");
+                    var text = (string)value;
+                    var line = $"{field}=   \"{text.Replace("\"", "\"\"")}\"";
+                    if (UnwritableQuotedProperties is { } places && text.AsSpan().IndexOfAny('\r', '\n', '\0') >= 0)
+                    {
+                        var owner = elementStack.Count == 1 ? elementStack.Peek() : $"{elementStack.Last()}.{elementStack.Peek()}";
+                        var member = property.TrimEnd();
+                        if (propertyStack.Count > 0)
+                            member = string.Join(".", propertyStack.Reverse()) + "." + member;
+                        places.Add($"{owner}.{member}");
+                    }
+
+                    // Offsets in a captured property move with it when the sorted block is written.
+                    for (var nul = line.IndexOf('\0', field.Length + "=   \"".Length); nul >= 0; nul = line.IndexOf('\0', nul + 1))
+                    {
+                        var offset = Sink.GetStringBuilder().Length + nul;
+                        if (capture is null)
+                            quotedNulOffsets.Add(offset);
+                        else
+                            (capturedQuotedNuls ??= []).Add(offset);
+                    }
+                    Sink.WriteLine(line);
                     break;
                 case TypeCode.Int32:
                     if (type.IsEnum)
@@ -269,6 +306,7 @@ public class VbFrmFormatSerializer
             {
                 WriteIndent();
                 Sink.WriteLine($"BeginProperty {property} ");
+                propertyStack.Push(property);
                 indentLevel++;
             }
             else
@@ -324,11 +362,13 @@ public class VbFrmFormatSerializer
     {
         WriteIndent();
         Sink.WriteLine($"BeginProperty {name} {guid} ");
+        propertyStack.Push(name);
         indentLevel++;
     }
 
     public void EndProperty()
     {
+        propertyStack.Pop();
         indentLevel--;
         WriteIndent();
         Sink.WriteLine("EndProperty");

@@ -225,6 +225,24 @@ public class DocumentSavedAnnouncementTests : IDisposable
         await _lsp.DidNotReceive().DidCreateFilesAsync(Arg.Any<string[]>(), Arg.Any<CancellationToken>());
     }
 
+    [Vb6Format]
+    [Fact]
+    public async Task A_later_write_failure_still_reports_files_already_created()
+    {
+        var project = AProjectWith("Module1", "Module2");
+        var first = project.Modules[0].AbsolutePath!;
+        Directory.CreateDirectory(project.Modules[1].AbsolutePath!);
+
+        var save = () => MakeService().SaveProject(project, false);
+        (await save.Should().ThrowAsync<Exception>()).Which.Should()
+            .Match<Exception>(ex => ex is IOException || ex is UnauthorizedAccessException);
+
+        File.Exists(first).Should().BeTrue();
+        await _lsp.Received(1).DidCreateFilesAsync(
+            Arg.Is<string[]>(uris => uris.Length == 1 && uris[0] == new Uri(first).AbsoluteUri),
+            Arg.Any<CancellationToken>());
+    }
+
     // ── What counts ───────────────────────────────────────────────────────────────────────────────────
 
     [Vb6Format]
