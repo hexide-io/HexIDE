@@ -61,6 +61,7 @@ public class LabelCompanionCaptionTests
         sink.Errors.Should().BeEmpty();
         form.CanSaveFaithfully.Should().BeTrue(form.UnfaithfulSaveReason);
         var (written, binary) = new FormSerializer().Serialize(form, "Form1.frm");
+        written.Should().NotContain("\0");
         Lines(written).Should().Contain(CaptionLine + (quoted ?? "$" + Citation));
 
         var encoded = TextBoxTextPersistence.Encode(caption, multiLine: false);
@@ -128,8 +129,9 @@ public class LabelCompanionCaptionTests
         Control(form).GetPropertyOrDefault(VBProperties.CaptionProperty).Should().Be(value);
         var (written, binary) = new FormSerializer().Serialize(form, "Form1.frm");
         using var scope = new AssertionScope();
-        Lines(written).Should().Contain(line);
-        binary.Should().BeNull();
+        written.Should().NotContain("\0");
+        Lines(written).Should().Contain(CaptionLine + "$" + Citation);
+        binary.Should().Equal(Convert.FromHexString("83000000").Concat(Encoding.ASCII.GetBytes(value)));
         var reloaded = Load(written, new Sink(), binary);
         Control(reloaded).GetPropertyOrDefault(VBProperties.CaptionProperty).Should().Be(value);
     }
@@ -143,27 +145,67 @@ public class LabelCompanionCaptionTests
     [Theory]
     [InlineData('\0', 3, false)]
     [InlineData('\0', 3, true)]
+    public void A_caption_record_that_would_quote_a_nul_is_carried(char character, int length, bool withIcon) =>
+        AssertCarriedCaption(CaptionRecord(character, length), withIcon);
+
+    // #6687's HexIDE round-trip rule. VB6's designer was not measured with TAB or NUL here.
+    [Theory]
     [InlineData('\t', 3, false)]
     [InlineData('\t', 3, true)]
     [InlineData('\0', 131, false)]
     [InlineData('\0', 131, true)]
-    public void A_caption_record_with_an_unmeasured_control_character_is_carried(char character, int length, bool withIcon)
+    public void A_caption_record_with_a_tab_or_a_nul_that_can_be_saved_loads_as_text(char character, int length, bool withIcon)
+    {
+        var record = CaptionRecord(character, length);
+        var value = Encoding.ASCII.GetString(record.AsSpan(4));
+        var icon = withIcon ? "   Icon            =   " + Citation + "\r\n" : "";
+        var citation = withIcon ? "\"Form1.frx\":0008" : Citation;
+        byte[] companion = withIcon ? [.. Picture, .. record] : record;
+        var sink = new Sink();
+        var form = Load(Source(CaptionLine + "$" + citation, icon: icon), sink, companion);
+
+        using var scope = new AssertionScope();
+        Control(form).GetPropertyOrDefault(VBProperties.CaptionProperty).Should().Be(value);
+        sink.Errors.Should().BeEmpty();
+        form.CanSaveFaithfully.Should().BeTrue(form.UnfaithfulSaveReason);
+        var (written, binary) = new FormSerializer().Serialize(form, "Form1.frm");
+        written.Should().NotContain("\0");
+        if (character == '\t')
+        {
+            Lines(written).Should().Contain(CaptionLine + "\"a\tb\"");
+            if (withIcon)
+                binary.Should().Equal(Picture);
+            else
+                binary.Should().BeNull();
+        }
+        else
+        {
+            Lines(written).Should().Contain(CaptionLine + "$" + citation);
+            binary.Should().Equal(companion);
+        }
+        var reloaded = Load(written, new Sink(), binary);
+        reloaded.CanSaveFaithfully.Should().BeTrue(reloaded.UnfaithfulSaveReason);
+        Control(reloaded).GetPropertyOrDefault(VBProperties.CaptionProperty).Should().Be(value);
+    }
+
+    private static byte[] CaptionRecord(char character, int length)
     {
         var value = "a" + character + new string('b', length - 2);
         var record = new byte[4 + length];
         BinaryPrimitives.WriteInt32LittleEndian(record, length);
         Encoding.ASCII.GetBytes(value, record.AsSpan(4));
-        AssertCarriedCaption(record, withIcon);
+        return record;
     }
+
+    // An opaque icon record, as in CarriedCompanionRecordTests.
+    private static readonly byte[] Picture = [4, 0, 0, 0, 1, 2, 3, 4];
 
     private static void AssertCarriedCaption(byte[] record, bool withIcon)
     {
-        // An opaque icon record, as in CarriedCompanionRecordTests.
-        byte[] picture = [4, 0, 0, 0, 1, 2, 3, 4];
         var icon = withIcon ? "   Icon            =   " + Citation + "\r\n" : "";
         var citation = withIcon ? "\"Form1.frx\":0008" : Citation;
         var line = CaptionLine + "$" + citation;
-        byte[] companion = withIcon ? [.. picture, .. record] : record;
+        byte[] companion = withIcon ? [.. Picture, .. record] : record;
         var sink = new Sink();
         var form = Load(Source(line, icon: icon), sink, companion);
 
@@ -179,17 +221,18 @@ public class LabelCompanionCaptionTests
     }
 
     [Fact]
-    public void A_CommandButton_caption_record_is_still_carried()
+    public void A_CommandButton_caption_record_loads_and_saves_as_text()
     {
         var record = Convert.FromHexString(LineBreakRecord);
         var line = CaptionLine + "$" + Citation;
         var sink = new Sink();
         var form = Load(Source(line, type: "CommandButton"), sink, record);
 
-        Control(form).TryGetBoxedProperty(VBProperties.CaptionProperty, out _).Should().BeFalse();
-        sink.Errors.Should().Equal("Property Caption in Ctl1 had an invalid value.");
+        Control(form).GetPropertyOrDefault(VBProperties.CaptionProperty).Should().Be("ab\r\ncd");
+        sink.Errors.Should().BeEmpty();
         form.CanSaveFaithfully.Should().BeTrue(form.UnfaithfulSaveReason);
         var (written, binary) = new FormSerializer().Serialize(form, "Form1.frm");
+        written.Should().NotContain("\0");
         Lines(written).Should().Contain(line);
         binary.Should().Equal(record);
     }

@@ -1008,14 +1008,18 @@ public class VBLoader
         {
             if (!property.Name.Equals(name, StringComparison.OrdinalIgnoreCase) || property.Lines.Count == 0)
                 continue;
-            var line = property.Lines[0];
-            var value = line[(line.IndexOf('=') + 1)..].Trim();
-            var end = value.IndexOfAny([' ', '\'']);
-            if (double.TryParse(end < 0 ? value : value[..end], System.Globalization.NumberStyles.Float,
-                    System.Globalization.CultureInfo.InvariantCulture, out var number))
+            if (ParseRawDouble(property.Lines[0]) is { } number)
                 return number;
         }
         return null;
+    }
+
+    internal static double? ParseRawDouble(string line)
+    {
+        var value = line[(line.IndexOf('=') + 1)..].Trim();
+        var end = value.IndexOfAny([' ', '\'']);
+        return double.TryParse(end < 0 ? value : value[..end], System.Globalization.NumberStyles.Float,
+            System.Globalization.CultureInfo.InvariantCulture, out var number) ? number : null;
     }
 
     // The number on a property line HexIDE preserves without modelling it, such as `BorderStyle = 0  'None`.

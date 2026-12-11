@@ -1,9 +1,13 @@
 using System;
 using System.Collections.Generic;
+using System.Linq;
 using System.Threading;
+using Avalonia.Controls;
 using Avalonia.Headless.XUnit;
 using Avalonia.Threading;
+using Avalonia.VisualTree;
 using HexIDE.Runtime;
+using HexIDE.Runtime.BuiltinControls;
 using HexIDE.Runtime.Components;
 using HexIDE.Runtime.Interpreter;
 using HexIDE.Runtime.ProjectElements;
@@ -127,8 +131,7 @@ public class UncreatableControlTests
     // The unreadable property cases in #6731. These are HexIDE load refusals.
     [AvaloniaTheory]
     [InlineData("TextBox", "Text", "$", "040000006162E963")]
-    [InlineData("CommandButton", "ToolTipText", "$", "0600000061620D0A6364")]
-    [InlineData("ComboBox", "Text", "$", "0600000061620D0A6364")]
+    [InlineData("TextBox", "Text", "$", "03000000610062")] // #6750
     [InlineData("Label", "Caption", "", "0661620D0A6364")]
     [InlineData("Label", "Tag", "", "0661620D0A6364")]
     public void A_made_program_refuses_an_unreadable_companion_property(
@@ -254,6 +257,31 @@ public class UncreatableControlTests
 
             window.Should().NotBeNull();
             run.IsFaulted.Should().BeFalse();
+        }
+        finally
+        {
+            cancel.Cancel();
+            Pump();
+        }
+    }
+
+    // Oracle PRs #6699 and #6747 measured the VB6 designer saves. This checks the HexIDE runtime.
+    [AvaloniaTheory]
+    [InlineData("CommandButton", "ToolTipText")]
+    [InlineData("ComboBox", "Text")]
+    public void A_made_program_runs_with_text_from_a_companion_property(string type, string property)
+    {
+        var project = ProjectWithCompanion(type, $"      {property} = $\"Form1.frx\":0000\r\n", "0600000061620D0A6364");
+        using var cancel = new CancellationTokenSource();
+        try
+        {
+            var run = VBLoader.RunMadeProgram(project, cancel.Token, out var window);
+            Pump();
+
+            run.IsFaulted.Should().BeFalse();
+            var control = window!.GetVisualDescendants().OfType<Control>().Single(c => VBProps.GetName(c) == "Ctl1");
+            var value = control is VBComboBox combo ? combo.Text : ToolTip.GetTip(control);
+            value.Should().Be("ab\r\ncd");
         }
         finally
         {

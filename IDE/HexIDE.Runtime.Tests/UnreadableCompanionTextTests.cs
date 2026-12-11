@@ -36,10 +36,9 @@ public class UnreadableCompanionTextTests
         form.Components.Single(c => c.GetPropertyOrDefault(VBProperties.NameProperty) == "Ctl1");
 
     // #6731's five measured HexIDE rows and its Dropdown List exception (VB6 oracle #926).
+    // #6687 moved the readable ToolTipText and Text records into the round-trip cases below.
     [Theory]
     [InlineData("TextBox", "Text", "$", "040000006162E963")]
-    [InlineData("CommandButton", "ToolTipText", "$", LineBreakRecord)]
-    [InlineData("ComboBox", "Text", "$", LineBreakRecord)]
     [InlineData("Label", "Caption", "", "0661620D0A6364")]
     [InlineData("Label", "Tag", "", "0661620D0A6364")]
     [InlineData("ComboBox", "Text", "$", LineBreakRecord, "      Style = 2\r\n")]
@@ -61,20 +60,25 @@ public class UnreadableCompanionTextTests
         form.UnfaithfulSaveCauses.Should().HaveFlag(UnfaithfulSaveCause.UnreproducibleBinaryContent);
     }
 
-    [Fact]
-    public void A_dollar_prefixed_Label_Tag_still_carries_the_line_and_record()
+    // VB6 SP6 designer saves, oracle PRs #6699 and #6747 (#6687).
+    [Theory]
+    [InlineData("CommandButton", "ToolTipText")]
+    [InlineData("ComboBox", "Text")]
+    [InlineData("Label", "Tag")]
+    public void A_dollar_prefixed_record_loads_and_saves_as_text(string type, string property)
     {
         var sink = new Sink();
-        var line = "      Tag             =   $" + Citation;
+        var line = "      " + property.PadRight(16) + "=   $" + Citation;
         var record = Convert.FromHexString(LineBreakRecord);
-        var form = Load(Form("Label", line + "\r\n"), sink, record);
+        var form = Load(Form(type, line + "\r\n"), sink, record);
         var control = Control(form);
 
-        control.TryGetBoxedProperty(VBProperties.TagProperty, out _).Should().BeFalse();
+        control.GetBoxedPropertyOrDefault(control.BaseClass.PropertiesByName[property]).Should().Be("ab\r\ncd");
         control.GetPropertyOrDefault(FormDeserializer.UnreadableCompanionPropertiesProperty).Should().BeNull();
-        sink.Errors.Should().Equal("Property Tag in Ctl1 had an invalid value.");
+        sink.Errors.Should().BeEmpty();
         form.CanSaveFaithfully.Should().BeTrue(form.UnfaithfulSaveReason);
         var (text, binary) = new FormSerializer().Serialize(form, "Form1.frm");
+        text.Should().NotContain("\0");
         text.ReplaceLineEndings("\n").Split('\n').Should().Contain(line);
         binary.Should().Equal(record);
     }

@@ -729,42 +729,37 @@ public class FormDeserializer
                         InvalidValue();
                     continue;
                 }
-                if (propertyClass.PropertyType == typeof(string))
+                var isTextBoxText = componentClass is TextBoxComponentClass && propertyClass == VBProperties.TextProperty;
+                var companionCitation = propertyType == typeof(string) || propertyType == typeof(object)
+                    ? WholeCompanionCitation(rawText) : null;
+                // A Label's $ caption follows the single-line TextBox rule (oracle PR #6699).
+                // Oracle PR #6747 measured the same rule for other captions, tooltips, tags and ComboBox text.
+                if (companionCitation is { } citation && frxBlobs is not null
+                    && (isTextBoxText || citation.Start == 1 && IsSingleLineCompanionText(componentClass, propertyClass)
+                        && (componentClass is not ComboBoxComponentClass || propertyClass != VBProperties.TextProperty
+                            || !HasSavedDropdownListStyle(serializedComponent, assignments, duplicatedNames.Contains("Style"))))
+                    && frxBlobs.TryGetValue(citation.Offset, out var record)
+                    && TextBoxTextPersistence.Decode(record, citation.Start == 1) is { } decoded
+                    && TextBoxTextPersistence.CanSaveDecodedText(decoded, isTextBoxText && HasSavedMultiLine(serializedComponent)))
                 {
-                    // A Label's $ caption follows the single-line TextBox rule (oracle PR #6699).
-                    // Carry unmeasured control characters in their original record (#6687).
-                    if (propertyClass == VBProperties.CaptionProperty && componentClass is LabelComponentClass
-                        && WholeCompanionCitation(rawText) is { Start: 1 } captionCitation
-                        && frxBlobs is not null && frxBlobs.TryGetValue(captionCitation.Offset, out var captionRecord)
-                        && TextBoxTextPersistence.Decode(captionRecord, dollarPrefixed: true) is { } caption
-                        && HasSupportedLabelCaptionCharacters(caption))
-                    {
-                        val = caption;
-                        capturedBlobs.Add(captionRecord);
-                    }
-                    else if (val is not string || propertyClass == VBProperties.CaptionProperty
+                    instance.SetUntypedProperty(propertyClass, decoded);
+                    capturedBlobs.Add(record);
+                }
+                else if (propertyClass.PropertyType == typeof(string))
+                {
+                    if (val is not string || propertyClass == VBProperties.CaptionProperty
                         && (string.IsNullOrEmpty(rawText) || rawText[0] != '"'))
                     {
                         InvalidValue();
                         continue;
                     }
-                    else if (WholeCompanionCitation(rawText) is { } citation)
+                    else if (companionCitation is not null)
                     {
-                        var isTextBoxText = componentClass is TextBoxComponentClass && propertyClass == VBProperties.TextProperty;
-                        if (isTextBoxText && frxBlobs is not null && frxBlobs.TryGetValue(citation.Offset, out var record)
-                            && TextBoxTextPersistence.Decode(record, citation.Start == 1) is { } decoded)
-                        {
-                            val = decoded;
-                            capturedBlobs.Add(record);
-                        }
-                        else
-                        {
-                            // Marked here, not left to the citation count: a record another line also cites counts
-                            // as captured, and the save would then drop this property's line (#6731).
-                            form.MarkUnmodelledBinaryProperty();
-                            (unreadableCompanionProperties ??= []).Add(propertyClass.Name);
-                            continue;
-                        }
+                        // Marked here, not left to the citation count: a record another line also cites counts
+                        // as captured, and the save would then drop this property's line (#6731).
+                        form.MarkUnmodelledBinaryProperty();
+                        (unreadableCompanionProperties ??= []).Add(propertyClass.Name);
+                        continue;
                     }
                     instance.SetUntypedProperty(propertyClass, propertyClass == MenuComponentClass.ShortcutProperty
                         ? VBMenuShortcut.Canonicalize((string)val) : val);
@@ -833,7 +828,7 @@ public class FormDeserializer
                 }
                 else if (propertyClass.PropertyType.IsEnum)
                 {
-                    if (val is int i || val is string && TryReadShortRadixLiteral(rawText, allowOctal: true, out i))
+                    if (TryReadEnumValue(val, rawText, out var i))
                         instance.SetUntypedProperty(propertyClass, Enum.ToObject(propertyClass.PropertyType, i));
                     else
                     {
@@ -890,7 +885,7 @@ public class FormDeserializer
                         InvalidValue();
                         continue;
                     }
-                    if (WholeCompanionCitation(rawText) is not null)
+                    if (companionCitation is not null)
                     {
                         form.MarkUnmodelledBinaryProperty();
                         (unreadableCompanionProperties ??= []).Add(propertyClass.Name);
@@ -1383,8 +1378,52 @@ public class FormDeserializer
         && citation.Start == (text.StartsWith('$') ? 1 : 0)
         && citation.Start + citation.Length == text.Length ? citation : null;
 
-    internal static bool HasSupportedLabelCaptionCharacters(string text) =>
-        text.All(c => c is (>= ' ' and <= '~') or '\r' or '\n');
+    internal static bool IsSingleLineCompanionText(IComponentClass component, PropertyClass property) =>
+        component is not MenuComponentClass
+        && (property == VBProperties.TagProperty || property == VBProperties.ToolTipTextProperty
+            || property == VBProperties.TextProperty && component is ComboBoxComponentClass
+            || property == VBProperties.CaptionProperty
+                && component is (FormComponentClass { VBTypeName: "VB.Form" } or LabelComponentClass
+                    or CommandButtonComponentClass or FrameComponentClass or CheckBoxComponentClass or OptionButtonComponentClass));
+
+    // MultiLine's raw lines are attached after the property loop. Use the same number the writer reads.
+    private static bool HasSavedMultiLine(VBSerializedComponent component)
+    {
+        foreach (var (name, lines) in component.OrderedRawProperties)
+        {
+            if (name.Equals("MultiLine", StringComparison.OrdinalIgnoreCase) && lines.Count > 0
+                && VBLoader.ParseRawDouble(lines[0]) is { } mode)
+                return mode != 0;
+        }
+        return false;
+    }
+
+    // Style can follow Text. Use the last readable assignment, as the property loop does for an enum.
+    private static bool HasSavedDropdownListStyle(VBSerializedComponent component,
+        IReadOnlyList<KeyValuePair<string, object>> assignments, bool hasDuplicateStyle)
+    {
+        for (var index = assignments.Count - 1; index >= 0; index--)
+        {
+            var (name, value) = assignments[index];
+            if (!name.Equals("Style", StringComparison.OrdinalIgnoreCase))
+                continue;
+            var rawText = index < component.PropertyValueTexts.Count ? component.PropertyValueTexts[index].Value : null;
+            if (!(hasDuplicateStyle && IsRefusedDuplicateWord(rawText)) && TryReadEnumValue(value, rawText, out var style))
+                return style == (int)VBComboStyle.DropdownList;
+        }
+        return false;
+    }
+
+    private static bool TryReadEnumValue(object value, string? rawText, out int number)
+    {
+        if (value is int integer)
+        {
+            number = integer;
+            return true;
+        }
+        number = 0;
+        return value is string && TryReadShortRadixLiteral(rawText, allowOctal: true, out number);
+    }
 
     // VB6 SP6 IDE load and save measurements, oracle PRs #6226, #6236 and #6244 (#6152, #6147).
     private static bool UsesMeasuredMissingSizes(VBSerializedComponent root) =>
