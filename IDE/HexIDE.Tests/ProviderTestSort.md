@@ -23,7 +23,6 @@ A test that reaches the provider only at run time, through the application's com
 | `Addins/RegisterComponentTests.cs` | split |
 | `Addins/RegisterControlLibraryTests.cs` | split |
 | `Addins/RegisterLanguageEditingTests.cs` | split |
-| `Addins/RunEngineRegistrationTests.cs` | split |
 | `CompositionTestBase.cs` | split |
 | `Controls/Vb6FoldingAdapterTests.cs` | split |
 | `Converters/VBColorBrushesTests.cs` | split |
@@ -173,7 +172,6 @@ A test that reaches the provider only at run time, through the application's com
 | `ViewModels/ComponentsViewModelTests.cs` | split |
 | `ViewModels/DesignerLibraryControlTests.cs` | split |
 | `ViewModels/DesignerUndoLocalizationTests.cs` | split |
-| `ViewModels/DockFactoryTests.cs` | split |
 | `ViewModels/DocumentSessionTests.cs` | split |
 | `ViewModels/EventStubPlacementTests.cs` | split |
 | `ViewModels/EventStubTests.cs` | split |
