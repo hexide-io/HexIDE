@@ -126,7 +126,7 @@ internal sealed class ContributedProjectFile(ContributedProjectType type, string
 /// companion is read too.
 /// </para>
 /// </remarks>
-internal sealed class ContributedFormFormat(ContributedProjectType type, ILocalizationService localization) : IFormFileFormat
+internal sealed class ContributedFormFormat(ContributedProjectType type, ILocalizationService localization) : IFormFileFormat, IQuotedDesignerText
 {
     /// <summary>The type whose format this is, and so the add-in that reads and writes these forms.</summary>
     internal ContributedProjectType Type => type;
@@ -182,6 +182,11 @@ internal sealed class ContributedFormFormat(ContributedProjectType type, ILocali
 
     public RenderedFile RenderDesignerFile(ModuleDefinition module, string fileName) =>
         Render(module.Name, module.Code, forms => forms.RenderDesignerFile(module, fileName));
+
+    IReadOnlyList<string> IQuotedDesignerText.UnwritableQuotedProperties(FormDefinition form, string fileName) =>
+        Ask<IReadOnlyList<string>>(form.Name, forms => forms is IQuotedDesignerText writer
+            ? writer.UnwritableQuotedProperties(form, fileName)
+            : []);
 
     public string RenderDesignerHeader(FormDefinition form, string fileName) =>
         Ask(form.Name, forms => forms.RenderDesignerHeader(form, fileName));

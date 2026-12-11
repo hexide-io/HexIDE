@@ -444,6 +444,35 @@ Saves SHALL use the single-line TextBox encoding for these strings.
 - **THEN** `Text` stays unset and the form is unsaveable, even when the style line follows the citation
 - **AND** the running Dropdown List ignores the saved `Text`, as for quoted text in [#926](https://github.com/hexide-io/HexIDE/issues/926)
 
+### Requirement: Refuse a save that would quote a line break or NUL
+
+When HexIDE's VB6 designer writer would emit a CR, LF or NUL inside a quoted property value, the IDE
+SHALL refuse the entire save or Make before writing any file. The refusal SHALL name every affected
+form or designer module, control, and property, including the index of a control-array element and the
+project name for duplicate form names. Save As SHALL check after the path is chosen. This save rule
+protects the files while the format for these values is unmeasured. [#6687](https://github.com/hexide-io/HexIDE/issues/6687), [#6771](https://github.com/hexide-io/HexIDE/issues/6771)
+
+#### Scenario: A line break beyond the companion codec's range
+- **WHEN** a user saves a caption or TextBox text outside ASCII that contains a line break and would be written quoted
+- **THEN** the save refuses with the affected property's name and leaves the files untouched
+
+#### Scenario: A line break in a menu caption
+- **WHEN** a menu's caption contains a CR or an LF
+- **THEN** the save refuses and names the menu's `Caption`
+
+#### Scenario: A quoted NUL
+- **WHEN** a short caption or single-line TextBox value containing a NUL would be quoted
+- **THEN** the save refuses and names its location
+
+#### Scenario: A quoted NUL beside a companion record
+- **WHEN** the designer renders a quoted NUL beside a companion citation for a dirty check, header refresh or recovery copy
+- **THEN** the render preserves the quoted value and places the companion citation
+- **AND** a save still refuses before writing either file
+
+#### Scenario: A value that the writer does not quote
+- **WHEN** a line break or NUL is written in a companion record, or an omitted property such as Dropdown List `Text` contains one
+- **THEN** the quoted-text check allows the save
+
 ### Requirement: A save SHALL NOT be able to destroy the previous version
 Writing a file SHALL be arranged so that the previous content survives intact until the new content is
 complete. Where a designer file has a binary companion, the two SHALL be treated as one artifact: a save

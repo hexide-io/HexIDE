@@ -36,6 +36,12 @@ be gone from your working tree.
 **Any finding in category 3 is a launch blocker regardless of how narrow it looks.** Issue #22 (menu
 shortcuts) is the canonical example: the form still opens perfectly in HexIDE.
 
+## Save refusals after editing
+
+| Edit | Save |
+|---|---|
+| A VB6 designer property would be written quoted with a CR, LF or NUL | The IDE names each affected property and refuses the entire save or Make before writing any file. A value emitted to a companion record or omitted by the writer can still save. Dirty checks, header refresh and recovery renders also work when a quoted NUL sits beside a companion citation. [#6687](https://github.com/hexide-io/HexIDE/issues/6687), [#6771](https://github.com/hexide-io/HexIDE/issues/6771) |
+
 ## Recovered load errors
 
 | Input | Load and run | Save |

@@ -1134,6 +1134,16 @@ public partial class ProjectService : IProjectService
                     HexIDE.IDE.Distribution.DisplayName, MessageBoxButtons.Ok, MessageBoxIcon.Warning);
             throw;
         }
+        catch (QuotedTextRefusal refusal)
+        {
+            Log.Warning("Not saving: {Reason}", refusal.Message);
+            refusing?.Invoke(refusal.Message, interactive);
+            if (interactive)
+                await windowManager.MessageBox(
+                    string.Format(localization.GetString("Str.Dialog.Save.QuotedTextRefused"), refusal.Places),
+                    HexIDE.IDE.Distribution.DisplayName, MessageBoxButtons.Ok, MessageBoxIcon.Warning);
+            throw;
+        }
         catch (UnsavedMemberRefusal refusal)
         {
             Log.Warning("Not saving {Project}: its project file would leave out {Members}, which have no file",
@@ -1260,18 +1270,9 @@ public partial class ProjectService : IProjectService
             destinations.RemoveAll(destination => destination.Document is FormDefinition { HasOuterRectangleOnDisk: true } form
                 && IsItsOwnFile(form.AbsolutePath, destination.Path) && !IsDirty(form));
         EnsureHeldOuterAxesUnchanged(destinations);
+        EnsureQuotedTextCanBeSaved(destinations);
         EnsureEncodable(destinations);
-        var written = new List<Destination>();
-        foreach (var destination in destinations)
-        {
-            var existed = File.Exists(destination.Path);
-            if (Write(destination, announceSave, ownCommand, rewrites))
-            {
-                written.Add(destination);
-                if (announceSave && !existed && lspClient is not null)
-                    await lspClient().DidCreateFilesAsync([new Uri(Path.GetFullPath(destination.Path)).AbsoluteUri]);
-            }
-        }
+        var written = await WriteBatch(destinations, announceSave, ownCommand, rewrites);
 
         foreach (var destination in written)
             if (MemberPath(destination.Document) is not null)
@@ -1714,6 +1715,32 @@ public partial class ProjectService : IProjectService
         }
     }
 
+    private void EnsureQuotedTextCanBeSaved(IEnumerable<Destination> destinations)
+    {
+        var refused = new List<(FormDefinition Form, IReadOnlyList<string> Places)>();
+        foreach (var destination in destinations)
+        {
+            var designer = destination.Document switch
+            {
+                FormDefinition form => form,
+                ModuleDefinition module => DesignerPartOf(module),
+                _ => null
+            };
+            if (designer is not null && FormFormatOf(designer.Owner) is IQuotedDesignerText writer
+                && writer.UnwritableQuotedProperties(designer, Path.GetFileName(destination.Path)) is { Count: > 0 } places)
+                refused.Add((designer, places));
+        }
+
+        if (refused.Count > 0)
+        {
+            var names = refused.GroupBy(item => item.Form.Name, StringComparer.OrdinalIgnoreCase)
+                .SelectMany(group => group.Count() == 1
+                    ? group.First().Places
+                    : group.SelectMany(item => item.Places.Select(place => $"{item.Form.Owner.Name}.{place}")));
+            throw new QuotedTextRefusal(string.Join(", ", names));
+        }
+    }
+
     /// <summary>
     /// Refuses, with a <see cref="SourceEncodingRefusal"/> for the first file in order, unless every file
     /// in <paramref name="destinations"/> can be written in its own code page. Writes nothing and changes
@@ -1828,6 +1855,34 @@ public partial class ProjectService : IProjectService
         {
             return false;
         }
+    }
+
+    private async Task<List<Destination>> WriteBatch(IEnumerable<Destination> destinations, bool announceSave,
+        bool ownCommand = false, SaveRewriteReport? rewrites = null)
+    {
+        var written = new List<Destination>();
+        var created = new List<string>();
+        try
+        {
+            foreach (var destination in destinations)
+            {
+                var existed = File.Exists(destination.Path);
+                if (Write(destination, announceSave, ownCommand, rewrites))
+                {
+                    written.Add(destination);
+                    if (announceSave && !existed && lspClient is not null)
+                        created.Add(new Uri(Path.GetFullPath(destination.Path)).AbsoluteUri);
+                }
+            }
+        }
+        finally
+        {
+            // A language server can yield the UI thread. Notify it once the checked batch has stopped writing.
+            if (lspClient is not null)
+                foreach (var uri in created)
+                    await lspClient().DidCreateFilesAsync([uri]);
+        }
+        return written;
     }
 
     /// <summary>
@@ -2220,13 +2275,17 @@ public partial class ProjectService : IProjectService
         //
         // Each is checked in its OWN encoding, which is what the loop below writes it in. The project file's
         // own name is not in its text, so the name the program will give it is not needed yet.
-        EnsureEncodable([
+        IReadOnlyList<Destination> SourcesToPackage() =>
+        [
             .. projectDefinition.Forms.Select(form =>
                 new Destination(form, Path.Join(tempPath, form.Name + "." + ProjectFormats.Of(form.Owner).FormExtension))),
             .. projectDefinition.Modules.Select(module =>
                 new Destination(module, Path.Join(tempPath, module.Name + "." + ProjectFormats.Of(module.Owner).MemberExtension(module.Kind)))),
             new Destination(projectDefinition, Path.Join(tempPath, projectDefinition.Name + ".vbp"))
-        ]);
+        ];
+        var sources = SourcesToPackage();
+        EnsureQuotedTextCanBeSaved(sources);
+        EnsureEncodable(sources);
 
         if (exePath is null)
         {
@@ -2281,6 +2340,8 @@ public partial class ProjectService : IProjectService
 
         var exeFileName = Path.GetFileNameWithoutExtension(exePath);
 
+        // Recheck after the picker and replacement questions, before staging any of the project's sources.
+        EnsureQuotedTextCanBeSaved(SourcesToPackage());
         Directory.CreateDirectory(tempPath);
 
         var originalAbsolutePath = projectDefinition.AbsolutePath;
@@ -2465,6 +2526,7 @@ public partial class ProjectService : IProjectService
                 new Destination(module, Path.Join(directory, module.Name + "." + ProjectFormats.Of(module.Owner).MemberExtension(module.Kind)))),
             new Destination(project, Path.Join(directory, project.Name + ".vbp"))
         ];
+        EnsureQuotedTextCanBeSaved(files);
         EnsureEncodable(files);
         // This HexIDE-only operation has no picker to ask about existing destinations (#2504).
         // Ask once, including companions, before any write or permanent path change.
@@ -2495,23 +2557,15 @@ public partial class ProjectService : IProjectService
             throw new OperationCanceledException();
         await ResolveSharedSaves(files, interactive: true);
         EnsureHeldOuterAxesUnchanged(files);
+        EnsureQuotedTextCanBeSaved(files);
         Directory.CreateDirectory(directory);
-        var sharedWritten = new List<Destination>();
         // Not each member's own Save: a member written to a file other than its own has its attribute qualifiers
         // rewritten for that reason alone, as VB6's Save As writes them, and one written back to its own file is a
         // project save's member like any other (RewrittenQualifiers, #273 task 4.4).
-        foreach (var file in files)
-        {
-            var existed = File.Exists(file.Path);
-            if (Write(file, announceSave: true))
-            {
-                if (MemberPath(file.Document) is not null) sharedWritten.Add(file);
-                if (!existed && lspClient is not null)
-                    await lspClient().DidCreateFilesAsync([new Uri(Path.GetFullPath(file.Path)).AbsoluteUri]);
-            }
-        }
-        foreach (var file in sharedWritten)
-            await UpdateSharedCopies(file);
+        var written = await WriteBatch(files, announceSave: true);
+        foreach (var file in written)
+            if (MemberPath(file.Document) is not null)
+                await UpdateSharedCopies(file);
         if (lspClient is not null)
             await lspClient().WorkspaceChangedAsync();
     });
@@ -3022,6 +3076,7 @@ public partial class ProjectService : IProjectService
 
         if (form.HasChangedHeldOuterAxis())
             throw new OuterLineResizeRefusal(form.Name);
+        EnsureQuotedTextCanBeSaved([new Destination(form, formPath)]);
 
         // Before the render, because the qualifiers have to reach the file (#273 task 4.4). A copy leaves the
         // model alone, as it leaves the header. Before the repointing below, too, which is what lets the rewrite
@@ -3297,6 +3352,7 @@ public partial class ProjectService : IProjectService
             RefuseLoadedFormOverwrite(designerPart, modulePath);
             if (designerPart.HasChangedHeldOuterAxis())
                 throw new OuterLineResizeRefusal(designerPart.Name);
+            EnsureQuotedTextCanBeSaved([new Destination(module, modulePath)]);
         }
 
         // Any save of a Control project's PropertyPage exposes it (#1661, oracle PR #5244).
