@@ -617,6 +617,7 @@ public partial class FindReplaceViewModelTests
         ActiveEditor.SelectionStart.Should().Be(FirstCodeMatch, "the wrap starts at the top of the file");
     }
 
+    [Vb6Format]
     [AvaloniaTheory]
     [InlineData(false)]
     [InlineData(true)]
@@ -770,6 +771,7 @@ public partial class FindReplaceViewModelTests
             FormWithCommand1[..CodeStart] + FormWithCommand1[CodeStart..].Replace("Command1", "cmdOK"));
     }
 
+    [Vb6Format]
     [AvaloniaTheory]
     [InlineData(FindDirection.Down, 0)]
     [InlineData(FindDirection.Up, -1)]
@@ -785,6 +787,7 @@ public partial class FindReplaceViewModelTests
         ActiveEditor.SelectionLength.Should().Be("Private Sub".Length);
     }
 
+    [Vb6Format]
     [AvaloniaTheory]
     [InlineData(0)]
     [InlineData(-1)]
@@ -798,6 +801,7 @@ public partial class FindReplaceViewModelTests
         ActiveEditor.SelectionStart.Should().Be(LastCodeMatch);
     }
 
+    [Vb6Format]
     [AvaloniaFact]
     public void ReplaceAll_WithAPatternAfterAnAttributeRun_StaysOnTheCodeLine()
     {
@@ -887,6 +891,7 @@ public partial class FindReplaceViewModelTests
         editor.Document.Text.Should().Be(DescribedFunction);
     }
 
+    [Vb6Format]
     [AvaloniaFact]
     public void ReplaceAll_NeverJoinsAMembersAttributeLineOntoItsDeclaration()
     {
