@@ -52,6 +52,7 @@ public class MarkLineRulesTests
         Breakpoints(15, 16).Should().BeNull();
     }
 
+    [Vb6Format]
     [Fact]
     public void ALineTheFileDoesNotHaveIsRefusedAndTheReplySaysHowLinesAreCounted()
     {
@@ -116,6 +117,7 @@ public class MarkLineRulesTests
             .And.NotContain("header").And.NotContain("code starts");
     }
 
+    [Vb6Format]
     [Fact]
     public void TheSidecarsRangeIsTheWholeFile()
     {
