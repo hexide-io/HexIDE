@@ -64,7 +64,7 @@ and a ComboBox's `Text`, and the `Caption` of a form, a CommandButton, a Frame, 
 
 **In HexIDE,** since #6765, every property measured on this page is read and written by this rule. The "In HexIDE" lines of
 [the section below](#other-controls-captions-tag-tooltiptext-and-combobox-text-at-131-characters-2026-12-10-6687-ide-sp6)
-say how, read at main `15ede404a`.
+say how, read at main `ad8c4403d`.
 
 ## Other controls' captions, Tag, ToolTipText and ComboBox Text at 131 characters (2026-12-10, #6687, IDE, SP6)
 
@@ -119,11 +119,11 @@ then the text, and each quoted value of 130 or 131 characters was that many `A`.
   [VB6 on Windows set to code page 65001](vb6-on-windows-set-to-code-page-65001.md);
 - what a run reads back.
 
-**In HexIDE,** read at main `15ede404a`, not run. #6765 was tested and live-checked at its head.
+**In HexIDE,** read at main `ad8c4403d`, not run. #6765 and #6774 were tested and live-checked before they merged.
 - **Each property measured here is read from a `$` record and written by this rule:** `Caption` on a form, a Label, a
   CommandButton, a Frame, a CheckBox and an OptionButton; `ToolTipText`; `Tag` on anything but a menu; and a ComboBox's
   `Text`, unless its own lines make it a Dropdown List (`IDE/HexIDE.Runtime/Serialization/FormDeserializer.cs:732-747`,
-  `:1381-1387`; `IDE/HexIDE.Runtime/Serialization/FormSerializer.cs:528-535`).
+  `:1381-1387`; `IDE/HexIDE.Runtime/Serialization/FormSerializer.cs:537-544`).
 - **A record loads only where its text can be saved again:** the writer would put it back in a record, or it holds no
   NUL (`IDE/HexIDE.Runtime/Serialization/TextBoxTextPersistence.cs:35-36`, #6750).
 - **A record that fails that, or that HexIDE can't decode,** such as text outside ASCII, keeps its old path. A `$`
@@ -131,5 +131,10 @@ then the text, and each quoted value of 130 or 131 characters was that many `A`.
   unsaveable (#6731).
 - **Reasoned, not measured:** the same rule for `ToolTipText` and `Tag` on other controls, for a line break in a
   form's, a CheckBox's or an OptionButton's `Caption`, and for a TAB or another control character.
-- **A value the writer still quotes, holding a line break or a NUL, is written raw.** That covers text outside ASCII
-  (#6771), a menu's `Caption`, and a short text holding a NUL. That's #6687.
+- **A value the writer would quote, holding a CR, an LF or a NUL, refuses the save** (#6774). Save, Save As, project
+  saves, saving to a folder and Make write no file and name each property, as `Form1.Command2(2).Caption`
+  (`IDE/HexIDE.Runtime/Serialization/VbFrmFormatSerializer.cs:235-242`, `IDE/HexIDE/Projects/ProjectService.cs:1718-1742`).
+  That covers text outside ASCII (#6771), a menu's `Caption`, and a short text holding a NUL. VB6 wasn't measured
+  with the last two, so HexIDE refuses them rather than guess.
+- **Before #6774,** such a value went into the `.frm` raw. A short text holding a NUL, on a form that also cited its
+  `.frx`, made every render of the form throw, its dirty check and recovery copies included (#6687).
