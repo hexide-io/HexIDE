@@ -46,9 +46,10 @@ public class OuterLineFormSaveTests : IDisposable
     private void WriteForm1(string size) =>
         File.WriteAllText(FormPath, FormSource("Form1", size, "Icon = \"Form1.frx\":0000\r\nStartUpPosition = 3\r\n"));
 
-    private async Task<(ProjectService Service, ProjectDefinition Project, FormDefinition Form)> Open(bool outerLines = true)
+    private async Task<(ProjectService Service, ProjectDefinition Project, FormDefinition Form)> Open(
+        bool outerLines = true, string borderStyle = "")
     {
-        WriteForm1(outerLines ? OuterLines : ClientSize);
+        WriteForm1((outerLines ? OuterLines : ClientSize) + borderStyle);
         File.WriteAllBytes(CompanionPath, [4, 0, 0, 0, 1, 2, 3, 4]);
         File.WriteAllText(PlainPath, FormSource("Form2", ClientSize));
         File.WriteAllText(ProjectPath, "Type=Exe\r\nForm=Form1.frm\r\nForm=Form2.frm\r\nStartup=\"Form1\"\r\nName=\"P\"\r\n");
@@ -123,6 +124,20 @@ public class OuterLineFormSaveTests : IDisposable
         File.ReadAllText(ProjectPath).Should().Contain("Form=Form1.frm");
         events.DidNotReceive().Publish(Arg.Is<DocumentSavedEvent>(saved => saved.Form == form));
         events.Received(1).Publish(Arg.Is<DocumentSavedEvent>(saved => saved.Form == project.Forms.Single(f => f.Name == "Form2")));
+    }
+
+    // Case f1 (oracle PR #6748), using the clean-save rule from z7 (oracle PR #6712).
+    [Fact]
+    public async Task Save_Project_leaves_a_clean_fixed_frame_form_on_disk()
+    {
+        var (service, project, _) = await Open(borderStyle: "BorderStyle = 1  'Fixed Single\r\n");
+        var time = Backdate(FormPath);
+        var original = File.ReadAllBytes(FormPath);
+
+        await service.SaveProject(project, false);
+
+        File.GetLastWriteTimeUtc(FormPath).Should().Be(time);
+        File.ReadAllBytes(FormPath).Should().Equal(original);
     }
 
     [Fact]

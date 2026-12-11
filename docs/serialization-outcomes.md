@@ -112,7 +112,13 @@ non-twips form scales, unmeasured control sizes and omitted position lines retai
 
 | Input | Load and run | Save |
 |---|---|---|
-| A twips `VB.Form` with one readable, whole-twip line for each of `Left`, `Top`, `Width` and `Height`, and no `ClientWidth` or `ClientHeight`. The form has a caption, the sizable frame (omitted `BorderStyle` or 2), no menu and no true `MDIChild`. The position is nonnegative and the size is 1800–28800 by 1200–18000 twips. Any client position lines must be readable. | Rounds the four outer edges to pixels at the measured 96 DPI (15 twips per pixel), then subtracts the measured frame to derive the client rectangle. The reader ignores the input's `ClientLeft` and `ClientTop`. | The form's Save, Save As or a save after an edit writes the four `Client` lines and matching `ScaleWidth` and `ScaleHeight`, without outer lines (outcome 2). The corpus reports this as an expected normalisation. A project or group save leaves a clean form's `.frm` and `.frx` bytes and modification times intact. |
+| A twips `VB.Form` with one readable, whole-twip line for each of `Left`, `Top`, `Width` and `Height`, in one of the measured frames below. The position is nonnegative and the size is 1800–28800 by 1200–18000 twips. Any client position lines must be readable. | Rounds the four outer edges to pixels at the measured 96 DPI (15 twips per pixel) and applies the measured frame to derive the client rectangle. The reader ignores any input `ClientLeft` and `ClientTop`. | The form's Save, Save As or a save after an edit writes the four `Client` lines and matching `ScaleWidth` and `ScaleHeight`, without outer lines (outcome 2). The corpus reports this as an expected normalisation. A project or group save leaves a clean form's `.frm` and `.frx` bytes and modification times intact. |
+
+The measured frames exclude menus and true `MDIChild` lines. A sizable form can have an empty caption
+and can omit its control box. Frames 0, 1, 3, 4 and 5 require a caption and a control box.
+The [frame table](../openspec/specs/serialization-round-trip/spec.md#a-measured-outer-window-rectangle-supplies-the-missing-client-rectangle)
+gives the insets and deductions. Both client size lines must be absent, with one exception. A captioned
+sizable frame accepts and ignores a lone readable `ClientWidth` line.
 
 For a `VB.Form` outside this gate, an axis with a readable outer line and no matching `Client` line
 keeps that outer line on save, along with any readable `ScaleWidth` or `ScaleHeight` on the held axis.
@@ -120,9 +126,14 @@ The model keeps its existing client value and the reader derives no frame. Axes 
 still use the offset-based outer geometry. Project and group saves still write these forms. If a held
 axis's client value changes, the save refuses the whole operation before writing any files (outcome 0).
 Undo restores the original lines and makes the form saveable again.
-The VB6 SP6 Save Project probe edited a module and left both untouched forms alone.
+If a width or height line is held, the interpreter refuses to load the form for a run, naming the form,
+the unmeasured input and #6736. A held position alone does not block the run. An MDI child keeps
+#5313's refusal, since it can't run at any size yet.
+The VB6 SP6 Save Project probe edited a module and left both untouched forms alone. The save skip
+extends to the additional frames using that result. The additional measurements are of saved rectangles.
 [Oracle PR #6648](https://github.com/hexide-io/HexIDE/pull/6648),
 [#6698](https://github.com/hexide-io/HexIDE/pull/6698), [#6712](https://github.com/hexide-io/HexIDE/pull/6712),
+[#6748](https://github.com/hexide-io/HexIDE/pull/6748),
 [#6711](https://github.com/hexide-io/HexIDE/issues/6711), [#6736](https://github.com/hexide-io/HexIDE/issues/6736).
 
 In MS Sans Serif 8.25 at normal weight without italics, a Dropdown List loads and saves an omitted `Height` as 315 twips.

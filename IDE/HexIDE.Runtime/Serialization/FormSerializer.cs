@@ -392,6 +392,12 @@ public class FormSerializer
             if (Omit(prop.Name) || prop == VBProperties.NameProperty)
                 continue;
 
+            // Oracle PR #6748's untitled outer-line forms (f6/g6 and f7/g7) saved without a Caption line.
+            if (isFormRoot && prop == VBProperties.CaptionProperty
+                && instance.GetPropertyOrDefault(FormDeserializer.OmitEmptyOuterFrameCaptionProperty)
+                && instance.GetPropertyOrDefault(VBProperties.CaptionProperty) is "")
+                continue;
+
             if (instance.BaseClass is MenuComponentClass)
             {
                 var value = instance.GetBoxedPropertyOrDefault(prop);

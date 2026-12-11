@@ -51,6 +51,10 @@ public class DesignerClientSizeTests
         Attribute VB_Name = "Form1"
         """;
 
+    // #6748 measured an empty caption on the sizable frame, and left the fixed-frame combination unmeasured.
+    internal static readonly string HeldOuterLineFrm = OuterLineFrm.Replace("Begin VB.Form Form1",
+        "Begin VB.Form Form1" + Environment.NewLine + "   BorderStyle     =   1  'Fixed Single", StringComparison.Ordinal);
+
     private sealed class NullSink : IDeserializeErrorSink { public void LogError(string _) { } }
 
     private static (FormEditViewModel vm, FormEditView view, Window window) Designed(string source = Frm)
@@ -70,7 +74,7 @@ public class DesignerClientSizeTests
     [AvaloniaFact]
     public void Opening_an_outer_line_form_preserves_its_unset_client_size()
     {
-        var (vm, _, window) = Designed(OuterLineFrm);
+        var (vm, _, window) = Designed(HeldOuterLineFrm);
         try
         {
             var root = vm.Form.Instance;
@@ -78,6 +82,19 @@ public class DesignerClientSizeTests
             root.GetPropertyOrDefault(VBProperties.HeightProperty).Should().Be(0);
             root.TryGetProperty(VBProperties.WidthProperty, out _).Should().BeFalse();
             root.TryGetProperty(VBProperties.HeightProperty, out _).Should().BeFalse();
+        }
+        finally { window.Close(); }
+    }
+
+    // Case f6, VB6 SP6 at 96 DPI (oracle PR #6748).
+    [AvaloniaFact]
+    public void A_sizable_outer_line_form_without_a_caption_draws_its_derived_client_size()
+    {
+        var (vm, view, window) = Designed(OuterLineFrm);
+        try
+        {
+            (vm.Form.Width, vm.Form.Height).Should().Be((517d, 294d));
+            ClientOf(view).Should().Be(new Size(517, 294));
         }
         finally { window.Close(); }
     }
