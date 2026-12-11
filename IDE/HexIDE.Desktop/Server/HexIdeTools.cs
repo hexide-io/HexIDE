@@ -447,7 +447,8 @@ internal sealed class HexIdeTools(IdeContext ctx, IHttpContextAccessor? httpCont
             {
                 return (await save(), (OperationCanceledException?)null);
             }
-            catch (OperationCanceledException refusal) when (refusal is SourceEncodingRefusal or HexIDE.Projects.OuterLineResizeRefusal)
+            catch (OperationCanceledException refusal) when (refusal is SourceEncodingRefusal
+                or HexIDE.Projects.OuterLineResizeRefusal or HexIDE.Projects.QuotedTextRefusal)
             {
                 return (false, refusal);
             }

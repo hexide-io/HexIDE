@@ -156,6 +156,8 @@ HexIDE.IDE.IProjectToolchain
 HexIDE.IDE.IProjectToolchain.BuildAsync(HexIDE.Runtime.ProjectElements.ProjectDefinition! project, string! projectFile, string! program, System.Action<string!>! keepRecovery) -> System.Threading.Tasks.Task<HexIDE.IDE.ToolchainBuild?>!
 HexIDE.IDE.IProjectToolchain.Diagnostics(string! output, HexIDE.Runtime.ProjectElements.ProjectDefinition! project) -> System.Collections.Generic.IReadOnlyList<(string! Uri, HexIDE.Lsp.Messages.Diagnostic! Diagnostic)>!
 HexIDE.IDE.IProjectToolchain.IsInstalled.get -> bool
+HexIDE.IDE.IQuotedDesignerText
+HexIDE.IDE.IQuotedDesignerText.UnwritableQuotedProperties(HexIDE.Runtime.ProjectElements.FormDefinition! form, string! fileName) -> System.Collections.Generic.IReadOnlyList<string!>!
 HexIDE.IDE.IRunEngine
 HexIDE.IDE.IRunEngine.Debugger.get -> HexIDE.Runtime.Debugging.IDebugController!
 HexIDE.IDE.IRunEngine.ErrorMet -> System.Action<HexIDE.IDE.RunFailure!>?

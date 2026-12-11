@@ -9,7 +9,7 @@ namespace HexIDE.Runtime.Serialization;
 /// companion binaries that go with the designer files: the one place that names the readers and writers (#3564). The Basic
 /// provider registers it with VB6's project type (#5625).
 /// </summary>
-public sealed class Vb6ProjectFileFormat : IProjectFileFormat
+public sealed class Vb6ProjectFileFormat : IProjectFileFormat, IQuotedDesignerText
 {
     /// <summary>
     /// VB6's project type: <c>.vbp</c> projects and <c>.vbg</c> groups, exactly the files the Basic provider's grant reserves
@@ -58,6 +58,9 @@ public sealed class Vb6ProjectFileFormat : IProjectFileFormat
         var (text, companion) = new FormSerializer().Serialize(form, fileName);
         return new(text, companion);
     }
+
+    IReadOnlyList<string> IQuotedDesignerText.UnwritableQuotedProperties(FormDefinition form, string fileName) =>
+        new FormSerializer().UnwritableQuotedProperties(form, fileName);
 
     /// <inheritdoc/>
     /// <remarks>

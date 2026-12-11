@@ -601,6 +601,24 @@ public class SerializationCorpusTests
     }
 
     [Fact]
+    public void Corpus_forms_have_no_quoted_text_that_refuses_a_save()
+    {
+        var files = CorpusFiles(".frm", ".ctl");
+        files.Should().NotBeEmpty();
+        var serializer = new FormSerializer();
+        foreach (var path in files)
+        {
+            var name = Path.GetFileName(path);
+            var text = Vb6TextFile.ReadAllText(path);
+            var companionPath = Path.ChangeExtension(path, ProjectLoader.CompanionBinaryExtension(path));
+            var blobs = File.Exists(companionPath) ? FrxDeserializer.Read(File.ReadAllBytes(companionPath), text) : null;
+            var form = new FormDeserializer().Deserialize(new ProjectDefinition(VBProjectType.EXE, "Corpus"), text, new Sink(), blobs);
+            form.Should().NotBeNull(name);
+            serializer.UnwritableQuotedProperties(form!, name).Should().BeEmpty(name);
+        }
+    }
+
+    [Fact]
     public void HexIDEs_own_output_is_a_fixed_point()
     {
         // Byte-identity with VB6 is the goal; reaching a FIXED POINT is the floor. If saving HexIDE's own

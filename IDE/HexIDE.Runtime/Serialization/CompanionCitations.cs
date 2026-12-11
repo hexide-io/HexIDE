@@ -75,19 +75,19 @@ internal sealed class CompanionCitations
     /// and the companion those offsets address, or null when the text cites nothing.
     /// </summary>
     /// <exception cref="InvalidOperationException">The text holds a NUL that is not a placeholder's.</exception>
-    public (string Text, byte[]? Companion) Resolve(string text, string companionName)
+    public (string Text, byte[]? Companion) Resolve(string text, string companionName, IReadOnlySet<int>? quotedNuls = null)
     {
         if (records.Count == 0)
             return (text, null);
 
-        if (text.Count(c => c == Mark) != 2 * placeholders)
+        if (text.Count(c => c == Mark) != 2 * placeholders + (quotedNuls?.Count ?? 0))
             throw new InvalidOperationException(
                 "The form's designer text holds a NUL character, so the citations of its companion can't be placed. "
               + "VB6 never writes one there; it came in with the file as it was read.");
 
         var order = new List<int>();
         var placed = new HashSet<int>();
-        foreach (var (_, _, index) in Placeholders(text))
+        foreach (var (_, _, index) in Placeholders(text, quotedNuls))
         {
             if (placed.Add(index))
                 order.Add(index);
@@ -96,7 +96,7 @@ internal sealed class CompanionCitations
         var (companion, offsets) = FrxSerializer.Write(order.Select(i => records[i]));
         var resolved = new StringBuilder(text.Length);
         var at = 0;
-        foreach (var (start, length, index) in Placeholders(text))
+        foreach (var (start, length, index) in Placeholders(text, quotedNuls))
         {
             resolved.Append(text, at, start - at)
                 .Append(CultureInfo.InvariantCulture, $"\"{companionName}\":{offsets[records[index]]:X4}");
@@ -106,10 +106,15 @@ internal sealed class CompanionCitations
         return (resolved.ToString(), companion);
     }
 
-    private static IEnumerable<(int Start, int Length, int Index)> Placeholders(string text)
+    private static IEnumerable<(int Start, int Length, int Index)> Placeholders(string text, IReadOnlySet<int>? quotedNuls)
     {
         for (var open = text.IndexOf(Mark); open >= 0; open = text.IndexOf(Mark, open))
         {
+            if (quotedNuls?.Contains(open) == true)
+            {
+                open++;
+                continue;
+            }
             var close = text.IndexOf(Mark, open + 1);
             yield return (open, close + 1 - open,
                 int.Parse(text.AsSpan(open + 1, close - open - 1), CultureInfo.InvariantCulture));
