@@ -23,7 +23,8 @@ nothing.
   signed with the first-party key, as the AI Chat add-in is. It has no compatibility promise: a build for another IDE
   version refuses to load and says why.
 - **The transport becomes a pipe only the current user can open,** a named pipe on Windows and a Unix socket elsewhere.
-  The host owns it, claims its name exclusively, and hands connected streams to the add-in. A client launches
+  The host owns it, claims its name exclusively, refuses remote clients and other users' peers, and hands connected
+  streams to the add-in. It doesn't start automation in an elevated IDE. A client launches
   `HexIDE --mcp-bridge`, a mode of the IDE's own executable that relays stdio to that pipe. ASP.NET Core and the open
   port go. This rests on the measurements in `design.md`.
 - **Installing the add-in starts nothing.** The host listens only in a launch that opts in, and a core status-bar

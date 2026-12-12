@@ -19,8 +19,8 @@ starts automation with HexIDE, which is off by default and read only at startup.
   bar say the same
 
 ### Requirement: The host SHALL own the automation pipe and SHALL claim its name exclusively
-The host SHALL create the pipe itself, as a named pipe on Windows or a Unix domain socket in a per-user directory created
-with mode 0700, current-user-only and as the first instance of its name. It SHALL open no network port, SHALL hand
+The host SHALL create the pipe itself, as a named pipe on Windows or a Unix domain socket in a per-user directory with mode
+0700, open only to the current user and as the first instance of its name. It SHALL open no network port, SHALL hand
 connected streams only to the granted add-in, and SHALL refuse a connection from its own process.
 
 #### Scenario: Another HexIDE already serves the session
@@ -35,6 +35,63 @@ connected streams only to the granted add-in, and SHALL refuse a connection from
 - **WHEN** code running in the IDE's own process connects to the automation pipe
 - **THEN** the host closes the connection without handing it to the add-in
 
+### Requirement: The Windows automation pipe SHALL reject remote clients
+On Windows the host SHALL create the automation pipe with `PIPE_REJECT_REMOTE_CLIENTS`, so that a client reaching it through
+the SMB redirector, from this machine or another, is refused.
+
+#### Scenario: A client through the redirector
+- **WHEN** a client opens `\\127.0.0.1\pipe\` followed by the session's pipe name
+- **THEN** the connection is refused
+
+### Requirement: On Linux and macOS the host SHALL check the socket's directory and every peer
+The host SHALL refuse to start automation, saying why, when the socket's directory exists but isn't owned by the user with
+mode 0700, or when the socket's full path is longer than the platform's `sun_path` allows. It SHALL NOT truncate the path.
+It SHALL close any connection whose peer UID isn't the user's.
+
+#### Scenario: A directory someone else prepared
+- **WHEN** the socket's directory exists, owned by another user or with a mode other than 0700
+- **THEN** automation doesn't start, and the log and status bar say the directory isn't private to the user
+
+#### Scenario: A socket path too long for macOS
+- **WHEN** the socket's full path would exceed 104 bytes on macOS
+- **THEN** automation doesn't start, and the message names the limit instead of truncating the path
+
+#### Scenario: A peer with another UID
+- **WHEN** a connection's peer credentials name a UID other than the user's
+- **THEN** the host closes it without handing it to the add-in
+
+### Requirement: The pipe's name SHALL NOT reveal the user
+The pipe's name SHALL be built from a short hash of the user's SID or UID and the session, never the user name. Neither the
+log nor any error a client sees SHALL contain the pipe's name. Both SHALL name the session instead.
+
+#### Scenario: Another user lists the pipes
+- **WHEN** another local user lists the machine's named pipes while automation is on
+- **THEN** no pipe name contains the user name
+
+#### Scenario: The IDE log after automation started
+- **WHEN** automation starts and later stops
+- **THEN** the log names the session and contains no pipe name or socket path
+
+### Requirement: Automation SHALL NOT start in an elevated IDE
+An opted-in launch that runs elevated on Windows, or with an effective UID of 0 on Linux and macOS, SHALL NOT start
+automation. The log and status bar SHALL say that automation doesn't run in an elevated IDE.
+
+#### Scenario: An elevated launch opts in
+- **WHEN** HexIDE starts elevated with `--automation`
+- **THEN** no pipe is created, and the status bar says automation doesn't run in an elevated IDE
+
+### Requirement: The host SHALL bound the bridge's preamble
+The host SHALL read each connection's preamble apart from accepting new connections, SHALL accept at most 512 bytes within
+2 s, and SHALL close a connection whose preamble is longer, slower, or not one it knows.
+
+#### Scenario: A client stalls mid-preamble
+- **WHEN** one client sends half a preamble and stops, and a second client then connects
+- **THEN** the second client's preamble is answered, and the first connection is closed after 2 s
+
+#### Scenario: An unknown preamble
+- **WHEN** a client's first line isn't a preamble the host knows
+- **THEN** the host closes the connection without handing it to the add-in
+
 ### Requirement: The bridge SHALL refuse a pipe owned by another user
 `HexIDE --mcp-bridge` SHALL open the pipe current-user-only, SHALL refuse a server owned by another account, and SHALL
 report that refusal, including a connect refused by file permissions, as a refusal and not as an IDE that isn't running.
@@ -45,8 +102,8 @@ report that refusal, including a connect refused by file permissions, as a refus
 
 ### Requirement: The host SHALL grant the automation context only to the first-party automation add-in
 The host SHALL hand the automation context only to an add-in signed with the first-party key whose id is
-`hexide.automation`, or to Debug's composed copy, and only in a launch that opted in. Every other caller SHALL be refused,
-and the refusal logged with the caller's id.
+`hexide.automation`, or to Debug's composed copy, and only in a launch that opted in. A Release build SHALL contain no
+composed `hexide.automation` origin. Every other caller SHALL be refused, and the refusal logged with the caller's id.
 
 #### Scenario: A third-party add-in asks for the automation context
 - **WHEN** an add-in signed by another publisher asks for the automation context
@@ -59,6 +116,10 @@ and the refusal logged with the caller's id.
 #### Scenario: A first-party add-in with another id
 - **WHEN** a first-party package whose id isn't `hexide.automation` asks for the context
 - **THEN** it is refused
+
+#### Scenario: A Release build
+- **WHEN** a Release build of the IDE is inspected for composed add-in origins
+- **THEN** none names `hexide.automation`
 
 ### Requirement: The add-in SHALL refuse to load into another IDE version
 The add-in SHALL name the exact IDE version it was built for, and the host SHALL refuse to load it into any other version,

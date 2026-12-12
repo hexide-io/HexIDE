@@ -25,6 +25,8 @@ python -I drive_claude.py pipe <a .png file>    # a real Claude Code client, six
 python -I drive_claude.py http <a .png file>    # the same turns over loopback HTTP
 python -I drive_two.py [--first]                # two servers on one name, six fresh clients
 python -I drive_squat.py <name>                 # after another account ran: ProtoServer --pipe <name> --squat
+pwsh -File pipe-client.ps1 -Name <name> -PipeHost 127.0.0.1 -Out <file>   # a client through the SMB redirector
+pwsh -File run-medium.ps1 -CommandLine "<pwsh> -File pipe-client.ps1 ..."  # the same client at medium integrity; run elevated
 ```
 
 For `drive_squat.py`, the measurement ran the squatter as `NT AUTHORITY\LOCAL SERVICE` through a one-off scheduled task on

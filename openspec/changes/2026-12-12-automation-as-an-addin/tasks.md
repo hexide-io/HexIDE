@@ -17,18 +17,29 @@
 - [ ] 2.4 `HexIDE --mcp-bridge [--session <name>] [--health]`: exits before any UI starts, answers `initialize`, replays it on
       each connection, announces `tools/list_changed`, and turns each undeliverable case into a tool error naming the
       session: no IDE, a dropped connection, a pipe owned by another account (permission denied included), no add-in.
-- [ ] 2.5 The host's listener: `hexide-mcp-<user>-<session>` on Windows, and a socket in a 0700 per-user directory
-      elsewhere, current-user-only and `FirstPipeInstance`. A held name fails loudly. It reads the preamble, answers health,
-      refuses its own process, and hands streams only to the granted add-in. Tests for each.
-- [ ] 2.6 Measure the open items in design §2: a medium-integrity client and an elevated IDE, macOS's `$TMPDIR`, and an
-      interactive second Windows user, refused. Record each in the design before 2.5 merges.
+- [ ] 2.5 The host's listener: `hexide-mcp-<hash>-<session>` on Windows, and `<hash>-<session>` in a 0700 per-user
+      directory elsewhere, current-user-only and first-instance. A held name fails loudly. It answers health, refuses its
+      own process, and hands streams only to the granted add-in. Tests for each.
+- [ ] 2.6 Windows: create the pipe with `CreateNamedPipeW` through `LibraryImport`, passing `PIPE_REJECT_REMOTE_CLIENTS`,
+      `FILE_FLAG_FIRST_PIPE_INSTANCE` and a user-SID-only descriptor. Test: a client through `\\127.0.0.1\pipe\` is refused.
+- [ ] 2.7 Linux and macOS: refuse a socket directory not owned by the user with mode 0700, and a path over `sun_path`'s limit,
+      saying which; close any peer whose UID (`SO_PEERCRED`, `getpeereid`) isn't the user's. A test for each.
+- [ ] 2.8 The name: a short hash of the SID or UID plus the session, never the user name. Tests: no pipe name or socket path
+      in the log, or in any error a client sees.
+- [ ] 2.9 No automation in an elevated IDE, or under an effective UID of 0, saying so in the log and status bar. Test with an
+      elevation probe the test can substitute.
+- [ ] 2.10 The preamble: read off the accept loop, at most 512 bytes within 2 s, unknown preambles refused. Tests: a stalled
+      client doesn't delay a second one, and an oversized or unknown preamble is closed.
+- [ ] 2.11 Measure the open items in design §2: macOS's `$TMPDIR`, and an interactive second Windows user, refused. Record
+      each in the design before 2.5 merges.
 
 ## 3. The add-in
 
 - [ ] 3.1 `HexIDE.Automation`: `Server/` moves unchanged, over the pipe transport, with `ModelContextProtocol.Core` as a
       private dependency. Version-locked manifest, id `hexide.automation`, capabilities `project.read`, `project.write`,
       `program.run` and `ui.contribute`.
-- [ ] 3.2 Debug references and composes it, granted by composed origin. Release references nothing.
+- [ ] 3.2 Debug references and composes it, granted by composed origin. Release references nothing. Test: a Release build
+      contains no composed `hexide.automation` origin.
 - [ ] 3.3 The test projects that compile against `Server/` reference the add-in project. `McpToolTableDocumentationTests`, the
       tool-description tests, `McpRestartTests`, `SessionGuardTests` and `CaptureShipsWithoutTheServerTests` stay green.
 - [ ] 3.4 The version check: an add-in built for another IDE version refuses to load and names both versions.
