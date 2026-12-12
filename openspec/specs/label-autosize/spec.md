@@ -63,7 +63,7 @@ Alignment changes and identical Caption, Font, BorderStyle or WordWrap assignmen
 - **THEN** AutoSize does not recompute dimensions
 
 ### Requirement: Designer Label AutoSize fits Properties edits as one undo step
-When a Properties edit changes Caption on a Label with AutoSize True or changes AutoSize to True, the designer SHALL use the runtime caption measurement and alignment rules to update Left, Width and Height as needed. The designer SHALL undo the edit and resize together, a deliberate divergence from VB6's [Properties window undo behavior](../../../docs/vb6-fidelity-oracle/autosize-on-a-label-and-a-picturebox.md#undo-after-vb6s-designer-resizes-an-autosize-label-2026-12-02-922-ide-sp6). Opening the form and editing BorderStyle, WordWrap or Font SHALL retain the existing dimensions.
+When a Properties edit changes Caption on a Label with AutoSize True or changes AutoSize to True, the designer SHALL use the runtime caption measurement and alignment rules to update Left, Width and Height as needed. The designer SHALL undo the edit and resize together, a deliberate divergence from VB6's [Properties window undo behavior](../../../docs/vb6-fidelity-oracle/autosize-on-a-label-and-a-picturebox.md#undo-after-vb6s-designer-resizes-an-autosize-label-2026-12-02-922-ide-sp6).
 
 #### Scenario: A Caption edit fits an AutoSize Label
 - **GIVEN** a left-justified AutoSize Label in MS Sans Serif 8.25 on Windows, without a border, at Left 600 and 3000 by 1000 twips
@@ -76,6 +76,13 @@ When a Properties edit changes Caption on a Label with AutoSize True or changes 
 - **WHEN** AutoSize changes to True in Properties
 - **THEN** Width and Height become 360 and 195 twips
 - **AND** one Undo restores AutoSize False and the saved dimensions
+
+### Requirement: Opening the form and editing BorderStyle, WordWrap or Font retain Label dimensions
+Opening the form and editing BorderStyle, WordWrap or Font SHALL retain the existing dimensions.
+
+#### Scenario: Opening the form or editing BorderStyle, WordWrap or Font
+- **WHEN** the form is opened or BorderStyle, WordWrap or Font is edited
+- **THEN** the existing dimensions are retained
 
 ### Requirement: Runtime UseMnemonic applies without resizing
 A running Label SHALL allow reading and assigning UseMnemonic. The assignment SHALL retain existing dimensions, and subsequent resizes SHALL measure the caption as drawn with the current setting ([#6153](https://github.com/hexide-io/HexIDE/issues/6153)).

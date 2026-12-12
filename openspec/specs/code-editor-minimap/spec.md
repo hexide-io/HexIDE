@@ -16,10 +16,6 @@ fold line and hidden lines taking no space. Folding or unfolding SHALL redraw th
 its available height, condensing the representation for
 documents too long to show line-for-line rather than showing only part of the file.
 
-A minimap that shows the first screenful and stops is worse than none: it looks like a map of the document
-and is a map of its beginning, so it misleads exactly where a long file most needs help. Condensing loses
-per-line detail, which is an acceptable trade — the minimap is read as shape, not as text.
-
 #### Scenario: A document longer than the minimap can show line-for-line
 - **WHEN** a document has more lines than the minimap has room for
 - **THEN** the whole document is still represented across the full height
@@ -32,6 +28,10 @@ per-line detail, which is an acceptable trade — the minimap is read as shape, 
 - **WHEN** a region is folded or unfolded
 - **THEN** the minimap redraws with only the fold line occupying a row while folded
 - **AND** clicking any row targets a visible document line
+
+A minimap that shows the first screenful and stops is worse than none: it looks like a map of the document
+and is a map of its beginning, so it misleads exactly where a long file most needs help. Condensing loses
+per-line detail, which is an acceptable trade — the minimap is read as shape, not as text.
 
 ### Requirement: The minimap SHALL be syntax-coloured and follow the active theme
 The minimap SHALL colour its content using the same syntax highlighting as the editor, and its colours SHALL
@@ -53,10 +53,6 @@ being a bright panel welded to the side of a dark editor, which is how a minimap
 The minimap SHALL mark the region currently visible in the editor, and that marker SHALL correspond to the
 region the minimap is depicting even where the document is condensed.
 
-The marker is what turns a picture of the file into a position indicator. It has to be derived from the same
-mapping the minimap draws with — if the drawing condenses and the marker assumes one line per row, the two
-disagree and the indicator drifts further from the truth the longer the file, which is when it matters most.
-
 #### Scenario: Scrolling the editor
 - **WHEN** the developer scrolls the editor
 - **THEN** the marked region moves correspondingly
@@ -68,6 +64,10 @@ disagree and the indicator drifts further from the truth the longer the file, wh
 #### Scenario: A fold within the viewport
 - **WHEN** the editor shows a folded region and the lines after it
 - **THEN** the marker spans the visible minimap rows without counting hidden lines
+
+The marker is what turns a picture of the file into a position indicator. It has to be derived from the same
+mapping the minimap draws with — if the drawing condenses and the marker assumes one line per row, the two
+disagree and the indicator drifts further from the truth the longer the file, which is when it matters most.
 
 ### Requirement: The minimap SHALL scroll the editor when clicked or dragged
 Clicking the minimap SHALL move the editor to the corresponding part of the document, and dragging SHALL

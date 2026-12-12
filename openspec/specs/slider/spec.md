@@ -103,9 +103,6 @@ without pinning pixel metrics. A horizontal drag SHALL show Text above the thumb
 
 The reader SHALL load Slider properties in control order, accept Min equal to or greater than Max, clamp Value silently,
 ignore Text and ignore selection when SelectRange is False. File Orientation SHALL preserve the recorded dimensions.
-The writer SHALL round-trip the saved Slider corpus byte for byte, omit Text and preserve whether SelStart was explicitly read.
-It SHALL carry own property lines without replacing them with the runtime interpretation. Missing extents SHALL remain absent
-while the size is unchanged; resizing SHALL write extents for the new size.
 
 #### Scenario: File range and selection
 
@@ -113,6 +110,12 @@ while the size is unchanged; resizing SHALL write extents for the new size.
 - **THEN** it loads Min 20, Max 10 and Value 20
 - **WHEN** SelectRange is True with SelStart 8 and SelLength 10 at Max 10
 - **THEN** SelLength loads as 2
+
+### Requirement: Measured file writing
+
+The writer SHALL round-trip the saved Slider corpus byte for byte, omit Text and preserve whether SelStart was explicitly read.
+It SHALL carry own property lines without replacing them with the runtime interpretation. Missing extents SHALL remain absent
+while the size is unchanged; resizing SHALL write extents for the new size.
 
 #### Scenario: Explicit SelStart
 

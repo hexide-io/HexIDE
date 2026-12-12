@@ -45,11 +45,6 @@ dozen is what accumulates during a long session, which is exactly when the devel
 Bookmarks SHALL be stored per user alongside the project and restored when it is reopened, and SHALL NOT be
 written into the source files themselves.
 
-This is a deliberate divergence: VB6 discarded bookmarks when the IDE closed, which made them useless for
-anything spanning more than one sitting — and the work they mark usually does. Keeping them is the
-improvement; keeping them *out of the source files* is what makes it safe, since a bookmark is one
-developer's working state and has no business appearing in a colleague's diff.
-
 #### Scenario: Reopening a project
 - **WHEN** a project with bookmarks is closed and reopened
 - **THEN** the bookmarks are still set on the same lines
@@ -58,14 +53,16 @@ developer's working state and has no business appearing in a colleague's diff.
 - **WHEN** bookmarks are set and the project is saved
 - **THEN** no source file changes as a result
 
+This is a deliberate divergence: VB6 discarded bookmarks when the IDE closed, which made them useless for
+anything spanning more than one sitting — and the work they mark usually does.
+Keeping them is the improvement; keeping them *out of the source files* is what makes it safe, since
+a bookmark is one developer's working state and has no business appearing in a colleague's diff.
+
 ### Requirement: A bookmark SHALL be settable on any editable line and visible in the margin
 The developer SHALL be able to toggle a bookmark on the current line, provided it is not in a read-only region
-of the code window, and a bookmarked line SHALL be marked in the editor margin. A bookmark and a breakpoint on
-the same line SHALL both remain visible.
+of the code window, and a bookmarked line SHALL be marked in the editor margin.
 
-A bookmark that is not visible is just a hidden cursor position — the mark is the feature. Breakpoints share
-the same margin and the same line can carry both, so neither may hide the other: a developer who cannot see
-that a line is bookmarked because it also has a breakpoint has lost the bookmark.
+A bookmark that is not visible is just a hidden cursor position — the mark is the feature.
 
 A read-only region is excluded because, folded, it is one visible line standing for many: a mark set by
 clicking it would belong to whichever of those lines the click happened to map to.
@@ -74,13 +71,19 @@ clicking it would belong to whichever of those lines the click happened to map t
 - **WHEN** the developer toggles a bookmark on a line
 - **THEN** the line is marked in the margin, and toggling again removes it
 
-#### Scenario: A line with both a bookmark and a breakpoint
-- **WHEN** a line carries both
-- **THEN** both are distinguishable in the margin
-
 #### Scenario: Toggling a bookmark on a folded header
 - **WHEN** the developer toggles a bookmark on a form's folded header
 - **THEN** no bookmark is set
+
+### Requirement: A bookmark and a breakpoint on the same line SHALL both remain visible
+A bookmark and a breakpoint on the same line SHALL both remain visible.
+
+Breakpoints share the same margin and the same line can carry both, so neither may hide the other: a developer
+who cannot see that a line is bookmarked because it also has a breakpoint has lost the bookmark.
+
+#### Scenario: A line with both a bookmark and a breakpoint
+- **WHEN** a line carries both
+- **THEN** both are distinguishable in the margin
 
 ### Requirement: Open-window bookmarks follow statements through edits
 
