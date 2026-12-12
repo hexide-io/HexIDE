@@ -68,3 +68,105 @@ spell them back, and what else changes with them?
 - a name with a trailing space;
 - a family installed or removed while the program runs;
 - `FontName = ...` with these names.
+
+### What Name does to a font that's bold, italic, larger or symbol-charset, and GDI's font mapper as the rule (2026-12-12, #6816, runs 3 to 5, `/make`, native and p-code, SP6)
+
+**The question.** The runs above assign Name to a plain, regular-weight font. A rule for Name also has to say what
+happens to the members the program set before it: does Bold survive a new family? Does a size the new family can't
+draw move? And which of the members the new family sets win over the old ones? Run 2 can't tell "the new family's
+weight replaces the old" from "the old weight is kept unless the family has its own", because it always started from
+400.
+
+**The probe.**
+- **Build:** VB6 SP6 with MSVBVM60 6.00.9848, `/make`, native code and p-code, on a clone of the oracle VM (Windows 10
+  19044, oleaut32 10.0.19041.985). Both builds logged every row of all three runs identically.
+- **Run 3:** for each row, the font is reset to Arial with no flags, set to the start name and size, and given the
+  start's Bold, Italic, Underline and Strikethrough. It is read, the name is assigned, and it is read again. The rows
+  ran on the form's `Font`, on `Label1.Font`, and on a `New StdFont`, all in `Form_Load`, in the logged-on session.
+  **The three gave the same result in every row,** so the table shows each row once.
+- **Run 4:** an unknown name on a font that has had no assignment: the form's Font, Label1's, a fresh `New StdFont`,
+  and a StdFont that was then `Set` as Label1's Font.
+- **Run 5:** a `New StdFont` in a project with only a module and `Sub Main` as its startup, so no form loads. Runs 4
+  and 5 were also started a second time from the non-interactive session 0, as the 2026-11-18 StdFont run was.
+
+**Run 3.** Changed members are in bold. Italic, Underline and Strikethrough came through every row as they were set.
+
+| Start | Name assigned | Name | Size | Charset | Bold | Weight |
+|---|---|---|---|---|---|---|
+| Arial 8.25, Bold True (700) | `"Tahoma"` | Tahoma | 8.25 | 0 | True | 700 |
+| Arial 8.25, Italic True | `"Tahoma"` | Tahoma | 8.25 | 0 | False | 400, Italic True |
+| Arial 8.25, Underline and Strikethrough True | `"Tahoma"` | Tahoma | 8.25 | 0 | False | 400, both True |
+| Arial Black 8.25 (Bold True, 900) | `"Tahoma"` | Tahoma | 8.25 | 0 | True | **700** |
+| Segoe UI Light 8.25 (300) | `"Arial"` | Arial | 8.25 | 0 | False | **400** |
+| Segoe UI Semibold 8.25 (Bold True, 600) | `"Arial"` | Arial | 8.25 | 0 | True | **700** |
+| Wingdings 8.25 (Charset 2) | `"Arial"` | Arial | 8.25 | **0** | False | 400 |
+| Arial 8.25, Bold True (700) | `"Arial Black"` | Arial Black | 8.25 | 0 | True | **900** |
+| Arial 8.25, Bold True (700) | `"Segoe UI Light"` | Segoe UI Light | 8.25 | 0 | True | **700**, not 300 |
+| Arial 14.25 | `"Courier"` | Courier | **12** | 0 | False | 400 |
+| Arial 24 | `"Courier"` | Courier | **24** | 0 | False | 400 |
+| Arial 14.25 | `"Fixedsys"` | Fixedsys | **9** | 0 | False | 400 |
+| Arial 8.25, Bold True (700) | `"Fixedsys"` | Fixedsys | **9** | 0 | True | 700 |
+| Courier 9.75 | `"Arial"` | Arial | 9.75 | 0 | False | 400 |
+| Arial 14.25 | `"Tahoma"` | Tahoma | 14.25 | 0 | False | 400 |
+| Arial 9 | `"Tahoma"` | Tahoma | 9 | 0 | False | 400 |
+| Arial 8.25, Bold True (700) | `"NoSuchFont"` | Arial | 8.25 | 0 | True | 700 |
+| Wingdings 8.25 (Charset 2) | `"NoSuchFont"` | **Wingdings** | 8.25 | **2** | False | 400 |
+
+**Runs 4 and 5.** Every font started as MS Sans Serif, 8.25, Charset 0, Weight 400, except the two StdFonts first set
+to Tahoma. No row raised an error, and session 0 gave the same as the logged-on session.
+
+| Font | Name assigned | Reads back |
+|---|---|---|
+| the form's, Label1's, a fresh `New StdFont` | `"NoSuchFont"` (form: `"No Such Font"`) | **Arial**, 8.25 |
+| a fresh `New StdFont` | `"arial"`; `""` | Arial, 8.25 |
+| a `New StdFont` set to Tahoma | `"NoSuchFont"`; `""` | Arial, 8.25 |
+| a `New StdFont` set to Tahoma, then `Set` as Label1's Font | `"NoSuchFont"` | Arial, 8.25, and Label1's Font reads Arial |
+| from `Sub Main`, no form loaded: a fresh `New StdFont` | `"No Such Font"`; `""`; `5`; `"NoSuchFont"` | **Arial**, 8.25 |
+| the same | `"Courier"` | Courier, 9.75 |
+
+**GDI's font mapper reproduces every row.** Asked whether Windows' own font mapper gives these answers, a script on the
+same guest built a `LOGFONTW` for each row and asked GDI to realize it. It called `CreateFontIndirectW`, selected the
+font into a memory DC, and read `GetTextFaceW` and `GetTextMetricsW`. The request was:
+- **face:** the name assigned;
+- **height:** the start's size as an em height, `-Round(Size * 96 / 72)` pixels;
+- **weight:** the start's weight;
+- **italic, underline and strikeout:** the start's;
+- **charset:** see the variants below.
+
+From the answer it took Name from `GetTextFaceW`, Size as `(tmHeight - tmInternalLeading) * 72 / 96`, Weight as
+`tmWeight` and Charset as `tmCharSet`. It ran over 32 rows: run 3's 18, and run 2's 14.
+
+| Charset requested | Rows GDI reproduced | Rows it missed |
+|---|---|---|
+| `DEFAULT_CHARSET` (1) when the name is one of the 154 families `EnumFontFamilies` lists for the screen, case ignored; otherwise the font's current charset | **32 of 32** | none |
+| `DEFAULT_CHARSET` always | 31 | Wingdings to `"NoSuchFont"`: GDI Arial, VB6 Wingdings |
+| the font's current charset always | 30 | Wingdings to `"Arial"`, and Arial to `"Wingdings"` |
+| `ANSI_CHARSET` (0) always | 30 | Wingdings to `"NoSuchFont"`, and Arial to `"Wingdings"` |
+
+Requesting Weight as 700 when Bold is True and 400 otherwise, in place of the start's weight, reproduced the same rows
+in every variant. No row tells those two requests apart.
+
+**What the rows show.**
+- **Assigning Name gives the font GDI realizes for it**, with every row measured here consistent with the first
+  variant above. That makes Name the face GDI picks, not the text assigned. It makes Size the height GDI can draw that
+  face at, Weight the face's weight, and Charset the face's charset.
+- **Bold, Italic, Underline and Strikethrough carry over to the new family.** Bold reads True at weights 600, 700 and
+  900, and False at 300 and 400.
+- **A raster family's size moves to one it has.** Courier at 14.25 (19 pixels) moved to 12 (16 pixels), and at 24
+  (32 pixels) stayed 24: twice its 16-pixel bitmap, as GDI scales a raster font by whole multiples.
+- **A size the family can draw doesn't move back:** Courier's 9.75 stayed 9.75 under Arial.
+- **An unknown name falls back within the current charset:** to Arial from a charset-0 font, and to Wingdings itself
+  from Wingdings.
+
+**What it doesn't show.** The model is fitted to these 32 rows, on one guest at 96 dots per inch with a Western code
+page. Not measured:
+- whether VB6 asks GDI this way, or reaches the same answers by another route;
+- a guest at another DPI, or with an East Asian default charset;
+- a face of weight 500;
+- a family whose fonts don't include charset 0.
+
+**An earlier row this doesn't reproduce.** [a-controls-font-object.md](a-controls-font-object.md)'s 2026-11-18 run
+found a fresh StdFont **unchanged**, MS Sans Serif 8.25, after `"No Such Font"`, `""` and `5`. Runs 4 and 5 gave
+**Arial** for all three on a fresh StdFont: with a form loaded and from `Sub Main` with none, and from the logged-on
+session and session 0. The 11-18 run recorded the same MSVBVM60 build and also ran in session 0. Which guest it ran on
+isn't recorded. What makes the two runs differ wasn't found. Both rows stand.

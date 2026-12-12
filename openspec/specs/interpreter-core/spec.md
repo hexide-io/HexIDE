@@ -1088,6 +1088,11 @@ by value will run such a program to completion while producing the wrong answer.
 - **THEN** the interpreter calls the named procedure in `Module2`, passing the value the whole chain reads from `x.Objs(0)` as its first argument, and `1` as `Foo`'s second
 - **AND** a trailing comment or a colon followed by another statement leaves the preceding call's argument intact
 
+#### Scenario: A qualified statement call passes an indexed With expression
+- **WHEN** a statement calls `Module2.Bar` or `Module2.Foo` inside `With x` with a measured argument from [#5866](https://github.com/hexide-io/HexIDE/issues/5866), such as `.Objs(0).Child.Items(1)`, `.Objs(0).Fn(2)`, `.Objs(0).Value + 1` or `.Objs(0).Value = 7`
+- **THEN** the interpreter evaluates that expression against the With target and passes the result to the callee
+- **AND** `y.Child.M .Objs(0).Value` calls `M` on `y.Child`, passing the value read from `x.Objs(0).Value`
+
 ### Requirement: Measured intrinsic named arguments
 
 The interpreter SHALL accept the intrinsic parameter names and required omissions measured in
@@ -2299,6 +2304,13 @@ Measured in [the active form hidden by Visible](../../../docs/vb6-fidelity-oracl
 #### Scenario: A write to a member a program cannot write
 - **WHEN** a program writes `s.Width = 100` through `Set s = Screen`
 - **THEN** the interpreter SHALL raise 382, "'Width' property cannot be set at run time"
+
+#### Scenario: Reading the screen's font families
+- **WHEN** a program reads `Screen.FontCount` or `Screen.Fonts(i)`
+- **THEN** the runtime SHALL use one list per display, in `EnumFontFamiliesW` callback order from the screen DC with a null family name on Windows and in Avalonia's font family order elsewhere
+- **AND** `Screen.FontCount` SHALL give the count and `Screen.Fonts(i)` SHALL give the zero-based entry, or an empty string past either end
+
+Windows enumeration measured in [#6818](https://github.com/hexide-io/HexIDE/issues/6818) and [the oracle](../../../docs/vb6-fidelity-oracle/the-screen-object.md#which-fonts-screenfonts-lists-and-in-what-order-2026-12-12-6818-make-native-and-p-code-sp6).
 
 ### Requirement: Properties SHALL be read by name
 A Property Get SHALL be read by its name as a Function is: a standard module's by bare name, call syntax or module
