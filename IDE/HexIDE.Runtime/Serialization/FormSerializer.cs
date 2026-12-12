@@ -137,18 +137,15 @@ public class FormSerializer
         {
             // #1631: VB6 saves windowless siblings last, keeping their relative order.
             if (children.Any(c => c.BaseClass is UserControlComponentClass))
-                children = children.OrderBy(c => c.BaseClass is UserControlComponentClass uc
-                    ? uc.Setting("Windowless") : c.BaseClass is ComponentBaseClass { IsWindowless: true }).ToList();
+                children = OrderControlsAroundMenus(children, c => c.BaseClass is UserControlComponentClass uc
+                    ? uc.Setting("Windowless") : c.BaseClass is ComponentBaseClass { IsWindowless: true });
             else if (container.PreservedChildSubtrees.Count == 0)
             {
                 // #1517 / oracle PR #4518. Rendering uses the saved plane order even before a designer opens,
                 // so the load-time render baseline stays clean when that designer later flushes its order.
                 // Nonvisual controls count as windowed (#6536, oracle PR #6538), as in FormEditViewModel.DrawOrder.
                 // Menus keep their slots. Carried blocks retain their ordinal-based placement.
-                var controls = children.Where(c => c.BaseClass is not MenuComponentClass)
-                    .OrderBy(c => c.BaseClass is IDesignerComponent { IsWindowless: true }).ToArray();
-                var at = 0;
-                children = children.Select(c => c.BaseClass is MenuComponentClass ? c : controls[at++]).ToList();
+                children = OrderControlsAroundMenus(children, c => c.BaseClass is IDesignerComponent { IsWindowless: true });
             }
             var preserved = container.PreservedChildSubtrees;
             var before = CarriedOrder.ChildrenBefore(children.Count, preserved);
@@ -219,6 +216,15 @@ public class FormSerializer
         // Resolved before the code goes after it, so nothing in the code can be read as a placeholder.
         var (designer, frxContent) = citations.Resolve(vb.GetOutput(), frxName, vb.QuotedNulOffsets);
         return (designer + code, frxContent);
+    }
+
+    private static List<ComponentInstance> OrderControlsAroundMenus(IReadOnlyList<ComponentInstance> children,
+        Func<ComponentInstance, bool> isWindowless)
+    {
+        var controls = children.Where(c => c.BaseClass is not MenuComponentClass)
+            .OrderBy(isWindowless).ToArray();
+        var at = 0;
+        return children.Select(c => c.BaseClass is MenuComponentClass ? c : controls[at++]).ToList();
     }
 
     // A menu nests through SubItems, a control through ContainedControls. One helper, so the writer has

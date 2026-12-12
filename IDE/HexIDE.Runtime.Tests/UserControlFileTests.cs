@@ -9,9 +9,15 @@ namespace HexIDE.Runtime.Tests;
 // #1631, issuecomment-6426450412: VB6 SP6 IDE saves; native and p-code agreed.
 public class UserControlFileTests
 {
-    private sealed class Sink : IDeserializeErrorSink
+    private sealed class Sink(bool allowUnknownControl = false) : IDeserializeErrorSink
     {
         public void LogError(string error) => throw new InvalidOperationException(error);
+
+        public void LogError(string key, string fallback, params object[] arguments)
+        {
+            if (!allowUnknownControl || key != "Str.ProjectLoad.UnknownControl")
+                LogError(string.Format(fallback, arguments));
+        }
     }
 
     private static string InstanceBlock(string properties) =>
@@ -149,5 +155,124 @@ public class UserControlFileTests
         var saved = Save("Windowless = -1", "Left = 120");
         saved.IndexOf("Begin P.Dial", StringComparison.Ordinal).Should()
             .BeGreaterThan(saved.IndexOf("Begin VB.CommandButton", StringComparison.Ordinal));
+    }
+
+    // #6925, oracle PR #6927: VB6 SP6 IDE saves with a windowed and a windowless Badge.
+    [Theory]
+    [InlineData("")]
+    [InlineData("   Windowless = -1")]
+    public void Form_with_user_control_keeps_label_before_menu(string badgeSettings)
+    {
+        SavedChildBegins("Form1.frm", """
+            VERSION 5.00
+            Begin VB.Form Form1
+               Begin VB.CommandButton Command1
+               End
+               Begin P.Badge Badge1
+               End
+               Begin VB.Label Label1
+               End
+               Begin VB.Menu mnuFile
+                  Begin VB.Menu mnuExit
+                  End
+               End
+            End
+            """, badgeSettings).Should().Equal("   Begin VB.CommandButton Command1", "   Begin P.Badge Badge1",
+            "   Begin VB.Label Label1", "   Begin VB.Menu mnuFile", "      Begin VB.Menu mnuExit");
+    }
+
+    // #6925, oracle PR #6927: VB6 SP6 IDE save of Host.ctl.
+    [Fact]
+    public void User_control_with_user_control_keeps_label_before_menu()
+    {
+        SavedChildBegins("Host.ctl", """
+            VERSION 5.00
+            Begin VB.UserControl Host
+               Begin P.Badge Badge1
+               End
+               Begin VB.Label Label1
+               End
+               Begin VB.Menu mnuFile
+                  Begin VB.Menu mnuExit
+                  End
+               End
+            End
+            """).Should().Equal("   Begin P.Badge Badge1", "   Begin VB.Label Label1",
+            "   Begin VB.Menu mnuFile", "      Begin VB.Menu mnuExit");
+    }
+
+    [Fact]
+    public void Form_with_user_control_keeps_carried_block_at_its_ordinal_before_menu()
+    {
+        // #6925, round 2: the carried block's position follows HexIDE's ordinal rule. VB6 placement is unmeasured.
+        SavedChildBegins("Form1.frm", """
+            VERSION 5.00
+            Begin VB.Form Form1
+               Begin VB.CommandButton Command1
+               End
+               Begin P.Badge Badge1
+               End
+               Begin VB.Label Label1
+               End
+               Begin NoSuchLib.Gadget Gadget1
+                  X1              =   10
+               End
+               Begin VB.Menu mnuFile
+               End
+            End
+            """, allowUnknownControl: true).Should().Equal("   Begin VB.CommandButton Command1", "   Begin P.Badge Badge1",
+            "   Begin VB.Label Label1", "   Begin NoSuchLib.Gadget Gadget1", "   Begin VB.Menu mnuFile");
+    }
+
+    // The combination of #1631 and oracle PR #6927 is reasoned. This order was unmeasured.
+    [Fact]
+    public void Windowless_instance_moves_after_windowed_controls_before_the_menu()
+    {
+        SavedChildBegins("Form1.frm", """
+            VERSION 5.00
+            Begin VB.Form Form1
+               Begin P.Badge Badge1
+               End
+               Begin VB.CommandButton Command1
+               End
+               Begin VB.Menu mnuFile
+               End
+            End
+            """, "   Windowless = -1").Should().Equal("   Begin VB.CommandButton Command1", "   Begin P.Badge Badge1",
+            "   Begin VB.Menu mnuFile");
+    }
+
+    [Fact]
+    public void Menu_among_controls_keeps_its_slot_while_the_controls_are_sorted()
+    {
+        // #6925 specifies fixed menu slots. This interleaving guards the serializer rule and is unmeasured in VB6.
+        SavedChildBegins("Form1.frm", """
+            VERSION 5.00
+            Begin VB.Form Form1
+               Begin VB.CommandButton Command1
+               End
+               Begin VB.Menu mnuFile
+               End
+               Begin P.Badge Badge1
+               End
+               Begin VB.CommandButton Command2
+               End
+            End
+            """, "   Windowless = -1").Should().Equal("   Begin VB.CommandButton Command1", "   Begin VB.Menu mnuFile",
+            "   Begin VB.CommandButton Command2", "   Begin P.Badge Badge1");
+    }
+
+    private static IEnumerable<string> SavedChildBegins(string fileName, string source, string badgeSettings = "",
+        bool allowUnknownControl = false)
+    {
+        var project = new ProjectDefinition(VBProjectType.EXE, "P");
+        var reader = new FormDeserializer();
+        var badge = reader.Deserialize(project, $"VERSION 5.00\nBegin VB.UserControl Badge\n{badgeSettings}\nEnd\n", new Sink())!;
+        var registry = new Dictionary<string, ComponentBaseClass>();
+        registry.Add("P.Badge", UserControlComponentClass.ForModule("P.Badge", badge, registry));
+        var container = reader.Deserialize(project, source, new Sink(allowUnknownControl), extraComponents: registry)!;
+        return new FormSerializer().Serialize(container, fileName).frmText.ReplaceLineEndings("\n").Split('\n')
+            .Where(line => line.StartsWith(' ') && line.TrimStart().StartsWith("Begin ", StringComparison.Ordinal))
+            .Select(line => line.TrimEnd());
     }
 }
