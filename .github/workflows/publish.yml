@@ -444,9 +444,12 @@ jobs:
               # LSP apphost when it is executable and only falls back to `dotnet <dll>` when it is not.
               # A self-contained bundle has no `dotnet` on PATH, so without this chmod the fallback path
               # would silently disable every LSP diagnostic.
+              # The automation bridge an MCP client launches (#6843) needs it too, and on macOS the bit is what
+              # brings it into the ad hoc signing pass below.
               chmod +x "bin/$flavour/HexIDE.Desktop" \
                        "bin/$flavour/standalone/HexIDE.Standalone" \
-                       "bin/$flavour/HexIDE.VbLspServer" 2>/dev/null || true
+                       "bin/$flavour/HexIDE.VbLspServer" \
+                       "bin/$flavour/HexIDE.McpBridge" 2>/dev/null || true
               mv "bin/$flavour/HexIDE.Desktop" "bin/$flavour/HexIDE"
             fi
             echo "staged $flavour: $(du -sh "bin/$flavour" | cut -f1)"
@@ -512,7 +515,7 @@ jobs:
           fail=0
           for flavour in fdd sc; do
             d="bin/$flavour"
-            for f in HexIDE.VbLspServer.dll standalone; do
+            for f in HexIDE.VbLspServer.dll HexIDE.McpBridge.dll HexIDE.McpBridge.runtimeconfig.json standalone; do
               [ -e "$d/$f" ] || { echo "MISSING $d/$f"; fail=1; }
             done
             if [ -n "$SIGNED_ADDINS" ] && [ ! -e "$d/addins/com.hexide.aichat/addin.sig" ]; then
@@ -522,6 +525,7 @@ jobs:
             if [ "${{ matrix.os }}" != "win" ]; then
               # Guards the regression class this pipeline exists to close.
               [ -x "$d/HexIDE.VbLspServer" ] || { echo "NOT EXECUTABLE: $d/HexIDE.VbLspServer"; fail=1; }
+              [ -x "$d/HexIDE.McpBridge" ] || { echo "NOT EXECUTABLE: $d/HexIDE.McpBridge"; fail=1; }
               [ -x "$d/HexIDE" ] || { echo "NOT EXECUTABLE: $d/HexIDE"; fail=1; }
             fi
             # A RID-specific publish flattens natives to the root; runtimes/ reappearing means the RID

@@ -1,6 +1,10 @@
 extern alias bridge;
 using System.Diagnostics;
 using System.IO.Pipelines;
+using System.IO.Pipes;
+using System.Net.Sockets;
+using System.Security.AccessControl;
+using System.Security.Principal;
 using System.Text;
 using System.Text.Json.Nodes;
 using HexIDE.Automation;
@@ -133,6 +137,67 @@ public sealed class McpBridgeTests : IAsyncDisposable
 
         outcome.Should().BeOfType<ConnectOutcome.Refused>().Which.Message.Should()
             .Be("The automation add-in isn't installed or isn't serving in this IDE.");
+    }
+
+    public static bool IsUnixNotRoot => !OperatingSystem.IsWindows() && UnixPeer.EffectiveUserId() != 0;
+
+    private static string RefusedByOwner(BridgeEndpoint endpoint) =>
+        $"Refused to connect to automation session '{endpoint.Session}': its pipe belongs to another user account";
+
+    // "Permission denied" on connect means the pipe is somebody else's, and the bridge must say so. Under WSL a squatter's
+    // socket at .NET's default mode was reported as "not running" (design §2), which is the ambiguity these rows close.
+
+    [Fact(Skip = "Windows named pipes only", SkipUnless = nameof(IsWindows))]
+    public async Task A_pipe_whose_descriptor_leaves_this_user_out_is_a_refusal_not_an_absent_IDE()
+    {
+        if (!OperatingSystem.IsWindows())
+            return;
+        var (_, bridgeEndpoint) = Endpoints(AutomationHostTests.NewSession());
+        var security = new PipeSecurity();
+        security.AddAccessRule(new PipeAccessRule(new SecurityIdentifier(WellKnownSidType.LocalSystemSid, null),
+            PipeAccessRights.FullControl, AccessControlType.Allow));
+        await using var squatter = NamedPipeServerStreamAcl.Create(bridgeEndpoint.Address, PipeDirection.InOut, 1,
+            PipeTransmissionMode.Byte, PipeOptions.Asynchronous, 0, 0, security);
+
+        var outcome = await Connector.ConnectAsync(bridgeEndpoint, BridgeKind.Connect, Cancellation);
+
+        outcome.Should().BeOfType<ConnectOutcome.Refused>().Which.Message.Should().StartWith(RefusedByOwner(bridgeEndpoint));
+    }
+
+    [Fact(Skip = "Windows named pipes; needs an elevated test process to give the pipe another owner",
+        SkipUnless = nameof(IsElevatedWindows))]
+    public async Task A_pipe_another_account_owns_is_a_refusal_even_though_it_would_let_this_user_in()
+    {
+        if (!OperatingSystem.IsWindows())
+            return;
+        var (_, bridgeEndpoint) = Endpoints(AutomationHostTests.NewSession());
+        // A squatter's pipe: anyone may open it, but its owner isn't this user. An elevated token may name Administrators,
+        // one of its groups, as an object's owner, which stands in for another account here.
+        var security = new PipeSecurity();
+        security.SetOwner(new SecurityIdentifier(WellKnownSidType.BuiltinAdministratorsSid, null));
+        security.AddAccessRule(new PipeAccessRule(new SecurityIdentifier(WellKnownSidType.WorldSid, null),
+            PipeAccessRights.FullControl, AccessControlType.Allow));
+        await using var squatter = NamedPipeServerStreamAcl.Create(bridgeEndpoint.Address, PipeDirection.InOut, 1,
+            PipeTransmissionMode.Byte, PipeOptions.Asynchronous, 0, 0, security);
+
+        var outcome = await Connector.ConnectAsync(bridgeEndpoint, BridgeKind.Connect, Cancellation);
+
+        outcome.Should().BeOfType<ConnectOutcome.Refused>().Which.Message.Should().StartWith(RefusedByOwner(bridgeEndpoint));
+    }
+
+    [Fact(Skip = "Unix sockets, as a user other than root", SkipUnless = nameof(IsUnixNotRoot))]
+    public async Task A_socket_this_user_cant_open_is_a_refusal_not_an_absent_IDE()
+    {
+        var (_, bridgeEndpoint) = Endpoints(AutomationHostTests.NewSession());
+        Directory.CreateDirectory(directory);
+        using var squatter = new Socket(AddressFamily.Unix, SocketType.Stream, ProtocolType.Unspecified);
+        squatter.Bind(new UnixDomainSocketEndPoint(bridgeEndpoint.Address));
+        squatter.Listen();
+        File.SetUnixFileMode(bridgeEndpoint.Address, UnixFileMode.None);
+
+        var outcome = await Connector.ConnectAsync(bridgeEndpoint, BridgeKind.Connect, Cancellation);
+
+        outcome.Should().BeOfType<ConnectOutcome.Refused>().Which.Message.Should().StartWith(RefusedByOwner(bridgeEndpoint));
     }
 
     [Fact]
