@@ -38,6 +38,8 @@ internal sealed class ControlFont : ICSharpProxy, ICSharpPropertyBag
 
     internal ControlFont CopyForPropertyBag() => FromPersistence(Persistence);
 
+    internal ControlFont CopyForUserControlLoad() => new(font) { standalone = true, requested = null };
+
     private ControlFont(VBFont font) => this.font = font;
 
     // Initial values measured on VB6 SP6, native and p-code (#4781).
@@ -53,7 +55,10 @@ internal sealed class ControlFont : ICSharpProxy, ICSharpPropertyBag
         RefuseAbsent(control);
         if (fonts.TryGetValue(control, out var existing))
             return existing;
-        var result = new ControlFont(FontMembers.Snapped(AttachedProperties.GetFont(control) ?? VBFont.Default));
+        var result = new ControlFont(FontMembers.Snapped(AttachedProperties.GetFont(control) ?? VBFont.Default))
+        {
+            standalone = control is VBUserControl,
+        };
         result.Attach(control, notify: false);
         return result;
     }
