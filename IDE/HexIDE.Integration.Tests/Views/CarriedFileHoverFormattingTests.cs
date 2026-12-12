@@ -82,9 +82,7 @@ public sealed class CarriedFileHoverFormattingTests : IDisposable
         window!.SetRenderScaling(scaling);
         Dispatcher.UIThread.RunJobs();
         Hover(editor);
-        await Task.Delay(650, TestContext.Current.CancellationToken);
-        Dispatcher.UIThread.RunJobs();
-        ToolTip.GetIsOpen(editor).Should().BeTrue();
+        await Until(() => ToolTip.GetIsOpen(editor));
         var tip = ToolTip.GetTip(editor).Should().BeOfType<ToolTip>().Subject;
         ((Control)tip.Content!).GetVisualDescendants().OfType<TextEditor>().Should().Contain(e => e.Text == "int twice(int n)");
         await client.Received(1).RequestHoverAsync(Arg.Any<string>(), new Position(0, 0), Arg.Any<CancellationToken>());
@@ -160,8 +158,9 @@ public sealed class CarriedFileHoverFormattingTests : IDisposable
         window.Content = view;
         Dispatcher.UIThread.RunJobs();
         Hover(editor);
+        await Until(() => ToolTip.GetIsOpen(editor));
+        // Give a second hover handler time to send its request before checking the count.
         await Task.Delay(650, TestContext.Current.CancellationToken);
-        ToolTip.GetIsOpen(editor).Should().BeTrue();
         await client.Received(1).RequestHoverAsync(Arg.Any<string>(), new Position(0, 0), Arg.Any<CancellationToken>());
     }
 
