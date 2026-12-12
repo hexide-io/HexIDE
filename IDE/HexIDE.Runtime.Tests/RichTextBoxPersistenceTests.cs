@@ -8,6 +8,8 @@ namespace HexIDE.Runtime.Tests;
 
 public class RichTextBoxPersistenceTests
 {
+    private const string FileNameLine = "      FileName        =   \"a.rtf\"";
+
     private sealed class Sink : IDeserializeErrorSink
     {
         public void LogError(string error) => throw new Exception(error);
@@ -100,15 +102,46 @@ public class RichTextBoxPersistenceTests
     [Fact]
     public void Recorded_save_round_trips_both_files_byte_for_byte()
     {
-        var root = RepoTree.Root();
-        var directory = Path.Join(root, "corpus", "inbox-controls");
-        var path = Path.Join(directory, "saved", "richtextbox", "Form1.frm");
-        var source = File.ReadAllText(path).ReplaceLineEndings("\r\n");
-        var bytes = File.ReadAllBytes(Path.ChangeExtension(path, ".frx"));
+        var (source, bytes) = RecordedSave();
         var form = Load(source, bytes);
         form.CanSaveFaithfully.Should().BeTrue();
         var (text, companion) = new FormSerializer().Serialize(form, "Form1.frm");
         text.Should().Be(source);
+        companion.Should().Equal(bytes);
+    }
+
+    private static (string Source, byte[] Companion) RecordedSave()
+    {
+        var root = RepoTree.Root();
+        var directory = Path.Join(root, "corpus", "inbox-controls");
+        var path = Path.Join(directory, "saved", "richtextbox", "Form1.frm");
+        return (File.ReadAllText(path).ReplaceLineEndings("\r\n"), File.ReadAllBytes(Path.ChangeExtension(path, ".frx")));
+    }
+
+    // VB6 SP6 IDE saves with a.rtf beside the form, measured 2026-12-12 in #6860.
+    [Fact]
+    public void FileName_saves_between_MousePointer_and_TextRTF()
+    {
+        const string mousePointer = "      MousePointer    =   2";
+        var source = Source($"      _Version        =   393217\n      Enabled         =   -1  'True\n{mousePointer}\n{FileNameLine}");
+
+        var (text, _) = new FormSerializer().Serialize(Load(source), "Form1.frm");
+
+        text.Should().Contain($"{mousePointer}\r\n{FileNameLine}\r\n      TextRTF         =   $\"Form1.frx\":0000\r\n");
+    }
+
+    [Theory]
+    [InlineData("      BackColor       =   12648447")]
+    [InlineData("      TextRTF         =   $\"Form1.frx\":0101")]
+    public void FileName_saves_between_OLEDropMode_and_TextRTF_regardless_of_input_order(string nextProperty)
+    {
+        const string textRtf = "      TextRTF         =   $\"Form1.frx\":0101";
+        var (source, bytes) = RecordedSave();
+        var input = source.Replace(nextProperty, FileNameLine + "\r\n" + nextProperty, StringComparison.Ordinal);
+
+        var (text, companion) = new FormSerializer().Serialize(Load(input, bytes), "Form1.frm");
+
+        text.Should().Be(source.Replace(textRtf, FileNameLine + "\r\n" + textRtf, StringComparison.Ordinal));
         companion.Should().Equal(bytes);
     }
 
@@ -165,6 +198,7 @@ public class RichTextBoxPersistenceTests
         var (text, companion) = new FormSerializer().Serialize(Load(Source("")), "Form1.frm");
         // VB6 SP6 writes Enabled here (in-box-controls-the-richtextbox.md). HexIDE keeps the file's choice (#6384).
         text.Should().Contain("      TextRTF         =   $\"Form1.frx\":0000\r\n").And.NotContain("Enabled");
+        text.Should().NotContain("FileName");
         var expected = System.Text.Encoding.ASCII.GetBytes("{\\rtf1\\ansi\\ansicpg1252\\deff0\\deflang1033{\\fonttbl{\\f0\\fnil\\fcharset0 MS Sans Serif;}}\r\n\\viewkind4\\uc1\\pard\\f0\\fs17 \r\n\\par }\r\n");
         companion.Should().Equal([.. BitConverter.GetBytes(expected.Length), .. expected]);
     }
