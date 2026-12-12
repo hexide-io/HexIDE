@@ -116,6 +116,34 @@ was transparent there as at run time: the designer showed the form's red through
   UserControl's `VB_Creatable = True` was kept.
 - A height of 2000 twips came back as 1995, which is 133 pixels, as a form's does.
 
+### Where the menus go (2026-12-12, #6925)
+
+**The question.** "The windowless controls are written last" above: last among the controls, or after the menu blocks
+too? HexIDE's save of a form that holds a project UserControl moved a Label after the form's menus (#6925, found by a
+corpus re-save).
+
+**The probe.** Our own project, after hexide-res's description: `Badge.ctl`, an empty 480 by 480 UserControl, and a
+container whose children are, in this order, `VB.CommandButton Command1`, `Project1.Badge Badge1`, `VB.Label Label1`,
+and `VB.Menu mnuFile` holding `VB.Menu mnuExit`. CRLF, no companion files. Opened in VB6's IDE (VB6.EXE 6.00.9782,
+SP6) on Win10-C through the agent with the container's designer open, and saved with Ctrl+S. VB6 also opened the
+container's code window, which added an empty `Form_Load` and so made the file dirty.
+
+| Container | Children as written | As VB6 saved them |
+|---|---|---|
+| a form, Badge windowed | Command1, Badge1, Label1, mnuFile (mnuExit) | **unchanged**: Command1, Badge1, Label1, mnuFile (mnuExit) |
+| a form, Badge with `Windowless = True` | the same | **unchanged** |
+| a UserControl, `Host.ctl`, holding Badge1, Label1 and the menus (no CommandButton) | Badge1, Label1, mnuFile (mnuExit) | **unchanged** |
+
+So "last" is last among the controls: the menu blocks stay after them. The windowless Badge case doesn't separate the
+two rules, since its windowless controls were already after its windowed one.
+
+Also in both form saves, and not explained here: `ClientLeft` 60 became 225 and `ClientTop` 345 became 870, and every
+`Begin` line gained its trailing space. `Host.ctl` changed only by the trailing spaces and the empty procedure.
+
+**HexIDE, read at 285a6e424, not run.** `FormSerializer.WriteChildren` sorts every child by windowless when any child is
+a project UserControl, and counts a menu as windowed, so a menu block moves ahead of a Label. The branch without a
+UserControl keeps menus in their slots (#6925).
+
 ### Not measured here
 
 - ClipBehavior, HitBehavior, MaskColor and MaskPicture: what a transparent control shows and where it takes clicks.
