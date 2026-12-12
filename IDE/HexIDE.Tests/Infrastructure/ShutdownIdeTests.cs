@@ -13,7 +13,7 @@ using Microsoft.Extensions.DependencyInjection;
 
 namespace HexIDE.Tests.Infrastructure;
 
-public class ShutdownIdeTests
+public class ShutdownIdeTests : IdeCompositionTestBase
 {
     [AvaloniaFact]
     public async Task Main_window_close_is_registered_for_response_completion()
@@ -28,7 +28,8 @@ public class ShutdownIdeTests
         var accessor = new HttpContextAccessor { HttpContext = http };
         using var services = new ServiceCollection().AddSingleton<IHttpContextAccessor>(accessor).BuildServiceProvider();
         using var context = new IdeContext(Substitute.For<IProjectManager>(), Substitute.For<IDocumentDockService>(),
-            Substitute.For<ILspClient>(), null!, null!, null!, new EventBus(), null!, null!, null!, null!, null!, null!, null!, null!, null!, null!, null!, null!);
+            Substitute.For<ILspClient>(), null!, Substitute.For<IProjectRunnerService>(), null!, new EventBus(),
+            null!, null!, null!, null!, null!, null!, null!, null!, null!, null!, null!, null!);
         try
         {
             var tools = ActivatorUtilities.CreateInstance<HexIdeTools>(services, context);
@@ -108,6 +109,47 @@ public class ShutdownIdeTests
         {
             accessor.HttpContext = null;
             Static.ForceCloseWithoutPrompt = previousForce;
+        }
+    }
+
+    [AvaloniaTheory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task Unforced_preparation_ends_a_hosted_run_or_reports_the_external_session(bool externalSessionActive)
+    {
+        var previousForce = Static.ForceCloseWithoutPrompt;
+        var runner = Substitute.For<IProjectRunnerService>();
+        runner.CanEndProject.Returns(true);
+        var external = Composition.ExternalDebugger;
+        using var context = new IdeContext(Substitute.For<IProjectManager>(), Substitute.For<IDocumentDockService>(),
+            Substitute.For<ILspClient>(), null!, runner, null!, new EventBus(),
+            null!, null!, null!, Composition.Root, null!, null!, null!, null!, null!, null!, null!, null!);
+        var pending = new TaskCompletionSource<HexIDE.Dap.DapLaunchConfiguration>();
+        var run = externalSessionActive ? external.StartAsync(_ => pending.Task) : Task.CompletedTask;
+        var accessor = new HttpContextAccessor { HttpContext = new DefaultHttpContext() };
+        try
+        {
+            var prepared = IdeShutdown.Prepare(context, force: false);
+
+            prepared.ProjectStopped.Should().Be(!externalSessionActive);
+            prepared.ExternalSessionLeftRunning.Should().Be(externalSessionActive);
+            runner.Received(externalSessionActive ? 0 : 1).EndProject();
+            external.IsActive.Should().Be(externalSessionActive);
+
+            if (externalSessionActive)
+            {
+                var result = await new HexIdeTools(context, accessor).ShutdownIdeAsync(force: false);
+                result.ProjectStopped.Should().BeFalse();
+                result.Note.Should().Contain("An external debug session is still running: it stops when the close goes ahead, " +
+                    "after the save prompt if one shows, and a Cancel keeps it.");
+            }
+        }
+        finally
+        {
+            accessor.HttpContext = null;
+            Static.ForceCloseWithoutPrompt = previousForce;
+            await external.StopAsync();
+            await run;
         }
     }
 

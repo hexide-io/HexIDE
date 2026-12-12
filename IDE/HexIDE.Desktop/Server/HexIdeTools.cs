@@ -3034,15 +3034,13 @@ internal sealed class HexIdeTools(IdeContext ctx, IHttpContextAccessor? httpCont
 
     [McpServerTool(Name = "shutdown_ide")]
     [Description("Shuts down the HexIDE application cleanly, triggering all shutdown handlers. " +
-                 "With force=true, stops a running project and closes any dialogs still open first; floating IDE tools stay floating. Otherwise the app " +
-                 "keeps running (its shutdown mode is last-window-close) and the next build fails on a " +
-                 "file lock. The reply says what was torn down; it CANNOT confirm the process exited, " +
-                 "because the reply has to be sent before it does — poll /health until it stops " +
-                 "answering for that when no save prompt is waiting. " +
-                 "`force` (default true) skips the save-changes prompt and DISCARDS unsaved edits — " +
-                 "without it that prompt would block the shutdown and wedge automation. " +
-                 "Pass force=false to get exactly what a user closing the window sees, including the " +
-                 "prompt; the IDE then stays up if the user cancels. The reply lists discardedDocuments " +
+                 "With `force` set to true (the default), stops a running project, closes open dialogs, skips the " +
+                 "save-changes prompt and DISCARDS unsaved edits. Floating IDE tools stay floating. " +
+                 "With force=false, follows the user's close: ends a run the IDE hosts before the save prompt. " +
+                 "A debug adapter's session ends when the close goes ahead, after the prompt if one shows. " +
+                 "Cancel keeps the IDE open. The reply says what was torn down and arrives before exit. " +
+                 "Poll /health until it stops answering to confirm exit when no save prompt is waiting. " +
+                 "The reply lists discardedDocuments " +
                  "as project/document names (project-file edits use the project name), empty when none were discarded. " +
                  "With force=false and unsaved work, the note names it and directs you to dump_visual_tree then interact to answer the prompt.")]
     public async Task<ShutdownResult> ShutdownIdeAsync(bool force = true, CancellationToken ct = default)
@@ -3052,7 +3050,7 @@ internal sealed class HexIdeTools(IdeContext ctx, IHttpContextAccessor? httpCont
 
         // Tear down synchronously so the reply says what happened. The main window stays open until the
         // response completes: merely posting its close can still end the process before the reply is sent.
-        var (projectStopped, dialogsClosed, unsaved) = await Dispatcher.UIThread.InvokeAsync(() =>
+        var (projectStopped, dialogsClosed, externalSessionLeftRunning, unsaved) = await Dispatcher.UIThread.InvokeAsync(() =>
         {
             ctx.EventBus.Publish(new HexIDE.Events.ApplyAllUnsavedChangesEvent());
             var documents = new List<string>();
@@ -3072,7 +3070,7 @@ internal sealed class HexIdeTools(IdeContext ctx, IHttpContextAccessor? httpCont
                 if (archive is { CanHoldUnsavedChanges: true, IsModified: true })
                     documents.Add($"{archive.Entry.Identity.ContainerPath}{ArchiveToolPaths.PathOf(archive.Entry)}");
             var prepared = IdeShutdown.Prepare(ctx, force);
-            return (prepared.ProjectStopped, prepared.DialogsClosed, documents.ToArray());
+            return (prepared.ProjectStopped, prepared.DialogsClosed, prepared.ExternalSessionLeftRunning, documents.ToArray());
         });
 
         response.OnCompleted(() =>
@@ -3088,6 +3086,8 @@ internal sealed class HexIdeTools(IdeContext ctx, IHttpContextAccessor? httpCont
                 ? "Discarded unsaved changes to: " + string.Join(", ", unsaved) + ". "
                 : "Discarded no unsaved changes. " : "") +
               "Shutdown requested. Poll /health until it stops answering to confirm the process exited.";
+        if (externalSessionLeftRunning)
+            note += " An external debug session is still running: it stops when the close goes ahead, after the save prompt if one shows, and a Cancel keeps it.";
         return new ShutdownResult(true, projectStopped, dialogsClosed, note, force ? unsaved : []);
     }
 
