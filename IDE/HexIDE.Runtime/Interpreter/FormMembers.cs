@@ -146,13 +146,10 @@ internal static class FormMembers
             throw IdentityMembers.ReadOnlyAtRunTime("Name");
         if (!member.CanLet)
         {
-            if (form.ClassDef.IsMdiForm)
-            {
-                if (name.Equals("ScaleHeight", StringComparison.OrdinalIgnoreCase))
-                    throw new NotImplementedException("Assigning an MDI form's ScaleHeight is not implemented (#6590)");
-                if (lateBound && name.Equals("ScaleWidth", StringComparison.OrdinalIgnoreCase))
-                    throw new VBRunTimeException(VBStandardError.PropertySetCantBeUsedWithAReadOnlyProperty);
-            }
+            if (form.ClassDef.IsMdiForm && lateBound
+                && (name.Equals("ScaleWidth", StringComparison.OrdinalIgnoreCase)
+                    || name.Equals("ScaleHeight", StringComparison.OrdinalIgnoreCase)))
+                throw new VBRunTimeException(VBStandardError.PropertySetCantBeUsedWithAReadOnlyProperty);
             throw new VBCompileErrorException(AssignToReadOnly);
         }
         var window = Owner(form, name);

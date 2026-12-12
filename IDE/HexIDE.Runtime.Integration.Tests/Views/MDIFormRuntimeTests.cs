@@ -358,20 +358,49 @@ public class MDIFormRuntimeTests
         run.Printed.Should().BeEmpty();
     }
 
+    // VB6 SP6, native and p-code: https://github.com/hexide-io/HexIDE/issues/6734.
     [AvaloniaTheory]
-    [InlineData("Me.PSet (1, 1)", "PSet")]
-    [InlineData("Me.Line (0, 0)-(10, 10)", "Line")]
-    [InlineData("Me.Circle (5, 5), 3", "Circle")]
-    public void Unmeasured_early_bound_drawing_is_refused(string statement, string method)
+    [InlineData("Me.PSet (10, 10)", "PSet")]
+    [InlineData("Me.Line (0, 0)-(100, 100)", "Line")]
+    [InlineData("Me.Circle (100, 100), 50", "Circle")]
+    [InlineData("PSet (10, 10)", "PSet")]
+    [InlineData("Line (0, 0)-(100, 100)", "Line")]
+    [InlineData("Circle (100, 100), 50", "Circle")]
+    public void Early_bound_drawing_stops_the_MDI_form_even_under_On_Error_Resume_Next(string statement, string method)
     {
         var run = Run("Load MDIForm1", $"""
+            Option Explicit
             Private Sub MDIForm_Load()
+                On Error Resume Next
                 {statement}
                 Debug.Print "continued"
             End Sub
             """);
-        run.Errors.Should().ContainSingle().Which.Should().BeAssignableTo<NotImplementedException>()
-            .Which.Message.Should().Contain(method).And.Contain("#6590");
+        run.Errors.Should().ContainSingle().Which.Should().BeAssignableTo<VBCompileErrorException>()
+            .Which.Message.Should().Contain($"Method or data member not found ({method})");
+        run.Printed.Should().BeEmpty();
+    }
+
+    // The form-name rows in #6734 were measured from Sub Main.
+    [AvaloniaTheory]
+    [InlineData("MDIForm1.Cls", "Cls")]
+    [InlineData("MDIForm1.PSet (10, 10)", "PSet")]
+    [InlineData("MDIForm1.Line (0, 0)-(100, 100)", "Line")]
+    [InlineData("MDIForm1.Circle (100, 100), 50", "Circle")]
+    [InlineData("MDIForm1.Scale (0, 0)-(100, 100)", "Scale")]
+    [InlineData("Set MDIForm1.Font = f", "Font")]
+    public void Early_bound_Form_only_statements_stop_Sub_Main_even_under_On_Error_Resume_Next(string statement, string member)
+    {
+        var run = Run($"""
+            Load MDIForm1
+            Dim f As New StdFont
+            f.Bold = True
+            On Error Resume Next
+            {statement}
+            Debug.Print "continued"
+            """, moduleDeclarations: "Option Explicit");
+        run.Errors.Should().ContainSingle().Which.Should().BeAssignableTo<VBCompileErrorException>()
+            .Which.Message.Should().Contain($"Method or data member not found ({member})");
         run.Printed.Should().BeEmpty();
     }
 
@@ -415,14 +444,15 @@ public class MDIFormRuntimeTests
         windowUnchanged.Should().BeTrue();
     }
 
-    // The early-bound statements are unmeasured, so they refuse until #6734 measures them.
+    // #6734 measured the early-bound Scale and member Set Font statements.
     [AvaloniaTheory]
     [InlineData("Me.Scale (0, 0)-(100, 100)", "Scale")]
+    [InlineData("Me.Scale", "Scale")]
     [InlineData("MDIForm1.Scale (0, 0)-(100, 100)", "Scale")]
     [InlineData("Scale (0, 0)-(100, 100)", "Scale")]
     [InlineData("Set Me.Font = f", "Font")]
     [InlineData("Set MDIForm1.Font = f", "Font")]
-    public void Unmeasured_early_bound_MDI_statements_refuse_before_changing_the_window(string statement, string member)
+    public void Early_bound_MDI_Scale_and_Set_Font_stop_the_run_and_keep_the_window_unchanged(string statement, string member)
     {
         var run = RunMdiClick($"""
             Dim f As New StdFont
@@ -431,8 +461,8 @@ public class MDIFormRuntimeTests
             {statement}
             Debug.Print "continued"
             """, out var windowUnchanged);
-        run.Errors.Should().ContainSingle().Which.Should().BeAssignableTo<NotImplementedException>()
-            .Which.Message.Should().Contain(member).And.Contain("#6734");
+        run.Errors.Should().ContainSingle().Which.Should().BeAssignableTo<VBCompileErrorException>()
+            .Which.Message.Should().Contain($"Method or data member not found ({member})");
         run.Printed.Should().BeEmpty();
         windowUnchanged.Should().BeTrue();
     }
@@ -559,16 +589,51 @@ public class MDIFormRuntimeTests
         run.Printed.Should().Equal("abc", "x|True");
     }
 
+    // #6734 measured the same restricted-function compile error for ScaleHeight as #6590 did for ScaleWidth.
     [AvaloniaTheory]
-    [InlineData("MDIForm1.ScaleHeight = 100")]
-    [InlineData("o.ScaleHeight = 100")]
-    [InlineData("""CallByName o, "ScaleHeight", VbLet, 100""")]
-    public void An_unmeasured_ScaleHeight_assignment_is_refused(string statement)
+    [InlineData("Me", false)]
+    [InlineData("MDIForm1", true)]
+    public void Early_bound_ScaleHeight_assignment_raises_the_restricted_function_compile_error(string target, bool fromMain)
     {
-        var run = RunWithObject("MDIForm1", statement);
-        run.Errors.Should().ContainSingle().Which.Should().BeAssignableTo<NotImplementedException>()
-            .Which.Message.Should().Contain("ScaleHeight").And.Contain("#6590");
+        var code = $"""
+            On Error Resume Next
+            {target}.ScaleHeight = 100
+            Debug.Print "continued"
+            """;
+        var run = fromMain
+            ? Run("Load MDIForm1\r\n" + code, moduleDeclarations: "Option Explicit")
+            : Run("Load MDIForm1", $"""
+                Option Explicit
+                Private Sub MDIForm_Load()
+                    {code}
+                End Sub
+                """);
+        run.Errors.Should().ContainSingle().Which.Should().BeAssignableTo<VBCompileErrorException>()
+            .Which.Message.Should().Contain("Function or interface marked as restricted, or the function uses an Automation type not supported in Visual Basic");
         run.Printed.Should().BeEmpty();
+    }
+
+    // #6734 measured 383 and read back the previous height through Object, Variant and CallByName.
+    [AvaloniaTheory]
+    [InlineData("o.ScaleHeight = 100")]
+    [InlineData("v.ScaleHeight = 100")]
+    [InlineData("""CallByName o, "ScaleHeight", VbLet, 100""")]
+    public void Late_bound_ScaleHeight_assignment_raises_383_and_keeps_its_value(string statement)
+    {
+        var run = Run($"""
+            Load MDIForm1
+            Dim o As Object, v As Variant, before As Single
+            Set o = MDIForm1
+            Set v = MDIForm1
+            before = o.ScaleHeight
+            On Error Resume Next
+            {statement}
+            Debug.Print CStr(Err.Number)
+            On Error GoTo 0
+            Debug.Print CStr(o.ScaleHeight = before)
+            """, moduleDeclarations: "Option Explicit");
+        run.Errors.Should().BeEmpty();
+        run.Printed.Should().Equal("383", "True");
     }
 
     [AvaloniaFact]
@@ -734,7 +799,7 @@ public class MDIFormRuntimeTests
             task.IsCompleted.Should().BeTrue("the dispatcher has completed the fixture's run");
             task.GetAwaiter().GetResult();
         }
-        catch (NotImplementedException error)
+        catch (Exception error) when (error is NotImplementedException or VBCompileErrorException)
         {
             run.Errors.Add(error);
         }

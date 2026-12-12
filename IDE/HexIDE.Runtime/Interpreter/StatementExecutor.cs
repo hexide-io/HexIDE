@@ -1063,14 +1063,8 @@ public partial class StatementExecutor : VB6Visitor<Task<ControlFlow>>, Debuggin
         var target = qualifier is not null
             ? await expressionExecutor.EvaluateValueFast(qualifier)
             : interpreter.ExecutionContext.TryInspectVariable(currentEnv, "Me", out var me) ? me : Vb6Value.Nothing;
-        var lateBound = RuntimeScale.IsLateBound(target);
-        if (target.Value is VbObject { ClassDef.IsMdiForm: true } mdiForm && !FormMembers.IsMember(mdiForm, method, out _))
-        {
-            if (lateBound)
-                throw new VBRunTimeException(VBStandardError.ObjectDoesntSupportThisPropertyOrMethod);
-            throw new NotImplementedException($"{method} on an early-bound MDI form is not implemented (#6590)");
-        }
-        if (lateBound)
+        RefuseMdiFormStatement(target, method);
+        if (RuntimeScale.IsLateBound(target))
             throw RuntimeDrawing.Refused("Late-bound " + method);
         if (target.Value is VbObject { ClassDef.Kind: InterpreterModuleKind.Form } form)
             return await interpreter.Loading(() => form.BuiltInMembersFor(method)!);
@@ -1125,14 +1119,14 @@ public partial class StatementExecutor : VB6Visitor<Task<ControlFlow>>, Debuggin
         return ControlFlow.Nothing;
     }
 
-    // #6637 follows the measured CallByName result. The early-bound Scale and Set Font statements remain unmeasured (#6734).
+    // #6637 follows the measured CallByName result. #6734 measured the early-bound drawing, Scale and Set Font statements.
     private static void RefuseMdiFormStatement(Vb6Value target, string member)
     {
         if (target.Value is not VbObject { ClassDef.IsMdiForm: true } form || FormMembers.IsMember(form, member, out _))
             return;
         if (RuntimeScale.IsLateBound(target))
             throw new VBRunTimeException(VBStandardError.ObjectDoesntSupportThisPropertyOrMethod);
-        throw new NotImplementedException($"{member} on an early-bound MDI form is not implemented (#6734)");
+        throw new VBMethodOrDataMemberNotFoundException(member, target.Type);
     }
 
     public override async Task<ControlFlow> VisitScaleStmt(VB6Parser.ScaleStmtContext context)
