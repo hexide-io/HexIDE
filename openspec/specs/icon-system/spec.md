@@ -16,13 +16,6 @@ and the product SHALL NOT ship artwork extracted from another application. Third
 where their licence is permissive and recorded with attribution in `THIRD-PARTY-NOTICES.md`, per the tree's
 licence rule.
 
-The host supplies the fill brush so the same path follows the active theme (or a semantic colour).
-A geometry is defined once and referenced by key wherever it appears, so an icon has a single definition
-however many surfaces use it, and it renders at any size without a scaled-bitmap artefact.
-
-Icons are compiled resources today. JSON can reference an existing geometry by string key; it cannot
-supply new path data, and there is no runtime path-data parser for importing new icons.
-
 #### Scenario: Adding an icon from a third-party set
 - **WHEN** an icon from a permissively licensed icon set is added
 - **THEN** its licence and attribution are recorded in `THIRD-PARTY-NOTICES.md`
@@ -35,6 +28,19 @@ supply new path data, and there is no runtime path-data parser for importing new
 #### Scenario: Rendering on a high-DPI display
 - **WHEN** the IDE runs at a fractional display scale
 - **THEN** icons render cleanly at that scale, because there is no fixed-size bitmap to resample
+
+The host supplies the fill brush so the same path follows the active theme (or a semantic colour).
+A geometry is defined once and referenced by key wherever it appears, so an icon has a single definition
+however many surfaces use it, and it renders at any size without a scaled-bitmap artefact.
+
+### Requirement: Icon resources are compiled
+Icons SHALL be compiled resources today. JSON can reference an existing geometry by string key; it cannot
+supply new path data, and there is no runtime path-data parser for importing new icons.
+
+#### Scenario: Referencing an icon from JSON
+- **WHEN** JSON references an icon
+- **THEN** it can reference an existing geometry by string key
+- **AND** it cannot supply new path data
 
 ### Requirement: Icons SHALL follow the active theme without per-theme artwork
 Icons SHALL be tinted from a themed brush rather than carrying their own colour, so that changing the theme re-tints the whole icon set with no additional artwork.

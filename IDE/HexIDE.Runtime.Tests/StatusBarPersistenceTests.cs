@@ -59,7 +59,7 @@ public class StatusBarPersistenceTests
                 {indent}   Name            =   "{value.FontFamilyName}"
                 {indent}   Size            =   {value.Size.ToString(CultureInfo.InvariantCulture)}
                 {indent}   Charset         =   0
-                {indent}   Weight          =   400
+                {indent}   Weight          =   {value.Weight}
                 {indent}   Underline       =   0   'False
                 {indent}   Italic          =   0   'False
                 {indent}   Strikethrough   =   0   'False
@@ -127,8 +127,31 @@ public class StatusBarPersistenceTests
     {
         var source = FontForm();
         var (text, _) = new FormSerializer().Serialize(Load(source), "Form1.frm");
+        text.Should().Be(source);
         var (saved, _) = new VbFrmFormatDeserializer().Deserialize(text);
         saved.SubComponents.Single(c => c.Name == "StatusBar1").Properties.Should().NotContainKey("Font");
+    }
+
+    // VB6 SP6 Ctrl+S measurements, 2026-12-12 (#6861).
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void StatusBar_writes_MousePointer_then_any_Font_and_OLEDropMode_after_Panels(bool withFontAndDropMode)
+    {
+        const string mousePointer = "      MousePointer    =   2\r\n";
+        var dropMode = withFontAndDropMode ? "      OLEDropMode     =   1\r\n" : "";
+        var fixture = FontForm(barFont: withFontAndDropMode ? new VBFont("Arial", 9.75, bold: true) : null);
+        var version = fixture.IndexOf("      _Version", StringComparison.Ordinal);
+        var barEnd = fixture.IndexOf("   End\r\nEnd\r\n", version, StringComparison.Ordinal);
+        var fontStart = withFontAndDropMode
+            ? fixture.IndexOf("      BeginProperty Font ", version, StringComparison.Ordinal)
+            : barEnd;
+        var font = fixture[fontStart..barEnd];
+        var source = fixture[..version] + mousePointer + font + dropMode + fixture[version..fontStart] + fixture[barEnd..];
+        var expected = fixture[..fontStart] + mousePointer + font + dropMode + fixture[barEnd..];
+
+        var (text, _) = new FormSerializer().Serialize(Load(source), "Form1.frm");
+        text.Should().Be(expected);
     }
 
     [Theory]

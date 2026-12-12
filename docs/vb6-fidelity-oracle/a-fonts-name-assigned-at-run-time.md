@@ -170,3 +170,44 @@ found a fresh StdFont **unchanged**, MS Sans Serif 8.25, after `"No Such Font"`,
 **Arial** for all three on a fresh StdFont: with a form loaded and from `Sub Main` with none, and from the logged-on
 session and session 0. The 11-18 run recorded the same MSVBVM60 build and also ran in session 0. Which guest it ran on
 isn't recorded. What makes the two runs differ wasn't found. Both rows stand.
+
+### Name on a font whose Charset came from the .frm or was set, on two guests (2026-12-12, #6816, run 6, `/make`, native and p-code, SP6)
+
+**The question.** [the-fonts-a-form-names.md](the-fonts-a-form-names.md)'s 2026-10-17 run read `Font.Name =
+"Wingdings"` on an Arial Label back as Arial, Charset 0. Runs 2 and 3 above read Wingdings, Charset 2. That Label's Font
+came from its .frm, with `Charset = 0` written there. Every font in runs 2 to 5 took its charset from the default or
+from an earlier Name. Does a charset that was set stop Name from taking the family's own?
+
+**The probe.**
+- **Build:** as runs 3 to 5. Both builds logged every row identically.
+- **The guests:** the clone the runs above used, and the oracle VM itself, resumed from its saved state and saved again
+  afterwards. Both reported MSVBVM60 6.00.9848, oleaut32 10.0.19041.985, Windows 10 19044 and code page 1252, and both
+  logged every row identically.
+- **The form:** Labels 2, 3 and 4 have a .frm Font block of Arial 18, Charset 0, Weight 400, as VB6 writes one. Label5
+  has Wingdings 18, Charset 2, and Label6 has no Font block. Each row assigns one name to a font that nothing else
+  has touched, in `Form_Load`, in the logged-on session.
+
+| Font | Name assigned | Reads back |
+|---|---|---|
+| Label2, .frm block Arial 18, Charset 0 | `"Wingdings"` | **Wingdings**, 18, **Charset 2** |
+| Label3, .frm block Arial 18, Charset 0 | `"Tahoma"` | Tahoma, 18, Charset 0 |
+| Label4, .frm block Arial 18, Charset 0 | `"NoSuchFont"` | Arial, 18, Charset 0 |
+| Label5, .frm block Wingdings 18, Charset 2 | `"Arial"` | Arial, 18, Charset 0 |
+| Label6, no Font block (MS Sans Serif 8.25) | `"Wingdings"` | Wingdings, 8.25, Charset 2 |
+| a fresh `New StdFont` | `"Wingdings"` | Wingdings, Charset 2 |
+| a `New StdFont` after `.Charset = 0` | `"Wingdings"` | Wingdings, Charset 2 |
+| a `New StdFont` after `.Name = "Arial"` | `"Wingdings"` | Wingdings, Charset 2 |
+| a `New StdFont` after `.Charset = 0` | `"NoSuchFont"` | Arial, Charset 0 |
+| a `New StdFont` set to Wingdings, then `.Charset = 2` | `"Arial"` | Arial, Charset 0 |
+| the form's Font after `Font.Charset = 0` | `"Wingdings"` | Wingdings, Charset 2 |
+
+No row raised an error, and every member not shown kept its value.
+
+**What the rows show.**
+- **A charset that was set doesn't stop Name from taking the family's own,** whether it came from the .frm or from an
+  assignment (discriminating: Label2, and the two StdFonts set to Charset 0).
+- **All 11 rows agree with the GDI model in [runs 3 to 5](#what-name-does-to-a-font-thats-bold-italic-larger-or-symbol-charset-and-gdis-font-mapper-as-the-rule-2026-12-12-6816-runs-3-to-5-make-native-and-p-code-sp6).**
+- **The 10-17 row doesn't reproduce on either guest,** for the same shape, an Arial Label from its .frm. Neither does run
+  5's disagreement with the 11-18 StdFont row: a StdFont set only to Charset 0 read Arial after `"NoSuchFont"` on both.
+  The oracle VM and its clone agree, so neither older run's difference comes from the guest. The older rows stand,
+  each with a note.

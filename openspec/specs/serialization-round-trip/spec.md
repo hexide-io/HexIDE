@@ -1187,6 +1187,9 @@ If either font differs from the inherited copy, the block SHALL record the Statu
 [#6554](https://github.com/hexide-io/HexIDE/issues/6554) and
 [oracle PR #6560](https://github.com/hexide-io/HexIDE/pull/6560).
 
+On a StatusBar, the writer SHALL emit `MousePointer`, `Font` and `OLEDropMode` in that order after
+`Panels`, whenever those properties are written. [#6861](https://github.com/hexide-io/HexIDE/issues/6861).
+
 #### Scenario: A form is saved with unchanged inherited fonts
 
 - **GIVEN** a form declaring Arial 8.25 bold and intrinsic controls without Font blocks, including inside a Frame or PictureBox

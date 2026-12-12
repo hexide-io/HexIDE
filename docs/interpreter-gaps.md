@@ -196,10 +196,6 @@ Platform: 5 · Partial: 11 · Other: 1. An entry fixed since the audit is not co
 >   argument is placed by the Declare's parameter name and evaluated once before error 53
 >   (measured in [#4869](https://github.com/hexide-io/HexIDE/issues/4869));
 >   no native library is loaded) · selection/system/financial intrinsics (IIf, Choose and Switch
->   have since been added, and of the financials only IRR and MIRR remain refused).
-
->   have since been added, and of the financials only DDB remains unregistered).
-
 >   have since been added, and every financial now runs: DDB, IRR and MIRR with the closest evaluation models).
 > - **→ Platform limits:** AppActivate / SendKeys (OS automation). The array-element/call-result lead in a member
 >   chain, once walled here, has since been fixed: see its entry below.

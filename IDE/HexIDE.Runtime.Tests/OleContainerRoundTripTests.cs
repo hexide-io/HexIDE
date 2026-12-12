@@ -59,11 +59,8 @@ public class OleContainerRoundTripTests
             .GetPropertyOrDefault(VBProperties.OleObjectBlobProperty).Should().Equal(record);
 
         var (text, companion) = new FormSerializer().Serialize(form, "Form1.frm");
-        const string blob = "      OleObjectBlob   =   \"Form1.frx\":0000\r\n";
-        const string allowed = "      OLETypeAllowed  =   1  'Embedded\r\n";
-        source.Should().Contain(blob + allowed);
-        // The current writer sorts ordinally. The capture puts these two lines in case-insensitive order.
-        Encoding.ASCII.GetBytes(text).Should().Equal(Encoding.ASCII.GetBytes(source.Replace(blob + allowed, allowed + blob)));
+        // The SP6 capture in the-ole-container-an-embedded-package-recaptured.md puts OleObjectBlob before OLETypeAllowed (#6859).
+        text.Should().Be(source);
         companion.Should().Equal(record);
     }
 
