@@ -73,7 +73,16 @@ public class MemberCallParenthesesTests : BaseVBTestFixture
     [InlineData("Bar .Objs(0).Value", 7L)]
     [InlineData("Module2.Foo .Objs(0).Value, 1", 7L, 1L)]
     [InlineData("Module2.Bar .Items(0)", 5L)]
-    public async Task Statement_call_evaluates_single_and_longer_With_relative_arguments(string call, params long[] expected)
+    [InlineData("Module2.Bar .Objs(0).Child.Items(1)", 21L)]
+    [InlineData("Module2.Foo .Objs(0).Child.Items(1), 1", 21L, 1L)]
+    [InlineData("Module2.Bar .Objs(0).Fn(2)", 102L)]
+    [InlineData("Module2.Bar .Objs(0).Value + 1", 8L)]
+    [InlineData("Module2.Bar .Objs(0).Value = 7", -1L)]
+    [InlineData("y.Child.M .Objs(0).Value", "Class2.M", 7L)]
+    [InlineData("Module2.Bar (.Objs(0).Value)", 7L)]
+    [InlineData("Call Module2.Bar(.Objs(0).Value)", 7L)]
+    [InlineData("y.M .Objs(0).Value", "Class1.M", 7L)]
+    public async Task Statement_call_evaluates_single_and_longer_With_relative_arguments(string call, params object[] expected)
     {
         var vb = new BasicInterpreter(new MockStdLib(debug, written, dialogs, SettingsStore), context, rootEnv,
             $"""
@@ -86,6 +95,9 @@ public class MemberCallParenthesesTests : BaseVBTestFixture
                 Set x.Objs(0).Child = New Class2
                 x.Objs(0).Child.X = 11
                 x.Items(0) = 5
+                Dim y As Class1
+                Set y = New Class1
+                Set y.Child = New Class2
                 With x
                     {call}
                 End With
@@ -111,11 +123,36 @@ public class MemberCallParenthesesTests : BaseVBTestFixture
                 Bar4
             End Sub
             """)],
-            [("Class1", "Option Explicit\nPublic Value As Long\nPublic Child As Class2\n"),
-             ("Class2", "Option Explicit\nPublic X As Long\n")]);
+            [("Class1", """
+                Option Explicit
+                Public Value As Long
+                Public Child As Class2
+
+                Public Function Fn(ByVal n As Long) As Long
+                    Fn = 100 + n
+                End Function
+
+                Public Sub M(ByVal a As Long)
+                    Debug.Print "Class1.M"
+                    Debug.Print a
+                End Sub
+                """),
+             ("Class2", """
+                Option Explicit
+                Public X As Long
+
+                Public Function Items(ByVal i As Long) As Long
+                    Items = 20 + i
+                End Function
+
+                Public Sub M(ByVal a As Long)
+                    Debug.Print "Class2.M"
+                    Debug.Print a
+                End Sub
+                """)]);
 
         await vb.RunStartupSubMain();
 
-        AssertDebugLog([.. expected.Select(value => new Vb6Value(value))]);
+        AssertDebugLog([.. expected.Select(value => value is string name ? new Vb6Value(name) : new Vb6Value((long)value))]);
     }
 }
