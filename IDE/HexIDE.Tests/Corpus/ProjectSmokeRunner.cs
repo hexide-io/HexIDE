@@ -98,6 +98,7 @@ internal static class ProjectSmokeRunner
     // The worker's marker files beside the result, each written once (#4774): the startup is a form; its window opened; a
     // Timer armed; a Timer event finished; Sub Main entered (#4863).
     internal const string StartupFormMarker = ".form";
+    internal const string LoadedMarker = ".loaded";
     internal const string ShownMarker = ".shown";
     internal const string ArmedMarker = ".armed";
     internal const string TickedMarker = ".ticked";
@@ -140,6 +141,7 @@ internal static class ProjectSmokeRunner
         var ready = result + ".ready";
         var started = result + ".started";
         var form = result + StartupFormMarker;
+        var loaded = result + LoadedMarker;
         var shown = result + ShownMarker;
         var armed = result + ArmedMarker;
         var ticked = result + TickedMarker;
@@ -206,7 +208,7 @@ internal static class ProjectSmokeRunner
                 var retryBudget = TimeSpan.FromSeconds(2);
                 var retryDelay = TimeSpan.FromMilliseconds(20);
                 var deleteClock = Stopwatch.StartNew();
-                foreach (var marker in new[] { result, ready, started, form, shown, armed, ticked, main })
+                foreach (var marker in new[] { result, ready, started, form, loaded, shown, armed, ticked, main })
                 {
                     while (true)
                     {
@@ -260,6 +262,7 @@ internal static class ProjectSmokeRunner
             // A startup form is watched from when its window opens. Building it and running its Load can take longer
             // than the window on a cold runner, and a Timer that Load sets going arms only then (#4774). A Load that
             // never ends is given up on at showSeconds, and reported as did not show (#6532).
+            // #6803 reports that timeout as still loading when the worker has yet to mark the end of startup.
             if (File.Exists(form))
             {
                 while (!Ended() && !File.Exists(shown) && clock.Elapsed < TimeSpan.FromSeconds(showSeconds))
@@ -267,7 +270,10 @@ internal static class ProjectSmokeRunner
                 if (File.Exists(shown))
                     clock.Restart();
                 else if (!Ended())
-                    return new("did not show", Watched());
+                {
+                    var loadFinished = File.Exists(loaded);
+                    return new(loadFinished ? "did not show" : "still loading", Watched(loadFinished));
+                }
             }
             else
             {
@@ -296,12 +302,17 @@ internal static class ProjectSmokeRunner
             return process.HasExited ? null : new("ran to the time limit", Watched());
 
             // What the waits saw, so a run that reached its limit says how far startup got.
-            string? Watched()
+            string? Watched(bool? loadFinished = null)
             {
                 var seen = new[]
                 {
-                    !File.Exists(form) ? null : File.Exists(shown) ? "the startup form showed"
-                        : $"the startup form did not show within {showSeconds} seconds",
+                    !File.Exists(form) ? null : loadFinished switch
+                    {
+                        true => $"the startup form did not show within {showSeconds} seconds",
+                        false => $"the startup form was still loading after {showSeconds} seconds: "
+                            + "its declarations, Initialize or Load hadn't finished",
+                        null => "the startup form showed"
+                    },
                     File.Exists(form) ? null : File.Exists(main) ? "Sub Main started"
                         : $"Sub Main did not start within {showSeconds} seconds",
                     File.Exists(armed) ? "a Timer armed" : null,
@@ -378,8 +389,10 @@ public class ProjectSmokeWorker
                 Mark(ProjectSmokeRunner.ArmedMarker);
         }
         void Ticked(VBWindowContext _) => Mark(ProjectSmokeRunner.TickedMarker);
+        void FormFinished(VBWindowContext _) => Mark(ProjectSmokeRunner.LoadedMarker);
         void MainStarted() => Mark(ProjectSmokeRunner.MainMarker);
         BasicInterpreter.StartupSubMainStarted += MainStarted;
+        VBWindowContext.StartupFormFinished += FormFinished;
         VBTimer.Armed += Armed;
         VBWindowContext.TimerEventFinished += Ticked;
         using var dialogs = Window.WindowOpenedEvent.AddClassHandler<Window>((window, _) =>
@@ -425,6 +438,7 @@ public class ProjectSmokeWorker
             VBWindowContext.RunTimeError -= RuntimeFault;
             VBWindowContext.CompileError -= CompileFault;
             BasicInterpreter.StartupSubMainStarted -= MainStarted;
+            VBWindowContext.StartupFormFinished -= FormFinished;
             VBTimer.Armed -= Armed;
             VBWindowContext.TimerEventFinished -= Ticked;
         }

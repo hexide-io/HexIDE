@@ -300,6 +300,7 @@ public class ProjectSmokeRunnerTests
     // of its events has finished, so an error in its handler fails the run whenever its first tick comes.
     // A run that reaches a limit names what it saw, which each such row checks. Without the form's window marker the
     // clean tick would still pass, 30 seconds slower, so its detail is what keeps the marker honest.
+    // #6803: a Load still running at the deadline has its own status.
     [Theory]
     [InlineData(true, "Timer1.Interval = 5000", "Err.Raise 5", "crashed", null)]
     [InlineData(false, "Timer1.Interval = 5000\r\nTimer1.Enabled = True", "Err.Raise 5", "crashed", null)]
@@ -309,7 +310,8 @@ public class ProjectSmokeRunnerTests
         "crashed", null)]
     [InlineData(true, "Timer1.Interval = 60000", "Err.Raise 5", "timer did not fire",
         "the startup form showed; a Timer armed; none of its events finished within 5 seconds of the form showing.")]
-    [InlineData(true, "Do\r\nLoop", "Err.Raise 5", "did not show", "the startup form did not show within 5 seconds.")]
+    [InlineData(true, "Do\r\nLoop", "Err.Raise 5", "still loading",
+        "the startup form was still loading after 5 seconds: its declarations, Initialize or Load hadn't finished.")]
     [InlineData(true, "Timer1.Interval = 100", null, "ran to the time limit", "the startup form showed.")]
     public async Task A_startup_Timer_is_watched_until_one_of_its_events_finishes(bool savedEnabled, string load, string? tick,
         string expected, string? watched)
@@ -331,9 +333,145 @@ public class ProjectSmokeRunnerTests
                 timerSeconds: expected == "timer did not fire" ? 5 : ProjectSmokeRunner.TimerSeconds);
             result.Status.Should().Be(expected, result.Detail);
             if (expected == "crashed") result.Detail.Should().Contain("Run-time error '5'");
-            else result.Detail.Should().Be(watched);
+            else
+            {
+                result.Detail.Should().Be(watched);
+                result.Failed.Should().BeFalse();
+            }
         }
         finally { Directory.Delete(directory, true); }
+    }
+
+    // #6803: a startup form that unloads itself in Load reaches Terminate after Load returns, without showing
+    // (docs/vb6-fidelity-oracle/unload-me.md, #1046).
+    [Fact]
+    public async Task A_startup_form_that_unloads_in_Load_and_stalls_in_Terminate_did_not_show()
+    {
+        var directory = Directory.CreateTempSubdirectory("hexide-startup-terminate-").FullName;
+        try
+        {
+            var project = Path.Join(directory, "Test.vbp");
+            File.WriteAllText(project, "Type=Exe\r\nForm=Form1.frm\r\nStartup=\"Form1\"\r\nName=\"Test\"\r\n");
+            File.WriteAllText(Path.Join(directory, "Form1.frm"), """
+                VERSION 5.00
+                Begin VB.Form Form1
+                   Caption = "Test"
+                End
+                Attribute VB_Name = "Form1"
+
+                Private Sub Form_Load()
+                    Unload Me
+                End Sub
+
+                Private Sub Form_Terminate()
+                    Open "terminating.txt" For Output As #1
+                    Close #1
+                    Do
+                    Loop
+                End Sub
+                """.ReplaceLineEndings("\r\n") + "\r\n");
+
+            var result = await ProjectSmokeRunner.Run(project);
+
+            result.Status.Should().Be("did not show", result.Detail);
+            result.Detail.Should().Be("the startup form did not show within 30 seconds.");
+            File.Exists(Path.Join(directory, "terminating.txt")).Should().BeTrue();
+            result.Failed.Should().BeFalse();
+            Directory.EnumerateFiles(directory, "*.smoke-result.json*").Should().BeEmpty();
+        }
+        finally { Directory.Delete(directory, true); }
+    }
+
+    [AvaloniaFact]
+    public async Task Startup_finish_is_raised_once_after_Load_returns()
+    {
+        var host = Substitute.For<IBasicStandardLibrary>();
+        var asked = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        var answer = new TaskCompletionSource<string?>(TaskCreationOptions.RunContinuationsAsynchronously);
+        host.InputBox("wait", Arg.Any<string?>(), Arg.Any<string>()).Returns(_ =>
+        {
+            asked.SetResult();
+            return answer.Task;
+        });
+        var progress = new List<string>();
+        host.When(lib => lib.DebugPrint(Arg.Any<Vb6Value>())).Do(_ => progress.Add("last Load statement"));
+        var context = new VBWindowContext(host);
+        context.SetCode("""
+            Private Sub Form_Load()
+                Dim response As String
+                response = InputBox("wait")
+                Debug.Print response
+            End Sub
+            """, "Form1");
+
+        void Finished(VBWindowContext sender)
+        {
+            if (sender == context)
+                progress.Add("start finished");
+        }
+
+        VBWindowContext.StartupFormFinished += Finished;
+        var start = context.StartAsync();
+        try
+        {
+            var ready = await Task.WhenAny(asked.Task, start).WaitAsync(TestContext.Current.CancellationToken);
+            ready.Should().BeSameAs(asked.Task);
+            progress.Should().BeEmpty();
+            answer.SetResult("finished");
+            (await start).Should().BeTrue();
+            progress.Should().Equal("last Load statement", "start finished");
+        }
+        finally
+        {
+            VBWindowContext.StartupFormFinished -= Finished;
+            answer.TrySetResult("finished");
+            await start;
+        }
+    }
+
+    // The forward Const reference in a form was measured in
+    // docs/vb6-fidelity-oracle/subscripts-bounds-and-a-method-called-from-class_initialize.md.
+    [AvaloniaFact]
+    public async Task Startup_finish_is_raised_once_when_declarations_fail()
+    {
+        var host = Substitute.For<IBasicStandardLibrary>();
+        var context = new VBWindowContext(host);
+        context.SetCode("""
+            Const A = B + 1
+            Const B = 2
+
+            Private Sub Form_Load()
+                Debug.Print "Loaded"
+            End Sub
+            """, "Form1");
+
+        VBCompileErrorException? declarationError = null;
+        var errorsAtFinish = new List<VBCompileErrorException?>();
+        void CompileError(VBWindowContext sender, VBCompileErrorException error)
+        {
+            if (sender == context)
+                declarationError = error;
+        }
+        void Finished(VBWindowContext sender)
+        {
+            if (sender == context)
+                errorsAtFinish.Add(declarationError);
+        }
+
+        VBWindowContext.CompileError += CompileError;
+        VBWindowContext.StartupFormFinished += Finished;
+        try
+        {
+            (await context.StartAsync()).Should().BeFalse();
+            (declarationError?.Message).Should().Contain("Constant expression required");
+            errorsAtFinish.Should().Equal(declarationError);
+            host.DidNotReceiveWithAnyArgs().DebugPrint(default);
+        }
+        finally
+        {
+            VBWindowContext.StartupFormFinished -= Finished;
+            VBWindowContext.CompileError -= CompileError;
+        }
     }
 
     private static string WriteSubMainProject(string directory, string code)

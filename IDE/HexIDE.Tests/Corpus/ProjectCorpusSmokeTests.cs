@@ -78,13 +78,15 @@ public class ProjectCorpusSmokeTests
         [
             new("first", true, "identical", [], null) { Run = new("did not show") },
             new("second", true, "identical", [], null) { Run = new("Sub Main did not start") },
-            new("third", true, "identical", [], null) { Run = new("did not show") }
+            new("third", true, "identical", [], null) { Run = new("did not show") },
+            new("fourth", true, "identical", [], null) { Run = new("still loading") }
         ];
 
         var counts = RunStatusCounts(results);
-        counts.Keys.Should().Equal("Sub Main did not start", "did not show");
+        counts.Keys.Should().Equal("Sub Main did not start", "did not show", "still loading");
         counts["Sub Main did not start"].Should().Be(1);
         counts["did not show"].Should().Be(2);
+        counts["still loading"].Should().Be(1);
     }
 
     [Fact]
