@@ -52,7 +52,8 @@ public partial class ProjectService
             // above, so where the write lands is judged again, with no question, just before it (#5983).
             if (!StillMayWrite(project, path))
                 throw new OperationCanceledException();
-            AtomicWriteText(path, text, proposed.ProjectFileBytes);
+            var written = Vb6TextFile.Decode(proposed.ProjectFileBytes, proposed.Project.TextEncoding);
+            AtomicWriteText(path, written, proposed.ProjectFileBytes);
         });
         return true;
     });

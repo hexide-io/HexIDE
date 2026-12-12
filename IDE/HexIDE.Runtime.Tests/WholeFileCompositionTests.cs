@@ -7,14 +7,14 @@ using HexIDE.Runtime.Serialization;
 namespace HexIDE.Runtime.Tests;
 
 /// <summary>
-/// The invariant the rest of hexide-io/HexIDE#273 phase 3 rests on: <b>a document's composed text is the
-/// file, byte for byte.</b>
+/// The invariant the rest of hexide-io/HexIDE#273 phase 3 rests on: <b>a CRLF document's composed text
+/// is the file, byte for byte.</b>
 /// </summary>
 /// <remarks>
 /// <para>
 /// Phase 3 makes the code window show the whole file — designer block or module header included, folded and
 /// read-only — so that one line number means the same thing to the editor, a language server, the
-/// interpreter and the debugger. That only works if composing the two halves reproduces what was read. Every
+/// interpreter and the debugger. That only works if composing the two halves reproduces the lines that were read. Every
 /// later task (the buffer, the flush, dirty detection, the sidecar shift) assumes it, and none of them would
 /// fail visibly if it were false: the file would simply come back subtly different.
 /// </para>
@@ -28,6 +28,7 @@ namespace HexIDE.Runtime.Tests;
 /// terminators. A test that only used CRLF fixtures would be green on this machine and green on CI for the
 /// wrong reason; feeding LF input makes the defect reproducible on either.
 /// </para>
+/// <para>#6858 makes the code half use CRLF when loaded and leaves the header as read for composition.</para>
 /// </remarks>
 public class WholeFileCompositionTests
 {
@@ -65,17 +66,19 @@ public class WholeFileCompositionTests
     }
 
     [Fact]
-    public void ItReproducesAFileTerminatedWithLf()
+    public void ItComposesAnLfFileWithItsOriginalHeaderAndCrlfCode()
     {
         // THE regression. Every line of the body used to come back with Environment.NewLine, so on Windows
         // this returned a body whose LF terminators had become CRLF -- the composed text was four bytes
         // longer than the file it came from. On Linux the same code silently did the reverse to a CRLF file.
         var lf = Crlf.Replace("\r\n", "\n");
+        var codeStart = lf.IndexOf("Attribute VB_Name", StringComparison.Ordinal);
+        var code = lf[codeStart..].ReplaceLineEndings("\r\n");
 
         var form = Load(lf);
 
-        FormCodeText.WholeFile(form).Should().Be(lf);
-        form.Code.Should().NotContain("\r", "the file had no carriage returns, so neither should its body");
+        FormCodeText.WholeFile(form).Should().Be(lf[..codeStart] + code);
+        form.Code.Should().Be(code);
     }
 
     [Fact]
@@ -92,19 +95,18 @@ public class WholeFileCompositionTests
     }
 
     [Fact]
-    public void ItReproducesAFileWithMixedTerminators()
+    public void ItKeepsMixedHeaderTerminatorsAndConvertsTheCodeToCrlf()
     {
         // Not hypothetical: the design record's own open question notes a saved form can already mix them,
-        // because the designer half is pinned to CRLF while typed lines arrive as LF. Whatever produced such
-        // a file, reading it must not tidy it -- that would be a change the developer never made.
-        var mixed = "VERSION 5.00\r\n"
-                  + "Begin VB.UserControl Gauge \n"
-                  + "   ClientHeight    =   3600\r\n"
-                  + "End\n"
-                  + "Attribute VB_Name = \"Gauge\"\r\n"
-                  + "Option Explicit\n";
+        // because the designer half is pinned to CRLF while typed lines arrive as LF. #6858 converts the
+        // code at load and keeps the designer header as read for the code window.
+        const string header = "VERSION 5.00\r\n"
+                            + "Begin VB.UserControl Gauge \n"
+                            + "   ClientHeight    =   3600\r\n"
+                            + "End\n";
+        const string code = "Attribute VB_Name = \"Gauge\"\r\nOption Explicit\n";
 
-        FormCodeText.WholeFile(Load(mixed)).Should().Be(mixed);
+        FormCodeText.WholeFile(Load(header + code)).Should().Be(header + code.ReplaceLineEndings("\r\n"));
     }
 
     // ── Where the two halves are cut ──────────────────────────────────────────────────────────────────
