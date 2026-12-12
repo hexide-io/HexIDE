@@ -56,7 +56,7 @@ public static class VbLocale
     /// </summary>
     /// <remarks>
     /// Only a host sets it (#6214): the runner through this assembly's InternalsVisibleTo, and the IDE through Core's
-    /// record, which the provider only reads. Either way, nothing else can change the culture a running program uses.
+    /// record, which the provider only reads. Either way, nothing else can set it through the API.
     /// </remarks>
     public static CultureInfo? Default
     {

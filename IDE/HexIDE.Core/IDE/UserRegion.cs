@@ -10,8 +10,9 @@ public static class UserRegion
     /// user's culture can no longer be read. Null until a host sets it.
     /// </summary>
     /// <remarks>
-    /// Only the host writes it, through Core's InternalsVisibleTo (#6214). An add-in that could would change the culture a
-    /// running program formats and reads text in to one the user didn't choose. The Basic provider only reads it.
+    /// Its setter is internal, so through the API only the host sets it, through Core's InternalsVisibleTo (#6214). An
+    /// add-in that set it would change the culture a running program formats and reads text in to one the user didn't
+    /// choose. The Basic provider only reads it.
     /// </remarks>
     public static CultureInfo? Culture { get; internal set; }
 }

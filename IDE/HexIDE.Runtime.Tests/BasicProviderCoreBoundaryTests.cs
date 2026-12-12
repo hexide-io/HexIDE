@@ -246,9 +246,9 @@ public class BasicProviderCoreBoundaryTests
             .Should().NotContain(name => string.Equals(name, "HexIDE.Runtime", StringComparison.Ordinal));
     }
 
-    // #6214: a running program formats and reads text in the culture these two hold. Only a host sets them, so an add-in
-    // can't move a program to a culture the user didn't choose. Core's setter is reached through its InternalsVisibleTo,
-    // which names no provider (above); the provider's through its own, which names the standalone runner.
+    // #6214: a running program formats and reads text in the culture these two hold. Their setters aren't public, so no
+    // add-in can set them through HexIDE's API. Core's is reached through its InternalsVisibleTo, which doesn't name
+    // HexIDE.Runtime (pinned above); the provider's through its own, which names the standalone runner.
     [Fact]
     public void Only_a_host_sets_the_culture_a_running_program_uses()
     {
@@ -262,7 +262,7 @@ public class BasicProviderCoreBoundaryTests
             property.SetMethod.Should().NotBeNull();
             property.SetMethod!.IsPublic.Should().BeFalse("an add-in setting {0}.{1} would change a running program's culture",
                 property.DeclaringType!.Name, property.Name);
-            property.SetMethod.IsAssembly.Should().BeTrue("{0}.{1} is set only through its assembly's InternalsVisibleTo",
+            property.SetMethod.IsAssembly.Should().BeTrue("{0}.{1}'s setter is internal, reached through its assembly's InternalsVisibleTo",
                 property.DeclaringType!.Name, property.Name);
         }
     }
