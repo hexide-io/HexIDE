@@ -2086,6 +2086,8 @@ public partial class ExpressionExecutor : VB6Visitor<Task<object?>>
             // resolves `B` against whatever A returned, which is what VB6 does.
             var memberName = VbInterface.ResolveMember(variable, vobj, MemberName(member))
                 ?? throw new VBMethodOrDataMemberNotFoundException(MemberName(member), variable.Type);
+            PlacedUserControlMembers.RefuseUnexposedLateBoundMember(variable, vobj, currentModule,
+                memberName, PlacedUserControlMembers.Access.Read, ctx);
             if (vobj.ClassDef.PrePass.Procedures.TryGetValue(memberName, out var method))
             {
                 if (IndexesItsResult(method, MemberArgs(member)))

@@ -108,13 +108,14 @@ Both orders of the control's own properties were measured in [VB6 SP6](../../../
 At run time a placed UserControl SHALL refuse TabIndex, TabStop, SetFocus, CausesValidation and
 HelpContextID when its `.ctl` sets CanGetFocus False, except that ForwardFocus True retains TabIndex.
 ForwardFocus True SHALL remove TabStop, SetFocus, CausesValidation and HelpContextID. Enabled and Data*
-SHALL be absent from the extender regardless of that setting. An early-bound refusal SHALL use the interpreter's existing method-or-data-member
-compile-error path; a late-bound missing member SHALL raise 438.
+SHALL be absent from the extender regardless of that setting. MousePointer, KeyPreview and RightToLeft
+SHALL also be absent. An early-bound refusal SHALL use the interpreter's existing method-or-data-member
+compile-error path; a late-bound missing member SHALL raise 438. [VB6 SP6 measurements](../../../docs/vb6-fidelity-oracle/a-pictureboxs-and-an-images-picture-and-dragicon-and-a-forms-picture.md#a-placed-usercontrols-extender-mousepointer-keypreview-and-righttoleft).
 
 InvisibleAtRuntime True SHALL leave Name, Index, Parent and Object as members; Left and Top reads SHALL
 raise 393, and other extender members SHALL be absent. A windowed hWnd SHALL be explicitly unimplemented, with
 no fabricated value; a windowless hWnd SHALL be absent, per #1631's supervisor decision. Recognised
-members without runtime bindings (Parent, Object, Container, CausesValidation and HelpContextID) SHALL
+members without runtime bindings (Parent, Container, CausesValidation and HelpContextID) SHALL
 be explicitly refused as unimplemented rather than reported as missing.
 
 Parts A–C of #1631 cover member availability, focus, keys, containers, drawing and lifecycle. Designer
@@ -141,7 +142,9 @@ The interpreter SHALL resolve the extender's names first. Other Public propertie
 module-level variables, including a control's own Enabled, SHALL run on the particular placed instance.
 Private and Friend members SHALL be hidden from the container. The container SHALL be able to reach
 the Public members by the control's name, through Object, Control or the declared UserControl type,
-and on an element of a control array. The caller SHALL receive errors raised by those members with
+and on an element of a control array. The extender's Object property SHALL return the placed instance,
+giving access to its own members even when they share a name with the extender. A placement without
+an attached instance SHALL refuse Object as unimplemented. The caller SHALL receive errors raised by those members with
 their original number and description. TypeName SHALL return the UserControl's module name.
 [VB6 SP6 measurements in oracle PR #6559](https://github.com/hexide-io/HexIDE/pull/6559).
 
@@ -152,11 +155,23 @@ their original number and description. TypeName SHALL return the UserControl's m
 #### Scenario: The extender answers Tag
 - **WHEN** a control declares a Public Tag getter and the placed instance has Tag saved as "saved"
 - **THEN** reading Tag by the control's name or through an Object returns "saved"
+- **AND** reading Tag through the extender's Object property returns the control's own Tag
+
+#### Scenario: A placed control lacks an extender property
+- **WHEN** a form reads MousePointer, KeyPreview or RightToLeft on a placed UserControl that declares none of those members
+- **THEN** an early-bound read uses the missing-member compile error and a late-bound read raises 438
+- **AND** `CallByName` with `VbGet` also raises 438
 
 #### Scenario: A late-bound member is missing or hidden
 - **WHEN** an Object holding a placed project UserControl reads a missing, Private or Friend member
 - **THEN** the interpreter raises 438, "Object doesn't support this property or method"
 
+#### Scenario: The container calls a missing or hidden method through the extender's Object
+- **WHEN** the container makes a late-bound statement call to a missing, Private or Friend method through the extender's Object
+- **THEN** the interpreter raises 438 before the method can run
+
+This applies the rule measured for an Object assigned from the placed control to the extender's Object.
+[Oracle measurements](../../../docs/vb6-fidelity-oracle/a-form-using-a-project-usercontrols-own-members-and-events.md).
 
 ### Requirement: A placed UserControl SHALL receive and forward focus keys
 Tab SHALL skip CanGetFocus False, ForwardFocus True and InvisibleAtRuntime controls, while a windowless

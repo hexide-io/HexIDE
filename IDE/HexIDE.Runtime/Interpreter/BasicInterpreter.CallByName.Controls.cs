@@ -62,6 +62,9 @@ public partial class BasicInterpreter
         }
 
         var control = (Control)receiver.Value!;
+        if (control is VBUserControl && kind == 2 && args.Count == 0 && UserControlMembers.LacksExtenderProperty(name)
+            && PlacedUserControlMembers.IsUnexposed(receiver, name))
+            UserControlMembers.Check(receiver.ViewedAs("Object"), name, reading: true);
         if (control is VBOLE)
         {
             if (kind != 2 || args.Count != 0) throw OleMembers.Refused(name);
