@@ -8,6 +8,9 @@ using System.Text;
 using System.Text.Json.Nodes;
 
 var pipeName = Arg("--pipe") ?? "hexide-proto";
+// Errors name the session, never the pipe: a pipe name carries the OS user name, and errors land in client transcripts.
+var session = Arg("--session") ?? "default";
+string? refusal = null;
 var waitSeconds = int.Parse(Arg("--wait") ?? "5");
 var logPath = Arg("--log");
 var stdout = Console.OpenStandardOutput();
@@ -80,7 +83,8 @@ async Task ConnectLoop()
             catch (Exception e) when (e is TimeoutException or IOException or UnauthorizedAccessException)
             {
                 await pipe.DisposeAsync();
-                if (e is UnauthorizedAccessException) Log($"refused by pipe '{pipeName}': {e.Message}");
+                refusal = e is UnauthorizedAccessException ? e.Message : null;
+                if (refusal is not null) Log($"refused by pipe '{pipeName}': {e.Message}");
             }
         }
         await Task.Delay(1000);
@@ -154,7 +158,9 @@ while (await stdin.ReadLineAsync() is { } line)
         var ready = connected.Task;
         if (await Task.WhenAny(ready, Task.Delay(TimeSpan.FromSeconds(waitSeconds))) != ready || toServer is null)
         {
-            ToClient(Error(id, $"HexIDE isn't running: nothing answered on pipe '{pipeName}' within {waitSeconds} s. Start the IDE with automation on, then retry."));
+            ToClient(Error(id, refusal is not null
+                ? $"Refused to connect: the automation pipe for session '{session}' belongs to another user account, so it isn't your HexIDE. ({refusal})"
+                : $"HexIDE isn't running for session '{session}': nothing answered within {waitSeconds} s. Start the IDE with automation on, then retry."));
             continue;
         }
         writer = toServer;

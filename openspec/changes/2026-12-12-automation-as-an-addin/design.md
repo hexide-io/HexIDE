@@ -70,23 +70,47 @@ unless the user asked in this launch; reach limited to the user who runs the IDE
 ### 2. The transport: a current-user pipe and a stdio bridge (Proposed, measured)
 
 **Shape:**
-- **The server** listens on a named pipe on Windows, and on a Unix domain socket elsewhere, with
-  `PipeOptions.CurrentUserOnly` on both ends. It runs `ModelContextProtocol.Core`'s `StreamServerTransport` over each
-  connection. Several clients may connect at once.
+- **The host owns the listener, not the add-in.** In an opted-in launch, core HexIDE creates the pipe: a named pipe on
+  Windows, a Unix domain socket elsewhere. It uses `PipeOptions.CurrentUserOnly` and claims the name exclusively with
+  `PipeOptions.FirstPipeInstance`. It accepts each connection, reads a one-line preamble from the bridge, and hands the
+  connected stream to the granted add-in, which runs `ModelContextProtocol.Core`'s `StreamServerTransport` over it.
+  Several clients may connect at once.
+- **So the controls are the host's.** Because the host holds the listener and every stream it handed over, it enforces
+  these whatever the add-in does: the opt-in, the exclusive name, health, Stop, and the "add-in not installed" answer. The
+  add-in never opens a pipe of its own.
+- **The claim fails loudly.** If the session's name is already held, by another HexIDE for the same session or by anything
+  else, automation doesn't start. The log and status bar say another process already serves that session, as today's
+  exit 3 does for a taken port (#1212). The raw failure is .NET's "Access to the path is denied" (measured below), which the
+  host translates.
+- **The host refuses a connection from its own process.** It reads the client's process id (`GetNamedPipeClientProcessId` on
+  Windows, the socket's peer credentials elsewhere). That stops an in-process add-in opening the pipe directly. It's a
+  speed bump, not a boundary: an add-in can start a child process that connects.
 - **The bridge** is `HexIDE --mcp-bridge [--session <name>]`, a mode of the IDE's own executable that exits before any UI
   starts. The IDE ships RID-specific and not single-file (`.github/workflows/publish.yml:5-30`), so a client can't count on
   a `dotnet` host to run a separate bridge DLL. The bridge ships and is signed with the IDE.
 - **The bridge owns the client's session.** It answers `initialize` itself, relays everything else, and keeps trying to
   reach the IDE. On each connection it replays the client's `initialize` to the IDE and sends the client
-  `notifications/tools/list_changed`. A call that finds no IDE, or loses it mid-call, comes back as a tool error saying
-  which.
+  `notifications/tools/list_changed`. A call that can't be delivered comes back as a tool error saying which case it is:
+  - no IDE answered;
+  - the IDE closed the connection mid-call;
+  - the pipe belongs to another user account;
+  - the IDE answered but has no automation add-in.
+
+  Errors name the session, never the pipe. The pipe name carries the OS user name, and errors land in client transcripts.
+  The bridge must treat "permission denied" on connect as a refusal, not as "nothing there". Under WSL, a squatter's socket
+  left at .NET's default mode was reported as "not running" (measured below).
+- **The bridge is a GUI-subsystem executable on Windows,** as `HexIDE.Desktop` is (`OutputType` `WinExe`,
+  `IDE/HexIDE.Desktop/HexIDE.Desktop.csproj:11`). A WinExe build of the prototype bridge relayed redirected stdio correctly
+  (measured below). The alternative, a separate console apphost shipped beside the IDE as the LSP server's is, stays open if
+  a client turns out to need one.
 - **Names.**
   - On Windows the pipe is `hexide-mcp-<user>-<session>`, with `default` when no session is set.
   - On Linux and macOS the socket is an absolute path in a per-user directory: `$XDG_RUNTIME_DIR/hexide`, falling back to
     `~/.local/state/hexide/run`, created 0700. .NET's default would put it in the shared `/tmp` (measured below), where
-    another user could take the name first.
-- **Health.** `HexIDE --mcp-bridge --health [--session <name>]` asks the IDE for its PID and session and exits 0, or exits 1
-  saying nothing answered. `scripts/dev-ide.ps1` uses it in place of `/health`.
+    another user can take the name first. In a 0700 directory they can't create it at all (reasoned, not measured).
+- **Health.** `HexIDE --mcp-bridge --health [--session <name>]` sends the preamble. The host answers it itself, with its PID,
+  its session, and whether the add-in is serving. The bridge exits 0 when the IDE answers, or 1 saying nothing answered.
+  `scripts/dev-ide.ps1` uses it in place of `/health`.
 
 **Measured** on Windows, 2026-12-12, with Claude Code 2.1.339 as the client (`claude -p` with a scratch `--mcp-config` and
 `--strict-mcp-config`). One client process was driven through six turns while the server was stopped and restarted between
@@ -99,12 +123,27 @@ them. The prototype is in [measurement/](measurement/). Both transports used `Mo
 | Three calls with the server down | `ECONNREFUSED` twice, then "MCP server is not connected". The calls went out in parallel. | Each one: "HexIDE isn't running: nothing answered on pipe … within 5 s", as a tool error. |
 | Next turn after the server came back | Worked, with no `/mcp`. The added tool now appeared. | Worked. |
 | A 90 KB PNG returned inline | Delivered and described. | Delivered and described. |
-| Server exits 1.5 s into a call | Not run. mcp-gaps entry 10 records a 120 s hang, then "Unable to connect". | Error after 1.55 s: "HexIDE closed the connection while 'tools/call' was running". Measured without Claude Code, by a script playing the client. |
+| Server exits 1.5 s into a call | Not run. mcp-gaps entry 10 records a 120 s hang, then "Unable to connect", from an earlier session, not from this run. | Error after 1.55 s: "HexIDE closed the connection while 'tools/call' was running". Measured without Claude Code, by a script playing the client. |
+
+**Further measurements, without Claude Code** (scripts playing the client, prototype servers, the same day):
+
+| Case | Windows | Linux (WSL, Ubuntu 26.04) |
+|---|---|---|
+| Two servers, same user, same name, no exclusive claim; six fresh clients | Both ran. The clients alternated: A, B, A, B, A, B. A silent split. | Both ran. The second took the name: 6 of 6 reached B, and A was orphaned. A silent takeover. |
+| The same with `FirstPipeInstance` | B exited: `UnauthorizedAccessException`, "Access to the path is denied". 6 of 6 reached A. | The same, naming `/tmp/CoreFxPipe_<name>`. 6 of 6 reached A. |
+| A squatter running as another account, created first without `CurrentUserOnly` | `NT AUTHORITY\LOCAL SERVICE`, with a descriptor granting Everyone full control. The bridge was refused: "Could not connect to the pipe because it was not owned by the current user." | A second local user. At .NET's default mode, `srwxr-xr-x`, the connect failed, and the prototype bridge misreported it as "not running". Opened to 0777, it was refused with the same message as Windows. |
+| Our server claiming the squatted name with `FirstPipeInstance` | Refused: "Access to the path is denied". A denial of service, not a hijack. | The same. |
+| A WinExe (GUI-subsystem) bridge with redirected stdio | All eleven steps of the scripted check passed. The six-turn Claude Code run above, repeated with this build, matched turn for turn. | Not applicable. |
 
 **What the table settles.**
-- **The client no longer decides it.** Claude Code 2.1.339 reconnected over HTTP by itself where 2.1.296 needed `/mcp`
-  (CLAUDE.md's 2026-10-12 notes). Those notes, and the gaps `three-tool-calls-while-the-ide-is-down-drop-the-tools-until.md`
-  and `mcp-tools-do-not-re-attach-to-a-resumed-session-while-the.md`, should be re-measured and narrowed in phase 4.
+- **The client no longer decides it.** Claude Code 2.1.339 reconnected over HTTP by itself, where CLAUDE.md's 2026-10-12
+  notes record 2.1.296 needing `/mcp`. Two things changed between those observations, though: the version, and the mode.
+  This run used `claude -p` with stream-json input, and the notes come from interactive sessions. So it's the one case
+  that changed, not proof that either cause explains it. Phase 4 re-measures those notes interactively, together with the
+  gaps `three-tool-calls-while-the-ide-is-down-drop-the-tools-until.md` and
+  `mcp-tools-do-not-re-attach-to-a-resumed-session-while-the.md`.
+- **An exclusive claim is required.** Without it, two IDEs for one session split or steal the clients silently, which is
+  worse than today's exit 3.
 - **The decisive point is packaging.** An add-in can't carry ASP.NET Core.
 - **The bridge also helps.** It announces an added tool, says why a call failed, and reports a crash mid-call promptly. Those
   answers come from our code, not the client's, so they hold for every client. That narrows mcp-gaps entry 10 (a crashed IDE
@@ -116,12 +155,13 @@ them. The prototype is in [measurement/](measurement/). Both transports used `Mo
   has an entry, with no SYSTEM or Administrators entry.
 - **Linux, measured under WSL:** the socket was `/tmp/CoreFxPipe_<name>`, mode `srw-------` and owned by the user, inside the
   world-writable, sticky `/tmp`. Hence the per-user directory above.
-- **Both, from .NET's documentation, not measured:** a client opened with `CurrentUserOnly` checks that the server belongs to
-  the same user. That's what stops another user's process squatting the name.
+- **Both, measured:** a client opened with `CurrentUserOnly` refuses a server owned by another account. That stops a squatter
+  posing as the IDE (table above). The squatter can still hold the name and deny service; the per-user directory closes that
+  on Linux and macOS, and on Windows the host reports the held name.
 - **Open, to measure in phase 2:**
   - a client at medium integrity reaching an IDE run elevated. This machine's sessions run at High integrity, measured;
   - macOS's `$TMPDIR` and its permissions;
-  - a second user account on Windows, refused.
+  - an interactive second user on Windows. Measured so far only with `LOCAL SERVICE`.
 - **Not closed, and stated plainly:** any process running as the same user can connect, as any local process can reach
   today's loopback port.
 
@@ -131,11 +171,15 @@ them. The prototype is in [measurement/](measurement/). Both transports used `Mo
   starts only in a launch that opts in.
 - **Opting in:** `--automation` on the command line, or a setting, "Start automation when HexIDE starts", off by default.
   Both are proposed (card `q-3658-optin`). `--session <name>` keeps its meaning and selects the pipe name.
-- **Indicator and Stop.** `AutomationServerStatus` and its section leave `#if DEBUG`. Stop is a core command that revokes the
-  grant and closes the listener, and works even if the add-in's own UI fails. It stays stopped until the next opted-in
-  launch.
-- **Without the add-in,** `--automation` starts nothing, and the IDE says so in its log and the status bar, naming the
-  missing add-in.
+- **What the setting can't promise.** It's a file under the user's profile, and any process running as the user can change
+  it. So "no other code can turn automation on" holds only for the host API. The setting is read once, at startup. Changed
+  behind the IDE's back, it takes effect at the next launch, and the indicator then shows the server running. That is the
+  real difference between the card's options: a launch flag can't be flipped by other code for a later launch.
+- **Indicator and Stop.** `AutomationServerStatus` and its section leave `#if DEBUG`. Stop is a core command. It closes the
+  host's listener and every stream the host handed over, and revokes the grant. Because the host owns those (§2), Stop works
+  whatever the add-in does. It stays stopped until the next opted-in launch.
+- **Without the add-in,** `--automation` still claims the name and listens. It answers the bridge's preamble with "the
+  automation add-in isn't installed", so a client is told the real reason. The log and status bar say the same.
 
 ### 4. Packaging and signing (Decided by Jen 11-10 for signing and publication; the rest Proposed)
 
@@ -145,7 +189,8 @@ them. The prototype is in [measurement/](measurement/). Both transports used `Mo
   those, through the grant, which is why the grant is first-party only.
 - **Published as a separate package** beside the IDE downloads, never behind the main download button, with #352's sentence
   beside the link: it accepts commands from programs on this computer, and those commands can write files and run code.
-- **Release builds of the IDE carry no server.** They carry the four seams in §6 and nothing that listens.
+- **Release builds of the IDE carry no MCP server.** They carry the five seams in §6. The only one that listens is the host's
+  pipe, and only in an opted-in launch.
 - **Debug** references the add-in project and composes it in-process, granted by composed origin, as
   `RegistrationGrants` composes `hexide.basic` today. So keyless builds, CI, Codex lanes and outside contributors keep a
   working server with no signing key. The tests that compile against `Server/` reference the add-in project instead.
@@ -160,9 +205,11 @@ and gain nothing from it.
 | Seam in the base build | What it hands an add-in | New reach? |
 |---|---|---|
 | `--mcp-bridge` mode | Nothing. It's a client: it connects to a pipe and relays stdio. | No. |
+| The host's pipe listener and hand-off | Connected streams, only to the granted add-in | Not to add-ins, but see the next row. Tests: the exclusive claim, a refused connection from the IDE's own process, and a stream never handed to an ungranted add-in. |
+| The pipe itself, while automation is on | To any process running as the user, including a child process an add-in starts, every tool, whatever capabilities that add-in declared | **Yes. New reach in a Release build, for the length of an opted-in launch.** Mitigations: the per-launch opt-in, the indicator, Stop, and the own-process refusal. None is a boundary. |
 | The automation grant | The automation context, only to the first-party key with id `hexide.automation`, in an opted-in launch | Yes, by design, to that one add-in only. Test: a third-party, a developer-unsigned, and a first-party package with another id are each refused. |
 | Indicator and Stop | Nothing. Core UI. | No. |
-| `--automation` and its setting | Nothing. They decide whether the grant may be issued. | No. |
+| `--automation` and its setting | Nothing. They decide whether the host listens and grants. | No. |
 
 **White-label (#3421):** the server keeps HexIDE's identity and tool descriptions under a brand manifest, as today. The
 add-in changes nothing there.
@@ -194,9 +241,11 @@ add-in changes nothing there.
 - **A second process per client.** The bridge is idle except when relaying. Its startup must exit before any UI loads.
 - **The bridge answers `initialize` itself**, so the protocol version it accepts must be one the add-in's SDK supports. It
   logs a mismatch when it replays the handshake.
-- **The pipe permits any same-user process.** That's no worse than today's loopback port, which permits every local
-  process, but a hostile program running as the user can drive the IDE while automation is on. The opt-in, the indicator
-  and Stop are the mitigations.
+- **The pipe permits any same-user process.** That's narrower than today's loopback port, which permits every local
+  process. But a hostile program running as the user can drive the IDE while automation is on, and so can another add-in
+  through a child process (§6). The opt-in, the indicator and Stop are the mitigations.
+- **The host gains a listener in Release.** It's small: a pipe, a preamble and a hand-off, with no MCP dependency. But it's
+  code that only runs in opted-in launches, so the release acceptance in task 5.3 exercises it on each OS.
 - **Lockstep versions** mean every IDE release ships a matching add-in. The release workflow builds both.
 
 ## Open questions

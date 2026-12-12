@@ -15,11 +15,13 @@
       with another id are each refused and logged.
 - [ ] 2.3 `AutomationServerStatus` and its status-bar section leave `#if DEBUG`, with a core Stop command and localised strings.
 - [ ] 2.4 `HexIDE --mcp-bridge [--session <name>] [--health]`: exits before any UI starts, answers `initialize`, replays it on
-      each connection, announces `tools/list_changed`, and turns an absent IDE or a dropped connection into tool errors.
-- [ ] 2.5 Pipe names: `hexide-mcp-<user>-<session>` on Windows, and a socket in a 0700 per-user directory elsewhere, both
-      opened current-user-only.
-- [ ] 2.6 Measure the open items in design §2: a medium-integrity client and an elevated IDE, macOS's `$TMPDIR`, and a second
-      Windows user, refused. Record each in the design before 2.5 merges.
+      each connection, announces `tools/list_changed`, and turns each undeliverable case into a tool error naming the
+      session: no IDE, a dropped connection, a pipe owned by another account (permission denied included), no add-in.
+- [ ] 2.5 The host's listener: `hexide-mcp-<user>-<session>` on Windows, and a socket in a 0700 per-user directory
+      elsewhere, current-user-only and `FirstPipeInstance`. A held name fails loudly. It reads the preamble, answers health,
+      refuses its own process, and hands streams only to the granted add-in. Tests for each.
+- [ ] 2.6 Measure the open items in design §2: a medium-integrity client and an elevated IDE, macOS's `$TMPDIR`, and an
+      interactive second Windows user, refused. Record each in the design before 2.5 merges.
 
 ## 3. The add-in
 
@@ -36,7 +38,8 @@
 - [ ] 4.1 `.mcp.json` launches the bridge, with `HEXIDE_SESSION` as `--session`. `scripts/dev-ide.ps1` waits on
       `--mcp-bridge --health` for the PID it started.
 - [ ] 4.2 `CLAUDE.md`'s MCP dev-loop sections, `docs/mcp-server-gaps.md` and `docs/mcp-gaps/`: re-measure what the bridge
-      changes, with the client version named, and narrow or close each entry it settles.
+      changes in an interactive session, not `claude -p`, with the client version named, and narrow or close each entry
+      it settles.
 - [ ] 4.3 Retire `--server-port` and `LoopbackOnly` once nothing uses HTTP, if card `q-3658-debug-transport` says Debug switches.
 
 ## 5. Packaging and release

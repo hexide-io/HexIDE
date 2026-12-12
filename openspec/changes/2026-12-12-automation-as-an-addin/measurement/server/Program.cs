@@ -49,13 +49,41 @@ McpServerOptions Options()
     };
 }
 
+// --first: claim the name exclusively (FirstPipeInstance on the first instance). --squat: what a hostile process would
+// create: no current-user restriction and, on Windows, a descriptor that lets everyone in.
+var first = args.Contains("--first");
+var squat = args.Contains("--squat");
+NamedPipeServerStream CreatePipe()
+{
+    var options = PipeOptions.Asynchronous | (squat ? PipeOptions.None : PipeOptions.CurrentUserOnly)
+        | (first ? PipeOptions.FirstPipeInstance : PipeOptions.None);
+    if (squat && OperatingSystem.IsWindows())
+    {
+        var security = new PipeSecurity();
+        security.AddAccessRule(new PipeAccessRule(new System.Security.Principal.SecurityIdentifier(
+            System.Security.Principal.WellKnownSidType.WorldSid, null), PipeAccessRights.FullControl,
+            System.Security.AccessControl.AccessControlType.Allow));
+        return NamedPipeServerStreamAcl.Create(name, PipeDirection.InOut, NamedPipeServerStream.MaxAllowedServerInstances,
+            PipeTransmissionMode.Byte, options, 0, 0, security);
+    }
+    return new NamedPipeServerStream(name, PipeDirection.InOut, NamedPipeServerStream.MaxAllowedServerInstances,
+        PipeTransmissionMode.Byte, options);
+}
+
 if (mode == "--pipe")
 {
     log($"pipe mode on '{name}', extra {extra}");
     while (true)
     {
-        var pipe = new NamedPipeServerStream(name, PipeDirection.InOut, NamedPipeServerStream.MaxAllowedServerInstances,
-            PipeTransmissionMode.Byte, PipeOptions.Asynchronous | PipeOptions.CurrentUserOnly);
+        NamedPipeServerStream pipe;
+        try { pipe = CreatePipe(); }
+        catch (Exception e)
+        {
+            log($"could not create pipe '{name}': {e.GetType().Name}: {e.Message}");
+            Environment.Exit(4);
+            return;
+        }
+        first = false;
         if (args.Contains("--print-acl") && OperatingSystem.IsWindows())
         {
             log("SDDL " + System.IO.Pipes.PipesAclExtensions.GetAccessControl(pipe)

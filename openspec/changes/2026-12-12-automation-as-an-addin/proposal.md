@@ -23,13 +23,20 @@ nothing.
   signed with the first-party key, as the AI Chat add-in is. It has no compatibility promise: a build for another IDE
   version refuses to load and says why.
 - **The transport becomes a pipe only the current user can open,** a named pipe on Windows and a Unix socket elsewhere.
-  A client launches `HexIDE --mcp-bridge`, a mode of the IDE's own executable that relays stdio to that pipe. ASP.NET
-  Core and the open port leave the add-in. This rests on the measurement in `design.md`.
-- **Installing the add-in starts nothing.** The server runs only in a launch that opts in, and a core status-bar
+  The host owns it, claims its name exclusively, and hands connected streams to the add-in. A client launches
+  `HexIDE --mcp-bridge`, a mode of the IDE's own executable that relays stdio to that pipe. ASP.NET Core and the open
+  port go. This rests on the measurements in `design.md`.
+- **Installing the add-in starts nothing.** The host listens only in a launch that opts in, and a core status-bar
   indicator, with Stop, shows it.
-- **The base build gains four seams:** the bridge mode, a host grant that hands the automation context only to the
-  first-party automation add-in in an opted-in launch, the indicator with Stop, and the opt-in flag. `design.md` tests
-  each against the capability rule.
+- **The base build gains five seams:**
+  - the bridge mode;
+  - the host's pipe listener and hand-off;
+  - a host grant that hands the automation context only to the first-party automation add-in, in an opted-in launch;
+  - the indicator with Stop;
+  - the opt-in flag and setting.
+
+  `design.md` tests each against the capability rule. One of them adds reach in Release, and it says so: while automation
+  is on, the pipe lets any process running as the user call every tool.
 - **Debug bundles the add-in,** as it bundles `HexIDE.TestAddin`, and composes it without a key. The tests that build
   `Server/` move with it.
 
