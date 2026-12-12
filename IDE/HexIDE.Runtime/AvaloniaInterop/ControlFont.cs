@@ -1,8 +1,10 @@
 using System;
 using System.Collections.Generic;
+using System.Linq;
 using System.Runtime.CompilerServices;
 using Avalonia;
 using Avalonia.Controls;
+using Avalonia.Media;
 using HexIDE.Runtime.BuiltinControls;
 using HexIDE.Runtime.BuiltinTypes;
 using HexIDE.Runtime.Interpreter;
@@ -17,6 +19,7 @@ internal sealed class ControlFont : ICSharpProxy, ICSharpPropertyBag
     private static readonly ConditionalWeakTable<Control, ControlFont> fonts = new();
     private readonly List<WeakReference<Control>> owners = new();
     private VBFont font;
+    private bool hasRealizedWeight;
     private bool standalone;
     private bool fromSavedBlock;
     private bool propertiesRead;
@@ -105,6 +108,8 @@ internal sealed class ControlFont : ICSharpProxy, ICSharpPropertyBag
     {
         if (fonts.TryGetValue(control, out var reference))
         {
+            if (reference.font.Weight != descriptor.Weight || reference.font.FontFamilyName != descriptor.FontFamilyName)
+                reference.hasRealizedWeight = false;
             reference.font = descriptor;
             reference.Publish();
             return true;
@@ -165,7 +170,8 @@ internal sealed class ControlFont : ICSharpProxy, ICSharpPropertyBag
             "size" => Vb6Value.NewCurrency((decimal)font.Size),
             "bold" => new Vb6Value(font.Weight > 550),
             "italic" => new Vb6Value(font.Italic),
-            "weight" => new Vb6Value(standalone && font.Weight is 350 or 500 ? font.Weight : font.Weight > 550 ? 700 : 400),
+            "weight" => new Vb6Value(hasRealizedWeight || standalone && font.Weight is 350 or 500
+                ? font.Weight : font.Weight > 550 ? 700 : 400),
             "charset" => new Vb6Value(font.Charset),
             "underline" when standalone || HasListViewOwner => new Vb6Value(font.Underline),
             "strikethrough" when standalone || HasListViewOwner => new Vb6Value(font.Strikethrough),
@@ -204,6 +210,28 @@ internal sealed class ControlFont : ICSharpProxy, ICSharpPropertyBag
             Publish();
             return true;
         }
+        if (!standalone && name.Equals("Name", StringComparison.OrdinalIgnoreCase))
+        {
+            if (value.Type != Vb6Value.ValueType.String || value.Value is not string family)
+                throw UnimplementedName();
+            if (OperatingSystem.IsWindows())
+            {
+                font = WindowsFontMapper.Realize(font, family);
+                // Font.Name can realize an exact weight such as Arial Black's 900 (#6816).
+                hasRealizedWeight = true;
+            }
+            else
+            {
+                var installed = FontManager.Current.SystemFonts.FirstOrDefault(f =>
+                    f.Name.Equals(family, StringComparison.OrdinalIgnoreCase));
+                if (installed is null)
+                    throw UnimplementedName();
+                font = new VBFont(installed.Name, font.Size, italic: font.Italic, charset: font.Charset,
+                    underline: font.Underline, strikethrough: font.Strikethrough, weight: font.Weight);
+            }
+            Publish();
+            return true;
+        }
         // #4448 measured Bold = True, including a StdFont shared with Set Font.
         if (name.Equals("Bold", StringComparison.OrdinalIgnoreCase)
             && value.Type == Vb6Value.ValueType.Boolean && value.Value is true)
@@ -227,6 +255,9 @@ internal sealed class ControlFont : ICSharpProxy, ICSharpPropertyBag
             ? $"Assigning this value to StdFont.{name} is not implemented (#4926)"
             : $"Assigning this value to Font.{name} is not implemented (#934)");
     }
+
+    private static NotImplementedException UnimplementedName() =>
+        new("Assigning this value to Font.Name is not implemented (#6873)");
 
     private bool TrySetStandalone(string name, Vb6Value value)
     {

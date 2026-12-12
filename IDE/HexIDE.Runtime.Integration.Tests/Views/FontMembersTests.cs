@@ -6,6 +6,7 @@ using Avalonia.Controls;
 using Avalonia.Controls.Primitives;
 using Avalonia.Headless.XUnit;
 using Avalonia.LogicalTree;
+using Avalonia.Media;
 using Avalonia.Threading;
 using HexIDE.Runtime;
 using HexIDE.Runtime.AvaloniaInterop;
@@ -31,11 +32,11 @@ public class FontMembersTests
         public void LogError(string _) { }
     }
 
-    private static string Font(string name, string size, int weight = 400, bool italic = false) =>
+    private static string Font(string name, string size, int weight = 400, bool italic = false, int charset = 0) =>
         "      BeginProperty Font\r\n"
         + $"         Name            =   \"{name}\"\r\n"
         + $"         Size            =   {size}\r\n"
-        + "         Charset         =   0\r\n"
+        + $"         Charset         =   {charset}\r\n"
         + $"         Weight          =   {weight}\r\n"
         + "         Underline       =   0   'False\r\n"
         + (italic ? "         Italic          =   -1  'True\r\n" : "         Italic          =   0   'False\r\n")
@@ -52,7 +53,7 @@ public class FontMembersTests
         + "      Width           =   2000\r\n"
         + "   End\r\n";
 
-    private static string Probe(string code) =>
+    private static string Probe(string code, string formFont, string labelFont) =>
         "VERSION 5.00\r\n"
         + "Begin VB.Form Form1\r\n"
         + "   Caption         =   \"ftprobe\"\r\n"
@@ -62,6 +63,7 @@ public class FontMembersTests
         + "   ClientWidth     =   4500\r\n"
         + "   ScaleHeight     =   3000\r\n"
         + "   ScaleWidth      =   4500\r\n"
+        + formFont
         + "   Begin VB.TextBox Text1\r\n"
         + Font("Arial", "9.75")
         + "      Height          =   495\r\n"
@@ -71,7 +73,7 @@ public class FontMembersTests
         + "      Top             =   120\r\n"
         + "      Width           =   2000\r\n"
         + "   End\r\n"
-        + Label("Label1", 720)
+        + Label("Label1", 720, labelFont)
         + Label("Label2", 1200, Font("Tahoma", "12", 700, italic: true))
         + Label("Label3", 1600, Font("Arial", "10"))
         + Label("Label4", 2000, Font("MS Sans Serif", "10"))
@@ -100,10 +102,11 @@ public class FontMembersTests
         + "End Sub\r\n"
         + "\r\n";
 
-    private static List<string> Run(string code, Action<Dictionary<string, TemplatedControl>>? after = null)
+    private static List<string> Run(string code, Action<Dictionary<string, TemplatedControl>>? after = null,
+        string formFont = "", string labelFont = "")
     {
         var project = new ProjectDefinition(VBProjectType.EXE, "P");
-        project.AddForm(new FormDeserializer().Deserialize(project, Probe(code), new NullSink())!);
+        project.AddForm(new FormDeserializer().Deserialize(project, Probe(code, formFont, labelFont), new NullSink())!);
         var printed = new List<string>();
         Action<string> print = printed.Add;
         VBDebugConsole.Output += print;
@@ -123,6 +126,144 @@ public class FontMembersTests
             VBDebugConsole.Output -= print;
         }
         return printed;
+    }
+
+    [AvaloniaFact]
+    public void Bare_Font_in_Form_Load_sets_the_forms_Font()
+    {
+        // docs/vb6-fidelity-oracle/a-controls-font-object.md, "A form's own Font, unqualified" (#6816).
+        Run("""
+                Font.Size = 12
+                Font.Bold = True
+                Debug.Print Me.Font.Size & " " & Me.Font.Bold
+
+            """).Should().Equal("12 True");
+    }
+
+    [AvaloniaFact]
+    public void A_local_Font_variable_still_shadows_the_forms_Font()
+    {
+        // #822's form-member lookup keeps locals first, as required by #6816.
+        Run("""
+                Dim Font As Object
+                Set Font = Label1.Font
+                Font.Size = 12
+                Debug.Print Label1.Font.Size & " " & Me.Font.Size
+
+            """).Should().Equal("12 8.25");
+    }
+
+    [AvaloniaFact]
+    public void Bare_Font_Name_runs_the_6816_repro_on_Windows()
+    {
+        if (!OperatingSystem.IsWindows()) throw Xunit.Sdk.SkipException.ForSkip("Requires Windows GDI");
+        Run("""
+                Font.Name = "Arial"
+                Font.Size = 12
+                Debug.Print Me.Font.Name & " " & Me.Font.Size
+
+            """).Should().Equal("Arial 12");
+    }
+
+    public static TheoryData<string, string, string, string, string> RealizedFontNames()
+    {
+        var rows = new TheoryData<string, string, string, string, string>();
+        void Add(string start, string name, string members, string expected)
+        {
+            rows.Add("Me", start, name, members, expected);
+            rows.Add("Label1", start, name, members, expected);
+        }
+
+        // docs/vb6-fidelity-oracle/a-fonts-name-assigned-at-run-time.md and #6816's table (oracle PRs #6875 and #6877).
+        Add("Arial", "arial", "Name Size Charset Weight", "Arial|8.25|0|400");
+        Add("Arial", "Tahoma", "Name Size Charset Weight", "Tahoma|8.25|0|400");
+        Add("Arial", "Wingdings", "Name Charset", "Wingdings|2");
+        Add("Arial", "Courier", "Name Size", "Courier|9.75");
+        Add("Arial", "Arial Black", "Name Weight Bold", "Arial Black|900|True");
+        Add("Arial bold", "Tahoma", "Name Bold Weight", "Tahoma|True|700");
+        Add("Arial styled", "Tahoma", "Name Italic FontUnderline FontStrikethru", "Tahoma|True|True|True");
+        Add("Arial Black", "Tahoma", "Name Weight Bold", "Tahoma|700|True");
+        Add("Wingdings", "Arial", "Name Charset", "Arial|0");
+        Add("Arial 14.25", "Tahoma", "Name Size", "Tahoma|14.25");
+        Add("Arial 14.25", "Courier", "Name Size", "Courier|12");
+        Add("Tahoma", "NoSuchFont", "Name Size", "Arial|8.25");
+        Add("Tahoma", "", "Name Size", "Arial|8.25");
+        Add("fresh", "NoSuchFont", "Name Size", "Arial|8.25");
+        Add("fresh", "", "Name Size", "Arial|8.25");
+        Add("Wingdings", "NoSuchFont", "Name Charset", "Wingdings|2");
+        rows.Add("Label1", "saved Arial 18", "Wingdings", "Name Size Charset", "Wingdings|18|2");
+        rows.Add("Label1", "saved Arial 18", "NoSuchFont", "Name Size Charset", "Arial|18|0");
+        return rows;
+    }
+
+    [AvaloniaTheory]
+    [MemberData(nameof(RealizedFontNames))]
+    public void Object_Font_Name_reads_the_face_Windows_realizes(string target, string start, string name,
+        string members, string expected)
+    {
+        if (!OperatingSystem.IsWindows()) throw Xunit.Sdk.SkipException.ForSkip("Requires Windows GDI");
+        if (name == "Courier" && !WindowsFontMapper.HasFamily("Courier"))
+            throw Xunit.Sdk.SkipException.ForSkip("Requires the Windows Courier raster font family");
+
+        var saved = start switch
+        {
+            "fresh" => "",
+            "Arial bold" => Font("Arial", "8.25", 700),
+            "Arial Black" => Font("Arial Black", "8.25", 900),
+            "Wingdings" => Font("Wingdings", "8.25", charset: 2),
+            "Arial 14.25" => Font("Arial", "14.25"),
+            "Arial styled" => Font("Arial", "8.25"),
+            "saved Arial 18" => Font("Arial", "18"),
+            _ => Font(start, "8.25"),
+        };
+        var readback = string.Join(" & \"|\" & ", members.Split(' ').Select(member =>
+            member.StartsWith("Font", StringComparison.Ordinal) ? $"{target}.{member}" : $"{target}.Font.{member}"));
+        var setStyles = start == "Arial styled"
+            ? $"{target}.FontItalic = True: {target}.FontUnderline = True: {target}.FontStrikethru = True\n"
+            : "";
+        Run($"""
+                {setStyles}{target}.Font.Name = "{name}"
+                Debug.Print "err=" & Err.Number
+                Debug.Print {readback}
+
+            """, formFont: target == "Me" ? saved : "", labelFont: target == "Label1" ? saved : "")
+            .Should().Equal("err=0", expected);
+    }
+
+    [AvaloniaFact]
+    public void Off_Windows_Font_Name_keeps_the_other_members_and_reaches_every_owner()
+    {
+        if (OperatingSystem.IsWindows()) throw Xunit.Sdk.SkipException.ForSkip("Requires the non-Windows font policy");
+        var family = FontManager.Current.SystemFonts.First(f => f.Name != f.Name.ToLowerInvariant()).Name;
+        Run($"""
+                Label1.FontBold = True
+                Label1.FontItalic = True
+                Label1.FontUnderline = True
+                Label1.FontStrikethru = True
+                Set Text1.Font = Label1.Font
+                Label1.Font.Name = "{family.ToLowerInvariant()}"
+                Debug.Print Label1.Font.Name & "|" & Text1.Font.Name & "|" & (Label1.Font Is Text1.Font)
+                Debug.Print Label1.Font.Size & "|" & Label1.Font.Weight & "|" & Label1.Font.Charset
+                Debug.Print Text1.FontItalic & "|" & Text1.FontUnderline & "|" & Text1.FontStrikethru
+
+            """, controls =>
+        {
+            AttachedProperties.GetFont(controls["Label1"]).Should().Be(AttachedProperties.GetFont(controls["Text1"]));
+            AttachedProperties.GetFont(controls["Text1"])!.Value.FontFamilyName.Should().Be(family);
+        }, labelFont: Font("Wingdings", "12", charset: 2))
+            .Should().Equal($"{family}|{family}|True", "12|700|2", "True|True|True");
+    }
+
+    [AvaloniaFact]
+    public void Label_FontName_still_refuses_an_unknown_name_and_keeps_the_font()
+    {
+        // docs/vb6-fidelity-oracle/the-fonts-a-form-names.md and #6816.
+        Run("""
+                Label1.FontName = "Arial"
+                Label1.FontName = "NoSuchFont123"
+                Debug.Print Err.Number & " " & Label1.FontName & " " & Label1.FontSize
+
+            """).Should().Equal("380 Arial 8.25");
     }
 
     [AvaloniaFact]
@@ -543,7 +684,6 @@ public class FontMembersTests
     }
 
     [AvaloniaTheory]
-    [InlineData("Name")]
     [InlineData("Bold")]
     [InlineData("Italic")]
     [InlineData("Underline")]
@@ -559,6 +699,27 @@ public class FontMembersTests
         Action write = () => ((ICSharpPropertyBag)font.Value!).TrySetProperty(member,
             new Vb6Value(20));
         write.Should().Throw<NotImplementedException>();
+    }
+
+    [AvaloniaFact]
+    public void Non_String_Font_Name_is_still_refused_with_issue_6873()
+    {
+        var control = new VBLabel();
+        AttachedProperties.SetFont(control, VBFont.Default);
+        Action write = () => ControlFont.Get(control).TrySetProperty("Name", new Vb6Value(20));
+        write.Should().Throw<NotImplementedException>().WithMessage("Assigning this value to Font.Name is not implemented (#6873)");
+        AttachedProperties.GetFont(control).Should().Be(VBFont.Default);
+    }
+
+    [AvaloniaFact]
+    public void Off_Windows_an_unknown_Font_Name_is_refused_with_issue_6873()
+    {
+        if (OperatingSystem.IsWindows()) throw Xunit.Sdk.SkipException.ForSkip("Requires the non-Windows font policy");
+        var control = new VBLabel();
+        AttachedProperties.SetFont(control, VBFont.Default);
+        Action write = () => ControlFont.Get(control).TrySetProperty("Name", new Vb6Value("NoSuchFont123"));
+        write.Should().Throw<NotImplementedException>().WithMessage("Assigning this value to Font.Name is not implemented (#6873)");
+        AttachedProperties.GetFont(control).Should().Be(VBFont.Default);
     }
 
     [AvaloniaTheory]

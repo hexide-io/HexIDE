@@ -3379,6 +3379,12 @@ public partial class StatementExecutor : VB6Visitor<Task<ControlFlow>>, Debuggin
                 if (!leadFound && interpreter.TryResolveProcedure(identifier, currentModule, out _, out var leadFunction)
                     && leadFunction.IsFunction)
                     (leadFound, variable) = (true, await expressionExecutor.EvaluateValueFast(leadPart));
+                // A bare Font in form code is Me.Font, including on the left of a member assignment (#6816).
+                if (!leadFound && identifier.Equals("Font", StringComparison.OrdinalIgnoreCase)
+                    && FormMembers.TryBare(interpreter.ExecutionContext, currentEnv, identifier, out var form, out var member)
+                    && member.CanGet && member.RequiredArgs == 0)
+                    (leadFound, variable) = (true, await interpreter.Loading((Form: form, Name: identifier),
+                        static s => FormMembers.Read(s.Form, s.Name)));
                 if (!leadFound)
                     throw new VBRunTimeException(context, VBStandardError.ObjectRequired, "Can't find variable " + identifier);
             }
