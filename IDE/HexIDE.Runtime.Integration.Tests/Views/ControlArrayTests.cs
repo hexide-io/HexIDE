@@ -55,6 +55,19 @@ public class ControlArrayTests
         Attribute VB_Name = "Form1"
         """;
 
+    private const string TwoComboBoxArray = """
+        VERSION 5.00
+        Begin VB.Form Form1
+           Begin VB.ComboBox Combo1
+              Index           =   0
+           End
+           Begin VB.ComboBox Combo1
+              Index           =   1
+           End
+        End
+        Attribute VB_Name = "Form1"
+        """;
+
     // Sparse indices 0 and 2 (1 deleted at design time) — proves the .frm Index is actually parsed, not assigned
     // positionally.
     private const string SparseArray = """
@@ -105,6 +118,85 @@ public class ControlArrayTests
             "Debug.Print Command1(0).Caption\r\n");
         debug.Should().ContainSingle();
         debug[0].Value.Should().Be("Hi");
+    }
+
+    // VB6 SP6 native/p-code: https://github.com/hexide-io/HexIDE/issues/6815 and oracle PR #6822.
+    [AvaloniaFact]
+    public async Task Item_ReadsElementProperty()
+    {
+        var debug = await Run(TwoButtonArray, "Debug.Print Command1.Item(1).Caption\r\n");
+        debug.Should().Equal(new Vb6Value("B"));
+    }
+
+    [AvaloniaFact]
+    public async Task Item_WritesElementProperty()
+    {
+        var debug = await Run(TwoButtonArray,
+            "Command1.Item(1).Caption = \"x\"\r\n" +
+            "Debug.Print Command1(1).Caption\r\n");
+        debug.Should().Equal(new Vb6Value("x"));
+    }
+
+    [AvaloniaFact]
+    public async Task Item_ReturnsTheSameObjectAsIndexing()
+    {
+        var debug = await Run(TwoButtonArray, "Debug.Print Command1.Item(1) Is Command1(1)\r\n");
+        debug.Should().Equal(new Vb6Value(true));
+    }
+
+    [AvaloniaFact]
+    public async Task Item_CoercesAStringIndex()
+    {
+        var debug = await Run(TwoButtonArray, "Debug.Print Command1.Item(\"1\").Caption\r\n");
+        debug.Should().Equal(new Vb6Value("B"));
+    }
+
+    [AvaloniaFact]
+    public async Task Item_RoundsAFractionalIndex()
+    {
+        var debug = await Run(TwoButtonArray, "Debug.Print Command1.iTeM(0.6).Index\r\n");
+        debug.Select(v => Convert.ToInt64(v.Value)).Should().Equal(1L);
+    }
+
+    [AvaloniaFact]
+    public async Task Item_MissingElement_Yields340()
+    {
+        var debug = await Run(TwoButtonArray,
+            "On Error Resume Next\r\n" +
+            "Dim s\r\n" +
+            "s = Command1.Item(5).Caption\r\n" +
+            "Debug.Print Err.Number\r\n");
+        debug.Select(v => Convert.ToInt64(v.Value)).Should().Equal(340L);
+    }
+
+    [AvaloniaFact]
+    public async Task Item_CallsAddItemOnEachComboBox()
+    {
+        var debug = await Run(TwoComboBoxArray,
+            "Dim i As Integer\r\n" +
+            "For i = 0 To 1\r\n" +
+            "    Combo1.Item(i).AddItem \"row \" & i\r\n" +
+            "Next\r\n" +
+            "Debug.Print Combo1.Item(1).ListCount\r\n");
+        debug.Select(v => Convert.ToInt64(v.Value)).Should().Equal(1L);
+    }
+
+    [AvaloniaFact]
+    public async Task ArrayName_TypeNameIsObject()
+    {
+        var debug = await Run(TwoButtonArray, "Debug.Print TypeName(Command1)\r\n");
+        debug.Should().Equal(new Vb6Value("Object"));
+    }
+
+    [AvaloniaFact]
+    public async Task ArrayName_ForEachVisitsBothElements()
+    {
+        var debug = await Run(TwoButtonArray,
+            "Dim c\r\n" +
+            "For Each c In Command1\r\n" +
+            "    Debug.Print c.Index\r\n" +
+            "Next\r\n");
+        debug.Select(v => Convert.ToInt64(v.Value)).Should().Equal(0L, 1L);
     }
 
     [AvaloniaFact]

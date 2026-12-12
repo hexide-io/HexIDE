@@ -1835,10 +1835,7 @@ public partial class ExpressionExecutor : VB6Visitor<Task<object?>>
             var idxArgs = await EvaluateCallArgs(argsCtx);
             if (idxArgs.Count != 1)
                 throw new VBRunTimeException(procOrArrayCall, VBStandardError.SubscriptOutOfRange);
-            var elementIndex = ControlArrayIndex(idxArgs[0]);
-            if (!group.TryGetElement(elementIndex, out var element))
-                throw new VBRunTimeException(procOrArrayCall, VBStandardError.ControlArrayElementIsMissing(elementIndex));
-            return new Vb6Value(element);
+            return ReadControlArrayElement(group, idxArgs[0], procOrArrayCall);
         }
 
         // Resolution order (VB6): a local ARRAY variable → user procedure → intrinsic. A non-array
@@ -1973,7 +1970,13 @@ public partial class ExpressionExecutor : VB6Visitor<Task<object?>>
                 $"{obj.ClassName}.{name}(...) is not implemented: only a control array is indexed through its object (#1435)");
         if (indexes.Count != 1)
             throw new VBRunTimeException(ctx, VBStandardError.SubscriptOutOfRange);
-        var index = ControlArrayIndex(indexes[0]);
+        return ReadControlArrayElement(group, indexes[0], ctx);
+    }
+
+    private static Vb6Value ReadControlArrayElement(ControlArrayGroup group, Vb6Value argument,
+        Antlr4.Runtime.ParserRuleContext ctx)
+    {
+        var index = ControlArrayIndex(argument);
         return group.TryGetElement(index, out var element)
             ? new Vb6Value(element)
             : throw new VBRunTimeException(ctx, VBStandardError.ControlArrayElementIsMissing(index));
@@ -2012,6 +2015,11 @@ public partial class ExpressionExecutor : VB6Visitor<Task<object?>>
         Func<Task>? beforeLast = null)
     {
         RequireMemberReceiver(variable, ctx);
+        // #6815: .Item(i) and (i) pick the same control (VB6 SP6 native and p-code).
+        if (variable.Value is ControlArrayGroup group && beforeLast is null
+            && MemberName(member).Equals("Item", StringComparison.OrdinalIgnoreCase)
+            && MemberArgs(member) is { children: [VB6Parser.ArgCallContext] } arrayItemArgs)
+            return ReadControlArrayElement(group, (await EvaluateCallArgs(arrayItemArgs))[0], ctx);
         if (variable.Value is VBTabStrip strip && AvaloniaInterop.TabStripMembers.IsOwn(MemberName(member)))
             return AvaloniaInterop.TabStripMembers.Read(strip, MemberName(member), await EvaluateCallArgs(MemberArgs(member)));
         if (variable.Value is VBToolbar toolbar)
