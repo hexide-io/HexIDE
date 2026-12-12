@@ -2062,6 +2062,13 @@ public partial class ExpressionExecutor : VB6Visitor<Task<object?>>
             return await AsBound(variable, MemberName(member), async () =>
                 await interpreter.CallProxy(proxy, MemberName(member), await EvaluateMemberArgs(variable, MemberName(member), MemberArgs(member)))
                     ?? throw new VBSubOrFunctionNotDefinedException(MemberName(member)));
+        if (variable.Value is VBUserControl.Extender extender)
+        {
+            if (extender.ResolveOwnMember(MemberName(member), PlacedUserControlMembers.Access.Read) is { } instance)
+                variable = instance;
+            else if (MemberArgs(member) is not null)
+                throw VBUserControl.Extender.Refused($"Extender.{MemberName(member)}");
+        }
         if (variable.Value is VBUserControl)
             variable = PlacedUserControlMembers.Resolve(variable, MemberName(member), PlacedUserControlMembers.Access.Read);
         // A class instance member (`obj.Method(args)` or `obj.Field`) — method dispatch wins over a field of

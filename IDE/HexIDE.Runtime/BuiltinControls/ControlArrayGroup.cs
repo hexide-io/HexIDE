@@ -168,6 +168,9 @@ public sealed class ControlArrayGroup : ICSharpProxy, ICSharpPropertyBag
             try
             {
                 AvaloniaInterop.UserControlMembers.Configure(control);
+                // #6701 measured the loaded UserControl taking the next TabIndex after the placed controls.
+                if (FormControls is { } form && AvaloniaInterop.TabOrder.HasTabIndex(control))
+                    AvaloniaInterop.TabOrder.Append(control, form);
                 userControl.AttachLike(attachedTemplate, program, tmpl.BaseClass.ClassName);
                 parent.Children.Add(control);
                 await userControl.StartLoaded(attachedTemplate, bag);

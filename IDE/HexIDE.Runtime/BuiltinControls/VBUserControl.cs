@@ -23,7 +23,7 @@ internal sealed class VBUserControl : Decorator, IModuleExecutionRoot
     private readonly Ambient ambient;
     private readonly Extender extender;
     private int extenderSlot;
-    private bool resizingAtCreation;
+    private bool hidingAtUnload;
     private readonly FormDefinition definition;
     internal IReadOnlyList<Components.ComponentInstance.UnknownRawProperty> SavedProperties { get; }
     private VbObject? ambientForm;
@@ -91,16 +91,18 @@ internal sealed class VBUserControl : Decorator, IModuleExecutionRoot
         state[extenderSlot] = new Vb6Value(extender);
     }
 
-    internal async Task ResizeAtCreation(VBWindowContext context)
+    internal Task ResizeAtCreation(VBWindowContext context) => context.ControlEvent("UserControl_Resize");
+
+    internal async Task HideAtUnload(VBWindowContext context)
     {
-        resizingAtCreation = true;
+        hidingAtUnload = true;
         try
         {
-            await context.ControlEvent("UserControl_Resize");
+            await context.ControlEvent("UserControl_Hide");
         }
         finally
         {
-            resizingAtCreation = false;
+            hidingAtUnload = false;
         }
     }
 
@@ -159,7 +161,13 @@ internal sealed class VBUserControl : Decorator, IModuleExecutionRoot
     {
         var previous = Width;
         Width = width;
-        if (containerEventsConnected && eventContainer?.UserControlHost is not null && !Width.Equals(previous))
+        ResizeAfterAssignment(previous, Width);
+    }
+
+    private void ResizeAfterAssignment(double previous, double current)
+    {
+        // #6701 measured this on form-hosted controls too, including size assignments through Extender in Show.
+        if (containerEventsConnected && !current.Equals(previous))
             ExecuteSub("UserControl_Resize");
     }
 
@@ -267,23 +275,91 @@ internal sealed class VBUserControl : Decorator, IModuleExecutionRoot
 
     internal sealed class Extender(VBUserControl owner) : ICSharpProxy, ICSharpPropertyBag
     {
-        internal const string BeforeSiting = "Extender before the UserControl is sited is not implemented (#6701)";
-        internal static NotImplementedException Refused(string use) => new($"{use} is not implemented (#6701)");
+        internal const string BeforeSiting = "Extender before the UserControl is sited is not implemented (#6898)";
+        internal static NotImplementedException Refused(string use) => new($"{use} is not implemented (#6899)");
+        private VbObject Instance => owner.Context!.FormInstance!;
+        internal string ClassName => Instance.ClassName;
 
         public void Call(string method, List<Vb6Value> args) => throw Refused($"Extender.{method}");
+
+        internal Vb6Value? ResolveOwnMember(string name, PlacedUserControlMembers.Access access)
+        {
+            VBProps.RefuseIfRemoved(owner);
+            if (name.Equals("Enabled", StringComparison.OrdinalIgnoreCase) || PlacedUserControlMembers.IsExtenderName(name))
+                return null;
+            if (!PlacedUserControlMembers.IsPublic(PlacedUserControlMembers.FindProcedure(Instance, name, access)))
+                return null;
+            return Vb6Value.NewObject(Instance);
+        }
+
         public bool TryGetProperty(string name, out Vb6Value value)
         {
             // Name is measured in #6608. #4337 measured Index and Width in the creation Resize.
-            value = name.ToLowerInvariant() switch
+            if (IdentityMembers.TryGet(owner, name, out value))
+                return true;
+            var member = name.ToLowerInvariant();
+            if (PlacementProperty(member) is { } property && AvaloniaInteroperability.TryGet(owner, property, out value))
+                return true;
+            value = member switch
             {
-                "name" when VBProps.GetName(owner) is { } placedName => new Vb6Value(placedName),
-                "index" when VBProps.GetIndex(owner) is { } index => new Vb6Value(index),
-                "width" when owner.resizingAtCreation => ControlPositions.Read(owner, VBProperties.WidthProperty, owner.Width),
-                _ => throw Refused($"Extender.{name}"),
+                // #6701: local visibility can already be True before the form shows, and reads False during unload's Hide.
+                "visible" => new Vb6Value(owner.IsVisible && !owner.hidingAtUnload),
+                "object" => Vb6Value.NewObject(Instance),
+                "parent" when owner.eventContainer is { } parent => Vb6Value.NewObject(parent),
+                "container" when ContainerMembers.TryGet(owner, name, out var container) && container.Value is VbObject => container,
+                "tabindex" when UserControlMembers.HasTabIndex(owner) => new Vb6Value(TabOrder.Get(owner)),
+                "tabstop" when UserControlMembers.HasTabStop(owner) => new Vb6Value(TabOrder.GetTabStop(owner)),
+                "tooltiptext" when HasDefaultSavedValue(name, "\"\"") => new Vb6Value(""),
+                // The shared extender help IDs use the Long type measured on the OLE container (#858).
+                "helpcontextid" when UserControlMembers.HasTabStop(owner) && HasDefaultSavedValue(name, "0") => new Vb6Value(0L),
+                "whatsthishelpid" when HasDefaultSavedValue(name, "0") => new Vb6Value(0L),
+                "dragmode" when HasDefaultSavedValue(name, "0") => new Vb6Value(0),
+                "enabled" when PlacedUserControlMembers.IsUnexposed(new Vb6Value(owner), name) => throw MissingMember(),
+                "default" when !UserControlMembers.HasDefaultCancel(owner) => throw MissingMember(),
+                "enabled" => throw Refused($"Extender.{name}"),
+                _ when PlacedUserControlMembers.IsExtenderName(name) => throw Refused($"Extender.{name}"),
+                _ => throw MissingMember(),
             };
             return true;
         }
-        public bool TrySetProperty(string name, Vb6Value value) => throw Refused($"Assignment to Extender.{name}");
+
+        public bool TrySetProperty(string name, Vb6Value value)
+        {
+            var member = name.ToLowerInvariant();
+            var height = owner.Height;
+            if (PlacementProperty(member) is not { } property
+                || member == "tag" && value.Type != Vb6Value.ValueType.String
+                || !AvaloniaInteroperability.TrySet(owner, property, value))
+                throw Refused($"Assignment to Extender.{name}");
+            if (member == "height")
+                owner.ResizeAfterAssignment(height, owner.Height);
+            return true;
+        }
+
+        private static PropertyClass? PlacementProperty(string name) => name switch
+        {
+            "left" => VBProperties.LeftProperty,
+            "top" => VBProperties.TopProperty,
+            "width" => VBProperties.WidthProperty,
+            "height" => VBProperties.HeightProperty,
+            "tag" => VBProperties.TagProperty,
+            _ => null,
+        };
+
+        // The probe read these members at their defaults. A different saved value still needs a measurement.
+        private bool HasDefaultSavedValue(string name, string expected)
+        {
+            var property = owner.SavedProperties.FirstOrDefault(p => p.Name.Equals(name, StringComparison.OrdinalIgnoreCase));
+            if (property.Name is null)
+                return true;
+            if (property.Lines.Count != 1)
+                return false;
+            var line = property.Lines[0];
+            var text = property.EditedValue ?? line[(line.IndexOf('=') + 1)..];
+            return text.Split('\'')[0].Trim() == expected;
+        }
+
+        private static VBRunTimeException MissingMember() => new(VBStandardError.ObjectDoesntSupportThisPropertyOrMethod);
     }
 
     private sealed class Ambient(VBUserControl owner) : ICSharpProxy, ICSharpPropertyBag

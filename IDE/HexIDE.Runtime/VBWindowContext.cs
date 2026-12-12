@@ -337,7 +337,7 @@ public class VBWindowContext : IModuleExecutionRoot
             if (nested)
                 control.DisconnectContainerEvents();
             if (!AvaloniaInterop.UserControlMembers.Invisible(control))
-                await context.ControlEvent("UserControl_Hide");
+                await control.HideAtUnload(context);
             await context.ControlEvent("UserControl_Terminate");
             await context.StopControls(nested: true);
         }

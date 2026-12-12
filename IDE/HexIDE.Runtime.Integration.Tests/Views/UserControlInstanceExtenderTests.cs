@@ -2,6 +2,7 @@ using System;
 using System.Linq;
 using System.Threading.Tasks;
 using Avalonia.Headless.XUnit;
+using Avalonia.Threading;
 using HexIDE.Runtime;
 using HexIDE.Runtime.BuiltinControls;
 
@@ -119,31 +120,60 @@ public partial class UserControlKeyTests
 
     // #6608 leaves the unmeasured instance extender surface to #6701.
     [AvaloniaTheory]
-    [InlineData("Initialize", "Debug.Print Extender.Name")]
-    [InlineData("Initialize", "Debug.Print UserControl.Extender Is Nothing")]
-    [InlineData("ReadProperties", "Debug.Print Extender.Left")]
-    [InlineData("ReadProperties", "Debug.Print UserControl.Extender.Width")]
-    [InlineData("ReadProperties", "Extender.Tag = \"x\"")]
-    [InlineData("ReadProperties", "Set Extender = Nothing")]
-    [InlineData("ReadProperties", "Set Extender.Object = Nothing")]
-    [InlineData("ReadProperties", "Set UserControl.Extender = Nothing")]
-    [InlineData("ReadProperties", "UserControl.Extender.Move 0, 0")]
-    [InlineData("ReadProperties", "CallByName Extender, \"Move\", VbMethod, 0, 0")]
-    [InlineData("ReadProperties", "Debug.Print TypeName(Extender)")]
-    [InlineData("ReadProperties", "Debug.Print Extender.Index")]
-    public void Instance_extender_refuses_unimplemented_uses(string eventName, string statement)
+    [InlineData("Initialize", "Debug.Print Extender.Name", "#6898")]
+    [InlineData("Initialize", "Debug.Print UserControl.Extender Is Nothing", "#6898")]
+    [InlineData("ReadProperties", "Set Extender = Nothing", "#6899")]
+    [InlineData("ReadProperties", "Set Extender.Object = Nothing", "#6899")]
+    [InlineData("ReadProperties", "Set UserControl.Extender = Nothing", "#6899")]
+    [InlineData("ReadProperties", "UserControl.Extender.Move 0, 0", "#6899")]
+    [InlineData("ReadProperties", "CallByName Extender, \"Move\", VbMethod, 0, 0", "#6899")]
+    [InlineData("ReadProperties", "Extender.Visible = False", "#6899")]
+    [InlineData("ReadProperties", "Debug.Print Extender.DragIcon", "#6899")]
+    [InlineData("ReadProperties", "Debug.Print Extender.Cancel", "#6899")]
+    [InlineData("ReadProperties", "Extender.OwnMethod", "#6899")]
+    public void Instance_extender_refuses_unimplemented_uses(string eventName, string statement, string issue)
     {
         var parameters = eventName == "ReadProperties" ? "PropBag As PropertyBag" : "";
         using var run = new Run("", blocks: Block("P.Dial", "Uc", 0, extra: "Shade = 4"),
-            controlCode: $"Option Explicit\nPrivate Sub UserControl_{eventName}({parameters})\n{statement}\nEnd Sub\n");
+            controlCode: $"""
+                Option Explicit
+                Private Sub UserControl_{eventName}({parameters})
+                    {statement}
+                End Sub
+                Public Sub OwnMethod()
+                    Debug.Print "called"
+                End Sub
+                """);
 
         run.Faults.Should().ContainSingle().Which.Should().BeOfType<NotImplementedException>()
-            .Which.Message.Should().Contain("#6701");
+            .Which.Message.Should().Contain(issue);
+        run.Lib.Printed.Should().BeEmpty();
+    }
+
+    // #6899: these reads were only measured without a public Enabled or with DefaultCancel left off.
+    [AvaloniaTheory]
+    [InlineData("Enabled", "")]
+    [InlineData("Default", "DefaultCancel = -1")]
+    [InlineData("Cancel", "DefaultCancel = -1")]
+    public void Instance_extender_refuses_unmeasured_member_configurations(string member, string settings)
+    {
+        using var run = new Run(settings, blocks: Block("P.Dial", "Uc", 0), controlCode: $$"""
+            Public Property Get Enabled() As Boolean
+                Enabled = True
+            End Property
+            Private Sub UserControl_ReadProperties(PropBag As PropertyBag)
+                Debug.Print Extender.{{member}}
+            End Sub
+            """);
+
+        run.Faults.Should().ContainSingle().Which.Should().BeOfType<NotImplementedException>()
+            .Which.Message.Should().Contain("#6899");
     }
 
     // #6584 runs a later Resize synchronously when the outer control sets Width. #6608 leaves its extender Width unmeasured.
+    // #6701 run 2 measured a later Resize reading the new Width.
     [AvaloniaFact]
-    public async Task Instance_extender_refuses_Width_in_a_later_Resize()
+    public async Task Instance_extender_reads_Width_in_a_later_Resize()
     {
         using var run = new Run(Block("P.Inner", "Inner1", 0, extra: "Shade = 4"), controlName: "Outer",
             blocks: Block("P.Outer", "Outer1", 0), controlCode: """
@@ -163,23 +193,229 @@ public partial class UserControlKeyTests
                 """);
 
         run.Faults.Should().BeEmpty();
-        var inner = ((VBUserControl)run.Named("Inner1")).Context;
-        Exception? fault = null;
-        void RecordFault(VBWindowContext context, Exception error)
+        await run.Code("Outer1.ResizeInner");
+        run.Lib.Printed.Select(v => v.Value).Should().Equal("later resize", 2400f);
+    }
+
+    // #6701 run 2: assigning the form-hosted Badge1's Width runs its Resize before the caller continues.
+    [AvaloniaFact]
+    public async Task Instance_extender_form_side_width_assignment_runs_Resize()
+    {
+        using var run = new Run("", blocks: Block("P.Dial", "Badge1", 0), controlCode: """
+            Private Sub UserControl_Resize()
+                Debug.Print "resize"
+            End Sub
+            """);
+        run.Lib.Printed.Clear();
+
+        await run.Code("Badge1.Width = 2000\nDebug.Print Badge1.Width");
+
+        run.Lib.Printed.Select(v => v.Value).Should().Equal("resize", 2000f);
+    }
+
+    private static string ExtenderProbeBlocks =>
+        Block("P.UcX", "Badge1", 0, extra: "Tag = \"t1\"\nValue = 7")
+            .Replace("Left = 120", "Left = 240", StringComparison.Ordinal)
+            .Replace("Top = 0", "Top = 360", StringComparison.Ordinal)
+            .Replace("Height = 375", "Height = 900", StringComparison.Ordinal)
+        + Block("P.UcX", "BadgeA", 1, extra: "Index = 2")
+            .Replace("Left = 120", "Left = 1800", StringComparison.Ordinal)
+            .Replace("Top = 600", "Top = 1500", StringComparison.Ordinal)
+            .Replace("Width = 1200", "Width = 900", StringComparison.Ordinal)
+            .Replace("Height = 375", "Height = 600", StringComparison.Ordinal);
+
+    // #6701, docs/vb6-fidelity-oracle/a-usercontrols-extender-read-from-inside-it.md, runs 2 to 5.
+    [AvaloniaTheory]
+    [InlineData("Extender.Name", "Badge1", "BadgeA")]
+    [InlineData("TypeName(Extender)", "UcX", "UcX")]
+    [InlineData("Extender.Left", 240f, 1800f)]
+    [InlineData("Extender.Top", 360f, 1500f)]
+    [InlineData("UserControl.Extender.Width", 1200f, 900f)]
+    [InlineData("Extender.Height", 900f, 600f)]
+    [InlineData("Extender.Visible", true, true)]
+    [InlineData("Extender.Tag", "t1", "")]
+    [InlineData("TypeName(Extender.Parent)", "Form1", "Form1")]
+    [InlineData("TypeName(Extender.Container)", "Form1", "Form1")]
+    [InlineData("CLng(Extender.TabIndex)", 0L, 1L)]
+    [InlineData("Extender.TabStop", true, true)]
+    [InlineData("Extender.ToolTipText", "", "")]
+    [InlineData("CLng(Extender.HelpContextID)", 0L, 0L)]
+    [InlineData("CLng(Extender.WhatsThisHelpID)", 0L, 0L)]
+    [InlineData("CLng(Extender.DragMode)", 0L, 0L)]
+    [InlineData("Extender.Value", 7L, 0L)]
+    [InlineData("Extender.ReadValue()", 7L, 0L)]
+    [InlineData("TypeName(Extender.Object)", "UcX", "UcX")]
+    [InlineData("Extender.Object.Value", 7L, 0L)]
+    public void Instance_extender_reads_measured_members_in_Show(string expression, object placed, object element)
+    {
+        using var run = new Run("", controlName: "UcX", blocks: ExtenderProbeBlocks, controlCode: $$"""
+            Private CurrentValue As Long
+            Public Property Get Value() As Long
+                Value = CurrentValue
+            End Property
+            Public Function ReadValue() As Long
+                ReadValue = CurrentValue
+            End Function
+            Private Sub UserControl_ReadProperties(PropBag As PropertyBag)
+                CurrentValue = PropBag.ReadProperty("Value", 0)
+            End Sub
+            Private Sub UserControl_Show()
+                Debug.Print {{expression}}
+            End Sub
+            """);
+
+        run.Faults.Should().BeEmpty();
+        run.CompileErrors.Should().BeEmpty();
+        run.Lib.Printed.Select(v => v.Value).Should().Equal(placed, element);
+    }
+
+    // #6701, runs 2 to 5. The array's Index reads 2, and the other reads raise the same number on both controls.
+    [AvaloniaTheory]
+    [InlineData("Index", 343, 2)]
+    [InlineData("Enabled", 438, 438)]
+    [InlineData("Default", 438, 438)]
+    [InlineData("NoSuch", 438, 438)]
+    public void Instance_extender_answers_index_and_missing_members(string member, int placed, int element)
+    {
+        using var run = new Run("", controlName: "UcX", blocks: ExtenderProbeBlocks, controlCode: $$"""
+            Private Sub UserControl_Show()
+                On Error Resume Next
+                Dim Result As Long
+                Result = Extender.{{member}}
+                If Err.Number <> 0 Then Result = Err.Number
+                Debug.Print Result
+            End Sub
+            """);
+
+        run.Lib.Printed.Select(v => v.Value).Should().Equal((long)placed, (long)element);
+    }
+
+    // #6701, runs 2 to 5. Each Show writes the placed instance, and Resize runs before a size assignment returns.
+    [AvaloniaTheory]
+    [InlineData("Left", "777", 777f, "")]
+    [InlineData("Top", "999", 999f, "")]
+    [InlineData("Width", "1111", 1111f, "resize")]
+    [InlineData("Height", "333", 333f, "resize")]
+    [InlineData("Tag", "\"zz\"", "zz", "")]
+    [InlineData("Value", "5", 5L, "let")]
+    public async Task Instance_extender_assigns_the_placed_control_in_Show(string member, string assignment, object expected,
+        string insideAssignment)
+    {
+        using var run = new Run("", controlName: "UcX", blocks: ExtenderProbeBlocks, controlCode: $$"""
+            Private CurrentValue As Long
+            Private InShow As Boolean
+            Public Property Get Value() As Long
+                Value = CurrentValue
+            End Property
+            Public Property Let Value(ByVal NewValue As Long)
+                Debug.Print "let"
+                CurrentValue = NewValue
+            End Property
+            Private Sub UserControl_Resize()
+                If InShow Then
+                    Debug.Print "resize"
+                    Debug.Print Extender.{{member}}
+                End If
+            End Sub
+            Private Sub UserControl_Show()
+                InShow = True
+                Extender.{{member}} = {{assignment}}
+                Debug.Print "returned"
+                Debug.Print Extender.{{member}}
+                InShow = False
+            End Sub
+            """);
+
+        await run.Code($"Debug.Print Badge1.{member}\nDebug.Print BadgeA(2).{member}");
+        object[] perShow = insideAssignment switch
         {
-            if (ReferenceEquals(context, inner))
-                fault = error;
-        }
-        VBWindowContext.Faulted += RecordFault;
-        try
-        {
-            await run.Code("Outer1.ResizeInner");
-            run.Lib.Printed.Select(v => v.Value).Should().Equal("later resize");
-            fault.Should().BeOfType<NotImplementedException>().Which.Message.Should().Contain("#6701");
-        }
-        finally
-        {
-            VBWindowContext.Faulted -= RecordFault;
-        }
+            "resize" => ["resize", expected, "returned", expected],
+            "let" => ["let", "returned", expected],
+            _ => ["returned", expected],
+        };
+        run.Lib.Printed.Select(v => v.Value).Should().Equal([.. perShow, .. perShow, expected, expected]);
+    }
+
+    // #6701 run 2: local Visible is True before Form_Load, when the form-side read is still False.
+    [AvaloniaFact]
+    public void Instance_extender_reads_its_own_visibility_before_the_form_shows()
+    {
+        using var run = new Run("", blocks: Block("P.Dial", "Badge1", 0), formCode: """
+            Private Sub Form_Load()
+                Debug.Print Badge1.Visible
+            End Sub
+            """, controlCode: """
+            Private Sub UserControl_ReadProperties(PropBag As PropertyBag)
+                Debug.Print Extender.Visible
+            End Sub
+            Private Sub UserControl_Resize()
+                Debug.Print Extender.Visible
+            End Sub
+            """);
+
+        run.Lib.Printed.Select(v => v.Value).Should().Equal(true, true, false);
+    }
+
+    // #6701 run 2 and #6800: Load starts hidden with zero geometry, resizes from the live template and defers Show.
+    [AvaloniaFact]
+    public async Task Loaded_instance_extender_reads_its_geometry_and_visibility_in_event_order()
+    {
+        using var run = new Run("", controlName: "UcX", blocks: ExtenderProbeBlocks, formCode: """
+            Private Sub Probe()
+                BadgeA(2).Left = 777
+                Load BadgeA(3)
+                BadgeA(3).Visible = True
+                Debug.Print "returned"
+            End Sub
+            """, controlCode: """
+            Private Sub UserControl_ReadProperties(PropBag As PropertyBag)
+                ReadPlacement "read"
+            End Sub
+            Private Sub UserControl_Resize()
+                ReadPlacement "resize"
+            End Sub
+            Private Sub UserControl_Show()
+                ReadPlacement "show"
+                If Extender.Name = "BadgeA" Then
+                    If Extender.Index = 3 Then Debug.Print CLng(Extender.TabIndex)
+                End If
+            End Sub
+            Private Sub ReadPlacement(ByVal EventName As String)
+                If Extender.Name <> "BadgeA" Then Exit Sub
+                If Extender.Index <> 3 Then Exit Sub
+                Debug.Print EventName
+                Debug.Print Extender.Left
+                Debug.Print Extender.Width
+                Debug.Print Extender.Visible
+            End Sub
+            """);
+
+        run.Context.ExecuteSub("Probe");
+        Dispatcher.UIThread.RunJobs();
+
+        run.Lib.Printed.Select(v => v.Value).Should().Equal(
+            "read", 0f, 0f, false, "resize", 777f, 900f, false, "returned", "show", 777f, 900f, true, 2L);
+    }
+
+    // #6701 and #6685, run 2: a nested control sees the outer class and reads Visible False in Hide on unload.
+    [AvaloniaFact]
+    public async Task Nested_instance_extender_reads_its_container_and_hides_on_form_unload()
+    {
+        using var run = new Run(Block("P.Inner", "Inner1", 0), controlName: "Outer",
+            blocks: Block("P.Outer", "OuterA", 0, extra: "Index = 0"), innerCode: """
+                Private Sub UserControl_ReadProperties(PropBag As PropertyBag)
+                    Debug.Print TypeName(Extender.Parent)
+                    Debug.Print TypeName(Extender.Container)
+                    Debug.Print Extender.Visible
+                End Sub
+                Private Sub UserControl_Hide()
+                    Debug.Print Extender.Visible
+                End Sub
+                """);
+
+        await run.Code("Unload Form1");
+        Dispatcher.UIThread.RunJobs();
+
+        run.Lib.Printed.Select(v => v.Value).Should().Equal("Outer", "Outer", true, false);
     }
 }

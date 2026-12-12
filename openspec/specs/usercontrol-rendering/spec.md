@@ -316,7 +316,7 @@ Loaded array elements SHALL attach their own module instance and run Initialize,
 Resize inside Load, skipping InitProperties. They SHALL start hidden and take their geometry and Tag
 from the live template. Show SHALL be deferred, and form teardown SHALL include loaded elements in
 index order. The order applies when Initialize leaves Extender alone. An Extender read there still
-refuses as unimplemented ([#6701](https://github.com/hexide-io/HexIDE/issues/6701)).
+refuses as unimplemented ([#6898](https://github.com/hexide-io/HexIDE/issues/6898)).
 Measured in [#6800](https://github.com/hexide-io/HexIDE/issues/6800) and [the #4337 oracle correction](../../../docs/vb6-fidelity-oracle/loading-an-element-of-a-usercontrol-array.md#a-correction-this-order-comes-from-reading-the-extender-in-initialize-2026-12-12-6701).
 
 #### Scenario: Loading a hidden array element
@@ -348,6 +348,42 @@ Measured in `docs/vb6-fidelity-oracle/what-a-usercontrols-writeproperties-hands-
 #### Scenario: Unloading the form with loaded elements
 - **WHEN** a program executes Unload Me
 - **THEN** Form_Unload runs before each element's Hide and Terminate, in index order
+
+### Requirement: A running UserControl SHALL read and set the measured members of its own Extender
+
+Bare and UserControl-qualified Extender SHALL identify the same placement after Initialize and support
+the measured reads and assignments below. Unmeasured members, assignments and method calls SHALL
+refuse explicitly as unimplemented
+([#6899](https://github.com/hexide-io/HexIDE/issues/6899)).
+Measured in [VB6 SP6](../../../docs/vb6-fidelity-oracle/a-usercontrols-extender-read-from-inside-it.md).
+
+#### Scenario: Reading the placed control
+- **WHEN** a placed UserControl reads its Extender
+- **THEN** Name, Left, Top, Width, Height, Tag, TabIndex and TabStop read the placement's values in the measured configurations
+- **AND** Parent and Container identify its form or enclosing UserControl
+- **AND** ToolTipText is empty, and HelpContextID, WhatsThisHelpID and DragMode are zero when left at their defaults
+
+#### Scenario: Reading Index
+- **WHEN** the instance is an element of a control array
+- **THEN** the read gives its index
+- **AND** the read on a standalone placement raises 343
+
+#### Scenario: Reading local visibility
+- **WHEN** a visible placement runs ReadProperties while the form is loading
+- **THEN** its Extender.Visible reads True even though the form-side read in Form_Load is False
+- **AND** a hidden element created by Load reads False until shown
+- **AND** Hide during form unload reads False
+
+#### Scenario: Reaching the instance's public members
+- **WHEN** a placed UserControl reads or assigns a public property or reads a public function through Extender
+- **THEN** the matching Property Get, function or Property Let runs on the instance
+- **AND** Extender.Object gives that instance and TypeName gives its class
+- **AND** a missing member raises 438, including Enabled without a public Enabled and Default with DefaultCancel off
+
+#### Scenario: Assigning to the placement from Show
+- **WHEN** Show assigns Left, Top, Width, Height or a String Tag through Extender
+- **THEN** the placement has the new value
+- **AND** a change in Width or Height runs Resize inside the assignment
 
 ### Requirement: Form ambient changes reach placed UserControls
 

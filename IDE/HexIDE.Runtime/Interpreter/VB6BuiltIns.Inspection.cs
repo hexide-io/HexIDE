@@ -19,8 +19,8 @@ public partial class VB6BuiltIns
         d["TypeName"]  = (_, a, _) =>
         {
             var value = a[0];
-            if (value.Value is BuiltinControls.VBUserControl.Extender)
-                throw BuiltinControls.VBUserControl.Extender.Refused("TypeName(Extender)");
+            if (value.Value is BuiltinControls.VBUserControl.Extender extender)
+                return new Vb6Value(extender.ClassName);
             if (value.Type == VT.AutomationUnsignedLong)
                 throw new VBRunTimeException(VBStandardError.VariableUsesATypeNotSupportedInVisualBasic);
             return new Vb6Value(TypeNameOf(value, useProjectControlName: true));

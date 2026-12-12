@@ -33,6 +33,13 @@ internal static class TabOrder
 
     public static int Get(Control c) => KeyboardNavigation.GetTabIndex(c);
 
+    internal static void Append(Control control, FormControls form)
+    {
+        var last = form.All.Where(c => !ReferenceEquals(c, control) && HasTabIndex(c))
+            .Select(Get).Where(index => index < int.MaxValue).DefaultIfEmpty(-1).Max();
+        KeyboardNavigation.SetTabIndex(control, last + 1);
+    }
+
     /// <summary>Move <paramref name="control"/> to <paramref name="place"/> in its form's order.</summary>
     public static void Set(Control control, int place)
     {

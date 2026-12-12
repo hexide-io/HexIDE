@@ -21,23 +21,17 @@ internal static class PlacedUserControlMembers
     internal static VbObject? Instance(Vb6Value receiver) =>
         (receiver.Value as VBUserControl)?.Context?.FormInstance;
 
+    internal static bool IsExtenderName(string name) => ExtenderNames.Contains(name);
+
     private static VbObject? LookupInstance(Vb6Value receiver, string name) =>
-        Instance(receiver) is { } instance && !ExtenderNames.Contains(name) ? instance : null;
+        Instance(receiver) is { } instance && !IsExtenderName(name) ? instance : null;
 
     internal static Vb6Value Resolve(Vb6Value receiver, string name, Access access)
     {
         if (LookupInstance(receiver, name) is not { } instance)
             return receiver;
         var module = instance.ClassDef.PrePass;
-        module.Properties.TryGetValue(name, out var property);
-        var procedure = access switch
-        {
-            Access.Read => module.Procedures.GetValueOrDefault(name) is { IsFunction: true } function ? function : property?.Get,
-            Access.Let => property?.Let,
-            Access.Set => property?.Set,
-            Access.Call => module.Procedures.GetValueOrDefault(name),
-            _ => null,
-        };
+        var procedure = FindProcedure(instance, name, access);
         var isPublic = procedure is null
             ? access != Access.Call && module.PublicVariables.Contains(name)
             : IsPublic(procedure);
@@ -46,6 +40,20 @@ internal static class PlacedUserControlMembers
 
         VBProps.RefuseIfRemoved((VBUserControl)receiver.Value!);
         return Vb6Value.NewObject(instance);
+    }
+
+    internal static ProcedureInfo? FindProcedure(VbObject instance, string name, Access access)
+    {
+        var module = instance.ClassDef.PrePass;
+        module.Properties.TryGetValue(name, out var property);
+        return access switch
+        {
+            Access.Read => module.Procedures.GetValueOrDefault(name) is { IsFunction: true } function ? function : property?.Get,
+            Access.Let => property?.Let,
+            Access.Set => property?.Set,
+            Access.Call => module.Procedures.GetValueOrDefault(name),
+            _ => null,
+        };
     }
 
     internal static bool IsUnexposed(Vb6Value receiver, string name)
@@ -58,5 +66,5 @@ internal static class PlacedUserControlMembers
             && !IsPublic(property?.Get) && !IsPublic(property?.Let) && !IsPublic(property?.Set);
     }
 
-    private static bool IsPublic(ProcedureInfo? procedure) => procedure is { IsPrivate: false, IsFriend: false };
+    internal static bool IsPublic(ProcedureInfo? procedure) => procedure is { IsPrivate: false, IsFriend: false };
 }
