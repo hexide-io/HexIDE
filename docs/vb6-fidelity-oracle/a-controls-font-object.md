@@ -56,6 +56,8 @@ shared with the form until it is set: `form-font-inheritance.md` measured `Comma
 | `"No Such Font"`, `""`, `5` | none | **unchanged**: MS Sans Serif, 8.25 |
 | `Null` | **13** | unchanged |
 
+**Not reproduced on 2026-12-12 (#6816):** on a clone of the oracle VM, with the same MSVBVM60 build, a fresh StdFont read **Arial**, 8.25 after each of `"No Such Font"`, `""` and `5`, from session 0 as here and from the logged-on session. [a-fonts-name-assigned-at-run-time.md](a-fonts-name-assigned-at-run-time.md#what-name-does-to-a-font-thats-bold-italic-larger-or-symbol-charset-and-gdis-font-mapper-as-the-rule-2026-12-12-6816-runs-3-to-5-make-native-and-p-code-sp6) has those rows. What makes the two runs differ wasn't found.
+
 **Size.**
 
 | Assignment | Error | Reads afterwards |
