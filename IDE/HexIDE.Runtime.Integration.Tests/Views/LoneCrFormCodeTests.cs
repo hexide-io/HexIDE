@@ -12,8 +12,9 @@ namespace HexIDE.Runtime.Integration.Tests.Views;
 
 /// <summary>
 /// A form whose code section ends its lines with a lone CR, under a CRLF designer block, builds and runs in VB6 (measured,
-/// the oracle's "A lone CR or LF in VB6 source", #1020). Its code reaches the interpreter as it was read, so F5 runs it
-/// only if the grammar takes a lone CR as a line end (#1426).
+/// the oracle's "A lone CR or LF in VB6 source", #1020). Its lone CRs become CRLF as the code is read, as every line end in
+/// a designer file's code does (#6858), and it runs. Whether the grammar takes a lone CR as a line end is tested in
+/// HexIDE.Runtime.Tests' lone-CR classes (#1426).
 /// </summary>
 public class LoneCrFormCodeTests
 {
@@ -54,7 +55,8 @@ public class LoneCrFormCodeTests
             VBWindowContext.CompileError -= OnCompileError;
         }
 
-        form.Code.Should().Contain("\r    x = 1\r", "the code section is kept as it was read");
+        form.Code.Should().Contain("\r\n    x = 1\r\n", "the code's lone CRs become CRLF as it is read (#6858)");
+        form.Code.Replace("\r\n", "").Should().NotContain("\r", "no lone CR is left in the model's code");
         errors.Should().BeEmpty();
         printed.Should().Equal(" 11 ");
     }

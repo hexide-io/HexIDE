@@ -11,6 +11,7 @@ using HexIDE.Localization;
 using HexIDE.Lsp;
 using HexIDE.Projects;
 using HexIDE.Runtime.ProjectElements;
+using HexIDE.Runtime.Serialization;
 using HexIDE.Sidecar;
 
 namespace HexIDE.Tests.Projects;
@@ -131,6 +132,36 @@ public class DesignerHalfSaveTests : IDisposable
         asked.Should().ContainSingle("the second save has the file the first chose");
         File.ReadAllText(written).Should().Contain("Public Sub Added()");
         Directory.GetFiles(dir).Should().ContainSingle();
+    }
+
+    // #6858: a loaded form uses CRLF in the model and is clean against its render at load.
+    [Theory]
+    [InlineData("\r\n")]
+    [InlineData("\n")]
+    public async Task Opening_a_form_leaves_it_unedited_and_saving_writes_CRLF(string lineEnding)
+    {
+        const string header = "VERSION 5.00\r\nBegin VB.Form Form1 \r\n"
+            + "   Caption         =   \"Form1\"\r\n"
+            + "   ClientHeight    =   3000\r\n   ClientLeft      =   60\r\n   ClientTop       =   345\r\n   ClientWidth     =   4500\r\n"
+            + "   LinkTopic       =   \"Form1\"\r\n   ScaleHeight     =   3000\r\n   ScaleWidth      =   4500\r\n"
+            + "   StartUpPosition =   3  'Windows Default\r\nEnd\r\n";
+        const string code = "Attribute VB_Name = \"Form1\"\r\nOption Explicit\r\n";
+        var path = Path.Join(dir, "Form1.frm");
+        var vbp = Path.Join(dir, "Project1.vbp");
+        File.WriteAllText(path, (header + code).ReplaceLineEndings(lineEnding));
+        File.WriteAllText(vbp, "Type=Exe\r\nForm=Form1.frm\r\nStartup=\"Form1\"\r\nName=\"Project1\"\r\n");
+        var svc = MakeService();
+
+        await svc.OpenProject(vbp);
+
+        var form = loaded.Single().Forms.Single();
+        svc.HasUnsavedChanges(form).Should().BeFalse();
+        form.Code.Should().Be(code);
+        if (lineEnding == "\r\n")
+            new Vb6ProjectFileFormat().RenderForm(form, "Form1.frm").Text.Should().Be(File.ReadAllText(path));
+
+        (await svc.SaveForm(form, saveAs: false, interactive: false)).Should().BeTrue();
+        File.ReadAllBytes(path).Should().Equal(System.Text.Encoding.ASCII.GetBytes(header + code));
     }
 
     // #1661: Control rows measured in docs/vb6-fidelity-oracle/a-usercontrols-and-a-propertypages-own-events.md.

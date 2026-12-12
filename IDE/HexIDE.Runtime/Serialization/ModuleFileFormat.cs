@@ -210,11 +210,11 @@ public static class ModuleFileFormat
         if (!HandlesHeader(kind) || string.IsNullOrEmpty(fileContent))
             return ("", fileContent);
 
-        var lines = SourceLines.Split(fileContent);
+        var lines = Vb6LineEndings.ToCrLf(fileContent).Split("\r\n");
 
         var name = FormCodeText.VbNameLine(fileContent, moduleLevel: true);
         if (name is null)
-            return SplitLeadingHeader(fileContent, kind);
+            return SplitLeadingHeader(fileContent, kind, lines);
 
         var selected = new bool[lines.Length];
         var version = -1;
@@ -265,7 +265,7 @@ public static class ModuleFileFormat
                 for (var i = 0; i < lines.Length; i++)
                     if ((i < from || i >= to) && IsModuleAttribute(lines[i])
                         && FormCodeText.VbNameValue(lines[i].AsSpan().Trim()) is null)
-                        return SplitLeadingHeader(fileContent, kind); // separated class attributes are unmeasured
+                        return SplitLeadingHeader(fileContent, kind, lines); // separated class attributes are unmeasured
             for (var i = from; i < to; i++) selected[i] = true;
         }
 
@@ -279,7 +279,7 @@ public static class ModuleFileFormat
         }
         // Moving an unterminated final header line would join it to the body. Its save bytes are unmeasured.
         if (header.Length > 0 && body.Length > 0 && !SourceLines.IsLineEnd(header[^1]))
-            return SplitLeadingHeader(fileContent, kind);
+            return SplitLeadingHeader(fileContent, kind, lines);
         var map = new int[lines.Length];
         var next = 0;
         for (var i = 0; i < lines.Length; i++)
@@ -293,7 +293,7 @@ public static class ModuleFileFormat
         if (moved)
         {
             lineMap = map;
-            oldHeaderLines = SourceLines.Count(SplitLeadingHeader(fileContent, kind).Header);
+            oldHeaderLines = SourceLines.Count(SplitLeadingHeader(fileContent, kind, lines).Header);
         }
         return (header.ToString(), body.ToString());
     }
@@ -306,13 +306,8 @@ public static class ModuleFileFormat
         return equals >= 0 && text[..equals].IndexOf('.') < 0;
     }
 
-    private static (string Header, string Body) SplitLeadingHeader(string fileContent, ModuleKind kind)
+    private static (string Header, string Body) SplitLeadingHeader(string fileContent, ModuleKind kind, string[] lines)
     {
-        if (!HandlesHeader(kind) || string.IsNullOrEmpty(fileContent))
-            return ("", fileContent);
-
-        var lines = SourceLines.Split(fileContent);
-
         // Blank lines above the header belong to it, so the header is found below them and written back with them
         // (#472). Recognition used to test line 0 alone, so one blank line left the whole file in the body, and the
         // next save put a second header in front of it.

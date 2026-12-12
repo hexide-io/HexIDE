@@ -283,7 +283,8 @@ public class ProjectSerializer
             writer.WriteLine(line);
 
         // Append the extension tail (third-party [SectionName]...EOF content)
-        var extensionTail = ProjectEncodingRecords.Write(project.ExtensionTail, encodingPaths, project.VbaBitness, ProjectTargets.Of(project));
+        var extensionTail = ProjectEncodingRecords.Write(Vb6LineEndings.ToCrLf(project.ExtensionTail ?? ""),
+            encodingPaths, project.VbaBitness, ProjectTargets.Of(project));
         if (!string.IsNullOrEmpty(extensionTail))
         {
             writer.WriteLine();
