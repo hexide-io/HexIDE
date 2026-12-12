@@ -177,3 +177,59 @@ built them. That run kept five shapes as they were, none of them measured:
 - **The callee is the whole dotted name before the space,** however many dots it has, and whether it names a module, a
   project and module, or an object's method.
 - **Without a `With`,** a leading `.` is refused at compile time.
+
+## A With-relative chain as the first thing Print prints (2026-12-12, #6921, `/make`, native and p-code, SP6)
+
+**The question.** The sections above measured the space before a With-relative chain as the start of a call's argument.
+#6921 asks the same of `Print`. Inside `With p`, HexIDE's interpreter stopped on `Debug.Print .In1.X` with "Method or
+data member not found", reading `.In1` as more of `Debug.Print`, while `y = .In1.X` read the field.
+
+**The probe.**
+- **Build:** VB6 SP6 (VB6.EXE 6.00.9782), `/make`, native code and p-code, on a clone of the oracle VM. Each row is a
+  project of its own, and each EXE that built ran in the guest's session 0.
+- **`Module1`** declares `Public Type Inner`, with `X As Long`, and `Public Type Pt`, with `In1 As Inner` and
+  `Arr(1 To 2) As Inner`.
+- **`Sub Main`** sets `p.In1.X` and `p.Arr(2).X` to 7, then runs the row's statement inside `With p`, unless the row
+  says there's no `With`.
+- **A compiled program drops `Debug.Print`,** so for those rows the build is the answer. The two rows with no `With`
+  tell the readings apart: "Invalid or unqualified reference" is the error for a With-relative reference with no `With`.
+- **The PictureBox rows** use a form whose `Picture1` has `AutoRedraw` on. Inside `With p`, `Form_Load` prints the
+  row's chain with a trailing `;`, reads `Picture1.CurrentX` and clears it. It then prints `7&;`, or `8&;` for the
+  `+ 1` rows, and reads `CurrentX` again.
+- **Rows h and i,** both with no space after `Print`, were added after the first run. The second run rebuilt every
+  row, and the first run's rows gave the same answers again.
+
+**Every row gave the same answer in native code and p-code, in both runs.**
+
+| Statement | vb6.exe |
+|---|---|
+| `Debug.Print .In1.X` | builds, and runs |
+| `Debug.Print .In1.X + 0` | builds, and runs |
+| `Debug.Print .Arr(2).X` | builds, and runs |
+| `Debug.Print .In1.X; .Arr(2).X` | builds, and runs |
+| `Debug.Print.In1.X`, with no space after `Print` | builds, and runs |
+| `Debug.Print .In1.X`, with no `With` | **Compile error: "Invalid or unqualified reference"** |
+| `Debug.Print.In1.X`, with no `With` | **Compile error: "Invalid or unqualified reference"** |
+
+| Inside `With p` | `CurrentX` after it | `CurrentX` after `7&;` or `8&;` |
+|---|---|---|
+| `Picture1.Print .In1.X;` | 180 | 180, after `7&;` |
+| `Picture1.Print .Arr(2).X + 1;` | 180 | 180, after `8&;` |
+| `Picture1.Print.In1.X;` | 180 | 180, after `7&;` |
+| `Picture1.Print.Arr(2).X + 1;` | 180 | 180, after `8&;` |
+
+**So VB6 reads everything after `Print` as its output list,** with or without a space after `Print`. A chain that
+starts with a dot there is a With-relative item, and without a `With` it's refused at compile time.
+
+**What was expected, and wasn't so.** `Debug.Print.In1.X`, with no space, was planned as a control that would read
+`.In1` as a member of `Debug.Print` and fail to build. It built, and without a `With` it gave the same error as the
+spaced form.
+
+**What the PictureBox rows show, and what they don't.** The chain printed exactly as wide as the Long it holds, so
+`Picture1.Print` took it as its item. In that font, though, `7` and `8` are equally wide, so the width can't tell
+which digit was printed.
+
+**Not measured:**
+- the `Print` method of a form, of the `Printer`, or of an object from a type library;
+- `Print #` to a file;
+- what the IDE's Immediate window shows for these rows.
