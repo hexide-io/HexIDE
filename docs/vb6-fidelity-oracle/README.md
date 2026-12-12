@@ -585,6 +585,7 @@ added afterwards.
 - [Custom events — `Event` / `RaiseEvent` / `WithEvents` (interpreter-advanced Phase 5)](custom-events--event--raiseevent--withevents.md#custom-events--event--raiseevent--withevents-interpreter-advanced-phase-5)
 - [`End` fires no `Class_Terminate` (interpreter-debugger reset)](end-fires-no-class_terminate.md#end-fires-no-class_terminate-interpreter-debugger-reset)
 - [When a Sub Main program returns: the order objects terminate in (2026-11-16, #1490)](end-fires-no-class_terminate.md#when-a-sub-main-program-returns-the-order-objects-terminate-in-2026-11-16-1490)
+- [Closing the IDE with a program running ends the program as `End` does (2026-12-12, #5665)](end-fires-no-class_terminate.md#closing-the-ide-with-a-program-running-ends-the-program-as-end-does-2026-12-12-5665)
 - [Relational comparison + `ChDir`/`ChDrive` (2026-08-03 gap-audit fixes)](relational-comparison--chdirchdrive.md#relational-comparison--chdirchdrive-2026-08-03-gap-audit-fixes)
 - [ChDrive, ChDir and CurDir on two drives (2026-12-07, #6424, `/make`, native and p-code, SP6)](chdrive-chdir-and-curdir-on-two-drives.md#chdrive-chdir-and-curdir-on-two-drives-2026-12-07-6424-make-native-and-p-code-sp6)
 - [Control arrays (2026-08-10)](control-arrays.md#control-arrays-2026-08-10)

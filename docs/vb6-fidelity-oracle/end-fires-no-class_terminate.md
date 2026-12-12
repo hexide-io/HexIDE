@@ -54,3 +54,48 @@ holds (#1490). In what order?
 - **What isn't a candidate rule:** reverse order of assignment into the variables. `Module1.x` was made first but stored last, and it terminated last.
 
 Built native and p-code, each with the modules in both listing orders. All four runs ended identically.
+
+### Closing the IDE with a program running ends the program as `End` does (2026-12-12, #5665)
+
+**The question.** In VB6's IDE, with a program running, what happens to the program when the IDE closes, through File >
+Exit or through the main window's close box? #5665 needs this: HexIDE hides its window there and leaves the program
+running.
+- Does VB6 ask before ending the program?
+- Does a Cancel keep the program running?
+- Do the program's forms get `QueryUnload` and `Unload`, as when a form is closed, or nothing, as with `End`?
+
+**The probe.**
+- **The program:** a Standard EXE whose only form, captioned `Probe5665`, logs `Load`, `QueryUnload` with its
+  `UnloadMode`, `Unload` and `Terminate`. Each line is written by opening, appending and closing `events.txt` beside
+  the project.
+- **The run:** F5 in the IDE, so p-code, then an action.
+- **Readback:** the IDE's windows, any dialog's text and buttons, whether `vb6.exe` was still running afterwards, and
+  its exit code.
+- **The version:** real `vb6.exe` 6.00.9782 (SP6) on Windows 10.
+
+| Row | Action, with the program running | The IDE | `events.txt` |
+|---|---|---|---|
+| Control | The program's form closed by its own close box | Back to `[design]` | `Load`, `QueryUnload 0`, `Unload`, `Terminate` |
+| 1 | File > Exit, no unsaved changes | Exited at once, code 0, no dialog | `Load` |
+| 2 | The main window's close box, no unsaved changes | Exited at once, code 0, no dialog | `Load` |
+| 3 | File > Exit, with `Cancel = True` in `QueryUnload` | Exited at once, code 0, no dialog | `Load` |
+| 4 | File > Exit with an unsaved edit, then Cancel | Program ended, then `Save changes to the following files?` (Yes, No, Cancel); Cancel left the IDE in `[design]` | `Load` |
+| 5 | File > Exit with an unsaved edit, then No | As row 4, then exited, code 0 | `Load` |
+
+**What it shows:**
+- **Closing the IDE ends the program as `End` does,** with no `QueryUnload`, `Unload` or `Terminate`. The control row
+  shows the log does record an unload when one happens.
+- **VB6 doesn't ask before ending the program.** Row 3 rules out a quieter reading, that the program was unloaded and
+  could refuse: `QueryUnload` never ran, so its `Cancel` never mattered.
+- **The only prompt is the save prompt, and the program has already ended when it shows.** In rows 4 and 5 the IDE's
+  title already read `[design]`, and the program's form was gone, while the dialog was up.
+- **So Cancel there keeps the IDE, not the program.**
+
+**What was overturned.** The obvious guess, and ours, was that closing the IDE unloads the program's forms, with
+`QueryUnload` able to cancel it, as Windows ending a session does. It doesn't.
+
+**Not measured:**
+- a class instance's `Class_Terminate` (the probe has no class);
+- the IDE closed while the program is in break mode;
+- more than one form;
+- Yes at the save prompt.
