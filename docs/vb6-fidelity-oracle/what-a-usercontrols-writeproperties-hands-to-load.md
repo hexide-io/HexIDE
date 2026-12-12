@@ -151,5 +151,13 @@ Native code and p-code logged every row identically.
 - **`Set UserControl.Font = f` keeps the reference it's given:** afterwards `UserControl.Font Is f`. This was measured
   only on the copy from the bag.
 
-**Not measured:** whether the copy is taken at the write or at the read. A change the template's WriteProperties makes
-to an object after writing it would tell the two apart.
+**The copy is taken at the write.** A second build changed each object after writing it, still inside the template's
+WriteProperties: the StdFont `"F"` to Courier New with Bold False, and the template's `UserControl.Font`, written as
+`"UF"`, to Bold True and Size 20. Native code and p-code logged the same:
+
+| Read in the new element | As written | As changed after the write | Read |
+|---|---|---|---|
+| `"F"` | Arial, 12, Bold True | Courier New, Bold False | Arial, 12, Bold True |
+| `"UF"` | Arial, 12, Bold False | Size 20, Bold True | Arial, 12, Bold False |
+
+So what the new element reads is each object as it stood when it was written.
