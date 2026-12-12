@@ -393,6 +393,13 @@ form (#924).
 - **WHEN** it is opened in the designer
 - **THEN** the area its controls are placed in is 640 by 480 pixels, and the frame is drawn around it
 
+#### Scenario: The form caption is wider than its title bar
+- **GIVEN** a framed form whose caption exceeds the space in the title bar
+- **WHEN** the designer draws the form
+- **THEN** the frame width follows the client width, and the caption ends with an ellipsis before the caption buttons
+
+The running form's title bar was observed on Windows in [#6764](https://github.com/hexide-io/HexIDE/issues/6764).
+
 #### Scenario: Resizing the form by its frame
 - **WHEN** the frame's corner handle is dragged 40 pixels right and 20 down from a 640 by 480 client
 - **THEN** the form is saved with a client of 680 by 500 pixels

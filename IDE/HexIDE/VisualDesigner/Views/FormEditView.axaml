@@ -197,7 +197,8 @@
                         </Style>
                     </ClassicBorderDecorator.Styles>
                     <DockPanel>
-                        <Panel DockPanel.Dock="Top" Height="22" Margin="0,0,0,1" IsVisible="{CompiledBinding HasDesignerFrame}">
+                        <Panel DockPanel.Dock="Top" Height="22" Margin="0,0,0,1"
+                               MaxWidth="{CompiledBinding #FormClient.Width}" IsVisible="{CompiledBinding HasDesignerFrame}">
                             <Border IsHitTestVisible="False" Name="PART_FormTitleBar"
                                     Background="{DynamicResource ActiveTitleBarBrush}" />
 
@@ -221,6 +222,7 @@
 
                                 <TextBlock
                                     Text="{CompiledBinding Form.Caption}"
+                                    TextTrimming="CharacterEllipsis"
                                     VerticalAlignment="Center"
                                     HorizontalAlignment="Stretch"
                                     TextOptions.TextRenderingMode="Alias"
