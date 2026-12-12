@@ -47,6 +47,10 @@ read back, then shown and screenshotted.
 | `FontName = "NoSuchFont123"` | **380**, "Invalid property value"; FontName stays `Arial` | |
 | `FontName = ""` | 380; FontName stays `Arial` | |
 
+**Not reproduced on 2026-12-12 (#6816):** on the oracle VM and on a clone of it, `Font.Name = "Wingdings"` on an
+Arial Label whose .frm sets Charset 0 read **Wingdings, Charset 2**, native and p-code. [a-fonts-name-assigned-at-run-time.md](a-fonts-name-assigned-at-run-time.md#name-on-a-font-whose-charset-came-from-the-frm-or-was-set-on-two-guests-2026-12-12-6816-run-6-make-native-and-p-code-sp6)
+has those rows. What made the 10-17 run differ wasn't found, and the row above stands.
+
 FontName picks the font's own charset, 2 for Wingdings and 0 for Arial. `Font.Name` doesn't. Wingdings at Charset 0
 isn't Wingdings at all: GDI picks another face, and the name then reads back as that face. Two obvious guesses are
 wrong here: that `Font.Name` and FontName are the same assignment, and that an assignment raising no error took
