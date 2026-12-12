@@ -10,7 +10,7 @@
 
 - [ ] 2.1 `--automation` and the setting "Start automation when HexIDE starts" (off), in `ServerOptions` and
       `docs/command-line.md`. The setting is localised in every shipped pack.
-- [ ] 2.2 The automation grant: deny by default, first-party key plus `hexide.automation`, or Debug's composed copy, and only
+- [x] 2.2 The automation grant: deny by default, first-party key plus `hexide.automation`, or Debug's composed copy, and only
       in an opted-in launch. Revoked by Stop. Capability tests: a third-party, a developer-unsigned, and a first-party package
       with another id are each refused and logged.
 - [ ] 2.3 `AutomationServerStatus` and its status-bar section leave `#if DEBUG`, with a core Stop command and localised strings.
