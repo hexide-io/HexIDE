@@ -51,8 +51,9 @@ public class UnfaithfulSaveGateTests : IDisposable
         var module = loaded.Single().Modules.Single();
         module.OriginalHeader.Should().BeEmpty();
         module.Code.Should().Be(text);
-        warningsShown.Should().Be(1);
+        warningsShown.Should().Be(0);
         (await svc.SaveModule(module, saveAs: true)).Should().BeFalse();
+        warningsShown.Should().Be(1);
         await lastWindowManager!.DidNotReceive().SaveFilePickerAsync(Arg.Any<FilePickerSaveOptions>(), Arg.Any<string?>());
     }
 
@@ -157,16 +158,24 @@ public class UnfaithfulSaveGateTests : IDisposable
             "a form HexIDE cannot reproduce must not be rewritten");
     }
 
-    [Fact]
-    public async Task The_developer_is_told_the_form_was_not_saved()
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task A_project_save_reports_an_unfaithful_form_only_if_edited(bool edited)
     {
         // Silence would be the worst outcome: the file is protected but the user believes it was written.
         var svc = MakeService();
         await svc.OpenProject(Stage(NestedContainerForm));
+        var project = loaded.Single();
+        var form = project.Forms.Single();
+        form.CanSaveFaithfully.Should().BeFalse();
+        if (edited)
+            form.UpdateCode(form.Code + "' edited\r\n");
 
-        await svc.SaveProject(loaded.Single(), saveAs: false);
+        await svc.SaveProject(project, saveAs: false);
 
-        warningsShown.Should().Be(1);
+        warningsShown.Should().Be(edited ? 1 : 0);
+        svc.HasUnsavedChanges(form).Should().Be(edited);
     }
 
     [Fact]
@@ -265,6 +274,8 @@ public class UnfaithfulSaveGateTests : IDisposable
         // reason itself was a hardcoded literal that appeared untranslated in every language.
         var svc = MakeService();
         await svc.OpenProject(Stage(NestedContainerForm));
+        var form = loaded.Single().Forms.Single();
+        form.UpdateCode(form.Code + "' edited\r\n");
 
         await svc.SaveProject(loaded.Single(), saveAs: false);
 
@@ -283,6 +294,8 @@ public class UnfaithfulSaveGateTests : IDisposable
 
         var svc = MakeService();
         await svc.OpenProject(Path.Join(dir, "Test.vbp"));
+        foreach (var form in loaded.Single().Forms)
+            form.UpdateCode(form.Code + "' edited\r\n");
         await svc.SaveProject(loaded.Single(), saveAs: false);
 
         requestedKeys.Should().Contain("Str.Dialog.UnfaithfulSave.Body.Many");
@@ -300,6 +313,8 @@ public class UnfaithfulSaveGateTests : IDisposable
 
         var svc = MakeService();
         await svc.OpenProject(vbp);
+        foreach (var form in loaded.Single().Forms)
+            form.UpdateCode(form.Code + "' edited\r\n");
         await svc.SaveProject(loaded.Single(), saveAs: false);
 
         warningsShown.Should().Be(1);
@@ -384,7 +399,7 @@ public class UnfaithfulSaveGateTests : IDisposable
 
         await svc.SaveProject(project, saveAs: false);
 
-        warningsShown.Should().Be(2, "the batch reports its own refusal once — not that one plus the earlier one twice");
+        warningsShown.Should().Be(1, "the project save left the unchanged form on disk");
     }
 
     [Fact]
@@ -503,21 +518,23 @@ public class UnfaithfulSaveGateTests : IDisposable
     // open. Whether a document could be written used to be decided only before an operation's later
     // pickers, so it could pass the gate, become one HexIDE cannot reproduce, and be written all the same.
 
-    [Fact]
-    public async Task A_UserControl_that_becomes_unfaithful_while_the_project_picker_is_open_is_not_written()
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task A_UserControl_that_becomes_unfaithful_while_the_project_picker_is_open_is_not_written(bool edited)
     {
         var svc = MakeService();
         await svc.OpenProject(StageUserControl(FlatUserControl));
         var project = loaded.Single();
         var control = project.Modules.Single();
         var ctlPath = Path.Join(dir, "UserControl1.ctl");
-        var elsewhere = Path.Join(dir, "elsewhere");
-        Directory.CreateDirectory(elsewhere);
         lastWindowManager!.SaveFilePickerAsync(Arg.Any<FilePickerSaveOptions>(), Arg.Any<string?>()).Returns(async _ =>
         {
             File.WriteAllText(ctlPath, NestedContainerUserControl);
             await svc.ReloadModuleFromDisk(control);
-            return (string?)Path.Join(elsewhere, "Test.vbp");
+            if (edited)
+                control.UpdateCode(control.Code + "' edited\r\n");
+            return (string?)Path.Join(dir, "Copy.vbp");
         });
 
         await svc.SaveProject(project, saveAs: true);
@@ -525,7 +542,7 @@ public class UnfaithfulSaveGateTests : IDisposable
         control.FormPart!.CanSaveFaithfully.Should().BeFalse("the premise: the reload adopted what is now on disk");
         (await File.ReadAllTextAsync(ctlPath, TestContext.Current.CancellationToken)).Should().Be(
             NestedContainerUserControl, "a .ctl HexIDE cannot reproduce is not rewritten");
-        warningsShown.Should().Be(1, "and the developer is told");
+        warningsShown.Should().Be(edited ? 1 : 0);
     }
 
     [Fact]

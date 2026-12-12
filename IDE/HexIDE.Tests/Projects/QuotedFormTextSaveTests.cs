@@ -192,6 +192,7 @@ public sealed class QuotedFormTextSaveTests : IDisposable
     {
         var lsp = Substitute.For<ILspClient>();
         var (service, project, form) = await Open(lsp: lsp);
+        EditCaption(form, "Before save");
         var announced = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
         var resume = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
         lsp.DidCreateFilesAsync(Arg.Any<string[]>(), Arg.Any<CancellationToken>()).Returns(_ =>
@@ -216,7 +217,7 @@ public sealed class QuotedFormTextSaveTests : IDisposable
         await saving;
 
         var savedForm = Path.Join(saveToDirectory ? target : directory, "Form1.frm");
-        File.ReadAllText(savedForm).Should().Contain("Caption         =   \"Before\"");
+        File.ReadAllText(savedForm).Should().Contain("Caption         =   \"Before save\"");
         service.HasUnsavedChanges(form).Should().BeTrue();
         var files = SnapshotProject();
         Func<Task> nextSave = () => service.SaveProject(project, false);

@@ -33,6 +33,42 @@ public class ProjectSmokeServiceTests : IDisposable
         result.Failed.Should().BeFalse();
     }
 
+    [Fact]
+    public async Task The_smoke_save_reports_a_form_normalisation_and_preserves_module_qualifiers()
+    {
+        var path = Write("Test.vbp", "Type=Exe\r\nForm=Form1.frm\r\nModule=Helpers; Helpers.bas\r\n"
+            + "Startup=\"Form1\"\r\nName=\"Test\"\r\n");
+        // A sizable form with a missing client dimension writes the default rectangle (docs/serialization-outcomes.md).
+        Write("Form1.frm", "VERSION 5.00\r\nBegin VB.Form Form1\r\n   Caption = \"Form1\"\r\n"
+            + "   ClientLeft = 60\r\n   ClientTop = 345\r\n   ClientWidth = 4560\r\n"
+            + "End\r\nAttribute VB_Name = \"Form1\"\r\n");
+        Write("Helpers.bas", "Attribute VB_Name = \"Helpers\"\r\nPublic Sub Total()\r\n"
+            + "Attribute Gone.VB_Description = \"A stale qualifier\"\r\nEnd Sub\r\n");
+        var before = Originals();
+        var oldWriteTime = new DateTime(2000, 1, 1, 0, 0, 0, DateTimeKind.Utc);
+        var moduleWriteTime = oldWriteTime;
+
+        var result = await ProjectSmokeHarness.Check(root, path, async (copied, copy) =>
+        {
+            var module = Path.Join(copy, "Helpers.bas");
+            File.SetLastWriteTimeUtc(module, oldWriteTime);
+            var save = await ProjectSmokeService.OpenInCopy(copied, copy);
+            return async () =>
+            {
+                var refusal = await save();
+                moduleWriteTime = File.GetLastWriteTimeUtc(module);
+                return refusal;
+            };
+        });
+
+        result.Crash.Should().BeNull();
+        result.Opened.Should().BeTrue();
+        result.Save.Should().Be("different");
+        result.Differences.Should().Equal("Form1.frm");
+        moduleWriteTime.Should().BeAfter(oldWriteTime);
+        Originals().Should().BeEquivalentTo(before);
+    }
+
     // A member in a sibling folder, a common VB6 layout, resolves inside the copied corpus root, so the save runs there.
     // Only the project's own directory counted before, and the project was refused unsaved (#5845).
     [Fact]

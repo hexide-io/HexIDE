@@ -99,7 +99,8 @@ internal static class ProjectSmokeService
             var reasons = project.Forms.Concat(project.Modules.Where(module => module.FormPart is not null)
                 .Select(module => module.FormPart!)).Where(form => !form.CanSaveFaithfully)
                 .Select(form => form.Name + ": " + form.UnfaithfulSaveReason).ToArray();
-            await service.SaveProject(project, saveAs: false);
+            // Exercise the writer for every member in the copy, with the project save's qualifier rules (#6711).
+            await service.SaveProject(project, saveAs: false, writeUnchangedMembers: true);
             return messages.Count == 0 ? null : "refused: " + string.Join("; ", reasons.Concat(messages));
         };
     }

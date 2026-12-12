@@ -123,7 +123,7 @@ public sealed class HeldOuterLineFormSaveTests : IDisposable
     [InlineData("project")]
     [InlineData("form")]
     [InlineData("save-as")]
-    public async Task Untouched_save_writes_the_whole_form_as_read(string save)
+    public async Task Untouched_form_keeps_its_bytes_and_its_own_save_writes_them(string save)
     {
         var (service, project, form) = await Open();
         var (_, original, time) = Snapshot(FormPath);
@@ -138,7 +138,10 @@ public sealed class HeldOuterLineFormSaveTests : IDisposable
         else
             (await service.SaveForm(form, saveAs: save == "save-as")).Should().BeTrue();
 
-        File.GetLastWriteTimeUtc(destination).Should().BeAfter(time);
+        if (save == "project")
+            File.GetLastWriteTimeUtc(destination).Should().Be(time);
+        else
+            File.GetLastWriteTimeUtc(destination).Should().BeAfter(time);
         File.ReadAllBytes(destination).Should().Equal(original);
     }
 
@@ -224,7 +227,7 @@ public sealed class HeldOuterLineFormSaveTests : IDisposable
 
         await service.SaveProject(project, false);
 
-        File.GetLastWriteTimeUtc(FormPath).Should().BeAfter(time);
+        File.GetLastWriteTimeUtc(FormPath).Should().Be(time);
         File.ReadAllBytes(FormPath).Should().Equal(original);
     }
 
@@ -265,7 +268,10 @@ public sealed class HeldOuterLineFormSaveTests : IDisposable
         (await service.ReloadFormFromDisk(form)).Should().BeTrue();
         await service.SaveProject(project, false);
 
-        File.GetLastWriteTimeUtc(FormPath).Should().BeAfter(time);
+        File.GetLastWriteTimeUtc(FormPath).Should().Be(time);
+        File.ReadAllBytes(FormPath).Should().Equal(original);
+
+        (await service.SaveForm(form, false)).Should().BeTrue();
         File.ReadAllBytes(FormPath).Should().Equal(original);
     }
 }

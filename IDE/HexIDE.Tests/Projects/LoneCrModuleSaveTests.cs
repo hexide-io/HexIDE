@@ -64,7 +64,7 @@ public class LoneCrModuleSaveTests : IDisposable
     [Theory]
     [InlineData("\r")]
     [InlineData("\n")]
-    public async Task A_module_whose_lines_end_alone_keeps_its_code_through_Save_Project(string eol)
+    public async Task A_module_whose_lines_end_alone_keeps_its_code_through_its_own_Save(string eol)
     {
         var lines = new[]
         {
@@ -86,7 +86,7 @@ public class LoneCrModuleSaveTests : IDisposable
         var module = loaded.Single().Modules.Single();
         module.Code.Should().Contain("Public Function Twice", "the code is the module's, not part of its header");
 
-        await svc.SaveProject(loaded.Single(), saveAs: false);
+        (await svc.SaveModule(module, saveAs: false)).Should().BeTrue();
 
         (await File.ReadAllTextAsync(bas, TestContext.Current.CancellationToken)).Should().Be(string.Join("\r\n", lines) + "\r\n",
             "every line is written back, each ending CRLF as the header split joins them");
