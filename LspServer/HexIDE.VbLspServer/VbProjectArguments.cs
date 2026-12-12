@@ -47,8 +47,15 @@ internal sealed class VbProjectArguments
     {
         var document = FullPathByText(documentPath);
         var folder = Path.GetDirectoryName(document);
+        // The share the document is on, if any: the IDE opened its project from there, so that host has been reached.
+        var share = HexIDE.IO.LocalPath.ShareOf(folder);
         for (var level = 0; level <= Levels && folder is not null; level++, folder = Path.GetDirectoryName(folder))
         {
+            // Judged by the walk before it is listed (#6906). A document's folder that became a link to a share after its
+            // project loaded was listed on every edit, and listing it contacted that host with the user's credentials. A
+            // folder above the link is still searched, and listing it doesn't follow the link.
+            if (!HexIDE.IO.LocalPath.IsLocalOrOn(folder, share))
+                continue;
             IReadOnlyDictionary<string, short>? found = null;
             var listed = 0;
             var agree = true;

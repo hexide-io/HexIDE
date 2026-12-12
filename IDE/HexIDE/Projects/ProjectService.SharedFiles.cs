@@ -36,7 +36,11 @@ public partial class ProjectService
     /// <summary>Every loaded copy of a member file, using normalized host paths rather than .vbp spellings.</summary>
     private List<object> SharedCopies(string path) => projectManager.LoadedProjects
         .SelectMany(project => project.Forms.Cast<object>().Concat(project.Modules))
-        .Where(member => MemberPath(member) is { } memberPath && HostFilePath.Equals(memberPath, path))
+        // Compared as IsItsOwnFile compares: by text, expanding short names only where the walk keeps a path on this
+        // computer. HostFilePath.Equals makes both full with GetFullPath, which expands a short name through any link on
+        // the way: a member folder that became a link to a share after load contacted that host on save, from the very
+        // check that refuses it (RefuseNotLocal, through MemberDirty and IsDirty) (#6906).
+        .Where(member => MemberPath(member) is { } memberPath && IsItsOwnFile(memberPath, path))
         .ToList();
 
     // A project's own file too, which a group save judges against the group file's folder (#5983). Every answer comes from
@@ -125,7 +129,11 @@ public partial class ProjectService
     private async Task ResolveSharedSaves(List<Destination> destinations, bool interactive)
     {
         foreach (var group in destinations.Where(d => d.Document is FormDefinition or ModuleDefinition)
-                     .GroupBy(d => Path.GetFullPath(d.Path), HostFilePath.Comparer).ToArray())
+                     // By text, expanding short names only where the walk keeps the path on this computer or on the share the
+                     // project's own folder is on, never a share the path names itself. GetFullPath expanded a short name
+                     // through a member folder that had become a link to a share since load, and contacted that host (#6906).
+                     .GroupBy(d => LocalPath.Comparable(d.Path, LocalPath.ShareOf(ChosenFilesDirectory(MemberProject(d.Document)))),
+                         HostFilePath.Comparer).ToArray())
         {
             var candidates = group.ToList();
             if (candidates.Count < 2 && !SharedCopies(group.Key).Any(member => !ReferenceEquals(member, candidates[0].Document)))

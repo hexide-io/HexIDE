@@ -112,6 +112,25 @@ public static class LocalPath
     }
 
     /// <summary>
+    /// <see cref="Path.GetRelativePath"/> where both paths may be expanded (<see cref="MayExpand"/>), and
+    /// <see cref="RelativePath"/>, by text, otherwise (#6906). Both expand or neither does: one side expanded and the other
+    /// not would set two spellings of one folder against each other, and a member could come out as
+    /// <c>..\..\PROGRA~1\...</c>.
+    /// </summary>
+    public static string RelativePathIfLocal(string relativeTo, string path, string? share = null) =>
+        MayExpand(relativeTo, share) && MayExpand(path, share)
+            ? Path.GetRelativePath(relativeTo, path)
+            : RelativePath(relativeTo, path);
+
+    /// <summary>
+    /// Whether GetFullPath may be given <paramref name="path"/>: off Windows, or with no <c>~</c>, it reads nothing; otherwise
+    /// it expands each short name by reading the file system through any link on the way, so only once the walk keeps the
+    /// path on this computer or on <paramref name="share"/> (#6906).
+    /// </summary>
+    public static bool MayExpand(string path, string? share = null) =>
+        !OperatingSystem.IsWindows() || !path.Contains('~') || Follow(FullPath(path), share) is { Stays: true };
+
+    /// <summary>
     /// <paramref name="full"/>, a full path made by <see cref="FullPath"/>, with its short names expanded once the walk keeps
     /// it on this computer or on <paramref name="share"/>, so that two spellings of one file compare as one (#6120). A path
     /// that leads anywhere else, or that can't be followed, comes back as given: nothing past the step that left is touched.
