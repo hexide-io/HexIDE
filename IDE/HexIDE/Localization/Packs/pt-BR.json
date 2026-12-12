@@ -297,6 +297,11 @@
     "Str.Dialog.ProcedureAttributes.DataBinding": "Vinculação de dados",
     "Str.Dialog.ProcedureAttributes.DataBound": "A propriedade está vincu_lada aos dados",
     "Str.Dialog.ProcedureAttributes.DataField": "Esta propriedade está vinculada a Data_Field",
-    "Str.Dialog.ProcedureAttributes.DataBindings": "_Mostrar na coleção DataBindings em tempo de design"
+    "Str.Dialog.ProcedureAttributes.DataBindings": "_Mostrar na coleção DataBindings em tempo de design",
+    "Str.StatusBar.Automation.PipeTip.Listening": "Os agentes podem controlar este IDE pela sessão de automação '{0}'. Só os programas executados na sua conta podem se conectar.",
+    "Str.StatusBar.Automation.PipeTip.Serving": "O suplemento de automação está atendendo conexões. Conexões até agora: {0}.",
+    "Str.StatusBar.Automation.PipeTip.NotServing": "O suplemento de automação não está instalado ou não está atendendo conexões, e qualquer agente que se conecte é informado disso.",
+    "Str.StatusBar.Automation.PipeTip.StopHint": "Clique aqui com o botão direito para parar a automação até a próxima inicialização do IDE.",
+    "Str.StatusBar.Automation.PipeTip.NotStarted": "A automação da sessão '{0}' não foi iniciada. O log indica o motivo."
   }
 }

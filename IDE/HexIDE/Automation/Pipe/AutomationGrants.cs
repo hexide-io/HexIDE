@@ -38,6 +38,22 @@ internal sealed class AutomationGrants(IReadOnlyList<RegistrationGrant> grants, 
     private bool optedIn;
     private bool stopped;
 
+    /// <summary>
+    /// Raised, on whichever thread made the change, when an add-in takes the grant or the grant ends, so the status bar can
+    /// say whether the automation add-in is serving.
+    /// </summary>
+    internal event Action? Changed;
+
+    /// <summary>Whether an add-in holds the grant and hasn't been withdrawn. Reading it changes nothing.</summary>
+    internal bool IsServing
+    {
+        get
+        {
+            lock (gate)
+                return holder is { } held && !held.Withdrawn();
+        }
+    }
+
     /// <summary>Records that this launch opted in with <c>--automation</c>. Without it, nothing is granted.</summary>
     internal void OptIn()
     {
@@ -70,7 +86,11 @@ internal sealed class AutomationGrants(IReadOnlyList<RegistrationGrant> grants, 
             }
             finally
             {
-                ended?.End();
+                if (ended is not null)
+                {
+                    ended.End();
+                    Changed?.Invoke();
+                }
             }
         }
     }
@@ -84,6 +104,7 @@ internal sealed class AutomationGrants(IReadOnlyList<RegistrationGrant> grants, 
         ArgumentNullException.ThrowIfNull(handler);
         string reason;
         Registration? replaced = null;
+        Registration? granted = null;
         try
         {
             lock (gate)
@@ -100,14 +121,20 @@ internal sealed class AutomationGrants(IReadOnlyList<RegistrationGrant> grants, 
                 {
                     // A withdrawn holder whose registration wasn't disposed holds nothing: its add-in may come back.
                     replaced = holder;
-                    holder = new Registration(this, origin, handler, withdrawn);
-                    return holder;
+                    holder = granted = new Registration(this, origin, handler, withdrawn);
+                    reason = "";
                 }
             }
         }
         finally
         {
             replaced?.End();
+        }
+
+        if (granted is not null)
+        {
+            Changed?.Invoke();
+            return granted;
         }
 
         log($"Automation refused {origin.Title} ({origin.Id}): {reason}.");
@@ -125,6 +152,7 @@ internal sealed class AutomationGrants(IReadOnlyList<RegistrationGrant> grants, 
             holder = null;
         }
         ended?.End();
+        Changed?.Invoke();
     }
 
     private sealed class Registration(AutomationGrants owner, AddinOrigin origin, IAutomationConnectionHandler handler,
@@ -169,6 +197,8 @@ internal sealed class AutomationGrants(IReadOnlyList<RegistrationGrant> grants, 
                     owner.holder = null;
             }
             End();
+            if (held)
+                owner.Changed?.Invoke();
         }
     }
 }

@@ -58,7 +58,10 @@ absent; a name that isn't lower-case letters, digits, `.`, `_` and `-`, at most 
 and the log says why. Without `--automation` there is no pipe. A second launch for a session that's already
 served doesn't take it over: it opens without automation, and the log says another process serves that
 session. A connection reaches the IDE's tools only through the automation add-in, and only while it holds
-the automation grant; until then the bridge is told the add-in isn't serving.
+the automation grant; until then the bridge is told the add-in isn't serving. The status bar says so while it
+listens, as `Automation · <session>`, and its context menu holds **Stop Automation**, which closes the pipe and every
+connection for the rest of the launch, whatever the add-in is doing. A launch that left the session to another process,
+or that stopped, shows `Automation off` and says why on hover.
 
 ## Details worth knowing
 
