@@ -13,7 +13,8 @@
 - [x] 2.2 The automation grant: deny by default, first-party key plus `hexide.automation`, or Debug's composed copy, and only
       in an opted-in launch. Revoked by Stop. Capability tests: a third-party, a developer-unsigned, and a first-party package
       with another id are each refused and logged.
-- [ ] 2.3 `AutomationServerStatus` and its status-bar section leave `#if DEBUG`, with a core Stop command and localised strings.
+- [x] 2.3 A core status-bar indicator for the pipe, in every build, with a core Stop command and localised strings. The Debug
+      HTTP server's `AutomationServerStatus` and section stay Debug-only and go with `--server-port` (4.3).
 - [x] 2.4 `HexIDE.McpBridge [--session <name>] [--health]`, a console executable beside the IDE: answers `initialize`, replays it on
       each connection, announces `tools/list_changed`, and turns each undeliverable case into a tool error naming the
       session: no IDE, a dropped connection, a pipe owned by another account (permission denied included), no add-in.
