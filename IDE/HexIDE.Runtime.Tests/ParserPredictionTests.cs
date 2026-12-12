@@ -27,6 +27,45 @@ public class ParserPredictionTests : BaseVBTestFixture
         vb.PrePass.topLevelBlocks.Should().NotBeEmpty();
     }
 
+    // Declaration and separator cases from hexide-io/HexIDE#6212.
+    [Theory]
+    [InlineData("Dim count As Long\n\nSub A()\nEnd Sub")]
+    [InlineData("Const K = 1\n\nSub A()\nEnd Sub")]
+    [InlineData("Dim count As Long\n' comment\nSub A()\nEnd Sub")]
+    [InlineData("Private count As Long\n\nSub A()\nEnd Sub")]
+    [InlineData("Dim count As Long\nSub A()\nEnd Sub")]
+    [InlineData("Declare Function F Lib \"k\" () As Long\n\nSub A()\nEnd Sub")]
+    [InlineData("Dim a As Long\n\nDim b As Long")]
+    [InlineData("Sub A()\nEnd Sub")]
+    public void Module_separators_keep_the_SLL_fast_path(string source)
+    {
+        var parser = ModuleParser(source, PredictionMode.SLL);
+
+        parser.startRule().Eof().Should().NotBeNull();
+    }
+
+    [Fact]
+    public void The_module_body_owns_both_line_breaks_before_the_procedure()
+    {
+        var parser = ModuleParser("Dim count As Long\n\nSub A()\nEnd Sub", PredictionMode.LL);
+
+        parser.startRule().module().moduleBody().ToStringTree(parser).Should().Be(
+            "(moduleBody (moduleBlock (block (blockStmt (variableStmt Dim   (variableListStmt "
+            + "(variableSubStmt (ambiguousIdentifier count)   (asTypeClause As   (type (baseType Long))))))))) "
+            + @"(blockSep \n \n) (moduleBodyElement (subStmt Sub   (ambiguousIdentifier A) (argList ( )) (blockSep \n) End Sub)))");
+    }
+
+    private static VB6Parser ModuleParser(string source, PredictionMode mode)
+    {
+        var parser = new VB6Parser(new CommonTokenStream(new VB6Lexer(new AntlrInputStream(source))))
+        {
+            ErrorHandler = new BailErrorStrategy(),
+            Interpreter = { PredictionMode = mode },
+        };
+        parser.RemoveErrorListeners();
+        return parser;
+    }
+
     [Fact]
     public async Task CallAndArrayAmbiguity_StillRuns()
     {

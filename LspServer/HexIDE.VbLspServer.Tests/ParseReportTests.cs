@@ -4,6 +4,8 @@
 // the facts the server's $/logTrace channel carries, asserted at the source rather than through the wire —
 // TraceWireTests asserts that they reach a client, this file asserts that they are true.
 
+using Antlr4.Runtime.Tree;
+
 namespace HexIDE.VbLspServer.Tests;
 
 public class ParseReportTests
@@ -19,6 +21,36 @@ public class ParseReportTests
         tree.Should().NotBeNull();
         report.Prediction.Should().Be(ParsePrediction.Sll);
         report.Outcome.Should().Be(ParseOutcome.Parsed);
+    }
+
+    // Declaration and separator cases from hexide-io/HexIDE#6212.
+    [Theory]
+    [InlineData("Dim count As Long\n\nSub A()\nEnd Sub")]
+    [InlineData("Const K = 1\n\nSub A()\nEnd Sub")]
+    [InlineData("Dim count As Long\n' comment\nSub A()\nEnd Sub")]
+    [InlineData("Private count As Long\n\nSub A()\nEnd Sub")]
+    [InlineData("Dim count As Long\nSub A()\nEnd Sub")]
+    [InlineData("Declare Function F Lib \"k\" () As Long\n\nSub A()\nEnd Sub")]
+    [InlineData("Dim a As Long\n\nDim b As Long")]
+    [InlineData("Sub A()\nEnd Sub")]
+    public void Module_separators_keep_the_SLL_fast_path(string source)
+    {
+        var (diagnostics, tree, report) = VbDiagnosticsProvider.GetDiagnosticsAndTreeReported(source);
+
+        diagnostics.Should().BeEmpty();
+        tree.Should().NotBeNull();
+        report.Prediction.Should().Be(ParsePrediction.Sll);
+    }
+
+    [Fact]
+    public void The_module_body_owns_both_line_breaks_before_the_procedure()
+    {
+        var (_, tree, _) = VbDiagnosticsProvider.GetDiagnosticsAndTreeReported("Dim count As Long\n\nSub A()\nEnd Sub");
+
+        Trees.ToStringTree(tree!.module().moduleBody(), VisualBasic6Parser.ruleNames).Should().Be(
+            "(moduleBody (moduleBodyElement (moduleBlock (block (blockStmt (variableStmt Dim   (variableListStmt "
+            + "(variableSubStmt (ambiguousIdentifier count)   (asTypeClause As   (type_ (baseType Long)))))))))) "
+            + @"(blockSep \n \n) (moduleBodyElement (subStmt Sub   (ambiguousIdentifier A) (argList ( )) (blockSep \n) End Sub)))");
     }
 
     [Fact]

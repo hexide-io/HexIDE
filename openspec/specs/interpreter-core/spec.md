@@ -1598,6 +1598,10 @@ syntax errors for modules and expressions, and returning null for unparseable st
 - **WHEN** a module contains repeated long string concatenations that parse successfully under SLL
 - **THEN** the interpreter uses that tree without performing an LL pass
 
+#### Scenario: A declaration is separated from a procedure
+- **WHEN** a blank or comment line separates a module-level variable or constant declaration from a procedure
+- **THEN** the SLL stage parses the whole separator as part of the module body
+
 #### Scenario: SLL cannot parse an entry
 - **WHEN** SLL cancels parsing a module or Immediate-window entry
 - **THEN** LL reparses from the first token with a fresh nesting guard and the original error policy

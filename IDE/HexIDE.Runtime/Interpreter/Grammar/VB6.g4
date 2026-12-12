@@ -366,6 +366,27 @@ grammar VB6;
         return head && TokenStream.LA(i) is END_IF or ELSEIF or ELSE;
     }
 
+    // Between module elements, only moduleBody owns the separator. Otherwise SLL can let block
+    // consume it and return from the module before the next procedure (#6212).
+    private bool AtModuleBodyEnd()
+    {
+        // Advance one token at a time: LA(i) rescans the buffered tokens for each i.
+        var input = TokenStream;
+        var start = input.Index;
+        var marker = input.Mark();
+        try
+        {
+            while (input.LA(1) is WS or COLON or NEWLINE)
+                input.Consume();
+            return input.LA(1) is TokenConstants.EOF or MACRO_ELSEIF or MACRO_ELSE or MACRO_END_IF;
+        }
+        finally
+        {
+            input.Seek(start);
+            input.Release(marker);
+        }
+    }
+
     // A colon before an apostrophe or a spaced Rem stays visible. Only take it at the module's end
     // if the lexer consumed a comment between it and the newline or EOF (#6605).
     private bool ModuleEndCommentAfterColon()
@@ -529,7 +550,7 @@ block
      | lineSep (emptyLineNumber blockSep)* lineHead? blockStmt
      ))*
      (lineSep trailingLineNumbers)?
-     blockSep?
+     ({$ctx.Parent is not ModuleBlockContext || AtModuleBodyEnd()}? blockSep)?
    | trailingLineNumbers blockSep?
    ;
 
