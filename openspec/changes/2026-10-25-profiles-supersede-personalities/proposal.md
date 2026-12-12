@@ -33,7 +33,7 @@ The feasibility evidence is `docs/profile-bundles.md`; current behaviour is chec
 
 ### Modified Capabilities
 
-- `ide-personalities`: remove all requirements; profiles subsume them.
+- `ide-personalities`: retired. #2873 removed its requirements from the spec by hand, and #6113 deleted the spec, so this change carries no delta for it: openspec would rebuild a spec with no requirements, which fails validation and stops the archive.
 
 ## Impact
 
