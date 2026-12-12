@@ -37,9 +37,7 @@ public class QuotedFormTextTests
     [Theory]
     [InlineData("CommandButton", "Caption", "", "é\r\nx", "Control1.Caption")]
     [InlineData("TextBox", "Text", "      MultiLine = -1\r\n", "é\r\nx", "Control1.Text")]
-    [InlineData("Menu", "Caption", "", "ab\r\ncd", "Control1.Caption")]
-    [InlineData("Menu", "Caption", "", "ab\rcd", "Control1.Caption")]
-    [InlineData("Menu", "Caption", "", "ab\ncd", "Control1.Caption")]
+    [InlineData("Menu", "Caption", "", "a\0b", "Control1.Caption")]
     [InlineData("CommandButton", "Caption", "", "a\0b", "Control1.Caption")]
     [InlineData("TextBox", "Text", "", "a\0b", "Control1.Text")]
     [InlineData("CommandButton", "Caption", "      Index = 2\r\n", "é\r\nx", "Control1(2).Caption")]
@@ -62,15 +60,15 @@ public class QuotedFormTextTests
     {
         var serializer = new FormSerializer();
         // A multi-line TextBox would place an ASCII sentinel in the companion.
-        const string sentinel = "référence";
+        const string sentinel = "référence\r\n";
         SetText(component, property, sentinel);
         var (before, beforeCompanion) = serializer.Serialize(form, fileName);
-        before.Should().Contain("\"" + sentinel + "\"");
+        before.ReplaceLineEndings("\n").Should().Contain("\"" + sentinel.ReplaceLineEndings("\n") + "\"");
 
         SetText(component, property, value);
         serializer.UnwritableQuotedProperties(form, fileName).Should().Equal(place);
         var (render, companion) = serializer.Serialize(form, fileName);
-        render.Should().Be(before.Replace(sentinel, value, StringComparison.Ordinal));
+        render.ReplaceLineEndings("\n").Should().Be(before.Replace(sentinel, value, StringComparison.Ordinal).ReplaceLineEndings("\n"));
         beforeCompanion.Should().BeNull();
         companion.Should().BeNull();
     }
@@ -94,6 +92,10 @@ public class QuotedFormTextTests
     [InlineData("TextBox", "Text", "      MultiLine = -1\r\n", "a\0b", "03610062")]
     [InlineData("ComboBox", "Text", "      Style = 2\r\n", "ab\r\ncd", null)]
     [InlineData("CommandButton", "Caption", "", "a\tb", null)]
+    // #6771 and oracle PR #6794 cover a menu caption with a line break.
+    [InlineData("Menu", "Caption", "", "ab\r\ncd", "0600000061620D0A6364")]
+    [InlineData("Menu", "Caption", "", "ab\rcd", "0500000061620D6364")]
+    [InlineData("Menu", "Caption", "", "ab\ncd", "0500000061620A6364")]
     public void Companion_omitted_and_safe_quoted_properties_are_not_reported(
         string type, string property, string settings, string value, string? record)
     {

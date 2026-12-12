@@ -376,26 +376,32 @@ not look for and one it cannot read, so the resources are lost even though they 
 
 ### Requirement: TextBox text in a form companion
 
-A `VB.TextBox` SHALL load up to 65,535 characters of ASCII `Text` from a companion record whose declared
+A `VB.TextBox` SHALL load up to 65,535 bytes of supported `Text` from a companion record whose declared
 length accounts for all of it: a one-byte length, `FF` and a two-byte length, or, after `$`, a four-byte
 length, little-endian. A longer or otherwise unreadable record SHALL leave `Text` unset and keep the form
 unsaveable, including on Save As ([#6724](https://github.com/hexide-io/HexIDE/issues/6724)).
 The reader SHALL also leave `Text` unset and keep the form unsaveable when saving the decoded value
 would write a NUL into the designer text ([#6750](https://github.com/hexide-io/HexIDE/issues/6750)).
 
-Saves of ASCII text up to 65,535 bytes SHALL follow the forms measured in
+Saves of text up to 65,535 bytes SHALL follow the forms measured in
 [#5843](https://github.com/hexide-io/HexIDE/issues/5843) and
 [#6686](https://github.com/hexide-io/HexIDE/pull/6686).
+The reader and writer SHALL use the form's ANSI code page for text outside ASCII and count bytes for
+the threshold and each length. Reads with no known ANSI code page, UTF-8 forms and byte-for-byte fallback
+forms SHALL use ASCII only.
+Invalid ANSI bytes SHALL keep the existing unreadable citation outcome and name the code page in the cause.
+A save SHALL refuse companion text the form's code page cannot represent. The ANSI rule is measured at
+1252 and 932 in [oracle PR #6794](https://github.com/hexide-io/HexIDE/pull/6794).
 
 #### Scenario: Saving multi-line text
-- **WHEN** a multi-line TextBox holds non-empty ASCII text within the supported range
+- **WHEN** a multi-line TextBox holds non-empty encodable text within the supported range
 - **THEN** the form writes a plain citation, with a one-byte length through 254 bytes and `FF` followed by a two-byte length from 255 bytes
 - **AND** multiple records are laid out in control order
 
 #### Scenario: Saving single-line or empty text
-- **WHEN** a single-line TextBox holds ASCII text within the supported range that has 131 or more characters or contains a CR or an LF
+- **WHEN** a single-line TextBox holds encodable text within the supported range that has 131 or more bytes or contains an ASCII line break in otherwise ASCII text
 - **THEN** the form writes a dollar-prefixed citation with a four-byte length
-- **WHEN** a single-line TextBox holds 130 or fewer ASCII characters with neither CR nor LF, or a multi-line TextBox is empty
+- **WHEN** a single-line TextBox holds 130 or fewer bytes with neither CR nor LF, or a multi-line TextBox is empty
 - **THEN** the text is quoted in the form and produces no companion record
 
 #### Scenario: Round-tripping a line break in a single-line TextBox
@@ -404,18 +410,18 @@ Saves of ASCII text up to 65,535 bytes SHALL follow the forms measured in
 
 #### Scenario: Loading a form with an unreadable TextBox record at run time
 - **WHEN** a run loads a form whose TextBox cites a companion record HexIDE cannot decode
-- **THEN** form loading refuses and names the TextBox, its `Text` property and the cause, with [#6771](https://github.com/hexide-io/HexIDE/issues/6771) for text outside ASCII and [#6731](https://github.com/hexide-io/HexIDE/issues/6731) for other causes
+- **THEN** form loading refuses and names the TextBox, its `Text` property and the cause, with [#6771](https://github.com/hexide-io/HexIDE/issues/6771) for an encoding refusal and [#6731](https://github.com/hexide-io/HexIDE/issues/6731) for other causes
 
 ### Requirement: Captions, tags, tooltips and ComboBox text in a form companion
 
 Whole dollar-prefixed citations for `Caption` on forms, Labels, CommandButtons, Frames, CheckBoxes and
-OptionButtons, modelled `ToolTipText`, modelled non-menu `Tag` and editable ComboBox `Text` SHALL load up to
-65,535 bytes of ASCII text when the record is well-formed and the text can be saved without quoting a NUL.
+OptionButtons and menus, modelled `ToolTipText`, modelled non-menu `Tag` and editable ComboBox `Text` SHALL load up to
+65,535 bytes of supported text when the record is well-formed and the text can be saved without quoting a NUL.
 Saves SHALL use the single-line TextBox encoding for these strings.
 
 #### Scenario: Loading text stored in a companion
-- **WHEN** a supported property cites a whole dollar-prefixed record with a four-byte little-endian length and exactly that many supported ASCII bytes
-- **THEN** the property holds the decoded text. [Oracle PR #6699](https://github.com/hexide-io/HexIDE/pull/6699), [oracle PR #6747](https://github.com/hexide-io/HexIDE/pull/6747)
+- **WHEN** a supported property cites a whole dollar-prefixed record with a four-byte little-endian length and exactly that many supported bytes
+- **THEN** the property holds the decoded text. [Oracle PR #6699](https://github.com/hexide-io/HexIDE/pull/6699), [oracle PR #6747](https://github.com/hexide-io/HexIDE/pull/6747), [oracle PR #6794](https://github.com/hexide-io/HexIDE/pull/6794)
 
 #### Scenario: Round-tripping a cited line break
 - **WHEN** a supported property's dollar-prefixed record holds ASCII with CR LF, LF alone or CR alone
@@ -423,9 +429,9 @@ Saves SHALL use the single-line TextBox encoding for these strings.
 - **AND** the save writes a dollar-prefixed citation and a four-byte length followed by the original text bytes
 
 #### Scenario: Saving a single-line value at the threshold
-- **WHEN** a supported string value has 131 or more ASCII characters and fits the supported range
+- **WHEN** a supported string value has 131 or more bytes and fits the supported range
 - **THEN** the save writes a dollar-prefixed citation and a four-byte length followed by the text bytes
-- **WHEN** the value has 130 ASCII characters with neither CR nor LF
+- **WHEN** the value has 130 bytes with neither CR nor LF
 - **THEN** the save quotes it in the form
 
 #### Scenario: A short cited value saves quoted
@@ -433,7 +439,7 @@ Saves SHALL use the single-line TextBox encoding for these strings.
 - **THEN** the property holds `abcd` and the save writes it quoted in the form with no record for it
 
 #### Scenario: Accepting a decoded record that can be saved
-- **WHEN** the writer can encode the decoded ASCII text as a companion record or quote it with no NUL
+- **WHEN** the writer can encode the decoded text as a companion record or quote it with no NUL
 - **THEN** the reader loads the text
 - **WHEN** the record cannot be decoded or when quoting the decoded text would write a NUL
 - **THEN** a dollar-prefixed `Caption` or `Tag` stays unset and its line and record are carried through save
@@ -476,8 +482,8 @@ protects the files until HexIDE writes these values as VB6 does, which the [meas
 - **THEN** the save refuses with the affected property's name and leaves the files untouched
 
 #### Scenario: A line break in a menu caption
-- **WHEN** a menu's caption contains a CR or an LF
-- **THEN** the save refuses and names the menu's `Caption`
+- **WHEN** a menu's caption contains ASCII text with CR or LF within the supported size
+- **THEN** the save writes a dollar-prefixed companion record for the caption
 
 #### Scenario: A quoted NUL
 - **WHEN** a short caption or single-line TextBox value containing a NUL would be quoted

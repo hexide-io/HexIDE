@@ -1,6 +1,8 @@
 using System.Collections.Generic;
 using System.Globalization;
 using System.Linq;
+using System.Text;
+using HexIDE.IDE;
 using HexIDE.Runtime.BuiltinTypes;
 using HexIDE.Runtime.Components;
 using HexIDE.Runtime.Components.InBox;
@@ -80,6 +82,25 @@ public class FormSerializer
 
         VbFrmFormatSerializer vb = new VbFrmFormatSerializer { UnwritableQuotedProperties = unwritableQuotedProperties };
 
+        var textEncoding = element.TextEncoding;
+        // Latin-1 is the byte-for-byte fallback. On reopen the reader has no ANSI code page for its records.
+        var companionEncoding = textEncoding.CodePage == Vb6TextEncoding.Latin1.CodePage ? null : textEncoding;
+        byte[]? EncodeTextRecord(string text, bool multiLine)
+        {
+            try
+            {
+                return TextBoxTextPersistence.Encode(text, multiLine, companionEncoding);
+            }
+            catch (EncoderFallbackException cause)
+            {
+                // A preview or dirty check still needs a render. Ordinary quoted text is checked when the
+                // form text is encoded for save. A line break would hit the quoted-text guard first.
+                if (unwritableQuotedProperties is not null && text.AsSpan().ContainsAny('\r', '\n'))
+                    throw new SourceEncodingRefusal(element.Name, textEncoding, cause, text);
+                return null;
+            }
+        }
+
         var form = element.Components.Single(x => x.BaseClass is FormComponentClass);
         var isForm = element.RootVBTypeName == "VB.Form";
         VBFont? formFont = isForm ? form.GetPropertyOrDefault(VBProperties.FontProperty) : null;
@@ -95,7 +116,7 @@ public class FormSerializer
         // written in the order they appear here, which is the order of three unrelated lists rather than
         // any order VB6 has ever produced.
         vb.BeginSortedProperties();
-        WriteAllProperties(vb, form, citations, isFormRoot: isForm);
+        WriteAllProperties(vb, form, citations, EncodeTextRecord, isFormRoot: isForm);
         if (element.LockControls)
             vb.WriteProperty("LockControls", typeof(bool), true, LoadedComment(form, "LockControls", true));
         WriteFormMeasurements(vb, form, element.OuterRect, element, isForm);
@@ -163,7 +184,7 @@ public class FormSerializer
             vb.Begin(inBox?.TypeNameOf(component) ?? component.BaseClass.VBTypeName, component.GetPropertyOrDefault(VBProperties.NameProperty)!,
                 unwritableQuotedProperties is null ? null : PropertyText.AddressedName(component));
             vb.BeginSortedProperties();
-            WriteAllProperties(vb, component, citations, isSubMenu, formFont: formFont);
+            WriteAllProperties(vb, component, citations, EncodeTextRecord, isSubMenu, formFont: formFont);
             vb.EndSortedProperties();
             if (component.BaseClass is RichTextBoxComponentClass)
                 RichTextBoxPersistence.Write(vb, component, citations);
@@ -383,7 +404,7 @@ public class FormSerializer
         controlFont == formFont && controlFont == instance.GetPropertyOrDefault(FormDeserializer.InheritedFontProperty);
 
     private void WriteAllProperties(VbFrmFormatSerializer vb, ComponentInstance instance, CompanionCitations citations,
-        bool isSubMenu = false, bool isFormRoot = false, VBFont? formFont = null)
+        Func<string, bool, byte[]?> encodeTextRecord, bool isSubMenu = false, bool isFormRoot = false, VBFont? formFont = null)
     {
         var inBox = instance.BaseClass as InBoxComponentClass;
         var userControl = instance.BaseClass as UserControlComponentClass;
@@ -527,7 +548,7 @@ public class FormSerializer
                         && boxedValue is string text)
                     {
                         var multiLine = VBLoader.RawDouble(instance, "MultiLine") is { } mode && mode != 0;
-                        if (TextBoxTextPersistence.Encode(text, multiLine) is { } record)
+                        if (encodeTextRecord(text, multiLine) is { } record)
                         {
                             vb.WriteRawProperty(prop.Name, (multiLine ? "" : "$") + citations.Cite(record));
                             continue;
@@ -537,7 +558,8 @@ public class FormSerializer
                     // VB6 uses the same rule for a Label's Caption (oracle PR #6699).
                     // Oracle PR #6747 measured it for other captions, tooltips, tags and ComboBox text.
                     if (boxedValue is string companionText && FormDeserializer.IsSingleLineCompanionText(instance.BaseClass, prop)
-                        && TextBoxTextPersistence.Encode(companionText, multiLine: false) is { } textRecord)
+                        && !(instance.BaseClass is MenuComponentClass && companionText.Contains('\0'))
+                        && encodeTextRecord(companionText, false) is { } textRecord)
                     {
                         vb.WriteRawProperty(prop.Name, "$" + citations.Cite(textRecord));
                         continue;

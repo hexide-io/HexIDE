@@ -119,7 +119,8 @@ public sealed class ProjectLoader
                 var (formSource, _, formEncoding, formByteForByte) = await ReadSourceAsync(formAbsolutePath, ProjectEncodingRecords.Read(serializedProject.ExtensionTail, formPath));
 
                 var frxBlobs = await LoadCompanionBlobs(formAbsolutePath, projectDir, errorSink, formSource);
-                var form = formDeserializer.Deserialize(project, formSource, errorSink, frxBlobs, userControlRegistry);
+                var form = formDeserializer.Deserialize(project, formSource, errorSink, frxBlobs, userControlRegistry,
+                    normalizeTabIndexes: true, companionEncoding: FormDeserializer.CompanionTextEncoding(formEncoding, formByteForByte));
                 if (form != null)
                 {
                     form.AbsolutePath = formAbsolutePath;
@@ -230,7 +231,8 @@ public sealed class ProjectLoader
                 if (moduleKind == ModuleKind.PropertyPage)
                 {
                     var pgxBlobs = await LoadCompanionBlobs(moduleAbsolutePath, projectDir, errorSink, moduleSource);
-                    var formPart = formDeserializer.Deserialize(project, moduleSource, errorSink, pgxBlobs);
+                    var formPart = formDeserializer.Deserialize(project, moduleSource, errorSink, pgxBlobs, extraComponents: null,
+                        normalizeTabIndexes: true, companionEncoding: FormDeserializer.CompanionTextEncoding(moduleEncoding, moduleByteForByte));
                     if (formPart != null)
                     {
                         formPart.AbsolutePath = moduleAbsolutePath;
@@ -402,7 +404,8 @@ public sealed class ProjectLoader
             {
                 var formPart = file.Parsed is { } parsed
                     ? formDeserializer.Deserialize(project, parsed, file.Source, errorSink, file.Companion,
-                        parsed.RootType == "VB.UserControl" ? registry : null)
+                        parsed.RootType == "VB.UserControl" ? registry : null,
+                        companionEncoding: FormDeserializer.CompanionTextEncoding(module.TextEncoding, file.ByteForByte))
                     : null;
                 if (formPart != null)
                 {

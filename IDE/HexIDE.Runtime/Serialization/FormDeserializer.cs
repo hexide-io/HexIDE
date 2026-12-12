@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.Globalization;
 using System.Linq;
+using HexIDE.IDE;
 using HexIDE.Language;
 using HexIDE.Runtime.AvaloniaInterop;
 using HexIDE.Runtime.BuiltinTypes;
@@ -196,12 +197,17 @@ public class FormDeserializer
         IReadOnlyDictionary<string, ComponentBaseClass>? extraComponents = null) =>
         Deserialize(owner, source, errorSink, frxBlobs, extraComponents, normalizeTabIndexes: true);
 
+    internal static Vb6TextEncoding? CompanionTextEncoding(Vb6TextEncoding encoding, bool byteForByte) =>
+        byteForByte || encoding.CodePage == 65001 ? null : encoding;
+
     // An isolated carried block's runtime reader must retain its enclosing form's index (#4843).
     internal FormDefinition? Deserialize(ProjectDefinition owner, string source, IDeserializeErrorSink errorSink,
         IReadOnlyDictionary<int, byte[]>? frxBlobs,
-        IReadOnlyDictionary<string, ComponentBaseClass>? extraComponents, bool normalizeTabIndexes)
+        IReadOnlyDictionary<string, ComponentBaseClass>? extraComponents, bool normalizeTabIndexes,
+        Vb6TextEncoding? companionEncoding = null)
         => Parse(source, errorSink) is { } parsed
-            ? Deserialize(owner, parsed, source, errorSink, frxBlobs, extraComponents, normalizeTabIndexes)
+            ? Deserialize(owner, parsed, source, errorSink, frxBlobs, extraComponents, normalizeTabIndexes,
+                companionEncoding: companionEncoding)
             : null;
 
     internal sealed record ParsedForm(VBSerializedComponent Root, string RootType, string Code, List<string> HeaderLines, string DesignerText);
@@ -238,7 +244,8 @@ public class FormDeserializer
 
     internal FormDefinition? Deserialize(ProjectDefinition owner, ParsedForm parsed, string source, IDeserializeErrorSink errorSink,
         IReadOnlyDictionary<int, byte[]>? frxBlobs, IReadOnlyDictionary<string, ComponentBaseClass>? extraComponents,
-        bool normalizeTabIndexes = true, UserControlExpansion.Limits? expansionLimits = null)
+        bool normalizeTabIndexes = true, UserControlExpansion.Limits? expansionLimits = null,
+        Vb6TextEncoding? companionEncoding = null)
     {
         var (rootComponent, rootType, code, headerLines, designerText) = parsed;
 
@@ -754,6 +761,7 @@ public class FormDeserializer
                 string? companionRefusal = null;
                 // A Label's $ caption follows the single-line TextBox rule (oracle PR #6699).
                 // Oracle PR #6747 measured the same rule for other captions, tooltips, tags and ComboBox text.
+                // Oracle PR #6794 added menu captions and measured the ANSI record encoding (#6771).
                 if (companionCitation is { } citation)
                 {
                     if (!isTextBoxText && (citation.Start != 1 || !IsSingleLineCompanionText(componentClass, propertyClass)
@@ -762,16 +770,20 @@ public class FormDeserializer
                         companionRefusal = UnsupportedCompanionPropertyCause;
                     else if (frxBlobs is null || !frxBlobs.TryGetValue(citation.Offset, out var record))
                         companionRefusal = "the .frx file has no record there (#6731)";
-                    else if (TextBoxTextPersistence.Decode(record, citation.Start == 1, out companionRefusal) is { } decoded)
+                    else if (TextBoxTextPersistence.Decode(record, citation.Start == 1, companionEncoding, out companionRefusal) is { } decoded)
                     {
-                        if (TextBoxTextPersistence.CanSaveDecodedText(decoded, isTextBoxText && HasSavedMultiLine(serializedComponent)))
+                        if (isMenu && decoded.Contains('\0'))
+                            companionRefusal = UnsupportedCompanionPropertyCause;
+                        else if (!TextBoxTextPersistence.CanSaveDecodedText(decoded,
+                            isTextBoxText && HasSavedMultiLine(serializedComponent), companionEncoding))
+                            companionRefusal = "its text holds a NUL HexIDE can't save (#6731)";
+                        else
                         {
                             instance.SetUntypedProperty(propertyClass, decoded);
                             capturedBlobs.Add(record);
                             readableNames.Add(serializedProperty.Key);
                             continue;
                         }
-                        companionRefusal = "its text holds a NUL HexIDE can't save (#6731)";
                     }
                 }
                 if (propertyClass.PropertyType == typeof(string))
@@ -1414,12 +1426,12 @@ public class FormDeserializer
         && citation.Start + citation.Length == text.Length ? citation : null;
 
     internal static bool IsSingleLineCompanionText(IComponentClass component, PropertyClass property) =>
-        component is not MenuComponentClass
-        && (property == VBProperties.TagProperty || property == VBProperties.ToolTipTextProperty
+        component is MenuComponentClass ? property == VBProperties.CaptionProperty
+        : property == VBProperties.TagProperty || property == VBProperties.ToolTipTextProperty
             || property == VBProperties.TextProperty && component is ComboBoxComponentClass
             || property == VBProperties.CaptionProperty
                 && component is (FormComponentClass { VBTypeName: "VB.Form" } or LabelComponentClass
-                    or CommandButtonComponentClass or FrameComponentClass or CheckBoxComponentClass or OptionButtonComponentClass));
+                    or CommandButtonComponentClass or FrameComponentClass or CheckBoxComponentClass or OptionButtonComponentClass);
 
     // MultiLine's raw lines are attached after the property loop. Use the same number the writer reads.
     private static bool HasSavedMultiLine(VBSerializedComponent component)
