@@ -57,6 +57,12 @@ internal static class UserControlMembers
             System.Globalization.CultureInfo.InvariantCulture, out var number) ? number != 0 : fallback;
     }
 
+    // #6562, oracle PR #6578: the shared bindings for these names do not belong to the extender.
+    internal static bool LacksExtenderProperty(string member) =>
+        member.Equals("MousePointer", StringComparison.OrdinalIgnoreCase)
+        || member.Equals("KeyPreview", StringComparison.OrdinalIgnoreCase)
+        || member.Equals("RightToLeft", StringComparison.OrdinalIgnoreCase);
+
     // Called before shared property bindings and method dispatch, so an absent member cannot fall through to
     // Canvas geometry, Enabled, or a method every Avalonia control happens to have.
     internal static void Check(Vb6Value reference, string member, bool reading = false)
@@ -69,6 +75,7 @@ internal static class UserControlMembers
         var missing = settings.Invisible
             ? name is not ("name" or "index" or "parent" or "object" or "left" or "top")
             : name == "enabled" || name.StartsWith("data", StringComparison.Ordinal)
+                || LacksExtenderProperty(member)
                 || !HasTabIndex(control) && name == "tabindex"
                 || !HasTabStop(control) && name is "tabstop" or "setfocus" or "causesvalidation" or "helpcontextid"
                 || !settings.DefaultCancel && name is "default" or "cancel"
@@ -83,7 +90,7 @@ internal static class UserControlMembers
         // The supervisor's #1631 handle decision (2026-10-26): a windowed member exists, but no HWND is invented.
         if (reading && name == "negotiate")
             throw new VBRunTimeException(VBStandardError.PropertyGetCantBeExecutedAtRunTime);
-        if (name is "hwnd" or "parent" or "object" or "container" or "causesvalidation" or "helpcontextid")
+        if (name is "hwnd" or "parent" or "container" or "causesvalidation" or "helpcontextid" || !reading && name == "object")
             throw new NotImplementedException($"The UserControl extender's {member} is not implemented");
     }
 
@@ -94,6 +101,11 @@ internal static class UserControlMembers
             return false;
         switch (member.ToLowerInvariant())
         {
+            case "object":
+                value = PlacedUserControlMembers.Instance(new Vb6Value(control)) is { } instance
+                    ? Vb6Value.NewObject(instance).ViewedAs("Object")
+                    : throw new NotImplementedException("The UserControl extender's Object is not implemented without a control instance (#6561)");
+                return true;
             case "visible": value = new Vb6Value(control.IsVisible && TopLevel.GetTopLevel(control) is Window { IsVisible: true }); return true;
             case "align": value = new Vb6Value(settings.Align); return true;
             case "default": value = new Vb6Value(settings.Default); return true;

@@ -1,5 +1,7 @@
 using System;
 using System.Collections.Generic;
+using Antlr4.Runtime;
+using HexIDE.Runtime.AvaloniaInterop;
 using HexIDE.Runtime.BuiltinControls;
 
 namespace HexIDE.Runtime.Interpreter;
@@ -15,7 +17,7 @@ internal static class PlacedUserControlMembers
         "Name", "Index", "Parent", "Object", "Container", "Left", "Top", "Width", "Height", "Visible",
         "Tag", "ToolTipText", "TabIndex", "TabStop", "CausesValidation", "HelpContextID", "WhatsThisHelpID",
         "DragMode", "DragIcon", "Default", "Cancel", "Align", "Negotiate", "Move", "SetFocus", "ZOrder",
-        "Drag", "ShowWhatsThis", "hWnd", "KeyPreview", "MousePointer", "RightToLeft", "ScaleX", "ScaleY",
+        "Drag", "ShowWhatsThis", "hWnd", "ScaleX", "ScaleY",
     };
 
     internal static VbObject? Instance(Vb6Value receiver) =>
@@ -26,8 +28,23 @@ internal static class PlacedUserControlMembers
 
     internal static Vb6Value Resolve(Vb6Value receiver, string name, Access access)
     {
-        if (LookupInstance(receiver, name) is not { } instance)
+        if (LookupInstance(receiver, name) is not { } instance || !HasPublicMember(instance, name, access))
             return receiver;
+
+        VBProps.RefuseIfRemoved((VBUserControl)receiver.Value!);
+        return Vb6Value.NewObject(instance);
+    }
+
+    internal static void RefuseUnexposedLateBoundMember(Vb6Value reference, VbObject instance, ModuleInfo caller,
+        string? name, Access access, ParserRuleContext context)
+    {
+        if (instance.ClassDef.HostedControl && instance.ClassDef != caller && RuntimeScale.IsLateBound(reference)
+            && (name is null || !HasPublicMember(instance, name, access)))
+            throw new VBRunTimeException(context, VBStandardError.ObjectDoesntSupportThisPropertyOrMethod);
+    }
+
+    internal static bool HasPublicMember(VbObject instance, string name, Access access)
+    {
         var module = instance.ClassDef.PrePass;
         module.Properties.TryGetValue(name, out var property);
         var procedure = access switch
@@ -38,14 +55,9 @@ internal static class PlacedUserControlMembers
             Access.Call => module.Procedures.GetValueOrDefault(name),
             _ => null,
         };
-        var isPublic = procedure is null
+        return procedure is null
             ? access != Access.Call && module.PublicVariables.Contains(name)
             : IsPublic(procedure);
-        if (!isPublic)
-            return receiver;
-
-        VBProps.RefuseIfRemoved((VBUserControl)receiver.Value!);
-        return Vb6Value.NewObject(instance);
     }
 
     internal static bool IsUnexposed(Vb6Value receiver, string name)
