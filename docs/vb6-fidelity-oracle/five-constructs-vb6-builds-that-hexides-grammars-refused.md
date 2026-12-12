@@ -127,4 +127,53 @@ So VB6 reads the whole With-relative chain as the argument, however it ends: a c
 or a colon. The callee is always `Module2.Bar` or `Module2.Foo`. Nothing in the chain becomes part of the call's name.
 
 **Not measured:** a chain with a second index (`.Objs(0).Child.Items(1)`), a call to a method rather than a `Sub` in a
-module, and `Call Module2.Bar(.Objs(0).Value)`.
+module, and `Call Module2.Bar(.Objs(0).Value)`. Measured on 2026-12-12, in
+[the section below](#five-more-shapes-of-5832s-call-2026-12-12-5866-make-native-and-p-code-sp6).
+
+## Five more shapes of #5832's call (2026-12-12, #5866, `/make`, native and p-code, SP6)
+
+**The question.** The section above measured the single-argument form and chains longer than one member, and #6210
+built them. That run kept five shapes as they were, none of them measured:
+- a chain with a second index;
+- something after the chain that isn't a statement end;
+- `Call` with parentheses;
+- a receiver with more than one dot;
+- the statement outside a `With`.
+
+**The probe.**
+- **Build:** VB6 SP6 (VB6.EXE 6.00.9782), `/make`, native code and p-code, on a clone of the oracle VM. Each row is a
+  project of its own, and each EXE ran in the guest's session 0.
+- **The setup is the section above's,** with everything in `Module2`'s `Sub Main` rather than a separate `ModD`: `x` is
+  a `T1`, `x.Items(0)` is 5, `x.Objs(0).Value` is 7, and `x.Objs(0).Child.X` is 11.
+- **Added for these rows:**
+  - `Class1` has `Function Fn(ByVal n As Long) As Long`, returning 100 + n, and `Sub M(ByVal a As Long)`;
+  - `Class2` has `Function Items(ByVal i As Long) As Long`, returning 20 + i, and `Sub M(ByVal a As Long)`;
+  - `y` is a `New Class1`, whose `Child` is a `New Class2`;
+  - the project's name is `P`.
+- **The row's statement is the only one inside `With x`,** except in the last row, which has no `With`. Every called
+  `Sub` logged what it was passed.
+
+**Every row gave the same answer in native code and p-code.**
+
+| Statement | vb6.exe | It passed |
+|---|---|---|
+| `Module2.Bar .Objs(0).Child.Items(1)` | builds | `Bar 21` |
+| `Module2.Foo .Objs(0).Child.Items(1), 1` | builds | `Foo 21, 1` |
+| `Module2.Bar .Objs(0).Fn(2)` | builds | `Bar 102` |
+| `Module2.Bar .Objs(0).Value + 1` | builds | `Bar 8` |
+| `Module2.Bar .Objs(0).Value = 7` | builds | `Bar -1`, the comparison's True |
+| `Module2.Bar (.Objs(0).Value)` | builds | `Bar 7` |
+| `Call Module2.Bar(.Objs(0).Value)` | builds | `Bar 7` |
+| `P.Module2.Bar .Objs(0).Value`, qualified by the project's name | builds | `Bar 7` |
+| `y.M .Objs(0).Value`, a class's method | builds | `Class1.M 7` |
+| `y.Child.M .Objs(0).Value`, a method two dots in | builds | `Class2.M 7` |
+| `Module2.Bar .Objs(0).Value`, the section above's row again | builds | `Bar 7` |
+| `Module2.Bar .Objs(0).Value`, with no `With` | **Compile error: "Invalid or unqualified reference"** | |
+
+**So VB6 reads everything after the callee as its argument,** whatever the chain holds and whatever follows it:
+- **A second index, or a method call with parentheses,** stays inside the argument.
+- **An operator after the chain** makes the argument an expression. That includes `=`, which is a comparison there, not
+  an assignment.
+- **The callee is the whole dotted name before the space,** however many dots it has, and whether it names a module, a
+  project and module, or an object's method.
+- **Without a `With`,** a leading `.` is refused at compile time.
