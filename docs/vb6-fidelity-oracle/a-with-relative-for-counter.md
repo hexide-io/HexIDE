@@ -83,3 +83,87 @@ None of the three built, so no Get or Let ran.
 - An element of an array field as the counter, such as `For .Items(0) = 1 To 3`.
 - A field of a nested `Type`, such as `For .Inner.X = 1 To 3`.
 - A With-relative counter inside a nested `With`.
+
+All three were measured on 2026-12-12, in the next section.
+
+### The other With-relative targets (2026-12-12, #6804, `/make`, native and p-code, SP6)
+
+**The question.** #6804 asks about the counters reached through `With` that the rows above left out:
+- an element of an array field, and a field of a nested `Type`;
+- a counter inside a nested `With`;
+- a field whose type is a fixed-length String, a class, `Object` or another `Type`;
+- a form's or a control's property.
+
+**The probe.** The same build and run as above, with these changes:
+- **One form, `Form1`,** holds a TextBox, `Text1`. Its `Form_Load` runs the row's loop and ends. Each row is a project of
+  its own.
+- **`Form1` declares two types:**
+  - `Private Type Inner`, with `X As Long`, `I As Integer`, `D As Double` and `V As Variant`;
+  - `Private Type T`, with `X As Long`, `A(1 To 3) As Long`, `In1 As Inner`, `FS As String * 4`, `O As Class1` and
+    `Ob As Object`.
+  `p` is a local `T`.
+- **"A nested `With`"** below is `With p`, then `With .In1`.
+- **Each loop body** leaves the loop after 20 passes, as above, so "never ends" means 20 passes with nothing ending it.
+- **Each pass** logs `Err.Number` and the counter's `TypeName` and value. A helper the log line calls runs `On Error
+  Resume Next`, which clears `Err`. So `Err.Number` below is the one the first pass saw, except where `Next` raised
+  after it.
+- **The rig was checked first** against two rows above, `With p` and a Long `.X`:
+  - `For .X = 1 To 3` gave 1, 2 and 3, ending at 4;
+  - `For .X = 1 To CLng("x")` never ended at 0 in native code, and ran one pass at 0, ending at 1, in p-code.
+
+**Native code and p-code built or refused the same projects, and agreed on every row that has one column.**
+
+#### Counters that run
+
+| The loop | The body saw | The counter afterwards |
+|---|---|---|
+| `With p`, `For .A(1) = 1 To 3`, an element of a Long array field | 1, 2 and 3, each a Long | 4 |
+| `With p`, `For .In1.X = 1 To 3`, a Long field of a nested `Type` | 1, 2 and 3, each a Long | 4 |
+| A nested `With`, `For .X = 1 To 3`, Long | 1, 2 and 3, each a Long | 4 |
+| A nested `With`, `For .I = 1 To 3`, Integer | 1, 2 and 3, each an Integer | 4 |
+| A nested `With`, `For .D = 0.5 To 2 Step 0.5`, Double | 0.5, 1, 1.5 and 2 | 2.5 |
+| A nested `With`, `For .V = 1 To 3`, Variant, Empty before | 1, 2 and 3, each an Integer | 4, an Integer |
+
+#### Refused at compile time
+
+Each error was on the `For` line.
+
+| The loop | `/make` |
+|---|---|
+| `With p`, `For .FS = 1 To 3`, a `String * 4` field | Compile error: "Type mismatch" |
+| `With p`, `For .O = 1 To 3`, a `Class1` field holding a `New Class1` | Compile error: "Type mismatch" |
+| `With p`, `For .Ob = 1 To 3`, an `Object` field holding a `New Class1` | Compile error: "Type mismatch" |
+| `With p`, `For .In1 = 1 To 3`, a field of the `Type` `Inner` | Compile error: "Type mismatch" |
+| `With Form1`, `For .Left = 0 To 100 Step 50`, the form's own property | Compile error: "Variable required - can't assign to this expression" |
+| `With Text1`, `For .Left = 0 To 100 Step 50`, a control's property | the same |
+
+None of these built, so none of them has a header-fault row.
+
+#### A header that raises, under `On Error Resume Next`
+
+| The loop | `Err.Number` | Native code | P-code |
+|---|---|---|---|
+| `With p`, `For .A(1) = 1 To CLng("x")` | 13 | never ends, with `.A(1)` at 0 | one pass at 0, ending at 1 |
+| `With p`, `For .In1.X = 1 To CLng("x")` | 13 | never ends, at 0 | one pass at 0, ending at 1 |
+| A nested `With`, `For .X = 1 To CLng("x")`, Long | 13 | never ends, at 0 | one pass at 0, ending at 1 |
+| A nested `With`, `For .I = 1 To CLng("x")`, Integer | 13 | never ends, at 0 | one pass at 0, ending at 1 |
+| A nested `With`, `For .D = 1 To CLng("x")`, Double | 13 | never ends, at 0 | the same |
+| A nested `With`, `For .V = 1 To CLng("x")`, Variant | 13 in the pass, then 92 from `Next` | one pass with `.V` Empty, which stays Empty | the same |
+
+#### What the rows show
+
+- **Every counter that built behaves as a plain counter of its type.** That holds for an array element, a nested
+  `Type`'s field and a nested `With` alike. After a header fault, the body ran once with the counter at 0, its value
+  before the loop, and then it split as the rows above did:
+  - in p-code, an Integer or Long counter steps by an implied 1 and the loop ends, while a Double never ends;
+  - in native code, Long, Integer and Double counters never end;
+  - in both, a Variant's `Next` raises 92.
+- **Fixed-length String, object and `Type` fields are "Type mismatch" at compile time,** as Boolean and String fields
+  are above.
+- **A form's or a control's property is "Variable required - can't assign to this expression",** as an object's
+  property and public field are above.
+
+**Not measured:**
+- a dynamic array field, `A() As Long` after `ReDim`, and an element whose index raises;
+- a nested `With` whose inner target is an object or an element of an array of a `Type`;
+- the IDE's own run.
