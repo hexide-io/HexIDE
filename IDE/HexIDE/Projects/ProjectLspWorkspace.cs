@@ -100,12 +100,16 @@ public sealed class ProjectLspWorkspace(Func<IProjectManager> projectManager) : 
             var root = ProjectService.ChosenFilesDirectory(project);
             if (root is null) continue;
             var files = new List<WorkspaceProjectFile>();
+            var share = HexIDE.IO.LocalPath.ShareOf(root);
             void Add(INotifyPropertyChanged item, string? path, WorkspaceProjectFileKind kind)
             {
                 Observe(item);
+                // Expanded only where the walk keeps both on this computer or the project's share: this runs whenever a
+                // member changes, a Make's temporary paths included, and a member folder that became a link to a share
+                // after load was reached through GetRelativePath (#6906).
                 if (path is not null)
                     files.Add(new WorkspaceProjectFile(
-                        Path.GetRelativePath(root, path).Replace('/', '\\'), path, kind));
+                        HexIDE.IO.LocalPath.RelativePathIfLocal(root, path, share).Replace('/', '\\'), path, kind));
             }
             foreach (var f in project.Forms) Add(f, f.AbsolutePath, WorkspaceProjectFileKind.Form);
             foreach (var m in project.Modules) Add(m, m.AbsolutePath,

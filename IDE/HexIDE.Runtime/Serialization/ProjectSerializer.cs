@@ -3,6 +3,7 @@ using System.IO;
 using System.Collections.Generic;
 using System.Linq;
 using HexIDE.IDE;
+using HexIDE.IO;
 using HexIDE.Runtime.ProjectElements;
 using Path = System.IO.Path;
 
@@ -55,15 +56,24 @@ public class ProjectSerializer
         var writtenIn = Path.GetDirectoryName(projectPath) ?? "";
         string Kept(string line) => keptFrom is null ? line : SerializedProject.RebaseItemLine(line, keptFrom, writtenIn);
 
+        // GetFullPath and GetRelativePath expand a short name, which reads the file system through any link on the way, and
+        // this runs on every render of the project file. A member folder that became a link to a share after load
+        // contacted that host on save (#6906). So both sides expand, as before, only where the walk keeps each on this
+        // computer or the project's share; otherwise both are taken by text.
+        var share = LocalPath.ShareOf(writtenIn);
+        bool MayExpand(string path) => LocalPath.MayExpand(path, share);
+
         string MemberPath(string path, (string Written, string Resolved, string Directory)? loaded)
         {
+            var comparison = OperatingSystem.IsWindows() ? StringComparison.OrdinalIgnoreCase : StringComparison.Ordinal;
             if (loaded is { } original
                 && (original.Written.StartsWith('\\') || original.Written.StartsWith('/')
                     || (original.Written.Length >= 2 && original.Written[1] == ':'))
-                && string.Equals(Path.GetFullPath(path), Path.GetFullPath(original.Resolved),
-                    OperatingSystem.IsWindows() ? StringComparison.OrdinalIgnoreCase : StringComparison.Ordinal))
+                && (MayExpand(path) && MayExpand(original.Resolved)
+                    ? string.Equals(Path.GetFullPath(path), Path.GetFullPath(original.Resolved), comparison)
+                    : string.Equals(LocalPath.FullPath(path), LocalPath.FullPath(original.Resolved), comparison)))
                 return SerializedProject.RebasePath(original.Written, original.Directory, writtenIn);
-            return SerializedProject.ToProjectFilePath(Path.GetRelativePath(writtenIn, path));
+            return SerializedProject.ToProjectFilePath(LocalPath.RelativePathIfLocal(writtenIn, path, share));
         }
 
         void WriteKnownLine(string line, bool omit = false)

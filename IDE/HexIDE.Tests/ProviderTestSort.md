@@ -138,6 +138,7 @@ A test that reaches the provider only at run time, through the application's com
 | `Projects/SourceEncodingPersistenceTests.cs` | split |
 | `Projects/SubMainStartupObjectTests.cs` | split |
 | `Projects/TestMakers.cs` | split |
+| `Projects/UnchangedProjectMemberSaveTests.cs` | split |
 | `Projects/UnfaithfulSaveGateTests.cs` | split |
 | `Projects/UnsavedChangesPromptTests.cs` | split |
 | `Projects/UnsavedMemberRefusalTests.cs` | split |

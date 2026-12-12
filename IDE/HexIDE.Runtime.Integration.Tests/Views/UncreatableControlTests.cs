@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.IO;
 using System.Linq;
 using System.Threading;
 using System.Threading.Tasks;
@@ -9,6 +10,7 @@ using Avalonia.Headless;
 using Avalonia.Headless.XUnit;
 using Avalonia.Threading;
 using Avalonia.VisualTree;
+using HexIDE.IDE;
 using HexIDE.Runtime;
 using HexIDE.Runtime.AvaloniaInterop;
 using HexIDE.Runtime.BuiltinControls;
@@ -168,6 +170,34 @@ public class UncreatableControlTests
         {
             cancel.Cancel();
             Pump();
+        }
+    }
+
+    // VB6 SP6 at 1252, #6771 and oracle PR #6794.
+    [AvaloniaFact]
+    public async Task A_made_program_reads_the_1252_label_caption_from_its_saved_record()
+    {
+        var source = Form("Form1", "   Begin VB.Label Label1\r\n"
+            + "      Caption = $\"Form1.frx\":0000\r\n      Height = 375\r\n      Width = 1215\r\n   End\r\n",
+            "Private Sub Form_Load()\nDebug.Print Right$(Label1.Caption, 1)\nEnd Sub");
+        var directory = Directory.CreateTempSubdirectory("hexide-runtime-companion-text-");
+        try
+        {
+            var path = Path.Join(directory.FullName, "P.vbp");
+            File.WriteAllText(path, "Type=Exe\r\nForm=Form1.frm\r\nStartup=\"Form1\"\r\nName=\"P\"\r\n");
+            File.WriteAllText(Path.Join(directory.FullName, "Form1.frm"), source);
+            File.WriteAllBytes(Path.Join(directory.FullName, "Form1.frx"),
+                [0x83, 0, 0, 0, .. Enumerable.Repeat((byte)'A', 130), 0xE9]);
+            var result = await new ProjectLoader { HostAnsi = new Vb6TextEncoding(1252) }.LoadAsync(path, NullSink.Instance);
+
+            using var output = new RunOutput();
+            output.Start(result.Project);
+            output.Errors.Should().BeEmpty();
+            output.Printed.Should().Equal("é");
+        }
+        finally
+        {
+            directory.Delete(recursive: true);
         }
     }
 

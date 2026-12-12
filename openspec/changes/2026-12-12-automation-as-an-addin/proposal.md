@@ -24,13 +24,13 @@ nothing.
   version refuses to load and says why.
 - **The transport becomes a pipe only the current user can open,** a named pipe on Windows and a Unix socket elsewhere.
   The host owns it, claims its name exclusively, refuses remote clients and other users' peers, and hands connected
-  streams to the add-in. It doesn't start automation in an elevated IDE. A client launches
-  `HexIDE --mcp-bridge`, a mode of the IDE's own executable that relays stdio to that pipe. ASP.NET Core and the open
-  port go. This rests on the measurements in `design.md`.
+  streams to the add-in. The pipe carries a mandatory label at the IDE's own integrity level, so a non-elevated process
+  can't drive an elevated IDE. A client launches `HexIDE.McpBridge`, a small console executable shipped beside the IDE,
+  which relays stdio to that pipe. ASP.NET Core and the open port go. This rests on the measurements in `design.md`.
 - **Installing the add-in starts nothing.** The host listens only in a launch that opts in, and a core status-bar
   indicator, with Stop, shows it.
 - **The base build gains five seams:**
-  - the bridge mode;
+  - the bridge executable, `HexIDE.McpBridge`;
   - the host's pipe listener and hand-off;
   - a host grant that hands the automation context only to the first-party automation add-in, in an opted-in launch;
   - the indicator with Stop;

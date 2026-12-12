@@ -149,6 +149,9 @@ public class SaveRecordsTheHeaderTests : IDisposable
         service.HasUnsavedChanges(module).Should().BeFalse();
 
         await service.SaveProject(project, saveAs: false);
+        File.ReadAllBytes(path).Should().Equal(System.Text.Encoding.UTF8.GetBytes(body));
+
+        (await service.SaveModule(module, saveAs: false)).Should().BeTrue();
 
         var onDisk = File.ReadAllText(path);
         onDisk.Should().Be("Attribute VB_Name = \"NoName\"\r\n" + body);

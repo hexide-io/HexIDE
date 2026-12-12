@@ -121,7 +121,7 @@ public class CompanionBinaryPreservationTests : IDisposable
 
         var svc = MakeService();
         await svc.OpenProject(vbp);
-        await svc.SaveProject(loaded.Single(), saveAs: false);
+        await svc.SaveForm(loaded.Single().Forms.Single(), saveAs: false);
 
         File.Exists(frxPath).Should().BeTrue("a save must never delete a companion it cannot reproduce");
         var after = await File.ReadAllBytesAsync(frxPath, TestContext.Current.CancellationToken);
@@ -138,9 +138,9 @@ public class CompanionBinaryPreservationTests : IDisposable
 
         var svc = MakeService();
         await svc.OpenProject(vbp);
-        var project = loaded.Single();
-        await svc.SaveProject(project, saveAs: false);
-        await svc.SaveProject(project, saveAs: false);
+        var form = loaded.Single().Forms.Single();
+        await svc.SaveForm(form, saveAs: false);
+        await svc.SaveForm(form, saveAs: false);
 
         (await File.ReadAllBytesAsync(frxPath, TestContext.Current.CancellationToken)).Should().Equal(before);
     }
@@ -296,7 +296,7 @@ public class CompanionBinaryPreservationTests : IDisposable
         // which says nothing about whether the save wrote the companion at all.
         await File.WriteAllBytesAsync(frxPath, (await File.ReadAllBytesAsync(frxPath, TestContext.Current.CancellationToken)).Append((byte)0xEE).ToArray(), TestContext.Current.CancellationToken);
 
-        await svc.SaveProject(loaded.Single(), saveAs: false);
+        (await svc.SaveForm(form, saveAs: false)).Should().BeTrue();
 
         File.ReadAllBytes(frxPath).Should().NotContain((byte)0xEE,
             "the form reproduces its companion exactly, so the save must write it rather than decline");
@@ -323,7 +323,7 @@ public class CompanionBinaryPreservationTests : IDisposable
 
         var svc = MakeService();
         await svc.OpenProject(vbp);
-        await svc.SaveProject(loaded.Single(), saveAs: false);
+        (await svc.SaveForm(loaded.Single().Forms.Single(), saveAs: false)).Should().BeTrue();
 
         File.Exists(orphan).Should().BeTrue("a companion this form never cited is not the save's to delete");
         File.ReadAllBytes(orphan).Should().Equal(orphanBytes);

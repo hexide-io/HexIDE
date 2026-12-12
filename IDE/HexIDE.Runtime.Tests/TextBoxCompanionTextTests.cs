@@ -3,6 +3,7 @@ using System.Buffers.Binary;
 using System.IO;
 using System.Linq;
 using System.Text;
+using HexIDE.IDE;
 using HexIDE.Runtime.Components;
 using HexIDE.Runtime.ProjectElements;
 using HexIDE.Runtime.Serialization;
@@ -199,13 +200,15 @@ public class TextBoxCompanionTextTests
     }
 
     [Theory]
-    [InlineData('é', 1)]
-    [InlineData('A', 65536)]
-    public void Text_outside_the_supported_write_range_stays_quoted(char character, int length)
+    [InlineData('é', 1, 65001)]
+    [InlineData('A', 65536, 1252)]
+    public void Text_outside_the_supported_write_range_stays_quoted(char character, int length, int codePage)
     {
         var value = new string(character, length);
         var source = File.ReadAllText(Fixture).Replace(Citation, "\"" + value + "\"");
-        var (written, binary) = new FormSerializer().Serialize(Load(source), "Form4.frm");
+        var form = Load(source);
+        form.TextEncoding = new Vb6TextEncoding(codePage);
+        var (written, binary) = new FormSerializer().Serialize(form, "Form4.frm");
 
         written.Should().Be(source);
         binary.Should().BeNull();

@@ -50,7 +50,9 @@ there, so it counted the whole run (#3874). The two headless suites and `HexIDE.
 reference `Microsoft.Testing.Extensions.HangDump` today. Another project rejects the option until it has
 the package, with its licence line.
 
-CI runs three build jobs in `.github/workflows/build.yml`: `build-ide` (Linux, working dir `IDE/`), `build-ide-desktop` (a Windows, Windows-on-Arm and macOS matrix, also in `IDE/`) and `build-lsp-server` (working dir `LspServer/`), alongside two guard jobs.
+CI runs four build jobs in `.github/workflows/build.yml` alongside two guard jobs.
+`build-ide` (Linux), `build-ide-desktop` (Windows, Windows on Arm and macOS) and the advisory
+`build-runtime-x86` (both runtime suites under WoW64) run from `IDE/`. `build-lsp-server` runs from `LspServer/`.
 
 Failed test jobs upload their `TestResults` directories as `test-results-<job>-<OS>` artifacts, retained for
 seven days (#1309). This includes all three `build-ide-desktop` matrix runners. If a test host crashes and
@@ -1183,8 +1185,10 @@ widening visibility to `public` just for a test. When a new test project needs r
 **Before merging, including a session merging its own pull request, wait until every job on the head
 commit has finished and none is red, apart from the advisory ones. Do not merge while main's latest run
 is red, apart from those.** `build-ide (windows)` is required by branch protection. The jobs named
-advisory, Windows on Arm and macOS, don't hold a merge: while HexIDE is in alpha, win-x64 is the one
-essential build, and macOS runs only on pushes to main and to `release/` branches (#5674). **The rule for
+advisory don't hold a merge. They include Windows on Arm, macOS and the Windows x86 runtime, which stays
+advisory until it has a record and is then reviewed against the rule below.
+While HexIDE is in alpha, win-x64 is the one essential build, and macOS runs only on pushes to main
+and to `release/` branches (#5674). **The rule for
 every other platform (the maintainer, 2026-11-26): pace and efficiency come first.** A platform that keeps
 pace with Windows, in time and without flaking, stays a gate on every build, as Linux does today. One that
 starts holding merges goes advisory, like macOS, and is checked when it's released. Follow up a red

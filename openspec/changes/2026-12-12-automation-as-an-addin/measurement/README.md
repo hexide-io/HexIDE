@@ -27,6 +27,10 @@ python -I drive_two.py [--first]                # two servers on one name, six f
 python -I drive_squat.py <name>                 # after another account ran: ProtoServer --pipe <name> --squat
 pwsh -File pipe-client.ps1 -Name <name> -PipeHost 127.0.0.1 -Out <file>   # a client through the SMB redirector
 pwsh -File run-medium.ps1 -CommandLine "<pwsh> -File pipe-client.ps1 ..."  # the same client at medium integrity; run elevated
+pwsh -File label-server.ps1 -Name <name> [-Level HI|ME|none]  # the pipe as §2 creates it, label included; the two
+                                                              # client lines above then measure it
+pwsh -File second-user.ps1 -Measurement <this folder>         # a throwaway second user's client; run elevated.
+                                                              # Deletes the user and its profile afterwards
 ```
 
 For `drive_squat.py`, the measurement ran the squatter as `NT AUTHORITY\LOCAL SERVICE` through a one-off scheduled task on

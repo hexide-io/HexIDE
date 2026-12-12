@@ -51,6 +51,12 @@ public sealed class FileWatcherService : IFileWatcherService
     /// </summary>
     internal bool HasPendingChanges => coalescer.HasPending;
 
+    /// <summary>The folders being watched, for tests (#6906).</summary>
+    internal IReadOnlyCollection<string> WatchedDirectories
+    {
+        get { lock (watchersLock) return watchers.Keys.ToArray(); }
+    }
+
     private readonly DirtyDetector dirtyDetector;
     private readonly FileReloader reloader;
     private readonly ConflictGate conflictGate;
@@ -203,10 +209,16 @@ public sealed class FileWatcherService : IFileWatcherService
     {
         if (!settings.ReloadFilesChangedOutsideIde)
             return;
+        // Each folder is judged by the walk before anything asks about it (#6906). A member's folder that became a link to a
+        // share after the project loaded passed the load-time refusal, and asking whether it exists, or watching it,
+        // contacted that host on the next save. A project opened from a share still watches folders on that share.
+        var share = project.AbsolutePath is { } own ? LocalPath.ShareOf(Path.GetDirectoryName(LocalPath.FullPath(own))) : null;
+        var projectFolder = DirectoryOf(project.AbsolutePath, share);
         var desired = project.Forms.Select(f => f.AbsolutePath)
             .Concat(project.Modules.Select(m => m.AbsolutePath))
             .Append(project.AbsolutePath)
-            .Select(DirectoryOf).OfType<string>().Where(Directory.Exists)
+            .Select(path => DirectoryOf(path, share)).OfType<string>()
+            .Where(dir => ProjectPathReach.MayRead(dir, projectFolder) && Directory.Exists(dir))
             .ToHashSet(StringComparer.OrdinalIgnoreCase);
         lock (watchersLock)
         {
@@ -289,11 +301,14 @@ public sealed class FileWatcherService : IFileWatcherService
         catch { /* best-effort */ }
     }
 
-    private static string? DirectoryOf(string? path)
+    // Full, with short names expanded as GetFullPath expanded them, but only where the walk keeps the path on this computer
+    // or the project's share: GetFullPath expands a short name through any link on the way, and reached a host before the
+    // walk could judge the folder (#6906).
+    private static string? DirectoryOf(string? path, string? share)
     {
         if (string.IsNullOrEmpty(path))
             return null;
-        try { return Path.GetDirectoryName(Path.GetFullPath(path)); }
+        try { return Path.GetDirectoryName(LocalPath.ExpandedIfLocal(LocalPath.FullPath(path), share)); }
         catch { return null; }
     }
 
@@ -487,15 +502,16 @@ public sealed class FileWatcherService : IFileWatcherService
         ModuleDefinition? module = null;
         foreach (var project in projectManager.LoadedProjects)
         {
+            var share = project.AbsolutePath is { } own ? LocalPath.ShareOf(Path.GetDirectoryName(LocalPath.FullPath(own))) : null;
             foreach (var f in project.Forms)
             {
-                if (PathsEqual(f.AbsolutePath, sourcePath)) { form = f; break; }
+                if (PathsEqual(f.AbsolutePath, sourcePath, share)) { form = f; break; }
             }
             if (form is not null)
                 break;
             foreach (var m in project.Modules)
             {
-                if (PathsEqual(m.AbsolutePath, sourcePath)) { module = m; break; }
+                if (PathsEqual(m.AbsolutePath, sourcePath, share)) { module = m; break; }
             }
             if (module is not null)
                 break;
@@ -515,11 +531,14 @@ public sealed class FileWatcherService : IFileWatcherService
             _ => path,
         };
 
-    private static bool PathsEqual(string? a, string? b)
+    // Each made full by text, and expanded only where the walk keeps it on this computer or the project's share
+    // (LocalPath.Comparable). GetFullPath expanded every member's short names through any link on the way, so an outside
+    // change to one file of a project contacted the host that another member's folder had become a link to (#6906).
+    private static bool PathsEqual(string? a, string? b, string? share)
     {
         if (a is null || b is null)
             return false;
-        try { return string.Equals(Path.GetFullPath(a), Path.GetFullPath(b), StringComparison.OrdinalIgnoreCase); }
+        try { return string.Equals(LocalPath.Comparable(a, share), LocalPath.Comparable(b, share), StringComparison.OrdinalIgnoreCase); }
         catch { return string.Equals(a, b, StringComparison.OrdinalIgnoreCase); }
     }
 

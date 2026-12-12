@@ -64,6 +64,7 @@ public sealed class ContributedFormTests : IDisposable
         using var type = Contribute(null, new AddinProjectMember(path, AddinMemberKind.StandardModule));
         var project = await Opened();
         var before = File.ReadAllBytes(path);
+        _windows.ClearReceivedCalls();
 
         await _service.SaveAllProjects(saveAs: false);
 
@@ -73,6 +74,9 @@ public sealed class ContributedFormTests : IDisposable
         module.FormPart.Should().BeNull();
         module.OriginalHeader.Should().BeEmpty();
         module.Code.Should().Be(text);
+        await _windows.DidNotReceive().MessageBox(Arg.Is<string>(said => said.Contains(Path.GetFileName(path))),
+            Arg.Any<string?>(), Arg.Any<MessageBoxButtons>(), Arg.Any<MessageBoxIcon>(), Arg.Any<Avalonia.Controls.Window?>());
+        (await _service.SaveModule(module, saveAs: false)).Should().BeFalse();
         await ToldOf(Path.GetFileName(path));
     }
 
@@ -295,7 +299,7 @@ public sealed class ContributedFormTests : IDisposable
 
     // As for the test below, VB6's writer throws on the stand-in's root, so this passing says the save never rendered the form.
     [AvaloniaFact]
-    public async Task Saving_the_project_writes_its_edited_modules_and_refuses_its_forms()
+    public async Task Saving_the_project_writes_its_edited_modules_and_leaves_read_only_forms_alone()
     {
         var bas = Path.Join(_dir, "Code.bas");
         File.WriteAllText(bas, "Attribute VB_Name = \"Code\"\r\nSub Main()\r\nEnd Sub\r\n");
@@ -309,7 +313,8 @@ public sealed class ContributedFormTests : IDisposable
         File.ReadAllText(bas).Should().Contain("Debug.Print 1");
         File.ReadAllBytes(FormFile).Should().Equal(before);
         File.ReadAllText(ProjectFile).Should().Be("a project");
-        await ToldOf("An add-in read this, so it wasn't saved.");
+        await _windows.DidNotReceive().MessageBox(Arg.Is<string>(said => said.Contains("An add-in read this, so it wasn't saved.")),
+            Arg.Any<string?>(), Arg.Any<MessageBoxButtons>(), Arg.Any<MessageBoxIcon>(), Arg.Any<Avalonia.Controls.Window?>());
     }
 
     // The stand-in's root isn't VB6's Form class, so VB6's writer throws on it, and this passing says nothing rendered it.

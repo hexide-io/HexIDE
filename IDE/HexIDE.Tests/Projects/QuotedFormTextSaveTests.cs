@@ -185,6 +185,37 @@ public sealed class QuotedFormTextSaveTests : IDisposable
         await windows.DidNotReceiveWithAnyArgs().MessageBox(default!);
     }
 
+    // VB6 SP6, #6771 and oracle PR #6794.
+    [Fact]
+    public async Task A_menu_caption_with_a_line_break_saves_its_record()
+    {
+        var (service, project, form) = await Open();
+        var menu = new ComponentInstance(MenuComponentClass.Instance, "mnuFile")
+            .SetProperty(VBProperties.CaptionProperty, "ab\r\ncd");
+        form.UpdateComponents([.. form.Components, menu]);
+
+        await service.SaveProject(project, false);
+
+        File.ReadAllText(form.AbsolutePath!).Should().Contain("Caption         =   $\"Form1.frx\":0000");
+        File.ReadAllBytes(Path.Join(directory, "Form1.frx")).Should().Equal(Convert.FromHexString("0600000061620D0A6364"));
+        await windows.DidNotReceiveWithAnyArgs().MessageBox(default!);
+    }
+
+    [Fact]
+    public async Task An_ansi_encoding_refusal_leaves_both_form_files_unwritten()
+    {
+        var (service, project, form) = await Open(withRecord: true);
+        form.TextEncoding = new Vb6TextEncoding(1252);
+        var files = SnapshotProject();
+        EditCaption(form, new string('A', 130) + "あ\r\n");
+
+        service.HasUnsavedChanges(form).Should().BeTrue();
+        Func<Task> save = () => service.SaveProject(project, false);
+        var refusal = (await save.Should().ThrowAsync<SourceEncodingRefusal>()).Which;
+        (refusal.Document, refusal.CodePage, refusal.Character).Should().Be(("Form1", 1252, "あ"));
+        CheckUnwritten(files);
+    }
+
     [AvaloniaTheory]
     [InlineData(false)]
     [InlineData(true)]
@@ -192,6 +223,7 @@ public sealed class QuotedFormTextSaveTests : IDisposable
     {
         var lsp = Substitute.For<ILspClient>();
         var (service, project, form) = await Open(lsp: lsp);
+        EditCaption(form, "Before save");
         var announced = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
         var resume = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
         lsp.DidCreateFilesAsync(Arg.Any<string[]>(), Arg.Any<CancellationToken>()).Returns(_ =>
@@ -216,7 +248,7 @@ public sealed class QuotedFormTextSaveTests : IDisposable
         await saving;
 
         var savedForm = Path.Join(saveToDirectory ? target : directory, "Form1.frm");
-        File.ReadAllText(savedForm).Should().Contain("Caption         =   \"Before\"");
+        File.ReadAllText(savedForm).Should().Contain("Caption         =   \"Before save\"");
         service.HasUnsavedChanges(form).Should().BeTrue();
         var files = SnapshotProject();
         Func<Task> nextSave = () => service.SaveProject(project, false);

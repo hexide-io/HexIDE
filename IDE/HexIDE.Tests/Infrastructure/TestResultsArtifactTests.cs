@@ -7,6 +7,7 @@ public class TestResultsArtifactTests
     [Theory]
     [InlineData("build-ide", "IDE")]
     [InlineData("build-ide-desktop", "IDE")]
+    [InlineData("build-runtime-x86", "IDE")]
     [InlineData("build-lsp-server", "LspServer")]
     public void TestJobsPreserveCrashLogsOnFailure(string job, string folder)
     {

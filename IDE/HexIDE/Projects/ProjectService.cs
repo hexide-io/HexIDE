@@ -1201,7 +1201,8 @@ public partial class ProjectService : IProjectService
     /// If one stops holding, each writer's own encode still refuses, but files written before it stay written.
     /// </remarks>
     private async Task<IReadOnlyList<Destination>> SaveFiles(
-        IReadOnlyList<(object Document, bool SaveAs)> files, bool announceSave = true, bool ownCommand = false, SaveRewriteReport? rewrites = null, bool userSave = true, bool interactive = true)
+        IReadOnlyList<(object Document, bool SaveAs)> files, bool announceSave = true, bool ownCommand = false, SaveRewriteReport? rewrites = null, bool userSave = true, bool interactive = true,
+        bool writeUnchangedMembers = false)
     {
         // A UserControl's or PropertyPage's designer half is one file with its module, and the file the project names is
         // the module's. Saved as a form, a new one has no path (#500) and asked for a .frm, and wrote the edit there
@@ -1221,18 +1222,37 @@ public partial class ProjectService : IProjectService
         eventBus.Publish(new ApplyAllUnsavedChangesEvent());
         declinedOutside.Clear();
 
+        var leaveUnchangedMembers = announceSave && !ownCommand && !writeUnchangedMembers;
         var destinations = new List<Destination>();
         string? previousDirectory = null;
         foreach (var (document, saveAs) in files)
+        {
+            // DestinationOf normally banks a refusal before asking for a path. Keep a clean member's existing path
+            // as a candidate until the pickers finish, when it can be left on disk without banking a refusal.
+            if (leaveUnchangedMembers && !saveAs && !IsWritable(document) && MemberPath(document) is { } path)
+            {
+                var existing = new Destination(document, path);
+                if (CanLeaveUnchangedMember(existing))
+                {
+                    destinations.Add(existing);
+                    continue;
+                }
+            }
             if (await DestinationOf(document, saveAs, userSave, previousDirectory) is { } destination)
             {
                 destinations.Add(destination);
                 if (destination.Chosen)
                     previousDirectory = Path.GetDirectoryName(destination.Path);
             }
+        }
 
         // A question, as a picker is, so before the decision below that nothing awaits after.
         await ResolveOutsideChanges(destinations);
+        // Loading an outer-line form derives its client size. A project save leaves the original pair alone
+        // until the form is edited or saved by its own command (#6229, oracle PR #6712). The same rule applies
+        // to other unchanged forms and modules at their existing paths (#6711).
+        if (leaveUnchangedMembers)
+            destinations.RemoveAll(CanLeaveUnchangedMember);
         // Before the shared-file questions, so a member declined here isn't asked about again there (#5920). A save that
         // isn't announced is Make's copy of the sources into a folder of its own choosing (MakeProjectInternal), never the
         // developer's file, so it is neither asked about nor held back.
@@ -1243,6 +1263,9 @@ public partial class ProjectService : IProjectService
         }
         await ResolveSharedSaves(destinations, interactive);
 
+        // A reload during a question can also leave a member clean at its original path.
+        if (leaveUnchangedMembers)
+            destinations.RemoveAll(CanLeaveUnchangedMember);
         // The gate in DestinationOf keeps a picker from asking about a file that will not be written; this one
         // keeps a reload during a later picker from slipping a file past it (see the remarks).
         destinations.RemoveAll(destination => RefusesUnfaithful(destination.Document));
@@ -1264,11 +1287,6 @@ public partial class ProjectService : IProjectService
 
         EnsureEveryMemberListed(destinations);
         EnsureNoMemberOverItsProjectFile(destinations);
-        // Loading an outer-line form derives its client size. A project save leaves the original pair alone
-        // until the form is edited or saved by its own command (#6229, oracle PR #6712).
-        if (announceSave && !ownCommand)
-            destinations.RemoveAll(destination => destination.Document is FormDefinition { HasOuterRectangleOnDisk: true } form
-                && IsItsOwnFile(form.AbsolutePath, destination.Path) && !IsDirty(form));
         EnsureHeldOuterAxesUnchanged(destinations);
         EnsureQuotedTextCanBeSaved(destinations);
         EnsureEncodable(destinations);
@@ -1291,6 +1309,25 @@ public partial class ProjectService : IProjectService
             }
         }
         return written;
+    }
+
+    private bool CanLeaveUnchangedMember(Destination destination)
+    {
+        if (MemberPath(destination.Document) is not { } own)
+            return false;
+
+        var project = MemberProject(destination.Document);
+        var folder = ChosenFilesDirectory(project);
+        // A path can have become a link since load. Judge where it leads before asking if the file exists (#5998).
+        if (!ProjectPathReach.MayRead(LocalPath.FullPath(destination.Path), folder)
+            || !IsItsOwnFile(own, destination.Path) || IsScratchFile(project, own)
+            || !File.Exists(destination.Path) || MemberDirty(destination.Document))
+            return false;
+
+        // A designer's last render can still reproduce its companion if that file has been deleted.
+        return destination.Document is ModuleDefinition module && DesignerPartOf(module) is null
+            || CompanionPathOf(project, own) is not { } companion || !renderBaselines.ContainsKey(companion)
+            || (ProjectPathReach.MayRead(LocalPath.FullPath(companion), folder) && File.Exists(companion));
     }
 
     /// <summary>
@@ -2459,7 +2496,10 @@ public partial class ProjectService : IProjectService
     /// <summary>The makers registered for each project type (#5621), which the IDE's toolchain flow asks too.</summary>
     internal ProjectMakers Makers => contributed.Makers;
 
-    public async Task SaveProject(ProjectDefinition project, bool saveAs)
+    public Task SaveProject(ProjectDefinition project, bool saveAs) =>
+        SaveProject(project, saveAs, writeUnchangedMembers: false);
+
+    internal async Task SaveProject(ProjectDefinition project, bool saveAs, bool writeUnchangedMembers)
     {
         project = await ResolveProjectFileTab(project);
         // try/finally so the drain runs even when the batch is abandoned part-way. A dismissed picker throws
@@ -2468,7 +2508,7 @@ public partial class ProjectService : IProjectService
         // the lone path and left open here.
         try
         {
-            await WithSaveRefusals(() => SaveFiles([.. FilesOf(project, saveAs)]));
+            await WithSaveRefusals(() => SaveFiles([.. FilesOf(project, saveAs)], writeUnchangedMembers: writeUnchangedMembers));
         }
         finally
         {
@@ -3143,13 +3183,12 @@ public partial class ProjectService : IProjectService
     /// <para>
     /// <b>Whenever VB6 would write the module, and only then.</b> VB6 writes a module's runs afresh every time it
     /// writes the module, changed or not, and its Save Project does not write a module it holds as unchanged
-    /// (oracle, "Member attributes", the third IDE session's Q1 to Q3). HexIDE's Save Project writes every member,
-    /// so the rewrite is gated on the writes VB6 makes: a document with unsaved changes, a document written by its
-    /// own Save or Save As whatever its state, and a document written to a file other than its own, which
-    /// <c>SaveProjectToDirectory</c> does and VB6 does only by a Save As. A project's or the group's save of an
-    /// unchanged member at its own path writes its bytes as they were read, which is all VB6's leaving the file
-    /// alone can be here, so a loaded <c>Attribute Gone.VB_Description</c> under <c>Total</c> survives it, as it
-    /// does VB6's. The dirty check is asked last, and only when a rewrite is due, because it renders the document.
+    /// (oracle, "Member attributes", the third IDE session's Q1 to Q3). HexIDE's Save Project and group save
+    /// leave an unchanged member at its existing file alone (#6711), so a loaded <c>Attribute Gone.VB_Description</c>
+    /// under <c>Total</c> survives as it does in VB6. The rewrite is gated on the writes VB6 makes: a document with
+    /// unsaved changes, a document written by its own Save or Save As whatever its state, and a document written
+    /// to a file other than its own, which <c>SaveProjectToDirectory</c> does and VB6 does only by a Save As.
+    /// The dirty check is asked last, and only when a rewrite is due, because it renders the document.
     /// </para>
     /// <para>
     /// <b>After the code page check and before the write, and that order is safe.</b> <c>EnsureEncodable</c>

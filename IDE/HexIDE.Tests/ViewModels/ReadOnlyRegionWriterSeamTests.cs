@@ -207,7 +207,7 @@ public class ReadOnlyRegionWriterSeamTests : IDisposable
 
         form.Code.Should().Be(Notes);
         File.ReadAllText(form.AbsolutePath!).Should().Be(Notes);
-        writer.Saves.Should().ContainSingle();
+        writer.Saves.Should().BeEmpty();
     }
 
     [AvaloniaFact]

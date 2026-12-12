@@ -32,6 +32,8 @@
              settings in UserRegion.Culture, whose setter only a host may reach (#6214). -->
         <InternalsVisibleTo Include="HexIDE" />
         <InternalsVisibleTo Include="HexIDE.Runtime.Tests" />
+        <!-- The automation bridge shares the host's endpoint, preamble and peer-credential code (#6843). -->
+        <InternalsVisibleTo Include="HexIDE.McpBridge" />
     </ItemGroup>
 
     <ItemGroup>

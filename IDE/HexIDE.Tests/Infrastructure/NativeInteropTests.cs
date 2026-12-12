@@ -37,9 +37,12 @@ public class NativeInteropTests
     [InlineData("HexIDE", "IDE/DownloadMark.cs", 1)]
     [InlineData("HexIDE", "IDE/WindowRaiser.cs", 7)]
     [InlineData("HexIDE.Runtime", "BuiltinControls/ToolbarCaptionMetrics.cs", 7)]
+    [InlineData("HexIDE.Runtime", "AvaloniaInterop/WindowsFontMapper.cs", 10)]
     [InlineData("HexIDE.Lsp", "Transports/LaunchedServerGuard.cs", 2)]
     [InlineData("HexIDE.LspGuard", "Program.cs", 4)]
     [InlineData("HexIDE.Core", "IO/RegularFile.cs", 3)]
+    [InlineData("HexIDE.Core", "Automation/UnixPeer.cs", 5)]
+    [InlineData("HexIDE", "Automation/Pipe/WindowsAutomationPipe.cs", 7)]
     [InlineData("HexIDE.Runtime.Tests", "IrregularProjectFileTests.cs", 1)]
     public void NativeDeclarationsUseSourceGeneration(string project, string file, int count)
     {

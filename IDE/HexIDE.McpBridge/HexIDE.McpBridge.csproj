@@ -1,0 +1,22 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!--
+    The stdio MCP server a client launches to reach a running HexIDE's automation pipe (#6843). A separate console
+    executable, not a mode of the IDE's own: a bridge lives as long as its client session, and one running from the IDE's
+    bin would hold the apphost and HexIDE.Desktop.dll there, so every rebuild of the IDE would fail while it ran (MSB3027,
+    measured with an IDE running from that bin). No Avalonia: it references only HexIDE.Core, which has no package
+    dependencies and already ships beside the IDE, for the endpoint, preamble and peer-credential code the host uses too.
+  -->
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <TargetFramework>$(DotNetVersion)</TargetFramework>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <TreatWarningsAsErrors>true</TreatWarningsAsErrors>
+    <RootNamespace>HexIDE.McpBridge</RootNamespace>
+    <PackageLicenseExpression>MIT</PackageLicenseExpression>
+  </PropertyGroup>
+  <ItemGroup>
+    <ProjectReference Include="../HexIDE.Core/HexIDE.Core.csproj" />
+    <InternalsVisibleTo Include="HexIDE.Tests" />
+  </ItemGroup>
+</Project>

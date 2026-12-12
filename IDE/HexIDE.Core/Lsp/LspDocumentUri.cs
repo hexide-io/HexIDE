@@ -41,8 +41,15 @@ public static class LspDocumentUri
     /// first, or on Linux the backslashes become part of the filename — the trap the project files have
     /// their own helpers for.
     /// </para>
+    /// <para>
+    /// <b>Made full by text, and expanded only where it stays on this computer</b> (#6906). GetFullPath expands a short
+    /// name by reading the file system through any link on the way, and this runs whenever a code window opens, so a
+    /// member folder that became a link to a share after load contacted that host. A local path comes out as it did
+    /// before; one that leaves keeps its short names as written.
+    /// </para>
     /// </summary>
-    public static string ForFile(string hostPath) => new Uri(Path.GetFullPath(hostPath)).AbsoluteUri;
+    public static string ForFile(string hostPath) =>
+        new Uri(HexIDE.IO.LocalPath.ExpandedIfLocal(HexIDE.IO.LocalPath.FullPath(hostPath))).AbsoluteUri;
 
     /// <summary>
     /// The <c>untitled:</c> URI naming a document that has no file yet: <c>untitled:&lt;project&gt;/&lt;name&gt;&lt;ext&gt;</c>.

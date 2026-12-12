@@ -73,7 +73,10 @@ public sealed class CodeTrust
     {
         if (HostFilePath.Comparer.Equals(Full(from), Full(to)))
             return;
-        if (IsMarked(from))
+        // Judged by the walk before its mark is read (#6906): a member's folder that became a link to a share after load led
+        // there, and asking whether the old file exists contacted that host. One that leaves, unless to the share the new
+        // name is on, is taken as marked without being read, as Unapproved takes it.
+        if (!ProjectPathReach.MayRead(Full(from), Path.GetDirectoryName(Full(to))) || IsMarked(from))
             lock (gate)
                 marked.Add(Full(to));
         lock (gate)
@@ -87,8 +90,14 @@ public sealed class CodeTrust
         var found = new List<UntrustedFile>();
         if (project.AbsolutePath is { } own && IsOfficeDocument(own))
             found.Add(new UntrustedFile(Full(own), CodeOrigin.OfficeDocument));
+        // Judged by the walk before anything reads it (#6906). A member's folder that became a link to a share after load
+        // led there: even asking whether the file exists, to read its mark, contacted that host. Such a file is taken as
+        // marked without being read, since evidence that can't be read is not taken as its absence. A project opened from
+        // a share still reads its members' marks there. The paths are already made full (Full), so they compare as text.
+        var folder = project.AbsolutePath is { } projectFile ? Path.GetDirectoryName(Full(projectFile)) : null;
         foreach (var path in CodeFiles(project))
-            if (!found.Any(file => HostFilePath.Equals(file.Path, path)) && IsMarked(path))
+            if (!found.Any(file => HostFilePath.Comparer.Equals(file.Path, path))
+                && (!ProjectPathReach.MayRead(path, folder) || IsMarked(path)))
                 found.Add(new UntrustedFile(path, CodeOrigin.Downloaded));
         lock (gate)
             return found.Where(file => !approved.Contains(file.Path)).ToList();

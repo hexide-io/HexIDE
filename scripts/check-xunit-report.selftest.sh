@@ -10,6 +10,8 @@ assembly='<assembly name="Example.Tests.dll" environment="64-bit [collection-per
 printf '%s errors="0" failed="0" not-run="0" passed="3" skipped="0" total="3"><collection/></assembly>' \
     "<assemblies>$assembly" > "$work/clean.xml"
 echo '</assemblies>' >> "$work/clean.xml"
+sed 's/environment="64-bit /environment="32-bit /' "$work/clean.xml" > "$work/x86.xml"
+sed 's/ environment="[^"]*"//' "$work/clean.xml" > "$work/no-environment.xml"
 {
     printf '%s errors="2" failed="0" not-run="0" passed="1" skipped="0" total="1"><collection/>' "<assemblies>$assembly"
     printf '<errors><error type="test-case-cleanup" name="Example.Tests.A.First"><failure exception-type="System.InvalidOperationException"><message><![CDATA[System.InvalidOperationException : Cannot get KeyValueStorage on the idle test context]]></message><stack-trace><![CDATA[   at Example\n   at Elsewhere]]></stack-trace></failure></error>'
@@ -50,7 +52,10 @@ expect 1 'has no assembly totals' "$work/no-totals.xml"
 expect 1 'records 2 errors' "$work/clean.xml" "$work/errors.xml"
 expect 1 'Example.Tests.B.Row(text: "10"): X : row 10' "$work/many.xml"
 GITHUB_ACTIONS=true expect 1 '::error title=xunit report::xunit recorded 2000 errors' "$work/many.xml"
-expect 2 'check-xunit-report.sh <report.xml>'
+expect 0 '32-bit [collection-per-class' --require-32-bit "$work/x86.xml"
+GITHUB_ACTIONS=true expect 1 '::error title=xunit report::Expected a 32-bit test process, got "64-bit [collection-per-class' --require-32-bit "$work/clean.xml"
+GITHUB_ACTIONS=true expect 1 '::error title=xunit report::Expected a 32-bit test process, got "<missing>"' --require-32-bit "$work/no-environment.xml"
+expect 2 'check-xunit-report.sh [--require-32-bit] <report.xml>'
 
 if [ "$fail" -ne 0 ]; then echo "check-xunit-report.selftest: $fail FAILED"; exit 1; fi
 echo "check-xunit-report.selftest: all passed"

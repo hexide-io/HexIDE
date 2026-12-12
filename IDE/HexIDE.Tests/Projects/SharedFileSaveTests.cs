@@ -313,6 +313,21 @@ public sealed class SharedFileSaveTests : IDisposable
     }
 
 
+    [Fact]
+    public async Task Saving_one_project_does_not_ask_about_an_unchanged_shared_copy()
+    {
+        await Open("bas");
+        File.WriteAllText(path, "Attribute VB_Name = \"Shared\"\r\n' changed on disk\r\n");
+        var original = File.ReadAllBytes(path);
+        Dirty(0).Should().BeFalse();
+
+        await service.SaveProject(manager.LoadedProjects[0], false);
+
+        questions.Should().BeEmpty();
+        File.ReadAllBytes(path).Should().Equal(original);
+        GroupIntact();
+    }
+
     [Theory, MemberData(nameof(EachCopy))]
     public async Task Saving_one_project_offers_to_update_the_other_project(string extension, int saved)
     {

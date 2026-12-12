@@ -142,7 +142,12 @@ public sealed class RecoveryOffersTests : IDisposable
     {
         var session = new Session();
         await session.Service.OpenProject(vbp);
-        await session.Service.SaveProject(session.Project, saveAs: false);
+        var project = session.Project;
+        foreach (var form in project.Forms)
+            (await session.Service.SaveForm(form, saveAs: false)).Should().BeTrue();
+        foreach (var module in project.Modules)
+            (await session.Service.SaveModule(module, saveAs: false)).Should().BeTrue();
+        await session.Service.SaveProject(project, saveAs: false);
         return session;
     }
 

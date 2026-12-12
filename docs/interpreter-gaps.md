@@ -13,7 +13,7 @@
 **Corrections applied after the audit (things the audit got slightly wrong):**
 - **Placed UserControls are partial (#1631 parts A–C):** extender availability and focus/key routing are
   implemented. The container reads the attached instance through the extender's Object property. A placement
-  without an attached instance still refuses Object ([#6561](https://github.com/hexide-io/HexIDE/issues/6561),
+  without an attached instance still refuses Object ([#6916](https://github.com/hexide-io/HexIDE/issues/6916),
   [oracle PR #6559](https://github.com/hexide-io/HexIDE/pull/6559)). Late-bound reads and statement calls from
   the container through the extender's Object raise 438 for missing, Private and Friend members, following the
   rule measured for an Object assigned from the placed control ([oracle](vb6-fidelity-oracle/a-form-using-a-project-usercontrols-own-members-and-events.md)).
