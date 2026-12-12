@@ -6402,8 +6402,10 @@ public partial class StatementExecutor : VB6Visitor<Task<ControlFlow>>, Debuggin
                 await interpreter.RunProcedure(vobj.ClassDef, method, objCallArgs, vobj.InstanceEnv, value, stmtFrames);
                 return ControlFlow.Nothing;
             }
+            // Both form classes accept the Print statement through Object despite its absence from VB6.OLB (#6632).
             if (vobj.ClassDef.Kind == InterpreterModuleKind.Form
                 && string.Equals(value.DeclaredAs, "Object", StringComparison.OrdinalIgnoreCase)
+                && !identifier.Equals("Print", StringComparison.OrdinalIgnoreCase)
                 && !FormMembers.IsMember(vobj, identifier, out _))
                 throw new VBRunTimeException(context, VBStandardError.ObjectDoesntSupportThisPropertyOrMethod);
             FormMembers.RefuseEarlyBoundFormOnlyMember(vobj, identifier, value);

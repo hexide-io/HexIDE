@@ -326,6 +326,40 @@ public class MDIFormRuntimeTests
         run.Printed.Should().Equal("438");
     }
 
+    // #6632: docs/vb6-fidelity-oracle/which-of-a-forms-members-an-mdi-form-has.md records Print on both forms.
+    [AvaloniaTheory]
+    [InlineData("Form1", "o.Print \"x\"")]
+    [InlineData("Form1", "o.Print \"A\"; \"B\"")]
+    [InlineData("MDIForm1", "o.Print \"x\"")]
+    [InlineData("MDIForm1", "o.Print \"A\"; \"B\"")]
+    public void Print_on_a_form_held_in_Object_reaches_the_forms_Print_refusal(string form, string statement)
+    {
+        var run = RunWithObject(form, statement);
+        run.Printed.Should().BeEmpty();
+        run.Errors.Should().ContainSingle().Which.Should().BeAssignableTo<NotImplementedException>()
+            .Which.Message.Should().Be($"The Print method is not implemented for {form}");
+    }
+
+    [AvaloniaFact]
+    public void An_unknown_method_on_an_MDI_form_held_in_Object_still_raises_438()
+    {
+        var run = RunWithObject("MDIForm1", "o.Frobnicate");
+        run.Errors.Should().BeEmpty();
+        run.Printed.Should().Equal("438");
+    }
+
+    [AvaloniaTheory]
+    [InlineData("Form1", "Set v = Form1: v.Print \"x\"")]
+    [InlineData("Form1", "Form1.Print \"x\"")]
+    [InlineData("MDIForm1", "MDIForm1.Print \"x\"")]
+    public void Print_on_a_named_form_or_a_form_held_in_Variant_keeps_its_refusal(string form, string statement)
+    {
+        var run = RunWithObject(form, statement);
+        run.Printed.Should().BeEmpty();
+        run.Errors.Should().ContainSingle().Which.Should().BeAssignableTo<NotImplementedException>()
+            .Which.Message.Should().Be($"The Print method is not implemented for {form}");
+    }
+
     [AvaloniaTheory]
     [InlineData("o.ScaleWidth = 100")]
     [InlineData("""CallByName o, "ScaleWidth", VbLet, 100""")]
