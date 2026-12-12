@@ -117,7 +117,47 @@ WriteProperties once. The earlier page saw them once for a single instance. Here
 control array, and the rig doesn't say whether that's why.
 
 **Not measured:**
-- whether the Font read back is the object written or a copy;
+- whether the Font read back is the object written or a copy (measured on 2026-12-12, in the next section: a copy);
 - a Decimal, an Error value, and an object other than a Font or a Picture;
 - a name differing only in case between the write and the read;
 - the IDE's own run.
+
+### The new element gets a copy of each object (2026-12-12, #6848, `/make`, native and p-code, SP6)
+
+**The question.** Is an object read from `Load`'s bag the object the template wrote, or a copy? If it's the same object,
+the template and the new element share it after `Load`, and a change through one shows through the other.
+
+**The probe.** The rig above, gated, with a standard module holding the objects the template wrote:
+- **The template's WriteProperties** writes three objects:
+  - `"F"`, a `New StdFont` set to Arial, 12, bold;
+  - `"P"`, `LoadPicture` of a 2×2 bitmap;
+  - `"UF"`, its own `UserControl.Font`, after setting that to Arial, 12.
+- **The new element's ReadProperties** reads each with `Set`. It compares each with `Is` and `ObjPtr`, then changes one
+  side and reads the other.
+
+Native code and p-code logged every row identically.
+
+| Read | Compared with what was written | After a change |
+|---|---|---|
+| `"F"` | `Is`: False. `ObjPtr`: different. Name, Size and Bold the same | The read Font's `Bold = False` left the written one's True. The written one's `Italic = True` left the read one's False |
+| `"P"` | `Is`: False. `ObjPtr`: different. `Handle`: different. `Type` 1 | |
+| `"UF"` | `Is` the template's `UserControl.Font`: False. Name and Size the same | |
+| `Set UserControl.Font = ` the `"UF"` read | The new element's `UserControl.Font Is` the read Font: **True**. `Is` the template's: False | The new element's `Font.Bold = True` left the template's False |
+
+**What the rows show.**
+- **The bag hands the new element a copy of each object,** with the same properties. A Picture is a new bitmap, with a
+  handle of its own. The template and the new element share no Font or Picture after `Load`, and a change to one
+  doesn't reach the other.
+- **`Set UserControl.Font = f` keeps the reference it's given:** afterwards `UserControl.Font Is f`. This was measured
+  only on the copy from the bag.
+
+**The copy is taken at the write.** A second build changed each object after writing it, still inside the template's
+WriteProperties: the StdFont `"F"` to Courier New with Bold False, and the template's `UserControl.Font`, written as
+`"UF"`, to Bold True and Size 20. Native code and p-code logged the same:
+
+| Read in the new element | As written | As changed after the write | Read |
+|---|---|---|---|
+| `"F"` | Arial, 12, Bold True | Courier New, Bold False | Arial, 12, Bold True |
+| `"UF"` | Arial, 12, Bold False | Size 20, Bold True | Arial, 12, Bold False |
+
+So what the new element reads is each object as it stood when it was written.
