@@ -165,30 +165,55 @@ grammar VB6;
 
     // In a With block, keep the space in `M.F .A(i).B` as the argument boundary (#5832, #5866).
     // Without this preference, the receiver consumes `.F .A(i)` and the call takes `B` as its name.
-    private bool MemberCallWithIndexedArgumentAhead(ParserRuleContext context)
+    private bool MemberCallWithIndexedArgumentAhead(ParserRuleContext context) =>
+        context.Parent is ICS_B_MemberProcedureCallContext && IndexedWithArgumentFollows(context, 2);
+
+    private bool IndexedWithArgumentFollows(ParserRuleContext context, int dot) =>
+        IndexedWithArgumentFollowingToken(context, dot) is COMMA or NEWLINE or COLON
+            or TokenConstants.EOF or LPAREN or PLUS or EQ;
+
+    private int IndexedWithArgumentFollowingToken(ParserRuleContext context, int dot)
     {
-        if (context.Parent is not ICS_B_MemberProcedureCallContext
-            || TokenStream.LA(2) != DOT || TokenStream.LA(3) == PRINT
-            || TokenStream.LA(4) != WS || TokenStream.LA(5) != DOT
-            || TokenStream.LA(7) != LPAREN) return false;
-        if (TokenStream.LA(TokenStream.LA(8) == WS ? 9 : 8) == RPAREN) return false;
-        var i = 7;
+        var index = dot + 5;
+        if (TokenStream.LA(dot) != DOT || TokenStream.LA(dot + 1) == PRINT
+            || TokenStream.LA(dot + 2) != WS || TokenStream.LA(dot + 3) != DOT
+            || TokenStream.LA(index) != LPAREN || !InsideWith(context)) return TokenConstants.InvalidType;
+        var firstIndexToken = index + 1;
+        if (TokenStream.LA(firstIndexToken) == WS) firstIndexToken++;
+        if (TokenStream.LA(firstIndexToken) == RPAREN) return TokenConstants.InvalidType;
         var depth = 0;
         do
         {
-            var token = TokenStream.LA(i++);
-            if (token is TokenConstants.EOF or NEWLINE) return false;
+            var token = TokenStream.LA(index++);
+            if (token is TokenConstants.EOF or NEWLINE) return TokenConstants.InvalidType;
             if (token == LPAREN) depth++;
             if (token == RPAREN) depth--;
         } while (depth > 0);
-        if (TokenStream.LA(i) != DOT) return false;
-        do i += 2;
-        while (TokenStream.LA(i) == DOT);
-        if (TokenStream.LA(i) == WS) i++;
-        if (TokenStream.LA(i) is not (COMMA or NEWLINE or COLON or TokenConstants.EOF)) return false;
-        for (var parent = context.Parent as ParserRuleContext; parent != null; parent = parent.Parent as ParserRuleContext)
-            if (parent is WithStmtContext) return true;
-        return false;
+        if (TokenStream.LA(index) != DOT) return TokenConstants.InvalidType;
+        do index += 2;
+        while (TokenStream.LA(index) == DOT);
+        if (TokenStream.LA(index) == WS) index++;
+        return TokenStream.LA(index);
+    }
+
+    // A dotted receiver stops before the final callee member, which belongs to the statement call (#5866).
+    private bool AtIndexedWithCallCalleeDot(ICS_S_MembersCallContext context)
+    {
+        if (context.Parent is not ImplicitCallStmt_InStmtContext { Parent: ICS_B_MemberProcedureCallContext }
+            || !IndexedWithArgumentFollows(context, 1)) return false;
+
+        var name = -1;
+        while (TokenStream.LT(name) is { } token && token.TokenIndex > context.Start.TokenIndex
+            && TokenStream.LA(name - 1) == DOT) name -= 2;
+        return TokenStream.LT(name) == context.Start;
+    }
+
+    // After an indexed With argument, the measured '=' belongs to the argument expression (#5866).
+    private bool WithArgumentComparisonAhead(ParserRuleContext context)
+    {
+        var dot = 2;
+        while (TokenStream.LA(dot) == DOT && TokenStream.LA(dot + 2) == DOT) dot += 2;
+        return IndexedWithArgumentFollowingToken(context, dot) == EQ;
     }
 
     // In `.Picture1.Move .Text1.Left, ...`, the space starts the arguments, not another receiver member (#6604).
@@ -623,7 +648,7 @@ blockStmt
    | scaleStmt
    | psetStmt
    | circleStmt
-   | letStmt
+   | {!WithArgumentComparisonAhead($ctx)}? letStmt
    | lineInputStmt
    | lineLabel
    | loadStmt
@@ -1258,7 +1283,7 @@ iCS_S_NestedProcedureCall
 
 
 iCS_S_MembersCall
-   : (iCS_S_VariableOrProcedureCall | iCS_S_ProcedureOrArrayCall)? iCS_S_MemberCall + dictionaryCallStmt?
+   : (iCS_S_VariableOrProcedureCall | iCS_S_ProcedureOrArrayCall)? ({!AtIndexedWithCallCalleeDot($ctx)}? iCS_S_MemberCall)+ dictionaryCallStmt?
    | {WithBangMemberAhead($ctx)}? iCS_S_DictionaryCall {TokenStream.LA(1) == DOT}? iCS_S_MemberCall +
    ;
 

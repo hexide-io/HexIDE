@@ -1088,6 +1088,11 @@ by value will run such a program to completion while producing the wrong answer.
 - **THEN** the interpreter calls the named procedure in `Module2`, passing the value the whole chain reads from `x.Objs(0)` as its first argument, and `1` as `Foo`'s second
 - **AND** a trailing comment or a colon followed by another statement leaves the preceding call's argument intact
 
+#### Scenario: A qualified statement call passes an indexed With expression
+- **WHEN** a statement calls `Module2.Bar` or `Module2.Foo` inside `With x` with a measured argument from [#5866](https://github.com/hexide-io/HexIDE/issues/5866), such as `.Objs(0).Child.Items(1)`, `.Objs(0).Fn(2)`, `.Objs(0).Value + 1` or `.Objs(0).Value = 7`
+- **THEN** the interpreter evaluates that expression against the With target and passes the result to the callee
+- **AND** `y.Child.M .Objs(0).Value` calls `M` on `y.Child`, passing the value read from `x.Objs(0).Value`
+
 ### Requirement: Measured intrinsic named arguments
 
 The interpreter SHALL accept the intrinsic parameter names and required omissions measured in
