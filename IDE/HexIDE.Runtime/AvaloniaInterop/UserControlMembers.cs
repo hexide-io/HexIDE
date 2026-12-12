@@ -30,6 +30,7 @@ internal static class UserControlMembers
     internal static bool IsContainer(Control c) => Controls.TryGetValue(c, out var s) && s.Container && !s.Invisible;
     internal static bool Windowless(Control c) => Controls.TryGetValue(c, out var s) && s.Windowless;
     internal static bool Invisible(Control c) => Controls.TryGetValue(c, out var s) && s.Invisible;
+    internal static bool HasDefaultCancel(Control c) => Controls.TryGetValue(c, out var s) && s.DefaultCancel;
     internal static bool IsDefault(Control c) => Controls.TryGetValue(c, out var s) && !s.Invisible && s.DefaultCancel && s.Default;
     internal static bool IsCancel(Control c) => Controls.TryGetValue(c, out var s) && !s.Invisible && s.DefaultCancel && s.Cancel;
 
