@@ -1,5 +1,11 @@
+using System.Reflection;
+using Avalonia;
+using Avalonia.Media;
 using HexIDE.Desktop;
 using HexIDE.Startup;
+using Serilog;
+using Serilog.Core;
+using Serilog.Events;
 
 namespace HexIDE.Tests.Infrastructure;
 
@@ -98,5 +104,95 @@ public class DisplayBackendTests
     {
         DisplayBackend.Run("wayland", () => 7,
             _ => throw new Exception("must not format"), _ => throw new Exception("must not log")).Should().Be(7);
+    }
+
+    [Theory]
+    [InlineData("IDE")]
+    [InlineData("standalone")]
+    public void Builder_configures_the_agreed_default_font_family(string app)
+    {
+        string[] names = ["First Sans", "\0\0", "First Sans", "Agreed Sans", "Agreed Sans"];
+        var reads = 0;
+
+        var builder = BuildApp(app, () => names[reads++]);
+
+        (FontOptions(builder)?.DefaultFamilyName).Should().Be("Agreed Sans");
+        reads.Should().Be(names.Length);
+    }
+
+    [Theory]
+    [InlineData("IDE")]
+    [InlineData("standalone")]
+    public void Builder_leaves_the_default_unset_and_warns_with_read_shapes_when_no_name_agrees(string app)
+    {
+        var reads = 0;
+        var previousLogger = Log.Logger;
+        var previousError = Console.Error;
+        var sink = new CapturingSink();
+        using var logger = new LoggerConfiguration().WriteTo.Sink(sink).CreateLogger();
+        using var stderr = new StringWriter();
+        AppBuilder builder;
+        try
+        {
+            Log.Logger = logger;
+            Console.SetError(stderr);
+            builder = BuildApp(app, () => reads++ % 2 == 0 ? "\0\uFFFD\aPrivateA" : "PrivateB");
+        }
+        finally
+        {
+            Console.SetError(previousError);
+            Log.Logger = previousLogger;
+        }
+
+        (FontOptions(builder)?.DefaultFamilyName).Should().BeNull();
+        var warning = stderr.ToString();
+        if (app == "IDE")
+        {
+            var entry = sink.Events.Should().ContainSingle().Subject;
+            entry.Level.Should().Be(LogEventLevel.Warning);
+            warning = entry.RenderMessage();
+        }
+        warning.Should().Contain("[length 11: 1 NUL, 1 U+FFFD, 1 other control]", Exactly.Times(5))
+            .And.Contain("[length 8: 0 NUL, 0 U+FFFD, 0 other control]", Exactly.Times(5))
+            .And.NotContain("PrivateA").And.NotContain("PrivateB").And.NotContain("0050");
+        reads.Should().Be(10);
+    }
+
+    private static AppBuilder BuildApp(string app, Func<string> read)
+    {
+        if (app == "IDE")
+            return HexIDE.Desktop.Program.BuildAvaloniaApp(read);
+
+        // Both apps compile DisplayBackend, so exposing the runner's internals here would make the type ambiguous.
+        var build = typeof(HexIDE.Standalone.Program).GetMethod(nameof(HexIDE.Standalone.Program.BuildAvaloniaApp),
+            BindingFlags.Static | BindingFlags.NonPublic, [typeof(Func<string>)])
+            ?? throw new InvalidOperationException("HexIDE.Standalone.Program.BuildAvaloniaApp no longer accepts a font reader.");
+        return build.CreateDelegate<Func<Func<string>, AppBuilder>>()(read);
+    }
+
+    private static FontManagerOptions? FontOptions(AppBuilder builder)
+    {
+        // Run only the option registrations, in a private locator scope, without starting either windowing backend.
+        var options = typeof(AppBuilder).GetField("_optionsInitializers", BindingFlags.Instance | BindingFlags.NonPublic)
+            ?? throw Missing("AppBuilder._optionsInitializers");
+        var current = typeof(AvaloniaLocator).GetProperty("Current", BindingFlags.Static | BindingFlags.Public)
+            ?? throw Missing("AvaloniaLocator.Current");
+        var enterScope = typeof(AvaloniaLocator).GetMethod("EnterScope", BindingFlags.Static | BindingFlags.Public)
+            ?? throw Missing("AvaloniaLocator.EnterScope");
+        using var scope = (IDisposable?)enterScope.Invoke(null, null) ?? throw Missing("an AvaloniaLocator scope");
+        ((Action?)options.GetValue(builder))?.Invoke();
+        var locator = current.GetValue(null) ?? throw Missing("an AvaloniaLocator.Current value");
+        var getService = locator.GetType().GetMethod("GetService", [typeof(Type)])
+            ?? throw Missing("AvaloniaLocator.GetService(Type)");
+        return (FontManagerOptions?)getService.Invoke(locator, [typeof(FontManagerOptions)]);
+    }
+
+    private static InvalidOperationException Missing(string member) => new(
+        $"Avalonia no longer exposes {member}; update the startup font options test.");
+
+    private sealed class CapturingSink : ILogEventSink
+    {
+        public List<LogEvent> Events { get; } = [];
+        public void Emit(LogEvent logEvent) => Events.Add(logEvent);
     }
 }

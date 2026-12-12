@@ -35,6 +35,7 @@
     <ItemGroup>
         <Compile Include="..\HexIDE.Integration.Tests\CultureGuardAttribute.cs" Link="Infrastructure\CultureGuardAttribute.cs" />
         <Compile Include="..\HexIDE.Integration.Tests\HeadlessFontWarmUp.cs" Link="Infrastructure\HeadlessFontWarmUp.cs" />
+        <Compile Include="..\HexIDE.Desktop\SkiaDefaultFont.cs" Link="Infrastructure\SkiaDefaultFont.cs" />
         <Compile Include="..\HexIDE.Integration.Tests\WindowLeakGuard.cs" Link="Infrastructure\WindowLeakGuard.cs" />
         <Compile Include="..\HexIDE.Integration.Tests\RepoTree.cs" Link="Infrastructure\RepoTree.cs" />
         <Compile Include="..\HexIDE.Integration.Tests\HeadlessDispatcherStackTests.cs" Link="Infrastructure\HeadlessDispatcherStackTests.cs" />
