@@ -103,10 +103,58 @@ didn't, and its order is run 2's.
 - **The raise from `Inner1`'s Terminate** ran with no error, and `Outer`'s `Inner1_Changed` didn't run. `Outer` had
   terminated first.
 
+### More of the extender, and what `Load` reads from the template (runs 3 to 5, 2026-12-12, #6701, #6800)
+
+**The probe.** Run 2's project A again, with nothing touching the extender in Initialize. Each element's Show now also
+read the members below through `Extender`, then made the assignments below, each under `On Error Resume Next`. After
+every element's Show, the form moved `Badge1` and loaded `BadgeA(3)`, as in run 2.
+- **Run 4** added a line to UcX's WriteProperties, which writes `Value`, logging that it ran.
+- **Run 5** was run 4 without the `Extender.Value` and `Extender.Tag` assignments.
+
+Native and p-code logged the same lines in every run. `Badge1` was saved with `Value` 7, and `BadgeA(2)` with none.
+
+| Read in Show, through `Extender` | `Badge1` | `BadgeA(2)` | `BadgeA(3)`, after `Load` |
+|---|---|---|---|
+| `Value` | 7 | 0 | 5 |
+| `TabIndex` | 0 | 1 | 2 |
+| `TabStop` | True | True | True |
+| `ToolTipText` | "" | "" | "" |
+| `HelpContextID`, `WhatsThisHelpID`, `DragMode` | 0, 0, 0 | 0, 0, 0 | 0, 0, 0 |
+| `Default`, on a UserControl without `DefaultCancel` | **438** | 438 | 438 |
+| `TypeName(Extender.Object)` | "UcX" | "UcX" | "UcX" |
+| `Extender.Object.Value` | 7 | 0 | 5 |
+
+| Assigned in Show, through `Extender` | Read back through `Extender` |
+|---|---|
+| `Top = 999` | 999 |
+| `Width = 1111` | 1111. The control's Resize ran inside the statement, with the new Width |
+| `Height = 333` | 333. The control's Resize ran inside the statement, with the new Height |
+| `Tag = "zz"` | "zz" |
+| `Value = 5` | the UserControl's own Property Let ran: its `Value` read 5 |
+
+After both elements' Show, the form read `Badge1.Top`, `Width`, `Height`, `Tag` and `Value` as 999, 1111, 333, "zz"
+and 5.
+
+**`Load BadgeA(3)`, with `BadgeA(2)` changed by those assignments.** In run 4 the events came in this order:
+
+| Event | Logged |
+|---|---|
+| `BadgeA(2)`'s **WriteProperties** | it wrote `Value` 5 |
+| `BadgeA(3)`'s Initialize | |
+| `BadgeA(3)`'s ReadProperties | `Value` read 5. The extender's Tag read "zz", and its Left, Top, Width and Height 0 |
+| `BadgeA(3)`'s Resize | the extender's Left 777, Top 999, Width 1111, Height 333 and Tag "zz" |
+
+Run 3 logged the same lines without the WriteProperties line. In run 5, with the template's `Value` and `Tag` left
+alone, `BadgeA(2)`'s WriteProperties still ran first, writing `Value` 0. `BadgeA(3)` then read `Value` 0 and Tag "".
+
+So in these runs, `Load` of a UserControl array element asked the template for its properties as they stood, through
+its WriteProperties, before the new element's Initialize. The new element's ReadProperties read those properties and
+the template's current Tag. Its place and size came at Resize (scope: the rows above). Run 2's `BadgeA(3)` rows
+couldn't show this, because nothing changed the template's `Value` or `Tag` there.
+
 ### Not measured
 
 - Extender reads in InitProperties: every control here was saved, so none ran it.
-- The extender's other members, such as `TabIndex`, `ToolTipText` and `HelpContextID`, and assigning `Visible` through
-  it.
+- Assigning `Visible` through the extender, and members not read in run 3, such as `Container.Name` and `Cancel`.
 - A UserControl with an `Enabled` property of its own.
 - Three levels of nesting, and `Load` of an array element inside an outer UserControl.
