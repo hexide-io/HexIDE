@@ -42,6 +42,23 @@ shortcuts) is the canonical example: the form still opens perfectly in HexIDE.
 |---|---|
 | A VB6 designer property would be written quoted with a CR, LF or NUL | The IDE names each affected property and refuses the entire save or Make before writing any file. A value emitted to a companion record or omitted by the writer can still save. Dirty checks, header refresh and recovery renders also work when a quoted NUL sits beside a companion citation. [#6687](https://github.com/hexide-io/HexIDE/issues/6687), [#6771](https://github.com/hexide-io/HexIDE/issues/6771) |
 
+## Unchanged project members
+
+Save Project and Save All preserve the bytes and modification times of an unchanged member when its
+source and any companion it would write still exist. The same rule applies when Save Project As keeps
+the member at its existing path. The close prompt and the save use the same render baseline, so a
+difference between the original file and HexIDE's rendering alone does not trigger a write. An
+unchanged member left on disk is omitted from the refusal report. A member's own Save and Save As
+still write it. A designer can still recreate a missing companion from the loaded model.
+
+VB6 SP6's Save Project and the member's own saves are recorded in the
+[member attribute oracle](vb6-fidelity-oracle/member-attributes-where-vb6-attaches-them-and-what-its-ide-writes.md),
+[oracle PR #6712](https://github.com/hexide-io/HexIDE/pull/6712) and
+[oracle PR #6836](https://github.com/hexide-io/HexIDE/pull/6836).
+[#6711](https://github.com/hexide-io/HexIDE/issues/6711) extends the rule to HexIDE's Save Project As.
+The group probe left both `.vbp` files alone in one run with hand-written projects. HexIDE's Save All
+continues to save the project files with the `.vbg`.
+
 ## Recovered load errors
 
 | Input | Load and run | Save |
@@ -135,7 +152,7 @@ sizable frame accepts and ignores a lone readable `ClientWidth` line.
 For a `VB.Form` outside this gate, an axis with a readable outer line and no matching `Client` line
 keeps that outer line on save, along with any readable `ScaleWidth` or `ScaleHeight` on the held axis.
 The model keeps its existing client value and the reader derives no frame. Axes with a `Client` line
-still use the offset-based outer geometry. Project and group saves still write these forms. If a held
+still use the offset-based outer geometry. Project and group saves leave these forms on disk when unchanged. If a held
 axis's client value changes, the save refuses the whole operation before writing any files (outcome 0).
 Undo restores the original lines and makes the form saveable again.
 If a width or height line is held, the interpreter refuses to load the form for a run, naming the form,

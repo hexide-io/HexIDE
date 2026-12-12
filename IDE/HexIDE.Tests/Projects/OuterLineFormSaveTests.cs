@@ -99,6 +99,8 @@ public class OuterLineFormSaveTests : IDisposable
     public async Task A_project_or_group_save_leaves_a_clean_outer_line_form_and_its_companion_on_disk(bool saveGroup)
     {
         var (service, project, form) = await Open();
+        var plain = project.Forms.Single(f => f.Name == "Form2");
+        plain.UpdateCode(plain.Code + "' edited\r\n");
         var frmTime = Backdate(FormPath);
         var frxTime = Backdate(CompanionPath);
         var plainTime = Backdate(PlainPath);
@@ -123,7 +125,7 @@ public class OuterLineFormSaveTests : IDisposable
         File.GetLastWriteTimeUtc(ProjectPath).Should().BeAfter(projectTime);
         File.ReadAllText(ProjectPath).Should().Contain("Form=Form1.frm");
         events.DidNotReceive().Publish(Arg.Is<DocumentSavedEvent>(saved => saved.Form == form));
-        events.Received(1).Publish(Arg.Is<DocumentSavedEvent>(saved => saved.Form == project.Forms.Single(f => f.Name == "Form2")));
+        events.Received(1).Publish(Arg.Is<DocumentSavedEvent>(saved => saved.Form == plain));
     }
 
     // Case f1 (oracle PR #6748), using the clean-save rule from z7 (oracle PR #6712).
@@ -178,7 +180,7 @@ public class OuterLineFormSaveTests : IDisposable
     }
 
     [Fact]
-    public async Task Save_Project_writes_the_form_again_after_its_own_Save()
+    public async Task Save_Project_leaves_the_form_unchanged_after_its_own_Save()
     {
         var (service, project, form) = await Open();
         (await service.SaveForm(form, false)).Should().BeTrue();
@@ -186,7 +188,7 @@ public class OuterLineFormSaveTests : IDisposable
 
         await service.SaveProject(project, false);
 
-        File.GetLastWriteTimeUtc(FormPath).Should().BeAfter(time);
+        File.GetLastWriteTimeUtc(FormPath).Should().Be(time);
         CheckClientLines(FormPath);
     }
 

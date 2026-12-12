@@ -906,6 +906,7 @@ public sealed class SidecarMigrationTests : IDisposable
         opened.Bookmarks.GetBookmarks(odd).Should().Equal(markHeader ? [] : new[] { expectedLine - 1 });
         if (!markHeader && version == 3)
             opened.Breakpoints.GetCondition(odd, expectedLine).Should().Be("x > 0");
+        (await opened.Service.SaveModule(odd.Module!, saveAs: false)).Should().BeTrue();
         await opened.Service.SaveProject(opened.Project, saveAs: false);
         File.ReadAllText(odd.AbsolutePath!).Should().Be(composed);
         Close(opened.Project);

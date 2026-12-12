@@ -362,6 +362,7 @@ public class FormNestingSaveTests : IDisposable
         {
             File.WriteAllText(path, damaged);
             (await service.ReloadModuleFromDisk(module)).Should().BeTrue();
+            module.UpdateCode(module.Code + "' edited\r\n");
             return (string?)copy;
         });
 
