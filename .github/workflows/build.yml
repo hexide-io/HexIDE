@@ -737,6 +737,73 @@ jobs:
       - name: Report the skipped build
         run: echo 'Build skipped for a docs-only change.'
 
+  build-runtime-x86:
+    needs: changes
+    if: ${{ !cancelled() && needs.changes.outputs.skip != 'true' }}
+    name: runtime (windows-x86, advisory)
+    continue-on-error: true
+    runs-on: windows-latest
+    permissions:
+      contents: read
+    defaults:
+      run:
+        working-directory: IDE
+
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+
+      - name: Setup .NET
+        id: setup-dotnet
+        uses: actions/setup-dotnet@v6
+        with:
+          dotnet-version: '11.0.x'
+          architecture: x86
+
+      - name: Report the .NET SDK architecture
+        run: dotnet --info
+
+      - name: Run Runtime Tests (x86)
+        timeout-minutes: 30
+        run: dotnet test --project HexIDE.Runtime.Tests/HexIDE.Runtime.Tests.csproj -- --minimum-expected-tests ${{ env.MIN_TESTS_RUNTIME }} --results-directory HexIDE.Runtime.Tests/TestResults --report-xunit --report-xunit-filename runtime-x86-results.xml
+
+      - name: Check the Runtime Tests report for xunit errors and 32-bit execution
+        if: ${{ !cancelled() }}
+        shell: bash
+        run: bash ../scripts/check-xunit-report.sh --require-32-bit HexIDE.Runtime.Tests/TestResults/runtime-x86-results.xml
+
+      # Run both suites once the SDK is available, so a failure in the first suite cannot hide the second's result.
+      - name: Run Runtime Integration Tests (headless Avalonia, x86)
+        id: runtime-integration
+        if: ${{ !cancelled() && steps.setup-dotnet.outcome == 'success' }}
+        timeout-minutes: 30
+        run: dotnet test --project HexIDE.Runtime.Integration.Tests/HexIDE.Runtime.Integration.Tests.csproj -- --minimum-expected-tests ${{ env.MIN_TESTS_RUNTIME_INTEGRATION }} --results-directory HexIDE.Runtime.Integration.Tests/TestResults --report-xunit --report-xunit-filename runtime-integration-x86-results.xml --hangdump --hangdump-timeout 10m --hangdump-type Heap
+
+      - name: Check the Runtime Integration report for xunit errors and 32-bit execution
+        if: ${{ !cancelled() }}
+        shell: bash
+        run: bash ../scripts/check-xunit-report.sh --require-32-bit HexIDE.Runtime.Integration.Tests/TestResults/runtime-integration-x86-results.xml
+
+      - name: Name a hung Runtime Integration test
+        if: ${{ failure() && steps.runtime-integration.outcome == 'failure' }}
+        shell: bash
+        run: |
+          for log in HexIDE.Runtime.Integration.Tests/TestResults/*_hang.log; do
+            [ -f "$log" ] || continue
+            cat "$log"
+            echo "::error title=Runtime Integration test hung::Still running when the hang dump was taken: $(tr -s '[:space:]' ' ' < "$log")"
+          done
+
+      - name: Upload test results on failure
+        if: failure()
+        uses: actions/upload-artifact@v7
+        with:
+          name: test-results-${{ github.job }}-${{ runner.os }}
+          path: IDE/**/TestResults/**
+          retention-days: 7
+
   build-lsp-server:
     needs: changes
     # Runs unless `changes` affirmatively said skip. A status-check function is required
