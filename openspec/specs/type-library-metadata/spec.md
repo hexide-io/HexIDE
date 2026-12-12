@@ -30,10 +30,6 @@ documentation too costs nothing, since the library already carries it.
 Reading component libraries SHALL be attempted only on the platform where that component technology exists,
 guarded at run time, and SHALL make no attempt to load the platform's libraries elsewhere.
 
-The technology is Windows-only and always will be — there is nothing to read on another platform because the
-libraries are not there. Guarding it explicitly rather than letting it fail at runtime keeps the failure
-predictable, and keeps a platform-specific dependency from leaking into builds that cannot use it.
-
 #### Scenario: Running on Windows
 - **WHEN** the IDE runs on Windows and a library is inspected
 - **THEN** its metadata is read
@@ -42,15 +38,14 @@ predictable, and keeps a platform-specific dependency from leaking into builds t
 - **WHEN** the IDE runs on a platform without this component technology
 - **THEN** no attempt is made to read a library
 
+The technology is Windows-only and always will be — there is nothing to read on another platform because the
+libraries are not there. Guarding it explicitly rather than letting it fail at runtime keeps the failure
+predictable, and keeps a platform-specific dependency from leaking into builds that cannot use it.
+
 ### Requirement: Unavailable metadata SHALL degrade, not fail
 Where a library's metadata cannot be read — because the platform does not support it, the library is
 missing, or it cannot be parsed — the IDE SHALL report that it has nothing to show and SHALL continue
 working.
-
-A referenced library that cannot be read is normal rather than exceptional: the project may have been
-authored on another machine, the component may not be installed, and on a non-Windows platform none of them
-can be read at all. Treating any of those as an error would make a cross-platform IDE unusable with real
-projects, when the correct response is to carry on with less information.
 
 #### Scenario: A referenced library that is not installed
 - **WHEN** a project references a library that cannot be found
@@ -59,3 +54,8 @@ projects, when the correct response is to carry on with less information.
 #### Scenario: Inspecting libraries on a platform that cannot read them
 - **WHEN** the developer explores references on such a platform
 - **THEN** the references are still listed, with their contents reported as unavailable
+
+A referenced library that cannot be read is normal rather than exceptional: the project may have been
+authored on another machine, the component may not be installed, and on a non-Windows platform none of them
+can be read at all. Treating any of those as an error would make a cross-platform IDE unusable with real
+projects, when the correct response is to carry on with less information.

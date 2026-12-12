@@ -13,15 +13,21 @@ and unforgiving impression.
 The IDE SHALL provide commands to add a standard module, a class module, a form, a user control and a
 property page to the current project.
 
-These five are the component kinds a HexIDE project can contain today. Add MDI Form SHALL be shown, disabled, on the
-Project menu and the toolbar's Add flyout until MDI forms are built, because that is unbuilt work and not a technology
-HexIDE refuses (#902). VB6's menu also offered kinds that depended on technologies HexIDE deliberately does not carry
-— browser-hosted documents and third-party designer plug-ins. Those SHALL be absent rather than disabled: offering a
-command that cannot work is worse than not offering it.
+These five are the component kinds a HexIDE project can contain today. VB6's menu also offered kinds that depended on
+technologies HexIDE deliberately does not carry — browser-hosted documents and third-party designer plug-ins. Those
+SHALL be absent rather than disabled: offering a command that cannot work is worse than not offering it.
 
 #### Scenario: Adding each kind
 - **WHEN** the developer adds any of the five supported kinds
 - **THEN** a component of that kind is created and added to the project
+
+### Requirement: Add MDI Form SHALL be shown disabled until MDI forms are built
+Add MDI Form SHALL be shown, disabled, on the Project menu and the toolbar's Add flyout until MDI forms are built,
+because that is unbuilt work and not a technology HexIDE refuses (#902).
+
+#### Scenario: MDI forms are unbuilt
+- **WHEN** MDI forms are unbuilt
+- **THEN** Add MDI Form is shown, disabled, on the Project menu and the toolbar's Add flyout
 
 ### Requirement: A new component SHALL be named by the convention VB6 used
 A new component SHALL receive a unique default name formed from its kind and the next unused number in that

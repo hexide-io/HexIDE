@@ -47,10 +47,6 @@ The developer SHALL be able to toggle each toolbar from the View menu, and from 
 right-clicking the menu bar or toolbar area — including empty space in that band. Both SHALL show which
 toolbars are currently visible.
 
-The right-click is where the gesture lives in every application with toolbars, and it is what a developer
-tries first because their pointer is already there. Including empty space matters: with only Standard
-visible most of the band *is* empty space, which is exactly when someone is reaching for another toolbar.
-
 #### Scenario: Toggling from the toolbar area
 - **WHEN** the developer right-clicks the toolbar band, including where no toolbar is drawn
 - **THEN** a menu appears listing the four toolbars with their current visibility, and selecting one toggles it
@@ -58,6 +54,10 @@ visible most of the band *is* empty space, which is exactly when someone is reac
 #### Scenario: Toggling from the View menu
 - **WHEN** the developer opens the toolbars list in the View menu
 - **THEN** the same four are listed with their current visibility
+
+The right-click is where the gesture lives in every application with toolbars, and it is what a developer
+tries first because their pointer is already there. Including empty space matters: with only Standard
+visible most of the band *is* empty space, which is exactly when someone is reaching for another toolbar.
 
 ### Requirement: A toolbar button SHALL be unavailable when its command cannot run
 Each toolbar button SHALL reflect whether its command can currently execute.
