@@ -40,6 +40,21 @@ The run and debug tools SHALL say when no run engine runs the startup project, a
 - **WHEN** a project's add-in offers a debug launch and the user starts it
 - **THEN** it runs through the External Debug Session, and the run engine isn't asked
 
+### Requirement: Closing the IDE SHALL end a hosted run before the save prompt
+File → Exit and the main window's close box SHALL end a run the IDE hosts through the End command's
+path before any save prompt. An external debug session SHALL stop once the close is confirmed or no
+save prompt is needed. The hosted run's order and form events were measured on VB6 SP6 in
+[#5665](https://github.com/hexide-io/HexIDE/issues/5665) and [oracle PR #6833](https://github.com/hexide-io/HexIDE/pull/6833).
+
+#### Scenario: Close with a hosted VB6 program running
+- **WHEN** the user closes the IDE while a hosted VB6 program is running
+- **THEN** the program ends without `QueryUnload`, `Unload` or `Terminate` events
+- **AND** a Cancel at the save prompt leaves the IDE open in design mode
+
+#### Scenario: Close with an external debug session active
+- **WHEN** the user cancels the save prompt on close
+- **THEN** the IDE and the external debug session stay active
+
 ### Requirement: The debugger's front end SHALL use a contract in Core
 The IDE's debug views and the automation debug tools SHALL drive a run through `IDebugController` in Core, which SHALL name
 nothing of any one engine's (#3499). It SHALL model the Debug Adapter Protocol's concepts, without its wire format.

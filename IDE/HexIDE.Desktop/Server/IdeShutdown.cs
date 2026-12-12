@@ -1,29 +1,24 @@
 using Avalonia;
 using Avalonia.Controls.ApplicationLifetimes;
+using HexIDE.Infrastructure;
 
 namespace HexIDE.Desktop.Server;
 
 internal static class IdeShutdown
 {
-    public static (bool ProjectStopped, int DialogsClosed) Prepare(IdeContext ctx, bool force)
+    public static (bool ProjectStopped, int DialogsClosed, bool ExternalSessionLeftRunning) Prepare(IdeContext ctx, bool force)
     {
         Static.ForceCloseWithoutPrompt = force;
 
-        // Only when force was asked for. force=false promises exactly what a user closing the window
-        // sees, and a user closing it does not have their running program stopped or their open
-        // dialogs shut from under them — so that path is left alone, and the IDE staying up is then
-        // a correct outcome rather than the bug below.
+        // force=false follows the user's close: a run the IDE hosts ends at once, before the save prompt.
+        // An external session waits for the close to go ahead, so cancelling the prompt keeps it running.
         //
         // A running program owns windows the main window does not: its running form, and any MsgBox
         // or InputBox layered over that. Under ShutdownMode.OnLastWindowClose those keep the app
         // alive after the main window goes, and the symptom lands on whoever builds next —
         // "file is locked by HexIDE.Desktop" — which looks nothing like a shutdown problem.
-        var stopped = false;
-        if (force && ctx.ProjectRunnerService.CanEndProject)
-        {
-            ctx.ProjectRunnerService.EndProject();
-            stopped = true;
-        }
+        var externalSessionLeftRunning = !force && ctx.RootViewModel?.ExternalDebugger?.IsActive == true;
+        var stopped = MainWindowClose.EndProjectIfRunning(ctx.ProjectRunnerService, externalSessionLeftRunning);
 
         var lifetime = Avalonia.Application.Current!.ApplicationLifetime as
             Avalonia.Controls.ApplicationLifetimes.IClassicDesktopStyleApplicationLifetime;
@@ -43,7 +38,7 @@ internal static class IdeShutdown
                 closed++;
             }
         }
-        return (stopped, closed);
+        return (stopped, closed, externalSessionLeftRunning);
     }
 
     public static void CloseMainWindow()
