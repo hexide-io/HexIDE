@@ -108,8 +108,8 @@ refuse. A successful save to a new path SHALL clear the load-error flag.
 
 ### Requirement: Loaded MDI forms retain their source
 
-A `VB.MDIForm` root SHALL load as a project form. At its current path, an unchanged file SHALL save
-byte for byte. Code edits SHALL preserve its original designer header; Save As SHALL retarget companion
+A `VB.MDIForm` root SHALL load as a project form. At its current path, an unchanged CRLF file SHALL save
+byte for byte. Code edits SHALL preserve the contents of its original designer header. Save As SHALL retarget companion
 citations. The save gate SHALL count all citations from that header, including those on dropped controls.
 Its designer SHALL refuse with #5313.
 
@@ -985,6 +985,23 @@ and the guard. A save SHALL write every line of code it read.
 - **WHEN** the code window reads the attribute line
 - **THEN** it describes no member, as VB6 binds it to none
 
+### Requirement: VB6 designer and project files SHALL save with CRLF throughout
+
+The VB6 designer reader SHALL convert code line endings to CRLF when loading a `.frm`, `.ctl` or `.pag`.
+The designer writer SHALL append the model's code verbatim. The VB6 writer SHALL use CRLF in designer
+headers and `.vbp` output, including project extension sections. It SHALL retain quoted value contents
+and companion record bytes. [#6858](https://github.com/hexide-io/HexIDE/issues/6858)
+
+#### Scenario: An LF-only designer or project file is opened and saved
+
+- **WHEN** HexIDE reads an LF-only `.frm`, `.ctl`, `.pag` or `.vbp`
+- **THEN** the file opens without unsaved changes
+- **AND** every line ending is CRLF when HexIDE saves it
+
+#### Scenario: A companion record contains an LF byte
+
+- **WHEN** HexIDE saves a form with a companion record containing an LF byte
+- **THEN** the record retains that byte
 
 ### Requirement: A project file SHALL NOT be written without a member that has no file
 

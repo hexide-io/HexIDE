@@ -1401,7 +1401,7 @@ public class FormDeserializer
             form.MarkUnfaithfulToSave(UnfaithfulSaveCause.MissingUserControlExtents,
                 "it contains an invisible UserControl without both recorded extents; saving its size is not implemented");
 
-        form.UpdateCode(code);
+        form.UpdateCode(Vb6LineEndings.ToCrLf(code));
         form.UpdateComponents(components);
         if (rootComponent.Type != "VB.Form")
             form.UpdateRootTypeName(rootComponent.Type);

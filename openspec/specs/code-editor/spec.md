@@ -313,7 +313,8 @@ The VB6 syntax definition SHALL be authored under MIT from HexIDE's MIT lexer gr
 
 ### Requirement: The code window SHALL hold the whole file
 The code window for a form, module, class, UserControl or PropertyPage SHALL hold the file's complete text.
-It SHALL be the text of the file as it stands, and after a save it SHALL be the text that save wrote.
+It SHALL be the text of the file as it stands, with VB6 designer code line endings converted to CRLF at
+load (#6858). After a save it SHALL be the text that save wrote.
 
 Holding anything less means a server that reads the file counts lines differently from the text the editor
 sent, and every position crossing between them has to be translated — in both directions, for every message,
@@ -1005,8 +1006,9 @@ Enter (including indentation and auto-close), Insert File, automation's document
 procedure and event-stub insertion, and whole-content replacement SHALL write new line breaks in the
 current document's line ending. Whole replacements SHALL follow the same rule with or without a code
 window open. A document containing CRLF SHALL supply CRLF; otherwise an existing LF or lone CR SHALL
-supply its terminator. A document without a line break SHALL fall back to CRLF. Saving SHALL NOT normalize
-existing line endings merely because the file is saved (#530).
+supply its terminator. A document without a line break SHALL fall back to CRLF. Saving SHALL preserve the
+buffer's existing code line endings (#530). The VB6 designer reader normalizes code to CRLF at load, as specified in
+[serialization-round-trip](../serialization-round-trip/spec.md) ([#6858](https://github.com/hexide-io/HexIDE/issues/6858)).
 
 #### Scenario: A client sends LF text for a CRLF file
 - **WHEN** an add-in, automation or AI Chat replaces a CRLF document's content with LF text
