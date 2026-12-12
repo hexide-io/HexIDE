@@ -820,17 +820,8 @@ public class FormSerializer
             if (Carried(name) is { } raw && inBox.WriteCarriedProperty(raw))
                 WriteCarried(raw);
 
-        VBFont? loadedStatusBarFont = inBox is StatusBarComponentClass
-            && instance.GetPropertyOrDefault(InBoxComponentClass.LoadedTypeNameProperty) is not null
-            && instance.TryGetBoxedProperty(VBProperties.FontProperty, out var boxedFont)
-            && boxedFont is VBFont statusBarFont ? statusBarFont : null;
-        foreach (var property in inBox.OwnProperties)
+        void WriteOwnProperty(PropertyClass property)
         {
-            if (inBox is StatusBarComponentClass && (property == StatusBarComponentClass.StyleProperty
-                || property == StatusBarComponentClass.SimpleTextProperty || property == StatusBarComponentClass.ShowTipsProperty))
-                continue;
-            if (loadedStatusBarFont.HasValue && property == VBProperties.FontProperty)
-                continue;
             // A saved value HexIDE couldn't read stays as the file wrote it, in its place, until something sets the
             // property. Writing the default beside it put the property in the block twice, and the next save kept only
             // the default: `Appearance = O`, a typo for 0, became 1 (#1222).
@@ -843,13 +834,37 @@ public class FormSerializer
                 if (ReferenceEquals(after, property) && Carried(name) is { } carried)
                     WriteCarried(carried);
         }
-        // Keep the saved panel block, including TextSave and its picture records, verbatim. Runtime
-        // panel edits do not mutate the designer instance, just as with other control properties.
-        if (inBox is StatusBarComponentClass && Carried("Panels") is { } panels)
-            WriteCarried(panels);
-        // VB6 writes an explicit StatusBar Font after Panels, even at the default (#6554, oracle PR #6560).
-        if (loadedStatusBarFont is { } font && !IsUnchangedInheritedFont(instance, font, formFont))
-            vb.WriteFontProperty("Font", font, "{0BE35203-8F91-11CE-9DE3-00AA004BB851}");
+
+        foreach (var property in inBox.OwnProperties)
+        {
+            if (inBox is StatusBarComponentClass && (property == StatusBarComponentClass.StyleProperty
+                || property == StatusBarComponentClass.SimpleTextProperty || property == StatusBarComponentClass.ShowTipsProperty
+                || property == VBProperties.MousePointerProperty || property == VBProperties.FontProperty
+                || property == VBProperties.OLEDropModeProperty))
+                continue;
+            WriteOwnProperty(property);
+        }
+        if (inBox is StatusBarComponentClass)
+        {
+            // Keep the saved panel block, including TextSave and its picture records, verbatim. Runtime
+            // panel edits do not mutate the designer instance, just as with other control properties.
+            if (Carried("Panels") is { } panels)
+                WriteCarried(panels);
+
+            // VB6 SP6 writes MousePointer, Font and OLEDropMode after Panels, in that order (#6861).
+            WriteOwnProperty(VBProperties.MousePointerProperty);
+            // VB6 writes an explicit StatusBar Font after Panels, even at the default (#6554, oracle PR #6560).
+            if (instance.GetPropertyOrDefault(InBoxComponentClass.LoadedTypeNameProperty) is not null
+                && instance.TryGetBoxedProperty(VBProperties.FontProperty, out var boxedFont)
+                && boxedFont is VBFont font)
+            {
+                if (!IsUnchangedInheritedFont(instance, font, formFont))
+                    vb.WriteFontProperty("Font", font, "{0BE35203-8F91-11CE-9DE3-00AA004BB851}");
+            }
+            else
+                WriteOwnProperty(VBProperties.FontProperty);
+            WriteOwnProperty(VBProperties.OLEDropModeProperty);
+        }
         if (inBox is ImageListComponentClass)
         {
             if (Carried("_Version") is { } imageVersion) WriteCarried(imageVersion);
