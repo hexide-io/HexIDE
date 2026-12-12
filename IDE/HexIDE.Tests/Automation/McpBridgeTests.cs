@@ -188,6 +188,8 @@ public sealed class McpBridgeTests : IAsyncDisposable
     [Fact(Skip = "Unix sockets, as a user other than root", SkipUnless = nameof(IsUnixNotRoot))]
     public async Task A_socket_this_user_cant_open_is_a_refusal_not_an_absent_IDE()
     {
+        if (OperatingSystem.IsWindows())
+            return;
         var (_, bridgeEndpoint) = Endpoints(AutomationHostTests.NewSession());
         Directory.CreateDirectory(directory);
         using var squatter = new Socket(AddressFamily.Unix, SocketType.Stream, ProtocolType.Unspecified);
