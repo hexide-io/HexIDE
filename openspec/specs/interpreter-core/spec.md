@@ -2300,6 +2300,13 @@ Measured in [the active form hidden by Visible](../../../docs/vb6-fidelity-oracl
 - **WHEN** a program writes `s.Width = 100` through `Set s = Screen`
 - **THEN** the interpreter SHALL raise 382, "'Width' property cannot be set at run time"
 
+#### Scenario: Reading the screen's font families
+- **WHEN** a program reads `Screen.FontCount` or `Screen.Fonts(i)`
+- **THEN** the runtime SHALL use one list per display, in `EnumFontFamiliesW` callback order from the screen DC with a null family name on Windows and in Avalonia's font family order elsewhere
+- **AND** `Screen.FontCount` SHALL give the count and `Screen.Fonts(i)` SHALL give the zero-based entry, or an empty string past either end
+
+Windows enumeration measured in [#6818](https://github.com/hexide-io/HexIDE/issues/6818) and [the oracle](../../../docs/vb6-fidelity-oracle/the-screen-object.md#which-fonts-screenfonts-lists-and-in-what-order-2026-12-12-6818-make-native-and-p-code-sp6).
+
 ### Requirement: Properties SHALL be read by name
 A Property Get SHALL be read by its name as a Function is: a standard module's by bare name, call syntax or module
 qualifier, a private one only inside its module, and a class's or form's own by bare name inside it as implicit Me, before
