@@ -436,3 +436,41 @@ source nobody has measured cannot flip:
 - **`VarType` returns a Long,** typed. It's usually documented as an Integer.
 - **`Round` is never typed,** even of a typed Integer, a Double or a Currency. `Int`, `Fix` and `Abs` keep their argument's type, as `Len`, `InStr` and `Abs` did above.
 - **The `Format...` functions with no `$` form return a typed String,** where `Format` returns a Variant.
+
+## Len of a qualified variable, a field and an element (2026-12-12, #6866, `/make`, native and p-code, SP6)
+
+**The question.** #780 measured `Len` of a bare typed variable as its size in bytes, and `Len` of a literal or an
+expression as a compile error. HexIDE's inventory kept a module-qualified variable, a Type's field, an array element and
+a parenthesised variable "pending measurements". While measuring #6866, `Len(P.Module2.Value)` gave 4, the size of the
+Long, so these rows measure the rest.
+
+**The probe** is [Members qualified by the project's name](members-qualified-by-the-projects-name.md)'s project, `P`.
+- `Module2` also declares `Public D As Double`, `Public S As String`, `Public Arr(1 To 2) As Long`, and
+  `Public Type TT` with `X As Long` and `S As String`.
+- `Class1` also declares `Public Q As Double`.
+- Each row's statement sits in `Sub Main`, which logs the `Len`.
+
+**Every row gave the same answer in native code and p-code.**
+
+| `Len` of | Holding | vb6.exe |
+|---|---|---|
+| `Module2.Value`, a Long | 9 | 4 |
+| `P.Module2.Value`, the same Long, qualified by the project | 9 | 4 |
+| `Module2.D`, a Double | 0 | 8 |
+| `Module2.S`, a String | `"abc"` | 3 |
+| `t.X`, a Long field of a local `t As TT` | 9 | 4 |
+| `t.S`, a String field of the same `t` | `"ab"` | 2 |
+| `Module2.Arr(1)`, an element of a Long array | 9 | 4 |
+| `a(1)`, an element of a local Double array | 9 | 8 |
+| `(n)`, a Long local in parentheses | 9 | 4 |
+| `c.N`, a class's `Public N As Long`, through `c As Object` | 9 | 1 |
+| `k.N` and `k.Q`, a Long and a Double field, through `k As Class1`, in one statement | 9 and 1.5 | **Compile error: "Variable required - can't assign to this expression"** |
+
+**So `Len` gives a typed variable's size wherever the variable is named,** whether it's qualified, a Type's field, an
+array's element or in parentheses. A String gives its length.
+
+**A class's public field isn't a variable to `Len`.** Through a typed reference it's the compile error a literal gets.
+Through `As Object` the field comes back as a Variant, and `Len` counts the text of its value, the 1 of `"9"`.
+
+**What was expected, and wasn't so:** `Len((n))`, with the parentheses, was expected to count as an expression and fail
+to build, as #780's literal did. It gave the Long's size.
