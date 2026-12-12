@@ -72,3 +72,39 @@ the index and pointer conversions, and `MouseIcon.Handle`, native and p-code agr
 | `Set s.ActiveForm = Nothing` | 382 |
 | `s.NoSuch = 1`, `v = s.NoSuch` | 438 |
 | `Set Screen = Nothing` | the build wrote no log line, success or failure; not measured further |
+
+### Which fonts `Screen.Fonts` lists, and in what order (2026-12-12, #6818, `/make`, native and p-code, SP6)
+
+**The question.** The first table on this page measured `FontCount` 154 on this guest. Which fonts are those, and in
+what order? HexIDE gives 3, so a program that fills a list from `Screen.Fonts` and then sets `ListIndex = 5` stops
+with 380. The count depends on the machine, so what can a test compare against?
+
+**The probe.**
+- **Build:** VB6 SP6, `/make`, native code and p-code, run on the guest's console. Both builds logged every row
+  identically.
+- **The form:** one ComboBox with Style 2, Dropdown List. The form is the startup object, and its `Form_Load` ran each
+  row under `On Error Resume Next`.
+- **The enumeration:** Module1 declares `EnumFontFamiliesA`, `GetDC` and `ReleaseDC`. Its callback counts each call,
+  sorts it by the `FontType` bits for raster (1) and TrueType (4), and copies the name from the `lfFaceName` of the
+  `ENUMLOGFONT` it is passed. `Form_Load` calls `EnumFontFamilies(GetDC(0), vbNullString, AddressOf FamProc, 0)`, then
+  compares each `Screen.Fonts(i)` with the i-th name.
+
+| Row | VB6 |
+|---|---|
+| `Screen.FontCount` | 154 |
+| `Combo1.ListCount` after `Combo1.AddItem Screen.Fonts(i)` for each i | 154 |
+| `Combo1.ListIndex = 5`, read back | 5 |
+| `EnumFontFamilies` with no family name, on the screen's DC: calls | 154: 7 raster, 144 TrueType, 3 with neither bit |
+| `Screen.Fonts(i)` compared with the i-th name the enumeration gave | **equal for all 154** |
+| sorted, comparing each name with the next by `StrComp`, text and binary | **no** under both: "System", "Terminal" and "Fixedsys" come first |
+| names equal to the next under text comparison | 0 |
+| names starting "@" | 26 |
+| `Screen.Fonts(FontCount)`, `Screen.Fonts(-1)` | "", no error, as the first table found |
+| `Printer.FontCount`, on the guest's default printer | 147 |
+
+So on this guest, `Screen.Fonts` is the list `EnumFontFamilies` gives for the screen's DC with no family name: one name
+per family, raster and TrueType alike, including the "@" names, in enumeration order and not sorted (scope: the rows
+above). A test of HexIDE's list can compare against the host's own font families rather than a fixed count.
+
+**Not measured:** a font installed or removed while the program runs; whether the list is read once or on each
+access; `Printer.Fonts` against the printer's DC.
