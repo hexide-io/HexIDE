@@ -723,7 +723,7 @@ forNextStmt
     ;
 
 withForCounter
-    : {InsideWith($ctx)}? DOT ambiguousIdentifier
+    : {InsideWith($ctx)}? iCS_S_MemberCall+
     ;
 
 functionStmt
