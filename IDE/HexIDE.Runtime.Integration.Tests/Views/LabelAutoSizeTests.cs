@@ -260,12 +260,16 @@ public class LabelAutoSizeTests : WindowTestFixture
     [InlineData("\"&File\"", 330, 195, "UseMnemonic = 0", "MS Sans Serif", 8.25, 400)]
     [InlineData("\"a&&b\"", 270, 195, "", "MS Sans Serif", 8.25, 400)]
     [InlineData("\"a\" & vbTab & \"b\"", 225, 195, "", "MS Sans Serif", 8.25, 400)]
+    [InlineData("vbTab", 45, null, "", "MS Sans Serif", 8.25, 400)]
+    [InlineData("\"tab\" & vbTab & \"x\"", 345, null, "", "MS Sans Serif", 8.25, 400)]
     [InlineData("\"Hello\"", 420, 255, "BorderStyle = 1", "MS Sans Serif", 8.25, 400)]
     [InlineData("\"Hello\"", 390, 225, "BorderStyle = 1\nAppearance = 0", "MS Sans Serif", 8.25, 400)]
     [InlineData("\"Hello\"", 435, 240, "", "Arial", 9.75, 400)]
     [InlineData("\"a\" & vbTab & \"b\"", 360, 240, "", "Arial", 9.75, 400)]
+    [InlineData("vbTab", 150, null, "", "Arial", 9.75, 400)]
     [InlineData("\"Hello\"", 855, 435, "", "MS Sans Serif", 18, 400)]
     [InlineData("\"Hello\"", 345, 195, "", "Tahoma", 8.25, 400)]
+    [InlineData("\"a\" & vbTab & \"b\"", 345, null, "", "Tahoma", 8.25, 400)]
     [InlineData("\"Hello\"", 450, null, "", "MS Sans Serif", 8.25, 700)]
     public async Task Windows_measured_caption(string caption, double width, int? height, string properties, string family, double size, int weight)
     {

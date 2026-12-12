@@ -109,8 +109,15 @@ SHALL follow the extents in their saved order
 - **THEN** saving SHALL refuse as not implemented rather than inventing its size
 
 ### Requirement: Saving a form orders windowless UserControls after windowed siblings
-Windowless siblings SHALL follow windowed siblings, retaining their relative order.
+In a container with a project UserControl, windowless controls SHALL follow windowed controls, with
+each group retaining its relative order. Menu blocks SHALL keep their slots among modelled children.
+Carried blocks SHALL keep their ordinal-based placement.
 
 #### Scenario: Saving a windowless instance
 - **WHEN** a form containing a windowless UserControl is saved
 - **THEN** windowless siblings are written after windowed siblings in their existing relative order
+
+#### Scenario: Saving a container with a project UserControl and a menu
+- **WHEN** a form or UserControl containing a project UserControl is saved
+- **THEN** each menu block stays at its index among modelled siblings as the controls are sorted
+  ([#6925](https://github.com/hexide-io/HexIDE/issues/6925), oracle PR #6927)
