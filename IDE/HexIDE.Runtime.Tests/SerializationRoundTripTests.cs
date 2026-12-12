@@ -1,5 +1,7 @@
 using System.Collections.Generic;
 using System.Linq;
+using System.Text;
+using HexIDE.IDE;
 using HexIDE.Runtime.BuiltinTypes;
 using HexIDE.Runtime.Components;
 using HexIDE.Runtime.ProjectElements;
@@ -634,6 +636,94 @@ public class SerializationRoundTripTests
         var project = ProjectFromSerialized(new ProjectDeserializer().Deserialize(source, NullSink.Instance));
 
         new ProjectSerializer().Serialize(project, project.AbsolutePath!).Should().Be(source);
+    }
+
+    // #6863, VB6 SP6 Save Project measurements in oracle PR #6870.
+    [Theory]
+    [InlineData("", "Form=Form1.frm\r\nForm=Form2.frm\r\n")]
+    [InlineData("Type=Exe\r\n", "Form=Form1.frm\r\nModule=Module1; Module1.bas\r\n")]
+    public async Task Missing_startup_and_icon_save_the_startup_form_in_both_lines(string type, string members)
+    {
+        const string name = "Name=\"TestProject\"\r\n";
+
+        var saved = await SaveStartupProject(type + members + name);
+
+        saved.Should().Be("Type=Exe\r\n" + members + "IconForm=\"Form1\"\r\nStartup=\"Form1\"\r\n" + name);
+    }
+
+    [Fact]
+    public async Task A_module_only_project_without_startup_saves_without_an_icon_form()
+    {
+        const string source = "Module=Module1; Module1.bas\r\nName=\"TestProject\"\r\n";
+
+        var saved = await SaveStartupProject(source);
+
+        // VB6 writes Startup="Sub Main" here. #6863 leaves HexIDE's implicit Sub Main handling for a separate fix.
+        saved.Should().Be("Type=Exe\r\n" + source);
+    }
+
+    [Theory]
+    [InlineData("IconForm=\"Form2\"\r\n", "IconForm=\"Form2\"\r\nStartup=\"Form1\"\r\n")]
+    [InlineData("Startup=\"Form2\"\r\n", "Startup=\"Form2\"\r\n")]
+    [InlineData("Startup=\"Sub Main\"\r\n", "Startup=\"Sub Main\"\r\n")]
+    public async Task A_read_icon_or_startup_line_suppresses_a_default_icon_form(string settings, string expected)
+    {
+        const string forms = "Type=Exe\r\nForm=Form1.frm\r\nForm=Form2.frm\r\n";
+        const string name = "Name=\"TestProject\"\r\n";
+
+        var saved = await SaveStartupProject(forms + settings + name);
+
+        saved.Should().Be(forms + expected + name);
+    }
+
+    [Fact]
+    public async Task The_default_icon_form_survives_reload_and_resave()
+    {
+        const string source = "Form=Form1.frm\r\nForm=Form2.frm\r\nName=\"TestProject\"\r\n";
+        var saved = await SaveStartupProject(Encoding.ASCII.GetBytes(source));
+
+        (await SaveStartupProject(saved)).Should().Equal(saved);
+    }
+
+    [Fact]
+    public void A_project_created_in_HexIDE_saves_without_an_icon_form()
+    {
+        var project = MakeProject();
+        project.AddForm(new FormDefinition(project, FormComponentClass.Instance, "Form1")
+        {
+            AbsolutePath = Path.Combine(TestDir, "Form1.frm"),
+        });
+        // A save can pin the kept-line directory (#737) even when the project was never read.
+        project.ItemLinesDirectory = TestDir;
+
+        new ProjectSerializer().Serialize(project, project.AbsolutePath!).Should()
+            .Be("Type=Exe\r\nForm=Form1.frm\r\nStartup=\"Form1\"\r\nName=\"TestProject\"\r\n");
+    }
+
+    private static async Task<string> SaveStartupProject(string source) =>
+        Encoding.ASCII.GetString(await SaveStartupProject(Encoding.ASCII.GetBytes(source)));
+
+    private static async Task<byte[]> SaveStartupProject(byte[] source)
+    {
+        var directory = Directory.CreateTempSubdirectory("hexide-vbp-startup-");
+        try
+        {
+            foreach (var form in new[] { "Form1", "Form2" })
+                File.WriteAllText(Path.Combine(directory.FullName, form + ".frm"),
+                    $"VERSION 5.00\r\nBegin VB.Form {form}\r\nEnd\r\nAttribute VB_Name = \"{form}\"\r\n");
+            File.WriteAllText(Path.Combine(directory.FullName, "Module1.bas"),
+                "Attribute VB_Name = \"Module1\"\r\nSub Main()\r\nEnd Sub\r\n");
+            var path = Path.Combine(directory.FullName, "TestProject.vbp");
+            File.WriteAllBytes(path, source);
+
+            var result = await new ProjectLoader().LoadAsync(path, NullSink.Instance);
+            var saved = new ProjectSerializer().Serialize(result.Project, path);
+            return Vb6TextFile.EncodeDocument(path, saved, result.Project.TextEncoding);
+        }
+        finally
+        {
+            directory.Delete(recursive: true);
+        }
     }
 
     [Theory]
