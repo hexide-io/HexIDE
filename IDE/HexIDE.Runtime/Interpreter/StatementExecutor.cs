@@ -3453,7 +3453,10 @@ public partial class StatementExecutor : VB6Visitor<Task<ControlFlow>>, Debuggin
 
             ExpressionExecutor.RequireMemberReceiver(variable, context);
 
-            variable = PlacedUserControlMembers.Resolve(variable, UdtFieldName(members[0]), PlacedUserControlMembers.Access.Let);
+            var assignedMember = UdtFieldName(members[0]);
+            if (variable.Value is VBUserControl.Extender extender)
+                variable = extender.ResolveOwnMember(assignedMember, PlacedUserControlMembers.Access.Let) ?? variable;
+            variable = PlacedUserControlMembers.Resolve(variable, assignedMember, PlacedUserControlMembers.Access.Let);
             // A class instance member value-assign (`obj.Member = x`, no `Set`). A Property Let accessor wins
             // over a raw field write (the value coerces to the Let parameter's declared type inside the call);
             // otherwise write into the instance's own env slot (a UDT value is copied so the object owns it).
@@ -5078,10 +5081,16 @@ public partial class StatementExecutor : VB6Visitor<Task<ControlFlow>>, Debuggin
             }
             if (setLead && chainMembers.Length > 1)
                 target = PlacedUserControlMembers.Resolve(target, UdtFieldName(chainMembers[^1]), PlacedUserControlMembers.Access.Set);
-            if (setLead && target.Value is VBUserControl.Extender extender)
-                extender.TrySetProperty(UdtFieldName(chainMembers[^1]), value);
+            if (setLead && target.Value is VBUserControl.Extender)
+                throw VBUserControl.Extender.Refused($"Assignment to Extender.{UdtFieldName(chainMembers[^1])}");
             if (setLead && target.Value is VBUserControl.RootObject && UdtFieldName(chainMembers[^1]).Equals("Extender", StringComparison.OrdinalIgnoreCase))
                 throw VBUserControl.Extender.Refused("Assignment to Extender");
+            if (setLead && target.Value is VBUserControl.RootObject userControl && value.Value is ControlFont
+                && UdtFieldName(chainMembers[^1]).Equals("Font", StringComparison.OrdinalIgnoreCase))
+            {
+                ControlFont.Set(userControl.Owner, value);
+                return default;
+            }
             if (!setLead || target.Value is not VbObject targetObj)
                 throw new VBRunTimeException(context, VBStandardError.ObjectVariableOrWithBlockVariableNotSet);
             var setMember = chainMembers[^1];

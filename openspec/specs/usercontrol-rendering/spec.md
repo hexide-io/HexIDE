@@ -272,11 +272,16 @@ These are HexIDE's limits. VB6's limits across files are unmeasured ([#6584](htt
 
 #### Scenario: The form unloads
 - **WHEN** the form unloads with placed and runtime-loaded inner controls
-- **THEN** the outer control's Terminate runs before the inner controls' Terminates
+- **THEN** each outer element runs Hide and Terminate in index order before its inner controls run Hide and Terminate
+- **AND** the outer instance no longer receives events raised during its inner controls' Terminate
 
 #### Scenario: Loading an array element that contains project UserControls
 - **WHEN** a program uses Load to create an array element that itself contains placed project UserControls
-- **THEN** the runtime SHALL refuse it as unimplemented pending measurement
+- **THEN** the inner controls run Initialize, ReadProperties and Resize between the new outer element's Initialize and ReadProperties
+- **AND** the inner controls read their saved `.ctl` properties and start at their saved positions
+- **AND** the inner controls run Show before the outer element when it first shows
+
+Measured in [#6685](../../../docs/vb6-fidelity-oracle/a-usercontrols-extender-read-from-inside-it.md#a-usercontrol-array-element-holding-a-project-usercontrol-6685).
 
 ### Requirement: Form-hosted Ambient reads
 
@@ -307,16 +312,30 @@ it SHALL refuse explicitly where any of them differs, and off Windows.
 
 ### Requirement: A loaded UserControl array element SHALL run its own code
 
-For templates with saved custom properties, loaded array elements SHALL attach their own module
-instance and run Initialize, Resize and ReadProperties inside Load, never InitProperties. They SHALL copy the template geometry and start
-hidden. Show SHALL be deferred, and form teardown SHALL include loaded elements in index order.
-Measured: [#4337](https://github.com/hexide-io/HexIDE/issues/4337), native and p-code (oracle PR #4341).
+Loaded array elements SHALL attach their own module instance and run Initialize, ReadProperties and
+Resize inside Load, skipping InitProperties. They SHALL start hidden and take their geometry and Tag
+from the live template. Show SHALL be deferred, and form teardown SHALL include loaded elements in
+index order. The order applies when Initialize leaves Extender alone. An Extender read there still
+refuses as unimplemented ([#6898](https://github.com/hexide-io/HexIDE/issues/6898)).
+Measured in [#6800](https://github.com/hexide-io/HexIDE/issues/6800) and [the #4337 oracle correction](../../../docs/vb6-fidelity-oracle/loading-an-element-of-a-usercontrol-array.md#a-correction-this-order-comes-from-reading-the-extender-in-initialize-2026-12-12-6701).
 
 #### Scenario: Loading a hidden array element
-- **WHEN** a program loads a new UserControl array element from a template with saved custom properties
-- **THEN** its own Initialize, Resize with extender Width zero, and ReadProperties run before Load returns
-- **AND** ReadProperties receives the same read-only PropertyBag as a placed instance, reading the template’s saved scalar values ([#4741](https://github.com/hexide-io/HexIDE/issues/4741))
-- **AND** the resulting element has the template's saved Width, Height and Top and Visible False
+- **WHEN** a program loads a new UserControl array element
+- **THEN** the live template's WriteProperties runs with a fresh PropertyBag before the element's Initialize
+- **AND** ReadProperties reads that bag with zero Left, Top, Width and Height and the template's current Tag
+- **AND** the element takes the template's live Left, Top, Width and Height before Resize runs
+- **AND** the element stays hidden throughout Load
+
+#### Scenario: Transferring properties from the template
+- **WHEN** the template writes into the fresh Load bag
+- **THEN** the bag stores Integer, Long, String, Boolean, Single, Double, Currency, Date and Null as written
+- **AND** Byte becomes Integer, Empty becomes an empty String, and Fonts and Pictures are copied at the time of writing
+- **AND** Nothing and values equal to their write defaults are omitted, and the last stored write for a name wins
+- **AND** Integer and Boolean names are converted to strings, and an empty name raises 5 on write or read
+- **AND** writing an array raises 328 and reading during WriteProperties raises 425
+- **AND** a missing name returns the read default if supplied, or raises 327
+
+Measured in `docs/vb6-fidelity-oracle/what-a-usercontrols-writeproperties-hands-to-load.md` (#6848, #6857).
 
 #### Scenario: Showing loaded elements before the form appears
 - **WHEN** loaded elements are made visible before the form shows
@@ -329,6 +348,42 @@ Measured: [#4337](https://github.com/hexide-io/HexIDE/issues/4337), native and p
 #### Scenario: Unloading the form with loaded elements
 - **WHEN** a program executes Unload Me
 - **THEN** Form_Unload runs before each element's Hide and Terminate, in index order
+
+### Requirement: A running UserControl SHALL read and set the measured members of its own Extender
+
+Bare and UserControl-qualified Extender SHALL identify the same placement after Initialize and support
+the measured reads and assignments below. Unmeasured members, assignments and method calls SHALL
+refuse explicitly as unimplemented
+([#6899](https://github.com/hexide-io/HexIDE/issues/6899)).
+Measured in [VB6 SP6](../../../docs/vb6-fidelity-oracle/a-usercontrols-extender-read-from-inside-it.md).
+
+#### Scenario: Reading the placed control
+- **WHEN** a placed UserControl reads its Extender
+- **THEN** Name, Left, Top, Width, Height, Tag, TabIndex and TabStop read the placement's values in the measured configurations
+- **AND** Parent and Container identify its form or enclosing UserControl
+- **AND** ToolTipText is empty, and HelpContextID, WhatsThisHelpID and DragMode are zero when left at their defaults
+
+#### Scenario: Reading Index
+- **WHEN** the instance is an element of a control array
+- **THEN** the read gives its index
+- **AND** the read on a standalone placement raises 343
+
+#### Scenario: Reading local visibility
+- **WHEN** a visible placement runs ReadProperties while the form is loading
+- **THEN** its Extender.Visible reads True even though the form-side read in Form_Load is False
+- **AND** a hidden element created by Load reads False until shown
+- **AND** Hide during form unload reads False
+
+#### Scenario: Reaching the instance's public members
+- **WHEN** a placed UserControl reads or assigns a public property or reads a public function through Extender
+- **THEN** the matching Property Get, function or Property Let runs on the instance
+- **AND** Extender.Object gives that instance and TypeName gives its class
+- **AND** a missing member raises 438, including Enabled without a public Enabled and Default with DefaultCancel off
+
+#### Scenario: Assigning to the placement from Show
+- **WHEN** Show assigns Left, Top, Width, Height or a String Tag through Extender
+- **THEN** the placement has the new value
+- **AND** a change in Width or Height runs Resize inside the assignment
 
 ### Requirement: Form ambient changes reach placed UserControls
 

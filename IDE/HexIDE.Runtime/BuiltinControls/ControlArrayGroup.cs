@@ -18,6 +18,7 @@ namespace HexIDE.Runtime.BuiltinControls;
 public sealed class ControlArrayGroup : ICSharpProxy, ICSharpPropertyBag
 {
     private readonly SortedDictionary<int, Control> elements = new();
+    private readonly HashSet<int> writingTemplate = new();
     // Indices present at load time (from the .frm) — VB6 refuses to Unload a design-time element (Err 362).
     private readonly HashSet<int> designTimeIndices = new();
     // The lowest-index design-time component — Load clones it into the same container it came from.
@@ -89,7 +90,7 @@ public sealed class ControlArrayGroup : ICSharpProxy, ICSharpPropertyBag
     /// exists.</summary>
     public async Task Load(int index)
     {
-        if (elements.ContainsKey(index))
+        if (elements.ContainsKey(index) || writingTemplate.Contains(index))
             throw new VBRunTimeException(VBStandardError.ObjectAlreadyLoaded);            // 360
         if (newMenuLike is not null)
         {
@@ -101,9 +102,6 @@ public sealed class ControlArrayGroup : ICSharpProxy, ICSharpPropertyBag
 
         if (tmpl.BaseClass is FileSystemListBoxComponentClass)
             throw new NotImplementedException("Load of a filesystem list box array element is not implemented (#164).");
-        if (elements[templateIndex] is VBUserControl { HasPlacedUserControls: true })
-            throw new NotImplementedException("Load of a UserControl array element containing project UserControls is not implemented (#6685).");
-
         var templateControl = elements[templateIndex];
         if (templateControl is not (VBUserControl or VBLine))
         {
@@ -121,10 +119,29 @@ public sealed class ControlArrayGroup : ICSharpProxy, ICSharpPropertyBag
             tmpl = snapshot;
         }
 
+        UserControlPropertyBag? bag = null;
+        if (templateControl is VBUserControl source && Program is not null)
+        {
+            // #6800: WriteProperties runs on the live template before the new element starts.
+            writingTemplate.Add(index);
+            try
+            {
+                bag = await source.WritePropertiesForLoad();
+            }
+            finally
+            {
+                writingTemplate.Remove(index);
+            }
+        }
+
         // The clone is the control alone: if the template is itself a container, its contents are NOT
         // cloned with it. Pinned as a test rather than asserted as correct — what VB6 does when you Load a
         // new element of a Frame array is an open oracle question (see the change's open list).
-        var control = ((ComponentBaseClass)tmpl.BaseClass).InstantiateForRun(tmpl);
+        // A project UserControl recreates the controls in its own .ctl during Attach (#6685).
+        var componentClass = (ComponentBaseClass)tmpl.BaseClass;
+        var control = componentClass is UserControlComponentClass userControlClass && templateControl is VBUserControl { Context: not null }
+            ? userControlClass.InstantiateForRuntime(tmpl)
+            : componentClass.InstantiateForRun(tmpl);
         // Its form file's RDCore members, as the template had them when it was placed (#4967).
         AvaloniaInterop.RDCoreMembers.ApplyFormFile(control, tmpl, VBProps.GetRDCoreAdditions(parent));
         if (control is VBCommonDialog dialog && elements[templateIndex] is VBCommonDialog sourceDialog)
@@ -137,27 +154,46 @@ public sealed class ControlArrayGroup : ICSharpProxy, ICSharpPropertyBag
         owners.AddOrUpdate(control, this);
         hosts[index] = parent;
         FormControls?.Loaded(control);
-        if (control is VBUserControl userControl && Program is { } program)
+        if (control is VBUserControl userControl && templateControl is VBUserControl attachedTemplate
+            && Program is { } program && bag is not null)
         {
-            // #4337: Initialize, Resize (with extender Width 0), ReadProperties all run inside Load.
-            control.Width = 0;
-            AvaloniaInterop.UserControlMembers.Configure(control);
-            if (elements.TryGetValue(templateIndex, out var templateElement) && templateElement is VBUserControl attachedTemplate)
+            // #4337 measured Resize before ReadProperties with extender Width 0 when Initialize reads Extender.
+            // #6800 measured ReadProperties before Resize when Initialize leaves Extender alone.
+            Canvas.SetLeft(control, 0);
+            Canvas.SetTop(control, 0);
+            control.Width = control.Height = 0;
+            control.Tag = templateControl.Tag;
+            if (AttachedProperties.GetUnreadableCompanionProperties(templateControl)?.ContainsKey(VBProperties.TagProperty.Name) != true)
+                AttachedProperties.ClearUnreadableCompanionProperty(control, VBProperties.TagProperty.Name);
+            try
+            {
+                AvaloniaInterop.UserControlMembers.Configure(control);
+                // #6701 measured the loaded UserControl taking the next TabIndex after the placed controls.
+                if (FormControls is { } form && AvaloniaInterop.TabOrder.HasTabIndex(control))
+                    AvaloniaInterop.TabOrder.Append(control, form);
                 userControl.AttachLike(attachedTemplate, program, tmpl.BaseClass.ClassName);
-            else
-                userControl.Attach(program, tmpl.BaseClass.ClassName, null, null, Name, false);
-            parent.Children.Add(control);
-            await userControl.StartLoaded();
+                parent.Children.Add(control);
+                await userControl.StartLoaded(attachedTemplate, bag);
+            }
+            catch
+            {
+                if (elements.TryGetValue(index, out var element) && ReferenceEquals(element, control))
+                    Unload(index);
+                throw;
+            }
         }
-        Canvas.SetLeft(control, tmpl.GetPropertyOrDefault(VBProperties.LeftProperty));
-        Canvas.SetTop(control, tmpl.GetPropertyOrDefault(VBProperties.TopProperty));
-        control.Width = tmpl.GetPropertyOrDefault(VBProperties.WidthProperty);
-        control.Height = tmpl.GetPropertyOrDefault(VBProperties.HeightProperty);
+        else
+        {
+            Canvas.SetLeft(control, tmpl.GetPropertyOrDefault(VBProperties.LeftProperty));
+            Canvas.SetTop(control, tmpl.GetPropertyOrDefault(VBProperties.TopProperty));
+            control.Width = tmpl.GetPropertyOrDefault(VBProperties.WidthProperty);
+            control.Height = tmpl.GetPropertyOrDefault(VBProperties.HeightProperty);
+        }
         // A Line lays itself out from the template's endpoints, in the template's container's scale (#163).
         if (control is VBLine line && elements.TryGetValue(templateIndex, out var first) && first is VBLine { TwipsPerUnit: { } scale })
             line.Resolve(scale);
         // Under every control of its plane already there, where VB6 puts a loaded CommandButton (measured, #1497).
-        ControlStacking.PlaceUnder(control, ((ComponentBaseClass)tmpl.BaseClass).IsWindowless, parent);
+        ControlStacking.PlaceUnder(control, componentClass.IsWindowless, parent);
         if (control.Parent is null)
             parent.Children.Add(control);
         if (control is VBUserControl loaded)
