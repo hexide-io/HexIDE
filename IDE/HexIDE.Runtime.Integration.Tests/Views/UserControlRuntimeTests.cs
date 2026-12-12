@@ -159,13 +159,14 @@ public partial class UserControlKeyTests
         run.Lib.Printed.Select(v => v.Value).Should().EndWith(new object[] { "key1", "key0" });
     }
 
+    // #6800: Initialize leaves Extender alone, so ReadProperties precedes Resize.
     [AvaloniaFact]
-    public async Task Loaded_UserControl_runs_Initialize_Resize_ReadProperties_inside_Load()
+    public async Task Loaded_UserControl_runs_Initialize_ReadProperties_Resize_inside_Load()
     {
         using var run = new Run("", blocks: ArrayBlock, formCode: "Public Current As Integer\n", controlCode: ArrayCode);
         run.Lib.Printed.Clear();
         await run.Code("Current = 1\nLoad uc1(1)\nDebug.Print \"returned\"\n");
-        run.Lib.Printed.Select(v => v.Value).Should().Equal("initialize1", "resize1", 0f, "read1", "returned");
+        run.Lib.Printed.Select(v => v.Value).Should().Equal("initialize1", "read1", "resize1", 1200f, "returned");
     }
 
     // A loaded element is attached as its template was (#4149's Ambient): it reads the form's BackColor, measured in #4149,
@@ -183,10 +184,70 @@ public partial class UserControlKeyTests
     [AvaloniaFact]
     public async Task Loaded_UserControl_has_the_templates_geometry_and_starts_hidden()
     {
-        using var run = new Run("", blocks: ArrayBlock, formCode: "Public Current As Integer\n", controlCode: ArrayCode);
+        using var run = new Run("", blocks: ArrayBlock);
+        await run.Code("Load uc1(1)\nDebug.Print uc1(1).Width\nDebug.Print uc1(1).Height\nDebug.Print uc1(1).Top\nDebug.Print uc1(1).Visible\n");
+        run.Lib.Printed.Select(v => v.Value).Should().Equal(1200f, 375f, 600f, false);
+    }
+
+    // #6800: ReadProperties sees zero geometry. Resize and the caller see the template's live geometry.
+    [AvaloniaFact]
+    public async Task Loaded_UserControl_takes_the_live_templates_geometry_after_ReadProperties()
+    {
+        using var run = new Run("", blocks: ArrayBlock, controlCode: """
+            Private Sub UserControl_ReadProperties(PropBag As PropertyBag)
+                If Extender.Index = 1 Then PrintGeometry
+            End Sub
+            Private Sub UserControl_Resize()
+                If Extender.Index = 1 Then PrintGeometry
+            End Sub
+            Private Sub PrintGeometry()
+                Debug.Print Form1.uc1(1).Left
+                Debug.Print Form1.uc1(1).Top
+                Debug.Print Form1.uc1(1).Width
+                Debug.Print Form1.uc1(1).Height
+                Debug.Print Form1.uc1(1).Visible
+            End Sub
+            """);
+
+        await run.Code("uc1(0).Left = 777\nuc1(0).Top = 1500\nuc1(0).Width = 900\nuc1(0).Height = 600\nLoad uc1(1)\nDebug.Print uc1(1).Left");
+
+        run.Lib.Printed.Select(v => v.Value).Should().Equal(
+            0f, 0f, 0f, 0f, false, 777f, 1500f, 900f, 600f, false, 777f);
+    }
+
+    // #6800's WriteProperties measurements include a changed template and one left at its default.
+    [AvaloniaTheory]
+    [InlineData(false, 0, "")]
+    [InlineData(true, 5, "zz")]
+    public async Task Loaded_UserControl_reads_the_templates_WriteProperties_before_Initialize(bool change, int value, string tag)
+    {
+        using var run = new Run("", blocks: Block("P.Dial", "uc1", 1, extra: "Index = 0"), controlCode: """
+            Private CurrentValue As Long
+
+            Public Property Let Value(ByVal NewValue As Long)
+                CurrentValue = NewValue
+                PropertyChanged "Value"
+            End Property
+            Private Sub UserControl_Initialize()
+                Debug.Print "initialize"
+            End Sub
+            Private Sub UserControl_WriteProperties(PropBag As PropertyBag)
+                Debug.Print "write " & Extender.Index & " Value " & CurrentValue
+                PropBag.WriteProperty "Value", CurrentValue, 0
+            End Sub
+            Private Sub UserControl_ReadProperties(PropBag As PropertyBag)
+                CurrentValue = PropBag.ReadProperty("Value", 0)
+                Debug.Print "read " & Extender.Index & " Value " & CurrentValue
+                If Extender.Index = 1 Then Debug.Print Form1.uc1(1).Tag
+            End Sub
+            """);
         run.Lib.Printed.Clear();
-        await run.Code("Current = 1\nLoad uc1(1)\nDebug.Print uc1(1).Width\nDebug.Print uc1(1).Height\nDebug.Print uc1(1).Top\nDebug.Print uc1(1).Visible\n");
-        run.Lib.Printed.Select(v => v.Value).Should().Equal("initialize1", "resize1", 0f, "read1", 1200f, 375f, 600f, false);
+
+        if (change)
+            await run.Code("uc1(0).Value = 5\nuc1(0).Tag = \"zz\"");
+        await run.Code("Load uc1(1)");
+
+        run.Lib.Printed.Select(v => v.Value).Should().Equal($"write 0 Value {value}", "initialize", $"read 1 Value {value}", tag);
     }
 
     [AvaloniaFact]
@@ -205,7 +266,7 @@ public partial class UserControlKeyTests
         run.Lib.Printed.Clear();
         run.Context.ExecuteSub("Probe");
         Avalonia.Threading.Dispatcher.UIThread.RunJobs();
-        run.Lib.Printed.Select(v => v.Value).Should().Equal("initialize1", "resize1", 0f, "read1", "returned", "show1");
+        run.Lib.Printed.Select(v => v.Value).Should().EndWith(new object[] { "returned", "show1" });
     }
 
     [AvaloniaFact]
