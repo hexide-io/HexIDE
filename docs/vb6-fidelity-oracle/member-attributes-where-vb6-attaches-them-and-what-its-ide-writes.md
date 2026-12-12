@@ -1147,6 +1147,7 @@ qualifier against the line above, the first draft's rule, and was rebuilt to the
 - `Ctrl+S` with the focus in an untouched module's **code window**, rather than with the module selected in the
   Project Explorer. The menu item shows the same accelerator, so the outcome is presumably Q2's; that is inferred,
   not seen.
+- **Measured since** in [which files Save Project and Save Project Group write](which-files-save-project-and-save-project-group-write.md#which-files-save-project-and-save-project-group-write-with-members-untouched-or-open-2026-12-12-6711-ide-sp6): an untouched member open in a code window or designer, and an untouched `.ctl`, are left alone.
 - Whether Save Project writes an untouched module that **is open** in a code window but not edited. In Q1 only
   `Touched`'s window was open.
 - A `.frm` member, untouched, through its own Save or Save As; and a `.ctl`. Save Project of an untouched `.frm` is in
