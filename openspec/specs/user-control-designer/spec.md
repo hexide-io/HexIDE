@@ -16,14 +16,6 @@ How a UserControl appears once placed on a host form is a separate capability
 Opening a UserControl SHALL present the same design surface, selection model and arrangement commands used
 for forms, including where its own controls are held by containers.
 
-A UserControl is a container of controls with code behind it — the same thing a form is, with a different
-root. Giving it a separate, lesser editor would mean every designer improvement had to be built twice and
-would drift, and the developer would have to learn which subset of the designer works where.
-
-Containment is a case where that could quietly stop being true. A UserControl's root behaves as a form's
-does, and its controls may be held by containers exactly as a form's may, so a UserControl holding a
-populated container is in scope here rather than being the one shape that opens as a flat list.
-
 #### Scenario: Opening a UserControl
 - **WHEN** the developer opens a UserControl from the project
 - **THEN** it opens on the design surface with its child controls laid out as saved
@@ -34,14 +26,17 @@ populated container is in scope here rather than being the one shape that opens 
 - **THEN** those controls are drawn inside that container, and are selectable and editable there as they
   would be on a form
 
+A UserControl is a container of controls with code behind it — the same thing a form is, with a different
+root. Giving it a separate, lesser editor would mean every designer improvement had to be built twice and
+would drift, and the developer would have to learn which subset of the designer works where.
+
+Containment is a case where that could quietly stop being true. A UserControl's root behaves as a form's
+does, and its controls may be held by containers exactly as a form's may, so a UserControl holding a
+populated container is in scope here rather than being the one shape that opens as a flat list.
+
 ### Requirement: Saving SHALL write the layout and the current code to one file
 Saving a UserControl SHALL write its visual definition and its code into the single file that holds both,
 and the code written SHALL be the code currently in the editor.
-
-The file format carries both, so a save that writes one and not the other silently discards the developer's
-work. The subtlety is which copy of the code is authoritative: the model holds a copy read when the file was
-loaded, and the editor holds what has been typed since. Writing the loaded copy would compile, save
-successfully, and lose the edit — a failure that looks like the editor never registered the typing.
 
 #### Scenario: Editing code and saving
 - **WHEN** the developer edits a UserControl's code and saves
@@ -50,6 +45,11 @@ successfully, and lose the edit — a failure that looks like the editor never r
 #### Scenario: Editing layout and saving
 - **WHEN** the developer changes the layout and saves
 - **THEN** the saved file contains the new layout together with the current code
+
+The file format carries both, so a save that writes one and not the other silently discards the developer's
+work. The subtlety is which copy of the code is authoritative: the model holds a copy read when the file was
+loaded, and the editor holds what has been typed since. Writing the loaded copy would compile, save
+successfully, and lose the edit — a failure that looks like the editor never registered the typing.
 
 ### Requirement: Loading a project SHALL preserve what each member is
 Loading a project SHALL identify a UserControl as a UserControl and SHALL NOT reclassify it as another kind
@@ -83,11 +83,17 @@ makes the command feel like it did something.
 ### Requirement: Placed UserControl file properties follow the control's settings
 
 Saving a form containing UserControls SHALL omit TabIndex for a CanGetFocus=False instance unless
-ForwardFocus=True. An InvisibleAtRuntime instance SHALL omit the extender's Height, Width, TabIndex
+ForwardFocus=True.
+
+#### Scenario: Saving a form containing UserControls with focus settings
+- **WHEN** a form containing UserControls is saved
+- **THEN** TabIndex is omitted for a CanGetFocus=False instance unless ForwardFocus=True
+
+### Requirement: Saving an InvisibleAtRuntime UserControl preserves its extents and own property lines
+An InvisibleAtRuntime instance SHALL omit the extender's Height, Width, TabIndex
 and Visible, and retain its saved Index, Left, Tag, Top and extents. The control's own property lines
 SHALL follow the extents in their saved order
 ([#6564](https://github.com/hexide-io/HexIDE/issues/6564), [oracle PR #6565](https://github.com/hexide-io/HexIDE/pull/6565)).
-Windowless siblings SHALL follow windowed siblings, retaining their relative order.
 
 #### Scenario: Saving an invisible instance
 - **WHEN** a loaded instance has InvisibleAtRuntime=True and saved extents
@@ -98,10 +104,13 @@ Windowless siblings SHALL follow windowed siblings, retaining their relative ord
   and `Shade = 4` after the extents
 - **THEN** saving retains Index and Tag in the extender's lines and Shade after the extents, as in case u3
 
-#### Scenario: Saving a windowless instance
-- **WHEN** a form containing a windowless UserControl is saved
-- **THEN** windowless siblings are written after windowed siblings in their existing relative order
-
 #### Scenario: An invisible instance has no recorded extents
 - **WHEN** an invisible instance lacks either saved extent
 - **THEN** saving SHALL refuse as not implemented rather than inventing its size
+
+### Requirement: Saving a form orders windowless UserControls after windowed siblings
+Windowless siblings SHALL follow windowed siblings, retaining their relative order.
+
+#### Scenario: Saving a windowless instance
+- **WHEN** a form containing a windowless UserControl is saved
+- **THEN** windowless siblings are written after windowed siblings in their existing relative order

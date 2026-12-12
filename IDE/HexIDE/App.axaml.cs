@@ -242,26 +242,13 @@ public partial class App : Application
 
                 async void ConfirmThenClose()
                 {
-                    try
-                    {
-                        // Raises the save-changes prompt for anything dirty, saves what the user ticks,
-                        // and throws OperationCanceledException if they choose Cancel.
-                        if (!Static.ForceCloseWithoutPrompt) await _diSetup.ProjectService.UnloadAllProjects();
-                        await _diSetup.ExternalDebugger.StopAsync();
-                    }
-                    catch (OperationCanceledException)
-                    {
-                        return; // user cancelled — stay open
-                    }
-                    catch (Exception ex)
-                    {
-                        // A save failed. Staying open keeps the work recoverable; closing would not.
-                        Log.Error(ex, "Save-on-exit failed — leaving the window open");
-                        return;
-                    }
-
-                    closeConfirmed = true;
-                    mainWindow.Close();
+                    var externalDebugger = _diSetup.ExternalDebugger;
+                    await MainWindowClose.ConfirmThenCloseAsync(_diSetup.ProjectRunnerService, _diSetup.ProjectService,
+                        () => externalDebugger.IsActive, externalDebugger.StopAsync, Static.ForceCloseWithoutPrompt, () =>
+                        {
+                            closeConfirmed = true;
+                            mainWindow.Close();
+                        });
                 }
 
                 // Windows' end of session: answer the query at once, and stop the servers only when the session

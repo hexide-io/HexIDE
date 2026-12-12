@@ -1189,7 +1189,10 @@ public partial class StatementExecutor : VB6Visitor<Task<ControlFlow>>, Debuggin
         {
             if (value.Value is not VbObject vobj)
                 throw new VBRunTimeException(context, VBStandardError.ObjectVariableOrWithBlockVariableNotSet);
-            if (VbInterface.ResolveMember(value, vobj, identifier) is { } callName
+            var callName = VbInterface.ResolveMember(value, vobj, identifier);
+            PlacedUserControlMembers.RefuseUnexposedLateBoundMember(value, vobj, currentModule,
+                callName, PlacedUserControlMembers.Access.Call, context);
+            if (callName is not null
                 && vobj.ClassDef.PrePass.Procedures.TryGetValue(callName, out var method))
             {
                 var objCallArgs = await expressionExecutor.ResolveCallArgs(context.argsCall());
@@ -6417,15 +6420,20 @@ public partial class StatementExecutor : VB6Visitor<Task<ControlFlow>>, Debuggin
         {
             if (value.Value is not VbObject vobj)
                 throw new VBRunTimeException(context, VBStandardError.ObjectVariableOrWithBlockVariableNotSet);
-            if (VbInterface.ResolveMember(value, vobj, identifier) is { } callName
+            var callName = VbInterface.ResolveMember(value, vobj, identifier);
+            PlacedUserControlMembers.RefuseUnexposedLateBoundMember(value, vobj, currentModule,
+                callName, PlacedUserControlMembers.Access.Call, context);
+            if (callName is not null
                 && vobj.ClassDef.PrePass.Procedures.TryGetValue(callName, out var method))
             {
                 var objCallArgs = await expressionExecutor.ResolveCallArgs(context.argsCall());
                 await interpreter.RunProcedure(vobj.ClassDef, method, objCallArgs, vobj.InstanceEnv, value, stmtFrames);
                 return ControlFlow.Nothing;
             }
+            // Both form classes accept the Print statement through Object despite its absence from VB6.OLB (#6632).
             if (vobj.ClassDef.Kind == InterpreterModuleKind.Form
                 && string.Equals(value.DeclaredAs, "Object", StringComparison.OrdinalIgnoreCase)
+                && !identifier.Equals("Print", StringComparison.OrdinalIgnoreCase)
                 && !FormMembers.IsMember(vobj, identifier, out _))
                 throw new VBRunTimeException(context, VBStandardError.ObjectDoesntSupportThisPropertyOrMethod);
             FormMembers.RefuseEarlyBoundFormOnlyMember(vobj, identifier, value);

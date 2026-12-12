@@ -457,6 +457,14 @@ available. The reply reports a request, not confirmation of process exit.
 - **AND** with `force: false` and unsaved work the note names the documents and says a save-changes prompt will open and wait, directing the caller to `dump_visual_tree {window: "auto"}` then `interact` on Yes, No or Cancel; Cancel keeps the IDE running
 - **AND** with `force: false` and no unsaved work the note continues to direct the caller to poll `/health` for exit
 
+#### Scenario: Unforced shutdown during a hosted run
+- **WHEN** `shutdown_ide` is called with `force: false` during a run the IDE hosts
+- **THEN** the run ends before the reply and before any save prompt, and `projectStopped` is true
+
+#### Scenario: Unforced shutdown during an external debug session
+- **WHEN** `shutdown_ide` is called with `force: false` with an external debug session active
+- **THEN** `projectStopped` is false and the note explains that the session stops when the close goes ahead and survives a Cancel
+
 #### Scenario: Shutdown is requested through a tool call
 - **WHEN** `shutdown_ide` returns its result
 - **THEN** the main-window close is deferred until the HTTP response completes

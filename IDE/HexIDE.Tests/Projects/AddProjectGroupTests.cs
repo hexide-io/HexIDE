@@ -3,6 +3,7 @@ using System.IO;
 using Avalonia.Headless.XUnit;
 using HexIDE.Forms.ViewModels;
 using HexIDE.IDE;
+using HexIDE.Infrastructure;
 using HexIDE.Localization;
 using HexIDE.Lsp;
 using HexIDE.Projects;
@@ -125,6 +126,39 @@ public sealed class AddProjectGroupTests : IDisposable
         manager.CurrentGroup.AbsolutePath.Should().Be(path);
         manager.StartupProject!.Name.Should().Be("Second");
         explorer.Title.Should().Be("Project Group - OuterGroup");
+    }
+
+    [Fact]
+    public async Task Cancelling_exit_during_a_run_keeps_the_saved_group_and_its_startup_project()
+    {
+        WriteProject("First");
+        WriteProject("Second");
+        var path = Path.Join(directory, "Launch.vbg");
+        var contents = System.Text.Encoding.ASCII.GetBytes("VBGROUP 5.0\r\nProject=First.vbp\r\nStartupProject=Second.vbp\r\n");
+        File.WriteAllBytes(path, contents);
+        await service.OpenProject(path);
+        var startup = manager.StartupProject!;
+        startup.Description = "Unsaved edit";
+        windows.ShowDialog(Arg.Any<SaveChangesViewModel>()).Returns(false);
+        var runner = Substitute.For<IProjectRunnerService>();
+        runner.CanEndProject.Returns(true);
+        var closeWindow = Substitute.For<Action>();
+
+        await MainWindowClose.ConfirmThenCloseAsync(runner, service, () => false, () => Task.CompletedTask,
+            forceCloseWithoutPrompt: false, closeWindow);
+
+        Received.InOrder(() =>
+        {
+            runner.EndProject();
+            _ = windows.ShowDialog(Arg.Any<SaveChangesViewModel>());
+        });
+        closeWindow.DidNotReceive().Invoke();
+        manager.CurrentGroup!.Name.Should().Be("Launch");
+        manager.CurrentGroup.AbsolutePath.Should().Be(path);
+        manager.LoadedProjects.Select(p => p.Name).Should().Equal("First", "Second");
+        manager.StartupProject.Should().BeSameAs(startup);
+        startup.Description.Should().Be("Unsaved edit");
+        File.ReadAllBytes(path).Should().Equal(contents);
     }
 
     [Theory]

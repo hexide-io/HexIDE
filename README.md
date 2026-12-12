@@ -98,9 +98,10 @@ honestly sits today, and the gap is tracked file-by-file in
 
 ## 🧭 Philosophy
 
-HexIDE should feel *instantly familiar* to a VB6 developer — the same default keybindings, menus, and
-toolbars — with the dead weight of 1998 removed or modernised and modern conveniences folded in gently,
-never at the cost of familiarity. See **[PHILOSOPHY.md](PHILOSOPHY.md)** for the full statement.
+Under its VB6 profile, HexIDE should feel *instantly familiar* to a VB6 developer — the same default
+keybindings, menus, and toolbars — with the dead weight of 1998 removed or modernised and modern conveniences
+folded in gently, never at the cost of familiarity.
+No language gets special treatment in the IDE itself. See **[PHILOSOPHY.md](PHILOSOPHY.md)** for the full statement.
 
 ---
 

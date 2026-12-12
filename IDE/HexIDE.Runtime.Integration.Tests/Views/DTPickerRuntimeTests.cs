@@ -2,8 +2,12 @@ using System;
 using System.Globalization;
 using System.Linq;
 using System.Threading.Tasks;
+using Avalonia.Controls;
 using Avalonia.Headless.XUnit;
+using Avalonia.Input;
+using HexIDE.Runtime.BuiltinControls;
 using HexIDE.Runtime.Interpreter;
+using HexIDE.Runtime.Serialization;
 using HexIDE.Integration.Tests.Views;
 
 namespace HexIDE.Runtime.Integration.Tests.Views;
@@ -21,6 +25,7 @@ public class DTPickerRuntimeTests
               Top = 120
               Width = 1500
               Height = 750
+              TabIndex = 0
            End
         End
         Attribute VB_Name = "Form1"
@@ -259,6 +264,50 @@ public class DTPickerRuntimeTests
         HexIDE.Runtime.Serialization.FormDeserializer.RunsWhenCarried("MSComCtl2.DTPicker", false, false).Should().BeTrue();
         HexIDE.Runtime.Serialization.FormDeserializer.RunsWhenCarried("MSComCtl2.DTPicker", true, false).Should().BeFalse();
         HexIDE.Runtime.Serialization.FormDeserializer.RunsWhenCarried("MSComCtl2.DTPicker", false, true).Should().BeFalse();
+
+        var (_, canvas, _, _) = ContainerRuntimeHarness.Spawn(Form);
+        var picker = canvas.Children.OfType<VBDTPicker>().Should().ContainSingle().Which;
+        Canvas.GetLeft(picker).Should().Be(8);
+        Canvas.GetTop(picker).Should().Be(8);
+        picker.Width.Should().Be(100);
+        picker.Height.Should().Be(50);
+        KeyboardNavigation.GetTabIndex(picker).Should().Be(0);
+    }
+
+    // #6824: exercise the saved block through the runtime loader, before any VB code runs.
+    [AvaloniaTheory]
+    [InlineData("CustomFormat", "\"dd/MM\"")]
+    [InlineData("Tag", "\"x\"")]
+    [InlineData("Tag", "$\"Form1.frx\":0000")]
+    public void Unsupported_saved_property_refuses_by_name(string property, string value)
+    {
+        var form = Form.Replace("Left = 120", $"{property} = {value}", StringComparison.Ordinal);
+        // A missing companion record is dropped before the carried block reaches the runtime loader.
+        var records = value.StartsWith('$') ? FrxDeserializer.Read([6, 0, 0, 0, .. "ab\r\ncd"u8], form) : null;
+        var load = () => ContainerRuntimeHarness.Spawn(form, records);
+
+        load.Should().Throw<NotImplementedException>().Which.Message.Should()
+            .Be($"Loading Picker1's {property} is not implemented until #1094 part C (DTPicker).");
+    }
+
+    [AvaloniaTheory]
+    [InlineData("Left", "120")]
+    [InlineData("TabIndex", "0")]
+    public void Malformed_saved_number_refuses_by_name(string property, string savedValue)
+    {
+        var form = Form.Replace($"{property} = {savedValue}", $"{property} = \"x\"", StringComparison.Ordinal);
+        var load = () => ContainerRuntimeHarness.Spawn(form);
+
+        load.Should().Throw<NotImplementedException>().Which.Message.Should()
+            .Be($"Loading Picker1's {property} requires a numeric value (DTPicker).");
+    }
+
+    [AvaloniaFact]
+    public void Unsupported_saved_numeric_property_refuses()
+    {
+        var load = () => ContainerRuntimeHarness.Spawn(Form.Replace("Left = 120", "Format = 1", StringComparison.Ordinal));
+
+        load.Should().Throw<NotImplementedException>();
     }
 
     [AvaloniaTheory]
