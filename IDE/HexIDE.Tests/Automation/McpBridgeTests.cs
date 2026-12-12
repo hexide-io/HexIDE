@@ -160,10 +160,13 @@ public sealed class McpBridgeTests : IAsyncDisposable
         if (!OperatingSystem.IsWindows())
             return;
         var (_, bridgeEndpoint) = Endpoints(AutomationHostTests.NewSession());
-        // A squatter's pipe: anyone may open it, but its owner isn't this user. An elevated token may name Administrators,
-        // one of its groups, as an object's owner, which stands in for another account here.
+        // A squatter's pipe: anyone may open it, but its owner isn't this token's default owner, the SID the current-user
+        // check compares. An elevated token may name either its user or Administrators as an owner, and its default is one
+        // of the two, so the other stands in for another account.
+        using var identity = WindowsIdentity.GetCurrent();
+        var administrators = new SecurityIdentifier(WellKnownSidType.BuiltinAdministratorsSid, null);
         var security = new PipeSecurity();
-        security.SetOwner(new SecurityIdentifier(WellKnownSidType.BuiltinAdministratorsSid, null));
+        security.SetOwner(identity.Owner == administrators ? identity.User! : administrators);
         security.AddAccessRule(new PipeAccessRule(new SecurityIdentifier(WellKnownSidType.WorldSid, null),
             PipeAccessRights.FullControl, AccessControlType.Allow));
         await using var squatter = NamedPipeServerStreamAcl.Create(bridgeEndpoint.Address, PipeDirection.InOut, 1,
@@ -172,6 +175,44 @@ public sealed class McpBridgeTests : IAsyncDisposable
         var outcome = await Connector.ConnectAsync(bridgeEndpoint, AutomationPreamble.PreambleKind.Connect, Cancellation);
 
         outcome.Should().BeOfType<ConnectOutcome.Refused>().Which.Message.Should().StartWith(RefusedByOwner(bridgeEndpoint));
+    }
+
+    [Fact(Skip = "Windows named pipes only", SkipUnless = nameof(IsWindows))]
+    public async Task A_pipe_that_never_reads_the_preamble_is_a_refusal_within_the_preamble_timeout()
+    {
+        if (!OperatingSystem.IsWindows())
+            return;
+        // No buffer, and nothing ever reads: the preamble's write can't complete. Before the handshake was bounded, this
+        // hung a CI run for 40 minutes.
+        var (_, bridgeEndpoint) = Endpoints(AutomationHostTests.NewSession());
+        await using var silent = new NamedPipeServerStream(bridgeEndpoint.Address, PipeDirection.InOut, 1, PipeTransmissionMode.Byte,
+            System.IO.Pipes.PipeOptions.Asynchronous | System.IO.Pipes.PipeOptions.CurrentUserOnly, 0, 0);
+        var clock = Stopwatch.StartNew();
+
+        var outcome = await Connector.ConnectAsync(bridgeEndpoint, AutomationPreamble.PreambleKind.Connect, Cancellation);
+
+        outcome.Should().BeOfType<ConnectOutcome.Refused>().Which.Message.Should()
+            .StartWith($"Something holds automation session '{bridgeEndpoint.Session}' but didn't answer");
+        clock.Elapsed.Should().BeLessThan(TimeSpan.FromSeconds(10));
+    }
+
+    [Fact(Skip = "Unix sockets only", SkipUnless = nameof(IsUnix))]
+    public async Task A_socket_that_never_answers_the_preamble_is_a_refusal_within_the_preamble_timeout()
+    {
+        if (OperatingSystem.IsWindows())
+            return;
+        var (_, bridgeEndpoint) = Endpoints(AutomationHostTests.NewSession());
+        Directory.CreateDirectory(directory);
+        using var silent = new Socket(AddressFamily.Unix, SocketType.Stream, ProtocolType.Unspecified);
+        silent.Bind(new UnixDomainSocketEndPoint(bridgeEndpoint.Address));
+        silent.Listen();
+        var clock = Stopwatch.StartNew();
+
+        var outcome = await Connector.ConnectAsync(bridgeEndpoint, AutomationPreamble.PreambleKind.Connect, Cancellation);
+
+        outcome.Should().BeOfType<ConnectOutcome.Refused>().Which.Message.Should()
+            .StartWith($"Something holds automation session '{bridgeEndpoint.Session}' but didn't answer");
+        clock.Elapsed.Should().BeLessThan(TimeSpan.FromSeconds(10));
     }
 
     [Fact(Skip = "Unix sockets only", SkipUnless = nameof(IsUnix))]

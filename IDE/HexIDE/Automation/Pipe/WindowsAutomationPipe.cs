@@ -22,7 +22,10 @@ namespace HexIDE.Automation.Pipe;
 /// <item><c>FILE_FLAG_FIRST_PIPE_INSTANCE</c> on the first instance, so a second IDE for the session fails loudly, rather
 /// than the two taking the clients in turn (measured).</item>
 /// </list>
-/// The owner is the user's SID, which the bridge's current-user check reads.
+/// The owner is the token's default owner, which is what the bridge's current-user check compares it with: .NET's
+/// <c>CurrentUserOnly</c> reads <c>WindowsIdentity.Owner</c>, not <c>User</c>. They're the same for most tokens, but an
+/// elevated administrator's default owner is BUILTIN\Administrators where Windows Server's default policy applies, and
+/// a pipe owned by the user then refused its own bridge (CI, 2026-12-12).
 /// </summary>
 [SupportedOSPlatform("windows")]
 internal sealed partial class WindowsAutomationPipe : IAutomationListener
@@ -47,7 +50,7 @@ internal sealed partial class WindowsAutomationPipe : IAutomationListener
     /// </summary>
     internal static WindowsAutomationPipe? Claim(string pipeName, out bool taken)
     {
-        var sddl = DescriptorFor(UserSid(), IntegritySid());
+        var sddl = DescriptorFor(UserSid(), DefaultOwnerSid(), IntegritySid());
         try
         {
             var first = Instance(pipeName, sddl, firstInstance: true);
@@ -62,11 +65,11 @@ internal sealed partial class WindowsAutomationPipe : IAutomationListener
     }
 
     /// <summary>
-    /// Only the user, with a protected DACL, and the mandatory label at the IDE's integrity level with no write up and no
-    /// read up.
+    /// Owned by the token's default owner; access for the user alone, with a protected DACL; and the mandatory label at the
+    /// IDE's integrity level with no write up and no read up.
     /// </summary>
-    internal static string DescriptorFor(string userSid, string integritySid) =>
-        $"O:{userSid}G:{userSid}D:P(A;;GA;;;{userSid})S:(ML;;NWNR;;;{integritySid})";
+    internal static string DescriptorFor(string userSid, string ownerSid, string integritySid) =>
+        $"O:{ownerSid}G:{userSid}D:P(A;;GA;;;{userSid})S:(ML;;NWNR;;;{integritySid})";
 
     public async Task<AutomationConnection> AcceptAsync(CancellationToken cancellation)
     {
@@ -127,6 +130,13 @@ internal sealed partial class WindowsAutomationPipe : IAutomationListener
     {
         using var identity = WindowsIdentity.GetCurrent();
         return identity.User?.Value ?? throw new InvalidOperationException("The current Windows identity has no user SID.");
+    }
+
+    /// <summary>The SID this process's token gives as owner to what it creates.</summary>
+    internal static string DefaultOwnerSid()
+    {
+        using var identity = WindowsIdentity.GetCurrent();
+        return identity.Owner?.Value ?? throw new InvalidOperationException("The current Windows identity has no default owner.");
     }
 
     /// <summary>The integrity level SID of this process's token: S-1-16-8192 for Medium, S-1-16-12288 for High.</summary>

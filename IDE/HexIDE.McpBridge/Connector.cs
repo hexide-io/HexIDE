@@ -80,18 +80,31 @@ internal static class Connector
             stream = new NetworkStream(socket, ownsSocket: true);
         }
 
+        // The whole handshake is bounded, the write included: a pipe whose other end never reads blocks a write once its
+        // buffer is full, and one created with no buffer blocks the first (measured on CI, where a test hung 40 minutes).
+        using var handshake = CancellationTokenSource.CreateLinkedTokenSource(cancellation);
+        handshake.CancelAfter(AutomationPreamble.Timeout);
         try
         {
-            await stream.WriteAsync(AutomationPreamble.Format(new AutomationPreamble.Request(kind, endpoint.Session)), cancellation)
-                .ConfigureAwait(false);
-            await stream.FlushAsync(cancellation).ConfigureAwait(false);
-            var line = await AutomationPreamble.ReadLineAsync(stream, cancellation).ConfigureAwait(false);
+            byte[]? line;
+            try
+            {
+                await stream.WriteAsync(AutomationPreamble.Format(new AutomationPreamble.Request(kind, endpoint.Session)),
+                    handshake.Token).ConfigureAwait(false);
+                await stream.FlushAsync(handshake.Token).ConfigureAwait(false);
+                line = await AutomationPreamble.ReadLineAsync(stream, handshake.Token).ConfigureAwait(false);
+            }
+            catch (OperationCanceledException) when (!cancellation.IsCancellationRequested)
+            {
+                line = null;
+            }
             if (line is null || AutomationPreamble.ParseReply(line) is not { } reply)
             {
                 await stream.DisposeAsync().ConfigureAwait(false);
                 return new ConnectOutcome.Refused(
-                    $"Something answered for automation session '{endpoint.Session}' but not with HexIDE's automation preamble. " +
-                    "It may be a different version of HexIDE from this bridge.");
+                    $"Something holds automation session '{endpoint.Session}' but didn't answer with HexIDE's automation " +
+                    $"preamble within {AutomationPreamble.Timeout.TotalSeconds:0} s. It may be a different version of HexIDE " +
+                    "from this bridge, a HexIDE that has stopped responding, or another program.");
             }
             if (kind == AutomationPreamble.PreambleKind.Connect && !reply.Serving)
             {
@@ -110,5 +123,6 @@ internal static class Connector
 
     private static string RefusedByOwner(AutomationEndpoint endpoint) =>
         $"Refused to connect to automation session '{endpoint.Session}': its pipe belongs to another user account, " +
-        "or the IDE runs elevated and this process doesn't. Either way it isn't an IDE this process may drive.";
+        "or one of this process and the IDE runs elevated and the other doesn't. Either way it isn't an IDE this process " +
+        "may drive.";
 }
