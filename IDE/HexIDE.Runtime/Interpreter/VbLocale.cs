@@ -47,11 +47,21 @@ public static class VbLocale
     /// <summary>The cultures <see cref="ForProgram"/> had to change, by the culture they came from.</summary>
     private static readonly ConditionalWeakTable<CultureInfo, CultureInfo> Adapted = new();
 
-    /// <summary>The user's locale, set by the host at startup, and held as <see cref="UserRegion.Culture"/>. Null until a host sets it.</summary>
+    /// <summary>The locale a host that can't write <see cref="UserRegion.Culture"/> sets here: the standalone runner.</summary>
+    private static CultureInfo? hostDefault;
+
+    /// <summary>
+    /// The user's locale, set by the host at startup: the one the standalone runner sets here, else the one the IDE records
+    /// in Core as <see cref="UserRegion.Culture"/>. Null until a host sets one.
+    /// </summary>
+    /// <remarks>
+    /// Only a host sets it (#6214): the runner through this assembly's InternalsVisibleTo, and the IDE through Core's
+    /// record, which the provider only reads. Either way, nothing else can change the culture a running program uses.
+    /// </remarks>
     public static CultureInfo? Default
     {
-        get => UserRegion.Culture;
-        set => UserRegion.Culture = value;
+        get => hostDefault ?? UserRegion.Culture;
+        internal set => hostDefault = value;
     }
 
     /// <summary>The locale the running program uses now, as <see cref="ForProgram"/> gives it.</summary>
