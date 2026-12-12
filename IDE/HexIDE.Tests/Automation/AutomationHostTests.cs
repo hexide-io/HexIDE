@@ -186,6 +186,26 @@ public sealed class AutomationHostTests : IAsyncDisposable
         log.Should().Contain($"Automation for session '{endpoint.Session}' refused a connection from the IDE's own process.");
     }
 
+    [Fact(Skip = "Unix sockets only", SkipUnless = nameof(IsUnix))]
+    public async Task A_peer_running_as_another_user_is_closed_without_a_reply()
+    {
+        if (OperatingSystem.IsWindows())
+            return;
+        // A host that serves only another user stands in for this test process connecting as a stranger, which a single
+        // account can't do: the peer's UID, read from the socket, doesn't match.
+        var endpoint = Endpoint(NewSession());
+        var handler = new EchoHandler();
+        var host = AutomationHost.TryStart(endpoint, () => handler, log.Enqueue, out var refusal, -1,
+                       ownUserId: UnixPeer.EffectiveUserId() + 1)
+                   ?? throw new InvalidOperationException(refusal);
+        hosts.Add(host);
+        await using var client = await OpenAsync(endpoint);
+
+        (await AskAsync(client, AutomationPreamble.PreambleKind.Connect, endpoint.Session)).Should().BeNull();
+        host.ConnectionsServed.Should().Be(0);
+        log.Should().Contain($"Automation for session '{endpoint.Session}' refused a connection from another user, or one whose user it couldn't read.");
+    }
+
     [Fact]
     public async Task A_client_stalled_mid_preamble_delays_no_other_and_is_closed_after_the_timeout()
     {
@@ -392,6 +412,28 @@ public sealed class AutomationHostTests : IAsyncDisposable
         UnixPeer.Status(endpoint.Address + suffix)!.Value.Kind.Should().Be(UnixPeer.FileKind.SymbolicLink);
         File.ReadAllText(target).Should().Be("keep");
     }
+
+    [Fact(Skip = "Needs a 0700 directory another user owns, as root's home is on Linux", SkipUnless = nameof(HasForeignPrivateDirectory))]
+    public void A_socket_directory_another_user_owns_is_refused_even_with_mode_0700()
+    {
+        if (OperatingSystem.IsWindows())
+            return;
+        // Only the owner check can refuse it: the mode is right, the owner isn't this user.
+        UnixAutomationSocket.EnsurePrivateDirectory(ForeignPrivateDirectory!).Should().BeFalse();
+        UnixPeer.Status(ForeignPrivateDirectory!)!.Value.Kind.Should().Be(UnixPeer.FileKind.Directory, "the directory is left alone");
+    }
+
+    /// <summary>
+    /// A directory of mode 0700 that another user owns, which a test can't make without root: root's home on Linux. On macOS
+    /// <c>/var/root</c> is 0750, so there's none and the test above skips.
+    /// </summary>
+    public static string? ForeignPrivateDirectory =>
+        !OperatingSystem.IsWindows() && UnixPeer.EffectiveUserId() != 0
+        && UnixPeer.Status("/root") is { Kind: UnixPeer.FileKind.Directory, Permissions: 0x1C0 } root && root.UserId != UnixPeer.EffectiveUserId()
+            ? "/root"
+            : null;
+
+    public static bool HasForeignPrivateDirectory => ForeignPrivateDirectory is not null;
 
     [Fact(Skip = "Unix sockets only", SkipUnless = nameof(IsUnix))]
     public void A_socket_directory_that_isnt_private_is_refused_not_repaired()

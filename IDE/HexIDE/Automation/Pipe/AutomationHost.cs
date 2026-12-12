@@ -33,14 +33,14 @@ internal sealed class AutomationHost : IAsyncDisposable
     private int disposed;
 
     private AutomationHost(IAutomationListener listener, AutomationEndpoint endpoint, Func<IAutomationConnectionHandler?> handler,
-        Action<string> log, int ownProcessId)
+        Action<string> log, int ownProcessId, uint? ownUserId)
     {
         this.listener = listener;
         this.endpoint = endpoint;
         this.handler = handler;
         this.log = log;
         this.ownProcessId = ownProcessId;
-        ownUserId = OperatingSystem.IsWindows() ? null : UnixPeer.EffectiveUserId();
+        this.ownUserId = OperatingSystem.IsWindows() ? null : ownUserId ?? UnixPeer.EffectiveUserId();
         accepting = Task.Run(AcceptLoopAsync);
     }
 
@@ -60,8 +60,10 @@ internal sealed class AutomationHost : IAsyncDisposable
     /// granted.</param>
     /// <param name="ownProcessId">The process whose connections are refused, which is this one except in a test that
     /// connects from inside its own process.</param>
+    /// <param name="ownUserId">On Linux and macOS, the only user whose connections are served: this process's effective
+    /// user, except in a test that stands in for another user's IDE.</param>
     internal static AutomationHost? TryStart(AutomationEndpoint endpoint, Func<IAutomationConnectionHandler?> handler,
-        Action<string> log, out string? refusal, int? ownProcessId = null)
+        Action<string> log, out string? refusal, int? ownProcessId = null, uint? ownUserId = null)
     {
         IAutomationListener? listener;
         if (OperatingSystem.IsWindows())
@@ -94,7 +96,7 @@ internal sealed class AutomationHost : IAsyncDisposable
         }
 
         log($"Automation is listening for session '{endpoint.Session}'.");
-        return new AutomationHost(listener, endpoint, handler, log, ownProcessId ?? Environment.ProcessId);
+        return new AutomationHost(listener, endpoint, handler, log, ownProcessId ?? Environment.ProcessId, ownUserId);
     }
 
     private static string Taken(AutomationEndpoint endpoint) =>

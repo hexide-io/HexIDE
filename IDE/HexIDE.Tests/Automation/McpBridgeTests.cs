@@ -126,6 +126,8 @@ public sealed class McpBridgeTests : IAsyncDisposable
             .Be("The automation add-in isn't installed or isn't serving in this IDE.");
     }
 
+    public static bool IsUnix => !OperatingSystem.IsWindows();
+
     public static bool IsUnixNotRoot => !OperatingSystem.IsWindows() && UnixPeer.EffectiveUserId() != 0;
 
     private static string RefusedByOwner(AutomationEndpoint endpoint) =>
@@ -170,6 +172,22 @@ public sealed class McpBridgeTests : IAsyncDisposable
         var outcome = await Connector.ConnectAsync(bridgeEndpoint, AutomationPreamble.PreambleKind.Connect, Cancellation);
 
         outcome.Should().BeOfType<ConnectOutcome.Refused>().Which.Message.Should().StartWith(RefusedByOwner(bridgeEndpoint));
+    }
+
+    [Fact(Skip = "Unix sockets only", SkipUnless = nameof(IsUnix))]
+    public async Task A_socket_served_as_another_user_is_a_refusal_and_never_reaches_the_preamble()
+    {
+        if (OperatingSystem.IsWindows())
+            return;
+        // The bridge expecting another user stands in for a squatter's socket: the peer it finds runs as someone else.
+        var (hostEndpoint, bridgeEndpoint) = Endpoints(AutomationHostTests.NewSession());
+        var host = Start(hostEndpoint, handler: null);
+
+        var outcome = await Connector.ConnectAsync(bridgeEndpoint, AutomationPreamble.PreambleKind.Health, Cancellation,
+            expectedUserId: UnixPeer.EffectiveUserId() + 1);
+
+        outcome.Should().BeOfType<ConnectOutcome.Refused>().Which.Message.Should().StartWith(RefusedByOwner(bridgeEndpoint));
+        host.ConnectionsServed.Should().Be(0);
     }
 
     [Fact(Skip = "Unix sockets, as a user other than root", SkipUnless = nameof(IsUnixNotRoot))]

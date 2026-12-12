@@ -24,8 +24,10 @@ internal abstract record ConnectOutcome
 /// </summary>
 internal static class Connector
 {
+    /// <param name="expectedUserId">On Linux and macOS, the user the IDE's end must run as: this process's effective
+    /// user, except in a test that stands in for another user's socket.</param>
     internal static async Task<ConnectOutcome> ConnectAsync(AutomationEndpoint endpoint, AutomationPreamble.PreambleKind kind,
-        CancellationToken cancellation)
+        CancellationToken cancellation, uint? expectedUserId = null)
     {
         Stream stream;
         if (OperatingSystem.IsWindows())
@@ -70,7 +72,7 @@ internal static class Connector
                 return new ConnectOutcome.Absent();
             }
 
-            if (UnixPeer.Read(socket) is not { } peer || peer.UserId != UnixPeer.EffectiveUserId())
+            if (UnixPeer.Read(socket) is not { } peer || peer.UserId != (expectedUserId ?? UnixPeer.EffectiveUserId()))
             {
                 socket.Dispose();
                 return new ConnectOutcome.Refused(RefusedByOwner(endpoint));
