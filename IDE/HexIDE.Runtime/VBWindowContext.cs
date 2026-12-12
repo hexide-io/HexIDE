@@ -91,6 +91,12 @@ public class VBWindowContext : IModuleExecutionRoot
     /// </summary>
     internal static event Action<VBWindowContext>? TimerEventFinished;
 
+    /// <summary>
+    /// The startup form's start has finished or stopped, before the host shows it. Only the corpus smoke run listens,
+    /// to tell a start still in progress from a form that has finished loading but has yet to show (#6803).
+    /// </summary>
+    internal static event Action<VBWindowContext>? StartupFormFinished;
+
     public VBWindowContext(IBasicStandardLibrary standardLibrary)
     {
         this.standardLibrary = standardLibrary;
@@ -579,48 +585,55 @@ public class VBWindowContext : IModuleExecutionRoot
     /// </returns>
     public async Task<bool> StartAsync()
     {
-        if (interpreter is null)
-            return false;
-        var form = EnsureInstance();
-        started = true;
-        // The start holds the gate as any handler does, so an event that comes during Load waits for it (#766).
-        return await Events.Run(FormEventName("Load"), async () =>
+        try
         {
-            var session = interpreter.DebugController?.Session;
-            var wasStartupDispatch = interpreter.InStartupDispatch;
-            interpreter.InStartupDispatch = true;
-            interpreter.DebugController?.NotifyDispatchStarted();
-            try
+            if (interpreter is null)
+                return false;
+            var form = EnsureInstance();
+            started = true;
+            // The start holds the gate as any handler does, so an event that comes during Load waits for it (#766).
+            return await Events.Run(FormEventName("Load"), async () =>
             {
-                if (await Report(EnsureDeclarations) != Outcome.Completed)
-                    return false;
-                if (await Report(() => interpreter.RaiseFormEvent(form, FormEventName("Initialize"))) == Outcome.Over || RunIsOver())
-                    return false;
-                // A control or built-in member used in Initialize loaded the form there, and Load isn't raised again
-                // (measured, #822).
-                if (!form.FormLoaded && !form.FormUnloaded)
+                var session = interpreter.DebugController?.Session;
+                var wasStartupDispatch = interpreter.InStartupDispatch;
+                interpreter.InStartupDispatch = true;
+                interpreter.DebugController?.NotifyDispatchStarted();
+                try
                 {
-                    form.FormLoaded = true;
-                    ExecutionContext.State.ClearPendingControls(form);
-                    Program?.Loaded(this);
-                    // Unreported, a refusal in a UserControl's ReadProperties ended the run with nothing said (#4266).
-                    if (await Report(StartControls) == Outcome.Over || RunIsOver())
+                    if (await Report(EnsureDeclarations) != Outcome.Completed)
                         return false;
-                    if (await Report(() => RaiseLoad(form)) == Outcome.Over)
+                    if (await Report(() => interpreter.RaiseFormEvent(form, FormEventName("Initialize"))) == Outcome.Over || RunIsOver())
                         return false;
+                    // A control or built-in member used in Initialize loaded the form there, and Load isn't raised again
+                    // (measured, #822).
+                    if (!form.FormLoaded && !form.FormUnloaded)
+                    {
+                        form.FormLoaded = true;
+                        ExecutionContext.State.ClearPendingControls(form);
+                        Program?.Loaded(this);
+                        // Unreported, a refusal in a UserControl's ReadProperties ended the run with nothing said (#4266).
+                        if (await Report(StartControls) == Outcome.Over || RunIsOver())
+                            return false;
+                        if (await Report(() => RaiseLoad(form)) == Outcome.Over)
+                            return false;
+                    }
+                    // A form that unloaded itself in Load, as `Unload Me` there does, is not shown (measured, #1046 review).
+                    var show = !RunIsOver() && !form.FormUnloaded;
+                    startupShowPending = show && !shownSinceLoad;
+                    return show;
                 }
-                // A form that unloaded itself in Load, as `Unload Me` there does, is not shown (measured, #1046 review).
-                var show = !RunIsOver() && !form.FormUnloaded;
-                startupShowPending = show && !shownSinceLoad;
-                return show;
-            }
-            finally
-            {
-                interpreter.InStartupDispatch = wasStartupDispatch;
-                if (interpreter.DebugController?.Session == session)
-                    interpreter.DebugController?.NotifyDispatchIdle();
-            }
-        });
+                finally
+                {
+                    interpreter.InStartupDispatch = wasStartupDispatch;
+                    if (interpreter.DebugController?.Session == session)
+                        interpreter.DebugController?.NotifyDispatchIdle();
+                }
+            });
+        }
+        finally
+        {
+            StartupFormFinished?.Invoke(this);
+        }
     }
 
     private bool RunIsOver() => interpreter!.Ending || interpreter.DebugController?.IsAborting == true;

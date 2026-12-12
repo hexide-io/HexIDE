@@ -117,7 +117,11 @@ After comparing the saved bytes, each scratch project starts through `VBLoader.R
 entry point used by `HexIDE.Standalone.App`, in an isolated Avalonia headless worker process. The
 `ProjectSmokeRunner.StartupSeconds` constant bounds startup at **3 seconds**, including synchronous
 loops. A project whose startup is a form is watched from when that form's window opens, which a slow build or
-`Form_Load` can delay past the 3 seconds. A `Load` that never ends is reported as `did not show` after `ShowSeconds`, 30 seconds.
+`Form_Load` can delay past the 3 seconds. After `ShowSeconds` (30 seconds by default), a startup form whose
+declarations, Initialize or Load have yet to finish is reported as `still loading`. A completed start is
+reported as `did not show` if the worker is still running and no form window has opened. A longer
+`HEXIDE_SMOKE_SHOW_SECONDS` window may let a slow Load reach the program's outcome
+([#6803](https://github.com/hexide-io/HexIDE/issues/6803)).
 A Sub Main project is watched from entry to Main, after parsing, the pre-pass and module declarations;
 if Main has not started within `ShowSeconds`, the run reports `Sub Main did not start`
 ([#4863](https://github.com/hexide-io/HexIDE/issues/4863)). For reruns with longer windows, set
@@ -146,7 +150,7 @@ Make. The packaging regression uses a fixture runner and checks the archive on L
 the published executable starts.
 
 The report includes `Run` and `Make` status/detail pairs for every project, even after a save refusal or
-an execution fault. Startup reports `ran to completion`, `ran to the time limit`, `did not show`,
+an execution fault. Startup reports `ran to completion`, `ran to the time limit`, `still loading`, `did not show`,
 `Sub Main did not start`, `timer did not fire` when a Timer armed and none
 of its events finished in time, `refused` for
 `NotImplementedException` (also used when no startup path is configured), or `crashed` for every other
