@@ -93,7 +93,108 @@ appeared.
 ### Not measured
 
 - Whether `Print` on an MDI form draws anything, and where.
-- `Me.Line`, `Me.Circle` and `Me.PSet` early-bound, and assigning ScaleHeight.
+- `Me.Line`, `Me.Circle` and `Me.PSet` early-bound, and assigning ScaleHeight. Measured on 2026-12-12, in
+  [the section below](#early-bound-scale-set-font-drawing-and-scaleheight-on-an-mdi-form-2026-12-12-6734-make-native-and-p-code-sp6).
 - The values of the 39 shared members on an MDI form, beyond the reads on
   [An MDI form and its child at run time](an-mdi-form-and-its-child-at-run-time.md).
 - `Arrange`, `ScrollBars` and `ActiveForm` beyond the 0 or 450 above.
+
+## Early-bound Scale, Set Font, drawing and ScaleHeight on an MDI form (2026-12-12, #6734, `/make`, native and p-code, SP6)
+
+**The question.** The section above measured `Me.Cls` and `Me.KeyPreview = True` early-bound on an MDI form. #6637 then
+gave a late-bound `o.Scale` and `Set o.Font` 438, inferred from `CallByName`, not measured directly. #6734 asks for the
+rest: `Scale`, `Set … .Font = …`, `Line`, `Circle` and `PSet` early-bound, bare or through `Me` or the form's name, and
+assigning ScaleHeight both ways.
+
+**The probe.**
+- **Build:** VB6 SP6 (VB6.EXE 6.00.9782), `/make`, native code and p-code, on a clone of the oracle VM. Each EXE ran in
+  the guest's session 0, over PowerShell Direct.
+- **`MDIForm1`** is an MDI form with a 4680 by 3195 twip client area and `Option Explicit`. `Sub Main` loads it, shows
+  nothing and unloads it.
+- **Projects E01 to E15** each hold one statement, under `On Error Resume Next`. It's in `MDIForm_Load` unless the row
+  says `Sub Main`, and `f` is a `New StdFont`.
+- **Project L2** runs the late-bound rows in `Sub Main`. `o` is an `Object` and `v` a `Variant`, each holding the
+  loaded `MDIForm1`, and each row logs `Err.Number`.
+
+**Native and p-code built or refused the same projects with the same message, and L2 logged the same lines.**
+
+| Statement | Where | `/make` |
+|---|---|---|
+| `Me.Cls`, the section above's row again | `MDIForm_Load` | Compile error: "Method or data member not found" |
+| `Me.Scale (0, 0)-(100, 100)` | `MDIForm_Load` | the same |
+| `Me.Scale` | `MDIForm_Load` | the same |
+| `Scale (0, 0)-(100, 100)` | `MDIForm_Load` | the same |
+| `MDIForm1.Scale (0, 0)-(100, 100)` | `Sub Main` | the same |
+| `Set Me.Font = f` | `MDIForm_Load` | the same |
+| `Set MDIForm1.Font = f` | `Sub Main` | the same |
+| `Me.Line (0, 0)-(100, 100)` | `MDIForm_Load` | the same |
+| `Me.Circle (100, 100), 50` | `MDIForm_Load` | the same |
+| `Me.PSet (10, 10)` | `MDIForm_Load` | the same |
+| `Line (0, 0)-(100, 100)` | `MDIForm_Load` | the same |
+| `Circle (100, 100), 50` | `MDIForm_Load` | the same |
+| `PSet (10, 10)` | `MDIForm_Load` | the same |
+| `Me.ScaleHeight = 100` | `MDIForm_Load` | Compile error: "Function or interface marked as restricted, or the function uses an Automation type not supported in Visual Basic" |
+| `MDIForm1.ScaleHeight = 100` | `Sub Main` | the same |
+
+| Statement in project L2 | `Err.Number` | Afterwards |
+|---|---|---|
+| `o.Cls`, the section above's row again | 438 | |
+| `CallByName o, "Scale", VbMethod`, the section above's row again | 438 | |
+| `o.Scale (0, 0)-(100, 100)` | 438 | ScaleWidth and ScaleHeight still read 4620 and 3135 |
+| `o.Scale` | 438 | |
+| `v.Scale (0, 0)-(100, 100)` | 438 | |
+| `v.Scale` | 438 | |
+| `Set o.Font = f` | 438 | |
+| `Set v.Font = f` | 438 | |
+| `o.ScaleHeight = 100` | **383** | ScaleHeight still reads 3135 |
+| `v.ScaleHeight = 100` | 383 | the same |
+| `CallByName o, "ScaleHeight", VbLet, 100` | 383 | the same |
+| `o.ScaleWidth = 100`, the section above's row again | 383 | ScaleWidth still reads 4620 |
+| `o.Line (0, 0)-(100, 100)`, the section above's row again | 438 | |
+| `o.Print "x"`, the section above's row again | 0 | |
+
+**What the rows show.**
+- **Every early-bound `Scale`, `Set … .Font`, `Line`, `Circle` and `PSet` is "Method or data member not found",** bare
+  as well as through `Me` or the form's name. A bare `Cls` gave "Sub or Function not defined" in the section above, so
+  the bare drawing statements and `Scale` aren't refused the way a bare name is: they get the message `Me.` gets.
+- **ScaleHeight follows ScaleWidth:** the restricted-function compile error early-bound, and 383 late-bound, with the
+  value kept.
+- **#6637's inference holds:** a direct late-bound `o.Scale` and `Set o.Font` raise 438, as `CallByName` did.
+- **The four rows repeated from the section above gave the same answers,** so the clone and this harness agree with it.
+  ScaleWidth and ScaleHeight read the client area less 60 twips each way.
+
+**Not measured:** what `Print` draws on an MDI form.
+
+## Late-bound Print on a plain form draws what early-bound Print draws (2026-12-12, #6632, `/make`, native and p-code, SP6)
+
+**The question.** The late-bound table above shows `o.Print "x"` raising nothing on a plain `Form1`. #6632 asks whether
+it also prints what `Form1.Print` prints: the same text in the same place, moving CurrentX and CurrentY the same way.
+
+**The probe.** One project, built as native code and as p-code with VB6 SP6, and run in the guest's session 0.
+- **`Form1`** is a plain form with a 4680 by 3195 twip client area, `AutoRedraw = True` and a white `BackColor`. It's
+  loaded and not shown. `o` is an `Object` and `v` a `Variant`, each holding it.
+- **Before each row,** `Sub Main` runs `Form1.Cls` and sets CurrentX and CurrentY to 0.
+- **After it,** it logs `Err.Number`, CurrentX and CurrentY. Then it reads `Form1.Point` on a 15-twip grid over the
+  top-left 3000 by 900 twips. It counts the points that aren't white, and sums a code for each one's position (its
+  column times 1000, plus its row).
+- **Baseline:** straight after `Cls`, no point is non-white, and `Point(0, 0)` is 16777215.
+
+**Native and p-code logged the same lines.**
+
+| Statement | `Err.Number` | CurrentX, CurrentY | Non-white points | Position sum |
+|---|---|---|---|---|
+| `Form1.Print "Hello"` | 0 | 0, 195 | 70 | 833463 |
+| `o.Print "Hello"` | 0 | 0, 195 | 70 | 833463 |
+| `v.Print "Hello"` | 0 | 0, 195 | 70 | 833463 |
+| `Form1.Print "A"; "B", "C";` | 0 | 1155, 0 | 60 | 1528373 |
+| `o.Print "A"; "B", "C";` | 0 | 1155, 0 | 60 | 1528373 |
+| `Form1.Print` | 0 | 0, 195 | 0 | 0 |
+| `o.Print` | 0 | 0, 195 | 0 | 0 |
+| `Form1.Print Spc(3); "X"; Tab(10); "Y"` | 0 | 0, 195 | 30 | 930170 |
+| `o.Print Spc(3); "X"; Tab(10); "Y"` | 0 | 0, 195 | 30 | 930170 |
+
+**So a late-bound `Print` on a plain form prints what the early-bound one prints,** for text, the `;` and `,`
+separators, a blank line, `Spc` and `Tab`: the same points on the grid and the same CurrentX and CurrentY. The grid
+can't see a difference smaller than 15 twips.
+
+**Not measured:** what `Print` draws on an MDI form, early-bound or late-bound.
