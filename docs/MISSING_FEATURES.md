@@ -1,5 +1,6 @@
-# HexIDE — VB6 IDE Fidelity Catalog
+# HexIDE — parity with the VB6 IDE, for the `vb6` profile
 
+**What this measures:** how closely HexIDE, under its `vb6` profile, matches the VB6 IDE's own surfaces: its menus, toolbars, windows, dialogs and shortcuts. HexIDE is a polyglot IDE, and this is one profile's reference, not a list of what the IDE as a whole lacks. The Interpreter / Runtime, Debugger features, Office document browsing and Windows-only sections describe the VB family's provider rather than the profile, and move with it ([#6819](https://github.com/hexide-io/HexIDE/issues/6819)).  
 **Purpose:** Systematic assessment of every user-facing surface against VB6 IDE behaviour. Used to drive implementation work.  
 **Status legend:** `Done` · `Partial` · `Stub` · `Missing` · `Windows-only`  
 **This file contains only in-scope features.** Menu items and toolbar buttons that belong to out-of-scope features are not listed here — they are catalogued by UI surface in [OUT_OF_SCOPE.md](OUT_OF_SCOPE.md).  
