@@ -1,4 +1,3 @@
-extern alias bridge;
 using System.Diagnostics;
 using System.IO.Pipelines;
 using System.IO.Pipes;
@@ -9,11 +8,7 @@ using System.Text;
 using System.Text.Json.Nodes;
 using HexIDE.Automation;
 using HexIDE.Automation.Pipe;
-using BridgeEndpoint = bridge::HexIDE.Automation.AutomationEndpoint;
-using BridgeKind = bridge::HexIDE.Automation.AutomationPreamble.PreambleKind;
-using Connector = bridge::HexIDE.McpBridge.Connector;
-using ConnectOutcome = bridge::HexIDE.McpBridge.ConnectOutcome;
-using Relay = bridge::HexIDE.McpBridge.Relay;
+using HexIDE.McpBridge;
 
 namespace HexIDE.Tests.Automation;
 
@@ -29,8 +24,8 @@ public sealed class McpBridgeTests : IAsyncDisposable
     private readonly string directory = Path.Combine(Path.GetTempPath(), "hexide-bridge-" + Guid.NewGuid().ToString("N")[..8]);
     private static CancellationToken Cancellation => TestContext.Current.CancellationToken;
 
-    private (AutomationEndpoint Host, BridgeEndpoint Bridge) Endpoints(string session) =>
-        (AutomationEndpoint.For(session, out _, directory)!, BridgeEndpoint.For(session, out _, directory)!);
+    private (AutomationEndpoint Host, AutomationEndpoint Bridge) Endpoints(string session) =>
+        (AutomationEndpoint.For(session, out _, directory)!, AutomationEndpoint.For(session, out _, directory)!);
 
     private readonly List<string> defaultLocks = [];
 
@@ -49,14 +44,6 @@ public sealed class McpBridgeTests : IAsyncDisposable
                    ?? throw new InvalidOperationException(refusal);
         hosts.Add(host);
         return host;
-    }
-
-    [Fact]
-    public void The_bridge_and_the_host_compute_the_same_address()
-    {
-        var (host, bridgeSide) = Endpoints(AutomationHostTests.NewSession());
-
-        bridgeSide.Address.Should().Be(host.Address);
     }
 
     [Fact]
@@ -94,7 +81,7 @@ public sealed class McpBridgeTests : IAsyncDisposable
         var (hostEndpoint, bridgeEndpoint) = Endpoints(AutomationHostTests.NewSession());
         var ide = new McpResponder();
         Start(hostEndpoint, ide);
-        await using var client = new Client(c => Connector.ConnectAsync(bridgeEndpoint, BridgeKind.Connect, c), bridgeEndpoint.Session,
+        await using var client = new Client(c => Connector.ConnectAsync(bridgeEndpoint, AutomationPreamble.PreambleKind.Connect, c), bridgeEndpoint.Session,
             TimeSpan.FromSeconds(10));
 
         await client.CallAsync("initialize", new JsonObject { ["protocolVersion"] = "2025-06-18", ["clientInfo"] = new JsonObject { ["name"] = "test" } });
@@ -113,7 +100,7 @@ public sealed class McpBridgeTests : IAsyncDisposable
     {
         var (hostEndpoint, bridgeEndpoint) = Endpoints(AutomationHostTests.NewSession());
         Start(hostEndpoint, new McpResponder { CloseOnCall = true });
-        await using var client = new Client(c => Connector.ConnectAsync(bridgeEndpoint, BridgeKind.Connect, c), bridgeEndpoint.Session,
+        await using var client = new Client(c => Connector.ConnectAsync(bridgeEndpoint, AutomationPreamble.PreambleKind.Connect, c), bridgeEndpoint.Session,
             TimeSpan.FromSeconds(10));
         await client.CallAsync("initialize", new JsonObject());
         await client.NextNotificationAsync();
@@ -133,7 +120,7 @@ public sealed class McpBridgeTests : IAsyncDisposable
         var (hostEndpoint, bridgeEndpoint) = Endpoints(AutomationHostTests.NewSession());
         Start(hostEndpoint, handler: null);
 
-        var outcome = await Connector.ConnectAsync(bridgeEndpoint, BridgeKind.Connect, Cancellation);
+        var outcome = await Connector.ConnectAsync(bridgeEndpoint, AutomationPreamble.PreambleKind.Connect, Cancellation);
 
         outcome.Should().BeOfType<ConnectOutcome.Refused>().Which.Message.Should()
             .Be("The automation add-in isn't installed or isn't serving in this IDE.");
@@ -141,7 +128,7 @@ public sealed class McpBridgeTests : IAsyncDisposable
 
     public static bool IsUnixNotRoot => !OperatingSystem.IsWindows() && UnixPeer.EffectiveUserId() != 0;
 
-    private static string RefusedByOwner(BridgeEndpoint endpoint) =>
+    private static string RefusedByOwner(AutomationEndpoint endpoint) =>
         $"Refused to connect to automation session '{endpoint.Session}': its pipe belongs to another user account";
 
     // "Permission denied" on connect means the pipe is somebody else's, and the bridge must say so. Under WSL a squatter's
@@ -159,7 +146,7 @@ public sealed class McpBridgeTests : IAsyncDisposable
         await using var squatter = NamedPipeServerStreamAcl.Create(bridgeEndpoint.Address, PipeDirection.InOut, 1,
             PipeTransmissionMode.Byte, System.IO.Pipes.PipeOptions.Asynchronous, 0, 0, security);
 
-        var outcome = await Connector.ConnectAsync(bridgeEndpoint, BridgeKind.Connect, Cancellation);
+        var outcome = await Connector.ConnectAsync(bridgeEndpoint, AutomationPreamble.PreambleKind.Connect, Cancellation);
 
         outcome.Should().BeOfType<ConnectOutcome.Refused>().Which.Message.Should().StartWith(RefusedByOwner(bridgeEndpoint));
     }
@@ -180,7 +167,7 @@ public sealed class McpBridgeTests : IAsyncDisposable
         await using var squatter = NamedPipeServerStreamAcl.Create(bridgeEndpoint.Address, PipeDirection.InOut, 1,
             PipeTransmissionMode.Byte, System.IO.Pipes.PipeOptions.Asynchronous, 0, 0, security);
 
-        var outcome = await Connector.ConnectAsync(bridgeEndpoint, BridgeKind.Connect, Cancellation);
+        var outcome = await Connector.ConnectAsync(bridgeEndpoint, AutomationPreamble.PreambleKind.Connect, Cancellation);
 
         outcome.Should().BeOfType<ConnectOutcome.Refused>().Which.Message.Should().StartWith(RefusedByOwner(bridgeEndpoint));
     }
@@ -197,7 +184,7 @@ public sealed class McpBridgeTests : IAsyncDisposable
         squatter.Listen();
         File.SetUnixFileMode(bridgeEndpoint.Address, UnixFileMode.None);
 
-        var outcome = await Connector.ConnectAsync(bridgeEndpoint, BridgeKind.Connect, Cancellation);
+        var outcome = await Connector.ConnectAsync(bridgeEndpoint, AutomationPreamble.PreambleKind.Connect, Cancellation);
 
         outcome.Should().BeOfType<ConnectOutcome.Refused>().Which.Message.Should().StartWith(RefusedByOwner(bridgeEndpoint));
     }

@@ -68,7 +68,6 @@ public class NativeInteropTests
     [InlineData("HexIDE.Runtime.Tests")]
     [InlineData("HexIDE.Lsp")]
     [InlineData("HexIDE.LspGuard")]
-    [InlineData("HexIDE.McpBridge")]
     public void UnsafeCompilationIsForGeneratedCodeOnly(string project)
     {
         var folder = Path.Combine(RepoTree.Root(), "IDE", project);
