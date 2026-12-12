@@ -125,6 +125,31 @@ public class WorkflowActionTests
         build.Should().Contain("foreign-dap-${{ matrix.name }}-${{ hashFiles(");
     }
 
+    [Fact]
+    public void WindowsX86RuntimeJobChecksEachTestProcess()
+    {
+        var workflow = File.ReadAllText(Path.Combine(RepoTree.Root(), ".github", "workflows", "build.yml"))
+            .ReplaceLineEndings("\n");
+        var job = Regex.Match(workflow, @"(?ms)^  build-runtime-x86:\n.*?(?=^  [\w-]+:|\z)").Value;
+
+        job.Should().Contain("name: runtime (windows-x86, advisory)");
+        job.Should().Contain("continue-on-error: true");
+        job.Should().Contain("runs-on: windows-latest");
+        job.Should().Contain("needs: changes\n    if: ${{ !cancelled() && needs.changes.outputs.skip != 'true' }}");
+        job.Should().Contain("permissions:\n      contents: read");
+        job.Should().Contain("dotnet-version: '11.0.x'\n          architecture: x86");
+
+        var reports = Regex.Matches(job, @"(?m)^        run: dotnet test --project (\S+) -- .*?--results-directory (\S+) --report-xunit --report-xunit-filename (\S+)")
+            .Select(match => (Project: match.Groups[1].Value, Report: $"{match.Groups[2].Value}/{match.Groups[3].Value}"))
+            .ToArray();
+        reports.Select(suite => suite.Project).Should().Equal(
+            "HexIDE.Runtime.Tests/HexIDE.Runtime.Tests.csproj",
+            "HexIDE.Runtime.Integration.Tests/HexIDE.Runtime.Integration.Tests.csproj");
+        var checks = Regex.Matches(job, @"(?m)^        if: \$\{\{ !cancelled\(\) \}\}\n        shell: bash\n        run: bash \.\./scripts/check-xunit-report\.sh --require-32-bit (\S+)$")
+            .Select(match => match.Groups[1].Value);
+        checks.Should().Equal(reports.Select(suite => suite.Report));
+    }
+
     [Theory]
     [InlineData("actions/checkout", "v7")]
     [InlineData("actions/cache", "v6")]
