@@ -4,7 +4,7 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 
 ## Project
 
-**HexIDE** — a cross-platform, customisable IDE in C#/Avalonia UI. The VB family (VB6, VBA and twinBASIC) is its first and deepest language support, and for VB6 it recreates the classic IDE faithfully. Other languages attach through language servers and providers. Its own interpreter and forms runtime sit behind the same seams as any other engine, as a peer rather than a fallback. Originally derived from [AvaloniaVisualBasic6](https://github.com/BAndysc/AvaloniaVisualBasic6) (MIT). Monorepo with two halves — `IDE/` and `LspServer/` — both **MIT**. The LSP server runs as a separate process (stdio) for crash isolation and a replaceable backend, not for any licensing reason.
+**HexIDE** — a cross-platform, customisable IDE in C#/Avalonia UI. The VB family (VB6, VBA and twinBASIC) is its first and deepest language support, and its VB6 profile gives it the classic IDE's look and muscle memory. Other languages attach through language servers and providers. Its own interpreter and forms runtime sit behind the same seams as any other engine, as a peer rather than a fallback. **No language gets special treatment in the IDE itself** (decided 2026-12-12): a language's look is a profile and its behaviour a provider. New code and strings in the IDE never name a language; a language's name reaches the UI only from its provider or profile, and the VB6-named surfaces that remain move to their provider as #6812 and #3411 reach them. The language-analysis limit below still applies to the VB family. Build a seam when VB developers need it, shaped so another provider could use it, and check it against a provider that exists (twinBASIC, RDCore, a foreign language server), not an imagined one. Originally derived from [AvaloniaVisualBasic6](https://github.com/BAndysc/AvaloniaVisualBasic6) (MIT). Monorepo with two halves — `IDE/` and `LspServer/` — both **MIT**. The LSP server runs as a separate process (stdio) for crash isolation and a replaceable backend, not for any licensing reason.
 
 ## Build & Test
 
@@ -1085,18 +1085,26 @@ widening visibility to `public` just for a test. When a new test project needs r
   anything converted between DIPs and pixels can be right at 100% and wrong at 150%, and headless tests run at
   1 unless told otherwise (#2542).
 - **`DrawingContext.DrawImage(image, destRect)` samples the source's *device-independent* extent, not its pixels.** Composing a `RenderTargetBitmap` rendered at `96 * scaling` dpi into another therefore reads only the top-left `1/scaling` of it and stretches that to fill — on a 150% display, correctly placed and sized output with magnified, clipped contents inside. Use the three-argument overload with an explicit **pixel** source rect. Related: a `RenderTargetBitmap` at a DPI other than 96 is not safe either. Avalonia.Skia scales the first transform pushed after a popped clip twice there, so text a control draws after popping a clip lands outside the bitmap, and a running StatusBar's panels came out blank (#2293). To picture what the screen shows, take the compositor's snapshot (`Compositor.CreateCompositionVisualSnapshot`), as `SnapshotComposer` does. The `DrawImage` trap is invisible at 100% scaling and headlessly. The clip trap is invisible at 100% only, and `SnapshotScalingTests` reproduces it headlessly.
-- **A pump can change a test's `AsyncLocal`s, and its culture.** Avalonia runs each dispatcher job by *restoring* the `ExecutionContext` it was captured with (`ExecutionContext.Restore`, not `Run`) and leaves that context on the thread, and the headless session gives a test no context of its own, so a test also starts in whatever context the previous test's last job left. `RunJobs`, `PushFrame` and `DispatcherOperation.Wait()` on the UI thread all do this. After one, a value a test set before it reads as the last job's. A posted job captures its context when posted, and a `DispatcherTimer`'s when started or re-armed, so a repeating timer keeps its starter's. That is a flake that needs the job still queued, so it shows under load (#2029). An await taken before the pump is safe, since its continuation runs under its own context, but a pump inside a synchronous stretch carries the leaked context into that method's later awaits. Test code that reads an `AsyncLocal` after a pump should capture the context before and `ExecutionContext.Restore` it after, as `OpenDialogsTests.RunJobsKeepingContext` and `SelectVerifiedTests.RunJobsKeepingContext` do. The latter
-  has a deterministic `AsyncLocal` regression for this context loss (#1296); draining jobs alone does not
-  preserve the caller's context. With end-of-test drains temporarily added to the original class, the
-  English caller-selection test's drain changed its context to idle in 8 of 12 seeded runs; all 12
-  passed, so that measurement does not reproduce the cleanup exception or establish the link to #883.
-  `InteractClickTests` records the same trap for `CultureInfo.CurrentCulture`.
-  `CultureGuardAttribute` checks the current thread's culture and UI culture and both default thread
-  cultures after every Integration test against the host values captured at assembly startup (#2322),
-  naming the test that left them behind. Its entry check remains a backstop. This does not inspect other
-  threads or dispatcher operations that have not run yet; the actual leaker behind #2322 is still unknown.
-  xUnit restores test-body execution contexts before the exit hook, so the regression tests invoke the
-  hook while their deliberate leak is still active; setup leaks that survive to the hook fail the test.
+- **A pump can change a test's culture, but since Avalonia 12.0.5 not its `AsyncLocal`s.**
+  - **Up to 12.0.4,** a dispatcher job ran by *restoring* the `ExecutionContext` it was captured with
+    (`ExecutionContext.Restore`), and left that context on the thread. That's what #2029 and #1296 met, and why
+    `OpenDialogsTests` and `SelectVerifiedTests` have a `RunJobsKeepingContext`.
+  - **From 12.0.5, and so on 12.1.6,** a job runs through `CulturePreservingExecutionContext.Run`, which calls
+    `ExecutionContext.Run` and puts the caller's context back afterwards (`DispatcherOperation.cs:276`).
+    `RunJobs`, `PushFrame` and `DispatcherOperation.Wait()` on the UI thread all run jobs that way, and a
+    `DispatcherTimer` captures no context.
+  - **Measured on 12.1.6 (2026-12-12):** after a plain `RunJobs`, a test's `AsyncLocal` kept its value, and a value a
+    job wrote didn't reach the test. The existing helpers do no harm, and a new test doesn't need one.
+  - **The culture is the exception, by Avalonia's design** (AvaloniaUI/Avalonia#21451). A job runs under the UI
+    thread's live culture, and a culture it sets stays on the thread afterwards (`CulturePreservingExecutionContext.cs:85-87`;
+    measured in the same probe).
+    `InteractClickTests` records the same trap for `CultureInfo.CurrentCulture`.
+    `CultureGuardAttribute` checks the current thread's culture and UI culture and both default thread
+    cultures after every Integration test against the host values captured at assembly startup (#2322),
+    naming the test that left them behind. Its entry check remains a backstop. This does not inspect other
+    threads or dispatcher operations that have not run yet; the actual leaker behind #2322 is still unknown.
+    xUnit restores test-body execution contexts before the exit hook, so the regression tests invoke the
+    hook while their deliberate leak is still active; setup leaks that survive to the hook fail the test.
 - **Avalonia 12 breaking changes** (already migrated, for reference): `GotFocusEventArgs` → `FocusChangedEventArgs`; `CaptionButtons` (chrome control) removed — replaced with custom `MDICaptionButtons : TemplatedControl`; `GetVisualRoot()` → `TopLevel.GetTopLevel(this)`; `RenderOptions.SetTextRenderingMode` → `TextOptions.SetTextRenderingMode`; `RenderOptions.TextRenderingMode="Alias"` in AXAML → `TextOptions.TextRenderingMode="Alias"`; `<CompiledBinding Path="X" />` inside `MultiBinding` → `<Binding Path="X" />`.
 - **All six test projects are on xunit v3 through `xunit.v3.mtp-v2`, on Microsoft.Testing.Platform 2.5.3,**
   the SDK's native runner chosen in `global.json` ([#297](https://github.com/hexide-io/HexIDE/issues/297),
@@ -1166,7 +1174,7 @@ widening visibility to `public` just for a test. When a new test project needs r
   why a survey by heading reported those three as tidying and archiving them rewrote sixty-eight lines.
   - Spec-authoring and change-workflow rules live in `openspec/config.yaml` under `rules:`. Notably: where the code contradicts a spec because the *code* is defective, write the **intended** behaviour as the requirement, open an issue, and link it from a note under `## Purpose` — a spec matched to a known bug enshrines the bug (`specs/form-designer` is the worked example).
   - `openspec/` **ships publicly**. The 35 pre-OpenSpec design documents that used to sit in `specs-pending/` were all migrated (2026-08-16) and the folder was deleted; migrating each one is also what sanitised it, since rewriting a plan as behaviour contracts drops the third-party names. Anything landing here now is in OpenSpec format from the start.
-- **`docs/MISSING_FEATURES.md`** — full VB6 IDE fidelity catalog; status assessed against the codebase. **Update this file whenever a feature's status changes** — after any implementation phase, scan the relevant rows and update Status/Notes to reflect the new state.
+- **`docs/MISSING_FEATURES.md`** — parity with the VB6 IDE, for the `vb6` profile; status assessed against the codebase. **Update this file whenever a feature's status changes** — after any implementation phase, scan the relevant rows and update Status/Notes to reflect the new state.
 - **`docs/debugger-vb6-divergences.md`** — living catalogue of where the interpreter debugger + Edit-and-Continue affordance knowingly diverge from real VB6. **Add a row the moment a divergence is found** — during implementation, review, or live verification — so it's tracked, not forgotten. (Sibling to `interpreter-gaps.md` = runtime language gaps, `vb6-fidelity-oracle/README.md` = verified runtime semantics, `MISSING_LANGUAGE.md` = the positive language-coverage inventory.)
 - **`docs/MISSING_LANGUAGE.md`** — the full VB6 language surface (statements, functions, operators, keywords, literals, directives, constants, in-box objects) with HexIDE's support level for each, ordered by **F5 impact**: won't load / dies mid-run / runs-but-differs / faithful. **Update the row in the same change that changes the status.** A coverage document that drifts is worse than none, because it gets quoted rather than checked. It owns *what runs*; `interpreter-gaps.md` owns *why something is missing*.
 

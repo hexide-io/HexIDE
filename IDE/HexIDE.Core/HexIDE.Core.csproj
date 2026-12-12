@@ -28,7 +28,8 @@
         <InternalsVisibleTo Include="HexIDE.Integration.Tests" />
         <InternalsVisibleTo Include="HexIDE.Runtime.Integration.Tests" />
         <!-- A project's target has moved to the Basic provider (#5404). One vendor's name and a single value
-             are the wrong public shape for the plural Targets key (#4821). -->
+             are the wrong public shape for the plural Targets key (#4821). The IDE also records the user's regional
+             settings in UserRegion.Culture, whose setter only a host may reach (#6214). -->
         <InternalsVisibleTo Include="HexIDE" />
         <InternalsVisibleTo Include="HexIDE.Runtime.Tests" />
     </ItemGroup>

@@ -303,4 +303,35 @@ public class StatusBarDrawingAndEventsTests : WindowTestFixture
         panel.TryGetProperty("Text", out var text);
         text.Value.Should().Be("Ignored");
     }
+
+    // #6214: the designer draws a StatusBar's time and date panels outside any run, before a run engine exists. The user's
+    // regional settings reach them from the record the IDE keeps in Core, with nothing set in the provider.
+    [AvaloniaTheory]
+    [InlineData(5, "en-US", "8:58 PM")]
+    [InlineData(6, "de-DE", "26.10.2026")]
+    public void Time_and_date_take_the_users_region_from_Core_outside_a_run(int style, string region, string expected)
+    {
+        var bar = DrawingBar();
+        var panel = bar.Panels.Items[0];
+        panel.TrySetProperty("Style", new Vb6Value(style));
+        var now = new DateTime(2026, 10, 26, 20, 58, 0);
+        var savedRegion = UserRegion.Culture;
+        var savedThread = CultureInfo.CurrentCulture;
+        try
+        {
+            // The IDE's arrangement: the region recorded in Core, and the thread pinned to the invariant culture.
+            VbLocale.Default = null;
+            CultureInfo.CurrentCulture = CultureInfo.InvariantCulture;
+            UserRegion.Culture = CultureInfo.GetCultureInfo(region);
+
+            now.ToString(style == 5 ? "t" : "d", CultureInfo.InvariantCulture).Should().NotBe(expected,
+                "the case must tell the user's format from the invariant one");
+            bar.DisplayText(panel, now).Should().Be(expected);
+        }
+        finally
+        {
+            UserRegion.Culture = savedRegion;
+            CultureInfo.CurrentCulture = savedThread;
+        }
+    }
 }

@@ -7,6 +7,7 @@ using Avalonia.Controls.Primitives;
 using Avalonia.Headless;
 using Avalonia.Input;
 using Avalonia.Input.Raw;
+using Avalonia.Media;
 using Avalonia.Media.Imaging;
 using Avalonia.Platform;
 using Avalonia.Platform.Storage;
@@ -286,10 +287,15 @@ public class DesignerRootPropertiesTests
         }
     }
 
-    private static void DesignerWindow(FormEditViewModel designer, Action<FormEditView, Window> check)
+    private static void DesignerWindow(FormEditViewModel designer, Action<FormEditView, Window> check) =>
+        DesignerWindow(designer, 1, check);
+
+    private static void DesignerWindow(FormEditViewModel designer, double scaling, Action<FormEditView, Window> check)
     {
         var view = new FormEditView { DataContext = designer };
         var window = new Window { Content = view, Width = 800, Height = 600 };
+        if (scaling != 1)
+            window.SetRenderScaling(scaling);
         // App.axaml compiles the caption-button and resize-handle themes into its merged dictionaries.
         var app = new App();
         app.LoadMarkup();
@@ -408,6 +414,131 @@ public class DesignerRootPropertiesTests
     {
         string[] names = closeOnly ? ["PART_CloseButton"] : ["PART_MinimizeButton", "PART_RestoreButton", "PART_CloseButton"];
         VisibleCaptionButtons(view).Select(button => button.Name).Should().Equal(names);
+    }
+
+    private static FormEditViewModel OpenCaptionForm(int border, bool showIcon) => Open("Form", "Form1", text: $"""
+        VERSION 5.00
+        Begin VB.Form Form1
+           Caption         =   "Form1"
+           BorderStyle     =   {border}
+           ControlBox      =   {(showIcon ? -1 : 0)}
+           ClientHeight    =   4410
+           ClientWidth     =   7755
+        End
+        Attribute VB_Name = "Form1"
+        """).Designer;
+
+    // https://github.com/hexide-io/HexIDE/issues/6764 saw a 131-character caption widen a 7755-twip designer form at 150% scaling.
+    private static readonly string LongCaption = new('W', 131);
+
+    [AvaloniaTheory]
+    [InlineData(2, true, 1)]
+    [InlineData(2, true, 1.5)]
+    [InlineData(2, false, 1)]
+    [InlineData(2, false, 1.5)]
+    [InlineData(3, true, 1)]
+    [InlineData(3, true, 1.5)]
+    public void A_long_caption_trims_inside_the_width_of_the_client(int border, bool showIcon, double scaling)
+    {
+        using var designer = OpenCaptionForm(border, showIcon);
+        DesignerWindow(designer, scaling, (view, window) =>
+        {
+            var frame = Frame(view);
+            var client = Client(view);
+            var titleBar = TitleBar(view);
+            var caption = ((Panel)titleBar.Parent!).GetVisualDescendants().OfType<TextBlock>().Single();
+            var buttons = ((DockPanel)caption.Parent!).Children.OfType<MDICaptionButtons>().Single();
+            var shortFrame = frame.Bounds;
+            var shortClientOrigin = client.TranslatePoint(default, frame);
+            var shortCaptionSpace = caption.Bounds;
+            var shortButtons = buttons.Bounds;
+            window.RenderScaling.Should().Be(scaling);
+            designer.HasCaptionIcon.Should().Be(showIcon);
+            designer.HasDialogTitleBar.Should().Be(border == 3);
+            designer.Form.Width.Should().Be(517);
+
+            designer.Form.Instance.SetProperty(VBProperties.CaptionProperty, LongCaption);
+            window.UpdateLayout();
+
+            using var assertions = new AssertionScope();
+            frame.Bounds.Should().Be(shortFrame, "the caption must not widen the frame");
+            client.TranslatePoint(default, frame).Should().Be(shortClientOrigin, "the client must stay aligned with the title bar");
+            titleBar.Bounds.Width.Should().Be(client.Bounds.Width);
+            buttons.Bounds.Should().Be(shortButtons, "the caption buttons stay at the right edge of the client");
+            caption.Bounds.Left.Should().Be(shortCaptionSpace.Left, "the caption starts after the icon when one is shown");
+            caption.Bounds.Width.Should().BeLessThanOrEqualTo(shortCaptionSpace.Width, "the text is limited to the space before the buttons");
+            caption.Text.Should().Be(LongCaption);
+            caption.TextTrimming.Should().Be(TextTrimming.CharacterEllipsis);
+            caption.TextLayout.TextLines.Single().HasCollapsed.Should().BeTrue();
+        });
+    }
+
+    [AvaloniaTheory]
+    [InlineData(2, true, 1)]
+    [InlineData(2, true, 1.5)]
+    [InlineData(2, false, 1)]
+    [InlineData(2, false, 1.5)]
+    [InlineData(3, true, 1)]
+    [InlineData(3, true, 1.5)]
+    public void A_short_caption_keeps_its_frame_and_caption_bounds(int border, bool showIcon, double scaling)
+    {
+        using var designer = OpenCaptionForm(border, showIcon);
+        DesignerWindow(designer, scaling, (view, _) =>
+        {
+            var frame = Frame(view);
+            var titleBar = TitleBar(view);
+            var caption = ((Panel)titleBar.Parent!).GetVisualDescendants().OfType<TextBlock>().Single();
+            var client = Client(view);
+            var left = showIcon ? 16 : 0;
+            var buttonsWidth = border == 3 ? 16 : 50;
+            var frameSide = border == 3 ? 3 : 8;
+            var tolerance = 1 / scaling;
+
+            frame.Bounds.Width.Should().BeApproximately(517 + 2 * frameSide, tolerance);
+            frame.Bounds.Height.Should().BeApproximately(294 + 23 + 2 * frameSide, tolerance);
+            titleBar.Bounds.Width.Should().Be(client.Bounds.Width);
+            caption.Bounds.Left.Should().Be(left);
+            caption.Bounds.Width.Should().BeApproximately(client.Bounds.Width - 2 - left - buttonsWidth, tolerance);
+            caption.Bounds.Center.Y.Should().BeApproximately(titleBar.Bounds.Height / 2, tolerance);
+            caption.TextLayout.TextLines.Single().HasCollapsed.Should().BeFalse();
+        });
+    }
+
+    [AvaloniaTheory]
+    [InlineData(1)]
+    [InlineData(1.5)]
+    public void Dragging_the_frames_handle_with_a_long_caption_moves_the_frame_and_resizes_its_client(double scaling)
+    {
+        using var designer = OpenCaptionForm(2, showIcon: true);
+        designer.Form.Instance.SetProperty(VBProperties.CaptionProperty, LongCaption);
+        designer.SelectedComponent = designer.Form;
+        DesignerWindow(designer, scaling, (view, window) =>
+        {
+            window.Width = 2200;
+            window.UpdateLayout();
+            var frame = Frame(view);
+            var client = Client(view);
+            var adorner = AdornerLayer.GetAdorner(frame)!;
+            var handle = adorner.GetVisualDescendants().OfType<Border>().Single(b => b.Name == "PART_BottomRight");
+            var center = handle.Bounds.Size / 2;
+            var start = handle.TranslatePoint(new Point(center.Width, center.Height), window)!.Value;
+            var growth = new Size(40, 20);
+            var end = start + new Vector(growth.Width, growth.Height);
+            // At 150%, the drag starts from bounds rounded to a device pixel.
+            var expectedFrame = frame.Bounds.Size + growth;
+            var expectedClient = client.Bounds.Size + growth;
+            window.MouseDown(start, MouseButton.Left);
+            window.MouseMove(end, RawInputModifiers.LeftMouseButton);
+            window.MouseUp(end, MouseButton.Left);
+            window.UpdateLayout();
+
+            using var assertions = new AssertionScope();
+            designer.Form.Width.Should().BeApproximately(expectedClient.Width, 0.01);
+            designer.Form.Height.Should().BeApproximately(expectedClient.Height, 0.01);
+            client.Bounds.Size.Should().Be(expectedClient);
+            frame.Bounds.Size.Should().Be(expectedFrame);
+            handle.TranslatePoint(new Point(center.Width, center.Height), window).Should().Be(end);
+        });
     }
 
     [AvaloniaFact]

@@ -12,10 +12,11 @@ public class VbLocaleDefaultTests
 {
     private static readonly System.DateTime JanuaryTheSecond = new(2003, 1, 2);
 
+    // Each test leaves VbLocale.Default null: a value left behind would shadow UserRegion.Culture for every later test in
+    // the process (#6214).
     [Fact]
     public void The_hosts_locale_wins_over_the_thread_culture_and_a_scope_wins_over_both()
     {
-        var savedDefault = VbLocale.Default;
         var savedThread = CultureInfo.CurrentCulture;
         try
         {
@@ -32,7 +33,7 @@ public class VbLocaleDefaultTests
         }
         finally
         {
-            VbLocale.Default = savedDefault;
+            VbLocale.Default = null;
             CultureInfo.CurrentCulture = savedThread;
         }
     }
@@ -44,6 +45,7 @@ public class VbLocaleDefaultTests
         var savedThread = CultureInfo.CurrentCulture;
         try
         {
+            VbLocale.Default = null;
             CultureInfo.CurrentCulture = CultureInfo.InvariantCulture;
             UserRegion.Culture = CultureInfo.GetCultureInfo("en-GB");
 
@@ -57,21 +59,42 @@ public class VbLocaleDefaultTests
         }
     }
 
+    // The standalone runner can't write Core's record, so it sets its own here. It still wins over Core's, as the one host
+    // that set anything.
+    [Fact]
+    public void A_locale_the_runner_sets_here_wins_over_Cores_record()
+    {
+        var saved = UserRegion.Culture;
+        try
+        {
+            UserRegion.Culture = CultureInfo.GetCultureInfo("en-US");
+            VbLocale.Default = CultureInfo.GetCultureInfo("en-GB");
+
+            VbLocale.Default!.Name.Should().Be("en-GB");
+        }
+        finally
+        {
+            VbLocale.Default = null;
+            UserRegion.Culture = saved;
+        }
+    }
+
     [Fact]
     public void With_no_host_the_thread_culture_is_used_as_before()
     {
-        var savedDefault = VbLocale.Default;
+        var saved = UserRegion.Culture;
         var savedThread = CultureInfo.CurrentCulture;
         try
         {
             VbLocale.Default = null;
+            UserRegion.Culture = null;
             CultureInfo.CurrentCulture = CultureInfo.GetCultureInfo("en-GB");
 
             VbLocale.Current.Name.Should().Be("en-GB");
         }
         finally
         {
-            VbLocale.Default = savedDefault;
+            UserRegion.Culture = saved;
             CultureInfo.CurrentCulture = savedThread;
         }
     }
