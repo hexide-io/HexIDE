@@ -571,6 +571,8 @@ nothing. What only the server process knows is:
   when SLL bails — on a genuine syntax error, or on VB6's call-vs-array ambiguity. That fallback is the
   single largest determinant of how long an analysis took, and until this channel existed it was reported
   to nobody.
+  A blank or comment line between a module-level variable or constant declaration and the next procedure
+  stays on the SLL path ([#6212](https://github.com/hexide-io/HexIDE/issues/6212)).
   Within the SLL stage, the decisions that look ahead across a whole argument list are predicted in LL.
   In pure SLL each level of call nesting multiplied their cost by about 15, so a call nested five deep took
   minutes ([#6207](https://github.com/hexide-io/HexIDE/issues/6207)).

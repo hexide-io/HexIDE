@@ -192,6 +192,10 @@ the same text inside the same analysis.
 - **WHEN** a document changes and both diagnostics and symbols are produced
 - **THEN** both are derived from the one tree that document's analysis kept for that text
 
+#### Scenario: A declaration is separated from a procedure
+- **WHEN** a blank or comment line separates a module-level variable or constant declaration from a procedure
+- **THEN** the SLL stage parses the whole separator as part of the module body
+
 #### Scenario: SLL abandons a parse of valid code
 - **WHEN** the fast SLL prediction abandons a parse, as it does on VB6's call-versus-array ambiguity
 - **THEN** the text is read again with full LL, reusing the lexed tokens, and only that tree is kept
