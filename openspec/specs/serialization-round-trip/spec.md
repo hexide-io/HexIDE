@@ -409,7 +409,7 @@ Saves of ASCII text up to 65,535 bytes SHALL follow the forms measured in
 ### Requirement: Captions, tags, tooltips and ComboBox text in a form companion
 
 Whole dollar-prefixed citations for `Caption` on forms, Labels, CommandButtons, Frames, CheckBoxes and
-OptionButtons, modelled `ToolTipText`, non-menu `Tag` and editable ComboBox `Text` SHALL load up to
+OptionButtons, modelled `ToolTipText`, modelled non-menu `Tag` and editable ComboBox `Text` SHALL load up to
 65,535 bytes of ASCII text when the record is well-formed and the text can be saved without quoting a NUL.
 Saves SHALL use the single-line TextBox encoding for these strings.
 
@@ -452,6 +452,11 @@ Saves SHALL use the single-line TextBox encoding for these strings.
 #### Scenario: Hovering over a control whose ToolTipText has an unreadable citation
 - **WHEN** a pointer hover would show a marked `ToolTipText` in a running form
 - **THEN** the run reports the same refusal as a property read and the tooltip stays closed
+
+#### Scenario: A carried FlatScrollBar cites a Tag or ToolTipText
+- **WHEN** a carried FlatScrollBar has a whole plain or dollar-prefixed citation for `Tag` or `ToolTipText`
+- **THEN** the runtime marks the property unreadable because it does not read the record for this control
+- **AND** a read or tooltip hover refuses with the control, property and cause until the program assigns the property ([#6782](https://github.com/hexide-io/HexIDE/issues/6782))
 
 #### Scenario: A cited Dropdown List's Text
 - **WHEN** a ComboBox with `Style = 2` cites a companion record for its `Text`

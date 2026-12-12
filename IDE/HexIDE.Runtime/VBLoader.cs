@@ -208,13 +208,28 @@ public class VBLoader
             }
 
         foreach (var block in element.UnknownChildSubtreeTexts)
-            if (RuntimeControlBlock(block, "MSComCtl2.FlatScrollBar") is { } savedFlat)
+            if (RawRuntimeControlBlock(block, "MSComCtl2.FlatScrollBar") is { } savedFlat)
             {
                 var bar = (VBFlatScrollBar)Components.InBox.FlatScrollBarComponentClass.Instance.Instantiate(
                     new ComponentInstance(Components.InBox.FlatScrollBarComponentClass.Instance, savedFlat.Name));
-                foreach (var (property, value) in savedFlat.Properties)
+                var properties = new List<(string Property, Vb6Value Value)>();
+                Dictionary<string, string>? unreadable = null;
+                foreach (var (property, text) in savedFlat.Properties)
                 {
-                    switch (property.ToLowerInvariant())
+                    var name = property.ToLowerInvariant();
+                    if (name is "tag" or "tooltiptext")
+                    {
+                        var propertyName = name == "tag" ? VBProperties.TagProperty.Name : VBProperties.ToolTipTextProperty.Name;
+                        if (FormDeserializer.WholeCompanionCitation(text) is not null)
+                        {
+                            (unreadable ??= [])[propertyName] = FormDeserializer.UnsupportedCompanionPropertyCause;
+                            continue;
+                        }
+                        unreadable?.Remove(propertyName);
+                    }
+                    var value = DesignTimeValue(text);
+                    properties.Add((property, value));
+                    switch (name)
                     {
                         case "left": Canvas.SetLeft(bar, Convert.ToDouble(value.Value) / 15); break;
                         case "top": Canvas.SetTop(bar, Convert.ToDouble(value.Value) / 15); break;
@@ -226,8 +241,10 @@ public class VBLoader
                         case "tooltiptext": ToolTip.SetTip(bar, value.Value); break;
                     }
                 }
-                bar.LoadProperties(savedFlat.Properties);
+                bar.LoadProperties(properties);
                 VBProps.SetName(bar, savedFlat.Name);
+                if (unreadable is { Count: > 0 })
+                    AttachedProperties.SetUnreadableCompanionProperties(bar, unreadable);
                 VBProps.SetRunTimeId(bar);
                 canvas.Children.Add(bar);
                 executionContext.AllocVariable(environment, savedFlat.Name, new Vb6Value(bar));
@@ -1130,7 +1147,12 @@ public class VBLoader
     /// a control, or an element of a control array.
     /// </summary>
     /// <remarks>The OCX's own properties, <c>_ExtentX</c>, <c>_ExtentY</c> and <c>_Version</c>, mean nothing to a running program.</remarks>
-    private static (string Name, List<(string Property, Vb6Value Value)> Properties)? RuntimeControlBlock(string block, string typeName)
+    private static (string Name, List<(string Property, Vb6Value Value)> Properties)? RuntimeControlBlock(string block, string typeName) =>
+        RawRuntimeControlBlock(block, typeName) is { } saved
+            ? (saved.Name, saved.Properties.Select(p => (p.Property, DesignTimeValue(p.Text))).ToList())
+            : null;
+
+    private static (string Name, List<(string Property, string Text)> Properties)? RawRuntimeControlBlock(string block, string typeName)
     {
         var lines = block.Split('\n').Select(l => l.Trim()).Where(l => l.Length > 0).ToList();
         if (lines.Count < 2)
@@ -1139,7 +1161,7 @@ public class VBLoader
         if (begin.Length < 3 || !begin[0].Equals("Begin", StringComparison.OrdinalIgnoreCase)
             || !begin[1].Equals(typeName, StringComparison.OrdinalIgnoreCase))
             return null;
-        var properties = new List<(string, Vb6Value)>();
+        var properties = new List<(string, string)>();
         foreach (var line in lines.Skip(1).SkipLast(1))
         {
             if (line.StartsWith("Begin", StringComparison.OrdinalIgnoreCase))
@@ -1153,7 +1175,7 @@ public class VBLoader
                 return null;
             if (name.StartsWith('_'))
                 continue;
-            properties.Add((name, DesignTimeValue(text)));
+            properties.Add((name, text));
         }
         return (begin[2], properties);
     }
