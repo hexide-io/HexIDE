@@ -128,7 +128,9 @@ public class Program
             }
 
             var sink = new CollectingErrorSink();
-            var form = formDeserializer.Deserialize(projectDefinition, Vb6TextFile.ReadDocument(File.ReadAllBytes(absolutePath)).Text, sink);
+            var (source, encoding, byteForByte) = Vb6TextFile.ReadDocument(File.ReadAllBytes(absolutePath));
+            var form = formDeserializer.Deserialize(projectDefinition, source, sink, frxBlobs: null, extraComponents: null,
+                normalizeTabIndexes: true, companionEncoding: FormDeserializer.CompanionTextEncoding(encoding, byteForByte));
 
             if (sink.Errors.Count == 0 && form != null)
             {

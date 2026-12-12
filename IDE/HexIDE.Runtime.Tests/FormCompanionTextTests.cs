@@ -1,9 +1,12 @@
 using System;
 using System.Buffers.Binary;
 using System.Collections.Generic;
+using System.IO;
 using System.Linq;
 using System.Text;
+using System.Threading.Tasks;
 using AwesomeAssertions.Execution;
+using HexIDE.IDE;
 using HexIDE.Runtime.Components;
 using HexIDE.Runtime.ProjectElements;
 using HexIDE.Runtime.Serialization;
@@ -127,6 +130,182 @@ public class FormCompanionTextTests
                 [.. Convert.FromHexString("83000000"), .. Encoding.ASCII.GetBytes(value)]);
     }
 
+    // VB6 SP6 at 1252 and 932, #6771 and oracle PR #6794. The field lengths and payloads are byte fixtures.
+    [Theory]
+    [InlineData(1252, false, 129, "é", null)]
+    [InlineData(1252, false, 130, "é", "83000000")]
+    [InlineData(932, false, 65, "", null)]
+    [InlineData(932, false, 65, "A", "83000000")]
+    [InlineData(932, false, 130, "", "04010000")]
+    [InlineData(932, true, 65, "A", "83")]
+    [InlineData(932, true, 130, "", "FF0401")]
+    public async Task TextBox_records_use_the_measured_ANSI_bytes(int codePage, bool multiLine, int count,
+        string tail, string? prefix)
+    {
+        var value = new string(codePage == 1252 ? 'A' : 'あ', count) + tail;
+        var marker = multiLine ? "" : "$";
+        var multilineLine = multiLine ? "      MultiLine       =   -1  'True\r\n" : "";
+        var form = Load(Source("TextBox", "Text = \"\"", multilineLine), new Sink());
+        form.TextEncoding = new Vb6TextEncoding(codePage);
+        Component(form, "TextBox").SetProperty(VBProperties.TextProperty, value);
+
+        if (prefix is null)
+        {
+            CheckSave(form, PropertyLine("TextBox", "Text", $"\"{value}\""), null);
+            return;
+        }
+
+        byte[] record = codePage == 1252
+            ? [.. Convert.FromHexString(prefix), .. Enumerable.Repeat((byte)'A', count), 0xE9]
+            : [.. Convert.FromHexString(prefix), .. JapaneseBytes(count), .. Encoding.ASCII.GetBytes(tail)];
+        var citedLine = PropertyLine("TextBox", "Text", marker + Citation);
+        var loaded = await LoadFromDisk(Source("TextBox", citedLine.TrimStart(), multilineLine), record, form.TextEncoding);
+
+        using var scope = new AssertionScope();
+        CheckSave(form, citedLine, record);
+        Component(loaded, "TextBox").GetPropertyOrDefault(VBProperties.TextProperty).Should().Be(value);
+    }
+
+    private static byte[] JapaneseBytes(int count) => Convert.FromHexString(string.Concat(Enumerable.Repeat("82A0", count)));
+
+    private static async Task<FormDefinition> LoadFromDisk(string source, byte[] record, Vb6TextEncoding hostEncoding,
+        Sink? sink = null, Vb6TextEncoding? sourceEncoding = null)
+    {
+        var directory = Directory.CreateTempSubdirectory("hexide-companion-text-");
+        try
+        {
+            var path = Path.Join(directory.FullName, "P.vbp");
+            File.WriteAllText(path, "Type=Exe\r\nForm=Form1.frm\r\nStartup=\"Form1\"\r\nName=\"P\"\r\n");
+            File.WriteAllBytes(Path.Join(directory.FullName, "Form1.frm"), Vb6TextFile.Encode(source, sourceEncoding ?? hostEncoding));
+            File.WriteAllBytes(Path.Join(directory.FullName, "Form1.frx"), record);
+            var result = await new ProjectLoader { HostAnsi = hostEncoding }.LoadAsync(path, sink ?? new Sink());
+            return result.Project.Forms.Single();
+        }
+        finally
+        {
+            directory.Delete(recursive: true);
+        }
+    }
+
+    [Fact]
+    public async Task A_932_form_round_trips_caption_tooltip_and_multiline_text()
+    {
+        var encoding = new Vb6TextEncoding(932);
+        var source = Form("   Caption         =   \"あ\"\r\n"
+            + "   ClientHeight    =   3300\r\n   ClientWidth     =   4000\r\n"
+            + "   ScaleHeight     =   3300\r\n   ScaleWidth      =   4000\r\n",
+            ControlBlock("CommandButton", "      Height          =   480\r\n      TabIndex        =   0\r\n"
+                + "      ToolTipText     =   $\"Form1.frx\":0000\r\n      Width           =   1215\r\n", "Command1")
+            + ControlBlock("TextBox", "      Height          =   375\r\n      MultiLine       =   -1  'True\r\n"
+                + "      TabIndex        =   1\r\n      Text            =   \"Form1.frx\":0087\r\n"
+                + "      Width           =   1215\r\n", "Text1")
+            + ControlBlock("Label", "      Caption         =   $\"Form1.frx\":018E\r\n"
+                + "      Height          =   375\r\n      TabIndex        =   2\r\n      Width           =   1215\r\n", "Label1"));
+        byte[] singleLine = [0x83, 0, 0, 0, .. JapaneseBytes(65), (byte)'A'];
+        byte[] companion = [.. singleLine, 0xFF, 0x04, 0x01, .. JapaneseBytes(130), .. singleLine];
+        var sink = new Sink();
+        var form = await LoadFromDisk(source, companion, encoding, sink);
+        ComponentInstance Named(string name) => form.Components.Single(c => c.GetPropertyOrDefault(VBProperties.NameProperty) == name);
+
+        using var scope = new AssertionScope();
+        form.TextEncoding.Should().Be(encoding);
+        sink.Errors.Should().BeEmpty();
+        Named("Label1").GetPropertyOrDefault(VBProperties.CaptionProperty).Should().Be(new string('あ', 65) + "A");
+        Named("Command1").GetPropertyOrDefault(VBProperties.ToolTipTextProperty).Should().Be(new string('あ', 65) + "A");
+        Named("Text1").GetPropertyOrDefault(VBProperties.TextProperty).Should().Be(new string('あ', 130));
+        form.CanSaveFaithfully.Should().BeTrue(form.UnfaithfulSaveReason);
+        var (text, binary) = new FormSerializer().Serialize(form, "Form1.frm");
+        Vb6TextFile.Encode(text, form.TextEncoding).Should().Equal(Vb6TextFile.Encode(source, encoding));
+        binary.Should().Equal(companion);
+    }
+
+    // VB6 SP6 menu captions in #6771 and oracle PR #6794.
+    [Theory]
+    [InlineData(130, false)]
+    [InlineData(131, true)]
+    public void Menu_caption_uses_the_measured_threshold(int length, bool cited)
+    {
+        var value = new string('A', length);
+        var form = Load(Source("Menu", $"Caption = \"{value}\""), new Sink());
+
+        CheckSave(form, PropertyLine("Menu", "Caption", cited ? "$" + Citation : $"\"{value}\""),
+            cited ? [0x83, 0, 0, 0, .. Encoding.ASCII.GetBytes(value)] : null);
+    }
+
+    [Fact]
+    public void A_cited_menu_caption_round_trips_its_line_break()
+    {
+        var line = PropertyLine("Menu", "Caption", "$" + Citation);
+        var record = Convert.FromHexString(LineBreakRecord);
+        var sink = new Sink();
+        var form = Load(Source("Menu", line.TrimStart()), sink, record);
+
+        using var scope = new AssertionScope();
+        Component(form, "Menu").GetPropertyOrDefault(VBProperties.CaptionProperty).Should().Be("ab\r\ncd");
+        sink.Errors.Should().BeEmpty();
+        CheckSave(form, line, record);
+    }
+
+    [Fact]
+    public async Task A_truncated_932_lead_byte_marks_the_record_with_its_code_page()
+    {
+        var form = await LoadFromDisk(Source("TextBox", "Text = $" + Citation), [1, 0, 0, 0, 0x81], new Vb6TextEncoding(932));
+
+        Component(form, "TextBox").GetPropertyOrDefault(FormDeserializer.UnreadableCompanionPropertiesProperty)
+            .Should().ContainSingle().Which.Should().Be(new KeyValuePair<string, string>(
+                "Text", "its bytes aren't valid in code page 932 (#6771)"));
+        form.CanSaveFaithfully.Should().BeFalse();
+    }
+
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task A_form_read_without_a_known_ANSI_code_page_still_refuses_non_ASCII(bool utf8)
+    {
+        var source = Source("TextBox", "Text = $" + Citation);
+        var encoding = utf8 ? Vb6TextEncoding.Utf8WithBom : Vb6TextEncoding.Latin1;
+        if (!utf8)
+            source += "'\u0081\r\n"; // An incomplete 932 pair sends the form through the byte-for-byte fallback.
+        var form = await LoadFromDisk(source, [1, 0, 0, 0, 0xE9], new Vb6TextEncoding(932), sourceEncoding: encoding);
+
+        form.TextEncoding.Should().Be(encoding);
+        Component(form, "TextBox").GetPropertyOrDefault(FormDeserializer.UnreadableCompanionPropertiesProperty)
+            .Should().ContainSingle().Which.Should().Be(new KeyValuePair<string, string>("Text", "its text is outside ASCII (#6771)"));
+    }
+
+    [Theory]
+    [InlineData(65001)]
+    [InlineData(28591)]
+    public void UTF8_and_byte_for_byte_forms_keep_non_ASCII_text_out_of_records(int codePage)
+    {
+        var form = Load(Source("TextBox", "Text = \"\""), new Sink());
+        form.TextEncoding = new Vb6TextEncoding(codePage);
+        var value = new string('A', 130) + "é";
+        Component(form, "TextBox").SetProperty(VBProperties.TextProperty, value);
+
+        CheckSave(form, PropertyLine("TextBox", "Text", $"\"{value}\""), null);
+    }
+
+    // #6771 applies HexIDE's 65,535-byte limit to ANSI text.
+    [Theory]
+    [InlineData(32767, "A", 65535)]
+    [InlineData(32768, "", null)]
+    public void The_companion_size_limit_counts_932_bytes(int count, string tail, int? recordLength)
+    {
+        var form = Load(Source("TextBox", "Text = \"\""), new Sink());
+        form.TextEncoding = new Vb6TextEncoding(932);
+        Component(form, "TextBox").SetProperty(VBProperties.TextProperty, new string('あ', count) + tail);
+
+        var (_, companion) = new FormSerializer().Serialize(form, "Form1.frm");
+        if (recordLength is { } length)
+        {
+            companion.Should().NotBeNull().And.HaveCount(length + 4);
+            BinaryPrimitives.ReadUInt32LittleEndian(companion).Should().Be((uint)length);
+        }
+        else
+            companion.Should().BeNull();
+    }
+
     // These owners use the same save rule in HexIDE. VB6's line-break case was unmeasured for them.
     [Theory]
     [InlineData("CheckBox")]
@@ -221,7 +400,8 @@ public class FormCompanionTextTests
             rows.Add(type, property, "$", "0500000061626364");
             rows.Add(type, property, "$", "03000000610062");
         }
-        rows.Add("Menu", "Caption", "$", LineBreakRecord);
+        rows.Add("Menu", "Caption", "$", "03000000610062");
+        rows.Add("Menu", "Tag", "$", LineBreakRecord);
         return rows;
     }
 
