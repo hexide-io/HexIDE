@@ -11,7 +11,6 @@ using Dock.Controls.DeferredContentControl;
 using Dock.Model.Core;
 using Dock.Model.Mvvm;
 using Dock.Model.Mvvm.Controls;
-using HexIDE.Runtime.Interpreter;
 
 namespace HexIDE.Integration.Tests.Controls;
 
@@ -27,7 +26,7 @@ public class DockOpacityTests
         var duration = DeferredContentPresentationSettings.RevealDuration;
         var culture = CultureInfo.DefaultThreadCurrentCulture;
         var uiCulture = CultureInfo.DefaultThreadCurrentUICulture;
-        var locale = VbLocale.Default;
+        var region = HexIDE.IDE.UserRegion.Culture;
         var window = new Window { Width = 800, Height = 600 };
         try
         {
@@ -79,7 +78,7 @@ public class DockOpacityTests
             DeferredContentPresentationSettings.RevealDuration = duration;
             CultureInfo.DefaultThreadCurrentCulture = culture;
             CultureInfo.DefaultThreadCurrentUICulture = uiCulture;
-            VbLocale.Default = locale;
+            HexIDE.IDE.UserRegion.Culture = region;
         }
     }
 
