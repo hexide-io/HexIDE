@@ -45,6 +45,8 @@ VB6 features listed here will **not** be implemented in HexIDE. This is a delibe
 | **Android** | Not supported. Projects deleted. |
 | **iOS** | Not supported. Projects deleted. |
 | **Browser / WASM** | Moved to out of scope. The add-in system requires `Assembly.Load` at runtime, which is incompatible with AOT publication — and AOT is a hard prerequisite for a viable WASM build. Removing AOT also removes the only viable WASM path. The WebSocket-hosted LSP idea is separately deferred (it remains interesting but no longer drives any current design work). |
+| **32-bit Windows** | Not supported, decided in [#692](https://github.com/hexide-io/HexIDE/issues/692). HexIDE ships `win-x64` and `win-arm64` builds, and the README's support rule covers 64-bit desktop operating systems only. Windows 11 has no 32-bit edition. |
+| **A 32-bit (`win-x86`) build of the IDE** | Not planned ([#692](https://github.com/hexide-io/HexIDE/issues/692)). What needs a 32-bit process is the running program, not the editor: `Declare` code that passes 32-bit addresses, and in-process 32-bit COM servers. So programs are to run in a separate runner process at the project's bitness, x86 under WoW64, while the IDE stays 64-bit ([#6805](https://github.com/hexide-io/HexIDE/issues/6805); see MISSING_FEATURES.md's Windows-only section). One IDE process would also force one bitness on every project, and VBA7 chooses it per project. Avalonia supports x86 only at its lowest tier, which #6805 records. |
 
 ---
 
