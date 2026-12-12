@@ -155,12 +155,15 @@ grammar VB6;
 
     // Keep a simple .Print receiver outside the output list in SLL (#3248).
     // The explicit context argument makes this predicate local to this rule's own prediction.
+    // After a space, a dot starts the output list with a With-relative item: VB6 SP6 builds `Debug.Print .A.B`
+    // inside With, and refuses it outside one as an unqualified reference (#6921).
     private bool MemberPrintReceiverAhead(ParserRuleContext context)
     {
         if (context.Parent is not ICS_B_MemberProcedureCallContext
             || TokenStream.LA(2) != DOT || TokenStream.LA(3) != PRINT) return false;
-        var after = TokenStream.LA(4) == WS ? 5 : 4;
-        return TokenStream.LA(after) is not (DOT or LPAREN);
+        if (TokenStream.LA(4) == WS)
+            return TokenStream.LA(5) != LPAREN;
+        return TokenStream.LA(4) is not (DOT or LPAREN);
     }
 
     // In a With block, keep the space in `M.F .A(i).B` as the argument boundary (#5832, #5866).
