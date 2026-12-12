@@ -1935,6 +1935,31 @@ the shared object’s `Font` spelling.
 - **THEN** `Label1.FontSize` and the Currency `f.Size` read 14.25
 - **AND** `Set Text1.Font = Label1.Font` makes Text1 read Arial 14.25 too
 
+#### Scenario: A bare Font leads a member assignment in form code
+
+- **WHEN** form code assigns a member of a bare `Font` and no variable in scope claims the name
+- **THEN** the assignment SHALL reach `Me.Font`, as measured in [#6816](https://github.com/hexide-io/HexIDE/issues/6816)
+
+#### Scenario: Assign a name to a form's or control's Font object
+
+- **WHEN** a String is assigned to a form's or control-created `Font.Name` on Windows outside the ListView case below
+- **THEN** the Font SHALL publish GDI's realized face, size, charset and weight to all owners, keeping Italic, Underline and Strikethrough, following [#6816](https://github.com/hexide-io/HexIDE/issues/6816) and its [oracle rows](../../../docs/vb6-fidelity-oracle/a-fonts-name-assigned-at-run-time.md)
+
+#### Scenario: Assign Times New Roman to a ListView's Font
+
+- **WHEN** the program assigns `"Times New Roman"` to a ListView's `Font.Name`
+- **THEN** the Font SHALL take that name and charset 0, keeping the other members as measured in [#2895](https://github.com/hexide-io/HexIDE/issues/2895)
+
+#### Scenario: Assign a name without the Windows font mapper
+
+- **WHEN** a String assigned to that `Font.Name` off Windows matches a host font family ignoring case
+- **THEN** the Font SHALL take the host family's spelling and keep its other members, with the ListView case still taking precedence
+
+#### Scenario: Refuse an unsupported Font.Name assignment
+
+- **WHEN** the program assigns a non-String to that `Font.Name`, or assigns a name off Windows that the host lacks and that has no measured exception
+- **THEN** the assignment SHALL refuse citing [#6873](https://github.com/hexide-io/HexIDE/issues/6873)
+
 ### Requirement: A literal's sign SHALL be an operator
 The interpreter SHALL type numeric literals from their digits before applying a leading sign, and SHALL
 apply negation after exponentiation. It SHALL keep exponent signs within the literal token and parse
