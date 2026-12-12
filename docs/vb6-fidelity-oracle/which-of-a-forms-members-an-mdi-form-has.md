@@ -163,6 +163,21 @@ assigning ScaleHeight both ways.
 - **The four rows repeated from the section above gave the same answers,** so the clone and this harness agree with it.
   ScaleWidth and ScaleHeight read the client area less 60 twips each way.
 
+### The form's name from `Sub Main`: `Cls` and the drawing statements (2026-12-12, #6734, `/make`, native and p-code, SP6)
+
+The table above reached `Line`, `Circle` and `PSet` bare and through `Me`, and `Scale` and `Set … .Font` through the
+form's name too. Four more one-statement projects, Q01 to Q04, put the remaining statements in `Sub Main`, through
+`MDIForm1`, with the same harness and `Option Explicit`.
+
+| Statement | Where | `/make` |
+|---|---|---|
+| `MDIForm1.Cls` | `Sub Main` | Compile error: "Method or data member not found" |
+| `MDIForm1.Line (0, 0)-(100, 100)` | `Sub Main` | the same |
+| `MDIForm1.Circle (100, 100), 50` | `Sub Main` | the same |
+| `MDIForm1.PSet (10, 10)` | `Sub Main` | the same |
+
+Native and p-code refused all four with the same message.
+
 **Not measured:** what `Print` draws on an MDI form.
 
 ## Late-bound Print on a plain form draws what early-bound Print draws (2026-12-12, #6632, `/make`, native and p-code, SP6)
