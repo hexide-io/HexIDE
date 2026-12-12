@@ -1,5 +1,6 @@
 using HexIDE.Runtime.Serialization;
 using System.IO;
+using System.Reflection;
 using System.Text.Json;
 using HexIDE.Events;
 using HexIDE.Projects;
@@ -13,8 +14,17 @@ using Microsoft.Extensions.DependencyInjection;
 
 namespace HexIDE.Tests.Infrastructure;
 
+[ToolDescription]
 public class ShutdownIdeTests : IdeCompositionTestBase
 {
+    [Fact]
+    public void Description_uses_the_reply_notes_name_for_an_external_debug_session()
+    {
+        var description = typeof(HexIdeTools).GetMethod(nameof(HexIdeTools.ShutdownIdeAsync))!
+            .GetCustomAttribute<DescriptionAttribute>()?.Description;
+        description.Should().Contain("external debug session");
+    }
+
     [AvaloniaFact]
     public async Task Main_window_close_is_registered_for_response_completion()
     {

@@ -1,3 +1,6 @@
+using System;
+using System.IO;
+using System.Threading.Tasks;
 using Avalonia.Headless.XUnit;
 using HexIDE.Runtime.Interpreter;
 
@@ -165,14 +168,268 @@ public partial class UserControlKeyTests
         run.Lib.Printed.Should().Equal(new Vb6Value("PropertyBag"));
     }
 
+    // #6800 measured ReadProperties receiving the live template's WriteProperties value.
     [AvaloniaFact]
-    public async System.Threading.Tasks.Task UserControl_bag_loaded_element_reads_template_lines()
+    public async System.Threading.Tasks.Task UserControl_bag_loaded_element_reads_the_value_written_by_the_template()
     {
-        using var run = BagRun("Index = 0\nN1 = 5", "Debug.Print PropBag.ReadProperty(\"N1\")");
+        using var run = new Run("", blocks: Block("P.Dial", "uc1", 1, extra: "Index = 0\nN1 = 0"), controlCode: """
+            Private Sub UserControl_ReadProperties(PropBag As PropertyBag)
+                Debug.Print CStr(PropBag.ReadProperty("N1"))
+            End Sub
+            Private Sub UserControl_WriteProperties(PropBag As PropertyBag)
+                PropBag.WriteProperty "N1", 5&
+            End Sub
+            """);
         await run.Code("Load uc1(1)");
         run.Faults.Should().BeEmpty();
-        run.Lib.Printed.Should().Equal(new Vb6Value(5), new Vb6Value(5));
+        run.Lib.Printed.Should().Equal(new Vb6Value("0"), new Vb6Value("5"));
     }
+
+    // VB6 SP6 native and p-code, https://github.com/hexide-io/HexIDE/issues/6800 (oracle PRs #6854 and #6857).
+    [AvaloniaTheory]
+    [InlineData("5", "Integer", "v = 5")]
+    [InlineData("5&", "Long", "v = 5&")]
+    [InlineData("\"changed\"", "String", "v = \"changed\"")]
+    [InlineData("True", "Boolean", "v = True")]
+    [InlineData("1.5!", "Single", "v = 1.5!")]
+    [InlineData("1.5#", "Double", "v = 1.5#")]
+    [InlineData("1.5@", "Currency", "v = 1.5@")]
+    [InlineData("#1/2/2000#", "Date", "v = #1/2/2000#")]
+    [InlineData("CByte(7)", "Integer", "v = 7")]
+    [InlineData("Empty", "String", "v = \"\"")]
+    [InlineData("Null", "Null", "IsNull(v)")]
+    public async Task Loaded_UserControl_bag_preserves_measured_values(string written, string type, string matches)
+    {
+        using var run = LoadBagRun($"PropBag.WriteProperty \"Value\", {written}", $"""
+            v = PropBag.ReadProperty("Value")
+            Debug.Print TypeName(v)
+            Debug.Print {matches}
+            """);
+        await LoadChangedBag(run);
+        run.Faults.Should().BeEmpty();
+        run.RunTimeErrors.Should().BeEmpty();
+        run.Lib.Printed.Should().Equal(new Vb6Value(type), new Vb6Value(true));
+    }
+
+    [AvaloniaTheory]
+    [InlineData("PropBag.WriteProperty \"Value\", Nothing", 0)]
+    [InlineData("PropBag.WriteProperty \"Value\", 5, 5", 0)]
+    [InlineData("PropBag.WriteProperty \"Value\", \"same\", \"same\"", 0)]
+    [InlineData("PropBag.WriteProperty \"Value\", True, True", 0)]
+    [InlineData("PropBag.WriteProperty \"Value\", Array(1, \"two\", 3.5)", 328)]
+    [InlineData("PropBag.WriteProperty \"Other\", 5", 0)]
+    public async Task Loaded_UserControl_bag_uses_the_read_default_or_raises_327(string write, int writeError)
+    {
+        using var run = LoadBagRun($"On Error Resume Next\n{write}\nDebug.Print Err.Number\nErr.Clear", """
+            On Error Resume Next
+            v = PropBag.ReadProperty("Value")
+            Debug.Print Err.Number
+            Err.Clear
+            Debug.Print PropBag.ReadProperty("Value", "fallback")
+            """);
+        await LoadChangedBag(run);
+        run.Faults.Should().BeEmpty();
+        run.RunTimeErrors.Should().BeEmpty();
+        run.Lib.Printed.Should().Equal(new Vb6Value((long)writeError), new Vb6Value(327L), new Vb6Value("fallback"));
+    }
+
+    [AvaloniaTheory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task Loaded_UserControl_bag_raises_5_for_an_empty_name(bool writing)
+    {
+        const string write = "On Error Resume Next\nPropBag.WriteProperty \"\", 6\nDebug.Print Err.Number";
+        const string read = "On Error Resume Next\nv = PropBag.ReadProperty(\"\", 0)\nDebug.Print Err.Number";
+        using var run = LoadBagRun(writing ? write : "PropBag.WriteProperty \"Value\", 6", writing ? "" : read);
+        await LoadChangedBag(run);
+        run.Faults.Should().BeEmpty();
+        run.RunTimeErrors.Should().BeEmpty();
+        run.Lib.Printed.Should().Equal(new Vb6Value(5L));
+    }
+
+    [AvaloniaTheory]
+    [InlineData("5", "5")]
+    [InlineData("True", "True")]
+    public async Task Loaded_UserControl_bag_writes_names_in_their_string_form(string name, string key)
+    {
+        using var run = LoadBagRun($"PropBag.WriteProperty {name}, 6", $"Debug.Print PropBag.ReadProperty(\"{key}\")");
+        await LoadChangedBag(run);
+        run.Faults.Should().BeEmpty();
+        run.RunTimeErrors.Should().BeEmpty();
+        run.Lib.Printed.Should().Equal(new Vb6Value(6));
+    }
+
+    [AvaloniaTheory]
+    [InlineData("2", "Integer", "v = 2")]
+    [InlineData("\"two\"", "String", "v = \"two\"")]
+    public async Task Loaded_UserControl_bag_reads_the_last_write(string last, string type, string matches)
+    {
+        using var run = LoadBagRun($"PropBag.WriteProperty \"Dup\", 1\nPropBag.WriteProperty \"Dup\", {last}", $"""
+            v = PropBag.ReadProperty("Dup")
+            Debug.Print TypeName(v)
+            Debug.Print {matches}
+            """);
+        await LoadChangedBag(run);
+        run.Faults.Should().BeEmpty();
+        run.RunTimeErrors.Should().BeEmpty();
+        run.Lib.Printed.Should().Equal(new Vb6Value(type), new Vb6Value(true));
+    }
+
+    [AvaloniaTheory]
+    [InlineData("\"Value\"")]
+    [InlineData("\"Value\", 0")]
+    public async Task Loaded_UserControl_bag_raises_425_for_a_read_while_writing(string arguments)
+    {
+        using var run = LoadBagRun($"""
+            PropBag.WriteProperty "Value", 5
+            On Error Resume Next
+            Dim v As Variant
+            v = PropBag.ReadProperty({arguments})
+            Debug.Print Err.Number
+            Err.Clear
+            """, "Debug.Print PropBag.ReadProperty(\"Value\")");
+        await LoadChangedBag(run);
+        run.Faults.Should().BeEmpty();
+        run.RunTimeErrors.Should().BeEmpty();
+        run.Lib.Printed.Should().Equal(new Vb6Value(425L), new Vb6Value(5));
+    }
+
+    [AvaloniaTheory]
+    [InlineData("CDec(5)")]
+    [InlineData("CVErr(5)")]
+    [InlineData("original", "Set original = New Collection")]
+    [InlineData("5, CDec(5)")]
+    [InlineData("5, CVErr(5)")]
+    [InlineData("5, original", "Set original = New Collection")]
+    public async Task Loaded_UserControl_bag_refuses_unmeasured_values_and_defaults(string arguments, string setup = "")
+    {
+        using var run = LoadBagRun($"Dim original As Object\n{setup}\nPropBag.WriteProperty \"Value\", {arguments}", "");
+        Func<Task> load = () => LoadChangedBag(run);
+        await load.Should().ThrowExactlyAsync<NotImplementedException>()
+            .WithMessage("UserControl PropertyBag use during Load is unmeasured (#6848)");
+    }
+
+    [AvaloniaTheory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task Loaded_UserControl_bag_copies_a_StdFont_at_write_time(bool changeAfterWrite)
+    {
+        using var run = LoadBagRun("""
+            Set Original = New StdFont
+            Original.Name = "Arial"
+            Original.Size = 12
+            Original.Bold = True
+            Original.Underline = True
+            Original.Strikethrough = True
+            PropBag.WriteProperty "Value", Original
+            """ + (changeAfterWrite ? "\nOriginal.Name = \"Courier New\"\nOriginal.Bold = False" : ""), """
+            Set v = PropBag.ReadProperty("Value")
+            Set source = Form1.uc1(0).Original
+            Debug.Print v Is source
+            Debug.Print TypeName(v)
+            Debug.Print v.Name
+            Debug.Print v.Size = 12
+            Debug.Print v.Bold
+            Debug.Print v.Italic
+            Debug.Print v.Underline
+            Debug.Print v.Strikethrough
+            Debug.Print v.Weight = 700
+            Debug.Print v.Charset = 0
+            v.Bold = False
+            Debug.Print source.Bold
+            source.Italic = True
+            Debug.Print v.Italic
+            """, "Public Original As Object");
+        await LoadChangedBag(run);
+        run.Faults.Should().BeEmpty();
+        run.RunTimeErrors.Should().BeEmpty();
+        run.Lib.Printed.Should().Equal(new Vb6Value(false), new Vb6Value("Font"), new Vb6Value("Arial"),
+            new Vb6Value(true), new Vb6Value(true), new Vb6Value(false), new Vb6Value(true), new Vb6Value(true),
+            new Vb6Value(true), new Vb6Value(true), new Vb6Value(!changeAfterWrite), new Vb6Value(false));
+    }
+
+    [AvaloniaFact]
+    public async Task Loaded_UserControl_bag_can_install_a_copy_of_the_templates_own_Font()
+    {
+        using var run = LoadBagRun("PropBag.WriteProperty \"Value\", UserControl.Font", """
+            Set v = PropBag.ReadProperty("Value")
+            Debug.Print v.Name
+            Debug.Print v.Size = 12
+            Debug.Print v Is Form1.uc1(0).OwnFont
+            Set UserControl.Font = v
+            Debug.Print UserControl.Font Is v
+            UserControl.Font.Bold = True
+            Debug.Print v.Bold
+            Set source = Form1.uc1(0).OwnFont
+            Debug.Print source.Bold
+            """, """
+            Public Sub ChangeFont()
+                UserControl.Font.Name = "Arial"
+                UserControl.Font.Size = 12
+            End Sub
+            Public Property Get OwnFont() As Object
+                Set OwnFont = UserControl.Font
+            End Property
+            """);
+        await LoadChangedBag(run, "uc1(0).ChangeFont");
+        run.Faults.Should().BeEmpty();
+        run.RunTimeErrors.Should().BeEmpty();
+        run.Lib.Printed.Should().Equal(new Vb6Value("Arial"), new Vb6Value(true), new Vb6Value(false),
+            new Vb6Value(true), new Vb6Value(true), new Vb6Value(false));
+    }
+
+    [AvaloniaFact]
+    public async Task Loaded_UserControl_bag_copies_a_bitmap_picture()
+    {
+        var folder = Directory.CreateTempSubdirectory("usercontrol-bag-");
+        try
+        {
+            var input = Path.Combine(folder.FullName, "input.bmp");
+            var output = Path.Combine(folder.FullName, "output.bmp");
+            File.WriteAllBytes(input, SavePictureTests.Fixture("x24.bmp"));
+            using var run = LoadBagRun($"Set Original = LoadPicture(\"{input}\")\nPropBag.WriteProperty \"Value\", Original", $"""
+                Set v = PropBag.ReadProperty("Value")
+                Set source = Form1.uc1(0).Original
+                Debug.Print v Is source
+                Debug.Print v.Type
+                Debug.Print v.Width = source.Width
+                Debug.Print v.Height = source.Height
+                SavePicture v, "{output}"
+                """, "Public Original As Object");
+            await LoadChangedBag(run);
+            run.Faults.Should().BeEmpty();
+            run.RunTimeErrors.Should().BeEmpty();
+            run.Lib.Printed.Should().Equal(new Vb6Value(false), new Vb6Value(1), new Vb6Value(true), new Vb6Value(true));
+            File.ReadAllBytes(output).Should().Equal(SavePictureTests.Fixture("o_x24.bmp.out"));
+        }
+        finally
+        {
+            folder.Delete(recursive: true);
+        }
+    }
+
+    private static Run LoadBagRun(string write, string read, string members = "") => new("", blocks: ArrayBlock, controlCode: $$"""
+        Private changedAtRunTime As Boolean
+        {{members}}
+        Public Property Let Changed(ByVal NewValue As Boolean)
+            changedAtRunTime = NewValue
+            PropertyChanged "Changed"
+        End Property
+        Private Sub UserControl_WriteProperties(PropBag As PropertyBag)
+            If Not Ambient.UserMode Then Exit Sub
+            If Not changedAtRunTime Then Exit Sub
+            {{write}}
+        End Sub
+        Private Sub UserControl_ReadProperties(PropBag As PropertyBag)
+            If Extender.Index <> 1 Then Exit Sub
+            Dim v As Variant
+            Dim source As Object
+            {{read}}
+        End Sub
+        """);
+
+    private static Task LoadChangedBag(Run run, string setup = "") =>
+        run.Code($"uc1(0).Changed = True\n{setup}\nLoad uc1(1)");
 
     private const string SavedFont = """
         BeginProperty Font {0BE35203-8F91-11CE-9DE3-00AA004BB851}

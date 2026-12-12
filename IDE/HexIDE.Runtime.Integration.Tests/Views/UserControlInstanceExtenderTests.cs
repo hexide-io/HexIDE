@@ -35,6 +35,7 @@ public partial class UserControlKeyTests
     }
 
     // #4337, docs/vb6-fidelity-oracle/loading-an-element-of-a-usercontrol-array.md.
+    // The #6800 correction covers Initialize that does not read Extender.
     [AvaloniaFact]
     public void Instance_extender_reads_Index_and_creation_Resize_Width_for_saved_and_loaded_elements()
     {
@@ -59,6 +60,10 @@ public partial class UserControlKeyTests
                     CurrentValue = PropBag.ReadProperty("Value", 0)
                     Debug.Print "read " & UserControl.Extender.Index & " Value " & CurrentValue
                 End Sub
+
+                Private Sub UserControl_WriteProperties(PropBag As PropertyBag)
+                    PropBag.WriteProperty "Value", CurrentValue, 0
+                End Sub
                 """);
 
         run.Faults.Should().BeEmpty();
@@ -66,7 +71,7 @@ public partial class UserControlKeyTests
         // #6559 also measured ReadProperties before Resize on saved controls. Check the readings in both events.
         var printed = run.Lib.Printed.Select(v => v.Value).ToArray();
         printed.Take(2).Should().BeEquivalentTo(["resize 0 W 1500", "read 0 Value 42"]);
-        printed.Skip(2).Should().Equal("load", "resize 1 W 0", "read 1 Value 42", "returned");
+        printed.Skip(2).Should().Equal("load", "read 1 Value 42", "resize 1 W 1500", "returned");
     }
 
     // #6608 uses the same placed Name when the container is another project UserControl (#6584).

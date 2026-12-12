@@ -64,6 +64,9 @@ public partial class UserControlKeyTests
             Debug.Print "OUT Show"
             Inner1.FireNow 32
         End Sub
+        Private Sub UserControl_Hide()
+            Debug.Print "OUT Hide"
+        End Sub
         Private Sub UserControl_Terminate()
             Debug.Print "OUT Terminate"
         End Sub
@@ -90,10 +93,10 @@ public partial class UserControlKeyTests
         End Sub
         """;
 
-    private static Run RunNested(string outerMethods = "", bool outerArray = false) =>
+    private static Run RunNested(string outerMethods = "") =>
         new(Block("P.Inner", "Inner1", 0, extra: "Shade = 4") + Block("P.Inner", "ina", 1, extra: "Index = 0\nShade = 7"),
             controlName: "Outer", innerCode: InnerCode, controlCode: OuterCode + outerMethods,
-            blocks: Block("P.Outer", "uc1", 0, extra: outerArray ? "Index = 0" : ""),
+            blocks: Block("P.Outer", "uc1", 0),
             activate: true, formCode: FormCode);
 
     [AvaloniaFact]
@@ -337,6 +340,7 @@ public partial class UserControlKeyTests
             "before width", "before105", "Inner1_Changed 105", "after105", "after width");
     }
 
+    // #6685, docs/vb6-fidelity-oracle/a-usercontrols-extender-read-from-inside-it.md.
     [AvaloniaFact]
     public async Task Outer_Terminate_precedes_all_inner_Terminates_on_form_unload()
     {
@@ -351,19 +355,100 @@ public partial class UserControlKeyTests
         await run.Code("Unload Form1");
         Dispatcher.UIThread.RunJobs();
 
-        run.Lib.Printed.Select(v => v.Value).Should().Equal("OUT Terminate", "IN Terminate", "IN Terminate", "IN Terminate");
+        run.Lib.Printed.Select(v => v.Value).Should().Equal(
+            "OUT Hide", "OUT Terminate", "IN Hide", "IN Terminate", "IN Hide", "IN Terminate", "IN Hide", "IN Terminate");
+    }
+
+    // #6685, docs/vb6-fidelity-oracle/a-usercontrols-extender-read-from-inside-it.md.
+    private static Run RunOuterArray() => new(Block("P.Inner", "Inner1", 0, extra: "Value = 42"), controlName: "Outer",
+        blocks: Block("P.Outer", "OuterA", 0, extra: "Index = 0"), controlCode: """
+            Public Sub MoveInner()
+                Inner1.Left = 777
+            End Sub
+            Private Sub UserControl_Initialize()
+                Debug.Print "outer initialize"
+            End Sub
+            Private Sub UserControl_InitProperties()
+                Debug.Print "outer initproperties"
+            End Sub
+            Private Sub UserControl_ReadProperties(PropBag As PropertyBag)
+                Debug.Print "outer read " & Inner1.Value
+                Debug.Print Inner1.Left
+            End Sub
+            Private Sub UserControl_Resize()
+                Debug.Print "outer resize"
+            End Sub
+            Private Sub UserControl_Show()
+                Debug.Print "outer show"
+            End Sub
+            Private Sub UserControl_Hide()
+                Debug.Print "outer hide " & Extender.Index
+            End Sub
+            Private Sub UserControl_Terminate()
+                Debug.Print "outer terminate " & Extender.Index
+            End Sub
+            Private Sub Inner1_Changed(ByVal n As Long)
+                Debug.Print "inner changed " & n
+            End Sub
+            """, innerCode: """
+            Public Value As Long
+            Public Event Changed(ByVal n As Long)
+
+            Private Sub UserControl_Initialize()
+                Debug.Print "inner initialize"
+            End Sub
+            Private Sub UserControl_ReadProperties(PropBag As PropertyBag)
+                Value = PropBag.ReadProperty("Value", 0)
+                Debug.Print "inner read " & Value
+            End Sub
+            Private Sub UserControl_Resize()
+                Debug.Print "inner resize"
+            End Sub
+            Private Sub UserControl_Show()
+                Debug.Print "inner show"
+            End Sub
+            Private Sub UserControl_Hide()
+                Debug.Print "inner hide"
+            End Sub
+            Private Sub UserControl_Terminate()
+                Debug.Print "inner terminate"
+                RaiseEvent Changed(99)
+                Debug.Print "inner raise returned"
+            End Sub
+            """);
+
+    [AvaloniaFact]
+    public async Task Loaded_outer_array_element_starts_and_shows_its_own_inner_control()
+    {
+        using var run = RunOuterArray();
+        run.Lib.Printed.Clear();
+
+        await run.Code("OuterA(0).MoveInner\nLoad OuterA(1)\nDebug.Print \"loaded\"\nOuterA(1).Visible = True\nDebug.Print \"visible returned\"");
+
+        Dispatcher.UIThread.RunJobs();
+        run.Lib.Printed.Select(v => v.Value).Should().Equal(
+            "outer initialize", "inner initialize", "inner read 42", "inner resize", "outer read 42", 120f,
+            "outer resize", "loaded", "visible returned", "inner show", "outer show");
+
+        run.Lib.Printed.Clear();
+        await run.Code("Unload Form1");
+        Dispatcher.UIThread.RunJobs();
+
+        run.Lib.Printed.Select(v => v.Value).Should().Equal(
+            "outer hide 0", "outer terminate 0", "inner hide", "inner terminate", "inner raise returned",
+            "outer hide 1", "outer terminate 1", "inner hide", "inner terminate", "inner raise returned");
     }
 
     [AvaloniaFact]
-    public async Task Load_refuses_an_array_element_that_contains_project_UserControls()
+    public async Task An_event_raised_by_inner_Terminate_does_not_reach_its_outer_control()
     {
-        using var run = RunNested(outerArray: true);
+        using var run = RunOuterArray();
         run.Lib.Printed.Clear();
 
-        var load = () => run.Code("Load uc1(1)");
-        await load.Should().ThrowAsync<NotImplementedException>().WithMessage("*#6685*");
-        await run.Code("Debug.Print uc1.Count");
+        await run.Code("Unload Form1");
+        Dispatcher.UIThread.RunJobs();
 
-        run.Lib.Printed.Select(v => v.Value).Should().Equal(1);
+        run.Lib.Printed.Select(v => v.Value).Should().NotContain("inner changed 99")
+            .And.EndWith(new object[] { "inner terminate", "inner raise returned" });
     }
 }

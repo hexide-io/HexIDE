@@ -192,3 +192,35 @@ Native code and p-code built or refused the same projects and logged the same ro
 - **An element whose index raises** ran its body once and then left the loop. The `Err` after the loop suggests that
   `Next` evaluated the index again and raised again, but the probe didn't log `Next` on its own, so that's a reading,
   not a measurement.
+
+### Round three: an element counter's index is evaluated again at every `Next` (2026-12-12, #6804, `/make`, native and p-code, SP6)
+
+**The question.** When the counter is an element of an array, as in `For .A(i) = 1 To 3`, is its index evaluated once,
+in the header, or again each time round? Round two's row for an index that raises suggested "again": `Err` was 13 after
+the loop as well as in the body.
+
+**The probe.** Round two's rig, with two rows:
+- **`For .A(Ix()) = 1 To 3`,** where `Ix` adds one to a module-level count, `nIx`, and returns 1. Each pass logs `nIx`.
+- **`For .A(i) = 1 To 3: i = i + 1`,** with `i` 1 before the loop, so the body moves the index on. Each pass logs `.A(1)`,
+  `.A(2)`, `.A(3)` and `i`.
+
+| The loop | P-code | Native code |
+|---|---|---|
+| `For .A(Ix()) = 1 To 3`: `nIx` in passes 1, 2 and 3, then after the loop | 1, 2, 3, then 4 | 2, 5, 8, then 11 |
+| `For .A(Ix()) = 1 To 3`: `.A(1)` in each pass, then after | 1, 2, 3, then 4 | the same |
+| `For .A(i) = 1 To 3: i = i + 1`: `.A(1)`, `.A(2)`, `.A(3)` in each pass | 1,0,0, then 1,1,0, then 1,1,1 | the same |
+| the same loop, after it | `Err` 9, "Subscript out of range". `.A` was 1,1,1 and `i` 4 | the same |
+
+**What the rows show.**
+- **The index is evaluated again at every `Next`, in both builds.** P-code evaluates it once in the header and once at
+  each `Next`. Native code evaluates it twice in the header and three times at each `Next`. That's a difference in how
+  often, which a side effect can see, as `Ix`'s count did. **HexIDE follows p-code** (CLAUDE.md, *Fidelity Principle*).
+- **A counter whose index moves follows it.** Each `Next` read the element the index named then, added 1 and stored it
+  there:
+  - with `.A(1)` at 1 and `i` 2, the first `Next` read `.A(2)`, which was 0, and stored 1 there;
+  - the third `Next` named `.A(4)` and raised 9, which ended the loop under `On Error Resume Next`.
+- **Round two's index-fault row fits this:** the header's index raised 13, the body ran once, and `Next` evaluated the
+  index again, raised 13 again, and the loop ended.
+
+**Not measured:** a nested `Type`'s field reached through an array element, such as `For .Arr(i).X`, whose index could
+move the same way.
