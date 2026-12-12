@@ -12,11 +12,6 @@ error and no prompt, and it is the reason this exists.
 The IDE SHALL detect when a loaded project's source files or their binary companions are modified on disk by
 anything other than the IDE itself, whether or not the file is open in a tab.
 
-Restricting detection to open tabs would leave the dangerous case uncovered. A branch switch rewrites files
-the developer is not currently looking at, and those are precisely the ones whose staleness goes unnoticed
-until a save destroys the change. A companion binary is re-read with the file that owns it, since the two
-are one unit and reconciling either alone leaves them disagreeing.
-
 #### Scenario: A file changed by another tool
 - **WHEN** a loaded file is modified on disk by another process
 - **THEN** the IDE detects it
@@ -25,6 +20,19 @@ are one unit and reconciling either alone leaves them disagreeing.
 - **WHEN** the changed file is loaded but has no open tab
 - **THEN** it is detected in the same way as an open one
 
+Restricting detection to open tabs would leave the dangerous case uncovered. A branch switch rewrites files
+the developer is not currently looking at, and those are precisely the ones whose staleness goes unnoticed
+until a save destroys the change.
+
+### Requirement: Reloading a file includes its binary companion
+A companion binary SHALL be re-read with the file that owns it, since the two are one unit and reconciling
+either alone leaves them disagreeing.
+
+#### Scenario: Reloading a file with a binary companion
+- **WHEN** a file has been reloaded from disk
+- **THEN** a companion binary is re-read with the file that owns it
+
+### Requirement: Directory watches follow loaded source paths
 The IDE SHALL keep watches on the directories holding loaded forms and modules, including subfolders and
 shared directories outside the project folder. It SHALL update those watches when documents are added,
 removed or repointed, including first save and Save As, and release the directories actually attached when
@@ -78,11 +86,6 @@ makes the feature invisible in the common case, which is what a good version of 
 ### Requirement: A change conflicting with unsaved edits SHALL be resolved by the developer
 Where the IDE holds unsaved edits for a changed file, it SHALL NOT discard either version on its own; it
 SHALL present the conflict and let the developer choose to take the disk version or keep their edits.
-Multiple conflicts arising together SHALL be presented once rather than one at a time.
-
-Both versions are somebody's work and the IDE has no basis for choosing. Consolidating matters as much as
-asking: a burst of changes producing one dialog per file is a dialog the developer clicks through without
-reading, which converts a careful design back into data loss.
 
 #### Scenario: A conflict
 - **WHEN** a file with unsaved edits changes on disk
@@ -93,23 +96,26 @@ reading, which converts a careful design back into data loss.
 - **THEN** the model's unsaved changes still make it a conflict, even though the editor and model now agree
 - **AND** after saving those edits, a subsequent external change is adopted silently if there are no further edits
 
+#### Scenario: Keeping local edits
+- **WHEN** the developer chooses to keep their edits
+- **THEN** the disk content is not applied, and the same change does not prompt again
+
+Both versions are somebody's work and the IDE has no basis for choosing.
+
+### Requirement: Conflicts arising together are presented once
+Multiple conflicts arising together SHALL be presented once rather than one at a time.
+
 #### Scenario: Several conflicts at once
 - **WHEN** several files with unsaved edits change together
 - **THEN** they are presented as one decision rather than one prompt per file
 
-#### Scenario: Keeping local edits
-- **WHEN** the developer chooses to keep their edits
-- **THEN** the disk content is not applied, and the same change does not prompt again
+Consolidating matters as much as asking: a burst of changes producing one dialog per file is a dialog the
+developer clicks through without reading, which converts a careful design back into data loss.
 
 ### Requirement: Whether a file has unsaved edits SHALL be decided by comparing renders, not raw bytes
 For a file whose format the IDE does not reproduce byte-for-byte, the decision SHALL compare what the IDE
 would write now against what it would have written when the file was last loaded or saved, rather than
 comparing against the bytes on disk.
-
-This is what keeps the feature honest about a format the IDE cannot round-trip perfectly. Comparing a fresh
-render against the disk bytes conflates two different questions — "did the developer change something?" and
-"does our serializer reproduce this file exactly?" — and since the answer to the second is often no, every
-untouched file would look edited and every external change would raise a false conflict.
 
 #### Scenario: An untouched file the IDE cannot reproduce exactly
 - **WHEN** an externally changed file has not been edited in the IDE, but the IDE would not write it
@@ -120,21 +126,15 @@ untouched file would look edited and every external change would raise a false c
 - **WHEN** an externally changed file has been edited in the IDE
 - **THEN** it is treated as a conflict
 
+This is what keeps the feature honest about a format the IDE cannot round-trip perfectly. Comparing a fresh
+render against the disk bytes conflates two different questions — "did the developer change something?" and
+"does our serializer reproduce this file exactly?" — and since the answer to the second is often no, every
+untouched file would look edited and every external change would raise a false conflict.
+
 ### Requirement: Adopting a change SHALL re-establish the baseline it is compared against
 After reloading a file from disk, the IDE SHALL record what it would now write as the new comparison point,
 and SHALL re-establish every judgement it had formed about the previous contents — including whether the
 file can be reproduced faithfully, and therefore whether it is editable.
-
-Without it the file it just adopted still looks edited: closing the project would prompt to save something
-the developer never touched, and the next external change to that file would be reported as a conflict when
-there is none. Re-establishing the baseline is what makes adoption a complete operation rather than one that
-leaves the file in a permanently suspicious state.
-
-The reproduction verdict is part of that baseline and is the half most easily missed, because adopting the
-new contents makes the file look correct while the verdict silently still describes the old ones. It fails
-in both directions and both are bad: a file whose problem was fixed elsewhere stays locked with a banner
-explaining a reason that no longer applies, and — worse — a file that has just acquired one is presented as
-editable and saveable, so the developer is invited to make changes that the save must then refuse.
 
 #### Scenario: After a silent reload
 - **WHEN** a file has been reloaded from disk
@@ -149,6 +149,17 @@ editable and saveable, so the developer is invited to make changes that the save
 - **WHEN** an editable form is changed externally so that it can no longer be reproduced, and the change is
   adopted
 - **THEN** the form becomes read-only and the reason is shown, without the developer reopening it
+
+Without it the file it just adopted still looks edited: closing the project would prompt to save something
+the developer never touched, and the next external change to that file would be reported as a conflict when
+there is none. Re-establishing the baseline is what makes adoption a complete operation rather than one that
+leaves the file in a permanently suspicious state.
+
+The reproduction verdict is part of that baseline and is the half most easily missed, because adopting the
+new contents makes the file look correct while the verdict silently still describes the old ones. It fails
+in both directions and both are bad: a file whose problem was fixed elsewhere stays locked with a banner
+explaining a reason that no longer applies, and — worse — a file that has just acquired one is presented as
+editable and saveable, so the developer is invited to make changes that the save must then refuse.
 
 ### Requirement: Watching SHALL be optional and SHALL be quiet when the developer is elsewhere
 The developer SHALL be able to turn external-change watching off, and a conflict SHALL NOT be raised while
