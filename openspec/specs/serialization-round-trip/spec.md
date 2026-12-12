@@ -464,7 +464,7 @@ When HexIDE's VB6 designer writer would emit a CR, LF or NUL inside a quoted pro
 SHALL refuse the entire save or Make before writing any file. The refusal SHALL name every affected
 form or designer module, control, and property, including the index of a control-array element and the
 project name for duplicate form names. Save As SHALL check after the path is chosen. This save rule
-protects the files while the format for these values is unmeasured. [#6687](https://github.com/hexide-io/HexIDE/issues/6687), [#6771](https://github.com/hexide-io/HexIDE/issues/6771)
+protects the files until HexIDE writes these values as VB6 does, which the [measurements](../../../docs/vb6-fidelity-oracle/a-caption-tag-tooltiptext-or-combobox-text-in-the-frx.md) now describe. [#6687](https://github.com/hexide-io/HexIDE/issues/6687), [#6771](https://github.com/hexide-io/HexIDE/issues/6771)
 
 #### Scenario: A line break beyond the companion codec's range
 - **WHEN** a user saves a caption or TextBox text outside ASCII that contains a line break and would be written quoted
