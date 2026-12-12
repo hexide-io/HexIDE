@@ -5066,6 +5066,12 @@ public partial class StatementExecutor : VB6Visitor<Task<ControlFlow>>, Debuggin
                 extender.TrySetProperty(UdtFieldName(chainMembers[^1]), value);
             if (setLead && target.Value is VBUserControl.RootObject && UdtFieldName(chainMembers[^1]).Equals("Extender", StringComparison.OrdinalIgnoreCase))
                 throw VBUserControl.Extender.Refused("Assignment to Extender");
+            if (setLead && target.Value is VBUserControl.RootObject userControl && value.Value is ControlFont
+                && UdtFieldName(chainMembers[^1]).Equals("Font", StringComparison.OrdinalIgnoreCase))
+            {
+                ControlFont.Set(userControl.Owner, value);
+                return default;
+            }
             if (!setLead || target.Value is not VbObject targetObj)
                 throw new VBRunTimeException(context, VBStandardError.ObjectVariableOrWithBlockVariableNotSet);
             var setMember = chainMembers[^1];

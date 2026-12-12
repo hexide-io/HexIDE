@@ -296,7 +296,7 @@ public class VBWindowContext : IModuleExecutionRoot
         .GroupBy(c => ControlArrayGroup.TryGetArrayOf(c, out var group) ? (object)group : c)
         .SelectMany(group => group.OrderBy(VBProps.GetIndex));
 
-    private async Task StartControls()
+    internal async Task StartControls()
     {
         if (controlsStarted)
             return;
@@ -333,10 +333,10 @@ public class VBWindowContext : IModuleExecutionRoot
         {
             if (control.Context is not { } context)
                 continue;
-            // #6584 measured inner Terminate order. Inner Hide and raises from Terminate remain unmeasured (#6685).
+            // #6584 measured inner Terminate order. #6685 measured inner Hide and the disconnected Terminate raise.
             if (nested)
                 control.DisconnectContainerEvents();
-            else if (!AvaloniaInterop.UserControlMembers.Invisible(control))
+            if (!AvaloniaInterop.UserControlMembers.Invisible(control))
                 await context.ControlEvent("UserControl_Hide");
             await context.ControlEvent("UserControl_Terminate");
             await context.StopControls(nested: true);
