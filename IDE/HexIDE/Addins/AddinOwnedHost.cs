@@ -35,6 +35,19 @@ internal sealed class AddinOwnedHost(IHexIdeHost host, IToolWindowContributor to
     // the person. A developer-unsigned add-in exists only in a Debug build's developer mode, as RegisteredAddinTitle allows.
     public IServerChatTools ServerChatTools =>
         origin.IsFirstParty || origin.IsDeveloperUnsigned ? host.ServerChatTools : ServerChatToolsUnavailable.Instance;
+
+    /// <summary>
+    /// Asks for the host's automation connections (#6844), judged from this facade's own origin, never from anything the
+    /// caller passes. Returns the registration, whose disposal gives the grant up, or <see langword="null"/> when refused;
+    /// the refusal is logged. Revoking or disabling the add-in takes the registration out with its other contributions.
+    /// </summary>
+    internal IDisposable? ServeAutomation(HexIDE.Automation.Pipe.IAutomationConnectionHandler handler) =>
+        ServeAutomation(handler, HexIDE.Automation.Pipe.AutomationGrants.Shared);
+
+    /// <summary>The same, against <paramref name="grants"/>, which tests give their own.</summary>
+    internal IDisposable? ServeAutomation(HexIDE.Automation.Pipe.IAutomationConnectionHandler handler,
+        HexIDE.Automation.Pipe.AutomationGrants grants) =>
+        grants.Serve(origin, handler, _withdrawn) is { } registration ? Track(host, origin, registration) : null;
     public IDisposable RegisterCommand(string id, string label, Action onInvoke, string? gesture = null, Func<bool>? canExecute = null) =>
         Track(host, origin, host.RegisterCommand(id, label, Guard(onInvoke, _withdrawn), gesture, Guard(canExecute, _withdrawn)));
     public IDisposable RegisterCommand(string id, AddinTitle label, Action onInvoke, string? gesture = null, Func<bool>? canExecute = null) =>

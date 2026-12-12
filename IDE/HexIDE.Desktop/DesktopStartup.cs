@@ -84,6 +84,10 @@ internal static class DesktopStartup
                 ComposedProvider = BasicProviderComposition.Register(setup.HexIdeHost);
             }
 
+            // Before the add-ins load, so the automation add-in can take the grant as it initializes (#6844).
+            if (ServerOptions.Automation)
+                HexIDE.Automation.Pipe.AutomationLaunch.Current.Grants.OptIn();
+
             // The registry also guards loading in recovery sessions.
             var loader = setup.AddinLoader;
             loader.LoadAll(setup.HexIdeHost);
@@ -91,6 +95,15 @@ internal static class DesktopStartup
             DisposeOnShutdown(desktop, loader);
 
             startupProject.Attach(desktop.MainWindow!, setup.ContributedProjects, loader.PromptPendingConsentAsync);
+
+            // --automation, in every build (#6844, design §3). After the add-ins have loaded, so the automation add-in can
+            // hold the grant before the first client arrives. Until one does, a client is told the add-in isn't serving.
+            if (ServerOptions.Automation
+                && HexIDE.Automation.Pipe.AutomationLaunch.Current.Start(ServerOptions.Session) is not null)
+            {
+                // The socket file and the session's lock go with the host, so the next launch finds the session free.
+                desktop.Exit += (_, _) => HexIDE.Automation.Pipe.AutomationLaunch.Current.StopAsync().AsTask().Wait(TimeSpan.FromSeconds(5));
+            }
 
 #if DEBUG
             // MCP server: DEV-only (compiled out of Release), and only when --server-port is specified.
