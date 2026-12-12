@@ -55,7 +55,8 @@ file format, runtime behaviour or language protocol changes.
 
 ## Policy questions for Jen
 
-These are hers, on the Team Desk as cards `q-3658-optin`, `q-3658-debug-transport` and `q-3658-unsigned`, in that order. The design proposes an answer to each:
+These are hers, on the Team Desk as cards `q-3658-optin`, `q-3658-debug-transport` and `q-3658-unsigned`, in that
+order. The design proposes an answer to each:
 1. **How a launch opts in:** a flag on every launch, a setting, or both. Proposed: both, the setting off by default.
 2. **Debug's transport:** keep today's HTTP in Debug until the bridge passes the dev-loop checks, or switch with the
    add-in. Proposed: switch Debug in the same phase, so development and release run one transport.

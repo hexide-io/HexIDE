@@ -1,6 +1,7 @@
 ## 1. Measure and decide
 
-- [ ] 1.1 Jen answers cards `q-3658-optin`, `q-3658-debug-transport` and `q-3658-unsigned`: how a launch opts in, Debug's transport, and developer-unsigned packages.
+- [ ] 1.1 Jen answers cards `q-3658-optin`, `q-3658-debug-transport` and `q-3658-unsigned`: how a launch opts in,
+      Debug's transport, and developer-unsigned packages.
 - [ ] 1.2 The supervisor reviews this design (security) before anything is briefed.
 - [ ] 1.3 Record `ModelContextProtocol.Core` 2.4.x and its dependencies in `scripts/package-licences.tsv`, read from the
       NuGet registration at the pinned version.
@@ -36,7 +37,7 @@
       `--mcp-bridge --health` for the PID it started.
 - [ ] 4.2 `CLAUDE.md`'s MCP dev-loop sections, `docs/mcp-server-gaps.md` and `docs/mcp-gaps/`: re-measure what the bridge
       changes, with the client version named, and narrow or close each entry it settles.
-- [ ] 4.3 Retire `--server-port` and `LoopbackOnly` once nothing uses HTTP, if card question 2 says Debug switches.
+- [ ] 4.3 Retire `--server-port` and `LoopbackOnly` once nothing uses HTTP, if card `q-3658-debug-transport` says Debug switches.
 
 ## 5. Packaging and release
 
