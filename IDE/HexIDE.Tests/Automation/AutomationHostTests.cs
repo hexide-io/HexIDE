@@ -66,8 +66,31 @@ public sealed class AutomationHostTests : IAsyncDisposable
             // The host had already closed the connection: a refusal without a reply.
             return null;
         }
-        var line = await AutomationPreamble.ReadLineAsync(stream, Cancellation, timeout: TimeSpan.FromSeconds(10));
-        return line is null ? null : AutomationPreamble.ParseReply(line);
+        try
+        {
+            var line = await AutomationPreamble.ReadLineAsync(stream, Cancellation, timeout: TimeSpan.FromSeconds(10));
+            return line is null ? null : AutomationPreamble.ParseReply(line);
+        }
+        catch (IOException)
+        {
+            // On Linux a read after the host closed reports a reset rather than the end of the stream.
+            return null;
+        }
+    }
+
+    /// <summary>
+    /// Leaves a socket file at <paramref name="path"/> with nothing listening, as an IDE killed with SIGKILL does. .NET
+    /// removes a socket's file when the socket is disposed, so it's bound elsewhere and renamed into place first.
+    /// </summary>
+    internal static void LeaveStaleSocket(string path)
+    {
+        var bound = path + ".binding";
+        using (var socket = new Socket(AddressFamily.Unix, SocketType.Stream, ProtocolType.Unspecified))
+        {
+            socket.Bind(new UnixDomainSocketEndPoint(bound));
+            File.Move(bound, path);
+        }
+        UnixPeer.Status(path)!.Value.Kind.Should().Be(UnixPeer.FileKind.Socket, "the stale socket's file stays behind");
     }
 
     /// <summary>Reads until the other end closes, or the deadline, and says whether it closed.</summary>
@@ -313,9 +336,7 @@ public sealed class AutomationHostTests : IAsyncDisposable
             return;
         var endpoint = Endpoint(NewSession());
         UnixAutomationSocket.EnsurePrivateDirectory(directory).Should().BeTrue();
-        using (var dead = new Socket(AddressFamily.Unix, SocketType.Stream, ProtocolType.Unspecified))
-            dead.Bind(new UnixDomainSocketEndPoint(endpoint.Address));
-        UnixPeer.Status(endpoint.Address)!.Value.Kind.Should().Be(UnixPeer.FileKind.Socket, "a closed socket leaves its file");
+        LeaveStaleSocket(endpoint.Address);
 
         Start(endpoint);
 
@@ -330,8 +351,7 @@ public sealed class AutomationHostTests : IAsyncDisposable
             return;
         var endpoint = Endpoint(NewSession());
         UnixAutomationSocket.EnsurePrivateDirectory(directory).Should().BeTrue();
-        using (var dead = new Socket(AddressFamily.Unix, SocketType.Stream, ProtocolType.Unspecified))
-            dead.Bind(new UnixDomainSocketEndPoint(endpoint.Address));
+        LeaveStaleSocket(endpoint.Address);
         using var holder = Process.Start(new ProcessStartInfo("flock", ["-x", endpoint.Address + ".lock", "sleep", "60"])
             { UseShellExecute = false })!;
         var held = Stopwatch.StartNew();
@@ -342,7 +362,8 @@ public sealed class AutomationHostTests : IAsyncDisposable
             await Task.Delay(50, Cancellation);
         }
 
-        holder.Kill(); // SIGKILL
+        // SIGKILL to flock and to the sleep it runs, which inherits the locked file and would otherwise keep holding it.
+        holder.Kill(entireProcessTree: true);
         await holder.WaitForExitAsync(Cancellation);
 
         Start(endpoint);

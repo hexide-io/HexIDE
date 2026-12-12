@@ -28,6 +28,17 @@ public sealed class McpBridgeTests : IAsyncDisposable
     private (AutomationEndpoint Host, BridgeEndpoint Bridge) Endpoints(string session) =>
         (AutomationEndpoint.For(session, out _, directory)!, BridgeEndpoint.For(session, out _, directory)!);
 
+    private readonly List<string> defaultLocks = [];
+
+    /// <summary>An endpoint in the product's own socket directory, whose lock file is removed afterwards.</summary>
+    private AutomationEndpoint DefaultEndpoint(string session)
+    {
+        var endpoint = AutomationEndpoint.For(session, out var refusal) ?? throw new InvalidOperationException(refusal);
+        if (endpoint.Directory is not null)
+            defaultLocks.Add(endpoint.Address + ".lock");
+        return endpoint;
+    }
+
     private AutomationHost Start(AutomationEndpoint endpoint, IAutomationConnectionHandler? handler)
     {
         var host = AutomationHost.TryStart(endpoint, () => handler, _ => { }, out var refusal, -1)
@@ -127,7 +138,8 @@ public sealed class McpBridgeTests : IAsyncDisposable
     [Fact]
     public async Task Health_from_the_bridge_executable_names_the_IDE_or_says_none_answered()
     {
-        var (hostEndpoint, _) = Endpoints(AutomationHostTests.NewSession());
+        // The executable finds the socket where the product puts it, so this host uses the default directory too.
+        var hostEndpoint = DefaultEndpoint(AutomationHostTests.NewSession());
         Start(hostEndpoint, handler: null);
 
         var (served, output, _) = await RunBridgeAsync("--health", "--session", hostEndpoint.Session);
@@ -155,7 +167,7 @@ public sealed class McpBridgeTests : IAsyncDisposable
     [Fact(Skip = "Windows integrity levels; needs an elevated test process", SkipUnless = nameof(IsElevatedWindows))]
     public async Task A_medium_integrity_client_is_refused_by_an_elevated_IDE_and_an_elevated_one_connects()
     {
-        var (hostEndpoint, _) = Endpoints(AutomationHostTests.NewSession());
+        var hostEndpoint = DefaultEndpoint(AutomationHostTests.NewSession());
         Start(hostEndpoint, handler: null);
 
         var (elevated, _, _) = await RunBridgeAsync("--health", "--session", hostEndpoint.Session);
@@ -252,6 +264,8 @@ public sealed class McpBridgeTests : IAsyncDisposable
     {
         foreach (var host in hosts)
             await host.DisposeAsync();
+        foreach (var lockFile in defaultLocks)
+            File.Delete(lockFile);
         if (Directory.Exists(directory))
             Directory.Delete(directory, recursive: true);
     }
