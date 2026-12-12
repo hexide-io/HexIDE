@@ -61,9 +61,9 @@ back thirty:
 **Not measured:**
 - a build interrupted while it writes the exe;
 - a target that is read-only or locked by a running copy;
-- an ActiveX EXE or an OCX;
-- binary compatibility;
-- which other settings make `/make` write the `.vbp` back.
+- an ActiveX EXE or an OCX. Measured 2026-12-12, [below](#which-settings-make-make-write-the-project-file-back-and-an-activex-exes-and-a-controls-extension-2026-12-12-6680-6654-sp6). Their registration still isn't;
+- binary compatibility. A build where it holds was measured on 2026-12-12, [below](#which-settings-make-make-write-the-project-file-back-and-an-activex-exes-and-a-controls-extension-2026-12-12-6680-6654-sp6). One that breaks it wasn't;
+- which other settings make `/make` write the `.vbp` back. Measured 2026-12-12, [below](#which-settings-make-make-write-the-project-file-back-and-an-activex-exes-and-a-controls-extension-2026-12-12-6680-6654-sp6).
 
 ### A path in `ExeName32` (2026-11-25, #5622, SP6)
 
@@ -141,7 +141,8 @@ and its ProgID was then gone.
 
 **Not measured:** an ActiveX EXE's or an ActiveX control's extension with no `ExeName32`; whether VB6's Save Project As
 keeps `Name`; and whether any setting makes `/make` write back into a copy it was given, as `AutoIncrementVer=1` writes
-back into the project file.
+back into the project file. The extensions, and five settings that don't write back, were measured on 2026-12-12,
+[below](#which-settings-make-make-write-the-project-file-back-and-an-activex-exes-and-a-controls-extension-2026-12-12-6680-6654-sp6).
 
 ### Whether a rebuild of the same source changes the program's bytes (2026-12-10, #6666, SP6)
 
@@ -183,3 +184,50 @@ took about 3 s.
 Once the copies were removed, nothing named after them was left in either folder. **This `/outdir` build did write its
 log,** where the copy above, built under `/outdir` into a dot-named folder, wrote none. This folder's name had a leading
 dot too. Why the two differ isn't known.
+
+### Which settings make `/make` write the project file back, and an ActiveX EXE's and a control's extension (2026-12-12, #6680, #6654, SP6)
+
+**The question.** #749's copy of unsaved work (draft PR #6670) has `vb6.exe` build a copy of the project file. If a setting
+made `/make` write the project file back, the write would land in the copy, which is removed after the build, and be lost.
+`AutoIncrementVer=1` is the one such setting measured so far ([above](#where-make-puts-its-output-path32-outdir-a-failed-build-and-an-activex-dlls-registration-2026-11-18-4538-2503-sp6)).
+Are there others (#6680)? And with no `ExeName32`, what extension do an ActiveX EXE and an ActiveX control get (#6654)?
+
+**The probe.**
+- **The projects,** each `Q.vbp` with `Name="Q"` and no `IconForm`:
+  - a Standard EXE with `Startup="Sub Main"` and no `ExeName32` or `Path32`, which are among the defaults
+    `AutoIncrementVer=1` adds when it writes back;
+  - an ActiveX EXE (`Type=OleExe`, one `MultiUse` class) and an ActiveX control (`Type=Control`, one empty UserControl),
+    both with no `ExeName32`;
+  - an ActiveX DLL with `ExeName32="Q.dll"` and one `MultiUse` class. It was built once and copied to `ref\Q.dll`. Then it
+    was built with `CompatibleMode="1"` (project compatibility) and with `CompatibleMode="2"` (binary compatibility), each
+    with `CompatibleEXE32="ref\Q.dll"`. The class was unchanged, so compatibility held.
+- **The runs:** in Win10-B, another oracle clone of the same guest, in session 0 through PowerShell Direct, as
+  `/make "<project>" /out "<log>"`. Each project was built in place, and again under `/outdir` with a new folder, as native
+  code and then as p-code. vb6.exe's working folder was an empty folder elsewhere.
+- **What was compared:** the project file's hash before and after each build. Each `/outdir` build started from the
+  project file's original lines.
+- **Afterwards:** each DLL and OCX was unregistered with `regsvr32 /u`, and each EXE was run with `/unregserver`.
+
+| Project | `/make`, in place and under `/outdir` | The log | What the build wrote | The project file |
+|---|---|---|---|---|
+| Standard EXE, no `ExeName32` or `Path32` | succeeded | `Build of 'Q.exe' succeeded.` | `Q.exe` | unchanged |
+| ActiveX EXE, no `ExeName32` | succeeded | `Build of 'Q.exe' succeeded.` | **`Q.exe`** | unchanged |
+| ActiveX control, no `ExeName32` | succeeded | `Build of 'Q.ocx' succeeded.` | **`Q.ocx`**, `Q.exp` and `Q.lib` | unchanged |
+| ActiveX DLL, the reference build, in place | succeeded | `Build of 'Q.dll' succeeded.` | `Q.dll`, `Q.exp` and `Q.lib` | unchanged |
+| ActiveX DLL, `CompatibleMode="1"` | succeeded | `Build of 'Q.dll' succeeded.` | under `/outdir`, `Q.dll`, `Q.exp` and `Q.lib`; in place, over the reference build's files | unchanged |
+| ActiveX DLL, `CompatibleMode="2"` | succeeded | `Build of 'Q.dll' succeeded.` | the same | unchanged |
+
+Native code and p-code gave the same rows.
+
+**What it shows:**
+- **None of these makes `/make` write the project file back,** in place or under `/outdir`. That covers binary and project
+  compatibility, an ActiveX EXE, an ActiveX control, and a project missing the lines `AutoIncrementVer=1` adds. So far,
+  `AutoIncrementVer=1` is the only setting measured to write back.
+- **With no `ExeName32`, an ActiveX EXE's program is `.exe` and an ActiveX control's is `.ocx`.** A control's build also
+  writes an `.exp` and a `.lib`, as a DLL's does. Here `Name` and the project file's name were both `Q`, so these rows show
+  the extension only. [Above](#what-names-the-program-and-a-copy-of-the-project-file-beside-it-2026-12-09-6647-749-sp6), the name follows the project file.
+
+**Not measured:**
+- a build that breaks binary compatibility, where VB6 has to decide what to do about the broken interface;
+- other settings: this probe tried the five candidates #6680 named, not every line a project file can hold;
+- where an ActiveX EXE or a control registers. Registration wasn't read here, only removed.

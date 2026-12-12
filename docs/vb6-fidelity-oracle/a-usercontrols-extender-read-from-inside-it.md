@@ -1,0 +1,112 @@
+## A UserControl's Extender read from inside it, and the order of its first events (2026-12-12, #6701, #6685, `/make`, native and p-code, SP6)
+
+**The question.** [Loading an element of a UserControl array](loading-an-element-of-a-usercontrol-array.md) measured
+`Extender.Index` and `Extender.Width` from inside a UserControl. #6701 asks for the rest of what a UserControl reads
+through its `Extender`:
+- the extender's other members;
+- from which event on each one can be read;
+- what an assignment through it does.
+
+#6685 asks three things about a project UserControl inside another, when the outer one is an element of a control
+array:
+- what `Load` of a new outer element runs;
+- where the inner `Hide` comes on unload;
+- whether an event raised from the inner `Terminate` reaches the outer control.
+
+**The probe.**
+- **Build:** VB6 SP6 (VB6.EXE 6.00.9782), `/make`, native code and p-code, on a clone of the oracle VM. Each EXE ran on
+  the guest's console, started as an interactive scheduled task.
+- **`UcX`** is a UserControl with:
+  - a `Value` property that ReadProperties reads and WriteProperties writes, with a default of 0;
+  - `Public Event Changed(ByVal n As Long)`;
+  - no `Enabled` property of its own.
+- **What `UcX` logs:** in ReadProperties, Resize, Show and Hide, under `On Error Resume Next`, it logs each of these
+  members of `Extender`, or the error number it raised: `Name`, `TypeName(Extender)`, `Index`, `Left`, `Top`, `Width`,
+  `Height`, `Visible`, `Tag`, `Enabled`, `TypeName(Extender.Parent)` and `TypeName(Extender.Container)`.
+- **What else `UcX` does:**
+  - its first Show reads `Extender.NoSuch`, then assigns `Extender.Left = 777` and reads it back;
+  - its Terminate raises `Changed(99)`, logging a line before and after.
+- **`Outer`** is a UserControl holding one `UcX`, `Inner1`. `Inner1` is saved at Left 120, Top 240, Width 1200,
+  Height 900, with Tag `inner` and `Value` 42. `Outer` logs its own events, and its `Inner1_Changed` handler logs what
+  it gets.
+- **Project A's `Form1`** holds two `UcX` controls:
+  - `Badge1`, saved at Left 240, Top 360, Width 1200, Height 900, with Tag `t1` and `Value` 7;
+  - `BadgeA(2)`, an element of a control array, saved at Left 1800, Top 1500, Width 900, Height 600.
+
+  `Form_Load` logs what the form reads from `Badge1`. `Sub Main` loads the form, shows it and calls `DoEvents`. Then it
+  sets `Badge1.Width = 2000`, runs `Load BadgeA(3)` and `BadgeA(3).Visible = True`, calls `DoEvents`, and unloads the
+  form.
+- **Project B's `Form1`** holds `OuterA(0)`, an element of an array of `Outer`. `Sub Main` loads and shows the form,
+  runs `Load OuterA(1)`, sets its Top and makes it visible, calls `DoEvents`, and unloads the form.
+- **Two runs.** In run 1, Initialize read the same `Extender` members as the other events. In run 2, Initialize logged
+  only its own name. The two runs gave different orders, so the rows below say which run they come from.
+
+**Native code and p-code logged the same lines in every run.**
+
+### Reading the extender in Initialize changes the order
+
+Every `Extender` member raised **398** in Initialize. That attempt also changed the order of the events after it:
+
+| | Run 2: Initialize logs only its name | Run 1: Initialize reads `Extender` |
+|---|---|---|
+| `Badge1` and `BadgeA(2)`, at form load | Initialize, **ReadProperties, Resize** | Initialize, **Resize, ReadProperties** |
+| `Load BadgeA(3)` | Initialize, ReadProperties, Resize | Initialize, Resize, ReadProperties |
+| `OuterA(0)` at form load, holding `Inner1` | `Outer`'s Initialize; `Inner1`'s Initialize, ReadProperties and Resize; `Outer`'s ReadProperties, then Resize | `Inner1`'s Initialize, Resize and ReadProperties; then `Outer`'s Initialize line; `Outer`'s Resize, then ReadProperties |
+| `Load OuterA(1)` | the same as `OuterA(0)` at form load | the same as `OuterA(0)` at form load |
+
+In run 1, `Outer`'s Initialize read its extender before writing its log line. `Inner1`'s three events came before that
+line, so `Inner1` loaded during `Outer`'s Initialize.
+
+[Loading an element of a UserControl array](loading-an-element-of-a-usercontrol-array.md) read the extender in
+Initialize, and its order is run 1's. [A project UserControl inside another](a-usercontrol-inside-another-and-its-events.md)
+didn't, and its order is run 2's.
+
+### What the extender reads (run 2)
+
+| `Extender.` | `Badge1` at form load: ReadProperties, Resize and Show | `BadgeA(2)` at form load | `BadgeA(3)`, ReadProperties inside `Load` | `BadgeA(3)`, Resize inside `Load` | `Inner1` inside `OuterA(0)` |
+|---|---|---|---|---|---|
+| `Name` | Badge1 | BadgeA | BadgeA | BadgeA | Inner1 |
+| `TypeName(Extender)` | UcX | UcX | UcX | UcX | UcX |
+| `Index` | **343** | 2 | 3 | 3 | 343 |
+| `Left`, `Top` | 240, 360 | 1800, 1500 | **0, 0** | **777**, 1500 | 120, 240 |
+| `Width`, `Height` | 1200, 900 | 900, 600 | **0, 0** | 900, 600 | 1200, 900 |
+| `Visible` | True | True | **False** | False | True |
+| `Tag` | t1 | empty | empty | empty | inner |
+| `Enabled` | **438** | 438 | 438 | 438 | 438 |
+| `TypeName(Parent)`, `TypeName(Container)` | Form1, Form1 | Form1, Form1 | Form1, Form1 | Form1, Form1 | **Outer, Outer** |
+
+- **In Initialize, every member raised 398,** in both runs and for every control.
+- **`Extender.NoSuch`,** read in Show, raised 438.
+- **`Extender.Left = 777`,** in Show, raised nothing and read back 777 at once. After `Form1.Show` returned, the form's
+  own `Form1.Badge1.Left` read 777 too. `Inner1` took the assignment the same way.
+- **`Badge1.Width = 2000`** from `Sub Main` ran `Badge1`'s Resize, which read Width 2000.
+- **In `Form_Load`, the form read `Badge1` as Left 240, Top 360, Width 1200, Height 900, Tag `t1` and Visible False.**
+  The control's own extender had read Visible True in ReadProperties and Resize, before `Form_Load`.
+- **`BadgeA(3)`'s Resize inside `Load` read Left 777,** which was `BadgeA(2)`'s Left after its Show had set it, not its
+  saved 1800. `BadgeA(3)`'s Show, after `Visible = True`, read the same values with Visible True.
+- **In run 1,** `BadgeA(3)`'s Resize came first inside `Load`, and both it and ReadProperties read 0 for Left, Top,
+  Width and Height. At form load, both runs read the values in the first column in all three events.
+
+### A UserControl array element holding a project UserControl (#6685)
+
+- **`Load OuterA(1)`, run 2:**
+  1. `Outer`'s Initialize.
+  2. `Inner1`'s Initialize, ReadProperties and Resize. ReadProperties read `Value` 42, the `.ctl`'s saved value.
+     `Inner1` stood at Left 120, its own saved place in `Outer`. That's not the 777 that `OuterA(0)`'s `Inner1` had
+     been moved to.
+  3. `Outer`'s ReadProperties, where `Inner1.Value` read 42, then `Outer`'s Resize.
+  4. After `Visible = True` and `DoEvents`: `Inner1`'s Show, then `Outer`'s.
+- **`Outer` got ReadProperties, never InitProperties,** at form load and in `Load`. That's although `OuterA(0)` was
+  saved with no custom property, only its place and size.
+- **Unloading the form, both runs:** element by element in index order, `Outer`'s Hide, then `Outer`'s Terminate,
+  then `Inner1`'s Hide, with its extender reading Visible False, then `Inner1`'s Terminate.
+- **The raise from `Inner1`'s Terminate** ran with no error, and `Outer`'s `Inner1_Changed` didn't run. `Outer` had
+  terminated first.
+
+### Not measured
+
+- Extender reads in InitProperties: every control here was saved, so none ran it.
+- The extender's other members, such as `TabIndex`, `ToolTipText` and `HelpContextID`, and assigning `Visible` through
+  it.
+- A UserControl with an `Enabled` property of its own.
+- Three levels of nesting, and `Load` of an array element inside an outer UserControl.
