@@ -109,8 +109,8 @@ internal static partial class LabelCaptionMetrics
                 // in a 32-bit process each gives a tab another width in some processes than in others, the extent none
                 // at all (#6886). The width of the glyph GetGlyphIndicesW maps it to is the same in every process, and
                 // without kerning the rest of the text measures the same alone.
-                var tabs = text.Count(c => c == '	');
-                var rest = tabs == 0 ? text : text.Replace("	", "", StringComparison.Ordinal);
+                var tabs = text.Count(c => c == '\t');
+                var rest = tabs == 0 ? text : text.Replace("\t", "", StringComparison.Ordinal);
                 var width = 0;
                 if (rest.Length > 0)
                 {
@@ -121,7 +121,7 @@ internal static partial class LabelCaptionMetrics
                 {
                     if (tab is null)
                     {
-                        if (GetGlyphIndicesW(dc, "	", 1, out var glyph, 0) == GdiError
+                        if (GetGlyphIndicesW(dc, "\t", 1, out var glyph, 0) == GdiError
                             || !GetTextExtentPointI(dc, in glyph, 1, out var glyphExtent))
                             throw new Win32Exception();
                         tab = glyphExtent.Width;
