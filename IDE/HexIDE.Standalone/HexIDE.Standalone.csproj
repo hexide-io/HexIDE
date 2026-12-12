@@ -42,6 +42,7 @@
         <Compile Include="../HexIDE/Automation/NativeWayland.cs" Link="NativeWayland.cs" />
         <Compile Include="../HexIDE/Automation/WaylandToolTips.cs" Link="WaylandToolTips.cs" />
         <Compile Include="../HexIDE.Desktop/DisplayBackend.cs" Link="DisplayBackend.cs" />
+        <Compile Include="../HexIDE.Desktop/SkiaDefaultFont.cs" Link="SkiaDefaultFont.cs" />
         <PackageReference Include="Avalonia" />
         <PackageReference Include="Avalonia.Themes.Simple" />
         <PackageReference Include="Avalonia.Desktop" />

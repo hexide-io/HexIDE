@@ -274,9 +274,12 @@ public class Program
 
     // Avalonia configuration, don't remove; also used by visual designer.
     public static AppBuilder BuildAvaloniaApp()
+        => BuildAvaloniaApp(null);
+
+    internal static AppBuilder BuildAvaloniaApp(Func<string>? readDefaultFontFamily)
         => AppBuilder.Configure<App>()
             .UseDisplayBackend(logger: new Serilog.LoggerConfiguration()
-                .WriteTo.Sink(new ConsoleLogSink()).CreateLogger())
+                .WriteTo.Sink(new ConsoleLogSink()).CreateLogger(), readDefaultFontFamily: readDefaultFontFamily)
             .UseMessageBoxSounds()
             .LogToTrace();
             // No bundled font: the non-redistributable MS Sans Serif was removed. VB6 form text falls

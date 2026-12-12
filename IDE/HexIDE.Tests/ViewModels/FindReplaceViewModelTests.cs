@@ -711,6 +711,22 @@ public partial class FindReplaceViewModelTests
 
     [Vb6Format]
     [AvaloniaFact]
+    public async Task ProjectScope_DoesNotOpenNonMatchingFilesOrSearchTheirHeaders()
+    {
+        var project = SearchProject("P");
+        var module = SearchModule(project, "needle", "nothing");
+        var sut = ProjectFind();
+
+        await sut.FindNextAsync();
+
+        _findOpen.Should().BeEmpty();
+        _findEditors.DidNotReceive().EditCode(module);
+        await _windowManager.Received().MessageBox(Arg.Is<string>(text => text.Contains("ReadOnlyTextOnly")),
+            Arg.Any<string>(), MessageBoxButtons.Ok, MessageBoxIcon.Information);
+    }
+
+    [Vb6Format]
+    [AvaloniaFact]
     public void SearchingForAMembersName_PassesOverItsAttributeLines()
     {
         const string cls =

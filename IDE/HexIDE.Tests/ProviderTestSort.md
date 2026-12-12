@@ -55,6 +55,7 @@ A test that reaches the provider only at run time, through the application's com
 | `Infrastructure/DesignerLineMoveTests.cs` | split |
 | `Infrastructure/DesignerPagesTests.cs` | split |
 | `Infrastructure/DesignerSizeTests.cs` | split |
+| `Infrastructure/DisplayBackendTests.cs` | split |
 | `Infrastructure/ExternalRunControlTests.cs` | split |
 | `Infrastructure/FormControlsSummaryTests.cs` | split |
 | `Infrastructure/FormatSelectionTests.cs` | split |
@@ -168,7 +169,6 @@ A test that reaches the provider only at run time, through the application's com
 | `ViewModels/DesignerUndoLocalizationTests.cs` | split |
 | `ViewModels/EventStubPlacementTests.cs` | split |
 | `ViewModels/EventStubTests.cs` | split |
-| `ViewModels/FindProjectScopeTests.cs` | split |
 | `ViewModels/FindReplaceViewModelTests.cs` | split |
 | `ViewModels/FormProcedureBoxTests.cs` | split |
 | `ViewModels/GuardedFormattingTests.cs` | split |

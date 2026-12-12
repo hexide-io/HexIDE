@@ -91,7 +91,7 @@ public partial class App : Application
     public override void OnFrameworkInitializationCompleted()
     {
         // Initialise file logging before DI so ILogger<T> instances are backed by Serilog.
-        LoggingSetup.Initialise();
+        LoggingSetup.EnsureInitialised();
         LoggingSetup.ObserveCrashes();
         LoggingSetup.ForwardTrace();
 #if DEBUG

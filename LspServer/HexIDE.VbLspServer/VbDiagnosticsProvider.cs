@@ -64,10 +64,10 @@ public static class VbDiagnosticsProvider
     /// header, because it would never be shown an error there. Not a path the server answers from.
     /// </remarks>
     internal static (List<LspDiagnostic> Diagnostics, VisualBasic6Parser.StartRuleContext? Tree)
-        GetDiagnosticsAndTreeIncludingProtectedLines(string source)
+        GetDiagnosticsAndTreeIncludingProtectedLines(string source, ParseReport? report = null)
     {
         var diagnostics = new List<LspDiagnostic>();
-        var tree = ParseSource(source, diagnostics);
+        var tree = ParseSource(source, diagnostics, report);
         return (diagnostics, tree);
     }
 

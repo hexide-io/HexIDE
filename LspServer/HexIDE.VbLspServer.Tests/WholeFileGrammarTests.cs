@@ -1,5 +1,7 @@
 using System;
 using System.Collections.Generic;
+using System.Diagnostics;
+using System.Globalization;
 using System.IO;
 using System.Linq;
 using System.Text;
@@ -24,6 +26,30 @@ public class WholeFileGrammarTests
 {
     private static readonly string ReportPath =
         Path.Join(AppContext.BaseDirectory, "hexide-whole-file-grammar-lsp.txt");
+
+    /// <summary>A report line's tail: the stage that produced the whole file's tree, the parse's wall-clock time and how
+    /// it ended, tab-separated so a script can read the three columns after the line's own text.</summary>
+    internal static string ParseTiming(ParseReport parse, TimeSpan elapsed) =>
+        "\t" + parse.Prediction + "\t" + elapsed.TotalMilliseconds.ToString("0", CultureInfo.InvariantCulture) + " ms\t"
+        + parse.Outcome;
+
+    /// <summary>The report header's line of totals: how many whole files each stage answered, and the time they took.</summary>
+    internal static string ParseTotals(IReadOnlyDictionary<ParsePrediction, int> predictions, TimeSpan parseTime) =>
+        string.Join(", ", predictions.Select(p => p.Value + " by " + p.Key)) + "; whole-file parses took "
+        + parseTime.TotalMilliseconds.ToString("0", CultureInfo.InvariantCulture) + " ms in all";
+
+    [Fact]
+    public void A_report_line_ends_with_the_stage_the_time_and_the_outcome()
+    {
+        var parse = new ParseReport();
+        VbDiagnosticsProvider.GetDiagnosticsAndTreeIncludingProtectedLines("Sub A()\r\nEnd Sub\r\n", parse);
+
+        parse.Prediction.Should().Be(ParsePrediction.Sll, "the whole-file entry point fills in the report it is given");
+        ParseTiming(parse, TimeSpan.FromMilliseconds(12.4)).Should().Be("\tSll\t12 ms\tParsed");
+        ParseTotals(new SortedDictionary<ParsePrediction, int> { [ParsePrediction.Sll] = 3, [ParsePrediction.Ll] = 1 },
+                TimeSpan.FromMilliseconds(40))
+            .Should().Be("3 by Sll, 1 by Ll; whole-file parses took 40 ms in all");
+    }
 
     [Fact]
     public void ReportIsBesideTestAssembly()
@@ -154,6 +180,8 @@ public class WholeFileGrammarTests
         var preExisting = new List<string>();
         var newRepoFailures = new List<string>();
         var counts = new SortedDictionary<string, int>(StringComparer.OrdinalIgnoreCase);
+        var predictions = new SortedDictionary<ParsePrediction, int>();
+        var parseTime = TimeSpan.Zero;
         var ownedRoots = new[] { FindUpwards("demo"), FindUpwards(Path.Join("corpus", "designer")) }
             .Select(r => r!).Concat(MemberAttributeCorpus()).ToList();
 
@@ -165,12 +193,20 @@ public class WholeFileGrammarTests
             var whole = DecodeSource(File.ReadAllBytes(path));
             var prefixLines = PrefixLineCount(path, whole);
 
-            var (wholeDiagnostics, wholeTree) = VbDiagnosticsProvider.GetDiagnosticsAndTreeIncludingProtectedLines(whole);
+            // Which prediction stage answered and what the whole file's parse took go at the end of each line, so a run
+            // over a corpus can compare two builds file by file (#6212).
+            var parse = new ParseReport();
+            var started = Stopwatch.GetTimestamp();
+            var (wholeDiagnostics, wholeTree) = VbDiagnosticsProvider.GetDiagnosticsAndTreeIncludingProtectedLines(whole, parse);
+            var elapsed = Stopwatch.GetElapsedTime(started);
+            parseTime += elapsed;
+            predictions[parse.Prediction] = predictions.TryGetValue(parse.Prediction, out var seen) ? seen + 1 : 1;
+            var timing = ParseTiming(parse, elapsed);
             wholeTree.Should().NotBeNull("a null tree would make an empty diagnostic list meaningless: " + path);
 
             if (wholeDiagnostics.Count == 0)
             {
-                report.AppendLine("ok         " + path);
+                report.AppendLine("ok         " + path + timing);
                 continue;
             }
 
@@ -180,7 +216,7 @@ public class WholeFileGrammarTests
             {
                 var note = "body line " + (bodyDiagnostics[0].Range.Start.Line + 1) + ": " + bodyDiagnostics[0].Message;
                 preExisting.Add(path + "\n    " + note);
-                report.AppendLine("pre-exist  " + path + " — " + note);
+                report.AppendLine("pre-exist  " + path + " — " + note + timing);
                 if (ownedRoots.Any(r => path.StartsWith(r, StringComparison.OrdinalIgnoreCase))
                     && !KnownBodyFailures.ContainsKey(Path.GetFileName(path)))
                     newRepoFailures.Add(path + "\n    " + note);
@@ -192,12 +228,13 @@ public class WholeFileGrammarTests
             var where = line <= prefixLines ? "in the prefix" : "leaked into the body";
             blocking.Add(path + "\n    whole line " + line + " (" + where + ", prefix is " + prefixLines
                          + " lines): " + first.Message);
-            report.AppendLine("BLOCKING   " + path + " — whole line " + line + " " + where + ": " + first.Message);
+            report.AppendLine("BLOCKING   " + path + " — whole line " + line + " " + where + ": " + first.Message + timing);
         }
 
         var counted = string.Join(", ", counts.Select(c => c.Value + " " + c.Key));
         var header = files.Count + " files: " + counted + "\n"
-                     + blocking.Count + " blocking, " + preExisting.Count + " pre-existing body failures\n\n";
+                     + blocking.Count + " blocking, " + preExisting.Count + " pre-existing body failures\n"
+                     + ParseTotals(predictions, parseTime) + "\n\n";
         File.WriteAllText(ReportPath, header + report);
 
         blocking.Should().BeEmpty(
