@@ -72,9 +72,9 @@ no capability is named for it. Two deliberate divergences:
   out because stdio, named pipe and WebSocket have their own test classes and their own failure modes,
   and one 40-issue label is not a filter. **When they disagree, the spec wins for design and the label
   wins for triage** — the capability decomposition is build-guarded and will outlive these labels.
-- **`profiles` folds four capabilities**, `profiles`, `profile-catalog`, `ide-personalities` and `user-data`. That is not an oversight:
+- **`profiles` folds three capabilities**, `profiles`, `profile-catalog` and `user-data`. That is not an oversight:
   personalities, safe mode, profile directories and `--user-data-dir` are one axis, not three features,
-  and personalities is being superseded and subsumed by profiles.
+  and profiles superseded personalities, whose spec is retired (#6113).
 
 **Two areas is normal for a cross-cutting seam.** Export and redaction
 (`HexIDE.Core/Redaction/`, `HexIDE.Core/Conversations/`) are consumed by the Protocol Inspector's UI

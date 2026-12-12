@@ -209,7 +209,7 @@ contradictions still want their `## Purpose` notes, the second half of that rule
 |---|---|---|
 | `specs/theme-packs` | Resolved: disk packs are discovered without code changes or rebuilding. | [#413](https://github.com/hexide-io/HexIDE/issues/413) |
 | `specs/keymap-packs` | Resolved: user JSON packs are discovered from disk alongside the two built-in choices. | [#414](https://github.com/hexide-io/HexIDE/issues/414) |
-| `specs/ide-personalities` | Resolved in the spec. It stated a personality controls toolbar buttons. No toolbar button is gated on personality anywhere. | [#419](https://github.com/hexide-io/HexIDE/issues/419) |
+| `specs/ide-personalities` | Resolved in the spec. It stated a personality controls toolbar buttons. No toolbar button is gated on personality anywhere. The spec has since been retired and deleted (#6113). | [#419](https://github.com/hexide-io/HexIDE/issues/419) |
 | `specs/icon-system` | Resolved. A **Requirement**, not just the Purpose, says icons "SHALL be original vector geometries". They are Fluent UI System Icons — MIT, recorded in `THIRD-PARTY-NOTICES.md`, and the VB6-extracted artwork the clause was written against is gone. The licence position is sound; the word "original" is what is false. | [#420](https://github.com/hexide-io/HexIDE/issues/420) |
 | `specs/addin-system` | Resolved. Promised menu items at "a named parent location". The code has two fixed anchors and silently redirects anything else. | [#416](https://github.com/hexide-io/HexIDE/issues/416) |
 | `specs/toolbars` | Resolved. Required all four toolbars in both toggle surfaces. The toolbar band's own context flyout offers three. | [#417](https://github.com/hexide-io/HexIDE/issues/417) |
