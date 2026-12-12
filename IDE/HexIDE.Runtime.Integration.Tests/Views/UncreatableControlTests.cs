@@ -396,6 +396,80 @@ public class UncreatableControlTests
         output.Errors.Should().BeEmpty();
     }
 
+    // #6782 concerns HexIDE's carried-block reader. The lower-case OCX metadata keeps this block carried.
+    private static ProjectDefinition CarriedFlatScrollBar(string properties, string load = "", string? record = null)
+    {
+        var source = Form("Form1", "   Begin MSComCtl2.FlatScrollBar FlatScrollBar1\r\n"
+            + "      _version = 393216\r\n      Height = 375\r\n      Width = 1215\r\n"
+            + properties + "   End\r\n", $"Private Sub Form_Load()\n{load}\nEnd Sub\n");
+        var project = record is null ? Project(source) : ReadWithCompanion(source, record);
+        project.StartupForm!.UnknownChildSubtreeTexts.Should().ContainSingle().Which.Should().Contain("FlatScrollBar1");
+        return project;
+    }
+
+    private static string FlatScrollBarRefusal(string property) =>
+        $"HexIDE can't read FlatScrollBar1's {property} from the form's .frx file: {Unsupported}.";
+
+    [AvaloniaTheory]
+    [InlineData("Tag", "", "0178")]
+    [InlineData("Tag", "$", "0100000078")]
+    [InlineData("ToolTipText", "", "0178")]
+    [InlineData("ToolTipText", "$", "0100000078")]
+    public void A_carried_FlatScrollBar_refuses_a_cited_property_read(string property, string prefix, string record)
+    {
+        using var output = new RunOutput();
+        output.Start(CarriedFlatScrollBar($"      {property} = {prefix}\"Form1.frx\":0000\r\n",
+            $"Debug.Print \"started\"\nDebug.Print FlatScrollBar1.{property}\nDebug.Print \"continued\"", record));
+
+        output.Printed.Should().Equal("started");
+        output.Errors.Should().ContainSingle().Which.Should().BeOfType<NotImplementedException>()
+            .Which.Message.Should().Be(FlatScrollBarRefusal(property));
+    }
+
+    [AvaloniaTheory]
+    [InlineData("", "0178")]
+    [InlineData("$", "0100000078")]
+    public async Task A_carried_FlatScrollBar_refuses_a_cited_tooltip_on_hover(string prefix, string record)
+    {
+        using var output = new RunOutput();
+        var window = output.Start(CarriedFlatScrollBar($"      ToolTipText = {prefix}\"Form1.frx\":0000\r\n", record: record));
+        var bar = window.GetVisualDescendants().OfType<VBFlatScrollBar>().Single();
+        ToolTip.SetShowDelay(bar, 0);
+        window.MouseMove(bar.TranslatePoint(new Point(10, 10), window)!.Value);
+
+        await WaitForTipOrFault(bar, output);
+        ToolTip.GetIsOpen(bar).Should().BeFalse();
+        output.Errors.Should().ContainSingle().Which.Should().BeOfType<NotImplementedException>()
+            .Which.Message.Should().Be(FlatScrollBarRefusal("ToolTipText"));
+    }
+
+    [AvaloniaTheory]
+    [InlineData("", "0178")]
+    [InlineData("$", "0100000078")]
+    public void A_carried_FlatScrollBar_reads_new_values_after_assignment(string prefix, string record)
+    {
+        using var output = new RunOutput();
+        var window = output.Start(CarriedFlatScrollBar($"      Tag = {prefix}\"Form1.frx\":0000\r\n"
+            + $"      ToolTipText = {prefix}\"Form1.frx\":0000\r\n",
+            "FlatScrollBar1.Tag = \"x\"\nDebug.Print FlatScrollBar1.Tag\n"
+            + "FlatScrollBar1.ToolTipText = \"tip\"\nDebug.Print FlatScrollBar1.ToolTipText", record));
+
+        output.Errors.Should().BeEmpty();
+        output.Printed.Should().Equal("x", "tip");
+        window.IsVisible.Should().BeTrue();
+    }
+
+    [AvaloniaFact]
+    public void A_carried_FlatScrollBar_reads_quoted_values_as_written()
+    {
+        using var output = new RunOutput();
+        output.Start(CarriedFlatScrollBar("      Tag = \"Form1.frx\"\r\n      ToolTipText = \"A plain tip\"\r\n",
+            "Debug.Print FlatScrollBar1.Tag\nDebug.Print FlatScrollBar1.ToolTipText"));
+
+        output.Errors.Should().BeEmpty();
+        output.Printed.Should().Equal("Form1.frx", "A plain tip");
+    }
+
     private static async Task WaitForTipOrFault(Control control, RunOutput output)
     {
         var deadline = System.Diagnostics.Stopwatch.StartNew();

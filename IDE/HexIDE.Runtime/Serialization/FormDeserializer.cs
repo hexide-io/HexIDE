@@ -42,6 +42,8 @@ public class FormDeserializer
                 yield return property;
     }
 
+    internal const string UnsupportedCompanionPropertyCause = "HexIDE doesn't read this property from a record (#6731)";
+
     internal static string UnreadableCompanionMessage(string? name, string property, string cause) =>
         $"HexIDE can't read {name}'s {property} from the form's .frx file: {cause}.";
 
@@ -757,7 +759,7 @@ public class FormDeserializer
                     if (!isTextBoxText && (citation.Start != 1 || !IsSingleLineCompanionText(componentClass, propertyClass)
                         || componentClass is ComboBoxComponentClass && propertyClass == VBProperties.TextProperty
                             && HasSavedDropdownListStyle(serializedComponent, assignments, duplicatedNames.Contains("Style"))))
-                        companionRefusal = "HexIDE doesn't read this property from a record (#6731)";
+                        companionRefusal = UnsupportedCompanionPropertyCause;
                     else if (frxBlobs is null || !frxBlobs.TryGetValue(citation.Offset, out var record))
                         companionRefusal = "the .frx file has no record there (#6731)";
                     else if (TextBoxTextPersistence.Decode(record, citation.Start == 1, out companionRefusal) is { } decoded)
@@ -1406,7 +1408,7 @@ public class FormDeserializer
         return form;
     }
 
-    private static (int Start, int Length, int Offset)? WholeCompanionCitation(string? text) =>
+    internal static (int Start, int Length, int Offset)? WholeCompanionCitation(string? text) =>
         text is not null && FrxDeserializer.Citation(text) is { } citation
         && citation.Start == (text.StartsWith('$') ? 1 : 0)
         && citation.Start + citation.Length == text.Length ? citation : null;
