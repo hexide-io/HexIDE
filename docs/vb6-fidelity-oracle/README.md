@@ -929,6 +929,7 @@ added afterwards.
 - [A project UserControl inside another, and its events (2026-12-09, #6584, `/make`, native and p-code, SP6)](a-usercontrol-inside-another-and-its-events.md#a-project-usercontrol-inside-another-and-its-events-2026-12-09-6584-make-native-and-p-code-sp6)
 - [A UserControl's Extender read from inside it, and the order of its first events (2026-12-12, #6701, #6685, `/make`, native and p-code, SP6)](a-usercontrols-extender-read-from-inside-it.md#a-usercontrols-extender-read-from-inside-it-and-the-order-of-its-first-events-2026-12-12-6701-6685-make-native-and-p-code-sp6)
 - [More of the extender, and what `Load` reads from the template (runs 3 to 5, 2026-12-12, #6701, #6800)](a-usercontrols-extender-read-from-inside-it.md#more-of-the-extender-and-what-load-reads-from-the-template-runs-3-to-5-2026-12-12-6701-6800)
+- [What a UserControl's WriteProperties hands to `Load` (2026-12-12, #6848, `/make`, native and p-code, SP6)](what-a-usercontrols-writeproperties-hands-to-load.md#what-a-usercontrols-writeproperties-hands-to-load-2026-12-12-6848-make-native-and-p-code-sp6)
 - [Write # and Input # (2026-10-23, #1521)](write--and-input.md#write--and-input--2026-10-23-1521)
 - [Make Project Group (2026-10-23, #746, design-time, IDE, release build)](make-project-group.md#make-project-group-2026-10-23-746-design-time-ide-release-build)
 - [What Make Project Group's Build writes (2026-11-21, #1515, IDE, SP6)](make-project-group.md#what-make-project-groups-build-writes-2026-11-21-1515-ide-sp6)
