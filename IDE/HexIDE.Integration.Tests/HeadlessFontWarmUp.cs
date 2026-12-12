@@ -1,38 +1,21 @@
 using System;
 using System.Reflection;
 using Avalonia.Media;
-using SkiaSharp;
+using HexIDE.Startup;
 
 namespace HexIDE.Integration.Tests;
 
 internal static class HeadlessFontWarmUp
 {
-    private static readonly Lazy<string> defaultFamilyName = new(() => AgreedName(() => SKTypeface.Default.FamilyName));
+    private static readonly Lazy<string> defaultFamilyName = new(() => AgreedName(null));
 
     internal static string DefaultFamilyName => defaultFamilyName.Value;
 
-    internal static string AgreedName(Func<string> read, int attempts = 10)
+    internal static string AgreedName(Func<string>? read, int attempts = 10)
     {
-        var reads = new List<string>();
-        string? previous = null;
-        for (var attempt = 0; attempt < attempts; attempt++)
-        {
-            var name = read();
-            if (name == previous && name.Length > 0 && !name.Contains('\0') && !name.Contains('\uFFFD'))
-                return name;
-
-            reads.Add(name);
-            previous = name;
-        }
-
-        // Each read's shape, never its code units: a garbled read is decoded from freed native memory, and this
-        // message reaches public CI logs, so it describes the read rather than echoing what that memory held.
-        var shapes = reads.Select(name =>
-            $"[length {name.Length}: {name.Count(unit => unit == '\0')} NUL, {name.Count(unit => unit == '�')} U+FFFD, " +
-            $"{name.Count(unit => char.IsControl(unit) && unit != '\0')} other control]");
-        throw new InvalidOperationException(
+        return SkiaDefaultFont.AgreedName(read, out var readShapes, attempts) ?? throw new InvalidOperationException(
             "Headless font startup found no consecutive matching valid default family names (#4199, AvaloniaUI/Avalonia#23023). " +
-            $"Reads {string.Join(", ", shapes)}.");
+            $"Reads {readShapes}.");
     }
 
     internal static void Run()

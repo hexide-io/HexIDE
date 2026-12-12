@@ -1,6 +1,7 @@
 using System;
 using Avalonia;
 using Avalonia.Controls;
+using Avalonia.Media;
 using Avalonia.Wayland;
 using Serilog;
 
@@ -31,7 +32,8 @@ internal static class DisplayBackend
         }
     }
 
-    internal static AppBuilder UseDisplayBackend(this AppBuilder builder, string? argument = null, ILogger? logger = null)
+    internal static AppBuilder UseDisplayBackend(this AppBuilder builder, string? argument = null, ILogger? logger = null,
+        Func<string>? readDefaultFontFamily = null)
     {
         var selection = Select(argument, Environment.GetEnvironmentVariable("HEXIDE_PLATFORM"));
         builder.UsePlatformDetect();
@@ -42,6 +44,16 @@ internal static class DisplayBackend
             else if (selection == "wayland")
                 builder.UseWayland();
         }
+
+        // Work around AvaloniaUI/Avalonia#23023 (#6706). Remove once Avalonia's Skia backend
+        // uses a SkiaSharp release with mono/SkiaSharp#4080.
+        var defaultFamilyName = SkiaDefaultFont.AgreedName(readDefaultFontFamily, out var readShapes);
+        if (defaultFamilyName != null)
+            builder.With(new FontManagerOptions { DefaultFamilyName = defaultFamilyName });
+        else
+            (logger ?? Log.Logger).Warning(
+                "Startup found no consecutive matching valid default font family names (#6706). " +
+                "Avalonia will select the default family. Reads {ReadShapes:l}.", readShapes);
 
         return builder.AfterSetup(_ =>
         {

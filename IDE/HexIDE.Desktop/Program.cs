@@ -129,6 +129,8 @@ sealed partial class Program
         HexIDE.Static.Profile = profile;
 
         DesktopStartup.Register();
+        // The default font read can need a warning before Avalonia creates the app.
+        HexIDE.Infrastructure.LoggingSetup.Initialise();
         // The lifetime returns the code the app shut down with. Discarding it made every exit 0, including
         // the one a server that could not bind asks for (hexide-io/HexIDE#53).
         var builder = LinuxWindowIdentity.Apply(BuildAvaloniaApp(), HexIDE.IDE.Distribution.Current);
@@ -149,8 +151,7 @@ sealed partial class Program
                     : "Str.Startup.WaylandUnavailableEnvironment"), reason),
             message =>
             {
-                // Setup failed before App configured logging; open and flush the normal IDE log here.
-                HexIDE.Infrastructure.LoggingSetup.Initialise();
+                // A required Wayland backend can fail before Avalonia attaches the normal shutdown handlers.
                 Serilog.Log.Fatal("{Message:l}", message);
                 HexIDE.Infrastructure.LoggingSetup.Shutdown();
             });
@@ -253,8 +254,11 @@ sealed partial class Program
 
     // Avalonia configuration, don't remove; also used by visual designer.
     public static AppBuilder BuildAvaloniaApp()
+        => BuildAvaloniaApp(null);
+
+    internal static AppBuilder BuildAvaloniaApp(Func<string>? readDefaultFontFamily)
         => AppBuilder.Configure<App>()
-            .UseDisplayBackend(ServerOptions.Platform)
+            .UseDisplayBackend(ServerOptions.Platform, readDefaultFontFamily: readDefaultFontFamily)
             .UseMessageBoxSounds()
             .LogToTrace()
             .ConfigureFonts(manager =>

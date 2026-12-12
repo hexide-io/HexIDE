@@ -67,6 +67,12 @@ public static class LoggingSetup
         PruneOldLogs(logDir, LogFilePrefix, RetainedSessionCount);
     }
 
+    internal static void EnsureInitialised()
+    {
+        if (LoggerFactory == NullLoggerFactory.Instance)
+            Initialise();
+    }
+
     /// <summary>
     /// Builds the production file-sink configuration. Extracted so a test can drive the real shape
     /// with a small size limit instead of restating it; the defaults are the shipped values.
@@ -238,6 +244,7 @@ public static class LoggingSetup
     {
         Log.CloseAndFlush();
         (LoggerFactory as IDisposable)?.Dispose();
+        LoggerFactory = NullLoggerFactory.Instance;
     }
 
     /// <summary>
