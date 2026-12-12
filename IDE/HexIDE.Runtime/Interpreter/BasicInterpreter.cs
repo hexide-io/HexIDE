@@ -699,9 +699,14 @@ public partial class BasicInterpreter : IAntlrErrorListener<IToken>, IAntlrError
                 var dot = objectName.LastIndexOf('.');
                 var qualifier = dot < 0 ? null : objectName[..dot];
                 var name = objectName[(dot + 1)..];
-                if (ExpressionExecutor.IsCollectionType(objectName)
-                    || IsObjectTypeWithoutClass(qualifier, name, out var aliasScalar) && aliasScalar is null)
+                if (IsObjectTypeWithoutClass(qualifier, name, out var aliasScalar) || ExpressionExecutor.IsCollectionType(objectName))
                 {
+                    if (aliasScalar is { } scalarAlias)
+                    {
+                        typedFields[f.Name] = scalarAlias;
+                        fields[f.Name] = new Vb6Value(scalarAlias);
+                        continue;
+                    }
                     // Only these scalar object fields were measured in #3924 (native and p-code).
                     if ((qualifier is null || qualifier.Equals("VB", StringComparison.OrdinalIgnoreCase))
                             && (name.Equals("TextBox", StringComparison.OrdinalIgnoreCase)
