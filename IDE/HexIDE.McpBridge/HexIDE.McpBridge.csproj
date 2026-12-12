@@ -1,0 +1,26 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!--
+    The stdio MCP server a client launches to reach a running HexIDE's automation pipe (#6843). A separate console
+    executable, not a mode of the IDE's own: a bridge lives as long as its client session, and one running from the IDE's
+    bin would hold the apphost and HexIDE.Desktop.dll there, so every rebuild of the IDE would fail while it ran (MSB3027,
+    measured with an IDE running from that bin). No Avalonia and no HexIDE assembly: the endpoint and preamble code is
+    linked from HexIDE.Core, so this stays small enough to start in a fraction of a second.
+  -->
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <TargetFramework>$(DotNetVersion)</TargetFramework>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <TreatWarningsAsErrors>true</TreatWarningsAsErrors>
+    <!-- LibraryImport-generated marshalling only (UnixPeer). -->
+    <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
+    <RootNamespace>HexIDE.McpBridge</RootNamespace>
+    <PackageLicenseExpression>MIT</PackageLicenseExpression>
+  </PropertyGroup>
+  <ItemGroup>
+    <Compile Include="../HexIDE.Core/Automation/AutomationEndpoint.cs" Link="Shared/AutomationEndpoint.cs" />
+    <Compile Include="../HexIDE.Core/Automation/AutomationPreamble.cs" Link="Shared/AutomationPreamble.cs" />
+    <Compile Include="../HexIDE.Core/Automation/UnixPeer.cs" Link="Shared/UnixPeer.cs" />
+    <InternalsVisibleTo Include="HexIDE.Tests" />
+  </ItemGroup>
+</Project>

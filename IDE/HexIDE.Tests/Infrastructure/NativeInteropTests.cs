@@ -40,6 +40,8 @@ public class NativeInteropTests
     [InlineData("HexIDE.Lsp", "Transports/LaunchedServerGuard.cs", 2)]
     [InlineData("HexIDE.LspGuard", "Program.cs", 4)]
     [InlineData("HexIDE.Core", "IO/RegularFile.cs", 3)]
+    [InlineData("HexIDE.Core", "Automation/UnixPeer.cs", 5)]
+    [InlineData("HexIDE", "Automation/Pipe/WindowsAutomationPipe.cs", 7)]
     [InlineData("HexIDE.Runtime.Tests", "IrregularProjectFileTests.cs", 1)]
     public void NativeDeclarationsUseSourceGeneration(string project, string file, int count)
     {
@@ -66,6 +68,7 @@ public class NativeInteropTests
     [InlineData("HexIDE.Runtime.Tests")]
     [InlineData("HexIDE.Lsp")]
     [InlineData("HexIDE.LspGuard")]
+    [InlineData("HexIDE.McpBridge")]
     public void UnsafeCompilationIsForGeneratedCodeOnly(string project)
     {
         var folder = Path.Combine(RepoTree.Root(), "IDE", project);

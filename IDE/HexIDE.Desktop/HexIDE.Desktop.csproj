@@ -3,6 +3,10 @@
     <ProjectReference Include="../HexIDE.LspGuard/HexIDE.LspGuard.csproj"
                       ReferenceOutputAssembly="false" OutputItemType="Content"
                       CopyToOutputDirectory="PreserveNewest" />
+    <!-- The stdio bridge an MCP client launches to reach this IDE's automation (#6843), shipped beside it. -->
+    <ProjectReference Include="../HexIDE.McpBridge/HexIDE.McpBridge.csproj"
+                      ReferenceOutputAssembly="false" OutputItemType="Content"
+                      CopyToOutputDirectory="PreserveNewest" />
     <InternalsVisibleTo Include="HexIDE.Tests" />
     <InternalsVisibleTo Include="HexIDE.Integration.Tests" />
   </ItemGroup>

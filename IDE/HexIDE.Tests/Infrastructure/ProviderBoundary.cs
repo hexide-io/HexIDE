@@ -24,6 +24,8 @@ internal static class ProviderBoundary
         // hexide-pack (#5555): a command-line tool for publishers, built to an assembly of that name.
         ["HexIDE.AddinPacker.Interactive"] = ProjectKind.Tool,
         ["HexIDE.LspGuard"] = ProjectKind.Product,
+        // The stdio bridge an MCP client launches to reach the IDE's automation (#6843).
+        ["HexIDE.McpBridge"] = ProjectKind.Product,
         ["HexIDE.Office"] = ProjectKind.Product,
         ["HexIDE.Repack"] = ProjectKind.Product,
         ["HexIDE.TwinBasic"] = ProjectKind.Product,
