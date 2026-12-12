@@ -16,7 +16,6 @@ public sealed class AutomationHostTests : IAsyncDisposable
 {
     public static bool IsWindows => OperatingSystem.IsWindows();
     public static bool IsUnix => !OperatingSystem.IsWindows();
-    public static bool IsLinux => OperatingSystem.IsLinux();
 
     private readonly List<AutomationHost> hosts = [];
     private readonly ConcurrentQueue<string> log = new();
@@ -80,11 +79,12 @@ public sealed class AutomationHostTests : IAsyncDisposable
 
     /// <summary>
     /// Leaves a socket file at <paramref name="path"/> with nothing listening, as an IDE killed with SIGKILL does. .NET
-    /// removes a socket's file when the socket is disposed, so it's bound elsewhere and renamed into place first.
+    /// removes a socket's file when the socket is disposed, so it's bound elsewhere and renamed into place first. The
+    /// other name is short: macOS's per-user temporary directory leaves little of sun_path's 104 bytes to spare.
     /// </summary>
     internal static void LeaveStaleSocket(string path)
     {
-        var bound = path + ".binding";
+        var bound = Path.Join(Path.GetDirectoryName(path), "b");
         using (var socket = new Socket(AddressFamily.Unix, SocketType.Stream, ProtocolType.Unspecified))
         {
             socket.Bind(new UnixDomainSocketEndPoint(bound));
@@ -344,7 +344,7 @@ public sealed class AutomationHostTests : IAsyncDisposable
         (await AskAsync(client, AutomationPreamble.PreambleKind.Health, endpoint.Session)).Should().NotBeNull();
     }
 
-    [Fact(Skip = "Needs Linux's flock command", SkipUnless = nameof(IsLinux))]
+    [Fact(Skip = "Unix sockets only", SkipUnless = nameof(IsUnix))]
     public async Task A_holder_killed_with_SIGKILL_leaves_the_session_free_to_claim()
     {
         if (OperatingSystem.IsWindows())
@@ -352,18 +352,20 @@ public sealed class AutomationHostTests : IAsyncDisposable
         var endpoint = Endpoint(NewSession());
         UnixAutomationSocket.EnsurePrivateDirectory(directory).Should().BeTrue();
         LeaveStaleSocket(endpoint.Address);
-        using var holder = Process.Start(new ProcessStartInfo("flock", ["-x", endpoint.Address + ".lock", "sleep", "60"])
+        // Perl's flock is flock(2), the lock .NET takes for FileShare.None, and Perl ships on Linux and macOS alike, where
+        // Linux's flock command doesn't.
+        const string HoldTheLock = "use Fcntl qw(:flock); open(my $f, '>>', $ARGV[0]) or die $!; flock($f, LOCK_EX) or die $!; sleep 60";
+        using var holder = Process.Start(new ProcessStartInfo("perl", ["-e", HoldTheLock, endpoint.Address + ".lock"])
             { UseShellExecute = false })!;
         var held = Stopwatch.StartNew();
         while (AutomationHost.TryStart(endpoint, () => null, log.Enqueue, out _, -1) is { } early)
         {
             await early.DisposeAsync();
-            held.Elapsed.Should().BeLessThan(TimeSpan.FromSeconds(10), "flock should have taken the lock by now");
+            held.Elapsed.Should().BeLessThan(TimeSpan.FromSeconds(10), "Perl should have taken the lock by now");
             await Task.Delay(50, Cancellation);
         }
 
-        // SIGKILL to flock and to the sleep it runs, which inherits the locked file and would otherwise keep holding it.
-        holder.Kill(entireProcessTree: true);
+        holder.Kill(entireProcessTree: true); // SIGKILL
         await holder.WaitForExitAsync(Cancellation);
 
         Start(endpoint);
