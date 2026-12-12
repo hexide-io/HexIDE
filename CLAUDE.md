@@ -1085,18 +1085,26 @@ widening visibility to `public` just for a test. When a new test project needs r
   anything converted between DIPs and pixels can be right at 100% and wrong at 150%, and headless tests run at
   1 unless told otherwise (#2542).
 - **`DrawingContext.DrawImage(image, destRect)` samples the source's *device-independent* extent, not its pixels.** Composing a `RenderTargetBitmap` rendered at `96 * scaling` dpi into another therefore reads only the top-left `1/scaling` of it and stretches that to fill — on a 150% display, correctly placed and sized output with magnified, clipped contents inside. Use the three-argument overload with an explicit **pixel** source rect. Related: a `RenderTargetBitmap` at a DPI other than 96 is not safe either. Avalonia.Skia scales the first transform pushed after a popped clip twice there, so text a control draws after popping a clip lands outside the bitmap, and a running StatusBar's panels came out blank (#2293). To picture what the screen shows, take the compositor's snapshot (`Compositor.CreateCompositionVisualSnapshot`), as `SnapshotComposer` does. The `DrawImage` trap is invisible at 100% scaling and headlessly. The clip trap is invisible at 100% only, and `SnapshotScalingTests` reproduces it headlessly.
-- **A pump can change a test's `AsyncLocal`s, and its culture.** Avalonia runs each dispatcher job by *restoring* the `ExecutionContext` it was captured with (`ExecutionContext.Restore`, not `Run`) and leaves that context on the thread, and the headless session gives a test no context of its own, so a test also starts in whatever context the previous test's last job left. `RunJobs`, `PushFrame` and `DispatcherOperation.Wait()` on the UI thread all do this. After one, a value a test set before it reads as the last job's. A posted job captures its context when posted, and a `DispatcherTimer`'s when started or re-armed, so a repeating timer keeps its starter's. That is a flake that needs the job still queued, so it shows under load (#2029). An await taken before the pump is safe, since its continuation runs under its own context, but a pump inside a synchronous stretch carries the leaked context into that method's later awaits. Test code that reads an `AsyncLocal` after a pump should capture the context before and `ExecutionContext.Restore` it after, as `OpenDialogsTests.RunJobsKeepingContext` and `SelectVerifiedTests.RunJobsKeepingContext` do. The latter
-  has a deterministic `AsyncLocal` regression for this context loss (#1296); draining jobs alone does not
-  preserve the caller's context. With end-of-test drains temporarily added to the original class, the
-  English caller-selection test's drain changed its context to idle in 8 of 12 seeded runs; all 12
-  passed, so that measurement does not reproduce the cleanup exception or establish the link to #883.
-  `InteractClickTests` records the same trap for `CultureInfo.CurrentCulture`.
-  `CultureGuardAttribute` checks the current thread's culture and UI culture and both default thread
-  cultures after every Integration test against the host values captured at assembly startup (#2322),
-  naming the test that left them behind. Its entry check remains a backstop. This does not inspect other
-  threads or dispatcher operations that have not run yet; the actual leaker behind #2322 is still unknown.
-  xUnit restores test-body execution contexts before the exit hook, so the regression tests invoke the
-  hook while their deliberate leak is still active; setup leaks that survive to the hook fail the test.
+- **A pump can change a test's culture, but since Avalonia 12.0.5 not its `AsyncLocal`s.**
+  - **Up to 12.0.4,** a dispatcher job ran by *restoring* the `ExecutionContext` it was captured with
+    (`ExecutionContext.Restore`), and left that context on the thread. That's what #2029 and #1296 met, and why
+    `OpenDialogsTests` and `SelectVerifiedTests` have a `RunJobsKeepingContext`.
+  - **From 12.0.5, and so on 12.1.6,** a job runs through `CulturePreservingExecutionContext.Run`, which calls
+    `ExecutionContext.Run` and puts the caller's context back afterwards (`DispatcherOperation.cs:276`).
+    `RunJobs`, `PushFrame` and `DispatcherOperation.Wait()` on the UI thread all run jobs that way, and a
+    `DispatcherTimer` captures no context.
+  - **Measured on 12.1.6 (2026-12-12):** after a plain `RunJobs`, a test's `AsyncLocal` kept its value, and a value a
+    job wrote didn't reach the test. The existing helpers do no harm, and a new test doesn't need one.
+  - **The culture is the exception, by Avalonia's design** (AvaloniaUI/Avalonia#21451). A job runs under the UI
+    thread's live culture, and a culture it sets stays on the thread afterwards (`CulturePreservingExecutionContext.cs:85-87`;
+    measured in the same probe).
+    `InteractClickTests` records the same trap for `CultureInfo.CurrentCulture`.
+    `CultureGuardAttribute` checks the current thread's culture and UI culture and both default thread
+    cultures after every Integration test against the host values captured at assembly startup (#2322),
+    naming the test that left them behind. Its entry check remains a backstop. This does not inspect other
+    threads or dispatcher operations that have not run yet; the actual leaker behind #2322 is still unknown.
+    xUnit restores test-body execution contexts before the exit hook, so the regression tests invoke the
+    hook while their deliberate leak is still active; setup leaks that survive to the hook fail the test.
 - **Avalonia 12 breaking changes** (already migrated, for reference): `GotFocusEventArgs` → `FocusChangedEventArgs`; `CaptionButtons` (chrome control) removed — replaced with custom `MDICaptionButtons : TemplatedControl`; `GetVisualRoot()` → `TopLevel.GetTopLevel(this)`; `RenderOptions.SetTextRenderingMode` → `TextOptions.SetTextRenderingMode`; `RenderOptions.TextRenderingMode="Alias"` in AXAML → `TextOptions.TextRenderingMode="Alias"`; `<CompiledBinding Path="X" />` inside `MultiBinding` → `<Binding Path="X" />`.
 - **All six test projects are on xunit v3 through `xunit.v3.mtp-v2`, on Microsoft.Testing.Platform 2.5.3,**
   the SDK's native runner chosen in `global.json` ([#297](https://github.com/hexide-io/HexIDE/issues/297),
