@@ -100,13 +100,38 @@ internal static partial class LabelCaptionMetrics
             previous = SelectObject(dc, handle);
             if (previous == IntPtr.Zero || previous == new IntPtr(-1)) throw new Win32Exception();
             if (!GetTextMetricsW(dc, out var metrics)) throw new Win32Exception();
+            int? tab = null;
             double Width(string text)
             {
-                if (!GetTextExtentPoint32W(dc, text, text.Length, out var extent)) throw new Win32Exception();
+                if (text.Length == 0) return 0;
+                // VB6 measures a tab as one more character of the font, the width of the glyph it maps to (oracle page
+                // autosize-on-a-label-and-a-picturebox.md). Neither the extent nor GetCharWidth32W can be trusted for it:
+                // in a 32-bit process each gives a tab another width in some processes than in others, the extent none
+                // at all (#6886). The width of the glyph GetGlyphIndicesW maps it to is the same in every process, and
+                // without kerning the rest of the text measures the same alone.
+                var tabs = text.Count(c => c == '	');
+                var rest = tabs == 0 ? text : text.Replace("	", "", StringComparison.Ordinal);
+                var width = 0;
+                if (rest.Length > 0)
+                {
+                    if (!GetTextExtentPoint32W(dc, rest, rest.Length, out var extent)) throw new Win32Exception();
+                    width = extent.Width;
+                }
+                if (tabs > 0)
+                {
+                    if (tab is null)
+                    {
+                        if (GetGlyphIndicesW(dc, "	", 1, out var glyph, 0) == GdiError
+                            || !GetTextExtentPointI(dc, in glyph, 1, out var glyphExtent))
+                            throw new Win32Exception();
+                        tab = glyphExtent.Width;
+                    }
+                    width += tabs * tab.Value;
+                }
                 // The extent leaves out tmOverhang. Synthetic bold widens each character instead, so MS Sans
                 // Serif 8.25 bold measures Hello at 29 px with an overhang of 1, and italic at 24 px with 6.
                 // VB6 sized both to 30 px, so Layout adds the overhang once, to the widest line or word.
-                return text.Length == 0 ? 0 : extent.Width;
+                return width;
             }
             return Layout(caption, Width, metrics.Height, metrics.Overhang, wrap, oldWidth, border);
         }
@@ -141,6 +166,12 @@ internal static partial class LabelCaptionMetrics
     [LibraryImport("gdi32.dll", SetLastError = true)]
     [return: MarshalAs(UnmanagedType.Bool)]
     private static partial bool GetTextMetricsW(IntPtr dc, out Metrics metrics);
+    private const uint GdiError = 0xFFFFFFFF;
+    [LibraryImport("gdi32.dll", StringMarshalling = StringMarshalling.Utf16, SetLastError = true)]
+    private static partial uint GetGlyphIndicesW(IntPtr dc, string text, int count, out ushort glyph, uint flags);
+    [LibraryImport("gdi32.dll", SetLastError = true)]
+    [return: MarshalAs(UnmanagedType.Bool)]
+    private static partial bool GetTextExtentPointI(IntPtr dc, in ushort glyph, int count, out Extent extent);
     [LibraryImport("gdi32.dll", SetLastError = true)]
     [return: MarshalAs(UnmanagedType.Bool)]
     private static partial bool DeleteObject(IntPtr value);
