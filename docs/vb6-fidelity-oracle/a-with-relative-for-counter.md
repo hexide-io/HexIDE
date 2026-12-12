@@ -164,6 +164,31 @@ None of these built, so none of them has a header-fault row.
   property and public field are above.
 
 **Not measured:**
-- a dynamic array field, `A() As Long` after `ReDim`, and an element whose index raises;
-- a nested `With` whose inner target is an object or an element of an array of a `Type`;
+- a dynamic array field, `A() As Long` after `ReDim`, and an element whose index raises (both measured in round two, below);
+- a nested `With` whose inner target is an object or an element of an array of a `Type` (an object as the inner target,
+  and an array element of a `Type` as a single `With`'s target, were measured in round two, below);
 - the IDE's own run.
+
+### Round two: the rest of what HexIDE refused (2026-12-12, #6804, `/make`, native and p-code, SP6)
+
+The same rig, with `T` given two more fields, `Dy() As Long` and `Arr(1 To 2) As Inner`, and `Class1`'s `Public F As
+Long`. These are the shapes HexIDE still refused after #6679's fix, plus the two items listed above as not measured.
+Native code and p-code built or refused the same projects and logged the same rows.
+
+| The loop | `/make`, or what the body saw |
+|---|---|
+| `With p`, `For .A = 1 To 3`, the whole array field | Compile error: "Type mismatch" |
+| `With c`, a `New Collection`, `For .Count = 1 To 3` | Compile error: "Variable required - can't assign to this expression" |
+| `With p`, then `With .O`, a `Class1` field holding a `New Class1`, `For .F = 1 To 3`, its public field | Compile error: "Variable required - can't assign to this expression" |
+| `With p.Arr(2)`, an element of an array of a `Type`, `For .X = 1 To 3` | 1, 2 and 3, each a Long, ending at 4 |
+| `With p`, after `ReDim p.Dy(1 To 3)`, `For .Dy(2) = 1 To 3` | 1, 2 and 3, each a Long, ending at 4 |
+| `With p`, `For .A(CLng("x")) = 1 To 3`, under `On Error Resume Next` | one pass with `Err` 13 and `.A(1)` at 0, then `Err` 13 again after `Next`, and the loop ended. `.A(1)` stayed 0 |
+
+**What these rows show.**
+- **A whole array is "Type mismatch",** as fixed-length String, object and `Type` fields are.
+- **A property or public field of any object measured is "Variable required",** reached through one `With` or a nested
+  one. That covers a project class, a form, a control, and an in-box `Collection`.
+- **An element of a dynamic array, and a field of an element of an array of a `Type`, count as a plain Long does.**
+- **An element whose index raises** ran its body once and then left the loop. The `Err` after the loop suggests that
+  `Next` evaluated the index again and raised again, but the probe didn't log `Next` on its own, so that's a reading,
+  not a measurement.
