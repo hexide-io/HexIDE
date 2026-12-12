@@ -3,6 +3,7 @@ using HexIDE.Addins;
 using HexIDE.IDE;
 using HexIDE.IO;
 using HexIDE.Localization;
+using HexIDE.Runtime.Components;
 using HexIDE.Runtime.ProjectElements;
 using HexIDE.Runtime.Serialization;
 using HexIDE.Utils;
@@ -126,7 +127,8 @@ internal sealed class ContributedProjectFile(ContributedProjectType type, string
 /// companion is read too.
 /// </para>
 /// </remarks>
-internal sealed class ContributedFormFormat(ContributedProjectType type, ILocalizationService localization) : IFormFileFormat, IQuotedDesignerText
+internal sealed class ContributedFormFormat(ContributedProjectType type, ILocalizationService localization)
+    : IFormFileFormat, IQuotedDesignerText, IUnreadableDesignerProperties
 {
     /// <summary>The type whose format this is, and so the add-in that reads and writes these forms.</summary>
     internal ContributedProjectType Type => type;
@@ -188,6 +190,21 @@ internal sealed class ContributedFormFormat(ContributedProjectType type, ILocali
             ? writer.UnwritableQuotedProperties(form, fileName)
             : []);
 
+    IReadOnlyCollection<string> IUnreadableDesignerProperties.UnreadableProperties(ComponentInstance instance)
+    {
+        if (type.Withdrawn.IsCancellationRequested || type.Forms is not IUnreadableDesignerProperties reader)
+            return [];
+        try
+        {
+            var name = instance.GetPropertyOrDefault(VBProperties.NameProperty) ?? "";
+            return Ask(name, reader, format => format.UnreadableProperties(instance));
+        }
+        catch (RenderRefusal)
+        {
+            return [];
+        }
+    }
+
     public string RenderDesignerHeader(FormDefinition form, string fileName) =>
         Ask(form.Name, forms => forms.RenderDesignerHeader(form, fileName));
 
@@ -207,6 +224,11 @@ internal sealed class ContributedFormFormat(ContributedProjectType type, ILocali
             throw Refused(document, "it's no longer loaded");
         if (type.Forms is not IFormFileFormat format)
             throw Refused(document, "its project type has nothing that writes forms");
+        return Ask(document, format, ask);
+    }
+
+    private T Ask<TFormat, T>(string document, TFormat format, Func<TFormat, T> ask)
+    {
         try
         {
             return ask(format);

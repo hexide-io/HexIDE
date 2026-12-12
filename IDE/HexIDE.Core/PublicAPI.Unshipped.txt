@@ -182,6 +182,8 @@ HexIDE.IDE.IRunningProgram.ReadLockKey(HexIDE.IDE.LockKey key) -> (bool? On, Hex
 HexIDE.IDE.IRunningProgram.SetLockKey(HexIDE.IDE.LockKey key, bool? on) -> void
 HexIDE.IDE.IRunningProgram.ShownWindows(object! window) -> System.Collections.Generic.IReadOnlyList<object!>!
 HexIDE.IDE.IRunningProgram.Written -> System.Action<string!>?
+HexIDE.IDE.IUnreadableDesignerProperties
+HexIDE.IDE.IUnreadableDesignerProperties.UnreadableProperties(HexIDE.Runtime.Components.ComponentInstance! instance) -> System.Collections.Generic.IReadOnlyCollection<string!>!
 HexIDE.IDE.LockKey
 HexIDE.IDE.LockKey.CapsLock = 0 -> HexIDE.IDE.LockKey
 HexIDE.IDE.LockKey.Insert = 2 -> HexIDE.IDE.LockKey
