@@ -85,9 +85,15 @@ unless the user asked in this launch; reach limited to the user who runs the IDE
 - **The host refuses a connection from its own process.** It reads the client's process id (`GetNamedPipeClientProcessId` on
   Windows, the socket's peer credentials elsewhere). That stops an in-process add-in opening the pipe directly. It's a
   speed bump, not a boundary: an add-in can start a child process that connects.
-- **The bridge** is `HexIDE --mcp-bridge [--session <name>]`, a mode of the IDE's own executable that exits before any UI
-  starts. The IDE ships RID-specific and not single-file (`.github/workflows/publish.yml:5-30`), so a client can't count on
-  a `dotnet` host to run a separate bridge DLL. The bridge ships and is signed with the IDE.
+- **The bridge** is `HexIDE.McpBridge [--session <name>]`, a small console executable that ships beside the IDE, built and
+  signed with it as the LSP server's executable is (supervisor's decision, 2026-12-12). It has no Avalonia: it references
+  only HexIDE.Core, which has no package dependencies and already ships beside the IDE, for the endpoint, preamble and
+  peer-credential code the host uses too. It isn't a mode of the IDE's own executable, because a bridge
+  lives as long as its client's session. One running from the IDE's `bin` would hold the apphost and `HexIDE.Desktop.dll`
+  there, so every rebuild would fail while a client was connected (MSB3027, measured with an IDE running from that `bin`).
+  The dev loop runs a copy staged outside `bin`. The IDE ships RID-specific and not single-file
+  (`.github/workflows/publish.yml:5-30`), so the bridge is a self-contained apphost like the IDE's, not a DLL for a `dotnet`
+  host.
 - **The bridge owns the client's session.** It answers `initialize` itself, relays everything else, and keeps trying to
   reach the IDE. On each connection it replays the client's `initialize` to the IDE and sends the client
   `notifications/tools/list_changed`. A call that can't be delivered comes back as a tool error saying which case it is:
@@ -96,13 +102,11 @@ unless the user asked in this launch; reach limited to the user who runs the IDE
   - the pipe belongs to another user account;
   - the IDE answered but has no automation add-in.
 
-  Errors name the session, never the pipe. The pipe name carries the OS user name, and errors land in client transcripts.
+  Errors name the session, never the pipe. Errors land in client transcripts, and the pipe's name is no business of theirs.
   The bridge must treat "permission denied" on connect as a refusal, not as "nothing there". Under WSL, a squatter's socket
   left at .NET's default mode was reported as "not running" (measured below).
-- **The bridge is a GUI-subsystem executable on Windows,** as `HexIDE.Desktop` is (`OutputType` `WinExe`,
-  `IDE/HexIDE.Desktop/HexIDE.Desktop.csproj:11`). A WinExe build of the prototype bridge relayed redirected stdio correctly
-  (measured below). The alternative, a separate console apphost shipped beside the IDE as the LSP server's is, stays open if
-  a client turns out to need one.
+- **A GUI-subsystem bridge would also have worked.** A WinExe build of the prototype bridge relayed redirected stdio
+  correctly (measured below), so the separate executable is chosen for the build lock above, not for the subsystem.
 - **Names, which reveal no user name** (supervisor's review).
   - On Windows the pipe is `hexide-mcp-<hash>-<session>`. `<hash>` is a short hash of the user's SID, and `default` stands in
     when no session is set. Other local users can list `\\.\pipe\`, and user names bring character-set trouble, so the
@@ -111,27 +115,51 @@ unless the user asked in this launch; reach limited to the user who runs the IDE
     `~/.local/state/hexide/run`, created 0700. `<hash>` is a short hash of the UID. .NET's default would put it in the shared
     `/tmp` (measured below), where another user can take the name first. In a 0700 directory they can't create it at all
     (reasoned, not measured).
-  - The host refuses to start automation, loudly, in three cases. It doesn't adopt or truncate anything.
+  - The host refuses to start automation, loudly, in these cases. It doesn't adopt or truncate anything.
     - The directory already exists, but isn't owned by the user or isn't mode 0700.
     - The full socket path exceeds `sun_path`: 104 bytes on macOS, 108 on Linux. A long home directory under the
       `~/.local/state` fallback can reach it.
+    - Something other than this user's socket, or this user's lock file, is at the session's paths: a symbolic link, a
+      directory, or a file another user owns. Each path is read with `lstat`, not followed.
   - The pipe's name appears in no log line and no error. Logs go into diagnostic exports, so both name the session.
 - **The Windows pipe rejects remote clients** (supervisor's review). A named pipe accepts SMB clients unless it's created
   with `PIPE_REJECT_REMOTE_CLIENTS`. `NamedPipeServerStream` doesn't set it: a client routed through the SMB redirector,
   `\\127.0.0.1\pipe\<name>`, connected to the prototype (measured below). So the host creates the pipe itself with
   `CreateNamedPipeW` through `LibraryImport`, and wraps the handle in a `NamedPipeServerStream`. It passes
   `PIPE_REJECT_REMOTE_CLIENTS`, `FILE_FLAG_FIRST_PIPE_INSTANCE`, and a descriptor granting only the user's SID.
-- **On Linux and macOS the host checks each peer's UID** (`SO_PEERCRED`, or `getpeereid` on macOS) and closes a connection
-  from any other UID. That check sits beside the directory's 0700 mode, not in place of it.
-- **No automation in an elevated IDE** (supervisor's review). A medium-integrity process of the same user reached the pipe of
-  a server running elevated (measured below): the descriptor names the user's SID, and the pipe carries no integrity label.
-  A non-elevated program could then drive an elevated IDE, which runs code. So an opted-in launch that finds itself
-  elevated doesn't start automation, and the log and status bar say why. On Linux and macOS the same holds for an effective
-  UID of 0. A High mandatory label on the pipe is the alternative. The refusal is simpler, and easy to loosen later.
+  The pipe is owned by the token's default owner, not the user, because that's what .NET's `CurrentUserOnly` compares
+  (`WindowsIdentity.Owner`). An elevated administrator's default owner is BUILTIN\Administrators under Windows Server's
+  default policy, and a pipe owned by the user then refused its own bridge (#6887's first CI run). .NET's own servers do
+  the same. Owning the pipe gives only implicit `READ_CONTROL` and `WRITE_DAC`. When the owner is Administrators, only an
+  elevated administrator's token holds that SID enabled, another admin account's included, and such a token can already
+  take ownership of, debug or read any process on the machine, so no principal gains reach (reasoned, not measured;
+  supervisor's review). A non-elevated token's default owner is the user, so nothing changes there. The DACL granting the
+  user alone and the label at the IDE's level do the real work.
+- **On Linux and macOS the host checks each peer's UID** and closes a connection from any other UID. Linux's `SO_PEERCRED`
+  gives the UID and PID. macOS gives the UID through `LOCAL_PEERCRED` and the PID through `LOCAL_PEERPID`, both at
+  `SOL_LOCAL`; `getpeereid` gives no PID (read from the macOS SDK's `sys/un.h` on Kronos, macOS 27.2.1). That check sits
+  beside the directory's 0700 mode, not in place of it.
+- **A crashed IDE's socket is reclaimed, safely** (supervisor's decision). The session's claim is an exclusive `flock` on
+  `<name>.lock` in the private directory, held for the IDE's life. .NET takes it for `FileShare.None`, and the kernel drops
+  it when the process dies, SIGKILL included. A SIGKILLed IDE left its socket file behind, and an exclusive bind then refused
+  the next IDE as if the session were still served (measured under WSL). So the lock's holder may remove a stale entry, but
+  only a socket the user owns, never a symbolic link or any other kind of file. An IDE that can't take the lock refuses
+  loudly. If .NET's file locking is switched off (`System.IO.DisableFileLocking`), the claim can't be trusted, so the host
+  refuses rather than claiming.
+- **The pipe carries a mandatory label at the IDE's own integrity level** (supervisor's decision, 2026-12-12, replacing an
+  earlier refusal to run automation in an elevated IDE). Without a label, a medium-integrity process of the same user
+  reached the pipe of a server running elevated (measured below), and could then drive an elevated IDE, which runs code.
+  The label is no-write-up and no-read-up, so only clients at the IDE's level or above get in. Measured against a pipe
+  created this way: a High client connected; a Medium client and a client through the SMB redirector were refused. Only
+  elevated processes of the user remain, and they can already do anything, so nobody gains reach. A flat refusal would have
+  switched automation off in every team IDE on the build workstation, where every session runs elevated (TokenElevationType
+  2, the full half of a UAC split token, measured). .NET's ACL constructor asks for SeSecurityPrivilege to set the label;
+  `CreateNamedPipeW` with the label in its SDDL doesn't. On Linux and macOS no refusal is needed: the peer-UID check already
+  limits a root IDE to root clients.
 - **The preamble is bounded** (supervisor's review). The host reads it per connection, off the accept loop. It allows at most
   512 bytes, waits at most 2 s, and refuses anything that isn't a preamble it knows. So a client that holds the line
   half-written stalls only itself.
-- **Health.** `HexIDE --mcp-bridge --health [--session <name>]` sends the preamble. The host answers it itself, with its PID,
+- **Health.** `HexIDE.McpBridge --health [--session <name>]` sends the preamble. The host answers it itself, with its PID,
   its session, and whether the add-in is serving. The bridge exits 0 when the IDE answers, or 1 saying nothing answered.
   `scripts/dev-ide.ps1` uses it in place of `/health`.
 
@@ -159,6 +187,7 @@ them. The prototype is in [measurement/](measurement/). Both transports used `Mo
 | A WinExe (GUI-subsystem) bridge with redirected stdio | All eleven steps of the scripted check passed. The six-turn Claude Code run above, repeated with this build, matched turn for turn. | Not applicable. |
 | A client routed through the SMB redirector, `\\127.0.0.1\pipe\<name>`, to a `NamedPipeServerStream` | Connected. .NET doesn't set `PIPE_REJECT_REMOTE_CLIENTS`. | Not applicable. |
 | A medium-integrity client of the same user, against a pipe created by a server at High integrity | Connected. The client was started with its token's label lowered to Medium (`measurement/run-medium.ps1`). | Not measured. |
+| A second local user, logged on interactively (Medium), against the pipe as the host creates it | Refused, "Access to the path is denied", both with the label left off, so by the user-only descriptor alone, and with a High label. This user's own client connected (`measurement/second-user.ps1`, serving through `label-server.ps1` with the host's own descriptor, 2026-12-12; the throwaway account and its profile were deleted afterwards). | Not applicable: the peer-UID check covers it. |
 
 **What the table settles.**
 - **The client no longer decides it.** Claude Code 2.1.339 reconnected over HTTP by itself, where CLAUDE.md's 2026-10-12
@@ -183,11 +212,17 @@ them. The prototype is in [measurement/](measurement/). Both transports used `Mo
 - **Both, measured:** a client opened with `CurrentUserOnly` refuses a server owned by another account. That stops a squatter
   posing as the IDE (table above). The squatter can still hold the name and deny service; the per-user directory closes that
   on Linux and macOS, and on Windows the host reports the held name.
-- **Windows, measured:** a remote client through the SMB redirector, and a medium-integrity client against an elevated
-  server, both connected. Hence the remote rejection and the elevation refusal above.
-- **Open, to measure in phase 2:**
-  - macOS's `$TMPDIR` and its permissions;
-  - an interactive second user on Windows. Measured so far only with `LOCAL SERVICE`.
+- **Windows, measured:** against a plain `NamedPipeServerStream`, a remote client through the SMB redirector and a
+  medium-integrity client against an elevated server both connected. Against the pipe as the host now creates it, both were
+  refused and a High client connected. Hence the remote rejection and the label above.
+- **Measured in phase 2 (2026-12-12):**
+  - **macOS's `$TMPDIR` is per user and private:** `/var/folders/<a>/<b>/T/`, mode `drwx------`, owned by the user, on
+    both Macs (Kronos, macOS 27.2.1 on Apple silicon, and Khitomer, macOS 15.7.8 on Intel). So .NET's default socket
+    directory there, `Path.GetTempPath()`, isn't a shared one as Linux's `/tmp` is (reasoned from that, not measured with a
+    socket). The host still uses the per-user directory above on macOS, so one rule covers both. `$XDG_RUNTIME_DIR` is unset
+    on both Macs, so the host takes the `~/.local/state/hexide/run` fallback there.
+  - **An interactive second user on Windows is refused** by the descriptor alone (table above). Before this only `LOCAL
+    SERVICE`, a service logon, had been measured.
 - **Not closed, and stated plainly:** any process running as the same user can connect, as any local process can reach
   today's loopback port.
 
@@ -232,7 +267,7 @@ and gain nothing from it.
 
 | Seam in the base build | What it hands an add-in | New reach? |
 |---|---|---|
-| `--mcp-bridge` mode | Nothing. It's a client: it connects to a pipe and relays stdio. | No. |
+| `HexIDE.McpBridge` | Nothing. It's a client: it connects to a pipe and relays stdio. | No. |
 | The host's pipe listener and hand-off | Connected streams, only to the granted add-in | Not to add-ins, but see the next row. Tests: the exclusive claim; refused connections from the IDE's own process, from a remote client, and from a peer with another UID; the bounded preamble; no automation when elevated; and a stream never handed to an ungranted add-in. |
 | The pipe itself, while automation is on | To any process running as the user, including a child process an add-in starts, every tool, whatever capabilities that add-in declared | **Yes. New reach in a Release build, for the length of an opted-in launch.** Mitigations: the per-launch opt-in, the indicator, Stop, and the own-process refusal. None is a boundary. |
 | The automation grant | The automation context, only to the first-party key with id `hexide.automation`, in an opted-in launch | Yes, by design, to that one add-in only. Test: a third-party, a developer-unsigned, and a first-party package with another id are each refused. |
@@ -247,7 +282,7 @@ add-in changes nothing there.
 | #352 item | Where it lands |
 |---|---|
 | Loopback-only, with the Host and Origin checks | The pipe's equivalent of loopback-only is refusing remote clients, which the host does explicitly (§2). The add-in has no HTTP, so no port and no Host. A browser can't open a pipe, so DNS rebinding doesn't apply. `LoopbackOnly` stays for as long as Debug keeps HTTP (card `q-3658-debug-transport`). |
-| A per-launch token (authentication) | Replaced by the operating system's user check on the pipe, with a peer-UID check on Linux and macOS (§2). Other users are refused. Same-user processes aren't, as today, and an elevated IDE doesn't start automation, so a non-elevated process can't drive one. |
+| A per-launch token (authentication) | Replaced by the operating system's user check on the pipe, with a peer-UID check on Linux and macOS (§2). Other users are refused. Same-user processes aren't, as today, and the pipe's integrity label keeps a non-elevated process from driving an elevated IDE. |
 | Opt-in | Both: at install (the package is separate) and at launch (`--automation` or the setting). |
 | The session header | The session becomes part of the pipe name, so a bridge reaches only the IDE of the session it names. `SessionGuard`'s "no session on both sides" pairing maps to the `default` name. Two sessions that both set nothing still share one IDE, as today. |
 | The visible indicator | The core status-bar section and Stop (§3). |
@@ -279,4 +314,4 @@ add-in changes nothing there.
 ## Open questions
 
 1. Jen's three policy questions: cards `q-3658-optin`, `q-3658-debug-transport` and `q-3658-unsigned`.
-2. The phase 2 measurements in §2: elevation, macOS `$TMPDIR`, and a second Windows user.
+2. The phase 2 measurements in §2: macOS `$TMPDIR`, and an interactive second Windows user. Both are recorded.

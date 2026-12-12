@@ -72,13 +72,34 @@ log nor any error a client sees SHALL contain the pipe's name. Both SHALL name t
 - **WHEN** automation starts and later stops
 - **THEN** the log names the session and contains no pipe name or socket path
 
-### Requirement: Automation SHALL NOT start in an elevated IDE
-An opted-in launch that runs elevated on Windows, or with an effective UID of 0 on Linux and macOS, SHALL NOT start
-automation. The log and status bar SHALL say that automation doesn't run in an elevated IDE.
+### Requirement: The Windows automation pipe SHALL carry a mandatory label at the IDE's integrity level
+On Windows the host SHALL create the automation pipe with a mandatory integrity label at its own process's integrity level,
+with no write up and no read up, so that only a client at that level or above can open it.
 
-#### Scenario: An elevated launch opts in
-- **WHEN** HexIDE starts elevated with `--automation`
-- **THEN** no pipe is created, and the status bar says automation doesn't run in an elevated IDE
+#### Scenario: A client at the IDE's own level
+- **WHEN** a client running at the same integrity level as the IDE opens the pipe
+- **THEN** it connects
+
+#### Scenario: A medium-integrity client and an elevated IDE
+- **WHEN** a process of the same user at Medium integrity opens the pipe of an IDE running elevated
+- **THEN** the operating system refuses it
+
+#### Scenario: A client through the SMB redirector
+- **WHEN** a client opens the pipe through `\\127.0.0.1\pipe\`
+- **THEN** the connection is refused
+
+### Requirement: On Linux and macOS the host SHALL reclaim a dead IDE's socket and nothing else
+The host SHALL claim the session with an exclusive lock on a lock file beside the socket, held for the IDE's life. Holding
+it, the host SHALL remove a stale socket the user owns, and SHALL refuse to start, saying why, when a symbolic link or any
+other kind of file is at the socket or lock path.
+
+#### Scenario: An IDE killed with SIGKILL
+- **WHEN** an IDE serving a session is killed with SIGKILL, leaving its socket file, and another IDE opts in for that session
+- **THEN** the new IDE claims the session and serves it
+
+#### Scenario: A symbolic link at the socket path
+- **WHEN** a symbolic link is at the session's socket path or lock path
+- **THEN** automation doesn't start, the message names the session, and the link and its target are left untouched
 
 ### Requirement: The host SHALL bound the bridge's preamble
 The host SHALL read each connection's preamble apart from accepting new connections, SHALL accept at most 512 bytes within
@@ -93,7 +114,7 @@ The host SHALL read each connection's preamble apart from accepting new connecti
 - **THEN** the host closes the connection without handing it to the add-in
 
 ### Requirement: The bridge SHALL refuse a pipe owned by another user
-`HexIDE --mcp-bridge` SHALL open the pipe current-user-only, SHALL refuse a server owned by another account, and SHALL
+`HexIDE.McpBridge` SHALL open the pipe current-user-only, SHALL refuse a server owned by another account, and SHALL
 report that refusal, including a connect refused by file permissions, as a refusal and not as an IDE that isn't running.
 
 #### Scenario: A squatter holds the session's name
@@ -161,7 +182,7 @@ client.
 - **THEN** the client is told the tool list changed, and the new tool is listed
 
 ### Requirement: The host SHALL answer the bridge's health check
-`HexIDE --mcp-bridge --health` SHALL exit 0 and print the IDE's process id, its session, and whether the add-in is serving,
+`HexIDE.McpBridge --health` SHALL exit 0 and print the IDE's process id, its session, and whether the add-in is serving,
 when the session's IDE answers, and SHALL exit 1 saying nothing answered otherwise. The host SHALL answer this itself, so a
 launcher can wait for the IDE it started.
 
