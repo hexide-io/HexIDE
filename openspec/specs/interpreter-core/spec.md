@@ -4163,9 +4163,7 @@ name in its module SHALL follow ordinary bare-name lookup. [VB6 SP6 member measu
 
 - **WHEN** code executes a qualified `Scale` statement or member `Set … .Font = …` through an Object or Variant holding an MDI form
 - **THEN** the interpreter SHALL raise run-time error 438, following the [CallByName measurements](../../../docs/vb6-fidelity-oracle/which-of-a-forms-members-an-mdi-form-has.md#late-bound-project-l)
-- **AND** the interpreter SHALL refuse the early-bound statements, including bare `Scale` in the MDI form's module, naming [#6734](https://github.com/hexide-io/HexIDE/issues/6734), which tracks building them from [their measurements](../../../docs/vb6-fidelity-oracle/which-of-a-forms-members-an-mdi-form-has.md#early-bound-scale-set-font-drawing-and-scaleheight-on-an-mdi-form-2026-12-12-6734-make-native-and-p-code-sp6)
-
-- **AND** the interpreter SHALL report the compile error "Method or data member not found" when an early-bound statement executes, including bare `Scale` in the MDI form's module, as measured in [#6734](https://github.com/hexide-io/HexIDE/issues/6734)
+- **AND** the interpreter SHALL report the compile error "Method or data member not found" when an early-bound statement executes, including bare `Scale` in the MDI form's module, as [#6734 measured](../../../docs/vb6-fidelity-oracle/which-of-a-forms-members-an-mdi-form-has.md#early-bound-scale-set-font-drawing-and-scaleheight-on-an-mdi-form-2026-12-12-6734-make-native-and-p-code-sp6)
 - **AND** the scale and font SHALL retain their previous values
 
 #### Scenario: Assign an MDI form's ScaleWidth
