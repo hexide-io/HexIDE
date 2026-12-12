@@ -72,6 +72,31 @@ retarget, the read-only regions and the guard, and the reduction of a formatting
 LF-only designer block, which VB6 refuses. A `.bas` or `.cls` saved after a load is written with CRLF throughout, since
 the header split rejoins its lines that way. To VB6 that is the same file. The interpreter's grammar ends a line at a
 lone CR too since #1426, and the corpus's three line-ending cases carry these verdicts. The bundled server's position
-model still ends one only at `\n` (#1052). Not probed: the VB6 IDE's own
-open and save, which may rewrite a lone CR as it loads.
+model still ends one only at `\n` (#1052). Not probed here: the VB6 IDE's own
+open and save, which may rewrite a lone CR as it loads. Measured since, for a form: see the next section.
+
+### The IDE's save of a form whose code ends its lines with a lone CR or LF (2026-12-12, #6858)
+
+**The question.** What VB6's own IDE writes back when it saves such a form. HexIDE converts every line end in a
+designer file's code to CRLF as it reads it (#6858), and that stood on the LF case alone.
+
+**The probe.** Three copies of one form, our own. Each has a CRLF designer block and a code section of the five
+`Attribute` lines, `Option Explicit`, two comment lines and a module-level `Dim`, with no procedure. They differ only in
+how the code section's nine lines end: a lone CR, a lone LF, or CRLF. Opened in VB6's IDE (VB6.EXE 6.00.9782, SP6) on
+Win10-C through the agent, with the code window open, and saved with Ctrl+S. Opening the code window added an empty
+`Form_Load`, which made each file dirty.
+
+| Code lines end with | Read | Saved by VB6 |
+|---|---|---|
+| a lone CR | 538 bytes: 12 CRLF, 9 lone CR | 584 bytes, SHA-256 `3CCD6A510C73…`: 24 CRLF, no lone CR or LF |
+| a lone LF | 538 bytes: 12 CRLF, 9 lone LF | the same 584 bytes |
+| CRLF | 547 bytes: 21 CRLF | the same 584 bytes |
+
+**The rows.**
+- **VB6's IDE writes a form's code with CRLF throughout**, whatever ended its lines when it was read. The three saves
+  are byte-identical, so nothing of a lone CR or LF survives: each became one line end.
+- The empty `Form_Load` came after the module-level lines, as in the CRLF case.
+
+**In HexIDE.** #6858 converts the code's line ends to CRLF as a designer file is read, so its save of these forms writes
+CRLF too. A `.bas` or `.cls` saved from VB6's IDE wasn't probed here.
 
