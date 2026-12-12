@@ -24,10 +24,11 @@ The examples use the release executable, `HexIDE` (`HexIDE.exe` on Windows); a b
 | `--newproject` | — | Creates a Standard EXE, saves it in a unique temporary directory and skips the startup dialog. |
 | `--newproject-unsaved` | — | Creates a Standard EXE without writing project or component files and skips the startup dialog. Save Project asks where to put them. |
 | `--capture-lsp` | — | Arms the [protocol capture](lsp-client.md#reading-the-conversation) for every language-server connection before the first one is made. |
+| `--automation` | — | Lets agents drive this IDE, for this launch, through `HexIDE.McpBridge`. Works in Release. See below. |
 | `--user-data-dir` | a directory | Keeps this session's settings and other per-user files there instead of the usual place. See below. |
 | `--profile` | a name, directory, or `none` | Selects a base profile for this session; omission selects embedded `neutral`. |
 | `--server-port` | a port number | Starts the automation server on that port. **Debug builds only** — see below. |
-| `--session` | a name | Serves automation only to the agent session of that name. **Debug builds only** — see below. |
+| `--session` | a name | Names the automation session this IDE serves. In Debug builds it also ties the automation server on `--server-port` to that session. See below. |
 | `--developer-mode` | — | Turns on session developer mode. **Debug builds only** — see below. |
 | `--ansi-code-page` | a Windows code page number, such as `932` | Reads and writes VB6 sources as a machine whose ANSI code page is that one would. **Debug builds only** — see below. |
 | `--dpi-unaware` | — | Runs the IDE at scale 1 on a Windows display scaled above 100%, so a layout can be checked as a 100% display shows it. Windows only. **Debug builds only** — see below. |
@@ -39,15 +40,25 @@ The examples use the release executable, `HexIDE` (`HexIDE.exe` on Windows); a b
 
 This asymmetry is deliberate and it is easy to read the wrong way round.
 
-**`--server-port`, `--session`, `--developer-mode`, `--ansi-code-page`, `--dpi-unaware`, `--no-vb6` and `--no-provider` are inert in a release build.** The automation
+**`--server-port`, `--developer-mode`, `--ansi-code-page`, `--dpi-unaware`, `--no-vb6` and `--no-provider` are inert in a release build.** The HTTP automation
 server is compiled out entirely, and developer mode is hard-disabled, so a distributed binary opens no port
 and cannot be put into developer mode however it is launched. Nor can it be told to read files as another
-machine would: what a release reads a file as is what the machine it runs on reads it as. None of the seven
+machine would: what a release reads a file as is what the machine it runs on reads it as. None of the six
 errors; each simply does nothing.
 
 **`--capture-lsp` is not.** The protocol capture ships in release builds, because the people it is for are
 writing a language server against a HexIDE they downloaded. A flag that was inert exactly there would put
 the feature out of reach of its audience.
+
+**Nor are `--automation` and `--session`.** `--automation` is how a release build opts in to automation, and
+the only way: installing the automation add-in starts nothing. With it, the IDE claims its session's automation
+pipe, a named pipe on Windows and a Unix socket elsewhere that only the same user can open, and answers
+`HexIDE.McpBridge`, which an agent's client launches. `--session` names that session, `default` when it's
+absent; a name that isn't lower-case letters, digits, `.`, `_` and `-`, at most 64 characters, starts nothing,
+and the log says why. Without `--automation` there is no pipe. A second launch for a session that's already
+served doesn't take it over: it opens without automation, and the log says another process serves that
+session. A connection reaches the IDE's tools only through the automation add-in, and only while it holds
+the automation grant; until then the bridge is told the add-in isn't serving.
 
 ## Details worth knowing
 
@@ -126,7 +137,9 @@ talking to the other instance with nothing to say it was the wrong one. Now it s
 exits with code 3; the window may flash first, because the server starts once the window is open. To tell
 which process a client is actually reaching, `/health` reports the answering process's `pid`.
 
-**`--session` ties the automation server to one agent session.** Several agent sessions on one machine each run
+**`--session` ties automation to one agent session.** With `--automation`, in any build, it names the pipe the IDE
+claims, so a bridge started for another session finds nothing there. In a Debug build it also ties the HTTP automation
+server to that session. Several agent sessions on one machine each run
 their own IDE on their own port, and a session that reaches another's port, or a stale IDE left on its own, would
 otherwise drive that IDE with nothing in any reply to say so. Given `--session <name>`, the server serves a tool call
 only when the client names that session in its `X-HexIDE-Session` header, which the repository's `.mcp.json` sends
@@ -138,7 +151,7 @@ The status bar shows the port and the session, as `MCP :5140 · docs-pass`, so a
 apart, and hovering over it shows the build directory, the last call and any calls refused from other sessions.
 A session's name is matched as plain ASCII: Claude Code sends the header in Latin-1, and the server refuses a header
 byte outside ASCII as a malformed request, which the client counts towards dropping its tools. Like `--user-data-dir`, it refuses to start with exit code 2 when given
-nothing after it, because starting would serve every session's client, which is what it was given to prevent. It is a
+nothing after it, in any build, because starting would serve every session's client, which is what it was given to prevent. It is a
 guard against mistakes between cooperating sessions, not access control: the header is not a secret. The
 `scripts/dev-ide.ps1` launcher passes it from `HEXIDE_SESSION`; `CLAUDE.md` describes the setup under *Parallel
 sessions*.
@@ -215,7 +228,7 @@ next mark row down, which arrives as the mark sliced into bands with text betwee
 | Code | Meaning |
 |---|---|
 | 0 | HexIDE ran and closed normally, or `--help` answered. |
-| 2 | The command line was refused before anything started: `--user-data-dir` without a directory, `--session` without a name, `--server-port` without a port from 1 to 65535, `--ansi-code-page` without a code page this platform can read, or `--dpi-unaware` anywhere but Windows (the last four in Debug builds only); also malformed profile selection, a rejected bundle, or the removed personality flag. |
+| 2 | The command line was refused before anything started: `--user-data-dir` without a directory, `--session` without a name, `--server-port` without a port from 1 to 65535, `--ansi-code-page` without a code page this platform can read, or `--dpi-unaware` anywhere but Windows (the last three in Debug builds only); also malformed profile selection, a rejected bundle, or the removed personality flag. |
 | 3 | The automation server's port was already in use. Debug builds only. |
 | 4 | The automation server could not start for any other reason; the message gives the cause. Debug builds only. |
 

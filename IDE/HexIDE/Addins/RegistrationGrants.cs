@@ -43,6 +43,12 @@ internal sealed record RegistrationGrant(string OwnerId, bool Composed)
     public bool CoversLanguagePackKey(string key) => LanguagePackKeys.Any(family => Matches(family, key));
 
     /// <summary>
+    /// Whether it may be handed the host's automation connections (#6844), through
+    /// <see cref="HexIDE.Automation.Pipe.AutomationGrants"/>, and only in a launch that opted in with <c>--automation</c>.
+    /// </summary>
+    public bool Automation { get; init; }
+
+    /// <summary>
     /// Whether it may register what draws the designer's controls (#5591), which is given a place in the designer's tree.
     /// </summary>
     public bool DesignerPictures { get; init; }
@@ -135,6 +141,9 @@ internal static class RegistrationGrants
     /// <summary>The Basic provider's id, as HexIDE.Desktop composes it.</summary>
     internal const string BasicProvider = "hexide.basic";
 
+    /// <summary>The automation add-in's id (#6844, design §1).</summary>
+    internal const string AutomationAddin = "hexide.automation";
+
     internal static IReadOnlyList<RegistrationGrant> All { get; } =
     [
         // Its controls' themes (BuiltinControls/VBTimer.axaml, VBLabel.axaml and Resources.axaml), keyed on its own types,
@@ -176,12 +185,21 @@ internal static class RegistrationGrants
             ObjectBrowserLibraries = ["VBA"],
             Namespaces = ["vb."],
         },
+
+        // The automation add-in (#6844, design §1): the host's automation connections, in a launch that opted in. The
+        // package signed with the first-party key under this id holds it.
+        new(AutomationAddin, Composed: false) { Automation = true },
+#if DEBUG
+        // And a Debug build's composed copy, which needs no signing key. Never a Release build's:
+        // ReleaseAutomationGrantTests reads this file as the Release compiler does and fails if this entry survives.
+        new(AutomationAddin, Composed: true) { Automation = true },
+#endif
     ];
 
     /// <summary>The grant <paramref name="origin"/> holds, or null when it holds none.</summary>
     /// <remarks>
     /// A grant that isn't for a composed owner is held only by a package signed by the first-party key, so no other package
-    /// can name itself into one. None exists until phase 3.
+    /// can name itself into one. The automation add-in's is the first (#6844); the provider's follows in phase 3.
     /// </remarks>
     internal static RegistrationGrant? For(AddinOrigin origin) => For(origin, All);
 

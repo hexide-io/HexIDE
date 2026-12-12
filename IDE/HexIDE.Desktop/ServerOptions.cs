@@ -105,6 +105,17 @@ internal static class ServerOptions
     /// </remarks>
     public static bool CaptureLsp { get; private set; }
 
+    /// <summary>
+    /// <c>--automation</c>: claim this session's automation pipe for the launch, so agents can drive the IDE through
+    /// <c>HexIDE.McpBridge</c> (#6844; design: openspec/changes/2026-12-12-automation-as-an-addin, §3).
+    /// </summary>
+    /// <remarks>
+    /// <b>Not a debug-only flag.</b> It is the opt-in that Release automation turns on, and nothing else can: installing the
+    /// automation add-in starts nothing. A launch flag also can't be flipped by another program for a later launch, as a
+    /// setting in the user's profile could.
+    /// </remarks>
+    public static bool Automation { get; private set; }
+
     /// <summary><c>--help</c>: print the usage banner and exit without starting the IDE.</summary>
     public static bool HelpRequested { get; private set; }
 
@@ -189,6 +200,12 @@ internal static class ServerOptions
             "Record every language-server conversation from its first handshake.",
             _ => { CaptureLsp = true; return false; }),
 
+        // The opt-in for automation in every build (#6844). With it, the IDE claims its session's pipe and answers the
+        // bridge; a connection reaches the automation add-in only while that add-in holds the grant.
+        new("automation", null,
+            "Let agents drive this IDE through HexIDE.McpBridge, this launch.",
+            _ => { Automation = true; return false; }),
+
         // A value beginning `--` is another flag, not a directory: `--user-data-dir --newproject` must not
         // create a profile called --newproject. Only `--`, because `/` begins every absolute Unix path.
         new("user-data-dir", "<path>",
@@ -236,7 +253,7 @@ internal static class ServerOptions
         // A value beginning `-` or `/` is the next flag, not a name. Unlike --user-data-dir, whose value may be a Unix
         // path, a session's name never begins with `/`, and `/newproject` is a spelling this parser accepts.
         new("session", "<name>",
-            "Serve automation only to this agent session. Debug builds only.",
+            "Serve automation only to this named agent session.",
             value =>
             {
                 if (string.IsNullOrWhiteSpace(value) || value.TrimStart().StartsWith('-') || value.TrimStart().StartsWith('/'))
