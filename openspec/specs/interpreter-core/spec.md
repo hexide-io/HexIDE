@@ -4154,11 +4154,16 @@ name in its module SHALL follow ordinary bare-name lookup. [VB6 SP6 member measu
 - **THEN** the member access raises run-time error 438
 - **AND** the measured early-bound accesses report the compile error "Method or data member not found" when the statement executes
 
+#### Scenario: Execute Line, Circle or PSet on an MDI form
+
+- **WHEN** code executes a bare or qualified early-bound `Line`, `Circle` or `PSet` on an MDI form
+- **THEN** the interpreter SHALL report the compile error "Method or data member not found" before drawing, as measured in [#6734](https://github.com/hexide-io/HexIDE/issues/6734)
+
 #### Scenario: Execute Scale or Set Font on an MDI form
 
 - **WHEN** code executes a qualified `Scale` statement or member `Set … .Font = …` through an Object or Variant holding an MDI form
 - **THEN** the interpreter SHALL raise run-time error 438, following the [CallByName measurements](../../../docs/vb6-fidelity-oracle/which-of-a-forms-members-an-mdi-form-has.md#late-bound-project-l)
-- **AND** the interpreter SHALL refuse the early-bound statements, including bare `Scale` in the MDI form's module, naming [#6734](https://github.com/hexide-io/HexIDE/issues/6734), which tracks building them from [their measurements](../../../docs/vb6-fidelity-oracle/which-of-a-forms-members-an-mdi-form-has.md#early-bound-scale-set-font-drawing-and-scaleheight-on-an-mdi-form-2026-12-12-6734-make-native-and-p-code-sp6)
+- **AND** the interpreter SHALL report the compile error "Method or data member not found" when an early-bound statement executes, including bare `Scale` in the MDI form's module, as [#6734 measured](../../../docs/vb6-fidelity-oracle/which-of-a-forms-members-an-mdi-form-has.md#early-bound-scale-set-font-drawing-and-scaleheight-on-an-mdi-form-2026-12-12-6734-make-native-and-p-code-sp6)
 - **AND** the scale and font SHALL retain their previous values
 
 #### Scenario: Assign an MDI form's ScaleWidth
@@ -4166,3 +4171,9 @@ name in its module SHALL follow ordinary bare-name lookup. [VB6 SP6 member measu
 - **WHEN** the program assigns `ScaleWidth` through an `Object` holding the MDI form, directly or with `CallByName` and `VbLet`
 - **THEN** the assignment raises run-time error 383 and preserves the previous value
 - **AND** an early-bound assignment reports the restricted-function compile error when the statement executes
+
+#### Scenario: Assign an MDI form's ScaleHeight
+
+- **WHEN** the program assigns `ScaleHeight` through an `Object` or `Variant` holding the MDI form, or uses `CallByName` with `VbLet`
+- **THEN** the assignment SHALL raise run-time error 383 and preserve the previous value
+- **AND** an early-bound assignment SHALL report the restricted-function compile error when the statement executes, as measured in [#6734](https://github.com/hexide-io/HexIDE/issues/6734)
