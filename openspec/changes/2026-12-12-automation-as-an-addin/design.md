@@ -1,0 +1,205 @@
+# Design
+
+## Context
+
+See [proposal.md](proposal.md) for motivation and scope, and [the spec](specs/automation-addin/spec.md) for the contract.
+Read at `2ce709591` unless a line says otherwise.
+
+**Today's server:**
+- **Build gating:** `Server/` (27 files, about 7,400 lines, 66 tools in `HexIdeTools.cs`) is compiled only in Debug. The
+  csproj adds `Microsoft.AspNetCore.App` and `ModelContextProtocol.AspNetCore` for Debug only, and removes `Server\**`
+  otherwise (`IDE/HexIDE.Desktop/HexIDE.Desktop.csproj:42-49`). Startup reads `--server-port` under `#if DEBUG`
+  (`IDE/HexIDE.Desktop/DesktopStartup.cs:95-159`).
+- **Transport:** Kestrel on loopback only (`IDE/HexIDE.Desktop/Server/IdeServer.cs:34`), stateless (`McpTransport.cs:36-39`),
+  `/mcp` and `/health` (`IdeServer.cs:57-65`).
+- **Guards:** `LoopbackMiddleware` refuses a Host or Origin that isn't loopback on the bound port, `/health` included
+  (`Server/LoopbackMiddleware.cs:14-29`, `IDE/HexIDE.Core/Net/LoopbackOnly.cs:43-59`). `SessionGuard` refuses a
+  `tools/call` whose `X-HexIDE-Session` names another session, as a tool error, not an HTTP one
+  (`Server/SessionGuard.cs:22-66`). There is no authentication (#352).
+- **What the tools reach:** `IdeContext` (`Server/IdeContext.cs:12-40`) holds about 20 services, among them the project,
+  editor, runner, debugger, breakpoint and LSP services, the root view model, settings, localization and protocol capture.
+  The tools also use three internal HexIDE types, `NativeMenuBar`, `ProcessWindows` and `DesignerClassCalls`, through
+  `InternalsVisibleTo` (`IDE/HexIDE/HexIDE.csproj:43`).
+- **Indicator:** `AutomationServerStatus` and its status-bar section live in core HexIDE, but compiled for Debug only
+  (`IDE/HexIDE/Automation/AutomationServerStatus.cs:1`). Nothing stops the server short of shutting the IDE down.
+
+**Today's add-ins:**
+- **Loading:** each add-in gets its own collectible `AddinLoadContext`, its entry loaded by path. Private dependencies
+  come only from its verified manifest. `HexIDE*`, `Avalonia*` and `System*` always come from the host
+  (`IDE/HexIDE/Addins/AddinLoadContext.cs:59-135`).
+- **First-party status is the key, not the id** (`IDE/HexIDE.Core/Addins/PackageVerification.cs:205`). A first-party
+  add-in skips the consent prompt (`IDE/HexIDE/Addins/AddinRegistry.cs:245-252`), may use a `hexide.*` id (`:194-203`), and
+  alone receives `ServerChatTools` (`AddinOwnedHost.cs:34-37`).
+- **Grants:** `RegistrationGrants` gives a grant to a non-composed owner only when it's first-party, not
+  developer-unsigned, and its id matches (`RegistrationGrants.cs:186-192`). The one grant today is the composed
+  `hexide.basic`'s, and #3411 phase 3 moves it to a first-party signature.
+
+## Goals / Non-Goals
+
+**Goals:** a released IDE an agent can drive without building from source; one IDE binary for everyone; nothing listening
+unless the user asked in this launch; reach limited to the user who runs the IDE; the same code in Debug and Release.
+
+**Non-goals:**
+- a stable public automation API;
+- remote or multi-user access;
+- a sandbox for add-ins. Add-ins run in-process with the user's privileges, and once loaded this one is as powerful as
+  built-in code;
+- redesigning any tool. They move as they are.
+
+## Decisions
+
+### 1. The facade: a lockstep first-party add-in behind a host grant (Proposed)
+
+- **One add-in, id `hexide.automation`,** built from today's `Server/` code into `HexIDE.Automation`. It references
+  `HexIDE.Core` and `HexIDE`, keeps `InternalsVisibleTo` for its three internal types, and carries `ModelContextProtocol.Core`
+  privately.
+- **No compatibility promise.** Its manifest names the exact IDE version it was built with, and a different version refuses
+  to load, naming both versions. Only what a second consumer needs is ever stabilised.
+- **The host hands over the automation context through a grant,** modelled on `RegistrationGrants`. The context is today's
+  `IdeContext`, and the grant is deny-by-default and keyed to the first-party key plus the id `hexide.automation`. It's issued
+  only in a launch that opted in, and revoked by Stop. A third-party or developer-unsigned package asking for it is refused
+  and logged.
+- **What the grant does and doesn't secure.** `InternalsVisibleTo` names an assembly, and an assembly's name can be copied,
+  so it's a compile-time convenience, not a boundary. Any in-process add-in can already reach the IDE's internals by
+  reflection. The grant keeps the curated host surface honest: no add-in gets the automation context through the API unless
+  it's the signed first-party automation add-in in an opted-in launch. The boundary that keeps other code out is the
+  signature check at load.
+- **No `Microsoft.Extensions` type crosses the seam.** The add-in's private copy of `Microsoft.Extensions.Logging.Abstractions`
+  isn't the host's, so it logs through the host's own logging entry point.
+
+### 2. The transport: a current-user pipe and a stdio bridge (Proposed, measured)
+
+**Shape:**
+- **The server** listens on a named pipe on Windows, and on a Unix domain socket elsewhere, with
+  `PipeOptions.CurrentUserOnly` on both ends. It runs `ModelContextProtocol.Core`'s `StreamServerTransport` over each
+  connection. Several clients may connect at once.
+- **The bridge** is `HexIDE --mcp-bridge [--session <name>]`, a mode of the IDE's own executable that exits before any UI
+  starts. The IDE ships RID-specific and not single-file (`.github/workflows/publish.yml:5-30`), so a client can't count on
+  a `dotnet` host to run a separate bridge DLL. The bridge ships and is signed with the IDE.
+- **The bridge owns the client's session.** It answers `initialize` itself, relays everything else, and keeps trying to
+  reach the IDE. On each connection it replays the client's `initialize` to the IDE and sends the client
+  `notifications/tools/list_changed`. A call that finds no IDE, or loses it mid-call, comes back as a tool error saying
+  which.
+- **Names.**
+  - On Windows the pipe is `hexide-mcp-<user>-<session>`, with `default` when no session is set.
+  - On Linux and macOS the socket is an absolute path in a per-user directory: `$XDG_RUNTIME_DIR/hexide`, falling back to
+    `~/.local/state/hexide/run`, created 0700. .NET's default would put it in the shared `/tmp` (measured below), where
+    another user could take the name first.
+- **Health.** `HexIDE --mcp-bridge --health [--session <name>]` asks the IDE for its PID and session and exits 0, or exits 1
+  saying nothing answered. `scripts/dev-ide.ps1` uses it in place of `/health`.
+
+**Measured** on Windows, 2026-12-12, with Claude Code 2.1.339 as the client (`claude -p` with a scratch `--mcp-config` and
+`--strict-mcp-config`). One client process was driven through six turns while the server was stopped and restarted between
+them. The prototype is in [measurement/](measurement/). Both transports used `ModelContextProtocol` 2.4.0.
+
+| Case | Loopback HTTP, stateless (today) | Pipe and bridge (proposed) |
+|---|---|---|
+| Client starts with the server down | Status "failed". After the server started, the next turn found its tools and the call worked, with no `/mcp`. | Connected, no tools. Next turn: tools listed and the call worked. |
+| Server restarted with one tool added | The added tool didn't appear on the next turn. | The added tool appeared on the next turn and answered. |
+| Three calls with the server down | `ECONNREFUSED` twice, then "MCP server is not connected". The calls went out in parallel. | Each one: "HexIDE isn't running: nothing answered on pipe … within 5 s", as a tool error. |
+| Next turn after the server came back | Worked, with no `/mcp`. The added tool now appeared. | Worked. |
+| A 90 KB PNG returned inline | Delivered and described. | Delivered and described. |
+| Server exits 1.5 s into a call | Not run. mcp-gaps entry 10 records a 120 s hang, then "Unable to connect". | Error after 1.55 s: "HexIDE closed the connection while 'tools/call' was running". Measured without Claude Code, by a script playing the client. |
+
+**What the table settles.**
+- **The client no longer decides it.** Claude Code 2.1.339 reconnected over HTTP by itself where 2.1.296 needed `/mcp`
+  (CLAUDE.md's 2026-10-12 notes). Those notes, and the gaps `three-tool-calls-while-the-ide-is-down-drop-the-tools-until.md`
+  and `mcp-tools-do-not-re-attach-to-a-resumed-session-while-the.md`, should be re-measured and narrowed in phase 4.
+- **The decisive point is packaging.** An add-in can't carry ASP.NET Core.
+- **The bridge also helps.** It announces an added tool, says why a call failed, and reports a crash mid-call promptly. Those
+  answers come from our code, not the client's, so they hold for every client. That narrows mcp-gaps entry 10 (a crashed IDE
+  looks like a slow call) and CLAUDE.md's note that a tool added by a rebuild needs `/mcp`. Whether a tool whose schema the
+  client has already loaded reads fresh after the announcement was not measured.
+
+**Pipe security, per OS:**
+- **Windows, measured:** the pipe's descriptor was `O:<user>G:<user>D:(A;;0x1f019f;;;<user>)`. Only the current user's SID
+  has an entry, with no SYSTEM or Administrators entry.
+- **Linux, measured under WSL:** the socket was `/tmp/CoreFxPipe_<name>`, mode `srw-------` and owned by the user, inside the
+  world-writable, sticky `/tmp`. Hence the per-user directory above.
+- **Both, from .NET's documentation, not measured:** a client opened with `CurrentUserOnly` checks that the server belongs to
+  the same user. That's what stops another user's process squatting the name.
+- **Open, to measure in phase 2:**
+  - a client at medium integrity reaching an IDE run elevated. This machine's sessions run at High integrity, measured;
+  - macOS's `$TMPDIR` and its permissions;
+  - a second user account on Windows, refused.
+- **Not closed, and stated plainly:** any process running as the same user can connect, as any local process can reach
+  today's loopback port.
+
+### 3. Consent and lifecycle (Proposed; the policy choices are Jen's)
+
+- **Installing doesn't start anything.** The add-in loads, as a first-party add-in does without a prompt, but its server
+  starts only in a launch that opts in.
+- **Opting in:** `--automation` on the command line, or a setting, "Start automation when HexIDE starts", off by default.
+  Both are proposed (card `q-3658-optin`). `--session <name>` keeps its meaning and selects the pipe name.
+- **Indicator and Stop.** `AutomationServerStatus` and its section leave `#if DEBUG`. Stop is a core command that revokes the
+  grant and closes the listener, and works even if the add-in's own UI fails. It stays stopped until the next opted-in
+  launch.
+- **Without the add-in,** `--automation` starts nothing, and the IDE says so in its log and the status bar, naming the
+  missing add-in.
+
+### 4. Packaging and signing (Decided by Jen 11-10 for signing and publication; the rest Proposed)
+
+- **Signed with the first-party key,** as `com.hexide.aichat` is. The id is under the reserved `hexide.` namespace, which only
+  first-party packages may use.
+- **Capabilities:** it declares `project.read`, `project.write`, `program.run` and `ui.contribute`. Its reach goes beyond
+  those, through the grant, which is why the grant is first-party only.
+- **Published as a separate package** beside the IDE downloads, never behind the main download button, with #352's sentence
+  beside the link: it accepts commands from programs on this computer, and those commands can write files and run code.
+- **Release builds of the IDE carry no server.** They carry the four seams in §6 and nothing that listens.
+- **Debug** references the add-in project and composes it in-process, granted by composed origin, as
+  `RegistrationGrants` composes `hexide.basic` today. So keyless builds, CI, Codex lanes and outside contributors keep a
+  working server with no signing key. The tests that compile against `Server/` reference the add-in project instead.
+
+### 5. The Command Palette (#3301)
+
+Not a prerequisite. A command registry would serve the palette and the add-in's menu tool, but most tools are UI automation
+and gain nothing from it.
+
+### 6. The capability test: what the base build gains
+
+| Seam in the base build | What it hands an add-in | New reach? |
+|---|---|---|
+| `--mcp-bridge` mode | Nothing. It's a client: it connects to a pipe and relays stdio. | No. |
+| The automation grant | The automation context, only to the first-party key with id `hexide.automation`, in an opted-in launch | Yes, by design, to that one add-in only. Test: a third-party, a developer-unsigned, and a first-party package with another id are each refused. |
+| Indicator and Stop | Nothing. Core UI. | No. |
+| `--automation` and its setting | Nothing. They decide whether the grant may be issued. | No. |
+
+**White-label (#3421):** the server keeps HexIDE's identity and tool descriptions under a brand manifest, as today. The
+add-in changes nothing there.
+
+### 7. #352's security list, item by item
+
+| #352 item | Where it lands |
+|---|---|
+| Loopback-only, with the Host and Origin checks | The add-in has no HTTP, so no port and no Host. A browser can't open a pipe, so DNS rebinding doesn't apply. `LoopbackOnly` stays for as long as Debug keeps HTTP (card `q-3658-debug-transport`). |
+| A per-launch token (authentication) | Replaced by the operating system's user check on the pipe (§2). Other users are refused. Same-user processes aren't, as today. |
+| Opt-in | Both: at install (the package is separate) and at launch (`--automation` or the setting). |
+| The session header | The session becomes part of the pipe name, so a bridge reaches only the IDE of the session it names. `SessionGuard`'s "no session on both sides" pairing maps to the `default` name. Two sessions that both set nothing still share one IDE, as today. |
+| The visible indicator | The core status-bar section and Stop (§3). |
+| Signing | The first-party key (§4). |
+| The download-page sentence | Beside the package's link (§4). |
+
+### 8. The provider and the runner
+
+- **The debugger tools reach `HexIDE.Runtime.Debugging.IDebugController`** through `IdeContext`. That belongs to the Basic
+  provider's run engine (#3411). The add-in reaches the run engine only through the IDE's runner service. With no run engine,
+  those tools answer as `NoRunEngine` does today.
+- **The add-in references `HexIDE.Runtime` only where the moved tools already do.** It adds no row to #5388's list, and
+  phase 3 is sequenced after #3411 phase 3.
+- **#6805's runner process** will draw running forms in another process. The automation tools then forward to it. The
+  constraints are recorded for that design, and they don't change this one.
+
+## Risks / Trade-offs
+
+- **A second process per client.** The bridge is idle except when relaying. Its startup must exit before any UI loads.
+- **The bridge answers `initialize` itself**, so the protocol version it accepts must be one the add-in's SDK supports. It
+  logs a mismatch when it replays the handshake.
+- **The pipe permits any same-user process.** That's no worse than today's loopback port, which permits every local
+  process, but a hostile program running as the user can drive the IDE while automation is on. The opt-in, the indicator
+  and Stop are the mitigations.
+- **Lockstep versions** mean every IDE release ships a matching add-in. The release workflow builds both.
+
+## Open questions
+
+1. Jen's three policy questions: cards `q-3658-optin`, `q-3658-debug-transport` and `q-3658-unsigned`.
+2. The phase 2 measurements in §2: elevation, macOS `$TMPDIR`, and a second Windows user.
