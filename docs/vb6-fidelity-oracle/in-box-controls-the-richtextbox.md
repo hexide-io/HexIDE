@@ -366,6 +366,8 @@ DisableNoScroll, MaxLength, BulletIndent, Appearance, RightMargin, AutoVerbMenu,
 OLEDropMode, TextRTF, the Font block
 ```
 
+**Measured since:** `FileName` comes just before `TextRTF`; see [where VB6 writes a RichTextBox's FileName](where-vb6-writes-a-richtextboxs-filename-a-statusbars-mousepointer-and-a-pictureboxs-visible.md#where-vb6-writes-a-richtextboxs-filename-a-statusbars-mousepointer-font-and-oledropmode-and-a-pictureboxs-visible-2026-12-12-6860-6861-6862-ide-sp6).
+
 - **Enabled and TextRTF are always written,** Enabled even at its default, True. The rest are written only when off
   their defaults. There is no `Text` line.
   - **Corrected 2026-12-09 (#6582):** not `Enabled` on every save. VB6 writes `Enabled = -1 'True` for a box read
