@@ -27,8 +27,8 @@ public interface IVbDisplay
 /// <item><c>ActiveForm</c> is the form last activated, and Nothing, with no error, when no form is. <c>ActiveControl</c> is
 /// that form's control with the focus, and Nothing when there is none or no form is active.</item>
 /// <item><c>FontCount</c> is an Integer and <c>Fonts(i)</c> a String, "" where <c>i</c> is past either end, the index
-/// converted as an Integer: rounded to even, 40000 is 6, "abc" 13 and Null 94. The order is the platform's, not
-/// Windows'.</item>
+/// converted as an Integer: rounded to even, 40000 is 6, "abc" 13 and Null 94. The order is GDI's on Windows (#6818)
+/// and the platform font manager's elsewhere.</item>
 /// <item>Writing a member VB6 does not let a program write is 382, naming it ("'Width' property cannot be set at run time"),
 /// and the two TwipsPerPixel members are 383 ("... property is read-only"), as through an Object. Early-bound, VB6 refuses
 /// the write at compile time instead ("Can't assign to read-only property"); here it is refused as the statement runs.</item>
