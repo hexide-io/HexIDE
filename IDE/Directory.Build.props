@@ -38,8 +38,18 @@
          System.Threading.DefaultStackSize is the size the runtime gives every thread created without one, the thread
          pool's included (GetDefaultStackSizeSetting in coreclr's threads.cpp). Keep it equal to UiThread.StackBytes:
          TestThreadStackTests measures it on a pool thread and on the headless dispatcher, on every OS, and fails if
-         this stops reaching them. -->
+         this stops reaching them.
+
+         A 32-bit test host gets 16 MiB instead (#6878). It has 2 GiB of address space, and every thread reserves its
+         stack in full. At 64 MiB, a 36-core machine's host ran out of it creating pool threads, before its first test,
+         and with 16 MiB the same host ran its tests with about 1 GiB still free. 32-bit tests therefore run programs on less stack than the
+         32-bit runner's UI thread gives them, which can only make a test stricter. The architecture is the app host's:
+         the runtime identifier when one is set, and the SDK's own otherwise, as an x86 SDK builds an x86 host. -->
+    <PropertyGroup>
+        <HexIdeTestHostX86 Condition="'$(PlatformTarget)' == 'x86' or $(RuntimeIdentifier.EndsWith('-x86')) or ('$(RuntimeIdentifier)' == '' and $(NETCoreSdkRuntimeIdentifier.EndsWith('-x86')))">true</HexIdeTestHostX86>
+    </PropertyGroup>
     <ItemGroup Condition="$(MSBuildProjectName.EndsWith('.Tests'))">
-        <RuntimeHostConfigurationOption Include="System.Threading.DefaultStackSize" Value="0x4000000" />
+        <RuntimeHostConfigurationOption Include="System.Threading.DefaultStackSize" Value="0x4000000" Condition="'$(HexIdeTestHostX86)' != 'true'" />
+        <RuntimeHostConfigurationOption Include="System.Threading.DefaultStackSize" Value="0x1000000" Condition="'$(HexIdeTestHostX86)' == 'true'" />
     </ItemGroup>
 </Project>

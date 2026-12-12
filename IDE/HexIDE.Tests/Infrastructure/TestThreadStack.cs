@@ -16,8 +16,17 @@ internal static class TestThreadStack
 {
     private const int Step = 16 * 1024;
 
-    /// <summary>The least the test projects' threads may have: the IDE's UI thread, less 2 MiB for what's left out.</summary>
-    public const long ProductBytes = UiThread.StackBytes - 2L * 1024 * 1024;
+    /// <summary>
+    /// The stack <c>IDE/Directory.Build.props</c> gives a 32-bit test host's threads, which can't each reserve the UI
+    /// thread's 64 MiB in 2 GiB of address space (#6878).
+    /// </summary>
+    public const long ThirtyTwoBitBytes = 16L * 1024 * 1024;
+
+    /// <summary>
+    /// The least the test projects' threads may have, less 2 MiB for what's left out: the IDE's UI thread, or in a
+    /// 32-bit process <see cref="ThirtyTwoBitBytes"/>.
+    /// </summary>
+    public static long ProductBytes => (Environment.Is64BitProcess ? UiThread.StackBytes : ThirtyTwoBitBytes) - 2L * 1024 * 1024;
 
     public static long UsableBytes() => (long)Levels(0) * Step;
 
@@ -37,6 +46,7 @@ internal static class TestThreadStack
 /// The test projects give every thread the IDE's UI-thread stack, through <c>System.Threading.DefaultStackSize</c> in
 /// <c>IDE/Directory.Build.props</c> (#6034). Without it a pool thread had 1.5 MiB on Windows and 8 MiB on Linux, and a
 /// program that runs in the IDE raised Error 28 in a Windows test alone. This fails if the setting stops reaching them.
+/// In a 32-bit process the setting is 16 MiB, so this checks for that instead (#6878).
 /// </summary>
 public class TestThreadStackTests
 {
