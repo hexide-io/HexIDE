@@ -43,5 +43,19 @@ loaded element starts hidden?
 **Not measured:**
 - **`Unload Uc(1)` on its own.**
 - **A loaded element whose template has no saved custom property,** to see whether ReadProperties still runs or
-  InitProperties does.
+  InitProperties does. Measured on 2026-12-12 for a UserControl array element: ReadProperties still ran, in
+  [A UserControl's Extender read from inside it](a-usercontrols-extender-read-from-inside-it.md#a-usercontrols-extender-read-from-inside-it-and-the-order-of-its-first-events-2026-12-12-6701-6685-make-native-and-p-code-sp6).
 - **The VB6 IDE's run, rather than a built program.**
+
+### A correction: this order comes from reading the extender in Initialize (2026-12-12, #6701)
+
+This page's UserControl logged `Extender.Index` and `Extender.Width` from Initialize, where both raise 398 (the dashes
+above). That attempt changes the order of the events after it. #6701 ran the same `Load` with a UserControl whose
+Initialize logs only its own name. Then VB6 ran **Initialize, ReadProperties, Resize**, at form load and inside `Load`
+alike:
+- **Inside `Load`,** ReadProperties read 0 for the extender's Left, Top, Width and Height, and Visible False.
+- **The Resize after it** read the template's Left, Top, Width and Height as they stood then.
+
+With Initialize reading the extender, it gave this page's order: Resize first, inside `Load` with the Width at 0. So the
+rows above stand as measured, for a UserControl that reads its extender in Initialize. The rows of both runs are in
+[A UserControl's Extender read from inside it](a-usercontrols-extender-read-from-inside-it.md#a-usercontrols-extender-read-from-inside-it-and-the-order-of-its-first-events-2026-12-12-6701-6685-make-native-and-p-code-sp6).

@@ -67,6 +67,7 @@ its own ReadProperties on, which is earlier than a form's `Form_Load`.
 
 - A raise in the inner control's InitProperties. Both instances were saved, so neither ran it.
 - A raise from the outer control's Initialize, which comes before its inner controls load.
-- A raise in Terminate.
+- A raise in Terminate. Measured on 2026-12-12: an outer control terminates before its inner one, so a raise from the
+  inner Terminate doesn't reach it. See [A UserControl's Extender read from inside it](a-usercontrols-extender-read-from-inside-it.md#a-usercontrols-extender-read-from-inside-it-and-the-order-of-its-first-events-2026-12-12-6701-6685-make-native-and-p-code-sp6).
 - An MDI form's own controls (#5313).
 - Three levels of nesting.
