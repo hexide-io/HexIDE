@@ -28,11 +28,22 @@ public class AnimationRuntimeTests
         Attribute VB_Name = "Form1"
         """;
 
-    private static async Task<string[]> Run(string code)
+    private static async Task<string[]> Run(string code, Action<VBAnimation>? captureAnimation = null)
     {
-        var (_, _, ctx, env) = ContainerRuntimeHarness.Spawn(Form);
-        var printed = await ContainerRuntimeHarness.Run(ctx, env, "On Error Resume Next\n" + code);
-        return printed.Select(v => Convert.ToString(v.Value, CultureInfo.InvariantCulture) ?? "").ToArray();
+        var (_, canvas, ctx, env) = ContainerRuntimeHarness.Spawn(Form);
+        var animation = (VBAnimation)ContainerRuntimeHarness.Child(canvas, "Animation1");
+        captureAnimation?.Invoke(animation);
+        try
+        {
+            var printed = await ContainerRuntimeHarness.Run(ctx, env, "On Error Resume Next\n" + code);
+            return printed.Select(v => Convert.ToString(v.Value, CultureInfo.InvariantCulture) ?? "").ToArray();
+        }
+        finally
+        {
+            // Close cancels the seek, but its landing still posts to the dispatcher.
+            // Let it run before headless resets the dispatcher (#6789).
+            await animation.Seeking;
+        }
     }
 
     [AvaloniaFact]
@@ -102,6 +113,7 @@ public class AnimationRuntimeTests
     {
         var path = Path.Combine(Path.GetTempPath(), Guid.NewGuid() + ".avi");
         File.WriteAllBytes(path, Avi(8, 0, Enumerable.Repeat(new byte[8], 17).ToArray()));
+        VBAnimation? animation = null;
         try
         {
             var code = $"""
@@ -114,9 +126,15 @@ public class AnimationRuntimeTests
                 Animation1.Play
                 Debug.Print Err.Number
                 """;
-            (await Run(code)).Should().Equal("2400", "1200", "0", "0", "0", "35755");
+            (await Run(code, control => animation = control)).Should().Equal("2400", "1200", "0", "0", "0", "35755");
+            animation!.Seeking.IsCompletedSuccessfully.Should().BeTrue();
         }
-        finally { File.Delete(path); }
+        finally
+        {
+            // Drain the landing even if the assertion fails.
+            if (animation is not null) await animation.Seeking;
+            File.Delete(path);
+        }
     }
 
     [AvaloniaTheory]
