@@ -35,14 +35,14 @@ all other project files SHALL stay read-only.
 
 ### Requirement: Proposed VB6 project text is applied before reload
 Tab Save SHALL validate VB6 text, refuse reader errors, resolve disk conflicts and ask before replacing
-unsaved model/member edits through the existing reload path. Accepted text SHALL be written verbatim
-in the project's encoding. Reload SHALL preserve the tab's position and the project's group, order
+unsaved model/member edits through the existing reload path. Accepted text SHALL be written in the project's
+encoding with CRLF line endings. Reload SHALL preserve the tab's position and the project's group, order
 and startup. Project/group saves, tab/project close and Exit SHALL protect unsaved tab text with
 Apply, Discard or Cancel. Later edits during apply SHALL stay unsaved.
 
 #### Scenario: Applying proposed project text through the service
 - **WHEN** proposed VB6 project text has no reader errors and all replacement questions are accepted
-- **THEN** the service writes the exact encoded text and reopens the project through the existing reload path
+- **THEN** the service writes the accepted text with CRLF line endings and reopens the project through the existing reload path ([#6858](https://github.com/hexide-io/HexIDE/issues/6858))
 - **AND** cancelling a disk-conflict, model-replacement or unsaved-member question leaves the project file untouched
 - **AND** the existing tab shows the file without an unsaved marker after a successful apply
 
@@ -57,7 +57,7 @@ Apply, Discard or Cancel. Later edits during apply SHALL stay unsaved.
 
 #### Scenario: Text arrives while a save is pending
 - **WHEN** the tab changes after Save captured the text it is applying
-- **THEN** the captured text is written and applied
+- **THEN** the captured text is written with CRLF line endings and applied
 - **AND** the later edits remain modified in the same buffer, with their undo history and caret, against the new disk baseline
 
 #### Scenario: Another operation arrives during apply

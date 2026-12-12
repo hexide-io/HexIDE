@@ -53,11 +53,7 @@ public sealed class Vb6ProjectFileFormat : IProjectFileFormat, IQuotedDesignerTe
     public IComponentClass NewMenuClass => MenuComponentClass.Instance;
 
     /// <inheritdoc/>
-    public RenderedFile RenderForm(FormDefinition form, string fileName)
-    {
-        var (text, companion) = new FormSerializer().Serialize(form, fileName);
-        return new(text, companion);
-    }
+    public RenderedFile RenderForm(FormDefinition form, string fileName) => RenderDesigner(form, form.Code, fileName);
 
     IReadOnlyList<string> IQuotedDesignerText.UnwritableQuotedProperties(FormDefinition form, string fileName) =>
         new FormSerializer().UnwritableQuotedProperties(form, fileName);
@@ -69,17 +65,25 @@ public sealed class Vb6ProjectFileFormat : IProjectFileFormat, IQuotedDesignerTe
     /// </remarks>
     public RenderedFile RenderModule(ModuleDefinition module, string fileName)
     {
-        if (module.Kind is ModuleKind.UserControl or ModuleKind.PropertyPage && module.FormPart is { } designerPart)
-        {
-            var (text, companion) = new FormSerializer().Serialize(designerPart, module.Code, fileName);
-            return new(text, companion);
-        }
+        if (module.Kind is ModuleKind.UserControl or ModuleKind.PropertyPage)
+            return module.FormPart is { } designerPart
+                ? RenderDesigner(designerPart, module.Code, fileName)
+                : new(Vb6LineEndings.ToCrLf(module.Code), null);
         return new(ModuleFileFormat.ToFileContent(module.Code, module.Name, module.Kind, module.OriginalHeader), null);
+    }
+
+    private static RenderedFile RenderDesigner(FormDefinition form, string code, string fileName)
+    {
+        var (header, companion) = new FormSerializer().Serialize(form, "", fileName);
+        // Ordinary headers are generated with CRLF. The MDI writer instead carries the header from the file it read.
+        if (form.RootVBTypeName == "VB.MDIForm")
+            header = Vb6LineEndings.ToCrLf(header);
+        return new(header + code, companion);
     }
 
     /// <inheritdoc/>
     public string RenderDesignerHeader(FormDefinition form, string fileName) =>
-        new FormSerializer().SerializeDesignerText(form, fileName);
+        RenderDesigner(form, "", fileName).Text;
 
     /// <inheritdoc/>
     public string RenderProject(ProjectDefinition project, string projectPath, Func<object, string?>? pathOf = null,
@@ -107,7 +111,8 @@ public sealed class Vb6ProjectFileFormat : IProjectFileFormat, IQuotedDesignerTe
     public async Task<ProjectFileRead> ReadProjectTextAsync(string path, string text, Vb6TextEncoding encoding,
         Vb6TextEncoding hostAnsi, IDeserializeErrorSink problems)
     {
-        var read = await new ProjectLoader { HostAnsi = hostAnsi }.LoadTextAsync(path, text, encoding, problems);
+        var read = await new ProjectLoader { HostAnsi = hostAnsi }
+            .LoadTextAsync(path, Vb6LineEndings.ToCrLf(text), encoding, problems);
         return new(read.Project, read.SkippedUserDocumentPaths, read.ReadByteForByte, read.ProjectFileBytes);
     }
 
