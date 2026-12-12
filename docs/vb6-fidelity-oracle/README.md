@@ -834,6 +834,7 @@ added afterwards.
 - [How deep VB6 lets controls nest in a form (2026-11-30, #5942, `/make` and IDE, SP6)](how-deep-controls-nest-in-a-form.md#how-deep-vb6-lets-controls-nest-in-a-form-2026-11-30-5942-make-and-ide-sp6)
 - [Past level 24 in other roots, and what a drop leaves behind (2026-12-01, #6016, `/make` and IDE, SP6)](how-deep-controls-nest-in-a-form.md#past-level-24-in-other-roots-and-what-a-drop-leaves-behind-2026-12-01-6016-make-and-ide-sp6)
 - [ToolTipText: which controls have it (2026-10-23, #1403)](tooltiptext-which-controls-have-it.md#tooltiptext-which-controls-have-it-2026-10-23-1403)
+- [MaxButton and MDIChild, a project file with no Type or Startup, and sizes saved at another DPI (2026-12-12, #6859, #6863, IDE, SP6)](maxbutton-and-mdichild-a-missing-startup-and-sizes-saved-at-another-dpi.md#maxbutton-and-mdichild-a-project-file-with-no-type-or-startup-and-sizes-saved-at-another-dpi-2026-12-12-6859-6863-ide-sp6)
 - [What Save Project As does to the paths in a project file (2026-10-22, #1406)](what-save-project-as-does-to-the-paths-in-a-project-file.md#what-save-project-as-does-to-the-paths-in-a-project-file-2026-10-22-1406)
 - [Where and how VB6 writes a project's description (2026-10-22, #42)](where-and-how-vb6-writes-a-projects-description.md#where-and-how-vb6-writes-a-projects-description-2026-10-22-42)
 - [A control's Name and Index, at run time (2026-10-22, #1431)](a-controls-name-and-index-at-run-time.md#a-controls-name-and-index-at-run-time-2026-10-22-1431)
