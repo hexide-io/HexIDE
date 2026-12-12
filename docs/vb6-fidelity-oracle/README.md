@@ -701,6 +701,7 @@ added afterwards.
 - [Procedure Attributes: every control character, and the escapes and split characters on code page 932 (2026-12-08, #6196, IDE, SP6)](procedure-attributes-every-control-character-and-the-escapes-and-split-characters-on-code-page-932.md#procedure-attributes-every-control-character-and-the-escapes-and-split-characters-on-code-page-932-2026-12-08-6196-ide-sp6)
 - [Resume Next into a block (2026-10-12, #839)](resume-next-into-a-block.md#resume-next-into-a-block-2026-10-12-839)
 - [A typed selector and a Variant one (2026-10-13, #839 review round two)](a-typed-selector-and-a-variant-one.md#a-typed-selector-and-a-variant-one-2026-10-13-839-review-round-two)
+- [A With-relative For counter (2026-12-12, #6679, `/make`, native and p-code, SP6)](a-with-relative-for-counter.md#a-with-relative-for-counter-2026-12-12-6679-make-native-and-p-code-sp6)
 - [The rest of the intrinsics, and a test for Doubles (2026-11-21, #985, SP6)](a-typed-selector-and-a-variant-one.md#the-rest-of-the-intrinsics-and-a-test-for-doubles-2026-11-21-985-sp6)
 - [Attribute lines inside a procedure (2026-10-12, #832)](attribute-lines-inside-a-procedure.md#attribute-lines-inside-a-procedure-2026-10-12-832)
 - [What a condition is (2026-10-12, #847)](what-a-condition-is.md#what-a-condition-is-2026-10-12-847)
