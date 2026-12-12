@@ -8,10 +8,11 @@ using HexIDE.Lsp;
 using HexIDE.Lsp.Messages;
 using HexIDE.Projects;
 using HexIDE.Runtime.ProjectElements;
+using HexIDE.Tests.Projects;
 
 namespace HexIDE.Tests.ViewModels;
 
-public class WorkspaceRenameTests : IDisposable, IClassFixture<Vb6FormatFixture>
+public class WorkspaceRenameTests : IDisposable
 {
     private readonly ILspClient client = Substitute.For<ILspClient>();
     private readonly IProjectService projects = Substitute.For<IProjectService>();
@@ -26,7 +27,9 @@ public class WorkspaceRenameTests : IDisposable, IClassFixture<Vb6FormatFixture>
 
     public WorkspaceRenameTests()
     {
+        // The stand-in's one-line prefix is each code window's read-only header, so no language's format is needed (#3663).
         var project = TestHelpers.CreateProject();
+        project.Format = new StandInFormat { Regions = StandInFormat.HeaderRegions };
         first = TestHelpers.CreateModule(project, "Module1");
         second = TestHelpers.CreateModule(project, "Module2");
         foreach (var module in new[] { first, second })
@@ -79,7 +82,7 @@ public class WorkspaceRenameTests : IDisposable, IClassFixture<Vb6FormatFixture>
 
     private static TextEdit RenameClosed()
     {
-        // A standard module's file begins with Attribute VB_Name, then its code.
+        // A closed member's text begins with its one-line header, then its code.
         return new(new(new(1, 11), new(1, 16)), "Welcome");
     }
 

@@ -196,4 +196,3 @@ A test that reaches the provider only at run time, through the application's com
 | `ViewModels/SelectionReadoutTests.cs` | split |
 | `ViewModels/ServerApplyEditTests.cs` | split |
 | `ViewModels/UnopenedModuleMembersTests.cs` | split |
-| `ViewModels/WorkspaceRenameTests.cs` | split |

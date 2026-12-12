@@ -1,3 +1,4 @@
+using HexIDE.Language;
 using HexIDE.Runtime.Components;
 using HexIDE.Runtime.Serialization;
 
@@ -17,6 +18,22 @@ internal sealed class StandInFormat : IProjectFileFormat
             _                       => "bas"
         };
     public FormatRegions? Regions { get; set; }
+
+    /// <summary>
+    /// Regions that make the prefix a read-only header, with no writer and no rules: for a test of what the IDE does at a
+    /// format's header, rather than of what one format's header says (#3663).
+    /// </summary>
+    public static FormatRegions HeaderRegions { get; } = new(new PrefixHeader(), new NoWriter(), new NoRules());
+
+    private sealed class PrefixHeader : IReadOnlyRegionReader
+    {
+        public IReadOnlyList<TextRegion> Regions(string text, int prefixLength) =>
+            prefixLength == 0 ? [] : [new TextRegion(0, prefixLength)];
+    }
+
+    private sealed class NoWriter : IReadOnlyRegionWriter;
+
+    private sealed class NoRules : IReadOnlyRegionRules;
 
     public string CodePrefix(FormDefinition form) => $"prefix of {form.Name}: {Stamp}\r\n";
     public string CodePrefix(ModuleDefinition module) => $"prefix of {module.Name}: {Stamp}\r\n";
