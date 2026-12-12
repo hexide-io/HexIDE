@@ -117,17 +117,34 @@ public sealed class Vb6ProjectFileFormat : IProjectFileFormat, IQuotedDesignerTe
     /// <inheritdoc/>
     /// <remarks>A form can hold the project's UserControls, so they are known to the read.</remarks>
     public FormDefinition? ReadForm(ProjectDefinition project, string text, byte[]? companion, IDeserializeErrorSink problems) =>
-        new FormDeserializer().Deserialize(project, text, problems, Records(companion, text), ProjectLoader.BuildUserControlRegistry(project));
+        ReadForm(project, text, companion, problems, null);
+
+    FormDefinition? IFormFileReader.ReadForm(ProjectDefinition project, string text, byte[]? companion, Vb6TextEncoding encoding,
+        bool byteForByte, IDeserializeErrorSink problems) =>
+        ReadForm(project, text, companion, problems, FormDeserializer.CompanionTextEncoding(encoding, byteForByte));
+
+    private static FormDefinition? ReadForm(ProjectDefinition project, string text, byte[]? companion,
+        IDeserializeErrorSink problems, Vb6TextEncoding? companionEncoding) =>
+        new FormDeserializer().Deserialize(project, text, problems, Records(companion, text), ProjectLoader.BuildUserControlRegistry(project),
+            normalizeTabIndexes: true, companionEncoding: companionEncoding);
 
     /// <inheritdoc/>
     public FormDefinition? ReadDesignerPart(ProjectDefinition project, string text, byte[]? companion, IDeserializeErrorSink problems) =>
         ReadDesignerPart(project, text, companion, problems, null);
 
+    FormDefinition? IFormFileReader.ReadDesignerPart(ProjectDefinition project, string text, byte[]? companion,
+        Vb6TextEncoding encoding, bool byteForByte, IDeserializeErrorSink problems) =>
+        ReadDesignerPart(project, text, companion, problems, null, FormDeserializer.CompanionTextEncoding(encoding, byteForByte));
+
     FormDefinition? IFormFileReader.ReadDesignerPart(ModuleDefinition module, string text, byte[]? companion,
         IDeserializeErrorSink problems) => ReadDesignerPart(module.Owner, text, companion, problems, module);
 
+    FormDefinition? IFormFileReader.ReadDesignerPart(ModuleDefinition module, string text, byte[]? companion,
+        Vb6TextEncoding encoding, bool byteForByte, IDeserializeErrorSink problems) =>
+        ReadDesignerPart(module.Owner, text, companion, problems, module, FormDeserializer.CompanionTextEncoding(encoding, byteForByte));
+
     private static FormDefinition? ReadDesignerPart(ProjectDefinition project, string text, byte[]? companion,
-        IDeserializeErrorSink problems, ModuleDefinition? module)
+        IDeserializeErrorSink problems, ModuleDefinition? module, Vb6TextEncoding? companionEncoding = null)
     {
         var records = Records(companion, text);
         if (FormDeserializer.Parse(text, problems) is not { } parsed)
@@ -147,7 +164,8 @@ public sealed class Vb6ProjectFileFormat : IProjectFileFormat, IQuotedDesignerTe
             if (module?.FormPart is { } existing)
                 limits = UserControlExpansion.LimitsForReread(project, existing);
         }
-        return new FormDeserializer().Deserialize(project, parsed, text, problems, records, extraComponents, expansionLimits: limits);
+        return new FormDeserializer().Deserialize(project, parsed, text, problems, records, extraComponents,
+            expansionLimits: limits, companionEncoding: companionEncoding);
     }
 
     // The designer file's cited offsets are what partition the companion into records.
