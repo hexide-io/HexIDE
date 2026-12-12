@@ -119,6 +119,9 @@ then the text, and each quoted value of 130 or 131 characters was that many `A`.
   [VB6 on Windows set to code page 65001](vb6-on-windows-set-to-code-page-65001.md);
 - what a run reads back.
 
+**Measured since,** in [the section below](#text-outside-ascii-a-nul-and-a-menus-caption-in-the-frx-2026-12-12-6771-ide-and-make-sp6): text outside ASCII on code pages 1252 and 932,
+a menu's `Caption`, and what a run reads back. The threshold of 131 counts bytes of the ANSI code page.
+
 **In HexIDE,** read at main `83425b552`, not run. #6765, #6774 and #6783 were tested and live-checked before they merged.
 - **Each property measured here is read from a `$` record and written by this rule:** `Caption` on a form, a Label, a
   CommandButton, a Frame, a CheckBox and an OptionButton; `ToolTipText`; `Tag` on anything but a menu; and a ComboBox's
@@ -150,3 +153,82 @@ then the text, and each quoted value of 130 or 131 characters was that many `A`.
   with the last two, so HexIDE refuses them rather than guess.
 - **Before #6774,** such a value went into the `.frm` raw. A short text holding a NUL, on a form that also cited its
   `.frx`, made every render of the form throw, its dirty check and recovery copies included (#6687).
+
+## Text outside ASCII, a NUL and a menu's Caption in the .frx (2026-12-12, #6771, IDE and make, SP6)
+
+**Asked because** the sections above measured where VB6 saves a `Caption`, `Tag`, `ToolTipText` and ComboBox `Text`
+with ASCII text only. #6771 asks, for text outside ASCII:
+- whether a record holds the code page's bytes or UTF-16;
+- whether its length, and the threshold of 131, count bytes or characters;
+- what a run reads back.
+
+It also asks where VB6's save puts a short text holding a NUL, and a menu's `Caption` holding a line break.
+
+**The probe.** VB6.EXE 6.00.9782 (SP6) in the Win10 oracle guest. Each case was one form written byte for byte by a
+script and loaded in a fresh vb6.exe, then Shift+F7 and Ctrl+S, as above. No dialog appeared.
+- **The controls:** one per property, each holding the same value, quoted in the `.frm`:
+  - a form's `Caption`;
+  - `Caption` on a Label, a CommandButton, a Frame, a CheckBox and an OptionButton;
+  - a CommandButton's `ToolTipText` and a Label's `Tag`;
+  - a ComboBox's `Text`;
+  - a TextBox's `Text` with `MultiLine` False and True.
+- **The guest's code page,** read with `GetACP`:
+  - 1252 first, with system locale en-US and user locale en-GB;
+  - 932, after `Set-WinSystemLocale ja-JP` and a restart, with the user locale still en-GB;
+  - 932 again, after `Set-Culture ja-JP` and another restart, with user locale 1041.
+
+  The guest was restored to its checkpoint afterwards, and a boot read 1252 again.
+- **What a run reads back:** each saved form was built with `/make` as p-code and as native code. Its `Form_Load`
+  logged each property's `Len` and its characters as `AscW` code points. The two builds logged the same lines every
+  time.
+
+| Code page | The value | Every property but the multi-line TextBox | The multi-line TextBox's `Text` | A run reads |
+|---|---|---|---|---|
+| 1252 | 129 `A` and é (`E9`): 130 bytes | quoted, the same bytes | a record, one-byte length 130 | not built |
+| 1252 | 130 `A` and é: 131 bytes | a `$` record holding `E9`, length 131 | a record, one-byte length 131 | 131 characters, the last U+00E9 |
+| 932 | 65 あ (`82 A0`) and an `A`: 66 characters, 131 bytes | a `$` record holding `82 A0`, length **131** | a record, one-byte length 131 | 66 characters, U+3042 and `A` |
+| 932 | 130 あ: 130 characters, 260 bytes | a `$` record, length **260** | a record, **`FF` and a two-byte length of 260** | 130 characters, U+3042 |
+| 932 | 131 あ: 131 characters, 262 bytes | a `$` record, length 262 | a record, `FF` and 262 | 131 characters, U+3042 |
+
+- **The user locale changed nothing.** At 932, the three saves with user locale ja-JP matched those with en-GB byte for
+  byte, and the 130-character form read back the same.
+- **ASCII is unchanged at 932.** The ASCII form of the section above, p1, saved byte for byte as it had at 1252.
+
+**So the rule counts bytes of the ANSI code page:**
+- **A record holds the code page's bytes,** not UTF-16, and a run decodes them with that code page.
+- **The threshold of 131 counts bytes.** 66 Japanese characters are 131 bytes and go to the `.frx`.
+- **Every length counts bytes:** a `$` record's four-byte length, and the multi-line TextBox's one-byte length, which
+  becomes `FF` and two bytes from 255 bytes, here at 130 characters.
+
+**A short text holding a NUL,** at 1252. Six `$` records each held `ab`, a NUL and `cd`, with a four-byte length of 5:
+`Caption` on a Label and a CommandButton, a CommandButton's `ToolTipText`, a Label's `Tag`, a ComboBox's `Text` and a
+single-line TextBox's `Text`.
+- **VB6's save wrote each one quoted, as `"ab"`,** and the saved project had no `.frx`.
+- **A `/make` of the original files** read the `Tag` whole: 5 characters, NUL included. Every other property read `ab`.
+- **So VB6's own save loses the rest of a `Tag` after a NUL.** A program built before the save sees `ab`, a NUL and
+  `cd`; one built after it sees `ab`.
+
+**A menu's `Caption`,** at 1252:
+- **A `$` record holding `ab`, a CR, an LF and `cd`** loaded, and VB6 saved it back as a `$` record of length 6. A run
+  read all six characters.
+- **Quoted at 130 characters it stayed quoted. At 131 VB6 moved it to a `$` record.** A run read both whole.
+- **So a menu's `Caption` follows the rule of the sections above,** which listed it as not measured.
+
+**Not measured:**
+- a record whose bytes aren't valid in the reading machine's code page, such as a 1252 project opened at 932;
+- a double-byte character the threshold would split, and code pages other than 1252 and 932;
+- text outside ASCII together with a line break;
+- a NUL in a long text or in a menu's `Caption`;
+- a menu's other string properties.
+
+**In HexIDE,** read at main `2084d2ca2`, not run:
+- **Text outside ASCII.** `TextBoxTextPersistence.Decode` refuses a record holding a byte above 127
+  (`IDE/HexIDE.Runtime/Serialization/TextBoxTextPersistence.cs:41`). `Encode` declines text outside ASCII and counts
+  characters (`:50-53`), so the writer quotes such text. A long or multi-line value outside ASCII refuses the save
+  (#6774) and stops a run (#6783). #6771 tracks reading and writing it by this rule.
+- **A menu's `Caption`** isn't read from a record or written to one
+  (`IDE/HexIDE.Runtime/Serialization/FormDeserializer.cs:1414-1415`,
+  `IDE/HexIDE.Runtime/Serialization/FormSerializer.cs:539`). A `$` record is carried and stops a run (#6783). A long one
+  is written quoted, where VB6 writes a record. One holding a line break refuses the save (#6774).
+- **A short text holding a NUL** is left unset at load and stops a run (#6783), and refuses the save (#6774), where
+  VB6's save drops the text after the NUL.
