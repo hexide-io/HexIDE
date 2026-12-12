@@ -157,7 +157,7 @@ public sealed class McpBridgeTests : IAsyncDisposable
         security.AddAccessRule(new PipeAccessRule(new SecurityIdentifier(WellKnownSidType.LocalSystemSid, null),
             PipeAccessRights.FullControl, AccessControlType.Allow));
         await using var squatter = NamedPipeServerStreamAcl.Create(bridgeEndpoint.Address, PipeDirection.InOut, 1,
-            PipeTransmissionMode.Byte, PipeOptions.Asynchronous, 0, 0, security);
+            PipeTransmissionMode.Byte, System.IO.Pipes.PipeOptions.Asynchronous, 0, 0, security);
 
         var outcome = await Connector.ConnectAsync(bridgeEndpoint, BridgeKind.Connect, Cancellation);
 
@@ -178,7 +178,7 @@ public sealed class McpBridgeTests : IAsyncDisposable
         security.AddAccessRule(new PipeAccessRule(new SecurityIdentifier(WellKnownSidType.WorldSid, null),
             PipeAccessRights.FullControl, AccessControlType.Allow));
         await using var squatter = NamedPipeServerStreamAcl.Create(bridgeEndpoint.Address, PipeDirection.InOut, 1,
-            PipeTransmissionMode.Byte, PipeOptions.Asynchronous, 0, 0, security);
+            PipeTransmissionMode.Byte, System.IO.Pipes.PipeOptions.Asynchronous, 0, 0, security);
 
         var outcome = await Connector.ConnectAsync(bridgeEndpoint, BridgeKind.Connect, Cancellation);
 
