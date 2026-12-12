@@ -1,4 +1,6 @@
+using System.Threading;
 using Avalonia.Controls;
+using Avalonia.Threading;
 using HexIDE.IDE;
 using HexIDE.Runtime;
 using HexIDE.Runtime.Interpreter;
@@ -71,5 +73,57 @@ public class WithControlInteropTests
         textbox.Text.Should().Be("Hi");
         debug.Should().ContainSingle();
         debug[0].Value.Should().Be("Hi");
+    }
+
+    // VB6 SP6 native and p-code, oracle PR #6852, "The other With-relative targets".
+    [AvaloniaTheory]
+    [InlineData("Form1")]
+    [InlineData("Text1")]
+    public void With_For_counter_rejects_a_form_or_control_property(string target)
+    {
+        var project = new ProjectDefinition(VBProjectType.EXE, "Probe");
+        var source = $"""
+            VERSION 5.00
+            Begin VB.Form Form1
+               Begin VB.TextBox Text1
+                  Text = "initial"
+               End
+            End
+            Attribute VB_Name = "Form1"
+            Private Sub Form_Load()
+                With {target}
+                    For .Left = 0 To 100 Step 50
+                    Next
+                End With
+            End Sub
+            """;
+        var form = new FormDeserializer().Deserialize(project, source, NullSink.Instance)!;
+        project.AddForm(form);
+
+        var errors = new List<Exception>();
+        void OnCompileError(VBWindowContext _, VBCompileErrorException error) => errors.Add(error);
+        void OnFaulted(VBWindowContext _, Exception error) => errors.Add(error);
+        VBWindowContext.CompileError += OnCompileError;
+        VBWindowContext.Faulted += OnFaulted;
+        try
+        {
+            VBLoader.RunForm(form, CancellationToken.None, out var window);
+            try
+            {
+                Dispatcher.UIThread.RunJobs();
+            }
+            finally
+            {
+                window.Close();
+            }
+        }
+        finally
+        {
+            VBWindowContext.CompileError -= OnCompileError;
+            VBWindowContext.Faulted -= OnFaulted;
+        }
+
+        errors.Should().ContainSingle().Which.Should().BeOfType<VBCompileErrorException>()
+            .Which.Message.Should().EndWith("Variable required - can't assign to this expression");
     }
 }

@@ -1515,22 +1515,33 @@ meaning as a Single type character, as measured in [#5871](https://github.com/he
 ### Requirement: With-relative counters, call arguments and form controls
 
 Both grammars SHALL accept the With-relative statements measured in
-[#6604](https://github.com/hexide-io/HexIDE/issues/6604). The interpreter SHALL resolve each relative reference
-against the current With target.
+[#6604](https://github.com/hexide-io/HexIDE/issues/6604) and accept indexed and nested member selectors in
+a With-relative For counter as specified in [#6804](https://github.com/hexide-io/HexIDE/issues/6804).
+The interpreter SHALL resolve each relative reference against the current With target.
 
 #### Scenario: A record member is the For counter
 - **WHEN** `For .X = 1 To 3` is followed by a bare `Next` inside a With block on a record whose `X` is a Long
 - **THEN** the counter reads and writes the record's field, and summing `.X` over the loop gives 6
 
 #### Scenario: A With-relative For uses the field's counter type
-- **WHEN** execution reaches a `For .X` loop in a single With block
+- **WHEN** execution reaches a With-relative For loop on a record, including inside a nested With
 - **THEN** a Byte, Integer, Long, Single, Double, Currency, Date or Variant field is read and written using the rules for
   a plain counter of that type, including p-code's rules for resuming after a header fault
-- **AND** a Boolean or variable-length String field raises the compile error "Type mismatch"
-- **AND** a project class's property or public field raises "Variable required - can't assign to this expression"
-- **AND** the interpreter reports these errors when execution reaches the loop
+- **AND** a Boolean, String, whole array, object or nested Type field raises the compile error "Type mismatch"
 
-The counter behavior and compile errors were measured in [#6679](https://github.com/hexide-io/HexIDE/issues/6679).
+#### Scenario: A With-relative For selects a member of an object
+- **WHEN** execution reaches a With-relative For loop targeting an object's property or public field
+- **THEN** the interpreter raises "Variable required - can't assign to this expression" on the For line before
+  evaluating the bounds, including for a form, control, Collection or project class
+
+#### Scenario: Each Next uses the current index of an array counter
+- **WHEN** `For .A(Ix()) = 1 To 3` runs inside a With block on a record with a Long array field
+- **THEN** it evaluates `Ix()` once in the header and once at each Next, including the Next that ends the loop
+- **AND** each Next reads, steps, stores and tests the element it resolved
+- **AND** under On Error Resume Next, a faulting header index enters the body once and a faulting Next index ends the loop
+
+The counter behavior and compile errors were measured in [#6679](https://github.com/hexide-io/HexIDE/issues/6679)
+and [#6804](https://github.com/hexide-io/HexIDE/issues/6804).
 
 #### Scenario: A member call passes With-relative arguments
 - **WHEN** `With Me` on the measured form runs `.Picture1.Move .Text1.Left, .Text1.Top + 400`
