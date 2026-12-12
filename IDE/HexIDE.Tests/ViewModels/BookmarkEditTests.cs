@@ -8,7 +8,7 @@ using static HexIDE.Tests.ViewModels.BreakpointEditTests;
 
 namespace HexIDE.Tests.ViewModels;
 
-public class BookmarkEditTests : IClassFixture<Vb6FormatFixture>
+public class BookmarkEditTests : IClassFixture<StandInFormatFixture>
 {
     // VB6 SP6 measurements for #5334 (oracle PR #5387).
     [AvaloniaTheory]
