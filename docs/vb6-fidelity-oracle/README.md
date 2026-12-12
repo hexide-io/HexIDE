@@ -845,6 +845,7 @@ added afterwards.
 - [Each intrinsic control's members, from VB6.OLB (2026-11-21, #1433)](a-controls-name-and-index-at-run-time.md#each-intrinsic-controls-members-from-vb6olb-2026-11-21-1433)
 - [Does a running control answer a name its list leaves out? (2026-11-23, #5443, SP6)](a-controls-name-and-index-at-run-time.md#does-a-running-control-answer-a-name-its-list-leaves-out-2026-11-23-5443-sp6)
 - [A lone CR or LF in VB6 source (2026-10-22, #1020)](a-lone-cr-or-lf-in-vb6-source.md#a-lone-cr-or-lf-in-vb6-source-2026-10-22-1020)
+- [The IDE's save of a form whose code ends its lines with a lone CR or LF (2026-12-12, #6858)](a-lone-cr-or-lf-in-vb6-source.md#the-ides-save-of-a-form-whose-code-ends-its-lines-with-a-lone-cr-or-lf-2026-12-12-6858)
 - [A member indexed through its object, and a `?` line in the Immediate window (2026-10-22, #1386)](a-member-indexed-through-its-object-and-a--line-in-the-immediate-window.md#a-member-indexed-through-its-object-and-a--line-in-the-immediate-window-2026-10-22-1386)
 - [Another module's Enum members, bare (2026-10-22, #889)](another-modules-enum-members-bare.md#another-modules-enum-members-bare-2026-10-22-889)
 - [A String read as a Date (2026-10-22, #967, #800)](a-string-read-as-a-date.md#a-string-read-as-a-date-2026-10-22-967-800)
