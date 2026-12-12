@@ -6,14 +6,21 @@ namespace HexIDE.IDE;
 
 public class EventBus : IEventBus
 {
-    private Dictionary<Type, List<BaseHandler>> handlers = new Dictionary<Type, List<BaseHandler>>();
+    private readonly Lock handlersLock = new();
+    private readonly Dictionary<Type, List<BaseHandler>> handlers = new Dictionary<Type, List<BaseHandler>>();
 
     public void Publish<T>(T @event) where T : IEvent
     {
-        if (this.handlers.TryGetValue(typeof(T), out var handlers))
+        BaseHandler[]? handlers;
+        lock (handlersLock)
         {
-            Log.Debug("EventBus: Publishing {EventType} to {HandlerCount} handler(s)", typeof(T).Name, handlers.Count);
-            for (var index = handlers.Count - 1; index >= 0; index--)
+            handlers = this.handlers.TryGetValue(typeof(T), out var list) ? list.ToArray() : null;
+        }
+
+        if (handlers is not null)
+        {
+            Log.Debug("EventBus: Publishing {EventType} to {HandlerCount} handler(s)", typeof(T).Name, handlers.Length);
+            for (var index = handlers.Length - 1; index >= 0; index--)
             {
                 var handler = (Handler<T>)handlers[index];
                 try
@@ -34,13 +41,19 @@ public class EventBus : IEventBus
 
     public IDisposable Subscribe<T>(Action<T> action) where T : IEvent
     {
-        if (!this.handlers.TryGetValue(typeof(T), out var handlers))
+        Handler<T> handler;
+        int count;
+        lock (handlersLock)
         {
-            handlers = this.handlers[typeof(T)] = new List<BaseHandler>();
+            if (!handlers.TryGetValue(typeof(T), out var list))
+            {
+                list = handlers[typeof(T)] = new List<BaseHandler>();
+            }
+            handler = new Handler<T>(handlersLock, list, action);
+            list.Add(handler);
+            count = list.Count;
         }
-        var handler = new Handler<T>(handlers, action);
-        handlers.Add(handler);
-        Log.Debug("EventBus: Subscribed to {EventType} (now {Count} handler(s))", typeof(T).Name, handlers.Count);
+        Log.Debug("EventBus: Subscribed to {EventType} (now {Count} handler(s))", typeof(T).Name, count);
         return handler;
     }
 
@@ -51,11 +64,14 @@ public class EventBus : IEventBus
 
     private class Handler<T> : BaseHandler where T : IEvent
     {
+        private readonly Lock handlersLock;
         private List<BaseHandler>? list;
-        private Action<T>? action;
+        // A publication can still hold this handler in its snapshot after disposal.
+        private volatile Action<T>? action;
 
-        public Handler(List<BaseHandler> list, Action<T> action)
+        public Handler(Lock handlersLock, List<BaseHandler> list, Action<T> action)
         {
+            this.handlersLock = handlersLock;
             this.list = list;
             this.action = action;
         }
@@ -67,9 +83,12 @@ public class EventBus : IEventBus
 
         public override void Dispose()
         {
-            list?.Remove(this);
-            list = null;
-            action = null;
+            lock (handlersLock)
+            {
+                action = null;
+                list?.Remove(this);
+                list = null;
+            }
         }
     }
 }
