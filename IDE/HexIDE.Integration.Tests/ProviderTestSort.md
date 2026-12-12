@@ -53,7 +53,6 @@ A test that reaches the provider only at run time, through the application's com
 | `CompositionRootTests.cs` | split |
 | `Controls/BracketDepthRenderingTests.cs` | split |
 | `Controls/ClassicRenderTests.cs` | split |
-| `Controls/DockOpacityTests.cs` | split |
 | `Controls/DropdownListNameTests.cs` | split |
 | `Controls/FloatingLifecycleTests.cs` | split |
 | `Controls/ListBoxSelectionRenderTests.cs` | provider |
