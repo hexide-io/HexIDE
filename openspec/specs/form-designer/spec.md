@@ -346,12 +346,12 @@ Matching SHALL use a case-insensitive substring of the property name, independen
 
 ### Requirement: Unmodelled properties remain visible and read-only
 
-The Properties window SHALL append every raw property carried by the selected modelled component
-that has no editable design-time adapter after its modelled properties in both tabs, as greyed
-read-only rows included in name filtering. Text values
-SHALL retain the file's textual representation; a property with a binary record or companion citation
-SHALL show a localized `(binary)` marker instead. Displaying these rows SHALL NOT alter the saved form
-or companion bytes. This is the presentation contract decided in [#158](https://github.com/hexide-io/HexIDE/issues/158).
+The Properties window SHALL append a greyed read-only row for each raw property carried by the
+selected modelled component that has neither an editable design-time adapter nor an unreadable
+companion row. These rows SHALL follow the modelled properties in both tabs and be included in name
+filtering. Text values SHALL retain the file's textual representation. A property with a binary record
+or companion citation SHALL show a localized `(binary)` marker. Displaying these rows SHALL NOT alter
+the saved form or companion bytes. This is the presentation contract decided in [#158](https://github.com/hexide-io/HexIDE/issues/158).
 
 #### Scenario: Inspect a carried property
 
@@ -363,6 +363,21 @@ or companion bytes. This is the presentation contract decided in [#158](https://
 
 - **WHEN** the carried property cites a companion record
 - **THEN** its value is the localized binary marker, never the citation or binary bytes
+
+### Requirement: Unreadable companion properties have a read-only row
+
+The Properties window SHALL show a property that the form's format reports as unreadable from a
+companion record in its usual place in both tabs. The row SHALL retain the property's name, accessible
+name and description, show the localized `(binary)` value and offer no editor. Any carried raw line
+for the same property SHALL stay available to the save without appearing as a second row.
+[#6731](https://github.com/hexide-io/HexIDE/issues/6731)
+
+#### Scenario: Inspect an unreadable caption
+
+- **WHEN** the form's format reports that a selected Label's `Caption` record could not be read
+- **THEN** each tab shows one read-only `Caption` row in its normal position
+- **AND** typing into the selected row leaves the property unset
+- **AND** changing the IDE language refreshes the binary marker and property description
 
 ### Requirement: PictureBox designer bitmap assignment honors AutoSize
 When a bitmap is assigned to a PictureBox with AutoSize True, the designer SHALL set Width and Height to the bitmap's pixel dimensions plus two pixels on each side for the default 3-D Fixed Single border, or no extra pixels with BorderStyle None. It SHALL record those dimensions with the picture edit as one undo step. This implements the measured bitmap cases in [#922's oracle](../../../docs/vb6-fidelity-oracle/autosize-on-a-label-and-a-picturebox.md). See [label-autosize](../label-autosize/spec.md) for Label sizing in the designer and at runtime, and [container-controls](../container-controls/spec.md) for PictureBox sizing at runtime and on form load.

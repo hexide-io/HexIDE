@@ -71,6 +71,9 @@ dotnet_diagnostic.RS0016.severity = error
 [IDE/IQuotedDesignerText.cs]
 dotnet_diagnostic.RS0016.severity = error
 
+[IDE/IUnreadableDesignerProperties.cs]
+dotnet_diagnostic.RS0016.severity = error
+
 [IDE/ProjectMaker.cs]
 dotnet_diagnostic.RS0016.severity = error
 

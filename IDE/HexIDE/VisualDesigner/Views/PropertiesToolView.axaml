@@ -96,7 +96,7 @@
                 </Grid>
             </Border>
         </DataTemplate>
-        <DataTemplate x:Key="RawPropertyTemplate" x:DataType="visualDesigner:RawPropertyViewModel">
+        <DataTemplate x:Key="ReadOnlyPropertyTemplate" x:DataType="visualDesigner:IReadOnlyPropertyRow">
             <Border Height="16"
                     Background="{DynamicResource {x:Static commonControls:SystemColors.WindowBrushKey}}"
                     BorderBrush="{DynamicResource {x:Static commonControls:SystemColors.ControlBrushKey}}"
@@ -154,8 +154,8 @@
                         <DataTemplate x:DataType="visualDesigner:PropertyViewModel">
                             <ContentControl Content="{CompiledBinding}" ContentTemplate="{StaticResource PropertyTemplate}" />
                         </DataTemplate>
-                        <DataTemplate x:DataType="visualDesigner:RawPropertyViewModel">
-                            <ContentControl Content="{CompiledBinding}" ContentTemplate="{StaticResource RawPropertyTemplate}" />
+                        <DataTemplate x:DataType="visualDesigner:IReadOnlyPropertyRow">
+                            <ContentControl Content="{CompiledBinding}" ContentTemplate="{StaticResource ReadOnlyPropertyTemplate}" />
                         </DataTemplate>
                     </ListBox.DataTemplates>
                     <ListBox.Styles>
@@ -189,8 +189,8 @@
                                             BorderThickness="1,0,0,0"
                                             Margin="15,0,0,0" />
                         </DataTemplate>
-                        <DataTemplate x:DataType="visualDesigner:RawPropertyViewModel">
-                            <ContentControl Content="{CompiledBinding}" ContentTemplate="{StaticResource RawPropertyTemplate}"
+                        <DataTemplate x:DataType="visualDesigner:IReadOnlyPropertyRow">
+                            <ContentControl Content="{CompiledBinding}" ContentTemplate="{StaticResource ReadOnlyPropertyTemplate}"
                                             BorderBrush="{DynamicResource {x:Static commonControls:SystemColors.ControlBrushKey}}"
                                             BorderThickness="1,0,0,0"
                                             Margin="15,0,0,0" />
