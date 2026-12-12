@@ -1,0 +1,6 @@
+<!-- Stops NuGet looking further up for the repository's central package versions: this prototype pins its own. -->
+<Project>
+  <PropertyGroup>
+    <ManagePackageVersionsCentrally>false</ManagePackageVersionsCentrally>
+  </PropertyGroup>
+</Project>
