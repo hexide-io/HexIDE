@@ -3037,7 +3037,7 @@ internal sealed class HexIdeTools(IdeContext ctx, IHttpContextAccessor? httpCont
                  "With `force` set to true (the default), stops a running project, closes open dialogs, skips the " +
                  "save-changes prompt and DISCARDS unsaved edits. Floating IDE tools stay floating. " +
                  "With force=false, follows the user's close: ends a run the IDE hosts before the save prompt. " +
-                 "A debug adapter's session ends when the close goes ahead, after the prompt if one shows. " +
+                 "An external debug session (a debug adapter's) ends when the close goes ahead, after the prompt if one shows. " +
                  "Cancel keeps the IDE open. The reply says what was torn down and arrives before exit. " +
                  "Poll /health until it stops answering to confirm exit when no save prompt is waiting. " +
                  "The reply lists discardedDocuments " +
