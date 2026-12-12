@@ -1718,13 +1718,15 @@ public partial class StatementExecutor : VB6Visitor<Task<ControlFlow>>, Debuggin
     public override async Task<ControlFlow> VisitForNextStmt(VB6Parser.ForNextStmtContext context)
     {
         var counter = context.iCS_S_VariableOrProcedureCall();
-        var field = context.withForCounter() is { } withCounter ? WithForCounter(withCounter) : null;
-        var variable = field?.Name ?? counter.GetText();
+        var variable = counter?.GetText() ?? "";
+        Func<Task<IByRefTarget>>? resolveCounter = context.withForCounter() is { } withCounter
+            ? () => WithForCounter(withCounter)
+            : null;
         // `For i% = …` and `Next i%` name the variable `i`, a local, a module's or another module's Public, checked against
         // its declared type; an undeclared one is declared with the character's type (measured for % & ! # @, #739).
         if (counter?.typeHint() is { } counterHint)
             variable = TypedCounter(counter.ambiguousIdentifier().CachedText(), counterHint, declare: true);
-        if (field is null)
+        if (resolveCounter is null)
             RefuseConstantTarget(variable, VariableRequired);
         foreach (var hint in context.typeHint())
         {
@@ -1738,18 +1740,23 @@ public partial class StatementExecutor : VB6Visitor<Task<ControlFlow>>, Debuggin
         // that raises, an overflow among them, stops the rest (measured: a Byte counter's `Step -1` is 6, and `1 To 2.5`
         // is `1 To 2` for an Integer one). The limit and step are kept as this activation's loop state (forState). With
         // no Step clause the step is 1, and is kept as if it had been evaluated.
-        var counterType = field is not null ? field.DeclaredType
-            : currentEnv.TryGetVariableLocation(variable, out var counterLoc)
-                ? interpreter.ExecutionContext.State.DeclaredTypeOf(counterLoc)
-                : null;
-        if (counterType == Vb6Value.ValueType.String || counterType == Vb6Value.ValueType.Boolean)
-            throw new VBCompileErrorException("Type mismatch");
-        if (counterType == Vb6Value.ValueType.LongLong)
-            throw new NotImplementedException("A LongLong For counter is unmeasured (#1548)");
+        var counterType = counter is not null && currentEnv.TryGetVariableLocation(variable, out var counterLoc)
+            ? interpreter.ExecutionContext.State.DeclaredTypeOf(counterLoc)
+            : null;
         var state = forState.GetValueOrDefault(context);
+        IByRefTarget? field = null;
         Vb6Value from, to, step;
         try
         {
+            if (resolveCounter is not null)
+            {
+                field = await resolveCounter();
+                counterType = field.DeclaredType;
+            }
+            if (counterType == Vb6Value.ValueType.String || counterType == Vb6Value.ValueType.Boolean)
+                throw new VBCompileErrorException("Type mismatch");
+            if (counterType == Vb6Value.ValueType.LongLong)
+                throw new NotImplementedException("A LongLong For counter is unmeasured (#1548)");
             from = await ForBound(context.valueStmt(0), context, counterType);
             to = await ForBound(context.valueStmt(1), context, counterType);
             state.Limit = ForNumber(to);
@@ -1761,21 +1768,21 @@ public partial class StatementExecutor : VB6Visitor<Task<ControlFlow>>, Debuggin
         catch (VBRunTimeException ex) when (ResumesNext)
         {
             CaptureError(ex);
-            return await RunForAfterHeaderFault(context, variable, counterType, state, field);
+            return await RunUninitialisedFor(context, variable, resolveCounter, counterType, state);
         }
         catch (VBRunTimeException ex) when (TrapsWithLabel)
         {
-            await RecordResume(ex, new HeaderResumeFrame(() => RunForAfterHeaderFault(context, variable, counterType, state, field)));
+            await RecordResume(ex, new HeaderResumeFrame(() => RunUninitialisedFor(context, variable, resolveCounter, counterType, state)));
             throw;
         }
 
-        if (field is null && !interpreter.ExecutionContext.TryInspectVariable(currentEnv, variable, out _))
+        if (resolveCounter is null && !interpreter.ExecutionContext.TryInspectVariable(currentEnv, variable, out _))
             AllocImplicitVariant(variable);
 
         if (counterType is null || SteppedInItsType(counterType))
         {
             var type = counterType ?? ForVariantType(from, to, context.valueStmt(2) is null ? null : (Vb6Value?)step, context);
-            return await RunForInType(context, variable, field, type, from, to, step, variant: counterType is null);
+            return await RunForInType(context, variable, field, resolveCounter, type, from, to, step, variant: counterType is null);
         }
 
         // A Byte, Integer or Long counter: its bounds were rounded into it as they were converted, so they are whole. A
@@ -1790,45 +1797,74 @@ public partial class StatementExecutor : VB6Visitor<Task<ControlFlow>>, Debuggin
         // forever). The counter is left one step PAST the limit — the value that failed the test — matching the
         // oracle (0 To 10 Step 3 → 12; empty 1 To 3 → 4). An empty body still counts.
         StoreForCounter(variable, field, ForCounterValue(fromL));
-        return await RunIntegralFor(context, variable, field, fromL, toL, stepL, atBody: false);
+        return await RunIntegralFor(context, variable, resolveCounter, fromL, toL, stepL, atBody: false);
     }
 
-    private UdtFieldRef WithForCounter(VB6Parser.WithForCounterContext context)
+    private async Task<IByRefTarget> WithForCounter(VB6Parser.WithForCounterContext context)
     {
-        var name = context.ambiguousIdentifier().CachedText();
-        var target = WithTargetOrError(context).Value;
-        var nested = withTargets.Count > 1;
-        if (target is VbUdt bag)
-        {
-            var field = new UdtFieldRef(bag, name);
-            var type = field.DeclaredType;
-            // Keep #6604's Long counter support inside a nested With. The new measurements use one With (#6679).
-            if (type == Vb6Value.ValueType.Long)
-                return field;
-            if (!nested && (field.IsVariant
-                || field.FixedStringWidth is null && type is { } scalar
-                && (scalar == Vb6Value.ValueType.Integer || scalar == Vb6Value.ValueType.Byte
-                    || scalar == Vb6Value.ValueType.Boolean || scalar == Vb6Value.ValueType.String || SteppedInItsType(scalar))))
-                return field;
-        }
-        if (!nested && target is VbObject { ClassDef: { Kind: InterpreterModuleKind.Class, HostedControl: false } })
+        var target = WithTargetOrError(context);
+        var members = context.iCS_S_MemberCall();
+        if (members.Length > 1 && target.Value is VbUdt)
+            target = await expressionExecutor.ResolveMemberChain(target, members[..^1], 0, context);
+        if (IsObjectReference(target) && target.Value is not null)
             throw new VBCompileErrorException(VariableRequired);
+        if (target.Value is not VbUdt bag)
+            throw UnmeasuredWithForCounter();
+
+        var member = members[^1];
+        var name = UdtFieldName(member);
+        if (!bag.TryInspect(name, out var value))
+            throw UnmeasuredWithForCounter();
+        if (member.iCS_S_ProcedureOrArrayCall() is { } call)
+        {
+            if (ExpressionExecutor.ParenGroups(call) is not [{ } args]
+                || call.typeHint() is not null || call.dictionaryCallStmt() is not null || bag.IsVariantField(name)
+                || value.Value is not VBArray array || array.ElementType != Vb6Value.ValueType.Long)
+                throw UnmeasuredWithForCounter();
+
+            // P-code resolves the element once in the header and once at each Next (#6804, oracle PR #6902).
+            var index = await expressionExecutor.ResolveSubscripts(await expressionExecutor.EvaluateCallArgs(args));
+            if (index.Count != array.Rank)
+                throw new VBRunTimeException(context, VBStandardError.SubscriptOutOfRange);
+            for (int i = 0; i < index.Count; i++)
+                if (index[i] < array.LowerBound(i + 1) || index[i] > array.UpperBound(i + 1))
+                    throw new VBRunTimeException(context, VBStandardError.SubscriptOutOfRange);
+            return new ArrayElementRef(array, index, HeldAsVariant: false);
+        }
+        if (member.iCS_S_VariableOrProcedureCall() is { } bare
+            && (bare.typeHint() is not null || bare.dictionaryCallStmt() is not null))
+            throw UnmeasuredWithForCounter();
+
+        var field = new UdtFieldRef(bag, name);
+        if (!field.IsVariant && (field.FixedStringWidth is not null || value.Type.IsArray
+            || value.Value is VbUdt || bag.IsObjectField(name)))
+            throw new VBCompileErrorException("Type mismatch");
+        var type = field.DeclaredType;
+        // Keep #6604's Long counter support inside a nested With. The new measurements use one With (#6679).
+        if (type == Vb6Value.ValueType.Long)
+            return field;
+        // #6804 extends the same counter rules to fields inside nested With blocks.
+        if (field.IsVariant || type is { } scalar
+            && (scalar == Vb6Value.ValueType.Integer || scalar == Vb6Value.ValueType.Byte
+                || scalar == Vb6Value.ValueType.Boolean || scalar == Vb6Value.ValueType.String || SteppedInItsType(scalar)))
+            return field;
         throw UnmeasuredWithForCounter();
     }
 
     private static NotImplementedException UnmeasuredWithForCounter() =>
-        new("This With-relative For counter is not implemented because its VB6 behaviour is unmeasured (#6804)");
+        new("This With-relative For counter is not implemented because its VB6 behaviour is unmeasured (#6920)");
 
-    private async Task<ControlFlow> RunIntegralFor(VB6Parser.ForNextStmtContext context, string variable, UdtFieldRef? field,
+    private async Task<ControlFlow> RunIntegralFor(VB6Parser.ForNextStmtContext context, string variable, Func<Task<IByRefTarget>>? resolveCounter,
         long i, long limit, long step, bool atBody)
     {
         var block = context.block();
-        Func<Task<ControlFlow>> resumeLoop = () => RunIntegralFor(context, variable, field, i, limit, step, atBody: true);
+        Func<Task<ControlFlow>> resumeLoop = () => RunIntegralFor(context, variable, resolveCounter, i, limit, step, atBody: true);
         while (atBody || (step >= 0 ? i <= limit : i >= limit))
         {
             atBody = false;
             if (await RunLoopBodyOnce(block, context.NEXT(), resumeLoop) is { } left)
                 return left;
+            var field = resolveCounter is null ? null : await resolveCounter();
             i = AdvanceForCounter(context, variable, step, i, field);
         }
         return default;
@@ -1878,7 +1914,8 @@ public partial class StatementExecutor : VB6Visitor<Task<ControlFlow>>, Debuggin
     /// <c>For x = 0.1 To 0.5 Step 0.1</c> runs 5 passes built native and 4 as p-code (and in the IDE).
     /// </para>
     /// </summary>
-    private async Task<ControlFlow> RunForInType(VB6Parser.ForNextStmtContext context, string variable, UdtFieldRef? field,
+    private async Task<ControlFlow> RunForInType(VB6Parser.ForNextStmtContext context, string variable, IByRefTarget? field,
+        Func<Task<IByRefTarget>>? resolveCounter,
         Vb6Value.ValueType type, Vb6Value from, Vb6Value to, Vb6Value step, bool variant)
     {
         // A Variant's counter widens when a step overflows its type, as Variant arithmetic does: a Byte counter goes on past
@@ -1888,18 +1925,17 @@ public partial class StatementExecutor : VB6Visitor<Task<ControlFlow>>, Debuggin
         var limit = InLoop(to);
         var by = InLoop(step);
         var up = VbNumeric.CompareNumbers(by, new Vb6Value(0), context) >= 0;
-        return await ContinueForInType(context, variable, field, counter, counter, limit, by, variant, up, atBody: false);
+        StoreForCounter(variable, field, counter);
+        return await ContinueForInType(context, variable, resolveCounter, counter, counter, limit, by, variant, up, atBody: false);
     }
 
-    private async Task<ControlFlow> ContinueForInType(VB6Parser.ForNextStmtContext context, string variable, UdtFieldRef? field,
+    private async Task<ControlFlow> ContinueForInType(VB6Parser.ForNextStmtContext context, string variable, Func<Task<IByRefTarget>>? resolveCounter,
         Vb6Value counter, Vb6Value tested, Vb6Value limit, Vb6Value by, bool variant, bool up, bool atBody)
     {
         var block = context.block();
-        Func<Task<ControlFlow>> resumeLoop = () => ContinueForInType(context, variable, field, counter, tested, limit, by, variant, up, atBody: true);
+        Func<Task<ControlFlow>> resumeLoop = () => ContinueForInType(context, variable, resolveCounter, counter, tested, limit, by, variant, up, atBody: true);
         while (atBody || (up ? VbNumeric.CompareNumbers(tested, limit, context) <= 0 : VbNumeric.CompareNumbers(tested, limit, context) >= 0))
         {
-            if (!atBody)
-                StoreForCounter(variable, field, counter);
             atBody = false;
             if (block == null)
             {
@@ -1913,13 +1949,14 @@ public partial class StatementExecutor : VB6Visitor<Task<ControlFlow>>, Debuggin
                     return left;
             }
             erlLine = context.NEXT().Symbol.Line;
+            var field = resolveCounter is null ? null : await resolveCounter();
             // Next reads a Variant counter back as the body left it (measured, #841). Single, Double, Currency and Date
             // counters, and a Variant the body left holding something that isn't a number, are unmeasured and keep the step.
             if (variant && TryReadForCounter(variable, field, out var held) && VbNumeric.IsCoreNumeric(held.Type))
                 counter = held;
             (counter, tested) = ForNextValue(counter, by, context);
+            StoreForCounter(variable, field, counter);
         }
-        StoreForCounter(variable, field, counter);
         return default;
     }
 
@@ -2021,18 +2058,6 @@ public partial class StatementExecutor : VB6Visitor<Task<ControlFlow>>, Debuggin
         new("A For loop with a fractional start, limit or step is not supported for a Boolean or String counter: only "
             + "whole numbers are.");
 
-    private Task<ControlFlow> RunForAfterHeaderFault(VB6Parser.ForNextStmtContext context, string variable,
-        Vb6Value.ValueType? counterType, (double Limit, double Step) state, UdtFieldRef? field)
-    {
-        if (field is not null && withTargets.Count > 1)
-            throw UnmeasuredWithForCounter();
-        // In p-code a header that raised still steps by 1 when there is no Step clause, but only for an Integer or
-        // Long counter. Every other type steps by the step it last evaluated, 0 before it has (measured).
-        var impliedStep = context.valueStmt(2) is null
-            && (counterType == Vb6Value.ValueType.Integer || counterType == Vb6Value.ValueType.Long);
-        return RunUninitialisedFor(context, variable, field, counterType, state.Limit, impliedStep ? 1 : state.Step);
-    }
-
     /// <summary>
     /// A For whose start, limit or step raised under Resume Next (measured, #839). VB6 goes on at the body's first
     /// statement, so the body runs once with the counter never assigned.
@@ -2056,39 +2081,12 @@ public partial class StatementExecutor : VB6Visitor<Task<ControlFlow>>, Debuggin
     /// forms agree, this agrees with both.
     /// </para>
     /// </summary>
-    private async Task<ControlFlow> RunUninitialisedFor(VB6Parser.ForNextStmtContext context, string counter, UdtFieldRef? field,
-        Vb6Value.ValueType? counterType, double limit, double step)
+    private async Task<ControlFlow> RunUninitialisedFor(VB6Parser.ForNextStmtContext context, string counter,
+        Func<Task<IByRefTarget>>? resolveCounter, Vb6Value.ValueType? counterType, (double Limit, double Step) state)
     {
         var block = context.block();
-        Func<Task<ControlFlow>> resumeLoop = () => RunUninitialisedFor(context, counter, field, counterType, limit, step);
-        if (counterType is null)
-        {
-            if (await RunLoopBodyOnce(block, context.NEXT(), resumeLoop) is { } left)
-                return left;
-            throw new VBRunTimeException(context, VBStandardError.ForLoopNotInitialized);
-        }
-        if (SteppedInItsType(counterType))
-        {
-            // A Single, Double, Currency or Date counter steps in its own type, as an evaluated header's does (#983).
-            var type = counterType;
-            var limitValue = VbNumeric.Narrow(new Vb6Value(limit), type, context);
-            var stepValue = VbNumeric.Narrow(new Vb6Value(step), type, context);
-            var up = step >= 0;
-            while (true)
-            {
-                if (interpreter.Ending || interpreter.DebugController is { IsAborting: true })
-                    throw new Debugging.StopExecutionSignal();
-                if (await RunLoopBodyOnce(block, context.NEXT(), resumeLoop) is { } left)
-                    return left;
-                TryReadForCounter(counter, field, out var held);
-                var (stored, tested) = ForNextValue(VbNumeric.Narrow(held, type, context), stepValue, context);
-                StoreForCounter(counter, field, stored, context);
-                var order = VbNumeric.CompareNumbers(tested, limitValue, context);
-                if (up ? order > 0 : order < 0)
-                    return ControlFlow.Nothing;
-            }
-        }
-
+        Func<Task<ControlFlow>> resumeLoop = () => RunUninitialisedFor(context, counter, resolveCounter, counterType, state);
+        var (limit, lastStep) = state;
         while (true)
         {
             // The body may be empty, and a Step 0 loop then has no statement of its own at which an abort can reach it.
@@ -2096,6 +2094,29 @@ public partial class StatementExecutor : VB6Visitor<Task<ControlFlow>>, Debuggin
                 throw new Debugging.StopExecutionSignal();
             if (await RunLoopBodyOnce(block, context.NEXT(), resumeLoop) is { } left)
                 return left;
+
+            var field = resolveCounter is null ? null : await resolveCounter();
+            if ((field is null ? counterType : field.DeclaredType) is not { } type)
+                throw new VBRunTimeException(context, VBStandardError.ForLoopNotInitialized);
+
+            // In p-code a header that raised still steps by 1 when there is no Step clause, but only for an Integer or
+            // Long counter. Every other type steps by the step it last evaluated, 0 before it has (measured).
+            var impliedStep = context.valueStmt(2) is null
+                && (type == Vb6Value.ValueType.Integer || type == Vb6Value.ValueType.Long);
+            var step = impliedStep ? 1 : lastStep;
+            if (SteppedInItsType(type))
+            {
+                // A Single, Double, Currency or Date counter steps in its own type, as an evaluated header's does (#983).
+                var limitValue = VbNumeric.Narrow(new Vb6Value(limit), type, context);
+                var stepValue = VbNumeric.Narrow(new Vb6Value(step), type, context);
+                TryReadForCounter(counter, field, out var held);
+                var (stored, tested) = ForNextValue(VbNumeric.Narrow(held, type, context), stepValue, context);
+                StoreForCounter(counter, field, stored, context);
+                var order = VbNumeric.CompareNumbers(tested, limitValue, context);
+                if (step >= 0 ? order > 0 : order < 0)
+                    return ControlFlow.Nothing;
+                continue;
+            }
 
             var next = AdvanceForCounter(context, counter, (long)step, field: field);
             if (!(step >= 0 ? next <= limit : next >= limit))
@@ -2106,7 +2127,7 @@ public partial class StatementExecutor : VB6Visitor<Task<ControlFlow>>, Debuggin
     // Next reads the counter as the body left it (#841). Unmeasured non-integral/nonnumeric body stores
     // keep the normal loop's previous advancement; a raised-header loop keeps its existing refusal.
     private long AdvanceForCounter(VB6Parser.ForNextStmtContext context, string counter, long step, long? previous = null,
-        UdtFieldRef? field = null)
+        IByRefTarget? field = null)
     {
         TryReadForCounter(counter, field, out var current);
         long value;
@@ -2122,7 +2143,7 @@ public partial class StatementExecutor : VB6Visitor<Task<ControlFlow>>, Debuggin
         return next;
     }
 
-    private bool TryReadForCounter(string variable, UdtFieldRef? field, out Vb6Value value)
+    private bool TryReadForCounter(string variable, IByRefTarget? field, out Vb6Value value)
     {
         if (field is null)
             return interpreter.ExecutionContext.TryGetVariable(currentEnv, variable, out value);
@@ -2130,10 +2151,12 @@ public partial class StatementExecutor : VB6Visitor<Task<ControlFlow>>, Debuggin
         return true;
     }
 
-    private void StoreForCounter(string variable, UdtFieldRef? field, Vb6Value value, ParserRuleContext? context = null)
+    private void StoreForCounter(string variable, IByRefTarget? field, Vb6Value value, ParserRuleContext? context = null)
     {
-        if (field is not null)
-            field.Bag.TrySet(field.Name, value, context);
+        if (field is UdtFieldRef udtField)
+            udtField.Bag.TrySet(udtField.Name, value, context);
+        else if (field is not null)
+            field.Write(value);
         else
             interpreter.ExecutionContext.TryUpdateVariable(currentEnv, variable, value, context);
     }

@@ -19,4 +19,21 @@ public class WithRelativeGrammarTests
             End Sub
             """).Should().BeEmpty();
     }
+
+    // With-relative counter syntax in https://github.com/hexide-io/HexIDE/issues/6804.
+    [Theory]
+    [InlineData(".A(1)")]
+    [InlineData(".In1.X")]
+    [InlineData(".Arr(2).X")]
+    public void With_relative_For_accepts_a_member_chain(string counter)
+    {
+        VbDiagnosticsProvider.GetDiagnostics($"""
+            Sub Main()
+                With p
+                    For {counter} = 1 To 3
+                    Next
+                End With
+            End Sub
+            """).Should().BeEmpty();
+    }
 }
