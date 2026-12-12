@@ -283,3 +283,36 @@ the program loads or unloads elements during the walk?
 - **`TabIndex`.** `Arr(0)`'s own `TabIndex` wasn't read, so 17 isn't explained.
 
 **Not measured:** a control whose run-time change has no `.frm` property, such as a TextBox's `SelStart`. A loaded element of an array whose lowest index isn't 0.
+
+### `.Item` on a control array (2026-12-12, #6815, `/make`, native and p-code, SP6)
+
+**The question.** A control array has `Count`, `LBound` and `UBound` as members, as the first table on this page
+found. Does it have `Item` too? A real program writes `Combo1.Item(i).AddItem`, and HexIDE stops it with the compile
+error "Method or data member not found".
+
+**The probe.**
+- **Build:** VB6 SP6, `/make`, native code and p-code, run on the guest's console. Both builds logged every row
+  identically.
+- **The form:** two ComboBoxes named `Combo1`, Index 0 and Index 1. The form is the startup object, and its
+  `Form_Load` ran each row under `On Error Resume Next`, in the order below.
+
+| Row | VB6 |
+|---|---|
+| `For i = 0 To 1: Combo1.Item(i).AddItem "row " & i: Next` | builds and runs, no error |
+| `Combo1.Item(1).ListCount` | 1 |
+| `Combo1.Item(0).Index` | 0 |
+| `Combo1.Item(1) Is Combo1(1)` | True |
+| `Combo1.Count`, `Combo1.LBound`, `Combo1.UBound` | 2, 0, 1 |
+| `Combo1.Item(5).ListCount`, with no element 5 | **340** |
+| `Combo1.Item("1").ListCount` | 1 |
+| `Combo1.Item(0.6).Index` | 1 |
+| `TypeName(Combo1.Item(0))` | "ComboBox" |
+| `TypeName(Combo1)` | **"Object"** |
+| `For Each c In Combo1`, counting | 2 |
+| `Combo1.Item(0).Text = "x"`, then `Combo1(0).Text` | "x" |
+
+So in these rows `Combo1.Item(i)` names the element `Combo1(i)` names: the same object, with a String index taken as a
+number, a fractional index rounded, and 340 for an index with no element (scope: the rows above).
+
+**Not measured:** `Item` on a control that isn't in an array; `Item` with no argument or with two; `Item(1.5)` and
+`Item(2.5)`, which would show whether it rounds to even as `Screen.Fonts` does.

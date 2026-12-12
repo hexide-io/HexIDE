@@ -117,3 +117,35 @@ shared with the form until it is set: `form-font-inheritance.md` measured `Comma
 - Sizes between those above;
 - names outside ASCII;
 - a machine with another ANSI code page.
+
+### A form's own Font, unqualified, in its code (2026-12-12, #6816, `/make`, native and p-code, SP6)
+
+**The question.** In a form's code, is a bare `Font` the form's Font, and can a program assign through it? A real
+program sets `Font.Name` and `Font.Size` in its `Form_Load`, which HexIDE stops with 424, "Can't find variable Font".
+
+**The probe.**
+- **Build:** VB6 SP6, `/make`, native code and p-code, run on the guest's console. Both builds logged every row
+  identically.
+- **The form:** Label1, with no Font block, on a form with no Font block of its own. The form is the startup object,
+  and its `Form_Load` ran each row under `On Error Resume Next`, in the order below.
+
+| Row | VB6 |
+|---|---|
+| before any change: `Me.Font.Name`, `Me.Font.Size`, `Label1.Font.Name` | "MS Sans Serif", 8.25, "MS Sans Serif" |
+| `Font.Name = "Arial"`, then `Me.Font.Name` | "Arial" |
+| `Font.Size = 12`, then `Me.Font.Size` | 12 |
+| `Font.Bold = True`, then `Me.FontBold` | True |
+| then `Me.FontName`, `Me.FontSize` | "Arial", 12 |
+| then `Label1.Font.Name`, `Label1.Font.Size` | "MS Sans Serif", 8.25 |
+| `Me.Font.Name = "Courier New"`, then `Font.Name` | "Courier New" |
+| `Font Is Me.Font` | True |
+| `TypeName(Font)` | "Font" |
+| `FontName = "Arial"`, then `Font.Name` | "Arial" |
+| at the end: `Font.Name`, `Font.Size`, `Font.Bold` | "Arial", 12, True |
+
+So in this form's code, a bare `Font` is `Me.Font`, for reads and for assignments to its members. Changing it left
+Label1's font as it was, though Label1 took the form's font when the form loaded, as
+[form-font-inheritance.md](form-font-inheritance.md) records (scope: the rows above).
+
+**Not measured:** `Set Font = ...` unqualified; a bare `Font` in a UserControl's or a class's code; a bare `Font` in a
+form that has a control named `Font`.
