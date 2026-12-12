@@ -2228,6 +2228,16 @@ public partial class ExpressionExecutor : VB6Visitor<Task<object?>>
                 if (await interpreter.ReadVariable(m.ModuleEnv, memberName) is (true, var fromModule))
                     return await ThenTheRest(fromModule);
             }
+            if (member.iCS_S_ProcedureOrArrayCall() is { } projectCall
+                && interpreter.TryResolveProcedure(memberName, currentModule, out var owner, out var function)
+                && function.IsFunction)
+            {
+                if (projectCall.typeHint() is { } hint)
+                    RefuseMismatchedCharacter(function, hint);
+                var args = await ResolveCallArgs(argsCtx);
+                if (await interpreter.RunNamed(owner, function, args, env, stmtFrames) is { } result)
+                    return await ThenTheRest(result);
+            }
             throw new VBMethodOrDataMemberNotFoundException(memberName, Vb6Value.ValueType.EmptyVariant);
         }
 
@@ -2863,6 +2873,7 @@ public partial class ExpressionExecutor : VB6Visitor<Task<object?>>
         if (call?.iCS_S_MembersCall() is { } qualified && IsCollectionType(qualified.GetText()))
             return interpreter.AdoptNewTemp(new Vb6Value(interpreter.NewCollection()), stmtFrames);
         var className = call?.iCS_S_VariableOrProcedureCall()?.ambiguousIdentifier()?.GetText()
+            ?? ProjectQualifiedClassName(call?.iCS_S_MembersCall())
             ?? throw new VBCompileErrorException("Expected a class name after New");
         if (IsCollectionType(className) && !interpreter.Modules.TryGet(className, out _))
             return interpreter.AdoptNewTemp(new Vb6Value(interpreter.NewCollection()), stmtFrames);
@@ -2876,6 +2887,17 @@ public partial class ExpressionExecutor : VB6Visitor<Task<object?>>
         // arg, a condition, a member read) still terminates at statement-end; a subsequent Set / ByVal-bind
         // AddRefs again so the destination out-lives the flush by exactly one net reference.
         return interpreter.AdoptNewTemp(created, stmtFrames);
+    }
+
+    private string? ProjectQualifiedClassName(VB6Parser.ICS_S_MembersCallContext? qualified)
+    {
+        if (qualified?.iCS_S_VariableOrProcedureCall() is not { } project
+            || !project.GetText().Equals(interpreter.ProjectName, StringComparison.OrdinalIgnoreCase)
+            || qualified.dictionaryCallStmt() is not null
+            || qualified.iCS_S_MemberCall() is not [{ } member]
+            || member.iCS_S_VariableOrProcedureCall() is not { } name)
+            return null;
+        return interpreter.ProjectClassFor(name.GetText())?.Name;
     }
 
     /// <summary>Whether a type name is VB6's Collection: <c>Collection</c> or <c>VBA.Collection</c>.</summary>
