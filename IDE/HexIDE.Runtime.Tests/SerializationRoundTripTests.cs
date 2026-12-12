@@ -102,6 +102,45 @@ public class SerializationRoundTripTests
             .Be(input.Replace("VERSION 4.00", "VERSION 5.00"));
     }
 
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void FormRoundTrip_WritesMaxButtonBeforeMdiChild(bool mdiChildFirst)
+    {
+        // VB6 SP6's designer save produced identical bytes from both input orders (#6859).
+        const string maxButton = "   MaxButton       =   0   'False\r\n";
+        const string mdiChild = "   MDIChild        =   -1  'True\r\n";
+        const string expected = "VERSION 5.00\r\n"
+            + "Begin VB.Form Form1 \r\n"
+            + "   Caption         =   \"Form1\"\r\n"
+            + "   ClientHeight    =   3000\r\n"
+            + "   ClientLeft      =   60\r\n"
+            + "   ClientTop       =   360\r\n"
+            + "   ClientWidth     =   4800\r\n"
+            + "   LinkTopic       =   \"Form1\"\r\n"
+            + maxButton + mdiChild
+            + "   ScaleHeight     =   3000\r\n"
+            + "   ScaleWidth      =   4800\r\n"
+            + "End\r\n"
+            + "Attribute VB_Name = \"Form1\"\r\n"
+            + "Attribute VB_GlobalNameSpace = False\r\n"
+            + "Attribute VB_Creatable = False\r\n"
+            + "Attribute VB_PredeclaredId = True\r\n"
+            + "Attribute VB_Exposed = False\r\n"
+            + "Option Explicit\r\n\r\n"
+            + "Private Sub Form_Load()\r\n"
+            + "    Caption = \"Loaded\"\r\n"
+            + "End Sub\r\n";
+        var input = expected.Replace("Begin VB.Form Form1 \r\n", "Begin VB.Form Form1\r\n");
+        if (mdiChildFirst)
+            input = input.Replace(maxButton + mdiChild, mdiChild + maxButton);
+        var form = new FormDeserializer().Deserialize(MakeProject(), input, NullSink.Instance)!;
+
+        var (written, companion) = new FormSerializer().Serialize(form, "Form1.frm");
+        written.Should().Be(expected);
+        companion.Should().BeNull();
+    }
+
     // #6385's fixture in the writer's layout. English VB6 rewrites these comments on save
     // (an-enum-comment-in-another-language-on-save.md, oracle PR #6443).
     private static readonly string LocalizedCommentForm = """

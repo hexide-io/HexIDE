@@ -131,15 +131,15 @@ public class VbFrmFormatSerializer
     }
 
     /// <summary>
-    /// Emits the collected properties in VB6's order. Ordinal, not culture-aware: the order has to come
-    /// out the same on every machine that saves the file, and a culture-sensitive comparison does not.
+    /// Emits the collected properties in name order, ignoring case as VB6 does for MaxButton and
+    /// MDIChild (#6859). Ordinal comparison keeps the order the same on every machine that saves the file.
     /// </summary>
     public void EndSortedProperties()
     {
         if (pendingProperties is null)
             throw new InvalidOperationException("No property block is open.");
 
-        foreach (var (_, text, quotedNuls) in pendingProperties.OrderBy(p => p.Name, StringComparer.Ordinal))
+        foreach (var (_, text, quotedNuls) in pendingProperties.OrderBy(p => p.Name, StringComparer.OrdinalIgnoreCase))
         {
             if (quotedNuls is not null)
             {
