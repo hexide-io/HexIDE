@@ -241,15 +241,22 @@ public class VBLoader
                     new ComponentInstance(Components.InBox.DTPickerComponentClass.Instance, pickerBlock.Name));
                 foreach (var (property, value) in pickerBlock.Properties)
                 {
-                    var pixels = Convert.ToDouble(value.Value, System.Globalization.CultureInfo.InvariantCulture) / 15;
-                    switch (property)
+                    double Pixels() => Convert.ToDouble(value.Value, System.Globalization.CultureInfo.InvariantCulture) / 15;
+                    try
                     {
-                        case "Left": Canvas.SetLeft(picker, pixels); break;
-                        case "Top": Canvas.SetTop(picker, pixels); break;
-                        case "Width": picker.Width = pixels; break;
-                        case "Height": picker.Height = pixels; break;
-                        case "TabIndex": Avalonia.Input.KeyboardNavigation.SetTabIndex(picker, Convert.ToInt32(value.Value)); break;
-                        default: throw new NotImplementedException("Loading DTPicker properties is not implemented until #1094 part C");
+                        switch (property)
+                        {
+                            case "Left": Canvas.SetLeft(picker, Pixels()); break;
+                            case "Top": Canvas.SetTop(picker, Pixels()); break;
+                            case "Width": picker.Width = Pixels(); break;
+                            case "Height": picker.Height = Pixels(); break;
+                            case "TabIndex": Avalonia.Input.KeyboardNavigation.SetTabIndex(picker, Convert.ToInt32(value.Value)); break;
+                            default: throw new NotImplementedException($"Loading {pickerBlock.Name}'s {property} is not implemented until #1094 part C (DTPicker).");
+                        }
+                    }
+                    catch (FormatException e)
+                    {
+                        throw new NotImplementedException($"Loading {pickerBlock.Name}'s {property} requires a numeric value (DTPicker).", e);
                     }
                 }
                 VBProps.SetName(picker, pickerBlock.Name);
