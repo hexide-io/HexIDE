@@ -1,7 +1,10 @@
 # Contributing to HexIDE
 
-Thanks for your interest! HexIDE is a cross-platform recreation of the Visual Basic 6 IDE in C# /
-Avalonia. Contributions — bug reports, fixes, features, translations — are welcome.
+Thanks for your interest! HexIDE is a cross-platform IDE in C# / Avalonia. The VB family (VB6, VBA and
+twinBASIC) is its first and deepest language support, and its VB6 profile gives it the classic IDE's look
+and muscle memory. Other languages attach through language servers and providers, and no language gets
+special treatment in the IDE itself. Contributions — bug reports, fixes, features, translations — are
+welcome.
 
 By participating you agree to abide by our [Code of Conduct](CODE_OF_CONDUCT.md).
 
