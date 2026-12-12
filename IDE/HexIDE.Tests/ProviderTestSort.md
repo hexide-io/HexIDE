@@ -169,7 +169,6 @@ A test that reaches the provider only at run time, through the application's com
 | `ViewModels/DesignerUndoLocalizationTests.cs` | split |
 | `ViewModels/EventStubPlacementTests.cs` | split |
 | `ViewModels/EventStubTests.cs` | split |
-| `ViewModels/FindProjectScopeTests.cs` | split |
 | `ViewModels/FindReplaceViewModelTests.cs` | split |
 | `ViewModels/FormProcedureBoxTests.cs` | split |
 | `ViewModels/GuardedFormattingTests.cs` | split |
