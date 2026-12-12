@@ -130,20 +130,29 @@ internal static class ProjectWriteSafety
     {
         if (path.Replace('\\', '/').Split('/').Contains(".."))
             return $"Refused '{path}': parent traversal is not allowed. Nothing was changed.";
-        var fullRoot = Path.GetFullPath(root);
-        var fullPath = Path.GetFullPath(path);
-        var relative = Path.GetRelativePath(fullRoot, fullPath);
+        // Made full, and expanded as GetFullPath expands them, only where the walk keeps both on this computer or the
+        // project's share: GetFullPath expands a short name through any link on the way, so it reached the host a member's
+        // folder had become a link to before the check below could refuse it (#6906).
+        var share = HexIDE.IO.LocalPath.ShareOf(HexIDE.IO.LocalPath.FullPath(root));
+        var expand = HexIDE.IO.LocalPath.MayExpand(root, share) && HexIDE.IO.LocalPath.MayExpand(path, share);
+        var fullRoot = expand ? Path.GetFullPath(root) : HexIDE.IO.LocalPath.FullPath(root);
+        var fullPath = expand ? Path.GetFullPath(path) : HexIDE.IO.LocalPath.FullPath(path);
+        var relative = expand ? Path.GetRelativePath(fullRoot, fullPath) : HexIDE.IO.LocalPath.RelativePath(fullRoot, fullPath);
         if (Path.IsPathRooted(relative) || relative == ".." || relative.StartsWith(".." + Path.DirectorySeparatorChar, StringComparison.Ordinal))
             return $"Refused '{path}': outside project folder '{fullRoot}'. Nothing was changed.";
         // Refuse links inside the project, dangling ones included, before reading or writing anything. A link above the
-        // project folder only leads to the project: macOS's /var is one, and so is a redirected Documents folder.
-        var part = fullPath;
-        foreach (var _ in relative.Split(Path.DirectorySeparatorChar))
+        // project folder only leads to the project: macOS's /var is one, and so is a redirected Documents folder. Each
+        // component is asked for its own attributes, from the project folder down, which doesn't follow a link, and
+        // nothing past the first link is asked: asking whether the file exists went through the link to its host (#6906).
+        var part = fullRoot;
+        foreach (var segment in relative.Split(Path.DirectorySeparatorChar))
         {
-            if ((File.Exists(part) || Directory.Exists(part) || new FileInfo(part).LinkTarget is not null)
-                && (File.GetAttributes(part) & FileAttributes.ReparsePoint) != 0)
+            part = Path.Combine(part, segment);
+            FileAttributes attributes;
+            try { attributes = File.GetAttributes(part); }
+            catch (Exception e) when (e is FileNotFoundException or DirectoryNotFoundException) { break; }
+            if ((attributes & FileAttributes.ReparsePoint) != 0)
                 return $"Refused '{path}': linked path '{part}' is not allowed. Nothing was changed.";
-            part = Path.GetDirectoryName(part)!;
         }
         return null;
     }
