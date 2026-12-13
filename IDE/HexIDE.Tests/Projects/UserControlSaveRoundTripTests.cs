@@ -441,7 +441,13 @@ public class UserControlSaveRoundTripTests : IDisposable
         if (lineEnding == "\r\n")
             new Vb6ProjectFileFormat().RenderModule(module, name).Text.Should().Be(File.ReadAllText(path));
 
+        // Save Project leaves an unedited member's file as it was read (#6711), whatever its line ends.
+        var asRead = File.ReadAllBytes(path);
         await service.SaveProject(openedProject(), saveAs: false);
+        File.ReadAllBytes(path).Should().Equal(asRead, "a project save leaves an unchanged member alone");
+
+        // Its own Save writes it, CRLF throughout, and adopts only the header it wrote.
+        await service.SaveModuleCore(module, saveAs: false);
 
         refresher.Received(1).Saved(DocumentIdentity.For(module), header);
         File.ReadAllBytes(path).Should().Equal(Encoding.ASCII.GetBytes(header + code));
