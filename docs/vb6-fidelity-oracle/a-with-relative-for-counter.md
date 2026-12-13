@@ -312,3 +312,32 @@ Each compile error was on the `For` line.
 - **A type character that doesn't match the field's type is VB6's own compile error,** on a field and on an element.
 
 **Not measured:** a String element's index count, which can't be asked, since a String element is a compile error.
+
+### Round six: a whole `Type` element, a field through an indexed element, and type characters on Variants (2026-12-13, #6920, `/make`, native and p-code, SP6)
+
+**The question.** Four shapes were still open after round five:
+- a whole `Type` element as the counter;
+- a field reached through an indexed element, and how often its index is evaluated;
+- a type character on a Variant field or element;
+- a matching type character on an element that isn't a Long.
+
+**The probe.** Round five's rig, unchanged. `Arr(1 To 2) As Inner` is the second round's field, and `Inner` has
+`X As Long`. Every loop is inside `With p`. Native code and p-code built or refused the same projects. Where a row has
+one column, they logged the same.
+
+| The loop | `/make`, or what the body saw | Native code | P-code |
+|---|---|---|---|
+| `For .Arr(1) = 1 To 3`, a whole `Type` element | Compile error: "Type mismatch" | | |
+| `For .Arr(Ix()).X = 1 To 3`: `Ix`'s count in passes 1 to 3, then after | `.Arr(1).X` 1, 2, 3, then 4 | 2, 5, 8, then 11 | 1, 2, 3, then 4 |
+| `For .Vh& = 1 To 3`, `&` on a Variant field | Compile error: "Type-declaration character does not match declared data type" | | |
+| `For .Vv&(1) = 1 To 3`, `&` on a Variant element | Compile error: "Type-declaration character does not match declared data type" | | |
+| `For .Ii%(1) = 1 To 3`, `%` on an Integer element | 1, 2 and 3, each an Integer, ending at 4 | | |
+
+Each compile error was on the `For` line.
+
+**What the rows show.**
+- **A whole `Type` element is "Type mismatch",** as a whole `Type` field is.
+- **A field reached through an indexed element has its index evaluated as an element counter's is:** once more per
+  `Next` in p-code, and three times natively.
+- **A Variant field or element takes no type character.** Any character on one is VB6's mismatch error.
+- **A character that matches an element's type is accepted,** for an Integer element as for a Long one.
