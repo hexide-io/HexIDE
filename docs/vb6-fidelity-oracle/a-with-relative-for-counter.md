@@ -224,3 +224,55 @@ the loop as well as in the body.
 
 **Not measured:** a nested `Type`'s field reached through an array element, such as `For .Arr(i).X`, whose index could
 move the same way.
+
+### Round four: other element types, a Variant holding an array, and typed and `!` selectors (2026-12-13, #6920, `/make`, native and p-code, SP6)
+
+**The question.** #6804's fix makes HexIDE run every counter the rows above measured. It still refuses the shapes they
+didn't measure (#6920):
+- an element of an array of another type;
+- a Variant field holding an array;
+- a selector with a type character or a `!`.
+
+**The probe.** The rig above, with these fields added to `T`:
+- `Dd(1 To 3) As Double`, `Ii(1 To 3) As Integer`, `Bb(1 To 3) As Byte`, `Vv(1 To 3) As Variant` and `Ss(1 To 3) As String`;
+- `Vh As Variant`, set to `Array(0, 0, 0)` before the loop;
+- `Col As Collection`, holding `0` under the key `"k"`.
+
+Every loop is inside `With p`. Native code and p-code built or refused the same projects. Where a row has one column,
+they logged the same.
+
+| The loop | `/make`, or what the body saw | Native code | P-code |
+|---|---|---|---|
+| `For .Dd(1) = 0.5 To 2 Step 0.5`, a Double element | 0.5, 1, 1.5 and 2, each a Double, ending at 2.5 | | |
+| `For .Dd(1) = 1 To CLng("x")` | `Err` 13 in the first pass | never ends, at 0 | the same |
+| `For .Ii(1) = 1 To 3`, an Integer element | 1, 2 and 3, each an Integer, ending at 4 | | |
+| `For .Ii(1) = 1 To CLng("x")` | `Err` 13 in the first pass | never ends, at 0 | one pass at 0, ending at 1 |
+| `For .Ii(Ix()) = 1 To 3`: `Ix`'s count in passes 1 to 3, then after | `.Ii(1)` 1, 2, 3, then 4 | 2, 5, 8, then 11 | 1, 2, 3, then 4 |
+| `For .Bb(1) = 1 To 3`, a Byte element | 1, 2 and 3, each a Byte, ending at 4 | | |
+| `For .Vv(1) = 1 To 3`, a Variant element, Empty before | 1, 2 and 3, each an Integer, ending at 4, an Integer | | |
+| `For .Vv(1) = 1 To CLng("x")` | one pass with `.Vv(1)` Empty, which stays Empty, then 92 from `Next` | | |
+| `For .Ss(1) = 1 To 3`, a String element | Compile error: "Type mismatch" | | |
+| `For .Vh(1) = 1 To 3`, an element of the array a Variant field holds | Compile error: "Variable required - can't assign to this expression" | | |
+| `For .X& = 1 To 3`, the Long field with `&` | 1, 2 and 3, each a Long, ending at 4 | | |
+| `For .A&(1) = 1 To 3`, the Long array's element with `&` | 1, 2 and 3, each a Long, ending at 4 | | |
+| `For .Col!k = 1 To 3`, a Collection's item by `!` | Compile error: "Variable required - can't assign to this expression" | | |
+
+Each compile error was on the `For` line.
+
+**What the rows show.**
+- **An array element of any numeric type, or a Variant one, counts as a plain counter of its element's type,** with that
+  type's header-fault split:
+  - p-code ends an Integer after one pass, and never ends a Double;
+  - native code never ends either;
+  - a Variant's `Next` raises 92.
+- **An element counter's index is evaluated again at every `Next`,** for an Integer element as for a Long one, with the
+  same counts as round three.
+- **A String element is "Type mismatch",** as a String field is.
+- **Neither an element of the array a Variant field holds, nor a `!` member, can be a counter.** Both are "Variable
+  required", as an object's member is.
+- **A type character that matches the field's type is accepted,** on a field and on an element.
+
+**Not measured:**
+- a type character that doesn't match the field's type, such as `.X%` on a Long;
+- a String or Variant element's index evaluation count;
+- the IDE's own run.
