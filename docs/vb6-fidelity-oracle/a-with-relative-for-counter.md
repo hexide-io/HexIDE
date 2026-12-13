@@ -341,3 +341,20 @@ Each compile error was on the `For` line.
   `Next` in p-code, and three times natively.
 - **A Variant field or element takes no type character.** Any character on one is VB6's mismatch error.
 - **A character that matches an element's type is accepted,** for an Integer element as for a Long one.
+
+### Round seven: fixed-length String and object elements (2026-12-13, #6920, `/make`, native and p-code, SP6)
+
+**The question.** After round six, two array element types were the only ones not yet asked about.
+
+**The probe.** Round six's rig, with `FSa(1 To 3) As String * 4` and `Oa(1 To 3) As Class1` added to `T`. Before the
+object row's loop, `Set p.Oa(1) = New Class1`. Every loop is inside `With p`.
+
+| The loop | `/make`, native code and p-code |
+|---|---|
+| `For .FSa(1) = 1 To 3`, a fixed-length String element | Compile error: "Type mismatch" |
+| `For .Oa(1) = 1 To 3`, an element of an array of a class | Compile error: "Type mismatch" |
+
+Each compile error was on the `For` line.
+
+**What the rows show.** These are "Type mismatch", as a fixed-length String field and an object field are in round
+two. So every element type a `Type` can declare has now been asked about, in rounds four to seven.
