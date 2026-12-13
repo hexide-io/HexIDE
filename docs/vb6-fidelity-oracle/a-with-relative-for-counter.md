@@ -276,3 +276,39 @@ Each compile error was on the `For` line.
 - a type character that doesn't match the field's type, such as `.X%` on a Long;
 - a String or Variant element's index evaluation count;
 - the IDE's own run.
+
+### Round five: the remaining element types, two more index counts, and a type character that doesn't match (2026-12-13, #6920, `/make`, native and p-code, SP6)
+
+**The question.** Round four left some shapes unmeasured:
+- elements of the other scalar types;
+- a Double or Variant element's index count;
+- a type character that doesn't match the field's type.
+
+**The probe.** Round four's rig, with these fields added to `T`: `Sgl(1 To 3) As Single`, `Cur(1 To 3) As Currency`,
+`Dat(1 To 3) As Date` and `Bol(1 To 3) As Boolean`. `Ix()` counts its calls in `nIx` and returns 1, as in round three.
+Every loop is inside `With p`. Native code and p-code built or refused the same projects. Where a row has one column,
+they logged the same.
+
+| The loop | `/make`, or what the body saw | Native code | P-code |
+|---|---|---|---|
+| `For .Sgl(1) = 1 To 3`, a Single element | 1, 2 and 3, each a Single, ending at 4 | | |
+| `For .Cur(1) = 1 To 3`, a Currency element | 1, 2 and 3, each a Currency, ending at 4 | | |
+| `For .Dat(1) = 1 To 3`, a Date element | the Dates 1, 2 and 3 (31/12/1899, 01/01/1900 and 02/01/1900 in the guest's locale), ending at 4 | | |
+| `For .Bol(1) = 1 To 3`, a Boolean element | Compile error: "Type mismatch" | | |
+| `For .Dd(Ix()) = 1 To 3`: `Ix`'s count in passes 1 to 3, then after | `.Dd(1)` 1, 2, 3, then 4 | 2, 5, 8, then 11 | 1, 2, 3, then 4 |
+| `For .Vv(Ix()) = 1 To 3`: `Ix`'s count in passes 1 to 3, then after | `.Vv(1)` 1, 2, 3, then 4 | 1, 2, 3, then 4 | 1, 2, 3, then 4 |
+| `For .X% = 1 To 3`, `%` on the Long field | Compile error: "Type-declaration character does not match declared data type" | | |
+| `For .A%(1) = 1 To 3`, `%` on the Long array's element | Compile error: "Type-declaration character does not match declared data type" | | |
+
+Each compile error was on the `For` line.
+
+**What the rows show.**
+- **A Single, Currency or Date element counts as a plain counter of its type,** as a field of that type does in the first
+  round. **A Boolean element is "Type mismatch",** as a Boolean field is.
+- **A Double element's index is counted as a Long's and an Integer's are:** once more per `Next` in p-code, and three
+  times natively.
+- **A Variant element's index isn't.** Native code evaluates it once in the header and once per `Next`, as p-code does.
+  That's the one element type measured where the two builds agree. It's measured, with no rule here that explains it.
+- **A type character that doesn't match the field's type is VB6's own compile error,** on a field and on an element.
+
+**Not measured:** a String element's index count, which can't be asked, since a String element is a compile error.
