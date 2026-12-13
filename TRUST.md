@@ -25,8 +25,8 @@ space-separated groups of four.
 
 | Anchor | SHA-256 fingerprint |
 |--------|---------------------|
-| **HexIDE root** | `DF36 B067 BF3A C047 CC28 B9E4 D5D4 B323 A491 84D4 C28E B0ED F9E8 9928 89D3 F491` |
-| **First-party publisher** (`com.hexide.firstparty`) | `7929 689A 38A1 DF58 9869 3FD3 2B67 1249 909C 99D5 C7F6 6092 22D4 FB35 7312 B4C8` |
+| **HexIDE root** | `699C 1342 BDEA AAA8 1225 5012 B54A 7E18 2805 B827 3469 3732 EF75 B0B0 1DAE 10F1` |
+| **First-party publisher** (`com.hexide.firstparty`) | `02B0 55B8 4BC3 8DC8 0B93 8A4F C0D8 97DE 6177 2EB1 1C8A 3135 5E89 8AE5 C882 C209` |
 
 ## The revocation list HexIDE fetches
 
