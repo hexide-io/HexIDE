@@ -591,6 +591,8 @@
     "Str.Options.Shell.Buttons.Cancel": "Otkaži",
     "Str.Options.Environment.WhenStarts.Header": "Pri pokretanju HexIDE-a",
     "Str.Options.Environment.WhenStarts.PromptForProject": "Zatraži projekat",
+    "Str.Options.Environment.WhenStarts.StartAutomation": "Pokreni automatizaciju kako bi agenti mogli da upravljaju IDE-om",
+    "Str.Options.Environment.WhenStarts.StartAutomationRisk": "Primenjuje se pri sledećem pokretanju. Svaki program koji se izvršava pod vašim nalogom može ovo da uključi za sledeće pokretanje.",
     "Str.Options.Environment.FileHandling.Header": "Rukovanje datotekama",
     "Str.Options.Environment.ReloadExternalChanges": "Ponovo učitaj datoteke izmenjene izvan IDE-a",
     "Str.Options.Environment.RDCoreWin64OnlySetOnWindows": "RDCore projekti: postavi Win64 samo na Windowsu",

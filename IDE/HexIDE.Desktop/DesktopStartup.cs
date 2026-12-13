@@ -84,8 +84,12 @@ internal static class DesktopStartup
                 ComposedProvider = BasicProviderComposition.Register(setup.HexIdeHost);
             }
 
-            // Before the add-ins load, so the automation add-in can take the grant as it initializes (#6844).
-            if (ServerOptions.Automation)
+            // Automation's opt-in (#6844): --automation for this launch, or the setting for every launch, which is read here,
+            // once, and never again in this session (Jen, q-3658-optin). Before the add-ins load, so the automation add-in
+            // can take the grant as it initializes.
+            var automationRoute = HexIDE.Automation.Pipe.AutomationLaunch.RouteFor(
+                ServerOptions.Automation, setup.SettingsService.StartAutomation);
+            if (automationRoute != HexIDE.Automation.Pipe.AutomationRoute.None)
                 HexIDE.Automation.Pipe.AutomationLaunch.Current.Grants.OptIn();
 
             // The registry also guards loading in recovery sessions.
@@ -98,8 +102,8 @@ internal static class DesktopStartup
 
             // --automation, in every build (#6844, design §3). After the add-ins have loaded, so the automation add-in can
             // hold the grant before the first client arrives. Until one does, a client is told the add-in isn't serving.
-            if (ServerOptions.Automation
-                && HexIDE.Automation.Pipe.AutomationLaunch.Current.Start(ServerOptions.Session) is not null)
+            if (automationRoute != HexIDE.Automation.Pipe.AutomationRoute.None
+                && HexIDE.Automation.Pipe.AutomationLaunch.Current.Start(ServerOptions.Session, automationRoute) is not null)
             {
                 // The socket file and the session's lock go with the host, so the next launch finds the session free.
                 desktop.Exit += (_, _) => HexIDE.Automation.Pipe.AutomationLaunch.Current.StopAsync().AsTask().Wait(TimeSpan.FromSeconds(5));

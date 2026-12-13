@@ -633,6 +633,8 @@
     "Str.Options.Shell.Buttons.Cancel": "İptal",
     "Str.Options.Environment.WhenStarts.Header": "HexIDE başladığında",
     "Str.Options.Environment.WhenStarts.PromptForProject": "Proje sor",
+    "Str.Options.Environment.WhenStarts.StartAutomation": "Aracıların IDE'yi yönetebilmesi için otomasyonu başlat",
+    "Str.Options.Environment.WhenStarts.StartAutomationRisk": "Bir sonraki başlatmada geçerli olur. Sizin hesabınızla çalışan herhangi bir program bunu bir sonraki başlatma için açabilir.",
     "Str.Options.Theme.GroupHeader": "IDE Teması",
     "Str.Theme.HighContrastLight": "Yüksek karşıtlık açık",
     "Str.Theme.HighContrastDark": "Yüksek karşıtlık koyu",

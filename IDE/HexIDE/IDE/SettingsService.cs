@@ -106,6 +106,7 @@ public partial class SettingsService : ObservableObject, ISettingsService
 
     // ── Environment defaults ────────────────────────────────────
     private bool _promptForProjectOnStartup = SettingsDefaults.PromptForProjectOnStartup;
+    private bool _startAutomation = SettingsDefaults.StartAutomation;
     private string _activeTheme = SettingsDefaults.ActiveTheme;
     private string _activeKeymap = SettingsDefaults.ActiveKeymap;
     private string _activeLanguage = SettingsDefaults.ActiveLanguage;
@@ -255,6 +256,12 @@ public partial class SettingsService : ObservableObject, ISettingsService
     }
 
     // ── Environment properties ──────────────────────────────────
+
+    public bool StartAutomation
+    {
+        get => _startAutomation;
+        set => SetProperty(ref _startAutomation, value);
+    }
 
     public bool PromptForProjectOnStartup
     {
@@ -464,6 +471,7 @@ public partial class SettingsService : ObservableObject, ISettingsService
                 GridHeight = _gridHeight,
                 AlignToGrid = _alignToGrid,
                 PromptForProjectOnStartup = _promptForProjectOnStartup,
+                StartAutomation = _startAutomation,
                 ActiveTheme = _activeTheme,
                 ActiveKeymap = _activeKeymap,
                 ActiveLanguage = _activeLanguage,
@@ -580,6 +588,7 @@ public partial class SettingsService : ObservableObject, ISettingsService
             GridHeight = data.GridHeight;
             AlignToGrid = data.AlignToGrid;
             PromptForProjectOnStartup = data.PromptForProjectOnStartup;
+            StartAutomation = data.StartAutomation;
             ActiveTheme = data.ActiveTheme;
             ActiveKeymap = data.ActiveKeymap;
             ActiveLanguage = data.ActiveLanguage;
@@ -671,6 +680,9 @@ public partial class SettingsService : ObservableObject, ISettingsService
 
         [JsonPropertyName("promptForProjectOnStartup")]
         public bool PromptForProjectOnStartup { get; set; } = SettingsDefaults.PromptForProjectOnStartup;
+
+        [JsonPropertyName("startAutomation")]
+        public bool StartAutomation { get; set; } = SettingsDefaults.StartAutomation;
 
         [JsonPropertyName("activeTheme")]
         public string ActiveTheme { get; set; } = SettingsDefaults.ActiveTheme;

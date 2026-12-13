@@ -672,6 +672,8 @@
     "Str.Options.Shell.Buttons.Cancel": "Annuleren",
     "Str.Options.Environment.WhenStarts.Header": "Wanneer HexIDE start",
     "Str.Options.Environment.WhenStarts.PromptForProject": "Vragen om project",
+    "Str.Options.Environment.WhenStarts.StartAutomation": "Automatisering starten, zodat agents de IDE kunnen besturen",
+    "Str.Options.Environment.WhenStarts.StartAutomationRisk": "Gaat in bij de volgende start. Elk programma dat onder uw account draait, kan dit inschakelen voor de volgende start.",
     "Str.Options.Theme.GroupHeader": "IDE-thema",
     "Str.Theme.HighContrastLight": "Hoog contrast licht",
     "Str.Theme.HighContrastDark": "Hoog contrast donker",

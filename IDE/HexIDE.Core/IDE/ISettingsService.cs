@@ -103,6 +103,12 @@ public interface ISettingsService : INotifyPropertyChanged
     bool PromptForProjectOnStartup { get; set; }
 
     /// <summary>
+    /// Start automation when the IDE starts, as <c>--automation</c> does for one launch (#6844). Off by default. HexIDE.Desktop
+    /// reads it once, at startup, and never again in that session: a change takes effect at the next launch.
+    /// </summary>
+    bool StartAutomation { get; set; }
+
+    /// <summary>
     /// Name of the active IDE chrome theme (e.g. "Classic", "Dark").
     /// </summary>
     string ActiveTheme { get; set; }

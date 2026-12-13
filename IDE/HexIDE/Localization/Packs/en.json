@@ -628,6 +628,8 @@
     "Str.Options.Shell.Buttons.Cancel": "Cancel",
     "Str.Options.Environment.WhenStarts.Header": "When HexIDE starts",
     "Str.Options.Environment.WhenStarts.PromptForProject": "Prompt for project",
+    "Str.Options.Environment.WhenStarts.StartAutomation": "Start automation, so agents can drive the IDE",
+    "Str.Options.Environment.WhenStarts.StartAutomationRisk": "Takes effect at the next start. Any program running as you can turn this on for the next launch.",
     "Str.Options.Environment.FileHandling.Header": "File handling",
     "Str.Options.Environment.ReloadExternalChanges": "Reload files changed outside the IDE",
     "Str.Options.Environment.RDCoreWin64OnlySetOnWindows": "RDCore projects: set Win64 only on Windows",

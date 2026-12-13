@@ -596,6 +596,8 @@
     "Str.Options.Shell.Buttons.Cancel": "Utzi",
     "Str.Options.Environment.WhenStarts.Header": "HexIDE abiaraztean",
     "Str.Options.Environment.WhenStarts.PromptForProject": "Galdetu proiektua",
+    "Str.Options.Environment.WhenStarts.StartAutomation": "Abiarazi automatizazioa, agenteek IDEa kontrola dezaten",
+    "Str.Options.Environment.WhenStarts.StartAutomationRisk": "Hurrengo abiaraztean aplikatzen da. Zure izenean exekutatzen den edozein programak aktiba dezake hurrengo abiarazterako.",
     "Str.Options.Environment.FileHandling.Header": "Fitxategien kudeaketa",
     "Str.Options.Environment.ReloadExternalChanges": "Birkargatu IDEtik kanpo aldatutako fitxategiak",
     "Str.Options.Environment.RDCoreWin64OnlySetOnWindows": "RDCore proiektuak: ezarri Win64 Windowsen soilik",

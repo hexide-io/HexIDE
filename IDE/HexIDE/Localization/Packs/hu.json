@@ -630,6 +630,8 @@
     "Str.Options.Shell.Buttons.Cancel": "Mégse",
     "Str.Options.Environment.WhenStarts.Header": "A HexIDE indításakor",
     "Str.Options.Environment.WhenStarts.PromptForProject": "Projekt bekérése",
+    "Str.Options.Environment.WhenStarts.StartAutomation": "Automatizálás indítása, hogy ügynökök vezérelhessék az IDE-t",
+    "Str.Options.Environment.WhenStarts.StartAutomationRisk": "A következő indításkor lép életbe. Bármely, az Ön nevében futó program bekapcsolhatja ezt a következő indításra.",
     "Str.Options.Environment.FileHandling.Header": "Fájlkezelés",
     "Str.Options.Environment.ReloadExternalChanges": "Az IDE-n kívül módosított fájlok újratöltése",
     "Str.Options.Environment.RDCoreWin64OnlySetOnWindows": "RDCore-projektek: a Win64 beállítása csak Windowson",

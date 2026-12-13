@@ -638,6 +638,8 @@
     "Str.Options.Shell.Buttons.Cancel": "Άκυρο",
     "Str.Options.Environment.WhenStarts.Header": "Κατά την εκκίνηση του HexIDE",
     "Str.Options.Environment.WhenStarts.PromptForProject": "Ερώτηση για έργο",
+    "Str.Options.Environment.WhenStarts.StartAutomation": "Έναρξη αυτοματοποίησης, ώστε οι πράκτορες να μπορούν να χειρίζονται το IDE",
+    "Str.Options.Environment.WhenStarts.StartAutomationRisk": "Ισχύει από την επόμενη εκκίνηση. Οποιοδήποτε πρόγραμμα εκτελείται με τον λογαριασμό σας μπορεί να το ενεργοποιήσει για την επόμενη εκκίνηση.",
     "Str.Options.Theme.GroupHeader": "Θέμα IDE",
     "Str.Theme.HighContrastLight": "Υψηλή αντίθεση φωτεινό",
     "Str.Theme.HighContrastDark": "Υψηλή αντίθεση σκοτεινό",

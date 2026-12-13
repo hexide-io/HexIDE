@@ -671,6 +671,8 @@
     "Str.Options.Shell.Buttons.Cancel": "إلغاء",
     "Str.Options.Environment.WhenStarts.Header": "عند بدء تشغيل HexIDE",
     "Str.Options.Environment.WhenStarts.PromptForProject": "المطالبة باختيار مشروع",
+    "Str.Options.Environment.WhenStarts.StartAutomation": "بدء الأتمتة، ليتمكن الوكلاء من التحكم في بيئة التطوير",
+    "Str.Options.Environment.WhenStarts.StartAutomationRisk": "يسري عند بدء التشغيل التالي. يمكن لأي برنامج يعمل باسمك تشغيل هذا الخيار للتشغيل التالي.",
     "Str.Options.Theme.GroupHeader": "سمة HexIDE",
     "Str.Theme.HighContrastLight": "تباين عالٍ فاتح",
     "Str.Theme.HighContrastDark": "تباين عالٍ داكن",

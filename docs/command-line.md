@@ -50,12 +50,16 @@ errors; each simply does nothing.
 writing a language server against a HexIDE they downloaded. A flag that was inert exactly there would put
 the feature out of reach of its audience.
 
-**Nor are `--automation` and `--session`.** `--automation` is how a release build opts in to automation, and
-the only way: installing the automation add-in starts nothing. With it, the IDE claims its session's automation
+**Nor are `--automation` and `--session`.** `--automation` is how one launch opts in to automation, in a release
+build too. The setting **Start automation, so agents can drive the IDE** (Options → Environment → General, off by
+default) does the same for every launch; it's read once, at startup, so a change takes effect at the next start, and
+any program running as you can change it. Installing the automation add-in starts nothing. With either, the IDE
+claims its session's automation
 pipe, a named pipe on Windows and a Unix socket elsewhere that only the same user can open, and answers
 `HexIDE.McpBridge`, which an agent's client launches. `--session` names that session, `default` when it's
 absent; a name that isn't lower-case letters, digits, `.`, `_` and `-`, at most 64 characters, starts nothing,
-and the log says why. Without `--automation` there is no pipe. A second launch for a session that's already
+and the log says why, and which of the two turned automation on. With neither there is no pipe. A second launch
+for a session that's already
 served doesn't take it over: it opens without automation, and the log says another process serves that
 session. A connection reaches the IDE's tools only through the automation add-in, and only while it holds
 the automation grant; until then the bridge is told the add-in isn't serving.

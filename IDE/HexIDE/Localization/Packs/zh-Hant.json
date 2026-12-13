@@ -666,6 +666,8 @@
     "Str.Options.Shell.Buttons.Cancel": "取消",
     "Str.Options.Environment.WhenStarts.Header": "HexIDE 啟動時",
     "Str.Options.Environment.WhenStarts.PromptForProject": "提示選擇專案",
+    "Str.Options.Environment.WhenStarts.StartAutomation": "啟動自動化，讓代理程式可以操作 IDE",
+    "Str.Options.Environment.WhenStarts.StartAutomationRisk": "在下次啟動時生效。以您的身分執行的任何程式都可以為下次啟動開啟此項。",
     "Str.Options.Theme.GroupHeader": "IDE 佈景主題",
     "Str.Theme.HighContrastLight": "高對比淺色",
     "Str.Theme.HighContrastDark": "高對比深色",

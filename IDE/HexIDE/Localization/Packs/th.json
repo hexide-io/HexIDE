@@ -591,6 +591,8 @@
     "Str.Options.Shell.Buttons.Cancel": "ยกเลิก",
     "Str.Options.Environment.WhenStarts.Header": "เมื่อ HexIDE เริ่มทำงาน",
     "Str.Options.Environment.WhenStarts.PromptForProject": "ถามหาโครงการ",
+    "Str.Options.Environment.WhenStarts.StartAutomation": "เริ่มระบบอัตโนมัติ เพื่อให้เอเจนต์ควบคุม IDE ได้",
+    "Str.Options.Environment.WhenStarts.StartAutomationRisk": "มีผลเมื่อเริ่มครั้งถัดไป โปรแกรมใดก็ตามที่ทำงานภายใต้บัญชีของคุณสามารถเปิดตัวเลือกนี้สำหรับการเริ่มครั้งถัดไปได้",
     "Str.Options.Environment.FileHandling.Header": "การจัดการไฟล์",
     "Str.Options.Environment.ReloadExternalChanges": "โหลดไฟล์ที่เปลี่ยนแปลงภายนอก IDE ใหม่",
     "Str.Options.Environment.RDCoreWin64OnlySetOnWindows": "โครงการ RDCore: ตั้งค่า Win64 เฉพาะบน Windows",

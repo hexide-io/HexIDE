@@ -258,7 +258,65 @@ public sealed class AutomationGrantsTests
         calls.Should().Contain(call => call.EndsWith("AutomationLaunch.Current.Grants.OptIn", StringComparison.Ordinal),
             "the grant needs the launch's opt-in in a Release build");
         calls.Should().Contain(call => call.EndsWith("AutomationLaunch.Current.Start", StringComparison.Ordinal),
-            "--automation is Release's opt-in");
+            "--automation and the setting are Release's opt-in");
+    }
+
+    [Theory]
+    [InlineData(false, false, "None")]
+    [InlineData(true, false, "CommandLine")]
+    [InlineData(false, true, "Setting")]
+    [InlineData(true, true, "CommandLine, Setting")]
+    public void Either_the_flag_or_the_setting_turns_automation_on_without_the_other(bool flag, bool setting, string expected)
+    {
+        AutomationLaunch.RouteFor(flag, setting).ToString().Should().Be(expected);
+    }
+
+    [Fact]
+    public void A_launch_needs_a_route_to_start()
+    {
+        new AutomationLaunch(Grants()).Invoking(launch => launch.Start(AutomationHostTests.NewSession(), AutomationRoute.None))
+            .Should().Throw<ArgumentOutOfRangeException>();
+    }
+
+    // The setting is read once, at startup, and never again in that session (supervisor's review, 2026-12-13): any later read
+    // would let a program that changed the file mid-session turn automation on without a restart. Outside the settings
+    // plumbing and its Options page, the one read is DesktopStartup's, and it's live code in Release and in Debug.
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void The_setting_is_read_once_at_startup_and_nowhere_else(bool debug)
+    {
+        var allowed = new[] { "SettingsService.cs", "EnvironmentGeneralPageViewModel.cs", "ISettingsService.cs", "SettingsDefaults.cs" };
+        var reads = new[] { "HexIDE", "HexIDE.Desktop", "HexIDE.Core" }
+            .SelectMany(project => Directory.EnumerateFiles(Path.Join(RepoTree.Root(), "IDE", project), "*.cs", SearchOption.AllDirectories))
+            .Where(file => !file.Contains($"{Path.DirectorySeparatorChar}obj{Path.DirectorySeparatorChar}", StringComparison.Ordinal)
+                && !allowed.Contains(Path.GetFileName(file)))
+            .SelectMany(file => CSharpSyntaxTree.ParseText(File.ReadAllText(file),
+                    new CSharpParseOptions(preprocessorSymbols: debug ? ["DEBUG"] : [])).GetRoot()
+                .DescendantNodes().OfType<MemberAccessExpressionSyntax>()
+                .Where(access => access.Name.Identifier.Text == "StartAutomation")
+                .Select(access => $"{Path.GetFileName(file)}: {access.FirstAncestorOrSelf<InvocationExpressionSyntax>()?.Expression}"))
+            .ToList();
+
+        reads.Should().ContainSingle().Which.Should().StartWith("DesktopStartup.cs: ")
+            .And.EndWith("AutomationLaunch.RouteFor", "the one read decides the launch's route and nothing else");
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void The_setting_defaults_to_off_in_every_build(bool debug)
+    {
+        SettingsDefaults.StartAutomation.Should().BeFalse();
+        var field = Parse(Path.Join("IDE", "HexIDE.Core", "IDE", "SettingsDefaults.cs"), debug)
+            .DescendantNodes().OfType<VariableDeclaratorSyntax>().Single(v => v.Identifier.Text == "StartAutomation");
+        field.Initializer!.Value.IsKind(SyntaxKind.FalseLiteralExpression).Should().BeTrue(
+            "a Release build must start with automation off, whatever a Debug build does");
+        var stored = Parse(Path.Join("IDE", "HexIDE", "IDE", "SettingsService.cs"), debug)
+            .DescendantNodes().OfType<PropertyDeclarationSyntax>()
+            .Where(property => property.Identifier.Text == "StartAutomation" && property.Initializer is not null)
+            .Select(property => property.Initializer!.Value.ToString());
+        stored.Should().Equal("SettingsDefaults.StartAutomation");
     }
 
     [Fact]
@@ -289,7 +347,7 @@ public sealed class AutomationGrantsTests
     {
         var launch = new AutomationLaunch(Grants());
 
-        launch.Start("Not A Session").Should().BeNull();
+        launch.Start("Not A Session", AutomationRoute.CommandLine).Should().BeNull();
 
         launch.Host.Should().BeNull();
     }
@@ -303,15 +361,16 @@ public sealed class AutomationGrantsTests
         var next = new AutomationLaunch(Grants());
         try
         {
-            var host = launch.Start(session);
+            var host = launch.Start(session, AutomationRoute.CommandLine);
             host.Should().NotBeNull();
             launch.Host.Should().BeSameAs(host);
 
             await launch.StopAsync();
 
             launch.Host.Should().BeNull();
-            launch.Start(session).Should().BeNull("automation stays off until the next launch");
-            next.Start(session).Should().NotBeNull("Stop gave the session's pipe back");
+            launch.Start(session, AutomationRoute.CommandLine).Should().BeNull("automation stays off until the next launch");
+            next.Start(session, AutomationRoute.Setting).Should().NotBeNull("Stop gave the session's pipe back");
+            next.Route.Should().Be(AutomationRoute.Setting);
         }
         finally
         {

@@ -705,6 +705,8 @@
     "Str.Options.Shell.Buttons.Cancel": "ביטול",
     "Str.Options.Environment.WhenStarts.Header": "כאשר HexIDE מופעל",
     "Str.Options.Environment.WhenStarts.PromptForProject": "הצג בקשה לפרויקט",
+    "Str.Options.Environment.WhenStarts.StartAutomation": "הפעל אוטומציה, כדי שסוכנים יוכלו לשלוט ב-IDE",
+    "Str.Options.Environment.WhenStarts.StartAutomationRisk": "נכנס לתוקף בהפעלה הבאה. כל תוכנית שפועלת תחת המשתמש שלך יכולה להפעיל זאת להפעלה הבאה.",
     "Str.Options.Theme.GroupHeader": "ערכת נושא של ה-IDE",
     "Str.Theme.HighContrastLight": "ניגודיות גבוהה בהירה",
     "Str.Theme.HighContrastDark": "ניגודיות גבוהה כהה",
