@@ -79,7 +79,10 @@ Terminate.
 - **ActiveForm** is Nothing with no child loaded, and the child once one is.
 - **Measured, but no rule I'd defend: the child's default size.** It ignored its own ClientWidth and ClientHeight and
   took 3720 by 2175 at Left 0 and Top 0, in an MDI client area of 4500 by 2955. #4946's child, in a larger area, read
-  other sizes. Two sizes don't give the rule Windows uses.
+  other sizes. Two sizes don't give the rule Windows uses. *(2026-12-14: a rule recalled from Windows' MDI placement
+  now fits these sizes and #4946's, and two cascade positions measured since. See
+  [Where a child opens](#where-a-child-opens-fitted-2026-12-14-to-three-measured-sizes-and-tested-on-two-positions)
+  below.)*
 
 **Not measured:**
 - an MDI form with menus or controls, beyond #4946's menu bar rows;
@@ -91,3 +94,95 @@ Terminate.
 **HexIDE, on main at `6f34358b6` (2026-12-08).** A run that reaches an MDI form refuses as not implemented (#5313). An
 MDI child loads and shows as a form of its own, without loading the MDI form. A throwaway headless test of `Load Form1`
 and `Form1.Show` printed the child's Load and nothing of the MDI form's.
+
+## Two MDI children: activation, minimising, maximising and the close box (2026-12-14, #5313, `/make`, native and p-code, SP6)
+
+**The question.** The section above measured one child. #5313's third slice hosts children inside the MDI form, so it
+needs the rest. When a program has two children, what happens as it moves between them, minimises, maximises and restores
+one, and closes one with its close box? And where does a second child open?
+
+**The probe.**
+- **Build:** VB6 SP6, `/make`, native code and p-code. The EXE ran on the guest's console, Windows 10 at 96 dpi.
+  **Native and p-code logged the same lines.**
+- **Forms:** the section above's `MDIForm1` and `Form1`, and a `Form2` that copies `Form1` but logs as F2. Both
+  children's `.frm` files hold the lines VB6's IDE writes for a new form: `ClientLeft = 60`, `ClientTop = 345`,
+  `ClientWidth = 3000`, `ClientHeight = 2000`, `ScaleWidth = 3000`, `ScaleHeight = 2000` and `MDIChild = -1`, with no
+  `StartUpPosition`, `Left` or `Top` line.
+- **`Sub Main`:** logs before and after each statement, under `On Error Resume Next`. Every `Err.Number` it logged
+  was 0.
+- **Reads after each step,** following a `DoEvents`:
+  - `Forms`, by `For Each`;
+  - `MDIForm1.ActiveForm.Name`;
+  - `MDIForm1.Caption`;
+  - for a child: `Visible`, `WindowState`, `Left`, `Top`, `Width`, `Height`, `ScaleWidth` and `ScaleHeight`.
+- **The close box** is `SendMessage Form2.hWnd, WM_SYSCOMMAND, SC_CLOSE, 0`, which is the message a click on it sends.
+
+| Step | During the statement | After it returned | Reads |
+|---|---|---|---|
+| 1. `Form1.Show` | F1 Initialize; MDI Initialize; MDI Load; F1 Load; MDI Resize; F1 Resize | MDI Activate; F1 Activate | `Forms` MDIForm1, Form1. ActiveForm Form1. Form1 at Left 0, Top 0, 3720 by 2175, ScaleWidth 3480, ScaleHeight 1590 |
+| 2. `Form2.Show` | F2 Initialize; F2 Load; F2 Resize | F1 Deactivate; F2 Activate | `Forms` MDIForm1, Form1, Form2. ActiveForm Form2. **Form2 at Left 390, Top 390**, 3720 by 2175. Form1 unchanged |
+| 3. `Form1.SetFocus` | nothing | F2 Deactivate; F1 Activate | ActiveForm Form1 |
+| 4. `Form1.WindowState = vbMinimized` | F1 Resize | F1 Deactivate; F2 Activate | ActiveForm **Form2**. Form1: WindowState 1, **Left 0, Top 2535, 2400 by 420**, ScaleWidth 0, ScaleHeight 0, Visible True |
+| 5. `Form1.WindowState = vbNormal` | F1 Resize | F2 Deactivate; F1 Activate | ActiveForm Form1. Form1 back at 0, 0, 3720 by 2175 |
+| 6. `Form1.WindowState = vbMaximized` | F1 Resize; **MDI Resize, ScaleHeight 2655**; F1 Resize | nothing | ActiveForm Form1. **`MDIForm1.Caption` "MDIForm1 - [Form1]"**. Form1: WindowState 2, Left −120, Top −465, 4740 by 3240, ScaleWidth 4500, ScaleHeight 2655 |
+| 7. `Form1.WindowState = vbNormal` | MDI Resize, ScaleHeight 2955; F1 Resize | nothing | ActiveForm Form1. `MDIForm1.Caption` "MDIForm1" |
+| 8. Form2's close box, Form2 not active | F2 QueryUnload, **UnloadMode 0**; F2 Unload | nothing | `Forms` MDIForm1, Form1. ActiveForm Form1 |
+| 9. `Form2.Show` again | F2 Load; F2 Resize | F1 Deactivate; F2 Activate | ActiveForm Form2. **Form2 at Left 780, Top 780**, 3720 by 2175 |
+| 10. `Unload MDIForm1`, Form2 on top | MDI QueryUnload, UnloadMode 1; **F1 QueryUnload, UnloadMode 4; F2 QueryUnload, UnloadMode 4; F1 Unload; F2 Unload**; MDI Unload | | Then, after `Sub Main` returned: MDI Terminate, F1 Terminate, F2 Terminate |
+
+The MDI form logged no Activate or Deactivate after step 1.
+
+**What the rows show:**
+- **Activating a child deactivates the one before it,** once the statement has returned: the old child's Deactivate,
+  then the new one's Activate. The MDI form isn't told. Showing a second child activates it.
+- **Minimising the active child activates the next one,** and restoring it activates it again. A minimised child
+  reads 2400 by 420 (160 by 28 pixels) at the bottom left of the client area: Top 2535 is the client's 2955 less 420.
+  Its ScaleWidth and ScaleHeight read 0.
+- **Maximising a child adds a menu bar to the MDI form,** even though neither form has a menu: the MDI form's
+  ScaleHeight loses 300 twips, the bar. The child fills the client area, its frame and caption outside it: Left −120
+  and Top −465, with Width and Height 240 and 585 more than its ScaleWidth and ScaleHeight. **`MDIForm1.Caption` then
+  reads "MDIForm1 - [Form1]",** the window's text and not the caption the program set. Restoring the child removes the
+  bar and the suffix.
+- **The close box gives UnloadMode 0** (vbFormControlMenu), as on an ordinary form. Closing a child that isn't
+  active activates nothing.
+- **Unloading the MDI form asks every child's QueryUnload before any child unloads,** in `Forms` order: Form1 before
+  Form2, although Form2 was on top. The section above's one-child row agrees.
+- **A shown-again child is a new window:** no Initialize, since the instance survived, but a new cascade position.
+- **A child's saved client lines don't place or size it, at the values VB6's IDE writes.** Form2 had the same four
+  `Client` lines as Form1 and opened at 390, 390, not where Form1 did. Both read ScaleWidth 3480 and ScaleHeight 1590,
+  not the saved 3000 and 2000. Other values, and a `StartUpPosition`, `Left` or `Top` line, are unmeasured (below).
+
+### Where a child opens (fitted 2026-12-14 to three measured sizes, and tested on two positions)
+
+The section above recorded the child's default size as "measured, but no rule I'd defend". **A rule now fits every
+measured row.** It came from recalling how Windows' MDI client places a child created with the default position and
+size, as Wine reimplements it, and was then checked against the measurements. It wasn't derived from them.
+
+- **The spacing,** in pixels, is a window caption's height plus its sizing frame, less 1: 23 + 4 − 1 = 26 on Windows
+  10 at 96 dpi. Those two metrics are reasoned, not read.
+- **k** is the client area's height divided by 3 × 26 = 78, rounded down.
+- **A child's size** is the client area less k × 26 in each dimension.
+- **The nth child created** opens at (n mod (k + 1)) × 26 pixels across and down, counting from 0.
+
+| Measured | Client area | k | Rule | Read |
+|---|---|---:|---|---|
+| Project L, above | 300 by 197 px | 2 | 248 by 145 px | 3720 by 2175 twips ✓ |
+| #4946, project b ([An MDI child's menu bar](menus-at-run-time-and-the-menu-bar.md#an-mdi-childs-menu-bar-2026-11-21-4946-sp6)) | 296 px high | 3 | 218 px high | Height 3270 ✓ |
+| #4946, project a, with a menu bar | 276 px high | 3 | 198 px high | Height 2970 ✓ |
+| Step 2, the second child created | 300 by 197 px | 2 | at 26, 26 | Left 390, Top 390 ✓ |
+| Step 9, the third | 300 by 197 px | 2 | at 52, 52 | Left 780, Top 780 ✓ |
+
+**Not measured:**
+- the wrap back to 0, 0, at the fourth child here;
+- a client area tall enough for k > 3;
+- other dpi;
+- a child whose `.frm` has a `StartUpPosition`, `Left` or `Top` line, or `Client` lines other than the new-form values
+  above;
+- `Arrange`, `WindowList` and `AutoShowChildren` False, still;
+- a child's menus with a child maximised;
+- a click on a child, as distinct from `SetFocus`;
+- a child closing its MDI form from its own code.
+
+**HexIDE, on main at `05739a80b` (2026-12-14).** A run that reaches an MDI child refuses, "Running an MDI child form is
+not implemented (#5313)" (`IDE/HexIDE.Runtime/VBLoader.cs:527-528`). #5313's third slice is to host children inside the
+MDI form.
