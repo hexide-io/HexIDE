@@ -1184,6 +1184,8 @@
     "Str.Menu.File.MakeProjectFallback": "Създаване на проект",
     "Str.Menu.File.MakeWithVb6Format": "Създаване на {0} с VB6...",
     "Str.Menu.File.MakeWithVb6Fallback": "Създаване на проект с VB6",
+    "Str.MakeProject.NoProgram": "Проектът {0} създава библиотека или компонент и не създава изпълнима програма. За да го изградите, изберете „{1}“.",
+    "Str.MakeProject.NoProgramWithoutToolchain": "Проектът {0} създава библиотека или компонент и не създава изпълнима програма. Няма създадени файлове.",
     "Str.Menu.Project.RemoveFormFormat": "Премахване на {0}",
     "Str.Menu.Project.RemoveFormFallback": "Премахване",
     "Str.Menu.Project.PropertiesFormat": "Свойства на {0}...",

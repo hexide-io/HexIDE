@@ -23,6 +23,7 @@ public class MakeProjectGroupTests : IDisposable
     private readonly IWindowManager windows = Substitute.For<IWindowManager>();
     private readonly IEventBus events = Substitute.For<IEventBus>();
     private readonly IProjectManager manager = Substitute.For<IProjectManager>();
+    private readonly IProjectToolchain toolchain = Substitute.For<IProjectToolchain>();
     private readonly ProjectDefinition[] projects;
     private readonly ProjectService service;
 
@@ -46,11 +47,14 @@ public class MakeProjectGroupTests : IDisposable
         manager.LoadedProjects.Returns(projects);
         var localization = Substitute.For<ILocalizationService>();
         localization.GetString(Arg.Any<string>()).Returns("message {0}");
+        localization.GetString("Str.MakeProject.NoProgram").Returns("{0} has no program. Choose “{1}”.");
+        localization.GetString("Str.MakeProject.NoProgramWithoutToolchain").Returns("{0} has no program. Nothing was made.");
+        localization.GetString("Str.Menu.File.MakeWithVb6Format").Returns("Build {0} with toolchain...");
         service = new ProjectService(() => throw new InvalidOperationException(), windows, events, manager,
             Substitute.For<IRecentProjectsService>(), Substitute.For<IReferenceLibraryService>(),
             Substitute.For<IUserSidecarService>(), new FileBaselineStore(), localization,
             Substitute.For<IHeaderRefresher>(), InBoxRegistry.Create());
-        service.WithMaker(root);
+        service.WithMaker(root, toolchain);
         var standalone = Directory.CreateDirectory(Path.Join(root, "standalone")).FullName;
         File.WriteAllText(Path.Join(standalone, Vb6ProjectMaker.StandaloneRunnerName()!), "runner");
         windows.ShowDialog(Arg.Any<IDialog>()).Returns(true);
@@ -85,16 +89,70 @@ public class MakeProjectGroupTests : IDisposable
     }
 
     // VB6 output naming measured in #6647 and oracle PR #6650.
+    // The ActiveX EXE and control extensions were measured in oracle PR #6802
+    // (docs/vb6-fidelity-oracle/where-make-puts-its-output.md).
     [Theory]
-    [InlineData(null, "P.exe")]
-    [InlineData("Made.exe", "Made.exe")]
-    public void Output_path_uses_ExeName32_or_the_project_files_name(string? exeName32, string expected)
+    [InlineData(VBProjectType.EXE, null, "Q.exe")]
+    [InlineData(VBProjectType.OleExe, null, "Q.exe")]
+    [InlineData(VBProjectType.OleDll, null, "Q.dll")]
+    [InlineData(VBProjectType.Control, null, "Q.ocx")]
+    [InlineData(VBProjectType.EXE, "Made.exe", "Made.exe")]
+    [InlineData(VBProjectType.OleDll, "Made.custom", "Made.custom")]
+    public void Output_path_uses_ExeName32_or_the_project_files_name(VBProjectType type, string? exeName32, string expected)
     {
-        var project = new ProjectDefinition(VBProjectType.EXE, "Pnm") { AbsolutePath = Path.Join(root, "P.vbp") };
+        var project = new ProjectDefinition(type, "Pnm") { AbsolutePath = Path.Join(root, "Q.vbp") };
         if (exeName32 is not null)
             project.UnknownPreSectionLines.Add((0, $"ExeName32=\"{exeName32}\""));
 
         ProjectOutputPath.OutputExePath(project).Should().Be(Path.Join(root, expected));
+    }
+
+    [Vb6Format]
+    [Theory]
+    [InlineData(true, false)]
+    [InlineData(false, false)]
+    [InlineData(true, true)]
+    [InlineData(false, true)]
+    public async Task A_library_is_reported_without_writing_it_and_the_next_project_is_made(bool useDefaults, bool installed)
+    {
+        toolchain.IsInstalled.Returns(installed);
+        projects[0].ProjectType = VBProjectType.OleDll;
+        projects[0].UnknownPreSectionLines.Clear();
+        var library = Path.Join(root, "P1", "P1.dll");
+        File.WriteAllText(library, "native library");
+        windows.ShowDialog(Arg.Any<IDialog>()).Returns(call =>
+        {
+            ((MakeProjectGroupViewModel)call.Arg<IDialog>()).UseDefaultBuildOptions = useDefaults;
+            return true;
+        });
+        var program = ProjectOutputPath.OutputExePath(projects[1]);
+        windows.SaveFilePickerAsync(Arg.Any<FilePickerSaveOptions>(), Path.GetDirectoryName(library))
+            .Returns(Path.ChangeExtension(library, "exe"));
+        windows.SaveFilePickerAsync(Arg.Any<FilePickerSaveOptions>(), Path.GetDirectoryName(projects[1].AbsolutePath))
+            .Returns(program);
+        MakeOutcomes.Make? refused = null;
+        windows.MessageBox(Arg.Any<string>(), icon: MessageBoxIcon.Information).Returns(_ =>
+        {
+            refused = MakeOutcomes.Latest;
+            return MessageBoxResult.Ok;
+        });
+
+        await service.MakeProjectGroup();
+
+        var expected = installed ? "P1 has no program. Choose “Build P1 with toolchain...”." : "P1 has no program. Nothing was made.";
+        await windows.Received(1).MessageBox(expected, icon: MessageBoxIcon.Information);
+        refused.Should().NotBeNull();
+        var outcome = await refused!.Ended.WaitAsync(TimeSpan.FromSeconds(10), TestContext.Current.CancellationToken);
+        outcome.ProgramPath.Should().BeNull();
+        outcome.WhyNot.Should().Contain("P1 builds a library or component");
+        File.ReadAllText(library).Should().Be("native library");
+        Directory.GetFiles(Path.GetDirectoryName(library)!).Should()
+            .BeEquivalentTo([projects[0].AbsolutePath, projects[0].Modules[0].AbsolutePath, library]);
+        File.ReadAllText(program).Should().Be("runner");
+        await windows.Received(useDefaults ? 0 : 1).SaveFilePickerAsync(Arg.Any<FilePickerSaveOptions>(),
+            Path.GetDirectoryName(projects[1].AbsolutePath));
+        await windows.DidNotReceive().SaveFilePickerAsync(Arg.Any<FilePickerSaveOptions>(),
+            Path.GetDirectoryName(projects[0].AbsolutePath));
     }
 
     [Vb6Format]

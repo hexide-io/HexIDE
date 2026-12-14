@@ -1151,6 +1151,8 @@
     "Str.Menu.File.MakeProjectFallback": "Eraiki proiektua",
     "Str.Menu.File.MakeWithVb6Format": "Eraiki {0} VB6rekin...",
     "Str.Menu.File.MakeWithVb6Fallback": "Eraiki proiektua VB6rekin",
+    "Str.MakeProject.NoProgram": "{0} proiektuak liburutegi bat edo osagai bat eraikitzen du eta ez du programa exekutagarririk sortzen. Eraikitzeko, hautatu «{1}».",
+    "Str.MakeProject.NoProgramWithoutToolchain": "{0} proiektuak liburutegi bat edo osagai bat eraikitzen du eta ez du programa exekutagarririk sortzen. Ez da ezer eraiki.",
     "Str.Menu.Project.RemoveFormFormat": "_Kendu {0}",
     "Str.Menu.Project.RemoveFormFallback": "Kendu",
     "Str.Menu.Project.PropertiesFormat": "{0}: _propietateak...",

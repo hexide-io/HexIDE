@@ -1146,6 +1146,8 @@
     "Str.Menu.File.MakeProjectFallback": "Generează proiectul",
     "Str.Menu.File.MakeWithVb6Format": "Generează {0} cu VB6...",
     "Str.Menu.File.MakeWithVb6Fallback": "Generează proiectul cu VB6",
+    "Str.MakeProject.NoProgram": "Proiectul {0} generează o bibliotecă sau o componentă și nu produce un program executabil. Pentru a-l genera, alegeți „{1}”.",
+    "Str.MakeProject.NoProgramWithoutToolchain": "Proiectul {0} generează o bibliotecă sau o componentă și nu produce un program executabil. Nu s-a generat nimic.",
     "Str.Menu.Project.RemoveFormFormat": "_Elimină {0}",
     "Str.Menu.Project.RemoveFormFallback": "Elimină",
     "Str.Menu.Project.PropertiesFormat": "Propri_etățile {0}...",

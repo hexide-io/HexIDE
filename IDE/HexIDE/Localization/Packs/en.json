@@ -1185,6 +1185,8 @@
     "Str.Menu.File.MakeProjectFallback": "Make Project",
     "Str.Menu.File.MakeWithVb6Format": "Make {0} with VB6...",
     "Str.Menu.File.MakeWithVb6Fallback": "Make Project with VB6",
+    "Str.MakeProject.NoProgram": "The project {0} builds a library or component and produces no runnable program. To build it, choose “{1}”.",
+    "Str.MakeProject.NoProgramWithoutToolchain": "The project {0} builds a library or component and produces no runnable program. Nothing was made.",
     "Str.Menu.Project.RemoveFormFormat": "_Remove {0}",
     "Str.Menu.Project.RemoveFormFallback": "Remove",
     "Str.Menu.Project.PropertiesFormat": "{0} Prop_erties...",

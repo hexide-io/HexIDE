@@ -1185,6 +1185,8 @@
     "Str.Menu.File.MakeProjectFallback": "Utwórz projekt",
     "Str.Menu.File.MakeWithVb6Format": "Utwórz {0} za pomocą VB6...",
     "Str.Menu.File.MakeWithVb6Fallback": "Utwórz projekt za pomocą VB6",
+    "Str.MakeProject.NoProgram": "Projekt {0} tworzy bibliotekę lub składnik i nie generuje programu wykonywalnego. Aby go skompilować, wybierz „{1}”.",
+    "Str.MakeProject.NoProgramWithoutToolchain": "Projekt {0} tworzy bibliotekę lub składnik i nie generuje programu wykonywalnego. Nic nie zostało skompilowane.",
     "Str.Menu.Project.RemoveFormFormat": "_Usuń {0}",
     "Str.Menu.Project.RemoveFormFallback": "Usuń",
     "Str.Menu.Project.PropertiesFormat": "_Właściwości {0}...",

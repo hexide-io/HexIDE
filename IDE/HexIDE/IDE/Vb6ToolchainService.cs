@@ -210,12 +210,23 @@ public class Vb6ToolchainService : IVb6ToolchainService
 
     public async Task RunWithVb6Async(ProjectDefinition project)
     {
-        // An ActiveX DLL's or control's build makes a component, not a program, so there is nothing to start. Refused
-        // before anything builds, rather than left to the check below: what Run with VB6 should do for them is #6654's.
-        if (project.ProjectType is VBProjectType.OleDll or VBProjectType.Control)
+        // The project's maker knows whether its build produces a program to start (#6654).
+        bool makesNoProgram;
+        try
         {
+            makesNoProgram = makers.For(project)?.RefusedProgramType(project)?.Reason == MakeRefusalReason.NoProgram;
+        }
+        catch (Exception ex)
+        {
+            await ReportThrownAsync(ex, project);
+            return;
+        }
+
+        if (makesNoProgram)
+        {
+            var caption = string.Format(_localization.GetString("Str.Menu.File.MakeWithVb6Format"), project.Name);
             await windowManager.MessageBox(
-                string.Format(_localization.GetString("Str.Vb6Toolchain.RunNotAProgram"), project.Name),
+                string.Format(_localization.GetString("Str.Vb6Toolchain.RunNotAProgram"), project.Name, caption),
                 _localization.GetString("Str.Vb6Toolchain.RunFailedTitle"), MessageBoxButtons.Ok, MessageBoxIcon.Warning);
             return;
         }

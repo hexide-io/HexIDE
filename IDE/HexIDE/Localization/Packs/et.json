@@ -1151,6 +1151,8 @@
     "Str.Menu.File.MakeProjectFallback": "Ehita projekt",
     "Str.Menu.File.MakeWithVb6Format": "Ehita {0} VB6-ga...",
     "Str.Menu.File.MakeWithVb6Fallback": "Ehita projekt VB6-ga",
+    "Str.MakeProject.NoProgram": "Projekt {0} loob teegi või komponendi ega loo käivitatavat programmi. Projekti ehitamiseks vali „{1}“.",
+    "Str.MakeProject.NoProgramWithoutToolchain": "Projekt {0} loob teegi või komponendi ega loo käivitatavat programmi. Midagi ei ehitatud.",
     "Str.Menu.Project.RemoveFormFormat": "_Eemalda {0}",
     "Str.Menu.Project.RemoveFormFallback": "Eemalda",
     "Str.Menu.Project.PropertiesFormat": "{0} _omadused...",

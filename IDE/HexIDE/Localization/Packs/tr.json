@@ -1146,6 +1146,8 @@
     "Str.Menu.File.MakeProjectFallback": "Proje Oluştur",
     "Str.Menu.File.MakeWithVb6Format": "{0} VB6 ile Oluştur...",
     "Str.Menu.File.MakeWithVb6Fallback": "Projeyi VB6 ile Oluştur",
+    "Str.MakeProject.NoProgram": "{0} projesi bir kitaplık veya bileşen oluşturur ve çalıştırılabilir bir program üretmez. Projeyi derlemek için “{1}” seçeneğini belirleyin.",
+    "Str.MakeProject.NoProgramWithoutToolchain": "{0} projesi bir kitaplık veya bileşen oluşturur ve çalıştırılabilir bir program üretmez. Derleme yapılmadı.",
     "Str.Menu.Project.RemoveFormFormat": "{0} _Kaldır",
     "Str.Menu.Project.RemoveFormFallback": "Kaldır",
     "Str.Menu.Project.PropertiesFormat": "{0} Öz_ellikleri...",

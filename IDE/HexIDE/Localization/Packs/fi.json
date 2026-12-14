@@ -1186,6 +1186,8 @@
     "Str.Menu.File.MakeProjectFallback": "Tee projekti",
     "Str.Menu.File.MakeWithVb6Format": "Tee {0} VB6:lla...",
     "Str.Menu.File.MakeWithVb6Fallback": "Tee projekti VB6:lla",
+    "Str.MakeProject.NoProgram": "Projekti {0} tuottaa kirjaston tai komponentin eikä luo suoritettavaa ohjelmaa. Käännä se valitsemalla ”{1}”.",
+    "Str.MakeProject.NoProgramWithoutToolchain": "Projekti {0} tuottaa kirjaston tai komponentin eikä luo suoritettavaa ohjelmaa. Mitään ei käännetty.",
     "Str.Menu.Project.RemoveFormFormat": "_Poista {0}",
     "Str.Menu.Project.RemoveFormFallback": "Poista",
     "Str.Menu.Project.PropertiesFormat": "{0} – Ominaisuud_et...",

@@ -1218,6 +1218,8 @@
     "Str.Menu.File.MakeProjectFallback": "Izgradi projekt",
     "Str.Menu.File.MakeWithVb6Format": "Izgradi {0} pomoću VB6...",
     "Str.Menu.File.MakeWithVb6Fallback": "Izgradi projekt pomoću VB6",
+    "Str.MakeProject.NoProgram": "Projekt {0} izgrađuje biblioteku ili komponentu i ne stvara program koji se može pokrenuti. Za izgradnju odaberite „{1}”.",
+    "Str.MakeProject.NoProgramWithoutToolchain": "Projekt {0} izgrađuje biblioteku ili komponentu i ne stvara program koji se može pokrenuti. Ništa nije izgrađeno.",
     "Str.Menu.Project.RemoveFormFormat": "_Ukloni {0}",
     "Str.Menu.Project.RemoveFormFallback": "Ukloni",
     "Str.Menu.Project.PropertiesFormat": "{0} — _svojstva...",

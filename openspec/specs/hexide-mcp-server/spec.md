@@ -1360,6 +1360,10 @@ whether a message box saying so is open. A Make waiting at a save dialog nothing
 - **WHEN** a Debug build with no published runner runs File/Make
 - **THEN** the note says no program was made, names the folder the runner was looked for in, and says a box is open
 
+#### Scenario: The project type builds a library or component
+- **WHEN** `invoke_menu_item` runs File/Make for a project whose maker reports that its type builds no program
+- **THEN** the note says the project builds a library or component and says a box is open before any output picker
+
 ### Requirement: Make's question before replacing an archive SHALL be reported
 A Make asking whether to replace the archive already beside the program SHALL be reported by `invoke_menu_item` as
 asking, within about a second, naming the archive. An `interact` that answers the question SHALL report what Make then
