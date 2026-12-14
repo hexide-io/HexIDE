@@ -1,0 +1,113 @@
+## ADDED Requirements
+
+### Requirement: A desktop program SHALL run in a runner process
+On Windows, Linux and macOS, F5 SHALL run the program in a runner process separate from the IDE's. A made program SHALL
+run in the same runner, so a program SHALL behave the same under F5 as when made. The designer's preview MAY run code in
+the IDE's process.
+
+#### Scenario: F5 on a form project
+- **WHEN** the user presses F5 on a project whose startup object is a form
+- **THEN** the form is a window of a runner process, not of the IDE's process
+
+#### Scenario: A made program
+- **WHEN** a project is made into an executable and run
+- **THEN** it runs in the same runner that F5 uses, and shows the same dialogs
+
+### Requirement: The runner SHALL have the project's bitness on Windows
+On Windows, a VB6 project's runner SHALL be a 32-bit process under WoW64, whatever the IDE's architecture. A project that
+declares its bitness SHALL run at that bitness. Elsewhere the runner SHALL have the host's architecture.
+
+#### Scenario: A VB6 project on 64-bit Windows
+- **WHEN** a VB6 project runs on Windows x64
+- **THEN** its runner is a 32-bit process, and pointers and handles fit a `Long`
+
+#### Scenario: Windows on Arm64
+- **WHEN** a VB6 project runs on Windows on Arm64
+- **THEN** its runner is the x86 runner, run under emulation
+
+### Requirement: A runner's failure SHALL end the run, not the IDE
+When a runner exits without ending its run, the IDE SHALL report the run's end with the runner's exit code, and SHALL
+remain usable. End SHALL end a runner that doesn't answer within a bounded time by the process the IDE started, and SHALL
+NOT end any other process. A runner SHALL exit when the IDE's end of its channel closes.
+
+#### Scenario: A native call crashes the program
+- **WHEN** a program's call into a DLL ends its runner
+- **THEN** the IDE reports that the program's runner stopped, with its exit code, and the next F5 starts a new runner
+
+#### Scenario: The IDE is killed
+- **WHEN** the IDE's process ends while a program runs
+- **THEN** the runner exits
+
+### Requirement: The runner's channel SHALL NOT be reachable by another process
+The IDE SHALL talk to a runner only over the runner's inherited standard input and output. A runner SHALL NOT listen on a
+named pipe, a socket or a port. A runner SHALL NOT run at a higher integrity level than the IDE that started it.
+
+#### Scenario: Another process looks for the runner
+- **WHEN** a process other than the IDE tries to reach a running runner
+- **THEN** there is no name, port or socket to connect to
+
+### Requirement: Debugging SHALL reach a runner through the Debug Adapter Protocol
+The IDE SHALL debug a program in a runner over the Debug Adapter Protocol. The debug views and the automation debug tools
+SHALL keep driving it through `IDebugController` in Core. Breakpoints, error trapping, stepping, Break, Set Next
+Statement, Run To Cursor, locals, the call stack, the Immediate window, watches and their breaks, inline values, the
+unhandled-error halt and `Debug.Print` SHALL work across the boundary as they do in one process.
+
+#### Scenario: A breakpoint toggled while running
+- **WHEN** the user sets a breakpoint on a line while the program runs, and the program reaches it
+- **THEN** the program stops there, and the debug views show its locals and call stack
+
+#### Scenario: Ctrl+Break in a program window
+- **WHEN** the user presses Ctrl+Break with a program window active
+- **THEN** the program breaks into the debugger, as it does from the IDE
+
+#### Scenario: An unhandled error
+- **WHEN** a program raises an error nothing handles, and the user answers Debug
+- **THEN** the program stays stopped at the statement that raised it
+
+### Requirement: What a program shows SHALL be made in its runner
+A program's forms, message boxes, input boxes and common dialogs SHALL be made in its runner, by the code a made program
+runs. The IDE SHALL send the runner the project as its in-memory model stands, saved or not, and the user's regional
+settings. `App.Path` SHALL be the project's folder. The runner SHALL report the program's output, errors and Shell
+launches to the IDE.
+
+#### Scenario: An unsaved edit
+- **WHEN** the user edits a module and presses F5 without saving
+- **THEN** the program runs the edited code
+
+#### Scenario: A color dialog
+- **WHEN** a program shows a CommonDialog's color dialog under F5 or as a made program
+- **THEN** both show the same dialog
+
+### Requirement: The automation tools SHALL reach a program in its runner
+The automation tools SHALL reach a program's windows in its runner with the same arguments and paths as they would in one
+process. Pointer and key input SHALL be delivered through the runner's own input, and snapshots SHALL be taken in the
+runner. Every forwarded call SHALL be answered within a bounded time, and a dead or silent runner SHALL be named in the
+reply.
+
+#### Scenario: A snapshot of a running form
+- **WHEN** `take_snapshot` is called while a program's form is showing
+- **THEN** the image is the runner's rendering of that form
+
+#### Scenario: The runner has exited
+- **WHEN** a tool targets a program whose runner has exited
+- **THEN** the reply says the program's runner exited and gives its exit code, without waiting for the client's timeout
+
+### Requirement: Only the automation grant SHALL reach a runner
+A call SHALL be forwarded to a runner only for the holder of the automation grant. Withdrawing the grant, Stop and closing
+the IDE SHALL refuse forwarded calls in flight and new ones, and SHALL release any state they left in the runner.
+
+#### Scenario: A launch that didn't opt in
+- **WHEN** HexIDE starts without automation and a program runs
+- **THEN** nothing is forwarded to its runner
+
+#### Scenario: Automation stopped during a held drag
+- **WHEN** automation is stopped while an `interact` drag is held in a program window
+- **THEN** the drag is released in the runner and further forwarded calls are refused
+
+### Requirement: Native calls SHALL run only in a runner
+A program's `Declare` calls SHALL load and call their libraries only in its runner. The IDE's process SHALL NOT load a
+program's native library.
+
+#### Scenario: A Declare call
+- **WHEN** a VB6 program on Windows calls a function declared with `Declare ... Lib "kernel32"`
+- **THEN** the call runs in the program's 32-bit runner

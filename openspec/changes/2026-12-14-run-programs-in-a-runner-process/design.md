@@ -1,0 +1,291 @@
+# Design
+
+## Context
+
+Read at `01e6fc9a1` (v0.10.0) unless a line says otherwise.
+
+**How a program runs today.**
+- F5 reaches `ProjectRunnerService`, which claims the run and sets the debugger up. A run engine then builds the program
+  (`IDE/HexIDE.Core/IDE/IRunEngine.cs`).
+  - The engine's own description is "What runs a project inside the IDE when F5 starts it" (`:8`).
+  - The IDE calls it "on the UI thread" (`:14`).
+- The Basic provider's engine is the interpreter. The program's forms are Avalonia windows of the IDE's own application,
+  and its debugger is the interpreter's `DebugController`, reached through Core's `IDebugController`.
+  - The `run-engine` spec says that contract models the Debug Adapter Protocol's concepts, without its wire format.
+- **An add-in's launch** is the other way a project runs: an External Debug Session over DAP.
+  - It goes through `HexIDE.Dap`, whose `DapProcess` starts an adapter with its standard input and output redirected
+    (`IDE/HexIDE.Dap/DapProcess.cs:27`, `:48-50`), and through `ExternalDebugService`
+    (`IDE/HexIDE/Debugging/ExternalDebugService.cs`).
+  - The IDE's run commands branch on it (`IDE/HexIDE/IDE/ProjectRunnerService.cs:70`, `:204`, `:225`), and it has no
+    Restart (`:669`).
+- **`HexIDE.Standalone` runs a program with no IDE.** Make EXE copies it in under the program's name.
+  - Its CommonDialog refuses the print, color and font dialogs "outside the IDE"
+    (`IDE/HexIDE.Runtime/StandaloneStandardLib.cs:122`, `:127`, `:133`, #4148).
+- **There is no live Edit-and-Continue.** An edit while running asks VB6's reset question
+  (`docs/debugger-vb6-divergences.md`, D1 and D2).
+
+**Measured for this change** (2026-12-14, Windows, 150% scaling; `measurement/README.md` has the method and scripts):
+- **The runner builds and draws at x86.** `HexIDE.Standalone` published for win-x86, as the release publishes win-x64, is
+  a `PE32 ... Intel i386` single file of 115.8 MB. Its process reports WoW64.
+  - `demo/battleship-forms` and `demo/notepad-forms`, captured by window handle, are **pixel-identical** to the x64
+    runner's: 0 of 113,696 and 0 of 365,552 pixels differ, with a one-pixel positive control counting 1.
+  - Option buttons, text boxes, labels with a mnemonic, a menu bar and an error box are among what they draw.
+- **The runtime's suites pass as 32-bit processes on CI.** The `runtime (windows-x86, advisory)` job on `6b4673f72`
+  (#6806) ran `HexIDE.Runtime.Tests` 16,193 passed, 65 skipped, 0 failed. It ran `HexIDE.Runtime.Integration.Tests`
+  8,419 passed, 8 skipped, 0 failed.
+  - That second suite draws with Skia for real (`UseHeadlessDrawing = false`,
+    `IDE/HexIDE.Runtime.Integration.Tests/TestApp.cs:52`).
+- **Start-up costs** (#6997).
+  - **First window after a process start:** about 2 s for one empty form, and 7.7 to 10.1 s for
+    `demo/notepad-forms`, the same at x86 and x64.
+  - **`--check`, which opens no window:** 0.26 to 0.61 s.
+  - **A cold parse of `frmNotepad`'s 344 lines:** 2.5 s, against 0.66 to 0.74 s warm.
+- **Memory:** a running demo's working set was 175 to 197 MB at x86, and 219 to 249 MB at x64.
+
+## Goals / Non-Goals
+
+**Goals:**
+- Run every desktop program out of the IDE's process, at the project's bitness on Windows.
+- Keep breakpoints, stepping, the Immediate window, watches, the error halt, `Debug.Print`, and the automation tools
+  working across the boundary.
+- One runner for F5 and a made program.
+- Build native calls (#6383) where they can't hurt the IDE.
+
+**Non-Goals:**
+- A win-x86 IDE, or 32-bit Windows as an operating system.
+- Live Edit-and-Continue, which stays a recorded wall (D1).
+- Out-of-process COM servers such as Excel, which already work across bitness.
+- Running a program in the browser host.
+- Which provider a project's Run and Make go to: that's #6812. Its pass stops at the call into the chosen run engine, and
+  this one starts there (agreed with hexide-gen, 2026-12-14).
+
+## Decisions
+
+### 1. One runner, on every desktop OS (Proposed; card `q-6805-all-os`)
+
+- F5 on Windows, Linux and macOS runs the program in a runner process.
+- The in-process engine stays for the designer's preview (`IDesignerRunEngine`), which F5 doesn't use. The single-view
+  host is the browser's (`Static.ForceSingleView` is `false` on the desktop, `IDE/HexIDE/Static.cs:51`). That isn't a
+  current target, and this design leaves it as it is. So F5 has one debug path on the desktop.
+- **Rejected:** a runner on Windows only. Linux and macOS would keep today's in-process debugger, so every debugger and
+  automation feature would be built and tested twice, and a native call or a runaway program could still take the IDE
+  down there.
+
+### 2. Bitness (Proposed)
+
+| Host | Project | Runner |
+|---|---|---|
+| Windows x64 | VB6, every type | win-x86, under WoW64 |
+| Windows x64 | VBA7 (#1548), when HexIDE runs one | the project's declared bitness |
+| Windows on Arm64 | VB6 | win-x86, emulated; .NET supports x86 there |
+| Windows | any other provider's | that provider's choice, defaulting to the IDE's |
+| Linux, macOS | any | the host's architecture |
+
+- **Large-address-aware: proposed on for the x86 runner,** for 4 GiB under WoW64 rather than 2.
+  - A VB6 program had its 2 GiB to itself. The runner's own runtime, Avalonia and Skia take a share of it first. A 32-bit
+    test host already ran out of address space once, through 64 MiB thread stacks (#6878).
+  - No VB6 program depends on running out at 2 GiB, so the larger space changes no measured behaviour.
+  - The x86 runner published today isn't large-address-aware: its PE characteristics are `0x0102`, without `0x0020`
+    (measured). How to set the flag on a single-file executable, and whether the runtime then uses the space, are both
+    unmeasured. Slice 6.2 measures them.
+
+### 3. Lifetime (Proposed; card `q-6805-warm`)
+
+- **Start:** the IDE starts a runner at the first F5 that needs its bitness, and keeps it for the session.
+- **Each run:**
+  - starts with fresh program state, as each F5 does today;
+  - inherits the runner's ANTLR prediction cache and compiled code, which is the point of keeping it warm.
+- **A run ends** when the program ends, on End, or when the runner reports a failure.
+- **A crash:** the runner exits, and the IDE reports the run's end as "the program's runner stopped (exit code N)", in
+  Core's `RunFailure`. The IDE carries on, and the next F5 starts another runner.
+- **A hang:**
+  - End asks the runner to end the run. If it doesn't answer in a bounded time, the IDE kills the runner by the process ID
+    it started, and never by name.
+  - A program in an endless loop is broken into, as today, by the runner's own statement gate.
+- **The IDE closing:** the runner exits when its standard input closes, so it can't outlive the IDE. That's also how a
+  killed IDE is handled.
+- **Rejected:**
+  - a fresh runner per F5, which costs the start-up above on every run;
+  - a runner started when a project opens. That could be a setting later.
+
+### 4. The channel (Proposed; a security boundary)
+
+- **The transport:** the runner's standard input and output, as inherited anonymous pipes, framed as DAP by `HexIDE.Dap`.
+  That's the shape `DapProcess` already uses for every adapter the IDE launches.
+  - It has no name, port or socket, so no other process can connect to it, and the runner opens no listener of its own.
+  - The program's own standard streams aren't the channel: a VB6 program has none, and the runner is a GUI executable.
+- **The messages:** DAP's requests and events for debugging, and HexIDE's own requests under a `hexide/` prefix. Those
+  cover:
+  - starting a run with its project;
+  - forwarding the automation tools;
+  - the program's Shell launches;
+  - the error halt's answer.
+  DAP allows custom requests.
+- **What makes it a security boundary:** `evaluate` and a forwarded `interact` execute code in the user's session.
+  - The IDE's own launch is the only client.
+  - The runner never elevates, and inherits the IDE's integrity level.
+  - The automation forwarding is reachable only through the automation grant (decision 7).
+  - The change is reviewed for security before anything is briefed, and its security-labelled slices aren't for Codex.
+
+### 5. Debugging over DAP (Proposed)
+
+- **The runner is a debug adapter:** it wraps the interpreter's `DebugController` and answers DAP.
+- **The IDE implements Core's `IDebugController` over a DAP session.** The debug views and the automation debug tools then
+  keep the one contract the `run-engine` spec already requires.
+- **The same implementation can carry an add-in's External Debug Session,** so the views lose their parallel external
+  path (`ProjectRunnerService.cs:70`, `:204`, `:225`). The gaps that path has today are filled for every engine at once,
+  Restart among them.
+
+| Feature | Today, in process | Over DAP | Gap to fill |
+|---|---|---|---|
+| Breakpoints, at start and toggled live | `DebugController` | `setBreakpoints` per source | none |
+| Error trapping (Tools → Options) | `ErrorTrapping` | `setExceptionBreakpoints`, one filter per option | none |
+| Step into, over and out | direct calls | `stepIn`, `next`, `stepOut` | none |
+| Break from the IDE | direct call | `pause` | none |
+| Ctrl+Break in a program window | a key handler on every window, in the IDE | the runner pauses itself and sends `stopped`, reason `pause` | the handler moves to the runner |
+| Set Next Statement | direct call | `gotoTargets` then `goto` | none |
+| Run To Cursor | direct call | a `hexide/runToLine` request | DAP has no run-to-cursor |
+| Locals, lazily expanded | `DebugNode` children close over live state | `scopes` and `variables`, whose references are lazy by design | none |
+| Call stack | direct read | `stackTrace` | none |
+| Immediate window | the interpreter evaluates | `evaluate`, context `repl` | none |
+| Inline values in the code window | direct reads | `evaluate`, context `hover` | none |
+| Watches | direct reads | `evaluate`, context `watch` | none |
+| Break When Value Changes, and When Value Is True | `IDebugController.SetWatchBreaks` (`IDE/HexIDE.Core/Debugging/IDebugController.cs:58`) | a `hexide/setWatchBreaks` request with the same list | DAP's data breakpoints watch a variable's storage, not an expression, and DAP has no expression-true break (reasoned from the specification, not tried) |
+| An unhandled error: Debug or End | the halt is awaited inside the faulting statement | `stopped`, reason `exception`; the IDE's dialog answers with `hexide/errorAnswer` | the runner's walk waits on the answer |
+| `Debug.Print` | a static event | `output` events | none |
+| Reset prompt for an edit (D2) | the IDE asks, then ends and restarts | the same, then `terminate` and a new run | the external path's missing Restart (`:669`) |
+
+### 6. Windows, dialogs and what else crosses (Proposed)
+
+The rule: **whatever the program shows or reads lives in the runner,** made by the code a made program runs, so F5 and a
+made EXE can't differ. The IDE keeps what the IDE shows.
+
+| Item | Side | How |
+|---|---|---|
+| The program's forms | runner | The runner's own Avalonia application and its own theme, the made program's look. F5's forms stop taking the IDE's theme, which is a visible change worth a note in the release |
+| MsgBox, InputBox | runner | as a made program, owned by the program's windows. Sub Main's boxes have no owner, as a made program's |
+| CommonDialog: open and save | runner | as a made program. `answer_next_file_dialog` is forwarded (decision 7) |
+| CommonDialog: print, color, font | runner | built once in the runtime for both: they're refused outside the IDE today (#4148) |
+| The reset prompt for an edit (D2) | IDE | owned by the code window, as now. The runner is paused in break mode when it's asked. #1366 disables every window for the prompt; across processes, the runner's windows are disabled through a `hexide/` request |
+| Pause, then Continue bringing the program's windows back | runner | on `continue`, the runner reactivates its own windows |
+| The project | IDE → runner | The IDE writes its in-memory project, saved or not, to a run folder with its own serializers. The runner loads it as a made program does. `App.Path` stays the project's folder, passed in the launch |
+| The user's regional settings (`UserRegion`) | IDE → runner | sent in the launch; the runner records it as the IDE does now |
+| "Program to start when debugging a library" (#6812) | IDE → runner | a member of the run request (decision 9) |
+| Shell launches (`ShellLaunches`) | runner → IDE | a `hexide/shellLaunched` event; the IDE records each in Core, so `get_process_windows` is unchanged |
+| A run's errors (`RunFailure`) | runner → IDE | `stopped` and `exited`, translated into Core's types |
+| Clipboard, `Screen`, `SaveSetting`, `CurDir` | runner | read in the runner, as a made program reads them; nothing crosses |
+
+**Unmeasured, and recorded as such:** whether VB6's IDE disabled itself while a running program showed a modal form or
+MsgBox. With the program in its own process, HexIDE's IDE stays usable. That's a divergence to record in
+`docs/debugger-vb6-divergences.md` once measured, not a design input.
+
+### 7. The automation tools (Proposed; hexide-mcp's constraints, 2026-12-12 and 2026-12-14)
+
+| hexide-mcp's point | How it's met |
+|---|---|
+| 1. Nothing a caller does changes | The tools keep their names, `window` values and paths. The IDE forwards a call that targets a program's window |
+| 2. No new listening point | Forwarding rides the runner's own channel (decision 4). Automation itself listens only on its per-user pipe, opted into (`2026-12-12-automation-as-an-addin`) |
+| 3. Input through the runner's Avalonia input, never SendInput | `interact`'s pointer, key and drag verbs are executed in the runner |
+| 4. Snapshots taken by the runner | the runner runs `SnapshotComposer` on its own visuals and returns PNG bytes; checked at 150% |
+| 5. A dead or hung runner answers as itself | "the program's runner exited (code N)", or "didn't answer within N s"; never the client's timeout |
+| 6. Program-side tools reach the program | `set_lock_key`'s override and `answer_next_file_dialog` live in the runner; `get_process_windows` lists its windows; the debugger tools go through decision 5 |
+| 7. Headless tests, x86 included | the runner has a headless mode the tests drive, on the #6806 leg too |
+| 8. Bounded latency | every forwarded call has a timeout, and a reply over it names the runner |
+| 9. The grant gates forwarding | only the grant's holder reaches the runner, through what the grant hands over, never through `IHexIdeHost`. Stop, withdrawal or the IDE closing refuses calls in flight and new ones, and releases runner-side state: a held drag, a lock-key override |
+| 10. No HTTP types in the seam | the forwarding interface sits in Core, beside `IRunningProgram`, so `HexIDE.Automation` reaches it |
+
+`IRunningProgram` (`IDE/HexIDE.Core/IDE/IRunningProgram.cs`) is asked on the UI thread today, and takes live windows and
+controls typed as `object`. For the runner it becomes the forwarding interface: windows and controls named by the
+runner's identifiers, not objects, and every call asynchronous.
+
+### 8. Native calls and handles (Proposed)
+
+- **`Declare` calls are built in the runner,** and the IDE's process never loads a program's DLL (#6383). It's the first
+  slice after the runner runs a program, because it's the largest cause of refused runs.
+  - The marshalling #6383 lists: ByVal and ByRef, String's ANSI conversion, Currency, UDTs, `Alias`, `Lib` resolution,
+    and errors 48, 49 and 453.
+  - **The pilot is `QueryPerformanceCounter`**: one `Declare` with a ByRef `Currency`, the call a benchmark harness needs
+    to time a run.
+  - **A `Declare` in code from outside the computer is native code under `untrusted-code`'s question.** That question is
+    asked before any of the project's code runs, so it already covers the call. The marshalling's design gets a security
+    review before a lane builds it.
+  - #6383's marshalling is designed in its own change, linked from this one, once this design is reviewed. hWnd goes in
+    the same pass.
+- **A form's `hWnd`** can be its real window handle: each of the runner's top-level windows has one, and in a 32-bit
+  runner it fits a `Long`, as VB6's did.
+- **A control's `hWnd`** stays #1081's decision: Avalonia draws controls without native child windows, so there's no
+  handle to return.
+- **In-process COM servers** a program creates, such as DAO, load in the runner, at its bitness. Out-of-process servers,
+  such as Excel, work across bitness already (#6805).
+
+### 9. The engine seam (Proposed; the `run-engine` delta)
+
+`IRunEngine` stays the call #6812 routes to, with one change.
+- **The change:** `Prepare(ProjectDefinition)` becomes `Task<RunStart> PrepareAsync(RunRequest request, CancellationToken)`.
+  - Today the start is synchronous on the UI thread and hands back a live program. A runner's start is a process launch
+    and a message.
+  - `RunRequest` carries the project, the start options, the user's region, and #6812's "program to start when debugging
+    a library".
+- **`IEngineRun` and `RunFailure` stay.** `IEngineRun`'s two members, `RunToEndAsync` and `End`, already suit a run in
+  another process, and `RunFailure` is a record (`IRunEngine.cs:82`). `RunStart` (`:92`) keeps carrying one or the other.
+- **`IRunEngine.Debugger` becomes the IDE's DAP-backed controller.** `IRunEngine.Program` becomes the forwarding
+  interface of decision 7.
+
+### 10. Packaging and Make EXE (Proposed; card `q-6805-size`)
+
+- **Packaging:**
+  - The win-x86 runner is published by `publish.yml` beside the win-x64 one, and copied into the Windows x64 and Arm64
+    packages' `standalone/`.
+  - Every trust-folder builder `publish.yml` runs takes the new file, and the signing step covers it.
+  - The added size is the runner's, 115.8 MB single-file (measured). Whether a shared x86 runtime would be smaller isn't
+    measured.
+- **Make EXE:**
+  - It copies the runner of the project's bitness: x86 for VB6, as VB6's EXEs were.
+  - It still names the program as #6654 settles.
+  - A made program's start cost is #6997's, and runner work that shortens it shortens both.
+
+### 11. The Tier 3 risk (Proposed)
+
+- **Measured:** the x86 runner drew two demos pixel-identical to x64. The runtime's suites pass as 32-bit processes with
+  real Skia.
+- **Unmeasured:**
+  - the GPU compositor path, since PrintWindow and CI both draw in software or through the platform;
+  - every control;
+  - long sessions.
+- **Plan:**
+  - #6806's leg stays, and becomes required once the runner ships.
+  - An x86-only defect gets its own issue, and is fixed in HexIDE or worked around, since Avalonia's Tier 3 won't take it.
+  - If the forms can't be drawn at x86 after all, that goes to Jen, as the decision says, not to a quiet in-process
+    fallback.
+
+## Risks / Trade-offs
+
+- **F5 latency:**
+  - a cold runner costs the first F5 of a session about 2 s plus a cold parse;
+  - a warm runner costs the memory of an idle process.
+  #6997 is the work that shrinks the first, and it pays off in made programs too.
+- **Two Avalonia applications on one desktop:** the program's windows are no longer the IDE's. Window ordering, focus on
+  Continue, and the reset prompt's disabling need the forwarding above. Each is a test.
+- **F5's forms change their look to the made program's.** That's the point, but users will notice. The release note says
+  so.
+- **The DAP move touches every debug view.** It's the largest slice. The in-process `IDebugController` keeps working
+  until it lands, so the order below never leaves F5 without a debugger.
+- **A security boundary that didn't exist.** It's narrow by construction, with no name and no listener, but it's reviewed
+  as one.
+
+## Migration
+
+Slices, in order, each leaving `main` releasable; `tasks.md` lists them.
+1. The runner's hosted mode: run a project over the channel, with no debugger, behind a setting off by default.
+2. DAP in the runner and `IDebugController` over DAP in the IDE, for the runner first.
+3. Dialogs and windows moved to the runner, and the forwarding of the automation tools.
+4. `Declare` calls in the runner (#6383).
+5. The x86 runner in the packages, and Make EXE's bitness.
+6. The setting's default turned on; the External Debug Session moved onto the same `IDebugController`.
+
+## Open questions
+
+- Large-address-aware: does .NET's runtime use the space above 2 GiB under WoW64 with the flag set? To be measured in
+  slice 5.
+- How VB6's IDE behaved while a running program showed a modal form (decision 6). To be measured on the oracle, for the
+  divergences catalogue.
