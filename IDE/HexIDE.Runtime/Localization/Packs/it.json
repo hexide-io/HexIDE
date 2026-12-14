@@ -21,6 +21,7 @@
     "Str.PropDesc.Tag": "Un valore libero per associare dati personalizzati all'oggetto.",
     "Str.PropDesc.Visible": "Se l'oggetto è visibile o nascosto in esecuzione.",
     "Str.PropDesc.Enabled": "Se l'oggetto può rispondere all'input dell'utente.",
+    "Str.PropDesc.MultiLine": "Se la casella di testo può contenere più di una riga di testo.",
     "Str.PropDesc.CausesValidation": "Se spostare il focus da questo controllo convalida il controllo che l'ha perso.",
     "Str.PropDesc.MousePointer": "La forma del puntatore mostrata quando il mouse è sopra l'oggetto.",
     "Str.PropDesc.RightToLeft": "Se testo e layout sono speculari per le lingue da destra a sinistra.",

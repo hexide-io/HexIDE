@@ -21,6 +21,7 @@
     "Str.PropDesc.Tag": "Dowolna wartość służąca do dołączania własnych danych do obiektu.",
     "Str.PropDesc.Visible": "Czy obiekt jest widoczny, czy ukryty w czasie działania.",
     "Str.PropDesc.Enabled": "Czy obiekt może reagować na działania użytkownika.",
+    "Str.PropDesc.MultiLine": "Czy pole tekstowe może zawierać więcej niż jeden wiersz tekstu.",
     "Str.PropDesc.CausesValidation": "Czy przeniesienie fokusu z tego formantu powoduje walidację formantu, który utracił fokus.",
     "Str.PropDesc.MousePointer": "Kształt wskaźnika wyświetlany, gdy mysz znajduje się nad obiektem.",
     "Str.PropDesc.RightToLeft": "Czy tekst i układ są odbijane dla języków pisanych od prawej do lewej.",

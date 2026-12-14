@@ -21,6 +21,7 @@
     "Str.PropDesc.Tag": "Volná hodnota pro připojení vlastních dat k objektu.",
     "Str.PropDesc.Visible": "Zda je objekt za běhu zobrazen, nebo skryt.",
     "Str.PropDesc.Enabled": "Zda objekt může reagovat na vstup uživatele.",
+    "Str.PropDesc.MultiLine": "Zda textové pole může obsahovat více než jeden řádek textu.",
     "Str.PropDesc.CausesValidation": "Zda přesun zaměření z tohoto prvku ověří prvek, který zaměření ztratil.",
     "Str.PropDesc.MousePointer": "Tvar ukazatele zobrazený, když je myš nad objektem.",
     "Str.PropDesc.RightToLeft": "Zda se text a rozvržení zrcadlí pro jazyky psané zprava doleva.",

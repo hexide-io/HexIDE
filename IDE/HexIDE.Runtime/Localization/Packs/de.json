@@ -21,6 +21,7 @@
     "Str.PropDesc.Tag": "Ein frei belegbarer Wert, um eigene Daten am Objekt zu speichern.",
     "Str.PropDesc.Visible": "Ob das Objekt zur Laufzeit angezeigt oder ausgeblendet wird.",
     "Str.PropDesc.Enabled": "Ob das Objekt auf Benutzereingaben reagieren kann.",
+    "Str.PropDesc.MultiLine": "Ob das Textfeld mehr als eine Textzeile enthalten kann.",
     "Str.PropDesc.CausesValidation": "Ob beim Wegbewegen des Fokus von diesem Steuerelement das Steuerelement geprüft wird, das den Fokus verloren hat.",
     "Str.PropDesc.MousePointer": "Die Zeigerform, die angezeigt wird, während sich die Maus über dem Objekt befindet.",
     "Str.PropDesc.RightToLeft": "Ob Text und Layout für Rechts-nach-links-Sprachen gespiegelt werden.",

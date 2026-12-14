@@ -21,6 +21,7 @@
     "Str.PropDesc.Tag": "Nesneye kendi verilerinizi eklemek için serbest biçimli bir değer.",
     "Str.PropDesc.Visible": "Nesnenin çalışma zamanında görünüp görünmeyeceği.",
     "Str.PropDesc.Enabled": "Nesnenin kullanıcı girişine yanıt verip veremeyeceği.",
+    "Str.PropDesc.MultiLine": "Metin kutusunun birden fazla metin satırı içerip içeremeyeceği.",
     "Str.PropDesc.CausesValidation": "Odağın bu denetimden ayrılmasının, odağı kaybeden denetimi doğrulayıp doğrulamayacağı.",
     "Str.PropDesc.MousePointer": "Fare nesnenin üzerindeyken görünen işaretçi şekli.",
     "Str.PropDesc.RightToLeft": "Metin ve yerleşimin sağdan sola yazılan diller için yansıtılıp yansıtılmayacağı.",

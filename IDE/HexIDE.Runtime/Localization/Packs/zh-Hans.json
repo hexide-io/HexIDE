@@ -21,6 +21,7 @@
     "Str.PropDesc.Tag": "用于附加自定义数据的自由格式值。",
     "Str.PropDesc.Visible": "运行时对象是显示还是隐藏。",
     "Str.PropDesc.Enabled": "对象是否可以响应用户输入。",
+    "Str.PropDesc.MultiLine": "文本框是否可以包含多行文本。",
     "Str.PropDesc.CausesValidation": "焦点移离此控件时是否验证失去焦点的控件。",
     "Str.PropDesc.MousePointer": "鼠标位于对象上方时显示的指针形状。",
     "Str.PropDesc.RightToLeft": "是否为从右到左的语言镜像文本和布局。",

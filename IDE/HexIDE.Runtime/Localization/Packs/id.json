@@ -21,6 +21,7 @@
     "Str.PropDesc.Tag": "Nilai bebas untuk melampirkan data Anda sendiri ke objek.",
     "Str.PropDesc.Visible": "Apakah objek ditampilkan atau disembunyikan saat dijalankan.",
     "Str.PropDesc.Enabled": "Apakah objek dapat merespons masukan pengguna.",
+    "Str.PropDesc.MultiLine": "Apakah kotak teks dapat memuat lebih dari satu baris teks.",
     "Str.PropDesc.CausesValidation": "Apakah memindahkan fokus dari kontrol ini memvalidasi kontrol yang kehilangan fokus.",
     "Str.PropDesc.MousePointer": "Bentuk penunjuk yang ditampilkan saat mouse berada di atas objek.",
     "Str.PropDesc.RightToLeft": "Apakah teks dan tata letak dicerminkan untuk bahasa kanan-ke-kiri.",
