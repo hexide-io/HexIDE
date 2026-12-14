@@ -3167,6 +3167,23 @@ public partial class StatementExecutor : VB6Visitor<Task<ControlFlow>>, Debuggin
         return true;
     }
 
+    private ModuleInfo? FindProjectPublicVariableOwner(string name)
+    {
+        if (currentModule.Kind == InterpreterModuleKind.Standard && currentModule.PrePass.PublicVariables.Contains(name))
+            return currentModule;
+
+        ModuleInfo? owner = null;
+        foreach (var module in interpreter.Modules.All)
+        {
+            if (module.Kind != InterpreterModuleKind.Standard || !module.PrePass.PublicVariables.Contains(name))
+                continue;
+            if (owner is not null)
+                return null; // #6952 measured a single public variable, with no competing declaration.
+            owner = module;
+        }
+        return owner;
+    }
+
     // Resolve only the measured standard-module targets (#1006, #965, #173), at the statement's point of use.
     // Keep the existing variable-first precedence; other qualifiers and unmeasured targets use the old path.
     private async Task<bool> TryStoreModuleMember(VB6Parser.ICS_S_MembersCallContext target, Vb6Value value,
@@ -3174,16 +3191,26 @@ public partial class StatementExecutor : VB6Visitor<Task<ControlFlow>>, Debuggin
     {
         // An enclosing With changes nothing here: only a leading-dot member reads the With object (measured, #1006).
         var members = target.iCS_S_MemberCall();
-        if (target.dictionaryCallStmt() != null
-            || !TryResolveModuleReceiver(target.iCS_S_VariableOrProcedureCall()?.GetText(),
-                members, out var qualifier, out var firstMember))
+        if (target.dictionaryCallStmt() != null)
             return false;
-        var module = qualifier.Module!;
-        if (members.Length != firstMember + 1)
+        var lead = target.iCS_S_VariableOrProcedureCall()?.GetText();
+        var moduleQualified = TryResolveModuleReceiver(lead, members, out var qualifier, out var firstMember);
+        var module = qualifier.Module;
+        if (!moduleQualified)
+        {
+            // #6952 measured a plain assignment to a public variable. A property accessor still takes the old path.
+            if (propertiesOnly || context is not VB6Parser.LetStmtContext let || let.EQ() is null
+                || members is not [var tail] || tail.iCS_S_VariableOrProcedureCall() is not { } bare
+                || bare.typeHint() is not null || bare.dictionaryCallStmt() is not null
+                || !TryResolveStatementQualifier(lead, out var project) || project.Kind != BasicInterpreter.QualifierKind.Project)
+                return false;
+            module = FindProjectPublicVariableOwner(bare.ambiguousIdentifier().CachedText());
+        }
+        if (module is null || members.Length != firstMember + 1)
             return false;
         var member = members[firstMember];
         var name = UdtFieldName(member);
-        if (module.PrePass.Properties.TryGetValue(name, out var property)
+        if (moduleQualified && module.PrePass.Properties.TryGetValue(name, out var property)
             && (ReferenceEquals(module, currentModule) || BasicInterpreter.IsVisibleOutside(property)))
         {
             if (member.iCS_S_ProcedureOrArrayCall() is { } indexed && indexed.argsCall().Length > 1)
