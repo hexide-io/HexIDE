@@ -208,6 +208,7 @@ HexIDE.IDE.MakeRefusal.Runner.get -> string!
 HexIDE.IDE.MakeRefusal.Runner.init -> void
 HexIDE.IDE.MakeRefusalReason
 HexIDE.IDE.MakeRefusalReason.NoProgram = 2 -> HexIDE.IDE.MakeRefusalReason
+HexIDE.IDE.MakeRefusalReason.ProgramIsArchive = 3 -> HexIDE.IDE.MakeRefusalReason
 HexIDE.IDE.MakeRefusalReason.RuntimeNotFound = 1 -> HexIDE.IDE.MakeRefusalReason
 HexIDE.IDE.MakeRefusalReason.UnsupportedPlatform = 0 -> HexIDE.IDE.MakeRefusalReason
 HexIDE.IDE.ProgramBox

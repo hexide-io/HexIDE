@@ -66,12 +66,37 @@ public class MakeProjectMessageTests
         finally { Directory.Delete(ide, true); }
     }
 
-    // Browser and unsupported-host branches cannot be reached on this test host. Guard all five call sites too.
+    [Vb6Format]
+    [Fact]
+    public async Task A_program_that_would_be_its_own_archive_names_the_path_and_writes_nothing()
+    {
+        // #6973: report the collision even on a build without a standalone runner.
+        var ide = Directory.CreateTempSubdirectory("hexide-make-").FullName;
+        try
+        {
+            var program = Path.Join(ide, "Foo.dll");
+            localization.GetString(Arg.Any<string>()).Returns(call => call.Arg<string>());
+            localization.GetString("Str.MakeProject.ProgramIsArchive").Returns("localized archive collision: {0}");
+            windows.SaveFilePickerAsync(Arg.Any<Avalonia.Platform.Storage.FilePickerSaveOptions>()).Returns(program);
+            var service = Service().WithMaker(ide);
+
+            Func<Task> make = () => service.MakeProject(new ProjectDefinition(VBProjectType.EXE, "Project1"));
+
+            await make.Should().ThrowAsync<OperationCanceledException>();
+            await windows.Received(1).MessageBox($"localized archive collision: {program}", icon: MessageBoxIcon.Information);
+            (await MakeOutcomes.Latest!.Ended).WhyNot.Should().Be($"{program} would be its own archive, so nothing was written");
+            Directory.GetFileSystemEntries(ide).Should().BeEmpty();
+        }
+        finally { Directory.Delete(ide, true); }
+    }
+
+    // Browser and unsupported-host branches cannot be reached on this test host. Guard all six call sites too.
     [Theory]
     [InlineData("NoStartup")]
     [InlineData("Browser")]
     [InlineData("UnsupportedPlatform")]
     [InlineData("RuntimeNotFound")]
+    [InlineData("ProgramIsArchive")]
     [InlineData("Failed")]
     public void Every_make_message_reads_its_localization_key(string name)
     {

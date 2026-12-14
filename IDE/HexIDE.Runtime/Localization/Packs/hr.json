@@ -121,6 +121,7 @@
     "Str.MakeProject.Browser": "Izgradnja programa nije dostupna u pregledniku. Koristite stolnu verziju HexIDE-a.",
     "Str.MakeProject.UnsupportedPlatform": "Izgradnja programa nije podržana na ovom operacijskom sustavu. Koristite HexIDE na sustavu Windows, macOS ili Linux.",
     "Str.MakeProject.RuntimeNotFound": "Za izgradnju programa prvo izgradite samostalno izvršno okruženje. HexIDE je tražio u {0} i nije pronašao {1}. Odjeljak „Making a program” u README-u objašnjava kako.",
+    "Str.MakeProject.ProgramIsArchive": "{0} se ne može izgraditi: projekt programa sprema se uz program s nastavkom .dll, a naziv ovog programa završava nastavkom .dll. Odaberite naziv s drugim nastavkom, primjerice .exe.",
     "Str.MakeProject.Failed": "Program nije izgrađen. Došlo je do pogreške:\n{0}",
     "Str.ProjectLoad.ModuleFailed": "Nije uspjelo učitavanje modula {0}: {1}",
     "Str.ProjectLoad.NotARegularFile": "{0} nije otvoren jer nije obična datoteka: riječ je o uređaju, cjevovodu ili sličnom objektu.",

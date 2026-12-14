@@ -137,6 +137,7 @@
     "Str.MakeProject.Browser": "Pembuatan program tidak tersedia di peramban. Gunakan HexIDE versi desktop.",
     "Str.MakeProject.UnsupportedPlatform": "Pembuatan program tidak didukung pada sistem operasi ini. Gunakan HexIDE di Windows, macOS, atau Linux.",
     "Str.MakeProject.RuntimeNotFound": "Untuk membuat program, bangun runtime mandiri terlebih dahulu. HexIDE mencari di {0} dan tidak menemukan {1}. Bagian \"Making a program\" di README menjelaskan caranya.",
+    "Str.MakeProject.ProgramIsArchive": "{0} tidak dapat dibuat: proyek program disimpan di samping program dengan ekstensi .dll, dan nama program ini berakhiran .dll. Pilih nama dengan ekstensi lain, seperti .exe.",
     "Str.MakeProject.Failed": "Program tidak dibuat. Terjadi kesalahan:\n{0}",
     "Str.PropDesc.ImageWidth": "Lebar gambar.",
     "Str.PropDesc.ImageHeight": "Tinggi gambar.",

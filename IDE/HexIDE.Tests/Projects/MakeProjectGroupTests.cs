@@ -49,6 +49,7 @@ public class MakeProjectGroupTests : IDisposable
         localization.GetString(Arg.Any<string>()).Returns("message {0}");
         localization.GetString("Str.MakeProject.NoProgram").Returns("{0} has no program. Choose “{1}”.");
         localization.GetString("Str.MakeProject.NoProgramWithoutToolchain").Returns("{0} has no program. Nothing was made.");
+        localization.GetString("Str.MakeProject.ProgramIsArchive").Returns("{0} would be its own archive.");
         localization.GetString("Str.Menu.File.MakeWithVb6Format").Returns("Build {0} with toolchain...");
         service = new ProjectService(() => throw new InvalidOperationException(), windows, events, manager,
             Substitute.For<IRecentProjectsService>(), Substitute.For<IReferenceLibraryService>(),
@@ -290,6 +291,23 @@ public class MakeProjectGroupTests : IDisposable
 
         await windows.Received(1).MessageBox(Arg.Any<string>(), buttons: MessageBoxButtons.YesNo, icon: MessageBoxIcon.Warning);
         File.ReadAllText(archive).Should().Be("existing archive");
+        File.Exists(ProjectOutputPath.OutputExePath(projects[1])).Should().BeFalse();
+    }
+
+    [Vb6Format]
+    [Fact]
+    public async Task Default_options_refuse_a_program_that_would_overwrite_its_own_archive()
+    {
+        // #6973: a Standard EXE's ExeName32 can name a DLL already in the output folder.
+        projects[0].UnknownPreSectionLines[0] = (0, "ExeName32=\"Foo.dll\"");
+        var program = Path.Join(root, "P1", "Foo.dll");
+        File.WriteAllText(program, "native library");
+
+        await service.MakeProjectGroup();
+
+        await windows.Received(1).MessageBox($"{program} would be its own archive.", icon: MessageBoxIcon.Information);
+        await windows.DidNotReceive().MessageBox(Arg.Any<string>(), buttons: MessageBoxButtons.YesNo, icon: MessageBoxIcon.Warning);
+        File.ReadAllText(program).Should().Be("native library");
         File.Exists(ProjectOutputPath.OutputExePath(projects[1])).Should().BeFalse();
     }
 

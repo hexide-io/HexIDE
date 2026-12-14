@@ -121,6 +121,7 @@
     "Str.MakeProject.Browser": "Programmi ehitamine pole brauseris saadaval. Kasuta HexIDE töölauaversiooni.",
     "Str.MakeProject.UnsupportedPlatform": "Programmi ehitamine pole selles operatsioonisüsteemis toetatud. Kasuta HexIDE-d Windowsis, macOS-is või Linuxis.",
     "Str.MakeProject.RuntimeNotFound": "Programmi ehitamiseks ehita esmalt eraldiseisev käituskeskkond. HexIDE otsis asukohast {0}, kuid ei leidnud faili {1}. README jaotis „Making a program” selgitab, kuidas seda teha.",
+    "Str.MakeProject.ProgramIsArchive": "{0} ei saa ehitada: programmi projekt salvestatakse programmi kõrvale laiendiga .dll ja ka selle programmi nimi lõpeb laiendiga .dll. Valige muu laiendiga nimi, näiteks .exe.",
     "Str.MakeProject.Failed": "Programmi ei ehitatud. Ilmnes tõrge:\n{0}",
     "Str.ProjectLoad.ModuleFailed": "Mooduli {0} laadimine nurjus: {1}",
     "Str.ProjectLoad.NotARegularFile": "{0} jäi avamata, sest see pole tavaline fail: see on seade, toru või muu sarnane objekt.",

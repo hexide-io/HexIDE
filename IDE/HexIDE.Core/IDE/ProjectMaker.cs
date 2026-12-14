@@ -72,6 +72,9 @@ public enum MakeRefusalReason
 
     /// <summary>The project builds a library or component with no program to make or run.</summary>
     NoProgram,
+
+    /// <summary>The program's path would also be its project archive's path.</summary>
+    ProgramIsArchive,
 }
 
 /// <summary>

@@ -121,6 +121,7 @@
     "Str.MakeProject.Browser": "ไม่สามารถสร้างโปรแกรมในเบราว์เซอร์ได้ ใช้ HexIDE รุ่นเดสก์ท็อป",
     "Str.MakeProject.UnsupportedPlatform": "ไม่รองรับการสร้างโปรแกรมบนระบบปฏิบัติการนี้ ใช้ HexIDE บน Windows, macOS หรือ Linux",
     "Str.MakeProject.RuntimeNotFound": "หากต้องการสร้างโปรแกรม ให้สร้างรันไทม์แบบสแตนด์อโลนก่อน HexIDE ค้นหาใน {0} แต่ไม่พบ {1} ดูวิธีในหัวข้อ \"Making a program\" ของ README",
+    "Str.MakeProject.ProgramIsArchive": "ไม่สามารถสร้าง {0} ได้: โปรเจกต์ของโปรแกรมจะถูกบันทึกไว้ในโฟลเดอร์เดียวกันโดยใช้นามสกุล .dll และชื่อโปรแกรมนี้ลงท้ายด้วย .dll เลือกชื่อที่ใช้นามสกุลอื่น เช่น .exe",
     "Str.MakeProject.Failed": "ไม่ได้สร้างโปรแกรม เกิดข้อผิดพลาด:\n{0}",
     "Str.ProjectLoad.ModuleFailed": "โหลดโมดูล {0} ไม่สำเร็จ: {1}",
     "Str.ProjectLoad.NotARegularFile": "ไม่ได้เปิด {0} เนื่องจากไม่ใช่ไฟล์ทั่วไป แต่เป็นอุปกรณ์ ไปป์ หรือสิ่งที่คล้ายกัน",
