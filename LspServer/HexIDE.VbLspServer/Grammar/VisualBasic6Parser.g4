@@ -718,7 +718,8 @@ forEachStmt
 forNextStmt
     : FOR WS (iCS_S_VariableOrProcedureCall typeHint? (WS asTypeClause)? | withForCounter)
         WS? EQ WS? valueStmt WS TO WS valueStmt (WS STEP WS valueStmt)? blockSep (block blockSep)?
-        NEXT ({$ctx.withForCounter() == null}? WS ambiguousIdentifier typeHint?)?
+        NEXT ({$ctx.withForCounter() == null}? WS ambiguousIdentifier typeHint?
+            | {$ctx.withForCounter() != null}? WS iCS_S_MembersCall)?
     ;
 
 withForCounter

@@ -597,6 +597,7 @@ public partial class BasicInterpreter : IAntlrErrorListener<IToken>, IAntlrError
         var type = new Vb6Value.ValueType(Vb6Value.ValueType.UserDefinedType, true);
         var array = bounds is null ? VBArray.Unallocated(Vb6Value.ValueType.UserDefinedType, MakeElement)
             : new VBArray(Vb6Value.ValueType.UserDefinedType, bounds, MakeElement);
+        array.ElementRecordType = def;
         array.IsDynamic = dynamic;
         return new Vb6Value(type).WithArray(array);
     }
@@ -747,6 +748,7 @@ public partial class BasicInterpreter : IAntlrErrorListener<IToken>, IAntlrError
         }
         return new VbUdt(typeName, fields, typedFields, variantFields, autoNewFields, objectFields, fixedStringWidths)
         {
+            Definition = def,
             BuiltinObjectFields = builtinObjectFields,
             IsPrivate = def.IsPrivate,
         };
