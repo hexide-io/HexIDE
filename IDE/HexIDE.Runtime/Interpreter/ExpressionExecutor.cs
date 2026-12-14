@@ -2371,11 +2371,16 @@ public partial class ExpressionExecutor : VB6Visitor<Task<object?>>
                 if (await interpreter.ReadVariable(m.ModuleEnv, memberName) is (true, var fromModule))
                     return await ThenTheRest(fromModule);
             }
-            if (member.iCS_S_ProcedureOrArrayCall() is { } projectCall
+            // #6952 measured `Project1.Fn0` as a call to a Function with no arguments.
+            var projectCall = member.iCS_S_ProcedureOrArrayCall();
+            var bareCall = member.iCS_S_VariableOrProcedureCall();
+            if ((projectCall is not null || (bareCall is not null && bareCall.dictionaryCallStmt() is null))
                 && interpreter.TryResolveProcedure(memberName, currentModule, out var owner, out var function)
-                && function.IsFunction)
+                && function.IsFunction
+                && (projectCall is not null || (function.Declaration is VB6Parser.FunctionStmtContext
+                    && function.Parameters.All(p => p.Optional || p.ParamArray))))
             {
-                if (projectCall.typeHint() is { } hint)
+                if ((projectCall?.typeHint() ?? bareCall?.typeHint()) is { } hint)
                     RefuseMismatchedCharacter(function, hint);
                 var args = await ResolveCallArgs(argsCtx);
                 if (await interpreter.RunNamed(owner, function, args, env, stmtFrames) is { } result)
