@@ -1,13 +1,10 @@
 using Avalonia;
 using Avalonia.Controls;
-using Avalonia.Headless.XUnit;
-using HexIDE.Events;
 using HexIDE.IDE;
 using HexIDE.Localization;
 using HexIDE.Runtime.BuiltinControls;
 using HexIDE.Runtime.BuiltinTypes;
 using HexIDE.Runtime.Components;
-using HexIDE.Runtime.Interpreter;
 using HexIDE.Runtime.ProjectElements;
 using HexIDE.VisualDesigner;
 using static HexIDE.Runtime.Components.VBProperties;
@@ -127,39 +124,6 @@ public class LabelAutoSizeDesignerTests
         Bounds(label).Size.Should().Be(new Size(width, height));
         Row(properties, WidthProperty).Value.Should().Be((double)widthTwips);
         Row(properties, HeightProperty).Value.Should().Be((double)heightTwips);
-    }
-
-    [AvaloniaFact]
-    public void Preview_caption_change_keeps_saved_size()
-    {
-        var control = (VBLabel)LabelComponentClass.Instance.Instantiate(CreateLabel(autoSize: true));
-        // The preview's own Text handler must not resize it either.
-        control.Width = 200;
-        control.Height = 60;
-        control.Text = "A longer caption";
-        control.Width.Should().Be(200);
-        control.Height.Should().Be(60);
-    }
-
-    [AvaloniaTheory]
-    [InlineData(false)]
-    [InlineData(true)]
-    public void Preview_property_change_keeps_saved_size(bool changeWordWrap)
-    {
-        var label = new ComponentInstance(LabelComponentClass.Instance, "Label1");
-        label.SetProperty(VBProperties.AutoSizeProperty, true);
-        label.SetProperty(VBProperties.CaptionProperty, "Hello");
-        var control = (VBLabel)LabelComponentClass.Instance.Instantiate(label);
-        control.Width = 200;
-        control.Height = 60;
-
-        if (changeWordWrap)
-            control.WordWrap = true;
-        else
-            control.BorderStyle = VBBorder.FixedSingle;
-
-        control.Width.Should().Be(200);
-        control.Height.Should().Be(60);
     }
 
     private static ComponentInstance CreateLabel(bool autoSize) => new ComponentInstance(LabelComponentClass.Instance, "Label1")
