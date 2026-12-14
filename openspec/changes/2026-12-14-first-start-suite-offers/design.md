@@ -42,14 +42,18 @@ The supervisor agreed this boundary on 2026-12-14, and ticks package-format's §
     hold.
 
   #2904's "no published build, win-x64 only" and package-format's "framework-dependent on net10.0" are out of date.
-- **RDCore's side, read in RDCore's tree at v0.4.1-alpha by the rdcore session, 2026-12-14:**
-  - `release.json` is RDCore's own format, "the machine-readable description of the release", schema 1, and it
-    gains fields between releases.
-  - Nothing in RDCore's tree plans a self-contained build, and its release tooling assumes framework-dependent.
-  - The language server is the pipe's *server*: HexIDE connects as the client, to a bare pipe name, fresh per
-    launch (measured by the rdcore session).
-  - `platform-settings.json`, at the archive's root, holds RDCore's execution policy, and its documentation tells
-    administrators to edit it. It is in `release.json`'s hashed file list.
+- **RDCore's side, from its public repositories at tags RDCore `v0.4.1-alpha` and RDCore.SDK `v0.4.0-alpha`**
+  (located by the rdcore session, 2026-12-14):
+  - `release.json` is RDCore's own format: "the machine-readable description of the release", schema 1 (RDCore's
+    `RELEASING.md`, "What's in an archive"). It gains fields between releases.
+  - RDCore's releases are framework-dependent (`RELEASING.md`, "What a release is" and "Known limitations"), and
+    its release tooling builds only that (`PlatformPublish.ps1`, `--self-contained false`).
+  - The language server is the pipe's *server*: it creates the named pipe and waits for the client
+    (RDCore.SDK's `RDCore.SDK/Server/RDCoreServerApp.cs`, `CreateServerPipeAsync`), named by `--pipe-name`
+    (`RDCore.SDK/Server/Configuration/SdkServerOptions.cs`).
+  - `platform-settings.json`, at the platform's root, holds RDCore's execution policy, and RDCore's documentation
+    describes administrators setting it there (`docs/building-on-rdcore.md`). It is in the published
+    `rdcore-0.4.1-alpha-win-x64.release.json`'s `files`, the hashed list.
 
 ## 1. The profile member
 
@@ -222,7 +226,7 @@ RDCore v0.4.1 needs Microsoft.NETCore.App 11.0.0 or later. HexIDE's framework-de
 runtime, so its users already have it. HexIDE's self-contained download carries .NET privately, so the machine may
 have no shared .NET 11. **The Windows installer installs the self-contained build** (`publish.yml:599`), so on
 Windows this is the common first-run path, not an edge case. A self-contained app folder can't serve as another program's `DOTNET_ROOT` either: it has no
-shared-runtime layout (reasoned by the rdcore session).
+shared-runtime layout (reasoned, not checked).
 
 The options:
 - **(a) Name the missing runtime and link to its install.** The suite shows *needs a runtime*, with a Retry. The link
@@ -230,8 +234,8 @@ The options:
   steering anyone to a "runtime" of its choosing.
 - **(b) Acquire the runtime as a second consented item.** Microsoft's runtime would be the first artifact acquired
   outside HexIDE's chain. A4 says "installing a runtime automatically is not authorised", so this needs Jen.
-- **(c) The suite ships self-contained.** That is RDCore's call, and nothing in RDCore's tree plans it (rdcore,
-  2026-12-14).
+- **(c) The suite ships self-contained.** That is RDCore's call. Its releases are framework-dependent today
+  (`RELEASING.md`), and nothing here says what RDCore plans.
 
 **The design proceeds on (a)**, the floor. Because the Windows installer is self-contained, (a) means most
 first-time Windows users meet an "install .NET 11 first" step before RDCore installs. So #6380's one click holds
@@ -249,8 +253,9 @@ the supervisor's recommendation first:
 
 ### What RDCore ships today
 
-Read in RDCore for HexIDE's README, in its own repository (2026-12-14), and checked by the rdcore session
-against its v0.4.0-alpha package. **The add-in already installs RDCore's platform itself.**
+Read in RDCore for HexIDE's `README.md` at its public tag `v0.4.0-alpha` (2026-12-14): the add-in's parts, the
+platform lookup order and the install folder. The rdcore session checked the add-in's v0.4.0-alpha release package
+against it. **The add-in already installs RDCore's platform itself.**
 - **The add-in package** carries `RDCore.HexIDE`, `RDCore.PlatformInstaller` and the protocol assembly, and no
   platform.
 - **When an RDCore project opens, or a run starts,** the add-in looks for the platform, in this order:
@@ -351,11 +356,15 @@ key fields are RDCore's own, which grow between releases.
   and `lsp-servers.json` already declares it as `pipeRole`, `connect` by default, where the server owns the pipe, or
   `listen` (`docs/language-servers.md`, its field table). So the manifest should carry the same `pipeRole`, and A3's
   sentence should follow it. In both roles the host chooses the name.
-- **A writable file in a verified tree.** RDCore's `platform-settings.json` holds its execution policy, and RDCore's
-  documentation tells administrators to edit it. It's in the hashed tree, so under A4's option (b) an edit marks the
-  installation *modified since install*. This is a second case like A4's open `Extensions` question. The question
-  for RDCore is a policy file outside the tree: per user, or per machine for administrators. Until then, an
-  administrator's edit means a repair, which this design shows rather than hides.
+- **An administrator's settings file inside a verified tree.** This is a design interaction, not a fault of the
+  provider's. RDCore's documentation describes administrators setting its execution policy in `platform-settings.json`
+  at the platform root (`docs/building-on-rdcore.md`, at `v0.4.1-alpha`), and that file is in the release's hashed
+  `files`. So under A4's option (b), HexIDE's per-launch re-verification would read a deliberate administrator's
+  edit as *modified since install*. HexIDE must not treat it as tampering.
+  - The options for package-format: let a manifest name a file an administrator may change, re-hashed and shown in
+    the grant rather than refused. Or let a provider keep such settings outside the tree.
+  - This is a second case like A4's open `Extensions` question. Under shape (a) in this section it doesn't arise,
+    because HexIDE doesn't verify a tree the add-in installed.
 
 ## 9. What RDCore would publish
 
