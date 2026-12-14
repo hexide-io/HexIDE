@@ -1719,7 +1719,10 @@ public partial class StatementExecutor : VB6Visitor<Task<ControlFlow>>, Debuggin
     {
         var counter = context.iCS_S_VariableOrProcedureCall();
         var variable = counter?.GetText() ?? "";
-        Func<Task<IByRefTarget>>? resolveCounter = context.withForCounter() is { } withCounter
+        var withCounter = context.withForCounter();
+        if (withCounter is not null)
+            CheckWithForSelectors(withCounter, context.iCS_S_MembersCall(), context.NEXT().Symbol.Line);
+        Func<Task<IByRefTarget>>? resolveCounter = withCounter is not null
             ? () => WithForCounter(withCounter)
             : null;
         // `For i% = …` and `Next i%` name the variable `i`, a local, a module's or another module's Public, checked against
@@ -1817,10 +1820,13 @@ public partial class StatementExecutor : VB6Visitor<Task<ControlFlow>>, Debuggin
             throw UnmeasuredWithForCounter();
         if (member.iCS_S_ProcedureOrArrayCall() is { } call)
         {
-            if (ExpressionExecutor.ParenGroups(call) is not [{ } args]
-                || call.typeHint() is not null || call.dictionaryCallStmt() is not null || bag.IsVariantField(name)
-                || value.Value is not VBArray array || array.ElementType != Vb6Value.ValueType.Long)
+            if (bag.IsVariantField(name))
+                throw new VBCompileErrorException(VariableRequired);
+            if (ExpressionExecutor.ParenGroups(call) is not [{ } args] || value.Value is not VBArray array)
                 throw UnmeasuredWithForCounter();
+            if (array.FixedStringWidth is not null || array.ElementType == Vb6Value.ValueType.Object
+                || array.ElementType == Vb6Value.ValueType.UserDefinedType)
+                throw new VBCompileErrorException("Type mismatch");
 
             // P-code resolves the element once in the header and once at each Next (#6804, oracle PR #6902).
             var index = await expressionExecutor.ResolveSubscripts(await expressionExecutor.EvaluateCallArgs(args));
@@ -1831,9 +1837,6 @@ public partial class StatementExecutor : VB6Visitor<Task<ControlFlow>>, Debuggin
                     throw new VBRunTimeException(context, VBStandardError.SubscriptOutOfRange);
             return new ArrayElementRef(array, index, HeldAsVariant: false);
         }
-        if (member.iCS_S_VariableOrProcedureCall() is { } bare
-            && (bare.typeHint() is not null || bare.dictionaryCallStmt() is not null))
-            throw UnmeasuredWithForCounter();
 
         var field = new UdtFieldRef(bag, name);
         if (!field.IsVariant && (field.FixedStringWidth is not null || value.Type.IsArray
@@ -1852,7 +1855,84 @@ public partial class StatementExecutor : VB6Visitor<Task<ControlFlow>>, Debuggin
     }
 
     private static NotImplementedException UnmeasuredWithForCounter() =>
-        new("This With-relative For counter is not implemented because its VB6 behaviour is unmeasured (#6920)");
+        new("This With-relative For counter is not implemented because its VB6 behaviour is unmeasured");
+
+    private void CheckWithForSelectors(VB6Parser.WithForCounterContext counter, VB6Parser.ICS_S_MembersCallContext? next, int nextLine)
+    {
+        var members = counter.iCS_S_MemberCall();
+        var hasCharacter = System.Array.Exists(members, member => ForMemberHint(member) is not null);
+        var root = withTargets.TryPeek(out var target) && !target.HeldAsVariant && target.Value is VbUdt record
+            ? record.Definition : null;
+        var (owner, field) = hasCharacter || next is not null ? ForMemberOf(root, members, checkCharacters: true) : default;
+        if (System.Array.Exists(members, HasForMemberBang))
+            throw new VBCompileErrorException(VariableRequired);
+        if (next is null || field is null)
+            return;
+
+        // VB6 compares declared members for a named Next (oracle PR #6959). A chain through an object or Variant
+        // can lack a declared member here. Accept it and keep stepping the original counter without evaluating the name.
+        var (nextOwner, nextField) = ForMemberOf(NextForRoot(next, root), next.iCS_S_MemberCall(), checkCharacters: false);
+        if (nextOwner is not null && (!ReferenceEquals(owner, nextOwner) || !ReferenceEquals(field, nextField)))
+            throw new VBCompileErrorException("Invalid Next control variable reference") { Line = nextLine };
+    }
+
+    private UdtTypeDef? NextForRoot(VB6Parser.ICS_S_MembersCallContext next, UdtTypeDef? withType)
+    {
+        if (next.dictionaryCallStmt() is not null || next.iCS_S_DictionaryCall() is not null)
+            return null;
+        var bare = next.iCS_S_VariableOrProcedureCall();
+        var indexed = next.iCS_S_ProcedureOrArrayCall();
+        if (bare is null && indexed is null)
+            return withType;
+        if (bare?.dictionaryCallStmt() is not null || indexed?.dictionaryCallStmt() is not null)
+            return null;
+        var name = (bare?.ambiguousIdentifier() ?? indexed?.ambiguousIdentifier())?.CachedText();
+        if (name is null || interpreter.ExecutionContext.DeclarationOf(currentEnv, name) is not { Class: null, IsVariant: false }
+            || !interpreter.ExecutionContext.TryInspectVariable(currentEnv, name, out var variable) || variable.HeldAsVariant)
+            return null;
+        return indexed is null ? (variable.Value as VbUdt)?.Definition : (variable.Value as VBArray)?.ElementRecordType;
+    }
+
+    private (UdtTypeDef? Owner, UdtField? Field) ForMemberOf(
+        UdtTypeDef? owner, VB6Parser.ICS_S_MemberCallContext[] members, bool checkCharacters)
+    {
+        for (var i = 0; owner is not null && i < members.Length; i++)
+        {
+            var member = members[i];
+            var name = ExpressionExecutor.MemberName(member);
+            var field = owner.Fields.FirstOrDefault(f => f.Name.Equals(name, StringComparison.OrdinalIgnoreCase));
+            if (field is null)
+                return (owner, null);
+            var indexed = member.iCS_S_ProcedureOrArrayCall() is not null;
+            if (checkCharacters && ForMemberHint(member) is { } hint)
+            {
+                if (hint.LONGLONGCHAR() is not null)
+                    throw new NotImplementedException("A LongLong character on a With-relative For counter is unmeasured (#1548)");
+                var scalar = field.ScalarType;
+                if (scalar is null && field.UdtTypeName is { } enumName && interpreter.Enums.ContainsKey(enumName))
+                    scalar = Vb6Value.ValueType.Long;
+                if (field.IsArray != indexed || scalar != BaseTypeMapper.Map(hint))
+                    throw new VBCompileErrorException(ExpressionExecutor.TypeCharacterMismatch);
+            }
+            if (HasForMemberBang(member))
+                return default;
+            if (i == members.Length - 1)
+                return (owner, field);
+            if (field.UdtTypeName is not { } nested || !interpreter.Types.TryGetValue(nested, out var nestedType))
+                return default;
+            if (field.IsArray != indexed)
+                return (owner, null);
+            owner = nestedType;
+        }
+        return default;
+    }
+
+    private static VB6Parser.TypeHintContext? ForMemberHint(VB6Parser.ICS_S_MemberCallContext member) =>
+        member.iCS_S_VariableOrProcedureCall()?.typeHint() ?? member.iCS_S_ProcedureOrArrayCall()?.typeHint();
+
+    private static bool HasForMemberBang(VB6Parser.ICS_S_MemberCallContext member) =>
+        member.iCS_S_VariableOrProcedureCall()?.dictionaryCallStmt() is not null
+        || member.iCS_S_ProcedureOrArrayCall()?.dictionaryCallStmt() is not null;
 
     private async Task<ControlFlow> RunIntegralFor(VB6Parser.ForNextStmtContext context, string variable, Func<Task<IByRefTarget>>? resolveCounter,
         long i, long limit, long step, bool atBody)
@@ -1882,7 +1962,7 @@ public partial class StatementExecutor : VB6Visitor<Task<ControlFlow>>, Debuggin
         if (currentEnv.TryGetVariableLocation(name, out var location))
         {
             if (interpreter.ExecutionContext.State.DeclaredTypeOf(location) != type)
-                throw new VBCompileErrorException("Type-declaration character does not match declared data type");
+                throw new VBCompileErrorException(ExpressionExecutor.TypeCharacterMismatch);
             if (type == Vb6Value.ValueType.String)
                 throw new VBCompileErrorException("Type mismatch");
             return name;

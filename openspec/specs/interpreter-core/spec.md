@@ -1518,6 +1518,7 @@ Both grammars SHALL accept the With-relative statements measured in
 [#6604](https://github.com/hexide-io/HexIDE/issues/6604) and accept indexed and nested member selectors in
 a With-relative For counter as specified in [#6804](https://github.com/hexide-io/HexIDE/issues/6804).
 The interpreter SHALL resolve each relative reference against the current With target.
+Both grammars SHALL also accept a member chain after `Next` for a With-relative counter.
 
 #### Scenario: A record member is the For counter
 - **WHEN** `For .X = 1 To 3` is followed by a bare `Next` inside a With block on a record whose `X` is a Long
@@ -1542,6 +1543,27 @@ The interpreter SHALL resolve each relative reference against the current With t
 
 The counter behavior and compile errors were measured in [#6679](https://github.com/hexide-io/HexIDE/issues/6679)
 and [#6804](https://github.com/hexide-io/HexIDE/issues/6804).
+
+#### Scenario: An array element uses its declared counter type
+- **WHEN** a With-relative counter selects a Byte, Integer, Long, Single, Double, Currency, Date or Variant array element
+- **THEN** the element follows the rules for a plain counter of that type, including p-code's header-fault behavior
+- **AND** the header and each Next evaluate the index once, including when selecting a field through an indexed record
+- **AND** a String, fixed-length String, Boolean, object or whole Type element raises "Type mismatch"
+
+#### Scenario: A counter selects a typed field or uses a bang
+- **WHEN** a With-relative counter has a type character
+- **THEN** a matching character leaves the counter's behavior unchanged, and a mismatch or a character on a Variant
+  field or element raises "Type-declaration character does not match declared data type"
+- **AND** an indexed Variant field or a `!` selector raises "Variable required - can't assign to this expression"
+
+#### Scenario: A Next names a member after a With-relative counter
+- **WHEN** a With-relative For statement starts and its Next names a member chain
+- **THEN** the interpreter checks the final member and its declaring Type without evaluating the name or its indices
+- **AND** a different declared member raises "Invalid Next control variable reference" before the header evaluates
+- **AND** the original counter is stepped for a matching member or a chain whose declared Type cannot be resolved
+
+The element types, diagnostic messages and named Next behavior were measured in oracle PRs
+[#6957](https://github.com/hexide-io/HexIDE/pull/6957) and [#6959](https://github.com/hexide-io/HexIDE/pull/6959).
 
 #### Scenario: A member call passes With-relative arguments
 - **WHEN** `With Me` on the measured form runs `.Picture1.Move .Text1.Left, .Text1.Top + 400`

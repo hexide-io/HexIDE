@@ -1591,7 +1591,7 @@ public partial class ExpressionExecutor : VB6Visitor<Task<object?>>
         return key.Length >= 2 && key[0] == '[' && key[^1] == ']' ? key[1..^1] : key;
     }
 
-    private const string TypeCharacterMismatch = "Type-declaration character does not match declared data type";
+    internal const string TypeCharacterMismatch = "Type-declaration character does not match declared data type";
 
     // A character on a call to the program's own Function, `F&()` for `Function F%()`, must be the one its return type is
     // declared by: a mismatch, or one on a Variant Function, is VB6's compile error (measured, #740).
