@@ -58,7 +58,7 @@ Read at `cf9e7bf42`.
 
 ## Decisions
 
-### 1. One device, the PDF printer (Proposed; a divergence)
+### 1. One device, the PDF printer (its name settled at review; a divergence)
 
 - **`Printers` holds one printer, and `Printer` is it.**
   - `Printers.Count` is 1, `Printers(0)` is that printer, and `For Each` visits it.
@@ -82,9 +82,10 @@ Read at `cf9e7bf42`.
   `PaperBin`, `PrintQuality` and `ColorMode`. Copies above 1 is named in the notice.
 - **The divergence is recorded** in the spec and in `docs/MISSING_FEATURES.md`'s Printer row, when slice 1 lands.
 
-### 2. Where `EndDoc` writes (Proposed; security review)
+### 2. Where `EndDoc` writes (folder settled at review; the rest Proposed, with security review)
 
-- **The folder:**
+- **The folder, not a prompt** (the supervisor, 2026-12-14). A VB6 program prints with no dialog, and a modal prompt
+  would change its focus and event order.
   - The printed-documents folder defaults to `Printouts` in the user's documents folder
     (`Environment.SpecialFolder.MyDocuments`). It's created on first use, and the name is fixed, not localized.
   - In F5, the IDE resolves the folder from its Options and passes it in the run request, a new row in #7000's
@@ -117,7 +118,8 @@ Read at `cf9e7bf42`.
   - The runner sends `hexide/documentPrinted` with the file's name, its page count, the copies asked for, and any
     substituted faces.
   - The IDE treats the event as untrusted. It accepts only one path segment, matching decision 2's pattern and ending
-    `.pdf`, that exists as a regular file, not a link, in the folder the IDE itself passed.
+    `.pdf`, that exists as a regular file in the folder the IDE itself passed. A reparse point or a link is refused
+    (the supervisor's review).
   - The IDE rebuilds the path from its own folder, never from the runner's text, and ignores a name that fails, logging
     it.
 - **F5 in the IDE's own process:** the engine calls `IProgramHost.DocumentPrinted` with the same record, and the IDE
@@ -125,13 +127,13 @@ Read at `cf9e7bf42`.
 - **The IDE's notice:**
   - It's non-modal and lists the run's printed documents, each with Open and Show in folder, until dismissed. Its strings
     are new localized keys, in every shipped pack.
-  - Open hands the verified `.pdf` to the operating system's handler.
+  - Open passes the path the IDE rebuilt, and nothing the runner sent, to the operating system's handler.
   - The notice never takes activation, so a running form gets no `Deactivate` from it.
   - The status bar names the latest file.
 - **Automation:** an automation client must be able to read the same list. hexide-mcp decides which tool reports it
   (open question 1).
-- **A made program:** shows a small window after each `EndDoc` that doesn't take activation, with the same content,
-  Open and Show in folder.
+- **A made program** (settled at review): shows a small window once per `EndDoc` that doesn't take activation, with the
+  same content, Open and Show in folder.
   - VB6 shows nothing, so this is a divergence, recorded as one. It's the only way someone running a made program learns
     the file exists.
 - **Headless `HexIDE.Standalone`:** writes one line naming the file to standard error, and shows nothing.
@@ -272,7 +274,7 @@ and 13 gate slices 1 and 2.
   on a computer without that printer. That's honest, and slice 1's tests pin it.
 - **Fitting a substitute face across a measured width** distorts its glyphs a little. It keeps every position VB6's, and
   the notice says which face was used.
-- **The notice is a divergence** in a made program. It's recorded, and question 3 lets the review drop it.
+- **The notice is a divergence** in a made program. The review kept it, and it's recorded as one.
 - **Text measurement depends on the host's fonts,** as a form's does. Rows 3 and 11 pin Windows. Linux and macOS
   measure the mapped face, as #989 will on screen.
 

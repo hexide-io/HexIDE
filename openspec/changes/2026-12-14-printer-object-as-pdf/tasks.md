@@ -1,6 +1,7 @@
 ## 1. Review and measure
 
-- [ ] 1.1 The supervisor reviews this design, including decision 2 and 3's security points, before any slice is briefed.
+- [x] 1.1 The supervisor reviews this design, including decision 2 and 3's security points, before any slice is briefed.
+      Reviewed 2026-12-14; slice 2's code gets its own security review.
 - [ ] 1.2 Measure decision 9's rows on the oracle, in the IDE and as a native EXE, and record them in
       `docs/vb6-fidelity-oracle/` before the slice each one gates. Rows 1 to 8, 11 and 13 come first.
 - [ ] 1.3 hexide-mcp names the tool that reports a run's printed documents (open question 1).
@@ -28,8 +29,8 @@
       face and drawn fitted with the substitute, and the refusal when no face passes. A test reads the PDF's bytes and
       finds no restricted face in them.
 - [ ] 3.5 `IProgramHost.PrintedDocumentsFolder` and `DocumentPrinted`. #7000's run request carries the folder, and its
-      runner sends `hexide/documentPrinted`. The IDE checks the name and rebuilds the path itself, with a test that a
-      name with a separator, a link or another extension is ignored.
+      runner sends `hexide/documentPrinted`. The IDE checks the name and rebuilds the path itself. Tests: a name with a
+      separator, a link, a reparse point or another extension is ignored, and Open passes only the rebuilt path.
 - [ ] 3.6 The IDE's notice, its Options folder and its localized keys in every shipped pack. A made program's notice,
       and headless standard error. Both notices are checked live for taking no activation.
 

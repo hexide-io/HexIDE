@@ -35,7 +35,8 @@ crashes mid-document SHALL leave no file under a finished name.
 ### Requirement: The person SHALL be told where each document went
 After each `EndDoc`, the person SHALL be shown the file and any substituted face, without the notice taking activation
 from the program's windows. The IDE SHALL open or show only a file it has checked: one name, in the folder the IDE itself
-chose, ending `.pdf`, and a regular file. The IDE SHALL NOT use a path a runner reports.
+chose, ending `.pdf`, and a regular file that is neither a reparse point nor a link. The IDE SHALL NOT use a path a
+runner reports, and Open SHALL pass only the path the IDE rebuilt.
 
 #### Scenario: A document printed in F5
 - **WHEN** a program running under F5 calls `EndDoc`
@@ -43,6 +44,10 @@ chose, ending `.pdf`, and a regular file. The IDE SHALL NOT use a path a runner 
 
 #### Scenario: A runner reports a path
 - **WHEN** a runner reports a printed document whose name holds a separator or doesn't end `.pdf`
+- **THEN** the IDE ignores it and opens nothing
+
+#### Scenario: A link in the folder
+- **WHEN** a runner reports a name that is a link in the printed-documents folder
 - **THEN** the IDE ignores it and opens nothing
 
 ### Requirement: A face SHALL reach the PDF only if the shared embedding rule passes it

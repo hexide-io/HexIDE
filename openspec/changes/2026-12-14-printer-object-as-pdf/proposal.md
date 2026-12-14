@@ -59,14 +59,14 @@ alter it.
 - The IDE's Options gain the folder, and the IDE gains the notice, with new localized keys.
 - No VB6 file format changes, and the language server is untouched.
 
-## Questions for review
+## Settled at review
 
-These are the supervisor's to settle at review, and none blocks the measurements.
-1. **The default folder:** `Printouts` in the user's documents (decision 2), against a prompt at each `EndDoc` as
-   Microsoft Print to PDF gives. A prompt would stop automated runs and isn't measured, so the proposal is the folder.
-2. **The device's name:** `PDF`, a fixed ASCII name that names no product (decision 1).
-3. **A made program's notice:** a small window that doesn't take activation (decision 3), which is a divergence from
-   VB6, against no notice at all.
+The supervisor reviewed this design on 2026-12-14 and settled its three questions:
+1. **A folder, not a prompt at `EndDoc`** (decision 2). A VB6 program prints with no dialog, and a modal prompt would
+   change its focus and the order of its events. A setting to prompt can come later if anyone asks for one.
+2. **`PDF` as the device's name** (decision 1): neutral, safe for a white-labelled build, and fixed ASCII.
+3. **A made program shows a notice** (decision 3), once per `EndDoc` and without taking activation. Output written
+   silently into a folder the person doesn't know about is worse than the divergence, which is recorded.
 
 ## Considered and rejected
 
