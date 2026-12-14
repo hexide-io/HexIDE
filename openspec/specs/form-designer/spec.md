@@ -469,6 +469,15 @@ both are deferred together rather than half-built.
 - **WHEN** a dragged region crosses a container and the controls it holds
 - **THEN** both the container and those controls are selected
 
+### Requirement: Rendering preserves stored control geometry
+
+The designer SHALL ignore binding updates that echo the current position or size (#7085).
+
+#### Scenario: Render and save an untouched form
+- **GIVEN** a form contains a nested control whose saved block omits Left and Top
+- **WHEN** the designer renders the control and the form is saved without edits
+- **THEN** Left and Top remain unset and rendering leaves the form's saved bytes and modified state unchanged
+
 ### Requirement: Dragging SHALL preserve the control's declared size
 A move SHALL leave Width and Height unchanged, including when layout rounds the arranged bounds at display
 scaling above 100%. A resize SHALL start from the declared dimensions where they are set, falling back to
