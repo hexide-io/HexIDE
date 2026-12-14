@@ -862,6 +862,7 @@ added afterwards.
 - [A Function's return, converted where it is assigned (2026-10-22, #1444)](a-functions-return-converted-where-it-is-assigned.md#a-functions-return-converted-where-it-is-assigned-2026-10-22-1444)
 - [A store into a UDT field (2026-10-22, #221)](a-store-into-a-udt-field.md#a-store-into-a-udt-field-2026-10-22-221)
 - [A UDT field passed ByRef (2026-10-22, #1451)](a-udt-field-passed-byref.md#a-udt-field-passed-byref-2026-10-22-1451)
+- [An array field's element, an array of Types' field, and the With forms, passed ByRef (2026-12-14, #7037, `/make`, native and p-code, SP6)](a-udt-field-passed-byref.md#an-array-fields-element-an-array-of-types-field-and-the-with-forms-passed-byref-2026-12-14-7037-make-native-and-p-code-sp6)
 - [An array element passed ByRef (2026-10-22, #1455)](an-array-element-passed-byref.md#an-array-element-passed-byref-2026-10-22-1455)
 - [For Each locks its array (#1460)](for-each-locks-its-array.md#for-each-locks-its-array-1460)
 - [GoSub, Return, and On … GoTo and On … GoSub (2026-11-18, #4726)](gosub-return-and-on-goto.md#gosub-return-and-on--goto-and-on--gosub-2026-11-18-4726)
