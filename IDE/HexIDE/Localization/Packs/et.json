@@ -596,6 +596,8 @@
     "Str.Options.Shell.Buttons.Cancel": "Loobu",
     "Str.Options.Environment.WhenStarts.Header": "HexIDE käivitamisel",
     "Str.Options.Environment.WhenStarts.PromptForProject": "Küsi projekti",
+    "Str.Options.Environment.WhenStarts.StartAutomation": "Käivita automatiseerimine, et agendid saaksid IDE-d juhtida",
+    "Str.Options.Environment.WhenStarts.StartAutomationRisk": "Rakendub järgmisel käivitamisel. Iga teie nimel töötav programm saab selle järgmiseks käivitamiseks sisse lülitada.",
     "Str.Options.Environment.FileHandling.Header": "Failide haldamine",
     "Str.Options.Environment.ReloadExternalChanges": "Laadi väljaspool IDE-d muudetud failid uuesti",
     "Str.Options.Environment.RDCoreWin64OnlySetOnWindows": "RDCore projektid: määra Win64 ainult Windowsis",

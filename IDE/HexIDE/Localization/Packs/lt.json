@@ -630,6 +630,8 @@
     "Str.Options.Shell.Buttons.Cancel": "Atsisakyti",
     "Str.Options.Environment.WhenStarts.Header": "Paleidžiant HexIDE",
     "Str.Options.Environment.WhenStarts.PromptForProject": "Klausti projekto",
+    "Str.Options.Environment.WhenStarts.StartAutomation": "Paleisti automatizavimą, kad agentai galėtų valdyti IDE",
+    "Str.Options.Environment.WhenStarts.StartAutomationRisk": "Įsigalioja kito paleidimo metu. Bet kuri jūsų vardu veikianti programa gali tai įjungti kitam paleidimui.",
     "Str.Options.Environment.FileHandling.Header": "Failų tvarkymas",
     "Str.Options.Environment.ReloadExternalChanges": "Iš naujo įkelti už IDE ribų pakeistus failus",
     "Str.Options.Environment.RDCoreWin64OnlySetOnWindows": "RDCore projektai: nustatyti Win64 tik sistemoje Windows",

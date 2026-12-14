@@ -248,6 +248,7 @@ public class SettingsServiceTests : IDisposable
     [InlineData(nameof(SettingsService.GridHeight), 16)]
     [InlineData(nameof(SettingsService.AlignToGrid), false)]
     [InlineData(nameof(SettingsService.PromptForProjectOnStartup), false)]
+    [InlineData(nameof(SettingsService.StartAutomation), true)]
     [InlineData(nameof(SettingsService.ActiveTheme), "Dark")]
     [InlineData(nameof(SettingsService.ActiveKeymap), "VB6")]
     [InlineData(nameof(SettingsService.ActiveLanguage), "de")]
@@ -565,6 +566,13 @@ public class SettingsServiceTests : IDisposable
     {
         var sut = CreateSut();
         sut.AlignToGrid.Should().BeTrue();
+    }
+
+    [Fact]
+    public void Defaults_StartAutomation_IsOff()
+    {
+        var sut = CreateSut();
+        sut.StartAutomation.Should().BeFalse("any program running as the user can turn it on, so it starts off (#6844)");
     }
 
     [Fact]

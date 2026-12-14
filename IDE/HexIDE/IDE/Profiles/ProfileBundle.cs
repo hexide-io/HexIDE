@@ -112,7 +112,8 @@ internal static class ProfileBundleLoader
             ["reloadFilesChangedOutsideIde"] = "Replacing open documents with disk changes stays the user's choice (#2504).",
             ["editorColorOverrides"] = "Per-theme user edits; profiles supply colours through their theme payload.",
             ["serverChatTools"] = "The user's consent for each server's AI Chat tools, never a profile's decision.",
-            ["window"] = "The user's window position, size and state, not a portable starting setting."
+            ["window"] = "The user's window position, size and state, not a portable starting setting.",
+            ["startAutomation"] = "Security: only the user turns on automation at startup, never a profile (#6844)."
         }.ToImmutableDictionary(StringComparer.Ordinal);
 
     private static void ValidateSettings(JsonElement json, string file)

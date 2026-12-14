@@ -630,6 +630,8 @@
     "Str.Options.Shell.Buttons.Cancel": "Atcelt",
     "Str.Options.Environment.WhenStarts.Header": "Kad HexIDE tiek palaists",
     "Str.Options.Environment.WhenStarts.PromptForProject": "Jautāt par projektu",
+    "Str.Options.Environment.WhenStarts.StartAutomation": "Palaist automatizāciju, lai aģenti varētu vadīt IDE",
+    "Str.Options.Environment.WhenStarts.StartAutomationRisk": "Stājas spēkā nākamajā palaišanā. Jebkura programma, kas darbojas jūsu vārdā, var to ieslēgt nākamajai palaišanai.",
     "Str.Options.Environment.FileHandling.Header": "Failu apstrāde",
     "Str.Options.Environment.ReloadExternalChanges": "Pārlādēt ārpus IDE mainītos failus",
     "Str.Options.Environment.RDCoreWin64OnlySetOnWindows": "RDCore projekti: iestatīt Win64 tikai sistēmā Windows",

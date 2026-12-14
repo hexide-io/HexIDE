@@ -705,6 +705,8 @@
     "Str.Options.Shell.Buttons.Cancel": "キャンセル",
     "Str.Options.Environment.WhenStarts.Header": "HexIDE の起動時",
     "Str.Options.Environment.WhenStarts.PromptForProject": "プロジェクトの選択を確認する",
+    "Str.Options.Environment.WhenStarts.StartAutomation": "自動化を開始し、エージェントが IDE を操作できるようにする",
+    "Str.Options.Environment.WhenStarts.StartAutomationRisk": "次回の起動から有効になります。あなたのアカウントで実行されているプログラムであれば、どれでも次回の起動に向けてこれをオンにできます。",
     "Str.Options.Theme.GroupHeader": "IDE テーマ",
     "Str.Theme.HighContrastLight": "ハイコントラスト（ライト）",
     "Str.Theme.HighContrastDark": "ハイコントラスト（ダーク）",

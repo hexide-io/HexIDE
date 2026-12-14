@@ -1,6 +1,7 @@
 using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Headless.XUnit;
+using Avalonia.LogicalTree;
 using HexIDE.Forms.ViewModels.Options;
 using HexIDE.Forms.Views.Options;
 using HexIDE.IDE;
@@ -39,5 +40,37 @@ public class EnvironmentGeneralPageViewIntegrationTests
         vm.SaveToSettings();
 
         settings.Received().ReloadFilesChangedOutsideIde = true;
+    }
+
+    // #6844: the setting loads, saves and restores to off, and the page says what it risks beside it.
+    [AvaloniaFact]
+    public void Start_automation_loads_saves_restores_to_off_and_states_its_risk()
+    {
+        var localization = new HexIDE.Localization.LocalizationService();
+        localization.Apply("en");
+        var settings = Substitute.For<ISettingsService>();
+        settings.StartAutomation.Returns(true);
+        var vm = new EnvironmentGeneralPageViewModel(settings);
+        var view = new EnvironmentGeneralPageView { DataContext = vm };
+        var window = new Window { Content = view };
+        window.Show();
+        try
+        {
+            vm.StartAutomation.Should().BeTrue("it loads from the settings");
+            var box = view.FindControl<CheckBox>("StartAutomation")!;
+            box.IsChecked.Should().BeTrue();
+            box.Content.Should().Be("Start automation, so agents can drive the IDE");
+            view.GetLogicalDescendants().OfType<TextBlock>().Select(t => t.Text)
+                .Should().Contain("Takes effect at the next start. Any program running as you can turn this on for the next launch.");
+
+            vm.StartAutomation = false;
+            vm.SaveToSettings();
+            settings.Received().StartAutomation = false;
+
+            vm.StartAutomation = true;
+            vm.RestoreDefaults();
+            vm.StartAutomation.Should().BeFalse("its default is off");
+        }
+        finally { window.Close(); }
     }
 }

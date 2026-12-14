@@ -629,6 +629,8 @@
     "Str.Options.Shell.Buttons.Cancel": "Отказ",
     "Str.Options.Environment.WhenStarts.Header": "При стартиране на HexIDE",
     "Str.Options.Environment.WhenStarts.PromptForProject": "Подкана за избор на проект",
+    "Str.Options.Environment.WhenStarts.StartAutomation": "Стартиране на автоматизацията, за да могат агенти да управляват IDE",
+    "Str.Options.Environment.WhenStarts.StartAutomationRisk": "Влиза в сила при следващото стартиране. Всяка програма, изпълнявана от ваше име, може да включи това за следващото стартиране.",
     "Str.Options.Environment.FileHandling.Header": "Работа с файлове",
     "Str.Options.Environment.ReloadExternalChanges": "Презареждане на файлове, променени извън IDE",
     "Str.Options.Environment.RDCoreWin64OnlySetOnWindows": "Проекти RDCore: задаване на Win64 само в Windows",

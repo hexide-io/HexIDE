@@ -101,6 +101,7 @@ public class ProfileBundleTests
     [InlineData("editorColorOverrides", "{}")]
     [InlineData("serverChatTools", "{}")]
     [InlineData("window", "{}")]
+    [InlineData("startAutomation", "true")]
     public void NonDefaultSettingsRemainDisallowed(string name, string value)
     {
         WithBundle(directory =>

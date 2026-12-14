@@ -591,6 +591,8 @@
     "Str.Options.Shell.Buttons.Cancel": "Anulare",
     "Str.Options.Environment.WhenStarts.Header": "La pornirea HexIDE",
     "Str.Options.Environment.WhenStarts.PromptForProject": "Solicită un proiect",
+    "Str.Options.Environment.WhenStarts.StartAutomation": "Pornește automatizarea, ca agenții să poată controla IDE-ul",
+    "Str.Options.Environment.WhenStarts.StartAutomationRisk": "Se aplică la următoarea pornire. Orice program care rulează sub contul dvs. poate activa această opțiune pentru următoarea pornire.",
     "Str.Options.Environment.FileHandling.Header": "Gestionarea fișierelor",
     "Str.Options.Environment.ReloadExternalChanges": "Reîncarcă fișierele modificate în afara IDE-ului",
     "Str.Options.Environment.RDCoreWin64OnlySetOnWindows": "Proiecte RDCore: setează Win64 numai pe Windows",
