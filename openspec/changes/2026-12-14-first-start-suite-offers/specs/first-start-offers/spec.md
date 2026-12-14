@@ -143,7 +143,8 @@ SHALL load at the next start, and the bar SHALL offer to restart.
 Every string on the bar and in the consent dialog SHALL be a localization key, present in every shipped pack. The
 suite SHALL be named by the publisher identity verified from its signature chain, beside the manifest's display name.
 Where a suite would take over file patterns, the bar SHALL say what is used until it is installed. The consent dialog
-SHALL be a security prompt to automation, whose replies MUST NOT say how to answer it.
+SHALL be marked as a security prompt: automation replies MUST NOT say how to answer it, and no automation action
+SHALL answer it.
 
 #### Scenario: A manifest's display name imitates another publisher
 
@@ -154,3 +155,4 @@ SHALL be a security prompt to automation, whose replies MUST NOT say how to answ
 
 - **WHEN** an automation reply describes an open package consent dialog
 - **THEN** it says the answer is the person's, and gives no instruction for answering it
+- **AND** an automation action aimed at the dialog's choices is refused

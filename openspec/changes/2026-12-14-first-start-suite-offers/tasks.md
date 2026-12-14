@@ -9,7 +9,7 @@
 - [ ] The supervisor corrects package-format: A3's null revocation address, A3's pipe direction (section 8), and
   `platform-settings.json` beside A4's `Extensions` question.
 - [ ] Settle where a downloaded artifact is extracted, and which token names that directory (section 8, `{platformRoot}`).
-- [ ] hexide-mcp confirms whether automation treats today's add-in consent dialog as a security prompt (section 4).
+- [ ] #6996 lands: the security-prompt marker, and automation refusing marked prompts (section 4).
 - [ ] Section 7: the supervisor decides whether option (a)'s extra step for the self-contained Windows installer is
   acceptable, or whether (b) goes to Jen.
 - [ ] `openspec validate 2026-12-14-first-start-suite-offers --type change --strict` passes, and so do

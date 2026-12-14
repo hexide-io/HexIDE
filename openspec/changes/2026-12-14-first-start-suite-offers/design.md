@@ -153,13 +153,14 @@ one state. Another version is never used in its place without the person seeing 
 - **Wording.** Every string is a localization key in every shipped pack. The suite is named by the publisher's
   verified identity from the chain, beside its manifest's display name, so a manifest can't pose as another
   publisher. The trust lines are the host's own, A2's protected strings.
-- **Automation.** The bar is in the visual tree, and its state can be read. The consent dialog is a security prompt:
-  automation replies never say how to answer it (#1121).
-  - Checked 2026-12-14: `OpenDialogs.IsSecurityPrompt` recognises only a `MessageBox` with `IsSecurityPrompt` set
-    (`IDE/HexIDE/Automation/OpenDialogs.cs:87`), and today's add-in consent dialog is a separate view model,
-    `AddinConsentDialogViewModel`.
-  - Whether automation replies treat that dialog as a security prompt is reasoned, not checked. It's raised with
-    hexide-mcp. The package consent dialog has to be recognised either way.
+- **Automation.** The bar is in the visual tree, and its state can be read. The consent dialog is a security prompt.
+  Automation replies never say how to answer it (#1121), and no automation verb answers it.
+  - Read 2026-12-14: `OpenDialogs.IsSecurityPrompt` recognises only a `MessageBox` with `IsSecurityPrompt` set
+    (`IDE/HexIDE/Automation/OpenDialogs.cs:87`). Today's add-in consent dialog is a separate view model,
+    `AddinConsentDialogViewModel`, so it isn't recognised. hexide-mcp confirmed this by reading, and filed #6996
+    (security): one marker on every security prompt's view model, and every automation verb refusing a marked prompt,
+    in every build.
+  - The package consent dialog carries #6996's marker. This design depends on #6996, and adds no second mechanism.
 
 ## 5. The first grant's revocation check (security review item 1)
 
