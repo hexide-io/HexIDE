@@ -9,6 +9,7 @@ using HexIDE.Integration.Tests.Views;
 namespace HexIDE.Runtime.Integration.Tests.Views;
 
 // VB6 SP6, native and p-code: #6531, oracle PR https://github.com/hexide-io/HexIDE/pull/6578.
+// GIF assignments were measured in oracle PR https://github.com/hexide-io/HexIDE/pull/7009.
 public class ControlPictureTests : WindowTestFixture
 {
     private const string Form = """
@@ -38,11 +39,13 @@ public class ControlPictureTests : WindowTestFixture
     [InlineData("Picture1", "x.ico", 3)]
     [InlineData("Picture1", "image.cur", 3)]
     [InlineData("Picture1", "x.jpg", 1)]
+    [InlineData("Picture1", "x.gif", 1)]
     [InlineData("Picture1", null, 0)]
     [InlineData("Image1", "x24.bmp", 1)]
     [InlineData("Image1", "x.ico", 3)]
     [InlineData("Image1", "image.cur", 3)]
     [InlineData("Image1", "x.jpg", 1)]
+    [InlineData("Image1", "x.gif", 1)]
     [InlineData("Image1", null, 0)]
     public async Task PictureKeepsTheAssignedObject(string control, string? file, int type)
     {
@@ -117,8 +120,10 @@ public class ControlPictureTests : WindowTestFixture
     [AvaloniaTheory]
     [InlineData("Picture1", "x24.bmp")]
     [InlineData("Picture1", "x.jpg")]
+    [InlineData("Picture1", "x.gif")]
     [InlineData("Image1", "x24.bmp")]
     [InlineData("Image1", "x.jpg")]
+    [InlineData("Image1", "x.gif")]
     public async Task DragIconRefusesABitmapAndKeepsItsPreviousPicture(string control, string file)
     {
         using var files = new LoadPictureFileTests.Pictures();
