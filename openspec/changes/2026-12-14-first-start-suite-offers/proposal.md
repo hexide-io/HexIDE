@@ -25,8 +25,9 @@ All are Jen's, recorded on the Team Desk:
   versions and carries each suite's manifest, accepted only with the suite publisher's own signature. Downloads come
   only from the publisher's URL, into a per-user cache. Outside publishers sign under a publisher record that HexIDE's
   root issues.
-- **2026-12-07** (`q-build-naming-6396`): #6380's one click is HexIDE's own release, whose first start offers to
-  install RDCore.
+- **2026-12-07** (`q-build-naming-6396`): only hexide.io's builds are called HexIDE. Admin's reading of that
+  decision, recorded on #6396 the same day, is that #6380's one click is HexIDE's own release, whose first start offers
+  to install RDCore.
 - **2026-12-12** (`a-polyglot-direction-1212`): no language gets special treatment in the IDE itself. The offer is
   the same mechanism for any language. VB6 and RDCore appear only as the first case.
 

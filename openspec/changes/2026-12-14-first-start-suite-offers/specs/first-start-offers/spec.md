@@ -55,7 +55,8 @@ installed build of the named version whose manifest hash differs from the profil
 ### Requirement: A suite's trust failure refuses the suite, not the profile
 
 A suite whose embedded manifest fails the package trust checks (signature, chain, revocation, publisher namespace,
-package id or compatibility) SHALL be shown as refused with its reason, and SHALL NOT be offered for install. The
+package id or compatibility) SHALL be shown as refused with its reason, and SHALL NOT be offered for install. It
+SHALL be named by the package id the profile gives, and no text from the unverified manifest SHALL be shown. The
 profile's other surfaces SHALL still apply. A profile whose `suites` member is malformed SHALL be refused as any
 malformed profile is.
 
@@ -103,7 +104,8 @@ from Options.
 
 A recovery start (`--profile none`) SHALL make no offer and SHALL activate no suite that a profile names. When the
 network is unreachable and the archive is not cached, the suite SHALL be reported as unavailable offline in a one-line
-notice, without a bar, and installation from a local file SHALL remain available.
+notice, without a bar, and installation from a local file SHALL remain available. Before the person accepts an
+offer, the IDE MUST NOT contact any host: whether it is offline SHALL come only from the operating system's report.
 
 #### Scenario: Recovery start
 
@@ -112,7 +114,7 @@ notice, without a bar, and installation from a local file SHALL remain available
 
 #### Scenario: Offline first start
 
-- **WHEN** the selected profile names a missing suite and the network is unreachable
+- **WHEN** the selected profile names a missing suite and the operating system reports no network
 - **THEN** the status bar says the suite is unavailable offline, and no download is attempted
 
 ### Requirement: Installation progress is visible and cancellable

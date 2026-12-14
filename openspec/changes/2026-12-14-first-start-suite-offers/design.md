@@ -4,7 +4,7 @@
 
 This change designs the offer that a profile's suites get at first start (#2904). It builds on the package format
 ([`2026-11-03-package-format`](../2026-11-03-package-format/design.md), "A1" to "A7" below), and changes none of
-its accepted choices. Two of them are named below as corrections for the supervisor to make in that change.
+its accepted choices. Three of them are named below as corrections for the supervisor to make in that change.
 
 - **Package-format keeps** the installer, the envelope and signatures, consent identity, acquisition, the cache and
   the two profiles requirements in its own delta.
@@ -31,7 +31,8 @@ The supervisor agreed this boundary on 2026-12-14, and ticks package-format's §
   A3 still says null, so that blocker on #2904 and #2820 is cleared, and the supervisor corrects A3. The refresh at
   start runs only when an add-in package is installed (`IDE/HexIDE/Addins/AddinRegistry.cs:152-154`), and fails open
   after 3 seconds. So a first acquisition gets no fresh list unless the offer makes its own fetch (section 5).
-- **HexIDE runs on .NET 11** (`IDE/Directory.Build.props:4`, `net11.0`).
+- **HexIDE runs on .NET 11** (`IDE/Directory.Build.props:4`, `net11.0`). The Windows installer, `setup.exe`, wraps
+  the self-contained build (`.github/workflows/publish.yml:599`, `bin/sc`), which carries .NET privately.
 - **RDCore publishes releases.** v0.4.1-alpha (2026-12-12) has archives for win-x64, win-arm64, linux-x64,
   osx-x64 and osx-arm64, each with a `<name>.release.json` beside it, and a `SHA256SUMS` over all of them. For
   win-x64, its `release.json` gives:
@@ -44,7 +45,7 @@ The supervisor agreed this boundary on 2026-12-14, and ticks package-format's §
 - **RDCore's side, read in RDCore's tree at v0.4.1-alpha by the rdcore session, 2026-12-14:**
   - `release.json` is RDCore's own format, "the machine-readable description of the release", schema 1, and it
     gains fields between releases.
-  - No self-contained build is planned: its release tooling assumes framework-dependent.
+  - Nothing in RDCore's tree plans a self-contained build, and its release tooling assumes framework-dependent.
   - The language server is the pipe's *server*: HexIDE connects as the client, to a bare pipe name, fresh per
     launch (measured by the rdcore session).
   - `platform-settings.json`, at the archive's root, holds RDCore's execution policy, and its documentation tells
@@ -111,13 +112,18 @@ one state. Another version is never used in its place without the person seeing 
 | **not available on this platform** | The manifest has no artifact for this platform key (A4). | A notice saying so. No Install. |
 | **needs a runtime** | An artifact's runtime prerequisite isn't met (A4, and section 7). | What to install, and a Retry. No Install. |
 | **refused** | The signature, chain, revocation, namespace, package-id match or compatibility check fails. | Refused, with the reason, and no Install. |
-| **unavailable offline** | The network is unreachable, and the archive isn't in the cache. | A one-line status-bar notice. Installing from a file still works. |
+| **unavailable offline** | The operating system reports no network, and the archive isn't in the cache. | A one-line status-bar notice. Installing from a file still works. |
 | **declined for this version** | The person chose "Don't ask again for this version". | Nothing. Options › Add-Ins still lists it, with Install. |
 
 - **A pin is compared by exact version, and an installed build also by manifest hash.** A different hash at the
   same version is *refused* (A7 forbids two equal-precedence builds).
 - **Remembered answers** are per user, keyed by package id, version and manifest hash. A new pin, or a re-signed
   manifest, asks again. "Not now" isn't remembered.
+- **Offline is the operating system's report, not a probe.** Before the person clicks, nothing contacts any host, so
+  *unavailable offline* comes only from the platform's own network-availability signal. When that signal says
+  online but a host can't be reached, the failure shows after **Accept**, as *missing* with the reason and a Retry.
+- **A refused suite is named by the profile's package id,** with the host's own reason. Nothing from a manifest that
+  failed verification is shown, not even its display name.
 - **Many suites:** one bar covers them all, listing each with its state. The bar shows nothing when every suite is
   *active*, *newer version in use* or *declined*.
 
@@ -194,7 +200,8 @@ The supervisor reviews A4's disclosure as the dialog will word it. The rules thi
 
 RDCore v0.4.1 needs Microsoft.NETCore.App 11.0.0 or later. HexIDE's framework-dependent download needs the same
 runtime, so its users already have it. HexIDE's self-contained download carries .NET privately, so the machine may
-have no shared .NET 11. A self-contained app folder can't serve as another program's `DOTNET_ROOT` either: it has no
+have no shared .NET 11. **The Windows installer installs the self-contained build** (`publish.yml:599`), so on
+Windows this is the common first-run path, not an edge case. A self-contained app folder can't serve as another program's `DOTNET_ROOT` either: it has no
 shared-runtime layout (reasoned by the rdcore session).
 
 The options:
@@ -206,9 +213,12 @@ The options:
 - **(c) The suite ships self-contained.** That is RDCore's call, and nothing in RDCore's tree plans it (rdcore,
   2026-12-14).
 
-**HexIDE picks (a)** for now, if RDCore doesn't ship self-contained. (b) would go to Jen only if the self-contained
-download's share of first-time users turns out large. That share isn't measured. #6380's one-click claim holds for
-the framework-dependent download, and the self-contained one gets one extra step, which the offer names.
+**HexIDE picks (a)** for now, if RDCore doesn't ship self-contained. Because the Windows installer is
+self-contained, (a) means most first-time Windows users meet a "install .NET 11 first" step before RDCore installs.
+So #6380's one click holds only for the framework-dependent archives, and the design says so rather than claiming
+it. Whether that step is acceptable, or (b) is worth putting to Jen, is the supervisor's call when this is reviewed.
+Another route is a framework-dependent Windows installer, which is a release-packaging question for #6380, not for
+this change.
 
 ## 8. The pilot: RDCore's published release, mapped
 
@@ -219,11 +229,11 @@ key fields are RDCore's own, which grow between releases.
 |---|---|
 | `version`, `rid` | `version`, and the artifact's platform key (A4's closed set includes all five of RDCore's RIDs) |
 | `SHA256SUMS` line for the archive | The artifact's archive digest, provenance *publisher-attested*, with the checksum URL |
-| `files[]` (path, size, sha256) | The extracted-file digests A4 records after extraction, checked against the publisher's own list |
+| `files[]` (path, size, sha256) | A source for generating the signed manifest. `release.json` and `SHA256SUMS` are unsigned, so they bind nothing themselves: the publisher's signature over the HexIDE manifest does (A4) |
 | `runtime` | `{"kind":"dotnet","minimumVersion":"11.0","rollForward":"minor"}` |
 | `launch.languageServer.path` | The `languageServer` contribution's command, under `${installDir}` |
 | `launch.languageServer.workingDirectory` | `${installDir}/RDCore.LanguageServer`, inside the verified tree |
-| `{platformRoot}` | `${installDir}`. It must be the extracted archive itself, where `rdcore.json` sits at the top; a parent folder fails RDCore's check. |
+| `{platformRoot}` | **Open.** RDCore needs the extracted archive's own root, where `rdcore.json` sits at the top; a parent folder fails RDCore's check. A1 defines `${installDir}` for a `.hexpkg`, whose root holds the envelope, but doesn't say where a downloaded artifact is extracted. Either a download-route artifact extracts to a directory of its own, which a token names, such as `${artifactDir}`, or `${installDir}` is defined as that directory. |
 | `{clientProcessId}` | `${pid}`: the IDE process that holds the pipe and sends `initialize`, never a launcher or guard that could outlive it |
 | `{pipe}` | `${pipe}`, a bare name, fresh per launch |
 | `{workspaceUri}` | `${workspaceUri}`, after argv position 0, always absolute: a relative path would resolve against the server's own folder |
@@ -231,9 +241,10 @@ key fields are RDCore's own, which grow between releases.
 **Two corrections to package-format, for the supervisor:**
 - **The pipe's direction.** A3 says the host creates and names the pipe and the server connects to it. RDCore's
   server is the pipe server, and HexIDE connects as the client. PowerShell Editor Services is the same in #6975
-  (`NamedPipeRole.Connect`). Main's transport already has both roles: `Listen`, where HexIDE creates the pipe, and
-  `Connect`, where the server owns it (`IDE/HexIDE.Lsp/Transports/NamedPipeLspTransport.cs:19-26`). So the manifest
-  should declare which side creates the pipe. In both, the host chooses the name.
+  (`NamedPipeRole.Connect`). Main's transport already has both roles (`IDE/HexIDE.Lsp/Transports/NamedPipeLspTransport.cs:19-26`),
+  and `lsp-servers.json` already declares it as `pipeRole`, `connect` by default, where the server owns the pipe, or
+  `listen` (`docs/language-servers.md`, its field table). So the manifest should carry the same `pipeRole`, and A3's
+  sentence should follow it. In both roles the host chooses the name.
 - **A writable file in a verified tree.** RDCore's `platform-settings.json` holds its execution policy, and RDCore's
   documentation tells administrators to edit it. It's in the hashed tree, so under A4's option (b) an edit marks the
   installation *modified since install*. This is a second case like A4's open `Extensions` question. The question
