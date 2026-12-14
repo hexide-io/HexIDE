@@ -154,6 +154,38 @@ public class StatusBarPersistenceTests
         text.Should().Be(expected);
     }
 
+    // VB6 SP6 Ctrl+S cases s1 and s2, 2026-12-14, oracle PR #7019 (#6861). The input puts the lines out of VB6's
+    // order: s1 has MousePointer and MouseIcon first, and s2 has OLEDropMode, Enabled and the Font first, and
+    // MousePointer and MouseIcon last.
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void StatusBar_writes_MousePointer_Enabled_Font_MouseIcon_then_OLEDropMode_after_Panels(bool s2)
+    {
+        const string mousePointer = "      MousePointer    =   99\r\n";
+        const string mouseIcon = "      MouseIcon       =   \"Form1.frx\":0000\r\n";
+        var enabled = s2 ? "      Enabled         =   0   'False\r\n" : "";
+        var dropMode = s2 ? "      OLEDropMode     =   1\r\n" : "";
+        var fixture = FontForm(barFont: s2 ? new VBFont("Arial", 9.75, bold: true) : null);
+        var version = fixture.IndexOf("      _Version", StringComparison.Ordinal);
+        var barEnd = fixture.IndexOf("   End\r\nEnd\r\n", version, StringComparison.Ordinal);
+        var fontStart = s2 ? fixture.IndexOf("      BeginProperty Font ", version, StringComparison.Ordinal) : barEnd;
+        var font = fixture[fontStart..barEnd];
+        var source = s2
+            ? fixture[..version] + dropMode + enabled + font + fixture[version..fontStart] + mousePointer + mouseIcon + fixture[barEnd..]
+            : fixture[..version] + mousePointer + mouseIcon + fixture[version..barEnd] + fixture[barEnd..];
+        var expected = fixture[..fontStart] + mousePointer + enabled + font + mouseIcon + dropMode + fixture[barEnd..];
+        var record = RichTextBoxPersistenceTests.MouseIconRecord();
+        var form = new FormDeserializer().Deserialize(new ProjectDefinition(VBProjectType.EXE, "Probe"), source, new Sink(),
+            FrxDeserializer.Read(record, source))!;
+
+        var (text, companion) = new FormSerializer().Serialize(form, "Form1.frm");
+
+        using var scope = new AwesomeAssertions.Execution.AssertionScope();
+        text.Should().Be(expected);
+        companion.Should().Equal(record);
+    }
+
     [Theory]
     [InlineData("Courier New", 9.75, "MS Sans Serif", 8.25)] // s2
     [InlineData(null, 0, "Arial", 9.75)] // s3
