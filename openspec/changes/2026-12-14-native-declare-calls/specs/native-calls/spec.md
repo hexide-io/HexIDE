@@ -66,3 +66,12 @@ looked for in HexIDE's installation folder, the current directory or `PATH`, eve
 #### Scenario: A DLL planted beside HexIDE
 - **WHEN** a library of the declared name exists only in HexIDE's installation folder
 - **THEN** the call raises error 53 and that library is not loaded
+
+#### Scenario: A DLL planted in the current directory
+- **WHEN** a library of a name the project's `Lib` uses exists in the current directory, and another in the program's
+  folder
+- **THEN** the one in the program's folder is loaded, and the one in the current directory never is
+
+#### Scenario: A relative path with a directory
+- **WHEN** a `Declare` names `Lib "sub\x.dll"`
+- **THEN** the library is looked for in the program's folder's `sub` directory only

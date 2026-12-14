@@ -87,6 +87,16 @@ Read at `01e6fc9a1` (v0.10.0).
     `docs/debugger-vb6-divergences.md` gets the row.
   - A made program searched its own folder first, and its folder is `App.Path`. That's reasoned from Windows' search
     order, not measured, and row 9 measures it too.
+- **A `Lib` value with a path in it** (the supervisor's security review):
+  - **An absolute path** is loaded as given, as VB6 does.
+  - **A relative path with a directory part,** such as `..\x.dll` or `sub\x.dll`, is resolved against `App.Path` only, and
+    never against the current directory. `LoadLibraryEx` with the safe-search flags rejects a relative path that has a
+    directory part (reasoned from its documentation, not tried), so the loader resolves it itself and loads the absolute
+    result.
+  - **A UNC path or a `\\?\` path** is allowed. The run's consent, `untrusted-code`'s question or #7015's flag, already
+    covers what the program may reach, as a VB6 program could load from a share. That's a decision, not a #6908 miss.
+  - **A test plants a DLL in the current directory** under a name the project's `Lib` uses, and checks that it is never
+    the one loaded.
 - **The stub:** a `DynamicMethod` that emits `calli` with the unmanaged `stdcall` convention. Its parameter and return
   types are the native ones the signature maps to (decision 3).
   - One stub is made per distinct signature and cached.
@@ -149,11 +159,12 @@ Read at `01e6fc9a1` (v0.10.0).
   IDE runs it.
   - "Every route that runs the code SHALL ask" names F5, F8, Run To Cursor, Start With Full Compile, Restart, an
     add-in's launch and Run with VB6. Each asks before the run is claimed, so before any `Declare` can be called.
-  - **A direct run of `HexIDE.Standalone` isn't one of those routes,** whether it's a made program or the benchmark's
-    headless run of a project's sources. A made program is the user's own executable. Windows' download marking covers
-    it as it covers any EXE, and a VB6 EXE made from the same code would run its native calls the same way.
-  - Running a downloaded project's *sources* through `HexIDE.Standalone` directly does run its native calls with no
-    question. That's an open question for the security review (below), not something this design settles.
+  - **A made program isn't one of those routes, and needs none.** It's the user's own executable. Windows' download
+    marking covers it as it covers any EXE, and a VB6 EXE made from the same code would run its native calls the same way.
+  - **A direct run of a project's sources through `HexIDE.Standalone`,** which the benchmark's headless run is, honours
+    the same marks under #7015. Standalone can't ask, so a run of sources carrying marks refuses before any code runs,
+    unless it's given `--allow-downloaded`. That covers the whole run, not only native calls, and the gap exists on main
+    today. **The native-call slices depend on #7015.** The benchmark's harness passes the flag knowingly.
 - **Native code runs only in a runner or a standalone process,** which the IDE treats as untrusted (#7000, decision 4).
 - **The library search** never includes HexIDE's install folder or the current directory (decision 2), so planting a
   DLL there can't reach a program's call.
@@ -246,9 +257,6 @@ Slices, each leaving `main` releasable; `tasks.md` lists them.
 7. A form's `hWnd`.
 
 ## Open questions
-
-- Should a direct `HexIDE.Standalone` run of a project's sources, rather than a made program, check the same download
-  marks and refuse native calls without consent? That's for the security review (decision 6).
 
 - Can the stub check the stack pointer at x86 without native code of its own? That's slice 6's spike.
 - Do any corpus programs depend on a `Declare` resolving through the `A` suffix with no `Alias`? Oracle row 8 decides

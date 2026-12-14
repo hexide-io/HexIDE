@@ -16,9 +16,15 @@
       `StrPtr` or `ObjPtr` call as an argument's whole expression refused by name.
 - [ ] 2.4 The loader: the program's folder then system directories, never HexIDE's folder, the current directory or
       `PATH`; errors 53 and 453 as measured, and anything else that fails to load refused until row 11 is measured; on
-      Windows, at x86, with a test for a planted DLL. A divergence row for the current directory and `PATH`.
+      Windows, at x86, with a test for a planted DLL. A divergence row for the current directory and `PATH`. A `Lib` with
+      an absolute path loads as given; a relative one with a directory part is resolved against `App.Path` by the loader;
+      UNC and `\\?\` paths are allowed. A test plants a DLL in the current directory under a name the project uses and
+      checks it's never loaded.
 
 ## 3. The pilot
+
+- [ ] 3.0 #7015 has merged: a direct `HexIDE.Standalone` run of sources honours download marks, with
+      `--allow-downloaded`. Tell the benchmark's owner the harness needs the flag.
 
 - [ ] 3.1 A spike first: a `calli` to `QueryPerformanceCounter` in an x86 `HexIDE.Standalone`. Then the stub per
       signature, cached; `ByRef` scalars by copy-in and copy-out; `Long` and `Currency`
