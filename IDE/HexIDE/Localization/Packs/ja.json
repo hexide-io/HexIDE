@@ -220,6 +220,7 @@
     "Str.Archive.SyncFolder": "ソースフォルダーを同期",
     "Str.Archive.FolderReadyFormat": "保存済みアーカイブからソースフォルダーを同期しました:\n{0}\n\nフォルダー内の編集は同期を停止させ、インポートされません。プレビューを更新するにはプロジェクトを再読み込みしてください。",
     "Str.Archive.FolderErrorFormat": "ソースフォルダーの同期を停止しました:\n{0}\n\nアーカイブは変更されていません。",
+    "Str.Archive.FolderManifestCrlf": "バージョン管理下のマニフェストとこのプロジェクトのマニフェストは、改行コード（CRLF）だけが異なります。Windows 上の旧バージョンの HexIDE が書き込んだものです。マニフェストの改行コードを LF に変換するか、フォルダーを作成したコンピューターで一度同期してください。",
     "Str.Archive.OpenErrorFormat": "{0} を開けませんでした:\n{1}",
     "Str.ContributedProject.UnknownFormFormat": "'{0}' フォームを読み取る形式がインストールされていません",
     "Str.ContributedProject.OpenError": "{1} で {0} を開けませんでした:\n{2}",

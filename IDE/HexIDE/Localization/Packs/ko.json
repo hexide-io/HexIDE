@@ -187,6 +187,7 @@
     "Str.Archive.SyncFolder": "소스 폴더 동기화",
     "Str.Archive.FolderReadyFormat": "저장된 아카이브에서 소스 폴더를 동기화했습니다:\n{0}\n\n폴더를 수정하면 동기화가 중단되며 수정 사항은 가져오지 않습니다. 미리 보기를 갱신하려면 프로젝트를 다시 로드하세요.",
     "Str.Archive.FolderErrorFormat": "소스 폴더 동기화가 중단되었습니다:\n{0}\n\n아카이브는 변경되지 않았습니다.",
+    "Str.Archive.FolderManifestCrlf": "버전 관리 중인 매니페스트와 이 프로젝트의 매니페스트는 줄 끝 형식(CRLF)만 다릅니다. 이전 버전의 HexIDE가 Windows에서 작성한 매니페스트입니다. 매니페스트의 줄 끝 형식을 LF로 바꾸거나 폴더를 만든 컴퓨터에서 한 번 동기화하세요.",
     "Str.Archive.OpenErrorFormat": "{0}을(를) 열 수 없습니다:\n{1}",
     "Str.ContributedProject.UnknownFormFormat": "'{0}' 폼을 읽는 형식이 설치되어 있지 않습니다",
     "Str.ContributedProject.OpenError": "{1}(으)로 {0}을(를) 열 수 없습니다:\n{2}",

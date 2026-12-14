@@ -153,6 +153,7 @@
     "Str.Archive.SyncFolder": "Synkroniser kildemappe",
     "Str.Archive.FolderReadyFormat": "Kildemappen er synkroniseret fra det gemte arkiv:\n{0}\n\nÆndringer i mappen stopper synkroniseringen; de importeres ikke. Genindlæs projektet for at opdatere forhåndsvisninger.",
     "Str.Archive.FolderErrorFormat": "Synkronisering af kildemappen stoppede:\n{0}\n\nArkivet blev ikke ændret.",
+    "Str.Archive.FolderManifestCrlf": "Den versionsstyrede manifestfil adskiller sig kun fra dette projekts ved linjeafslutningerne (CRLF). Den blev skrevet af en ældre version af HexIDE på Windows. Skift manifestfilens linjeafslutninger til LF, eller synkronisér mappen én gang på den computer, hvor den blev oprettet.",
     "Str.Archive.OpenErrorFormat": "Kunne ikke åbne {0}:\n{1}",
     "Str.ContributedProject.UnknownFormFormat": "intet installeret format læser '{0}'-formularer",
     "Str.ContributedProject.OpenError": "{0} kunne ikke åbnes med {1}:\n{2}",

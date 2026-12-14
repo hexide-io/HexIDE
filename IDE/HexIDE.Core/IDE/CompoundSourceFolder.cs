@@ -21,6 +21,10 @@ internal interface ICompoundFolderFormat
     void ValidateManifest(byte[] bytes);
 }
 
+internal sealed class CompoundFolderManifestLineEndingsException()
+    : IOException("The tracked manifest differs from this project's only in its line ends (CRLF). An older HexIDE wrote it on Windows. " +
+        "Change the manifest's line ends to LF, or synchronize the folder once on the machine that made it.");
+
 /// <summary>Explicit, one-way projection of a saved archive. Previous trees are retained for recovery, with verified old transactions pruned after successful changes.</summary>
 internal sealed class CompoundSourceFolder(ICompoundFolderFormat format)
 {
@@ -71,8 +75,13 @@ internal sealed class CompoundSourceFolder(ICompoundFolderFormat format)
         // adopted only when both its tracked manifest and its entire tree match this saved archive.
         if (!Exists(paths.Journal) && !File.Exists(paths.Baseline) && (Exists(paths.Target) || Exists(paths.Manifest)))
         {
-            if (!File.Exists(paths.Manifest) || !ReadBounded(paths.Manifest).SequenceEqual(manifestBytes))
+            var tracked = File.Exists(paths.Manifest) ? ReadBounded(paths.Manifest) : null;
+            if (tracked == null || !tracked.AsSpan().SequenceEqual(manifestBytes))
+            {
+                if (tracked != null && MatchesWithLf(tracked, manifestBytes))
+                    throw new CompoundFolderManifestLineEndingsException();
                 throw Conflict("The folder has no matching synchronization baseline", paths.Target);
+            }
             VerifyTree(paths.Target, manifest);
         }
 
@@ -446,6 +455,19 @@ internal sealed class CompoundSourceFolder(ICompoundFolderFormat format)
             catch (FileNotFoundException) { }
             catch (DirectoryNotFoundException) { }
         }
+    }
+
+    private static bool MatchesWithLf(ReadOnlySpan<byte> tracked, ReadOnlySpan<byte> expected)
+    {
+        if (tracked.Length <= expected.Length) return false;
+        while (!tracked.IsEmpty && !expected.IsEmpty)
+        {
+            if (tracked.StartsWith("\r\n"u8)) tracked = tracked[1..];
+            if (tracked[0] != expected[0]) return false;
+            tracked = tracked[1..];
+            expected = expected[1..];
+        }
+        return tracked.IsEmpty && expected.IsEmpty;
     }
 
     private static byte[] ReadBounded(string path)

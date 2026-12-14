@@ -193,6 +193,7 @@
     "Str.Archive.SyncFolder": "Sinchronizuoti pirminio kodo aplanką",
     "Str.Archive.FolderReadyFormat": "Pirminio kodo aplankas sinchronizuotas iš įrašyto archyvo:\n{0}\n\nPakeitimai aplanke sustabdo sinchronizavimą; jie neimportuojami. Įkelkite projektą iš naujo, kad atnaujintumėte peržiūras.",
     "Str.Archive.FolderErrorFormat": "Pirminio kodo aplanko sinchronizavimas sustabdytas:\n{0}\n\nArchyvas nepakeistas.",
+    "Str.Archive.FolderManifestCrlf": "Versijų valdymo sistemos sekamas manifestas nuo šio projekto manifesto skiriasi tik eilučių pabaigomis (CRLF). Jį sistemoje „Windows“ įrašė ankstesnė „HexIDE“ versija. Pakeiskite manifesto eilučių pabaigas į LF arba vieną kartą sinchronizuokite aplanką kompiuteryje, kuriame jis buvo sukurtas.",
     "Str.Archive.OpenErrorFormat": "Nepavyko atverti {0}:\n{1}",
     "Str.ContributedProject.UnknownFormFormat": "joks įdiegtas formatas neskaito „{0}“ formų",
     "Str.ContributedProject.OpenError": "Nepavyko atidaryti {0} naudojant {1}:\n{2}",

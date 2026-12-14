@@ -220,6 +220,7 @@
     "Str.Archive.SyncFolder": "סנכרון תיקיית המקור",
     "Str.Archive.FolderReadyFormat": "תיקיית המקור סונכרנה מהארכיון השמור:\n{0}\n\nשינויים בתיקייה עוצרים את הסנכרון; הם אינם מיובאים. יש לטעון מחדש את הפרויקט כדי לרענן את התצוגות המקדימות.",
     "Str.Archive.FolderErrorFormat": "סנכרון תיקיית המקור נעצר:\n{0}\n\nהארכיון לא שונה.",
+    "Str.Archive.FolderManifestCrlf": "קובץ המניפסט שבמעקב שונה מהמניפסט של הפרויקט הזה רק בסיומות השורות (CRLF). גרסה ישנה יותר של HexIDE כתבה אותו ב־Windows. יש לשנות את סיומות השורות במניפסט ל־LF, או לסנכרן את התיקייה פעם אחת במחשב שבו היא נוצרה.",
     "Str.Archive.OpenErrorFormat": "לא ניתן לפתוח את {0}:\n{1}",
     "Str.ContributedProject.UnknownFormFormat": "אין תבנית מותקנת שקוראת טפסים מסוג '{0}'",
     "Str.ContributedProject.OpenError": "לא ניתן לפתוח את {0} באמצעות {1}:\n{2}",

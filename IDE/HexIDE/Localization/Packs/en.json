@@ -187,6 +187,7 @@
     "Str.Archive.SyncFolder": "Synchronize source folder",
     "Str.Archive.FolderReadyFormat": "Source folder synchronized from the saved archive:\n{0}\n\nFolder edits stop synchronization; they are not imported. Reload the project to refresh previews.",
     "Str.Archive.FolderErrorFormat": "Source folder synchronization stopped:\n{0}\n\nThe archive was not modified.",
+    "Str.Archive.FolderManifestCrlf": "The tracked manifest differs from this project's only in its line ends (CRLF). An older HexIDE wrote it on Windows. Change the manifest's line ends to LF, or synchronize the folder once on the machine that made it.",
     "Str.Archive.OpenErrorFormat": "Could not open {0}:\n{1}",
     "Str.ContributedProject.UnknownFormFormat": "no installed format reads '{0}' forms",
     "Str.ContributedProject.OpenError": "Could not open {0} with {1}:\n{2}",
