@@ -437,6 +437,7 @@
     "Str.Menu.Tools.Options": "אפשרויות...",
     "Str.Menu.Tools.LanguageServers": "שרתי שפה...",
     "Str.Menu.Tools.ProtocolInspector": "בוחן פרוטוקול...",
+    "Str.Menu.Tools.StopAutomation": "עצור אוטומציה",
     "Str.Menu.AddIns": "תוספים",
     "Str.Menu.Window": "חלון",
     "Str.Menu.Window.ReopenClosed": "פתיחה מחדש של חלון שנסגר",

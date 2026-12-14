@@ -159,6 +159,19 @@ internal sealed class AutomationLaunch
         _ => "nothing",
     };
 
+    /// <summary>
+    /// Stop, as a person asks for it: from the status bar's menu or from Tools → Stop Automation (#6942). Logs where it came
+    /// from, then runs <see cref="StopAsync"/> without waiting, and logs a failure.
+    /// </summary>
+    /// <param name="from">Where Stop was asked for, as the log names it: "the status bar", say.</param>
+    internal void Stop(string from)
+    {
+        Log.Information("Automation for session '{Session}' stopped from {From:l}.", Session, from);
+        _ = StopAsync().AsTask().ContinueWith(
+            task => Log.Error(task.Exception, "Automation's Stop failed"),
+            CancellationToken.None, TaskContinuationOptions.OnlyOnFaulted, TaskScheduler.Default);
+    }
+
     internal async ValueTask StopAsync()
     {
         AutomationHost? host;

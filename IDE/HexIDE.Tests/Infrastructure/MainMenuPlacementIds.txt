@@ -186,6 +186,8 @@ tools.separator8
 tools.languageservers
 tools.title
 tools.protocolinspector
+tools.separator9
+tools.stopautomation
 addins
 addins.manager
 window

@@ -365,6 +365,7 @@
     "Str.Menu.Tools.Options": "_Tùy chọn...",
     "Str.Menu.Tools.LanguageServers": "_Máy chủ ngôn ngữ...",
     "Str.Menu.Tools.ProtocolInspector": "Trình kiểm tra _giao thức...",
+    "Str.Menu.Tools.StopAutomation": "_Dừng tự động hóa",
     "Str.Menu.AddIns": "_Phần bổ trợ",
     "Str.Menu.Window": "_Cửa sổ",
     "Str.Menu.Window.ReopenClosed": "Mở lại cửa sổ đã đóng",

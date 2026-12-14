@@ -404,6 +404,7 @@
     "Str.Menu.Tools.Options": "_Opzioni...",
     "Str.Menu.Tools.LanguageServers": "_Server di linguaggio...",
     "Str.Menu.Tools.ProtocolInspector": "_Ispettore protocollo...",
+    "Str.Menu.Tools.StopAutomation": "Arr_esta automazione",
     "Str.Menu.AddIns": "_Componenti aggiuntivi",
     "Str.Menu.Window": "_Finestra",
     "Str.Menu.Window.ReopenClosed": "Riapri finestra chiusa",

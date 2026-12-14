@@ -326,6 +326,7 @@
     "Str.Menu.Tools.Options": "_Možnosti...",
     "Str.Menu.Tools.LanguageServers": "_Jazykové servery...",
     "Str.Menu.Tools.ProtocolInspector": "_Inšpektor protokolu...",
+    "Str.Menu.Tools.StopAutomation": "_Zastaviť automatizáciu",
     "Str.Menu.AddIns": "_Doplnky",
     "Str.Menu.Window": "_Okno",
     "Str.Menu.Window.ReopenClosed": "Znova otvoriť zatvorené okno",

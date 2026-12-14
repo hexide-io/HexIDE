@@ -398,6 +398,7 @@
     "Str.Menu.Tools.Options": "_Mogućnosti...",
     "Str.Menu.Tools.LanguageServers": "_Jezični poslužitelji...",
     "Str.Menu.Tools.ProtocolInspector": "_Inspektor protokola...",
+    "Str.Menu.Tools.StopAutomation": "_Zaustavi automatizaciju",
     "Str.Menu.AddIns": "_Dodaci",
     "Str.Menu.Window": "_Prozor",
     "Str.Menu.Window.ReopenClosed": "Ponovno otvori zatvoreni prozor",

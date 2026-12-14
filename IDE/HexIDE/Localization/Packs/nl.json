@@ -404,6 +404,7 @@
     "Str.Menu.Tools.Options": "_Opties...",
     "Str.Menu.Tools.LanguageServers": "_Taalservers...",
     "Str.Menu.Tools.ProtocolInspector": "Protocol_inspector...",
+    "Str.Menu.Tools.StopAutomation": "Automatisering _stoppen",
     "Str.Menu.AddIns": "_Invoegtoepassingen",
     "Str.Menu.Window": "_Venster",
     "Str.Menu.Window.ReopenClosed": "Gesloten venster opnieuw openen",

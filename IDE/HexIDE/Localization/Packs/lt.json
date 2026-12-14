@@ -365,6 +365,7 @@
     "Str.Menu.Tools.Options": "_Parinktys...",
     "Str.Menu.Tools.LanguageServers": "_Kalbų serveriai...",
     "Str.Menu.Tools.ProtocolInspector": "_Protokolo tikrintuvas...",
+    "Str.Menu.Tools.StopAutomation": "_Stabdyti automatizavimą",
     "Str.Menu.AddIns": "_Priedai",
     "Str.Menu.Window": "_Langas",
     "Str.Menu.Window.ReopenClosed": "Vėl atverti užvertą langą",

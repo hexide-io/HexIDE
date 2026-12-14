@@ -326,6 +326,7 @@
     "Str.Menu.Tools.Options": "_Možnosti...",
     "Str.Menu.Tools.LanguageServers": "_Jezikovni strežniki...",
     "Str.Menu.Tools.ProtocolInspector": "_Pregledovalnik protokola...",
+    "Str.Menu.Tools.StopAutomation": "Us_tavi avtomatizacijo",
     "Str.Menu.AddIns": "_Dodatki",
     "Str.Menu.Window": "_Okno",
     "Str.Menu.Window.ReopenClosed": "Znova odpri zaprto okno",

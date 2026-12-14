@@ -365,6 +365,7 @@
     "Str.Menu.Tools.Options": "_Alternativ...",
     "Str.Menu.Tools.LanguageServers": "_Språkservrar...",
     "Str.Menu.Tools.ProtocolInspector": "Protokoll_inspektör...",
+    "Str.Menu.Tools.StopAutomation": "S_toppa automatisering",
     "Str.Menu.AddIns": "_Tillägg",
     "Str.Menu.Window": "_Fönster",
     "Str.Menu.Window.ReopenClosed": "Öppna stängt fönster igen",

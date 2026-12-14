@@ -364,6 +364,7 @@
     "Str.Menu.Tools.Options": "Настройки...",
     "Str.Menu.Tools.LanguageServers": "Езикови сървъри...",
     "Str.Menu.Tools.ProtocolInspector": "Преглед на протокола...",
+    "Str.Menu.Tools.StopAutomation": "Спиране на автоматизацията",
     "Str.Menu.AddIns": "Добавки",
     "Str.Menu.Window": "Прозорец",
     "Str.Menu.Window.ReopenClosed": "Повторно отваряне на затворен прозорец",

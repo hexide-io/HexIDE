@@ -404,6 +404,7 @@
     "Str.Menu.Tools.Options": "_Opcje...",
     "Str.Menu.Tools.LanguageServers": "_Serwery językowe...",
     "Str.Menu.Tools.ProtocolInspector": "_Inspektor protokołu...",
+    "Str.Menu.Tools.StopAutomation": "_Zatrzymaj automatyzację",
     "Str.Menu.AddIns": "_Dodatki",
     "Str.Menu.Window": "_Okno",
     "Str.Menu.Window.ReopenClosed": "Otwórz ponownie zamknięte okno",
