@@ -21,6 +21,18 @@ public class ProjectFileClassifierTests
         ProjectFileClassifier.Classify(path).Should().Be(expected);
 
     [Theory]
+    [InlineData("F.frm", ProjectFileKind.Form)]
+    [InlineData("M.bas", ProjectFileKind.StandardModule)]
+    [InlineData("C.cls", ProjectFileKind.ClassModule)]
+    [InlineData("U.ctl", ProjectFileKind.UserControl)]
+    [InlineData("P.pag", ProjectFileKind.PropertyPage)]
+    [InlineData("D.dsr", ProjectFileKind.RelatedDocument)]
+    [InlineData("D.dob", ProjectFileKind.RelatedDocument)]
+    [InlineData("LICENSE", ProjectFileKind.RelatedDocument)]
+    public void The_VB6_format_classifies_by_its_extensions(string path, ProjectFileKind expected) =>
+        ProjectFileClassifier.Classify(path, new Vb6ProjectFileFormat()).Should().Be(expected);
+
+    [Theory]
     [InlineData("README.MD", ProjectFileKind.RelatedDocument)]
     [InlineData("Form1.FRM", ProjectFileKind.Form)]
     [InlineData("module1.BAS", ProjectFileKind.StandardModule)]

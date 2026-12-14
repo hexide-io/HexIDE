@@ -1657,8 +1657,8 @@ internal sealed class HexIdeTools(IdeContext ctx, IHttpContextAccessor? httpCont
             if (activate)
             {
                 // State confirmation can yield to real input: check foreground ownership again before activating.
-                if (!(Avalonia.Application.Current?.ApplicationLifetime as IClassicDesktopStyleApplicationLifetime)!
-                        .Windows.Any(w => w.IsVisible && w.IsActive) || !WindowActivation.OwnsForeground(resolved))
+                if (Avalonia.Application.Current?.ApplicationLifetime is not IClassicDesktopStyleApplicationLifetime lifetime
+                    || !lifetime.Windows.Any(w => w.IsVisible && w.IsActive) || !WindowActivation.OwnsForeground(resolved))
                     return new WindowStateChangeResult(false,
                         "HexIDE lost activation before the activation request; no activation was requested. Re-read with get_window_state.",
                         WindowStateOf(resolved, name!), PreviouslyActive: Previous());
