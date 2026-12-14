@@ -325,14 +325,14 @@ Each failure writes one English line to stderr, with line breaks in the descript
 | 3 | Project load failed | `load: <reason>` |
 | 4 | A window was needed | `window: <what>` |
 | 5 | HexIDE fault | `internal: <exception type>: <message>` |
-| 6 | The project's code came from outside this computer, and `--allow-downloaded` wasn't given | `trust: code from outside this computer: <files>; run with --allow-downloaded to run it anyway` |
+| 6 | The project's code came from outside this computer, and the run wasn't told to allow it | `trust: code from outside this computer: <files>; run with --allow-downloaded to run it anyway` |
 
 **Code from outside this computer** (#7015). The IDE asks before it runs a project any of whose code files a
 browser, mail client or Explorer's unzipping marked as downloaded ([`untrusted-code.md`](untrusted-code.md)). A
-headless run can't ask, so it refuses such a project before any of its code runs, with exit 6. Pass
-`--allow-downloaded` to run it anyway. The windowed runner, `HexIDE.Standalone <project.vbp>`, refuses in the same
-way, with a message box, and accepts the same option. `--command` and `--allow-downloaded` may come in either order,
-each at most once.
+headless run can't ask, so it refuses such a project before any of its code runs, with exit 6. To run it anyway,
+add the option, as `HexIDE.Standalone --headless <project.vbp> --allow-downloaded`. The windowed runner refuses in
+the same way, with a message box, and takes the same option, as `HexIDE.Standalone <project.vbp> --allow-downloaded`.
+After the project, `--command <text>` and the allow option may come in either order, each at most once.
 
 `<n>` is the number `Err.Number` would report. A startup form is refused before its code runs. Showing
 a form, `MsgBox` or `InputBox` also ends the run. The caller can impose a timeout by stopping the process.
