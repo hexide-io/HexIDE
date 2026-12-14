@@ -93,7 +93,10 @@ HexIDE.IDE.HostedFormState.Normal = 0 -> HexIDE.IDE.HostedFormState
 HexIDE.IDE.IEngineRun
 HexIDE.IDE.IEngineRun.End() -> void
 HexIDE.IDE.IEngineRun.RunToEndAsync() -> System.Threading.Tasks.Task<HexIDE.IDE.RunFailure?>!
+HexIDE.IDE.IFormFileReader.ReadDesignerPart(HexIDE.Runtime.ProjectElements.ModuleDefinition! module, string! text, byte[]? companion, HexIDE.IDE.Vb6TextEncoding! encoding, bool byteForByte, HexIDE.Runtime.Serialization.IDeserializeErrorSink! problems) -> HexIDE.Runtime.ProjectElements.FormDefinition?
 HexIDE.IDE.IFormFileReader.ReadDesignerPart(HexIDE.Runtime.ProjectElements.ModuleDefinition! module, string! text, byte[]? companion, HexIDE.Runtime.Serialization.IDeserializeErrorSink! problems) -> HexIDE.Runtime.ProjectElements.FormDefinition?
+HexIDE.IDE.IFormFileReader.ReadDesignerPart(HexIDE.Runtime.ProjectElements.ProjectDefinition! project, string! text, byte[]? companion, HexIDE.IDE.Vb6TextEncoding! encoding, bool byteForByte, HexIDE.Runtime.Serialization.IDeserializeErrorSink! problems) -> HexIDE.Runtime.ProjectElements.FormDefinition?
+HexIDE.IDE.IFormFileReader.ReadForm(HexIDE.Runtime.ProjectElements.ProjectDefinition! project, string! text, byte[]? companion, HexIDE.IDE.Vb6TextEncoding! encoding, bool byteForByte, HexIDE.Runtime.Serialization.IDeserializeErrorSink! problems) -> HexIDE.Runtime.ProjectElements.FormDefinition?
 HexIDE.IDE.IHostedForm
 HexIDE.IDE.IHostedForm.Activate() -> void
 HexIDE.IDE.IHostedForm.Activated -> System.Action?

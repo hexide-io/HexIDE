@@ -41,9 +41,14 @@ public partial class EditorService
     public void RestoreOpenDocuments(ProjectDefinition project)
     {
         OpenDocumentState? active = null;
+        var folder = project.AbsolutePath is { } own ? Path.GetDirectoryName(HexIDE.IO.LocalPath.FullPath(own)) : null;
         foreach (var entry in DocumentSessions.Load(project.AbsolutePath))
         {
-            if (entry is null || string.IsNullOrEmpty(entry.Path) || !File.Exists(entry.Path)) continue;
+            // A saved path can lead through a folder that has since become a link to another computer, and File.Exists
+            // follows the link. Judge it by its links first (#6908).
+            if (entry is null || string.IsNullOrEmpty(entry.Path)
+                || !HexIDE.IO.ProjectPathReach.MayRead(HexIDE.IO.LocalPath.FullPath(entry.Path), folder)
+                || !File.Exists(entry.Path)) continue;
             try
             {
                 var form = project.Forms.FirstOrDefault(f => SessionPathComparer.Equals(f.AbsolutePath, entry.Path));

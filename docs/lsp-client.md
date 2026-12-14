@@ -66,7 +66,7 @@ HexIDE. Links without targets do nothing; `documentLink/resolve` remains unsuppo
 That claim is only worth as much as its evidence. HexIDE's client and HexIDE's server were written by the
 same hand, so their agreeing with each other proves nothing about the specification — three defects hid in
 exactly that gap until a server nobody here had written was pointed at the client. The suite therefore
-drives five foreign servers across four different LSP frameworks, including `vscode-languageserver-node`, the
+drives foreign servers across several LSP frameworks, including `vscode-languageserver-node`, the
 library the specification is written around.
 
 The bundled-server tests in `HexIDE.Tests` skip when the executable is missing or more than a minute
@@ -1251,12 +1251,14 @@ for publications after `didClose`, then asserts the observed integer exit code a
 `StopAsync` teardown. All five pinned foreign servers and the bundled server exited 0 on Linux
 (2026-11-04, #491). Close publications differ: texlab retains its diagnostic, the JSON server
 publishes nothing within three seconds, and rumdl, clangd, ruff and the bundled server publish empty
-sets. See [the measurements](foreign-language-servers.md#normal-teardown-and-document-close-2026-11-04-491).
+sets. PowerShell Editor Services 4.7.0 also clears the closed document's diagnostics and exits 0 over
+the pipe on WSL. See [the teardown measurements](foreign-language-servers.md#normal-teardown-and-document-close-2026-11-04-491)
+and [the pipe tests](foreign-language-servers.md#powershell-editor-services-over-a-named-pipe-6949).
 
 ### Transports
 
-`stdio`, `pipe` (named pipe, connecting or listening), `websocket` (connecting by default, or listening with `websocketRole: "listen"`) and `tcp` (connect or listen via `tcpRole`) are all supported. Only `stdio` is
-exercised against a real foreign server; the other transports are covered against test peers.
+`stdio`, `pipe` (named pipe, connecting or listening), `websocket` (connecting by default, or listening with `websocketRole: "listen"`) and `tcp` (connect or listen via `tcpRole`) are all supported. The foreign suite
+drives real servers over `stdio` and PowerShell Editor Services over `pipe` in connect mode.
 
 Cancelling a WebSocket listener observes the pending HTTP accept even if it faults after the
 cancellable wait ends (#4833). Closing the endpoint does not leave that task for the finalizer.

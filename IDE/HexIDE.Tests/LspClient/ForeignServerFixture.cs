@@ -1,5 +1,7 @@
 using System.Runtime.CompilerServices;
 using System.Diagnostics;
+using HexIDE.Lsp;
+using Microsoft.Extensions.Logging;
 
 // NB: namespace deliberately avoids a `Lsp` segment — see VBLspClientTests.
 namespace HexIDE.Tests.LspClient;
@@ -127,6 +129,41 @@ internal sealed class ForeignServer
         extensions: [".json", ".jsonc"],
         hostedOnNode: true);
 
+    public static readonly ForeignServer PowerShell = new(
+        ForeignServerAcquisition.PowerShell,
+        pathVariable: "HEXIDE_POWERSHELL_LSP",
+        onPath: "PowerShell Editor Services",
+        serverArguments: "",
+        languageId: "powershell",
+        extensions: [".ps1", ".psm1", ".psd1"]);
+
+    internal static string? FindPowerShell() => FindOnPath("pwsh");
+
+    internal static NamedPipeLspTransport CreatePowerShellPipe(
+        string directory, string pipeName, ILoggerFactory logging)
+    {
+        var launch = new NamedPipeLaunch(Path.GetFullPath(FindPowerShell()!), "", directory,
+            ArgumentList:
+            [
+                "-NoLogo", "-NoProfile", "-NonInteractive", "-ExecutionPolicy", "RemoteSigned",
+                "-File", Path.GetFullPath(PowerShell.Find()!),
+                "-LanguageServiceOnly", "-LanguageServicePipeName", "{pipe}",
+                "-LogLevel", "Error",
+                "-SessionDetailsPath", Path.Combine(directory, "session.json"),
+                "-LogPath", Path.Combine(directory, "logs"),
+            ],
+            Environment: new Dictionary<string, string>
+            {
+                ["POWERSHELL_TELEMETRY_OPTOUT"] = "1",
+                ["PSModuleAnalysisCachePath"] = Path.Combine(directory, "ModuleAnalysisCache"),
+            });
+        return new NamedPipeLspTransport(pipeName, NamedPipeRole.Connect,
+            logging.CreateLogger<NamedPipeLspTransport>(), launch);
+    }
+
+    // Keep below the macOS pipe-name budget (#694). PowerShell and .NET use the same bare name.
+    internal static string PowerShellPipeName() => $"hexide-{Guid.NewGuid():N}"[..19];
+
     internal ForeignServer(
         ForeignServerSource source,
         string pathVariable,
@@ -195,12 +232,17 @@ internal sealed class ForeignServer
     /// </summary>
     public string? Find() => Resolve().Path;
 
-    internal (string? Path, string Origin) Resolve() => Resolve(
-        Environment.GetEnvironmentVariable, FindOnPath,
-        () => HostedOnNode
-            ? ForeignServerAcquisition.EnsureNodeServerAvailable() is null
-                ? null : ForeignServerAcquisition.FindNode()
-            : ForeignServerAcquisition.EnsureAvailable(Source));
+    internal (string? Path, string Origin) Resolve()
+    {
+        if (Source.IsPowerShellModule && FindPowerShell() is null)
+            return (null, "PowerShell 7 (pwsh) is missing from PATH");
+
+        return Resolve(Environment.GetEnvironmentVariable, FindOnPath,
+            () => HostedOnNode
+                ? ForeignServerAcquisition.EnsureNodeServerAvailable() is null
+                    ? null : ForeignServerAcquisition.FindNode()
+                : ForeignServerAcquisition.EnsureAvailable(Source));
+    }
 
     internal (string? Path, string Origin) Resolve(
         Func<string, string?> environment, Func<string, string?> onPath, Func<string?> pinned)
@@ -209,7 +251,7 @@ internal sealed class ForeignServer
             return (File.Exists(configured) ? configured : null, $"variable {PathVariable}");
 
         // Node is a harness runtime, not a PATH copy of the JSON server. Keep its existing lookup.
-        if (!HostedOnNode && environment(NoPathVariable) is not ("1" or "true" or "yes")
+        if (!HostedOnNode && !Source.IsPowerShellModule && environment(NoPathVariable) is not ("1" or "true" or "yes")
             && onPath(OnPath) is { } installed)
             return (installed, "PATH");
 
@@ -275,6 +317,7 @@ public sealed class ForeignServerFactAttribute : FactAttribute
             "cpp" => ForeignServer.Cpp,
             "json" => ForeignServer.Json,
             "python" => ForeignServer.Python,
+            "powershell" => ForeignServer.PowerShell,
             _ => ForeignServer.Markdown,
         };
 
@@ -295,6 +338,12 @@ public sealed class ForeignServerFactAttribute : FactAttribute
         if (needed.Source.ChecksumMismatch is not null)
             return $"The '{server}' language server is unavailable because the download did not match its pinned checksum. "
                  + "See RequiredServersTests for the expected and actual digests.";
+
+        if (needed == ForeignServer.PowerShell)
+            return ForeignServer.FindPowerShell() is null
+                ? "PowerShell Editor Services requires PowerShell 7 (pwsh) on PATH."
+                : "PowerShell Editor Services is unavailable. Enable the pinned download or set "
+                  + "HEXIDE_POWERSHELL_LSP to your Start-EditorServices.ps1.";
 
         return $"No '{server}' language server available. It is normally downloaded on demand; set "
              + $"{needed.PathVariable} to an executable, or put `{needed.OnPath}` on PATH, to choose your "

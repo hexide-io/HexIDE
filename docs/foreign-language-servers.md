@@ -28,12 +28,13 @@ would prove nothing.
 | vscode-json-language-server | JSON | MIT | **`vscode-languageserver-node`** | The **reference implementation**. See below. |
 | clangd | C/C++ | Apache-2.0 WITH LLVM-exception | **LLVM's own** | The only server here that answers `textDocument/declaration` **differently** from `definition` — C++ separates a header's declaration from its definition, so the two return different lines and the difference is assertable rather than assumed. Also declares **incremental** sync and a nested `save` inside `textDocumentSync`, a shape the bundled server never sends, and it is the only one that **refuses a non-`file:` URI outright** — and says so, which is what makes a refusal assertable. |
 | ruff | Python | MIT | `lsp-server` *(shared with texlab)* | The server that gives a client which never asks **nothing at all**. It is not the only one advertising `diagnosticProvider` — rumdl and the JSON server do too, and rumdl publishes as well — but it is the only one whose silence is total. It also switches model on what the client declares: told nothing it publishes, told the client can ask it publishes **nothing at all** — which makes a half-shipped negotiation fail loudly instead of quietly. |
+| PowerShell Editor Services | PowerShell | MIT | **OmniSharp** (C#) | The first real server over a named pipe or Unix domain socket. It advertises `textDocumentSync.save.includeText: true`, so the client sends the saved document text on the wire. |
 
 **Framework diversity matters more than language diversity.** Interop bugs come from the server's LSP
 library, not from the language being analysed — five servers on the same crate mostly re-test the same
 wire behaviour. The framework column is the one to look at first.
 
-**A sixth should earn its place by exercising a shape none of these does** — a different LSP framework,
+**Each addition should earn its place by exercising a shape the suite lacks** — a different LSP framework,
 or a protocol path nothing here reaches. Count is not the goal.
 
 **ruff is the exception that shows what the rule is for.** It adds no framework — it is on texlab's crate —
@@ -167,8 +168,8 @@ Three findings the table does not carry:
   published URI against what was sent is therefore measuring the server on texlab and measuring itself on
   the other three, which is how the first version of these tests was wrong.
 
-Currently unexercised by anything real: the `pipe` and `websocket` transports (both supported, both tested
-only against fakes), a server that genuinely defers its analysis to save, and **workspace-wide pull
+Currently unexercised by anything real: the `websocket` transport, a server that genuinely defers
+its analysis to save, and **workspace-wide pull
 diagnostics** (`workspace/diagnostic`), which HexIDE does not implement (it pulls per document, #284) and
 which neither ruff nor rumdl advertises.
 
@@ -179,8 +180,7 @@ ambiguous, what that library does is what server authors treat as correct — so
 defect here regardless of what a permissive reading allows. No number of servers built on other frameworks
 substitutes for it.
 
-It is the only server here that is **not** a self-contained binary, and the only one that needed arguing
-for. Its published package will not run from its own tarball — verified: it fails on a missing dependency
+Its published package will not run from its own tarball — verified: it fails on a missing dependency
 — so the tree is reproduced with `npm ci` against `tools/node-lsp/package-lock.json`, which pins all
 thirty-odd packages by a registry-attested integrity hash. The lockfile is a text manifest and lives in
 the repository; the installed tree does not, and is put under `artifacts/` rather than beside the
@@ -190,6 +190,34 @@ lockfile so `node_modules` can never appear in the tree even briefly.
 skips the JSON-server tests, visibly — except where `HEXIDE_REQUIRE_FOREIGN_LSP=1` is set, which is CI, and
 where the whole point is that coverage cannot quietly disappear. CI installs Node explicitly rather than
 relying on the runner image happening to have it.
+
+## PowerShell Editor Services over a named pipe (#6949)
+
+The suite runs [PowerShell Editor Services 4.7.0](https://github.com/PowerShell/PowerShellEditorServices/releases/tag/v4.7.0)
+with PowerShell 7 (`pwsh`). GitHub's hosted Linux, Windows and macOS runners already supply `pwsh`.
+The workflow checks the runtime before running the suite. The Windows job already uses `shell: pwsh`
+for its Visual Studio build, and local Windows test runs can use `scripts/test.ps1`. A machine without
+`pwsh` skips the pipe tests and fails the acquisition guard when `HEXIDE_REQUIRE_FOREIGN_LSP=1`.
+
+The fixture starts [`Start-EditorServices.ps1`](https://github.com/PowerShell/PowerShellEditorServices/blob/v4.7.0/module/PowerShellEditorServices/Start-EditorServices.ps1)
+with `-LanguageServiceOnly -LanguageServicePipeName {pipe}` and a private `-SessionDetailsPath`. It uses
+the same connect role and `{pipe}` substitution as a [`pipe` entry in `lsp-servers.json`](language-servers.md#letting-hexide-start-a-pipe-server).
+Give PSES a bare name on either platform. The session file reports that name as a Windows
+`\\.\pipe\` endpoint or a Unix socket under the runtime's temp directory named `CoreFxPipe_<name>`.
+The fixture already knows what to connect to. The initialization test reads both the session file
+and the matched request and reply captured on `NamedPipeLspTransport`.
+
+Measured on WSL on 2026-12-13 with PowerShell 7.6.7, the raw `initialize` reply carried
+`"textDocumentSync":{"openClose":true,"change":2,"save":{"includeText":true}}`. With the same
+save capability declared, rumdl and texlab sent `includeText: false`, clangd sent `save: true`,
+ruff omitted `save`, and the JSON server sent numeric sync kind `2`. `PowerShellPipeTests` pins the
+PSES capability and checks that the client puts the edited text into `textDocument/didSave`. The
+teardown test opens a script with a missing function body, sees its diagnostic clear after
+`didClose`, checks the `shutdown` reply (`result:null`), sends `exit`, and checks process exit code 0.
+
+Measured on Windows on 2026-12-14: PSES publishes its URIs with a lower-case drive letter,
+`file:///c:/…` for a document HexIDE opened as `file:///C:/…`. It is the first server here that does,
+and HexIDE matches the two through `LspDocumentUri.Comparer`, which is how the teardown test compares them.
 
 ## The GPL question
 
@@ -249,6 +277,12 @@ fails even when `HEXIDE_REQUIRE_FOREIGN_LSP` is unset. Discovery never throws fo
 - **ruff** releases a `.sha256` beside every asset, so its digests are publisher-attested, as rumdl's are.
 - **vscode-json-language-server** has no digest of its own here: `npm ci` installs it from the committed
   lockfile, whose registry-attested integrity hashes npm checks.
+- **PowerShell Editor Services** ships one module ZIP for all runner architectures, including Windows
+  on Arm. The pin comes from the [release asset's GitHub API metadata](https://api.github.com/repos/PowerShell/PowerShellEditorServices/releases/assets/458036418).
+  The fixture verifies that digest before extracting the module into `artifacts/foreign-lsp/`.
+  GitHub records it for the bytes the publisher uploaded, so it catches a corrupted transfer or a
+  replaced asset, as a checksum file does. It is GitHub's record rather than a checksum the publisher
+  published, and the code names it `ReleaseAssetDigest` so the two aren't mistaken for each other.
 
 That distinction is trust-on-first-use versus attestation, and the code names it per server rather than
 letting a row of hex imply they are the same thing.
@@ -262,14 +296,16 @@ server instead resolves its pinned script and Node after checking its variable.
 | Variable | Effect |
 |---|---|
 | `HEXIDE_MARKDOWN_LSP`, `HEXIDE_LATEX_LSP`, `HEXIDE_JSON_LSP`, `HEXIDE_CPP_LSP`, `HEXIDE_PYTHON_LSP` | Point at your own build. Checked before the download, so an explicit choice is never silently replaced. |
-| `HEXIDE_FOREIGN_LSP_NO_PATH=1` | Skip PATH copies of servers, while keeping the per-server variables above first. **CI sets this** so a runner image’s preinstalled server cannot replace the pinned, digest-verified download (#3211). Node remains a harness runtime found on PATH for the pinned JSON script. |
-| `HEXIDE_FOREIGN_LSP_REPORT` | Write the resolved servers to this file. CI prints it after the tests, even on failure: server name, source (variable, PATH or pinned download), executable path and version. The JSON entry also names the script and reads its installed package version. A failed version probe is reported as unavailable. |
+| `HEXIDE_POWERSHELL_LSP` | Point at your own module's `Start-EditorServices.ps1`. Checked before the pinned archive, and an explicit missing script fails resolution. Both sources require `pwsh` on PATH. |
+| `HEXIDE_FOREIGN_LSP_NO_PATH=1` | Skip PATH copies of servers, while keeping the per-server variables above first. **CI sets this** so a runner image’s preinstalled server cannot replace the pinned, digest-verified download (#3211). Node and PowerShell remain harness runtimes found on PATH. |
+| `HEXIDE_FOREIGN_LSP_REPORT` | Write the resolved servers to this file. CI prints it after the tests, even on failure: server name, source (variable, PATH or pinned download), executable path and version. The JSON entry also names the script and reads its installed package version. The PowerShell entry reports the script, pinned release if used, and `pwsh` version. A failed version probe is reported as unavailable. |
 | `HEXIDE_FOREIGN_LSP_DOWNLOAD=0` | Stay off the network. The affected tests then skip, visibly. |
 | `HEXIDE_REQUIRE_FOREIGN_LSP=1` | Turn "unavailable" into a failure. **CI sets this**, because a silently skipped proof is the failure mode this whole fixture exists to prevent. |
 
 ## Bumping a version
 
 Edit the version and digests in `ForeignServerAcquisition.cs`, including the Windows on Arm aliases.
-Take each digest from the publisher's own checksum file where one exists — never from a file you downloaded yourself, which verifies
-nothing beyond that the download completed. Where the publisher offers none, compute it and leave the
+Take each digest from the publisher's own checksum file where one exists, or else from the GitHub release
+asset's `digest` field, read from GitHub's API and marked as such — never from a file you downloaded yourself,
+which verifies nothing beyond that the download completed. Where neither exists, compute it and leave the
 provenance marked as computed here.

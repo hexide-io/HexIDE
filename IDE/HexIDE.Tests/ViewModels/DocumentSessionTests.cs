@@ -184,6 +184,45 @@ public sealed class DocumentSessionTests : IDisposable
         store.Load(project.AbsolutePath).Should().BeEmpty();
     }
 
+    // A saved tab can name a member whose folder has since become a link to another computer. Reopening the project used to
+    // ask File.Exists about that path first, which reached the host through the link: measured for #6908 with a folder
+    // swapped for a link to 203.0.113.x while the IDE was down, a SYN to port 445 as the project opened, and the UI thread
+    // blocked in File.Exists under RestoreOpenDocuments for about 21 s. The stand-in is #6906's (PostLoadLinkReachTests): a
+    // link to C:\ whose C:\PROGRA~1 the walk can't read. A file that does exist there makes main reopen the tab.
+    public static bool CanStandInWithAFile => HexIDE.Tests.Projects.PostLoadLinkReachTests.CanStandIn
+        && Directory.EnumerateFiles(@"C:\PROGRA~1").Any();
+
+    [StandInProjectFormat]
+    [AvaloniaFact(Skip = @"Needs symbolic links on Windows, C:\PROGRA~1 as a short name, and a file in it",
+        SkipUnless = nameof(CanStandInWithAFile))]
+    public void A_saved_tab_through_a_link_off_this_computer_is_not_reopened()
+    {
+        var attributesOf = HexIDE.IO.LocalPath.Attributes;
+        try
+        {
+            var project = Project();
+            Directory.CreateSymbolicLink(Path.Combine(directory, "L"), @"C:\");
+            var file = Path.GetFileName(Directory.EnumerateFiles(@"C:\PROGRA~1").First());
+            var linked = TestHelpers.CreateModule(project, "Linked");
+            linked.AbsolutePath = Path.Combine(directory, @"L\PROGRA~1", file);
+            project.AddModule(linked);
+            editors.EditCode(linked);
+            editors.SaveOpenDocuments(project);
+            tabs.Clear();
+            HexIDE.IO.LocalPath.Attributes = path => path.StartsWith(@"C:\PROGRA~1", StringComparison.OrdinalIgnoreCase)
+                ? throw new IOException("stands in for a computer the walk won't contact")
+                : attributesOf(path);
+
+            editors.RestoreOpenDocuments(project);
+
+            tabs.Should().BeEmpty("the saved path leads off this computer, so it isn't asked about");
+        }
+        finally
+        {
+            HexIDE.IO.LocalPath.Attributes = attributesOf;
+        }
+    }
+
     public void Dispose()
     {
         foreach (var tab in made) tab.Dispose();

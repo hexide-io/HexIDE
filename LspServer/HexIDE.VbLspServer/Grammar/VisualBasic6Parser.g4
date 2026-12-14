@@ -26,14 +26,10 @@ options {
 }
 
 @members {
-    private static bool[] argumentListDecisions;
-
-    // Predict the decisions that look ahead across a whole argument list with LL, while the rest of an SLL parse
-    // stays SLL. Nested calls otherwise cost about 15 times more for each level (#6207).
-    internal void PredictArgumentListsInLl() =>
-        Interpreter = HexIDE.VbLspServer.ArgumentListPrediction.For(this, Interpreter,
-            argumentListDecisions ??= HexIDE.VbLspServer.ArgumentListPrediction.Decisions(_ATN,
-                RULE_valueStmt, RULE_argsCall, RULE_iCS_S_ProcedureOrArrayCall));
+    // Cache the merges SLL's conflict check repeats. Without it nested calls cost about 15 times more for each level
+    // (#6207), and predicting their argument lists in LL instead cost every call on every parse (#6960).
+    internal void CacheSllConflictMerges() =>
+        Interpreter = HexIDE.VbLspServer.CachedSllPrediction.For(this, Interpreter);
 
     private bool LetterLedFrxOffsetAhead()
     {
@@ -726,7 +722,7 @@ forNextStmt
     ;
 
 withForCounter
-    : {InsideWith($ctx)}? DOT ambiguousIdentifier
+    : {InsideWith($ctx)}? iCS_S_MemberCall+
     ;
 
 functionStmt
