@@ -661,11 +661,11 @@ Package versions are pinned centrally in the root `Directory.Packages.props` (Av
 - **To see what crossed the wire, use the protocol inspector** (`Tools → Protocol Inspector`, or
   `list_lsp_messages` / `get_lsp_message` from automation). Envelopes are recorded for every connection
   always, with no arming and no document content; bodies need arming, except each connection's handshake
-  (initialize, its reply and initialized), which is always kept. `--capture-lsp` arms everything before the first connection exists, which is what
-  the documented rebuild cycle needs. **`HexIDE.LspProxy` and `VB6_LSP_DEBUG_PROXY` are gone** — the
-  inspector covers every transport rather than only `stdio`, works retrospectively, and records what never
-  reached the wire at all. `docs/lsp-client.md` has the comparison and the one thing the proxy could see
-  that this cannot.
+  (initialize, its reply and initialized), which is always kept. `--capture-lsp` arms everything before
+  the first connection exists, which is what the documented rebuild cycle needs. **`HexIDE.LspProxy` and
+  `VB6_LSP_DEBUG_PROXY` are gone** — the inspector covers every transport rather than only `stdio`, works
+  retrospectively, and records what never reached the wire at all. `docs/lsp-client.md` has the comparison
+  and the one thing the proxy could see that this cannot.
 
 ### Runtime internals
 
