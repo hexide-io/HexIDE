@@ -1290,6 +1290,7 @@ added afterwards.
 - [With New, a default instance in its own Class_Initialize, and Set through members (2026-11-18, #4599 to #4607, SP6)](with-new-default-instances-and-set-through-members.md#with-new-a-default-instance-in-its-own-class_initialize-and-set-through-members-2026-11-18-4599-to-4607)
 - [When the default member can't take the arguments (2026-11-18, #4747)](with-new-default-instances-and-set-through-members.md#when-the-default-member-cant-take-the-arguments-2026-11-18-4747)
 - [A Let through a default member that returns an object, and a Let of Nothing (2026-11-20, #4906, SP6)](a-let-through-an-object-returning-default-member.md#a-let-through-a-default-member-that-returns-an-object-and-a-let-of-nothing-2026-11-20-4906-sp6)
+- [Arguments given to a built-in object (2026-12-14, #4906)](a-let-through-an-object-returning-default-member.md#arguments-given-to-a-built-in-object-2026-12-14-4906)
 - [LoadPicture: which files load, and the errors for those that don't (2026-11-18, #4597, SP6)](loadpicture-file-kinds-and-file-errors.md#loadpicture-which-files-load-and-the-errors-for-those-that-dont-2026-11-18-4597-sp6)
 - [SavePicture over a file that already exists (2026-11-23, #992, SP6)](loadpicture-file-kinds-and-file-errors.md#savepicture-over-a-file-that-already-exists-2026-11-23-992-sp6)
 - [Image, and Picture = Image (2026-11-21, #991, SP6)](the-drawing-methods-line-pset-circle-cls-and-point.md#image-and-picture--image-2026-11-21-991-sp6)
