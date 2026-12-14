@@ -2013,6 +2013,16 @@ the shared object’s `Font` spelling.
 - **WHEN** a String is assigned to a form's or control-created `Font.Name` on Windows outside the ListView case below
 - **THEN** the Font SHALL publish GDI's realized face, size, charset and weight to all owners, keeping Italic, Underline and Strikethrough, following [#6816](https://github.com/hexide-io/HexIDE/issues/6816) and its [oracle rows](../../../docs/vb6-fidelity-oracle/a-fonts-name-assigned-at-run-time.md)
 
+#### Scenario: Assign a number, Boolean, Date or Empty to Font.Name
+
+- **WHEN** the program assigns a number, Boolean, Date or Empty to a form's or control-created `Font.Name`
+- **THEN** the assignment SHALL use the name `CStr` produces in the program's locale and follow the platform's String assignment behavior, as measured on Windows in [#6873](https://github.com/hexide-io/HexIDE/issues/6873)
+
+#### Scenario: Assign Null or Error to Font.Name
+
+- **WHEN** the program assigns Null or an Error value to a form's or control-created `Font.Name`
+- **THEN** the assignment SHALL raise 13 and preserve the font, following [#6873](https://github.com/hexide-io/HexIDE/issues/6873)
+
 #### Scenario: Assign Times New Roman to a ListView's Font
 
 - **WHEN** the program assigns `"Times New Roman"` to a ListView's `Font.Name`
@@ -2025,7 +2035,7 @@ the shared object’s `Font` spelling.
 
 #### Scenario: Refuse an unsupported Font.Name assignment
 
-- **WHEN** the program assigns a non-String to that `Font.Name`, or assigns a name off Windows that the host lacks and that has no measured exception
+- **WHEN** the program assigns an object, array or other unmeasured input type to that `Font.Name`, or supplies a name off Windows that the host lacks and that has no measured exception
 - **THEN** the assignment SHALL refuse citing [#6873](https://github.com/hexide-io/HexIDE/issues/6873)
 
 ### Requirement: A literal's sign SHALL be an operator
