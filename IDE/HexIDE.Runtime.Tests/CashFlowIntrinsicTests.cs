@@ -114,12 +114,44 @@ public class CashFlowIntrinsicTests : BaseVBTestFixture
         debug[0].Should().Be(debug[1]);
     }
 
+    // Cash-flow domains measured on SP6 on 2026-12-14 (#4883).
     [Theory]
-    [InlineData("IRR(a, 0)")] // Zero guess/nonconvergence is not measured by #4883.
-    [InlineData("MIRR(a, 0.1, -2)")] // This five-flow negative root is not the measured three-flow row.
-    public async Task Unmeasured_cash_flow_domains_stay_refused(string expression)
+    [InlineData("MIRR(a, 0.1, -3)", "", 5, -100, 50, 60)]
+    [InlineData("MIRR(a, 0.1, -3)", "", 5, -100, 50, 60, 70, 80)]
+    [InlineData("MIRR(a, 0.1, -2.5)", "", 5, -100, 50, 60)]
+    [InlineData("MIRR(a, 0.1, -2)", "", 5, 50, -100, 60, 70)]
+    [InlineData("MIRR(a, 0.1, -3)", "", 5, -100, -50, 60, 70)]
+    [InlineData("MIRR(a, 0.1, -2.5)", "", 5, -100, -50, 60, 70)]
+    [InlineData("MIRR(a, -3, -3)", "", 5, -100, 50, 60)]
+    [InlineData("IRR(a, 0)", "3FB999999999998F", -1, -100, 110)]
+    [InlineData("IRR(a, 0)", "3FB05E7077DFED3B", -1, -100, 50, 60)]
+    [InlineData("IRR(a, 0)", "0000000000000000", -1, -100, 100)]
+    [InlineData("IRR(a, 0)", "BFB9999999999248", -1, -100, 90)]
+    [InlineData("IRR(a, 0)", "3FB9999999999994", -1, 100, -110)]
+    [InlineData("IRR(a, 0)", "0000000000000000", -1, -100, 0, 0, 100)]
+    public async Task Measured_cash_flow_domain(string expression, string bits, int error, params int[] values)
     {
-        var run = () => Run($"{EdgeArrays}\nx = {expression}\n");
-        await run.Should().ThrowAsync<NotImplementedException>().WithMessage("*#4883*");
+        var assignments = values.Select((value, index) => $"a({index}) = {value}");
+        var run = () => Run($"""
+            Dim a({values.Length - 1}) As Double
+            {string.Join("\n", assignments)}
+            On Error Resume Next
+            Dim answer As Variant
+            answer = {expression}
+            Debug.Print Err.Number
+            If Err.Number = 0 Then Debug.Print answer
+            """);
+        if (error == -1)
+        {
+            // Preserve the measured bits while the zero-guess domain awaits a matching model.
+            await run.Should().ThrowAsync<NotImplementedException>().WithMessage("*#4883*");
+            return;
+        }
+        await run();
+        debug[0].Value.Should().Be((long)error);
+        if (error != 0) return;
+        debug.Should().HaveCount(2);
+        debug[1].Type.Should().Be(Vb6Value.ValueType.Double);
+        BitConverter.DoubleToUInt64Bits((double)debug[1].Value!).ToString("X16").Should().Be(bits);
     }
 }

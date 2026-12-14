@@ -64,6 +64,50 @@ public class FinancialIntrinsicTests : BaseVBTestFixture
         BitConverter.DoubleToUInt64Bits((double)debug[1].Value!).ToString("X16").Should().Be(bits);
     }
 
+    // Long schedules and rate -1, measured on SP6 on 2026-12-14 (#4883).
+    [Theory]
+    [InlineData("Pmt(0.0001, 20001, 1000)", "BFBD9B5AA127F894", 0)]
+    [InlineData("Pmt(0.0001, 50000, 1000)", "BFB9C6118C925185", 0)]
+    [InlineData("Pmt(0.00001, 100000, 1000)", "BF903311AF9CB069", 0)]
+    [InlineData("Pmt(0.0001, -25000, 1000)", "3F82511C0E4FAD3E", 0)]
+    [InlineData("Pmt(0.0001, 25000.5, 1000)", "BFBBE3B4EF1DD9B9", 0)]
+    [InlineData("FV(0.0001, 25000, -100)", "416553756B0F60F2", 0)]
+    [InlineData("PV(0.0001, 25000, -100)", "412C03217B495A42", 0)]
+    [InlineData("Pmt(0.0000001, 10000000, 1000)", "BF24BC3BAED1C5EA", 0)]
+    [InlineData("Pmt(-0.0001, 25000, 1000)", "BF824FD5291998C7", 0)]
+    [InlineData("Pmt(0.1, 20001, 1000)", "", 6)]
+    [InlineData("IPmt(0.0001, 2, 25000, 1000)", "BFB9998A98480B37", 0)]
+    [InlineData("PPmt(0.0001, 2, 25000, 1000)", "BF82519418DC2059", 0)]
+    [InlineData("IPmt(0.0001, 24000, 25000, 1000)", "BF854065A8EFAEF4", 0)]
+    [InlineData("PPmt(0.0001, 24000, 25000, 1000)", "BFB93BB066459964", 0)]
+    [InlineData("Pmt(-1.5, 20001, 1000)", "0000000000000000", 0)]
+    [InlineData("Pmt(-2, 20002, 1000)", "", 11)]
+    [InlineData("FV(-2, 20001, -100)", "4059000000000000", 0)]
+    [InlineData("Rate(25000, -0.05, 100)", "", 6)]
+    [InlineData("Rate(20001, -1, 100)", "", 6)]
+    [InlineData("Pmt(0.0001, 20000.5, 1000)", "BFBD9B69D05DA5FC", 0)]
+    [InlineData("PV(0.0001, -25000, -100)", "C16553756B0F60F2", 0)]
+    [InlineData("FV(0.0001, 25000, -100, 0, 1)", "416554012E2B1AE3", 0)]
+    [InlineData("Pmt(0.0001, 25000, 1000, 500, 1)", "BFBD08109980D227", 0)]
+    [InlineData("IPmt(-1, 1, 10, 1000)", "408F400000000000", 0)]
+    [InlineData("IPmt(-1, 3, 10, 1000)", "8000000000000000", 0)]
+    [InlineData("IPmt(-1, 10, 10, 1000)", "8000000000000000", 0)]
+    [InlineData("IPmt(-1, 1, 10, 1000, 0, 1)", "0000000000000000", 0)]
+    [InlineData("IPmt(-1, 3, 10, 1000, 500, 1)", "", 11)]
+    [InlineData("IPmt(-1, 1.5, 10, 1000)", "8000000000000000", 0)]
+    [InlineData("IPmt(-1, 3, 9, 1000, 100)", "C059000000000000", 0)]
+    [InlineData("IPmt(-1, 2, 10, 1000, 0, 1)", "", 6)]
+    [InlineData("PPmt(-1, 1, 10, 1000)", "C08F400000000000", 0)]
+    [InlineData("PPmt(-1, 3, 10, 1000)", "0000000000000000", 0)]
+    [InlineData("PPmt(-1, 10, 10, 1000)", "0000000000000000", 0)]
+    [InlineData("PPmt(-1, 1, 10, 1000, 0, 1)", "", 6)]
+    [InlineData("PPmt(-1, 3, 10, 1000, 500, 1)", "", 11)]
+    [InlineData("PPmt(-1, 1.5, 10, 1000)", "0000000000000000", 0)]
+    [InlineData("PPmt(-1, 3, 9, 1000, 100)", "0000000000000000", 0)]
+    [InlineData("PPmt(-1, 2, 10, 1000, 0, 1)", "", 6)]
+    public Task Measured_schedule_and_minus_one_rate(string expression, string bits, int error) =>
+        MeasuredRow(expression, bits, error);
+
     [Theory]
     [InlineData("Pmt(0.1, 10)", 449)]
     [InlineData("Pmt(0.1, 10, 1000, 0, 0, 0)", 450)]
@@ -91,12 +135,5 @@ public class FinancialIntrinsicTests : BaseVBTestFixture
         await Run($"Debug.Print {expression}\nDebug.Print {equivalent}\n");
         debug.Should().HaveCount(2);
         debug[0].Should().Be(debug[1]);
-    }
-
-    [Fact]
-    public async Task Unmeasured_first_period_at_minus_one_stays_refused()
-    {
-        var run = () => Run("x = PPmt(-1, 1, 10, 1000)\n");
-        await run.Should().ThrowAsync<NotImplementedException>().WithMessage("*#4883*");
     }
 }

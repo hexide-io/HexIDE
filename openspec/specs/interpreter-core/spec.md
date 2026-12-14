@@ -1142,10 +1142,13 @@ Unmeasured names SHALL remain unimplemented. Name binding SHALL preserve existin
 The interpreter SHALL implement positional `SLN` and `SYD` calls with Double results matching
 all measured rows in [#2524](https://github.com/hexide-io/HexIDE/issues/2524) bit for bit.
 It SHALL accept their measured named parameters (#4145) and the argument/error rules measured in #4883.
-`DDB` SHALL use #2524's approved closest model: exact rate, a Double spill at
+For positive bases, `DDB` SHALL use #2524's approved closest model: exact rate, a Double spill at
 `1 - rate`, financial-number power and exact book value and amount, returning the nearest Double
 to the smaller of amount and book value minus salvage. It SHALL default Factor to 2, raise error 5
-for zero life, zero factor, period outside 1 to life or the measured overflowing cost-minus-salvage case (#4883). It SHALL refuse unmeasured DDB power domains and non-finite inputs.
+for zero life, zero factor, period outside 1 to life or the measured overflowing cost-minus-salvage case (#4883).
+For long lives, and for a zero or negative base in periods 1 and 2, DDB SHALL return the measured bits or error number.
+It SHALL give 0 for a zero or negative base's period 2, and SHALL refuse such a base past period 2.
+It SHALL refuse non-finite inputs. [#4883](https://github.com/hexide-io/HexIDE/issues/4883)
 It SHALL take the named arguments `Cost`, `Salvage`, `Life`, `Period` and `Factor`, as measured on SP6.
 
 #### Scenario: Approved DDB rounding divergence
@@ -2529,7 +2532,8 @@ The interpreter SHALL execute the measured positional `Pmt`, `FV` and `PV` calls
 measured errors. It SHALL round the base `1 + rate` to Double before retaining higher-precision
 intermediates. Named calls SHALL use the measured names, including Due (#4145).
 The argument and p-code domain rows measured in #4883 SHALL execute with their recorded bits and errors.
-Non-finite inputs and powers beyond the measured 20,000-period range SHALL refuse as unimplemented.
+The measured long schedules SHALL return their recorded bits or error number.
+Non-finite inputs SHALL refuse as unimplemented. [#4883](https://github.com/hexide-io/HexIDE/issues/4883)
 
 #### Scenario: Ordinary loan payment retains intermediate precision
 - **WHEN** a program evaluates `Pmt(0.08 / 12, 120, 10000)`
@@ -2582,13 +2586,17 @@ The interpreter SHALL execute every measured positional NPer, IPmt, PPmt and Rat
 [#2523](https://github.com/hexide-io/HexIDE/issues/2523), preserving exact Double bits and errors.
 It SHALL use the fitted per-function spills in [Financial precision](../../../docs/financial-precision-2523.md)
 and #4883's measured conversions and p-code errors. Named calls SHALL accept the measured names (#4145).
-The remaining precision/unmeasured domains below SHALL refuse.
+The measured domains and remaining refusals below SHALL apply.
+
+#### Scenario: Measured long schedules and rate -1
+- **WHEN** a call uses a measured long schedule or a measured rate -1 interest or principal case
+- **THEN** it returns the recorded Double bits or error number from [#4883](https://github.com/hexide-io/HexIDE/issues/4883)
 
 #### Scenario: Remaining interest and principal precision domains
 - **WHEN** an IPmt/PPmt powered principal exceeds Double range
 - **THEN** execution refuses with #4883, because the fitted model misses the measured 1E+308 rows by one ULP
-- **WHEN** rate -1 is used at a period other than 2, or a financial power exceeds 20,000 periods
-- **THEN** execution remains refused with #4883 because that domain remains unmeasured
+- **WHEN** any of these functions receives a non-finite input
+- **THEN** execution refuses with #4883
 
 #### Scenario: Beginning-period interest and zero-rate interest
 - **WHEN** the program evaluates the measured first-period beginning payment or zero-rate IPmt call
@@ -3567,8 +3575,9 @@ Non-finite arguments SHALL refuse as unimplemented. IRR and MIRR SHALL execute t
 recorded in the precision note (Horner masks 9 and 84), authorized by Jen’s 2026-11-17 decision
 in #2525, preserving their documented computed bits and measured error numbers. Their
 measured argument conversions, sign domains, nonconvergence and ReinvestRate -1 cases in #4883
-SHALL execute with the measured error numbers. A zero IRR guess and negative MIRR radicands
-SHALL remain refused as unmeasured. The new leading-zero IRR and loss/10,001-flow MIRR rows
+SHALL execute with the measured error numbers. Negative MIRR radicands SHALL raise error 5,
+including for odd roots. A zero IRR guess SHALL remain refused pending a model that matches
+the measured results. The leading-zero IRR and loss/10,001-flow MIRR rows
 SHALL use those same closest models under the standing precision exception, retaining the
 computed bits documented in the precision note. Their accepted #2525 results SHALL remain unchanged.
 
@@ -3590,9 +3599,9 @@ computed bits documented in the precision note. Their accepted #2525 results SHA
 - **THEN** the error number is 5, 11, or 5, respectively
 
 #### Scenario: Measured cash-flow domains and remaining precision gaps
-- **WHEN** IRR has the measured nonconvergence or MIRR has ReinvestRate -1 in #4883
+- **WHEN** IRR has the measured nonconvergence, or MIRR has ReinvestRate -1 or a negative radicand in #4883
 - **THEN** it raises error 5
-- **WHEN** IRR has a zero guess or MIRR has a negative radicand, or a power exceeds 20,000 periods
+- **WHEN** IRR has a zero guess
 - **THEN** execution stops with HexIDE's not-implemented error naming #4883
 
 #### Scenario: Additional authorized closest-model cash flows

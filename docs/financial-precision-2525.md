@@ -53,9 +53,13 @@ IRR now ships the 64-bit Horner mask-9 model by
 [Jen’s decision, 2026-11-17](https://github.com/hexide-io/HexIDE/issues/2525#issuecomment-6954533411).
 The all-positive error-5 row matches. #4883’s sign failures, invalid guesses and measured
 nonconvergence now raise 5; the model checks the undiscounted residual too, so discounting
-at an enormous rate cannot masquerade as convergence. A zero guess remains unmeasured and
-refused. The leading-zero row uses the same authorized closest model; the new measured and
-computed patterns appear below.
+at an enormous rate cannot masquerade as convergence. The six zero-guess rows measured on
+2026-12-14 remain refused because the tested starts missed at least one measured result.
+For example, the sign-reversed cash flows G1 and G5 follow identical secant iterates with the
+same starting pair in this model, and the measured results differ by five ULPs. Starts whose
+sign followed the initial residual also missed measured bits.
+The leading-zero row uses the same authorized closest model. The measured and computed patterns
+appear below. [#4883](https://github.com/hexide-io/HexIDE/issues/4883)
 
 ## MIRR
 
@@ -77,10 +81,10 @@ misses by nine ULPs. Its measured error-11 and error-5 rows match. The root uses
 reciprocal exponent, expanded to 180 binary places with 160-bit retained square roots before
 rounding to 64 bits; using the Double nearest 1/5 changes the six-flow row.
 #4883’s ReinvestRate -1, sign domains, single-flow and overflow cases now execute with their
-measured results/errors, including the measured negative-rate calls. Negative radicands
-remain unmeasured and refused. The loss and 10,001-flow rows use the same authorized closest
-model; their patterns appear below. Non-finite inputs and powers beyond 20,000 periods remain
-refused. All remaining domains cite #4883.
+measured results/errors, including the measured negative-rate calls. The seven negative
+radicands measured on 2026-12-14 raise 5 for even and odd roots. The loss and 10,001-flow rows
+use the same authorized closest model. Their patterns appear below. Non-finite inputs remain
+refused. [#4883](https://github.com/hexide-io/HexIDE/issues/4883)
 Better models may replace these; this search is not proof that no matching model exists.
 
 ## Additional closest-model rows (#4883)

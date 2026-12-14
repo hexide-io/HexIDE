@@ -50,8 +50,6 @@ public partial class VB6BuiltIns
 
     private static Vb6Value FinancialCashFlow(IReadOnlyList<Vb6Value> args, bool modified)
     {
-        string name = modified ? "MIRR" : "IRR";
-        NotImplementedException Unmeasured() => new($"{name}: this argument or arithmetic domain is unmeasured (#4883)");
         int required = modified ? 3 : 1;
         FinancialArguments(args, required, modified ? 3 : 2);
         var array = FinancialArray(args[0]);
@@ -104,8 +102,9 @@ public partial class VB6BuiltIns
         {
             if (positive && !negative && !zero) throw InvalidCall();
             if (!positive || !negative || rates[0] <= -1) throw InvalidCall();
-            // A zero guess still has no measured nonconvergence answer (#4883).
-            if (rates[0] == 0) throw Unmeasured();
+            // The starts tried with the fitted secant miss #4883's measured zero-guess bits.
+            if (rates[0] == 0)
+                throw new NotImplementedException("IRR with a zero guess is not implemented (#4883)");
             var x = FinancialNumber.FromDouble(rates[0]);
             var y = x / 2;
             try
@@ -194,7 +193,8 @@ public partial class VB6BuiltIns
         var timing = values[4] == 0 ? (FinancialNumber)1 : basis;
         var result = name switch
         {
-            "Pmt" => -(r * (a * power + b)) / ((power - 1) * timing),
+            // Adding a zero future value would lose the negative zero of the powered principal (#4883).
+            "Pmt" => -(r * (values[3] == 0 ? a * power : a * power + b)) / ((power - 1) * timing),
             "FV" => -(b * power + a * timing * (power - 1) / r),
             _ => -(b + a * timing * (power - 1) / r) / power
         };
@@ -242,9 +242,6 @@ public partial class VB6BuiltIns
         if (name == "Rate") return FinancialRate(v);
         double period = v[1], periods = v[2];
         if (period < 1 || period > periods) throw InvalidCall();
-        // #4883 measures period 2 at rate -1; leave the other previously refused periods alone.
-        if (v[0] == -1 && period != 2)
-            throw new NotImplementedException("Other interest/principal periods at rate -1 are unmeasured (#4883)");
         var pv = c;
         var fv = FinancialNumber.FromDouble(v[4]);
         bool beginning = v[5] != 0;
@@ -265,14 +262,22 @@ public partial class VB6BuiltIns
         {
             if (v[0] == 0) return -(pv + payment * FinancialNumber.FromDouble(n));
             var power = basisRounded.Pow(n);
-            return -(pv * power + Divide(payment * (beginning ? basisRounded : 1) * (power - 1), r));
+            var payments = payment * (beginning ? basisRounded : 1) * (power - 1);
+            // PPmt's balance matches with a Double spill once it's complete, on every measured schedule, short and long (#4883).
+            var balance = -(pv * power + payments / r);
+            return divisions ? Spill(balance) : balance;
         }
+        // At rate -1 the first beginning-of-period interest is zero before the payment's singular division (#4883).
+        if (name == "IPmt" && v[0] == -1 && beginning && period == 1) return new Vb6Value(0.0);
         var payment = Payment();
         FinancialNumber interestValue;
         if (name == "IPmt")
         {
             if (beginning && period == 1) return new Vb6Value(0.0);
-            if (v[0] is 0 or -1) return new Vb6Value(-0.0);
+            if (v[0] == 0) return new Vb6Value(-0.0);
+            // With a zero discount base, end-of-period interest uses the opening principal in period 1,
+            // and the negated future value thereafter (including negative zero).
+            if (v[0] == -1) return FinancialResult(period == 1 ? pv : -fv);
             var roundedPayment = Spill(payment);
             interestValue = (beginning ? Balance(period - 2, roundedPayment) - roundedPayment
                 : Balance(period - 1, roundedPayment)) * r;
