@@ -232,9 +232,9 @@ project has more than one toolchain.
   - **Only a `.vbp` carries one, never a `.vbg`.** VB6 refuses a whole group whose file has a trailing section
     (`docs/vb6-fidelity-oracle/a-project-group-naming-a-file-that-isnt-a-vbp.md`, rows G4, H2 and H3).
   - **VB6's own Save Project keeps the `[HexIDE]` section** (measured for oracle PR #7038 by hexide-frm, VB6 SP6,
-    2026-12-14). From the blank line before the first section to the end of the file, it came back byte for byte, in
-    the order written. That held through Save Project As, and through a save after Add Module, with
-    `[MS Transaction Server]` before or after it. Not measured: Save Project Group, an ActiveX project, and a section with
+    2026-12-14). On Save Project, everything from the blank line before the first section to the end of the file came
+    back byte for byte, in the order written, with `[MS Transaction Server]` before or after it. Save Project As, and a
+    save after Add Module, kept it as written: its lines were read back the same, but their bytes weren't compared. Not measured: Save Project Group, an ActiveX project, and a section with
     no blank line before it.
   - Claiming is a new grant capability, deny by default.
 - **The step:** "prepare a workspace". The IDE runs it when the project opens, shows its report, and knows nothing about
