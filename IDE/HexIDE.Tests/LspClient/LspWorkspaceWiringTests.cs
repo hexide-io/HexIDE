@@ -136,6 +136,46 @@ public class LspWorkspaceWiringTests : IdeCompositionTestBase
         folders.Should().HaveCount(1);
     }
 
+    // A member's folder can become a link to another computer after its project loads. The workspace's folders are worked out
+    // as a language server starts, and resolving and testing each member there reached the host through the link: measured
+    // for #6908 with a SYN to port 445 as the first code window opened, and the thread blocked in TryExpandShortFileName
+    // under get_Folders. The stand-in is #6906's: a link to C:\ whose C:\PROGRA~1 the walk can't read. Through it, main
+    // finds the file and adds its folder to the workspace.
+    [Fact(Skip = @"Needs symbolic links on Windows, C:\PROGRA~1 as a short name, and a file in it",
+        SkipUnless = nameof(CanStandInWithAFile))]
+    public void AMemberThroughALinkOffThisComputerAddsNoFolder()
+    {
+        var attributesOf = HexIDE.IO.LocalPath.Attributes;
+        var root = Path.GetFullPath(Path.Combine(Path.GetTempPath(), "hexide-6908-" + Guid.NewGuid().ToString("N")));
+        var app = Path.Combine(root, "App");
+        Directory.CreateDirectory(app);
+        try
+        {
+            Directory.CreateSymbolicLink(Path.Combine(root, "L"), @"C:\");
+            var file = Path.GetFileName(Directory.EnumerateFiles(@"C:\PROGRA~1").First());
+            var project = ProjectIn(app, "Client");
+            project.AddModule(new ModuleDefinition(project, "Linked", ModuleKind.StandardModule)
+            {
+                AbsolutePath = Path.Combine(root, @"L\PROGRA~1", file)
+            });
+            HexIDE.IO.LocalPath.Attributes = path => path.StartsWith(@"C:\PROGRA~1", StringComparison.OrdinalIgnoreCase)
+                ? throw new IOException("stands in for a computer the walk won't contact")
+                : attributesOf(path);
+            var workspace = WorkspaceOver(project);
+
+            workspace.Folders.Select(f => f.Directory).Should().Equal([app],
+                "the member leads off this computer, so it is neither resolved nor tested");
+            workspace.Dispose();
+        }
+        finally
+        {
+            HexIDE.IO.LocalPath.Attributes = attributesOf;
+            Directory.Delete(root, recursive: true);
+        }
+    }
+
+    public static bool CanStandInWithAFile => HexIDE.Tests.ViewModels.DocumentSessionTests.CanStandInWithAFile;
+
     [Theory]
     [InlineData(ModuleKind.StandardModule)]
     [InlineData(ModuleKind.ClassModule)]
