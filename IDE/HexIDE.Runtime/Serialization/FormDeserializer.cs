@@ -779,6 +779,8 @@ public class FormDeserializer
                             companionRefusal = "its text holds a NUL HexIDE can't save (#6731)";
                         else
                         {
+                            if (isMenu && propertyClass == VBProperties.CaptionProperty)
+                                decoded = LimitMenuCaption(decoded, companionEncoding);
                             instance.SetUntypedProperty(propertyClass, decoded);
                             capturedBlobs.Add(record);
                             readableNames.Add(serializedProperty.Key);
@@ -1424,6 +1426,22 @@ public class FormDeserializer
         text is not null && FrxDeserializer.Citation(text) is { } citation
         && citation.Start == (text.StartsWith('$') ? 1 : 0)
         && citation.Start + citation.Length == text.Length ? citation : null;
+
+    // VB6 SP6 keeps the longest whole-character prefix that fits in 235 ANSI bytes (#7021, oracle PR #7018).
+    internal static string LimitMenuCaption(string caption, Vb6TextEncoding? encoding)
+    {
+        const int byteLimit = 235;
+        var length = Math.Min(caption.Length, byteLimit);
+        if (encoding is null)
+            return caption[..length];
+
+        var codec = encoding.GetEncoding();
+        while (length > 0 && (char.IsHighSurrogate(caption[length - 1])
+            || codec.GetByteCount(caption.AsSpan(0, length)) > byteLimit))
+            length--;
+
+        return caption[..length];
+    }
 
     internal static bool IsSingleLineCompanionText(IComponentClass component, PropertyClass property) =>
         component is MenuComponentClass ? property == VBProperties.CaptionProperty
