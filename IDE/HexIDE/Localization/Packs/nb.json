@@ -765,7 +765,7 @@
     "Str.Dialog.AddinConsent.Title": "Et tillegg ber om å bli lastet inn",
     "Str.Dialog.AddinConsent.TrustDetails": "Klareringsdetaljer…",
     "Str.Dialog.AddinConsent.UnsignedWarning": "Dette tillegget er IKKE signert. Tillat det bare hvis du har laget det selv og forstår risikoen.",
-    "Str.Dialog.AddinConsent.AccessWarning": "Hvis du tillater det, kjører dette tillegget med full tilgang til datamaskinen din: det kan lese og endre filene dine og bruke nettverket. Tillat bare tillegg du stoler på.",
+    "Str.Dialog.AddinConsent.AccessWarning": "Hvis du tillater det, kjører dette tillegget med full tilgang til datamaskinen din: det kan lese og endre filene og innstillingene dine, bruke nettverket og laste ned og kjøre andre programmer. Tillat bare tillegg du stoler på.",
     "Str.Dialog.AddinConsent.Block": "Blokker",
     "Str.Dialog.AddinRevoked.Title": "Tillegg tilbakekalt",
     "Str.Dialog.AddinRevoked.Body": "HexIDE har tilbakekalt {0}. Menyene, kommandoene og vinduene er fjernet, og tillegget lastes ikke inn igjen, men en del av det forblir lastet inn til HexIDE lukkes. Lukk HexIDE, og start det på nytt. Du blir først bedt om å lagre arbeidet ditt.",

@@ -731,7 +731,7 @@
     "Str.Dialog.AddinConsent.Title": "Doplnok žiada o načítanie",
     "Str.Dialog.AddinConsent.TrustDetails": "Podrobnosti dôveryhodnosti…",
     "Str.Dialog.AddinConsent.UnsignedWarning": "Tento doplnok NIE JE podpísaný. Povoľte ho iba vtedy, ak ste ho zostavili sami a rozumiete riziku.",
-    "Str.Dialog.AddinConsent.AccessWarning": "Ak ho povolíte, tento doplnok bude mať plný prístup k vášmu počítaču: môže čítať a meniť súbory a používať sieť. Povoľujte iba doplnky, ktorým dôverujete.",
+    "Str.Dialog.AddinConsent.AccessWarning": "Ak ho povolíte, tento doplnok bude mať plný prístup k vášmu počítaču: môže čítať a meniť súbory a nastavenia, používať sieť a sťahovať a spúšťať iné programy. Povoľujte iba doplnky, ktorým dôverujete.",
     "Str.Dialog.AddinConsent.Block": "Zablokovať",
     "Str.Dialog.AddinRevoked.Title": "Doplnok bol odvolaný",
     "Str.Dialog.AddinRevoked.Body": "HexIDE odvolal {0}. Jeho ponuky, príkazy a okná boli odstránené a znova sa nenačíta, no jeho časť zostane načítaná, kým HexIDE nezavriete. Zavrite HexIDE a spustite ho znova. Najprv sa zobrazí výzva na uloženie práce.",

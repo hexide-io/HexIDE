@@ -768,7 +768,7 @@
     "Str.Dialog.AddinConsent.Title": "An add-in is asking to load",
     "Str.Dialog.AddinConsent.TrustDetails": "Trust details…",
     "Str.Dialog.AddinConsent.UnsignedWarning": "This add-in is NOT signed. Only allow it if you built it yourself and understand the risk.",
-    "Str.Dialog.AddinConsent.AccessWarning": "If you allow it, this add-in runs with full access to your computer: it can read and modify your files and use the network. Only allow add-ins you trust.",
+    "Str.Dialog.AddinConsent.AccessWarning": "If you allow it, this add-in runs with full access to your computer: it can read and change your files and settings, use the network, and download and run other programs. Only allow add-ins you trust.",
     "Str.Dialog.AddinConsent.Block": "Block",
     "Str.Dialog.AddinRevoked.Title": "Add-in revoked",
     "Str.Dialog.AddinRevoked.Body": "HexIDE has revoked {0}. Its menus, commands and windows are gone and it won't load again, but part of it stays loaded until HexIDE closes. Close HexIDE, then start it again. You'll be asked to save your work first.",

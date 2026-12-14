@@ -765,7 +765,7 @@
     "Str.Dialog.AddinConsent.Title": "Un componente aggiuntivo chiede di essere caricato",
     "Str.Dialog.AddinConsent.TrustDetails": "Dettagli sull'attendibilità…",
     "Str.Dialog.AddinConsent.UnsignedWarning": "Questo componente aggiuntivo NON è firmato. Consentilo solo se lo hai creato tu stesso e ne comprendi il rischio.",
-    "Str.Dialog.AddinConsent.AccessWarning": "Se lo consenti, questo componente aggiuntivo viene eseguito con pieno accesso al tuo computer: può leggere e modificare i tuoi file e usare la rete. Consenti solo i componenti aggiuntivi di cui ti fidi.",
+    "Str.Dialog.AddinConsent.AccessWarning": "Se lo consenti, questo componente aggiuntivo viene eseguito con pieno accesso al tuo computer: può leggere e modificare i tuoi file e le tue impostazioni, usare la rete, e scaricare ed eseguire altri programmi. Consenti solo i componenti aggiuntivi di cui ti fidi.",
     "Str.Dialog.AddinConsent.Block": "Blocca",
     "Str.Dialog.AddinRevoked.Title": "Add-in revocato",
     "Str.Dialog.AddinRevoked.Body": "HexIDE ha revocato {0}. Menu, comandi e finestre sono stati rimossi e non verrà più caricato, ma una parte resta caricata finché HexIDE non viene chiuso. Chiudere HexIDE e riavviarlo. Prima verrà chiesto di salvare il lavoro.",

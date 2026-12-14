@@ -764,7 +764,7 @@
     "Str.Dialog.AddinConsent.Title": "Un complemento está solicitando cargarse",
     "Str.Dialog.AddinConsent.TrustDetails": "Detalles de confianza…",
     "Str.Dialog.AddinConsent.UnsignedWarning": "Este complemento NO está firmado. Permítalo solo si lo creó usted mismo y comprende el riesgo.",
-    "Str.Dialog.AddinConsent.AccessWarning": "Si lo permite, este complemento se ejecuta con acceso total a su equipo: puede leer y modificar sus archivos y usar la red. Permita solo los complementos en los que confíe.",
+    "Str.Dialog.AddinConsent.AccessWarning": "Si lo permite, este complemento se ejecuta con acceso total a su equipo: puede leer y modificar sus archivos y su configuración, usar la red, y descargar y ejecutar otros programas. Permita solo los complementos en los que confíe.",
     "Str.Dialog.AddinConsent.Block": "Bloquear",
     "Str.Dialog.AddinRevoked.Title": "Complemento revocado",
     "Str.Dialog.AddinRevoked.Body": "HexIDE ha revocado {0}. Sus menús, comandos y ventanas se han quitado y no se volverá a cargar, pero una parte sigue cargada hasta que se cierre HexIDE. Cierre HexIDE y vuelva a iniciarlo. Primero se le pedirá que guarde su trabajo.",

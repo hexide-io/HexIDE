@@ -759,7 +759,7 @@
     "Str.Dialog.AddinConsent.Title": "某个加载项请求加载",
     "Str.Dialog.AddinConsent.TrustDetails": "信任详情…",
     "Str.Dialog.AddinConsent.UnsignedWarning": "此加载项未签名。仅当它是你自己构建且你了解相关风险时才允许它。",
-    "Str.Dialog.AddinConsent.AccessWarning": "如果允许，此加载项将以对你计算机的完全访问权限运行：它可以读取和修改你的文件并使用网络。只允许你信任的加载项。",
+    "Str.Dialog.AddinConsent.AccessWarning": "如果允许，此加载项将以对你计算机的完全访问权限运行：它可以读取和修改你的文件与设置、使用网络，以及下载并运行其他程序。只允许你信任的加载项。",
     "Str.Dialog.AddinConsent.Block": "阻止",
     "Str.Dialog.AddinRevoked.Title": "加载项已被吊销",
     "Str.Dialog.AddinRevoked.Body": "HexIDE 已吊销 {0}。其菜单、命令和窗口已被移除，且不会再加载，但在 HexIDE 关闭之前，它的一部分仍处于加载状态。请关闭 HexIDE 后重新启动。系统会先提示你保存工作。",

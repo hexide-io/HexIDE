@@ -770,7 +770,7 @@
     "Str.Dialog.AddinConsent.Title": "Pievienojumprogramma lūdz atļauju ielādēties",
     "Str.Dialog.AddinConsent.TrustDetails": "Uzticamības informācija…",
     "Str.Dialog.AddinConsent.UnsignedWarning": "Šī pievienojumprogramma NAV parakstīta. Atļaujiet to tikai tad, ja pats to uzbūvējāt un saprotat risku.",
-    "Str.Dialog.AddinConsent.AccessWarning": "Ja atļausiet, šī pievienojumprogramma darbosies ar pilnu piekļuvi datoram: tā var lasīt un mainīt failus un lietot tīklu. Atļaujiet tikai uzticamas pievienojumprogrammas.",
+    "Str.Dialog.AddinConsent.AccessWarning": "Ja atļausiet, šī pievienojumprogramma darbosies ar pilnu piekļuvi datoram: tā var lasīt un mainīt failus un iestatījumus, lietot tīklu, kā arī lejupielādēt un palaist citas programmas. Atļaujiet tikai uzticamas pievienojumprogrammas.",
     "Str.Dialog.AddinConsent.Block": "Bloķēt",
     "Str.Dialog.AddinRevoked.Title": "Pievienojumprogramma atsaukta",
     "Str.Dialog.AddinRevoked.Body": "HexIDE atsauca {0}. Tās izvēlnes, komandas un logi ir noņemti, un tā vairs netiks ielādēta, taču daļa no tās paliek ielādēta, līdz HexIDE tiek aizvērts. Aizveriet HexIDE un palaidiet to vēlreiz. Vispirms jums tiks piedāvāts saglabāt darbu.",

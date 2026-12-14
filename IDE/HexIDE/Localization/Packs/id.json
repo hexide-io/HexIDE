@@ -765,7 +765,7 @@
     "Str.Dialog.AddinConsent.Title": "Sebuah add-in meminta untuk dimuat",
     "Str.Dialog.AddinConsent.TrustDetails": "Detail kepercayaan…",
     "Str.Dialog.AddinConsent.UnsignedWarning": "Add-in ini TIDAK bertanda tangan. Izinkan hanya jika Anda membuatnya sendiri dan memahami risikonya.",
-    "Str.Dialog.AddinConsent.AccessWarning": "Jika Anda mengizinkannya, add-in ini berjalan dengan akses penuh ke komputer Anda: dapat membaca dan mengubah berkas Anda serta menggunakan jaringan. Izinkan hanya add-in yang Anda percayai.",
+    "Str.Dialog.AddinConsent.AccessWarning": "Jika Anda mengizinkannya, add-in ini berjalan dengan akses penuh ke komputer Anda: dapat membaca dan mengubah berkas serta pengaturan Anda, menggunakan jaringan, serta mengunduh dan menjalankan program lain. Izinkan hanya add-in yang Anda percayai.",
     "Str.Dialog.AddinConsent.Block": "Blokir",
     "Str.Dialog.AddinRevoked.Title": "Add-in dicabut",
     "Str.Dialog.AddinRevoked.Body": "HexIDE telah mencabut {0}. Menu, perintah, dan jendelanya telah dihapus dan tidak akan dimuat lagi, tetapi sebagian tetap dimuat hingga HexIDE ditutup. Tutup HexIDE, lalu jalankan lagi. Anda akan diminta menyimpan pekerjaan terlebih dahulu.",

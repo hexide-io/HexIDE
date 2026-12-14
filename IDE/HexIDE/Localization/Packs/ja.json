@@ -798,7 +798,7 @@
     "Str.Dialog.AddinConsent.Title": "アドインが読み込みを求めています",
     "Str.Dialog.AddinConsent.TrustDetails": "信頼の詳細…",
     "Str.Dialog.AddinConsent.UnsignedWarning": "このアドインは署名されていません。自分でビルドしてリスクを理解している場合のみ許可してください。",
-    "Str.Dialog.AddinConsent.AccessWarning": "許可すると、このアドインはコンピューターへのフルアクセス権を持って実行されます。ファイルの読み取りや変更、ネットワークの使用が可能になります。信頼できるアドインのみを許可してください。",
+    "Str.Dialog.AddinConsent.AccessWarning": "許可すると、このアドインはコンピューターへのフルアクセス権を持って実行されます。ファイルや設定の読み取りと変更、ネットワークの使用、ほかのプログラムのダウンロードと実行が可能になります。信頼できるアドインのみを許可してください。",
     "Str.Dialog.AddinConsent.Block": "ブロック",
     "Str.Dialog.AddinRevoked.Title": "アドインが取り消されました",
     "Str.Dialog.AddinRevoked.Body": "HexIDE は {0} を取り消しました。そのメニュー、コマンド、ウィンドウは削除され、今後読み込まれることはありませんが、HexIDE を閉じるまで一部は読み込まれたままです。HexIDE を閉じてから、もう一度起動してください。先に作業内容を保存するか確認されます。",
