@@ -37,6 +37,43 @@ public class SourcePathsTests
         }
     }
 
+    // A member's folder can become a link to another computer after its project loads. Matching a server's location against
+    // the members resolved each member's path through its links, which reached the host: measured for #6908 with a SYN to
+    // port 445 on Go to Definition into a header the project doesn't hold, and the thread in GetFullPath under
+    // SameSourcePath's Resolve. The stand-in is #6906's: a link to C:\ whose C:\PROGRA~1 the walk can't read. Main
+    // resolves the member through it and finds the location's file.
+    public static bool CanStandInWithAFile => HexIDE.Tests.Projects.PostLoadLinkReachTests.CanStandIn
+        && Directory.EnumerateFiles(@"C:\PROGRA~1").Any();
+
+    [Fact(Skip = @"Needs symbolic links on Windows, C:\PROGRA~1 as a short name, and a file in it",
+        SkipUnless = nameof(CanStandInWithAFile))]
+    public void A_member_through_a_link_off_this_computer_is_not_resolved()
+    {
+        var attributesOf = HexIDE.IO.LocalPath.Attributes;
+        var directory = Path.Combine(Path.GetTempPath(), "hexide-paths-" + Guid.NewGuid());
+        var link = Path.Combine(directory, "L");
+        Directory.CreateDirectory(directory);
+        try
+        {
+            Directory.CreateSymbolicLink(link, @"C:\");
+            var file = Directory.EnumerateFiles(@"C:\PROGRA~1").First();
+            var member = Path.Combine(link, "PROGRA~1", Path.GetFileName(file));
+            var location = new Uri(Path.Combine(Path.GetFullPath(@"C:\PROGRA~1"), Path.GetFileName(file))).AbsoluteUri;
+            HexIDE.IO.LocalPath.Attributes = path => path.StartsWith(@"C:\PROGRA~1", StringComparison.OrdinalIgnoreCase)
+                ? throw new IOException("stands in for a computer the walk won't contact")
+                : attributesOf(path);
+
+            SourcePaths.SameSourcePath(location, member).Should().BeFalse(
+                "the member leads off this computer, so it is compared by its spelling and not resolved");
+        }
+        finally
+        {
+            HexIDE.IO.LocalPath.Attributes = attributesOf;
+            if (Directory.Exists(link)) Directory.Delete(link);
+            Directory.Delete(directory, true);
+        }
+    }
+
     [Fact]
     public void Non_file_uris_match_only_exactly()
     {

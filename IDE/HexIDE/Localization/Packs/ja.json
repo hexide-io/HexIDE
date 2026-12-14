@@ -1218,6 +1218,8 @@
     "Str.Menu.File.MakeProjectFallback": "プロジェクトの作成",
     "Str.Menu.File.MakeWithVb6Format": "VB6 で {0} の作成...",
     "Str.Menu.File.MakeWithVb6Fallback": "VB6 でプロジェクトの作成",
+    "Str.MakeProject.NoProgram": "プロジェクト {0} はライブラリまたはコンポーネントを生成します。実行可能なプログラムは生成されません。ビルドするには「{1}」を選択してください。",
+    "Str.MakeProject.NoProgramWithoutToolchain": "プロジェクト {0} はライブラリまたはコンポーネントを生成します。実行可能なプログラムは生成されません。ビルドは行われませんでした。",
     "Str.Menu.Project.RemoveFormFormat": "{0} の削除(_R)",
     "Str.Menu.Project.RemoveFormFallback": "削除",
     "Str.Menu.Project.PropertiesFormat": "{0} のプロパティ(_E)...",

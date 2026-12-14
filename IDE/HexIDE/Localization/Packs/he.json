@@ -1218,6 +1218,8 @@
     "Str.Menu.File.MakeProjectFallback": "צור פרויקט",
     "Str.Menu.File.MakeWithVb6Format": "צור {0} באמצעות VB6...",
     "Str.Menu.File.MakeWithVb6Fallback": "צור פרויקט באמצעות VB6",
+    "Str.MakeProject.NoProgram": "הפרויקט {0} יוצר ספרייה או רכיב ואינו מפיק תוכנית שניתן להפעיל. כדי לבנות אותו, יש לבחור באפשרות ״{1}״.",
+    "Str.MakeProject.NoProgramWithoutToolchain": "הפרויקט {0} יוצר ספרייה או רכיב ואינו מפיק תוכנית שניתן להפעיל. לא נוצר דבר.",
     "Str.Menu.Project.RemoveFormFormat": "הסר {0}",
     "Str.Menu.Project.RemoveFormFallback": "הסר",
     "Str.Menu.Project.PropertiesFormat": "מאפייני {0}...",

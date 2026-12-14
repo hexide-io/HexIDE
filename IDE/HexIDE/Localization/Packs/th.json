@@ -1146,6 +1146,8 @@
     "Str.Menu.File.MakeProjectFallback": "สร้างโครงการ",
     "Str.Menu.File.MakeWithVb6Format": "สร้าง {0} ด้วย VB6...",
     "Str.Menu.File.MakeWithVb6Fallback": "สร้างโครงการด้วย VB6",
+    "Str.MakeProject.NoProgram": "โครงการ {0} สร้างไลบรารีหรือคอมโพเนนต์และไม่สร้างโปรแกรมที่เรียกใช้ได้ หากต้องการสร้างโครงการนี้ ให้เลือก “{1}”",
+    "Str.MakeProject.NoProgramWithoutToolchain": "โครงการ {0} สร้างไลบรารีหรือคอมโพเนนต์และไม่สร้างโปรแกรมที่เรียกใช้ได้ จึงไม่มีการสร้างผลลัพธ์",
     "Str.Menu.Project.RemoveFormFormat": "เอา {0} ออก",
     "Str.Menu.Project.RemoveFormFallback": "เอาออก",
     "Str.Menu.Project.PropertiesFormat": "คุณสมบัติ {0}...",

@@ -69,4 +69,34 @@ public class ForeignServerResolutionTests
             .Should().Be(("node", "pinned download"));
         lookup.DidNotReceive().Invoke(Arg.Any<string>());
     }
+
+    [Theory]
+    [InlineData(null, null, true)]
+    [InlineData("package-lock.json", "{ }", false)]
+    [InlineData("package.json", "{ }", false)]
+    [InlineData("package-lock.json", null, false)]
+    [InlineData("package.json", null, false)]
+    public void NodeCacheRequiresByteIdenticalManifestCopies(
+        string? changedManifest, string? cachedContent, bool current)
+    {
+        var directory = Directory.CreateTempSubdirectory("hexide-node-manifests-");
+        try
+        {
+            var source = directory.CreateSubdirectory("source").FullName;
+            var install = directory.CreateSubdirectory("install").FullName;
+            foreach (var manifest in new[] { "package.json", "package-lock.json" })
+            {
+                File.WriteAllText(Path.Combine(source, manifest), "{}");
+                var content = manifest == changedManifest ? cachedContent : "{}";
+                if (content is not null)
+                    File.WriteAllText(Path.Combine(install, manifest), content);
+            }
+
+            ForeignServerAcquisition.NodeManifestsMatch(source, install).Should().Be(current);
+        }
+        finally
+        {
+            directory.Delete(recursive: true);
+        }
+    }
 }

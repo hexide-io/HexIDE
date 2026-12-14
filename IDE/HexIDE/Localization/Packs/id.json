@@ -1185,6 +1185,8 @@
     "Str.Menu.File.MakeProjectFallback": "Buat Proyek",
     "Str.Menu.File.MakeWithVb6Format": "Buat {0} dengan VB6...",
     "Str.Menu.File.MakeWithVb6Fallback": "Buat Proyek dengan VB6",
+    "Str.MakeProject.NoProgram": "Proyek {0} menghasilkan pustaka atau komponen dan tidak menghasilkan program yang dapat dijalankan. Untuk membangunnya, pilih “{1}”.",
+    "Str.MakeProject.NoProgramWithoutToolchain": "Proyek {0} menghasilkan pustaka atau komponen dan tidak menghasilkan program yang dapat dijalankan. Tidak ada keluaran yang dibuat.",
     "Str.Menu.Project.RemoveFormFormat": "_Hapus {0}",
     "Str.Menu.Project.RemoveFormFallback": "Hapus",
     "Str.Menu.Project.PropertiesFormat": "Prop_erti {0}...",

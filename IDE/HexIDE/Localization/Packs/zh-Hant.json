@@ -1214,6 +1214,8 @@
     "Str.Menu.File.MakeProjectFallback": "建立專案",
     "Str.Menu.File.MakeWithVb6Format": "使用 VB6 建立 {0}...",
     "Str.Menu.File.MakeWithVb6Fallback": "使用 VB6 建立專案",
+    "Str.MakeProject.NoProgram": "專案 {0} 會建立程式庫或元件，不會產生可執行的程式。若要組建此專案，請選擇「{1}」。",
+    "Str.MakeProject.NoProgramWithoutToolchain": "專案 {0} 會建立程式庫或元件，不會產生可執行的程式。未執行組建。",
     "Str.Menu.Project.RemoveFormFormat": "移除 {0}(_R)",
     "Str.Menu.Project.RemoveFormFallback": "移除",
     "Str.Menu.Project.PropertiesFormat": "{0} 屬性(_E)...",

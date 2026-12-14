@@ -1146,6 +1146,8 @@
     "Str.Menu.File.MakeProjectFallback": "Создать проект",
     "Str.Menu.File.MakeWithVb6Format": "Создать {0} с помощью VB6...",
     "Str.Menu.File.MakeWithVb6Fallback": "Создать проект с помощью VB6",
+    "Str.MakeProject.NoProgram": "Проект {0} создаёт библиотеку или компонент и не создаёт исполняемую программу. Чтобы собрать проект, выберите «{1}».",
+    "Str.MakeProject.NoProgramWithoutToolchain": "Проект {0} создаёт библиотеку или компонент и не создаёт исполняемую программу. Сборка не выполнялась.",
     "Str.Menu.Project.RemoveFormFormat": "Удалить {0}",
     "Str.Menu.Project.RemoveFormFallback": "Удалить",
     "Str.Menu.Project.PropertiesFormat": "Свойства {0}...",

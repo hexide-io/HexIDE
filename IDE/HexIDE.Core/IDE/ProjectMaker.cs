@@ -24,6 +24,12 @@ namespace HexIDE.IDE;
 public interface IProjectMaker
 {
     /// <summary>
+    /// Why this type makes no program for <paramref name="project"/>, or null when it makes one. Ask before choosing a
+    /// program path for the IDE's Make or a toolchain run. The type's toolchain can still build a library or component.
+    /// </summary>
+    MakeRefusal? RefusedProgramType(ProjectDefinition project) => null;
+
+    /// <summary>
     /// The field that would put a program made with no picker outside its folder, and what it holds, or null when its
     /// name is a plain file name (#5622).
     /// </summary>
@@ -63,6 +69,9 @@ public enum MakeRefusalReason
 
     /// <summary>What it makes a program with, <see cref="MakeRefusal.Runner"/>, isn't in <see cref="MakeRefusal.Folder"/>.</summary>
     RuntimeNotFound,
+
+    /// <summary>The project builds a library or component with no program to make or run.</summary>
+    NoProgram,
 }
 
 /// <summary>

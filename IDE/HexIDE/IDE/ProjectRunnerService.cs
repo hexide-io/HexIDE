@@ -566,7 +566,10 @@ public partial class ProjectRunnerService : IProjectRunnerService
         if (externalDebugger?.IsActive == true)
         {
             if (document.AbsolutePath is { } path)
-                _ = externalDebugger.RunToCursorAsync(new Uri(System.IO.Path.GetFullPath(path)).AbsoluteUri, line);
+                // By its text, with short names expanded only where the walk keeps it on this computer: the document's folder
+                // can have become a link to another computer since its project loaded, and GetFullPath reads through it (#6908).
+                _ = externalDebugger.RunToCursorAsync(
+                    new Uri(HexIDE.IO.LocalPath.ExpandedIfLocal(HexIDE.IO.LocalPath.FullPath(path))).AbsoluteUri, line);
             return;
         }
         // Run To Cursor (Ctrl+F8): a one-shot break at (module, line). Paused → arm + Continue; running → arm (breaks

@@ -1151,6 +1151,8 @@
     "Str.Menu.File.MakeProjectFallback": "Criar Projeto",
     "Str.Menu.File.MakeWithVb6Format": "Criar {0} com VB6...",
     "Str.Menu.File.MakeWithVb6Fallback": "Criar Projeto com VB6",
+    "Str.MakeProject.NoProgram": "O projeto {0} gera uma biblioteca ou um componente e não produz um programa executável. Para o compilar, escolha «{1}».",
+    "Str.MakeProject.NoProgramWithoutToolchain": "O projeto {0} gera uma biblioteca ou um componente e não produz um programa executável. Não foi criado nenhum ficheiro.",
     "Str.Menu.Project.RemoveFormFormat": "_Remover {0}",
     "Str.Menu.Project.RemoveFormFallback": "Remover",
     "Str.Menu.Project.PropertiesFormat": "Propri_edades de {0}...",

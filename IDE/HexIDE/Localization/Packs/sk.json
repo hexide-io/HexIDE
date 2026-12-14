@@ -1181,6 +1181,8 @@
     "Str.Menu.File.MakeProjectFallback": "Zostaviť projekt",
     "Str.Menu.File.MakeWithVb6Format": "Zostaviť {0} pomocou VB6...",
     "Str.Menu.File.MakeWithVb6Fallback": "Zostaviť projekt pomocou VB6",
+    "Str.MakeProject.NoProgram": "Projekt {0} vytvára knižnicu alebo komponent a nevytvára spustiteľný program. Ak ho chcete zostaviť, vyberte „{1}“.",
+    "Str.MakeProject.NoProgramWithoutToolchain": "Projekt {0} vytvára knižnicu alebo komponent a nevytvára spustiteľný program. Nič sa nezostavilo.",
     "Str.Menu.Project.RemoveFormFormat": "_Odstrániť {0}",
     "Str.Menu.Project.RemoveFormFallback": "Odstrániť",
     "Str.Menu.Project.PropertiesFormat": "_Vlastnosti {0}...",

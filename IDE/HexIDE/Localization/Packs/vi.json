@@ -1146,6 +1146,8 @@
     "Str.Menu.File.MakeProjectFallback": "Tạo dự án",
     "Str.Menu.File.MakeWithVb6Format": "Tạo {0} bằng VB6...",
     "Str.Menu.File.MakeWithVb6Fallback": "Tạo dự án bằng VB6",
+    "Str.MakeProject.NoProgram": "Dự án {0} tạo thư viện hoặc thành phần và không tạo chương trình có thể chạy. Để dựng dự án, hãy chọn “{1}”.",
+    "Str.MakeProject.NoProgramWithoutToolchain": "Dự án {0} tạo thư viện hoặc thành phần và không tạo chương trình có thể chạy. Không có đầu ra nào được tạo.",
     "Str.Menu.Project.RemoveFormFormat": "_Loại bỏ {0}",
     "Str.Menu.Project.RemoveFormFallback": "Loại bỏ",
     "Str.Menu.Project.PropertiesFormat": "Thuộc tính của {0}...",

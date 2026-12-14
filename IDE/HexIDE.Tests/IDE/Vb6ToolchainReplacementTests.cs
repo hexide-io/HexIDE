@@ -141,6 +141,31 @@ public sealed class Vb6ToolchainReplacementTests : IDisposable
         await Asked(1);
     }
 
+    // The output extensions came from oracle PRs #6650 and #6802.
+    [Theory]
+    [InlineData(VBProjectType.OleDll, "OleDll", "Q.dll")]
+    [InlineData(VBProjectType.Control, "Control", "Q.ocx")]
+    public async Task Make_with_VB6_asks_before_replacing_the_native_library(VBProjectType type, string typeName, string fileName)
+    {
+        var component = new ProjectDefinition(type, "DifferentName") { AbsolutePath = Path.Combine(directory, "Q.vbp") };
+        File.WriteAllText(component.AbsolutePath, $"Type={typeName}\r\n");
+        var output = Path.Combine(directory, fileName);
+        File.WriteAllText(output, "original");
+        var toolchain = NewBuild(records, output);
+
+        Answer(MessageBoxResult.No);
+        (await toolchain.MakeWithVb6Async(component)).Should().BeFalse();
+        toolchain.Builds.Should().Be(0);
+        File.ReadAllText(output).Should().Be("original");
+        await windows.Received(1).MessageBox($"{fileName} already exists. Do you want to replace it?", null,
+            MessageBoxButtons.YesNo, MessageBoxIcon.Warning, null, MessageBoxLayout.SecondButtonDefault);
+
+        Answer(MessageBoxResult.Yes);
+        (await toolchain.MakeWithVb6Async(component)).Should().BeTrue();
+        toolchain.Builds.Should().Be(1);
+        File.ReadAllText(output).Should().Be("built by RunVb6Async 1");
+    }
+
     [Fact]
     public async Task Make_No_builds_and_writes_nothing()
     {
@@ -679,12 +704,15 @@ public sealed class Vb6ToolchainReplacementTests : IDisposable
         var planted = Path.Combine(directory, "Q.exe");
         File.WriteAllText(planted, "planted");
         File.SetLastWriteTimeUtc(planted, DateTime.UtcNow.AddYears(1));
+        strings.GetString("Str.Vb6Toolchain.RunNotAProgram").Returns("{0} has no program. Choose “{1}”.");
+        strings.GetString("Str.Menu.File.MakeWithVb6Format").Returns("Build {0} with toolchain...");
 
         await build.RunWithVb6Async(component);
 
         build.Builds.Should().Be(0);
         build.Starts.Should().Be(0);
-        await windows.Received(1).MessageBox("Str.Vb6Toolchain.RunNotAProgram", "Str.Vb6Toolchain.RunFailedTitle",
+        await windows.Received(1).MessageBox($"{component.Name} has no program. Choose “Build {component.Name} with toolchain...”.",
+            "Str.Vb6Toolchain.RunFailedTitle",
             MessageBoxButtons.Ok, MessageBoxIcon.Warning, Arg.Any<Avalonia.Controls.Window?>(), Arg.Any<MessageBoxLayout>());
         records.LastRunExe(component.AbsolutePath).Should().BeNull();
         File.ReadAllText(planted).Should().Be("planted");

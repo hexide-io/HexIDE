@@ -39,11 +39,11 @@ public class MakeOutcomesTests : IDisposable
 
     public void Dispose() => Directory.Delete(ide, true);
 
-    private ProjectService Service() => new ProjectService(
+    private ProjectService Service(IProjectToolchain? toolchain = null) => new ProjectService(
         () => throw new InvalidOperationException(), windows, events, Substitute.For<IProjectManager>(),
         Substitute.For<IRecentProjectsService>(), Substitute.For<IReferenceLibraryService>(),
         Substitute.For<IUserSidecarService>(), new FileBaselineStore(), localization,
-        Substitute.For<IHeaderRefresher>(), InBoxRegistry.Create()).WithMaker(ide);
+        Substitute.For<IHeaderRefresher>(), InBoxRegistry.Create()).WithMaker(ide, toolchain);
 
     private void Runner(string content = "the runner")
     {
@@ -56,6 +56,37 @@ public class MakeOutcomesTests : IDisposable
 
     private static async Task<MakeOutcomes.Outcome> Ended(MakeOutcomes.Make make) =>
         await make.Ended.WaitAsync(TimeSpan.FromSeconds(10), TestContext.Current.CancellationToken);
+
+    [Vb6Format]
+    [Theory]
+    [InlineData(false, "Library builds a library or component. Nothing was made.")]
+    [InlineData(true, "Library builds a library or component. Use Build Library with toolchain... to build it.")]
+    public async Task A_library_is_refused_before_the_picker_and_writes_nothing(bool installed, string expected)
+    {
+        Runner();
+        var destination = Path.Join(ide, "Made.exe");
+        windows.SaveFilePickerAsync(Arg.Any<FilePickerSaveOptions>()).Returns(destination);
+        windows.MessageBox(Arg.Any<string>(), icon: MessageBoxIcon.Information).Returns(MessageBoxResult.Ok);
+        localization.GetString("Str.MakeProject.NoProgram").Returns("{0} builds a library or component. Use {1} to build it.");
+        localization.GetString("Str.MakeProject.NoProgramWithoutToolchain").Returns("{0} builds a library or component. Nothing was made.");
+        localization.GetString("Str.Menu.File.MakeWithVb6Format").Returns("Build {0} with toolchain...");
+        var project = new ProjectDefinition(VBProjectType.OleDll, "Library");
+        var toolchain = installed ? Substitute.For<IProjectToolchain>() : null;
+        toolchain?.IsInstalled.Returns(true);
+        var service = Service(toolchain);
+
+        Func<Task> make = () => service.MakeProject(project);
+        await make.Should().ThrowAsync<OperationCanceledException>();
+
+        var outcome = await Ended(MakeOutcomes.Latest!);
+        outcome.ProgramPath.Should().BeNull();
+        outcome.WhyNot.Should().Be("Library builds a library or component and produces no runnable program, so nothing was written");
+        await windows.Received(1).MessageBox(expected, icon: MessageBoxIcon.Information);
+        await windows.DidNotReceiveWithAnyArgs().SaveFilePickerAsync(default!);
+        File.Exists(destination).Should().BeFalse();
+        File.Exists(Path.ChangeExtension(destination, "dll")).Should().BeFalse();
+        events.DidNotReceive().Publish(Arg.Any<HexIDE.Events.ApplyAllUnsavedChangesEvent>());
+    }
 
     [Vb6Format]
     [Fact]

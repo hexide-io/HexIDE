@@ -1185,6 +1185,8 @@
     "Str.Menu.File.MakeProjectFallback": "Projekt készítése",
     "Str.Menu.File.MakeWithVb6Format": "{0} készítése VB6-tal...",
     "Str.Menu.File.MakeWithVb6Fallback": "Projekt készítése VB6-tal",
+    "Str.MakeProject.NoProgram": "A(z) {0} projekt könyvtárat vagy összetevőt hoz létre, futtatható programot nem. Az elkészítéséhez válassza a(z) „{1}” parancsot.",
+    "Str.MakeProject.NoProgramWithoutToolchain": "A(z) {0} projekt könyvtárat vagy összetevőt hoz létre, futtatható programot nem. Nem készült el semmi.",
     "Str.Menu.Project.RemoveFormFormat": "{0} _eltávolítása",
     "Str.Menu.Project.RemoveFormFallback": "Eltávolítás",
     "Str.Menu.Project.PropertiesFormat": "{0} t_ulajdonságai...",

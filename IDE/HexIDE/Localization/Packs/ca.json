@@ -1184,6 +1184,8 @@
     "Str.Menu.File.MakeProjectFallback": "Genera el projecte",
     "Str.Menu.File.MakeWithVb6Format": "Genera {0} amb VB6...",
     "Str.Menu.File.MakeWithVb6Fallback": "Genera el projecte amb VB6",
+    "Str.MakeProject.NoProgram": "El projecte {0} genera una biblioteca o un component i no produeix cap programa executable. Per generar-lo, trieu «{1}».",
+    "Str.MakeProject.NoProgramWithoutToolchain": "El projecte {0} genera una biblioteca o un component i no produeix cap programa executable. No s’ha generat res.",
     "Str.Menu.Project.RemoveFormFormat": "_Suprimeix {0}",
     "Str.Menu.Project.RemoveFormFallback": "Suprimeix",
     "Str.Menu.Project.PropertiesFormat": "Propi_etats de {0}...",

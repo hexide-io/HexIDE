@@ -269,6 +269,28 @@ options {
         return !DictionaryCallAhead(1);
     }
 
+    // A member name with `(` right after it is the member's call or index, never a bare member and then a parenthesised
+    // value, except in ReDim, whose subscripts follow the bare member: `ReDim a.b(5)`. SLL predicts without the caller's
+    // context, so where a later operator kept the bare member alive, as in `f(a.b(i), g(1) + 1)` or
+    // `If ... Not obj.Items(i).Visible Then`, it took the bare member and the whole module fell back to LL (#6961). LL takes
+    // the call there.
+    private bool IndexedMemberAhead(ParserRuleContext context)
+    {
+        for (var parent = context; parent != null; parent = parent.Parent as ParserRuleContext)
+        {
+            if (parent is RedimSubStmtContext) return false;
+            if (parent is BlockStmtContext) break;
+        }
+        var i = 2;
+        if (TokenStream.LA(1) == L_SQUARE_BRACKET)
+        {
+            while (TokenStream.LA(i) is not (R_SQUARE_BRACKET or TokenConstants.EOF)) i++;
+            if (TokenStream.LA(i) == R_SQUARE_BRACKET) i++;
+        }
+        if (Atn.NextTokens(Atn.ruleToStartState[RULE_typeHint]).Contains(TokenStream.LA(i))) i++;
+        return TokenStream.LA(i) == LPAREN;
+    }
+
     // In output lists a name followed by parentheses stays a call (#3248), never two items.
     private bool OutputBareNameAhead(bool standalone = false)
     {
@@ -1209,7 +1231,7 @@ iCS_S_MembersCall
     ;
 
 iCS_S_MemberCall
-    : WS? DOT continuedMemberWhitespace? (iCS_S_VariableOrProcedureCall | iCS_S_ProcedureOrArrayCall
+    : WS? DOT continuedMemberWhitespace? ({!IndexedMemberAhead($ctx)}? iCS_S_VariableOrProcedureCall | iCS_S_ProcedureOrArrayCall
       | {GraphicsKeywordMemberAhead($ctx)}? graphicsKeywordName)
     ;
 

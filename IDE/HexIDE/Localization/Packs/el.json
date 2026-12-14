@@ -1151,6 +1151,8 @@
     "Str.Menu.File.MakeProjectFallback": "Δημιουργία έργου",
     "Str.Menu.File.MakeWithVb6Format": "Δημιουργία {0} με VB6...",
     "Str.Menu.File.MakeWithVb6Fallback": "Δημιουργία έργου με VB6",
+    "Str.MakeProject.NoProgram": "Το έργο {0} δημιουργεί μια βιβλιοθήκη ή ένα στοιχείο και δεν παράγει εκτελέσιμο πρόγραμμα. Για να το δημιουργήσετε, επιλέξτε «{1}».",
+    "Str.MakeProject.NoProgramWithoutToolchain": "Το έργο {0} δημιουργεί μια βιβλιοθήκη ή ένα στοιχείο και δεν παράγει εκτελέσιμο πρόγραμμα. Δεν δημιουργήθηκε τίποτα.",
     "Str.Menu.Project.RemoveFormFormat": "Κατάργηση {0}",
     "Str.Menu.Project.RemoveFormFallback": "Κατάργηση",
     "Str.Menu.Project.PropertiesFormat": "Ιδιότητες {0}...",
