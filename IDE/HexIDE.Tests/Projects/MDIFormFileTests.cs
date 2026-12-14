@@ -2,6 +2,7 @@ using System;
 using System.IO;
 using System.Linq;
 using System.Security.Cryptography;
+using System.Threading;
 using System.Threading.Tasks;
 using Avalonia.Headless.XUnit;
 using HexIDE.IDE;
@@ -145,28 +146,27 @@ public sealed class MDIFormFileTests : IDisposable
         finally { start.Run?.End(); }
     }
 
-    [Theory]
+    [AvaloniaTheory]
     [InlineData("Load Form1")]
     [InlineData("Form1.Show")]
-    public async Task A_run_refuses_the_MDI_child_statement_after_prior_code(string statement)
+    public async Task A_run_shows_the_saved_child_in_the_MDI_workspace(string statement)
     {
         await Open();
         project.StartsAtSubMain = true;
-        project.Forms.Single(form => form.Name == "Form1")
-            .UpdateCode("Private Sub Form_Initialize()\r\nError 5\r\nEnd Sub\r\n");
         var module = new ModuleDefinition(project, "Module1", ModuleKind.StandardModule);
-        module.UpdateCode($"Public marker As Integer\r\nSub Main()\r\nmarker = 1\r\n{statement}\r\nmarker = 2\r\nEnd Sub\r\n");
+        module.UpdateCode($"""
+            Sub Main()
+                {statement}
+                If Not Form1.Visible Or Not MDIForm1.Visible Then Error 5
+                If Forms.Count <> 2 Then Error 5
+                If Form1.Width <> 3720 Or Form1.Height <> 2175 Then Error 5
+                Unload MDIForm1
+            End Sub
+            """.ReplaceLineEndings("\r\n"));
         project.AddModule(module);
-        var program = new VBProgram(project, new VBWindowContext(Substitute.For<IBasicStandardLibrary>()), null,
-            _ => throw new InvalidOperationException("No MDI window may be created"));
-        try
-        {
-            var run = () => program.RunMainAsync();
-            await run.Should().ThrowAsync<NotImplementedException>().WithMessage("*MDI child*#5313*");
-            program.ExecutionContext.TryGetVariable(program.Interpreter.PrimaryModule.ModuleEnv, "marker", out var value).Should().BeTrue();
-            value.Value.Should().Be((short)1);
-        }
-        finally { program.Abandon(); }
+        using var cancel = new CancellationTokenSource(TimeSpan.FromSeconds(10));
+        await VBLoader.RunMadeProgram(project, cancel.Token, out _);
+        cancel.IsCancellationRequested.Should().BeFalse();
     }
 
     [Fact]

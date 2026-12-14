@@ -15,7 +15,7 @@ using HexIDE.Runtime.Interpreter;
 
 namespace HexIDE.Runtime;
 
-public class VBFormRuntime : Window, IModuleExecutionRoot, IFormView
+public class VBFormRuntime : Window, IModuleExecutionRoot, IRuntimeFormView
 {
 
     private VBWindowContext windowContext;
@@ -26,6 +26,15 @@ public class VBFormRuntime : Window, IModuleExecutionRoot, IFormView
 
     // Kept beyond window focus: inactive and hidden forms answer their last control (#2437, measured).
     internal Control? ActiveControl { get; private set; }
+
+    Control? IRuntimeFormView.ActiveControl => ActiveControl;
+    void IRuntimeFormView.ControlFocused(Control control) => ControlFocused(control);
+    void IRuntimeFormView.BlurControl() => BlurControl();
+    void IRuntimeFormView.RestoreControlFocus() => RestoreControlFocus();
+    IDisposable IRuntimeFormView.ResizeOnce() => ResizeOnce();
+    Window IRuntimeFormView.NativeWindow => this;
+    void IRuntimeFormView.ShowModalForm(Window? owner) => ShowModalForm(owner);
+    void IRuntimeFormView.ClearModalOwner() => ClearModalOwner();
 
     // The control whose VB GotFocus was raised, independent of native focus arriving around activation (#3932).
     private Control? focusedControl;
@@ -63,6 +72,8 @@ public class VBFormRuntime : Window, IModuleExecutionRoot, IFormView
         {
             if (ReferenceEquals(element, window))
                 return found;
+            if (element is IRuntimeFormView)
+                return null;
             if (found is null && element is Control control && FormControls.TryOf(control, out _))
                 found = control;
         }
@@ -254,7 +265,7 @@ public class VBFormRuntime : Window, IModuleExecutionRoot, IFormView
 
     public void ShowForm() => ShowForm(null);
 
-    internal void ShowModalForm(VBFormRuntime? owner)
+    internal void ShowModalForm(Window? owner)
     {
         ShowInTaskbar = false;
         // Ownership for promotion over an owned descendant is unmeasured; keep that form unowned, not a native cycle.
@@ -270,7 +281,7 @@ public class VBFormRuntime : Window, IModuleExecutionRoot, IFormView
 
     internal void ClearModalOwner() => Owner = null;
 
-    private void ShowForm(VBFormRuntime? owner)
+    private void ShowForm(Window? owner)
     {
         if (!positioned && CenterOnShow)
         {
@@ -302,7 +313,7 @@ public class VBFormRuntime : Window, IModuleExecutionRoot, IFormView
     {
         // VB6 hides only the requested form (#3936); Avalonia hides owned children too.
         foreach (var child in OwnedWindows)
-            if (child is VBFormRuntime form)
+            if (child is IRuntimeFormView form)
                 form.ClearModalOwner();
         ClearModalOwner();
     }
