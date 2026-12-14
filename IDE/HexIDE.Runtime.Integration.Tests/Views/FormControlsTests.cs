@@ -232,6 +232,58 @@ public class FormControlsTests
         return printed;
     }
 
+    private const string SingleTextBox = """
+        VERSION 5.00
+        Begin VB.Form Form1
+           Caption = "Form1"
+           Begin VB.TextBox Text1
+              Text = "Text1"
+           End
+        End
+        Attribute VB_Name = "Form1"
+
+        """;
+
+    // #4906 round 3: measured with VB6 SP6, native and p-code, on 2026-12-14.
+    [AvaloniaTheory]
+    [InlineData("Form1", "Object", "x = o(1)", "9")]
+    [InlineData("Form1", "Object", "o(1) = 5", "9")]
+    [InlineData("Form1", "Variant", "x = o(1)", "9")]
+    [InlineData("Form1", "Variant", "o(1) = 5", "9")]
+    [InlineData("Form1.Text1", "Object", "x = o(1)", "344")]
+    [InlineData("Form1.Text1", "Object", "o(1) = 5", "344")]
+    [InlineData("Form1.Text1", "Variant", "x = o(1)", "344")]
+    [InlineData("Form1.Text1", "Variant", "o(1) = 5", "344")]
+    public void Arguments_on_a_late_bound_form_or_control(string source, string binding, string statement, string error)
+    {
+        Printed($"""
+            Dim x As Variant, o As {binding}
+            Set o = {source}
+            On Error Resume Next
+            {statement}
+            Debug.Print CStr(Err.Number)
+            """, SingleTextBox).Should().Equal(error);
+    }
+
+    [AvaloniaTheory]
+    [InlineData("x = Form1.Text1(1)", "Wrong number of arguments or invalid property assignment")]
+    [InlineData("Form1.Text1(1) = 5", "Can't assign to read-only property")]
+    public void Arguments_on_an_early_bound_TextBox_give_a_compile_error(string statement, string message)
+    {
+        var (_, errors) = Run($"Dim x As Variant\n{statement}", SingleTextBox);
+        errors.Should().ContainSingle().Which.Should().BeOfType<VBCompileErrorException>()
+            .Which.Message.ReplaceLineEndings().Should().Be($"Compile error:\n\n{message}".ReplaceLineEndings());
+    }
+
+    [AvaloniaTheory]
+    [InlineData("x = o(0)")]
+    [InlineData("o(0) = 5")]
+    public void An_existing_control_index_on_the_form_remains_unmeasured(string statement)
+    {
+        var (_, errors) = Run($"Dim x As Variant, o As Object\nSet o = Form1\n{statement}", SingleTextBox);
+        errors.Should().ContainSingle().Which.Should().BeOfType<NotImplementedException>().Which.Message.Should().Contain("#4906");
+    }
+
     // Names every control the loop reaches, an array element with its index.
     private const string NameOf = """
             n = -1

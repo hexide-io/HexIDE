@@ -1914,10 +1914,6 @@ public partial class ExpressionExecutor : VB6Visitor<Task<object?>>
         }
         if (named && maybeGroup.Value is StatusBarPanels panels)
             return new Vb6Value(panels.Item(await EvaluateCallArgs(argsCtx)));
-        if (named && !string.Equals(env.ReturnName, name, StringComparison.OrdinalIgnoreCase)
-            && (maybeGroup.Value is VbObject || maybeGroup.Value is null
-                && interpreter.ProjectClassFor(maybeGroup.DeclaredAs ?? "") is not null))
-            return await interpreter.CallDefaultMember(maybeGroup, await ResolveCallArgs(argsCtx, beforeLast), procOrArrayCall, stmtFrames, this);
         if (named && maybeGroup.Value is ImageListImages or ImageComboItems)
             return ImageCollectionItem(maybeGroup, await EvaluateCallArgs(argsCtx));
         // A form's Controls held in a variable, `o(1)` (#1060).
@@ -1947,6 +1943,13 @@ public partial class ExpressionExecutor : VB6Visitor<Task<object?>>
                 throw new VBRunTimeException(procOrArrayCall, VBStandardError.SubscriptOutOfRange);
             return ReadControlArrayElement(group, idxArgs[0], procOrArrayCall);
         }
+        if (named && !string.Equals(env.ReturnName, name, StringComparison.OrdinalIgnoreCase)
+            && (maybeGroup.Value is VbObject || maybeGroup.Value is null
+                && interpreter.ProjectClassFor(maybeGroup.DeclaredAs ?? "") is not null
+                || argsCtx is not null && !dollar && maybeGroup.Value is (Control or ICSharpProxy)
+                && (!interpreter.IsProgramGlobal(env, name) || !interpreter.TryResolveProcedure(name, currentModule, out _, out _))))
+            return await interpreter.CallDefaultMember(maybeGroup, await ResolveCallArgs(argsCtx, beforeLast),
+                procOrArrayCall, stmtFrames, this, fromVariable: argsCtx is not null && !dollar);
 
         // Resolution order (VB6): a local ARRAY variable → user procedure → intrinsic. A non-array
         // variable of the same name (e.g. a Function's own return slot) is not array-indexing — it falls
@@ -2082,6 +2085,10 @@ public partial class ExpressionExecutor : VB6Visitor<Task<object?>>
             throw new VBRunTimeException(ctx, VBStandardError.SubscriptOutOfRange);
         return ReadControlArrayElement(group, indexes[0], ctx);
     }
+
+    internal static bool IsEarlyBoundTextBoxField(Vb6Value receiver, Vb6Value field) =>
+        receiver.Value is VbObject { ClassDef.Kind: InterpreterModuleKind.Form, ClassDef.HostedControl: false }
+        && !BasicInterpreter.IsLateBound(receiver) && field.Value is VBTextBox textBox && VBProps.GetIndex(textBox) is null;
 
     private static Vb6Value ReadControlArrayElement(ControlArrayGroup group, Vb6Value argument,
         Antlr4.Runtime.ParserRuleContext ctx)
@@ -2229,9 +2236,13 @@ public partial class ExpressionExecutor : VB6Visitor<Task<object?>>
             if (!interpreter.TryReadNow(vobj.InstanceEnv, memberName, out var isField, out var fieldVal, out var isFieldNeed))
                 (isField, fieldVal) = await interpreter.ReadVariableAfter(vobj.InstanceEnv, memberName, isFieldNeed!);
             if (isField)
-                return MemberArgs(member) is { } fieldArgs
-                    ? await FieldElement(variable, vobj, memberName, fieldVal, await EvaluateCallArgs(fieldArgs), ctx)
-                    : fieldVal;
+            {
+                if (MemberArgs(member) is not { } fieldArgs)
+                    return fieldVal;
+                if (IsEarlyBoundTextBoxField(variable, fieldVal))
+                    throw new VBCompileErrorException("Wrong number of arguments or invalid property assignment");
+                return await FieldElement(variable, vobj, memberName, fieldVal, await EvaluateCallArgs(fieldArgs), ctx);
+            }
             if (vobj.ClassDef.HostedControl && RuntimeScale.IsLateBound(variable) && FormMembers.IsCoordinateMember(memberName))
                 throw new VBRunTimeException(VBStandardError.ObjectDoesntSupportThisPropertyOrMethod);
             if (vobj.ClassDef.Kind == InterpreterModuleKind.Form

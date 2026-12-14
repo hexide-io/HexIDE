@@ -497,9 +497,15 @@ Now **Deferred**, with the real work named. None needs a bound AST; each is unim
   a Variant, an assignment through a default Sub or Function raises 450 without calling it (measured).
   Assignments through object-returning defaults follow the measured rows
   ([#4906](https://github.com/hexide-io/HexIDE/issues/4906)). An early-bound default declared As Object or
-  As Variant whose object can't take the Let, a built-in object given arguments, and default members
-  without a value still refuse naming #4906. Returned variable, Function or Sub defaults and Get-only
+  As Variant whose object can't take the Let and default members without a value still refuse naming #4906.
+  Returned variable, Function or Sub defaults and Get-only
   defaults requiring arguments also remain refused, as does unavailable default storage.
+  Indexed variables holding built-in objects follow [#4906's measured rows](https://github.com/hexide-io/HexIDE/issues/4906).
+  StdFont reads Name and a Let raises 451 through its own type or As Object, 450 through a Variant.
+  Late-bound reads and Lets raise 9 for a missing form control index, 344 for a non-array control,
+  438 for App, Screen or Clipboard, and 451 for Err. A direct indexed App read raises 438.
+  Indexing a non-array TextBox through its form gives the measured compile errors for read and Let.
+  Existing form control indices and unmeasured built-in objects still refuse naming #4906.
   A Let of Nothing is 91 ([#5083](https://github.com/hexide-io/HexIDE/issues/5083)). Object argument/value
   evaluation order retains today's behaviour, unmeasured.
   No-argument Lets into class/Object variables, class fields, With members and object-array elements now call
