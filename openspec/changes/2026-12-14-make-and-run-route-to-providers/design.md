@@ -168,7 +168,10 @@ menu API. B's choice can come later, as Project Properties writing the same per-
 ## 4. HexIDE's own File > Make
 
 It becomes the Basic provider's default toolchain, "HexIDE runner", through section 2's interface. Two IDE hard-codes go:
-- the `.vbp` project file name (`ProjectService.cs:2321`): the type's format names its project file;
+- the `.vbp` project file name (`ProjectService.cs:2321`). Make names the packaged project file from the owning
+  type's own declared file names (`FileNames`, `HexIDE/Projects/ContributedProjects.cs:390-411`), not from a new
+  member on the project file format. That's add-in API, and a default there would bake `.vbp` in (hexide-frm's
+  review, 2026-12-14);
 - `ProjectOffers.Makes`'s VB6 wording (`HexIDE.Core/ProjectElements/ProjectOffers.cs:21`).
 
 ## 5. A program to start when debugging a library
@@ -217,39 +220,60 @@ project has more than one toolchain.
 
 ## 8. A provider that prepares a workspace on open (#6448)
 
-- **A claim:**
+- **A claim, per project file:**
   - A provider may claim a project file it doesn't own, only where the file names that provider, in its `[HexIDE]`
-    section (`HexIDE.Core/ProjectElements/HexIdeProjectSection.cs`).
-  - That section reaches add-ins read-only and marked untrusted (#6223).
+    section (`HexIDE.Core/ProjectElements/HexIdeProjectSection.cs`). That section reaches add-ins read-only and
+    marked untrusted (#6223).
+  - **The claim gets a key of its own, not `Targets`.** `Targets` selects the predefined `#If` constants, and "SHALL
+    NOT select the engine that runs the project" (`openspec/specs/serialization-round-trip/spec.md`, "A project SHALL
+    record UTF-8 that detection cannot infer"). Its name is for the spec delta. A provider's debug launch may still read
+    `Targets` for its own `Claims`, as RDCore's add-in does to offer its F5 run (a live check by the rdcore session, 2026-12-14:
+    HexIDE v0.10.0 with the add-in v0.4.0 and RDCore 0.4.1). That offers a choice, and doesn't claim the file.
+  - **Only a `.vbp` carries one, never a `.vbg`.** VB6 refuses a whole group whose file has a trailing section
+    (`docs/vb6-fidelity-oracle/a-project-group-naming-a-file-that-isnt-a-vbp.md`, rows G4, H2 and H3).
+  - **Whether VB6's own Save Project keeps the `[HexIDE]` section isn't measured.** The spec says so too. If VB6 drops
+    it, a project saved once in VB6 silently loses its claim. hexide-frm offered to measure it in this week's oracle
+    sitting.
   - Claiming is a new grant capability, deny by default.
 - **The step:** "prepare a workspace". The IDE runs it when the project opens, shows its report, and knows nothing about
-  the provider's tools. #6448's rules carry over:
+  the provider's tools. #6448's rules carry over, two of them sharpened:
   - never overwrite a file HexIDE didn't make;
   - **run it again only over a file HexIDE derived itself, and that is unchanged since.** HexIDE records a hash when it
-    derives the file. A provider's own server may edit the file afterwards, and a re-run would then replace those edits:
-    RDCore's re-import replaces the module list from the `.vbp` (rdcore's reading of RDCore's SDK, 2026-12-14). So a
-    changed file gets a prompt saying what a re-run would drop, not a silent re-run;
+    derives the file. A provider's own server may edit the file afterwards, and a re-run would replace those edits.
+    RDCore's re-import, for one, replaces the module list from the `.vbp` (RDCore.SDK's
+    `RDCore.SDK/Workspace/VbpProjectImporter.cs`, `Into`, at `v0.4.0-alpha`). So a changed file gets a prompt saying
+    what a re-run would drop, not a silent re-run;
   - say when a file is written;
-  - one project file per folder;
+  - **one project file per folder, as a skip, never a block.** A folder holding several `.vbp`, such as a group's
+    projects or a test harness beside the main one, is common in VB6. So the step is skipped with a notice that names
+    the rule, and the project still opens;
   - run it from the provider's own install.
+- **HexIDE's own checks don't follow links** (#6908's lesson). The before-and-after comparison of the folder and the
+  derived file's hash list the folder without following links, and a derived file that is a link or reparse point is
+  refused. What the provider's tool follows, once it has the folder, is its own reach. HexIDE's checks don't rely on
+  it refusing a path.
+- **Trust before the step runs** (security review). Opening a project runs none of its code. But prepare-on-open hands a
+  project's files to the provider's tool before anyone has been asked. That's #6907's shape for language servers.
+  Recommended: a project holding files from outside this computer waits for its code-trust answer before its step
+  runs. #6907 (open) asks the same question for language servers, so the two are decided together.
 - **Consent:** the first time a step would write into a project's folder, the IDE says which file it'll write, and asks.
   The answer is kept per project, in the user's profile. The step itself is the add-in's code, already under its
   consent (package-format A3's scope).
 - **One model for Make, Run and open:** a step a provider declares, the IDE runs, captioned from the provider's pack,
   with consent keyed by provider, step and project, and a report the IDE shows. Make (section 2), "make and start"
   (section 1) and prepare-on-open are its three kinds.
-- **Checked against RDCore** (read by the rdcore session in RDCore's tree at `5146f774`, 2026-12-14):
-  - **The claim already exists:** RDCore's add-in takes F5 for a `.vbp` whose `[HexIDE]` section lists RDCore in its
-    `Targets`. RDCore's import ignores that section and leaves the `.vbp` unwritten.
-  - **Its import writes exactly one file, the `.rdproj` beside the `.vbp`.**
-    - Given the folder, it refuses one with no `.vbp`, or several, so the step passes the folder, never a `.vbp` path.
+- **Checked against RDCore**, at its public tag `v0.4.1-alpha` (located by the rdcore session, 2026-12-14):
+  - **Its import writes exactly one file, the `.rdproj` beside the `.vbp`,** and leaves the `.vbp` unwritten
+    (`RDCore.CLI/App/Commands/ImportProjectCommand.cs`; `docs/vb6-projects.md`).
+    - Given the folder, it refuses one with no `.vbp`, or several. So the step passes the folder, never a `.vbp` path.
     - It keeps an existing `.rdproj` without `--force`, but exits 0 either way. So the step compares the folder before
       and after rather than trusting the exit code.
   - **The report:** RDCore's command line prints it as text. Its language server's `rdcore.importProject` returns it
-    structured, but asks the person itself before replacing a file. So HexIDE's consent stays the only prompt only if
-    the step never asks the server to overwrite.
-  - **The install:** the add-in carries no `rdc`. It resolves RDCore's platform root, where `rdc` is, so the step runs
-    from that install, as the rule requires.
+    structured, but asks the person itself before replacing a file (`RDCore.LanguageServer/Workspace/ImportProjectCommand.cs`).
+    So HexIDE's consent stays the only prompt only if the step never asks the server to overwrite.
+  - **The install:** RDCore for HexIDE resolves RDCore's platform root (its `README.md` at `v0.4.0-alpha`), and `rdc`
+    is at that root (the release's `release.json`, `entryPoints`). So the step runs from that install, as the rule
+    requires.
   - The add-in fills the step, and nothing of RDCore's is designed here.
 
 ## For the supervisor's security review
@@ -257,7 +281,8 @@ project has more than one toolchain.
 1. Section 2: the `BuildsProjectTypes` grant, for owned types only, and the cross-owner case left open.
 2. Section 3: whether a build runs the project's code, and the toolchain id in the network-folder consent's key.
 3. Section 5: the start program kept per user, never from a project file.
-4. Section 8: the claim grant, and the step's write consent.
+4. Section 8: the claim grant, its own `[HexIDE]` key, the step's write consent, link-safe checks, and waiting for
+   the code-trust answer before a step runs over files from outside this computer.
 
 ## Sizes (T-shirt), once a shape is chosen
 

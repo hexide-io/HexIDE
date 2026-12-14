@@ -3,12 +3,14 @@
 - [ ] Jen chooses a shape on `q-6812-make-run-shape-1214` (design.md section 1), or its default, A, applies from
   2026-12-15 at 06:05Z. Either way, nothing is briefed until she has seen the deltas.
 - [ ] #7000 (#6805's change) merges with `RunRequest` carrying the library start program (decision 9).
-- [ ] hexide-frm reviews sections 4 and 8.
+- [x] hexide-frm reviews sections 4 and 8 (2026-12-14, folded in).
 - [x] rdcore checks section 8 against RDCore's tree (2026-12-14, folded in).
 - [x] hexide-mcp reviews section 6 (2026-12-14, folded in).
 - [ ] The supervisor's security review of the four items design.md lists.
 - [ ] A VB6 probe (hexide-int): does `VB6.EXE /make` run a project's UserControl code, and does the `.vbp` store the
   Debugging tab's start program? Record both in the oracle.
+- [ ] A VB6 probe (hexide-frm offered, this week's oracle sitting): does VB6's own Save Project keep a `.vbp`'s
+  trailing `[HexIDE]` section? If not, a claim is lost silently on a VB6 save (section 8).
 - [ ] Turn the chosen shape into spec deltas in this change (remove `skip_specs`), and validate them with
   `openspec validate --strict`.
 
