@@ -474,3 +474,42 @@ Through `As Object` the field comes back as a Variant, and `Len` counts the text
 
 **What was expected, and wasn't so:** `Len((n))`, with the parentheses, was expected to count as an expression and fail
 to build, as #780's literal did. It gave the Long's size.
+
+### Len of a nested field, a With-relative field, a type character and a class's member (2026-12-14, #6947, `/make`, native and p-code, SP6)
+
+**The question.** The rows above left five shapes unmeasured, and HexIDE counted the text of each one's value:
+- a nested Type field;
+- a With-relative field;
+- a type-character read;
+- a class's public field of a type other than Long, through a typed reference;
+- a class's `Property Get` through a typed reference.
+
+**The probe.** One project per row, with the statement in `Module1`'s `Sub Main`, which logs the `Len`:
+- `Module1` declares `Private Type TIn` with `X As Long`, and `Private Type TOut` with `Inner As TIn`.
+- `Class1` declares `Public I As Integer`, `Public N As Long`, and `Public Property Get P() As Long`, which returns
+  123456.
+
+Each value's text is longer than its type's size: 123456 has six characters and a Long takes four bytes, and 12345 has
+five where an Integer takes two.
+
+**Every row gave the same answer in native code and p-code.**
+
+| `Len` of | Holding | vb6.exe |
+|---|---|---|
+| `t.X`, `t As TIn`, as in the rows above | 123456 | 4 |
+| `t.Inner.X`, `t As TOut` | 123456 | 4 |
+| `.X` inside `With t`, `t As TIn` | 123456 | 4 |
+| `.Inner.X` inside `With t`, `t As TOut` | 123456 | 4 |
+| `n&`, `n As Long` | 123456 | 4 |
+| `m%`, `m As Integer` | 12345 | 2 |
+| `k.N`, `k As Class1`, as in the rows above | 123456 | **Compile error: "Variable required - can't assign to this expression"** |
+| `k.I`, the Integer field, through `k As Class1` | 12345 | the same compile error |
+| `k.P`, the `Property Get`, through `k As Class1` | 123456 | the same compile error |
+
+The compile error names the line of the `Len` in every row.
+
+**So a nested field, a With-relative field and a type-character read are variables to `Len`, and give the declared
+size.** Through a typed reference a class's public field is never one, whatever its type, and nor is a `Property Get`.
+#6947 had reasoned these answers before the measurement; no row overturned it.
+
+**Not measured here:** `Len` of a `LongLong`. VB6 has no such type, so its row needs VBA 7.
