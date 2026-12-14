@@ -196,8 +196,20 @@ native code and as p-code, and run in session 0: both builds logged every line t
 
 **`Enabled` beside the control's own.** UcE's and UcD's `Extender.Enabled` read **True** in ReadProperties and Show,
 and so did the form's `OwnEnabled1.Enabled` and `OwnEnabledId1.Enabled`. UcX's stayed 438 from inside and from the
-form, as above, and `Extender.Enabled = False` on UcX raised **438**. The procedure ID made no difference to these
-reads.
+form, as above, and `Extender.Enabled = False` on UcX raised **438**.
+
+True is also what `UserControl.Enabled` starts as, so a second project told the two apart. Its `UcF`, and `UcG` with
+the procedure ID, had a `Property Get Enabled` that counted its calls and returned **False**, and a `Property Let` that
+counted its calls and stored nothing. Native code and p-code logged the same:
+
+| In | `Extender.Enabled`, or the form's `.Enabled` | The control's own Get | `Extender.Enabled = True` | The control's own Let |
+|---|---|---|---|---|
+| UcF's and UcG's Show | **False**, no error | ran **once** | no error | ran **once** |
+| `Sub Main`, `CallByName(Form1.F1, "Enabled", VbGet)` and `G1`'s | **False** | ran once | not run | |
+| `Sub Main`, `Form1.F1.Enabled`, early-bound | **False** | ran once | not run | |
+
+So the extender's `Enabled` is the control's own property, read and assigned through it, from inside and from the
+form. The procedure ID made no difference.
 
 **The other members, read in Show, the same for all four controls:**
 

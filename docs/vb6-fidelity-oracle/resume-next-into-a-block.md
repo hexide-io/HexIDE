@@ -626,6 +626,22 @@ appended `x.Name` and `Err` to a log, cleared `Err` and called `Nested x`. From 
 returned with `Err` 92 from its own `Next`: `End Sub` didn't clear it under `On Error Resume Next`. Native code never
 reached this row, having stopped in E11.
 
+**That walk recursed until VB6 ran out of stack.** The guard's `Exit For` raised 92 and didn't leave the loop, so the
+body went on to `Nested x` with `x` Nothing. That call's `For Each` over Nothing ran its body once (Y2), and called
+`Nested` with Nothing again. A second run, the same walk counting its depth, logged (p-code):
+
+| | |
+|---|---|
+| calls to `Nested` | 9,574 |
+| the deepest | 3,192 |
+| `Err` 28, "Out of stack space", right after a call | **3 times**, first at depth 3,192 |
+| time | 0.55 seconds |
+| visits, and `Err` at the end | as above; 92 |
+
+So each of the three controls started a chain that ended in 28 at the call, which `Resume Next` stepped over, and the
+chain then unwound through each frame's `Next`. The depth is what this procedure's frames fit in VB6's stack, not a
+count VB6 enforces. Native code didn't return within 120 seconds.
+
 **What it shows:**
 - **Every single control measured, intrinsic or OCX, and `Screen`, `App` and a StdFont, raise 438 at `For Each`.**
   A form and a collection walk.

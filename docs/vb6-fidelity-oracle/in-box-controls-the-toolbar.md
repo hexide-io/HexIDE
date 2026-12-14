@@ -436,8 +436,22 @@ button added as `AB` gave 360, as adding it did. Each Caption read back with its
 **What it shows.** In session 0's 8-point font a tab added 3 pixels, the same as a space: `A` vbTab `B` was 24
 pixels, as `A B` was, and two tabs added 6. That is the width #6886 found for the glyph a tab maps to in MS Sans Serif
 8.25, so these rows fit a tab measured as its glyph, and not the fixed 8 pixels the desktop rows gave. The desktop's 8
-would then be the glyph's width in Segoe UI 9. **That is inferred from the fit, not measured:** neither Segoe UI 9's
-tab glyph nor the session 0 font's name was read.
+would then be the glyph's width in Segoe UI 9.
+
+**The glyphs, measured with GDI on the host** (Windows Server 2025, 96 dpi, 2026-12-14, not the oracle VM). Each font
+was created at its point size, the tab mapped to a glyph with `GetGlyphIndicesW`, and that glyph measured with
+`GetTextExtentPointI`. 32-bit and 64-bit processes gave the same widths:
+
+| Font | The tab's glyph | A space | `AB` |
+|---|---|---|---|
+| Segoe UI 9 | **8** | 3 | 15 |
+| MS Sans Serif 8 and 8.25 | **3** | 3 | 14 |
+| Tahoma 8 and 8.25 | 11 | 3 | 13 |
+| Arial 9.75 | 10 | 4 | 18 |
+
+Segoe UI 9's 8 is the desktop rows' 8. In MS Sans Serif 8 a tab and a space are both 3, as in the rows above, and `AB`
+is 14, so `AB` is 21 pixels and takes the minimum. Tahoma 8 would have made `A` vbTab `B` 31. So session 0's caption
+font fits MS Sans Serif 8, which is inferred from these widths: its name wasn't read.
 
 **Not measured:** a line break in this font, and a tab with an ampersand.
 
