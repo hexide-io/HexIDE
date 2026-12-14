@@ -672,6 +672,8 @@
     "Str.Options.Shell.Buttons.Cancel": "Batal",
     "Str.Options.Environment.WhenStarts.Header": "Saat HexIDE dimulai",
     "Str.Options.Environment.WhenStarts.PromptForProject": "Tanya proyek",
+    "Str.Options.Environment.WhenStarts.StartAutomation": "Mulai otomasi, agar agen dapat mengendalikan IDE",
+    "Str.Options.Environment.WhenStarts.StartAutomationRisk": "Berlaku pada mulai berikutnya. Program apa pun yang berjalan sebagai Anda dapat mengaktifkannya untuk mulai berikutnya.",
     "Str.Options.Theme.GroupHeader": "Tema IDE",
     "Str.Theme.HighContrastLight": "Kontras tinggi terang",
     "Str.Theme.HighContrastDark": "Kontras tinggi gelap",

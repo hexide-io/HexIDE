@@ -126,3 +126,58 @@ One project. Each row sets its target to `"keep"`, clears `Err`, runs the statem
   argument, or is missing, early-bound;
 - `Set c(1) = obj` through `SetOnly`;
 - a default reached with more than one argument.
+
+### Arguments given to a built-in object (2026-12-14, #4906)
+
+**The question.** `o(1)` and `o(1) = 5`, where `o` holds a built-in object rather than a project class: a `StdFont`, a
+form, a control that isn't in a control array, `App`, `Screen`, `Err` or `Clipboard`. A `Collection` is the
+cross-check, since its default `Item` takes the argument.
+
+**The probe.** vb6.exe 6.00.9782 with MSVBVM60 6.00.9848, `/make` native and p-code, run in the oracle guest on an
+en-GB machine. **The two builds logged the same lines in every row.**
+- **Late-bound:** one project.
+  - `o` is `As Object` and `v` is a Variant holding the same object.
+  - Each row sets them, then runs `x = o(1)`, `o(1) = 5`, `x = v(1)` and `v(1) = 5`, each under
+    `On Error Resume Next`, logging `Err.Number`.
+  - `Form1` is loaded, and holds one TextBox, `Text1`.
+- **Early-bound:** one project per statement, because a compile error stops the build.
+
+| `o` and `v` hold | `x = o(1)` | `o(1) = 5` | `x = v(1)` | `v(1) = 5` |
+|---|---|---|---|---|
+| `New StdFont` | runs: "MS Sans Serif" | **451** | runs: "MS Sans Serif" | **450** |
+| `Form1` | **9** | **9** | **9** | **9** |
+| `Form1.Text1` | **344**, "Must specify index for object array" | **344** | **344** | **344** |
+| `App` | **438** | **438** | **438** | **438** |
+| `Screen` | **438** | **438** | **438** | **438** |
+| `Err` | **451** | **451** | **451** | **451** |
+| `Clipboard` | **438** | **438** | **438** | **438** |
+| `New Collection`, holding 5 | runs: 5 | **451** | runs: 5 | **438** |
+
+| Early-bound statement | vb6.exe |
+|---|---|
+| `Dim f As New StdFont`, then `x = f(1)` | **runs:** `x` is "MS Sans Serif" |
+| `Dim f As New StdFont`, then `f(1) = 5` | **451** at run time |
+| `x = Form1.Text1(1)` | compile error **"Wrong number of arguments or invalid property assignment"** |
+| `Form1.Text1(1) = 5` | compile error **"Can't assign to read-only property"** |
+| `x = App(1)` | **438** at run time |
+
+**What the rows suggest.** This is reasoned from each object's default member, not measured as a rule.
+- `App`, `Screen` and `Clipboard` have none, and give 438.
+- `Err`'s default, `Number`, takes no argument, and gives 451.
+- A form's argument reaches its `Controls`, where 1 is out of range with one control, and gives 9.
+- The TextBox is 344, as the `As Object` Type field holding it was in #4925's rows.
+- **`StdFont` resisted:** a read with an argument gives the font's `Name`, early- and late-bound alike, and nothing in
+  these rows shows what the argument did.
+
+**In HexIDE** (`upstream/main` `01e6fc9a1`):
+- **The Collection row matches.**
+- **`Form1` gives 438** in all four columns, where vb6.exe gives 9.
+- **The other late-bound rows stop the program** with the compile error "Sub or Function not defined (o)". That's
+  `StdFont`, the TextBox, `App`, `Screen`, `Err` and `Clipboard`.
+- **Early-bound:**
+  - `x = f(1)` stops with "Sub or Function not defined (f)", and `x = App(1)` with "Sub or Function not defined (App)";
+  - `f(1) = 5` is the compile error "Expected array";
+  - `x = Form1.Text1(1)` refuses, citing #1435;
+  - `Form1.Text1(1) = 5` refuses as "not supported", with no issue named.
+- So none of these reaches #4906's refusal "Arguments on a class without a default member are unmeasured", which
+  they were written to find.

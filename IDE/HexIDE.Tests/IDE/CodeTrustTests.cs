@@ -251,12 +251,14 @@ public class CodeTrustTests : IDisposable
 
     // --- What a start does while it waits ---
 
-    private (ProjectRunnerService Runner, StandInRunEngine Engine, IDebugGate Debugger, ProjectDefinition Project) Runner()
+    private (ProjectRunnerService Runner, StandInRunEngine Engine, IDebugGate Debugger, ProjectDefinition Project) Runner(
+        params ProjectDefinition[] alsoLoaded)
     {
         var project = Project("Module1.bas");
         markedNow.Add(Path.Combine(directory, "Module1.bas"));
         var projects = Substitute.For<IProjectManager>();
         projects.StartupProject.Returns(project);
+        projects.LoadedProjects.Returns(new List<ProjectDefinition> { project }.Concat(alsoLoaded).ToList());
         var engine = new StandInRunEngine();
         var debugger = Substitute.For<IDebugGate>();
         var runner = new ProjectRunnerService(Substitute.For<IEventBus>(), projects, localization, debugger,
@@ -315,14 +317,55 @@ public class CodeTrustTests : IDisposable
     public async Task A_downloaded_launch_file_is_asked_about_and_an_unmarked_one_is_not()
     {
         var (runner, _, _, _) = Runner();
+        markedNow.Remove(Path.Combine(directory, "Module1.bas"));
         var launch = File("launch.json");
         var local = File("local.json");
         markedNow.Add(launch);
         answer.SetResult(MessageBoxResult.No);
 
-        (await runner.MayRunFileAsync(launch)).Should().BeFalse();
-        (await runner.MayRunFileAsync(local)).Should().BeTrue();
+        (await runner.MayStartExternalSessionAsync(launch)).Should().BeFalse();
+        (await runner.MayStartExternalSessionAsync(local)).Should().BeTrue();
         asked.Should().HaveCount(1);
+    }
+
+    // An external session's program is usually a backend running the loaded project's code, so a launch file of this
+    // computer's own still asks about the loaded projects' downloaded code, as F5 and an add-in's launch do (#6987).
+    [AvaloniaFact]
+    public async Task A_local_launch_file_asks_about_the_loaded_projects_downloaded_code_and_a_Yes_holds_for_F5()
+    {
+        var (runner, engine, _, _) = Runner();
+        var launch = File("launch.json");
+
+        var starting = runner.MayStartExternalSessionAsync(launch);
+        runner.AskingToRun!.Select(file => Path.GetFileName(file.Path)).Should().Equal("Module1.bas");
+        answer.SetResult(MessageBoxResult.No);
+        (await starting).Should().BeFalse();
+
+        answer = new TaskCompletionSource<MessageBoxResult>();
+        starting = runner.MayStartExternalSessionAsync(launch);
+        answer.SetResult(MessageBoxResult.Yes);
+        (await starting).Should().BeTrue();
+
+        runner.RunStartupProject();
+        asked.Should().HaveCount(2, "a No asks again at the next start, and a Yes holds for the session, F5 included");
+        engine.Prepared.Should().Be(1);
+    }
+
+    [AvaloniaFact]
+    public void A_downloaded_launch_file_and_every_loaded_projects_code_are_asked_about_in_one_question()
+    {
+        var other = new ProjectDefinition(VBProjectType.EXE, "Reports") { AbsolutePath = File("Reports.vbp") };
+        other.AddModule(new ModuleDefinition(other, "Module2", ModuleKind.StandardModule) { AbsolutePath = File("Module2.bas") });
+        markedNow.Add(Path.Combine(directory, "Module2.bas"));
+        var (runner, _, _, _) = Runner(other);
+        var launch = File("launch.json");
+        markedNow.Add(launch);
+
+        _ = runner.MayStartExternalSessionAsync(launch);
+        _ = runner.MayStartExternalSessionAsync(launch);
+
+        asked.Should().HaveCount(1, "a start while the question is up doesn't ask a second time");
+        runner.AskingToRun!.Select(file => Path.GetFileName(file.Path)).Should().Equal("launch.json", "Module1.bas", "Module2.bas");
     }
 
     // --- Opening runs nothing ---

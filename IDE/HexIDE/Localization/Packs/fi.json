@@ -638,6 +638,8 @@
     "Str.Options.Shell.Buttons.Cancel": "Peruuta",
     "Str.Options.Environment.WhenStarts.Header": "Kun HexIDE käynnistyy",
     "Str.Options.Environment.WhenStarts.PromptForProject": "Kysy projektia",
+    "Str.Options.Environment.WhenStarts.StartAutomation": "Käynnistä automaatio, jotta agentit voivat ohjata IDE:tä",
+    "Str.Options.Environment.WhenStarts.StartAutomationRisk": "Tulee voimaan seuraavalla käynnistyskerralla. Mikä tahansa sinun tunnuksellasi suoritettava ohjelma voi ottaa tämän käyttöön seuraavaa käynnistystä varten.",
     "Str.Options.Theme.GroupHeader": "IDE:n teema",
     "Str.Theme.HighContrastLight": "Suuri kontrasti vaalea",
     "Str.Theme.HighContrastDark": "Suuri kontrasti tumma",

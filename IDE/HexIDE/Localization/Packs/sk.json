@@ -591,6 +591,8 @@
     "Str.Options.Shell.Buttons.Cancel": "Zrušiť",
     "Str.Options.Environment.WhenStarts.Header": "Pri spustení HexIDE",
     "Str.Options.Environment.WhenStarts.PromptForProject": "Vyžiadať výber projektu",
+    "Str.Options.Environment.WhenStarts.StartAutomation": "Spustiť automatizáciu, aby agenti mohli ovládať IDE",
+    "Str.Options.Environment.WhenStarts.StartAutomationRisk": "Prejaví sa pri ďalšom spustení. Ktorýkoľvek program spustený pod vaším kontom to môže zapnúť pre ďalšie spustenie.",
     "Str.Options.Environment.FileHandling.Header": "Práca so súbormi",
     "Str.Options.Environment.ReloadExternalChanges": "Znova načítať súbory zmenené mimo IDE",
     "Str.Options.Environment.RDCoreWin64OnlySetOnWindows": "Projekty RDCore: nastaviť Win64 iba vo Windows",

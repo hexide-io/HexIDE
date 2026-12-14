@@ -633,6 +633,8 @@
     "Str.Options.Shell.Buttons.Cancel": "Hủy",
     "Str.Options.Environment.WhenStarts.Header": "Khi HexIDE khởi động",
     "Str.Options.Environment.WhenStarts.PromptForProject": "Hỏi về dự án",
+    "Str.Options.Environment.WhenStarts.StartAutomation": "Khởi động tự động hóa để tác nhân có thể điều khiển IDE",
+    "Str.Options.Environment.WhenStarts.StartAutomationRisk": "Có hiệu lực ở lần khởi động tiếp theo. Bất kỳ chương trình nào chạy dưới tài khoản của bạn cũng có thể bật tùy chọn này cho lần khởi động tiếp theo.",
     "Str.Options.Theme.GroupHeader": "Giao diện IDE",
     "Str.Theme.HighContrastLight": "Tương phản cao sáng",
     "Str.Theme.HighContrastDark": "Tương phản cao tối",

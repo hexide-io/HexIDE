@@ -191,10 +191,48 @@ options {
     }
 
     // Keep the existing adjacent-item parse for a bare `!key.Member` in an output list.
-    private static bool WithBangMemberAhead(ParserRuleContext context) =>
-        context.Parent is ImplicitCallStmt_InStmtContext
-            { Parent: LetStmtContext or VsICSContext { Parent: not OutputList_ExpressionContext } }
+    private bool WithBangMemberAhead(ParserRuleContext context) =>
+        context.Parent is ImplicitCallStmt_InStmtContext { Parent: LetStmtContext or VsICSContext }
+        && (context.Parent.Parent is not VsICSContext { Parent: OutputList_ExpressionContext } || BangIndexAndMemberAhead())
         && InsideWith(context);
+
+    private bool IndexedWithBangOutputMemberAhead(ParserRuleContext context) =>
+        context.Parent is VsICSContext { Parent: OutputList_ExpressionContext }
+        && BangIndexAndMemberAhead() && InsideWith(context);
+
+    private bool BangIndexAndMemberAhead()
+    {
+        if (!DictionaryCallAhead(1)) return false;
+        var i = TokenStream.LA(1) == WS ? 3 : 2;
+        if (TokenStream.LA(i) == WS) i++;
+        if (TokenStream.LA(i) == L_SQUARE_BRACKET)
+        {
+            while (TokenStream.LA(i) is not (R_SQUARE_BRACKET or NEWLINE or TokenConstants.EOF)) i++;
+            if (TokenStream.LA(i++) != R_SQUARE_BRACKET) return false;
+        }
+        else
+        {
+            var identifierStarts = Atn.NextTokens(Atn.ruleToStartState[RULE_ambiguousIdentifier]);
+            while (identifierStarts.Contains(TokenStream.LA(i))) i++;
+        }
+        if (TokenStream.LA(i) == WS) i++;
+        if (TokenStream.LA(i) != LPAREN) return false;
+        var depth = 0;
+        do
+        {
+            var token = TokenStream.LA(i++);
+            if (token is NEWLINE or TokenConstants.EOF) return false;
+            if (token == LPAREN) depth++;
+            if (token == RPAREN) depth--;
+        } while (depth > 0);
+        return TokenStream.LA(i) == DOT;
+    }
+
+    private static bool IndexedBangAllowed(ParserRuleContext context) =>
+        context.Parent is ICS_S_VariableOrProcedureCallContext or ICS_S_ProcedureOrArrayCallContext or ICS_S_DictionaryCallContext
+        && context.Parent.Parent is ImplicitCallStmt_InStmtContext { Parent: LetStmtContext or VsICSContext }
+            or ICS_S_MembersCallContext { Parent: ImplicitCallStmt_InStmtContext { Parent: LetStmtContext or VsICSContext } }
+        && (context.Parent is not ICS_S_DictionaryCallContext || InsideWith(context));
 
     // Prefer a complete simple call in SLL, but leave a following member/dictionary selector attached.
     private bool StandaloneCallAhead()
@@ -740,7 +778,8 @@ forEachStmt
 forNextStmt
     : FOR WS (iCS_S_VariableOrProcedureCall typeHint? (WS asTypeClause)? | withForCounter)
         WS? EQ WS? valueStmt WS TO WS valueStmt (WS STEP WS valueStmt)? blockSep (block blockSep)?
-        NEXT ({$ctx.withForCounter() == null}? WS ambiguousIdentifier typeHint?)?
+        NEXT ({$ctx.withForCounter() == null}? WS ambiguousIdentifier typeHint?
+            | {$ctx.withForCounter() != null}? WS iCS_S_MembersCall)?
     ;
 
 withForCounter
@@ -1202,7 +1241,7 @@ iCS_B_MemberProcedureCall
 implicitCallStmt_InStmt
     : {MemberPrintReceiverAhead($ctx) || MemberCallWithIndexedArgumentAhead($ctx) || OutputBareNameAhead(true)}? iCS_S_VariableOrProcedureCall
     | {StandaloneCallAhead()}? iCS_S_ProcedureOrArrayCall
-    | iCS_S_DictionaryCall
+    | {!IndexedWithBangOutputMemberAhead($ctx)}? iCS_S_DictionaryCall
     | iCS_S_MembersCall
     | iCS_S_VariableOrProcedureCall
     | iCS_S_ProcedureOrArrayCall
@@ -1251,6 +1290,8 @@ argCall
 
 dictionaryCallStmt
     : {DictionaryCallAhead(1)}? WS? EXCLAMATIONMARK continuedMemberWhitespace? ambiguousIdentifier typeHint?
+      // #6965 indexes a single bang lookup. A #5875 chain keeps its own final argument list.
+      ({IndexedBangAllowed($ctx)}? WS? LPAREN WS? argsCall WS? RPAREN)?
     ;
 
 continuedMemberWhitespace

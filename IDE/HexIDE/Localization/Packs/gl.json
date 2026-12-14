@@ -629,6 +629,8 @@
     "Str.Options.Shell.Buttons.Cancel": "Cancelar",
     "Str.Options.Environment.WhenStarts.Header": "Ao iniciar HexIDE",
     "Str.Options.Environment.WhenStarts.PromptForProject": "Preguntar polo proxecto",
+    "Str.Options.Environment.WhenStarts.StartAutomation": "Iniciar a automatización, para que os axentes poidan controlar o IDE",
+    "Str.Options.Environment.WhenStarts.StartAutomationRisk": "Aplícase no próximo inicio. Calquera programa que se execute co seu usuario pode activalo para o próximo inicio.",
     "Str.Options.Environment.FileHandling.Header": "Xestión de ficheiros",
     "Str.Options.Environment.ReloadExternalChanges": "Recargar os ficheiros modificados fóra do IDE",
     "Str.Options.Environment.RDCoreWin64OnlySetOnWindows": "Proxectos RDCore: definir Win64 só en Windows",

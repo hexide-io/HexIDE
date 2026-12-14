@@ -629,6 +629,8 @@
     "Str.Options.Shell.Buttons.Cancel": "Cancel·la",
     "Str.Options.Environment.WhenStarts.Header": "Quan s'inicia HexIDE",
     "Str.Options.Environment.WhenStarts.PromptForProject": "Demana un projecte",
+    "Str.Options.Environment.WhenStarts.StartAutomation": "Inicia l'automatització, perquè els agents puguin controlar l'IDE",
+    "Str.Options.Environment.WhenStarts.StartAutomationRisk": "S'aplica en el proper inici. Qualsevol programa que s'executi amb el vostre usuari pot activar-ho per al proper inici.",
     "Str.Options.Environment.FileHandling.Header": "Gestió de fitxers",
     "Str.Options.Environment.ReloadExternalChanges": "Torna a carregar els fitxers modificats fora de l'IDE",
     "Str.Options.Environment.RDCoreWin64OnlySetOnWindows": "Projectes RDCore: defineix Win64 només al Windows",

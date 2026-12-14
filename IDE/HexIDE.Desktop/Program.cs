@@ -201,19 +201,20 @@ sealed partial class Program
             return true;
         }
 
+        // In every build: --session names the automation pipe that --automation claims (#6844).
+        if (ServerOptions.SessionMissing)
+        {
+            write(StartupMessage("Str.Startup.SessionMissing",
+                "--session", HexIDE.IDE.Distribution.DisplayName) + Environment.NewLine);
+            Environment.ExitCode = 2;
+            return true;
+        }
+
 #if DEBUG
         if (ServerOptions.ServerPortInvalid is { } badPort)
         {
             write(StartupMessage("Str.Startup.ServerPortInvalid",
                 "--server-port", 1, 65535, badPort, HexIDE.IDE.Distribution.DisplayName) + Environment.NewLine);
-            Environment.ExitCode = 2;
-            return true;
-        }
-
-        if (ServerOptions.SessionMissing)
-        {
-            write(StartupMessage("Str.Startup.SessionMissing",
-                "--session", HexIDE.IDE.Distribution.DisplayName) + Environment.NewLine);
             Environment.ExitCode = 2;
             return true;
         }

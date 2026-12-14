@@ -633,6 +633,8 @@
     "Str.Options.Shell.Buttons.Cancel": "Скасувати",
     "Str.Options.Environment.WhenStarts.Header": "Під час запуску HexIDE",
     "Str.Options.Environment.WhenStarts.PromptForProject": "Запитувати про проєкт",
+    "Str.Options.Environment.WhenStarts.StartAutomation": "Запускати автоматизацію, щоб агенти могли керувати IDE",
+    "Str.Options.Environment.WhenStarts.StartAutomationRisk": "Набирає чинності під час наступного запуску. Будь-яка програма, запущена від вашого імені, може ввімкнути це для наступного запуску.",
     "Str.Options.Theme.GroupHeader": "Тема IDE",
     "Str.Theme.HighContrastLight": "Висока контрастність — світла",
     "Str.Theme.HighContrastDark": "Висока контрастність — темна",

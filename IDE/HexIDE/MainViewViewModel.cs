@@ -2659,8 +2659,9 @@ public partial class MainViewViewModel : ObservableObject
             FileTypeFilter = [new Avalonia.Platform.Storage.FilePickerFileType("JSON") { Patterns = ["*.json"] }],
         });
         if (paths?.FirstOrDefault() is not { } file || projectRunnerService.IsRunning) return;
-        // A launch file names the program it starts, so a downloaded one is asked about as a downloaded project is (#1121).
-        if (!await projectRunnerService.MayRunFileAsync(file))
+        // A launch file names the program it starts, usually a backend running the loaded project's code, so the launch
+        // file and the loaded projects' code are asked about as F5 asks (#1121, #6987).
+        if (!await projectRunnerService.MayStartExternalSessionAsync(file))
             return;
         OpenImmediateTool();
         await ExternalDebugger.StartAsync(file);
@@ -2838,15 +2839,17 @@ public partial class MainViewViewModel : ObservableObject
 
     private bool TryOpenAlreadyCarried(ProjectDefinition project, string path)
     {
+        var share = HexIDE.IO.LocalPath.ShareOf(project.AbsolutePath is { } own
+            ? Path.GetDirectoryName(HexIDE.IO.LocalPath.FullPath(own)) : null);
         foreach (var form in project.Forms)
-            if (SamePath(form.AbsolutePath, path))
+            if (SamePath(form.AbsolutePath, path, share))
             {
                 editorService.EditForm(form);
                 return true;
             }
 
         foreach (var module in project.Modules)
-            if (SamePath(module.AbsolutePath, path))
+            if (SamePath(module.AbsolutePath, path, share))
             {
                 if (module.FormPart is { } formPart) editorService.EditForm(formPart);
                 else editorService.EditCode(module);
@@ -2854,7 +2857,7 @@ public partial class MainViewViewModel : ObservableObject
             }
 
         foreach (var document in project.RelatedDocuments)
-            if (SamePath(document.AbsolutePath, path))
+            if (SamePath(document.AbsolutePath, path, share))
             {
                 editorService.EditRelatedDocument(document);
                 return true;
@@ -2868,11 +2871,16 @@ public partial class MainViewViewModel : ObservableObject
     /// <c>LspDocumentUri</c> applies to <c>file:</c> URIs — the filesystem decides this, not the IDE, and
     /// assuming either answer everywhere is how a file gets carried twice or refused wrongly.
     /// </summary>
-    private static bool SamePath(string? carried, string picked) =>
+    /// <remarks>
+    /// Made full by their text, with short names expanded only where the walk keeps a path on this computer or the project's
+    /// share (<see cref="HexIDE.IO.LocalPath.Comparable"/>). Every carried member is compared on every Add File, and a member's
+    /// folder can have become a link to another computer since its project loaded, which GetFullPath reads through (#6908).
+    /// </remarks>
+    internal static bool SamePath(string? carried, string picked, string? share) =>
         carried != null
      && string.Equals(
-            Path.GetFullPath(carried),
-            Path.GetFullPath(picked),
+            HexIDE.IO.LocalPath.Comparable(carried, share),
+            HexIDE.IO.LocalPath.Comparable(picked, share),
             OperatingSystem.IsWindows() ? StringComparison.OrdinalIgnoreCase : StringComparison.Ordinal);
 
     private T? FindDock<T>(Func<T, bool> action) where T : class, IDockable => FindDock<T>(Layout, action);
