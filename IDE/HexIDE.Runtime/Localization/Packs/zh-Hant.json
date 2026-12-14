@@ -137,6 +137,7 @@
     "Str.MakeProject.Browser": "無法在瀏覽器中產生程式。請使用桌面版 HexIDE。",
     "Str.MakeProject.UnsupportedPlatform": "此作業系統不支援產生程式。請在 Windows、macOS 或 Linux 上使用 HexIDE。",
     "Str.MakeProject.RuntimeNotFound": "若要產生程式，請先建置獨立執行階段。在 {0} 中找不到：{1}。建置方法請參閱 README 中的「Making a program」一節。",
+    "Str.MakeProject.ProgramIsArchive": "無法產生 {0}：程式的專案會以 .dll 副檔名寫入同一個資料夾，而此程式的名稱也以 .dll 結尾。請選擇使用其他副檔名的名稱，例如 .exe。",
     "Str.MakeProject.Failed": "程式未產生。發生錯誤：\n{0}",
     "Str.PropDesc.ImageWidth": "影像的寬度。",
     "Str.PropDesc.ImageHeight": "影像的高度。",

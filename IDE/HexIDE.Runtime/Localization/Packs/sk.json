@@ -121,6 +121,7 @@
     "Str.MakeProject.Browser": "Zostavenie programu nie je dostupné v prehliadači. Použite počítačovú verziu HexIDE.",
     "Str.MakeProject.UnsupportedPlatform": "Zostavenie programu nie je podporované v tomto operačnom systéme. Použite HexIDE vo Windows, macOS alebo Linuxe.",
     "Str.MakeProject.RuntimeNotFound": "Ak chcete zostaviť program, najprv zostavte samostatné behové prostredie. HexIDE hľadalo v {0} a nenašlo {1}. Postup opisuje časť „Making a program“ v README.",
+    "Str.MakeProject.ProgramIsArchive": "{0} sa nedá zostaviť: projekt programu sa ukladá vedľa programu s príponou .dll a názov tohto programu sa končí príponou .dll. Vyberte názov s inou príponou, napríklad .exe.",
     "Str.MakeProject.Failed": "Program nebol zostavený. Vyskytla sa chyba:\n{0}",
     "Str.ProjectLoad.ModuleFailed": "Nepodarilo sa načítať modul {0}: {1}",
     "Str.ProjectLoad.NotARegularFile": "{0} nebol otvorený, pretože nejde o bežný súbor: je to zariadenie, rúra alebo podobný objekt.",

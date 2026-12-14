@@ -1279,6 +1279,17 @@ The Basic provider SHALL give that answer for ActiveX DLL and ActiveX control pr
 - **WHEN** both projects are selected in Make Project Group
 - **THEN** Make reports the library as not made before choosing a path for it and continues to make the executable
 
+### Requirement: A made program SHALL have a path distinct from its archive
+
+The Basic provider's maker SHALL refuse an output path that matches its derived `.dll` archive path,
+ignoring case on every host, before checking for the standalone runner. The IDE SHALL report the
+path in a localized message and write neither output ([#6973](https://github.com/hexide-io/HexIDE/issues/6973)).
+
+#### Scenario: The output path would also be the project archive
+- **WHEN** the File > Make picker selects `Foo.dll` or Make Project Group's default options resolve to `Foo.DLL`
+- **THEN** Make names the conflicting path and asks for a different extension
+- **AND** any existing file at that path is preserved
+
 ### Requirement: Interpreter archive replacement consent
 
 Interpreter Make SHALL ask before replacing an existing derived `.dll` project archive, naming that

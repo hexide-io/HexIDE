@@ -137,6 +137,7 @@
     "Str.MakeProject.Browser": "V prohlížeči nelze vytvořit program. Použijte desktopovou verzi HexIDE.",
     "Str.MakeProject.UnsupportedPlatform": "Vytváření programu není v tomto operačním systému podporováno. Použijte HexIDE ve Windows, macOS nebo Linuxu.",
     "Str.MakeProject.RuntimeNotFound": "Chcete-li vytvořit program, nejprve sestavte samostatné běhové prostředí. Ve složce {0} nebylo nalezeno: {1}. Postup popisuje oddíl „Making a program“ v souboru README.",
+    "Str.MakeProject.ProgramIsArchive": "{0} nelze vytvořit: projekt programu se ukládá vedle něj s příponou .dll a název tohoto programu končí na .dll. Zvolte název s jinou příponou, například .exe.",
     "Str.MakeProject.Failed": "Program nebyl vytvořen. Došlo k chybě:\n{0}",
     "Str.PropDesc.ImageWidth": "Šířka obrázků.",
     "Str.PropDesc.ImageHeight": "Výška obrázků.",

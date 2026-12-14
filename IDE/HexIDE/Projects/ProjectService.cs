@@ -2377,6 +2377,9 @@ public partial class ProjectService : IProjectService
                     $"the standalone runner, {unavailable.Runner}, isn't in {unavailable.Folder}, so nothing was written to {exePath}, "
                     + "which the save dialog gave",
                     string.Format(localization.GetString("Str.MakeProject.RuntimeNotFound"), unavailable.Folder, unavailable.Runner)),
+                MakeRefusalReason.ProgramIsArchive => (
+                    $"{exePath} would be its own archive, so nothing was written",
+                    string.Format(localization.GetString("Str.MakeProject.ProgramIsArchive"), exePath)),
                 _ => (HexIDE.IDE.Distribution.DisplayName + " has no standalone runner for this platform, so nothing was written",
                     localization.GetString("Str.MakeProject.UnsupportedPlatform")),
             };

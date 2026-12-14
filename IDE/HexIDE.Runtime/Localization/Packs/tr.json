@@ -137,6 +137,7 @@
     "Str.MakeProject.Browser": "Tarayıcıda program oluşturulamaz. HexIDE uygulamasının masaüstü sürümünü kullanın.",
     "Str.MakeProject.UnsupportedPlatform": "Bu işletim sisteminde program oluşturma desteklenmiyor. HexIDE uygulamasını Windows, macOS veya Linux üzerinde kullanın.",
     "Str.MakeProject.RuntimeNotFound": "Program oluşturmak için önce bağımsız çalışma zamanını derleyin. {0} içinde bulunamadı: {1}. Nasıl yapılacağı README dosyasının \"Making a program\" bölümünde anlatılır.",
+    "Str.MakeProject.ProgramIsArchive": "{0} oluşturulamıyor: Programın projesi, programın yanına .dll uzantısıyla yazılır ve bu programın adı .dll ile bitiyor. .exe gibi başka bir uzantısı olan bir ad seçin.",
     "Str.MakeProject.Failed": "Program oluşturulamadı. Bir hata oluştu:\n{0}",
     "Str.PropDesc.ImageWidth": "Görüntülerin genişliği.",
     "Str.PropDesc.ImageHeight": "Görüntülerin yüksekliği.",

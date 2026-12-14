@@ -121,6 +121,7 @@
     "Str.MakeProject.Browser": "Böngészőben nem érhető el programkészítés. Használja a HexIDE asztali verzióját.",
     "Str.MakeProject.UnsupportedPlatform": "Ezen az operációs rendszeren a programkészítés nem támogatott. Használja a HexIDE-t Windowson, macOS-en vagy Linuxon.",
     "Str.MakeProject.RuntimeNotFound": "Programkészítéshez először fordítsa le az önálló futtatókörnyezetet. A HexIDE itt keresett: {0}, de nem találta ezt: {1}. A README „Making a program” része írja le a teendőket.",
+    "Str.MakeProject.ProgramIsArchive": "A(z) {0} nem készíthető el: a program projektje a program mellé kerül .dll kiterjesztéssel, és ennek a programnak a neve is .dll végződésű. Válasszon más kiterjesztésű nevet, például .exe végűt.",
     "Str.MakeProject.Failed": "A program nem készült el. Hiba történt:\n{0}",
     "Str.ProjectLoad.ModuleFailed": "A(z) {0} modul betöltése sikertelen: {1}",
     "Str.ProjectLoad.NotARegularFile": "A(z) {0} nem lett megnyitva, mert nem közönséges fájl: eszköz, csővezeték vagy hasonló objektum.",

@@ -50,6 +50,11 @@ internal sealed class Vb6ProjectMaker(IProjectToolchain? toolchain = null) : IPr
 
     public MakeRefusal? Unavailable(string program)
     {
+        // The archive path changes only the extension, so comparing the paths catches a program named with .dll.
+        // Ignore case on every host for case-insensitive file systems, even where Linux could write both names.
+        if (string.Equals(MadeProgramLaunch.ArchiveOf(program), program, StringComparison.OrdinalIgnoreCase))
+            return new MakeRefusal(MakeRefusalReason.ProgramIsArchive);
+
         if (StandaloneRunnerName() is not { } runnerName)
             return new MakeRefusal(MakeRefusalReason.UnsupportedPlatform);
 

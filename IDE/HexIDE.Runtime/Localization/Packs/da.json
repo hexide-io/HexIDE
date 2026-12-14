@@ -137,6 +137,7 @@
     "Str.MakeProject.Browser": "Det er ikke muligt at bygge et program i en browser. Brug desktopversionen af HexIDE.",
     "Str.MakeProject.UnsupportedPlatform": "Det understøttes ikke at bygge et program på dette operativsystem. Brug HexIDE på Windows, macOS eller Linux.",
     "Str.MakeProject.RuntimeNotFound": "For at bygge et program skal du først bygge det selvstændige kørselsmiljø. HexIDE søgte i {0} og fandt ikke {1}. Afsnittet \"Making a program\" i README forklarer hvordan.",
+    "Str.MakeProject.ProgramIsArchive": "{0} kan ikke bygges: Programmets projekt gemmes ved siden af programmet med filtypenavnet .dll, og programmets eget navn ender på .dll. Vælg et navn med et andet filtypenavn, f.eks. .exe.",
     "Str.MakeProject.Failed": "Programmet blev ikke bygget. Der opstod en fejl:\n{0}",
     "Str.PropDesc.ImageWidth": "Billedernes bredde.",
     "Str.PropDesc.ImageHeight": "Billedernes højde.",
