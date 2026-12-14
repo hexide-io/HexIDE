@@ -151,6 +151,37 @@ public class ServerSettingsRedactionTests : IAsyncDisposable
             "without a redactor the body is the bytes that crossed the wire");
     }
 
+    [Fact]
+    public async Task A_body_that_has_outlived_its_envelope_is_withheld_from_a_redacted_fetch()
+    {
+        // The ring drops envelopes by count and the store drops bodies by size, so a small body can stay after its
+        // envelope has gone. Then nothing says whether it carries settings, and the text rule alone would let the
+        // value through.
+        _log = new ConversationLog(new CaptureLimits(EnvelopeEntries: 100, PrologueEntries: 0));
+        _log.Arm(Connection, true);
+        Record(ConversationDirection.Sent, ConversationEntryKind.Notification, "workspace/didChangeConfiguration", "",
+            """{"jsonrpc":"2.0","method":"workspace/didChangeConfiguration","params":{"settings":{"apiKey":"@S@"}}}"""
+                .Replace("@S@", Setting));
+        await _log.DrainAsync();
+        var carrier = _log.Snapshot(Connection).Single().Sequence;
+
+        for (var i = 0; i < 100; i++)
+            Record(ConversationDirection.Sent, ConversationEntryKind.Notification, "noise", "",
+                """{"jsonrpc":"2.0","method":"noise"}""");
+        await _log.DrainAsync();
+
+        _log.Snapshot(Connection).Should().NotContain(e => e.Sequence == carrier, "its envelope has aged out");
+        (await CaptureQueries.FetchAsync(_log, Connection, carrier))!.Head.Should().Contain(Setting,
+            "the body is still held, so without a redactor it comes back as sent");
+
+        var redacted = await CaptureQueries.FetchAsync(_log, Connection, carrier, Redactor());
+
+        redacted!.Head.Should().NotContain(Setting).And.Contain("withheld");
+        redacted.Tail.Should().BeNull();
+        (await CaptureQueries.FetchAsync(_log, Connection, carrier, Redactor(pseudonymise: false)))!.Head
+            .Should().Contain(Setting, "a redactor that doesn't pseudonymise changes nothing");
+    }
+
     // ── The redactor itself ──────────────────────────────────────────────────
 
     [Fact]
