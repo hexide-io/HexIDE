@@ -571,6 +571,7 @@ VB	Shape	Visible	Property	Property Visible	-
 VB	Shape	Tag	Property	Property Tag	-
 VB	TextBox	Text	Property	Property Text	-
 VB	TextBox	Enabled	Property	Property Enabled	-
+VB	TextBox	MultiLine	Property	Property MultiLine	-
 VB	TextBox	Appearance	Property	Property Appearance	-
 VB	TextBox	BackColor	Property	Property BackColor	-
 VB	TextBox	ForeColor	Property	Property ForeColor	-
