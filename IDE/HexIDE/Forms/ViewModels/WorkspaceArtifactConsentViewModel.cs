@@ -9,7 +9,7 @@ using HexIDE.Lsp;
 namespace HexIDE.Forms.ViewModels;
 
 public partial class WorkspaceArtifactConsentViewModel(string server, string path, ILocalizationService localization)
-    : ObservableObject, IDialog
+    : ObservableObject, IDialog, ISecurityPrompt
 {
     public string Title => localization.GetString("Str.LspArtifact.Title");
     public string Message => string.Format(localization.GetString("Str.LspArtifact.Prompt"), server, Path.GetFileName(path));

@@ -18,7 +18,7 @@ public partial class EnvironmentGeneralPageViewModel : ObservableObject, IOption
     public string Title => "General";
 
     [ObservableProperty] private bool _promptForProjectOnStartup;
-    [ObservableProperty] private bool _startAutomation;
+    [ObservableProperty] [property: SecurityGrant(true)] private bool _startAutomation;
     [ObservableProperty] private bool _rDCoreWin64OnlySetOnWindows;
     [ObservableProperty] private bool _reloadFilesChangedOutsideIde;
 

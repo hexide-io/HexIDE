@@ -8,7 +8,7 @@ namespace HexIDE.Forms.ViewModels;
 
 internal sealed partial class LanguageServerLaunchViewModel(
     string serverId, string serverName, string command, ILocalizationService localization)
-    : ObservableObject, IDialog
+    : ObservableObject, IDialog, ISecurityPrompt
 {
     public string Title => localization.GetString("Str.Tool.LanguageServers.Trial.ConfirmTitle");
     public string Prompt => localization.GetString("Str.Tool.LanguageServers.Trial.ConfirmPrompt");

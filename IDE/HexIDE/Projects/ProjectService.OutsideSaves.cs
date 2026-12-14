@@ -262,7 +262,7 @@ public partial class ProjectService
                 string.Join(", ", projects.Select(project => Shown(Path.GetFileName(project)))),
                 string.Join(", ", projects.Select(project => Shown(Path.GetDirectoryName(project) ?? ""))), shown),
             HexIDE.IDE.Distribution.DisplayName, MessageBoxButtons.YesNo, MessageBoxIcon.Warning,
-            layout: MessageBoxLayout.SecondButtonDefault);
+            layout: MessageBoxLayout.SecondButtonDefault | MessageBoxLayout.SecurityPrompt);
         return answer == MessageBoxResult.Yes;
     }
 
