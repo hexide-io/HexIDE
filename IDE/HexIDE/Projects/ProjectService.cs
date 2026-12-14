@@ -2033,7 +2033,7 @@ public partial class ProjectService : IProjectService
             RecordRead(companionPath, companion);
         }
 
-        var fresh = reader.ReadForm(project, source, companion, errorSink);
+        var fresh = reader.ReadForm(project, source, companion, sourceEncoding, byteForByte, errorSink);
         if (fresh is null)
             return false;
 
@@ -2074,7 +2074,7 @@ public partial class ProjectService : IProjectService
             var companion = await ReadCompanion(path, reader, ChosenFilesDirectory(module.Owner));
             if (companion is { } readCompanion)
                 RecordRead(readCompanion.Path, readCompanion.Bytes);
-            var fresh = reader.ReadDesignerPart(module, source, companion?.Bytes, errorSink);
+            var fresh = reader.ReadDesignerPart(module, source, companion?.Bytes, sourceEncoding, byteForByte, errorSink);
             if (fresh != null)
             {
                 // StripHeader above is a no-op for these kinds, so Code still holds the whole file.
@@ -2785,7 +2785,7 @@ public partial class ProjectService : IProjectService
         // Form text before companion: the .frm's cited offsets partition the .frx.
         var reader = FormFormatOf(project);
         var companion = await ReadCompanion(absolutePath, reader, ChosenFilesDirectory(project));
-        var form = reader.ReadForm(project, source, companion?.Bytes, new DeserializeErrorSink(localization));
+        var form = reader.ReadForm(project, source, companion?.Bytes, sourceEncoding, byteForByte, new DeserializeErrorSink(localization));
         if (form == null)
             return Adopted<FormDefinition>.Unreadable();
 
@@ -2840,7 +2840,7 @@ public partial class ProjectService : IProjectService
             var companion = await ReadCompanion(absolutePath, reader, ChosenFilesDirectory(project));
             if (companion is { } readCompanion)
                 RecordRead(readCompanion.Path, readCompanion.Bytes);
-            var formPart = reader.ReadDesignerPart(project, source, companion?.Bytes, new DeserializeErrorSink(localization));
+            var formPart = reader.ReadDesignerPart(project, source, companion?.Bytes, sourceEncoding, byteForByte, new DeserializeErrorSink(localization));
             if (formPart != null)
             {
                 formPart.AbsolutePath = absolutePath;

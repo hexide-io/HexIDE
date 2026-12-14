@@ -88,6 +88,7 @@ A test that reaches the provider only at run time, through the application's com
 | `Projects/ArchiveProjectOpenTests.cs` | split |
 | `Projects/ClassModuleSaveFidelityTests.cs` | split |
 | `Projects/CompanionBinaryPreservationTests.cs` | split |
+| `Projects/CompanionTextReadTests.cs` | split |
 | `Projects/ConflictingFormNamesTests.cs` | split |
 | `Projects/ContributedFormTests.cs` | split |
 | `Projects/ContributedProjectFileTests.cs` | split |
