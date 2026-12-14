@@ -44,7 +44,7 @@ namespace HexIDE.Automation;
 /// automation label. Paths emitted by <see cref="Dump"/>/<see cref="Inspect"/> round-trip through
 /// <see cref="Resolve"/>.
 /// </summary>
-public static class UiAutomationDriver
+public static partial class UiAutomationDriver
 {
     // ── discovery ─────────────────────────────────────────────────────────────────────────────────
 
@@ -713,6 +713,10 @@ public static class UiAutomationDriver
                                ? $" Make it show first, as a person would: 'toggle' the Button in '{category}', which holds it"
                                : " Make it show first; invoke_command and set_property act on "
                              + "its view model and still work"));
+
+        // A security prompt's answer and a grant's widening are the person's, whichever verb is asked (#6996).
+        if (SecurityRefusal(control, norm, value) is { } security)
+            return Err(security);
 
         if (norm is not ("invokecommand" or "setproperty")
             && Verbs.FirstOrDefault(v => Normalise(v) == norm) is { } disabledVerb
@@ -3802,6 +3806,8 @@ public static class UiAutomationDriver
         {
             if (Shows(control) is not true and var shows)
                 return new InteractOutcome(false, TypedMechanism, null, NotShowingRefusal(control, "type_text", shows));
+            if (KeySecurityRefusal(control) is { } security)
+                return new InteractOutcome(false, TypedMechanism, null, security);
             if (FindTextSurface(control) is not { } surface)
                 return new InteractOutcome(false, TypedMechanism, null,
                     NoTextSurface(control, keyboard: false));
@@ -4308,6 +4314,8 @@ public static class UiAutomationDriver
         var mechanism = "keyboard"; // No input path has been used yet.
         try
         {
+            if (KeySecurityRefusal(control) is { } security)
+                return new InteractOutcome(false, mechanism, null, security);
             // A chord written as one key, as a person writes it, was refused as an unknown key, which sent the caller to the
             // key names when 'H' was never the problem (#2189). Read it as the key and its modifiers, and say so.
             var asWritten = key.Trim();

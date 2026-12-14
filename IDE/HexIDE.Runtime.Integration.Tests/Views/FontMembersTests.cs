@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Globalization;
 using System.Linq;
 using System.Threading;
 using Avalonia.Controls;
@@ -53,7 +54,7 @@ public class FontMembersTests
         + "      Width           =   2000\r\n"
         + "   End\r\n";
 
-    private static string Probe(string code, string formFont, string labelFont) =>
+    private static string Probe(string code, string formFont, string labelFont, string? textBoxFont) =>
         "VERSION 5.00\r\n"
         + "Begin VB.Form Form1\r\n"
         + "   Caption         =   \"ftprobe\"\r\n"
@@ -65,7 +66,7 @@ public class FontMembersTests
         + "   ScaleWidth      =   4500\r\n"
         + formFont
         + "   Begin VB.TextBox Text1\r\n"
-        + Font("Arial", "9.75")
+        + (textBoxFont ?? Font("Arial", "9.75"))
         + "      Height          =   495\r\n"
         + "      Left            =   120\r\n"
         + "      TabIndex        =   0\r\n"
@@ -103,10 +104,10 @@ public class FontMembersTests
         + "\r\n";
 
     private static List<string> Run(string code, Action<Dictionary<string, TemplatedControl>>? after = null,
-        string formFont = "", string labelFont = "")
+        string formFont = "", string labelFont = "", string? textBoxFont = null)
     {
         var project = new ProjectDefinition(VBProjectType.EXE, "P");
-        project.AddForm(new FormDeserializer().Deserialize(project, Probe(code, formFont, labelFont), new NullSink())!);
+        project.AddForm(new FormDeserializer().Deserialize(project, Probe(code, formFont, labelFont, textBoxFont), new NullSink())!);
         var printed = new List<string>();
         Action<string> print = printed.Add;
         VBDebugConsole.Output += print;
@@ -230,6 +231,67 @@ public class FontMembersTests
             .Should().Equal("err=0", expected);
     }
 
+    public static TheoryData<string, string> FontNameVariantValues()
+    {
+        var rows = new TheoryData<string, string>();
+        foreach (var value in new[] { "5", "\"5\"", "2.5", "True", "12345678", "#1/2/2003#", "Empty", "\"\"" })
+        {
+            rows.Add("Form1", value);
+            rows.Add("Text1", value);
+        }
+        return rows;
+    }
+
+    // VB6 SP6, native and p-code, measured in https://github.com/hexide-io/HexIDE/issues/6873 (oracle PR #7065).
+    [AvaloniaTheory]
+    [MemberData(nameof(FontNameVariantValues))]
+    public void Object_Font_Name_realizes_the_Variants_text_on_Windows(string target, string value)
+    {
+        if (!OperatingSystem.IsWindows()) throw Xunit.Sdk.SkipException.ForSkip("Requires Windows GDI");
+        RunObjectFontNameWrite(target, $"Dim f As StdFont: Set f = {target}.Font\nv = {value}\nf.Name = v")
+            .Should().Equal("err=0", "Arial|8.25|False|0");
+    }
+
+    [AvaloniaTheory]
+    [InlineData("Form1")]
+    [InlineData("Text1")]
+    public void Object_Font_Name_realizes_a_literal_numbers_text_on_Windows(string target)
+    {
+        if (!OperatingSystem.IsWindows()) throw Xunit.Sdk.SkipException.ForSkip("Requires Windows GDI");
+        RunObjectFontNameWrite(target, $"{target}.Font.Name = 5").Should().Equal("err=0", "Arial|8.25|False|0");
+    }
+
+    [AvaloniaTheory]
+    [InlineData("Form1", "Null")]
+    [InlineData("Text1", "Null")]
+    [InlineData("Form1", "CVErr(5)")]
+    [InlineData("Text1", "CVErr(5)")]
+    public void Object_Font_Name_raises_13_for_Null_or_Error_in_a_Variant(string target, string value)
+    {
+        RunObjectFontNameWrite(target, $"Dim f As StdFont: Set f = {target}.Font\nv = {value}\nf.Name = v")
+            .Should().Equal("err=13", "MS Sans Serif|8.25|False|0");
+    }
+
+    [AvaloniaTheory]
+    [InlineData("Form1")]
+    [InlineData("Text1")]
+    public void Object_Font_Name_raises_13_for_a_literal_Null(string target)
+    {
+        RunObjectFontNameWrite(target, $"{target}.Font.Name = Null")
+            .Should().Equal("err=13", "MS Sans Serif|8.25|False|0");
+    }
+
+    private static List<string> RunObjectFontNameWrite(string target, string assignment)
+    {
+        using var locale = VbLocale.Use(new CultureInfo("en-GB", useUserOverride: false));
+        return Run($"""
+                {assignment}
+                Debug.Print "err=" & Err.Number
+                Debug.Print {target}.Font.Name & "|" & {target}.Font.Size & "|" & {target}.Font.Bold & "|" & {target}.Font.Charset
+
+            """, textBoxFont: "");
+    }
+
     [AvaloniaFact]
     public void Off_Windows_Font_Name_keeps_the_other_members_and_reaches_every_owner()
     {
@@ -264,6 +326,19 @@ public class FontMembersTests
                 Debug.Print Err.Number & " " & Label1.FontName & " " & Label1.FontSize
 
             """).Should().Equal("380 Arial 8.25");
+    }
+
+    [AvaloniaTheory]
+    [InlineData("5", "380")]
+    [InlineData("Null", "94")]
+    public void TextBox_FontName_keeps_its_measured_errors(string value, string error)
+    {
+        // VB6 SP6, native and p-code, measured in https://github.com/hexide-io/HexIDE/issues/6873.
+        Run($"""
+                Text1.FontName = {value}
+                Debug.Print CStr(Err.Number)
+
+            """).Should().Equal(error);
     }
 
     [AvaloniaFact]
@@ -699,16 +774,6 @@ public class FontMembersTests
         Action write = () => ((ICSharpPropertyBag)font.Value!).TrySetProperty(member,
             new Vb6Value(20));
         write.Should().Throw<NotImplementedException>();
-    }
-
-    [AvaloniaFact]
-    public void Non_String_Font_Name_is_still_refused_with_issue_6873()
-    {
-        var control = new VBLabel();
-        AttachedProperties.SetFont(control, VBFont.Default);
-        Action write = () => ControlFont.Get(control).TrySetProperty("Name", new Vb6Value(20));
-        write.Should().Throw<NotImplementedException>().WithMessage("Assigning this value to Font.Name is not implemented (#6873)");
-        AttachedProperties.GetFont(control).Should().Be(VBFont.Default);
     }
 
     [AvaloniaFact]

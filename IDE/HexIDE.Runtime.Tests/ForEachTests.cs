@@ -47,6 +47,57 @@ public class ForEachTests : BaseVBTestFixture
         AssertDebugLog(expected);
     }
 
+    // #7006, p-code rows Y1–Y3: Exit For raises at its own statement after the failed header.
+    [Theory]
+    [InlineData("v", 92L)]
+    [InlineData("w", 424L)]
+    [InlineData("F()", 5L)]
+    public async Task ExitFor_AfterFailedForEachHeader_ResumesAtTheNextStatement(string target, long headerError)
+    {
+        await Run($"""
+            Sub Main()
+                Dim a() As Long, v As Variant, w As Object, x As Variant
+                v = a
+                On Error Resume Next
+                For Each x In {target}
+                    Debug.Print Err.Number
+                    Exit For
+                    Debug.Print Err.Number
+                Next
+                Debug.Print Err.Number
+            End Sub
+
+            Private Function F() As Variant
+                Err.Raise 5
+            End Function
+
+            Main
+            """);
+        AssertDebugLog([new Vb6Value(headerError), new Vb6Value(92L), new Vb6Value(92L)]);
+    }
+
+    // #7006: an inner loop still owns its Exit For, even when the outer For Each failed.
+    [Fact]
+    public async Task ExitFor_InAnInitializedInnerLoop_StillLeavesIt()
+    {
+        await Run("""
+            Dim w As Object, x As Object, y As Variant, i As Long
+            On Error Resume Next
+            For Each x In w
+                For Each y In Array(1, 2)
+                    Debug.Print y
+                    Exit For
+                Next
+                For i = 3 To 4
+                    Debug.Print i
+                    Exit For
+                Next
+                Debug.Print "outer"
+            Next
+            """);
+        AssertDebugLog([1, new Vb6Value(3L), "outer"]);
+    }
+
     [Fact]
     public async Task OneDimensional()
     {

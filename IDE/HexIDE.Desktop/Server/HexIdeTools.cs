@@ -4760,6 +4760,8 @@ internal sealed class HexIdeTools(IdeContext ctx, IHttpContextAccessor? httpCont
             if (paths.Length == 0 || paths.Any(string.IsNullOrWhiteSpace))
                 return Task.FromResult(Refuse("paths must name at least one file, and none of them blank. To answer "
                                               + "as cancelled, omit both path and paths."));
+            if (paths.Select(HexIDE.IDE.ScriptedFileDialogs.ProfileRefusal).FirstOrDefault(r => r is not null) is { } inProfile)
+                return Task.FromResult(Refuse(inProfile + " (#6996)."));
             var many = HexIDE.IDE.ScriptedFileDialogs.AnswerNextWithMany(paths);
             return Task.FromResult(new FileDialogAnsweredResult(
                 true, paths.Length == 1 ? paths[0] : null, HexIDE.IDE.ScriptedFileDialogs.Pending,
@@ -4772,6 +4774,8 @@ internal sealed class HexIdeTools(IdeContext ctx, IHttpContextAccessor? httpCont
                 Paths: paths));
         }
 
+        if (HexIDE.IDE.ScriptedFileDialogs.ProfileRefusal(path) is { } refused)
+            return Task.FromResult(Refuse(refused + " (#6996)."));
         var place = HexIDE.IDE.ScriptedFileDialogs.AnswerNextWith(path);
 
         var cancels = string.IsNullOrWhiteSpace(path);

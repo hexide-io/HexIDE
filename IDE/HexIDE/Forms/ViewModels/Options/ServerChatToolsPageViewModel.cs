@@ -103,7 +103,9 @@ public sealed partial class ServerChatToolsRow(string Id, string Name, string? F
     public string ChoiceName { get; } = ChoiceName;
     public IReadOnlyList<ServerChatToolsChoice> Choices { get; } = Choices;
 
+    // No choice is safe to take in every case, since "as the entry says" can mean on, so automation changes none (#6996).
     [ObservableProperty]
+    [property: SecurityGrant]
     private ServerChatToolsChoice _selected = selected;
 }
 

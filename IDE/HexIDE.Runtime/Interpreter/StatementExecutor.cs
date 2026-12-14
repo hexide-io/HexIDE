@@ -40,6 +40,8 @@ public partial class StatementExecutor : VB6Visitor<Task<ControlFlow>>, Debuggin
     private Dictionary<VB6Parser.ForNextStmtContext, (double Limit, double Step)>? loopState;
     private Dictionary<VB6Parser.ForNextStmtContext, (double Limit, double Step)> forState => loopState ??= new();
 
+    private VB6Parser.ForEachStmtContext? uninitialisedForEach;
+
     // Active On Error mode for this procedure body (and its nested blocks, which share this executor).
     private ErrorMode errorMode = ErrorMode.None;
     private string? handlerLabel;   // target when errorMode == GoToLabel
@@ -1021,7 +1023,18 @@ public partial class StatementExecutor : VB6Visitor<Task<ControlFlow>>, Debuggin
         if (context.EXIT_DO() != null)
             return ControlFlow.ExitDo;
         if (context.EXIT_FOR() != null)
+        {
+            if (uninitialisedForEach is { } failed)
+                for (var owner = context.Parent; owner is not null; owner = owner.Parent)
+                {
+                    // #7006, p-code: the failed For Each has no loop to exit. An inner For owns its own Exit For.
+                    if (ReferenceEquals(owner, failed))
+                        throw new VBRunTimeException(context, VBStandardError.ForLoopNotInitialized);
+                    if (owner is VB6Parser.ForEachStmtContext or VB6Parser.ForNextStmtContext)
+                        break;
+                }
             return ControlFlow.ExitFor;
+        }
         if (context.EXIT_FUNCTION() != null)
             return ControlFlow.ExitFunction;
         if (context.EXIT_PROPERTY() != null)
@@ -1402,6 +1415,9 @@ public partial class StatementExecutor : VB6Visitor<Task<ControlFlow>>, Debuggin
                 VBArray => new VBRunTimeException(context, VBStandardError.ForLoopNotInitialized),
                 VbCollectionEnumerator => new VBRunTimeException(context, VBStandardError.TypeMismatch),
                 null when collection.Type == Vb6Value.ValueType.Object => new VBRunTimeException(context, VBStandardError.ObjectRequired),
+                VbScreen or VbApp or ControlFont => new VBRunTimeException(context, VBStandardError.ObjectDoesntSupportThisPropertyOrMethod),
+                Control control when ControlObjectType.IsBuiltInControl(control) =>
+                    new VBRunTimeException(context, VBStandardError.ObjectDoesntSupportThisPropertyOrMethod),
                 VbObject or Avalonia.Controls.Control or ICSharpProxy => throw new NotImplementedException(
                     "For Each over this object is not supported yet: it walks arrays, a Collection, a control array, a form or its Controls, Forms, TabStrip Tabs, ImageList Images and a class's own enumerator."),
                 _ => new VBRunTimeException(context, VBStandardError.TypeMismatch),
@@ -1410,7 +1426,9 @@ public partial class StatementExecutor : VB6Visitor<Task<ControlFlow>>, Debuggin
             // on the same line (#1486). The grammar gives this form no block; token lines distinguish
             // it from an empty multi-line loop. Returning consumes the loop, leaving any following
             // statement in the enclosing block to run, without touching the variable.
-            var skip = collection.Type == Vb6Value.ValueType.Object && collection.Value is null
+            // #7006 measures the same skip for a TextBox with error 438.
+            var skip = (collection.Type == Vb6Value.ValueType.Object && collection.Value is null
+                    || refusal.Error.ErrNo == VBStandardError.ObjectDoesntSupportThisPropertyOrMethod.ErrNo)
                 && context.block() is null && context.FOR().Symbol.Line == context.NEXT().Symbol.Line;
             if (!ResumesNext)
             {
@@ -2248,12 +2266,21 @@ public partial class StatementExecutor : VB6Visitor<Task<ControlFlow>>, Debuggin
     /// </summary>
     private async Task<ControlFlow> RunUninitialisedForEach(VB6Parser.ForEachStmtContext context, string element, bool emptiesElement)
     {
-        if (await RunLoopBodyOnce(context.block(), context.NEXT(),
-                () => RunUninitialisedForEach(context, element, emptiesElement)) is { } left)
-            return left;
-        if (emptiesElement)
-            interpreter.ExecutionContext.TryUpdateVariable(currentEnv, element, Vb6Value.Variant);
-        throw new VBRunTimeException(context, VBStandardError.ForLoopNotInitialized);
+        var enclosing = uninitialisedForEach;
+        uninitialisedForEach = context;
+        try
+        {
+            if (await RunLoopBodyOnce(context.block(), context.NEXT(),
+                    () => RunUninitialisedForEach(context, element, emptiesElement)) is { } left)
+                return left;
+            if (emptiesElement)
+                interpreter.ExecutionContext.TryUpdateVariable(currentEnv, element, Vb6Value.Variant);
+            throw new VBRunTimeException(context, VBStandardError.ForLoopNotInitialized);
+        }
+        finally
+        {
+            uninitialisedForEach = enclosing;
+        }
     }
 
     /// <summary>Run a loop body once. Null when it reaches its <c>Next</c>; otherwise
@@ -3005,7 +3032,7 @@ public partial class StatementExecutor : VB6Visitor<Task<ControlFlow>>, Debuggin
             && toolbarCall.iCS_S_VariableOrProcedureCall() is { } toolbarLead
             && toolbarCall.iCS_S_MemberCall() is [var toolbarMember]
             && !MemberHasArgs(toolbarMember)
-            && UdtFieldName(toolbarMember).ToLowerInvariant() is "imagelist" or "hotimagelist" or "disabledimagelist"
+            && VBToolbar.IsImageListMember(UdtFieldName(toolbarMember))
             && interpreter.ExecutionContext.TryGetVariable(currentEnv, toolbarLead.GetText(), out var toolbarTarget)
             && toolbarTarget.Value is VBToolbar)
             return value;
@@ -3863,6 +3890,9 @@ public partial class StatementExecutor : VB6Visitor<Task<ControlFlow>>, Debuggin
                 throw new VBRunTimeException(context, VBStandardError.MethodOrDataMemberNotFound, $"Variable {identifier} doesn't have member {memberIdentifier}");
             // Every member of a control Controls.Remove took out is 735 (measured, #1556).
             VBProps.RefuseIfRemoved(control);
+
+            if (control is VBToolbar && membersCall.iCS_S_VariableOrProcedureCall() is not null)
+                VBToolbar.CheckListLet(variable, memberIdentifier, value);
 
             if (control is VBMSFlexGrid grid)
             {
@@ -5123,7 +5153,7 @@ public partial class StatementExecutor : VB6Visitor<Task<ControlFlow>>, Debuggin
             if (setLead && target.Value is VBToolbar toolbar && membersCall.iCS_S_MemberCall().Length == 1)
             {
                 var name = UdtFieldName(membersCall.iCS_S_MemberCall()[0]);
-                if (name.ToLowerInvariant() is "imagelist" or "hotimagelist" or "disabledimagelist"
+                if (VBToolbar.IsImageListMember(name)
                     && toolbar.TrySetProperty(name, value)) return default;
                 VBToolbar.RefusePending(name);
                 if (name.Equals("Buttons", StringComparison.OrdinalIgnoreCase)) throw ToolbarItems.Error(383);

@@ -158,3 +158,84 @@ couldn't show this, because nothing changed the template's `Value` or `Tag` ther
 - Assigning `Visible` through the extender, and members not read in run 3, such as `Container.Name` and `Cancel`.
 - A UserControl with an `Enabled` property of its own.
 - Three levels of nesting, and `Load` of an array element inside an outer UserControl.
+
+### InitProperties, Enabled beside the control's own, and the extender's other members (2026-12-14, #6899, `/make`, native and p-code, SP6)
+
+**The question.** The runs above left four uses of the extender unmeasured: any read in `InitProperties`; `Enabled` on a
+UserControl that has an `Enabled` property of its own; assigning `Visible`; and the other members (`Cancel`,
+`DragIcon`, the methods `Drag`, `Move`, `SetFocus`, `ShowWhatsThis` and `ZOrder`, and the data-binding members).
+
+**The probe.** Three UserControls in one Standard EXE:
+- `UcX`, with no properties of its own;
+- `UcE`, with a `Public Property Get` and `Let Enabled` passing through to `UserControl.Enabled`;
+- `UcD`, the same with `Attribute Enabled.VB_UserMemId = -514`, the Enabled procedure ID.
+
+A form placed `Badge1` (a UcX, Tag "t1"), `OwnEnabled1` (a UcE) and `OwnEnabledId1` (a UcD). After the form was shown,
+`Form1.Controls.Add("Project1.UcX", "Dyn1")` added a fourth at run time, and was then made visible. Each control
+logged its extender in `InitProperties`, `ReadProperties` and `Show`, every read under `On Error Resume Next`, and
+nothing while `Ambient.UserMode` was False. `Badge1`'s Show then called the methods. `Sub Main` read each control back
+through `CallByName` on the form's reference. Built with `/make` on vb6.exe 6.00.9782 with MSVBVM60 6.00.9848, en-GB, as
+native code and as p-code, and run in session 0: both builds logged every line the same.
+
+**Which event ran.** The three placed controls ran `ReadProperties`, not `InitProperties`. `Dyn1`, added by
+`Controls.Add`, ran `InitProperties` inside the `Add`, then `Show` when made visible.
+
+**Reads in `InitProperties`, `Dyn1`:**
+
+| Member | Read |
+|---|---|
+| `Name` | Dyn1 |
+| `Index` | 343 |
+| `Left`, `Top` | 0, 0 |
+| `Width`, `Height` | **3000, 1125**. In Show they read 1200, 600, the UserControl's design size, and so did the form |
+| `Visible` | False |
+| `Enabled` | 438 |
+| `Tag` | "" |
+| `TypeName(Parent)`, `TypeName(Container)` | Form1, Form1 |
+| `TabIndex` | 3 |
+
+**`Enabled` beside the control's own.** UcE's and UcD's `Extender.Enabled` read **True** in ReadProperties and Show,
+and so did the form's `OwnEnabled1.Enabled` and `OwnEnabledId1.Enabled`. UcX's stayed 438 from inside and from the
+form, as above, and `Extender.Enabled = False` on UcX raised **438**.
+
+True is also what `UserControl.Enabled` starts as, so a second project told the two apart. Its `UcF`, and `UcG` with
+the procedure ID, had a `Property Get Enabled` that counted its calls and returned **False**, and a `Property Let` that
+counted its calls and stored nothing. Native code and p-code logged the same:
+
+| In | `Extender.Enabled`, or the form's `.Enabled` | The control's own Get | `Extender.Enabled = True` | The control's own Let |
+|---|---|---|---|---|
+| UcF's and UcG's Show | **False**, no error | ran **once** | no error | ran **once** |
+| `Sub Main`, `CallByName(Form1.F1, "Enabled", VbGet)` and `G1`'s | **False** | ran once | not run | |
+| `Sub Main`, `Form1.F1.Enabled`, early-bound | **False** | ran once | not run | |
+
+So the extender's `Enabled` is the control's own property, read and assigned through it, from inside and from the
+form. The procedure ID made no difference.
+
+**The other members, read in Show, the same for all four controls:**
+
+| Member | Read |
+|---|---|
+| `Cancel`, `Default` | **438** |
+| `TypeName(DragIcon)` | **Picture** |
+| `DataField`, `DataMember`, `DataChanged`, `DataSource`, `DataBindings` | **438** each |
+
+**The methods, called in `Badge1`'s Show:**
+
+| Call | Err | Afterwards |
+|---|---|---|
+| `Extender.Move 300, 400` | 0 | Left 300, Top 400, Width and Height unchanged (1200, 900) |
+| `Extender.Move 500, 600, 1500, 700` | 0 | Left 500, Top 600, Width 1500, Height 700, read the same from the form |
+| `Extender.ZOrder 0`, `Extender.ZOrder` | 0 | |
+| `Extender.ShowWhatsThis` | 0 | |
+| `Extender.Drag 0` | 0 | |
+| `Extender.SetFocus` | **5** "Invalid procedure call or argument" | |
+
+**What resisted explanation: `Visible` in session 0.** Every control's `Extender.Visible` read True in ReadProperties
+and **False** in Show, including two that nothing assigned. The form read them False afterwards too. `Visible = True`
+in Show left it reading False. The *What the extender reads* rows above read True in Show. So in session 0 `Visible`
+seems to follow whether the window can be seen, and these rows don't measure assigning it. `SetFocus`'s 5 may have the
+same cause, since no window there can take the focus. **Neither is a row to pin;** both need a run on the logged-on
+desktop.
+
+**Not measured:** `InitProperties` for a control placed on a form, which needs one whose .frm block VB6 treats as new;
+assigning `Visible`, and `SetFocus`, outside session 0; and `Drag` with other actions.

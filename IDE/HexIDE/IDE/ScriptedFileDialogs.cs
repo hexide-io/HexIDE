@@ -1,5 +1,6 @@
 #if DEBUG
 using System.Collections.Generic;
+using System.IO;
 
 namespace HexIDE.IDE;
 
@@ -369,6 +370,58 @@ public static class ScriptedFileDialogs
                 _cancelsTaken++;
             return true;
         }
+    }
+
+    /// <summary>
+    /// Why an answer naming <paramref name="path"/> is refused: it reaches HexIDE's profile folder, this launch's or the
+    /// person's own, which holds the settings and the consents they gave. Save As or Export answered there would let a
+    /// tool write a grant the person never gave (#6996). Null when it may. Links and short names are followed, so
+    /// neither reaches the folder by another spelling; a path that can't be resolved is refused, not assumed safe.
+    /// </summary>
+    public static string? ProfileRefusal(string? path)
+    {
+        if (string.IsNullOrWhiteSpace(path))
+            return null;
+        string real;
+        try { real = RealPath(path); }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or ArgumentException or NotSupportedException)
+        {
+            return $"'{path}' couldn't be resolved to check that it isn't in HexIDE's profile folder ({ex.Message}), so it "
+                   + "isn't armed. Choose a path that exists up to its folder";
+        }
+        foreach (var profile in ProfileRoots)
+        {
+            string root;
+            try { root = RealPath(profile); }
+            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or ArgumentException or NotSupportedException) { continue; }
+            if (string.Equals(real, root, StringComparison.OrdinalIgnoreCase)
+                || real.StartsWith(root + Path.DirectorySeparatorChar, StringComparison.OrdinalIgnoreCase))
+                return $"'{path}' is in HexIDE's profile folder, {profile}, which holds the settings and the consents the "
+                       + "person gave, so no tool answers a file dialog there. Choose a path outside it";
+        }
+        return null;
+    }
+
+    /// <summary>The folders no answer may reach: this launch's profile, and the person's own when this launch is a
+    /// session's with <c>--user-data-dir</c>.</summary>
+    internal static IReadOnlyList<string> ProfileRoots => [UserDataPath.Directory, UserDataPath.PlatformDefault];
+
+    // The path as the file system reaches it: full, short names expanded, and each link along it followed to its final
+    // target. Case is compared without regard to it, since Windows' and macOS's usual file systems ignore it.
+    private static string RealPath(string path)
+    {
+        var full = HexIDE.IO.LocalPath.Comparable(path);
+        var root = Path.GetPathRoot(full) ?? "";
+        var current = root;
+        foreach (var part in full[root.Length..].Split(Path.DirectorySeparatorChar, StringSplitOptions.RemoveEmptyEntries))
+        {
+            var next = Path.Combine(current, part);
+            FileSystemInfo info = Directory.Exists(next) ? new DirectoryInfo(next) : new FileInfo(next);
+            if (info.Exists && info.LinkTarget is not null && info.ResolveLinkTarget(returnFinalTarget: true) is { } target)
+                next = HexIDE.IO.LocalPath.Comparable(target.FullName);
+            current = next;
+        }
+        return current.TrimEnd(Path.DirectorySeparatorChar);
     }
 }
 #endif
