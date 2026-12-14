@@ -104,7 +104,10 @@ one, and closes one with its close box? And where does a second child open?
 **The probe.**
 - **Build:** VB6 SP6, `/make`, native code and p-code. The EXE ran on the guest's console, Windows 10 at 96 dpi.
   **Native and p-code logged the same lines.**
-- **Forms:** the section above's `MDIForm1` and `Form1`, and a `Form2` that copies `Form1` but logs as F2.
+- **Forms:** the section above's `MDIForm1` and `Form1`, and a `Form2` that copies `Form1` but logs as F2. Both
+  children's `.frm` files hold the lines VB6's IDE writes for a new form: `ClientLeft = 60`, `ClientTop = 345`,
+  `ClientWidth = 3000`, `ClientHeight = 2000`, `ScaleWidth = 3000`, `ScaleHeight = 2000` and `MDIChild = -1`, with no
+  `StartUpPosition`, `Left` or `Top` line.
 - **`Sub Main`:** logs before and after each statement, under `On Error Resume Next`. Every `Err.Number` it logged
   was 0.
 - **Reads after each step,** following a `DoEvents`:
@@ -145,6 +148,9 @@ The MDI form logged no Activate or Deactivate after step 1.
 - **Unloading the MDI form asks every child's QueryUnload before any child unloads,** in `Forms` order: Form1 before
   Form2, although Form2 was on top. The section above's one-child row agrees.
 - **A shown-again child is a new window:** no Initialize, since the instance survived, but a new cascade position.
+- **A child's saved client lines don't place or size it, at the values VB6's IDE writes.** Form2 had the same four
+  `Client` lines as Form1 and opened at 390, 390, not where Form1 did. Both read ScaleWidth 3480 and ScaleHeight 1590,
+  not the saved 3000 and 2000. Other values, and a `StartUpPosition`, `Left` or `Top` line, are unmeasured (below).
 
 ### Where a child opens (fitted 2026-12-14 to three measured sizes, and tested on two positions)
 
@@ -170,7 +176,8 @@ size, as Wine reimplements it, and was then checked against the measurements. It
 - the wrap back to 0, 0, at the fourth child here;
 - a client area tall enough for k > 3;
 - other dpi;
-- whether a child's own `StartUpPosition`, `Left`, `Top`, `ClientWidth` or `ClientHeight` can override this;
+- a child whose `.frm` has a `StartUpPosition`, `Left` or `Top` line, or `Client` lines other than the new-form values
+  above;
 - `Arrange`, `WindowList` and `AutoShowChildren` False, still;
 - a child's menus with a child maximised;
 - a click on a child, as distinct from `SetFocus`;
