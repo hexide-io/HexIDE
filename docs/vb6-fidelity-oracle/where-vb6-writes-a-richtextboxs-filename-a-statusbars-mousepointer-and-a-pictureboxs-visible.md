@@ -49,6 +49,8 @@ A PictureBox with `Visible = 0 'False` and `Width = 1455`, written with `Width` 
 **Not measured:**
 - a StatusBar's `MouseIcon`, which needs a picture record;
 - a StatusBar's `Enabled = 0` against these three;
+
+**Measured since,** in [the section below](#a-statusbars-mouseicon-and-enabled-2026-12-14-6861-ide-sp6): a StatusBar's `MouseIcon` and `Enabled = 0` against these three.
 - a RichTextBox's `FileName` naming a file that isn't there.
 
 **In HexIDE,** read at main `25cd7dc60`, not run:
@@ -58,3 +60,32 @@ A PictureBox with `Visible = 0 'False` and `Width = 1455`, written with `Width` 
   after it (`FormSerializer.cs:827-852`, #6861).
 - **Every block's sorted run puts `Visible` before `Width`** (`FormSerializer.cs:157-159`), as VB6 does. #6862 was
   closed on that.
+
+## A StatusBar's MouseIcon and Enabled (2026-12-14, #6861, IDE, SP6)
+
+**Asked because** the section above left a StatusBar's `MouseIcon` and `Enabled = 0` unmeasured. #6861 found HexIDE's
+re-save moving `MouseIcon` from the block's last line to its first.
+
+**The probe.** VB6.EXE 6.00.9782 (SP6) in the Win10 oracle guest, at code page 1252, as above: each form written by a
+script and loaded in a fresh vb6.exe, then Shift+F7 and Ctrl+S, the files read before and after. No dialog appeared.
+- **The StatusBar:** `Align = 2`, its size and extents, `_Version = 393216`, and a Panels block of one panel.
+- **The `MouseIcon` record:** the icon record VB6 saved in `corpus/inbox-controls/saved/statusbar-picture`, 470 bytes,
+  copied to the start of the form's `.frx`.
+
+| Case | In the file | VB6 wrote, after the extender lines and extents |
+|---|---|---|
+| s1 | `MousePointer = 99` and `MouseIcon`, first in the block | `_Version`, the Panels block, `MousePointer`, `MouseIcon` |
+| s2 | `OLEDropMode = 1`, `Enabled = 0`, a bold Arial Font block, then the rest, with `MousePointer = 99` and `MouseIcon` last | `_Version`, the Panels block, `MousePointer`, **`Enabled`**, the Font block, **`MouseIcon`**, `OLEDropMode` |
+
+**So a StatusBar's own run after Panels is `MousePointer`, `Enabled`, Font, `MouseIcon`, `OLEDropMode`.** `MouseIcon`
+goes after the Font, and `Enabled = 0` between `MousePointer` and the Font. VB6 wrote the `.frx` back as the same 474
+bytes, the record's length and its 470 bytes.
+
+**Not measured:** `Enabled = 0` or `MouseIcon` alone with `OLEDropMode`, and a StatusBar inside a container.
+
+**In HexIDE,** read at main `01e6fc9a1`, not run:
+- **`Enabled`** is one of the StatusBar's own properties, which are written before the Panels block
+  (`IDE/HexIDE.Runtime/Serialization/FormSerializer.cs:866-880`). VB6 writes it after `MousePointer`, which HexIDE
+  writes after Panels (`:883`).
+- **`MouseIcon`** isn't modelled, so its line is carried. #6861 found the re-save moving it to the block's first line.
+  VB6 writes it after the Font, before `OLEDropMode` (`:894`).
