@@ -193,6 +193,7 @@
     "Str.Archive.SyncFolder": "Sinhronizēt pirmkoda mapi",
     "Str.Archive.FolderReadyFormat": "Pirmkoda mape sinhronizēta no saglabātā arhīva:\n{0}\n\nMapes rediģēšana aptur sinhronizāciju; izmaiņas netiek importētas. Pārlādējiet projektu, lai atsvaidzinātu priekšskatījumus.",
     "Str.Archive.FolderErrorFormat": "Pirmkoda mapes sinhronizācija apturēta:\n{0}\n\nArhīvs netika mainīts.",
+    "Str.Archive.FolderManifestCrlf": "Versiju kontrolē izsekotais manifests no šī projekta manifesta atšķiras tikai ar rindu beigām (CRLF). To sistēmā Windows ierakstīja vecāka HexIDE versija. Mainiet manifesta rindu beigas uz LF vai vienreiz sinhronizējiet mapi datorā, kurā tā tika izveidota.",
     "Str.Archive.OpenErrorFormat": "Neizdevās atvērt {0}:\n{1}",
     "Str.ContributedProject.UnknownFormFormat": "neviens instalētais formāts nelasa '{0}' veidlapas",
     "Str.ContributedProject.OpenError": "Neizdevās atvērt {0} ar {1}:\n{2}",

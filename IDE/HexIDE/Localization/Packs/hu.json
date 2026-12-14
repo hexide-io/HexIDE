@@ -193,6 +193,7 @@
     "Str.Archive.SyncFolder": "Forrásmappa szinkronizálása",
     "Str.Archive.FolderReadyFormat": "A forrásmappa szinkronizálva a mentett archívumból:\n{0}\n\nA mappa szerkesztése leállítja a szinkronizálást; a módosítások nem lesznek importálva. Az előnézetek frissítéséhez töltse újra a projektet.",
     "Str.Archive.FolderErrorFormat": "A forrásmappa szinkronizálása leállt:\n{0}\n\nAz archívum nem módosult.",
+    "Str.Archive.FolderManifestCrlf": "A verziókövetett jegyzék csak a sorvégjelekben (CRLF) tér el a projekt jegyzékétől. A HexIDE egy régebbi verziója írta Windowson. Állítsa át a jegyzék sorvégjeleit LF-re, vagy szinkronizálja egyszer a mappát azon a gépen, amelyen létrehozták.",
     "Str.Archive.OpenErrorFormat": "Nem sikerült megnyitni: {0}\n{1}",
     "Str.ContributedProject.UnknownFormFormat": "egyetlen telepített formátum sem olvas '{0}' űrlapokat",
     "Str.ContributedProject.OpenError": "A(z) {0} nem nyitható meg ezzel: {1}\n{2}",

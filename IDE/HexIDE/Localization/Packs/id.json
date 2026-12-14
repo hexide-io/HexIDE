@@ -187,6 +187,7 @@
     "Str.Archive.SyncFolder": "Sinkronkan folder sumber",
     "Str.Archive.FolderReadyFormat": "Folder sumber disinkronkan dari arsip tersimpan:\n{0}\n\nPerubahan pada folder menghentikan sinkronisasi; perubahan tidak diimpor. Muat ulang proyek untuk memperbarui pratinjau.",
     "Str.Archive.FolderErrorFormat": "Sinkronisasi folder sumber dihentikan:\n{0}\n\nArsip tidak diubah.",
+    "Str.Archive.FolderManifestCrlf": "Manifes yang dilacak hanya berbeda dari manifes proyek ini pada akhir barisnya (CRLF). Manifes itu ditulis oleh versi HexIDE yang lebih lama di Windows. Ubah akhir baris manifes ke LF, atau sinkronkan folder sekali di komputer tempat folder itu dibuat.",
     "Str.Archive.OpenErrorFormat": "Tidak dapat membuka {0}:\n{1}",
     "Str.ContributedProject.UnknownFormFormat": "tidak ada format terinstal yang membaca formulir '{0}'",
     "Str.ContributedProject.OpenError": "Tidak dapat membuka {0} dengan {1}:\n{2}",

@@ -159,6 +159,7 @@
     "Str.Archive.SyncFolder": "Sünkrooni lähtekaust",
     "Str.Archive.FolderReadyFormat": "Lähtekaust sünkrooniti salvestatud arhiivist:\n{0}\n\nKausta muutmine peatab sünkroonimise; muudatusi ei impordita. Eelvaadete värskendamiseks laadi projekt uuesti.",
     "Str.Archive.FolderErrorFormat": "Lähtekausta sünkroonimine peatati:\n{0}\n\nArhiivi ei muudetud.",
+    "Str.Archive.FolderManifestCrlf": "Versioonihalduses olev manifest erineb selle projekti manifestist ainult realõppude poolest (CRLF). Selle kirjutas HexIDE vanem versioon Windowsis. Muutke manifesti realõpud LF-iks või sünkroonige kaust üks kord arvutis, kus see loodi.",
     "Str.Archive.OpenErrorFormat": "{0} avamine nurjus:\n{1}",
     "Str.ContributedProject.UnknownFormFormat": "ükski paigaldatud vorming ei loe vorme '{0}'",
     "Str.ContributedProject.OpenError": "{0} avamine lisandiga {1} ebaõnnestus:\n{2}",

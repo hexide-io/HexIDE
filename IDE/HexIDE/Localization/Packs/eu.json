@@ -159,6 +159,7 @@
     "Str.Archive.SyncFolder": "Sinkronizatu iturburu-karpeta",
     "Str.Archive.FolderReadyFormat": "Iturburu-karpeta gordetako artxibotik sinkronizatu da:\n{0}\n\nKarpeta editatzeak sinkronizazioa eteten du; aldaketak ez dira inportatzen. Birkargatu proiektua aurrebistak freskatzeko.",
     "Str.Archive.FolderErrorFormat": "Iturburu-karpetaren sinkronizazioa eten da:\n{0}\n\nArtxiboa ez da aldatu.",
+    "Str.Archive.FolderManifestCrlf": "Bertsio-kontroleko manifestua eta proiektu honena lerro-amaieretan baino ez dira desberdinak (CRLF). HexIDEren bertsio zaharrago batek idatzi zuen Windowsen. Aldatu manifestuko lerro-amaierak LF formatura, edo sinkronizatu karpeta behin sortu zen ordenagailuan.",
     "Str.Archive.OpenErrorFormat": "Ezin izan da {0} ireki:\n{1}",
     "Str.ContributedProject.UnknownFormFormat": "instalatutako formatuek ez dituzte '{0}' inprimakiak irakurtzen",
     "Str.ContributedProject.OpenError": "Ezin izan da {0} ireki {1} erabiliz:\n{2}",
