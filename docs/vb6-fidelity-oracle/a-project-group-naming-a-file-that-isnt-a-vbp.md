@@ -88,11 +88,52 @@ the time, with a production checkpoint and a VSS freeze. A re-run built. I count
 that's reasoned, not checked.
 
 **Not measured:**
-- what the IDE's Save Project and Save Project Group write back, for a `.vbp` with a `[HexIDE]` section (#2757's third
-  question);
+- what the IDE's Save Project Group writes back, for a `.vbp` with a `[HexIDE]` section (#2757's third question). Save
+  Project is measured since, in [the section below](#what-vb6s-save-project-writes-back-for-a-vbp-with-a-hexide-section-2026-12-14-6812-ide-sp6);
 - a `.vbg` with other line endings inside the file, such as CR alone;
 - a `.vbp`'s unknown key ahead of the standard keys.
 
 **HexIDE's side.** `GroupSerializer` ends every line with CRLF, the last included (`IDE/HexIDE.Runtime/Serialization/GroupSerializer.cs`,
 `StringWriter` with `NewLine = "\r\n"` and `WriteLine`), so a group HexIDE writes meets H9's rule. It keeps lines it
 doesn't recognise and writes them back, which VB6 would then refuse. That's read from the code, not run.
+
+## What VB6's Save Project writes back for a .vbp with a [HexIDE] section (2026-12-14, #6812, IDE, SP6)
+
+**Asked because** #6812 keeps HexIDE's own records for a project in a trailing `[HexIDE]` section of its `.vbp`, and
+the section above measured only that `/make` accepts one. #2757's third question, what VB6's own save writes back, was
+left open.
+
+**The probe.** VB6.EXE 6.00.9782 (SP6) in the Win10 oracle guest, at code page 1252. Each case was a project written
+byte for byte by a script, one empty form and a `.vbp` holding `Type`, a `Reference` to stdole, `Form`, `Startup` and
+`Name`, then a blank line and the sections below. A fresh vb6.exe opened it, and keys sent to the IDE drove the menus.
+The files were read before and after.
+- **The `[HexIDE]` section:** `[HexIDE]`, `Form1.frm=65001` and `Note=trailer`, the shape of HexIDE's records.
+- **VB6's own section, where a case has one:** `[MS Transaction Server]` and `AutoRefresh=1`.
+
+| Case | After the standard keys | Then in VB6 | The `.vbp` VB6 wrote |
+|---|---|---|---|
+| v1 | `[HexIDE]` | File, Save Project | VB6's own keys, then a blank line and `[HexIDE]` with both keys |
+| v2 | `[HexIDE]` | File, Save Project As, a new name | the new `.vbp`, its keys and paths VB6's, ending with the same `[HexIDE]` section |
+| v3 | `[MS Transaction Server]`, then `[HexIDE]` | File, Save Project | both sections, in that order |
+| v4 | `[HexIDE]`, then `[MS Transaction Server]` | File, Save Project | both sections, in that order |
+| v5 | `[HexIDE]` | Project, Add Module, then File, Save Project and a name for the module | a `Module=` line added among the keys, and the same `[HexIDE]` section |
+
+- **In v1, v3 and v4, everything from the blank line before the first section to the end of the file came back byte for
+  byte,** CRLFs and the blank line between sections included. VB6 rewrote only the lines above it, adding its own keys
+  (`Command32`, `HelpContextID`, `MajorVer` and the rest) and turning the stdole path relative.
+- **The form wasn't rewritten** in v1, v3 and v4: its size, time and hash didn't change.
+- **VB6 added no `[MS Transaction Server]` section** to a Standard EXE that had none (v1, v2, v5).
+
+**So VB6's own Save Project and Save Project As keep a `.vbp`'s trailing `[HexIDE]` section, as written,** whatever it
+holds, and keep it in its place among VB6's own sections. A change to the project, here an added module, doesn't
+disturb it.
+
+**A harness note.** The Save Project As and Save File As dialogs opened in the process's working folder, which UAC
+virtualisation sent to the user's VirtualStore copy of `SysWOW64`. The two files were read there and deleted. v2's
+`.vbp` names its form by a relative path back to the case folder, as VB6 writes a project saved apart from its files.
+
+**Not measured:**
+- Save Project Group, for a group whose `.vbp` holds the section;
+- a `[HexIDE]` section with no blank line before it, or keys after it outside any section;
+- an ActiveX project, where VB6 might write `[MS Transaction Server]` itself;
+- a key ahead of the standard keys, and a `.vbp` saved by Make's own dialog.
