@@ -8,6 +8,7 @@
 - [ ] The supervisor's security review of section 6: the consent dialog's disclosure wording.
 - [ ] The supervisor's security review of section 8's items 3 to 5: how HexIDE's consent and RDCore's add-in's own
   platform consent compose, the plain code-tier wording, and what revocation covers under shapes (a) and (b).
+- [ ] Jen chooses the pilot's shape on `q-2904-pilot-shape-1214` (section 8).
 - [ ] Shape (b) is asked of RDCore only through rdcore's draft for Jen: the add-in taking the platform's location from
   HexIDE.
 - [ ] The supervisor corrects package-format: A3's null revocation address, A3's pipe direction (section 8), and

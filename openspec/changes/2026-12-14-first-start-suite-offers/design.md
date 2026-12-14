@@ -273,6 +273,10 @@ this design (the offer, the states, revocation and consent) is unaffected. What 
 
 ### Two shapes
 
+**Jen's to choose, on `q-2904-pilot-shape-1214`.** Shape (a) leaves the platform at a version the add-in picks, which
+loosens her exact-version decision of 2026-11-03 (`q-2848-suite-deps`) for the platform. The supervisor passed
+items 3 to 5 below on 2026-12-14.
+
 - **(a) The suite is RDCore's add-in, and the add-in installs the platform** (recommended for the pilot). The profile
   names RDCore's add-in package at an exact version, signed by RDCore's publisher. HexIDE's offer installs that, and the
   add-in's own installer gets the platform, as it does today.
