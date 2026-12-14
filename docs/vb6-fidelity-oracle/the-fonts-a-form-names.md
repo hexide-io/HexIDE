@@ -111,3 +111,117 @@ substitutes, Helvetica and Times, which read back as written.
 - Not modelled: the size snapping for a bitmap font. HexIDE can't read a size yet, so nothing reads wrong. FontSize,
   FontBold and the other font members are still 461.
 
+### Every face Screen.Fonts lists, and the charset it sets (2026-12-14, #6968, SP6)
+
+**Why it was measured.** A program in the corpus fills a sorted ComboBox from `Screen.Fonts` and sets a Label's
+`FontName` to the choice. HexIDE raised 380 at that line, and VB6 runs it. hexide-res measured both probes below
+on a Windows 10 Enterprise LTSC 2021 guest with only Windows' own fonts: VB6 6.00.9782 `/make`, MSVBVM60
+6.00.9848. They're its own code, and output files are written to `<folder>`.
+
+**Probe 1, every face, native.** A form with `Combo1`, Sorted, and `Label1`; its `Form_Load`:
+
+```vb
+Dim i As Integer, f As Integer, n As Integer
+For i = 0 To Screen.FontCount - 1
+    Combo1.AddItem Screen.Fonts(i)
+    If Left(Screen.Fonts(i), 1) = "@" Then n = n + 1
+Next
+f = FreeFile
+Open "<folder>\oracle.txt" For Output As #f
+Print #f, "FontCount=" & Screen.FontCount & " ListCount=" & Combo1.ListCount & " at-fonts=" & n
+Print #f, "default FontName=" & Label1.FontName
+On Error Resume Next
+Combo1.ListIndex = 5
+Print #f, "ListIndex=5 err=" & Err.Number & " Text=" & Combo1.Text
+Err.Clear
+Label1.FontName = Combo1.Text
+Print #f, "FontName=item5 err=" & Err.Number & " now=" & Label1.FontName
+Err.Clear
+Combo1.ListIndex = 0
+Label1.FontName = Combo1.Text
+Print #f, "FontName=item0 (" & Combo1.Text & ") err=" & Err.Number & " now=" & Label1.FontName
+Err.Clear
+Label1.FontName = "No Such Font Name"
+Print #f, "FontName=nonexistent err=" & Err.Number & " now=" & Label1.FontName
+Err.Clear
+Label1.FontName = Mid(Combo1.List(5), 2)
+Print #f, "FontName=item5 without @ err=" & Err.Number & " now=" & Label1.FontName
+Dim bad As Integer
+For i = 0 To Screen.FontCount - 1
+    Err.Clear
+    Label1.FontName = Screen.Fonts(i)
+    If Err.Number <> 0 Then bad = bad + 1: Print #f, "rejected: " & Screen.Fonts(i)
+Next
+Print #f, "rejected total=" & bad
+Close #f
+End
+```
+
+vb6.exe wrote:
+
+```text
+FontCount=154 ListCount=154 at-fonts=26
+default FontName=MS Sans Serif
+ListIndex=5 err=0 Text=@Microsoft JhengHei UI Light
+FontName=item5 err=0 now=@Microsoft JhengHei UI Light
+FontName=item0 (@Malgun Gothic) err=0 now=@Malgun Gothic
+FontName=nonexistent err=380 now=@Malgun Gothic
+FontName=item5 without @ err=0 now=Microsoft JhengHei UI Light
+rejected total=0
+```
+
+The first seven lines are from a run made before the final loop was added. The code above them didn't change.
+
+So **`FontName` takes every name `Screen.Fonts` lists and reads it back as listed**, including:
+- the 26 vertical `@` faces;
+- charset aliases such as `Arial CE`;
+- weights such as `Segoe UI Light`;
+- symbol fonts.
+
+A name no font has is 380, and `FontName` keeps its previous value, here `@Malgun Gothic`, not the form's default.
+
+**Probe 2, the charset each sets, native and p-code.** A form with `Label1`, and this procedure, called from
+`Form_Load` with each name below after a line reading back the default:
+
+```vb
+Private Sub Probe(ByVal f As Integer, ByVal n As String)
+    Label1.FontName = "MS Sans Serif"
+    Label1.Font.Charset = 0
+    On Error Resume Next
+    Label1.FontName = n
+    Print #f, n & " | err=" & Err.Number & " | FontName=" & Label1.FontName & " | Charset=" & Label1.Font.Charset
+    On Error GoTo 0
+End Sub
+```
+
+The native and p-code builds wrote the same lines. Every row had `err=0` and read `FontName` back as assigned. The
+default was `MS Sans Serif`, Charset 0.
+
+| Name assigned, from Charset 0 | `Font.Charset` after |
+|---|---|
+| `Arial` | 0 |
+| `Arial CE` | 238 |
+| `Arial CYR` | 204 |
+| `Arial Greek` | 161 |
+| `@Malgun Gothic`, `@MS Gothic`, `@SimSun` | 0 |
+| `Segoe UI Light` | 0 |
+| `Symbol`, `Wingdings` | 2 |
+
+**What this overturned.** HexIDE took a name only if its own renderer had a family of exactly that name, or it was
+one of the Windows text fonts measured above. Run on the same guest, it refused 124 of the 154, among them
+every `@` face, every charset alias and most weights.
+
+The first fix for that gave every face but a symbol font charset 0. It had assumed the charset an alias stands
+for was left alone, and Probe 2 overturned that: `Arial CE` is 238.
+
+**The rule HexIDE applies, which fits every row but is not proven by them:** 0 where Windows also lists the face with
+charset 0, as it does the `@` faces and `Segoe UI Light`; otherwise the charset Windows lists it with.
+
+**Unmeasured:**
+- a starting Charset other than 0, since each row resets to 0 first;
+- a face Windows lists with several charsets and not 0;
+- any Font but a Label's.
+
+**In HexIDE (#6968):** on Windows, `FontName` also takes any face GDI lists, in GDI's spelling and with the charset
+the rule above gives. It draws the face in the renderer's nearest match. Off Windows nothing changed, since `Screen.Fonts`
+lists the renderer's own families there.

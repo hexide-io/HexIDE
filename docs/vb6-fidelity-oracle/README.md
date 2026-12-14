@@ -685,6 +685,7 @@ added afterwards.
 - [Seven system colours (2026-10-22, #908)](seven-system-colours.md#seven-system-colours-2026-10-22-908)
 - [All 25 system colours on Windows 10 (2026-11-23, #5410, SP6)](all-25-system-colours-on-windows-10.md#all-25-system-colours-on-windows-10-2026-11-23-5410-sp6)
 - [The fonts a form names (2026-10-17, #1132, #1133)](the-fonts-a-form-names.md#the-fonts-a-form-names-2026-10-17-1132-1133)
+- [Every face Screen.Fonts lists, and the charset it sets (2026-12-14, #6968, SP6)](the-fonts-a-form-names.md#every-face-screenfonts-lists-and-the-charset-it-sets-2026-12-14-6968-sp6)
 - [A Label's border (2026-10-17, #1077)](a-labels-border.md#a-labels-border-2026-10-17-1077)
 - [The 3-D and flat edges of a CheckBox, OptionButton, TextBox and CommandButton (2026-11-21, #918, SP6)](the-3-d-and-flat-edges-of-a-checkbox-optionbutton-textbox-and-commandbutton.md#the-3-d-and-flat-edges-of-a-checkbox-optionbutton-textbox-and-commandbutton-2026-11-21-918-sp6)
 - [A Label's BorderStyle at run time (2026-11-18, #4647, SP6)](a-labels-border.md#a-labels-borderstyle-at-run-time-2026-11-18-4647-sp6)
