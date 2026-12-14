@@ -67,7 +67,7 @@ That claim is only worth as much as its evidence. HexIDE's client and HexIDE's s
 same hand, so their agreeing with each other proves nothing about the specification — three defects hid in
 exactly that gap until a server nobody here had written was pointed at the client. The suite therefore
 drives foreign servers across several LSP frameworks, including `vscode-languageserver-node`, the
-library the specification is written around.
+library the specification is written around, and gopls on Go's own JSON-RPC stack.
 
 The bundled-server tests in `HexIDE.Tests` skip when the executable is missing or more than a minute
 older than a C# or `.g4` grammar file under `LspServer/HexIDE.VbLspServer`, excluding `bin/` and `obj/`.
@@ -837,7 +837,7 @@ bytes are and it is inside the root servers are told about; naming it `untitled:
 indexes the root the same module twice. **A saved document whose file is then deleted keeps its `file:`
 name**: `untitled:` means "no file yet", not "file missing".
 
-All five foreign servers the suite drives were asked about an `untitled:` document on 2026-09-20, each under
+The five foreign servers in the suite on 2026-09-20 were asked about an `untitled:` document, each under
 an extension it claims, and the frames were read rather than the client's own events. The table records the
 versions measured then, which are not all the suite's current pins; `UntitledDocumentNamesTests` keeps
 asking at whatever is pinned:
@@ -1248,11 +1248,11 @@ project (or no project) supplies the root, with one workspace-change notificatio
 
 `RealServerShutdownTests` reads retained wire bodies for non-empty diagnostics before closing and
 for publications after `didClose`, then asserts the observed integer exit code after normal
-`StopAsync` teardown. All five pinned foreign servers and the bundled server exited 0 on Linux
-(2026-11-04, #491). Close publications differ: texlab retains its diagnostic, the JSON server
-publishes nothing within three seconds, and rumdl, clangd, ruff and the bundled server publish empty
-sets. PowerShell Editor Services 4.7.0 also clears the closed document's diagnostics and exits 0 over
-the pipe on WSL. See [the teardown measurements](foreign-language-servers.md#normal-teardown-and-document-close-2026-11-04-491)
+`StopAsync` teardown. The six foreign servers on standard I/O and the bundled server exited 0 on
+Linux (2026-11-04, #491, and 2026-12-13 for gopls, #6948). Texlab and gopls retain their diagnostics
+after close. The JSON server publishes nothing within three seconds. Rumdl, clangd, ruff and the
+bundled server publish empty sets. PowerShell Editor Services 4.7.0 also clears the closed document's
+diagnostics and exits 0 over the pipe on WSL. See [the teardown measurements](foreign-language-servers.md#normal-teardown-and-document-close-2026-11-04-491)
 and [the pipe tests](foreign-language-servers.md#powershell-editor-services-over-a-named-pipe-6949).
 
 ### Transports

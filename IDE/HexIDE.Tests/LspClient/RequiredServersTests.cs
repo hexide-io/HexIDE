@@ -79,6 +79,10 @@ public class RequiredServersTests
         CheckServer(ForeignServer.PowerShell);
 
     [Fact]
+    public void TheGoServerIsAvailableWhenItIsRequired() =>
+        CheckServer(ForeignServer.Go);
+
+    [Fact]
     public void TheProtocolModelIsAvailableWhenItIsRequired() =>
         RequireOrIgnore("metaModel", () => LspSpecificationModel.All() is not null,
             $"the LSP {LspSpecificationModel.Version} metaModel");

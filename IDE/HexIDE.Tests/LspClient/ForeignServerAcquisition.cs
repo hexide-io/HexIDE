@@ -1,7 +1,10 @@
+using System.Diagnostics;
 using System.Formats.Tar;
 using System.IO.Compression;
 using System.Net.Http;
 using System.Security.Cryptography;
+using System.Text;
+using System.Text.Json;
 
 // NB: namespace deliberately avoids a `Lsp` segment — see VBLspClientTests.
 namespace HexIDE.Tests.LspClient;
@@ -50,6 +53,8 @@ internal enum DigestProvenance
 
     /// <summary>Recorded in the GitHub release's asset metadata, rather than a separate checksum file.</summary>
     ReleaseAssetDigest,
+    /// <summary>The Go checksum database attests the module source. The binary is built locally.</summary>
+    GoChecksumDatabase,
 }
 
 /// <summary>One published archive for one platform.</summary>
@@ -96,6 +101,7 @@ internal sealed record ForeignServerSource(
     string ExecutableSubdirectory = "")
 {
     public bool IsPowerShellModule { get; init; }
+    public string? GoModuleChecksum { get; init; }
     public string? ChecksumMismatch { get; set; }
 }
 
@@ -325,6 +331,23 @@ internal static class ForeignServerAcquisition
         Provenance: DigestProvenance.Lockfile,
         Assets: []);
 
+    private const string GoModule = "golang.org/x/tools/gopls";
+
+    /// <summary>
+    /// gopls publishes module tags. The h1 digest comes from sum.golang.org's record for v0.25.0,
+    /// verified by the Go tool, and pins the source rather than an executable archive (#6948).
+    /// </summary>
+    public static readonly ForeignServerSource Go = new(
+        Key: "gopls",
+        Version: "v0.25.0",
+        ExecutableName: "gopls",
+        ReleaseUrlFormat: "",
+        Provenance: DigestProvenance.GoChecksumDatabase,
+        Assets: [])
+    {
+        GoModuleChecksum = "h1:BF5h3/yaq+++w+mMRlp1Iggdt7sgCRrCIXoWAcgises=",
+    };
+
     /// <summary>Where the lockfile that pins the Node tree lives, relative to the repository root.</summary>
     public const string NodeManifestDirectory = "tools/node-lsp";
 
@@ -485,6 +508,8 @@ internal static class ForeignServerAcquisition
 
     internal static string? Acquire(ForeignServerSource server, HttpClient? client = null)
     {
+        if (server.Provenance == DigestProvenance.GoChecksumDatabase) return AcquireGoServer(server);
+
         if (AssetForThisPlatform(server) is not { } asset) return null;
 
         var exeName = OperatingSystem.IsWindows() && !server.IsPowerShellModule
@@ -527,6 +552,97 @@ internal static class ForeignServerAcquisition
             // silently pass, which is the whole point of ForeignServerFactAttribute.
             return null;
         }
+    }
+
+    private static string? AcquireGoServer(ForeignServerSource server)
+    {
+        if (ForeignServer.FindOnPath("go") is not { } go || server.GoModuleChecksum is not { } checksum)
+            return null;
+
+        // A cache hit must match the source pin as well as the version. Hash the h1 text to get a
+        // directory name that is safe on every platform.
+        var pin = Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(checksum)));
+        var directory = Path.Combine(CacheRoot(), server.Key, server.Version,
+            System.Runtime.InteropServices.RuntimeInformation.RuntimeIdentifier, pin);
+        var name = OperatingSystem.IsWindows() ? server.ExecutableName + ".exe" : server.ExecutableName;
+        var executable = Path.Combine(directory, name);
+        if (File.Exists(executable)) return executable;
+        if (Environment.GetEnvironmentVariable(OptOutVariable) is "0" or "false" or "off") return null;
+
+        // Keep build caches out of the cache CI uploads. Stage GOBIN beside the final file so another
+        // test process can only see the executable after verification and a successful install.
+        var buildCache = Path.Combine(Path.GetDirectoryName(CacheRoot())!, "gopls-build");
+        var staging = Path.Combine(directory, Guid.NewGuid().ToString("N"));
+        try
+        {
+            Directory.CreateDirectory(staging);
+            var command = new ProcessStartInfo(go)
+            {
+                WorkingDirectory = staging,
+                UseShellExecute = false,
+                RedirectStandardOutput = true,
+                RedirectStandardError = true,
+            };
+            command.Environment["GOBIN"] = staging;
+            command.Environment["GOFLAGS"] = "-mod=mod";
+            command.Environment["GOTOOLCHAIN"] = "local";
+            command.Environment["GOENV"] = "off";
+            command.Environment["GOSUMDB"] = "sum.golang.org";
+            command.Environment["GONOSUMDB"] = "none";
+            command.Environment["GOWORK"] = "off";
+            command.Environment["GO111MODULE"] = "on";
+            // Go stores the checksum database's signed tree head under GOPATH, outside GOMODCACHE.
+            command.Environment["GOPATH"] = buildCache;
+            command.Environment["GOMODCACHE"] = Path.Combine(buildCache, "modules");
+            command.Environment["GOCACHE"] = Path.Combine(buildCache, "objects");
+            var versionedModule = $"{GoModule}@{server.Version}";
+            var download = RunGo(command, "mod", "download", "-json", versionedModule);
+            if (download is null) return null;
+            using var receipt = JsonDocument.Parse(download);
+            var actual = receipt.RootElement.ValueKind == JsonValueKind.Object
+                && receipt.RootElement.TryGetProperty("Sum", out var sum) && sum.ValueKind == JsonValueKind.String
+                ? sum.GetString()
+                : null;
+            if (!string.Equals(actual, checksum, StringComparison.Ordinal))
+            {
+                server.ChecksumMismatch = $"Checksum mismatch for {versionedModule}: expected {checksum}, "
+                    + $"got {actual ?? "no checksum"}. Refusing to build or run it.";
+                return null;
+            }
+
+            if (RunGo(command, "install", versionedModule) is null) return null;
+            try { File.Move(Path.Combine(staging, name), executable); }
+            catch (IOException) when (File.Exists(executable)) { /* Another process published the same pin. */ }
+            return executable;
+        }
+        catch (Exception e) when (e is IOException or System.ComponentModel.Win32Exception
+                                    or UnauthorizedAccessException or JsonException)
+        {
+            return null;
+        }
+        finally
+        {
+            try { Directory.Delete(staging, recursive: true); }
+            catch (IOException) { /* A staging directory is never a cache hit. */ }
+            catch (UnauthorizedAccessException) { /* The directory can be removed with the cache. */ }
+        }
+    }
+
+    private static string? RunGo(ProcessStartInfo command, params string[] arguments)
+    {
+        command.ArgumentList.Clear();
+        foreach (var argument in arguments) command.ArgumentList.Add(argument);
+        using var process = Process.Start(command);
+        if (process is null) return null;
+        var stdout = process.StandardOutput.ReadToEndAsync();
+        var stderr = process.StandardError.ReadToEndAsync();
+        if (!process.WaitForExit(600_000))
+        {
+            process.Kill(entireProcessTree: true);
+            return null;
+        }
+        stderr.GetAwaiter().GetResult();
+        return process.ExitCode == 0 ? stdout.GetAwaiter().GetResult() : null;
     }
 
     private static ForeignAsset? AssetForThisPlatform(ForeignServerSource server)
