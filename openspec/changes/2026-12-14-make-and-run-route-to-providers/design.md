@@ -231,9 +231,11 @@ project has more than one toolchain.
     HexIDE v0.10.0 with the add-in v0.4.0 and RDCore 0.4.1). That offers a choice, and doesn't claim the file.
   - **Only a `.vbp` carries one, never a `.vbg`.** VB6 refuses a whole group whose file has a trailing section
     (`docs/vb6-fidelity-oracle/a-project-group-naming-a-file-that-isnt-a-vbp.md`, rows G4, H2 and H3).
-  - **Whether VB6's own Save Project keeps the `[HexIDE]` section isn't measured.** The spec says so too. If VB6 drops
-    it, a project saved once in VB6 silently loses its claim. hexide-frm offered to measure it in this week's oracle
-    sitting.
+  - **VB6's own Save Project keeps the `[HexIDE]` section** (measured for oracle PR #7038 by hexide-frm, VB6 SP6,
+    2026-12-14). From the blank line before the first section to the end of the file, it came back byte for byte, in
+    the order written. That held through Save Project As, and through a save after Add Module, with
+    `[MS Transaction Server]` before or after it. Not measured: Save Project Group, an ActiveX project, and a section with
+    no blank line before it.
   - Claiming is a new grant capability, deny by default.
 - **The step:** "prepare a workspace". The IDE runs it when the project opens, shows its report, and knows nothing about
   the provider's tools. #6448's rules carry over, two of them sharpened:

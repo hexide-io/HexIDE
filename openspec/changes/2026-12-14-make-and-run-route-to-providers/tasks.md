@@ -9,7 +9,7 @@
 - [ ] The supervisor's security review of the four items design.md lists.
 - [ ] A VB6 probe (hexide-int): does `VB6.EXE /make` run a project's UserControl code, and does the `.vbp` store the
   Debugging tab's start program? Record both in the oracle.
-- [ ] A VB6 probe (hexide-frm offered, this week's oracle sitting): does VB6's own Save Project keep a `.vbp`'s
+- [x] A VB6 probe (hexide-frm, measured for oracle PR #7038): does VB6's own Save Project keep a `.vbp`'s
   trailing `[HexIDE]` section? If not, a claim is lost silently on a VB6 save (section 8).
 - [ ] Turn the chosen shape into spec deltas in this change (remove `skip_specs`), and validate them with
   `openspec validate --strict`.
