@@ -550,7 +550,10 @@ public partial class ExpressionExecutor : VB6Visitor<Task<object?>>
     /// parameter names and evaluated in parameter order (VB6BuiltIns.ArrangeIntrinsicArguments); otherwise as
     /// <see cref="EvaluateCallArgs"/> evaluates them.
     /// </summary>
-    public async Task<List<Vb6Value>> EvaluateIntrinsicArgs(string name, VB6Parser.ArgsCallContext? context)
+    public Task<List<Vb6Value>> EvaluateIntrinsicArgs(string name, VB6Parser.ArgsCallContext? context) =>
+        EvaluateIntrinsicArgs(name, context, libraryQualified: false);
+
+    internal async Task<List<Vb6Value>> EvaluateIntrinsicArgs(string name, VB6Parser.ArgsCallContext? context, bool libraryQualified)
     {
         var slots = ArgSlots(context);
         if (await NamedCallArgs(context) is { } args)
@@ -585,30 +588,32 @@ public partial class ExpressionExecutor : VB6Visitor<Task<object?>>
         var result = new VB6BuiltIns.IntrinsicArgumentValues(values.Count);
         for (var i = 0; i < values.Count; i++)
             result.AddArgument(values[i], slots[i] is null);
-        if ((name.Equals("Len", StringComparison.OrdinalIgnoreCase) || name.Equals("LenB", StringComparison.OrdinalIgnoreCase))
+        var len = name.Equals("Len", StringComparison.OrdinalIgnoreCase);
+        if ((len || name.Equals("LenB", StringComparison.OrdinalIgnoreCase))
             && values.Count == 1
             && slots[0]?.valueStmt() is { } operand)
         {
             if (values[0].Value is VbUdt wideRecord)
                 wideRecord.RefuseUnmeasuredLongLongLayout();
-            if (name.Equals("Len", StringComparison.OrdinalIgnoreCase) && values[0].Value is VbUdt record)
+            if (len && values[0].Value is VbUdt record)
                 result.LenVariableSize = record.FixedRecordLength();
             // Len sizes a declared scalar, but a Variant still sizes its text (#780, measured). So does LenB, and a number that is
             // not a variable is the same compile error for it (#1510, measured).
-            if (TryGetArgLocation(operand) is { } location)
-            {
-                if (name.Equals("LenB", StringComparison.OrdinalIgnoreCase)
-                    && interpreter.ExecutionContext.State.FixedStringWidthOf(location) == 5)
-                    // #179 measures the Integer subtype only for String * 5. Other widths keep LenB's existing path.
-                    result.FixedStringByteLength = 10;
-                var type = interpreter.ExecutionContext.State.DeclaredTypeOf(location);
-                result.LenVariableSize ??= type == Vb6Value.ValueType.Byte ? 1
-                    : type == Vb6Value.ValueType.Integer || type == Vb6Value.ValueType.Boolean ? 2
-                    : type == Vb6Value.ValueType.Long || type == Vb6Value.ValueType.Single ? 4
-                    : type == Vb6Value.ValueType.LongLong || type == Vb6Value.ValueType.Double || type == Vb6Value.ValueType.Currency || type == Vb6Value.ValueType.Date ? 8
-                    : null;
-            }
-            else if (operand is not VB6Parser.VsStructContext
+            var location = TryGetArgLocation(operand);
+            var state = interpreter.ExecutionContext.State;
+            if (!len && location is { } fixedString && state.FixedStringWidthOf(fixedString) == 5)
+                // #179 measures the Integer subtype only for String * 5. Other widths keep LenB's existing path.
+                result.FixedStringByteLength = 10;
+            // VBA.Len sizes a Type field's text (#4933). The storage reads measured for #6940 are for bare Len.
+            var type = location is { } slot ? state.DeclaredTypeOf(slot)
+                : len && !libraryQualified ? LenStorageType(operand, values[0]) : null;
+            result.LenVariableSize ??= type == Vb6Value.ValueType.Byte ? 1
+                : type == Vb6Value.ValueType.Integer || type == Vb6Value.ValueType.Boolean ? 2
+                : type == Vb6Value.ValueType.Long || type == Vb6Value.ValueType.Single ? 4
+                : type == Vb6Value.ValueType.LongLong && location is not null
+                    || type == Vb6Value.ValueType.Double || type == Vb6Value.ValueType.Currency || type == Vb6Value.ValueType.Date ? 8
+                : null;
+            if (location is null && operand is not VB6Parser.VsStructContext
                 && !values[0].IsOddByteString
                 && (Vb6Value.TryNumericToDouble(values[0], out _)
                     || values[0].Value is bool && name.Equals("LenB", StringComparison.OrdinalIgnoreCase))   // LenB(True), measured
@@ -618,6 +623,93 @@ public partial class ExpressionExecutor : VB6Visitor<Task<object?>>
                 throw new VBCompileErrorException("Variable required - can't assign to this expression");
         }
         return result;
+    }
+
+    // Inspect the storage after evaluating the operand so a subscript or other expression runs only once (#6940).
+    private Vb6Value.ValueType? LenStorageType(VB6Parser.ValueStmtContext operand, Vb6Value value)
+    {
+        if (!value.HasFixedType)
+            return null;
+
+        var state = interpreter.ExecutionContext.State;
+        if (operand is VB6Parser.VsStructContext)
+        {
+            while (operand is VB6Parser.VsStructContext group && group.valueStmt() is [var inner])
+                operand = inner;
+            return operand is VB6Parser.VsICSContext parenthesised
+                && parenthesised.implicitCallStmt_InStmt()?.iCS_S_VariableOrProcedureCall() is { } variableRead
+                && variableRead.typeHint() is null
+                && TryGetArgLocation(operand) is { } slot ? state.DeclaredTypeOf(slot) : null;
+        }
+        if (operand is not VB6Parser.VsICSContext ics || ics.implicitCallStmt_InStmt() is not { } call)
+            return null;
+        if (call.iCS_S_ProcedureOrArrayCall() is { } indexed)
+            return LenArrayElementType(env, indexed);
+
+        if (call.iCS_S_MembersCall() is not { } membersCall || membersCall.dictionaryCallStmt() is not null
+            || membersCall.iCS_S_VariableOrProcedureCall() is not { } lead
+            || lead.typeHint() is not null || lead.dictionaryCallStmt() is not null)
+            return null;
+        var members = membersCall.iCS_S_MemberCall();
+        var leadName = lead.ambiguousIdentifier().CachedText();
+        if (env.TryGetVariableLocation(leadName, out var receiver))
+        {
+            if (members is not [var member])
+                return null;
+            if (TryGetArgField(operand) is { } field)
+                return field.Bag.DeclaredTypeOf(field.Name);
+            if (member.iCS_S_VariableOrProcedureCall() is { } fieldName && fieldName.typeHint() is null
+                && fieldName.dictionaryCallStmt() is null && !env.VariantParameters.Contains(leadName)
+                && state.DeclaredClassOf(receiver) is { } className && interpreter.ProjectClassFor(className) is { } classModule
+                && state.TryRead(receiver, out var reference) && reference.Value is VbObject instance
+                && ReferenceEquals(instance.ClassDef, classModule))
+            {
+                var name = fieldName.ambiguousIdentifier().CachedText();
+                if (classModule.PrePass.PublicVariables.Contains(name)
+                    && instance.InstanceEnv.TryGetOwnVariableLocation(name, out var fieldSlot)
+                    && state.DeclaredTypeOf(fieldSlot) == Vb6Value.ValueType.Long)
+                    throw new VBCompileErrorException("Variable required - can't assign to this expression");
+            }
+            return null;
+        }
+
+        if (!interpreter.TryResolveQualifier(leadName, out var qualifier))
+            return null;
+        if (qualifier.Kind == BasicInterpreter.QualifierKind.Project && members is [var moduleName, _]
+            && moduleName.iCS_S_VariableOrProcedureCall() is { } modulePart
+            && modulePart.typeHint() is null && modulePart.dictionaryCallStmt() is null
+            && interpreter.TryResolveQualifier(MemberName(moduleName), out qualifier))
+            members = members[1..];
+        if (qualifier.Module is not { } module || members is not [var qualified])
+            return null;
+
+        var qualifiedName = MemberName(qualified);
+        var args = MemberArgs(qualified);
+        var ownModule = ReferenceEquals(module, currentModule);
+        if (!ownModule && !module.PrePass.PublicVariables.Contains(qualifiedName)
+            || BasicInterpreter.TryGetModuleProcedure(module, qualifiedName, out var procedure, own: false,
+                includeParameterlessDeclares: args is null) && (!procedure.IsPrivate || ownModule))
+            return null;
+        if (qualified.iCS_S_ProcedureOrArrayCall() is { } qualifiedIndex)
+            return module.PrePass.PublicVariables.Contains(qualifiedName) ? LenArrayElementType(module.ModuleEnv, qualifiedIndex) : null;
+        if (qualified.iCS_S_VariableOrProcedureCall() is { } variable
+            && variable.typeHint() is null && variable.dictionaryCallStmt() is null
+            && module.ModuleEnv.TryGetOwnVariableLocation(qualifiedName, out var qualifiedSlot)
+            && !state.IsConstant(qualifiedSlot) && !state.IsReadOnly(qualifiedSlot))
+            return state.DeclaredTypeOf(qualifiedSlot);
+        return null;
+    }
+
+    private Vb6Value.ValueType? LenArrayElementType(ExecutionEnvironment scope, VB6Parser.ICS_S_ProcedureOrArrayCallContext indexed)
+    {
+        var state = interpreter.ExecutionContext.State;
+        if (indexed.typeHint() is not null || indexed.dictionaryCallStmt() is not null
+            || ParenGroups(indexed) is not [{ }] || indexed.ambiguousIdentifier() is not { } identifier)
+            return null;
+        var name = identifier.CachedText();
+        return !scope.VariantParameters.Contains(name) && scope.TryGetVariableLocation(name, out var location)
+            && state.IsDeclaredArray(location) && state.TryRead(location, out var holder) && holder.Value is VBArray array
+            ? array.ElementType : null;
     }
 
     /// <summary>
@@ -2247,7 +2339,7 @@ public partial class ExpressionExecutor : VB6Visitor<Task<object?>>
             {
                 if (memberName.Equals("CallByName", StringComparison.OrdinalIgnoreCase))
                     return await ThenTheRest(await interpreter.CallByName(await ResolveCallArgs(argsCtx), stmtFrames));
-                var args = argsCtx != null ? await EvaluateIntrinsicArgs(memberName, argsCtx) : new List<Vb6Value>();
+                var args = argsCtx != null ? await EvaluateIntrinsicArgs(memberName, argsCtx, libraryQualified: true) : new List<Vb6Value>();
                 if ((memberName.Equals("Len", StringComparison.OrdinalIgnoreCase) ||
                      memberName.Equals("LenB", StringComparison.OrdinalIgnoreCase)) &&
                     args.Count == 1 && args[0].Value is VbUdt)
