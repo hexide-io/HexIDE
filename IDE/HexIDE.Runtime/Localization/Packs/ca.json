@@ -21,6 +21,7 @@
     "Str.PropDesc.Tag": "Un valor de format lliure per adjuntar dades pròpies a l'objecte.",
     "Str.PropDesc.Visible": "Si l'objecte es mostra o s'oculta durant l'execució.",
     "Str.PropDesc.Enabled": "Si l'objecte pot respondre a l'entrada de l'usuari.",
+    "Str.PropDesc.MultiLine": "Si el quadre de text pot contenir més d’una línia de text.",
     "Str.PropDesc.CausesValidation": "Si moure el focus fora d'aquest control valida el control que ha perdut el focus.",
     "Str.PropDesc.MousePointer": "La forma del punter que es mostra quan el ratolí és damunt de l'objecte.",
     "Str.PropDesc.RightToLeft": "Si el text i la disposició s'inverteixen per als idiomes de dreta a esquerra.",

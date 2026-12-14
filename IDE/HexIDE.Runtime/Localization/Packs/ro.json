@@ -21,6 +21,7 @@
     "Str.PropDesc.Tag": "O valoare în format liber pentru atașarea propriilor date la obiect.",
     "Str.PropDesc.Visible": "Dacă obiectul este afișat sau ascuns în timpul executării.",
     "Str.PropDesc.Enabled": "Dacă obiectul poate răspunde la acțiunile utilizatorului.",
+    "Str.PropDesc.MultiLine": "Dacă caseta de text poate conține mai mult de un rând de text.",
     "Str.PropDesc.CausesValidation": "Dacă mutarea focalizării de pe acest control validează controlul care a pierdut focalizarea.",
     "Str.PropDesc.MousePointer": "Forma indicatorului afișat când mouse-ul se află deasupra obiectului.",
     "Str.PropDesc.RightToLeft": "Dacă textul și dispunerea sunt oglindite pentru limbile scrise de la dreapta la stânga.",

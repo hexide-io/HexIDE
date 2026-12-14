@@ -21,6 +21,7 @@
     "Str.PropDesc.Tag": "Brīvas formas vērtība savu datu piesaistīšanai objektam.",
     "Str.PropDesc.Visible": "Vai objekts izpildes laikā ir redzams vai slēpts.",
     "Str.PropDesc.Enabled": "Vai objekts var reaģēt uz lietotāja ievadi.",
+    "Str.PropDesc.MultiLine": "Vai tekstlodziņā var būt vairāk nekā viena teksta rinda.",
     "Str.PropDesc.CausesValidation": "Vai, pārvietojot fokusu prom no šīs vadīklas, tiek validēta fokusu zaudējusī vadīkla.",
     "Str.PropDesc.MousePointer": "Rādītāja forma, kad pele atrodas virs objekta.",
     "Str.PropDesc.RightToLeft": "Vai teksts un izkārtojums tiek spoguļoti valodām ar rakstību no labās uz kreiso.",

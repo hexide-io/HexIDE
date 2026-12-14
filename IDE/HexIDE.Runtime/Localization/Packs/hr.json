@@ -21,6 +21,7 @@
     "Str.PropDesc.Tag": "Slobodna vrijednost za pridruživanje vlastitih podataka objektu.",
     "Str.PropDesc.Visible": "Je li objekt prikazan ili skriven tijekom izvođenja.",
     "Str.PropDesc.Enabled": "Može li objekt reagirati na korisnički unos.",
+    "Str.PropDesc.MultiLine": "Može li okvir za tekst sadržavati više od jednog retka teksta.",
     "Str.PropDesc.CausesValidation": "Provjerava li premještanje fokusa s ove kontrole valjanost kontrole koja je izgubila fokus.",
     "Str.PropDesc.MousePointer": "Oblik pokazivača kada je miš iznad objekta.",
     "Str.PropDesc.RightToLeft": "Zrcale li se tekst i raspored za jezike koji se pišu zdesna nalijevo.",

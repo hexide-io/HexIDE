@@ -21,6 +21,7 @@
     "Str.PropDesc.Tag": "Poljubna vrednost za pripenjanje lastnih podatkov predmetu.",
     "Str.PropDesc.Visible": "Ali je predmet med izvajanjem prikazan ali skrit.",
     "Str.PropDesc.Enabled": "Ali se predmet lahko odziva na uporabniški vnos.",
+    "Str.PropDesc.MultiLine": "Ali lahko polje z besedilom vsebuje več kot eno vrstico besedila.",
     "Str.PropDesc.CausesValidation": "Ali premik fokusa s tega kontrolnika preveri veljavnost kontrolnika, ki je izgubil fokus.",
     "Str.PropDesc.MousePointer": "Oblika kazalca, ko je miška nad predmetom.",
     "Str.PropDesc.RightToLeft": "Ali sta besedilo in postavitev zrcaljena za jezike od desne proti levi.",

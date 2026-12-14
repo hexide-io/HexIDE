@@ -21,6 +21,7 @@
     "Str.PropDesc.Tag": "En fri verdi for å knytte egne data til objektet.",
     "Str.PropDesc.Visible": "Om objektet vises eller skjules under kjøring.",
     "Str.PropDesc.Enabled": "Om objektet kan reagere på brukerinndata.",
+    "Str.PropDesc.MultiLine": "Om tekstboksen kan inneholde mer enn én tekstlinje.",
     "Str.PropDesc.CausesValidation": "Om det å flytte fokus bort fra denne kontrollen validerer kontrollen som mistet fokus.",
     "Str.PropDesc.MousePointer": "Pekerformen som vises når musen er over objektet.",
     "Str.PropDesc.RightToLeft": "Om tekst og oppsett speiles for høyre-til-venstre-språk.",

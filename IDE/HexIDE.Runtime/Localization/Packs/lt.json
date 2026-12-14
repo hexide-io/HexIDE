@@ -21,6 +21,7 @@
     "Str.PropDesc.Tag": "Laisvos formos reikšmė jūsų duomenims pridėti prie objekto.",
     "Str.PropDesc.Visible": "Ar objektas rodomas vykdymo metu.",
     "Str.PropDesc.Enabled": "Ar objektas gali reaguoti į naudotojo įvestį.",
+    "Str.PropDesc.MultiLine": "Ar teksto laukelyje gali būti daugiau nei viena teksto eilutė.",
     "Str.PropDesc.CausesValidation": "Ar perkeliant židinį iš šio valdiklio tikrinamas židinį praradęs valdiklis.",
     "Str.PropDesc.MousePointer": "Žymeklio forma, rodoma pelę užvedus ant objekto.",
     "Str.PropDesc.RightToLeft": "Ar tekstas ir išdėstymas atspindimi kalboms, rašomoms iš dešinės į kairę.",

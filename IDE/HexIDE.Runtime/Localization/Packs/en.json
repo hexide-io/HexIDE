@@ -21,6 +21,7 @@
     "Str.PropDesc.Tag": "A free-form value for attaching your own data to the object.",
     "Str.PropDesc.Visible": "Whether the object is shown or hidden at run time.",
     "Str.PropDesc.Enabled": "Whether the object can respond to user input.",
+    "Str.PropDesc.MultiLine": "Whether the text box can hold more than one line of text.",
     "Str.PropDesc.CausesValidation": "Whether moving focus off this control validates the control that lost focus.",
     "Str.PropDesc.MousePointer": "The pointer shape shown while the mouse is over the object.",
     "Str.PropDesc.RightToLeft": "Whether text and layout are mirrored for right-to-left languages.",

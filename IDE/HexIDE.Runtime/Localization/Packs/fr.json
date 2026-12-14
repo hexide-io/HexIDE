@@ -21,6 +21,7 @@
     "Str.PropDesc.Tag": "Une valeur libre permettant d'associer vos propres données à l'objet.",
     "Str.PropDesc.Visible": "Indique si l'objet est affiché ou masqué à l'exécution.",
     "Str.PropDesc.Enabled": "Indique si l'objet peut répondre aux actions de l'utilisateur.",
+    "Str.PropDesc.MultiLine": "Indique si la zone de texte peut contenir plusieurs lignes de texte.",
     "Str.PropDesc.CausesValidation": "Indique si quitter ce contrôle déclenche la validation du contrôle qui a perdu le focus.",
     "Str.PropDesc.MousePointer": "La forme du pointeur affichée lorsque la souris survole l'objet.",
     "Str.PropDesc.RightToLeft": "Indique si le texte et la disposition sont inversés pour les langues de droite à gauche.",

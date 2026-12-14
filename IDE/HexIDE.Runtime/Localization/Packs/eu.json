@@ -21,6 +21,7 @@
     "Str.PropDesc.Tag": "Objektuari zure datuak eransteko balio librea.",
     "Str.PropDesc.Visible": "Objektua exekuzioan erakusten edo ezkutatzen den.",
     "Str.PropDesc.Enabled": "Objektuak erabiltzailearen sarrerari erantzun diezaiokeen.",
+    "Str.PropDesc.MultiLine": "Testu-koadroak testu-lerro bat baino gehiago izan dezakeen.",
     "Str.PropDesc.CausesValidation": "Fokua kontrol honetatik kentzeak fokua galdu duen kontrola baliozkotzen duen.",
     "Str.PropDesc.MousePointer": "Sagua objektuaren gainean dagoenean erakusten den erakuslearen forma.",
     "Str.PropDesc.RightToLeft": "Testua eta diseinua eskuinetik ezkerrera doazen hizkuntzetarako islatzen diren.",

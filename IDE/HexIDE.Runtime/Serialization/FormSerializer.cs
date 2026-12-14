@@ -490,6 +490,11 @@ public class FormSerializer
                 && instance.GetPropertyOrDefault(VBProperties.ComboStyleProperty) == VBComboStyle.DropdownCombo)
                 continue;
 
+            // VB6 writes no MultiLine line for a single-line box (corpus/inbox-controls/saved/updown/Form1.frm:23-30, #6775).
+            // That it also writes none once a box is set back to False is reasoned, not measured.
+            if (prop == VBProperties.MultiLineProperty && !instance.GetPropertyOrDefault(VBProperties.MultiLineProperty))
+                continue;
+
             // The form's default style is omitted even when explicitly set (#1596).
             if (prop == FormProperties.FormBorderStyleProperty
                 && instance.GetPropertyOrDefault(FormProperties.FormBorderStyleProperty) == VBFormBorderStyle.Sizable)
@@ -553,7 +558,7 @@ public class FormSerializer
                     if (prop == VBProperties.TextProperty && instance.BaseClass is TextBoxComponentClass
                         && boxedValue is string text)
                     {
-                        var multiLine = VBLoader.RawDouble(instance, "MultiLine") is { } mode && mode != 0;
+                        var multiLine = TextBoxComponentClass.IsMultiLine(instance);
                         if (encodeTextRecord(text, multiLine) is { } record)
                         {
                             vb.WriteRawProperty(prop.Name, (multiLine ? "" : "$") + citations.Cite(record));

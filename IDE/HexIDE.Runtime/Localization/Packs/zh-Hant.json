@@ -21,6 +21,7 @@
     "Str.PropDesc.Tag": "可自由附加自訂資料至物件的值。",
     "Str.PropDesc.Visible": "執行時物件為顯示或隱藏。",
     "Str.PropDesc.Enabled": "物件是否能回應使用者輸入。",
+    "Str.PropDesc.MultiLine": "文字方塊是否可以包含多行文字。",
     "Str.PropDesc.CausesValidation": "焦點離開此控制項時是否驗證失去焦點的控制項。",
     "Str.PropDesc.MousePointer": "滑鼠移至物件上時所顯示的指標形狀。",
     "Str.PropDesc.RightToLeft": "是否為由右至左的語言鏡射文字與版面。",

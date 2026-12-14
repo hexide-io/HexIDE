@@ -21,6 +21,7 @@
     "Str.PropDesc.Tag": "개체에 사용자 데이터를 붙일 수 있는 자유 형식 값.",
     "Str.PropDesc.Visible": "실행 시 개체를 표시할지 숨길지 여부.",
     "Str.PropDesc.Enabled": "개체가 사용자 입력에 반응할 수 있는지 여부.",
+    "Str.PropDesc.MultiLine": "텍스트 상자에 두 줄 이상의 텍스트를 담을 수 있는지 여부.",
     "Str.PropDesc.CausesValidation": "이 컨트롤에서 포커스가 벗어날 때 포커스를 잃은 컨트롤의 유효성을 검사할지 여부.",
     "Str.PropDesc.MousePointer": "마우스가 개체 위에 있을 때 표시되는 포인터 모양.",
     "Str.PropDesc.RightToLeft": "오른쪽에서 왼쪽 언어를 위해 텍스트와 레이아웃을 대칭 반전할지 여부.",

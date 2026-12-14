@@ -31,7 +31,9 @@ public static class VBProperties
 
     public static readonly PropertyClass<bool> EnabledProperty = new PropertyClass<bool>("Enabled", "Whether the object can respond to user input.", PropertyCategory.Behavior, true);
 
-    public static readonly PropertyClass<bool> CausesValidationProperty = new PropertyClass<bool>("CausesValidation", "Whether moving focus off this control validates the control that lost focus.", PropertyCategory.Behavior, true);
+    public static readonly PropertyClass<bool> MultiLineProperty = new PropertyClass<bool>("MultiLine", "Whether the text box can hold more than one line of text.", PropertyCategory.Behavior, false);
+
+    public static readonly PropertyClass<bool> CausesValidationProperty =new PropertyClass<bool>("CausesValidation", "Whether moving focus off this control validates the control that lost focus.", PropertyCategory.Behavior, true);
 
     public static readonly PropertyClass<VBCursorType> MousePointerProperty = new PropertyClass<VBCursorType>("MousePointer", "The pointer shape shown while the mouse is over the object.", PropertyCategory.Misc, VBCursorType.Default);
 
