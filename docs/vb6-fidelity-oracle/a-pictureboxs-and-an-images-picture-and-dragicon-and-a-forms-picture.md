@@ -77,3 +77,35 @@ them.
 - **DragIcon:** after a Set, `Picture1.DragIcon` reads back as 91.
 - **The form's Picture:** `Set` on it is refused as not implemented.
 - **The three names:** on a placed UserControl with none of its own, `uc1.MousePointer` reads 0, and `uc1.KeyPreview` and `uc1.RightToLeft` read False (#6562).
+
+## A GIF given to a Picture or a DragIcon (2026-12-14, #6531, `/make`, native and p-code, SP6)
+
+**The question.** The rows above gave each property a bitmap, an icon, a 1-bit cursor, a JPEG and an empty picture, but
+no GIF. What does each do with one?
+
+**The probe.** One project per row. `Form1` holds a PictureBox `Picture1` and an Image `Image1`. `Sub Main` loads
+`Form1`, sets `p As StdPicture` to `LoadPicture` of a 16 by 16 GIF made for the probe, and logs `p.Type` and its size.
+Then it sets the row's property to `p` and logs `X Is p`, `X.Type` and `X Is X`. On an error it logs the number, then the
+property's `Type` and `X Is p` after it. The project references OLE Automation. Native code and p-code agreed on every
+row.
+
+**The GIF itself:** `p.Type` is **1**, `vbPicTypeBitmap`, and its size is 423 by 423 HiMetric.
+
+| Property | VB6 |
+|---|---|
+| `Picture1.Picture` | taken: `Is p` True, Type 1, `X Is X` True |
+| `Image1.Picture` | taken: `Is p` True, Type 1, `X Is X` True |
+| the form's `Picture`, set as `Form1.Picture` from the module | taken: `Is p` True, Type 1, `X Is X` True |
+| `Picture1.DragIcon` | **380**, "Invalid property value", and it keeps what it had: Type 0, `Is p` False |
+| `Image1.DragIcon` | **380**, the same, and it keeps its empty picture |
+
+**What the rows show:** a GIF loads as a bitmap picture, and every property treats it as the rows above treat a bitmap.
+A Picture takes it, keeping the object. A DragIcon refuses it with 380 and keeps the picture it had, which here was the
+untouched empty one.
+
+**Not measured:** an animated GIF; a GIF with transparency; what a form or a PictureBox draws for one; a GIF given to a
+form's or a control's `MouseIcon` or `Icon`.
+
+**HexIDE, on main at `01e6fc9a1` (2026-12-14), read and not run:** `ControlDragIcon.TrySet` returns false for a kind
+other than an icon, a bitmap or a JPEG, so a GIF reaches the trappable 91 that #6531's part 2 records, where VB6 gives
+380.
