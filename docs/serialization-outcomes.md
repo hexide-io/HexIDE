@@ -36,6 +36,12 @@ be gone from your working tree.
 **Any finding in category 3 is a launch blocker regardless of how narrow it looks.** Issue #22 (menu
 shortcuts) is the canonical example: the form still opens perfectly in HexIDE.
 
+## Line endings on save
+
+| Input | Save |
+|---|---|
+| A VB6 `.frm`, `.ctl`, `.pag` or `.vbp` read with LF-only line endings | The designer reader converts code line endings to CRLF at load, and the file opens without unsaved changes. A save writes CRLF throughout, including project extension sections and `.vbp` text-tab saves. Quoted values and companion records retain their contents. VB6 SP6 refused to load the LF-only form in [#6858](https://github.com/hexide-io/HexIDE/issues/6858). |
+
 ## Save refusals after editing
 
 | Edit | Save |
