@@ -1240,8 +1240,18 @@ public class VBLoader
         ?? BasicProvider.Components.OfType<ComponentBaseClass>()
             .FirstOrDefault(c => c.VBTypeName.Equals(typeName, StringComparison.OrdinalIgnoreCase))?.RunTimeIssue;
 
+    private static readonly Dictionary<string, (string Reason, int Issue)> ExcludedControls = new(StringComparer.OrdinalIgnoreCase)
+    {
+        ["SHDocVwCtl.WebBrowser"] = ("is Internet Explorer's web browser control, which HexIDE doesn't include", 1081),
+    };
+
     private static string UncreatableControl(string typeName, string? name, int? issue, (string Type, string Name)? outer = null)
     {
+        if (ExcludedControls.TryGetValue(typeName, out var exclusion))
+            return outer is { } parent
+                ? $"{name}, inside {parent.Name} ({parent.Type}), {exclusion.Reason} (#{exclusion.Issue})."
+                : $"{name} ({typeName}) {exclusion.Reason} (#{exclusion.Issue}).";
+
         // An in-box control HexIDE will model names the issue that tracks it (#1082).
         var tracked = issue is { } number ? $", which isn't implemented yet (#{number})" : "";
         return outer is { } container

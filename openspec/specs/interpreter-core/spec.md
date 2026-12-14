@@ -1346,6 +1346,8 @@ Where the engine does not implement part of the language, it SHALL fail in a way
 missing, and SHALL NOT silently substitute different behaviour. The failure SHALL reach the developer, and an
 error handler in the program SHALL NOT be able to trap it. A form holding a control the engine cannot create
 SHALL be refused the same way, before any of its controls is placed, naming each control it cannot create.
+A control the engine leaves out by design SHALL be named with the reason for its exclusion and the issue
+that records the decision.
 A control carrying DataSource SHALL likewise refuse the form before placement, naming the control and data source and stating that data binding is not implemented (#859).
 
 The engine is deliberately incomplete, so meeting its edge is a normal outcome rather than an exceptional
@@ -1393,6 +1395,14 @@ because nothing inside an uncreatable control is read.
   program loads it, under an error handler or not
 - **THEN** it is refused before any of its controls is placed, naming every control it cannot create, nested ones
   included
+
+#### Scenario: A form holding a control the engine leaves out by design
+- **WHEN** a form holding `SHDocVwCtl.WebBrowser` is built to run
+- **THEN** the refusal names the control, explains that it is Internet Explorer's web browser control and that
+  HexIDE does not include it, and cites #1081
+
+[VB6-saved control type](../../../docs/vb6-fidelity-oracle/serialization--file-format-fidelity.md#an-ocx-bearing-form-saved-by-hexide-and-opened-by-vb6exe-2026-11-21-160-sp6).
+[Exclusion decision (#1081)](https://github.com/hexide-io/HexIDE/issues/1081).
 
 #### Scenario: A form holding a data-bound control
 - **WHEN** a form containing a control carrying DataSource is built to run, including a control nested in a Frame
