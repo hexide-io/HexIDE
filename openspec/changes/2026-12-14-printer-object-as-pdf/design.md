@@ -168,8 +168,10 @@ Read at `cf9e7bf42`.
   - the screen device, for a form and a PictureBox;
   - the page device, for the Printer.
 - **`TextWidth` and `TextHeight`** are the engine's measurement, at the device's resolution.
-- **Order:** whichever slice comes first, #989 or slice 2 here, builds the engine with its own device, and the other adds
-  its device. Neither writes a second layout.
+- **Order: #989 comes first** and builds the engine with the screen device. Slice 2 here adds the page device, and
+  neither writes a second layout. On 2026-12-14 hexide-res counted, over its corpus, by a static scan:
+  - `Print` on a form or a PictureBox in 1,101 projects, and on `Printer` in 338, 70 of them both;
+  - `TextWidth` or `TextHeight` on a form or a PictureBox in 687 projects, and on `Printer` in 81, 20 of them both.
 - **At the page's bottom,** `Print` does what row 4 measures: a new page or text off the page. Until then, a line that
   would start below the printable area is refused, naming #7107.
 
@@ -298,7 +300,5 @@ Slices, each leaving `main` releasable; `tasks.md` lists them.
 
 1. **For hexide-mcp:** which tool reports a run's printed documents, so an automation client can find the file without
    reading the IDE's window.
-2. **Order against #989:** whether #989 or slice 2 builds the text engine first. Two counts from hexide-res would decide
-   it: projects calling a form's or a PictureBox's `Print`, and projects calling `Printer.Print`.
-3. **Row 13's snapshot:** removing every printer from the oracle VM needs a snapshot of its own. That's asked of the
+2. **Row 13's snapshot:** removing every printer from the oracle VM needs a snapshot of its own. That's asked of the
    sessions sharing the VM before the run.
