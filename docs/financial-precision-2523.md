@@ -97,10 +97,16 @@ its logarithm: the increment disappears and the resulting `0/0` raises 6. The or
 #2523 bases are exact at that precision, so their fitted results remain unchanged. This is
 an evaluation model, not a measurement of VB6’s internal operations.
 
-Payment powers through 10,000 periods retain exact integer powers; longer schedules through
-20,000 retain 160 bits to bound work. Non-finite inputs, powers beyond 20,000 periods and
-IPmt/PPmt at rate -1 outside period 2 remain refused. Powered IPmt/PPmt principals beyond Double
-range also refuse: the new 1E+308 rows miss their measured bits by one ULP in this model.
+Payment powers through 10,000 periods retain exact integer powers. Longer schedules use
+160-bit significands and bound the exponent outside the usable Double range of both the power
+and its reciprocal. The [#4883](https://github.com/hexide-io/HexIDE/issues/4883) rows from
+2026-12-14 include a 10,000,000-period payment and principal payments that match with a Double
+spill at the completed balance. PPmt now spills there on every schedule, in place of the PPmt
+model in the table above: it also matches that table's four PPmt rows, and no row needs a change
+of method at any number of periods. They also measure interest and principal at rate -1, including
+the distinct first-period beginning-of-period outcomes. Non-finite inputs remain refused.
+Powered IPmt/PPmt principals beyond Double range also refuse because the 1E+308 rows miss their
+measured bits by one ULP in this model.
 The [inventory](MISSING_LANGUAGE.md) lists these remaining #4883 domains. Agreement beyond
 measured rows is not claimed.
 
