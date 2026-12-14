@@ -1,0 +1,25 @@
+## Design acceptance
+
+- [ ] Jen answers `q-2904-profile-source-1214`: what selects a profile that names a suite at first start. Update
+  design.md's built-in folder index and the proposal to match.
+- [ ] The supervisor accepts the §8 reconciliation (design.md section 2), then ticks package-format's §8 task.
+- [ ] The supervisor's security review of section 5: the first grant's revocation fetch, closed for downloads and
+  against the newest held list for local files.
+- [ ] The supervisor's security review of section 6: the consent dialog's disclosure wording.
+- [ ] The supervisor corrects package-format: A3's null revocation address, A3's pipe direction (section 8), and
+  `platform-settings.json` beside A4's `Extensions` question.
+- [ ] hexide-mcp confirms whether automation treats today's add-in consent dialog as a security prompt (section 4).
+- [ ] Record RDCore's answer on a self-contained build, or confirm option (a) in section 7.
+- [ ] `openspec validate 2026-12-14-first-start-suite-offers --type change --strict` passes, and so do
+  `DesignRecordTests`.
+
+## Implementation (not started; each slice briefed separately)
+
+- [ ] The `suites` member: shape validation, envelope byte capture and the built-in folder index (S).
+- [ ] Suite state resolution, on #1208's install slice (M).
+- [ ] The notice bar region, shared with #2820 (M).
+- [ ] The package consent dialog, extending the add-in consent dialog, marked as a security prompt (M).
+- [ ] Download, the first-grant revocation fetch, progress and cancel, on #1208's acquisition slice (L).
+- [ ] The pilot: a loopback fixture first, then RDCore's real release once a publisher-signed manifest exists (M).
+- [ ] Behaviour tests that fail before each change; every new string in every shipped pack; each surface checked in
+  the running IDE; archive through the OpenSpec CLI, then read each touched spec's Purpose.

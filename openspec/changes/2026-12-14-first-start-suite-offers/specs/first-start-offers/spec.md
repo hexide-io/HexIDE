@@ -1,0 +1,154 @@
+## Purpose
+
+Offer the provider suites that the selected profile names, at first start and without blocking the IDE. Every suite
+is shown in exactly one state, and nothing is downloaded, granted or launched until the person accepts a disclosed
+offer (#2904). Installation, signatures, consent identity and acquisition are the package format's; this capability
+is the offer that uses them. The design is in `openspec/changes/2026-12-14-first-start-suite-offers/`.
+
+## ADDED Requirements
+
+### Requirement: The offer is non-blocking and downloads nothing by itself
+
+When the selected profile names a suite that is not active, the IDE SHALL show a non-blocking bar in the main window
+naming each such suite and its state. The IDE MUST stay usable while the bar is shown. The bar SHALL offer Review,
+Not now and Don't ask again for this version, and SHALL NOT download, grant or launch anything itself. Review SHALL
+open the package consent dialog, and only accepting there SHALL start an acquisition.
+
+#### Scenario: First start under a profile that names a missing suite
+
+- **WHEN** the IDE starts under a profile naming a suite version that is not installed
+- **THEN** the bar names the suite as missing, and no byte of it has been downloaded
+- **AND** the IDE's menus and editors work while the bar is shown
+
+#### Scenario: Not now
+
+- **WHEN** the person chooses Not now
+- **THEN** the bar closes, nothing is downloaded, and the next start offers the suite again
+
+### Requirement: Each named suite is in exactly one reported state
+
+Before anything is fetched or launched, each suite the profile names SHALL resolve to exactly one of: active,
+awaiting consent, missing, older version in use, newer version in use, not available on this platform, needs a
+runtime, refused, unavailable offline, or declined for this version. The IDE MUST NOT use another version in place
+of the named one without showing it.
+
+#### Scenario: No artifact for this platform
+
+- **WHEN** the suite's signed manifest has no artifact for this platform
+- **THEN** the bar says the suite is not available on this platform and offers no install
+
+### Requirement: An offer never changes versions silently
+
+An offer SHALL name the exact version the profile names. It SHALL NOT downgrade an installed newer version, and an
+installed build of the named version whose manifest hash differs from the profile's SHALL be refused.
+
+#### Scenario: An older version is installed
+
+- **WHEN** the profile names a version higher than the one installed and active
+- **THEN** the bar offers the named version and says that the installed version stays in use until then
+
+#### Scenario: A newer version is installed
+
+- **WHEN** a higher version than the named one is installed and active
+- **THEN** the IDE shows a one-line notice, offers nothing, and keeps the installed version
+
+### Requirement: A suite's trust failure refuses the suite, not the profile
+
+A suite whose embedded manifest fails the package trust checks (signature, chain, revocation, publisher namespace,
+package id or compatibility) SHALL be shown as refused with its reason, and SHALL NOT be offered for install. The
+profile's other surfaces SHALL still apply. A profile whose `suites` member is malformed SHALL be refused as any
+malformed profile is.
+
+#### Scenario: A named suite's publisher has been revoked
+
+- **WHEN** the profile names a suite whose publisher appears on the revocation list
+- **THEN** the bar shows that suite as refused, naming the revocation, with no install offered
+- **AND** the profile's theme, keymap and other surfaces still apply
+
+### Requirement: A download's first grant needs a fresh revocation list
+
+After the person accepts a download offer, and before anything is downloaded, the IDE SHALL fetch the revocation
+list afresh, whether or not any package is already installed. If the fetch fails, the IDE MUST NOT download or grant
+anything, SHALL say that revocation status could not be checked, and SHALL offer to retry.
+
+#### Scenario: The revocation list cannot be fetched before a download
+
+- **WHEN** the person accepts a download offer and the revocation list cannot be fetched
+- **THEN** nothing is downloaded or granted, and the dialog offers Retry
+
+### Requirement: A local file's first grant states the list it was checked against
+
+For an install from a local file, the IDE SHALL attempt a fresh fetch of the revocation list. If that fails, it
+SHALL check the build against the newest list it holds, SHALL show that list's issue date before the grant, and SHALL
+apply later lists to the grant as they arrive.
+
+#### Scenario: Offline install from a file
+
+- **WHEN** the person installs a suite from a local file with no network
+- **THEN** the build is checked against the newest held list, and the dialog shows that list's issue date
+- **AND** a later list that revokes the build refuses it at the next refresh
+
+### Requirement: Answers are remembered per version and manifest
+
+Don't ask again for this version SHALL be stored per user, keyed by package id, version and manifest hash. A changed
+version or manifest hash SHALL ask again. Not now SHALL NOT be stored. A declined suite SHALL remain installable
+from Options.
+
+#### Scenario: The profile's pin moves
+
+- **WHEN** the person declined a suite's version, and a later profile names a newer version of it
+- **THEN** the bar offers the newer version
+
+### Requirement: Recovery and offline starts make no offer
+
+A recovery start (`--profile none`) SHALL make no offer and SHALL activate no suite that a profile names. When the
+network is unreachable and the archive is not cached, the suite SHALL be reported as unavailable offline in a one-line
+notice, without a bar, and installation from a local file SHALL remain available.
+
+#### Scenario: Recovery start
+
+- **WHEN** the IDE starts with `--profile none`
+- **THEN** no suite offer is shown and no suite is activated from a profile
+
+#### Scenario: Offline first start
+
+- **WHEN** the selected profile names a missing suite and the network is unreachable
+- **THEN** the status bar says the suite is unavailable offline, and no download is attempted
+
+### Requirement: Installation progress is visible and cancellable
+
+During an accepted acquisition, the bar SHALL show progress against the size in the signed manifest and SHALL offer
+Cancel. Cancelling, a failed transfer, a digest mismatch or an overrun of the declared size SHALL discard the partial
+download, SHALL clear the pending activation, and SHALL leave the suite missing with its reason and a retry.
+
+#### Scenario: Cancelled download
+
+- **WHEN** the person cancels an acquisition in progress
+- **THEN** the partial file is discarded, nothing is granted, and the suite shows as missing with Retry
+
+### Requirement: Activation follows the contribution's tier
+
+A granted suite's language servers, debug adapters and tools SHALL become available in the same session. Its add-ins
+SHALL load at the next start, and the bar SHALL offer to restart.
+
+#### Scenario: A suite carrying an add-in
+
+- **WHEN** a suite with an add-in contribution is granted
+- **THEN** its host-run contributions are available at once, and the bar offers a restart for the add-in
+
+### Requirement: The offer's text is the host's own
+
+Every string on the bar and in the consent dialog SHALL be a localization key, present in every shipped pack. The
+suite SHALL be named by the publisher identity verified from its signature chain, beside the manifest's display name.
+Where a suite would take over file patterns, the bar SHALL say what is used until it is installed. The consent dialog
+SHALL be a security prompt to automation, whose replies MUST NOT say how to answer it.
+
+#### Scenario: A manifest's display name imitates another publisher
+
+- **WHEN** a manifest's display name names a publisher other than the one its signature chain verifies
+- **THEN** the bar and dialog show the verified publisher beside the display name
+
+#### Scenario: An automated caller meets the consent dialog
+
+- **WHEN** an automation reply describes an open package consent dialog
+- **THEN** it says the answer is the person's, and gives no instruction for answering it
