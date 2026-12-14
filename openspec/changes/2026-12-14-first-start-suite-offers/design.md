@@ -142,8 +142,10 @@ one state. Another version is never used in its place without the person seeing 
   Accepting there is the accepted offer. It writes A3's pending-activation record, and only then does the download
   start.
 - **What runs meanwhile.** Where the suite takes over file patterns from a current owner, the bar says what stays in
-  use until it's installed, such as ".bas files keep using the bundled VB6 language server". That replaces #2904's
-  "Use the built-in server" button: "Not now" already means that, and a button for it would be VB6-specific.
+  use until it's installed: "<patterns> keep using <current claimant>". The claimant's name is read from the
+  language-server registry on this machine, never written into the string. So the line names whatever claims those
+  patterns here, which may not be the bundled server. That replaces #2904's "Use the built-in server" button: "Not
+  now" already means that, and a button for it would be language-specific.
 - **Progress** shows in the bar, as bytes against the manifest's size, with Cancel. Cancel, a failure, a digest
   mismatch or a size overrun discards the partial file (A4), clears the pending record, and leaves the suite
   *missing*, with the reason and a Retry.
@@ -179,6 +181,18 @@ startup refresh's fail-open, which exists for builds already granted.
   the list, and a revocation then refuses the build as it would any installed one. An offline machine can only ever
   install from a file, so refusing here would mean it can't install at all.
 - **An adopter-bundled archive** counts as a local file.
+- **Every list is verified against the root before use,** whether fetched, cached or bundled. A list that fails
+  verification counts as no list: a download then fails closed, and a local-file install falls back to the
+  next-newest list that verifies.
+- **No rollback.** A fetched list whose issue date isn't newer than the newest verified list already held is
+  refused, and the held one stays in use. The bundled list counts as held. Main's store already does this for the
+  startup refresh (`IDE/HexIDE/Addins/RevocationStore.cs:114-116` ignores a fetched list that isn't newer, and
+  `:229` keeps the newer of the cached and bundled lists). The offer's fetch goes through that same store, not a
+  second fetcher.
+  - **A fetch that reaches the list but finds nothing newer counts as a successful check.** The held list is then
+    the newest one HexIDE has seen.
+  - **The residual risk:** a blocker that keeps serving the held list, or an older one, hides a revocation issued
+    since. The list can't say how fresh it must be. That is #311 (open), and this design doesn't close it.
 - **Rejected:**
   - proceeding for downloads with only a warning, since that is fail-open at the consent boundary;
   - refusing local-file installs offline, since an offline machine would then never install a suite.
@@ -188,8 +202,11 @@ startup refresh's fail-open, which exists for builds already granted.
 The supervisor reviews A4's disclosure as the dialog will word it. The rules this design adds:
 - **Hosts:** the dialog names the publisher-facing URL's host and every asset host the signed manifest allows,
   before anything is fetched (A4).
-- **Takeover:** "claims .bas, .cls and .frm, taking them over from the bundled VB6 language server", from A5's
-  declared patterns, and nothing when the suite declares none.
+- **Takeover:** "claims <patterns>, taking them over from <current claimant>", from A5's declared patterns. The
+  claimant is read from the language-server registry on this machine, never written into the string, and named as
+  the registry names it. There's no line when the suite declares no patterns.
+- **Default and Escape decline.** The dialog's default button is the decline, as is Escape and the close box. It
+  carries #6996's security-prompt marker, so automation can't answer it (section 4).
 - **Runtime:** "uses the .NET runtime at <root>, version 11.x, identified by its location and version, not its
   bytes" (A3).
 - **Provenance:** "publisher-attested", or "computed by <who>". Either way the line says trust comes from the
@@ -214,12 +231,17 @@ The options:
 - **(c) The suite ships self-contained.** That is RDCore's call, and nothing in RDCore's tree plans it (rdcore,
   2026-12-14).
 
-**HexIDE picks (a)** for now, if RDCore doesn't ship self-contained. Because the Windows installer is
-self-contained, (a) means most first-time Windows users meet a "install .NET 11 first" step before RDCore installs.
-So #6380's one click holds only for the framework-dependent archives, and the design says so rather than claiming
-it. Whether that step is acceptable, or (b) is worth putting to Jen, is the supervisor's call when this is reviewed.
-Another route is a framework-dependent Windows installer, which is a release-packaging question for #6380, not for
-this change.
+**The design proceeds on (a)**, the floor. Because the Windows installer is self-contained, (a) means most
+first-time Windows users meet an "install .NET 11 first" step before RDCore installs. So #6380's one click holds
+only for the framework-dependent archives, and the design says so rather than claiming it.
+
+That breaks the goal's promise, so the supervisor put it to Jen (2026-12-14), on `q-2904-runtime-1214`. Its options,
+the supervisor's recommendation first:
+1. Ask RDCore for a self-contained build, through a draft for Mat that rdcore sends.
+2. Have HexIDE's Windows installer chain Microsoft's .NET 11 runtime installer as a prerequisite. The person runs
+   HexIDE's installer, and the IDE fetches nothing, so it's a packaging change for #6380, not A4's forbidden case.
+3. Option (b): the IDE acquires the runtime, which needs A4 changed.
+4. Accept the step for now.
 
 ## 8. The pilot: RDCore's published release, mapped
 

@@ -77,6 +77,23 @@ anything, SHALL say that revocation status could not be checked, and SHALL offer
 - **WHEN** the person accepts a download offer and the revocation list cannot be fetched
 - **THEN** nothing is downloaded or granted, and the dialog offers Retry
 
+### Requirement: Revocation lists are verified and never roll back
+
+Every revocation list the offer uses, whether fetched, cached or bundled, SHALL be verified against the root before
+use, and a list that fails verification SHALL count as no list. A fetched list whose issue date is not newer than
+the newest verified list already held, the bundled list included, SHALL be refused, and the held list SHALL stay in
+use.
+
+#### Scenario: An older signed list is served
+
+- **WHEN** the fetch returns a validly signed list issued before the list already held
+- **THEN** the held list stays in use, and a build it revokes stays refused
+
+#### Scenario: The cached list fails verification during an offline install
+
+- **WHEN** a local-file install runs offline and the cached list fails verification
+- **THEN** the build is checked against the next-newest list that verifies, and that list's issue date is shown
+
 ### Requirement: A local file's first grant states the list it was checked against
 
 For an install from a local file, the IDE SHALL attempt a fresh fetch of the revocation list. If that fails, it
@@ -142,14 +159,28 @@ SHALL load at the next start, and the bar SHALL offer to restart.
 
 Every string on the bar and in the consent dialog SHALL be a localization key, present in every shipped pack. The
 suite SHALL be named by the publisher identity verified from its signature chain, beside the manifest's display name.
-Where a suite would take over file patterns, the bar SHALL say what is used until it is installed. The consent dialog
-SHALL be marked as a security prompt: automation replies MUST NOT say how to answer it, and no automation action
-SHALL answer it.
+Where a suite would take over file patterns, the bar and the dialog SHALL name the current claimant of those patterns
+as the language-server registry names it, and SHALL NOT name a language or server that is not the current claimant.
 
 #### Scenario: A manifest's display name imitates another publisher
 
 - **WHEN** a manifest's display name names a publisher other than the one its signature chain verifies
 - **THEN** the bar and dialog show the verified publisher beside the display name
+
+#### Scenario: Another server claims the patterns
+
+- **WHEN** a suite would take over a file pattern that a user-configured server claims on this machine
+- **THEN** the bar and dialog name that server as the current claimant
+
+### Requirement: The consent dialog declines by default and refuses automation
+
+The consent dialog's default action, Escape and its close box SHALL decline. The dialog SHALL be marked as a security
+prompt: automation replies MUST NOT say how to answer it, and no automation action SHALL answer it.
+
+#### Scenario: Escape
+
+- **WHEN** the person presses Escape in the consent dialog
+- **THEN** the offer is declined, and nothing is downloaded or granted
 
 #### Scenario: An automated caller meets the consent dialog
 
