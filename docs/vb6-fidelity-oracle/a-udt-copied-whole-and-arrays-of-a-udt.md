@@ -221,3 +221,142 @@ holding a TextBox wasn't expected to say anything about arrays: it's 344, "Must 
 
 On `upstream/main` `5a2b04635`, all seven cases refused, citing #4925, except that a Type with an object field already
 gave the "Can't Get or Put an object reference…" compile error. The work is briefed on #4925.
+
+### Locked arrays in Get, arrays held in a Variant field, stdole alias fields, and arguments on other fields (2026-12-14, #4925, #7008)
+
+vb6.exe 6.00.9782 with MSVBVM60 6.00.9848 (SP6), `/make` as native code and as p-code, run in the oracle guest on an
+en-GB machine. **The two builds logged the same lines in every row.** These are the combinations the section above left
+unmeasured.
+
+**The setup.** A Sub Main with every row under `On Error Resume Next`, logging the error number, the file's bytes read
+back (hex), and the values a `Get` left. Rows that might not compile were each a project of their own. The Types, all
+`Private` in one module:
+- `T1` is `i As Integer`, `s As String * 2`.
+- `U2` is `i As Integer`, `a() As Integer`.
+- `T3` is `v As Variant`, and `U4` is `a(1) As Variant`.
+
+**"Locked"** means an element of the array is passed ByRef to the Sub that runs the `Get`, as in "An element passed
+ByRef" above. `g()` is a dynamic array of `T1` holding `g(0).i = 9` and `g(1).i = 8` before the `Get`.
+
+#### Get into a locked array
+
+| Row | File | Array, statement | vb6.exe |
+|---|---|---|---|
+| L1 | Random `Len = 32`, its record written by `Put` of a dynamic `T1` array of 2 | `g(0 To 3)`, `Get #1, 1, g` | **10**, "This array is fixed or temporarily locked"; `g` unchanged; position 2 |
+| L2 | Binary, 8 bytes | `g(0 To 3)`, `Get #1, 1, g` | **10**; `g` unchanged; position 9 |
+| L5 | Binary, 16 bytes | `g(0 To 1)`, `Get #1, 1, g` | **10**; `g` unchanged; position 17 |
+| L10 | Binary, 22 bytes, starting `01 00 01 00 00 00 00 00 00 00` | `g(0 To 1)`, `Get #1, 1, g` | **10**; `g` unchanged; position 23 |
+| L11 | Binary, 22 bytes, starting `01 00 02 00 00 00 00 00 00 00` | `g(0 To 1)`, `Get #1, 1, g` | **10**; `g` unchanged; position 23 |
+| L13 | Binary, 4,000 bytes | `g(0 To 1)`, `Get #1, 101, g` | **10**; `g` unchanged; position 4001 |
+| L12 | Binary, 4,000 bytes | `g(0 To 1)`, `Seek #1, 101`, then `Get #1, , g` | **10**; `g` unchanged; position 101 |
+| L14 | Binary, 20 bytes | `g(0 To 1)`, `Seek #1, 1`, then `Get #1, , g` | **10**; `g` unchanged; position 1 |
+| L6 | Binary, 16 bytes | a dynamic `Integer` array `(0 To 1)`, locked, `Get #1, 1, gi` | no error; 1 and 25185 (`61 62`) read in; position 5 |
+| L7 | Binary, 16 bytes | a fixed `T1` array `(0 To 3)`, locked, `Get #1, 1, gf` | no error; read in (`gf(0).i` 1, `gf(1).i` 2); position 17 |
+| L8 | Random `Len = 32` | the same fixed array, locked | no error; read in (`gf(0).i` 1); position 2 |
+| L9 | Binary, 16 bytes | `g(0 To 1)`, **not** locked | no error; `g` 1, 2; position 9 |
+| L3 | Random `Len = 32`, holding `U2` with `a(0 To 1)` = 11, 12 | a `U2` whose `a(0 To 4)` is locked by passing `a(0)`; `Get #2, 1, w` | no error; `w.a` becomes `(0 To 1)`, 11, 12; position 2 |
+| L4 | Binary, the same record | as L3 | no error; the same; position 17 |
+
+#### Put and Get of an array held in a Variant field
+
+Each row writes at position 1 of a fresh file.
+
+| Row | `u.v` (`T3`), file | vb6.exe |
+|---|---|---|
+| V1 | `Array(1, 2, 3)`, Binary | `0C 20 01 00 03 00 00 00 00 00 00 00 02 00 01 00 02 00 02 00 02 00 03 00` |
+| V2 | the same, Random `Len = 64` | the same 24 bytes |
+| V3 | a `Long` array `(1 To 2)` holding 5 and 6, Binary | `03 20 01 00 02 00 00 00 01 00 00 00 05 00 00 00 06 00 00 00` |
+| V4 | `Array()`, Binary | `0C 20 01 00 00 00 00 00 00 00 00 00` |
+| V5, V6 | V1's file, Binary or Random 64, read back with `Get` into a `T3` holding Empty | `v` is a `Variant()`, `0 To 2`, its first element `Integer` 1 |
+| V7, V8 | a file holding `Integer` 5 (`02 00 05 00`), Binary or Random 64, read with `Get` into a `T3` whose `v` holds `Array(7, 8)` | `v` becomes `Integer` 5 |
+| V9 | `U4` with `a(0) = Array(1, 2)`, Binary | `0C 20 01 00 02 00 00 00 00 00 00 00 02 00 01 00 02 00 02 00 00 00` |
+
+#### A Let and a read with arguments on a Variant field holding other kinds
+
+Each row sets `u.v` (`T3`), then `u.v(1) = 9`, then `x = u.v(1)`. `C1` is a class with no default member. `C2`'s
+default member is `Property Get Item(ByVal i As Long) As Variant` with a matching `Property Let`.
+
+| Row | `u.v` holding | `u.v(1) = 9` | `x = u.v(1)` |
+|---|---|---|---|
+| K1 to K8 | `CLng(5)`, `2.5`, `True`, `#1/2/2000#`, `Null`, `CVErr(5)`, `CCur(5)`, `CDec(5)` | **13** | **13** |
+| K9 | Nothing | **91** | **91** |
+| K10 | a `C1` | **438** | **438** |
+| K11 | a `C2` | runs: `Item(1)` is 9 afterwards | runs: 9 |
+| K12 | a `StdFont` | **450** | runs: `x` is "MS Sans Serif" |
+| K13 | a `Collection` holding 5 | **438** (as above) | runs: 5 |
+
+In every row the field keeps the kind it held.
+
+#### Arguments, and empty parentheses, on other fields
+
+Each a project of its own. The Type is `a(1) As Integer`, `v As Variant`, `i As Integer`, and one field of each kind below.
+
+| Statement | vb6.exe, native and p-code |
+|---|---|
+| `u.l(1) = 5`, and `x = u.l(1)`, `l As Long` | compile error **"Expected array"** |
+| `u.f(1) = 5` with `f` a `Double`, `Byte`, `Boolean`, `Currency`, `Date`, `Single`, `String * 5`, a Private Enum's type, a nested Type, or `OLE_COLOR` | compile error **"Expected array"**, for each |
+| `u.a() = 5` | compile error **"Can't assign to array"** |
+| `u.i() = 5` | compile error **"Expected array"** |
+| `u.v() = 5`, `v` holding `Array(1, 2)` | **runs: 9** |
+| `x = u.a()` | runs, with no error |
+
+#### Fields of a stdole alias type
+
+Each alias has a Type `a(1) As <alias>`, `s As <alias>`, and a Type `a() As <alias>`. The rows:
+- `u.a(1) = 2.5` (`"xy"` for `FONTNAME`);
+- reading it back;
+- `u.a(0) = "7"`;
+- `ReDim w.a(0 To 2)`, then storing the same value.
+
+| Alias | Element | 2.5 reads back | `"7"` reads back | `Len(u)` | `LenB(u)` |
+|---|---|---|---|---|---|
+| `OLE_COLOR`, `stdole.OLE_COLOR` | `Long` | 2 | 7 | 12 | 12 |
+| `OLE_HANDLE` | `Long` | 2 | 7 | 12 | 12 |
+| `OLE_XPOS_CONTAINER` | `Single` | 2.5 | 7 | 12 | 12 |
+| `OLE_OPTEXCLUSIVE` | `Boolean` | True | True | 12 | 6 |
+| `FONTNAME` | `String` | "xy" | "7" | 12 | 12 |
+| `FONTSIZE` | `Currency` | 2.5 | 7 | 12 | 24 |
+
+- Every assignment ran with no error, and the dynamic field behaved the same.
+- **`Put` of any Type holding a stdole alias field is a compile error**: "Can't Get or Put an object reference variable or a variable of user-defined type containing an object reference". That's measured for a scalar `OLE_COLOR` field alone, a fixed or dynamic `OLE_COLOR` array field, and a scalar `FONTNAME` field.
+
+#### What the rows suggest, and what resisted
+
+- **A `Get` refuses a locked dynamic array of a Type, and only that.**
+  - In a Random file the record is read first, and the position moves on, as the non-Type rows above it found.
+  - In a Binary file the array is left alone too, but the position doesn't follow the array's size.
+  - A locked `Integer` array (L6) and a locked fixed array of a Type (L7, L8) are read into with no error.
+  - So is a Type's own array field while one of its elements is passed ByRef (L3, L4). The record replaces the locked
+    array.
+- **Where a locked Binary `Get` leaves the file isn't explained.** Given a position, it went to the end of the file in
+  5 of 5 rows, from 1 and from 101. Given none, it stayed where it was in 2 of 2.
+  - L10 and L11 begin with a Random-style descriptor for one and two elements. The position still went to the end, so
+    vb6.exe isn't reading a descriptor there.
+  - No rule here beyond the rows.
+- **An array in a Variant field is written as a Variant holding an array**: its VarType, then a descriptor, then the
+  elements. The elements are written as Variants for a `Variant()`, and bare for a typed array. `Get` reads it back as
+  such.
+- **`Len` counts each stdole alias element as 4 bytes, whatever its real size**: 12 for three Booleans and for three
+  Currency values. `LenB` gives the real size.
+  - This, and the `Put` compile error, are consistent with vb6.exe treating an alias field as something like an object
+    reference in a record. That's reasoned, not measured.
+- **Reading a `StdFont` with an argument gives its name** (K12): `x = u.v(1)` is "MS Sans Serif". No rule here; the
+  argument isn't used for anything we can see.
+
+#### In HexIDE (12-14)
+
+On `upstream/main` `01e6fc9a1`, every row above was run through HexIDE. Those not listed below refused, citing #4925.
+
+**Same answer as vb6.exe:**
+- L3, L4, L6, L7, L8 and L9;
+- V9, K13, `u.a() = 5`, `x = u.a()`, and `u.s5(1) = 5`'s "Expected array".
+
+**Different answer:**
+
+| Row | vb6.exe | HexIDE |
+|---|---|---|
+| L2, L5, L10 to L14 | **10**, the array left alone | reads the file into the array, no error. This is #7008 |
+| `u.v() = 5` | runs: 9 | compile error "Can't assign to array" |
+| `u.i() = 5` | compile error "Expected array" | runs, no error |
+| `x = u.l(1)` | compile error "Expected array" | compile error "Type mismatch" |
+| `Put` of a Type with a scalar `OLE_COLOR` or `FONTNAME` field | compile error (above) | writes the field: 4 zero bytes, or a String of length 0 |
