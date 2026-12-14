@@ -180,7 +180,9 @@ public partial class ProjectService
                 if (!interactive)
                     throw new SharedFileSaveRefusal($"Cannot save shared file '{destination.Path}': updating other projects' copies requires consent.");
                 if (CopyDiskChanged(destination.Document, destination.Path)
-                    && await SharedQuestion("Str.Dialog.SharedFile.DiskChanged", Path.GetFullPath(destination.Path),
+                    // By its text: the copy can lead through a folder that has since become a link to another computer, which
+                    // GetFullPath would follow to expand a short name, and only to show the path (#6908).
+                    && await SharedQuestion("Str.Dialog.SharedFile.DiskChanged", HexIDE.IO.LocalPath.FullPath(destination.Path),
                         MemberProject(destination.Document).Name) != MessageBoxResult.Yes)
                     destinations.Remove(destination);
             }

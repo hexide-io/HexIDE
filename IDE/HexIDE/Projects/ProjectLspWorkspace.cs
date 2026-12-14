@@ -227,7 +227,11 @@ public sealed class ProjectLspWorkspace(Func<IProjectManager> projectManager) : 
                 foreach (var source in sources)
                 {
                     if (source is null) continue;
-                    var hostPath = Path.GetFullPath(Vb6ProjectPaths.ToHostPath(source), full);
+                    var written = Vb6ProjectPaths.ToHostPath(source);
+                    // A member's folder can have become a link to another computer since load, and GetFullPath and
+                    // File.Exists both follow it. Judge where it leads by its text first (#6908).
+                    if (!HexIDE.IO.ProjectPathReach.MayRead(HexIDE.IO.LocalPath.FullPath(written, full), full)) continue;
+                    var hostPath = Path.GetFullPath(written, full);
                     if (!File.Exists(hostPath)) continue;
                     var relative = Path.GetRelativePath(full, hostPath);
                     if (relative != ".." && !relative.StartsWith(".." + Path.DirectorySeparatorChar,
