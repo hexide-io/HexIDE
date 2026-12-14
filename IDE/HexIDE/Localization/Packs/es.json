@@ -403,6 +403,7 @@
     "Str.Menu.Tools.Options": "_Opciones...",
     "Str.Menu.Tools.LanguageServers": "_Servidores de Lenguaje...",
     "Str.Menu.Tools.ProtocolInspector": "_Inspector de protocolo...",
+    "Str.Menu.Tools.StopAutomation": "_Detener la automatización",
     "Str.Menu.AddIns": "_Complementos",
     "Str.Menu.Window": "_Ventana",
     "Str.Menu.Window.ReopenClosed": "Reabrir ventana cerrada",

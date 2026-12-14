@@ -154,13 +154,7 @@ internal sealed class AutomationPipeSection : Decorator
     }
 
     /// <summary>Stop, as the context menu's item does it.</summary>
-    internal void Stop()
-    {
-        Log.Information("Automation for session '{Session}' stopped from the status bar.", launch.Session);
-        _ = launch.StopAsync().AsTask().ContinueWith(
-            task => Log.Error(task.Exception, "Automation's Stop failed"),
-            CancellationToken.None, TaskContinuationOptions.OnlyOnFaulted, TaskScheduler.Default);
-    }
+    internal void Stop() => launch.Stop("the status bar");
 
     private string Text(string key) => this.TryFindResource(key, ActualThemeVariant, out var value) && value is string found
         ? found : key;

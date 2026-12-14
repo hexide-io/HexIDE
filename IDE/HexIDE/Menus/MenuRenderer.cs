@@ -33,6 +33,7 @@ internal sealed class MenuRenderer : IDisposable
                 Bind(vm => vm.HasRecentProjects, converter: new FuncValueConverter<bool, bool>(hasRecent => Static.IsNotMacOS && hasRecent)),
             ["{CompiledBinding Profile.IsProjectReferencesVisible}"] = () => Bind(vm => vm.Profile.IsProjectReferencesVisible),
             ["{CompiledBinding Profile.IsToolsReferencesVisible}"] = () => Bind(vm => vm.Profile.IsToolsReferencesVisible),
+            ["{CompiledBinding IsAutomationOptedIn}"] = () => Bind(vm => vm.IsAutomationOptedIn),
             ["{CompiledBinding RunWith.HasLaunches, FallbackValue=False}"] = () => Bind(vm => vm.RunWith!.HasLaunches, false),
             ["{CompiledBinding RunWith.HasChoices, FallbackValue=False}"] = () => Bind(vm => vm.RunWith!.HasChoices, false),
             ["{x:Static vb:Static.IsBrowser}"] = () => new CompiledBinding { Source = Static.IsBrowser },
@@ -80,6 +81,7 @@ internal sealed class MenuRenderer : IDisposable
                 "tools" => "ToolsMenuItem",
                 "tools.languageservers" => "LanguageServersMenuItem",
                 "tools.protocolinspector" => "ProtocolInspectorMenuItem",
+                "tools.stopautomation" => "StopAutomationMenuItem",
                 "addins" => "AddInsMenuItem",
                 "addins.manager" => "AddInManagerMenuItem",
                 "window.layouts" => "PanelLayoutsMenuItem",
@@ -288,6 +290,7 @@ internal sealed class MenuRenderer : IDisposable
             case nameof(MainViewViewModel.RecoverUnsavedWorkCommand): item.Bind(MenuItem.CommandProperty, Bind(v => v.RecoverUnsavedWorkCommand)); break;
             case nameof(MainViewViewModel.RemoveDocumentCommand): item.Bind(MenuItem.CommandProperty, Bind(v => v.RemoveDocumentCommand)); break;
             case nameof(MainViewViewModel.StartExternalDebugCommand): item.Bind(MenuItem.CommandProperty, Bind(v => v.StartExternalDebugCommand)); break;
+            case nameof(MainViewViewModel.StopAutomationCommand): item.Bind(MenuItem.CommandProperty, Bind(v => v.StopAutomationCommand)); break;
             default: throw new InvalidOperationException("Unvalidated shell command.");
         }
     }

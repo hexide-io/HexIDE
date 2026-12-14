@@ -144,6 +144,7 @@ internal static class MenuHostRegistry
             ["shell.RecoverUnsavedWorkCommand"] = new("{CompiledBinding RecoverUnsavedWorkCommand}", null, nameof(MainViewViewModel.RecoverUnsavedWorkCommand)),
             ["shell.RemoveDocumentCommand"] = new("{CompiledBinding RemoveDocumentCommand}", null, nameof(MainViewViewModel.RemoveDocumentCommand)),
             ["shell.StartExternalDebugCommand"] = new("{CompiledBinding StartExternalDebugCommand}", null, nameof(MainViewViewModel.StartExternalDebugCommand)),
+            ["shell.StopAutomationCommand"] = new("{CompiledBinding StopAutomationCommand}", null, nameof(MainViewViewModel.StopAutomationCommand)),
         };
 
     internal static readonly IReadOnlyDictionary<string, string> Providers =

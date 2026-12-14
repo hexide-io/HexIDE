@@ -331,6 +331,7 @@
     "Str.Menu.Tools.Options": "_Valikud...",
     "Str.Menu.Tools.LanguageServers": "_Keeleserverid...",
     "Str.Menu.Tools.ProtocolInspector": "_Protokolliinspektor...",
+    "Str.Menu.Tools.StopAutomation": "P_eata automatiseerimine",
     "Str.Menu.AddIns": "_Lisandmoodulid",
     "Str.Menu.Window": "_Aken",
     "Str.Menu.Window.ReopenClosed": "Ava suletud aken uuesti",

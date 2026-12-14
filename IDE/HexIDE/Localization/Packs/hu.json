@@ -365,6 +365,7 @@
     "Str.Menu.Tools.Options": "_Beállítások...",
     "Str.Menu.Tools.LanguageServers": "_Nyelvi kiszolgálók...",
     "Str.Menu.Tools.ProtocolInspector": "_Protokollvizsgáló...",
+    "Str.Menu.Tools.StopAutomation": "Automatizálás _leállítása",
     "Str.Menu.AddIns": "_Bővítmények",
     "Str.Menu.Window": "_Ablak",
     "Str.Menu.Window.ReopenClosed": "Bezárt ablak újranyitása",

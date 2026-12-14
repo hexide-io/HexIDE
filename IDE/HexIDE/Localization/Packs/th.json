@@ -326,6 +326,7 @@
     "Str.Menu.Tools.Options": "ตัวเลือก...",
     "Str.Menu.Tools.LanguageServers": "เซิร์ฟเวอร์ภาษา...",
     "Str.Menu.Tools.ProtocolInspector": "ตัวตรวจสอบโพรโทคอล...",
+    "Str.Menu.Tools.StopAutomation": "หยุดระบบอัตโนมัติ",
     "Str.Menu.AddIns": "ส่วนเสริม",
     "Str.Menu.Window": "หน้าต่าง",
     "Str.Menu.Window.ReopenClosed": "เปิดหน้าต่างที่ปิดไปอีกครั้ง",

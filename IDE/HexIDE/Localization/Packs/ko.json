@@ -404,6 +404,7 @@
     "Str.Menu.Tools.Options": "옵션...",
     "Str.Menu.Tools.LanguageServers": "언어 서버...",
     "Str.Menu.Tools.ProtocolInspector": "프로토콜 검사기...",
+    "Str.Menu.Tools.StopAutomation": "자동화 중지",
     "Str.Menu.AddIns": "추가 기능",
     "Str.Menu.Window": "창",
     "Str.Menu.Window.ReopenClosed": "닫은 창 다시 열기",

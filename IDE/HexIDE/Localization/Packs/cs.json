@@ -403,6 +403,7 @@
     "Str.Menu.Tools.Options": "_Možnosti...",
     "Str.Menu.Tools.LanguageServers": "_Jazykové servery...",
     "Str.Menu.Tools.ProtocolInspector": "_Inspektor protokolu...",
+    "Str.Menu.Tools.StopAutomation": "Za_stavit automatizaci",
     "Str.Menu.AddIns": "_Doplňky",
     "Str.Menu.Window": "_Okno",
     "Str.Menu.Window.ReopenClosed": "Znovu otevřít zavřené okno",
