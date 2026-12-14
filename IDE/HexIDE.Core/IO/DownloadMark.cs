@@ -28,7 +28,7 @@ namespace HexIDE.IO;
 /// The stream's other lines, such as <c>HostUrl</c>, are written by whoever supplied the file, so nothing here reads them.
 /// </para>
 /// </remarks>
-internal static partial class DownloadMark
+public static partial class DownloadMark
 {
     /// <summary>Whether <paramref name="path"/> carries its platform's download mark.</summary>
     public static bool IsDownloaded(string path)

@@ -312,6 +312,8 @@ HexIDE.IDE.VbFontChoice.Name.init -> void
 HexIDE.IDE.VbFontChoice.Size.get -> float
 HexIDE.IDE.VbFontChoice.Size.init -> void
 HexIDE.IDE.VbFontChoice.VbFontChoice(string! Name, float Size, bool Bold, bool Italic) -> void
+HexIDE.IO.DownloadMark
+HexIDE.IO.ProjectCodeFiles
 HexIDE.Language.BracketMark
 HexIDE.Language.BracketMark.BracketMark() -> void
 HexIDE.Language.BracketMark.BracketMark(int Offset, int Depth) -> void
@@ -862,6 +864,9 @@ static HexIDE.IDE.VbFileDialogRequest.operator !=(HexIDE.IDE.VbFileDialogRequest
 static HexIDE.IDE.VbFileDialogRequest.operator ==(HexIDE.IDE.VbFileDialogRequest? left, HexIDE.IDE.VbFileDialogRequest? right) -> bool
 static HexIDE.IDE.VbFontChoice.operator !=(HexIDE.IDE.VbFontChoice? left, HexIDE.IDE.VbFontChoice? right) -> bool
 static HexIDE.IDE.VbFontChoice.operator ==(HexIDE.IDE.VbFontChoice? left, HexIDE.IDE.VbFontChoice? right) -> bool
+static HexIDE.IO.DownloadMark.IsDownloaded(string! path) -> bool
+static HexIDE.IO.ProjectCodeFiles.Downloaded(HexIDE.Runtime.ProjectElements.ProjectDefinition! project, System.Func<string!, bool>! isDownloaded) -> System.Collections.Generic.IReadOnlyList<string!>!
+static HexIDE.IO.ProjectCodeFiles.Of(HexIDE.Runtime.ProjectElements.ProjectDefinition! project) -> System.Collections.Generic.IEnumerable<string!>!
 static HexIDE.Language.BracketMark.operator !=(HexIDE.Language.BracketMark left, HexIDE.Language.BracketMark right) -> bool
 static HexIDE.Language.BracketMark.operator ==(HexIDE.Language.BracketMark left, HexIDE.Language.BracketMark right) -> bool
 static HexIDE.Language.ConditionalConstants.operator !=(HexIDE.Language.ConditionalConstants? left, HexIDE.Language.ConditionalConstants? right) -> bool

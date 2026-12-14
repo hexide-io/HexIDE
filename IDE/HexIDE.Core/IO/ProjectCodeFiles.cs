@@ -11,13 +11,13 @@ namespace HexIDE.IO;
 /// <c>CodeTrust</c> asks about them before a run, and <c>HexIDE.Standalone</c> refuses a run of a project's sources that
 /// holds any, unless it is given <c>--allow-downloaded</c> (#7015).
 /// </summary>
-internal static class ProjectCodeFiles
+public static class ProjectCodeFiles
 {
     /// <summary>
     /// The project's own file, then each form's and each module's, as full paths that compare as text. A member's path is
     /// expanded only where the walk keeps it local (<see cref="LocalPath.Comparable"/>).
     /// </summary>
-    internal static IEnumerable<string> Of(ProjectDefinition project)
+    public static IEnumerable<string> Of(ProjectDefinition project)
     {
         if (project.AbsolutePath is { } own)
             yield return LocalPath.Comparable(own);
@@ -34,7 +34,7 @@ internal static class ProjectCodeFiles
     /// A file the walk wouldn't read from the project's folder (#6906) is taken as marked without being read, since
     /// evidence that can't be read is not taken as its absence.
     /// </summary>
-    internal static IReadOnlyList<string> Downloaded(ProjectDefinition project, Func<string, bool> isDownloaded)
+    public static IReadOnlyList<string> Downloaded(ProjectDefinition project, Func<string, bool> isDownloaded)
     {
         var folder = project.AbsolutePath is { } projectFile ? Path.GetDirectoryName(LocalPath.Comparable(projectFile)) : null;
         var found = new List<string>();
