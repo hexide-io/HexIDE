@@ -143,6 +143,7 @@
     "Str.PropDesc.MaskColor": "Το χρώμα των διαφανών pixel.",
     "Str.PropDesc.UseMaskColor": "Αν χρησιμοποιείται το χρώμα μάσκας.",
     "Str.PropDesc.Index": "Ο δείκτης του στοιχείου του πίνακα στοιχείων ελέγχου, ή κενό για μεμονωμένο στοιχείο.",
-    "Str.Standalone.WaylandUnavailableEnvironment": "Το HEXIDE_PLATFORM=wayland απαίτησε εγγενές Wayland, αλλά δεν ήταν δυνατή η σύνδεση με οθόνη Wayland: {0}. Ορίστε το HEXIDE_PLATFORM σε x11 ή auto, ή καταργήστε τη μεταβλητή."
+    "Str.Standalone.WaylandUnavailableEnvironment": "Το HEXIDE_PLATFORM=wayland απαίτησε εγγενές Wayland, αλλά δεν ήταν δυνατή η σύνδεση με οθόνη Wayland: {0}. Ορίστε το HEXIDE_PLATFORM σε x11 ή auto, ή καταργήστε τη μεταβλητή.",
+    "Str.Standalone.DownloadedCodeRefused": "Ο κώδικας αυτού του έργου προέρχεται από έξω από αυτόν τον υπολογιστή, γι' αυτό δεν εκτελείται εδώ: {0}. Για να τον εκτελέσετε παρ' όλα αυτά, ξεκινήστε το HexIDE.Standalone με --allow-downloaded."
   }
 }

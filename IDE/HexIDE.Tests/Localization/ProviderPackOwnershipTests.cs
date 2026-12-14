@@ -57,11 +57,12 @@ public class ProviderPackOwnershipTests
     }
 
     [Fact]
-    public void Standalone_reads_only_its_two_provider_keys()
+    public void Standalone_reads_only_its_three_provider_keys()
     {
         var keys = Sources("HexIDE.Standalone").SelectMany(Literals)
             .Where(key => key.StartsWith("Str.", StringComparison.Ordinal)).ToHashSet();
-        keys.Should().BeEquivalentTo(["Str.Standalone.WaylandUnavailableEnvironment", "Str.ProjectRunner.NotImplementedYet"]);
+        keys.Should().BeEquivalentTo(["Str.Standalone.WaylandUnavailableEnvironment", "Str.ProjectRunner.NotImplementedYet",
+            "Str.Standalone.DownloadedCodeRefused"]);
         ProviderKeys().Should().Contain(keys);
     }
 

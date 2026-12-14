@@ -34,6 +34,8 @@
         <InternalsVisibleTo Include="HexIDE.Runtime.Tests" />
         <!-- The automation bridge shares the host's endpoint, preamble and peer-credential code (#6843). -->
         <InternalsVisibleTo Include="HexIDE.McpBridge" />
+        <!-- The runner honours the download marks the IDE asks about, through the same reader and file list (#7015). -->
+        <InternalsVisibleTo Include="HexIDE.Standalone" />
     </ItemGroup>
 
     <ItemGroup>

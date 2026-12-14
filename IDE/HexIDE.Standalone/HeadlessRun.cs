@@ -17,8 +17,9 @@ internal static class HeadlessRun
 {
     internal static int Run(string[] args)
     {
-        if (args is not ([_, _] or [_, _, "--command", _]))
-            return Report(3, "load: usage: HexIDE.Standalone --headless <project.vbp> [--command <text>]");
+        if (Options(args) is not { } options)
+            return Report(3, "load: usage: HexIDE.Standalone --headless <project.vbp> [--command <text>] [--allow-downloaded]");
+        var (commandLine, allowDownloaded) = options;
 
         var projectPath = args[1];
         var sink = new LoadErrorSink();
@@ -39,6 +40,15 @@ internal static class HeadlessRun
 
         if (sink.Error is { } loadError)
             return Report(3, $"load: {loadError}");
+        // Before anything of the program's runs, startup form included: the IDE would ask about these files, and a headless
+        // run can't ask (#7015).
+        if (!allowDownloaded)
+        {
+            var downloaded = HexIDE.IO.ProjectCodeFiles.Downloaded(project, HexIDE.IO.DownloadMark.IsDownloaded);
+            if (downloaded.Count > 0)
+                return Report(6, $"trust: code from outside this computer: {string.Join(", ", downloaded)}; "
+                    + $"run with {Program.AllowDownloaded} to run it anyway");
+        }
         if (!project.StartsAtSubMain)
             return project.StartupFormName is { Length: > 0 } startup && !startup.Equals("(None)", StringComparison.OrdinalIgnoreCase)
                 ? Report(4, $"window: startup form {startup}")
@@ -46,12 +56,32 @@ internal static class HeadlessRun
 
         try
         {
-            return UiThread.Run(() => RunProject(project, args.Length == 4 ? args[3] : null));
+            return UiThread.Run(() => RunProject(project, commandLine));
         }
         catch (Exception e)
         {
             return Report(e);
         }
+    }
+
+    // `--headless <project.vbp>`, then `--command <text>` and `--allow-downloaded`, each at most once, in either order. Null
+    // for anything else.
+    private static (string? CommandLine, bool AllowDownloaded)? Options(string[] args)
+    {
+        if (args is not ["--headless", _, ..])
+            return null;
+        string? commandLine = null;
+        var allowDownloaded = false;
+        for (var i = 2; i < args.Length; i++)
+        {
+            if (args[i] == "--command" && commandLine is null && i + 1 < args.Length)
+                commandLine = args[++i];
+            else if (args[i] == Program.AllowDownloaded && !allowDownloaded)
+                allowDownloaded = true;
+            else
+                return null;
+        }
+        return (commandLine, allowDownloaded);
     }
 
     private static int RunProject(ProjectDefinition project, string? commandLine)

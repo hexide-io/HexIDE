@@ -143,6 +143,7 @@
     "Str.PropDesc.MaskColor": "Die Farbe für transparente Pixel.",
     "Str.PropDesc.UseMaskColor": "Ob die Maskenfarbe verwendet wird.",
     "Str.PropDesc.Index": "Index des Steuerelementfeld-Elements, oder leer für ein einzelnes Steuerelement.",
-    "Str.Standalone.WaylandUnavailableEnvironment": "HEXIDE_PLATFORM=wayland hat natives Wayland angefordert, aber kein Wayland-Display war erreichbar: {0}. Setzen Sie HEXIDE_PLATFORM auf x11 oder auto, oder entfernen Sie die Variable."
+    "Str.Standalone.WaylandUnavailableEnvironment": "HEXIDE_PLATFORM=wayland hat natives Wayland angefordert, aber kein Wayland-Display war erreichbar: {0}. Setzen Sie HEXIDE_PLATFORM auf x11 oder auto, oder entfernen Sie die Variable.",
+    "Str.Standalone.DownloadedCodeRefused": "Der Code dieses Projekts stammt nicht von diesem Computer und wird daher hier nicht ausgeführt: {0}. Um ihn trotzdem auszuführen, starten Sie HexIDE.Standalone mit --allow-downloaded."
   }
 }

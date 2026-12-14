@@ -143,6 +143,7 @@
     "Str.PropDesc.MaskColor": "Saydam piksellerin rengi.",
     "Str.PropDesc.UseMaskColor": "Maske renginin kullanılıp kullanılmayacağı.",
     "Str.PropDesc.Index": "Denetim dizisi öğesinin dizini; tek denetim için boş bırakılır.",
-    "Str.Standalone.WaylandUnavailableEnvironment": "HEXIDE_PLATFORM=wayland yerel Wayland gerektiriyordu, ancak hiçbir Wayland ekranına ulaşılamadı: {0}. HEXIDE_PLATFORM değerini x11 veya auto olarak ayarlayın ya da değişkeni kaldırın."
+    "Str.Standalone.WaylandUnavailableEnvironment": "HEXIDE_PLATFORM=wayland yerel Wayland gerektiriyordu, ancak hiçbir Wayland ekranına ulaşılamadı: {0}. HEXIDE_PLATFORM değerini x11 veya auto olarak ayarlayın ya da değişkeni kaldırın.",
+    "Str.Standalone.DownloadedCodeRefused": "Bu projenin kodu bu bilgisayarın dışından geldi, bu nedenle burada çalıştırılmıyor: {0}. Yine de çalıştırmak için HexIDE.Standalone'u --allow-downloaded ile başlatın."
   }
 }

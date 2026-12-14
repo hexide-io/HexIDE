@@ -50,7 +50,17 @@ public class Program
 
         try
         {
-            LoadProject(runner && args.Length > 0 ? args[0] : null);
+            // The runner under its own name may be given a project's sources to run. Those honour the download marks the
+            // IDE asks about, unless the caller says it knows what it runs (#7015). A made program runs its own archive,
+            // which is the user's own executable, and reads no option at all.
+            var (given, allowDownloaded) = RunnerArguments(runner, args);
+            LoadProject(given);
+            if (given is not null && Project is { } project && !allowDownloaded
+                && RefusedAsDownloaded(project) is { } refusal)
+            {
+                Project = null;
+                Error = refusal;
+            }
         }
         catch (Exception e)
         {
@@ -198,6 +208,29 @@ public class Program
         var exitCode = (formsFailed > 0 || formsMissing > 0 || modulesMissing > 0 || formsRefused > 0 || modulesRefused > 0) ? 1 : 0;
         Console.WriteLine($"Exit code: {exitCode}");
         return exitCode;
+    }
+
+    /// <summary>The option that lets the runner run a project's sources that came from outside this computer (#7015).</summary>
+    public const string AllowDownloaded = "--allow-downloaded";
+
+    /// <summary>
+    /// The project the runner is given to run, and whether it may run code that came from outside this computer. A made
+    /// program reads neither: every argument it's given is its own (#6391), and it runs its own archive.
+    /// </summary>
+    public static (string? Given, bool AllowDownloaded) RunnerArguments(bool runner, string[] args) =>
+        runner ? (args.FirstOrDefault(arg => arg != AllowDownloaded), args.Contains(AllowDownloaded)) : (null, false);
+
+    /// <summary>
+    /// Why a project's sources given to the runner aren't run, or null when they may be: any file of their code that came
+    /// from outside this computer, which the IDE would ask about (#1121, #7015). The runner can't ask, so it refuses.
+    /// </summary>
+    public static string? RefusedAsDownloaded(ProjectDefinition project, Func<string, bool>? isDownloaded = null)
+    {
+        var files = HexIDE.IO.ProjectCodeFiles.Downloaded(project, isDownloaded ?? HexIDE.IO.DownloadMark.IsDownloaded);
+        return files.Count == 0
+            ? null
+            : string.Format(System.Globalization.CultureInfo.InvariantCulture,
+                App.ErrorString("Str.Standalone.DownloadedCodeRefused"), string.Join(", ", files));
     }
 
     // The project the runner is given, or with none, the archive beside the program and named for it: a made program's own.

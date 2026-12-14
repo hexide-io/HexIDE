@@ -143,6 +143,7 @@
     "Str.PropDesc.MaskColor": "Färgen för genomskinliga pixlar.",
     "Str.PropDesc.UseMaskColor": "Om maskfärgen används.",
     "Str.PropDesc.Index": "Index för elementet i kontrollmatrisen, eller tomt för en enskild kontroll.",
-    "Str.Standalone.WaylandUnavailableEnvironment": "HEXIDE_PLATFORM=wayland krävde inbyggt Wayland, men ingen Wayland-skärm kunde nås: {0}. Sätt HEXIDE_PLATFORM till x11 eller auto, eller ta bort variabeln."
+    "Str.Standalone.WaylandUnavailableEnvironment": "HEXIDE_PLATFORM=wayland krävde inbyggt Wayland, men ingen Wayland-skärm kunde nås: {0}. Sätt HEXIDE_PLATFORM till x11 eller auto, eller ta bort variabeln.",
+    "Str.Standalone.DownloadedCodeRefused": "Koden i det här projektet kom utifrån den här datorn, så den körs inte här: {0}. Starta HexIDE.Standalone med --allow-downloaded för att köra den ändå."
   }
 }

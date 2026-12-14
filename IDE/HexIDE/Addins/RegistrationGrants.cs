@@ -147,11 +147,14 @@ internal static class RegistrationGrants
             // theme pack can name, so a theme restyles the IDE and not the user's program (#806, BuiltinControls/SystemColors.axaml).
             ResourceKeys = ["FlatVB*", "VBSystemColor.*"],
             // Its text (#5394, #5395): VB6's property descriptions, project type names and load messages, Make and Make
-            // with VB6, and the one runner message only programs it runs raise. The IDE's own keys among these stay refused.
+            // with VB6, the one runner message only programs it runs raise, and the runner's two start-up refusals: no Wayland
+            // display, and a project's sources that came from outside this computer (#7015). The IDE's own keys among these
+            // stay refused.
             LanguagePackKeys =
             [
                 "Str.PropDesc.*", "Str.ProjectType.*", "Str.ProjectLoad.*", "Str.MakeProject.*", "Str.Vb6Toolchain.*",
                 "Str.ProjectRunner.NotImplementedYet", "Str.Standalone.WaylandUnavailableEnvironment",
+                "Str.Standalone.DownloadedCodeRefused",
             ],
             // Its controls draw themselves in the designer (#5591).
             DesignerPictures = true,

@@ -143,6 +143,7 @@
     "Str.PropDesc.MaskColor": "Caurspīdīgajiem pikseļiem lietotā krāsa.",
     "Str.PropDesc.UseMaskColor": "Vai lietot maskas krāsu.",
     "Str.PropDesc.Index": "Vadīklu masīva elementa indekss vai tukšs atsevišķai vadīklai.",
-    "Str.Standalone.WaylandUnavailableEnvironment": "HEXIDE_PLATFORM=wayland pieprasīja vietējo Wayland, bet neizdevās sasniegt nevienu Wayland displeju: {0}. Iestatiet HEXIDE_PLATFORM uz x11 vai auto, vai noņemiet mainīgo."
+    "Str.Standalone.WaylandUnavailableEnvironment": "HEXIDE_PLATFORM=wayland pieprasīja vietējo Wayland, bet neizdevās sasniegt nevienu Wayland displeju: {0}. Iestatiet HEXIDE_PLATFORM uz x11 vai auto, vai noņemiet mainīgo.",
+    "Str.Standalone.DownloadedCodeRefused": "Šī projekta kods ir iegūts ārpus šī datora, tāpēc tas šeit netiek palaists: {0}. Lai to tomēr palaistu, startējiet HexIDE.Standalone ar --allow-downloaded."
   }
 }

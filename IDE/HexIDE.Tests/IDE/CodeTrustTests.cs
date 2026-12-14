@@ -3,6 +3,7 @@ using Avalonia.Controls;
 using Avalonia.Headless.XUnit;
 using HexIDE.Debugging;
 using HexIDE.IDE;
+using HexIDE.IO;
 using HexIDE.Localization;
 using HexIDE.Projects;
 using HexIDE.Runtime.Serialization;
