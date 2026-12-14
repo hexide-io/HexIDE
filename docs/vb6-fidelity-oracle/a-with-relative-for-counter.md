@@ -358,3 +358,47 @@ Each compile error was on the `For` line.
 
 **What the rows show.** These are "Type mismatch", as a fixed-length String field and an object field are in round
 two. So every element type a `Type` can declare has now been asked about, in rounds four to seven.
+
+### Round eight: a With-relative counter named on `Next` (2026-12-14, #6920, `/make`, native and p-code, SP6)
+
+**The question.** Can a With-relative counter be named on its `Next`, as in `For .a = 1 To n … Next .a`, and what does
+VB6 check about the name? The shape turned up in a real project, inside two nested `With` blocks on `Type` variables.
+
+**The probe.** Round seven's rig, with `D As Double` added at the end of `T`. `Inner` is
+`X As Long, I As Integer, D As Double, V As Variant`, and `p.In1` is one. `q As T` and `r As Inner` are locals where a
+row names them. The body and the loop are as in the other rounds, with the name below on the `Next` in place of a bare
+`Next`. Every loop is inside `With p`, and the nested row inside `With p` and then `With .In1`. Native code and p-code
+built or refused the same projects and logged the same.
+
+| The loop | The `Next` | `/make`, or what the loop did |
+|---|---|---|
+| `For .X = 1 To 3` | `Next .X` | runs as with a bare `Next`: 1, 2 and 3, ending at 4 |
+| `For .X = 1 To 3`, inside `With .In1` | `Next .X` | the same |
+| `For .In1.X = 1 To 3` | `Next .In1.X` | the same |
+| `For .A(1) = 1 To 3` | `Next .A(1)` | the same |
+| `For .X = 1 To 3` | `Next p.X` | the same |
+| `For .X = 1 To 3` | `Next q.X`, another variable of the same `Type` | the same: `p.X` is stepped |
+| `For .A(1) = 1 To 3` | `Next .A(2)` | the same: `.A(1)` is stepped, and `.A(2)` stays 0 |
+| `For .A(1) = 1 To 3` | `Next .A(Ix())` | the same, and `Ix` is never called |
+| `For .In1.X = 1 To 3` | `Next r.X`, `r As Inner` | the same: `p.In1.X` is stepped |
+| `For .X = 1 To 3` | `Next .Vh`, another field | Compile error: "Invalid Next control variable reference" |
+| `For .In1.X = 1 To 3` | `Next .X`, `T`'s `X` | the same compile error |
+| `For .In1.X = 1 To 3` | `Next .In1` | the same compile error |
+| `For .X = 1 To 3` | `Next r.X`, `r As Inner` | the same compile error |
+| `For .D = 1 To 3` | `Next r.D`, `r As Inner` | the same compile error |
+
+Each compile error was on the `Next` line.
+
+**What the rows show.**
+- **A With-relative counter can be named on its `Next`,** through any of these spellings.
+- **VB6 never evaluates the name.** It steps the counter it started with, whatever index or variable the `Next` names,
+  and an index there is never evaluated.
+- **What it checks is the field.** One rule fits all fourteen rows: the `Next` is accepted when its last member is the
+  same member of the same `Type` as the counter's, whatever the root variable, the path to it, or any index.
+- **Four rows decide between the rules that fit the rest:**
+  - `Next q.X` is accepted, so the root variable isn't compared;
+  - `For .In1.X … Next .X` is refused, so the last name alone isn't enough;
+  - `For .X … Next r.X` is refused, so the `Type` is compared, not only the name or the path;
+  - `For .In1.X … Next r.X` is accepted, so the `Type` compared is the one that owns the member, not the root's.
+
+**Not measured:** a name on `Next` after a counter whose `With` target is an object, or one that names a Variant.
