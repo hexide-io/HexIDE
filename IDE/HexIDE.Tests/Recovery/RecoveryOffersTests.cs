@@ -1011,4 +1011,58 @@ public sealed class RecoveryOffersTests : IDisposable
         restored.Should().BeNull();
         Directory.Exists(outside).Should().BeFalse();
     }
+
+    // Rebuilding a never-saved project reads a member with a file of its own from that file, and asked File.Exists about
+    // its path before the load and again after it. The member's folder can have become a link to another computer while the
+    // IDE was down: measured for #6908 with a SYN to port 445 as Restore went on, and the UI thread blocked in File.Exists
+    // under RestoreUnsavedProject. The stand-in is #6906's: a link to C:\ whose C:\PROGRA~1 the walk can't read. On main,
+    // File.Exists is asked about the member's path through the link.
+    public static bool CanStandInForARestore => HexIDE.Tests.Projects.PostLoadLinkReachTests.CanStandIn
+        && Directory.EnumerateFiles(@"C:\PROGRA~1").Any();
+
+    [Vb6Format]
+    [Fact(Skip = @"Needs symbolic links on Windows, C:\PROGRA~1 as a short name, and a file in it",
+        SkipUnless = nameof(CanStandInForARestore))]
+    public async Task A_never_saved_projects_member_through_a_link_off_this_computer_is_not_asked_about()
+    {
+        var attributesOf = HexIDE.IO.LocalPath.Attributes;
+        try
+        {
+            Directory.CreateSymbolicLink(Path.Join(dir, "L"), @"C:\");
+            var linked = Path.Join(dir, @"L\PROGRA~1", Path.GetFileName(Directory.EnumerateFiles(@"C:\PROGRA~1").First()));
+            var local = Path.Join(dir, "Module2.bas");
+            File.WriteAllText(local, "Attribute VB_Name = \"Module2\"\r\nPublic Sub OnDisk()\r\nEnd Sub\r\n");
+            var encoding = new Vb6TextEncoding(1252);
+            var backup = new UnsavedProject("Scratch", null, null, encoding,
+                new UnsavedFile("Scratch.vbp", $"Type=Exe\r\nModule=Module1; {linked}\r\nModule=Module2; {local}\r\nName=\"Scratch\"\r\n"),
+                [
+                    new UnsavedDocument("Module1", nameof(ModuleKind.StandardModule), linked, encoding,
+                        new UnsavedFile("Module1.bas", "Attribute VB_Name = \"Module1\"\r\nPublic Sub Unsaved()\r\nEnd Sub\r\n")),
+                    new UnsavedDocument("Module2", nameof(ModuleKind.StandardModule), local, encoding,
+                        new UnsavedFile("Module2.bas", "Attribute VB_Name = \"Module2\"\r\nPublic Sub Edited()\r\nEnd Sub\r\n")),
+                ],
+                Path.Join(Path.GetTempPath(), "hexide-6908-" + Guid.NewGuid().ToString("N"), "Scratch.vbp"));
+            var session = new Session();
+            var asked = new List<string>();
+            session.Service.FileExists = path =>
+            {
+                asked.Add(path);
+                return File.Exists(path);
+            };
+            HexIDE.IO.LocalPath.Attributes = path => path.StartsWith(@"C:\PROGRA~1", StringComparison.OrdinalIgnoreCase)
+                ? throw new IOException("stands in for a computer the walk won't contact")
+                : attributesOf(path);
+
+            var restored = await session.Service.RestoreUnsavedProject(backup);
+
+            asked.Should().NotContain(linked, "the member's file leads off this computer, so it isn't asked about");
+            asked.Should().Contain(local, "a member whose file stays on this computer is still read from it");
+            restored!.Modules.Single(m => m.Name == "Module2").Code.Should().Contain("Public Sub Edited()",
+                "it takes its backup after the load");
+        }
+        finally
+        {
+            HexIDE.IO.LocalPath.Attributes = attributesOf;
+        }
+    }
 }
