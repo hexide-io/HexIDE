@@ -23,9 +23,9 @@ Read at `cf9e7bf42`.
 - **A form's `Print`, `TextWidth` and `TextHeight` don't exist** (#989), and nor does `PaintPicture` (#992).
 
 **Already measured:**
-- `TypeName(Printer)` is "Printer" (`docs/vb6-fidelity-oracle/an-object-used-as-a-value.md:489`).
-- The oracle guest's default printer is Microsoft Print to PDF (`in-box-controls-the-commondialog.md:20`). So the rows
-  below can be measured on that driver without installing anything.
+- `TypeName(Printer)` is "Printer" (`docs/vb6-fidelity-oracle/an-object-used-as-a-value.md`, "The in-box objects").
+- The oracle guest's default printer is Microsoft Print to PDF (`in-box-controls-the-commondialog.md`, "The probes").
+  So the rows below can be measured on that driver without installing anything.
 
 **What other changes settle, and this one relies on:**
 - **#45, round 2's rule** ([the comment](https://github.com/hexide-io/HexIDE/issues/45#issuecomment-7708651812)). A face
