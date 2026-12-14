@@ -46,6 +46,36 @@ named pipe, a socket or a port. A runner SHALL NOT run at a higher integrity lev
 - **WHEN** a process other than the IDE tries to reach a running runner
 - **THEN** there is no name, port or socket to connect to
 
+### Requirement: The IDE SHALL treat a runner as untrusted
+The IDE SHALL treat every message from a runner as untrusted input: each frame SHALL have a size limit, and each message
+SHALL be checked against its schema before use. No runner message SHALL reach code trust or any consent, settings,
+project or recovery files, add-ins, the automation grant, or the IDE's own windows. The IDE SHALL NOT start a process
+because a runner asked it to.
+
+#### Scenario: A malformed message
+- **WHEN** a runner sends a frame over its size limit, or a message that doesn't match its schema
+- **THEN** the run ends as a runner failure, and nothing in the message is used
+
+#### Scenario: A reverse request
+- **WHEN** a runner sends the IDE `runInTerminal` or `startDebugging`
+- **THEN** the IDE refuses it and starts nothing
+
+### Requirement: A runner SHALL inherit only its channel
+On Windows, a runner SHALL be started with only its channel's two pipe ends inheritable, and SHALL NOT inherit any other
+handle the IDE holds. On Linux and macOS, a runner SHALL NOT inherit any descriptor but its standard streams.
+
+#### Scenario: The IDE holds a language server's pipes
+- **WHEN** a runner starts while a language server is connected and automation is listening
+- **THEN** the runner's handles include neither the language server's pipes nor the automation pipe
+
+### Requirement: A runner SHALL NOT show a security prompt
+Every consent and trust prompt SHALL be shown by the IDE's process. A runner SHALL NOT show one, and the IDE SHALL NOT
+treat any runner window as one of its security prompts, whatever its title or type.
+
+#### Scenario: A program window titled like a prompt
+- **WHEN** a program shows a form whose title and buttons copy one of the IDE's trust prompts
+- **THEN** the automation tools and the IDE treat it as a program window, not a security prompt
+
 ### Requirement: Debugging SHALL reach a runner through the Debug Adapter Protocol
 The IDE SHALL debug a program in a runner over the Debug Adapter Protocol. The debug views and the automation debug tools
 SHALL keep driving it through `IDebugController` in Core. Breakpoints, error trapping, stepping, Break, Set Next

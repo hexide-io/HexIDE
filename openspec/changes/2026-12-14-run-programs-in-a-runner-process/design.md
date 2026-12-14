@@ -121,11 +121,43 @@ Read at `01e6fc9a1` (v0.10.0) unless a line says otherwise.
   - the program's Shell launches;
   - the error halt's answer.
   DAP allows custom requests.
-- **What makes it a security boundary:** `evaluate` and a forwarded `interact` execute code in the user's session.
-  - The IDE's own launch is the only client.
-  - The runner never elevates, and inherits the IDE's integrity level.
-  - The automation forwarding is reachable only through the automation grant (decision 7).
+- **A security boundary in both directions** (the supervisor's security review of this design, 2026-12-14).
+  - **IDE to runner:** `evaluate` and a forwarded `interact` execute code in the user's session.
+    - The IDE's own launch is the only client.
+    - The runner never elevates, and inherits the IDE's integrity level.
+    - The automation forwarding is reachable only through the automation grant (decision 7).
+  - **Runner to IDE:** the runner runs the user's program, `Declare` included, so **the IDE treats the runner as
+    untrusted** and every message from it as untrusted input. The rules:
+    - every frame has a size limit, larger only for a snapshot's reply;
+    - every message is checked against its schema before use;
+    - an oversized or malformed message ends the run as a runner failure.
   - The change is reviewed for security before anything is briefed, and its security-labelled slices aren't for Codex.
+- **Only the channel is inherited.** On Windows, `Process.Start` with redirected streams creates the process with
+  inheritance on, so the runner would inherit every inheritable handle the IDE holds: language-server pipes, the
+  automation pipe and others. That's reasoned from how it calls `CreateProcess`, not checked, and a program running
+  `Declare` could use any of them.
+  - So the runner is started through `CreateProcessW` with `PROC_THREAD_ATTRIBUTE_HANDLE_LIST` naming only the two pipe
+    ends, through `LibraryImport` (#608).
+  - A test lists the runner's handles and finds none of the IDE's others.
+  - On Linux and macOS, .NET opens descriptors close-on-exec. That's stated here and checked once, by listing a runner's
+    descriptors.
+- **Every message the runner can send, and what it can make the IDE do:**
+
+| From the runner | What the IDE does with it |
+|---|---|
+| DAP responses: `stackTrace`, `scopes`, `variables`, `evaluate` and the rest | shows them in the debug views, as plain text |
+| DAP events: `initialized`, `stopped`, `continued`, `output`, `exited`, `terminated` | updates the run's state and the debug views. A `stopped` for an error shows the IDE's own error dialog, with the runner's text as plain text |
+| DAP reverse requests: `runInTerminal`, `startDebugging` | refused with an error; the IDE starts nothing for a runner |
+| `hexide/shellLaunched`: a process id and its start time | recorded in Core's `ShellLaunches` once the process exists and started after the run began, so `get_process_windows` can list its windows. The IDE launches nothing |
+| replies to forwarded automation calls | returned to the automation client as data |
+| replies to the IDE's own `hexide/` requests | the run's start, the reset prompt's disabling, and a release on Stop: each changes only that run's state |
+
+  No runner message reaches anything privileged on the IDE's side: code trust or any other consent, settings, project or
+  recovery files, add-ins, the automation grant, or the IDE's own windows.
+- **The program's Shell launches are the runner's own.** The program starts them from its runner process, as a made program
+  does, so the IDE holds no launch path a runner message can drive: a program can already start anything through
+  `Declare`. Stop ends the runner and leaves the processes the program started running, as VB6's End leaves them (reasoned,
+  not measured). That's why Stop needs no tracking of them.
 
 ### 5. Debugging over DAP (Proposed)
 
@@ -171,7 +203,7 @@ made EXE can't differ. The IDE keeps what the IDE shows.
 | The project | IDE → runner | The IDE writes its in-memory project, saved or not, to a run folder with its own serializers. The runner loads it as a made program does. `App.Path` stays the project's folder, passed in the launch |
 | The user's regional settings (`UserRegion`) | IDE → runner | sent in the launch; the runner records it as the IDE does now |
 | "Program to start when debugging a library" (#6812) | IDE → runner | a member of the run request (decision 9) |
-| Shell launches (`ShellLaunches`) | runner → IDE | a `hexide/shellLaunched` event; the IDE records each in Core, so `get_process_windows` is unchanged |
+| Shell launches (`ShellLaunches`) | runner → IDE | the runner launches them itself; a `hexide/shellLaunched` event reports each, and the IDE records it in Core after checking it (decision 4), so `get_process_windows` is unchanged |
 | A run's errors (`RunFailure`) | runner → IDE | `stopped` and `exited`, translated into Core's types |
 | Clipboard, `Screen`, `SaveSetting`, `CurDir` | runner | read in the runner, as a made program reads them; nothing crosses |
 
@@ -188,7 +220,7 @@ MsgBox. With the program in its own process, HexIDE's IDE stays usable. That's a
 | 3. Input through the runner's Avalonia input, never SendInput | `interact`'s pointer, key and drag verbs are executed in the runner |
 | 4. Snapshots taken by the runner | the runner runs `SnapshotComposer` on its own visuals and returns PNG bytes, keeping #2293's fix: the compositor's snapshot and an explicit pixel source rect. Checked at 150%. `includeFrame: true` is captured by window handle on the IDE's side, one code path for the IDE's windows and the program's |
 | 5. A dead or hung runner answers as itself | "the program's runner exited (code N)", or "didn't answer within N s"; never the client's timeout |
-| 6. Program-side tools reach the program | `set_lock_key`'s override and `answer_next_file_dialog` live in the runner; `get_process_windows` lists its windows; the debugger tools go through decision 5. If the runner ever shows a security prompt, #6996's marker crosses with it, and the verbs refuse it as they do in the IDE |
+| 6. Program-side tools reach the program | `set_lock_key`'s override and `answer_next_file_dialog` live in the runner; `get_process_windows` lists its windows; the debugger tools go through decision 5. **Security prompts never live in the runner:** every consent and trust prompt is the IDE's, the runner never shows one, and #6996's marker is never taken from the runner. A runner window is never treated as an IDE security prompt, whatever its title or type |
 | 7. Headless tests, x86 included | the runner has a headless mode the tests drive, on the #6806 leg too |
 | 8. Bounded latency | every forwarded call has a timeout, and a reply over it names the runner |
 | 9. The grant gates forwarding | only the grant's holder reaches the runner, through `IProgramAutomation` in what the grant hands over, never through `IHexIdeHost`, `IRunEngine` or `RunningProgram.Current`. Stop, withdrawal or the IDE closing refuses calls in flight and new ones, and releases runner-side state: a held drag, a lock-key override. The runner serves `hexide/` requests off its UI thread, so a release reaches it in break mode; Stop's reply doesn't wait for it. A held drag's 120 s abandonment runs in the runner, so a hold still ends if the IDE dies mid-drag |

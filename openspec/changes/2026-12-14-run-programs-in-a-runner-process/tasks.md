@@ -18,6 +18,10 @@
 - [ ] 2.4 `IRunEngine.Prepare` becomes `PrepareAsync(RunRequest, CancellationToken)`; the `run-engine` delta's scenarios as
       tests.
 - [ ] 2.5 A crash, a hang and a killed IDE, each as a test with the runner in a separate process.
+- [ ] 2.6 The runner as untrusted (decision 4): a size limit on every frame, a schema check on every message, reverse
+      requests refused, and a test for each runner-to-IDE message in decision 4's table.
+- [ ] 2.7 Windows: the runner started through `CreateProcessW` with `PROC_THREAD_ATTRIBUTE_HANDLE_LIST`, and a test that
+      lists its handles. Linux and macOS: check once that a runner holds no descriptor but its standard streams.
 
 ## 3. Debugging over DAP
 
@@ -37,7 +41,10 @@
 - [ ] 4.6 The driver code (`IDE/HexIDE/Automation/`) moves to a library with no IDE dependency, which the runner loads.
 - [ ] 4.4 Snapshots in the runner, checked at 150% scaling; input through the runner's Avalonia input; held drags and
       lock-key overrides released on Stop and withdrawal.
-- [ ] 4.5 `hexide/shellLaunched` recorded in Core's `ShellLaunches`; the region recorded in the runner.
+- [ ] 4.5 The runner launches the program's processes itself; `hexide/shellLaunched` is checked, then recorded in Core's
+      `ShellLaunches`; the region recorded in the runner.
+- [ ] 4.7 A test that a program form copying an IDE trust prompt is treated as a program window, and that no security
+      prompt is shown by the runner.
 
 ## 5. Native calls (security review before merge)
 
