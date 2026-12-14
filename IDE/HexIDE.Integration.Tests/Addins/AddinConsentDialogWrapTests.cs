@@ -25,9 +25,7 @@ public class AddinConsentDialogWrapTests
             new LocalizationService(), unrecognisedRootFingerprint: Fingerprint);
         vm.PublisherLine.Should().EndWith(Fingerprint + ")");
 
-        var view = Arranged(vm);
-
-        FitsItsWidth(TextBlockShowing(view, vm.PublisherLine));
+        Arranged(vm, view => FitsItsWidth(TextBlockShowing(view, vm.PublisherLine)));
     }
 
     [AvaloniaFact]
@@ -37,18 +35,24 @@ public class AddinConsentDialogWrapTests
             "A deliberately long add-in title that a publisher is free to choose for its package", "12.345.6789",
             "Someone", "Example Ltd", new LocalizationService());
 
-        var view = Arranged(vm);
-
-        var title = view.GetVisualDescendants().OfType<TextBlock>().Single(t => t.Inlines is { Count: > 0 });
-        FitsItsWidth(title);
+        Arranged(vm, view => FitsItsWidth(view.GetVisualDescendants().OfType<TextBlock>().Single(t => t.Inlines is { Count: > 0 })));
     }
 
-    private static AddinConsentDialog Arranged(AddinConsentDialogViewModel vm)
+    // The window is closed whatever the assertions do: SuiteLeakChecks fails the suite on any window a test leaves open.
+    private static void Arranged(AddinConsentDialogViewModel vm, Action<AddinConsentDialog> check)
     {
-        var window = new Window { Content = new AddinConsentDialog { DataContext = vm }, SizeToContent = SizeToContent.WidthAndHeight };
-        window.Show();
-        window.UpdateLayout();
-        return (AddinConsentDialog)window.Content!;
+        var view = new AddinConsentDialog { DataContext = vm };
+        var window = new Window { Content = view, SizeToContent = SizeToContent.WidthAndHeight };
+        try
+        {
+            window.Show();
+            window.UpdateLayout();
+            check(view);
+        }
+        finally
+        {
+            window.Close();
+        }
     }
 
     private static TextBlock TextBlockShowing(Visual view, string text) =>
