@@ -26,8 +26,9 @@ Everything below is **Proposed** for review. This change records a design and im
   in-process engine remains for the designer's preview, and the browser host is left as it is.
 - **The runner stays warm** once started, for the rest of the session, one per bitness, and starts each run afresh inside
   it. A crash or a hang ends the runner, not the IDE, and the IDE reports it as the run's end.
-- **The channel is the runner's own standard input and output,** inherited anonymous pipes, carrying the Debug Adapter
-  Protocol through `HexIDE.Dap`, as any debug adapter the IDE launches. Nothing listens anywhere.
+- **The channel is two inherited anonymous pipes** carrying the Debug Adapter Protocol through `HexIDE.Dap`. They're
+  named on the runner's command line and are never its standard streams, so a program's own writes can't reach them.
+  Nothing listens anywhere.
 - **Debugging goes over DAP.** The IDE implements Core's `IDebugController` over a DAP session, so the debug views and the
   automation tools keep one contract, and add-ins' external engines can use the same path. No Basic-only protocol is
   added.

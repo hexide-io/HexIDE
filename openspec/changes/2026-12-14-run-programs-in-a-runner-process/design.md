@@ -95,25 +95,42 @@ Read at `01e6fc9a1` (v0.10.0) unless a line says otherwise.
 - **Each run:**
   - starts with fresh program state, as each F5 does today;
   - inherits the runner's ANTLR prediction cache and compiled code, which is the point of keeping it warm.
-- **A run ends** when the program ends, on End, or when the runner reports a failure.
+- **A run ends** when the program ends, on End, or when the runner reports a failure. End and Stop end the run, not the
+  runner, which stays warm for the next.
+- **A runner is retired at the end of a run that loaded a program's native library** (#6383's design). A library stays
+  loaded in its process, so a later run of another project could otherwise bind its own `Lib "foo.dll"` to the first
+  project's copy.
 - **A crash:** the runner exits, and the IDE reports the run's end as "the program's runner stopped (exit code N)", in
   Core's `RunFailure`. The IDE carries on, and the next F5 starts another runner.
 - **A hang:**
   - End asks the runner to end the run. If it doesn't answer in a bounded time, the IDE kills the runner by the process ID
     it started, and never by name.
   - A program in an endless loop is broken into, as today, by the runner's own statement gate.
-- **The IDE closing:** the runner exits when its standard input closes, so it can't outlive the IDE. That's also how a
-  killed IDE is handled.
+- **The IDE closing:** the runner exits when its end of the channel closes, so it can't outlive the IDE. That's also how
+  a killed IDE is handled.
 - **Rejected:**
   - a fresh runner per F5, which costs the start-up above on every run;
   - a runner started when a project opens. That could be a setting later.
 
 ### 4. The channel (Proposed; a security boundary)
 
-- **The transport:** the runner's standard input and output, as inherited anonymous pipes, framed as DAP by `HexIDE.Dap`.
-  That's the shape `DapProcess` already uses for every adapter the IDE launches.
+- **The transport:** two anonymous pipes the IDE creates, one each way, framed as DAP by `HexIDE.Dap`.
+  - **They aren't the runner's standard streams.** The program runs in the runner's process. A `Declare`d `printf`, or
+    `WriteFile` on `GetStdHandle`'s handle, would otherwise write into the DAP stream, and a read would steal frames from
+    it (the advisor's review of this design).
+  - **The handle values travel on the runner's command line,** as `--channel <in>,<out>`. On Linux and macOS they're the
+    descriptor numbers.
+  - **The runner checks each before use.** It must be a pipe: `GetFileType` gives `FILE_TYPE_PIPE`, or `fstat` gives a
+    FIFO. Anything else is closed and ignored, and the runner exits.
+  - **Before any program code runs,** the runner clears inheritance on both: `SetHandleInformation` without
+    `HANDLE_FLAG_INHERIT`, or `FD_CLOEXEC`. So a program's `Shell` launch can't inherit the channel.
+  - **The runner's standard input, output and error** point at `NUL`, or `/dev/null`, before any program code runs, so a
+    program's write to them goes nowhere.
+  - **The runner's own diagnostics,** an unhandled exception's stack for example, go to a log file of its own in
+    HexIDE's log folder. They never travel on the channel.
   - It has no name, port or socket, so no other process can connect to it, and the runner opens no listener of its own.
-  - The program's own standard streams aren't the channel: a VB6 program has none, and the runner is a GUI executable.
+  - `DapProcess`'s framing and connection are reused. Its `Process.Start` with redirected standard streams isn't, for
+    the reason below.
 - **The messages:** DAP's requests and events for debugging, and HexIDE's own requests under a `hexide/` prefix. Those
   cover:
   - starting a run with its project;
@@ -139,8 +156,9 @@ Read at `01e6fc9a1` (v0.10.0) unless a line says otherwise.
   - So the runner is started through `CreateProcessW` with `PROC_THREAD_ATTRIBUTE_HANDLE_LIST` naming only the two pipe
     ends, through `LibraryImport` (#608).
   - A test lists the runner's handles and finds none of the IDE's others.
-  - On Linux and macOS, .NET opens descriptors close-on-exec. That's stated here and checked once, by listing a runner's
-    descriptors.
+  - A second test has a program `Shell` a child, and finds that the child holds no handle to either pipe.
+  - On Linux and macOS, .NET opens descriptors close-on-exec, and the two channel descriptors are the exception. That's
+    stated here and checked once, by listing a runner's descriptors.
 - **Every message the runner can send, and what it can make the IDE do:**
 
 | From the runner | What the IDE does with it |
@@ -156,7 +174,7 @@ Read at `01e6fc9a1` (v0.10.0) unless a line says otherwise.
   recovery files, add-ins, the automation grant, or the IDE's own windows.
 - **The program's Shell launches are the runner's own.** The program starts them from its runner process, as a made program
   does, so the IDE holds no launch path a runner message can drive: a program can already start anything through
-  `Declare`. Stop ends the runner and leaves the processes the program started running, as VB6's End leaves them (reasoned,
+  `Declare`. Stop ends the run and leaves the processes the program started running, as VB6's End leaves them (reasoned,
   not measured). That's why Stop needs no tracking of them.
 
 ### 5. Debugging over DAP (Proposed)

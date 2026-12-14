@@ -8,9 +8,11 @@
 
 ## 2. The runner's hosted mode (security review before merge)
 
-- [ ] 2.1 `HexIDE.Standalone` gains a hosted mode: it reads DAP from its standard input, writes it to its standard output,
-      and exits when its input closes. It doesn't listen anywhere. Tests: a closed input ends it; no named pipe, socket or
-      port is opened.
+- [ ] 2.1 `HexIDE.Standalone` gains a hosted mode: it reads and writes DAP on two pipes named by `--channel`, never its
+      standard streams. Before any program code runs, it checks both are pipes, clears their inheritance, points its
+      standard streams at `NUL` or `/dev/null`, and logs its own diagnostics to a file. It exits when its input pipe closes,
+      and doesn't listen anywhere. Tests: a closed input ends it; a non-pipe handle is refused; a write to standard output
+      reaches nothing; no named pipe, socket or port is opened.
 - [ ] 2.2 `HexIDE.Dap` gains the adapter side of its framing and connection, tested against its client side.
 - [ ] 2.3 The IDE starts a runner per bitness, keeps it warm, sends a `hexide/` run request carrying the in-memory project
       written to a run folder, the region and the start options, and ends a silent runner by the process ID it started.
@@ -21,7 +23,8 @@
 - [ ] 2.6 The runner as untrusted (decision 4): a size limit on every frame, a schema check on every message, reverse
       requests refused, and a test for each runner-to-IDE message in decision 4's table.
 - [ ] 2.7 Windows: the runner started through `CreateProcessW` with `PROC_THREAD_ATTRIBUTE_HANDLE_LIST`, and a test that
-      lists its handles. Linux and macOS: check once that a runner holds no descriptor but its standard streams.
+      lists its handles, and one that a `Shell`ed child holds no handle to the channel. Linux and macOS: check once that a
+      runner holds no descriptor but its channel's two and its standard streams.
 
 ## 3. Debugging over DAP
 
@@ -65,6 +68,8 @@
 
 ## 7. Turn it on
 
+- [ ] 7.0 Live-check F5 in the runner on Linux and macOS, at 100% and 150% scaling, before the default turns on there:
+      nothing in this design was measured off Windows.
 - [ ] 7.1 The setting's default turns on; the in-process engine stays for the designer's preview.
 - [ ] 7.2 The External Debug Session moves onto the same `IDebugController`, and the debug views lose their external path.
 - [ ] 7.3 Update `docs/MISSING_FEATURES.md`, `docs/debugger-vb6-divergences.md` (F5's forms take the made program's look;

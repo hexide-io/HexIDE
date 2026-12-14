@@ -39,8 +39,9 @@ NOT end any other process. A runner SHALL exit when the IDE's end of its channel
 - **THEN** the runner exits
 
 ### Requirement: The runner's channel SHALL NOT be reachable by another process
-The IDE SHALL talk to a runner only over the runner's inherited standard input and output. A runner SHALL NOT listen on a
-named pipe, a socket or a port. A runner SHALL NOT run at a higher integrity level than the IDE that started it.
+The IDE SHALL talk to a runner only over two inherited anonymous pipes named on the runner's command line, which SHALL NOT
+be the runner's standard streams. A runner SHALL NOT listen on a named pipe, a socket or a port, and SHALL NOT run at a
+higher integrity level than the IDE that started it.
 
 #### Scenario: Another process looks for the runner
 - **WHEN** a process other than the IDE tries to reach a running runner
@@ -62,11 +63,21 @@ because a runner asked it to.
 
 ### Requirement: A runner SHALL inherit only its channel
 On Windows, a runner SHALL be started with only its channel's two pipe ends inheritable, and SHALL NOT inherit any other
-handle the IDE holds. On Linux and macOS, a runner SHALL NOT inherit any descriptor but its standard streams.
+handle the IDE holds. On Linux and macOS, a runner SHALL NOT inherit any descriptor but its channel's two and its standard
+streams. Before any program code runs, a runner SHALL check that both are pipes, SHALL clear their inheritance, and SHALL
+point its standard streams where nothing reaches the channel.
 
 #### Scenario: The IDE holds a language server's pipes
 - **WHEN** a runner starts while a language server is connected and automation is listening
 - **THEN** the runner's handles include neither the language server's pipes nor the automation pipe
+
+#### Scenario: A program writes to standard output
+- **WHEN** a program running in a runner writes to the process's standard output through a `Declare`d function
+- **THEN** nothing reaches the channel, and the debugger and automation keep working
+
+#### Scenario: A program shells a child
+- **WHEN** a program running in a runner starts another program with `Shell`
+- **THEN** the child holds no handle to either of the channel's pipes
 
 ### Requirement: A runner SHALL NOT show a security prompt
 Every consent and trust prompt SHALL be shown by the IDE's process. A runner SHALL NOT show one, and the IDE SHALL NOT
