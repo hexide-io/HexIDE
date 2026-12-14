@@ -50,7 +50,7 @@ public sealed partial class ExternalDebugService
     {
         foreach (var source in sources)
         {
-            var state = new BreakpointSource(Path.GetFullPath(source.Path)) { Desired = new(source.Lines) };
+            var state = new BreakpointSource(Key(source.Path)) { Desired = new(source.Lines) };
             foreach (var line in source.Lines)
             {
                 if (source.Condition is { } condition) state.LaunchConditions[line] = condition;
@@ -67,7 +67,7 @@ public sealed partial class ExternalDebugService
             foreach (var (document, lines) in breakpoints.All())
             {
                 if (document.AbsolutePath is not { } path) continue;
-                path = Path.GetFullPath(path);
+                path = Key(path);
                 if (!breakpointSources.TryGetValue(path, out var state))
                     breakpointSources[path] = state = new(path);
                 foreach (var line in lines)
@@ -86,10 +86,16 @@ public sealed partial class ExternalDebugService
             }).ToArray();
     }
 
+    // Every key a source is filed under, from a launch file, a saved mark or a document's URI, so that all three agree. A
+    // member's folder can have become a link to another computer since its project loaded, and GetFullPath expands a
+    // short name by reading through that link. So a path is made full by its text, and its short names are expanded only
+    // where the walk keeps it on this computer (#6908).
+    private static string Key(string path) => HexIDE.IO.LocalPath.ExpandedIfLocal(HexIDE.IO.LocalPath.FullPath(path));
+
     private static string? SourcePath(string uri)
     {
         if (!Uri.TryCreate(uri, UriKind.Absolute, out var parsed) || !parsed.IsFile) return null;
-        try { return Path.GetFullPath(parsed.LocalPath); }
+        try { return Key(parsed.LocalPath); }
         catch (ArgumentException) { return null; }
         catch (NotSupportedException) { return null; }
     }
