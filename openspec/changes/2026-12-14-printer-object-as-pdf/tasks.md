@@ -1,0 +1,54 @@
+## 1. Review and measure
+
+- [ ] 1.1 The supervisor reviews this design, including decision 2 and 3's security points, before any slice is briefed.
+- [ ] 1.2 Measure decision 9's rows on the oracle, in the IDE and as a native EXE, and record them in
+      `docs/vb6-fidelity-oracle/` before the slice each one gates. Rows 1 to 8, 11 and 13 come first.
+- [ ] 1.3 hexide-mcp names the tool that reports a run's printed documents (open question 1).
+
+## 2. The object
+
+- [ ] 2.1 Seed `Printer` and `Printers` beside `Screen` and `Forms`, replacing #871's refusal for those two names.
+      `TypeName(Printer)` is "Printer", as measured.
+- [ ] 2.2 The PDF device: `DeviceName` `PDF`, `Port` `PDF:`, and `DriverName` as decision 1 says. Row 1's defaults,
+      with A4 or Letter by the host's region, and row 10's validation.
+- [ ] 2.3 `Printers.Count`, `Printers(0)`, `For Each` and `Set Printer = Printers(0)`. Every other `Set` is refused until
+      row 12 is measured.
+- [ ] 2.4 Refusals naming #7107 for output and graphics, and naming #6383 for `hDC`. Tests for each.
+
+## 3. The document (security review before merge)
+
+- [ ] 3.0 `HexIDE.Pdf` exists with #45's rule and the page writer, and `HexIDE.Runtime` references it.
+- [ ] 3.1 The text engine with #989: `Print`'s layout, `TextWidth` and `TextHeight`, the page device at the measured
+      resolution, and rows 3 and 4. The page's bottom follows row 4.
+- [ ] 3.2 `NewPage`, `EndDoc` and `KillDoc` as rows 5 to 7 measure, with pages written one at a time to a temporary file.
+      A program ending with a document open follows row 8.
+- [ ] 3.3 The folder and the name: the default folder, the allowlist title, `CreateNew` with a number added, and the
+      move at `EndDoc`. Tests for a hostile `App.Title`, a name already taken, and `KillDoc` leaving no file.
+- [ ] 3.4 The font rule at a face change, the runtime's fallback list in one place, text measured with the requested
+      face and drawn fitted with the substitute, and the refusal when no face passes. A test reads the PDF's bytes and
+      finds no restricted face in them.
+- [ ] 3.5 `IProgramHost.PrintedDocumentsFolder` and `DocumentPrinted`. #7000's run request carries the folder, and its
+      runner sends `hexide/documentPrinted`. The IDE checks the name and rebuilds the path itself, with a test that a
+      name with a separator, a link or another extension is ignored.
+- [ ] 3.6 The IDE's notice, its Options folder and its localized keys in every shipped pack. A made program's notice,
+      and headless standard error. Both notices are checked live for taking no activation.
+
+## 4. Graphics
+
+- [ ] 4.1 Split #988's state from its rasteriser, and key it and `RuntimeScale` by an owner object. #988's tests pass
+      unchanged.
+- [ ] 4.2 `Line`, `Circle` and `PSet` on the page, as rows 16 and 17 measure, keeping #988's refusals for anything
+      unmeasured.
+
+## 5. The rest
+
+- [ ] 5.1 `PaintPicture`, with #992.
+- [ ] 5.2 `PrintForm`, as row 14 measures.
+- [ ] 5.3 `ShowPrinter`'s printer list and `PrinterDefault`, as row 15 measures, with #4148.
+
+## 6. Docs
+
+- [ ] 6.1 `docs/MISSING_LANGUAGE.md`'s `Printer` and `Printers` rows, and the Printer methods note.
+      `docs/MISSING_FEATURES.md`'s Screen / Printer row, with the device divergence, as each slice lands.
+- [ ] 6.2 `openspec archive`, then write `printer-object`'s `## Purpose`: what a running program prints to, where its
+      documents go, and which faces they may embed.
