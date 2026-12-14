@@ -410,6 +410,8 @@ Now **Deferred**, with the real work named. None needs a bound AST; each is unim
   Get into a locked dynamic array of a Type raises 10 and leaves the array intact. Random Get advances to the next record.
   For the measured Binary rows, an explicit position left Seek at LOF + 1 and an omitted position left it unchanged.
   ([#7008, measured native and p-code](https://github.com/hexide-io/HexIDE/issues/7008))
+  Binary and Random Get of a Type replace its dynamic Integer array field while an element is held ByRef
+  ([#7008, measured L3 and L4](https://github.com/hexide-io/HexIDE/issues/7008)).
   Collection array fields As New instantiate on first read and recreate after Nothing; copies share only created instances.
   Object array fields start Nothing, check incoming types and share references on copy. Variant fields support successive
   array index groups; Integer/String fields with arguments report "Expected array" and the measured indexed Object/Variant

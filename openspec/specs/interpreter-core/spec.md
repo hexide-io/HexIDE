@@ -4106,6 +4106,15 @@ SHALL install descriptor bounds before reading its elements, including when a sh
 - **AND** Binary reads past EOF zero-fill, while a Random Put exceeding the record raises 59 without writing
 - **AND** object array fields report the object-reference compile error
 
+#### Scenario: Binary or Random Get replaces an Integer array field held ByRef
+- **WHEN** Get reads a Type whose dynamic Integer array field has an element passed ByRef
+- **THEN** the record SHALL replace the field's bounds and elements, as measured in [#7008](https://github.com/hexide-io/HexIDE/issues/7008) (L3 and L4)
+
+#### Scenario: Indexed Type fields passed ByRef
+- **WHEN** a ByRef Integer argument names an element of a Type's array field or a field of an element in an array of Types, including through `With`
+- **THEN** stores through the parameter SHALL update the named storage during the call
+- **AND** the targets in [oracle PR #7042](https://github.com/hexide-io/HexIDE/pull/7042) SHALL each read back 7
+
 #### Scenario: Lazy Collection array fields
 - **WHEN** a Type has a fixed or dynamic Collection array field declared As New
 - **THEN** reading an untouched element creates its instance and reading after Set Nothing creates a fresh instance
