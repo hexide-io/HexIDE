@@ -1219,6 +1219,8 @@
     "Str.Menu.File.MakeProjectFallback": "Créer le projet",
     "Str.Menu.File.MakeWithVb6Format": "Créer {0} avec VB6...",
     "Str.Menu.File.MakeWithVb6Fallback": "Créer le projet avec VB6",
+    "Str.MakeProject.NoProgram": "Le projet {0} produit une bibliothèque ou un composant et ne crée aucun programme exécutable. Pour le générer, choisissez « {1} ».",
+    "Str.MakeProject.NoProgramWithoutToolchain": "Le projet {0} produit une bibliothèque ou un composant et ne crée aucun programme exécutable. Rien n’a été généré.",
     "Str.Menu.Project.RemoveFormFormat": "_Supprimer {0}",
     "Str.Menu.Project.RemoveFormFallback": "Supprimer",
     "Str.Menu.Project.PropertiesFormat": "Propri_étés de {0}...",

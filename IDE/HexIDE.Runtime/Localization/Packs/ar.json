@@ -114,7 +114,7 @@
     "Str.Vb6Toolchain.CompilationFailed": "فشلت ترجمة VB6:\n\n{0}",
     "Str.Vb6Toolchain.ExeNotFound": "نجح الإنشاء لكن لم يتم العثور على الملف التنفيذي في:\n{0}",
     "Str.Vb6Toolchain.RunFailedTitle": "فشل التشغيل",
-    "Str.Vb6Toolchain.RunNotAProgram": "{0} مشروع ActiveX DLL أو عنصر تحكم ActiveX. لا ينتج إنشاؤه برنامجًا للتشغيل، لذا لا يبدأ التشغيل باستخدام VB6 أي شيء. الإنشاء باستخدام VB6 يُنشئه (#6654).",
+    "Str.Vb6Toolchain.RunNotAProgram": "ينشئ المشروع {0} مكتبة أو مكوّنًا ولا ينتج برنامجًا قابلاً للتشغيل. لإنشائه، اختر «{1}».",
     "Str.Vb6Toolchain.RunNotBuilt": "أفاد VB6 بأن {0} أُنشئ، لكن HexIDE لم يتمكن من التأكد من أن الإنشاء كتب برنامجه، لذا لم يبدأه. يبدأ التشغيل باستخدام VB6 فقط برنامجًا كتبه إنشاؤه للتو.\n\n{1}",
     "Str.ProjectRunner.NotImplementedYet": "لا يدعم HexIDE هذا حتى الآن:\n\n{0}",
     "Str.ProjectLoad.ModuleFailed": "تعذر تحميل الوحدة {0}: {1}",

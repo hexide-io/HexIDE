@@ -1146,6 +1146,8 @@
     "Str.Menu.File.MakeProjectFallback": "Skapa projekt",
     "Str.Menu.File.MakeWithVb6Format": "Skapa {0} med VB6...",
     "Str.Menu.File.MakeWithVb6Fallback": "Skapa projekt med VB6",
+    "Str.MakeProject.NoProgram": "Projektet {0} bygger ett bibliotek eller en komponent och skapar inget körbart program. Välj ”{1}” för att bygga det.",
+    "Str.MakeProject.NoProgramWithoutToolchain": "Projektet {0} bygger ett bibliotek eller en komponent och skapar inget körbart program. Inget byggdes.",
     "Str.Menu.Project.RemoveFormFormat": "_Ta bort {0}",
     "Str.Menu.Project.RemoveFormFallback": "Ta bort",
     "Str.Menu.Project.PropertiesFormat": "{0} Egensk_aper...",

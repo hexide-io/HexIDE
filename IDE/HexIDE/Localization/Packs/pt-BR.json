@@ -2,6 +2,8 @@
   "name": "Portuguese (Brazil)",
   "direction": "ltr",
   "strings": {
+    "Str.MakeProject.NoProgram": "O projeto {0} gera uma biblioteca ou um componente e não produz um programa executável. Para compilá-lo, escolha “{1}”.",
+    "Str.MakeProject.NoProgramWithoutToolchain": "O projeto {0} gera uma biblioteca ou um componente e não produz um programa executável. Nenhum arquivo foi criado.",
     "Str.Tool.Properties.Overflow": "Estouro numérico",
     "Str.Startup.NoProviderSummary": "Iniciar sem o provedor Basic. Apenas compilações Debug.",
     "Str.Archive.Rename": "Renomear",

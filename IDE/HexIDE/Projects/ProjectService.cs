@@ -2173,18 +2173,26 @@ public partial class ProjectService : IProjectService
             string? exePath = null;
             // Where the program goes with no picker is the type's to say, so its maker's (#5621). One withdrawn since the
             // dialog opened reaches Make, which refuses it.
-            if (useDefault && contributed.Makers.For(project) is { } maker)
+            if (contributed.Makers.For(project) is { } maker)
             {
-                (string Field, string Value)? refused;
+                (string Field, string Value)? refused = null;
                 try
                 {
-                    refused = maker.RefusedProgramName(project);
-                    exePath = refused is null ? maker.ProgramPath(project) : null;
+                    if (maker.RefusedProgramType(project)?.Reason == MakeRefusalReason.NoProgram)
+                    {
+                        await ReportProjectMakesNoProgram(project, MakeOutcomes.Begin());
+                        continue;
+                    }
+                    if (useDefault)
+                    {
+                        refused = maker.RefusedProgramName(project);
+                        exePath = refused is null ? maker.ProgramPath(project) : null;
+                    }
                 }
                 catch (Exception e)
                 {
                     // A maker that throws is a failed Make, and ends the group as one does.
-                    Log.Warning(e, "The maker for {Type} projects threw while naming {Project}'s program", project.ContributedBy, project.Name);
+                    Log.Warning(e, "The maker for {Type} projects threw while preparing to make {Project}", project.ContributedBy, project.Name);
                     MakeOutcomes.Begin().NotMade($"Make failed: {e.Message}", true);
                     await windowManager.MessageBox(string.Format(localization.GetString("Str.MakeProject.Failed"), e.Message),
                         icon: MessageBoxIcon.Error);
@@ -2249,6 +2257,19 @@ public partial class ProjectService : IProjectService
         }
     }
 
+    private Task ReportProjectMakesNoProgram(ProjectDefinition project, MakeOutcomes.Make make)
+    {
+        make.NotMade($"{project.Name} builds a library or component and produces no runnable program, so nothing was written", true);
+        if (contributed.Makers.InstalledToolchainFor(project) is null)
+            return windowManager.MessageBox(
+                string.Format(localization.GetString("Str.MakeProject.NoProgramWithoutToolchain"), project.Name),
+                icon: MessageBoxIcon.Information);
+
+        var caption = string.Format(localization.GetString("Str.Menu.File.MakeWithVb6Format"), project.Name);
+        return windowManager.MessageBox(string.Format(localization.GetString("Str.MakeProject.NoProgram"), project.Name, caption),
+            icon: MessageBoxIcon.Information);
+    }
+
     private async Task MakeProjectInternal(ProjectDefinition projectDefinition, MakeOutcomes.Make make, string? exePath, string? startIn)
     {
         // Make writes the project's own file into the package, which for a project an add-in read would be a .vbp
@@ -2268,6 +2289,12 @@ public partial class ProjectService : IProjectService
             var type = projectDefinition.ContributedBy ?? Vb6ProjectType.Id;
             Serilog.Log.Warning("{Project} was not made: nothing loaded makes {Type} projects", projectDefinition.Name, type);
             make.NotMade($"nothing loaded makes {type} projects, so {projectDefinition.Name} wasn't made", false);
+            throw new OperationCanceledException();
+        }
+
+        if (maker.RefusedProgramType(projectDefinition)?.Reason == MakeRefusalReason.NoProgram)
+        {
+            await ReportProjectMakesNoProgram(projectDefinition, make);
             throw new OperationCanceledException();
         }
 

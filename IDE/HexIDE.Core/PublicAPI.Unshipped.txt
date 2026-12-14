@@ -149,6 +149,7 @@ HexIDE.IDE.IProjectMaker
 HexIDE.IDE.IProjectMaker.Make(HexIDE.Runtime.ProjectElements.ProjectDefinition! project, string! sources, string! projectFile, string! program) -> void
 HexIDE.IDE.IProjectMaker.ProgramPath(HexIDE.Runtime.ProjectElements.ProjectDefinition! project) -> string!
 HexIDE.IDE.IProjectMaker.RefusedProgramName(HexIDE.Runtime.ProjectElements.ProjectDefinition! project) -> (string! Field, string! Value)?
+HexIDE.IDE.IProjectMaker.RefusedProgramType(HexIDE.Runtime.ProjectElements.ProjectDefinition! project) -> HexIDE.IDE.MakeRefusal?
 HexIDE.IDE.IProjectMaker.Toolchain.get -> HexIDE.IDE.IProjectToolchain?
 HexIDE.IDE.IProjectMaker.Unavailable(string! program) -> HexIDE.IDE.MakeRefusal?
 HexIDE.IDE.IProjectMaker.WrittenBeside(string! program) -> System.Collections.Generic.IReadOnlyList<string!>!
@@ -203,6 +204,7 @@ HexIDE.IDE.MakeRefusal.Reason.init -> void
 HexIDE.IDE.MakeRefusal.Runner.get -> string!
 HexIDE.IDE.MakeRefusal.Runner.init -> void
 HexIDE.IDE.MakeRefusalReason
+HexIDE.IDE.MakeRefusalReason.NoProgram = 2 -> HexIDE.IDE.MakeRefusalReason
 HexIDE.IDE.MakeRefusalReason.RuntimeNotFound = 1 -> HexIDE.IDE.MakeRefusalReason
 HexIDE.IDE.MakeRefusalReason.UnsupportedPlatform = 0 -> HexIDE.IDE.MakeRefusalReason
 HexIDE.IDE.ProgramBox

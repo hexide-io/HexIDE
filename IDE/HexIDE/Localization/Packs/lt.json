@@ -1185,6 +1185,8 @@
     "Str.Menu.File.MakeProjectFallback": "Sukurti projektą",
     "Str.Menu.File.MakeWithVb6Format": "Sukurti {0} su VB6...",
     "Str.Menu.File.MakeWithVb6Fallback": "Sukurti projektą su VB6",
+    "Str.MakeProject.NoProgram": "Projektas {0} sukuria biblioteką arba komponentą ir nesukuria paleidžiamos programos. Norėdami jį sukurti, pasirinkite „{1}“.",
+    "Str.MakeProject.NoProgramWithoutToolchain": "Projektas {0} sukuria biblioteką arba komponentą ir nesukuria paleidžiamos programos. Nieko nesukurta.",
     "Str.Menu.Project.RemoveFormFormat": "_Pašalinti {0}",
     "Str.Menu.Project.RemoveFormFallback": "Pašalinti",
     "Str.Menu.Project.PropertiesFormat": "{0} _savybės...",

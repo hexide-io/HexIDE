@@ -1219,6 +1219,8 @@
     "Str.Menu.File.MakeProjectFallback": "إنشاء المشروع",
     "Str.Menu.File.MakeWithVb6Format": "إنشاء {0} باستخدام VB6...",
     "Str.Menu.File.MakeWithVb6Fallback": "إنشاء المشروع باستخدام VB6",
+    "Str.MakeProject.NoProgram": "ينشئ المشروع {0} مكتبة أو مكوّنًا ولا ينتج برنامجًا قابلاً للتشغيل. لإنشائه، اختر «{1}».",
+    "Str.MakeProject.NoProgramWithoutToolchain": "ينشئ المشروع {0} مكتبة أو مكوّنًا ولا ينتج برنامجًا قابلاً للتشغيل. لم يُنشأ أي ملف.",
     "Str.Menu.Project.RemoveFormFormat": "إزالة {0}",
     "Str.Menu.Project.RemoveFormFallback": "إزالة",
     "Str.Menu.Project.PropertiesFormat": "خصائص {0}...",

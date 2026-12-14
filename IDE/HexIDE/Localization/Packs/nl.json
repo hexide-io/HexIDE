@@ -1185,6 +1185,8 @@
     "Str.Menu.File.MakeProjectFallback": "Project maken",
     "Str.Menu.File.MakeWithVb6Format": "{0} maken met VB6...",
     "Str.Menu.File.MakeWithVb6Fallback": "Project maken met VB6",
+    "Str.MakeProject.NoProgram": "Het project {0} levert een bibliotheek of onderdeel op en maakt geen uitvoerbaar programma. Kies ‘{1}’ om het te bouwen.",
+    "Str.MakeProject.NoProgramWithoutToolchain": "Het project {0} levert een bibliotheek of onderdeel op en maakt geen uitvoerbaar programma. Er is niets gebouwd.",
     "Str.Menu.Project.RemoveFormFormat": "{0} ve_rwijderen",
     "Str.Menu.Project.RemoveFormFallback": "Verwijderen",
     "Str.Menu.Project.PropertiesFormat": "{0} -eigenschappen...",

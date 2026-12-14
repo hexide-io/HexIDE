@@ -39,6 +39,11 @@ internal sealed class Vb6ProjectMaker(IProjectToolchain? toolchain = null) : IPr
         : OperatingSystem.IsMacOS() || OperatingSystem.IsLinux() ? "HexIDE.Standalone"
         : null;
 
+    public MakeRefusal? RefusedProgramType(ProjectDefinition project) =>
+        project.ProjectType is VBProjectType.OleDll or VBProjectType.Control
+            ? new MakeRefusal(MakeRefusalReason.NoProgram)
+            : null;
+
     public (string Field, string Value)? RefusedProgramName(ProjectDefinition project) => ProjectOutputPath.RefusedName(project);
 
     public string ProgramPath(ProjectDefinition project) => ProjectOutputPath.OutputExePath(project);

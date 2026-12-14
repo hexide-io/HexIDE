@@ -1185,6 +1185,8 @@
     "Str.Menu.File.MakeProjectFallback": "Izveidot projektu",
     "Str.Menu.File.MakeWithVb6Format": "Izveidot {0} ar VB6...",
     "Str.Menu.File.MakeWithVb6Fallback": "Izveidot projektu ar VB6",
+    "Str.MakeProject.NoProgram": "Projekts {0} izveido bibliotēku vai komponentu un neveido palaižamu programmu. Lai to izveidotu, izvēlieties “{1}”.",
+    "Str.MakeProject.NoProgramWithoutToolchain": "Projekts {0} izveido bibliotēku vai komponentu un neveido palaižamu programmu. Nekas netika izveidots.",
     "Str.Menu.Project.RemoveFormFormat": "_Noņemt {0}",
     "Str.Menu.Project.RemoveFormFallback": "Noņemt",
     "Str.Menu.Project.PropertiesFormat": "{0} ī_pašības...",

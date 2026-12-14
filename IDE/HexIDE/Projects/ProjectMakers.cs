@@ -201,6 +201,9 @@ internal sealed class ProjectMakers
     {
         private IProjectMaker Inner => registration.Maker;
 
+        public MakeRefusal? RefusedProgramType(ProjectDefinition project) =>
+            Failing(registration, () => Inner.RefusedProgramType(project), nameof(RefusedProgramType));
+
         public (string Field, string Value)? RefusedProgramName(ProjectDefinition project) =>
             Failing(registration, () => Inner.RefusedProgramName(project), nameof(RefusedProgramName));
 

@@ -1236,6 +1236,26 @@ On a StatusBar, the writer SHALL emit `MousePointer`, `Font` and `OLEDropMode` i
 - **THEN** the StatusBar's Font block keeps its GUID and fields after `Panels`
 - **AND** the StatusBar reloads with MS Sans Serif 8.25
 
+### Requirement: Make SHALL ask the project maker whether the type builds a program
+
+File > Make and Make Project Group SHALL ask the registered project maker whether a project makes a program
+before choosing its output path. When the maker reports that the type builds a library or component, the IDE
+SHALL report the refusal and write nothing for that project. The refusal SHALL name the toolchain's Make command
+only when the project's toolchain is installed (#6654).
+The Basic provider SHALL give that answer for ActiveX DLL and ActiveX control projects.
+
+#### Scenario: File > Make on a library project
+- **WHEN** File > Make is chosen for an ActiveX DLL project
+- **THEN** the IDE shows the refusal without opening the output picker
+
+#### Scenario: File > Make on a library project without an installed toolchain
+- **WHEN** File > Make refuses a library project whose toolchain is unavailable
+- **THEN** the message says why nothing was made and omits the toolchain's Make command
+
+#### Scenario: A project group contains a library and an executable
+- **WHEN** both projects are selected in Make Project Group
+- **THEN** Make reports the library as not made before choosing a path for it and continues to make the executable
+
 ### Requirement: Interpreter archive replacement consent
 
 Interpreter Make SHALL ask before replacing an existing derived `.dll` project archive, naming that

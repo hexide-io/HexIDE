@@ -1181,6 +1181,8 @@
     "Str.Menu.File.MakeProjectFallback": "Створити проєкт",
     "Str.Menu.File.MakeWithVb6Format": "Створити {0} за допомогою VB6...",
     "Str.Menu.File.MakeWithVb6Fallback": "Створити проєкт за допомогою VB6",
+    "Str.MakeProject.NoProgram": "Проєкт {0} створює бібліотеку або компонент і не генерує виконуваної програми. Щоб зібрати проєкт, виберіть «{1}».",
+    "Str.MakeProject.NoProgramWithoutToolchain": "Проєкт {0} створює бібліотеку або компонент і не генерує виконуваної програми. Збирання не виконано.",
     "Str.Menu.Project.RemoveFormFormat": "Вилучити {0}",
     "Str.Menu.Project.RemoveFormFallback": "Вилучити",
     "Str.Menu.Project.PropertiesFormat": "{0} властивості...",
