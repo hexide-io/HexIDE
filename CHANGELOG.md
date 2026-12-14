@@ -11,6 +11,544 @@ there isn't one yet. Anything may change between 0.x releases.
 New entries are written one file per change in [`changelog.d/`](changelog.d/README.md), and gathered here at
 each release by `scripts/changelog-gather.sh` (#1375).
 
+## [0.10.0] — 2026-12-14
+
+### Added
+
+- **Load UserControl array elements that contain project UserControls** (#6685). The inner controls
+  start from their saved properties and show before the outer element. When the form unloads,
+  the inner controls run `Hide` and `Terminate` after the outer element terminates.
+
+- **`LoadPicture` loads monochrome cursor images as icon pictures** (#6478). It selects the first
+  32×32 image, or the first image when there is no 32×32 entry, and keeps the selected image's size.
+
+- **VB6 programs can set and read a form's MouseIcon** (#6401). `Set` and `Let` accept icon pictures
+  and empty pictures, including `LoadPicture()` in `Form_Load`. Assigning the picture leaves
+  `MousePointer` alone. [VB6 SP6 measurements](https://github.com/hexide-io/HexIDE/pull/6477).
+
+- **Run VB6 `Sub Main` projects unattended with `HexIDE.Standalone --headless`** (#6390). Pass `--command`
+  to supply `Command$`. The runner works without a display and reports failures with a distinct exit code
+  and one line on stderr.
+
+- **Run standalone VB6 MDI forms** as a startup form or from your program, with their own window,
+  lifecycle events, and MouseIcon property. MDI children and saved menus or controls report a
+  specific refusal. [Part of #5313](https://github.com/hexide-io/HexIDE/issues/5313).
+
+- **Saved VB6 OLE containers open as editable controls** (part of #858). The designer draws the
+  empty container with its sunken edge, and empty containers run with the measured VB6 defaults
+  and errors. HexIDE preserves embedded records when saving and stops at run-time operations
+  that require the embedded or linked object.
+
+- **Run VB6 forms that use DriveListBox, DirListBox and FileListBox** (#164). The controls
+  list drives on Windows and browse folders and files at run time, including the
+  Change and PathChange events that connect the lists.
+
+### Changed
+
+- **An Animation opens a clip whose chunks run past the frame, or are too short,** as VB6 does, instead of raising 35752
+  (#6471). Such a chunk ends its own frame's decode, keeping what it drew; what VB6 draws for one is unmeasured.
+
+- **The provider spells a position in the Properties window, not the IDE** (#6414). `IDesignPositions.Shown` now answers an optional `Text` beside the value and unit: the spelling the Properties window shows in place of the number. The Basic provider answers VB6's exponent form for a whole-twip position from 100000 to 999999, such as `2.45745e5`, so the IDE no longer applies that VB6 rule itself, and Core no longer holds it. The IDE shows a text only where it reads as exactly the answer's value. Otherwise it logs the text and shows the number. Positions show as before.
+
+- **Procedure Attributes sets a property page on a public variable in a PropertyPage module** (#6356). It writes
+  `VB_VarProcData` as in every other module kind, as VB6 6.00.9782 (SP6) does there (measured in oracle PR #6375).
+  It used to refuse it, as unmeasured.
+
+- **The Object Browser's VBA library comes from the Basic provider** (#6215). The provider asks `vb/builtinSymbols` of
+  its own server and lists the answer through `IHexIdeHost.RegisterObjectBrowserLibrary`, and the IDE no longer sends
+  the request itself. A server that fails shows the failure under VBA, as text, and one that doesn't answer within
+  15 seconds says so, instead of leaving the library loading.
+
+- **Procedure Attributes descriptions follow the document's code page** (#6196). On code page 932 and
+  single-byte code pages, the dialog drops unrecognized backslashes on load and preserves additional
+  control characters when writing descriptions. The 254-byte limit on code page 932 writes `・` where
+  the cut splits a two-byte character.
+
+- **Pure.DI 2.5.11** lets independent singletons initialise concurrently while preserving the IDE's dependency graph (#5809).
+
+- **Updated the IDE's Dock packages to 12.1.5** (#5455).
+
+### Fixed
+
+- **Menus keep their place when saving a form or UserControl that contains a project UserControl** (#6925).
+  Windowless controls still sort after windowed controls, but a Label written before the menus now stays before
+  them, as VB6's own save keeps it (oracle PR #6927).
+
+- **Inside `With`, `Print` can start with a With-relative chain** (#6921). `Debug.Print .In1.X`, and
+  `.Arr(2).X` or `.In1.X + 0` in its place, print the field instead of stopping with "Method or data member
+  not found". The same applies to a control's `Print`, such as `Picture1.Print .In1.X`.
+
+- **Saving an opened VB6 project with neither `Startup=` nor `IconForm=` writes both settings when startup resolves to a form.**
+  `IconForm=` names that form and appears immediately above `Startup=`, as measured in VB6 SP6. ([#6863](https://github.com/hexide-io/HexIDE/issues/6863))
+
+- **A StatusBar saves its pointer, font and drop mode after its panels.** When present, HexIDE
+  writes `MousePointer`, the `Font` block and `OLEDropMode` in the order measured in VB6 SP6.
+  ([Part of #6861](https://github.com/hexide-io/HexIDE/issues/6861))
+
+- **Saving a VB6 form writes a RichTextBox's `FileName` immediately before `TextRTF`** (#6860).
+
+- **Form saves put `MaxButton` before `MDIChild` and `OleObjectBlob` before `OLETypeAllowed`**, matching
+  VB6 SP6 ([#6859](https://github.com/hexide-io/HexIDE/issues/6859)). The form writer sorts these property
+  runs by name without regard to case.
+
+- **VB6 forms, UserControls, PropertyPages and projects opened with LF line endings save with CRLF throughout** (#6858).
+  Designer files convert code line endings when opened and stay unedited until you make a change.
+
+- **A carried DTPicker names the control and property when it cannot load a saved value** (#6824).
+  Unsupported properties such as `Tag` and `CustomFormat` report the pending file support, and malformed
+  geometry or tab-order values report that a number is required.
+
+- **`Screen.FontCount` and `Screen.Fonts` use Windows' screen font list** (#6818). VB6 programs
+  can fill a list with the same font families in the same order in the IDE and in both standalone
+  runner modes. The list includes raster fonts such as System.
+
+- **The VB6 interpreter accepts `OLE_COLOR` and `OLE_HANDLE` as scalar fields in a `Type`.** They read and write as signed `Long` values, including a field declared `As stdole.OLE_COLOR`. [#6817](https://github.com/hexide-io/HexIDE/issues/6817)
+
+- **Form code can assign members on an unqualified `Font`** (#6816). Assigning `Font.Name` on a form or control
+  uses the font Windows realizes, including its size, weight and charset. On other platforms, the assignment
+  accepts an installed family name without changing the other font members.
+
+- **VB6 control arrays support `.Item(i)`** ([#6815](https://github.com/hexide-io/HexIDE/issues/6815)).
+  It selects the same control as `ArrayName(i)` for property reads, assignments and method calls.
+
+- **`Load` of a UserControl array element uses the live template** (#6800). The template's
+  `WriteProperties` supplies the new element's `ReadProperties` with Integer, Long, String,
+  Boolean, Single, Double, Currency, Date and Null values, Byte as Integer, and Empty as an
+  empty String. It copies Fonts and Pictures at write time. `Resize` runs next, with the
+  template's current position and size, while the new element is still hidden.
+
+- **A carried FlatScrollBar with `Tag` or `ToolTipText` saved as a `.frx` reference now reports the
+  unreadable property when code reads it or a hover would show it** (#6782). Assigning a new value
+  in code clears the refusal.
+
+- **VB6 form companion text keeps the form's ANSI encoding** (#6771). Text records count bytes for
+  their lengths and the 131-byte save threshold. Menu captions now load from companion records
+  and save there at that threshold or when an ASCII caption contains a line break.
+
+- **The form designer trims long captions with an ellipsis** (#6764). The frame follows the client
+  width, and the caption fits in the space before the caption buttons.
+
+- **A single-line TextBox companion record that would put a NUL in the form file now leaves Text
+  unset and holds the form unsaveable** (#6750).
+
+- **Saving a VB6 form preserves outer dimensions when client dimensions are absent** ([#6736](https://github.com/hexide-io/HexIDE/issues/6736)). If you resize an axis held this way, the save names the form and asks you to undo the resize before writing any files.
+- **VB6 forms with outer dimensions open and run at their derived client size in more window frames** ([#6736](https://github.com/hexide-io/HexIDE/issues/6736)). If HexIDE still cannot determine the client size, it stops when the form loads and names the form and the unmeasured case.
+
+- **Running MDI forms report VB6's errors for early-bound drawing, `Scale` and member `Set Font`** (#6734).
+  `Line`, `Circle`, `PSet`, `Scale` and member `Set Font` report "Method or data member not found".
+  Assigning `ScaleHeight` reports the restricted-function compile error early-bound and raises 383 late-bound.
+
+- **Unreadable `.frx` text stays unset in the form designer** (#6731). The runtime names the control,
+  property and cause when it refuses unreadable text. Long or multi-line Label captions with text outside
+  ASCII stop the run at load. `Tag` and `ToolTipText` stop it only when read or shown. Dropdown Lists
+  still ignore saved `Text` at run time.
+
+- **Forms with a TextBox companion record over 65,535 characters now refuse Save and Save As** (#6724).
+  This preserves the original files and avoids writing quoted line breaks that VB6 cannot load.
+
+- **IDE event subscriptions can be added and removed safely while events are being published** (#6723).
+  Each publication calls subscribers at most once and skips any handler removed before its turn.
+
+- **Project and group saves leave unchanged forms and modules alone** (#6711). Their source and companion files keep their original bytes and modification times, even when HexIDE would normalise them on a member's own Save or Save As.
+
+- **The IDE and standalone runner check that Skia's default font family is stable at startup** (#6706).
+  They use the family after two consecutive valid reads agree, reducing the chance that a garbled name
+  prevents text from drawing. If no reads agree, Avalonia selects the default as usual and the startup
+  log records the shape of each read.
+
+- **A loaded FileListBox fits whole rows** (#6700). A 3D FileListBox directly on a form in regular
+  MS Sans Serif 8.25 loads at the height VB6 saves, so a saved `Height` of 1000 twips loads and
+  saves again as 870 twips.
+
+- **Long VB6 Label captions and captions with line breaks now show in HexIDE** (#6687). Supported captions
+  of 131 characters or more or with a line break save to the `.frx` companion.
+- **Long VB6 form and control captions, tooltips, tags and editable ComboBox text now load from the
+  companion file** (#6687). Supported values with a line break or at least 131 characters save to the
+  companion again.
+- **VB6 form saves refuse line breaks or NUL characters that would be written inside quotes** (#6687).
+  The warning names each affected property and leaves the project files untouched.
+
+- **Single-line TextBox text containing a line break saves to the form's `.frx` companion** (#6683).
+  The `.frm` cites the record with `$`, and the record preserves CR and LF exactly as set.
+
+- **Run `With`-relative `For` loops on more VB6 record fields** (#6679). Integer, Byte, Single, Double,
+  Currency, Date and Variant fields can now be counters. These fields and Long fields resume after a
+  header error as plain counters do. Boolean and variable-length String fields and project class members
+  report VB6's compile errors.
+
+- **Narrow VB6 ListBoxes load and save at their measured minimum width** (#6649). The minimum depends on
+  the font and appearance. A saved width that already rounds to the minimum keeps its original twips.
+
+- **Make with VB6 and Run with VB6 use the project file's name when `ExeName32` is missing** (#6647).
+  A Standard EXE project saved as `P.vbp` builds and runs `P.exe` even when its `Name` is `Pnm`.
+  Make Project Group uses the same stem for its executable and archive.
+
+- **Running MDI forms reject `Scale` and `Set … .Font = …`** (#6637). Late-bound statements raise
+  error 438. Unmeasured early-bound statements report a refusal before changing the window.
+
+- **A class `Property Let` with one Optional index works alongside a getter** (#6633).
+  Each `Property Let` and `Property Get` uses its own index declaration, including its own default.
+
+- **Late-bound `Print` reaches the form's Print method** (#6632). On a plain or MDI form held in
+  `Object`, it reports the existing Print implementation gap (#989) and stops the run.
+
+- **A queued panel-layout save can no longer overwrite newer changes** (#6621). Restarting the IDE
+  restores the layout saved on close or after a layout switch. Reset Window Layout discards queued saves
+  of the old arrangement.
+
+- **Property assignments with one Optional index bind the assigned value to the last parameter** (#6616).
+  For class `Property Let` and `Property Set` and standard-module `Property Let` without a matching
+  getter, an omitted index takes its declared default or is missing for a Variant without a default.
+
+- **A placed UserControl's code can read `Extender.Name` and `UserControl.Extender.Name`** (#6608).
+  Both spellings also expose an array element's `Index` and the control's `Width` during its creation
+  `Resize`. Unimplemented extender members report #6701.
+
+- **Early-bound access to unimplemented intrinsic control members reports the class and member** (#6607).
+  This covers `Frame.hWnd` and `TextBox.hWnd`, including through a typed TextBox parameter. A member
+  the control lacks reports “Method or data member not found”.
+
+- **File numbers can use a variable with a type-declaration character** (#6606). The interpreter and VB6 language server recognise forms such as `Open … As #f%`, `Print #f%, …`, `Get #f%, …` and `Close #f%`.
+
+- **A comment can follow the last `End Sub` or `End Function` in a VB6 file** (#6605). The
+  interpreter and the language server accept it before end of file or trailing blank lines.
+
+- **Run more `With`-relative VB6 statements** (#6604). A Long field of a record can be a `For` counter,
+  a `With`-relative member call can take leading-dot arguments, and `!Text1.Text` inside `With Me` and
+  `Me!Text1.Text` reach the form's control for assignment. The bundled language server accepts the same syntax.
+
+- **Continued VB6 declarations can start the next line with `As` or `Alias` in column 0** (#6603).
+  The interpreter and bundled language server accept the continuation as separating whitespace.
+
+- **VB6 keyword names work in procedure calls, labels and event raises** (#6602). The interpreter and the
+  bundled VB6 language server accept calls to a project's `Access` or `Text` Sub or its `Beep` with
+  arguments. They also accept `GoTo Begin` with a `Begin:` label and `RaiseEvent Error$(7)`.
+
+- **A parameterless VB6 `Declare Function` can be called in an expression without parentheses** (#6601).
+  Both forms now report the same missing-library error or native-call refusal.
+
+- **Optional parameter defaults in property headers pass the interpreter's dialect check** (#6600).
+  Getters use the default when the caller omits the argument. Indexed `Property Let` and `Property Set`
+  on forms still report the interpreter's existing limitation.
+
+- **VB6 names can contain all Windows-1252 letters** (#6599). The interpreter and bundled language server
+  accept names such as `Mañana`, and `Remñx` stays an identifier.
+
+- **Running MDI forms use VB6's MDIForm member list** (#6590). Form-only members such as `Cls`
+  and `KeyPreview` now raise error 438 through an `Object` and report a compile error when
+  accessed early-bound. Assigning `ScaleWidth` through an `Object` raises error 383 and keeps
+  the previous value.
+
+- **Nested project UserControls run their lifecycle events and deliver events to the outer control** (#6584).
+  Projects opened from disk and `.ctl` files reread in the IDE resolve the placed controls regardless of
+  `.vbp` order. Inner controls read their saved properties before the outer control's `ReadProperties`, show
+  before its `Show`, and terminate after its `Terminate`.
+  HexIDE preserves placements beyond its limits of 24 UserControl levels and 10,000 controls made by expanding
+  project UserControls. When opening or running a project, HexIDE names the limit the placement exceeds.
+
+- **Saving a VB6 form omits `Enabled` on a pasted RichTextBox whose source had `Enabled = -1 'True`** (#6582).
+  This applies to both copy and cut. A box loaded from the form keeps its original line.
+
+- **Saving a VB6 form writes a RichTextBox's `MouseIcon` after `TextRTF` and before `Font`** (#6571).
+  The companion writes the unchanged icon record after the RTF record.
+
+- **Form saves use VB6 SP6's exponent spelling for large Single values** (#6570). A RichTextBox's
+  `RightMargin` now saves as a Single, so `1e7` and `2.00000e5` keep their spelling. A ProgressBar's
+  `Max` uses the same rule, writing `100000` as `1.00000e5`.
+
+- **Saving a form keeps an InvisibleAtRuntime UserControl's Index, Tag and own properties** (#6564).
+  Its own property lines stay after the extents, and pictures keep their records in the .frx companion.
+
+- **A placed project UserControl exposes its own members through `.Object`**, including names it shares
+  with the extender (#6561). A late-bound statement call through `.Object` raises error 438 for a
+  missing, Private or Friend method. `MousePointer`, `KeyPreview` and `RightToLeft` read from the
+  control when it declares them and report a missing member otherwise (#6562).
+
+- **A placed project UserControl's events reach its form's handlers** (#6556). Delivery starts at
+  Form_Load, or after Load returns for a new array element. Array events pass the element's Index first.
+
+- **Forms can use a placed project UserControl's Public properties, methods and variables** (#6555).
+  Each instance keeps its own state, including in control arrays. Extender properties such as Tag
+  still take precedence, and `TypeName` returns the control's module name.
+  A setter can call `PropertyChanged` at run time without firing `WriteProperties`.
+
+- **Re-saving a VB6 form preserves its StatusBar font** (#6554). Inherited fonts stay implicit, and
+  explicit fonts keep their GUID and fields after `Panels`, including MS Sans Serif 8.25.
+
+- **A control deleted or cut from inside a Frame or PictureBox that stays is no longer saved** (#6553). The save
+  wrote it back from its container, so it returned when the form was reopened.
+
+- **The bundled VB6 language server accepts modified function-key shortcuts in form menus** (#6542).
+  A line such as `Shortcut = ^{F9}` now parses as part of the form header.
+
+- **ListBoxes in Small Fonts 6.75, 5.25 or 3.75 and Times New Roman 18 load and save at whole rows** (#6540).
+  Checkbox rows have a 13-pixel minimum, measured in VB6 SP6 ([#6518](https://github.com/hexide-io/HexIDE/pull/6518)).
+
+- **Timer, ImageList and CommonDialog keep their place among windowed controls** (#6536).
+  In containers without carried controls, the designer stacks their icons in that order and
+  writes their blocks ahead of windowless controls such as Labels when an edited form is saved.
+
+- **A pasted project UserControl takes the next `TabIndex` after the highest on the form** (#6535).
+
+- **A running PictureBox or Image keeps the Picture object assigned by Set** for a BMP, ICO, 1-bit
+  cursor, JPEG or empty Picture from LoadPicture (part of #6531). Its DragIcon starts as an empty
+  Picture and keeps an assigned icon, 1-bit cursor or empty Picture by reference. A bitmap or JPEG
+  assigned to DragIcon raises error 380 and preserves the previous picture. Measured in VB6 SP6
+  ([oracle PR #6578](https://github.com/hexide-io/HexIDE/pull/6578)).
+
+- **VB6 `LoadPicture` reads placeable WMF and measured EMF pictures** (#6526). Programs can read their
+  Type and HiMetric dimensions and save an EMF byte for byte. Assigning a metafile as an icon raises
+  error 380 and preserves the old icon. Metafile drawing and saving a WMF still report that the operation
+  is unimplemented.
+
+- **`LoadPicture` loads colour cursor files as monochrome pictures** (#6525). It supports uncompressed
+  1-, 4-, 8-, 24- and 32-bit images and raises error 50003 for a cut-short 1-bit image.
+  Cursors with inverting pixels can be loaded, assigned to a form's `MouseIcon` and saved.
+  Assignments that would draw them refuse until HexIDE can invert the background (#6662).
+  `SavePicture` writes supported 32×32 cursor pictures as 4-bit icons and puts 32×32 4-bit
+  icons in the measured Windows palette order.
+
+- **Deleting or cutting controls closes the gaps in the form's tab order** (#6520), including the
+  TabIndexes of controls inside a removed container. Undo restores the original TabIndexes and stacking order.
+
+- **Pasted ActiveX controls go behind the other windowed controls in the form designer** (#6515).
+  This applies to OCX controls and project UserControls, including after a cut and paste.
+
+- **An Enum in a class or a form can take a member's value from a project Const or another module's Enum member**
+  (#6510), as a standard module's Enum does. These stopped the program with "Constant expression required", or as
+  not implemented where the name was also a library constant's. Other modules now read the value before any instance
+  exists, in a procedure, a module-level Const or an array bound, and a form's Public Enum members are visible to them.
+
+- **Checkbox ListBoxes loaded from a form fit their height to whole rows**, and a saved height of eight or nine
+  pixels now fits whole rows for plain lists too (#6493).
+  A running checkbox list draws its rows two pixels taller than a plain list's, as VB6 does, in all fourteen table fonts.
+
+- **Running VB6 forms can read a saved MouseIcon** (#6489). Icons and supported 1-bit cursors use the
+  same decoding as `LoadPicture`. Assigning a PictureBox or Image copies its Picture, and invalid
+  assignments report the measured VB6 errors while keeping the previous picture.
+
+- **Tools → Options → Workspace files scrolls to grants below the fold** (#6488). You can reach each grant's
+  Reset button even when the list is taller than the page.
+
+- **An Animation seeks to its start frame in the background** (#6476). The IDE stays responsive during the seek,
+  and `Play` keeps the previous picture visible until the start frame is ready.
+
+- **`interact select` no longer calls a choice that took "not selected" when its list rebuilt itself** (#6470). A list
+  that rebuilds its items while the choice is made, and keeps the chosen row for another item, is now read through its
+  own selected item.
+
+- **The code window's boxes show the event procedure just written** (#6468). A stub written above an existing
+  handler, from the Procedure box or a designer double-click, left the boxes on that handler, or on `(General)`,
+  until the language server had seen the stub. The Procedure box could also throw while choosing.
+
+- **A ListView's ItemClick, ItemCheck and ColumnClick stubs pass their argument `ByVal`,** as VB6's do (#6457).
+  VB6 refuses a handler holding a statement that takes the argument by reference, at F5 and Make alike, and F5 in
+  HexIDE now refuses it too. An empty one still runs.
+
+- **An SSTab's tab list drops a name that matches no control on the form, as VB6's save does** (#6456).
+  The names left keep the order they were read in, where VB6 writes them reversed. A form carrying a control
+  HexIDE doesn't model, and a tab with per-control Enabled lines, keep their lists as read.
+
+- **The designer's warning for position text that doesn't spell its value says what the designer does**
+  (#6438). It drops the text and shows the value as a number in its unit. The warning used to say the
+  designer ignored the provider's whole answer.
+
+- **Typing a form's Width or Height uses the screen bound in every ScaleMode** (#6434). The save
+  records the client size in whole pixels and grows a User scale with the client so each unit keeps its size.
+
+- **VB6 programs remember the current folder on each Windows drive** (#6424). `ChDir` and `ChDrive`
+  update the running program's folders and drive selection, and `CurDir`, relative file paths and
+  filesystem lists use those folders. The IDE's working directory stays where it was.
+
+- **An open code window's Object box follows the designer** (#6406). Entries update as controls are added,
+  deleted or renamed. The refresh keeps the current choice if it is still available and leaves the code
+  and caret alone.
+
+- **`For Each` over a VB6 form passed as `Object` enumerates its controls** (#6404), so a function can loop
+  over the form it receives just as it can loop over the form's `Controls` collection.
+
+- **`Load` accepts elements of form arrays declared `As New`** (#6403). For example,
+  `Load Others(1)` loads that form and runs its `Form_Load` handler.
+
+- **SSTab pages can hold individual control-array elements** (#6402). Saved forms run and open in
+  the designer, page changes move the listed elements, and automation reports each element's tab.
+  Unresolved control and array-element references are skipped when loading page membership.
+
+- **Arrays declared with an enum type hold Long elements** (#6400, #6378). Fixed and dynamic arrays
+  round fractional stores, raise overflow for out-of-range values, and share their elements with
+  ByRef parameters declared as Long or an enum type. `ReDim … As` can declare a new enum array or
+  resize one declared with the same enum. A change between enum types or between an enum and Long
+  raises "Can't change data types of array elements".
+
+- **A made program started with arguments runs, and `Command$` returns them** (#6391). Any argument stopped it
+  starting, and `Command$` returned the project's `Command32`. On Windows it is now the command line exactly as
+  started, after the program's name, as VB6's made EXE gives it; on Linux and macOS, the arguments joined.
+
+- **A made program whose name has a dot starts** (#6450). The runner looked for `My.App.exe`'s project as
+  `My.dll`, where Make had written `My.App.dll`, so the program never ran.
+
+- **Saving a VB6 form keeps the original comments on unchanged enum and Boolean values** (#6385).
+  Changed values use HexIDE's English comments.
+
+- **Saving a VB6 form keeps a loaded RichTextBox's missing `Enabled` line missing** (#6384).
+  A box placed from the toolbox writes `Enabled = -1 'True`.
+
+- **The VB6 language server accepts letter-led `.frx` offsets in form headers** (#6382). Picture references
+  such as `"Form1.frx":A000` parse, and colons in code still separate statements.
+
+- **Vertical scrolling preserves the code window's Object and Procedure choices while their lists are closed** (#6298).
+  Turning the mouse wheel over either closed box leaves the code as it was.
+
+- **The ListView code window offers all 24 VB6 events** (#6261). Choosing the ListView in the Object box or
+  double-clicking it in the designer writes `BeforeLabelEdit` when no handler exists.
+- **A PropertyPage's Object box opens or writes event procedures** (#6261). Choosing the page or a VB-library
+  control opens its first existing handler by event name or writes its default event stub. Lines and Shapes
+  are omitted from the list.
+
+- **The MDIForm code window offers all 25 VB6 events and writes their procedure stubs** (#6261).
+  Choosing `MDIForm` in the Object box opens the first existing handler by event name or writes `MDIForm_Load`.
+
+- **The Object box in a UserControl's code window opens event handlers and creates stubs** (#6261).
+  It sorts the UserControl among its controls and omits Line and Shape. Choosing a control array with
+  an existing handler opens that handler.
+
+- **Long run-time error messages are readable in full** (#6260). The dialog grows to fit the message
+  and scrolls when it reaches its height limit, keeping the buttons in view.
+
+- **VB6 controls can fill in omitted sizes on twips forms with outer window geometry** (#6229).
+  Controls directly on a form with all four readable outer lines use the measured defaults when
+  the client rectangle is complete or its size lines are absent. DriveListBox, DirListBox and
+  FileListBox also fill in a single missing size line on the measured twips forms.
+
+- **VB6 forms with measured outer window geometry open at the derived client size** (#6229).
+  Saving the form writes the client rectangle and scale dimensions. Saving the project or group
+  leaves the form and its companion file on disk when the form is unchanged.
+
+- **VB6 controls directly on pixel forms load and save their measured default sizes** (#6229).
+  When the form has all four client rectangle lines readable and no outer geometry, controls
+  fill in omitted dimensions in twips just as they do on twips forms.
+
+- **More VB6 controls load and save their measured default sizes** (#6229). A Dropdown List in the
+  default font fills in an omitted height. Drive, directory and file list boxes in that font fill in
+  both dimensions when both are omitted. Plain integral-height list boxes in three Small Fonts sizes
+  and Times New Roman 18 also fill in their measured heights.
+
+- **A plain ListBox loaded from a form fits its height to whole rows** for the measured settings (#6227).
+  The next save writes the resulting height and preserves the original twips when the height already fits.
+
+- **Typing a form's Width or Height in the Properties window clamps its outer size to the screen** (#6140).
+  The saved client size excludes the frame, and the form keeps its startup position.
+
+- **Typing a form's own Left or Top clamps its outer position to VB6's bounds** (part of #6140).
+  The Properties window shows large values in exponent form, and the saved form uses the same
+  format for ClientLeft and ClientTop. Typing either position sets StartUpPosition to Manual.
+
+- **Qualified VB6 calls inside `With` keep indexed expressions intact as arguments** (#5866).
+  The interpreter and bundled language server handle a further index or method call, addition and
+  equality comparisons, and dotted receivers such as `y.Child` in `y.Child.M .Objs(0).Value`.
+
+- **On macOS, New Project waits until you first open the Existing tab to list Documents** (#5709).
+  The startup dialog can open without asking for Documents access.
+
+- **Closing HexIDE ends a program running in the IDE before asking to save** (#5665). File → Exit and
+  the main window's close box use the End command's stop, so the program's forms do not keep the IDE
+  process alive. Cancel at the save prompt keeps the IDE open in design mode.
+
+- **A standard module with a malformed `VB_Name` opens under the valid name in its `.vbp` entry.**
+  The module opens with its code intact, and saving writes that name to its `.bas` header.
+  ([#5623](https://github.com/hexide-io/HexIDE/issues/5623))
+
+- **`LoadPicture` raises -2147024882, "Out of memory", before decoding a picture VB6 can't hold** (#5461): one that
+  needs more than about 1.75 GB at its own depth, as a JPEG over about 25000 by 25000 pixels does. HexIDE also refuses a
+  picture over 2^30 pixels with the same error, a 1-bit or 8-bit GIF included, which VB6 loads.
+
+- **Enum members that name an in-box constant the project also declares now get VB6's value or compile error**
+  (#4914). Most of these stopped the program as not implemented. A bare project Sub that requires a parameter now
+  reports "Argument not optional" in a standard-module Enum, where it reported "Expected Function or variable".
+
+- **PictureBox AutoSize fits more pictures and borders** (part of #922). In a running program it fits
+  bitmaps, GIFs and JPEGs with a 3-D, flat or absent border, including when code turns AutoSize on
+  with a picture already present. An undocked AutoSize PictureBox directly on a form also fits a
+  supported saved picture when the form opens.
+
+- **VB6 sources use the user's ANSI code page on Windows set to UTF-8** (#845). A Japanese user can
+  open and save code page 932 projects with the text intact, including saved List items in `.frx` files.
+
+### Security
+
+- **A member's folder that becomes a link to another computer after its project loads is no longer reached through
+  that link** (#6906). Saving, opening a code window, Make, Run, reloading a file changed outside the IDE and Save As
+  each asked about such a member's path in a way that followed the link to the host, which could make Windows offer it the
+  signed-in account's credentials. Each now judges the path by its links first, or works it out by its text, and so does the
+  bundled language server's search for a project file. Run now asks the code-trust question about such a member
+  without reading it, and Save Project still refuses to write it.
+
+- **Run with VB6 starts only a program its build has just written** (#6666). It used to start whatever file sat at
+  the path HexIDE expected once VB6 reported a successful build. An ActiveX DLL's build writes `Q.dll`, never `Q.exe`, so a
+  `Q.exe` shipped beside a downloaded `Q.vbp` was started as if built. Run with VB6 now reads the program's path just
+  before VB6 starts and starts it only if the build changed it: new, or different bytes. A file the build left as it
+  was, even one with a later write time, is refused with a message, and never counts as the last program Run built,
+  so the next Run still asks before replacing it. For an ActiveX DLL or control project, Run with VB6 now refuses
+  before building, since its build makes no program to start (#6654).
+
+- **An Animation decodes a clip's frames as they're shown, not all of them at `Open`** (#6471). Each frame chunk, even an
+  empty one of 8 bytes, used to cost a whole decoded frame, so a 25 KB clip of 1000 empty 1000 by 1000 frames took 4 GB
+  at `Open`. Now a clip holds the frame shown, and a copy of a repeating range's first frame, whatever its frame count.
+  VB6's Animation doesn't grow with a clip either (measured in oracle PR #6473). HexIDE refuses a frame over 2^28 pixels
+  with 35752, "Unable to open AVI file", where VB6 plays one of 46000 by 46000. A program made with File > Make before
+  this keeps the old reader, so make it again.
+
+- **A made program no longer runs a project its command line names in place of its own** (#6391). It took its first
+  argument as the project to run, so a program registered for a document type ran a crafted document as code. Every
+  argument is now the program's own; only `HexIDE.Standalone` under its own name reads `--check`, `--headless` or a
+  project path.
+
+- **An add-in can no longer set the culture a running program formats and reads text in through HexIDE's API**
+  (#6214). `UserRegion.Culture` in HexIDE.Core no longer has a public setter; the host sets it. The Basic provider now
+  only reads it, and the standalone runner sets its own through the provider. This is a breaking change for an add-in
+  that set `UserRegion.Culture`; none is known.
+
+- **A project's own file, or a group's, that became a link to another computer is no longer read or written on save**
+  (#6024). Before anything was written, the save checked whether the file had changed outside HexIDE, and the project
+  file tab compared it with what it had read, and both read it through the link. Windows then connected to that
+  computer and offered it the signed-in account's credentials. Only a group's projects were judged before. Now a lone
+  project's file and a group's file are judged too, from their own folder: nothing on the other computer is asked, the
+  file isn't written, and the status bar names it. A project opened from a share still saves there.
+
+- **A carried file's editor with no write gate writes nothing** (#6015). The editor asks a gate before each write,
+  whether its file may be written there. It used to skip that check when it had no gate and write anyway. Now it
+  writes nothing, keeps the edit and says why. The IDE's own editors always have the gate, so this closes a route
+  that only new code could open.
+
+- **A link in a project's folder to a mapped network drive is refused, as a link to that computer is** (#6001). Windows
+  reports a drive such as Z:, mapped to `\\host\share`, as a network drive, and the check that a path stays on this
+  computer took any drive letter as local. A downloaded project could then have HexIDE read, and after a Yes to the
+  save question write, files on that drive's server, through a link, as it opened, saved or listed the project. Nothing
+  on such a drive is asked now, at open or save, in the Project Explorer, or for a type library. A project opened from a
+  mapped drive still opens and saves its members there, as one opened from a share does.
+
+- **A Yes to writing outside a project's folder, or to a program folder on another computer, can be forgotten** (#5984,
+  #6486). Tools > Options > Outside project folders lists each one HexIDE has kept: a save writing a file outside its
+  project's or group's folder, and Make and Run with VB6 using a `Path32` folder on another computer. Each row has a
+  Forget button. After OK, the next save, Make or Run there asks again, in the same session. Before, the only way to
+  withdraw one was to delete the consent file by hand, which forgot every other project's answers too.
+
+- **Make and Run with VB6 ask before using a program folder on another computer** (#5930). A project's `Path32` can
+  name a share, and a downloaded project could then have Make write its program there, offering that computer the
+  signed-in account's credentials, and Run with VB6 start whatever program the share then held. Make with VB6, Make
+  Project Group and Run with VB6 now ask first, naming the folder, and a No touches nothing there. A Yes is kept in
+  your profile for that project and folder. Run asks on its own even after Make there was agreed. A folder on this
+  computer, or on the share the project was opened from, asks nothing.
+
+- **A picture is decoded only once its header's size is within a limit** (#5461). A form's `.frx` could hold a small
+  picture whose header claims a huge one, and opening the form's designer decoded it in full. A 4.7 MB JPEG took
+  450 MB, and 637 bytes claiming 23000 by 23000 pixels took 2 GB. The size is now read first, from the
+  header, by the decoder that would decode the picture, so nothing is allocated for a picture over the limit.
+  - **The designer, the Properties window and every IDE preview** decode up to 2^26 pixels. Past that, a PictureBox or
+    Image shows a small crossed placeholder, and the `.frx` keeps the picture untouched, so a save round-trips it.
+  - **A running program** decodes up to 2^30 pixels.
+  - **A program made with File > Make before this keeps the decoder it was made with.** Make it again.
+
 ## [0.9.0] — 2026-12-07
 
 ### Added
@@ -8742,7 +9280,8 @@ binary could not be identified.
   native payloads for every platform SkiaSharp ships, so the Windows archive carried Linux binaries and
   the download was six times larger than it needed to be.
 
-[Unreleased]: https://github.com/hexide-io/HexIDE/compare/v0.9.0...HEAD
+[Unreleased]: https://github.com/hexide-io/HexIDE/compare/v0.10.0...HEAD
+[0.10.0]: https://github.com/hexide-io/HexIDE/compare/v0.9.0...v0.10.0
 [0.9.0]: https://github.com/hexide-io/HexIDE/compare/v0.8.0...v0.9.0
 [0.8.0]: https://github.com/hexide-io/HexIDE/compare/v0.7.0...v0.8.0
 [0.7.0]: https://github.com/hexide-io/HexIDE/compare/v0.6.2...v0.7.0
