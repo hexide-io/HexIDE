@@ -191,7 +191,7 @@ public sealed class WorkspaceArtifactService : IWorkspaceArtifactService, IDispo
             return false;
         }
         if (_providers.Find(spec.ProviderName) is not { } provider) return false;
-        var content = provider.Produce(project with { Settings = spec.Settings });
+        var content = provider.Produce(Reachable(project) with { Settings = spec.Settings });
         // Empty is nothing to describe too, so HexIDE never owns an empty file: see OwnsOrAbsent.
         if (string.IsNullOrEmpty(content))
             return !seed && File.Exists(target) && Relinquish(server, spec, project, target);
@@ -207,7 +207,7 @@ public sealed class WorkspaceArtifactService : IWorkspaceArtifactService, IDispo
         // above, made without it, only decided whether there is anything to describe.
         if (_libraryNames is not null)
         {
-            content = provider.Produce(project with { Settings = spec.Settings, LibraryNames = _libraryNames });
+            content = provider.Produce(Reachable(project) with { Settings = spec.Settings, LibraryNames = _libraryNames });
             if (string.IsNullOrEmpty(content)) return false;
         }
         // Consent may have held a modal open: recheck both the links and the content before writing.
@@ -280,6 +280,20 @@ public sealed class WorkspaceArtifactService : IWorkspaceArtifactService, IDispo
         SaveOwnership();
         FileChanged?.Invoke(target, existed ? 2 : 1);
         return true;
+    }
+
+    // A member's folder can have become a link to another computer since its project loaded, and a provider working out
+    // where a member is follows the link: GetRelativePath expands a short name through it. So a provider is handed only the
+    // members the walk keeps on this computer or the project's share. The check belongs here, with consent and the write,
+    // so that a provider can't widen it, and an artefact doesn't point a server at such a member either (#6908).
+    private static WorkspaceArtifactContext Reachable(WorkspaceArtifactContext project)
+    {
+        var files = project.Project.Files
+            .Where(f => HexIDE.IO.ProjectPathReach.MayRead(HexIDE.IO.LocalPath.FullPath(f.HostPath), project.WorkspaceRoot))
+            .ToArray();
+        return files.Length == project.Project.Files.Count
+            ? project
+            : project with { Project = project.Project with { Files = files } };
     }
 
     /// <summary>
