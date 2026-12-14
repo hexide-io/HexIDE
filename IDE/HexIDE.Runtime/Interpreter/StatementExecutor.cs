@@ -3115,24 +3115,51 @@ public partial class StatementExecutor : VB6Visitor<Task<ControlFlow>>, Debuggin
         return root;
     }
 
+    private bool TryResolveStatementQualifier(string? name, out BasicInterpreter.QualifierTarget qualifier)
+    {
+        qualifier = default;
+        // Only whether there is one: a form's name is a variable, and asking must not make its instance (#822).
+        return name is not null
+            && !interpreter.ExecutionContext.TryInspectVariable(currentEnv, name, out _)   // a same-named variable shadows the qualifier
+            && interpreter.TryResolveQualifier(name, out qualifier);
+    }
+
+    private bool TryResolveModuleReceiver(string? lead, VB6Parser.ICS_S_MemberCallContext[] members,
+        out BasicInterpreter.QualifierTarget qualifier, out int firstMember)
+    {
+        firstMember = 0;
+        if (!TryResolveStatementQualifier(lead, out qualifier))
+            return false;
+        if (qualifier.Kind == BasicInterpreter.QualifierKind.Module)
+            return true;
+
+        // The project's name can precede a standard module (#6866).
+        if (qualifier.Kind != BasicInterpreter.QualifierKind.Project
+            || members is not [{ } module, ..]
+            || module.iCS_S_VariableOrProcedureCall() is not { } moduleName
+            || !interpreter.TryResolveQualifier(moduleName.GetText(), out qualifier)
+            || qualifier.Kind != BasicInterpreter.QualifierKind.Module)
+            return false;
+        firstMember = 1;
+        return true;
+    }
+
     // Resolve only the measured standard-module targets (#1006, #965, #173), at the statement's point of use.
     // Keep the existing variable-first precedence; other qualifiers and unmeasured targets use the old path.
     private async Task<bool> TryStoreModuleMember(VB6Parser.ICS_S_MembersCallContext target, Vb6Value value,
         bool reference, Antlr4.Runtime.ParserRuleContext context, bool propertiesOnly = false)
     {
         // An enclosing With changes nothing here: only a leading-dot member reads the With object (measured, #1006).
-        if (target.iCS_S_VariableOrProcedureCall() is not { } lead
-            || interpreter.ExecutionContext.TryInspectVariable(currentEnv, lead.GetText(), out _)
-            || !interpreter.TryResolveQualifier(lead.GetText(), out var qualifier)
-            || qualifier.Kind != BasicInterpreter.QualifierKind.Module
-            || target.dictionaryCallStmt() != null
-            || target.iCS_S_MemberCall() is not { Length: > 0 } members)
+        var members = target.iCS_S_MemberCall();
+        if (target.dictionaryCallStmt() != null
+            || !TryResolveModuleReceiver(target.iCS_S_VariableOrProcedureCall()?.GetText(),
+                members, out var qualifier, out var firstMember))
             return false;
         var module = qualifier.Module!;
-        var member = members[0];
-        var name = UdtFieldName(member);
-        if (members.Length > 1)
+        if (members.Length != firstMember + 1)
             return false;
+        var member = members[firstMember];
+        var name = UdtFieldName(member);
         if (module.PrePass.Properties.TryGetValue(name, out var property)
             && (ReferenceEquals(module, currentModule) || BasicInterpreter.IsVisibleOutside(property)))
         {
@@ -3384,13 +3411,12 @@ public partial class StatementExecutor : VB6Visitor<Task<ControlFlow>>, Debuggin
                     leadFound = true;
                 }
                 else if (members.Length > 1
-                    && !interpreter.ExecutionContext.TryInspectVariable(currentEnv, identifier, out _)
-                    && interpreter.TryResolveQualifier(identifier, out var qualifier)
-                    && qualifier.Kind == BasicInterpreter.QualifierKind.Module
-                    && await ReadModuleChainRoot(qualifier, members[0], context) is { } root)
+                    && TryResolveModuleReceiver(identifier, members, out var qualifier, out var firstMember)
+                    && members.Length > firstMember + 1
+                    && await ReadModuleChainRoot(qualifier, members[firstMember], context) is { } root)
                 {
                     variable = root;
-                    members = members[1..];
+                    members = members[(firstMember + 1)..];
                     leadFound = true;
                 }
                 else if (!interpreter.TryReadNow(currentEnv, identifier, out leadFound, out variable, out var leadNeed))
@@ -5008,10 +5034,10 @@ public partial class StatementExecutor : VB6Visitor<Task<ControlFlow>>, Debuggin
             }
             var chainMembers = membersCall.iCS_S_MemberCall();
             if (!setLead && leadPart is not null && chainMembers.Length > 1
-                && interpreter.TryResolveQualifier(leadPart.GetText(), out var qualifier)
-                && qualifier.Kind == BasicInterpreter.QualifierKind.Module)
+                && TryResolveModuleReceiver(leadPart.GetText(), chainMembers, out var qualifier, out var firstMember)
+                && chainMembers.Length > firstMember + 1)
             {
-                target = (Vb6Value)(await expressionExecutor.ResolveQualifiedMemberValue(qualifier, chainMembers[..^1], context))!;
+                target = (Vb6Value)(await expressionExecutor.ResolveQualifiedMemberValue(qualifier, chainMembers[firstMember..^1], context))!;
                 setLead = true;
             }
             else if (setLead && chainMembers.Length > 1)
@@ -6518,14 +6544,27 @@ public partial class StatementExecutor : VB6Visitor<Task<ControlFlow>>, Debuggin
     private async Task<bool> TryQualifiedStatementCall(
         VB6Parser.ImplicitCallStmt_InStmtContext? baseCtx, string memberName, VB6Parser.ArgsCallContext? argsCall)
     {
-        if (baseCtx?.iCS_S_VariableOrProcedureCall()?.ambiguousIdentifier() is not { } leadId)
+        BasicInterpreter.QualifierTarget qualifier;
+        if (baseCtx?.iCS_S_MembersCall() is { } receiver)
+        {
+            if (receiver.dictionaryCallStmt() is not null || receiver.iCS_S_MemberCall() is not { Length: 1 } members
+                || !TryResolveModuleReceiver(receiver.iCS_S_VariableOrProcedureCall()?.GetText(),
+                    members, out qualifier, out var firstMember) || firstMember != 1)
+                return false;
+        }
+        else if (!TryResolveStatementQualifier(baseCtx?.iCS_S_VariableOrProcedureCall()?.ambiguousIdentifier()?.GetText(), out qualifier))
+        {
             return false;
-        var lead = leadId.GetText();
-        // Only whether there is one: a form's name is a variable, and asking must not make its instance (#822).
-        if (interpreter.ExecutionContext.TryInspectVariable(currentEnv, lead, out _))
-            return false;   // a same-named variable shadows the qualifier
-        if (!interpreter.TryResolveQualifier(lead, out var qualifier))
-            return false;
+        }
+
+        if (qualifier.Kind == BasicInterpreter.QualifierKind.Project)
+        {
+            if (!interpreter.TryResolveProcedure(memberName, currentModule, out var owner, out var procedure))
+                throw new VBSubOrFunctionNotDefinedException(memberName);
+            var args = await expressionExecutor.ResolveCallArgs(argsCall);
+            await interpreter.RunNamed(owner, procedure, args, currentEnv, stmtFrames);
+            return true;
+        }
 
         if (qualifier.Kind == BasicInterpreter.QualifierKind.Library)
         {
