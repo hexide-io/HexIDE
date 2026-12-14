@@ -1235,12 +1235,13 @@ public class FormDeserializer
                 && TryReadNumber(serializedComponent.PropertyAssignments.FindLast(p => p.Key.Equals("Height", StringComparison.OrdinalIgnoreCase)).Value, out var savedHeight)
                 && savedHeight == Math.Truncate(savedHeight)
                 && (HasPropertyLine(serializedComponent, "Style") ? VBLoader.RawDouble(instance, "Style") : 0) is (0 or 1) and var listStyle
-                && ZeroOrMissing("Columns")
                 && (!HasPropertyLine(serializedComponent, "IntegralHeight")
                     || VBLoader.RawDouble(instance, "IntegralHeight") is { } integralHeight && double.IsFinite(integralHeight) && integralHeight != 0)
                 && ReadableOrMissing("Appearance") && instance.GetPropertyOrDefault(VBProperties.AppearanceProperty) == VBAppearance._3D
                 && ReadableOrMissing("MultiSelect") && instance.GetPropertyOrDefault(VBProperties.MultiSelectProperty) == VBMultiSelect.None
                 && ReadableOrMissing("Font") && instance.GetPropertyOrDefault(VBProperties.FontProperty) is { Weight: VBFont.NormalWeight, Italic: false } listFont
+                // #6665 and oracle PR #6664 extend the snap only to Columns = 2 in the default font with a 3-D border.
+                && (ZeroOrMissing("Columns") || VBLoader.RawDouble(instance, "Columns") == 2 && UsesMeasuredDefaultControlFont(instance))
                 && ListBoxRowHeights.Find(listFont) is { } row)
                 instance.SetProperty(VBProperties.HeightProperty, ListBoxRowHeights.SnapLoadedHeight(listHeight, row, listStyle == 1));
 
