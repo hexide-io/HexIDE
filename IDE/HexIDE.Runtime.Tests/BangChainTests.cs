@@ -36,6 +36,52 @@ public class BangChainTests : BaseVBTestFixture
         written.ToString().Trim().Should().Be(expected);
     }
 
+    [Fact]
+    public void Unindexed_With_bang_still_parses_as_a_member_assignment()
+    {
+        var parser = new VB6Parser(new CommonTokenStream(new VB6Lexer(new AntlrInputStream("""
+            Sub Probe(p As Form)
+                With p
+                    !Text1.Top = 5
+                End With
+            End Sub
+            """))));
+        parser.RemoveErrorListeners();
+        var tree = parser.startRule();
+        parser.NumberOfSyntaxErrors.Should().Be(0);
+        var assignment = Trees.FindAllRuleNodes(tree, VB6Parser.RULE_letStmt)
+            .Cast<VB6Parser.LetStmtContext>().Should().ContainSingle().Subject;
+        var members = assignment.implicitCallStmt_InStmt().iCS_S_MembersCall();
+        members.iCS_S_DictionaryCall().GetText().Should().Be("!Text1");
+        members.iCS_S_MemberCall().Should().ContainSingle().Which.GetText().Should().Be(".Top");
+    }
+
+    [Fact]
+    public async Task An_unmeasured_single_bang_index_on_a_collection_item_is_refused()
+    {
+        Func<Task> run = () => Run("""
+            Dim c As New Collection, item As New Collection, result As Variant
+            item.Add 9, "z"
+            c.Add item, "x"
+            result = c!x("z")
+            """);
+        await run.Should().ThrowAsync<NotImplementedException>().WithMessage("*#6965*");
+    }
+
+    [Theory]
+    [InlineData("!Text1(0).Top", new[] { "!Text1(0).Top" })]
+    [InlineData("!Text1.Top", new[] { "!Text1", ".Top" })]
+    public void An_indexed_With_bang_and_its_member_are_one_output_item(string expression, string[] items)
+    {
+        var parser = new VB6Parser(new CommonTokenStream(new VB6Lexer(new AntlrInputStream(
+            $"Sub Probe(p As Form)\nWith p\nDebug.Print {expression}\nEnd With\nEnd Sub\n"))));
+        parser.RemoveErrorListeners();
+        var tree = parser.startRule();
+        parser.NumberOfSyntaxErrors.Should().Be(0);
+        Trees.FindAllRuleNodes(tree, VB6Parser.RULE_outputList_Expression).Select(item => item.GetText())
+            .Should().Equal(items);
+    }
+
     [Theory]
     [InlineData("c!x", 1, 0)]
     [InlineData("k.Items!x", 1, 0)]
