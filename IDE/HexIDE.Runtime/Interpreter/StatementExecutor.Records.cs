@@ -77,6 +77,13 @@ public partial class StatementExecutor
                         throw new NotImplementedException("Get from a Random file into a fixed array of fixed-length Strings is not implemented (#179): its record layout is unmeasured");
                     if (!(random && array.IsDynamic))
                     {
+                        if (array.IsDynamic && array.IsLocked && array.ElementType == Vb6Value.ValueType.UserDefinedType)
+                        {
+                            // #7008 measured LOF + 1 with an explicit position and no movement without one.
+                            if (at is not null)
+                                files.Seek(number, files.Length(number) + 1);
+                            throw new VBRunTimeException(target, VBStandardError.ThisArrayIsFixedOrTemporarilyLocked);
+                        }
                         // A Binary file's array, or a fixed one, is read into as it stands: one with no bounds yet reads
                         // nothing (measured).
                         VbRecordFormat.ReadElementsInto(read, array);
@@ -91,9 +98,12 @@ public partial class StatementExecutor
                     VBArray replaced;
                     if (element == Vb6Value.ValueType.UserDefinedType)
                     {
-                        // #4925: bounds are installed before a short record raises 59.
                         if (array.IsLocked)
-                            throw new NotImplementedException("Get into a locked dynamic Type array is unmeasured (#4925)");
+                        {
+                            files.EndGet(read);
+                            throw new VBRunTimeException(target, VBStandardError.ThisArrayIsFixedOrTemporarilyLocked);
+                        }
+                        // #4925: bounds are installed before a short record raises 59.
                         replaced = array.NewWithBounds(bounds.Count == 0 ? null : bounds);
                         StoreRecordValue(arg, current.WithArray(replaced));
                         VbRecordFormat.ReadElementsInto(read, replaced);

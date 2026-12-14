@@ -4082,8 +4082,14 @@ Where an item breaks follows the host font, as VB6's follows the desktop font.
 
 The interpreter SHALL read and write Type arrays and Type array fields in the packed order measured
 in [#4925](https://github.com/hexide-io/HexIDE/issues/4925), native and p-code agreeing. Dynamic array
-fields SHALL carry a descriptor in Binary and Random files. A Random Get into a dynamic Type array
+fields SHALL carry a descriptor in Binary and Random files. A Random Get into an unlocked dynamic Type array
 SHALL install descriptor bounds before reading its elements, including when a short record raises 59.
+
+#### Scenario: Get into a locked dynamic Type array
+- **WHEN** Binary or Random Get targets a dynamic Type array locked by a ByRef element
+- **THEN** it SHALL raise 10 and preserve the array's bounds and elements, as measured in [#7008](https://github.com/hexide-io/HexIDE/issues/7008)
+- **AND** Random Get SHALL read the record and advance to the next record before raising 10 (L1)
+- **AND** in the measured Binary cases, Seek SHALL report LOF + 1 with an explicit position (L2, L5, L10, L11 and L13) or stay unchanged with an omitted position (L12 and L14)
 
 #### Scenario: Array fields round-trip
 - **WHEN** a Type containing fixed or dynamic array fields is written and read

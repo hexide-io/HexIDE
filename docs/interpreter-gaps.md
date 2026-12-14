@@ -407,13 +407,16 @@ Now **Deferred**, with the real work named. None needs a bound AST; each is unim
   not implemented (#4907).
   Inverted Type-field bounds report "Range has no values". Get/Put of Type arrays and array fields use their packed layout,
   with descriptors for dynamic fields even in Binary files ([#4925, measured native and p-code](https://github.com/hexide-io/HexIDE/issues/4925)).
+  Get into a locked dynamic array of a Type raises 10 and leaves the array intact. Random Get advances to the next record.
+  For the measured Binary rows, an explicit position left Seek at LOF + 1 and an omitted position left it unchanged.
+  ([#7008, measured native and p-code](https://github.com/hexide-io/HexIDE/issues/7008))
   Collection array fields As New instantiate on first read and recreate after Nothing; copies share only created instances.
   Object array fields start Nothing, check incoming types and share references on copy. Variant fields support successive
   array index groups; Integer/String fields with arguments report "Expected array" and the measured indexed Object/Variant
   cases raise 13, 91, 438, 451 or 344. An indexed Let through an As Object field holding a Collection
   reads Item first, so index 1 on an empty Collection raises 5 ([#5977](https://github.com/hexide-io/HexIDE/issues/5977)).
   Lets with arguments on other scalar Type fields or unmeasured Variant-held kinds, scalar-alias array fields, Get/Put with an array already held
-  in a Variant Type field, and Get into locked dynamic Type arrays or array fields remain unmeasured and
+  in a Variant Type field, and Get of a Type whose dynamic array field is locked (as during `For Each`) remain unmeasured and
   explicitly refused (#4925). ByVal UDT parameters are refused when a call
   binds them ([#4673’s measurements](https://github.com/hexide-io/HexIDE/issues/4673)); VB6 refuses the build, so one in a
   procedure that is never called goes uncaught here.
