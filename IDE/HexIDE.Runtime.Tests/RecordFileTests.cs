@@ -3258,15 +3258,17 @@ public class RecordFileTests : BaseVBTestFixture, IDisposable
         AssertDebugLog(dynamic ? ["0 1 2", "9"] : ["0 1 2"]);
     }
 
-    // vb6.exe SP6 native and p-code, hexide-io/HexIDE#7008, rows L3 and L4.
+    // #7008's oracle rows L3 and L4 measured a dynamic Integer array field, which Get replaces while an element is held
+    // ByRef (UdtRecordFileTests.Get_replaces_a_dynamic_Integer_array_field_held_ByRef). A field that is an array of
+    // Types, held the same way, wasn't measured, so it's refused by name (#4925) rather than given a guessed result.
     [Theory]
     [InlineData("Random")]
     [InlineData("Binary")]
-    public async Task Get_of_a_Type_replaces_its_dynamic_field_with_an_element_passed_ByRef(string mode)
+    public async Task Get_of_a_Type_whose_array_of_Types_field_has_an_element_held_ByRef_is_refused_as_unmeasured(string mode)
     {
         var path = PathOf("field.dat");
         File.WriteAllBytes(path, Convert.FromHexString("010002000000000000000100616202006364"));
-        await Run(LockedGetType + Environment.NewLine + $$"""
+        var run = () => Run(LockedGetType + Environment.NewLine + $$"""
             Private Type TWithArray
                 a() As T1
             End Type
@@ -3285,7 +3287,8 @@ public class RecordFileTests : BaseVBTestFixture, IDisposable
             Close #1
             """);
 
-        AssertDebugLog(["0 0 1 1 2"]);
+        (await run.Should().ThrowAsync<NotImplementedException>())
+            .WithMessage("*locked dynamic Type array field is unmeasured (#4925)*");
     }
 
     // EOF through a Put, a Type field and a Variant element past the record, and Input # at the end.
