@@ -17,7 +17,7 @@ namespace HexIDE.Integration.Tests.Automation;
 /// A security prompt's answer, and a security grant's widening, are the person's: no automation verb gives either, in
 /// any build, while the tools that only look still see them (#6996).
 /// </summary>
-public partial class SecurityPromptRefusalTests
+public class SecurityPromptRefusalTests
 {
     private static Window Show(Control content, object? context = null)
     {
@@ -29,11 +29,16 @@ public partial class SecurityPromptRefusalTests
         return window;
     }
 
-    private sealed partial class ConsentViewModel : ObservableObject, ISecurityPrompt
+    // The stand-ins write their commands out as [RelayCommand] would, a property named for the method with "Command"
+    // after: ProviderTestSort compiles this project without its source generators.
+    private sealed class ConsentViewModel : ObservableObject, ISecurityPrompt
     {
+        public ConsentViewModel() => AllowCommand = new RelayCommand(Allow);
+
         public int Allowed { get; private set; }
 
-        [RelayCommand]
+        public IRelayCommand AllowCommand { get; }
+
         private void Allow() => Allowed++;
     }
 
@@ -56,6 +61,26 @@ public partial class SecurityPromptRefusalTests
             outcome.Error.Should().Contain("is in the security prompt 'Prompt'").And.Contain(OpenDialogs.SecurityPromptNote);
             consent.Allowed.Should().Be(0);
             window.IsVisible.Should().BeTrue();
+        }
+        finally { window.Close(); }
+    }
+
+    // Read off the UI thread, every property of a control throws: the one way the test host has to make the guard's read
+    // fail. invoke_command acts on the view model, so no visibility check refuses it first.
+    [AvaloniaFact]
+    public async Task A_guard_that_cannot_read_the_control_refuses_rather_than_acting()
+    {
+        var consent = new ConsentViewModel();
+        var allow = new Button { Content = "Allow", Command = consent.AllowCommand };
+        var window = Show(allow, consent);
+        try
+        {
+            var outcome = await Task.Run(() => UiAutomationDriver.Interact(allow, "invoke_command", "AllowCommand"));
+
+            outcome.Success.Should().BeFalse();
+            outcome.Error.Should().Contain("answers a security prompt or widens a security grant could not be read")
+                .And.Contain("so it was refused and nothing was done");
+            consent.Allowed.Should().Be(0);
         }
         finally { window.Close(); }
     }
@@ -112,11 +137,14 @@ public partial class SecurityPromptRefusalTests
         finally { window.Close(); }
     }
 
-    private sealed partial class PlainViewModel : ObservableObject
+    private sealed class PlainViewModel : ObservableObject
     {
+        public PlainViewModel() => OkCommand = new RelayCommand(Ok);
+
         public int Pressed { get; private set; }
 
-        [RelayCommand]
+        public IRelayCommand OkCommand { get; }
+
         private void Ok() => Pressed++;
     }
 
@@ -175,12 +203,15 @@ public partial class SecurityPromptRefusalTests
         finally { choice.IsDropDownOpen = false; window.Close(); }
     }
 
-    private sealed partial class AddinRowViewModel : ObservableObject
+    private sealed class AddinRowViewModel : ObservableObject
     {
+        public AddinRowViewModel() => ToggleEnabledCommand = new RelayCommand(ToggleEnabled);
+
         public bool IsAddinEnabled { get; set; }
         private bool WouldEnable => !IsAddinEnabled;
 
-        [RelayCommand]
+        public IRelayCommand ToggleEnabledCommand { get; }
+
         [SecurityGrant(WidensWhen = nameof(WouldEnable))]
         private void ToggleEnabled() => IsAddinEnabled = !IsAddinEnabled;
     }

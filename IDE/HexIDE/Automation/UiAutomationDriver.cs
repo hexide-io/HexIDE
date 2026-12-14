@@ -694,10 +694,6 @@ public static partial class UiAutomationDriver
             return new InteractOutcome(false, "pointer", null,
                 held.Refusal(norm switch { "click" => "click", "wheel" => "wheel", _ => "double_click" }));
 
-        // A security prompt's answer and a grant's widening are the person's, whichever verb is asked (#6996).
-        if (SecurityRefusal(control, norm, value) is { } security)
-            return Err(security);
-
         // A provider or pointer action stands for something a person does to the control, and nobody can press
         // what is not showing. The peer acts regardless, so without this a hidden Approve button reported that it
         // approved (#1069). The reflection actions act on the view model, not the control, so they are exempt, and
@@ -715,6 +711,10 @@ public static partial class UiAutomationDriver
                                ? $" Make it show first, as a person would: 'toggle' the Button in '{category}', which holds it"
                                : " Make it show first; invoke_command and set_property act on "
                              + "its view model and still work"));
+
+        // A security prompt's answer and a grant's widening are the person's, whichever verb is asked (#6996).
+        if (SecurityRefusal(control, norm, value) is { } security)
+            return Err(security);
 
         if (norm is not ("invokecommand" or "setproperty")
             && Verbs.FirstOrDefault(v => Normalise(v) == norm) is { } disabledVerb
@@ -3758,10 +3758,10 @@ public static partial class UiAutomationDriver
     {
         try
         {
-            if (KeySecurityRefusal(control) is { } security)
-                return new InteractOutcome(false, TypedMechanism, null, security);
             if (Shows(control) is not true and var shows)
                 return new InteractOutcome(false, TypedMechanism, null, NotShowingRefusal(control, "type_text", shows));
+            if (KeySecurityRefusal(control) is { } security)
+                return new InteractOutcome(false, TypedMechanism, null, security);
             if (FindTextSurface(control) is not { } surface)
                 return new InteractOutcome(false, TypedMechanism, null,
                     NoTextSurface(control, keyboard: false));

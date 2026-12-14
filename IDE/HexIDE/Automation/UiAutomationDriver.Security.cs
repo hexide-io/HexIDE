@@ -25,27 +25,40 @@ public static partial class UiAutomationDriver
     /// Why automation won't do <paramref name="norm"/> (a normalised verb) to <paramref name="control"/>: the control is
     /// in a security prompt, or doing it would widen a security grant. Null when it may.
     /// </summary>
-    internal static string? SecurityRefusal(Control control, string norm, string? value)
+    internal static string? SecurityRefusal(Control control, string norm, string? value) =>
+        AnswersNothing(norm)
+            ? null
+            : FailClosed(() =>
+            {
+                if (SecurityPromptHolding(control) is { } prompt)
+                    return PromptRefusal(control, prompt);
+                return norm switch
+                {
+                    "setproperty" => GrantPropertyRefusal(control, value),
+                    "invokecommand" => GrantCommandRefusal(control, value),
+                    _ => GuardedControl(control) is { } guarded ? GuardedControlRefusal(guarded, norm) : null,
+                };
+            });
+
+    // The guard fails closed: when what it reads throws, it can't tell whether the call would answer a prompt or widen a
+    // grant, so it refuses. It names no control, since reading the control's name may be what threw.
+    private static string? FailClosed(Func<string?> check)
     {
-        if (AnswersNothing(norm))
-            return null;
-        if (SecurityPromptHolding(control) is { } prompt)
-            return PromptRefusal(control, prompt);
-        return norm switch
+        try { return check(); }
+        catch (Exception ex)
         {
-            "setproperty" => GrantPropertyRefusal(control, value),
-            "invokecommand" => GrantCommandRefusal(control, value),
-            _ => GuardedControl(control) is { } guarded ? GuardedControlRefusal(guarded, norm) : null,
-        };
+            return "whether this answers a security prompt or widens a security grant could not be read ("
+                   + ex.Message + "), so it was refused and nothing was done";
+        }
     }
 
     // Keys go where focus is, which may not be the target: a key aimed at a window reaches the button a consent dialog
     // focused. So both are judged.
-    private static string? KeySecurityRefusal(Control control) =>
+    private static string? KeySecurityRefusal(Control control) => FailClosed(() =>
         SecurityKeyRefusal(control)
         ?? (TopLevel.GetTopLevel(control)?.FocusManager?.GetFocusedElement() is Control focused && focused != control
             ? SecurityKeyRefusal(focused)
-            : null);
+            : null));
 
     /// <summary>Why press_key or type_text won't send keys to <paramref name="control"/>; null when it may.</summary>
     internal static string? SecurityKeyRefusal(Control control)
