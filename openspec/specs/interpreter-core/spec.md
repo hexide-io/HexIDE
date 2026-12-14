@@ -19,8 +19,8 @@ worse than one that is obviously incomplete.
 >   Object likewise raises 438 when absent.
 >
 > `For Each` walks arrays, a Collection, a form or its Controls, Forms, TabStrip Tabs, ImageList Images and control
-> arrays (CommonDialog retains #4148's restrictions). Over any other control or proxy, it stops the run as not
-> implemented rather than raising an error a handler could trap. User classes dispatch their -4 enumeration member (#4679).
+> arrays (CommonDialog retains #4148's restrictions). User classes dispatch their -4 enumeration member (#4679).
+> A UserControl or an unsupported proxy reaches the interpreter's not-implemented refusal.
 >
 > Separately, some of the engine's own refusals carry no message of their own. Such a run does end, and its dialog
 > quotes the statement that reached the refusal, where that statement is known.
@@ -119,6 +119,17 @@ variable, following the [VB6 SP6 measurement in #6404](https://github.com/hexide
 - **WHEN** a form holding two TextBoxes passes `Me` to a function's `ByVal target As Object` parameter
 - **AND** the function enumerates `target` with `For Each`
 - **THEN** the loop visits two controls
+
+### Requirement: For Each reports a failed enumeration to On Error
+
+The interpreter SHALL raise run-time error 438, "Object doesn't support this property or method", when `For Each`
+receives a single intrinsic or in-box OCX control, `Screen`, `App` or a `StdFont`, following [#7006](https://github.com/hexide-io/HexIDE/issues/7006).
+
+#### Scenario: Resume Next after a failed For Each
+- **WHEN** a multi-line `For Each` over a TextBox raises 438 under `On Error Resume Next`
+- **THEN** the interpreter runs the body once with Err.Number 438 and a fresh Object loop variable holding Nothing
+- **AND** an `Exit For` belonging to that loop raises 92 at its own statement
+- **AND** `Next` raises 92 and ends the loop
 
 ### Requirement: For Each walks control-array indices captured at entry
 
