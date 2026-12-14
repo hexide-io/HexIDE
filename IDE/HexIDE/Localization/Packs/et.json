@@ -734,7 +734,7 @@
     "Str.Dialog.AddinConsent.Title": "Lisandmoodul soovib end laadida",
     "Str.Dialog.AddinConsent.TrustDetails": "Usalduse üksikasjad…",
     "Str.Dialog.AddinConsent.UnsignedWarning": "See lisandmoodul EI OLE allkirjastatud. Luba see ainult siis, kui oled selle ise ehitanud ja mõistad riski.",
-    "Str.Dialog.AddinConsent.AccessWarning": "Lubamisel saab see lisandmoodul täieliku juurdepääsu sinu arvutile: see saab lugeda ja muuta faile ning kasutada võrku. Luba ainult usaldusväärseid lisandmooduleid.",
+    "Str.Dialog.AddinConsent.AccessWarning": "Lubamisel saab see lisandmoodul täieliku juurdepääsu sinu arvutile: see saab lugeda ja muuta faile ja sätteid, kasutada võrku ning laadida alla ja käivitada teisi programme. Luba ainult usaldusväärseid lisandmooduleid.",
     "Str.Dialog.AddinConsent.Block": "Blokeeri",
     "Str.Dialog.AddinRevoked.Title": "Lisandmoodul on tühistatud",
     "Str.Dialog.AddinRevoked.Body": "HexIDE tühistas {0}. Selle menüüd, käsud ja aknad on eemaldatud ning seda enam ei laadita, kuid osa sellest jääb laadituks, kuni HexIDE suletakse. Sulgege HexIDE ja käivitage see uuesti. Esmalt palutakse teil oma töö salvestada.",

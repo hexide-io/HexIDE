@@ -724,7 +724,7 @@
     "Str.Dialog.AddinConsent.Title": "Bir eklenti yüklenmek istiyor",
     "Str.Dialog.AddinConsent.TrustDetails": "Güven ayrıntıları…",
     "Str.Dialog.AddinConsent.UnsignedWarning": "Bu eklenti imzalı DEĞİL. Yalnızca kendiniz oluşturduysanız ve riski anlıyorsanız izin verin.",
-    "Str.Dialog.AddinConsent.AccessWarning": "İzin verirseniz bu eklenti bilgisayarınıza tam erişimle çalışır: dosyalarınızı okuyup değiştirebilir ve ağı kullanabilir. Yalnızca güvendiğiniz eklentilere izin verin.",
+    "Str.Dialog.AddinConsent.AccessWarning": "İzin verirseniz bu eklenti bilgisayarınıza tam erişimle çalışır: dosyalarınızı ve ayarlarınızı okuyup değiştirebilir, ağı kullanabilir, başka programları indirip çalıştırabilir. Yalnızca güvendiğiniz eklentilere izin verin.",
     "Str.Dialog.AddinConsent.Block": "Engelle",
     "Str.Dialog.AddinRevoked.Title": "Eklenti iptal edildi",
     "Str.Dialog.AddinRevoked.Body": "HexIDE şunu iptal etti: {0}. Menüleri, komutları ve pencereleri kaldırıldı ve bir daha yüklenmeyecek, ancak bir kısmı HexIDE kapanana kadar yüklü kalır. HexIDE'yi kapatıp yeniden başlatın. Önce çalışmanızı kaydetmeniz istenecek.",

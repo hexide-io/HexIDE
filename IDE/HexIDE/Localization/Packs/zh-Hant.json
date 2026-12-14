@@ -757,7 +757,7 @@
     "Str.Dialog.AddinConsent.Title": "有增益集要求載入",
     "Str.Dialog.AddinConsent.TrustDetails": "信任詳細資料…",
     "Str.Dialog.AddinConsent.UnsignedWarning": "此增益集未經簽署。只有在您自行建置且了解風險時才允許它。",
-    "Str.Dialog.AddinConsent.AccessWarning": "如果您允許，此增益集將以完整存取權限執行於您的電腦：它可讀取與修改您的檔案並使用網路。請只允許您信任的增益集。",
+    "Str.Dialog.AddinConsent.AccessWarning": "如果您允許，此增益集將以完整存取權限執行於您的電腦：它可讀取與修改您的檔案與設定、使用網路，以及下載並執行其他程式。請只允許您信任的增益集。",
     "Str.Dialog.AddinConsent.Block": "封鎖",
     "Str.Dialog.AddinRevoked.Title": "增益集已被撤銷",
     "Str.Dialog.AddinRevoked.Body": "HexIDE 已撤銷 {0}。其功能表、命令和視窗已移除，且不會再載入，但在 HexIDE 關閉之前，它仍有一部分處於載入狀態。請關閉 HexIDE 後重新啟動。系統會先提示您儲存工作。",

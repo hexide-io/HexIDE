@@ -768,7 +768,7 @@
     "Str.Dialog.AddinConsent.Title": "Priedas prašo leidimo jį įkelti",
     "Str.Dialog.AddinConsent.TrustDetails": "Pasitikėjimo informacija…",
     "Str.Dialog.AddinConsent.UnsignedWarning": "Šis priedas NEPASIRAŠYTAS. Leiskite tik jei jį sukūrėte patys ir suprantate riziką.",
-    "Str.Dialog.AddinConsent.AccessWarning": "Jei leisite, šis priedas turės visišką prieigą prie jūsų kompiuterio: galės skaityti ir keisti failus bei naudotis tinklu. Leiskite tik patikimus priedus.",
+    "Str.Dialog.AddinConsent.AccessWarning": "Jei leisite, šis priedas turės visišką prieigą prie jūsų kompiuterio: galės skaityti ir keisti failus bei nustatymus, naudotis tinklu, atsisiųsti ir paleisti kitas programas. Leiskite tik patikimus priedus.",
     "Str.Dialog.AddinConsent.Block": "Blokuoti",
     "Str.Dialog.AddinRevoked.Title": "Priedas atšauktas",
     "Str.Dialog.AddinRevoked.Body": "HexIDE atšaukė {0}. Jo meniu, komandos ir langai pašalinti ir jis daugiau nebus įkeltas, tačiau dalis jo lieka įkelta, kol HexIDE bus uždarytas. Uždarykite HexIDE ir paleiskite iš naujo. Pirmiausia būsite paprašyti išsaugoti darbą.",

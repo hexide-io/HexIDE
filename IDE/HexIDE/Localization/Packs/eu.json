@@ -734,7 +734,7 @@
     "Str.Dialog.AddinConsent.Title": "Gehigarri batek kargatzeko baimena eskatzen du",
     "Str.Dialog.AddinConsent.TrustDetails": "Konfiantzaren xehetasunak…",
     "Str.Dialog.AddinConsent.UnsignedWarning": "Gehigarri hau EZ dago sinatuta. Baimendu soilik zeuk eraiki baduzu eta arriskua ulertzen baduzu.",
-    "Str.Dialog.AddinConsent.AccessWarning": "Baimenduz gero, gehigarri hau zure ordenagailurako sarbide osoarekin exekutatzen da: zure fitxategiak irakurri eta alda ditzake, eta sarea erabil dezake. Baimendu konfiantzazko gehigarriak soilik.",
+    "Str.Dialog.AddinConsent.AccessWarning": "Baimenduz gero, gehigarri hau zure ordenagailurako sarbide osoarekin exekutatzen da: zure fitxategiak eta ezarpenak irakurri eta alda ditzake, sarea erabil dezake, eta beste programa batzuk deskargatu eta exekuta ditzake. Baimendu konfiantzazko gehigarriak soilik.",
     "Str.Dialog.AddinConsent.Block": "Blokeatu",
     "Str.Dialog.AddinRevoked.Title": "Gehigarria ezeztatu da",
     "Str.Dialog.AddinRevoked.Body": "HexIDEk {0} ezeztatu du. Haren menuak, komandoak eta leihoak kendu dira eta ez da berriro kargatuko, baina zati bat kargatuta geratzen da HexIDE itxi arte. Itxi HexIDE eta abiarazi berriro. Lehenik zure lana gordetzeko eskatuko zaizu.",

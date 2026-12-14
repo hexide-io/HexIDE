@@ -729,7 +729,7 @@
     "Str.Dialog.AddinConsent.Title": "Et tilføjelsesprogram beder om at blive indlæst",
     "Str.Dialog.AddinConsent.TrustDetails": "Detaljer om tillid…",
     "Str.Dialog.AddinConsent.UnsignedWarning": "Dette tilføjelsesprogram er IKKE signeret. Tillad det kun, hvis du selv har bygget det, og du forstår risikoen.",
-    "Str.Dialog.AddinConsent.AccessWarning": "Hvis du tillader det, kører dette tilføjelsesprogram med fuld adgang til din computer: det kan læse og ændre dine filer og bruge netværket. Tillad kun tilføjelsesprogrammer, du stoler på.",
+    "Str.Dialog.AddinConsent.AccessWarning": "Hvis du tillader det, kører dette tilføjelsesprogram med fuld adgang til din computer: det kan læse og ændre dine filer og indstillinger, bruge netværket samt downloade og køre andre programmer. Tillad kun tilføjelsesprogrammer, du stoler på.",
     "Str.Dialog.AddinConsent.Block": "Bloker",
     "Str.Dialog.AddinRevoked.Title": "Tilføjelsesprogram tilbagekaldt",
     "Str.Dialog.AddinRevoked.Body": "HexIDE har tilbagekaldt {0}. Dets menuer, kommandoer og vinduer er fjernet, og det indlæses ikke igen, men en del af det forbliver indlæst, indtil HexIDE lukkes. Luk HexIDE, og start det igen. Du bliver først bedt om at gemme dit arbejde.",

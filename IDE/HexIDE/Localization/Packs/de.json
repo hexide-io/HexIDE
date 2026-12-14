@@ -762,7 +762,7 @@
     "Str.Dialog.AddinConsent.Title": "Ein Add-in möchte geladen werden",
     "Str.Dialog.AddinConsent.TrustDetails": "Vertrauensdetails…",
     "Str.Dialog.AddinConsent.UnsignedWarning": "Dieses Add-in ist NICHT signiert. Erlauben Sie es nur, wenn Sie es selbst erstellt haben und das Risiko verstehen.",
-    "Str.Dialog.AddinConsent.AccessWarning": "Wenn Sie es erlauben, läuft dieses Add-in mit vollem Zugriff auf Ihren Computer: Es kann Ihre Dateien lesen und ändern und das Netzwerk verwenden. Erlauben Sie nur Add-ins, denen Sie vertrauen.",
+    "Str.Dialog.AddinConsent.AccessWarning": "Wenn Sie es erlauben, läuft dieses Add-in mit vollem Zugriff auf Ihren Computer: Es kann Ihre Dateien und Einstellungen lesen und ändern, das Netzwerk verwenden sowie andere Programme herunterladen und ausführen. Erlauben Sie nur Add-ins, denen Sie vertrauen.",
     "Str.Dialog.AddinConsent.Block": "Blockieren",
     "Str.Dialog.AddinRevoked.Title": "Add-In widerrufen",
     "Str.Dialog.AddinRevoked.Body": "HexIDE hat {0} widerrufen. Seine Menüs, Befehle und Fenster wurden entfernt, und es wird nicht mehr geladen, doch ein Teil davon bleibt geladen, bis HexIDE geschlossen wird. Schließen Sie HexIDE und starten Sie es neu. Sie werden zuerst gefragt, ob Sie Ihre Arbeit speichern möchten.",

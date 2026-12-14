@@ -11,11 +11,11 @@
         <TextBlock Text="{DynamicResource Str.Dialog.AddinConsent.Title}" FontSize="15" FontWeight="Bold" />
 
         <StackPanel Spacing="2">
-            <TextBlock>
+            <TextBlock TextWrapping="Wrap">
                 <Run Text="{CompiledBinding AddinTitle}" FontWeight="Bold" />
                 <Run Text=" " /><Run Text="{CompiledBinding Version}" />
             </TextBlock>
-            <TextBlock Text="{CompiledBinding PublisherLine}" />
+            <TextBlock TextWrapping="Wrap" Text="{CompiledBinding PublisherLine}" />
             <!-- Subtle, IDE-rendered chain inspector (key fingerprints) — examine the certificate before deciding. -->
             <Button Content="{DynamicResource Str.Dialog.AddinConsent.TrustDetails}" Classes="link" Padding="0" Margin="0,2,0,0"
                     Background="Transparent" BorderThickness="0" HorizontalAlignment="Left"

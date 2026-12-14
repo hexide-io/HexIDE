@@ -729,7 +729,7 @@
     "Str.Dialog.AddinConsent.Title": "Dodatek zahteva dovoljenje za nalaganje",
     "Str.Dialog.AddinConsent.TrustDetails": "Podrobnosti zaupanja…",
     "Str.Dialog.AddinConsent.UnsignedWarning": "Ta dodatek NI podpisan. Dovolite ga le, če ste ga zgradili sami in razumete tveganje.",
-    "Str.Dialog.AddinConsent.AccessWarning": "Če ga dovolite, se ta dodatek izvaja s polnim dostopom do vašega računalnika: bere in spreminja lahko vaše datoteke ter uporablja omrežje. Dovolite le dodatke, ki jim zaupate.",
+    "Str.Dialog.AddinConsent.AccessWarning": "Če ga dovolite, se ta dodatek izvaja s polnim dostopom do vašega računalnika: bere in spreminja lahko vaše datoteke in nastavitve, uporablja omrežje ter prenaša in zaganja druge programe. Dovolite le dodatke, ki jim zaupate.",
     "Str.Dialog.AddinConsent.Block": "Blokiraj",
     "Str.Dialog.AddinRevoked.Title": "Dodatek je preklican",
     "Str.Dialog.AddinRevoked.Body": "HexIDE je preklical {0}. Njegovi meniji, ukazi in okna so odstranjeni in se ne bo več naložil, vendar del ostane naložen, dokler HexIDE ne zaprete. Zaprite HexIDE in ga znova zaženite. Najprej boste pozvani, da shranite svoje delo.",

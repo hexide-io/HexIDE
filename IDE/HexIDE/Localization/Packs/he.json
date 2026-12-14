@@ -796,7 +796,7 @@
     "Str.Dialog.AddinConsent.Title": "תוסף מבקש להיטען",
     "Str.Dialog.AddinConsent.TrustDetails": "פרטי אמון…",
     "Str.Dialog.AddinConsent.UnsignedWarning": "תוסף זה אינו חתום. אפשר אותו רק אם בנית אותו בעצמך ואתה מבין את הסיכון.",
-    "Str.Dialog.AddinConsent.AccessWarning": "אם תאפשר אותו, תוסף זה יפעל עם גישה מלאה למחשב שלך: הוא יכול לקרוא ולשנות את הקבצים שלך ולהשתמש ברשת. אפשר רק תוספים שאתה סומך עליהם.",
+    "Str.Dialog.AddinConsent.AccessWarning": "אם תאפשר אותו, תוסף זה יפעל עם גישה מלאה למחשב שלך: הוא יכול לקרוא ולשנות את הקבצים וההגדרות שלך, להשתמש ברשת, ולהוריד ולהפעיל תוכניות אחרות. אפשר רק תוספים שאתה סומך עליהם.",
     "Str.Dialog.AddinConsent.Block": "חסום",
     "Str.Dialog.AddinRevoked.Title": "תוסף בוטל",
     "Str.Dialog.AddinRevoked.Body": "HexIDE ביטל את {0}. התפריטים, הפקודות והחלונות שלו הוסרו והוא לא ייטען שוב, אבל חלק ממנו נשאר טעון עד ש-HexIDE ייסגר. סגור את HexIDE והפעל אותו מחדש. תתבקש קודם לשמור את העבודה שלך.",

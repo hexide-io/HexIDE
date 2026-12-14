@@ -724,7 +724,7 @@
     "Str.Dialog.AddinConsent.Title": "Ett tillägg begär att läsas in",
     "Str.Dialog.AddinConsent.TrustDetails": "Förtroendedetaljer…",
     "Str.Dialog.AddinConsent.UnsignedWarning": "Detta tillägg är INTE signerat. Tillåt det endast om du själv har byggt det och förstår risken.",
-    "Str.Dialog.AddinConsent.AccessWarning": "Om du tillåter det körs detta tillägg med fullständig åtkomst till din dator: det kan läsa och ändra dina filer och använda nätverket. Tillåt endast tillägg du litar på.",
+    "Str.Dialog.AddinConsent.AccessWarning": "Om du tillåter det körs detta tillägg med fullständig åtkomst till din dator: det kan läsa och ändra dina filer och inställningar, använda nätverket samt ladda ned och köra andra program. Tillåt endast tillägg du litar på.",
     "Str.Dialog.AddinConsent.Block": "Blockera",
     "Str.Dialog.AddinRevoked.Title": "Tillägg återkallat",
     "Str.Dialog.AddinRevoked.Body": "HexIDE har återkallat {0}. Dess menyer, kommandon och fönster har tagits bort och det läses inte in igen, men en del av det förblir inläst tills HexIDE stängs. Stäng HexIDE och starta det igen. Du ombeds först att spara ditt arbete.",

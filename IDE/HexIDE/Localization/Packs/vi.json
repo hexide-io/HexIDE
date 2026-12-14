@@ -724,7 +724,7 @@
     "Str.Dialog.AddinConsent.Title": "Một phần bổ trợ đang yêu cầu được nạp",
     "Str.Dialog.AddinConsent.TrustDetails": "Chi tiết tin cậy…",
     "Str.Dialog.AddinConsent.UnsignedWarning": "Phần bổ trợ này CHƯA được ký. Chỉ cho phép nếu bạn tự tạo nó và hiểu rõ rủi ro.",
-    "Str.Dialog.AddinConsent.AccessWarning": "Nếu bạn cho phép, phần bổ trợ này sẽ chạy với toàn quyền truy cập máy tính của bạn: nó có thể đọc và sửa đổi tệp của bạn cũng như sử dụng mạng. Chỉ cho phép các phần bổ trợ mà bạn tin cậy.",
+    "Str.Dialog.AddinConsent.AccessWarning": "Nếu bạn cho phép, phần bổ trợ này sẽ chạy với toàn quyền truy cập máy tính của bạn: nó có thể đọc và sửa đổi tệp cũng như cài đặt của bạn, sử dụng mạng, và tải xuống rồi chạy các chương trình khác. Chỉ cho phép các phần bổ trợ mà bạn tin cậy.",
     "Str.Dialog.AddinConsent.Block": "Chặn",
     "Str.Dialog.AddinRevoked.Title": "Phần bổ trợ đã bị thu hồi",
     "Str.Dialog.AddinRevoked.Body": "HexIDE đã thu hồi {0}. Menu, lệnh và cửa sổ của phần bổ trợ đã bị gỡ bỏ và sẽ không được nạp lại, nhưng một phần vẫn được nạp cho đến khi đóng HexIDE. Hãy đóng HexIDE rồi khởi động lại. Trước tiên bạn sẽ được nhắc lưu công việc.",
