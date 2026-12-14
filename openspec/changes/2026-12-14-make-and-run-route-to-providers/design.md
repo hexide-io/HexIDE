@@ -199,8 +199,14 @@ It becomes the Basic provider's default toolchain, "HexIDE runner", through sect
 - **Menu ids:** `file.makewithvb6fallback` and `run.startwithvb6` go, and `MainMenuPlacementIds.txt` is updated. Profiles'
   menu visibility doesn't name them.
 - **Strings:** the VB6-named keys are replaced by templates (section 3), and every pack translates them.
-- **Automation:** `invoke_menu_item` reaches Make With like any item. `MakeReply` reports any make, not only File >
-  Make's. The demo skill names the new command.
+- **Automation** (hexide-mcp, read on main, 2026-12-14):
+  - **Nothing of the automation surface names the two commands.** Only the demo skill does, and it changes.
+  - **Every toolchain's make records its outcome.** `MakeReply` already follows any make that calls `MakeOutcomes.Begin()`
+    (`HexIDE.Desktop/Server/HexIdeTools.cs`, `invoke_menu_item`). Today only `ProjectService`'s makes do, which is why
+    Make with VB6 gets a bare "Invoked". The reply names the toolchain by the same caption as the entry invoked, as in
+    "Made X.exe with {caption}". A make that can't start says why, and names the caption.
+  - **"Make and start" records the program it starts as a launch,** as the interpreter's `Shell` does
+    (`VB6BuiltIns.Shell.cs`). Then `get_process_windows` lists its windows, and the reply gives its PID.
 - **Recents, layouts and stored F5 choices are unaffected** (reasoned).
 
 ## 7. Bitness
@@ -219,7 +225,10 @@ project has more than one toolchain.
 - **The step:** "prepare a workspace". The IDE runs it when the project opens, shows its report, and knows nothing about
   the provider's tools. #6448's rules carry over:
   - never overwrite a file HexIDE didn't make;
-  - run it again only over a file HexIDE derived itself;
+  - **run it again only over a file HexIDE derived itself, and that is unchanged since.** HexIDE records a hash when it
+    derives the file. A provider's own server may edit the file afterwards, and a re-run would then replace those edits:
+    RDCore's re-import replaces the module list from the `.vbp` (rdcore's reading of RDCore's SDK, 2026-12-14). So a
+    changed file gets a prompt saying what a re-run would drop, not a silent re-run;
   - say when a file is written;
   - one project file per folder;
   - run it from the provider's own install.
@@ -229,8 +238,19 @@ project has more than one toolchain.
 - **One model for Make, Run and open:** a step a provider declares, the IDE runs, captioned from the provider's pack,
   with consent keyed by provider, step and project, and a report the IDE shows. Make (section 2), "make and start"
   (section 1) and prepare-on-open are its three kinds.
-- **Checked against RDCore:** its add-in would fill the step with its own import. That's the add-in's own code, and
-  nothing about it is designed here.
+- **Checked against RDCore** (read by the rdcore session in RDCore's tree at `5146f774`, 2026-12-14):
+  - **The claim already exists:** RDCore's add-in takes F5 for a `.vbp` whose `[HexIDE]` section lists RDCore in its
+    `Targets`. RDCore's import ignores that section and leaves the `.vbp` unwritten.
+  - **Its import writes exactly one file, the `.rdproj` beside the `.vbp`.**
+    - Given the folder, it refuses one with no `.vbp`, or several, so the step passes the folder, never a `.vbp` path.
+    - It keeps an existing `.rdproj` without `--force`, but exits 0 either way. So the step compares the folder before
+      and after rather than trusting the exit code.
+  - **The report:** RDCore's command line prints it as text. Its language server's `rdcore.importProject` returns it
+    structured, but asks the person itself before replacing a file. So HexIDE's consent stays the only prompt only if
+    the step never asks the server to overwrite.
+  - **The install:** the add-in carries no `rdc`. It resolves RDCore's platform root, where `rdc` is, so the step runs
+    from that install, as the rule requires.
+  - The add-in fills the step, and nothing of RDCore's is designed here.
 
 ## For the supervisor's security review
 
