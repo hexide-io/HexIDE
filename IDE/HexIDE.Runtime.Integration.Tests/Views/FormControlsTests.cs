@@ -456,6 +456,45 @@ public class FormControlsTests
             """, WithDesigner).Should().Equal("bang");
     }
 
+    private const string BangArrayDesigner = """
+        VERSION 5.00
+        Begin VB.Form Form1
+           Begin VB.TextBox Text1
+              Height = 300
+              Index = 0
+              Text = "t"
+              Top = 120
+              Width = 1200
+           End
+        End
+        Attribute VB_Name = "Form1"
+
+        """;
+
+    // VB6 SP6, native and p-code, measured in https://github.com/hexide-io/HexIDE/pull/6982 (#6965).
+    [AvaloniaTheory]
+    [InlineData("Form", "Debug.Print TypeName(p!Text1)", "Object")]
+    [InlineData("Form", "Debug.Print TypeName(p!Text1(0))", "TextBox")]
+    [InlineData("Form", "With p\n!Text1(0).Top = 300\nEnd With\nDebug.Print CStr(p.Text1(0).Top)", "300")]
+    [InlineData("Form", "With p\nx = !Text1(0).Top\nEnd With\nDebug.Print x & \" \" & TypeName(x)", "120 Single")]
+    [InlineData("Form", "p!Text1(0).Top = 300\nDebug.Print CStr(p.Text1(0).Top)", "300")]
+    [InlineData("Form", "x = p!Text1(0).Top\nDebug.Print x & \" \" & TypeName(x)", "120 Single")]
+    [InlineData("Form", "With p\n!Text1(0) = \"a\"\nEnd With\nDebug.Print p.Text1(0).Text", "a")]
+    [InlineData("Form1", "With p\n!Text1(0).Top = 300\nEnd With\nDebug.Print CStr(p.Text1(0).Top)", "300")]
+    [InlineData("Form1", "With p\nx = !Text1(0).Top\nEnd With\nDebug.Print x & \" \" & TypeName(x)", "120 Single")]
+    [InlineData("Form1", "With p\n!Text1(0) = \"a\"\nEnd With\nDebug.Print p.Text1(0).Text", "a")]
+    [InlineData("Object", "With p\n!Text1(0).Top = 300\nEnd With\nDebug.Print CStr(p.Text1(0).Top)", "300")]
+    public void Form_bang_indexes_the_named_control_array(string parameterType, string statement, string expected)
+    {
+        Printed("Probe Me", BangArrayDesigner, $"""
+            Option Explicit
+            Public Sub Probe(p As {parameterType})
+                Dim x As Variant
+                {statement}
+            End Sub
+            """).Should().Equal(expected);
+    }
+
     // A number is an index as CInt makes one, so 2.5 is 2. A String is an index only when it starts with a digit: VB6 reads
     // "1e0" as 1 and "-1" as the name of a control.
     [AvaloniaTheory]

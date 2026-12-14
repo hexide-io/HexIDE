@@ -1551,6 +1551,14 @@ and [#6804](https://github.com/hexide-io/HexIDE/issues/6804).
 - **WHEN** `!Text1.Text = "bang"` runs inside `With Me` on a form, or the form runs `Me!Text1.Text = "bang"`
 - **THEN** the bang selector resolves `Text1` through the form's Controls collection and its Text reads back as `"bang"`
 
+#### Scenario: A bang selector indexes a form's control array
+- **WHEN** a form's named TextBox array is accessed as `p!Text1(0)` or as `!Text1(0)` inside `With p`
+- **THEN** the bang looks up the array through the form's Controls collection and the index selects its TextBox
+- **AND** reading or writing `.Top` reaches the element's Single property
+- **AND** `!Text1(0) = "a"` inside `With p` sets the element's default Text property to `"a"`
+
+Measured on VB6 SP6, native and p-code. [Oracle measurements](https://github.com/hexide-io/HexIDE/pull/6982)
+
 ### Requirement: A declaration's type character SHALL be its As clause
 A `Dim`, `Private`, `Public` or `Static` declaration, a parameter, or a Property Get written with `%`, `&`, `!`, `#`,
 `@` or `$` after its name SHALL declare Integer, Long, Single, Double, Currency or String, as the As clause the

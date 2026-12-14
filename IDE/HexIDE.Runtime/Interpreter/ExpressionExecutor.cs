@@ -1548,7 +1548,7 @@ public partial class ExpressionExecutor : VB6Visitor<Task<object?>>
     internal async Task<Vb6Value> Bang(Vb6Value target, VB6Parser.DictionaryCallStmtContext bang)
     {
         var key = BangKey(bang);
-        return target.Value switch
+        var value = target.Value switch
         {
             VbCollection items => items.Default([new Vb6Value(key)]),
             ImageListImages images => images.Item(new Vb6Value(key)),
@@ -1562,14 +1562,24 @@ public partial class ExpressionExecutor : VB6Visitor<Task<object?>>
                 => throw new VBRunTimeException(bang, VBStandardError.ObjectVariableOrWithBlockVariableNotSet),
             _ => throw new NotImplementedException($"`!{key}` is supported only on a Collection and a form's Controls"),
         };
+        if (bang.argsCall() is not { } args)
+            return value;
+        if (value.Value is not ControlArrayGroup group)
+            throw new NotImplementedException($"`{bang.GetText()}` indexes a bang result other than a control array (#6965)");
+        var indices = await EvaluateCallArgs(args);
+        if (indices.Count != 1)
+            throw new VBRunTimeException(bang, VBStandardError.SubscriptOutOfRange);
+        return ReadControlArrayElement(group, indices[0], bang);
     }
 
     // A leading bang followed by a dot member was measured on a form (#6604).
     internal Task<Vb6Value> ReadWithFormBang(VB6Parser.ICS_S_DictionaryCallContext bang)
     {
-        if (!withTargets.TryPeek(out var target) || target.Value is not VbObject { ClassDef.Kind: InterpreterModuleKind.Form })
+        var selector = bang.dictionaryCallStmt();
+        if (!withTargets.TryPeek(out var target)
+            || (selector.argsCall() is null && target.Value is not VbObject { ClassDef.Kind: InterpreterModuleKind.Form }))
             throw new VBCompileErrorException("Syntax error");
-        return Bang(target, bang.dictionaryCallStmt());
+        return Bang(target, selector);
     }
 
     /// <summary>The name after <c>!</c>, as the String the default member is given: <c>![a key]</c> without its brackets.</summary>
@@ -1669,12 +1679,20 @@ public partial class ExpressionExecutor : VB6Visitor<Task<object?>>
     public async Task<object?> EvaluateProcedureOrArrayCall(VB6Parser.ICS_S_ProcedureOrArrayCallContext procOrArrayCall)
     {
         var groups = ParenGroups(procOrArrayCall);
+        object? value;
         if (groups.Count <= 1)
-            return await EvaluateCallOrElement(procOrArrayCall, groups.Count == 1 ? groups[0] : null);
-        var later = new LaterGroups(this, groups, procOrArrayCall);
-        var whole = await EvaluateCallOrElement(procOrArrayCall, groups[0], later.Evaluate) as Vb6Value?
-            ?? throw new NotImplementedException($"indexing {procOrArrayCall.GetText()} is not implemented (#1476)");
-        return await IndexAll(whole, await later.Values(), procOrArrayCall);
+            value = await EvaluateCallOrElement(procOrArrayCall, groups.Count == 1 ? groups[0] : null);
+        else
+        {
+            var later = new LaterGroups(this, groups, procOrArrayCall);
+            var whole = await EvaluateCallOrElement(procOrArrayCall, groups[0], later.Evaluate) as Vb6Value?
+                ?? throw new NotImplementedException($"indexing {procOrArrayCall.GetText()} is not implemented (#1476)");
+            value = await IndexAll(whole, await later.Values(), procOrArrayCall);
+        }
+        return procOrArrayCall.dictionaryCallTail() is null
+            && procOrArrayCall.dictionaryCallStmt() is { } bang && bang.argsCall() is not null
+            ? await Bang(ValueOf(value, procOrArrayCall), bang)
+            : value;
     }
 
     /// <summary>
@@ -1824,7 +1842,7 @@ public partial class ExpressionExecutor : VB6Visitor<Task<object?>>
     internal async Task<object?> EvaluateCallOrElement(VB6Parser.ICS_S_ProcedureOrArrayCallContext procOrArrayCall,
         VB6Parser.ArgsCallContext? argsCtx, Func<Task>? beforeLast = null)
     {
-        if (procOrArrayCall.dictionaryCallStmt() != null && procOrArrayCall.dictionaryCallTail() is null)
+        if (procOrArrayCall.dictionaryCallStmt() is { } bang && bang.argsCall() is null && procOrArrayCall.dictionaryCallTail() is null)
             throw new NotImplementedException($"dictionaryCall not supported");
 
         if (procOrArrayCall.ambiguousIdentifier() == null)

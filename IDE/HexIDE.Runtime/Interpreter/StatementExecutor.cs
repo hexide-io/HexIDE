@@ -3284,6 +3284,12 @@ public partial class StatementExecutor : VB6Visitor<Task<ControlFlow>>, Debuggin
             throw new VBRunTimeException(context, VBStandardError.ObjectVariableOrWithBlockVariableNotSet);
         value = await LetValue(context, IntoArray(context), value);
 
+        var target = context.implicitCallStmt_InStmt();
+        if ((target.iCS_S_DictionaryCall()?.dictionaryCallStmt()
+             ?? target.iCS_S_VariableOrProcedureCall()?.dictionaryCallStmt()
+             ?? target.iCS_S_ProcedureOrArrayCall()?.dictionaryCallStmt())?.argsCall() is not null)
+            return await LetIntoBangElement(target, value);
+
         if (context.implicitCallStmt_InStmt().iCS_S_VariableOrProcedureCall() is { } varOrProcCall)
         {
             // `c!key = x`: a Collection's item is read-only (measured, #1471, #1492). No other default member takes it yet.
@@ -3425,7 +3431,12 @@ public partial class StatementExecutor : VB6Visitor<Task<ControlFlow>>, Debuggin
             {
                 identifier = leadPart.GetText();
                 bool leadFound;
-                if (leadPart.dictionaryCallStmt() is { } bang && leadPart.typeHint() is null
+                if (leadPart.dictionaryCallStmt()?.argsCall() is not null)
+                {
+                    variable = await expressionExecutor.EvaluateValueFast(leadPart);
+                    leadFound = true;
+                }
+                else if (leadPart.dictionaryCallStmt() is { } bang && leadPart.typeHint() is null
                     && leadPart.ambiguousIdentifier().CachedText().Equals("Me", StringComparison.OrdinalIgnoreCase)
                     && interpreter.ExecutionContext.TryInspectVariable(currentEnv, "Me", out var formReceiver)
                     && formReceiver.Value is VbObject { ClassDef.Kind: InterpreterModuleKind.Form })
@@ -3856,6 +3867,16 @@ public partial class StatementExecutor : VB6Visitor<Task<ControlFlow>>, Debuggin
         {
             throw new NotImplementedException($"{context.implicitCallStmt_InStmt()} is not supported");
         }
+    }
+
+    private async Task<ControlFlow> LetIntoBangElement(VB6Parser.ImplicitCallStmt_InStmtContext target, Vb6Value value)
+    {
+        var element = await expressionExecutor.EvaluateValueFast(target);
+        value.RefuseOddBytes("Object default assignment");
+        if (ControlMembers.DefaultMember(element, inLet: true) is { } member
+            && ControlMembers.TryWrite(element, member, null, value))
+            return default;
+        throw new NotImplementedException($"The default assignment to `{target.GetText()}` is not implemented (#6965)");
     }
 
     /// <summary>
