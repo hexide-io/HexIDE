@@ -1135,6 +1135,18 @@
         "id": "tools.protocolinspector",
         "labelKey": "Str.Menu.Tools.ProtocolInspector",
         "command": "shell.OpenProtocolInspectorCommand"
+      },
+      {
+        "kind": "Separator",
+        "id": "tools.separator9",
+        "visibility": "{CompiledBinding IsAutomationOptedIn}"
+      },
+      {
+        "kind": "Command",
+        "id": "tools.stopautomation",
+        "labelKey": "Str.Menu.Tools.StopAutomation",
+        "command": "shell.StopAutomationCommand",
+        "visibility": "{CompiledBinding IsAutomationOptedIn}"
       }
     ]
   },

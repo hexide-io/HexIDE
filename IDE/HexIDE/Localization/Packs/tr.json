@@ -365,6 +365,7 @@
     "Str.Menu.Tools.Options": "_Seçenekler...",
     "Str.Menu.Tools.LanguageServers": "_Dil Sunucuları...",
     "Str.Menu.Tools.ProtocolInspector": "_Protokol İnceleyicisi...",
+    "Str.Menu.Tools.StopAutomation": "_Otomasyonu durdur",
     "Str.Menu.AddIns": "_Eklentiler",
     "Str.Menu.Window": "_Pencere",
     "Str.Menu.Window.ReopenClosed": "Kapatılan Pencereyi Yeniden Aç",

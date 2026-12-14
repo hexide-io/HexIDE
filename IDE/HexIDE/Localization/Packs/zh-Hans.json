@@ -398,6 +398,7 @@
     "Str.Menu.Tools.Options": "选项(_O)...",
     "Str.Menu.Tools.LanguageServers": "语言服务器(_L)...",
     "Str.Menu.Tools.ProtocolInspector": "协议检查器(_P)...",
+    "Str.Menu.Tools.StopAutomation": "停止自动化(_S)",
     "Str.Menu.AddIns": "外接程序(_A)",
     "Str.Menu.Window": "窗口(_W)",
     "Str.Menu.Window.ReopenClosed": "重新打开已关闭的窗口",

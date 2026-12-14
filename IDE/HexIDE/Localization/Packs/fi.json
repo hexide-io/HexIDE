@@ -370,6 +370,7 @@
     "Str.Menu.Tools.Options": "_Asetukset...",
     "Str.Menu.Tools.LanguageServers": "_Kielipalvelimet...",
     "Str.Menu.Tools.ProtocolInspector": "Protokolla_tarkastelija...",
+    "Str.Menu.Tools.StopAutomation": "P_ysäytä automaatio",
     "Str.Menu.AddIns": "_Apuohjelmat",
     "Str.Menu.Window": "_Ikkuna",
     "Str.Menu.Window.ReopenClosed": "Avaa suljettu ikkuna uudelleen",

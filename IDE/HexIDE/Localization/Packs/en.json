@@ -360,6 +360,7 @@
     "Str.Menu.Tools.Options": "_Options...",
     "Str.Menu.Tools.LanguageServers": "_Language Servers...",
     "Str.Menu.Tools.ProtocolInspector": "_Protocol Inspector...",
+    "Str.Menu.Tools.StopAutomation": "_Stop Automation",
     "Str.Menu.AddIns": "_Add-Ins",
     "Str.Menu.Window": "_Window",
     "Str.Menu.Window.ReopenClosed": "Reopen Closed Window",

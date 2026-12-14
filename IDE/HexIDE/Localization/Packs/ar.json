@@ -403,6 +403,7 @@
     "Str.Menu.Tools.Options": "خيارات...",
     "Str.Menu.Tools.LanguageServers": "خوادم اللغات...",
     "Str.Menu.Tools.ProtocolInspector": "فاحص البروتوكول...",
+    "Str.Menu.Tools.StopAutomation": "إيقاف الأتمتة",
     "Str.Menu.AddIns": "الوظائف الإضافية",
     "Str.Menu.Window": "نافذة",
     "Str.Menu.Window.ReopenClosed": "إعادة فتح النافذة المغلقة",

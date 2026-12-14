@@ -370,6 +370,7 @@
     "Str.Menu.Tools.Options": "_Indstillinger...",
     "Str.Menu.Tools.LanguageServers": "_Sprogservere...",
     "Str.Menu.Tools.ProtocolInspector": "Protoko_linspektør...",
+    "Str.Menu.Tools.StopAutomation": "S_top automatisering",
     "Str.Menu.AddIns": "_Tilføjelser",
     "Str.Menu.Window": "_Vindue",
     "Str.Menu.Window.ReopenClosed": "Genåbn lukket vindue",

@@ -364,6 +364,7 @@
     "Str.Menu.Tools.Options": "_Opcións...",
     "Str.Menu.Tools.LanguageServers": "_Servidores de linguaxe...",
     "Str.Menu.Tools.ProtocolInspector": "_Inspector de protocolo...",
+    "Str.Menu.Tools.StopAutomation": "_Deter a automatización",
     "Str.Menu.AddIns": "_Complementos",
     "Str.Menu.Window": "_Xanela",
     "Str.Menu.Window.ReopenClosed": "Reabrir xanela pechada",
