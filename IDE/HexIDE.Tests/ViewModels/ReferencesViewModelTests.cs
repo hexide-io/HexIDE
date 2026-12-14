@@ -136,6 +136,7 @@ public class ReferencesViewModelTests
         dialog.CloseRequested += ok => { if (ok) dialog.Apply(project); };
         (accept ? dialog.OkCommand : dialog.CancelCommand).Execute(null);
 
+        project.ReferencesRead.Should().Be(accept);
         var expected = accept
             ? new[] { "Type=Exe", reference, "Object=kept", "Designer=Probe.dsr", "Name=\"P\"", "" }
             : new[] { "Type=Exe", "Designer=Probe.dsr", reference, "Object=kept", "Name=\"P\"", "" };

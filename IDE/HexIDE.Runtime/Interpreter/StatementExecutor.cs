@@ -5774,7 +5774,8 @@ public partial class StatementExecutor : VB6Visitor<Task<ControlFlow>>, Debuggin
                     // names a UDT in that module and overrides any local one; `Module2.MyEnum` is not a
                     // type name at all, because an Enum's identity is project-scoped rather than
                     // module-scoped. The project name qualifies both.
-                    var (qualifier, typeName) = SplitTypeName(ct.GetText());
+                    var typeText = ct.GetText();
+                    var (qualifier, typeName) = SplitTypeName(typeText);
                     if (interpreter.TryResolveType(typeName, currentModule, qualifier, out _))
                     {
                         // The type is resolved while allocating instance storage, never by the pre-pass (#3350).
@@ -5796,7 +5797,7 @@ public partial class StatementExecutor : VB6Visitor<Task<ControlFlow>>, Debuggin
                         value = Vb6Value.Nothing;
                         declaredClass = classMod.Name;   // the module's own casing, not the Dim's
                     }
-                    else if (ExpressionExecutor.IsCollectionType(ct.GetText()))
+                    else if (ExpressionExecutor.IsCollectionType(typeText))
                     {
                         value = Vb6Value.Nothing;
                         declaredClass = "Collection";
@@ -5806,11 +5807,13 @@ public partial class StatementExecutor : VB6Visitor<Task<ControlFlow>>, Debuggin
                         value = Vb6Value.Nothing;
                         declaredClass = "ErrObject";
                     }
-                    else if (!isArray && interpreter.ControlClassFor(ct.GetText()) is { } controlClass)
+                    else if (!isArray && interpreter.ControlClassFor(typeText) is { } controlClass)
                     {
                         value = Vb6Value.Nothing;
                         declaredClass = controlClass;
                     }
+                    else if (!isArray && MissingStdoleVariableType(subStmt, typeText))
+                        throw new VBCompileErrorException("User-defined type not defined: " + typeName);
                     else if (interpreter.IsObjectTypeWithoutClass(qualifier, typeName, out var aliasScalar))
                     {
                         // An object of a type the interpreter has no class for: VB's own (`As Form`, `As Control`,
@@ -5907,6 +5910,22 @@ public partial class StatementExecutor : VB6Visitor<Task<ControlFlow>>, Debuggin
                     ownedSlots.Add(localLoc);
             }
         }
+    }
+
+    // #6864, oracle PR #7009: these names require OLE Automation in the measured variable declarations.
+    private static readonly HashSet<string> StdoleVariableTypes = new(StringComparer.OrdinalIgnoreCase)
+    {
+        "OLE_COLOR", "OLE_HANDLE", "StdFont", "StdPicture", "Picture", "Font", "IPictureDisp", "IFontDisp",
+    };
+
+    private bool MissingStdoleVariableType(VB6Parser.VariableSubStmtContext subStmt, string typeText)
+    {
+        const string prefix = "stdole.";
+        return !interpreter.ReferencesStdole
+            && StdoleVariableTypes.Contains(typeText.StartsWith(prefix, StringComparison.OrdinalIgnoreCase)
+                ? typeText[prefix.Length..] : typeText)
+            && subStmt.Parent?.Parent is VB6Parser.VariableStmtContext declaration
+            && (declaration.DIM() != null || declaration.visibility()?.PRIVATE() != null || declaration.visibility()?.PUBLIC() != null);
     }
 
     /// <summary>

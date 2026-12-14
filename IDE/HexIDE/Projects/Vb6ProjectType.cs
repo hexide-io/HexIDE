@@ -53,6 +53,7 @@ public static class Vb6ProjectType
         // OLE Automation — always present in a new VB6 Standard EXE
         project.AddReference(new VbReference(
             "{00020430-0000-0000-C000-000000000046}", "2.0", 0, null, "OLE Automation"));
+        project.ReferencesRead = true;
 
         return project;
     }, "Str.ProjectType.StandardEXE");
