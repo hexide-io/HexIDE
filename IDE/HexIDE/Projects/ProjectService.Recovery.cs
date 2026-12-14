@@ -150,7 +150,7 @@ public partial class ProjectService
             PutBack(renderedAt, projectFile.Text);
             foreach (var document in backup.Documents)
             {
-                if (document.Content is not { } content || document.Path is { } path && File.Exists(path))
+                if (document.Content is not { } content || document.Path is { } path && OnDisk(path))
                     continue;
                 if (FileNameIn(content.FileName) is not { } fileName)
                     continue;
@@ -198,7 +198,7 @@ public partial class ProjectService
             // A member with a file of its own was read from it, so it takes its backup now, after its baseline.
             foreach (var document in backup.Documents)
             {
-                if (document is not { Content: { } content, Path: { } path } || !File.Exists(path))
+                if (document is not { Content: { } content, Path: { } path } || !OnDisk(path))
                     continue;
                 if (project.Forms.FirstOrDefault(f => Same(f.Name, document.Name)) is { } form)
                     ApplyRecovered(form, content);
@@ -206,6 +206,12 @@ public partial class ProjectService
                     ApplyRecovered(module, content);
             }
             return project;
+
+            // A member's file is judged by the walk before File.Exists follows its path (#6908). Its folder can have become a
+            // link to another computer while the IDE was down, and asking whether the file exists contacted that host. One
+            // that leads off this computer is taken as a file that isn't there, as the load refuses it (#5920).
+            bool OnDisk(string path) =>
+                HexIDE.IO.ProjectPathReach.MayRead(HexIDE.IO.LocalPath.FullPath(path), directory) && FileExists(path);
 
             void Unsave(string? path, Action clearPath, Action<Vb6TextEncoding> setEncoding, string name)
             {
@@ -235,6 +241,9 @@ public partial class ProjectService
             put.Add(Path.GetFullPath(path));
         }
     }
+
+    /// <summary>Whether a file exists, asked by the restore of a never-saved project. For tests to see what it asks about.</summary>
+    internal Func<string, bool> FileExists { get; set; } = File.Exists;
 
     private static byte[]? CompanionOf(UnsavedFile content) => content.Companion is { Length: > 0 } companion ? companion : null;
 
