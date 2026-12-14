@@ -22,7 +22,9 @@ public class StartupCompositionTests : CompositionTestBase
         bundled.Origin.Should().Be("HexIDE.Basic");
         var asDefault = new HexIDE.Lsp.LanguageServerRegistrationFactory(
                 Microsoft.Extensions.Logging.Abstractions.NullLoggerFactory.Instance)
-            .Create(HexIDE.Desktop.BasicProviderComposition.LanguageServers()).Single();
+            .Create(HexIDE.Lsp.LanguageServerDefaults.For(
+                new HexIDE.Lsp.LspServerLocator(Microsoft.Extensions.Logging.Abstractions.NullLogger<HexIDE.Lsp.LspServerLocator>.Instance),
+                Microsoft.Extensions.Logging.Abstractions.NullLogger.Instance)).Single();
         bundled.ChatTools.Should().Be(asDefault.ChatTools).And.Be(HexIDE.Lsp.ServerChatToolsPolicy.Hints);
     }
 

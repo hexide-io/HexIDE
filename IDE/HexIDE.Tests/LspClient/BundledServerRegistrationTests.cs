@@ -52,7 +52,7 @@ public sealed class BundledServerRegistrationTests : IDisposable
 
     // After: no default, and the provider's entry registered through the contributions with the adjustment layered over it.
     private (LspClientRegistry Router, LanguageServerContributions Contributions) Compose(string? json,
-        LanguageServerCommandStore? seen = null)
+        LanguageServerCommandStore? seen = null, IReadOnlyList<LanguageServerEntry>? installed = null)
     {
         var loader = Loader(json);
         var configuration = loader.Load([], seen, reservedIds: RegistrationGrants.BundledLanguageServerIds);
@@ -65,6 +65,8 @@ public sealed class BundledServerRegistrationTests : IDisposable
         {
             Overlays = configuration.Overlays,
             ReservedOwners = new Dictionary<string, string>(StringComparer.Ordinal) { [Vb6] = RegistrationGrants.BasicProvider },
+            // The host's own entry for its server, which the holder's registration is completed with (#6392).
+            BundledEntries = () => installed ?? [Bundled()],
         };
         contributions.ReportWaitingOverlays();
         return (router, contributions);
@@ -191,5 +193,48 @@ public sealed class BundledServerRegistrationTests : IDisposable
 
         router.Connections.Should().BeEmpty();
         router.ConfigurationProblems.Should().Contain(p => p.EntryId == Vb6 && p.EntryRejected);
+    }
+
+    // The holder names its server by id alone, and what runs is the host's own entry (#6392): its name and the bundled
+    // priority, neither of which the holder gave.
+    [Fact]
+    public void The_holder_names_its_server_by_id_and_the_host_s_entry_runs()
+    {
+        var (router, contributions) = Compose(null);
+
+        using var connection = contributions.Register(new AddinLanguageServer(new LanguageServerEntry { Id = Vb6 }), "HexIDE.Basic",
+            RegistrationGrants.BasicProvider, null, holdsReservedId: true);
+
+        var registered = router.Connections.Should().ContainSingle().Subject;
+        registered.Id.Should().Be(Vb6);
+        registered.DisplayName.Should().Be(Bundled().DisplayName);
+        registered.Priority.Should().Be(LanguageServerRegistration.BundledPriority);
+        // The name the add-in's page lists it by is the completed entry's too, not the holder's id (supervisor, #6411).
+        connection.DisplayName.Should().Be(Bundled().DisplayName);
+    }
+
+    // An installation without the server has no entry to complete it with, so nothing is registered, as nothing was before
+    // the provider registered it.
+    [Fact]
+    public void An_installation_without_the_server_registers_nothing()
+    {
+        var (router, contributions) = Compose(null, installed: []);
+
+        FluentActions.Invoking(() => contributions.Register(new AddinLanguageServer(new LanguageServerEntry { Id = Vb6 }),
+                "HexIDE.Basic", RegistrationGrants.BasicProvider, null, holdsReservedId: true))
+            .Should().Throw<InvalidOperationException>().WithMessage($"*'{Vb6}'*isn't in this installation*");
+        router.Connections.Should().BeEmpty();
+    }
+
+    // Only the holder's entry is completed: anyone else's id-only entry is checked as it stands, and has no command to run.
+    [Fact]
+    public void An_owner_without_the_grant_gets_nothing_completed()
+    {
+        var (router, contributions) = Compose(null);
+
+        FluentActions.Invoking(() => contributions.Register(new AddinLanguageServer(new LanguageServerEntry { Id = "probe.server" }),
+                "Probe", "probe", null, holdsReservedId: false))
+            .Should().Throw<ArgumentException>();
+        router.Connections.Should().BeEmpty();
     }
 }

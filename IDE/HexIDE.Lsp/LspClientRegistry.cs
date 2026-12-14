@@ -2023,6 +2023,9 @@ public sealed class LspClientRegistry : ILspClient, ILanguageConnectionRegistry
         /// <summary>The id it was added under.</summary>
         public string Id => _entry.Registration.Id;
 
+        /// <summary>Its name for people, as added: its entry's, or its id where the entry gives none.</summary>
+        public string DisplayName => _entry.Registration.DisplayName;
+
         /// <summary>Completes when the documents that were open when it was added have been opened on it.</summary>
         public Task Opened { get; }
 

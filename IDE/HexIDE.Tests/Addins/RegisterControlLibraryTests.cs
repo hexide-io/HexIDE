@@ -203,7 +203,7 @@ public class RegisterControlLibraryTests
     [Fact]
     public void The_provider_s_grant_keeps_VB_and_its_libraries_names()
     {
-        RegistrationGrants.All.Single(grant => grant.OwnerId == RegistrationGrants.BasicProvider).TypeNamespaces
+        RegistrationGrants.All.Single(grant => grant.OwnerId == RegistrationGrants.BasicProvider && grant.Composed).TypeNamespaces
             .Should().Equal(["VB", .. BasicProvider.Libraries.Select(library => library.Name)]);
     }
 }
