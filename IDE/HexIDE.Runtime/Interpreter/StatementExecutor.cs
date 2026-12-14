@@ -1190,7 +1190,7 @@ public partial class StatementExecutor : VB6Visitor<Task<ControlFlow>>, Debuggin
             if (value.Value is not VbObject vobj)
                 throw new VBRunTimeException(context, VBStandardError.ObjectVariableOrWithBlockVariableNotSet);
             var callName = VbInterface.ResolveMember(value, vobj, identifier);
-            PlacedUserControlMembers.RefuseUnexposedLateBoundMember(value, vobj, currentModule,
+            PlacedUserControlMembers.RefuseUnexposedMember(value, vobj, currentModule, currentEnv.Instance,
                 callName, PlacedUserControlMembers.Access.Call, context);
             if (callName is not null
                 && vobj.ClassDef.PrePass.Procedures.TryGetValue(callName, out var method))
@@ -6433,7 +6433,7 @@ public partial class StatementExecutor : VB6Visitor<Task<ControlFlow>>, Debuggin
             if (value.Value is not VbObject vobj)
                 throw new VBRunTimeException(context, VBStandardError.ObjectVariableOrWithBlockVariableNotSet);
             var callName = VbInterface.ResolveMember(value, vobj, identifier);
-            PlacedUserControlMembers.RefuseUnexposedLateBoundMember(value, vobj, currentModule,
+            PlacedUserControlMembers.RefuseUnexposedMember(value, vobj, currentModule, currentEnv.Instance,
                 callName, PlacedUserControlMembers.Access.Call, context);
             if (callName is not null
                 && vobj.ClassDef.PrePass.Procedures.TryGetValue(callName, out var method))

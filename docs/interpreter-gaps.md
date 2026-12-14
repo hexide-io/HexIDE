@@ -435,11 +435,13 @@ Now **Deferred**, with the real work named. None needs a bound AST; each is unim
 - **Object-model class features** — `Friend` and same-project qualified `New` are runtime lookups, not
   analysis. **`With New` is done ([#4599](https://github.com/hexide-io/HexIDE/issues/4599)):** creation shares the `New` expression path; the statement frame releases the target at `End With` unless retained elsewhere ([measured lifetime](vb6-fidelity-oracle/class_terminate-lifecycle.md)). **`As New` is done (#435):** the object is made where the variable is first read, through the same request
   and retry that make a form's default instance (#822), including each element of an array `As New` ([#4150](https://github.com/hexide-io/HexIDE/issues/4150), [measured core rules](vb6-fidelity-oracle/as-new.md)). For Each does not make untouched elements; Set to Nothing and Erase release made ones. A Type's field makes its object on first use too (#1488);
-  copying the Type shares the object. **`Friend` treated as Public is a gap after all**, though this note once called it
-  none, since a single project has no outside clients to hide from. VB6 hides a Friend member from late binding inside
-  the project too: through Object or Variant it raises 438, as a Private member does
-  ([measured](vb6-fidelity-oracle/a-classs-private-and-friend-members-called-from-outside.md),
-  [#6826](https://github.com/hexide-io/HexIDE/issues/6826)).
+  copying the Type shares the object. **Class member visibility is checked at dispatch ([#6826](https://github.com/hexide-io/HexIDE/issues/6826)).**
+  Friend previously followed Public visibility because a single project has no outside clients. The probe showed
+  that calls and reads through Object or Variant raise 438 for Private and Friend members, including inside the class.
+  An early-bound call or read from outside the class or through Me to a Private member raises VB6's compile error at execution.
+  Friend members remain accessible through the class's own type within the project. Direct member assignments and
+  early-bound Private access to another instance from inside its class remain unmeasured for this rule.
+  [VB6 measurements](vb6-fidelity-oracle/a-classs-private-and-friend-members-called-from-outside.md).
 
 ### Found while auditing — bugs, not classification
 

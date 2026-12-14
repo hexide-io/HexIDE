@@ -1204,7 +1204,8 @@ An empty TextBox member name SHALL read Text. Object results SHALL preserve iden
 consumed by a Let assignment SHALL read Text, a Font its Name, and a form without its default index SHALL raise 450.
 Let arguments SHALL use the same default-value conversion as direct assignment. Members the direct paths
 refuse SHALL remain refused, including TextWidth and New StdFont; no initial StdFont values SHALL be invented.
-Private members, non-scalar fields, field Set/indexing and
+Private and Friend methods and existing property accessors on ordinary class instances SHALL raise 438 (#6826).
+Private fields, non-scalar fields, field Set/indexing and
 unavailable accessors SHALL refuse as not implemented. So SHALL other unmeasured member/call-type/arity
 combinations, omitted arguments and name/call-type conversions. Named arguments SHALL raise the compile
 error "Argument in ParamArray may not be named" as the statement runs (#4145).
@@ -1225,6 +1226,19 @@ error "Argument in ParamArray may not be named" as the statement runs (#4145).
 #### Scenario: Receiver and name errors
 - **WHEN** CallByName receives Nothing, a scalar receiver, or a Variant Null name respectively
 - **THEN** it raises 5, 424, or 94 respectively
+
+### Requirement: Class member dispatch SHALL respect Private and Friend visibility
+Statement calls, explicit `Call` and expression reads of ordinary class procedures and property getters SHALL
+check visibility as the statement executes. The rules follow the [SP6 native and p-code measurements](../../../docs/vb6-fidelity-oracle/a-classs-private-and-friend-members-called-from-outside.md) for #6826.
+
+#### Scenario: Object or Variant receiver
+- **WHEN** a call or read through Object or Variant reaches a Private or Friend member, including an Object holding `Me` inside the class
+- **THEN** the interpreter raises 438 before executing the member
+
+#### Scenario: Class-typed receiver
+- **WHEN** a call or read from another module uses a reference declared as the class's own type, or the class uses `Me`
+- **THEN** a Private member raises the compile error "Method or data member not found" as the statement executes
+- **AND** a Friend member is accessible within the same project through the class's own type
 
 ### Requirement: Empty parentheses SHALL preserve a declared whole array
 A declared array named with empty parentheses SHALL evaluate as the whole array. Array parameters and
