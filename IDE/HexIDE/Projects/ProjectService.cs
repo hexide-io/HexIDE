@@ -665,6 +665,7 @@ public partial class ProjectService : IProjectService
             var copy = references.ToArray();
             Post(project =>
             {
+                project.ReferencesRead = true;
                 project.SetReferences(copy.Select(ContributedProjects.ToVbReference));
                 return Task.CompletedTask;
             });

@@ -572,6 +572,9 @@ public partial class BasicInterpreter : IAntlrErrorListener<IToken>, IAntlrError
     /// </summary>
     public bool ReferencesOtherLibraries { get; set; }
 
+    /// <summary>Whether OLE Automation is available. The host sets this when it knows the project's references.</summary>
+    internal bool ReferencesStdole { get; set; } = true;
+
     public VbUdt NewUdt(string typeName) => NewUdt(typeName, 0);
 
     internal ModuleInfo? ProjectClassFor(string typeName) =>

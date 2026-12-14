@@ -30,6 +30,15 @@ public sealed class Vb6ProjectTemplatesTests
     // ── Templates ──────────────────────────────────────────────────────────────────────────────────────────────
 
     [Fact]
+    public void Standard_EXE_knows_its_references()
+    {
+        var project = Vb6ProjectType.StandardExe.Create("Project1", new Vb6ProjectFileFormat());
+
+        project.ReferencesRead.Should().BeTrue();
+        project.References.Should().ContainSingle().Which.Name.Should().Be("OLE Automation");
+    }
+
+    [Fact]
     public void A_profile_offers_the_first_party_templates_that_are_registered()
     {
         var registered = WithVb6();

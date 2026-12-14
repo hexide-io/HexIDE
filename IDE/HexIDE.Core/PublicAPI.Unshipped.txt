@@ -756,6 +756,8 @@ HexIDE.Runtime.ProjectElements.FormDefinition.HeldOuterLines.set -> void
 HexIDE.Runtime.ProjectElements.FormDefinition.IsOuterAxisUntouched(HexIDE.Runtime.Components.PropertyClass<double>! axis) -> bool
 HexIDE.Runtime.ProjectElements.FormDefinition.OuterSizeUnmeasuredReason.get -> string?
 HexIDE.Runtime.ProjectElements.FormDefinition.OuterSizeUnmeasuredReason.set -> void
+HexIDE.Runtime.ProjectElements.ProjectDefinition.ReferencesRead.get -> bool
+HexIDE.Runtime.ProjectElements.ProjectDefinition.ReferencesRead.set -> void
 const HexIDE.Addins.PackageVerification.PackageRootFile = "root.pub" -> string!
 override HexIDE.Addins.LibraryMember.Equals(object? obj) -> bool
 override HexIDE.Addins.LibraryMember.GetHashCode() -> int
