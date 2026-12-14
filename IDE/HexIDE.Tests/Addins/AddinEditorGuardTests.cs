@@ -1,31 +1,35 @@
-using HexIDE.Runtime.Serialization;
 using HexIDE.Addins;
 using HexIDE.Bookmarks;
 using HexIDE.Events;
 using HexIDE.Forms.ViewModels;
 using HexIDE.IDE;
+using HexIDE.Language;
 using HexIDE.Localization;
 using HexIDE.Lsp;
 using HexIDE.Projects;
 using HexIDE.Runtime.ProjectElements;
+using HexIDE.Tests.Projects;
 
 namespace HexIDE.Tests.Addins;
 
 /// <summary>
 /// An add-in's writes into a code window go through the guarded path and come back false when refused
 /// (hexide-io/HexIDE#273 task 3.9). The rules themselves are tested on the view model, in
-/// <c>GuardedWritersTests</c>; this is the add-in's own surface, which is what an add-in author sees.
+/// <c>GuardedWritersTests</c>; this is the add-in's own surface, which is what an add-in author sees. It runs on the
+/// stand-in format: each format's own rules are tested with that format.
 /// </summary>
-public class AddinEditorGuardTests : IDisposable, IClassFixture<Vb6FormatFixture>
+public class AddinEditorGuardTests : IDisposable
 {
     private readonly IDocumentDockService dock = Substitute.For<IDocumentDockService>();
     private readonly IProjectManager projects = Substitute.For<IProjectManager>();
+    private readonly StandInFormat format = new() { Regions = StandInFormat.HeaderRegions };
     private readonly CodeEditorViewModel editor;
     private readonly AddinEditorService sut;
 
     public AddinEditorGuardTests()
     {
         var project = TestHelpers.CreateProject();
+        project.Format = format;
         var module = TestHelpers.CreateModule(project, "Order", ModuleKind.ClassModule);
         module.UpdateCode("Option Explicit\r\n\r\nPrivate mTotal As Currency\r\n");
         project.AddModule(module);
@@ -59,15 +63,17 @@ public class AddinEditorGuardTests : IDisposable, IClassFixture<Vb6FormatFixture
     {
         var before = editor.Document.Text;
 
-        var written = await sut.SetContent("Order", before.Replace("VB_Name = \"Order\"", "VB_Name = \"Other\""), null);
+        var written = await sut.SetContent("Order", before.Replace("prefix of Order", "prefix of Other"), null);
 
         written.Should().BeFalse("a caller that writes and reads back has to be able to tell its write did not land");
         editor.Document.Text.Should().Be(before);
     }
 
     [AvaloniaFact]
-    public async Task CodeAloneIsAppliedAndTheHeaderKept()
+    public async Task TheFormatsReplacementIsApplied()
     {
+        // VB6's own replacement rule is tested in GuardedContentTests.
+        format.Regions = StandInFormat.HeaderRegions with { Rules = new KeepHeaderRules() };
         var header = editor.Document.Text[..editor.Document.Text.IndexOf("Option Explicit", StringComparison.Ordinal)];
 
         (await sut.SetContent("Order", "Option Explicit\r\n", null)).Should().BeTrue();
@@ -97,5 +103,13 @@ public class AddinEditorGuardTests : IDisposable, IClassFixture<Vb6FormatFixture
         (await sut.ApplyEdits("Order", [new AddinTextEdit(codeLine, 1, codeLine, 8, "Public")], null)).Should().BeTrue();
 
         editor.Document.Text.Should().Be(before.Replace("Private mTotal", "Public mTotal"));
+    }
+
+    private sealed class KeepHeaderRules : IReadOnlyRegionRules
+    {
+        public ContentReplacement? Replace(string current, int prefixLength, string incoming) =>
+            incoming.StartsWith("prefix of ", StringComparison.Ordinal)
+                ? null
+                : new ContentReplacement(current[..prefixLength] + incoming, null, true);
     }
 }
