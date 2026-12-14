@@ -240,9 +240,9 @@ public class UncreatableControlTests
         }
     }
 
-    // An MDI child can't run whatever its size (#5313), so its refusal stays #5313's. The reader still records the reason.
+    // A startup MDI child without an MDI parent still refuses under #5313. The reader still records the size reason.
     [AvaloniaFact]
-    public void A_made_program_refuses_an_mdi_child_with_an_unknown_client_size_as_an_mdi_child()
+    public void A_made_program_without_an_MDI_parent_refuses_a_startup_MDI_child()
     {
         var project = OuterLineProject(Titled + ClientPosition + "MDIChild = -1\r\n");
         project.StartupForm!.OuterSizeUnmeasuredReason.Should().Be("an MDIChild line set to true");

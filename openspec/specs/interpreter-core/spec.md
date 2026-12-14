@@ -4279,8 +4279,8 @@ A `VB.MDIForm` SHALL run as a top-level form when it is the startup object or wh
 The interpreter SHALL use `MDIForm_` for its form events and include it in `Forms` while loaded. Its
 outer dimensions SHALL include the sizable form's frame, and its scale dimensions SHALL be 60 twips
 less than the client dimensions. The default `AutoShowChildren` SHALL read True, and `ActiveForm`
-SHALL read Nothing. Assigning `AutoShowChildren` or loading a file that sets it to False SHALL refuse
-with #5313. An MDI child or an MDI form with saved controls or menus SHALL refuse before its Initialize
+SHALL read Nothing while it has no active child. Assigning `AutoShowChildren` or loading a file that sets it
+to False SHALL refuse with #5313. An MDI form with saved controls or menus SHALL refuse before its Initialize
 event, naming #5313. [VB6 SP6 measurements, oracle PR #6569](https://github.com/hexide-io/HexIDE/pull/6569).
 
 Built-in member lookup SHALL use the measured `_MDIForm` member table for an MDI form. A Form-only
@@ -4298,10 +4298,50 @@ name in its module SHALL follow ordinary bare-name lookup. [VB6 SP6 member measu
 - **THEN** `MDIForm_Resize` runs during the statement and reads scale dimensions 4500 by 2955
 - **AND** `MDIForm_Activate` runs after the statement returns
 
-#### Scenario: Refuse an MDI child
+#### Scenario: Show or load an MDI child
 
-- **WHEN** a statement tries to load or show a form saved with `MDIChild = -1`
-- **THEN** the statement reports the MDI child refusal naming #5313 before its Initialize runs
+- **WHEN** a statement first loads or shows an MDI child before its MDI parent has loaded
+- **THEN** the interpreter SHALL run the child's Initialize, the parent's Initialize and hidden Load, then the child's Load
+- **AND** the parent's Resize and the child's Resize run before the statement returns, with each Activate posted in that order
+- **AND** both forms are visible and the parent precedes the child in `Forms`
+
+#### Scenario: Cascade children in a 4500 by 2955 twip workspace
+
+- **WHEN** two ordinary MDI children are shown and one is unloaded and shown again
+- **THEN** the child frames SHALL open at (0, 0), (390, 390) and (780, 780), each 3720 by 2175 twips with 3480 by 1590 twips of client area
+- **AND** the coordinates are relative to the MDI workspace and use the runtime's 15 twips per device-independent pixel
+
+#### Scenario: Change the active MDI child
+
+- **WHEN** a statement shows another child or calls SetFocus on a different visible child
+- **THEN** the interpreter SHALL post the old child's Deactivate and the new child's Activate in that order
+- **AND** the parent's ActiveForm identifies the active child
+
+#### Scenario: Minimize and restore a child
+
+- **WHEN** a statement minimizes the active child or restores a minimized child
+- **THEN** the interpreter SHALL run the child's Resize during the assignment and post the change in child activation
+- **AND** a minimized child remains visible with a 2400 by 420 twip frame at the bottom left and a zero-sized client
+- **AND** restoration returns the child to its former size and position
+
+#### Scenario: Unload an MDI form with two children
+
+- **WHEN** a statement unloads the parent
+- **THEN** the interpreter SHALL run the parent's QueryUnload with mode 1, both children's QueryUnload with mode 4, both children's Unload, then the parent's Unload
+- **AND** both passes over the children follow `Forms` order
+
+#### Scenario: Close an inactive child from its caption
+
+- **WHEN** the user closes an inactive child with its close button
+- **THEN** the runtime SHALL run that child's QueryUnload with mode 0, then its Unload
+- **AND** the current child stays active
+
+The measured child lifecycle, activation and frame values come from the [SP6 oracle](../../../docs/vb6-fidelity-oracle/an-mdi-form-and-its-child-at-run-time.md)
+and [oracle PR #7076](https://github.com/hexide-io/HexIDE/pull/7076). The fitted cascade wraps and applies to other saved
+`Client` values by design. Pointer activation and the minimize and restore buttons use the same transitions as the
+corresponding statements. A child with a saved `StartUpPosition`, `Left` or `Top` line or a visible top-level menu SHALL
+refuse with #5313 before Initialize. Maximizing, hiding or showing a child modally, assigning its `Left`, `Top`, `Width` or
+`Height`, calling `Move` or `Arrange`, the MDI menu bar and a child's cancellation of a parent unload SHALL refuse with #5313.
 
 #### Scenario: Use a member a plain Form has and an MDI form lacks
 
