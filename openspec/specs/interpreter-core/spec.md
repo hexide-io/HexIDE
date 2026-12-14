@@ -2249,6 +2249,8 @@ whole-row rule measured in VB6 SP6's IDE in [#6227](https://github.com/hexide-io
 and [#6493](https://github.com/hexide-io/HexIDE/issues/6493). The rule applies to whole-twip heights
 of 120 or more with IntegralHeight enabled, 3D Appearance, zero Columns and MultiSelect, and a known
 font metric at normal weight without italics.
+With `Columns = 2`, the same rule SHALL apply only in MS Sans Serif 8.25 with the other conditions above
+([#6665](https://github.com/hexide-io/HexIDE/issues/6665), [oracle PR #6664](https://github.com/hexide-io/HexIDE/pull/6664)).
 The known metrics include Small Fonts 6.75, 5.25 and 3.75 and Times New Roman 18 for a supplied Height
 ([#6540](https://github.com/hexide-io/HexIDE/issues/6540), [oracle](../../../docs/vb6-fidelity-oracle/a-checkbox-listboxs-row-height.md)).
 
@@ -2258,6 +2260,11 @@ The known metrics include Small Fonts 6.75, 5.25 and 3.75 and Times New Roman 18
   less four border pixels, does not fit a whole number of rows of at least one
 - **THEN** the loaded height is four pixels plus the whole rows that fit, with a minimum of one row
 - **AND** `Form_Load` reads that height and the next save writes it, as with 765 twips becoming 645 in MS Sans Serif 8.25
+
+#### Scenario: A two-column ListBox fits whole rows
+
+- **WHEN** a qualifying ListBox in MS Sans Serif 8.25 with `Columns = 2` loads Width 114 and Height 1000 twips
+- **THEN** `Form_Load` reads Height 840 and the next save writes Height 840
 
 #### Scenario: A checkbox list fits the whole rows it can hold
 
