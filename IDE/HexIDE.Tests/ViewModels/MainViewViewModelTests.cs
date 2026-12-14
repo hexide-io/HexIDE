@@ -1111,6 +1111,24 @@ public class MainViewViewModelTests : IDisposable
                 ArrangeDocuments(nested);
     }
 
+    // --- Start External Debug Session: asked about as F5 is (#6987) ---
+
+    [AvaloniaFact]
+    public void Start_External_Debug_Session_asks_about_the_launch_file_and_the_loaded_code_and_a_No_starts_nothing()
+    {
+        var external = new HexIDE.Debugging.ExternalDebugService(new ConversationLog());
+        var launch = Path.Combine(Path.GetTempPath(), "hexide-6987-" + Guid.NewGuid().ToString("N"), "launch.json");
+        _windowManager.OpenFilePickerAsync(Arg.Any<Avalonia.Platform.Storage.FilePickerOpenOptions>())
+            .Returns(Task.FromResult<IReadOnlyList<string>?>([launch]));
+        _runnerService.MayStartExternalSessionAsync(launch).Returns(false);
+        var sut = Build(_runnerService, external: external);
+
+        sut.StartExternalDebugCommand.Execute(null);
+
+        _runnerService.Received(1).MayStartExternalSessionAsync(launch);
+        external.IsActive.Should().BeFalse();
+    }
+
     // --- Add File: a file that joined read byte for byte ---
 
     private ProjectDefinition PickToAdd(string path, Adopted<ModuleDefinition> adopted)

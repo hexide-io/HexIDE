@@ -2659,8 +2659,9 @@ public partial class MainViewViewModel : ObservableObject
             FileTypeFilter = [new Avalonia.Platform.Storage.FilePickerFileType("JSON") { Patterns = ["*.json"] }],
         });
         if (paths?.FirstOrDefault() is not { } file || projectRunnerService.IsRunning) return;
-        // A launch file names the program it starts, so a downloaded one is asked about as a downloaded project is (#1121).
-        if (!await projectRunnerService.MayRunFileAsync(file))
+        // A launch file names the program it starts, usually a backend running the loaded project's code, so the launch
+        // file and the loaded projects' code are asked about as F5 asks (#1121, #6987).
+        if (!await projectRunnerService.MayStartExternalSessionAsync(file))
             return;
         OpenImmediateTool();
         await ExternalDebugger.StartAsync(file);
