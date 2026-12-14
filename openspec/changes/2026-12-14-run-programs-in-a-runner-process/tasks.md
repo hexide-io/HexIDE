@@ -31,8 +31,10 @@
 - [ ] 4.1 CommonDialog's print, color and font dialogs in the runtime, for the runner and made programs alike (#4148).
 - [ ] 4.2 Program windows reactivated by the runner on Continue; the reset prompt disables the runner's windows through a
       `hexide/` request.
-- [ ] 4.3 `IRunningProgram` becomes a forwarding interface in Core, with no HTTP or Avalonia types; the automation tools
-      forward through it, gated by the automation grant (security review before merge).
+- [ ] 4.3 `IProgramAutomation` in Core, with no HTTP or Avalonia types, handed over only in the automation grant's context;
+      `SetLockKey` moved onto it (#7001); a test that no add-in can obtain it. `IRunningProgram` stays for observing, on
+      runner identifiers (security review before merge).
+- [ ] 4.6 The driver code (`IDE/HexIDE/Automation/`) moves to a library with no IDE dependency, which the runner loads.
 - [ ] 4.4 Snapshots in the runner, checked at 150% scaling; input through the runner's Avalonia input; held drags and
       lock-key overrides released on Stop and withdrawal.
 - [ ] 4.5 `hexide/shellLaunched` recorded in Core's `ShellLaunches`; the region recorded in the runner.

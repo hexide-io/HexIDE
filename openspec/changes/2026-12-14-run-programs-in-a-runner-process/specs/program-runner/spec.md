@@ -93,8 +93,13 @@ reply.
 - **THEN** the reply says the program's runner exited and gives its exit code, without waiting for the client's timeout
 
 ### Requirement: Only the automation grant SHALL reach a runner
-A call SHALL be forwarded to a runner only for the holder of the automation grant. Withdrawing the grant, Stop and closing
-the IDE SHALL refuse forwarded calls in flight and new ones, and SHALL release any state they left in the runner.
+A call SHALL be forwarded to a runner only for the holder of the automation grant, through an interface whose only
+instance the grant hands over. No add-in SHALL obtain it any other way. Withdrawing the grant, Stop and closing the IDE
+SHALL refuse forwarded calls in flight and new ones, and SHALL release any state they left in the runner.
+
+#### Scenario: An add-in without the grant
+- **WHEN** an add-in that doesn't hold the automation grant looks for a way to drive a program's windows
+- **THEN** none of the host API, the run engine or the running program offers one
 
 #### Scenario: A launch that didn't opt in
 - **WHEN** HexIDE starts without automation and a program runs

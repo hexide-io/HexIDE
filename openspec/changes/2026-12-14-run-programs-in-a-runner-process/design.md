@@ -183,20 +183,36 @@ MsgBox. With the program in its own process, HexIDE's IDE stays usable. That's a
 
 | hexide-mcp's point | How it's met |
 |---|---|
-| 1. Nothing a caller does changes | The tools keep their names, `window` values and paths. The IDE forwards a call that targets a program's window |
+| 1. Nothing a caller does changes | The tools keep their names and `window` values. The IDE forwards a call that targets a program's window. A path into a program window carries the runner's window id in its window segment, so it stays valid across calls. `window: "auto"` picks from the IDE's windows merged with the runner's list, in the documented order: a dialog, then the window with focus, then the one opened last. The dialog note lists both processes' open dialogs |
 | 2. No new listening point | Forwarding rides the runner's own channel (decision 4). Automation itself listens only on its per-user pipe, opted into (`2026-12-12-automation-as-an-addin`) |
 | 3. Input through the runner's Avalonia input, never SendInput | `interact`'s pointer, key and drag verbs are executed in the runner |
-| 4. Snapshots taken by the runner | the runner runs `SnapshotComposer` on its own visuals and returns PNG bytes; checked at 150% |
+| 4. Snapshots taken by the runner | the runner runs `SnapshotComposer` on its own visuals and returns PNG bytes, keeping #2293's fix: the compositor's snapshot and an explicit pixel source rect. Checked at 150%. `includeFrame: true` is captured by window handle on the IDE's side, one code path for the IDE's windows and the program's |
 | 5. A dead or hung runner answers as itself | "the program's runner exited (code N)", or "didn't answer within N s"; never the client's timeout |
-| 6. Program-side tools reach the program | `set_lock_key`'s override and `answer_next_file_dialog` live in the runner; `get_process_windows` lists its windows; the debugger tools go through decision 5 |
+| 6. Program-side tools reach the program | `set_lock_key`'s override and `answer_next_file_dialog` live in the runner; `get_process_windows` lists its windows; the debugger tools go through decision 5. If the runner ever shows a security prompt, #6996's marker crosses with it, and the verbs refuse it as they do in the IDE |
 | 7. Headless tests, x86 included | the runner has a headless mode the tests drive, on the #6806 leg too |
 | 8. Bounded latency | every forwarded call has a timeout, and a reply over it names the runner |
-| 9. The grant gates forwarding | only the grant's holder reaches the runner, through what the grant hands over, never through `IHexIdeHost`. Stop, withdrawal or the IDE closing refuses calls in flight and new ones, and releases runner-side state: a held drag, a lock-key override |
-| 10. No HTTP types in the seam | the forwarding interface sits in Core, beside `IRunningProgram`, so `HexIDE.Automation` reaches it |
+| 9. The grant gates forwarding | only the grant's holder reaches the runner, through `IProgramAutomation` in what the grant hands over, never through `IHexIdeHost`, `IRunEngine` or `RunningProgram.Current`. Stop, withdrawal or the IDE closing refuses calls in flight and new ones, and releases runner-side state: a held drag, a lock-key override. The runner serves `hexide/` requests off its UI thread, so a release reaches it in break mode; Stop's reply doesn't wait for it. A held drag's 120 s abandonment runs in the runner, so a hold still ends if the IDE dies mid-drag |
+| 10. No HTTP types in the seam | `IProgramAutomation` sits in Core, with no HTTP or Avalonia types, so `HexIDE.Automation` reaches it through `IdeContext` |
 
-`IRunningProgram` (`IDE/HexIDE.Core/IDE/IRunningProgram.cs`) is asked on the UI thread today, and takes live windows and
-controls typed as `object`. For the runner it becomes the forwarding interface: windows and controls named by the
-runner's identifiers, not objects, and every call asynchronous.
+**Two interfaces, because one would hand every add-in the program's input** (hexide-mcp's review of this design):
+- **`IRunningProgram` stays for observing:** the forms, the activity and the output the IDE itself reads.
+  - It's public Core API. `RunningProgram.Current` has a public getter, and `IRunEngine.Program` returns one, so any
+    add-in can reach it today.
+  - It's asked on the UI thread, with live windows and controls typed as `object`. For the runner, its questions take the
+    runner's identifiers and answer asynchronously.
+- **`IProgramAutomation` is new, and holds everything that acts:** input, snapshots, dialog answers and the lock-key
+  override.
+  - The type sits in Core, since a type isn't a capability.
+  - Its only instance is handed over in the automation grant's context. It's never set on a public static, returned from
+    `IRunEngine` or `IHexIdeHost`, or registered where an add-in resolves services.
+  - A test asserts that no add-in can obtain it, the grant's holder before the grant included.
+- **`SetLockKey` moves from `IRunningProgram` to `IProgramAutomation`** (#7001): today any add-in can set the lock keys a
+  program reads.
+
+**Where the driver code lives.** The tree walks, `interact`'s verbs, `OpenDialogs` and `SnapshotComposer` are in the
+`HexIDE` assembly today (`IDE/HexIDE/Automation/`). They move to a library of their own with no IDE dependency, for
+example `HexIDE.ProgramAutomation`, which the runner loads to run them on its own visuals. The runner answers only its
+parent's `hexide/` requests: it can't serve automation itself, and never loads the `hexide.automation` add-in.
 
 ### 8. Native calls and handles (Proposed)
 
@@ -228,8 +244,8 @@ runner's identifiers, not objects, and every call asynchronous.
     a library".
 - **`IEngineRun` and `RunFailure` stay.** `IEngineRun`'s two members, `RunToEndAsync` and `End`, already suit a run in
   another process, and `RunFailure` is a record (`IRunEngine.cs:82`). `RunStart` (`:92`) keeps carrying one or the other.
-- **`IRunEngine.Debugger` becomes the IDE's DAP-backed controller.** `IRunEngine.Program` becomes the forwarding
-  interface of decision 7.
+- **`IRunEngine.Debugger` becomes the IDE's DAP-backed controller.** `IRunEngine.Program` stays the observing
+  `IRunningProgram` of decision 7, and never returns `IProgramAutomation`.
 
 ### 10. Packaging and Make EXE (Proposed; card `q-6805-size`)
 
