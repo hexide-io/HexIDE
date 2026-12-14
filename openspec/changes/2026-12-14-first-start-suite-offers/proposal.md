@@ -52,6 +52,9 @@ The package-format change's two profiles requirements stay where they are (bound
   `--profile` selects `neutral`, and the selection isn't remembered. The mechanism here works for whichever profile
   is selected. The card decides which profile names RDCore, and how a first-time user comes to run under it.
 - **The .NET 11 runtime prerequisite** for RDCore v0.4.1 (design.md, "Runtime prerequisite").
+- **The pilot's shape** (design.md section 8). RDCore's add-in already installs RDCore's platform itself, with its own
+  consent. So the pilot's suite is the add-in (shape a, recommended), until RDCore's add-in can take a platform
+  HexIDE acquired (shape b).
 
 ## Impact
 
