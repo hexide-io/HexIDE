@@ -3,6 +3,7 @@
              xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
              xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
              xmlns:vm="clr-namespace:HexIDE.Forms.ViewModels.Options"
+             xmlns:automation="clr-namespace:HexIDE.Automation"
              mc:Ignorable="d" d:DesignWidth="460" d:DesignHeight="320"
              x:DataType="vm:DeveloperPageViewModel"
              x:Class="HexIDE.Forms.Views.Options.DeveloperPageView">
@@ -32,7 +33,7 @@
         <!-- Dev options (grows as capabilities are added). -->
         <StackPanel Spacing="6" VerticalAlignment="Top">
             <TextBlock Text="{DynamicResource Str.Options.Developer.AddIns.Header}" FontWeight="Bold" />
-            <CheckBox IsChecked="{CompiledBinding LoadUnsignedAddins}" Content="{DynamicResource Str.Options.Developer.AddIns.LoadUnsigned}" />
+            <CheckBox automation:AutomationGuard.IsSecurityGrant="True" IsChecked="{CompiledBinding LoadUnsignedAddins}" Content="{DynamicResource Str.Options.Developer.AddIns.LoadUnsigned}" />
             <TextBlock TextWrapping="Wrap" Opacity="0.7"
                        Text="{DynamicResource Str.Options.Developer.AddIns.LoadUnsignedDescription}" />
         </StackPanel>

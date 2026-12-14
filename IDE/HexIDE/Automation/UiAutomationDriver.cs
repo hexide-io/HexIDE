@@ -42,7 +42,7 @@ namespace HexIDE.Automation;
 /// automation label. Paths emitted by <see cref="Dump"/>/<see cref="Inspect"/> round-trip through
 /// <see cref="Resolve"/>.
 /// </summary>
-public static class UiAutomationDriver
+public static partial class UiAutomationDriver
 {
     // ── discovery ─────────────────────────────────────────────────────────────────────────────────
 
@@ -693,6 +693,10 @@ public static class UiAutomationDriver
         if (norm is "click" or "doubleclick" or "wheel" && HeldButton.Current is { } held)
             return new InteractOutcome(false, "pointer", null,
                 held.Refusal(norm switch { "click" => "click", "wheel" => "wheel", _ => "double_click" }));
+
+        // A security prompt's answer and a grant's widening are the person's, whichever verb is asked (#6996).
+        if (SecurityRefusal(control, norm, value) is { } security)
+            return Err(security);
 
         // A provider or pointer action stands for something a person does to the control, and nobody can press
         // what is not showing. The peer acts regardless, so without this a hidden Approve button reported that it
@@ -3754,6 +3758,8 @@ public static class UiAutomationDriver
     {
         try
         {
+            if (KeySecurityRefusal(control) is { } security)
+                return new InteractOutcome(false, TypedMechanism, null, security);
             if (Shows(control) is not true and var shows)
                 return new InteractOutcome(false, TypedMechanism, null, NotShowingRefusal(control, "type_text", shows));
             if (FindTextSurface(control) is not { } surface)
@@ -4262,6 +4268,8 @@ public static class UiAutomationDriver
         var mechanism = "keyboard"; // No input path has been used yet.
         try
         {
+            if (KeySecurityRefusal(control) is { } security)
+                return new InteractOutcome(false, mechanism, null, security);
             // A chord written as one key, as a person writes it, was refused as an unknown key, which sent the caller to the
             // key names when 'H' was never the problem (#2189). Read it as the key and its modifiers, and say so.
             var asWritten = key.Trim();
