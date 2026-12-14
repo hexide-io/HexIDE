@@ -40,7 +40,33 @@ public class ToolbarCaptionTests
     [InlineData("Twolines", 45, 53, 1)]
     public void Measured_extents_follow_rule_with_two_recorded_one_pixel_discrepancies(string caption, double extent, int measured, int discrepancy)
     {
-        VBToolbar.CaptionWidth(caption, extent, true).Should().Be(measured - discrepancy);
+        VBToolbar.CaptionWidth(caption, (extent, 0), true).Should().Be(measured - discrepancy);
+    }
+
+    // #6936 (oracle PR #7065): in the 8-point font, A<tab>B is 24 px below or 44 px right.
+    // Subtract the 7 px padding and 3 px tab from 24 px to get the extent of AB.
+    [Theory]
+    [InlineData("A\tB", true, 24)]
+    [InlineData("A\t\tB", true, 27)]
+    [InlineData("A\tB", false, 44)]
+    [InlineData("A\t\tB", false, 47)]
+    public void Eight_point_caption_width_uses_the_measured_tab_advance(string caption, bool textBelow, int measured)
+    {
+        VBToolbar.CaptionWidth(caption, (14, 3), textBelow).Should().Be(measured);
+    }
+
+    // #6936 (oracle PR #7065): use the actual MS Sans Serif metrics on Windows.
+    [Theory]
+    [InlineData("A\tB", true, 24)]
+    [InlineData("A\t\tB", true, 27)]
+    [InlineData("A\tB", false, 44)]
+    [InlineData("A\t\tB", false, 47)]
+    public void Windows_MS_Sans_Serif_eight_point_matches_the_measured_caption_width(string caption, bool textBelow, int measured)
+    {
+        if (!OperatingSystem.IsWindows()) throw Xunit.Sdk.SkipException.ForSkip("Requires Windows GDI and MS Sans Serif");
+        var extent = ToolbarCaptionMetrics.Measure(VBToolbar.DisplayCaption(caption),
+            new Typeface("MS Sans Serif"), 8 * 96d / 72, measureTab: true);
+        VBToolbar.CaptionWidth(caption, extent, textBelow).Should().Be(measured);
     }
 
     private const string OracleFontDigest = "ba32a222b23d727267cf1aba4e5296fe84ce99b9d910915103fc085d7931bc88";
@@ -79,7 +105,7 @@ public class ToolbarCaptionTests
             ("", 23), ("A", 23), ("i", 23), ("W", 23), ("OK", 23), ("Ab", 23),
             ("File", 25), ("Alpha", 38), ("Save As", 47), ("Alphabet", 55),
             ("iiiiiiii", 31), ("MMMMMMMM", 95), ("A much longer caption here", 155),
-            ("&File", 35), ("Tabx", 32), ("Twolines", 53),
+            ("&File", 35), ("Tabx", 32), ("Tab\tx", 40), ("Twolines", 53),
         ];
         foreach (var (caption, measured) in cases)
         {
@@ -210,6 +236,22 @@ public class ToolbarCaptionTests
     public async Task Control_characters_add_measured_width_but_draw_on_one_line(string plain, string caption, int extra)
     {
         var bar = new VBToolbar();
+        if (caption.Contains('\t'))
+        {
+            var typeface = new Typeface(bar.FontFamily, bar.FontStyle, bar.FontWeight, bar.FontStretch);
+            if (OperatingSystem.IsWindows())
+            {
+                var (face, size) = ToolbarCaptionMetrics.MessageFont() ?? (typeface, bar.FontSize);
+                extra = (int)ToolbarCaptionMetrics.Measure(plain, face, size, measureTab: true).Tab;
+            }
+            else
+            {
+                var glyphs = typeface.GlyphTypeface;
+                var glyph = glyphs.CharacterToGlyphMap.GetGlyph('\t');
+                if (glyph != 0 && glyphs.TryGetHorizontalGlyphAdvance(glyph, out var advance))
+                    extra = (int)Math.Round(advance * (bar.FontSize / glyphs.Metrics.DesignEmHeight));
+            }
+        }
         var item = await Add(bar, plain);
         var before = Read(item, "Width");
         item.TrySetProperty("Caption", new Vb6Value(caption));

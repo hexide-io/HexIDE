@@ -322,20 +322,31 @@ public sealed class VBToolbar : UserControl, ICSharpPropertyBag
     internal static string DisplayCaption(string caption) => caption.Replace("\t", "").Replace("\r", "").Replace("\n", "");
 
     // #2373, issuecomment-6445245253: one-line system-font extent, counting '&'.
-    internal static double CaptionWidth(string caption, double extent, bool textBelow) =>
-        Math.Max(textBelow ? 23 : 43, Math.Ceiling(extent) +
-            caption.Count(c => c is '\t' or '\n') * 8 + caption.Count(c => c == '\r') + (textBelow ? 7 : 27));
+    internal static double CaptionWidth(string caption, (double Text, double Tab) extent, bool textBelow) =>
+        Math.Max(textBelow ? 23 : 43, Math.Ceiling(extent.Text) +
+            caption.Count(c => c == '\t') * extent.Tab + caption.Count(c => c == '\n') * 8 +
+            caption.Count(c => c == '\r') + (textBelow ? 7 : 27));
 
-    private double CaptionExtent(string caption)
+    private (double Text, double Tab) CaptionExtent(string caption)
     {
         var typeface = new Typeface(FontFamily, FontStyle, FontWeight, FontStretch);
+        var hasTab = caption.Contains('\t');
         if (OperatingSystem.IsWindows())
         {
             // VB6's Toolbar measures in the host's message font, not the control's (#4802).
             var (face, size) = ToolbarCaptionMetrics.MessageFont() ?? (typeface, FontSize);
-            return ToolbarCaptionMetrics.Measure(DisplayCaption(caption), face, size);
+            return ToolbarCaptionMetrics.Measure(DisplayCaption(caption), face, size, hasTab);
         }
-        return PortableCaptionExtent(DisplayCaption(caption), typeface, FontSize);
+        return (PortableCaptionExtent(caption, typeface, FontSize), hasTab ? PortableTabWidth(typeface, FontSize) : 0);
+    }
+
+    private static double PortableTabWidth(Typeface typeface, double size)
+    {
+        var glyphs = typeface.GlyphTypeface;
+        var glyph = glyphs.CharacterToGlyphMap.GetGlyph('\t');
+        return glyph != 0 && glyphs.TryGetHorizontalGlyphAdvance(glyph, out var advance)
+            ? Math.Round(advance * (size / glyphs.Metrics.DesignEmHeight))
+            : 8;
     }
 
     internal static double PortableCaptionExtent(string caption, Typeface typeface, double size)
