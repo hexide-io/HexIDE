@@ -642,6 +642,11 @@ So each of the three controls started a chain that ended in 28 at the call, whic
 chain then unwound through each frame's `Next`. The depth is what this procedure's frames fit in VB6's stack, not a
 count VB6 enforces. Native code didn't return within 120 seconds.
 
+**In HexIDE** the same walk ends the same way by error, at another depth. HexIDE raises a trappable 28 at its own cap,
+`BasicInterpreter.MaxCallDepth` (5,000 frames), or sooner if the host's stack runs short. `Resume Next` steps over it
+as above, and the visits and the final 92 are the same. The cap is a recorded divergence in `interpreter-gaps.md`
+(#3250).
+
 **What it shows:**
 - **Every single control measured, intrinsic or OCX, and `Screen`, `App` and a StdFont, raise 438 at `For Each`.**
   A form and a collection walk.
