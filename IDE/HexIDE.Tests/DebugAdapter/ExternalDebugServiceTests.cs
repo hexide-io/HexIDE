@@ -191,6 +191,61 @@ public class ExternalDebugServiceTests
         }
     }
 
+    // A member's folder can become a link to another computer after its project loads. Starting an external session made
+    // each saved gutter mark's path full with GetFullPath, which expanded a short name through the link and reached the
+    // host: measured for #6908 with a SYN to port 445 as the session started, and the thread in GetFullPath under
+    // InitializeBreakpoints. The gutter's lookups by a document's URI did the same. The stand-in is #6906's: a link to C:\
+    // whose C:\PROGRA~1 the walk can't read. Main sends the adapter the path with its short name expanded through the link.
+    public static bool CanStandInWithAFile => HexIDE.Tests.Projects.PostLoadLinkReachTests.CanStandIn
+        && Directory.EnumerateFiles(@"C:\PROGRA~1").Any();
+
+    [AvaloniaFact(Skip = @"Needs symbolic links on Windows, C:\PROGRA~1 as a short name, and a file in it",
+        SkipUnless = nameof(CanStandInWithAFile))]
+    public async Task A_saved_mark_through_a_link_off_this_computer_is_sent_as_written()
+    {
+        var attributesOf = HexIDE.IO.LocalPath.Attributes;
+        var directory = Path.Combine(Path.GetTempPath(), "hexide-6908-" + Guid.NewGuid());
+        var link = Path.Combine(directory, "L");
+        Directory.CreateDirectory(directory);
+        Directory.CreateSymbolicLink(link, @"C:\");
+        var module = TestHelpers.CreateModule();
+        module.AbsolutePath = Path.Combine(link, "PROGRA~1", Path.GetFileName(Directory.EnumerateFiles(@"C:\PROGRA~1").First()));
+        var store = new BreakpointService();
+        store.SetDocument(HexIDE.Runtime.ProjectElements.DocumentIdentity.For(module), [6]);
+        await using var log = new ConversationLog { ArmsEveryConnection = true };
+        var service = new ExternalDebugService(log, Substitute.For<ILocalizationService>(), store);
+        var file = await Configuration(directory, "breakpoints");
+        HexIDE.IO.LocalPath.Attributes = path => path.StartsWith(@"C:\PROGRA~1", StringComparison.OrdinalIgnoreCase)
+            ? throw new IOException("stands in for a computer the walk won't contact")
+            : attributesOf(path);
+        try
+        {
+            var run = service.StartAsync(file);
+            await WaitFor(service, () => service.CanEditBreakpoints && service.Variables.Count > 0);
+            service.GetBreakpoints(new Uri(module.AbsolutePath).AbsoluteUri).Should().Contain(row => row.RequestedLine == 6,
+                "the gutter finds the mark by the same spelling");
+            await log.DrainAsync();
+            var paths = log.Snapshot(service.Connection!.Id)
+                .Where(row => row.Method == "setBreakpoints" && row.Kind == ConversationEntryKind.Request)
+                .Select(row =>
+                {
+                    using var frame = JsonDocument.Parse(log.Body(service.Connection.Id, row.Sequence)!.Head);
+                    return frame.RootElement.GetProperty("arguments").GetProperty("source").GetProperty("path").GetString();
+                })
+                .ToArray();
+            paths.Should().Equal([module.AbsolutePath], "a path that leads off this computer is sent as the project wrote it");
+            await service.StopAsync();
+            await run.WaitAsync(Patience, Token);
+        }
+        finally
+        {
+            HexIDE.IO.LocalPath.Attributes = attributesOf;
+            await service.StopAsync();
+            if (Directory.Exists(link)) Directory.Delete(link);
+            Directory.Delete(directory, true);
+        }
+    }
+
     [AvaloniaTheory]
     [InlineData("conditions", true, true)]
     [InlineData("conditions", true, false)]
