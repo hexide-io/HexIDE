@@ -47,6 +47,9 @@ internal enum DigestProvenance
     /// </para>
     /// </summary>
     Lockfile,
+
+    /// <summary>Recorded in the GitHub release's asset metadata, rather than a separate checksum file.</summary>
+    ReleaseAssetDigest,
 }
 
 /// <summary>One published archive for one platform.</summary>
@@ -92,6 +95,7 @@ internal sealed record ForeignServerSource(
     ForeignAsset[] Assets,
     string ExecutableSubdirectory = "")
 {
+    public bool IsPowerShellModule { get; init; }
     public string? ChecksumMismatch { get; set; }
 }
 
@@ -324,6 +328,24 @@ internal static class ForeignServerAcquisition
     /// <summary>Where the lockfile that pins the Node tree lives, relative to the repository root.</summary>
     public const string NodeManifestDirectory = "tools/node-lsp";
 
+    // The v4.7.0 GitHub release asset (458036418) publishes this digest in its API metadata.
+    // One module archive serves all platforms, including Windows on Arm, via their local PowerShell 7.
+    public static readonly ForeignServerSource PowerShell = new(
+        Key: "powershell",
+        Version: "4.7.0",
+        ExecutableName: "Start-EditorServices.ps1",
+        ReleaseUrlFormat: "https://github.com/PowerShell/PowerShellEditorServices/releases/download/v{0}/{1}",
+        Provenance: DigestProvenance.ReleaseAssetDigest,
+        Assets:
+        [
+            new("any", "PowerShellEditorServices.zip",
+                "5084f0326cc88539e9d880b08f6c52ce5be4672bb8ecee8921e35f8895a6b9d7"),
+        ],
+        ExecutableSubdirectory: "PowerShellEditorServices")
+    {
+        IsPowerShellModule = true,
+    };
+
     /// <summary>
     /// Installs the Node servers, if Node is present, and answers with the entry-point script.
     ///
@@ -443,7 +465,8 @@ internal static class ForeignServerAcquisition
     {
         if (AssetForThisPlatform(server) is not { } asset) return null;
 
-        var exeName = OperatingSystem.IsWindows() ? server.ExecutableName + ".exe" : server.ExecutableName;
+        var exeName = OperatingSystem.IsWindows() && !server.IsPowerShellModule
+            ? server.ExecutableName + ".exe" : server.ExecutableName;
         var directory = Path.Combine(CacheRoot(), server.Key, server.Version, asset.Rid);
 
         // An asset may override the server's layout, because one publisher nests differently per platform;
@@ -452,8 +475,9 @@ internal static class ForeignServerAcquisition
         var nested = asset.Subdirectory is { Length: > 0 }
             ? asset.Subdirectory
             : string.Format(server.ExecutableSubdirectory, server.Version);
+        var extractedDirectory = server.IsPowerShellModule ? Path.Combine(directory, "module") : directory;
         var executable = Path.Combine(
-            directory, nested.Replace('/', Path.DirectorySeparatorChar), exeName);
+            extractedDirectory, nested.Replace('/', Path.DirectorySeparatorChar), exeName);
 
         // The common case: already fetched by an earlier run, or restored from the CI cache.
         if (File.Exists(executable)) return executable;
@@ -465,11 +489,14 @@ internal static class ForeignServerAcquisition
             Directory.CreateDirectory(directory);
             var archive = DownloadVerified(server, asset, directory, client);
             if (archive is null) return null;
-            Extract(archive, directory);
+            if (server.IsPowerShellModule)
+                ExtractModule(archive, extractedDirectory);
+            else
+                Extract(archive, directory);
             File.Delete(archive);
 
             if (!File.Exists(executable)) return null;
-            MakeExecutable(executable);
+            if (!server.IsPowerShellModule) MakeExecutable(executable);
             return executable;
         }
         catch (Exception e) when (e is HttpRequestException or IOException or TaskCanceledException)
@@ -496,7 +523,8 @@ internal static class ForeignServerAcquisition
         };
         if (arch is null) return null;
 
-        return Array.Find(server.Assets, a => a.Rid == $"{os}-{arch}");
+        return Array.Find(server.Assets, a => a.Rid == $"{os}-{arch}")
+            ?? Array.Find(server.Assets, a => a.Rid == "any");
     }
 
     private static string? DownloadVerified(
@@ -540,6 +568,22 @@ internal static class ForeignServerAcquisition
         using var file = File.OpenRead(archive);
         using var gzip = new GZipStream(file, CompressionMode.Decompress);
         TarFile.ExtractToDirectory(gzip, directory, overwriteFiles: true);
+    }
+
+    private static void ExtractModule(string archive, string directory)
+    {
+        // Publish only the complete module. A failed extraction can leave the start script
+        // present before the files it loads, which would otherwise look like a cache hit.
+        var staging = directory + "-" + Guid.NewGuid().ToString("N");
+        try
+        {
+            Extract(archive, staging);
+            Directory.Move(staging, directory);
+        }
+        finally
+        {
+            if (Directory.Exists(staging)) Directory.Delete(staging, recursive: true);
+        }
     }
 
     private static void MakeExecutable(string path)
