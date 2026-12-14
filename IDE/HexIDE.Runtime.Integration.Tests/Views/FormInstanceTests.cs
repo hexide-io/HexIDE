@@ -1112,6 +1112,35 @@ public class FormInstanceTests
         run.Printed.Should().BeEmpty();
     }
 
+    // VB6 parses both spellings (#6921, https://github.com/hexide-io/HexIDE/pull/7035). Text output is #989.
+    [AvaloniaFact]
+    public void Form_Print_without_a_space_reaches_the_same_refusal_as_with_a_space()
+    {
+        static Run Print(string gap) => RunFormLoad($"""
+            Dim p As Pt
+            p.In1.X = 7
+            With p
+                Me.Print{gap}.In1.X;
+            End With
+            """, ("Module1", ModuleKind.StandardModule, """
+            Public Type Inner
+                X As Long
+            End Type
+            Public Type Pt
+                In1 As Inner
+            End Type
+            """));
+
+        var spaced = Print(" ");
+        var refusal = spaced.Errors.Should().ContainSingle().Which.Should().BeOfType<NotImplementedException>().Subject;
+        refusal.Message.Should().Be("The Print method is not implemented for Form1");
+
+        var adjacent = Print("");
+        adjacent.Errors.Should().ContainSingle().Which.Should().BeOfType<NotImplementedException>()
+            .Which.Message.Should().Be(refusal.Message);
+        adjacent.Printed.Should().Equal(spaced.Printed);
+    }
+
     [AvaloniaTheory]
     [InlineData("    CurrentX = 0")]
     [InlineData("    CurrentX = 100\n    CurrentY = 200\n    Cls")]
