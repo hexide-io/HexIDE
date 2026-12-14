@@ -39,7 +39,7 @@ recommendations for the supervisor's review.
 - **Keymaps:** `Keymaps/Packs/Default.json:55` binds `RunWithVb6Command` to Alt+F5. `Keymaps/CommandDisplayNames.cs:102`
   and `:125` name both commands.
 - **Automation:** no tool is dedicated to them. `invoke_menu_item` and `interact`'s `invoke_command` reach them by name,
-  and the demo skill does (`.claude/skills/demo-hexide-mcp/SKILL.md:122,134`).
+  and the demo skill does (`.claude/skills/demo-hexide-mcp/SKILL.md`, its Preconditions).
 
 ### Run's general pattern already exists, for debug launches
 
@@ -78,7 +78,12 @@ The Basic provider's maker copies `HexIDE.Standalone` in as the program, with th
 
 `docs/wip/choosing-the-compiler.md` (2026-10-13) proposed the same end state for Make: one command, the project naming
 its toolchain, a one-off choice, toolchains as providers, and Alt+F5 as "Start with…". It predates the polyglot
-direction, profiles and grants. Where this design differs, it says so.
+direction, profiles and grants. Where this design differs, it says so. Two of its points carry over here:
+- **#399 (open): Build, Rebuild and Clean in place of Make.** This design keeps the name Make, and leaves the rename and
+  the two new verbs to #399. They fit section 2's toolchain without changing it.
+- **An unavailable toolchain never switches silently.** When a project's stored default isn't available, such as VB6's
+  compiler on a machine without it, File > Make refuses, names it and why, and offers Make With's other entries. It
+  never makes with another toolchain on its own.
 
 ## The rules every option keeps
 
@@ -110,18 +115,29 @@ direction, profiles and grants. Where this design differs, it says so.
   - Every toolchain is a menu item.
   - It needs add-in menu contributions on the main menu, a new security surface, and the menu grows per toolchain.
 
-**Run.** All three fold "Start with VB6" into the existing pattern. A toolchain that can start what it made is listed
-in Start Once With and F5 Runs as "Make and start with {toolchain}", beside the engine and the launches, and F5's
-stored choice can name it. The Run menu then has no VB6 item. Alt+F5, today Start with VB6, opens Start Once With.
+**Run (recommended under every option, and Jen's to confirm).** "Start with VB6" folds into the existing pattern. A
+toolchain that can start what it made is listed in Start Once With and F5 Runs as "Make and start with {toolchain}",
+beside the engine and the launches.
+- **The consequence:** F5's stored choice can then name it, so F5 itself can make a program with that toolchain and
+  start it, for a project where the person chose that.
+- The Run menu has no VB6 item. Alt+F5, today Start with VB6, opens Start Once With.
+
+**A and B replace #5649's mechanism,** the provider adding its own VB6-named items, which Jen chose on 11-25 when the
+shape wasn't yet decided. #5649's intent stays: with no provider, nothing names VB6, and Make and F5 grey.
 
 **Recommendation: A.** It's the pattern the Run menu already has, it keeps the project file untouched, and it adds no
 menu API. B's choice can come later, as Project Properties writing the same per-user default.
 
 ## 2. How a provider offers a toolchain
 
-- **A toolchain is registered on its own,** not only as part of a maker, keyed by the project types it builds. It is
-  granted by a new `BuildsProjectTypes` list, deny by default. It may build a type its owner doesn't own: an external
-  compiler for VB6 projects is a real case.
+- **A toolchain is registered on its own,** not only as part of a maker, keyed by the project types it builds. It's
+  granted by a new `BuildsProjectTypes` list, deny by default, **for types its owner registers.**
+- **Checked against a real second toolchain:** twinBASIC's compiler, for its own project type. #1178's step 5 plans to
+  "integrate twinBASIC with the proposed per-project toolchain provider design, diagnostics and output". Its build
+  and run semantics aren't established yet, so this checks the seam's shape, not a measured build.
+- **Open: a toolchain for a type another owner registered,** such as a second compiler for VB6 projects. No provider
+  that exists needs it today, so the first shape doesn't grant it. It would need the grant to name types the owner
+  doesn't own, and a consent that says so.
 - **The interface becomes:**
   - an id;
   - a caption key from its provider's pack;
@@ -131,7 +147,8 @@ menu API. B's choice can come later, as Project Properties writing the same per-
   - optionally, whether it can start what it made.
 - **Diagnostics come back structured,** not as text for the IDE to parse. The VB6 log parsing moves inside the Basic
   provider's toolchain, where `Diagnostics(output)` already is. That fits the other real compiler HexIDE talks to: the
-  external compiler bridge already publishes LSP-shaped diagnostics (`openspec/changes/compiler-bridge/design.md:133`).
+  external compiler bridge already publishes LSP-shaped diagnostics (`openspec/changes/compiler-bridge/design.md`,
+  "Message by message").
 - **HexIDE's own make** (section 4) is the Basic provider's first toolchain, through the same interface.
 
 ## 3. Captions, consents and trust prompts
@@ -162,7 +179,15 @@ It becomes the Basic provider's default toolchain, "HexIDE runner", through sect
   downloaded project can then never name a program for F5 to start.
 - **VB6's own setting:** VB6's Debugging tab can start a program for an ActiveX DLL. Whether, and how, the `.vbp` stores
   it isn't measured. If it does, HexIDE offers that value for the user to accept, and never starts it from the file.
-- **It reaches the engine in `RunRequest`** (#6805, decision 9).
+- **What sets it off:** the setting being set. F5 passes it to whichever target it routes to, and each target says
+  whether it can use it, with a reason the IDE words when it can't. F5 doesn't refuse a library today: the
+  interpreter's `RefusesToStart` checks only the startup object (`HexIDE.Runtime/Running/InterpreterRunEngine.cs:176-180`).
+  What F5 does for a library with no start program set stays as it is. #6654 covers Make and Run with VB6.
+- **Every target receives it:**
+  - **the engine,** in `RunRequest`: #6805's change (draft #7000) lists it as "a member of the run request (decision
+    9)";
+  - **an add-in's debug launch,** as an input to the configuration it creates (`AddinDebugLaunch.CreateConfigurationAsync`);
+  - **a toolchain's make-and-start** (section 1), which makes the library, then starts the program in its place.
 - **The status bar names the program F5 started,** so it's never invisible.
 
 ## 6. Migration
@@ -209,7 +234,7 @@ project has more than one toolchain.
 
 ## For the supervisor's security review
 
-1. Section 2: `BuildsProjectTypes`, a toolchain for a type its owner doesn't own.
+1. Section 2: the `BuildsProjectTypes` grant, for owned types only, and the cross-owner case left open.
 2. Section 3: whether a build runs the project's code, and the toolchain id in the network-folder consent's key.
 3. Section 5: the start program kept per user, never from a project file.
 4. Section 8: the claim grant, and the step's write consent.

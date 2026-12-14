@@ -1,8 +1,9 @@
 ## Design acceptance
 
-- [ ] Jen chooses a shape on `q-6812-make-run-shape-1214` (design.md section 1).
-- [ ] hexide-int's #6805 change records `RunRequest` carrying the library start program (decision 9), and this design
-  cites it.
+- [ ] Jen chooses a shape on `q-6812-make-run-shape-1214` (design.md section 1), or its default, A, applies from
+  2026-12-15 at 06:05Z. Either way, nothing is briefed until she has seen the deltas.
+- [ ] #7000 (#6805's change) merges with `RunRequest` carrying the library start program (decision 9).
+- [ ] hexide-frm reviews sections 4 and 8, rdcore section 8, and hexide-mcp section 6.
 - [ ] The supervisor's security review of the four items design.md lists.
 - [ ] A VB6 probe (hexide-int): does `VB6.EXE /make` run a project's UserControl code, and does the `.vbp` store the
   Debugging tab's start program? Record both in the oracle.

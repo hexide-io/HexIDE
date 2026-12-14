@@ -44,8 +44,8 @@ automation in the runner, and packaging. This design says only that the library 
 
 ## What changes
 
-Nothing yet. The change has `skip_specs: true` until Jen chooses a shape on `q-6812-make-run-shape-1214`. Then the
-chosen option becomes spec deltas to `main-menu-model`, `run-engine`, `contributed-projects`, `addin-system` and
+Nothing yet. The change has `skip_specs: true` until Jen chooses a shape on `q-6812-make-run-shape-1214`, or until
+that card's default (A, from 2026-12-15 at 06:05Z) applies. Then the chosen option becomes spec deltas to `main-menu-model`, `run-engine`, `contributed-projects`, `addin-system` and
 `profiles`, in this change, for the supervisor's security review before anything is briefed.
 
 ## Impact
