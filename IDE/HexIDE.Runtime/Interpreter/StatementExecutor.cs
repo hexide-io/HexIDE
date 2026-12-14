@@ -3005,7 +3005,7 @@ public partial class StatementExecutor : VB6Visitor<Task<ControlFlow>>, Debuggin
             && toolbarCall.iCS_S_VariableOrProcedureCall() is { } toolbarLead
             && toolbarCall.iCS_S_MemberCall() is [var toolbarMember]
             && !MemberHasArgs(toolbarMember)
-            && UdtFieldName(toolbarMember).ToLowerInvariant() is "imagelist" or "hotimagelist" or "disabledimagelist"
+            && VBToolbar.IsImageListMember(UdtFieldName(toolbarMember))
             && interpreter.ExecutionContext.TryGetVariable(currentEnv, toolbarLead.GetText(), out var toolbarTarget)
             && toolbarTarget.Value is VBToolbar)
             return value;
@@ -3863,6 +3863,9 @@ public partial class StatementExecutor : VB6Visitor<Task<ControlFlow>>, Debuggin
                 throw new VBRunTimeException(context, VBStandardError.MethodOrDataMemberNotFound, $"Variable {identifier} doesn't have member {memberIdentifier}");
             // Every member of a control Controls.Remove took out is 735 (measured, #1556).
             VBProps.RefuseIfRemoved(control);
+
+            if (control is VBToolbar && membersCall.iCS_S_VariableOrProcedureCall() is not null)
+                VBToolbar.CheckListLet(variable, memberIdentifier, value);
 
             if (control is VBMSFlexGrid grid)
             {
@@ -5123,7 +5126,7 @@ public partial class StatementExecutor : VB6Visitor<Task<ControlFlow>>, Debuggin
             if (setLead && target.Value is VBToolbar toolbar && membersCall.iCS_S_MemberCall().Length == 1)
             {
                 var name = UdtFieldName(membersCall.iCS_S_MemberCall()[0]);
-                if (name.ToLowerInvariant() is "imagelist" or "hotimagelist" or "disabledimagelist"
+                if (VBToolbar.IsImageListMember(name)
                     && toolbar.TrySetProperty(name, value)) return default;
                 VBToolbar.RefusePending(name);
                 if (name.Equals("Buttons", StringComparison.OrdinalIgnoreCase)) throw ToolbarItems.Error(383);
