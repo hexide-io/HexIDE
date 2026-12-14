@@ -1056,6 +1056,7 @@ added afterwards.
 - [A declaration written with a type character (2026-10-27, #2409)](a-declaration-written-with-a-type-character.md#a-declaration-written-with-a-type-character-2026-10-27-2409)
 - [A numeric literal ending in its point (2026-10-23, #1615)](a-numeric-literal-ending-in-its-point.md#a-numeric-literal-ending-in-its-point-2026-10-23-1615)
 - [Random and Binary files, Get, Put and Len (2026-10-24, #1646)](random-and-binary-files-get-put-and-len.md#random-and-binary-files-get-put-and-len-2026-10-24-1646)
+- [A Get whose array descriptor claims more elements than the file holds (2026-12-14, #7047, `/make`, native and p-code, SP6)](random-and-binary-files-get-put-and-len.md#a-get-whose-array-descriptor-claims-more-elements-than-the-file-holds-2026-12-14-7047-make-native-and-p-code-sp6)
 - [Unknown library statement calls (#867)](unknown-library-statement-calls.md#unknown-library-statement-calls-867)
 - [Len of declared scalars and numeric expressions (#780)](len-of-declared-scalars-and-numeric-expressions.md#len-of-declared-scalars-and-numeric-expressions-780)
 - [A For loop with a fraction (2026-10-24, #983)](a-for-loop-with-a-fraction.md#a-for-loop-with-a-fraction-2026-10-24-983)
