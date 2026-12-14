@@ -33,6 +33,44 @@ public sealed class WorkspaceArtifactGenerationTests : IDisposable
         "probe", "Probe server", [".c"], "c", () => Substitute.For<ILspClient>(),
         WorkspaceArtifact: new(path, "probe"));
 
+    // A member's folder can become a link to another computer after its project loads. As a server started, the RDCore
+    // provider worked out each member's relative path with GetRelativePath, which expanded a short name through the link
+    // and reached the host before consent was asked: measured for #6908 with a SYN to port 445, and the thread in
+    // GetRelativePath under Produce. The stand-in is #6906's: a link to C:\ whose C:\PROGRA~1 the walk can't read.
+    public static bool CanStandInWithAFile => HexIDE.Tests.Projects.PostLoadLinkReachTests.CanStandIn
+        && Directory.EnumerateFiles(@"C:\PROGRA~1").Any();
+
+    [Fact(Skip = @"Needs symbolic links on Windows, C:\PROGRA~1 as a short name, and a file in it",
+        SkipUnless = nameof(CanStandInWithAFile))]
+    public async Task AProviderIsNotHandedAMemberThroughALinkOffThisComputer()
+    {
+        var attributesOf = HexIDE.IO.LocalPath.Attributes;
+        var link = Path.Combine(_root, "L");
+        try
+        {
+            Directory.CreateSymbolicLink(link, @"C:\");
+            var name = Path.GetFileName(Directory.EnumerateFiles(@"C:\PROGRA~1").First());
+            File.WriteAllText(Path.Combine(_root, "main.c"), "");
+            var local = new WorkspaceProjectFile("main.c", Path.Combine(_root, "main.c"), WorkspaceProjectFileKind.Carried);
+            var linked = new WorkspaceProjectFile(@"L\PROGRA~1\" + name, Path.Combine(link, "PROGRA~1", name),
+                WorkspaceProjectFileKind.Carried);
+            _workspace.Projects = [new(_root, new("project", null, [local, linked], []))];
+            HexIDE.IO.LocalPath.Attributes = path => path.StartsWith(@"C:\PROGRA~1", StringComparison.OrdinalIgnoreCase)
+                ? throw new IOException("stands in for a computer the walk won't contact")
+                : attributesOf(path);
+
+            await _service.PrepareAsync(Server(), TestContext.Current.CancellationToken);
+
+            _provider.Calls.Should().BeGreaterThan(0);
+            _provider.Files.Should().Equal([local], "the other member leads off this computer, so no provider is handed it");
+        }
+        finally
+        {
+            HexIDE.IO.LocalPath.Attributes = attributesOf;
+            if (Directory.Exists(link)) Directory.Delete(link);
+        }
+    }
+
     [Fact]
     public async Task ImportSeedLeavesAnExistingFileWithoutAskingConsent()
     {
@@ -1107,11 +1145,13 @@ public sealed class WorkspaceArtifactGenerationTests : IDisposable
         public bool UseProjectName { get; set; }
         public string? Content { get; set; } = "first";
         public int Calls { get; private set; }
+        public IReadOnlyList<WorkspaceProjectFile>? Files { get; private set; }
         public Exception? Failure { get; set; }
         public Action? OnProduce { get; set; }
         public string? Produce(WorkspaceArtifactContext context)
         {
             Calls++;
+            Files = context.Project.Files;
             OnProduce?.Invoke();
             if (Failure is not null) throw Failure;
             if (UseProjectName) return context.Project.Name;
