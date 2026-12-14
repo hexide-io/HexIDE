@@ -205,6 +205,12 @@ internal static class FontMembers
                 : WindowsTextFonts.TryGetValue(asked, out var known) ? known.Charset : 0;
             return (typeface.FamilyName.Replace("\0", ""), charset);
         }
-        return WindowsTextFonts.TryGetValue(asked, out var windows) ? windows : null;
+        if (WindowsTextFonts.TryGetValue(asked, out var windows))
+            return windows;
+        // On Windows, every face Screen.Fonts lists is one VB6 takes (#6968, measured on a stock Windows 10), though the
+        // renderer may know it by another family name: a vertical @ face, a charset alias such as Arial CE, a weight such
+        // as Segoe UI Light, or a family it names in another language. It reads back in GDI's spelling and draws in the
+        // renderer's nearest match, with the charset vb6.exe gave it, as AvaloniaDisplay.WindowsFace describes.
+        return AvaloniaDisplay.WindowsFace(asked);
     }
 }
