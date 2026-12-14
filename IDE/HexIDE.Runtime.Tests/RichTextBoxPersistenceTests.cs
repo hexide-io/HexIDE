@@ -179,7 +179,7 @@ public class RichTextBoxPersistenceTests
         companion.Should().Equal([.. rtfRecord, .. iconRecord]);
     }
 
-    private static byte[] MouseIconRecord()
+    internal static byte[] MouseIconRecord()
     {
         var icon = Convert.FromHexString(
             "000001000100"                         // ICO header: one image
