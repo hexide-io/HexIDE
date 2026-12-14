@@ -25,12 +25,6 @@ Where a control is held by a container, the IDE SHALL treat its position as meas
 own client origin, and SHALL do so identically at rest, at run time, on the design surface and through the
 automation surface.
 
-Position is the property most likely to be read by a layer that does not know containment exists, and the
-failure is silent in both directions: a layer that reads a child's stored position as a distance from the
-form draws it in the wrong place, and a layer that writes one back as such corrupts the file. Because a
-container may sit anywhere — including off-screen, which is the tab-switching idiom in the original
-product's own templates — the two numbers are unrelated, and no layer may hold the assumption privately.
-
 #### Scenario: A contained control is drawn where its container puts it
 - **WHEN** a form holding a control inside a container is shown
 - **THEN** the control appears at its stored offset from that container, not from the form
@@ -48,15 +42,16 @@ product's own templates — the two numbers are unrelated, and no layer may hold
 - **WHEN** a running program reads a Timer's Left or Top through an Object reference
 - **THEN** it raises run-time error 393 rather than returning the designer position (#2069)
 
+Position is the property most likely to be read by a layer that does not know containment exists, and the
+failure is silent in both directions: a layer that reads a child's stored position as a distance from the
+form draws it in the wrong place, and a layer that writes one back as such corrupts the file. Because a
+container may sit anywhere — including off-screen, which is the tab-switching idiom in the original
+product's own templates — the two numbers are unrelated, and no layer may hold the assumption privately.
+
 ### Requirement: A container SHALL carry what it holds
 Every operation that acts on a container SHALL act on its contents with it — moving, hiding, disabling,
 deleting, copying and saving alike — as one thing rather than as a container and a set of unrelated
 controls that happen to overlap it.
-
-This is what "container" means to the developer, and it is the expectation they bring from the original
-product. Any operation that quietly treats the two separately produces a result the developer did not ask
-for and did not see: contents left behind at the old position, a deleted container's contents surviving
-with nothing to hold them, a copy that arrives empty.
 
 #### Scenario: Deleting a container
 - **WHEN** a container is deleted
@@ -79,6 +74,11 @@ with nothing to hold them, a copy that arrives empty.
 - **WHEN** a program assigns a contained control's Enabled while a container above it is disabled
 - **THEN** its Enabled still reads False
 - **AND** once its containers are enabled it reads its own assigned value
+
+This is what "container" means to the developer, and it is the expectation they bring from the original
+product. Any operation that quietly treats the two separately produces a result the developer did not ask
+for and did not see: contents left behind at the old position, a deleted container's contents surviving
+with nothing to hold them, a copy that arrives empty.
 
 ### Requirement: A contained control SHALL remain editable in its own right
 A control inside a container SHALL be selectable, movable, resizable, renameable and deletable on its own,
@@ -142,11 +142,6 @@ such form.
 Every automation operation that reports or accepts a control's position SHALL use the position measured from
 its container, and every report of a control SHALL identify the container holding it.
 
-An automation surface with a private coordinate convention is a trap: the caller reads a number from one
-operation and passes it to another that means something else by it, and the control lands somewhere
-unintended. Naming the container makes the convention self-describing rather than something the caller has
-to know.
-
 #### Scenario: Reading a contained control
 - **WHEN** a caller lists a form's controls
 - **THEN** each contained control's reported position is measured from its container, and the container is
@@ -157,14 +152,14 @@ to know.
 - **THEN** the position is interpreted as measured from its container, matching what listing the control
   reported
 
+An automation surface with a private coordinate convention is a trap: the caller reads a number from one
+operation and passes it to another that means something else by it, and the control lands somewhere
+unintended. Naming the container makes the convention self-describing rather than something the caller has
+to know.
+
 ### Requirement: Only a class that can hold controls SHALL be treated as a container
 The IDE SHALL treat as containers only those classes it can genuinely draw and host controls inside, and
 SHALL refuse to save a file that nests a control under any other class rather than relocating it.
-
-The file format permits nesting a control under a class that cannot hold one, and the original product
-accepts such a file without complaint while quietly relocating the control. That makes it corrupt input
-rather than an exotic container, and it is exactly the shape a save must not propagate: relocating the
-control produces a file that opens cleanly and is quietly a different form. Refusing is recoverable.
 
 #### Scenario: A control nested under a class that cannot hold one
 - **WHEN** a file nests a control under a class that is not a container
@@ -174,7 +169,10 @@ control produces a file that opens cleanly and is quietly a different form. Refu
 - **WHEN** a component class contributed by an extension has a control nested under it
 - **THEN** it is treated the same way, because the IDE cannot host controls inside a class it did not build
 
-
+The file format permits nesting a control under a class that cannot hold one, and the original product
+accepts such a file without complaint while quietly relocating the control. That makes it corrupt input
+rather than an exotic container, and it is exactly the shape a save must not propagate: relocating the
+control produces a file that opens cleanly and is quietly a different form. Refusing is recoverable.
 
 ### Requirement: A running control SHALL expose its container and parent as objects
 For a visual control on a running form, reading Container SHALL return the Frame or PictureBox holding
@@ -183,10 +181,6 @@ is nested inside containers. Both results SHALL support subsequent member reads 
 variable ([#2064](https://github.com/hexide-io/HexIDE/issues/2064), measured native and p-code;
 [oracle](../../../docs/vb6-fidelity-oracle/controls-add-and-controls-remove.md)).
 
-This requirement does not specify Container assignment or the unexplained Timer and Data Container
-errors recorded in the oracle. Controls.Add is implemented separately (#1556); this requirement covers
-design-time controls.
-
 #### Scenario: A control inside a PictureBox inside a Frame
 - **WHEN** a program reads Text1.Container.Name and Text1.Parent.Name with Text1 inside Picture1 inside Frame1
 - **THEN** the results are Picture1 and the form's name respectively
@@ -194,6 +188,10 @@ design-time controls.
 #### Scenario: A control on the form
 - **WHEN** a program assigns Command1.Container or Command1.Parent to an Object variable
 - **THEN** reading that object's Name gives the form's name
+
+This requirement does not specify Container assignment or the unexplained Timer and Data Container
+errors recorded in the oracle. Controls.Add is implemented separately (#1556); this requirement covers
+design-time controls.
 
 ### Requirement: TabStrip top-row drawing
 
@@ -285,24 +283,54 @@ Initial page membership SHALL be supplied explicitly, rather than inferred from 
 
 ### Requirement: SSTab exposes its runtime pages
 A minimal SSTab block SHALL run as a container with three tabs, tab zero showing, three tabs per row,
-and captions Tab 0 through Tab 2. TabCaption, TabEnabled and TabVisible SHALL accept indexes, with
-381 for an invalid index. Tab SHALL reject out-of-range or hidden pages with 380, accept disabled pages,
-and raise Click with the previous tab after movement. Rows SHALL count visible tabs and refuse writes
-with 383. Its default member SHALL read Integer zero and ignore assignments, including when named
-explicitly as `.[_Tab]`. [SSTab measurement](../../../docs/vb6-fidelity-oracle/in-box-controls-the-sstab.md#the-object-model).
-
+and captions Tab 0 through Tab 2.
 Saved own properties and page lists SHALL initialize the runtime pages as described below.
 Unimplemented members and unmeasured property coercions SHALL refuse explicitly.
+
+#### Scenario: Loading a minimal SSTab block
+- **WHEN** a minimal SSTab block runs
+- **THEN** it runs as a container with three tabs, tab zero showing, three tabs per row, and captions Tab 0 through Tab 2
+
+#### Scenario: Disabled container reads
+- **WHEN** a program disables an SSTab or Frame
+- **THEN** a child's Enabled reads False while retaining its own enabled setting for when the container is enabled again
+
 Drawing and input are separate slices; this requirement does not define tab-strip rendering.
+
+### Requirement: SSTab exposes indexed page properties
+TabCaption, TabEnabled and TabVisible SHALL accept indexes, with 381 for an invalid index.
+
+#### Scenario: An invalid index for a page property
+- **WHEN** a program uses an invalid index for TabCaption, TabEnabled or TabVisible
+- **THEN** the property raises 381
+
+### Requirement: SSTab selects pages through Tab
+Tab SHALL reject out-of-range or hidden pages with 380, accept disabled pages, and raise Click with the
+previous tab after movement.
 
 #### Scenario: Programmatic page selection
 - **WHEN** a program changes SSTab.Tab
 - **THEN** its children move through the position-based page engine and Click receives PreviousTab
 - **AND** assigning the tab already showing raises no Click
 
-#### Scenario: Disabled container reads
-- **WHEN** a program disables an SSTab or Frame
-- **THEN** a child's Enabled reads False while retaining its own enabled setting for when the container is enabled again
+### Requirement: SSTab Rows counts visible tabs
+Rows SHALL count visible tabs and refuse writes with 383.
+
+#### Scenario: Reading and writing Rows
+- **WHEN** a program reads Rows and attempts a write
+- **THEN** Rows counts visible tabs
+- **AND** Rows refuses writes with 383
+
+### Requirement: The SSTab default member reads Integer zero
+Its default member SHALL read Integer zero and ignore assignments, including when named explicitly as
+`.[_Tab]`.
+
+#### Scenario: Reading and writing the default member
+- **WHEN** a program reads and assigns the default member, including when it is named explicitly as `.[_Tab]`
+- **THEN** the default member reads Integer zero
+- **AND** the default member ignores assignments
+
+[SSTab measurement](../../../docs/vb6-fidelity-oracle/in-box-controls-the-sstab.md#the-object-model).
 
 ### Requirement: SSTab loads saved page metadata
 The runtime SHALL load SSTab page lists independently of child positions, suppress listed TabStops
@@ -361,13 +389,10 @@ indentation, including for newly drawn SSTabs nested inside containers.
 - **AND** forms carrying unmodelled controls, SSTabs with refused lists, and tabs with per-control Enabled lines keep the affected lists as read
 
 ### Requirement: SSTab draws its runtime tab strip
-The runtime SSTab SHALL draw a page and tab captions without insetting its child host. Style 0 SHALL
-share the strip length by TabsPerRow and bold the active caption; Style 1 SHALL size captions individually
-without active bolding. TabMaxWidth SHALL cap tab lengths. Visible captions SHALL pack from the start,
-retaining their share when another tab is hidden. The active row SHALL be nearest the page, with other
-rows behind and offset. Side captions SHALL remain horizontal and clipped to the strip thickness.
-These requirements prescribe relationships, not exact pixel metrics. Appearance/picture member binding
-remains outstanding.
+The runtime SSTab SHALL draw a page and tab captions without insetting its child host.
+Visible captions SHALL pack from the start, retaining their share when another tab is hidden. The active
+row SHALL be nearest the page, with other rows behind and offset. Side captions SHALL remain horizontal
+and clipped to the strip thickness.
 
 #### Scenario: Selecting a tab in a back row
 - **GIVEN** five tabs with three tabs per row
@@ -384,6 +409,19 @@ remains outstanding.
 - **GIVEN** WordWrap is True and a caption exceeds its tab's width
 - **THEN** its text wraps and is clipped to the tab's height
 - **AND** the active caption has a dotted focus rectangle only while the SSTab has focus and ShowFocusRect is True
+
+These requirements prescribe relationships, not exact pixel metrics. Appearance/picture member binding
+remains outstanding.
+
+### Requirement: SSTab sizes and emphasises captions according to style
+Style 0 SHALL share the strip length by TabsPerRow and bold the active caption; Style 1 SHALL size captions
+individually without active bolding. TabMaxWidth SHALL cap tab lengths.
+
+#### Scenario: Caption sizing by style
+- **WHEN** the runtime SSTab draws captions in Style 0 or Style 1
+- **THEN** Style 0 shares the strip length by TabsPerRow and bolds the active caption
+- **AND** Style 1 sizes captions individually without active bolding
+- **AND** TabMaxWidth caps tab lengths
 
 ### Requirement: SSTab switches pages through runtime input
 The SSTab SHALL switch tabs on a left caption press after MouseDown and before MouseUp, raising
@@ -422,20 +460,38 @@ caption mnemonic from a child SHALL switch to its enabled visible tab and then f
 ### Requirement: SSTab runtime pictures belong to each tab
 As measured in [#3426](https://github.com/hexide-io/HexIDE/issues/3426) (including the corrected control rows,
 #4297), `TabPicture(i)` SHALL return the stored Picture object, initially empty (Type 0), never Nothing.
-Set and Let SHALL accept a Picture by reference; Nothing SHALL clear to an empty Picture.
-A PictureBox or Image SHALL supply a separate Picture object containing its Picture's image.
-String, number, Form, TextBox and Label assignments SHALL raise 13 and preserve the stored picture.
 Indexes SHALL convert as CInt and raise 381 outside the tab range. `Picture` SHALL read and write the
 current tab's picture. Shrinking Tabs SHALL discard pictures beyond the new count.
-A picture SHALL draw at its own pixel size left of its caption, with both centred together;
-a tab without a picture SHALL retain its existing rendering. Native handles (#2626), live
-PictureBox.Image references and saved `.frx` pictures (#2696) remain outside this requirement.
 
 #### Scenario: Stored identity and current tab alias
 - **GIVEN** a Picture assigned to TabPicture(2)
 - **WHEN** Tab is set to 2
 - **THEN** Picture and TabPicture(2) return that same object
 - **AND** reducing Tabs to 2 and increasing it to 3 leaves TabPicture(2) empty
+
+Native handles (#2626), live PictureBox.Image references and saved `.frx` pictures (#2696) remain outside
+this requirement.
+
+### Requirement: SSTab accepts measured assignments to tab pictures
+Set and Let SHALL accept a Picture by reference; Nothing SHALL clear to an empty Picture.
+A PictureBox or Image SHALL supply a separate Picture object containing its Picture's image.
+String, number, Form, TextBox and Label assignments SHALL raise 13 and preserve the stored picture.
+
+#### Scenario: Assigning a Picture by reference
+- **WHEN** a program assigns a Picture with Set or Let
+- **THEN** Set and Let accept the Picture by reference
+
+#### Scenario: Assigning a tab picture from a control
+- **WHEN** a program assigns a PictureBox or Image
+- **THEN** the control supplies a separate Picture object containing its Picture's image
+
+### Requirement: SSTab draws a tab picture at its own pixel size
+A picture SHALL draw at its own pixel size left of its caption, with both centred together;
+a tab without a picture SHALL retain its existing rendering.
+
+#### Scenario: A tab has a picture
+- **WHEN** the runtime SSTab draws a tab with a picture
+- **THEN** the picture draws at its own pixel size left of its caption, with both centred together
 
 ### Requirement: SSTab previews its saved strip in the designer
 The designer SHALL apply the implemented saved strip properties and select the saved Tab, without
@@ -469,17 +525,9 @@ until VB6 designer undo is measured.
 - **AND** saving removes its old reference and writes its new reference
 
 ### Requirement: PictureBox AutoSize at runtime and load
-A running AutoSize PictureBox SHALL fit an assigned bitmap, GIF or JPEG plus two pixels per side for a 3-D Fixed Single border, one per side for a flat Fixed Single border, or zero for BorderStyle None. The same fit SHALL apply when code turns AutoSize on with a supported picture already present. Clearing with LoadPicture(), enabling AutoSize without a picture and assigning True again SHALL keep the dimensions. Explicit Width, Height and Move assignments SHALL hold until the next fit. [Original measurements](../../../docs/vb6-fidelity-oracle/autosize-on-a-label-and-a-picturebox.md), [oracle PR #6663](https://github.com/hexide-io/HexIDE/pull/6663).
-
-At load, a PictureBox directly on a VB.Form SHALL fit its saved picture in the model when AutoSize is True, Align is zero or omitted and its picture and border support fitting. Other cases SHALL retain their saved dimensions.
-
-#### Scenario: Assigning and clearing a bitmap
-- **GIVEN** an AutoSize PictureBox with the default border
-- **WHEN** code assigns a 40 by 30 pixel bitmap with LoadPicture
-- **THEN** Width reads 660 twips and Height reads 510 twips
-- **AND** with no border they read 600 and 450 twips
-- **WHEN** code assigns Width 3000 and clears the picture with LoadPicture()
-- **THEN** Width remains 3000 and Height stays unchanged
+A running AutoSize PictureBox SHALL fit an assigned bitmap, GIF or JPEG plus two pixels per side for a 3-D
+Fixed Single border, one per side for a flat Fixed Single border, or zero for BorderStyle None. The same fit
+SHALL apply when code turns AutoSize on with a supported picture already present.
 
 #### Scenario: An unmeasured sizing case
 - **WHEN** AutoSize would fit an unsupported kind such as an icon or cursor
@@ -490,6 +538,25 @@ At load, a PictureBox directly on a VB.Form SHALL fit its saved picture in the m
 - **GIVEN** a 32 by 16 pixel bitmap in a flat Fixed Single PictureBox with AutoSize False
 - **WHEN** code enables AutoSize
 - **THEN** Width reads 510 twips and Height reads 270 twips
+
+[Original measurements](../../../docs/vb6-fidelity-oracle/autosize-on-a-label-and-a-picturebox.md), [oracle PR #6663](https://github.com/hexide-io/HexIDE/pull/6663).
+
+### Requirement: Runtime PictureBox dimensions SHALL persist until the next AutoSize fit
+Clearing with LoadPicture(), enabling AutoSize without a picture and assigning True again SHALL keep the
+dimensions. Explicit Width, Height and Move assignments SHALL hold until the next fit.
+
+#### Scenario: Assigning and clearing a bitmap
+- **GIVEN** an AutoSize PictureBox with the default border
+- **WHEN** code assigns a 40 by 30 pixel bitmap with LoadPicture
+- **THEN** Width reads 660 twips and Height reads 510 twips
+- **AND** with no border they read 600 and 450 twips
+- **WHEN** code assigns Width 3000 and clears the picture with LoadPicture()
+- **THEN** Width remains 3000 and Height stays unchanged
+
+### Requirement: A saved AutoSize PictureBox SHALL fit at load in the measured cases
+At load, a PictureBox directly on a VB.Form SHALL fit its saved picture in the model when AutoSize is True,
+Align is zero or omitted and its picture and border support fitting. Other cases SHALL retain their saved
+dimensions.
 
 #### Scenario: Loading from a form file
 - **GIVEN** an undocked AutoSize PictureBox directly on a VB.Form with a 32 by 16 pixel bitmap and the default border
