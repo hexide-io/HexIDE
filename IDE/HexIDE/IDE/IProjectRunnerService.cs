@@ -12,10 +12,12 @@ public interface IProjectRunnerService : INotifyPropertyChanged
     void RunProject(ProjectDefinition projectDefinition, bool stepInto = false);
 
     /// <summary>
-    /// Whether a file that names what runs, such as a debug launch file, may run: asks first when it came from outside
-    /// this computer and hasn't been allowed, as a start asks about a project's code (#1121).
+    /// Whether an external debug session may start from <paramref name="launchFile"/>. Asks first, in one question, when
+    /// the launch file or any loaded project's code came from outside this computer and hasn't been allowed, as F5 and an
+    /// add-in's launch ask about a project's code (#1121). A launch file names the program it starts, and that program is
+    /// usually a backend running the loaded project's code, so both are asked about (#6987).
     /// </summary>
-    Task<bool> MayRunFileAsync(string path);
+    Task<bool> MayStartExternalSessionAsync(string launchFile);
 
     /// <summary>
     /// The files HexIDE is asking whether to run, while the question is up (#1121). A start that asked starts nothing
