@@ -345,17 +345,207 @@ public class FormControlsTests
             """).Should().Equal("2", "2");
     }
 
-    [AvaloniaFact]
-    public void For_Each_over_a_single_control_reports_the_supported_collections()
+    private const string WalkDesigner = """
+        VERSION 5.00
+        Begin VB.Form Form1
+           Begin VB.Frame Frame1
+              TabIndex = 0
+              Begin VB.CheckBox Check1
+                 TabIndex = 1
+              End
+           End
+           Begin VB.TextBox Text1
+              TabIndex = 2
+           End
+        End
+        Attribute VB_Name = "Form1"
+
+        """;
+
+    private const string WalkObjects = """
+           Begin VB.Timer Timer1
+              Left = 120
+           End
+           Begin MSComctlLib.Toolbar Toolbar1
+              Height = 660
+              Width = 1200
+              TabIndex = 3
+           End
+        """;
+
+    private static List<string> WalkObject(string target, string moduleCode) =>
+        Printed($"Dim font As New StdFont\nWalk {target}",
+            WalkDesigner.Replace("Begin VB.Form Form1", "Begin VB.Form Form1\n" + WalkObjects), moduleCode);
+
+    // #7006, VB6 SP6 native and p-code: through an Object parameter, 438 in the only pass and 92 after Next.
+    [AvaloniaTheory]
+    [InlineData("Text1")]
+    [InlineData("Frame1")]
+    [InlineData("Timer1")]
+    [InlineData("Toolbar1")]
+    [InlineData("Screen")]
+    [InlineData("App")]
+    [InlineData("font")]
+    public void For_Each_over_an_object_without_an_enumerator_resumes_into_the_body(string target)
     {
-        var (_, errors) = Run("""
-            Dim c As Object
-            For Each c In Command1
-            Next
+        WalkObject(target, """
+            Public Sub Walk(ByVal target As Object)
+                Dim item As Object
+                On Error Resume Next
+                For Each item In target
+                    Debug.Print Err.Number & " " & Err.Description & " " & CStr(item Is Nothing)
+                Next
+                Debug.Print CStr(Err.Number)
+            End Sub
+            """).Should().Equal("438 Object doesn't support this property or method True", "92");
+    }
+
+    // #7006: On Error GoTo traps 438 before the body runs.
+    [AvaloniaTheory]
+    [InlineData("Text1")]
+    [InlineData("Frame1")]
+    [InlineData("Timer1")]
+    [InlineData("Toolbar1")]
+    [InlineData("Screen")]
+    [InlineData("App")]
+    [InlineData("font")]
+    public void For_Each_over_an_object_without_an_enumerator_transfers_to_the_handler(string target)
+    {
+        WalkObject(target, """
+            Public Sub Walk(ByVal target As Object)
+                Dim item As Object
+                On Error GoTo handler
+                For Each item In target
+                    Debug.Print "body"
+                Next
+                Exit Sub
+            handler:
+                Debug.Print Err.Number & " " & Err.Description
+            End Sub
+            """).Should().Equal("438 Object doesn't support this property or method");
+    }
+
+    [AvaloniaFact]
+    public void For_Each_over_a_single_control_raises_438_without_a_handler()
+    {
+        // #7006: untrapped For Each over a TextBox.
+        var (printed, errors) = Run("Walk Text1", WalkDesigner, """
+            Public Sub Walk(ByVal target As Object)
+                Dim item As Object
+                For Each item In target
+                    Debug.Print "body"
+                Next
+            End Sub
             """);
 
-        errors.Should().ContainSingle().Which.Should().BeOfType<NotImplementedException>()
-            .Which.Message.Should().Be("For Each over this object is not supported yet: it walks arrays, a Collection, a control array, a form or its Controls, Forms, TabStrip Tabs, ImageList Images and a class's own enumerator.");
+        printed.Should().BeEmpty();
+        var error = errors.Should().ContainSingle().Which.Should().BeOfType<VBRunTimeException>().Which;
+        error.Error.ErrNo.Should().Be(438);
+        error.Error.Description.Should().Be("Object doesn't support this property or method");
+    }
+
+    [AvaloniaFact]
+    public void For_Each_over_a_TextBox_passed_as_Variant_sees_an_Empty_item()
+    {
+        // #7006: VB6 SP6, the Variant parameter and loop variable row.
+        Printed("Walk Text1", WalkDesigner, """
+            Public Sub Walk(ByVal target As Variant)
+                Dim item As Variant
+                On Error Resume Next
+                For Each item In target
+                    Debug.Print Err.Number & " " & VarType(item)
+                Next
+                Debug.Print CStr(Err.Number)
+            End Sub
+            """).Should().Equal("438 0", "92");
+    }
+
+    // #7006's one-line measurements: p-code and the IDE skip Next after the 438.
+    [AvaloniaTheory]
+    [InlineData("For Each item In target: Next", false)]
+    [InlineData("For Each item In target: Next: Debug.Print \"after\"", true)]
+    public void An_empty_one_line_For_Each_over_a_TextBox_keeps_438(string loop, bool printsAfter)
+    {
+        var printed = Printed("Walk Text1", WalkDesigner, $"""
+            Public Sub Walk(ByVal target As Object)
+                Dim item As Object
+                On Error Resume Next
+                {loop}
+                Debug.Print Err.Number & " " & TypeName(item)
+            End Sub
+            """);
+        printed.Should().Equal(printsAfter ? ["after", "438 Nothing"] : new[] { "438 Nothing" });
+    }
+
+    // #7006, p-code rows X1, X2 and E11. As in the probe, the body clears Err after logging it, so the 92 after Exit For
+    // and the 92 after Next are each that statement's own, and Err is 0 at the label because the body cleared it.
+    [AvaloniaTheory]
+    [InlineData("Exit For", "after statement 92", "after Next 92")]
+    [InlineData("GoTo done", "done 0", null)]
+    [InlineData("If item Is Nothing Then Exit For", "after statement 92", "after Next 92")]
+    public void A_failed_For_Each_traps_Exit_For_and_can_be_left_with_GoTo(string statement, string after, string? afterNext)
+    {
+        var printed = Printed("Walk Text1", WalkDesigner, $"""
+            Public Sub Walk(ByVal target As Object)
+                Dim item As Object
+                On Error Resume Next
+                For Each item In target
+                    Debug.Print "body " & Err.Number
+                    Err.Clear
+                    {statement}
+                    Debug.Print "after statement " & Err.Number
+                    Err.Clear
+                Next
+                Debug.Print "after Next " & Err.Number
+                Exit Sub
+            done:
+                Debug.Print "done " & Err.Number
+            End Sub
+            """);
+        printed.Should().Equal(afterNext is null ? ["body 438", after] : new[] { "body 438", after, afterNext });
+    }
+
+    [AvaloniaFact]
+    public void A_recursive_For_Each_walk_keeps_going_after_a_control()
+    {
+        // #7006, p-code row E12. The saved control order is Frame1, Check1, Text1.
+        Printed("Walk Me", WalkDesigner, """
+            Private seen As String
+
+            Public Sub Walk(ByVal target As Object)
+                Nested target
+                Debug.Print Trim$(seen)
+            End Sub
+
+            Private Sub Nested(ByVal target As Object)
+                Dim item As Object
+                On Error Resume Next
+                For Each item In target
+                    If item Is Nothing Then Exit For
+                    seen = seen & " " & item.Name & "(Err=" & Err.Number & ")"
+                    Err.Clear
+                    Nested item
+                Next
+            End Sub
+            """).Should().Equal("Frame1(Err=0) Check1(Err=92) Text1(Err=92)");
+    }
+
+    [AvaloniaFact]
+    public void For_Each_over_a_forms_Controls_passed_as_Object_visits_all_three_controls()
+    {
+        // #7006: the form's Controls collection is the positive control for the 438 rows.
+        Printed("Walk Me.Controls", WalkDesigner, """
+            Public Sub Walk(ByVal target As Object)
+                Dim item As Object
+                On Error GoTo handler
+                For Each item In target
+                    Debug.Print item.Name
+                Next
+                Exit Sub
+            handler:
+                Debug.Print Err.Number & " " & Err.Description
+            End Sub
+            """).Should().Equal("Frame1", "Check1", "Text1");
     }
 
     // ── Item ─────────────────────────────────────────────────────────────────────────────────────────────
