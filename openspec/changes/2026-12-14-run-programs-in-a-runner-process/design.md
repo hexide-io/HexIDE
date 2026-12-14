@@ -148,7 +148,7 @@ Read at `01e6fc9a1` (v0.10.0) unless a line says otherwise.
 | DAP responses: `stackTrace`, `scopes`, `variables`, `evaluate` and the rest | shows them in the debug views, as plain text |
 | DAP events: `initialized`, `stopped`, `continued`, `output`, `exited`, `terminated` | updates the run's state and the debug views. A `stopped` for an error shows the IDE's own error dialog, with the runner's text as plain text |
 | DAP reverse requests: `runInTerminal`, `startDebugging` | refused with an error; the IDE starts nothing for a runner |
-| `hexide/shellLaunched`: a process id and its start time | recorded in Core's `ShellLaunches` once the process exists and started after the run began, so `get_process_windows` can list its windows. The IDE launches nothing |
+| `hexide/shellLaunched`: a process id and its start time | recorded in Core's `ShellLaunches` once the process exists, started after the run began, and has the runner as its parent: the parent process id from the process's basic information or a Toolhelp snapshot on Windows, and its ppid on Linux and macOS. Otherwise a runner could claim any process the user started, and `get_process_windows`, and anything that captures by window handle, would treat its windows as the program's. So `get_process_windows` can list its windows. The IDE launches nothing |
 | replies to forwarded automation calls | returned to the automation client as data |
 | replies to the IDE's own `hexide/` requests | the run's start, the reset prompt's disabling, and a release on Stop: each changes only that run's state |
 

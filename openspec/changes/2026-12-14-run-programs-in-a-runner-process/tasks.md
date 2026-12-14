@@ -41,8 +41,10 @@
 - [ ] 4.6 The driver code (`IDE/HexIDE/Automation/`) moves to a library with no IDE dependency, which the runner loads.
 - [ ] 4.4 Snapshots in the runner, checked at 150% scaling; input through the runner's Avalonia input; held drags and
       lock-key overrides released on Stop and withdrawal.
-- [ ] 4.5 The runner launches the program's processes itself; `hexide/shellLaunched` is checked, then recorded in Core's
-      `ShellLaunches`; the region recorded in the runner.
+- [ ] 4.5 The runner launches the program's processes itself; `hexide/shellLaunched` is recorded in Core's `ShellLaunches`
+      only for a process whose parent is the runner (the parent process id on Windows, the ppid on Linux and macOS) and
+      which started after the run began, with a test that a process the runner didn't start is refused; the region
+      recorded in the runner.
 - [ ] 4.7 A test that a program form copying an IDE trust prompt is treated as a program window, and that no security
       prompt is shown by the runner.
 
