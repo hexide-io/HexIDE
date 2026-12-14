@@ -195,7 +195,6 @@ A mixed-group save SHALL refuse before any write, including a member's Save As i
 Measured in [oracle PR #4308](https://github.com/hexide-io/HexIDE/pull/4308): VB6 opens other extensions
 as code modules and refuses a trailing section in a `.vbg`. A separate mixed-workspace descriptor awaits #1206.
 
-
 #### Scenario: Saving a group whose startup is second
 - **GIVEN** projects A and B in order, with B as startup
 - **WHEN** the group is saved
@@ -413,6 +412,8 @@ forms SHALL use ASCII only.
 Invalid ANSI bytes SHALL keep the existing unreadable citation outcome and name the code page in the cause.
 A save SHALL refuse companion text the form's code page cannot represent. The ANSI rule is measured at
 1252 and 932 in [oracle PR #6794](https://github.com/hexide-io/HexIDE/pull/6794).
+A CR or LF SHALL put text outside ASCII in a record whatever its length, as it does ASCII, holding the code
+page's bytes with the line break, measured at 1252 and 932 in [oracle PR #7018](https://github.com/hexide-io/HexIDE/pull/7018).
 
 #### Scenario: Saving multi-line text
 - **WHEN** a multi-line TextBox holds non-empty encodable text within the supported range
@@ -420,14 +421,19 @@ A save SHALL refuse companion text the form's code page cannot represent. The AN
 - **AND** multiple records are laid out in control order
 
 #### Scenario: Saving single-line or empty text
-- **WHEN** a single-line TextBox holds encodable text within the supported range that has 131 or more bytes or contains an ASCII line break in otherwise ASCII text
+- **WHEN** a single-line TextBox holds encodable text within the supported range that has 131 or more bytes or contains a CR or LF
 - **THEN** the form writes a dollar-prefixed citation with a four-byte length
 - **WHEN** a single-line TextBox holds 130 or fewer bytes with neither CR nor LF, or a multi-line TextBox is empty
 - **THEN** the text is quoted in the form and produces no companion record
 
 #### Scenario: Round-tripping a line break in a single-line TextBox
-- **WHEN** a single-line TextBox loads ASCII text containing CR LF, LF alone, or CR alone from a dollar-prefixed companion record within the supported range
+- **WHEN** a single-line TextBox loads text containing CR LF, LF alone, or CR alone from a dollar-prefixed companion record within the supported range, in ASCII or in the form's ANSI code page
 - **THEN** saving writes the line break's original bytes in the companion record
+
+#### Scenario: A line break in text outside ASCII
+- **WHEN** a TextBox in a form read with an ANSI code page holds text outside ASCII with a CR or LF that the code page can represent
+- **THEN** the save writes a companion record of the code page's bytes, the line break included, whatever its length
+- **AND** loading that record reads the same text back, and a run reads it whole
 
 #### Scenario: Loading a form with an unreadable TextBox record at run time
 - **WHEN** a run loads a form whose TextBox cites a companion record HexIDE cannot decode
@@ -445,7 +451,7 @@ Saves SHALL use the single-line TextBox encoding for these strings.
 - **THEN** the property holds the decoded text. [Oracle PR #6699](https://github.com/hexide-io/HexIDE/pull/6699), [oracle PR #6747](https://github.com/hexide-io/HexIDE/pull/6747), [oracle PR #6794](https://github.com/hexide-io/HexIDE/pull/6794)
 
 #### Scenario: Round-tripping a cited line break
-- **WHEN** a supported property's dollar-prefixed record holds ASCII with CR LF, LF alone or CR alone
+- **WHEN** a supported property's dollar-prefixed record holds CR LF, LF alone or CR alone, with ASCII or with text in the form's ANSI code page ([oracle PR #7018](https://github.com/hexide-io/HexIDE/pull/7018))
 - **THEN** the property holds the decoded text, including the line break
 - **AND** the save writes a dollar-prefixed citation and a four-byte length followed by the original text bytes
 
@@ -499,7 +505,7 @@ project name for duplicate form names. Save As SHALL check after the path is cho
 protects the files until HexIDE writes these values as VB6 does, which the [measurements](../../../docs/vb6-fidelity-oracle/a-caption-tag-tooltiptext-or-combobox-text-in-the-frx.md) now describe. [#6687](https://github.com/hexide-io/HexIDE/issues/6687), [#6771](https://github.com/hexide-io/HexIDE/issues/6771)
 
 #### Scenario: A line break beyond the companion codec's range
-- **WHEN** a user saves a caption or TextBox text outside ASCII that contains a line break and would be written quoted
+- **WHEN** a user saves a caption or TextBox text outside ASCII that contains a line break in a form read as UTF-8 or byte for byte, which has no ANSI code page for a record, so the text would be written quoted
 - **THEN** the save refuses with the affected property's name and leaves the files untouched
 
 #### Scenario: A line break in a menu caption
