@@ -12,6 +12,7 @@ using Avalonia.VisualTree;
 using HexIDE.Runtime.Components;
 using HexIDE.Runtime.Components.InBox;
 using HexIDE.Runtime.Interpreter;
+using VTP = HexIDE.Runtime.Interpreter.Vb6Value.ValueTypePrimitive;
 
 namespace HexIDE.Runtime.BuiltinControls;
 
@@ -284,6 +285,22 @@ public sealed class VBToolbar : UserControl, ICSharpPropertyBag
     private static NotImplementedException UnmeasuredListBinding() =>
         new("Toolbar list binding value types or geometry are not implemented (#4407)");
 
+    internal static bool IsImageListMember(string name) =>
+        name.ToLowerInvariant() is "imagelist" or "hotimagelist" or "disabledimagelist";
+
+    internal static void CheckListLet(Vb6Value receiver, string member, Vb6Value value)
+    {
+        // #4407, oracle PR #7065: a Variant holding a scalar takes the error for its receiver's binding.
+        if (!value.HeldAsVariant || !IsImageListMember(member) || value.Type.IsArray || !value.Type.Type.Match(
+                _ => false, type => type is VTP.Byte or VTP.Integer or VTP.Long or VTP.Single or VTP.Double
+                    or VTP.Currency or VTP.Decimal or VTP.Boolean or VTP.EmptyVariant or VTP.Null or VTP.String))
+            return;
+        if (receiver is { HeldAsVariant: true, DeclaredAs: null } || string.Equals(receiver.DeclaredAs, "Object", StringComparison.OrdinalIgnoreCase))
+            throw new VBRunTimeException(VBStandardError.TypeMismatch);
+        if (receiver is { ReadFromControlSlot: true, DeclaredAs: null })
+            throw new VBRunTimeException(VBStandardError.ObjectRequired);
+    }
+
     private void BindImages(Vb6Value value)
     {
         if (value.Type == Vb6Value.ValueType.String) throw new VBRunTimeException(VBStandardError.TypeMismatch);
@@ -437,15 +454,15 @@ public sealed class VBToolbar : UserControl, ICSharpPropertyBag
                 var alternate = value.Value as VBImageList;
                 if (alternate is not null)
                 {
-                    var cleared = alternate.Images.Count == 0 && alternate.ImageWidth == 0 && alternate.ImageHeight == 0;
-                    if (alternate.Images.Count != 0 && ImageList is not null &&
-                        (alternate.ImageWidth != ImageList.ImageWidth || alternate.ImageHeight != ImageList.ImageHeight))
-                        throw ToolbarItems.Error(380);
-                    if ((!cleared && (alternate.ImageWidth != 16 || alternate.ImageHeight != 16)) ||
-                        ImageList is not { ImageWidth: 16, ImageHeight: 16 } &&
-                        !(ImageList is null && alternate.Images.Count != 0))
-                        throw UnmeasuredListBinding();
-                    if (alternate.Images.Count == 0) throw ToolbarItems.Error(380);
+                    // #4407, oracle PR #7065: with a normal list, emptiness and unequal dimensions both raise 380.
+                    if (ImageList is null)
+                    {
+                        if (alternate.Images.Count == 0) throw ToolbarItems.Error(35613);
+                        if (alternate.ImageWidth != 16 || alternate.ImageHeight != 16) throw UnmeasuredListBinding();
+                    }
+                    else if (alternate.Images.Count == 0 || alternate.ImageWidth != ImageList.ImageWidth ||
+                             alternate.ImageHeight != ImageList.ImageHeight)
+                        throw new VBRunTimeException(new VBStandardError(380, "ImageList Image sizes must be the same"));
                 }
                 if (name.Equals("hotimagelist", StringComparison.OrdinalIgnoreCase)) HotImageList = alternate;
                 else DisabledImageList = alternate;
