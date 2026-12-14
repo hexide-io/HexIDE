@@ -594,6 +594,7 @@ cp_ControlType
 
 cp_ControlIdentifier
 	: ambiguousIdentifier
+	| graphicsKeywordName
 	;
 
 // block ----------------------------------
