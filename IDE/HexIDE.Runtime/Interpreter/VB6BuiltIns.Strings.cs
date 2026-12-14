@@ -174,6 +174,7 @@ public partial class VB6BuiltIns
         if (a[0].IsOddByteString) return new Vb6Value((long)a[0].StringBytes().Length);
         if (a is IntrinsicArgumentValues { FixedStringByteLength: { } bytes }) return new Vb6Value(bytes);
         if (a is IntrinsicArgumentValues { LenVariableSize: { } size }) return new Vb6Value(size);
+        if (a[0].Value is VbUdt udt && udt.ScalarAliasByteLength() is { } aliasSize) return new Vb6Value(aliasSize);
         if (a[0].Type == Vb6Value.ValueType.UserDefinedType)
             throw new NotImplementedException("LenB of a user-defined type is not implemented: it is the Type's size in memory, "
                 + "padded, which HexIDE does not lay out (#1510).");

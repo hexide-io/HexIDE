@@ -412,9 +412,12 @@ Now **Deferred**, with the real work named. None needs a bound AST; each is unim
   array index groups; Integer/String fields with arguments report "Expected array" and the measured indexed Object/Variant
   cases raise 13, 91, 438, 451 or 344. An indexed Let through an As Object field holding a Collection
   reads Item first, so index 1 on an empty Collection raises 5 ([#5977](https://github.com/hexide-io/HexIDE/issues/5977)).
-  Lets with arguments on other scalar Type fields or unmeasured Variant-held kinds, scalar-alias array fields, Get/Put with an array already held
-  in a Variant Type field, and Get into locked dynamic Type arrays or array fields remain unmeasured and
-  explicitly refused (#4925). ByVal UDT parameters are refused when a call
+  The [2026-12-14 measurements for #4925](https://github.com/hexide-io/HexIDE/issues/4925) extend this to the measured
+  scalar and nested Type field arguments, further indexed Variant Lets and fixed or dynamic stdole alias array fields.
+  Variant fields read and write their tagged array records, and Put refuses Types with the measured alias fields as
+  object references. Get into an alias array field, other scalar alias array declarations and unmeasured indexed Lets
+  remain refused. Indexed reads of a Variant holding StdFont still differ from VB6. Get into locked dynamic Type arrays or
+  array fields remains unmeasured and explicitly refused (#4925). ByVal UDT parameters are refused when a call
   binds them ([#4673’s measurements](https://github.com/hexide-io/HexIDE/issues/4673)); VB6 refuses the build, so one in a
   procedure that is never called goes uncaught here.
   UDT-to-Variant assignments remain a divergence from the compile refusals measured for #178.

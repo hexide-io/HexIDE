@@ -127,16 +127,6 @@ public class UdtRecordFileTests : BaseVBTestFixture, IDisposable
         File.ReadAllBytes(path).Should().BeEmpty();
     }
 
-    [Theory]
-    [InlineData(false)]
-    [InlineData(true)]
-    public async Task Array_held_in_a_Variant_field_keeps_the_unmeasured_record_refusal(bool read)
-    {
-        var path = Path.Combine(dir, "variant-array.dat");
-        var run = () => Execute($"Dim u As T3\nu.v = Array(1, 2)\nOpen \"{path}\" For Binary As #1\n{(read ? "Get" : "Put")} #1, 1, u");
-        (await run.Should().ThrowAsync<NotImplementedException>()).Which.Message.Should().EndWith("(#4925)");
-    }
-
     // No locked-target measurement accompanies #4925: keep these edges refused rather than inventing a result.
     [Theory]
     [InlineData(false)]

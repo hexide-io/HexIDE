@@ -6278,6 +6278,16 @@ public partial class StatementExecutor : VB6Visitor<Task<ControlFlow>>, Debuggin
                         await interpreter.LetDefaultMember(target, callArgs, value, ctx, stmtFrames, expressionExecutor);
                         return;
                     }
+                    if (last && group == 0 && i == members.Length - 1 && bag.IsVariantField(fieldName)
+                        && target.Value is VbObject obj
+                        && (obj.ClassDef.PrePass.DefaultMember is not { } defaultMember
+                            || defaultMember.Kind == PrePass.DefaultMemberKind.Property
+                            && obj.ClassDef.PrePass.Properties.GetValueOrDefault(defaultMember.Name)?.Let is not null))
+                    {
+                        await interpreter.LetDefaultMember(target, await expressionExecutor.ResolveCallArgs(groups[group]),
+                            value, ctx, stmtFrames, expressionExecutor);
+                        return;
+                    }
                     var args = await expressionExecutor.EvaluateCallArgs(groups[group]);
                     if (!last || i != members.Length - 1)
                     {
@@ -6303,18 +6313,43 @@ public partial class StatementExecutor : VB6Visitor<Task<ControlFlow>>, Debuggin
                         throw new VBRunTimeException(ctx, VBStandardError.ObjectDoesntSupportThisPropertyOrMethod);
                     if (target.HasFixedType)
                     {
-                        if (target.Type == Vb6Value.ValueType.Integer || target.Type == Vb6Value.ValueType.String)
+                        if (target.Type == Vb6Value.ValueType.Integer || target.Type == Vb6Value.ValueType.String
+                            || group == 0 && (target.Type == Vb6Value.ValueType.Long || target.Type == Vb6Value.ValueType.Double
+                                || target.Type == Vb6Value.ValueType.Byte || target.Type == Vb6Value.ValueType.Boolean
+                                || target.Type == Vb6Value.ValueType.Currency || target.Type == Vb6Value.ValueType.Date
+                                || target.Type == Vb6Value.ValueType.Single))
                             throw new VBCompileErrorException("Expected array");
                         throw new NotImplementedException("Arguments on this scalar Type field are unmeasured (#4925)");
                     }
+                    if (group == 0 && target.Value is VbUdt && !bag.IsVariantField(fieldName))
+                        throw new VBCompileErrorException("Expected array");
                     if (target.Type == Vb6Value.ValueType.EmptyVariant || target.Type == Vb6Value.ValueType.String)
                         throw new VBRunTimeException(ctx, VBStandardError.TypeMismatch);
+                    if (group == 0 && bag.IsVariantField(fieldName))
+                    {
+                        if (target.Value is ControlFont)
+                            throw new VBRunTimeException(ctx, VBStandardError.WrongNumberOfArgumentsOrInvalidPropertyAssignment);
+                        if (target.Type == Vb6Value.ValueType.Object && target.Value is null)
+                            throw new VBRunTimeException(ctx, VBStandardError.ObjectVariableOrWithBlockVariableNotSet);
+                        if (target.Type == Vb6Value.ValueType.Long || target.Type == Vb6Value.ValueType.Double
+                            || target.Type == Vb6Value.ValueType.Boolean || target.Type == Vb6Value.ValueType.Date
+                            || target.Type == Vb6Value.ValueType.Null || target.Type == Vb6Value.ValueType.Error
+                            || target.Type == Vb6Value.ValueType.Currency || target.Type == Vb6Value.ValueType.Decimal)
+                            throw new VBRunTimeException(ctx, VBStandardError.TypeMismatch);
+                    }
                     throw new NotImplementedException("Let with arguments on this Type field value is unmeasured (#4925)");
                 }
                 current = target;
             }
             else if (i == members.Length - 1)
             {
+                if (member.iCS_S_ProcedureOrArrayCall() is { } call && ExpressionExecutor.ParenGroups(call) is [null])
+                {
+                    if (bag.DeclaredTypeOf(fieldName) == Vb6Value.ValueType.Integer)
+                        throw new VBCompileErrorException("Expected array");
+                    if (bag.IsVariantField(fieldName) && field.Value is VBArray)
+                        throw new VBRunTimeException(ctx, VBStandardError.SubscriptOutOfRange);
+                }
                 if (field.Value is VBArray array)
                 {
                     if (!array.IsDynamic)

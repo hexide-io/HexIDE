@@ -261,17 +261,21 @@ internal static class VbRecordFormat
         udt.RefuseUnmeasuredLongLongLayout();
         foreach (var (name, value) in udt.EnumerateFields())
         {
+            if (udt.ScalarAliasFields?.ContainsKey(name) == true)
+                throw new VBCompileErrorException(ObjectRefused);
             // #4925: dynamic fields carry their descriptor even in Binary files.
-            if (value.Value is VBArray array)
-            {
-                if (udt.IsVariantField(name))
-                    throw new NotImplementedException("Get/Put with an array held in a Variant Type field is unmeasured (#4925)");
+            if (value.Value is VBArray array && !udt.IsVariantField(name))
                 WriteArray(w, array, descriptor: array.IsDynamic);
-            }
             else if (value.Value is VbUdt nested)
                 WriteUdt(w, nested);
             else if (udt.IsVariantField(name))
-                WriteVariant(w, value);
+            {
+                try { WriteVariant(w, value); }
+                catch (RecordObjectInVariant) when (value.Value is VBArray)
+                {
+                    throw new NotImplementedException("Put of object elements in an array held in a Variant Type field is unmeasured (#4925)");
+                }
+            }
             else if (udt.DeclaredTypeOf(name) is { } type)
                 WriteTyped(w, value, type, prefixed: udt.FixedStringWidthOf(name) is null);
             else
@@ -514,10 +518,10 @@ internal static class VbRecordFormat
         {
             try
             {
-                if (current.Value is VBArray array)
+                if (current.Value is VBArray array && !udt.IsVariantField(name))
                 {
-                    if (udt.IsVariantField(name))
-                        throw new NotImplementedException("Get/Put with an array held in a Variant Type field is unmeasured (#4925)");
+                    if (udt.ScalarAliasFields?.ContainsKey(name) == true)
+                        throw new NotImplementedException("Get into a stdole alias array field is unmeasured (#4925)");
                     if (array.IsDynamic)
                     {
                         if (array.IsLocked)
@@ -531,7 +535,12 @@ internal static class VbRecordFormat
                 else if (current.Value is VbUdt nested)
                     ReadUdtInto(source, nested);
                 else if (udt.IsVariantField(name))
+                {
+                    if (current.Value is VBArray held && (held.IsLocked || held.EnumerateElements().Any(element =>
+                            element.Value is VBArray or VbUdt or VbObject or VbCollection or BasicInterpreter.LibraryObject or StatusBarPanel)))
+                        throw new NotImplementedException("Get replacing a locked or reference-holding array in a Variant Type field is unmeasured (#4925)");
                     udt.TrySet(name, ReadVariant(source));
+                }
                 else if (udt.DeclaredTypeOf(name) is { } type)
                     udt.TrySet(name, ReadTyped(source, type, prefixed: udt.FixedStringWidthOf(name) is null,
                         unprefixedLength: udt.FixedStringWidthOf(name) ?? 0));

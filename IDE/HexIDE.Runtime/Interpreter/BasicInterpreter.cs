@@ -625,6 +625,7 @@ public partial class BasicInterpreter : IAntlrErrorListener<IToken>, IAntlrError
         var autoNewFields = new Dictionary<string, AutoNew>(StringComparer.OrdinalIgnoreCase);
         var objectFields = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
         HashSet<string>? builtinObjectFields = null;
+        Dictionary<string, VB6InBoxTypes.InBoxType>? scalarAliasFields = null;
         var fixedStringWidths = new Dictionary<string, int>(StringComparer.OrdinalIgnoreCase);
         foreach (var f in def.Fields)
         {
@@ -657,12 +658,22 @@ public partial class BasicInterpreter : IAntlrErrorListener<IToken>, IAntlrError
                 }
                 else
                 {
-                    if (f.UdtTypeName is { } alias && !Enums.ContainsKey(alias)
-                        && IsObjectTypeWithoutClass(alias.Contains('.') ? alias[..alias.LastIndexOf('.')] : null,
-                            alias[(alias.LastIndexOf('.') + 1)..], out var aliasScalar) && aliasScalar is not null)
-                        throw new NotImplementedException($"Array field '{f.Name}' has an unsupported element type (#4925)");
-                    var elementType = f.ScalarType ?? (f.UdtTypeName is { } enumType && Enums.ContainsKey(enumType)
-                        ? Vb6Value.ValueType.Long : throw new VBCompileErrorException("User-defined type not defined: " + f.UdtTypeName));
+                    var elementType = f.ScalarType;
+                    if (f.UdtTypeName is { } alias && !Enums.ContainsKey(alias))
+                    {
+                        var dot = alias.LastIndexOf('.');
+                        var qualifier = dot < 0 ? null : alias[..dot];
+                        var name = alias[(dot + 1)..];
+                        if (IsObjectTypeWithoutClass(qualifier, name, out var aliasScalar) && aliasScalar is not null)
+                        {
+                            var measuredAlias = MeasuredUdtAlias(qualifier, name)
+                                ?? throw new NotImplementedException($"Array field '{f.Name}' has an unsupported element type (#4925)");
+                            (scalarAliasFields ??= new(StringComparer.OrdinalIgnoreCase)).Add(f.Name, measuredAlias);
+                            elementType = aliasScalar;
+                        }
+                    }
+                    elementType ??= f.UdtTypeName is { } enumType && Enums.ContainsKey(enumType)
+                        ? Vb6Value.ValueType.Long : throw new VBCompileErrorException("User-defined type not defined: " + f.UdtTypeName);
                     var arrayType = new Vb6Value.ValueType(elementType, true);
                     fields[f.Name] = bounds is null ? new Vb6Value(arrayType) : new Vb6Value(arrayType, bounds);
                     if (fixedWidth is { } width)
@@ -705,6 +716,8 @@ public partial class BasicInterpreter : IAntlrErrorListener<IToken>, IAntlrError
                     {
                         typedFields[f.Name] = scalarAlias;
                         fields[f.Name] = new Vb6Value(scalarAlias);
+                        if (MeasuredUdtAlias(qualifier, name) is { } measuredAlias)
+                            (scalarAliasFields ??= new(StringComparer.OrdinalIgnoreCase)).Add(f.Name, measuredAlias);
                         continue;
                     }
                     // Only these scalar object fields were measured in #3924 (native and p-code).
@@ -748,9 +761,16 @@ public partial class BasicInterpreter : IAntlrErrorListener<IToken>, IAntlrError
         return new VbUdt(typeName, fields, typedFields, variantFields, autoNewFields, objectFields, fixedStringWidths)
         {
             BuiltinObjectFields = builtinObjectFields,
+            ScalarAliasFields = scalarAliasFields,
             IsPrivate = def.IsPrivate,
         };
     }
+
+    // #4925's 2026-12-14 rows measured arrays and lengths for these stdole scalar aliases.
+    private static VB6InBoxTypes.InBoxType? MeasuredUdtAlias(string? qualifier, string name) =>
+        VB6InBoxTypes.TryResolve(qualifier, name, out var alias) && alias.Library.Equals("stdole", StringComparison.OrdinalIgnoreCase)
+            && alias.Name is "OLE_COLOR" or "OLE_HANDLE" or "OLE_XPOS_CONTAINER" or "OLE_OPTEXCLUSIVE" or "FONTNAME" or "FONTSIZE"
+            ? alias : null;
 
     private bool IsUdtObjectArrayType(string typeName)
     {

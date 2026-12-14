@@ -66,6 +66,7 @@ public sealed class VbUdt
     private readonly IReadOnlyDictionary<string, string> objectFields;
 
     internal IReadOnlySet<string>? BuiltinObjectFields { get; init; }
+    internal IReadOnlyDictionary<string, VB6InBoxTypes.InBoxType>? ScalarAliasFields { get; init; }
     internal bool IsPrivate { get; init; }
 
     public VbUdt(string typeName, Dictionary<string, Vb6Value> fields)
@@ -154,18 +155,38 @@ public sealed class VbUdt
         long size = 0;
         foreach (var (name, value) in fields)
         {
+            var isAlias = ScalarAliasFields?.ContainsKey(name) == true;
             if (IsVariantField(name)) size += 16;
             else if (value.Value is VBArray array)
             {
                 if (array.IsDynamic) size += 4;
                 else
                     foreach (var element in array.EnumerateElements())
-                        size += FieldLength(element, array.ElementType, array.FixedStringWidth);
+                        size += isAlias ? 4 : FieldLength(element, array.ElementType, array.FixedStringWidth);
             }
-            else if (IsObjectField(name) || autoNewFields.ContainsKey(name)) size += 4;
+            else if (isAlias || IsObjectField(name) || autoNewFields.ContainsKey(name)) size += 4;
             else size += FieldLength(value, DeclaredTypeOf(name), FixedStringWidthOf(name));
         }
         return size;
+    }
+
+    // #4925 measured LenB for records with a fixed array and scalar of the same stdole alias.
+    // Their elements have the same in-memory width, so there is no padding between fields.
+    internal long? ScalarAliasByteLength()
+    {
+        if (ScalarAliasFields is not { Count: > 0 } aliases || aliases.Count != fields.Count)
+            return null;
+        var alias = aliases.Values.First();
+        if (aliases.Values.Any(field => field != alias))
+            return null;
+        long count = 0;
+        foreach (var value in fields.Values)
+        {
+            if (value.Value is VBArray { IsDynamic: true })
+                return null;
+            count += value.Value is VBArray array ? array.EnumerateElements().LongCount() : 1;
+        }
+        return count * FieldLength(default, alias.Scalar, null);
     }
 
     private static long FieldLength(Vb6Value value, Vb6Value.ValueType? declared, int? fixedWidth)
@@ -211,6 +232,7 @@ public sealed class VbUdt
         {
             LsetBytes = LsetBytes is null ? null : (byte[])LsetBytes.Clone(),
             BuiltinObjectFields = BuiltinObjectFields,
+            ScalarAliasFields = ScalarAliasFields,
             IsPrivate = IsPrivate,
         };
     }
