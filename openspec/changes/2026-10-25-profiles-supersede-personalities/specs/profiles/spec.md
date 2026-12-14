@@ -5,6 +5,13 @@ retired personality concept without changing project compatibility or interprete
 
 ## ADDED Requirements
 
+### Requirement: A profile carries declarative data only
+A profile MUST NOT supply code, markup, new localization keys or executable callbacks.
+
+#### Scenario: A manifest names something executable
+- **WHEN** a profile manifest declares an assembly, AXAML, a script or an executable hook
+- **THEN** validation refuses the declaration without returning a snapshot
+
 ### Requirement: A profile can set menu and toolbar visibility by host-owned id
 A profile MAY set visibility through Boolean maps keyed by host-owned ids. `menuVisibility` SHALL
 key entries by published menu placement id. `toolbarVisibility` SHALL key entries by band id or published
