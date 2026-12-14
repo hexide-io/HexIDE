@@ -646,18 +646,22 @@ public partial class ExpressionExecutor : VB6Visitor<Task<object?>>
         if (call.iCS_S_ProcedureOrArrayCall() is { } indexed)
             return LenArrayElementType(env, indexed);
 
-        if (call.iCS_S_MembersCall() is not { } membersCall || membersCall.dictionaryCallStmt() is not null
-            || membersCall.iCS_S_VariableOrProcedureCall() is not { } lead
-            || lead.typeHint() is not null || lead.dictionaryCallStmt() is not null)
+        if (call.iCS_S_MembersCall() is not { } membersCall || membersCall.dictionaryCallStmt() is not null)
             return null;
         var members = membersCall.iCS_S_MemberCall();
+        if (membersCall.iCS_S_VariableOrProcedureCall() is not { } lead)
+            return membersCall.iCS_S_ProcedureOrArrayCall() is null && membersCall.iCS_S_DictionaryCall() is null
+                && withTargets.TryPeek(out var target) && target.Value is VbUdt
+                ? TryGetUdtField(target, members)?.DeclaredType : null;
+        if (lead.typeHint() is not null || lead.dictionaryCallStmt() is not null)
+            return null;
         var leadName = lead.ambiguousIdentifier().CachedText();
         if (env.TryGetVariableLocation(leadName, out var receiver))
         {
+            if (TryGetArgField(operand) is { } field)
+                return field.DeclaredType;
             if (members is not [var member])
                 return null;
-            if (TryGetArgField(operand) is { } field)
-                return field.Bag.DeclaredTypeOf(field.Name);
             if (member.iCS_S_VariableOrProcedureCall() is { } fieldName && fieldName.typeHint() is null
                 && fieldName.dictionaryCallStmt() is null && !env.VariantParameters.Contains(leadName)
                 && state.DeclaredClassOf(receiver) is { } className && interpreter.ProjectClassFor(className) is { } classModule
@@ -665,10 +669,20 @@ public partial class ExpressionExecutor : VB6Visitor<Task<object?>>
                 && ReferenceEquals(instance.ClassDef, classModule))
             {
                 var name = fieldName.ambiguousIdentifier().CachedText();
-                if (classModule.PrePass.PublicVariables.Contains(name)
+                var fieldType = classModule.PrePass.PublicVariables.Contains(name)
                     && instance.InstanceEnv.TryGetOwnVariableLocation(name, out var fieldSlot)
-                    && state.DeclaredTypeOf(fieldSlot) == Vb6Value.ValueType.Long)
+                    ? state.DeclaredTypeOf(fieldSlot) : null;
+                var getterType = classModule.PrePass.Properties.TryGetValue(name, out var property)
+                    && property.Get is { IsPrivate: false, IsFriend: false, ReturnsVariant: false, ReturnsObject: false } getter
+                    ? getter.ReturnType : (Vb6Value.ValueType?)null;
+                // A public field or Property Get of any numeric type, Boolean, Currency and Date included, is never a
+                // variable to Len (VB6 SP6, native and p-code: #6947's rows in oracle PR #6982, and every other type's
+                // in #7031's 2026-12-14 measurement). A String or Variant member keeps its text's length. An Integer
+                // Property Get is reasoned from the rest, all of which refuse. LongLong is VBA 7's and unmeasured.
+                if (IsLenNumericType(fieldType) || IsLenNumericType(getterType))
                     throw new VBCompileErrorException("Variable required - can't assign to this expression");
+                if (fieldType == Vb6Value.ValueType.LongLong || getterType == Vb6Value.ValueType.LongLong)
+                    throw new NotImplementedException("Len of a LongLong class member is unmeasured (#7031)");
             }
             return null;
         }
@@ -699,6 +713,11 @@ public partial class ExpressionExecutor : VB6Visitor<Task<object?>>
             return state.DeclaredTypeOf(qualifiedSlot);
         return null;
     }
+
+    private static bool IsLenNumericType(Vb6Value.ValueType? type) => type == Vb6Value.ValueType.Byte
+        || type == Vb6Value.ValueType.Integer || type == Vb6Value.ValueType.Long || type == Vb6Value.ValueType.Single
+        || type == Vb6Value.ValueType.Double || type == Vb6Value.ValueType.Currency || type == Vb6Value.ValueType.Date
+        || type == Vb6Value.ValueType.Boolean;
 
     private Vb6Value.ValueType? LenArrayElementType(ExecutionEnvironment scope, VB6Parser.ICS_S_ProcedureOrArrayCallContext indexed)
     {
@@ -928,8 +947,11 @@ public partial class ExpressionExecutor : VB6Visitor<Task<object?>>
             || membersCall.dictionaryCallStmt() != null
             || !env.TryGetVariableLocation(lead.ambiguousIdentifier().CachedText(), out var loc))
             return null;
-        var current = interpreter.ExecutionContext.State[loc];
-        var chain = membersCall.iCS_S_MemberCall();
+        return TryGetUdtField(interpreter.ExecutionContext.State[loc], membersCall.iCS_S_MemberCall());
+    }
+
+    private static UdtFieldRef? TryGetUdtField(Vb6Value current, VB6Parser.ICS_S_MemberCallContext[] chain)
+    {
         for (int i = 0; i < chain.Length; i++)
         {
             var member = chain[i];
@@ -2349,11 +2371,16 @@ public partial class ExpressionExecutor : VB6Visitor<Task<object?>>
                 if (await interpreter.ReadVariable(m.ModuleEnv, memberName) is (true, var fromModule))
                     return await ThenTheRest(fromModule);
             }
-            if (member.iCS_S_ProcedureOrArrayCall() is { } projectCall
+            // #6952 measured `Project1.Fn0` as a call to a Function with no arguments.
+            var projectCall = member.iCS_S_ProcedureOrArrayCall();
+            var bareCall = member.iCS_S_VariableOrProcedureCall();
+            if ((projectCall is not null || (bareCall is not null && bareCall.dictionaryCallStmt() is null))
                 && interpreter.TryResolveProcedure(memberName, currentModule, out var owner, out var function)
-                && function.IsFunction)
+                && function.IsFunction
+                && (projectCall is not null || (function.Declaration is VB6Parser.FunctionStmtContext
+                    && function.Parameters.All(p => p.Optional || p.ParamArray))))
             {
-                if (projectCall.typeHint() is { } hint)
+                if ((projectCall?.typeHint() ?? bareCall?.typeHint()) is { } hint)
                     RefuseMismatchedCharacter(function, hint);
                 var args = await ResolveCallArgs(argsCtx);
                 if (await interpreter.RunNamed(owner, function, args, env, stmtFrames) is { } result)

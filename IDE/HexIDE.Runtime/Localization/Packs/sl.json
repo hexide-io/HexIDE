@@ -121,6 +121,7 @@
     "Str.MakeProject.Browser": "Gradnja programa v brskalniku ni na voljo. Uporabite namizno različico HexIDE.",
     "Str.MakeProject.UnsupportedPlatform": "Gradnja programa v tem operacijskem sistemu ni podprta. Uporabite HexIDE v Windows, macOS ali Linux.",
     "Str.MakeProject.RuntimeNotFound": "Za gradnjo programa najprej zgradite samostojno izvajalno okolje. HexIDE je iskal v {0} in ni našel {1}. Razdelek »Making a program« v README pojasnjuje postopek.",
+    "Str.MakeProject.ProgramIsArchive": "Programa {0} ni mogoče zgraditi: projekt programa se shrani poleg programa s pripono .dll, ime tega programa pa se konča z .dll. Izberite ime z drugo pripono, na primer .exe.",
     "Str.MakeProject.Failed": "Program ni bil zgrajen. Prišlo je do napake:\n{0}",
     "Str.ProjectLoad.ModuleFailed": "Modula {0} ni bilo mogoče naložiti: {1}",
     "Str.ProjectLoad.NotARegularFile": "{0} ni bil odprt, ker ni navadna datoteka: gre za napravo, cev ali podoben objekt.",

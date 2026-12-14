@@ -137,6 +137,7 @@
     "Str.MakeProject.Browser": "יצירת תוכנית אינה זמינה בדפדפן. יש להשתמש בגרסת שולחן העבודה של HexIDE.",
     "Str.MakeProject.UnsupportedPlatform": "יצירת תוכנית אינה נתמכת במערכת הפעלה זו. יש להשתמש ב-HexIDE ב-Windows, ב-macOS או ב-Linux.",
     "Str.MakeProject.RuntimeNotFound": "כדי ליצור תוכנית, יש לבנות תחילה את סביבת הריצה העצמאית. ב-{0} לא נמצאו: {1}. הסעיף \"Making a program\" בקובץ README מסביר כיצד.",
+    "Str.MakeProject.ProgramIsArchive": "לא ניתן ליצור את {0}: הפרויקט של תוכנית נשמר לצדה עם הסיומת .dll, ושמה של תוכנית זו מסתיים ב־.dll. יש לבחור שם עם סיומת אחרת, כגון .exe.",
     "Str.MakeProject.Failed": "התוכנית לא נוצרה. אירעה שגיאה:\n{0}",
     "Str.PropDesc.ImageWidth": "רוחב התמונות.",
     "Str.PropDesc.ImageHeight": "גובה התמונות.",

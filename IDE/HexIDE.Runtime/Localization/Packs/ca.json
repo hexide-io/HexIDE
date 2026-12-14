@@ -121,6 +121,7 @@
     "Str.MakeProject.Browser": "La generació de programes no està disponible en un navegador. Utilitzeu la versió d'escriptori d'HexIDE.",
     "Str.MakeProject.UnsupportedPlatform": "La generació de programes no està admesa en aquest sistema operatiu. Utilitzeu HexIDE al Windows, macOS o Linux.",
     "Str.MakeProject.RuntimeNotFound": "Per generar un programa, compileu primer l'entorn d'execució autònom. HexIDE ha cercat a {0} i no hi ha trobat {1}. L'apartat «Making a program» del README explica com fer-ho.",
+    "Str.MakeProject.ProgramIsArchive": "No es pot generar {0}: el projecte del programa es desa al seu costat amb l'extensió .dll, i el nom del programa ja acaba en .dll. Trieu un nom amb una altra extensió, com ara .exe.",
     "Str.MakeProject.Failed": "No s'ha generat el programa. S'ha produït un error:\n{0}",
     "Str.ProjectLoad.ModuleFailed": "No s'ha pogut carregar el mòdul {0}: {1}",
     "Str.ProjectLoad.NotARegularFile": "No s'ha obert {0} perquè no és un fitxer ordinari: és un dispositiu, una canonada o similar.",

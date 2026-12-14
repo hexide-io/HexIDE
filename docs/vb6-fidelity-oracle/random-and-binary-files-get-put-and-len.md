@@ -200,3 +200,49 @@ raising 13.
   file is not checked; a `Get` of a String in a Binary file reads as many bytes as the String has characters, which is
   the same in code page 1252 and not measured in a double-byte one.
 
+## A Get whose array descriptor claims more elements than the file holds (2026-12-14, #7047, `/make`, native and p-code, SP6)
+
+**The question.** A dynamic array's record starts with a descriptor: the rank, then each dimension's count and lower
+bound. A data file of a few bytes can claim any size there. What does VB6 do when the claim is larger than memory can
+hold, or larger than the record or file holds? #7047 asks, because HexIDE allocates whatever the descriptor says
+before it reads an element.
+
+**The probe.** VB6 SP6 (VB6.EXE 6.00.9782), `/make`, native code and p-code, in the oracle guest. One project per row,
+each opening a data file holding only the bytes below and doing the `Get` under `On Error Resume Next`. Each project
+logged, line by line:
+- `Err.Number` and `Err.Description` after the `Get`;
+- `Seek(1)` and `EOF(1)`;
+- `UBound` of the target under its own `On Error`, where 9 shows an array left unallocated.
+
+| Row | File, as opened | Bytes | Target |
+|---|---|---|---|
+| R1 | Random, `Len = 32` | `01 00 FF FF FF 7F 00 00 00 00`: one dimension of 2,147,483,647 elements | `Dim a() As Long`, `Get #1, 1, a` |
+| R2 | Random, `Len = 32` | `01 00 E8 03 00 00 00 00 00 00`: 1,000 elements, more than a 32-byte record holds | the same |
+| R3 | Binary | `0C 20 01 00 FF FF FF 7F 00 00 00 00`: a Variant holding a `Variant()` of 2,147,483,647 | `Dim v As Variant`, `Get #1, 1, v` |
+| R4 | Binary | `03 20 01 00 E8 03 00 00 00 00 00 00`: a Variant holding a `Long` array of 1,000, with no elements in the file | the same |
+
+**Both builds logged the same for every row.**
+
+| Row | After the `Get` | `Seek(1)` | `EOF(1)` | The target |
+|---|---|---|---|---|
+| R1 | **error 7, "Out of memory"** | 1 | True | `UBound` raises 9: still unallocated |
+| R2 | **error 59, "Bad record length"** | 1 | True | `UBound` is 999: allocated, though the `Get` failed |
+| R3 | **error 7, "Out of memory"** | 1 | False | `VarType` 0, Empty; `UBound` raises 13 |
+| R4 | no error | 4013 | True | `VarType` 8195, a `Long` array; `UBound` 999; `v(0)` 0 |
+
+**What the rows show.**
+- **VB6 bounds nothing by the file's length.** A claim it can't allocate fails as allocation fails, with 7, and leaves
+  the target as it was.
+- **In a Random file, a claim larger than the record is 59, raised after the array is allocated.** R2's array is left
+  allocated at the claimed size.
+- **In a Binary file, a claim larger than the file reads on past its end.** The missing elements come back as zero,
+  with no error, and the position moves past the end as if they had been read: 12 bytes of descriptor plus 4,000 of
+  elements put the next byte at 4013.
+- **R3's `EOF` is False where R1's is True,** though both left `Seek` at 1. Reasoned, not checked: a Random file of 10 bytes has no whole
+  32-byte record, so its first record is already past the end. A Binary file of 12 bytes still has its first byte.
+
+**Not measured:**
+- a claim that allocates but exhausts memory later;
+- a multi-dimensional claim;
+- a negative count;
+- the IDE's own run.

@@ -19,6 +19,10 @@ public class ProjectQualifiedMemberTests : BaseVBTestFixture
             Debug.Print n
             Fn = 100 + n
         End Function
+
+        Public Function Fn0() As Long
+            Fn0 = 7
+        End Function
         """;
 
     [Theory]
@@ -55,6 +59,33 @@ public class ProjectQualifiedMemberTests : BaseVBTestFixture
     {
         await RunMain("Project1.Module2.Value = 11\nDebug.Print Module2.Value");
         AssertDebugLog([new Vb6Value(11L)]);
+    }
+
+    // #6952 measurements on VB6 SP6, native and p-code: https://github.com/hexide-io/HexIDE/pull/6982
+    [Theory]
+    [InlineData("Project1.Value = 11", "Module2.Value", 11)]
+    [InlineData("Module2.Value = 12", "Project1.Value", 12)]
+    public async Task Project_name_alone_qualifies_a_public_module_variable(string assignment, string read, int result)
+    {
+        await RunMain($"{assignment}\nDebug.Print {read}");
+        AssertDebugLog([new Vb6Value((long)result)]);
+    }
+
+    [Theory]
+    [InlineData("Project1.Fn0")]
+    [InlineData("Project1.Module2.Fn0")]
+    public async Task Project_qualified_function_without_parentheses_returns_a_Long(string expression)
+    {
+        await RunMain($"Dim x As Variant\nx = {expression}\nDebug.Print x\nDebug.Print TypeName(x)");
+        AssertDebugLog([new Vb6Value(7L), new Vb6Value("Long")]);
+    }
+
+    [Fact]
+    public async Task Project_qualified_function_without_parentheses_can_be_an_operand()
+    {
+        await RunMain("Debug.Print Project1.Fn0 + 1");
+        Vb6Value.TryNumericToDouble(debug.Should().ContainSingle().Which, out var result).Should().BeTrue();
+        result.Should().Be(8);
     }
 
     [Fact]

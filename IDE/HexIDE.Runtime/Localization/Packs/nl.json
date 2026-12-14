@@ -137,6 +137,7 @@
     "Str.MakeProject.Browser": "Een programma maken is niet beschikbaar in een browser. Gebruik de desktopversie van HexIDE.",
     "Str.MakeProject.UnsupportedPlatform": "Een programma maken wordt niet ondersteund op dit besturingssysteem. Gebruik HexIDE op Windows, macOS of Linux.",
     "Str.MakeProject.RuntimeNotFound": "Bouw eerst de zelfstandige runtime om een programma te maken. HexIDE zocht in {0} en vond {1} niet. De sectie ‘Making a program’ in de README legt uit hoe.",
+    "Str.MakeProject.ProgramIsArchive": "{0} kan niet worden gemaakt: het project van een programma wordt naast het programma opgeslagen met de extensie .dll, en de naam van dit programma eindigt op .dll. Kies een naam met een andere extensie, zoals .exe.",
     "Str.MakeProject.Failed": "Het programma is niet gemaakt. Er is een fout opgetreden:\n{0}",
     "Str.PropDesc.ImageWidth": "De breedte van de afbeeldingen.",
     "Str.PropDesc.ImageHeight": "De hoogte van de afbeeldingen.",

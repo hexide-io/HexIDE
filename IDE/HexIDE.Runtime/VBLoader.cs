@@ -1442,6 +1442,9 @@ public class VBLoader
     // OLE Automation, the one in-box library a .vbp lists as a Reference: VBA, VBRUN and VB are implicit.
     private const string StdoleGuid = "00020430-0000-0000-C000-000000000046";
 
+    private static bool IsStdoleReference(VbReference reference) =>
+        string.Equals(reference.Guid.Trim('{', '}'), StdoleGuid, StringComparison.OrdinalIgnoreCase);
+
     /// <summary>
     /// Tell an interpreter what of its project a declaration may name (#822 review): the project's forms, which are
     /// types though only the running one is a module, and whether the project references a type library beyond the
@@ -1452,8 +1455,8 @@ public class VBLoader
         if (project is null)
             return;
         interpreter.ProjectFormNames = new HashSet<string>(project.Forms.Select(f => f.Name), StringComparer.OrdinalIgnoreCase);
-        interpreter.ReferencesOtherLibraries = project.References.Any(r =>
-            !string.Equals(r.Guid.Trim('{', '}'), StdoleGuid, StringComparison.OrdinalIgnoreCase));
+        interpreter.ReferencesOtherLibraries = project.References.Any(r => !IsStdoleReference(r));
+        interpreter.ReferencesStdole = !project.ReferencesRead || project.References.Any(IsStdoleReference);
     }
 
     /// <summary>

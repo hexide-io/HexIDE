@@ -16,6 +16,25 @@ public class LenTests : BaseVBTestFixture
         End Type
         """;
 
+    // VB6 SP6, native and p-code: https://github.com/hexide-io/HexIDE/pull/6982 (#6947).
+    private const string Types = """
+        Private Type TIn
+            X As Long
+        End Type
+        Private Type TOut
+            Inner As TIn
+        End Type
+        """;
+
+    private const string Class1 = """
+        Public I As Integer
+        Public N As Long
+
+        Public Property Get P() As Long
+            P = 123456
+        End Property
+        """;
+
     [Theory]
     [InlineData("Integer", "5", 2)]
     [InlineData("Long", "5", 4)]
@@ -106,12 +125,137 @@ public class LenTests : BaseVBTestFixture
         AssertDebugLog([new Vb6Value(1L)]);
     }
 
-    [Fact]
-    public async Task A_field_of_a_typed_class_requires_a_variable()
+    [Theory]
+    [InlineData("TIn", "X")]
+    [InlineData("TOut", "Inner.X")]
+    public async Task A_type_field_returns_its_declared_size(string type, string field)
     {
-        var act = async () => await RunClasses("Dim k As New Class1\nk.N = 9\nDebug.Print Len(k.N)\n",
-            ("Class1", "Public N As Long"));
+        await Run($"""
+            {Types}
+            Sub Main()
+                Dim t As {type}
+                t.{field} = 123456
+                Debug.Print Len(t.{field})
+            End Sub
+            Main
+            """);
+        AssertDebugLog([new Vb6Value(4L)]);
+    }
+
+    [Fact]
+    public async Task A_nested_field_of_a_module_level_type_returns_its_declared_size()
+    {
+        await Run($"""
+            {Types}
+            Private t As TOut
+            Sub Main()
+                t.Inner.X = 123456
+                Debug.Print Len(t.Inner.X)
+            End Sub
+            Main
+            """);
+        AssertDebugLog([new Vb6Value(4L)]);
+    }
+
+    [Theory]
+    [InlineData("TIn", "X")]
+    [InlineData("TOut", "Inner.X")]
+    public async Task A_with_relative_type_field_returns_its_declared_size(string type, string field)
+    {
+        await Run($"""
+            {Types}
+            Sub Main()
+                Dim t As {type}
+                t.{field} = 123456
+                With t
+                    Debug.Print Len(.{field})
+                End With
+            End Sub
+            Main
+            """);
+        AssertDebugLog([new Vb6Value(4L)]);
+    }
+
+    [Theory]
+    [InlineData("n", "Long", "n&", 123456, 4L)]
+    [InlineData("m", "Integer", "m%", 12345, 2L)]
+    public async Task A_type_character_read_returns_its_declared_size(string name, string type, string operand, int value, long size)
+    {
+        await Run($"Dim {name} As {type}\n{name} = {value}\nDebug.Print Len({operand})");
+        AssertDebugLog([new Vb6Value(size)]);
+    }
+
+    [Theory]
+    [InlineData("N", "k.N = 123456")]
+    [InlineData("I", "k.I = 12345")]
+    [InlineData("P", "")]
+    public async Task A_measured_numeric_member_of_a_typed_class_requires_a_variable(string member, string assignment)
+    {
+        var act = async () => await RunClasses($"Dim k As New Class1\n{assignment}\nDebug.Print Len(k.{member})",
+            ("Class1", Class1));
         (await act.Should().ThrowAsync<VBCompileErrorException>()).Which.Message.Should()
             .Contain("Variable required - can't assign to this expression");
+    }
+
+    // VB6 SP6, native and p-code, 2026-12-14 (#7031's measurement): a field or Property Get of every other numeric type
+    // is "Variable required" too. Integer's Property Get wasn't in the probe; every type that was refuses.
+    [Theory]
+    [InlineData("Byte", "200")]
+    [InlineData("Boolean", "True")]
+    [InlineData("Currency", "123456")]
+    [InlineData("Date", "#1/1/2000#")]
+    [InlineData("Single", "123456")]
+    [InlineData("Double", "123456")]
+    public async Task A_numeric_field_of_a_typed_class_requires_a_variable(string type, string value)
+    {
+        var act = async () => await RunClasses($"Dim k As New Class1\nk.M = {value}\nDebug.Print Len(k.M)",
+            ("Class1", $"Public M As {type}"));
+        (await act.Should().ThrowAsync<VBCompileErrorException>()).Which.Message.Should()
+            .Contain("Variable required - can't assign to this expression");
+    }
+
+    [Theory]
+    [InlineData("Byte", "200")]
+    [InlineData("Boolean", "True")]
+    [InlineData("Currency", "123456")]
+    [InlineData("Date", "#1/1/2000#")]
+    [InlineData("Single", "123456")]
+    [InlineData("Double", "123456")]
+    [InlineData("Integer", "12345")]
+    public async Task A_numeric_getter_of_a_typed_class_requires_a_variable(string type, string value)
+    {
+        var act = async () => await RunClasses("Dim k As New Class1\nDebug.Print Len(k.P)",
+            ("Class1", $"Public Property Get P() As {type}\nP = {value}\nEnd Property"));
+        (await act.Should().ThrowAsync<VBCompileErrorException>()).Which.Message.Should()
+            .Contain("Variable required - can't assign to this expression");
+    }
+
+    [Fact]
+    public async Task A_variant_field_of_a_typed_class_keeps_its_text_length()
+    {
+        await RunClasses("Dim k As New Class1\nk.V = 12345\nDebug.Print Len(k.V)",
+            ("Class1", "Public V As Variant"));
+        AssertDebugLog([new Vb6Value(5L)]);
+    }
+
+    [Fact]
+    public async Task A_string_field_of_a_typed_class_keeps_its_text_length()
+    {
+        await RunClasses("Dim k As New Class1\nk.S = \"abc\"\nDebug.Print Len(k.S)",
+            ("Class1", "Public S As String"));
+        AssertDebugLog([new Vb6Value(3L)]);
+    }
+
+    [Fact]
+    public async Task A_with_relative_object_field_keeps_its_text_length()
+    {
+        await RunClasses("""
+            Dim k As New Class1
+            k.X = 123456
+            With k
+                Debug.Print Len(.X)
+            End With
+            """, ("Class1", "Public X As Long"));
+        AssertDebugLog([new Vb6Value(6L)]);
     }
 }

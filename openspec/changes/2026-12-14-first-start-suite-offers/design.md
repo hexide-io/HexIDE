@@ -42,14 +42,18 @@ The supervisor agreed this boundary on 2026-12-14, and ticks package-format's §
     hold.
 
   #2904's "no published build, win-x64 only" and package-format's "framework-dependent on net10.0" are out of date.
-- **RDCore's side, read in RDCore's tree at v0.4.1-alpha by the rdcore session, 2026-12-14:**
-  - `release.json` is RDCore's own format, "the machine-readable description of the release", schema 1, and it
-    gains fields between releases.
-  - Nothing in RDCore's tree plans a self-contained build, and its release tooling assumes framework-dependent.
-  - The language server is the pipe's *server*: HexIDE connects as the client, to a bare pipe name, fresh per
-    launch (measured by the rdcore session).
-  - `platform-settings.json`, at the archive's root, holds RDCore's execution policy, and its documentation tells
-    administrators to edit it. It is in `release.json`'s hashed file list.
+- **RDCore's side, from its public repositories at tags RDCore `v0.4.1-alpha` and RDCore.SDK `v0.4.0-alpha`**
+  (located by the rdcore session, 2026-12-14):
+  - `release.json` is RDCore's own format: "the machine-readable description of the release", schema 1 (RDCore's
+    `RELEASING.md`, "What's in an archive"). It gains fields between releases.
+  - RDCore's releases are framework-dependent (`RELEASING.md`, "What a release is" and "Known limitations"), and
+    its release tooling builds only that (`PlatformPublish.ps1`, `--self-contained false`).
+  - The language server is the pipe's *server*: it creates the named pipe and waits for the client
+    (RDCore.SDK's `RDCore.SDK/Server/RDCoreServerApp.cs`, `CreateServerPipeAsync`), named by `--pipe-name`
+    (`RDCore.SDK/Server/Configuration/SdkServerOptions.cs`).
+  - `platform-settings.json`, at the platform's root, holds RDCore's execution policy, and RDCore's documentation
+    describes administrators setting it there (`docs/building-on-rdcore.md`). It is in the published
+    `rdcore-0.4.1-alpha-win-x64.release.json`'s `files`, the hashed list.
 
 ## 1. The profile member
 
@@ -213,6 +217,8 @@ The supervisor reviews A4's disclosure as the dialog will word it. The rules thi
   publisher's signature, not from the label (A4).
 - **Licence:** the SPDX expression from the signed manifest, such as `GPL-3.0-only`, shown as the publisher gives it.
 - **Revocation:** for a local-file install, the list's issue date (section 5).
+- **A code-tier package:** the plain full-rights wording of section 8's item 4, naming downloading and running
+  other programs and changing settings.
 
 ## 7. Runtime prerequisite
 
@@ -220,7 +226,7 @@ RDCore v0.4.1 needs Microsoft.NETCore.App 11.0.0 or later. HexIDE's framework-de
 runtime, so its users already have it. HexIDE's self-contained download carries .NET privately, so the machine may
 have no shared .NET 11. **The Windows installer installs the self-contained build** (`publish.yml:599`), so on
 Windows this is the common first-run path, not an edge case. A self-contained app folder can't serve as another program's `DOTNET_ROOT` either: it has no
-shared-runtime layout (reasoned by the rdcore session).
+shared-runtime layout (reasoned, not checked).
 
 The options:
 - **(a) Name the missing runtime and link to its install.** The suite shows *needs a runtime*, with a Retry. The link
@@ -228,8 +234,8 @@ The options:
   steering anyone to a "runtime" of its choosing.
 - **(b) Acquire the runtime as a second consented item.** Microsoft's runtime would be the first artifact acquired
   outside HexIDE's chain. A4 says "installing a runtime automatically is not authorised", so this needs Jen.
-- **(c) The suite ships self-contained.** That is RDCore's call, and nothing in RDCore's tree plans it (rdcore,
-  2026-12-14).
+- **(c) The suite ships self-contained.** That is RDCore's call. Its releases are framework-dependent today
+  (`RELEASING.md`), and nothing here says what RDCore plans.
 
 **The design proceeds on (a)**, the floor. Because the Windows installer is self-contained, (a) means most
 first-time Windows users meet an "install .NET 11 first" step before RDCore installs. So #6380's one click holds
@@ -243,7 +249,93 @@ the supervisor's recommendation first:
 3. Option (b): the IDE acquires the runtime, which needs A4 changed.
 4. Accept the step for now.
 
-## 8. The pilot: RDCore's published release, mapped
+## 8. The pilot: RDCore (security review items 3 to 5)
+
+### What RDCore ships today
+
+Read in RDCore for HexIDE's `README.md` at its public tag `v0.4.0-alpha` (2026-12-14): the add-in's parts, the
+platform lookup order and the install folder. The rdcore session checked the add-in's v0.4.0-alpha release package
+against it. **The add-in already installs RDCore's platform itself.**
+- **The add-in package** carries `RDCore.HexIDE`, `RDCore.PlatformInstaller` and the protocol assembly, and no
+  platform.
+- **When an RDCore project opens, or a run starts,** the add-in looks for the platform, in this order:
+  1. its `platformRoot` setting;
+  2. RDCore's folder in the person's local application data;
+  3. an `rdc` on `PATH`, which it asks about using;
+  4. otherwise, it downloads the newest compatible release from RDCore's GitHub releases, once the person agrees.
+- **What it checks:** the hosts, HTTPS and the checksum. It offers only a release whose protocol version suits the add-in.
+- **It installs into that local-data folder, and puts `rdc` on the person's `PATH`.** It installs nothing while an
+  RDCore already on the machine is in use.
+
+So the earlier draft of this section, where HexIDE acquires RDCore's platform into its own package directory, would
+give two copies and two consent prompts: HexIDE's, then the add-in's, which wouldn't find HexIDE's copy. The rest of
+this design (the offer, the states, revocation and consent) is unaffected. What changes is what the pilot's suite is.
+
+### Two shapes
+
+**Jen's to choose, on `q-2904-pilot-shape-1214`.** Shape (a) leaves the platform at a version the add-in picks, which
+loosens her exact-version decision of 2026-11-03 (`q-2848-suite-deps`) for the platform. The supervisor passed
+items 3 to 5 below on 2026-12-14.
+
+- **(a) The suite is RDCore's add-in, and the add-in installs the platform** (recommended for the pilot). The profile
+  names RDCore's add-in package at an exact version, signed by RDCore's publisher. HexIDE's offer installs that, and the
+  add-in's own installer gets the platform, as it does today.
+  - Works with RDCore as it ships, and asks RDCore for nothing new.
+  - HexIDE's exact pin covers the add-in only. The platform's version is the add-in's choice: the newest release whose
+    protocol suits it.
+- **(b) The suite carries the add-in and the platform, and HexIDE acquires both.** HexIDE then tells the add-in where
+  the platform is.
+  - One consent, an exact pin on both, and HexIDE's revocation list covering both.
+  - Needs RDCore's add-in to take the platform's location from HexIDE, so it's an ask of RDCore, through rdcore and a
+    draft for Jen.
+  - The mapping below is for this shape.
+
+### How the two consents compose (item 3)
+
+Under shape (a):
+1. **First start:** HexIDE's bar, then its consent dialog for the add-in, a code-tier package. Accepting installs and
+   grants the add-in. It loads at the next start (section 4).
+2. **The first RDCore project opened, or the first run:** the add-in's own question, about downloading the platform.
+   That is the add-in's dialog, worded by RDCore.
+
+- **The order:** HexIDE's always comes first. The add-in can't ask anything until HexIDE has granted it.
+- **What each one covers:**
+  - HexIDE's dialog says the add-in may download and install further programs itself, and change settings
+    (item 4);
+  - the add-in's dialog says which program and from where.
+- **Declining:**
+  - HexIDE's: nothing is installed.
+  - The add-in's: the add-in stays installed, and RDCore's language support is unavailable until the person agrees or
+    locates an RDCore. HexIDE leaves nothing half-installed. Whether the add-in's own installer does is RDCore's
+    design, and isn't checked here.
+
+### What HexIDE's add-in consent discloses (item 4)
+
+Today's code-tier wording is "If you allow it, this add-in runs with full access to your computer: it can read and
+modify your files and use the network." (`Str.Dialog.AddinConsent.AccessWarning`). It doesn't say an add-in can
+download and run other programs, or change settings such as `PATH`.
+
+**Recommended: say it plainly for every code-tier add-in.** For example: "...it can read and change your files and
+settings, use the network, and download and run other programs." An add-in at full user rights can do all of these,
+whether it declares them or not.
+- **Rejected as the only disclosure: declarations in the manifest** ("downloads programs", "changes PATH"), shown in
+  the dialog. A code-tier add-in has no sandbox, so nothing holds it to its declarations. A dialog that named only
+  what was declared would read as a limit that isn't one.
+- **Possible later, as an addition:** a declaration shown as the publisher's own statement, beside the plain wording.
+
+### Revocation (item 5)
+
+- **Shape (a):**
+  - HexIDE's revocation list covers the add-in, by its publisher, key and build. HexIDE never saw the platform the
+    add-in fetched, so its list says nothing about it.
+  - **A revoked add-in** is refused at load, so nothing in HexIDE starts RDCore's platform. The platform stays in its
+    local-data folder, and `rdc` stays on the person's `PATH`.
+  - HexIDE says so in the revocation notice: what it can't remove, and where it is. It doesn't delete another
+    program's install.
+- **Shape (b):** the platform is in the signed manifest, so HexIDE's list covers it too, and a revoked platform build
+  is refused before launch (A3).
+
+### The mapping, for shape (b)
 
 This mapping is illustrative: a manifest built from `release.json` (schema 1). It is not an RDCore manifest, and the
 key fields are RDCore's own, which grow between releases.
@@ -268,18 +360,24 @@ key fields are RDCore's own, which grow between releases.
   and `lsp-servers.json` already declares it as `pipeRole`, `connect` by default, where the server owns the pipe, or
   `listen` (`docs/language-servers.md`, its field table). So the manifest should carry the same `pipeRole`, and A3's
   sentence should follow it. In both roles the host chooses the name.
-- **A writable file in a verified tree.** RDCore's `platform-settings.json` holds its execution policy, and RDCore's
-  documentation tells administrators to edit it. It's in the hashed tree, so under A4's option (b) an edit marks the
-  installation *modified since install*. This is a second case like A4's open `Extensions` question. The question
-  for RDCore is a policy file outside the tree: per user, or per machine for administrators. Until then, an
-  administrator's edit means a repair, which this design shows rather than hides.
+- **An administrator's settings file inside a verified tree.** This is a design interaction, not a fault of the
+  provider's. RDCore's documentation describes administrators setting its execution policy in `platform-settings.json`
+  at the platform root (`docs/building-on-rdcore.md`, at `v0.4.1-alpha`), and that file is in the release's hashed
+  `files`. So under A4's option (b), HexIDE's per-launch re-verification would read a deliberate administrator's
+  edit as *modified since install*. HexIDE must not treat it as tampering.
+  - The options for package-format: let a manifest name a file an administrator may change, re-hashed and shown in
+    the grant rather than refused. Or let a provider keep such settings outside the tree.
+  - This is a second case like A4's open `Extensions` question. Under shape (a) in this section it doesn't arise,
+    because HexIDE doesn't verify a tree the add-in installed.
 
 ## 9. What RDCore would publish
 
 None of this is asked of RDCore's maintainer by this change. Asks go through Jen, on RDCore's timetable, once
 package-format's install slices exist.
-- **A HexIDE package manifest per release HexIDE pins,** signed with RDCore's publisher key. Its content is derivable
-  from `release.json` and `SHA256SUMS`.
+- **Shape (a): the add-in as a package** in the package format, signed with RDCore's publisher key, at each version
+  HexIDE pins. Today it ships as a zip with a `.sha256`, extracted into HexIDE's `addins` folder by hand.
+- **Shape (b), additionally:** a HexIDE package manifest for the platform per pinned release, derivable from
+  `release.json` and `SHA256SUMS`, and the add-in taking the platform's location from HexIDE.
 - **A publisher record carrying the `rdcore.` namespace** (A5), issued at a HexIDE signing ceremony. The record from
   the add-in re-pack for #4109 predates the namespace field, so it needs re-issuing.
 - **Answers on the two corrections above:** an RDCore policy file outside the install tree, and the pipe's direction
@@ -296,14 +394,17 @@ package-format's install slices exist.
 
 ## Alternatives considered
 
-- **The suite's own add-in downloads its server** (#2821's `BeforeLaunch`). Every adopter would then re-implement
-  verification and consent, and a profile without an add-in couldn't use it. That route stays possible for an
-  add-in's own code under its own consent (A3's scope). It isn't the first-start path.
+- **The suite's own add-in downloads its server.** The earlier draft rejected this as the first-start path, because
+  every adopter would re-implement verification and consent, and a profile without an add-in couldn't use it. Both
+  costs are real. But it's what RDCore ships today, so it's shape (a) in section 8, recommended for the pilot, with
+  shape (b) as the target.
 - **A modal dialog at start.** Rejected: #2820's rule is a non-blocking offer, and a first-time user's first sight of
   the IDE shouldn't be a security dialog.
 - **Install on the bar's button, without the dialog.** Rejected: the bar can't hold A3's disclosure, and accepting
   without it isn't informed consent.
-- **Follow the publisher's newest release.** Rejected by Jen's exact-version decision (2026-11-03).
+- **Follow the publisher's newest release.** Rejected by Jen's exact-version decision (2026-11-03) for anything HexIDE
+  acquires. Under shape (a), the add-in's own installer does follow RDCore's newest compatible release. That's the
+  add-in's behaviour, under its own consent, not HexIDE's pin.
 - **Refuse the whole profile when one suite fails trust.** Rejected: a revoked suite would stop the IDE starting
   under any profile that names it (section 1).
 

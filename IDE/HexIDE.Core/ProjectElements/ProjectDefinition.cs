@@ -175,6 +175,9 @@ public partial class ProjectDefinition : INotifyPropertyChanged
     public IReadOnlyList<RelatedDocumentDefinition> RelatedDocuments => relatedDocuments;
     public IReadOnlyList<VbReference> References => references;
 
+    /// <summary>Whether the project's reference list is known, even when it is empty.</summary>
+    public bool ReferencesRead { get; set; }
+
     // Session state: References OK regroups saves even when its selection is unchanged (#2274).
     public bool ReferencesDialogAccepted { get; set; }
 

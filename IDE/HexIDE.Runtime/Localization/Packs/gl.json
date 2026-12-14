@@ -121,6 +121,7 @@
     "Str.MakeProject.Browser": "Non se pode crear un programa nun navegador. Use a versión de escritorio de HexIDE.",
     "Str.MakeProject.UnsupportedPlatform": "Non se admite a creación de programas neste sistema operativo. Use HexIDE en Windows, macOS ou Linux.",
     "Str.MakeProject.RuntimeNotFound": "Para crear un programa, compile primeiro o contorno de execución autónomo. HexIDE buscou en {0} e non atopou {1}. A sección «Making a program» do README explica como facelo.",
+    "Str.MakeProject.ProgramIsArchive": "Non se pode crear {0}: o proxecto dun programa gárdase ao seu carón coa extensión .dll, e o nome deste programa remata en .dll. Escolla un nome con outra extensión, como .exe.",
     "Str.MakeProject.Failed": "Non se creou o programa. Produciuse un erro:\n{0}",
     "Str.ProjectLoad.ModuleFailed": "Non se puido cargar o módulo {0}: {1}",
     "Str.ProjectLoad.NotARegularFile": "Non se abriu {0} porque non é un ficheiro ordinario: é un dispositivo, unha canalización ou algo semellante.",

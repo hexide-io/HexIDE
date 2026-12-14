@@ -579,6 +579,7 @@ public sealed partial class ContributedProjects
         project.AbsolutePath = path;
         project.ItemLinesDirectory = Path.GetDirectoryName(path)!;
         project.ListedFolders = [.. content.Folders];
+        project.ReferencesRead = true;
         project.SetReferences(content.References.Select(ToVbReference));
         foreach (var component in content.Components)
             project.AddObjectLine($"Object={{{component.Guid.ToString().ToUpperInvariant()}}}#{component.Major:x}.{component.Minor:x}#0; {component.FileName}");

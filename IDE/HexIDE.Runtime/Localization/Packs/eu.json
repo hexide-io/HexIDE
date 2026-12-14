@@ -121,6 +121,7 @@
     "Str.MakeProject.Browser": "Programa bat eraikitzea ez dago erabilgarri nabigatzaile batean. Erabili HexIDEren mahaigaineko bertsioa.",
     "Str.MakeProject.UnsupportedPlatform": "Programa bat eraikitzea ez da onartzen sistema eragile honetan. Erabili HexIDE Windows, macOS edo Linux sistemetan.",
     "Str.MakeProject.RuntimeNotFound": "Programa bat eraikitzeko, eraiki lehenik exekuzio-ingurune autonomoa. HexIDEk {0} kokalekuan bilatu du eta ez du {1} aurkitu. READMEko “Making a program” atalak azaltzen du nola egin.",
+    "Str.MakeProject.ProgramIsArchive": "Ezin da {0} eraiki: programaren proiektua haren ondoan gordetzen da .dll luzapenarekin, eta programa honen izena .dll luzapenarekin amaitzen da. Aukeratu beste luzapen bat duen izena, adibidez .exe.",
     "Str.MakeProject.Failed": "Programa ez da eraiki. Errore bat gertatu da:\n{0}",
     "Str.ProjectLoad.ModuleFailed": "Ezin izan da {0} modulua kargatu: {1}",
     "Str.ProjectLoad.NotARegularFile": "{0} ez da ireki, ez baita fitxategi arrunta: gailu bat, kanalizazio bat edo antzeko zerbait da.",
