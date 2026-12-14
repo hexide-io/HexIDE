@@ -1,6 +1,10 @@
+using System;
 using System.Linq;
+using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Controls.Primitives;
+using Avalonia.Controls.Primitives.PopupPositioning;
+using Avalonia.Headless;
 using Avalonia.Headless.XUnit;
 using Avalonia.Threading;
 using Avalonia.LogicalTree;
@@ -28,6 +32,100 @@ public class LogicallyParentedPopupTests
         node.Name == name ? node : node.Children.Select(c => Find(c, name)).FirstOrDefault(n => n is not null);
 
     private sealed class OwnerViewModel { public string Title { get; set; } = "x"; }
+
+    [AvaloniaTheory]
+    [InlineData(1.0)]
+    [InlineData(1.5)]
+    public void Expand_opens_a_pointer_placed_context_menu_at_its_owners_centre(double scaling)
+    {
+        var menu = new ContextMenu { Items = { new MenuItem { Header = "Properties" } } };
+        var owner = new Button { ContextMenu = menu, Content = "Owner", Width = 80, Height = 40 };
+        var window = Show(owner);
+        try
+        {
+            window.SetRenderScaling(scaling);
+            Dispatcher.UIThread.RunJobs();
+
+            var outcome = UiAutomationDriver.Interact(owner, "expand", null);
+            Dispatcher.UIThread.RunJobs();
+
+            outcome.Success.Should().BeTrue(outcome.Error);
+            var centre = owner.TranslatePoint(new Point(owner.Bounds.Width / 2, owner.Bounds.Height / 2), window)!.Value;
+            var topLeft = menu.TranslatePoint(default, window)!.Value;
+            topLeft.X.Should().BeApproximately(centre.X, 1);
+            topLeft.Y.Should().BeApproximately(centre.Y, 1);
+            outcome.Detail.Should().Be("opened context menu on 'Owner' at its centre, where a right-click there would open it");
+        }
+        finally { menu.Close(); window.Close(); }
+    }
+
+    [AvaloniaTheory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void Expand_restores_pointer_placement_settings_after_close_or_failed_open(bool throwOnOpen)
+    {
+        var placementRect = new Rect(3, 6, 2, 4);
+        var placementTarget = new Border { Width = 10, Height = 10 };
+        var menu = new ContextMenu
+        {
+            Items = { new MenuItem { Header = "Properties" } },
+            PlacementRect = placementRect, PlacementAnchor = PopupAnchor.BottomLeft,
+            PlacementGravity = PopupGravity.TopRight, PlacementTarget = placementTarget,
+        };
+        var owner = new Button { ContextMenu = menu, Content = "Owner", Width = 80, Height = 40 };
+        var window = Show(new Grid { Children = { placementTarget, owner } });
+        Rect? rectOnOpen = null;
+        menu.Opened += (_, _) =>
+        {
+            rectOnOpen = menu.PlacementRect;
+            if (throwOnOpen) throw new InvalidOperationException("test open failure");
+        };
+        try
+        {
+            var outcome = UiAutomationDriver.Interact(owner, "expand", null);
+            if (throwOnOpen)
+            {
+                outcome.Success.Should().BeFalse();
+                outcome.Error.Should().Contain("test open failure");
+            }
+            else
+            {
+                outcome.Success.Should().BeTrue(outcome.Error);
+                Dispatcher.UIThread.RunJobs();
+                UiAutomationDriver.Interact(owner, "collapse", null).Success.Should().BeTrue();
+            }
+
+            menu.Placement.Should().Be(PlacementMode.Pointer);
+            menu.PlacementRect.Should().Be(placementRect);
+            menu.PlacementAnchor.Should().Be(PopupAnchor.BottomLeft);
+            menu.PlacementGravity.Should().Be(PopupGravity.TopRight);
+            menu.PlacementTarget.Should().BeSameAs(placementTarget);
+            rectOnOpen.Should().Be(new Rect(40, 20, 1, 1));
+        }
+        finally { menu.Close(); window.Close(); }
+    }
+
+    [AvaloniaFact]
+    public void Expand_keeps_a_context_menus_explicit_placement_and_reply()
+    {
+        var menu = new ContextMenu
+        {
+            Items = { new MenuItem { Header = "Properties" } }, Placement = PlacementMode.TopEdgeAlignedLeft,
+        };
+        var owner = new Button { ContextMenu = menu, Content = "Owner", Width = 80, Height = 40 };
+        var window = Show(owner);
+        try
+        {
+            Detail(UiAutomationDriver.Interact(owner, "expand", null)).Should().Be("opened context menu on 'Owner'");
+            Dispatcher.UIThread.RunJobs();
+
+            var ownerTopLeft = owner.TranslatePoint(default, window)!.Value;
+            var menuBottomLeft = menu.TranslatePoint(new Point(0, menu.Bounds.Height), window)!.Value;
+            menuBottomLeft.X.Should().BeApproximately(ownerTopLeft.X, 1);
+            menuBottomLeft.Y.Should().BeApproximately(ownerTopLeft.Y, 1);
+        }
+        finally { menu.Close(); window.Close(); }
+    }
 
     // A popup's content is in a visual tree of its own, so the walk for where a DataContext is set stopped at the popup, and
     // a control in it listed every member of what it inherited as though the context started there (#2892). The context is
@@ -564,7 +662,8 @@ public class LogicallyParentedPopupTests
             }
             else
             {
-                Detail(UiAutomationDriver.Interact(b, "expand", null)).Should().Be("opened context menu on 'B'");
+                Detail(UiAutomationDriver.Interact(b, "expand", null)).Should()
+                    .Be("opened context menu on 'B' at its centre, where a right-click there would open it");
                 menu.IsOpen.Should().BeTrue();
                 ((Popup)menu.GetLogicalParent()!).Parent.Should().BeSameAs(b);
             }

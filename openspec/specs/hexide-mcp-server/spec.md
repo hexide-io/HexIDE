@@ -1329,6 +1329,10 @@ resolve for `inspect_element`, `interact` and `press_key`.
 - **THEN** the saved path still resolves to the same control and the owner's children keep their indexes
 - **AND** the menu's items are addressable below its popup segment and can be invoked
 
+#### Scenario: Expand a pointer-placed context menu
+- **WHEN** `interact expand` opens a context menu with `Pointer` placement
+- **THEN** it SHALL open where a right-click at the owner's centre would, and the reply SHALL say so
+- **AND** closing the menu or an exception during opening SHALL restore its placement settings
 
 #### Scenario: A running Toolbar's dropdown
 - **WHEN** a running form's Toolbar opens a dropdown's menu, a flyout attached to its button

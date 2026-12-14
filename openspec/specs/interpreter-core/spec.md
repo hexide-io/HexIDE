@@ -1204,7 +1204,8 @@ An empty TextBox member name SHALL read Text. Object results SHALL preserve iden
 consumed by a Let assignment SHALL read Text, a Font its Name, and a form without its default index SHALL raise 450.
 Let arguments SHALL use the same default-value conversion as direct assignment. Members the direct paths
 refuse SHALL remain refused, including TextWidth and New StdFont; no initial StdFont values SHALL be invented.
-Private members, non-scalar fields, field Set/indexing and
+Private and Friend methods and existing property accessors on ordinary class instances SHALL raise 438 (#6826).
+Private fields, non-scalar fields, field Set/indexing and
 unavailable accessors SHALL refuse as not implemented. So SHALL other unmeasured member/call-type/arity
 combinations, omitted arguments and name/call-type conversions. Named arguments SHALL raise the compile
 error "Argument in ParamArray may not be named" as the statement runs (#4145).
@@ -1225,6 +1226,19 @@ error "Argument in ParamArray may not be named" as the statement runs (#4145).
 #### Scenario: Receiver and name errors
 - **WHEN** CallByName receives Nothing, a scalar receiver, or a Variant Null name respectively
 - **THEN** it raises 5, 424, or 94 respectively
+
+### Requirement: Class member dispatch SHALL respect Private and Friend visibility
+Statement calls, explicit `Call` and expression reads of ordinary class procedures and property getters SHALL
+check visibility as the statement executes. The rules follow the [SP6 native and p-code measurements](../../../docs/vb6-fidelity-oracle/a-classs-private-and-friend-members-called-from-outside.md) for #6826.
+
+#### Scenario: Object or Variant receiver
+- **WHEN** a call or read through Object or Variant reaches a Private or Friend member, including an Object holding `Me` inside the class
+- **THEN** the interpreter raises 438 before executing the member
+
+#### Scenario: Class-typed receiver
+- **WHEN** a call or read from another module uses a reference declared as the class's own type, or the class uses `Me`
+- **THEN** a Private member raises the compile error "Method or data member not found" as the statement executes
+- **AND** a Friend member is accessible within the same project through the class's own type
 
 ### Requirement: Empty parentheses SHALL preserve a declared whole array
 A declared array named with empty parentheses SHALL evaluate as the whole array. Array parameters and
@@ -1346,6 +1360,8 @@ Where the engine does not implement part of the language, it SHALL fail in a way
 missing, and SHALL NOT silently substitute different behaviour. The failure SHALL reach the developer, and an
 error handler in the program SHALL NOT be able to trap it. A form holding a control the engine cannot create
 SHALL be refused the same way, before any of its controls is placed, naming each control it cannot create.
+A control the engine leaves out by design SHALL be named with the reason for its exclusion and the issue
+that records the decision.
 A control carrying DataSource SHALL likewise refuse the form before placement, naming the control and data source and stating that data binding is not implemented (#859).
 
 The engine is deliberately incomplete, so meeting its edge is a normal outcome rather than an exceptional
@@ -1393,6 +1409,14 @@ because nothing inside an uncreatable control is read.
   program loads it, under an error handler or not
 - **THEN** it is refused before any of its controls is placed, naming every control it cannot create, nested ones
   included
+
+#### Scenario: A form holding a control the engine leaves out by design
+- **WHEN** a form holding `SHDocVwCtl.WebBrowser` is built to run
+- **THEN** the refusal names the control, explains that it is Internet Explorer's web browser control and that
+  HexIDE does not include it, and cites #1081
+
+[VB6-saved control type](../../../docs/vb6-fidelity-oracle/serialization--file-format-fidelity.md#an-ocx-bearing-form-saved-by-hexide-and-opened-by-vb6exe-2026-11-21-160-sp6).
+[Exclusion decision (#1081)](https://github.com/hexide-io/HexIDE/issues/1081).
 
 #### Scenario: A form holding a data-bound control
 - **WHEN** a form containing a control carrying DataSource is built to run, including a control nested in a Frame
@@ -2225,6 +2249,8 @@ whole-row rule measured in VB6 SP6's IDE in [#6227](https://github.com/hexide-io
 and [#6493](https://github.com/hexide-io/HexIDE/issues/6493). The rule applies to whole-twip heights
 of 120 or more with IntegralHeight enabled, 3D Appearance, zero Columns and MultiSelect, and a known
 font metric at normal weight without italics.
+With `Columns = 2`, the same rule SHALL apply only in MS Sans Serif 8.25 with the other conditions above
+([#6665](https://github.com/hexide-io/HexIDE/issues/6665), [oracle PR #6664](https://github.com/hexide-io/HexIDE/pull/6664)).
 The known metrics include Small Fonts 6.75, 5.25 and 3.75 and Times New Roman 18 for a supplied Height
 ([#6540](https://github.com/hexide-io/HexIDE/issues/6540), [oracle](../../../docs/vb6-fidelity-oracle/a-checkbox-listboxs-row-height.md)).
 
@@ -2234,6 +2260,11 @@ The known metrics include Small Fonts 6.75, 5.25 and 3.75 and Times New Roman 18
   less four border pixels, does not fit a whole number of rows of at least one
 - **THEN** the loaded height is four pixels plus the whole rows that fit, with a minimum of one row
 - **AND** `Form_Load` reads that height and the next save writes it, as with 765 twips becoming 645 in MS Sans Serif 8.25
+
+#### Scenario: A two-column ListBox fits whole rows
+
+- **WHEN** a qualifying ListBox in MS Sans Serif 8.25 with `Columns = 2` loads Width 114 and Height 1000 twips
+- **THEN** `Form_Load` reads Height 840 and the next save writes Height 840
 
 #### Scenario: A checkbox list fits the whole rows it can hold
 

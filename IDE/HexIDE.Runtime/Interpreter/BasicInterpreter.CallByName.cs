@@ -48,8 +48,9 @@ public partial class BasicInterpreter
             ProcedureInfo? procedure;
             if (obj.ClassDef.PrePass.Procedures.TryGetValue(name, out var method))
             {
-                if (method.IsPrivate)
+                if (obj.ClassDef.HostedControl && method.IsPrivate)
                     throw new NotImplementedException("CallByName private members are not implemented (#4520)");
+                PlacedUserControlMembers.RefuseNonPublicClassMember(obj, method);
                 if (kind == 2)
                     throw new VBRunTimeException(VBStandardError.WrongNumberOfArgumentsOrInvalidPropertyAssignment);
                 if (kind != 1)
@@ -59,8 +60,9 @@ public partial class BasicInterpreter
             else if (obj.ClassDef.PrePass.Properties.TryGetValue(name, out var property))
             {
                 procedure = kind switch { 2 => property.Get, 4 => property.Let, 8 => property.Set, _ => null };
-                if (procedure is null || procedure.IsPrivate)
+                if (procedure is null || (obj.ClassDef.HostedControl && procedure.IsPrivate))
                     throw new NotImplementedException("CallByName property accessor is not implemented (#4520)");
+                PlacedUserControlMembers.RefuseNonPublicClassMember(obj, procedure);
             }
             else if (obj.ClassDef.PrePass.PublicVariables.Contains(name))
             {

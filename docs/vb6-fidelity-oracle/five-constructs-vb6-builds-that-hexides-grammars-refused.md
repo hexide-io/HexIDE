@@ -233,3 +233,53 @@ which digit was printed.
 - the `Print` method of a form, of the `Printer`, or of an object from a type library;
 - `Print #` to a file;
 - what the IDE's Immediate window shows for these rows.
+
+## What follows `Print` with no space, after a form, an object or `Me` (2026-12-14, #6926, `/make`, native and p-code, SP6)
+
+**The question.** The section above found that `Debug.Print.In1.X` and `Picture1.Print.In1.X;` read `.In1.X` as the
+first item of the output list, not as more of `Print`. It left the `Print` method of a form and of an object unmeasured.
+HexIDE's grammars refuse a dot straight after `Print` for every receiver (#6926). Is VB6's reading the same whoever owns
+the `Print`?
+
+**The probe.**
+- **Build:** VB6 SP6 (VB6.EXE 6.00.9782), `/make`, native code and p-code, in the oracle guest. Each row is a project of
+  its own, and each EXE that built ran.
+- **`Module1`** declares `Public Type Inner`, with `X As Long`, and `Public Type Pt`, with `In1 As Inner`.
+- **`Form1`** holds `Picture1`, a PictureBox. `AutoRedraw` is off, and the form is loaded but never shown.
+- **`Sub Main`** sets `p.In1.X` to 7 and loads `Form1`. It sets the receiver's `CurrentX` to 0, runs the row's statement
+  inside `With p`, and reads `CurrentX`. It then sets it to 0 again, prints `7&;` through the same receiver, and reads it
+  once more.
+- **The `Me` and bare `Print` rows** run the same steps in a `Public Sub` of `Form1`, inside `With q`, a local `Pt`.
+- **The two rows with no `With`** print `.Name` instead. If `.Name` were a member of what `Print` returns, the build
+  would succeed or fail on that member. If it's an item of the output list, it's a With-relative reference with no
+  `With`, which is "Invalid or unqualified reference".
+
+**Every row gave the same answer in native code and p-code.**
+
+| Inside `With p` | `CurrentX` after it | `CurrentX` after `7&;` |
+|---|---|---|
+| `Form1.Print.In1.X;` | 180 | 180 |
+| `Form1.Picture1.Print.In1.X;`, as in the section above | 180 | 180 |
+| `o.Print.In1.X;`, `o As Object` holding `Form1.Picture1` | 180 | 180 |
+| `o.Print.In1.X;`, `o As Object` holding `Form1` | 180 | 180 |
+| `Me.Print.In1.X;`, in `Form1`'s code, inside `With q` | 180 | 180 |
+| `Print.In1.X;`, bare, in `Form1`'s code, inside `With q` | 180 | 180 |
+
+| With no `With` | vb6.exe |
+|---|---|
+| `o.Print.Name`, `o As Object` holding `Form1.Picture1` | **Compile error: "Invalid or unqualified reference"**, on that line |
+| `Form1.Print.Name` | **Compile error: "Invalid or unqualified reference"**, on that line |
+
+**So VB6 reads everything after `Print` as its output list, whoever owns the `Print`.** That covers a form, a PictureBox,
+either one held in an `Object`, `Me`, and `Print` alone in a form's code. Even through an `Object`, which VB6 binds only
+at run time, the dot after `Print` is decided when the module is compiled. That's why `o.Print.Name` with no `With` is a
+compile error, not a run-time 438.
+
+**What the rows show, and what they don't.** As in the section above, the item printed exactly as wide as `7&;`, so
+`Print` took it as its item. The width can't tell which digit was printed.
+
+**Not measured:**
+- the `Printer` object;
+- an object from a type library whose own member is named `Print`. No such object was at hand in the guest. The
+  `Object` rows, though, show the reading doesn't wait to see the object;
+- `Print #` to a file.

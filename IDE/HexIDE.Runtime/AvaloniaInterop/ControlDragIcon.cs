@@ -42,7 +42,9 @@ internal static class ControlDragIcon
         else
         {
             var kind = FrxImageHelper.DetectKind(picture.FileBytes);
-            if (picture.IsMetafile || kind is FrxImageHelper.FrxBlobKind.Bitmap or FrxImageHelper.FrxBlobKind.Jpeg)
+            // Oracle PR #7009 measured the same refusal for a single-frame GIF without transparent pixels.
+            if (picture.IsMetafile || kind is FrxImageHelper.FrxBlobKind.Bitmap or FrxImageHelper.FrxBlobKind.Jpeg
+                || kind == FrxImageHelper.FrxBlobKind.Gif && picture.ControlPictureIdentityMeasured)
                 throw new VBRunTimeException(VBStandardError.InvalidPropertyValue);
             if (kind != FrxImageHelper.FrxBlobKind.Icon)
                 return false;
