@@ -244,14 +244,20 @@ public static class CaptureQueries
 
         var head = Encoding.UTF8.GetString(body.Head);
         var tail = body.Tail is null ? null : Encoding.UTF8.GetString(body.Tail);
+        if (redactor is not null)
+        {
+            // A server's settings that can't be read whole are withheld rather than half-redacted (#7114).
+            (head, tail) = redactor.Message(head, tail, describing?.Method, isAnswer: answered is not null)
+                ?? (ConversationRedactor.WithheldBody, null);
+        }
 
         return new PayloadView(
             Sequence: sequence,
             ConnectionId: connectionId,
             Method: describing?.Method,
             TrueLength: body.TrueLength,
-            Head: redactor is null ? head : redactor.Body(head),
-            Tail: tail is null ? null : redactor is null ? tail : redactor.Body(tail),
+            Head: head,
+            Tail: tail,
             Redacted: redactor?.IsPseudonymising ?? false,
             IsAnswer: answered is not null,
             AnswerTo: answered?.Sequence);
