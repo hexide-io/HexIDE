@@ -16,13 +16,7 @@ For a project form or a module with a designer half, the browser SHALL retain it
 its named controls once per case-insensitive name, including every menu level, as property members with
 `WithEvents <name> As <class>` signatures. It SHALL add the designer root class's currently listed
 properties, omit its intrinsic events, and sort the combined list case-insensitively by name without
-merging code/property name clashes. Plain modules and class modules SHALL retain their code-only lists.
-
-Forms are measured in [the Object Browser oracle](../../../docs/vb6-fidelity-oracle/the-object-browsers-library-list.md#a-forms-members-in-the-object-browser-2026-11-21-1968-design-time-ide-sp6);
-arrays, menus and UserControls are measured in the same page's section on a control array, menus, a UserControl and a
-class module ([oracle page](../../../docs/vb6-fidelity-oracle/the-object-browsers-library-list.md), from #1968).
-PropertyPage uses the same collection policy as a reasoned extension, not a measured VB6 claim.
-Root methods await member tables (#5293).
+merging code/property name clashes.
 
 #### Scenario: A form with a button and no code
 - **WHEN** the developer selects a project form containing Command1 and no code
@@ -33,6 +27,19 @@ Root methods await member tables (#5293).
 #### Scenario: Reselecting a designer module
 - **WHEN** the developer reselects a module with a designer half after its code symbols change
 - **THEN** the current code symbols replace the previous ones alongside its controls and root properties
+
+Forms are measured in [the Object Browser oracle](../../../docs/vb6-fidelity-oracle/the-object-browsers-library-list.md#a-forms-members-in-the-object-browser-2026-11-21-1968-design-time-ide-sp6);
+arrays, menus and UserControls are measured in the same page's section on a control array, menus, a UserControl and a
+class module ([oracle page](../../../docs/vb6-fidelity-oracle/the-object-browsers-library-list.md), from #1968).
+PropertyPage uses the same collection policy as a reasoned extension, not a measured VB6 claim.
+Root methods await member tables (#5293).
+
+### Requirement: Plain modules and class modules retain code-only lists
+Plain modules and class modules SHALL retain their code-only lists.
+
+#### Scenario: Selecting a module with a code-only list
+- **WHEN** the developer selects a plain module or a class module
+- **THEN** the module retains its code-only list
 
 ### Requirement: Library selection survives removal and reopening
 When a selected library is removed, the browser SHALL select All Libraries and keep its class list,
@@ -57,25 +64,11 @@ This is HexIDE's selection policy (#4101), not a measured claim about VB6.
 ### Requirement: The browser SHALL show everything visible to the project
 The browser SHALL present the project's own forms, modules and classes, the runtime control library, the
 built-in language functions, and the types in any referenced library, and SHALL allow narrowing to one
-library at a time. The library dropdown SHALL keep `<All Libraries>` first, followed by every library,
-including the focused project's own library, in case-insensitive alphabetical order. Reordering SHALL
-preserve the selected library. This order was measured in VB6 SP6 in [#4113](https://github.com/hexide-io/HexIDE/issues/4113).
-
-The value is in the union. A developer asking "what can I call here" does not care which of those four
-sources answers, and a browser covering only the project's own code would answer the easy question while
-leaving the one they actually opened it for. Narrowing exists because the union is large enough to be worth
-filtering once you know where you are looking.
+library at a time.
 
 #### Scenario: Browsing everything
 - **WHEN** the browser is opened
 - **THEN** types from the project, the runtime library, the built-in functions and referenced libraries are all reachable
-
-The runtime control library SHALL use the unqualified class name from each component's VB type name,
-rather than its default instance-name prefix, for listing, search, member headings and membership.
-
-#### Scenario: Browsing an intrinsic control class
-- **WHEN** the developer browses the VB library or searches for `CommandButton`
-- **THEN** the class is listed as `CommandButton`, rather than `Command`
 
 #### Scenario: Browsing the Form class
 - **WHEN** the developer browses `Form` in the `VB` library
@@ -92,6 +85,36 @@ rather than its default instance-name prefix, for listing, search, member headin
 - **THEN** the browser SHALL update the project library and its sorted class list, respecting the current filter
 - **AND** removed classes SHALL no longer be reachable through navigation history
 
+The value is in the union. A developer asking "what can I call here" does not care which of those four
+sources answers, and a browser covering only the project's own code would answer the easy question while
+leaving the one they actually opened it for. Narrowing exists because the union is large enough to be worth
+filtering once you know where you are looking.
+
+### Requirement: The library dropdown keeps All Libraries first
+The library dropdown SHALL keep `<All Libraries>` first, followed by every library,
+including the focused project's own library, in case-insensitive alphabetical order. Reordering SHALL
+preserve the selected library.
+
+#### Scenario: Opening the browser with multiple libraries
+- **WHEN** the browser is opened
+- **THEN** the library dropdown keeps `<All Libraries>` first, followed by every library,
+  including the focused project's own library, in case-insensitive alphabetical order
+
+#### Scenario: Reordering libraries with a selection
+- **WHEN** the libraries are reordered
+- **THEN** reordering preserves the selected library
+
+This order was measured in VB6 SP6 in [#4113](https://github.com/hexide-io/HexIDE/issues/4113).
+
+### Requirement: Intrinsic control classes use their unqualified class names
+The runtime control library SHALL use the unqualified class name from each component's VB type name,
+rather than its default instance-name prefix, for listing, search, member headings and membership.
+
+#### Scenario: Browsing an intrinsic control class
+- **WHEN** the developer browses the VB library or searches for `CommandButton`
+- **THEN** the class is listed as `CommandButton`, rather than `Command`
+
+### Requirement: The browser retries loading built-in symbols when a language server becomes ready
 The browser SHALL retry loading an unloaded VBA library showing a status row when a language server
 becomes ready, without requiring the developer to reselect a library.
 
@@ -104,15 +127,40 @@ becomes ready, without requiring the developer to reselect a library.
 ### Requirement: Component libraries SHALL be browsable on every desktop platform
 The browser SHALL list in-box component libraries from project lines and form headers, once per project
 alongside matching references, using each library's own name and existing alphabetical ordering. It SHALL
-follow component, form and project removals. Loading SHALL use the type-library service, falling back to
-the library's declared class names (including its control catalogue), each once, and existing component or
-library-class member tables. Fallback properties SHALL use their code names and omit designer-only rows. Component lookup SHALL use
-the runtime's shared catalogue of modelled in-box controls, including those outside the toolbox.
-A class with no member list SHALL remain listed and show a localized message
-in its members pane explaining that its type library is required. Both paths SHALL label HexIDE-only
-members with the localized origin description. A library with neither type metadata nor declared classes
-SHALL show a localized, parenthesized type-metadata-unavailable placeholder in its class list.
+follow component, form and project removals.
 
+#### Scenario: Both reference kinds name a library
+- **WHEN** a project names the same in-box library on `Reference=` and `Object=` lines
+- **THEN** the browser lists it once for that project, using the reference entry
+- **AND** it follows the measured VB6 order: `<All Libraries>` first, then all libraries, including the project, alphabetically ignoring case ([#4113](https://github.com/hexide-io/HexIDE/issues/4113))
+
+#### Scenario: A form brings a component library
+- **WHEN** a form declaring an in-box library in its header is added
+- **THEN** that library is listed
+- **AND** deleting the form removes it if no remaining project reference or form names it
+
+### Requirement: In-box component libraries use type metadata or declared classes and member tables
+Loading SHALL use the type-library service, falling back to the library's declared class names (including its control
+catalogue), each once, and existing component or library-class member tables. Fallback properties SHALL use their code
+names and omit designer-only rows. Component lookup SHALL use the runtime's shared catalogue of modelled in-box
+controls, including those outside the toolbox.
+Both paths SHALL label HexIDE-only members with the localized origin description.
+
+#### Scenario: A component-only library without a registered OCX
+- **GIVEN** the project names MSCOMCTL.OCX only on an `Object=` line
+- **WHEN** its type-library metadata is unavailable
+- **THEN** MSComctlLib is selectable, with ProgressBar and its Increment member
+- **AND** Increment is described as HexIDE's own extension
+- **AND** TreeView, TabStrip, Toolbar, Node and ListItem are listed as classes (#4029)
+- **AND** TreeView supplies its component properties and events
+- **AND** its Name property is listed as `Name`, with no parenthesized designer rows
+
+#### Scenario: Type metadata is available
+- **WHEN** a component library's type metadata can be read
+- **THEN** the shared type-library service supplies its classes and members
+- **AND** HexIDE-only members are added with their localized origin description
+
+### Requirement: Third-party component libraries load by GUID and version
 Third-party component libraries named on project lines or in form headers SHALL also be listed, once per
 project, and loaded by GUID and version through the same service. Each SHALL use its type library's
 metadata name, or its OCX file name without the extension and a metadata-unavailable entry when the
@@ -127,14 +175,11 @@ metadata can't be read (#4037).
 - **WHEN** a component's library is unregistered or the platform cannot read its metadata
 - **THEN** it remains listed under its OCX file name without its extension, with a metadata-unavailable entry
 
-#### Scenario: A component-only library without a registered OCX
-- **GIVEN** the project names MSCOMCTL.OCX only on an `Object=` line
-- **WHEN** its type-library metadata is unavailable
-- **THEN** MSComctlLib is selectable, with ProgressBar and its Increment member
-- **AND** Increment is described as HexIDE's own extension
-- **AND** TreeView, TabStrip, Toolbar, Node and ListItem are listed as classes (#4029)
-- **AND** TreeView supplies its component properties and events
-- **AND** its Name property is listed as `Name`, with no parenthesized designer rows
+### Requirement: Missing class or library metadata is explained in the browser
+A class with no member list SHALL remain listed and show a localized message
+in its members pane explaining that its type library is required.
+A library with neither type metadata nor declared classes
+SHALL show a localized, parenthesized type-metadata-unavailable placeholder in its class list.
 
 #### Scenario: A declared class has no member list
 - **WHEN** a library's type metadata is unavailable and a declared class has no existing member list
@@ -145,21 +190,6 @@ metadata can't be read (#4037).
 - **WHEN** a reference library has neither type metadata nor declared classes
 - **THEN** its class list contains one localized type-metadata-unavailable placeholder (#4100)
 - **AND** the placeholder retains its parentheses
-
-#### Scenario: Type metadata is available
-- **WHEN** a component library's type metadata can be read
-- **THEN** the shared type-library service supplies its classes and members
-- **AND** HexIDE-only members are added with their localized origin description
-
-#### Scenario: Both reference kinds name a library
-- **WHEN** a project names the same in-box library on `Reference=` and `Object=` lines
-- **THEN** the browser lists it once for that project, using the reference entry
-- **AND** it follows the measured VB6 order: `<All Libraries>` first, then all libraries, including the project, alphabetically ignoring case ([#4113](https://github.com/hexide-io/HexIDE/issues/4113))
-
-#### Scenario: A form brings a component library
-- **WHEN** a form declaring an in-box library in its header is added
-- **THEN** that library is listed
-- **AND** deleting the form removes it if no remaining project reference or form names it
 
 ### Requirement: Browser rows SHALL show themed kind icons
 The classes, members and workspace search results SHALL show cached images from the icon factory,
@@ -178,10 +208,6 @@ Selecting a type SHALL list its members; selecting a member SHALL show its signa
 along with any description available for it. The owning-type label SHALL be localized, with the library
 and class names substituted into the selected language’s format.
 
-The two-step shape is the whole interaction: narrow to a type, scan its members, read one. The description
-is what makes the last step worth taking — a member name alone rarely answers the question, and the
-signature is what the developer is about to type.
-
 #### Scenario: Selecting a type
 - **WHEN** the developer selects a type
 - **THEN** its members are listed
@@ -189,6 +215,10 @@ signature is what the developer is about to type.
 #### Scenario: Selecting a member
 - **WHEN** the developer selects a member
 - **THEN** its signature and owning type are shown, with a description where one exists
+
+The two-step shape is the whole interaction: narrow to a type, scan its members, read one. The description
+is what makes the last step worth taking — a member name alone rarely answers the question, and the
+signature is what the developer is about to type.
 
 ### Requirement: The member list SHALL reflect the current state of the code
 Members shown for a type in the project SHALL reflect that type's code as it currently stands, including
@@ -278,29 +308,26 @@ behaviour VB6 developers worked around cannot occur.
 ### Requirement: The browser SHALL search the whole workspace, not only what it has loaded
 Searching SHALL ask every running language server that offers workspace-wide symbol search, in addition to
 filtering the libraries the browser already holds, and SHALL present those results with enough location
-information to navigate to each one. Activating a result SHALL open its document at the position the server
-reported.
-
-The browser holds *containers* — libraries, modules, forms, classes. The name a developer is hunting for is
-usually a procedure inside one of them, which no filtering of the container list can reach because the
-browser never held it. A server that can find it has no other way to be asked.
-
-When no result can be shown, the browser SHALL say which of these is the case: no server has started, no
-running server offers the search, nothing matched, or the search failed.
-
-That distinction is not presentation. Servers start lazily — one starts when a document of its language is
-opened, because that is the first moment the language is known to be present — so a search run before any
-code is open reaches nobody and comes back empty. So does a search against a server that never offered the
-feature. Reporting either as "nothing matched" answers the developer's question confidently and wrongly, and
-points them away from the reason.
+information to navigate to each one.
 
 #### Scenario: Finding a procedure the browser never loaded
 - **WHEN** the developer searches for a name a running capable server knows about
 - **THEN** it is listed with the document and line it was found at
 
+The browser holds *containers* — libraries, modules, forms, classes. The name a developer is hunting for is
+usually a procedure inside one of them, which no filtering of the container list can reach because the
+browser never held it. A server that can find it has no other way to be asked.
+
+### Requirement: Activating a workspace search result opens its reported location
+Activating a result SHALL open its document at the position the server reported.
+
 #### Scenario: Opening a result
 - **WHEN** the developer activates a search result
 - **THEN** its document opens at the reported position
+
+### Requirement: An empty workspace search explains why no result is shown
+When no result can be shown, the browser SHALL say which of these is the case: no server has started, no
+running server offers the search, nothing matched, or the search failed.
 
 #### Scenario: Searching before anything has started
 - **WHEN** the developer searches with no language server running
@@ -313,6 +340,12 @@ points them away from the reason.
 #### Scenario: A search that genuinely finds nothing
 - **WHEN** a capable server is asked and returns no symbols
 - **THEN** the browser says nothing matched, naming the query
+
+That distinction is not presentation. Servers start lazily — one starts when a document of its language is
+opened, because that is the first moment the language is known to be present — so a search run before any
+code is open reaches nobody and comes back empty. So does a search against a server that never offered the
+feature. Reporting either as "nothing matched" answers the developer's question confidently and wrongly, and
+points them away from the reason.
 
 ### Requirement: Browser inputs and lists have localized automation names
 The library selector, search field, search-results list, class list and member list SHALL expose distinct,
