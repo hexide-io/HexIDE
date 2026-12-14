@@ -324,6 +324,8 @@ internal static class ForeignServerAcquisition
     /// <summary>Where the lockfile that pins the Node tree lives, relative to the repository root.</summary>
     public const string NodeManifestDirectory = "tools/node-lsp";
 
+    private static readonly string[] NodeManifests = ["package.json", "package-lock.json"];
+
     /// <summary>
     /// Installs the Node servers, if Node is present, and answers with the entry-point script.
     ///
@@ -347,20 +349,23 @@ internal static class ForeignServerAcquisition
     {
         if (RepositoryRoot() is not { } root) return null;
 
+        var manifestDirectory = Path.Combine(root, NodeManifestDirectory.Replace('/', Path.DirectorySeparatorChar));
         var install = Path.Combine(CacheRoot(), "node", Json.Version);
+        var modules = Path.Combine(install, "node_modules");
         var entryPoint = Path.Combine(
-            install, "node_modules", "vscode-langservers-extracted", "bin", Json.ExecutableName);
-
-        if (File.Exists(entryPoint)) return entryPoint;
-        if (Environment.GetEnvironmentVariable(OptOutVariable) is "0" or "false" or "off") return null;
-        if (FindNode() is null) return null;
+            modules, "vscode-langservers-extracted", "bin", Json.ExecutableName);
 
         try
         {
+            if (File.Exists(entryPoint) && NodeManifestsMatch(manifestDirectory, install)) return entryPoint;
+            if (Environment.GetEnvironmentVariable(OptOutVariable) is "0" or "false" or "off") return null;
+            if (FindNode() is null) return null;
+
+            if (Directory.Exists(modules)) Directory.Delete(modules, recursive: true);
             Directory.CreateDirectory(install);
-            foreach (var manifest in new[] { "package.json", "package-lock.json" })
+            foreach (var manifest in NodeManifests)
             {
-                var source = Path.Combine(root, NodeManifestDirectory.Replace('/', Path.DirectorySeparatorChar), manifest);
+                var source = Path.Combine(manifestDirectory, manifest);
                 if (!File.Exists(source)) return null;
                 File.Copy(source, Path.Combine(install, manifest), overwrite: true);
             }
@@ -379,15 +384,32 @@ internal static class ForeignServerAcquisition
 
             using var process = System.Diagnostics.Process.Start(npm);
             if (process is null) return null;
-            process.WaitForExit(milliseconds: 300_000);
+            if (process.WaitForExit(milliseconds: 300_000) && process.ExitCode == 0)
+                return File.Exists(entryPoint) ? entryPoint : null;
 
-            return File.Exists(entryPoint) ? entryPoint : null;
+            // A failed install can leave the entry point behind. Invalidate the cache so the next run retries.
+            File.Delete(Path.Combine(install, "package-lock.json"));
+            if (!process.HasExited) process.Kill(entireProcessTree: true);
+            return null;
         }
         catch (Exception e) when (e is IOException or System.ComponentModel.Win32Exception
                                     or UnauthorizedAccessException)
         {
             return null;
         }
+    }
+
+    internal static bool NodeManifestsMatch(string manifestDirectory, string install)
+    {
+        foreach (var manifest in NodeManifests)
+        {
+            var source = Path.Combine(manifestDirectory, manifest);
+            var cached = Path.Combine(install, manifest);
+            if (!File.Exists(source) || !File.Exists(cached)
+                || !File.ReadAllBytes(source).AsSpan().SequenceEqual(File.ReadAllBytes(cached)))
+                return false;
+        }
+        return true;
     }
 
     /// <summary>The Node executable, or null when it is not installed.</summary>
