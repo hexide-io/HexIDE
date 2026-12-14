@@ -7,7 +7,7 @@ namespace HexIDE.TwinBasic;
 internal sealed class TwinBasicFolderFormat : ICompoundFolderFormat
 {
     internal static TwinBasicFolderFormat Instance { get; } = new();
-    private static readonly JsonSerializerOptions Json = new() { WriteIndented = true };
+    private static readonly JsonSerializerOptions Json = new() { WriteIndented = true, NewLine = "\n" };
 
     public CompoundFolderSnapshot Read(byte[] bytes, string source, CancellationToken cancellationToken)
     {

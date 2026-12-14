@@ -491,7 +491,7 @@ cp_Properties
 // `Enabled = 0   'False` leaves whitespace in front of a hidden comment.
 cp_SingleProperty
     // A letter-led offset lexes as COLON followed by IDENTIFIER or the keyword DEFDEC (#6382).
-    : WS? (DESIGNER_KEY | implicitCallStmt_InStmt) WS? EQ WS? '$'? cp_PropertyValue
+    : WS? (DESIGNER_KEY | implicitCallStmt_InStmt | graphicsKeywordName) WS? EQ WS? '$'? cp_PropertyValue
       (FRX_OFFSET | {LetterLedFrxOffsetAhead()}? COLON (IDENTIFIER | DEFDEC))? WS? NEWLINE+
     ;
 
@@ -510,7 +510,7 @@ cp_PropertyValue
     ;
 
 cp_NestedProperty
-    : WS? BEGINPROPERTY WS ambiguousIdentifier (LPAREN integerLiteral RPAREN)? (WS GUID)? NEWLINE+ (
+    : WS? BEGINPROPERTY WS (ambiguousIdentifier | graphicsKeywordName) (LPAREN integerLiteral RPAREN)? (WS GUID)? NEWLINE+ (
         cp_Properties+
     )? ENDPROPERTY NEWLINE+
     ;

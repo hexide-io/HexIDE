@@ -20,12 +20,25 @@ public partial class VB6BuiltIns
             var rate = FinancialNumber.FromDouble(factor) / FinancialNumber.FromDouble(life);
             // #2524's approved closest model spills only the base to Double.
             var basis = FinancialNumber.FromDouble((1 - rate).ToDouble());
-            // These DDB power rows remain unmeasured; #4883 measures payment powers, not DDB's.
-            if (basis.ToDouble() <= 0 || Math.Abs(period - 1) > 10000)
-                throw new NotImplementedException("This DDB power domain is unmeasured (#4883)");
-            var book = cost * basis.Pow(period - 1);
+            double exponent = period - 1;
+            double baseValue = basis.ToDouble();
+            FinancialNumber power;
+            if (baseValue <= 0)
+            {
+                // #4883 measured a zero or negative base through period 2 only. Past it, a negative base's even powers
+                // turn on the power's precision, which its one such row, DDB(1000, 100, 3, 3, 4), can't settle.
+                if (exponent > 1)
+                    throw new NotImplementedException("DDB with a zero or negative base past period 2 is unmeasured (#4883)");
+                if (baseValue < 0 && exponent != Math.Truncate(exponent)) throw new VBRunTimeException(VBStandardError.Overflow);
+                power = exponent == 0 ? 1 : basis;
+            }
+            else power = basis.Pow(exponent);
+            var book = cost * power;
             var amount = book * rate;
-            return Finite(Math.Min(amount.ToDouble(), (book - salvage).ToDouble()));
+            double depreciation = Math.Min(amount.ToDouble(), (book - salvage).ToDouble());
+            // #4883's zero and negative bases gave 0 in period 2. DDB(2400, 3000, 10, 1) is -600, so period 1 isn't floored.
+            if (baseValue <= 0 && exponent > 0) depreciation = Math.Max(0, depreciation);
+            return Finite(depreciation);
         };
         d["SLN"] = (_, a, _) =>
         {

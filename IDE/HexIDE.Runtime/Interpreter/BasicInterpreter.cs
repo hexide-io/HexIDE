@@ -6,8 +6,10 @@ using System.Threading.Tasks;
 using Antlr4.Runtime;
 using Antlr4.Runtime.Atn;
 using Antlr4.Runtime.Misc;
+using Avalonia.Controls;
 using HexIDE.IDE;
 using HexIDE.Runtime.AvaloniaInterop;
+using HexIDE.Runtime.BuiltinControls;
 using HexIDE.Runtime.Interpreter.ConditionalCompilation;
 
 namespace HexIDE.Runtime.Interpreter;
@@ -191,15 +193,17 @@ public partial class BasicInterpreter : IAntlrErrorListener<IToken>, IAntlrError
         return IsLateBound(value) ? result.AsVariant() : result;
     }
 
-    private static bool IsLateBound(Vb6Value value) =>
+    internal static bool IsLateBound(Vb6Value value) =>
         value.HeldAsVariant || string.Equals(value.DeclaredAs, "Object", StringComparison.OrdinalIgnoreCase);
 
     // Giving a class instance arguments calls its default member (#4606, #4747).
     internal async Task<Vb6Value> CallDefaultMember(Vb6Value value, List<CallArg> args,
-        ParserRuleContext ctx, Stack<List<Vb6Value>>? frames, ExpressionExecutor indexer)
+        ParserRuleContext ctx, Stack<List<Vb6Value>>? frames, ExpressionExecutor indexer, bool fromVariable = false)
     {
         if (value.Value is null)
             throw new VBRunTimeException(ctx, VBStandardError.ObjectVariableOrWithBlockVariableNotSet);
+        if (fromVariable && UsesBuiltInDefault(value))
+            return BuiltInDefaultMember(value, args, ctx, let: false);
         if (value.Value is not VbObject obj)
             throw new NotImplementedException("Arguments on a class without a default member are unmeasured (#4906)");
         if (obj.ClassDef.PrePass.DefaultMember is not { } member)
@@ -227,10 +231,15 @@ public partial class BasicInterpreter : IAntlrErrorListener<IToken>, IAntlrError
     }
 
     internal async Task LetDefaultMember(Vb6Value value, List<CallArg> args, Vb6Value assigned,
-        ParserRuleContext ctx, Stack<List<Vb6Value>>? frames, ExpressionExecutor indexer)
+        ParserRuleContext ctx, Stack<List<Vb6Value>>? frames, ExpressionExecutor indexer, bool fromVariable = false)
     {
         if (value.Value is null)
             throw new VBRunTimeException(ctx, VBStandardError.ObjectVariableOrWithBlockVariableNotSet);
+        if (fromVariable && UsesBuiltInDefault(value))
+        {
+            BuiltInDefaultMember(value, args, ctx, let: true);
+            return;
+        }
         if (value.Value is not VbObject obj)
             throw new NotImplementedException("Arguments assigned to a class without a default Property Let are unmeasured (#4906)");
         if (obj.ClassDef.PrePass.DefaultMember is not { } member)
@@ -318,6 +327,48 @@ public partial class BasicInterpreter : IAntlrErrorListener<IToken>, IAntlrError
         }
         throw new VBRunTimeException(ctx, IsLateBound(value)
             ? VBStandardError.ObjectNotACollection : VBStandardError.ObjectRequired);
+    }
+
+    private static bool UsesBuiltInDefault(Vb6Value value) =>
+        value.Value is not VbObject
+        || value.Value is VbObject { ClassDef.Kind: InterpreterModuleKind.Form, ClassDef.PrePass.DefaultMember: null }
+        && IsLateBound(value);
+
+    // The indexed variable rows in #4906 were measured with one positional argument.
+    private static Vb6Value BuiltInDefaultMember(Vb6Value value, List<CallArg> args, ParserRuleContext ctx, bool let)
+    {
+        if (args is [{ Name: null, Omitted: false, Value: var index }])
+        {
+            switch (value.Value)
+            {
+                case ControlFont font when !let:
+                    return font.DefaultValue;
+                case ControlFont:
+                    throw new VBRunTimeException(ctx, value.HeldAsVariant
+                        ? VBStandardError.WrongNumberOfArgumentsOrInvalidPropertyAssignment
+                        : VBStandardError.ObjectNotACollection);
+                case VbObject { FormLoaded: true, Controls: { } controls } when index.Value is int or long or byte:
+                    var position = Convert.ToInt64(index.Value);
+                    if (position < 0 || position >= controls.Count)
+                        throw new VBRunTimeException(ctx, VBStandardError.SubscriptOutOfRange);
+                    break;
+                case Control control when IsLateBound(value) && VBProps.GetIndex(control) is null:
+                    VBProps.RefuseIfRemoved(control);
+                    throw new VBRunTimeException(ctx, VBStandardError.MustSpecifyIndexForObjectArray);
+                case VbApp or VbScreen or VbClipboard:
+                    throw new VBRunTimeException(ctx, VBStandardError.ObjectDoesntSupportThisPropertyOrMethod);
+                case VbErr:
+                    throw new VBRunTimeException(ctx, VBStandardError.ObjectNotACollection);
+            }
+        }
+
+        var typeName = value.Value switch
+        {
+            VbObject form => form.ClassName,
+            DebugProxy => "Debug",
+            _ => VB6BuiltIns.DebugTypeName(value),
+        };
+        throw new NotImplementedException($"Arguments on {typeName} are unmeasured (#4906)");
     }
 
     private async Task<Vb6Value> IndexDefaultVariable(VbObject obj, PrePass.DefaultMemberInfo member,
@@ -1620,6 +1671,9 @@ public partial class BasicInterpreter : IAntlrErrorListener<IToken>, IAntlrError
 
     // The names every module is given in one shared slot (Debug, Err, App, a predeclared class), for ProjectScope.
     private readonly Dictionary<string, int> programGlobals = new(StringComparer.OrdinalIgnoreCase);
+
+    internal bool IsProgramGlobal(ExecutionEnvironment env, string name) =>
+        programGlobals.TryGetValue(name, out var global) && env.TryGetVariableLocation(name, out var slot) && slot == global;
 
     /// <summary>
     /// An environment that sees only what the whole project sees: every module's Public variables and Consts and Public

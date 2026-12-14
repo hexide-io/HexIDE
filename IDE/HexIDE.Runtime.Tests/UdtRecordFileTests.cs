@@ -138,16 +138,20 @@ public class UdtRecordFileTests : BaseVBTestFixture, IDisposable
     }
 
     // No locked-target measurement accompanies #4925: keep these edges refused rather than inventing a result.
-    [Theory]
-    [InlineData(false)]
-    [InlineData(true)]
-    public async Task Get_into_a_locked_dynamic_record_array_or_field_keeps_refusal(bool field)
+    [Fact]
+    public async Task Get_of_a_record_with_a_dynamic_array_field_locked_by_For_Each_keeps_refusal()
     {
         var path = Path.Combine(dir, "locked.dat");
-        var declaration = field ? "Dim u As U2\nReDim u.a(1)" : "Dim u() As T1\nReDim u(1)";
-        var body = field ? "Dim n As Variant\nFor Each n In u.a\nGet #1, 1, u\nNext"
-            : "ReadLocked u(0)\nSub ReadLocked(ByRef t As T1)\nGet #1, 1, u\nEnd Sub";
-        var run = () => Execute($"{declaration}\nOpen \"{path}\" For Random As #1 Len = 32\nPut #1, 1, u\n{body}");
+        var run = () => Execute($$"""
+            Dim u As U2
+            ReDim u.a(1)
+            Open "{{path}}" For Random As #1 Len = 32
+            Put #1, 1, u
+            Dim n As Variant
+            For Each n In u.a
+                Get #1, 1, u
+            Next
+            """);
         (await run.Should().ThrowAsync<NotImplementedException>()).Which.Message.Should().EndWith("(#4925)");
     }
 

@@ -3658,6 +3658,10 @@ public partial class StatementExecutor : VB6Visitor<Task<ControlFlow>>, Debuggin
                             catch (VBRunTimeException) { }
                         }
                     }
+                    if (vobj.ClassDef.Kind == InterpreterModuleKind.Form && !BasicInterpreter.IsLateBound(variable)
+                        && interpreter.ExecutionContext.TryInspectVariable(vobj.InstanceEnv, indexedName, out var controlField)
+                        && ExpressionExecutor.IsEarlyBoundTextBoxField(variable, controlField))
+                        throw new VBCompileErrorException("Can't assign to read-only property");
                     throw new NotImplementedException("Parameterized/indexed object member assignment is not supported");
                 }
                 var fieldName = VbInterface.ResolveMember(variable, vobj, UdtFieldName(members[0]))
@@ -3906,10 +3910,11 @@ public partial class StatementExecutor : VB6Visitor<Task<ControlFlow>>, Debuggin
             }
             if (!string.Equals(currentEnv.ReturnName, identifier, StringComparison.OrdinalIgnoreCase)
                 && await interpreter.ReadVariable(currentEnv, identifier) is (true, var receiver)
-                && (receiver.Value is VbObject || receiver.Value is null
+                && (receiver.Value is VbObject or Control or ICSharpProxy || receiver.Value is null
                     && interpreter.ProjectClassFor(receiver.DeclaredAs ?? "") is not null))
             {
-                await interpreter.LetDefaultMember(receiver, [.. indexes.Select(v => new CallArg(v, null))], value, context, stmtFrames, expressionExecutor);
+                await interpreter.LetDefaultMember(receiver, [.. indexes.Select(v => new CallArg(v, null))], value,
+                    context, stmtFrames, expressionExecutor, fromVariable: true);
                 return default;
             }
             var indexesAsInt = await expressionExecutor.ResolveSubscripts(indexes);
@@ -6374,7 +6379,7 @@ public partial class StatementExecutor : VB6Visitor<Task<ControlFlow>>, Debuggin
                             if (target.Value is VbCollection or ControlFont)
                                 throw new VBRunTimeException(ctx, VBStandardError.ObjectNotACollection);
                             if (target.Value is Control)
-                                throw new VBRunTimeException(ctx, new VBStandardError(344, "Must specify index for object array"));
+                                throw new VBRunTimeException(ctx, VBStandardError.MustSpecifyIndexForObjectArray);
                         }
                         await interpreter.LetDefaultMember(target, callArgs, value, ctx, stmtFrames, expressionExecutor);
                         return;

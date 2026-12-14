@@ -494,10 +494,80 @@ public sealed class ArchiveSourceFolderTests : IDisposable
         File.Copy(Path.Combine(AppContext.BaseDirectory, "Fixtures", "impexp.twinproj"), Source);
         Sync();
         // Captured from main's ArchiveSourceFolder, before extracting the engine (#5148).
+        // Line ends are fixed to LF so a clone can be adopted on another platform (#5335).
         var manifest = Directory.GetFiles(Path.Combine(directory, ".hexide"), "project.twinproj.json", SearchOption.AllDirectories)
             .Should().ContainSingle().Which;
         File.ReadAllBytes(manifest).Should().Equal(Encoding.UTF8.GetBytes(File.ReadAllText(Path.Combine(AppContext.BaseDirectory,
-            "Fixtures", "impexp.source-folder.json")).ReplaceLineEndings(Environment.NewLine)));
+            "Fixtures", "impexp.source-folder.json")).ReplaceLineEndings("\n")));
+    }
+
+    [Fact]
+    public void Published_manifest_contains_no_carriage_returns()
+    {
+        File.Copy(Path.Combine(AppContext.BaseDirectory, "Fixtures", "impexp.twinproj"), Source);
+        Sync();
+        File.ReadAllBytes(Manifest).Should().NotContain((byte)'\r');
+    }
+
+    [Fact]
+    public void Published_projection_with_a_windows_baseline_refreshes_once()
+    {
+        File.Copy(Path.Combine(AppContext.BaseDirectory, "Fixtures", "impexp.twinproj"), Source);
+        Sync();
+        var tree = Inventory(Target);
+        var manifest = File.ReadAllText(Manifest);
+        var baseline = Path.Combine(Control, "baseline.json");
+        var windowsManifest = manifest.ReplaceLineEndings("\r\n");
+        File.WriteAllText(Manifest, windowsManifest);
+        File.WriteAllText(baseline, windowsManifest);
+
+        Sync().Changed.Should().BeTrue();
+        var expected = Encoding.UTF8.GetBytes(manifest.ReplaceLineEndings("\n"));
+        File.ReadAllBytes(Manifest).Should().Equal(expected);
+        File.ReadAllBytes(baseline).Should().Equal(expected);
+        Inventory(Target).Should().Equal(tree);
+        Sync().Changed.Should().BeFalse();
+    }
+
+    [Fact]
+    public void Published_clone_with_an_lf_manifest_is_adopted()
+    {
+        ClonePublishedProjection("\n");
+        var tree = Inventory(Target);
+        var manifest = File.ReadAllBytes(Manifest);
+
+        Sync().Changed.Should().BeFalse();
+        Inventory(Target).Should().Equal(tree);
+        File.ReadAllBytes(Manifest).Should().Equal(manifest);
+        File.ReadAllBytes(Path.Combine(Control, "baseline.json")).Should().Equal(manifest);
+    }
+
+    [Fact]
+    public void Published_clone_with_a_crlf_manifest_is_refused_without_changes()
+    {
+        ClonePublishedProjection("\r\n");
+        var before = Inventory(directory);
+
+        FluentActions.Invoking(() => Sync()).Should().Throw<IOException>().Which.Message.Should().Be(
+            "The tracked manifest differs from this project's only in its line ends (CRLF). An older HexIDE wrote it on Windows. " +
+            "Change the manifest's line ends to LF, or synchronize the folder once on the machine that made it.");
+        Inventory(directory).Should().Equal(before);
+    }
+
+    [Fact]
+    public void Published_clone_with_another_manifest_difference_keeps_the_generic_refusal()
+    {
+        ClonePublishedProjection("\r\n");
+        File.AppendAllText(Manifest, " ");
+        RefusesWithoutChanges($"The folder has no matching synchronization baseline: {Target}. Existing data is retained.");
+    }
+
+    private void ClonePublishedProjection(string newLine)
+    {
+        File.Copy(Path.Combine(AppContext.BaseDirectory, "Fixtures", "impexp.twinproj"), Source);
+        Sync();
+        File.WriteAllText(Manifest, File.ReadAllText(Manifest).ReplaceLineEndings(newLine));
+        Directory.Delete(Path.GetDirectoryName(Control)!, recursive: true);
     }
 
     [Fact]

@@ -231,8 +231,8 @@ _Original per-item findings (retained for detail; dispositions above supersede t
   - **Other Unicode order remains unmeasured here.** Comparison now folds the measured full-width digits and letters and kana forms, with two-level kana weights and prolonged/iteration marks last (#5253; [oracle PR #5252](vb6-fidelity-oracle/text-compare-beyond-latin-1-width-kana-and-the-double-byte-locales.md)). Other characters keep the invariant-lowercase fallback after the Latin-1 rows; width/kana search is unchanged and unmeasured.
   `Like` keeps its own per-character fold (#1547), which nothing has measured against the compare. A different comparer was weighed and refused: .NET's ICU collation, and Windows' NLS mode, which is process-wide. Measured on the same pairs, ICU got 6,337 of the 212,956 wrong, against the rows' 0.
 - **Static local variables / Static procedure modifier** — **done (#1491).** A Static's slot is kept per declaration, for the run in a standard module and per instance in a class or form, and a `Static` procedure makes its Dim locals Static (oracle, "Static"). Collected at procedure entry like any local; nothing relates one declaration to another.
-- **Selection/system/financial intrinsics** — DDB (#2524, issuecomment-6954532512), IRR and MIRR (#2525) run with the closest evaluation models found, by Jen's 2026-11-17 decision; their documented numerical differences remain, and #4883’s measured arguments and p-code domains now execute; non-finite arguments and the precision/unmeasured domains listed in [MISSING_LANGUAGE](MISSING_LANGUAGE.md) remain refused ([#4883](https://github.com/hexide-io/HexIDE/issues/4883)). NPV now matches all five measured rows; measured conversions, arrays and arithmetic errors run (#4883), with non-finite arguments still refused. The [precision note](financial-precision-2525.md) records the models and nearest misses. The rest of this group now runs, measured: IIf and Choose (#1461, #1464), Command (#742), RGB and QBColor (#826), Switch, Environ and Error() (#1560), Partition (#2526), and SLN and SYD (#2524).
-  - **DDB runs, with one measured rounding divergence** (#2524). Jen approved the closest model (issuecomment-6954532512): `scripts/probes/depreciation-2524.py` mask 2 rounds only the base to Double. Nine of ten [measured rows](vb6-fidelity-oracle/ddb-sln-and-syd.md) match exactly, including all error-5 rows; period 10 computes `40361F5F40D83791` versus measured `40361F5F40D83797`, six ULPs below, but both print `22.1225472000002`. Measured argument counts and conversions now run (#4883); non-finite inputs and unmeasured DDB power domains still refuse. Named arguments run by DDB's measured names (oracle PR #4469). A model matching every row can replace this one. SLN's and SYD's exact intermediates do not establish VB6's algorithm. Measurements belong to hexide-int.
+- **Selection/system/financial intrinsics** — DDB (#2524, issuecomment-6954532512), IRR and MIRR (#2525) run with the closest evaluation models found, by Jen's 2026-11-17 decision. Their documented numerical differences remain. The measured arguments, p-code domains, long schedules, zero and negative DDB bases through period 2, negative MIRR radicands and rate -1 interest/principal cases now run. Non-finite arguments, the zero IRR guess and the 1E+308 interest/principal precision domain remain refused ([#4883](https://github.com/hexide-io/HexIDE/issues/4883)). NPV now matches all five measured rows; measured conversions, arrays and arithmetic errors run (#4883), with non-finite arguments still refused. The [precision note](financial-precision-2525.md) records the models and nearest misses. The rest of this group now runs, measured: IIf and Choose (#1461, #1464), Command (#742), RGB and QBColor (#826), Switch, Environ and Error() (#1560), Partition (#2526), and SLN and SYD (#2524).
+  - **DDB runs, with one measured rounding divergence** (#2524). Jen approved the closest model (issuecomment-6954532512): `scripts/probes/depreciation-2524.py` mask 2 rounds only the base to Double. Nine of ten [measured rows](vb6-fidelity-oracle/ddb-sln-and-syd.md) match exactly, including all error-5 rows; period 10 computes `40361F5F40D83791` versus measured `40361F5F40D83797`, six ULPs below, but both print `22.1225472000002`. Measured argument counts and conversions now run (#4883); measured non-positive bases through period 2 and long lives run, and such a base past period 2 is refused ([#4883](https://github.com/hexide-io/HexIDE/issues/4883)). Non-finite inputs still refuse. Named arguments run by DDB's measured names (oracle PR #4469). A model matching every row can replace this one. SLN's and SYD's exact intermediates do not establish VB6's algorithm. Measurements belong to hexide-int.
 
 ## Deferred
 
@@ -407,13 +407,16 @@ Now **Deferred**, with the real work named. None needs a bound AST; each is unim
   not implemented (#4907).
   Inverted Type-field bounds report "Range has no values". Get/Put of Type arrays and array fields use their packed layout,
   with descriptors for dynamic fields even in Binary files ([#4925, measured native and p-code](https://github.com/hexide-io/HexIDE/issues/4925)).
+  Get into a locked dynamic array of a Type raises 10 and leaves the array intact. Random Get advances to the next record.
+  For the measured Binary rows, an explicit position left Seek at LOF + 1 and an omitted position left it unchanged.
+  ([#7008, measured native and p-code](https://github.com/hexide-io/HexIDE/issues/7008))
   Collection array fields As New instantiate on first read and recreate after Nothing; copies share only created instances.
   Object array fields start Nothing, check incoming types and share references on copy. Variant fields support successive
   array index groups; Integer/String fields with arguments report "Expected array" and the measured indexed Object/Variant
   cases raise 13, 91, 438, 451 or 344. An indexed Let through an As Object field holding a Collection
   reads Item first, so index 1 on an empty Collection raises 5 ([#5977](https://github.com/hexide-io/HexIDE/issues/5977)).
   Lets with arguments on other scalar Type fields or unmeasured Variant-held kinds, scalar-alias array fields, Get/Put with an array already held
-  in a Variant Type field, and Get into locked dynamic Type arrays or array fields remain unmeasured and
+  in a Variant Type field, and Get of a Type whose dynamic array field is locked (as during `For Each`) remain unmeasured and
   explicitly refused (#4925). ByVal UDT parameters are refused when a call
   binds them ([#4673’s measurements](https://github.com/hexide-io/HexIDE/issues/4673)); VB6 refuses the build, so one in a
   procedure that is never called goes uncaught here.
@@ -494,9 +497,15 @@ Now **Deferred**, with the real work named. None needs a bound AST; each is unim
   a Variant, an assignment through a default Sub or Function raises 450 without calling it (measured).
   Assignments through object-returning defaults follow the measured rows
   ([#4906](https://github.com/hexide-io/HexIDE/issues/4906)). An early-bound default declared As Object or
-  As Variant whose object can't take the Let, a built-in object given arguments, and default members
-  without a value still refuse naming #4906. Returned variable, Function or Sub defaults and Get-only
+  As Variant whose object can't take the Let and default members without a value still refuse naming #4906.
+  Returned variable, Function or Sub defaults and Get-only
   defaults requiring arguments also remain refused, as does unavailable default storage.
+  Indexed variables holding built-in objects follow [#4906's measured rows](https://github.com/hexide-io/HexIDE/issues/4906).
+  StdFont reads Name and a Let raises 451 through its own type or As Object, 450 through a Variant.
+  Late-bound reads and Lets raise 9 for a missing form control index, 344 for a non-array control,
+  438 for App, Screen or Clipboard, and 451 for Err. A direct indexed App read raises 438.
+  Indexing a non-array TextBox through its form gives the measured compile errors for read and Let.
+  Existing form control indices and unmeasured built-in objects still refuse naming #4906.
   A Let of Nothing is 91 ([#5083](https://github.com/hexide-io/HexIDE/issues/5083)). Object argument/value
   evaluation order retains today's behaviour, unmeasured.
   No-argument Lets into class/Object variables, class fields, With members and object-array elements now call

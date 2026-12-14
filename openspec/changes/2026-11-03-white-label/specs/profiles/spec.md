@@ -2,9 +2,9 @@
 
 ### Requirement: Resolution has deterministic sources
 The loader SHALL classify `none`, paths and names in that order. Omission SHALL select the installation
-descriptor's validated default-profile reference when supplied, and otherwise indexed embedded `vb6`.
-The names `vb6`, `vbaode` and `vba` SHALL be reserved embedded names. Other names SHALL resolve only under
-the supplied user-data directory's `profiles/<id>` directory, whose manifest id MUST match. Explicit
+descriptor's validated default-profile reference when supplied, and otherwise indexed embedded
+`neutral`; `neutral`, `vb6`, `vbaode` and `vba` SHALL be reserved embedded names. Other names SHALL
+resolve only under the supplied user-data directory's `profiles/<id>` directory, whose manifest id MUST match. Explicit
 paths SHALL resolve against the supplied invocation directory and retain absolute-path provenance.
 
 #### Scenario: An installed bundle collides with a built-in
@@ -19,7 +19,7 @@ paths SHALL resolve against the supplied invocation directory and retain absolut
 ### Requirement: Startup selects one profile before constructing consumers
 The desktop CLI SHALL accept one `--profile <value>` or `/profile <value>` selector in Debug and Release.
 It SHALL resolve against the invocation directory and the fully parsed user-data directory, independent
-of flag order. Omission SHALL select the installation default when present, otherwise embedded `vb6`;
+of flag order. Omission SHALL select the installation default when present, otherwise embedded `neutral`;
 `none` SHALL select a null snapshot with baseline offerings under the recovery contract.
 Installation identity and paths MUST be fixed before profile resolution. A selected
 bundle MUST validate before application, and rejection MUST exit with code 2 and an attributed localized
