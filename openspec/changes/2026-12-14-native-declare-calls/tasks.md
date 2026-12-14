@@ -7,16 +7,21 @@
 
 ## 2. The engine's frame (security review before merge)
 
+- [ ] 2.0 Make #6806's x86 leg a required check before this slice merges, since every native-call test runs only there.
 - [ ] 2.1 The host capability: enabled only by a 32-bit runner or `HexIDE.Standalone` process; the IDE's process never
-      enables it, with a test that a `Declare` there loads no library.
+      enables it, with a test that a `Declare` there loads no library. A runner that loaded a program's library is retired
+      at the run's end.
 - [ ] 2.2 A 64-bit process refuses a native call, naming #6383 and its bitness.
-- [ ] 2.3 The reserved no-access range for `VarPtr` and `StrPtr` identities, keeping #2622's relations.
-- [ ] 2.4 The loader: the program's folder then system directories, never HexIDE's folder or the current directory;
-      errors 53 and 453 as measured, on Windows, at x86, with a test for a planted DLL.
+- [ ] 2.3 The reserved no-access range for `VarPtr` and `StrPtr` identities, keeping #2622's relations; a `VarPtr`,
+      `StrPtr` or `ObjPtr` call as an argument's whole expression refused by name.
+- [ ] 2.4 The loader: the program's folder then system directories, never HexIDE's folder, the current directory or
+      `PATH`; errors 53 and 453 as measured, and anything else that fails to load refused until row 11 is measured; on
+      Windows, at x86, with a test for a planted DLL. A divergence row for the current directory and `PATH`.
 
 ## 3. The pilot
 
-- [ ] 3.1 The `calli` stub per signature, cached; `ByRef` scalars by copy-in and copy-out; `Long` and `Currency`
+- [ ] 3.1 A spike first: a `calli` to `QueryPerformanceCounter` in an x86 `HexIDE.Standalone`. Then the stub per
+      signature, cached; `ByRef` scalars by copy-in and copy-out; `Long` and `Currency`
       results; `Err.LastDllError`.
 - [ ] 3.2 `QueryPerformanceFrequency`, `QueryPerformanceCounter` and `GetTickCount` as x86 tests, and the benchmark's
       driver run through an x86 `HexIDE.Standalone`.

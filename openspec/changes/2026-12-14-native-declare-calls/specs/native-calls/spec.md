@@ -52,12 +52,16 @@ the process reserves with no access, so that a library reading or writing throug
 memory.
 
 #### Scenario: CopyMemory through VarPtr
-- **WHEN** a program passes `VarPtr(x)` by value to a library that writes through it
+- **WHEN** a program passes `VarPtr(x)` by value, as the argument's whole expression, to a `Declare`d function
+- **THEN** the call is refused before the library is called, with an error naming the follow-up issue
+
+#### Scenario: An identity held in a variable
+- **WHEN** a program passes a `Long` that holds a `VarPtr` identity to a library that writes through it
 - **THEN** the program's runner ends with an access violation, and no other memory changes
 
-### Requirement: A library SHALL be searched for only where VB6 would find it
+### Requirement: A library SHALL be searched for in the program's folder and the system's directories only
 A `Declare`'s library SHALL be looked for in the program's folder and then in the system's directories. It SHALL NOT be
-looked for in HexIDE's installation folder or the current directory.
+looked for in HexIDE's installation folder, the current directory or `PATH`, even where VB6 would have found it there.
 
 #### Scenario: A DLL planted beside HexIDE
 - **WHEN** a library of the declared name exists only in HexIDE's installation folder

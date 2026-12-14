@@ -61,6 +61,9 @@ Read at `01e6fc9a1` (v0.10.0).
   than an error.
   - So a 64-bit process refuses a native call with a `NotImplementedException` that names #6383 and the process's
     bitness.
+- **A runner that loaded a program's library is retired at the run's end** (#7000, decision 3). A library stays loaded
+  in its process, so a later run of another project could otherwise bind its own `Lib "foo.dll"` to the first project's
+  copy, which would be a wrong value.
 - **Order:**
   - The benchmark's headless run gets native calls first, through an x86 build of `HexIDE.Standalone`, published as
     #7000's measurement published one.
@@ -70,17 +73,27 @@ Read at `01e6fc9a1` (v0.10.0).
 ### 2. The call (Proposed)
 
 - **Loading:** `NativeLibrary.TryLoad`, then `NativeLibrary.TryGetExport` for the `Alias` or the name.
-  - A failed load raises 53, and a missing export raises 453, in the measured words.
+  - A library that isn't found raises 53, and a missing export raises 453, in the measured words.
+  - **A library that's found but won't load** is a different case: the wrong bitness, a missing dependency, or a failed
+    `DllMain`. VB6 is expected to give 48, "Error in loading DLL", but that's unmeasured, and decision 10's row 11
+    measures it. The loader tells the cases apart by the Windows error the load left: "module not found" is 53, and
+    anything else waits on that row. Until the row is measured, anything else is refused with an error naming #6383.
 - **Library search:** the project's folder (`App.Path`) first, then Windows' system directories, through
   `LoadLibraryEx`'s default safe directories with the project folder added.
-  - It never searches HexIDE's own install folder or the current directory.
+  - **It never searches HexIDE's own install folder, the current directory or `PATH`.**
+  - **That's a deliberate divergence.** VB6's `LoadLibrary` also searched the current directory and `PATH`, as Windows'
+    standard search order does. That's reasoned, not measured, and decision 10's row 9 measures it.
+  - Where VB6 found a library only there, HexIDE raises 53. It's a refusal, never a wrong library, and
+    `docs/debugger-vb6-divergences.md` gets the row.
   - A made program searched its own folder first, and its folder is `App.Path`. That's reasoned from Windows' search
-    order, not measured, and decision 10 lists the row that measures it.
+    order, not measured, and row 9 measures it too.
 - **The stub:** a `DynamicMethod` that emits `calli` with the unmanaged `stdcall` convention. Its parameter and return
   types are the native ones the signature maps to (decision 3).
   - One stub is made per distinct signature and cached.
   - Neither `HexIDE.Standalone` nor the IDE publishes with AOT, so runtime code generation is available.
-  - It works at x86 and x64 alike, so the later 64-bit change reuses it.
+  - It should work at x86 and x64 alike, so the later 64-bit change can reuse it. That's reasoned from .NET's
+    documentation, not tried. Slice 2 starts with a spike: a `calli` to `QueryPerformanceCounter` in the x86 runner
+    #7000's measurement published.
 - **`Err.LastDllError`:** the stub calls `Marshal.SetLastSystemError(0)` before the call and `GetLastSystemError()`
   right after it. The interpreter stores the value for `Err.LastDllError`.
 - **Rejected:**
@@ -132,8 +145,15 @@ Read at `01e6fc9a1` (v0.10.0).
 
 ### 6. Security (Proposed; reviewed before any lane builds it)
 
-- **A `Declare` in code from outside the computer is native code** under `untrusted-code`'s question. That question
-  is asked before any of the project's code runs, so it already covers the call.
+- **A `Declare` in code from outside the computer is native code** under `untrusted-code`'s question, wherever the
+  IDE runs it.
+  - "Every route that runs the code SHALL ask" names F5, F8, Run To Cursor, Start With Full Compile, Restart, an
+    add-in's launch and Run with VB6. Each asks before the run is claimed, so before any `Declare` can be called.
+  - **A direct run of `HexIDE.Standalone` isn't one of those routes,** whether it's a made program or the benchmark's
+    headless run of a project's sources. A made program is the user's own executable. Windows' download marking covers
+    it as it covers any EXE, and a VB6 EXE made from the same code would run its native calls the same way.
+  - Running a downloaded project's *sources* through `HexIDE.Standalone` directly does run its native calls with no
+    question. That's an open question for the security review (below), not something this design settles.
 - **Native code runs only in a runner or a standalone process,** which the IDE treats as untrusted (#7000, decision 4).
 - **The library search** never includes HexIDE's install folder or the current directory (decision 2), so planting a
   DLL there can't reach a program's call.
@@ -145,9 +165,13 @@ Read at `01e6fc9a1` (v0.10.0).
 - **The risk:** `VarPtr` and `StrPtr` return identities that aren't addresses (#2622). Passed to a library as a
   `ByVal Long`, as `CopyMemory ByVal VarPtr(x)` does, an identity would be read as an address. That could write
   anywhere in the runner, and wrong values could follow silently.
-- **The fix:** in a process where native calls are enabled, identities are allocated inside an address range the
-  runner reserves with no access (`VirtualAlloc`, `MEM_RESERVE`, `PAGE_NOACCESS`). A library that reads or writes
-  through one faults at once, and the runner ends as for any access violation.
+- **The direct case is refused by name.** An argument whose expression is itself a call to `VarPtr`, `StrPtr` or
+  `ObjPtr`, as in `CopyMemory ByVal VarPtr(x), ...`, is refused before the call, with an error naming the follow-up
+  issue. No library is called.
+- **The indirect case faults.** For an identity that reaches a library some other way, such as a variable that held one
+  or a sum, identities are allocated inside an address range the runner reserves with no access (`VirtualAlloc`,
+  `MEM_RESERVE`, `PAGE_NOACCESS`) in a process where native calls are enabled. A library that reads or writes through
+  one faults at once, and the runner ends as for any access violation.
   - That's a clean end, never a silent wrong value.
   - Identities keep their #2622 relations: stable, distinct, and stepping by element size.
 - **The later change** makes them real addresses of pinned storage, and with that, `CopyMemory` between two variables
@@ -191,6 +215,13 @@ Each is measured in VB6 SP6, native code and p-code, before the slice that depen
 9. **Library search:** a DLL beside the made EXE, against one in the current directory.
 10. **A form's `hWnd`:** `IsWindow(Me.hWnd)`, `GetWindowTextA(Me.hWnd, ...)` against the caption, and
     `SetWindowTextA(Me.hWnd, "x")` then `Me.Caption`.
+11. **A library found but not loadable:**
+    - a 64-bit DLL from a 32-bit program;
+    - a DLL whose own dependency is missing;
+    - a DLL whose `DllMain` returns FALSE.
+    For each, the error's number and words. 48 is the guess.
+12. **Library search, extended:** a DLL found only in the current directory, and one only on `PATH` (row 9's
+    divergence).
 
 ## Risks / Trade-offs
 
@@ -215,6 +246,9 @@ Slices, each leaving `main` releasable; `tasks.md` lists them.
 7. A form's `hWnd`.
 
 ## Open questions
+
+- Should a direct `HexIDE.Standalone` run of a project's sources, rather than a made program, check the same download
+  marks and refuse native calls without consent? That's for the security review (decision 6).
 
 - Can the stub check the stack pointer at x86 without native code of its own? That's slice 6's spike.
 - Do any corpus programs depend on a `Declare` resolving through the `A` suffix with no `Alias`? Oracle row 8 decides
