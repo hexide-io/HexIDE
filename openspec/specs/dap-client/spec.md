@@ -199,6 +199,12 @@ operation. Existing capture retention limits, arming and drop accounting SHALL a
 - **THEN** protocol traffic continues without waiting for the capture consumer
 - **AND** the log reports lost capture entries
 
+#### Scenario: An unarmed session starts
+
+- **WHEN** a session starts and its capture has not been armed
+- **THEN** the content of its `initialize` request, the reply and the adapter's `initialized` event is retained
+- **AND** no other content is, so `launch`, `attach` and the program's output keep only their envelopes
+
 ### Requirement: Honest captured DAP evidence
 
 Retained DAP bodies SHALL preserve the original JSON bytes independently of parsed fields. Outbound records

@@ -46,6 +46,12 @@ public sealed class ConversationLog : IAsyncDisposable
         /// <summary>Frames seen at the tap, used only to recognise the opening of a connection.</summary>
         public int Seen;
 
+        /// <summary>
+        /// The id of the client's <c>initialize</c> while its reply is awaited, so the reply is known as the
+        /// handshake's. Read and written on the pump thread only.
+        /// </summary>
+        public string? HandshakeId;
+
         /// <summary>Requests sent and not yet answered, keyed by who started them.</summary>
         public Dictionary<(ConversationDirection Origin, string Id), (long Sequence, long StartedAt)> Outstanding { get; } = [];
     }
@@ -202,32 +208,41 @@ public sealed class ConversationLog : IAsyncDisposable
     public bool IsArmed(string connectionId) => Of(connectionId).Armed;
 
     /// <summary>
-    /// How many frames at the start of a connection are kept in full whatever the arming says.
+    /// How many frames at the start of an unarmed connection a tap copies, so the handshake among them can
+    /// be kept.
     /// </summary>
     /// <remarks>
-    /// Generous rather than exact. The handshake is an initialize request and its reply, an initialized
-    /// notification, and whatever a server volunteers immediately afterwards — a banner, a capability
-    /// registration attempt, an early diagnostic. Counting precisely would mean recognising methods, and
-    /// this needs to be decided before a frame has been read.
+    /// Generous rather than exact. The handshake is an initialize request, its reply and an initialized
+    /// notification, and a server can volunteer frames before its reply — a banner, a capability
+    /// registration attempt. Counting precisely would mean recognising methods, and the copy has to be
+    /// decided before a frame has been read. Only the handshake's copies are kept; the record drops the
+    /// rest once it can read them (#7066).
     /// </remarks>
     public const int OpeningFrames = 8;
 
     /// <summary>
-    /// Whether this frame's body should be kept: because someone armed the connection, or because the
-    /// connection has only just started.
+    /// Whether a tap should copy this frame's body: because someone armed the connection, or because the
+    /// connection has only just started and the frame may be its handshake.
     /// </summary>
     /// <remarks>
     /// <b>The handshake is kept unconditionally, and it is the one exception to arming.</b> Servers start
     /// lazily, when a document of their language is first opened, so arming after the fact provably cannot
     /// reach an <c>initialize</c> that has already happened — and several of the costliest defects in this
-    /// project's history turn on what that exchange contained. The cost is fixed and tiny: a handful of
-    /// frames, once per process.
+    /// project's history turn on what that exchange contained. The cost is fixed and tiny: three frames,
+    /// once per process.
     ///
     /// <para>
-    /// Decided by position rather than by method, deliberately. Recognising <c>initialize</c> would mean
-    /// reading the frame first and then deciding whether to copy it, which depends on the inbound buffer
-    /// still being valid after the inner formatter has run — something nothing here has measured. Counting
-    /// frames needs no such assumption.
+    /// <b>A copy is not a keep.</b> The opening also carries that first document's <c>didOpen</c>, with its
+    /// whole text, and these frames used to be kept as they were copied (#7066). Now the record keeps an
+    /// unarmed connection's copy only when the frame turns out to be the handshake: see
+    /// <see cref="IsHandshake"/>, which reads the method once the frame has been decoded.
+    /// </para>
+    ///
+    /// <para>
+    /// The copy is decided by position rather than by method, deliberately. Recognising <c>initialize</c>
+    /// here would mean reading the frame first and then deciding whether to copy it, which depends on the
+    /// inbound buffer still being valid after the inner formatter has run — something nothing here has
+    /// measured. Counting frames needs no such assumption.
     /// </para>
     ///
     /// <para>
@@ -561,6 +576,12 @@ public sealed class ConversationLog : IAsyncDisposable
         }
         var sequence = ++_sequence;   // single reader, so no interlock needed
 
+        // An unarmed connection keeps a body only for its handshake (#7066). The tap copied this frame by
+        // its position, before it could read it; here it has been read, so the method decides. Recognised
+        // whatever the arming, so the reply to initialize is still known if the connection is disarmed.
+        if (!IsHandshake(connection, pending) && pending.Body is not null && !connection.Armed)
+            pending = pending with { Body = null };
+
         if (TryComplete(connection, pending, sequence)) return;
 
         if (pending.Body is { } body) connection.Bodies.TryAdd(sequence, body);
@@ -580,6 +601,52 @@ public sealed class ConversationLog : IAsyncDisposable
 
         if (pending.Kind == ConversationEntryKind.Request && pending.CorrelationId is { } id)
             connection.Outstanding[(pending.Direction, id)] = (sequence, Stopwatch.GetTimestamp());
+    }
+
+    /// <summary>
+    /// Whether this frame is part of the connection's handshake: the client's <c>initialize</c>, the reply to
+    /// it, or <c>initialized</c>. These are the only bodies an unarmed connection keeps.
+    /// </summary>
+    /// <remarks>
+    /// <b>An allow-list, so what it doesn't know isn't kept.</b> The opening can also hold <c>didOpen</c>,
+    /// <c>didChange</c>, a server's diagnostics, its log messages, its configuration requests and our answers
+    /// to them, and a capability registration whose patterns can carry a folder's address. A frame nothing
+    /// could decode has no method, so it isn't kept either: it could hold anything.
+    ///
+    /// <para>
+    /// <b>The names are the same in the Language Server Protocol and the Debug Adapter Protocol,</b> which
+    /// share this record. Only <c>initialized</c>'s direction differs: a language client sends it, and a debug
+    /// adapter raises it as an event. A debug session's <c>launch</c> and <c>attach</c>, which carry a
+    /// program's path, arguments and environment, are not the handshake.
+    /// </para>
+    ///
+    /// <para>
+    /// <b>The reply is matched by who asked as well as by id,</b> for the reason <see cref="TryComplete"/>
+    /// gives: ids collide across directions, and our answer to a server's own request 1 is not the reply to
+    /// our <c>initialize</c> 1. A new <c>initialize</c>, after a reconnect, replaces the id it waits for.
+    /// </para>
+    /// </remarks>
+    private static bool IsHandshake(Connection connection, Pending pending)
+    {
+        switch (pending.Kind)
+        {
+            case ConversationEntryKind.Request
+                when pending.Direction == ConversationDirection.Sent && pending.Method == "initialize":
+                connection.HandshakeId = pending.CorrelationId;
+                return true;
+
+            case ConversationEntryKind.Response or ConversationEntryKind.ErrorResponse
+                when pending.Direction == ConversationDirection.Received
+                     && pending.CorrelationId is { } id && id == connection.HandshakeId:
+                connection.HandshakeId = null;
+                return true;
+
+            case ConversationEntryKind.Notification:
+                return pending.Method == "initialized";
+
+            default:
+                return false;
+        }
     }
 
     /// <summary>
