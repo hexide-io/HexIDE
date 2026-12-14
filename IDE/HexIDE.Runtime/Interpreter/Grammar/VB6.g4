@@ -571,7 +571,8 @@ cp_Properties
 // `Enabled = 0   'False` leaves whitespace in front of a hidden comment.
 cp_SingleProperty
 	// Saved text is data: the form reader and UserControl bag interpret it, not the code parser (#4741).
-	: WS? (DESIGNER_KEY | implicitCallStmt_InStmt) WS? EQ (~(NEWLINE | DESIGNER_UNTERMINATED_STRING))*
+	: WS? (DESIGNER_KEY (LPAREN INTEGERLITERAL RPAREN DOT ambiguousIdentifier)? | implicitCallStmt_InStmt)
+	  WS? EQ (~(NEWLINE | DESIGNER_UNTERMINATED_STRING))*
 	  // An unterminated string's token holds the line's end, so it stands in for the first NEWLINE.
 	  (NEWLINE | DESIGNER_UNTERMINATED_STRING) NEWLINE*
 	;

@@ -239,6 +239,30 @@ public class WholeFileGrammarTests
         }
     }
 
+    // VB6 SP6 builds the one-band form without a load log (#6544).
+    [Theory]
+    [InlineData(1)]
+    [InlineData(2)]
+    public void IndexedDesignerBandPropertiesParse(int bandCount)
+    {
+        var secondBand = bandCount == 2 ? "\n      _Band(1).Cols   =   2" : "";
+        var source = $$"""
+            VERSION 5.00
+            Object = "{0ECD9B60-23AA-11D0-B351-00A0C9055D8E}#6.0#0"; "MSHFLXGD.OCX"
+            Begin VB.Form Form1
+               Begin MSHierarchicalFlexGridLib.MSHFlexGrid Grid1
+                  _NumberOfBands  =   {{bandCount}}
+                  _Band(0).Cols   =   2{{secondBand}}
+               End
+            End
+            Attribute VB_Name = "Form1"
+            """.ReplaceLineEndings("\r\n") + "\r\n";
+
+        Action check = () => new SyntaxChecker().Run(source);
+
+        check.Should().NotThrow();
+    }
+
     [Fact]
     public void WholeFilesParseThroughTheInterpreterGrammar()
     {

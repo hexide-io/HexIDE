@@ -1217,6 +1217,31 @@ public class SerializationRoundTripTests
         oleIdx.Should().BeLessThan(outerEndIdx);
     }
 
+    [Fact]
+    public void FormRoundTrip_IndexedDesignerBandProperty_IsPreservedVerbatim()
+    {
+        // VB6 SP6 builds the form with these two grid properties (#6544).
+        const string properties = """
+                  _NumberOfBands  =   1
+                  _Band(0).Cols   =   2
+            """;
+        var source = $$"""
+            VERSION 5.00
+            Object = "{0ECD9B60-23AA-11D0-B351-00A0C9055D8E}#6.0#0"; "MSHFLXGD.OCX"
+            Begin VB.Form Form1
+               Begin MSHierarchicalFlexGridLib.MSHFlexGrid Grid1
+            {{properties}}
+               End
+            End
+            Attribute VB_Name = "Form1"
+            """.ReplaceLineEndings("\r\n") + "\r\n";
+        var form = new FormDeserializer().Deserialize(MakeProject(), source, NullSink.Instance)!;
+
+        var (frm, _) = new FormSerializer().Serialize(form, "Form1.frm");
+
+        frm.ReplaceLineEndings("\n").Should().Contain(properties.ReplaceLineEndings("\n"));
+    }
+
     // ── Unknown preservation: a modelled binary property is not also kept raw ──
 
     private const string FormWithFrxReference = """
