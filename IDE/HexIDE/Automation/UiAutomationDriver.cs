@@ -6302,10 +6302,16 @@ public static class UiAutomationDriver
 
     // Avalonia's public query also returns resource/template expressions. The concrete types are internal;
     // pin the two data-binding types, leaving resources and TemplateBinding as stable labels (#3028).
-    private static bool HasDataBoundText(Control control) =>
-        control is TextBlock
-        && Avalonia.Data.BindingOperations.GetBindingExpressionBase(control, TextBlock.TextProperty)?.GetType().FullName
-            is "Avalonia.Data.Core.BindingExpression" or "Avalonia.Data.Core.MultiBindingExpression";
+    // Avalonia 12.2.1 adds TypedBindingExpression for eligible compiled bindings (#7087).
+    private static bool HasDataBoundText(Control control)
+    {
+        if (control is not TextBlock) return false;
+
+        var expressionType = Avalonia.Data.BindingOperations.GetBindingExpressionBase(control, TextBlock.TextProperty)?.GetType();
+        return (expressionType is { IsGenericType: true } ? expressionType.GetGenericTypeDefinition() : expressionType)?.FullName
+            is "Avalonia.Data.Core.BindingExpression" or "Avalonia.Data.Core.MultiBindingExpression"
+                or "Avalonia.Data.Core.TypedBindingExpression`2";
+    }
 
     private readonly record struct NodeClass(
         AutomationPeer? Peer, string[] Providers, string Type, string? Name, string? AutoId, bool Focusable, bool Structural);
