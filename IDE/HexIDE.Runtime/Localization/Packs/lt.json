@@ -147,6 +147,7 @@
     "Str.PropDesc.MaskColor": "Skaidriems pikseliams naudojama spalva.",
     "Str.PropDesc.UseMaskColor": "Ar naudoti skaidrumo spalvą.",
     "Str.PropDesc.Index": "Valdiklių masyvo elemento indeksas arba tuščia atskiram valdikliui.",
-    "Str.Standalone.WaylandUnavailableEnvironment": "HEXIDE_PLATFORM=wayland reikalauja vietinio Wayland, bet nepavyko pasiekti jokio Wayland ekrano: {0}. Nustatykite HEXIDE_PLATFORM į x11 arba auto, arba pašalinkite kintamąjį."
+    "Str.Standalone.WaylandUnavailableEnvironment": "HEXIDE_PLATFORM=wayland reikalauja vietinio Wayland, bet nepavyko pasiekti jokio Wayland ekrano: {0}. Nustatykite HEXIDE_PLATFORM į x11 arba auto, arba pašalinkite kintamąjį.",
+    "Str.Standalone.DownloadedCodeRefused": "Šio projekto kodas gautas ne iš šio kompiuterio, todėl čia jis nevykdomas: {0}. Jei vis tiek norite jį vykdyti, paleiskite HexIDE.Standalone su --allow-downloaded."
   }
 }

@@ -147,6 +147,7 @@
     "Str.PropDesc.MaskColor": "Цветът, използван за прозрачни пиксели.",
     "Str.PropDesc.UseMaskColor": "Дали да се използва цветът на маската.",
     "Str.PropDesc.Index": "Индексът на елемента в масива от контроли или празно за самостоятелна контрола.",
-    "Str.Standalone.WaylandUnavailableEnvironment": "HEXIDE_PLATFORM=wayland изисква собствен Wayland, но няма достъпен Wayland дисплей: {0}. Задайте HEXIDE_PLATFORM на x11 или auto, или премахнете променливата."
+    "Str.Standalone.WaylandUnavailableEnvironment": "HEXIDE_PLATFORM=wayland изисква собствен Wayland, но няма достъпен Wayland дисплей: {0}. Задайте HEXIDE_PLATFORM на x11 или auto, или премахнете променливата.",
+    "Str.Standalone.DownloadedCodeRefused": "Кодът на този проект е дошъл извън този компютър, затова не се изпълнява тук: {0}. За да го изпълните въпреки това, стартирайте HexIDE.Standalone с --allow-downloaded."
   }
 }

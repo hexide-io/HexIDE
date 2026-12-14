@@ -147,6 +147,7 @@
     "Str.PropDesc.MaskColor": "Màu dùng cho điểm ảnh trong suốt.",
     "Str.PropDesc.UseMaskColor": "Có sử dụng màu mặt nạ hay không.",
     "Str.PropDesc.Index": "Chỉ số phần tử mảng điều khiển, hoặc để trống cho điều khiển đơn.",
-    "Str.Standalone.WaylandUnavailableEnvironment": "HEXIDE_PLATFORM=wayland yêu cầu Wayland gốc, nhưng không thể kết nối với màn hình Wayland nào: {0}. Đặt HEXIDE_PLATFORM thành x11 hoặc auto, hoặc bỏ đặt biến này."
+    "Str.Standalone.WaylandUnavailableEnvironment": "HEXIDE_PLATFORM=wayland yêu cầu Wayland gốc, nhưng không thể kết nối với màn hình Wayland nào: {0}. Đặt HEXIDE_PLATFORM thành x11 hoặc auto, hoặc bỏ đặt biến này.",
+    "Str.Standalone.DownloadedCodeRefused": "Mã của dự án này đến từ bên ngoài máy tính này, vì vậy nó không được chạy ở đây: {0}. Để vẫn chạy nó, hãy khởi động HexIDE.Standalone với --allow-downloaded."
   }
 }

@@ -36,6 +36,8 @@
         <InternalsVisibleTo Include="HexIDE.McpBridge" />
         <!-- The automation server's write check reads a path as a link first, through LocalPath.OwnAttributes (#7189). -->
         <InternalsVisibleTo Include="HexIDE.Desktop" />
+        <!-- The runner honours the download marks the IDE asks about, through the same reader and file list (#7015). -->
+        <InternalsVisibleTo Include="HexIDE.Standalone" />
     </ItemGroup>
 
     <ItemGroup>

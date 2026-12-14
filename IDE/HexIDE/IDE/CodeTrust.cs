@@ -163,17 +163,8 @@ public sealed class CodeTrust
     }
 
     // The files whose code runs: the project's own and its members'. A file it only carries, such as a text file, is never run.
-    private static IEnumerable<string> CodeFiles(ProjectDefinition project)
-    {
-        if (project.AbsolutePath is { } own)
-            yield return Full(own);
-        foreach (var form in project.Forms)
-            if (form.AbsolutePath is { } path)
-                yield return Full(path);
-        foreach (var module in project.Modules)
-            if (module.AbsolutePath is { } path)
-                yield return Full(path);
-    }
+    // HexIDE.Standalone judges the same list (#7015).
+    private static IEnumerable<string> CodeFiles(ProjectDefinition project) => ProjectCodeFiles.Of(project);
 
     // By text, expanded only where the walk keeps a path local: an add-in names the companions moved here, and expanding a
     // short name in one would go through a link on the way to a network host (#6120).

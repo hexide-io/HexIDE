@@ -147,6 +147,7 @@
     "Str.PropDesc.MaskColor": "透明像素使用的色彩。",
     "Str.PropDesc.UseMaskColor": "是否使用遮罩色彩。",
     "Str.PropDesc.Index": "控制項陣列元素的索引；獨立控制項則為空。",
-    "Str.Standalone.WaylandUnavailableEnvironment": "HEXIDE_PLATFORM=wayland 要求使用原生 Wayland，但無法連線至 Wayland 顯示：{0}。 請將 HEXIDE_PLATFORM 設為 x11 或 auto，或取消設定該變數。"
+    "Str.Standalone.WaylandUnavailableEnvironment": "HEXIDE_PLATFORM=wayland 要求使用原生 Wayland，但無法連線至 Wayland 顯示：{0}。 請將 HEXIDE_PLATFORM 設為 x11 或 auto，或取消設定該變數。",
+    "Str.Standalone.DownloadedCodeRefused": "此專案的程式碼來自這台電腦之外，因此不會在此執行：{0}。若仍要執行，請使用 --allow-downloaded 啟動 HexIDE.Standalone。"
   }
 }

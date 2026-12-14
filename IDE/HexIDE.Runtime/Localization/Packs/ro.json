@@ -147,6 +147,7 @@
     "Str.PropDesc.MaskColor": "Culoarea folosită pentru pixelii transparenți.",
     "Str.PropDesc.UseMaskColor": "Dacă se folosește culoarea măștii.",
     "Str.PropDesc.Index": "Indicele elementului din tabloul de controale, sau gol pentru un control simplu.",
-    "Str.Standalone.WaylandUnavailableEnvironment": "HEXIDE_PLATFORM=wayland a solicitat Wayland nativ, dar nu s-a putut accesa niciun afișaj Wayland: {0}. Setați HEXIDE_PLATFORM la x11 sau auto, sau eliminați variabila."
+    "Str.Standalone.WaylandUnavailableEnvironment": "HEXIDE_PLATFORM=wayland a solicitat Wayland nativ, dar nu s-a putut accesa niciun afișaj Wayland: {0}. Setați HEXIDE_PLATFORM la x11 sau auto, sau eliminați variabila.",
+    "Str.Standalone.DownloadedCodeRefused": "Codul acestui proiect provine din afara acestui computer, așa că nu este rulat aici: {0}. Pentru a-l rula totuși, porniți HexIDE.Standalone cu --allow-downloaded."
   }
 }
