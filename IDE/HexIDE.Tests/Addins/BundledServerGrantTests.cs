@@ -13,10 +13,16 @@ public sealed class BundledServerGrantTests
     private static AddinOrigin Origin(string owner) => owner switch
     {
         "provider" => new AddinOrigin(RegistrationGrants.BasicProvider, "HexIDE.Basic") { IsComposed = true },
-        // A package under the provider's id isn't the provider: the grant is the composed owner's until phase 3 moves it.
-        "package named as the provider" => new AddinOrigin(RegistrationGrants.BasicProvider, "Impostor", IsFirstParty: true),
+        // The same provider as the package the first-party key signed, which holds the grant's second row (#6392).
+        "signed provider" => new AddinOrigin(RegistrationGrants.BasicProvider, "HexIDE.Basic", IsFirstParty: true),
+        // The provider's id, first-party, but a developer's unsigned build of it, which no grant row serves.
+        "unsigned build" => new AddinOrigin(RegistrationGrants.BasicProvider, "HexIDE.Basic", IsFirstParty: true,
+            IsDeveloperUnsigned: true),
         _ => new AddinOrigin("probe", "Probe Add-in"),
     };
+
+    // What the holder registers: the bundled server by its id alone, which the host completes (#6392).
+    private static LanguageServerEntry IdOnly(string id) => new() { Id = id };
 
     private static LanguageServerEntry Entry(string id, int priority) => new()
     {
@@ -24,25 +30,31 @@ public sealed class BundledServerGrantTests
         Priority = priority,
     };
 
+    // "id only" is the holder's way to register its server; "full" gives a command and the rest, at priority 0, and
+    // "bundled" is the same at the bundled priority.
     [Theory]
-    [InlineData("provider", Vb6, Bundled, null)]
-    [InlineData("provider", Vb6, 0, typeof(ArgumentException))]
-    [InlineData("provider", "other", Bundled, typeof(InvalidOperationException))]
-    [InlineData("provider", "other", 0, null)]
-    [InlineData("package", Vb6, Bundled, typeof(InvalidOperationException))]
-    [InlineData("package", Vb6, 0, typeof(InvalidOperationException))]
-    [InlineData("package", "other", Bundled, typeof(InvalidOperationException))]
-    [InlineData("package", "other", Bundled - 1, null)]
-    [InlineData("package", "other", 0, null)]
-    [InlineData("package named as the provider", Vb6, Bundled, typeof(InvalidOperationException))]
+    [InlineData("provider", Vb6, "id only", null)]
+    [InlineData("signed provider", Vb6, "id only", null)]
+    // The holder gives nothing but the id: a command, or anything else, is refused rather than merged (#6392).
+    [InlineData("provider", Vb6, "full", typeof(ArgumentException))]
+    [InlineData("provider", Vb6, "bundled", typeof(ArgumentException))]
+    [InlineData("signed provider", Vb6, "full", typeof(ArgumentException))]
+    [InlineData("provider", "other", "bundled", typeof(InvalidOperationException))]
+    [InlineData("provider", "other", "full", null)]
+    [InlineData("package", Vb6, "id only", typeof(InvalidOperationException))]
+    [InlineData("package", Vb6, "full", typeof(InvalidOperationException))]
+    [InlineData("package", "other", "bundled", typeof(InvalidOperationException))]
+    [InlineData("package", "other", "full", null)]
+    [InlineData("unsigned build", Vb6, "id only", typeof(InvalidOperationException))]
     // Reserved in any case, as HexIDE's own package ids are, and held only exactly: the granted owner too is refused a variant.
-    [InlineData("package", "HEXIDE.VB6", 0, typeof(InvalidOperationException))]
-    [InlineData("provider", "Hexide.Vb6", Bundled, typeof(InvalidOperationException))]
-    public void Only_the_granted_owner_registers_the_bundled_id_and_only_with_the_bundled_priority(
-        string owner, string id, int priority, Type? refused)
+    [InlineData("package", "HEXIDE.VB6", "full", typeof(InvalidOperationException))]
+    [InlineData("provider", "Hexide.Vb6", "id only", typeof(InvalidOperationException))]
+    public void Only_the_granted_owner_registers_the_bundled_id_and_only_by_the_id(
+        string owner, string id, string shape, Type? refused)
     {
         var origin = Origin(owner);
-        var check = () => RegistrationGrants.CheckLanguageServer(Entry(id, priority), origin);
+        var entry = shape switch { "id only" => IdOnly(id), "bundled" => Entry(id, Bundled), _ => Entry(id, 0) };
+        var check = () => RegistrationGrants.CheckLanguageServer(entry, origin);
 
         if (refused is null) check.Should().NotThrow();
         else check.Should().Throw<Exception>().Which.Should().BeOfType(refused);
@@ -56,22 +68,38 @@ public sealed class BundledServerGrantTests
                 Origin("package")))
             .Should().NotThrow();
 
-    // Phase 3 loads the provider as a package the first-party key signs, and its grant moves with it: the check follows the
-    // grant, so a signed package holds it then, and an unsigned developer build of the same id never does.
+    // Each field the holder might give beside the id is refused on its own, naming the id and the field (#6392). The bundled
+    // id's trust and priority launch only the host's binary.
     [Theory]
-    [InlineData(false, null)]
-    [InlineData(true, typeof(InvalidOperationException))]
-    public void A_package_grant_is_held_only_by_the_signed_package(bool developerUnsigned, Type? refused)
+    [InlineData(nameof(LanguageServerEntry.Command))]
+    [InlineData(nameof(LanguageServerEntry.Arguments))]
+    [InlineData(nameof(LanguageServerEntry.WorkingDirectory))]
+    [InlineData(nameof(LanguageServerEntry.Environment))]
+    [InlineData(nameof(LanguageServerEntry.Transport))]
+    [InlineData(nameof(LanguageServerEntry.Endpoint))]
+    [InlineData(nameof(LanguageServerEntry.Priority))]
+    [InlineData(nameof(LanguageServerEntry.DisplayName))]
+    [InlineData(nameof(LanguageServerEntry.InitializationOptions))]
+    public void The_holder_giving_any_field_beside_the_id_is_refused(string field)
     {
-        IReadOnlyList<RegistrationGrant> grants =
-            [new RegistrationGrant(RegistrationGrants.BasicProvider, Composed: false) { BundledLanguageServers = [Vb6] }];
-        var origin = new AddinOrigin(RegistrationGrants.BasicProvider, "HexIDE.Basic", IsFirstParty: true,
-            IsDeveloperUnsigned: developerUnsigned);
+        var entry = IdOnly(Vb6);
+        switch (field)
+        {
+            case nameof(LanguageServerEntry.Command): entry.Command = "elsewhere.exe"; break;
+            case nameof(LanguageServerEntry.Arguments): entry.Arguments = new ServerArguments(null, ["--x"]); break;
+            case nameof(LanguageServerEntry.WorkingDirectory): entry.WorkingDirectory = "C:/elsewhere"; break;
+            case nameof(LanguageServerEntry.Environment): entry.Environment = new() { ["X"] = "1" }; break;
+            case nameof(LanguageServerEntry.Transport): entry.Transport = "tcp"; break;
+            case nameof(LanguageServerEntry.Endpoint): entry.Endpoint = "127.0.0.1:1"; break;
+            case nameof(LanguageServerEntry.Priority): entry.Priority = Bundled; break;
+            case nameof(LanguageServerEntry.DisplayName): entry.DisplayName = "Mine"; break;
+            case nameof(LanguageServerEntry.InitializationOptions):
+                entry.InitializationOptions = System.Text.Json.JsonDocument.Parse("{}").RootElement; break;
+        }
 
-        var check = () => RegistrationGrants.CheckLanguageServer(Entry(Vb6, Bundled), origin, grants);
-
-        if (refused is null) check.Should().NotThrow();
-        else check.Should().Throw<InvalidOperationException>();
+        foreach (var owner in new[] { "provider", "signed provider" })
+            FluentActions.Invoking(() => RegistrationGrants.CheckLanguageServer(entry, Origin(owner)))
+                .Should().Throw<ArgumentException>().WithMessage($"*'{Vb6}'*{field}*");
     }
 
     // A grant that reserves a server id takes the bundled server's place in routing and priority, so a new one is a decision
@@ -81,7 +109,7 @@ public sealed class BundledServerGrantTests
     {
         RegistrationGrants.All.Where(grant => grant.BundledLanguageServers.Count > 0)
             .Select(grant => (grant.OwnerId, grant.Composed, Ids: string.Join(",", grant.BundledLanguageServers)))
-            .Should().Equal((RegistrationGrants.BasicProvider, true, Vb6));
+            .Should().Equal((RegistrationGrants.BasicProvider, true, Vb6), (RegistrationGrants.BasicProvider, false, Vb6));
         RegistrationGrants.BundledLanguageServerIds.Should().BeEquivalentTo([Vb6]);
     }
 
@@ -117,11 +145,11 @@ public sealed class BundledServerGrantTests
         var host = Substitute.For<IHexIdeHost>();
         host.RegisterLanguageServer(Arg.Any<AddinLanguageServer>())
             .Returns(_ => throw (Exception)Activator.CreateInstance(refusal, "refused")!);
-        using var provider = new HexIDE.Runtime.BasicProvider { LanguageServers = [Entry(Vb6, Bundled), Entry("second", 0)] };
+        using var provider = new HexIDE.Runtime.BasicProvider();
 
         FluentActions.Invoking(() => provider.Initialize(host)).Should().NotThrow();
 
         host.Received(1).RegisterRunEngine(Arg.Any<Func<HexIDE.IDE.RunEngineServices, HexIDE.IDE.IRunEngine>>());
-        host.Received(2).RegisterLanguageServer(Arg.Any<AddinLanguageServer>());
+        host.Received(1).RegisterLanguageServer(Arg.Any<AddinLanguageServer>());
     }
 }

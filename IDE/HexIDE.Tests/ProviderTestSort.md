@@ -16,9 +16,10 @@ A test that reaches the provider only at run time, through the application's com
 |---|---|
 | `Addins/AddinEditorGuardTests.cs` | split |
 | `Addins/AddinWholeFileTests.cs` | split |
-| `Addins/BasicProviderLibraryTests.cs` | provider |
+| `Addins/BasicProviderLibraryTests.cs` | split |
 | `Addins/BundledServerGrantTests.cs` | split |
 | `Addins/ComponentWithdrawalTests.cs` | split |
+| `Addins/PackedBasicProviderTests.cs` | split |
 | `Addins/ProjectMakerRegistrationTests.cs` | split |
 | `Addins/RegisterComponentTests.cs` | split |
 | `Addins/RegisterControlLibraryTests.cs` | split |

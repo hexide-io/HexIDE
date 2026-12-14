@@ -146,26 +146,28 @@ public sealed class BasicProvider : IAddin
         registrations.Add(host.RegisterDesignPositions(new AvaloniaInterop.ProviderDesignPositions()));
         // The interpreter, as the engine that runs projects (#5616, #6206).
         registrations.Add(host.RegisterRunEngine(services => new Running.InterpreterRunEngine(services)));
-        // VB6's language server, last and each on its own (#6215). The user's configuration may replace it or switch it
-        // off, which refuses it: that's their choice, and it leaves everything above registered.
-        foreach (var server in LanguageServers)
+        // VB6's language server, last (#6215). It's named by id alone: the binary is the host's until 3.3, and the host
+        // completes the entry (#6392). An installation without it, or a configuration that replaces it or switches it off,
+        // refuses it, and that leaves everything above registered.
+        try
         {
-            try
-            {
-                var connection = host.RegisterLanguageServer(new AddinLanguageServer(server) { MessagePrefix = "vb/" });
-                registrations.Add(connection);
-                ListBuiltinFunctions(host, connection);
-            }
-            catch (InvalidOperationException ex)
-            {
-                Serilog.Log.Information("The Basic provider's language server {Id} wasn't added: {Reason}", server.Id, ex.Message);
-            }
-            catch (ArgumentException ex)
-            {
-                Serilog.Log.Warning(ex, "The Basic provider's language server {Id} was refused", server.Id);
-            }
+            var connection = host.RegisterLanguageServer(
+                new AddinLanguageServer(new HexIDE.Lsp.LanguageServerEntry { Id = Vb6ServerId }) { MessagePrefix = "vb/" });
+            registrations.Add(connection);
+            ListBuiltinFunctions(host, connection);
+        }
+        catch (InvalidOperationException ex)
+        {
+            Serilog.Log.Information("The Basic provider's language server {Id} wasn't added: {Reason}", Vb6ServerId, ex.Message);
+        }
+        catch (ArgumentException ex)
+        {
+            Serilog.Log.Warning(ex, "The Basic provider's language server {Id} was refused", Vb6ServerId);
         }
     }
+
+    /// <summary>The id of the VB6 language server HexIDE bundles, which the provider's grant reserves to it (#6215).</summary>
+    internal const string Vb6ServerId = "hexide.vb6";
 
     // VBA's built-in functions in the Object Browser, asked of this server under vb/ (#6215). A refusal leaves the server.
     private void ListBuiltinFunctions(IHexIdeHost host, IAddinServerConnection connection)
@@ -208,12 +210,6 @@ public sealed class BasicProvider : IAddin
             entry.TryGetProperty(property, out var value) && value.ValueKind == System.Text.Json.JsonValueKind.String
                 ? value.GetString() : null;
     }
-
-    /// <summary>
-    /// The language servers the provider registers, VB6's (#6215). Its composition finds them, since where the server is
-    /// installed is the IDE's to know until the provider is loaded as a package.
-    /// </summary>
-    public IReadOnlyList<HexIDE.Lsp.LanguageServerEntry> LanguageServers { get; init; } = [];
 
     public void Dispose()
     {

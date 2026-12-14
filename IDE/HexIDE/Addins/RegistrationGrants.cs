@@ -135,8 +135,8 @@ internal static class RegistrationGrants
     /// <summary>The Basic provider's id, as HexIDE.Desktop composes it.</summary>
     internal const string BasicProvider = "hexide.basic";
 
-    internal static IReadOnlyList<RegistrationGrant> All { get; } =
-    [
+    // Declared before All, which reads it: static initializers run in the order they're written.
+    private static RegistrationGrant BasicProviderComposed { get; } =
         // Its controls' themes (BuiltinControls/VBTimer.axaml, VBLabel.axaml and Resources.axaml), keyed on its own types,
         // and the themes a control with Appearance Flat swaps to, FlatVBCheckBox and FlatVBOptionButton today (#918 adds
         // FlatVBTextBox).
@@ -175,13 +175,23 @@ internal static class RegistrationGrants
             // VBA's built-in functions in the Object Browser, which it asks its server for under vb/ (#6215).
             ObjectBrowserLibraries = ["VBA"],
             Namespaces = ["vb."],
-        },
+        };
+
+    internal static IReadOnlyList<RegistrationGrant> All { get; } =
+    [
+        BasicProviderComposed,
+        // The same provider loaded as the package the first-party key signed, hexide.basic (#6392, 3.1.6). Its namespaces
+        // are its publisher record's, never a grant's (HexIdeHost.NamespacesOf), so this row names none. The composed row
+        // above is Debug's bridge and goes at 3.3. Until then the VB6 server is the host's binary, and the host completes
+        // its entry (CheckLanguageServer, LanguageServerContributions.BundledEntries); at 3.3 the server moves into the
+        // package, and the provider gives its own.
+        BasicProviderComposed with { Composed = false, Namespaces = [] },
     ];
 
     /// <summary>The grant <paramref name="origin"/> holds, or null when it holds none.</summary>
     /// <remarks>
     /// A grant that isn't for a composed owner is held only by a package signed by the first-party key, so no other package
-    /// can name itself into one. None exists until phase 3.
+    /// can name itself into one: the Basic provider's, as hexide.basic (#6392).
     /// </remarks>
     internal static RegistrationGrant? For(AddinOrigin origin) => For(origin, All);
 
@@ -198,10 +208,16 @@ internal static class RegistrationGrants
     /// <summary>
     /// Refuses a language server <paramref name="origin"/> may not register (#6215): one under an id a grant reserves for a
     /// bundled server, in any case, unless <paramref name="origin"/>'s grant reserves exactly that id, and one given the
-    /// bundled priority unless it's that server. The bundled server must give the bundled priority itself, so nothing is changed in the add-in's entry.
+    /// bundled priority unless it's that server.
     /// </summary>
+    /// <remarks>
+    /// The server a grant reserves is the host's own binary until 3.3, so its holder names it by id and nothing else, and the
+    /// host completes the entry (#6392). An entry that gives anything more, a command, its arguments, a working folder, an
+    /// environment or any other field, is refused rather than merged: the bundled id's trust and priority only ever launch
+    /// the host's binary.
+    /// </remarks>
     /// <exception cref="InvalidOperationException">The id or the priority is one HexIDE keeps for a server it bundles.</exception>
-    /// <exception cref="ArgumentException">The granted owner's bundled server doesn't give the bundled priority.</exception>
+    /// <exception cref="ArgumentException">The granted owner's entry for its bundled server gives more than the id.</exception>
     internal static void CheckLanguageServer(HexIDE.Lsp.LanguageServerEntry? entry, AddinOrigin origin) =>
         CheckLanguageServer(entry, origin, All);
 
@@ -225,13 +241,23 @@ internal static class RegistrationGrants
         if (reserved && !holds)
             throw new InvalidOperationException(
                 $"{origin.Title} can't register a language server as '{id}': HexIDE keeps that id for a server it bundles.");
-        if (holds && entry.Priority != bundledPriority)
+        if (holds && GivenBesidesTheId(entry) is { Count: > 0 } given)
             throw new ArgumentException(
-                $"The server HexIDE bundles as '{id}' takes priority {bundledPriority}, so its entry must give it.", "server");
+                $"The server HexIDE bundles as '{id}' is the host's own, so its entry names only the id. This one also gives "
+                + $"{string.Join(", ", given)}.", "server");
         if (!holds && entry.Priority == bundledPriority)
             throw new InvalidOperationException(
                 $"{origin.Title} can't give a language server priority {bundledPriority}: HexIDE keeps it for the servers it bundles.");
     }
+
+    // Every field of the entry but its id that holds a value, by name. Read by reflection, so a field added to the entry later
+    // is refused here too, rather than reaching the bundled server's launch unchecked.
+    private static List<string> GivenBesidesTheId(HexIDE.Lsp.LanguageServerEntry entry) =>
+        typeof(HexIDE.Lsp.LanguageServerEntry).GetProperties(System.Reflection.BindingFlags.Public | System.Reflection.BindingFlags.Instance)
+            .Where(property => property.Name != nameof(HexIDE.Lsp.LanguageServerEntry.Id) && property.GetIndexParameters().Length == 0
+                && property.GetValue(entry) is not null)
+            .Select(property => property.Name)
+            .ToList();
 }
 
 /// <summary>

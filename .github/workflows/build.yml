@@ -352,7 +352,8 @@ jobs:
           set -euo pipefail
           debug=HexIDE.Desktop/bin/Debug/net11.0/addins
           release=HexIDE.Desktop/bin/Release/net11.0/addins
-          for d in "$debug/com.hexide.aichat" "$debug/com.hexide.testaddin" "$release/com.hexide.aichat"; do
+          for d in "$debug/com.hexide.aichat" "$debug/com.hexide.testaddin" "$debug/hexide.basic" \
+                   "$release/com.hexide.aichat" "$release/hexide.basic"; do
             if [ ! -s "$d/addin.sig" ] || ! cmp -s "$ADDIN_TRUST_DIR/publisher.json" "$d/publisher.json"; then
               echo "::error title=First-party add-ins not packed::$d is missing, or wasn't signed by this run's throwaway chain"
               exit 1

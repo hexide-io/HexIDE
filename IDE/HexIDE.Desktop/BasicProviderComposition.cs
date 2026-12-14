@@ -29,19 +29,6 @@ internal static class BasicProviderComposition
     internal static AddinOrigin Origin { get; } = new(RegistrationGrants.BasicProvider, "HexIDE.Basic") { IsComposed = true };
 
     /// <summary>
-    /// The VB6 language server the provider registers (#6215): the entry the Language Servers window shows as the bundled one,
-    /// from the same locator, or none where the server isn't found. The provider brings its own when it's loaded as a
-    /// package; until then, this is the IDE's one reference to the server (#3411 task 2.14).
-    /// </summary>
-    internal static IReadOnlyList<HexIDE.Lsp.LanguageServerEntry> LanguageServers()
-    {
-        var logs = HexIDE.Infrastructure.LoggingSetup.LoggerFactory;
-        return HexIDE.Lsp.LanguageServerDefaults.For(
-            new HexIDE.Lsp.LspServerLocator(logs.CreateLogger<HexIDE.Lsp.LspServerLocator>()),
-            logs.CreateLogger(typeof(BasicProviderComposition).FullName!));
-    }
-
-    /// <summary>
     /// Makes the provider and lets it register. Called before add-ins load and before any project can open, so the first
     /// designer drawn already has the provider's themes.
     /// </summary>
@@ -57,7 +44,7 @@ internal static class BasicProviderComposition
             return null;
         }
 
-        var provider = new BasicProvider { LanguageServers = LanguageServers() };
+        var provider = new BasicProvider();
         try
         {
             provider.Initialize(new AddinOwnedHost(host, tools.ForOwner(Origin), Origin));
