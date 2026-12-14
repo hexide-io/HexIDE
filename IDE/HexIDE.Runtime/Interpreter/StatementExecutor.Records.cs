@@ -109,7 +109,18 @@ public partial class StatementExecutor
                         replaced = array.FixedStringWidth is { } width ? FixedLengthString.Array(width, bounds)
                             : new VBArray(element, bounds) { DeclaredClass = array.DeclaredClass };
                         replaced.IsDynamic = true;
-                        VbRecordFormat.ReadElementsInto(read, replaced);
+                        try
+                        {
+                            VbRecordFormat.ReadElementsInto(read, replaced);
+                        }
+                        catch (RecordGetFailure failure) when (!array.IsLocked
+                            && failure.Error.ErrNo == VBStandardError.BadRecordLength.ErrNo)
+                        {
+                            // #7047 R2, measured for a Long array: a short record raises 59 with the new bounds
+                            // installed, as #4925 measured for a Type array. A locked array keeps the order below.
+                            StoreRecordValue(arg, current.WithArray(replaced));
+                            throw;
+                        }
                     }
                     files.EndGet(read);
                     if (array.IsLocked)

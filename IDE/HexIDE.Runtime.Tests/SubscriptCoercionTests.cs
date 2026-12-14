@@ -1,3 +1,4 @@
+using System.Diagnostics;
 using HexIDE.Runtime.Interpreter;
 
 namespace HexIDE.Runtime.Tests;
@@ -213,6 +214,29 @@ public class SubscriptCoercionTests : BaseVBTestFixture
         await Run($"Dim b() As Long\nReDim b(2)\nOn Error Resume Next\n{redim}\nDebug.Print Err.Number\n" +
                   "Err.Clear\nDim u\nu = UBound(b)\nDebug.Print Err.Number\n");
         AssertDebugLog([new Vb6Value(7L), new Vb6Value(9L)]);
+    }
+
+    // #7047: 2.4 GB of Longs and 2.24 GB of Variants, over VB6's limit. On most machines the budget refuses them
+    // first, so ArrayAllocationLimitTests checks VB6's limit on its own.
+    [Theory]
+    [InlineData("ReDim a(1 To 600000000) As Long")]
+    [InlineData("ReDim v(1 To 140000000)")]
+    public async Task ReDim_beyond_the_VB6_address_space_raises_7_before_allocating(string redim)
+    {
+        await Run("Dim warmup() As Long\nReDim warmup(1)\n");
+        var watch = Stopwatch.StartNew();
+        await Run($"Dim a() As Long, v As Variant\nOn Error Resume Next\n{redim}\nDebug.Print CLng(Err.Number)\n");
+        // Generous, as these run in parallel: building either array would take far longer, or exhaust memory.
+        watch.Elapsed.Should().BeLessThan(TimeSpan.FromSeconds(15));
+        AssertDebugLog([new Vb6Value(7L)]);
+    }
+
+    // #7047: the budget's own rows are in ArrayAllocationLimitTests. This one runs on the default budget.
+    [Fact]
+    public async Task ReDim_of_a_byte_array_fits_the_default_budget()
+    {
+        await Run("Dim b() As Byte\nReDim b(99999) As Byte\nDebug.Print UBound(b)\n");
+        AssertDebugLog([new Vb6Value(99999L)]);
     }
 
     [Theory]

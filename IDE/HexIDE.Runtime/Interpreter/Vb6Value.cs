@@ -491,6 +491,50 @@ public class VBArray
     private Func<Vb6Value>? elementDefault;
     private Vb6Value.ValueType? elementType;   // remembered so Erase can reset a FIXED array's elements to default
 
+    // #7047: on ac5649ad8 (.NET 11 x64), GetAllocatedBytesForCurrentThread for 1,000,000 elements gave
+    // 80.000–80.007 bytes per Long and 56.000–56.003 per Variant, including the backing array.
+    // Use the higher cost rounded up. Each element is boxed up front (#7002).
+    private const int ManagedBytesPerElement = 81;
+
+    // Below this estimate the budget isn't consulted, so a small array doesn't pay for GC.GetGCMemoryInfo.
+    private const long BudgetFloorBytes = 64L << 20;
+
+    /// <summary>Replaces half of the GC's available memory as the budget, for tests (#7047).</summary>
+    internal static long? AllocationBudgetBytesOverride { get; set; }
+
+    /// <summary>
+    /// #7047: raise 7, Out of memory, before allocating an array of <paramref name="elements"/> that VB6 couldn't hold,
+    /// or that this process shouldn't try to. VB6's limit is its element size times the count over 2,147,483,647 bytes:
+    /// reasoned from a 32-bit process's 2 GB of address space, which R1 (8 GB) and R3 (32 GB) lie above. A Type's or a
+    /// fixed-length String's size isn't counted there. The host's is the managed estimate over half of the memory the GC
+    /// reports available, a deliberate divergence: on a small machine it refuses arrays vb6.exe might hold.
+    /// </summary>
+    internal static void EnsureAllocatable(Vb6Value.ValueType innerType, Func<Vb6Value>? elementDefault, long elements)
+    {
+        if (elements * Vb6ElementBytes(innerType, elementDefault) > int.MaxValue)
+            throw new VBRunTimeException(VBStandardError.OutOfMemory);
+        var managed = elements * ManagedBytesPerElement;
+        var budget = AllocationBudgetBytesOverride
+            ?? (managed <= BudgetFloorBytes ? long.MaxValue : GC.GetGCMemoryInfo().TotalAvailableMemoryBytes / 2);
+        if (managed > budget)
+            throw new VBRunTimeException(VBStandardError.OutOfMemory);
+    }
+
+    /// <summary>An element's size in VB6, or 0 where it isn't counted: a Type, a fixed-length String, an array.</summary>
+    internal static int Vb6ElementBytes(Vb6Value.ValueType innerType, Func<Vb6Value>? elementDefault) =>
+        innerType.IsArray || (innerType == Vb6Value.ValueType.String && elementDefault is not null)
+            ? 0
+            : innerType.Type.Match(_ => 0, primitive => primitive switch
+            {
+                Vb6Value.ValueTypePrimitive.Byte => 1,
+                Vb6Value.ValueTypePrimitive.Boolean or Vb6Value.ValueTypePrimitive.Integer => 2,
+                Vb6Value.ValueTypePrimitive.Long or Vb6Value.ValueTypePrimitive.Single
+                    or Vb6Value.ValueTypePrimitive.String or Vb6Value.ValueTypePrimitive.Object => 4,
+                Vb6Value.ValueTypePrimitive.Double or Vb6Value.ValueTypePrimitive.Currency or Vb6Value.ValueTypePrimitive.Date => 8,
+                Vb6Value.ValueTypePrimitive.EmptyVariant => 16,
+                _ => 0,
+            });
+
     /// <summary>The element type the array was declared with, or null for a Variant array (<c>Dim a()</c>, Array()).</summary>
     public Vb6Value.ValueType? ElementType => elementType;
 
@@ -604,6 +648,8 @@ public class VBArray
             if (elements > Array.MaxLength)
                 throw new VBRunTimeException(VBStandardError.OutOfMemory);
         }
+        EnsureAllocatable(innerType, elementDefault, elements);
+
         this.bounds.AddRange(bounds);
         elementType = innerType;
         try
@@ -633,6 +679,8 @@ public class VBArray
             elements *= (long)bounds[d].ubound - bounds[d].lbound + 1;
         if (elements > Array.MaxLength)
             throw new VBRunTimeException(VBStandardError.OutOfMemory);
+        // #7047: the new storage is built before the old is let go, so the limits apply here too.
+        EnsureAllocatable(elementType ?? Vb6Value.ValueType.EmptyVariant, elementDefault, elements);
         var dropped = new List<Vb6Value>();
         object[] resized;
         try
