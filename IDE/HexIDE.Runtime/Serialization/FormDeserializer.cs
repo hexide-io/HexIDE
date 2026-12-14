@@ -27,6 +27,9 @@ public class FormDeserializer
     internal static readonly PropertyClass<IReadOnlyDictionary<PropertyClass, LoadedPosition>?> LoadedPositionsProperty =
         new("(LoadedPositions)", "Control position lines and their whole twips at load.", PropertyCategory.Internal);
 
+    internal static readonly PropertyClass<bool> SavedOuterPositionProperty =
+        new("(SavedOuterPosition)", "The form file had a Left or Top line.", PropertyCategory.Internal);
+
     internal static readonly PropertyClass<IReadOnlyDictionary<string, string>?> UnreadableCompanionPropertiesProperty =
         new("(UnreadableCompanionProperties)", "Properties whose companion record could not be read.", PropertyCategory.Internal);
 
@@ -529,6 +532,7 @@ public class FormDeserializer
             var rootOuterRect = new Dictionary<string, double>(StringComparer.Ordinal);
             Dictionary<string, string>? rootMeasurementLines = null;
             var readableClientLines = 0;
+            var savedOuterPosition = false;
 
             // The root's declared scale, likewise gathered as the properties go past. ScaleMode defaults to
             // Twip when the file omits it, which is what VB6 omitting a default-valued property means.
@@ -590,6 +594,8 @@ public class FormDeserializer
                 // exact spellings, so a lowercase `width` on the root used to miss the outer-rectangle branch and
                 // bind as the client width once property lookup ignored case (#819).
                 var propertyName = CanonicalPropertyName(serializedProperty.Key, componentClass);
+                if (parent is null && propertyName is "Left" or "Top")
+                    savedOuterPosition = true;
 
                 // VB6 reads measurements as Single and refuses >= 2^31; only Height's negative
                 // refusal is measured (#4096, issuecomment-6915523429). Leave refused lines unset.
@@ -1124,6 +1130,8 @@ public class FormDeserializer
                 instance.UnknownRawProperties.Add(
                     new ComponentInstance.UnknownRawProperty(name, rawLines, records.Count > 0 ? records : null));
             }
+            if (rootType == "VB.Form" && savedOuterPosition && MenuMembers.IsMdiChild(instance))
+                instance.SetProperty(SavedOuterPositionProperty, true);
             if (componentClass is Components.InBox.MaskedEdBoxComponentClass)
             {
                 MaskedEdBoxPersistence.Loaded(instance, serializedComponent);

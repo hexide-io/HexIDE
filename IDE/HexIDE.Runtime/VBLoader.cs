@@ -55,10 +55,11 @@ public class VBLoader
                 ?? Components.InBox.MonthViewComponentClass.ReadForRuntime(block.Text))))
             .Where(pair => pair.Component is not null).ToDictionary(pair => pair.Text, pair => pair.Component!);
         RefuseUnsupportedControls(element, runtimeBlocks.Keys);
-        var canvas = new Canvas()
-        {
-            ClipToBounds = true
-        };
+        var canvas = windowContext is not null && windowContext.Window is Window mdiWindow
+            && MDIFormRootClass.IsRoot(element.RootVBTypeName)
+            ? windowContext.MdiWorkspace = new MdiWorkspace(mdiWindow)
+            : new Canvas();
+        canvas.ClipToBounds = true;
         AvaloniaInterop.DrawingHandles.Register(canvas, executionContext.State.DrawingHandles);
         // Every control on the form inherits whether the run takes RDCore's additions (#4967).
         var rdcoreAdditions = program?.Interpreter.RDCoreAdditions ?? false;
@@ -456,7 +457,7 @@ public class VBLoader
             foreach (var control in controls.All)
                 AvaloniaInterop.UserControlMembers.Align(control);
         };
-        if (form?.FormWindow is Window window)
+        if (form?.FormWindow is { } window && window is Window or MdiChildFrame)
         {
             AvaloniaInterop.RuntimeScale.Initialize(window, canvas, element);
             AvaloniaInterop.RuntimeDrawing.Initialize(window, canvas, FormComponentOf(element), executionContext.State.DrawingHandles);
@@ -533,6 +534,23 @@ public class VBLoader
             throw MDIFormRunRefusal.ControlsAndMenus();
         if (root.GetPropertyOrDefault(MDIFormRootClass.UnsupportedAutoShowChildren))
             throw MDIFormRunRefusal.AutoShowChildren();
+    }
+
+    internal static IFormView OpenWindow(FormDefinition definition, IBasicStandardLibrary standardLibrary,
+        Func<FormDefinition, IFormView> openForm)
+    {
+        if (!AvaloniaInterop.MenuMembers.IsMdiChild(definition))
+            return openForm(definition);
+
+        var root = FormComponentOf(definition);
+        if (root.TryGetProperty(VBProperties.StartUpPositionProperty, out _)
+            || root.UnknownRawProperties.Any(property =>
+                property.Name.Equals("StartUpPosition", StringComparison.OrdinalIgnoreCase))
+            || root.GetPropertyOrDefault(FormDeserializer.SavedOuterPositionProperty))
+            throw MDIFormRunRefusal.For("Form.StartUpPosition (MDI child)");
+        if (HasMenuBar(definition))
+            throw MDIFormRunRefusal.For("Form.Menu (MDI child)");
+        return new MdiChildFrame(root, standardLibrary);
     }
 
     private static VBFormRuntime DesktopWindow(FormDefinition definition)

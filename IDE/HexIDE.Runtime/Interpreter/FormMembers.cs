@@ -90,7 +90,15 @@ internal static class FormMembers
             if (name.Equals("AutoShowChildren", StringComparison.OrdinalIgnoreCase))
                 return new Vb6Value(true);
             if (name.Equals("ActiveForm", StringComparison.OrdinalIgnoreCase))
-                return Vb6Value.Nothing;
+                return FormRoot.View(window)?.Context.MdiWorkspace?.ActiveChild?.Context.FormInstance is { } child
+                    ? Vb6Value.NewObject(child) : Vb6Value.Nothing;
+        }
+        if (window is MdiChildFrame childFrame)
+        {
+            if (name.Equals("MDIChild", StringComparison.OrdinalIgnoreCase))
+                return new Vb6Value(true);
+            if (IsWindowState(name))
+                return new Vb6Value(childFrame.State == Avalonia.Controls.WindowState.Minimized ? 1 : 0);
         }
         if (IsIcon(name))
         {
@@ -115,7 +123,7 @@ internal static class FormMembers
         // A form's Name is its module's, read-only at run time: no property of the window holds it.
         if (IsName(name))
             return new Vb6Value(form.ClassName);
-        if (string.Equals(name, "ActiveControl", StringComparison.OrdinalIgnoreCase) && window is VBFormRuntime runtime)
+        if (string.Equals(name, "ActiveControl", StringComparison.OrdinalIgnoreCase) && window is IRuntimeFormView runtime)
             return runtime.ActiveControl is { } control ? new Vb6Value(control) : Vb6Value.Nothing;
         if (IsControls(name) && form.Controls is { } controls)
             return new Vb6Value(controls);
@@ -155,6 +163,16 @@ internal static class FormMembers
         var window = Owner(form, name);
         if (form.ClassDef.IsMdiForm && name.Equals("AutoShowChildren", StringComparison.OrdinalIgnoreCase))
             throw MDIFormRunRefusal.AutoShowChildren();
+        if (window is MdiChildFrame child)
+        {
+            if (IsWindowState(name))
+            {
+                child.ChangeState(WindowStateValue(value));
+                return;
+            }
+            if (name.ToUpperInvariant() is "LEFT" or "TOP" or "WIDTH" or "HEIGHT")
+                throw MDIFormRunRefusal.For($"Form.{name} assignment (MDI child)");
+        }
         if (RuntimeDrawing.TrySet(window, name, value))
             return;
         if (IsIconProperty(name))
@@ -336,15 +354,20 @@ internal static class FormMembers
     /// </summary>
     private static void WriteWindowState(Avalonia.Controls.Window window, Vb6Value value)
     {
+        var previous = window.WindowState;
+        window.WindowState = WindowStateValue(value);
+        // #991: a code restore raises Resize before its next statement; native notifications still settle together.
+        if (previous == Avalonia.Controls.WindowState.Minimized && window.WindowState != previous)
+            FormRoot.View(window)?.Context.WindowResized(paintGrowth: true);
+    }
+
+    private static Avalonia.Controls.WindowState WindowStateValue(Vb6Value value)
+    {
         if (value.IsNull)
             throw new VBRunTimeException(VBStandardError.InvalidUseOfNull);
         var state = Convert.ToInt32(VbNumeric.CoerceOnStore(value, Vb6Value.ValueType.Integer, null).Value,
             System.Globalization.CultureInfo.InvariantCulture);
-        var previous = window.WindowState;
-        window.WindowState = AvaloniaWindowState(state) ?? throw new VBRunTimeException(VBStandardError.InvalidPropertyValue);
-        // #991: a code restore raises Resize before its next statement; native notifications still settle together.
-        if (previous == Avalonia.Controls.WindowState.Minimized && window.WindowState != previous)
-            FormRoot.View(window)?.Context.WindowResized(paintGrowth: true);
+        return AvaloniaWindowState(state) ?? throw new VBRunTimeException(VBStandardError.InvalidPropertyValue);
     }
 
     /// <summary>VB6's WindowState as Avalonia's, or null for a value VB6 refuses.</summary>

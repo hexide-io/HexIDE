@@ -8,6 +8,7 @@ using Avalonia.LogicalTree;
 using HexIDE.Runtime.BuiltinControls;
 using HexIDE.Runtime.Components;
 using HexIDE.Runtime.Interpreter;
+using HexIDE.Runtime.Running;
 
 namespace HexIDE.Runtime.AvaloniaInterop;
 
@@ -50,7 +51,11 @@ internal static class MenuMembers
         else if (ReferenceEquals(property, VBProperties.EnabledProperty) && menu is VBMenuSeparator)
             value = new Vb6Value(true);
         else if (ReferenceEquals(property, VBProperties.WindowListProperty))
+        {
+            if (menu.FindLogicalAncestorOfType<MdiChildFrame>() is not null)
+                throw MDIFormRunRefusal.For("Menu.WindowList (MDI child)");
             value = new Vb6Value(false);
+        }
         else if (IsShared(property))
             return null;
         else
@@ -99,7 +104,11 @@ internal static class MenuMembers
             }
         }
         if (ReferenceEquals(property, VBProperties.WindowListProperty))
+        {
+            if (menu.FindLogicalAncestorOfType<MdiChildFrame>() is not null)
+                throw MDIFormRunRefusal.For("Menu.WindowList (MDI child)");
             throw new System.NotImplementedException("Setting a menu's WindowList at run time is not implemented (#1126)");
+        }
         if (IsShared(property))
             return null;
         return false;
@@ -131,7 +140,7 @@ internal static class MenuMembers
             return;
         var context = root switch
         {
-            VBFormRuntime form => form.Context,
+            IRuntimeFormView form => form.Context,
             HostedFormRoot hosted => hosted.Context,
             _ => null
         };
@@ -179,9 +188,12 @@ internal static class MenuMembers
         string? caption = null, Control? added = null, int position = -1) =>
         ChangeBar(bar, bar.RowCount(changed, visible, caption, added, position));
 
-    internal static bool IsMdiChild(ProjectElements.FormDefinition definition)
+    internal static bool IsMdiChild(ProjectElements.FormDefinition definition) =>
+        IsMdiChild(VBLoader.FormComponentOf(definition));
+
+    internal static bool IsMdiChild(ComponentInstance root)
     {
-        foreach (var property in VBLoader.FormComponentOf(definition).UnknownRawProperties)
+        foreach (var property in root.UnknownRawProperties)
         {
             if (!property.Name.Equals("MDIChild", StringComparison.OrdinalIgnoreCase) || property.Lines.Count == 0)
                 continue;
