@@ -217,8 +217,16 @@ internal sealed class ControlFont : ICSharpProxy, ICSharpPropertyBag
         }
         if (!standalone && name.Equals("Name", StringComparison.OrdinalIgnoreCase))
         {
-            if (value.Type != Vb6Value.ValueType.String || value.Value is not string family)
-                throw UnimplementedName();
+            // #6873: Null and Error raise 13; the measured scalars use the same text as CStr.
+            if (value.IsNull || value.Type == Vb6Value.ValueType.Error)
+                throw new VBRunTimeException(VBStandardError.TypeMismatch);
+            var family = value.Type switch
+            {
+                var type when type == Vb6Value.ValueType.String => value.Value as string ?? throw UnimplementedName(),
+                var type when type == Vb6Value.ValueType.EmptyVariant || type is not null && VbNumeric.IsDeclarableScalar(type) =>
+                    VbDisplay.ToText(value),
+                _ => throw UnimplementedName(),
+            };
             if (OperatingSystem.IsWindows())
             {
                 font = WindowsFontMapper.Realize(font, family);
