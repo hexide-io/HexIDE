@@ -464,6 +464,13 @@ public class VBLoader
                 .ToArray());
             windowContext.MdiLayout.ResizeClient();
         }
+        else if (windowContext?.Window is Window ordinaryWindow && element.RootVBTypeName == "VB.Form"
+            && !AvaloniaInterop.MenuMembers.IsMdiChild(element))
+        {
+            windowContext.PictureBoxLayout = FormPictureBoxLayout.Create(ordinaryWindow, menu, canvas,
+                placed, element.UnknownChildSubtreeTexts);
+            windowContext.PictureBoxLayout?.PlaceAtLoad();
+        }
 
         AvaloniaInterop.UserControlKeys.Attach(root, controls);
         AvaloniaInterop.UserControlFocus.Attach(root);

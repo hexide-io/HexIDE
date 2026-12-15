@@ -295,9 +295,9 @@ public class MDIAlignedControlsTests
         Refuses(Menu, "Menu.WindowList (MDI form)", $"MDIForm1.Show\r\n{statement}");
 
     [AvaloniaFact]
-    public void On_an_ordinary_form_the_resized_client_does_not_resize_an_aligned_PictureBox_yet()
+    public void On_an_ordinary_form_the_resized_client_resizes_an_aligned_PictureBox()
     {
-        // #7126 records the suspected HexIDE gap. This pins the reproduction, pending its own layout change.
+        // #7126 and oracle PR #7166 measure top-aligned PictureBoxes spanning the client.
         var run = Run("""
             Form1.Show
             Debug.Print Form1.ScaleWidth & "|" & Form1.Picture1.Width
@@ -305,7 +305,7 @@ public class MDIAlignedControlsTests
             Debug.Print Form1.ScaleWidth & "|" & Form1.Picture1.Width
             """, designerLines: Picture("Picture1", 1, 0), ordinaryForm: true);
         run.Errors.Should().BeEmpty();
-        run.Log.Should().ContainInOrder("3000|900", "4500|900");
+        run.Log.Should().ContainInOrder("3000|3000", "4500|4500");
     }
 
     // Overflow is inferred to be scroll bars in #7090. Exercise caption drag and scroll input in the real viewport.

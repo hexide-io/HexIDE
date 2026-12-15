@@ -11,7 +11,8 @@ internal static class AlignedControlLayout
 {
     internal readonly record struct Entry(Control Control, VBAlign Edge, bool Visible, double Thickness);
 
-    internal static Rect Place(Size client, IReadOnlyList<Entry> controls, Span<Rect> bounds, bool resizeHidden)
+    internal static Rect Place(Size client, IReadOnlyList<Entry> controls, Span<Rect> bounds, bool resizeHidden,
+        bool repositionHiddenLeft = false)
     {
         double top = 0, bottom = 0, left = 0;
         foreach (var entry in controls)
@@ -34,7 +35,7 @@ internal static class AlignedControlLayout
             if (!entry.Visible)
             {
                 var horizontal = entry.Edge is VBAlign.vbAlignTop or VBAlign.vbAlignBottom;
-                bounds[i] = new Rect(Canvas.GetLeft(control), Canvas.GetTop(control),
+                bounds[i] = new Rect(Canvas.GetLeft(control), repositionHiddenLeft && !horizontal ? top : Canvas.GetTop(control),
                     resizeHidden && horizontal ? client.Width : control.Width,
                     resizeHidden && !horizontal ? middle : control.Height);
                 continue;
