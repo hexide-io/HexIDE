@@ -221,25 +221,28 @@ public class MDIFormRuntimeTests
     }
 
     [AvaloniaFact]
-    public void Saved_AutoShowChildren_False_is_refused_before_Initialize()
+    public void Saved_AutoShowChildren_False_reads_False()
     {
-        var run = Run("Load MDIForm1", InitializeMarker, designerLines: "   AutoShowChildren = 0");
-        run.Errors.Should().ContainSingle().Which.Should().BeAssignableTo<NotImplementedException>()
-            .Which.Message.Should().Contain("AutoShowChildren").And.Contain("#5313");
-        run.Printed.Should().BeEmpty();
+        // VB6 SP6, native and p-code: oracle PR #7187.
+        var run = Run("Load MDIForm1\r\nDebug.Print CStr(MDIForm1.AutoShowChildren)",
+            designerLines: "   AutoShowChildren = 0");
+        run.Errors.Should().BeEmpty();
+        run.Printed.Should().Equal("False");
     }
 
     [AvaloniaFact]
-    public void Setting_AutoShowChildren_is_refused()
+    public void Setting_AutoShowChildren_reads_back_both_values()
     {
+        // VB6 SP6, native and p-code: oracle PR #7187.
         var run = Run("""
             Load MDIForm1
-            Debug.Print "loaded"
             MDIForm1.AutoShowChildren = False
+            Debug.Print CStr(MDIForm1.AutoShowChildren)
+            MDIForm1.AutoShowChildren = True
+            Debug.Print CStr(MDIForm1.AutoShowChildren)
             """);
-        run.Errors.Should().ContainSingle().Which.Should().BeAssignableTo<NotImplementedException>()
-            .Which.Message.Should().Contain("AutoShowChildren").And.Contain("#5313");
-        run.Printed.Should().Equal("loaded");
+        run.Errors.Should().BeEmpty();
+        run.Printed.Should().Equal("False", "True");
     }
 
     // VB6 SP6, native and p-code: #6590, https://github.com/hexide-io/HexIDE/pull/6626.
@@ -709,12 +712,6 @@ public class MDIFormRuntimeTests
         windowUnchanged = unchanged;
         return run;
     }
-
-    private const string InitializeMarker = """
-        Private Sub MDIForm_Initialize()
-            Debug.Print "unexpected initialize"
-        End Sub
-        """;
 
     private const string UnloadEvents = """
         Private Sub MDIForm_QueryUnload(Cancel As Integer, UnloadMode As Integer)
