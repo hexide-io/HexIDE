@@ -214,5 +214,5 @@ those laid out, and where does each go when it's shown again?
 - any scaling but 96 dpi.
 
 **HexIDE, on main at `0ce7ba785` (2026-12-15).** An MDI form with a Toolbar or a StatusBar refuses before Initialize,
-naming the control (`IDE/HexIDE.Runtime/MdiFormLayout.cs:53-54`). So do two aligned controls on one edge (`:60-61`) and
-a control hidden at load (`:62-63`).
+naming the control: a Toolbar, which the form carries as a block, at `IDE/HexIDE.Runtime/MdiFormLayout.cs:32-39`, and a
+StatusBar at `:53-54`. So do two aligned controls on one edge (`:60-61`) and a control hidden at load (`:62-63`).
