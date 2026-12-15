@@ -27,8 +27,9 @@ internal sealed class MdiWorkspace : Canvas
     private int created;
     private int zOrder;
 
-    internal MdiWorkspace()
+    internal MdiWorkspace(VBFormRuntime parent)
     {
+        ParentForm = parent;
         UseLayoutRounding = false;
         ClipToBounds = true;
         Background = Avalonia.Media.Brushes.Transparent;
@@ -56,6 +57,7 @@ internal sealed class MdiWorkspace : Canvas
     }
 
     internal ScrollViewer Viewport { get; }
+    internal VBFormRuntime ParentForm { get; }
     internal Size ClientSize { get; private set; }
 
     internal void SetArea(Rect area, bool preserveScrollBars)

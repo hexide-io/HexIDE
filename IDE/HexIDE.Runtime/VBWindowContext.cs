@@ -28,6 +28,7 @@ public class VBWindowContext : IModuleExecutionRoot
     private bool formDeclarationsRun;
     internal ProjectElements.FormDefinition? FormDefinition { get; set; }
     internal MdiWorkspace? MdiWorkspace { get; set; }
+    internal bool AutoShowChildren { get; set; } = true;
     internal MdiFormLayout? MdiLayout { get; set; }
     internal FormPictureBoxLayout? PictureBoxLayout { get; set; }
     internal bool IsMdiForm => template?.IsMdiForm == true;

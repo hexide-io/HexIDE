@@ -1366,8 +1366,8 @@ public class FormDeserializer
                 new MDIFormRootClass.SourceText(rootComponent.Name, renderHeader, frxBlobs));
             var autoShowChildren = rootComponent.PropertyAssignments.FindLastIndex(property =>
                 property.Key.Equals("AutoShowChildren", StringComparison.OrdinalIgnoreCase));
-            if (autoShowChildren >= 0 && rootComponent.PropertyAssignments[autoShowChildren].Value is not -1)
-                components[0].SetProperty(MDIFormRootClass.UnsupportedAutoShowChildren, true);
+            if (autoShowChildren >= 0 && rootComponent.PropertyAssignments[autoShowChildren].Value is 0)
+                components[0].SetProperty(MDIFormRootClass.AutoShowChildren, false);
         }
         if (normalizeTabIndexes)
         {
