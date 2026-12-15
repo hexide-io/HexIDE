@@ -179,7 +179,6 @@ A test that reaches the provider only at run time, through the application's com
 | `ViewModels/LastPositionTests.cs` | split |
 | `ViewModels/LineMoveUndoTests.cs` | split |
 | `ViewModels/MainViewViewModelTests.cs` | split |
-| `ViewModels/MarkOnReadOnlyLineTests.cs` | split |
 | `ViewModels/MemberAttributesFollowARenameTests.cs` | split |
 | `ViewModels/MemberRunFollowsItsLineTests.cs` | split |
 | `ViewModels/MenuEditorInteractionTests.cs` | split |
