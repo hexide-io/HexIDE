@@ -618,6 +618,18 @@ raise "Variable not defined" during execution. These behaviours are
 - **WHEN** an `As` clause changes a declared array's element type between an enum and Long or between distinct enum types
 - **THEN** it SHALL raise "Can't change data types of array elements", as measured in [#6400](https://github.com/hexide-io/HexIDE/issues/6400) (`redim-with-an-enum-type.md`)
 
+### Requirement: Bracketed Collection keys in bang reads
+
+Both grammars SHALL accept the bracketed bang selectors with spaces or a hash reported in
+[#7133](https://github.com/hexide-io/HexIDE/issues/7133). The interpreter SHALL pass the text inside
+the brackets as the Collection key, as in the [measured Collection lookups](../../../docs/vb6-fidelity-oracle/collection.md#collection-2026-10-22-1471).
+
+#### Scenario: A bracketed key reads from a Collection
+
+- **WHEN** `rs` holds a Collection with items keyed `"Two Words"` and `"Item #"`
+- **THEN** `rs![Two Words]` and `rs![Item #]` return the corresponding items
+- **AND** `![Two Words]` inside `With rs` returns the item keyed `"Two Words"`
+
 ### Requirement: Collection class enumeration
 
 The interpreter SHALL collect a Function or Property Get marked `VB_UserMemId = -4` and call it
@@ -2983,6 +2995,24 @@ error 5 for 256 and -1, and error 52 for an unopened number. Zero SHALL remove t
 - **WHEN** Width is used on an open Binary or Input file
 - **THEN** it SHALL accept the measured width of five without error
 - **AND** no effect in those modes is specified by this measurement
+
+### Requirement: An array element supplies the file number in file statements
+
+Both grammars SHALL accept a single-subscript array element such as `#arr(0)` as the file number in
+`Open`, `Get`, `Put`, `Input #`, `Line Input #`, `Print #`, `Write #`, `Seek`, `Lock`, `Unlock`,
+`Width #`, and each entry in a `Close` list. The interpreter SHALL evaluate the array element and
+use its value as the file number. An indexed name that resolves to a non-array SHALL raise the
+existing not-implemented error naming [#7133](https://github.com/hexide-io/HexIDE/issues/7133).
+
+#### Scenario: A Binary file is read through a file number stored in an array
+
+- **WHEN** `arr(0)` contains an available file number and `Open f For Binary As #arr(0)` opens a file
+- **THEN** `Get #arr(0), , b` reads from that open handle into `b`
+
+#### Scenario: A file is closed through the file numbers stored in two array elements
+
+- **WHEN** `arr(0)` and `arr(1)` contain two open file numbers
+- **THEN** `Close #arr(0), #arr(1)` closes both handles
 
 ### Requirement: File locks within a program
 

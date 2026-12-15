@@ -13,10 +13,9 @@ public partial class StatementExecutor
     public override async Task<ControlFlow> VisitPutStmt(VB6Parser.PutStmtContext context)
     {
         var files = interpreter.BuiltIns.Files;
-        var values = context.valueStmt();
-        var number = await FileNumber(values[0]);
-        long? at = values.Length == 3 ? await RecordNumber(values[1]) : null;
-        var target = values[^1];
+        var number = await FileNumber(context.fileNumber());
+        long? at = context.position is { } position ? await RecordNumber(position) : null;
+        var target = context.target;
         var (arg, operand) = await RecordOperandOf(target, forGet: false);
         var random = files.RecordMode(number) == VbFileMode.Random;
         var value = arg.Location is { } location ? interpreter.ExecutionContext.State[location] : arg.Ref?.Read() ?? arg.Value;
@@ -52,10 +51,9 @@ public partial class StatementExecutor
     public override async Task<ControlFlow> VisitGetStmt(VB6Parser.GetStmtContext context)
     {
         var files = interpreter.BuiltIns.Files;
-        var values = context.valueStmt();
-        var number = await FileNumber(values[0]);
-        long? at = values.Length == 3 ? await RecordNumber(values[1]) : null;
-        var target = values[^1];
+        var number = await expressionExecutor.FileNumber(context.fileNumber());
+        long? at = context.position is { } position ? await RecordNumber(position) : null;
+        var target = context.target;
         var (arg, operand) = await RecordOperandOf(target, forGet: true);
         var random = files.RecordMode(number) == VbFileMode.Random;
         var state = interpreter.ExecutionContext.State;

@@ -773,9 +773,26 @@ public partial class ExpressionExecutor : VB6Visitor<Task<object?>>
         }
         else
             value = await EvaluateValueFast(valueStmt);
-        return Convert.ToInt32(VbNumeric.CoerceOnStore(value, Vb6Value.ValueType.Long, valueStmt).Value,
-            System.Globalization.CultureInfo.InvariantCulture);
+        return CoerceFileNumber(value, valueStmt);
     }
+
+    internal async Task<int> FileNumber(VB6Parser.FileNumberContext fileNumber)
+    {
+        if (fileNumber.index is not { } index)
+            return await FileNumber(fileNumber.valueStmt());
+
+        var name = fileNumber.FILENUMBER().GetText()[1..];
+        var (found, array) = await interpreter.ReadVariable(env, name);
+        if (!found || !array.Type.IsArray)
+            throw new NotImplementedException($"File number `{fileNumber.GetText()}` requires an array element (#7133)");
+
+        var value = await IndexResult(array, [await EvaluateValueFast(index)], fileNumber);
+        return CoerceFileNumber(value, fileNumber);
+    }
+
+    private static int CoerceFileNumber(Vb6Value value, Antlr4.Runtime.ParserRuleContext context) =>
+        Convert.ToInt32(VbNumeric.CoerceOnStore(value, Vb6Value.ValueType.Long, context).Value,
+            System.Globalization.CultureInfo.InvariantCulture);
 
     /// <summary>
     /// The arguments to a member of an in-box object, such as a Collection's <c>Add</c>. With any named (`Key:=`), each is
