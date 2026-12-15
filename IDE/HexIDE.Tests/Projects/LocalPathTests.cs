@@ -40,4 +40,67 @@ public class LocalPathTests
         }
         finally { Directory.Delete(dir, true); }
     }
+
+    public static bool LinksOnWindows => OperatingSystem.IsWindows() && SymbolicLinks.RunTests;
+
+    // Off Windows, File.GetAttributes on a link stats its target too, and a target on an automounted network path is
+    // contacted (#7175, measured). OwnAttributes reads the link instead and asks the attributes seam nothing about it; a
+    // path that isn't a link is asked as before, and a missing one throws as before.
+    [Fact(Skip = "Windows reads a link's own attributes without following it", SkipUnless = nameof(NotOnWindows))]
+    public void A_link_is_read_as_a_link_without_its_attributes_being_asked()
+    {
+        var dir = ResolvedTemp.CreateDirectory("hexide-7175-");
+        var attributesOf = LocalPath.Attributes;
+        var asked = new List<string>();
+        try
+        {
+            var target = Directory.CreateDirectory(Path.Combine(dir, "target")).FullName;
+            var link = Path.Combine(dir, "link");
+            Directory.CreateSymbolicLink(link, target);
+            var missing = Path.Combine(dir, "missing");
+            LocalPath.Attributes = path =>
+            {
+                asked.Add(path);
+                return attributesOf(path);
+            };
+
+            LocalPath.OwnAttributes(link).Should().Be(FileAttributes.ReparsePoint);
+            LocalPath.OwnAttributes(target).Should().HaveFlag(FileAttributes.Directory);
+            FluentActions.Invoking(() => LocalPath.OwnAttributes(missing)).Should().Throw<FileNotFoundException>();
+            asked.Should().Equal(target, missing);
+        }
+        finally
+        {
+            LocalPath.Attributes = attributesOf;
+            Directory.Delete(dir, true);
+        }
+    }
+
+    // Windows reads a link's own attributes without following it, so it is asked exactly as before (#7175).
+    [Fact(Skip = SymbolicLinks.SkipReason + ", on Windows", SkipUnless = nameof(LinksOnWindows))]
+    public void On_Windows_a_links_attributes_are_asked_as_before()
+    {
+        var dir = ResolvedTemp.CreateDirectory("hexide-7175-");
+        var attributesOf = LocalPath.Attributes;
+        var asked = new List<string>();
+        try
+        {
+            var target = Directory.CreateDirectory(Path.Combine(dir, "target")).FullName;
+            var link = Path.Combine(dir, "link");
+            Directory.CreateSymbolicLink(link, target);
+            LocalPath.Attributes = path =>
+            {
+                asked.Add(path);
+                return attributesOf(path);
+            };
+
+            LocalPath.OwnAttributes(link).Should().HaveFlag(FileAttributes.ReparsePoint);
+            asked.Should().Equal(link);
+        }
+        finally
+        {
+            LocalPath.Attributes = attributesOf;
+            Directory.Delete(dir, true);
+        }
+    }
 }
