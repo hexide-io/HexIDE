@@ -136,3 +136,83 @@ top, bottom and left edges. It raises their Resize in the reverse of their `.frm
 edge. It refuses to run every other shape here: `ScrollBars = False`, a Toolbar or StatusBar, `Align = 4`, two
 controls on one edge, a control hidden at load, and a `TabIndex` order that isn't the reverse of the `.frm`'s
 (`IDE/HexIDE.Runtime/MdiFormLayout.cs:20-69`).
+
+## A Toolbar or StatusBar alone on its edge, and each shown again beside a PictureBox (2026-12-15, #5313, #7168)
+
+**The question.** The section above measured a Toolbar and a StatusBar only on edges they shared with a PictureBox,
+on an MDI form with no menu, and hid the Toolbar without showing it again. An MDI application is more often a menu, a
+Toolbar alone at the top and a StatusBar alone at the bottom, with a View menu that hides and shows each. How are
+those laid out, and where does each go when it's shown again?
+
+**The probe.**
+- **Build:** VB6 SP6 `/make`, native code and p-code, run on the guest's console, Windows 10 at 96 dpi. **Native and
+  p-code logged the same lines,** apart from the MDI form's place on the desktop, which Windows' default placement moved
+  from run to run. Every `Err.Number` was 0.
+- **The controls** are MSCOMCTL's: a Toolbar with no buttons, saved 420 high, and a StatusBar with one panel, saved 375
+  high. `TypeName` read Toolbar and StatusBar.
+- **qf's MDI form** has the File menu of the first probe above. Its `.frm` lists Toolbar1 (top, saved at 0) and
+  StatusBar1 (bottom, saved at 2640), and nothing else. Its child Form1 is the child of
+  [An MDI form and its child at run time](an-mdi-form-and-its-child-at-run-time.md).
+- **qg's MDI form** has no menu. Its `.frm` lists Toolbar1 (top, saved at 0), Picture1 (top, saved at 420, 600 high),
+  Picture2 (bottom, saved at 2340, 300 high) and StatusBar1 (bottom, saved at 2640). So the Toolbar is the outer of the
+  two top controls, and the StatusBar the outer of the two bottom ones.
+
+**qf, a Toolbar alone on top and a StatusBar alone at the bottom, under a menu:**
+
+| Step | During the statement | Reads |
+|---|---|---|
+| 1. `MDIForm1.Show` | MDI Resize, ScaleWidth 4500, **ScaleHeight 1860**; then MDI Activate | Toolbar1 at 0, 0, 4560 by 420. **StatusBar1 at 0, 2340**, 4560 by 375 |
+| 2. `Form1.Show` | F1 Initialize; F1 Load; F1 Resize, 3870 by 885; then F1 Activate | **Form1 at 0, 0, 4110 by 1470** |
+| 3. `Toolbar1.Visible = False` | **nothing, not even the MDI form's Resize** | ScaleHeight 2280. Toolbar1 kept 0, 0. Form1 unchanged |
+| 4. `Toolbar1.Visible = True` | nothing | ScaleHeight 1860. Toolbar1 at 0, 0 |
+| 5. `StatusBar1.Visible = False` | nothing | ScaleHeight 2235. StatusBar1 kept 0, 2340 |
+| 6. `StatusBar1.Visible = True` | nothing | ScaleHeight 1860. StatusBar1 at 0, 2340 |
+| 7. `MDIForm1.Width = MDIForm1.Width + 1500` | MDI Resize, ScaleWidth 6000, ScaleHeight 1860 | Toolbar1 and StatusBar1 each 6060 wide |
+| 8. `MDIForm1.Height = MDIForm1.Height + 600` | MDI Resize, ScaleWidth 6000, ScaleHeight 2460 | StatusBar1 at 0, 2940 |
+| 9. `Unload MDIForm1` | MDI QueryUnload, UnloadMode 1; F1 QueryUnload, UnloadMode 4; F1 Unload; MDI Unload | |
+
+**qg, each sharing its edge with a PictureBox:**
+
+| Step | During the statement | Reads |
+|---|---|---|
+| 1. `MDIForm1.Show` | MDI Resize, ScaleWidth 4500, ScaleHeight 1260; Picture1, 4560 by 600; Picture2, 4560 by 300 | Toolbar1 at 0, 0. Picture1 at 0, 420. Picture2 at 0, 2340. StatusBar1 at 0, 2640 |
+| 2. `Toolbar1.Visible = False` | nothing | ScaleHeight 1680. **Picture1 moved up to 0.** Toolbar1 kept 0, 0 |
+| 3. `Toolbar1.Visible = True` | nothing | ScaleHeight 1260. **Toolbar1 back at 0, and Picture1 at 420** |
+| 4. `StatusBar1.Visible = False` | nothing | ScaleHeight 1635. **Picture2 moved down to 2715.** StatusBar1 kept 0, 2640 |
+| 5. `StatusBar1.Visible = True` | nothing | ScaleHeight 1260. **StatusBar1 at 0, 2340, inside Picture2, which stayed at 2715** |
+| 6. `MDIForm1.Height = MDIForm1.Height + 600` | MDI Resize, ScaleWidth 4500, ScaleHeight 1860 | Picture2 at 3315, StatusBar1 at 2940: the new order held |
+| 7. `Unload MDIForm1` | MDI QueryUnload, UnloadMode 1; MDI Unload | |
+
+**What the rows show:**
+- **A Toolbar alone on top and a StatusBar alone at the bottom are laid out as boxes are.** Each spans the client, and
+  the area left for children loses its thickness: in qf, 3015 − 300 (the menu bar) − 420 − 375 − 60 = 1860. The
+  StatusBar's saved Top didn't place it: it was saved at 2640, and laid out at 2340, against the client below the menu.
+- **Hiding or showing either one raises no event,** not even the MDI form's Resize, though ScaleHeight changes. A
+  PictureBox raises its own Resize only when the change resizes it, as Picture2's did in the section above. A child
+  isn't moved or resized.
+- **Alone on its edge, each goes back to its place when shown again.** Hidden, it keeps its last position.
+- **Beside a PictureBox, a Toolbar shown again went back outside it, and a StatusBar went inside it.** That's the
+  ordinary form's pattern: a top or left box shown again went back where it was, and a bottom box went inside the other
+  ([More aligned shapes on an ordinary form](aligned-pictureboxes-on-an-ordinary-form.md#more-aligned-shapes-on-an-ordinary-form-2026-12-15-7168)).
+  The reading recorded there fits these rows too. While hidden, the Toolbar kept Top 0, and Picture1 moved to 0. The
+  StatusBar kept 2640 + 375 = 3015, and Picture2 moved to 2715 + 300 = 3015. Each tie went to the control just shown,
+  first in ascending order: outermost on top, innermost at the bottom.
+- **The new order holds** through a later resize of the MDI form.
+- **A Toolbar with buttons was no taller.** In a third project, ql, built and run the same way, qf's Toolbar has three
+  buttons with no caption or picture, and the MDI form has the menu and nothing else aligned. It read 420 high, with
+  `ButtonHeight` 329.9528 and `ButtonWidth` 345.2599 twips, and the area 4500 by 2235: 3015 − 300 − 420 − 60. Hiding
+  it gave 2655 and raised nothing, and showing it again gave 2235.
+- **The child's default size fits the cascade rule** in [Where a child opens](an-mdi-form-and-its-child-at-run-time.md#where-a-child-opens-fitted-2026-12-14-to-three-measured-sizes-and-tested-on-two-positions)
+  for a fourth area, with the bars taken off. The area of 4500 by 1860 twips is 300 by 124 pixels, so k is 1 and the
+  child is 274 by 98 pixels: 4110 by 1470.
+
+**Not measured:**
+- a Toolbar whose buttons have captions or pictures, or one that wraps;
+- a Toolbar or StatusBar aligned left or right;
+- `Align` assigned at run time on an MDI form;
+- a StatusBar's `Style` or panels changing its height;
+- any scaling but 96 dpi.
+
+**HexIDE, on main at `0ce7ba785` (2026-12-15).** An MDI form with a Toolbar or a StatusBar refuses before Initialize,
+naming the control (`IDE/HexIDE.Runtime/MdiFormLayout.cs:53-54`). So do two aligned controls on one edge (`:60-61`) and
+a control hidden at load (`:62-63`).
