@@ -167,13 +167,14 @@ public class MDIAlignedControlsTests
     }
 
     // #5313 applies the measured form-width assignment's Resize order to the native resize path as well.
+    // #7168 settles the edge order on a form whose file order differs.
     [AvaloniaTheory]
     [InlineData(1)]
     [InlineData(1.5)]
     public void Native_resize_dispatches_parent_Resize_before_aligned_Resizes(double scaling)
     {
         var run = Run("MDIForm1.Show\r\nDoEvents", scaling: scaling,
-            mdiBlocks: Blocks(Picture("Picture3", 3, 2), Picture("Picture2", 2, 1), Picture("Picture1", 1, 0), Menu),
+            mdiBlocks: Blocks(Picture("Picture1", 1, 2), Picture("Picture3", 3, 1), Picture("Picture2", 2, 0), Menu),
             mdiResize: """Debug.Print ScaleWidth & "|" & ScaleHeight""",
             mdiEvents: Blocks(PictureResize(1), PictureResize(2), PictureResize(3)),
             input: window =>
@@ -249,9 +250,26 @@ public class MDIAlignedControlsTests
     public void Disabled_scroll_bars_refuse_before_Initialize() =>
         Refuses("   ScrollBars = 0", "MDIForm (ScrollBars = False)");
 
+    // #7168, steps 1 and 4: docs/vb6-fidelity-oracle/an-mdi-form-with-a-menu-and-aligned-pictureboxes.md.
     [AvaloniaFact]
-    public void Disagreement_between_the_two_event_orders_refuses_before_Initialize() =>
-        Refuses(Blocks(Picture("Picture1", 1, 0), Picture("Picture3", 3, 1)), "MDIForm (TabIndex and file order differ)");
+    public void Permuted_boxes_raise_Resize_by_edge_on_Show_and_the_assigned_box_last_on_Height()
+    {
+        var run = Run("""
+            MDIForm1.Show
+            Debug.Print "Show returned"
+            MDIForm1.Picture3.Height = 1200
+            Debug.Print "assignment returned"
+            DoEvents
+            """, mdiBlocks: Blocks(Picture("Picture1", 3, 1), Picture("Picture3", 1, 0), Picture("Picture2", 2, 2), Menu),
+            mdiResize: """Debug.Print ScaleWidth & "|" & ScaleHeight""",
+            mdiEvents: Blocks(PictureResize(1), PictureResize(2), PictureResize(3)));
+
+        run.Errors.Should().BeEmpty();
+        run.Log.Should().Equal(
+            "MDIForm1 Initialize", "MDIForm1 Load|False", "MDIForm1 Resize", "3600|1755",
+            "P3 Resize|4560|600", "P2 Resize|4560|300", "P1 Resize|900|1815", "Show returned",
+            "P1 Resize|900|1215", "P3 Resize|4560|1200", "assignment returned", "MDIForm1 Activate");
+    }
 
     [AvaloniaTheory]
     [InlineData("Picture2.Height = 600", "Height")]

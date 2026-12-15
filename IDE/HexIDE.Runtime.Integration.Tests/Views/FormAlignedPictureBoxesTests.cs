@@ -218,43 +218,168 @@ public class FormAlignedPictureBoxesTests
             "after assignment", "Form Resize|4560|3015", "Show returned");
     }
 
+    // #7168, FormW and FormV: docs/vb6-fidelity-oracle/aligned-pictureboxes-on-an-ordinary-form.md.
     [AvaloniaFact]
-    public void Form_resize_and_Visible_in_Form_Load_place_boxes_and_defer_their_Resize_until_Show()
+    public void Resizing_the_form_in_Form_Load_raises_the_form_Resize_then_the_boxes_before_Show()
     {
-        // #7126 defines the HexIDE policy for these unmeasured pre-Show paths.
-        var run = Run(Form1(savedAtLayout: true), """
+        var run = Run(Form2(), """
             Form1.Show
-            DoEvents
+            Debug.Print "Show returned"
             """, load: """
             Width = Width + 1500
-            Picture2.Visible = False
+            Debug.Print "assignment returned"
             ReadBoxes
-            """);
+            """, menu: false);
 
         run.Log.Should().Equal(
-            "Form Resize|6060|3015",
-            "6060|3015", "False|0|0|6060|600", "False|0|2715|6060|300", "False|0|600|900|2415",
-            "Form Resize|6060|3015", "P1 Resize|6060|600", "P2 Resize|6060|300", "P3 Resize|900|2415");
+            "Form Resize|6060|3015", "P1 Resize|6060|600", "P2 Resize|6060|300", "P3 Resize|900|2115",
+            "assignment returned",
+            "6060|3015", "False|0|0|6060|600", "False|0|2715|6060|300", "False|0|600|900|2115",
+            "Form Resize|6060|3015", "Show returned");
     }
 
     [AvaloniaFact]
-    public void Assigning_an_unmeasured_dimension_keeps_it_until_the_next_layout()
+    public void Hiding_a_box_in_Form_Load_raises_the_boxes_Resize_before_Show()
     {
-        var run = Run(Form1(savedAtLayout: true), """
+        var run = Run(Form2(), """
+            Form1.Show
+            Debug.Print "Show returned"
+            """, load: """
+            Picture2.Visible = False
+            Debug.Print "assignment returned"
+            ReadBoxes
+            """, menu: false);
+
+        run.Log.Should().Equal(
+            "P1 Resize|4560|600", "P2 Resize|4560|300", "P3 Resize|900|2415",
+            "assignment returned",
+            "4560|3015", "False|0|0|4560|600", "False|0|2715|4560|300", "False|0|600|900|2415",
+            "Form Resize|4560|3015", "Show returned");
+    }
+
+    // #7168, FormA, FormB and FormN: docs/vb6-fidelity-oracle/aligned-pictureboxes-on-an-ordinary-form.md.
+    [AvaloniaTheory]
+    [InlineData("Picture1.Width = 3000", 387, "Width")]
+    [InlineData("Picture2.Width = 3000", 387)]
+    [InlineData("Picture1.Left = 300", 387, "Left")]
+    [InlineData("Picture2.Left = 300", 387, "Left")]
+    [InlineData("Picture3.Height = 1000", 387, "Height")]
+    [InlineData("Picture3.Top = 300", 387)]
+    [InlineData("Picture1.Width = Form1.Picture1.Width", 387, "Width")]
+    [InlineData("Picture1.Top = 300", 0)]
+    [InlineData("Picture2.Top = 300", 0)]
+    [InlineData("Picture3.Left = 300", 0)]
+    [InlineData("Picture3.Move 120, 120", 0)]
+    [InlineData("Picture1.Move 0, 0, 3000", 0)]
+    [InlineData("Picture1.Move 300", 0)]
+    public void Aligned_box_assignments_that_do_not_set_thickness_leave_the_layout_unchanged(
+        string statement, int number, string? member = null)
+    {
+        var run = Run(Form2(), $"""
             Form1.Show
             DoEvents
-            Form1.Picture1.Width = 3000
-            Debug.Print Form1.Picture1.Width
-            Form1.Height = Form1.Height + 600
-            DoEvents
-            Debug.Print Form1.Picture1.Width
-            """);
+            {ReadError("Form1." + statement, member)}
+            Form1.ReadBoxes
+            """, menu: false);
 
         run.Log.Should().Equal(
             "Form Resize|4560|3015", "P1 Resize|4560|600", "P2 Resize|4560|300", "P3 Resize|900|2115",
-            "P1 Resize|3000|600", " 3000 ",
-            "Form Resize|4560|3615", "P1 Resize|4560|600", "P3 Resize|900|2715", " 4560 ");
+            ExpectedError(number, member),
+            "4560|3015", "True|0|0|4560|600", "True|0|2715|4560|300", "True|0|600|900|2115");
     }
+
+    [AvaloniaFact]
+    public void Refusing_Width_in_Form_Load_leaves_the_first_box_Resizes_for_Show()
+    {
+        var run = Run(Form2(), """
+            Form1.Show
+            Debug.Print "Show returned"
+            """, load: $"""
+            {ReadError("Picture1.Width = 3000", "Width")}
+            ReadBoxes
+            """, menu: false);
+
+        run.Log.Should().Equal(
+            ExpectedError(387, "Width"),
+            "4560|3015", "False|0|0|4560|600", "False|0|2715|4560|300", "False|0|600|900|2115",
+            "Form Resize|4560|3015", "P1 Resize|4560|600", "P2 Resize|4560|300", "P3 Resize|900|2115",
+            "Show returned");
+    }
+
+    [AvaloniaFact]
+    public void Refusing_Width_on_a_loaded_form_does_not_change_the_layout()
+    {
+        var run = Run(Form2(), $"""
+            Load Form1
+            {ReadError("Form1.Picture1.Width = 3000", "Width")}
+            Form1.ReadBoxes
+            """, menu: false);
+
+        run.Log.Should().Equal(
+            ExpectedError(387, "Width"),
+            "4560|3015", "False|0|0|4560|600", "False|0|2715|4560|300", "False|0|600|900|2115");
+    }
+
+    [AvaloniaFact]
+    public void Refusing_Width_on_a_hidden_box_does_not_change_the_layout()
+    {
+        var run = Run(Form2(), $"""
+            Form1.Show
+            DoEvents
+            Form1.Picture1.Visible = False
+            {ReadError("Form1.Picture1.Width = 3000", "Width")}
+            Form1.ReadBoxes
+            """, menu: false);
+
+        run.Log.Should().Equal(
+            "Form Resize|4560|3015", "P1 Resize|4560|600", "P2 Resize|4560|300", "P3 Resize|900|2115",
+            "P3 Resize|900|2715", ExpectedError(387, "Width"),
+            "4560|3015", "False|0|0|4560|600", "True|0|2715|4560|300", "True|0|0|900|2715");
+    }
+
+    [AvaloniaFact]
+    public void Moving_the_top_box_sets_only_its_Height_and_raises_the_left_Resize_first()
+    {
+        var run = Run(Form2(), $"""
+            Form1.Show
+            DoEvents
+            {ReadError("Form1.Picture1.Move 0, 0, 4560, 900")}
+            Form1.ReadBoxes
+            """, menu: false);
+
+        run.Log.Should().Equal(
+            "Form Resize|4560|3015", "P1 Resize|4560|600", "P2 Resize|4560|300", "P3 Resize|900|2115",
+            "P3 Resize|900|1815", "P1 Resize|4560|900", "0",
+            "4560|3015", "True|0|0|4560|900", "True|0|2715|4560|300", "True|0|900|900|1815");
+    }
+
+    [AvaloniaFact]
+    public void Moving_the_left_box_sets_only_its_Width()
+    {
+        var run = Run(Form2(), $"""
+            Form1.Show
+            DoEvents
+            Form1.Picture1.Height = 900
+            {ReadError("Form1.Picture3.Move 0, 600, 1500")}
+            Form1.ReadBoxes
+            """, menu: false);
+
+        run.Log.Should().Equal(
+            "Form Resize|4560|3015", "P1 Resize|4560|600", "P2 Resize|4560|300", "P3 Resize|900|2115",
+            "P3 Resize|900|1815", "P1 Resize|4560|900",
+            "P3 Resize|1500|1815", "0",
+            "4560|3015", "True|0|0|4560|900", "True|0|2715|4560|300", "True|0|900|1500|1815");
+    }
+
+    private static string ReadError(string statement, string? member = null) => $"""
+        On Error Resume Next
+        {statement}
+        Debug.Print CStr(Err.Number){(member is null ? "" : """ & "|" & Err.Description""")}
+        On Error GoTo 0
+        """;
+
+    private static string ExpectedError(int number, string? member) =>
+        member is null ? number.ToString() : $"{number}|'{member}' property can't be set on this control";
 
     [AvaloniaFact]
     public void Form_Load_reads_the_saved_dimensions_when_the_boxes_are_already_at_layout()

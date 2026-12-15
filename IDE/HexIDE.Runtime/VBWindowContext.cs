@@ -406,7 +406,7 @@ public class VBWindowContext : IModuleExecutionRoot
         ExecuteFormEvent("Resize");
         if (alignedResized is not null)
             MdiFormLayout.RaiseResize(alignedResized);
-        PictureBoxLayout?.ResizeClient(shownSinceLoad);
+        PictureBoxLayout?.ResizeClient(raiseEvents: true);
         if (shownSinceLoad && (restored || grew && (paintGrowth || sizeSet)))
             RuntimePaint.PostForm(this, includePictures: restored);
     }
