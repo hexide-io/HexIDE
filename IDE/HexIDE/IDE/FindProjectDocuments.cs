@@ -50,11 +50,14 @@ internal sealed class FindProjectDocuments(IDocumentDockService dock, IProjectMa
                     isReadOnly: () => !form.CanSaveFaithfully,
                     regionReader: reader));
             }
+            var folder = project.AbsolutePath is { } projectFile ? Path.GetDirectoryName(LocalPath.FullPath(projectFile)) : null;
             foreach (var related in project.RelatedDocuments)
             {
                 var open = Lookup(related);
                 if (open is not null) { result.Add(open); continue; }
-                if (related.AbsolutePath is not { } path || !File.Exists(path)) continue;
+                // Judged before it's asked about: a related document's folder can have become a link to another computer
+                // since the project loaded, and File.Exists goes through it (#7147).
+                if (related.AbsolutePath is not { } path || !ProjectPathReach.Exists(path, folder)) continue;
                 try
                 {
                     var bytes = RegularFile.ReadAllBytes(path);
