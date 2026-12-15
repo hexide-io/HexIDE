@@ -596,7 +596,8 @@ public class PrePass : VB6BaseVisitor<object?>
             Vb6Value.ValueType.EmptyVariant, null, IsPrivate(context.visibility()))
         {
             Declaration = context,
-            DeclareLibrary = context.STRINGLITERAL(0).GetText()[1..^1].Replace("\"\"", "\"")
+            DeclareLibrary = context.STRINGLITERAL(0).GetText()[1..^1].Replace("\"\"", "\""),
+            DeclareAlias = context.STRINGLITERAL(1)?.GetText()[1..^1].Replace("\"\"", "\"")
         };
         if (context.SUB() != null && !IsPrivate(context.visibility()))
             DeclareSubs.Add(name);

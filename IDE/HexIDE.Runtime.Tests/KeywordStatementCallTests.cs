@@ -72,17 +72,21 @@ public class KeywordStatementCallTests : BaseVBTestFixture
         AssertDebugLog(["own beep 440 50"]);
     }
 
-    [Fact]
-    public async Task BeepWithArguments_UsesTheOrdinaryDeclareOutcome()
+    // #7132 updates the native-call refusal and #4820 supplies the off-Windows missing-library result.
+    [Theory]
+    [InlineData("kernel32")]
+    [InlineData("native.so")]
+    public async Task BeepWithArguments_UsesTheOrdinaryDeclareOutcome(string library)
     {
-        const string declaration = """
-            Private Declare Function Beep Lib "kernel32" (ByVal Freq As Long, ByVal Ms As Long) As Long
+        var declaration = $"""
+            Private Declare Function Beep Lib "{library}" (ByVal Freq As Long, ByVal Ms As Long) As Long
 
             """;
-        if (OperatingSystem.IsWindows())
+        if (OperatingSystem.IsWindows() || library == "native.so")
         {
             var run = () => Run(declaration + "Beep 440, 50");
-            await run.Should().ThrowAsync<VBSubOrFunctionNotDefinedException>().WithMessage("*Sub or Function not defined (Beep)*");
+            await run.Should().ThrowAsync<NotImplementedException>()
+                .WithMessage($"Calling Beep in {library} isn't implemented yet: HexIDE doesn't call native code (#6383)");
         }
         else
         {

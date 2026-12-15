@@ -79,7 +79,7 @@ SHALL be accepted with or without `#`. InputB SHALL retain the existing refusal 
 
 ### Requirement: Missing Declare libraries off Windows
 
-The interpreter SHALL collect Declare names, parameter lists, Lib strings and Sub/Function kinds without probing native libraries. Off Windows, supported missing-library calls SHALL evaluate arguments once, retaining ByRef targets, then raise trappable error 53, `File not found: ` plus the Lib string. Windows and host-library calls SHALL keep their refusal. In the missing-library path, a call through an Alias SHALL raise the same error 53, since the library fails before its entry point is sought (measured). A named argument SHALL be placed by the Declare's parameter name and evaluated once before error 53.
+The interpreter SHALL collect Declare names, parameter lists, Lib strings and Sub/Function kinds without probing native libraries. It SHALL resolve a Declare using ordinary procedure visibility on every host. Off Windows, supported missing-library calls SHALL evaluate arguments once, retaining ByRef targets, then raise trappable error 53, `File not found: ` plus the Lib string.
 
 #### Scenario: A missing DLL Function evaluates its argument
 
@@ -90,13 +90,14 @@ The interpreter SHALL collect Declare names, parameter lists, Lib strings and Su
 #### Scenario: A native call remains deferred
 
 - **WHEN** the host is Windows or the Lib string ends in `.dylib` or `.so`, or contains `.so.` (case-insensitive)
-- **THEN** the call retains the existing "Sub or Function not defined" refusal
+- **THEN** the interpreter SHALL evaluate the arguments and stop with an untrappable refusal naming the procedure, Lib string, any Alias and [#6383](https://github.com/hexide-io/HexIDE/issues/6383), as specified in [#7132](https://github.com/hexide-io/HexIDE/issues/7132)
 - **AND** no library is loaded or probed
 
 #### Scenario: A call through an Alias
 
 - **WHEN** an off-Windows missing-library call goes through an Alias
 - **THEN** Err.Number is 53 with Err.Description `File not found: ` plus the Lib string, as without an Alias
+- **AND** the library fails before its entry point is sought, as measured in [#4820](https://github.com/hexide-io/HexIDE/issues/4820)
 
 #### Scenario: A named-argument Declare call
 
@@ -109,6 +110,16 @@ The interpreter SHALL collect Declare names, parameter lists, Lib strings and Su
 - **WHEN** an expression names a parameterless Declare Function visible to the calling module
 - **THEN** the interpreter SHALL resolve it as the same call with empty parentheses, following the VB6 SP6 measurements in [#6601](https://github.com/hexide-io/HexIDE/issues/6601)
 - **AND** both forms reach the same missing-library error or native-call refusal
+
+### Requirement: Unqualified calls to unread libraries
+
+If an unqualified call reaches the missing-procedure fallback for an unknown name and the project references an unread library, the interpreter SHALL stop with an untrappable refusal naming the procedure and explaining that it may come from that library. [#7132](https://github.com/hexide-io/HexIDE/issues/7132)
+
+#### Scenario: An unresolved call in a project referencing DAO
+
+- **WHEN** the project references unread DAO and `Set db = OpenDatabase("x")` finds no callable `OpenDatabase`
+- **THEN** the interpreter refuses and names `OpenDatabase` and [#7120](https://github.com/hexide-io/HexIDE/issues/7120)
+- **AND** without an unread library reference the call keeps "Sub or Function not defined"
 
 ### Requirement: For Each over a form uses its Controls collection
 

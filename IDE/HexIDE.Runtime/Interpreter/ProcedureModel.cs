@@ -37,6 +37,7 @@ public sealed record ProcedureInfo(
     bool ReturnsObject = false)
 {
     internal string? DeclareLibrary { get; init; }
+    internal string? DeclareAlias { get; init; }
     internal bool HasMissingDeclareLibrary => DeclareLibrary is { } library && !OperatingSystem.IsWindows()
         && !library.EndsWith(".dylib", StringComparison.OrdinalIgnoreCase)
         && !library.EndsWith(".so", StringComparison.OrdinalIgnoreCase)

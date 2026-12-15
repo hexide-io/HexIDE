@@ -58,10 +58,18 @@ public sealed class HeadlessRunTests : IDisposable
     [Fact]
     public async Task A_compile_error_at_execution_reports_the_compile_diagnostic()
     {
-        // A host-library Declare keeps the interpreter's compile refusal on Linux as well as Windows (#4820).
+        WriteProject("x = MissingProcedure()");
+
+        await CheckExit(2, "compile: Sub or Function not defined (MissingProcedure)");
+    }
+
+    [Fact]
+    public async Task A_native_declare_reports_the_refusal()
+    {
+        // A host-library Declare reaches the same refusal on Linux as on Windows (#7132).
         WriteProject("x = NativeCall()", declarations: "Private Declare Function NativeCall Lib \"native.so\" () As Long");
 
-        await CheckExit(2, "compile: Sub or Function not defined (NativeCall)");
+        await CheckExit(5, "internal: NotImplementedException: Calling NativeCall in native.so isn't implemented yet: HexIDE doesn't call native code (#6383)");
     }
 
     [Fact]
