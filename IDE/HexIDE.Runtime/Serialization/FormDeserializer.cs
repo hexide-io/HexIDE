@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.Globalization;
 using System.Linq;
+using System.Text;
 using HexIDE.IDE;
 using HexIDE.Language;
 using HexIDE.Runtime.AvaloniaInterop;
@@ -354,6 +355,23 @@ public class FormDeserializer
             remainingControls = Math.Min(remainingControls, copyBudget - ownControls);
         }
 
+        // A control array can have several Begin blocks with the same name.
+        var mdiPropertyDiagnostics = rootType == "VB.MDIForm" ? new Dictionary<int, HashSet<string>>() : null;
+        bool RecordPropertyDiagnostic(int beginLine, string property)
+        {
+            if (mdiPropertyDiagnostics is null)
+                return true;
+            if (!mdiPropertyDiagnostics.TryGetValue(beginLine, out var properties))
+                mdiPropertyDiagnostics.Add(beginLine, properties = new(StringComparer.OrdinalIgnoreCase));
+            return properties.Add(property);
+        }
+
+        void LogMissingRecord(int beginLine, string property, string control)
+        {
+            if (RecordPropertyDiagnostic(beginLine, property))
+                errorSink.LogError("Str.ProjectLoad.MissingRecord", "Property '{0}' in '{1}' cites a record its companion does not hold, so the form cannot be saved.", property, control);
+        }
+
         // depth: the form itself is 1, its direct children 2, and so on — the same counting the
         // unfaithful-save gate uses. parent is null only for the form.
         // ordinal: this component's index among its parent's children, modelled and unmodelled alike. It is
@@ -363,6 +381,7 @@ public class FormDeserializer
             void LogPropertyNotSet(string propertyName)
             {
                 form.LoadedWithErrors = true;
+                RecordPropertyDiagnostic(serializedComponent.BeginLine, propertyName);
                 errorSink.LogError("Str.ProjectLoad.PropertyNotSet", "Line {0}: Property {1} in {2} could not be set.",
                     serializedComponent.BeginLine, propertyName, serializedComponent.Name);
             }
@@ -690,6 +709,7 @@ public class FormDeserializer
                 void InvalidValue()
                 {
                     readSuccessfully = false;
+                    RecordPropertyDiagnostic(serializedComponent.BeginLine, serializedProperty.Key);
                     errorSink.LogError("Str.ProjectLoad.InvalidValue", "Property {0} in {1} had an invalid value.", serializedProperty.Key, serializedComponent.Name);
                     // #4317 / oracle PR #4987 scopes the refused texts. Oracle PRs #6135 and #6145
                     // cover failed lines in either order, duplicates with no readable line, and the four words.
@@ -908,7 +928,7 @@ public class FormDeserializer
                                 instance.SetUntypedProperty(propertyClass, blob);
                                 capturedBlobs.Add(blob);
                             }
-                            else
+                            else if (RecordPropertyDiagnostic(serializedComponent.BeginLine, serializedProperty.Key))
                                 errorSink.LogError("Str.ProjectLoad.MissingOffset", "Property {0} in {1}: .frx offset not found.", serializedProperty.Key, serializedComponent.Name);
                         }
                         // No companion at all: skip, leaving the blob null. Silent HERE by design — this
@@ -1117,7 +1137,7 @@ public class FormDeserializer
                     // dropped, and the form records it: the save path then leaves the companion untouched rather
                     // than truncating or deleting the user's images.
                     form.MarkUnmodelledBinaryProperty();
-                    errorSink.LogError("Str.ProjectLoad.MissingRecord", "Property '{0}' in '{1}' cites a record its companion does not hold, so the form cannot be saved.", name, serializedComponent.Name);
+                    LogMissingRecord(serializedComponent.BeginLine, name, serializedComponent.Name);
                     continue;
                 }
                 capturedBlobs.UnionWith(records.Values);
@@ -1333,8 +1353,9 @@ public class FormDeserializer
         Components.InBox.SSTabSavedState.DropUnresolvedControlNames(components);
         if (rootComponent.Type == "VB.MDIForm")
         {
+            var renderHeader = FilterMdiHeader(designerText, frxBlobs, rootComponent.Name, LogMissingRecord);
             components[0].SetProperty(MDIFormRootClass.Source,
-                new MDIFormRootClass.SourceText(rootComponent.Name, designerText, frxBlobs));
+                new MDIFormRootClass.SourceText(rootComponent.Name, renderHeader, frxBlobs));
             var autoShowChildren = rootComponent.PropertyAssignments.FindLastIndex(property =>
                 property.Key.Equals("AutoShowChildren", StringComparison.OrdinalIgnoreCase));
             if (autoShowChildren >= 0 && rootComponent.PropertyAssignments[autoShowChildren].Value is not -1)
@@ -1421,6 +1442,47 @@ public class FormDeserializer
         if (rootComponent.Type != "VB.Form")
             form.UpdateRootTypeName(rootComponent.Type);
         return form;
+    }
+
+    // Remove complete source lines for rendering, keeping the original header for the save gate (#7122).
+    private static string FilterMdiHeader(string header, IReadOnlyDictionary<int, byte[]>? frxBlobs,
+        string rootName, Action<int, string, string> logMissingRecord)
+    {
+        var controls = new Stack<(int BeginLine, string Name)>();
+        var propertyDepth = 0;
+        StringBuilder? filtered = null;
+        var retainedStart = 0;
+        for (int start = 0, lineNumber = 1; start < header.Length; lineNumber++)
+        {
+            var (end, next) = SourceLines.LineAt(header, start);
+            var raw = header[start..end];
+            var line = raw.Trim();
+            if (line.StartsWith("BeginProperty", StringComparison.Ordinal))
+                propertyDepth++;
+            else if (line.StartsWith("EndProperty", StringComparison.Ordinal))
+                propertyDepth = Math.Max(0, propertyDepth - 1);
+            else if (propertyDepth == 0 && line.StartsWith("Begin ", StringComparison.Ordinal)
+                && line.Split(' ', 3) is [_, _, var name])
+                controls.Push((lineNumber, name));
+            else if (propertyDepth == 0 && line.StartsWith("End", StringComparison.Ordinal) && controls.Count > 0)
+                controls.Pop();
+
+            if (FrxDeserializer.Citation(raw) is { } citation && frxBlobs?.ContainsKey(citation.Offset) != true)
+            {
+                filtered ??= new StringBuilder(header.Length);
+                filtered.Append(header, retainedStart, start - retainedStart);
+                retainedStart = next;
+
+                var equals = line.IndexOf('=');
+                if (equals > 0)
+                {
+                    var (beginLine, control) = controls.TryPeek(out var owner) ? owner : (0, rootName);
+                    logMissingRecord(beginLine, line[..equals].TrimEnd(), control);
+                }
+            }
+            start = next;
+        }
+        return filtered?.Append(header, retainedStart, header.Length - retainedStart).ToString() ?? header;
     }
 
     internal static (int Start, int Length, int Offset)? WholeCompanionCitation(string? text) =>
