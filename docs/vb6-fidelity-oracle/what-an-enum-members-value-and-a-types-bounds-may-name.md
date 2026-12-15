@@ -220,7 +220,7 @@ The probe was the same as above: one project per row, built native and p-code an
 - **A form answers as a class does** in every row measured in both.
 - **A class's Enum takes a member's value from a project Const or another module's Enum member, bare or qualified, whatever the name.** The `vbRed` rows above weren't special. In HexIDE at `9bfb43d86`, all four plain-name rows were the compile error "Constant expression required", which VB6 doesn't give (#6510).
 
-**Not measured:** a Property Get or a Declare Function that takes a parameter; another module's Declare Sub that takes one; a parameterised procedure in a class's or a form's own module; a UserControl or PropertyPage.
+**Not measured:** a Property Get or a Declare Function that takes a parameter; another module's Declare Sub that takes one; a parameterised procedure in a class's or a form's own module; a PropertyPage. A UserControl is measured [below](#a-usercontrols-enum-naming-its-own-private-const-2026-12-15-7130).
 
 #### Another module reading a class's or a form's Enum (2026-12-08, #6510)
 
@@ -271,6 +271,37 @@ The probe was the same, with the cross-check `M = vbRed` alone again giving 255.
 **What the rows say:**
 - **A form's Enum answers as a class's does** in every row here. Counting the earlier sections, that is 17 rows measured in both, with the same answer each time.
 - **The reader's module doesn't change the last read.** A standard module's Enum gives the same 7 (the `Public Const vbDatabaseCompare = 7` row in #4914's section above).
+
+#### A UserControl's Enum naming its own Private Const (2026-12-15, #7130)
+
+**The question.** In hexide-res's corpus, 8 Enums in UserControls stopped HexIDE with "Constant expression required" when the project ran. Seven name the control's own `Private Const`s. The eighth, a `Private Enum`, declares its members in square brackets and names two of them bare in a third. The rows above measured classes and forms, not a UserControl.
+
+**The probe.** VB6 SP6 `/make`, native code and p-code, run on the guest's console. **Native and p-code logged the same lines.** Each project is a Standard EXE with one UserControl, `UserCtl1`, placed on a form. A public method of the control returns its members' values, and `Sub Main` reads that through the placed control. Every value is a Long, `VarType` 3.
+
+**`UserCtl1` declares `Private Const K1 = 4` and `Private Const K2 = 8`, then:**
+
+| Member | VB6 |
+|---|---|
+| `eOne = K1`, in a `Public Enum` | 4 |
+| `eBoth = K1 Or K2` | 12 |
+| `eNext`, with no value, after `eBoth` | 13 |
+| `pC = pA Or pB`, in a `Private Enum` with `pA = 1` and `pB = 2` above it | 3 |
+| `pD = UcP.pA Or UcP.pB`, in the same Enum, `UcP` | 3 |
+
+**A `Private Enum eWhen` whose members are declared in square brackets,** `[First] = 1` and `[Second] = 2`, each line ending in a comment, then:
+
+| Member | VB6 |
+|---|---|
+| `[Both] = First Or Second` | 3, read as `Both` and as `eWhen.Both` |
+| `[Both2] = [First] Or [Second]` | 3 |
+| `[Both3] = eWhen.First Or eWhen.Second` | 3 |
+
+**A member naming a `Private Const` declared below the Enum,** `eLater = K3` with `Private Const K3 = 16` after `End Enum`: `/make` failed, "Compile Error in File '…\UserCtl1.ctl', Line 2 : Constant expression required". The control's code is `Option Explicit`, `Public Enum UcE`, then the member. So line 2 is the Enum's line if VB6 counts from 1, and the member's if it counts from 0. Which it means isn't measured.
+
+**What the rows say:**
+- **A UserControl's Enum takes a value from the control's own earlier `Private Const`,** as a class's and a form's do, alone, in an `Or`, and for an implicit successor.
+- **A member declared in square brackets is named bare as well as bracketed,** and qualified by its Enum.
+- **A `Const` declared below the Enum is "Constant expression required"** when the project is made.
 
 ### A Type's array bounds
 
