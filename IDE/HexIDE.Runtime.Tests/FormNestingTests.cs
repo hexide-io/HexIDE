@@ -258,14 +258,24 @@ public class FormNestingTests
         var source = ProbeSource(25, lastProperties: "Picture = \"MDIForm1.frx\":0000\r\n", root: "VB.MDIForm");
         byte[] record = [4, 0, 0, 0, 1, 2, 3, 4];
         var blobs = missing ? null : new Dictionary<int, byte[]> { [0] = record };
-        var form = Load(source, new Sink(), blobs);
+        var sink = new Sink();
+        var form = Load(source, sink, blobs);
         form.Components.Should().HaveCount(25);
         form.CanSaveFaithfully.Should().Be(!missing);
         form.CitedCompanionBlobCount.Should().Be(1);
-        if (missing) return;
 
         var (text, frx) = new FormSerializer().Serialize(form, "Copy.frm");
-        text.Should().Contain("Begin VB.PictureBox PictureBox25").And.Contain("Picture = \"Copy.frx\":0000");
+        text.Should().Contain("Begin VB.PictureBox PictureBox25");
+        if (missing)
+        {
+            text.Should().NotContain(".frx\":");
+            frx.Should().BeNull();
+            var error = sink.Errors.Should().ContainSingle(e => e.Key == "Str.ProjectLoad.MissingRecord").Subject;
+            error.Arguments.Should().Equal("Picture", "PictureBox25");
+            return;
+        }
+
+        text.Should().Contain("Picture = \"Copy.frx\":0000");
         frx.Should().Equal(record);
     }
 

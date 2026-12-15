@@ -3,13 +3,18 @@ using HexIDE.Localization;
 using HexIDE.Lsp;
 using HexIDE.Lsp.Messages;
 using HexIDE.Runtime.Components;
+using HexIDE.Tests.Projects;
 using HexIDE.Tools.ObjectBrowser;
 using LspRange = HexIDE.Lsp.Messages.Range;
 
 namespace HexIDE.Tests.ViewModels;
 
-/// <summary>Declaration-list contracts from hexide-io/HexIDE#4401, matching the bundled server.</summary>
-public class UnopenedModuleMembersTests : IClassFixture<Vb6FormatFixture>
+/// <summary>
+/// Declaration-list contracts from hexide-io/HexIDE#4401, matching the bundled server.
+/// The theory runs on the stand-in format to check that the browser passes the format's prefix and the code to the reader,
+/// with VB6's prefix and declarations covered in <c>HexIDE.Runtime.Tests</c>.
+/// </summary>
+public class UnopenedModuleMembersTests
 {
     [Theory]
     [InlineData(false, true)]
@@ -19,9 +24,10 @@ public class UnopenedModuleMembersTests : IClassFixture<Vb6FormatFixture>
     public void BrowserUsesTextWhenNoSymbolsAreAvailable(bool running, bool registered)
     {
         var project = new ProjectDefinition(VBProjectType.EXE, "Project1");
+        var format = new StandInFormat();
+        project.Format = format;
         var module = new ModuleDefinition(project, "Module2", ModuleKind.StandardModule);
         module.UpdateCode("Public counter As Long\nSub Bump()\nEnd Sub\nFunction Twice&()\nEnd Function\nProperty Get Value() As Long\nEnd Property\nEnum Choices\nOne\nEnd Enum\nType Record\nvalue As Long\nEnd Type");
-        module.RecordOriginalHeader("Attribute VB_Name = \"Module2\"\r\n");
         project.AddModule(module);
         var projects = Substitute.For<IProjectManager>();
         projects.LoadedProjects.Returns([project]);
@@ -34,7 +40,7 @@ public class UnopenedModuleMembersTests : IClassFixture<Vb6FormatFixture>
         {
             var editing = new LanguageEditing([DocumentLanguage.Vb6])
             {
-                Declarations = new StandInDeclarationReader(module.OriginalHeader + module.Code),
+                Declarations = new StandInDeclarationReader(format.CodePrefix(module) + module.Code),
             };
             languageEditing.Register(editing, new AddinOrigin(RegistrationGrants.BasicProvider, "HexIDE.Basic") { IsComposed = true });
         }

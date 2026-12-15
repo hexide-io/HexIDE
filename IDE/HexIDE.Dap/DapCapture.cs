@@ -18,6 +18,9 @@ public sealed class DapCapture
         ArgumentNullException.ThrowIfNull(log);
         ArgumentException.ThrowIfNullOrWhiteSpace(connectionId);
         (_log, ConnectionId) = (log, connectionId);
+
+        // Before the first frame, so the adapter's initialized event is known as the handshake's (#7115).
+        log.SetProtocol(connectionId, ConversationProtocol.DebugAdapter);
     }
 
     internal void Frame(byte[] bytes, bool sent, JsonElement? parsed = null)

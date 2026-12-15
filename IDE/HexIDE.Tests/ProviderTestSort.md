@@ -77,7 +77,6 @@ A test that reaches the provider only at run time, through the application's com
 | `LspClient/DocumentVersionOnTheWireTests.cs` | split |
 | `LspClient/DocumentWireNameTests.cs` | split |
 | `LspClient/FileOperationWireTests.cs` | split |
-| `LspClient/LineSeparatorPositionTests.cs` | split |
 | `LspClient/LspClientRegistryTests.cs` | split |
 | `LspClient/WorkspaceAndPriorityTests.cs` | split |
 | `LspClient/WorkspaceArtifactProjectTests.cs` | split |
@@ -161,7 +160,6 @@ A test that reaches the provider only at run time, through the application's com
 | `TestRunners.cs` | split |
 | `ViewModels/ActiveXEventStubTests.cs` | split |
 | `ViewModels/ArrayElementRenameTests.cs` | split |
-| `ViewModels/CodeEditorUndoTests.cs` | split |
 | `ViewModels/CodeEditorViewModelTests.cs` | split |
 | `ViewModels/CodeWindowHoldsTheFileTests.cs` | split |
 | `ViewModels/ComponentClassNameTests.cs` | split |
@@ -197,4 +195,3 @@ A test that reaches the provider only at run time, through the application's com
 | `ViewModels/ReadOnlySectionProviderTests.cs` | split |
 | `ViewModels/ReferencesViewModelTests.cs` | split |
 | `ViewModels/SelectionReadoutTests.cs` | split |
-| `ViewModels/UnopenedModuleMembersTests.cs` | split |

@@ -52,6 +52,9 @@ public sealed class ConversationLog : IAsyncDisposable
         /// </summary>
         public string? HandshakeId;
 
+        /// <summary>Which protocol this connection speaks, which decides the direction <c>initialized</c> comes from.</summary>
+        public volatile ConversationProtocol Protocol;
+
         /// <summary>Requests sent and not yet answered, keyed by who started them.</summary>
         public Dictionary<(ConversationDirection Origin, string Id), (long Sequence, long StartedAt)> Outstanding { get; } = [];
     }
@@ -206,6 +209,16 @@ public sealed class ConversationLog : IAsyncDisposable
 
     /// <summary>Whether bodies are being retained for a connection.</summary>
     public bool IsArmed(string connectionId) => Of(connectionId).Armed;
+
+    /// <summary>
+    /// Says which protocol a connection speaks. A connection speaks the Language Server Protocol unless told
+    /// otherwise; a debug session's capture says so before its first frame.
+    /// </summary>
+    /// <remarks>
+    /// It decides one thing: which direction an unarmed connection keeps <c>initialized</c> from. The handshake's
+    /// other names are the same in both protocols (#7115).
+    /// </remarks>
+    public void SetProtocol(string connectionId, ConversationProtocol protocol) => Of(connectionId).Protocol = protocol;
 
     /// <summary>
     /// How many frames at the start of an unarmed connection a tap copies, so the handshake among them can
@@ -616,8 +629,10 @@ public sealed class ConversationLog : IAsyncDisposable
     /// <para>
     /// <b>The names are the same in the Language Server Protocol and the Debug Adapter Protocol,</b> which
     /// share this record. Only <c>initialized</c>'s direction differs: a language client sends it, and a debug
-    /// adapter raises it as an event. A debug session's <c>launch</c> and <c>attach</c>, which carry a
-    /// program's path, arguments and environment, are not the handshake.
+    /// adapter raises it as an event. So it is kept only from that side, by the connection's
+    /// <see cref="ConversationProtocol"/>, which <see cref="SetProtocol"/> sets (#7115). A debug session's
+    /// <c>launch</c> and <c>attach</c>, which carry a program's path, arguments and environment, are not the
+    /// handshake.
     /// </para>
     ///
     /// <para>
@@ -642,7 +657,12 @@ public sealed class ConversationLog : IAsyncDisposable
                 return true;
 
             case ConversationEntryKind.Notification:
-                return pending.Method == "initialized";
+                // Only from the side that sends it: the client, or a debug adapter. The Language Server Protocol
+                // defines no server-sent initialized, so one would be content a server chose (#7115).
+                return pending.Method == "initialized"
+                    && pending.Direction == (connection.Protocol == ConversationProtocol.DebugAdapter
+                        ? ConversationDirection.Received
+                        : ConversationDirection.Sent);
 
             default:
                 return false;

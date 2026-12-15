@@ -626,6 +626,38 @@ public class ProtocolInspectorToolViewModelTests : IAsyncDisposable
     }
 
     [Fact]
+    public async Task WhatIsCopiedHasAServersConfiguredValuesReplaced()
+    {
+        // initializationOptions and the client's answer to workspace/configuration come from lsp-servers.json,
+        // where a token can sit, and the text rule finds only paths. The copy replaces each value (#7114).
+        _capture.Arm("vb6", true);
+        void Record(ConversationDirection direction, ConversationEntryKind kind, string? method, string id, string json)
+        {
+            var bytes = System.Text.Encoding.UTF8.GetBytes(json);
+            _capture.Record("vb6", direction, kind, method, id, bytes.Length, bytes);
+        }
+
+        Record(ConversationDirection.Sent, ConversationEntryKind.Request, "initialize", "1",
+            """{"jsonrpc":"2.0","id":1,"method":"initialize","params":{"initializationOptions":{"token":"OPTIONTOKEN"}}}""");
+        Record(ConversationDirection.Received, ConversationEntryKind.Response, null, "1",
+            """{"jsonrpc":"2.0","id":1,"result":{"capabilities":{}}}""");
+        Record(ConversationDirection.Received, ConversationEntryKind.Request, "workspace/configuration", "7",
+            """{"jsonrpc":"2.0","id":7,"method":"workspace/configuration","params":{"items":[{}]}}""");
+        Record(ConversationDirection.Sent, ConversationEntryKind.Response, null, "7",
+            """{"jsonrpc":"2.0","id":7,"result":[{"apiKey":"ANSWERTOKEN"}]}""");
+        await _capture.DrainAsync();
+
+        var vm = Sut();
+        vm.SelectedRow = vm.Rows.Single(r => r.Method == "initialize");
+        vm.SelectedBody.Should().Contain("OPTIONTOKEN", "the live pane is the bytes that crossed the wire");
+        vm.SelectedTrace.Should().NotContain("OPTIONTOKEN").And.Contain("initializationOptions");
+
+        vm.SelectedRow = vm.Rows.Single(r => r.Method == "workspace/configuration");
+        vm.SelectedBody.Should().Contain("ANSWERTOKEN");
+        vm.SelectedTrace.Should().NotContain("ANSWERTOKEN").And.Contain("apiKey");
+    }
+
+    [Fact]
     public async Task ACancelledExportWritesNothingAndSaysNothing()
     {
         PreviewAccepted();
