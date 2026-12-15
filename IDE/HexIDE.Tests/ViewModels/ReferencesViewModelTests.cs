@@ -4,7 +4,6 @@ using HexIDE.Forms.ViewModels;
 using HexIDE.IDE;
 using HexIDE.Localization;
 using HexIDE.Runtime.ProjectElements;
-using HexIDE.Runtime.Serialization;
 
 namespace HexIDE.Tests.ViewModels;
 
@@ -121,28 +120,20 @@ public class ReferencesViewModelTests
         Dialog(project).Title.Should().Be("References - Other.vbp");
     }
 
-    [Vb6Format]
+    // ReferenceSaveTests in HexIDE.Runtime.Tests checks the regrouped save these flags cause.
     [Theory]
     [InlineData(false)]
     [InlineData(true)]
-    public void References_OK_regroups_the_save_but_cancel_keeps_read_order(bool accept)
+    public void OK_marks_the_references_accepted_and_read_but_Cancel_leaves_them_unmarked(bool accept)
     {
-        const string reference = @"Reference=*\G{00020430-0000-0000-C000-000000000046}#2.0#0##OLE Automation";
         var project = Project(new VbReference(OleAutomation.Guid, "2.0", 0, "", "OLE Automation"));
-        project.KnownLineKeys.AddRange(new[] { "Type", "Designer", "Reference", "Name" });
-        project.PreserveItemLine("Designer=Probe.dsr", 1);
-        project.UnknownPreSectionLines.Add((3, "Object=kept"));
         var dialog = Dialog(project);
         dialog.CloseRequested += ok => { if (ok) dialog.Apply(project); };
         (accept ? dialog.OkCommand : dialog.CancelCommand).Execute(null);
 
         project.ReferencesRead.Should().Be(accept);
-        var expected = accept
-            ? new[] { "Type=Exe", reference, "Object=kept", "Designer=Probe.dsr", "Name=\"P\"", "" }
-            : new[] { "Type=Exe", "Designer=Probe.dsr", reference, "Object=kept", "Name=\"P\"", "" };
-        var format = ProjectFormats.Of(project);
-        format.RenderProject(project, @"C:\a\b\P.vbp").Should().Be(string.Join("\r\n", expected));
-        format.RenderProject(project, @"C:\a\b\P.vbp").Should().Be(string.Join("\r\n", expected));
+        project.ReferencesDialogAccepted.Should().Be(accept);
+        project.References.Should().ContainSingle().Which.Guid.Should().Be(OleAutomation.Guid);
     }
 
     [Fact]
