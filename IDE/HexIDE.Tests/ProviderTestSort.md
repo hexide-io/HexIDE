@@ -160,7 +160,6 @@ A test that reaches the provider only at run time, through the application's com
 | `TestRunners.cs` | split |
 | `ViewModels/ActiveXEventStubTests.cs` | split |
 | `ViewModels/ArrayElementRenameTests.cs` | split |
-| `ViewModels/CodeEditorUndoTests.cs` | split |
 | `ViewModels/CodeEditorViewModelTests.cs` | split |
 | `ViewModels/CodeWindowHoldsTheFileTests.cs` | split |
 | `ViewModels/ComponentClassNameTests.cs` | split |
