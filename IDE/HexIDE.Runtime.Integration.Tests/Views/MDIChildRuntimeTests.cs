@@ -1,12 +1,17 @@
 using System;
 using System.Collections.Generic;
+using System.Linq;
+using System.Threading;
+using System.Threading.Tasks;
 using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Headless;
 using Avalonia.Input;
 using Avalonia.Threading;
 using Avalonia.VisualTree;
+using HexIDE.IDE;
 using HexIDE.Runtime.BuiltinControls;
+using HexIDE.Runtime.Debugging;
 using HexIDE.Runtime.Dialogs;
 using HexIDE.Runtime.Interpreter;
 using HexIDE.Runtime.ProjectElements;
@@ -355,15 +360,213 @@ public class MDIChildRuntimeTests
     }
 
     [AvaloniaFact]
-    public void Showing_a_child_of_an_already_loaded_hidden_parent_refuses()
+    public void Loading_a_child_shows_its_loaded_parent_for_the_first_time()
     {
+        // VB6 SP6, native and p-code: oracle PR #7187.
         var run = Run("""
             Load MDIForm1
-            Form1.Show
+            Load Form1
+            Debug.Print "after Load"
+            DoEvents
+            Debug.Print MDIForm1.Visible & "|" & Form1.Visible
             """);
 
-        Refusal(run, "Loading an MDI child with its parent already loaded and hidden");
-        run.Log.Should().Equal("MDIForm1 Initialize", "MDIForm1 Load|False", "Form1 Initialize");
+        Printed(run, "MDIForm1 Initialize", "MDIForm1 Load|False", "Form1 Initialize", "Form1 Load",
+            "MDIForm1 Resize", "Form1 Resize", "after Load", "MDIForm1 Activate", "Form1 Activate", "True|True");
+    }
+
+    [AvaloniaFact]
+    public void Showing_a_child_reshows_its_hidden_parent_without_parent_Resize_or_Activate()
+    {
+        // VB6 SP6, native and p-code: oracle PR #7187.
+        var run = Run("""
+            MDIForm1.Show
+            DoEvents
+            MDIForm1.Hide
+            Form2.Show
+            Debug.Print "after Show"
+            DoEvents
+            Debug.Print MDIForm1.Visible & "|" & Form2.Visible
+            """);
+
+        Printed(run, "MDIForm1 Initialize", "MDIForm1 Load|False", "MDIForm1 Resize", "MDIForm1 Activate",
+            "Form2 Initialize", "Form2 Load", "Form2 Resize", "after Show", "Form2 Activate", "True|True");
+    }
+
+    [AvaloniaFact]
+    public void Saved_AutoShowChildren_False_loads_children_hidden_until_each_is_shown()
+    {
+        // VB6 SP6, native and p-code: oracle PR #7187.
+        var run = Run("""
+            Load Form1
+            Debug.Print Forms.Count & "|" & Forms(0).Name & "|" & Forms(1).Name
+            Debug.Print MDIForm1.Visible & "|" & Form1.Visible & "|" & (MDIForm1.ActiveForm Is Nothing)
+            Debug.Print Form1.Left & "|" & Form1.Top & "|" & Form1.Width & "|" & Form1.Height
+            Form1.Show
+            Debug.Print "after Show"
+            DoEvents
+            Load Form2
+            Debug.Print Form2.Visible & "|" & Form2.Left & "|" & Form2.Top
+            Form2.Visible = True
+            Debug.Print "after Visible"
+            DoEvents
+            """, mdiBlocks: "   AutoShowChildren = 0", childLoadVisible: true);
+
+        Printed(run, "Form1 Initialize", "MDIForm1 Initialize", "MDIForm1 Load|False", "Form1 Load|False",
+            "2|MDIForm1|Form1", "False|False|True", "0|0|3720|2175", "MDIForm1 Resize", "Form1 Resize",
+            "after Show", "MDIForm1 Activate", "Form1 Activate", "Form2 Initialize", "Form2 Load|False",
+            "False|390|390", "Form2 Resize", "after Visible", "Form1 Deactivate", "Form2 Activate");
+    }
+
+    [AvaloniaFact]
+    public void Assigning_AutoShowChildren_affects_future_loads_and_resets_on_reload()
+    {
+        // VB6 SP6, native and p-code: oracle PR #7187. Retain the instance across Unload.
+        var run = Run("""
+            MDIForm1.Show
+            DoEvents
+            MDIForm1.AutoShowChildren = False
+            Load Form1
+            Debug.Print MDIForm1.AutoShowChildren & "|" & Form1.Visible
+            MDIForm1.AutoShowChildren = True
+            Load Form2
+            Debug.Print MDIForm1.AutoShowChildren & "|" & Form1.Visible & "|" & Form2.Visible
+            DoEvents
+            Dim parent As MDIForm1
+            Set parent = MDIForm1
+            Unload parent
+            Load parent
+            Debug.Print parent.AutoShowChildren
+            """, mdiBlocks: "   AutoShowChildren = 0");
+
+        Printed(run, "MDIForm1 Initialize", "MDIForm1 Load|False", "MDIForm1 Resize", "MDIForm1 Activate",
+            "Form1 Initialize", "Form1 Load", "False|False", "Form2 Initialize", "Form2 Load", "Form2 Resize",
+            "True|False|True", "Form2 Activate", "MDIForm1 QueryUnload|1", "Form1 QueryUnload|4",
+            "Form2 QueryUnload|4", "Form1 Unload", "Form2 Unload", "MDIForm1 Unload", "MDIForm1 Load|False", "False");
+    }
+
+    [AvaloniaFact]
+    public void Assigning_AutoShowChildren_False_over_a_saved_True_hides_later_loads()
+    {
+        // VB6 SP6, native and p-code: oracle PR #7187, qd.
+        var run = Run("""
+            MDIForm1.Show
+            DoEvents
+            MDIForm1.AutoShowChildren = False
+            Load Form1
+            Debug.Print MDIForm1.AutoShowChildren & "|" & Form1.Visible & "|" & Form1.Left & "|" & Form1.Top
+            MDIForm1.AutoShowChildren = True
+            Load Form2
+            Debug.Print Form1.Visible & "|" & Form2.Visible & "|" & Form2.Left & "|" & Form2.Top
+            DoEvents
+            """);
+
+        Printed(run, "MDIForm1 Initialize", "MDIForm1 Load|False", "MDIForm1 Resize", "MDIForm1 Activate",
+            "Form1 Initialize", "Form1 Load", "False|False|0|0", "Form2 Initialize", "Form2 Load", "Form2 Resize",
+            "False|True|390|390", "Form2 Activate");
+    }
+
+    [AvaloniaTheory]
+    [InlineData("", false)]
+    [InlineData("   AutoShowChildren = 0", false)]
+    [InlineData("", true)]
+    [InlineData("   AutoShowChildren = 0", true)]
+    public void A_startup_child_uses_Show_and_hits_both_forms_breakpoints(string savedValue, bool ide)
+    {
+        // VB6 SP6, native and p-code: oracle PR #7187. Unload in Activate to let the run end on its own.
+        var project = CreateProject(null, mdiBlocks: savedValue, childLoadVisible: true, childActivate: "Unload MDIForm1");
+        project.StartupForm = project.Forms.Single(form => form.Name == "Form1");
+        var debug = new DebugController();
+        foreach (var form in project.Forms.Take(2))
+        {
+            var line = Array.FindIndex(FormCodeText.WholeFile(form).ReplaceLineEndings("\n").Split('\n'),
+                text => text.Contains($"Debug.Print \"{form.Name} Load", StringComparison.Ordinal)) + 1;
+            line.Should().BeGreaterThan(0);
+            debug.SetBreakpoints(form.Name, [line]);
+        }
+        var breaks = new List<string>();
+        debug.Stopped += stop => breaks.Add(stop.Module);
+
+        var run = RunStartup(project, ide, debug, () =>
+        {
+            breaks.Should().Equal("MDIForm1");
+            debug.Continue();
+            Dispatcher.UIThread.RunJobs();
+            breaks.Should().Equal("MDIForm1", "Form1");
+            debug.Continue();
+        });
+
+        run.Errors.Should().BeEmpty();
+        run.Log.Take(InitialShow.Length).Should().Equal("Form1 Initialize", "MDIForm1 Initialize", "MDIForm1 Load|False",
+            "Form1 Load|False", "MDIForm1 Resize", "Form1 Resize", "MDIForm1 Activate", "Form1 Activate");
+    }
+
+    [AvaloniaFact]
+    public void A_startup_parent_shows_children_from_its_own_Load_with_one_parent_Resize()
+    {
+        // VB6 SP6, native and p-code: oracle PR #7187, qj.
+        var project = CreateProject(null, mdiLoad: """
+                Form1.Show
+                Load Form2
+                """, childActivate: "If Me.Name = \"Form2\" Then Unload MDIForm1", childLoadVisible: true);
+        project.StartupForm = project.Forms[0];
+
+        var run = RunStartup(project, ide: false, new DebugController());
+
+        run.Errors.Should().BeEmpty();
+        run.Log.Take(13).Should().Equal("MDIForm1 Initialize", "MDIForm1 Load|False", "Form1 Initialize",
+            "Form1 Load|False", "MDIForm1 Resize", "Form1 Resize", "Form2 Initialize", "Form2 Load|False", "Form2 Resize",
+            "MDIForm1 Activate", "Form1 Activate", "Form1 Deactivate", "Form2 Activate");
+        run.Log.Count(line => line == "MDIForm1 Resize").Should().Be(1);
+    }
+
+    [AvaloniaFact]
+    public void Showing_the_parent_whose_Load_shows_a_child_raises_its_Resize_once()
+    {
+        // VB6 SP6, native and p-code: oracle PR #7187, qk.
+        var run = Run("""
+            MDIForm1.Show
+            Debug.Print "after Show"
+            DoEvents
+            """, mdiLoad: "Form1.Show");
+
+        Printed(run, "MDIForm1 Initialize", "MDIForm1 Load|False", "Form1 Initialize", "Form1 Load", "MDIForm1 Resize",
+            "Form1 Resize", "after Show", "MDIForm1 Activate", "Form1 Activate");
+    }
+
+    [AvaloniaFact]
+    public void Loading_the_parent_whose_Load_loads_a_child_leaves_the_parent_shown()
+    {
+        // VB6 SP6, native and p-code: oracle PR #7187, qk.
+        var run = Run("""
+            Load MDIForm1
+            Debug.Print "after Load|" & MDIForm1.Visible
+            DoEvents
+            MDIForm1.Show
+            Debug.Print "after Show"
+            DoEvents
+            """, mdiLoad: "Load Form2");
+
+        Printed(run, "MDIForm1 Initialize", "MDIForm1 Load|False", "Form2 Initialize", "Form2 Load", "MDIForm1 Resize",
+            "Form2 Resize", "after Load|True", "MDIForm1 Activate", "Form2 Activate", "after Show");
+    }
+
+    [AvaloniaFact]
+    public void A_startup_parent_leaves_the_child_loaded_in_its_Load_hidden_until_child_Show()
+    {
+        // VB6 SP6, native and p-code: oracle PR #7187.
+        var project = CreateProject(null, mdiBlocks: "   AutoShowChildren = 0",
+            mdiLoad: "Load Form1", mdiActivate: """
+                Debug.Print Form1.Visible
+                Form1.Show
+                """, childActivate: "Unload MDIForm1", childLoadVisible: true);
+        project.StartupForm = project.Forms[0];
+
+        var run = RunStartup(project, ide: false, new DebugController());
+
+        run.Errors.Should().BeEmpty();
+        run.Log.Take(9).Should().Equal("MDIForm1 Initialize", "MDIForm1 Load|False", "Form1 Initialize",
+            "Form1 Load|False", "MDIForm1 Resize", "MDIForm1 Activate", "False", "Form1 Resize", "Form1 Activate");
     }
 
     [AvaloniaFact]
@@ -435,6 +638,56 @@ public class MDIChildRuntimeTests
 
     internal sealed record Result(List<string> Log, List<Exception> Errors);
 
+    private static Result RunStartup(ProjectDefinition project, bool ide, DebugController debug, Action? onBreak = null)
+    {
+        var run = new Result([], []);
+        using var cancel = new CancellationTokenSource();
+        var host = Substitute.For<IProgramHost>();
+        host.NotImplementedYet.Returns("Not implemented yet: {0}");
+        host.StartupFormFailedToLoad(Arg.Any<string>(), Arg.Any<string>()).Returns(call => call.ArgAt<string>(1));
+        using var engine = new InterpreterRunEngine(new RunEngineServices(host,
+            Substitute.For<IProgramDialogWindows>(), () => false, () => false), debug);
+        IEngineRun? engineRun = null;
+        VBDebugConsole.Output += run.Log.Add;
+        VBWindowContext.Faulted += Faulted;
+        try
+        {
+            Task task;
+            if (ide)
+            {
+                var start = engine.Prepare(project);
+                start.Failure.Should().BeNull(start.Failure?.Text);
+                engineRun = start.Run!;
+                task = CheckEngineRun(engineRun);
+            }
+            else
+                task = VBLoader.RunMadeProgram(project, cancel.Token, out _, debug);
+            Dispatcher.UIThread.RunJobs();
+            onBreak?.Invoke();
+            Dispatcher.UIThread.RunJobs();
+            task.IsCompleted.Should().BeTrue("unloading both forms ends the run");
+            task.GetAwaiter().GetResult();
+        }
+        finally
+        {
+            engineRun?.End();
+            debug.Stop();
+            cancel.Cancel();
+            Dispatcher.UIThread.RunJobs();
+            VBWindowContext.Faulted -= Faulted;
+            VBDebugConsole.Output -= run.Log.Add;
+        }
+        return run;
+
+        void Faulted(VBWindowContext _, Exception error) => run.Errors.Add(error);
+
+        static async Task CheckEngineRun(IEngineRun running)
+        {
+            var failure = await running.RunToEndAsync();
+            failure.Should().BeNull(failure?.Text);
+        }
+    }
+
     private sealed class Sink : IDeserializeErrorSink
     {
         public void LogError(string message) => throw new InvalidOperationException(message);
@@ -442,28 +695,11 @@ public class MDIChildRuntimeTests
 
     internal static Result Run(string main, string designerLines = "", double scaling = 1, bool cancelChild = false,
         bool ordinaryForm = false, bool otherClientSize = false, Action<VBFormRuntime>? input = null,
-        Action<VBProgram>? afterInput = null, string mdiBlocks = "", string mdiResize = "", string mdiEvents = "")
+        Action<VBProgram>? afterInput = null, string mdiBlocks = "", string mdiResize = "", string mdiEvents = "",
+        bool childLoadVisible = false, string mdiLoad = "")
     {
-        var project = new ProjectDefinition(VBProjectType.EXE, "P") { StartsAtSubMain = true };
-        AddForm($"""
-            VERSION 5.00
-            Begin VB.MDIForm MDIForm1
-               BackColor = &H8000000C&
-               Caption = "MDIForm1"
-               ClientLeft = 120
-               ClientTop = 465
-               ClientWidth = 4560
-               ClientHeight = 3015
-               StartUpPosition = 3
-            {mdiBlocks}
-            End
-            Attribute VB_Name = "MDIForm1"
-            """, "MDIForm1", "MDIForm");
-        AddChild("Form1", designerLines);
-        AddChild("Form2", "");
-        var module = new ModuleDefinition(project, "Module1", ModuleKind.StandardModule);
-        module.UpdateCode(("Sub Main()\r\n" + main + "\r\nEnd Sub\r\n").ReplaceLineEndings("\r\n"));
-        project.AddModule(module);
+        var project = CreateProject(main, designerLines, cancelChild, ordinaryForm, otherClientSize, mdiBlocks,
+            mdiResize, mdiEvents, mdiLoad: mdiLoad, childLoadVisible: childLoadVisible);
 
         var run = new Result([], []);
         var owner = new Window();
@@ -514,6 +750,37 @@ public class MDIChildRuntimeTests
             VBWindowContext.CompileError -= CompileError;
         }
         return run;
+    }
+
+    private static ProjectDefinition CreateProject(string? main, string designerLines = "", bool cancelChild = false,
+        bool ordinaryForm = false, bool otherClientSize = false, string mdiBlocks = "", string mdiResize = "",
+        string mdiEvents = "", string mdiLoad = "", string mdiActivate = "", string childActivate = "",
+        bool childLoadVisible = false)
+    {
+        var project = new ProjectDefinition(VBProjectType.EXE, "P") { StartsAtSubMain = main is not null };
+        AddForm($"""
+            VERSION 5.00
+            Begin VB.MDIForm MDIForm1
+               BackColor = &H8000000C&
+               Caption = "MDIForm1"
+               ClientLeft = 120
+               ClientTop = 465
+               ClientWidth = 4560
+               ClientHeight = 3015
+               StartUpPosition = 3
+            {mdiBlocks}
+            End
+            Attribute VB_Name = "MDIForm1"
+            """, "MDIForm1", "MDIForm");
+        AddChild("Form1", designerLines);
+        AddChild("Form2", "");
+        if (main is not null)
+        {
+            var module = new ModuleDefinition(project, "Module1", ModuleKind.StandardModule);
+            module.UpdateCode(("Sub Main()\r\n" + main + "\r\nEnd Sub\r\n").ReplaceLineEndings("\r\n"));
+            project.AddModule(module);
+        }
+        return project;
 
         void AddChild(string name, string extra) => AddForm($"""
             VERSION 5.00
@@ -533,16 +800,19 @@ public class MDIChildRuntimeTests
 
         void AddForm(string header, string name, string prefix)
         {
-            var load = prefix == "MDIForm" ? " & \"|\" & Me.Visible" : "";
+            var load = prefix == "MDIForm" || childLoadVisible ? " & \"|\" & Me.Visible" : "";
             var cancel = cancelChild && name == "Form1" ? "Cancel = 1" : "";
             var resize = prefix == "MDIForm" ? mdiResize : "";
             var extraEvents = prefix == "MDIForm" ? mdiEvents : "";
+            var loadBody = prefix == "MDIForm" ? mdiLoad : "";
+            var activateBody = prefix == "MDIForm" ? mdiActivate : childActivate;
             var source = header + "\r\n" + $"""
                 Private Sub {prefix}_Initialize()
                     Debug.Print "{name} Initialize"
                 End Sub
                 Private Sub {prefix}_Load()
                     Debug.Print "{name} Load"{load}
+                    {loadBody}
                 End Sub
                 Private Sub {prefix}_Resize()
                     Debug.Print "{name} Resize"
@@ -550,6 +820,7 @@ public class MDIChildRuntimeTests
                 End Sub
                 Private Sub {prefix}_Activate()
                     Debug.Print "{name} Activate"
+                    {activateBody}
                 End Sub
                 Private Sub {prefix}_Deactivate()
                     Debug.Print "{name} Deactivate"
