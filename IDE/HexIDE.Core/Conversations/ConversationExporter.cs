@@ -312,12 +312,12 @@ public static class ConversationExporter
         writer.WriteNumber("framesTheCaptureCouldNotKeepUpWith", log.QueueDropped);
 
         // Per-row attribution of a missing body is not available yet: the capture knows how many bodies
-        // were evicted and how many were refused for want of arming, but not which of the two happened to
-        // any one envelope. Said here rather than guessed, and it is one of the open questions the design
+        // were evicted and how many were refused for want of room, but not which happened to any one
+        // envelope, and an unarmed frame isn't counted at all. Said here rather than guessed, and it is one of the open questions the design
         // record names.
         writer.WriteString("missingBodyAttribution",
-            "Aggregate only. A line reading no-body was either never armed for or has since been evicted; "
-          + "the counts above say how many of each, not which.");
+            "Aggregate only. A line reading no-body was not armed for, was refused for want of room, or has "
+          + "since been evicted; the counts above say how many were refused and evicted, not which.");
 
         writer.WriteStartArray("envelopes");
         foreach (var (envelope, line, isAnswer) in rows)

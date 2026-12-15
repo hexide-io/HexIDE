@@ -1362,8 +1362,11 @@ record is reachable from automation through `list_lsp_messages` and `get_lsp_mes
 
 Envelopes — direction, method, id, size, outcome, latency — are recorded for every connection
 **always**, without arming anything and without retaining any document content. Bodies are kept only for a
-connection that has been armed, except each connection's opening, which is always kept because a handshake
-cannot be captured after the fact. `--capture-lsp` arms everything before the first connection exists.
+connection that has been armed, except each connection's handshake, which is always kept because it cannot be
+captured after the fact: the `initialize` request, its reply and `initialized`. The handshake names the
+workspace's folders. Nothing else is kept unarmed, not even the `didOpen` of the document whose opening
+started the server, though the tap copies a connection's first few frames before it can tell which of them
+is the handshake (#7066). `--capture-lsp` arms everything before the first connection exists.
 Captured request and notification bodies are stored before their envelopes become visible to readers
 (#4839). Retention limits can still evict or refuse bodies.
 

@@ -350,10 +350,15 @@ public partial class ExpressionExecutor : VB6Visitor<Task<object?>>
 
     public override Task<object?> Visit(IParseTree tree)
     {
+        EnsureExpressionStack(tree);
+        return base.Visit(tree);
+    }
+
+    private static void EnsureExpressionStack(IParseTree tree)
+    {
         // Flat operator chains pass the parser's nesting guard but still recurse through the evaluator.
         if (!System.Runtime.CompilerServices.RuntimeHelpers.TryEnsureSufficientExecutionStack())
             throw new VBRunTimeException(tree as Antlr4.Runtime.ParserRuleContext, VBStandardError.OutOfStackSpace);
-        return base.Visit(tree);
     }
 
     public override async Task<object?> VisitChildren(IRuleNode node)
@@ -539,10 +544,17 @@ public partial class ExpressionExecutor : VB6Visitor<Task<object?>>
         if (!byVal && await TryGetArgElement(valueStmt) is var (elementValue, element))
             return new CallArg(elementValue, null, element);
         unclaimedRead = null;
+        if (!byVal && valueStmt is VB6Parser.VsICSContext ics
+            && ics.implicitCallStmt_InStmt() is { } call && call.iCS_S_MembersCall() is not null)
+        {
+            EnsureExpressionStack(valueStmt);
+            IByRefTarget? target = null;
+            var memberValue = ValueOf(await ResolveImplicitCall(call, reference => target = reference), valueStmt);
+            return new CallArg(memberValue, null, target ?? TryGetArgField(valueStmt));
+        }
         var value = await EvaluateValueFast(valueStmt);
         int? location = byVal ? null : TryGetArgLocation(valueStmt) ?? DeclareUnclaimed(valueStmt);
-        var field = byVal || location is not null ? null : TryGetArgField(valueStmt);
-        return new CallArg(value, location, field);
+        return new CallArg(value, location);
     }
 
     /// <summary>
@@ -990,14 +1002,20 @@ public partial class ExpressionExecutor : VB6Visitor<Task<object?>>
                 return null;
             RefuseMismatchedVariableCharacter(arrayLocation, holder, hint);
         }
-        var index = await ResolveSubscripts(await EvaluateCallArgs(call.argsCall(0)));
+        return await ReadArgElement(holder, array, call.argsCall(0), call);
+    }
+
+    private async Task<(Vb6Value Value, ArrayElementRef Ref)> ReadArgElement(Vb6Value holder, VBArray array,
+        VB6Parser.ArgsCallContext args, Antlr4.Runtime.ParserRuleContext context)
+    {
+        var index = await ResolveSubscripts(await EvaluateCallArgs(args));
         try
         {
             return (ElementAsRead(holder, array, await ReadArrayElement(array, index)), new ArrayElementRef(array, index, holder.HeldAsVariant));
         }
         catch (IndexOutOfRangeException)
         {
-            throw new VBRunTimeException(call, VBStandardError.SubscriptOutOfRange);
+            throw new VBRunTimeException(context, VBStandardError.SubscriptOutOfRange);
         }
     }
 
@@ -1351,7 +1369,8 @@ public partial class ExpressionExecutor : VB6Visitor<Task<object?>>
     // The shared implicit-call resolver: a bare variable / zero-arg function, a namespace-qualified member
     // (`Module1.Foo`, `VBA.Abs`), a UDT field chain (`e.Address.City`), a `.Member` against a With target, or
     // `arr(i)`. Used by both VsICS (expression position) and a direct implicitCallStmt_InStmt (a With target).
-    private async ValueTask<object?> ResolveImplicitCall(VB6Parser.ImplicitCallStmt_InStmtContext ctx)
+    private async ValueTask<object?> ResolveImplicitCall(VB6Parser.ImplicitCallStmt_InStmtContext ctx,
+        Action<IByRefTarget>? captureReference = null)
     {
         if (ctx.iCS_S_VariableOrProcedureCall() is { } varOrProcCall)
         {
@@ -1490,13 +1509,29 @@ public partial class ExpressionExecutor : VB6Visitor<Task<object?>>
             // A leading dot (`.Member`) has no leading part — resolve against the innermost With target.
             Vb6Value variable;
             if (membersCall.iCS_S_VariableOrProcedureCall() is { } varOrProCall)
+            {
+                if (captureReference is not null && (varOrProCall.typeHint() is not null
+                    || varOrProCall.dictionaryCallStmt() is not null
+                    || !TryGetMemberArgSlot(varOrProCall.ambiguousIdentifier().CachedText(), out _)))
+                    captureReference = null;
                 variable = await EvaluateValueFast(varOrProCall);
+            }
             else if (membersCall.iCS_S_ProcedureOrArrayCall() is { } leadProcOrArray)
+            {
+                if (captureReference is not null && (!IsSingleArrayIndex(leadProcOrArray)
+                    || !TryGetMemberArgSlot(leadProcOrArray.ambiguousIdentifier().CachedText(), out var slot)
+                    || !interpreter.ExecutionContext.State.TryRead(slot, out var holder)
+                    || holder.Value is not VBArray { ElementType: var elementType } || elementType != Vb6Value.ValueType.UserDefinedType))
+                    captureReference = null;
                 // `Command1(i).Caption` — the lead is an indexed call (a control-array element or an array); resolve
                 // it to the element value, then read the member off it below.
                 variable = (Vb6Value)(await EvaluateProcedureOrArrayCall(leadProcOrArray))!;
+            }
             else if (membersCall.iCS_S_DictionaryCall() is { } withBangLead)
+            {
+                captureReference = null;
                 variable = await ReadWithFormBang(withBangLead);
+            }
             else
                 variable = withTargets.Count > 0
                     ? withTargets.Peek()
@@ -1505,6 +1540,8 @@ public partial class ExpressionExecutor : VB6Visitor<Task<object?>>
             // Every member in the chain, folded left to right. `a.b.c` is `a`, then `b` on that, then `c` on
             // that — each step a lookup on a value that exists by the time it is needed, which is execution
             // rather than analysis. Object chains used to stop at one dot. (#173)
+            if (captureReference is not null && variable.Value is VbUdt)
+                return await GetUdtField(variable, membersCall.iCS_S_MemberCall(), ctx, captureReference);
             return await ResolveMemberChain(variable, membersCall.iCS_S_MemberCall(), 0, ctx);
         }
         else if (ctx.iCS_S_ProcedureOrArrayCall() is { } procOrArrayCall)
@@ -1528,6 +1565,18 @@ public partial class ExpressionExecutor : VB6Visitor<Task<object?>>
             throw new NotImplementedException($"{ctx} is not supported");
         }
     }
+
+    private bool TryGetMemberArgSlot(string name, out int slot)
+    {
+        var state = interpreter.ExecutionContext.State;
+        return env.TryGetVariableLocation(name, out slot) && !env.ByValParameters.Contains(name)
+            && !env.VariantParameters.Contains(name) && !state.IsParamArray(slot)
+            && !state.IsVariant(slot) && !state.IsConstant(slot) && !state.IsReadOnly(slot);
+    }
+
+    private static bool IsSingleArrayIndex(VB6Parser.ICS_S_ProcedureOrArrayCallContext call) =>
+        call.ambiguousIdentifier() is not null && call.dictionaryCallStmt() is null
+        && ParenGroups(call) is [not null];
 
     private async Task<Vb6Value> ReadBangChain(Vb6Value target, VB6Parser.DictionaryCallStmtContext first,
         VB6Parser.DictionaryCallTailContext? tail)
@@ -1631,10 +1680,14 @@ public partial class ExpressionExecutor : VB6Visitor<Task<object?>>
     // and a Date take no character, so a read of one through any character is VB6's compile error (measured,
     // docs/vb6-fidelity-oracle/a-name-read-with-a-type-character.md).
     private void RefuseMismatchedVariableCharacter(int location, Vb6Value value, VB6Parser.TypeHintContext hint)
+        => RefuseMismatchedStorageCharacter(CharacterTypeOf(location, value), hint);
+
+    private static void RefuseMismatchedStorageCharacter(Vb6Value.ValueType? type, VB6Parser.TypeHintContext hint)
     {
-        if (hint.LONGLONGCHAR() != null && CharacterTypeOf(location, value) != Vb6Value.ValueType.LongLong)
+        if (hint.LONGLONGCHAR() != null && type != Vb6Value.ValueType.LongLong)
             throw new NotImplementedException("A LongLong character on a name of another type is unmeasured (#1548)");
-        RefuseMismatchedVariableCharacter(location, value, BaseTypeMapper.Map(hint));
+        if (type != BaseTypeMapper.Map(hint))
+            throw new VBCompileErrorException(TypeCharacterMismatch);
     }
 
     private void RefuseMismatchedVariableCharacter(int location, Vb6Value value, Vb6Value.ValueType characterType)
@@ -2559,18 +2612,22 @@ public partial class ExpressionExecutor : VB6Visitor<Task<object?>>
 
     // Read a UDT field chain (`e.City`, `e.Address.City`) — navigate owned bags, returning the final field's
     // value (a nested-UDT field returns the live reference; the immediate consumer, a Let/ByVal, deep-copies it).
-    private async Task<Vb6Value> GetUdtField(Vb6Value root, VB6Parser.ICS_S_MemberCallContext[] members, Antlr4.Runtime.ParserRuleContext ctx)
+    private async Task<Vb6Value> GetUdtField(Vb6Value root, VB6Parser.ICS_S_MemberCallContext[] members,
+        Antlr4.Runtime.ParserRuleContext ctx, Action<IByRefTarget>? captureReference = null)
     {
         var current = root;
         foreach (var m in members)
         {
             if (current.Value is not VbUdt && (current.Type == Vb6Value.ValueType.Object || current.Value is VbCollection or ControlFont or Control or PanelPicture))
             {
+                captureReference = null;
                 current = await ResolveMemberIndexed(current, m, ctx);
                 continue;
             }
             if (current.Value is not VbUdt bag)
                 throw new VBRunTimeException(ctx, VBStandardError.TypeMismatch, "Member access on a non-UDT value");
+            if (current.HeldAsVariant)
+                captureReference = null;
             var fieldName = MemberName(m);
             current = await interpreter.Loading((Bag: bag, Name: fieldName, Context: ctx),
                 static s => s.Bag.TryGet(s.Name, out var value) ? value
@@ -2578,6 +2635,21 @@ public partial class ExpressionExecutor : VB6Visitor<Task<object?>>
             if (m.iCS_S_ProcedureOrArrayCall() is { } indexed)
             {
                 var groups = ParenGroups(indexed);
+                // #7037: capture the storage during the read so each subscript is evaluated only once.
+                if (captureReference is not null && !current.HeldAsVariant
+                    && current.Value is VBArray { IsParamArray: false } array
+                    && indexed.ambiguousIdentifier() is not null && indexed.dictionaryCallStmt() is null
+                    && groups is [VB6Parser.ArgsCallContext subscripts])
+                {
+                    if (indexed.typeHint() is { } hint)
+                        RefuseMismatchedStorageCharacter(array.ElementType, hint);
+                    var (value, reference) = await ReadArgElement(current, array, subscripts, ctx);
+                    current = value;
+                    if (m == members[^1])
+                        captureReference(reference);
+                    continue;
+                }
+                captureReference = null;
                 if (MemberArgs(m) is { } first)
                     current = await IndexUdtField(current, await EvaluateCallArgs(first), ctx);
                 // Empty groups have no new measurement here; retain the existing first-group read for them.
@@ -2585,6 +2657,11 @@ public partial class ExpressionExecutor : VB6Visitor<Task<object?>>
                     foreach (var args in groups.Skip(1))
                         current = await IndexUdtField(current, await EvaluateCallArgs(args), ctx);
             }
+            else if (m.iCS_S_VariableOrProcedureCall() is { } field
+                && (field.typeHint() is not null || field.dictionaryCallStmt() is not null))
+                captureReference = null;
+            else if (m == members[^1])
+                captureReference?.Invoke(new UdtFieldRef(bag, fieldName));
         }
         return current;
     }

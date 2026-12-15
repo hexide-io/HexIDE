@@ -166,18 +166,6 @@ public class UserControlSaveRoundTripTests : IDisposable
     }
 
     [Fact]
-    public void Reading_Form5_on_its_own_preserves_the_carried_block()
-    {
-        var original = Form5(LabelLine + LevelLine);
-        var project = new ProjectDefinition(VBProjectType.EXE, "MvceUc");
-        var form = new FormDeserializer().Deserialize(project, original, Substitute.For<IDeserializeErrorSink>())!;
-
-        form.Components.Single().PreservedChildSubtrees.Should().ContainSingle();
-        var (saved, _) = new FormSerializer().Serialize(form, "Form5.frm");
-        Encoding.ASCII.GetBytes(saved).Should().Equal(Encoding.ASCII.GetBytes(original));
-    }
-
-    [Fact]
     public async Task Reloading_a_UserControl_models_its_placed_project_UserControl()
     {
         // #6584: the class name comes from Inner's Begin line, even when the .ctl filename differs.

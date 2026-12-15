@@ -155,6 +155,36 @@ public class UdtRecordFileTests : BaseVBTestFixture, IDisposable
         (await run.Should().ThrowAsync<NotImplementedException>()).Which.Message.Should().EndWith("(#4925)");
     }
 
+    // #7008, oracle rows L3 and L4: Get replaces U2's Integer array field while a call holds an element ByRef.
+    [Theory]
+    [InlineData("Random", 2)]
+    [InlineData("Binary", 17)]
+    public async Task Get_replaces_a_dynamic_Integer_array_field_held_ByRef(string mode, int position)
+    {
+        var path = Path.Combine(dir, "locked-field.dat");
+        await Execute($"""
+            Private w As U2
+            Private Sub ReadRecord(ByRef element As Integer)
+                On Error Resume Next
+                Get #2, 1, w
+                Debug.Print Err.Number & " " & LBound(w.a) & " " & UBound(w.a) & " " & w.a(0) & " " & w.a(1) & " " & Seek(2)
+            End Sub
+            Sub Main()
+                Dim u As U2
+                ReDim u.a(0 To 1)
+                u.a(0) = 11: u.a(1) = 12
+                ReDim w.a(0 To 4)
+                Open "{path}" For {mode} As #2 Len = 32
+                Put #2, 1, u
+                ReadRecord w.a(0)
+                Close #2
+            End Sub
+            Main
+            """);
+
+        AssertDebugLog([$"0 0 1 11 12 {position}"]);
+    }
+
     [Theory]
     [InlineData("Binary", "")]
     [InlineData("Random", "0000")]

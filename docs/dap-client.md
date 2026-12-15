@@ -51,7 +51,7 @@ during writing closes the connection, since the peer may have received only part
 
 The reader accepts LF and CRLF header lines. Only CRLF CRLF ends the header block. Lines other than
 `Content-Length` count toward the header limit and go into the capture as one note per block, with
-their original line endings retained when armed or during the connection's opening. A completed block
+their original line endings retained when armed. A completed block
 still needs a valid `Content-Length`. EOF after only complete skipped lines is an end between frames.
 
 EOF, malformed messages and connection disposal settle pending requests. Disposal fails requests with
@@ -100,7 +100,9 @@ end their records, while late responses remain separately visible. Outbound rows
 attempt, not proof of delivery, and failed writes carry a connection diagnostic.
 
 Retained bodies are the original UTF-8 JSON, including whitespace and extension fields. The shared log's
-opening-frame retention, arming, truncation and budgets apply. Queue overflow drops capture entries and
+arming, truncation and budgets apply. Unarmed, a session keeps only its handshake's bodies: `initialize`, the
+reply and the adapter's `initialized` event. `launch` and `attach`, which carry the program's path, arguments
+and environment, keep only their envelopes, as do events and notes (#7066). Queue overflow drops capture entries and
 increments its loss counter without blocking DAP. Stderr is captured in bounded chunks; process lifecycle
 does not record executable arguments or environment values.
 

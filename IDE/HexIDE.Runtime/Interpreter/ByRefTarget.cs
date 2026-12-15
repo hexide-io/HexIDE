@@ -50,9 +50,17 @@ public sealed record ArrayElementRef(VBArray Array, IReadOnlyList<int> Index, bo
 
     public void Write(Vb6Value value) => Array.SetValue(Index, value);
 
-    public void Lock() => Array.LockCount++;
+    public void Lock()
+    {
+        Array.LockCount++;
+        Array.ByRefLockCount++;
+    }
 
-    public void Unlock() => Array.LockCount--;
+    public void Unlock()
+    {
+        Array.LockCount--;
+        Array.ByRefLockCount--;
+    }
 }
 
 /// <summary>

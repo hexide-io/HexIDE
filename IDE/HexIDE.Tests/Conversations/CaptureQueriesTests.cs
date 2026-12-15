@@ -517,7 +517,9 @@ public class CaptureQueriesTests : IAsyncDisposable
         // connection's reply or ending. Those have no row, and only a row's own sequence was looked for elsewhere (#1313).
         if (bodyKept)
         {
-            await AConversation("vb6"); // the opening is kept whether or not the connection is armed
+            // Armed, so the answer's body is kept: unarmed, only the handshake's is (#7066).
+            _log.Arm("vb6", true);
+            await AConversation("vb6");
         }
         else
         {
