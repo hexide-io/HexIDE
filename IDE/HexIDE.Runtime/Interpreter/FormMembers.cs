@@ -88,7 +88,7 @@ internal static class FormMembers
         if (form.ClassDef.IsMdiForm)
         {
             if (name.Equals("AutoShowChildren", StringComparison.OrdinalIgnoreCase))
-                return new Vb6Value(true);
+                return new Vb6Value(FormRoot.View(window)!.Context.AutoShowChildren);
             if (name.Equals("ActiveForm", StringComparison.OrdinalIgnoreCase))
                 return FormRoot.View(window)?.Context.MdiWorkspace?.ActiveChild?.Context.FormInstance is { } child
                     ? Vb6Value.NewObject(child) : Vb6Value.Nothing;
@@ -162,7 +162,12 @@ internal static class FormMembers
         }
         var window = Owner(form, name);
         if (form.ClassDef.IsMdiForm && name.Equals("AutoShowChildren", StringComparison.OrdinalIgnoreCase))
-            throw MDIFormRunRefusal.AutoShowChildren();
+        {
+            if (value.Type != Vb6Value.ValueType.Boolean)
+                throw MDIFormRunRefusal.AutoShowChildren();
+            FormRoot.View(window)!.Context.AutoShowChildren = (bool)value.Value!;
+            return;
+        }
         if (window is MdiChildFrame child)
         {
             if (IsWindowState(name))

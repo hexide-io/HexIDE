@@ -4331,8 +4331,10 @@ A `VB.MDIForm` SHALL run as a top-level form when it is the startup object or wh
 The interpreter SHALL use `MDIForm_` for its form events and include it in `Forms` while loaded. Its
 outer dimensions SHALL include the sizable form's frame, and its workspace SHALL have a 60-twip inset
 per axis. The default `AutoShowChildren` SHALL read True, and `ActiveForm`
-SHALL read Nothing while it has no active child. Assigning `AutoShowChildren` or loading a file that sets it
-to False SHALL refuse with #5313. [VB6 SP6 measurements, oracle PR #6569](https://github.com/hexide-io/HexIDE/pull/6569).
+SHALL read Nothing while it has no active child. [VB6 SP6 measurements, oracle PR #6569](https://github.com/hexide-io/HexIDE/pull/6569).
+The MDI form SHALL take `AutoShowChildren` from the form file on each load, with a saved `0` reading False.
+Assigning a Boolean changes how later children load. Other conversions SHALL refuse with #5313 pending measurement.
+[VB6 SP6 measurements, oracle PR #7187](https://github.com/hexide-io/HexIDE/pull/7187).
 
 Built-in member lookup SHALL use the measured `_MDIForm` member table for an MDI form. A Form-only
 name in its module SHALL follow ordinary bare-name lookup. [VB6 SP6 member measurements, oracle PR #6626](https://github.com/hexide-io/HexIDE/pull/6626).
@@ -4351,10 +4353,31 @@ name in its module SHALL follow ordinary bare-name lookup. [VB6 SP6 member measu
 
 #### Scenario: Show or load an MDI child
 
-- **WHEN** a statement first loads or shows an MDI child before its MDI parent has loaded
+- **WHEN** a statement first shows an MDI child, or loads one with `AutoShowChildren` True, before its MDI parent has loaded
 - **THEN** the interpreter SHALL run the child's Initialize, the parent's Initialize and hidden Load, then the child's Load
 - **AND** the parent's Resize and the child's Resize run before the statement returns, with each Activate posted in that order
 - **AND** both forms are visible and the parent precedes the child in `Forms`
+
+#### Scenario: Start at an MDI child
+
+- **WHEN** an MDI child is the startup object of a desktop or made program with an MDI parent
+- **THEN** the interpreter SHALL run the same events as an explicit child `Show`, including when `AutoShowChildren` is False and the project has no standard module
+- **AND** the program stays running until no forms remain loaded
+
+#### Scenario: Load a child with AutoShowChildren False
+
+- **WHEN** the program loads a child while `AutoShowChildren` is False
+- **THEN** the child SHALL take its cascade position and load hidden
+- **AND** showing the parent leaves the child hidden until its own `Show` or `Visible = True`
+- **AND** unloading the parent also unloads any hidden children
+
+#### Scenario: Show a child under a hidden parent
+
+- **WHEN** a child becomes visible and its loaded parent is hidden
+- **THEN** the runtime SHALL show the parent before showing the child
+- **AND** a parent already shown since load receives no further Resize or Activate from this transition
+- **AND** when the parent's own Load shows or loads the child, the parent's Resize runs there and every Activate waits
+  until that Load returns, with no second parent Resize when the parent is shown after it
 
 #### Scenario: Cascade children in a 4500 by 2955 twip workspace
 

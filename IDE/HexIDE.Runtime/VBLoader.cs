@@ -48,7 +48,11 @@ public class VBLoader
         VBWindowContext? windowContext = null)
     {
         if (windowContext is not null)
+        {
             windowContext.FormDefinition = element;
+            if (MDIFormRootClass.IsRoot(element.RootVBTypeName))
+                windowContext.AutoShowChildren = FormComponentOf(element).GetPropertyOrDefault(MDIFormRootClass.AutoShowChildren);
+        }
         var runtimeBlocks = element.Components.Where(c => c.BaseClass is FormComponentClass)
             .SelectMany(c => c.PreservedChildSubtrees)
             .Select(block => (block.Text, Component: (Components.InBox.ToolbarComponentClass.ReadForRuntime(block.Text)
@@ -454,9 +458,9 @@ public class VBLoader
         if (form?.FormWindow is Control menuHost)
             VBMenuBar.Initialize(menuHost, menu, insideClient: mdi);
 
-        if (mdiWindow is not null && windowContext is not null)
+        if (mdiWindow is VBFormRuntime parentWindow && windowContext is not null)
         {
-            var workspace = windowContext.MdiWorkspace = new MdiWorkspace();
+            var workspace = windowContext.MdiWorkspace = new MdiWorkspace(parentWindow);
             AttachedEvents.AttachFormMouse(workspace, windowContext);
             canvas.UseLayoutRounding = false;
             canvas.Children.Insert(0, workspace.Viewport);
@@ -556,8 +560,6 @@ public class VBLoader
         if (!MDIFormRootClass.IsRoot(definition.RootVBTypeName))
             return;
         var root = FormComponentOf(definition);
-        if (root.GetPropertyOrDefault(MDIFormRootClass.UnsupportedAutoShowChildren))
-            throw MDIFormRunRefusal.AutoShowChildren();
         MdiFormLayout.CheckControls(definition, root);
     }
 
@@ -1397,7 +1399,7 @@ public class VBLoader
     /// A project with no startup object, a missing or ambiguous Main, and a syntax error in any module throw before
     /// anything runs.
     /// </summary>
-    /// <param name="startupWindow">The startup form's window, or null for a program that starts at Sub Main.</param>
+    /// <param name="startupWindow">The startup form's own window, or null for Sub Main or a child hosted by an MDI form.</param>
     public static Task RunMadeProgram(ProjectDefinition project, CancellationToken token, out VBFormRuntime? startupWindow,
         Debugging.IDebugGate? debugController = null) =>
         RunMadeProgram(project, token, out startupWindow, debugController, commandLine: null, waitForForms: true);
@@ -1405,10 +1407,11 @@ public class VBLoader
     internal static Task RunMadeProgram(ProjectDefinition project, CancellationToken token, out VBFormRuntime? startupWindow,
         Debugging.IDebugGate? debugController, string? commandLine, bool waitForForms)
     {
-        if (!project.StartsAtSubMain)
+        var form = project.StartsAtSubMain ? null
+            : project.StartupForm ?? throw new VBCompileErrorException(BasicInterpreter.NoStartupObject);
+        if (form is not null && !AvaloniaInterop.MenuMembers.IsMdiChild(form))
         {
             startupWindow = null;
-            var form = project.StartupForm ?? throw new VBCompileErrorException(BasicInterpreter.NoStartupObject);
             var run = RunForm(form, token, out var window, debugController, win64OnlySetOnWindows: false, host: null, commandLine);
             startupWindow = window;
             return run;
@@ -1417,11 +1420,22 @@ public class VBLoader
         // closed when the run ends so a box still open goes with it, as one over a form does.
         startupWindow = null;
         var owner = new Window();
-        var program = new VBProgram(project, new VBWindowContext(new StandaloneStandardLib(owner, "")), debugController, OpenWindow);
-        if (commandLine is not null)
-            program.Interpreter.BuiltIns.CommandLine = commandLine;
-        program.Interpreter.FindStartupSubMain();
-        return RunThenClose(RunSubMain(program, token, waitForForms), owner);
+        try
+        {
+            var context = new VBWindowContext(new StandaloneStandardLib(owner, ""));
+            var program = form is null ? new VBProgram(project, context, debugController, OpenWindow)
+                : VBProgram.ForStartupChild(project, form, context, debugController);
+            if (commandLine is not null)
+                program.Interpreter.BuiltIns.CommandLine = commandLine;
+            if (form is null)
+                program.Interpreter.FindStartupSubMain();
+            return RunThenClose(RunProgramEntry(program, token, waitForForms), owner);
+        }
+        catch
+        {
+            owner.Close();
+            throw;
+        }
 
         static async Task RunThenClose(Task run, Window owner)
         {
@@ -1448,9 +1462,9 @@ public class VBLoader
     /// it left has gone.
     /// </summary>
     public static Task RunSubMain(VBProgram program, CancellationToken token) =>
-        RunSubMain(program, token, waitForForms: true);
+        RunProgramEntry(program, token);
 
-    private static async Task RunSubMain(VBProgram program, CancellationToken token, bool waitForForms)
+    internal static async Task RunProgramEntry(VBProgram program, CancellationToken token, bool waitForForms = true)
     {
         await using var registration = token.Register(program.Abandon);
         try

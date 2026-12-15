@@ -9,6 +9,7 @@ using Avalonia.Threading;
 using HexIDE.Addins;
 using HexIDE.IDE;
 using HexIDE.Runtime;
+using HexIDE.Runtime.AvaloniaInterop;
 using HexIDE.Runtime.Debugging;
 using HexIDE.Runtime.Dialogs;
 using HexIDE.Runtime.BuiltinControls;
@@ -188,7 +189,12 @@ public sealed class InterpreterRunEngine : IRunEngine, IDesignerRunEngine, IDisp
     {
         // Every distribution gives the user's program the same neutral window icon (#4187).
         VBLoader.DefaultFormIcon = new WindowIcon(AssetLoader.Open(new Uri("avares://HexIDE.Runtime/form.ico")));
-        return project.StartsAtSubMain ? PrepareSubMain(project) : PrepareForm(project.StartupForm!);
+        if (project.StartsAtSubMain)
+            return PrepareProjectEntry(project, child: null);
+        var form = project.StartupForm!;
+        return !services.SingleView && MenuMembers.IsMdiChild(form)
+            ? PrepareProjectEntry(project, form)
+            : PrepareForm(form);
     }
 
     private RunStart PrepareForm(FormDefinition form)
@@ -253,7 +259,7 @@ public sealed class InterpreterRunEngine : IRunEngine, IDesignerRunEngine, IDisp
     /// runtime uses.
     /// </para>
     /// </remarks>
-    private RunStart PrepareSubMain(ProjectDefinition project)
+    private RunStart PrepareProjectEntry(ProjectDefinition project, FormDefinition? child)
     {
         var tokenSource = new CancellationTokenSource();
         var watch = new RunWatch(debugController, tokenSource);
@@ -264,17 +270,20 @@ public sealed class InterpreterRunEngine : IRunEngine, IDesignerRunEngine, IDisp
             // naming its module, and for a declaration it cannot take. It is a start that never became a run, and is
             // reported the way the form path reports one (#590).
             var context = new VBWindowContext(new MDIStandaloneStandardLib(services));
-            program = new VBProgram(project, context, debugController,
-                services.SingleView ? OpenInBrowser : VBLoader.OpenWindow, services.RDCoreWin64OnlySetOnWindows, Host);
+            program = child is null
+                ? new VBProgram(project, context, debugController, services.SingleView ? OpenInBrowser : VBLoader.OpenWindow,
+                    services.RDCoreWin64OnlySetOnWindows, Host)
+                : VBProgram.ForStartupChild(project, child, context, debugController, services.RDCoreWin64OnlySetOnWindows, Host);
             // A missing or ambiguous Main is found here, before anything runs, so it too is a start that never became a
             // run. It used to be raised as the run began, and arrived as a run that ended, which run_project answered as
             // a success (#759).
-            program.Interpreter.FindStartupSubMain();
+            if (child is null)
+                program.Interpreter.FindStartupSubMain();
         }
         catch (Exception e)
         {
             watch.Dispose();
-            return RunStart.Failed(FailureOf(DescribeFailedStart(e, formName: null), e));
+            return RunStart.Failed(FailureOf(DescribeFailedStart(e, child?.Name), e));
         }
 
         return RunStart.Started(new Run(ToEnd, () =>
@@ -289,7 +298,7 @@ public sealed class InterpreterRunEngine : IRunEngine, IDesignerRunEngine, IDisp
             try
             {
                 // End in Sub Main unwinds it, and RunStartupSubMain takes that as a clean stop (#775).
-                await VBLoader.RunSubMain(program, tokenSource.Token);
+                await VBLoader.RunProgramEntry(program, tokenSource.Token);
             }
             catch (Exception e) when (e is not (OperationCanceledException or ImmediateEvalException))
             {
@@ -299,7 +308,7 @@ public sealed class InterpreterRunEngine : IRunEngine, IDesignerRunEngine, IDisp
                 // an event procedure while paused, as at the form boundary (VBWindowContext): that is its answer to what
                 // was typed, not a fault in the run.
                 if (e is not (VBCompileErrorException or VBRunTimeException))
-                    Serilog.Log.Error(e, "Sub Main stopped on a fault");
+                    Serilog.Log.Error(e, "{StartupObject} stopped on a fault", child?.Name ?? "Sub Main");
                 failure = FailureOf(Describe(e), e);
             }
             finally
