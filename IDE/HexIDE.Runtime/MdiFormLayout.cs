@@ -16,6 +16,10 @@ namespace HexIDE.Runtime;
 internal sealed class MdiFormLayout(Window window, Menu menu, MdiWorkspace workspace,
     IReadOnlyList<(VBPictureBox Control, VBAlign Edge)> pictures)
 {
+    // #7168 measured edge order for Show and form resizes. The assignment checks still use reversed file order.
+    private readonly VBPictureBox[] picturesByEdge = pictures.OrderBy(picture => picture.Edge)
+        .Select(picture => picture.Control).ToArray();
+
     // VB6 SP6, native and p-code: docs/vb6-fidelity-oracle/an-mdi-form-with-a-menu-and-aligned-pictureboxes.md.
     internal static void CheckControls(FormDefinition definition, ComponentInstance root)
     {
@@ -26,7 +30,6 @@ internal sealed class MdiFormLayout(Window window, Menu menu, MdiWorkspace works
             throw MDIFormRunRefusal.For("MDIForm (ScrollBars = False)");
 
         var edges = new HashSet<VBAlign>();
-        var previousIndex = int.MaxValue;
         foreach (var component in definition.Components)
         {
             foreach (var block in component.PreservedChildSubtrees)
@@ -61,10 +64,6 @@ internal sealed class MdiFormLayout(Window window, Menu menu, MdiWorkspace works
                 throw MDIFormRunRefusal.For("MDIForm (two aligned controls on one edge)");
             if (!component.GetPropertyOrDefault(VBProperties.VisibleProperty))
                 throw MDIFormRunRefusal.For("MDIForm (control hidden at load)");
-            var tabIndex = component.GetPropertyOrDefault(VBProperties.TabIndexProperty);
-            if (tabIndex >= previousIndex)
-                throw MDIFormRunRefusal.For("MDIForm (TabIndex and file order differ)");
-            previousIndex = tabIndex;
         }
     }
 
@@ -74,10 +73,11 @@ internal sealed class MdiFormLayout(Window window, Menu menu, MdiWorkspace works
     internal VBPictureBox[] ResizeClient(bool preserveScrollBars = false)
     {
         var plan = Plan(resizeHidden: true);
-        return Apply(plan, preserveScrollBars);
+        var resized = Apply(plan, preserveScrollBars);
+        return picturesByEdge.Where(resized.Contains).ToArray();
     }
 
-    internal void RaiseInitialResize() => RaiseResize(pictures.Select(picture => picture.Control));
+    internal void RaiseInitialResize() => RaiseResize(picturesByEdge);
 
     internal static void RaiseResize(IEnumerable<VBPictureBox> controls)
     {

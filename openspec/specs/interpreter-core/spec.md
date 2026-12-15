@@ -4430,7 +4430,7 @@ bottom and left edge, plus Timer, CommonDialog and ImageList.
 
 #### Scenario: Refuse an unmeasured MDI configuration
 
-- **WHEN** the saved MDI form uses another control or alignment, multiple controls on an edge, an aligned control hidden at load, disabled scroll bars, `WindowList = True`, or a TabIndex order that disagrees with reversed form-file order
+- **WHEN** the saved MDI form uses another control or alignment, multiple controls on an edge, an aligned control hidden at load, disabled scroll bars, or `WindowList = True`
 - **THEN** the runtime SHALL refuse before Initialize and name the unsupported configuration and #5313
 
 #### Scenario: Show the measured MDI form with its menu and aligned controls
@@ -4438,12 +4438,19 @@ bottom and left edge, plus Timer, CommonDialog and ImageList.
 - **WHEN** the program shows the 4560 by 3015 twip client with a File menu, 600-twip top, 300-twip bottom and 900-twip left PictureBox
 - **THEN** the MDI form SHALL read 4800 by 3600 twips outside and 3600 by 1755 twips of workspace
 - **AND** the top and bottom controls span the client width and the left control fills the height between them
-- **AND** the MDI form's Resize runs first, then each aligned control's Resize in TabIndex order
+- **AND** the MDI form's Resize runs first, then each aligned control's Resize in top, bottom, left order, as measured in
+  [#7168](https://github.com/hexide-io/HexIDE/issues/7168) and the
+  [VB6 SP6 Resize order probe](../../../docs/vb6-fidelity-oracle/an-mdi-form-with-a-menu-and-aligned-pictureboxes.md#the-resize-order-scrollbars-false-a-toolbar-and-a-statusbar-2026-12-15-5313-7168)
 - **AND** the first two child frames cascade at (0, 0) and (390, 390), each 3210 by 1365 twips
+
+#### Scenario: Resize the MDI form's client area
+
+- **WHEN** the program resizes the loaded MDI form's client area or the window system resizes it after its first Show
+- **THEN** the MDI form's Resize SHALL run first, then each aligned PictureBox whose dimensions changed SHALL raise Resize in top, bottom, left order
 
 #### Scenario: Resize the aligned controls and workspace
 
-- **WHEN** a top PictureBox's Height changes and only that control and a later-TabIndex left PictureBox change size
+- **WHEN** a top PictureBox's Height changes, only that control and the left PictureBox change size, and the left box precedes the top box in the saved form
 - **THEN** the runtime SHALL raise Resize on the left PictureBox first and the top PictureBox second
 - **AND** other PictureBox Width and Height assignments SHALL refuse naming #5313
 - **AND** changing visibility keeps the hidden control's geometry and raises Resize only on controls whose size changes, refusing if several would resize

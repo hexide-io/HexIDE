@@ -7,6 +7,7 @@ using HexIDE.Runtime.AvaloniaInterop;
 using HexIDE.Runtime.BuiltinControls;
 using HexIDE.Runtime.BuiltinTypes;
 using HexIDE.Runtime.Components;
+using HexIDE.Runtime.Interpreter;
 
 namespace HexIDE.Runtime;
 
@@ -14,7 +15,6 @@ namespace HexIDE.Runtime;
 internal sealed class FormPictureBoxLayout(Window window, Menu menu, (VBPictureBox Control, VBAlign Edge)[] pictures)
 {
     private bool raisedInitialResize;
-    private bool shown;
 
     internal static FormPictureBoxLayout? Create(Window window, Menu menu, Canvas canvas,
         IReadOnlyDictionary<ComponentInstance, Control> placed, IReadOnlyList<string> carriedBlocks)
@@ -53,16 +53,25 @@ internal sealed class FormPictureBoxLayout(Window window, Menu menu, (VBPictureB
         RuntimePaint.Form(control)?.Context.PictureBoxLayout;
 
     // Apply the saved client's layout at load. The first event pass is at Show or a size assignment from VB.
+    // A Visible assignment can also start that pass (#7168).
     internal void PlaceAtLoad() => ResizeClient(raiseEvents: false);
 
     internal void Shown()
     {
-        shown = true;
         if (!raisedInitialResize)
             ResizeClient(raiseEvents: true);
     }
 
     internal void ResizeClient(bool raiseEvents) => Layout(raiseEvents);
+
+    internal PropertyClass? ThicknessProperty(VBPictureBox control)
+    {
+        var index = Array.FindIndex(pictures, picture => picture.Control == control);
+        return index < 0 ? null : ThicknessProperty(pictures[index].Edge);
+    }
+
+    private static PropertyClass ThicknessProperty(VBAlign edge) =>
+        edge == VBAlign.vbAlignLeft ? VBProperties.WidthProperty : VBProperties.HeightProperty;
 
     internal bool TryAssign(VBPictureBox control, PropertyClass property, object? value)
     {
@@ -73,16 +82,24 @@ internal sealed class FormPictureBoxLayout(Window window, Menu menu, (VBPictureB
         if (property == VBProperties.VisibleProperty)
         {
             VBVisibility.Set(control, (bool)value!);
-            Layout(shown || window.IsVisible, index);
+            Layout(raiseEvents: true, index);
             return true;
         }
 
-        var thickness = pictures[index].Edge == VBAlign.vbAlignLeft ? VBProperties.WidthProperty : VBProperties.HeightProperty;
-        if (property != thickness)
-            return false;
+        var edge = pictures[index].Edge;
+        if (property == ThicknessProperty(edge))
+        {
+            Layout(raiseEvents: true, index, (double)value!);
+            return true;
+        }
 
-        Layout(raiseEvents: true, index, (double)value!);
-        return true;
+        // #7168 measured error 387 along the edge and ignored position changes across it.
+        var left = edge == VBAlign.vbAlignLeft;
+        if (property == (left ? VBProperties.HeightProperty : VBProperties.WidthProperty)
+            || property == (left ? VBProperties.TopProperty : VBProperties.LeftProperty))
+            throw new VBRunTimeException(new VBStandardError(387, $"'{property.Name}' property can't be set on this control"));
+
+        return property == (left ? VBProperties.LeftProperty : VBProperties.TopProperty);
     }
 
     private void Layout(bool raiseEvents, int assigned = -1, double? thickness = null)

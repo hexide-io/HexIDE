@@ -246,9 +246,21 @@ public static class AvaloniaMethodsInteroperability
         for (var i = 2; i < args.Count; i++)
             if (AvaloniaInteroperability.ConvertForAssignment(MoveOrder[i], args[i]) is double size && size < 0)
                 throw new VBRunTimeException(VBStandardError.InvalidProcedureCall);
+        // #7168: an aligned PictureBox on an ordinary form takes only the thickness supplied to Move.
+        var thickness = c is VBPictureBox picture ? FormPictureBoxLayout.Of(picture)?.ThicknessProperty(picture) : null;
         for (var i = 0; i < args.Count; i++)
-            if (!AvaloniaInteroperability.TrySet(c, MoveOrder[i], args[i]))
+        {
+            var property = MoveOrder[i];
+            if (thickness is not null && property != thickness)
+            {
+                // Keep the coordinate validation for arguments whose invalid values were not measured.
+                if (AvaloniaInteroperability.ConvertForAssignment(property, args[i]) is double position)
+                    ControlPositions.ToPixels(c, property, position);
+                continue;
+            }
+            if (!AvaloniaInteroperability.TrySet(c, property, args[i]))
                 throw new NotImplementedException($"The Move method is not implemented for {VBProps.GetName(c) ?? c.GetType().Name}");
+        }
         return Vb6Value.Nothing;
     }
 
