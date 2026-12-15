@@ -2298,9 +2298,14 @@ public partial class BasicInterpreter : IAntlrErrorListener<IToken>, IAntlrError
         if (await CallBuiltIn(name, flat, currentModule.PrePass.OptionCompareText) is { } result)
             return result.Value is LibraryObject && callerFrames is not null ? AdoptNewTemp(result, callerFrames) : result;
         if (!ignoreMissing)
-            throw new VBSubOrFunctionNotDefinedException(name);
+            throw UnqualifiedProcedureNotFound(name);
         return null;
     }
+
+    internal Exception UnqualifiedProcedureNotFound(string name) =>
+        ReferencesOtherLibraries && !VbIntrinsicNames.IsIntrinsic(name)
+            ? new NotImplementedException($"{name} isn't defined in the project; it may come from a referenced library HexIDE can't read (#7120)")
+            : new VBSubOrFunctionNotDefinedException(name);
 
     /// <summary>Run a procedure a bare name resolved to. One that a class or form owns, a sibling named from inside it, is
     /// implicit Me, so it runs on the CURRENT instance, the caller's <c>Me</c>, not on a clone of the class template.</summary>
@@ -2333,13 +2338,16 @@ public partial class BasicInterpreter : IAntlrErrorListener<IToken>, IAntlrError
     {
         if (proc.DeclareLibrary is { } library)
         {
-            if (!proc.HasMissingDeclareLibrary)
-                throw new VBSubOrFunctionNotDefinedException(proc.Name);
             // An Alias names the entry point, which a missing library never reaches: vb6.exe raises the same 53 with one
             // (measured, native and p-code, #4820). Named arguments are placed and evaluated before error 53 (#4869).
             if (NamedArguments.Any(args))
                 await ArrangeProcedureArguments(proc, args);
             // ResolveCallArgs has already evaluated positional arguments, retaining their ByRef targets (#4820).
+            if (!proc.HasMissingDeclareLibrary)
+            {
+                var name = proc.DeclareAlias is { } alias ? $"{proc.Name} (Alias {alias})" : proc.Name;
+                throw new NotImplementedException($"Calling {name} in {library} isn't implemented yet: HexIDE doesn't call native code (#6383)");
+            }
             throw new VBRunTimeException(new VBStandardError(VBStandardError.FileNotFound.ErrNo,
                 "File not found: " + library));
         }
@@ -2646,16 +2654,13 @@ public partial class BasicInterpreter : IAntlrErrorListener<IToken>, IAntlrError
     // A module's procedure by name, or the Get of its property. A module's own properties are its names whatever its kind,
     // so a class's or form's own wins over a standard module's Public one; another module's are reached only in a standard
     // module (measured, #977).
-    internal static bool TryGetModuleProcedure(ModuleInfo module, string name, out ProcedureInfo procedure, bool own,
-        bool includeParameterlessDeclares)
+    internal static bool TryGetModuleProcedure(ModuleInfo module, string name, out ProcedureInfo procedure, bool own)
     {
         if (module.PrePass.Procedures.TryGetValue(name, out procedure!))
             return true;
         // A parameterless Declare Function claims its name in an expression, with or without () (#6601).
         // RunProcedure still decides whether the call can run.
-        if (module.PrePass.Declares.TryGetValue(name, out procedure!)
-            && (procedure.HasMissingDeclareLibrary
-                || includeParameterlessDeclares && procedure.IsFunction && procedure.Parameters.Count == 0))
+        if (module.PrePass.Declares.TryGetValue(name, out procedure!))
             return true;
         if ((own || module.Kind == InterpreterModuleKind.Standard)
             && module.PrePass.Properties.TryGetValue(name, out var property) && property.Get is { } getter)
@@ -2679,12 +2684,8 @@ public partial class BasicInterpreter : IAntlrErrorListener<IToken>, IAntlrError
     /// raise "Ambiguous name detected" (VB6 catches this at compile time; being CST-only we surface it at the
     /// call). Returns false when no user procedure matches, so the caller falls through to builtins.</summary>
     public bool TryResolveProcedure(string name, ModuleInfo currentModule, out ModuleInfo owner, out ProcedureInfo proc)
-        => TryResolveProcedure(name, currentModule, out owner, out proc, includeParameterlessDeclares: false);
-
-    internal bool TryResolveProcedure(string name, ModuleInfo currentModule, out ModuleInfo owner, out ProcedureInfo proc,
-        bool includeParameterlessDeclares)
     {
-        if (TryGetModuleProcedure(currentModule, name, out proc!, own: true, includeParameterlessDeclares))
+        if (TryGetModuleProcedure(currentModule, name, out proc!, own: true))
         {
             owner = currentModule;
             return true;
@@ -2698,7 +2699,7 @@ public partial class BasicInterpreter : IAntlrErrorListener<IToken>, IAntlrError
         {
             if (ReferenceEquals(m, currentModule) || m.Kind != InterpreterModuleKind.Standard)
                 continue;
-            if (TryGetModuleProcedure(m, name, out var p, own: false, includeParameterlessDeclares) && !p.IsPrivate)
+            if (TryGetModuleProcedure(m, name, out var p, own: false) && !p.IsPrivate)
             {
                 if (found != null)
                     throw new VBCompileErrorException("Ambiguous name detected: " + name);
