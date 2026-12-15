@@ -906,3 +906,50 @@ that changes the order inside this bag doesn't change what VB6 loads. The next V
 
 - **Another control's bag,** such as a ListView's `ColumnHeaders` or a StatusBar's `Panels`. This is one control.
 - **A bag whose `NumButtons` disagrees with its blocks,** or one with a block missing.
+
+### A button-less bar's height at load: its saved Height and its ButtonHeight (2026-12-15, #7191, `/make`, native and p-code, SP6)
+
+**The question.** Two button-less bars aligned at the top have been measured, and each read a height equal both to its
+saved `Height` and to its saved `ButtonHeight` plus 90 twips. The bar in [Defaults](#defaults) was 660 with
+`ButtonHeight = 1005` HIMETRIC (570 twips), and oracle PR #7187's MDI form (qf) had one at 420 with `582` (330 twips).
+When the two disagree, which one sets the height?
+
+**The probe.** qm, built as oracle PR #7187's MDI projects were: VB6 SP6 (VB6.EXE 6.00.9782), `/make`, native code and
+p-code, each EXE run on the guest's console, Windows 10 at 96 dpi. Its MDI form has no menu and two MSCOMCTL Toolbars,
+neither with buttons, each saved with `ButtonWidth = 609` and `Appearance = 1`:
+- **Toolbar1,** `Align = 1`, saved `Height = 420` and `ButtonHeight = 1005` (570 twips);
+- **Toolbar2,** `Align = 2`, saved at Top 2115, `Height = 900` and `ButtonHeight = 582` (330 twips).
+
+`Sub Main` showed the MDI form, then after a `DoEvents` read each bar's place and size, its `ButtonHeight` and
+`Buttons.Count`.
+
+**Logged, native and p-code alike,** apart from the MDI form's place on the desktop:
+
+| | Toolbar1 | Toolbar2 |
+|---|---|---|
+| Saved `Height`, and `ButtonHeight` + 90 | 420 and 660 | 900 and 420 |
+| **`Height` read** | **660** | **900** |
+| `Left`, `Top`, `Width` | 0, 0, 4560 | 0, 2115, 4560 |
+| `ButtonHeight` | 569.7643 | 329.9533 |
+| `Buttons.Count` | 0 | 0 |
+
+The MDI form's Resize, during `Show`, gave `ScaleWidth` 4500 and `ScaleHeight` 1395, which is 3015 − 660 − 900 − 60.
+Every `Err.Number` was 0.
+
+**What the rows show.**
+- **Neither saved value alone set the height.** Toolbar1 grew past its saved 420 to its `ButtonHeight` + 90.
+  Toolbar2 kept its saved 900, above its `ButtonHeight` + 90.
+- **The larger of the two fits all four bars:** these two, which tell the candidates apart, and the two earlier ones,
+  where they were equal. That's a rule fitted to four bars, all of `Style` 0 and aligned at the top or bottom.
+- **The MDI form's area lost each bar's height as read,** not as saved.
+
+**Not measured:**
+- a bar with buttons and a saved `Height` above their row;
+- a flat (`Style = 1`) bar, an unaligned bar, or one aligned left or right;
+- a bar on an ordinary form whose two values disagree.
+
+**HexIDE, on main at `6348dfd4d` (2026-12-15).** An MDI form with a Toolbar refuses before Initialize
+(`IDE/HexIDE.Runtime/MdiFormLayout.cs:35-42`). On an ordinary form, a button-less bar's `Height` reads its last
+height, 660 until it has buttons (`IDE/HexIDE.Runtime/BuiltinControls/VBToolbar.cs:428`, `:336-337`). The bar's own
+height is set from that only once it has had buttons (`:233-237`), and the saved `ButtonHeight` isn't read
+(`IDE/HexIDE.Runtime/Components/InBox/ToolbarComponentClass.cs:82-83`). No HexIDE test reads these two bars yet.
