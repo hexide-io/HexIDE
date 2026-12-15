@@ -256,6 +256,10 @@ Each row changed nothing and raised no event, unless it says otherwise.
 | `Move 0, 0, 4560, 900` | top | 0, and **laid out as `Height = 900` would be:** Picture3 and Picture1, the left and right boxes, each 1815 high, then Picture2, 4560 by 900 |
 | `Move 0, 600, 1500` | left | 0, and laid out as `Width = 1500` would be: Picture3, 1500 by 1815 |
 
+A later run read each 387's `Err.Description` on FormB: "'Width' property can't be set on this control" for the top
+box's Width, and the same with 'Left', 'Height' and 'Top' for the top box's Left, the left box's Height and the right
+box's Top. `Err.Source` was the project's name. Native and p-code read the same.
+
 **`Align` set at run time.** `FormA.Picture2.Align = 1` made the bottom box a top box, with no error and no event. It
 went inside the top box already there, at 0, 600, 4560 by 300. The left box moved to 0, 900, still 2115 high. A later
 `FormA.Height = FormA.Height + 600` raised A Resize, then Picture3, 900 by 2715.
