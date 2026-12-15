@@ -60,14 +60,79 @@ or controls, and its child.
 
 **Not measured:**
 - `Align = 4` (right);
-- a Toolbar or StatusBar, which align through the same property but weren't run;
-- two controls on one edge;
-- a control hidden at load;
-- `ScrollBars = False`;
+- several PictureBoxes on one edge;
 - setting a left control's Width;
-- whether `TabIndex` or file order decides the Resize order;
 - a screenshot of the scroll bars.
+
+The Resize order, `ScrollBars = False`, a Toolbar and a StatusBar beside the boxes, and a control hidden at load are
+measured [below](#the-resize-order-scrollbars-false-a-toolbar-and-a-statusbar-2026-12-15-5313-7168).
 
 **HexIDE, on main at `b2c408b2d` (2026-12-14).** An MDI form with any control or menu refuses before Initialize: "An MDI
 form's controls and menus are not implemented (#5313)" (`IDE/HexIDE.Runtime/VBLoader.cs:529-533`). #5313's fourth
 slice runs them.
+
+## The Resize order, ScrollBars False, a Toolbar and a StatusBar (2026-12-15, #5313, #7168)
+
+**The question.** The probe above left open what decides the Resize order, whether the 255 twips were scroll bars, how
+a Toolbar and a StatusBar share the area with PictureBoxes, and what a control hidden at load does. It also didn't
+give an MDI child an aligned control of its own.
+
+**The probe.**
+- **Build:** VB6 SP6 `/make`, native code and p-code, run on the guest's console, Windows 10 at 96 dpi. **Native and
+  p-code logged the same lines.** Every `Err.Number` was 0.
+- **Two MDI forms,** each in a project of its own, shared with some of the forms of
+  [aligned PictureBoxes on an ordinary form](aligned-pictureboxes-on-an-ordinary-form.md):
+  - **The first** is the MDI form above, with its File menu, but with `ScrollBars = False`. Its boxes take #7126's
+    Form3 order: Picture3 is the top box, 600 high; Picture2 the bottom one, 300 high; and Picture1 the left one, 900
+    wide. The `.frm` lists Picture1, Picture3, Picture2, and `TabIndex` 0, 1, 2 is Picture3, Picture1, Picture2. Its
+    children are Form1, which has a PictureBox aligned to its top, 300 high, and Form2, as above.
+  - **The second** has no menu. Its `.frm` lists StatusBar1 (bottom, 375 high), Picture1 (top, 600), Toolbar1 (top,
+    420), Picture2 (left, 900 wide), and Picture3 (bottom, 300, `Visible = False`). Each was saved where that order
+    stacks it: Picture1 above Toolbar1, and StatusBar1 below Picture3. The Toolbar and StatusBar are MSCOMCTL's.
+    `TypeName` read Toolbar and StatusBar.
+
+**The first MDI form, with `ScrollBars = False`:**
+
+| Step | During the statement | Reads |
+|---|---|---|
+| 1. `MDIForm1.Show` | MDI Resize, ScaleWidth 3600, ScaleHeight 1755; **Picture3, 4560 by 600; Picture2, 4560 by 300; Picture1, 900 by 1815** | as the first probe's step 1 |
+| 2. `Form1.Show` | K1 Resize, ScaleWidth 2970, ScaleHeight 780; **its Picture1, 2970 by 300** | Form1 3210 by 1365, as before. Its box at 0, 0, 2970 by 300 |
+| 3. `Form2.Show` | K2 Resize, ScaleWidth 2970, ScaleHeight 780 | Form2 3210 by 1365 |
+| 4. `Picture3.Height = 1200`, the top box | Picture1, 900 by 1215; Picture3, 4560 by 1200. No MDI Resize | **MDI ScaleWidth 3600, ScaleHeight 1155.** The first probe read 3345 by 900 here |
+| 5. `MDIForm1.Width = MDIForm1.Width + 1500` | **MDI Resize, ScaleWidth 5100, ScaleHeight 1155**; Picture3, 6060 by 1200; Picture2, 6060 by 300 | MDI 6300 by 3600, ScaleWidth 5100, ScaleHeight 1155 |
+| 6. `Form1.Width = Form1.Width + 600` | K1 Resize, ScaleWidth 3570, ScaleHeight 780; its Picture1, 3570 by 300 | Form1 3810 wide |
+
+**The second MDI form, with a Toolbar and a StatusBar:**
+
+| Step | During the statement | Reads |
+|---|---|---|
+| 1. `MDIForm1.Show` | MDI Resize, ScaleWidth 3600, **ScaleHeight 1560**; Picture1, 4560 by 600; **Picture3, 4560 by 300, hidden**; Picture2, 900 by 1620 | Picture1 at 0, 0. **Toolbar1 at 0, 600, 4560 by 420.** Picture2 at 0, 1020, 900 by 1620. **StatusBar1 at 0, 2640, 4560 by 375.** The hidden Picture3 at its saved 0, 2340, 4560 by 300 |
+| 2. `Picture3.Visible = True` | Picture2, 900 by 1320. No Picture3 Resize | ScaleHeight 1260. Picture3 at 0, 2340, above StatusBar1 |
+| 3. `Toolbar1.Visible = False` | Picture2, 900 by 1740 | ScaleHeight 1680. Picture2 at 0, 600 |
+| 4. `MDIForm1.Width = MDIForm1.Width + 1500` | MDI Resize, ScaleWidth 5100, ScaleHeight 1680; Picture1, 6060 by 600; Picture3, 6060 by 300 | StatusBar1, and the hidden Toolbar1, 6060 wide |
+
+**What the rows show:**
+- **An MDI form's Resize order is by edge: top, bottom, left,** as an ordinary form's is. In the first form, the
+  boxes' names, the `.frm` order, that order reversed and `TabIndex` would each have given a different order. The
+  first probe's P1, P2, P3 was edge order too.
+- **With `ScrollBars = False`, the area loses no 255 twips.** After step 4, the area left read 3600 by 1155: the client less
+  the menu bar, the boxes and 60. The first probe, with `ScrollBars` True, read 3345 by 900 at the same step, with the
+  same children reaching outside the area. That bears out the reading that the 255 twips there were two scroll bars.
+- **A Toolbar and a StatusBar take their place in the layout as PictureBoxes do.** They span the client and take their
+  thickness from the area left for children: 3015 − 600 − 420 − 375 − 60 = 1560. On an edge they share with a box,
+  they stacked in saved order, as boxes do on [an ordinary form](aligned-pictureboxes-on-an-ordinary-form.md). That
+  was also their `.frm` order, so for them the two rules weren't told apart. Hiding one lays the rest out again. Neither has a
+  Resize event.
+- **A control hidden at load raises Resize at the first layout,** laid out along its edge with its saved Top kept, as
+  a hidden box is on an ordinary form. Shown, it raised no Resize, since its size hadn't changed.
+- **An MDI child lays out its own aligned box against its own client,** as an ordinary form does: the child's Resize,
+  then the box's.
+
+**Not measured:** `Align = 4`; several PictureBoxes on one edge of an MDI form; a screenshot of the scroll bars.
+
+**HexIDE, on main at `eaca0940b` (2026-12-15).** #5313's fourth slice lays out one PictureBox on each of an MDI form's
+top, bottom and left edges. It raises their Resize in the reverse of their `.frm` order
+(`IDE/HexIDE.Runtime/MdiFormLayout.cs:80`, with the list built at `IDE/HexIDE.Runtime/VBLoader.cs:461-464`), not by
+edge. It refuses to run every other shape here: `ScrollBars = False`, a Toolbar or StatusBar, `Align = 4`, two
+controls on one edge, a control hidden at load, and a `TabIndex` order that isn't the reverse of the `.frm`'s
+(`IDE/HexIDE.Runtime/MdiFormLayout.cs:20-69`).
