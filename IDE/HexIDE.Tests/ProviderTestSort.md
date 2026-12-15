@@ -37,7 +37,6 @@ A test that reaches the provider only at run time, through the application's com
 | `DebugAdapter/RunEngineSeamTests.cs` | split |
 | `DebugAdapter/RunFormIconTests.cs` | split |
 | `DebugAdapter/RunWithTests.cs` | split |
-| `IDE/CodePrefixEquivalenceTests.cs` | split |
 | `IDE/CodeTrustTests.cs` | split |
 | `IDE/DirtyDetectorTests.cs` | split |
 | `IDE/DocumentContentTests.cs` | split |
