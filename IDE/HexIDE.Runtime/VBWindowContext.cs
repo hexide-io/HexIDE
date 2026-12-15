@@ -29,6 +29,7 @@ public class VBWindowContext : IModuleExecutionRoot
     internal ProjectElements.FormDefinition? FormDefinition { get; set; }
     internal MdiWorkspace? MdiWorkspace { get; set; }
     internal MdiFormLayout? MdiLayout { get; set; }
+    internal FormPictureBoxLayout? PictureBoxLayout { get; set; }
     internal bool IsMdiForm => template?.IsMdiForm == true;
     internal string FormEventName(string eventName) =>
         (template ?? interpreter?.PrimaryModule)?.FormEventName(eventName) ?? $"Form_{eventName}";
@@ -379,6 +380,7 @@ public class VBWindowContext : IModuleExecutionRoot
         MdiLayout?.ResizeClient();
         Raise(FormEventName("Resize"), () => null, startupShowResize: startupShow);
         MdiLayout?.RaiseInitialResize();
+        PictureBoxLayout?.Shown();
     }
 
     /// <summary>
@@ -404,6 +406,7 @@ public class VBWindowContext : IModuleExecutionRoot
         ExecuteFormEvent("Resize");
         if (alignedResized is not null)
             MdiFormLayout.RaiseResize(alignedResized);
+        PictureBoxLayout?.ResizeClient(shownSinceLoad);
         if (shownSinceLoad && (restored || grew && (paintGrowth || sizeSet)))
             RuntimePaint.PostForm(this, includePictures: restored);
     }
