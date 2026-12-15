@@ -16,6 +16,7 @@ using HexIDE.Runtime.BuiltinTypes;
 using HexIDE.Runtime.Components;
 using HexIDE.Runtime.ProjectElements;
 using HexIDE.Runtime.Serialization;
+using HexIDE.Tests.Projects;
 using HexIDE.VisualDesigner;
 
 namespace HexIDE.Tests.Infrastructure;
@@ -259,6 +260,7 @@ public class DesignPositionsTests : IDisposable
     [AvaloniaFact]
     public void The_Properties_window_shows_and_takes_a_position_in_the_rules_units()
     {
+        form.Owner.Format = new StandInFormat();
         Use(positions);
         Open();
         var window = Window();
@@ -304,6 +306,7 @@ public class DesignPositionsTests : IDisposable
     [InlineData("0000000000000000000000000000010.5")]
     public void A_text_that_doesnt_spell_its_value_is_dropped_and_the_value_shown(string text)
     {
+        form.Owner.Format = new StandInFormat();
         positions.Text = text;
         Use(positions);
         Open();
@@ -761,6 +764,7 @@ public class DesignPositionsTests : IDisposable
     [AvaloniaFact]
     public async Task A_value_no_position_holds_is_refused_and_not_logged()
     {
+        form.Owner.Format = new StandInFormat();
         Use(positions);
         Open();
         var window = Window();
