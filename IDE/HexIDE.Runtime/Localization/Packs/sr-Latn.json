@@ -117,6 +117,7 @@
     "Str.Vb6Toolchain.RunNotAProgram": "Projekat {0} gradi biblioteku ili komponentu i ne pravi izvršni program. Da biste ga izgradili, izaberite „{1}“.",
     "Str.Vb6Toolchain.RunNotBuilt": "VB6 je javio da je {0} izrađen, ali HexIDE nije mogao da potvrdi da je izrada zapisala njegov program, pa ga nije pokrenuo. Pokretanje pomoću VB6 pokreće samo program koji je njegova izrada upravo zapisala.\n\n{1}",
     "Str.ProjectRunner.NotImplementedYet": "HexIDE još ne implementira sledeće:\n\n{0}",
+    "Str.ProjectRunner.NotRunByDesign": "HexIDE ne pokreće sledeće:\n\n{0}",
     "Str.MakeProject.NoStartup": "Početni projekat nije pronađen.",
     "Str.MakeProject.Browser": "Izrada programa nije dostupna u pregledaču. Koristite desktop verziju HexIDE-a.",
     "Str.MakeProject.UnsupportedPlatform": "Izrada programa nije podržana na ovom operativnom sistemu. Koristite HexIDE na sistemu Windows, macOS ili Linux.",

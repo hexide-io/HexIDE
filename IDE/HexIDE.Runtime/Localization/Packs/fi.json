@@ -117,6 +117,7 @@
     "Str.Vb6Toolchain.RunNotAProgram": "Projekti {0} tuottaa kirjaston tai komponentin eikä luo suoritettavaa ohjelmaa. Käännä se valitsemalla ”{1}”.",
     "Str.Vb6Toolchain.RunNotBuilt": "VB6 ilmoitti, että {0} käännettiin, mutta HexIDE ei voinut varmistaa, että kääntäminen kirjoitti sen ohjelman, joten sitä ei käynnistetty. Suorita VB6:lla käynnistää vain ohjelman, jonka sen kääntäminen on juuri kirjoittanut.\n\n{1}",
     "Str.ProjectRunner.NotImplementedYet": "HexIDE ei vielä toteuta tätä:\n\n{0}",
+    "Str.ProjectRunner.NotRunByDesign": "HexIDE ei suorita tätä:\n\n{0}",
     "Str.ProjectLoad.ModuleFailed": "Moduulin {0} lataaminen epäonnistui: {1}",
     "Str.ProjectLoad.NotARegularFile": "{0} ei avautunut, koska se ei ole tavallinen tiedosto: se on laite, putki tai vastaava.",
     "Str.ProjectLoad.MemberNotFound": "Projektitiedostoa ei löytynyt: {0}",

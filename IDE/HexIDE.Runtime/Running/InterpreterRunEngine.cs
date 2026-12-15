@@ -340,11 +340,16 @@ public sealed class InterpreterRunEngine : IRunEngine, IDesignerRunEngine, IDisp
         _ => DescribeFault(e),
     };
 
-    private string DescribeFault(Exception e) => e is UserControlExpansion.RunRefusal limit
-        ? RunErrorText.ForFault(e, programHost.NotImplementedYet, limit.Localized(programHost))
-        : RunErrorText.ForFault(e is MDIFormRunRefusal mdi
+    private string DescribeFault(Exception e) => e switch
+    {
+        UserControlExpansion.RunRefusal limit => RunErrorText.ForFault(e, programHost.NotImplementedYet, limit.Localized(programHost)),
+        // A control HexIDE leaves out by design isn't framed as something to come (#7025).
+        ExcludedControlRefusal => RunErrorText.ForFault(e,
+            programHost.NotRunByDesign is { Length: > 0 } byDesign ? byDesign : programHost.NotImplementedYet),
+        _ => RunErrorText.ForFault(e is MDIFormRunRefusal mdi
             ? new NotImplementedException(mdi.Feature is { } feature ? $"{feature} (#5313)" : programHost.MDIFormNotImplemented, e)
-            : e, programHost.NotImplementedYet);
+            : e, programHost.NotImplementedYet),
+    };
 
     private sealed class Run(Func<Task<RunFailure?>> toEnd, Action end) : IEngineRun
     {

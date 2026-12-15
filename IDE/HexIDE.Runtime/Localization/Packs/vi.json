@@ -117,6 +117,7 @@
     "Str.Vb6Toolchain.RunNotAProgram": "Dự án {0} tạo thư viện hoặc thành phần và không tạo chương trình có thể chạy. Để dựng dự án, hãy chọn “{1}”.",
     "Str.Vb6Toolchain.RunNotBuilt": "VB6 báo rằng {0} đã được dựng, nhưng HexIDE không thể xác nhận rằng lần dựng đã ghi chương trình của nó, nên không khởi động chương trình đó. Chạy bằng VB6 chỉ khởi động chương trình mà lần dựng của nó vừa ghi.\n\n{1}",
     "Str.ProjectRunner.NotImplementedYet": "HexIDE chưa triển khai điều này:\n\n{0}",
+    "Str.ProjectRunner.NotRunByDesign": "HexIDE không chạy nội dung này:\n\n{0}",
     "Str.ProjectLoad.ModuleFailed": "Không thể tải mô-đun {0}: {1}",
     "Str.ProjectLoad.NotARegularFile": "{0} không được mở vì đây không phải tệp thông thường: đây là thiết bị, đường ống hoặc đối tượng tương tự.",
     "Str.ProjectLoad.MemberNotFound": "Không tìm thấy tệp dự án: {0}",

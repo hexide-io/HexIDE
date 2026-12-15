@@ -117,6 +117,7 @@
     "Str.Vb6Toolchain.RunNotAProgram": "Projekt {0} loob teegi või komponendi ega loo käivitatavat programmi. Projekti ehitamiseks vali „{1}“.",
     "Str.Vb6Toolchain.RunNotBuilt": "VB6 teatas, et {0} ehitati, kuid HexIDE ei saanud kinnitada, et ehitamine kirjutas selle programmi, seega jäi see käivitamata. VB6-ga käivitamine käivitab ainult programmi, mille selle ehitamine äsja kirjutas.\n\n{1}",
     "Str.ProjectRunner.NotImplementedYet": "HexIDE ei toeta seda veel:\n\n{0}",
+    "Str.ProjectRunner.NotRunByDesign": "HexIDE ei käivita seda:\n\n{0}",
     "Str.MakeProject.NoStartup": "Käivitusprojekti ei leitud.",
     "Str.MakeProject.Browser": "Programmi ehitamine pole brauseris saadaval. Kasuta HexIDE töölauaversiooni.",
     "Str.MakeProject.UnsupportedPlatform": "Programmi ehitamine pole selles operatsioonisüsteemis toetatud. Kasuta HexIDE-d Windowsis, macOS-is või Linuxis.",

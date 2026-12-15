@@ -117,6 +117,7 @@
     "Str.Vb6Toolchain.RunNotAProgram": "{0} projesi bir kitaplık veya bileşen oluşturur ve çalıştırılabilir bir program üretmez. Projeyi derlemek için “{1}” seçeneğini belirleyin.",
     "Str.Vb6Toolchain.RunNotBuilt": "VB6, {0} öğesinin oluşturulduğunu bildirdi, ancak HexIDE oluşturmanın programını yazdığını doğrulayamadığı için onu başlatmadı. VB6 ile çalıştırma yalnızca oluşturmasının az önce yazdığı bir programı başlatır.\n\n{1}",
     "Str.ProjectRunner.NotImplementedYet": "HexIDE şunu henüz desteklemiyor:\n\n{0}",
+    "Str.ProjectRunner.NotRunByDesign": "HexIDE şunu çalıştırmaz:\n\n{0}",
     "Str.ProjectLoad.ModuleFailed": "{0} modülü yüklenemedi: {1}",
     "Str.ProjectLoad.NotARegularFile": "{0} sıradan bir dosya olmadığı için açılmadı: bir aygıt, boru veya benzeri bir nesne.",
     "Str.ProjectLoad.MemberNotFound": "Proje dosyası bulunamadı: {0}",
