@@ -198,12 +198,16 @@ those laid out, and where does each go when it's shown again?
   StatusBar kept 2640 + 375 = 3015, and Picture2 moved to 2715 + 300 = 3015. Each tie went to the control just shown,
   first in ascending order: outermost on top, innermost at the bottom.
 - **The new order holds** through a later resize of the MDI form.
+- **A Toolbar with buttons was no taller.** In a third project, ql, built and run the same way, qf's Toolbar has three
+  buttons with no caption or picture, and the MDI form has the menu and nothing else aligned. It read 420 high, with
+  `ButtonHeight` 329.9528 and `ButtonWidth` 345.2599 twips, and the area 4500 by 2235: 3015 − 300 − 420 − 60. Hiding
+  it gave 2655 and raised nothing, and showing it again gave 2235.
 - **The child's default size fits the cascade rule** in [Where a child opens](an-mdi-form-and-its-child-at-run-time.md#where-a-child-opens-fitted-2026-12-14-to-three-measured-sizes-and-tested-on-two-positions)
   for a fourth area, with the bars taken off. The area of 4500 by 1860 twips is 300 by 124 pixels, so k is 1 and the
   child is 274 by 98 pixels: 4110 by 1470.
 
 **Not measured:**
-- a Toolbar with buttons, whose height comes from them, or one that wraps;
+- a Toolbar whose buttons have captions or pictures, or one that wraps;
 - a Toolbar or StatusBar aligned left or right;
 - `Align` assigned at run time on an MDI form;
 - a StatusBar's `Style` or panels changing its height;
