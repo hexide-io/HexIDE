@@ -4326,11 +4326,10 @@ and [loaded runtime paint](../../../docs/vb6-fidelity-oracle/a-form-based-games-
 
 A `VB.MDIForm` SHALL run as a top-level form when it is the startup object or when a statement loads it.
 The interpreter SHALL use `MDIForm_` for its form events and include it in `Forms` while loaded. Its
-outer dimensions SHALL include the sizable form's frame, and its scale dimensions SHALL be 60 twips
-less than the client dimensions. The default `AutoShowChildren` SHALL read True, and `ActiveForm`
+outer dimensions SHALL include the sizable form's frame, and its workspace SHALL have a 60-twip inset
+per axis. The default `AutoShowChildren` SHALL read True, and `ActiveForm`
 SHALL read Nothing while it has no active child. Assigning `AutoShowChildren` or loading a file that sets it
-to False SHALL refuse with #5313. An MDI form with saved controls or menus SHALL refuse before its Initialize
-event, naming #5313. [VB6 SP6 measurements, oracle PR #6569](https://github.com/hexide-io/HexIDE/pull/6569).
+to False SHALL refuse with #5313. [VB6 SP6 measurements, oracle PR #6569](https://github.com/hexide-io/HexIDE/pull/6569).
 
 Built-in member lookup SHALL use the measured `_MDIForm` member table for an MDI form. A Form-only
 name in its module SHALL follow ordinary bare-name lookup. [VB6 SP6 member measurements, oracle PR #6626](https://github.com/hexide-io/HexIDE/pull/6626).
@@ -4390,7 +4389,7 @@ and [oracle PR #7076](https://github.com/hexide-io/HexIDE/pull/7076). The fitted
 `Client` values by design. Pointer activation and the minimize and restore buttons use the same transitions as the
 corresponding statements. A child with a saved `StartUpPosition`, `Left` or `Top` line or a visible top-level menu SHALL
 refuse with #5313 before Initialize. Maximizing, hiding or showing a child modally, assigning its `Left`, `Top`, `Width` or
-`Height`, calling `Move` or `Arrange`, the MDI menu bar and a child's cancellation of a parent unload SHALL refuse with #5313.
+`Height`, calling `Move` or `Arrange`, and a child's cancellation of a parent unload SHALL refuse with #5313.
 
 #### Scenario: Use a member a plain Form has and an MDI form lacks
 
@@ -4421,3 +4420,37 @@ refuse with #5313 before Initialize. Maximizing, hiding or showing a child modal
 - **WHEN** the program assigns `ScaleHeight` through an `Object` or `Variant` holding the MDI form, or uses `CallByName` with `VbLet`
 - **THEN** the assignment SHALL raise run-time error 383 and preserve the previous value
 - **AND** an early-bound assignment SHALL report the restricted-function compile error when the statement executes, as measured in [#6734](https://github.com/hexide-io/HexIDE/issues/6734)
+
+### Requirement: An MDI menu bar and aligned PictureBoxes share the client area
+
+The MDI form SHALL use its saved client size for the menu bar, controls and workspace. A visible menu bar occupies
+the top of the client area and uses the runtime's menu colour. The runtime SHALL support one `PictureBox` per top,
+bottom and left edge, plus Timer, CommonDialog and ImageList.
+[VB6 SP6 client-area measurements](../../../docs/vb6-fidelity-oracle/an-mdi-form-with-a-menu-and-aligned-pictureboxes.md).
+
+#### Scenario: Refuse an unmeasured MDI configuration
+
+- **WHEN** the saved MDI form uses another control or alignment, multiple controls on an edge, an aligned control hidden at load, disabled scroll bars, `WindowList = True`, or a TabIndex order that disagrees with reversed form-file order
+- **THEN** the runtime SHALL refuse before Initialize and name the unsupported configuration and #5313
+
+#### Scenario: Show the measured MDI form with its menu and aligned controls
+
+- **WHEN** the program shows the 4560 by 3015 twip client with a File menu, 600-twip top, 300-twip bottom and 900-twip left PictureBox
+- **THEN** the MDI form SHALL read 4800 by 3600 twips outside and 3600 by 1755 twips of workspace
+- **AND** the top and bottom controls span the client width and the left control fills the height between them
+- **AND** the MDI form's Resize runs first, then each aligned control's Resize in TabIndex order
+- **AND** the first two child frames cascade at (0, 0) and (390, 390), each 3210 by 1365 twips
+
+#### Scenario: Resize the aligned controls and workspace
+
+- **WHEN** a top PictureBox's Height changes and only that control and a later-TabIndex left PictureBox change size
+- **THEN** the runtime SHALL raise Resize on the left PictureBox first and the top PictureBox second
+- **AND** other PictureBox Width and Height assignments SHALL refuse naming #5313
+- **AND** changing visibility keeps the hidden control's geometry and raises Resize only on controls whose size changes, refusing if several would resize
+
+#### Scenario: Widen the parent while the workspace overflows
+
+- **WHEN** the program widens the measured MDI form from 4800 to 6300 twips after enlarging the top and hiding the bottom PictureBox
+- **THEN** the MDI form's Resize SHALL read ScaleWidth 4845 and ScaleHeight 1200, before the top and hidden bottom controls raise Resize
+- **AND** after DoEvents the MDI form reads ScaleHeight 1455 with no further Resize
+- **AND** the runtime exposes scroll bars for overflowing children, inferred from the measured 255-twip loss per axis

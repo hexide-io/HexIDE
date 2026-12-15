@@ -385,6 +385,8 @@ public static class AvaloniaInteroperability
                 var converted = ConvertForAssignment(property, value);
                 if (ControlPositions.IsPosition(property) && converted is double assigned)
                     converted = ControlPositions.ToPixels(control, property, assigned);
+                if (control is VBPictureBox picture && MdiFormLayout.Of(picture)?.TryAssign(picture, property, converted) == true)
+                    return true;
                 if (control is VBScrollBar bar && ReferenceEquals(property, VBProperties.ValueProperty) && converted is int position)
                     CheckScrollBarValue(bar, position);
                 // ListIndex takes -1 (nothing selected) to ListCount - 1, and 380 outside it, from a String too, in a

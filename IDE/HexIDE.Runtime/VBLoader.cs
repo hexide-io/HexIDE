@@ -55,10 +55,11 @@ public class VBLoader
                 ?? Components.InBox.MonthViewComponentClass.ReadForRuntime(block.Text))))
             .Where(pair => pair.Component is not null).ToDictionary(pair => pair.Text, pair => pair.Component!);
         RefuseUnsupportedControls(element, runtimeBlocks.Keys);
-        var canvas = windowContext is not null && windowContext.Window is Window mdiWindow
-            && MDIFormRootClass.IsRoot(element.RootVBTypeName)
-            ? windowContext.MdiWorkspace = new MdiWorkspace(mdiWindow)
-            : new Canvas();
+        var mdi = MDIFormRootClass.IsRoot(element.RootVBTypeName);
+        var mdiWindow = mdi ? windowContext?.Window as Window : null;
+        if (mdi && mdiWindow is null && element.Components.Count > 1)
+            throw MDIFormRunRefusal.ControlsAndMenus();
+        var canvas = new Canvas();
         canvas.ClipToBounds = true;
         AvaloniaInterop.DrawingHandles.Register(canvas, executionContext.State.DrawingHandles);
         // Every control on the form inherits whether the run takes RDCore's additions (#4967).
@@ -73,7 +74,8 @@ public class VBLoader
         // The form's own mouse events come from its client area, which is hit-tested only where it has a background: a
         // transparent one shows the form's BackColor through it (#974).
         canvas.Background = Avalonia.Media.Brushes.Transparent;
-        AttachedEvents.AttachFormMouse(canvas, windowContext);
+        if (mdiWindow is null)
+            AttachedEvents.AttachFormMouse(canvas, windowContext);
         if (form is not null)
             AvaloniaInterop.ContainerMembers.Register(canvas, Vb6Value.NewObject(form));
         Menu menu = form?.FormWindow is Control ? new VBMenuBar() : new Menu();
@@ -448,7 +450,20 @@ public class VBLoader
         }
 
         if (form?.FormWindow is Control menuHost)
-            VBMenuBar.Initialize(menuHost, menu);
+            VBMenuBar.Initialize(menuHost, menu, insideClient: mdi);
+
+        if (mdiWindow is not null && windowContext is not null)
+        {
+            var workspace = windowContext.MdiWorkspace = new MdiWorkspace();
+            AttachedEvents.AttachFormMouse(workspace, windowContext);
+            canvas.UseLayoutRounding = false;
+            canvas.Children.Insert(0, workspace.Viewport);
+            windowContext.MdiLayout = new MdiFormLayout(mdiWindow, menu, workspace, element.Components.Reverse()
+                .Where(component => component.BaseClass is PictureBoxComponentClass)
+                .Select(component => ((VBPictureBox)placed[component], component.GetPropertyOrDefault(VBProperties.AlignProperty)))
+                .ToArray());
+            windowContext.MdiLayout.ResizeClient();
+        }
 
         AvaloniaInterop.UserControlKeys.Attach(root, controls);
         AvaloniaInterop.UserControlFocus.Attach(root);
@@ -459,7 +474,7 @@ public class VBLoader
         };
         if (form?.FormWindow is { } window && window is Window or MdiChildFrame)
         {
-            AvaloniaInterop.RuntimeScale.Initialize(window, canvas, element);
+            AvaloniaInterop.RuntimeScale.Initialize(window, canvas, element, windowContext?.MdiWorkspace);
             AvaloniaInterop.RuntimeDrawing.Initialize(window, canvas, FormComponentOf(element), executionContext.State.DrawingHandles);
         }
         return root;
@@ -530,10 +545,9 @@ public class VBLoader
         if (!MDIFormRootClass.IsRoot(definition.RootVBTypeName))
             return;
         var root = FormComponentOf(definition);
-        if (definition.Components.Count > 1 || root.PreservedChildSubtrees.Count > 0)
-            throw MDIFormRunRefusal.ControlsAndMenus();
         if (root.GetPropertyOrDefault(MDIFormRootClass.UnsupportedAutoShowChildren))
             throw MDIFormRunRefusal.AutoShowChildren();
+        MdiFormLayout.CheckControls(definition, root);
     }
 
     internal static IFormView OpenWindow(FormDefinition definition, IBasicStandardLibrary standardLibrary,
@@ -556,10 +570,11 @@ public class VBLoader
     private static VBFormRuntime DesktopWindow(FormDefinition definition)
     {
         CheckFormCanRun(definition);
-        var nativeMenus = FormNativeMenu.UseSystemMenuBar;
+        var mdi = MDIFormRootClass.IsRoot(definition.RootVBTypeName);
+        var nativeMenus = !mdi && FormNativeMenu.UseSystemMenuBar;
         var component = FormComponentOf(definition);
         var window = ((FormComponentClass)component.BaseClass).InstantiateWindow(component,
-            HasInWindowMenuBar(definition, nativeMenus), HasMenuBar(definition));
+            !mdi && HasInWindowMenuBar(definition, nativeMenus), HasMenuBar(definition));
         FormNativeMenu.Register(window, nativeMenus);
         return window;
     }

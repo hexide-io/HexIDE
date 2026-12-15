@@ -433,19 +433,19 @@ public class MDIChildRuntimeTests
         return target.TranslatePoint(point, window)!.Value;
     }
 
-    private sealed record Result(List<string> Log, List<Exception> Errors);
+    internal sealed record Result(List<string> Log, List<Exception> Errors);
 
     private sealed class Sink : IDeserializeErrorSink
     {
         public void LogError(string message) => throw new InvalidOperationException(message);
     }
 
-    private static Result Run(string main, string designerLines = "", double scaling = 1, bool cancelChild = false,
+    internal static Result Run(string main, string designerLines = "", double scaling = 1, bool cancelChild = false,
         bool ordinaryForm = false, bool otherClientSize = false, Action<VBFormRuntime>? input = null,
-        Action<VBProgram>? afterInput = null)
+        Action<VBProgram>? afterInput = null, string mdiBlocks = "", string mdiResize = "", string mdiEvents = "")
     {
         var project = new ProjectDefinition(VBProjectType.EXE, "P") { StartsAtSubMain = true };
-        AddForm("""
+        AddForm($"""
             VERSION 5.00
             Begin VB.MDIForm MDIForm1
                BackColor = &H8000000C&
@@ -455,6 +455,7 @@ public class MDIChildRuntimeTests
                ClientWidth = 4560
                ClientHeight = 3015
                StartUpPosition = 3
+            {mdiBlocks}
             End
             Attribute VB_Name = "MDIForm1"
             """, "MDIForm1", "MDIForm");
@@ -534,6 +535,8 @@ public class MDIChildRuntimeTests
         {
             var load = prefix == "MDIForm" ? " & \"|\" & Me.Visible" : "";
             var cancel = cancelChild && name == "Form1" ? "Cancel = 1" : "";
+            var resize = prefix == "MDIForm" ? mdiResize : "";
+            var extraEvents = prefix == "MDIForm" ? mdiEvents : "";
             var source = header + "\r\n" + $"""
                 Private Sub {prefix}_Initialize()
                     Debug.Print "{name} Initialize"
@@ -543,6 +546,7 @@ public class MDIChildRuntimeTests
                 End Sub
                 Private Sub {prefix}_Resize()
                     Debug.Print "{name} Resize"
+                    {resize}
                 End Sub
                 Private Sub {prefix}_Activate()
                     Debug.Print "{name} Activate"
@@ -560,6 +564,7 @@ public class MDIChildRuntimeTests
                 Private Sub {prefix}_Terminate()
                     Debug.Print "{name} Terminate"
                 End Sub
+                {extraEvents}
                 """;
             project.AddForm(new FormDeserializer().Deserialize(project, source.ReplaceLineEndings("\r\n"), new Sink())!);
         }

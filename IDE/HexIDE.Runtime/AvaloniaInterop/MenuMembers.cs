@@ -54,6 +54,8 @@ internal static class MenuMembers
         {
             if (menu.FindLogicalAncestorOfType<MdiChildFrame>() is not null)
                 throw MDIFormRunRefusal.For("Menu.WindowList (MDI child)");
+            if (RuntimePaint.Form(menu)?.Context.IsMdiForm == true)
+                throw MDIFormRunRefusal.For("Menu.WindowList (MDI form)");
             value = new Vb6Value(false);
         }
         else if (IsShared(property))
@@ -107,6 +109,8 @@ internal static class MenuMembers
         {
             if (menu.FindLogicalAncestorOfType<MdiChildFrame>() is not null)
                 throw MDIFormRunRefusal.For("Menu.WindowList (MDI child)");
+            if (RuntimePaint.Form(menu)?.Context.IsMdiForm == true)
+                throw MDIFormRunRefusal.For("Menu.WindowList (MDI form)");
             throw new System.NotImplementedException("Setting a menu's WindowList at run time is not implemented (#1126)");
         }
         if (IsShared(property))
@@ -157,7 +161,7 @@ internal static class MenuMembers
             var oldHeight = MenuBarLayout.Height(before);
             bar.IsVisible = target > 0;
             if (bar is VBMenuBar updatedBar) updatedBar.Refresh();
-            if (window is not null)
+            if (window is not null && context?.MdiLayout is null)
             {
                 if ((before == 0) != (target == 0))
                     FormFrame.ChangeMenu(window, target > 0);
@@ -166,7 +170,14 @@ internal static class MenuMembers
             }
             // DockPanel lays the canvas out in the area left below the bar; do not resize the window.
             window?.UpdateLayout();
-            root?.ExecuteSub("Form_Resize");
+            if (context?.MdiLayout is { } mdi)
+            {
+                var alignedResized = mdi.ResizeClient();
+                context.ExecuteFormEvent("Resize");
+                MdiFormLayout.RaiseResize(alignedResized);
+            }
+            else
+                root?.ExecuteSub("Form_Resize");
             return Task.CompletedTask;
         }
         if (root?.Events is { } events)
