@@ -127,6 +127,12 @@ Its designer SHALL refuse with #5313.
 - **WHEN** the developer saves the recovered MDI form to a new file
 - **THEN** the saved designer header still contains the dropped control
 
+#### Scenario: Render an MDI form with a missing companion record
+- **WHEN** an MDI form's designer header cites a record absent from its companion ([#7122](https://github.com/hexide-io/HexIDE/issues/7122))
+- **THEN** the reader SHALL omit the citing line from the header used for rendering and preserve the other lines and their terminators
+- **AND** the reader SHALL report the property and its owning control once
+- **AND** the save gate SHALL still count the missing record and hold the form read-only
+
 ### Requirement: Known designer type names ignore case
 
 The form reader SHALL match known control and visual-root type names without regard to case and
