@@ -4,8 +4,10 @@ using System.Linq;
 using System.Threading.Tasks;
 using System.Windows.Input;
 using HexIDE.Events;
+using HexIDE.Forms.ViewModels;
 using HexIDE.IDE;
 using HexIDE.Localization;
+using HexIDE.Printing;
 using HexIDE.Projects;
 using HexIDE.TwinBasic;
 using HexIDE.Runtime.Components;
@@ -108,6 +110,28 @@ public partial class ProjectToolViewModel : Tool
     public DelegateCommand AddClassModuleCommand { get; }
     public DelegateCommand AddUserControlCommand { get; }
     public DelegateCommand SynchronizeArchiveFolderCommand { get; }
+    public DelegateCommand? PrintCommand { get; private set; }
+    internal event Action? PrintContextChanged;
+
+    internal PrintContext GetPrintContext(CodeEditorViewModel? activeEditor)
+    {
+        var module = SelectedItem switch
+        {
+            FormViewModel form => DocumentIdentity.For(form.FormDefinition),
+            ModuleViewModel item => DocumentIdentity.For(item.ModuleDefinition),
+            _ => null
+        };
+        var project = SelectedProject?.Definition ?? module?.Project;
+        return project is not null && projectToViewModel.ContainsKey(project)
+            ? new PrintContext(module, project, activeEditor, PreferProject: SelectedProject is not null)
+            : new PrintContext(null, null, null);
+    }
+
+    internal void ConnectPrinting(PrintCodeService printing, Func<CodeEditorViewModel?> activeEditor)
+    {
+        PrintCommand = printing.CreatePrintCommand(() => GetPrintContext(activeEditor()));
+        PrintContextChanged += PrintCommand.RaiseCanExecutedChanged;
+    }
 
     private ProjectViewModel? GetSelectedProject()
     {
@@ -280,6 +304,7 @@ public partial class ProjectToolViewModel : Tool
         AddClassModuleCommand.RaiseCanExecutedChanged();
         AddUserControlCommand.RaiseCanExecutedChanged();
         SynchronizeArchiveFolderCommand.RaiseCanExecutedChanged();
+        PrintContextChanged?.Invoke();
     }
 
     private void OnProjectLoaded(ProjectDefinition obj)
@@ -293,10 +318,17 @@ public partial class ProjectToolViewModel : Tool
         else
             LoadedProjects.Add(vm);
         vm.PropertyChanged += OnTitleSourceChanged;
+        obj.FormAdded += OnPrintableMembershipChanged;
+        obj.FormDeleted += OnPrintableMembershipChanged;
+        obj.ModuleAdded += OnPrintableMembershipChanged;
+        obj.ModuleDeleted += OnPrintableMembershipChanged;
         RefreshTitle();
         if (projectManager.CurrentGroup == null)
             RootItems.Add(vm);
+        PrintContextChanged?.Invoke();
     }
+
+    private void OnPrintableMembershipChanged<T>(ProjectDefinition project, T item) => PrintContextChanged?.Invoke();
 
     private static int IndexOf(IReadOnlyList<ProjectDefinition> projects, ProjectDefinition project)
     {
@@ -312,9 +344,14 @@ public partial class ProjectToolViewModel : Tool
         LoadedProjects.Remove(vm);
         RootItems.Remove(vm);
         vm.PropertyChanged -= OnTitleSourceChanged;
+        obj.FormAdded -= OnPrintableMembershipChanged;
+        obj.FormDeleted -= OnPrintableMembershipChanged;
+        obj.ModuleAdded -= OnPrintableMembershipChanged;
+        obj.ModuleDeleted -= OnPrintableMembershipChanged;
         vm.Dispose();
         RefreshTitle();
         projectToViewModel.Remove(obj);
+        PrintContextChanged?.Invoke();
     }
 
     public void OpenSelected()

@@ -136,4 +136,20 @@ public class PrintSnapshotTests
 
         act.Should().Throw<PrintSnapshotException>().Which.Failure.Should().Be((PrintSnapshotFailure)failure);
     }
+
+    // #7163, #7152: the snapshot split lines through AvaloniaEdit's TextDocument, which refuses any thread but the
+    // dispatcher's, so a capture failed whenever the dispatcher belonged to another thread. Here it does: the test
+    // runs on the dispatcher and the capture on a pool thread.
+    [Vb6Format]
+    [AvaloniaFact]
+    public async Task CaptureRunsOffTheDispatchersThread()
+    {
+        var module = AddModule(TestHelpers.CreateProject(), "M", "one\r\ntwo\rthree\nfour");
+        var capture = new PrintSnapshotCapture(Substitute.For<IEditorService>());
+        var document = DocumentIdentity.For(module);
+
+        var snapshot = await Task.Run(() => capture.Module(document));
+
+        snapshot.Modules.Single().Lines.Select(line => line.Text).Should().Equal("one", "two", "three", "four");
+    }
 }

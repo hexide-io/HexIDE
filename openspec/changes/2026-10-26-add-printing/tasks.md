@@ -18,10 +18,11 @@ Keep the change open until all phases are complete.
 
 ## 2. Shared print and Setup flow
 
-- [ ] Wire File Print, File Print Setup and Project Explorer Print to explicit context and scope.
-- [ ] Add localized shared scope and session Setup dialogs, disabled unsupported choices, accepted
-  defaults, settings validation, hardware-margin feedback and Accept/Cancel semantics.
-- [ ] Test context, selection capture before focus loss, session reset, no source changes and no
+- [x] Wire File Print, File Print Setup and Project Explorer Print to explicit context and scope.
+- [x] Add localized shared scope and session Setup dialogs, disabled unsupported choices, accepted
+  defaults, settings validation and Accept/Cancel semantics. Save to PDF on all three desktop
+  platforms. Hardware-margin feedback follows with the printer adapters.
+- [x] Test context, selection capture before focus loss, session reset, no source changes and no
   submission on Setup or cancellation. Translate all new keys into every shipped full pack.
 
 ## 3. Windows adapter

@@ -33,6 +33,8 @@
     "Str.Menu.View.RecentEdits": "_Recent Edits",
     "Str.Tool.LanguageServers.Editor.Help": "When customising, untouched fields inherit defaults. Clearing a populated field writes null. JSON fields take JSON values. Save remembers the command shown below; restart to apply.",
     "Str.Tool.LanguageServers.Trial.Initialized": "The server initialised.",
-    "Str.Tool.LanguageServers.Trial.Failed": "The server did not initialise: {0}"
+    "Str.Tool.LanguageServers.Trial.Failed": "The server did not initialise: {0}",
+    "Str.Print.FontFailure.RestrictedEmbedding": "the font licence restricts embedding",
+    "Str.Print.FontFailure.NoSubsetting": "the font licence forbids subsetting"
   }
 }

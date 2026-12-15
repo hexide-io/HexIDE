@@ -1,12 +1,26 @@
 ## ADDED Requirements
 
 ### Requirement: Shared code scope and entry points
-The IDE SHALL open a shared localized scope dialog before platform destination selection from File →
+The IDE SHALL open a shared localized scope dialog before output from File →
 Print and Project Explorer → Print. The latter SHALL supply its selected module or project explicitly.
 
 #### Scenario: Explorer Print opens shared scope
 - **WHEN** Print is invoked on an Explorer project
 - **THEN** the shared scope dialog receives that project's context
+
+### Requirement: PDF file destination
+The IDE SHALL offer a PDF file destination on all desktop platforms. The save picker SHALL suggest
+the selected project or module name with a `.pdf` extension. The IDE SHALL report any font substitution
+before writing and report a refusal if no eligible font can print the text. It SHALL write to a private
+sibling temporary file and replace the destination only after the PDF is complete.
+
+#### Scenario: A PDF is saved
+- **WHEN** the user accepts the selected scope and supplies a PDF file name in the save picker
+- **THEN** the file contains the paginated code for that scope
+
+#### Scenario: The PDF save is cancelled or fails
+- **WHEN** the user cancels before saving or writing the PDF fails
+- **THEN** no partial PDF is published and any existing destination is preserved
 
 ### Requirement: Available code ranges
 Range SHALL offer Selection, Current Module and Current Project. Selection SHALL require a non-empty
@@ -62,14 +76,20 @@ size, and optional line numbers.
 - **THEN** paper, orientation, margins, font and line-number controls are available
 
 ### Requirement: Initial page settings
-Initial paper and orientation SHALL come from the selected printer's
-reported defaults. Initial margins SHALL be 12.7 mm, visibly clamped to hardware minimums. The initial
+For a PDF file, initial paper SHALL be Letter or A4 according to the host region, in portrait
+orientation with no hardware minimum margins. Initial paper and orientation for a printer SHALL come
+from its reported defaults. Initial margins SHALL be 12.7 mm, visibly clamped to any hardware minimums. The initial
 font SHALL be the editor's configured family and size, with black text on white paper; line numbers
 SHALL initially be off.
 
 #### Scenario: Default line numbers
 - **WHEN** no settings have been changed in this session
 - **THEN** line numbers are off
+
+#### Scenario: First PDF Setup in a session
+- **WHEN** Setup opens before any settings have been changed in this session
+- **THEN** its default paper is Letter in a Letter-paper region and A4 elsewhere
+- **AND** the page is portrait with 12.7 mm margins and the editor's font family and size
 
 #### Scenario: First Setup in a session
 - **WHEN** a printer is selected before any Setup changes
@@ -131,7 +151,7 @@ properties and the system page setup dialog for paper, orientation and margins, 
 and line-number settings.
 
 #### Scenario: Windows destination selection
-- **WHEN** the user continues from shared scope on Windows
+- **WHEN** the user continues from shared scope to a Windows printer
 - **THEN** the system extended print dialog offers destination, copies and driver properties
 
 ### Requirement: Windows page delivery
@@ -211,5 +231,5 @@ operations. It SHALL NOT infer unmeasured VB6 defaults or serialization semantic
 
 Define code selection, module and project printing on the three desktop platforms, with shared page
 setup and pagination. These are the accepted HexIDE contracts from issue #45 and docs/printing.md;
-VB6 defaults, pagination, hidden attributes and Form As Text semantics remain unmeasured. This delta
-records future behaviour and does not assert that today's stub commands implement it.
+VB6 defaults, pagination, hidden attributes and Form As Text semantics remain unmeasured. Phase 2
+supplies the shared flow and PDF destination before the native printer adapters.

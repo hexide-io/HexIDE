@@ -3,7 +3,6 @@
              xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
              xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
              xmlns:tools="clr-namespace:HexIDE.Tools"
-xmlns:HexIDE="clr-namespace:HexIDE"
              xmlns:utils="clr-namespace:HexIDE.Utils"
              xmlns:converters="clr-namespace:HexIDE.Converters"
              xmlns:controls="clr-namespace:HexIDE.Controls"
@@ -175,7 +174,7 @@ xmlns:HexIDE="clr-namespace:HexIDE"
                     <MenuItem IsVisible="{CompiledBinding !!SelectedForm}" Header="{CompiledBinding SaveFormAsHeader}" Command="{CompiledBinding SaveFormAsCommand}" />
                     <MenuItem IsVisible="{CompiledBinding HasRemovableSelection}" Command="{CompiledBinding DeleteForm}" Header="{CompiledBinding RemoveFormHeader}" />
                     <Separator />
-                    <MenuItem Header="{DynamicResource Str.Tool.Project.Menu.Print}" utils:MenuUtils.MenuIcon="{StaticResource Geo.Print}" Command="{x:Static HexIDE:ApplicationCommands.DisabledCommand}" />
+                    <MenuItem Header="{DynamicResource Str.Tool.Project.Menu.Print}" utils:MenuUtils.MenuIcon="{StaticResource Geo.Print}" Command="{CompiledBinding PrintCommand}" />
                 </MenuFlyout>
             </TreeView.ContextFlyout>
         </TreeView>

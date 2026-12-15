@@ -1,0 +1,405 @@
+using System;
+using System.Collections.Generic;
+using System.Reflection;
+using Avalonia;
+using Avalonia.Controls;
+using Avalonia.Headless;
+using Avalonia.Platform;
+using Avalonia.Threading;
+using HexIDE.Integration.Tests;
+using HexIDE.Runtime.Interpreter;
+using HexIDE.Runtime.ProjectElements;
+using HexIDE.Runtime.Serialization;
+
+namespace HexIDE.Runtime.Integration.Tests.Views;
+
+// VB6 SP6, native and p-code, as recorded in #7126 and oracle PR #7166.
+public class FormAlignedPictureBoxesTests
+{
+    private const string Menu = """
+           Begin VB.Menu mnuFile
+              Caption = "&File"
+              Begin VB.Menu mnuExit
+                 Caption = "E&xit"
+              End
+           End
+        """;
+
+    private static string Picture(int number, int edge, int tabIndex, int width, int height,
+        int top = 0, string extra = "") => $"""
+           Begin VB.PictureBox Picture{number}
+              Align = {edge}
+              TabIndex = {tabIndex}
+              Left = 0
+              Top = {top}
+              Width = {width}
+              Height = {height}
+              {extra}
+           End
+        """;
+
+    private static string Form1(bool savedAtLayout) => string.Join("\n",
+        Picture(3, 3, 2, 900, savedAtLayout ? 2115 : 1000, 600),
+        Picture(2, 2, 1, 4560, 300, 2715),
+        Picture(1, 1, 0, savedAtLayout ? 4560 : 3000, 600));
+
+    private static string Form2() => string.Join("\n",
+        Picture(1, 1, 1, 4560, 600), Picture(3, 3, 0, 900, 2115, 600), Picture(2, 2, 2, 4560, 300, 2715));
+
+    private const string ReadBoxes = """
+        DoEvents
+        Form1.ReadBoxes
+        """;
+
+    [AvaloniaTheory]
+    [InlineData(1)]
+    [InlineData(1.5)]
+    public void Resizing_and_assigning_picture_boxes_under_a_menu(double scaling)
+    {
+        var run = Run(Form1(savedAtLayout: false), $$"""
+            Form1.Show
+            Debug.Print "Show returned"
+            {{ReadBoxes}}
+            Form1.Picture1.Height = 1200
+            {{ReadBoxes}}
+            Form1.Picture2.Visible = False
+            {{ReadBoxes}}
+            Form1.Width = Form1.Width + 1500
+            {{ReadBoxes}}
+            Form1.Height = Form1.Height + 600
+            {{ReadBoxes}}
+            Form1.Picture3.Width = 1500
+            {{ReadBoxes}}
+            Form1.Picture2.Visible = True
+            {{ReadBoxes}}
+            """, scaling: scaling, logActivation: true);
+
+        run.Log.Should().Equal(
+            "Form Resize|4560|3015", "P1 Resize|4560|600", "P2 Resize|4560|300", "P3 Resize|900|2115",
+            "Show returned", "Activate",
+            "4560|3015", "True|0|0|4560|600", "True|0|2715|4560|300", "True|0|600|900|2115",
+            "P3 Resize|900|1515", "P1 Resize|4560|1200",
+            "4560|3015", "True|0|0|4560|1200", "True|0|2715|4560|300", "True|0|1200|900|1515",
+            "P3 Resize|900|1815",
+            "4560|3015", "True|0|0|4560|1200", "False|0|2715|4560|300", "True|0|1200|900|1815",
+            "Form Resize|6060|3015", "P1 Resize|6060|1200", "P2 Resize|6060|300",
+            "6060|3015", "True|0|0|6060|1200", "False|0|2715|6060|300", "True|0|1200|900|1815",
+            "Form Resize|6060|3615", "P3 Resize|900|2415",
+            "6060|3615", "True|0|0|6060|1200", "False|0|2715|6060|300", "True|0|1200|900|2415",
+            "P3 Resize|1500|2415",
+            "6060|3615", "True|0|0|6060|1200", "False|0|2715|6060|300", "True|0|1200|1500|2415",
+            "P3 Resize|1500|2115",
+            "6060|3615", "True|0|0|6060|1200", "True|0|3315|6060|300", "True|0|1200|1500|2115");
+    }
+
+    [AvaloniaFact]
+    public void Events_follow_the_edges_with_names_file_order_and_TabIndex_permuted()
+    {
+        var run = Run(string.Join("\n", Picture(1, 3, 1, 900, 2115, 600),
+            Picture(3, 1, 0, 4560, 600), Picture(2, 2, 2, 4560, 300, 2715)), """
+            Form1.Show
+            DoEvents
+            Form1.Width = Form1.Width + 1500
+            DoEvents
+            Form1.Picture3.Height = 1200
+            DoEvents
+            Form1.Picture2.Height = 600
+            DoEvents
+            Debug.Print Form1.Picture2.Left & "|" & Form1.Picture2.Top
+            """);
+
+        run.Log.Should().Equal(
+            "Form Resize|4560|3015", "P3 Resize|4560|600", "P2 Resize|4560|300", "P1 Resize|900|2115",
+            "Form Resize|6060|3015", "P3 Resize|6060|600", "P2 Resize|6060|300",
+            "P1 Resize|900|1515", "P3 Resize|6060|1200",
+            "P1 Resize|900|1215", "P2 Resize|6060|600", "0|2415");
+    }
+
+    [AvaloniaFact]
+    public void Without_a_menu_increasing_height_moves_the_bottom_box_without_raising_its_Resize()
+    {
+        var run = Run(Form1(savedAtLayout: false), $$"""
+            Form1.Show
+            DoEvents
+            Form1.Width = Form1.Width + 1500
+            DoEvents
+            Form1.Height = Form1.Height + 600
+            {{ReadBoxes}}
+            """, menu: false);
+
+        run.Log.Should().Equal(
+            "Form Resize|4560|3015", "P1 Resize|4560|600", "P2 Resize|4560|300", "P3 Resize|900|2115",
+            "Form Resize|6060|3015", "P1 Resize|6060|600", "P2 Resize|6060|300",
+            "Form Resize|6060|3615", "P3 Resize|900|2715",
+            "6060|3615", "True|0|0|6060|600", "True|0|3315|6060|300", "True|0|600|900|2715");
+    }
+
+    private const string Form5Steps = $$"""
+        Form1.Show
+        DoEvents
+        Form1.Picture1.Visible = False
+        {{ReadBoxes}}
+        Form1.Width = Form1.Width + 1500
+        {{ReadBoxes}}
+        Form1.Height = Form1.Height + 600
+        {{ReadBoxes}}
+        Form1.Picture1.Visible = True
+        {{ReadBoxes}}
+        Form1.Picture3.Visible = False
+        {{ReadBoxes}}
+        Form1.Picture1.Height = 900
+        {{ReadBoxes}}
+        Form1.Height = Form1.Height + 600
+        {{ReadBoxes}}
+        Form1.Picture3.Visible = True
+        {{ReadBoxes}}
+        """;
+
+    [AvaloniaFact]
+    public void Hidden_top_and_left_boxes_resize_along_their_edges()
+    {
+        var run = Run(Form1(savedAtLayout: true), Form5Steps);
+
+        run.Log.Should().Equal(
+            "Form Resize|4560|3015", "P1 Resize|4560|600", "P2 Resize|4560|300", "P3 Resize|900|2115",
+            "P3 Resize|900|2715",
+            "4560|3015", "False|0|0|4560|600", "True|0|2715|4560|300", "True|0|0|900|2715",
+            "Form Resize|6060|3015", "P1 Resize|6060|600", "P2 Resize|6060|300",
+            "6060|3015", "False|0|0|6060|600", "True|0|2715|6060|300", "True|0|0|900|2715",
+            "Form Resize|6060|3615", "P3 Resize|900|3315",
+            "6060|3615", "False|0|0|6060|600", "True|0|3315|6060|300", "True|0|0|900|3315",
+            "P3 Resize|900|2715",
+            "6060|3615", "True|0|0|6060|600", "True|0|3315|6060|300", "True|0|600|900|2715",
+            "6060|3615", "True|0|0|6060|600", "True|0|3315|6060|300", "False|0|600|900|2715",
+            "P3 Resize|900|2415", "P1 Resize|6060|900",
+            "6060|3615", "True|0|0|6060|900", "True|0|3315|6060|300", "False|0|900|900|2415",
+            "Form Resize|6060|4215", "P3 Resize|900|3015",
+            "6060|4215", "True|0|0|6060|900", "True|0|3915|6060|300", "False|0|900|900|3015",
+            "6060|4215", "True|0|0|6060|900", "True|0|3915|6060|300", "True|0|900|900|3015");
+    }
+
+    [AvaloniaTheory]
+    [InlineData(1)]
+    [InlineData(1.5)]
+    public void Native_resize_dispatches_form_Resize_before_picture_box_Resizes(double scaling)
+    {
+        var run = Run(Form1(savedAtLayout: true), Form5Steps + "\nDebug.Print \"before native resize\"", scaling: scaling, input: window =>
+        {
+            // Form5 step 10, with 41 DIPs of height growth so 342 DIPs including the menu is whole at either scale.
+            typeof(IWindowImpl).GetMethod("Resize", BindingFlags.Instance | BindingFlags.Public | BindingFlags.NonPublic)!
+                .Invoke(window.PlatformImpl, [new Size(504, 342), WindowResizeReason.User]);
+            Dispatcher.UIThread.RunJobs();
+            window.ExecuteSub("ReadBoxes");
+        });
+
+        var beforeResize = run.Log.IndexOf("before native resize");
+        beforeResize.Should().BeGreaterThanOrEqualTo(0);
+        run.Log.GetRange(beforeResize, run.Log.Count - beforeResize).Should().Equal(
+            "before native resize",
+            "Form Resize|7560|4830", "P1 Resize|7560|900", "P2 Resize|7560|300", "P3 Resize|900|3630",
+            "7560|4830", "True|0|0|7560|900", "True|0|4530|7560|300", "True|0|900|900|3630");
+    }
+
+    [AvaloniaFact]
+    public void Assigning_Height_in_Form_Load_raises_the_first_layout_events_before_Show()
+    {
+        var run = Run(Form1(savedAtLayout: true), """
+            Form1.Show
+            Debug.Print "Show returned"
+            DoEvents
+            """, load: """
+            Debug.Print "before assignment"
+            Picture1.Height = 1200
+            Debug.Print "after assignment"
+            """);
+
+        run.Log.Should().Equal("before assignment",
+            "P1 Resize|4560|1200", "P2 Resize|4560|300", "P3 Resize|900|1515", "P1 Resize|4560|1200",
+            "after assignment", "Form Resize|4560|3015", "Show returned");
+    }
+
+    [AvaloniaFact]
+    public void Form_resize_and_Visible_in_Form_Load_place_boxes_and_defer_their_Resize_until_Show()
+    {
+        // #7126 defines the HexIDE policy for these unmeasured pre-Show paths.
+        var run = Run(Form1(savedAtLayout: true), """
+            Form1.Show
+            DoEvents
+            """, load: """
+            Width = Width + 1500
+            Picture2.Visible = False
+            ReadBoxes
+            """);
+
+        run.Log.Should().Equal(
+            "Form Resize|6060|3015",
+            "6060|3015", "False|0|0|6060|600", "False|0|2715|6060|300", "False|0|600|900|2415",
+            "Form Resize|6060|3015", "P1 Resize|6060|600", "P2 Resize|6060|300", "P3 Resize|900|2415");
+    }
+
+    [AvaloniaFact]
+    public void Assigning_an_unmeasured_dimension_keeps_it_until_the_next_layout()
+    {
+        var run = Run(Form1(savedAtLayout: true), """
+            Form1.Show
+            DoEvents
+            Form1.Picture1.Width = 3000
+            Debug.Print Form1.Picture1.Width
+            Form1.Height = Form1.Height + 600
+            DoEvents
+            Debug.Print Form1.Picture1.Width
+            """);
+
+        run.Log.Should().Equal(
+            "Form Resize|4560|3015", "P1 Resize|4560|600", "P2 Resize|4560|300", "P3 Resize|900|2115",
+            "P1 Resize|3000|600", " 3000 ",
+            "Form Resize|4560|3615", "P1 Resize|4560|600", "P3 Resize|900|2715", " 4560 ");
+    }
+
+    [AvaloniaFact]
+    public void Form_Load_reads_the_saved_dimensions_when_the_boxes_are_already_at_layout()
+    {
+        var run = Run(Form2(), "Load Form1", load: "ReadBoxes");
+        run.Log.Should().Equal("4560|3015", "False|0|0|4560|600", "False|0|2715|4560|300", "False|0|600|900|2115");
+    }
+
+    [AvaloniaFact]
+    public void Boxes_saved_at_layout_raise_Resize_in_edge_order_on_Show_and_after_a_Height_assignment()
+    {
+        var run = Run(Form2(), """
+            Form1.Show
+            DoEvents
+            Form1.Picture1.Height = 1200
+            DoEvents
+            Form1.ReadBoxes
+            """);
+
+        run.Log.Should().Equal(
+            "Form Resize|4560|3015", "P1 Resize|4560|600", "P2 Resize|4560|300", "P3 Resize|900|2115",
+            "P3 Resize|900|1515", "P1 Resize|4560|1200",
+            "4560|3015", "True|0|0|4560|1200", "True|0|2715|4560|300", "True|0|1200|900|1515");
+    }
+
+    [AvaloniaTheory]
+    [InlineData(3, """
+           Begin MSComctlLib.StatusBar StatusBar1
+              Left = 0
+              Top = 2715
+              Width = 4560
+              Height = 300
+           End
+        """)]
+    [InlineData(4, "")]
+    public void Unmeasured_shapes_keep_saved_placement_after_form_resize(int align, string companion)
+    {
+        var run = Run(Picture(1, align, 0, 900, 1000, 120) + "\n" + companion, """
+            Form1.Show
+            DoEvents
+            Form1.Height = Form1.Height + 600
+            DoEvents
+            Debug.Print Form1.Picture1.Left & "|" & Form1.Picture1.Top & "|" & Form1.Picture1.Width & "|" & Form1.Picture1.Height
+            """, boxes: 1);
+        run.Log.Should().Equal("Form Resize|4560|3015", "Form Resize|4560|3615", "0|120|900|1000");
+    }
+
+    private static MDIChildRuntimeTests.Result Run(string blocks, string main, string load = "", double scaling = 1,
+        bool menu = true, bool logActivation = false, int boxes = 3, Action<VBFormRuntime>? input = null)
+    {
+        var project = new ProjectDefinition(VBProjectType.EXE, "P") { StartsAtSubMain = true };
+        var handlers = new List<string>();
+        var reads = new List<string>();
+        for (var i = 1; i <= boxes; i++)
+        {
+            handlers.Add($"""
+                Private Sub Picture{i}_Resize()
+                    Debug.Print "P{i} Resize|" & Picture{i}.Width & "|" & Picture{i}.Height
+                End Sub
+                """);
+            reads.Add($"""
+                Debug.Print Picture{i}.Visible & "|" & Picture{i}.Left & "|" & Picture{i}.Top & "|" & Picture{i}.Width & "|" & Picture{i}.Height
+                """);
+        }
+        var source = $"""
+            VERSION 5.00
+            Begin VB.Form Form1
+               ClientWidth = 4560
+               ClientHeight = 3015
+            {blocks}
+            {(menu ? Menu : "")}
+            End
+            Attribute VB_Name = "Form1"
+
+            Private Sub Form_Load()
+                {load}
+            End Sub
+
+            Private Sub Form_Resize()
+                Debug.Print "Form Resize|" & ScaleWidth & "|" & ScaleHeight
+            End Sub
+
+            Private Sub Form_Activate()
+                {(logActivation ? """Debug.Print "Activate" """ : "")}
+            End Sub
+
+            Public Sub ReadBoxes()
+                Debug.Print ScaleWidth & "|" & ScaleHeight
+                {string.Join("\n", reads)}
+            End Sub
+
+            {string.Join("\n", handlers)}
+            """;
+        project.AddForm(new FormDeserializer().Deserialize(project, source.ReplaceLineEndings("\r\n"), new Sink())!);
+        var module = new ModuleDefinition(project, "Module1", ModuleKind.StandardModule);
+        module.UpdateCode(("Sub Main()\n" + main + "\nEnd Sub\n").ReplaceLineEndings("\r\n"));
+        project.AddModule(module);
+
+        var run = new MDIChildRuntimeTests.Result([], []);
+        var owner = new Window();
+        VBFormRuntime? window = null;
+        var program = new VBProgram(project, new VBWindowContext(new StandaloneStandardLib(owner, "")), null, definition =>
+        {
+            window = (VBFormRuntime)VBLoader.OpenWindow(definition);
+            window.SetRenderScaling(scaling);
+            return window;
+        });
+        void Faulted(VBWindowContext _, Exception error) => run.Errors.Add(error);
+        void RuntimeError(VBWindowContext _, VBRunTimeException error) => run.Errors.Add(error);
+        void CompileError(VBWindowContext _, VBCompileErrorException error) => run.Errors.Add(error);
+        VBDebugConsole.Output += run.Log.Add;
+        VBWindowContext.Faulted += Faulted;
+        VBWindowContext.RunTimeError += RuntimeError;
+        VBWindowContext.CompileError += CompileError;
+        try
+        {
+            var task = program.RunMainAsync();
+            Dispatcher.UIThread.RunJobs();
+            task.IsCompleted.Should().BeTrue("the dispatcher has completed Sub Main");
+            task.GetAwaiter().GetResult();
+            run.Errors.Should().BeEmpty();
+            if (input is not null)
+            {
+                window.Should().NotBeNull();
+                window!.UpdateLayout();
+                input(window);
+                run.Errors.Should().BeEmpty();
+            }
+        }
+        finally
+        {
+            program.Abandon();
+            owner.Close();
+            Dispatcher.UIThread.RunJobs();
+            VBDebugConsole.Output -= run.Log.Add;
+            VBWindowContext.Faulted -= Faulted;
+            VBWindowContext.RunTimeError -= RuntimeError;
+            VBWindowContext.CompileError -= CompileError;
+        }
+
+        return run;
+    }
+
+    private sealed class Sink : IDeserializeErrorSink
+    {
+        public void LogError(string message) => throw new InvalidOperationException(message);
+    }
+}

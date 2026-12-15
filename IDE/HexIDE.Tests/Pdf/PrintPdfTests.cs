@@ -44,6 +44,24 @@ public class PrintPdfTests
         finally { File.Delete(path); }
     }
 
+    [Fact]
+    public void AStreamFailureReturnsToTheManagedCaller()
+    {
+        using var job = new PrintPdfJob(Snapshot(), Settings, Fixture, Fixture,
+            new Source(_ => PrintFontFixtures.Candidate()), []);
+        using var stream = new FailedPdfStream();
+
+        var write = () => job.Write(stream);
+
+        write.Should().Throw<IOException>().WithMessage("PDF disk write failed");
+    }
+
+    private sealed class FailedPdfStream : MemoryStream
+    {
+        public override void Write(byte[] buffer, int offset, int count) =>
+            throw new IOException("PDF disk write failed");
+    }
+
     [Theory]
     [InlineData("HexPrintCollection.ttc", (int)PdfFontFailure.CollectionCompanion)]
     [InlineData("HexPrintVariable.ttf", (int)PdfFontFailure.VariableFace)]

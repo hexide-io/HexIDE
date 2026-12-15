@@ -1,3 +1,4 @@
+using System.Runtime.ExceptionServices;
 using System.Text;
 using SkiaSharp;
 
@@ -15,7 +16,11 @@ public static class PdfPageWriter
         if (!pages.MoveNext())
             return 0;
 
-        using var pdf = SKDocument.CreatePdf(output);
+        using var sink = new PdfOutputStream(output);
+        using var pdf = SKDocument.CreatePdf(sink);
+        sink.ThrowIfFailed();
+        if (pdf is null)
+            throw new IOException();
         using var paint = new SKPaint { Color = SKColors.Black, IsAntialias = true };
         var pageCount = 0;
         try
@@ -28,16 +33,56 @@ public static class PdfPageWriter
                 foreach (var run in page.Runs)
                     Draw(canvas, run, paint);
                 pdf.EndPage();
+                sink.ThrowIfFailed();
                 pageCount++;
             } while (pages.MoveNext());
 
             pdf.Close();
+            sink.ThrowIfFailed();
             return pageCount;
         }
         catch
         {
             pdf.Abort();
             throw;
+        }
+    }
+
+    // SkiaSharp calls Write and Flush from unmanaged code. Return the failure to Skia and
+    // rethrow on the managed side so the caller can discard the temporary PDF.
+    private sealed class PdfOutputStream(Stream output) : SKManagedWStream(output)
+    {
+        private ExceptionDispatchInfo? failure;
+
+        internal void ThrowIfFailed() => failure?.Throw();
+
+        protected override bool OnWrite(IntPtr buffer, IntPtr size)
+        {
+            if (failure is not null)
+                return false;
+            try
+            {
+                return base.OnWrite(buffer, size);
+            }
+            catch (Exception e) when (e is IOException or UnauthorizedAccessException or NotSupportedException)
+            {
+                failure = ExceptionDispatchInfo.Capture(e);
+                return false;
+            }
+        }
+
+        protected override void OnFlush()
+        {
+            if (failure is not null)
+                return;
+            try
+            {
+                base.OnFlush();
+            }
+            catch (Exception e) when (e is IOException or UnauthorizedAccessException or NotSupportedException)
+            {
+                failure = ExceptionDispatchInfo.Capture(e);
+            }
         }
     }
 
