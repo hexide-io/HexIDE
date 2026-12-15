@@ -40,7 +40,8 @@ method, correlation id, timestamp, size, outcome and elapsed time of every messa
 
 #### Scenario: A frame this client cannot read
 - **WHEN** something arrives that cannot be decoded as a JSON-RPC message
-- **THEN** the record holds the bytes and says they could not be decoded, rather than holding nothing
+- **THEN** the record says it could not be decoded, rather than holding nothing
+- **AND** it holds the bytes when that connection is armed
 
 A conversation cannot be recorded retrospectively. The thing a developer wants to look at is almost always
 something they noticed after it happened, and a tool that must be turned on first answers only the questions
@@ -52,7 +53,13 @@ This record SHALL carry no content from the user's documents.
 
 #### Scenario: What the record does not contain
 - **WHEN** nothing has been armed
-- **THEN** no document text, no file path and no user-authored string has been retained
+- **THEN** no document text and no user-authored string has been retained
+- **AND** the only content held is each connection's initialization exchange, whose request names the
+  workspace's folders and carries the server's configured options
+
+#### Scenario: The first document of a language opens its server
+- **WHEN** a server starts because a document of its language opened, and nothing has been armed
+- **THEN** that document's text and address are not retained, though its open is in the envelope record
 
 ### Requirement: Message content SHALL be retained only for a connection that has been armed
 Retaining message payloads SHALL require arming that connection explicitly.
@@ -82,7 +89,9 @@ away at that moment is taking it away when it was about to earn its keep.
 
 ### Requirement: The handshake SHALL be recorded in full regardless of arming
 The IDE SHALL retain the full content of each connection's initialization exchange whether or not that
-connection is armed, and SHALL NOT discard it to make room for later messages.
+connection is armed, and SHALL NOT discard it to make room for later messages. The exchange is the client's
+`initialize` request, the reply to it and the `initialized` notification. For an unarmed connection it SHALL
+be the only content retained.
 
 #### Scenario: Arming after a server has started
 - **WHEN** a developer arms a connection whose server started earlier
@@ -91,6 +100,11 @@ connection is armed, and SHALL NOT discard it to make room for later messages.
 #### Scenario: A long session
 - **WHEN** the record has filled and older messages are being discarded
 - **THEN** the initialization exchange is still there
+
+#### Scenario: The rest of the opening
+- **WHEN** nothing has been armed
+- **THEN** whatever else arrives or is sent while a connection starts keeps its envelope and not its content,
+  including a frame the client could not decode
 
 Servers here start lazily, when a document of their language is first opened, so arming after the fact
 cannot reach a handshake that has already happened. That is where the expensive failures live: several of

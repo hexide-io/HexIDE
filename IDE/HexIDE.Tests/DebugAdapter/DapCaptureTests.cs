@@ -18,7 +18,8 @@ public class DapCaptureTests
     [Fact]
     public async Task Pairs_reverse_requests_by_direction_and_keeps_exact_response_bytes()
     {
-        await using var log = new ConversationLog();
+        // Armed: unarmed, the reverse request's answer would not be kept, since only the handshake is (#7066).
+        await using var log = new ConversationLog(armEveryConnection: true);
         await using var peer = new Peer(capture: new(log, Id));
         var pending = peer.Request("initialize");
         await peer.Receive();
@@ -43,7 +44,7 @@ public class DapCaptureTests
     }
 
     [Fact]
-    public async Task Events_obey_opening_retention_arming_and_frame_limits()
+    public async Task Events_obey_handshake_retention_arming_and_frame_limits()
     {
         await using var log = new ConversationLog(new CaptureLimits(FrameBytes: 1024));
         await using var peer = new Peer(capture: new(log, Id));
@@ -55,7 +56,8 @@ public class DapCaptureTests
         await log.DrainAsync();
         var events = log.Snapshot(Id).Where(e => e.Kind == ConversationEntryKind.Notification).ToArray();
         events.Should().HaveCount(ConversationLog.OpeningFrames + 1);
-        log.Body(Id, events[0].Sequence).Should().NotBeNull();
+        log.Body(Id, events[0].Sequence).Should().BeNull(
+            "inside the opening too, an unarmed session keeps only the handshake, not the program's output (#7066)");
         log.Body(Id, events[^1].Sequence).Should().BeNull();
         events.Select(e => e.Method).Should().OnlyContain(name => name == "output");
         log.Arm(Id, true);
@@ -65,6 +67,36 @@ public class DapCaptureTests
         var last = log.Snapshot(Id).Last(e => e.Kind == ConversationEntryKind.Notification);
         log.Body(Id, last.Sequence)!.IsTruncated.Should().BeTrue();
         log.Body(Id, last.Sequence)!.RetainedBytes.Should().Be(1024);
+    }
+
+    [Fact]
+    public async Task An_unarmed_session_keeps_its_handshake_and_not_its_launch()
+    {
+        // A debug session's opening holds launch, with the program's path, arguments and environment. Only
+        // initialize, its reply and the adapter's initialized event are the handshake (#7066).
+        await using var log = new ConversationLog();
+        await using var peer = new Peer(capture: new(log, Id));
+        var initialize = peer.Request("initialize");
+        await peer.Reply(await peer.Receive(), """{"supportsConfigurationDoneRequest":true}""");
+        await initialize.WaitAsync(Patience, TestToken);
+        await peer.Send("""{"seq":101,"type":"event","event":"initialized"}""");
+        await peer.Client.Events.ReadAsync(TestToken);
+        var launch = peer.Request("launch", JsonSerializer.SerializeToElement(
+            new { program = "C:\\work\\private-project\\Secret7066.exe", env = new { TOKEN = "SENTINEL7066" } }));
+        await peer.Reply(await peer.Receive());
+        await launch.WaitAsync(Patience, TestToken);
+        await log.DrainAsync();
+
+        var entries = log.Snapshot(Id);
+        var asked = entries.Single(e => e.Method == "initialize");
+        Body(log, asked.Sequence).Should().Contain("\"command\":\"initialize\"");
+        Body(log, asked.AnswerSequence!.Value).Should().Contain("supportsConfigurationDoneRequest");
+        Body(log, entries.Single(e => e.Method == "initialized").Sequence).Should().Contain("initialized");
+
+        var launched = entries.Single(e => e.Method == "launch");
+        log.Body(Id, launched.Sequence).Should().BeNull("launch is the session's, not the handshake");
+        launched.AnswerSequence.Should().BeNull();
+        launched.Outcome.Should().Be(ConversationOutcome.Answered, "the envelope is recorded whatever the arming");
     }
 
     [Fact]
@@ -89,7 +121,8 @@ public class DapCaptureTests
     [Fact]
     public async Task Invalid_JSON_is_retained_and_pending_work_is_marked_abandoned()
     {
-        await using var log = new ConversationLog();
+        // Armed: an unarmed connection keeps no frame it could not read, since that could hold anything (#7066).
+        await using var log = new ConversationLog(armEveryConnection: true);
         await using var peer = new Peer(capture: new(log, Id));
         var pending = peer.Request("threads");
         await peer.Receive();
@@ -122,7 +155,7 @@ public class DapCaptureTests
     [Fact]
     public async Task A_mismatched_response_is_evidence_of_failure_not_a_successful_exchange()
     {
-        await using var log = new ConversationLog();
+        await using var log = new ConversationLog(armEveryConnection: true);
         await using var peer = new Peer(capture: new(log, Id));
         var pending = peer.Request("threads");
         await peer.Receive();
@@ -265,7 +298,8 @@ public class DapCaptureTests
     [InlineData("relative/雪\"module.bas")]
     public async Task Export_pseudonymises_source_paths_without_changing_the_raw_capture(string path)
     {
-        await using var log = new ConversationLog();
+        // Armed: unarmed, a loadedSource event's body, with its path, is not kept at all (#7066).
+        await using var log = new ConversationLog(armEveryConnection: true);
         await using var peer = new Peer(capture: new(log, Id));
         var raw = JsonSerializer.Serialize(new { seq = 1, type = "event", @event = "loadedSource", body = new { source = new { path } } });
         await peer.Send(raw);

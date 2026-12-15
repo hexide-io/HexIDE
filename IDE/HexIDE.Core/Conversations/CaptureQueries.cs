@@ -403,11 +403,12 @@ public static class CaptureQueries
         }
 
         var (_, evicted, refused) = log.Losses(connectionId);
-        var armed = log.IsArmed(connectionId) ? "armed" : "not armed";
+        // Refused means there was no room, not that nothing was armed: an unarmed frame isn't counted at all.
+        var armed = log.IsArmed(connectionId) ? "armed" : "not armed, so only its handshake's bodies are kept";
 
         return $"Envelope {sequence} exists and has no retained body. The connection is {armed}; "
-             + $"{refused} bodies were refused for want of arming and {evicted} have been evicted since. "
-             + "Which of the two applies to this one is not recorded.";
+             + $"{refused} bodies were refused for want of room and {evicted} have been evicted since. "
+             + "Which of these applies to this one is not recorded.";
     }
 
     private static ConversationEnvelope? FindEnvelope(
