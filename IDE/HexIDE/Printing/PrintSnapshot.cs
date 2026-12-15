@@ -1,5 +1,4 @@
 using System.Collections.Immutable;
-using AvaloniaEdit.Document;
 using HexIDE.Language;
 
 namespace HexIDE.Printing;
@@ -58,7 +57,7 @@ internal sealed class PrintSnapshotCapture(IEditorService editors)
         var end = start + length;
         var lines = ImmutableArray.CreateBuilder<PrintSourceLine>();
         var regionIndex = 0;
-        foreach (var line in new TextDocument(source.Text).Lines)
+        foreach (var line in LinesOf(source.Text))
         {
             while (regionIndex < source.Regions.Count && source.Regions[regionIndex].End <= line.Offset
                    && !source.Regions[regionIndex].OpenEnded)
@@ -68,11 +67,35 @@ internal sealed class PrintSnapshotCapture(IEditorService editors)
             if (selection.HasValue && (line.Offset >= end || line.Offset + line.TotalLength <= start))
                 continue;
 
-            var from = Math.Clamp(start, line.Offset, line.EndOffset);
-            var to = Math.Clamp(end, from, line.EndOffset);
+            var from = Math.Clamp(start, line.Offset, line.Offset + line.Length);
+            var to = Math.Clamp(end, from, line.Offset + line.Length);
             lines.Add(new PrintSourceLine(source.Text[from..to], line.LineNumber, from, source.Text[line.Offset..from]));
         }
 
         return new PrintModuleSnapshot(document.Name, lines.ToImmutable());
+    }
+
+    /// <summary>
+    /// The text's lines as the code window counts them: split at CR LF, CR or LF, with a last line after the final
+    /// break even when it is empty. Read without AvaloniaEdit's <c>TextDocument</c>, which checks the dispatcher's
+    /// thread, so a snapshot can be taken on any thread (#7163, #7152).
+    /// </summary>
+    private const char CarriageReturn = (char)13;
+    private const char LineFeed = (char)10;
+
+    private static IEnumerable<(int Offset, int Length, int TotalLength, int LineNumber)> LinesOf(string text)
+    {
+        var offset = 0;
+        var number = 1;
+        for (var index = 0; index < text.Length; index++)
+        {
+            if (text[index] is not (CarriageReturn or LineFeed))
+                continue;
+            var delimiter = text[index] == CarriageReturn && index + 1 < text.Length && text[index + 1] == LineFeed ? 2 : 1;
+            yield return (offset, index - offset, index - offset + delimiter, number++);
+            index += delimiter - 1;
+            offset = index + 1;
+        }
+        yield return (offset, text.Length - offset, text.Length - offset, number);
     }
 }
