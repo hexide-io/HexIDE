@@ -165,9 +165,10 @@ internal sealed class ModuleLevelBounds
                 throw ConstantExpressionRequired();
             return interpreter.ExecutionContext.TryGetVariable(env, name, out var value) ? (Vb6Value?)value : null;
         }
+        var enumMemberName = PrePass.EnumMemberName(name);
         foreach (var (enumName, members) in module.PrePass.Enums)
         {
-            if (!members.TryGetValue(name, out var member))
+            if (!members.TryGetValue(enumMemberName, out var member))
                 continue;
             // An Enum below is not yet a constant either (measured: `Const A = eLater + 1` above the Enum).
             if (module.PrePass.EnumDeclaredAt[enumName] >= position)
@@ -190,7 +191,7 @@ internal sealed class ModuleLevelBounds
             if (ReferenceEquals(owner, module))
                 continue;
             var standard = owner.Kind == InterpreterModuleKind.Standard;
-            if (!owner.PrePass.HasPendingEnumMember(name, publicOnly: !standard))
+            if (!owner.PrePass.HasPendingEnumMember(enumMemberName, publicOnly: !standard))
                 continue;
             if (standard)
                 await interpreter.RunModuleDeclarations(owner);
@@ -206,7 +207,7 @@ internal sealed class ModuleLevelBounds
                 continue;
             long? theirMember = null;
             foreach (var (enumName, members) in other.PrePass.Enums)
-                if (!other.PrePass.PrivateEnums.Contains(enumName) && members.TryGetValue(name, out var value))
+                if (!other.PrePass.PrivateEnums.Contains(enumName) && members.TryGetValue(enumMemberName, out var value))
                     theirMember = theirMember is null ? value : throw new VBCompileErrorException("Ambiguous name detected: " + name);
             var standard = other.Kind == InterpreterModuleKind.Standard;
             var theirConst = standard && other.PrePass.ModuleConsts.TryGetValue(name, out var theirs) && theirs.Public;
@@ -269,7 +270,7 @@ internal sealed class ModuleLevelBounds
         }
         if (interpreter.TryResolveEnum(parts[0], module, out var enumMembers))
         {
-            if (parts.Length != 2 || !enumMembers.TryGetValue(parts[1], out var member))
+            if (parts.Length != 2 || !enumMembers.TryGetValue(PrePass.EnumMemberName(parts[1]), out var member))
                 throw Unsupported(text);
             // The module's own Enum below is not yet a constant (measured: `Const C = Sizes.eMax` above the Enum).
             if (module.PrePass.EnumDeclaredAt.TryGetValue(parts[0], out var declaredAt) && declaredAt >= position)
@@ -321,9 +322,10 @@ internal sealed class ModuleLevelBounds
             var member = parts[1];
             if (other.PrePass.ModuleConsts.TryGetValue(member, out var theirs) && theirs.Public)
                 return await ModuleConst(other, member);
+            var enumMemberName = PrePass.EnumMemberName(member);
             foreach (var (enumName, members) in other.PrePass.Enums)
             {
-                if (!members.TryGetValue(member, out var value))
+                if (!members.TryGetValue(enumMemberName, out var value))
                     continue;
                 // `Module2.colMax` is 4 (measured); a member of its Private Enum is not found (measured).
                 if (other.PrePass.PrivateEnums.Contains(enumName))
@@ -335,7 +337,7 @@ internal sealed class ModuleLevelBounds
         }
         // `Module2.Cols.colMax`, a Public Enum of that module (measured: 4).
         else if (parts.Length == 3 && other.PrePass.Enums.TryGetValue(parts[1], out var enumMembers)
-                 && !other.PrePass.PrivateEnums.Contains(parts[1]) && enumMembers.TryGetValue(parts[2], out var enumValue))
+                 && !other.PrePass.PrivateEnums.Contains(parts[1]) && enumMembers.TryGetValue(PrePass.EnumMemberName(parts[2]), out var enumValue))
             return new Vb6Value(enumValue);
         throw Unsupported(text);
     }

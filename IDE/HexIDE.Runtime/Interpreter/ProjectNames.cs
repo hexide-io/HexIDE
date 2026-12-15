@@ -63,8 +63,13 @@ internal sealed class ProjectNames
                 continue;
             foreach (var (enumName, members) in owner.PrePass.Enums)
                 if (!owner.PrePass.PrivateEnums.Contains(enumName))
-                    foreach (var member in owner.PrePass.EnumMemberNames(enumName))
+                    foreach (var spelling in owner.PrePass.EnumMemberSpellings(enumName))
+                    {
+                        var member = PrePass.EnumMemberName(spelling);
                         names.Add(reader, owner, member);
+                        if (spelling != member)
+                            names.Add(reader, owner, spelling);
+                    }
         }
         // A Public variable or Const beside another module's visible procedure or Property is ambiguous as well
         // (Sub and Function measured in #880; Property Get and Let-only in #3359).
@@ -111,6 +116,6 @@ internal sealed class ProjectNames
             return false;
         if (owner is null)
             throw new VBCompileErrorException("Ambiguous name detected: " + name);
-        return owner.ModuleEnv.TryGetOwnVariableLocation(name, out location);
+        return owner.ModuleEnv.TryGetOwnVariableLocation(owner.PrePass.ResolveEnumMemberName(name), out location);
     }
 }
