@@ -100,6 +100,21 @@ public class FolderEntriesTests
         finally { Directory.Delete(dir, true); }
     }
 
+    // The offsets were measured in 64-bit processes. A 32-bit glibc readdir puts the type and name at 10 and 11, where a read
+    // at 18 and 19 would take a link for something else, so a 32-bit process lists with .NET, as Windows does.
+    [Theory]
+    [InlineData(true, false, true, 18, 19)]
+    [InlineData(false, true, true, 20, 21)]
+    [InlineData(true, false, false, null, null)]
+    [InlineData(false, true, false, null, null)]
+    [InlineData(false, false, true, null, null)]
+    public void Native_offsets_are_read_only_where_they_were_measured(bool linux, bool macOS, bool is64BitProcess, int? typeAt, int? nameAt)
+    {
+        (int, int)? expected = typeAt is { } type ? (type, nameAt!.Value) : null;
+
+        FolderEntries.Layout(linux, macOS, is64BitProcess).Should().Be(expected);
+    }
+
     // The listings a project's folders meet go through FolderEntries; .NET's listing put back fails this row.
     [Theory]
     [InlineData("IDE/ProjectLocalState.cs")]

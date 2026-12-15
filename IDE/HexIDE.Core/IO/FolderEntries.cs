@@ -15,7 +15,9 @@ namespace HexIDE.IO;
 /// <remarks>
 /// Each entry's type and name sit at fixed offsets in <c>struct dirent</c>, measured on 2026-12-15 with a C probe: 18 and 19
 /// with glibc on x64, and at compile time against the aarch64 headers; 20 and 21 on macOS, Apple silicon and Intel alike.
-/// Intel macOS needs the <c>$INODE64</c> entry points for that layout.
+/// Intel macOS needs the <c>$INODE64</c> entry points for that layout. Those are 64-bit processes. In a 32-bit one, glibc's
+/// <c>readdir</c> puts them at 10 and 11 (measured the same day), so read at 18 and 19 a link would pass for something else;
+/// a 32-bit process, and anywhere the native calls can't be found, lists with .NET, which asks a link's target, as before.
 /// </remarks>
 internal static partial class FolderEntries
 {
@@ -35,9 +37,9 @@ internal static partial class FolderEntries
     /// </summary>
     internal static List<Entry> List(string directory)
     {
-        if (OperatingSystem.IsLinux() || OperatingSystem.IsMacOS())
+        if (Layout(OperatingSystem.IsLinux(), OperatingSystem.IsMacOS(), Environment.Is64BitProcess) is { } layout)
         {
-            try { return ListNative(directory); }
+            try { return ListNative(directory, layout.TypeAt, layout.NameAt); }
             catch (Exception ex) when (ex is EntryPointNotFoundException or DllNotFoundException)
             {
                 if (Interlocked.Exchange(ref missingNativeCallLogged, 1) == 0)
@@ -54,10 +56,16 @@ internal static partial class FolderEntries
                 (entry.Attributes & FileAttributes.ReparsePoint) != 0),
             new EnumerationOptions { MatchType = MatchType.Win32, AttributesToSkip = 0, IgnoreInaccessible = false }).ToList();
 
-    private static List<Entry> ListNative(string directory)
+    /// <summary>
+    /// Where a native entry's type and name sit, or null where they weren't measured and .NET's listing is used: Windows,
+    /// and any 32-bit process, whose layout differs (see the remarks).
+    /// </summary>
+    internal static (int TypeAt, int NameAt)? Layout(bool linux, bool macOS, bool is64BitProcess) =>
+        !is64BitProcess ? null : macOS ? (20, 21) : linux ? (18, 19) : null;
+
+    private static List<Entry> ListNative(string directory, int typeAt, int nameAt)
     {
         var intelMac = OperatingSystem.IsMacOS() && RuntimeInformation.ProcessArchitecture == Architecture.X64;
-        var (typeAt, nameAt) = OperatingSystem.IsMacOS() ? (20, 21) : (18, 19);
         var handle = intelMac ? OpenDirInode64(directory) : OpenDir(directory);
         if (handle == IntPtr.Zero) throw Failure(Marshal.GetLastPInvokeError(), directory);
         try
