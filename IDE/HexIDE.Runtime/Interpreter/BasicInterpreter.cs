@@ -2928,6 +2928,8 @@ public partial class BasicInterpreter : IAntlrErrorListener<IToken>, IAntlrError
                 && TryResolveEnum(typeName, owner, out _))
                 p = p with { DeclaredType = Vb6Value.ValueType.Long };
             callee.Parameters.Add(p.Name);
+            if (!p.ByRef)
+                callee.ByValParameters.Add(p.Name);
             if (p.ReadsAsVariant)
                 callee.VariantParameters.Add(p.Name);
             if (p.DeclaredObject)

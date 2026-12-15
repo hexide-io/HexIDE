@@ -520,7 +520,10 @@ internal static class VbRecordFormat
                         throw new NotImplementedException("Get/Put with an array held in a Variant Type field is unmeasured (#4925)");
                     if (array.IsDynamic)
                     {
-                        if (array.IsLocked)
+                        // #7008 L3/L4: a containing record can replace its dynamic Integer array field
+                        // while a call holds an element ByRef. A concurrent For Each lock is unmeasured.
+                        if (array.IsLocked && (array.ElementType != Vb6Value.ValueType.Integer
+                            || array.LockCount != array.ByRefLockCount))
                             throw new NotImplementedException("Get into a locked dynamic Type array field is unmeasured (#4925)");
                         var bounds = ReadDescriptor(source);
                         array = array.NewWithBounds(bounds.Count == 0 ? null : bounds);
