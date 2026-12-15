@@ -11,11 +11,16 @@ public sealed class DisabledCaptionTests
 {
     private static readonly Color GrayText = Color.Parse("#808080");
 
-    [AvaloniaFact]
-    public void DisabledCaptionUsesGrayText()
+    [AvaloniaTheory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void DisabledCaptionUsesGrayText(bool radioButton)
     {
-        var disabled = new CheckBox { Content = "Disabled", IsEnabled = false };
-        var enabled = new CheckBox { Content = "Enabled" };
+        ContentControl disabled = radioButton ? new RadioButton() : new CheckBox();
+        ContentControl enabled = radioButton ? new RadioButton() : new CheckBox();
+        disabled.Content = "Disabled";
+        disabled.IsEnabled = false;
+        enabled.Content = "Enabled";
         var window = new Window { Content = new StackPanel { Children = { disabled, enabled } } };
         try
         {
@@ -69,9 +74,9 @@ public sealed class DisabledCaptionTests
         finally { window.Close(); }
     }
 
-    private static Color CaptionColor(CheckBox checkBox)
+    private static Color CaptionColor(ContentControl control)
     {
-        var presenter = checkBox.GetVisualDescendants().OfType<ContentPresenter>()
+        var presenter = control.GetVisualDescendants().OfType<ContentPresenter>()
             .Single(p => p.Name == "PART_ContentPresenter");
         var caption = presenter.GetVisualDescendants().OfType<TextBlock>().Single();
         return caption.Foreground.Should().BeAssignableTo<ISolidColorBrush>().Which.Color;

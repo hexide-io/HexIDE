@@ -125,9 +125,7 @@ public class PrintPdfTests
     public void GlyphFallbackIsAlsoPreflightedAndReported()
     {
         var normal = PrintFontFixtures.Read();
-        var ascii = normal.ToArray();
-        var unicode = ascii.AsSpan().IndexOf(new byte[] { 0, 3, 0, 10 });
-        ascii[unicode + 3] = 9; // Disable the Windows UCS-4 cmap, keeping its ASCII cmap.
+        var ascii = PrintFontFixtures.AsciiOnly();
         var source = new Source(_ => new PdfFontCandidate(SKData.CreateCopy(ascii), 0))
         {
             Character = _ => new PdfFontCandidate(SKData.CreateCopy(normal), 0)
