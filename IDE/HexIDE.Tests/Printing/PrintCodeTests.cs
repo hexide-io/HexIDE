@@ -217,7 +217,8 @@ public class PrintCodeTests : IDisposable
         windows.MessageBox(Arg.Any<string>(), "Print", MessageBoxButtons.OkCancel, MessageBoxIcon.Information)
             .Returns(call =>
             {
-                call.ArgAt<string>(0).Should().Contain("Restricted").And.Contain(Font).And.Contain("restricts embedding");
+                call.ArgAt<string>(0).Should().Be($"“Restricted” will be replaced with “{Font}” in the PDF. "
+                    + "Reason: the font license restricts embedding");
                 noticed = true;
                 folder.EnumerateFileSystemInfos().Should().BeEmpty();
                 return proceed ? MessageBoxResult.Ok : MessageBoxResult.Cancel;
@@ -232,6 +233,27 @@ public class PrintCodeTests : IDisposable
 
         noticed.Should().BeTrue();
         File.Exists(Path.Combine(folder.FullName, "Module.pdf")).Should().Be(proceed);
+    }
+
+    [Vb6Format]
+    [Fact]
+    public async Task Glyph_fallback_notice_applies_only_to_missing_characters()
+    {
+        const string primary = "HexIDE ASCII Test";
+        var module = AddModule(TestHelpers.CreateProject(), "Module");
+        module.UpdateCode("' aΩ");
+        settings.EditorFontFamily.Returns(primary);
+        fonts.Family(primary).Returns(_ => new PdfFontCandidate(SKData.CreateCopy(PrintFontFixtures.AsciiOnly()), 0));
+        fonts.ForCharacter(primary, 'Ω').Returns(_ => PrintFontFixtures.Candidate());
+        windows.ShowDialog(Arg.Any<PrintScopeViewModel>()).Returns(true);
+        windows.MessageBox(Arg.Any<string>(), "Print", MessageBoxButtons.OkCancel, MessageBoxIcon.Information)
+            .Returns(MessageBoxResult.Cancel);
+
+        await Execute(Service().CreatePrintCommand(() => ModuleContext(module)));
+
+        await windows.Received(1).MessageBox($"Characters missing from “{primary}” will use “{Font}” in the PDF.",
+            "Print", MessageBoxButtons.OkCancel, MessageBoxIcon.Information);
+        await windows.DidNotReceive().SaveFilePickerAsync(Arg.Any<FilePickerSaveOptions>());
     }
 
     [Vb6Format]
