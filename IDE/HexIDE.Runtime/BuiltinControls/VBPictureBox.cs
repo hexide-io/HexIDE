@@ -70,6 +70,23 @@ public class VBPictureBox : TemplatedControl, IVBContainerControl
         AvaloniaProperty.Register<VBPictureBox, IImage?>(nameof(Picture));
 
     public bool AutoSize { get; set; }
+    private bool applyingAlignedBounds;
+
+    internal void SetAlignedBounds(Rect bounds)
+    {
+        applyingAlignedBounds = true;
+        try
+        {
+            Canvas.SetLeft(this, bounds.X);
+            Canvas.SetTop(this, bounds.Y);
+            Width = bounds.Width;
+            Height = bounds.Height;
+        }
+        finally
+        {
+            applyingAlignedBounds = false;
+        }
+    }
 
     public byte[]? PictureData
     {
@@ -126,7 +143,7 @@ public class VBPictureBox : TemplatedControl, IVBContainerControl
             OnPictureDataChanged();
             return;
         }
-        if ((change.Property != WidthProperty && change.Property != HeightProperty)
+        if (applyingAlignedBounds || (change.Property != WidthProperty && change.Property != HeightProperty)
             || RuntimePaint.Form(this) is not { IsShown: true })
             return;
         this.ExecuteSub(RuntimePaint.ResizeEvent);

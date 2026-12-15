@@ -3,7 +3,10 @@ using System.Collections.Generic;
 using System.Linq;
 using Avalonia;
 using Avalonia.Controls;
-using HexIDE.Runtime.AvaloniaInterop;
+using Avalonia.Controls.Primitives;
+using Avalonia.Layout;
+using Avalonia.Styling;
+using Avalonia.Threading;
 using HexIDE.Runtime.BuiltinTypes;
 
 namespace HexIDE.Runtime;
@@ -14,27 +17,121 @@ internal sealed class MdiWorkspace : Canvas
     internal const double InsetTwips = 60;
     private const double Inset = InsetTwips / VBScaleModeExtensions.PixelToTwips;
     private const int CascadeStep = 26;
-    private readonly Window owner;
+    // #7090 inferred 17-DIP scroll bars from the 255-twip loss per axis.
+    private const double ScrollBarSize = 17;
     private readonly List<MdiChildFrame> activationOrder = [];
+    private bool horizontalBar;
+    private bool verticalBar;
+    private bool barUpdatePending;
+    private Vector scrollOrigin;
     private int created;
     private int zOrder;
 
-    internal MdiWorkspace(Window owner)
+    internal MdiWorkspace()
     {
-        this.owner = owner;
-        Margin = new Thickness(Inset / 2);
         UseLayoutRounding = false;
-        SizeChanged += (_, _) =>
+        ClipToBounds = true;
+        Background = Avalonia.Media.Brushes.Transparent;
+        Viewport = new ScrollViewer
         {
-            foreach (var child in Children.OfType<MdiChildFrame>())
-                if (child.State == WindowState.Minimized)
-                    child.RepositionMinimized();
+            Content = this,
+            AllowAutoHide = false,
+            BringIntoViewOnFocusChange = false,
+            UseLayoutRounding = false,
+            ClipToBounds = true,
+            HorizontalScrollBarVisibility = ScrollBarVisibility.Disabled,
+            VerticalScrollBarVisibility = ScrollBarVisibility.Disabled,
+            ZIndex = int.MinValue,
         };
+        Viewport.Styles.Add(new Style(x => x.OfType<ScrollViewer>().Template().OfType<ScrollBar>()
+            .PropertyEquals(ScrollBar.OrientationProperty, Orientation.Vertical))
+        {
+            Setters = { new Setter(WidthProperty, ScrollBarSize) },
+        });
+        Viewport.Styles.Add(new Style(x => x.OfType<ScrollViewer>().Template().OfType<ScrollBar>()
+            .PropertyEquals(ScrollBar.OrientationProperty, Orientation.Horizontal))
+        {
+            Setters = { new Setter(HeightProperty, ScrollBarSize) },
+        });
     }
 
-    internal Size ClientSize => new(
-        Math.Max(0, ControlPositions.ClientPixels(owner, false) - Inset),
-        Math.Max(0, ControlPositions.ClientPixels(owner, true) - Inset));
+    internal ScrollViewer Viewport { get; }
+    internal Size ClientSize { get; private set; }
+
+    internal void SetArea(Rect area, bool preserveScrollBars)
+    {
+        SetLeft(Viewport, area.X + Inset / 2);
+        SetTop(Viewport, area.Y + Inset / 2);
+        Viewport.Width = Math.Max(0, area.Width - Inset);
+        Viewport.Height = Math.Max(0, area.Height - Inset);
+        UpdateScrollBars(preserveScrollBars);
+    }
+
+    internal void UpdateScrollBars(bool preserveScrollBars = false)
+    {
+        double left = 0, top = 0, right = 0, bottom = 0;
+        foreach (var child in Children.OfType<MdiChildFrame>())
+        {
+            if (!child.IsShown || child.State == WindowState.Minimized)
+                continue;
+            var x = GetLeft(child);
+            var y = GetTop(child);
+            left = Math.Min(left, x);
+            top = Math.Min(top, y);
+            right = Math.Max(right, x + child.Width);
+            bottom = Math.Max(bottom, y + child.Height);
+        }
+
+        var horizontal = left < 0 || right > Viewport.Width;
+        var vertical = top < 0 || bottom > Viewport.Height - (horizontal ? ScrollBarSize : 0);
+        horizontal |= right > Viewport.Width - (vertical ? ScrollBarSize : 0);
+        vertical |= bottom > Viewport.Height - (horizontal ? ScrollBarSize : 0);
+
+        // In #7090 step 6 Resize sees the old horizontal bar, and DoEvents sees the space it gave back.
+        if (preserveScrollBars && (horizontalBar && !horizontal || verticalBar && !vertical))
+        {
+            horizontal |= horizontalBar;
+            vertical |= verticalBar;
+            if (!barUpdatePending)
+            {
+                barUpdatePending = true;
+                Dispatcher.UIThread.Post(() =>
+                {
+                    barUpdatePending = false;
+                    UpdateScrollBars();
+                }, DispatcherPriority.Background);
+            }
+        }
+
+        horizontalBar = horizontal;
+        verticalBar = vertical;
+        Viewport.HorizontalScrollBarVisibility = horizontal ? ScrollBarVisibility.Visible : ScrollBarVisibility.Disabled;
+        Viewport.VerticalScrollBarVisibility = vertical ? ScrollBarVisibility.Visible : ScrollBarVisibility.Disabled;
+        ClientSize = new Size(Math.Max(0, Viewport.Width - (vertical ? ScrollBarSize : 0)),
+            Math.Max(0, Viewport.Height - (horizontal ? ScrollBarSize : 0)));
+        Width = Math.Max(ClientSize.Width, right) - left;
+        Height = Math.Max(ClientSize.Height, bottom) - top;
+        var origin = new Vector(-left, -top);
+        if (scrollOrigin != origin)
+        {
+            scrollOrigin = origin;
+            InvalidateArrange();
+        }
+        foreach (var child in Children.OfType<MdiChildFrame>())
+            if (child.State == WindowState.Minimized)
+                child.RepositionMinimized();
+    }
+
+    protected override Size ArrangeOverride(Size finalSize)
+    {
+        // Include negative positions in the scroll extent while leaving the child's VB Left and Top alone.
+        foreach (var child in Children)
+        {
+            var origin = new Point(GetLeft(child), GetTop(child)) + scrollOrigin;
+            child.Arrange(new Rect(origin, child.DesiredSize));
+        }
+        return finalSize;
+    }
 
     internal MdiChildFrame? ActiveChild { get; private set; }
     internal bool Unloading { get; set; }
@@ -80,6 +177,7 @@ internal sealed class MdiWorkspace : Canvas
         if (ReferenceEquals(ActiveChild, child))
             ActiveChild = null;
         Children.Remove(child);
+        UpdateScrollBars();
     }
 
     private MdiChildFrame? NextChild(MdiChildFrame leaving) => activationOrder.LastOrDefault(child =>

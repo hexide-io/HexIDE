@@ -28,6 +28,7 @@ public class VBWindowContext : IModuleExecutionRoot
     private bool formDeclarationsRun;
     internal ProjectElements.FormDefinition? FormDefinition { get; set; }
     internal MdiWorkspace? MdiWorkspace { get; set; }
+    internal MdiFormLayout? MdiLayout { get; set; }
     internal bool IsMdiForm => template?.IsMdiForm == true;
     internal string FormEventName(string eventName) =>
         (template ?? interpreter?.PrimaryModule)?.FormEventName(eventName) ?? $"Form_{eventName}";
@@ -375,7 +376,9 @@ public class VBWindowContext : IModuleExecutionRoot
         resizedAt = view.Extent;
         var startupShow = startupShowPending;
         startupShowPending = false;
+        MdiLayout?.ResizeClient();
         Raise(FormEventName("Resize"), () => null, startupShowResize: startupShow);
+        MdiLayout?.RaiseInitialResize();
     }
 
     /// <summary>
@@ -397,7 +400,10 @@ public class VBWindowContext : IModuleExecutionRoot
             && (now.Size.Width > resizedAt.Size.Width || now.Size.Height > resizedAt.Size.Height);
         var restored = resizedAt.State == WindowState.Minimized && now.State != WindowState.Minimized;
         resizedAt = now;
+        var alignedResized = MdiLayout?.ResizeClient(preserveScrollBars: true);
         ExecuteFormEvent("Resize");
+        if (alignedResized is not null)
+            MdiFormLayout.RaiseResize(alignedResized);
         if (shownSinceLoad && (restored || grew && (paintGrowth || sizeSet)))
             RuntimePaint.PostForm(this, includePictures: restored);
     }

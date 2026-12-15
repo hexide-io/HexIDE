@@ -220,17 +220,6 @@ public class MDIFormRuntimeTests
         run.Printed.Should().Equal("before", "child Initialize", "child Load", "True");
     }
 
-    [AvaloniaTheory]
-    [InlineData("   Begin VB.PictureBox Picture1\r\n      Align = 1\r\n   End")]
-    [InlineData("   Begin VB.Menu mnuFile\r\n      Caption = \"File\"\r\n   End")]
-    public void Saved_controls_and_menus_are_refused_before_Initialize(string block)
-    {
-        var run = Run("Load MDIForm1", InitializeMarker, designerLines: block);
-        run.Errors.Should().ContainSingle().Which.Should().BeAssignableTo<NotImplementedException>()
-            .Which.Message.Should().Contain("controls and menus").And.Contain("#5313");
-        run.Printed.Should().BeEmpty();
-    }
-
     [AvaloniaFact]
     public void Saved_AutoShowChildren_False_is_refused_before_Initialize()
     {
