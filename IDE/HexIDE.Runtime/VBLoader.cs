@@ -1120,6 +1120,8 @@ public class VBLoader
     private static void RefuseUnsupportedControls(FormDefinition element, ICollection<string> runtimeBlocks)
     {
         var lines = new List<(string Text, UserControlExpansion.Refusal? Expansion)>();
+        // The lines that name a control HexIDE leaves out by design (#7025).
+        var excluded = new HashSet<string>(StringComparer.Ordinal);
         if (UnknownClientSize(element) is { } sizeRefusal)
             lines.Add((sizeRefusal, null));
         var carried = element.Components.SelectMany(component =>
@@ -1134,7 +1136,7 @@ public class VBLoader
                 && RuntimeControlBlock(block.Text, "MSComCtl2.FlatScrollBar") is null
                 && RuntimeControlBlock(block.Text, "MSComCtl2.Animation") is null
                 && RuntimeControlBlock(block.Text, "MSComCtl2.DTPicker") is null)
-                DescribeUncreatable(block.Text, lines, limit);
+                DescribeUncreatable(block.Text, lines, limit, excluded);
         // A loaded .ctl can change in place. Recheck the current graph once at the form, before any recursive instantiation.
         if (element.RootVBTypeName != "VB.UserControl" && new UserControlExpansion().FirstOverLimitPlacement(element) is { } refusal)
             lines.Add((refusal.English, refusal));
@@ -1152,7 +1154,10 @@ public class VBLoader
             }
             if (component.BaseClass is ComponentBaseClass { RunTimeIssue: { } issue })
             {
-                lines.Add((UncreatableControl(component.BaseClass.VBTypeName, component.GetPropertyOrDefault(VBProperties.NameProperty), issue), null));
+                var text = UncreatableControl(component.BaseClass.VBTypeName, component.GetPropertyOrDefault(VBProperties.NameProperty), issue);
+                lines.Add((text, null));
+                if (ExcludedControls.ContainsKey(component.BaseClass.VBTypeName))
+                    excluded.Add(text);
                 continue;
             }
             foreach (var property in component.UnknownRawProperties)
@@ -1167,7 +1172,12 @@ public class VBLoader
         if (lines.Any(line => line.Expansion is not null))
             throw new UserControlExpansion.RunRefusal(lines);
         if (lines.Count > 0)
-            throw new NotImplementedException(string.Join("\n", lines.Select(line => line.Text).Distinct()));
+        {
+            var message = string.Join("\n", lines.Select(line => line.Text).Distinct());
+            throw lines.All(line => excluded.Contains(line.Text))
+                ? new ExcludedControlRefusal(message)
+                : new NotImplementedException(message);
+        }
     }
 
     private static VBSerializedComponent? ImageComboBlock(string block)
@@ -1242,7 +1252,7 @@ public class VBLoader
     // one can't be created either, even one HexIDE models, because the block is carried as text and nothing in it is read.
     // A control array's elements share a name, so they are named once.
     private static void DescribeUncreatable(string block, List<(string Text, UserControlExpansion.Refusal? Expansion)> lines,
-        UserControlExpansion.Limit? limit)
+        UserControlExpansion.Limit? limit, ISet<string> excluded)
     {
         (string Type, string Name)? outer = null;
         foreach (var raw in block.Split('\n'))
@@ -1260,7 +1270,12 @@ public class VBLoader
                 lines.Add((refusal.English, refusal));
             }
             else
-                lines.Add((UncreatableControl(parts[1], parts[2], TrackingIssue(parts[1]), outer), null));
+            {
+                var text = UncreatableControl(parts[1], parts[2], TrackingIssue(parts[1]), outer);
+                lines.Add((text, null));
+                if (ExcludedControls.ContainsKey(parts[1]))
+                    excluded.Add(text);
+            }
             outer ??= (parts[1], parts[2]);
         }
     }

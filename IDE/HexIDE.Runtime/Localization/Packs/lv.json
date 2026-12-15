@@ -117,6 +117,7 @@
     "Str.Vb6Toolchain.RunNotAProgram": "Projekts {0} izveido bibliotēku vai komponentu un neveido palaižamu programmu. Lai to izveidotu, izvēlieties “{1}”.",
     "Str.Vb6Toolchain.RunNotBuilt": "VB6 ziņoja, ka {0} ir izveidots, taču HexIDE nevarēja apstiprināt, ka veidošana ierakstīja tā programmu, tāpēc to nepalaida. Palaišana ar VB6 palaiž tikai programmu, ko tās veidošana tikko ierakstīja.\n\n{1}",
     "Str.ProjectRunner.NotImplementedYet": "HexIDE to vēl neīsteno:\n\n{0}",
+    "Str.ProjectRunner.NotRunByDesign": "HexIDE to neizpilda:\n\n{0}",
     "Str.MakeProject.NoStartup": "Nav atrasts starta projekts.",
     "Str.MakeProject.Browser": "Programmas izveide pārlūkā nav pieejama. Lietojiet HexIDE darbvirsmas versiju.",
     "Str.MakeProject.UnsupportedPlatform": "Šajā operētājsistēmā programmas izveide netiek atbalstīta. Lietojiet HexIDE sistēmā Windows, macOS vai Linux.",

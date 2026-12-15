@@ -117,6 +117,7 @@
     "Str.Vb6Toolchain.RunNotAProgram": "Prosjektet {0} bygger et bibliotek eller en komponent og lager ikke noe kjørbart program. Velg «{1}» for å bygge det.",
     "Str.Vb6Toolchain.RunNotBuilt": "VB6 meldte at {0} ble bygget, men HexIDE kunne ikke bekrefte at byggingen skrev programmet, så det ble ikke startet. Kjør med VB6 starter bare et program som byggingen nettopp har skrevet.\n\n{1}",
     "Str.ProjectRunner.NotImplementedYet": "HexIDE implementerer ikke dette ennå:\n\n{0}",
+    "Str.ProjectRunner.NotRunByDesign": "HexIDE kjører ikke dette:\n\n{0}",
     "Str.ProjectLoad.ModuleFailed": "Kunne ikke laste modulen {0}: {1}",
     "Str.ProjectLoad.NotARegularFile": "{0} ble ikke åpnet fordi det ikke er en vanlig fil: det er en enhet, et rør eller lignende.",
     "Str.ProjectLoad.MemberNotFound": "Prosjektfilen ble ikke funnet: {0}",

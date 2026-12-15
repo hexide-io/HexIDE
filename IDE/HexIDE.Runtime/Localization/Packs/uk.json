@@ -117,6 +117,7 @@
     "Str.Vb6Toolchain.RunNotAProgram": "Проєкт {0} створює бібліотеку або компонент і не генерує виконуваної програми. Щоб зібрати проєкт, виберіть «{1}».",
     "Str.Vb6Toolchain.RunNotBuilt": "VB6 повідомив, що {0} зібрано, але HexIDE не вдалося підтвердити, що збирання записало його програму, тож її не запущено. Запуск за допомогою VB6 запускає лише програму, яку його збирання щойно записало.\n\n{1}",
     "Str.ProjectRunner.NotImplementedYet": "HexIDE ще не підтримує цього:\n\n{0}",
+    "Str.ProjectRunner.NotRunByDesign": "HexIDE не запускає це:\n\n{0}",
     "Str.ProjectLoad.ModuleFailed": "Не вдалося завантажити модуль {0}: {1}",
     "Str.ProjectLoad.NotARegularFile": "{0} не було відкрито, оскільки це не звичайний файл: це пристрій, канал або подібний об’єкт.",
     "Str.ProjectLoad.MemberNotFound": "Файл проєкту не знайдено: {0}",

@@ -160,7 +160,8 @@ internal static class RegistrationGrants
             LanguagePackKeys =
             [
                 "Str.PropDesc.*", "Str.ProjectType.*", "Str.ProjectLoad.*", "Str.MakeProject.*", "Str.Vb6Toolchain.*",
-                "Str.ProjectRunner.NotImplementedYet", "Str.Standalone.WaylandUnavailableEnvironment",
+                "Str.ProjectRunner.NotImplementedYet", "Str.ProjectRunner.NotRunByDesign",
+                "Str.Standalone.WaylandUnavailableEnvironment",
             ],
             // Its controls draw themselves in the designer (#5591).
             DesignerPictures = true,

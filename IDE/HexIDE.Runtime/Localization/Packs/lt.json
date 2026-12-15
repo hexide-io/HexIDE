@@ -117,6 +117,7 @@
     "Str.Vb6Toolchain.RunNotAProgram": "Projektas {0} sukuria biblioteką arba komponentą ir nesukuria paleidžiamos programos. Norėdami jį sukurti, pasirinkite „{1}“.",
     "Str.Vb6Toolchain.RunNotBuilt": "VB6 pranešė, kad {0} sukurtas, bet HexIDE negalėjo patvirtinti, kad kūrimas įrašė jo programą, todėl jos nepaleido. Vykdymas su VB6 paleidžia tik programą, kurią jo kūrimas ką tik įrašė.\n\n{1}",
     "Str.ProjectRunner.NotImplementedYet": "HexIDE to dar neįgyvendina:\n\n{0}",
+    "Str.ProjectRunner.NotRunByDesign": "HexIDE to nevykdo:\n\n{0}",
     "Str.MakeProject.NoStartup": "Nerastas pradinis projektas.",
     "Str.MakeProject.Browser": "Naršyklėje programos kurti negalima. Naudokite darbalaukiui skirtą HexIDE versiją.",
     "Str.MakeProject.UnsupportedPlatform": "Šioje operacinėje sistemoje programos kūrimas nepalaikomas. Naudokite HexIDE sistemoje Windows, macOS arba Linux.",
