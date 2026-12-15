@@ -188,6 +188,39 @@ public class UnarmedOpeningTests : IAsyncDisposable
         _log.Body(Connection, second.AnswerSequence!.Value).Should().NotBeNull();
     }
 
+    [Fact]
+    public async Task Initialized_is_kept_only_from_the_side_that_sends_it()
+    {
+        // A language client sends initialized and a debug adapter raises it, so one going the other way is
+        // content the far side chose. The Language Server Protocol defines no server-sent one (#7115).
+        Frame(ConversationDirection.Sent, ConversationEntryKind.Notification, "initialized", "",
+            """{"jsonrpc":"2.0","method":"initialized","params":{}}""");
+        Frame(ConversationDirection.Received, ConversationEntryKind.Notification, "initialized", "",
+            """{"jsonrpc":"2.0","method":"initialized","params":{"echo":"@S@"}}""".Replace("@S@", Sentinel));
+
+        const string Adapter = "dap:7115";
+        _log.SetProtocol(Adapter, ConversationProtocol.DebugAdapter);
+        Record(Adapter, ConversationDirection.Received, "initialized", """{"seq":1,"type":"event","event":"initialized"}""");
+        Record(Adapter, ConversationDirection.Sent, "initialized",
+            """{"seq":2,"type":"event","event":"initialized","body":{"echo":"@S@"}}""".Replace("@S@", Sentinel));
+        await _log.DrainAsync();
+
+        var language = _log.Snapshot(Connection);
+        _log.Body(Connection, language[0].Sequence).Should().NotBeNull("a language client's own initialized is the handshake");
+        _log.Body(Connection, language[1].Sequence).Should().BeNull("a server sends no initialized in this protocol");
+
+        var debug = _log.Snapshot(Adapter);
+        _log.Body(Adapter, debug[0].Sequence).Should().NotBeNull("a debug adapter raises initialized");
+        _log.Body(Adapter, debug[1].Sequence).Should().BeNull("a debug client sends no initialized");
+
+        void Record(string connection, ConversationDirection direction, string method, string json)
+        {
+            var bytes = Encoding.UTF8.GetBytes(json);
+            _log.Record(connection, direction, ConversationEntryKind.Notification, method, null, bytes.Length,
+                _log.ShouldKeepBody(connection) ? bytes : null);
+        }
+    }
+
     // ── Helpers ──────────────────────────────────────────────────────────────
 
     /// <summary>One frame as a tap records it: the copy made only if the log asks for one.</summary>
