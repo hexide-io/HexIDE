@@ -32,12 +32,18 @@ public class MenuBindingTests
     }
 
     [Theory]
-    [InlineData("Str.Menu.File.Print")]
-    [InlineData("Str.Menu.File.PrintSetup")]
-    public void Unimplemented_printing_is_disabled(string key)
+    [InlineData("Str.Menu.File.Print", "shell.PrintCommand")]
+    [InlineData("Str.Menu.File.PrintSetup", "shell.PrintSetupCommand")]
+    public void File_print_commands_reach_the_shell(string key, string command) =>
+        MenuItem(key).Command.Should().Be(command);
+
+    [Fact]
+    public void Explorer_print_reaches_its_contextual_command()
     {
-        MenuItem(key).Command.Should().Be("application.DisabledCommand");
-        ApplicationCommands.DisabledCommand.CanExecute(null).Should().BeFalse();
+        var explorer = XDocument.Load(Path.Combine(ViewsDirectory(), "Tools", "Projects", "ProjectToolView.axaml"));
+        explorer.Descendants().Single(element =>
+                (string?)element.Attribute("Header") == "{DynamicResource Str.Tool.Project.Menu.Print}")
+            .Attribute("Command")!.Value.Should().Be("{CompiledBinding PrintCommand}");
     }
 
     [Fact]

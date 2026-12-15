@@ -141,6 +141,8 @@ internal static class MenuHostRegistry
             ["shell.OpenOutlineCommand"] = new("{CompiledBinding OpenOutlineCommand}", null, nameof(MainViewViewModel.OpenOutlineCommand)),
             ["shell.OpenProtocolInspectorCommand"] = new("{CompiledBinding OpenProtocolInspectorCommand}", null, nameof(MainViewViewModel.OpenProtocolInspectorCommand)),
             ["shell.OpenRecentEditsTool"] = new("{CompiledBinding OpenRecentEditsTool}", null, nameof(MainViewViewModel.OpenRecentEditsTool)),
+            ["shell.PrintCommand"] = new("{CompiledBinding PrintCommand}", null, nameof(MainViewViewModel.PrintCommand)),
+            ["shell.PrintSetupCommand"] = new("{CompiledBinding PrintSetupCommand}", null, nameof(MainViewViewModel.PrintSetupCommand)),
             ["shell.RecoverUnsavedWorkCommand"] = new("{CompiledBinding RecoverUnsavedWorkCommand}", null, nameof(MainViewViewModel.RecoverUnsavedWorkCommand)),
             ["shell.RemoveDocumentCommand"] = new("{CompiledBinding RemoveDocumentCommand}", null, nameof(MainViewViewModel.RemoveDocumentCommand)),
             ["shell.StartExternalDebugCommand"] = new("{CompiledBinding StartExternalDebugCommand}", null, nameof(MainViewViewModel.StartExternalDebugCommand)),

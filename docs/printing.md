@@ -3,6 +3,10 @@
 Jen approved this proposal on 2026-10-25. The implementation status is recorded in the
 [OpenSpec tasks](../openspec/changes/2026-10-26-add-printing/tasks.md).
 
+File → Print and Project Explorer → Print now save code as PDF on all three desktop platforms.
+Print Setup holds paper, orientation, margins, font and line-number defaults for the session. PDF
+paper defaults to Letter or A4 by host region. Native printer destinations remain a later phase.
+
 ## Scope and fidelity
 
 The issue's decision is code text first: selection, module and project. Form-image printing is a later

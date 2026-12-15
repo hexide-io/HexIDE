@@ -306,6 +306,25 @@
     "Str.StatusBar.Automation.PipeTip.Serving": "O suplemento de automação está atendendo conexões. Conexões até agora: {0}.",
     "Str.StatusBar.Automation.PipeTip.NotServing": "O suplemento de automação não está instalado ou não está atendendo conexões, e qualquer agente que se conecte é informado disso.",
     "Str.StatusBar.Automation.PipeTip.StopHint": "Clique aqui com o botão direito para parar a automação até a próxima inicialização do IDE.",
-    "Str.StatusBar.Automation.PipeTip.NotStarted": "A automação da sessão '{0}' não foi iniciada. O log indica o motivo."
+    "Str.StatusBar.Automation.PipeTip.NotStarted": "A automação da sessão '{0}' não foi iniciada. O log indica o motivo.",
+    "Str.Print.Font": "Família da fonte",
+    "Str.Print.FontSize": "Tamanho da fonte (pt)",
+    "Str.Print.InvalidSetup": "Digite o nome de uma fonte e um tamanho positivo. As margens não podem ser negativas e precisam deixar espaço suficiente para o texto.",
+    "Str.Print.SavePdf": "Salvar impressão como PDF",
+    "Str.Print.Substitution": "No PDF, “{0}” será substituída por “{1}”. Motivo: {2}",
+    "Str.Print.FontRefusal": "Não foi possível criar o PDF porque nenhuma fonte permitida consegue imprimir o texto solicitado em “{0}”.",
+    "Str.Print.FontRejection": "“{0}”: {1}",
+    "Str.Print.InvalidLayout": "O texto não cabe na página. Altere as margens ou o tamanho da fonte na configuração de impressão.",
+    "Str.Print.WriteFailed": "Não foi possível salvar o PDF em “{0}”. Verifique se o local permite gravação e use um nome de arquivo com a extensão .pdf.",
+    "Str.Print.FontFailure.Unavailable": "a fonte não está disponível",
+    "Str.Print.FontFailure.UnreadableFile": "não foi possível ler o arquivo da fonte",
+    "Str.Print.FontFailure.MissingEmbeddingRights": "a fonte não declara permissões de incorporação",
+    "Str.Print.FontFailure.RestrictedEmbedding": "a licença da fonte restringe a incorporação",
+    "Str.Print.FontFailure.NoSubsetting": "a licença da fonte proíbe a incorporação de subconjuntos",
+    "Str.Print.FontFailure.BitmapOnly": "a fonte só permite incorporar imagens de bitmap",
+    "Str.Print.FontFailure.VariableFace": "este gerador de PDFs não consegue incorporar fontes variáveis",
+    "Str.Print.FontFailure.CollectionCompanion": "outra face da fonte nesta coleção não pode ser incorporada",
+    "Str.Print.FontFailure.SyntheticFace": "a face da fonte é simulada",
+    "Str.Print.FontFailure.MissingGlyphs": "faltam na fonte caracteres presentes no texto"
   }
 }

@@ -1,0 +1,41 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:printing="clr-namespace:HexIDE.Printing"
+             x:Class="HexIDE.Printing.PrintScopeView"
+             x:DataType="printing:PrintScopeViewModel"
+             Width="470">
+    <Grid Margin="16" RowDefinitions="Auto,Auto,Auto,Auto" RowSpacing="12">
+        <Grid ColumnDefinitions="*,*" ColumnSpacing="12">
+            <StackPanel Spacing="3">
+                <TextBlock Text="{DynamicResource Str.Print.Range}" FontWeight="SemiBold" />
+                <RadioButton Name="SelectionRange" GroupName="PrintRange" IsEnabled="{CompiledBinding CanSelect}"
+                             IsChecked="{CompiledBinding UseSelection, Mode=TwoWay}" Content="{DynamicResource Str.Print.Selection}" />
+                <RadioButton Name="ModuleRange" GroupName="PrintRange" IsEnabled="{CompiledBinding CanPrintModule}"
+                             IsChecked="{CompiledBinding UseModule, Mode=TwoWay}" Content="{DynamicResource Str.Print.Module}" />
+                <RadioButton Name="ProjectRange" GroupName="PrintRange" IsEnabled="{CompiledBinding CanPrintProject}"
+                             IsChecked="{CompiledBinding UseProject, Mode=TwoWay}" Content="{DynamicResource Str.Print.Project}" />
+            </StackPanel>
+            <StackPanel Grid.Column="1" Spacing="3">
+                <TextBlock Text="{DynamicResource Str.Print.Content}" FontWeight="SemiBold" />
+                <RadioButton Name="CodeContent" GroupName="PrintContent" IsChecked="True" Content="{DynamicResource Str.Print.Code}" />
+                <RadioButton Name="FormImageContent" GroupName="PrintContent" IsEnabled="False"
+                             Content="{DynamicResource Str.Print.FormImage}" />
+                <RadioButton Name="FormTextContent" GroupName="PrintContent" IsEnabled="False"
+                             Content="{DynamicResource Str.Print.FormAsText}" />
+                <TextBlock Text="{DynamicResource Str.Print.CodeOnly}" TextWrapping="Wrap" />
+            </StackPanel>
+        </Grid>
+        <StackPanel Grid.Row="1" Orientation="Horizontal" Spacing="10">
+            <TextBlock Text="{DynamicResource Str.Print.Destination}" FontWeight="SemiBold" />
+            <TextBlock Text="{DynamicResource Str.Print.Pdf}" />
+        </StackPanel>
+        <CheckBox Grid.Row="2" IsChecked="{CompiledBinding LineNumbers}" Content="{DynamicResource Str.Print.LineNumbers}" />
+        <Grid Grid.Row="3" ColumnDefinitions="Auto,*,Auto" ColumnSpacing="8">
+            <Button Command="{CompiledBinding SetupCommand}" Content="{DynamicResource Str.Print.SetupTitle}" />
+            <StackPanel Grid.Column="2" Orientation="Horizontal" Spacing="8">
+                <Button Command="{CompiledBinding AcceptCommand}" Content="{DynamicResource Str.Dialog.MessageBox.Button.Ok}" IsDefault="True" MinWidth="75" />
+                <Button Command="{CompiledBinding CancelCommand}" Content="{DynamicResource Str.Dialog.MessageBox.Button.Cancel}" IsCancel="True" MinWidth="75" />
+            </StackPanel>
+        </Grid>
+    </Grid>
+</UserControl>

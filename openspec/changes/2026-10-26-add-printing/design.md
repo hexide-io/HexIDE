@@ -4,7 +4,11 @@ Based on `docs/printing.md` (#1952). Jen accepted its print paths and defaults o
 one snapshot and paginator; Windows common dialogs and printer DC; macOS PDF print operation;
 Linux client tools without GTK; the exact resolved renderer version below; printer-default paper,
 12.7 mm margins, editor font in black on white, line numbers off and session-only Setup.
-The supervisor requested these contracts before code. This change remains unimplemented.
+The supervisor requested these contracts before code. On 2026-12-14 Jen accepted PDF file output
+as the first destination, before the native adapters. PDF Setup uses host-region A4 or Letter
+portrait paper and the full sheet as its printable bounds. The shared flow captures editable code,
+checks fonts before asking where to save and writes the PDF after the person chooses a file.
+[#45 phase 2](https://github.com/hexide-io/HexIDE/issues/45)
 
 The retained options and alternatives explain the design, not a request to reapprove settled choices.
 Interop feasibility and live verification are still implementation gates.

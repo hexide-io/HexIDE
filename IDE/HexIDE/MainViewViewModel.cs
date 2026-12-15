@@ -255,6 +255,8 @@ public partial class MainViewViewModel : ObservableObject
     public string BrandHomeMenuHeader => string.Format(localization.GetString("Str.Menu.Help.BrandHome"), Distribution.DisplayName);
     public string BrandSupportMenuHeader => string.Format(localization.GetString("Str.Menu.Help.BrandSupport"), Distribution.DisplayName);
     public DelegateCommand OpenLogFolderCommand { get; }
+    public DelegateCommand PrintCommand { get; }
+    public DelegateCommand PrintSetupCommand { get; }
 
     private static async Task OpenLogFolderAsync(IWindowManager windows, ILocalizationService strings,
         ILogFolderOpener opener)
@@ -1872,6 +1874,17 @@ public partial class MainViewViewModel : ObservableObject
             if (callStack.ShownFrame?.Module is { } module) RevealBreak(module);
         };
         ProjectExplorer = projectExplorer;
+        var printing = new Printing.PrintCodeService(windowManager, editorService, settingsService, localization, UserRegion.Culture);
+        ProjectExplorer.ConnectPrinting(printing, () => ActiveCodeDocument);
+        PrintCommand = printing.CreatePrintCommand(() =>
+        {
+            var editor = ActiveCodeDocument;
+            var explorer = ProjectExplorer.GetPrintContext(editor);
+            var module = documentDockService.ActiveDocument?.OpenDocument ?? explorer.Module;
+            return new Printing.PrintContext(module, explorer.Project ?? module?.Project, editor);
+        });
+        PrintSetupCommand = new DelegateCommand(printing.ShowSetup);
+        ProjectExplorer.PrintContextChanged += PrintCommand.RaiseCanExecutedChanged;
         ColorPalette = colorPalette;
         ObjectBrowser = objectBrowser;
         TranslationEditor = translationEditor;
@@ -1904,6 +1917,7 @@ public partial class MainViewViewModel : ObservableObject
         documentDockService.PropertyChanged += (_, e) =>
         {
             if (e.PropertyName != nameof(IDocumentDockService.ActiveDocument)) return;
+            PrintCommand.RaiseCanExecutedChanged();
             if (!ReferenceEquals(previousCode, ActiveCodeDocument)) previousCode?.LeaveLastPositionLine();
             previousCode = ActiveCodeDocument;
         };

@@ -34,6 +34,8 @@ public class SecurityInventoryTests
         ["MakeProjectGroupViewModel"] = "chooses which projects a group make builds; a folder on another computer is asked about separately",
         ["NewProjectViewModel"] = "chooses a template for a new project",
         ["OptionsViewModel"] = "the Options dialog; its grants are marked control by control",
+        ["PrintScopeViewModel"] = "chooses the source and line numbers for a PDF before the save picker asks for a destination",
+        ["PrintSetupViewModel"] = "sets PDF page defaults for the session",
         ["ProcedureAttributesViewModel"] = "edits a procedure's attributes",
         ["ProjectPropertiesViewModel"] = "edits the project's properties",
         ["RecoveryDialogViewModel"] = "restores or discards recovered edits",

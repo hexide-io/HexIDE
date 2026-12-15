@@ -29,7 +29,8 @@ internal sealed class PrintText : IPrintTextMetrics, IDisposable
     public PrintText(PrintSnapshot snapshot, PrintLayoutSettings settings, string requested, string editorFamily,
         IPdfFontSource source, IReadOnlyList<string>? platformFamilies = null)
     {
-        var resolver = new PdfFontResolver(requested, [editorFamily, .. (platformFamilies ?? PlatformFamilies())], source);
+        var editorFamilies = editorFamily.Split(',', StringSplitOptions.TrimEntries | StringSplitOptions.RemoveEmptyEntries);
+        var resolver = new PdfFontResolver(requested, [.. editorFamilies, .. (platformFamilies ?? PlatformFamilies())], source);
         var substitutions = ImmutableArray.CreateBuilder<PdfFontSubstitution>();
         try
         {
