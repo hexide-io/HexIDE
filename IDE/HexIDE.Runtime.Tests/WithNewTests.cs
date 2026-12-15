@@ -38,7 +38,7 @@ public class WithNewTests : BaseVBTestFixture
         var interpreter = new BasicInterpreter(new MockStdLib(debug), context, rootEnv,
             "Main\nSub Main()\nWith New Form2\nEnd With\nEnd Sub\n", formModules: [("Form2", "")]);
         var run = () => interpreter.Execute();
-        await run.Should().ThrowAsync<NotImplementedException>().WithMessage("With New Form2*#435*");
+        await run.Should().ThrowAsync<NotImplementedException>().WithMessage("With New Form2*#7121*");
     }
 
     [Fact]

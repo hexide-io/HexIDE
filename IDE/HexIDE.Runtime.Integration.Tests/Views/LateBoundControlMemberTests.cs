@@ -78,7 +78,7 @@ public class LateBoundControlMemberTests
     public async Task Known_unimplemented_member_cannot_be_swallowed(string statement, string member)
     {
         var act = () => Run($"Dim o As Object, v\nSet o = Text1\nOn Error Resume Next\n{statement}\nDebug.Print Err.Number");
-        await act.Should().ThrowAsync<NotImplementedException>().WithMessage($"TextBox.{member} is not implemented (#1433)");
+        await act.Should().ThrowAsync<NotImplementedException>().WithMessage($"TextBox.{member} is not implemented (#7123)");
     }
 
     // The VB6.OLB inventory records the TextBox's LinkItem setter and OLEDrag method (oracle PR #5193).
@@ -89,7 +89,7 @@ public class LateBoundControlMemberTests
     public async Task Early_bound_known_write_or_call_refuses_with_member_name(string statement, string member)
     {
         var act = () => Run($"On Error Resume Next\n{statement}");
-        await act.Should().ThrowAsync<NotImplementedException>().WithMessage($"TextBox.{member} is not implemented (#1433)");
+        await act.Should().ThrowAsync<NotImplementedException>().WithMessage($"TextBox.{member} is not implemented (#7123)");
     }
 
     private sealed class NullSink : IDeserializeErrorSink
@@ -150,7 +150,7 @@ public class LateBoundControlMemberTests
         }
 
         errors.Should().ContainSingle().Which.Should().BeOfType<NotImplementedException>()
-            .Which.Message.Should().Be($"{member} is not implemented (#1433)");
+            .Which.Message.Should().Be($"{member} is not implemented (#7123)");
     }
 
     [AvaloniaFact]

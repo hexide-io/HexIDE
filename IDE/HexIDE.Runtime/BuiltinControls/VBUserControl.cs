@@ -213,7 +213,7 @@ internal sealed class VBUserControl : Decorator, IModuleExecutionRoot
                 throw Extender.Refused("Extender as a method");
             // #6555 applies the measured bare PropertyChanged no-op (#4741) to the qualified call.
             if (!method.Equals("PropertyChanged", StringComparison.OrdinalIgnoreCase) || args.Count > 1)
-                throw new NotImplementedException($"UserControl.{method} is not implemented (#1631)");
+                throw new NotImplementedException($"UserControl.{method} is not implemented (#7123)");
         }
         public bool TryGetProperty(string name, out Vb6Value value)
         {
@@ -226,7 +226,7 @@ internal sealed class VBUserControl : Decorator, IModuleExecutionRoot
                 "ambient" => new Vb6Value(owner.ambient),
                 "extender" => owner.Context!.ExecutionContext.State[owner.extenderSlot],
                 "font" => new Vb6Value(ControlFont.Get(owner)),
-                _ => throw new NotImplementedException($"UserControl.{name} is not implemented (#1631)"),
+                _ => throw new NotImplementedException($"UserControl.{name} is not implemented (#7123)"),
             };
             return true;
         }
@@ -240,14 +240,14 @@ internal sealed class VBUserControl : Decorator, IModuleExecutionRoot
             {
                 var style = Convert.ToInt16(VB6BuiltIns.NarrowNum(value, Vb6Value.ValueType.Integer).Value);
                 if (style is not (0 or 1))
-                    throw new NotImplementedException("UserControl.BackStyle outside 0 and 1 is unmeasured (#1631)");
+                    throw new NotImplementedException("UserControl.BackStyle outside 0 and 1 is unmeasured (#7123)");
                 owner.backStyle = (BackStyles)style;
                 owner.ApplyBackground();
                 return true;
             }
             if (!name.Equals("AccessKeys", StringComparison.OrdinalIgnoreCase))
-                throw new NotImplementedException($"UserControl.{name} is not implemented (#1631)");
-            owner.AccessKeys = value.WithoutOddBytes("VBUserControl text use").Type == Vb6Value.ValueType.String ? (string)value.Value! : throw new NotImplementedException("UserControl.AccessKeys conversion is not measured (#1631)");
+                throw new NotImplementedException($"UserControl.{name} is not implemented (#7123)");
+            owner.AccessKeys = value.WithoutOddBytes("VBUserControl text use").Type == Vb6Value.ValueType.String ? (string)value.Value! : throw new NotImplementedException("UserControl.AccessKeys conversion is not measured (#7123)");
             return true;
         }
     }

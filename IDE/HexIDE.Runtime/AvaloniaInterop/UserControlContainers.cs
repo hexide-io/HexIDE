@@ -31,7 +31,7 @@ internal static class UserControlContainers
         if (!UserControlMembers.IsContainer(uc))
             throw new VBRunTimeException(VBStandardError.InvalidObjectUse);
         if (control.Parent is not Panel old)
-            throw new NotImplementedException("Container assignment from this host is not implemented (#1631)");
+            throw new NotImplementedException("Container assignment from this host is not implemented (#7123)");
         old.Children.Remove(control);
         uc.ContainerHost.Children.Add(control);
         Register(control, uc);
