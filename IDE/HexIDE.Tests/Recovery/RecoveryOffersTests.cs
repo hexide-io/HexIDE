@@ -849,6 +849,59 @@ public sealed class RecoveryOffersTests : IDisposable
         }
     }
 
+    public static bool CanLinkAway => HexIDE.Tests.Projects.PostLoadMemberExistsTests.CanStandIn;
+
+    // Opening a project asks whether its waiting backup would add anything. A backed-up document the project no longer holds
+    // used to be asked File.Exists, and it can be a member the load has just refused because its folder became a link to
+    // another computer: measured for #7147 with a SYN to port 445 as the project opened, the IDE reading attributes of that
+    // member's path through the link. The stand-in is PostLoadMemberExistsTests': a link to a folder of the test's own that
+    // the walk can't read past, holding a real file, so main finds it and offers the backup.
+    [Fact(Skip = "Needs symbolic links on Windows", SkipUnless = nameof(CanLinkAway))]
+    public async Task A_backed_up_document_through_a_link_off_this_computer_is_not_asked_about_on_opening()
+    {
+        var attributesOf = HexIDE.IO.LocalPath.Attributes;
+        try
+        {
+            var vbp = WriteProject(dir);
+            var first = await Opened(vbp);
+            Module(first.Project, "Module1").UpdateCode("Public Sub Edited()\r\nEnd Sub\r\n");
+            var run = Crash(first);
+            await first.Service.SaveProject(first.Project, saveAs: false);
+
+            var away = Directory.CreateDirectory(Path.Join(dir, "away")).FullName;
+            File.WriteAllText(Path.Join(away, "Gone.bas"), "Attribute VB_Name = \"Gone\"\r\n");
+            Directory.CreateSymbolicLink(Path.Join(dir, "L"), away);
+            var record = Path.Join(run, "run.json");
+            var json = JsonNode.Parse(File.ReadAllText(record))!;
+            var module2 = Descendants(json).Single(node => node is JsonObject o && (string?)o["name"] == "Module2")!;
+            module2["name"] = "Gone";
+            module2["path"] = Path.Join(dir, "L", "Gone.bas");
+            File.WriteAllText(record, json.ToJsonString());
+
+            var second = new Session();
+            var offers = Offers(second);
+            await second.Service.OpenProject(vbp);
+            HexIDE.IO.LocalPath.Attributes = path => path.StartsWith(away, StringComparison.OrdinalIgnoreCase)
+                ? throw new IOException("stands in for a computer the walk won't contact")
+                : attributesOf(path);
+            await offers.OfferForAsync(second.Project);
+
+            shown.Should().BeEmpty("the one document the project lacks leads off this computer, so restoring adds nothing");
+            Directory.Exists(run).Should().BeFalse();
+        }
+        finally
+        {
+            HexIDE.IO.LocalPath.Attributes = attributesOf;
+        }
+
+        static IEnumerable<JsonNode?> Descendants(JsonNode? node) => node switch
+        {
+            JsonObject o => o.SelectMany(p => Descendants(p.Value)).Prepend(node),
+            JsonArray a => a.SelectMany(Descendants).Prepend(node),
+            _ => [node],
+        };
+    }
+
     [Fact]
     public async Task A_file_changed_on_disk_since_the_backup_is_named_before_restoring()
     {

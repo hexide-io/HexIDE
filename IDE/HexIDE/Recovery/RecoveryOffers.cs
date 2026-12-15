@@ -201,11 +201,15 @@ public sealed class RecoveryOffers : IRecoveryOffers
         {
             return true; // offered, and the restore says it can't be read
         }
+        // A document the project lacks can be one the load just refused, its folder having become a link to another
+        // computer, and File.Exists goes through it (#7147). One that leads off this computer is left unasked, and counts
+        // as absent: the restore's overlay refuses it too, so restoring wouldn't bring it back.
+        var folder = project.AbsolutePath is { } own ? Path.GetDirectoryName(LocalPath.FullPath(own)) : null;
         return backup.ProjectFileEdit is { } edit && project.AbsolutePath is { } projectPath
             && !Holds(projectPath, edit.Text, project.TextEncoding)
             || backup.Documents.Any(document => Find(project, document) switch
         {
-            null => document.Content is not null || document.Path is { } path && File.Exists(path),
+            null => document.Content is not null || document.Path is { } path && ProjectPathReach.Exists(path, folder),
             FormDefinition form => document.Content is { } content && !projects.RecoveredMatches(form, content),
             ModuleDefinition module => document.Content is { } content && !projects.RecoveredMatches(module, content),
             _ => false,
