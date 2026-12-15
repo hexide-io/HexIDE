@@ -1,8 +1,10 @@
 ## Design acceptance
 
-- [ ] Jen chooses a shape on `q-6812-make-run-shape-1214` (design.md section 1), or its default, A, applies from
-  2026-12-15 at 06:05Z. Either way, nothing is briefed until she has seen the deltas.
-- [ ] #7000 (#6805's change) merges with `RunRequest` carrying the library start program (decision 9).
+- [x] Jen chooses a shape on `q-6812-make-run-shape-1214` (design.md section 1), or its default, A, applies from
+  2026-12-15 at 06:05Z. A applied by default; the Run recommendation stays hers to confirm.
+- [ ] Jen has seen the deltas, or 24 hours have passed since the note on her card (the retro's card-default rule).
+  Nothing is briefed before then.
+- [x] #7000 (#6805's change) merged in batch 695.
 - [x] hexide-frm reviews sections 4 and 8 (2026-12-14, folded in).
 - [x] rdcore checks section 8 against RDCore's tree (2026-12-14, folded in).
 - [x] hexide-mcp reviews section 6 (2026-12-14, folded in).
@@ -11,8 +13,12 @@
   Debugging tab's start program? Record both in the oracle.
 - [x] A VB6 probe (hexide-frm, measured for oracle PR #7038): does VB6's own Save Project keep a `.vbp`'s
   trailing `[HexIDE]` section? If not, a claim is lost silently on a VB6 save (section 8).
-- [ ] Turn the chosen shape into spec deltas in this change (remove `skip_specs`), and validate them with
+- [x] Turn the chosen shape into spec deltas in this change (remove `skip_specs`), and validate them with
   `openspec validate --strict`.
+- [ ] Section 5's delta (the library start program, in `RunRequest`), once the VB6 probe says whether the `.vbp` stores
+  the Debugging tab's start program.
+- [ ] Section 8's delta (the claim grant and prepare-on-open), once #6907 decides when a step may run over files from
+  outside this computer.
 
 ## Implementation (not started; each slice briefed separately once the deltas are accepted)
 

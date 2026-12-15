@@ -21,7 +21,7 @@ recommendations for the supervisor's review.
 - **Only a granted owner may give a maker.** `ProjectMakers.Register` (`HexIDE/Projects/ProjectMakers.cs:54-85`) checks
   the grant's `MakesProjectTypes`, deny by default, and allows one maker per type. The only grant is `hexide.basic` for
   `hexide.vb6` (`HexIDE/Addins/RegistrationGrants.cs:171-172`).
-- **#6983 (listed, not merged)** adds `IProjectMaker.RefusedProgramType` for #6654: a library project makes no program.
+- **#6983 (merged in batch 689)** added `IProjectMaker.RefusedProgramType` for #6654: a library project makes no program.
 
 ### The VB6-named surfaces
 
@@ -102,7 +102,9 @@ direction, profiles and grants. Where this design differs, it says so. Two of it
 **Make.**
 - **A (recommended): one Make, plus a "Make With" submenu.** File > Make makes the focused project with its toolchain.
   "Make With ▸" lists every toolchain offered for that project, each captioned from its provider's pack. Choosing one
-  makes with it once. A per-project default is kept in the user's profile, as F5's choice is.
+  makes with it once. A per-project default is kept in the user's profile, as F5's choice is. It's set from a group
+  inside Make With, "File > Make Uses", which checks the toolchain File > Make uses, as F5 Runs does for F5 (filled in
+  for the deltas, 2026-12-15).
   - It mirrors Run's Start Once With and F5 Runs, which already work this way for launches.
   - It needs no new add-in menu API.
 - **B: one Make, with the toolchain chosen only in Project Properties,** stored in the project file's `[HexIDE]`
@@ -187,7 +189,7 @@ It becomes the Basic provider's default toolchain, "HexIDE runner", through sect
   interpreter's `RefusesToStart` checks only the startup object (`HexIDE.Runtime/Running/InterpreterRunEngine.cs:176-180`).
   What F5 does for a library with no start program set stays as it is. #6654 covers Make and Run with VB6.
 - **Every target receives it:**
-  - **the engine,** in `RunRequest`: #6805's change (draft #7000) lists it as "a member of the run request (decision
+  - **the engine,** in `RunRequest`: #6805's change (#7000, merged in batch 695) lists it as "a member of the run request (decision
     9)";
   - **an add-in's debug launch,** as an input to the configuration it creates (`AddinDebugLaunch.CreateConfigurationAsync`);
   - **a toolchain's make-and-start** (section 1), which makes the library, then starts the program in its place.

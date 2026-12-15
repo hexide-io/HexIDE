@@ -5,8 +5,10 @@
 Jen decided on 2026-12-12 that VB6 gets no special treatment in the IDE (`a-polyglot-direction-1212`). "Make {0} with
 VB6..." on the File menu and "Start with VB6" on the Run menu came with the upstream fork. They don't fit an IDE that
 routes analysis, debugging and compilation to providers. [#6812](https://github.com/hexide-io/HexIDE/issues/6812) asks
-for a design pass that comes back with options. This is it. Jen hasn't chosen a shape, so this change records options
-and recommendations, and specifies nothing yet.
+for a design pass that comes back with options. This is it. Jen hadn't chosen a shape by `q-6812-make-run-shape-1214`'s
+default time, 2026-12-15 at 06:05Z, so its default, A, applied: one Make, plus a "Make With" submenu. The Run
+recommendation came with it, and stays hers to confirm. The deltas specify A. Nothing is briefed until she has seen
+them, and choosing another shape then is an edit to this change.
 
 ## What this covers
 
@@ -44,10 +46,28 @@ automation in the runner, and packaging. This design says only that the library 
 
 ## What changes
 
-Nothing yet. The change has `skip_specs: true` until Jen chooses a shape on `q-6812-make-run-shape-1214`, or until
-that card's default (A, from 2026-12-15 at 06:05Z) applies. Then the chosen option becomes spec deltas to `main-menu-model`, `run-engine`, `contributed-projects`, `addin-system` and
-`profiles`, in this change, for the supervisor's security review before anything is briefed.
+Shape A, by default, as spec deltas for the supervisor's security review:
+- **`main-menu-model`:** File > Make makes with the project's toolchain; Make With makes with another once; File >
+  Make Uses keeps the user's choice per project, in the user's profile; an unavailable toolchain refuses, never
+  switching on its own; no IDE menu text names a language, toolchain or provider.
+- **`addin-system`:** a toolchain registers on its own under a `BuildsProjectTypes` grant, for types its owner
+  registers; it describes itself in terms the IDE words, returns structured diagnostics, and runs from its provider's
+  install. HexIDE's own make is the Basic provider's first toolchain.
+- **`dap-client` and `run-engine`:** a toolchain that can start what it made is listed in F5 Runs and Start Once With
+  as "Make and start with" its caption, and never reaches a run engine. The stored F5 choice's requirement now says
+  the user's profile, as `RunChoiceStore` already does (#5922), where it said the sidecar.
+- **`project-file-format`, `user-sidecar` and `untrusted-code`:** Make with VB6's and Run with VB6's requirements apply
+  to every toolchain. The network-folder consent is kept per toolchain, and a Make asks the code-trust question where
+  its toolchain's build runs the project's code, which the Basic provider declares for VB6's compiler until measured.
+- **`contributed-projects`:** a contributed project is made only with a toolchain offered for its type.
+- **`hexide-mcp-server`:** a Make's reply names the toolchain, and a make and start's program is readable as a
+  `Shell` program's is.
+- **`keymap-packs`:** Alt+F5 opens Start Once With, and a binding to either retired command moves for one release.
+
+**Not yet specified:** section 5 (a library's start program) waits for the VB6 probe of the `.vbp`'s start program,
+and section 8 (prepare-on-open) for #6907's trust decision. Both stay in design.md and in tasks.md. `profiles` isn't
+touched: "the user's profile" in these deltas is the user's settings, not a profile bundle.
 
 ## Impact
 
-Design records only. No code, strings, packs or changelog fragment.
+Design records and spec deltas only. No code, strings, packs or changelog fragment.
