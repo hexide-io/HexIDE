@@ -7,6 +7,11 @@ File → Print and Project Explorer → Print now save code as PDF on all three 
 Print Setup holds paper, orientation, margins, font and line-number defaults for the session. PDF
 paper defaults to Letter or A4 by host region. Native printer destinations remain a later phase.
 
+Before offering to save the PDF, Print identifies any fallback face used for characters missing from
+the primary font. If the requested face cannot be embedded and an eligible face replaces it, the
+notice names the replacement and gives the reason. The Print dialog uses the theme's disabled
+caption colour for unavailable choices ([#7162](https://github.com/hexide-io/HexIDE/issues/7162)).
+
 ## Scope and fidelity
 
 The issue's decision is code text first: selection, module and project. Form-image printing is a later

@@ -5,7 +5,7 @@
     "Str.Designer.PasteAddedComponents": "Se agregó {0} a los componentes del proyecto {1}.",
     "Str.Dialog.ProcedureAttributes.Refused.ProcedureId": "ID de procedimiento: ingresa un nombre de la lista o un número entero entre -2147483648 y 0, sin espacios ni signo más.",
     "Str.Print.InvalidSetup": "Ingresa una fuente y un tamaño de fuente positivo. Los márgenes no pueden ser negativos y deben dejar espacio suficiente para el texto.",
-    "Str.Print.Substitution": "En el PDF se reemplazará «{0}» por «{1}». Motivo: {2}",
+    "Str.Print.FontReplacement": "En el PDF se reemplazará «{0}» por «{1}». Motivo: {2}",
     "Str.Print.WriteFailed": "No se pudo guardar el PDF en «{0}». Verifica que tienes permiso de escritura en esa ubicación y usa un nombre de archivo que termine en .pdf."
   }
 }

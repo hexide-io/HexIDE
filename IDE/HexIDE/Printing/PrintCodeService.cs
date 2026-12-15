@@ -101,9 +101,7 @@ internal sealed class PrintCodeService(IWindowManager windows, IEditorService ed
             using var job = new PrintPdfJob(snapshot, setup.Layout(TabWidth), setup.FontFamily, EditorFamily, fontSource);
             if (!job.Substitutions.IsEmpty)
             {
-                var notice = string.Join(Environment.NewLine, job.Substitutions.Select(substitution =>
-                    string.Format(localization.GetString("Str.Print.Substitution"), substitution.Requested,
-                        substitution.Used, FontReason(substitution.Reason))));
+                var notice = string.Join(Environment.NewLine, job.Substitutions.Select(SubstitutionNotice));
                 var answer = await windows.MessageBox(notice, localization.GetString("Str.Print.Title"),
                     MessageBoxButtons.OkCancel, MessageBoxIcon.Information);
                 if (answer != MessageBoxResult.Ok)
@@ -145,6 +143,12 @@ internal sealed class PrintCodeService(IWindowManager windows, IEditorService ed
 
     private Task ShowError(string message) =>
         windows.MessageBox(message, localization.GetString("Str.Print.Title"), icon: MessageBoxIcon.Error);
+
+    private string SubstitutionNotice(PdfFontSubstitution substitution) =>
+        substitution.Reason == PdfFontFailure.MissingGlyphs
+            ? string.Format(localization.GetString("Str.Print.GlyphFallback"), substitution.Requested, substitution.Used)
+            : string.Format(localization.GetString("Str.Print.FontReplacement"), substitution.Requested, substitution.Used,
+                FontReason(substitution.Reason));
 
     private string FontReason(PdfFontFailure reason) => reason switch
     {

@@ -1,4 +1,5 @@
 using System.Buffers.Binary;
+using System.Text;
 using HexIDE.Pdf;
 using SkiaSharp;
 
@@ -79,6 +80,16 @@ internal static class PrintFontFixtures
     // the variable face with fvar/gvar and a TTC whose second face declares restricted embedding.
     public static byte[] Read(string file = "HexPrintTest.ttf") =>
         File.ReadAllBytes(Path.Combine(AppContext.BaseDirectory, "Pdf", "Fixtures", file));
+
+    public static byte[] AsciiOnly()
+    {
+        var ascii = Read();
+        var unicode = ascii.AsSpan().IndexOf(new byte[] { 0, 3, 0, 10 });
+        ascii[unicode + 3] = 9; // Disable the Windows UCS-4 cmap, keeping its ASCII cmap.
+        var name = ascii.AsSpan().IndexOf(Encoding.BigEndianUnicode.GetBytes("HexIDE Print Test"));
+        Encoding.BigEndianUnicode.GetBytes("HexIDE ASCII Test").CopyTo(ascii, name);
+        return ascii;
+    }
 
     public static byte[] WithEmbeddingBits(int bits)
     {
