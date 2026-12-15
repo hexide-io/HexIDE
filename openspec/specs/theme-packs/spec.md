@@ -23,6 +23,11 @@ control, menu, caption, selection, information, warning, validation, read-only, 
 text/background pairs SHALL have contrast of at least 7:1. Options SHALL display localized names while
 retaining stable pack IDs as setting values.
 
+Each pack's `GrayText` SHALL differ from its `WindowText`, `ControlText` and `MenuText` and meet
+7:1 against `Window`, `Control` and `Menu`. HighContrastDark uses Windows `hc2.theme`'s `#A6A6A6`.
+HighContrastLight uses `#595959` to reach 7:1 on white, where Windows `hcwhite.theme`'s `#676767`
+reaches 5.66:1 ([#7195](https://github.com/hexide-io/HexIDE/issues/7195)).
+
 These packs are part of [#3300](https://github.com/hexide-io/HexIDE/issues/3300). Avalonia does not
 report the Linux portal contrast preference yet; HexIDE adds no workaround.
 
