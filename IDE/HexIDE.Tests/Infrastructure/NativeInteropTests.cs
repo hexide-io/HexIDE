@@ -66,6 +66,7 @@ public class NativeInteropTests
     [Theory]
     [InlineData("HexIDE")]
     [InlineData("HexIDE.Desktop")]
+    [InlineData("HexIDE.Pdf")]
     [InlineData("HexIDE.Runtime")]
     [InlineData("HexIDE.Runtime.Tests")]
     [InlineData("HexIDE.Lsp")]

@@ -81,6 +81,7 @@ A test that reaches the provider only at run time, through the application's com
 | `LspClient/LspClientRegistryTests.cs` | split |
 | `LspClient/WorkspaceAndPriorityTests.cs` | split |
 | `LspClient/WorkspaceArtifactProjectTests.cs` | split |
+| `Printing/PrintSnapshotTests.cs` | split |
 | `Profiles/ProfileRecoveryTests.cs` | split |
 | `ProgramOutputHandlerTests.cs` | split |
 | `Projects/AddExistingFileTests.cs` | split |

@@ -84,7 +84,7 @@ simpler to wire but would lose the recorded scope choices.
 |---|---|---|
 | Paper and orientation | Start from the selected printer's reported default; offer supported sizes and portrait/landscape. Resolve these before pagination. | Hard-coded A4 or Letter is predictable but wrong for some printers and regions. No VB6 default is assumed. |
 | Margins | Shared editable margins in physical units, stored internally in points (72 per inch). Propose 12.7 mm initially, clamped visibly to hardware minimums. Reject settings leaving no printable body. | Native-only margins differ between platforms; ignoring hardware bounds clips code. Jen accepted this initial value; it is not a VB6 claim. |
-| Font | Shared font chooser and point size, initially the editor's configured family and size; black text on white paper. Measure with the actual resolved font; use explicit fallback for missing glyphs. | Copying theme colours wastes ink; a fixed font ignores accessibility and local scripts. Font embedding rights and fallback must be checked before PDF generation. |
+| Font | Shared font chooser and point size, initially the editor's configured family and size with black text on white paper. Measure with the resolved font and use explicit glyph fallback. PDF preflight accepts static, unsimulated faces with an OS/2 `fsType` of zero or preview/print or editable permission. The no-subsetting and bitmap-only bits each disqualify a face. Every face in a collection must pass the embedding-rights and static-face checks. Try the editor family, then the platform monospace families. Report the requested family, replacement and reason before writing, or refuse if no eligible face covers the text. [#45, supervisor's 2026-12-14 round 2 decision](https://github.com/hexide-io/HexIDE/issues/45) | Copying theme colours wastes ink. A fixed font ignores accessibility and local scripts. Round 1 on Linux with SkiaSharp 3.119.4 found Type 3 output for a variable face with the no-subsetting bit set and both faces' bytes in PDF output from a collection, including the restricted companion. Skia can fall back to the whole original font stream when subsetting fails. |
 | Line numbers | Optional, initially off. If enabled, use original module line numbers, including for a selection; continuation rows have no new number. | Renumbering selection lines is easier but obscures where they came from. This is a proposal, not a measured VB6 rule. |
 
 Propose soft wrapping long lines without losing characters, preserving indentation and tabs using the
@@ -102,6 +102,18 @@ printing. Propose reusing that exact resolved version, with an explicit central 
 if implementation introduces a direct reference. Verify native asset compatibility on all three hosts.
 `SKDocument.CreatePdf` provides PDF output in point units
 ([API reference](https://learn.microsoft.com/en-us/dotnet/api/skiasharp.skdocument.createpdf?view=skiasharp-3.119)).
+
+Phase 1 reuses SkiaSharp 3.119.4, resolved by Avalonia.Skia 12.1.6. The
+[NuGet registration leaf](https://api.nuget.org/v3/registration5-gz-semver2/skiasharp/3.119.4.json)
+points to the [3.119.4 catalog entry](https://api.nuget.org/v3/catalog0/data/2026.05.25.08.14.31/skiasharp.3.119.4.json),
+whose `licenseExpression` is MIT. Text shaping uses Avalonia's existing HarfBuzzSharp dependency.
+The font-embedding checks and PDF page writer live in `HexIDE.Pdf` so the IDE and the runtime
+`Printer` can share them ([#7109](https://github.com/hexide-io/HexIDE/pull/7109)).
+
+The phase 1 Linux probe rendered the generated rectangular-glyph test font with SkiaSharp 3.119.4.
+Both synthetic variants embedded the regular TrueType data. Emboldening added filled glyph outlines
+to the page content. The italic simulation sheared the text matrix. The PDF renderer opens the
+checked face from its font bytes and does not set either simulation.
 
 Licence checked on 2026-10-25: the pinned version's
 [NuGet registration leaf](https://api.nuget.org/v3/registration5-gz-semver2/skiasharp/3.119.3-preview.1.1.json)
@@ -148,6 +160,6 @@ The platform paths, renderer reuse and defaults are accepted. The contracts in
 `specs/printing/spec.md` record the scoped behaviour; `tasks.md` separates implementation and verification.
 The macOS final-settings lifecycle, native asset/font compatibility, Linux discovery/authentication and
 sandbox integration remain to be proven. If an adapter cannot meet the contracts, return the limitation
-for review rather than silently weakening them. Rectangular selection and Form As Text semantics need
-separate decisions; all implementation and live verification remain open. Feature and language coverage
-statuses remain unchanged.
+for review rather than silently weakening them. Phase 1 supplies the snapshot, paginator and PDF renderer.
+The shared print flow, platform adapters and live verification remain open. Rectangular selection and
+Form As Text semantics need separate decisions.
