@@ -162,7 +162,8 @@ menu API. B's choice can come later, as Project Properties writing the same per-
   the same placeholder. The key stays per project and folder. Recommended: add the toolchain's id to the key, so a Yes
   for one compiler doesn't cover another writing to the same folder.
 - **Running the project's code** (security review):
-  - A toolchain declares whether building runs the project's code. VB6 might do this for UserControls at make; that's
+  - A toolchain declares whether building runs the project's code, and the declaration fails closed: one that doesn't
+    say, or says something the IDE doesn't know, counts as running it (the supervisor's review, 2026-12-15). VB6 might do this for UserControls at make; that's
     not measured, so the Basic provider declares that it does, until a VB6 probe says otherwise.
   - A build that runs the project's code asks `CodeTrust` first, as F5 and Run with VB6 do.
   - Starting a made program always asks it.
