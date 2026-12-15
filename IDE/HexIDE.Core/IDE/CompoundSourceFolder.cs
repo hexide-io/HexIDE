@@ -73,9 +73,9 @@ internal sealed class CompoundSourceFolder(ICompoundFolderFormat format)
 
         // An existing tree is never adopted merely because its name looks right. A clone can be
         // adopted only when both its tracked manifest and its entire tree match this saved archive.
-        if (!Exists(paths.Journal) && !File.Exists(paths.Baseline) && (Exists(paths.Target) || Exists(paths.Manifest)))
+        if (!Exists(paths.Journal) && !FileExists(paths.Baseline) && (Exists(paths.Target) || Exists(paths.Manifest)))
         {
-            var tracked = File.Exists(paths.Manifest) ? ReadBounded(paths.Manifest) : null;
+            var tracked = FileExists(paths.Manifest) ? ReadBounded(paths.Manifest) : null;
             if (tracked == null || !tracked.AsSpan().SequenceEqual(manifestBytes))
             {
                 if (tracked != null && MatchesWithLf(tracked, manifestBytes))
@@ -89,7 +89,7 @@ internal sealed class CompoundSourceFolder(ICompoundFolderFormat format)
         var owner = Path.Combine(paths.Control, "owner");
         if (Exists(paths.Control))
         {
-            if (!File.Exists(owner) || !ReadBounded(owner).SequenceEqual(Encoding.UTF8.GetBytes(ownership)))
+            if (!FileExists(owner) || !ReadBounded(owner).SequenceEqual(Encoding.UTF8.GetBytes(ownership)))
                 throw Conflict("The synchronization state directory is not owned by HexIDE", paths.Control);
         }
         else
@@ -110,11 +110,11 @@ internal sealed class CompoundSourceFolder(ICompoundFolderFormat format)
         Recover(paths);
         byte[]? oldBytes = null;
         Manifest? old = null;
-        if (File.Exists(paths.Baseline))
+        if (FileExists(paths.Baseline))
         {
             oldBytes = ReadBounded(paths.Baseline);
             old = ParseManifest(oldBytes);
-            if (!File.Exists(paths.Manifest) || !ReadBounded(paths.Manifest).SequenceEqual(oldBytes))
+            if (!FileExists(paths.Manifest) || !ReadBounded(paths.Manifest).SequenceEqual(oldBytes))
                 throw Conflict("The tracked manifest was changed or removed", paths.Manifest);
             VerifyTree(paths.Target, old);
         }
@@ -262,11 +262,11 @@ internal sealed class CompoundSourceFolder(ICompoundFolderFormat format)
     // CheckTreeLinks has refused links already, so a link found here appeared since. Stop there and keep the rest.
     private static void DeleteTree(string directory)
     {
-        if ((File.GetAttributes(directory) & FileAttributes.ReparsePoint) != 0)
+        if ((HexIDE.IO.LocalPath.OwnAttributes(directory) & FileAttributes.ReparsePoint) != 0)
             throw Conflict("A link appeared in recovery data being pruned", directory);
         foreach (var path in Directory.EnumerateFileSystemEntries(directory).ToArray())
         {
-            var attributes = File.GetAttributes(path);
+            var attributes = HexIDE.IO.LocalPath.OwnAttributes(path);
             if ((attributes & FileAttributes.ReparsePoint) != 0)
                 throw Conflict("A link appeared in recovery data being pruned", path);
             if ((attributes & FileAttributes.Directory) != 0) DeleteTree(path);
@@ -298,7 +298,7 @@ internal sealed class CompoundSourceFolder(ICompoundFolderFormat format)
         var previous = Path.Combine(work, "previous");
         if (!Exists(paths.Target))
         {
-            if (!Directory.Exists(Path.Combine(work, "next")))
+            if (!DirectoryExists(Path.Combine(work, "next")))
                 throw Conflict("The installed folder was removed after interruption", paths.Target);
             // Restore the old tree, including any late external edit. It will then fail the normal
             // baseline check rather than be lost. The newly staged tree remains in the transaction folder.
@@ -442,11 +442,25 @@ internal sealed class CompoundSourceFolder(ICompoundFolderFormat format)
         return current;
     }
 
-    private static bool Exists(string path) => File.Exists(path) || Directory.Exists(path) || new FileInfo(path).LinkTarget != null;
+    // Each probe checks its path first, the leaf included: off Windows, File.Exists and Directory.Exists follow a link at
+    // the leaf, so a link at baseline.json, pending.json, owner, .gitignore or the migration record was followed before
+    // it was refused (#7175). The check refuses any link, a dangling one included, so none is left for a probe to count.
+    private static bool Exists(string path) => FileExists(path) || Directory.Exists(path);
+    private static bool FileExists(string path)
+    {
+        CheckAncestors(path);
+        return File.Exists(path);
+    }
+    private static bool DirectoryExists(string path)
+    {
+        CheckAncestors(path);
+        return Directory.Exists(path);
+    }
 
     // Root first, so that a link is met as the last part of the path being read, which Windows reads without following.
     // Reading a deeper path first went through a linked folder above it before that folder was checked, so a link to
-    // another computer was contacted (#7146). Nothing can exist below a missing folder, so the walk stops there.
+    // another computer was contacted (#7146). Off Windows even the last part's attributes follow a link, so each part is
+    // read as a link first (#7175). Nothing can exist below a missing folder, so the walk stops there.
     private static void CheckAncestors(string path)
     {
         var chain = new Stack<string>();
@@ -455,7 +469,7 @@ internal sealed class CompoundSourceFolder(ICompoundFolderFormat format)
         foreach (var current in chain)
         {
             FileAttributes attributes;
-            try { attributes = File.GetAttributes(current); }
+            try { attributes = HexIDE.IO.LocalPath.OwnAttributes(current); }
             catch (Exception ex) when (ex is FileNotFoundException or DirectoryNotFoundException) { return; }
             if ((attributes & FileAttributes.ReparsePoint) != 0)
                 throw Conflict("Symbolic links and reparse points are not supported in managed paths", current);
@@ -578,7 +592,7 @@ internal sealed class CompoundSourceFolder(ICompoundFolderFormat format)
                 // A recorded move can stop between creating the new directory and writing its owner,
                 // or between removing the old owner and its now-empty directory.
                 if (recorded && !Exists(owner) && !Directory.EnumerateFileSystemEntries(control).Any()) continue;
-                if (!File.Exists(owner) || !ReadBounded(owner).AsSpan().SequenceEqual("HexIDE archive source synchronization v1\n"u8))
+                if (!FileExists(owner) || !ReadBounded(owner).AsSpan().SequenceEqual("HexIDE archive source synchronization v1\n"u8))
                     throw Conflict("The synchronization state directory is not owned by HexIDE", control);
                 var ignore = Path.Combine(control, ".gitignore");
                 if (Exists(ignore) && !ReadBounded(ignore).AsSpan().SequenceEqual("*\n"u8))
@@ -602,7 +616,7 @@ internal sealed class CompoundSourceFolder(ICompoundFolderFormat format)
                 throw Conflict("Recovery metadata changed", manifestPath);
             if (hasProjection)
             {
-                if (!File.Exists(manifestPath) || !ReadBounded(manifestPath).SequenceEqual(expected))
+                if (!FileExists(manifestPath) || !ReadBounded(manifestPath).SequenceEqual(expected))
                     throw hasBaseline ? Conflict("The tracked manifest was changed or removed", manifestPath)
                         : Conflict("The folder has no matching synchronization baseline", target);
                 VerifyTree(target, hasBaseline ? ParseManifest(expected) : current);
@@ -631,7 +645,7 @@ internal sealed class CompoundSourceFolder(ICompoundFolderFormat format)
             Checkpoint?.Invoke("migration-tree-moved");
             if (Exists(old.Manifest)) MoveFile(old.Manifest, paths.Manifest);
             Checkpoint?.Invoke("migration-manifest-moved");
-            if (Directory.Exists(old.Control))
+            if (DirectoryExists(old.Control))
             {
                 foreach (var entry in Directory.EnumerateFileSystemEntries(old.Control).Order(StringComparer.Ordinal))
                 {

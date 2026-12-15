@@ -161,10 +161,22 @@ public static class LocalPath
     }
 
     /// <summary>
-    /// How <see cref="IsLocal(string?)"/> reads a component's attributes, the one call it makes; for tests, which record
-    /// what is asked (#5932). Reading a network path's attributes is the contact, whatever comes back.
+    /// How <see cref="IsLocal(string?)"/> reads a component's attributes, the one call it makes, and how
+    /// <see cref="OwnAttributes"/> reads a path that isn't a link; for tests, which record what is asked (#5932, #7175).
+    /// Reading a network path's attributes is the contact, whatever comes back.
     /// </summary>
     internal static Func<string, FileAttributes> Attributes { get; set; } = File.GetAttributes;
+
+    /// <summary>
+    /// A path's own attributes, never its target's, for a check that refuses a link. <see cref="File.GetAttributes(string)"/>
+    /// reads a link's own attributes on Windows, but on Linux and macOS it then stats the link's target to learn whether
+    /// that is a folder, and a target on an automounted network path is contacted (#7175, measured 2026-12-15). So off
+    /// Windows a link is found by reading it, which doesn't follow it, and answers as a reparse point, with nothing asked of
+    /// its target. Any other path's attributes are read through <see cref="Attributes"/>, which throws for a missing path
+    /// as before. Windows asks exactly what it asked before.
+    /// </summary>
+    internal static FileAttributes OwnAttributes(string path) =>
+        !OperatingSystem.IsWindows() && new FileInfo(path).LinkTarget is not null ? FileAttributes.ReparsePoint : Attributes(path);
 
     /// <summary>
     /// How the walk asks what kind of drive a root such as <c>Z:\</c> is, before it asks anything on it (#6001); for tests,
