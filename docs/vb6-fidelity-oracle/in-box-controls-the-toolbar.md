@@ -949,6 +949,7 @@ Every `Err.Number` was 0.
 - a bar on an ordinary form whose two values disagree.
 
 **HexIDE, on main at `6348dfd4d` (2026-12-15).** An MDI form with a Toolbar refuses before Initialize
-(`IDE/HexIDE.Runtime/MdiFormLayout.cs:35-42`). On an ordinary form, a button-less bar takes its last height, 660 until
-it has buttons (`IDE/HexIDE.Runtime/BuiltinControls/VBToolbar.cs:336-337`), and the saved `ButtonHeight` isn't read
+(`IDE/HexIDE.Runtime/MdiFormLayout.cs:35-42`). On an ordinary form, a button-less bar's `Height` reads its last
+height, 660 until it has buttons (`IDE/HexIDE.Runtime/BuiltinControls/VBToolbar.cs:428`, `:336-337`). The bar's own
+height is set from that only once it has had buttons (`:233-237`), and the saved `ButtonHeight` isn't read
 (`IDE/HexIDE.Runtime/Components/InBox/ToolbarComponentClass.cs:82-83`). No HexIDE test reads these two bars yet.
