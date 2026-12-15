@@ -911,10 +911,12 @@ that changes the order inside this bag doesn't change what VB6 loads. The next V
 
 **The question.** Two button-less bars aligned at the top have been measured, and each read a height equal both to its
 saved `Height` and to its saved `ButtonHeight` plus 90 twips. The bar in [Defaults](#defaults) was 660 with
-`ButtonHeight = 1005` HIMETRIC (570 twips), and oracle PR #7187's MDI form (qf) had one at 420 with `582` (330 twips).
+`ButtonHeight = 1005` HIMETRIC (570 twips), and the MDI form qf in
+[A Toolbar or StatusBar alone on its edge](an-mdi-form-with-a-menu-and-aligned-pictureboxes.md#a-toolbar-or-statusbar-alone-on-its-edge-and-each-shown-again-beside-a-picturebox-2026-12-15-5313-7168)
+had one at 420 with `582` (330 twips).
 When the two disagree, which one sets the height?
 
-**The probe.** qm, built as oracle PR #7187's MDI projects were: VB6 SP6 (VB6.EXE 6.00.9782), `/make`, native code and
+**The probe.** qm, built as qf was: VB6 SP6 (VB6.EXE 6.00.9782), `/make`, native code and
 p-code, each EXE run on the guest's console, Windows 10 at 96 dpi. Its MDI form has no menu and two MSCOMCTL Toolbars,
 neither with buttons, each saved with `ButtonWidth = 609` and `Appearance = 1`:
 - **Toolbar1,** `Align = 1`, saved `Height = 420` and `ButtonHeight = 1005` (570 twips);
@@ -942,6 +944,8 @@ Every `Err.Number` was 0.
 - **The larger of the two fits all four bars:** these two, which tell the candidates apart, and the two earlier ones,
   where they were equal. That's a rule fitted to four bars, all of `Style` 0 and aligned at the top or bottom.
 - **The MDI form's area lost each bar's height as read,** not as saved.
+- **In pixels, at 96 dpi,** `ButtonHeight` read 37.98 pixels for Toolbar1 and 21.997 for Toolbar2 and qf's bar. Toolbar1's 660
+  is 44 pixels and qf's 420 is 28: the button height rounded to whole pixels, plus 6. The 90 twips are those 6 pixels.
 
 **Not measured:**
 - a bar with buttons and a saved `Height` above their row;
