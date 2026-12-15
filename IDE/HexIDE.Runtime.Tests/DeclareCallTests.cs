@@ -126,7 +126,8 @@ public class DeclareCallTests : BaseVBTestFixture
             p = {call}
             """, ("NativeModule", $"""{visibility} Declare Function F Lib "native.so" () As Long"""));
         if (exported)
-            await run.Should().ThrowAsync<VBSubOrFunctionNotDefinedException>().WithMessage("*Sub or Function not defined (F)*");
+            await run.Should().ThrowAsync<NotImplementedException>()
+                .WithMessage("Calling F in native.so isn't implemented yet: HexIDE doesn't call native code (#6383)");
         else
             await run.Should().ThrowAsync<VBVariableNotDefinedException>().WithMessage("*Variable not defined (F)*");
     }
@@ -143,7 +144,8 @@ public class DeclareCallTests : BaseVBTestFixture
             Dim p As Long
             p = {call}
             """);
-        await run.Should().ThrowAsync<VBSubOrFunctionNotDefinedException>().WithMessage("*Sub or Function not defined (F)*");
+        await run.Should().ThrowAsync<NotImplementedException>()
+            .WithMessage("Calling F in native.so isn't implemented yet: HexIDE doesn't call native code (#6383)");
     }
 
     [Fact]
@@ -194,7 +196,7 @@ public class DeclareCallTests : BaseVBTestFixture
     [InlineData("native.SO.6", "Call NativeCall()", "NativeCall")]
     [InlineData("native.SO.6", "x = F()", "F")]
     [InlineData("native.SO.6", "x = F", "F")]
-    public async Task HostLibrary_KeepsRefusal(string library, string call, string name)
+    public async Task HostLibrary_RefusesNativeCalls(string library, string call, string name)
     {
         var run = () => Run($"""
             Private Declare Sub NativeCall Lib "{library}" ()
@@ -202,7 +204,8 @@ public class DeclareCallTests : BaseVBTestFixture
             On Error Resume Next
             {call}
             """);
-        await run.Should().ThrowAsync<VBSubOrFunctionNotDefinedException>().WithMessage($"*Sub or Function not defined ({name})*");
+        await run.Should().ThrowAsync<NotImplementedException>()
+            .WithMessage($"Calling {name} in {library} isn't implemented yet: HexIDE doesn't call native code (#6383)");
     }
 
     [Theory(Skip = "Windows-only refusal", SkipUnless = nameof(Windows))]
@@ -210,7 +213,7 @@ public class DeclareCallTests : BaseVBTestFixture
     [InlineData("Call Sleep(1)", "Sleep")]
     [InlineData("x = GetTickCount()", "GetTickCount")]
     [InlineData("x = GetTickCount", "GetTickCount")]
-    public async Task Windows_KeepsRefusal(string call, string name)
+    public async Task Windows_RefusesNativeCalls(string call, string name)
     {
         var run = () => Run($"""
             Private Declare Sub Sleep Lib "kernel32" (ByVal milliseconds As Long)
@@ -218,6 +221,107 @@ public class DeclareCallTests : BaseVBTestFixture
             On Error Resume Next
             {call}
             """);
-        await run.Should().ThrowAsync<VBSubOrFunctionNotDefinedException>().WithMessage($"*Sub or Function not defined ({name})*");
+        await run.Should().ThrowAsync<NotImplementedException>()
+            .WithMessage($"Calling {name} in kernel32 isn't implemented yet: HexIDE doesn't call native code (#6383)");
+    }
+
+    public static TheoryData<bool, string, bool, bool> NativeCalls => new()
+    {
+        { false, "result = {0}()", false, false },
+        { true, "result = {0}(Side(), buffer)", false, false },
+        { false, "result = {0}()", true, false },
+        { true, "result = {0}(Side(), buffer)", true, false },
+        { false, "{0}", false, false },
+        { true, "{0} Side(), buffer", false, false },
+        { false, "Call {0}()", false, true },
+        { true, "Call {0}(Side(), buffer)", false, true },
+        { false, "result = {0}()", false, true },
+        { true, "result = {0}(Side(), buffer)", false, true },
+        { true, "result = NativeModule.{0}(Side(), buffer)", true, false },
+        { true, "Call NativeModule.{0}(Side(), buffer)", true, false },
+        { true, "NativeModule.{0} Side(), buffer", true, false },
+    };
+
+    // #7132 specifies the refusal. The host-library path is the same on Windows and for a .so on Linux.
+    [Theory(Skip = "Windows-only refusal", SkipUnless = nameof(Windows))]
+    [MemberData(nameof(NativeCalls))]
+    public Task Windows_ResolvesNativeFunctions(bool withArguments, string call, bool fromForm, bool resumeNext) =>
+        RefusesNativeFunction("kernel32", withArguments, call, fromForm, resumeNext);
+
+    [Theory(Skip = "Off-Windows host-library refusal", SkipWhen = nameof(Windows))]
+    [MemberData(nameof(NativeCalls))]
+    public Task HostLibrary_ResolvesNativeFunctions(bool withArguments, string call, bool fromForm, bool resumeNext) =>
+        RefusesNativeFunction("libc.so.6", withArguments, call, fromForm, resumeNext);
+
+    private async Task RefusesNativeFunction(string library, bool withArguments, string call, bool fromForm, bool resumeNext)
+    {
+        var name = withArguments ? "GetTempPath" : "GetVersion";
+        var parameters = withArguments ? "ByVal n As Long, ByVal buffer As String" : "";
+        var declaration = $"Declare Function {name} Lib \"{library}\" ({parameters}) As Long";
+        var source = $"""
+            Private Function Side() As Long
+                Debug.Print "argument"
+                Side = 1
+            End Function
+            Private Sub {(fromForm ? "Form_Load" : "Main")}()
+                Dim result As Long
+                Dim buffer As String
+                {(resumeNext ? "On Error Resume Next" : "")}
+                Debug.Print "before"
+                {call.Replace("{0}", name, StringComparison.Ordinal)}
+                Debug.Print "after"
+            End Sub
+            """;
+
+        Func<Task> run = RunCall;
+        await run.Should().ThrowAsync<NotImplementedException>()
+            .WithMessage($"Calling {name} in {library} isn't implemented yet: HexIDE doesn't call native code (#6383)");
+        AssertDebugLog(withArguments ? [new Vb6Value("before"), new Vb6Value("argument")] : [new Vb6Value("before")]);
+
+        async Task RunCall()
+        {
+            var stdLib = new MockStdLib(debug, written, dialogs, SettingsStore);
+            if (!fromForm)
+            {
+                var interpreter = new BasicInterpreter(stdLib, context, rootEnv, $"Private {declaration}\n{source}");
+                await interpreter.RunStartupSubMain();
+                return;
+            }
+
+            var vb = new BasicInterpreter(stdLib, context, rootEnv, source, primaryName: "Form1",
+                primaryKind: InterpreterModuleKind.Form, additionalModules: [("NativeModule", "Public " + declaration)]);
+            var form = vb.NewFormInstance(vb.PrimaryModule);
+            await vb.RunFormDeclarations(form);
+            await vb.RunProcedure(form.ClassDef, form.ClassDef.PrePass.Procedures["Form_Load"], [], form.InstanceEnv,
+                Vb6Value.NewObject(form), isEntry: true);
+        }
+    }
+
+    [Fact]
+    public async Task PrivateDeclare_IsNotCallableFromAnotherModule()
+    {
+        var run = () => RunModules("result = F(1)", ("NativeModule", "Private Declare Function F Lib \"native.so\" (ByVal n As Long) As Long"));
+
+        await run.Should().ThrowAsync<VBSubOrFunctionNotDefinedException>().WithMessage("*Sub or Function not defined (F)*");
+    }
+
+    // #7132 includes the Alias in the refusal and preserves argument evaluation (#4869).
+    [Fact]
+    public async Task NativeAlias_EvaluatesNamedArgumentOnce_BeforeRefusal()
+    {
+        var run = () => Run("""
+            Private Declare Function NativeCall Lib "native.so" Alias "OtherEntry" (ByVal n As Long) As Long
+            Private Function Side() As Long
+                Debug.Print "argument"
+                Side = 1
+            End Function
+            On Error Resume Next
+            x = NativeCall(n:=Side())
+            Debug.Print "after"
+            """);
+
+        await run.Should().ThrowAsync<NotImplementedException>()
+            .WithMessage("Calling NativeCall (Alias OtherEntry) in native.so isn't implemented yet: HexIDE doesn't call native code (#6383)");
+        AssertDebugLog([new Vb6Value("argument")]);
     }
 }
