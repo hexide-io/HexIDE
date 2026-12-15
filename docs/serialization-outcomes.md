@@ -166,8 +166,10 @@ still use the offset-based outer geometry. Project and group saves leave these f
 axis's client value changes, the save refuses the whole operation before writing any files (outcome 0).
 Undo restores the original lines and makes the form saveable again.
 If a width or height line is held, the interpreter refuses to load the form for a run, naming the form,
-the unmeasured input and #6736. A held position alone does not block the run. An MDI child keeps
-#5313's refusal, since it can't run at any size yet.
+the unmeasured input and #6736. A held position alone does not block an ordinary form from running.
+An MDI child with a saved `StartUpPosition`, `Left` or `Top` line refuses at run time under #5313.
+A child in the supported shape takes its initial geometry from the MDI workspace cascade.
+[SP6 child measurements](https://github.com/hexide-io/HexIDE/pull/7076).
 The VB6 SP6 Save Project probe edited a module and left both untouched forms alone. The save skip
 extends to the additional frames using that result. The additional measurements are of saved rectangles.
 [Oracle PR #6648](https://github.com/hexide-io/HexIDE/pull/6648),

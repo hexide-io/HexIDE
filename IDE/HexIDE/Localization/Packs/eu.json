@@ -331,6 +331,7 @@
     "Str.Menu.Tools.Options": "_Aukerak...",
     "Str.Menu.Tools.LanguageServers": "_Hizkuntza-zerbitzariak...",
     "Str.Menu.Tools.ProtocolInspector": "_Protokolo-ikuskatzailea...",
+    "Str.Menu.Tools.StopAutomation": "_Gelditu automatizazioa",
     "Str.Menu.AddIns": "_Gehigarriak",
     "Str.Menu.Window": "_Leihoa",
     "Str.Menu.Window.ReopenClosed": "Ireki berriro itxitako leihoa",

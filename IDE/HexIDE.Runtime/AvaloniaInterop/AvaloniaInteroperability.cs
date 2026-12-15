@@ -203,6 +203,7 @@ public static class AvaloniaInteroperability
             (label, font) => AttachedProperties.SetFont(label, font));
         Register<TemplatedControl, VBFont, VBFont?>(VBProperties.FontProperty, AttachedProperties.FontProperty, x => x, x=> x ?? default);
         Register<Window, string>(VBProperties.CaptionProperty, (window) => window.Title ?? "", (window, value) => window.Title = value);
+        Register<MdiChildFrame, string>(VBProperties.CaptionProperty, child => child.Caption, (child, value) => child.Caption = value);
 
         Register<VBCheckBox, VBAppearance>(VBProperties.AppearanceProperty, VBCheckBox.AppearanceProperty);
         // A Label's BackStyle can be set by a program, as VB6 measured (#795): opaque, then a BackColor paints. Bound,
@@ -414,7 +415,7 @@ public static class AvaloniaInteroperability
                     : ReferenceEquals(property, VBProperties.ForeColorProperty) ? "ForeColor" : null;
                 var ambientChanged = ambient is not null && !Equals(prop.GetUntyped(control), converted);
                 // A VB size assignment raises Resize inside the setter; native window notifications settle together (#2389).
-                using (control is VBFormRuntime runtime && (ReferenceEquals(property, VBProperties.WidthProperty)
+                using (control is IRuntimeFormView runtime && (ReferenceEquals(property, VBProperties.WidthProperty)
                     || ReferenceEquals(property, VBProperties.HeightProperty)) ? runtime.ResizeOnce() : null)
                 {
                     AttachedProperties.ClearUnreadableCompanionProperty(control, property.Name);

@@ -370,6 +370,7 @@
     "Str.Menu.Tools.Options": "_Opções...",
     "Str.Menu.Tools.LanguageServers": "_Servidores de Linguagem...",
     "Str.Menu.Tools.ProtocolInspector": "_Inspetor de Protocolo...",
+    "Str.Menu.Tools.StopAutomation": "Pa_rar automação",
     "Str.Menu.AddIns": "_Suplementos",
     "Str.Menu.Window": "_Janela",
     "Str.Menu.Window.ReopenClosed": "Reabrir Janela Fechada",

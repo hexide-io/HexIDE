@@ -326,6 +326,7 @@
     "Str.Menu.Tools.Options": "_Opțiuni...",
     "Str.Menu.Tools.LanguageServers": "_Servere de limbaj...",
     "Str.Menu.Tools.ProtocolInspector": "_Inspector de protocol...",
+    "Str.Menu.Tools.StopAutomation": "Opreș_te automatizarea",
     "Str.Menu.AddIns": "Programe de _completare",
     "Str.Menu.Window": "Fe_reastră",
     "Str.Menu.Window.ReopenClosed": "Redeschide fereastra închisă",

@@ -44,7 +44,7 @@ internal sealed class RuntimeScale
         scales.Add(host, this);
     }
 
-    public static void Initialize(Window window, Canvas host, FormDefinition form)
+    public static void Initialize(Control window, Canvas host, FormDefinition form)
     {
         var root = VBLoader.FormComponentOf(form);
         // #5313, oracle PR #6569: the MDI workspace is 60 twips smaller on each axis than the saved client rectangle.
@@ -54,7 +54,7 @@ internal sealed class RuntimeScale
             form.Scale?.Width, form.Scale?.Height,
             root.GetPropertyOrDefault(VBProperties.WidthProperty) * VBScaleModeExtensions.PixelToTwips,
             root.GetPropertyOrDefault(VBProperties.HeightProperty) * VBScaleModeExtensions.PixelToTwips,
-            clientInsetTwips: mdi ? 60 : 0);
+            clientInsetTwips: mdi ? MdiWorkspace.InsetTwips : 0);
     }
 
     public static void Initialize(VBPictureBox box, ComponentInstance component)
@@ -78,15 +78,16 @@ internal sealed class RuntimeScale
     public static RuntimeScale? Of(Control control) => scales.TryGetValue(control, out var scale) ? scale : null;
 
     internal static RuntimeScale? OfLineContainer(Control host) =>
-        Of(host) is { owner: Window or VBPictureBox } scale ? scale : null;
+        Of(host) is { owner: Window or MdiChildFrame or VBPictureBox } scale ? scale : null;
 
     internal VBScaleMode CurrentMode => mode;
 
-    internal bool UsesSavedFormUserScale => savedMapping && owner is Window && mode == VBScaleMode.User;
+    internal bool UsesSavedFormUserScale => savedMapping && owner is (Window or MdiChildFrame) && mode == VBScaleMode.User;
 
     private static double ClientTwips(Control control, bool vertical) => (control switch
     {
         Window window => ControlPositions.ClientPixels(window, vertical),
+        MdiChildFrame child => vertical ? child.ClientSize.Height : child.ClientSize.Width,
         // #5162: whole twips (half to even), then whole pixels, then the measured border.
         VBPictureBox box => Math.Round(Math.Round((vertical ? box.Height : box.Width)
                 * VBScaleModeExtensions.PixelToTwips, MidpointRounding.ToEven)

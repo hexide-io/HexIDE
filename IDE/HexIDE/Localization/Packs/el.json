@@ -370,6 +370,7 @@
     "Str.Menu.Tools.Options": "Επιλογές...",
     "Str.Menu.Tools.LanguageServers": "Διακομιστές γλώσσας...",
     "Str.Menu.Tools.ProtocolInspector": "Επιθεωρητής πρωτοκόλλου...",
+    "Str.Menu.Tools.StopAutomation": "Διακοπή αυτοματοποίησης",
     "Str.Menu.AddIns": "Πρόσθετα",
     "Str.Menu.Window": "Παράθυρο",
     "Str.Menu.Window.ReopenClosed": "Επαναφορά κλεισμένου παραθύρου",

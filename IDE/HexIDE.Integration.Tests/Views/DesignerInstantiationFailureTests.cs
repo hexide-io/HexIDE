@@ -88,6 +88,37 @@ public class DesignerInstantiationFailureTests
             fails ? throw new NotImplementedException("Preview refused") : base.InstantiateInternal(instance);
     }
 
+    [AvaloniaFact]
+    public void Rendering_a_nested_control_with_omitted_positions_preserves_the_untouched_form()
+    {
+        var (form, original, view, window) = Open("""
+            VERSION 5.00
+            Begin VB.Form Form1
+               ClientHeight = 4500
+               ClientWidth = 6000
+               Begin VB.Frame Frame1
+                  Left = 300
+                  Top = 600
+                  Width = 1500
+                  Height = 900
+                  Begin VB.CommandButton Child1
+                     Caption = "Child"
+                     Width = 600
+                     Height = 300
+                  End
+               End
+            End
+            """.ReplaceLineEndings("\r\n"));
+        try
+        {
+            view.GetVisualDescendants().OfType<ControlRenderer>().Single(r => r.Component!.Name == "Child1")
+                .Child.Should().BeOfType<Image>();
+            Encoding.UTF8.GetBytes(new FormSerializer().Serialize(form, "Form1.frm").frmText)
+                .Should().Equal(Encoding.UTF8.GetBytes(original));
+        }
+        finally { window.Close(); }
+    }
+
     [AvaloniaTheory]
     [InlineData("plain")]
     [InlineData("children")]

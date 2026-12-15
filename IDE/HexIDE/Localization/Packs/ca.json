@@ -364,6 +364,7 @@
     "Str.Menu.Tools.Options": "_Opcions...",
     "Str.Menu.Tools.LanguageServers": "Servidors de _llenguatge...",
     "Str.Menu.Tools.ProtocolInspector": "Inspector de _protocol...",
+    "Str.Menu.Tools.StopAutomation": "A_tura l'automatització",
     "Str.Menu.AddIns": "_Complements",
     "Str.Menu.Window": "_Finestra",
     "Str.Menu.Window.ReopenClosed": "Torna a obrir la finestra tancada",

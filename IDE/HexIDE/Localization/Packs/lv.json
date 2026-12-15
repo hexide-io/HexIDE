@@ -365,6 +365,7 @@
     "Str.Menu.Tools.Options": "_Opcijas...",
     "Str.Menu.Tools.LanguageServers": "_Valodu serveri...",
     "Str.Menu.Tools.ProtocolInspector": "_Protokola inspektors...",
+    "Str.Menu.Tools.StopAutomation": "Ap_turēt automatizāciju",
     "Str.Menu.AddIns": "_Pievienojumprogrammas",
     "Str.Menu.Window": "_Logs",
     "Str.Menu.Window.ReopenClosed": "Atkal atvērt aizvērto logu",

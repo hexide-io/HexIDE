@@ -3,6 +3,7 @@ using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Controls.Primitives;
 using Avalonia.Controls.Presenters;
+using Avalonia.Controls.Templates;
 using Avalonia.Headless.XUnit;
 using Avalonia.Headless;
 using Avalonia.Media;
@@ -260,15 +261,30 @@ public sealed class ChromeBorderTests
             using var scope = new AwesomeAssertions.Execution.AssertionScope();
             foreach (var control in controls)
             {
-                var part = control.GetVisualDescendants().First(c => c is Border or ContentPresenter);
-                var (thickness, brush) = part is Border border
-                    ? (border.BorderThickness, border.BorderBrush)
-                    : (((ContentPresenter)part).BorderThickness, ((ContentPresenter)part).BorderBrush);
+                var (thickness, brush) = InputOutline(control);
                 thickness.Should().NotBe(default(Thickness), control.GetType().Name);
                 brush.Should().BeAssignableTo<ISolidColorBrush>().Which.Color.A.Should().BeGreaterThan(0, control.GetType().Name);
             }
         }
         finally { window.Close(); service.Apply("Classic"); }
+    }
+
+    private static (Thickness Thickness, IBrush? Brush) InputOutline(TemplatedControl control)
+    {
+        // SimpleTheme's ComboBox wraps its drawing part in a validation presenter starting in 12.2 (#7089).
+        var partName = control switch
+        {
+            TextBox or ComboBox or CheckBox or ListBox => "border",
+            Button => "PART_ContentPresenter",
+            _ => throw new System.InvalidOperationException($"No outline part is defined for {control.GetType().Name}.")
+        };
+        var part = control.GetTemplateDescendants().SingleOrDefault(child => child.Name == partName);
+        return part switch
+        {
+            Border border => (border.BorderThickness, border.BorderBrush),
+            ContentPresenter presenter => (presenter.BorderThickness, presenter.BorderBrush),
+            _ => throw new System.InvalidOperationException($"{control.GetType().Name} is missing its outline part '{partName}'.")
+        };
     }
 
     [AvaloniaTheory]

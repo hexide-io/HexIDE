@@ -437,6 +437,7 @@
     "Str.Menu.Tools.Options": "オプション(_O)...",
     "Str.Menu.Tools.LanguageServers": "言語サーバー(_L)...",
     "Str.Menu.Tools.ProtocolInspector": "プロトコル インスペクター(_P)...",
+    "Str.Menu.Tools.StopAutomation": "自動化の停止(_S)",
     "Str.Menu.AddIns": "アドイン(_A)",
     "Str.Menu.Window": "ウィンドウ(_W)",
     "Str.Menu.Window.ReopenClosed": "閉じたウィンドウを再度開く",
