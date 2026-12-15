@@ -153,6 +153,10 @@ public sealed record PayloadView(
 /// </remarks>
 public static class CaptureQueries
 {
+    /// <summary>What a redacted fetch returns for a body whose envelope has left the record (#7114).</summary>
+    public const string WithheldUndescribed =
+        """{"hexide":"withheld","reason":"its envelope has left the record, so nothing says whether it carries a server's configured settings"}""";
+
     /// <summary>
     /// Envelopes matching a filter. When there are more than asked for, the newest are kept, except in a poll, which
     /// keeps the earliest changes so that its <see cref="EnvelopePage.LatestSequence"/> pages on without losing any.
@@ -244,14 +248,24 @@ public static class CaptureQueries
 
         var head = Encoding.UTF8.GetString(body.Head);
         var tail = body.Tail is null ? null : Encoding.UTF8.GetString(body.Tail);
+        if (redactor is not null)
+        {
+            // A server's settings that can't be read whole are withheld rather than half-redacted (#7114). So is a
+            // body that has outlived its envelope: the ring drops envelopes by count and the store drops bodies by
+            // size, and with no envelope nothing says whether the body carries settings.
+            (head, tail) = describing is null && redactor.IsPseudonymising
+                ? (WithheldUndescribed, null)
+                : redactor.Message(head, tail, describing?.Method, isAnswer: answered is not null)
+                    ?? (ConversationRedactor.WithheldBody, null);
+        }
 
         return new PayloadView(
             Sequence: sequence,
             ConnectionId: connectionId,
             Method: describing?.Method,
             TrueLength: body.TrueLength,
-            Head: redactor is null ? head : redactor.Body(head),
-            Tail: tail is null ? null : redactor is null ? tail : redactor.Body(tail),
+            Head: head,
+            Tail: tail,
             Redacted: redactor?.IsPseudonymising ?? false,
             IsAnswer: answered is not null,
             AnswerTo: answered?.Sequence);

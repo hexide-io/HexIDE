@@ -476,7 +476,12 @@ public partial class ProtocolInspectorToolViewModel : Document
         HasSelectedBody = true;
         SelectedBodyUnavailable = "";
         SelectedBody = Both(view, answer);
-        SelectedTrace = Trace(row, Redactor().Body(SelectedBody), null);
+
+        // Each half redacted before they are put together, because the redactor reads a body that carries a
+        // server's settings as JSON, and the composed text isn't (#7114).
+        var redactor = Redactor();
+        SelectedTrace = Trace(row, Both(Shared(view, redactor, row.Method, isAnswer: false),
+                                        Shared(answer, redactor, row.Method, isAnswer: true)), null);
         CanCopy = true;
 
         // Skipped for a shortened frame: it is not meant to parse, it already says so, and calling it
@@ -560,6 +565,15 @@ public partial class ProtocolInspectorToolViewModel : Document
     /// stable identifier for a real path, which is the thing being avoided.
     /// </remarks>
     private ConversationRedactor Redactor() => new(_pseudonyms);
+
+    /// <summary>One half of what the pane shows, as it may be shared: redacted, or withheld if it can't be.</summary>
+    private static PayloadView? Shared(PayloadView? view, ConversationRedactor redactor, string method, bool isAnswer)
+    {
+        if (view is null) return null;
+        return redactor.Message(view.Head, view.Tail, method, isAnswer) is { } shared
+            ? view with { Head = shared.Head, Tail = shared.Tail }
+            : view with { Head = ConversationRedactor.WithheldBody, Tail = null };
+    }
 
     /// <summary>
     /// Writes the conversation out: one JSON-RPC message per line, and a manifest beside it.

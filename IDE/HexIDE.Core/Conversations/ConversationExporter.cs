@@ -110,12 +110,27 @@ public static class ConversationExporter
         var absent = 0;
         var reserialized = 0;
 
-        string LineFor(StoredBody? body)
+        // Read against its own method, or for a reply, the request's. A reply names none of its own, and the
+        // client's reply to workspace/configuration is one of the places a server's settings go (#7114).
+        string LineFor(StoredBody? body, string? method, bool isAnswer)
         {
             if (body is null)
             {
                 absent++;
                 return """{"hexide":"no-body"}""";
+            }
+
+            var halves = redactor.Message(
+                Encoding.UTF8.GetString(body.Head),
+                body.Tail is null ? null : Encoding.UTF8.GetString(body.Tail),
+                method, isAnswer);
+
+            if (halves is not { } shared)
+            {
+                // A server's configured settings that can't be read whole don't leave at all: a token in them
+                // would pass the text rule untouched. Counted as absent, as a truncated body is.
+                absent++;
+                return ConversationRedactor.WithheldBody;
             }
 
             if (body.IsTruncated)
@@ -125,10 +140,10 @@ public static class ConversationExporter
                 // wire; stating both halves and the true length is the honest shape, and it is the
                 // precedent the automation driver already sets for truncated output.
                 absent++;
-                return Truncated(body, redactor);
+                return Truncated(body, shared.Head, shared.Tail!);
             }
 
-            var text = redactor.Body(Encoding.UTF8.GetString(body.Head));
+            var text = shared.Head;
             if (text.AsSpan().IndexOfAny('\n', '\r') >= 0)
             {
                 // A newline outside a string is insignificant whitespace in JSON, so compacting is
@@ -144,7 +159,8 @@ public static class ConversationExporter
 
         foreach (var envelope in envelopes)
         {
-            messages.Append(LineFor(log.Body(envelope.ConnectionId, envelope.Sequence))).Append('\n');
+            messages.Append(LineFor(log.Body(envelope.ConnectionId, envelope.Sequence), envelope.Method, isAnswer: false))
+                .Append('\n');
             rows.Add(new Row(envelope, rows.Count + 1, IsAnswer: false));
 
             // A RESPONSE GETS ITS OWN LINE even though it has no envelope of its own, and it has to.
@@ -154,7 +170,7 @@ public static class ConversationExporter
             // to be an entry in the timeline.
             if (envelope.AnswerSequence is not { } answer) continue;
 
-            messages.Append(LineFor(log.Body(envelope.ConnectionId, answer))).Append('\n');
+            messages.Append(LineFor(log.Body(envelope.ConnectionId, answer), envelope.Method, isAnswer: true)).Append('\n');
             rows.Add(new Row(envelope, rows.Count + 1, IsAnswer: true));
         }
 
@@ -191,7 +207,7 @@ public static class ConversationExporter
             ? ConversationEntryKind.ErrorResponse
             : ConversationEntryKind.Response;
 
-    private static string Truncated(StoredBody body, ConversationRedactor redactor)
+    private static string Truncated(StoredBody body, string head, string tail)
     {
         var buffer = new MemoryStream();
         using (var writer = new Utf8JsonWriter(buffer))
@@ -199,8 +215,8 @@ public static class ConversationExporter
             writer.WriteStartObject();
             writer.WriteString("hexide", "truncated");
             writer.WriteNumber("trueLength", body.TrueLength);
-            writer.WriteString("head", redactor.Body(Encoding.UTF8.GetString(body.Head)));
-            writer.WriteString("tail", redactor.Body(Encoding.UTF8.GetString(body.Tail!)));
+            writer.WriteString("head", head);
+            writer.WriteString("tail", tail);
             writer.WriteEndObject();
         }
 
