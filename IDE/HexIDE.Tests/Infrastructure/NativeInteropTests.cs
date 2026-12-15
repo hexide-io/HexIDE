@@ -42,6 +42,7 @@ public class NativeInteropTests
     [InlineData("HexIDE.Lsp", "Transports/LaunchedServerGuard.cs", 2)]
     [InlineData("HexIDE.LspGuard", "Program.cs", 4)]
     [InlineData("HexIDE.Core", "IO/RegularFile.cs", 3)]
+    [InlineData("HexIDE.Core", "IO/FolderEntries.cs", 5)]
     [InlineData("HexIDE.Core", "Automation/UnixPeer.cs", 5)]
     [InlineData("HexIDE", "Automation/Pipe/WindowsAutomationPipe.cs", 7)]
     [InlineData("HexIDE.Runtime.Tests", "IrregularProjectFileTests.cs", 1)]
