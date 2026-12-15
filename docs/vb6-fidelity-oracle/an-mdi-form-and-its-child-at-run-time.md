@@ -186,3 +186,111 @@ size, as Wine reimplements it, and was then checked against the measurements. It
 **HexIDE, on main at `05739a80b` (2026-12-14).** A run that reaches an MDI child refuses, "Running an MDI child form is
 not implemented (#5313)" (`IDE/HexIDE.Runtime/VBLoader.cs:527-528`). #5313's third slice is to host children inside the
 MDI form.
+
+## A child as the startup object, AutoShowChildren False, and a child loaded under a hidden MDI form (2026-12-15, #5313, `/make`, native and p-code, SP6)
+
+**The question.** HexIDE refuses three things a real MDI program does: start on a child form, set `AutoShowChildren =
+False` in the MDI form's `.frm`, and load a child while the MDI form is loaded and hidden. The sections above load
+children only from `Sub Main`, with `AutoShowChildren` True. What does VB6 do in each case?
+
+**The probe.**
+- **Build:** VB6 SP6 (VB6.EXE 6.00.9782), `/make`, native code and p-code. Each EXE ran on the guest's console, Windows
+  10 at 96 dpi. **Native and p-code logged the same lines,** apart from the MDI form's place on the desktop, which
+  Windows' default placement moved from run to run. Every `Err.Number` logged was 0.
+- **Forms:** part A's `MDIForm1`, with no controls or menus, and the children `Form1`, `Form2` and `Form3`, each as
+  part A's `Form1`. Every event of each form logs its name. Load also logs `Me.Visible`, Resize logs `ScaleWidth` and
+  `ScaleHeight`, and QueryUnload logs `UnloadMode`.
+- **Reads after each step** follow a `DoEvents`. They are `Forms` with each form's `Visible`, then
+  `MDIForm1.ActiveForm.Name`, then the forms' `Left`, `Top`, `Width` and `Height`.
+- **Five projects:**
+  - **qa** has `Startup="Form1"`, the child, and no `Sub Main`. A Timer on Form1 reads once, then unloads MDIForm1.
+  - **qb** is qa with `AutoShowChildren = 0 'False` in MDIForm1's `.frm`.
+  - **qc** runs `Sub Main`, with `AutoShowChildren = 0` in the `.frm`.
+  - **qd** runs `Sub Main`, with `AutoShowChildren` True in the `.frm`, and assigns it with the MDI form shown.
+  - **qe** runs `Sub Main`. It loads a child while MDIForm1 is loaded and was never shown, and another while MDIForm1
+    is hidden after `Show`.
+
+### A child as the startup object (qa, qb)
+
+| | Logged, in order |
+|---|---|
+| qa, at start | **F1 Initialize; MDI Initialize; MDI Load, Visible False; F1 Load, Visible False; MDI Resize, 4500 by 2955; F1 Resize, 3480 by 1590; MDI Activate; F1 Activate** |
+| read at the Timer | `Forms`: MDIForm1 then Form1, both visible. ActiveForm Form1. Form1 at 0, 0, 3720 by 2175 |
+| `Unload MDIForm1` in the Timer | MDI QueryUnload, UnloadMode 1; F1 QueryUnload, UnloadMode 4; F1 Unload; MDI Unload. After the Timer returned: MDI Terminate, F1 Terminate |
+| qb, `AutoShowChildren = 0` | **the same lines.** `MDIForm1.AutoShowChildren` read False |
+
+### AutoShowChildren False in the `.frm` (qc)
+
+| Step | During the statement | After it returned | Reads |
+|---|---|---|---|
+| 1. `Load Form1`, MDIForm1 not loaded | F1 Initialize; MDI Initialize; MDI Load, Visible False; F1 Load, Visible False | nothing | **MDIForm1 and Form1 both hidden.** ActiveForm Nothing: reading its `Name` raised 91. Form1 at 0, 0, 3720 by 2175. AutoShowChildren False |
+| 2. `Form1.Show` | MDI Resize; F1 Resize | MDI Activate; F1 Activate | both visible. ActiveForm Form1 |
+| 3. `Load Form2` | F2 Initialize; F2 Load, Visible False | nothing | **Form2 hidden, at 390, 390**, 3720 by 2175. ActiveForm still Form1 |
+| 4. `Form2.Visible = True` | F2 Resize | F1 Deactivate; F2 Activate | Form2 visible, still at 390, 390. ActiveForm Form2 |
+| 5. `MDIForm1.AutoShowChildren = True` | nothing | nothing | no error. AutoShowChildren True |
+| 6. `Load Form3` | F3 Initialize; F3 Load, Visible False; F3 Resize | F2 Deactivate; F3 Activate | Form3 visible, at 780, 780 |
+| 7. `Unload MDIForm1` | MDI QueryUnload, UnloadMode 1; F1, F2 and F3 QueryUnload, UnloadMode 4; F1, F2 and F3 Unload; MDI Unload | | `Forms`: 0 |
+
+### AutoShowChildren assigned at run time (qd)
+
+`MDIForm1.Show` first raised MDI Initialize, Load and Resize, then MDI Activate.
+
+| Step | During the statement | After it returned | Reads |
+|---|---|---|---|
+| 2. `MDIForm1.AutoShowChildren = False` | nothing | nothing | no error. AutoShowChildren False |
+| 3. `Load Form1` | F1 Initialize; F1 Load, Visible False | nothing | **Form1 hidden**, at 0, 0, 3720 by 2175. ActiveForm Nothing |
+| 4. `MDIForm1.AutoShowChildren = True` | nothing | nothing | AutoShowChildren True |
+| 5. `Load Form2` | F2 Initialize; F2 Load, Visible False; F2 Resize | F2 Activate | Form2 visible, at 390, 390. **Form1 still hidden** |
+| 6. `Unload MDIForm1` | MDI QueryUnload, UnloadMode 1; F1 QueryUnload, UnloadMode 4; F2 QueryUnload, UnloadMode 4; F1 Unload; F2 Unload; MDI Unload | | `Forms`: 0 |
+
+### A child loaded under a hidden MDI form (qe)
+
+| Step | During the statement | After it returned | Reads |
+|---|---|---|---|
+| 1. `Load MDIForm1` | MDI Initialize; MDI Load, Visible False | | MDIForm1 hidden |
+| 2. `Load Form1` | F1 Initialize; F1 Load, Visible False; **MDI Resize; F1 Resize** | MDI Activate; F1 Activate | **MDIForm1 and Form1 both visible.** ActiveForm Form1. Form1 at 0, 0, 3720 by 2175 |
+| 3. `Unload MDIForm1` | MDI QueryUnload, UnloadMode 1; F1 QueryUnload, UnloadMode 4; F1 Unload; MDI Unload | | `Forms`: 0 |
+| 4. `MDIForm1.Show` | MDI Load, Visible False (no Initialize); MDI Resize | MDI Activate | MDIForm1 visible |
+| 5. `MDIForm1.Hide` | nothing | nothing | MDIForm1 hidden |
+| 6. `Form2.Show` | F2 Initialize; F2 Load, Visible False; F2 Resize | F2 Activate | **MDIForm1 visible again, with no MDI Resize or Activate.** Form2 at 0, 0, 3720 by 2175 |
+| 7. `Unload MDIForm1` | MDI QueryUnload, UnloadMode 1; F2 QueryUnload, UnloadMode 4; F2 Unload; MDI Unload | | |
+
+After `Sub Main` returned: MDI Terminate, F1 Terminate, F2 Terminate.
+
+**What the rows show:**
+- **A child as the startup object starts as `Form1.Show` does** from `Sub Main` with the MDI form not loaded (part B
+  above). Its Initialize comes first, then the MDI form's Initialize and Load, then its own Load, then the two Resizes
+  during the start and the two Activates after it. **`AutoShowChildren` False doesn't change that:** the startup child
+  is shown.
+- **With `AutoShowChildren` False, `Load` doesn't show a child.** It raises the child's Initialize and Load and nothing
+  more: no Resize and no Activate, and the child stays hidden. If the MDI form wasn't loaded, it loads hidden too, with
+  its Initialize and Load and no Resize. Showing the child then shows both forms. It raises the MDI form's Resize and
+  the child's during the statement, and each Activate after it.
+- **A hidden child already has its place.** Form1 read 0, 0, 3720 by 2175 while hidden. Form2, the second child
+  created, read 390, 390 while hidden, which is the second cascade position in
+  [Where a child opens](#where-a-child-opens-fitted-2026-12-14-to-three-measured-sizes-and-tested-on-two-positions),
+  and kept it when shown.
+- **`Visible = True` on a hidden child** raised its Resize during the statement, then the old active child's
+  Deactivate and its Activate.
+- **`AutoShowChildren` can be assigned at run time,** False or True, with no error. Each `Load` follows the value at
+  that moment. A child loaded while it was False stayed hidden after it went back to True.
+- **A hidden child unloads with the MDI form** as a visible one does: QueryUnload with UnloadMode 4, then Unload.
+- **Loading a child shows a loaded MDI form that was never shown.** The MDI form's Resize comes after the child's Load
+  and before the child's Resize, then each Activate. That is part B's order, less the MDI form's Initialize and Load,
+  which had already run.
+- **Showing a child shows an MDI form hidden after `Show`,** but raises neither the MDI form's Resize nor its Activate.
+  Only the child's events were logged.
+
+**Not measured:**
+- `MDIForm1.Show` with children loaded hidden under `AutoShowChildren` False;
+- `Hide` of a child;
+- a startup child whose own Load hides or unloads it, or whose MDI form's Load shows another child;
+- a startup child in a project type other than Standard EXE.
+
+**HexIDE, on main at `0ce7ba785` (2026-12-15).** Each case here is refused, naming #5313:
+- **A child as the startup object** refuses before anything runs: "Running an MDI child form is not implemented"
+  (`IDE/HexIDE.Runtime/VBLoader.cs:550-551`, called from `IDE/HexIDE.Runtime/VBProgram.cs:136`).
+- **`AutoShowChildren = 0` in the `.frm`** is flagged at load (`IDE/HexIDE.Runtime/Serialization/FormDeserializer.cs:1367-1370`)
+  and refused when the MDI form runs (`VBLoader.cs:555-556`). Any assignment is refused, True included
+  (`IDE/HexIDE.Runtime/Interpreter/FormMembers.cs:164-165`), and a read gives True (`FormMembers.cs:90-91`).
+- **A child loaded while the MDI form is loaded and hidden** is refused at the statement (`VBProgram.cs:361-362`).
