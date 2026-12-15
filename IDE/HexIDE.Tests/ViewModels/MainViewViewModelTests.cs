@@ -20,6 +20,7 @@ using HexIDE.Runtime.ProjectElements;
 using HexIDE.Lsp;
 using HexIDE.Tools.LanguageServers;
 using HexIDE.Themes;
+using HexIDE.Tests.Projects;
 using HexIDE.Tools;
 using HexIDE.Tools.ObjectBrowser;
 using HexIDE.Tools.TranslationEditor;
@@ -92,7 +93,9 @@ public class MainViewViewModelTests : IDisposable
         var pack = new LocalizationService();
         var language = "en";
         _localization.GetString(Arg.Any<string>()).Returns(call => pack.GetStringFrom(language, call.Arg<string>()));
-        var form = new FormDefinition(TestHelpers.CreateProject(),
+        var project = TestHelpers.CreateProject();
+        project.Format = new StandInFormat();
+        var form = new FormDefinition(project,
             [new ComponentInstance(FormComponentClass.Instance, "Form1"),
                 new ComponentInstance(CommandButtonComponentClass.Instance, "Command1")], "");
         using var designer = new FormEditViewModel(null!, _eventBus, _projectService, Substitute.For<IEditorService>(),
