@@ -123,6 +123,21 @@ public sealed class MDIFormFileTests : IDisposable
         File.ReadAllBytes(Path.Join(directory, "Copy.frx")).Should().Equal(companion);
     }
 
+    // #7122: the open renders each form for its baseline, and that render threw, so the project never opened.
+    [Fact]
+    public async Task A_project_opens_when_its_MDI_forms_companion_is_missing()
+    {
+        var path = Path.Join(directory, "MDIForm1.frm");
+        File.WriteAllText(path, File.ReadAllText(path).Replace("   LinkTopic",
+            "   Icon            =   \"MDIForm1.frx\":0000\r\n   LinkTopic"));
+        File.Exists(Path.Join(directory, "MDIForm1.frx")).Should().BeFalse();
+
+        await Open();
+
+        var mdi = project.Forms.Single(form => form.Name == "MDIForm1");
+        mdi.CanSaveFaithfully.Should().BeFalse();
+    }
+
     [AvaloniaFact]
     public async Task A_startup_MDI_form_with_a_menu_is_refused_before_its_code_runs()
     {
