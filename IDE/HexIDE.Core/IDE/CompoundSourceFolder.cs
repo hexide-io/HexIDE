@@ -443,17 +443,22 @@ internal sealed class CompoundSourceFolder(ICompoundFolderFormat format)
     }
 
     private static bool Exists(string path) => File.Exists(path) || Directory.Exists(path) || new FileInfo(path).LinkTarget != null;
+
+    // Root first, so that a link is met as the last part of the path being read, which Windows reads without following.
+    // Reading a deeper path first went through a linked folder above it before that folder was checked, so a link to
+    // another computer was contacted (#7146). Nothing can exist below a missing folder, so the walk stops there.
     private static void CheckAncestors(string path)
     {
+        var chain = new Stack<string>();
         for (string? current = Path.GetFullPath(path); current != null; current = Path.GetDirectoryName(current))
+            chain.Push(current);
+        foreach (var current in chain)
         {
-            try
-            {
-                if ((File.GetAttributes(current) & FileAttributes.ReparsePoint) != 0)
-                    throw Conflict("Symbolic links and reparse points are not supported in managed paths", current);
-            }
-            catch (FileNotFoundException) { }
-            catch (DirectoryNotFoundException) { }
+            FileAttributes attributes;
+            try { attributes = File.GetAttributes(current); }
+            catch (Exception ex) when (ex is FileNotFoundException or DirectoryNotFoundException) { return; }
+            if ((attributes & FileAttributes.ReparsePoint) != 0)
+                throw Conflict("Symbolic links and reparse points are not supported in managed paths", current);
         }
     }
 
@@ -539,6 +544,9 @@ internal sealed class CompoundSourceFolder(ICompoundFolderFormat format)
         var recordName = Hash(Encoding.UTF8.GetBytes(Path.GetFileName(source).ToUpperInvariant()));
         var recordPath = Path.Combine(root, ".sync-" + recordName + ".migration.json");
         var recorded = Exists(recordPath);
+        // Checked before they are probed: Exists on a path below a linked legacy folder goes through the link (#7146).
+        foreach (var path in new[] { old.Target, old.Manifest, old.Control })
+            CheckAncestors(path);
         if (!recorded && !new[] { old.Target, old.Manifest, old.Control }.Any(Exists))
             return;
         foreach (var path in new[] { old.Target, old.Manifest, old.Control, paths.Target, paths.Manifest, paths.Control, recordPath })
