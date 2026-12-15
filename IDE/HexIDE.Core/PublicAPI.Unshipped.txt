@@ -140,6 +140,7 @@ HexIDE.IDE.IProgramHost.FileDialog(HexIDE.IDE.VbFileDialogRequest! request) -> S
 HexIDE.IDE.IProgramHost.FontDialog(HexIDE.IDE.VbFontChoice! initial) -> System.Threading.Tasks.Task<HexIDE.IDE.VbFontChoice?>!
 HexIDE.IDE.IProgramHost.MDIFormNotImplemented.get -> string!
 HexIDE.IDE.IProgramHost.NotImplementedYet.get -> string!
+HexIDE.IDE.IProgramHost.NotRunByDesign.get -> string?
 HexIDE.IDE.IProgramHost.PrintDialog() -> System.Threading.Tasks.Task<bool>!
 HexIDE.IDE.IProgramHost.StartupFormFailedToLoad(string! formName, string! description) -> string!
 HexIDE.IDE.IProgramHost.UserControlLimitExceeded(string! controlName, string! controlType, bool nesting, int maxLevels, int maxControls) -> string?

@@ -117,6 +117,7 @@
     "Str.Vb6Toolchain.RunNotAProgram": "ينشئ المشروع {0} مكتبة أو مكوّنًا ولا ينتج برنامجًا قابلاً للتشغيل. لإنشائه، اختر «{1}».",
     "Str.Vb6Toolchain.RunNotBuilt": "أفاد VB6 بأن {0} أُنشئ، لكن HexIDE لم يتمكن من التأكد من أن الإنشاء كتب برنامجه، لذا لم يبدأه. يبدأ التشغيل باستخدام VB6 فقط برنامجًا كتبه إنشاؤه للتو.\n\n{1}",
     "Str.ProjectRunner.NotImplementedYet": "لا يدعم HexIDE هذا حتى الآن:\n\n{0}",
+    "Str.ProjectRunner.NotRunByDesign": "لا يشغّل HexIDE هذا:\n\n{0}",
     "Str.ProjectLoad.ModuleFailed": "تعذر تحميل الوحدة {0}: {1}",
     "Str.ProjectLoad.NotARegularFile": "لم يُفتح {0} لأنه ليس ملفًا عاديًا: إنه جهاز أو أنبوب أو ما شابه.",
     "Str.ProjectLoad.MemberNotFound": "ملف المشروع غير موجود: {0}",

@@ -117,6 +117,7 @@
     "Str.Vb6Toolchain.RunNotAProgram": "The project {0} builds a library or component and produces no runnable program. To build it, choose “{1}”.",
     "Str.Vb6Toolchain.RunNotBuilt": "VB6 reported that {0} built, but HexIDE couldn't confirm that the build wrote its program, so it didn't start it. Run with VB6 starts only a program its build has just written.\n\n{1}",
     "Str.ProjectRunner.NotImplementedYet": "HexIDE does not implement this yet:\n\n{0}",
+    "Str.ProjectRunner.NotRunByDesign": "HexIDE does not run this:\n\n{0}",
     "Str.MakeProject.NoStartup": "No startup project found.",
     "Str.MakeProject.Browser": "Making a program is unavailable in a browser. Use the desktop version of HexIDE.",
     "Str.MakeProject.UnsupportedPlatform": "Making a program is not supported on this operating system. Use HexIDE on Windows, macOS or Linux.",

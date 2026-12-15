@@ -35,6 +35,12 @@ public interface IProgramHost
     /// <summary>The heading for a construct the engine doesn't implement yet, in the IDE's language.</summary>
     string NotImplementedYet { get; }
 
+    /// <summary>
+    /// The heading for controls HexIDE leaves out by design, in the IDE's language, or null to use
+    /// <see cref="NotImplementedYet"/> (#7025).
+    /// </summary>
+    string? NotRunByDesign => null;
+
     /// <summary>The IDE's refusal to run an MDI form until its runtime is implemented (#5313).</summary>
     string MDIFormNotImplemented { get; }
 

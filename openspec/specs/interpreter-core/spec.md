@@ -1450,6 +1450,9 @@ because nothing inside an uncreatable control is read.
 - **WHEN** a form holding `SHDocVwCtl.WebBrowser` is built to run
 - **THEN** the refusal names the control, explains that it is Internet Explorer's web browser control and that
   HexIDE does not include it, and cites #1081
+- **AND** when every control the refusal names is left out by design, its heading says HexIDE does not run this,
+  not that HexIDE does not implement it yet (#7025)
+- **AND** a refusal that also names a control HexIDE will model keeps the heading for what is not implemented yet
 
 [VB6-saved control type](../../../docs/vb6-fidelity-oracle/serialization--file-format-fidelity.md#an-ocx-bearing-form-saved-by-hexide-and-opened-by-vb6exe-2026-11-21-160-sp6).
 [Exclusion decision (#1081)](https://github.com/hexide-io/HexIDE/issues/1081).

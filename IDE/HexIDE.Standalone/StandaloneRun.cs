@@ -8,6 +8,7 @@ using HexIDE.Runtime.Debugging;
 using HexIDE.Runtime.Dialogs;
 using HexIDE.Runtime.Interpreter;
 using HexIDE.Runtime.ProjectElements;
+using HexIDE.Runtime.Running;
 
 namespace HexIDE.Standalone;
 
@@ -79,6 +80,8 @@ public sealed class StandaloneRun : IDisposable
         var message = error switch
         {
             VBRunTimeException or VBCompileErrorException => error.Message,
+            // A control HexIDE leaves out by design isn't framed as something to come (#7025).
+            ExcludedControlRefusal => string.Format(text("Str.ProjectRunner.NotRunByDesign"), error.Message),
             NotImplementedException => string.Format(text("Str.ProjectRunner.NotImplementedYet"), error.Message),
             _ => new VBRunTimeException(VBStandardError.InternalError).Message
                  + $"\n\n{error.GetType().FullName}: {error.Message}"

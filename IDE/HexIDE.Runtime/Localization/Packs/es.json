@@ -117,6 +117,7 @@
     "Str.Vb6Toolchain.RunNotAProgram": "El proyecto {0} genera una biblioteca o un componente y no produce ningún programa ejecutable. Para generarlo, elige «{1}».",
     "Str.Vb6Toolchain.RunNotBuilt": "VB6 informó de que {0} se generó, pero HexIDE no pudo confirmar que la generación escribiera su programa, así que no lo inició. Ejecutar con VB6 solo inicia un programa que su generación acaba de escribir.\n\n{1}",
     "Str.ProjectRunner.NotImplementedYet": "HexIDE todavía no implementa esto:\n\n{0}",
+    "Str.ProjectRunner.NotRunByDesign": "HexIDE no ejecuta esto:\n\n{0}",
     "Str.ProjectLoad.ModuleFailed": "No se pudo cargar el módulo {0}: {1}",
     "Str.ProjectLoad.NotARegularFile": "No se abrió {0} porque no es un archivo ordinario: es un dispositivo, una tubería o algo similar.",
     "Str.ProjectLoad.MemberNotFound": "No se encontró el archivo del proyecto: {0}",

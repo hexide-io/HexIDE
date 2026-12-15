@@ -117,6 +117,7 @@
     "Str.Vb6Toolchain.RunNotAProgram": "Проектът {0} създава библиотека или компонент и не създава изпълнима програма. За да го изградите, изберете „{1}“.",
     "Str.Vb6Toolchain.RunNotBuilt": "VB6 съобщи, че {0} е създаден, но HexIDE не можа да потвърди, че създаването е записало програмата му, затова не я стартира. Изпълнението с VB6 стартира само програма, която създаването току-що е записало.\n\n{1}",
     "Str.ProjectRunner.NotImplementedYet": "HexIDE все още не поддържа това:\n\n{0}",
+    "Str.ProjectRunner.NotRunByDesign": "HexIDE не изпълнява това:\n\n{0}",
     "Str.MakeProject.NoStartup": "Не е намерен начален проект.",
     "Str.MakeProject.Browser": "Създаването на програма е недостъпно в браузър. Използвайте настолната версия на HexIDE.",
     "Str.MakeProject.UnsupportedPlatform": "Създаването на програма не се поддържа на тази операционна система. Използвайте HexIDE на Windows, macOS или Linux.",
