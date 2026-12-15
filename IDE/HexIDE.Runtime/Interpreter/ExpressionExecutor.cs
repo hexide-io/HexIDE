@@ -778,6 +778,16 @@ public partial class ExpressionExecutor : VB6Visitor<Task<object?>>
 
     internal async Task<int> FileNumber(VB6Parser.FileNumberContext fileNumber)
     {
+        if (fileNumber.field is { } member)
+        {
+            var field = fileNumber.owner is { } owner
+                ? DirectUdtField(owner.Text[1..], member.CachedText())
+                : null;
+            if (field is null || field.DeclaredType is null && !field.IsVariant)
+                throw new NotImplementedException($"File number `{fileNumber.GetText()}` requires a scalar field of a Type variable (#7209)");
+            return CoerceFileNumber(field.Read(), fileNumber);
+        }
+
         if (fileNumber.index is not { } index)
             return await FileNumber(fileNumber.valueStmt());
 
@@ -789,6 +799,14 @@ public partial class ExpressionExecutor : VB6Visitor<Task<object?>>
         var value = await IndexResult(array, [await EvaluateValueFast(index)], fileNumber);
         return CoerceFileNumber(value, fileNumber);
     }
+
+    // The direct field forms use only the storage of a Type variable. Inspect the receiver so a refused object
+    // property cannot instantiate an As New class, load a form, or call a getter.
+    internal UdtFieldRef? DirectUdtField(string owner, string member) =>
+        interpreter.ExecutionContext.TryInspectVariable(env, owner, out var value)
+        && !value.HeldAsVariant && value.Value is VbUdt record && record.Has(member)
+            ? new UdtFieldRef(record, member)
+            : null;
 
     private static int CoerceFileNumber(Vb6Value value, Antlr4.Runtime.ParserRuleContext context) =>
         Convert.ToInt32(VbNumeric.CoerceOnStore(value, Vb6Value.ValueType.Long, context).Value,
@@ -1676,7 +1694,13 @@ public partial class ExpressionExecutor : VB6Visitor<Task<object?>>
         if (bang.typeHint() != null)
             throw new NotImplementedException($"A type character after `!{bang.ambiguousIdentifier().CachedText()}` is not implemented (#742)");
         var key = bang.ambiguousIdentifier().CachedText();
-        return key.Length >= 2 && key[0] == '[' && key[^1] == ']' ? key[1..^1] : key;
+        if (key.Length < 2 || key[0] != '[' || key[^1] != ']')
+            return key;
+        var text = key[1..^1];
+        foreach (var character in text)
+            if (!char.IsLetterOrDigit(character) && character is not ('_' or ' ' or '\t' or '#' or '-' or '.'))
+                throw new NotImplementedException($"Punctuation in bang key `!{key}` is not implemented (#7209)");
+        return text;
     }
 
     internal const string TypeCharacterMismatch = "Type-declaration character does not match declared data type";

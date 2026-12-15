@@ -630,6 +630,15 @@ the brackets as the Collection key, as in the [measured Collection lookups](../.
 - **THEN** `rs![Two Words]` and `rs![Item #]` return the corresponding items
 - **AND** `![Two Words]` inside `With rs` returns the item keyed `"Two Words"`
 
+#### Scenario: A bang key contains a hyphen or dot
+
+- **WHEN** a Collection holds items keyed `"a-b"` and `"a.b"`
+- **THEN** both grammars SHALL accept `c![a-b]` and `c![a.b]` and their leading-bang equivalents inside `With c`
+- **AND** the interpreter SHALL use the complete text inside the brackets as the key
+- **AND** unmeasured punctuation SHALL raise the not-implemented error naming #7209 when evaluated
+
+[Oracle measurements (#7206)](https://github.com/hexide-io/HexIDE/pull/7206)
+
 ### Requirement: Collection class enumeration
 
 The interpreter SHALL collect a Function or Property Get marked `VB_UserMemId = -4` and call it
@@ -1115,6 +1124,22 @@ by value will run such a program to completion while producing the wrong answer.
 - **WHEN** a statement calls `Module2.Bar` or `Module2.Foo` inside `With x` with a measured argument from [#5866](https://github.com/hexide-io/HexIDE/issues/5866), such as `.Objs(0).Child.Items(1)`, `.Objs(0).Fn(2)`, `.Objs(0).Value + 1` or `.Objs(0).Value = 7`
 - **THEN** the interpreter evaluates that expression against the With target and passes the result to the callee
 - **AND** `y.Child.M .Objs(0).Value` calls `M` on `y.Child`, passing the value read from `x.Objs(0).Value`
+
+### Requirement: Measured implicit call statements with a type character
+
+Both grammars SHALL accept the implicit call statements `DoEvents%` and `Chr$ (13) + Chr$(10)` measured in
+[oracle PR #7206](https://github.com/hexide-io/HexIDE/pull/7206). The interpreter SHALL discard the function result.
+Other suffixed names in implicit call statements, including user procedures, SHALL raise the not-implemented error naming #7209.
+
+#### Scenario: A DoEvents statement carries an Integer character
+
+- **WHEN** the measured program executes `DoEvents%`
+- **THEN** it calls DoEvents and Err.Number reads 0
+
+#### Scenario: A Chr$ statement takes a parenthesised expression followed by an operator
+
+- **WHEN** execution reaches `Chr$ (13) + Chr$(10)` as a statement, including in the Then part of a single-line If
+- **THEN** the whole sum is taken as the argument to Chr$ and raises 13
 
 ### Requirement: Measured intrinsic named arguments
 
@@ -1643,6 +1668,17 @@ The element types, diagnostic messages and named Next behavior were measured in 
 - **AND** `!Text1(0) = "a"` inside `With p` sets the element's default Text property to `"a"`
 
 Measured on VB6 SP6, native and p-code. [Oracle measurements](https://github.com/hexide-io/HexIDE/pull/6982)
+
+### Requirement: A direct Type field as a For counter
+
+Both grammars SHALL accept a qualified counter such as `For t.n = 1 To 3` with a bare `Next`, as measured
+in [oracle PR #7206](https://github.com/hexide-io/HexIDE/pull/7206). The interpreter SHALL step the field of
+the Type variable. A class property SHALL raise the not-implemented error naming #7209.
+
+#### Scenario: A Long field is the For counter
+
+- **WHEN** the loop runs with `t.n` declared as a Long field and counts from 1 to 3 with a bare `Next`
+- **THEN** the body reads 1, 2 and 3 from `t.n` and the field reads 4 after the loop
 
 ### Requirement: A declaration's type character SHALL be its As clause
 A `Dim`, `Private`, `Public` or `Static` declaration, a parameter, or a Property Get written with `%`, `&`, `!`, `#`,
@@ -3026,6 +3062,19 @@ existing not-implemented error naming [#7133](https://github.com/hexide-io/HexID
 
 - **WHEN** `arr(0)` and `arr(1)` contain two open file numbers
 - **THEN** `Close #arr(0), #arr(1)` closes both handles
+
+### Requirement: A direct Type field supplies the file number in file statements
+
+Both grammars SHALL accept a member such as `#t.n` wherever a file statement takes a file number.
+The interpreter SHALL read the Type variable's field and coerce it using the normal file number rules.
+Class and control properties and With-relative file numbers SHALL raise the not-implemented error naming #7209.
+
+#### Scenario: A Binary file uses a file number stored in a Type field
+
+- **WHEN** `t.n` is an Integer field set to FreeFile and `Open f For Binary As #t.n` opens the file
+- **THEN** `Put #t.n, 1, b` writes byte 42, `Get #t.n, 1, b` reads it back, and `Close #t.n` closes the file
+
+[Oracle measurements (#7206)](https://github.com/hexide-io/HexIDE/pull/7206)
 
 ### Requirement: File locks within a program
 

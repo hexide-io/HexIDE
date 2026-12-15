@@ -88,6 +88,7 @@ grammar VB6;
     }
 
     // #7133: spaces and hashes belong to the key inside a bracketed bang selector.
+    // #7207 adds hyphens and dots. Keep other punctuation in the selector for the runtime's #7209 refusal.
     private bool BracketedBangKeyAhead(ParserRuleContext context)
     {
         if (context.Parent is not DictionaryCallStmtContext || TokenStream.LA(1) is WS or R_SQUARE_BRACKET)
@@ -97,21 +98,17 @@ grammar VB6;
             if (parent is Cp_SinglePropertyContext)
                 return false;
 
-        var hasSpaceOrHash = false;
+        var needsBrackets = false;
         for (var i = 1; TokenStream.LA(i) != R_SQUARE_BRACKET; i++)
         {
             var token = TokenStream.LT(i);
             if (token.Type is NEWLINE or TokenConstants.EOF)
                 return false;
             foreach (var character in token.Text)
-            {
-                if (character is ' ' or '\t' or '#')
-                    hasSpaceOrHash = true;
-                else if (!char.IsLetterOrDigit(character) && character != '_')
-                    return false;
-            }
+                if (!char.IsLetterOrDigit(character) && character != '_')
+                    needsBrackets = true;
         }
-        return hasSpaceOrHash;
+        return needsBrackets;
     }
 
     // Line is not reserved: an ordinary call still works, but a coordinate pair belongs to graphics syntax (#988).
@@ -886,14 +883,18 @@ forEachStmt
    ;
 
 forNextStmt
-   : FOR WS (iCS_S_VariableOrProcedureCall typeHint? (WS asTypeClause)? | withForCounter)
+   : FOR WS (iCS_S_VariableOrProcedureCall typeHint? (WS asTypeClause)? | withForCounter | qualifiedForCounter)
      WS? EQ WS? valueStmt WS TO WS valueStmt (WS STEP WS valueStmt)? (lineSep lineHead | blockSep (block lineSep lineHead | block blockSep)?)
-     NEXT ({$ctx.withForCounter() == null}? WS ambiguousIdentifier typeHint?
+     NEXT ({$ctx.withForCounter() == null && $ctx.qualifiedForCounter() == null}? WS ambiguousIdentifier typeHint?
          | {$ctx.withForCounter() != null}? WS iCS_S_MembersCall)?
    ;
 
 withForCounter
    : {InsideWith($ctx)}? iCS_S_MemberCall+
+   ;
+
+qualifiedForCounter
+   : owner=ambiguousIdentifier DOT field=ambiguousIdentifier
    ;
 
 functionStmt
@@ -1048,6 +1049,8 @@ fileNumber
    : valueStmt
    | name=FILENUMBER {char.IsLetter($name.text[1]) && (char.IsLetterOrDigit($name.text[^1]) || $name.text[^1] == '_')}?
      LPAREN WS? index=valueStmt WS? RPAREN
+   | (owner=FILENUMBER {char.IsLetter($owner.text[1]) && (char.IsLetterOrDigit($owner.text[^1]) || $owner.text[^1] == '_')}?
+     | HASH) DOT field=ambiguousIdentifier
    ;
 
 outputList
@@ -1344,10 +1347,13 @@ implicitCallStmt_InBlock
 // variables cannot be called in blocks
 // certainIdentifier instead of ambiguousIdentifier for preventing ambiguity with statement keywords
 iCS_B_ProcedureCall
-   : {OrdinaryLineCallAhead()}? certainIdentifier (WS argsCall)?
+   : {OrdinaryLineCallAhead()}? certainIdentifier typeHint? (WS argsCall)?
    // Measured keyword calls (#6602). Bare Beep belongs to beepStmt.
    | keyword=(ACCESS | TEXT) (WS argsCall)?
    | keyword=BEEP WS argsCall
+   // Suffixed keyword calls reach the #7209 refusal in the walker instead of #6602's declaration check.
+   | suffixedKeyword=(ACCESS | BEEP | DATE | ERROR | INPUT | LEN | MID | SEEK | SPC | STRING | TAB | TEXT | TIME)
+     typeHint (WS argsCall)?
    ;
 
 // Without WS, only a parenthesised argument is admitted; keep the parentheses as an expression (#1064).
