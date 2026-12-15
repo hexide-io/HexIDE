@@ -1369,6 +1369,16 @@ Language-server diagnostics SHALL stay unchanged.
 
 [VB6 measurements for #4415 and #830](../../../docs/vb6-fidelity-oracle/what-make-says-for-a-syntax-error-or-an-unbalanced-block.md).
 
+### Requirement: Saved designer property names parse at startup
+
+When parsing a form or UserControl's designer block, the interpreter SHALL accept the saved property names
+`_Band(0).Cols`, `Name:1` and `Tab(0)ContCtrlCap(1)` recorded in [#7129](https://github.com/hexide-io/HexIDE/issues/7129).
+The form reader and UserControl property bag interpret the saved data.
+
+#### Scenario: Starting a project with one of the saved property lines
+- **WHEN** the interpreter parses a form or UserControl with one of these property lines
+- **THEN** it parses the line as part of the designer block and continues to the module's code
+
 ### Requirement: Unimplemented language surface SHALL fail clearly
 Where the engine does not implement part of the language, it SHALL fail in a way that identifies what is
 missing, and SHALL NOT silently substitute different behaviour. The failure SHALL reach the developer, and an
