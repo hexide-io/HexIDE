@@ -1135,6 +1135,7 @@ added afterwards.
 - [Toolbar: drawing a disabled or hot button with no alternate list (2026-11-22, #4407, console, SP6)](in-box-controls-the-toolbar.md#drawing-a-disabled-or-hot-button-with-no-alternate-list-2026-11-22-4407-console-sp6)
 - [Toolbar: list bindings through a Variant, and alternate lists by size and emptiness (2026-12-14, #4407, SP6)](in-box-controls-the-toolbar.md#list-bindings-through-a-variant-and-alternate-lists-by-size-and-emptiness-2026-12-14-4407-sp6)
 - [Toolbar: a tab in a caption, in session 0's font (2026-12-14, #6936, SP6)](in-box-controls-the-toolbar.md#a-tab-in-a-caption-in-session-0s-font-2026-12-14-6936-sp6)
+- [Toolbar: a button-less bar's height at load, its saved Height and its ButtonHeight (2026-12-15, #7191, SP6)](in-box-controls-the-toolbar.md#a-button-less-bars-height-at-load-its-saved-height-and-its-buttonheight-2026-12-15-7191-make-native-and-p-code-sp6)
 - [In-box controls: the ListView (2026-10-26, #1085)](in-box-controls-the-listview.md#in-box-controls-the-listview-2026-10-26-1085)
 - [The ListView's font: items, sub-items, headers and the label editor (2026-11-21, #2895, SP6)](in-box-controls-the-listview.md#the-font-items-sub-items-headers-and-the-label-editor-2026-11-21-2895-sp6)
 - [In-box controls: the TreeView (2026-10-27, #1086)](in-box-controls-the-treeview.md#in-box-controls-the-treeview-2026-10-27-1086)
