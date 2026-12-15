@@ -2009,7 +2009,9 @@ public partial class ProjectService : IProjectService
     public async Task<bool> ReloadFormFromDisk(FormDefinition form)
     {
         var path = form.AbsolutePath;
-        if (path is null || !File.Exists(path))
+        // Judged as its companion is below: a reload can follow a dialog, the conflict question or the shared-copy one,
+        // and the member's folder can become a link to another computer while it is open; File.Exists goes through it (#7147).
+        if (path is null || !ProjectPathReach.Exists(path, ChosenFilesDirectory(form.Owner)))
             return false;
 
         var project = form.Owner;
@@ -2051,7 +2053,8 @@ public partial class ProjectService : IProjectService
     public async Task<bool> ReloadModuleFromDisk(ModuleDefinition module)
     {
         var path = module.AbsolutePath;
-        if (path is null || !File.Exists(path))
+        // Judged as ReloadFormFromDisk judges a form (#7147).
+        if (path is null || !ProjectPathReach.Exists(path, ChosenFilesDirectory(module.Owner)))
             return false;
 
         var (source, sourceBytes, sourceEncoding, byteForByte) = await ReadSourceAsync(path, module.TextEncoding);

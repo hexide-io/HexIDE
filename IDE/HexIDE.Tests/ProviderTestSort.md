@@ -122,6 +122,7 @@ A test that reaches the provider only at run time, through the application's com
 | `Projects/OfficeProjectBrowsingTests.cs` | split |
 | `Projects/OuterLineFormSaveTests.cs` | split |
 | `Projects/OwnFileLinkSaveTests.cs` | split |
+| `Projects/PostLoadMemberExistsTests.cs` | split |
 | `Projects/ProjectFileEditingTests.cs` | split |
 | `Projects/ProjectFileFormatSeamTests.cs` | split |
 | `Projects/ProjectFilePickerTests.cs` | split |
