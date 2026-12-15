@@ -74,6 +74,12 @@ public sealed class Pseudonymiser
         get { lock (_gate) return _assigned; }
     }
 
+    /// <summary>Whether this is a name this session has already given out.</summary>
+    internal bool Issued(string name)
+    {
+        lock (_gate) return _issued.Contains(name);
+    }
+
     /// <summary>The name for a value, the same one every time within this session.</summary>
     public string For(string value)
     {

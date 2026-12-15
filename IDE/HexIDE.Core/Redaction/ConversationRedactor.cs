@@ -6,13 +6,14 @@ using System.Text.RegularExpressions;
 namespace HexIDE.Redaction;
 
 /// <summary>
-/// Rewrites the five places a captured conversation carries something about the machine it ran on.
+/// Rewrites the six places a captured conversation carries something about the machine it ran on.
 /// </summary>
 /// <remarks>
 /// <b>The surface is enumerable, and that is a finding rather than a simplification.</b> Names reach the
-/// wire through the handshake's root URI, its workspace folders, and the URI of every document — and two
-/// further categories are not paths at all: the server launch configuration a user wrote by hand, and the
-/// settings a user wrote for the server itself, which the client sends it (<see cref="Message"/>).
+/// wire through the handshake's root URI, its workspace folders, and the URI of every document — and three
+/// further categories are not paths at all: the server launch configuration a user wrote by hand, the
+/// settings a user wrote for the server itself, which the client sends it, and a debug session's launch
+/// configuration, which the client sends its adapter (<see cref="Message"/>).
 ///
 /// <para>
 /// <b>This used to say the primary editor's traffic was already path-free</b>, because VB6 forms and
@@ -120,7 +121,7 @@ public sealed partial class ConversationRedactor
     /// Textual rather than structural, because the body may be one this client could not decode — which is
     /// exactly when an export is worth having — and because the capture's whole claim is that it holds the
     /// bytes that crossed the wire rather than a re-serialization of a decoded object. A message that carries
-    /// a server's settings needs one structural step first, and <see cref="Message"/> is the entry for it.
+    /// configuration a user wrote needs one structural step first, and <see cref="Message"/> is the entry for it.
     /// </remarks>
     public string Body(string json)
     {
@@ -134,49 +135,69 @@ public sealed partial class ConversationRedactor
             try
             {
                 var path = JsonSerializer.Deserialize<string>(match.Groups["value"].Value)!;
-                if (SchemeOf(path) is not null) return match.Value;
+                // A configuration value under a key called path is already a name (Message), and naming it again
+                // would give one value two names.
+                if (SchemeOf(path) is not null || _names.Issued(path)) return match.Value;
                 return match.Groups["field"].Value + JsonSerializer.Serialize(LocalPath(path));
             }
             catch (JsonException) { return match.Value; }
         });
     }
 
-    /// <summary>What stands in for a body that carries a server's settings and can't be read whole.</summary>
+    /// <summary>What stands in for a body that carries configuration a user wrote and can't be read whole.</summary>
     public const string WithheldBody =
-        """{"hexide":"withheld","reason":"it carries a server's configured settings and could not be read whole"}""";
+        """{"hexide":"withheld","reason":"it carries configuration a user wrote and could not be read whole"}""";
 
     /// <summary>
-    /// Whether a message carries the settings a user wrote for a server: <c>initialize</c>'s
-    /// <c>initializationOptions</c>, <c>workspace/didChangeConfiguration</c>'s <c>settings</c>, or the client's
-    /// reply to <c>workspace/configuration</c>.
+    /// Whether a message carries configuration a user wrote: a language server's settings, or a debug session's
+    /// launch configuration.
     /// </summary>
+    /// <remarks>
+    /// A server's settings are <c>initialize</c>'s <c>initializationOptions</c>,
+    /// <c>workspace/didChangeConfiguration</c>'s <c>settings</c>, and the client's reply to
+    /// <c>workspace/configuration</c> (#7114). A launch configuration is the <c>arguments</c> of <c>launch</c>,
+    /// <c>attach</c> and <c>restart</c>, and of the adapter's <c>runInTerminal</c> and <c>startDebugging</c>, which
+    /// carry it back by specification (#7118).
+    ///
+    /// <para>
+    /// <b>Keyed on the method alone, which fails closed.</b> The two protocols share no carrier's shape: a JSON-RPC
+    /// message has <c>params</c> and no top-level <c>arguments</c>, and a debug adapter's has no <c>params</c>. So
+    /// a message of the other protocol that shares a carrier's name has nothing found in it and keeps its bytes,
+    /// unless it can't be read whole, when it is withheld. Asking the connection which protocol it speaks would
+    /// instead let a debug session's carrier out whole wherever the answer was wrong.
+    /// </para>
+    /// </remarks>
     /// <param name="method">The message's method, or for a reply, the method of the request it answers.</param>
     /// <param name="isAnswer">True for a reply, whose body names no method of its own.</param>
-    public static bool CarriesServerSettings(string? method, bool isAnswer) => SettingsAt(method, isAnswer) is not null;
+    public static bool CarriesConfiguration(string? method, bool isAnswer) => ConfigurationAt(method, isAnswer) is not null;
 
-    private static string[]? SettingsAt(string? method, bool isAnswer) => (method, isAnswer) switch
+    private static string[]? ConfigurationAt(string? method, bool isAnswer) => (method, isAnswer) switch
     {
         ("initialize", false) => ["params", "initializationOptions"],
         ("workspace/didChangeConfiguration", false) => ["params", "settings"],
         ("workspace/configuration", true) => ["result"],
+        ("launch" or "attach" or "restart" or "runInTerminal" or "startDebugging", false) => ["arguments"],
         _ => null,
     };
 
     /// <summary>
-    /// A stored body's halves, ready to leave the machine: a server's configured settings replaced value by
-    /// value, then <see cref="Body(string)"/>. Null when the body carries settings and can't be read whole, so
-    /// none of it may leave.
+    /// A stored body's halves, ready to leave the machine: configuration a user wrote replaced value by value, then
+    /// <see cref="Body(string)"/>. Null when the body carries configuration and can't be read whole, so none of it
+    /// may leave.
     /// </summary>
     /// <remarks>
-    /// <b>Settings are treated as launch arguments are,</b> and for the same reason (#7114). They come from
-    /// <c>lsp-servers.json</c>, written by hand, and some servers take a token there. No content-agnostic rule
-    /// would recognise one, so every value is replaced whole: a string or a number becomes a pseudonym, the same
-    /// one wherever that value appears. Keys, nesting, <c>true</c>, <c>false</c> and <c>null</c> are kept,
-    /// because a reader needs to see which settings were sent, and none of those can carry a secret. A key a user
-    /// chose, such as a host name used as one, is therefore kept too.
+    /// <b>Configuration is treated as launch arguments are,</b> and for the same reason. A server's settings come
+    /// from <c>lsp-servers.json</c> (#7114) and a debug session's from a launch file (#7118), both written by hand,
+    /// and a token, an environment variable or an internal host sits there. No content-agnostic rule would
+    /// recognise one, so every value is replaced whole: a string or a number becomes a pseudonym, the same one
+    /// wherever that value appears. Keys, nesting, <c>true</c>, <c>false</c> and <c>null</c> are kept, because a
+    /// reader needs to see what was set, and none of those can carry a secret. A key a user chose, such as a host
+    /// name used as one or an environment variable's name, is therefore kept too. No field is exempt, a debug
+    /// adapter's own included: a launch's <c>program</c> becomes one name rather than a path named segment by
+    /// segment, which costs a reader its alignment with later source paths and costs no secret.
     ///
     /// <para>
-    /// <b>Only the settings' own bytes change.</b> Their span is found by reading the body and replaced in
+    /// <b>Only the configuration's own bytes change.</b> Its span is found by reading the body and replaced in
     /// place, so everything around them is still the bytes that crossed the wire.
     /// </para>
     ///
@@ -187,8 +208,8 @@ public sealed partial class ConversationRedactor
     /// </para>
     ///
     /// <para>
-    /// <b>Not covered:</b> a server that echoes a value back, in a log message or a diagnostic, sends it in a
-    /// message this rule doesn't know to look in.
+    /// <b>Not covered:</b> a server or an adapter that echoes a value back, in a log message, a diagnostic or a
+    /// debuggee's output, sends it in a message this rule doesn't know to look in.
     /// </para>
     /// </remarks>
     /// <param name="head">The body, or its head when it was truncated.</param>
@@ -199,9 +220,9 @@ public sealed partial class ConversationRedactor
     {
         if (!IsPseudonymising) return (head, tail);
 
-        if (SettingsAt(method, isAnswer) is { } path)
+        if (ConfigurationAt(method, isAnswer) is { } path)
         {
-            if (tail is not null || ReplaceSettings(head, path) is not { } replaced) return null;
+            if (tail is not null || ReplaceConfiguration(head, path) is not { } replaced) return null;
             head = replaced;
         }
 
@@ -209,21 +230,21 @@ public sealed partial class ConversationRedactor
     }
 
     /// <summary>The body with each value under <paramref name="path"/> replaced, or null if it won't parse.</summary>
-    private string? ReplaceSettings(string json, string[] path)
+    private string? ReplaceConfiguration(string json, string[] path)
     {
         var bytes = Encoding.UTF8.GetBytes(json);
         try
         {
-            var spans = SettingsSpans(bytes, path);
+            var spans = ConfigurationSpans(bytes, path);
             if (spans.Count == 0) return json;
 
             var text = new StringBuilder(json.Length);
             var at = 0;
             foreach (var (start, end) in spans)
             {
-                var settings = JsonNode.Parse(bytes.AsSpan(start, end - start));
+                var value = JsonNode.Parse(bytes.AsSpan(start, end - start));
                 text.Append(Encoding.UTF8.GetString(bytes, at, start - at));
-                text.Append(Opaque(settings)?.ToJsonString() ?? "null");
+                text.Append(Opaque(value)?.ToJsonString() ?? "null");
                 at = end;
             }
 
@@ -232,7 +253,7 @@ public sealed partial class ConversationRedactor
         }
         catch (Exception ex) when (ex is JsonException or ArgumentException or InvalidOperationException)
         {
-            // Not JSON, or JSON a node can't hold, such as a repeated key. Either way the settings can't be
+            // Not JSON, or JSON a node can't hold, such as a repeated key. Either way the configuration can't be
             // found for certain, so the body is withheld.
             return null;
         }
@@ -242,7 +263,7 @@ public sealed partial class ConversationRedactor
     /// Where each value at <paramref name="path"/> sits in the body, as byte offsets. Reads the whole body, so
     /// one that isn't JSON throws rather than answering for the part before the fault.
     /// </summary>
-    private static List<(int Start, int End)> SettingsSpans(byte[] json, string[] path)
+    private static List<(int Start, int End)> ConfigurationSpans(byte[] json, string[] path)
     {
         var spans = new List<(int Start, int End)>();
         var reader = new Utf8JsonReader(json);
