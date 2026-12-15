@@ -1,3 +1,4 @@
+using Avalonia.Headless.XUnit;
 using HexIDE.Events;
 using HexIDE.Forms.ViewModels;
 using HexIDE.IDE;
@@ -108,7 +109,8 @@ public sealed class PostLoadMemberExistsTests : IDisposable
         asked.Should().BeEmpty();
     }
 
-    [Fact(Skip = Skip, SkipUnless = nameof(CanStandIn))]
+    // The editor holds its text in an AvaloniaEdit document.
+    [AvaloniaFact(Skip = Skip, SkipUnless = nameof(CanStandIn))]
     public void Opening_a_related_document_through_a_link_off_this_computer_reads_nothing_and_says_why()
     {
         var project = Project();
