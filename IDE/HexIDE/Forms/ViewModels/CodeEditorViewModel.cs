@@ -70,6 +70,7 @@ public partial class CodeEditorViewModel : BaseEditorWindowViewModel, ISearchabl
     [Notify] private int caretOffset;
     [Notify] private int selectionStart;
     [Notify] private int selectionLength;
+    internal bool IsRectangularSelection { get; set; }
 
     public event Action? FocusWindowRequest;
     public event Action<IReadOnlyList<LspMarker>>? MarkersChanged;

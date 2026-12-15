@@ -15,6 +15,7 @@ using HexIDE.IDE;
 using HexIDE.Keymaps;
 using HexIDE.Localization;
 using HexIDE.Projects;
+using HexIDE.Printing;
 using HexIDE.Runtime.Components;
 using HexIDE.Runtime.ProjectElements;
 using HexIDE.Lsp;
@@ -64,6 +65,46 @@ public class MainViewViewModelTests : IDisposable
     {
         RunningProgram.WrittenHandlers = _writtenHandlersBefore;
         GC.SuppressFinalize(this);
+    }
+
+    [AvaloniaFact]
+    public async Task File_print_uses_the_active_designer_and_disables_without_code_context()
+    {
+        var dock = Substitute.For<IDocumentDockService>();
+        var shell = Build(_runnerService, dock);
+        using var theme = MenuTheme();
+        using var renderer = new MenuRenderer(shell, MainMenuDeclaration.Load().Where(item => item.Id == "file"));
+        var menu = (MenuItem)renderer.Menu.Items[0]!;
+        var print = menu.Items.OfType<MenuItem>().Single(item => item.Command == shell.PrintCommand);
+        var setup = menu.Items.OfType<MenuItem>().Single(item => item.Command == shell.PrintSetupCommand);
+        print.Command!.CanExecute(null).Should().BeFalse();
+        setup.Command!.CanExecute(null).Should().BeTrue();
+
+        var project = TestHelpers.CreateProject();
+        project.Format = new StandInFormat();
+        var form = TestHelpers.CreateForm(project);
+        project.AddForm(form);
+        using var designer = new FormEditViewModel(null!, _eventBus, _projectService, Substitute.For<IEditorService>(),
+            _windowManager, _settingsService, _localization).Initialize(form);
+        var changes = 0;
+        print.Command.CanExecuteChanged += (_, _) => changes++;
+        dock.ActiveDocument.Returns(designer);
+        dock.PropertyChanged += Raise.Event<PropertyChangedEventHandler>(dock,
+            new PropertyChangedEventArgs(nameof(dock.ActiveDocument)));
+        changes.Should().Be(1);
+        print.Command.CanExecute(null).Should().BeTrue();
+        _windowManager.ShowDialog(Arg.Any<PrintScopeViewModel>()).Returns(call =>
+        {
+            var scope = call.Arg<PrintScopeViewModel>();
+            scope.CanSelect.Should().BeFalse();
+            scope.CanPrintProject.Should().BeTrue();
+            scope.UseModule.Should().BeTrue();
+            return false;
+        });
+
+        print.Command.Execute(null);
+        await shell.PrintCommand.ExecutionTask!;
+        await _windowManager.Received(1).ShowDialog(Arg.Any<PrintScopeViewModel>());
     }
 
     [AvaloniaFact]

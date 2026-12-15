@@ -287,6 +287,8 @@ internal sealed class MenuRenderer : IDisposable
             case nameof(MainViewViewModel.OpenOutlineCommand): item.Bind(MenuItem.CommandProperty, Bind(v => v.OpenOutlineCommand)); break;
             case nameof(MainViewViewModel.OpenProtocolInspectorCommand): item.Bind(MenuItem.CommandProperty, Bind(v => v.OpenProtocolInspectorCommand)); break;
             case nameof(MainViewViewModel.OpenRecentEditsTool): item.Bind(MenuItem.CommandProperty, Method(member, vm => vm.OpenRecentEditsTool())); break;
+            case nameof(MainViewViewModel.PrintCommand): item.Bind(MenuItem.CommandProperty, Bind(v => v.PrintCommand)); break;
+            case nameof(MainViewViewModel.PrintSetupCommand): item.Bind(MenuItem.CommandProperty, Bind(v => v.PrintSetupCommand)); break;
             case nameof(MainViewViewModel.RecoverUnsavedWorkCommand): item.Bind(MenuItem.CommandProperty, Bind(v => v.RecoverUnsavedWorkCommand)); break;
             case nameof(MainViewViewModel.RemoveDocumentCommand): item.Bind(MenuItem.CommandProperty, Bind(v => v.RemoveDocumentCommand)); break;
             case nameof(MainViewViewModel.StartExternalDebugCommand): item.Bind(MenuItem.CommandProperty, Bind(v => v.StartExternalDebugCommand)); break;

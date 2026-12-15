@@ -84,14 +84,14 @@
         "kind": "Command",
         "id": "file.print",
         "labelKey": "Str.Menu.File.Print",
-        "command": "application.DisabledCommand",
+        "command": "shell.PrintCommand",
         "iconKey": "Geo.Print"
       },
       {
         "kind": "Command",
         "id": "file.printsetup",
         "labelKey": "Str.Menu.File.PrintSetup",
-        "command": "application.DisabledCommand",
+        "command": "shell.PrintSetupCommand",
         "iconKey": "Geo.Pagesetup"
       },
       {
