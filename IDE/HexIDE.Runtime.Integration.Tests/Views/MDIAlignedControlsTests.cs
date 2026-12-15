@@ -227,8 +227,8 @@ public class MDIAlignedControlsTests
 
     [AvaloniaTheory]
     [InlineData("VB.Label", "Label")]
-    [InlineData("MSComctlLib.Toolbar", "Toolbar")]
-    [InlineData("MSComctlLib.StatusBar", "StatusBar")]
+    [InlineData("MSComctlLib.Toolbar", "Toolbar Align 0")]
+    [InlineData("MSComctlLib.StatusBar", "StatusBar Align 0")]
     public void Other_controls_refuse_before_Initialize(string type, string name) =>
         Refuses($"   Begin {type} Control1\r\n      Tag = \"\"\r\n   End", $"MDIForm ({name})");
 

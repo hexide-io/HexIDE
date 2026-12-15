@@ -324,6 +324,7 @@ public sealed class VBToolbar : UserControl, ICSharpPropertyBag
     public ToolbarItems Buttons => buttons ??= new(this);
     internal bool HasHadButtons;
     internal int LoadedAlign = 1;
+    internal int? SavedButtonHeight;
 
     internal bool Flat => style == 1;
     internal bool TextBelow => textAlignment == 0;
@@ -333,8 +334,20 @@ public sealed class VBToolbar : UserControl, ICSharpPropertyBag
     internal bool Wrappable => wrappable;
     internal float DropdownWidth => 225;
     internal float ButtonTop => style == 1 ? 0 : 30;
-    internal float LayoutHeight => Buttons.Items.Count == 0 ? lastHeight : Buttons.RowHeight + (style == 1 ? 0 : 60) + (LoadedAlign is 1 or 2 ? 30 : 0);
+    internal float LayoutHeight => Buttons.Items.Count == 0 ? mdiEmptyHeight ?? lastHeight
+        : Buttons.RowHeight + (style == 1 ? 0 : 60) + (LoadedAlign is 1 or 2 ? 30 : 0);
     private float lastHeight = 660;
+    private float? mdiEmptyHeight;
+
+    // Oracle PR #7197: an empty MDI bar takes its saved height or its rounded button height plus six pixels.
+    // A bar that has had buttons keeps their height when they're cleared (Clear retains the last dimensions, below).
+    internal void SetMdiEmptyHeight()
+    {
+        if (HasHadButtons || Buttons.Items.Count > 0)
+            return;
+        var minimum = SavedButtonHeight is { } himetric ? (Math.Round(himetric * 96d / 2540) + 6) * 15 : lastHeight;
+        mdiEmptyHeight = (float)Math.Max(double.IsFinite(Height) ? Height * 15 : 0, minimum);
+    }
 
     internal static string DisplayCaption(string caption) => caption.Replace("\t", "").Replace("\r", "").Replace("\n", "");
 
@@ -405,6 +418,7 @@ public sealed class VBToolbar : UserControl, ICSharpPropertyBag
         buttonWidth = (float)(Math.Max(widest == 0 ? (TextBelow ? 23 : 43) : widest, imageWidth + 7) * 15);
         buttonHeight = (imageHeight + (TextBelow && items.Any(i => i.Caption.Length != 0) ? 22 : 6)) * 15;
         lastHeight = Buttons.RowHeight + (style == 1 ? 0 : 60) + (LoadedAlign is 1 or 2 ? 30 : 0);
+        mdiEmptyHeight = null;
     }
 
     public bool TryGetProperty(string name, out Vb6Value value)

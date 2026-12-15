@@ -442,7 +442,8 @@ public class MDIChildRuntimeTests
 
     internal static Result Run(string main, string designerLines = "", double scaling = 1, bool cancelChild = false,
         bool ordinaryForm = false, bool otherClientSize = false, Action<VBFormRuntime>? input = null,
-        Action<VBProgram>? afterInput = null, string mdiBlocks = "", string mdiResize = "", string mdiEvents = "")
+        Action<VBProgram>? afterInput = null, string mdiBlocks = "", string mdiResize = "", string mdiEvents = "",
+        string form1Resize = "")
     {
         var project = new ProjectDefinition(VBProjectType.EXE, "P") { StartsAtSubMain = true };
         AddForm($"""
@@ -535,7 +536,7 @@ public class MDIChildRuntimeTests
         {
             var load = prefix == "MDIForm" ? " & \"|\" & Me.Visible" : "";
             var cancel = cancelChild && name == "Form1" ? "Cancel = 1" : "";
-            var resize = prefix == "MDIForm" ? mdiResize : "";
+            var resize = name == "Form1" ? form1Resize : prefix == "MDIForm" ? mdiResize : "";
             var extraEvents = prefix == "MDIForm" ? mdiEvents : "";
             var source = header + "\r\n" + $"""
                 Private Sub {prefix}_Initialize()
