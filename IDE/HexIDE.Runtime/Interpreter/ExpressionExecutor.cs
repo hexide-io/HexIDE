@@ -1315,7 +1315,7 @@ public partial class ExpressionExecutor : VB6Visitor<Task<object?>>
             }
             return await ReadBangChain(bangTarget, bang, context.dictionaryCallTail());
         }
-        var identifier = await ExtractIdentifier(context);
+        var identifier = currentModule.PrePass.ResolveEnumMemberName(await ExtractIdentifier(context));
         RefuseAmbiguousEnumMember(identifier);
         // Through Loading: a form's name or control may need the form made or loaded first (#822).
         if (!interpreter.TryReadNow(env, identifier, out var found, out var var, out var foundNeed))
@@ -1435,7 +1435,7 @@ public partial class ExpressionExecutor : VB6Visitor<Task<object?>>
             }
             if (varOrProcCall.dictionaryCallStmt() != null)
                 return await VisitICS_S_VariableOrProcedureCall(varOrProcCall);
-            var identifier = varOrProcCall.ambiguousIdentifier().CachedText();
+            var identifier = currentModule.PrePass.ResolveEnumMemberName(varOrProcCall.ambiguousIdentifier().CachedText());
             RefuseAmbiguousEnumMember(identifier);
 
             if (!interpreter.TryReadNow(env, identifier, out var found, out var variable, out var foundNeed))
@@ -2561,7 +2561,7 @@ public partial class ExpressionExecutor : VB6Visitor<Task<object?>>
         if (qualifier.Kind == BasicInterpreter.QualifierKind.Enum)
         {
             // MyEnum.Member -> the member's Long value.
-            if (qualifier.EnumMembers!.TryGetValue(memberName, out var enumValue))
+            if (qualifier.EnumMembers!.TryGetValue(PrePass.EnumMemberName(memberName), out var enumValue))
                 return await ThenTheRest(new Vb6Value(enumValue));
             throw new VBMethodOrDataMemberNotFoundException(memberName, Vb6Value.ValueType.EmptyVariant);
         }
@@ -2592,7 +2592,7 @@ public partial class ExpressionExecutor : VB6Visitor<Task<object?>>
             if (idx + 1 == members.Length)
                 throw new VBCompileErrorException("Expected variable or procedure, not enum type");
             var innerName = MemberName(members[idx + 1]);
-            if (!enumTable.TryGetValue(innerName, out var innerValue))
+            if (!enumTable.TryGetValue(PrePass.EnumMemberName(innerName), out var innerValue))
                 throw new VBMethodOrDataMemberNotFoundException(innerName, Vb6Value.ValueType.EmptyVariant);
             var innerResult = new Vb6Value(innerValue);
             return idx + 2 < members.Length
@@ -2600,6 +2600,7 @@ public partial class ExpressionExecutor : VB6Visitor<Task<object?>>
                 : innerResult;
         }
 
+        memberName = module.PrePass.ResolveEnumMemberName(memberName);
         if (await interpreter.ReadVariable(module.ModuleEnv, memberName) is (true, var v))
         {
             if (memberHint is not null && module.ModuleEnv.TryGetVariableLocation(memberName, out var memberLocation))

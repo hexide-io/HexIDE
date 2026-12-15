@@ -3434,7 +3434,7 @@ public partial class StatementExecutor : VB6Visitor<Task<ControlFlow>>, Debuggin
                     ? bangItems.ItemAssigned(bangTarget, [new Vb6Value(ExpressionExecutor.BangKey(bang))], VbCollection.ItemAssignment.Member)
                     : new NotImplementedException($"`{varOrProcCall.GetText()} = …` is supported only on a Collection, which refuses it");
             }
-            var identifier = varOrProcCall.ambiguousIdentifier().CachedText();
+            var identifier = currentModule.PrePass.ResolveEnumMemberName(varOrProcCall.ambiguousIdentifier().CachedText());
             // Filling an event result must not read its unmeasured incoming value (#1099).
             var state = interpreter.ExecutionContext.State;
             if (currentEnv.TryGetVariableLocation(identifier, out var resultSlot) && state.IsUnmeasuredInput(resultSlot)
@@ -3551,7 +3551,7 @@ public partial class StatementExecutor : VB6Visitor<Task<ControlFlow>>, Debuggin
                 && interpreter.EnumIsQualifier(enumLead.GetText(), currentEnv, currentModule)
                 && interpreter.TryResolveEnum(enumLead.GetText(), currentModule, out var enumMembers)
                 && membersCall.iCS_S_MemberCall() is { Length: 1 } enumTail
-                && enumMembers.ContainsKey(ExpressionExecutor.MemberName(enumTail[0])))
+                && enumMembers.ContainsKey(PrePass.EnumMemberName(ExpressionExecutor.MemberName(enumTail[0]))))
                 throw new VBCompileErrorException("Assignment to constant not permitted");
 
             if (await TryStoreModuleMember(membersCall, value, false, context))
@@ -6253,11 +6253,13 @@ public partial class StatementExecutor : VB6Visitor<Task<ControlFlow>>, Debuggin
         if (!currentModule.PrePass.DeferredEnums.TryGetValue(name, out var deferred)) return;
         var members = enumeration.enumerationStmt_Constant();
         var values = currentModule.PrePass.Enums[name];
-        long next = deferred.First == 0 ? 0 : values[members[deferred.First - 1].ambiguousIdentifier().CachedText()] + 1;
+        long next = deferred.First == 0 ? 0
+            : values[PrePass.EnumMemberName(members[deferred.First - 1].ambiguousIdentifier().CachedText())] + 1;
         for (var i = deferred.First; i < members.Length; i++)
         {
             var member = members[i];
-            var memberName = member.ambiguousIdentifier().CachedText();
+            var spelling = member.ambiguousIdentifier().CachedText();
+            var memberName = PrePass.EnumMemberName(spelling);
             Vb6Value value;
             if (member.valueStmt() is { } expression)
             {
@@ -6267,7 +6269,7 @@ public partial class StatementExecutor : VB6Visitor<Task<ControlFlow>>, Debuggin
                 }
                 catch (VBCompileErrorException ex) when (ex.Message.Contains("Constant expression required"))
                 {
-                    throw new VBCompileErrorException($"Constant expression required (Enum {name}, member '{memberName}': '{expression.GetText().Trim()}')");
+                    throw new VBCompileErrorException($"Constant expression required (Enum {name}, member '{spelling}': '{expression.GetText().Trim()}')");
                 }
                 value = VB6BuiltIns.NarrowNum(await expressionExecutor.EvaluateValueFast(expression), Vb6Value.ValueType.Long);
             }
