@@ -32,6 +32,8 @@
          the designer and at runtime. Do not pin back. Classic.CommonControls.Avalonia follows
          transitively. <ClassicTheme /> is still NOT loaded and must not be. -->
     <PackageVersion Include="Classic.Avalonia.Theme" Version="12.0.1-beta1" />
+    <!-- #45: Match the SkiaSharp version resolved by Avalonia.Skia. -->
+    <PackageVersion Include="SkiaSharp" Version="3.119.4" />
   </ItemGroup>
   <!-- Dock -->
   <ItemGroup>

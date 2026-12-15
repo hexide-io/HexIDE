@@ -5,7 +5,7 @@
 File → Print, File → Print Setup and Project Explorer → Print are stubs (#45). Printing code lets
 users review a selection, module or project on paper without exporting it through another editor.
 Jen accepted the platform paths and defaults from `docs/printing.md` on 2026-10-25. This change records
-those contracts before implementation, as the supervisor requested; it adds no executable behaviour.
+those contracts and tracks implementation by phase.
 
 ## What Changes
 
@@ -29,11 +29,9 @@ None. Existing commands and live capability specs remain unchanged until impleme
 
 ## Impact
 
-This is a documentation-only change. `design.md` carries the accepted design from `docs/printing.md`,
-including the approved renderer version and licence provenance; no package is added or pinned here.
-Future implementation touches command routing, editor/project snapshots, localized dialogs, layout
-and platform adapters. No interpreter semantics, source files or project formats change.
+Phase 1 supplies editor and project snapshots, layout and PDF output. `design.md` records the accepted
+design from `docs/printing.md` and the renderer version and licence provenance. Future phases cover
+command routing, localized dialogs and platform adapters.
 
-Implementation and platform verification remain unchecked in numbered phases in `tasks.md`. Keep this
-change unarchived until those phases are complete. MISSING_FEATURES status and MISSING_LANGUAGE counts
-remain unchanged: a contract does not implement printing.
+`tasks.md` tracks implementation and platform verification. Keep this change open until the phases
+are complete. The Print commands are still stubs and MISSING_LANGUAGE counts remain unchanged.

@@ -27,6 +27,7 @@
 
     <ItemGroup>
         <AvaloniaResource Include="Localization\Packs\*.json" />
+        <None Update="Pdf/Fixtures/*.tt?" CopyToOutputDirectory="PreserveNewest" />
         <!-- Fixture language-pack areas (#5394), registered by LanguagePackAreasTests. -->
         <AvaloniaResource Include="Localization\Areas\**\*.json" />
     </ItemGroup>
@@ -50,6 +51,7 @@
         <ProjectReference Include="..\HexIDE.Dap.Smoke\HexIDE.Dap.Smoke.csproj" ReferenceOutputAssembly="false" />
         <ProjectReference Include="..\HexIDE.Dap.Parity\HexIDE.Dap.Parity.csproj" />
         <ProjectReference Include="..\HexIDE\HexIDE.csproj" />
+        <ProjectReference Include="..\HexIDE.Pdf\HexIDE.Pdf.csproj" />
         <!-- Aliased: it links HexIDE.Core's automation types, which would otherwise be ambiguous here (#6843). -->
         <ProjectReference Include="..\HexIDE.McpBridge\HexIDE.McpBridge.csproj" />
         <ProjectReference Include="..\HexIDE.Standalone\HexIDE.Standalone.csproj" />
