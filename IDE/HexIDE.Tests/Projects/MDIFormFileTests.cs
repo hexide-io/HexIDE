@@ -139,13 +139,13 @@ public sealed class MDIFormFileTests : IDisposable
     }
 
     [AvaloniaFact]
-    public async Task A_startup_MDI_form_with_a_menu_is_refused_before_its_code_runs()
+    public async Task A_startup_MDI_form_with_an_unsupported_control_is_refused_before_its_code_runs()
     {
         await Open();
         var mdi = project.StartupForm!;
         mdi.UpdateCode("Private Sub MDIForm_Initialize()\r\nError 5\r\nEnd Sub\r\n");
         mdi.UpdateComponents([.. mdi.Components, new HexIDE.Runtime.Components.ComponentInstance(
-            HexIDE.Runtime.Components.MenuComponentClass.Instance, "mnuFile")]);
+            HexIDE.Runtime.Components.LabelComponentClass.Instance, "Label1")]);
         var localization = Substitute.For<ILocalizationService>();
         localization.GetString("Str.ProjectRunner.NotImplementedYet").Returns("Localized refusal ({0})");
         localization.GetString("Str.ProjectRunner.StartupFormFailedToLoad").Returns("{0}: {1}");
@@ -156,7 +156,7 @@ public sealed class MDIFormFileTests : IDisposable
         try
         {
             start.Run.Should().BeNull();
-            start.Failure!.Text.Should().Contain("Localized refusal (MDIForm (Control, Menu) (#5313))");
+            start.Failure!.Text.Should().Contain("Localized refusal (MDIForm (Label) (#5313))");
         }
         finally { start.Run?.End(); }
     }

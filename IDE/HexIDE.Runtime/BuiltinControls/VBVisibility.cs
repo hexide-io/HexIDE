@@ -73,8 +73,11 @@ internal static class VBVisibility
             && control.GetLogicalAncestors().OfType<IFormView>().FirstOrDefault() is { IsShown: false })
             return false;
 
-        return control is IVBContainerControl
+        return GetOwn(control);
+    }
+
+    internal static bool GetOwn(Control control) =>
+        control is IVBContainerControl
             ? control.IsVisible && !control.GetValue(HiddenProperty)
             : control.IsVisible;
-    }
 }

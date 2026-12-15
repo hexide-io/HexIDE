@@ -56,9 +56,15 @@ public class ReferenceSaveTests
         project.UnknownPreSectionLines.Add((ProjectDefinition.AfterFormsHint, "Object=added"));
         project.AddReference(new VbReference("{00020430-0000-0000-C000-000000000046}", "2.0", 0, "", "OLE Automation"));
 
-        new ProjectSerializer().Serialize(project, Path.Combine(folder, "Probe.vbp")).Split("\r\n")
+        var serializer = new ProjectSerializer();
+        var path = Path.Combine(folder, "Probe.vbp");
+        var saved = serializer.Serialize(project, path);
+        saved.Split("\r\n")
             .Where(l => l.Length > 0).Should().Equal("Type=Exe",
                 @"Reference=*\G{00020430-0000-0000-C000-000000000046}#2.0#0##OLE Automation",
                 "Object=read", "Form=Missing.frm", "Object=added", "Name=\"Probe\"");
+
+        // A save does not use up the dialog's flag.
+        serializer.Serialize(project, path).Should().Be(saved);
     }
 }

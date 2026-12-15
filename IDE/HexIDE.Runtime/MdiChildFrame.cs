@@ -152,6 +152,7 @@ internal sealed class MdiChildFrame : UserControl, IRuntimeFormView, IModuleExec
         client.IsVisible = !minimized;
         minimize.IsVisible = !minimized;
         restore.IsVisible = minimized;
+        workspace?.UpdateScrollBars();
     }
 
     internal void ChangeState(WindowState state)
@@ -197,6 +198,7 @@ internal sealed class MdiChildFrame : UserControl, IRuntimeFormView, IModuleExec
         if (!IsVisible)
         {
             IsVisible = true;
+            workspace?.UpdateScrollBars();
             Context.Shown();
         }
         ActivateForm();
@@ -213,6 +215,7 @@ internal sealed class MdiChildFrame : UserControl, IRuntimeFormView, IModuleExec
     public void HideForm()
     {
         IsVisible = false;
+        workspace?.UpdateScrollBars();
         workspace?.RemoveFromActivation(this);
     }
 

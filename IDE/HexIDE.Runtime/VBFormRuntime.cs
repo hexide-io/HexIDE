@@ -166,10 +166,13 @@ public class VBFormRuntime : Window, IModuleExecutionRoot, IRuntimeFormView
             if (WindowState == WindowState.Minimized)
                 return (default, WindowState.Minimized);
             // A native size report can round the assigned size without changing the VB dimensions (#5512).
-            var size = sized || double.IsNaN(Width) || double.IsNaN(Height)
-                ? new Size(FormFrame.WindowSize(this, vertical: false, ClientSize.Width),
-                    FormFrame.WindowSize(this, vertical: true, ClientSize.Height))
-                : new Size(Width, Height);
+            var useClientSize = sized || double.IsNaN(Width) || double.IsNaN(Height);
+            var size = useClientSize ? ClientSize : new Size(Width, Height);
+            // At 150% the window system can already have truncated the other axis. Use the same dimensions
+            // for the MDI setter and its later native report, so that truncation cannot raise a second Resize (#5313).
+            if (useClientSize || windowContext.IsMdiForm)
+                size = new Size(FormFrame.WindowSize(this, vertical: false, size.Width),
+                    FormFrame.WindowSize(this, vertical: true, size.Height));
             return (new Size(Math.Round(size.Width * RenderScaling), Math.Round(size.Height * RenderScaling)), WindowState);
         }
     }

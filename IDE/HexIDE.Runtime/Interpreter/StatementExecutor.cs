@@ -723,7 +723,7 @@ public partial class StatementExecutor : VB6Visitor<Task<ControlFlow>>, Debuggin
     // `Close` with no number closes every open file, and `Close #f` one that isn't open is no error (measured, #1145).
     public override async Task<ControlFlow> VisitCloseStmt(VB6Parser.CloseStmtContext context)
     {
-        var numbers = context.valueStmt();
+        var numbers = context.fileNumber();
         if (numbers.Length == 0)
             interpreter.BuiltIns.Files.CloseAll();
         foreach (var number in numbers)
@@ -732,7 +732,7 @@ public partial class StatementExecutor : VB6Visitor<Task<ControlFlow>>, Debuggin
     }
 
     /// <summary>A file number, <c>#f</c> or an expression, as <see cref="ExpressionExecutor.FileNumber"/> reads it.</summary>
-    private Task<int> FileNumber(VB6Parser.ValueStmtContext valueStmt) => expressionExecutor.FileNumber(valueStmt);
+    private Task<int> FileNumber(VB6Parser.FileNumberContext fileNumber) => expressionExecutor.FileNumber(fileNumber);
 
     /// <summary>A variable a statement stores into, as a Let stores into it: created where Option Explicit allows.</summary>
     private async Task StoreVariable(string name, Vb6Value value)
@@ -2653,10 +2653,10 @@ public partial class StatementExecutor : VB6Visitor<Task<ControlFlow>>, Debuggin
     /// </summary>
     public override async Task<ControlFlow> VisitInputStmt(VB6Parser.InputStmtContext context)
     {
-        RequireHash(context.valueStmt(0), "Input");
-        var number = await FileNumber(context.valueStmt(0));
+        RequireHash(context.fileNumber(), "Input");
+        var number = await FileNumber(context.fileNumber());
         var files = interpreter.BuiltIns.Files;
-        foreach (var target in context.valueStmt().Skip(1))
+        foreach (var target in context.valueStmt())
         {
             var name = target.GetText();
             if (!System.Text.RegularExpressions.Regex.IsMatch(name, "^[A-Za-z][A-Za-z0-9_]*$"))
@@ -4078,9 +4078,9 @@ public partial class StatementExecutor : VB6Visitor<Task<ControlFlow>>, Debuggin
     // what it had (measured), so the line is read before anything is stored.
     public override async Task<ControlFlow> VisitLineInputStmt(VB6Parser.LineInputStmtContext context)
     {
-        RequireHash(context.valueStmt(0), "Line Input");
-        var number = await FileNumber(context.valueStmt(0));
-        var target = context.valueStmt(1).GetText();
+        RequireHash(context.fileNumber(), "Line Input");
+        var number = await FileNumber(context.fileNumber());
+        var target = context.valueStmt().GetText();
         if (!System.Text.RegularExpressions.Regex.IsMatch(target, "^[A-Za-z][A-Za-z0-9_]*$"))
             throw new NotImplementedException($"Line Input # into {target} is not implemented: only a plain variable is (#1145)");
         var line = interpreter.BuiltIns.Files.LineInput(number);
@@ -4282,8 +4282,8 @@ public partial class StatementExecutor : VB6Visitor<Task<ControlFlow>>, Debuggin
         throw new GoToSignal(label, context);
     }
 
-    // Open For Input, Output or Append (#1145). Random and Binary aren't implemented. An Access clause is taken as it
-    // stands, and a Lock keeps the file from being opened again by this program; Len = sizes a buffer, which this has none.
+    // Open For Input, Output or Append (#1145), and For Random or Binary (#1646). Len sets the record length for
+    // Random and is checked but ignored for Binary. Sequential modes have no Len buffer setting here.
     public override async Task<ControlFlow> VisitOpenStmt(VB6Parser.OpenStmtContext context)
     {
         var mode = context.INPUT() != null ? VbFileMode.Input
@@ -4291,13 +4291,13 @@ public partial class StatementExecutor : VB6Visitor<Task<ControlFlow>>, Debuggin
             : context.APPEND() != null ? VbFileMode.Append
             : context.BINARY() != null ? VbFileMode.Binary
             : VbFileMode.Random;
-        var path = (string)VbNumeric.CoerceOnStore(await expressionExecutor.EvaluateValueFast(context.valueStmt(0)),
-            Vb6Value.ValueType.String, context.valueStmt(0)).WithoutOddBytes("Open path").Value!;
+        var path = (string)VbNumeric.CoerceOnStore(await expressionExecutor.EvaluateValueFast(context.path),
+            Vb6Value.ValueType.String, context.path).WithoutOddBytes("Open path").Value!;
         var locked = context.LOCK_READ() != null || context.LOCK_WRITE() != null || context.LOCK_READ_WRITE() != null;
-        var number = await FileNumber(context.valueStmt(1));
+        var number = await expressionExecutor.FileNumber(context.fileNumber());
         var recordLength = 128;
-        if (context.LEN() != null && mode is VbFileMode.Binary or VbFileMode.Random)
-            recordLength = RecordLength(await expressionExecutor.EvaluateValueFast(context.valueStmt(2)), context.valueStmt(2));
+        if (context.length is { } length && mode is VbFileMode.Binary or VbFileMode.Random)
+            recordLength = RecordLength(await expressionExecutor.EvaluateValueFast(length), length);
         // The Access clause, and what a Lock clause lets another handle on the file do: Lock Read lets it write, Lock Write
         // lets it read, and none or Shared lets it do both (#1646).
         VbAccess? access = context.READ_WRITE() != null ? VbAccess.ReadWrite
@@ -4331,7 +4331,7 @@ public partial class StatementExecutor : VB6Visitor<Task<ControlFlow>>, Debuggin
     public override async Task<ControlFlow> VisitPrintStmt(VB6Parser.PrintStmtContext context)
     {
         // Bare Print belongs to this form, as Me.Print does (#993). Outside forms its VB6 behaviour is unmeasured.
-        if (context.valueStmt() is not { } fileNumber || !fileNumber.GetText().StartsWith('#'))
+        if (context.fileNumber() is not { } fileNumber || !fileNumber.GetText().StartsWith('#'))
         {
             // Refused in Me.Print's words, but not by calling the method with no arguments: an output list is not an
             // argument list, and when #989 implements Print it must receive this one, or a bare Print would print a
@@ -4341,7 +4341,7 @@ public partial class StatementExecutor : VB6Visitor<Task<ControlFlow>>, Debuggin
             throw new NotImplementedException("Bare Print in a standard or class module is not implemented; VB6 behaviour is unmeasured (#993)");
         }
         var files = interpreter.BuiltIns.Files;
-        var number = await FileNumber(context.valueStmt());
+        var number = await FileNumber(fileNumber);
         files.Column(number);   // 52 or 54 before anything is evaluated
         await PrintList(context.outputList()?.children, new FileTarget(files, number), printed: null);
         return ControlFlow.Nothing;
@@ -4448,7 +4448,7 @@ public partial class StatementExecutor : VB6Visitor<Task<ControlFlow>>, Debuggin
     }
 
     // Line Input needs the #, where Open and Close take a number without one.
-    private static void RequireHash(VB6Parser.ValueStmtContext number, string statement)
+    private static void RequireHash(VB6Parser.FileNumberContext number, string statement)
     {
         if (!number.GetText().StartsWith('#'))
             throw new NotImplementedException($"{statement} without a # file number is not implemented");
@@ -4594,10 +4594,10 @@ public partial class StatementExecutor : VB6Visitor<Task<ControlFlow>>, Debuggin
     // `Seek #n, position`, or with no #, on a sequential file (#1645): VbFiles.Seek says what it does.
     public override async Task<ControlFlow> VisitSeekStmt(VB6Parser.SeekStmtContext context)
     {
-        var number = await FileNumber(context.valueStmt(0));
-        var position = await expressionExecutor.EvaluateValueFast(context.valueStmt(1));
+        var number = await FileNumber(context.fileNumber());
+        var position = await expressionExecutor.EvaluateValueFast(context.valueStmt());
         interpreter.BuiltIns.Files.Seek(number, Convert.ToInt64(
-            VbNumeric.CoerceOnStore(position, Vb6Value.ValueType.Long, context.valueStmt(1)).Value, System.Globalization.CultureInfo.InvariantCulture));
+            VbNumeric.CoerceOnStore(position, Vb6Value.ValueType.Long, context.valueStmt()).Value, System.Globalization.CultureInfo.InvariantCulture));
         return ControlFlow.Nothing;
     }
 
@@ -5486,7 +5486,7 @@ public partial class StatementExecutor : VB6Visitor<Task<ControlFlow>>, Debuggin
         return ControlFlow.Nothing;
     }
 
-    private async Task FileLock(VB6Parser.ValueStmtContext number, VB6Parser.ValueStmtContext? start,
+    private async Task FileLock(VB6Parser.FileNumberContext number, VB6Parser.ValueStmtContext? start,
         VB6Parser.ValueStmtContext? end, bool unlock)
     {
         var file = await FileNumber(number);
@@ -6352,10 +6352,10 @@ public partial class StatementExecutor : VB6Visitor<Task<ControlFlow>>, Debuggin
 
     public override async Task<ControlFlow> VisitWidthStmt(VB6Parser.WidthStmtContext context)
     {
-        if (!context.valueStmt(0).GetText().StartsWith('#'))
+        if (!context.fileNumber().GetText().StartsWith('#'))
             throw new NotImplementedException("Width without a file number is not implemented");
-        var number = await FileNumber(context.valueStmt(0));
-        var value = await expressionExecutor.EvaluateValueFast(context.valueStmt(1));
+        var number = await FileNumber(context.fileNumber());
+        var value = await expressionExecutor.EvaluateValueFast(context.valueStmt());
         var width = Convert.ToInt32(VbNumeric.CoerceOnStore(value, Vb6Value.ValueType.Integer, context).Value);
         interpreter.BuiltIns.Files.SetWidth(number, width);
         return ControlFlow.Nothing;
@@ -6599,8 +6599,8 @@ public partial class StatementExecutor : VB6Visitor<Task<ControlFlow>>, Debuggin
     public override async Task<ControlFlow> VisitWriteStmt(VB6Parser.WriteStmtContext context)
     {
         var files = interpreter.BuiltIns.Files;
-        RequireHash(context.valueStmt(), "Write");
-        var number = await FileNumber(context.valueStmt());
+        RequireHash(context.fileNumber(), "Write");
+        var number = await FileNumber(context.fileNumber());
         files.Column(number);   // 52 or 54 before anything is evaluated
         var target = new FileTarget(files, number);
         var afterSeparator = true;

@@ -193,5 +193,4 @@ A test that reaches the provider only at run time, through the application's com
 | `ViewModels/ReadOnlyRegionReaderSeamTests.cs` | split |
 | `ViewModels/ReadOnlyRegionWriterSeamTests.cs` | split |
 | `ViewModels/ReadOnlySectionProviderTests.cs` | split |
-| `ViewModels/ReferencesViewModelTests.cs` | split |
 | `ViewModels/SelectionReadoutTests.cs` | split |

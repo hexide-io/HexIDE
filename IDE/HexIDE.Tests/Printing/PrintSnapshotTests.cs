@@ -44,7 +44,7 @@ public class PrintSnapshotTests
     }
 
     [Vb6Format]
-    [Fact]
+    [AvaloniaFact]
     public void ProjectKeepsModelOrderAndOmitsCarriedFilesAndFormLayout()
     {
         var project = TestHelpers.CreateProject();
@@ -65,7 +65,7 @@ public class PrintSnapshotTests
     }
 
     [Vb6Format]
-    [Fact]
+    [AvaloniaFact]
     public void ClosedClassPrintsOnlyItsEditableCodeAtTheOriginalPosition()
     {
         var module = TestHelpers.CreateModule(kind: ModuleKind.ClassModule);
@@ -81,7 +81,7 @@ public class PrintSnapshotTests
     }
 
     [Vb6Format]
-    [Theory]
+    [AvaloniaTheory]
     [InlineData("\n")]
     [InlineData("\r\n")]
     [InlineData("\r")]
@@ -104,7 +104,7 @@ public class PrintSnapshotTests
             new PrintSourceLine("    x = 12", 3, text.IndexOf("    x", StringComparison.Ordinal)));
     }
 
-    [Theory]
+    [AvaloniaTheory]
     [InlineData(0)]
     [InlineData(1)]
     [InlineData(2)]
@@ -122,7 +122,7 @@ public class PrintSnapshotTests
     }
 
     [Vb6Format]
-    [Theory]
+    [AvaloniaTheory]
     [InlineData(0, 1, true, (int)PrintSnapshotFailure.RectangularSelection)]
     [InlineData(0, 0, false, (int)PrintSnapshotFailure.EmptySelection)]
     [InlineData(-1, 1, false, (int)PrintSnapshotFailure.InvalidSelection)]
