@@ -177,7 +177,7 @@ loaded. #7168 lists what that left out:
 
 **The probe.**
 - **Build:** VB6 SP6 `/make`, native code and p-code, run on the guest's console, Windows 10 at 96 dpi. The forms
-  were spread over five projects, and **native and p-code logged the same lines in each.** An `Err.Number` other than
+  were spread over seven projects, and **native and p-code logged the same lines in each.** An `Err.Number` other than
   0 is given in its row.
 - **Every form** has `ClientWidth = 4560` and `ClientHeight = 3015`, and no menu.
 - **Logging:** as above. Each read lists the form, then every control's Visible, Align, Left, Top, Width and Height.
@@ -220,6 +220,20 @@ bottom and two left. Each sets the orders a rule might follow against each other
 | `FormS.Picture1.Visible = False` | Picture6 and Picture7, each 2115 high | Picture3 moved up to Top 300 |
 | `FormS.Picture1.Visible = True` | Picture6 and Picture7, each 1515 high | Picture1 at 300 again, and Picture3 at 900 |
 
+A later run took FormS further, after Show. No statement raised an error.
+
+| Statement | Resize, in order | Reads |
+|---|---|---|
+| `Picture6.Visible = False`, the outer left box | none | Picture7 moved to Left 0. The hidden Picture6 kept 0, 1350 |
+| `FormS.Height = FormS.Height + 600` | S Resize; **Picture7, then the hidden Picture6,** each 1515 high | the bottom boxes at 2865 and 3315 |
+| `Picture6.Visible = True` | none | **Picture6 back at Left 0, and Picture7 at 600** |
+| `Picture4.Visible = False`, the outer bottom box | Picture6 and Picture7, each 1815 high | Picture5 moved down to 3165. The hidden Picture4 kept 3315 |
+| `Picture4.Visible = True` | Picture6 and Picture7, each 1515 high | **Picture4 at 2865, inside Picture5, which stayed at 3165** |
+| `Picture3.Top = 0`, the inner top box | none | **Picture3 at 0, Picture2 at 450 and Picture1 at 750:** the stack reordered |
+| `Picture7.Left = 0`, the inner left box | none | **Picture7 at Left 0, and Picture6 at 900** |
+| `Picture3.Move 0, 0` | none | unchanged |
+| `FormS.Height = FormS.Height + 600` | S Resize; Picture7, Picture6, each 2115 high | the new order held |
+
 **A box hidden at load.** FormH's top box, Picture1, has `Visible = False` in the `.frm`.
 - **In `Form_Load`:** Picture1 read 0, 0, 4575 by 600. **The left box read 0, 0, 900 by 2730:** laid out as if there
   were no top box, and 15 twips over, as #7126's were. The bottom box read 0, 2715, 4575 by 300.
@@ -260,6 +274,14 @@ A later run read each 387's `Err.Description` on FormB: "'Width' property can't 
 box's Width, and the same with 'Left', 'Height' and 'Top' for the top box's Left, the left box's Height and the right
 box's Top. `Err.Source` was the project's name. Native and p-code read the same.
 
+Another run, on FormL and FormN in Form2's shape, raised the same 387 for the top box's `Width = 3000`:
+- in `Form_Load`;
+- on a form loaded and not shown;
+- after Show, as `Picture1.Width = Picture1.Width`, its own value;
+- on the top box hidden.
+
+None changed the box. FormL's Show then raised its Resize and every box's, as the first layout.
+
 **`Align` set at run time.** `FormA.Picture2.Align = 1` made the bottom box a top box, with no error and no event. It
 went inside the top box already there, at 0, 600, 4560 by 300. The left box moved to 0, 900, still 2115 high. A later
 `FormA.Height = FormA.Height + 600` raised A Resize, then Picture3, 900 by 2715.
@@ -292,10 +314,20 @@ FormX at 900 by 1000.
 - **A right box is laid out as a left one is, at the right edge.** It fills the height between the top and bottom
   boxes, and moves when the form's width changes.
 - **Resize goes by edge: top, bottom, left, right.** Within an edge, the outermost box comes first.
-- **Boxes on one edge stack in the order of their saved positions,** the outermost being the one saved nearest the
-  edge. Across the four rows of the table, the `.frm` order, that order reversed, `TabIndex`, the names and the
-  thicknesses each gave another order somewhere. Hiding a box closes its gap, and showing it puts it back where it
-  was.
+- **At load, boxes on one edge stack in the order of their saved positions,** the outermost being the one saved
+  nearest the edge. Across the four rows of the table, the `.frm` order, that order reversed, `TabIndex`, the names
+  and the thicknesses each gave another order somewhere.
+- **After load the order isn't fixed.** A `Top` on a top box, or a `Left` on a left box, moved that box within its
+  stack, with no error and no event. A top or left box shown again went back where it was. A bottom box shown again
+  went inside the other bottom box.
+- **Measured, but not settled: what orders a stack after load.** One reading fits every row here.
+  - At each layout, an edge's boxes are ordered by the side of each that faces the edge: Top for a top box, Top +
+    Height for a bottom box, Left for a left box. A hidden box keeps its last position for this.
+  - In a tie, the box just assigned or shown comes first in ascending order. That makes it the outermost on the top
+    and left edges, and the innermost on the bottom.
+
+  No row was built to break that reading. It also doesn't say why, with the outer left box hidden, the visible
+  Picture7's Resize came before the hidden Picture6's.
 - **A Toolbar and a StatusBar take part in the layout as boxes do.** Each stacked with the box on its edge in saved
   order, but that was also the `.frm` order here, so for them the two rules weren't told apart. Hiding one lays the
   rest out again.
@@ -307,10 +339,15 @@ FormX at 900 by 1000.
   that statement, and Show then raises only the form's Resize. That was so for the form's `Width`, a box's `Visible`,
   and, in #7126's Form6, a box's `Height`. A form resize raises the form's Resize first. A box's `Visible` raises
   none.
-- **An aligned box's size and position along its edge can't be set: error 387.** That is `Width` and `Left` on a top
-  or bottom box, and `Height` and `Top` on a left or right box. **Its position across the edge is ignored,** with no
-  error. **`Move` sets only the thickness,** laying the boxes out as that assignment would, and ignores the rest
-  without an error.
+- **An aligned box's size and position along its edge can't be set: error 387,** "'Width' property can't be set on
+  this control", naming the property.
+  - That is `Width` and `Left` on a top or bottom box, and `Height` and `Top` on a left or right box.
+  - So it was after Show, in `Form_Load`, on a form loaded and not shown, for the box's own value, and on a hidden
+    box.
+  - **With one box on its edge, its position across the edge is ignored,** with no error. With several, it moves the
+    box within the stack, as above.
+  - **`Move` sets only the thickness,** laying the boxes out as that assignment would. It ignores the rest without an
+    error.
 - **`Align` set at run time puts the box inside those already on that edge.**
 - **A PictureBox in a Frame isn't aligned.** A saved `Align` is dropped at load, and an assignment is ignored.
 - **The 15 twips don't come from a border,** the box's or the form's: borderless boxes and a Fixed Single form read
@@ -320,6 +357,7 @@ FormX at 900 by 1000.
 - several boxes on one edge of an MDI form;
 - a box hidden at load and shown before the form is;
 - `ZOrder` on boxes sharing an edge;
+- a tie in a stack where neither box was just assigned or shown;
 - a ProgressBar, or an alignable UserControl beside a PictureBox on the same edge;
 - AutoSize on an aligned box beside others.
 
