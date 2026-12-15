@@ -303,6 +303,40 @@ The probe was the same, with the cross-check `M = vbRed` alone again giving 255.
 - **A member declared in square brackets is named bare as well as bracketed,** and qualified by its Enum.
 - **A `Const` declared below the Enum is "Constant expression required"** when the project is made.
 
+#### A UserControl's Enum naming a standard module's Public Const (2026-12-15, #7036)
+
+**The question.** In hexide-res's after-run for #7036, three UserControl Enums still stopped HexIDE with "Constant
+expression required":
+- one names the control's own earlier `Private Const`, typed `As Long` with a hex literal;
+- one does the same from a member declared in square brackets;
+- one names a standard module's `Public Const`, which the rows above didn't measure.
+
+**The probe.** qo, built and run as the rows above were: VB6 SP6 `/make`, native code and p-code, on the guest's console.
+**Native and p-code logged the same lines,** and `Err.Number` was 0.
+- `Module1` declares `Public Const KB As Long = &H8`.
+- `UserCtl1` declares `Private Const K As Long = &H4`, then a `Private Enum E`.
+- A public method of the control returns the members joined by spaces, and `Sub Main` reads that through the placed
+  control.
+
+| Member of `E` | VB6 |
+|---|---|
+| `eA = K` | 4 |
+| `eB`, with no value | 5 |
+| `[Br One] = K`, declared in square brackets | 4 |
+| `[Br Two]`, with no value | 5 |
+| `eC = KB`, `Module1`'s `Public Const` | 8 |
+| `[Br Three] = KB` | 8 |
+
+**What the rows say:** a UserControl's Enum takes a standard module's `Public Const` as it takes its own earlier
+`Private Const`, bracketed or not. A `Const` typed `As Long` with a hex literal reads as an untyped one does. The values
+were read as text, so their `VarType` wasn't logged here.
+
+**HexIDE, on main at `079c1c09c` (2026-12-15),** in a `HexIDE.Runtime.Integration.Tests` probe on #7130's harness:
+- the control's own `Private Const`, typed `As Long` with `&H0`, `&H4` or `&H10` or untyped, reads as VB6 does, bracketed
+  or not;
+- a member naming `Module1`'s `Public Const KB As Long = &H8` is the compile error "Constant expression required (Enum E,
+  member 'eA': 'KB')", bracketed or not.
+
 ### A Type's array bounds
 
 | Field, in `Type T` in `Module1` | `LBound`, `UBound` |
