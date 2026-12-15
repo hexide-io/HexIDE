@@ -91,6 +91,16 @@ public class ListBoxLoadedHeightTests
     }
 
     [Theory]
+    // VB6 SP6 IDE save and p-code readback in #6665, oracle PR #6664 (ly1 and lw1).
+    [InlineData(1000, 840, 114)]
+    // The same whole-row rule gives the plain list's 645 at 765. Only the plain list was measured at 765.
+    [InlineData(765, 645, 1500)]
+    public void Two_column_list_loads_and_saves_whole_rows(int loaded, int expected, int width)
+    {
+        CheckHeight(loaded, expected, "Columns = 2", width: width);
+    }
+
+    [Theory]
     [InlineData(150)]
     [InlineData(765)]
     public void Nonintegral_list_loads_and_saves_the_file_height(int height)
@@ -100,12 +110,19 @@ public class ListBoxLoadedHeightTests
 
     [Theory]
     [InlineData(765, "Appearance = 0")]
-    [InlineData(765, "Columns = 2")]
+    [InlineData(765, "Columns = 3")]
+    [InlineData(765, "Columns = 2\nAppearance = 0")]
     [InlineData(765, "MultiSelect = 1")]
     [InlineData(100, "")]
     public void Excluded_list_loads_and_saves_the_file_height(int height, string properties)
     {
         CheckHeight(height, height, properties);
+    }
+
+    [Fact]
+    public void Two_column_arial_list_loads_and_saves_the_file_height()
+    {
+        CheckHeight(765, 765, "Columns = 2\n" + Font("Arial", 12));
     }
 
     [Theory]
@@ -128,9 +145,9 @@ public class ListBoxLoadedHeightTests
     private static string Font(string name, double size, int weight = 400, int italic = 0) => FormattableString.Invariant(
         $"BeginProperty Font\nName = \"{name}\"\nSize = {size}\nWeight = {weight}\nItalic = {italic}\nEndProperty");
 
-    private static void CheckHeight(int loaded, int expected, string properties, string? container = null)
+    private static void CheckHeight(int loaded, int expected, string properties, string? container = null, int width = 1500)
     {
-        var list = $"Begin VB.ListBox List1\nWidth = 1500\nHeight = {loaded}\n{properties}\nEnd\n";
+        var list = $"Begin VB.ListBox List1\nWidth = {width}\nHeight = {loaded}\n{properties}\nEnd\n";
         var controls = container is null ? list : $"Begin VB.{container} Container1\n{list}End\n";
         var source = $"VERSION 5.00\nBegin VB.Form Form1\n{controls}End\nAttribute VB_Name = \"Form1\"\n";
         var form = new FormDeserializer().Deserialize(new ProjectDefinition(VBProjectType.EXE, "P"),

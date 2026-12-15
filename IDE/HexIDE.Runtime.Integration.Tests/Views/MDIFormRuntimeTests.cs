@@ -213,24 +213,11 @@ public class MDIFormRuntimeTests
     [AvaloniaTheory]
     [InlineData("Load Form1")]
     [InlineData("Form1.Show")]
-    [InlineData("Debug.Print Form1.Caption")]
-    public void An_MDI_child_is_refused_before_its_Initialize(string statement)
+    public void Load_and_Show_auto_show_an_MDI_child(string statement)
     {
-        var run = Run("Debug.Print \"before\"\r\n" + statement + "\r\nDebug.Print \"after\"", child: true);
-        run.Errors.Should().ContainSingle().Which.Should().BeAssignableTo<NotImplementedException>()
-            .Which.Message.Should().Contain("MDI child").And.Contain("#5313");
-        run.Printed.Should().Equal("before");
-    }
-
-    [AvaloniaTheory]
-    [InlineData("   Begin VB.PictureBox Picture1\r\n      Align = 1\r\n   End")]
-    [InlineData("   Begin VB.Menu mnuFile\r\n      Caption = \"File\"\r\n   End")]
-    public void Saved_controls_and_menus_are_refused_before_Initialize(string block)
-    {
-        var run = Run("Load MDIForm1", InitializeMarker, designerLines: block);
-        run.Errors.Should().ContainSingle().Which.Should().BeAssignableTo<NotImplementedException>()
-            .Which.Message.Should().Contain("controls and menus").And.Contain("#5313");
-        run.Printed.Should().BeEmpty();
+        var run = Run("Debug.Print \"before\"\r\n" + statement + "\r\nDebug.Print CStr(Form1.Visible)", child: true);
+        run.Errors.Should().BeEmpty();
+        run.Printed.Should().Equal("before", "child Initialize", "child Load", "True");
     }
 
     [AvaloniaFact]
@@ -680,11 +667,11 @@ public class MDIFormRuntimeTests
     }
 
     [AvaloniaFact]
-    public void Arrange_keeps_its_existing_refusal()
+    public void Arrange_names_the_remaining_MDI_gap()
     {
         var run = Run("Load MDIForm1\r\nMDIForm1.Arrange 0");
         run.Errors.Should().ContainSingle().Which.Should().BeAssignableTo<NotImplementedException>()
-            .Which.Message.Should().Contain("The Arrange method is not implemented");
+            .Which.Message.Should().Contain("MDIForm.Arrange").And.Contain("#5313");
         run.Printed.Should().BeEmpty();
     }
 

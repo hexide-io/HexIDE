@@ -267,9 +267,10 @@ public sealed class RecoveryOffers : IRecoveryOffers
                 : string.Format(localization.GetString("Str.Dialog.Recovery.From"), Path.GetDirectoryName(record.Path));
         var backedUp = string.Format(localization.GetString("Str.Dialog.Recovery.BackedUp"),
             w.Run.SavedAt?.ToLocalTime().ToString("yyyy-MM-dd HH:mm", CultureInfo.InvariantCulture) ?? "");
-        var changed = record.Documents.Where(ChangedSince).Select(d => d.Name).ToList();
+        var folder = record.Path is { } own ? Path.GetDirectoryName(LocalPath.FullPath(own)) : null;
+        var changed = record.Documents.Where(d => ChangedSince(d, folder)).Select(d => d.Name).ToList();
         if (record.ProjectFileEdit is not null && record.Path is { } projectPath
-            && ChangedSince(projectPath, record.ProjectFileHash))
+            && ChangedSince(projectPath, record.ProjectFileHash, folder))
             changed.Add(Path.GetFileName(projectPath));
         return new RecoveryItemViewModel(record.Name, origin, backedUp,
             changed.Count > 0
@@ -285,15 +286,17 @@ public sealed class RecoveryOffers : IRecoveryOffers
 
     // A backed-up document whose file has changed on disk since the backup: restoring puts the backup in the IDE
     // over a newer file, which the next save would then replace (task 2.4).
-    private static bool ChangedSince(RecoveryRun.DocumentRecord document)
+    private static bool ChangedSince(RecoveryRun.DocumentRecord document, string? folder)
     {
         return document is { File: not null, Path: { } path }
-            && ChangedSince(path, document.DiskHash);
+            && ChangedSince(path, document.DiskHash, folder);
     }
 
-    private static bool ChangedSince(string path, string? hash)
+    // A backed-up file's folder can have become a link to another computer since the backup, and File.Exists follows it.
+    // Judge where it leads first, and read one that leaves this computer as absent, as a missing file is (#6908).
+    private static bool ChangedSince(string path, string? hash, string? folder)
     {
-        if (hash is null || !File.Exists(path))
+        if (hash is null || !ProjectPathReach.MayRead(LocalPath.FullPath(path), folder) || !File.Exists(path))
             return false;
         try
         {
@@ -379,10 +382,14 @@ public sealed class RecoveryOffers : IRecoveryOffers
             else
                 whole = false;
         }
+        // A document's folder can have become a link to another computer, which the load refused and File.Exists follows.
+        // Judge where it leads first, and restore one that leaves as a missing file is restored (#6908).
+        var folder = project.AbsolutePath is { } own ? Path.GetDirectoryName(LocalPath.FullPath(own)) : null;
         foreach (var document in backup.Documents)
         {
             var target = Find(project, document);
-            if (target is null && project.Offers.ChangesMembership && document.Path is { } path && File.Exists(path))
+            if (target is null && project.Offers.ChangesMembership && document.Path is { } path
+                && ProjectPathReach.MayRead(LocalPath.FullPath(path), folder) && File.Exists(path))
                 target = await AddExistingAsync(project, document, path);
             if (document.Content is not { } content)
                 continue;

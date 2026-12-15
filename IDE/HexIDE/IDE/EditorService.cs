@@ -245,9 +245,9 @@ public partial class EditorService : IEditorService
                 var matches = open switch
                 {
                     CodeEditorViewModel code => code.OpenDocument is { } identity
-                        && Matches(pass, request.Uri, identity, identity.AbsolutePath),
+                        && Matches(pass, request.Uri, identity, identity.AbsolutePath, identity.Project),
                     RelatedDocumentEditorViewModel related => related.RelatedDocument is { } document
-                        && Matches(pass, request.Uri, null, document.AbsolutePath),
+                        && Matches(pass, request.Uri, null, document.AbsolutePath, document.Owner),
                     _ => false
                 };
                 if (!matches || open is not ISearchableDocument editor) continue;
@@ -283,7 +283,7 @@ public partial class EditorService : IEditorService
             {
                 foreach (var module in project.Modules)
                 {
-                    if (!Matches(pass, uri, DocumentIdentity.For(module), module.AbsolutePath)) continue;
+                    if (!Matches(pass, uri, DocumentIdentity.For(module), module.AbsolutePath, project)) continue;
                     EditCode(module, takeFocus);
                     PlaceCaret(vm => vm.ModuleDefinition == module, line, column);
                     return true;
@@ -291,7 +291,7 @@ public partial class EditorService : IEditorService
 
                 foreach (var form in project.Forms)
                 {
-                    if (!Matches(pass, uri, DocumentIdentity.For(form), form.AbsolutePath)) continue;
+                    if (!Matches(pass, uri, DocumentIdentity.For(form), form.AbsolutePath, project)) continue;
                     EditCode(form, takeFocus);
                     // EditCode(form) redirects a UserControl or PropertyPage to its module, so the editor that
                     // opened may be keyed on the module rather than the form. Accept either.
@@ -302,7 +302,7 @@ public partial class EditorService : IEditorService
 
                 foreach (var carried in project.RelatedDocuments)
                 {
-                    if (!Matches(pass, uri, null, carried.AbsolutePath)) continue;
+                    if (!Matches(pass, uri, null, carried.AbsolutePath, project)) continue;
                     EditRelatedDocument(carried, takeFocus);
                     foreach (var open in documentDockService.OpenDocuments)
                     {
@@ -322,9 +322,15 @@ public partial class EditorService : IEditorService
     }
 
     // Pass 0 is the exact spelling. Pass 1, for a file: URI only, also matches through links (#5111).
-    private static bool Matches(int pass, string uri, DocumentIdentity? document, string? absolutePath) => pass == 0
-        ? Names(uri, document, absolutePath)
-        : !string.IsNullOrEmpty(absolutePath) && HexIDE.Debugging.SourcePaths.SameSourcePath(uri, absolutePath);
+    // The project's folder lets a member on the share it was opened from be matched through links too (#6908).
+    private static bool Matches(int pass, string uri, DocumentIdentity? document, string? absolutePath, ProjectDefinition? project) =>
+        pass == 0
+            ? Names(uri, document, absolutePath)
+            : !string.IsNullOrEmpty(absolutePath)
+              && HexIDE.Debugging.SourcePaths.SameSourcePath(uri, absolutePath, FolderOf(project));
+
+    private static string? FolderOf(ProjectDefinition? project) =>
+        project?.AbsolutePath is { } path ? Path.GetDirectoryName(HexIDE.IO.LocalPath.FullPath(path)) : null;
 
     private static bool IsFileUri(string uri) => Uri.TryCreate(uri, UriKind.Absolute, out var source) && source.IsFile;
 

@@ -59,8 +59,16 @@ Measurements: [#173](https://github.com/hexide-io/HexIDE/issues/173), vb6.exe SP
 
 ### Requirement: The interpreter SHALL run VB6 programs within the syntax-tree limit
 The interpreter SHALL aim to run every valid VB6 program as VB6 runs it, and SHALL do so by executing the
-concrete syntax tree: it SHALL NOT build a bound syntax tree or perform static semantic analysis. Within that
-limit it MAY approximate when and how an error surfaces, and it SHALL NOT approximate a result.
+concrete syntax tree: it SHALL NOT build a bound syntax tree or perform static semantic analysis.
+
+#### Scenario: A change that runs more of VB6
+- **WHEN** a change makes the engine run a construct VB6 runs, with the construct's behaviour measured on vb6.exe
+- **THEN** it is in scope, whatever it adds to the engine's coverage
+
+#### Scenario: A capability that belongs to a real engine
+- **WHEN** a capability requires whole-program analysis, a compilation stage, or an execution model this
+  engine does not have
+- **THEN** it belongs behind the replaceable backend seam rather than here
 
 Coverage is the goal, so a change that makes the engine run more of VB6 is in scope, provided the behaviour it
 implements was measured on vb6.exe rather than guessed. The limit is binding: relating one symbol to another
@@ -71,28 +79,16 @@ executes, with VB6's error number, and an error on a path the program never take
 What is never acceptable is a value VB6 would not produce: a construct the engine cannot run faithfully is
 refused, not approximated.
 
-#### Scenario: A change that runs more of VB6
-- **WHEN** a change makes the engine run a construct VB6 runs, with the construct's behaviour measured on vb6.exe
-- **THEN** it is in scope, whatever it adds to the engine's coverage
+### Requirement: Interpreter approximations SHALL preserve results
+Within that limit it MAY approximate when and how an error surfaces, and it SHALL NOT approximate a result.
 
 #### Scenario: An approximation that would change a value
 - **WHEN** the only way to run a construct would produce a value VB6 does not
 - **THEN** the engine refuses the construct instead
 
-#### Scenario: A capability that belongs to a real engine
-- **WHEN** a capability requires whole-program analysis, a compilation stage, or an execution model this
-  engine does not have
-- **THEN** it belongs behind the replaceable backend seam rather than here
-
 ### Requirement: The interpreter SHALL target the classic Microsoft dialect family only
 The interpreter SHALL implement the language as shipped by Microsoft — VB6, VBA and VBScript — and SHALL NOT
 implement language extensions introduced by other implementations of the language beyond that family.
-
-This is a wall of principle, not of difficulty. Another implementation's extensions are that project's
-reason to exist and the thing people pay for; implementing them would take something that is not ours to
-take, from a project this one would rather see succeed and expects to depend on. The test is simply whether
-a construct shipped in a Microsoft-era release. Presentation is part of the requirement: the extended
-surface is not advertised as compatible, and no part of it appears as planned work.
 
 #### Scenario: A construct from another implementation's extended surface
 - **WHEN** a program uses a language construct that no Microsoft-era release shipped
@@ -115,15 +111,15 @@ The corpus report and interpreter reproduction are in [#6600](https://github.com
 - **WHEN** the interpreter's language support is described
 - **THEN** it claims only the classic dialect family, and lists no extended-surface feature as planned
 
+This is a wall of principle, not of difficulty. Another implementation's extensions are that project's
+reason to exist and the thing people pay for; implementing them would take something that is not ours to
+take, from a project this one would rather see succeed and expects to depend on. The test is simply whether
+a construct shipped in a Microsoft-era release. Presentation is part of the requirement: the extended
+surface is not advertised as compatible, and no part of it appears as planned work.
+
 ### Requirement: Unimplemented constructs SHALL be documented as boundaries
 Each construct the engine does not implement SHALL be recorded with what stops it: binding, which is a
-permanent boundary; the tree-walk execution model; or a missing input, such as a type library. A construct
-stopped only because its behaviour is unmeasured SHALL be recorded as a gap to fill, not as a boundary.
-
-The permanent part of that record is a deliverable: it tells a developer exactly when to reach for a real
-engine, which is more useful than a partial implementation that fails somewhere they cannot predict. It also
-makes the deferrals coherent — someone can read the whole edge at once instead of discovering it one crash
-at a time.
+permanent boundary; the tree-walk execution model; or a missing input, such as a type library.
 
 #### Scenario: Meeting a documented boundary
 - **WHEN** a program uses a construct on the boundary map
@@ -138,15 +134,22 @@ at a time.
 - **WHEN** a construct is found to be out of reach
 - **THEN** it is added to the boundary map with what it is, rather than minimised
 
+The permanent part of that record is a deliverable: it tells a developer exactly when to reach for a real
+engine, which is more useful than a partial implementation that fails somewhere they cannot predict. It also
+makes the deferrals coherent — someone can read the whole edge at once instead of discovering it one crash
+at a time.
+
+### Requirement: An unmeasured construct SHALL be recorded as a gap
+A construct stopped only because its behaviour is unmeasured SHALL be recorded as a gap to fill, not as a
+boundary.
+
+#### Scenario: A construct is blocked only by a missing measurement
+- **WHEN** a construct is stopped only because its behaviour is unmeasured
+- **THEN** it is recorded as a gap to fill, not as a boundary
+
 ### Requirement: Names SHALL resolve across modules at execution time
 A program SHALL be able to span multiple standard and class modules, with names resolved against a runtime
 registry as execution reaches them, and SHALL NOT depend on any resolution performed before execution.
-
-Resolving at execution is what an interpreter does, and it keeps this side of the boundary: a registry
-consulted as a call happens is execution machinery, whereas the same information computed ahead of time in
-order to check a program would be the bound model this engine deliberately does not build. The visible
-consequence is that a name or type error appears when the statement runs, with VB6's error, rather than
-before the program starts.
 
 #### Scenario: Calling across modules
 - **WHEN** a procedure in one module calls a procedure declared in another
@@ -155,6 +158,12 @@ before the program starts.
 #### Scenario: A name that does not resolve
 - **WHEN** a name cannot be resolved
 - **THEN** the failure is raised as a runtime error when that statement executes, not before the program runs
+
+Resolving at execution is what an interpreter does, and it keeps this side of the boundary: a registry
+consulted as a call happens is execution machinery, whereas the same information computed ahead of time in
+order to check a program would be the bound model this engine deliberately does not build. The visible
+consequence is that a name or type error appears when the statement runs, with VB6's error, rather than
+before the program starts.
 
 ### Requirement: User-defined types SHALL have value semantics
 A user-defined type SHALL be copied on assignment and when passed by value, so that modifying one copy does
@@ -215,10 +224,6 @@ The engine SHALL support declaring class modules, creating instances, running in
 callbacks, defining properties with distinct read, assign and object-assign forms, and declaring, raising and
 handling events.
 
-These are the constructs the object idiom is made of, and they are not separable in practice: a class without
-a termination callback cannot express cleanup, and properties without the distinction between assigning a
-value and assigning an object reference get the common case wrong in a way that only shows up with objects.
-
 #### Scenario: Creating and releasing an instance
 - **WHEN** an object is created and later goes out of reference
 - **THEN** its initialization callback runs at creation and its termination callback runs when the last
@@ -232,13 +237,28 @@ value and assigning an object reference get the common case wrong in a way that 
 - **WHEN** a class raises an event and a handler is bound to that source
 - **THEN** the handler runs synchronously before the raising procedure continues
 
+These are the constructs the object idiom is made of, and they are not separable in practice: a class without
+a termination callback cannot express cleanup, and properties without the distinction between assigning a
+value and assigning an object reference get the common case wrong in a way that only shows up with objects.
+
 ### Requirement: A predeclared class name SHALL hold a lazy default instance
 
 A class whose header declares `VB_PredeclaredId = True` SHALL expose a shared default instance through
 its class name. First use SHALL initialize it; explicit `New` SHALL create an independent instance.
+
+#### Scenario: First use of the predeclared class name
+- **WHEN** a program first uses the predeclared class name
+- **THEN** first use initializes the shared default instance
+
+#### Scenario: Explicit creation of an instance
+- **WHEN** a program uses explicit `New` on the predeclared class
+- **THEN** explicit `New` creates an independent instance
+
+These outcomes are measured in [#2555](https://github.com/hexide-io/HexIDE/issues/2555), native and p-code agreeing.
+
+### Requirement: A predeclared default instance SHALL live until program end or assignment to Nothing
 Setting the name to Nothing SHALL release it, and the next read SHALL create another instance with
 fresh fields, including a read by `Is Nothing`. The default instance SHALL live until program end.
-These outcomes are measured in [#2555](https://github.com/hexide-io/HexIDE/issues/2555), native and p-code agreeing.
 
 #### Scenario: Recreating the default instance
 - **GIVEN** the predeclared class's Long field Value holds 5
@@ -248,12 +268,6 @@ These outcomes are measured in [#2555](https://github.com/hexide-io/HexIDE/issue
 ### Requirement: Object lifetime SHALL follow reference counting, including its consequences
 Termination SHALL be driven by reference counting, and a cycle of references SHALL NOT be collected.
 
-Reference counting is what makes termination deterministic, which is the property VB6 code depends on when
-it releases a resource in a termination callback. Its known consequence is that a reference cycle never
-reaches zero and its members never terminate. That is left as it is, because it is what VB6 does — adding
-cycle collection would be both a large piece of machinery and a divergence from the product being
-reproduced.
-
 #### Scenario: Releasing the last reference
 - **WHEN** the last reference to an object is released
 - **THEN** its termination callback runs at that point rather than at some later time
@@ -262,15 +276,16 @@ reproduced.
 - **WHEN** two objects reference each other and both go out of scope
 - **THEN** neither terminates, matching the original product
 
+Reference counting is what makes termination deterministic, which is the property VB6 code depends on when
+it releases a resource in a termination callback. Its known consequence is that a reference cycle never
+reaches zero and its members never terminate. That is left as it is, because it is what VB6 does — adding
+cycle collection would be both a large piece of machinery and a divergence from the product being
+reproduced.
+
 ### Requirement: Limits SHALL be the real ones, reported as VB6 errors
 Where a program exhausts a genuine physical resource, the engine SHALL report it as the corresponding VB6
 error rather than terminating, and SHALL NOT impose limits that exist only as artefacts of the original
 product's era.
-
-The two halves are easy to confuse. A finite call stack and a finite address space are real, and VB6 has
-errors that name them, so hitting one should look to the program exactly as it looked in VB6. A cap on
-nesting depth or module length is not real — it was an implementation limit of a 1998 product, and
-reimposing it would be reproducing an inconvenience rather than a behaviour.
 
 #### Scenario: An era-specific limit of the original product
 - **WHEN** a program exceeds a limit that existed only because of how the original product was built
@@ -279,3 +294,8 @@ reimposing it would be reproducing an inconvenience rather than a behaviour.
 #### Scenario: Exhausting a real resource
 - **WHEN** a program exhausts a genuinely finite resource
 - **THEN** the condition is reported as the VB6 error for it, so the program can trap it
+
+The two halves are easy to confuse. A finite call stack and a finite address space are real, and VB6 has
+errors that name them, so hitting one should look to the program exactly as it looked in VB6. A cap on
+nesting depth or module length is not real — it was an implementation limit of a 1998 product, and
+reimposing it would be reproducing an inconvenience rather than a behaviour.

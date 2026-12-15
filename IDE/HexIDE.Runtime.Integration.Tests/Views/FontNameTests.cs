@@ -287,6 +287,57 @@ public sealed class FontNameTests : IDisposable
             font.Bold.Should().BeTrue();
         });
 
+    // #6968: on a stock Windows 10, vb6.exe took every name Screen.Fonts listed, @ vertical faces, charset aliases such as
+    // Arial CE and weights such as Segoe UI Light included, and read each back as listed. A name no font has is still 380.
+    [AvaloniaFact]
+    public Task Every_face_Screen_Fonts_lists_is_a_FontName_on_Windows()
+    {
+        if (!OperatingSystem.IsWindows())
+            throw Xunit.Sdk.SkipException.ForSkip("Screen.Fonts lists GDI's faces on Windows only");
+        return Check("""
+            Dim i As Integer, refused As Integer, renamed As Integer
+            On Error Resume Next
+            For i = 0 To Screen.FontCount - 1
+                Err.Clear
+                Label1.FontName = Screen.Fonts(i)
+                If Err.Number <> 0 Then
+                    refused = refused + 1
+                ElseIf Label1.FontName <> Screen.Fonts(i) Then
+                    renamed = renamed + 1
+                End If
+            Next
+            Debug.Print (Screen.FontCount > 0) & " " & refused & " " & renamed
+            Err.Clear
+            Label1.FontName = "No Such Font Name"
+            Debug.Print Err.Number & " " & Label1.FontName
+            """, (printed, _) => printed.Should().Equal("True 0 0", "380 " + LastFace()));
+    }
+
+    // #6968, measured on a stock Windows 10 from Charset 0, native and p-code alike: a charset alias takes the charset it
+    // stands for, a symbol font 2, and a face GDI also lists with charset 0 keeps 0.
+    [AvaloniaTheory]
+    [InlineData("Arial CE", 238)]
+    [InlineData("Arial CYR", 204)]
+    [InlineData("Arial Greek", 161)]
+    [InlineData("Segoe UI Light", 0)]
+    [InlineData("@MS Gothic", 0)]
+    [InlineData("@Malgun Gothic", 0)]
+    [InlineData("@SimSun", 0)]
+    [InlineData("Symbol", 2)]
+    [InlineData("Wingdings", 2)]
+    public Task A_face_Screen_Fonts_lists_takes_the_charset_vb6_gave_it(string name, int charset)
+    {
+        if (!OperatingSystem.IsWindows() || !new AvaloniaInterop.AvaloniaDisplay(() => null).Fonts.Contains(name))
+            throw Xunit.Sdk.SkipException.ForSkip($"Windows lists {name} only where it's installed");
+        return Check($"""
+            Label1.FontName = "{name}"
+            Debug.Print Label1.FontName & " " & Label1.Font.Charset
+            """, (printed, _) => printed.Should().Equal($"{name} {charset}"));
+    }
+
+    // The face the loop above set last, which a refused name leaves in place.
+    private static string LastFace() => new AvaloniaInterop.AvaloniaDisplay(() => null).Fonts[^1];
+
     [AvaloniaFact]
     public Task Wingdings_by_name_draws_its_glyphs_where_it_is_installed_and_is_380_where_it_is_not() => Check("""
             On Error Resume Next

@@ -44,6 +44,12 @@ public static class SettingsDefaults
 
     // ── Environment ─────────────────────────────────────────────
     public const bool PromptForProjectOnStartup = true;
+
+    /// <summary>
+    /// Start the automation pipe in every launch, as <c>--automation</c> does for one (#6844; Jen, q-3658-optin). <b>Off by
+    /// default</b>, in every build: any program running as the user can change it for the next launch.
+    /// </summary>
+    public const bool StartAutomation = false;
     public const string ActiveTheme = "Classic";
     public const string ActiveKeymap = "Default";
     /// <summary>"system" follows the OS UI culture each launch; a specific pack id (e.g. "en") pins it.</summary>

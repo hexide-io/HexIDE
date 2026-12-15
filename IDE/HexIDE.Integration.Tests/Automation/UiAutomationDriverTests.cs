@@ -908,8 +908,16 @@ public class UiAutomationDriverTests
         Dispatcher.UIThread.RunJobs();
         try
         {
-            (BindingOperations.GetBindingExpressionBase(text, TextBlock.TextProperty)?.GetType().FullName).Should().Be(
-                index == 6 ? "Avalonia.Data.Core.MultiBindingExpression" : "Avalonia.Data.Core.BindingExpression");
+            // Avalonia 12.1.6 uses BindingExpression at indices 0, 4 and 5, and MultiBindingExpression at 6.
+            // Avalonia 12.2.1 uses TypedBindingExpression`2 at index 0 and the same types at 4, 5 and 6.
+            var expressionType = BindingOperations.GetBindingExpressionBase(text, TextBlock.TextProperty)?.GetType();
+            var expressionName = (expressionType is { IsGenericType: true }
+                ? expressionType.GetGenericTypeDefinition()
+                : expressionType)?.FullName;
+            if (index == 0)
+                expressionName.Should().BeOneOf("Avalonia.Data.Core.BindingExpression", "Avalonia.Data.Core.TypedBindingExpression`2");
+            else
+                expressionName.Should().Be(index == 6 ? "Avalonia.Data.Core.MultiBindingExpression" : "Avalonia.Data.Core.BindingExpression");
             var node = Flatten(UiAutomationDriver.Dump(window, "Window", 20, false))
                 .Single(n => n.Name == ((TextBlock)text).Text);
             node.Path.Should().EndWith($"/Text[#{index}]");

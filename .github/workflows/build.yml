@@ -141,6 +141,13 @@ jobs:
         with:
           python-version: '3.14'
 
+      # PowerShell Editor Services uses the hosted runner's PowerShell 7 runtime.
+      - name: Check PowerShell for the foreign language server
+        shell: pwsh
+        run: |
+          if ($PSVersionTable.PSVersion.Major -lt 7) { throw 'PowerShell 7 is required' }
+          pwsh -NoProfile -Command '$PSVersionTable.PSVersion.ToString()'
+
       # The foreign-server tests drive real third-party language servers, and are the only check that
       # HexIDE speaks LSP to something it did not write — a client and server by one hand agree with each
       # other rather than with the specification. They are fetched on demand rather than committed, each
@@ -504,6 +511,13 @@ jobs:
         uses: actions/setup-python@v6
         with:
           python-version: '3.14'
+
+      # PowerShell Editor Services uses the hosted runner's PowerShell 7 runtime.
+      - name: Check PowerShell for the foreign language server
+        shell: pwsh
+        run: |
+          if ($PSVersionTable.PSVersion.Major -lt 7) { throw 'PowerShell 7 is required' }
+          pwsh -NoProfile -Command '$PSVersionTable.PSVersion.ToString()'
 
       # Separate the Windows architectures so their parallel jobs do not race to save one cache.
       - name: Cache the foreign language servers

@@ -14,7 +14,7 @@ namespace HexIDE.Forms.ViewModels;
 /// shows a distinct warning instead. A subtle "Trust details…" affordance opens the read-only trust-chain
 /// inspector (key fingerprints) — the ClickOnce "examine the certificate" gesture, at the decision moment.
 /// </summary>
-public partial class AddinConsentDialogViewModel : ObservableObject, IDialog
+public partial class AddinConsentDialogViewModel : ObservableObject, IDialog, ISecurityPrompt
 {
     public string Title => _localization.GetString("Str.Dialog.AddinConsent.Vm.Title");
     public bool CanResize => false;

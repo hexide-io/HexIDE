@@ -422,6 +422,11 @@ whole file, the code's real errors included, and give no reason why.
 - **WHEN** the form's whole file is opened
 - **THEN** the server accepts the property as part of the designer block
 
+#### Scenario: Opening a form or UserControl with an indexed or numbered designer property
+- **GIVEN** a saved designer property with a name shaped like `_Band(0).Cols`, `Name:1` or `Tab(0)ContCtrlCap(1)`
+- **WHEN** the server parses the whole file
+- **THEN** the property line parses as part of the designer block. [#7129](https://github.com/hexide-io/HexIDE/issues/7129)
+
 #### Scenario: Opening a form whose designer block cannot be parsed
 - **GIVEN** a form with a designer line the server cannot parse, and a syntax error in its code
 - **WHEN** the form's whole file is opened

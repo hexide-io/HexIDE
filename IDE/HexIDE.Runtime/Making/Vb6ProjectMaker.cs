@@ -39,12 +39,22 @@ internal sealed class Vb6ProjectMaker(IProjectToolchain? toolchain = null) : IPr
         : OperatingSystem.IsMacOS() || OperatingSystem.IsLinux() ? "HexIDE.Standalone"
         : null;
 
+    public MakeRefusal? RefusedProgramType(ProjectDefinition project) =>
+        project.ProjectType is VBProjectType.OleDll or VBProjectType.Control
+            ? new MakeRefusal(MakeRefusalReason.NoProgram)
+            : null;
+
     public (string Field, string Value)? RefusedProgramName(ProjectDefinition project) => ProjectOutputPath.RefusedName(project);
 
     public string ProgramPath(ProjectDefinition project) => ProjectOutputPath.OutputExePath(project);
 
     public MakeRefusal? Unavailable(string program)
     {
+        // The archive path changes only the extension, so comparing the paths catches a program named with .dll.
+        // Ignore case on every host for case-insensitive file systems, even where Linux could write both names.
+        if (string.Equals(MadeProgramLaunch.ArchiveOf(program), program, StringComparison.OrdinalIgnoreCase))
+            return new MakeRefusal(MakeRefusalReason.ProgramIsArchive);
+
         if (StandaloneRunnerName() is not { } runnerName)
             return new MakeRefusal(MakeRefusalReason.UnsupportedPlatform);
 

@@ -27,6 +27,8 @@ public class VBWindowContext : IModuleExecutionRoot
     private VbObject? instance;
     private bool formDeclarationsRun;
     internal ProjectElements.FormDefinition? FormDefinition { get; set; }
+    internal MdiWorkspace? MdiWorkspace { get; set; }
+    internal MdiFormLayout? MdiLayout { get; set; }
     internal bool IsMdiForm => template?.IsMdiForm == true;
     internal string FormEventName(string eventName) =>
         (template ?? interpreter?.PrimaryModule)?.FormEventName(eventName) ?? $"Form_{eventName}";
@@ -374,7 +376,9 @@ public class VBWindowContext : IModuleExecutionRoot
         resizedAt = view.Extent;
         var startupShow = startupShowPending;
         startupShowPending = false;
+        MdiLayout?.ResizeClient();
         Raise(FormEventName("Resize"), () => null, startupShowResize: startupShow);
+        MdiLayout?.RaiseInitialResize();
     }
 
     /// <summary>
@@ -396,7 +400,10 @@ public class VBWindowContext : IModuleExecutionRoot
             && (now.Size.Width > resizedAt.Size.Width || now.Size.Height > resizedAt.Size.Height);
         var restored = resizedAt.State == WindowState.Minimized && now.State != WindowState.Minimized;
         resizedAt = now;
+        var alignedResized = MdiLayout?.ResizeClient(preserveScrollBars: true);
         ExecuteFormEvent("Resize");
+        if (alignedResized is not null)
+            MdiFormLayout.RaiseResize(alignedResized);
         if (shownSinceLoad && (restored || grew && (paintGrowth || sizeSet)))
             RuntimePaint.PostForm(this, includePictures: restored);
     }
@@ -468,20 +475,56 @@ public class VBWindowContext : IModuleExecutionRoot
         unloading = true;
         try
         {
-            if (await Cancelled(form, FormEventName("QueryUnload"), mode) || await Cancelled(form, FormEventName("Unload"), null))
+            if (await Cancelled(form, FormEventName("QueryUnload"), mode))
+                return false;
+            if (MdiWorkspace is { } workspace && Program is { } program)
+                await UnloadMdiChildren(workspace, program);
+            if (await Cancelled(form, FormEventName("Unload"), null))
                 return false;
         }
         finally
         {
             unloading = false;
         }
+        await CompleteUnload(form);
+        return true;
+    }
+
+    private async Task UnloadMdiChildren(MdiWorkspace workspace, VBProgram program)
+    {
+        var children = program.LoadedMdiChildren(workspace);
+        workspace.Unloading = true;
+        try
+        {
+            // VB6 asks all children in Forms order before running the first child's Unload (oracle PR #7076).
+            foreach (var child in children)
+                child.unloading = true;
+            foreach (var child in children)
+                if (await child.Cancelled(child.EnsureInstance(), child.FormEventName("QueryUnload"), 4))
+                    throw Running.MDIFormRunRefusal.For("Form.QueryUnload Cancel (MDI child)");
+            foreach (var child in children)
+                if (await child.Cancelled(child.EnsureInstance(), child.FormEventName("Unload"), null))
+                    throw Running.MDIFormRunRefusal.For("Form.Unload Cancel (MDI child)");
+            foreach (var child in children)
+                await child.CompleteUnload(child.EnsureInstance());
+        }
+        finally
+        {
+            foreach (var child in children)
+                child.unloading = false;
+            workspace.Unloading = false;
+        }
+    }
+
+    private async Task CompleteUnload(VbObject form)
+    {
         form.FormLoaded = false;
         await StopControls();
         form.FormUnloaded = true;
         HoldControls(form);
         // A form's own hide clears ownership first: Avalonia hides a window's owned windows with it, and an unloaded owner
         // must not take the modal form it owns off the screen (#4618 review).
-        if (Window is VBFormRuntime runtime)
+        if (Window is IRuntimeFormView runtime)
             runtime.HideForm();
         else if (Window is not null)
             Window.IsVisible = false;
@@ -489,7 +532,6 @@ public class VBWindowContext : IModuleExecutionRoot
         if (Program is { } program)
             await program.Unloaded(this);
         Events.WhenIdle(() => FinishUnloadAsync(CloseWindow));
-        return true;
     }
 
     /// <summary>

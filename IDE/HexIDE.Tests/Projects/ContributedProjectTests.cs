@@ -245,6 +245,7 @@ public sealed class ContributedProjectTests : IDisposable
         project.Modules[2].Code.Should().StartWith("Private Sub Worksheet_Activate()",
             "a document module is its host document's code, kept with its header, for reading and editing");
         project.RelatedDocuments.Should().ContainSingle().Which.Name.Should().Be("README.md");
+        project.ReferencesRead.Should().BeTrue();
         project.References.Should().ContainSingle().Which.Should().Be(
             new HexIDE.Runtime.ProjectElements.VbReference("{420B2830-E718-11CF-893D-00A0C9054228}", "1.0", 0,
                 @"C:\Windows\System32\scrrun.dll", "Scripting"));
@@ -444,6 +445,7 @@ public sealed class ContributedProjectTests : IDisposable
         _changes!.MemberAdded(new(Path.Join(_dir, "src", "Helpers.bas"), AddinMemberKind.StandardModule));
         _changes.MemberMoved(Path.Join(_dir, "src", "Main.bas"), Path.Join(_dir, "src", "Program.bas"));
         _changes.MemberRemoved(Path.Join(_dir, "README.md"));
+        project.ReferencesRead = false;
         _changes.ReferencesChanged([]);
         Dispatcher.UIThread.RunJobs();
 
@@ -451,6 +453,7 @@ public sealed class ContributedProjectTests : IDisposable
         deleted.Should().BeEmpty();
         project.RelatedDocuments.Should().BeEmpty();
         project.References.Should().BeEmpty();
+        project.ReferencesRead.Should().BeTrue();
         project.Modules.Single(module => module.Name == "Startup").AbsolutePath.Should().Be(Path.Join(_dir, "src", "Program.bas"));
         _changes.MemberRemoved(Path.Join(_dir, "src", "Helpers.bas"));
         Dispatcher.UIThread.RunJobs();

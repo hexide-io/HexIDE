@@ -66,7 +66,7 @@ HexIDE. Links without targets do nothing; `documentLink/resolve` remains unsuppo
 That claim is only worth as much as its evidence. HexIDE's client and HexIDE's server were written by the
 same hand, so their agreeing with each other proves nothing about the specification — three defects hid in
 exactly that gap until a server nobody here had written was pointed at the client. The suite therefore
-drives five foreign servers across four different LSP frameworks, including `vscode-languageserver-node`, the
+drives foreign servers across several LSP frameworks, including `vscode-languageserver-node`, the
 library the specification is written around.
 
 The bundled-server tests in `HexIDE.Tests` skip when the executable is missing or more than a minute
@@ -1251,12 +1251,14 @@ for publications after `didClose`, then asserts the observed integer exit code a
 `StopAsync` teardown. All five pinned foreign servers and the bundled server exited 0 on Linux
 (2026-11-04, #491). Close publications differ: texlab retains its diagnostic, the JSON server
 publishes nothing within three seconds, and rumdl, clangd, ruff and the bundled server publish empty
-sets. See [the measurements](foreign-language-servers.md#normal-teardown-and-document-close-2026-11-04-491).
+sets. PowerShell Editor Services 4.7.0 also clears the closed document's diagnostics and exits 0 over
+the pipe on WSL. See [the teardown measurements](foreign-language-servers.md#normal-teardown-and-document-close-2026-11-04-491)
+and [the pipe tests](foreign-language-servers.md#powershell-editor-services-over-a-named-pipe-6949).
 
 ### Transports
 
-`stdio`, `pipe` (named pipe, connecting or listening), `websocket` (connecting by default, or listening with `websocketRole: "listen"`) and `tcp` (connect or listen via `tcpRole`) are all supported. Only `stdio` is
-exercised against a real foreign server; the other transports are covered against test peers.
+`stdio`, `pipe` (named pipe, connecting or listening), `websocket` (connecting by default, or listening with `websocketRole: "listen"`) and `tcp` (connect or listen via `tcpRole`) are all supported. The foreign suite
+drives real servers over `stdio` and PowerShell Editor Services over `pipe` in connect mode.
 
 Cancelling a WebSocket listener observes the pending HTTP accept even if it faults after the
 cancellable wait ends (#4833). Closing the endpoint does not leave that task for the finalizer.
@@ -1360,8 +1362,11 @@ record is reachable from automation through `list_lsp_messages` and `get_lsp_mes
 
 Envelopes — direction, method, id, size, outcome, latency — are recorded for every connection
 **always**, without arming anything and without retaining any document content. Bodies are kept only for a
-connection that has been armed, except each connection's opening, which is always kept because a handshake
-cannot be captured after the fact. `--capture-lsp` arms everything before the first connection exists.
+connection that has been armed, except each connection's handshake, which is always kept because it cannot be
+captured after the fact: the `initialize` request, its reply and `initialized`. The handshake names the
+workspace's folders. Nothing else is kept unarmed, not even the `didOpen` of the document whose opening
+started the server, though the tap copies a connection's first few frames before it can tell which of them
+is the handshake (#7066). `--capture-lsp` arms everything before the first connection exists.
 Captured request and notification bodies are stored before their envelopes become visible to readers
 (#4839). Retention limits can still evict or refuse bodies.
 
@@ -1379,9 +1384,18 @@ source, so even the raw handshake contains the pseudonym rather than the project
 The IDE's exports always enable redaction; callers supplying a non-pseudonymising redactor retain the
 original names.
 
-Body redaction remains textual, including for a body the client cannot decode. It adds neither a
-structural JSON pass nor a sweep for occurrences of the project name. **A name a server echoes back in
-its own fields is outside this fix** and may survive export; review the preview before sharing it.
+Body redaction remains textual, including for a body the client cannot decode. It adds no sweep for
+occurrences of the project name. **A name a server echoes back in its own fields is outside this fix** and
+may survive export; review the preview before sharing it.
+
+**A server's configured settings are the one structural step** (#7114). A registration's
+`initializationOptions` and `settings` come from `lsp-servers.json`, where some servers take a token, and the
+client sends them in `initialize`, in `workspace/didChangeConfiguration` and in its reply to
+`workspace/configuration`. In an export, the inspector's copy and a redacted fetch, each string or number in
+them is replaced whole by a pseudonym, as a launch argument is. The keys, the nesting, `true`, `false` and
+`null` are kept, so a reader can still see which settings were sent. Only those bytes change. A carrier that
+can't be read whole, because the frame limit cut it short or it isn't JSON, is withheld, since the text rule
+alone would let a token through. A value the server echoes back is not covered.
 
 The shared body rule also replaces plain absolute drive-letter, UNC and Unix paths in prose (#2205),
 using the same segment mapping as `LocalPath`. Before that pass, the user profile and temp roots are

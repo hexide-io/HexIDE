@@ -65,12 +65,43 @@ public class DepreciationTests : BaseVBTestFixture
         AssertDebugLog([new Vb6Value((long)error)]);
     }
 
-    // HexIDE refuses FinancialNumber.Pow's unmeasured domains, without guessing a VB6 value.
+    // Non-positive bases and long lives, measured on SP6 on 2026-12-14 (#4883).
     [Theory]
-    [InlineData("DDB(2400, 300, 10, 1, 10)")]
-    [InlineData("DDB(2400, 300, 10, 1, 11)")]
-    [InlineData("DDB(2400, 300, 10002, 10002)")]
-    public async Task Ddb_unmeasured_power_domain_is_refused(string expression)
+    [InlineData("DDB(1000, 100, 2, 1)", "408C200000000000", 0)]
+    [InlineData("DDB(1000, 100, 2, 2)", "0000000000000000", 0)]
+    [InlineData("DDB(1000, 100, 3, 2, 4)", "0000000000000000", 0)]
+    [InlineData("DDB(1000, 100, 3, 1.5, 4)", "", 6)]
+    [InlineData("DDB(1000, 100, 1, 1)", "408C200000000000", 0)]
+    [InlineData("DDB(1000, 100, 20002, 15000)", "3F96D9A9757FC546", 0)]
+    [InlineData("DDB(1000, 100, 30000, 30000)", "3F827A4F9D5E4D2C", 0)]
+    [InlineData("DDB(1000, 100, 20002, 10002)", "3FA2D5256E7F17BE", 0)]
+    [InlineData("DDB(1000, 100, 5, 1, 5)", "408C200000000000", 0)]
+    [InlineData("DDB(1000, 100, 5, 2, 5)", "0000000000000000", 0)]
+    [InlineData("DDB(1000, 100, 4, 2, 6)", "0000000000000000", 0)]
+    [InlineData("DDB(1000, 100, 20002, 10001)", "3FA2D5A0DA5C3CFE", 0)]
+    [InlineData("DDB(1000, 0, 25000, 20000, 1)", "3F9267AB33CE0F20", 0)]
+    public async Task Measured_ddb_power_domain(string expression, string bits, int error)
+    {
+        await Run($"""
+            On Error Resume Next
+            Dim answer As Variant
+            answer = {expression}
+            Debug.Print Err.Number
+            If Err.Number = 0 Then Debug.Print answer
+            """);
+        debug[0].Value.Should().Be((long)error);
+        if (error != 0) return;
+        debug.Should().HaveCount(2);
+        debug[1].Type.Should().Be(Vb6Value.ValueType.Double);
+        BitConverter.DoubleToUInt64Bits((double)debug[1].Value!).ToString("X16").Should().Be(bits);
+    }
+
+    // #4883 measured DDB(1000, 100, 3, 3, 4) as 402638E38E38E384, but one row can't settle a negative base's even
+    // powers, so a zero or negative base past period 2 stays refused.
+    [Theory]
+    [InlineData("DDB(1000, 100, 3, 3, 4)")]
+    [InlineData("DDB(1000, 100, 4, 3, 4)")]
+    public async Task Ddb_past_period_2_with_a_zero_or_negative_base_is_refused(string expression)
     {
         Func<Task> run = () => Run($"Debug.Print {expression}\n");
         await run.Should().ThrowAsync<NotImplementedException>();

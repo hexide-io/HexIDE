@@ -40,9 +40,16 @@ public sealed class ProjectMakerRegistrationTests : IdeCompositionTestBase
     {
         public int Calls { get; private set; }
         public int ProgramPaths { get; private set; }
+        public Exception? RefusedTypeThrows { get; init; }
         public Exception? UnavailableThrows { get; init; }
         public Exception? MakeThrows { get; init; }
         public Func<IProjectToolchain?> ToolchainRead { get; set; } = () => null;
+
+        public MakeRefusal? RefusedProgramType(ProjectDefinition project)
+        {
+            Calls++;
+            return RefusedTypeThrows is null ? null : throw RefusedTypeThrows;
+        }
 
         public (string Field, string Value)? RefusedProgramName(ProjectDefinition project)
         {
@@ -242,6 +249,29 @@ public sealed class ProjectMakerRegistrationTests : IdeCompositionTestBase
         FluentActions.Invoking(() => makers.For(Project())!.Unavailable("P.exe"))
             .Should().Throw<InvalidOperationException>().WithMessage("no runner");
         makers.Makes(Project()).Should().BeTrue();
+    }
+
+    [AvaloniaFact]
+    public void A_maker_that_throws_while_answering_for_the_project_type_fails_the_make()
+    {
+        var makers = Makers(Grant("a", Vb6));
+        makers.Register(new FakeMaker { RefusedTypeThrows = new InvalidOperationException("unknown type") }, Vb6, Owner("a"));
+
+        FluentActions.Invoking(() => makers.For(Project())!.RefusedProgramType(Project()))
+            .Should().Throw<InvalidOperationException>().WithMessage("unknown type");
+        makers.Makes(Project()).Should().BeTrue();
+    }
+
+    [Theory]
+    [InlineData(VBProjectType.EXE, null)]
+    [InlineData(VBProjectType.OleExe, null)]
+    [InlineData(VBProjectType.OleDll, MakeRefusalReason.NoProgram)]
+    [InlineData(VBProjectType.Control, MakeRefusalReason.NoProgram)]
+    public void The_Basic_maker_answers_whether_the_project_type_makes_a_program(VBProjectType type, MakeRefusalReason? reason)
+    {
+        IProjectMaker maker = new Vb6ProjectMaker();
+        var refusal = maker.RefusedProgramType(new ProjectDefinition(type, "P"));
+        (refusal?.Reason).Should().Be(reason);
     }
 
     [AvaloniaFact]

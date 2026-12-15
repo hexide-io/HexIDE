@@ -99,6 +99,10 @@ internal sealed class AutomationHost : IAsyncDisposable
         return new AutomationHost(listener, endpoint, handler, log, ownProcessId ?? Environment.ProcessId, ownUserId);
     }
 
+    /// <summary>Whether <paramref name="refusal"/>, from <see cref="TryStart"/>, says another process serves the session.</summary>
+    internal static bool IsTaken(AutomationEndpoint endpoint, string? refusal) =>
+        string.Equals(refusal, Taken(endpoint), StringComparison.Ordinal);
+
     private static string Taken(AutomationEndpoint endpoint) =>
         $"Automation for session '{endpoint.Session}' didn't start: another process already serves that session.";
 

@@ -39,6 +39,15 @@ The synchronizer SHALL refuse refresh when managed files, directories or the tra
 - **WHEN** a projection has no local baseline after cloning
 - **THEN** adoption succeeds only if its tracked manifest and entire hierarchy match the current saved archive
 
+#### Scenario: A tracked manifest has older Windows line endings
+- **WHEN** a twinBASIC projection in the shared layout has no local baseline and its tracked manifest differs from the current manifest only by CRLF line endings
+- **THEN** synchronization refuses without writing and explains how to obtain an LF manifest
+
+#### Scenario: Refresh a verified older Windows projection
+- **WHEN** a twinBASIC projection and its tracked CRLF manifest match their local baseline
+- **THEN** synchronization verifies the tree, writes the LF manifest and baseline, and reports a change
+- **AND** a further synchronization of the same saved archive reports no change
+
 ### Requirement: Bounded portable destinations
 The synchronizer SHALL reject unrepresentable or colliding portable paths, active repository-control names, symbolic links and reparse points in managed paths, and unrelated existing destinations. It SHALL bound input and inventory work and SHALL leave unrelated sibling files and repository metadata intact.
 
@@ -102,7 +111,7 @@ The synchronizer SHALL honor the discovered project-local root, session choice a
 #### Scenario: A format supplies its saved contents
 - **WHEN** a compound file with a synchronization format is synchronized
 - **THEN** its ordered entries and format metadata are projected through the shared engine at the same layout
-- **AND** the twinBASIC manifest retains Format 1 and its existing field order and bytes
+- **AND** the twinBASIC manifest retains Format 1 and its existing field order, using LF on every host (#5335)
 - **AND** root `.gitattributes` contains `* -text` and each recovery folder's `.gitignore` contains `*`, each with a trailing LF
 - **AND** `project-state.json` remains exactly `{"kind":"hexide.project-state","version":1}` as UTF-8 without a byte-order mark or trailing newline
 

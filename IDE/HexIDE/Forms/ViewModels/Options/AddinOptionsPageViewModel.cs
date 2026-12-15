@@ -191,7 +191,11 @@ public partial class AddinOptionsPageViewModel : ObservableObject, IDisposable
         OnPropertyChanged(nameof(CanRevokeConsent));
     }
 
+    // Enabling loads code, which is the person's to start; disabling only narrows (#6996).
+    private bool WouldEnable => !IsAddinEnabled;
+
     [RelayCommand]
+    [SecurityGrant(WidensWhen = nameof(WouldEnable))]
     private async Task ToggleEnabled()
     {
         if (IsAddinEnabled && !await MayWithdraw())

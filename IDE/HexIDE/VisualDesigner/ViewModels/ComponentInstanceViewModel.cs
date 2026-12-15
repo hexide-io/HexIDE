@@ -261,8 +261,13 @@ public partial class ComponentInstanceViewModel : ObservableObject
         get => ContainerBounds.X + RelativeLeft;
         set
         {
+            // A layout echo must leave omitted geometry unset (#7085).
+            var left = Left;
+            if (value.Equals(left))
+                return;
+
             if (IsLine)
-                MoveLine(value - Left, 0);
+                MoveLine(value - left, 0);
             else
                 instance.SetProperty(VBProperties.LeftProperty, value - ContainerBounds.X);
         }
@@ -273,8 +278,12 @@ public partial class ComponentInstanceViewModel : ObservableObject
         get => ContainerBounds.Y + RelativeTop;
         set
         {
+            var top = Top;
+            if (value.Equals(top))
+                return;
+
             if (IsLine)
-                MoveLine(0, value - Top);
+                MoveLine(0, value - top);
             else
                 instance.SetProperty(VBProperties.TopProperty, value - ContainerBounds.Y);
         }
@@ -290,6 +299,9 @@ public partial class ComponentInstanceViewModel : ObservableObject
         get => IsLine ? LineBounds.Width : instance.GetPropertyOrDefault(VBProperties.WidthProperty);
         set
         {
+            if (value.Equals(Width))
+                return;
+
             // A Line is moved by its rectangle but not resized by it: its endpoints are #163's to drag.
             if (IsLine)
                 OnPropertyChanged(nameof(Width));
@@ -303,6 +315,9 @@ public partial class ComponentInstanceViewModel : ObservableObject
         get => IsLine ? LineBounds.Height : instance.GetPropertyOrDefault(VBProperties.HeightProperty);
         set
         {
+            if (value.Equals(Height))
+                return;
+
             if (IsLine)
                 OnPropertyChanged(nameof(Height));
             else

@@ -254,3 +254,172 @@ Each position of each base call above, given +Inf (`7FF0000000000000`), -Inf (`F
 ### In HexIDE
 
 On `upstream/main` `b79e59bcb`, each of these cases refused, citing #4883, except `Pmt`'s Null and numeric String rate, which were already measured. The work is briefed on #4883.
+
+### Long schedules, DDB's base, MIRR's negative root, IPmt and PPmt at rate -1, and IRR's guess of 0 (2026-12-14, #4883)
+
+vb6.exe 6.00.9782 with MSVBVM60 6.00.9848 (SP6), `/make` as native code and as p-code, run in the oracle guest on an
+en-GB machine. **The two builds agreed on every row**, so each row gives one answer. These are the domains HexIDE still
+refused after the section above was built.
+
+**The probe.** One Sub Main, each row under `On Error Resume Next`, logging the result's bits or the error. The bits
+come from `RtlMoveMemory`, as above. `MIRRx(f, r, …)` and `IRRx(g, …)` are as above, built here by a Function that
+copies a ParamArray into a `Double` array:
+
+```vb
+Private Declare Sub CopyMemory Lib "kernel32" Alias "RtlMoveMemory" (Dest As Any, Src As Any, ByVal n As Long)
+Public Function Bits(ByVal d As Double) As String
+    Dim l(1) As Long
+    CopyMemory l(0), d, 8
+    Bits = Right$("0000000" & Hex$(l(1)), 8) & Right$("0000000" & Hex$(l(0)), 8)
+End Function
+Function DA(ParamArray p() As Variant) As Double()
+    Dim r() As Double, i As Long
+    ReDim r(0 To UBound(p))
+    For i = 0 To UBound(p)
+        r(i) = p(i)
+    Next
+    DA = r
+End Function
+```
+
+**Cross-checks.** Three rows from the section above came back with the same bits:
+- `Pmt(0.001, 20000, 1000)` gives -1.0000000020818547, `BFF00000008F1060`;
+- `IPmt(-1, 2, 10, 1000)` gives -0, `8000000000000000`;
+- `MIRRx(-2, 0.1, -100, 50, 60)` gives 0.0723805294763609, `3FB28787C6F7D7A2`.
+
+#### More than 20,000 periods
+
+| Expression | vb6.exe, native and p-code |
+|---|---|
+| `Pmt(0.0001, 20001, 1000)` | -0.11565176424480433, `BFBD9B5AA127F894` |
+| `Pmt(0.0001, 50000, 1000)` | -0.10067853624270214, `BFB9C6118C925185` |
+| `Pmt(0.00001, 100000, 1000)` | -0.015819813102254807, `BF903311AF9CB069` |
+| `Pmt(0.0001, -25000, 1000)` | 0.008943766772026348, `3F82511C0E4FAD3E` |
+| `Pmt(0.0001, 25000.5, 1000)` | -0.10894327962691976, `BFBBE3B4EF1DD9B9` |
+| `FV(0.0001, 25000, -100)` | 11180971.345627282, `416553756B0F60F2` |
+| `PV(0.0001, 25000, -100)` | 917904.7407940107, `412C03217B495A42` |
+| `Pmt(0.0000001, 10000000, 1000)` | -0.00015819767523654545, `BF24BC3BAED1C5EA` |
+| `Pmt(-0.0001, 25000, 1000)` | -0.008941331211826399, `BF824FD5291998C7` |
+| `Pmt(0.1, 20001, 1000)` | **6** |
+| `IPmt(0.0001, 2, 25000, 1000)` | -0.0999991056233228, `BFB9998A98480B37` |
+| `PPmt(0.0001, 2, 25000, 1000)` | -0.008944661148703558, `BF82519418DC2059` |
+| `IPmt(0.0001, 24000, 25000, 1000)` | -0.010376733987832655, `BF854065A8EFAEF4` |
+| `PPmt(0.0001, 24000, 25000, 1000)` | -0.09856703278419371, `BFB93BB066459964` |
+| `Pmt(-1.5, 20001, 1000)` | 0.0, `0000000000000000` |
+| `Pmt(-2, 20002, 1000)` | **11** |
+| `FV(-2, 20001, -100)` | 100.0, `4059000000000000` |
+| `Rate(25000, -0.05, 100)` | **6** |
+| `Rate(20001, -1, 100)` | **6** |
+| `Pmt(0.0001, 20000.5, 1000)` | -0.1156526693063355, `BFBD9B69D05DA5FC` |
+| `PV(0.0001, -25000, -100)` | -11180971.345627282, `C16553756B0F60F2` |
+| `FV(0.0001, 25000, -100, 0, 1)` | 11182089.442761844, `416554012E2B1AE3` |
+| `Pmt(0.0001, 25000, 1000, 500, 1)` | -0.11340430972706682, `BFBD08109980D227` |
+
+#### DDB with a factor at or above the life, or a long life
+
+DDB's depreciation rate is `factor / life`. In D1 to D6 and D10 to D12 it's 1 or more, so the book value's base,
+`1 - rate`, is zero or negative.
+
+| Expression | vb6.exe, native and p-code |
+|---|---|
+| `DDB(1000, 100, 2, 1)` | 900.0, `408C200000000000` |
+| `DDB(1000, 100, 2, 2)` | 0.0, `0000000000000000` |
+| `DDB(1000, 100, 3, 2, 4)` | 0.0, `0000000000000000` |
+| `DDB(1000, 100, 3, 3, 4)` | 11.111111111111093, `402638E38E38E384` |
+| `DDB(1000, 100, 3, 1.5, 4)` | **6** |
+| `DDB(1000, 100, 1, 1)` | 900.0, `408C200000000000` |
+| `DDB(1000, 100, 20002, 15000)` | 0.022314689442230383, `3F96D9A9757FC546` |
+| `DDB(1000, 100, 30000, 30000)` | 0.009022352209092498, `3F827A4F9D5E4D2C` |
+| `DDB(1000, 100, 20002, 10002)` | 0.036782426584565084, `3FA2D5256E7F17BE` |
+| `DDB(1000, 100, 5, 1, 5)` | 900.0, `408C200000000000` |
+| `DDB(1000, 100, 5, 2, 5)` | 0.0, `0000000000000000` |
+| `DDB(1000, 100, 4, 2, 6)` | 0.0, `0000000000000000` |
+| `DDB(1000, 100, 20002, 10001)` | 0.03678610482722354, `3FA2D5A0DA5C3CFE` |
+| `DDB(1000, 0, 25000, 20000, 1)` | 0.01797358993236664, `3F9267AB33CE0F20` |
+
+#### MIRR whose root is of a negative number
+
+Each row's ratio under the root is negative. That's reasoned from MIRR's definition, not measured: the reinvestment
+rate is below -1, so the compounded positive flows change sign. M4, M5 and M6 take an odd root (3 periods), where a
+real root exists. M1, M2, M3 and M7 take an even one.
+
+| Expression | vb6.exe, native and p-code |
+|---|---|
+| `MIRRx(0.1, -3, -100, 50, 60)` | **5** |
+| `MIRRx(0.1, -3, -100, 50, 60, 70, 80)` | **5** |
+| `MIRRx(0.1, -2.5, -100, 50, 60)` | **5** |
+| `MIRRx(0.1, -2, 50, -100, 60, 70)` | **5** |
+| `MIRRx(0.1, -3, -100, -50, 60, 70)` | **5** |
+| `MIRRx(0.1, -2.5, -100, -50, 60, 70)` | **5** |
+| `MIRRx(-3, -3, -100, 50, 60)` | **5** |
+
+#### IPmt and PPmt at a rate of -1
+
+The section above measured period 2 of 10. Here the other periods, with a `Type` of 1 and a future value.
+
+| Expression | vb6.exe, native and p-code |
+|---|---|
+| `IPmt(-1, 1, 10, 1000)` | 1000.0, `408F400000000000` |
+| `IPmt(-1, 3, 10, 1000)` | -0, `8000000000000000` |
+| `IPmt(-1, 10, 10, 1000)` | -0, `8000000000000000` |
+| `IPmt(-1, 1, 10, 1000, 0, 1)` | 0.0, `0000000000000000` |
+| `IPmt(-1, 3, 10, 1000, 500, 1)` | **11** |
+| `IPmt(-1, 1.5, 10, 1000)` | -0, `8000000000000000` |
+| `IPmt(-1, 3, 9, 1000, 100)` | -100.0, `C059000000000000` |
+| `IPmt(-1, 2, 10, 1000, 0, 1)` | **6** |
+| `PPmt(-1, 1, 10, 1000)` | -1000.0, `C08F400000000000` |
+| `PPmt(-1, 3, 10, 1000)` | 0.0, `0000000000000000` |
+| `PPmt(-1, 10, 10, 1000)` | 0.0, `0000000000000000` |
+| `PPmt(-1, 1, 10, 1000, 0, 1)` | **6** |
+| `PPmt(-1, 3, 10, 1000, 500, 1)` | **11** |
+| `PPmt(-1, 1.5, 10, 1000)` | 0.0, `0000000000000000` |
+| `PPmt(-1, 3, 9, 1000, 100)` | 0.0, `0000000000000000` |
+| `PPmt(-1, 2, 10, 1000, 0, 1)` | **6** |
+
+#### IRR with a guess of 0
+
+| Expression | vb6.exe, native and p-code |
+|---|---|
+| `IRRx(0, -100, 110)` | 0.09999999999999985, `3FB999999999998F` |
+| `IRRx(0, -100, 50, 60)` | 0.06394102980259657, `3FB05E7077DFED3B` |
+| `IRRx(0, -100, 100)` | 0.0, `0000000000000000` |
+| `IRRx(0, -100, 90)` | -0.099999999999974, `BFB9999999999248` |
+| `IRRx(0, 100, -110)` | 0.09999999999999992, `3FB9999999999994` |
+| `IRRx(0, -100, 0, 0, 100)` | 0.0, `0000000000000000` |
+
+#### What the rows suggest, and what resisted
+
+- **The 20,000-period limit was ours, not VB6's.** Every long schedule whose power stays in Double range gives a value:
+  - 50,000 periods (P2);
+  - 100,000 (P3);
+  - 10,000,000 at a rate of 1E-07 (P8);
+  - fractional (P5, P20);
+  - negative (P4, P21).
+  - `Pmt(0.1, 20001, 1000)` is 6, as 20,000 periods was.
+- **A base of -1 or -0.5, raised far, isn't an error.**
+  - `Pmt(-1.5, 20001, 1000)` is +0.0.
+  - `FV(-2, 20001, -100)` is 100.0.
+  - `Pmt(-2, 20002, 1000)` is 11, as `Pmt(-2, 2, 1000)` was.
+- **Rate over more than 20,000 periods raised 6 in both rows** (P18, P19). That's two rows, not a rule.
+- **DDB with a rate of 1 or more doesn't raise for the integral periods measured.**
+  - Period 1 gives the whole depreciable amount, 900, at a rate of exactly 1 (D1, D10) and of 2 (D6).
+  - Period 2 gives 0 (D2, D3, D11, D12).
+  - D4, period 3 at a rate of 4/3, gives 11.111111111111093: a negative base squared, so the book value is positive
+    again.
+  - A fractional period with a negative base is 6 (D5).
+- **Every negative root in MIRR is 5**, odd roots included. The obvious guess was that an odd root would return a value.
+- **At a rate of -1, IPmt and PPmt follow no single error.**
+  - A `Type` of 1 with a future value is 11 (I5, J5).
+  - PPmt of period 1 with a `Type` of 1 is 6 (J4), and IPmt of the same row is +0.0 (I4).
+  - Period 2 with a `Type` of 1 is 6 for both (I8, J8). HexIDE already gave 6 there.
+  - No rule here.
+- **A guess of 0 doesn't stop IRR**: all 6 rows converge, to 0.0 where 0 is the root (G3, G6).
+
+#### In HexIDE (12-14)
+
+On `upstream/main` `01e6fc9a1`, every row above refused, citing #4883, except three:
+- D13, `period - 1` exactly 10,000, inside the range HexIDE already builds, showed the same value as vb6.exe to 15
+  digits;
+- I8 and J8 already raised 6.
+
+The work is briefed on #4883.

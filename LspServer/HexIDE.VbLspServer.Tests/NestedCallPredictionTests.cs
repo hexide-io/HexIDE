@@ -1,4 +1,5 @@
 using Antlr4.Runtime;
+using Antlr4.Runtime.Atn;
 using HexIDE.VbLspServer;
 
 namespace HexIDE.VbLspServer.Tests;
@@ -10,8 +11,8 @@ public sealed class NestedCallPredictionCollection;
 
 /// <summary>
 /// Calls nested in each other's arguments parse in about linear time (#6207). In pure SLL each level multiplied the
-/// time by about 15, so a call twelve deep would have taken hours. With the argument-list decisions predicted in LL
-/// it takes under a second, and the timeout fails the old behaviour in a minute rather than a day.
+/// time by about 15, so a call twelve deep would have taken hours. With SLL's conflict-check merges cached it
+/// takes under a second, and the timeout fails the old behaviour in a minute rather than a day.
 /// </summary>
 /// <remarks>
 /// <para>Timed on purpose. ANTLR's lookahead counts (<c>DecisionInfo.SLL_TotalLook</c>, <c>SLL_ATNTransitions</c>) grew only
@@ -55,19 +56,24 @@ public class NestedCallPredictionTests
         report.Prediction.Should().Be(ParsePrediction.Sll);
     }
 
-    // Only the decisions that look ahead across an argument list are predicted in LL. #2038's decisions,
-    // implicitCallStmt_InStmt and valueStmt's operator loop, cost seconds in LL and must stay SLL.
+    // #6960: while argument lists were predicted in LL, each one needed a full-context prediction, which ANTLR never
+    // caches, so 40 lines like these took 1 to 2.6 s to parse with the prediction cache warm. SLL makes none.
     [Fact]
-    public void Only_the_argument_list_decisions_are_predicted_in_LL()
+    public void An_SLL_parse_of_calls_with_arguments_makes_no_full_context_prediction()
     {
-        var atn = VisualBasic6Parser._ATN;
-        var inLl = ArgumentListPrediction.Decisions(atn, VisualBasic6Parser.RULE_valueStmt, VisualBasic6Parser.RULE_argsCall,
-            VisualBasic6Parser.RULE_iCS_S_ProcedureOrArrayCall);
+        const string line = "    MsgBox \"Item \" & CStr(i) & \" of \" & Format$(Total(i, j), \"0.00\") & vbCrLf"
+            + " & Trim$(Mid$(s, 1, Len(s) - 1)) & \" done\", vbOKOnly + vbInformation, \"T\"\n";
+        var source = "Sub Main()\n" + string.Concat(Enumerable.Repeat(line, 40)) + "End Sub\n";
+        var parser = new VisualBasic6Parser(new CommonTokenStream(new VisualBasic6Lexer(new AntlrInputStream(source))));
+        parser.Profile = true;   // first: the cache keeps a profiling simulator profiling
+        parser.CacheSllConflictMerges();
+        parser.RemoveErrorListeners();
+        parser.Interpreter.PredictionMode = PredictionMode.SLL;
+        parser.ErrorHandler = new BailErrorStrategy();
 
-        var rules = Enumerable.Range(0, inLl.Length).Where(d => inLl[d])
-            .Select(d => VisualBasic6Parser.ruleNames[atn.decisionToState[d].ruleIndex]).ToList();
-        rules.Distinct().Should().BeEquivalentTo(["valueStmt", "argsCall", "iCS_S_ProcedureOrArrayCall"]);
-        rules.Count(r => r == "valueStmt").Should().Be(1, "only valueStmt's start decision, not its operator loop");
+        parser.startRule();
+
+        parser.ParseInfo.getDecisionInfo().Sum(d => d.LL_Fallback).Should().Be(0);
     }
 
     private static string Nest(string level, int depth)

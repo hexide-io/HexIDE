@@ -2,6 +2,7 @@
   "name": "Portuguese (Brazil)",
   "direction": "ltr",
   "strings": {
+    "Str.Vb6Toolchain.RunNotAProgram": "O projeto {0} gera uma biblioteca ou um componente e não produz um programa executável. Para compilá-lo, escolha “{1}”.",
     "Str.ProjectType.ActiveXControl": "Controle ActiveX",
     "Str.PropDesc.Left": "A distância entre o interior esquerdo do contêiner e a margem esquerda do controle.",
     "Str.PropDesc.Top": "A distância entre o interior superior do contêiner e a margem superior do controle.",
@@ -64,6 +65,7 @@
     "Str.ProjectLoad.UnknownControl": "A classe {0} do controle {1} não é uma classe de controle suportada — preservada como desconhecida.",
     "Str.ProjectLoad.MissingRecord": "A propriedade '{0}' em '{1}' refere um registro que o arquivo associado não contém, pelo que o formulário não pode ser salvo.",
     "Str.MakeProject.NoStartup": "Não foi encontrado nenhum projeto de inicialização.",
+    "Str.MakeProject.ProgramIsArchive": "Não é possível criar {0}: o projeto de um programa é salvo ao lado do programa em um arquivo com a extensão .dll, e o nome deste programa termina em .dll. Escolha um nome com outra extensão, como .exe.",
     "Str.PropDesc.Index": "Índice do elemento da matriz de controles, ou vazio para um controle simples.",
     "Str.Standalone.WaylandUnavailableEnvironment": "HEXIDE_PLATFORM=wayland exigia Wayland nativo, mas não foi possível acessar nenhuma tela Wayland: {0}. Defina HEXIDE_PLATFORM como x11 ou auto, ou remova a variável."
   }

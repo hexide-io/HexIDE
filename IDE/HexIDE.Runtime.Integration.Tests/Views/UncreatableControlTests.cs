@@ -240,9 +240,9 @@ public class UncreatableControlTests
         }
     }
 
-    // An MDI child can't run whatever its size (#5313), so its refusal stays #5313's. The reader still records the reason.
+    // A startup MDI child without an MDI parent still refuses under #5313. The reader still records the size reason.
     [AvaloniaFact]
-    public void A_made_program_refuses_an_mdi_child_with_an_unknown_client_size_as_an_mdi_child()
+    public void A_made_program_without_an_MDI_parent_refuses_a_startup_MDI_child()
     {
         var project = OuterLineProject(Titled + ClientPosition + "MDIChild = -1\r\n");
         project.StartupForm!.OuterSizeUnmeasuredReason.Should().Be("an MDIChild line set to true");
@@ -670,6 +670,62 @@ public class UncreatableControlTests
           + "HexIDE cannot create TreeView1 (ComctlLib.TreeView), which isn't implemented yet (#1086).\n"
           + "HexIDE cannot create Container1 (ThirdParty.Container).\n"
           + "HexIDE cannot create Slider1, inside Container1 (ThirdParty.Container), which isn't implemented yet (#1091).");
+    }
+
+    // SHDocVwCtl.WebBrowser is the type VB6 saved (serialization--file-format-fidelity.md, #160).
+    private const string WebBrowser =
+        "   Begin SHDocVwCtl.WebBrowser brwWebBrowser\r\n"
+      + "      Height = 375\r\n"
+      + "      Width = 1215\r\n"
+      + "   End\r\n";
+
+    private const string UnknownControl =
+        "   Begin ThirdParty.Widget Widget1\r\n"
+      + "      Height = 375\r\n"
+      + "      Width = 1215\r\n"
+      + "   End\r\n";
+
+    [AvaloniaTheory]
+    [InlineData("SHDocVwCtl.WebBrowser")]
+    [InlineData("shdocvwctl.webbrowser")]
+    public void A_WebBrowser_refusal_names_the_reason_and_the_decision(string typeName)
+    {
+        var browser = WebBrowser.Replace("SHDocVwCtl.WebBrowser", typeName);
+
+        Action act = () => _ = VBLoader.RunForm(Project(Form("Form1", browser)).StartupForm!, CancellationToken.None, out _);
+
+        act.Should().Throw<NotImplementedException>().Which.Message.Should().Be(
+            $"brwWebBrowser ({typeName}) is Internet Explorer's web browser control, which HexIDE doesn't include (#1081).");
+    }
+
+    [AvaloniaFact]
+    public void A_nested_WebBrowser_refusal_also_names_its_container()
+    {
+        var container = Container1.Replace("VB.TextBox Text2", "SHDocVwCtl.WebBrowser brwWebBrowser");
+
+        Action act = () => _ = VBLoader.RunForm(Project(Form("Form1", container)).StartupForm!, CancellationToken.None, out _);
+
+        act.Should().Throw<NotImplementedException>().Which.Message.ReplaceLineEndings("\n").Should().Be(
+            "HexIDE cannot create Container1 (ThirdParty.Container).\n"
+          + "brwWebBrowser, inside Container1 (ThirdParty.Container), is Internet Explorer's web browser control, which HexIDE doesn't include (#1081).");
+    }
+
+    [AvaloniaFact]
+    public void A_form_with_a_WebBrowser_and_an_unknown_control_reports_both()
+    {
+        Action act = () => _ = VBLoader.RunForm(Project(Form("Form1", WebBrowser + UnknownControl)).StartupForm!, CancellationToken.None, out _);
+
+        act.Should().Throw<NotImplementedException>().Which.Message.ReplaceLineEndings("\n").Should().Be(
+            "brwWebBrowser (SHDocVwCtl.WebBrowser) is Internet Explorer's web browser control, which HexIDE doesn't include (#1081).\n"
+          + "HexIDE cannot create Widget1 (ThirdParty.Widget).");
+    }
+
+    [AvaloniaFact]
+    public void An_unknown_control_uses_the_generic_refusal()
+    {
+        Action act = () => _ = VBLoader.RunForm(Project(Form("Form1", UnknownControl)).StartupForm!, CancellationToken.None, out _);
+
+        act.Should().Throw<NotImplementedException>().Which.Message.Should().Be("HexIDE cannot create Widget1 (ThirdParty.Widget).");
     }
 
     // An unsupported container still prevents the runtime from creating its children (#164).

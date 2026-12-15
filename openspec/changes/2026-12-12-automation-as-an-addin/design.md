@@ -226,17 +226,22 @@ them. The prototype is in [measurement/](measurement/). Both transports used `Mo
 - **Not closed, and stated plainly:** any process running as the same user can connect, as any local process can reach
   today's loopback port.
 
-### 3. Consent and lifecycle (Proposed; the policy choices are Jen's)
+### 3. Consent and lifecycle (Decided by Jen 12-13: both opt-ins, the setting off by default; Debug switches to the pipe; unsigned refused)
 
 - **Installing doesn't start anything.** The add-in loads, as a first-party add-in does without a prompt, but its server
   starts only in a launch that opts in.
 - **Opting in:** `--automation` on the command line, or a setting, "Start automation when HexIDE starts", off by default.
-  Both are proposed (card `q-3658-optin`). `--session <name>` keeps its meaning and selects the pipe name.
+  Both, decided by Jen on 12-13 (card `q-3658-optin`). `--session <name>` keeps its meaning and selects the pipe name.
+  The log, and the status bar's indicator, say which of the two turned automation on.
 - **What the setting can't promise.** It's a file under the user's profile, and any process running as the user can change
   it. So "no other code can turn automation on" holds only for the host API. The setting is read once, at startup. Changed
   behind the IDE's back, it takes effect at the next launch, and the indicator then shows the server running. That is the
   real difference between the card's options: a launch flag can't be flipped by other code for a later launch.
-- **Indicator and Stop.** `AutomationServerStatus` and its section leave `#if DEBUG`. Stop is a core command. It closes the
+- **Indicator and Stop.** A core status-bar section shows the pipe in every build: the session while it listens, and
+  "Automation off" with the reason once stopped or when it didn't start. The Debug HTTP server's `AutomationServerStatus`
+  and section stay Debug-only, since they describe that server, and go with it (4.3). Stop is a core command, in the
+  section's context menu and, for the keyboard, as Tools → Stop Automation, which shows in an opted-in launch and is
+  enabled while the pipe listens (#6942). Both run the same Stop. It closes the
   host's listener and every stream the host handed over, and revokes the grant. Because the host owns those (§2), Stop works
   whatever the add-in does. It stays stopped until the next opted-in launch.
 - **Without the add-in,** `--automation` still claims the name and listens. It answers the bridge's preamble with "the
@@ -313,5 +318,7 @@ add-in changes nothing there.
 
 ## Open questions
 
-1. Jen's three policy questions: cards `q-3658-optin`, `q-3658-debug-transport` and `q-3658-unsigned`.
+1. Jen's three policy questions, answered on 12-13: `q-3658-optin`, both, with the setting off by default;
+   `q-3658-debug-transport`, Debug switches to the pipe and bridge with the add-in; `q-3658-unsigned`, no, the grant is for
+   signed or compiled-in packages only.
 2. The phase 2 measurements in §2: macOS `$TMPDIR`, and an interactive second Windows user. Both are recorded.

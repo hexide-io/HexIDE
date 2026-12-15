@@ -158,7 +158,10 @@ public sealed class ArchiveProjectService
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
         {
-            message = string.Format(localization.GetString("Str.Archive.FolderErrorFormat"), ex.Message);
+            var reason = ex is CompoundFolderManifestLineEndingsException
+                ? localization.GetString("Str.Archive.FolderManifestCrlf")
+                : ex.Message;
+            message = string.Format(localization.GetString("Str.Archive.FolderErrorFormat"), reason);
             icon = MessageBoxIcon.Warning;
         }
         finally { gate.Release(); }

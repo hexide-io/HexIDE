@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Linq;
 using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Input;
@@ -26,7 +27,7 @@ public static class AttachedEvents
             if (e is FocusChangedEventArgs moved
                 && OwnsTheFocus(control, moved.NewFocusedElement) && !OwnsTheFocus(control, moved.OldFocusedElement))
             {
-                if (control.FindLogicalAncestorOfType<VBFormRuntime>() is { Context.Program: not null } form)
+                if (control.GetLogicalAncestors().OfType<IRuntimeFormView>().FirstOrDefault() is { Context.Program: not null } form)
                     form.ControlFocused(control);
                 else
                     control.ExecuteSub(ComponentBaseClass.GotFocusEvent);
@@ -37,11 +38,12 @@ public static class AttachedEvents
             if (e is FocusChangedEventArgs moved
                 && OwnsTheFocus(control, moved.OldFocusedElement) && !OwnsTheFocus(control, moved.NewFocusedElement))
             {
-                if (control.FindLogicalAncestorOfType<VBFormRuntime>() is { Context.Program: not null } form)
+                if (control.GetLogicalAncestors().OfType<IRuntimeFormView>().FirstOrDefault()
+                    is { Context: { Program: not null, Window: { } controlRoot } } form)
                 {
                     // Leaving the window belongs to the activation switch; hiding or disabling a control does not.
-                    if (VBFormRuntime.FindControl(form, moved.NewFocusedElement as ILogical) is not null
-                        || form.IsEffectivelyVisible && form.IsEffectivelyEnabled
+                    if (VBFormRuntime.FindControl(controlRoot, moved.NewFocusedElement as ILogical) is not null
+                        || controlRoot.IsEffectivelyVisible && controlRoot.IsEffectivelyEnabled
                         && (!control.IsEffectivelyVisible || !control.IsEffectivelyEnabled))
                         form.BlurControl();
                 }

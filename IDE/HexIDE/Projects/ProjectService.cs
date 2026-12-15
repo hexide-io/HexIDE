@@ -665,6 +665,7 @@ public partial class ProjectService : IProjectService
             var copy = references.ToArray();
             Post(project =>
             {
+                project.ReferencesRead = true;
                 project.SetReferences(copy.Select(ContributedProjects.ToVbReference));
                 return Task.CompletedTask;
             });
@@ -2033,7 +2034,7 @@ public partial class ProjectService : IProjectService
             RecordRead(companionPath, companion);
         }
 
-        var fresh = reader.ReadForm(project, source, companion, errorSink);
+        var fresh = reader.ReadForm(project, source, companion, sourceEncoding, byteForByte, errorSink);
         if (fresh is null)
             return false;
 
@@ -2074,7 +2075,7 @@ public partial class ProjectService : IProjectService
             var companion = await ReadCompanion(path, reader, ChosenFilesDirectory(module.Owner));
             if (companion is { } readCompanion)
                 RecordRead(readCompanion.Path, readCompanion.Bytes);
-            var fresh = reader.ReadDesignerPart(module, source, companion?.Bytes, errorSink);
+            var fresh = reader.ReadDesignerPart(module, source, companion?.Bytes, sourceEncoding, byteForByte, errorSink);
             if (fresh != null)
             {
                 // StripHeader above is a no-op for these kinds, so Code still holds the whole file.
@@ -2173,18 +2174,26 @@ public partial class ProjectService : IProjectService
             string? exePath = null;
             // Where the program goes with no picker is the type's to say, so its maker's (#5621). One withdrawn since the
             // dialog opened reaches Make, which refuses it.
-            if (useDefault && contributed.Makers.For(project) is { } maker)
+            if (contributed.Makers.For(project) is { } maker)
             {
-                (string Field, string Value)? refused;
+                (string Field, string Value)? refused = null;
                 try
                 {
-                    refused = maker.RefusedProgramName(project);
-                    exePath = refused is null ? maker.ProgramPath(project) : null;
+                    if (maker.RefusedProgramType(project)?.Reason == MakeRefusalReason.NoProgram)
+                    {
+                        await ReportProjectMakesNoProgram(project, MakeOutcomes.Begin());
+                        continue;
+                    }
+                    if (useDefault)
+                    {
+                        refused = maker.RefusedProgramName(project);
+                        exePath = refused is null ? maker.ProgramPath(project) : null;
+                    }
                 }
                 catch (Exception e)
                 {
                     // A maker that throws is a failed Make, and ends the group as one does.
-                    Log.Warning(e, "The maker for {Type} projects threw while naming {Project}'s program", project.ContributedBy, project.Name);
+                    Log.Warning(e, "The maker for {Type} projects threw while preparing to make {Project}", project.ContributedBy, project.Name);
                     MakeOutcomes.Begin().NotMade($"Make failed: {e.Message}", true);
                     await windowManager.MessageBox(string.Format(localization.GetString("Str.MakeProject.Failed"), e.Message),
                         icon: MessageBoxIcon.Error);
@@ -2249,6 +2258,19 @@ public partial class ProjectService : IProjectService
         }
     }
 
+    private Task ReportProjectMakesNoProgram(ProjectDefinition project, MakeOutcomes.Make make)
+    {
+        make.NotMade($"{project.Name} builds a library or component and produces no runnable program, so nothing was written", true);
+        if (contributed.Makers.InstalledToolchainFor(project) is null)
+            return windowManager.MessageBox(
+                string.Format(localization.GetString("Str.MakeProject.NoProgramWithoutToolchain"), project.Name),
+                icon: MessageBoxIcon.Information);
+
+        var caption = string.Format(localization.GetString("Str.Menu.File.MakeWithVb6Format"), project.Name);
+        return windowManager.MessageBox(string.Format(localization.GetString("Str.MakeProject.NoProgram"), project.Name, caption),
+            icon: MessageBoxIcon.Information);
+    }
+
     private async Task MakeProjectInternal(ProjectDefinition projectDefinition, MakeOutcomes.Make make, string? exePath, string? startIn)
     {
         // Make writes the project's own file into the package, which for a project an add-in read would be a .vbp
@@ -2268,6 +2290,12 @@ public partial class ProjectService : IProjectService
             var type = projectDefinition.ContributedBy ?? Vb6ProjectType.Id;
             Serilog.Log.Warning("{Project} was not made: nothing loaded makes {Type} projects", projectDefinition.Name, type);
             make.NotMade($"nothing loaded makes {type} projects, so {projectDefinition.Name} wasn't made", false);
+            throw new OperationCanceledException();
+        }
+
+        if (maker.RefusedProgramType(projectDefinition)?.Reason == MakeRefusalReason.NoProgram)
+        {
+            await ReportProjectMakesNoProgram(projectDefinition, make);
             throw new OperationCanceledException();
         }
 
@@ -2349,6 +2377,9 @@ public partial class ProjectService : IProjectService
                     $"the standalone runner, {unavailable.Runner}, isn't in {unavailable.Folder}, so nothing was written to {exePath}, "
                     + "which the save dialog gave",
                     string.Format(localization.GetString("Str.MakeProject.RuntimeNotFound"), unavailable.Folder, unavailable.Runner)),
+                MakeRefusalReason.ProgramIsArchive => (
+                    $"{exePath} would be its own archive, so nothing was written",
+                    string.Format(localization.GetString("Str.MakeProject.ProgramIsArchive"), exePath)),
                 _ => (HexIDE.IDE.Distribution.DisplayName + " has no standalone runner for this platform, so nothing was written",
                     localization.GetString("Str.MakeProject.UnsupportedPlatform")),
             };
@@ -2785,7 +2816,7 @@ public partial class ProjectService : IProjectService
         // Form text before companion: the .frm's cited offsets partition the .frx.
         var reader = FormFormatOf(project);
         var companion = await ReadCompanion(absolutePath, reader, ChosenFilesDirectory(project));
-        var form = reader.ReadForm(project, source, companion?.Bytes, new DeserializeErrorSink(localization));
+        var form = reader.ReadForm(project, source, companion?.Bytes, sourceEncoding, byteForByte, new DeserializeErrorSink(localization));
         if (form == null)
             return Adopted<FormDefinition>.Unreadable();
 
@@ -2840,7 +2871,7 @@ public partial class ProjectService : IProjectService
             var companion = await ReadCompanion(absolutePath, reader, ChosenFilesDirectory(project));
             if (companion is { } readCompanion)
                 RecordRead(readCompanion.Path, readCompanion.Bytes);
-            var formPart = reader.ReadDesignerPart(project, source, companion?.Bytes, new DeserializeErrorSink(localization));
+            var formPart = reader.ReadDesignerPart(project, source, companion?.Bytes, sourceEncoding, byteForByte, new DeserializeErrorSink(localization));
             if (formPart != null)
             {
                 formPart.AbsolutePath = absolutePath;

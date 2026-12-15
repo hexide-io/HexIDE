@@ -2,6 +2,7 @@ using System;
 using System.IO;
 using System.Linq;
 using System.Security.Cryptography;
+using System.Threading;
 using System.Threading.Tasks;
 using Avalonia.Headless.XUnit;
 using HexIDE.IDE;
@@ -122,14 +123,29 @@ public sealed class MDIFormFileTests : IDisposable
         File.ReadAllBytes(Path.Join(directory, "Copy.frx")).Should().Equal(companion);
     }
 
+    // #7122: the open renders each form for its baseline, and that render threw, so the project never opened.
+    [Fact]
+    public async Task A_project_opens_when_its_MDI_forms_companion_is_missing()
+    {
+        var path = Path.Join(directory, "MDIForm1.frm");
+        File.WriteAllText(path, File.ReadAllText(path).Replace("   LinkTopic",
+            "   Icon            =   \"MDIForm1.frx\":0000\r\n   LinkTopic"));
+        File.Exists(Path.Join(directory, "MDIForm1.frx")).Should().BeFalse();
+
+        await Open();
+
+        var mdi = project.Forms.Single(form => form.Name == "MDIForm1");
+        mdi.CanSaveFaithfully.Should().BeFalse();
+    }
+
     [AvaloniaFact]
-    public async Task A_startup_MDI_form_with_a_menu_is_refused_before_its_code_runs()
+    public async Task A_startup_MDI_form_with_an_unsupported_control_is_refused_before_its_code_runs()
     {
         await Open();
         var mdi = project.StartupForm!;
         mdi.UpdateCode("Private Sub MDIForm_Initialize()\r\nError 5\r\nEnd Sub\r\n");
         mdi.UpdateComponents([.. mdi.Components, new HexIDE.Runtime.Components.ComponentInstance(
-            HexIDE.Runtime.Components.MenuComponentClass.Instance, "mnuFile")]);
+            HexIDE.Runtime.Components.LabelComponentClass.Instance, "Label1")]);
         var localization = Substitute.For<ILocalizationService>();
         localization.GetString("Str.ProjectRunner.NotImplementedYet").Returns("Localized refusal ({0})");
         localization.GetString("Str.ProjectRunner.StartupFormFailedToLoad").Returns("{0}: {1}");
@@ -140,33 +156,32 @@ public sealed class MDIFormFileTests : IDisposable
         try
         {
             start.Run.Should().BeNull();
-            start.Failure!.Text.Should().Contain("Localized refusal (MDIForm (Control, Menu) (#5313))");
+            start.Failure!.Text.Should().Contain("Localized refusal (MDIForm (Label) (#5313))");
         }
         finally { start.Run?.End(); }
     }
 
-    [Theory]
+    [AvaloniaTheory]
     [InlineData("Load Form1")]
     [InlineData("Form1.Show")]
-    public async Task A_run_refuses_the_MDI_child_statement_after_prior_code(string statement)
+    public async Task A_run_shows_the_saved_child_in_the_MDI_workspace(string statement)
     {
         await Open();
         project.StartsAtSubMain = true;
-        project.Forms.Single(form => form.Name == "Form1")
-            .UpdateCode("Private Sub Form_Initialize()\r\nError 5\r\nEnd Sub\r\n");
         var module = new ModuleDefinition(project, "Module1", ModuleKind.StandardModule);
-        module.UpdateCode($"Public marker As Integer\r\nSub Main()\r\nmarker = 1\r\n{statement}\r\nmarker = 2\r\nEnd Sub\r\n");
+        module.UpdateCode($"""
+            Sub Main()
+                {statement}
+                If Not Form1.Visible Or Not MDIForm1.Visible Then Error 5
+                If Forms.Count <> 2 Then Error 5
+                If Form1.Width <> 3720 Or Form1.Height <> 2175 Then Error 5
+                Unload MDIForm1
+            End Sub
+            """.ReplaceLineEndings("\r\n"));
         project.AddModule(module);
-        var program = new VBProgram(project, new VBWindowContext(Substitute.For<IBasicStandardLibrary>()), null,
-            _ => throw new InvalidOperationException("No MDI window may be created"));
-        try
-        {
-            var run = () => program.RunMainAsync();
-            await run.Should().ThrowAsync<NotImplementedException>().WithMessage("*MDI child*#5313*");
-            program.ExecutionContext.TryGetVariable(program.Interpreter.PrimaryModule.ModuleEnv, "marker", out var value).Should().BeTrue();
-            value.Value.Should().Be((short)1);
-        }
-        finally { program.Abandon(); }
+        using var cancel = new CancellationTokenSource(TimeSpan.FromSeconds(10));
+        await VBLoader.RunMadeProgram(project, cancel.Token, out _);
+        cancel.IsCancellationRequested.Should().BeFalse();
     }
 
     [Fact]

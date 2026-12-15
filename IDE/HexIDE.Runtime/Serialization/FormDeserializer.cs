@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.Globalization;
 using System.Linq;
+using System.Text;
 using HexIDE.IDE;
 using HexIDE.Language;
 using HexIDE.Runtime.AvaloniaInterop;
@@ -26,6 +27,9 @@ public class FormDeserializer
 
     internal static readonly PropertyClass<IReadOnlyDictionary<PropertyClass, LoadedPosition>?> LoadedPositionsProperty =
         new("(LoadedPositions)", "Control position lines and their whole twips at load.", PropertyCategory.Internal);
+
+    internal static readonly PropertyClass<bool> SavedOuterPositionProperty =
+        new("(SavedOuterPosition)", "The form file had a Left or Top line.", PropertyCategory.Internal);
 
     internal static readonly PropertyClass<IReadOnlyDictionary<string, string>?> UnreadableCompanionPropertiesProperty =
         new("(UnreadableCompanionProperties)", "Properties whose companion record could not be read.", PropertyCategory.Internal);
@@ -354,6 +358,23 @@ public class FormDeserializer
             remainingControls = Math.Min(remainingControls, copyBudget - ownControls);
         }
 
+        // A control array can have several Begin blocks with the same name.
+        var mdiPropertyDiagnostics = rootType == "VB.MDIForm" ? new Dictionary<int, HashSet<string>>() : null;
+        bool RecordPropertyDiagnostic(int beginLine, string property)
+        {
+            if (mdiPropertyDiagnostics is null)
+                return true;
+            if (!mdiPropertyDiagnostics.TryGetValue(beginLine, out var properties))
+                mdiPropertyDiagnostics.Add(beginLine, properties = new(StringComparer.OrdinalIgnoreCase));
+            return properties.Add(property);
+        }
+
+        void LogMissingRecord(int beginLine, string property, string control)
+        {
+            if (RecordPropertyDiagnostic(beginLine, property))
+                errorSink.LogError("Str.ProjectLoad.MissingRecord", "Property '{0}' in '{1}' cites a record its companion does not hold, so the form cannot be saved.", property, control);
+        }
+
         // depth: the form itself is 1, its direct children 2, and so on — the same counting the
         // unfaithful-save gate uses. parent is null only for the form.
         // ordinal: this component's index among its parent's children, modelled and unmodelled alike. It is
@@ -363,6 +384,7 @@ public class FormDeserializer
             void LogPropertyNotSet(string propertyName)
             {
                 form.LoadedWithErrors = true;
+                RecordPropertyDiagnostic(serializedComponent.BeginLine, propertyName);
                 errorSink.LogError("Str.ProjectLoad.PropertyNotSet", "Line {0}: Property {1} in {2} could not be set.",
                     serializedComponent.BeginLine, propertyName, serializedComponent.Name);
             }
@@ -529,6 +551,7 @@ public class FormDeserializer
             var rootOuterRect = new Dictionary<string, double>(StringComparer.Ordinal);
             Dictionary<string, string>? rootMeasurementLines = null;
             var readableClientLines = 0;
+            var savedOuterPosition = false;
 
             // The root's declared scale, likewise gathered as the properties go past. ScaleMode defaults to
             // Twip when the file omits it, which is what VB6 omitting a default-valued property means.
@@ -590,6 +613,8 @@ public class FormDeserializer
                 // exact spellings, so a lowercase `width` on the root used to miss the outer-rectangle branch and
                 // bind as the client width once property lookup ignored case (#819).
                 var propertyName = CanonicalPropertyName(serializedProperty.Key, componentClass);
+                if (parent is null && propertyName is "Left" or "Top")
+                    savedOuterPosition = true;
 
                 // VB6 reads measurements as Single and refuses >= 2^31; only Height's negative
                 // refusal is measured (#4096, issuecomment-6915523429). Leave refused lines unset.
@@ -690,6 +715,7 @@ public class FormDeserializer
                 void InvalidValue()
                 {
                     readSuccessfully = false;
+                    RecordPropertyDiagnostic(serializedComponent.BeginLine, serializedProperty.Key);
                     errorSink.LogError("Str.ProjectLoad.InvalidValue", "Property {0} in {1} had an invalid value.", serializedProperty.Key, serializedComponent.Name);
                     // #4317 / oracle PR #4987 scopes the refused texts. Oracle PRs #6135 and #6145
                     // cover failed lines in either order, duplicates with no readable line, and the four words.
@@ -779,6 +805,8 @@ public class FormDeserializer
                             companionRefusal = "its text holds a NUL HexIDE can't save (#6731)";
                         else
                         {
+                            if (isMenu && propertyClass == VBProperties.CaptionProperty)
+                                decoded = LimitMenuCaption(decoded, companionEncoding);
                             instance.SetUntypedProperty(propertyClass, decoded);
                             capturedBlobs.Add(record);
                             readableNames.Add(serializedProperty.Key);
@@ -906,7 +934,7 @@ public class FormDeserializer
                                 instance.SetUntypedProperty(propertyClass, blob);
                                 capturedBlobs.Add(blob);
                             }
-                            else
+                            else if (RecordPropertyDiagnostic(serializedComponent.BeginLine, serializedProperty.Key))
                                 errorSink.LogError("Str.ProjectLoad.MissingOffset", "Property {0} in {1}: .frx offset not found.", serializedProperty.Key, serializedComponent.Name);
                         }
                         // No companion at all: skip, leaving the blob null. Silent HERE by design — this
@@ -1115,13 +1143,15 @@ public class FormDeserializer
                     // dropped, and the form records it: the save path then leaves the companion untouched rather
                     // than truncating or deleting the user's images.
                     form.MarkUnmodelledBinaryProperty();
-                    errorSink.LogError("Str.ProjectLoad.MissingRecord", "Property '{0}' in '{1}' cites a record its companion does not hold, so the form cannot be saved.", name, serializedComponent.Name);
+                    LogMissingRecord(serializedComponent.BeginLine, name, serializedComponent.Name);
                     continue;
                 }
                 capturedBlobs.UnionWith(records.Values);
                 instance.UnknownRawProperties.Add(
                     new ComponentInstance.UnknownRawProperty(name, rawLines, records.Count > 0 ? records : null));
             }
+            if (rootType == "VB.Form" && savedOuterPosition && MenuMembers.IsMdiChild(instance))
+                instance.SetProperty(SavedOuterPositionProperty, true);
             if (componentClass is Components.InBox.MaskedEdBoxComponentClass)
             {
                 MaskedEdBoxPersistence.Loaded(instance, serializedComponent);
@@ -1235,12 +1265,13 @@ public class FormDeserializer
                 && TryReadNumber(serializedComponent.PropertyAssignments.FindLast(p => p.Key.Equals("Height", StringComparison.OrdinalIgnoreCase)).Value, out var savedHeight)
                 && savedHeight == Math.Truncate(savedHeight)
                 && (HasPropertyLine(serializedComponent, "Style") ? VBLoader.RawDouble(instance, "Style") : 0) is (0 or 1) and var listStyle
-                && ZeroOrMissing("Columns")
                 && (!HasPropertyLine(serializedComponent, "IntegralHeight")
                     || VBLoader.RawDouble(instance, "IntegralHeight") is { } integralHeight && double.IsFinite(integralHeight) && integralHeight != 0)
                 && ReadableOrMissing("Appearance") && instance.GetPropertyOrDefault(VBProperties.AppearanceProperty) == VBAppearance._3D
                 && ReadableOrMissing("MultiSelect") && instance.GetPropertyOrDefault(VBProperties.MultiSelectProperty) == VBMultiSelect.None
                 && ReadableOrMissing("Font") && instance.GetPropertyOrDefault(VBProperties.FontProperty) is { Weight: VBFont.NormalWeight, Italic: false } listFont
+                // #6665 and oracle PR #6664 extend the snap only to Columns = 2 in the default font with a 3-D border.
+                && (ZeroOrMissing("Columns") || VBLoader.RawDouble(instance, "Columns") == 2 && UsesMeasuredDefaultControlFont(instance))
                 && ListBoxRowHeights.Find(listFont) is { } row)
                 instance.SetProperty(VBProperties.HeightProperty, ListBoxRowHeights.SnapLoadedHeight(listHeight, row, listStyle == 1));
 
@@ -1330,8 +1361,9 @@ public class FormDeserializer
         Components.InBox.SSTabSavedState.DropUnresolvedControlNames(components);
         if (rootComponent.Type == "VB.MDIForm")
         {
+            var renderHeader = FilterMdiHeader(designerText, frxBlobs, rootComponent.Name, LogMissingRecord);
             components[0].SetProperty(MDIFormRootClass.Source,
-                new MDIFormRootClass.SourceText(rootComponent.Name, designerText, frxBlobs));
+                new MDIFormRootClass.SourceText(rootComponent.Name, renderHeader, frxBlobs));
             var autoShowChildren = rootComponent.PropertyAssignments.FindLastIndex(property =>
                 property.Key.Equals("AutoShowChildren", StringComparison.OrdinalIgnoreCase));
             if (autoShowChildren >= 0 && rootComponent.PropertyAssignments[autoShowChildren].Value is not -1)
@@ -1420,10 +1452,67 @@ public class FormDeserializer
         return form;
     }
 
+    // Remove complete source lines for rendering, keeping the original header for the save gate (#7122).
+    private static string FilterMdiHeader(string header, IReadOnlyDictionary<int, byte[]>? frxBlobs,
+        string rootName, Action<int, string, string> logMissingRecord)
+    {
+        var controls = new Stack<(int BeginLine, string Name)>();
+        var propertyDepth = 0;
+        StringBuilder? filtered = null;
+        var retainedStart = 0;
+        for (int start = 0, lineNumber = 1; start < header.Length; lineNumber++)
+        {
+            var (end, next) = SourceLines.LineAt(header, start);
+            var raw = header[start..end];
+            var line = raw.Trim();
+            if (line.StartsWith("BeginProperty", StringComparison.Ordinal))
+                propertyDepth++;
+            else if (line.StartsWith("EndProperty", StringComparison.Ordinal))
+                propertyDepth = Math.Max(0, propertyDepth - 1);
+            else if (propertyDepth == 0 && line.StartsWith("Begin ", StringComparison.Ordinal)
+                && line.Split(' ', 3) is [_, _, var name])
+                controls.Push((lineNumber, name));
+            else if (propertyDepth == 0 && line.StartsWith("End", StringComparison.Ordinal) && controls.Count > 0)
+                controls.Pop();
+
+            if (FrxDeserializer.Citation(raw) is { } citation && frxBlobs?.ContainsKey(citation.Offset) != true)
+            {
+                filtered ??= new StringBuilder(header.Length);
+                filtered.Append(header, retainedStart, start - retainedStart);
+                retainedStart = next;
+
+                var equals = line.IndexOf('=');
+                if (equals > 0)
+                {
+                    var (beginLine, control) = controls.TryPeek(out var owner) ? owner : (0, rootName);
+                    logMissingRecord(beginLine, line[..equals].TrimEnd(), control);
+                }
+            }
+            start = next;
+        }
+        return filtered?.Append(header, retainedStart, header.Length - retainedStart).ToString() ?? header;
+    }
+
     internal static (int Start, int Length, int Offset)? WholeCompanionCitation(string? text) =>
         text is not null && FrxDeserializer.Citation(text) is { } citation
         && citation.Start == (text.StartsWith('$') ? 1 : 0)
         && citation.Start + citation.Length == text.Length ? citation : null;
+
+    // VB6 SP6 keeps the longest whole-character prefix that fits in 235 ANSI bytes (#7021, oracle PR #7018).
+    internal static string LimitMenuCaption(string caption, Vb6TextEncoding? encoding)
+    {
+        const int byteLimit = 235;
+        var length = Math.Min(caption.Length, byteLimit);
+        if (encoding is null)
+            return caption[..length];
+
+        var codec = encoding.GetEncoding();
+        while (length > 0 && (char.IsHighSurrogate(caption[length - 1])
+            || codec.GetByteCount(caption.AsSpan(0, length)) > byteLimit))
+            length--;
+
+        return caption[..length];
+    }
 
     internal static bool IsSingleLineCompanionText(IComponentClass component, PropertyClass property) =>
         component is MenuComponentClass ? property == VBProperties.CaptionProperty

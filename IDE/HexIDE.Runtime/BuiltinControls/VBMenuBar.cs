@@ -4,8 +4,10 @@ using System.Linq;
 using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Controls.Templates;
+using Avalonia.Markup.Xaml.MarkupExtensions;
 using Avalonia.Media;
 using HexIDE.Runtime.AvaloniaInterop;
+using HexIDE.Runtime.BuiltinTypes;
 
 namespace HexIDE.Runtime.BuiltinControls;
 
@@ -85,21 +87,26 @@ internal sealed class VBMenuBar : Menu
         InvalidateMeasure();
     }
 
-    internal static void Initialize(Control host, Menu menu)
+    internal static void Initialize(Control host, Menu menu, bool insideClient = false)
     {
         if (menu is not VBMenuBar bar) return;
+        if (insideClient)
+            bar[!BackgroundProperty] = new DynamicResourceExtension(VbSystemColor.Menu.GetKey());
         bar.Rewrap(host.Width);
         var extra = bar.IsVisible ? bar.Height - VBLoader.MenuBarHeight : 0;
-        if (host is Window window) FormFrame.ChangeMenuHeight(window, extra);
-        host.Height += extra;
-        // The window's size is HexIDE's, and stays so through Windows' rounding of it (#4995).
-        if (host is Window sized) FormFrame.RememberWindowSize(sized, true, host.Height);
+        if (!insideClient)
+        {
+            if (host is Window window) FormFrame.ChangeMenuHeight(window, extra);
+            host.Height += extra;
+            // The window's size is HexIDE's, and stays so through Windows' rounding of it (#4995).
+            if (host is Window sized) FormFrame.RememberWindowSize(sized, true, host.Height);
+        }
         host.PropertyChanged += (_, change) =>
         {
             if (change.Property != WidthProperty) return;
             var before = bar.Height;
             bar.Rewrap(host.Width);
-            if (host is Window form && bar.IsVisible)
+            if (!insideClient && host is Window form && bar.IsVisible)
                 FormFrame.ChangeMenuHeight(form, bar.Height - before);
         };
     }

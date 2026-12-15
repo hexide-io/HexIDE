@@ -62,6 +62,40 @@ or Variant one, gets a slot that reads and writes the field itself, linked for a
 converts through the field's own `TrySet`. The slot is declared as the field is, typed or a Variant, which is what makes
 `x * 7000` overflow in `PI u.i`. Every field row above is pinned in `ByRefFieldTests`. `PI u.l` is copied rather
 than refused, as a variable of another type is. Not done here: a field reached through `With`, an index or an array of a
-Type (#178), and the array-element rows, which #1455 passes by reference (*An array element passed ByRef*). `PL2 u.l` is 9, the field passed on through a second ByRef
+Type, which the 2026-12-14 section below measures (#7037), and the array-element rows, which #1455 passes by reference (*An array element passed ByRef*). `PL2 u.l` is 9, the field passed on through a second ByRef
 parameter.
 
+## An array field's element, an array of Types' field, and the With forms, passed ByRef (2026-12-14, #7037, `/make`, native and p-code, SP6)
+
+**The question.** The section above measured a scalar field and an array element passed ByRef, and found that VB6
+passes each by reference. It left these out:
+- an element of a Type's array field;
+- a field of an element of an array of Types;
+- those reached through `With`.
+
+HexIDE passed several of them as copies, losing the write (#7037).
+
+**The probe.** VB6 SP6 (VB6.EXE 6.00.9782), `/make`, native code and p-code, in the oracle guest: one project, whose
+`Sub Main` makes each call in turn and logs the target after it.
+- `Module1` declares three `Private Type`s:
+  - `T1`, with `i As Integer`;
+  - `U2`, with `i As Integer`, `a() As Integer` and `f(1) As Integer`;
+  - `U3`, with `a() As Integer`.
+- The module-level variables are `u As U2`, `g(1) As T1` and `h(1) As U3`, and `Sub Main` declares `w As U2` locally.
+- `Bump(ByRef x As Integer)` stores `x = 7`.
+
+**Both builds logged the same.**
+
+| Call | The target after |
+|---|---|
+| `Bump u.i`, a scalar field, as in the section above | 7 |
+| `Bump u.a(0)`, after `ReDim u.a(1)`, a module-level Type's dynamic array field | 7 |
+| `Bump w.a(1)`, after `ReDim w.a(1)`, a local Type's | 7 |
+| `Bump u.f(0)`, a fixed-size array field | 7 |
+| `Bump g(0).i`, a field of an element of an array of Types | 7 |
+| `Bump .a(1)` inside `With u` | 7 |
+| `Bump h(0).a(0)`, after `ReDim h(0).a(1)`, an element of an array field of an element of an array of Types | 7 |
+| `Bump .i` inside `With g(1)` | 7 |
+
+**So every one of these is passed by reference.** That holds however deep the path is and whether `With` starts it, as
+it does for a plain field and a plain array element.

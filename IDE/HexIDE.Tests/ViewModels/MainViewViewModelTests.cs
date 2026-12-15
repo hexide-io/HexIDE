@@ -20,6 +20,7 @@ using HexIDE.Runtime.ProjectElements;
 using HexIDE.Lsp;
 using HexIDE.Tools.LanguageServers;
 using HexIDE.Themes;
+using HexIDE.Tests.Projects;
 using HexIDE.Tools;
 using HexIDE.Tools.ObjectBrowser;
 using HexIDE.Tools.TranslationEditor;
@@ -92,7 +93,9 @@ public class MainViewViewModelTests : IDisposable
         var pack = new LocalizationService();
         var language = "en";
         _localization.GetString(Arg.Any<string>()).Returns(call => pack.GetStringFrom(language, call.Arg<string>()));
-        var form = new FormDefinition(TestHelpers.CreateProject(),
+        var project = TestHelpers.CreateProject();
+        project.Format = new StandInFormat();
+        var form = new FormDefinition(project,
             [new ComponentInstance(FormComponentClass.Instance, "Form1"),
                 new ComponentInstance(CommandButtonComponentClass.Instance, "Command1")], "");
         using var designer = new FormEditViewModel(null!, _eventBus, _projectService, Substitute.For<IEditorService>(),
@@ -1109,6 +1112,24 @@ public class MainViewViewModelTests : IDisposable
         foreach (var child in dock.VisibleDockables ?? [])
             if (child is Dock.Model.Core.IDock nested)
                 ArrangeDocuments(nested);
+    }
+
+    // --- Start External Debug Session: asked about as F5 is (#6987) ---
+
+    [AvaloniaFact]
+    public void Start_External_Debug_Session_asks_about_the_launch_file_and_the_loaded_code_and_a_No_starts_nothing()
+    {
+        var external = new HexIDE.Debugging.ExternalDebugService(new ConversationLog());
+        var launch = Path.Combine(Path.GetTempPath(), "hexide-6987-" + Guid.NewGuid().ToString("N"), "launch.json");
+        _windowManager.OpenFilePickerAsync(Arg.Any<Avalonia.Platform.Storage.FilePickerOpenOptions>())
+            .Returns(Task.FromResult<IReadOnlyList<string>?>([launch]));
+        _runnerService.MayStartExternalSessionAsync(launch).Returns(false);
+        var sut = Build(_runnerService, external: external);
+
+        sut.StartExternalDebugCommand.Execute(null);
+
+        _runnerService.Received(1).MayStartExternalSessionAsync(launch);
+        external.IsActive.Should().BeFalse();
     }
 
     // --- Add File: a file that joined read byte for byte ---

@@ -63,6 +63,7 @@ public interface ISettingsService : INotifyPropertyChanged
     /// over what the server's own entry says (#4257). A server with no value here follows its entry. Getters and setters use
     /// detached snapshots.
     /// </summary>
+    [SecurityGrant]
     Dictionary<string, string> ServerChatTools { get; set; }
 
     /// <summary>Remove a theme's overrides, or just one token's overrides.</summary>
@@ -103,6 +104,13 @@ public interface ISettingsService : INotifyPropertyChanged
     bool PromptForProjectOnStartup { get; set; }
 
     /// <summary>
+    /// Start automation when the IDE starts, as <c>--automation</c> does for one launch (#6844). Off by default. HexIDE.Desktop
+    /// reads it once, at startup, and never again in that session: a change takes effect at the next launch.
+    /// </summary>
+    [SecurityGrant(true)]
+    bool StartAutomation { get; set; }
+
+    /// <summary>
     /// Name of the active IDE chrome theme (e.g. "Classic", "Dark").
     /// </summary>
     string ActiveTheme { get; set; }
@@ -125,6 +133,7 @@ public interface ISettingsService : INotifyPropertyChanged
     /// mode</b>: it has no effect unless the session was launched with <c>--developer-mode</c>
     /// (see <c>IDeveloperModeService</c>). Off by default; editable only via the Developer options page.
     /// </summary>
+    [SecurityGrant(true)]
     bool LoadUnsignedAddins { get; set; }
 
     /// <summary>
@@ -193,6 +202,7 @@ public interface ISettingsService : INotifyPropertyChanged
     /// merged by freshest-validly-signed-wins. Defaults to https://hexide.io/revocations.json;
     /// null resets to that default; empty = bundled floor + cache only, no fetch.
     /// </summary>
+    [SecurityGrant]
     string? RevocationListUrl { get; set; }
 
     // ── Persistence ─────────────────────────────────────────────

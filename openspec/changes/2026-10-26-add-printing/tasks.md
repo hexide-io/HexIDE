@@ -1,18 +1,20 @@
 # Tasks
 
-This run records contracts only. All implementation phases remain unchecked. Implement one numbered
-phase per delivery, with tests that fail before each behaviour change; do not archive this change yet.
+Implement one numbered phase per delivery, with tests that fail before each behaviour change.
+Keep the change open until all phases are complete.
 
 ## 1. Snapshot and paginator
 
-- [ ] Add immutable selection/module/project snapshots, including unsaved editor code, original line
+- [x] Add immutable selection/module/project snapshots, including unsaved editor code, original line
   offsets, project order and exclusions; cover missing context and rectangular selection refusal.
-- [ ] Add shared layout in points: hardware bounds, margins, resolved fonts/fallback, tabs, wrapping,
+- [x] Add shared layout in points: hardware bounds, margins, resolved fonts/fallback, tabs, wrapping,
   Unicode, optional original line numbers and module page breaks. Validate invalid geometry and sizes.
-- [ ] Reuse SkiaSharp exactly at Avalonia's resolved 3.119.3-preview.1.1; add the explicit central pin
+- [x] Reuse SkiaSharp exactly at Avalonia's resolved 3.119.4; add the explicit central pin
   and MIT licence entry before direct use, rechecking registration metadata and native compatibility.
-- [ ] Test PDF geometry with fixed fonts and incremental page rendering without a printer; normalise
-  source line endings in assertions. Check embedding rights and fallback before PDF output.
+- [x] Test PDF geometry with fixed fonts and incremental page rendering without a printer; normalise
+  source line endings in assertions. Before PDF output, check embedding rights and that each face in
+  the original font file is static. Refuse simulated faces and report the first eligible fallback or
+  refusal to the caller ([#45, supervisor's 2026-12-14 round 2 decision](https://github.com/hexide-io/HexIDE/issues/45)).
 
 ## 2. Shared print and Setup flow
 

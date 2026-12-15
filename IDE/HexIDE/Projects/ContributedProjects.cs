@@ -137,11 +137,23 @@ internal sealed class ContributedFormFormat(ContributedProjectType type, ILocali
     public FormDefinition? ReadForm(ProjectDefinition project, string text, byte[]? companion, IDeserializeErrorSink problems) =>
         Read(problems, forms => forms.ReadForm(project, text, companion, problems));
 
+    public FormDefinition? ReadForm(ProjectDefinition project, string text, byte[]? companion, Vb6TextEncoding encoding,
+        bool byteForByte, IDeserializeErrorSink problems) =>
+        Read(problems, forms => forms.ReadForm(project, text, companion, encoding, byteForByte, problems));
+
     public FormDefinition? ReadDesignerPart(ProjectDefinition project, string text, byte[]? companion, IDeserializeErrorSink problems) =>
         Read(problems, forms => forms.ReadDesignerPart(project, text, companion, problems));
 
+    public FormDefinition? ReadDesignerPart(ProjectDefinition project, string text, byte[]? companion, Vb6TextEncoding encoding,
+        bool byteForByte, IDeserializeErrorSink problems) =>
+        Read(problems, forms => forms.ReadDesignerPart(project, text, companion, encoding, byteForByte, problems));
+
     FormDefinition? IFormFileReader.ReadDesignerPart(ModuleDefinition module, string text, byte[]? companion,
         IDeserializeErrorSink problems) => Read(problems, forms => forms.ReadDesignerPart(module, text, companion, problems));
+
+    FormDefinition? IFormFileReader.ReadDesignerPart(ModuleDefinition module, string text, byte[]? companion,
+        Vb6TextEncoding encoding, bool byteForByte, IDeserializeErrorSink problems) =>
+        Read(problems, forms => forms.ReadDesignerPart(module, text, companion, encoding, byteForByte, problems));
 
     private FormDefinition? Read(IDeserializeErrorSink problems, Func<IFormFileReader, FormDefinition?> read)
     {
@@ -567,6 +579,7 @@ public sealed partial class ContributedProjects
         project.AbsolutePath = path;
         project.ItemLinesDirectory = Path.GetDirectoryName(path)!;
         project.ListedFolders = [.. content.Folders];
+        project.ReferencesRead = true;
         project.SetReferences(content.References.Select(ToVbReference));
         foreach (var component in content.Components)
             project.AddObjectLine($"Object={{{component.Guid.ToString().ToUpperInvariant()}}}#{component.Major:x}.{component.Minor:x}#0; {component.FileName}");

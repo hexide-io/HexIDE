@@ -10,6 +10,16 @@ internal static class ForeignServerReport
     public static void Write(ForeignServer server, string reportPath)
     {
         var (path, origin) = server.Resolve();
+        if (server == ForeignServer.PowerShell)
+        {
+            var runtime = ForeignServer.FindPowerShell();
+            var runtimeVersion = runtime is null ? "unavailable" : ReadVersion(runtime);
+            var release = origin == "pinned download" && path is not null ? server.Source.Version : "unverified";
+            File.AppendAllText(reportPath, $"PowerShell Editor Services: {origin}; script={path ?? "unavailable"}; "
+                + $"release={release}; pwsh={runtime ?? "unavailable"} ({runtimeVersion}){Environment.NewLine}");
+            return;
+        }
+
         var version = path is null ? "unavailable" : server.HostedOnNode && origin == "pinned download"
             ? ReadPackageVersion(ForeignServerAcquisition.EnsureNodeServerAvailable()!)
             : ReadVersion(path);

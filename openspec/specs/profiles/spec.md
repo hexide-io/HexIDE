@@ -95,6 +95,7 @@ or explicitly excluded with a reason next to the loader's allowlist.
 - `editorColorOverrides`: per-theme user edits; profiles supply colours through their theme payload.
 - `serverChatTools`: the user's consent for each server's AI Chat tools, never a profile's decision.
 - `window`: the user's window position, size and state, not a portable starting setting.
+- `startAutomation`: security; only the user turns on automation at startup, never a profile (#6844).
 
 #### Scenario: A new setting is added
 - **WHEN** a settable property is added to `ISettingsService`

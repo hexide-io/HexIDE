@@ -55,10 +55,12 @@ public class VBLoader
                 ?? Components.InBox.MonthViewComponentClass.ReadForRuntime(block.Text))))
             .Where(pair => pair.Component is not null).ToDictionary(pair => pair.Text, pair => pair.Component!);
         RefuseUnsupportedControls(element, runtimeBlocks.Keys);
-        var canvas = new Canvas()
-        {
-            ClipToBounds = true
-        };
+        var mdi = MDIFormRootClass.IsRoot(element.RootVBTypeName);
+        var mdiWindow = mdi ? windowContext?.Window as Window : null;
+        if (mdi && mdiWindow is null && element.Components.Count > 1)
+            throw MDIFormRunRefusal.ControlsAndMenus();
+        var canvas = new Canvas();
+        canvas.ClipToBounds = true;
         AvaloniaInterop.DrawingHandles.Register(canvas, executionContext.State.DrawingHandles);
         // Every control on the form inherits whether the run takes RDCore's additions (#4967).
         var rdcoreAdditions = program?.Interpreter.RDCoreAdditions ?? false;
@@ -72,7 +74,8 @@ public class VBLoader
         // The form's own mouse events come from its client area, which is hit-tested only where it has a background: a
         // transparent one shows the form's BackColor through it (#974).
         canvas.Background = Avalonia.Media.Brushes.Transparent;
-        AttachedEvents.AttachFormMouse(canvas, windowContext);
+        if (mdiWindow is null)
+            AttachedEvents.AttachFormMouse(canvas, windowContext);
         if (form is not null)
             AvaloniaInterop.ContainerMembers.Register(canvas, Vb6Value.NewObject(form));
         Menu menu = form?.FormWindow is Control ? new VBMenuBar() : new Menu();
@@ -447,7 +450,20 @@ public class VBLoader
         }
 
         if (form?.FormWindow is Control menuHost)
-            VBMenuBar.Initialize(menuHost, menu);
+            VBMenuBar.Initialize(menuHost, menu, insideClient: mdi);
+
+        if (mdiWindow is not null && windowContext is not null)
+        {
+            var workspace = windowContext.MdiWorkspace = new MdiWorkspace();
+            AttachedEvents.AttachFormMouse(workspace, windowContext);
+            canvas.UseLayoutRounding = false;
+            canvas.Children.Insert(0, workspace.Viewport);
+            windowContext.MdiLayout = new MdiFormLayout(mdiWindow, menu, workspace, element.Components.Reverse()
+                .Where(component => component.BaseClass is PictureBoxComponentClass)
+                .Select(component => ((VBPictureBox)placed[component], component.GetPropertyOrDefault(VBProperties.AlignProperty)))
+                .ToArray());
+            windowContext.MdiLayout.ResizeClient();
+        }
 
         AvaloniaInterop.UserControlKeys.Attach(root, controls);
         AvaloniaInterop.UserControlFocus.Attach(root);
@@ -456,9 +472,9 @@ public class VBLoader
             foreach (var control in controls.All)
                 AvaloniaInterop.UserControlMembers.Align(control);
         };
-        if (form?.FormWindow is Window window)
+        if (form?.FormWindow is { } window && window is Window or MdiChildFrame)
         {
-            AvaloniaInterop.RuntimeScale.Initialize(window, canvas, element);
+            AvaloniaInterop.RuntimeScale.Initialize(window, canvas, element, windowContext?.MdiWorkspace);
             AvaloniaInterop.RuntimeDrawing.Initialize(window, canvas, FormComponentOf(element), executionContext.State.DrawingHandles);
         }
         return root;
@@ -529,19 +545,36 @@ public class VBLoader
         if (!MDIFormRootClass.IsRoot(definition.RootVBTypeName))
             return;
         var root = FormComponentOf(definition);
-        if (definition.Components.Count > 1 || root.PreservedChildSubtrees.Count > 0)
-            throw MDIFormRunRefusal.ControlsAndMenus();
         if (root.GetPropertyOrDefault(MDIFormRootClass.UnsupportedAutoShowChildren))
             throw MDIFormRunRefusal.AutoShowChildren();
+        MdiFormLayout.CheckControls(definition, root);
+    }
+
+    internal static IFormView OpenWindow(FormDefinition definition, IBasicStandardLibrary standardLibrary,
+        Func<FormDefinition, IFormView> openForm)
+    {
+        if (!AvaloniaInterop.MenuMembers.IsMdiChild(definition))
+            return openForm(definition);
+
+        var root = FormComponentOf(definition);
+        if (root.TryGetProperty(VBProperties.StartUpPositionProperty, out _)
+            || root.UnknownRawProperties.Any(property =>
+                property.Name.Equals("StartUpPosition", StringComparison.OrdinalIgnoreCase))
+            || root.GetPropertyOrDefault(FormDeserializer.SavedOuterPositionProperty))
+            throw MDIFormRunRefusal.For("Form.StartUpPosition (MDI child)");
+        if (HasMenuBar(definition))
+            throw MDIFormRunRefusal.For("Form.Menu (MDI child)");
+        return new MdiChildFrame(root, standardLibrary);
     }
 
     private static VBFormRuntime DesktopWindow(FormDefinition definition)
     {
         CheckFormCanRun(definition);
-        var nativeMenus = FormNativeMenu.UseSystemMenuBar;
+        var mdi = MDIFormRootClass.IsRoot(definition.RootVBTypeName);
+        var nativeMenus = !mdi && FormNativeMenu.UseSystemMenuBar;
         var component = FormComponentOf(definition);
         var window = ((FormComponentClass)component.BaseClass).InstantiateWindow(component,
-            HasInWindowMenuBar(definition, nativeMenus), HasMenuBar(definition));
+            !mdi && HasInWindowMenuBar(definition, nativeMenus), HasMenuBar(definition));
         FormNativeMenu.Register(window, nativeMenus);
         return window;
     }
@@ -1240,8 +1273,18 @@ public class VBLoader
         ?? BasicProvider.Components.OfType<ComponentBaseClass>()
             .FirstOrDefault(c => c.VBTypeName.Equals(typeName, StringComparison.OrdinalIgnoreCase))?.RunTimeIssue;
 
+    private static readonly Dictionary<string, (string Reason, int Issue)> ExcludedControls = new(StringComparer.OrdinalIgnoreCase)
+    {
+        ["SHDocVwCtl.WebBrowser"] = ("is Internet Explorer's web browser control, which HexIDE doesn't include", 1081),
+    };
+
     private static string UncreatableControl(string typeName, string? name, int? issue, (string Type, string Name)? outer = null)
     {
+        if (ExcludedControls.TryGetValue(typeName, out var exclusion))
+            return outer is { } parent
+                ? $"{name}, inside {parent.Name} ({parent.Type}), {exclusion.Reason} (#{exclusion.Issue})."
+                : $"{name} ({typeName}) {exclusion.Reason} (#{exclusion.Issue}).";
+
         // An in-box control HexIDE will model names the issue that tracks it (#1082).
         var tracked = issue is { } number ? $", which isn't implemented yet (#{number})" : "";
         return outer is { } container
@@ -1432,6 +1475,9 @@ public class VBLoader
     // OLE Automation, the one in-box library a .vbp lists as a Reference: VBA, VBRUN and VB are implicit.
     private const string StdoleGuid = "00020430-0000-0000-C000-000000000046";
 
+    private static bool IsStdoleReference(VbReference reference) =>
+        string.Equals(reference.Guid.Trim('{', '}'), StdoleGuid, StringComparison.OrdinalIgnoreCase);
+
     /// <summary>
     /// Tell an interpreter what of its project a declaration may name (#822 review): the project's forms, which are
     /// types though only the running one is a module, and whether the project references a type library beyond the
@@ -1442,8 +1488,8 @@ public class VBLoader
         if (project is null)
             return;
         interpreter.ProjectFormNames = new HashSet<string>(project.Forms.Select(f => f.Name), StringComparer.OrdinalIgnoreCase);
-        interpreter.ReferencesOtherLibraries = project.References.Any(r =>
-            !string.Equals(r.Guid.Trim('{', '}'), StdoleGuid, StringComparison.OrdinalIgnoreCase));
+        interpreter.ReferencesOtherLibraries = project.References.Any(r => !IsStdoleReference(r));
+        interpreter.ReferencesStdole = !project.ReferencesRead || project.References.Any(IsStdoleReference);
     }
 
     /// <summary>
