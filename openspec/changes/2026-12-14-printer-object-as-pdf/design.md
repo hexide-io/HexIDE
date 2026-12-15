@@ -1,0 +1,304 @@
+# Design
+
+## Context
+
+Read at `cf9e7bf42`.
+
+**How `Printer` is handled today:**
+- `Printer` and `Printers` are refused when read, untrappably, as "a VB6 built-in object that HexIDE does not implement
+  yet" (`IDE/HexIDE.Runtime/Interpreter/VbIntrinsicNames.cs:56-69`, #871). A declared name still wins.
+- `Screen` and `Forms` are seeded as program-global library objects (`BasicInterpreter.cs:1450-1463`). `Printer` and
+  `Printers` would be seeded the same way.
+- The type library already lists `Printer` as a coclass (`Interpreter/Data/vb6-inbox-types.json:170`) and
+  `PrinterObjectConstants` as an enum (`vb6-inbox-constants.json:912`).
+- VB6's printer errors are declared: 482 to 484 and 486 (`Interpreter/Exceptions.cs:216-220`). Nothing raises them.
+- `CommonDialog.ShowPrinter` runs a managed dialog for Flags 0. Nothing prints (#2299, #4148), and the IDE answers it
+  through `IProgramHost.PrintDialog` (`IDE/HexIDE.Core/IDE/IProgramHost.cs:24`).
+
+**What it would draw on:**
+- **#988's drawing state is a screen-pixel buffer** owned by a control and its canvas
+  (`AvaloniaInterop/RuntimeDrawing.cs:19-80`). It refuses DrawWidth above 1 and any DrawStyle but 0 until measured
+  (`:222-240`).
+- **#990's scale rules** (`AvaloniaInterop/RuntimeScale.cs`) are keyed to a control too.
+- **A form's `Print`, `TextWidth` and `TextHeight` don't exist** (#989), and nor does `PaintPicture` (#992).
+
+**Already measured:**
+- `TypeName(Printer)` is "Printer" (`docs/vb6-fidelity-oracle/an-object-used-as-a-value.md`, "The in-box objects").
+- The oracle guest's default printer is Microsoft Print to PDF (`in-box-controls-the-commondialog.md`, "The probes").
+  So the rows below can be measured on that driver without installing anything.
+
+**What other changes settle, and this one relies on:**
+- **#45, round 2's rule** ([the comment](https://github.com/hexide-io/HexIDE/issues/45#issuecomment-7708651812)). A face
+  is handed to Skia's PDF document only if all four of these hold:
+  - its `fsType` permits embedding and allows subsetting;
+  - it's static;
+  - every face in its file passes;
+  - it isn't a synthetic face.
+
+  The supervisor's review moves the rule and the page-at-a-time PDF writer into a new `HexIDE.Pdf` assembly. The IDE and
+  the runtime both reference it, and the fallback list is the caller's argument (the supervisor, 2026-12-14).
+- **#7000:** a program runs in a runner process. The IDE treats the runner as untrusted. Events cross as `hexide/`
+  messages, as `hexide/shellLaunched` does.
+
+## Goals / Non-Goals
+
+**Goals:**
+- `Printer` and `Printers` read and set as VB6 does, for every value measured.
+- `Print`, `NewPage`, `EndDoc` and `KillDoc` produce a PDF of what the program drew, at the measured page metrics.
+- `TextWidth` and `TextHeight` on the Printer give VB6's values for the face the program asked for.
+- The person always learns where a document went, and which faces were substituted.
+
+**Non-Goals:**
+- **Real printers.** They come later, through #45's platform paths. `Printers` then lists the host's printers beside the
+  PDF device.
+- **`Printer.hDC`.** It needs `Declare` calls (#6383) and a real printer's device context.
+- **Copies, duplex and paper trays** applied to the output. A PDF holds one copy. The person chooses the rest when they
+  print it.
+- **An MDI form's `Print`.** That's #989's, and unmeasured.
+
+## Decisions
+
+### 1. One device, the PDF printer (its name settled at review; a divergence)
+
+- **`Printers` holds one printer, and `Printer` is it.**
+  - `Printers.Count` is 1, `Printers(0)` is that printer, and `For Each` visits it.
+  - `Set Printer = Printers(0)` is accepted.
+- **Its identity is HexIDE's own.**
+  - `DeviceName` is `PDF`: fixed ASCII, never localized, and naming no product, so a white-labelled build needs no
+    change (#2042).
+  - `Port` is `PDF:`.
+  - `DriverName` is the value row 1 measures for Microsoft Print to PDF if it's the same for every printer row 12
+    installs, and `PDF` if it isn't.
+  - A program comparing `DeviceName` against a printer it expects then sees it missing, as on a computer without that
+    printer.
+- **Its metrics are Microsoft Print to PDF's, as measured** (row 1):
+  - the page and printable area, the offsets, `TwipsPerPixelX` and `TwipsPerPixelY`;
+  - the default font, colours and pen.
+
+  So a program lays out as it would printing to PDF on Windows. Each is "to measure" until row 1 gives it.
+- **Paper:** A4 where the host's region is metric (`RegionInfo.CurrentRegion.IsMetric`), Letter elsewhere. That's
+  HexIDE's choice: VB6 takes the driver's default, which no PDF device has. `PaperSize` reports which.
+- **Settings a PDF can't apply** are stored, validated as row 10 measures, and read back: `Copies`, `Duplex`,
+  `PaperBin`, `PrintQuality` and `ColorMode`. Copies above 1 is named in the notice.
+- **The divergence is recorded** in the spec and in `docs/MISSING_FEATURES.md`'s Printer row, when slice 1 lands.
+
+### 2. Where `EndDoc` writes (folder settled at review; the rest Proposed, with security review)
+
+- **The folder, not a prompt** (the supervisor, 2026-12-14). A VB6 program prints with no dialog, and a modal prompt
+  would change its focus and event order.
+  - The printed-documents folder defaults to `Printouts` in the user's documents folder
+    (`Environment.SpecialFolder.MyDocuments`). It's created on first use, and the name is fixed, not localized.
+  - In F5, the IDE resolves the folder from its Options and passes it in the run request, a new row in #7000's
+    decision 6 table.
+  - In the IDE's own process, the in-process engine reads the folder through a new `IProgramHost` operation.
+  - A made program, and `HexIDE.Standalone` run directly, use the default.
+- **The file's name:**
+  - The pattern is `<title> <yyyy-MM-dd HH-mm-ss>.pdf`, in local time at `EndDoc`.
+  - `<title>` is `App.Title` reduced to ASCII letters, digits, space, `-` and `_`, cut to 40 characters and trimmed, or
+    `Document` if nothing is left.
+  - No other text the program controls reaches the name. The timestamp always follows the title, so the name is never a
+    bare reserved device name such as `PRN`.
+- **Never overwritten:**
+  - The finished file is created with `FileMode.CreateNew`, adding ` (2)`, ` (3)` and so on while a name is taken.
+  - Pages are written one at a time to a temporary file in the system's temporary folder, then moved to that name at
+    `EndDoc`. A run that stops mid-document leaves no half-written file under a finished name.
+  - `KillDoc` deletes the temporary file.
+- **When nothing reaches the paper:** an `EndDoc` with nothing drawn, and a program ending with a document open, follow
+  rows 6 and 8. Until each row is measured:
+  - an empty `EndDoc` writes nothing;
+  - an open document at the end is written as `EndDoc` would write it.
+- **The security points**, for the supervisor's review:
+  - A name from the program reaches a path only through the allowlist above.
+  - The runner reports a file **name**, never a path (decision 3).
+  - The runtime takes no folder from the program.
+
+### 3. How the person learns (Proposed)
+
+- **F5 in the runner:**
+  - The runner sends `hexide/documentPrinted` with the file's name, its page count, the copies asked for, and any
+    substituted faces.
+  - The IDE treats the event as untrusted. It accepts only one path segment, matching decision 2's pattern and ending
+    `.pdf`, that exists as a regular file in the folder the IDE itself passed. A reparse point or a link is refused
+    (the supervisor's review).
+  - The IDE rebuilds the path from its own folder, never from the runner's text, and ignores a name that fails, logging
+    it.
+- **F5 in the IDE's own process:** the engine calls `IProgramHost.DocumentPrinted` with the same record, and the IDE
+  applies the same check.
+- **The IDE's notice:**
+  - It's non-modal and lists the run's printed documents, each with Open and Show in folder, until dismissed. Its strings
+    are new localized keys, in every shipped pack.
+  - Open passes the path the IDE rebuilt, and nothing the runner sent, to the operating system's handler.
+  - The notice never takes activation, so a running form gets no `Deactivate` from it.
+  - The status bar names the latest file.
+- **Automation:** an automation client must be able to read the same list. hexide-mcp decides which tool reports it
+  (open question 1).
+- **A made program** (settled at review): shows a small window once per `EndDoc` that doesn't take activation, with the
+  same content, Open and Show in folder.
+  - VB6 shows nothing, so this is a divergence, recorded as one. It's the only way someone running a made program learns
+    the file exists.
+- **Headless `HexIDE.Standalone`:** writes one line naming the file to standard error, and shows nothing.
+
+### 4. The font rule at run time (Proposed)
+
+- **One rule.** The Printer asks `HexIDE.Pdf` whether a face may be embedded. There is no other check.
+- **When it runs:**
+  - when the Printer's face changes, through `FontName`, `Font`, `Set Printer.Font = ` or a style that picks another face;
+  - at the first output for the default font.
+
+  So `TextWidth` and the drawn text are settled together, before anything is measured.
+- **The fallback list is the runtime's,** in one place with a comment:
+  - first, the face a form's font mapping substitutes for that name on this host;
+  - then the host's usual proportional faces.
+
+  Each is checked with the same rule.
+- **The program sees the face it asked for:**
+  - `FontName` reads back as a form's does: row 11 measures what VB6 gives for a face the printer lacks.
+  - `TextWidth`, `TextHeight` and `Print`'s advance are measured with the requested face. Measuring isn't embedding, and
+    the face is on the host.
+  - In the PDF, each text run is drawn with the substitute, scaled across to the requested face's measured width. So
+    positions are VB6's and no glyph overlaps.
+- **The notice names each substitution:** the requested face, the face used, and the rule that failed.
+- **When no face passes,** the run stops at that output with a refusal naming the face, the rule and #7107. It never
+  writes a PDF with a failing face, and never raises a VB6 error a program could trap and treat as printed.
+
+### 5. One text engine with #989 (Proposed)
+
+- **`Print`'s list layout is written once:** items, `;`, `,` zones, `Spc`, `Tab`, a blank `Print`, and the advance of
+  `CurrentX` and `CurrentY`. Measuring and drawing sit behind a small device interface with two devices:
+  - the screen device, for a form and a PictureBox;
+  - the page device, for the Printer.
+- **`TextWidth` and `TextHeight`** are the engine's measurement, at the device's resolution.
+- **Order: #989 comes first** and builds the engine with the screen device. Slice 2 here adds the page device, and
+  neither writes a second layout. On 2026-12-14 hexide-res counted, over its corpus, by a static scan:
+  - `Print` on a form or a PictureBox in 1,101 projects, and on `Printer` in 338, 70 of them both;
+  - `TextWidth` or `TextHeight` on a form or a PictureBox in 687 projects, and on `Printer` in 81, 20 of them both.
+- **At the page's bottom,** `Print` does what row 4 measures: a new page or text off the page. Until then, a line that
+  would start below the printable area is refused, naming #7107.
+
+### 6. One drawing state with #988 (Proposed)
+
+- **#988's state is split from its rasteriser:**
+  - the state is the pen, fill, `CurrentX` and `CurrentY`, whole-twip quantising, and validation;
+  - the rasteriser is the screen-pixel buffer.
+
+  The state moves to a class keyed by an owner object rather than a `Control`, and `RuntimeScale` likewise, so the
+  Printer can own one.
+- **The page backend** draws `Line`, `Circle` and `PSet` as Skia vectors in twips, scaled by 72/1440 to points.
+  `DrawWidth` is in device pixels at the measured `TwipsPerPixelX` (row 16).
+- **The same refusals stand** until measured on the printer: DrawStyle, DrawMode and FillStyle beyond #988's measured
+  ones (row 17). `Cls` and `Point` aren't Printer members.
+
+### 7. The rest of the surface (Proposed; later slices)
+
+- **`Set Printer =`:**
+  - Assigning `Printers(0)` is accepted.
+  - `Set Printer = Nothing`, and an assignment while a document is open, follow row 12.
+  - Until row 12 is measured, both are refused, naming #7107.
+- **`PaintPicture`** comes with #992's picture objects.
+- **`PrintForm`:**
+  - It draws the form's client area as the runner composes it for `take_snapshot`, at the place and scale row 14
+    measures.
+  - Whether it joins an open document or makes its own is row 14's too.
+- **`ShowPrinter`:**
+  - The managed dialog lists the PDF device.
+  - With `PrinterDefault` True, VB6's default, the Printer's settings change as row 15 measures. Part of #4148.
+- **`hDC`:** a read is refused, naming #6383. A PDF device never has one, and a real printer on Windows brings it after
+  `Declare` calls run.
+
+### 8. Where the code lives (Proposed)
+
+- **`HexIDE.Runtime/Printing/`:**
+  - `VbPrinter`, the object, an `ICSharpProxy` seeded beside `Screen`, with `VbPrinters`;
+  - `PrintDocument`, the open document, writing a page at a time through `HexIDE.Pdf`;
+  - the page device.
+- **`HexIDE.Pdf`:** the embedding rule and the page writer, from #45's review. No printer code goes in it.
+- **`IProgramHost`** gains `PrintedDocumentsFolder` and `DocumentPrinted(PrintedDocument)`. Its remarks ask for a new
+  operation per new need, and the runner implements both over the channel.
+- **Nothing is VB6-specific outside the runtime.** The IDE's notice shows a file the engine printed, whichever engine
+  that is.
+
+### 9. Oracle rows to measure first (Proposed)
+
+Each is measured in VB6 SP6, in the IDE (p-code) and as a native EXE, with Microsoft Print to PDF as the default printer.
+Positions are read back from the PDF it writes, with a self-written reader of the page's content stream. Rows 1 to 8, 11
+and 13 gate slices 1 and 2.
+1. **Every property's value before any output,** on Letter and on A4, set in the driver's preferences:
+   - the scale: `ScaleMode`, `ScaleLeft`, `ScaleTop`, `ScaleWidth`, `ScaleHeight`, `Width`, `Height`, `TwipsPerPixelX`
+     and `TwipsPerPixelY`;
+   - the position and font: `CurrentX`, `CurrentY`, `Page`, and `Font`'s name, size, bold, italic and charset;
+   - the pen and colours: `ForeColor`, `FillColor`, `FillStyle`, `DrawWidth`, `DrawStyle`, `DrawMode` and
+     `FontTransparent`;
+   - the paper and job: `Orientation`, `PaperSize`, `Copies`, `ColorMode`, `Duplex`, `PrintQuality`, `PaperBin`, `Zoom`
+     and `TrackDefault`;
+   - the device: `DeviceName`, `DriverName` and `Port`.
+2. **Where the page's corners are:** `ScaleWidth` against `Width`, and where `PSet (0, 0)` and
+   `PSet (ScaleWidth - 1, ScaleHeight - 1)` land on the PDF's page.
+3. **`TextWidth` and `TextHeight` on the Printer against a form's,** for the same strings and faces:
+   - the strings "W", "iiii" and "Hello, World";
+   - the faces Arial at 8, 10 and 12 points, and Courier New at 10;
+   - after `FontSize = 10.5`, the size each reads back.
+4. **`Print`:**
+   - `CurrentX` and `CurrentY` after text, `;`, `,`, a blank `Print`, `Spc` and `Tab`, and the zone width;
+   - `Print` past the page's bottom: a new page, or text off the page.
+5. **`NewPage`:** `Page`, `CurrentX` and `CurrentY` after, whether the font and colours are kept, and whether a
+   `NewPage` on an empty page makes a blank page.
+6. **`EndDoc`:**
+   - with nothing drawn: is a file written, and does the save prompt appear?
+   - the state after: `Page`, `CurrentX`, `CurrentY` and the font;
+   - `Print` after `EndDoc` starting a new document.
+7. **`KillDoc`:** after output and before any, and the state after.
+8. **A program ending with a document open:** through `End`, through the last form unloading, and through the IDE's
+   Stop.
+9. **`Orientation` and `PaperSize` set mid-page and mid-document:** whether each applies from the next page, and any
+   error.
+10. **Values out of range** (`Orientation = 3`, `PaperSize = 999`, `Copies = 0`, `Duplex = 4`), and `Duplex`, `PaperBin`,
+    `PrintQuality` and `ColorMode` on this driver: 380, 483, or accepted.
+11. **A `FontName` the host lacks:** what it reads back, and what `TextWidth` measures.
+12. **With Microsoft XPS Document Writer installed too:**
+    - `Set Printer = Printers(i)`, and which settings carry over;
+    - `Set Printer = Nothing`;
+    - a `Set` while a document is open;
+    - `DriverName` and `Port` for each printer.
+13. **No printer installed,** on a VM snapshot with every printer removed:
+    - `Printers.Count`;
+    - reading `Printer.DeviceName`;
+    - `Printer.Print` and `EndDoc`.
+
+    For each, which of errors 482 to 486 is raised, and where.
+14. **`PrintForm`:** where the image lands, its scale, and whether it ends an open document or makes its own.
+15. **`ShowPrinter` with `PrinterDefault` True:** `Printer`'s `Orientation`, `Copies` and `DeviceName` after OK.
+16. **`DrawWidth` on the printer:** the line's width in the PDF, at 1, 2 and 10.
+17. **`Line` and `Circle` with DrawStyle 1 to 4,** and DrawMode 6 and 7 on the printer: the strokes the PDF holds.
+
+## Risks / Trade-offs
+
+- **A PDF device isn't a printer.** A program that checks for a named printer, or relies on a driver's quirks, behaves as
+  on a computer without that printer. That's honest, and slice 1's tests pin it.
+- **Fitting a substitute face across a measured width** distorts its glyphs a little. It keeps every position VB6's, and
+  the notice says which face was used.
+- **The notice is a divergence** in a made program. The review kept it, and it's recorded as one.
+- **Text measurement depends on the host's fonts,** as a form's does. Rows 3 and 11 pin Windows. Linux and macOS
+  measure the mapped face, as #989 will on screen.
+
+## Migration
+
+Slices, each leaving `main` releasable; `tasks.md` lists them.
+1. **The object:** `Printer` and `Printers` seeded, the PDF device's properties with the measured defaults and
+   validation, and `Set Printer = Printers(0)`. Output, graphics and `hDC` refused, naming #7107 or #6383.
+2. **The document:**
+   - `Print`, `NewPage`, `EndDoc`, `KillDoc`, `Font`, `TextWidth` and `TextHeight`;
+   - the file, the notice and the font rule;
+   - the text engine shared with #989.
+
+   It waits for `HexIDE.Pdf`, and the supervisor's security review comes before merge.
+3. **Graphics:** the split of #988's state, and `Line`, `Circle` and `PSet` on the page.
+4. **`PaintPicture`,** with #992.
+5. **`PrintForm`.**
+6. **`ShowPrinter`'s printer list and `PrinterDefault`,** with #4148.
+
+## Open questions
+
+1. **For hexide-mcp:** which tool reports a run's printed documents, so an automation client can find the file without
+   reading the IDE's window.
+2. **Row 13's snapshot:** removing every printer from the oracle VM needs a snapshot of its own. That's asked of the
+   sessions sharing the VM before the run.
