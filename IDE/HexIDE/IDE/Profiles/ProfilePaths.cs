@@ -19,7 +19,8 @@ internal static class ProfilePaths
                 || stem.StartsWith("LPT", StringComparison.Ordinal)) && "123456789¹²³".Contains(stem[3]));
     }
 
-    // A preflight only: the future loader must protect the actual reads from concurrent replacement.
+    // A preflight only: the future loader must protect the actual reads from concurrent replacement. Each part's own
+    // attributes are read through OwnAttributes, since off Windows File.GetAttributes stats a link's target as well (#7189).
     public static bool HasLink(string directory, string reference)
     {
         var current = Path.GetFullPath(directory);
@@ -29,7 +30,7 @@ internal static class ProfilePaths
                 current = Path.Combine(current, component);
             try
             {
-                if ((File.GetAttributes(current) & FileAttributes.ReparsePoint) != 0)
+                if ((HexIDE.IO.LocalPath.OwnAttributes(current) & FileAttributes.ReparsePoint) != 0)
                     return true;
             }
             catch (FileNotFoundException) { return false; }

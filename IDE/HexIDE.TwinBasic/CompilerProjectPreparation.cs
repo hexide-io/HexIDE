@@ -259,9 +259,15 @@ public static class CompilerProjectPreparation
         if (!string.Equals(Path.GetDirectoryName(full), parent, comparison) || !name.StartsWith("hexide-compiler-", StringComparison.Ordinal) ||
             !Guid.TryParseExact(name[16..], "N", out _))
             throw new IOException("Refusing cleanup outside the owned compiler staging folder.");
-        if (!Directory.Exists(full)) return;
-        if ((File.GetAttributes(full) & FileAttributes.ReparsePoint) != 0)
+        // The folder's own attributes come first, a link read as a link: off Windows, asking whether a link exists, or
+        // reading its attributes with File.GetAttributes, stats its target as well (#7189). Any link in the folder's place
+        // is refused, a dangling one or one to a file included, where asking whether it existed used to pass those over.
+        FileAttributes attributes;
+        try { attributes = HexIDE.IO.LocalPath.OwnAttributes(full); }
+        catch (Exception error) when (error is FileNotFoundException or DirectoryNotFoundException) { return; }
+        if ((attributes & FileAttributes.ReparsePoint) != 0)
             throw new IOException("The owned compiler staging folder was replaced by a link.");
+        if ((attributes & FileAttributes.Directory) == 0) return;
         Directory.Delete(full, recursive: true);
     }
 

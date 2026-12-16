@@ -1,5 +1,6 @@
 using HexIDE.Desktop.Server;
 using HexIDE.IDE;
+using HexIDE.IO;
 using HexIDE.Projects;
 using HexIDE.Runtime.ProjectElements;
 
@@ -106,6 +107,45 @@ public sealed class ProjectWriteSafetyTests
             ProjectWriteSafety.Prepare(DocumentIdentity.For(form), out _).Should().Contain("linked path");
         }
         finally { Directory.Delete(directory, recursive: true); }
+    }
+
+    public static bool NotOnWindows => !OperatingSystem.IsWindows();
+
+    // Off Windows, File.GetAttributes on a link stats its target as well, so a target under an automounted network path
+    // was contacted before the link was refused (#7189). The walk reads the part above the link through the attributes
+    // seam and never the link, whose target a read through the seam would stat.
+    [Vb6Format]
+    [Fact(Skip = "Windows reads a link's own attributes without following it", SkipUnless = nameof(NotOnWindows))]
+    public void A_link_inside_the_project_is_refused_without_its_attributes_being_read()
+    {
+        var directory = ResolvedTemp.CreateDirectory("hexide-7189-");
+        var inner = Directory.CreateDirectory(Path.Combine(directory, "project", "inner")).FullName;
+        var link = Path.Combine(inner, "linked");
+        Directory.CreateSymbolicLink(link, Directory.CreateDirectory(Path.Combine(directory, "away")).FullName);
+        var attributesOf = LocalPath.Attributes;
+        var asked = new List<string>();
+        try
+        {
+            var project = StandInForms.CreateProjectWithForm("Project1");
+            project.AbsolutePath = Path.Combine(directory, "project", "Project1.vbp");
+            var form = project.Forms[0];
+            form.AbsolutePath = Path.Combine(link, "Form1.frm");
+            LocalPath.Attributes = path =>
+            {
+                asked.Add(path);
+                return attributesOf(path);
+            };
+
+            ProjectWriteSafety.Prepare(DocumentIdentity.For(form), out _).Should().Contain($"linked path '{link}'");
+            asked.Should().Contain(inner, "the part above the link is read through the seam");
+            asked.Should().NotContain(path => path == link || path.StartsWith(link + Path.DirectorySeparatorChar, StringComparison.Ordinal),
+                "reading the link's attributes would stat its target");
+        }
+        finally
+        {
+            LocalPath.Attributes = attributesOf;
+            Directory.Delete(directory, recursive: true);
+        }
     }
 
     [Vb6Format]

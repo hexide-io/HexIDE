@@ -34,6 +34,8 @@
         <InternalsVisibleTo Include="HexIDE.Runtime.Tests" />
         <!-- The automation bridge shares the host's endpoint, preamble and peer-credential code (#6843). -->
         <InternalsVisibleTo Include="HexIDE.McpBridge" />
+        <!-- The automation server's write check reads a path as a link first, through LocalPath.OwnAttributes (#7189). -->
+        <InternalsVisibleTo Include="HexIDE.Desktop" />
     </ItemGroup>
 
     <ItemGroup>
