@@ -618,6 +618,53 @@ raise "Variable not defined" during execution. These behaviours are
 - **WHEN** an `As` clause changes a declared array's element type between an enum and Long or between distinct enum types
 - **THEN** it SHALL raise "Can't change data types of array elements", as measured in [#6400](https://github.com/hexide-io/HexIDE/issues/6400) (`redim-with-an-enum-type.md`)
 
+### Requirement: Allocation limits for new arrays
+
+Before allocating an array, for `ReDim`, `ReDim Preserve`, `Get` or anything else, the interpreter SHALL
+raise error 7 when its elements at VB6's sizes would exceed 2,147,483,647 bytes. It SHALL also raise 7
+when the array's estimated managed size would exceed half of the memory the GC reports available.
+
+#### Scenario: An array past VB6's limit
+
+- **WHEN** a program runs `ReDim a(1 To 600000000) As Long`, 2.4 GB of Longs
+- **THEN** it SHALL raise 7 without allocating the array
+
+#### Scenario: An array past the host's budget
+
+- **WHEN** a new array's estimated managed size is over half of the memory the GC reports available
+- **THEN** it SHALL raise 7 without allocating the array
+
+#### Scenario: ReDim Preserve past a limit
+
+- **WHEN** `ReDim Preserve` would grow an array past either limit
+- **THEN** it SHALL raise 7 and leave the array's bounds and elements as they were
+
+The first limit is reasoned from a 32-bit process's address space. The second is the host's: on a small
+machine it can refuse an array vb6.exe might hold. A Type's or a fixed-length String's own size isn't
+counted in either estimate yet. The reasoning, and the `Get` measurements, are in
+[#7047](https://github.com/hexide-io/HexIDE/issues/7047).
+
+### Requirement: A Random Get keeps the bounds a short record gave
+
+When a Random file's record gives an unlocked dynamic array its bounds and then runs out before its
+elements, `Get` SHALL raise 59 with the new bounds installed. A locked array SHALL still raise 10 after
+the record is read, and keep its bounds.
+
+#### Scenario: A Long array's record runs out
+
+- **WHEN** a Random record holds only the descriptor of a 1,000-element Long array, and `Get` reads it
+- **THEN** `Get` SHALL raise 59 and `UBound` SHALL read 999
+- **AND** `Seek` SHALL stay where it was
+
+#### Scenario: A Binary Get reads past the end of the file
+
+- **WHEN** a Binary `Get` into a Variant reads a 1,000-element Long array from a file holding only its 12-byte header
+- **THEN** the elements past the end SHALL read 0, and `Seek` SHALL count the whole array as read
+
+vb6.exe raised 59 with the bounds installed for a Long array in
+[#7047](https://github.com/hexide-io/HexIDE/issues/7047), and for a Type array in #4925. Other element
+types are reasoned from those two.
+
 ### Requirement: Bracketed Collection keys in bang reads
 
 Both grammars SHALL accept the bracketed bang selectors with spaces or a hash reported in

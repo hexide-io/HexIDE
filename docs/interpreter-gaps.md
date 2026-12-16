@@ -140,6 +140,15 @@ unsaved relative path is refused rather than written into the IDE's own working 
 
 ## Known host limitation
 
+- **Array allocation ([#7047](https://github.com/hexide-io/HexIDE/issues/7047)):** before allocating an array,
+  HexIDE raises 7 when its estimate, 81 bytes an element, is over half of the memory the GC reports available.
+  `ReDim`, `ReDim Preserve` and `Get` all pass through this check. VB6 needs far less per element, so on a small
+  machine this refuses arrays vb6.exe could hold. A `ReDim b(1 To 100000000) As Byte` estimates 8.1 GB, and is
+  refused where the GC reports under 16.2 GB. The cost is every element boxed up front, which
+  [#7002](https://github.com/hexide-io/HexIDE/issues/7002) tracks. Estimates under 64 MB aren't checked.
+  **Not counted yet:** a fixed-length String's width and a Type's fields. A large one can still ask for more than
+  the estimate says: that's left on #7047.
+
 - **Sorted ListBox/ComboBox order (#5059):** off Windows, sorted lists use the host's case-insensitive
   comparison in the program's culture, as decided on the Team Desk (2026-11-20). Hyphens, apostrophes
   and some symbols can therefore sort differently from VB6's Windows order. Windows uses its own
