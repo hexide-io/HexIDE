@@ -4500,12 +4500,13 @@ refuse with #5313 before Initialize. Maximizing, hiding or showing a child modal
 
 The MDI form SHALL use its saved client size for the menu bar, controls and workspace. A visible menu bar occupies
 the top of the client area and uses the runtime's menu colour. The runtime SHALL support one `PictureBox` per top,
-bottom and left edge, plus Timer, CommonDialog and ImageList.
+bottom and left edge, with a Toolbar also supported on the top or bottom edge and a StatusBar on the bottom edge.
+Each edge SHALL hold at most one aligned control. The form also supports Timer, CommonDialog and ImageList.
 [VB6 SP6 client-area measurements](../../../docs/vb6-fidelity-oracle/an-mdi-form-with-a-menu-and-aligned-pictureboxes.md).
 
 #### Scenario: Refuse an unmeasured MDI configuration
 
-- **WHEN** the saved MDI form uses another control or alignment, multiple controls on an edge, an aligned control hidden at load, disabled scroll bars, or `WindowList = True`
+- **WHEN** the saved MDI form uses another control or alignment, an empty Toolbar with nonzero Style, multiple controls on an edge, an aligned control hidden at load, disabled scroll bars, or `WindowList = True`
 - **THEN** the runtime SHALL refuse before Initialize and name the unsupported configuration and #5313
 
 #### Scenario: Show the measured MDI form with its menu and aligned controls
@@ -4528,7 +4529,25 @@ bottom and left edge, plus Timer, CommonDialog and ImageList.
 - **WHEN** a top PictureBox's Height changes, only that control and the left PictureBox change size, and the left box precedes the top box in the saved form
 - **THEN** the runtime SHALL raise Resize on the left PictureBox first and the top PictureBox second
 - **AND** other PictureBox Width and Height assignments SHALL refuse naming #5313
-- **AND** changing visibility keeps the hidden control's geometry and raises Resize only on controls whose size changes, refusing if several would resize
+- **AND** changing a PictureBox's visibility keeps the hidden control's geometry and raises Resize only on PictureBoxes whose size changes, refusing if several would resize
+
+#### Scenario: Lay out aligned Toolbars and StatusBars
+
+- **WHEN** a running MDI form has a top- or bottom-aligned Toolbar or a bottom-aligned StatusBar
+- **THEN** the runtime SHALL span the client below the menu with each bar and subtract its height from the workspace
+- **AND** a StatusBar keeps its own height, a Toolbar with buttons uses the existing contents-based height, and an empty Toolbar uses the larger of its saved Height and its saved HIMETRIC ButtonHeight rounded to whole pixels plus six pixels, as measured by [oracle PR #7197](https://github.com/hexide-io/HexIDE/pull/7197)
+- **AND** hidden bars track the client width through form resizes
+
+#### Scenario: Hide and show an aligned Toolbar or StatusBar
+
+- **WHEN** the program sets an aligned bar's Visible property
+- **THEN** the runtime SHALL update the workspace, keep the hidden bar at its last position and return a shown bar to its edge
+- **AND** child windows keep their bounds and only PictureBoxes whose dimensions changed raise Resize, as measured in the [VB6 SP6 visibility probe](../../../docs/vb6-fidelity-oracle/an-mdi-form-with-a-menu-and-aligned-pictureboxes.md#a-toolbar-or-statusbar-alone-on-its-edge-and-each-shown-again-beside-a-picturebox-2026-12-15-5313-7168)
+
+#### Scenario: Refuse unmeasured geometry changes on aligned bars
+
+- **WHEN** the program assigns Width, Left or Top, calls Move on either bar, or assigns Align or Height on a StatusBar
+- **THEN** the runtime SHALL refuse at the statement and name the member and #5313
 
 #### Scenario: Widen the parent while the workspace overflows
 
