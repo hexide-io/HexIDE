@@ -1744,7 +1744,8 @@ public partial class StatementExecutor : VB6Visitor<Task<ControlFlow>>, Debuggin
             ? () => WithForCounter(withCounter)
             : null;
         if (context.qualifiedForCounter() is { } qualifiedCounter)
-            resolveCounter = () => Task.FromResult<IByRefTarget>(QualifiedForCounter(qualifiedCounter));
+            resolveCounter = () => Task.FromResult<IByRefTarget>(
+                QualifiedForCounter(qualifiedCounter, context.qualifiedNextCounter()?.qualifiedForCounter()));
         // `For i% = …` and `Next i%` name the variable `i`, a local, a module's or another module's Public, checked against
         // its declared type; an undeclared one is declared with the character's type (measured for % & ! # @, #739).
         if (counter?.typeHint() is { } counterHint)
@@ -1823,11 +1824,19 @@ public partial class StatementExecutor : VB6Visitor<Task<ControlFlow>>, Debuggin
         return await RunIntegralFor(context, variable, resolveCounter, fromL, toL, stepL, atBody: false);
     }
 
-    private UdtFieldRef QualifiedForCounter(VB6Parser.QualifiedForCounterContext context)
+    private UdtFieldRef QualifiedForCounter(VB6Parser.QualifiedForCounterContext context, VB6Parser.QualifiedForCounterContext? next)
     {
-        var field = expressionExecutor.DirectUdtField(context.owner.CachedText(), context.field.CachedText());
+        var owner = context.owner.CachedText();
+        var name = context.field.CachedText();
+        if (interpreter.ExecutionContext.TryInspectVariable(currentEnv, owner, out var target) && IsObjectReference(target))
+            throw new VBCompileErrorException(VariableRequired) { Line = context.Start.Line };
+
+        var field = expressionExecutor.DirectUdtField(owner, name);
         if (field is null || field.DeclaredType is null && !field.IsVariant || field.FixedStringWidth is not null)
             throw new NotImplementedException($"For counter `{context.GetText()}` requires a scalar field of a Type variable (#7209)");
+        if (next is not null && (!owner.Equals(next.owner.CachedText(), StringComparison.OrdinalIgnoreCase)
+            || !name.Equals(next.field.CachedText(), StringComparison.OrdinalIgnoreCase)))
+            throw new NotImplementedException($"Next `{next.GetText()}` names a different For counter (#7209)");
         return field;
     }
 
@@ -6830,18 +6839,7 @@ public partial class StatementExecutor : VB6Visitor<Task<ControlFlow>>, Debuggin
         if (context.typeHint() is { } hint)
         {
             // These statement forms were measured in oracle PR #7206. A program's procedure can shadow the intrinsic.
-            var measured = hint.GetText() switch
-            {
-                "%" => subName.Equals("DoEvents", StringComparison.OrdinalIgnoreCase),
-                "$" => subName.Equals("Chr", StringComparison.OrdinalIgnoreCase),
-                _ => false,
-            };
-            if (!measured || interpreter.TryResolveProcedure(subName, currentModule, out _, out _)
-                || interpreter.TryResolveProperty(subName, currentModule, out _, out _)
-                || interpreter.GlobalMember(subName) is not null)
-                throw new NotImplementedException($"Call statement `{subName}{hint.GetText()}` is not implemented (#7209)");
-
-            await expressionExecutor.EvaluateFunction(subName, await expressionExecutor.EvaluateIntrinsicArgs(subName, context.argsCall()));
+            await CallWithTypeCharacter(subName, hint, context.argsCall());
             return ControlFlow.Nothing;
         }
 
@@ -6882,6 +6880,37 @@ public partial class StatementExecutor : VB6Visitor<Task<ControlFlow>>, Debuggin
                     : new VBSubOrFunctionNotDefinedException(subName);
         }
         return ControlFlow.Nothing;
+    }
+
+    private async Task CallWithTypeCharacter(string name, VB6Parser.TypeHintContext hint, VB6Parser.ArgsCallContext? args)
+    {
+        NotImplementedException Unmeasured() =>
+            new($"Call statement `{name}{hint.GetText()}` is not implemented (#7209)");
+
+        var groupedArguments = args?.children is [VB6Parser.ArgCallContext argument]
+            && argument.valueStmt() is VB6Parser.VsStructContext { } group && group.COMMA().Length != 0;
+        if (interpreter.TryResolveProcedure(name, currentModule, out var owner, out var procedure))
+        {
+            // Oracle PR #7224 measured statement calls even where the character disagrees with the Function's type.
+            if (!owner.PrePass.Procedures.ContainsKey(name) || groupedArguments)
+                throw Unmeasured();
+            await interpreter.RunNamed(owner, procedure, await expressionExecutor.ResolveCallArgs(args), currentEnv, stmtFrames);
+            return;
+        }
+
+        if (name.Equals("Date", StringComparison.OrdinalIgnoreCase) || name.Equals("Time", StringComparison.OrdinalIgnoreCase)
+            || interpreter.TryResolveProperty(name, currentModule, out _, out _)
+            || interpreter.GlobalMember(name) is not null
+            || !VB6BuiltIns.IsBuiltInFunction(name) && !name.Equals("CreateObject", StringComparison.OrdinalIgnoreCase)
+            || interpreter.Modules.All.Any(module => module.PrePass.Declares.TryGetValue(name, out var declaration)
+                && (ReferenceEquals(module, currentModule) || module.Kind == InterpreterModuleKind.Standard && !declaration.IsPrivate)))
+            throw Unmeasured();
+
+        if (name.Equals("Mid", StringComparison.OrdinalIgnoreCase) || name.Equals("Len", StringComparison.OrdinalIgnoreCase)
+            || groupedArguments)
+            throw new VBCompileErrorException("Syntax error");
+        if (await expressionExecutor.EvaluateFunction(name, await expressionExecutor.EvaluateIntrinsicArgs(name, args)) is null)
+            throw Unmeasured();
     }
 
     public override async Task<ControlFlow> VisitImplicitCallStmt_InBlock(VB6Parser.ImplicitCallStmt_InBlockContext context) => await base.VisitImplicitCallStmt_InBlock(context);

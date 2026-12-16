@@ -778,15 +778,8 @@ public partial class ExpressionExecutor : VB6Visitor<Task<object?>>
 
     internal async Task<int> FileNumber(VB6Parser.FileNumberContext fileNumber)
     {
-        if (fileNumber.field is { } member)
-        {
-            var field = fileNumber.owner is { } owner
-                ? DirectUdtField(owner.Text[1..], member.CachedText())
-                : null;
-            if (field is null || field.DeclaredType is null && !field.IsVariant)
-                throw new NotImplementedException($"File number `{fileNumber.GetText()}` requires a scalar field of a Type variable (#7209)");
-            return CoerceFileNumber(field.Read(), fileNumber);
-        }
+        if (fileNumber.iCS_S_MemberCall() is { Length: > 0 } members)
+            return await MemberFileNumber(fileNumber, members);
 
         if (fileNumber.index is not { } index)
             return await FileNumber(fileNumber.valueStmt());
@@ -798,6 +791,49 @@ public partial class ExpressionExecutor : VB6Visitor<Task<object?>>
 
         var value = await IndexResult(array, [await EvaluateValueFast(index)], fileNumber);
         return CoerceFileNumber(value, fileNumber);
+    }
+
+    private async Task<int> MemberFileNumber(VB6Parser.FileNumberContext context, VB6Parser.ICS_S_MemberCallContext[] members)
+    {
+        NotImplementedException Unmeasured() =>
+            new($"File number `{context.GetText()}` requires a numeric or String member (#7209)");
+
+        var owner = context.owner?.Text[1..];
+        if (owner is not null && members.Length == 1 && DirectUdtField(owner, MemberName(members[0])) is { } field)
+        {
+            // Keep the coercions already used by a direct Type field (#7207).
+            if (field.DeclaredType is null && !field.IsVariant)
+                throw Unmeasured();
+            var direct = field.Read();
+            if (direct.Type.IsArray || direct.Value is VbUdt || direct.Type == Vb6Value.ValueType.Object
+                || direct.Type == Vb6Value.ValueType.Control || direct.Type == Vb6Value.ValueType.CSharpProxyObject)
+                throw Unmeasured();
+            return CoerceFileNumber(direct, context);
+        }
+
+        Vb6Value receiver;
+        if (owner is null)
+        {
+            if (!withTargets.TryPeek(out receiver))
+                throw Unmeasured();
+        }
+        else
+        {
+            var (found, value) = await interpreter.ReadVariable(env, owner);
+            if (!found)
+                throw Unmeasured();
+            receiver = value;
+        }
+
+        var type = receiver.Type;
+        if (receiver.HeldAsVariant || receiver.Value is not VbUdt && type != Vb6Value.ValueType.Object
+            && type != Vb6Value.ValueType.Control && type != Vb6Value.ValueType.CSharpProxyObject)
+            throw Unmeasured();
+        var member = await ResolveMemberChain(receiver, members, 0, context);
+        if (!VbNumeric.IsCoreNumeric(member.Type) && member.Type != Vb6Value.ValueType.Decimal
+            && member.Type != Vb6Value.ValueType.String)
+            throw Unmeasured();
+        return CoerceFileNumber(member, context);
     }
 
     // The direct field forms use only the storage of a Type variable. Inspect the receiver so a refused object
@@ -1697,9 +1733,8 @@ public partial class ExpressionExecutor : VB6Visitor<Task<object?>>
         if (key.Length < 2 || key[0] != '[' || key[^1] != ']')
             return key;
         var text = key[1..^1];
-        foreach (var character in text)
-            if (!char.IsLetterOrDigit(character) && character is not ('_' or ' ' or '\t' or '#' or '-' or '.'))
-                throw new NotImplementedException($"Punctuation in bang key `!{key}` is not implemented (#7209)");
+        if (text.Contains('['))
+            throw new VBCompileErrorException("Syntax error");
         return text;
     }
 

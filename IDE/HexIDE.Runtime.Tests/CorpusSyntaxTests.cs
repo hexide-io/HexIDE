@@ -1,4 +1,5 @@
 using System.IO;
+using HexIDE.Runtime.Components.InBox;
 using HexIDE.Runtime.Interpreter;
 
 namespace HexIDE.Runtime.Tests;
@@ -204,62 +205,108 @@ public class CorpusSyntaxTests : BaseVBTestFixture
         AssertDebugLog([new Vb6Value(1L), new Vb6Value(2L), new Vb6Value(3L), new Vb6Value(4L), new Vb6Value(0L)]);
     }
 
+    // VB6 SP6 native and p-code measurements, 2026-12-16: https://github.com/hexide-io/HexIDE/pull/7224
     [Theory]
-    [InlineData("Len& \"a\"")]
-    [InlineData("UserSub%")]
-    [InlineData("UserFunction$ 1")]
-    [InlineData("DoEvents&")]
-    public async Task Unmeasured_type_characters_on_call_statements_are_refused(string statement)
+    [InlineData("UserSub%", "UserSub", 0)]
+    [InlineData("UserFunction$ 1", "UserFunction", 1)]
+    [InlineData("UserFunction% 1", "UserFunction", 1)]
+    [InlineData("UserLong& 1", "UserLong", 1)]
+    [InlineData("Chr$ (13)", "Chr", 13)]
+    // Oracle PR #7227, c17 and c18: a Function declared with a character takes another one as a statement.
+    [InlineData("FT& 1", "FT", 1)]
+    [InlineData("FT% 1", "FT", 1)]
+    public async Task A_type_character_on_a_procedure_statement_does_not_change_the_call(string statement, string name, int argument)
     {
-        var run = () => Run($$"""
+        await Run($$"""
             Option Explicit
 
             Private Sub UserSub()
+                Debug.Print "UserSub"
+                Debug.Print 0
             End Sub
 
             Private Function UserFunction(ByVal n As Integer) As String
-                UserFunction = "x"
+                Debug.Print "UserFunction"
+                Debug.Print n
+            End Function
+
+            Private Function UserLong(ByVal n As Integer) As Long
+                Debug.Print "UserLong"
+                Debug.Print n
+            End Function
+
+            Private Function Chr(ByVal n As Integer) As String
+                Debug.Print "Chr"
+                Debug.Print n
+            End Function
+
+            Private Function FT%(ByVal n As Integer)
+                Debug.Print "FT"
+                Debug.Print n
             End Function
 
             Sub Main()
+                {{statement}}
+            End Sub
+            Main
+            """);
+
+        AssertDebugLog([name, argument]);
+    }
+
+    [Theory]
+    [InlineData("DoEvents&")]
+    [InlineData("UCase$ \"a\"")]
+    [InlineData("Trim$ (\" a \")")]
+    [InlineData("Left$ \"abc\", 1")]
+    public async Task An_intrinsic_statement_with_a_type_character_runs(string statement)
+    {
+        await Run($$"""
+            Sub Main()
+                On Error Resume Next
+                {{statement}}
+                Debug.Print Err.Number
+            End Sub
+            Main
+            """);
+
+        AssertDebugLog([new Vb6Value(0L)]);
+    }
+
+    [Theory]
+    [InlineData("Left$ (\"abc\", 1)")]
+    [InlineData("Mid$ (s, 1)")]
+    [InlineData("Mid$ s, 1")]
+    [InlineData("Len& \"a\"")]
+    [InlineData("Len& (\"a\")")]
+    [InlineData("Len \"a\"")]
+    [InlineData("Len (\"a\")")]
+    public async Task Rejected_intrinsic_statements_report_syntax_error(string statement)
+    {
+        var run = () => Run($$"""
+            Sub Main()
+                Dim s As String
                 On Error Resume Next
                 {{statement}}
             End Sub
             Main
             """);
 
-        await run.Should().ThrowAsync<NotImplementedException>().WithMessage("*#7209*");
-    }
-
-    [Fact]
-    public async Task A_user_function_shadowing_Chr_is_refused_as_a_typed_statement()
-    {
-        var run = () => Run("""
-            Option Explicit
-
-            Private Function Chr(ByVal n As Integer) As String
-                Chr = "x"
-            End Function
-
-            Sub Main()
-                Chr$ (13)
-            End Sub
-            Main
-            """);
-
-        await run.Should().ThrowAsync<NotImplementedException>().WithMessage("*#7209*");
+        (await run.Should().ThrowAsync<VBCompileErrorException>()).Which.Message
+            .Should().Be("Compile error:\n\nSyntax error");
     }
 
     [Theory]
-    [InlineData("Debug.Print c![a+b]")]
-    [InlineData("With c\nDebug.Print ![a/b]\nEnd With")]
-    public async Task Other_punctuation_in_a_bang_key_is_refused(string statement)
+    [InlineData("Date$", "")]
+    [InlineData("Time$", "")]
+    [InlineData("UserSub% (1, 2)", "Private Sub UserSub(a As Integer, b As Integer)\nEnd Sub")]
+    [InlineData("UCase$", "Private Property Get UCase() As String\nEnd Property")]
+    [InlineData("UCase$ \"a\"", "Private Declare Function UCase Lib \"example.dll\" (ByVal s As String) As String")]
+    public async Task Unmeasured_typed_statement_calls_still_refuse(string statement, string declaration)
     {
         var run = () => Run($$"""
-            Option Explicit
-
+            {{declaration}}
             Sub Main()
-                Dim c As New Collection
                 {{statement}}
             End Sub
             Main
@@ -268,56 +315,267 @@ public class CorpusSyntaxTests : BaseVBTestFixture
         await run.Should().ThrowAsync<NotImplementedException>().WithMessage("*#7209*");
     }
 
+    [Fact]
+    public async Task A_type_character_on_a_global_library_member_is_still_refused()
+    {
+        var library = new RuntimeLibrary("Probe", "{11111111-1111-1111-1111-111111111111}", "1.0",
+            [new("Globals", () => throw new InvalidOperationException("The library should not be loaded"), ["Trim"], true)],
+            new Dictionary<string, IReadOnlyDictionary<string, long>>());
+        var interpreter = new BasicInterpreter(new MockStdLib(debug), context, rootEnv, """
+            Sub Main()
+                Trim$ (" a ")
+            End Sub
+            """);
+        interpreter.SetAppInfo(new AppInfo(ControlLibraries: [library]));
+
+        var run = () => interpreter.RunStartupSubMain();
+        await run.Should().ThrowAsync<NotImplementedException>().WithMessage("*#7209*");
+    }
+
     [Theory]
-    [InlineData("Close #holder.n")]
-    [InlineData("For holder.n = 1 To 3\nNext")]
-    public async Task A_class_property_is_refused_as_a_file_number_or_counter(string statement)
+    [InlineData("a+b")]
+    [InlineData("a/b")]
+    [InlineData("a*b")]
+    [InlineData("a\\b")]
+    [InlineData("a^b")]
+    [InlineData("a&b")]
+    [InlineData("a=b")]
+    [InlineData("a<b")]
+    [InlineData("a>b")]
+    [InlineData("a,b")]
+    [InlineData("a;b")]
+    [InlineData("a(b")]
+    [InlineData("a)b")]
+    [InlineData("a!b")]
+    [InlineData("a$b")]
+    [InlineData("a%b")]
+    [InlineData("a@b")]
+    [InlineData("a{b")]
+    [InlineData("a}b")]
+    [InlineData("a:b")]
+    [InlineData("a/b", true)]
+    public async Task Bang_reads_the_item_for_a_key_holding_punctuation(string key, bool withRelative = false)
+    {
+        var read = withRelative ? $"With c\nDebug.Print ![{key}]\nEnd With" : $"Debug.Print c![{key}]";
+        await Run($$"""
+            Sub Main()
+                Dim c As New Collection
+                c.Add "found", "{{key}}"
+                {{read}}
+            End Sub
+            Main
+            """);
+
+        AssertDebugLog(["found"]);
+    }
+
+    [Fact]
+    public async Task An_opening_bracket_inside_a_bang_key_is_a_syntax_error()
+    {
+        var run = () => Run("""
+            Sub Main()
+                Dim c As New Collection
+                c.Add "found", "a[b"
+                Debug.Print c![a[b]
+            End Sub
+            Main
+            """);
+
+        (await run.Should().ThrowAsync<VBCompileErrorException>()).Which.Message
+            .Should().Be("Compile error:\n\nSyntax error");
+    }
+
+    private const string HolderProperty = """
+        Private number As Integer
+
+        Public Property Get n() As Integer
+            n = number
+        End Property
+
+        Public Property Let n(ByVal value As Integer)
+            number = value
+        End Property
+        """;
+
+    private const string HolderField = "Public n As Integer";
+
+    private static string BinaryFileStatements(string file, string number) => $$"""
+        Open "{{file}}" For Binary As #{{number}}
+        Debug.Print Err.Number
+        b = 42
+        Put #{{number}}, 1, b
+        Debug.Print Err.Number
+        b = 0
+        Get #{{number}}, 1, b
+        Debug.Print Err.Number
+        Debug.Print b
+        Close #{{number}}
+        Debug.Print Err.Number
+        Put #{{number}}, 1, b
+        Debug.Print Err.Number
+        """;
+
+    [Theory]
+    [InlineData(HolderProperty)]
+    [InlineData(HolderField)]
+    public async Task Binary_file_statements_read_the_file_number_from_a_class_member(string holder)
+    {
+        var file = Path.GetTempFileName();
+        try
+        {
+            await RunClasses($$"""
+                Option Explicit
+
+                Sub Main()
+                    Dim h As New Holder, b As Byte
+                    h.n = FreeFile
+                    On Error Resume Next
+                    {{BinaryFileStatements(file, "h.n")}}
+                End Sub
+                Main
+                """, ("Holder", holder));
+
+            var noError = new Vb6Value(0L);
+            AssertDebugLog([noError, noError, noError, new Vb6Value((byte)42), noError, new Vb6Value(52L)]);
+        }
+        finally
+        {
+            File.Delete(file);
+        }
+    }
+
+    [Theory]
+    [InlineData("n As Integer", "With t", ".n", "End With")]
+    [InlineData("i As Inner", "", "t.i.n", "")]
+    public async Task Binary_file_statements_read_a_With_relative_or_nested_Type_field(
+        string field, string startWith, string number, string endWith)
+    {
+        var file = Path.GetTempFileName();
+        try
+        {
+            await Run($$"""
+                Option Explicit
+                Private Type Inner
+                    n As Integer
+                End Type
+                Private Type Outer
+                    {{field}}
+                End Type
+
+                Sub Main()
+                    Dim t As Outer, b As Byte
+                    {{startWith}}
+                    {{number}} = FreeFile
+                    On Error Resume Next
+                    {{BinaryFileStatements(file, number)}}
+                    {{endWith}}
+                End Sub
+                Main
+                """);
+
+            var noError = new Vb6Value(0L);
+            AssertDebugLog([noError, noError, noError, new Vb6Value((byte)42), noError, new Vb6Value(52L)]);
+        }
+        finally
+        {
+            File.Delete(file);
+        }
+    }
+
+    [Theory]
+    [InlineData("n As Object")]
+    [InlineData("n(1) As Integer")]
+    [InlineData("n As Inner")]
+    public async Task An_object_array_or_Type_field_still_refuses_as_a_file_number(string field)
+    {
+        var run = () => Run($$"""
+            Private Type Inner
+                i As Integer
+            End Type
+            Private Type Outer
+                {{field}}
+            End Type
+
+            Sub Main()
+                Dim t As Outer
+                Close #t.n
+            End Sub
+            Main
+            """);
+
+        await run.Should().ThrowAsync<NotImplementedException>().WithMessage("*#7209*");
+    }
+
+    [Theory]
+    [InlineData(HolderProperty, "Next")]
+    [InlineData(HolderField, "Next")]
+    [InlineData(HolderField, "Next h.n")]
+    public async Task For_rejects_a_class_member_before_evaluating_its_bounds(string holder, string next)
     {
         var run = () => RunClasses($$"""
             Option Explicit
 
+            Private Function Bound() As Integer
+                Debug.Print "header"
+                Bound = 1
+            End Function
+
             Sub Main()
-                Dim holder As New FileHolder
-                {{statement}}
+                Dim h As New Holder
+                On Error Resume Next
+                For h.n = Bound() To 3
+                {{next}}
             End Sub
             Main
-            """, ("FileHolder", """
-            Public Property Get n() As Integer
-                Err.Raise 5
-            End Property
-            """));
+            """, ("Holder", holder));
 
-        await run.Should().ThrowAsync<NotImplementedException>().WithMessage("*#7209*");
+        var error = (await run.Should().ThrowAsync<VBCompileErrorException>()).Which;
+        error.Message.Should().Be("Compile error:\n\nVariable required - can't assign to this expression");
+        error.Line.Should().Be(11);
+        AssertDebugLog([]);
     }
 
     [Fact]
-    public async Task A_control_property_is_refused_as_a_file_number()
+    public async Task A_matching_qualified_Next_steps_the_original_Type_field()
     {
-        context.AllocVariable(rootEnv, "field", new Vb6Value(new Avalonia.Controls.TextBox()));
-        var run = () => Run("""
-            Sub Main()
-                Close #field.Width
-            End Sub
-            Main
-            """);
-
-        await run.Should().ThrowAsync<NotImplementedException>().WithMessage("*#7209*");
-    }
-
-    [Fact]
-    public async Task A_With_relative_member_is_refused_as_a_file_number()
-    {
-        var run = () => Run("""
+        await Run("""
             Option Explicit
-            Private Type TF
-                n As Integer
+            Private Type TL
+                n As Long
             End Type
 
             Sub Main()
-                Dim t As TF
-                With t
-                    Close #.n
-                End With
+                Dim t As TL
+                For t.n = 1 To 3
+                    Debug.Print t.n
+                Next T.N
+                Debug.Print t.n
+            End Sub
+            Main
+            """);
+
+        AssertDebugLog([new Vb6Value(1L), new Vb6Value(2L), new Vb6Value(3L), new Vb6Value(4L)]);
+    }
+
+    [Theory]
+    [InlineData("n As Object")]
+    [InlineData("n(1) As Integer")]
+    [InlineData("n As Inner")]
+    [InlineData("n As String * 4")]
+    public async Task Unsupported_fields_still_refuse_as_qualified_For_counters(string field)
+    {
+        var run = () => Run($$"""
+            Private Type Inner
+                i As Integer
+            End Type
+            Private Type Outer
+                {{field}}
+            End Type
+
+            Sub Main()
+                Dim t As Outer
+                For t.n = 1 To 3
+                Next
             End Sub
             Main
             """);
@@ -325,17 +583,26 @@ public class CorpusSyntaxTests : BaseVBTestFixture
         await run.Should().ThrowAsync<NotImplementedException>().WithMessage("*#7209*");
     }
 
-    [Fact]
-    public void A_qualified_member_after_Next_remains_a_syntax_error()
+    [Theory]
+    [InlineData("t.m")]
+    [InlineData("u.n")]
+    public async Task A_Next_naming_a_different_qualified_counter_is_refused(string next)
     {
-        var parse = () => new SyntaxChecker().Run("""
+        var run = () => Run($$"""
+            Private Type TL
+                n As Long
+                m As Long
+            End Type
+
             Sub Main()
+                Dim t As TL, u As TL
                 For t.n = 1 To 3
-                Next t.n
+                Next {{next}}
             End Sub
+            Main
             """);
 
-        parse.Should().Throw<VBCompileErrorException>().WithMessage("*Syntax error*");
+        await run.Should().ThrowAsync<NotImplementedException>().WithMessage("*#7209*");
     }
 
     [Fact]

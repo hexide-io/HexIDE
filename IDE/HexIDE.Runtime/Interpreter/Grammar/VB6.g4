@@ -886,7 +886,8 @@ forNextStmt
    : FOR WS (iCS_S_VariableOrProcedureCall typeHint? (WS asTypeClause)? | withForCounter | qualifiedForCounter)
      WS? EQ WS? valueStmt WS TO WS valueStmt (WS STEP WS valueStmt)? (lineSep lineHead | blockSep (block lineSep lineHead | block blockSep)?)
      NEXT ({$ctx.withForCounter() == null && $ctx.qualifiedForCounter() == null}? WS ambiguousIdentifier typeHint?
-         | {$ctx.withForCounter() != null}? WS iCS_S_MembersCall)?
+         | {$ctx.withForCounter() != null}? WS iCS_S_MembersCall
+         | {$ctx.qualifiedForCounter() != null}? WS qualifiedNextCounter)?
    ;
 
 withForCounter
@@ -895,6 +896,10 @@ withForCounter
 
 qualifiedForCounter
    : owner=ambiguousIdentifier DOT field=ambiguousIdentifier
+   ;
+
+qualifiedNextCounter
+   : qualifiedForCounter
    ;
 
 functionStmt
@@ -1050,7 +1055,9 @@ fileNumber
    | name=FILENUMBER {char.IsLetter($name.text[1]) && (char.IsLetterOrDigit($name.text[^1]) || $name.text[^1] == '_')}?
      LPAREN WS? index=valueStmt WS? RPAREN
    | (owner=FILENUMBER {char.IsLetter($owner.text[1]) && (char.IsLetterOrDigit($owner.text[^1]) || $owner.text[^1] == '_')}?
-     | HASH) DOT field=ambiguousIdentifier
+     | HASH) iCS_S_MemberCall+
+     {System.Array.TrueForAll($ctx.iCS_S_MemberCall(), m => m.Start.Type == DOT && m.continuedMemberWhitespace() == null
+        && m.iCS_S_VariableOrProcedureCall() is { } field && field.typeHint() == null && field.dictionaryCallStmt() == null)}?
    ;
 
 outputList
