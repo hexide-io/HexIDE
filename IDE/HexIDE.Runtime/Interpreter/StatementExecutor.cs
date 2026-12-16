@@ -1743,6 +1743,8 @@ public partial class StatementExecutor : VB6Visitor<Task<ControlFlow>>, Debuggin
         Func<Task<IByRefTarget>>? resolveCounter = withCounter is not null
             ? () => WithForCounter(withCounter)
             : null;
+        if (context.qualifiedForCounter() is { } qualifiedCounter)
+            resolveCounter = () => Task.FromResult<IByRefTarget>(QualifiedForCounter(qualifiedCounter));
         // `For i% = …` and `Next i%` name the variable `i`, a local, a module's or another module's Public, checked against
         // its declared type; an undeclared one is declared with the character's type (measured for % & ! # @, #739).
         if (counter?.typeHint() is { } counterHint)
@@ -1819,6 +1821,14 @@ public partial class StatementExecutor : VB6Visitor<Task<ControlFlow>>, Debuggin
         // oracle (0 To 10 Step 3 → 12; empty 1 To 3 → 4). An empty body still counts.
         StoreForCounter(variable, field, ForCounterValue(fromL));
         return await RunIntegralFor(context, variable, resolveCounter, fromL, toL, stepL, atBody: false);
+    }
+
+    private UdtFieldRef QualifiedForCounter(VB6Parser.QualifiedForCounterContext context)
+    {
+        var field = expressionExecutor.DirectUdtField(context.owner.CachedText(), context.field.CachedText());
+        if (field is null || field.DeclaredType is null && !field.IsVariant || field.FixedStringWidth is not null)
+            throw new NotImplementedException($"For counter `{context.GetText()}` requires a scalar field of a Type variable (#7209)");
+        return field;
     }
 
     private async Task<IByRefTarget> WithForCounter(VB6Parser.WithForCounterContext context)
@@ -6816,7 +6826,25 @@ public partial class StatementExecutor : VB6Visitor<Task<ControlFlow>>, Debuggin
 
     public override async Task<ControlFlow> VisitICS_B_ProcedureCall(VB6Parser.ICS_B_ProcedureCallContext context)
     {
-        var subName = context.keyword?.Text ?? context.certainIdentifier().CachedText();
+        var subName = context.keyword?.Text ?? context.suffixedKeyword?.Text ?? context.certainIdentifier().CachedText();
+        if (context.typeHint() is { } hint)
+        {
+            // These statement forms were measured in oracle PR #7206. A program's procedure can shadow the intrinsic.
+            var measured = hint.GetText() switch
+            {
+                "%" => subName.Equals("DoEvents", StringComparison.OrdinalIgnoreCase),
+                "$" => subName.Equals("Chr", StringComparison.OrdinalIgnoreCase),
+                _ => false,
+            };
+            if (!measured || interpreter.TryResolveProcedure(subName, currentModule, out _, out _)
+                || interpreter.TryResolveProperty(subName, currentModule, out _, out _)
+                || interpreter.GlobalMember(subName) is not null)
+                throw new NotImplementedException($"Call statement `{subName}{hint.GetText()}` is not implemented (#7209)");
+
+            await expressionExecutor.EvaluateFunction(subName, await expressionExecutor.EvaluateIntrinsicArgs(subName, context.argsCall()));
+            return ControlFlow.Nothing;
+        }
+
         RefuseModulePropertyStatement(subName);
         if (await TryUserControlPropertyChanged(subName, context.argsCall()))
             return ControlFlow.Nothing;
