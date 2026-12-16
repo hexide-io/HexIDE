@@ -41,7 +41,6 @@ public class UndeclaredMemberTests : BaseVBTestFixture
     }
 
     [Theory]
-    [InlineData("Printer.P", "Printer")]
     [InlineData("LoadResData.P", "LoadResData")]
     public async Task MissingIntrinsicStillRefuses(string expression, string name)
     {

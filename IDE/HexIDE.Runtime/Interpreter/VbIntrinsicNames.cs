@@ -53,7 +53,7 @@ internal static class VbIntrinsicNames
 
     private static readonly HashSet<string> ObjectNames = new(StringComparer.OrdinalIgnoreCase)
     {
-        "Clipboard", "Printer", "Printers"
+        "Clipboard"
     };
 
     internal static bool IsBuiltInObject(string name) => ObjectNames.Contains(name);
