@@ -957,3 +957,59 @@ Every `Err.Number` was 0.
 height, 660 until it has buttons (`IDE/HexIDE.Runtime/BuiltinControls/VBToolbar.cs:428`, `:336-337`). The bar's own
 height is set from that only once it has had buttons (`:233-237`), and the saved `ButtonHeight` isn't read
 (`IDE/HexIDE.Runtime/Components/InBox/ToolbarComponentClass.cs:82-83`). No HexIDE test reads these two bars yet.
+
+### What a bar paints beside its buttons, and its height by Style (2026-12-16, #7205, `/make`, native and p-code, SP6)
+
+**The question.** On an MDI form, HexIDE shows the workspace's grey behind a Toolbar, because its bar draws no
+background (#7205). What does VB6's bar paint where it has no button?
+
+**The probe.** t1, built and run as qm was: VB6 SP6 (VB6.EXE 6.00.9782), `/make`, native code and p-code, each EXE run
+on the guest's console, Windows 10 at 96 dpi. **Native and p-code logged the same lines.**
+- **Two forms, each with one MSCOMCTL Toolbar,** saved as qf's was: `Align = 1`, `Height = 420`,
+  `ButtonHeight = 582`, `Appearance = 1`, no buttons, `Style` 0.
+  - **An MDI form,** with no menu and its default `BackColor`, AppWorkspace.
+  - **An ordinary form,** with `BackColor = &H000000FF&`, red.
+- **Each form was shown in turn, and its bar changed at run time in four steps,** each building on the one before:
+  1. as loaded;
+  2. `Style = 1`;
+  3. three captioned buttons added, `Buttons.Add , , "One"` and so on;
+  4. `Style = 0`.
+- **After each step,** `Sub Main` refreshed the form and pumped messages for half a second. Then it read pixels with
+  `GetPixel` three ways: from the form drawn by `PrintWindow` with flags 0, from the same with flag 2
+  (`PW_RENDERFULLCONTENT`), and from the screen. **The three agreed at every point.**
+- **The points,** taken from the bar's window rectangle:
+  - 4 pixels in from its right end, 3 below its top, and again at its middle row;
+  - 3 in from its left end, 3 above its bottom;
+  - 20 right of its left end and 20 below its bottom, in the form's own area.
+
+`GetSysColor` gave `COLOR_BTNFACE` as &HF0F0F0 and `COLOR_APPWORKSPACE` as &HABABAB. The colours below are COLORREF
+hex, `&HBBGGRR`.
+
+| Form, step | Bar, in pixels | Right end, top | Right end, middle | Left end, bottom | Below the bar |
+|---|---|---|---|---|---|
+| MDI, as loaded: `Style` 0, no buttons | 304 × 28 | F0F0F0 | F0F0F0 | F0F0F0 | ABABAB |
+| MDI, `Style = 1` | 304 × 24 | F0F0F0 | F0F0F0 | F0F0F0 | ABABAB |
+| MDI, three buttons, `Style` 1 | 304 × 40 | F0F0F0 | F0F0F0 | F0F0F0 | ABABAB |
+| MDI, `Style = 0` | 304 × 44 | F0F0F0 | F0F0F0 | **696969** | ABABAB |
+| red, as loaded | 304 × 28 | F0F0F0 | F0F0F0 | F0F0F0 | 0000FF |
+| red, `Style = 1` | 304 × 24 | F0F0F0 | F0F0F0 | F0F0F0 | 0000FF |
+| red, three buttons, `Style` 1 | 304 × 40 | F0F0F0 | F0F0F0 | F0F0F0 | 0000FF |
+| red, `Style = 0` | 304 × 44 | F0F0F0 | F0F0F0 | **696969** | 0000FF |
+
+**What the rows show:**
+- **A bar paints the button face where it has no button,** whatever the form's colour, flat or not, and with
+  buttons or without them. On the MDI form, the workspace's grey starts below the bar.
+- **The 696969, a dark grey, came only with three `Style` 0 buttons,** where the point may fall on the first
+  button's edge. Which part drew it wasn't measured.
+- **The bar's height follows `Style`.** A button-less bar was 28 pixels high in `Style` 0 and 24 in `Style` 1, and one
+  with three captioned buttons 44 and 40. `Style` 1 took 4 pixels less each time. [The bar](#the-bar) records 2 pixels
+  over the buttons for a `Style` 1 top-aligned bar, and the height rows above 6 for `Style` 0, which fits.
+
+**Not measured:**
+- the colour between two buttons, or between a button and the bar's top edge;
+- a bar saved with `Style = 1`, or with buttons, rather than changed at run time;
+- a bar aligned elsewhere than the top, an unaligned bar, or `Appearance = 0`;
+- another Windows colour scheme, where `COLOR_BTNFACE` differs.
+
+**HexIDE, on main at `5b219d149` (2026-12-16).** `VBToolbar` sets its background transparent
+(`IDE/HexIDE.Runtime/BuiltinControls/VBToolbar.cs:29`, and the styles at `:35` and `:41`), as #7205 reports.

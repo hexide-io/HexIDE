@@ -47,3 +47,115 @@ when it runs?
 - every shape here that VB6 builds is a "Syntax error";
 - `Date` alone is a "Syntax error" too, where VB6 says "Invalid use of property";
 - `For .n = 1 To 3` inside `With t` parses. VB6 wasn't asked about it.
+
+### Type characters on call statements, members as file numbers and For counters, and bang-key punctuation (2026-12-16, #7209, `/make`, native and p-code, SP6)
+
+**The question.** #7207 ran the shapes above and refused their neighbours, naming #7209:
+- another name with a type character, called as a statement;
+- a class's or a control's property as a file number or a For counter;
+- `Next t.n` after a Type-member counter;
+- a bang key holding other punctuation.
+
+What does VB6 do with each?
+
+**The probe.**
+- **Build:** as above, VB6 SP6 (VB6.EXE 6.00.9782) `/make`, native code and p-code, each EXE run on the guest's
+  console, Windows 10 at 96 dpi. **Native and p-code logged the same lines in every project.**
+- **One project per shape that could fail to compile,** so that one refusal can't hide another. Each is a Standard
+  EXE whose `Sub Main` runs under `On Error Resume Next` and logs `Err.Number` after each statement.
+- **The program's own procedures log a line when they run:** `Private Sub UserSub()`,
+  `Private Function UserFunction(ByVal n As Integer) As String` and
+  `Private Function UserLong(ByVal n As Integer) As Long`.
+- **Where a compile error was:** `/make`'s log numbers lines 2 below the line in the `.bas` file, the same in every
+  project. Each failing project holds one probed statement, and its log named that statement's line.
+
+*A name with a type character, called as a statement:*
+
+| Project | Statement | `/make` | When it runs |
+|---|---|---|---|
+| c3 | `UserSub%` | builds | `UserSub` ran, `Err.Number` 0 |
+| c4 | `UserFunction$ 1` | builds | `UserFunction` ran with 1, `Err.Number` 0 |
+| c5 | `UserFunction% 1`, the `%` disagreeing with the Function's `As String` | builds | `UserFunction` ran with 1, `Err.Number` 0 |
+| c11 | `UserLong& 1` | builds | `UserLong` ran with 1, `Err.Number` 0 |
+| c7 | `Chr$ (13)`, beside the program's own `Private Function Chr(ByVal n As Integer) As String` | builds | **the program's `Chr` ran, with 13**, `Err.Number` 0 |
+| c6 | `DoEvents&` | builds | `Err.Number` 0 |
+| c8 | `UCase$ "a"` | builds | `Err.Number` 0 |
+| c9 | `Trim$ (" a ")` | builds | `Err.Number` 0 |
+| c10 | `Left$ "abc", 1` | builds | `Err.Number` 0 |
+| c12 | `Left$ ("abc", 1)` | **fails:** "Syntax error" | |
+| c1 | `Mid$ (s, 1)` | **fails:** "Syntax error" | |
+| c13 | `Mid$ s, 1` | **fails:** "Syntax error" | |
+| c2 | `Len& "a"` | **fails:** "Syntax error" | |
+| c14 | `Len "a"` | **fails:** "Syntax error" | |
+| c15 | `Len ("a")` | **fails:** "Syntax error" | |
+| c16 | `Len& ("a")` | **fails:** "Syntax error" | |
+
+*A member as a file number,* `x` below. Each project ran `Open p For Binary As #x`, `Put #x, 1, b` with `b = 42`,
+`Get #x, 1, b` after `b = 0`, `Close #x`, and then `Put #x, 1, b` again. `x` held `FreeFile`, 1, in each.
+
+| Project | `x` | When it runs |
+|---|---|---|
+| f1 | `h.n`, where `h` is a `New Holder` and `n` a `Property Get` and `Property Let` pair over a Private Integer | `Err.Number` 0 through `Close` and `b` read back 42, then **52** from the `Put` after `Close` |
+| f2 | `h.n`, where `n` is the class's `Public n As Integer` | the same |
+| f3 | `t.MaxLength`, where `t` is a `TextBox` variable set to a loaded form's TextBox | the same |
+| f4 | `.n` inside `With t`, where `t` is a variable of a `Private Type` holding `n As Integer` | the same |
+| f5 | `t.i.n`, where `t`'s Type has a member `i` of that Type | the same |
+
+*A member as a For counter,* `For x = 1 To 3` … `Next`, logging `x` in the body and after it:
+
+| Project | `x` | `/make` | When it runs |
+|---|---|---|---|
+| n1 | `h.n`, the Property pair | **fails:** "Variable required - can't assign to this expression", on the `For` line | |
+| n2 | `h.n`, the Public field | **fails:** the same | |
+| n3 | `t.MaxLength`, the TextBox | **fails:** the same | |
+| n5 | `h.n`, the Public field, closed by `Next h.n` | **fails:** the same, on the `For` line | |
+| n4 | `t.n`, where `t` is of a `Private Type` holding `n As Long`, **closed by `Next t.n`** | builds | the body ran with 1, 2 and 3, and `t.n` read 4 after, `Err.Number` 0 |
+
+*A bang key holding punctuation,* such as `c![a+b]`, where `c` is a Collection keyed `"a+b"` and so on. Each read
+was logged with `Err.Number`.
+
+| Project | Inside the brackets | `/make` | When it runs |
+|---|---|---|---|
+| b1 | `a` and `b` around one of ``+ / * \ ^ & = < > , ; ( ) ! $ % @ ~ ? \| { } ` ``, one key each; and `![a/b]` inside `With c` | builds | each read its own item, `Err.Number` 0 |
+| b2 | `a'b` | builds | read its item, `Err.Number` 0 |
+| b3 | `a"b`, the key `"a""b"` | builds | the same |
+| b4 | `a:b` | builds | the same |
+| b5 | `a[b` | **fails:** "Syntax error" | |
+
+**What the rows show:**
+- **A call statement's type character isn't checked against what it calls.** A Sub took `%`, and a Function declared
+  `As String` took `%`. #740 measured `F&()` in an expression, for a `Function F%()`, as the compile error
+  "Type-declaration character does not match declared data type". Those Functions are declared with a character,
+  and these with `As`, so the two rows don't say which difference matters.
+- **Intrinsics with a `$` form, and `DoEvents` with `&`, run as call statements.** What each computed wasn't logged.
+- **A program's own `Chr` takes `Chr$ (13)`,** as it takes `Chr(13)`.
+- **A parenthesised list of two after the space is a syntax error,** as `Left$ ("abc", 1)` shows. With
+  `Chr$ (13) + Chr$(10)`, above, the space made the parentheses part of a single argument. `("abc", 1)` isn't an
+  expression. This reading is inferred from the two rows.
+- **`Mid$` and `Len` aren't call statements at all,** with a character or without one, and with parentheses or
+  without them. `Mid` is also a statement, `Mid$(s, 1, 1) = "x"`. Why `Len` isn't one wasn't found.
+- **Every member tried is a file number:** a class's property or Public field, a control's property, a With-relative
+  member and a nested Type member.
+- **Only a variable or a Type member may be a For counter.** A class's property or field, or a control's property,
+  is "Variable required - can't assign to this expression". #6604 and #6804 measured the same for the With-relative
+  forms.
+- **`Next` may name a Type-member counter,** as it may name a variable.
+- **A bracketed bang key holds every character tried but `[`.** That includes an apostrophe, a double quote and a
+  colon, which elsewhere start a comment, a string and a new statement.
+
+**Not measured:**
+- what an intrinsic's call statement computes, or whether it raises the intrinsic's own runtime errors;
+- `Next t.m` after `For t.n`, a different member;
+- other intrinsics with a character, such as `Timer!` or `Date$`;
+- a bang key holding `]`, a tab, or a character outside ASCII;
+- an object, array or fixed-length String member as a file number.
+
+**HexIDE, on main at `5b219d149` (2026-12-16).** Each shape ran through a throwaway `HexIDE.Runtime.Tests` class,
+and f3 and n3 through a placed TextBox in `HexIDE.Runtime.Integration.Tests`. c12 to c16 weren't run.
+- **c1 to c11** are the refusal naming #7209 (`IDE/HexIDE.Runtime/Interpreter/StatementExecutor.cs:6842`).
+- **f1 to f4** are the refusal naming #7209 (`IDE/HexIDE.Runtime/Interpreter/ExpressionExecutor.cs:787`). **f5** is a
+  "Syntax error".
+- **n1 to n3** are the refusal naming #7209 (`StatementExecutor.cs:1830`). **n4 and n5,** each with a member after
+  `Next`, are a "Syntax error".
+- **The bang keys:** `?`, `` ` ``, `|`, `~`, `'` and `"` are a "Syntax error". `[` and the rest are the refusal
+  naming #7209 (`ExpressionExecutor.cs:1702`).
