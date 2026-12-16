@@ -465,7 +465,7 @@ public class VBLoader
             AttachedEvents.AttachFormMouse(workspace, windowContext);
             canvas.UseLayoutRounding = false;
             canvas.Children.Insert(0, workspace.Viewport);
-            windowContext.MdiLayout = new MdiFormLayout(mdiWindow, menu, workspace, element.Components.Reverse()
+            windowContext.MdiLayout = new MdiFormLayout(mdiWindow, menu, workspace, TopLevelComponents(element).Reverse()
                 .Where(component => component.BaseClass is PictureBoxComponentClass or Components.InBox.StatusBarComponentClass)
                 .Select(component => (placed[component], component.GetPropertyOrDefault(VBProperties.AlignProperty)))
                 .Concat(runtimeBlocks.Values.Select(component => placed[component]).OfType<VBToolbar>()

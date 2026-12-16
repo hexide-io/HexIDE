@@ -288,6 +288,10 @@ public sealed class VBProgram : IFormProgram
     /// <inheritdoc/>
     public VbObject? ActiveForm => active?.FormInstance;
 
+    VbObject? IFormProgram.ScreenActiveForm => ScreenForm?.FormInstance;
+
+    private VBWindowContext? ScreenForm => active?.MdiWorkspace?.FocusedChild?.Context ?? active;
+
     /// <summary>
     /// The control that has the focus in the active form's window: the first of the form's controls at or above the focused
     /// element, so a part of a control, a ComboBox's text box, is the ComboBox. Null when the focus is on none of them, as on a
@@ -295,14 +299,14 @@ public sealed class VBProgram : IFormProgram
     /// A hidden active form, which the last visible form hiding leaves, answers with the control it last had (#2437, #3920).
     /// </summary>
     /// <remarks>
-    /// The live focus is read while the form is shown, as before #3920: an MDIForm keeps no remembered control, and a
-    /// remembered control goes stale when the focused control unloads.
+    /// The live focus is read while the form is shown, as before #3920: a remembered control goes stale when the
+    /// focused control unloads. In an MDI window Screen follows focus into the active child (#7242).
     /// </remarks>
     public Avalonia.Controls.Control? ActiveControl
     {
         get
         {
-            if (active?.Window is not { } window)
+            if (ScreenForm?.Window is not { } window)
                 return null;
             if (FormRoot.View(window) is { IsShown: false })
                 return (window as IRuntimeFormView)?.ActiveControl;

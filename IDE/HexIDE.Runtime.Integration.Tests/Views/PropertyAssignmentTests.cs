@@ -477,6 +477,33 @@ public class PropertyAssignmentTests
         value.Should().Be(expected);
     }
 
+    // VB6 ordinary-form rows: docs/vb6-fidelity-oracle/a-form-based-games-runtime-surface.md.
+    [AvaloniaFact]
+    public void Checking_an_unchecked_CheckBox_from_code_raises_Click_during_the_assignment()
+    {
+        var run = MDIChildRuntimeTests.Run("""
+            Form1.Show
+            DoEvents
+            Form1.Check1.Value = 1
+            Debug.Print "first assignment returned"
+            Form1.Check1.Value = 1
+            Debug.Print "second assignment returned"
+            DoEvents
+            """, ordinaryForm: true, designerLines: """
+               Begin VB.CheckBox Check1
+                  TabIndex = 0
+               End
+            """, form1Events: """
+            Private Sub Check1_Click()
+                Debug.Print "Click|" & Check1.Value
+            End Sub
+            """);
+
+        run.Errors.Should().BeEmpty();
+        run.Log.Should().Equal("Form1 Initialize", "Form1 Load", "Form1 Resize", "Form1 Activate",
+            "Click|1", "first assignment returned", "second assignment returned");
+    }
+
     [AvaloniaTheory]
     [InlineData("\"2\"", "2", 0)]
     [InlineData("1", "1", 0)]

@@ -265,6 +265,9 @@ public class VBWindowContext : IModuleExecutionRoot
         if (initiallyFocused || Window is null)
             return;
         initiallyFocused = true;
+        // A child has just been shown inside the MDI window. Its content presenter must attach the controls before Focus.
+        if (Window is MdiChildFrame { Workspace.ParentForm: { } parent })
+            parent.UpdateLayout();
         // The first eligible tab stop takes the focus after Activate, including a Show inside Load (#2436).
         Window.GetLogicalDescendants().OfType<Control>()
             .Where(c => TabOrder.HasTabStop(c) && TabOrder.GetTabStop(c)

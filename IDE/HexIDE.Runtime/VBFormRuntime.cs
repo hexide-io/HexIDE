@@ -47,6 +47,7 @@ public class VBFormRuntime : Window, IModuleExecutionRoot, IRuntimeFormView
         if (!ReferenceEquals(windowContext.Program?.ActiveForm, windowContext.FormInstance)
             || ReferenceEquals(focusedControl, control))
             return;
+        windowContext.MdiWorkspace?.ActiveChild?.BlurControl();
         BlurControl();
         focusedControl = control;
         control.ExecuteSub(ComponentBaseClass.GotFocusEvent);
