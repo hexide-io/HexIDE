@@ -1258,8 +1258,7 @@ public partial class BasicInterpreter : IAntlrErrorListener<IToken>, IAntlrError
         foreach (var module in Modules.All)
             foreach (var read in module.PrePass.EnumLibraryNames)
             {
-                NotImplementedException Unsupported() => new(
-                    $"Enum {read.Enum}, member '{read.Member}': project name '{read.Name}' is not implemented (#4914)");
+                NotImplementedException Unsupported() => UnsupportedEnumProjectName(read.Enum, read.Member, read.Name);
                 var standardReader = module.Kind == InterpreterModuleKind.Standard;
                 if (read.Qualified)
                 {
@@ -1432,6 +1431,9 @@ public partial class BasicInterpreter : IAntlrErrorListener<IToken>, IAntlrError
         foreach (var m in Modules.All)
             m.ModuleEnv.ProjectNames = ProjectNames.For(m, Modules.All);
     }
+
+    internal static NotImplementedException UnsupportedEnumProjectName(string enumName, string member, string name) =>
+        new($"Enum {enumName}, member '{member}': project name '{name}' is not implemented (#4914)");
 
     private static bool HasRequiredParameter(ProcedureInfo procedure) =>
         procedure.Parameters.Any(p => !p.Optional && !p.ParamArray);

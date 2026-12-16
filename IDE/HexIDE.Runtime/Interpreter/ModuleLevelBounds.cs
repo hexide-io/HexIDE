@@ -55,6 +55,7 @@ internal sealed class ModuleLevelBounds
     // What is being checked, for a refusal's message ("d's bounds", "Const C's value"), and its verbs.
     private readonly string subject;
     private readonly string reads, calls;
+    private (string Enum, string Member)? HostedEnum { get; init; }
 
     private ModuleLevelBounds(BasicInterpreter interpreter, ModuleInfo module, ExecutionEnvironment env, string subject,
         bool plural)
@@ -88,9 +89,14 @@ internal sealed class ModuleLevelBounds
             .Walk(constant.valueStmt(), inConst: true, position: constant.Start.TokenIndex);
 
     internal static Task CheckEnumMember(BasicInterpreter interpreter, ModuleInfo module, ExecutionEnvironment env,
-        VB6Parser.EnumerationStmt_ConstantContext member)
-        => new ModuleLevelBounds(interpreter, module, env, "Enum member " + member.ambiguousIdentifier().GetText(), plural: false)
-            .Walk(member.valueStmt(), inConst: true, position: member.Start.TokenIndex);
+        string enumName, VB6Parser.EnumerationStmt_ConstantContext member)
+    {
+        var spelling = member.ambiguousIdentifier().CachedText();
+        return new ModuleLevelBounds(interpreter, module, env, "Enum member " + spelling, plural: false)
+        {
+            HostedEnum = module.HostedControl ? (enumName, spelling) : null,
+        }.Walk(member.valueStmt(), inConst: true, position: member.Start.TokenIndex);
+    }
 
     // Procedure expressions have different measured rules from module expressions. Leave other names and calls
     // to today's evaluator; only a bare read of a later local Const is classified here (#894).
@@ -155,7 +161,7 @@ internal sealed class ModuleLevelBounds
     }
 
     // Returns the constant's value where it is known here, for Len's check; null where the walk approved it without one.
-    private async Task<Vb6Value?> Name(string name, bool inConst, int position)
+    private async Task<Vb6Value?> Name(string name, bool inConst, int position, string? qualifiedName = null)
     {
         if (module.PrePass.ModuleConsts.TryGetValue(name, out var constant))
         {
@@ -191,8 +197,9 @@ internal sealed class ModuleLevelBounds
             if (ReferenceEquals(owner, module))
                 continue;
             var standard = owner.Kind == InterpreterModuleKind.Standard;
-            if (!owner.PrePass.HasPendingEnumMember(enumMemberName, publicOnly: !standard))
+            if (!owner.PrePass.HasPendingEnumMember(enumMemberName, publicOnly: HostedEnum is not null || !standard))
                 continue;
+            RefuseUnmeasuredEnumProjectName(qualifiedName ?? name);
             if (standard)
                 await interpreter.RunModuleDeclarations(owner);
             else
@@ -208,7 +215,10 @@ internal sealed class ModuleLevelBounds
             long? theirMember = null;
             foreach (var (enumName, members) in other.PrePass.Enums)
                 if (!other.PrePass.PrivateEnums.Contains(enumName) && members.TryGetValue(enumMemberName, out var value))
+                {
+                    RefuseUnmeasuredEnumProjectName(qualifiedName ?? name);
                     theirMember = theirMember is null ? value : throw new VBCompileErrorException("Ambiguous name detected: " + name);
+                }
             var standard = other.Kind == InterpreterModuleKind.Standard;
             var theirConst = standard && other.PrePass.ModuleConsts.TryGetValue(name, out var theirs) && theirs.Public;
             if (theirMember is null && !theirConst && !(standard && other.PrePass.PublicVariables.Contains(name))
@@ -221,7 +231,13 @@ internal sealed class ModuleLevelBounds
         if (exported is { } exportedValue)
             return new Vb6Value(exportedValue);
         if (exporter is not null)
-            return isConst ? await ModuleConst(exporter, name) : throw ConstantExpressionRequired();
+        {
+            if (!isConst)
+                throw ConstantExpressionRequired();
+            if (qualifiedName is not null)
+                RefuseUnmeasuredEnumProjectName(qualifiedName);
+            return await ModuleConst(exporter, name);
+        }
         if (interpreter.BuiltIns.TryGetBuiltInConstant(name, out var builtIn))
             return builtIn;
         if (VB6BuiltIns.IsBuiltInFunction(name))
@@ -230,6 +246,13 @@ internal sealed class ModuleLevelBounds
             return null;
         }
         // A name the module cannot see: another module's Private Const or Enum, or nothing at all.
+        if (HostedEnum is not null)
+        {
+            if (interpreter.Modules.All.Any(other => !ReferenceEquals(other, module)
+                && other.Kind != InterpreterModuleKind.Standard && other.PrePass.ModuleConsts.ContainsKey(name)))
+                RefuseUnmeasuredEnumProjectName(qualifiedName ?? name);
+            throw ConstantExpressionRequired();
+        }
         if (module.PrePass.RequireVariableDefinitions)
             throw new VBVariableNotDefinedException(name);
         throw ConstantExpressionRequired();
@@ -251,7 +274,7 @@ internal sealed class ModuleLevelBounds
             // The project level is stepped over (measured: `Probe.Module2.Cols.colMax` is 4, `Probe.Module2.M + 1` 4).
             parts = parts[1..];
             if (parts.Length == 1)
-                return parts[0].Contains('(') ? throw Unsupported(text) : await Name(parts[0], inConst: false, position);
+                return parts[0].Contains('(') ? throw Unsupported(text) : await Name(parts[0], inConst: false, position, text);
         }
         // The module naming itself is a cycle (measured for a Const, an Enum member, `Module1.Sizes.eMax`, a variable,
         // a function, a name that does not exist, and a qualified forward reference, which is this error rather than
@@ -262,14 +285,21 @@ internal sealed class ModuleLevelBounds
         if (text.Contains('('))
             throw ConstantExpressionRequired();
 
-        if (interpreter.Modules.TryGet(parts[0], out var other) && other.Kind == InterpreterModuleKind.Standard)
+        if (interpreter.Modules.TryGet(parts[0], out var other))
         {
-            if (other.PrePass.DeferredEnums.Count != 0)
-                await interpreter.RunModuleDeclarations(other);
-            return await ModuleMember(other, parts, text);
+            if (other.Kind == InterpreterModuleKind.Standard)
+            {
+                if (other.PrePass.DeferredEnums.Count != 0)
+                    await interpreter.RunModuleDeclarations(other);
+                return await ModuleMember(other, parts, text);
+            }
+            if (parts.Length == 2 && other.PrePass.ModuleConsts.ContainsKey(parts[1]))
+                RefuseUnmeasuredEnumProjectName(text);
         }
         if (interpreter.TryResolveEnum(parts[0], module, out var enumMembers))
         {
+            if (!module.PrePass.Enums.ContainsKey(parts[0]))
+                RefuseUnmeasuredEnumProjectName(text);
             if (parts.Length != 2 || !enumMembers.TryGetValue(PrePass.EnumMemberName(parts[1]), out var member))
                 throw Unsupported(text);
             // The module's own Enum below is not yet a constant (measured: `Const C = Sizes.eMax` above the Enum).
@@ -321,7 +351,10 @@ internal sealed class ModuleLevelBounds
         {
             var member = parts[1];
             if (other.PrePass.ModuleConsts.TryGetValue(member, out var theirs) && theirs.Public)
+            {
+                RefuseUnmeasuredEnumProjectName(text);
                 return await ModuleConst(other, member);
+            }
             var enumMemberName = PrePass.EnumMemberName(member);
             foreach (var (enumName, members) in other.PrePass.Enums)
             {
@@ -330,6 +363,7 @@ internal sealed class ModuleLevelBounds
                 // `Module2.colMax` is 4 (measured); a member of its Private Enum is not found (measured).
                 if (other.PrePass.PrivateEnums.Contains(enumName))
                     throw new VBCompileErrorException("Method or data member not found");
+                RefuseUnmeasuredEnumProjectName(text);
                 return new Vb6Value(value);
             }
             if (other.PrePass.PublicVariables.Contains(member))
@@ -338,7 +372,10 @@ internal sealed class ModuleLevelBounds
         // `Module2.Cols.colMax`, a Public Enum of that module (measured: 4).
         else if (parts.Length == 3 && other.PrePass.Enums.TryGetValue(parts[1], out var enumMembers)
                  && !other.PrePass.PrivateEnums.Contains(parts[1]) && enumMembers.TryGetValue(PrePass.EnumMemberName(parts[2]), out var enumValue))
+        {
+            RefuseUnmeasuredEnumProjectName(text);
             return new Vb6Value(enumValue);
+        }
         throw Unsupported(text);
     }
 
@@ -422,6 +459,13 @@ internal sealed class ModuleLevelBounds
     private static bool? Known(Vb6Value? value) => value is { } v ? v.Type == Vb6Value.ValueType.String : null;
 
     private static VBCompileErrorException ConstantExpressionRequired() => new("Constant expression required");
+
+    // #7208 measured a bare standard-module Public Const. Apply the refusal even after an earlier member deferred the Enum.
+    private void RefuseUnmeasuredEnumProjectName(string name)
+    {
+        if (HostedEnum is { } member)
+            throw BasicInterpreter.UnsupportedEnumProjectName(member.Enum, member.Member, name);
+    }
 
     private NotImplementedException Unsupported(string text) => new(
         $"{subject} {reads} {text}, which HexIDE does not read in a module-level Const or array bound.");

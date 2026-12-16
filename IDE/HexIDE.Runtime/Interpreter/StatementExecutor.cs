@@ -6265,7 +6265,7 @@ public partial class StatementExecutor : VB6Visitor<Task<ControlFlow>>, Debuggin
             {
                 try
                 {
-                    await ModuleLevelBounds.CheckEnumMember(interpreter, currentModule, currentEnv, member);
+                    await ModuleLevelBounds.CheckEnumMember(interpreter, currentModule, currentEnv, name, member);
                 }
                 catch (VBCompileErrorException ex) when (ex.Message.Contains("Constant expression required"))
                 {
