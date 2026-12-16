@@ -42,14 +42,16 @@ internal sealed class MdiFormLayout(Window window, Menu menu, MdiWorkspace works
                     StringSplitOptions.RemoveEmptyEntries).ElementAtOrDefault(1) ?? component.BaseClass.VBTypeName;
                 if (!ReferenceEquals(component, root)
                     || !type.Equals(ToolbarComponentClass.Instance.VBTypeName, StringComparison.OrdinalIgnoreCase))
-                    throw MDIFormRunRefusal.For($"MDIForm ({type[(type.LastIndexOf('.') + 1)..]})");
+                    throw MDIFormRunRefusal.For(RefusedShape(type, component));
 
                 var (toolbar, _) = new VbFrmFormatDeserializer().Deserialize(block.Text);
                 var properties = new Dictionary<string, object>(StringComparer.OrdinalIgnoreCase);
                 foreach (var (name, value) in toolbar.PropertyAssignments)
                     properties[name] = value;
-                if (!FormDeserializer.RunsWhenCarried(type, toolbar.SubComponents.Count != 0, properties.ContainsKey("Index")))
-                    throw MDIFormRunRefusal.For("MDIForm (Toolbar)");
+                if (toolbar.SubComponents.Count != 0)
+                    throw MDIFormRunRefusal.For("MDIForm (Toolbar hosting controls)");
+                if (properties.ContainsKey("Index"))
+                    throw MDIFormRunRefusal.For("MDIForm (Toolbar in a control array)");
                 var savedAlign = properties.GetValueOrDefault("Align", 0);
                 if (savedAlign is not int toolbarAlign || toolbarAlign is not (1 or 2))
                     throw MDIFormRunRefusal.For($"MDIForm (Toolbar Align {savedAlign})");
@@ -79,7 +81,14 @@ internal sealed class MdiFormLayout(Window window, Menu menu, MdiWorkspace works
                 case StatusBarComponentClass when ReferenceEquals(component.Container, root) || component.Container is null:
                     break;
                 default:
-                    throw MDIFormRunRefusal.For($"MDIForm ({component.BaseClass.Name})");
+                    if (component.BaseClass.VBTypeName.StartsWith("VB.", StringComparison.OrdinalIgnoreCase)
+                        && component.GetPropertyOrDefault(VBProperties.AlignProperty) == VBAlign.vbNone
+                        && VBLoader.RawNumber(component, "Align") is null or 0
+                        && IsInsideAlignedPictureBox(component))
+                        continue;
+                    var name = component.Container is null || ReferenceEquals(component.Container, root)
+                        ? component.BaseClass.Name : ClassName(component);
+                    throw MDIFormRunRefusal.For(RefusedShape(name, component.Container));
             }
 
             var edge = component.GetPropertyOrDefault(VBProperties.AlignProperty);
@@ -94,6 +103,29 @@ internal sealed class MdiFormLayout(Window window, Menu menu, MdiWorkspace works
                 throw MDIFormRunRefusal.For($"MDIForm (PictureBox Align {(int)edge})");
 
             CheckEdge(edge, component.GetPropertyOrDefault(VBProperties.VisibleProperty));
+        }
+
+        bool IsInsideAlignedPictureBox(ComponentInstance component)
+        {
+            for (var container = component.Container; container is not null && !ReferenceEquals(container, root);
+                container = container.Container)
+            {
+                if (container.BaseClass is PictureBoxComponentClass
+                    && (container.Container is null || ReferenceEquals(container.Container, root)))
+                    return container.GetPropertyOrDefault(VBProperties.AlignProperty) != VBAlign.vbNone;
+            }
+            return false;
+        }
+
+        string RefusedShape(string type, ComponentInstance? container) =>
+            container is null || ReferenceEquals(container, root)
+                ? $"MDIForm ({type})"
+                : $"MDIForm ({type} inside {ClassName(container)})";
+
+        static string ClassName(ComponentInstance component)
+        {
+            var type = component.BaseClass.VBTypeName;
+            return type[(type.LastIndexOf('.') + 1)..];
         }
 
         void CheckEdge(VBAlign edge, bool visible)

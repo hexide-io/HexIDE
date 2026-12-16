@@ -687,12 +687,16 @@ the brackets as the Collection key, as in the [measured Collection lookups](../.
 
 #### Scenario: A bang key contains punctuation
 
-- **WHEN** a bracketed bang key reaches the interpreter
-- **THEN** it SHALL use the text between the brackets as the key
-- **AND** an opening bracket within that text SHALL raise “Syntax error”
+- **WHEN** a Collection key contains an apostrophe, double quote, question mark, backtick, vertical bar or tilde
+- **THEN** both grammars SHALL accept the bracketed bang lookup, including a leading bang inside `With`
+- **AND** the interpreter SHALL use the text between the brackets as the key
 
-Question mark, backtick, vertical bar, tilde, apostrophe and double quote remain subject to
-[#7225](https://github.com/hexide-io/HexIDE/issues/7225). [Oracle measurements (#7224)](https://github.com/hexide-io/HexIDE/pull/7224)
+#### Scenario: A bang key contains an opening bracket
+
+- **WHEN** a bracketed bang key contains an opening bracket within its text
+- **THEN** the interpreter SHALL raise “Syntax error” and the language server SHALL report a syntax diagnostic
+
+[Oracle measurements (#7224)](https://github.com/hexide-io/HexIDE/pull/7224)
 
 ### Requirement: Collection class enumeration
 
@@ -2529,13 +2533,23 @@ Measured in [a form's own ActiveControl](../../../docs/vb6-fidelity-oracle/a-for
 - **WHEN** a program reads a windowed control's Visible on a form that is not shown
 - **THEN** it SHALL read False, using the form view's IsShown on desktop and hosted forms
 - **WHEN** the form is shown
-- **THEN** the control SHALL read its own visibility value
+- **THEN** the control SHALL read its own visibility value, subject to the measured Frame and PictureBox rule below
 - **AND** a Label, Image, Shape, Line or menu SHALL keep reading its own value through Load, Show and Hide
 - **AND** a UserControl, windowless or not, SHALL read as a windowed control does
-- **AND** the setter and the hidden-container behavior SHALL remain unchanged
+- **AND** the setter SHALL still store the control's own visibility value
 
 Measured button, Line, ProgressBar and loaded button-array rows: [#4829](https://github.com/hexide-io/HexIDE/issues/4829). Label, Image, Shape, menu and UserControl rows: `docs/vb6-fidelity-oracle/visible-before-a-form-is-shown.md`.
-Hidden Frame/PictureBox ancestry and immediate reads after setting Visible on a hidden form remain unmeasured.
+Immediate reads after setting Visible on a hidden form remain unmeasured.
+
+#### Scenario: A control inside a hidden Frame or PictureBox
+- **WHEN** a program reads Visible on a TextBox, CommandButton, OptionButton, CheckBox, ComboBox, PictureBox or Frame on a shown form and no containing SSTab is hidden
+- **THEN** it SHALL read False if any containing Frame or PictureBox has its own Visible set to False
+- **AND** showing a container SHALL expose the child's own visibility again once all containing Frames and PictureBoxes are visible
+- **AND** Label, Image, Shape and Line SHALL keep their own visibility values
+
+The ordinary-form rows were measured immediately after assignment and after DoEvents in [oracle PR #7244](https://github.com/hexide-io/HexIDE/pull/7244).
+The TextBox read inside an aligned PictureBox on an MDI form was also measured in [oracle PR #7241](https://github.com/hexide-io/HexIDE/pull/7241).
+UserControls, OCX controls, other intrinsic controls and children of hidden SSTabs keep their existing reads pending measurements ([#7243](https://github.com/hexide-io/HexIDE/issues/7243)).
 
 #### Scenario: The active form unloads with another form shown
 - **WHEN** the active form unloads while a previously active form remains shown
@@ -4578,9 +4592,35 @@ bottom and left edge, with a Toolbar also supported on the top or bottom edge an
 Each edge SHALL hold at most one aligned control. The form also supports Timer, CommonDialog and ImageList.
 [VB6 SP6 client-area measurements](../../../docs/vb6-fidelity-oracle/an-mdi-form-with-a-menu-and-aligned-pictureboxes.md).
 
+#### Scenario: An aligned PictureBox contains intrinsic controls
+
+- **WHEN** the MDI form loads an aligned PictureBox that contains unaligned intrinsic controls, including controls nested in a Frame or another PictureBox
+- **THEN** the runtime SHALL place each control relative to its own container, return that container from `Container`, and list each control once in the MDI form's `Controls`
+- **AND** the MDI form SHALL focus its first tab stop after Activate when shown
+
+#### Scenario: Hide the aligned PictureBox while its TextBox has focus
+
+- **WHEN** the program sets that PictureBox's Visible to False
+- **THEN** the workspace SHALL reclaim the box's height, and focus and the active child SHALL stay where they were without raising events
+- **AND** a Label inside the box SHALL continue to read its own Visible
+
+#### Scenario: Focus moves between an aligned PictureBox's controls and the active child
+
+- **WHEN** `SetFocus` moves focus between the MDI form's own control and the active child
+- **THEN** the old control's LostFocus and the new control's GotFocus SHALL run after the statement, with no form activation events
+- **AND** `Screen.ActiveForm` and `Screen.ActiveControl` SHALL follow focus and the MDI form's `ActiveForm` SHALL keep naming the child
+- **AND** each form's `ActiveControl` SHALL retain its own last focused control
+
+These rows were measured in VB6 SP6 in [oracle PR #7241](https://github.com/hexide-io/HexIDE/pull/7241).
+
+#### Scenario: Assign Value to the controls on the MDI form's aligned PictureBox
+
+- **WHEN** the program sets a CommandButton's Value to True, checks an unchecked CheckBox with Value = 1, or selects a previously unselected OptionButton with Value = True
+- **THEN** the control SHALL raise Click during the assignment without taking focus, as measured in [oracle PR #7241](https://github.com/hexide-io/HexIDE/pull/7241)
+
 #### Scenario: Refuse an unmeasured MDI configuration
 
-- **WHEN** the saved MDI form uses another control or alignment, an empty Toolbar with nonzero Style, multiple controls on an edge, or an aligned control hidden at load
+- **WHEN** the saved MDI form uses an unsupported top-level control or alignment, a carried control or nonzero Align inside a PictureBox, an empty Toolbar with nonzero Style, multiple controls on an edge, or an aligned control hidden at load
 - **THEN** the runtime SHALL refuse before Initialize and name the unsupported configuration and #5313
 
 #### Scenario: Show the measured MDI form with its menu and aligned controls

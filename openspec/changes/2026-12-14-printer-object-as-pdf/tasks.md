@@ -8,13 +8,16 @@
 
 ## 2. The object
 
-- [ ] 2.1 Seed `Printer` and `Printers` beside `Screen` and `Forms`, replacing #871's refusal for those two names.
+- [x] 2.1 Seed `Printer` and `Printers` beside `Screen` and `Forms`, replacing #871's refusal for those two names.
       `TypeName(Printer)` is "Printer", as measured.
-- [ ] 2.2 The PDF device: `DeviceName` `PDF`, `Port` `PDF:`, and `DriverName` as decision 1 says. Row 1's defaults,
+- [x] 2.2 The PDF device: `DeviceName` `PDF`, `Port` `PDF:`, and `DriverName` as decision 1 says. Row 1's defaults,
       with A4 or Letter by the host's region, and row 10's validation.
-- [ ] 2.3 `Printers.Count`, `Printers(0)`, `For Each` and `Set Printer = Printers(0)`. Every other `Set` is refused until
+      Slice 1 exposes the measured defaults and read-only errors. Settings writes are refused until rows 9 and 10 are measured.
+- [x] 2.3 `Printers.Count`, `Printers(0)`, `For Each` and `Set Printer = Printers(0)`. Every other `Set` is refused until
       row 12 is measured.
-- [ ] 2.4 Refusals naming #7107 for output and graphics, and naming #6383 for `hDC`. Tests for each.
+      Row 12's measured idle assignments are covered, including the errors for Nothing and a different object type.
+- [x] 2.4 Refusals naming #7107 for output and graphics, and naming #6383 for `hDC`. Tests for each.
+      Empty EndDoc and KillDoc follow the measurements recorded in #7107.
 
 ## 3. The document (security review before merge)
 

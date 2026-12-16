@@ -4,8 +4,6 @@ namespace HexIDE.Runtime.Tests;
 
 public class MissingBuiltInObjectTests : BaseVBTestFixture
 {
-    public static IEnumerable<object[]> NamesAndDeclarationModes() => Modes("Printer", "Printers", "pRiNtEr");
-
     // Forms is implemented (#2496), and a declared name still claims it.
     public static IEnumerable<object[]> DeclarableNamesAndDeclarationModes() => Modes("Printer", "Printers", "Forms", "pRiNtEr");
 
@@ -14,28 +12,6 @@ public class MissingBuiltInObjectTests : BaseVBTestFixture
         foreach (var name in names)
             foreach (var explicitDeclarations in new[] { false, true })
                 yield return [name, explicitDeclarations];
-    }
-
-    [Theory]
-    [MemberData(nameof(NamesAndDeclarationModes))]
-    public async Task Missing_objects_are_refused_instead_of_reading_Empty(string name, bool explicitDeclarations)
-    {
-        var code = (explicitDeclarations ? "Option Explicit\n" : "")
-            + $"On Error Resume Next\nDebug.Print TypeName({name})\nDebug.Print \"continued\"\n";
-        var run = () => Run(code);
-        (await run.Should().ThrowAsync<NotImplementedException>()).Which.Message
-            .Should().Contain(name).And.Contain("built-in object").And.Contain("#871");
-        debug.Should().BeEmpty("On Error cannot skip an engine limitation");
-    }
-
-    [Theory]
-    [MemberData(nameof(NamesAndDeclarationModes))]
-    public async Task A_member_read_reports_the_missing_object(string name, bool explicitDeclarations)
-    {
-        var code = (explicitDeclarations ? "Option Explicit\n" : "")
-            + $"Debug.Print {name}.Count\n";
-        var run = () => Run(code);
-        (await run.Should().ThrowAsync<NotImplementedException>()).Which.Message.Should().Contain(name);
     }
 
     [Theory]
@@ -57,6 +33,16 @@ public class MissingBuiltInObjectTests : BaseVBTestFixture
     {
         await Run($"Function {name}() As String\n{name} = \"function\"\nEnd Function\nDebug.Print {name}\n");
         AssertDebugLog([new Vb6Value("function")]);
+    }
+
+    [Theory]
+    [InlineData("Screen")]
+    [InlineData("Printer")]
+    [InlineData("Forms")]
+    public async Task A_user_function_with_the_same_name_still_wins_on_the_left_of_a_member_assignment(string name)
+    {
+        await Run($"Function {name}() As Object\nSet {name} = Err\nEnd Function\n{name}.Description = \"mine\"\nDebug.Print Err.Description\n");
+        AssertDebugLog([new Vb6Value("mine")]);
     }
 
     [Fact]

@@ -11,6 +11,7 @@ using HexIDE.Runtime.BuiltinControls;
 using HexIDE.Runtime.Components;
 using HexIDE.IDE;
 using HexIDE.Runtime.Debugging;
+using HexIDE.Runtime.Printing;
 
 #pragma warning disable CS1998 // Async method lacks 'await' operators and will run synchronously
 
@@ -1076,6 +1077,8 @@ public partial class StatementExecutor : VB6Visitor<Task<ControlFlow>>, Debuggin
         var target = qualifier is not null
             ? await expressionExecutor.EvaluateValueFast(qualifier)
             : interpreter.ExecutionContext.TryInspectVariable(currentEnv, "Me", out var me) ? me : Vb6Value.Nothing;
+        if (target.Value is VbPrinter)
+            throw VbPrinter.Refused(method);
         RefuseMdiFormStatement(target, method);
         if (RuntimeScale.IsLateBound(target))
             throw RuntimeDrawing.Refused("Late-bound " + method);
@@ -1147,6 +1150,8 @@ public partial class StatementExecutor : VB6Visitor<Task<ControlFlow>>, Debuggin
         var target = context.implicitCallStmt_InStmt() is { } qualifier
             ? await expressionExecutor.EvaluateValueFast(qualifier)
             : interpreter.ExecutionContext.TryInspectVariable(currentEnv, "Me", out var me) ? me : Vb6Value.Nothing;
+        if (target.Value is VbPrinter)
+            throw VbPrinter.Refused("Scale");
         RefuseMdiFormStatement(target, "Scale");
         var points = new List<Vb6Value>();
         foreach (var point in context.valueStmt())
@@ -1403,6 +1408,11 @@ public partial class StatementExecutor : VB6Visitor<Task<ControlFlow>>, Debuggin
         {
             var cursor = forms.StartEnumeration();
             return await ForEachItem(context, varName, (out Vb6Value item) => VbForms.TryNext(cursor, out item), () => { });
+        }
+        if (collection.Value is VbPrinters printers)
+        {
+            var position = 0;
+            return await ForEachItem(context, varName, (out Vb6Value item) => printers.TryNext(ref position, out item), () => { });
         }
 
         if (collection.Value is not VBArray { IsDefined: true } array)
@@ -3608,15 +3618,15 @@ public partial class StatementExecutor : VB6Visitor<Task<ControlFlow>>, Debuggin
                 }
                 else if (!interpreter.TryReadNow(currentEnv, identifier, out leadFound, out variable, out var leadNeed))
                     (leadFound, variable) = await interpreter.ReadVariableAfter(currentEnv, identifier, leadNeed!);
-                // `Screen.MousePointer = x`, where nothing the program declares is named Screen (#2431).
-                if (!leadFound && interpreter.UnclaimedLibraryObject(identifier) is { } libraryObject)
-                    (leadFound, variable) = (true, libraryObject);
                 if (!leadFound && interpreter.TryResolveProperty(identifier, currentModule, out _, out var leadProperty)
                     && leadProperty.Get is not null)
                     (leadFound, variable) = (true, await expressionExecutor.EvaluateValueFast(leadPart));
                 if (!leadFound && interpreter.TryResolveProcedure(identifier, currentModule, out _, out var leadFunction)
                     && leadFunction.IsFunction)
                     (leadFound, variable) = (true, await expressionExecutor.EvaluateValueFast(leadPart));
+                // `Screen.MousePointer = x`, where nothing the program declares is named Screen (#2431).
+                if (!leadFound && interpreter.UnclaimedLibraryObject(identifier) is { } libraryObject)
+                    (leadFound, variable) = (true, libraryObject);
                 // A bare Font in form code is Me.Font, including on the left of a member assignment (#6816).
                 if (!leadFound && identifier.Equals("Font", StringComparison.OrdinalIgnoreCase)
                     && FormMembers.TryBare(interpreter.ExecutionContext, currentEnv, identifier, out var form, out var member)
@@ -4993,6 +5003,13 @@ public partial class StatementExecutor : VB6Visitor<Task<ControlFlow>>, Debuggin
                     FormMembers.RefuseUndrawablePicture(id, value);
                     throw new NotImplementedException($"Set on {form.ClassName}'s own {id} is not implemented");
                 }
+                if (id.Equals("Printer", StringComparison.OrdinalIgnoreCase)
+                    && !interpreter.TryResolveProcedure(id, currentModule, out _, out _, includeParameterlessDeclares: true)
+                    && !interpreter.TryResolveQualifier(id, out _))
+                {
+                    interpreter.SelectPrinter(value);
+                    return default;
+                }
                 // An undeclared name is made on its first use, as a Let makes it (#171), a Variant or the DefType's type
                 // (measured, #169: `Set o1 = New Collection` under DefObj, and with none). It was 424.
                 if (currentModule.PrePass.RequireVariableDefinitions)
@@ -5096,6 +5113,11 @@ public partial class StatementExecutor : VB6Visitor<Task<ControlFlow>>, Debuggin
                             target = (Vb6Value)(await expressionExecutor.EvaluateValueFast(leadPart))!;
                             setLead = true;
                         }
+                    }
+                    else if (interpreter.UnclaimedLibraryObject(identifier) is { Value: VbPrinter } printer)
+                    {
+                        target = printer;
+                        setLead = true;
                     }
                     else if (leadPart.typeHint() is null && leadPart.dictionaryCallStmt() is null
                         && !currentModule.PrePass.RequireVariableDefinitions && !interpreter.SuppressImplicitDeclaration
@@ -5247,6 +5269,9 @@ public partial class StatementExecutor : VB6Visitor<Task<ControlFlow>>, Debuggin
             }
             else if (setLead && chainMembers.Length > 1)
                 target = await expressionExecutor.ResolveMemberChain(target, chainMembers[..^1], 0, context);
+            if (setLead && target.Value is (VbPrinter or VbPrinter.PrinterFont) && target.Value is ICSharpPropertyBag printerBag
+                && printerBag.TrySetProperty(UdtFieldName(chainMembers[^1]), value))
+                return default;
             if (setLead)
                 CommonDialogMembers.Check(target, UdtFieldName(chainMembers[^1]));
             if (setLead && target.Value is VbUdt udtBag)
@@ -6675,6 +6700,8 @@ public partial class StatementExecutor : VB6Visitor<Task<ControlFlow>>, Debuggin
             : WithTargetOrError(context);
         if (context.iCS_S_MemberCall() is { } withReceiver)
             value = await expressionExecutor.ResolveMemberChain(value, [withReceiver], 0, context);
+        if (value.Value is VbPrinter && context.PRINT() is not null)
+            throw VbPrinter.Refused(identifier);
 
         // A user class-instance method call (`obj.Method args`) — dispatch into the interpreter on the instance
         // (Me bound, args by-ref-capable). Nothing → Error 91.

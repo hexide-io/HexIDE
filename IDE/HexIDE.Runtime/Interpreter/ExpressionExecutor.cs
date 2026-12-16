@@ -9,6 +9,7 @@ using HexIDE.Runtime.AvaloniaInterop;
 using HexIDE.Runtime.BuiltinControls;
 using HexIDE.Runtime.BuiltinTypes;
 using HexIDE.Runtime.Components;
+using HexIDE.Runtime.Printing;
 
 namespace HexIDE.Runtime.Interpreter;
 
@@ -1727,9 +1728,9 @@ public partial class ExpressionExecutor : VB6Visitor<Task<object?>>
     /// <summary>The name after <c>!</c>, as the String the default member is given: <c>![a key]</c> without its brackets.</summary>
     internal static string BangKey(VB6Parser.DictionaryCallStmtContext bang)
     {
+        var key = bang.BRACKETED_BANG_KEY()?.GetText()[1..] ?? bang.ambiguousIdentifier().CachedText();
         if (bang.typeHint() != null)
-            throw new NotImplementedException($"A type character after `!{bang.ambiguousIdentifier().CachedText()}` is not implemented (#742)");
-        var key = bang.ambiguousIdentifier().CachedText();
+            throw new NotImplementedException($"A type character after `!{key}` is not implemented (#742)");
         if (key.Length < 2 || key[0] != '[' || key[^1] != ']')
             return key;
         var text = key[1..^1];
@@ -2081,6 +2082,8 @@ public partial class ExpressionExecutor : VB6Visitor<Task<object?>>
                 throw new NotImplementedException($"{name}$ on Forms is not implemented (#742)");
             return heldForms.Item(await EvaluateCallArgs(argsCtx));
         }
+        if (named && !dollar && maybeGroup.Value is VbPrinters heldPrinters)
+            return heldPrinters.Item(await EvaluateCallArgs(argsCtx));
         // Indexing a variable declared As Collection that holds Nothing is 91 (measured, #1471).
         if (named && maybeGroup.Type == Vb6Value.ValueType.Object && maybeGroup.Value is null
             && maybeGroup.DeclaredAs is { } declaredAs && IsCollectionType(declaredAs))
@@ -2188,6 +2191,8 @@ public partial class ExpressionExecutor : VB6Visitor<Task<object?>>
         // `Forms(i)`, where nothing the program declares claims the name: Forms' default member, Item (#2496).
         if (!dollar && interpreter.UnclaimedLibraryObject(name) is { Value: VbForms forms })
             return forms.Item(await EvaluateCallArgs(argsCtx));
+        if (!dollar && interpreter.UnclaimedLibraryObject(name) is { Value: VbPrinters printers })
+            return printers.Item(await EvaluateCallArgs(argsCtx));
         if (dollar && DollarRefused.Contains(name))
             throw new VBCompileErrorException(TypeCharacterMismatch);
         if (dollar && !DollarForms.Contains(name) && !DollarIgnored.Contains(name))

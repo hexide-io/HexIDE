@@ -11,10 +11,12 @@ internal static class VBEnabled
 
     public static void SetOwner(Canvas host, Control owner) => host.SetValue(OwnerProperty, owner);
 
+    internal static Control? ContainerOrParent(Control control) =>
+        control.GetValue(OwnerProperty) ?? control.Parent as Control;
+
     public static bool Get(Control control)
     {
-        for (Control? current = control; current is not null;
-             current = current.GetValue(OwnerProperty) ?? current.Parent as Control)
+        for (Control? current = control; current is not null; current = ContainerOrParent(current))
         {
             if (!current.IsEnabled)
                 return false;

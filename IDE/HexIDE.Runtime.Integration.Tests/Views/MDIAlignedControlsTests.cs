@@ -11,6 +11,7 @@ using Avalonia.Threading;
 using Avalonia.VisualTree;
 using HexIDE.Integration.Tests;
 using HexIDE.Runtime.Running;
+using HexIDE.Runtime.Serialization;
 using static HexIDE.Runtime.Integration.Tests.Views.MDIChildRuntimeTests;
 
 namespace HexIDE.Runtime.Integration.Tests.Views;
@@ -232,6 +233,21 @@ public class MDIAlignedControlsTests
     public void Other_controls_refuse_before_Initialize(string type, string name) =>
         Refuses($"   Begin {type} Control1\r\n      Tag = \"\"\r\n   End", $"MDIForm ({name})");
 
+    // #7242 names the saved shape in the refusal, including which class holds a nested control.
+    [AvaloniaTheory]
+    [InlineData("Begin ComctlLib.Toolbar Toolbar1\r\n   Align = 1\r\nEnd", "ComctlLib.Toolbar")]
+    [InlineData("Begin VB.Data Data1\r\n   Align = 2\r\nEnd", "VB.Data")]
+    [InlineData("Begin MSComctlLib.Toolbar Toolbar1\r\n   Index = 0\r\nEnd", "Toolbar in a control array")]
+    [InlineData("Begin MSComctlLib.Toolbar Toolbar1\r\n   Align = 1\r\n   Begin VB.Label Label1\r\n      Tag = \"\"\r\n   End\r\nEnd", "Toolbar hosting controls")]
+    public void Refusals_name_the_carried_control_shape(string block, string feature) =>
+        Refuses(block, $"MDIForm ({feature})", errorSink: Substitute.For<IDeserializeErrorSink>());
+
+    [AvaloniaTheory]
+    [InlineData("Begin MSComctlLib.Toolbar Toolbar1\r\n   Align = 0\r\nEnd", "MSComctlLib.Toolbar")]
+    [InlineData("Begin VB.PictureBox Picture2\r\n   Align = 2\r\nEnd", "PictureBox")]
+    public void Refusals_name_the_container_of_a_nested_control(string block, string feature) =>
+        Refuses(Picture("Picture1", 1, 0, block), $"MDIForm ({feature} inside PictureBox)");
+
     [AvaloniaTheory]
     [InlineData(0)]
     [InlineData(4)]
@@ -402,9 +418,9 @@ public class MDIAlignedControlsTests
         run.Errors.Should().BeEmpty();
     }
 
-    private static void Refuses(string blocks, string feature, string? statement = null)
+    private static void Refuses(string blocks, string feature, string? statement = null, IDeserializeErrorSink? errorSink = null)
     {
-        var run = Run(statement ?? "Load MDIForm1", mdiBlocks: blocks);
+        var run = Run(statement ?? "Load MDIForm1", mdiBlocks: blocks, errorSink: errorSink);
         var refusal = run.Errors.Should().ContainSingle().Which;
         var named = refusal.Should().BeOfType<MDIFormRunRefusal>("the statement should refuse the MDI feature: {0}", refusal.Message).Which;
         named.Feature.Should().Be(feature);
