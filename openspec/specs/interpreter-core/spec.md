@@ -4592,9 +4592,35 @@ bottom and left edge, with a Toolbar also supported on the top or bottom edge an
 Each edge SHALL hold at most one aligned control. The form also supports Timer, CommonDialog and ImageList.
 [VB6 SP6 client-area measurements](../../../docs/vb6-fidelity-oracle/an-mdi-form-with-a-menu-and-aligned-pictureboxes.md).
 
+#### Scenario: An aligned PictureBox contains intrinsic controls
+
+- **WHEN** the MDI form loads an aligned PictureBox that contains unaligned intrinsic controls, including controls nested in a Frame or another PictureBox
+- **THEN** the runtime SHALL place each control relative to its own container, return that container from `Container`, and list each control once in the MDI form's `Controls`
+- **AND** the MDI form SHALL focus its first tab stop after Activate when shown
+
+#### Scenario: Hide the aligned PictureBox while its TextBox has focus
+
+- **WHEN** the program sets that PictureBox's Visible to False
+- **THEN** the workspace SHALL reclaim the box's height, and focus and the active child SHALL stay where they were without raising events
+- **AND** a Label inside the box SHALL continue to read its own Visible
+
+#### Scenario: Focus moves between an aligned PictureBox's controls and the active child
+
+- **WHEN** `SetFocus` moves focus between the MDI form's own control and the active child
+- **THEN** the old control's LostFocus and the new control's GotFocus SHALL run after the statement, with no form activation events
+- **AND** `Screen.ActiveForm` and `Screen.ActiveControl` SHALL follow focus and the MDI form's `ActiveForm` SHALL keep naming the child
+- **AND** each form's `ActiveControl` SHALL retain its own last focused control
+
+These rows were measured in VB6 SP6 in [oracle PR #7241](https://github.com/hexide-io/HexIDE/pull/7241).
+
+#### Scenario: Assign Value to the controls on the MDI form's aligned PictureBox
+
+- **WHEN** the program sets a CommandButton's Value to True, checks an unchecked CheckBox with Value = 1, or selects a previously unselected OptionButton with Value = True
+- **THEN** the control SHALL raise Click during the assignment without taking focus, as measured in [oracle PR #7241](https://github.com/hexide-io/HexIDE/pull/7241)
+
 #### Scenario: Refuse an unmeasured MDI configuration
 
-- **WHEN** the saved MDI form uses another control or alignment, an empty Toolbar with nonzero Style, multiple controls on an edge, an aligned control hidden at load, or `WindowList = True`
+- **WHEN** the saved MDI form uses an unsupported top-level control or alignment, a carried control or nonzero Align inside a PictureBox, an empty Toolbar with nonzero Style, multiple controls on an edge, an aligned control hidden at load, or `WindowList = True`
 - **THEN** the runtime SHALL refuse before Initialize and name the unsupported configuration and #5313
 
 #### Scenario: Show the measured MDI form with its menu and aligned controls

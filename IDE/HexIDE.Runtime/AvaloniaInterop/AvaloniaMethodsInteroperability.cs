@@ -215,14 +215,18 @@ public static class AvaloniaMethodsInteroperability
     /// </summary>
     private static Vb6Value SetFocus(Control c)
     {
-        var view = FormRoot.View(c) ?? c.GetLogicalAncestors().OfType<IFormView>().FirstOrDefault();
-        if (view is not { IsShown: true } || FormRoot.View(c) is null && (!c.IsEffectivelyVisible || !c.IsEffectivelyEnabled))
+        var form = FormRoot.View(c);
+        var view = form ?? c.GetLogicalAncestors().OfType<IFormView>().FirstOrDefault();
+        if (view is not { IsShown: true } || form is null && (!c.IsEffectivelyVisible || !c.IsEffectivelyEnabled))
             throw new VBRunTimeException(VBStandardError.InvalidProcedureCall);
         view.ActivateForm();
-        if (FormRoot.View(c) is null)
+        if (form is null || form is MdiChildFrame { IsActive: true })
         {
             using var posting = view.Context.Loading ? null : view.Context.Events.Posting();
-            c.Focus();
+            if (form is MdiChildFrame child)
+                child.RestoreControlFocus();
+            else
+                c.Focus();
         }
         return Vb6Value.Nothing;
     }

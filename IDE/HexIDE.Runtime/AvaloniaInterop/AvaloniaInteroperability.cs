@@ -215,7 +215,14 @@ public static class AvaloniaInteroperability
         Register<VBLabel, VBTextAlignment>(VBProperties.AlignmentProperty, VBLabel.AlignmentProperty);
         Register<VBLabel, VBAppearance>(VBProperties.AppearanceProperty, VBLabel.AppearanceProperty);
         Register<VBLabel, bool>(VBProperties.UseMnemonicProperty, VBLabel.RecognizesAccessKeyProperty);
-        Register<VBCheckBox, VBCheckValue>(VBProperties.CheckValueProperty, VBCheckBox.ValueProperty);
+        Register<VBCheckBox, VBCheckValue>(VBProperties.CheckValueProperty, checkBox => checkBox.Value, (checkBox, value) =>
+        {
+            // #7242 and a-form-based-games-runtime-surface.md measure Click when code checks an unchecked box.
+            var raiseClick = checkBox.Value == VBCheckValue.Unchecked && value == VBCheckValue.Checked;
+            checkBox.Value = value;
+            if (raiseClick)
+                checkBox.ExecuteSub(ComponentBaseClass.ClickEvent);
+        });
 
         // The registration whose absence was #95: without a line here `Option1.Value` resolves to nothing and
         // raises error 461, which is the whole interface of an option button unreachable from VB6 code.

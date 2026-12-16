@@ -233,6 +233,7 @@ internal sealed class MdiChildFrame : UserControl, IRuntimeFormView, IModuleExec
         ActiveControl = control;
         if (!IsActive || ReferenceEquals(focusedControl, control))
             return;
+        workspace?.ParentForm.BlurControl();
         BlurControl();
         focusedControl = control;
         control.ExecuteSub(ComponentBaseClass.GotFocusEvent);
