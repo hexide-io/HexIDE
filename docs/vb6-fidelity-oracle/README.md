@@ -1052,6 +1052,7 @@ added afterwards.
 - [The largest picture LoadPicture loads (2026-11-23, #5461, SP6)](the-largest-picture-loadpicture-loads.md#the-largest-picture-loadpicture-loads-2026-11-23-5461-sp6)
 - [The Screen object (2026-10-28, #2431)](the-screen-object.md#the-screen-object-2026-10-28-2431)
 - [Which fonts `Screen.Fonts` lists, and in what order (2026-12-12, #6818, `/make`, native and p-code, SP6)](the-screen-object.md#which-fonts-screenfonts-lists-and-in-what-order-2026-12-12-6818-make-native-and-p-code-sp6)
+- [The Printer object, with Microsoft Print to PDF (2026-12-16, #7109, `/make`, native and p-code, SP6)](the-printer-object-with-microsoft-print-to-pdf.md#the-printer-object-with-microsoft-print-to-pdf-2026-12-16-7109-make-native-and-p-code-sp6)
 - [The control a shown form focuses (2026-10-28, #2436)](the-control-a-shown-form-focuses.md#the-control-a-shown-form-focuses-2026-10-28-2436)
 - [A form's own ActiveControl (2026-10-28, #2437)](a-forms-own-activecontrol.md#a-forms-own-activecontrol-2026-10-28-2437)
 - [A ParamArray parameter (2026-10-28, #2462)](a-paramarray-parameter.md#a-paramarray-parameter-2026-10-28-2462)
