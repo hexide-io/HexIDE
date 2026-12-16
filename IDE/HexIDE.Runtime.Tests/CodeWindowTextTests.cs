@@ -1,10 +1,12 @@
+using HexIDE.IDE;
 using HexIDE.Language;
+using HexIDE.Runtime.ProjectElements;
 using HexIDE.Runtime.Serialization;
 
-namespace HexIDE.Tests.Serialization;
+namespace HexIDE.Runtime.Tests;
 
 /// <summary>
-/// A document's text as its code window numbers it, for a caller with no code window open
+/// A VB6 document's text as the code window numbers it, composed as <c>DocumentContent.TextOf</c> composes it
 /// (hexide-io/HexIDE#273 tasks 3.12 and 3.16).
 /// </summary>
 public class CodeWindowTextTests
@@ -42,42 +44,50 @@ public class CodeWindowTextTests
         "    Total = 0\r\n" +
         "End Function\r\n";
 
-    private static DocumentIdentity Form()
+    private static CodeWindowText Form()
     {
-        var project = new ProjectDefinition(VBProjectType.EXE, "P");
-        return DocumentIdentity.For(ProjectFormats.Of(project).ReadForm(project, Frm, null, NullSink.Instance)!);
+        var project = new ProjectDefinition(VBProjectType.EXE, "P") { Format = new Vb6ProjectFileFormat() };
+        var format = ProjectFormats.Of(project);
+        var form = format.ReadForm(project, Frm, null, NullSink.Instance)!;
+        return ComposeText(project, format.CodePrefix(form), form.Code);
     }
 
-    private static DocumentIdentity Class()
+    private static CodeWindowText Class()
     {
-        var module = TestHelpers.CreateModule(name: "Order", kind: ModuleKind.ClassModule);
+        var project = new ProjectDefinition(VBProjectType.EXE, "P") { Format = new Vb6ProjectFileFormat() };
+        var module = new ModuleDefinition(project, "Order", ModuleKind.ClassModule);
         module.UpdateCode(ClassCode);
-        return DocumentIdentity.For(module);
+        return ComposeText(project, ProjectFormats.Of(project).CodePrefix(module), module.Code);
+    }
+
+    // Compose the model's text and regions as DocumentContent.TextOf does.
+    private static CodeWindowText ComposeText(ProjectDefinition project, string prefix, string code)
+    {
+        var text = prefix + code;
+        return new CodeWindowText(text, prefix.Length, ProjectFormats.ReaderOf(project).Regions(text, prefix.Length));
     }
 
     /// <summary>The 1-based line of <paramref name="text"/> that starts with <paramref name="start"/>.</summary>
     private static int LineOf(CodeWindowText text, string start) =>
         text.Text.Replace("\r\n", "\n").Split('\n').ToList().FindIndex(l => l.StartsWith(start, StringComparison.Ordinal)) + 1;
 
-    [Vb6Format]
     [Fact]
     public void AFormIsItsWholeFile()
     {
-        var text = DocumentContent.TextOf(Form(), null);
+        var text = Form();
 
         text.Text.Should().Be(Frm, "the code window holds the file, and every line number counts in it");
         text.LineCount.Should().Be(17, "sixteen lines and the empty one after the last line break");
         text.HeaderLineCount.Should().Be(9);
     }
 
-    [Vb6Format]
     [Fact]
     public void AClassCountsItsGeneratedHeader()
     {
         // The code-editor delta's scenario: the first line of code after a class's standard header is numbered
         // from the top of the file. Asserted against where the header actually ends rather than a constant, so
         // the test says what the rule is, not what today's header happens to be.
-        var text = DocumentContent.TextOf(Class(), null);
+        var text = Class();
 
         var firstCode = LineOf(text, "Option Explicit");
         firstCode.Should().BeGreaterThan(1, "a class has a header");
@@ -85,7 +95,6 @@ public class CodeWindowTextTests
         text.Text.Should().EndWith(ClassCode);
     }
 
-    [Vb6Format]
     [Theory]
     [InlineData(1)]
     [InlineData(5)]
@@ -93,9 +102,8 @@ public class CodeWindowTextTests
     [InlineData(8)]
     [InlineData(9)]
     public void EveryLineOfAFormsHeaderIsReadOnly(int line) =>
-        DocumentContent.TextOf(Form(), null).IsReadOnlyLine(line).Should().BeTrue();
+        Form().IsReadOnlyLine(line).Should().BeTrue();
 
-    [Vb6Format]
     [Theory]
     [InlineData(10)]
     [InlineData(11)]
@@ -103,15 +111,14 @@ public class CodeWindowTextTests
     [InlineData(16)]
     [InlineData(17)]
     public void AFormsCodeIsNot(int line) =>
-        DocumentContent.TextOf(Form(), null).IsReadOnlyLine(line).Should().BeFalse();
+        Form().IsReadOnlyLine(line).Should().BeFalse();
 
-    [Vb6Format]
     [Fact]
     public void AMembersAttributeLineIsReadOnlyAndTheDeclarationItDescribesIsNot()
     {
         // The trap 3.11 left: the edit test also refuses the line break the attribute hangs from, which ends the
         // declaration. Asked about a line, it would put every described member out of reach of a breakpoint.
-        var text = DocumentContent.TextOf(Class(), null);
+        var text = Class();
         var declaration = LineOf(text, "Public Function Total");
 
         text.IsReadOnlyLine(declaration).Should().BeFalse();
@@ -119,13 +126,12 @@ public class CodeWindowTextTests
         text.IsReadOnlyLine(declaration + 2).Should().BeFalse();
     }
 
-    [Vb6Format]
     [Theory]
     [InlineData(0)]
     [InlineData(-1)]
     [InlineData(99)]
     public void ALineTheTextDoesNotHaveIsNotReadOnly(int line) =>
-        DocumentContent.TextOf(Form(), null).IsReadOnlyLine(line).Should().BeFalse();
+        Form().IsReadOnlyLine(line).Should().BeFalse();
 
     [Fact]
     public void LinesAreCountedTheSameWhicheverLineEndingTheTextUses()

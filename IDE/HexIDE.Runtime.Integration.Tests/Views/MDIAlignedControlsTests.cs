@@ -1,0 +1,369 @@
+using System.IO;
+using System.Linq;
+using System.Reflection;
+using Avalonia;
+using Avalonia.Controls;
+using Avalonia.Controls.Primitives;
+using Avalonia.Headless;
+using Avalonia.Input;
+using Avalonia.Platform;
+using Avalonia.Threading;
+using Avalonia.VisualTree;
+using HexIDE.Integration.Tests;
+using HexIDE.Runtime.Running;
+using static HexIDE.Runtime.Integration.Tests.Views.MDIChildRuntimeTests;
+
+namespace HexIDE.Runtime.Integration.Tests.Views;
+
+public class MDIAlignedControlsTests
+{
+    private const string Menu = """
+           Begin VB.Menu mnuFile
+              Caption = "&File"
+              Begin VB.Menu mnuExit
+                 Caption = "E&xit"
+              End
+           End
+        """;
+
+    private static string Picture(string name, int align, int tabIndex, string extra = "") => $"""
+           Begin VB.PictureBox {name}
+              Align = {align}
+              TabIndex = {tabIndex}
+              Height = {(align == 2 ? 300 : 600)}
+              Width = 900
+              {extra}
+           End
+        """;
+
+    private static string Blocks(params string[] blocks) => string.Join("\r\n", blocks);
+
+    private static string Geometry(string name, bool child = false) =>
+        $"{name}.Left & \"|\" & {name}.Top & \"|\" & {name}.Width & \"|\" & {name}.Height"
+        + (child ? $" & \"|\" & {name}.ScaleWidth & \"|\" & {name}.ScaleHeight" : "");
+
+    // #7090, steps 1–6 and 9: docs/vb6-fidelity-oracle/an-mdi-form-with-a-menu-and-aligned-pictureboxes.md.
+    [AvaloniaTheory]
+    [InlineData(1)]
+    [InlineData(1.5)]
+    public void Menu_controls_and_children_share_the_measured_client_area(double scaling)
+    {
+        var run = Run($"""
+            Debug.Print "before MDI Show"
+            MDIForm1.Show
+            Debug.Print "after MDI Show"
+            DoEvents
+            With MDIForm1
+                Debug.Print .Width & "|" & .Height & "|" & .ScaleWidth & "|" & .ScaleHeight
+            End With
+            Debug.Print {Geometry("MDIForm1.Picture1")}
+            Debug.Print {Geometry("MDIForm1.Picture2")}
+            Debug.Print {Geometry("MDIForm1.Picture3")}
+            Debug.Print "before Form1 Show"
+            Form1.Show
+            Debug.Print "after Form1 Show"
+            DoEvents
+            Debug.Print {Geometry("Form1", child: true)}
+            Debug.Print "before Form2 Show"
+            Form2.Show
+            Debug.Print "after Form2 Show"
+            DoEvents
+            Debug.Print {Geometry("Form2")}
+            Debug.Print "before Height"
+            MDIForm1.Picture1.Height = 1200
+            Debug.Print "after Height"
+            DoEvents
+            Debug.Print MDIForm1.ScaleWidth & "|" & MDIForm1.ScaleHeight
+            Debug.Print {Geometry("MDIForm1.Picture3")}
+            Debug.Print {Geometry("Form1", child: true)}
+            Debug.Print "before Visible"
+            MDIForm1.Picture2.Visible = False
+            Debug.Print "after Visible"
+            DoEvents
+            Debug.Print MDIForm1.ScaleWidth & "|" & MDIForm1.ScaleHeight
+            Debug.Print MDIForm1.Picture2.Visible & "|" & {Geometry("MDIForm1.Picture2")}
+            Debug.Print MDIForm1.Picture3.Width & "|" & MDIForm1.Picture3.Height
+            Debug.Print "before Width"
+            MDIForm1.Width = MDIForm1.Width + 1500
+            Debug.Print "after Width"
+            DoEvents
+            With MDIForm1
+                Debug.Print .Width & "|" & .Height & "|" & .ScaleWidth & "|" & .ScaleHeight
+            End With
+            Debug.Print "before Unload"
+            Unload MDIForm1
+            Debug.Print "after Unload"
+            """, scaling: scaling,
+            mdiBlocks: Blocks(Picture("Picture3", 3, 2), Picture("Picture2", 2, 1), Picture("Picture1", 1, 0), Menu),
+            mdiResize: """Debug.Print ScaleWidth & "|" & ScaleHeight""",
+            mdiEvents: Blocks(PictureResize(1), PictureResize(2), PictureResize(3)));
+
+        run.Errors.Should().BeEmpty();
+        run.Log.Should().Equal(
+            "before MDI Show", "MDIForm1 Initialize", "MDIForm1 Load|False",
+            "MDIForm1 Resize", "3600|1755", "P1 Resize|4560|600", "P2 Resize|4560|300", "P3 Resize|900|1815",
+            "after MDI Show", "MDIForm1 Activate", "4800|3600|3600|1755",
+            "0|0|4560|600", "0|2415|4560|300", "0|600|900|1815",
+            "before Form1 Show", "Form1 Initialize", "Form1 Load", "Form1 Resize", "after Form1 Show",
+            "Form1 Activate", "0|0|3210|1365|2970|780",
+            "before Form2 Show", "Form2 Initialize", "Form2 Load", "Form2 Resize", "after Form2 Show",
+            "Form1 Deactivate", "Form2 Activate", "390|390|3210|1365",
+            "before Height", "P3 Resize|900|1215", "P1 Resize|4560|1200", "after Height",
+            "3345|900", "0|1200|900|1215", "0|0|3210|1365|2970|780",
+            "before Visible", "P3 Resize|900|1515", "after Visible",
+            "3345|1200", "False|0|2415|4560|300", "900|1515",
+            "before Width", "MDIForm1 Resize", "4845|1200", "P1 Resize|6060|1200", "P2 Resize|6060|300",
+            "after Width", "6300|3600|4845|1455",
+            "before Unload", "MDIForm1 QueryUnload|1", "Form1 QueryUnload|4", "Form2 QueryUnload|4",
+            "Form1 Unload", "Form2 Unload", "MDIForm1 Unload", "after Unload", "MDIForm1 Terminate",
+            "Form1 Terminate", "Form2 Terminate");
+    }
+
+    private static string PictureResize(int number) => $"""
+        Private Sub Picture{number}_Resize()
+            Debug.Print "P{number} Resize|" & Picture{number}.Width & "|" & Picture{number}.Height
+        End Sub
+        """;
+
+    // #7090 step 6, with the window system's 301-device-pixel height for 201 DIPs at 150%.
+    [AvaloniaFact]
+    public void The_platform_report_after_a_width_assignment_does_not_raise_a_second_MDI_Resize()
+    {
+        var run = Run("""
+            MDIForm1.Show
+            Form1.Show
+            Form2.Show
+            MDIForm1.Picture1.Height = 1200
+            MDIForm1.Picture2.Visible = False
+            DoEvents
+            """, scaling: 1.5,
+            mdiBlocks: Blocks(Picture("Picture3", 3, 2), Picture("Picture2", 2, 1), Picture("Picture1", 1, 0), Menu),
+            mdiResize: """Debug.Print ScaleWidth & "|" & ScaleHeight""",
+            mdiEvents: Blocks(PictureResize(1), PictureResize(2), PictureResize(3), """
+                Public Sub Widen()
+                    Debug.Print "before Width"
+                    Me.Width = Me.Width + 1500
+                    Debug.Print "after Width"
+                    DoEvents
+                    Debug.Print Me.Width & "|" & Me.Height & "|" & Me.ScaleWidth & "|" & Me.ScaleHeight
+                End Sub
+                """),
+            input: window =>
+            {
+                // Deliver the rounded height on the platform path before assigning Width. The width change then
+                // arrives through Avalonia's normal layout and dispatcher, as it does on the desktop.
+                typeof(IWindowImpl).GetMethod("Resize", BindingFlags.Instance | BindingFlags.Public | BindingFlags.NonPublic)!
+                    .Invoke(window.PlatformImpl, [new Size(window.ClientSize.Width, 301 / window.RenderScaling), WindowResizeReason.Unspecified]);
+                Dispatcher.UIThread.RunJobs();
+                window.Height.Should().Be(301 / window.RenderScaling);
+                window.ExecuteSub("Widen");
+                Dispatcher.UIThread.RunJobs();
+            });
+
+        run.Errors.Should().BeEmpty();
+        run.Log.SkipWhile(line => line != "before Width").Should().Equal(
+            "before Width", "MDIForm1 Resize", "4845|1200", "P1 Resize|6060|1200", "P2 Resize|6060|300",
+            "after Width", "6300|3600|4845|1455");
+    }
+
+    // #5313 applies the measured form-width assignment's Resize order to the native resize path as well.
+    // #7168 settles the edge order on a form whose file order differs.
+    [AvaloniaTheory]
+    [InlineData(1)]
+    [InlineData(1.5)]
+    public void Native_resize_dispatches_parent_Resize_before_aligned_Resizes(double scaling)
+    {
+        var run = Run("MDIForm1.Show\r\nDoEvents", scaling: scaling,
+            mdiBlocks: Blocks(Picture("Picture1", 1, 2), Picture("Picture3", 3, 1), Picture("Picture2", 2, 0), Menu),
+            mdiResize: """Debug.Print ScaleWidth & "|" & ScaleHeight""",
+            mdiEvents: Blocks(PictureResize(1), PictureResize(2), PictureResize(3)),
+            input: window =>
+            {
+                // Avalonia 12's Resize is internal. Use a client size that is a whole number of device pixels at both scales.
+                typeof(IWindowImpl).GetMethod("Resize", BindingFlags.Instance | BindingFlags.Public | BindingFlags.NonPublic)!
+                    .Invoke(window.PlatformImpl, [new Size(404, 200), WindowResizeReason.User]);
+                Dispatcher.UIThread.RunJobs();
+            });
+
+        run.Errors.Should().BeEmpty();
+        run.Log.Should().Equal("MDIForm1 Initialize", "MDIForm1 Load|False",
+            "MDIForm1 Resize", "3600|1755", "P1 Resize|4560|600", "P2 Resize|4560|300", "P3 Resize|900|1815",
+            "MDIForm1 Activate", "MDIForm1 Resize", "5100|1740", "P1 Resize|6060|600", "P2 Resize|6060|300", "P3 Resize|900|1800");
+    }
+
+    [AvaloniaFact]
+    public void A_hidden_menu_does_not_take_up_client_space()
+    {
+        var run = Run("""
+            MDIForm1.Show
+            Debug.Print MDIForm1.Height & "|" & MDIForm1.ScaleHeight
+            """, mdiBlocks: Menu.Replace("Caption = \"&File\"", "Caption = \"&File\"\r\n      Visible = 0"));
+        run.Errors.Should().BeEmpty();
+        run.Log.Should().Contain("3600|2955");
+    }
+
+    // Nonvisual controls use the existing ordinary-form runtime, as specified in #5313.
+    [AvaloniaFact]
+    public void Timer_CommonDialog_and_ImageList_can_load()
+    {
+        var run = Run("""
+            Load MDIForm1
+            Debug.Print MDIForm1.Controls.Count & "|" & MDIForm1.Timer1.Interval
+            """, mdiBlocks: """
+               Begin VB.Timer Timer1
+                  Enabled = 0
+                  Interval = 100
+               End
+               Begin MSComDlg.CommonDialog CommonDialog1
+                  Tag = ""
+               End
+               Begin MSComctlLib.ImageList ImageList1
+                  Tag = ""
+               End
+            """);
+        run.Errors.Should().BeEmpty();
+        run.Log.Should().Contain("3|100");
+    }
+
+    [AvaloniaTheory]
+    [InlineData("VB.Label", "Label")]
+    [InlineData("MSComctlLib.Toolbar", "Toolbar")]
+    [InlineData("MSComctlLib.StatusBar", "StatusBar")]
+    public void Other_controls_refuse_before_Initialize(string type, string name) =>
+        Refuses($"   Begin {type} Control1\r\n      Tag = \"\"\r\n   End", $"MDIForm ({name})");
+
+    [AvaloniaTheory]
+    [InlineData(0)]
+    [InlineData(4)]
+    public void Unmeasured_Align_values_refuse_before_Initialize(int align) =>
+        Refuses(Picture("Picture1", align, 0), $"MDIForm (PictureBox Align {align})");
+
+    [AvaloniaFact]
+    public void Two_controls_on_one_edge_refuse_before_Initialize() =>
+        Refuses(Blocks(Picture("Picture2", 1, 1), Picture("Picture1", 1, 0)), "MDIForm (two aligned controls on one edge)");
+
+    [AvaloniaFact]
+    public void A_saved_hidden_control_refuses_before_Initialize() =>
+        Refuses(Picture("Picture1", 1, 0, "Visible = 0"), "MDIForm (control hidden at load)");
+
+    [AvaloniaFact]
+    public void Disabled_scroll_bars_refuse_before_Initialize() =>
+        Refuses("   ScrollBars = 0", "MDIForm (ScrollBars = False)");
+
+    // #7168, steps 1 and 4: docs/vb6-fidelity-oracle/an-mdi-form-with-a-menu-and-aligned-pictureboxes.md.
+    [AvaloniaFact]
+    public void Permuted_boxes_raise_Resize_by_edge_on_Show_and_the_assigned_box_last_on_Height()
+    {
+        var run = Run("""
+            MDIForm1.Show
+            Debug.Print "Show returned"
+            MDIForm1.Picture3.Height = 1200
+            Debug.Print "assignment returned"
+            DoEvents
+            """, mdiBlocks: Blocks(Picture("Picture1", 3, 1), Picture("Picture3", 1, 0), Picture("Picture2", 2, 2), Menu),
+            mdiResize: """Debug.Print ScaleWidth & "|" & ScaleHeight""",
+            mdiEvents: Blocks(PictureResize(1), PictureResize(2), PictureResize(3)));
+
+        run.Errors.Should().BeEmpty();
+        run.Log.Should().Equal(
+            "MDIForm1 Initialize", "MDIForm1 Load|False", "MDIForm1 Resize", "3600|1755",
+            "P3 Resize|4560|600", "P2 Resize|4560|300", "P1 Resize|900|1815", "Show returned",
+            "P1 Resize|900|1215", "P3 Resize|4560|1200", "assignment returned", "MDIForm1 Activate");
+    }
+
+    [AvaloniaTheory]
+    [InlineData("Picture2.Height = 600", "Height")]
+    [InlineData("Picture3.Width = 1200", "Width")]
+    [InlineData("Picture1.Width = 1200", "Width")]
+    public void Unmeasured_assignments_refuse_at_the_statement(string assignment, string member)
+    {
+        Refuses(Blocks(Picture("Picture3", 3, 2), Picture("Picture2", 2, 1), Picture("Picture1", 1, 0)),
+            $"MDIForm (PictureBox {member} assignment)", $"MDIForm1.Show\r\nMDIForm1.{assignment}");
+    }
+
+    [AvaloniaFact]
+    public void Top_height_with_a_left_neighbour_later_in_the_file_refuses() =>
+        Refuses(Blocks(Picture("Picture1", 1, 1), Picture("Picture3", 3, 0)),
+            "MDIForm (PictureBox Height assignment)", "MDIForm1.Show\r\nMDIForm1.Picture1.Height = 1200");
+
+    [AvaloniaFact]
+    public void Changing_visibility_when_two_controls_would_resize_refuses()
+    {
+        var bitmap = Path.Combine(RepoTree.Root(), "IDE", "HexIDE.Runtime.Integration.Tests", "TestData", "SavePicture", "x24.bmp");
+        // AutoSize makes the top PictureBox narrower. Hiding the bottom one would then resize the top and left.
+        Refuses(Blocks(Picture("Picture3", 3, 2), Picture("Picture2", 2, 1), Picture("Picture1", 1, 0)),
+            "MDIForm (PictureBox Visible assignment)", $"""
+            MDIForm1.Show
+            Dim p As Object
+            Set p = MDIForm1.Picture1
+            p.AutoSize = True
+            Set p.Picture = LoadPicture({LoadPictureFileTests.Literal(bitmap)})
+            MDIForm1.Picture2.Visible = False
+            """);
+    }
+
+    [AvaloniaFact]
+    public void Saved_WindowList_refuses_before_Initialize() =>
+        Refuses(Menu.Replace("Caption = \"&File\"", "Caption = \"&File\"\r\n      WindowList = -1"), "Menu.WindowList (MDI form)");
+
+    [AvaloniaTheory]
+    [InlineData("Debug.Print MDIForm1.mnuFile.WindowList")]
+    [InlineData("MDIForm1.mnuFile.WindowList = True")]
+    public void WindowList_access_on_the_MDI_form_refuses_at_the_statement(string statement) =>
+        Refuses(Menu, "Menu.WindowList (MDI form)", $"MDIForm1.Show\r\n{statement}");
+
+    [AvaloniaFact]
+    public void On_an_ordinary_form_the_resized_client_resizes_an_aligned_PictureBox()
+    {
+        // #7126 and oracle PR #7166 measure top-aligned PictureBoxes spanning the client.
+        var run = Run("""
+            Form1.Show
+            Debug.Print Form1.ScaleWidth & "|" & Form1.Picture1.Width
+            Form1.Width = Form1.Width + 1500
+            Debug.Print Form1.ScaleWidth & "|" & Form1.Picture1.Width
+            """, designerLines: Picture("Picture1", 1, 0), ordinaryForm: true);
+        run.Errors.Should().BeEmpty();
+        run.Log.Should().ContainInOrder("3000|3000", "4500|4500");
+    }
+
+    // Overflow is inferred to be scroll bars in #7090. Exercise caption drag and scroll input in the real viewport.
+    [AvaloniaTheory]
+    [InlineData(1, 100)]
+    [InlineData(1.5, 100)]
+    [InlineData(1, -50)]
+    [InlineData(1.5, -50)]
+    public void A_child_dragged_past_the_workspace_can_be_scrolled_into_view(double scaling, int distance)
+    {
+        var run = Run("Form1.Show\r\nDoEvents", scaling: scaling, input: window =>
+        {
+            var title = window.GetVisualDescendants().OfType<Control>().Single(control => control.Name == "Title");
+            var start = title.TranslatePoint(new Point(8, 8), window)!.Value;
+            var end = start + new Vector(distance, distance);
+            window.MouseDown(start, MouseButton.Left);
+            window.MouseMove(end, RawInputModifiers.LeftMouseButton);
+            window.MouseUp(end, MouseButton.Left);
+            Dispatcher.UIThread.RunJobs();
+            window.UpdateLayout();
+
+            var view = window.GetVisualDescendants().OfType<ScrollViewer>().Single();
+            view.HorizontalScrollBarVisibility.Should().Be(ScrollBarVisibility.Visible);
+            view.VerticalScrollBarVisibility.Should().Be(ScrollBarVisibility.Visible);
+            view.Viewport.Should().Be(new Size(view.Width - 17, view.Height - 17));
+            window.MouseWheel(start + new Vector(20, 20), new Vector(0, -3), RawInputModifiers.None);
+            Dispatcher.UIThread.RunJobs();
+            view.Offset.Y.Should().BeGreaterThan(0);
+        });
+        run.Errors.Should().BeEmpty();
+    }
+
+    private static void Refuses(string blocks, string feature, string? statement = null)
+    {
+        var run = Run(statement ?? "Load MDIForm1", mdiBlocks: blocks);
+        var refusal = run.Errors.Should().ContainSingle().Which;
+        var named = refusal.Should().BeOfType<MDIFormRunRefusal>("the statement should refuse the MDI feature: {0}", refusal.Message).Which;
+        named.Feature.Should().Be(feature);
+        named.Message.Should().Contain(feature).And.Contain("#5313");
+        if (statement is null)
+            run.Log.Should().BeEmpty();
+    }
+}

@@ -1,4 +1,3 @@
-using HexIDE.Runtime.Serialization;
 using HexIDE.Bookmarks;
 using HexIDE.Events;
 using HexIDE.Forms.ViewModels;
@@ -7,6 +6,7 @@ using HexIDE.Localization;
 using HexIDE.Lsp;
 using HexIDE.Projects;
 using HexIDE.Runtime.ProjectElements;
+using HexIDE.Tests.Projects;
 
 namespace HexIDE.Tests.ViewModels;
 
@@ -28,10 +28,15 @@ namespace HexIDE.Tests.ViewModels;
 /// safety net underneath it — a direct document undo still leaves the buffer and the prefix agreeing about
 /// where the header ends.
 /// </para>
+/// <para>
+/// This class runs on the stand-in format, where a designer commit changes the <see cref="StandInFormat.Stamp"/>
+/// read by the model's prefix, while HexIDE.Runtime.Tests covers VB6's module prefix.
+/// </para>
 /// </remarks>
-public class CodeEditorUndoTests : IDisposable, IClassFixture<Vb6FormatFixture>
+public class CodeEditorUndoTests : IDisposable
 {
     private readonly List<CodeEditorViewModel> made = [];
+    private readonly StandInFormat format = new();
 
     public void Dispose()
     {
@@ -39,8 +44,10 @@ public class CodeEditorUndoTests : IDisposable, IClassFixture<Vb6FormatFixture>
         GC.SuppressFinalize(this);
     }
 
-    private const string ShortHeader = "Attribute VB_Name = \"Module1\"\r\n";
-    private const string LongHeader = "Attribute VB_Name = \"Module1\"\r\nAttribute VB_Description = \"grown\"\r\n";
+    // The module prefixes at the default and changed Stamp (StandInFormat.cs:39).
+    private const string ShortHeader = "prefix of Module1: one\r\n";
+    private const string LongStamp = "grown\r\nand a second header line";
+    private const string LongHeader = "prefix of Module1: grown\r\nand a second header line\r\n";
 
     private CodeEditorViewModel OpenOn(ModuleDefinition module)
     {
@@ -59,9 +66,10 @@ public class CodeEditorUndoTests : IDisposable, IClassFixture<Vb6FormatFixture>
         return vm.Initialize(module);
     }
 
-    private static ModuleDefinition AModule(string code)
+    private ModuleDefinition AModule(string code)
     {
         var module = TestHelpers.CreateModule(name: "Module1");
+        module.Owner.Format = format;
         module.UpdateCode(code);
         return module;
     }
@@ -70,10 +78,10 @@ public class CodeEditorUndoTests : IDisposable, IClassFixture<Vb6FormatFixture>
     private static void Undo(CodeEditorViewModel vm) => vm.UndoRequested(() => vm.Document.UndoStack.Undo());
 
     /// <summary>A designer commit, as HeaderRefresher delivers it to an open window.</summary>
-    private static void ADesignerCommit(CodeEditorViewModel vm, ModuleDefinition module, string header)
+    private void ADesignerCommit(CodeEditorViewModel vm, ModuleDefinition module, string stamp)
     {
-        module.RecordOriginalHeader(header);
-        vm.RefreshPrefix(header);
+        format.Stamp = stamp;
+        vm.RefreshPrefix(format.CodePrefix(module));
     }
 
     [AvaloniaFact]
@@ -103,7 +111,7 @@ public class CodeEditorUndoTests : IDisposable, IClassFixture<Vb6FormatFixture>
         var vm = OpenOn(module);
 
         vm.Document.Insert(vm.Document.TextLength, "Dim x As Long\r\n");
-        ADesignerCommit(vm, module, LongHeader);
+        ADesignerCommit(vm, module, LongStamp);
 
         Undo(vm);
 
@@ -123,7 +131,7 @@ public class CodeEditorUndoTests : IDisposable, IClassFixture<Vb6FormatFixture>
 
         vm.Document.Insert(vm.Document.TextLength, "Dim a\r\n");
         vm.Document.Insert(vm.Document.TextLength, "Dim b\r\n");
-        ADesignerCommit(vm, module, LongHeader);
+        ADesignerCommit(vm, module, LongStamp);
 
         Undo(vm);
         vm.BufferBody.Should().Be("Option Explicit\r\nDim a\r\n");
@@ -143,7 +151,7 @@ public class CodeEditorUndoTests : IDisposable, IClassFixture<Vb6FormatFixture>
         var vm = OpenOn(module);
 
         vm.Document.Insert(vm.Document.TextLength, "Dim a\r\n");
-        ADesignerCommit(vm, module, LongHeader);
+        ADesignerCommit(vm, module, LongStamp);
         vm.Document.Insert(vm.Document.TextLength, "Dim b\r\n");
 
         Undo(vm);
@@ -165,13 +173,13 @@ public class CodeEditorUndoTests : IDisposable, IClassFixture<Vb6FormatFixture>
         var vm = OpenOn(module);
 
         vm.Document.Insert(vm.Document.TextLength, "Dim x As Long\r\n");
-        ADesignerCommit(vm, module, LongHeader);
-        ADesignerCommit(vm, module, LongHeader + "Attribute VB_Ext_KEY = \"a\"\r\n");
+        ADesignerCommit(vm, module, LongStamp);
+        ADesignerCommit(vm, module, LongStamp + "\r\nand a third header line");
 
         Undo(vm);
 
         vm.BufferBody.Should().Be("Option Explicit\r\n");
-        vm.Document.Text.Should().StartWith(LongHeader + "Attribute VB_Ext_KEY = \"a\"\r\n");
+        vm.Document.Text.Should().StartWith(LongHeader + "and a third header line\r\n");
     }
 
     [AvaloniaFact]
@@ -181,7 +189,7 @@ public class CodeEditorUndoTests : IDisposable, IClassFixture<Vb6FormatFixture>
         // rather than run the document down to nothing. The header must still be the current one at the end.
         var module = AModule("Option Explicit\r\n");
         var vm = OpenOn(module);
-        ADesignerCommit(vm, module, LongHeader);
+        ADesignerCommit(vm, module, LongStamp);
 
         Undo(vm);
 
@@ -215,7 +223,7 @@ public class CodeEditorUndoTests : IDisposable, IClassFixture<Vb6FormatFixture>
         var module = AModule("Option Explicit\r\n");
         var vm = OpenOn(module);
         vm.Document.Insert(vm.Document.TextLength, "Dim x As Long\r\n");
-        module.RecordOriginalHeader(LongHeader);   // the model moves; the buffer is not told
+        format.Stamp = LongStamp;   // the model moves; the buffer is not told
 
         Undo(vm);
 
@@ -266,7 +274,7 @@ public class CodeEditorUndoTests : IDisposable, IClassFixture<Vb6FormatFixture>
         // the buffer and the prefix move together.
         var module = AModule("Option Explicit\r\nDim x As Long\r\n");
         var vm = OpenOn(module);
-        ADesignerCommit(vm, module, LongHeader);
+        ADesignerCommit(vm, module, LongStamp);
 
         vm.Document.UndoStack.Undo();   // NOT through UndoRequested
 
@@ -280,7 +288,7 @@ public class CodeEditorUndoTests : IDisposable, IClassFixture<Vb6FormatFixture>
     {
         var module = AModule("Option Explicit\r\nDim x As Long\r\n");
         var vm = OpenOn(module);
-        ADesignerCommit(vm, module, LongHeader);
+        ADesignerCommit(vm, module, LongStamp);
         vm.Document.UndoStack.Undo();
 
         vm.Document.UndoStack.Redo();
@@ -297,7 +305,7 @@ public class CodeEditorUndoTests : IDisposable, IClassFixture<Vb6FormatFixture>
         // not a display fault.
         var module = AModule("Option Explicit\r\nDim x As Long\r\n");
         var vm = OpenOn(module);
-        ADesignerCommit(vm, module, LongHeader);
+        ADesignerCommit(vm, module, LongStamp);
         vm.Document.UndoStack.Undo();
 
         vm.Dispose();

@@ -1,8 +1,12 @@
 using System.Buffers.Binary;
 using System.IO;
+using System.Runtime.InteropServices;
+using Avalonia;
 using Avalonia.Media.Imaging;
+using Avalonia.Platform;
 using HexIDE.Runtime.Serialization;
 using HexIDE.Imaging;
+using SkiaSharp;
 
 namespace HexIDE.Runtime.Interpreter;
 
@@ -23,7 +27,8 @@ internal sealed class PanelPicture : ICSharpProxy, ICSharpPropertyBag
     internal bool HasInvertingPixels { get; init; }
 
     // The LoadPicture sources measured for PictureBox.Picture and Image.Picture (oracle PR #6578).
-    internal bool ControlPictureIdentityMeasured { get; init; }
+    // Oracle PR #7009 adds a single-frame GIF without transparent pixels.
+    internal bool ControlPictureIdentityMeasured { get; private set; }
 
     // Measured on an empty OLE container's DragIcon and MouseIcon (oracle PR #5333).
     // Also measured on a form's empty MouseIcon, including after assignment (oracle PR #6477).
@@ -134,14 +139,44 @@ internal sealed class PanelPicture : ICSharpProxy, ICSharpPropertyBag
             FromCursor = cursor,
             HasInvertingPixels = hasInvertingPixels,
             Limit = limit,
-            ControlPictureIdentityMeasured = loadPicture && kind is FrxImageHelper.FrxBlobKind.Bitmap
-                or FrxImageHelper.FrxBlobKind.Icon or FrxImageHelper.FrxBlobKind.Cursor or FrxImageHelper.FrxBlobKind.Jpeg,
         };
-        if (picture.bitmap.Value == null)
+        if (picture.bitmap.Value is not { } bitmap)
             throw FrxImageHelper.DecodedSize(file) is { } decoded && PictureLimits.Exceeds(decoded, limit)
                 ? new NotImplementedException("A picture this large is not implemented here (#5461)")
                 : new NotImplementedException("This Panel.Picture image is not implemented (#4882)");
+        picture.ControlPictureIdentityMeasured = loadPicture && (kind is FrxImageHelper.FrxBlobKind.Bitmap
+            or FrxImageHelper.FrxBlobKind.Icon or FrxImageHelper.FrxBlobKind.Cursor or FrxImageHelper.FrxBlobKind.Jpeg
+            || kind == FrxImageHelper.FrxBlobKind.Gif && IsOpaqueSingleFrameGif(file, bitmap));
         return picture;
+    }
+
+    private static bool IsOpaqueSingleFrameGif(byte[] file, Bitmap bitmap)
+    {
+        using var stream = new MemoryStream(file, writable: false);
+        using var codec = SKCodec.Create(stream);
+        if (codec?.FrameCount != 1) return false;
+        if (codec.Info.IsOpaque) return true;
+        if (bitmap.Format != PixelFormat.Bgra8888 && bitmap.Format != PixelFormat.Rgba8888) return false;
+
+        // A GIF can declare a transparent index without using it, as the SavePicture fixture does.
+        // Check the decoded pixels a row at a time, without decoding or allocating a second bitmap.
+        var size = bitmap.PixelSize;
+        var row = new byte[size.Width * 4];
+        var pin = GCHandle.Alloc(row, GCHandleType.Pinned);
+        try
+        {
+            for (var y = 0; y < size.Height; y++)
+            {
+                bitmap.CopyPixels(new PixelRect(0, y, size.Width, 1), pin.AddrOfPinnedObject(), row.Length, row.Length);
+                for (var alpha = 3; alpha < row.Length; alpha += 4)
+                    if (row[alpha] != byte.MaxValue) return false;
+            }
+            return true;
+        }
+        finally
+        {
+            pin.Free();
+        }
     }
 
     private static bool IsStandardWmf(ReadOnlySpan<byte> file) =>

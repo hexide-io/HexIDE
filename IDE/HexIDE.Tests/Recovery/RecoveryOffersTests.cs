@@ -417,6 +417,47 @@ public sealed class RecoveryOffersTests : IDisposable
             "a file added since the last save is added back from where it is");
     }
 
+    // Restoring adds back a document the project no longer holds from where its file is, and asked File.Exists about that
+    // path first. Its folder can have become a link to another computer, which the load refused and File.Exists follows:
+    // measured for #6908 with a SYN to port 445 as Restore went on, and the thread in File.Exists under OverlayAsync. The
+    // stand-in is #6906's. On main the document is added back from the path through the link.
+    [Fact(Skip = @"Needs symbolic links on Windows, C:\PROGRA~1 as a short name, and a file in it",
+        SkipUnless = nameof(CanStandInWithAFile))]
+    public async Task A_document_through_a_link_off_this_computer_is_not_added_back_from_there()
+    {
+        var attributesOf = HexIDE.IO.LocalPath.Attributes;
+        try
+        {
+            var vbp = WriteProject(dir);
+            var first = await Opened(vbp);
+            File.WriteAllText(Path.Join(dir, "Module9.bas"), "Attribute VB_Name = \"Module9\"\r\nPublic Sub OnDisk()\r\nEnd Sub\r\n");
+            await first.Service.AddExistingModule(first.Project, Path.Join(dir, "Module9.bas"), ModuleKind.StandardModule);
+            var run = Crash(first);
+            Directory.CreateSymbolicLink(Path.Join(dir, "L"), @"C:\");
+            var linked = Path.Join(dir, @"L\PROGRA~1", Path.GetFileName(Directory.EnumerateFiles(@"C:\PROGRA~1").First()));
+            var record = Path.Join(run, "run.json");
+            var original = System.Text.Json.JsonSerializer.Serialize(Path.Join(dir, "Module9.bas"));
+            File.ReadAllText(record).Should().Contain(original);
+            File.WriteAllText(record, File.ReadAllText(record).Replace(original, System.Text.Json.JsonSerializer.Serialize(linked)));
+
+            var second = new Session();
+            var offers = Offers(second);
+            answers.Enqueue(Restore);
+            await second.Service.OpenProject(vbp);
+            HexIDE.IO.LocalPath.Attributes = path => path.StartsWith(@"C:\PROGRA~1", StringComparison.OrdinalIgnoreCase)
+                ? throw new IOException("stands in for a computer the walk won't contact")
+                : attributesOf(path);
+            await offers.OfferForAsync(second.Project);
+
+            second.Project.Modules.Should().NotContain(m => m.AbsolutePath == linked,
+                "the document's file leads off this computer, so it isn't added back from there");
+        }
+        finally
+        {
+            HexIDE.IO.LocalPath.Attributes = attributesOf;
+        }
+    }
+
     [Vb6Format]
     [Fact]
     public async Task A_document_a_contributed_project_no_longer_lists_is_not_added_back()
@@ -765,6 +806,102 @@ public sealed class RecoveryOffersTests : IDisposable
         offers.WaitingCount.Should().Be(1);
     }
 
+    // A backed-up document's folder can become a link to another computer while the IDE is down. Describing the backup for
+    // the recovery list used to ask File.Exists about its path, which reached the host through the link: measured for #6908
+    // with a SYN to port 445 as File > Recover Unsaved Work opened, and the UI thread blocked in File.Exists under
+    // RecoveryOffers.ChangedSince. The stand-in is #6906's: a link to C:\ whose C:\PROGRA~1 the walk can't read. The record's
+    // path is pointed through it at a file that exists there, whose content isn't the backup's, so main names it as changed.
+    public static bool CanStandInWithAFile => HexIDE.Tests.Projects.PostLoadLinkReachTests.CanStandIn
+        && Directory.EnumerateFiles(@"C:\PROGRA~1").Any();
+
+    [Fact(Skip = @"Needs symbolic links on Windows, C:\PROGRA~1 as a short name, and a file in it",
+        SkipUnless = nameof(CanStandInWithAFile))]
+    public async Task A_backed_up_file_through_a_link_off_this_computer_is_not_read_to_compare()
+    {
+        var attributesOf = HexIDE.IO.LocalPath.Attributes;
+        try
+        {
+            var vbp = WriteProject(dir);
+            var first = await Opened(vbp);
+            Module(first.Project, "Module1").UpdateCode("Public Sub Edited()\r\nEnd Sub\r\n");
+            var run = Crash(first);
+            Directory.CreateSymbolicLink(Path.Join(dir, "L"), @"C:\");
+            var linked = Path.Join(dir, @"L\PROGRA~1", Path.GetFileName(Directory.EnumerateFiles(@"C:\PROGRA~1").First()));
+            var record = Path.Join(run, "run.json");
+            var original = System.Text.Json.JsonSerializer.Serialize(Path.Join(dir, "Module1.bas"));
+            File.ReadAllText(record).Should().Contain(original);
+            File.WriteAllText(record, File.ReadAllText(record).Replace(original, System.Text.Json.JsonSerializer.Serialize(linked)));
+
+            var second = new Session();
+            var offers = Offers(second);
+            await second.Service.OpenProject(vbp);
+            HexIDE.IO.LocalPath.Attributes = path => path.StartsWith(@"C:\PROGRA~1", StringComparison.OrdinalIgnoreCase)
+                ? throw new IOException("stands in for a computer the walk won't contact")
+                : attributesOf(path);
+            await offers.OfferForAsync(second.Project);
+
+            shown.Single().Items.Single().ChangedOnDisk.Should().BeNull(
+                "the backed-up file leads off this computer, so it is read as absent rather than compared");
+        }
+        finally
+        {
+            HexIDE.IO.LocalPath.Attributes = attributesOf;
+        }
+    }
+
+    public static bool CanLinkAway => HexIDE.Tests.Projects.PostLoadMemberExistsTests.CanStandIn;
+
+    // Opening a project asks whether its waiting backup would add anything. A backed-up document the project no longer holds
+    // used to be asked File.Exists, and it can be a member the load has just refused because its folder became a link to
+    // another computer: measured for #7147 with a SYN to port 445 as the project opened, the IDE reading attributes of that
+    // member's path through the link. The stand-in is PostLoadMemberExistsTests': a link to a folder of the test's own that
+    // the walk can't read past, holding a real file, so main finds it and offers the backup.
+    [Fact(Skip = "Needs symbolic links on Windows", SkipUnless = nameof(CanLinkAway))]
+    public async Task A_backed_up_document_through_a_link_off_this_computer_is_not_asked_about_on_opening()
+    {
+        var attributesOf = HexIDE.IO.LocalPath.Attributes;
+        try
+        {
+            var vbp = WriteProject(dir);
+            var first = await Opened(vbp);
+            Module(first.Project, "Module1").UpdateCode("Public Sub Edited()\r\nEnd Sub\r\n");
+            var run = Crash(first);
+            await first.Service.SaveProject(first.Project, saveAs: false);
+
+            var away = Directory.CreateDirectory(Path.Join(dir, "away")).FullName;
+            File.WriteAllText(Path.Join(away, "Gone.bas"), "Attribute VB_Name = \"Gone\"\r\n");
+            Directory.CreateSymbolicLink(Path.Join(dir, "L"), away);
+            var record = Path.Join(run, "run.json");
+            var json = JsonNode.Parse(File.ReadAllText(record))!;
+            var module2 = Descendants(json).Single(node => node is JsonObject o && (string?)o["name"] == "Module2")!;
+            module2["name"] = "Gone";
+            module2["path"] = Path.Join(dir, "L", "Gone.bas");
+            File.WriteAllText(record, json.ToJsonString());
+
+            var second = new Session();
+            var offers = Offers(second);
+            await second.Service.OpenProject(vbp);
+            HexIDE.IO.LocalPath.Attributes = path => path.StartsWith(away, StringComparison.OrdinalIgnoreCase)
+                ? throw new IOException("stands in for a computer the walk won't contact")
+                : attributesOf(path);
+            await offers.OfferForAsync(second.Project);
+
+            shown.Should().BeEmpty("the one document the project lacks leads off this computer, so restoring adds nothing");
+            Directory.Exists(run).Should().BeFalse();
+        }
+        finally
+        {
+            HexIDE.IO.LocalPath.Attributes = attributesOf;
+        }
+
+        static IEnumerable<JsonNode?> Descendants(JsonNode? node) => node switch
+        {
+            JsonObject o => o.SelectMany(p => Descendants(p.Value)).Prepend(node),
+            JsonArray a => a.SelectMany(Descendants).Prepend(node),
+            _ => [node],
+        };
+    }
+
     [Fact]
     public async Task A_file_changed_on_disk_since_the_backup_is_named_before_restoring()
     {
@@ -926,5 +1063,59 @@ public sealed class RecoveryOffersTests : IDisposable
 
         restored.Should().BeNull();
         Directory.Exists(outside).Should().BeFalse();
+    }
+
+    // Rebuilding a never-saved project reads a member with a file of its own from that file, and asked File.Exists about
+    // its path before the load and again after it. The member's folder can have become a link to another computer while the
+    // IDE was down: measured for #6908 with a SYN to port 445 as Restore went on, and the UI thread blocked in File.Exists
+    // under RestoreUnsavedProject. The stand-in is #6906's: a link to C:\ whose C:\PROGRA~1 the walk can't read. On main,
+    // File.Exists is asked about the member's path through the link.
+    public static bool CanStandInForARestore => HexIDE.Tests.Projects.PostLoadLinkReachTests.CanStandIn
+        && Directory.EnumerateFiles(@"C:\PROGRA~1").Any();
+
+    [Vb6Format]
+    [Fact(Skip = @"Needs symbolic links on Windows, C:\PROGRA~1 as a short name, and a file in it",
+        SkipUnless = nameof(CanStandInForARestore))]
+    public async Task A_never_saved_projects_member_through_a_link_off_this_computer_is_not_asked_about()
+    {
+        var attributesOf = HexIDE.IO.LocalPath.Attributes;
+        try
+        {
+            Directory.CreateSymbolicLink(Path.Join(dir, "L"), @"C:\");
+            var linked = Path.Join(dir, @"L\PROGRA~1", Path.GetFileName(Directory.EnumerateFiles(@"C:\PROGRA~1").First()));
+            var local = Path.Join(dir, "Module2.bas");
+            File.WriteAllText(local, "Attribute VB_Name = \"Module2\"\r\nPublic Sub OnDisk()\r\nEnd Sub\r\n");
+            var encoding = new Vb6TextEncoding(1252);
+            var backup = new UnsavedProject("Scratch", null, null, encoding,
+                new UnsavedFile("Scratch.vbp", $"Type=Exe\r\nModule=Module1; {linked}\r\nModule=Module2; {local}\r\nName=\"Scratch\"\r\n"),
+                [
+                    new UnsavedDocument("Module1", nameof(ModuleKind.StandardModule), linked, encoding,
+                        new UnsavedFile("Module1.bas", "Attribute VB_Name = \"Module1\"\r\nPublic Sub Unsaved()\r\nEnd Sub\r\n")),
+                    new UnsavedDocument("Module2", nameof(ModuleKind.StandardModule), local, encoding,
+                        new UnsavedFile("Module2.bas", "Attribute VB_Name = \"Module2\"\r\nPublic Sub Edited()\r\nEnd Sub\r\n")),
+                ],
+                Path.Join(Path.GetTempPath(), "hexide-6908-" + Guid.NewGuid().ToString("N"), "Scratch.vbp"));
+            var session = new Session();
+            var asked = new List<string>();
+            session.Service.FileExists = path =>
+            {
+                asked.Add(path);
+                return File.Exists(path);
+            };
+            HexIDE.IO.LocalPath.Attributes = path => path.StartsWith(@"C:\PROGRA~1", StringComparison.OrdinalIgnoreCase)
+                ? throw new IOException("stands in for a computer the walk won't contact")
+                : attributesOf(path);
+
+            var restored = await session.Service.RestoreUnsavedProject(backup);
+
+            asked.Should().NotContain(linked, "the member's file leads off this computer, so it isn't asked about");
+            asked.Should().Contain(local, "a member whose file stays on this computer is still read from it");
+            restored!.Modules.Single(m => m.Name == "Module2").Code.Should().Contain("Public Sub Edited()",
+                "it takes its backup after the load");
+        }
+        finally
+        {
+            HexIDE.IO.LocalPath.Attributes = attributesOf;
+        }
     }
 }

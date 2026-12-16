@@ -580,15 +580,26 @@ each project and folder, and the developer SHALL be able to forget it there, aft
 - **THEN** the next Make with VB6 and the next Run with VB6 there ask again, in the same session, and other folders' answers stay kept
 - **AND** listing or forgetting it asks that folder's computer nothing
 
+### Requirement: Make with VB6 SHALL use the measured output name
+
+The Basic provider SHALL use the file name set in `ExeName32` subject to its file-name guard. Without
+`ExeName32` it SHALL use the project file's stem with `.dll` for an ActiveX DLL, `.ocx` for an ActiveX control,
+and `.exe` for Standard and ActiveX EXEs (#6647, #6654).
+[VB6 SP6 measurements](../../../docs/vb6-fidelity-oracle/where-make-puts-its-output.md)
+
+#### Scenario: A library project has no explicit output name
+- **WHEN** Make with VB6 builds a saved ActiveX DLL project named `Q.vbp` without `ExeName32`
+- **THEN** it uses `Q.dll` as the output path in the project folder and asks before replacing an existing `Q.dll`
+
 ### Requirement: Run with VB6 SHALL start only a program its build has just written
 Run with VB6 SHALL start a program only if a build that succeeded changed it: at the path the build watched, readable,
 and either new or with different bytes from just before VB6 started (#6666). Otherwise it SHALL say so and start
-nothing. A write time SHALL play no part, and equal bytes, or earlier bytes that couldn't be read, SHALL be refused. An
-ActiveX DLL or ActiveX control project SHALL be refused before building, since its build makes no program (#6654).
+nothing. A write time SHALL play no part, and equal bytes, or earlier bytes that couldn't be read, SHALL be refused.
+Run with VB6 SHALL ask the maker whether the type makes a program and refuse types that make none before choosing a path (#6654).
 
 #### Scenario: A program planted beside an ActiveX DLL project
 - **WHEN** an ActiveX DLL project `Q.vbp` arrives with a `Q.exe` beside it, dated after any build could run, and Run with VB6 is chosen
-- **THEN** it says the project makes no program to run, and builds and starts nothing
+- **THEN** it says the project makes no program to run, names the toolchain's Make command, and builds and starts nothing
 - **AND** that holds whatever the file is: VB6 names the DLL's program `Q.dll` (oracle PR #6650)
 
 #### Scenario: A build that leaves the program as it was

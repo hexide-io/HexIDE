@@ -97,7 +97,7 @@ public sealed class NetworkOutputConsent
         var prompt = use == NetworkOutputUse.Run ? "Str.Dialog.NetworkOutput.Run" : "Str.Dialog.NetworkOutput.Make";
         if (await windows.MessageBox(string.Format(strings.GetString(prompt), project.Name, folder),
                 buttons: MessageBoxButtons.YesNo, icon: MessageBoxIcon.Warning,
-                layout: MessageBoxLayout.SecondButtonDefault) != MessageBoxResult.Yes)
+                layout: MessageBoxLayout.SecondButtonDefault | MessageBoxLayout.SecurityPrompt) != MessageBoxResult.Yes)
             return false;
         Grant(projectFile, folder, use);
         return true;

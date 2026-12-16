@@ -89,6 +89,10 @@ public static class UserDataPath
     /// <c>HOME</c> and no <c>XDG_CONFIG_HOME</c> on Unix is not a situation to guess through.
     /// </para>
     /// </summary>
+    /// <summary>The person's own folder, where this launch's would be without <c>--user-data-dir</c>: a session's
+    /// automation must not reach the profile the person uses either (#6996).</summary>
+    internal static string PlatformDefault => For(Distribution.Current, Base());
+
     private static string Base()
     {
         if (OperatingSystem.IsWindows())

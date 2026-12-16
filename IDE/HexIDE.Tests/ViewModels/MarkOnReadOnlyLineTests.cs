@@ -7,26 +7,29 @@ using HexIDE.Language;
 using HexIDE.Localization;
 using HexIDE.Lsp;
 using HexIDE.Projects;
-using HexIDE.Runtime.Serialization;
+using HexIDE.Tests.Projects;
 
 namespace HexIDE.Tests.ViewModels;
 
 /// <summary>
-/// No new breakpoint or bookmark on a line of the header or of a member's attribute lines
-/// (hexide-io/HexIDE#273 task 3.12). F9, Debug ▸ Toggle Breakpoint, Ctrl+F2 and both gutters all toggle through
-/// the two methods tested here; the gutters' wiring is tested against a rendered editor in
-/// <c>MarkGutterOnReadOnlyLineTests</c>.
+/// No new breakpoint or bookmark on a line in a read-only region (hexide-io/HexIDE#273 task 3.12).
+/// F9, Debug ▸ Toggle Breakpoint, Ctrl+F2 and both gutters all toggle through the two methods tested here.
+/// <c>MarkGutterOnReadOnlyLineTests</c> tests the gutters' wiring against a rendered editor.
+/// <c>CodeWindowTextTests</c> tests which lines the VB6 format makes read-only (#7156).
 /// </summary>
-public class MarkOnReadOnlyLineTests : IDisposable, IClassFixture<Vb6FormatFixture>
+public class MarkOnReadOnlyLineTests : IDisposable
 {
     private readonly List<CodeEditorViewModel> made = [];
     private readonly ILocalizationService localization = Substitute.For<ILocalizationService>();
     private readonly IStatusBarService statusBar = Substitute.For<IStatusBarService>();
     private readonly BreakpointService breakpoints = new();
     private readonly BookmarkService bookmarks = new();
+    private readonly StandInFormat format = new() { Regions = StandInFormat.HeaderRegions };
+    private readonly ProjectDefinition project;
 
     public MarkOnReadOnlyLineTests()
     {
+        project = new ProjectDefinition(VBProjectType.EXE, "P") { Format = format };
         localization.GetString("Str.CodeEditor.Msg.NoMarkOnReadOnlyText").Returns("no mark on line {0}");
     }
 
@@ -36,36 +39,47 @@ public class MarkOnReadOnlyLineTests : IDisposable, IClassFixture<Vb6FormatFixtu
         GC.SuppressFinalize(this);
     }
 
-    private sealed class NullSink : IDeserializeErrorSink
-    {
-        public static readonly NullSink Instance = new();
-        public void LogError(string _) { }
-    }
-
-    // Header: lines 1-9. Code: Option Explicit on 10, the Sub on 12.
-    private const string Frm =
-        "VERSION 5.00\r\n" +
-        "Begin VB.Form frmOrders \r\n" +
-        "   Caption         =   \"Orders\"\r\n" +
-        "   Begin VB.CommandButton Command1 \r\n" +
-        "      Caption         =   \"OK\"\r\n" +
-        "   End\r\n" +
-        "End\r\n" +
-        "Attribute VB_Name = \"frmOrders\"\r\n" +
-        "Attribute VB_PredeclaredId = True\r\n" +
+    // Header: line 1. Code: Option Explicit on 2, the Sub on 4.
+    private const string FormCode =
         "Option Explicit\r\n" +
         "\r\n" +
         "Private Sub Command1_Click()\r\n" +
         "    Command1.Enabled = False\r\n" +
         "End Sub\r\n";
 
+    private const string TotalDeclaration = "Public Function Total() As Currency";
+    private const string LockedLine = "    ' Read-only text";
+
     private const string ClassCode =
         "Option Explicit\r\n" +
         "\r\n" +
-        "Public Function Total() As Currency\r\n" +
-        "Attribute Total.VB_Description = \"The order total\"\r\n" +
+        TotalDeclaration + "\r\n" +
+        LockedLine + "\r\n" +
         "    Total = 0\r\n" +
         "End Function\r\n";
+
+    private sealed class HeaderAndFirstCodeLineReader : IReadOnlyRegionReader
+    {
+        public IReadOnlyList<TextRegion> Regions(string text, int prefixLength)
+        {
+            var end = text.IndexOf('\n', prefixLength);
+            return [new TextRegion(0, end < 0 ? prefixLength : end + 1)];
+        }
+    }
+
+    private sealed class HangingLineReader : IReadOnlyRegionReader
+    {
+        public IReadOnlyList<TextRegion> Regions(string text, int prefixLength)
+        {
+            var header = new TextRegion(0, prefixLength);
+            var declaration = text.IndexOf(TotalDeclaration, StringComparison.Ordinal);
+            var start = text.IndexOf(LockedLine, StringComparison.Ordinal);
+            if (declaration < 0 || start < 0)
+                return [header];
+            var end = text.IndexOf('\n', start) + 1;
+            return [header, new TextRegion(start, end, Anchor: declaration + TotalDeclaration.Length)];
+        }
+    }
 
     private CodeEditorViewModel NewEditor()
     {
@@ -85,13 +99,14 @@ public class MarkOnReadOnlyLineTests : IDisposable, IClassFixture<Vb6FormatFixtu
 
     private CodeEditorViewModel OpenForm()
     {
-        var project = new ProjectDefinition(VBProjectType.EXE, "P");
-        return NewEditor().Initialize(ProjectFormats.Of(project).ReadForm(project, Frm, null, NullSink.Instance)!);
+        var form = StandInForms.CreateForm(project, "frmOrders");
+        form.UpdateCode(FormCode);
+        return NewEditor().Initialize(form);
     }
 
     private CodeEditorViewModel OpenClass()
     {
-        var module = TestHelpers.CreateModule(name: "Order", kind: ModuleKind.ClassModule);
+        var module = new ModuleDefinition(project, "Order", ModuleKind.ClassModule);
         module.UpdateCode(ClassCode);
         return NewEditor().Initialize(module);
     }
@@ -107,20 +122,21 @@ public class MarkOnReadOnlyLineTests : IDisposable, IClassFixture<Vb6FormatFixtu
         // The interpreter-debugger delta's scenario.
         var vm = OpenForm();
 
-        vm.ToggleBreakpoint(3).Should().BeFalse();
+        vm.ToggleBreakpoint(1).Should().BeFalse();
 
         breakpoints.GetBreakpoints(vm.Identity).Should().BeEmpty();
-        statusBar.Received(1).SetTemporaryMessage("no mark on line 3", Arg.Any<TimeSpan>());
+        statusBar.Received(1).SetTemporaryMessage("no mark on line 1", Arg.Any<TimeSpan>());
     }
 
     [AvaloniaFact]
-    public void TheAttributeRunAtTheTopOfAFormsCodeIsHeaderToo()
+    public void AHeaderCanExtendPastThePrefixIntoTheFirstCodeLine()
     {
-        // The header straddles the model's split: these two lines are the first of the form's Code. A test made
-        // against the prefix alone would let them through.
+        // The header straddles the model's split: its last line is the first of the form's Code. A test made
+        // against the prefix alone would let it through.
+        format.Regions = StandInFormat.HeaderRegions with { Reader = new HeaderAndFirstCodeLineReader() };
         var vm = OpenForm();
 
-        vm.ToggleBreakpoint(LineOf(vm, "Attribute VB_PredeclaredId")).Should().BeFalse();
+        vm.ToggleBreakpoint(LineOf(vm, "Option Explicit")).Should().BeFalse();
 
         breakpoints.GetBreakpoints(vm.Identity).Should().BeEmpty();
     }
@@ -140,15 +156,16 @@ public class MarkOnReadOnlyLineTests : IDisposable, IClassFixture<Vb6FormatFixtu
     }
 
     [AvaloniaFact]
-    public void ADeclarationAMembersAttributeDescribesTakesABreakpoint()
+    public void ADeclarationTakesABreakpointAndItsHangingLineDoesNot()
     {
         // The trap 3.11 left. Asking the edit question about this line refuses it, because its line break is the
-        // one the attribute run hangs from.
+        // one the read-only region hangs from.
+        format.Regions = StandInFormat.HeaderRegions with { Reader = new HangingLineReader() };
         var vm = OpenClass();
         var declaration = LineOf(vm, "Public Function Total");
 
         vm.ToggleBreakpoint(declaration).Should().BeTrue();
-        vm.ToggleBreakpoint(declaration + 1).Should().BeFalse("that is the member's attribute line");
+        vm.ToggleBreakpoint(declaration + 1).Should().BeFalse("that line belongs to the hanging region");
 
         breakpoints.GetBreakpoints(vm.Identity).Should().Equal(declaration);
     }
@@ -159,9 +176,9 @@ public class MarkOnReadOnlyLineTests : IDisposable, IClassFixture<Vb6FormatFixtu
         // A whole-text replacement or a reload can still leave one there
         // (debugger-vb6-divergences D24). Refusing to take it away would leave a mark nothing in the window can clear.
         var vm = OpenForm();
-        breakpoints.SetDocument(vm.Identity, [3]);
+        breakpoints.SetDocument(vm.Identity, [1]);
 
-        vm.ToggleBreakpoint(3).Should().BeTrue();
+        vm.ToggleBreakpoint(1).Should().BeTrue();
 
         breakpoints.GetBreakpoints(vm.Identity).Should().BeEmpty();
     }
@@ -188,10 +205,10 @@ public class MarkOnReadOnlyLineTests : IDisposable, IClassFixture<Vb6FormatFixtu
         // The bookmarks delta's scenario.
         var vm = OpenForm();
 
-        vm.ToggleBookmark(3).Should().BeFalse();
+        vm.ToggleBookmark(1).Should().BeFalse();
 
         bookmarks.GetBookmarks(vm.Identity).Should().BeEmpty();
-        statusBar.Received(1).SetTemporaryMessage("no mark on line 3", Arg.Any<TimeSpan>());
+        statusBar.Received(1).SetTemporaryMessage("no mark on line 1", Arg.Any<TimeSpan>());
     }
 
     [AvaloniaFact]
@@ -209,9 +226,9 @@ public class MarkOnReadOnlyLineTests : IDisposable, IClassFixture<Vb6FormatFixtu
     public void ABookmarkAlreadyOnAHeaderLineCanBeRemoved()
     {
         var vm = OpenForm();
-        bookmarks.SetBookmarks(vm.Identity, [2]);
+        bookmarks.SetBookmarks(vm.Identity, [0]);
 
-        vm.ToggleBookmark(3).Should().BeTrue();
+        vm.ToggleBookmark(1).Should().BeTrue();
 
         bookmarks.GetBookmarks(vm.Identity).Should().BeEmpty();
     }
@@ -225,6 +242,6 @@ public class MarkOnReadOnlyLineTests : IDisposable, IClassFixture<Vb6FormatFixtu
         var vm = OpenForm();
 
         vm.CodeWindowText.Text.Should().Be(DocumentContent.TextOf(vm.Identity, null).Text);
-        vm.CodeWindowText.HeaderLineCount.Should().Be(DocumentContent.TextOf(vm.Identity, null).HeaderLineCount).And.Be(9);
+        vm.CodeWindowText.HeaderLineCount.Should().Be(DocumentContent.TextOf(vm.Identity, null).HeaderLineCount).And.Be(1);
     }
 }

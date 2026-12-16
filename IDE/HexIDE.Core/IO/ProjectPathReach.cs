@@ -89,5 +89,18 @@ public static class ProjectPathReach
     public static bool MayRead(string resolved, string? ownerFolder) =>
         LocalPath.IsLocalOrOn(resolved, LocalPath.ShareOf(ownerFolder));
 
+    /// <summary>
+    /// Whether a project's file is there, asked only of a path <see cref="MayRead"/> allows (#7147). One that leads to
+    /// another computer counts as absent and is never asked: <see cref="File.Exists(string)"/> goes through every link on
+    /// the way, so a member's folder swapped for a link to a share after load had Windows connect to the host.
+    /// </summary>
+    /// <param name="path">The file, as the project holds it.</param>
+    /// <param name="ownerFolder">The folder of the project or group file that names it, as for <see cref="MayRead"/>.</param>
+    internal static bool Exists(string path, string? ownerFolder) =>
+        MayRead(LocalPath.FullPath(path), ownerFolder) && FileExists(path);
+
+    /// <summary>How <see cref="Exists"/> asks whether a file is there; for tests, which record what is asked (#7147).</summary>
+    internal static Func<string, bool> FileExists { get; set; } = File.Exists;
+
     private static bool IsSeparator(char c) => c is '\\' or '/';
 }

@@ -1,10 +1,14 @@
 using System;
+using System.Collections.Generic;
 using System.IO;
 using System.Linq;
+using System.Threading;
 using System.Threading.Tasks;
 using Avalonia.Controls;
 using Avalonia.Headless.XUnit;
+using Avalonia.Threading;
 using HexIDE.IDE;
+using HexIDE.Runtime;
 using HexIDE.Runtime.BuiltinControls;
 using HexIDE.Runtime.Interpreter;
 using HexIDE.Runtime.ProjectElements;
@@ -126,6 +130,95 @@ public class ToolbarImageListTests
             """);
         printed.Should().Equal(new Vb6Value(35610L));
         Read(bar, member).Value.Should().BeSameAs(images);
+    }
+
+    // #4407, oracle PR #7065, rows L1 and L2: native and p-code agree on a Variant holding each of these values.
+    [AvaloniaTheory]
+    [InlineData("5", "Form1.Toolbar1", "ImageList", 424)]
+    [InlineData("0", "Form1.Toolbar1", "ImageList", 424)]
+    [InlineData("1.5", "Form1.Toolbar1", "ImageList", 424)]
+    [InlineData("True", "Form1.Toolbar1", "ImageList", 424)]
+    [InlineData("Empty", "Form1.Toolbar1", "ImageList", 424)]
+    [InlineData("Null", "Form1.Toolbar1", "ImageList", 424)]
+    [InlineData("\"IL16b\"", "Form1.Toolbar1", "ImageList", 424)]
+    [InlineData("5", "o", "ImageList", 13)]
+    [InlineData("0", "o", "ImageList", 13)]
+    [InlineData("1.5", "o", "ImageList", 13)]
+    [InlineData("True", "o", "ImageList", 13)]
+    [InlineData("Empty", "o", "ImageList", 13)]
+    [InlineData("Null", "o", "ImageList", 13)]
+    [InlineData("\"IL16b\"", "o", "ImageList", 13)]
+    [InlineData("Empty", "Toolbar1", "ImageList", 424)]
+    [InlineData("5", "held", "ImageList", 13)]
+    [InlineData("Null", "Toolbar1", "HotImageList", 424)]
+    [InlineData("Null", "Toolbar1", "DisabledImageList", 424)]
+    [InlineData("Null", "o", "HotImageList", 13)]
+    [InlineData("Null", "o", "DisabledImageList", 13)]
+    public void Non_object_variants_raise_the_receivers_error_and_preserve_binding(string expression, string receiver, string member, int error)
+    {
+        var path = Path.Join(RepoTree.Root(), "corpus", "inbox-controls", "saved", "toolbar", "Form1.frm");
+        var source = Vb6TextFile.ReadAllText(path) + $$"""
+
+            Private Sub Form_Load()
+                Dim o As Object, held As Variant, v As Variant
+                Set o = Toolbar1
+                Set held = Toolbar1
+                Set Toolbar1.{{member}} = ImageList1
+                v = {{expression}}
+                On Error Resume Next
+                {{receiver}}.{{member}} = v
+                Debug.Print CStr(Err.Number) & "|" & CStr(Toolbar1.{{member}} Is ImageList1)
+            End Sub
+            """;
+        var project = new ProjectDefinition(VBProjectType.EXE, "P");
+        var form = new FormDeserializer().Deserialize(project, source, new Sink(),
+            FrxDeserializer.Read(File.ReadAllBytes(Path.ChangeExtension(path, ".frx")), source))!;
+        project.AddForm(form);
+        using var cancel = new CancellationTokenSource();
+        VBFormRuntime? window = null;
+        var printed = new List<string>();
+        var errors = new List<Exception>();
+        void OnFaulted(VBWindowContext _, Exception error) => errors.Add(error);
+        VBDebugConsole.Output += printed.Add;
+        VBWindowContext.Faulted += OnFaulted;
+        try
+        {
+            var run = VBLoader.RunForm(form, cancel.Token, out window);
+            Dispatcher.UIThread.RunJobs();
+            run.IsFaulted.Should().BeFalse(run.Exception?.ToString());
+            errors.Should().BeEmpty();
+            printed.Should().Equal($"{error}|True");
+        }
+        finally
+        {
+            cancel.Cancel();
+            window?.Close();
+            Dispatcher.UIThread.RunJobs();
+            VBDebugConsole.Output -= printed.Add;
+            VBWindowContext.Faulted -= OnFaulted;
+        }
+    }
+
+    [AvaloniaTheory]
+    [InlineData("Dim receiver As Control, v As Variant", "v")]
+    [InlineData("Dim receiver As Object, v As Integer", "v")]
+    [InlineData("Dim receiver As Object, v As Variant", "5")]
+    public async Task Unmeasured_receivers_and_fixed_values_keep_the_refusal(string declarations, string operand)
+    {
+        var context = new ModuleExecutionContext();
+        var environment = new ExecutionEnvironment();
+        var bar = new VBToolbar();
+        var images = Images();
+        bar.TrySetProperty("ImageList", new Vb6Value((Control)images));
+        context.AllocVariable(environment, "bar", new Vb6Value(bar));
+        var run = () => ContainerRuntimeHarness.Run(context, environment, $$"""
+            {{declarations}}
+            Set receiver = bar
+            v = 5
+            receiver.ImageList = {{operand}}
+            """);
+        (await run.Should().ThrowAsync<NotImplementedException>()).WithMessage("*Toolbar list binding*#4407*");
+        Read(bar, "ImageList").Value.Should().BeSameAs(images);
     }
 
     [AvaloniaTheory]
@@ -439,26 +532,78 @@ public class ToolbarImageListTests
     }
 
     [AvaloniaTheory]
-    [InlineData("HotImageList", 16, false)]
-    [InlineData("DisabledImageList", 16, false)]
-    [InlineData("HotImageList", 32, false)]
-    [InlineData("DisabledImageList", 32, false)]
-    [InlineData("HotImageList", 16, true)]
-    [InlineData("DisabledImageList", 16, true)]
-    public async Task Alternate_size_mismatch_preserves_binding_and_empty_32_still_refuses(string member, int normalSize, bool empty)
+    [InlineData("HotImageList", 16)]
+    [InlineData("DisabledImageList", 16)]
+    [InlineData("HotImageList", 32)]
+    [InlineData("DisabledImageList", 32)]
+    public void Alternate_size_mismatch_preserves_binding(string member, int normalSize)
     {
         var bar = new VBToolbar();
         var normal = Images();
         normal.ImageWidth = normal.ImageHeight = normalSize;
         bar.TrySetProperty("ImageList", new Vb6Value((Control)normal));
-        if (!empty && normalSize == 16) bar.TrySetProperty(member, new Vb6Value((Control)normal));
+        if (normalSize == 16) bar.TrySetProperty(member, new Vb6Value((Control)normal));
         var alternate = Images();
-        if (empty) await alternate.Images.CallAsync("Clear", []);
         alternate.ImageWidth = alternate.ImageHeight = normalSize == 16 ? 32 : 16;
         var assign = () => bar.TrySetProperty(member, new Vb6Value((Control)alternate));
-        if (empty) assign.Should().Throw<NotImplementedException>();
-        else assign.Should().Throw<VBRunTimeException>().Which.Error.ErrNo.Should().Be(380);
-        Read(bar, member).Value.Should().BeSameAs(!empty && normalSize == 16 ? normal : null);
+        assign.Should().Throw<VBRunTimeException>().Which.Error.ErrNo.Should().Be(380);
+        Read(bar, member).Value.Should().BeSameAs(normalSize == 16 ? normal : null);
+    }
+
+    // #4407, oracle PR #7065, rows A1 to A10. A zero normal size denotes an unbound ImageList.
+    [AvaloniaTheory]
+    [InlineData("DisabledImageList", 16, 32, true, 380)]
+    [InlineData("HotImageList", 16, 32, true, 380)]
+    [InlineData("DisabledImageList", 24, 24, false, 0)]
+    [InlineData("HotImageList", 24, 24, false, 0)]
+    [InlineData("DisabledImageList", 0, 0, true, 35613)]
+    [InlineData("HotImageList", 0, 0, true, 35613)]
+    [InlineData("DisabledImageList", 0, 32, true, 35613)]
+    [InlineData("DisabledImageList", 16, 0, true, 380)]
+    [InlineData("DisabledImageList", 24, 0, true, 380)]
+    [InlineData("DisabledImageList", 24, 32, true, 380)]
+    public async Task Alternate_binding_checks_for_images_and_matching_size(string member, int normalSize, int alternateSize, bool empty, int error)
+    {
+        var bar = new VBToolbar();
+        if (normalSize != 0)
+        {
+            var normal = Images();
+            normal.ImageWidth = normal.ImageHeight = normalSize;
+            bar.TrySetProperty("ImageList", new Vb6Value((Control)normal));
+        }
+        var alternate = Images();
+        if (empty) await alternate.Images.CallAsync("Clear", []);
+        alternate.ImageWidth = alternate.ImageHeight = alternateSize;
+        var context = new ModuleExecutionContext();
+        var environment = new ExecutionEnvironment();
+        context.AllocVariable(environment, "bar", new Vb6Value(bar));
+        context.AllocVariable(environment, "alternate", new Vb6Value((Control)alternate));
+        var printed = await ContainerRuntimeHarness.Run(context, environment, $$"""
+            On Error Resume Next
+            Set bar.{{member}} = alternate
+            Debug.Print Err.Number, Err.Description
+            """);
+        var description = error switch
+        {
+            380 => "ImageList Image sizes must be the same",
+            35613 => "ImageList must be initialized before it can be used",
+            _ => "",
+        };
+        printed.Should().Equal(new Vb6Value((long)error), new Vb6Value(description));
+        Read(bar, member).Value.Should().BeSameAs(error == 0 ? alternate : null);
+    }
+
+    [AvaloniaTheory]
+    [InlineData("HotImageList")]
+    [InlineData("DisabledImageList")]
+    public void Populated_24_px_alternate_without_a_normal_list_still_refuses(string member)
+    {
+        var bar = new VBToolbar();
+        var alternate = Images();
+        alternate.ImageWidth = alternate.ImageHeight = 24;
+        var assign = () => bar.TrySetProperty(member, new Vb6Value((Control)alternate));
+        assign.Should().Throw<NotImplementedException>();
+        Read(bar, member).Value.Should().BeNull();
     }
 
     [AvaloniaFact]

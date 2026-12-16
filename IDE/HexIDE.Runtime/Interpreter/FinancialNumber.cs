@@ -77,26 +77,24 @@ internal readonly struct FinancialNumber
         // #4883: negative integral bases run; a fractional power of a negative base is overflow.
         if ((numerator.Sign < 0 && !(signedIntegerBase && periods == Math.Truncate(periods))) || !double.IsFinite(periods))
             throw new VBRunTimeException(VBStandardError.Overflow);
-        // #4883 extends the measured payment schedules to 20,000 periods, not arbitrary sizes.
-        if (Math.Abs(periods) > 20000) throw new NotImplementedException("This financial power domain is unmeasured (#4883)");
         if (periods < 0)
         {
             var reciprocal = 1 / Pow(-periods, signedIntegerBase, checkRange: false);
             return checkRange ? CheckPower(reciprocal) : reciprocal;
         }
         if (numerator.IsZero) return periods == 0 ? 1 : this;
-        int whole = (int)periods;
+        double whole = Math.Truncate(periods);
         FinancialNumber result = 1;
         if (whole <= 10000)
-            result = new(BigInteger.Pow(numerator, whole), BigInteger.Pow(denominator, whole));
+            result = new(BigInteger.Pow(numerator, (int)whole), BigInteger.Pow(denominator, (int)whole));
         else
         {
             // Bound intermediate size for long schedules, retaining far more than Double precision.
             var factor = this;
-            for (int remaining = whole; remaining != 0; remaining >>= 1)
+            for (double remaining = whole; remaining >= 1; remaining = Math.Truncate(remaining / 2))
             {
-                if ((remaining & 1) != 0) result = (result * factor).RoundSignificand(160);
-                if (remaining > 1) factor = (factor * factor).RoundSignificand(160);
+                if (remaining % 2 != 0) result = (result * factor).RoundPower();
+                if (remaining >= 2) factor = (factor * factor).RoundPower();
             }
         }
         double fraction = periods - whole;
@@ -112,6 +110,16 @@ internal readonly struct FinancialNumber
             }
         }
         return checkRange ? CheckPower(result) : result;
+    }
+
+    private FinancialNumber RoundPower()
+    {
+        // Beyond these bounds both the power and its reciprocal are outside nonzero Double range
+        // in opposite directions. Keep the sign and bound BigInteger size even for huge exponents.
+        int exponent = BinaryExponent(BigInteger.Abs(numerator), denominator);
+        if (exponent >= 1076) return new(numerator.Sign * (BigInteger.One << 1076), BigInteger.One);
+        if (exponent < -1076) return new(numerator.Sign, BigInteger.One << 1076);
+        return RoundSignificand(160);
     }
 
     private static FinancialNumber CheckPower(FinancialNumber result)
@@ -143,9 +151,8 @@ internal readonly struct FinancialNumber
 
     public FinancialNumber PowReciprocal(int divisor)
     {
-        // #4883's negative-reinvestment example has a positive radicand; negative roots remain unmeasured.
-        if (numerator.Sign < 0) throw new NotImplementedException("This MIRR power domain is unmeasured (#4883)");
-        if (divisor < 1) throw new VBRunTimeException(VBStandardError.InvalidProcedureCall);
+        // #4883's negative-reinvestment success has a positive radicand; negative radicands raise 5 even for odd roots.
+        if (numerator.Sign < 0 || divisor < 1) throw new VBRunTimeException(VBStandardError.InvalidProcedureCall);
         if (numerator.IsZero) return this;
         if (divisor == 1) return this;
         FinancialNumber result = 1;

@@ -11,8 +11,9 @@ it runs code that came from outside your computer (#1121).
 - **The first run asks.** When any file of a project's code came from outside this computer, HexIDE asks before the
   first run in a session. The question names each such file and where it came from. **No** is the default button.
 - **Every way of running the code asks:** F5, F8, Run To Cursor, Start With Full Compile, Restart, an add-in's launch,
-  and Run with VB6. Starting an external debug session asks too, when the launch file you pick is itself marked as
-  downloaded, because a launch file names the program it starts.
+  and Run with VB6. Starting an external debug session asks too. A launch file names the program it starts, and that
+  program usually runs your loaded project's code, so the question covers the launch file you pick, when it's marked
+  as downloaded, and the loaded projects' files from outside this computer, in one question (#6987).
 - **A Yes holds for the rest of the session**, for those files, in any project that includes them. A file marked
   later, such as one you add, is asked about on its own.
 - **A No starts nothing,** and the next start asks again.

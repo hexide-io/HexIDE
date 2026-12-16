@@ -276,3 +276,129 @@ Each compile error was on the `For` line.
 - a type character that doesn't match the field's type, such as `.X%` on a Long;
 - a String or Variant element's index evaluation count;
 - the IDE's own run.
+
+### Round five: the remaining element types, two more index counts, and a type character that doesn't match (2026-12-13, #6920, `/make`, native and p-code, SP6)
+
+**The question.** Round four left some shapes unmeasured:
+- elements of the other scalar types;
+- a Double or Variant element's index count;
+- a type character that doesn't match the field's type.
+
+**The probe.** Round four's rig, with these fields added to `T`: `Sgl(1 To 3) As Single`, `Cur(1 To 3) As Currency`,
+`Dat(1 To 3) As Date` and `Bol(1 To 3) As Boolean`. `Ix()` counts its calls in `nIx` and returns 1, as in round three.
+Every loop is inside `With p`. Native code and p-code built or refused the same projects. Where a row has one column,
+they logged the same.
+
+| The loop | `/make`, or what the body saw | Native code | P-code |
+|---|---|---|---|
+| `For .Sgl(1) = 1 To 3`, a Single element | 1, 2 and 3, each a Single, ending at 4 | | |
+| `For .Cur(1) = 1 To 3`, a Currency element | 1, 2 and 3, each a Currency, ending at 4 | | |
+| `For .Dat(1) = 1 To 3`, a Date element | the Dates 1, 2 and 3 (31/12/1899, 01/01/1900 and 02/01/1900 in the guest's locale), ending at 4 | | |
+| `For .Bol(1) = 1 To 3`, a Boolean element | Compile error: "Type mismatch" | | |
+| `For .Dd(Ix()) = 1 To 3`: `Ix`'s count in passes 1 to 3, then after | `.Dd(1)` 1, 2, 3, then 4 | 2, 5, 8, then 11 | 1, 2, 3, then 4 |
+| `For .Vv(Ix()) = 1 To 3`: `Ix`'s count in passes 1 to 3, then after | `.Vv(1)` 1, 2, 3, then 4 | 1, 2, 3, then 4 | 1, 2, 3, then 4 |
+| `For .X% = 1 To 3`, `%` on the Long field | Compile error: "Type-declaration character does not match declared data type" | | |
+| `For .A%(1) = 1 To 3`, `%` on the Long array's element | Compile error: "Type-declaration character does not match declared data type" | | |
+
+Each compile error was on the `For` line.
+
+**What the rows show.**
+- **A Single, Currency or Date element counts as a plain counter of its type,** as a field of that type does in the first
+  round. **A Boolean element is "Type mismatch",** as a Boolean field is.
+- **A Double element's index is counted as a Long's and an Integer's are:** once more per `Next` in p-code, and three
+  times natively.
+- **A Variant element's index isn't.** Native code evaluates it once in the header and once per `Next`, as p-code does.
+  That's the one element type measured where the two builds agree. It's measured, with no rule here that explains it.
+- **A type character that doesn't match the field's type is VB6's own compile error,** on a field and on an element.
+
+**Not measured:** a String element's index count, which can't be asked, since a String element is a compile error.
+
+### Round six: a whole `Type` element, a field through an indexed element, and type characters on Variants (2026-12-13, #6920, `/make`, native and p-code, SP6)
+
+**The question.** Four shapes were still open after round five:
+- a whole `Type` element as the counter;
+- a field reached through an indexed element, and how often its index is evaluated;
+- a type character on a Variant field or element;
+- a matching type character on an element that isn't a Long.
+
+**The probe.** Round five's rig, unchanged. `Arr(1 To 2) As Inner` is the second round's field, and `Inner` has
+`X As Long`. Every loop is inside `With p`. Native code and p-code built or refused the same projects. Where a row has
+one column, they logged the same.
+
+| The loop | `/make`, or what the body saw | Native code | P-code |
+|---|---|---|---|
+| `For .Arr(1) = 1 To 3`, a whole `Type` element | Compile error: "Type mismatch" | | |
+| `For .Arr(Ix()).X = 1 To 3`: `Ix`'s count in passes 1 to 3, then after | `.Arr(1).X` 1, 2, 3, then 4 | 2, 5, 8, then 11 | 1, 2, 3, then 4 |
+| `For .Vh& = 1 To 3`, `&` on a Variant field | Compile error: "Type-declaration character does not match declared data type" | | |
+| `For .Vv&(1) = 1 To 3`, `&` on a Variant element | Compile error: "Type-declaration character does not match declared data type" | | |
+| `For .Ii%(1) = 1 To 3`, `%` on an Integer element | 1, 2 and 3, each an Integer, ending at 4 | | |
+
+Each compile error was on the `For` line.
+
+**What the rows show.**
+- **A whole `Type` element is "Type mismatch",** as a whole `Type` field is.
+- **A field reached through an indexed element has its index evaluated as an element counter's is:** once more per
+  `Next` in p-code, and three times natively.
+- **A Variant field or element takes no type character.** Any character on one is VB6's mismatch error.
+- **A character that matches an element's type is accepted,** for an Integer element as for a Long one.
+
+### Round seven: fixed-length String and object elements (2026-12-13, #6920, `/make`, native and p-code, SP6)
+
+**The question.** After round six, two array element types were the only ones not yet asked about.
+
+**The probe.** Round six's rig, with `FSa(1 To 3) As String * 4` and `Oa(1 To 3) As Class1` added to `T`. Before the
+object row's loop, `Set p.Oa(1) = New Class1`. Every loop is inside `With p`.
+
+| The loop | `/make`, native code and p-code |
+|---|---|
+| `For .FSa(1) = 1 To 3`, a fixed-length String element | Compile error: "Type mismatch" |
+| `For .Oa(1) = 1 To 3`, an element of an array of a class | Compile error: "Type mismatch" |
+
+Each compile error was on the `For` line.
+
+**What the rows show.** These are "Type mismatch", as a fixed-length String field and an object field are in round
+two. So every element type a `Type` can declare has now been asked about, in rounds four to seven.
+
+### Round eight: a With-relative counter named on `Next` (2026-12-14, #6920, `/make`, native and p-code, SP6)
+
+**The question.** Can a With-relative counter be named on its `Next`, as in `For .a = 1 To n … Next .a`, and what does
+VB6 check about the name? The shape turned up in a real project, inside two nested `With` blocks on `Type` variables.
+
+**The probe.** Round seven's rig, with `D As Double` added at the end of `T`. `Inner` is
+`X As Long, I As Integer, D As Double, V As Variant`, and `p.In1` is one. `q As T` and `r As Inner` are locals where a
+row names them. The body and the loop are as in the other rounds, with the name below on the `Next` in place of a bare
+`Next`. Every loop is inside `With p`, and the nested row inside `With p` and then `With .In1`. Native code and p-code
+built or refused the same projects and logged the same.
+
+| The loop | The `Next` | `/make`, or what the loop did |
+|---|---|---|
+| `For .X = 1 To 3` | `Next .X` | runs as with a bare `Next`: 1, 2 and 3, ending at 4 |
+| `For .X = 1 To 3`, inside `With .In1` | `Next .X` | the same |
+| `For .In1.X = 1 To 3` | `Next .In1.X` | the same |
+| `For .A(1) = 1 To 3` | `Next .A(1)` | the same |
+| `For .X = 1 To 3` | `Next p.X` | the same |
+| `For .X = 1 To 3` | `Next q.X`, another variable of the same `Type` | the same: `p.X` is stepped |
+| `For .A(1) = 1 To 3` | `Next .A(2)` | the same: `.A(1)` is stepped, and `.A(2)` stays 0 |
+| `For .A(1) = 1 To 3` | `Next .A(Ix())` | the same, and `Ix` is never called |
+| `For .In1.X = 1 To 3` | `Next r.X`, `r As Inner` | the same: `p.In1.X` is stepped |
+| `For .X = 1 To 3` | `Next .Vh`, another field | Compile error: "Invalid Next control variable reference" |
+| `For .In1.X = 1 To 3` | `Next .X`, `T`'s `X` | the same compile error |
+| `For .In1.X = 1 To 3` | `Next .In1` | the same compile error |
+| `For .X = 1 To 3` | `Next r.X`, `r As Inner` | the same compile error |
+| `For .D = 1 To 3` | `Next r.D`, `r As Inner` | the same compile error |
+
+Each compile error was on the `Next` line.
+
+**What the rows show.**
+- **A With-relative counter can be named on its `Next`,** through any of these spellings.
+- **VB6 never evaluates the name.** It steps the counter it started with, whatever index or variable the `Next` names,
+  and an index there is never evaluated.
+- **What it checks is the field.** One rule fits all fourteen rows: the `Next` is accepted when its last member is the
+  same member of the same `Type` as the counter's, whatever the root variable, the path to it, or any index.
+- **Four rows decide between the rules that fit the rest:**
+  - `Next q.X` is accepted, so the root variable isn't compared;
+  - `For .In1.X … Next .X` is refused, so the last name alone isn't enough;
+  - `For .X … Next r.X` is refused, so the `Type` is compared, not only the name or the path;
+  - `For .In1.X … Next r.X` is accepted, so the `Type` compared is the one that owns the member, not the root's.
+
+**Not measured:** a name on `Next` after a counter whose `With` target is an object, or one that names a Variant.

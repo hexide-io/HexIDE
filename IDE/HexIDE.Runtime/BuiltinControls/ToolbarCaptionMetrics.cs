@@ -54,8 +54,11 @@ internal static partial class ToolbarCaptionMetrics
     [return: MarshalAs(UnmanagedType.Bool)]
     private static partial bool SystemParametersInfoForDpi(uint action, uint parameter, [In, Out] byte[] metrics, uint flags, uint dpi);
 
+    internal static double Measure(string caption, Typeface typeface, double size) =>
+        Measure(caption, typeface, size, measureTab: false).Text;
+
     // #2334: GDI's whole-string extent differs from summed Skia advances.
-    internal static double Measure(string caption, Typeface typeface, double size)
+    internal static (double Text, double Tab) Measure(string caption, Typeface typeface, double size, bool measureTab)
     {
         var dc = CreateCompatibleDC(IntPtr.Zero);
         if (dc == IntPtr.Zero) throw new Win32Exception();
@@ -71,7 +74,7 @@ internal static partial class ToolbarCaptionMetrics
                 throw new Win32Exception();
             if (!GetTextExtentPoint32W(dc, caption, caption.Length, out var extent))
                 throw new Win32Exception();
-            return extent.Width;
+            return (extent.Width, measureTab ? GdiCaptionMetrics.TabWidth(dc) : 0);
         }
         finally
         {

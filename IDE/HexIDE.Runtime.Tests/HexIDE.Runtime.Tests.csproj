@@ -47,6 +47,7 @@
     <!-- The stack these tests run programs on is the IDE's UI thread's, set in IDE/Directory.Build.props (#6034). -->
     <ItemGroup>
         <Compile Include="..\HexIDE.Tests\Infrastructure\TestThreadStack.cs" Link="Infrastructure\TestThreadStack.cs" />
+        <Compile Include="..\HexIDE.Tests\Infrastructure\TestHostAddressSpace.cs" Link="Infrastructure\TestHostAddressSpace.cs" />
     </ItemGroup>
 
     <!-- Share project and document factories with the IDE tests. -->

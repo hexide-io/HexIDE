@@ -50,6 +50,33 @@ options {
         return read.Parent is ImplicitCallStmt_InStmtContext { Parent: VsICSContext };
     }
 
+    // #7133: spaces and hashes belong to the key inside a bracketed bang selector.
+    private bool BracketedBangKeyAhead(ParserRuleContext context)
+    {
+        if (context.Parent is not DictionaryCallStmtContext || TokenStream.LA(1) is WS or R_SQUARE_BRACKET)
+            return false;
+        // Designer property names share the call rules and have separate syntax (#7129).
+        for (var parent = context.Parent.Parent; parent != null; parent = parent.Parent)
+            if (parent is Cp_SinglePropertyContext)
+                return false;
+
+        var hasSpaceOrHash = false;
+        for (var i = 1; TokenStream.LA(i) != R_SQUARE_BRACKET; i++)
+        {
+            var token = TokenStream.LT(i);
+            if (token.Type is NEWLINE or TokenConstants.EOF)
+                return false;
+            foreach (var character in token.Text)
+            {
+                if (character is ' ' or '\t' or '#')
+                    hasSpaceOrHash = true;
+                else if (!char.IsLetterOrDigit(character) && character != '_')
+                    return false;
+            }
+        }
+        return hasSpaceOrHash;
+    }
+
     // Line is not reserved: an ordinary call still works, but a coordinate pair belongs to graphics syntax (#988).
     private bool OrdinaryLineCallAhead()
     {
@@ -191,10 +218,48 @@ options {
     }
 
     // Keep the existing adjacent-item parse for a bare `!key.Member` in an output list.
-    private static bool WithBangMemberAhead(ParserRuleContext context) =>
-        context.Parent is ImplicitCallStmt_InStmtContext
-            { Parent: LetStmtContext or VsICSContext { Parent: not OutputList_ExpressionContext } }
+    private bool WithBangMemberAhead(ParserRuleContext context) =>
+        context.Parent is ImplicitCallStmt_InStmtContext { Parent: LetStmtContext or VsICSContext }
+        && (context.Parent.Parent is not VsICSContext { Parent: OutputList_ExpressionContext } || BangIndexAndMemberAhead())
         && InsideWith(context);
+
+    private bool IndexedWithBangOutputMemberAhead(ParserRuleContext context) =>
+        context.Parent is VsICSContext { Parent: OutputList_ExpressionContext }
+        && BangIndexAndMemberAhead() && InsideWith(context);
+
+    private bool BangIndexAndMemberAhead()
+    {
+        if (!DictionaryCallAhead(1)) return false;
+        var i = TokenStream.LA(1) == WS ? 3 : 2;
+        if (TokenStream.LA(i) == WS) i++;
+        if (TokenStream.LA(i) == L_SQUARE_BRACKET)
+        {
+            while (TokenStream.LA(i) is not (R_SQUARE_BRACKET or NEWLINE or TokenConstants.EOF)) i++;
+            if (TokenStream.LA(i++) != R_SQUARE_BRACKET) return false;
+        }
+        else
+        {
+            var identifierStarts = Atn.NextTokens(Atn.ruleToStartState[RULE_ambiguousIdentifier]);
+            while (identifierStarts.Contains(TokenStream.LA(i))) i++;
+        }
+        if (TokenStream.LA(i) == WS) i++;
+        if (TokenStream.LA(i) != LPAREN) return false;
+        var depth = 0;
+        do
+        {
+            var token = TokenStream.LA(i++);
+            if (token is NEWLINE or TokenConstants.EOF) return false;
+            if (token == LPAREN) depth++;
+            if (token == RPAREN) depth--;
+        } while (depth > 0);
+        return TokenStream.LA(i) == DOT;
+    }
+
+    private static bool IndexedBangAllowed(ParserRuleContext context) =>
+        context.Parent is ICS_S_VariableOrProcedureCallContext or ICS_S_ProcedureOrArrayCallContext or ICS_S_DictionaryCallContext
+        && context.Parent.Parent is ImplicitCallStmt_InStmtContext { Parent: LetStmtContext or VsICSContext }
+            or ICS_S_MembersCallContext { Parent: ImplicitCallStmt_InStmtContext { Parent: LetStmtContext or VsICSContext } }
+        && (context.Parent is not ICS_S_DictionaryCallContext || InsideWith(context));
 
     // Prefer a complete simple call in SLL, but leave a following member/dictionary selector attached.
     private bool StandaloneCallAhead()
@@ -267,6 +332,28 @@ options {
         if (bang.Parent is not (DictionaryCallTailContext or ICS_S_VariableOrProcedureCallContext or ICS_S_ProcedureOrArrayCallContext))
             return true;
         return !DictionaryCallAhead(1);
+    }
+
+    // A member name with `(` right after it is the member's call or index, never a bare member and then a parenthesised
+    // value, except in ReDim, whose subscripts follow the bare member: `ReDim a.b(5)`. SLL predicts without the caller's
+    // context, so where a later operator kept the bare member alive, as in `f(a.b(i), g(1) + 1)` or
+    // `If ... Not obj.Items(i).Visible Then`, it took the bare member and the whole module fell back to LL (#6961). LL takes
+    // the call there.
+    private bool IndexedMemberAhead(ParserRuleContext context)
+    {
+        for (var parent = context; parent != null; parent = parent.Parent as ParserRuleContext)
+        {
+            if (parent is RedimSubStmtContext) return false;
+            if (parent is BlockStmtContext) break;
+        }
+        var i = 2;
+        if (TokenStream.LA(1) == L_SQUARE_BRACKET)
+        {
+            while (TokenStream.LA(i) is not (R_SQUARE_BRACKET or TokenConstants.EOF)) i++;
+            if (TokenStream.LA(i) == R_SQUARE_BRACKET) i++;
+        }
+        if (Atn.NextTokens(Atn.ruleToStartState[RULE_typeHint]).Contains(TokenStream.LA(i))) i++;
+        return TokenStream.LA(i) == LPAREN;
     }
 
     // In output lists a name followed by parentheses stays a call (#3248), never two items.
@@ -431,7 +518,13 @@ cp_Properties
 // `Enabled = 0   'False` leaves whitespace in front of a hidden comment.
 cp_SingleProperty
     // A letter-led offset lexes as COLON followed by IDENTIFIER or the keyword DEFDEC (#6382).
-    : WS? (DESIGNER_KEY | implicitCallStmt_InStmt) WS? EQ WS? '$'? cp_PropertyValue
+    : WS? (
+        DESIGNER_KEY (LPAREN INTEGERLITERAL RPAREN)? (DOT ambiguousIdentifier (LPAREN INTEGERLITERAL RPAREN)?)*
+        | ambiguousIdentifier COLON INTEGERLITERAL
+        | ambiguousIdentifier LPAREN INTEGERLITERAL RPAREN ambiguousIdentifier LPAREN INTEGERLITERAL RPAREN
+        | implicitCallStmt_InStmt
+        | graphicsKeywordName
+    ) WS? EQ WS? '$'? cp_PropertyValue
       (FRX_OFFSET | {LetterLedFrxOffsetAhead()}? COLON (IDENTIFIER | DEFDEC))? WS? NEWLINE+
     ;
 
@@ -450,7 +543,7 @@ cp_PropertyValue
     ;
 
 cp_NestedProperty
-    : WS? BEGINPROPERTY WS ambiguousIdentifier (LPAREN integerLiteral RPAREN)? (WS GUID)? NEWLINE+ (
+    : WS? BEGINPROPERTY WS (ambiguousIdentifier | graphicsKeywordName) (LPAREN integerLiteral RPAREN)? (WS GUID)? NEWLINE+ (
         cp_Properties+
     )? ENDPROPERTY NEWLINE+
     ;
@@ -461,6 +554,7 @@ cp_ControlType
 
 cp_ControlIdentifier
     : ambiguousIdentifier
+    | graphicsKeywordName
     ;
 
 // block ----------------------------------
@@ -620,7 +714,7 @@ chDriveStmt
     ;
 
 closeStmt
-    : CLOSE (WS valueStmt (WS? COMMA WS? valueStmt)*)?
+    : CLOSE (WS fileNumber (WS? COMMA WS? fileNumber)*)?
     ;
 
 constStmt
@@ -718,7 +812,8 @@ forEachStmt
 forNextStmt
     : FOR WS (iCS_S_VariableOrProcedureCall typeHint? (WS asTypeClause)? | withForCounter)
         WS? EQ WS? valueStmt WS TO WS valueStmt (WS STEP WS valueStmt)? blockSep (block blockSep)?
-        NEXT ({$ctx.withForCounter() == null}? WS ambiguousIdentifier typeHint?)?
+        NEXT ({$ctx.withForCounter() == null}? WS ambiguousIdentifier typeHint?
+            | {$ctx.withForCounter() != null}? WS iCS_S_MembersCall)?
     ;
 
 withForCounter
@@ -732,7 +827,7 @@ functionStmt
     ;
 
 getStmt
-    : GET WS valueStmt WS? COMMA WS? valueStmt? WS? COMMA WS? valueStmt
+    : GET WS fileNumber WS? COMMA WS? valueStmt? WS? COMMA WS? valueStmt
     ;
 
 goSubStmt
@@ -797,7 +892,7 @@ implementsStmt
     ;
 
 inputStmt
-    : INPUT WS valueStmt (WS? COMMA WS? valueStmt)+
+    : INPUT WS fileNumber (WS? COMMA WS? valueStmt)+
     ;
 
 killStmt
@@ -809,7 +904,7 @@ letStmt
     ;
 
 lineInputStmt
-    : LINE_INPUT WS valueStmt WS? COMMA WS? valueStmt
+    : LINE_INPUT WS fileNumber WS? COMMA WS? valueStmt
     ;
 
 loadStmt
@@ -817,7 +912,7 @@ loadStmt
     ;
 
 lockStmt
-    : LOCK WS number=valueStmt (WS? COMMA WS? (start=valueStmt (WS TO WS end=valueStmt)? | TO WS end=valueStmt))?
+    : LOCK WS number=fileNumber (WS? COMMA WS? (start=valueStmt (WS TO WS end=valueStmt)? | TO WS end=valueStmt))?
     ;
 
 lsetStmt
@@ -868,9 +963,16 @@ onGoSubStmt
 openStmt
     : OPEN WS valueStmt WS FOR WS (APPEND | BINARY | INPUT | OUTPUT | RANDOM) (
         WS ACCESS WS (READ | WRITE | READ_WRITE)
-    )? (WS (SHARED | LOCK_READ | LOCK_WRITE | LOCK_READ_WRITE))? WS AS WS valueStmt (
+    )? (WS (SHARED | LOCK_READ | LOCK_WRITE | LOCK_READ_WRITE))? WS AS WS fileNumber (
         WS LEN WS? EQ WS? valueStmt
     )?
+    ;
+
+// #7133: the hash and array name are one FILENUMBER token; the subscript follows it.
+fileNumber
+    : valueStmt
+    | name=FILENUMBER {char.IsLetter($name.text[1]) && (char.IsLetterOrDigit($name.text[^1]) || $name.text[^1] == '_')}?
+      LPAREN WS? index=valueStmt WS? RPAREN
     ;
 
 outputList
@@ -886,7 +988,7 @@ outputList_Expression
 
 printStmt
     // A form's Print shares the output list; keep file Print first (#993).
-    : PRINT WS valueStmt WS? COMMA (WS? outputList)?
+    : PRINT WS fileNumber WS? COMMA (WS? outputList)?
     | PRINT (WS outputList)?
     ;
 
@@ -909,7 +1011,7 @@ propertyLetStmt
     ;
 
 putStmt
-    : PUT WS valueStmt WS? COMMA WS? valueStmt? WS? COMMA WS? valueStmt
+    : PUT WS fileNumber WS? COMMA WS? valueStmt? WS? COMMA WS? valueStmt
     ;
 
 raiseEventStmt
@@ -995,7 +1097,7 @@ saveSettingStmt
     ;
 
 seekStmt
-    : SEEK WS valueStmt WS? COMMA WS? valueStmt
+    : SEEK WS fileNumber WS? COMMA WS? valueStmt
     ;
 
 // `Select _` / `Case` is legal VB6, and the WS between the two keywords was mandatory, so it was not.
@@ -1079,7 +1181,7 @@ unloadStmt
     ;
 
 unlockStmt
-    : UNLOCK WS number=valueStmt (WS? COMMA WS? (start=valueStmt (WS TO WS end=valueStmt)? | TO WS end=valueStmt))?
+    : UNLOCK WS number=fileNumber (WS? COMMA WS? (start=valueStmt (WS TO WS end=valueStmt)? | TO WS end=valueStmt))?
     ;
 
 // operator precedence is represented by rule order
@@ -1127,7 +1229,7 @@ whileWendStmt
     ;
 
 widthStmt
-    : WIDTH WS valueStmt WS? COMMA WS? valueStmt
+    : WIDTH WS fileNumber WS? COMMA WS? valueStmt
     ;
 
 withStmt
@@ -1135,7 +1237,7 @@ withStmt
     ;
 
 writeStmt
-    : WRITE WS valueStmt WS? COMMA (WS? outputList)?
+    : WRITE WS fileNumber WS? COMMA (WS? outputList)?
     ;
 
 // complex call statements ----------------------------------
@@ -1180,7 +1282,7 @@ iCS_B_MemberProcedureCall
 implicitCallStmt_InStmt
     : {MemberPrintReceiverAhead($ctx) || MemberCallWithIndexedArgumentAhead($ctx) || OutputBareNameAhead(true)}? iCS_S_VariableOrProcedureCall
     | {StandaloneCallAhead()}? iCS_S_ProcedureOrArrayCall
-    | iCS_S_DictionaryCall
+    | {!IndexedWithBangOutputMemberAhead($ctx)}? iCS_S_DictionaryCall
     | iCS_S_MembersCall
     | iCS_S_VariableOrProcedureCall
     | iCS_S_ProcedureOrArrayCall
@@ -1209,7 +1311,7 @@ iCS_S_MembersCall
     ;
 
 iCS_S_MemberCall
-    : WS? DOT continuedMemberWhitespace? (iCS_S_VariableOrProcedureCall | iCS_S_ProcedureOrArrayCall
+    : WS? DOT continuedMemberWhitespace? ({!IndexedMemberAhead($ctx)}? iCS_S_VariableOrProcedureCall | iCS_S_ProcedureOrArrayCall
       | {GraphicsKeywordMemberAhead($ctx)}? graphicsKeywordName)
     ;
 
@@ -1229,6 +1331,8 @@ argCall
 
 dictionaryCallStmt
     : {DictionaryCallAhead(1)}? WS? EXCLAMATIONMARK continuedMemberWhitespace? ambiguousIdentifier typeHint?
+      // #6965 indexes a single bang lookup. A #5875 chain keeps its own final argument list.
+      ({IndexedBangAllowed($ctx)}? WS? LPAREN WS? argsCall WS? RPAREN)?
     ;
 
 continuedMemberWhitespace
@@ -1278,7 +1382,7 @@ ambiguousIdentifier
        || $ctx.Parent is ICS_S_VariableOrProcedureCallContext { Parent: ImplicitCallStmt_InStmtContext { Parent: VsICSContext } }
        || (TokenStream.LT(-2)?.Type is DOT or EXCLAMATIONMARK
            && $ctx.Parent is not (ComplexTypeContext or Cp_PropertyNameContext))}? DESIGNER_KEY R_SQUARE_BRACKET
-    | L_SQUARE_BRACKET {BracketedEnumTextAhead($ctx)}? ~(R_SQUARE_BRACKET | NEWLINE)* R_SQUARE_BRACKET
+    | L_SQUARE_BRACKET {BracketedEnumTextAhead($ctx) || BracketedBangKeyAhead($ctx)}? ~(R_SQUARE_BRACKET | NEWLINE)* R_SQUARE_BRACKET
     ;
 
 asTypeClause

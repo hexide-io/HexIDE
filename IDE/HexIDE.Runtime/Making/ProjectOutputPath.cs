@@ -29,11 +29,11 @@ internal static class ProjectOutputPath
     internal static (string Field, string Value)? RefusedName(ProjectDefinition project) =>
         ResolveOutputExeName(project) is { } name
             ? ConfinedPath.IsFileName(name) ? null : ("ExeName32", name)
-            : ConfinedPath.IsFileName(project.Name + ".exe") ? null : ("Name", project.Name);
+            : ConfinedPath.IsFileName(project.Name + OutputExtension(project.ProjectType)) ? null : ("Name", project.Name);
 
     /// <summary>
-    /// The made program's path. With <c>ExeName32</c>, the file goes beside the project or in the folder <c>Path32</c> names.
-    /// Without it, the <c>.vbp</c> file's stem with <c>.exe</c> goes beside the project. Ask <see cref="RefusedName"/>
+    /// The build's output path. With <c>ExeName32</c>, the file goes beside the project or in the folder <c>Path32</c> names.
+    /// Without it, the <c>.vbp</c> file's stem with the type's extension goes beside the project. Ask <see cref="RefusedName"/>
     /// first. This throws if the output name fails confinement.
     /// </summary>
     internal static string OutputExePath(ProjectDefinition project)
@@ -54,11 +54,19 @@ internal static class ProjectOutputPath
                 break;
             }
         }
-        var fileName = name ?? Path.GetFileNameWithoutExtension(project.AbsolutePath!) + ".exe";
+        var fileName = name ?? Path.GetFileNameWithoutExtension(project.AbsolutePath!) + OutputExtension(project.ProjectType);
         return ConfinedPath.Join(directory, fileName)
                ?? throw new InvalidOperationException(
                    $"{project.Name}'s program would be written outside {directory}: \"{fileName}\" isn't a file name.");
     }
+
+    // VB6 SP6 /make agrees in native code and p-code (oracle PRs #6650 and #6802).
+    private static string OutputExtension(VBProjectType type) => type switch
+    {
+        VBProjectType.OleDll => ".dll",
+        VBProjectType.Control => ".ocx",
+        _ => ".exe",
+    };
 
     // A .vbp may specify ExeName32="Foo.exe". Otherwise VB6 names the output after the .vbp file (#6647).
     // ExeName32 is a top-level .vbp key, preserved verbatim among the unparsed

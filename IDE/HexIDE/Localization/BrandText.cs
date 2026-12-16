@@ -117,6 +117,7 @@ internal static partial class BrandText
         "Str.Dialog.Components.NotImplemented",
         "Str.Designer.Unmodelled.NotSupported",
         "Str.ProjectRunner.NotImplementedYet",
+        "Str.ProjectRunner.NotRunByDesign",
         "Str.Dialog.UnfaithfulSave.Body.One",
         "Str.Dialog.UnfaithfulSave.Body.Many",
         "Str.Designer.ReadOnly.Banner",

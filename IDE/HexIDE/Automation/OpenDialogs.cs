@@ -81,10 +81,17 @@ public static class OpenDialogs
     /// theirs. A consent prompt must never coach an automated caller towards approving on the person's behalf (#1121).
     /// </summary>
     public const string SecurityPromptNote =
-        "it is a security prompt asking the person whether to run code from outside this computer, and the answer is their decision";
+        "it is a security prompt, asking the person whether to trust code or give a consent, and the answer is their decision";
 
-    /// <summary>Whether <paramref name="dialog"/> asks the person a security question (#1121).</summary>
-    public static bool IsSecurityPrompt(Window dialog) => dialog.Content is HexIDE.Dialogs.MessageBox { IsSecurityPrompt: true };
+    /// <summary>
+    /// Whether <paramref name="dialog"/> asks the person a security question: a message box shown as one (#1121), or a
+    /// dialog whose view model is marked <see cref="ISecurityPrompt"/>, such as an add-in's consent (#6996).
+    /// </summary>
+    public static bool IsSecurityPrompt(Window dialog) => dialog.Content is HexIDE.Dialogs.MessageBox { IsSecurityPrompt: true }
+        || Asks(dialog.DataContext) || Asks((dialog.Content as Control)?.DataContext);
+
+    /// <summary>Whether <paramref name="context"/> is a view model asking the person a security question now (#6996).</summary>
+    internal static bool Asks(object? context) => context is ISecurityPrompt { IsSecurityPrompt: true };
 
     /// <summary>
     /// How a refusal tells its caller to deal with <paramref name="dialog"/> before trying again: where to find it and that

@@ -3,6 +3,7 @@
              xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
              xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
              xmlns:vm="clr-namespace:HexIDE.Forms.ViewModels.Options"
+             xmlns:automation="clr-namespace:HexIDE.Automation"
              xmlns:commonControls="clr-namespace:Classic.CommonControls;assembly=Classic.CommonControls.Avalonia"
              mc:Ignorable="d" d:DesignWidth="460" d:DesignHeight="320"
              x:DataType="vm:AddinOptionsPageViewModel"
@@ -52,7 +53,7 @@
                    TextWrapping="Wrap" />
 
         <StackPanel Orientation="Horizontal" Spacing="10" Margin="0,8,0,0">
-            <Button Command="{CompiledBinding ToggleEnabledCommand}"
+            <Button automation:AutomationGuard.IsSecurityGrant="True" Command="{CompiledBinding ToggleEnabledCommand}"
                     Content="{CompiledBinding ToggleLabel}"
                     IsVisible="{CompiledBinding CanToggle}"
                     Width="100" />

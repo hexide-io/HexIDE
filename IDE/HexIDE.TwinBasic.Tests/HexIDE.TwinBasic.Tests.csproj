@@ -26,5 +26,6 @@
     <Compile Include="..\HexIDE.Tests\Infrastructure\TestClassCleanupTests.cs" Link="Infrastructure\TestClassCleanupTests.cs" />
     <Compile Include="..\HexIDE.Tests\Infrastructure\ResolvedTemp.cs" Link="Infrastructure\ResolvedTemp.cs" />
     <Compile Include="..\HexIDE.Tests\Infrastructure\UnixFifo.cs" Link="Infrastructure\UnixFifo.cs" />
+    <Compile Include="..\HexIDE.Tests\Infrastructure\SymbolicLinks.cs" Link="Infrastructure\SymbolicLinks.cs" />
   </ItemGroup>
 </Project>

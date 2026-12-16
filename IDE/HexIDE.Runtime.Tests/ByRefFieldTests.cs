@@ -10,6 +10,72 @@ namespace HexIDE.Runtime.Tests;
 /// </summary>
 public class ByRefFieldTests : BaseVBTestFixture
 {
+    // #7037, oracle PR #7042: VB6 SP6 native and p-code both log 7 for each of these paths.
+    [Theory]
+    [InlineData("Bump u.i", "u.i")]
+    [InlineData("ReDim u.a(1) : Bump u.a(0)", "u.a(0)")]
+    [InlineData("ReDim w.a(1) : Bump w.a(1)", "w.a(1)")]
+    [InlineData("Bump u.f(0)", "u.f(0)")]
+    [InlineData("Bump g(0).i", "g(0).i")]
+    [InlineData("ReDim u.a(1)\nWith u\n    Bump .a(1)\nEnd With", "u.a(1)")]
+    [InlineData("ReDim h(0).a(1) : Bump h(0).a(0)", "h(0).a(0)")]
+    [InlineData("With g(1)\n    Bump .i\nEnd With", "g(1).i")]
+    public async Task An_indexed_or_With_path_passed_ByRef_writes_to_the_target(string call, string target)
+    {
+        await Run($"""
+            Private Type T1
+                i As Integer
+            End Type
+            Private Type U2
+                i As Integer
+                a() As Integer
+                f(1) As Integer
+            End Type
+            Private Type U3
+                a() As Integer
+            End Type
+            Private u As U2
+            Private g(1) As T1
+            Private h(1) As U3
+            Private Sub Bump(ByRef x As Integer)
+                x = 7
+            End Sub
+            Sub Main()
+                Dim w As U2
+                {call}
+                Debug.Print {target}
+            End Sub
+            Main
+
+            """);
+
+        AssertDebugLog([(short)7]);
+    }
+
+    [Fact]
+    public async Task A_store_through_a_ByRef_parameter_is_visible_in_its_array_field_during_the_call()
+    {
+        // The element aliases its storage (oracle PR #7042), as the field read during PA does in #1451.
+        await Run("""
+            Private Type T
+                a() As Integer
+            End Type
+            Private u As T
+            Private Sub Bump(ByRef x As Integer)
+                x = 7
+                Debug.Print u.a(0)
+            End Sub
+            Sub Main()
+                ReDim u.a(1)
+                Bump u.a(0)
+            End Sub
+            Main
+
+            """);
+
+        AssertDebugLog([(short)7]);
+    }
+
     [Fact]
     public async Task A_field_passed_ByRef_is_the_field_itself()
     {

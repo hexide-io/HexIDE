@@ -57,11 +57,13 @@ public class ProviderPackOwnershipTests
     }
 
     [Fact]
-    public void Standalone_reads_only_its_two_provider_keys()
+    public void Standalone_reads_only_its_provider_keys()
     {
         var keys = Sources("HexIDE.Standalone").SelectMany(Literals)
             .Where(key => key.StartsWith("Str.", StringComparison.Ordinal)).ToHashSet();
-        keys.Should().BeEquivalentTo(["Str.Standalone.WaylandUnavailableEnvironment", "Str.ProjectRunner.NotImplementedYet"]);
+        // NotRunByDesign frames a refusal of a control left out by design (#7025).
+        keys.Should().BeEquivalentTo(["Str.Standalone.WaylandUnavailableEnvironment", "Str.ProjectRunner.NotImplementedYet",
+            "Str.ProjectRunner.NotRunByDesign"]);
         ProviderKeys().Should().Contain(keys);
     }
 

@@ -1362,8 +1362,11 @@ record is reachable from automation through `list_lsp_messages` and `get_lsp_mes
 
 Envelopes — direction, method, id, size, outcome, latency — are recorded for every connection
 **always**, without arming anything and without retaining any document content. Bodies are kept only for a
-connection that has been armed, except each connection's opening, which is always kept because a handshake
-cannot be captured after the fact. `--capture-lsp` arms everything before the first connection exists.
+connection that has been armed, except each connection's handshake, which is always kept because it cannot be
+captured after the fact: the `initialize` request, its reply and `initialized`. The handshake names the
+workspace's folders. Nothing else is kept unarmed, not even the `didOpen` of the document whose opening
+started the server, though the tap copies a connection's first few frames before it can tell which of them
+is the handshake (#7066). `--capture-lsp` arms everything before the first connection exists.
 Captured request and notification bodies are stored before their envelopes become visible to readers
 (#4839). Retention limits can still evict or refuse bodies.
 
@@ -1381,9 +1384,18 @@ source, so even the raw handshake contains the pseudonym rather than the project
 The IDE's exports always enable redaction; callers supplying a non-pseudonymising redactor retain the
 original names.
 
-Body redaction remains textual, including for a body the client cannot decode. It adds neither a
-structural JSON pass nor a sweep for occurrences of the project name. **A name a server echoes back in
-its own fields is outside this fix** and may survive export; review the preview before sharing it.
+Body redaction remains textual, including for a body the client cannot decode. It adds no sweep for
+occurrences of the project name. **A name a server echoes back in its own fields is outside this fix** and
+may survive export; review the preview before sharing it.
+
+**A server's configured settings are the one structural step** (#7114). A registration's
+`initializationOptions` and `settings` come from `lsp-servers.json`, where some servers take a token, and the
+client sends them in `initialize`, in `workspace/didChangeConfiguration` and in its reply to
+`workspace/configuration`. In an export, the inspector's copy and a redacted fetch, each string or number in
+them is replaced whole by a pseudonym, as a launch argument is. The keys, the nesting, `true`, `false` and
+`null` are kept, so a reader can still see which settings were sent. Only those bytes change. A carrier that
+can't be read whole, because the frame limit cut it short or it isn't JSON, is withheld, since the text rule
+alone would let a token through. A value the server echoes back is not covered.
 
 The shared body rule also replaces plain absolute drive-letter, UNC and Unix paths in prose (#2205),
 using the same segment mapping as `LocalPath`. Before that pass, the user profile and temp roots are

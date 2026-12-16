@@ -446,7 +446,7 @@ the session attached; `docs/mcp-server-gaps.md` entry 3 has the measurements.
 **Never reach for raw HTTP either way.** That rule is unchanged and is not about schemas: a bypass proves
 nothing about the surface a real caller uses.
 
-HexIDE exposes an embedded MCP server (opt-in via `--server-port <port>`). **The MCP server is a dev/automation tool and is `#if DEBUG`-compiled out of Release builds** — the `Server/` folder and the AspNetCore framework dependency are excluded from Release, so a distributed binary opens no port and `--server-port` is inert. The dev loop below uses Debug builds, so this does not affect it. With HexIDE running (Debug), Claude Code connects automatically via `.mcp.json` at the repo root, on port `HEXIDE_MCP_PORT` or 5123 when that is unset (see *Parallel sessions* below), and has access to these tools:
+HexIDE exposes an embedded MCP server (opt-in via `--server-port <port>`). **The MCP server is a dev/automation tool and is `#if DEBUG`-compiled out of Release builds** — the `Server/` folder and the AspNetCore framework dependency are excluded from Release, so a distributed binary opens no port and `--server-port` is inert. A Release build opens no port at all; with `--automation`, or with that setting on, it claims a pipe for `HexIDE.McpBridge` instead, current user only, and with neither it opens nothing (#6844). The dev loop below uses Debug builds, so this does not affect it. With HexIDE running (Debug), Claude Code connects automatically via `.mcp.json` at the repo root, on port `HEXIDE_MCP_PORT` or 5123 when that is unset (see *Parallel sessions* below), and has access to these tools:
 
 | Tool | Description |
 |------|-------------|
@@ -465,7 +465,7 @@ HexIDE exposes an embedded MCP server (opt-in via `--server-port <port>`). **The
 | `dump_visual_tree(root?, maxDepth?, interactiveOnly?, window?, match?)` | Walk the active window's **control-view** tree (structural wrappers collapsed; under `window: "auto"` any other visible window is preferred to the IDE's own, whether or not it is on top, modal or not, the Find window included; among several, a dialog wins, then the one with focus, then the one opened last). Each node carries an addressable `path`, automation ControlType, Name/AutomationId, DataContext VM type, and supported interaction providers. The discovery entry point; `match` finds nodes by name, id, class or view-model type without returning the whole tree. |
 | `inspect_element(target, window?)` | Deep-inspect one control by `path`: supported providers, bounds, current value and toggle state, `selectionItems` (what is selected, not the items), a list's `itemCount`, and the DataContext VM's command, Command-bound method and property members (the surface `interact`'s reflection actions target). Pass the same `window` as the dump the path came from. |
 | `list_lsp_messages(connectionId?, method?, failuresOnly?, afterSequence?, limit?)` | Recorded language-server envelopes — time, direction, method, id, size, outcome, latency — with no content. Answers "was it even sent" and "what came back", which diagnostics cannot. Works unarmed. |
-| `get_lsp_message(connectionId, sequence)` | One message's body, as the bytes that crossed the wire. Needs the connection armed, except for a connection's opening, which is always kept. |
+| `get_lsp_message(connectionId, sequence)` | One message's body, as the bytes that crossed the wire. Needs the connection armed, except for a connection's handshake (initialize, its reply and initialized), which is always kept. |
 | `arm_lsp_capture(connectionId?, armed?)` | Arms or disarms retention of message **bodies**. Session-scoped; use `--capture-lsp` to arm before the first connection exists. |
 | `clear_lsp_capture(connectionId?)` | Discards the record and keeps the arming, so the next thing exercised is the only thing in it. |
 | `export_lsp_conversation(connectionId?)` | Writes the conversation as JSON-lines plus a manifest and returns both paths. **Always pseudonymised** — this is the shareable form; `get_lsp_message` is the raw one and is not. |
@@ -482,7 +482,8 @@ The signatures in this curated table are checked by `McpToolTableDocumentationTe
 **CLI flags** (both `--` and `/` prefixes accepted, aligning with VB6 convention):
 - `--help` — print usage and exit without starting the IDE; also `-h`, `/?`, `-?`
 - `--server-port <port>` — enable the MCP server on the given port (the launch profiles hard-code 5123, `.mcp.json` defaults to it, and `scripts/dev-ide.ps1` passes `HEXIDE_MCP_PORT`)
-- `--session <name>` — serve tool calls only to the agent session of that name, as named in the client's `X-HexIDE-Session` header; DEBUG-only. `scripts/dev-ide.ps1` passes `HEXIDE_SESSION` (see *Parallel sessions*)
+- `--session <name>` — names the automation session: in any build, the pipe `--automation` claims; in a Debug build, also the session the HTTP server on `--server-port` serves, as named in the client's `X-HexIDE-Session` header. `scripts/dev-ide.ps1` passes `HEXIDE_SESSION` (see *Parallel sessions*)
+- `--automation` — let agents drive this IDE through `HexIDE.McpBridge`, for this launch, in any build (#6844). The setting "Start automation when HexIDE starts", off by default, does the same for every launch; with neither, no pipe is claimed.
 - `--newproject` — skip the startup dialog, create a default Standard EXE project and save it in a unique temporary directory
 - `--newproject-unsaved` — skip the startup dialog and create the same project without writing files; takes precedence over `--newproject`. Use it to verify pathless documents and `untitled:` language-server URIs
 - `--capture-lsp` — arm the protocol capture for every language-server connection **before any is made**, so a conversation is recorded in full from its first handshake. Arming is otherwise session-scoped and the documented rebuild cycle restarts the IDE every iteration, which is what this exists for. **Unlike `--server-port`, this is not DEBUG-only**: the capture ships and the automation server does not
@@ -577,7 +578,8 @@ that set nothing. Say so, and ask to be restarted with a port of its own, rather
   nothing are still not told apart**: neither names itself, so there is nothing to compare. The header is no secret:
   this guards against mistakes between cooperating sessions, not against anyone who can open the port (#352). Keep
   session names to the script's ASCII grammar; Claude Code sends the header in Latin-1, and a byte outside ASCII is
-  refused as a malformed request, which counts towards dropping the tools.
+  refused as a malformed request, which counts towards dropping the tools. With `--automation`, the same name also
+  names the IDE's automation pipe, so a bridge started for another session finds no IDE there.
 - **Stop only your own IDE**: `shutdown_ide`, or `pwsh scripts/dev-ide.ps1 -Stop`, which stops this session's
   HexIDE on your port and nothing else. **Never `Stop-Process -Name HexIDE.Desktop`**: on a machine running several
   sessions it kills all of their IDEs.
@@ -658,12 +660,12 @@ Package versions are pinned centrally in the root `Directory.Packages.props` (Av
 - **Desktop.csproj** uses `Exists()` condition on the LspServer reference — the IDE builds fine without it (LSP diagnostics disabled).
 - **To see what crossed the wire, use the protocol inspector** (`Tools → Protocol Inspector`, or
   `list_lsp_messages` / `get_lsp_message` from automation). Envelopes are recorded for every connection
-  always, with no arming and no document content; bodies need arming, except each connection's opening,
-  which is always kept. `--capture-lsp` arms everything before the first connection exists, which is what
-  the documented rebuild cycle needs. **`HexIDE.LspProxy` and `VB6_LSP_DEBUG_PROXY` are gone** — the
-  inspector covers every transport rather than only `stdio`, works retrospectively, and records what never
-  reached the wire at all. `docs/lsp-client.md` has the comparison and the one thing the proxy could see
-  that this cannot.
+  always, with no arming and no document content; bodies need arming, except each connection's handshake
+  (initialize, its reply and initialized), which is always kept. `--capture-lsp` arms everything before
+  the first connection exists, which is what the documented rebuild cycle needs. **`HexIDE.LspProxy` and
+  `VB6_LSP_DEBUG_PROXY` are gone** — the inspector covers every transport rather than only `stdio`, works
+  retrospectively, and records what never reached the wire at all. `docs/lsp-client.md` has the comparison
+  and the one thing the proxy could see that this cannot.
 
 ### Runtime internals
 
@@ -1153,7 +1155,7 @@ widening visibility to `public` just for a test. When a new test project needs r
 - **`docs/foreign-language-servers.md`** — the third-party servers the suite drives, why each earns its
   place, how they are obtained, and why a GPL-licensed one is consistent with a 100%-MIT tree. Read it
   before adding a sixth: the bar is a protocol *shape* nothing else exercises, not another server.
-- **`docs/command-line.md`** — every command-line option HexIDE accepts, what each does, and which five are
+- **`docs/command-line.md`** — every command-line option HexIDE accepts, what each does, and which are
   inert in a distributed build. The only user-facing account; keep it in step with
   `HexIDE.Desktop/ServerOptions.cs`, which is the parser it describes.
 - **`docs/language-servers.md`** — how a user attaches a language server: where `lsp-servers.json` lives,

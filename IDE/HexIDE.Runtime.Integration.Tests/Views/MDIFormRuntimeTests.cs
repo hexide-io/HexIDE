@@ -213,46 +213,36 @@ public class MDIFormRuntimeTests
     [AvaloniaTheory]
     [InlineData("Load Form1")]
     [InlineData("Form1.Show")]
-    [InlineData("Debug.Print Form1.Caption")]
-    public void An_MDI_child_is_refused_before_its_Initialize(string statement)
+    public void Load_and_Show_auto_show_an_MDI_child(string statement)
     {
-        var run = Run("Debug.Print \"before\"\r\n" + statement + "\r\nDebug.Print \"after\"", child: true);
-        run.Errors.Should().ContainSingle().Which.Should().BeAssignableTo<NotImplementedException>()
-            .Which.Message.Should().Contain("MDI child").And.Contain("#5313");
-        run.Printed.Should().Equal("before");
-    }
-
-    [AvaloniaTheory]
-    [InlineData("   Begin VB.PictureBox Picture1\r\n      Align = 1\r\n   End")]
-    [InlineData("   Begin VB.Menu mnuFile\r\n      Caption = \"File\"\r\n   End")]
-    public void Saved_controls_and_menus_are_refused_before_Initialize(string block)
-    {
-        var run = Run("Load MDIForm1", InitializeMarker, designerLines: block);
-        run.Errors.Should().ContainSingle().Which.Should().BeAssignableTo<NotImplementedException>()
-            .Which.Message.Should().Contain("controls and menus").And.Contain("#5313");
-        run.Printed.Should().BeEmpty();
+        var run = Run("Debug.Print \"before\"\r\n" + statement + "\r\nDebug.Print CStr(Form1.Visible)", child: true);
+        run.Errors.Should().BeEmpty();
+        run.Printed.Should().Equal("before", "child Initialize", "child Load", "True");
     }
 
     [AvaloniaFact]
-    public void Saved_AutoShowChildren_False_is_refused_before_Initialize()
+    public void Saved_AutoShowChildren_False_reads_False()
     {
-        var run = Run("Load MDIForm1", InitializeMarker, designerLines: "   AutoShowChildren = 0");
-        run.Errors.Should().ContainSingle().Which.Should().BeAssignableTo<NotImplementedException>()
-            .Which.Message.Should().Contain("AutoShowChildren").And.Contain("#5313");
-        run.Printed.Should().BeEmpty();
+        // VB6 SP6, native and p-code: oracle PR #7187.
+        var run = Run("Load MDIForm1\r\nDebug.Print CStr(MDIForm1.AutoShowChildren)",
+            designerLines: "   AutoShowChildren = 0");
+        run.Errors.Should().BeEmpty();
+        run.Printed.Should().Equal("False");
     }
 
     [AvaloniaFact]
-    public void Setting_AutoShowChildren_is_refused()
+    public void Setting_AutoShowChildren_reads_back_both_values()
     {
+        // VB6 SP6, native and p-code: oracle PR #7187.
         var run = Run("""
             Load MDIForm1
-            Debug.Print "loaded"
             MDIForm1.AutoShowChildren = False
+            Debug.Print CStr(MDIForm1.AutoShowChildren)
+            MDIForm1.AutoShowChildren = True
+            Debug.Print CStr(MDIForm1.AutoShowChildren)
             """);
-        run.Errors.Should().ContainSingle().Which.Should().BeAssignableTo<NotImplementedException>()
-            .Which.Message.Should().Contain("AutoShowChildren").And.Contain("#5313");
-        run.Printed.Should().Equal("loaded");
+        run.Errors.Should().BeEmpty();
+        run.Printed.Should().Equal("False", "True");
     }
 
     // VB6 SP6, native and p-code: #6590, https://github.com/hexide-io/HexIDE/pull/6626.
@@ -680,11 +670,11 @@ public class MDIFormRuntimeTests
     }
 
     [AvaloniaFact]
-    public void Arrange_keeps_its_existing_refusal()
+    public void Arrange_names_the_remaining_MDI_gap()
     {
         var run = Run("Load MDIForm1\r\nMDIForm1.Arrange 0");
         run.Errors.Should().ContainSingle().Which.Should().BeAssignableTo<NotImplementedException>()
-            .Which.Message.Should().Contain("The Arrange method is not implemented");
+            .Which.Message.Should().Contain("MDIForm.Arrange").And.Contain("#5313");
         run.Printed.Should().BeEmpty();
     }
 
@@ -722,12 +712,6 @@ public class MDIFormRuntimeTests
         windowUnchanged = unchanged;
         return run;
     }
-
-    private const string InitializeMarker = """
-        Private Sub MDIForm_Initialize()
-            Debug.Print "unexpected initialize"
-        End Sub
-        """;
 
     private const string UnloadEvents = """
         Private Sub MDIForm_QueryUnload(Cancel As Integer, UnloadMode As Integer)

@@ -567,3 +567,92 @@ Each body logged `c` and was guarded to six passes. Built with `/make` on vb6.ex
 - a `Step` that raises with a Variant counter.
 
 The Variant row is one probe from one start value.
+
+### For Each over an object with no enumerator, and Exit For in a loop whose For Each raised (2026-12-14, #7006, `/make`, native and p-code, SP6)
+
+**The question.** #7006 found a program that walks a form's controls recursively, calling itself on each control under
+`On Error Resume Next`, so that `For Each` meets a TextBox and a Frame. hexide-res's rows on its own guest gave 438 at
+the `For Each`, one pass of the body with the variable Nothing, then 92 at `Next`, but didn't record the build mode.
+What do native code and p-code do, and for which objects? And the program guards the loop with
+`If x Is Nothing Then Exit For` straight after `For Each`: what does `Exit For` do in a loop whose `For Each` raised?
+
+**The probe.** A form with a TextBox, a Frame holding a CheckBox, and in a second project one of each other intrinsic
+control, a Toolbar and an ImageList. Each object was passed `ByVal o As Object` to a procedure that walked it. The
+body counted its passes and logged `Err`, then cleared it. Rows under `On Error GoTo` logged what the handler saw. Built
+with `/make` on vb6.exe 6.00.9782 with MSVBVM60 6.00.9848, en-GB, as native code and as p-code, and run from `Sub Main`
+with the form shown.
+
+**Which objects.** Native code and p-code logged the same for every row in this table.
+
+| `For Each x In o`, where `o` is | Under `On Error Resume Next` | Under `On Error GoTo` |
+|---|---|---|
+| the form | 3 passes, no error | not run |
+| a TextBox, a Frame, a CheckBox | **one pass**: `Err` 438 in the body, `x` Nothing; then `Next` raises **92**, and the loop ends | **438**, no pass |
+| a Label, CommandButton, PictureBox, ListBox, ComboBox, OptionButton, HScrollBar, Timer, Shape, Line or Image | the same | **438** |
+| a Toolbar or an ImageList (MSCOMCTL.OCX) | the same | **438** |
+| `Screen`, `App`, a `New StdFont` | the same | **438** |
+| `Form1.Controls` | 13 passes, no error | no error |
+| `Toolbar1.Buttons`, with no buttons | no pass, no error | no error |
+
+The TextBox also gave this through a Variant, `ByVal v As Variant` with `x As Variant`, where `x` stayed Empty
+(`VarType` 0), and as `ByVal c As Control` with `x As Control`. The 438's description was "Object doesn't support this
+property or method".
+
+**`Exit For` in that one pass.** P-code:
+
+| Row | The loop | The body's `Err` | After `Exit For` | After `Next` |
+|---|---|---|---|---|
+| X1 | over the TextBox | 438 | **92**: the next line ran | **92** |
+| Y1 | over a `Dim a() As Long` never ReDimmed, `v` a Variant | 92 | **92** | **92** |
+| Y2 | over an `Object` holding Nothing, written over several lines | 424 | **92** | **92** |
+| Y3 | over `F()`, a Function that raises 5 | 5 | **92** | **92** |
+
+So in p-code `Exit For` doesn't leave a loop whose `For Each` raised. It raises 92 itself, `Resume Next` goes on to the
+statement after it, and the rest of the body runs before `Next` raises 92 again. The corpus's guard therefore doesn't
+skip the body: with `If x Is Nothing Then Exit For`, the next statement ran (row E11, p-code).
+
+**Native code didn't finish these rows.** The Y1 project and the guard row E11 ran for 120 seconds without returning
+and were killed. In X1, native code's `Exit For` left the loop and skipped the statement after `Next` as well, logging
+neither the line after `Exit For` nor the one after `Next`. Nothing native here is a row to match.
+
+| Row | P-code | Native code |
+|---|---|---|
+| X2: `GoTo` out of the one pass | leaves, and `Err` is 0 at the label | the same |
+| X3: the same `For Each` run a second time | 438 in the body, 92 at `Next`, both times | the same |
+
+**The recursive walk, p-code only.** `Nested(o)` walked `o`, guarding with `If x Is Nothing Then Exit For`, then
+appended `x.Name` and `Err` to a log, cleared `Err` and called `Nested x`. From the form it logged
+`Frame1(Err=0) Check1(Err=92) Text1(Err=92)`. So the walk reached every control, and each call into a control
+returned with `Err` 92 from its own `Next`: `End Sub` didn't clear it under `On Error Resume Next`. Native code never
+reached this row, having stopped in E11.
+
+**That walk recursed until VB6 ran out of stack.** The guard's `Exit For` raised 92 and didn't leave the loop, so the
+body went on to `Nested x` with `x` Nothing. That call's `For Each` over Nothing ran its body once (Y2), and called
+`Nested` with Nothing again. A second run, the same walk counting its depth, logged (p-code):
+
+| | |
+|---|---|
+| calls to `Nested` | 9,574 |
+| the deepest | 3,192 |
+| `Err` 28, "Out of stack space", right after a call | **3 times**, first at depth 3,192 |
+| time | 0.55 seconds |
+| visits, and `Err` at the end | as above; 92 |
+
+So each of the three controls started a chain that ended in 28 at the call, which `Resume Next` stepped over, and the
+chain then unwound through each frame's `Next`. The depth is what this procedure's frames fit in VB6's stack, not a
+count VB6 enforces. Native code didn't return within 120 seconds.
+
+**In HexIDE** the same walk ends the same way by error, at another depth. HexIDE raises a trappable 28 at its own cap,
+`BasicInterpreter.MaxCallDepth` (5,000 frames), or sooner if the host's stack runs short. `Resume Next` steps over it
+as above, and the visits and the final 92 are the same. The cap is a recorded divergence in `interpreter-gaps.md`
+(#3250).
+
+**What it shows:**
+- **Every single control measured, intrinsic or OCX, and `Screen`, `App` and a StdFont, raise 438 at `For Each`.**
+  A form and a collection walk.
+- **Under `Resume Next` the body runs once with the variable Nothing or Empty, and `Next` raises 92,** as for the
+  other failed `For Each` forms above. This agrees with hexide-res's rows, now in both builds.
+- **In p-code `Exit For` raises 92 in such a loop, and doesn't leave it,** whatever made the `For Each` fail.
+
+**Not measured:** a UserControl, a class or form with its own `NewEnum`, and an `Exit For` inside a loop nested in the
+one pass.

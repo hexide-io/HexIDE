@@ -37,7 +37,7 @@ public class PrePass : VB6BaseVisitor<object?>
 
     /// <summary>True for a class or a form: an object module, where VB6 refuses some Public members outright.</summary>
     public bool ObjectModule { get; init; }
-    /// <summary>True for a UserControl the program hosts. Its Enum still refuses a project value: no row measured one (#6510).</summary>
+    /// <summary>True for a UserControl the program hosts. #6510 kept the refusals for project values until #7130 measured its own Private Consts.</summary>
     internal bool HostedControl { get; init; }
 
     public VbaBitness VbaBitness { get; init; }
@@ -66,27 +66,49 @@ public class PrePass : VB6BaseVisitor<object?>
         new(StringComparer.OrdinalIgnoreCase);
     private readonly Dictionary<string, VB6Parser.EnumerationStmtContext> enumStatements = new(StringComparer.OrdinalIgnoreCase);
 
-    internal IEnumerable<string> EnumMemberNames(string enumName)
+    // #7130, oracle PR #7174: ordinary bracketed Enum members also answer to the name inside the brackets.
+    // Names that need brackets, such as [Ver1.5] (#5833), keep their spelling.
+    internal static string EnumMemberName(string name)
+    {
+        if (name.Length < 3 || name[0] != '[' || name[^1] != ']' || !char.IsLetter(name[1]))
+            return name;
+        foreach (var character in name.AsSpan(2, name.Length - 3))
+            if (!char.IsLetterOrDigit(character) && character != '_')
+                return name;
+        return name[1..^1];
+    }
+
+    internal string ResolveEnumMemberName(string name)
+    {
+        var member = EnumMemberName(name);
+        return member != name && moduleNames.TryGetValue(member, out var entry) && entry.Enums is not null ? member : name;
+    }
+
+    internal IEnumerable<string> EnumMemberNames(string enumName) => EnumMemberSpellings(enumName).Select(EnumMemberName);
+
+    internal IEnumerable<string> EnumMemberSpellings(string enumName)
     {
         foreach (var member in enumStatements[enumName].enumerationStmt_Constant())
-            yield return member.ambiguousIdentifier().GetText();
+            yield return member.ambiguousIdentifier().CachedText();
     }
 
     internal bool HasPendingEnumMember(string name, bool publicOnly = false) => DeferredEnums.Any(p =>
         (!publicOnly || !PrivateEnums.Contains(p.Key)) && p.Value.Statement.enumerationStmt_Constant().Skip(p.Value.First)
-            .Any(m => m.ambiguousIdentifier().GetText().Equals(name, StringComparison.OrdinalIgnoreCase)));
+            .Any(m => EnumMemberName(m.ambiguousIdentifier().CachedText()).Equals(name, StringComparison.OrdinalIgnoreCase)));
 
     internal void DeferEnum(string enumName, string memberName)
     {
         var statement = enumStatements[enumName];
         var members = statement.enumerationStmt_Constant();
-        var first = Array.FindIndex(members, m => m.ambiguousIdentifier().GetText().Equals(memberName, StringComparison.OrdinalIgnoreCase));
+        memberName = EnumMemberName(memberName);
+        var first = Array.FindIndex(members, m => EnumMemberName(m.ambiguousIdentifier().CachedText())
+            .Equals(memberName, StringComparison.OrdinalIgnoreCase));
         if (DeferredEnums.TryGetValue(enumName, out var earlier) && earlier.First <= first)
             return;
         DeferredEnums[enumName] = (statement, first);
         for (var i = first; i < members.Length; i++)
         {
-            var name = members[i].ambiguousIdentifier().GetText();
+            var name = EnumMemberName(members[i].ambiguousIdentifier().CachedText());
             Enums[enumName].Remove(name);
             var location = state.Alloc(default(Vb6Value));
             state.MarkConstant(location);
@@ -616,6 +638,7 @@ public class PrePass : VB6BaseVisitor<object?>
         // "Constant expression required". Values naming project Consts complete that forward walk with
         // the module's declarations, in the same source order. A class's or a form's complete once, at the program's start,
         // because VB6 reads them as constants of the project before any instance exists (#6510).
+        // #7130 uses the same startup walk to fill the hosted control's shared Enum slots before its events can run.
         var enumName = context.ambiguousIdentifier().GetText();
         DeclareModuleTypeName(enumName);
         var members = new Dictionary<string, long>(StringComparer.OrdinalIgnoreCase);
@@ -625,21 +648,22 @@ public class PrePass : VB6BaseVisitor<object?>
         long next = 0;
         foreach (var c in context.enumerationStmt_Constant())
         {
-            var constName = c.ambiguousIdentifier().GetText();
+            var spelling = c.ambiguousIdentifier().CachedText();
+            var constName = EnumMemberName(spelling);
             DeclareModuleName(constName, inEnum: enumName);
             long value = 0;
             if (firstDeferred is null)
             {
                 if (c.valueStmt() is { } vs)
                 {
-                    foldingMember = constName;
+                    foldingMember = spelling;
                     if (!TryFoldEnumValue(vs, enumName, members, out value))
                     {
-                        if (!HostedControl && NamesProjectConstant(vs, enumName))
+                        if (HostedControl ? NamesControlConsts(vs) : NamesProjectConstant(vs, enumName))
                             firstDeferred = memberIndex;
                         else
                             throw new VBCompileErrorException(
-                                $"Constant expression required (Enum {enumName}, member '{constName}': '{vs.GetText().Trim()}')");
+                                $"Constant expression required (Enum {enumName}, member '{spelling}': '{vs.GetText().Trim()}')");
                     }
                     next = value + 1;
                 }
@@ -681,6 +705,15 @@ public class PrePass : VB6BaseVisitor<object?>
             PrivateEnums.Add(enumName);
         return default;
     }
+
+    // #7130 covers a control's own Private Consts, bare or combined with Or. The declaration walk checks source order.
+    private bool NamesControlConsts(VB6Parser.ValueStmtContext expression, int depth = 0) => depth <= 500 && (expression switch
+    {
+        VB6Parser.VsICSContext read => ModuleConsts.TryGetValue(read.GetText(), out var constant) && !constant.Public,
+        VB6Parser.VsOrContext either => NamesControlConsts(either.valueStmt(0), depth + 1)
+            && NamesControlConsts(either.valueStmt(1), depth + 1),
+        _ => false,
+    });
 
     private bool NamesProjectConstant(Antlr4.Runtime.Tree.IParseTree node, string enumName, int depth = 0)
     {
@@ -842,9 +875,10 @@ public class PrePass : VB6BaseVisitor<object?>
         {
             // Bare: this enum's earlier members first, then any earlier enum's members. Both are measured
             // legal; a name declared by two enums is ambiguous in VB6 and is left for the collision work.
-            if (soFar.TryGetValue(text, out folded)) { result = folded; return true; }
+            var name = EnumMemberName(text);
+            if (soFar.TryGetValue(name, out folded)) { result = folded; return true; }
             foreach (var (_, members) in Enums)
-                if (members.TryGetValue(text, out folded)) { result = folded; return true; }
+                if (members.TryGetValue(name, out folded)) { result = folded; return true; }
             return TryLibraryName(text, enumName, out result);
         }
 
@@ -854,7 +888,7 @@ public class PrePass : VB6BaseVisitor<object?>
         var table = string.Equals(qualifier, enumName, StringComparison.OrdinalIgnoreCase)
             ? soFar
             : Enums.TryGetValue(qualifier, out var t) ? t : null;
-        if (table is not null && table.TryGetValue(member, out folded)) { result = folded; return true; }
+        if (table is not null && table.TryGetValue(EnumMemberName(member), out folded)) { result = folded; return true; }
         return TryLibraryName(text, enumName, out result);
     }
 

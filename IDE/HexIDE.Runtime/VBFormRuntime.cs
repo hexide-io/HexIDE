@@ -15,7 +15,7 @@ using HexIDE.Runtime.Interpreter;
 
 namespace HexIDE.Runtime;
 
-public class VBFormRuntime : Window, IModuleExecutionRoot, IFormView
+public class VBFormRuntime : Window, IModuleExecutionRoot, IRuntimeFormView
 {
 
     private VBWindowContext windowContext;
@@ -26,6 +26,15 @@ public class VBFormRuntime : Window, IModuleExecutionRoot, IFormView
 
     // Kept beyond window focus: inactive and hidden forms answer their last control (#2437, measured).
     internal Control? ActiveControl { get; private set; }
+
+    Control? IRuntimeFormView.ActiveControl => ActiveControl;
+    void IRuntimeFormView.ControlFocused(Control control) => ControlFocused(control);
+    void IRuntimeFormView.BlurControl() => BlurControl();
+    void IRuntimeFormView.RestoreControlFocus() => RestoreControlFocus();
+    IDisposable IRuntimeFormView.ResizeOnce() => ResizeOnce();
+    Window IRuntimeFormView.NativeWindow => this;
+    void IRuntimeFormView.ShowModalForm(Window? owner) => ShowModalForm(owner);
+    void IRuntimeFormView.ClearModalOwner() => ClearModalOwner();
 
     // The control whose VB GotFocus was raised, independent of native focus arriving around activation (#3932).
     private Control? focusedControl;
@@ -63,6 +72,8 @@ public class VBFormRuntime : Window, IModuleExecutionRoot, IFormView
         {
             if (ReferenceEquals(element, window))
                 return found;
+            if (element is IRuntimeFormView)
+                return null;
             if (found is null && element is Control control && FormControls.TryOf(control, out _))
                 found = control;
         }
@@ -90,11 +101,14 @@ public class VBFormRuntime : Window, IModuleExecutionRoot, IFormView
             if (heldBy is not null)
                 heldBy.ActivateForm();
             else
-                windowContext.Program?.Activated(windowContext);
+                windowContext.Program?.Activated(windowContext, posted: postingActivation);
         };
     }
 
     private IFormView? heldBy;
+
+    // While ShowForMdiChild shows the window: Windows activates it inside Show, and that Activate waits too.
+    private bool postingActivation;
 
     public IFormView? HeldBy
     {
@@ -155,10 +169,12 @@ public class VBFormRuntime : Window, IModuleExecutionRoot, IFormView
             if (WindowState == WindowState.Minimized)
                 return (default, WindowState.Minimized);
             // A native size report can round the assigned size without changing the VB dimensions (#5512).
-            var size = sized || double.IsNaN(Width) || double.IsNaN(Height)
-                ? new Size(FormFrame.WindowSize(this, vertical: false, ClientSize.Width),
-                    FormFrame.WindowSize(this, vertical: true, ClientSize.Height))
-                : new Size(Width, Height);
+            var useClientSize = sized || double.IsNaN(Width) || double.IsNaN(Height);
+            var size = useClientSize ? ClientSize : new Size(Width, Height);
+            // At 150% the window system can already have truncated the other axis. Use the same dimensions
+            // for the setter and its later native report, so that truncation cannot raise a second Resize (#5313, #7155).
+            size = new Size(FormFrame.WindowSize(this, vertical: false, size.Width),
+                FormFrame.WindowSize(this, vertical: true, size.Height));
             return (new Size(Math.Round(size.Width * RenderScaling), Math.Round(size.Height * RenderScaling)), WindowState);
         }
     }
@@ -254,7 +270,11 @@ public class VBFormRuntime : Window, IModuleExecutionRoot, IFormView
 
     public void ShowForm() => ShowForm(null);
 
-    internal void ShowModalForm(VBFormRuntime? owner)
+    // A child brings its hidden parent back without another parent Activate after the first Show. The first Activate
+    // waits for the running handler even inside the parent's own Load, as the child's does (oracle PR #7187, qj and qk).
+    internal void ShowForMdiChild() => ShowForm(null, activate: !positioned, postActivation: true);
+
+    internal void ShowModalForm(Window? owner)
     {
         ShowInTaskbar = false;
         // Ownership for promotion over an owned descendant is unmeasured; keep that form unowned, not a native cycle.
@@ -270,7 +290,7 @@ public class VBFormRuntime : Window, IModuleExecutionRoot, IFormView
 
     internal void ClearModalOwner() => Owner = null;
 
-    private void ShowForm(VBFormRuntime? owner)
+    private void ShowForm(Window? owner, bool activate = true, bool postActivation = false)
     {
         if (!positioned && CenterOnShow)
         {
@@ -278,23 +298,31 @@ public class VBFormRuntime : Window, IModuleExecutionRoot, IFormView
             WindowStartupLocation = WindowStartupLocation.Manual;
         }
         positioned = true;
-        ShowActivated = IsEnabled;
+        ShowActivated = activate && IsEnabled;
         var wasShown = IsVisible;
-        if (owner is null)
-            Show();
-        else
+        postingActivation = postActivation;
+        try
         {
-            // Show(owner) leaves an already visible window alone; VB6 also allows modeless-to-modal Show (#822).
-            Owner = owner;
-            Show(owner);
+            if (owner is null)
+                Show();
+            else
+            {
+                // Show(owner) leaves an already visible window alone; VB6 also allows modeless-to-modal Show (#822).
+                Owner = owner;
+                Show(owner);
+            }
+        }
+        finally
+        {
+            postingActivation = false;
         }
         // The last visible form hidden and re-shown keeps its VB focus, without another GotFocus (#3936).
-        if (ReferenceEquals(windowContext.Program?.ActiveForm, windowContext.FormInstance))
+        if (activate && ReferenceEquals(windowContext.Program?.ActiveForm, windowContext.FormInstance))
             ActiveControl?.Focus();
         // Own a new window's activation before the next statement, even when the platform callback waits (#4744,
         // Sub Main). Activated posts the events (#994), except Me.Show inside Load's measured exception (#2436).
-        if ((windowContext.Loading || !wasShown) && IsEnabled && heldBy is null)
-            windowContext.Program?.Activated(windowContext);
+        if (activate && (windowContext.Loading || !wasShown) && IsEnabled && heldBy is null)
+            windowContext.Program?.Activated(windowContext, posted: postActivation);
         MessageBoxFormHold.RefreshNative(this);
     }
 
@@ -302,7 +330,7 @@ public class VBFormRuntime : Window, IModuleExecutionRoot, IFormView
     {
         // VB6 hides only the requested form (#3936); Avalonia hides owned children too.
         foreach (var child in OwnedWindows)
-            if (child is VBFormRuntime form)
+            if (child is IRuntimeFormView form)
                 form.ClearModalOwner();
         ClearModalOwner();
     }

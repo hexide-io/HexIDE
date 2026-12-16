@@ -98,6 +98,10 @@ public partial class MainView : UserControl
         LayoutUpdated += (_, _) => TryFocusDockable();
         // The presenter is created before Opening; keep its source live while the handler fills it.
         ((MenuFlyout)AddProjectButton.Flyout!).ItemsSource = _projectItems;
+        // The automation pipe's section (#6844), in every build, hidden unless the launch opted in with --automation.
+        var pipe = new HexIDE.Automation.AutomationPipeSection(HexIDE.Automation.Pipe.AutomationLaunch.Current);
+        DockPanel.SetDock(pipe, Avalonia.Controls.Dock.Right);
+        StatusBarPanel.Children.Insert(2, pipe);
 #if DEBUG
         // The automation server's section (#2451), left of Ln/Col. Added here rather than in the markup so that it compiles
         // out with the server, and a distributed build carries no hidden section.

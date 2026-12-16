@@ -4,6 +4,74 @@ namespace HexIDE.Runtime.Tests;
 
 public class ParameterizedDefaultMemberTests : BaseVBTestFixture
 {
+    // #4906 round 3: measured with VB6 SP6, native and p-code, on 2026-12-14.
+    [Theory]
+    [InlineData("New StdFont", "Object", "x = o(1)", 0, "MS Sans Serif")]
+    [InlineData("New StdFont", "Object", "o(1) = 5", 451)]
+    [InlineData("New StdFont", "Variant", "x = o(1)", 0, "MS Sans Serif")]
+    [InlineData("New StdFont", "Variant", "o(1) = 5", 450)]
+    [InlineData("App", "Object", "x = o(1)", 438)]
+    [InlineData("App", "Object", "o(1) = 5", 438)]
+    [InlineData("App", "Variant", "x = o(1)", 438)]
+    [InlineData("App", "Variant", "o(1) = 5", 438)]
+    [InlineData("Screen", "Object", "x = o(1)", 438)]
+    [InlineData("Screen", "Object", "o(1) = 5", 438)]
+    [InlineData("Screen", "Variant", "x = o(1)", 438)]
+    [InlineData("Screen", "Variant", "o(1) = 5", 438)]
+    [InlineData("Err", "Object", "x = o(1)", 451)]
+    [InlineData("Err", "Object", "o(1) = 5", 451)]
+    [InlineData("Err", "Variant", "x = o(1)", 451)]
+    [InlineData("Err", "Variant", "o(1) = 5", 451)]
+    [InlineData("Clipboard", "Object", "x = o(1)", 438)]
+    [InlineData("Clipboard", "Object", "o(1) = 5", 438)]
+    [InlineData("Clipboard", "Variant", "x = o(1)", 438)]
+    [InlineData("Clipboard", "Variant", "o(1) = 5", 438)]
+    public async Task Arguments_on_a_late_bound_built_in_object(
+        string source, string binding, string statement, int error, string? result = null)
+    {
+        await RunIndexedBuiltIn($"Dim o As {binding}\nSet o = {source}", statement);
+        AssertDebugLog(result is null ? [new Vb6Value((long)error)] : [new Vb6Value((long)error), new Vb6Value(result)]);
+    }
+
+    [Theory]
+    [InlineData("Dim f As New StdFont", "x = f(1)", 0, "MS Sans Serif")]
+    [InlineData("Dim f As New StdFont", "f(1) = 5", 451)]
+    [InlineData("", "x = App(1)", 438)]
+    public async Task Arguments_on_an_early_bound_built_in_object(string setup, string statement, int error, string? result = null)
+    {
+        await RunIndexedBuiltIn(setup, statement);
+        AssertDebugLog(result is null ? [new Vb6Value((long)error)] : [new Vb6Value((long)error), new Vb6Value(result)]);
+    }
+
+    [Theory]
+    [InlineData("Object", "x = o(1)", 0)]
+    [InlineData("Object", "o(1) = 5", 451)]
+    [InlineData("Variant", "x = o(1)", 0)]
+    [InlineData("Variant", "o(1) = 5", 438)]
+    public async Task Collection_keeps_its_existing_indexed_dispatch(string binding, string statement, int error)
+    {
+        await RunIndexedBuiltIn($"Dim c As New Collection, o As {binding}\nc.Add 5\nSet o = c", statement);
+        AssertDebugLog(error == 0 ? [new Vb6Value(0L), new Vb6Value(5)] : [new Vb6Value((long)error)]);
+    }
+
+    [Theory]
+    [InlineData("x = o(1)")]
+    [InlineData("o(1) = 5")]
+    public async Task Arguments_on_an_unmeasured_built_in_name_its_type(string statement)
+    {
+        var run = () => RunIndexedBuiltIn("Dim o As Object\nSet o = New PropertyBag", statement);
+        (await run.Should().ThrowAsync<NotImplementedException>()).WithMessage("*PropertyBag*#4906*");
+    }
+
+    private Task RunIndexedBuiltIn(string setup, string statement) => Run($"""
+        Dim x As Variant
+        {setup}
+        On Error Resume Next
+        {statement}
+        Debug.Print Err.Number
+        If Err.Number = 0 Then Debug.Print x
+        """);
+
     // vb6.exe SP6, native and p-code: #4606's supervisor comment (2026-11-18), and
     // docs/vb6-fidelity-oracle/with-new-default-instances-and-set-through-members.md (Bag/Self).
     private const string Bag = """

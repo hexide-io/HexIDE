@@ -40,9 +40,9 @@
         <Compile Include="..\HexIDE.Integration.Tests\RepoTree.cs" Link="Infrastructure\RepoTree.cs" />
         <Compile Include="..\HexIDE.Integration.Tests\HeadlessDispatcherStackTests.cs" Link="Infrastructure\HeadlessDispatcherStackTests.cs" />
         <Compile Include="..\HexIDE.Tests\Infrastructure\TestThreadStack.cs" Link="Infrastructure\TestThreadStack.cs" />
+        <Compile Include="..\HexIDE.Tests\Infrastructure\TestHostAddressSpace.cs" Link="Infrastructure\TestHostAddressSpace.cs" />
         <Compile Include="..\HexIDE.Integration.Tests\WindowTestFixture.cs" Link="Infrastructure\WindowTestFixture.cs" />
         <Compile Include="..\HexIDE.Integration.Tests\WindowLifetime.cs" Link="Infrastructure\WindowLifetime.cs" />
-        <Compile Include="..\HexIDE.Integration.Tests\Controls\ListBoxSelectionRenderTests.cs" Link="Controls\ListBoxSelectionRenderTests.cs" />
         <Compile Include="..\HexIDE.Integration.Tests\Views\ContainerRuntimeHarness.cs" Link="Views\ContainerRuntimeHarness.cs" />
         <Compile Include="..\HexIDE.Integration.Tests\Views\TabStripForm.cs" Link="Views\TabStripForm.cs" />
         <Compile Include="..\HexIDE.Runtime.Tests\NestedPictureBoxForm.cs" Link="Views\NestedPictureBoxForm.cs" />

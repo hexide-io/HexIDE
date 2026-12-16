@@ -8,6 +8,7 @@ using HexIDE.Forms.ViewModels.Options;
 using HexIDE.Forms.Views;
 using HexIDE.Forms.Views.Options;
 using HexIDE.IDE;
+using HexIDE.Printing;
 using HexIDE.Tools;
 using HexIDE.Tools.ObjectBrowser;
 using HexIDE.Tools.LanguageServers;
@@ -93,6 +94,8 @@ public class ViewLocator : IDataTemplate
         Register<ProjectPropertiesViewModel, ProjectPropertiesView>();
         Register<ReferencesViewModel, ReferencesView>();
         Register<MakeProjectGroupViewModel, MakeProjectGroupView>();
+        Register<PrintScopeViewModel, PrintScopeView>();
+        Register<PrintSetupViewModel, PrintSetupView>();
         Register<ComponentsViewModel, ComponentsView>();
     }
 

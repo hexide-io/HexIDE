@@ -17,6 +17,9 @@ internal static class ControlObjectType
 
     internal static bool IsIntrinsic(string name) => IntrinsicClasses.Contains(name);
 
+    internal static bool IsBuiltInControl(Avalonia.Controls.Control control) =>
+        IsIntrinsic(VB6BuiltIns.ControlTypeName(control)) || Of(control) is not null || control is VBMSFlexGrid or VBSlider;
+
     internal static string? Of(object? value)
     {
         if (value is VBProgressBar bar) return bar.Library.TypeName("ProgressBar");

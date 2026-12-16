@@ -1,6 +1,7 @@
 <UserControl xmlns="https://github.com/avaloniaui"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
              xmlns:vm="clr-namespace:HexIDE.Forms.ViewModels.Options"
+             xmlns:automation="clr-namespace:HexIDE.Automation"
              x:DataType="vm:ServerChatToolsPageViewModel"
              x:Class="HexIDE.Forms.Views.Options.ServerChatToolsPageView">
     <StackPanel Spacing="12">
@@ -14,7 +15,7 @@
                         <TextBlock Text="{CompiledBinding Name}" FontWeight="Bold" />
                         <TextBlock Text="{CompiledBinding FromAddin}" Opacity="0.75"
                                    IsVisible="{CompiledBinding FromAddin, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
-                        <ComboBox ItemsSource="{CompiledBinding Choices}" SelectedItem="{CompiledBinding Selected}"
+                        <ComboBox automation:AutomationGuard.IsSecurityGrant="True" ItemsSource="{CompiledBinding Choices}" SelectedItem="{CompiledBinding Selected}"
                                   AutomationProperties.Name="{CompiledBinding ChoiceName}" MinWidth="280"
                                   HorizontalAlignment="Left">
                             <ComboBox.ItemTemplate>

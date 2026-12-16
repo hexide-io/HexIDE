@@ -8,9 +8,11 @@ using Avalonia.Automation.Provider;
 using Avalonia.Controls;
 using Avalonia.Controls.Presenters;
 using Avalonia.Controls.Primitives;
+using Avalonia.Controls.Primitives.PopupPositioning;
 using Avalonia.Data;
 using Avalonia.Diagnostics;
 using Avalonia.Input;
+using Avalonia.Interactivity;
 using Avalonia.LogicalTree;
 using Avalonia.VisualTree;
 using AvaloniaEdit;
@@ -42,7 +44,7 @@ namespace HexIDE.Automation;
 /// automation label. Paths emitted by <see cref="Dump"/>/<see cref="Inspect"/> round-trip through
 /// <see cref="Resolve"/>.
 /// </summary>
-public static class UiAutomationDriver
+public static partial class UiAutomationDriver
 {
     // ── discovery ─────────────────────────────────────────────────────────────────────────────────
 
@@ -712,6 +714,10 @@ public static class UiAutomationDriver
                                : " Make it show first; invoke_command and set_property act on "
                              + "its view model and still work"));
 
+        // A security prompt's answer and a grant's widening are the person's, whichever verb is asked (#6996).
+        if (SecurityRefusal(control, norm, value) is { } security)
+            return Err(security);
+
         if (norm is not ("invokecommand" or "setproperty")
             && Verbs.FirstOrDefault(v => Normalise(v) == norm) is { } disabledVerb
             && DisabledInteractionRefusal(control, disabledVerb) is { } disabled)
@@ -834,8 +840,15 @@ public static class UiAutomationDriver
                         Safe(() => control.Focus(), false);
                         // Avalonia ignores Open on an already-open shared menu, even for a different owner.
                         if (contextMenu.IsOpen) contextMenu.Close();
-                        contextMenu.Open(control);
-                        return PopupVerified(() => IsOpenOn(contextMenu, control), true, "context menu", LabelOf(control, peer));
+                        var atCentre = !contextMenu.IsOpen && contextMenu.Placement == PlacementMode.Pointer;
+                        if (atCentre)
+                            OpenContextMenuAtCentre(contextMenu, control);
+                        else
+                            contextMenu.Open(control);
+                        var opened = PopupVerified(() => IsOpenOn(contextMenu, control), true, "context menu", LabelOf(control, peer));
+                        return atCentre && opened.Success
+                            ? opened with { Detail = opened.Detail + " at its centre, where a right-click there would open it" }
+                            : opened;
                     }
                     if (FlyoutsOf(control).FirstOrDefault() is { } flyout)
                     {
@@ -1322,6 +1335,43 @@ public static class UiAutomationDriver
                 Err($"'{label}' was not collapsed: it is still expanded"),
             _ => Ok($"{verb} '{label}'"),
         };
+    }
+
+    private static void OpenContextMenuAtCentre(ContextMenu menu, Control owner)
+    {
+        var centre = new Rect(owner.Bounds.Width / 2, owner.Bounds.Height / 2, 1, 1);
+        // Use the pointer placement's anchor and gravity without changing the menu's own values or bindings (#6924).
+        var overrides = new List<IDisposable?>();
+        try
+        {
+            const BindingPriority priority = BindingPriority.Animation;
+            overrides.Add(menu.SetValue(ContextMenu.PlacementTargetProperty, owner, priority));
+            overrides.Add(menu.SetValue(ContextMenu.PlacementRectProperty, centre, priority));
+            overrides.Add(menu.SetValue(ContextMenu.PlacementAnchorProperty, PopupAnchor.TopLeft, priority));
+            overrides.Add(menu.SetValue(ContextMenu.PlacementGravityProperty, PopupGravity.BottomRight, priority));
+            overrides.Add(menu.SetValue(ContextMenu.PlacementProperty, PlacementMode.AnchorAndGravity, priority));
+            menu.AddHandler(ContextMenu.ClosedEvent, OnClosed, handledEventsToo: true);
+            menu.Open(owner);
+        }
+        catch
+        {
+            RestorePlacement();
+            throw;
+        }
+
+        void OnClosed(object? sender, RoutedEventArgs args)
+        {
+            if (args.Source == menu)
+                RestorePlacement();
+        }
+
+        void RestorePlacement()
+        {
+            menu.RemoveHandler(ContextMenu.ClosedEvent, OnClosed);
+            foreach (var placement in overrides)
+                placement?.Dispose();
+            overrides.Clear();
+        }
     }
 
     /// <summary>
@@ -3756,6 +3806,8 @@ public static class UiAutomationDriver
         {
             if (Shows(control) is not true and var shows)
                 return new InteractOutcome(false, TypedMechanism, null, NotShowingRefusal(control, "type_text", shows));
+            if (KeySecurityRefusal(control) is { } security)
+                return new InteractOutcome(false, TypedMechanism, null, security);
             if (FindTextSurface(control) is not { } surface)
                 return new InteractOutcome(false, TypedMechanism, null,
                     NoTextSurface(control, keyboard: false));
@@ -4262,6 +4314,8 @@ public static class UiAutomationDriver
         var mechanism = "keyboard"; // No input path has been used yet.
         try
         {
+            if (KeySecurityRefusal(control) is { } security)
+                return new InteractOutcome(false, mechanism, null, security);
             // A chord written as one key, as a person writes it, was refused as an unknown key, which sent the caller to the
             // key names when 'H' was never the problem (#2189). Read it as the key and its modifiers, and say so.
             var asWritten = key.Trim();
@@ -6256,10 +6310,16 @@ public static class UiAutomationDriver
 
     // Avalonia's public query also returns resource/template expressions. The concrete types are internal;
     // pin the two data-binding types, leaving resources and TemplateBinding as stable labels (#3028).
-    private static bool HasDataBoundText(Control control) =>
-        control is TextBlock
-        && Avalonia.Data.BindingOperations.GetBindingExpressionBase(control, TextBlock.TextProperty)?.GetType().FullName
-            is "Avalonia.Data.Core.BindingExpression" or "Avalonia.Data.Core.MultiBindingExpression";
+    // Avalonia 12.2.1 adds TypedBindingExpression for eligible compiled bindings (#7087).
+    private static bool HasDataBoundText(Control control)
+    {
+        if (control is not TextBlock) return false;
+
+        var expressionType = Avalonia.Data.BindingOperations.GetBindingExpressionBase(control, TextBlock.TextProperty)?.GetType();
+        return (expressionType is { IsGenericType: true } ? expressionType.GetGenericTypeDefinition() : expressionType)?.FullName
+            is "Avalonia.Data.Core.BindingExpression" or "Avalonia.Data.Core.MultiBindingExpression"
+                or "Avalonia.Data.Core.TypedBindingExpression`2";
+    }
 
     private readonly record struct NodeClass(
         AutomationPeer? Peer, string[] Providers, string Type, string? Name, string? AutoId, bool Focusable, bool Structural);

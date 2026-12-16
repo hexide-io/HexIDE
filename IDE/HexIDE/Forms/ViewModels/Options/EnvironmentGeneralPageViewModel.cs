@@ -18,6 +18,7 @@ public partial class EnvironmentGeneralPageViewModel : ObservableObject, IOption
     public string Title => "General";
 
     [ObservableProperty] private bool _promptForProjectOnStartup;
+    [ObservableProperty] [property: SecurityGrant(true)] private bool _startAutomation;
     [ObservableProperty] private bool _rDCoreWin64OnlySetOnWindows;
     [ObservableProperty] private bool _reloadFilesChangedOutsideIde;
 
@@ -47,6 +48,7 @@ public partial class EnvironmentGeneralPageViewModel : ObservableObject, IOption
     {
         RDCoreWin64OnlySetOnWindows = _settings.RDCoreWin64OnlySetOnWindows;
         PromptForProjectOnStartup = _settings.PromptForProjectOnStartup;
+        StartAutomation = _settings.StartAutomation;
         ReloadFilesChangedOutsideIde = _settings.ReloadFilesChangedOutsideIde;
         ErrorTrapping = _settings.ErrorTrapping;
     }
@@ -55,6 +57,7 @@ public partial class EnvironmentGeneralPageViewModel : ObservableObject, IOption
     {
         _settings.RDCoreWin64OnlySetOnWindows = RDCoreWin64OnlySetOnWindows;
         _settings.PromptForProjectOnStartup = PromptForProjectOnStartup;
+        _settings.StartAutomation = StartAutomation;
         _settings.ReloadFilesChangedOutsideIde = ReloadFilesChangedOutsideIde;
         _settings.ErrorTrapping = ErrorTrapping;
     }
@@ -63,6 +66,7 @@ public partial class EnvironmentGeneralPageViewModel : ObservableObject, IOption
     {
         RDCoreWin64OnlySetOnWindows = SettingsDefaults.RDCoreWin64OnlySetOnWindows;
         PromptForProjectOnStartup = SettingsDefaults.PromptForProjectOnStartup;
+        StartAutomation = SettingsDefaults.StartAutomation;
         ReloadFilesChangedOutsideIde = SettingsDefaults.ReloadFilesChangedOutsideIde;
         ErrorTrapping = SettingsDefaults.ErrorTrapping;
     }

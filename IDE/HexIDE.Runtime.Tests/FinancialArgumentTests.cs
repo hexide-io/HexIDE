@@ -66,7 +66,7 @@ public class FinancialArgumentTests : BaseVBTestFixture
         using var locale = VbLocale.Use(System.Globalization.CultureInfo.GetCultureInfo("en-GB"));
         string declaration = setup == "missing" ? "" : "Dim x As Variant";
         string header = setup == "missing" ? "Sub Check(Optional x As Variant)" : "Sub Check()";
-        // Empty converts to a zero IRR guess; that numerical domain remains unmeasured.
+        // Empty converts to a zero IRR guess; the fitted model still misses the #4883 results.
         bool zeroGuess = expression == "IRR(a, x)" && setup == "";
         var run = () => Run($"""
             {header}

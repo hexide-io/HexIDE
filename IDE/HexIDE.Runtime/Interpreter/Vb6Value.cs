@@ -496,6 +496,7 @@ public class VBArray
 
     internal string? DeclaredClass { get; set; }
     internal string? DeclaredEnum { get; set; }
+    internal UdtTypeDef? ElementRecordType { get; set; }
     internal int? FixedStringWidth { get; set; }
 
     internal AutoNew? AutoNew { get; set; }
@@ -527,6 +528,8 @@ public class VBArray
     /// </summary>
     public int LockCount { get; set; }
 
+    internal int ByRefLockCount { get; set; }
+
     public bool IsLocked => LockCount > 0;
 
     /// <summary>
@@ -544,6 +547,7 @@ public class VBArray
         FixedStringWidth = FixedStringWidth,
         DeclaredClass = DeclaredClass,
         DeclaredEnum = DeclaredEnum,
+        ElementRecordType = ElementRecordType,
         array = aliases is null ? CopyLevel(array, copyElement) : CopyAliases(copyElement),
     };
 
@@ -572,6 +576,7 @@ public class VBArray
         result.FixedStringWidth = FixedStringWidth;
         result.DeclaredClass = DeclaredClass;
         result.DeclaredEnum = DeclaredEnum;
+        result.ElementRecordType = ElementRecordType;
         result.AutoNew = AutoNew;
         return result;
     }

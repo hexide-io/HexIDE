@@ -49,6 +49,7 @@ public sealed class UdtTypeDef
 public sealed class VbUdt
 {
     public string TypeName { get; }
+    internal UdtTypeDef? Definition { get; init; }
 
     // LSet also copies padding; field stores overwrite their bytes when the layout is next written.
     internal byte[]? LsetBytes { get; set; }
@@ -230,6 +231,7 @@ public sealed class VbUdt
             copy[name] = CloneValue(value);
         return new VbUdt(TypeName, copy, typedFields, variantFields, autoNewFields, objectFields, fixedStringWidths)
         {
+            Definition = Definition,
             LsetBytes = LsetBytes is null ? null : (byte[])LsetBytes.Clone(),
             BuiltinObjectFields = BuiltinObjectFields,
             ScalarAliasFields = ScalarAliasFields,

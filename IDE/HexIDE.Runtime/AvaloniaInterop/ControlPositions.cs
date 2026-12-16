@@ -75,7 +75,8 @@ internal static class ControlPositions
         // it (#1072, #1127).
         if (control is Window form && IsSize(property))
             return FormFrame.RememberWindowSize(form, IsVertical(property),
-                FormFrame.ClientFor(form, IsVertical(property), twips) + (IsVertical(property) ? MenuBarHeight(form) : 0));
+                FormFrame.ClientFor(form, IsVertical(property), twips)
+                + (IsVertical(property) && FormRoot.View(form)?.Context.MdiLayout is null ? MenuBarHeight(form) : 0));
         if (control is VBFlatScrollBar && IsSize(property) && twips == 0)
             twips = 30;
         if (IsSize(property))
@@ -204,16 +205,22 @@ internal static class ControlPositions
     }
 
     /// <summary>A form's client area across or down, in whole pixels: the window less the menu bar it holds.</summary>
-    public static double ClientPixels(Window form, bool vertical)
+    public static double ClientPixels(Window form, bool vertical) => ClientPixels(form, vertical, null);
+
+    internal static double ClientPixels(Window form, bool vertical, Menu? menu)
     {
-        var pixels = FormFrame.WindowSize(form, vertical);
-        if (double.IsNaN(pixels))
-            pixels = vertical ? form.ClientSize.Height : form.ClientSize.Width;
+        var pixels = WindowPixels(form, vertical);
         // The window holds the bar here, above the canvas, so the client area is what is left below it. The bar is
         // initially visible when VBLoader.HasMenuBar made the window taller; posted menu changes update it (#1140).
         if (vertical)
-            pixels -= MenuBarHeight(form);
+            pixels -= menu is null ? MenuBarHeight(form) : menu.IsVisible ? menu.Height : 0;
         return Math.Floor(Math.Max(0, pixels) + 1e-9);
+    }
+
+    internal static double WindowPixels(Window form, bool vertical)
+    {
+        var pixels = FormFrame.WindowSize(form, vertical);
+        return double.IsNaN(pixels) ? vertical ? form.ClientSize.Height : form.ClientSize.Width : pixels;
     }
 
     private static double MenuBarHeight(Window form) =>

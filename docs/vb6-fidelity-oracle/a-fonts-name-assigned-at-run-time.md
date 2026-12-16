@@ -211,3 +211,44 @@ No row raised an error, and every member not shown kept its value.
   5's disagreement with the 11-18 StdFont row: a StdFont set only to Charset 0 read Arial after `"NoSuchFont"` on both.
   The oracle VM and its clone agree, so neither older run's difference comes from the guest. The older rows stand,
   each with a note.
+
+### Name given a value that isn't a String (2026-12-14, #6873, `/make`, native and p-code, SP6)
+
+**The question.** Runs 1 to 6 above assigned Strings. What does a form's or a control's `Font.Name` do with a number,
+a Boolean, a Date, Empty, Null or an Error?
+
+**The probe.** A form with one TextBox, `Text1`, both with the default MS Sans Serif 8.25. Before each row the font
+was given `Name = "MS Sans Serif"`, `Size = 8.25` and `Bold = False`, then `.Name = Pick(i)`, where `Pick` is a
+Function returning a Variant. Each font was reached four ways: the form's `Font` and `Text1.Font` passed `ByVal ... As
+StdFont`, `Text1.Font` held in a `Dim ob As Object`, and a `New StdFont`. Six more rows assigned literals early-bound.
+Every row ran under `On Error Resume Next`, from `Sub Main` with the form shown, in session 0 on the oracle VM. Built
+with `/make` on vb6.exe 6.00.9782 with MSVBVM60 6.00.9848, en-GB, as native code and as p-code: both logged every row
+the same.
+
+| Assigned, through the Variant | Err | Name afterwards | Size, Bold, Charset |
+|---|---|---|---|
+| `5`, `"5"`, `2.5`, `True`, `12345678`, `#1/2/2003#` | 0 | **Arial** | 8.25, False, 0 |
+| `Empty`, `""` | 0 | **Arial** | 8.25, False, 0 |
+| `Null` | **13** | MS Sans Serif, unchanged | 8.25, False, 0 |
+| `CVErr(5)` | **13** | MS Sans Serif, unchanged | 8.25, False, 0 |
+
+All four fonts gave the same answer in every row: the form's, the TextBox's early-bound and through `As Object`, and
+the free-standing StdFont.
+
+| Assigned, literally | Err | Name afterwards |
+|---|---|---|
+| `Text1.Font.Name = 5`, `Form1.Font.Name = 5` | 0 | **Arial** |
+| `Text1.Font.Name = Null`, `Form1.Font.Name = Null` | **13** | MS Sans Serif |
+| `Text1.FontName = 5` | **380** | MS Sans Serif |
+| `Text1.FontName = Null` | **94** | MS Sans Serif |
+
+**What it shows:**
+- **Name takes any value that converts to a String, and then treats it as that String.** None of these names a face,
+  so each realized as Arial, as an unknown name does in the runs above.
+- **Null and an Error are 13, and leave the font alone.**
+- **`FontName` is stricter than `Font.Name`:** a number is 380 there, and Null is 94.
+- **The free-standing StdFont gave Arial again,** for `5` and `""` as for the rest. This is the third run on this
+  build to do so, and the first on the oracle VM itself. The 2026-11-18 row in
+  [a-controls-font-object.md](a-controls-font-object.md), which found it unchanged, still isn't reproduced.
+
+**Not measured:** a value whose String names an installed face, which can only be a String, and off Windows.

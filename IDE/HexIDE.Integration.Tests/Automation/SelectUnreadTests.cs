@@ -77,16 +77,20 @@ public class SelectUnreadTests : WindowTestFixture
     [AvaloniaFact]
     public void A_selection_is_read_from_the_list_when_it_reuses_the_row_for_another_item()
     {
-        var list = new ListBox { ItemsSource = new[] { "Beta" } };
+        // Alpha is its own container, so Beta's is the only one available to recycle.
+        var original = new object[] { new ListBoxItem { Content = "Alpha" }, "Beta" };
+        var list = new ListBox { ItemsSource = original };
         var window = new Window { Width = 300, Height = 300, Content = list };
         window.Show();
         window.UpdateLayout();
-        var row = list.ContainerFromIndex(0)!;
+        var row = list.ContainerFromIndex(1)!;
         var provider = (ISelectionItemProvider)ControlAutomationPeer.CreatePeerForElement(row);
         list.SelectionChanged += (_, e) =>
         {
-            if (list.Items.Count != 1 || !e.AddedItems.Contains("Beta")) return;
+            if (list.ItemsSource != original || !e.AddedItems.Contains("Beta")) return;
             list.ItemsSource = new[] { "Gamma", "Beta" };
+            // Realize Gamma before selecting Beta. Avalonia 12.2.1 can realize Beta during selection's auto-scroll (#7088).
+            window.UpdateLayout();
             list.SelectedIndex = 1;
             window.UpdateLayout();
         };

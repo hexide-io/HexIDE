@@ -1,0 +1,103 @@
+using System.Runtime.ExceptionServices;
+using System.Text;
+using SkiaSharp;
+
+namespace HexIDE.Pdf;
+
+public sealed record PdfGlyphRun(PdfFont Font, float Size, float X, float Baseline, string Text, ushort[] Glyphs,
+    SKPoint[] Positions, uint[] Clusters);
+public sealed record PdfPage(float Width, float Height, IEnumerable<PdfGlyphRun> Runs);
+
+public static class PdfPageWriter
+{
+    public static int Write(Stream output, IEnumerable<PdfPage> source)
+    {
+        using var pages = source.GetEnumerator();
+        if (!pages.MoveNext())
+            return 0;
+
+        using var sink = new PdfOutputStream(output);
+        using var pdf = SKDocument.CreatePdf(sink);
+        sink.ThrowIfFailed();
+        if (pdf is null)
+            throw new IOException();
+        using var paint = new SKPaint { Color = SKColors.Black, IsAntialias = true };
+        var pageCount = 0;
+        try
+        {
+            do
+            {
+                var page = pages.Current;
+                var canvas = pdf.BeginPage(page.Width, page.Height);
+                canvas.Clear(SKColors.White);
+                foreach (var run in page.Runs)
+                    Draw(canvas, run, paint);
+                pdf.EndPage();
+                sink.ThrowIfFailed();
+                pageCount++;
+            } while (pages.MoveNext());
+
+            pdf.Close();
+            sink.ThrowIfFailed();
+            return pageCount;
+        }
+        catch
+        {
+            pdf.Abort();
+            throw;
+        }
+    }
+
+    // SkiaSharp calls Write and Flush from unmanaged code. Return the failure to Skia and
+    // rethrow on the managed side so the caller can discard the temporary PDF.
+    private sealed class PdfOutputStream(Stream output) : SKManagedWStream(output)
+    {
+        private ExceptionDispatchInfo? failure;
+
+        internal void ThrowIfFailed() => failure?.Throw();
+
+        protected override bool OnWrite(IntPtr buffer, IntPtr size)
+        {
+            if (failure is not null)
+                return false;
+            try
+            {
+                return base.OnWrite(buffer, size);
+            }
+            catch (Exception e) when (e is IOException or UnauthorizedAccessException or NotSupportedException)
+            {
+                failure = ExceptionDispatchInfo.Capture(e);
+                return false;
+            }
+        }
+
+        protected override void OnFlush()
+        {
+            if (failure is not null)
+                return;
+            try
+            {
+                base.OnFlush();
+            }
+            catch (Exception e) when (e is IOException or UnauthorizedAccessException or NotSupportedException)
+            {
+                failure = ExceptionDispatchInfo.Capture(e);
+            }
+        }
+    }
+
+    private static void Draw(SKCanvas canvas, PdfGlyphRun run, SKPaint paint)
+    {
+        using var font = new SKFont(run.Font.Typeface, run.Size);
+        using var builder = new SKTextBlobBuilder();
+        var utf8 = Encoding.UTF8.GetBytes(run.Text);
+        var glyphs = builder.AllocatePositionedTextRun(font, run.Glyphs.Length, utf8.Length);
+        run.Glyphs.AsSpan().CopyTo(glyphs.Glyphs);
+        run.Positions.AsSpan().CopyTo(glyphs.Positions);
+        utf8.AsSpan().CopyTo(glyphs.Text);
+        for (var index = 0; index < run.Clusters.Length; index++)
+            glyphs.Clusters[index] = (uint)Encoding.UTF8.GetByteCount(run.Text.AsSpan(0, (int)run.Clusters[index]));
+        using var blob = builder.Build();
+        canvas.DrawText(blob, run.X, run.Baseline, paint);
+    }
+}

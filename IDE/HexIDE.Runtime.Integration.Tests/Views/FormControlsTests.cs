@@ -232,6 +232,58 @@ public class FormControlsTests
         return printed;
     }
 
+    private const string SingleTextBox = """
+        VERSION 5.00
+        Begin VB.Form Form1
+           Caption = "Form1"
+           Begin VB.TextBox Text1
+              Text = "Text1"
+           End
+        End
+        Attribute VB_Name = "Form1"
+
+        """;
+
+    // #4906 round 3: measured with VB6 SP6, native and p-code, on 2026-12-14.
+    [AvaloniaTheory]
+    [InlineData("Form1", "Object", "x = o(1)", "9")]
+    [InlineData("Form1", "Object", "o(1) = 5", "9")]
+    [InlineData("Form1", "Variant", "x = o(1)", "9")]
+    [InlineData("Form1", "Variant", "o(1) = 5", "9")]
+    [InlineData("Form1.Text1", "Object", "x = o(1)", "344")]
+    [InlineData("Form1.Text1", "Object", "o(1) = 5", "344")]
+    [InlineData("Form1.Text1", "Variant", "x = o(1)", "344")]
+    [InlineData("Form1.Text1", "Variant", "o(1) = 5", "344")]
+    public void Arguments_on_a_late_bound_form_or_control(string source, string binding, string statement, string error)
+    {
+        Printed($"""
+            Dim x As Variant, o As {binding}
+            Set o = {source}
+            On Error Resume Next
+            {statement}
+            Debug.Print CStr(Err.Number)
+            """, SingleTextBox).Should().Equal(error);
+    }
+
+    [AvaloniaTheory]
+    [InlineData("x = Form1.Text1(1)", "Wrong number of arguments or invalid property assignment")]
+    [InlineData("Form1.Text1(1) = 5", "Can't assign to read-only property")]
+    public void Arguments_on_an_early_bound_TextBox_give_a_compile_error(string statement, string message)
+    {
+        var (_, errors) = Run($"Dim x As Variant\n{statement}", SingleTextBox);
+        errors.Should().ContainSingle().Which.Should().BeOfType<VBCompileErrorException>()
+            .Which.Message.ReplaceLineEndings().Should().Be($"Compile error:\n\n{message}".ReplaceLineEndings());
+    }
+
+    [AvaloniaTheory]
+    [InlineData("x = o(0)")]
+    [InlineData("o(0) = 5")]
+    public void An_existing_control_index_on_the_form_remains_unmeasured(string statement)
+    {
+        var (_, errors) = Run($"Dim x As Variant, o As Object\nSet o = Form1\n{statement}", SingleTextBox);
+        errors.Should().ContainSingle().Which.Should().BeOfType<NotImplementedException>().Which.Message.Should().Contain("#4906");
+    }
+
     // Names every control the loop reaches, an array element with its index.
     private const string NameOf = """
             n = -1
@@ -345,17 +397,207 @@ public class FormControlsTests
             """).Should().Equal("2", "2");
     }
 
-    [AvaloniaFact]
-    public void For_Each_over_a_single_control_reports_the_supported_collections()
+    private const string WalkDesigner = """
+        VERSION 5.00
+        Begin VB.Form Form1
+           Begin VB.Frame Frame1
+              TabIndex = 0
+              Begin VB.CheckBox Check1
+                 TabIndex = 1
+              End
+           End
+           Begin VB.TextBox Text1
+              TabIndex = 2
+           End
+        End
+        Attribute VB_Name = "Form1"
+
+        """;
+
+    private const string WalkObjects = """
+           Begin VB.Timer Timer1
+              Left = 120
+           End
+           Begin MSComctlLib.Toolbar Toolbar1
+              Height = 660
+              Width = 1200
+              TabIndex = 3
+           End
+        """;
+
+    private static List<string> WalkObject(string target, string moduleCode) =>
+        Printed($"Dim font As New StdFont\nWalk {target}",
+            WalkDesigner.Replace("Begin VB.Form Form1", "Begin VB.Form Form1\n" + WalkObjects), moduleCode);
+
+    // #7006, VB6 SP6 native and p-code: through an Object parameter, 438 in the only pass and 92 after Next.
+    [AvaloniaTheory]
+    [InlineData("Text1")]
+    [InlineData("Frame1")]
+    [InlineData("Timer1")]
+    [InlineData("Toolbar1")]
+    [InlineData("Screen")]
+    [InlineData("App")]
+    [InlineData("font")]
+    public void For_Each_over_an_object_without_an_enumerator_resumes_into_the_body(string target)
     {
-        var (_, errors) = Run("""
-            Dim c As Object
-            For Each c In Command1
-            Next
+        WalkObject(target, """
+            Public Sub Walk(ByVal target As Object)
+                Dim item As Object
+                On Error Resume Next
+                For Each item In target
+                    Debug.Print Err.Number & " " & Err.Description & " " & CStr(item Is Nothing)
+                Next
+                Debug.Print CStr(Err.Number)
+            End Sub
+            """).Should().Equal("438 Object doesn't support this property or method True", "92");
+    }
+
+    // #7006: On Error GoTo traps 438 before the body runs.
+    [AvaloniaTheory]
+    [InlineData("Text1")]
+    [InlineData("Frame1")]
+    [InlineData("Timer1")]
+    [InlineData("Toolbar1")]
+    [InlineData("Screen")]
+    [InlineData("App")]
+    [InlineData("font")]
+    public void For_Each_over_an_object_without_an_enumerator_transfers_to_the_handler(string target)
+    {
+        WalkObject(target, """
+            Public Sub Walk(ByVal target As Object)
+                Dim item As Object
+                On Error GoTo handler
+                For Each item In target
+                    Debug.Print "body"
+                Next
+                Exit Sub
+            handler:
+                Debug.Print Err.Number & " " & Err.Description
+            End Sub
+            """).Should().Equal("438 Object doesn't support this property or method");
+    }
+
+    [AvaloniaFact]
+    public void For_Each_over_a_single_control_raises_438_without_a_handler()
+    {
+        // #7006: untrapped For Each over a TextBox.
+        var (printed, errors) = Run("Walk Text1", WalkDesigner, """
+            Public Sub Walk(ByVal target As Object)
+                Dim item As Object
+                For Each item In target
+                    Debug.Print "body"
+                Next
+            End Sub
             """);
 
-        errors.Should().ContainSingle().Which.Should().BeOfType<NotImplementedException>()
-            .Which.Message.Should().Be("For Each over this object is not supported yet: it walks arrays, a Collection, a control array, a form or its Controls, Forms, TabStrip Tabs, ImageList Images and a class's own enumerator.");
+        printed.Should().BeEmpty();
+        var error = errors.Should().ContainSingle().Which.Should().BeOfType<VBRunTimeException>().Which;
+        error.Error.ErrNo.Should().Be(438);
+        error.Error.Description.Should().Be("Object doesn't support this property or method");
+    }
+
+    [AvaloniaFact]
+    public void For_Each_over_a_TextBox_passed_as_Variant_sees_an_Empty_item()
+    {
+        // #7006: VB6 SP6, the Variant parameter and loop variable row.
+        Printed("Walk Text1", WalkDesigner, """
+            Public Sub Walk(ByVal target As Variant)
+                Dim item As Variant
+                On Error Resume Next
+                For Each item In target
+                    Debug.Print Err.Number & " " & VarType(item)
+                Next
+                Debug.Print CStr(Err.Number)
+            End Sub
+            """).Should().Equal("438 0", "92");
+    }
+
+    // #7006's one-line measurements: p-code and the IDE skip Next after the 438.
+    [AvaloniaTheory]
+    [InlineData("For Each item In target: Next", false)]
+    [InlineData("For Each item In target: Next: Debug.Print \"after\"", true)]
+    public void An_empty_one_line_For_Each_over_a_TextBox_keeps_438(string loop, bool printsAfter)
+    {
+        var printed = Printed("Walk Text1", WalkDesigner, $"""
+            Public Sub Walk(ByVal target As Object)
+                Dim item As Object
+                On Error Resume Next
+                {loop}
+                Debug.Print Err.Number & " " & TypeName(item)
+            End Sub
+            """);
+        printed.Should().Equal(printsAfter ? ["after", "438 Nothing"] : new[] { "438 Nothing" });
+    }
+
+    // #7006, p-code rows X1, X2 and E11. As in the probe, the body clears Err after logging it, so the 92 after Exit For
+    // and the 92 after Next are each that statement's own, and Err is 0 at the label because the body cleared it.
+    [AvaloniaTheory]
+    [InlineData("Exit For", "after statement 92", "after Next 92")]
+    [InlineData("GoTo done", "done 0", null)]
+    [InlineData("If item Is Nothing Then Exit For", "after statement 92", "after Next 92")]
+    public void A_failed_For_Each_traps_Exit_For_and_can_be_left_with_GoTo(string statement, string after, string? afterNext)
+    {
+        var printed = Printed("Walk Text1", WalkDesigner, $"""
+            Public Sub Walk(ByVal target As Object)
+                Dim item As Object
+                On Error Resume Next
+                For Each item In target
+                    Debug.Print "body " & Err.Number
+                    Err.Clear
+                    {statement}
+                    Debug.Print "after statement " & Err.Number
+                    Err.Clear
+                Next
+                Debug.Print "after Next " & Err.Number
+                Exit Sub
+            done:
+                Debug.Print "done " & Err.Number
+            End Sub
+            """);
+        printed.Should().Equal(afterNext is null ? ["body 438", after] : new[] { "body 438", after, afterNext });
+    }
+
+    [AvaloniaFact]
+    public void A_recursive_For_Each_walk_keeps_going_after_a_control()
+    {
+        // #7006, p-code row E12. The saved control order is Frame1, Check1, Text1.
+        Printed("Walk Me", WalkDesigner, """
+            Private seen As String
+
+            Public Sub Walk(ByVal target As Object)
+                Nested target
+                Debug.Print Trim$(seen)
+            End Sub
+
+            Private Sub Nested(ByVal target As Object)
+                Dim item As Object
+                On Error Resume Next
+                For Each item In target
+                    If item Is Nothing Then Exit For
+                    seen = seen & " " & item.Name & "(Err=" & Err.Number & ")"
+                    Err.Clear
+                    Nested item
+                Next
+            End Sub
+            """).Should().Equal("Frame1(Err=0) Check1(Err=92) Text1(Err=92)");
+    }
+
+    [AvaloniaFact]
+    public void For_Each_over_a_forms_Controls_passed_as_Object_visits_all_three_controls()
+    {
+        // #7006: the form's Controls collection is the positive control for the 438 rows.
+        Printed("Walk Me.Controls", WalkDesigner, """
+            Public Sub Walk(ByVal target As Object)
+                Dim item As Object
+                On Error GoTo handler
+                For Each item In target
+                    Debug.Print item.Name
+                Next
+                Exit Sub
+            handler:
+                Debug.Print Err.Number & " " & Err.Description
+            End Sub
+            """).Should().Equal("Frame1", "Check1", "Text1");
     }
 
     // ── Item ─────────────────────────────────────────────────────────────────────────────────────────────
@@ -454,6 +696,45 @@ public class FormControlsTests
             End With
             Debug.Print result
             """, WithDesigner).Should().Equal("bang");
+    }
+
+    private const string BangArrayDesigner = """
+        VERSION 5.00
+        Begin VB.Form Form1
+           Begin VB.TextBox Text1
+              Height = 300
+              Index = 0
+              Text = "t"
+              Top = 120
+              Width = 1200
+           End
+        End
+        Attribute VB_Name = "Form1"
+
+        """;
+
+    // VB6 SP6, native and p-code, measured in https://github.com/hexide-io/HexIDE/pull/6982 (#6965).
+    [AvaloniaTheory]
+    [InlineData("Form", "Debug.Print TypeName(p!Text1)", "Object")]
+    [InlineData("Form", "Debug.Print TypeName(p!Text1(0))", "TextBox")]
+    [InlineData("Form", "With p\n!Text1(0).Top = 300\nEnd With\nDebug.Print CStr(p.Text1(0).Top)", "300")]
+    [InlineData("Form", "With p\nx = !Text1(0).Top\nEnd With\nDebug.Print x & \" \" & TypeName(x)", "120 Single")]
+    [InlineData("Form", "p!Text1(0).Top = 300\nDebug.Print CStr(p.Text1(0).Top)", "300")]
+    [InlineData("Form", "x = p!Text1(0).Top\nDebug.Print x & \" \" & TypeName(x)", "120 Single")]
+    [InlineData("Form", "With p\n!Text1(0) = \"a\"\nEnd With\nDebug.Print p.Text1(0).Text", "a")]
+    [InlineData("Form1", "With p\n!Text1(0).Top = 300\nEnd With\nDebug.Print CStr(p.Text1(0).Top)", "300")]
+    [InlineData("Form1", "With p\nx = !Text1(0).Top\nEnd With\nDebug.Print x & \" \" & TypeName(x)", "120 Single")]
+    [InlineData("Form1", "With p\n!Text1(0) = \"a\"\nEnd With\nDebug.Print p.Text1(0).Text", "a")]
+    [InlineData("Object", "With p\n!Text1(0).Top = 300\nEnd With\nDebug.Print CStr(p.Text1(0).Top)", "300")]
+    public void Form_bang_indexes_the_named_control_array(string parameterType, string statement, string expected)
+    {
+        Printed("Probe Me", BangArrayDesigner, $"""
+            Option Explicit
+            Public Sub Probe(p As {parameterType})
+                Dim x As Variant
+                {statement}
+            End Sub
+            """).Should().Equal(expected);
     }
 
     // A number is an index as CInt makes one, so 2.5 is 2. A String is an index only when it starts with a digit: VB6 reads

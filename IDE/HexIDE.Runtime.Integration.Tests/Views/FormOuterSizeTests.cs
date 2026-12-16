@@ -149,6 +149,48 @@ public class FormOuterSizeTests : System.IDisposable
         run.Printed.Should().Equal(statements.Contains("Width = Width + 3000") ? [expected, expected] : [expected]);
     }
 
+    // #7155's Windows repro at 150%. A shown form's Width assignment raises Resize inside the statement in VB6
+    // (docs/vb6-fidelity-oracle/a-forms-resize-activate-and-deactivate.md).
+    [AvaloniaFact]
+    public void The_platform_report_after_a_width_assignment_does_not_raise_a_second_Resize()
+    {
+        var frm = Form(Style(2), "Form1", menu: true)
+            .Replace("ClientHeight    =   2520", "ClientHeight    =   3015")
+            .Replace("ClientWidth     =   2520", "ClientWidth     =   4560")
+            .Replace("ScaleHeight     =   2520", "ScaleHeight     =   3015")
+            .Replace("ScaleWidth      =   2520", "ScaleWidth      =   4560");
+        var extra = """
+            Private Sub Form_Resize()
+                Debug.Print "Resize"
+            End Sub
+            Public Sub Widen()
+                Debug.Print "before Width"
+                Me.Width = Me.Width + 1500
+                Debug.Print "after Width"
+                DoEvents
+                Debug.Print "after DoEvents"
+            End Sub
+
+            """;
+        var run = RunLoad(frm, "", extra, window =>
+        {
+            const double scaling = 1.5;
+            window.SetRenderScaling(scaling);
+            // The platform client includes the in-window File menu above the form's 301-pixel client area.
+            var roundedHeight = 301 / scaling + VBLoader.MenuBarHeight;
+            typeof(IWindowImpl).GetMethod("Resize", BindingFlags.Instance | BindingFlags.Public | BindingFlags.NonPublic)!
+                .Invoke(window.PlatformImpl, [new Size(window.ClientSize.Width, roundedHeight), WindowResizeReason.Unspecified]);
+            Dispatcher.UIThread.RunJobs();
+            window.Height.Should().Be(roundedHeight);
+            ((VBFormRuntime)window).ExecuteSub("Widen");
+            Dispatcher.UIThread.RunJobs();
+        });
+
+        run.Errors.Should().BeEmpty();
+        run.Printed.SkipWhile(line => line != "before Width").Should().Equal(
+            "before Width", "Resize", "after Width", "after DoEvents");
+    }
+
     // Review of #4995: a wrapped bar makes the window taller after FormFrame.Set records it (#4978), so the bar's
     // initialisation records the new size too. Form3's two rows make a 267-pixel window, which 150% truncates.
     [AvaloniaFact]
@@ -428,14 +470,6 @@ public class FormOuterSizeTests : System.IDisposable
         run.Printed.Select(line => line.Trim()).Should().Equal("3420", "True", "0", "3720", "True", "1", "3720");
     }
 
-    [AvaloniaFact]
-    public void An_MDI_child_with_a_menu_is_refused_before_the_menu_bar_can_change()
-    {
-        var frm = Form(Style(1), "Form1", menu: true)
-            .Replace("   BorderStyle", "   MDIChild = -1\r\n   BorderStyle");
-        var start = () => RunLoad(frm, "Me.Show\nDoEvents\nmnuFile.Visible = Not mnuFile.Visible\nDoEvents");
-        start.Should().Throw<System.NotImplementedException>().WithMessage("*MDI child*#5313*");
-    }
     // Issue #4946's final comment records the native/p-code measurements from oracle PR #4977.
     [AvaloniaTheory]
     [InlineData(false, false, false, "", "mnuFile.Visible = False\nmnuFile.Visible = True", 0, 0)]

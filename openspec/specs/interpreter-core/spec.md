@@ -19,8 +19,8 @@ worse than one that is obviously incomplete.
 >   Object likewise raises 438 when absent.
 >
 > `For Each` walks arrays, a Collection, a form or its Controls, Forms, TabStrip Tabs, ImageList Images and control
-> arrays (CommonDialog retains #4148's restrictions). Over any other control or proxy, it stops the run as not
-> implemented rather than raising an error a handler could trap. User classes dispatch their -4 enumeration member (#4679).
+> arrays (CommonDialog retains #4148's restrictions). User classes dispatch their -4 enumeration member (#4679).
+> A UserControl or an unsupported proxy reaches the interpreter's not-implemented refusal.
 >
 > Separately, some of the engine's own refusals carry no message of their own. Such a run does end, and its dialog
 > quotes the statement that reached the refusal, where that statement is known.
@@ -119,6 +119,17 @@ variable, following the [VB6 SP6 measurement in #6404](https://github.com/hexide
 - **WHEN** a form holding two TextBoxes passes `Me` to a function's `ByVal target As Object` parameter
 - **AND** the function enumerates `target` with `For Each`
 - **THEN** the loop visits two controls
+
+### Requirement: For Each reports a failed enumeration to On Error
+
+The interpreter SHALL raise run-time error 438, "Object doesn't support this property or method", when `For Each`
+receives a single intrinsic or in-box OCX control, `Screen`, `App` or a `StdFont`, following [#7006](https://github.com/hexide-io/HexIDE/issues/7006).
+
+#### Scenario: Resume Next after a failed For Each
+- **WHEN** a multi-line `For Each` over a TextBox raises 438 under `On Error Resume Next`
+- **THEN** the interpreter runs the body once with Err.Number 438 and a fresh Object loop variable holding Nothing
+- **AND** an `Exit For` belonging to that loop raises 92 at its own statement
+- **AND** `Next` raises 92 and ends the loop
 
 ### Requirement: For Each walks control-array indices captured at entry
 
@@ -606,6 +617,18 @@ raise "Variable not defined" during execution. These behaviours are
 #### Scenario: ReDim As changes an enum declaration
 - **WHEN** an `As` clause changes a declared array's element type between an enum and Long or between distinct enum types
 - **THEN** it SHALL raise "Can't change data types of array elements", as measured in [#6400](https://github.com/hexide-io/HexIDE/issues/6400) (`redim-with-an-enum-type.md`)
+
+### Requirement: Bracketed Collection keys in bang reads
+
+Both grammars SHALL accept the bracketed bang selectors with spaces or a hash reported in
+[#7133](https://github.com/hexide-io/HexIDE/issues/7133). The interpreter SHALL pass the text inside
+the brackets as the Collection key, as in the [measured Collection lookups](../../../docs/vb6-fidelity-oracle/collection.md#collection-2026-10-22-1471).
+
+#### Scenario: A bracketed key reads from a Collection
+
+- **WHEN** `rs` holds a Collection with items keyed `"Two Words"` and `"Item #"`
+- **THEN** `rs![Two Words]` and `rs![Item #]` return the corresponding items
+- **AND** `![Two Words]` inside `With rs` returns the item keyed `"Two Words"`
 
 ### Requirement: Collection class enumeration
 
@@ -1142,10 +1165,13 @@ Unmeasured names SHALL remain unimplemented. Name binding SHALL preserve existin
 The interpreter SHALL implement positional `SLN` and `SYD` calls with Double results matching
 all measured rows in [#2524](https://github.com/hexide-io/HexIDE/issues/2524) bit for bit.
 It SHALL accept their measured named parameters (#4145) and the argument/error rules measured in #4883.
-`DDB` SHALL use #2524's approved closest model: exact rate, a Double spill at
+For positive bases, `DDB` SHALL use #2524's approved closest model: exact rate, a Double spill at
 `1 - rate`, financial-number power and exact book value and amount, returning the nearest Double
 to the smaller of amount and book value minus salvage. It SHALL default Factor to 2, raise error 5
-for zero life, zero factor, period outside 1 to life or the measured overflowing cost-minus-salvage case (#4883). It SHALL refuse unmeasured DDB power domains and non-finite inputs.
+for zero life, zero factor, period outside 1 to life or the measured overflowing cost-minus-salvage case (#4883).
+For long lives, and for a zero or negative base in periods 1 and 2, DDB SHALL return the measured bits or error number.
+It SHALL give 0 for a zero or negative base's period 2, and SHALL refuse such a base past period 2.
+It SHALL refuse non-finite inputs. [#4883](https://github.com/hexide-io/HexIDE/issues/4883)
 It SHALL take the named arguments `Cost`, `Salvage`, `Life`, `Period` and `Factor`, as measured on SP6.
 
 #### Scenario: Approved DDB rounding divergence
@@ -1204,7 +1230,8 @@ An empty TextBox member name SHALL read Text. Object results SHALL preserve iden
 consumed by a Let assignment SHALL read Text, a Font its Name, and a form without its default index SHALL raise 450.
 Let arguments SHALL use the same default-value conversion as direct assignment. Members the direct paths
 refuse SHALL remain refused, including TextWidth and New StdFont; no initial StdFont values SHALL be invented.
-Private members, non-scalar fields, field Set/indexing and
+Private and Friend methods and existing property accessors on ordinary class instances SHALL raise 438 (#6826).
+Private fields, non-scalar fields, field Set/indexing and
 unavailable accessors SHALL refuse as not implemented. So SHALL other unmeasured member/call-type/arity
 combinations, omitted arguments and name/call-type conversions. Named arguments SHALL raise the compile
 error "Argument in ParamArray may not be named" as the statement runs (#4145).
@@ -1225,6 +1252,19 @@ error "Argument in ParamArray may not be named" as the statement runs (#4145).
 #### Scenario: Receiver and name errors
 - **WHEN** CallByName receives Nothing, a scalar receiver, or a Variant Null name respectively
 - **THEN** it raises 5, 424, or 94 respectively
+
+### Requirement: Class member dispatch SHALL respect Private and Friend visibility
+Statement calls, explicit `Call` and expression reads of ordinary class procedures and property getters SHALL
+check visibility as the statement executes. The rules follow the [SP6 native and p-code measurements](../../../docs/vb6-fidelity-oracle/a-classs-private-and-friend-members-called-from-outside.md) for #6826.
+
+#### Scenario: Object or Variant receiver
+- **WHEN** a call or read through Object or Variant reaches a Private or Friend member, including an Object holding `Me` inside the class
+- **THEN** the interpreter raises 438 before executing the member
+
+#### Scenario: Class-typed receiver
+- **WHEN** a call or read from another module uses a reference declared as the class's own type, or the class uses `Me`
+- **THEN** a Private member raises the compile error "Method or data member not found" as the statement executes
+- **AND** a Friend member is accessible within the same project through the class's own type
 
 ### Requirement: Empty parentheses SHALL preserve a declared whole array
 A declared array named with empty parentheses SHALL evaluate as the whole array. Array parameters and
@@ -1341,11 +1381,23 @@ Language-server diagnostics SHALL stay unchanged.
 
 [VB6 measurements for #4415 and #830](../../../docs/vb6-fidelity-oracle/what-make-says-for-a-syntax-error-or-an-unbalanced-block.md).
 
+### Requirement: Saved designer property names parse at startup
+
+When parsing a form or UserControl's designer block, the interpreter SHALL accept the saved property names
+`_Band(0).Cols`, `Name:1` and `Tab(0)ContCtrlCap(1)` recorded in [#7129](https://github.com/hexide-io/HexIDE/issues/7129).
+The form reader and UserControl property bag interpret the saved data.
+
+#### Scenario: Starting a project with one of the saved property lines
+- **WHEN** the interpreter parses a form or UserControl with one of these property lines
+- **THEN** it parses the line as part of the designer block and continues to the module's code
+
 ### Requirement: Unimplemented language surface SHALL fail clearly
 Where the engine does not implement part of the language, it SHALL fail in a way that identifies what is
 missing, and SHALL NOT silently substitute different behaviour. The failure SHALL reach the developer, and an
 error handler in the program SHALL NOT be able to trap it. A form holding a control the engine cannot create
 SHALL be refused the same way, before any of its controls is placed, naming each control it cannot create.
+A control the engine leaves out by design SHALL be named with the reason for its exclusion and the issue
+that records the decision.
 A control carrying DataSource SHALL likewise refuse the form before placement, naming the control and data source and stating that data binding is not implemented (#859).
 
 The engine is deliberately incomplete, so meeting its edge is a normal outcome rather than an exceptional
@@ -1393,6 +1445,17 @@ because nothing inside an uncreatable control is read.
   program loads it, under an error handler or not
 - **THEN** it is refused before any of its controls is placed, naming every control it cannot create, nested ones
   included
+
+#### Scenario: A form holding a control the engine leaves out by design
+- **WHEN** a form holding `SHDocVwCtl.WebBrowser` is built to run
+- **THEN** the refusal names the control, explains that it is Internet Explorer's web browser control and that
+  HexIDE does not include it, and cites #1081
+- **AND** when every control the refusal names is left out by design, its heading says HexIDE does not run this,
+  not that HexIDE does not implement it yet (#7025)
+- **AND** a refusal that also names a control HexIDE will model keeps the heading for what is not implemented yet
+
+[VB6-saved control type](../../../docs/vb6-fidelity-oracle/serialization--file-format-fidelity.md#an-ocx-bearing-form-saved-by-hexide-and-opened-by-vb6exe-2026-11-21-160-sp6).
+[Exclusion decision (#1081)](https://github.com/hexide-io/HexIDE/issues/1081).
 
 #### Scenario: A form holding a data-bound control
 - **WHEN** a form containing a control carrying DataSource is built to run, including a control nested in a Frame
@@ -1518,6 +1581,7 @@ Both grammars SHALL accept the With-relative statements measured in
 [#6604](https://github.com/hexide-io/HexIDE/issues/6604) and accept indexed and nested member selectors in
 a With-relative For counter as specified in [#6804](https://github.com/hexide-io/HexIDE/issues/6804).
 The interpreter SHALL resolve each relative reference against the current With target.
+Both grammars SHALL also accept a member chain after `Next` for a With-relative counter.
 
 #### Scenario: A record member is the For counter
 - **WHEN** `For .X = 1 To 3` is followed by a bare `Next` inside a With block on a record whose `X` is a Long
@@ -1543,6 +1607,27 @@ The interpreter SHALL resolve each relative reference against the current With t
 The counter behavior and compile errors were measured in [#6679](https://github.com/hexide-io/HexIDE/issues/6679)
 and [#6804](https://github.com/hexide-io/HexIDE/issues/6804).
 
+#### Scenario: An array element uses its declared counter type
+- **WHEN** a With-relative counter selects a Byte, Integer, Long, Single, Double, Currency, Date or Variant array element
+- **THEN** the element follows the rules for a plain counter of that type, including p-code's header-fault behavior
+- **AND** the header and each Next evaluate the index once, including when selecting a field through an indexed record
+- **AND** a String, fixed-length String, Boolean, object or whole Type element raises "Type mismatch"
+
+#### Scenario: A counter selects a typed field or uses a bang
+- **WHEN** a With-relative counter has a type character
+- **THEN** a matching character leaves the counter's behavior unchanged, and a mismatch or a character on a Variant
+  field or element raises "Type-declaration character does not match declared data type"
+- **AND** an indexed Variant field or a `!` selector raises "Variable required - can't assign to this expression"
+
+#### Scenario: A Next names a member after a With-relative counter
+- **WHEN** a With-relative For statement starts and its Next names a member chain
+- **THEN** the interpreter checks the final member and its declaring Type without evaluating the name or its indices
+- **AND** a different declared member raises "Invalid Next control variable reference" before the header evaluates
+- **AND** the original counter is stepped for a matching member or a chain whose declared Type cannot be resolved
+
+The element types, diagnostic messages and named Next behavior were measured in oracle PRs
+[#6957](https://github.com/hexide-io/HexIDE/pull/6957) and [#6959](https://github.com/hexide-io/HexIDE/pull/6959).
+
 #### Scenario: A member call passes With-relative arguments
 - **WHEN** `With Me` on the measured form runs `.Picture1.Move .Text1.Left, .Text1.Top + 400`
 - **THEN** the space after `Move` starts its arguments, and the picture box moves to Left 120 and Top 1600
@@ -1550,6 +1635,14 @@ and [#6804](https://github.com/hexide-io/HexIDE/issues/6804).
 #### Scenario: A form control is named by a bang selector
 - **WHEN** `!Text1.Text = "bang"` runs inside `With Me` on a form, or the form runs `Me!Text1.Text = "bang"`
 - **THEN** the bang selector resolves `Text1` through the form's Controls collection and its Text reads back as `"bang"`
+
+#### Scenario: A bang selector indexes a form's control array
+- **WHEN** a form's named TextBox array is accessed as `p!Text1(0)` or as `!Text1(0)` inside `With p`
+- **THEN** the bang looks up the array through the form's Controls collection and the index selects its TextBox
+- **AND** reading or writing `.Top` reaches the element's Single property
+- **AND** `!Text1(0) = "a"` inside `With p` sets the element's default Text property to `"a"`
+
+Measured on VB6 SP6, native and p-code. [Oracle measurements](https://github.com/hexide-io/HexIDE/pull/6982)
 
 ### Requirement: A declaration's type character SHALL be its As clause
 A `Dim`, `Private`, `Public` or `Static` declaration, a parameter, or a Property Get written with `%`, `&`, `!`, `#`,
@@ -1956,6 +2049,16 @@ the shared object’s `Font` spelling.
 - **WHEN** a String is assigned to a form's or control-created `Font.Name` on Windows outside the ListView case below
 - **THEN** the Font SHALL publish GDI's realized face, size, charset and weight to all owners, keeping Italic, Underline and Strikethrough, following [#6816](https://github.com/hexide-io/HexIDE/issues/6816) and its [oracle rows](../../../docs/vb6-fidelity-oracle/a-fonts-name-assigned-at-run-time.md)
 
+#### Scenario: Assign a number, Boolean, Date or Empty to Font.Name
+
+- **WHEN** the program assigns a number, Boolean, Date or Empty to a form's or control-created `Font.Name`
+- **THEN** the assignment SHALL use the name `CStr` produces in the program's locale and follow the platform's String assignment behavior, as measured on Windows in [#6873](https://github.com/hexide-io/HexIDE/issues/6873)
+
+#### Scenario: Assign Null or Error to Font.Name
+
+- **WHEN** the program assigns Null or an Error value to a form's or control-created `Font.Name`
+- **THEN** the assignment SHALL raise 13 and preserve the font, following [#6873](https://github.com/hexide-io/HexIDE/issues/6873)
+
 #### Scenario: Assign Times New Roman to a ListView's Font
 
 - **WHEN** the program assigns `"Times New Roman"` to a ListView's `Font.Name`
@@ -1968,7 +2071,7 @@ the shared object’s `Font` spelling.
 
 #### Scenario: Refuse an unsupported Font.Name assignment
 
-- **WHEN** the program assigns a non-String to that `Font.Name`, or assigns a name off Windows that the host lacks and that has no measured exception
+- **WHEN** the program assigns an object, array or other unmeasured input type to that `Font.Name`, or supplies a name off Windows that the host lacks and that has no measured exception
 - **THEN** the assignment SHALL refuse citing [#6873](https://github.com/hexide-io/HexIDE/issues/6873)
 
 ### Requirement: A literal's sign SHALL be an operator
@@ -2195,6 +2298,8 @@ whole-row rule measured in VB6 SP6's IDE in [#6227](https://github.com/hexide-io
 and [#6493](https://github.com/hexide-io/HexIDE/issues/6493). The rule applies to whole-twip heights
 of 120 or more with IntegralHeight enabled, 3D Appearance, zero Columns and MultiSelect, and a known
 font metric at normal weight without italics.
+With `Columns = 2`, the same rule SHALL apply only in MS Sans Serif 8.25 with the other conditions above
+([#6665](https://github.com/hexide-io/HexIDE/issues/6665), [oracle PR #6664](https://github.com/hexide-io/HexIDE/pull/6664)).
 The known metrics include Small Fonts 6.75, 5.25 and 3.75 and Times New Roman 18 for a supplied Height
 ([#6540](https://github.com/hexide-io/HexIDE/issues/6540), [oracle](../../../docs/vb6-fidelity-oracle/a-checkbox-listboxs-row-height.md)).
 
@@ -2204,6 +2309,11 @@ The known metrics include Small Fonts 6.75, 5.25 and 3.75 and Times New Roman 18
   less four border pixels, does not fit a whole number of rows of at least one
 - **THEN** the loaded height is four pixels plus the whole rows that fit, with a minimum of one row
 - **AND** `Form_Load` reads that height and the next save writes it, as with 765 twips becoming 645 in MS Sans Serif 8.25
+
+#### Scenario: A two-column ListBox fits whole rows
+
+- **WHEN** a qualifying ListBox in MS Sans Serif 8.25 with `Columns = 2` loads Width 114 and Height 1000 twips
+- **THEN** `Form_Load` reads Height 840 and the next save writes Height 840
 
 #### Scenario: A checkbox list fits the whole rows it can hold
 
@@ -2468,7 +2578,8 @@ The interpreter SHALL execute the measured positional `Pmt`, `FV` and `PV` calls
 measured errors. It SHALL round the base `1 + rate` to Double before retaining higher-precision
 intermediates. Named calls SHALL use the measured names, including Due (#4145).
 The argument and p-code domain rows measured in #4883 SHALL execute with their recorded bits and errors.
-Non-finite inputs and powers beyond the measured 20,000-period range SHALL refuse as unimplemented.
+The measured long schedules SHALL return their recorded bits or error number.
+Non-finite inputs SHALL refuse as unimplemented. [#4883](https://github.com/hexide-io/HexIDE/issues/4883)
 
 #### Scenario: Ordinary loan payment retains intermediate precision
 - **WHEN** a program evaluates `Pmt(0.08 / 12, 120, 10000)`
@@ -2521,13 +2632,17 @@ The interpreter SHALL execute every measured positional NPer, IPmt, PPmt and Rat
 [#2523](https://github.com/hexide-io/HexIDE/issues/2523), preserving exact Double bits and errors.
 It SHALL use the fitted per-function spills in [Financial precision](../../../docs/financial-precision-2523.md)
 and #4883's measured conversions and p-code errors. Named calls SHALL accept the measured names (#4145).
-The remaining precision/unmeasured domains below SHALL refuse.
+The measured domains and remaining refusals below SHALL apply.
+
+#### Scenario: Measured long schedules and rate -1
+- **WHEN** a call uses a measured long schedule or a measured rate -1 interest or principal case
+- **THEN** it returns the recorded Double bits or error number from [#4883](https://github.com/hexide-io/HexIDE/issues/4883)
 
 #### Scenario: Remaining interest and principal precision domains
 - **WHEN** an IPmt/PPmt powered principal exceeds Double range
 - **THEN** execution refuses with #4883, because the fitted model misses the measured 1E+308 rows by one ULP
-- **WHEN** rate -1 is used at a period other than 2, or a financial power exceeds 20,000 periods
-- **THEN** execution remains refused with #4883 because that domain remains unmeasured
+- **WHEN** any of these functions receives a non-finite input
+- **THEN** execution refuses with #4883
 
 #### Scenario: Beginning-period interest and zero-rate interest
 - **WHEN** the program evaluates the measured first-period beginning payment or zero-rate IPmt call
@@ -2893,6 +3008,24 @@ error 5 for 256 and -1, and error 52 for an unopened number. Zero SHALL remove t
 - **WHEN** Width is used on an open Binary or Input file
 - **THEN** it SHALL accept the measured width of five without error
 - **AND** no effect in those modes is specified by this measurement
+
+### Requirement: An array element supplies the file number in file statements
+
+Both grammars SHALL accept a single-subscript array element such as `#arr(0)` as the file number in
+`Open`, `Get`, `Put`, `Input #`, `Line Input #`, `Print #`, `Write #`, `Seek`, `Lock`, `Unlock`,
+`Width #`, and each entry in a `Close` list. The interpreter SHALL evaluate the array element and
+use its value as the file number. An indexed name that resolves to a non-array SHALL raise the
+existing not-implemented error naming [#7133](https://github.com/hexide-io/HexIDE/issues/7133).
+
+#### Scenario: A Binary file is read through a file number stored in an array
+
+- **WHEN** `arr(0)` contains an available file number and `Open f For Binary As #arr(0)` opens a file
+- **THEN** `Get #arr(0), , b` reads from that open handle into `b`
+
+#### Scenario: A file is closed through the file numbers stored in two array elements
+
+- **WHEN** `arr(0)` and `arr(1)` contain two open file numbers
+- **THEN** `Close #arr(0), #arr(1)` closes both handles
 
 ### Requirement: File locks within a program
 
@@ -3506,8 +3639,9 @@ Non-finite arguments SHALL refuse as unimplemented. IRR and MIRR SHALL execute t
 recorded in the precision note (Horner masks 9 and 84), authorized by Jen’s 2026-11-17 decision
 in #2525, preserving their documented computed bits and measured error numbers. Their
 measured argument conversions, sign domains, nonconvergence and ReinvestRate -1 cases in #4883
-SHALL execute with the measured error numbers. A zero IRR guess and negative MIRR radicands
-SHALL remain refused as unmeasured. The new leading-zero IRR and loss/10,001-flow MIRR rows
+SHALL execute with the measured error numbers. Negative MIRR radicands SHALL raise error 5,
+including for odd roots. A zero IRR guess SHALL remain refused pending a model that matches
+the measured results. The leading-zero IRR and loss/10,001-flow MIRR rows
 SHALL use those same closest models under the standing precision exception, retaining the
 computed bits documented in the precision note. Their accepted #2525 results SHALL remain unchanged.
 
@@ -3529,9 +3663,9 @@ computed bits documented in the precision note. Their accepted #2525 results SHA
 - **THEN** the error number is 5, 11, or 5, respectively
 
 #### Scenario: Measured cash-flow domains and remaining precision gaps
-- **WHEN** IRR has the measured nonconvergence or MIRR has ReinvestRate -1 in #4883
+- **WHEN** IRR has the measured nonconvergence, or MIRR has ReinvestRate -1 or a negative radicand in #4883
 - **THEN** it raises error 5
-- **WHEN** IRR has a zero guess or MIRR has a negative radicand, or a power exceeds 20,000 periods
+- **WHEN** IRR has a zero guess
 - **THEN** execution stops with HexIDE's not-implemented error naming #4883
 
 #### Scenario: Additional authorized closest-model cash flows
@@ -4021,14 +4155,29 @@ Where an item breaks follows the host font, as VB6's follows the desktop font.
 
 The interpreter SHALL read and write Type arrays and Type array fields in the packed order measured
 in [#4925](https://github.com/hexide-io/HexIDE/issues/4925), native and p-code agreeing. Dynamic array
-fields SHALL carry a descriptor in Binary and Random files. A Random Get into a dynamic Type array
+fields SHALL carry a descriptor in Binary and Random files. A Random Get into an unlocked dynamic Type array
 SHALL install descriptor bounds before reading its elements, including when a short record raises 59.
+
+#### Scenario: Get into a locked dynamic Type array
+- **WHEN** Binary or Random Get targets a dynamic Type array locked by a ByRef element
+- **THEN** it SHALL raise 10 and preserve the array's bounds and elements, as measured in [#7008](https://github.com/hexide-io/HexIDE/issues/7008)
+- **AND** Random Get SHALL read the record and advance to the next record before raising 10 (L1)
+- **AND** in the measured Binary cases, Seek SHALL report LOF + 1 with an explicit position (L2, L5, L10, L11 and L13) or stay unchanged with an omitted position (L12 and L14)
 
 #### Scenario: Array fields round-trip
 - **WHEN** a Type containing fixed or dynamic array fields is written and read
 - **THEN** its elements retain their measured values and dynamic fields take descriptor bounds
 - **AND** Binary reads past EOF zero-fill, while a Random Put exceeding the record raises 59 without writing
 - **AND** object array fields report the object-reference compile error
+
+#### Scenario: Binary or Random Get replaces an Integer array field held ByRef
+- **WHEN** Get reads a Type whose dynamic Integer array field has an element passed ByRef
+- **THEN** the record SHALL replace the field's bounds and elements, as measured in [#7008](https://github.com/hexide-io/HexIDE/issues/7008) (L3 and L4)
+
+#### Scenario: Indexed Type fields passed ByRef
+- **WHEN** a ByRef Integer argument names an element of a Type's array field or a field of an element in an array of Types, including through `With`
+- **THEN** stores through the parameter SHALL update the named storage during the call
+- **AND** the targets in [oracle PR #7042](https://github.com/hexide-io/HexIDE/pull/7042) SHALL each read back 7
 
 #### Scenario: Lazy Collection array fields
 - **WHEN** a Type has a fixed or dynamic Collection array field declared As New
@@ -4197,11 +4346,12 @@ and [loaded runtime paint](../../../docs/vb6-fidelity-oracle/a-form-based-games-
 
 A `VB.MDIForm` SHALL run as a top-level form when it is the startup object or when a statement loads it.
 The interpreter SHALL use `MDIForm_` for its form events and include it in `Forms` while loaded. Its
-outer dimensions SHALL include the sizable form's frame, and its scale dimensions SHALL be 60 twips
-less than the client dimensions. The default `AutoShowChildren` SHALL read True, and `ActiveForm`
-SHALL read Nothing. Assigning `AutoShowChildren` or loading a file that sets it to False SHALL refuse
-with #5313. An MDI child or an MDI form with saved controls or menus SHALL refuse before its Initialize
-event, naming #5313. [VB6 SP6 measurements, oracle PR #6569](https://github.com/hexide-io/HexIDE/pull/6569).
+outer dimensions SHALL include the sizable form's frame, and its workspace SHALL have a 60-twip inset
+per axis. The default `AutoShowChildren` SHALL read True, and `ActiveForm`
+SHALL read Nothing while it has no active child. [VB6 SP6 measurements, oracle PR #6569](https://github.com/hexide-io/HexIDE/pull/6569).
+The MDI form SHALL take `AutoShowChildren` from the form file on each load, with a saved `0` reading False.
+Assigning a Boolean changes how later children load. Other conversions SHALL refuse with #5313 pending measurement.
+[VB6 SP6 measurements, oracle PR #7187](https://github.com/hexide-io/HexIDE/pull/7187).
 
 Built-in member lookup SHALL use the measured `_MDIForm` member table for an MDI form. A Form-only
 name in its module SHALL follow ordinary bare-name lookup. [VB6 SP6 member measurements, oracle PR #6626](https://github.com/hexide-io/HexIDE/pull/6626).
@@ -4218,10 +4368,71 @@ name in its module SHALL follow ordinary bare-name lookup. [VB6 SP6 member measu
 - **THEN** `MDIForm_Resize` runs during the statement and reads scale dimensions 4500 by 2955
 - **AND** `MDIForm_Activate` runs after the statement returns
 
-#### Scenario: Refuse an MDI child
+#### Scenario: Show or load an MDI child
 
-- **WHEN** a statement tries to load or show a form saved with `MDIChild = -1`
-- **THEN** the statement reports the MDI child refusal naming #5313 before its Initialize runs
+- **WHEN** a statement first shows an MDI child, or loads one with `AutoShowChildren` True, before its MDI parent has loaded
+- **THEN** the interpreter SHALL run the child's Initialize, the parent's Initialize and hidden Load, then the child's Load
+- **AND** the parent's Resize and the child's Resize run before the statement returns, with each Activate posted in that order
+- **AND** both forms are visible and the parent precedes the child in `Forms`
+
+#### Scenario: Start at an MDI child
+
+- **WHEN** an MDI child is the startup object of a desktop or made program with an MDI parent
+- **THEN** the interpreter SHALL run the same events as an explicit child `Show`, including when `AutoShowChildren` is False and the project has no standard module
+- **AND** the program stays running until no forms remain loaded
+
+#### Scenario: Load a child with AutoShowChildren False
+
+- **WHEN** the program loads a child while `AutoShowChildren` is False
+- **THEN** the child SHALL take its cascade position and load hidden
+- **AND** showing the parent leaves the child hidden until its own `Show` or `Visible = True`
+- **AND** unloading the parent also unloads any hidden children
+
+#### Scenario: Show a child under a hidden parent
+
+- **WHEN** a child becomes visible and its loaded parent is hidden
+- **THEN** the runtime SHALL show the parent before showing the child
+- **AND** a parent already shown since load receives no further Resize or Activate from this transition
+- **AND** when the parent's own Load shows or loads the child, the parent's Resize runs there and every Activate waits
+  until that Load returns, with no second parent Resize when the parent is shown after it
+
+#### Scenario: Cascade children in a 4500 by 2955 twip workspace
+
+- **WHEN** two ordinary MDI children are shown and one is unloaded and shown again
+- **THEN** the child frames SHALL open at (0, 0), (390, 390) and (780, 780), each 3720 by 2175 twips with 3480 by 1590 twips of client area
+- **AND** the coordinates are relative to the MDI workspace and use the runtime's 15 twips per device-independent pixel
+
+#### Scenario: Change the active MDI child
+
+- **WHEN** a statement shows another child or calls SetFocus on a different visible child
+- **THEN** the interpreter SHALL post the old child's Deactivate and the new child's Activate in that order
+- **AND** the parent's ActiveForm identifies the active child
+
+#### Scenario: Minimize and restore a child
+
+- **WHEN** a statement minimizes the active child or restores a minimized child
+- **THEN** the interpreter SHALL run the child's Resize during the assignment and post the change in child activation
+- **AND** a minimized child remains visible with a 2400 by 420 twip frame at the bottom left and a zero-sized client
+- **AND** restoration returns the child to its former size and position
+
+#### Scenario: Unload an MDI form with two children
+
+- **WHEN** a statement unloads the parent
+- **THEN** the interpreter SHALL run the parent's QueryUnload with mode 1, both children's QueryUnload with mode 4, both children's Unload, then the parent's Unload
+- **AND** both passes over the children follow `Forms` order
+
+#### Scenario: Close an inactive child from its caption
+
+- **WHEN** the user closes an inactive child with its close button
+- **THEN** the runtime SHALL run that child's QueryUnload with mode 0, then its Unload
+- **AND** the current child stays active
+
+The measured child lifecycle, activation and frame values come from the [SP6 oracle](../../../docs/vb6-fidelity-oracle/an-mdi-form-and-its-child-at-run-time.md)
+and [oracle PR #7076](https://github.com/hexide-io/HexIDE/pull/7076). The fitted cascade wraps and applies to other saved
+`Client` values by design. Pointer activation and the minimize and restore buttons use the same transitions as the
+corresponding statements. A child with a saved `StartUpPosition`, `Left` or `Top` line or a visible top-level menu SHALL
+refuse with #5313 before Initialize. Maximizing, hiding or showing a child modally, assigning its `Left`, `Top`, `Width` or
+`Height`, calling `Move` or `Arrange`, and a child's cancellation of a parent unload SHALL refuse with #5313.
 
 #### Scenario: Use a member a plain Form has and an MDI form lacks
 
@@ -4252,3 +4463,44 @@ name in its module SHALL follow ordinary bare-name lookup. [VB6 SP6 member measu
 - **WHEN** the program assigns `ScaleHeight` through an `Object` or `Variant` holding the MDI form, or uses `CallByName` with `VbLet`
 - **THEN** the assignment SHALL raise run-time error 383 and preserve the previous value
 - **AND** an early-bound assignment SHALL report the restricted-function compile error when the statement executes, as measured in [#6734](https://github.com/hexide-io/HexIDE/issues/6734)
+
+### Requirement: An MDI menu bar and aligned PictureBoxes share the client area
+
+The MDI form SHALL use its saved client size for the menu bar, controls and workspace. A visible menu bar occupies
+the top of the client area and uses the runtime's menu colour. The runtime SHALL support one `PictureBox` per top,
+bottom and left edge, plus Timer, CommonDialog and ImageList.
+[VB6 SP6 client-area measurements](../../../docs/vb6-fidelity-oracle/an-mdi-form-with-a-menu-and-aligned-pictureboxes.md).
+
+#### Scenario: Refuse an unmeasured MDI configuration
+
+- **WHEN** the saved MDI form uses another control or alignment, multiple controls on an edge, an aligned control hidden at load, disabled scroll bars, or `WindowList = True`
+- **THEN** the runtime SHALL refuse before Initialize and name the unsupported configuration and #5313
+
+#### Scenario: Show the measured MDI form with its menu and aligned controls
+
+- **WHEN** the program shows the 4560 by 3015 twip client with a File menu, 600-twip top, 300-twip bottom and 900-twip left PictureBox
+- **THEN** the MDI form SHALL read 4800 by 3600 twips outside and 3600 by 1755 twips of workspace
+- **AND** the top and bottom controls span the client width and the left control fills the height between them
+- **AND** the MDI form's Resize runs first, then each aligned control's Resize in top, bottom, left order, as measured in
+  [#7168](https://github.com/hexide-io/HexIDE/issues/7168) and the
+  [VB6 SP6 Resize order probe](../../../docs/vb6-fidelity-oracle/an-mdi-form-with-a-menu-and-aligned-pictureboxes.md#the-resize-order-scrollbars-false-a-toolbar-and-a-statusbar-2026-12-15-5313-7168)
+- **AND** the first two child frames cascade at (0, 0) and (390, 390), each 3210 by 1365 twips
+
+#### Scenario: Resize the MDI form's client area
+
+- **WHEN** the program resizes the loaded MDI form's client area or the window system resizes it after its first Show
+- **THEN** the MDI form's Resize SHALL run first, then each aligned PictureBox whose dimensions changed SHALL raise Resize in top, bottom, left order
+
+#### Scenario: Resize the aligned controls and workspace
+
+- **WHEN** a top PictureBox's Height changes, only that control and the left PictureBox change size, and the left box precedes the top box in the saved form
+- **THEN** the runtime SHALL raise Resize on the left PictureBox first and the top PictureBox second
+- **AND** other PictureBox Width and Height assignments SHALL refuse naming #5313
+- **AND** changing visibility keeps the hidden control's geometry and raises Resize only on controls whose size changes, refusing if several would resize
+
+#### Scenario: Widen the parent while the workspace overflows
+
+- **WHEN** the program widens the measured MDI form from 4800 to 6300 twips after enlarging the top and hiding the bottom PictureBox
+- **THEN** the MDI form's Resize SHALL read ScaleWidth 4845 and ScaleHeight 1200, before the top and hidden bottom controls raise Resize
+- **AND** after DoEvents the MDI form reads ScaleHeight 1455 with no further Resize
+- **AND** the runtime exposes scroll bars for overflowing children, inferred from the measured 255-twip loss per axis

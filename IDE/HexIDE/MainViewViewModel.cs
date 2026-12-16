@@ -255,6 +255,8 @@ public partial class MainViewViewModel : ObservableObject
     public string BrandHomeMenuHeader => string.Format(localization.GetString("Str.Menu.Help.BrandHome"), Distribution.DisplayName);
     public string BrandSupportMenuHeader => string.Format(localization.GetString("Str.Menu.Help.BrandSupport"), Distribution.DisplayName);
     public DelegateCommand OpenLogFolderCommand { get; }
+    public DelegateCommand PrintCommand { get; }
+    public DelegateCommand PrintSetupCommand { get; }
 
     private static async Task OpenLogFolderAsync(IWindowManager windows, ILocalizationService strings,
         ILogFolderOpener opener)
@@ -1872,6 +1874,17 @@ public partial class MainViewViewModel : ObservableObject
             if (callStack.ShownFrame?.Module is { } module) RevealBreak(module);
         };
         ProjectExplorer = projectExplorer;
+        var printing = new Printing.PrintCodeService(windowManager, editorService, settingsService, localization, UserRegion.Culture);
+        ProjectExplorer.ConnectPrinting(printing, () => ActiveCodeDocument);
+        PrintCommand = printing.CreatePrintCommand(() =>
+        {
+            var editor = ActiveCodeDocument;
+            var explorer = ProjectExplorer.GetPrintContext(editor);
+            var module = documentDockService.ActiveDocument?.OpenDocument ?? explorer.Module;
+            return new Printing.PrintContext(module, explorer.Project ?? module?.Project, editor);
+        });
+        PrintSetupCommand = new DelegateCommand(printing.ShowSetup);
+        ProjectExplorer.PrintContextChanged += PrintCommand.RaiseCanExecutedChanged;
         ColorPalette = colorPalette;
         ObjectBrowser = objectBrowser;
         TranslationEditor = translationEditor;
@@ -1881,6 +1894,7 @@ public partial class MainViewViewModel : ObservableObject
         Diagnostics = diagnostics;
         OpenDiagnosticsCommand = new DelegateCommand(OpenDiagnostics);
         OpenProtocolInspectorCommand = new DelegateCommand(OpenProtocolInspector);
+        UseAutomationLaunch(HexIDE.Automation.Pipe.AutomationLaunch.Current);
         FocusedProjectUtil = focusedProjectUtil;
 
         this.windowStateService = windowStateService;
@@ -1903,6 +1917,7 @@ public partial class MainViewViewModel : ObservableObject
         documentDockService.PropertyChanged += (_, e) =>
         {
             if (e.PropertyName != nameof(IDocumentDockService.ActiveDocument)) return;
+            PrintCommand.RaiseCanExecutedChanged();
             if (!ReferenceEquals(previousCode, ActiveCodeDocument)) previousCode?.LeaveLastPositionLine();
             previousCode = ActiveCodeDocument;
         };
@@ -2659,8 +2674,9 @@ public partial class MainViewViewModel : ObservableObject
             FileTypeFilter = [new Avalonia.Platform.Storage.FilePickerFileType("JSON") { Patterns = ["*.json"] }],
         });
         if (paths?.FirstOrDefault() is not { } file || projectRunnerService.IsRunning) return;
-        // A launch file names the program it starts, so a downloaded one is asked about as a downloaded project is (#1121).
-        if (!await projectRunnerService.MayRunFileAsync(file))
+        // A launch file names the program it starts, usually a backend running the loaded project's code, so the launch
+        // file and the loaded projects' code are asked about as F5 asks (#1121, #6987).
+        if (!await projectRunnerService.MayStartExternalSessionAsync(file))
             return;
         OpenImmediateTool();
         await ExternalDebugger.StartAsync(file);
@@ -2838,15 +2854,17 @@ public partial class MainViewViewModel : ObservableObject
 
     private bool TryOpenAlreadyCarried(ProjectDefinition project, string path)
     {
+        var share = HexIDE.IO.LocalPath.ShareOf(project.AbsolutePath is { } own
+            ? Path.GetDirectoryName(HexIDE.IO.LocalPath.FullPath(own)) : null);
         foreach (var form in project.Forms)
-            if (SamePath(form.AbsolutePath, path))
+            if (SamePath(form.AbsolutePath, path, share))
             {
                 editorService.EditForm(form);
                 return true;
             }
 
         foreach (var module in project.Modules)
-            if (SamePath(module.AbsolutePath, path))
+            if (SamePath(module.AbsolutePath, path, share))
             {
                 if (module.FormPart is { } formPart) editorService.EditForm(formPart);
                 else editorService.EditCode(module);
@@ -2854,7 +2872,7 @@ public partial class MainViewViewModel : ObservableObject
             }
 
         foreach (var document in project.RelatedDocuments)
-            if (SamePath(document.AbsolutePath, path))
+            if (SamePath(document.AbsolutePath, path, share))
             {
                 editorService.EditRelatedDocument(document);
                 return true;
@@ -2868,11 +2886,16 @@ public partial class MainViewViewModel : ObservableObject
     /// <c>LspDocumentUri</c> applies to <c>file:</c> URIs — the filesystem decides this, not the IDE, and
     /// assuming either answer everywhere is how a file gets carried twice or refused wrongly.
     /// </summary>
-    private static bool SamePath(string? carried, string picked) =>
+    /// <remarks>
+    /// Made full by their text, with short names expanded only where the walk keeps a path on this computer or the project's
+    /// share (<see cref="HexIDE.IO.LocalPath.Comparable"/>). Every carried member is compared on every Add File, and a member's
+    /// folder can have become a link to another computer since its project loaded, which GetFullPath reads through (#6908).
+    /// </remarks>
+    internal static bool SamePath(string? carried, string picked, string? share) =>
         carried != null
      && string.Equals(
-            Path.GetFullPath(carried),
-            Path.GetFullPath(picked),
+            HexIDE.IO.LocalPath.Comparable(carried, share),
+            HexIDE.IO.LocalPath.Comparable(picked, share),
             OperatingSystem.IsWindows() ? StringComparison.OrdinalIgnoreCase : StringComparison.Ordinal);
 
     private T? FindDock<T>(Func<T, bool> action) where T : class, IDockable => FindDock<T>(Layout, action);
@@ -3126,6 +3149,27 @@ public partial class MainViewViewModel : ObservableObject
     /// from the connection list, which is where trouble is reported.
     /// </remarks>
     public ICommand OpenProtocolInspectorCommand { get; private set; } = null!;
+
+    private HexIDE.Automation.AutomationMenuState automationMenu = null!;
+
+    /// <summary>Whether this launch opted in to automation, which is when Tools → Stop Automation shows (#6942).</summary>
+    public bool IsAutomationOptedIn => automationMenu.IsOptedIn;
+
+    /// <summary>Tools → Stop Automation: the status bar's Stop, from the keyboard, enabled while the pipe listens (#6942).</summary>
+    public ICommand StopAutomationCommand => automationMenu.StopCommand;
+
+    /// <summary>Follows <paramref name="launch"/>'s automation: <see cref="AutomationLaunch.Current"/> in the IDE, another in a test.</summary>
+    internal void UseAutomationLaunch(HexIDE.Automation.Pipe.AutomationLaunch launch)
+    {
+        automationMenu?.Dispose();
+        automationMenu = new HexIDE.Automation.AutomationMenuState(launch, () =>
+        {
+            OnPropertyChanged(nameof(IsAutomationOptedIn));
+            OnPropertyChanged(nameof(StopAutomationCommand));
+        });
+        OnPropertyChanged(nameof(IsAutomationOptedIn));
+        OnPropertyChanged(nameof(StopAutomationCommand));
+    }
 
     public void OpenProtocolInspector() => OpenProtocolInspector(null);
 

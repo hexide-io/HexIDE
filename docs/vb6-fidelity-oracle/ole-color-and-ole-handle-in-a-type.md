@@ -38,3 +38,43 @@ above).
 
 **Not measured:** `OLE_HANDLE` in a project with no OLE Automation reference; stdole2's other aliases, such as
 `OLE_XPOS_PIXELS` and `OLE_OPTEXCLUSIVE`; an `OLE_COLOR` parameter or function result.
+
+## stdole's other types in a project with no references (2026-12-14, #6864, `/make`, native and p-code, SP6)
+
+**The question.** The rows above showed that `OLE_COLOR` needs the OLE Automation reference. Do stdole's other types
+need it too, or does VB6 bind some of them without it? `Picture` and `StdFont` are common in real forms, so the obvious
+guess, "every stdole type needs the reference", had to be checked name by name. A single `OLE_COLOR` row looks the same
+under that guess and under "only some do".
+
+**The probe.** One project per row, each with one standard module whose `Sub Main` holds the line, built with `/make`
+as native code and as p-code, and the EXE run. Each project's `.vbp` has **no `Reference=` line at all**, unless the row
+says otherwise. Native code and p-code agreed on every row.
+
+| Row | VB6 |
+|---|---|
+| with the OLE Automation reference: `Dim p As Picture`, then `TypeName(p)` | `Nothing`: the cross-check |
+| `Dim c As OLE_COLOR` | **compile error "User-defined type not defined"**, as in the rows above. `/make`'s log names Line 4 for this row and each local row below |
+| `Dim h As OLE_HANDLE` | the same compile error |
+| a module-level `Private f As StdFont` | the same compile error, reported at line 0 |
+| `Dim p As Picture` | the same compile error |
+| `Dim q As StdPicture` | the same compile error |
+| `Dim d As IPictureDisp` | the same compile error |
+| `Dim t As Font` | the same compile error |
+| `Dim u As IFontDisp` | the same compile error |
+| `Dim p As stdole.StdPicture`, qualified by the library's name | the same compile error |
+| `Dim o As Object`, `Set o = LoadPicture()`, then `TypeName(o)` and `o.Type` | `Picture` and 0: no error |
+
+**What the rows show:**
+- **Every stdole type tried needs the reference:** a scalar alias, a class, a dispatch interface and an alias of one
+  alike. Naming the library doesn't help.
+- **`LoadPicture` works without the reference,** and returns a picture whose `TypeName` is `Picture`. The function is
+  VB's own, so only the type *names* go with the reference.
+
+So the guess held, for these nine names. `/make`'s log gave the module-level declaration's error as Line 0, and every
+local one as Line 4. Why the two differ wasn't explored.
+
+**Not measured:** stdole's other names without the reference, such as `OLE_XPOS_PIXELS`, `OLE_OPTEXCLUSIVE` and
+`OLE_TRISTATE`; a parameter or a function result of one of these types; `New StdFont`.
+
+**HexIDE, on main at `01e6fc9a1` (2026-12-14), read and not run:** `VB6InBoxTypes.TryResolve` resolves stdole's names
+whatever the project references, so each of these declarations runs (#6864).

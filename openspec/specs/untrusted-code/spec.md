@@ -34,8 +34,10 @@ claimed or the program built.
 
 ### Requirement: Every route that runs the code SHALL ask
 The question SHALL be asked by every route that runs a project's code: F5, F8, Run To Cursor, Start With Full Compile,
-Restart, an add-in's launch and Run with VB6. Starting an external debug session SHALL ask when its launch file is
-itself marked as downloaded, because a launch file names the program it starts.
+Restart, an add-in's launch and Run with VB6. Starting an external debug session SHALL ask too, because a launch file
+names the program it starts, and that program usually runs the loaded project's code. Its question SHALL cover the
+launch file when it is itself marked as downloaded, and every loaded project's code that came from outside this
+computer and hasn't been allowed, each file once, in one question.
 
 #### Scenario: Run with VB6
 - **WHEN** Run with VB6 is chosen for a project with a downloaded module
@@ -44,6 +46,10 @@ itself marked as downloaded, because a launch file names the program it starts.
 #### Scenario: A downloaded launch file
 - **WHEN** an external debug session is started from a launch file marked as downloaded
 - **THEN** HexIDE asks before the session starts
+
+#### Scenario: A downloaded project started through a local launch file
+- **WHEN** an external session starts from a launch file nothing marks, while a loaded project has a downloaded module
+- **THEN** HexIDE asks, naming that module, before the session starts
 
 ### Requirement: An answer SHALL hold for the session and no longer
 A Yes SHALL let those files run for the rest of the session without asking again, in any project that includes them. A
@@ -104,7 +110,8 @@ itself.
 A tool that starts a run SHALL reply, while the question is up, that the run has not started, that a security prompt is
 open, which files it names, and that the answer is the person's. No reply SHALL say how to answer the prompt, so that
 nothing coaches an automated caller towards allowing downloaded code on the person's behalf. That holds for the start's
-own reply, for the note any tool adds about an open dialog, and for a refusal because the prompt holds the window.
+own reply, for the note any tool adds about an open dialog, and for a refusal because the prompt holds the window. No tool SHALL answer the prompt either: every verb that would is refused (#6996), as the
+`hexide-mcp-server` capability requires of every security prompt.
 
 #### Scenario: run_project on a downloaded project
 - **WHEN** `run_project` starts a project with a downloaded module
@@ -113,3 +120,7 @@ own reply, for the note any tool adds about an open dialog, and for a refusal be
 #### Scenario: Another tool while the prompt is open
 - **WHEN** any tool's reply notes the open trust prompt, or refuses because it holds the window
 - **THEN** it says the prompt is the person's decision, and not that `interact` answers it
+
+#### Scenario: Answering the trust prompt through a tool
+- **WHEN** `interact` invokes Yes, or `press_key` sends Enter, while the trust prompt is open
+- **THEN** it is refused, saying the answer is the person's, and the run has not started

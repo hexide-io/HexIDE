@@ -408,6 +408,53 @@ buttons of 55 each, at Left 0, 55, 110 and 165, or four of 75 with TextAlignment
 - With Wrappable False from the start, Width 2000 or 1000 left the six in one row. Wrappable True with Width 8000 gave
   one row again.
 
+### A tab in a caption, in session 0's font (2026-12-14, #6936, SP6)
+
+**The question.** The rows above found that a tab added 8 pixels on the logged-on desktop, where the caption font is
+Segoe UI 9. #6886 found that a tab's extent from `GetTextExtentPoint32W` is unreliable in a 32-bit process: in 5 of 7
+processes it was 0 pixels, and in the others the width of the glyph the tab maps to. Does a tab add a fixed 8 pixels,
+or the width of its glyph in the caption font?
+
+**The probe.** One Toolbar, `Align = 1`, on a shown form. For each caption, the buttons were cleared, one button was
+added with that caption, and ButtonWidth and ButtonHeight were read in twips. Then TextAlignment was set to 1 and the
+captions were run again. Run from PowerShell Direct, so in session 0, where the caption font is an 8-point font (see
+*Caption widths* above). `Screen.TwipsPerPixelX` was 15. Built with `/make` on vb6.exe 6.00.9782 with MSVBVM60
+6.00.9848, en-GB, with MSCOMCTL.OCX, as native code and as p-code: both logged every row the same.
+
+| Caption | ButtonWidth, captions below | Pixels | ButtonWidth, captions right (TextAlignment 1) | Pixels |
+|---|---|---|---|---|
+| `AB` | 345.2599 | 23, the minimum | 645.1654 | 43, the minimum |
+| `A` vbTab `B` | 360 | **24** | 659.9055 | **44** |
+| `A B`, a space | 360 | **24** | 659.9055 | **44** |
+| `A` vbTab vbTab `B` | 404.7874 | **27** | 705.2599 | **47** |
+| vbTab, `A` vbTab, vbTab `A`, `""` | 345.2599 | 23 | 645.1654 | 43 |
+| `WWWWWWWW` vbTab `W` | 1635.024 | 109 | 1934.929 | 129 |
+
+ButtonHeight was 540.2835 with a caption below and 329.9528 otherwise. Assigning `A` vbTab `B` to the Caption of a
+button added as `AB` gave 360, as adding it did. Each Caption read back with its tabs.
+
+**What it shows.** In session 0's 8-point font a tab added 3 pixels, the same as a space: `A` vbTab `B` was 24
+pixels, as `A B` was, and two tabs added 6. That is the width #6886 found for the glyph a tab maps to in MS Sans Serif
+8.25, so these rows fit a tab measured as its glyph, and not the fixed 8 pixels the desktop rows gave. The desktop's 8
+would then be the glyph's width in Segoe UI 9.
+
+**The glyphs, measured with GDI on the host** (Windows Server 2025, 96 dpi, 2026-12-14, not the oracle VM). Each font
+was created at its point size, the tab mapped to a glyph with `GetGlyphIndicesW`, and that glyph measured with
+`GetTextExtentPointI`. 32-bit and 64-bit processes gave the same widths:
+
+| Font | The tab's glyph | A space | `AB` |
+|---|---|---|---|
+| Segoe UI 9 | **8** | 3 | 15 |
+| MS Sans Serif 8 and 8.25 | **3** | 3 | 14 |
+| Tahoma 8 and 8.25 | 11 | 3 | 13 |
+| Arial 9.75 | 10 | 4 | 18 |
+
+Segoe UI 9's 8 is the desktop rows' 8. In MS Sans Serif 8 a tab and a space are both 3, as in the rows above, and `AB`
+is 14, so `AB` is 21 pixels and takes the minimum. Tahoma 8 would have made `A` vbTab `B` 31. So session 0's caption
+font fits MS Sans Serif 8, which is inferred from these widths: its name wasn't read.
+
+**Not measured:** a line break in this font, and a tab with an ampersand.
+
 ### Drawing a bound ImageList (2026-10-27, #2334)
 
 **The probe:**
@@ -779,6 +826,52 @@ same on this guest.
 `HotImageList` for a hot button on a flat bar. When that list is `Nothing` it chooses none, so `Render` (`:76`) draws no
 image. VB6 draws the emboss and the normal image. #4407 tracks building it.
 
+### List bindings through a Variant, and alternate lists by size and emptiness (2026-12-14, #4407, SP6)
+
+**The question.** Two binding cases were left refused after the 11-21 rows. First, the early-bound Let of a number,
+Empty or Null went through a Variant, where the rows above used a literal (a compile error) or the keywords. Second,
+an alternate list's geometry was measured only at 16 px and against a 32 px list with images.
+
+**The probe.** A form held `Toolbar1`, `Toolbar2` and six ImageLists. At run time `IL16` and `IL16b` were each given one
+16 × 16 bitmap, `IL24` and `IL24b` one 24 × 24 bitmap, and `IL32e` was given `ImageWidth` and `ImageHeight` 32 with
+no image. `ILe` was left empty at 0 × 0. Every row ran under `On Error Resume Next`. Built with `/make` on vb6.exe
+6.00.9782 with MSVBVM60 6.00.9848, en-GB, with MSCOMCTL.OCX, as native code and as p-code: both logged every row the
+same. The rows' descriptions came from a second run of A1, A2, A5 and A8.
+
+**Binding a value that isn't a list.** Before each row, `Set Toolbar1.ImageList = IL16`. `Pick(i)` is a Function
+returning a Variant.
+
+| Row | Assignment | Err | `ImageList` afterwards |
+|---|---|---|---|
+| L1 | `Form1.Toolbar1.ImageList = Pick(i)`, holding 5, 0, Empty, Null, `"IL16b"`, 1.5 or True | **424** each | IL16, unchanged |
+| L2 | `o.ImageList = Pick(i)`, `o` a `Dim o As Object` holding Toolbar1, the same seven | **13** each | IL16, unchanged |
+
+So through a Variant the early-bound Let is 424 for every value, as it was for the `Empty` and `Null` keywords above.
+A String naming a list doesn't bind it, early or late.
+
+**Binding an alternate list.** Before each row all three lists were set to Nothing, and then the normal list was bound
+where one is named.
+
+| Row | Normal list | Assignment | Err | The alternate afterwards |
+|---|---|---|---|---|
+| A1, A2 | IL16 | `Set DisabledImageList = IL32e`, `Set HotImageList = IL32e` | **380** "ImageList Image sizes must be the same" | Nothing |
+| A3, A4 | IL24 | `Set DisabledImageList = IL24b`, `Set HotImageList = IL24b` | 0 | IL24b |
+| A5, A6 | none | `Set DisabledImageList = ILe`, `Set HotImageList = ILe` | **35613** "ImageList must be initialized before it can be used" | Nothing |
+| A7 | none | `Set DisabledImageList = IL32e` | **35613** | Nothing |
+| A8 | IL16 | `Set DisabledImageList = ILe` | **380** | Nothing |
+| A9 | IL24 | `Set DisabledImageList = ILe` | **380** | Nothing |
+| A10 | IL24 | `Set DisabledImageList = IL32e` | **380** | Nothing |
+
+The normal list bound without an error in every row.
+
+**What it shows:**
+- **An empty alternate list is refused whatever size it was given:** 35613 with no normal list, and 380 with one.
+- **Two lists of one size bind at 24 px as at 16.** With the 11-21 rows, a populated alternate list binds when its
+  size matches the normal list's, and is 380 when it doesn't.
+
+**Not measured:** a populated alternate list of a size other than 16 px with no normal list, and an empty list given
+16 × 16 as an alternate to a 16 px list.
+
 ### A Buttons bag in another order (2026-11-21, #21, design-time, IDE, SP6)
 
 **The question.** #21's findings list asks, as Q15, whether the order of the lines inside an OCX's `BeginProperty` bag
@@ -813,3 +906,54 @@ that changes the order inside this bag doesn't change what VB6 loads. The next V
 
 - **Another control's bag,** such as a ListView's `ColumnHeaders` or a StatusBar's `Panels`. This is one control.
 - **A bag whose `NumButtons` disagrees with its blocks,** or one with a block missing.
+
+### A button-less bar's height at load: its saved Height and its ButtonHeight (2026-12-15, #7191, `/make`, native and p-code, SP6)
+
+**The question.** Two button-less bars aligned at the top have been measured, and each read a height equal both to its
+saved `Height` and to its saved `ButtonHeight` plus 90 twips. The bar in [Defaults](#defaults) was 660 with
+`ButtonHeight = 1005` HIMETRIC (570 twips), and the MDI form qf in
+[A Toolbar or StatusBar alone on its edge](an-mdi-form-with-a-menu-and-aligned-pictureboxes.md#a-toolbar-or-statusbar-alone-on-its-edge-and-each-shown-again-beside-a-picturebox-2026-12-15-5313-7168)
+had one at 420 with `582` (330 twips).
+When the two disagree, which one sets the height?
+
+**The probe.** qm, built as qf was: VB6 SP6 (VB6.EXE 6.00.9782), `/make`, native code and
+p-code, each EXE run on the guest's console, Windows 10 at 96 dpi. Its MDI form has no menu and two MSCOMCTL Toolbars,
+neither with buttons, each saved with `ButtonWidth = 609` and `Appearance = 1`:
+- **Toolbar1,** `Align = 1`, saved `Height = 420` and `ButtonHeight = 1005` (570 twips);
+- **Toolbar2,** `Align = 2`, saved at Top 2115, `Height = 900` and `ButtonHeight = 582` (330 twips).
+
+`Sub Main` showed the MDI form, then after a `DoEvents` read each bar's place and size, its `ButtonHeight` and
+`Buttons.Count`.
+
+**Logged, native and p-code alike,** apart from the MDI form's place on the desktop:
+
+| | Toolbar1 | Toolbar2 |
+|---|---|---|
+| Saved `Height`, and `ButtonHeight` + 90 | 420 and 660 | 900 and 420 |
+| **`Height` read** | **660** | **900** |
+| `Left`, `Top`, `Width` | 0, 0, 4560 | 0, 2115, 4560 |
+| `ButtonHeight` | 569.7643 | 329.9533 |
+| `Buttons.Count` | 0 | 0 |
+
+The MDI form's Resize, during `Show`, gave `ScaleWidth` 4500 and `ScaleHeight` 1395, which is 3015 − 660 − 900 − 60.
+Every `Err.Number` was 0.
+
+**What the rows show.**
+- **Neither saved value alone set the height.** Toolbar1 grew past its saved 420 to its `ButtonHeight` + 90.
+  Toolbar2 kept its saved 900, above its `ButtonHeight` + 90.
+- **The larger of the two fits all four bars:** these two, which tell the candidates apart, and the two earlier ones,
+  where they were equal. That's a rule fitted to four bars, all of `Style` 0 and aligned at the top or bottom.
+- **The MDI form's area lost each bar's height as read,** not as saved.
+- **In pixels, at 96 dpi,** `ButtonHeight` read 37.98 pixels for Toolbar1 and 21.997 for Toolbar2 and qf's bar. Toolbar1's 660
+  is 44 pixels and qf's 420 is 28: the button height rounded to whole pixels, plus 6. The 90 twips are those 6 pixels.
+
+**Not measured:**
+- a bar with buttons and a saved `Height` above their row;
+- a flat (`Style = 1`) bar, an unaligned bar, or one aligned left or right;
+- a bar on an ordinary form whose two values disagree.
+
+**HexIDE, on main at `6348dfd4d` (2026-12-15).** An MDI form with a Toolbar refuses before Initialize
+(`IDE/HexIDE.Runtime/MdiFormLayout.cs:35-42`). On an ordinary form, a button-less bar's `Height` reads its last
+height, 660 until it has buttons (`IDE/HexIDE.Runtime/BuiltinControls/VBToolbar.cs:428`, `:336-337`). The bar's own
+height is set from that only once it has had buttons (`:233-237`), and the saved `ButtonHeight` isn't read
+(`IDE/HexIDE.Runtime/Components/InBox/ToolbarComponentClass.cs:82-83`). No HexIDE test reads these two bars yet.

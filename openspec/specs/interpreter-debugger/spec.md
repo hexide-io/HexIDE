@@ -31,20 +31,25 @@ on continuation or session end and SHALL NOT alter how the program stops or step
 A run-time error dialog SHALL retain the active running form as owner and SHALL disable all existing desktop
 windows, including the IDE, until answered, restoring each window's previous enabled state afterwards.
 Opening the error SHALL NOT activate the IDE. Debug from the error and entering break mode after Ctrl+Break
-SHALL activate the IDE. With a desktop running form focused, IDE shortcuts SHALL NOT execute; Ctrl+Break
-SHALL still reach the IDE's Break command. Measured on vb6.exe SP6 in
-[issue #1297's 2026-11-16 comment](https://github.com/hexide-io/HexIDE/issues/1297).
+SHALL activate the IDE.
 
 #### Scenario: Error while the running form is active
 - **WHEN** the running form is active and an unhandled run-time error opens its dialog
 - **THEN** the form owns the dialog, and the IDE is disabled without being brought forward
 - **AND** choosing Debug closes the dialog, restores enabled states and activates the IDE
 
+### Requirement: IDE shortcuts while a running form has focus
+
+With a desktop running form focused, IDE shortcuts SHALL NOT execute; Ctrl+Break SHALL still reach the
+IDE's Break command.
+
 #### Scenario: Keys while a running form has focus
 - **WHEN** a desktop running form has focus
 - **THEN** Find and Immediate shortcuts do not open IDE windows
 - **AND** Ctrl+Break requests a pause and the IDE comes forward when the statement gate enters break mode
 
+Measured on vb6.exe SP6 in
+[issue #1297's 2026-11-16 comment](https://github.com/hexide-io/HexIDE/issues/1297).
 
 ### Requirement: Failed breakpoint conditions explain the stop
 
@@ -63,9 +68,7 @@ SHALL explain the failed condition and its line; the evaluation error SHALL NOT 
 ### Requirement: Breakpoints SHALL be toggleable from every VB6-familiar entry point
 The IDE SHALL let the developer toggle a breakpoint from the keyboard, the Debug menu, and the breakpoint gutter, and SHALL clear every breakpoint on request.
 
-A developer sets and clears breakpoints on a code line without leaving the keyboard or the editor. The breakpoint store is a set of line numbers per document, keyed by the document's identity rather than by any of its names, and counted from the top of the file; a line that never executes simply never breaks. A line in a read-only region of the code window SHALL NOT take a breakpoint.
-
-The interpreter's run engine SHALL refuse a new breakpoint at the start of a logical line in a procedure body whose sole statement is a `Dim` declaration.
+A developer sets and clears breakpoints on a code line without leaving the keyboard or the editor.
 
 #### Scenario: Toggling a breakpoint on the caret line
 - **WHEN** the developer presses F9 in a code window, or chooses Debug ▸ Toggle Breakpoint, or clicks the breakpoint gutter beside a line
@@ -76,9 +79,18 @@ The interpreter's run engine SHALL refuse a new breakpoint at the start of a log
 - **WHEN** the developer presses Ctrl+Shift+F9, or chooses Debug ▸ Clear All Breakpoints
 - **THEN** all breakpoints across all documents are removed
 
+### Requirement: Breakpoint lines and document identity
+The breakpoint store is a set of line numbers per document, keyed by the document's identity rather than by any
+of its names, and counted from the top of the file; a line that never executes simply never breaks. A line in
+a read-only region of the code window SHALL NOT take a breakpoint.
+
 #### Scenario: Pressing F9 on a header line
 - **WHEN** the developer presses F9 on a line of a form's designer block
 - **THEN** no breakpoint is set
+
+### Requirement: Interpreter breakpoints on local Dim declarations
+The interpreter's run engine SHALL refuse a new breakpoint at the start of a logical line in a procedure body
+whose sole statement is a `Dim` declaration.
 
 #### Scenario: Pressing F9 on a local Dim declaration
 - **WHEN** the developer presses F9 on the first line of a standalone `Dim` declaration in a procedure served by the interpreter, with no breakpoint on that line
@@ -90,25 +102,30 @@ The interpreter's run engine SHALL refuse a new breakpoint at the start of a log
 In an open code window, breakpoints SHALL follow their statements through document changes, preserving
 conditions. Inserts, pastes and deletes above a statement, Enter at its first non-blank character, and
 undo/redo SHALL move its breakpoint. Deleting its line or joining it onto the preceding line SHALL
-remove the breakpoint. These shapes reproduce the
-[measured SP6 rows](../../../docs/vb6-fidelity-oracle/a-breakpoint-through-edits-above-it.md); other edits
-use the same rule as decided in #1053, without claiming further measurements.
-
+remove the breakpoint.
 Whole-text replacements and edits while an external debugger is active SHALL NOT remap the interpreter
-store. Closed-document edits SHALL retain stored numbers. Explicit header refreshes SHALL shift
-closed-document breakpoints, while an open window's document change moves its breakpoints exactly once.
-See [Open-window bookmarks follow statements through edits](../bookmarks/spec.md#requirement-open-window-bookmarks-follow-statements-through-edits)
-for the bookmark rule.
+store.
 
 #### Scenario: Insert and undo above a conditional breakpoint
 - **WHEN** a line is inserted above a statement carrying a conditional breakpoint
 - **THEN** the breakpoint and its condition move down one line
 - **AND** undo moves both back and redo moves both down again
 
+These shapes reproduce the
+[measured SP6 rows](../../../docs/vb6-fidelity-oracle/a-breakpoint-through-edits-above-it.md); other edits
+use the same rule as decided in #1053, without claiming further measurements.
+
+### Requirement: Breakpoint lines in closed documents and during header refreshes
+Closed-document edits SHALL retain stored numbers. Explicit header refreshes SHALL shift
+closed-document breakpoints, while an open window's document change moves its breakpoints exactly once.
+
 #### Scenario: Header growth ends at the first body line
 - **WHEN** a header grows by three lines in an open window whose first body line carries a breakpoint
 - **THEN** the breakpoint and its condition move down three lines and are not removed
 - **AND** bookmarks below the header also move three lines
+
+See [Open-window bookmarks follow statements through edits](../bookmarks/spec.md#requirement-open-window-bookmarks-follow-statements-through-edits)
+for the bookmark rule.
 
 ### Requirement: Breakpoints SHALL persist across sessions per user
 Breakpoints SHALL be stored per user beside the project and restored when it is reopened.
@@ -323,14 +340,18 @@ The Immediate window is VB6's primary interactive debugging surface. It is a sin
 - **THEN** a message explains that evaluation is only available in break mode
 
 ### Requirement: Editing code during a run SHALL offer VB6's reset prompt
-The IDE SHALL prompt to reset the project when code is edited during a run, because edits cannot be applied to a suspended execution. While the prompt waits, the IDE SHALL disable every other desktop window and restore each window's previous enabled state when the prompt finishes.
-
-The interpreter cannot hot-patch a running program: the execution position is a live host call stack, not a re-pointable program counter. Rather than silently diverging, HexIDE surfaces the same prompt VB6 showed whenever it could not apply an edit live — which is both honest and familiar.
+The IDE SHALL prompt to reset the project when code is edited during a run, because edits cannot be applied to a suspended execution.
 
 #### Scenario: Editing while the project is running or paused
 - **WHEN** the developer edits code while the project is running or in break mode
 - **THEN** a localized prompt asks "This action will reset your project, proceed anyway?" with OK and Cancel
 - **AND** choosing OK ends the run and keeps the edit, while choosing Cancel reverts the edit and lets the program continue
+
+The interpreter cannot hot-patch a running program: the execution position is a live host call stack, not a re-pointable program counter. Rather than silently diverging, HexIDE surfaces the same prompt VB6 showed whenever it could not apply an edit live — which is both honest and familiar.
+
+### Requirement: The reset prompt disables other desktop windows
+While the prompt waits, the IDE SHALL disable every other desktop window and restore each window's previous
+enabled state when the prompt finishes.
 
 #### Scenario: The window the reset prompt is shown over
 - **WHEN** the reset prompt is asked while the code window's own window is visible and not minimized
@@ -523,53 +544,23 @@ Data tips let a developer read state without opening a window or typing an expre
 ### Requirement: The debugger's line numbers SHALL be the code window's
 Each document a run loads SHALL be given to the interpreter as its whole text, as the code window holds it,
 header included, so that the line a statement starts on in the interpreter is the line it is shown on in the
-code window, with no conversion anywhere between them. Which documents a run loads is a separate question,
-governed by its own requirement and unchanged here.
-
-Breakpoints, the current-statement bar, Run To Cursor, Set Next Statement and the Call Stack all exchange line
-numbers with the interpreter. Giving it only the code after the header would mean correcting by the header's
-length at every one of those, and a single place that forgot would stop on, or show, the wrong line.
+code window, with no conversion anywhere between them.
 
 #### Scenario: Stopping on a breakpoint in a form
 - **WHEN** a run reaches a breakpoint in a form's code
 - **THEN** the current-statement bar is on the line the breakpoint was set on, counted from the top of the file
 
+Which documents a run loads is a separate question, governed by its own requirement and unchanged here.
+
+Breakpoints, the current-statement bar, Run To Cursor, Set Next Statement and the Call Stack all exchange line
+numbers with the interpreter. Giving it only the code after the header would mean correcting by the header's
+length at every one of those, and a single place that forgot would stop on, or show, the wrong line.
+
 ### Requirement: A run-time error nothing handles SHALL halt the program at the statement that raised it
-The halt SHALL follow the Error Trapping setting in Tools > Options > Environment > General. Its default SHALL be
-Break in Class Module. Under every setting, a run-time error that no active error handler traps SHALL
+Under every setting, a run-time error that no active error handler traps SHALL
 stop the program at the statement that raised it, before any procedure unwinds. The developer SHALL be offered End and Debug, and nothing else in the program
 SHALL run until they choose. Debug SHALL enter break mode at that statement with its procedure still active, and
 continuing SHALL run that statement again, all of it. End SHALL end the program as the End command does.
-
-The error is handled if the procedure that raised it, or any procedure below it, would trap it. The search SHALL stop
-at the procedure where the program was entered: an event procedure, a procedure called to handle a `RaiseEvent`, or
-`Sub Main`. A handler in the code that raised an event SHALL NOT see that event's error. A class's error that its caller
-traps SHALL go to the caller under Break on Unhandled Errors, and in a made program. Under the default, a class
-with no handler of its own SHALL halt when its direct standard-module or form caller has an active handler.
-
-VB6's IDE halts this way, and leaving the procedure abandoned while the program carried on let timers and clicks run
-on whatever state it had left half-updated. Measured on vb6.exe: the dialog, what runs behind it, the break's location,
-the retry, and the event boundary (`docs/vb6-fidelity-oracle/an-unhandled-run-time-error.md`, "An unhandled run-time error").
-The default follows the measured direct class-caller shapes
-(`docs/vb6-fidelity-oracle/the-error-trapping-option.md`, hexide-io/HexIDE#5303); unmeasured shapes retain their handlers.
-
-#### Scenario: Break on All Errors with a standard-module handler
-- **WHEN** Error Trapping is Break on All Errors and a standard-module handler would trap an error
-- **THEN** the program halts at the faulting statement, including when it is in a directly called class
-- **AND** Debug followed by Continue retries that statement instead of running the handler
-- **AND** a class's or form's own handler retains its existing behaviour, pending measurement
-
-Measured G1, G2 and G3: `docs/vb6-fidelity-oracle/the-error-trapping-option.md` (#1070).
-
-#### Scenario: Break in Class Module with a trapping direct caller
-- **WHEN** Error Trapping is Break in Class Module and a class without a handler raises an error
-- **AND** its direct caller is a standard module or form with an active handler
-- **THEN** the program halts at the class's faulting statement
-- **AND** Debug followed by Continue retries that statement, without running the caller's handler
-
-Measured G3: `docs/vb6-fidelity-oracle/the-error-trapping-option.md`, and c1:
-`docs/vb6-fidelity-oracle/an-unhandled-run-time-error.md` (#1070). Unmeasured shapes retain their existing
-handler behaviour: a form or standard module raising, a class caller, a longer call chain, and a class's own handler.
 
 #### Scenario: An event procedure divides by zero
 - **WHEN** an event procedure with no error handler raises a run-time error under the debugger
@@ -596,10 +587,45 @@ handler behaviour: a form or standard module raising, a class caller, a longer c
 - **WHEN** the developer chooses End
 - **THEN** the program ends with no `QueryUnload`, `Unload` or `Terminate` event, as the End command ends it
 
+VB6's IDE halts this way, and leaving the procedure abandoned while the program carried on let timers and clicks run
+on whatever state it had left half-updated. Measured on vb6.exe: the dialog, what runs behind it, the break's location,
+the retry, and the event boundary (`docs/vb6-fidelity-oracle/an-unhandled-run-time-error.md`, "An unhandled run-time error").
+The default follows the measured direct class-caller shapes
+(`docs/vb6-fidelity-oracle/the-error-trapping-option.md`, hexide-io/HexIDE#5303); unmeasured shapes retain their handlers.
+
+### Requirement: Run-time error handler search stops at the program entry
+The error is handled if the procedure that raised it, or any procedure below it, would trap it. The search SHALL stop
+at the procedure where the program was entered: an event procedure, a procedure called to handle a `RaiseEvent`, or
+`Sub Main`. A handler in the code that raised an event SHALL NOT see that event's error.
+
 #### Scenario: A handler in the code that raised the event
 - **WHEN** code with an active error handler raises an event, by setting a property or with `RaiseEvent`, and the
   event's procedure raises an error it does not handle
 - **THEN** the program halts in the event's procedure, and the handler in the raising code does not run
+
+### Requirement: Error Trapping settings and errors raised by classes
+The halt SHALL follow the Error Trapping setting in Tools > Options > Environment > General. Its default SHALL be
+Break in Class Module. A class's error that its caller traps SHALL go to the caller under Break on Unhandled Errors,
+and in a made program. Under the default, a class with no handler of its own SHALL halt when its direct
+standard-module or form caller has an active handler.
+
+#### Scenario: Break on All Errors with a standard-module handler
+- **WHEN** Error Trapping is Break on All Errors and a standard-module handler would trap an error
+- **THEN** the program halts at the faulting statement, including when it is in a directly called class
+- **AND** Debug followed by Continue retries that statement instead of running the handler
+- **AND** a class's or form's own handler retains its existing behaviour, pending measurement
+
+Measured G1, G2 and G3: `docs/vb6-fidelity-oracle/the-error-trapping-option.md` (#1070).
+
+#### Scenario: Break in Class Module with a trapping direct caller
+- **WHEN** Error Trapping is Break in Class Module and a class without a handler raises an error
+- **AND** its direct caller is a standard module or form with an active handler
+- **THEN** the program halts at the class's faulting statement
+- **AND** Debug followed by Continue retries that statement, without running the caller's handler
+
+Measured G3: `docs/vb6-fidelity-oracle/the-error-trapping-option.md`, and c1:
+`docs/vb6-fidelity-oracle/an-unhandled-run-time-error.md` (#1070). Unmeasured shapes retain their existing
+handler behaviour: a form or standard module raising, a class caller, a longer call chain, and a class's own handler.
 
 #### Scenario: A caller's handler
 - **WHEN** a procedure with no handler of its own, in a standard module or a class, raises an error, and a caller with an
@@ -638,10 +664,6 @@ The interpreter debugger SHALL honour breakpoints on Sub declarations before
 executing their bodies, and on Sub, Function and Property Get natural End lines after the last statement and before returning.
 A step from the last statement of a called Sub or Function SHALL stop on its End line; the following step
 SHALL reach the caller's next line. These positions retain the callee's frame until return (#2172).
-Event handlers SHALL also stop on their End Sub when stepping (#4619, measured in
-[the idle-break oracle](../../../docs/vb6-fidelity-oracle/break-on-an-idle-program-and-a-step-off-an-event-handler.md)).
-Startup procedures SHALL also stop on their End lines when stepping, as measured in
-[#4449](https://github.com/hexide-io/HexIDE/issues/4449) (VB6 SP6, 2026-11-18, oracle PR #4651).
 Property Get's End line SHALL remain breakpoint-only.
 
 #### Scenario: Break on a procedure's natural End line
@@ -654,6 +676,11 @@ Property Get's End line SHALL remain breakpoint-only.
 - **THEN** execution pauses on End Function
 - **AND** the next Step Over pauses on the caller's next line
 
+### Requirement: Event handler boundary stepping
+
+Event handlers SHALL also stop on their End Sub when stepping (#4619, measured in
+[the idle-break oracle](../../../docs/vb6-fidelity-oracle/break-on-an-idle-program-and-a-step-off-an-event-handler.md)).
+
 #### Scenario: Step off an event handler
 - **WHEN** Step Over runs Form_Click's last statement
 - **THEN** execution pauses on End Sub
@@ -661,6 +688,17 @@ Property Get's End line SHALL remain breakpoint-only.
 - **WHEN** Step Into runs Timer1_Timer's last statement
 - **THEN** execution pauses on End Sub
 - **AND** the next Step Into pauses on the declaration at the next tick
+
+#### Scenario: Step Out across event idle
+- **WHEN** Step Out runs from an outermost event handler, including one entered at Stop
+- **THEN** the next event SHALL pause at its declaration
+- **AND** Step Out again from that declaration SHALL run the handler and carry again
+- **AND** Continue SHALL clear the carried step
+
+### Requirement: Startup procedure boundary stepping
+
+Startup procedures SHALL also stop on their End lines when stepping, as measured in
+[#4449](https://github.com/hexide-io/HexIDE/issues/4449) (VB6 SP6, 2026-11-18, oracle PR #4651).
 
 #### Scenario: Step through form startup
 - **WHEN** Step Into from design mode starts a form with Form_Initialize
@@ -693,18 +731,11 @@ Property Get's End line SHALL remain breakpoint-only.
 - **WHEN** Step Over runs past Main's End Sub
 - **THEN** the program SHALL run freely without carrying the step
 
-#### Scenario: Step Out across event idle
-- **WHEN** Step Out runs from an outermost event handler, including one entered at Stop
-- **THEN** the next event SHALL pause at its declaration
-- **AND** Step Out again from that declaration SHALL run the handler and carry again
-- **AND** Continue SHALL clear the carried step
-
 ### Requirement: A made program surfaces fatal errors
 The standalone host SHALL apply the same event boundary when deciding whether a run-time error is unhandled. It SHALL
 show a warning box titled with the program's name, containing the run-time error number and description, with OK only.
 Nothing in the program, including Timers, SHALL run behind it. Dismissal SHALL exit the process without QueryUnload,
-Unload or Terminate. Compile errors and faults SHALL also be reported; an unimplemented construct SHALL be identified
-as such and an engine fault SHALL report Internal error (51).
+Unload or Terminate.
 
 #### Scenario: A sink fails in a made program
 - **WHEN** a RaiseEvent sink leaves a run-time error unhandled
@@ -715,16 +746,19 @@ as such and an engine fault SHALL report Internal error (51).
 - **WHEN** Sub Main or an event procedure leaves a run-time error unhandled
 - **THEN** the host shows the fatal warning and holds execution until dismissal
 
+### Requirement: A made program reports compile errors and engine faults
+Compile errors and faults SHALL also be reported; an unimplemented construct SHALL be identified
+as such and an engine fault SHALL report Internal error (51).
+
+#### Scenario: An engine fault in a made program
+- **WHEN** an engine fault occurs
+- **THEN** the standalone host reports Internal error (51)
+
 ### Requirement: A compile error met during an IDE run halts at the executing statement
 With the IDE's compile-error halt host set, a `VBCompileErrorException` met in a program activation SHALL
 halt through the existing run-time error dialog, regardless of On Error handlers. Debug SHALL suspend at
 that statement with reason RuntimeError; Continue SHALL retry it, meeting the error again. End SHALL end
-the run. Without that host the existing reporting route SHALL remain, including standalone runs; syntax
-errors found before a run starts SHALL remain failed starts.
-
-This is #833's execution-time translation of VB6's Compile On Demand behaviour, measured in
-`docs/vb6-fidelity-oracle/a-compile-error-met-while-a-program-runs.md`: VB6 compiles at procedure entry and
-breaks at its declaration; the walk reaches the offending statement after earlier statements have run.
+the run.
 
 #### Scenario: Continue from a compile-error break
 - **GIVEN** a click handler prints "before", calls a missing Sub, then prints "after"
@@ -732,3 +766,15 @@ breaks at its declaration; the walk reaches the offending statement after earlie
 - **THEN** it breaks at the missing call, with only "before" printed
 - **WHEN** the developer continues
 - **THEN** the same error halts again and "after" never prints
+
+This is #833's execution-time translation of VB6's Compile On Demand behaviour, measured in
+`docs/vb6-fidelity-oracle/a-compile-error-met-while-a-program-runs.md`: VB6 compiles at procedure entry and
+breaks at its declaration; the walk reaches the offending statement after earlier statements have run.
+
+### Requirement: Compile errors outside the IDE run-time halt path
+Without that host the existing reporting route SHALL remain, including standalone runs; syntax
+errors found before a run starts SHALL remain failed starts.
+
+#### Scenario: A syntax error before a run starts
+- **WHEN** the IDE finds a syntax error before a run starts
+- **THEN** the run fails to start

@@ -1,0 +1,317 @@
+using System;
+using System.Collections.Generic;
+using Avalonia;
+using Avalonia.Controls;
+using Avalonia.Controls.Primitives;
+using Avalonia.Data;
+using Avalonia.Input;
+using Avalonia.Interactivity;
+using Avalonia.Layout;
+using Avalonia.Media;
+using Avalonia.Threading;
+using Avalonia.VisualTree;
+using HexIDE.Runtime.AvaloniaInterop;
+using HexIDE.Runtime.BuiltinControls;
+using HexIDE.Runtime.BuiltinTypes;
+using HexIDE.Runtime.Components;
+using HexIDE.Runtime.Dialogs;
+using HexIDE.Runtime.Interpreter;
+using HexIDE.Runtime.Running;
+
+namespace HexIDE.Runtime;
+
+internal sealed class MdiChildFrame : UserControl, IRuntimeFormView, IModuleExecutionRoot
+{
+    // The measured sizable frame adds 240 and 585 twips. Layout uses DIPs at 15 twips each (#7076).
+    private const double Side = 8;
+    private const double CaptionHeight = 23;
+    private const double MinimizedHeight = 28;
+    private const double MinimizedWidth = 160;
+    private readonly Border frame;
+    private readonly Border captionBar;
+    private readonly TextBlock title;
+    private readonly ContentControl client;
+    private readonly Button minimize;
+    private readonly Button restore;
+    private readonly StackPanel buttons;
+    private MdiWorkspace? workspace;
+    private Rect normal;
+    private Point? dragStart;
+    private Point dragOrigin;
+    private Control? focusedControl;
+
+    public VBWindowContext Context { get; }
+    public IFormView? HeldBy { get; set; }
+    public bool IsShown => IsVisible;
+    public Control? ActiveControl { get; private set; }
+    public WindowState State { get; private set; }
+    internal bool IsActive => ReferenceEquals(workspace?.ActiveChild, this);
+    internal MdiWorkspace? Workspace => workspace;
+
+    public MdiChildFrame(ComponentInstance form, IBasicStandardLibrary library)
+    {
+        Context = new VBWindowContext(library) { Window = this };
+        Name = form.GetPropertyOrDefault(VBProperties.NameProperty);
+        VBProps.SetName(this, Name);
+        AttachedProperties.SetBackColor(this, form.GetPropertyOrDefault(VBProperties.BackColorProperty));
+        AttachedProperties.SetForeColor(this, form.GetPropertyOrDefault(VBProperties.ForeColorProperty));
+        AttachedProperties.SetFont(this, form.GetPropertyOrDefault(VBProperties.FontProperty));
+        AttachedProperties.SetKeyPreview(this, form.GetPropertyOrDefault(VBProperties.KeyPreviewProperty));
+        IsEnabled = form.GetPropertyOrDefault(VBProperties.EnabledProperty);
+        IsVisible = false;
+        UseLayoutRounding = false;
+        Focusable = true;
+        MessageBoxFormHold.HoldInput(this);
+
+        title = new TextBlock { VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(4, 0) };
+        Caption = form.GetPropertyOrDefault(VBProperties.CaptionProperty) ?? "";
+        minimize = CaptionButton("Minimize", "−", () => ChangeState(WindowState.Minimized));
+        restore = CaptionButton("Restore", "❐", () => ChangeState(WindowState.Normal));
+        restore.IsVisible = false;
+        var close = CaptionButton("Close", "×", () => Context.UnloadFromCloseBox());
+        buttons = new StackPanel { Orientation = Orientation.Horizontal, Children = { minimize, restore, close } };
+        DockPanel.SetDock(buttons, Dock.Right);
+        captionBar = new Border
+        {
+            Name = "Title",
+            Height = CaptionHeight,
+            Child = new DockPanel { Children = { buttons, title } }
+        };
+        DockPanel.SetDock(captionBar, Dock.Top);
+        client = new ContentControl
+        {
+            HorizontalContentAlignment = HorizontalAlignment.Stretch,
+            VerticalContentAlignment = VerticalAlignment.Stretch,
+            [!BackgroundProperty] = this[!BackgroundProperty]
+        };
+        frame = new Border
+        {
+            BorderThickness = new Thickness(Side),
+            Child = new DockPanel { Children = { captionBar, client } }
+        };
+        Content = frame;
+        SetActive(false);
+
+        AddHandler(PointerPressedEvent, OnFramePressed, RoutingStrategies.Tunnel);
+        AddHandler(PointerReleasedEvent, BlockHeldInput, RoutingStrategies.Tunnel);
+        AddHandler(KeyDownEvent, BlockHeldInput, RoutingStrategies.Tunnel);
+        AddHandler(KeyUpEvent, BlockHeldInput, RoutingStrategies.Tunnel);
+        AddHandler(TextInputEvent, BlockHeldInput, RoutingStrategies.Tunnel);
+        AddHandler(PointerWheelChangedEvent, BlockHeldInput, RoutingStrategies.Tunnel);
+        captionBar.PointerPressed += BeginDrag;
+        captionBar.PointerMoved += MoveDrag;
+        captionBar.PointerReleased += EndDrag;
+        captionBar.PointerCaptureLost += (_, _) => dragStart = null;
+    }
+
+    private static Button CaptionButton(string name, string glyph, Action action)
+    {
+        var button = new Button
+        {
+            Name = name, Content = glyph, Width = 22, Height = 20, Focusable = false,
+            Padding = new Thickness(0), HorizontalContentAlignment = HorizontalAlignment.Center
+        };
+        button.Click += (_, _) => action();
+        return button;
+    }
+
+    internal string Caption
+    {
+        get => title.Text ?? "";
+        set => title.Text = value;
+    }
+
+    internal void SetActive(bool active)
+    {
+        captionBar[!Border.BackgroundProperty] =
+            captionBar.GetResourceObservable((active ? VbSystemColor.Activecaption : VbSystemColor.Inactivecaption).GetKey()).ToBinding();
+        title[!TextBlock.ForegroundProperty] =
+            title.GetResourceObservable((active ? VbSystemColor.Captiontext : VbSystemColor.Inactivecaptiontext).GetKey()).ToBinding();
+        frame[!Border.BorderBrushProperty] =
+            frame.GetResourceObservable((active ? VbSystemColor.Activeborder : VbSystemColor.Inactiveborder).GetKey()).ToBinding();
+    }
+
+    internal void Place(MdiWorkspace parent, Rect bounds)
+    {
+        workspace = parent;
+        normal = bounds;
+        ApplyGeometry();
+    }
+
+    private void ApplyGeometry()
+    {
+        var minimized = State == WindowState.Minimized;
+        var bounds = minimized
+            ? new Rect(0, workspace!.ClientSize.Height - MinimizedHeight, MinimizedWidth, MinimizedHeight)
+            : normal;
+        Canvas.SetLeft(this, bounds.X);
+        Canvas.SetTop(this, bounds.Y);
+        Width = bounds.Width;
+        Height = bounds.Height;
+        frame.BorderThickness = new Thickness(minimized ? 2 : Side);
+        client.IsVisible = !minimized;
+        minimize.IsVisible = !minimized;
+        restore.IsVisible = minimized;
+        workspace?.UpdateScrollBars();
+    }
+
+    internal void ChangeState(WindowState state)
+    {
+        if (state == WindowState.Maximized)
+            throw MDIFormRunRefusal.For("Form.WindowState (MDI child)");
+        if (workspace is null)
+            throw MDIFormRunRefusal.For("Form.WindowState before Load (MDI child)");
+        if (State == state)
+            return;
+        State = state;
+        ApplyGeometry();
+        Context.WindowResized();
+        if (workspace is null || !IsShown || State != state)
+            return;
+        if (state == WindowState.Minimized)
+            workspace.Minimized(this);
+        else
+            ActivateForm();
+    }
+
+    internal void RepositionMinimized() =>
+        Canvas.SetTop(this, workspace!.ClientSize.Height - MinimizedHeight);
+
+    internal Size ClientSize => State == WindowState.Minimized
+        ? default
+        : new Size(Math.Max(0, Width - 2 * Side), Math.Max(0, Height - 2 * Side - CaptionHeight));
+
+    public (Size Size, WindowState State) Extent
+    {
+        get
+        {
+            var scale = TopLevel.GetTopLevel(this)?.RenderScaling ?? 1;
+            var size = ClientSize;
+            return (new Size(Math.Round(size.Width * scale), Math.Round(size.Height * scale)), State);
+        }
+    }
+
+    public void SetContent(Control content) => client.Content = content;
+
+    public void ShowForm()
+    {
+        if (!IsVisible)
+        {
+            IsVisible = true;
+            workspace?.UpdateScrollBars();
+            Context.Shown();
+        }
+        ActivateForm();
+    }
+
+    public void ActivateForm()
+    {
+        if (HeldBy is { } held)
+            held.ActivateForm();
+        else if (IsVisible && IsEnabled && State != WindowState.Minimized)
+            workspace?.Activate(this);
+    }
+
+    public void HideForm()
+    {
+        IsVisible = false;
+        workspace?.UpdateScrollBars();
+        workspace?.RemoveFromActivation(this);
+    }
+
+    public void CloseForm()
+    {
+        IsVisible = false;
+        workspace?.Detach(this);
+        workspace = null;
+    }
+
+    public IDisposable? ResizeOnce() => null;
+
+    public void ControlFocused(Control control)
+    {
+        ActiveControl = control;
+        if (!IsActive || ReferenceEquals(focusedControl, control))
+            return;
+        BlurControl();
+        focusedControl = control;
+        control.ExecuteSub(ComponentBaseClass.GotFocusEvent);
+    }
+
+    public void BlurControl()
+    {
+        var previous = focusedControl;
+        focusedControl = null;
+        previous?.ExecuteSub(ComponentBaseClass.LostFocusEvent);
+    }
+
+    public void RestoreControlFocus()
+    {
+        if (ActiveControl is { IsEffectivelyVisible: true, IsEffectivelyEnabled: true } control)
+            control.Focus();
+        else
+            Focus();
+    }
+
+    private void BlockHeldInput(object? sender, RoutedEventArgs e) => e.Handled |= HeldBy is not null;
+
+    private void OnFramePressed(object? sender, PointerPressedEventArgs e)
+    {
+        if (HeldBy is not null)
+        {
+            HeldBy.ActivateForm();
+            e.Handled = true;
+            return;
+        }
+        // Caption buttons do not raise the frame first. In particular, closing an inactive child leaves activation alone.
+        if (e.Source is Visual source && (ReferenceEquals(source, buttons) || buttons.IsVisualAncestorOf(source)))
+            return;
+        if (e.GetCurrentPoint(this).Properties.IsLeftButtonPressed)
+            Dispatcher.UIThread.Post(ActivateForm, DispatcherPriority.Input);
+    }
+
+    private void BeginDrag(object? sender, PointerPressedEventArgs e)
+    {
+        if (workspace is null || State == WindowState.Minimized || !e.GetCurrentPoint(captionBar).Properties.IsLeftButtonPressed)
+            return;
+        dragStart = e.GetPosition(workspace);
+        dragOrigin = normal.Position;
+        e.Pointer.Capture(captionBar);
+        e.Handled = true;
+    }
+
+    private void MoveDrag(object? sender, PointerEventArgs e)
+    {
+        if (dragStart is not { } start || workspace is null)
+            return;
+        var position = dragOrigin + (e.GetPosition(workspace) - start);
+        normal = new Rect(position, normal.Size);
+        ApplyGeometry();
+        e.Handled = true;
+    }
+
+    private void EndDrag(object? sender, PointerReleasedEventArgs e)
+    {
+        if (dragStart is null)
+            return;
+        MoveDrag(sender, e);
+        e.Pointer.Capture(null);
+        dragStart = null;
+    }
+
+    public EventPump Events => Context.Events;
+    public bool Handles(string name) => Context.Handles(name);
+    public void ExecuteSub(string name, IReadOnlyList<Vb6Value>? args = null) => Context.ExecuteSub(name, args);
+    public void ExecuteSubIf(string name, IReadOnlyList<Vb6Value>? args, Func<bool> when) => Context.ExecuteSubIf(name, args, when);
+    public void ExecuteEvent(string name, Func<IReadOnlyList<Vb6Value>> args, EventCoalescing coalescing = EventCoalescing.None, Func<bool>? when = null) =>
+        Context.ExecuteEvent(name, args, coalescing, when);
+    public void ExecuteTimer(string name, IReadOnlyList<Vb6Value>? args = null) => Context.ExecuteTimer(name, args);
+    public void ExecuteKeyboardEvent(string name, IReadOnlyList<Vb6Value> args, int writable, Action<int> completed) =>
+        Context.ExecuteKeyboardEvent(name, args, writable, completed);
+    public void ExecuteEventByRef(string name, IReadOnlyList<Vb6Value> args, int byRefIndex, Action<Vb6Value> completed) =>
+        Context.ExecuteEventByRef(name, args, byRefIndex, completed);
+    public Task ExecuteEditEventAsync(string name, IList<Vb6Value> args) => Context.ExecuteEditEventAsync(name, args);
+    public Task ExecuteControlEventAsync(string name, IReadOnlyList<CallArg> args) => Context.ExecuteControlEventAsync(name, args);
+    public Task<int> CompareRowsAsync(string name, int row1, int row2, int cmp) => Context.CompareRowsAsync(name, row1, row2, cmp);
+    public Task<bool> UnloadAsync(int mode) => Context.UnloadAsync(mode);
+}

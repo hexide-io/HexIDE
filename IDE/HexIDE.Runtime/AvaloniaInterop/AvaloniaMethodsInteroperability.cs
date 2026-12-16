@@ -7,6 +7,7 @@ using Avalonia.LogicalTree;
 using HexIDE.Runtime.BuiltinControls;
 using HexIDE.Runtime.Components;
 using HexIDE.Runtime.Interpreter;
+using HexIDE.Runtime.Running;
 
 namespace HexIDE.Runtime.AvaloniaInterop;
 
@@ -37,7 +38,12 @@ public static class AvaloniaMethodsInteroperability
 
     private static readonly IReadOnlyDictionary<string, Method> CommonMethods = new Dictionary<string, Method>(StringComparer.OrdinalIgnoreCase)
     {
-        ["Move"] = new(1, 4, (c, args) => c is Window form ? MoveForm(form, args) : Move(c, args)),
+        ["Move"] = new(1, 4, (c, args) => c switch
+        {
+            Window form => MoveForm(form, args),
+            MdiChildFrame => throw MDIFormRunRefusal.For("Form.Move (MDI child)"),
+            _ => Move(c, args)
+        }),
         ["ZOrder"] = new(0, 1, ZOrder),
         ["SetFocus"] = new(0, 0, (c, _) => SetFocus(c)),
     };
@@ -145,10 +151,16 @@ public static class AvaloniaMethodsInteroperability
         // up. A modal Show waits for the form, so only a statement, through CallAsync, can make one.
         if (FormRoot.View(c) is { } view)
         {
+            if (view.Context.IsMdiForm && method.Equals("Arrange", StringComparison.OrdinalIgnoreCase))
+                throw MDIFormRunRefusal.For("MDIForm.Arrange");
             if (method.Equals("show", StringComparison.OrdinalIgnoreCase))
             {
                 if (IsModal(args))
+                {
+                    if (view is MdiChildFrame)
+                        throw MDIFormRunRefusal.For("Form.Show vbModal (MDI child)");
                     throw new NotImplementedException("Show vbModal is not implemented here, only as a statement (#822).");
+                }
                 if (view.Context.Program is { } program)
                     program.Show(view);
                 else
@@ -234,9 +246,21 @@ public static class AvaloniaMethodsInteroperability
         for (var i = 2; i < args.Count; i++)
             if (AvaloniaInteroperability.ConvertForAssignment(MoveOrder[i], args[i]) is double size && size < 0)
                 throw new VBRunTimeException(VBStandardError.InvalidProcedureCall);
+        // #7168: an aligned PictureBox on an ordinary form takes only the thickness supplied to Move.
+        var thickness = c is VBPictureBox picture ? FormPictureBoxLayout.Of(picture)?.ThicknessProperty(picture) : null;
         for (var i = 0; i < args.Count; i++)
-            if (!AvaloniaInteroperability.TrySet(c, MoveOrder[i], args[i]))
+        {
+            var property = MoveOrder[i];
+            if (thickness is not null && property != thickness)
+            {
+                // Keep the coordinate validation for arguments whose invalid values were not measured.
+                if (AvaloniaInteroperability.ConvertForAssignment(property, args[i]) is double position)
+                    ControlPositions.ToPixels(c, property, position);
+                continue;
+            }
+            if (!AvaloniaInteroperability.TrySet(c, property, args[i]))
                 throw new NotImplementedException($"The Move method is not implemented for {VBProps.GetName(c) ?? c.GetType().Name}");
+        }
         return Vb6Value.Nothing;
     }
 
@@ -272,7 +296,7 @@ public static class AvaloniaMethodsInteroperability
                 throw new VBRunTimeException(VBStandardError.InvalidProcedureCall);
             ControlPositions.ToPixels(form, MoveOrder[i], twips);   // 6 past a Long, before anything moves
         }
-        using (form is VBFormRuntime runtime ? runtime.ResizeOnce() : null)
+        using ((form as IRuntimeFormView)?.ResizeOnce())
         {
             for (var i = 0; i < args.Count; i++)
                 if (!AvaloniaInteroperability.TrySet(form, MoveOrder[i], args[i]))
@@ -350,7 +374,7 @@ public static class AvaloniaMethodsInteroperability
             var program = view.Context.Program
                           ?? throw new NotImplementedException("Show vbModal needs a program of forms, which this host doesn't run (#822).");
             var owner = args.Count > 1 && !args[1].IsMissing ? args[1].Value as VbObject : callingForm;
-            await program.ShowModal(view, owner is { FormLoaded: true, FormWindow: VBFormRuntime { IsVisible: true } window }
+            await program.ShowModal(view, owner is { FormLoaded: true, FormWindow: IRuntimeFormView { NativeWindow: { IsVisible: true } window } }
                 ? window : null);
             return Vb6Value.Nothing;
         }
