@@ -696,10 +696,10 @@ public class MDIChildRuntimeTests
     internal static Result Run(string main, string designerLines = "", double scaling = 1, bool cancelChild = false,
         bool ordinaryForm = false, bool otherClientSize = false, Action<VBFormRuntime>? input = null,
         Action<VBProgram>? afterInput = null, string mdiBlocks = "", string mdiResize = "", string mdiEvents = "",
-        bool childLoadVisible = false, string mdiLoad = "")
+        bool childLoadVisible = false, string mdiLoad = "", string form1Resize = "")
     {
         var project = CreateProject(main, designerLines, cancelChild, ordinaryForm, otherClientSize, mdiBlocks,
-            mdiResize, mdiEvents, mdiLoad: mdiLoad, childLoadVisible: childLoadVisible);
+            mdiResize, mdiEvents, mdiLoad: mdiLoad, childLoadVisible: childLoadVisible, form1Resize: form1Resize);
 
         var run = new Result([], []);
         var owner = new Window();
@@ -755,7 +755,7 @@ public class MDIChildRuntimeTests
     private static ProjectDefinition CreateProject(string? main, string designerLines = "", bool cancelChild = false,
         bool ordinaryForm = false, bool otherClientSize = false, string mdiBlocks = "", string mdiResize = "",
         string mdiEvents = "", string mdiLoad = "", string mdiActivate = "", string childActivate = "",
-        bool childLoadVisible = false)
+        bool childLoadVisible = false, string form1Resize = "")
     {
         var project = new ProjectDefinition(VBProjectType.EXE, "P") { StartsAtSubMain = main is not null };
         AddForm($"""
@@ -802,7 +802,7 @@ public class MDIChildRuntimeTests
         {
             var load = prefix == "MDIForm" || childLoadVisible ? " & \"|\" & Me.Visible" : "";
             var cancel = cancelChild && name == "Form1" ? "Cancel = 1" : "";
-            var resize = prefix == "MDIForm" ? mdiResize : "";
+            var resize = name == "Form1" ? form1Resize : prefix == "MDIForm" ? mdiResize : "";
             var extraEvents = prefix == "MDIForm" ? mdiEvents : "";
             var loadBody = prefix == "MDIForm" ? mdiLoad : "";
             var activateBody = prefix == "MDIForm" ? mdiActivate : childActivate;

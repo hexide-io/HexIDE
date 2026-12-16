@@ -5,6 +5,7 @@ using Avalonia.Controls;
 using HexIDE.Runtime.AvaloniaInterop;
 using HexIDE.Runtime.BuiltinControls;
 using HexIDE.Runtime.Components;
+using HexIDE.Runtime.Running;
 
 namespace HexIDE.Runtime.Interpreter;
 
@@ -241,6 +242,10 @@ internal static class ControlMembers
     {
         var control = (Control)variable.Value!;
         var throughObject = variable.HeldAsVariant || string.Equals(variable.DeclaredAs, "Object", StringComparison.OrdinalIgnoreCase);
+        if (MdiFormLayout.OfBar(control) is not null
+            && (memberIdentifier.ToLowerInvariant() is "width" or "left" or "top"
+                || control is VBStatusBar && memberIdentifier.ToLowerInvariant() is "align" or "height"))
+            throw MDIFormRunRefusal.For($"MDIForm ({VB6BuiltIns.ControlTypeName(control)} {memberIdentifier} assignment)");
         if (control is VBCommonDialog dialog && dialog.TrySetProperty(memberIdentifier, value, throughObject)) return true;
         // FlatScrollBar's typed stores report Null differently through Object (#1097, oracle PR #5507).
         if (control is VBFlatScrollBar && throughObject && value.IsNull

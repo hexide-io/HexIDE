@@ -61,7 +61,7 @@ public class VBLoader
         RefuseUnsupportedControls(element, runtimeBlocks.Keys);
         var mdi = MDIFormRootClass.IsRoot(element.RootVBTypeName);
         var mdiWindow = mdi ? windowContext?.Window as Window : null;
-        if (mdi && mdiWindow is null && element.Components.Count > 1)
+        if (mdi && mdiWindow is null && (element.Components.Count > 1 || runtimeBlocks.Count > 0))
             throw MDIFormRunRefusal.ControlsAndMenus();
         var canvas = new Canvas();
         canvas.ClipToBounds = true;
@@ -296,6 +296,8 @@ public class VBLoader
             PlaceComponentTree(component, canvas, canvas, element, (part, control, host) =>
             {
                 OnPlaced(part, control, host);
+                if (mdi && control is VBToolbar toolbar)
+                    toolbar.SetMdiEmptyHeight();
                 dialogs[block] = control;
             });
         }
@@ -463,8 +465,10 @@ public class VBLoader
             canvas.UseLayoutRounding = false;
             canvas.Children.Insert(0, workspace.Viewport);
             windowContext.MdiLayout = new MdiFormLayout(mdiWindow, menu, workspace, element.Components.Reverse()
-                .Where(component => component.BaseClass is PictureBoxComponentClass)
-                .Select(component => ((VBPictureBox)placed[component], component.GetPropertyOrDefault(VBProperties.AlignProperty)))
+                .Where(component => component.BaseClass is PictureBoxComponentClass or Components.InBox.StatusBarComponentClass)
+                .Select(component => (placed[component], component.GetPropertyOrDefault(VBProperties.AlignProperty)))
+                .Concat(runtimeBlocks.Values.Select(component => placed[component]).OfType<VBToolbar>()
+                    .Select(toolbar => ((Control)toolbar, (VBAlign)toolbar.LoadedAlign)))
                 .ToArray());
             windowContext.MdiLayout.ResizeClient();
         }
