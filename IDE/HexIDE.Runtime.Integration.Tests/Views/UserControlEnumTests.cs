@@ -141,6 +141,39 @@ public class UserControlEnumTests
         library.Printed.Should().ContainSingle().Which.Should().Be(new Vb6Value(expected));
     }
 
+    // #4914, oracle PR #7224 (2026-12-16): VB6 SP6 native and p-code read these Long values through the placed control.
+    [AvaloniaTheory]
+    [InlineData("U1", "M", "vbRed", 3L, "", null, "Private Const vbRed As Long = 3")]
+    [InlineData("U1", "M", "vbRed", 3L, "eA = K", null, "Private Const vbRed As Long = 3")]
+    [InlineData("U2", "N", "vbBlue", 16711680L, "", null, "Private Const vbRed As Long = 3")]
+    [InlineData("U2", "N", "vbBlue", 16711680L, "eA = K", null, "Private Const vbRed As Long = 3")]
+    [InlineData("U3", "M", "vbRed", 3L, "", "Module1", "Public Const vbRed As Long = 3")]
+    [InlineData("U3", "M", "vbRed", 3L, "eA = K", "Module1", "Public Const vbRed As Long = 3")]
+    [InlineData("U4", "G", "vbGreen", 5L, "", "Module2", "Public Enum O\nvbGreen = 5\nEnd Enum")]
+    [InlineData("U4", "G", "vbGreen", 5L, "eA = K", "Module2", "Public Enum O\nvbGreen = 5\nEnd Enum")]
+    [InlineData("U5", "B", "ColorConstants.vbBlue", 4L, "", "Module2", "Public Enum ColorConstants\nvbBlue = 4\nEnd Enum")]
+    [InlineData("U5", "B", "ColorConstants.vbBlue", 4L, "eA = K", "Module2", "Public Enum ColorConstants\nvbBlue = 4\nEnd Enum")]
+    [InlineData("U6", "D", "VbCompareMethod.vbDatabaseCompare", 7L, "", "VbCompareMethod", "Public Const vbDatabaseCompare As Long = 7")]
+    [InlineData("U6", "D", "VbCompareMethod.vbDatabaseCompare", 7L, "eA = K", "VbCompareMethod", "Public Const vbDatabaseCompare As Long = 7")]
+    // Inferred from U1, whose Const is As Long: the untyped Const of the refusal test this replaced.
+    [InlineData("U1, untyped Const", "M", "vbRed", 3L, "", null, "Private Const vbRed = 3")]
+    public async Task A_library_name_the_project_also_declares_reads_VB6s_value(string row, string member, string expression,
+        long expected, string precedingMember, string? moduleName, string declarations)
+    {
+        var library = new UserControlKeyTests.Library();
+        await Run($"""
+            {(moduleName is null ? declarations : "")}
+            Private Const K As Long = &H4
+            Private Enum E
+                {precedingMember}
+                {member} = {expression}
+            End Enum
+            """, member, library, moduleDeclarations: moduleName == "Module1" ? declarations : "",
+            additionalModules: moduleName is null or "Module1" ? [] : [(moduleName, declarations)]);
+
+        library.Printed.Should().ContainSingle().Which.Should().Be(new Vb6Value(expected), row);
+    }
+
     // Unmeasured: the walk refuses a form's or a class's Private Const by name, as it does for a class's Enum.
     [AvaloniaTheory]
     [InlineData("Form1.KF")]
@@ -184,7 +217,8 @@ public class UserControlEnumTests
     }
 
     private static async Task Run(string declarations, string member, UserControlKeyTests.Library library,
-        string moduleDeclarations = "", string formDeclarations = "", string classDeclarations = "")
+        string moduleDeclarations = "", string formDeclarations = "", string classDeclarations = "",
+        params (string Name, string Declarations)[] additionalModules)
     {
         var project = new ProjectDefinition(VBProjectType.EXE, "P");
         var deserializer = new FormDeserializer();
@@ -224,6 +258,12 @@ public class UserControlEnumTests
             End Sub
             """);
         project.AddModule(module);
+        foreach (var (name, source) in additionalModules)
+        {
+            var additionalModule = new ModuleDefinition(project, name, ModuleKind.StandardModule);
+            additionalModule.UpdateCode(source);
+            project.AddModule(additionalModule);
+        }
 
         var program = new VBProgram(project, new VBWindowContext(library), null, VBLoader.OpenWindow);
         await VBLoader.RunSubMain(program, CancellationToken.None);

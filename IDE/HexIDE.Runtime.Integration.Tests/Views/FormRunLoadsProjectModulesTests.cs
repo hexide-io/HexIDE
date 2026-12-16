@@ -122,23 +122,6 @@ public class FormRunLoadsProjectModulesTests
                 .EndWith("Cannot define a Public user-defined type within a private object module");
     }
 
-    // #6510 measured classes and forms. #7130 measured a hosted UserControl's own Consts without a library name collision.
-    [AvaloniaFact]
-    public void A_UserControls_unmeasured_enum_library_collision_stays_refused()
-    {
-        var form = ProjectWithForm(("Gauge", ModuleKind.UserControl));
-        var project = form.Owner;
-        var control = project.Modules.Single(m => m.Name == "Gauge");
-        control.UpdateFormPart(new FormDeserializer().Deserialize(project,
-            "VERSION 5.00\r\nBegin VB.UserControl Gauge\r\nClientWidth = 1200\r\nEnd\r\nAttribute VB_Name = \"Gauge\"\r\n",
-            NullSink.Instance)!);
-        control.UpdateCode("Private Const vbRed = 3\r\nPrivate Enum E\r\nM = vbRed\r\nEnd Enum\r\n");
-
-        var load = () => new VBProgram(form, new VBWindowContext(new UserControlKeyTests.Library()), null, null);
-        load.Should().Throw<NotImplementedException>().Which.Message.Should()
-            .EndWith("Enum E, member 'M': project name 'vbRed' is not implemented (#4914)");
-    }
-
     [AvaloniaFact]
     public void AFormWithNoOtherModulesStillRuns()
     {
