@@ -36,10 +36,10 @@ when it runs?
 - **`Date` alone is VB6's own compile error,** "Invalid use of property", so a project holding it doesn't build.
 
 **Not measured:**
-- `DoEvents` with another type character, or `DoEvents%()` with parentheses;
-- `Chr$(13) + Chr$(10)` as a statement with no space, or another function called that way;
+- `DoEvents` with another type character, or `DoEvents%()` with parentheses. `DoEvents&` is measured in the next section;
+- `Chr$(13) + Chr$(10)` as a statement with no space, or another function called that way. Other functions called with a space are measured in the next section;
 - a bang key holding `]`;
-- a class's property as a file number or a For counter, or a leading-dot member in `With`;
+- a class's property as a file number or a For counter, or a leading-dot member in `With`. These are measured in the next section;
 - `Implements <library>.<interface>`, also from the after-run;
 - what VB6's IDE says for any of these, as opposed to `/make`.
 
@@ -77,6 +77,8 @@ What does VB6 do with each?
 | c4 | `UserFunction$ 1` | builds | `UserFunction` ran with 1, `Err.Number` 0 |
 | c5 | `UserFunction% 1`, the `%` disagreeing with the Function's `As String` | builds | `UserFunction` ran with 1, `Err.Number` 0 |
 | c11 | `UserLong& 1` | builds | `UserLong` ran with 1, `Err.Number` 0 |
+| c17 | `FT& 1`, beside `Private Function FT%(ByVal n As Integer)` | builds | **`FT` ran with 1**, `Err.Number` 0 |
+| c18 | `FT% 1`, beside the same | builds | `FT` ran with 1, `Err.Number` 0 |
 | c7 | `Chr$ (13)`, beside the program's own `Private Function Chr(ByVal n As Integer) As String` | builds | **the program's `Chr` ran, with 13**, `Err.Number` 0 |
 | c6 | `DoEvents&` | builds | `Err.Number` 0 |
 | c8 | `UCase$ "a"` | builds | `Err.Number` 0 |
@@ -85,6 +87,8 @@ What does VB6 do with each?
 | c12 | `Left$ ("abc", 1)` | **fails:** "Syntax error" | |
 | c1 | `Mid$ (s, 1)` | **fails:** "Syntax error" | |
 | c13 | `Mid$ s, 1` | **fails:** "Syntax error" | |
+| c19 | `Mid s, 1` | **fails:** "Syntax error" | |
+| c20 | `Mid (s, 1)` | **fails:** "Syntax error" | |
 | c2 | `Len& "a"` | **fails:** "Syntax error" | |
 | c14 | `Len "a"` | **fails:** "Syntax error" | |
 | c15 | `Len ("a")` | **fails:** "Syntax error" | |
@@ -123,21 +127,21 @@ was logged with `Err.Number`.
 | b5 | `a[b` | **fails:** "Syntax error" | |
 
 **What the rows show:**
-- **A call statement's type character isn't checked against what it calls.** A Sub took `%`, and a Function declared
-  `As String` took `%`. #740 measured `F&()` in an expression, for a `Function F%()`, as the compile error
-  "Type-declaration character does not match declared data type". Those Functions are declared with a character,
-  and these with `As`, so the two rows don't say which difference matters.
+- **A call statement's type character isn't checked against what it calls.** A Sub took `%`, a Function declared
+  `As String` took `%`, and a Function declared `FT%()` took `&` (c17). In an expression, #740 measured `F&()` for a
+  `Function F%()` as the compile error "Type-declaration character does not match declared data type".
 - **Intrinsics with a `$` form, and `DoEvents` with `&`, run as call statements.** What each computed wasn't logged.
 - **A program's own `Chr` takes `Chr$ (13)`,** as it takes `Chr(13)`.
 - **A parenthesised list of two after the space is a syntax error,** as `Left$ ("abc", 1)` shows. With
   `Chr$ (13) + Chr$(10)`, above, the space made the parentheses part of a single argument. `("abc", 1)` isn't an
   expression. This reading is inferred from the two rows.
-- **`Mid$` and `Len` aren't call statements at all,** with a character or without one, and with parentheses or
-  without them. `Mid` is also a statement, `Mid$(s, 1, 1) = "x"`. Why `Len` isn't one wasn't found.
+- **`Mid` and `Len` weren't call statements in any form tried:** `Mid` and `Mid$` with their arguments in
+  parentheses or not, and `Len` with `&` or without it, in parentheses or not. `Mid` is also a statement,
+  `Mid$(s, 1, 1) = "x"`, which may be why. Why `Len` isn't one wasn't found.
 - **Every member tried is a file number:** a class's property or Public field, a control's property, a With-relative
   member and a nested Type member.
-- **Only a variable or a Type member may be a For counter.** A class's property or field, or a control's property,
-  is "Variable required - can't assign to this expression". #6604 and #6804 measured the same for the With-relative
+- **A class's property or Public field, or a control's property, isn't a For counter:** each is
+  "Variable required - can't assign to this expression". #6604 and #6804 measured the same for the With-relative
   forms.
 - **`Next` may name a Type-member counter,** as it may name a variable.
 - **A bracketed bang key holds every character tried but `[`.** That includes an apostrophe, a double quote and a
@@ -151,11 +155,15 @@ was logged with `Err.Number`.
 - an object, array or fixed-length String member as a file number.
 
 **HexIDE, on main at `5b219d149` (2026-12-16).** Each shape ran through a throwaway `HexIDE.Runtime.Tests` class,
-and f3 and n3 through a placed TextBox in `HexIDE.Runtime.Integration.Tests`. c12 to c16 weren't run.
-- **c1 to c11** are the refusal naming #7209 (`IDE/HexIDE.Runtime/Interpreter/StatementExecutor.cs:6842`).
+and f3 and n3 through a placed TextBox in `HexIDE.Runtime.Integration.Tests`. c17 to c20 weren't run.
+- **c1 to c13 and c16** are the refusal naming #7209 (`IDE/HexIDE.Runtime/Interpreter/StatementExecutor.cs:6842`).
+  **c14 and c15,** `Len` with no character, are a "Syntax error", as in VB6.
 - **f1 to f4** are the refusal naming #7209 (`IDE/HexIDE.Runtime/Interpreter/ExpressionExecutor.cs:787`). **f5** is a
   "Syntax error".
 - **n1 to n3** are the refusal naming #7209 (`StatementExecutor.cs:1830`). **n4 and n5,** each with a member after
   `Next`, are a "Syntax error".
 - **The bang keys:** `?`, `` ` ``, `|`, `~`, `'` and `"` are a "Syntax error". `[` and the rest are the refusal
   naming #7209 (`ExpressionExecutor.cs:1702`).
+- **The language server,** through `VbDiagnosticsProvider.GetDiagnostics`, was given c1, c3 to c6, c8 to c12, f1, f4,
+  f5, n4, and the keys holding `+ / \ & = , ( ! $ { : ? ' "` and `![a/b]` in `With`. It flagged f5, n4, and the
+  keys holding `?`, `'` and `"`. It flagged none of the others.

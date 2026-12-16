@@ -949,7 +949,8 @@ Every `Err.Number` was 0.
 
 **Not measured:**
 - a bar with buttons and a saved `Height` above their row;
-- a flat (`Style = 1`) bar, an unaligned bar, or one aligned left or right;
+- a flat (`Style = 1`) bar, an unaligned bar, or one aligned left or right. A bar changed to `Style = 1` at run time
+  is measured in [What a bar paints beside its buttons, and its height by Style](#what-a-bar-paints-beside-its-buttons-and-its-height-by-style-2026-12-16-7205-make-native-and-p-code-sp6);
 - a bar on an ordinary form whose two values disagree.
 
 **HexIDE, on main at `6348dfd4d` (2026-12-15).** An MDI form with a Toolbar refuses before Initialize
