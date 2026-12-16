@@ -1727,9 +1727,9 @@ public partial class ExpressionExecutor : VB6Visitor<Task<object?>>
     /// <summary>The name after <c>!</c>, as the String the default member is given: <c>![a key]</c> without its brackets.</summary>
     internal static string BangKey(VB6Parser.DictionaryCallStmtContext bang)
     {
+        var key = bang.BRACKETED_BANG_KEY()?.GetText()[1..] ?? bang.ambiguousIdentifier().CachedText();
         if (bang.typeHint() != null)
-            throw new NotImplementedException($"A type character after `!{bang.ambiguousIdentifier().CachedText()}` is not implemented (#742)");
-        var key = bang.ambiguousIdentifier().CachedText();
+            throw new NotImplementedException($"A type character after `!{key}` is not implemented (#742)");
         if (key.Length < 2 || key[0] != '[' || key[^1] != ']')
             return key;
         var text = key[1..^1];

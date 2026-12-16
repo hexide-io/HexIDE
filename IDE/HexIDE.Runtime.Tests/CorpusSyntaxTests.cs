@@ -121,6 +121,7 @@ public class CorpusSyntaxTests : BaseVBTestFixture
     [InlineData("Debug.Print c![a b]", 3)]
     [InlineData("With c\nDebug.Print ![a-b]\nEnd With", 1)]
     [InlineData("With c\nDebug.Print ![a.b]\nEnd With", 2)]
+    [InlineData("Debug.Print c _\n    ! _\n    [a-b]", 1)]
     public async Task Bang_passes_the_bracketed_key_verbatim(string statement, int item)
     {
         await Run($$"""
@@ -354,19 +355,36 @@ public class CorpusSyntaxTests : BaseVBTestFixture
     [InlineData("a}b")]
     [InlineData("a:b")]
     [InlineData("a/b", true)]
+    [InlineData("a\"]\"b")] // HexIDE's existing lookup, not a measured one: VB6 is unmeasured (#7252).
+    // #7225: VB6 SP6 native and p-code measurements for direct reads: https://github.com/hexide-io/HexIDE/pull/7224
+    [InlineData("a'b")]
+    [InlineData("a\"b")]
+    [InlineData("a?b")]
+    [InlineData("a`b")]
+    [InlineData("a|b")]
+    [InlineData("a~b")]
+    [InlineData("a'b", true)]
+    [InlineData("a\"b", true)]
+    [InlineData("a?b", true)]
+    [InlineData("a`b", true)]
+    [InlineData("a|b", true)]
+    [InlineData("a~b", true)]
     public async Task Bang_reads_the_item_for_a_key_holding_punctuation(string key, bool withRelative = false)
     {
+        var literal = key.Replace("\"", "\"\"");
         var read = withRelative ? $"With c\nDebug.Print ![{key}]\nEnd With" : $"Debug.Print c![{key}]";
         await Run($$"""
             Sub Main()
                 Dim c As New Collection
-                c.Add "found", "{{key}}"
+                On Error Resume Next
+                c.Add "found", "{{literal}}"
                 {{read}}
+                Debug.Print Err.Number
             End Sub
             Main
             """);
 
-        AssertDebugLog(["found"]);
+        AssertDebugLog(["found", new Vb6Value(0L)]);
     }
 
     [Fact]
