@@ -76,6 +76,39 @@ public class LocalPathTests
         }
     }
 
+    // A name ending in a separator names what a link leads to: reading "link/" walks through the link to its target, and a
+    // target under an automounted /net path was contacted (#7189, measured). The link is read by its name without them,
+    // and a folder or the root named with one is asked as given.
+    [Fact(Skip = "Windows reads a link's own attributes without following it", SkipUnless = nameof(NotOnWindows))]
+    public void A_link_named_with_a_trailing_separator_is_read_as_a_link()
+    {
+        var dir = ResolvedTemp.CreateDirectory("hexide-7189-");
+        var attributesOf = LocalPath.Attributes;
+        var asked = new List<string>();
+        try
+        {
+            var target = Directory.CreateDirectory(Path.Combine(dir, "target")).FullName;
+            var link = Path.Combine(dir, "link");
+            Directory.CreateSymbolicLink(link, target);
+            LocalPath.Attributes = path =>
+            {
+                asked.Add(path);
+                return attributesOf(path);
+            };
+
+            LocalPath.OwnAttributes(link + "/").Should().Be(FileAttributes.ReparsePoint);
+            LocalPath.OwnAttributes(link + "//").Should().Be(FileAttributes.ReparsePoint);
+            LocalPath.OwnAttributes(target + "/").Should().HaveFlag(FileAttributes.Directory);
+            LocalPath.OwnAttributes("/").Should().HaveFlag(FileAttributes.Directory);
+            asked.Should().Equal(target + "/", "/");
+        }
+        finally
+        {
+            LocalPath.Attributes = attributesOf;
+            Directory.Delete(dir, true);
+        }
+    }
+
     // Windows reads a link's own attributes without following it, so it is asked exactly as before (#7175).
     [Fact(Skip = SymbolicLinks.SkipReason + ", on Windows", SkipUnless = nameof(LinksOnWindows))]
     public void On_Windows_a_links_attributes_are_asked_as_before()
