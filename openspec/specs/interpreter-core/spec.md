@@ -4580,7 +4580,7 @@ Each edge SHALL hold at most one aligned control. The form also supports Timer, 
 
 #### Scenario: Refuse an unmeasured MDI configuration
 
-- **WHEN** the saved MDI form uses another control or alignment, an empty Toolbar with nonzero Style, multiple controls on an edge, an aligned control hidden at load, disabled scroll bars, or `WindowList = True`
+- **WHEN** the saved MDI form uses another control or alignment, an empty Toolbar with nonzero Style, multiple controls on an edge, an aligned control hidden at load, or `WindowList = True`
 - **THEN** the runtime SHALL refuse before Initialize and name the unsupported configuration and #5313
 
 #### Scenario: Show the measured MDI form with its menu and aligned controls
@@ -4625,7 +4625,14 @@ Each edge SHALL hold at most one aligned control. The form also supports Timer, 
 
 #### Scenario: Widen the parent while the workspace overflows
 
-- **WHEN** the program widens the measured MDI form from 4800 to 6300 twips after enlarging the top and hiding the bottom PictureBox
+- **WHEN** the program widens the measured MDI form with scroll bars enabled from 4800 to 6300 twips after enlarging the top and hiding the bottom PictureBox
 - **THEN** the MDI form's Resize SHALL read ScaleWidth 4845 and ScaleHeight 1200, before the top and hidden bottom controls raise Resize
 - **AND** after DoEvents the MDI form reads ScaleHeight 1455 with no further Resize
 - **AND** the runtime exposes scroll bars for overflowing children, inferred from the measured 255-twip loss per axis
+
+#### Scenario: Run an MDI form saved with ScrollBars False
+
+- **WHEN** an MDI form is saved with `ScrollBars = False` and a child overflows its workspace
+- **THEN** the runtime SHALL keep both scroll bars disabled and report the entire workspace as `ScaleWidth` and `ScaleHeight`
+- **AND** the layout and Resize order on Show and when the parent is widened follow the
+  [VB6 SP6 ScrollBars False measurements](../../../docs/vb6-fidelity-oracle/an-mdi-form-with-a-menu-and-aligned-pictureboxes.md#the-resize-order-scrollbars-false-a-toolbar-and-a-statusbar-2026-12-15-5313-7168)

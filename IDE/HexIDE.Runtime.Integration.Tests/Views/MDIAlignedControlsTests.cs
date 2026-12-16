@@ -246,9 +246,46 @@ public class MDIAlignedControlsTests
     public void A_saved_hidden_control_refuses_before_Initialize() =>
         Refuses(Picture("Picture1", 1, 0, "Visible = 0"), "MDIForm (control hidden at load)");
 
-    [AvaloniaFact]
-    public void Disabled_scroll_bars_refuse_before_Initialize() =>
-        Refuses("   ScrollBars = 0", "MDIForm (ScrollBars = False)");
+    // #7238, steps 1–5 with ScrollBars False: docs/vb6-fidelity-oracle/an-mdi-form-with-a-menu-and-aligned-pictureboxes.md.
+    [AvaloniaTheory]
+    [InlineData(1, "0")]
+    [InlineData(1.5, "0")]
+    [InlineData(1, "0 'False")]
+    [InlineData(1, "False")]
+    public void Saved_disabled_scroll_bars_leave_the_measured_workspace_for_overflowing_children(double scaling, string savedValue)
+    {
+        var run = Run($"""
+            MDIForm1.Show
+            DoEvents
+            Form1.Show
+            DoEvents
+            Debug.Print {Geometry("Form1")}
+            Form2.Show
+            DoEvents
+            Debug.Print Form2.Width & "|" & Form2.Height
+            MDIForm1.Picture3.Height = 1200
+            DoEvents
+            Debug.Print MDIForm1.ScaleWidth & "|" & MDIForm1.ScaleHeight
+            MDIForm1.Width = MDIForm1.Width + 1500
+            DoEvents
+            With MDIForm1
+                Debug.Print .Width & "|" & .Height & "|" & .ScaleWidth & "|" & .ScaleHeight
+            End With
+            """, scaling: scaling,
+            mdiBlocks: Blocks($"   ScrollBars = {savedValue}",
+                Picture("Picture1", 3, 1), Picture("Picture3", 1, 0), Picture("Picture2", 2, 2), Menu),
+            mdiResize: """Debug.Print ScaleWidth & "|" & ScaleHeight""",
+            mdiEvents: Blocks(PictureResize(1), PictureResize(2), PictureResize(3)));
+
+        run.Errors.Should().BeEmpty();
+        run.Log.Should().Equal(
+            "MDIForm1 Initialize", "MDIForm1 Load|False",
+            "MDIForm1 Resize", "3600|1755", "P3 Resize|4560|600", "P2 Resize|4560|300", "P1 Resize|900|1815",
+            "MDIForm1 Activate", "Form1 Initialize", "Form1 Load", "Form1 Resize", "Form1 Activate", "0|0|3210|1365",
+            "Form2 Initialize", "Form2 Load", "Form2 Resize", "Form1 Deactivate", "Form2 Activate", "3210|1365",
+            "P1 Resize|900|1215", "P3 Resize|4560|1200", "3600|1155",
+            "MDIForm1 Resize", "5100|1155", "P3 Resize|6060|1200", "P2 Resize|6060|300", "6300|3600|5100|1155");
+    }
 
     // #7168, steps 1 and 4: docs/vb6-fidelity-oracle/an-mdi-form-with-a-menu-and-aligned-pictureboxes.md.
     [AvaloniaFact]
