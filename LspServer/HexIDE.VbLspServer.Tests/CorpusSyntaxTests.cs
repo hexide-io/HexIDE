@@ -100,15 +100,16 @@ public class CorpusSyntaxTests
         VbInlayHintProvider.GetHints(tree, source).Select(hint => hint.Label).Should().Contain("' For " + counter);
     }
 
+    // VB6 SP6 native and p-code measurements, 2026-12-16: https://github.com/hexide-io/HexIDE/pull/7224
     [Fact]
-    public void A_qualified_member_after_Next_remains_a_syntax_error()
+    public void A_matching_qualified_member_after_Next_has_no_diagnostics()
     {
         VbDiagnosticsProvider.GetDiagnostics("""
             Sub Main()
                 For t.n = 1 To 3
                 Next t.n
             End Sub
-            """).Should().NotBeEmpty();
+            """).Should().BeEmpty();
     }
 
     [Theory]
@@ -126,6 +127,32 @@ public class CorpusSyntaxTests
     [InlineData("Unlock #h(0), 1")]
     [InlineData("Width #h(0), 5")]
     [InlineData("Write #h(0), \"abcdefghij\", 123")]
+    [InlineData("Open f For Binary As #propertyHolder.n")]
+    [InlineData("Open f For Binary As #fieldHolder.n")]
+    [InlineData("Open f For Binary As #t.MaxLength")]
+    [InlineData("With t\nOpen f For Binary As #.n\nEnd With")]
+    [InlineData("Open f For Binary As #t.i.n")]
+    [InlineData("Debug.Print c![a+b]")]
+    [InlineData("Debug.Print c![a/b]")]
+    [InlineData("Debug.Print c![a*b]")]
+    [InlineData("Debug.Print c![a\\b]")]
+    [InlineData("Debug.Print c![a^b]")]
+    [InlineData("Debug.Print c![a&b]")]
+    [InlineData("Debug.Print c![a=b]")]
+    [InlineData("Debug.Print c![a<b]")]
+    [InlineData("Debug.Print c![a>b]")]
+    [InlineData("Debug.Print c![a,b]")]
+    [InlineData("Debug.Print c![a;b]")]
+    [InlineData("Debug.Print c![a(b]")]
+    [InlineData("Debug.Print c![a)b]")]
+    [InlineData("Debug.Print c![a!b]")]
+    [InlineData("Debug.Print c![a$b]")]
+    [InlineData("Debug.Print c![a%b]")]
+    [InlineData("Debug.Print c![a@b]")]
+    [InlineData("Debug.Print c![a{b]")]
+    [InlineData("Debug.Print c![a}b]")]
+    [InlineData("Debug.Print c![a:b]")]
+    [InlineData("With c\nDebug.Print ![a/b]\nEnd With")]
     public void Measured_corpus_forms_have_no_diagnostics(string statement)
     {
         VbDiagnosticsProvider.GetDiagnostics("Sub Main()\n" + statement + "\nEnd Sub\n")
