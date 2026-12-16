@@ -81,11 +81,10 @@ internal static class ProjectWriteSafety
         }
     }
 
+    // Listed without asking a link in the project's folder where it leads (#7215).
     private static void Prune(string path)
     {
-        foreach (var old in new DirectoryInfo(Path.GetDirectoryName(path)!)
-                     .GetFiles(Path.GetFileName(path) + ".hexide-recovery-*")
-                     .OrderByDescending(file => file.LastWriteTimeUtc).Skip(RecoveryFilesKept))
+        foreach (var old in HexIDE.IO.RecoveryCopies.Stale(path, ".hexide-recovery-", "", RecoveryFilesKept))
             old.Delete();
     }
 

@@ -205,4 +205,87 @@ public sealed class ProjectWriteSafetyTests
         }
         finally { Directory.Delete(directory, recursive: true); }
     }
+
+    public static bool LinksOffWindows => NotOnWindows && SymbolicLinks.RunTests;
+
+    // A link named like a recovery file isn't one this write made (#7215). Five older copies, then two links, then this
+    // write's own copy: counted as copies, the links would take two of the five places and three real copies would go.
+    [Vb6Format]
+    [Fact(Skip = SymbolicLinks.SkipReason, SkipUnless = nameof(CanCreateSymbolicLinks))]
+    public void A_link_named_like_a_recovery_file_is_neither_counted_nor_removed()
+    {
+        var directory = ResolvedTemp.CreateDirectory("hexide-7215-");
+        try
+        {
+            var form = FormIn(directory, out var outside, out var links);
+
+            ProjectWriteSafety.Prepare(DocumentIdentity.For(form), out _).Should().BeNull();
+
+            Directory.GetFiles(Path.GetDirectoryName(form.AbsolutePath)!, "Form1.frm.hexide-recovery-*").Where(copy => new FileInfo(copy).LinkTarget is null)
+                .Select(File.ReadAllText).Should().BeEquivalentTo("source", "copy 1", "copy 2", "copy 3", "copy 4");
+            links.Should().AllSatisfy(link => new FileInfo(link).LinkTarget.Should().NotBeNull());
+            File.ReadAllText(Path.Combine(outside, "target.txt")).Should().Be("kept");
+        }
+        finally { Directory.Delete(directory, recursive: true); }
+    }
+
+    // Off Windows a link is asked where it leads by .NET's listing, so pruning reached a host a link beside the document
+    // led to (#7215). With every entry's type unknown, each entry is read through the attributes seam unless it is a
+    // link: the copies are, and the links never are.
+    [Vb6Format]
+    [Fact(Skip = "readdir is the listing off Windows only", SkipUnless = nameof(LinksOffWindows))]
+    public void Recovery_files_are_found_without_asking_about_a_link()
+    {
+        var directory = ResolvedTemp.CreateDirectory("hexide-7215-");
+        var entryType = FolderEntries.EntryType;
+        var attributesOf = LocalPath.Attributes;
+        var asked = new List<string>();
+        try
+        {
+            var form = FormIn(directory, out _, out var links);
+            var copies = Directory.GetFiles(Path.GetDirectoryName(form.AbsolutePath)!, "Form1.frm.hexide-recovery-*").Where(copy => new FileInfo(copy).LinkTarget is null).ToList();
+            FolderEntries.EntryType = _ => 0;
+            LocalPath.Attributes = path =>
+            {
+                asked.Add(path);
+                return attributesOf(path);
+            };
+
+            ProjectWriteSafety.Prepare(DocumentIdentity.For(form), out _).Should().BeNull();
+
+            asked.Should().Contain(copies);
+            asked.Should().NotContain(links);
+        }
+        finally
+        {
+            FolderEntries.EntryType = entryType;
+            LocalPath.Attributes = attributesOf;
+            Directory.Delete(directory, recursive: true);
+        }
+    }
+
+    // A form in a project folder with five recovery files an hour or more old, and beside them links named like recovery
+    // files: to a file, to a folder and to nothing, all outside the project folder.
+    private static FormDefinition FormIn(string directory, out string outside, out List<string> links)
+    {
+        var project = StandInForms.CreateProjectWithForm("Project1");
+        var folder = Directory.CreateDirectory(Path.Combine(directory, "project")).FullName;
+        project.AbsolutePath = Path.Combine(folder, "Project1.vbp");
+        var form = project.Forms[0];
+        form.AbsolutePath = Path.Combine(folder, "Form1.frm");
+        File.WriteAllText(form.AbsolutePath, "source");
+        for (var copy = 1; copy <= 5; copy++)
+        {
+            var name = form.AbsolutePath + ".hexide-recovery-" + Guid.NewGuid().ToString("N");
+            File.WriteAllText(name, "copy " + copy);
+            File.SetLastWriteTimeUtc(name, DateTime.UtcNow.AddHours(-copy));
+        }
+        outside = Directory.CreateDirectory(Path.Combine(directory, "outside")).FullName;
+        File.WriteAllText(Path.Combine(outside, "target.txt"), "kept");
+        links = [form.AbsolutePath + ".hexide-recovery-file", form.AbsolutePath + ".hexide-recovery-folder", form.AbsolutePath + ".hexide-recovery-dangling"];
+        File.CreateSymbolicLink(links[0], Path.Combine(outside, "target.txt"));
+        Directory.CreateSymbolicLink(links[1], outside);
+        File.CreateSymbolicLink(links[2], Path.Combine(outside, "missing.txt"));
+        return form;
+    }
 }
