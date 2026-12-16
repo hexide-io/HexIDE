@@ -21,6 +21,7 @@ internal sealed class MdiWorkspace : Canvas
     // #7090 inferred 17-DIP scroll bars from the 255-twip loss per axis.
     private const double ScrollBarSize = 17;
     private readonly List<MdiChildFrame> activationOrder = [];
+    private readonly bool scrollBarsEnabled;
     private bool horizontalBar;
     private bool verticalBar;
     private bool barUpdatePending;
@@ -28,9 +29,10 @@ internal sealed class MdiWorkspace : Canvas
     private int created;
     private int zOrder;
 
-    internal MdiWorkspace(VBFormRuntime parent)
+    internal MdiWorkspace(VBFormRuntime parent, bool scrollBarsEnabled)
     {
         ParentForm = parent;
+        this.scrollBarsEnabled = scrollBarsEnabled;
         UseLayoutRounding = false;
         ClipToBounds = true;
         Background = Avalonia.Media.Brushes.Transparent;
@@ -86,6 +88,23 @@ internal sealed class MdiWorkspace : Canvas
 
     internal void UpdateScrollBars(bool preserveScrollBars = false)
     {
+        if (scrollBarsEnabled)
+            UpdateScrollableArea(preserveScrollBars);
+        else
+        {
+            // #7238: Keeping negative child positions and clipping at the workspace edge are reasoned.
+            ClientSize = new Size(Viewport.Width, Viewport.Height);
+            Width = ClientSize.Width;
+            Height = ClientSize.Height;
+        }
+
+        foreach (var child in Children.OfType<MdiChildFrame>())
+            if (child.State == WindowState.Minimized)
+                child.RepositionMinimized();
+    }
+
+    private void UpdateScrollableArea(bool preserveScrollBars)
+    {
         double left = 0, top = 0, right = 0, bottom = 0;
         foreach (var child in Children.OfType<MdiChildFrame>())
         {
@@ -134,9 +153,6 @@ internal sealed class MdiWorkspace : Canvas
             scrollOrigin = origin;
             InvalidateArrange();
         }
-        foreach (var child in Children.OfType<MdiChildFrame>())
-            if (child.State == WindowState.Minimized)
-                child.RepositionMinimized();
     }
 
     protected override Size ArrangeOverride(Size finalSize)

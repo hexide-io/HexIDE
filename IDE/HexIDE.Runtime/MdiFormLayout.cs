@@ -21,15 +21,15 @@ internal sealed class MdiFormLayout(Window window, Menu menu, MdiWorkspace works
     private readonly VBPictureBox[] picturesByEdge = controls.OrderBy(entry => entry.Edge)
         .Select(entry => entry.Control).OfType<VBPictureBox>().ToArray();
 
+    internal static bool ScrollBarsEnabled(ComponentInstance root) =>
+        VBLoader.RawNumber(root, "ScrollBars") != 0
+        && !root.UnknownRawProperties.Any(property => property.Name.Equals("ScrollBars", StringComparison.OrdinalIgnoreCase)
+            && property.Lines.Any(line => line[(line.IndexOf('=') + 1)..].Split('\'')[0].Trim()
+                .Equals("False", StringComparison.OrdinalIgnoreCase)));
+
     // VB6 SP6, native and p-code: docs/vb6-fidelity-oracle/an-mdi-form-with-a-menu-and-aligned-pictureboxes.md.
     internal static void CheckControls(FormDefinition definition, ComponentInstance root)
     {
-        if (VBLoader.RawNumber(root, "ScrollBars") == 0
-            || root.UnknownRawProperties.Any(property => property.Name.Equals("ScrollBars", StringComparison.OrdinalIgnoreCase)
-                && property.Lines.Any(line => line[(line.IndexOf('=') + 1)..].Split('\'')[0].Trim()
-                    .Equals("False", StringComparison.OrdinalIgnoreCase))))
-            throw MDIFormRunRefusal.For("MDIForm (ScrollBars = False)");
-
         var edges = new HashSet<VBAlign>();
         foreach (var component in definition.Components)
         {
