@@ -659,7 +659,7 @@ public class PrePass : VB6BaseVisitor<object?>
                     foldingMember = spelling;
                     if (!TryFoldEnumValue(vs, enumName, members, out value))
                     {
-                        if (HostedControl ? NamesControlConsts(vs) : NamesProjectConstant(vs, enumName))
+                        if (HostedControl ? NamesControlConsts(vs, enumName) : NamesProjectConstant(vs, enumName))
                             firstDeferred = memberIndex;
                         else
                             throw new VBCompileErrorException(
@@ -707,11 +707,14 @@ public class PrePass : VB6BaseVisitor<object?>
     }
 
     // #7130 covers a control's own Private Consts, bare or combined with Or. The declaration walk checks source order.
-    private bool NamesControlConsts(VB6Parser.ValueStmtContext expression, int depth = 0) => depth <= 500 && (expression switch
+    // #7208 also defers a name that may be the project's, as a class's Enum does: the walk reads another module's Public
+    // Const or Enum member, bare or qualified, as VB6 does for a UserControl (measured, oracle probes qo and qp).
+    private bool NamesControlConsts(VB6Parser.ValueStmtContext expression, string enumName, int depth = 0) => depth <= 500 && (expression switch
     {
-        VB6Parser.VsICSContext read => ModuleConsts.TryGetValue(read.GetText(), out var constant) && !constant.Public,
-        VB6Parser.VsOrContext either => NamesControlConsts(either.valueStmt(0), depth + 1)
-            && NamesControlConsts(either.valueStmt(1), depth + 1),
+        VB6Parser.VsICSContext read => ModuleConsts.TryGetValue(read.GetText(), out var constant)
+            ? !constant.Public : NamesProjectConstant(read, enumName),
+        VB6Parser.VsOrContext either => NamesControlConsts(either.valueStmt(0), enumName, depth + 1)
+            && NamesControlConsts(either.valueStmt(1), enumName, depth + 1),
         _ => false,
     });
 
