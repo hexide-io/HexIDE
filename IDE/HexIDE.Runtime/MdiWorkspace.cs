@@ -5,6 +5,7 @@ using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Controls.Primitives;
 using Avalonia.Layout;
+using Avalonia.LogicalTree;
 using Avalonia.Styling;
 using Avalonia.Threading;
 using HexIDE.Runtime.BuiltinTypes;
@@ -59,6 +60,20 @@ internal sealed class MdiWorkspace : Canvas
     internal ScrollViewer Viewport { get; }
     internal VBFormRuntime ParentForm { get; }
     internal Size ClientSize { get; private set; }
+
+    internal MdiChildFrame? FocusedChild
+    {
+        get
+        {
+            for (var element = ParentForm.FocusManager?.GetFocusedElement() as ILogical;
+                element is not null; element = element.LogicalParent)
+            {
+                if (element is MdiChildFrame child)
+                    return ReferenceEquals(child, ActiveChild) ? child : null;
+            }
+            return null;
+        }
+    }
 
     internal void SetArea(Rect area, bool preserveScrollBars)
     {
@@ -202,6 +217,7 @@ internal sealed class MdiWorkspace : Canvas
         }
         if (next is not null)
         {
+            ParentForm.BlurControl();
             next.Context.ExecuteFormEvent("Activate");
             next.Context.FocusFirstControl();
             next.RestoreControlFocus();
