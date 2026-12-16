@@ -220,9 +220,46 @@ second. Both were put back afterwards.
 | `Printer.EndDoc`, `Printer.KillDoc` | no error | the same |
 | `Set Printer = Printers(0)` | 9 | 9 |
 
+### The Printers collection, `Set Printer`, and writes
+
+Measured for #7107's first slice, with the four `Printers` entries of row 1. `Printers(2)` is Microsoft Print to PDF,
+the default. The writes went through an `Object` holding the Printer, since VB6 refuses a write to a read-only member
+early-bound at compile time.
+
+| Read, call or write | vb6.exe |
+|---|---|
+| `TypeName(Printers)` | **"Object"** |
+| `TypeName(Printers(0))`, `VarType(Printers.Count)` | "Printer", 2 (Integer) |
+| `Printers(Printers.Count)`, `Printers(-1)` | 9 |
+| `Printers(1.5)`, `Printers(2.5)`, `Printers("2")`, `Printers.Item(2)` | `Printers(2)` each: the index rounded to even |
+| `Printers("Microsoft Print to PDF")` | 13 |
+| `Printer Is Printers(2)`; `Printers(2) Is Printers(2)` | **False; False** |
+| `For Each p In Printers` | the four, in index order, each `p Is Printer` False |
+| `TypeName(Printer.Font)`; `Printer.Font Is Printer.Font` | "Font"; True |
+| `VarType(Printer.hDC)` | 3 (Long) |
+| `Set Printer = Printers(0)` | no error: DeviceName "Microsoft XPS Document Writer", `Printer Is Printers(0)` False |
+| `Set Printer = Nothing` | 91, and Printer unchanged |
+| `Set Printer = f`, with `f` an Object holding Form1 | 13 |
+| write `DeviceName`, `DriverName`, `Port`, `Page`, `TwipsPerPixelX` or `hDC` | 383, "'DeviceName' property is read-only" and so on; unchanged |
+| write `CurrentX` 100, `CurrentY` 200, `ForeColor` vbRed, `FillColor` vbBlue, `FillStyle` 0, `DrawWidth` 2, `DrawStyle` 1, `DrawMode` 6, `FontTransparent` False, `TrackDefault` False, `ScaleMode` 3 | no error; each reads back as written |
+| write `Copies` 2, `Duplex` 2, `PaperBin` 1 | **380**; unchanged: 1, 0, 15 |
+| write `ColorMode` 1, `PrintQuality` -1, `Zoom` 50 | **no error, and unchanged**: 2, 600, 0 |
+| write `ScaleWidth` 1000 | no error; 1000, and ScaleMode 0 |
+| write `Orientation` 2, then `PaperSize` 1 | no error; 2, then 1 |
+| write `Width` 10000, then `Height` 12000 | no error; **15840 and 12240**, Letter's landscape size, unchanged |
+| after all those writes | ScaleWidth 1330.422, ScaleHeight 5100, Width 15840, Height 12240, Page 1 |
+
+- **Each `Printers(i)` was a new object** (discriminating: `Printers(2) Is Printers(2)`; rules out a collection holding
+  one object per printer, which would answer True). `Printer.Font` was the same object each time.
+- **After the sheet turned to landscape Letter, the scale kept its size per twip** (scope: the rows above). ScaleWidth
+  1000 had been set over A4's 11906 twips, and 1000 x 15840 / 11906 is 1330.42. ScaleHeight was still in ScaleMode 3's
+  pixels, and 12240 twips are 5100 of them.
+- Native and p-code logged the same lines, apart from the device context's value.
+
 ### Not measured here
 
-- Rows 9, 10, 12 and 14 to 17: orientation and paper set mid-document, values out of range, a second printer, `PrintForm`,
-  `ShowPrinter`, `DrawWidth` and `DrawStyle` on the page.
+- Rows 9, 10, 12 and 14 to 17: orientation and paper set mid-document, the rest of row 10's out-of-range values, a
+  second printer chosen and set while a document is open, `PrintForm`, `ShowPrinter`, `DrawWidth` and `DrawStyle` on the
+  page.
 - Row 8's IDE Stop, and every row in the IDE itself: these were built programs, p-code and native.
 - Why a font size reads back as the pixel count it does, and why Letter's PDF gave "Hello" a slightly smaller size.
