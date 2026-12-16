@@ -374,6 +374,39 @@ members other than `eA` was tested alone, as the Enum's first member, and again 
 - **as the first member,** each of the seven is the compile error "Constant expression required";
 - **after `eA = K`,** the Enum is valued in the declaration walk, and each of the seven reads as VB6 does.
 
+#### A UserControl's Enum naming a library constant the project also declares (2026-12-16, #4914)
+
+**The question.** #4914 measured an Enum member naming a library constant that the project also declares, in
+standard modules, classes and forms (the rows above). A UserControl's Enum was left to the refusal naming #4914. Does
+it take the project's value as a class's does?
+
+**The probe.** Built and run as qp was: VB6 SP6 `/make`, native code and p-code, on the guest's console. **Native and
+p-code logged the same lines,** and `Err.Number` was 0.
+- Each project's control holds one `Private Enum E`.
+- A public method of the control returns its members, joined by spaces, and `Sub Main` reads that through the placed
+  control.
+- u3 and u4 are u1 and u2 with the method returning each member's `TypeName` instead.
+
+| Project | The project also has | Member of `E` | VB6 |
+|---|---|---|---|
+| u1 | `Private Const vbRed As Long = 3` in the control, above the Enum | `M = vbRed`, the first member | 3 |
+| u1 | | `N = vbBlue` | 16711680, the library's |
+| u2 | `Public Const vbRed As Long = 3` in `Module1` | `M = vbRed`, the first member | 3 |
+| u2 | `Public Enum O` with `vbGreen = 5` in `Module2` | `G = vbGreen` | 5 |
+| u2 | `Public Enum ColorConstants` with `vbBlue = 4` in `Module2` | `B = ColorConstants.vbBlue` | 4 |
+| u2 | a standard module named `VbCompareMethod` with `Public Const vbDatabaseCompare As Long = 7` | `D = VbCompareMethod.vbDatabaseCompare` | 7 |
+
+Each member's `TypeName` was `Long` (u3 and u4).
+
+**What the rows say:** a UserControl's Enum takes the project's declaration over the library's, as a class's and a
+form's do in #6510's rows above.
+
+**HexIDE, on main at `5b219d149` (2026-12-16),** on #7130's harness, whose project is named `P`. Each of u1's and
+u2's collisions was tested alone as the Enum's first member, and again after a member `eA = K` naming the control's
+own `Private Const K`:
+- **as the first member,** each is the refusal "project name '…' is not implemented (#4914)";
+- **after `eA = K`,** each reads as VB6 does, a Long.
+
 ### A Type's array bounds
 
 | Field, in `Type T` in `Module1` | `LBound`, `UBound` |
