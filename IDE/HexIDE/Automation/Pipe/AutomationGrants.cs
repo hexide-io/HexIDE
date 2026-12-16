@@ -64,7 +64,7 @@ internal sealed class AutomationGrants(IReadOnlyList<RegistrationGrant> grants, 
     /// <summary>
     /// What a connection is handed to: the holder, while it holds the grant and hasn't been withdrawn, or
     /// <see langword="null"/>. It serves each connection through the holder's handler until the connection ends or the
-    /// grant does.
+    /// grant does, and closes the connection before it returns.
     /// </summary>
     internal IAutomationConnectionHandler? Handler
     {
@@ -167,10 +167,22 @@ internal sealed class AutomationGrants(IReadOnlyList<RegistrationGrant> grants, 
         public async Task ServeAsync(Stream connection, CancellationToken stop)
         {
             using var serving = CancellationTokenSource.CreateLinkedTokenSource(stop, ended.Token);
-            // Closing the stream is what ends a handler that doesn't watch the token, as Stop's own close does.
-            await using var close = serving.Token.Register(connection.Dispose);
-            serving.Token.ThrowIfCancellationRequested();
-            await handler.ServeAsync(connection, serving.Token).ConfigureAwait(false);
+            try
+            {
+                // Closing the stream is what ends a handler that doesn't watch the token, as Stop's own close does.
+                await using var close = serving.Token.Register(connection.Dispose);
+                serving.Token.ThrowIfCancellationRequested();
+                await handler.ServeAsync(connection, serving.Token).ConfigureAwait(false);
+            }
+            finally
+            {
+                // The registration alone can't promise the close (#7229). A token runs its callbacks newest first, so a
+                // handler that watches it is released before the close. If the handler finishes first, disposing the
+                // registration unregisters a close that hasn't run. So the connection is closed here too, before this
+                // method can finish, whatever ended it. The pipe host closes it on return as well, but the grant keeps its
+                // own promise rather than leaning on its caller.
+                connection.Dispose();
+            }
         }
 
         /// <summary>Ends the grant's connections: those being served, and any handed over after this.</summary>
