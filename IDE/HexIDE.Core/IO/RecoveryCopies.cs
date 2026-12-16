@@ -22,9 +22,13 @@ internal static class RecoveryCopies
         var comparison = OperatingSystem.IsWindows() || OperatingSystem.IsMacOS()
             ? StringComparison.OrdinalIgnoreCase : StringComparison.Ordinal;
         return FolderEntries.List(string.IsNullOrEmpty(directory) ? "." : directory)
-            .Where(entry => !entry.IsDirectory && !entry.IsLink && Named(Path.GetFileName(entry.Path)))
-            // Read after the listing, so only a file that isn't a link has its time read, by lstat alone.
+            .Where(entry => !entry.IsDirectory && Named(Path.GetFileName(entry.Path)))
+            // On Windows any reparse point lists as a link, and a copy in a cloud-synced or deduplicated folder can be one, so an
+            // entry listed as a link is left out only when it names a target. Off Windows LinkTarget reads that with readlink, which
+            // follows nothing.
+            .Where(entry => !entry.IsLink || new FileInfo(entry.Path).LinkTarget is null)
             .Select(entry => new FileInfo(entry.Path))
+            // Read after the listing, so only a file that isn't a link has its time read, by lstat alone.
             .OrderByDescending(file => file.LastWriteTimeUtc)
             .Skip(kept)
             .ToList();

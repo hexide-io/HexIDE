@@ -60,4 +60,26 @@ public class RecoveryCopiesTests
         }
         finally { Directory.Delete(dir, true); }
     }
+
+    public static bool NotOnWindows => !OperatingSystem.IsWindows();
+
+    // Off Windows a file's name may hold a wildcard character, and .NET took it as part of the pattern: saving "a*b" pruned
+    // "aXb"'s copies too. The name is matched as written.
+    [Fact(Skip = "A Windows file name can't hold a wildcard character", SkipUnless = nameof(NotOnWindows))]
+    public void A_name_holding_a_wildcard_matches_only_itself()
+    {
+        var dir = ResolvedTemp.CreateDirectory("hexide-7215-");
+        try
+        {
+            foreach (var name in new[] { "a*b.1.recovery", "aXb.2.recovery", "a?b.3.recovery", "aXXb.4.recovery" })
+                File.WriteAllText(Path.Combine(dir, name), "");
+
+            RecoveryCopies.Stale(Path.Combine(dir, "a*b"), ".", ".recovery", kept: 0).Select(file => file.Name)
+                .Should().Equal("a*b.1.recovery");
+            RecoveryCopies.Stale(Path.Combine(dir, "a?b"), ".", ".recovery", kept: 0).Select(file => file.Name)
+                .Should().Equal("a?b.3.recovery");
+            Directory.GetFiles(dir, "a*b.*.recovery").Should().HaveCount(4, ".NET's pattern took the name's * as a wildcard");
+        }
+        finally { Directory.Delete(dir, true); }
+    }
 }
