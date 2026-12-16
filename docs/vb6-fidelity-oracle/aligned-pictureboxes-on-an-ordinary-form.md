@@ -354,7 +354,7 @@ FormX at 900 by 1000.
   the same. A UserControl laid out at load reads the client exactly. Why the boxes read 15 over is still unexplained.
 
 **Not measured:**
-- several boxes on one edge of an MDI form;
+- several boxes on one edge of an MDI form, since measured in [an MDI form's several controls on one edge](an-mdi-form-with-a-menu-and-aligned-pictureboxes.md#rc-rc2-and-rd-several-controls-on-one-edge);
 - a box hidden at load and shown before the form is;
 - `ZOrder` on boxes sharing an edge;
 - a tie in a stack where neither box was just assigned or shown;
