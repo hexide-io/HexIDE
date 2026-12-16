@@ -2529,13 +2529,23 @@ Measured in [a form's own ActiveControl](../../../docs/vb6-fidelity-oracle/a-for
 - **WHEN** a program reads a windowed control's Visible on a form that is not shown
 - **THEN** it SHALL read False, using the form view's IsShown on desktop and hosted forms
 - **WHEN** the form is shown
-- **THEN** the control SHALL read its own visibility value
+- **THEN** the control SHALL read its own visibility value, subject to the measured Frame and PictureBox rule below
 - **AND** a Label, Image, Shape, Line or menu SHALL keep reading its own value through Load, Show and Hide
 - **AND** a UserControl, windowless or not, SHALL read as a windowed control does
-- **AND** the setter and the hidden-container behavior SHALL remain unchanged
+- **AND** the setter SHALL still store the control's own visibility value
 
 Measured button, Line, ProgressBar and loaded button-array rows: [#4829](https://github.com/hexide-io/HexIDE/issues/4829). Label, Image, Shape, menu and UserControl rows: `docs/vb6-fidelity-oracle/visible-before-a-form-is-shown.md`.
-Hidden Frame/PictureBox ancestry and immediate reads after setting Visible on a hidden form remain unmeasured.
+Immediate reads after setting Visible on a hidden form remain unmeasured.
+
+#### Scenario: A control inside a hidden Frame or PictureBox
+- **WHEN** a program reads Visible on a TextBox, CommandButton, OptionButton, CheckBox, ComboBox, PictureBox or Frame on a shown form and no containing SSTab is hidden
+- **THEN** it SHALL read False if any containing Frame or PictureBox has its own Visible set to False
+- **AND** showing a container SHALL expose the child's own visibility again once all containing Frames and PictureBoxes are visible
+- **AND** Label, Image, Shape and Line SHALL keep their own visibility values
+
+The ordinary-form rows were measured immediately after assignment and after DoEvents in [oracle PR #7244](https://github.com/hexide-io/HexIDE/pull/7244).
+The TextBox read inside an aligned PictureBox on an MDI form was also measured in [oracle PR #7241](https://github.com/hexide-io/HexIDE/pull/7241).
+UserControls, OCX controls, other intrinsic controls and children of hidden SSTabs keep their existing reads pending measurements ([#7243](https://github.com/hexide-io/HexIDE/issues/7243)).
 
 #### Scenario: The active form unloads with another form shown
 - **WHEN** the active form unloads while a previously active form remains shown
