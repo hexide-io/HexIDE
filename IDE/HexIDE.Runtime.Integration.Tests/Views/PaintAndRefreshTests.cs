@@ -91,6 +91,37 @@ public partial class DrawingMethodsTests
     public void Paint_restore_includes_picturebox_after_resize() =>
         CheckPaintAction("WindowState = 0", "R|next|P|p", "WindowState = 1");
 
+    // #7243 changes the program's Visible read. Paint after growth retains its existing behavior.
+    [AvaloniaFact]
+    public void Paint_requests_still_reach_a_PictureBox_inside_a_hidden_PictureBox()
+    {
+        var form = PaintForm.Replace("      Left = 2160", """
+                  Left = 2160
+                  Begin VB.PictureBox Picture2
+                     Height = 600
+                     Width = 900
+                  End
+            """);
+        var run = RunLoad(form, "", window =>
+        {
+            ((VBFormRuntime)window).ExecuteSub("Probe");
+            Dispatcher.UIThread.RunJobs();
+        }, """
+            Private Sub Picture2_Paint()
+                Debug.Print "p"
+            End Sub
+            Public Sub Probe()
+                Picture1.Visible = False
+                Debug.Print "grow"
+                Picture2.Width = Picture2.Width + 300
+                DoEvents
+                Debug.Print "done"
+            End Sub
+            """);
+        run.Errors.Should().BeEmpty();
+        run.Printed.Should().Equal("grow", "p", "done");
+    }
+
     [AvaloniaTheory]
     [InlineData("Width = Width + 600", "R|next")]
     [InlineData("Hide\nShow", "next")]

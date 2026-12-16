@@ -157,7 +157,7 @@ public static class AvaloniaInteroperability
         // Not Visual.IsVisibleProperty: hiding a CONTAINER that way unrealises everything inside it, and an
         // unrealised control dispatches no events at all. See VBVisibility.
         Register<Control, bool>(VBProperties.KeyPreviewProperty, AttachedProperties.GetKeyPreview, AttachedProperties.SetKeyPreview);
-        Register<Control, bool>(VBProperties.VisibleProperty, VBVisibility.Get, VBVisibility.Set);
+        Register<Control, bool>(VBProperties.VisibleProperty, VBVisibility.GetForProgram, VBVisibility.Set);
         // A disabled container masks the read, but the setter keeps the control's own value (#2245, measured).
         Register<Control, bool>(VBProperties.EnabledProperty, VBEnabled.Get, (c, value) => c.IsEnabled = value);
         Register<Control, object?>(VBProperties.TagProperty, Control.TagProperty);

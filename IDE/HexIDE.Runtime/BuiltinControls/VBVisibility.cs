@@ -76,6 +76,29 @@ internal static class VBVisibility
         return GetOwn(control);
     }
 
+    internal static bool GetForProgram(Control control)
+    {
+        if (!Get(control))
+            return false;
+
+        // #7243: only the seven measured intrinsic types follow a hidden Frame or PictureBox.
+        // UserControls, OCX controls, other intrinsics and children of hidden SSTabs keep their existing reads.
+        if (control is not (VBTextBox or VBCommandButton or VBOptionButton or VBCheckBox
+            or (VBComboBox and not VBDriveListBox) or VBPictureBox or VBFrame))
+            return true;
+
+        var hidden = false;
+        for (var parent = VBEnabled.ContainerOrParent(control); parent is not (null or IFormView);
+             parent = VBEnabled.ContainerOrParent(parent))
+        {
+            if (parent is VBSSTab && !GetOwn(parent))
+                return true;
+            if (parent is VBFrame or VBPictureBox && !GetOwn(parent))
+                hidden = true;
+        }
+        return !hidden;
+    }
+
     internal static bool GetOwn(Control control) =>
         control is IVBContainerControl
             ? control.IsVisible && !control.GetValue(HiddenProperty)
