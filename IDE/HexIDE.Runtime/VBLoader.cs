@@ -460,7 +460,8 @@ public class VBLoader
 
         if (mdiWindow is VBFormRuntime parentWindow && windowContext is not null)
         {
-            var workspace = windowContext.MdiWorkspace = new MdiWorkspace(parentWindow);
+            var workspace = windowContext.MdiWorkspace = new MdiWorkspace(parentWindow,
+                MdiFormLayout.ScrollBarsEnabled(FormComponentOf(element)));
             AttachedEvents.AttachFormMouse(workspace, windowContext);
             canvas.UseLayoutRounding = false;
             canvas.Children.Insert(0, workspace.Viewport);
