@@ -35,6 +35,8 @@ public class CorpusSyntaxTests
     [InlineData("Debug.Print c![a b]", "[a b]")]
     [InlineData("With c\nDebug.Print ![a-b]\nEnd With", "[a-b]")]
     [InlineData("With c\nDebug.Print ![a.b]\nEnd With", "[a.b]")]
+    [InlineData("Debug.Print c _\n    ! _\n    [a-b]", "[a-b]")]
+    [InlineData("Debug.Print c![a\"]\"b]", "[a\"]\"b]")] // HexIDE's existing parse, not a measured one: VB6 is unmeasured (#7252).
     public void Bang_keeps_the_whole_bracketed_key(string statement, string key)
     {
         var (diagnostics, tree) = VbDiagnosticsProvider.GetDiagnosticsAndTree("Sub Main()\n" + statement + "\nEnd Sub\n");
@@ -153,10 +155,47 @@ public class CorpusSyntaxTests
     [InlineData("Debug.Print c![a}b]")]
     [InlineData("Debug.Print c![a:b]")]
     [InlineData("With c\nDebug.Print ![a/b]\nEnd With")]
+    // #7225: VB6 SP6 native and p-code measurements for direct reads: https://github.com/hexide-io/HexIDE/pull/7224
+    [InlineData("Debug.Print c![a'b]")]
+    [InlineData("Debug.Print c![a\"b]")]
+    [InlineData("Debug.Print c![a?b]")]
+    [InlineData("Debug.Print c![a`b]")]
+    [InlineData("Debug.Print c![a|b]")]
+    [InlineData("Debug.Print c![a~b]")]
+    [InlineData("With c\nDebug.Print ![a'b]\nEnd With")]
+    [InlineData("With c\nDebug.Print ![a\"b]\nEnd With")]
+    [InlineData("With c\nDebug.Print ![a?b]\nEnd With")]
+    [InlineData("With c\nDebug.Print ![a`b]\nEnd With")]
+    [InlineData("With c\nDebug.Print ![a|b]\nEnd With")]
+    [InlineData("With c\nDebug.Print ![a~b]\nEnd With")]
     public void Measured_corpus_forms_have_no_diagnostics(string statement)
     {
         VbDiagnosticsProvider.GetDiagnostics("Sub Main()\n" + statement + "\nEnd Sub\n")
             .Should().BeEmpty();
+    }
+
+    [Fact]
+    public void An_opening_bracket_inside_a_bang_key_has_a_syntax_diagnostic()
+    {
+        VbDiagnosticsProvider.GetDiagnostics("""
+            Sub Main()
+                Debug.Print c![a[b]
+            End Sub
+            """).Should().ContainSingle(diagnostic => diagnostic.Severity == 1 && diagnostic.Range.Start.Line == 1);
+    }
+
+    [Fact]
+    public void A_bracketed_Enum_member_keeps_its_punctuation()
+    {
+        var (diagnostics, tree) = VbDiagnosticsProvider.GetDiagnosticsAndTree("""
+            Public Enum Options
+                [a!b] = 1
+            End Enum
+            """);
+        diagnostics.Should().BeEmpty();
+        var member = Trees.FindAllRuleNodes(tree!, VisualBasic6Parser.RULE_enumerationStmt_Constant)
+            .Cast<VisualBasic6Parser.EnumerationStmt_ConstantContext>().Single();
+        member.ambiguousIdentifier().GetText().Should().Be("[a!b]");
     }
 
     [Fact]

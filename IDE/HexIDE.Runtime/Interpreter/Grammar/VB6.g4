@@ -32,6 +32,50 @@ grammar VB6;
         return token;
     }
 
+    private bool probingBangKey;
+
+    // Preserve the old tokenization if a complete string literal spans this candidate's
+    // closing bracket and the old lexer finds a closing bracket later on the line, as in c![a"]"b].
+    // That parse is HexIDE's own; VB6 is unmeasured there (#7252).
+    private bool NeedsRawBangKey()
+    {
+        if (probingBangKey) return false;
+        var raw = Text;
+        if (!raw.Contains('"')) return true;
+
+        var lookahead = 1;
+        var anotherClose = false;
+        for (; InputStream.LA(lookahead) is not ('[' or '\r' or '\n' or TokenConstants.EOF); lookahead++)
+            anotherClose |= InputStream.LA(lookahead) == ']';
+        if (!anotherClose) return true;
+
+        var start = TokenStartCharIndex + 2;
+        var end = InputStream.Index + lookahead - 2;
+        var source = ((ICharStream)InputStream).GetText(Antlr4.Runtime.Misc.Interval.Of(start, end));
+        var probe = new VB6Lexer(new AntlrInputStream(source)) { probingBangKey = true, IsVba64 = IsVba64 };
+        var errors = new BangKeyLexErrors();
+        probe.RemoveErrorListeners();
+        probe.AddErrorListener(errors);
+        var closingBracket = raw.Length - 3;
+        var spansClose = false;
+        foreach (var token in probe.GetAllTokens())
+        {
+            if (token.Type == R_SQUARE_BRACKET)
+                return errors.Failed || !spansClose;
+            if (token.Type == STRINGLITERAL && token.StartIndex <= closingBracket && token.StopIndex >= closingBracket)
+                spansClose = true;
+        }
+        return true;
+    }
+
+    private sealed class BangKeyLexErrors : IAntlrErrorListener<int>
+    {
+        public bool Failed { get; private set; }
+
+        public void SyntaxError(System.IO.TextWriter output, IRecognizer recognizer, int offendingSymbol, int line,
+            int charPositionInLine, string msg, RecognitionException e) => Failed = true;
+    }
+
     // Keep a column-0 member selector or qualified name adjacent as before. A leading decimal
     // point is part of a number, and can need the separating WS (#6603).
     private void EmitContinuationWhitespace()
@@ -93,10 +137,7 @@ grammar VB6;
     {
         if (context.Parent is not DictionaryCallStmtContext || TokenStream.LA(1) is WS or R_SQUARE_BRACKET)
             return false;
-        // Designer property names share the call rules and have separate syntax (#7129).
-        for (var parent = context.Parent.Parent; parent != null; parent = parent.Parent)
-            if (parent is Cp_SinglePropertyContext)
-                return false;
+        if (!OutsideDesignerProperty(context.Parent)) return false;
 
         var needsBrackets = false;
         for (var i = 1; TokenStream.LA(i) != R_SQUARE_BRACKET; i++)
@@ -109,6 +150,15 @@ grammar VB6;
                     needsBrackets = true;
         }
         return needsBrackets;
+    }
+
+    private static bool OutsideDesignerProperty(RuleContext context)
+    {
+        // Designer property names share the call rules and have separate syntax (#7129).
+        for (var parent = context.Parent; parent != null; parent = parent.Parent)
+            if (parent is Cp_SinglePropertyContext)
+                return false;
+        return true;
     }
 
     // Line is not reserved: an ordinary call still works, but a coordinate pair belongs to graphics syntax (#988).
@@ -140,7 +190,7 @@ grammar VB6;
         if (call.Parent is VsICSContext)
         {
             // Only terminal reads are measured. In an output list '(' could otherwise start a second item.
-            if (following is LPAREN or EXCLAMATIONMARK or DOT) return false;
+            if (following is LPAREN or EXCLAMATIONMARK or BRACKETED_BANG_KEY or DOT) return false;
             if (chain.Start.Type is not (DOT or WS)) return true;
         }
         else if (call.Parent is not LetStmtContext || member.Start != chain.Start || following != EQ) return false;
@@ -264,17 +314,21 @@ grammar VB6;
     private bool BangIndexAndMemberAhead()
     {
         if (!DictionaryCallAhead(1)) return false;
-        var i = TokenStream.LA(1) == WS ? 3 : 2;
-        if (TokenStream.LA(i) == WS) i++;
-        if (TokenStream.LA(i) == L_SQUARE_BRACKET)
+        var i = 2;
+        if (TokenStream.LA(1) != BRACKETED_BANG_KEY)
         {
-            while (TokenStream.LA(i) is not (R_SQUARE_BRACKET or NEWLINE or TokenConstants.EOF)) i++;
-            if (TokenStream.LA(i++) != R_SQUARE_BRACKET) return false;
-        }
-        else
-        {
-            var identifierStarts = Atn.NextTokens(Atn.ruleToStartState[RULE_ambiguousIdentifier]);
-            while (identifierStarts.Contains(TokenStream.LA(i))) i++;
+            if (TokenStream.LA(1) == WS) i++;
+            if (TokenStream.LA(i) == WS) i++;
+            if (TokenStream.LA(i) == L_SQUARE_BRACKET)
+            {
+                while (TokenStream.LA(i) is not (R_SQUARE_BRACKET or NEWLINE or TokenConstants.EOF)) i++;
+                if (TokenStream.LA(i++) != R_SQUARE_BRACKET) return false;
+            }
+            else
+            {
+                var identifierStarts = Atn.NextTokens(Atn.ruleToStartState[RULE_ambiguousIdentifier]);
+                while (identifierStarts.Contains(TokenStream.LA(i))) i++;
+            }
         }
         if (TokenStream.LA(i) == WS) i++;
         if (TokenStream.LA(i) != LPAREN) return false;
@@ -314,7 +368,7 @@ grammar VB6;
             } while (depth > 0);
         } while (TokenStream.LA(i) == LPAREN);
         if (TokenStream.LA(i) == WS) i++;
-        return TokenStream.LA(i) is not (DOT or EXCLAMATIONMARK);
+        return TokenStream.LA(i) is not (DOT or EXCLAMATIONMARK or BRACKETED_BANG_KEY);
     }
 
     // A physical newline between adjacent parser tokens was hidden or skipped by the lexer (#5871).
@@ -332,6 +386,7 @@ grammar VB6;
 
     private bool DictionaryCallAhead(int offset)
     {
+        if (TokenStream.LA(offset) == BRACKETED_BANG_KEY) return true;
         var indentedBang = TokenStream.LA(offset) == WS;
         if (indentedBang)
         {
@@ -1422,7 +1477,8 @@ argCall
    ;
 
 dictionaryCallStmt
-   : {DictionaryCallAhead(1)}? WS? EXCLAMATIONMARK continuedMemberWhitespace? ambiguousIdentifier typeHint?
+   : {DictionaryCallAhead(1)}? WS? (EXCLAMATIONMARK continuedMemberWhitespace? ambiguousIdentifier
+     | BRACKETED_BANG_KEY {OutsideDesignerProperty($ctx)}?) typeHint?
      // #6965 indexes a single bang lookup. A #5875 chain keeps its own final argument list.
      ({IndexedBangAllowed($ctx)}? WS? LPAREN WS? argsCall WS? RPAREN)?
    ;
@@ -2801,6 +2857,13 @@ DOT
 
 EQ
    : '='
+   ;
+
+
+// #7225: keep comment and string introducers and the four otherwise unlexed characters inside a bang key.
+// Keys that need no such token keep their existing tokenization.
+BRACKETED_BANG_KEY
+   : '![' (~[[\]\r\n \t'"?`|~] ~[[\]\r\n'"?`|~]*)? ['"?`|~] ~[[\]\r\n]* ']' {NeedsRawBangKey()}?
    ;
 
 
