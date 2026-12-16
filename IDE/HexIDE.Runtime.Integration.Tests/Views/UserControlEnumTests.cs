@@ -43,6 +43,8 @@ public class UserControlEnumTests
 
     private const string ProjectConst = "Public Const KB As Long = &H8";
 
+    private const string ProjectNames = ProjectConst + "\nPublic Enum OtherEnum\nM2 = 2\nEnd Enum";
+
     private const string MixedEnum = """
         Private Const K As Long = &H4
         Private Enum E
@@ -92,7 +94,7 @@ public class UserControlEnumTests
     [AvaloniaTheory]
     [InlineData("eC", "KB", 8L)]
     [InlineData("[Br Three]", "KB", 8L)]
-    // The mixed Or row is inferred in #7208 from the class rows and the measured UserControl Or in #7130.
+    // Inferred from probe qp's measured `Module1.KB Or K`, 12, below.
     [InlineData("eC", "KB Or K", 12L)]
     public async Task The_first_deferred_member_can_read_a_bare_project_const(string member, string expression, long expected)
     {
@@ -107,44 +109,50 @@ public class UserControlEnumTests
         library.Printed.Should().ContainSingle().Which.Should().Be(new Vb6Value(expected));
     }
 
+    // Oracle PR #7218, probe qp (2026-12-16), VB6 SP6 native and p-code: one Enum in the control, `eD = Module1.KB` first, then
+    // `eA = K` and the rest. Each value is a Long. Here each is read both as the Enum's first member and after `eA = K`.
     [AvaloniaTheory]
-    [InlineData("eD", "Module1.KB", ProjectConst, "")]
-    [InlineData("eD", "Module1.KB", ProjectConst, "eA = K")]
-    [InlineData("eF", "M2", "Public Enum OtherEnum\nM2 = 2\nEnd Enum", "")]
-    [InlineData("eF", "M2", "Public Enum OtherEnum\nM2 = 2\nEnd Enum", "eA = K")]
-    [InlineData("eF", "OtherEnum.M2", "Public Enum OtherEnum\nM2 = 2\nEnd Enum", "")]
-    // Review: the project and module qualifiers take the same refusal.
-    [InlineData("eD", "P.KB", ProjectConst, "")]
-    [InlineData("eD", "P.KB", ProjectConst, "eA = K")]
-    [InlineData("eF", "Module1.M2", "Public Enum OtherEnum\nM2 = 2\nEnd Enum", "eA = K")]
-    public async Task Unmeasured_project_reads_are_refused(string member, string expression, string moduleDeclarations,
+    [InlineData("eD", "Module1.KB", 8L, "")]
+    [InlineData("eD", "Module1.KB", 8L, "eA = K")]
+    [InlineData("eE", "P.KB", 8L, "")]
+    [InlineData("eE", "P.KB", 8L, "eA = K")]
+    [InlineData("eF", "M2", 2L, "")]
+    [InlineData("eF", "M2", 2L, "eA = K")]
+    [InlineData("eG", "OtherEnum.M2", 2L, "")]
+    [InlineData("eG", "OtherEnum.M2", 2L, "eA = K")]
+    [InlineData("eH", "Module1.M2", 2L, "")]
+    [InlineData("eH", "Module1.M2", 2L, "eA = K")]
+    [InlineData("eI", "P.Module1.KB", 8L, "")]
+    [InlineData("eI", "P.Module1.KB", 8L, "eA = K")]
+    [InlineData("eJ", "Module1.KB Or K", 12L, "")]
+    [InlineData("eJ", "Module1.KB Or K", 12L, "eA = K")]
+    public async Task Another_modules_public_names_read_bare_or_qualified(string member, string expression, long expected,
         string precedingMember)
     {
         var library = new UserControlKeyTests.Library();
-        var run = () => Run($"""
+        await Run($"""
             Private Const K As Long = &H4
             Private Enum E
                 {precedingMember}
                 {member} = {expression}
             End Enum
-            """, member, library, moduleDeclarations);
+            """, member, library, ProjectNames);
 
-        (await run.Should().ThrowAsync<NotImplementedException>()).Which.Message.Should()
-            .Be($"Enum E, member '{member}': project name '{expression}' is not implemented (#4914)");
-        library.Printed.Should().BeEmpty();
+        library.Printed.Should().ContainSingle().Which.Should().Be(new Vb6Value(expected));
     }
 
+    // Unmeasured: the walk refuses a form's or a class's Private Const by name, as it does for a class's Enum.
     [AvaloniaTheory]
     [InlineData("Form1.KF")]
     [InlineData("Class1.KC")]
-    public async Task An_object_modules_const_is_refused(string expression)
+    public async Task An_object_modules_private_const_is_refused(string expression)
     {
         var library = new UserControlKeyTests.Library();
         var run = () => Run($"Private Enum E\neD = {expression}\nEnd Enum", "eD", library,
             formDeclarations: "Private Const KF = 4", classDeclarations: "Private Const KC = 4");
 
         (await run.Should().ThrowAsync<NotImplementedException>()).Which.Message.Should()
-            .Be($"Enum E, member 'eD': project name '{expression}' is not implemented (#4914)");
+            .Be($"Enum member eD reads {expression}, which HexIDE does not read in a module-level Const or array bound.");
         library.Printed.Should().BeEmpty();
     }
 
