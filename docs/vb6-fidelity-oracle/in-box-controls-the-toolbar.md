@@ -1008,9 +1008,54 @@ hex, `&HBBGGRR`.
 
 **Not measured:**
 - the colour between two buttons, or between a button and the bar's top edge;
-- a bar saved with `Style = 1`, or with buttons, rather than changed at run time;
+- a bar saved with buttons, rather than changed at run time. One saved with `Style = 1` and no buttons is measured
+  [below](#an-empty-bar-saved-with-style-1-and-style-changed-both-ways-2026-12-16-7233-make-native-and-p-code-sp6);
 - a bar aligned elsewhere than the top, an unaligned bar, or `Appearance = 0`;
 - another Windows colour scheme, where `COLOR_BTNFACE` differs.
 
 **HexIDE, on main at `5b219d149` (2026-12-16).** `VBToolbar` sets its background transparent
 (`IDE/HexIDE.Runtime/BuiltinControls/VBToolbar.cs:29`, and the styles at `:35` and `:41`), as #7205 reports.
+
+### An empty bar saved with Style 1, and Style changed both ways (2026-12-16, #7233, `/make`, native and p-code, SP6)
+
+**The question.** The section above changed `Style` only at run time, on a bar saved with `Style` 0. HexIDE keeps an
+empty bar's height when its `Style` changes (#7233). So what height does a button-less bar read when it's saved with
+`Style = 1`? And what does `Style = 0` give back, on a bar saved with either?
+
+**The probe.** rg, built and run as t1 was. Native and p-code logged the same lines, and every `Err.Number` was 0.
+- **Three forms, each with one top-aligned MSCOMCTL Toolbar.** Each bar was saved as t1's was: `Height = 420`,
+  `ButtonHeight = 582`, `Appearance = 1`, and no buttons.
+  - Form1, an ordinary form: saved `Style = 1`.
+  - Form2, an ordinary form: saved `Style` 0.
+  - An MDI form with no menu: saved `Style = 1`.
+- **Each form was shown, then its bar's `Style` set twice.** After each step, `Sub Main` called `DoEvents`, then read
+  the bar's `Height` and the form's `ScaleHeight`.
+
+| Form, step | `Height` | Form's `ScaleHeight` |
+|---|---|---|
+| Form1, saved `Style = 1`, as loaded | **570** | 3015 |
+| Form1, `Style = 0` | 420 | 3015 |
+| Form1, `Style = 1` | 360 | 3015 |
+| Form2, saved `Style` 0, as loaded | 420 | 3015 |
+| Form2, `Style = 1` | 360 | 3015 |
+| Form2, `Style = 0` | 420 | 3015 |
+| MDI form, saved `Style = 1`, as loaded | **570** | 2385 |
+| MDI form, `Style = 0` | 420 | 2535 |
+| MDI form, `Style = 1` | 360 | 2595 |
+
+**What the rows show:**
+- **A button-less bar saved with `Style = 1` read 570 twips at load:** 38 pixels. That's taller than the 420 of a bar
+  saved with `Style` 0, where a change to `Style = 1` at run time gives 360. No rule here accounts for 570.
+  [A button-less bar's height at load](#a-button-less-bars-height-at-load-its-saved-height-and-its-buttonheight-2026-12-15-7191-make-native-and-p-code-sp6)
+  fits `Style` 0 bars only, and gives 420 for this one.
+- **Once `Style` changed, the bar's history didn't matter.** It read 420 in `Style` 0 and 360 in `Style` 1, whichever
+  `Style` it was saved with. A bar saved with `Style` 0 went back to 420.
+- **An ordinary form's `ScaleHeight` didn't change with the bar.** The MDI form's area lost the bar's height as read,
+  each time, and no Resize was raised.
+
+**Not measured:**
+- a bar saved with `Style = 1` and buttons, or with another `ButtonHeight`;
+- any scaling but 96 dpi.
+
+**HexIDE, on main at `0c1ee857c` (2026-12-16).** An MDI form with a button-less bar whose saved `Style` isn't 0
+refuses before Initialize (`IDE/HexIDE.Runtime/MdiFormLayout.cs:55-59`). #7233 has the run-time change.

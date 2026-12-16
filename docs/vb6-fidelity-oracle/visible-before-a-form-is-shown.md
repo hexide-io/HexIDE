@@ -40,7 +40,8 @@ whether or not the form is shown. A CommandButton and a UserControl read False u
 rows would have put it with the Label. It goes with the CommandButton.
 
 **Not measured:**
-- a control inside a hidden Frame or PictureBox on a shown form;
+- a control inside a hidden Frame or PictureBox on a shown form. On an MDI form, a TextBox and a Label inside a
+  hidden PictureBox are measured in [focus between an MDI form's controls and its child](an-mdi-form-with-a-menu-and-aligned-pictureboxes.md#ra-focus-between-the-mdi-forms-controls-and-its-child);
 - `Visible` read straight after `Visible = True` on a control of a hidden form;
 - other OCX controls than the ProgressBar, which #4829 measured following its form as the CommandButton does.
 
